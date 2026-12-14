@@ -29,6 +29,7 @@
 #include "Pier.h"
 #include "QuayCafe.h"
 #include "Reef.h"
+#include "YachtRide.h"
 
 #include <quench/assets/AssetManager.h>
 #include <quench/physics/Buoyancy.h>
@@ -1176,8 +1177,15 @@ public:
         m_island = s.addInstance({.mesh = *ground, .material = s.addMaterial(groundMaterial), .waterBed = true});
         m_bed.push_back(m_island);
 
-        const MaterialId stone = s.addMaterial(
-            {.surface = c.sand, .roughness = 0.9f, .params = {glm::vec4(0), glm::vec4(1, 0, 0, 0)}, .name = "rock"});
+        m_rockMaps = {m_scans->loadTexture("materials/rock_face_03_diff_4k.ktx2"),
+                      m_scans->loadTexture("materials/rock_face_03_arm_2k.ktx2"),
+                      m_scans->loadTexture("materials/rock_face_03_nor_gl_4k.ktx2")};
+        const MaterialId stone =
+            s.addMaterial({.surface = c.sand,
+                           .roughness = 0.9f,
+                           .textures = {m_rockMaps[0]->texture(), m_rockMaps[1]->texture(), m_rockMaps[2]->texture()},
+                           .params = {glm::vec4(0), glm::vec4(1, 0, 0, 0)},
+                           .name = "rock"});
         Bowrider launch;
         const auto enamel = boatFinish(s, false), vinyl = boatFinish(s, true);
         if (!enamel) return Error{enamel.error()};
@@ -1296,6 +1304,19 @@ public:
         }
 
         m_boat = bowrider(s, kMooring, kMooredYaw, true);
+        const std::array glass{&launch.lenses, &launch.sidelights[0], &launch.sidelights[1]};
+        for (std::size_t k = 0; k < glass.size(); ++k) {
+            const auto part = addMesh(s, *glass[k]);
+            if (!part) return Error{part.error()};
+            const auto glow = k == 0 ? glm::vec3(3.2f, 2.74f, 2.1f) : Bowrider::lensColor(k == 1 ? -1.f : 1.f) * 3.8f;
+            m_launchLights[k] =
+                s.addInstance({.mesh = *part,
+                               .material = s.addMaterial({.baseColor = glm::vec4(0.06f, 0.06f, 0.06f, 1.f),
+                                                          .emissive = glow,
+                                                          .name = "bowrider diffusers"}),
+                               .visible = false,
+                               .castsShadows = false});
+        }
         const auto moving = s.addMaterial(finishes.back());
         const std::array drive{&launch.arch, &launch.motor, &launch.prop, &launch.wheel, &launch.lever, &launch.needle};
         for (std::size_t k = 0; k < drive.size(); ++k) {
@@ -1553,29 +1574,29 @@ public:
         }
         lamp({.type = LightType::Point,
               .color = kWarmLight,
-              .intensity = 2.5f,
-              .position = {0.0f, 2.269f, 2.34f},
+              .intensity = 0.55f,
+              .position = Bowrider::archLamp,
               .range = 10.0f},
-             warmGlow, 0.09f, true);
+             {}, 0.f, true);
         lamp({.type = LightType::Spot,
               .color = glm::vec3(1.0f, 0.95f, 0.85f),
               .intensity = 220.0f,
-              .position = {0.0f, 0.817f, -3.14f},
+              .position = Bowrider::bowLamp - Bowrider::aft * 0.02f,
               .direction = glm::normalize(glm::vec3(0.0f, -0.33f, -1.0f)),
               .range = 45.0f,
               .innerAngle = 0.3f,
               .outerAngle = 0.5f},
-             warmGlow, 0.1f, true);
+             {}, 0.f, true);
         // A short wash behind the bowrider, just below the transom waterline.
         lamp({.type = LightType::Spot,
               .color = kPaleLight,
               .intensity = 2.1f,
-              .position = {-0.42f, -0.14f, 3.006f},
+              .position = Bowrider::sternLamp + Bowrider::aft * 0.027f,
               .direction = glm::normalize(glm::vec3(0.0f, -0.28f, 1.0f)),
               .range = 3.2f,
               .innerAngle = 0.44f,
               .outerAngle = 1.02f},
-             paleGlow, 0.048f, true);
+             {}, 0.f, true);
 
         lamp({.type = LightType::Point,
               .color = {0.91f, 0.97f, 1.0f},
@@ -1584,6 +1605,12 @@ public:
               .range = 2.5f},
              paleGlow, 0.041f, true, true);
         for (float side : {-1.0f, 1.0f}) {
+            lamp({.type = LightType::Point,
+                  .color = Bowrider::lensColor(side),
+                  .intensity = 0.026f,
+                  .position = Bowrider::sidelight(side) + glm::vec3(side * 0.053f, 0, -0.055f),
+                  .range = 0.56f},
+                 {}, 0.f, true);
             const auto nav = side < 0 ? glm::vec3(1, 0.015f, 0.01f) : glm::vec3(0.01f, 1, 0.44f);
             const auto lens =
                 s.addMaterial({.baseColor = glm::vec4(nav, 1), .emissive = nav * 12.0f, .name = "sidelight"});
@@ -1820,6 +1847,7 @@ public:
                     sectionTime = m_clock;
                     if (changed) {
                         applyConditions();
+                        m_scene->setWater(m_desc);
                         shadeBoats();
                         updateBeacon();
                     }
@@ -1908,7 +1936,6 @@ public:
         m_weather.setWetnessFocus({camera.target.x, camera.target.z});
         m_scene->setWeather(m_weather);
         applyWaterColour(m_desc);
-        m_scene->setWater(m_desc);
         applySun();
     }
 
@@ -2052,6 +2079,15 @@ public:
         if (name == "boat_height") return double(m_boat.height);
         if (name == "boat_pitch") return glm::degrees(std::asin(std::clamp(-m_boat.transform[2].y, -1.f, 1.f)));
         if (name == "boat_roll") return glm::degrees(std::asin(std::clamp(m_boat.transform[0].y, -1.f, 1.f)));
+        if (name == "shaft_offset") return m_shaftOffset;
+        if (name == "yacht_clearance") {
+            for (const auto& a : m_fleet) {
+                if (a.type != HarbourBoat::Yacht) continue;
+                const glm::vec3 step(a.boat.transform * glm::vec4(0, 0.365f, 19.5f, 1));
+                return step.y - m_desc.level - waterAt({step.x, step.z});
+            }
+            return std::nullopt;
+        }
         if (name == "stern_clearance") {
             if (!m_cruiser) return std::nullopt;
             const glm::vec3 step(m_boat.transform * glm::vec4(0, Cruiser::platformHeight, Cruiser::platformEnd, 1));
@@ -2068,6 +2104,9 @@ public:
         if (name == "bank_rocks") return double(m_bankRocks);
         if (name == "waterfront_specimens") return double(m_specimens);
         if (name == "slope_blades") return double(m_slopeBlades);
+        if (name == "rock_maps")
+            return double(
+                std::count_if(m_rockMaps.begin(), m_rockMaps.end(), [](const auto& map) { return map.ready(); }));
         if (name == "plant_maps")
             return double(std::count_if(m_maps.begin(), m_maps.end(), [](const auto& map) { return map.ready(); }));
         if (name == "fan_palms") return double(m_fanPalms);
@@ -2204,6 +2243,7 @@ public:
             m_freeze = *flag;
             m_clock = sectionTime;
         } else if (name == "clock" && number) {
+            resetWaveMotion();
             m_clock = sectionTime = double(*number);
             m_weather.setTime(kWeatherStart + m_clock);
             for (auto& palm : m_palmWind) palm.first = true;
@@ -2278,6 +2318,7 @@ public:
         m_maps.clear();
         m_poleMaps = {};
         m_plasterMaps = {};
+        m_rockMaps = {};
         m_pavingMaps = {};
         m_scans.reset();
         m_manager.reset();
@@ -2301,6 +2342,7 @@ private:
     struct Anchorage {
         Floater boat;
         HarbourBoat::Type type;
+        yacht::Ride ride{};
         int registration = 0;
         bool detailed = false;
         LightId lamp{}, secondLamp{}, stern{}, terrace{}, spa{}, salon{}, bar{};
@@ -2383,7 +2425,7 @@ private:
         bool slopes = false;
         bool deckShadows = false;
         for (auto& a : m_fleet) {
-            place(a.boat);
+            place(a.boat, a.type == HarbourBoat::Yacht ? &a.ride : nullptr);
             const auto& pose = a.boat.transform;
             const auto world = [&](glm::vec3 p) { return glm::vec3(pose * glm::vec4(p, 1)); };
             const bool big = a.type == HarbourBoat::Yacht;
@@ -2473,6 +2515,11 @@ private:
     std::array<Finish, 6> m_launch{};
     std::array<InstanceId, 7> m_bowParts{};
     float m_propPhase = 0;
+    // A positive helm sends the shaft aft and to starboard. Forward thrust
+    // then pushes the stern to port and turns the bow to starboard.
+    static constexpr float kOutboardLock = 0.46f;
+    float outboardAngle() const { return kOutboardLock * m_rudder; }
+    float m_shaftOffset = 0;
     static glm::mat4 bowDial(int k, float reading) {
         const auto tilted = glm::rotate(placed(Bowrider::dials[k]), -Bowrider::rake, Bowrider::right);
         return glm::rotate(tilted, glm::pi<float>() * (1.24f - 1.48f * glm::clamp(reading, 0.f, 1.f)), Bowrider::aft);
@@ -2483,8 +2530,11 @@ private:
             return glm::translate(glm::rotate(glm::translate(model, at), angle, axis), -at);
         };
         auto [arch, motor, prop, wheel, lever, tach, speed] = m_bowParts;
-        const auto leg = pivot(hull, Bowrider::swivel, -0.46f * m_rudder, Bowrider::up);
+        const auto leg = pivot(hull, Bowrider::swivel, outboardAngle(), Bowrider::up);
+        const auto shaft = leg * glm::vec4(Bowrider::shaft, 1);
+        m_shaftOffset = glm::dot(shaft - hull * glm::vec4(Bowrider::swivel, 1), hull[0]);
         m_scene->setTransform(arch, hull);
+        for (auto lens : m_launchLights) m_scene->setTransform(lens, hull);
         m_scene->setTransform(motor, leg);
         m_scene->setTransform(prop, pivot(leg, Bowrider::shaft, m_propPhase, Bowrider::aft));
         m_scene->setTransform(wheel, pivot(hull, Bowrider::hub, -2.35f * m_rudder, Bowrider::wheelAxis()));
@@ -2525,10 +2575,10 @@ private:
     // short of the stem and swim step. Mass is seawater density times displaced volume.
     struct Hull {
         glm::vec3 half;
-        float mass, thrust, turnRadius, footprint;
+        float mass, thrust, turnRadius;
     };
-    static constexpr Hull kLaunch{{1.0f, 0.45f, 2.9f}, 4160.f, 9000.f, 9.f, 1.8f};
-    static constexpr Hull kCruiser{{1.70f, 0.62f, 5.51f}, 19970.f, 91000.f, 24.f, 0.f};
+    static constexpr Hull kLaunch{{1.0f, 0.45f, 2.9f}, 4160.f, 9000.f, 9.f};
+    static constexpr Hull kCruiser{{1.70f, 0.62f, 5.51f}, 19970.f, 91000.f, 24.f};
     const Hull& hullSpec() const { return m_cruiser ? kCruiser : kLaunch; }
     static constexpr float kHullCentre = 0.1f;
     glm::vec2 mooring() const { return kMooring + glm::vec2(m_cruiser ? 1.1f : 0.f, 0.f); }
@@ -3181,16 +3231,18 @@ private:
         }
         // The last band of salt-tolerant plants hugs the sand. Scatter in
         // patches rather than at regular intervals along the high-water mark.
-        const auto tips = island::shoot(scene);
-        if (!tips) return Error{tips.error()};
-        const auto saltBush = canopy(*tips, true);
         Random flora{17364u};
         std::array<MeshId, 3> blades;
         std::array<Species, 3> brush;
+        std::array<MeshId, 3> distantBrush;
         for (std::size_t i = 0; i < brush.size(); ++i) {
             island::Plant grass, bush;
             grass.tuft(flora, 0.18f + 0.35f * float(i));
-            bush.brush(flora, int(i));
+            MeshData sparse;
+            bush.brush(flora, int(i), sparse);
+            const auto farLeaves = addMesh(scene, sparse);
+            if (!farLeaves) return Error{farLeaves.error()};
+            distantBrush[i] = *farLeaves;
             const auto leaf = addMesh(scene, grass.leaves), stem = addMesh(scene, bush.stem),
                        crown = addMesh(scene, bush.leaves);
             if (!leaf) return Error{leaf.error()};
@@ -3208,17 +3260,26 @@ private:
                                .custom = {size, 3.8f, 0.013f * size, 0}});
         }
         const auto shrubAt = [&](vec2 p, float h, float size, Random& seed) {
-            const auto& type = brush[seed.next() % brush.size()];
+            const auto index = seed.next() % brush.size();
+            const auto& type = brush[index];
             const float tint = seed.uniform(0.55f, 1.21f);
             const auto root =
                 placed({p.x, h - 0.09f * size, p.y}, {size * 1.16f, size, size * 0.91f}, seed.uniform(0, 6.28f));
             const glm::vec4 sway(size * 1.32f, 3.8f, 0.009f * size, 0);
-            scene.addInstance({.mesh = type.stem, .material = bark, .transform = root, .custom = sway});
-            scene.addInstance({.mesh = type.crown,
-                               .material = saltBush,
-                               .transform = root,
-                               .color = {tint, tint, tint, 1.f},
-                               .custom = sway});
+            const auto wood =
+                scene.addInstance({.mesh = type.stem, .material = bark, .transform = root, .custom = sway});
+            const auto crown = [&](MeshId id, bool visible) {
+                return scene.addInstance({.mesh = id,
+                                          .material = shoots,
+                                          .transform = root,
+                                          .color = {tint, tint, tint, 1.f},
+                                          .custom = sway,
+                                          .visible = visible});
+            };
+            m_trees.push_back({{wood, crown(type.crown, true)},
+                               {{}, crown(distantBrush[index], false)},
+                               vec3(p.x, h + .58f * size, p.y),
+                               size * .23f});
         };
         Random border{94732u};
         const auto wax = scene.addMaterial({.surface = plants,
@@ -3919,6 +3980,12 @@ private:
         desc.look.scattering = glm::mix(look.scattering, glm::vec3(0.025f, 0.055f, 0.043f), amount) * m_murk;
     }
 
+    // A cut in time or a new wave spectrum is not a water velocity.
+    void resetWaveMotion() {
+        m_launchLevel.reset();
+        for (auto& a : m_fleet) a.ride = {};
+    }
+
     void applySea() {
         water::WaterDesc desc;
         desc.sea.windSpeed = m_wind;
@@ -3937,6 +4004,7 @@ private:
         m_desc = desc;
         if (m_scene) m_scene->setWater(desc);
         if (waves) {
+            resetWaveMotion();
             // The long waves, for what floats.
             m_waves = water::Waves(desc.sea, {.cascades = 2, .resolution = 64});
             m_made = true;
@@ -4099,12 +4167,17 @@ private:
     // Fit a waterplane to five pairs of points along the actual heading. The narrowing
     // entry carries less weight than the flat run aft. Solve height and trim together
     // since the centroid of the waterplane is behind the middle of the boat.
-    Buoyancy::Water cruiserWater(glm::vec2 centre, glm::vec2 forward, float speed) const {
+    Buoyancy::Water planingWater(glm::vec2 centre, glm::vec2 forward, float speed) const {
         const glm::vec2 right(-forward.y, forward.x);
         float area = 0, first = 0, second = 0, level = 0, moment = 0, beamMoment = 0, beamSecond = 0;
         for (int i = -2; i <= 2; ++i) {
-            const float x = float(i) * 2.5f;
-            const float w = i == 2 ? 0.75f : i == 1 ? 1.26f : 1.44f;
+            const float x = float(i) * (m_cruiser ? 2.5f : 1.30f);
+            const float w = m_cruiser ? (i == 2   ? 0.75f
+                                         : i == 1 ? 1.26f
+                                                  : 1.44f)
+                                      : (i == 2   ? 0.42f
+                                         : i == 1 ? 0.73f
+                                                  : 0.84f);
             const auto p = centre + forward * x;
             const float port = waterAt(p - right * w), starboard = waterAt(p + right * w);
             const float h = (port + starboard) * 0.5f;
@@ -4124,7 +4197,7 @@ private:
                 .normal = glm::normalize(glm::vec3(-slope.x, 1, -slope.y))};
     }
 
-    void place(Floater& f) {
+    void place(Floater& f, yacht::Ride* ride = nullptr) {
         const glm::vec3 forward(-std::sin(f.yaw), 0.0f, -std::cos(f.yaw));
         const glm::vec3 right(std::cos(f.yaw), 0.0f, -std::sin(f.yaw));
         const auto level = [&](float along, float across) {
@@ -4132,8 +4205,12 @@ private:
             return waterAt(f.position + glm::vec2(p.x, p.z));
         };
         glm::vec3 up;
-        if (m_cruiser && &f == &m_boat) {
-            const auto plane = cruiserWater(f.position, {forward.x, forward.z}, 0.f);
+        if (ride) {
+            const auto response = ride->moored(yacht::waterplane(level), sectionTime);
+            f.height = response.x + yacht::half.y - yacht::draft - kHullCentre;
+            up = glm::normalize(glm::vec3(0, 1, 0) - forward * response.y - right * response.z);
+        } else if (&f == &m_boat) {
+            const auto plane = planingWater(f.position, {forward.x, forward.z}, 0.f);
             f.height = plane.height - m_desc.level + f.ride;
             up = plane.normal;
         } else {
@@ -4231,6 +4308,7 @@ private:
         for (const auto id : m_district)
             m_scene->setInstanceColor(id, glm::vec4(1), glm::vec4(on ? 1.f : 0.f, 0, 0, 0));
         m_scene->setVisible(m_strips, on && m_cruiser);
+        for (auto lens : m_launchLights) m_scene->setVisible(lens, on && !m_cruiser);
         for (const Lamp& l : m_lamps) placeLamp(l);
     }
 
@@ -4356,6 +4434,24 @@ private:
                 if (l.onBoat && m_cruiser == l.cruiserOnly) placeLamp(l);
     }
 
+    // Also build against the older pinned engine until its next update.
+    template <class Desc>
+    void fitDryHull(Desc& desc) const {
+        if constexpr (requires { desc.dryHull; }) {
+            // The cut ends inside the transom, leaving the external swim step wet.
+            if (m_cruiser)
+                desc.dryHull = {.transform = glm::translate(m_boat.transform, glm::vec3(0, 1.24f, -0.15f)),
+                                .halfLength = 6.f,
+                                .halfHeight = 0.81f,
+                                .halfWidths = {0.13f, 1.52f, 1.89f, 1.83f, 1.67f}};
+            else
+                desc.dryHull = {.transform = glm::translate(m_boat.transform, glm::vec3(0, 0.62f, 0.09f)),
+                                .halfLength = 2.75f,
+                                .halfHeight = 0.56f,
+                                .halfWidths = {0.43f, 0.94f, 0.99f, 0.99f, 0.92f}};
+        }
+    }
+
     void floatThings() {
         const float t = float(sectionTime);
         const auto drift = m_poolAnchor + glm::vec3(0.29f * std::sin(0.38f * t), 0.013f * std::sin(2.78f * t),
@@ -4367,6 +4463,8 @@ private:
             sail();
         else
             place(m_boat);
+        fitDryHull(m_desc);
+        m_scene->setWater(m_desc);
         for (Floater& buoy : m_buoys) place(buoy);
         shadeBoats();
 
@@ -4521,10 +4619,11 @@ private:
             hull.mAngularDamping = 0.9f;
             hull.mAllowSleeping = false;
             m_hull = m_world->bodies().CreateAndAddBody(hull, JPH::EActivation::Activate);
-            // The mass and the box's volume give the buoyancy; the cruiser supplies its own water plane.
-            m_buoyancy.add(m_hull, {.linearDrag = 0.25f, .angularDrag = 0.3f, .footprint = hullSpec().footprint});
+            // The mass and the box's volume give the buoyancy; each hull supplies its own water plane.
+            m_buoyancy.add(m_hull, {.linearDrag = 0.25f, .angularDrag = 0.3f});
             m_owed = 0.0;
             m_sailTime = sectionTime;
+            m_launchLevel.reset();
             readHull(1.0f);
         } else {
             m_world->bodies().RemoveBody(m_hull);
@@ -4551,6 +4650,7 @@ private:
         bodies.SetLinearAndAngularVelocity(m_hull, JPH::Vec3::sZero(), JPH::Vec3::sZero());
         m_owed = 0.0;
         m_sailTime = sectionTime;
+        m_launchLevel.reset();
         readHull(1.0f);
     }
 
@@ -4561,27 +4661,34 @@ private:
         m_sailTime = sectionTime;
         if (passed > 0.0 && passed <= 0.5) m_owed += std::min(passed, 0.1);
         JPH::BodyInterface& bodies = m_world->bodies();
+        float rise = 0.f;
         const auto water = [&](glm::vec3 p) {
             const glm::vec2 xz(p.x, p.z);
-            if (m_cruiser) {
-                const auto bow = m_from.rotation * JPH::Vec3(0, 0, -1);
-                const auto f = JPH::Vec3(bow.GetX(), 0, bow.GetZ()).NormalizedOr(JPH::Vec3(0, 0, -1));
-                return cruiserWater(xz, {f.GetX(), f.GetZ()}, m_boatSpeed);
+            const auto bow = m_from.rotation * JPH::Vec3(0, 0, -1);
+            const auto f = JPH::Vec3(bow.GetX(), 0, bow.GetZ()).NormalizedOr(JPH::Vec3(0, 0, -1));
+            const auto plane = planingWater(xz, {f.GetX(), f.GetZ()}, m_boatSpeed);
+            if (!m_cruiser) {
+                // Track the long rise and fall without differentiating individual wave samples.
+                const float previous = m_launchLevel.value_or(plane.height);
+                rise = (plane.height - previous) / (0.24f + kTick);
+                m_launchLevel = previous + rise * kTick;
             }
-            return Buoyancy::Water{.height = m_desc.level + waterAt(xz), .normal = m_surface.normal(xz, shoalsAt(xz))};
+            return plane;
         };
         while (m_owed >= double(kTick)) {
             m_owed -= double(kTick);
             m_from = {bodies.GetCenterOfMassPosition(m_hull), bodies.GetRotation(m_hull)};
+            // Damp the velocity before buoyancy and gravity, to preserve static draft.
+            const float heave = bodies.GetLinearVelocity(m_hull).GetY();
             m_buoyancy.apply(*m_world, water, kTick);
-            drive();
+            drive(heave - 0.45f * rise);
             m_world->step(kTick);
         }
         readHull(float(m_owed / double(kTick)));
     }
 
     // One tick's forces on the hull.
-    void drive() {
+    void drive(float heave) {
         JPH::BodyInterface& bodies = m_world->bodies();
         const JPH::RVec3 at = bodies.GetCenterOfMassPosition(m_hull);
         const JPH::Quat turned = bodies.GetRotation(m_hull);
@@ -4590,10 +4697,14 @@ private:
         const JPH::Vec3 starboard(-ahead.GetZ(), 0.0f, ahead.GetX());
         const JPH::Vec3 v = bodies.GetLinearVelocity(m_hull);
         const float along = v.Dot(ahead), across = v.Dot(starboard);
-        // In the water the engine pushes along the heading and the keel holds against a sideways slide.
+        // Along the keel only the forward component of thrust accelerates
+        // the boat. Model the transverse component through the helm below.
+        const bool outboard = !m_cruiser;
+        const float angle = outboard ? outboardAngle() : 0.f;
+        const auto thrust = ahead * std::cos(angle);
         const float grip = std::clamp(m_buoyancy.submerged(m_hull) * 4.0f, 0.0f, 1.0f);
         bodies.AddForce(
-            m_hull, (ahead * (m_throttle * hullSpec().thrust) - starboard * (across * hullSpec().mass * 3.0f)) * grip);
+            m_hull, (thrust * (m_throttle * hullSpec().thrust) - starboard * (across * hullSpec().mass * 3.0f)) * grip);
         JPH::Vec3 spin = bodies.GetAngularVelocity(m_hull);
         if (m_cruiser) {
             // Dynamic lift grows with headway. Leave the hull ballistic when clear
@@ -4602,7 +4713,7 @@ private:
             const float run = glm::clamp(along * std::max(0.f, along) / 100.f, 0.f, 1.f);
             const float lift = 4.38f * run;
             bodies.AddForce(m_hull, JPH::Vec3(0, mass * lift, 0), at + ahead * 1.36f);
-            bodies.AddForce(m_hull, JPH::Vec3(0, -mass * 3.1f * v.GetY(), 0));
+            bodies.AddForce(m_hull, JPH::Vec3(0, -mass * 3.1f * heave, 0));
             const glm::vec3 h = kCruiser.half;
             const float pitch = (h.y * h.y + h.z * h.z) / 3.f, roll = (h.x * h.x + h.y * h.y) / 3.f;
             // The lateral load banks the inside chine into the turn. Use
@@ -4614,9 +4725,20 @@ private:
             bodies.AddTorque(
                 m_hull,
                 (starboard * (pitch * 3.35f * spin.Dot(starboard)) + ahead * (roll * 3.95f * spin.Dot(ahead))) * -mass);
+        } else {
+            // The short launch used to resonate with the chop. Damp heave, pitch
+            // and roll in proportion to the mass and the two moments of inertia.
+            // Release the forces as the chines clear the wave. Yaw stays free.
+            const float mass = kLaunch.mass * grip;
+            const auto h = kLaunch.half;
+            const float pitch = (h.y * h.y + h.z * h.z) / 3.f, roll = (h.x * h.x + h.y * h.y) / 3.f;
+            bodies.AddForce(m_hull, JPH::Vec3(0, -mass * 7.2f * heave, 0));
+            bodies.AddTorque(m_hull, -mass * (starboard * (pitch * 7.f * spin.Dot(starboard)) +
+                                              ahead * (roll * 5.2f * spin.Dot(ahead))));
         }
         // The rudder turns the boat by the water that flows past it.
-        const float turn = -m_rudder * along / hullSpec().turnRadius;
+        const float helm = outboard ? std::sin(angle) / std::sin(kOutboardLock) : m_rudder;
+        const float turn = -helm * along / hullSpec().turnRadius;
         spin.SetY(spin.GetY() + (turn - spin.GetY()) * (1.0f - std::exp(-2.5f * kTick)) * grip);
         bodies.SetAngularVelocity(m_hull, spin);
         // The bed under the bow, the middle and the stern holds the hull up and brakes it: the boat runs aground on
@@ -4814,7 +4936,7 @@ private:
     std::unique_ptr<assets::AssetManager> m_manager;
     std::optional<SceneAssets> m_scans;
     std::vector<assets::AssetRef<TextureAsset>> m_maps;
-    std::array<assets::AssetRef<TextureAsset>, 3> m_poleMaps, m_plasterMaps, m_pavingMaps;
+    std::array<assets::AssetRef<TextureAsset>, 3> m_poleMaps, m_plasterMaps, m_pavingMaps, m_rockMaps;
     struct TreeParts {
         InstanceId stem, leaves;
     };
@@ -4832,14 +4954,19 @@ private:
         const float range =
             78.f * std::sqrt(glm::clamp(settings.renderScale, 0.25f, 1.5f)) / std::tan(0.5f * camera.fovY);
         for (auto& tree : m_trees) {
-            if (!tree.reduced.stem) continue;
+            if (!tree.reduced.leaves) continue;
             const auto offset = tree.crown - eye;
             const float limit = range * tree.scale * (tree.distant ? 0.88f : 1.f);
             const bool distant = glm::dot(offset, offset) > limit * limit;
             if (distant == tree.distant) continue;
             tree.distant = distant;
-            for (auto id : {tree.full.stem, tree.full.leaves}) m_scene->setVisible(id, !distant);
-            for (auto id : {tree.reduced.stem, tree.reduced.leaves}) m_scene->setVisible(id, distant);
+            // Scrub shares a single stem mesh across the two crowns.
+            if (tree.reduced.stem) {
+                m_scene->setVisible(tree.full.stem, !distant);
+                m_scene->setVisible(tree.reduced.stem, distant);
+            }
+            m_scene->setVisible(tree.full.leaves, !distant);
+            m_scene->setVisible(tree.reduced.leaves, distant);
         }
     }
     struct PalmWind {
@@ -4957,6 +5084,7 @@ private:
     };
     std::array<Chine, 2> m_chines{};
     InstanceId m_strips;
+    std::array<InstanceId, 3> m_launchLights{};
     WakeId m_cruiserWake;
     int m_minute = -1; // Manual angles outside the time slider.
     float m_elevation = 40.0f;
@@ -5001,6 +5129,7 @@ private:
     float m_rudder = 0.0f;   // -1 (to port) .. 1 (to starboard)
     double m_sailTime = 0.0; // the section's clock the physics has reached, and what is left of it for a tick
     double m_owed = 0.0;
+    std::optional<float> m_launchLevel;
     bool m_freeze = false;
     double m_clock = 0.0;
     // Frames since the waves were held and anything was last set: a script waits for a number of them, so that a

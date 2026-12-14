@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG b73730df9f4736f1aebd09330d7e12058e8331d7)
+    GIT_TAG 870ba74788b24ae623400f6935b1bbac6e9c6ff2)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -25,9 +25,11 @@ if(QUENCH_HEADLESS)
 endif()
 
 quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src
-    TEXTURES materials/plaster_color.jpg materials/limestone_color.jpg
+    TEXTURES materials/rock_face_03_diff_4k.jpg
+             materials/plaster_color.jpg materials/limestone_color.jpg
              materials/wood_color.jpg materials/bark_color.jpg materials/pinna_color.jpg materials/foliage_color.jpg
-    DATA_TEXTURES materials/plaster_mr.jpg materials/plaster_normal.jpg materials/limestone_mr.jpg materials/limestone_normal.jpg
+    DATA_TEXTURES materials/rock_face_03_arm_2k.jpg materials/rock_face_03_nor_gl_4k.jpg
+                  materials/plaster_mr.jpg materials/plaster_normal.jpg materials/limestone_mr.jpg materials/limestone_normal.jpg
                   materials/wood_mr.jpg materials/wood_normal.jpg materials/bark_mr.jpg materials/bark_normal.jpg materials/pinna_normal.jpg
                   materials/foliage_normal.jpg
     FILES materials/CREDITS.md)

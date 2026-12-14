@@ -50,4 +50,26 @@ wait 0.6
 expect crown_wind > 4
 expect wind_error < 0.0001
 capture rosette_wind.png
+# Inspect the wet band and the vertical faces of the channel rocks.
+set sun_azimuth -72
+set sun_elevation 32
+set wind 5
+until rock_maps == 3 12
+# Hold the surface and give each camera the same temporal history on Metal and WebGPU.
+set freeze 1
+set clock 4
+set view lagoon
+camera 255 12 13 -52 1.5 -196
+until still_frames >= 48 2
+capture channel_rock.png
+set clock 4
+set view lagoon
+camera 222 14 8 -52 1.5 -196
+until still_frames >= 48 2
+capture channel_close.png
+set clock 4
+set view lagoon
+camera 210 14 9 86 0.8 -168
+until still_frames >= 48 2
+capture harbour_rock.png
 quit

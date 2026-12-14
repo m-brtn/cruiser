@@ -60,22 +60,6 @@ float stoneNoise(float3 p) {
     return lerp(valueNoise(a),valueNoise(a+float2(37,71)),smoothstep(0.0,1.0,frac(q.z)));
 }
 
-// Distance to the bisector between two neighbouring fracture cells.
-float fissure(float2 p) {
-    float2 g = floor(p);
-    float d1 = 8.0, d2 = 8.0;
-    [unroll] for (int j=-1; j<=1; ++j) {
-        [unroll] for (int i=-1; i<=1; ++i) {
-            float2 c = g + float2(i,j);
-            float2 q = c + 0.12 + 0.76*float2(hash12(c),hash12(c+7.13)) - p;
-            float d = dot(q,q);
-            d2 = min(d2,max(d1,d));
-            d1 = min(d1,d);
-        }
-    }
-    return sqrt(d2) - sqrt(d1);
-}
-
 QuenchSurface relief(QuenchSurface s, float3 p, float height) {
     const float3 dx = ddx(p), dy = ddy(p);
     const float3 u = cross(dy, s.normal), v = cross(s.normal, dx);
@@ -85,31 +69,60 @@ QuenchSurface relief(QuenchSurface s, float3 p, float height) {
     return s;
 }
 
-QuenchSurface limestone(QuenchSurface s, float3 p) {
-    const float w = max(length(ddx(p)),length(ddy(p)));
-    const float bed = stoneNoise(p*float3(0.55,1.35,0.64));
-    const float m = stoneNoise(p * 2.3 + bed) - 0.5;
-    const float grain = (stoneNoise(p * 9.6) - 0.5) * sandShows(0.27,w);
-    const float pores = (stoneNoise(p * 35.3) - 0.5) * sandShows(0.085,w);
-    const float grit = (stoneNoise(p * 113.0) - 0.5) * sandShows(0.026,w);
-    const float2 q = p.xz * float2(0.71,0.92) + p.y * float2(0.37,-1.23);
-    const float seam = fissure(q + 0.33*bed + 0.26*m + 0.121*grain);
-    const float width = 0.028 + 0.15*saturate(m+0.14);
-    const float split = (1.0-smoothstep(0.0,width+w,seam))*smoothstep(0.25,0.62,bed+grain)*
-                        sandShows(0.33,w)*width/(width+w);
-    const float pit = smoothstep(0.22,0.45,-pores-0.44*grain+grit*0.52);
-    const float tide = p.y + 0.32*m + 0.17*grain + 0.12*pores;
-    const float wet = 1.0-smoothstep(0.03,0.49,tide);
-    const float algae = (1.0-smoothstep(0.09,0.74,tide)) * smoothstep(0.24,0.61,bed+m);
-    const float chalk = smoothstep(0.49,0.78,bed+0.4*grain+0.26*pores);
-    s.albedo *= lerp(float3(0.52,0.52,0.54),float3(1.36,1.28,1.22),bed);
-    s.albedo = lerp(s.albedo, float3(0.38,0.35,0.30),0.27*chalk);
-    s.albedo *= lerp(float3(1,1,1),float3(0.21,0.29,0.15),algae);
-    s.albedo *= max(0.22,0.98+0.81*m+0.88*grain+0.93*pores+0.78*grit) *
-                (1.0-0.71*split)*(1.0-0.63*pit)*(1.0-0.57*wet);
-    s.occlusion = 1.0-0.62*max(split,pit);
-    s.roughness = lerp(0.84+0.23*grain,0.29,wet);
-    return relief(s,p,0.092*m + 0.033*grain + 0.009*pores + 0.003*grit - 0.031*split - 0.006*pit);
+// Read the same patch of the scan for colour, crevices, gloss and slope.
+// The scan is OpenGL (+V up), but row zero in the cooked image is at the top.
+struct RockSample {
+    float3 colour;
+    float2 aoRough;
+    float2 slope;
+};
+
+RockSample rockPlane(float2 uv) {
+    RockSample r;
+    r.colour = quenchTexture0.Sample(quenchSampler0,uv).rgb;
+    r.aoRough = quenchTexture1.Sample(quenchSampler1,uv).rg;
+    float3 normal = quenchTexture2.Sample(quenchSampler2,uv).rgb * 2.0 - 1.0;
+    float2 grit = quenchTexture2.Sample(quenchSampler2,uv*5.31+0.38).rg * 2.0 - 1.0;
+    r.slope = (normal.xy / max(normal.z,0.55) + 0.32*grit) * float2(1,-1);
+    return r;
+}
+
+QuenchSurface tidalRock(QuenchSurface s, QuenchSurfaceInput i) {
+    const float3 n = i.normal;
+    // Keep smooth transitions across bevels but reject a projection seen
+    // edge-on by the actual triangle, even when its vertex normals point up.
+    float3 face = abs(cross(ddx(i.world),ddy(i.world)));
+    face *= rsqrt(max(dot(face,face),1e-24));
+    float3 weight = pow(abs(n),4.0) * smoothstep(0.06,0.41,face) + 0.025*face*face;
+    weight /= max(dot(weight,float3(1,1,1)),1e-6);
+    float3 p = i.world * 0.5;
+    float weather = stoneNoise(i.world*0.68);
+    p += (weather-0.5)*float3(0.16,0.09,-0.13);
+    RockSample x = rockPlane(p.zy);
+    RockSample y = rockPlane(p.xz+float2(0.73,0.21));
+    RockSample z = rockPlane(p.xy+float2(0.34,0.62));
+    float3 rock = weight.x*x.colour + weight.y*y.colour + weight.z*z.colour;
+    float2 arm = weight.x*x.aoRough + weight.y*y.aoRough + weight.z*z.aoRough;
+    float3 bump = weight.x*float3(0,x.slope.yx) + weight.y*float3(y.slope.x,0,y.slope.y)
+                + weight.z*float3(z.slope,0);
+    s.normal = normalize(n + 1.12*(bump-n*dot(n,bump)));
+
+    // Bleached ledges above the spray line, olive staining in damp hollows.
+    float luma = dot(rock,float3(0.25,0.65,0.10));
+    float fleck = stoneNoise(i.world*8.6);
+    float tide = i.world.y + 0.48*(weather-0.5) + 0.23*(fleck-0.5) + 0.28*(arm.x-1.0);
+    float wet = 1.0-smoothstep(0.05,0.68,tide);
+    float chalk = smoothstep(0.38,0.82,weather+0.25*n.y+0.18*(fleck-0.5));
+    float algae = wet*smoothstep(0.35,0.8,fleck+0.5*(1.0-arm.x));
+    // Cruiser stores limestone hue and cavity shading directly in vertex colours.
+    float exposure = smoothstep(0.018,0.34,i.color.g);
+    float3 mineral = lerp(float3(0.76,0.77,0.76),float3(1.13,1.05,0.95),exposure);
+    float3 stone = lerp(rock,luma*mineral,0.8);
+    s.albedo = stone * (1.23+0.79*chalk) * lerp(float3(1,1,1),float3(0.54,0.61,0.42),algae)
+             * (1.0-0.47*wet) * lerp(0.43,1.0,exposure);
+    s.occlusion = lerp(0.28,1.0,arm.x) * lerp(0.18,1.0,exposure);
+    s.roughness = lerp(0.35+0.59*arm.y,0.13+0.27*arm.y,wet);
+    return s;
 }
 
 // Pier::Finish in vertex alpha. Timber UVs follow the cut in metres, so
@@ -1509,7 +1522,7 @@ QuenchSurface sand(QuenchSurfaceInput i) {
     }
     if (quenchMaterial.params[1].x > 2.5) return lightStation(s,i,quenchMaterial.params[1].x);
     if (quenchMaterial.params[1].x > 1.5) return marker(s,i);
-    if (quenchMaterial.params[1].x > 0.5) return limestone(s, i.world);
+    if (quenchMaterial.params[1].x > 0.5) return tidalRock(s,i);
     if (quenchMaterial.params[1].w > 0.5) return pierSurface(s,i);
     // Distant pools on the terraces. Two crossing ripple trains disturb the
     // normal and the focus of the light on the blue tile.
@@ -1648,8 +1661,11 @@ QuenchSurface sand(QuenchSurfaceInput i) {
     const float dune = smoothstep(102.0,111.0,xz.x)*(1.0-smoothstep(-87.0,-78.0,xz.y));
     const float root = valueNoise(xz/4.7)+0.48*(valueNoise(xz*0.86)-0.5);
     const float sparse = 1.0-smoothstep(0.86,2.31,h+0.63*(root-0.5)+0.52*fibre);
-    const float grown = (1.0-0.86*dune*sparse)*smoothstep(0.19,0.78,0.36*grassy+0.64*band+0.94*(cluster-0.49)+0.33*flake+0.26*grit)
-                        * smoothstep(0.61,1.16,h);
+    // Exposed sand between roots and sharp, frayed ends to the sod.
+    const float roots = 0.36*grassy+0.64*band+0.94*(cluster-0.49)+0.33*flake+0.26*grit
+                      +0.46*fibre+0.26*(fine.r-0.31)-0.47*dune*sparse;
+    const float filterWidth=0.052+0.26*smoothstep(0.015,0.27,w);
+    const float grown = smoothstep(0.44-filterWidth,0.44+filterWidth,roots)*smoothstep(0.61,1.16,h);
     const float dry = smoothstep(0.44,0.94,1.0-moss+0.53*(patch-0.5)+0.47*shortGrass.b);
     const float3 leaf = lerp(float3(0.043,0.082,0.026),float3(0.126,0.176,0.049),cluster);
     const float3 hay = lerp(float3(0.133,0.104,0.046),float3(0.33,0.251,0.114),shortGrass.b);
@@ -1673,7 +1689,7 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         const float gritMix=(gravel.b-0.42)*0.82+(grain.b-0.42)*0.54;
         const float strands=(fine.a-0.48)*close;
         const float edge=i.uv.y+0.56*(patch-0.5)+0.29*warp+0.49*fibre+0.43*strands+0.34*gritMix;
-        const float grassMask=smoothstep(0.19,0.64,edge)*smoothstep(0.29,1.08,h);
+        const float grassMask=smoothstep(0.41-filterWidth,0.41+filterWidth,edge+0.26*(fine.r-0.31))*smoothstep(0.29,1.08,h);
         const float earth=smoothstep(0.14,0.57,edge+0.18*under)*smoothstep(0.26,0.95,h);
         const float3 sand=lerp(albedo,float3(0.59,0.488,0.322)*(0.91+0.37*warp+0.22*flake),smoothstep(0.56,1.07,h));
         const float3 gravelBed=lerp(sand,float3(0.179,0.117,0.063)*(0.64+0.62*patch),earth);

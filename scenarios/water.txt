@@ -9,6 +9,7 @@
 section water
 reset_section
 reset_camera
+until rock_maps == 3 12
 
 set dither 0
 set clock 10
@@ -175,6 +176,16 @@ set rudder 0.7
 wait 2
 expect boat_yaw < -10
 expect boat_speed > 2
+# The shaft moves to starboard to turn the bow to starboard. Measure
+# its position relative to the transom even when the hull is banked.
+expect shaft_offset > 0.12
+set rudder -0.7
+wait 0.05
+expect shaft_offset < -0.12
+set rudder 0
+wait 0.05
+expect shaft_offset < 0.001
+expect shaft_offset > -0.001
 set wakes 0
 wait 0.1
 expect water_wake_map == 0
@@ -408,4 +419,31 @@ expect radar_angle < 90.01
 set freeze 0
 set sail 0
 set cruiser 0
+
+# Storm crest at the anchored yacht's swim step.
+set storm sea
+set view yacht
+set clock 18.3
+wait 0.58
+expect yacht_clearance > 0
+
+# The short launch used to overshoot the crest, then lose nearly all
+# support as it dropped into the trough. Start with a fresh storm clock.
+reset_section
+set quality low
+set storm boat
+set cruiser 0
+set clock 0
+set freeze 0
+set throttle 1
+set rudder 0
+wait 3.8
+expect boat_height > -0.75
+wait 1.6
+expect boat_pitch < 7
+expect boat_pitch > -7
+wait 0.6
+expect boat_height < 1
+expect boat_submerged > 0.08
+set sail 0
 quit
