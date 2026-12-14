@@ -1,0 +1,15 @@
+build/
+dist/
+*.bmp
+*.png
+!icon/*.png
+imgui.ini
+.DS_Store
+compile_commands.json
+CMakeUserPresets.json
+
+!assets_src/**/*.png
+*.blend[0-9]*
+*.blend@
+*.mov
+*.mp4

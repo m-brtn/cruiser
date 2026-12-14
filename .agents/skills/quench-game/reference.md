@@ -1,0 +1,1143 @@
+# Quench game reference
+
+Code for the modules in [SKILL.md](SKILL.md), as a game uses them. Names come from the engine's headers
+(`include/quench/`); read them for everything not shown. `my_game` stands for the game's target.
+
+## Contents
+
+- CMake
+- A lit scene with the renderer (and own surface shading)
+- Cooked assets in the scene
+- Weather and clouds
+- Particles and trails
+- Water
+- Physics
+- Audio
+- Input and ImGui
+- Animation
+- Navigation
+- Microphone
+- HTTP requests
+- Assistant
+- Live session
+- Jobs
+- Heat
+- Profiling
+- Scenario checks, captures and golden images
+- iOS
+- Web
+
+## CMake
+
+The template's `CMakeLists.txt` fetches the engine and returns early in `host-tools` (`QUENCH_HEADLESS`). Add the
+modules, the cooked assets and the tests after that return:
+
+```cmake
+quench_cook_assets(my_game_cooked
+    SOURCE_DIR assets_src
+    TEXTURES textures/ground.png            # sRGB color
+    DATA_TEXTURES textures/ground_normal.png # linear data: normal, metallic-roughness, masks
+    MODELS models/crate.gltf                # glTF or GLB; its textures are cooked next to it
+    SOUNDS sounds/thud.wav)                 # WAV, FLAC, MP3, Ogg Vorbis: checked and copied
+
+quench_add_game(my_game
+    NAME "My Game"
+    BUNDLE_ID com.example.my-game
+    ICON icon/icon.png
+    ASSETS assets                           # copied as they are
+    COOKED_ASSETS my_game_cooked            # cooked files win over plain ones of the same name
+    DEFERRED_ASSETS music/*.mp3             # web: beside the page in my_game.assets/, fetched while it runs
+    MICROPHONE "My Game listens to your spoken commands."  # only a game that records; iOS's prompt shows it
+    ORIENTATIONS landscape
+    SOURCES src/Game.cpp)
+target_link_libraries(my_game PRIVATE quench_render quench_physics) # quench_animation for characters
+```
+
+`quench_add_game()` defines `QUENCH_GAME_NAME` and `QUENCH_GAME_VERSION` for the sources and copies the assets to
+`assets/` next to the executable (into the bundle on iOS). `quench_add_shaders(my_game NAME <set> SOURCE <file>.hlsl
+ENTRIES <entry>:vertex <entry>:fragment)` embeds a shader set: `#include <<set>_shaders.h>`, then
+`quench::shaders::<set>.find("<entry>")`.
+
+## A lit scene with the renderer
+
+```cpp
+#include <quench/app/App.h>
+#include <quench/render/Daylight.h>
+#include <quench/render/MeshBuilder.h>
+#include <quench/render/Renderer.h>
+
+#include <glm/ext/matrix_transform.hpp>
+
+using namespace quench;
+
+class MyGame final : public app::Game {
+public:
+    Result<void> init(app::App& app) override {
+        Result<render::Renderer> renderer = render::Renderer::create(app.device());
+        if (!renderer) return Error{renderer.error()};
+        m_renderer.emplace(std::move(*renderer));
+        m_scene.emplace(app.device());
+        render::Scene& scene = *m_scene;
+
+        Result<render::MeshId> ground = scene.addMesh(render::planeMesh(glm::vec2(10.0f), 10.0f).desc("ground"));
+        Result<render::MeshId> box = scene.addMesh(render::boxMesh(glm::vec3(0.5f)).desc("box"));
+        if (!ground) return Error{ground.error()};
+        if (!box) return Error{box.error()};
+        const render::MaterialId grey = scene.addMaterial({.baseColor = {0.5f, 0.5f, 0.5f, 1.0f}, .roughness = 0.8f});
+        const render::MaterialId red = scene.addMaterial({.baseColor = {0.8f, 0.1f, 0.05f, 1.0f}, .roughness = 0.4f});
+        scene.addInstance({.mesh = *ground, .material = grey});
+        m_box = scene.addInstance({.mesh = *box, .material = red, .transform = boxTransform(1.0f)});
+
+        const glm::vec3 towardSun = render::skyDirection(35.0f, 140.0f);
+        const render::Daylight day = render::daylightFor(towardSun);
+        scene.addLight({.type = render::LightType::Directional, .color = day.sunColor, .direction = -towardSun});
+        // Optional linear red/blue camera gains relative to green, applied before the SDR or HDR tone curve.
+        // day.environment.whiteBalance = {0.97f, 1.02f};
+        scene.setEnvironment(day.environment);
+        return {};
+    }
+
+    void update(app::App& app, double frameDt) override {
+        (void)frameDt;
+        m_scene->setTransform(m_box, boxTransform(float(m_previousY + (m_y - m_previousY) * app.alpha())));
+    }
+
+    void render(app::App& app, app::Frame& frame) override {
+        (void)app;
+        const render::View view{.view = glm::lookAt(glm::vec3(0.0f, 3.0f, 7.0f), glm::vec3(0.0f, 0.5f, 0.0f),
+                                                    glm::vec3(0.0f, 1.0f, 0.0f)),
+                                .fovY = glm::radians(50.0f),
+                                .nearPlane = 0.1f};
+        m_renderer->render(*m_scene, view, frame.commands, frame.target, frame.output);
+    }
+
+    void shutdown(app::App& app) override {
+        (void)app;
+        m_scene.reset(); // the scene before the renderer, both before the device
+        m_renderer.reset();
+    }
+
+private:
+    static glm::mat4 boxTransform(float y) { return glm::translate(glm::mat4(1.0f), glm::vec3(0.0f, y, 0.0f)); }
+
+    std::optional<render::Renderer> m_renderer;
+    std::optional<render::Scene> m_scene;
+    render::InstanceId m_box;
+    double m_y = 1.0, m_previousY = 1.0; // set in fixedStep
+};
+```
+
+- Settings: `m_renderer->setSettings(render::RenderSettings{...})` (anti-aliasing, shadows, bloom, tone curve,
+  render scale, the traced effects). `effects()` is what runs after the device's fallbacks, `fallbacks()` says why.
+- Handles are plain values; removing a mesh or material needs its instances removed first. `setTransform(...,
+  teleport = true)` for a respawn (no motion blur from the old place).
+- `render::reversedPerspective(fovY, aspect, near)` is the renderer's projection, for picking and projecting points
+  (`scenarioPoint`).
+
+### Own surface shading
+
+A surface shader is an HLSL function the engine lights; materials name it by `MaterialDesc::surface`:
+
+```hlsl
+#include "quench/Surface.hlsli"
+
+#if defined(QUENCH_STAGE_FRAGMENT)
+QuenchSurface stripes(QuenchSurfaceInput i) {
+    QuenchSurface s = quenchStandardSurface(i); // the material's values and textures
+    s.albedo *= frac(i.world.x) < 0.5 ? 1.0 : 0.4;
+    return s;
+}
+#endif
+
+#define QUENCH_SURFACE stripes
+#include "quench/SurfaceEntries.hlsli"
+```
+
+```cmake
+quench_add_shaders(my_game NAME my_surface SOURCE shaders/stripes.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+# Optional: the same function in ray hits (traced reflections, indirect light, the probe grid, the path tracer)
+quench_add_ray_hits(my_game NAME my_hits SURFACES shaders/stripes.hlsl)
+```
+
+```cpp
+#include <my_hits_shaders.h>
+#include <my_surface_shaders.h>
+
+Result<render::SurfaceId> stripes = m_renderer->addSurface({
+    .vertexShader = quench::shaders::my_surface.find("surface_vs"),
+    .fragmentShader = quench::shaders::my_surface.find("surface_fs"),
+    .basicFragmentShader = quench::shaders::my_surface.find("surface_basic_fs"),
+    .localShadowFragmentShader = quench::shaders::my_surface.find("surface_local_shadows_fs"),
+    .rayHitShaders = &quench::shaders::my_hits, // only with quench_add_ray_hits()
+    .rayHit = 1,                                // the file's number in SURFACES, from 1
+    .name = "stripes"});
+```
+
+- Without `rayHitShaders` the hits of its materials take the standard surface from the material's values (fine for
+  most surfaces; the default). One `quench_add_ray_hits()` set per renderer lists every surface file that needs it.
+- In the hits `QUENCH_SURFACE_HIT` is 1: textures read their 256 x 256 copies at level 0 (at the level of the
+  ray's footprint for the rays to a water's floor), `ddx`, `ddy` and `fwidth`
+  are 0 (filter by the footprint only in the raster), `pixel` is 0. A surface that declares resources of its own keeps
+  them behind `#if !QUENCH_SURFACE_HIT`. The files of a set are compiled into one source: their macros must not
+  clash.
+- `RenderStats::rayHitSurfaces` counts the instances whose hits run their function (on a device that traces).
+  `docs/render.md`, "Surface shaders" and "Ray hits of surfaces".
+
+## Cooked assets in the scene
+
+```cpp
+#include <quench/render/SceneAssets.h>
+
+// members, in this order (destroyed in reverse): the scene, then SceneAssets, then the references
+std::optional<render::SceneAssets> m_sceneAssets;
+assets::AssetRef<render::ModelAsset> m_crate;
+
+// init, after the scene exists
+m_sceneAssets.emplace(*m_scene, app.assets());
+m_crate = m_sceneAssets->loadModel("models/crate.qmodel"); // loading; a grey box until it is ready
+m_sceneAssets->addModel(m_crate, glm::translate(glm::mat4(1.0f), glm::vec3(2.0f, 0.0f, 0.0f)));
+
+// update, every frame (the app has updated app.assets() before Game::update)
+m_sceneAssets->update();
+
+// shutdown, before the scene
+m_crate = {};
+m_sceneAssets.reset();
+```
+
+`m_crate.ready()` turns true when the model is uploaded; a failed load shows a magenta box and logs one line. A
+model's own textures are cooked next to it (`models/crate_0.ktx2`) and loaded with it.
+
+Textures for the game's own materials: the handle is valid at once (white until loaded), so the material can be
+added in `init`. Keep the references as members, released before `SceneAssets` like the models.
+
+```cpp
+m_groundColor = m_sceneAssets->loadTexture("textures/ground.ktx2");         // AssetRef<render::TextureAsset>
+m_groundNormal = m_sceneAssets->loadTexture("textures/ground_normal.ktx2"); // cooked from DATA_TEXTURES
+render::MaterialDesc ground{.baseColor = {0.8f, 0.8f, 0.8f, 1.0f}, .roughness = 0.8f};
+ground.textures[0] = m_groundColor->texture(); // 0 base color, 1 metallic-roughness, 2 normal map, 3 emissive
+ground.textures[2] = m_groundNormal->texture();
+const render::MaterialId groundMaterial = m_scene->addMaterial(ground);
+```
+
+One texture set for every device (Basis Universal, transcoded on the loading job to what the GPU samples):
+
+```cmake
+quench_cook_assets(my_game_portable SOURCE_DIR assets_src
+    TEXTURES textures/ground.png DATA_TEXTURES textures/ground_normal.png
+    TEXTURE_FORMAT basis)  # BASIS_CODEC auto (default: UASTC for data, ETC1S for color), etc1s or uastc
+```
+
+Loaded the same way; `m_groundColor->basisCodec()` names the file's codec and `format()` what it became.
+
+## Weather and clouds
+
+The weather is headless (`quench_weather`, which `quench_render` links); the renderer draws its clouds and their
+shadows. It is a pure function of its settings, cells and clock, so scripted runs give the same sky every time.
+
+```cpp
+#include <quench/render/Renderer.h>
+#include <quench/render/Scene.h>
+#include <quench/weather/Weather.h>
+
+weather::Weather m_weather; // member
+
+// init
+weather::Settings s;
+s.coverage = 0.35f;                         // 0 clear .. 1 overcast
+s.type = weather::CloudType::Cumulus;       // Stratus, Cumulus, Towering, Cumulonimbus
+s.wind = {.direction = {1, 0}, .speed = 10}; // m/s at the clouds, the way the air moves
+m_weather.setSettings(s);
+m_weather.setTime(1200.0);                  // a start that is not the field's first shape
+m_shower = m_weather.addCell({.position = {2000, -8000}, .radius = 3000, .precipitation = 1}); // one raining cloud
+render::RenderSettings rs = m_renderer->settings();
+rs.clouds = render::Clouds::Volumetric;     // off by default; Layer is the cheap 2D layer and the fallback
+rs.cloudResolution = 0.5f;                  // half size, accumulated over frames
+m_renderer->setSettings(rs);
+
+// Game::update, every frame
+m_weather.update(frameDt);
+m_scene->setWeather(m_weather);             // a copy: set it again after each update
+const float rain = m_weather.precipitation(playerPosition);                 // 0..1 above a point
+const float far = m_weather.distanceToPrecipitation({playerPosition.x, playerPosition.z}); // m, for distant rain
+```
+
+`m_renderer->effects().clouds` says what is drawn (Volumetric falls back to Layer by `gpu::Caps`; clouds need
+`RenderSettings::sky`), `stats().cloudCover` how overcast it is above the camera. The sun's light on surfaces goes
+through the clouds' shadow (`cloudShadows`; `cloudShadowHeight`: the plane its map lies on, the ground's height
+for a world above the clouds; a surface above its column's clouds is in the sun either way), the clouds are drawn
+in front of surfaces that reach into them or lie under a camera above them (`stats().cloudsOverScene`; transparent
+surfaces are drawn over the clouds, and a game's Transparent-stage pass then runs in a render pass of its own
+after them, with the frame's bindings bound as before), no rain or snow falls at or above the cloud base, the
+sky's ambient light and the fog grey with the cover, and surfaces
+reflect a cube of the sky with its clouds (`skyCubeSize`, `skyCubeFacesPerFrame`). Costs and phone settings:
+`docs/weather.md`, "Phones and fallbacks"; `examples/demo/sections/WeatherSection.cpp` (presets, a shower cell, the
+sun's day).
+
+Rain falls where the weather's precipitation does (a cell, or `Settings::precipitation`); the renderer draws it,
+the weather remembers how wet the ground got, and `audio::WeatherAudio` plays it:
+
+```cpp
+#include <quench/audio/WeatherAudio.h>
+
+std::optional<audio::WeatherAudio> m_rainSound; // member; destroyed before the AudioSystem
+
+// init
+rs.rain = render::Rain::Medium;             // off by default; Low on phones (no splashes); High for close-ups
+rs.rainShafts = true;                       // with clouds: the shafts under raining clouds from afar
+m_puddles = m_scene->addMaterial({.baseColor = {0.4f, 0.4f, 0.4f, 1}, .roughness = 0.7f, .puddles = 1.0f});
+m_lake = m_scene->addMaterial({.baseColor = {0.05f, 0.08f, 0.1f, 1}, .roughness = 0.05f, .water = true});
+m_rainSound.emplace(app.audio());           // the engine's default sounds (below), bus "effects"
+
+// Game::update, every frame, before setWeather
+m_weather.setWetnessFocus({cameraPosition.x, cameraPosition.z}); // the remembered wetness follows the camera
+m_rainSound->update({.precipitation = m_weather.precipitation(listener),
+                     .distanceToRain = m_weather.distanceToPrecipitation({listener.x, listener.z}),
+                     .cover = std::max(m_renderer->stats().rainCover, 0.0f)}, frameDt);
+```
+
+```cmake
+quench_weather_sounds(my_game_weather_sounds)                    # the defaults: quench/weather/rain_*.wav
+quench_add_game(my_game ... COOKED_ASSETS my_game_cooked my_game_weather_sounds)
+```
+
+- `MaterialDesc::wetness` (1 by default) scales how wet a material gets, `puddles` (0..1) collects standing water
+  in its hollows, `water` (a lake) shows only the drops' rings. Surfaces under a roof stay dry through the rain
+  occlusion map (the shadow casters, 64 m around the camera); wetness follows where the rain has reached in the last
+  minutes, so a swaying tree's shadow leaves no moving dry patches. A surface file that defines
+  `QUENCH_SURFACE_NO_RAIN` before `quench/SurfaceEntries.hlsli` is never wet unless it wets itself:
+  `quenchRainExposureLately(maps, sampler, P)` for its wetness, `quenchRainExposure` for drops falling on it now.
+- `weather.wetness(xz)` gives `{ground, water}` for a game's own use (tyres, footsteps); `Settings::wettingTime`,
+  `dryingTime`, `puddleFillTime`, `puddleDryTime` set how fast. `setTime` estimates the wetness of that time, so a
+  scripted check that jumps in time gets the same ground.
+- The sound's layers (`audio::WeatherLayer`): `RainLight`, `RainHeavy` (crossfaded by the precipitation),
+  `RainFar` (the nearest rain within `farDistance`), `RainCover` (on the roof, by the cover; the open-air layers play at
+  0.35 under it). `setSound(layer,
+  "sounds/my_rain.wav")` replaces one (a cooked sound; "" silences it), `setEnabled(false)` turns the engine's off
+  and `WeatherAudio::targetGains(state, farDistance)` gives its mix rules to a game's own sounds.
+- `effects().rain` says what is drawn (none in the path tracer's frame), `stats().rainAtCamera`, `rainStreaks`,
+  `rainCover` what happened. Costs and phone settings: `docs/weather.md`, "Cost"; the demo's Weather section, view
+  Ground.
+
+Snow falls where the precipitation meets cold air: the weather's temperature (15 degrees C at the ground by
+default, 6.5 less per km, so no snow) decides rain or snow, the renderer draws flakes and lays the snow cover the
+weather remembers on surfaces that face up:
+
+```cpp
+s.temperature = -4.0f;                      // degrees C at y = 0: snow at or below 0, rain from 2.5, sleet between
+s.wind.speed = 2.0f;                        // flakes drift far in a strong wind
+m_weather.setSettings(s);
+rs.snow = render::Snow::Medium;             // off by default; Low on phones
+m_snowy = m_scene->addMaterial({.baseColor = {0.4f, 0.4f, 0.4f, 1}, .roughness = 0.7f}); // snow = 1 by default
+
+// Game::update, the sound: snow is quiet, so tell it the snow's share and the distance to rain only
+const float share = m_weather.snowShare(listener);
+m_rainSound->update({.precipitation = m_weather.precipitation(listener),
+                     .distanceToRain = m_weather.distanceToPrecipitation({listener.x, listener.z}, 0.1f, 20000.0f,
+                                                                         weather::Precipitation::Rain),
+                     .cover = std::max(m_renderer->stats().rainCover, 0.0f),
+                     .snow = share}, frameDt);
+```
+
+- `weather.wetness(xz).snow` is the cover on open ground (0..1, for footsteps, tyres, a game's own effects);
+  `Settings::snowTime` (600 s of snowfall 1 to a full cover) and `meltTime` (900 s at 5 degrees) set how fast.
+  `Cell::snow` (0..1) gives a cell its own share whatever the temperature (a snow shower on a mild day).
+- `MaterialDesc::snow = 0` keeps a material bare (a warm roof, a moving vehicle); `QUENCH_SURFACE_NO_SNOW` before
+  `quench/SurfaceEntries.hlsli` keeps a surface file bare. Floors under roofs stay bare through the rain occlusion
+  map; walls never take snow.
+- `effects().snow`, `stats().snowAtCamera`, `snowShareAtCamera`, `snowFlakes` say what happened;
+  `docs/weather.md`, "Snow"; the demo's Weather section, presets Snowfall, Thaw and Snow showers.
+
+The wind is one field for everything: the mean wind with its profile near the ground, gusts and eddies that travel
+with the air. The renderer's drops and flakes follow it by themselves; plants, physics bodies and the sound are the
+game's to hook up:
+
+```cpp
+s.wind = {.direction = {1, 0}, .speed = 20, .gusts = 0.6f, .turbulence = 0.4f}; // 0 and 0: a steady wind
+s.lightning = 1.0f;                         // how often storms flash (where a cumulonimbus rains heavily)
+rs.lightning = true;                        // off by default: flashes light the clouds and the scene
+
+// a plant surface (shaders/plants.hlsl, built with quench_add_shaders and registered with addSurface like any
+// surface; InstanceDesc::custom carries its height, stiffness and flutter):
+//   #include "quench/Surface.hlsli"
+//   #include "quench/Wind.hlsli"
+//   void sway(inout QuenchVertexIn v, InstanceData instance) {
+//       quenchWindSway(v.position, v.normal, instance, instance.custom.x, instance.custom.y, instance.custom.z);
+//   }
+//   #define QUENCH_SURFACE_VERTEX sway
+//   #include "quench/SurfaceEntries.hlsli"
+
+#include <quench/physics/WindDrag.h>
+quench::WindDrag m_drag;                    // member
+m_drag.add(leafBody, 0.02f, 1.2f);          // area facing the wind (m^2), drag coefficient; only these feel it
+// Game::fixedStep, before m_world->step(dt)
+m_drag.apply(*m_world, [this](glm::vec3 p) { return m_weather.windAt(p); });
+
+// Game::update: the wind's sound and each flash's thunder, passed once
+std::vector<weather::Strike> strikes;
+m_weather.strikes({listener.x, listener.z}, 25000.0f, m_heardUntil, m_weather.time(), strikes);
+for (const weather::Strike& strike : strikes)
+    m_rainSound->strike(glm::distance(strike.position, glm::vec2(listener.x, listener.z)), strike.brightness);
+m_heardUntil = m_weather.time();
+m_rainSound->update({.precipitation = m_weather.precipitation(listener), // as above
+                     .wind = glm::length(m_weather.windAt(listener))}, frameDt);
+```
+
+- `quenchWindSway` turns a plant about its object's origin; `quenchWindSwayAbout(p, n, instance, root, ...)` takes
+  a root per vertex (`float3(v.position.x, 0, v.position.z)` for a patch of grass in one instance). Stiffness 1 is
+  grass, about 2 a bush, 4 or more a tree's crown. Motion vectors, acceleration structures and rays see the plant
+  unbent. Build the shadow entry (`surface_shadow_vs`) too and the shadows sway; rays then pass the back of the
+  surface's single-sided instances (a trunk's lee side is drawn inside the trunk the rays meet), so give a moving
+  surface's single-sided meshes closed shapes.
+- `windAt` includes the gusts, `meanWindAt` is the profile alone, `windOffset` how far the gusts moved the air.
+  `WindDrag` has no torque, lift or shelter: lower the wind a game passes for a body behind a wall.
+- The sound's `WindLight` and `WindStrong` layers and the thunder's `Thunder::Near` and `Far` sounds come with
+  `quench_weather_sounds()`; `setSound` and `setThunderSound` replace them. `stats().lightning` and
+  `lightningFlashes` say what was lit; `docs/weather.md`, "Wind"; the demo's Weather section, preset Windy storm,
+  view Meadow, and its Physics section's wind.
+
+## Particles and trails
+
+Systems and trails live in the scene by handle, like instances; the renderer steps and draws them. Spawns are
+deterministic (the seed and the spawn's index) and frame-rate independent, so scripted captures compare.
+
+```cpp
+#include <quench/particles/Path.h>
+#include <quench/render/Scene.h>
+
+namespace particles = quench::particles;
+
+std::optional<render::ParticleSystemId> m_sparkles; // members
+render::TrailId m_trail;
+particles::Path m_course;
+
+// init: sparkles a trail sheds (no rate: they come from the trail), drifting down and twinkling
+particles::ParticleDesc d;
+d.maxParticles = 2048;                      // slots; a quality preset lowers this, not only the density
+d.rate = 0.0f;
+d.lifetime = {0.8f, 1.6f};
+d.speed = {0.05f, 0.3f};
+d.spread = 3.14159f;                        // every direction
+d.gravity = {0.0f, -0.4f, 0.0f};
+d.drag = 1.5f;
+d.noise = 0.3f;                             // curl noise, m/s
+d.wind = 0.5f;                              // half the scene's weather wind (Scene::setWeather)
+d.size = {0.015f, 0.035f};
+d.color = {1.6f, 2.0f, 3.2f};               // linear HDR: above 1 blooms
+d.twinkle = 0.7f;
+d.sprite = particles::Sprite::Star;
+Result<render::ParticleSystemId> s = m_scene->addParticles(d);
+if (!s) return Error{s.error()};            // the scene's slots are limited (particles::kMaxSceneParticles)
+m_sparkles = *s;
+
+particles::TrailDesc t;
+t.lifetime = 1.5f;                          // s
+t.width = 0.08f;                            // m, thinning toward the tail by widthOverAge
+t.color = {1.0f, 1.6f, 3.0f};
+t.headSize = 0.15f;                         // the bright head
+m_trail = m_scene->addTrail(t);
+m_scene->setTrailSparkles(m_trail, *m_sparkles, 6.0f); // per metre the head moves
+const std::vector<glm::vec3> points{{0, 3, 0}, {6, 5, -4}, {0, 7, -8}, {-6, 5, -4}};
+m_course = particles::Path(points, true);   // closed, centripetal Catmull-Rom
+
+// Game::update, every frame: the head on the game's clock
+const double now = app.time();
+m_scene->moveTrail(m_trail, m_course.at(float(now) * 4.0f), now); // 4 m/s along the course
+
+// a fire: a disc of flames and sparks stretched along their motion, a burst on a hit
+particles::ParticleDesc sparks;
+sparks.rate = 30.0f;
+sparks.shape = particles::Shape::Disc;
+sparks.extent = glm::vec3(0.3f);
+sparks.speed = {2.0f, 4.0f};
+sparks.gravity = {0.0f, -2.0f, 0.0f};
+sparks.color = {6.0f, 2.4f, 0.6f};
+sparks.facing = particles::Facing::Velocity;
+Result<render::ParticleSystemId> fire = m_scene->addParticles(sparks, glm::translate(glm::mat4(1.0f), firePlace));
+if (fire && hit) m_scene->burstParticles(*fire, 40);
+```
+
+- `RenderSettings::particles` is `Gpu` (compute, the default), `Cpu` or `Off`; `particleDensity` times every rate
+  (not bursts). `effects().particles` and `fallbacks()` say what runs; `stats().particles`, `particleSlots`,
+  `trails`, `trailVertices` what was drawn; the GPU ranges `particles_sim` and `particles` on the native backend.
+- `setParticlesEmitting(id, false)` stops spawning (live particles go on); `setParticlesVisible(id, false)` hides and
+  pauses a system. `setTrailEmitting(trail, false)` lets a trail fade where it is (a character landing); `teleport`
+  on `moveTrail` or `setParticleTransform` breaks the strip or skips spawns along a jump.
+- Smoke and dust: `Blend::Alpha` with `lit = true` and `Sprite::Puff`; particles within a system are not sorted, so
+  keep them faint. Particles are not in the ray tracing structures and light nothing: a fire wants a point light.
+- `docs/particles.md` (costs: about 0.12 ms of compute and 0.35 to 0.39 ms of draws for 23488 slots and 20 trails on
+  the M4 Pro); the demo's Particles section (`examples/demo/sections/ParticlesSection.cpp`).
+
+## Water
+
+A sea on the scene: its waves follow a sea state and the clock a game passes with the view, the same in every run.
+
+```cpp
+#include <quench/render/Scene.h>
+#include <quench/water/Water.h>
+
+namespace water = quench::water;
+
+water::WaterDesc m_sea;
+water::Waves m_waves;       // the same waves on the CPU, for what floats
+water::Surface m_surface;
+
+// init: a fresh breeze from the west and a swell; clear water over the scene's own seabed
+m_sea.level = 0.0f;
+m_sea.sea.windSpeed = 9.0f;
+m_sea.sea.windDirection = {1.0f, 0.0f};     // the way the air moves (world xz)
+m_sea.sea.swellHeight = 0.6f;
+m_sea.sea.swellPeriod = 11.0f;
+m_sea.look.absorption = {0.42f, 0.063f, 0.019f};
+m_scene->setWater(m_sea);
+m_waves = water::Waves(m_sea, {.cascades = 2, .resolution = 64}); // a pond's basin too
+
+// update: where the surface is under a boat, at the time the frame is drawn with
+m_surface.evaluate(m_waves, m_time);
+const float y = m_sea.level + m_surface.height({boat.x, boat.z});
+const glm::vec3 up = m_surface.normal({boat.x, boat.z});
+
+// render: the waves' clock
+m_renderer->render(*m_scene, {.view = view, .fovY = fov, .time = m_time}, frame.commands, frame.target);
+```
+
+- `RenderSettings::water` is `Off`, `Low`, `Medium` (the default) or `High` (64, 128 or 256 modes per side of the
+  waves' cascades, and as many cells per side of the surface's rings); `waterCompute = false` evaluates the waves on
+  the CPU. `effects().water` and `fallbacks()` say what runs; `stats().water`, `waterModes`, `waterTriangles`,
+  `waterHeight` what was drawn; the GPU ranges `water_waves` and `water` on the native backend. A scene without
+  water costs nothing.
+- The water shows what is under it: a pale seabed makes shallows turquoise, deep water is blue by itself. Murkier
+  water: more `look.absorption` and `look.scattering`. `look.foam = 0` leaves the whitecaps out.
+- A new `SeaState` makes the waves anew (milliseconds, on the calling thread) and the surface jumps to them: follow
+  the weather in steps (`m_sea.sea.windSpeed = glm::length(weather.windAt(p))` when it has changed by a metre a
+  second, say), and make the game's own `water::Waves` again from the same state.
+- `Surface::height` and `normal` take a world xz position relative to the water's own origin and return heights
+  relative to `level`. Two cascades of 64 modes are the waves that move a boat; the ripples the renderer adds are
+  not in them.
+
+Shores, wakes, what floats and a pond:
+
+```cpp
+#include <quench/physics/Buoyancy.h>
+
+// init: the ground under the water is its bed (not what stands over it: a pier, a boat)
+m_scene->addInstance({.mesh = island, .material = sand, .transform = place, .waterBed = true});
+m_wake = m_scene->addWake({.halfLength = 2.4f, .halfWidth = 0.8f, .draft = 0.25f}); // the hull's part in the water
+m_buoyancy.add(m_hull, {.linearDrag = 0.25f, .angularDrag = 0.3f, .footprint = 1.8f}); // a Jolt body of the game's
+
+// tick (fixed step), before m_world->step(step): the same surface the frame draws
+m_surface.evaluate(m_waves, m_time);
+m_buoyancy.apply(*m_world, [&](glm::vec3 p) {
+    const glm::vec2 xz(p.x, p.z);
+    // What the bed leaves of each cascade's waves there (all of them over deep water)
+    const quench::water::BandShares left = m_waves.shoals(m_sea.level - groundHeight(xz));
+    return quench::Buoyancy::Water{.height = m_sea.level + m_surface.height(xz, left),
+                                   .normal = m_surface.normal(xz, left)};
+}, float(step));
+m_world->step(float(step));
+
+// update: the wake follows the hull (its speed through the water, along its heading)
+m_scene->setWake(m_wake, hullPosition, hullForwardXz, speed);
+
+// a pond instead of a sea: only inside a rectangle of world xz, a basin whose wind raises its own waves (they grow
+// with the run over the water; no swell), make m_waves from it again
+m_sea.centre = {40.0f, -10.0f};
+m_sea.halfExtent = {25.0f, 12.0f};
+m_sea.sea.swellHeight = 0.0f;
+m_sea.wallReflection = 0.0f; // banks; 0.9 for a pool's upright walls, which send the waves back
+m_sea.lee = 2.0f;            // the calm strip behind the bank the wind comes over (m)
+m_sea.gustiness = 0.1f;      // the gusts' share of the wind's speed: they rock the whole basin (0.3 in a walled court)
+m_sea.stir = 0.0f;           // ripples of decimetres that pumps and eddies keep up (m; 0.008 for a pool: its caustics)
+```
+
+- **Reflected light on a hull.** Custom raster surfaces can set `MaterialDesc::waterSlopes` to
+  sample an open sea slope band with caustics on. Keep texture 3 unset, leave emissive at zero
+  and reserve `params[3]` for the renderer. See `docs/water.md` for sampling and fallbacks.
+- **Lamp shadows.** `RenderSettings::localShadowMapsOnly` selects raster local shadows even on
+  ray tracing hardware. Supply a nonzero map size and check for depth array support.
+- **Colour.** `Environment::shadowGain` and `Environment::saturation` default to unity and
+  apply before tone mapping in SDR and HDR. See `docs/render.md`.
+- **Shores.** `InstanceDesc::waterBed` (or `scene.setWaterBed(id, true)`) on the seabed, an island, a beach, rocks.
+  Without a marked instance the sea is deep everywhere: the waves run through a beach at full height and there is
+  no surf. The waves only lose their height toward the waterline; they do not roll over. At the waterline the water
+  runs up the marked ground in washes and leaves it wet (darker, a film that mirrors the sky behind a wash that
+  drains) up to `stats().waterWash` m over the level (0.06 to 0.45 m by the sea's height), so its edge is not the
+  ground's contour: give a beach a slope of a few centimetres a metre or more. What is finer is the ground's own
+  surface shader (damp sand, ripple marks: the demo's `examples/demo/shaders/sand.hlsl`).
+- **Reflections and caustics** are on at `Medium` and `High` (`RenderSettings::waterReflections`, `waterCaustics`).
+  The reflection shows what is on the screen only and costs about a millisecond of a 1080p frame on an M4 Pro, also
+  where it finds nothing: turn it off for an open sea. Thin things mirror cleanly with TAA only.
+- **A pool's floor by rays**: `RenderSettings::waterRefraction = WaterRefraction::RayTraced` (default `Screen`)
+  traces what a water with an end shows of its floor where the device traces rays (the native Metal backend;
+  elsewhere the frame's image, named in `Renderer::fallbacks`), so steps and walls that the deck hides from the
+  camera show whole. A few milliseconds of a 1080p frame on an M4 Pro; `stats().waterFloorTraced` says when it ran.
+- **Wakes** (`RenderSettings::waterWakes`): up to 16 bodies near the camera, in a map of 128 m around it; a body
+  slower than 0.05 m/s leaves the water alone, foam starts at 0.6 m/s. `WakeDesc::foam` scales the foam. Spray is
+  the game's particles (a system that spawns by distance moved at the bow).
+- **Buoyancy** floats the bodies a game adds, by the shape's volume and the body's mass (`BodyDesc::buoyancy = 0`),
+  or by a factor the game names (2 floats half under). Give a hull a `footprint` of about half its length and some
+  damping of its own (the water's drag is quadratic and leaves a slow bobbing). Thrust, keel and rudder are the
+  game's forces. `submerged(body)` says how much of it is under water.
+- **A pond or a lake**: `WaterDesc::centre` and `halfExtent`; the edge is a straight cut that should lie in the
+  banks, which are its bed. `desc.contains(xz)` before floating something. One water per scene.
+- **Under water** needs nothing: when the camera goes under the surface the frame shows the water's fog, the
+  caustics on the bed and the sky in a disc overhead. A game that limits its camera decides whether it may dive.
+- `stats().waterBedInstances`, `waterBedLayers`, `waterWash` (how high the water runs up a shore in its washes, m),
+  `waterReflectionSteps`, `waterCaustics`, `waterWakes`, `waterWakeMap` and `waterUnder` say what ran.
+- Not there: rivers, a current in the picture, two waters in a scene (a sea and a lake), waves that break, a splash
+  when a body falls in, the water in ray tracing.
+  `docs/water.md`, "Limitations"; the demo's Water section (`examples/demo/sections/WaterSection.cpp`).
+
+## Physics
+
+```cpp
+#include <quench/physics/PhysicsWorld.h>
+
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <glm/gtc/quaternion.hpp> // glm::quat, glm::slerp, glm::mat4_cast
+
+struct Pose {
+    glm::vec3 position{0.0f};
+    glm::quat rotation{1.0f, 0.0f, 0.0f, 0.0f};
+};
+
+// members
+std::unique_ptr<PhysicsWorld> m_world;
+JPH::BodyID m_body;
+Pose m_previous{.position = {0.0f, 4.0f, 0.0f}}, m_current = m_previous;
+
+// init
+m_world = std::make_unique<PhysicsWorld>(&app.jobs());
+JPH::BodyInterface& bodies = m_world->bodies();
+bodies.CreateAndAddBody(JPH::BodyCreationSettings(new JPH::BoxShape(JPH::Vec3(10.0f, 0.5f, 10.0f)),
+                                                  JPH::RVec3(0.0f, -0.5f, 0.0f), JPH::Quat::sIdentity(),
+                                                  JPH::EMotionType::Static, PhysicsLayers::kStatic),
+                        JPH::EActivation::DontActivate);
+m_body = bodies.CreateAndAddBody(JPH::BodyCreationSettings(new JPH::BoxShape(JPH::Vec3::sReplicate(0.5f)),
+                                                           JPH::RVec3(0.0f, 4.0f, 0.0f), JPH::Quat::sIdentity(),
+                                                           JPH::EMotionType::Dynamic, PhysicsLayers::kMoving),
+                                 JPH::EActivation::Activate);
+m_world->optimizeBroadPhase();
+
+// fixedStep
+m_previous = m_current;
+m_world->step(float(dt));
+JPH::RVec3 p;
+JPH::Quat q;
+m_world->bodies().GetPositionAndRotation(m_body, p, q);
+m_current = {glm::vec3(p.GetX(), p.GetY(), p.GetZ()), glm::quat(q.GetW(), q.GetX(), q.GetY(), q.GetZ())};
+
+// update: between the last two ticks
+const float alpha = float(app.alpha());
+const glm::vec3 position = glm::mix(m_previous.position, m_current.position, alpha);
+const glm::quat rotation = glm::slerp(m_previous.rotation, m_current.rotation, alpha);
+m_scene->setTransform(m_box, glm::translate(glm::mat4(1.0f), position) * glm::mat4_cast(rotation));
+```
+
+Changes from one-frame input (a jump on `pressed`) are queued in `update` and applied to the bodies in the next
+`fixedStep` (`JPH::BodyInterface::SetLinearVelocity`, `JPH::BodyInterface::AddImpulse`).
+
+`examples/demo/sections/PhysicsSection.cpp` has the whole loop (stacks, impulses, removal). Destroy the world in
+`shutdown` or with the game; the job system outlives the game.
+
+## Audio
+
+```cpp
+#include <quench/audio/AudioSystem.h>
+
+assets::AssetRef<audio::SoundAsset> m_thud; // member: released before the app's audio system goes
+
+// init
+audio::AudioSystem& a = app.audio();
+m_thud = a.load("sounds/thud.wav"); // decoded on a job
+
+// update, when something lands
+a.play(m_thud, {.bus = a.bus("effects"), .volume = 0.8f, .spatial = true,
+                .emitter = {.position = position}});
+a.setListener({.position = cameraPosition, .forward = cameraForward});
+```
+
+`play(path)` loads and plays in one call; a one-shot whose sound is still loading starts when it is ready (dropped
+after `AudioSettings::maxStartDelay`). Music streams: `a.playMusic("music/theme.ogg", {.crossfade = 2.0f})`. The
+buses come from `AppDesc::audio.buses` (default `music`, `effects`, `ui` under the master bus).
+
+## Input and ImGui
+
+```cpp
+#include <quench/app/Input.h>
+#include <imgui.h>
+
+using app::Binding;
+using app::GamepadButton;
+// init
+m_jump = app.input().addAction("jump", {*Binding::key("Space"), Binding::gamepad(GamepadButton::South)});
+// update (one-frame states belong here, not in fixedStep)
+if (app.input().pressed(m_jump)) m_jumpQueued = true;
+// ui
+const app::WindowRect safe = app.safeArea();
+ImGui::SetNextWindowPos(ImVec2(float(safe.x) + 12.0f, float(safe.y) + 12.0f), ImGuiCond_FirstUseEver);
+ImGui::Begin(QUENCH_GAME_NAME, nullptr, ImGuiWindowFlags_AlwaysAutoResize);
+if (!app.deterministic()) ImGui::Text("%.1f fps", app.stats().fps);
+ImGui::End();
+```
+
+While ImGui wants the keyboard or the mouse, key and mouse bindings read as up. The scenario value `action:jump` is
+the action's value.
+
+## Animation
+
+Link `quench_animation`. The game owns the system (it registers the skeleton, clip and graph asset types on the
+app's asset manager):
+
+```cpp
+#include <quench/animation/AnimationSystem.h>
+
+std::optional<animation::AnimationSystem> m_animation; // member, before the AssetRefs it hands out
+m_animation.emplace(app.assets(), app.jobs());          // init
+m_animation->update(frameDt);                           // Game::update, after setting parameters
+```
+
+Characters, graphs, skins, root motion, IK and blend shapes: `docs/animation.md`, "Use";
+`examples/demo/sections/AnimationSection.cpp`.
+
+## Navigation
+
+Link `quench_navigation`. The mesh is built on the app's jobs, tile by tile across frames; crowds and queries keep a
+reference to it:
+
+```cpp
+#include <quench/navigation/Crowd.h>
+#include <quench/navigation/NavMesh.h>
+#include <quench/navigation/NavQuery.h>
+
+// members, in this order (destroyed in reverse): the mesh, then what uses it
+std::optional<navigation::NavMesh> m_navMesh;
+std::optional<navigation::Crowd> m_crowd;
+
+// init: the level's walkable triangles (counter-clockwise from above), area types with costs, links
+navigation::Geometry level = levelTriangles();               // vertices, indices, an area id per triangle
+level.boxes.push_back({.min = {-3, -0.5f, 2}, .max = {4, 0.5f, 7}, .area = 1}); // mud
+level.links.push_back({.start = {-6.5f, 2.4f, -3.8f}, .end = {-6.5f, 0, -1.6f}, .id = 1}); // a jump down
+navigation::BuildSettings settings;
+settings.agent = {.radius = 0.35f, .height = 1.8f, .maxClimb = 0.4f, .maxSlope = 45};
+settings.areas = {{"ground", 1.0f}, {"mud", 5.0f}};
+Result<navigation::NavMesh> mesh = navigation::NavMesh::build(std::move(level), settings, app.jobs());
+if (!mesh) return false; // mesh.error() says why
+m_navMesh.emplace(std::move(*mesh));
+m_crowd.emplace(*m_navMesh);
+m_guard = *m_crowd->addAgent({0, 0, 5}, {.radius = 0.35f, .maxSpeed = 2.0f});
+m_crowd->setTarget(m_guard, {8, 0, 7});
+
+// Game::update, every frame: adds finished tiles and starts queued builds; never waits
+m_navMesh->update();
+// Game::fixedStep
+m_crowd->update(float(dt));
+for (const navigation::CrowdEvent& e : m_crowd->events())
+    if (e.type == navigation::CrowdEvent::Type::LinkStarted) startJump(e.agent, e.start, e.end); // e.link: Link::id
+```
+
+An agent placed before its tiles are in is `AgentMove::Lost` and stands until they are. Moving crates and doors are
+obstacles (`addObstacle`, `setObstacle`, `removeObstacle`: only their tiles are rebuilt); paths, raycasts and random
+points come from a `navigation::NavQuery` (one per thread); `navigation::DebugGeometry` draws the mesh, paths and
+agents with any renderer. A level cooked ahead (`NAVMESHES` in `quench_cook_assets()`, a `.json` of model files and
+settings, `docs/assets.md`) loads as an asset:
+
+```cpp
+#include <quench/navigation/NavMeshAsset.h>
+
+navigation::registerNavMeshAsset(app.assets());                               // init, once
+m_levelNav = app.assets().load<navigation::NavMeshAsset>("levels/yard.qnav"); // loads on jobs
+if (!m_navMesh && m_levelNav->data())                                         // a later frame
+    if (Result<navigation::NavMesh> mesh = navigation::NavMesh::create(m_levelNav->data(), app.jobs()))
+        m_navMesh.emplace(std::move(*mesh));
+```
+
+`docs/navigation.md`; `examples/demo/sections/NavigationSection.cpp` (two groups, links, obstacles, debug lines).
+
+## Microphone
+
+Push to talk: hold a key, speak, release; the recording goes to a speech-to-text service as a 16 kHz mono WAV.
+
+```cpp
+#include <quench/audio/Microphone.h>
+
+void update(App& app, double) override {
+    audio::Microphone& mic = app.microphone();
+    if (input.pressed(m_talk)) {
+        if (mic.permission() == audio::MicPermission::NotAsked) mic.requestPermission(); // the prompt, once
+        else if (Result<void> r = mic.start({.sampleRate = 16000, .maxSeconds = 15.0}); !r) m_hint = r.error();
+    }
+    if (input.released(m_talk)) mic.stop();
+    if (std::optional<audio::MicRecording> r = mic.takeRecording(); r && r->seconds() > 0.3)
+        upload(r->wav()); // fs::Bytes: a WAV file in memory (quench_net's Request::body)
+}
+void ui(App& app) override {
+    const audio::Microphone& mic = app.microphone();
+    if (mic.permission() == audio::MicPermission::Denied) ImGui::TextUnformatted("Microphone off in the settings");
+    if (mic.active()) ImGui::ProgressBar(std::sqrt(mic.level()), ImVec2(120, 0), "");
+}
+```
+
+`state()`: `Idle`, `Opening` (the device opens on a job, or the browser waits for a gesture), `Recording`,
+`Finished` (by `stop()`, the limit, `limitReached()`, or a lost input, `error()`), `Failed`. `Unknown` permission
+(Windows, Linux) may start. A scenario of the game speaks through the fake source:
+
+```
+mic_request
+until mic_permission == 3 1
+mic_feed voice/open_the_door.wav     # a sound asset of the game
+mic_start
+until mic_seconds >= 1.5 3
+mic_stop
+expect mic_state == 3                # finished: the game takes it in its next update
+```
+
+A unit test of the game's own code makes an `audio::Microphone` (the fake source), calls
+`audio::declareMicrophoneUsage("test")`, `setFakePermission(audio::MicPermission::Granted)`, `feed(...)`, and drives
+it with `update(dt)`. `docs/audio.md`, "Microphone" (per platform: the prompt, the iOS session, the browser).
+
+## HTTP requests
+
+```cpp
+#include <quench/net/Http.h>
+
+net::Client m_net; // member; m_net.update() first thing in Game::update
+
+void ask(const std::string& apiKey, std::string json) {
+    net::Request request;
+    request.method = "POST";
+    request.url = "https://api.example.com/v1/chat/completions";
+    request.headers = {{"Authorization", "Bearer " + apiKey}, {"Content-Type", "application/json"}};
+    request.setBody(json);
+    request.streamBody = true;    // server-sent events, piece by piece
+    request.timeoutSeconds = 60.0;
+    const Result<net::RequestId> id = m_net.send(std::move(request), {
+        .onHeaders = [this](const net::Response& head) { m_streaming = head.status == 200; },
+        .onChunk = [this](std::span<const std::uint8_t> chunk) { m_sse.append(chunk.begin(), chunk.end()); },
+        .onDone = [this](const net::Response& r) {
+            if (!r.ok()) log::warning("game", "assistant: {} ({})", net::errorKindName(r.error), r.message);
+        },
+    });
+    if (!id) log::warning("game", "assistant: {}", id.error()); // a refused URL, no backend on this platform
+    else m_request = *id;  // m_net.cancel(m_request) stops it; onDone then gets ErrorKind::Cancelled
+}
+```
+
+A test of the game's own code against canned answers, with time it moves itself:
+
+```cpp
+#include <quench/net/FakeNetwork.h>
+
+net::FakeNetwork fake;
+double now = 0.0;
+net::Client client(net::ClientDesc{.fake = &fake, .clock = [&] { return now; }});
+net::FakeResponse sse;
+sse.headers = {{"Content-Type", "text/event-stream"}};
+sse.body = {{0.1, "data: {...}\n\n"}, {0.2, "data: [DONE]\n\n"}}; // each piece's delay after the previous one
+fake.respond("POST", "https://api.example.com/v1/chat/completions", sse);
+// ... send, then now += 0.1; client.update(); ... and check fake.last()->request (its headers and body)
+```
+
+`docs/net.md` (the rules, the backends per platform, what is not there).
+
+## Assistant
+
+```cpp
+#include <quench/assistant/Assistant.h>
+
+assistant::Assistant m_assistant; // member; m_assistant.update() once a frame in Game::update
+
+void initAssistant(const std::string& playerKey) {
+    m_assistant.settings() = assistant::openRouterPreset(); // or openAiPreset(), localPreset("http://localhost:8080/v1")
+    m_assistant.settings().apiKey = playerKey;              // memory only: never in a save or a log line
+    m_assistant.setSystemPrompt("You are the station's assistant. Use the tools. Answer in one short sentence.");
+    m_assistant.setStateSummary([this] { return colonySummary(); }); // once per turn, before the player's words
+    (void)m_assistant.tools().add({.name = "get_power",
+                                   .description = "The colony's power balance in kW.",
+                                   .annotations = {.readOnly = true},
+                                   .handler = [this](const json::Value&) {
+                                       return assistant::ToolResult::ok(json::parse(powerJson()).value());
+                                   }});
+    (void)m_assistant.tools().add(
+        {.name = "order_collect",
+         .description = "Send a walker to collect an energy cell by its id.",
+         .inputSchema = json::parse(R"({"type":"object","properties":{"unit":{"type":"string"},)"
+                                    R"("item":{"type":"string"}},"required":["unit","item"]})")
+                            .value(),
+         .handler = [this](const json::Value& a) {
+             if (!hasUnit(a["unit"].string)) return assistant::ToolResult::error("no such walker; walkers: 1, 2");
+             return assistant::ToolResult::ok(collect(a["unit"].string, a["item"].string));
+         }});
+}
+
+void onTyped(std::string text) {
+    if (Result<void> r = m_assistant.ask(std::move(text)); !r) showError(r.error()); // busy, not configured
+}
+void onRecording(const audio::MicRecording& recording) {
+    (void)m_assistant.askByVoice(recording.wav()); // transcribe, the turn, speech
+}
+// A turn the game starts: the model reads "Game event (not the player): Rover 2 arrived at E7" (setEventHeading to
+// rename it), may answer or act, at most 2 rounds and 1 call of a tool not marked readOnly (more are refused to it).
+void onRoverArrived(const std::string& rover, const std::string& cell) {
+    if (m_assistant.busy()) { m_pendingEvents.push_back(rover + " arrived at " + cell + "."); return; } // queue it
+    (void)m_assistant.ask(rover + " arrived at " + cell + ".",
+                          {.speak = true, .source = assistant::InputSource::Event, .maxRounds = 2, .maxActions = 1});
+}
+// The history: m_assistant.limits().historyTokens (6000 estimated tokens, 3 characters each), the oldest turns first;
+// event turns 3 turns old keep only their first line and answer. stats().usage.cachedTokens: the provider's cache;
+// settings().cacheMarker = true for Anthropic's models (they cache only from a marker).
+// settings().maxTokens is sent as settings().maxTokensField (the OpenAI preset: max_completion_tokens) and
+// settings().reasoningEffort as reasoning_effort (the OpenAI preset: "none", so gpt-6-luna takes the tools; a model
+// that does not know it gets the round again without it). Failure messages, events and the engine's log lines have
+// key material scrubbed ("<key>"); assistant::redact(text, key) does the same for the game's own lines.
+// Each frame: m_assistant.state() (assistant::stateName), toolName(), partialText(), answer(), failure().message;
+// takeSpeech() once it is ready: mono float samples at their sampleRate, for a game-generated source.
+```
+
+Tests of the game's tools and prompts against canned answers: `assistant::Assistant a({.fake = &fake, .clock =
+[&] { return now; }})` and `fake.respond("POST", ".../chat/completions", ...)` with server-sent events as in "HTTP
+requests" above; `tests/assistant/Rig.h` in the engine builds such answers (`tests/assistant/EventTests.cpp`: event turns, the caps,
+the budget). `docs/assistant.md` (settings, the turn and its states, event turns, the history, caching, errors,
+privacy, what is not there).
+
+## Live session
+
+A spoken conversation that runs all the time (OpenAI's GPT-Live; the player's own OpenAI key), with the same tools:
+
+```cpp
+#include <quench/assistant/Live.h>
+#include <quench/audio/VoiceStream.h>
+
+assistant::LiveSession m_live;  // members
+std::shared_ptr<audio::VoiceStream> m_voice = std::make_shared<audio::VoiceStream>();
+std::vector<float> m_buf;
+
+void startLive(app::App& app, const std::string& playerKey) {
+    m_live.settings().apiKey = playerKey; // memory only
+    m_live.settings().instructions = "You are the station's computer. Speak briefly. Speak English unless asked.";
+    m_live.settings().backendInstructions = "Operate the station through its tools; check get_power first.";
+    (void)m_live.tools().add(getPowerTool());   // assistant::Tool, as above
+    (void)m_live.tools().add(orderCollectTool());
+    m_live.setStateSummary([this] { return colonySummary(); });
+    app.audio().playGenerator(m_voice, {.bus = app.audio().bus("voice")});
+    (void)app.microphone().start({.sampleRate = 24000, .stream = true});
+    if (Result<void> r = m_live.start(); !r) showError(r.error());
+}
+
+void updateLive(app::App& app) { // each frame in Game::update
+    m_buf.clear(); app.microphone().takeStream(m_buf); m_live.sendAudio(m_buf);
+    m_live.update();
+    m_buf.clear(); m_live.takeAudio(m_buf); m_voice->push(m_buf);
+    m_live.setPlaybackActive(m_voice->audible()); // the uplink gate on loudspeakers, the idle timer
+    for (const assistant::LiveEvent& e : m_live.takeEvents())
+        if (e.kind == assistant::LiveEventKind::OutputTranscript) captions.append(e.text);
+}
+// The game's own events: m_live.appendCommentary("Rover 2 has arrived."); appendThinking() for silent facts.
+```
+
+It bills every open second (0.05 US dollars a minute, silence included) and closes itself after
+`settings().idleSeconds` without speech (`start()` again resumes with the text history); show the player when it
+is open. `settings().uplinkGate = false` with headphones lets the player interrupt. Tests:
+`assistant::LiveDesc{.fake = &server, .clock = ...}` with a `net::FakeWebSocketServer` that answers `session.start`
+(`tests/assistant/LiveTests.cpp` in the engine). `docs/live.md`.
+
+## Jobs
+
+```cpp
+Job m_bake; // member
+m_bake = app.jobs().run([this] { bakeNavigation(); }, JobPriority::Low); // starts now
+if (m_bake.valid() && m_bake.done()) useNavigation();                   // a later frame
+app.jobs().parallelFor(count, 64, [&](std::uint32_t begin, std::uint32_t end) { work(begin, end); });
+```
+
+`parallelFor` returns a `Job`; `app.jobs().wait(job)` runs queued jobs on the main thread meanwhile, so it suits
+work this frame needs, not loads. With `--worker-threads 0` every job runs on the main thread: check the game
+still works so.
+
+## Heat
+
+The thermal reaction is opt-in (the template turns it on with `"adapt_to_heat": true` in its settings). The defaults:
+nothing at fair; 60 Hz and 0.8 of the render scale from serious on; 30 Hz, 0.6 and `reduceEffects()` at critical;
+lifted after 60 s at a lower state. The App applies the frame rate; the game applies the rest to what the renderer
+gets, never to the player's settings:
+
+```cpp
+#include <quench/app/ThermalGovernor.h> // also through App.h
+
+// init, or when the player turns the setting on (disable() lifts every limit at once)
+app.thermalGovernor().enable({.serious = {.maxFrameRate = 60.0, .renderScaleFactor = 0.75f}});
+// update: the player's settings stay as they are; the renderer gets the reduced copy
+render::RenderSettings s = m_playerSettings;
+const app::ThermalGovernor& heat = app.thermalGovernor();
+s.renderScale = std::max(heat.renderScale(s.renderScale), 0.25f);
+if (heat.reduceEffects()) s.reflections = render::Reflections::Sky;
+m_renderer->setSettings(s);
+```
+
+Checks without a hot device: `--thermal-state serious`, or in a scenario `thermal_state serious` (`thermal_state
+system` gives it back), then `expect thermal_reaction == 2` and `expect frame_rate_limit == 60`.
+
+## Slow devices
+
+`app.mobile()` says the game runs on a phone or tablet (iOS, Android, a browser on one; `--mobile` makes it true on
+a desktop, for checks). The reaction to late frames is opt-in and works everywhere, also in a browser, which has
+no thermal state:
+
+```cpp
+#include <quench/app/LoadGovernor.h> // also through App.h
+
+// init: lighter defaults on a phone, and the reaction for devices that still do not keep up
+if (app.mobile()) {
+    m_playerSettings.renderScale = 0.67f;
+    app.setMaxFrameRate(60.0); // heat
+}
+app.loadGovernor().enable(); // LoadGovernorDesc: .frameRate (0: the limit in effect, else the display's), .minScale
+// update: the factor goes into what the renderer gets
+render::RenderSettings s = m_playerSettings;
+s.renderScale = std::max(app.loadGovernor().renderScale(s.renderScale), 0.25f);
+if (!(s == m_renderer->settings())) m_renderer->setSettings(s);
+```
+
+A window of a second with a quarter of its frames late (more than 1.25 intervals) takes a step down (x0.85, two
+steps when far off, to x0.5); 10 s without one bring a step back up, later after tries that failed. It holds while
+the main thread alone makes the frames late. Offscreen and scripted frames feed it nothing: a scenario fakes them,
+`frame_load 30` (every frame counts as 30 ms; `frame_load 40 36`: 36 ms of it on the main thread; `frame_load
+system` ends it), then `until load_scale < 1 5` and the game's own value for its render scale. Measure what a
+frame costs before choosing the lighter defaults (`perf_begin`, `--gpu-pass-timing` on the native Metal backend,
+`--frame-size` for the phone's frame): the main pass's light per pixel is usually the largest part.
+
+## Profiling
+
+Configure the game with the engine's Tracy client (a preset of its own, as the engine's `profile`: Release with
+`"QUENCH_TRACY": "ON"`); the build also gets `tracy-capture` and `tracy-csvexport` in its build directory. Zones in
+the game's code:
+
+```cpp
+#include <quench/core/Profile.h>
+
+void MyGame::fixedStep(quench::app::App& app, double dt) {
+    QUENCH_PROFILE_ZONE("game.fixed_step");                // to the end of the scope; a literal name
+    {
+        QUENCH_PROFILE_ZONE("game.ai");
+        updateEnemies(dt);
+    }
+    QUENCH_PROFILE_PLOT("game.enemies", m_enemies.size()); // a value over time
+}
+// A name made at run time, text on the zone, a named job:
+QUENCH_PROFILE_ZONE_DYNAMIC(level.name);
+QUENCH_PROFILE_ZONE_TEXT(path);
+m_bake = app.jobs().run("game.bake", [this] { bakeNavigation(); }, JobPriority::Low);
+```
+
+Without `QUENCH_TRACY` the macros are nothing and their arguments are not evaluated: no work for the profile alone
+inside them. Record an offscreen scenario and get the zones per perf region (the script is in the engine's
+checkout: the local override's path, or `build/<preset>/_deps/quench-src`):
+
+```sh
+python3 <engine>/tools/tracy_capture.py --build-dir build/profile --output build/profile/tracy/run -- \
+    build/profile/my_game --script scenarios/perf.txt --audio-device null
+```
+
+It writes `run.tracy` and `run_zones.csv` (count and time per frame, mean, p50, p99 and self time per zone) and
+prints the top zones; `--expect game.ai` fails the run without that zone. The user opens `run.tracy` in Tracy's
+GUI (0.15.0 or newer); agents never start the GUI.
+
+## Scenario checks, captures and golden images
+
+A scenario (`scenarios/frame.txt`):
+
+```scenario
+# The box falls, Space lifts it again; the landing plays a sound; the crate model loads; the frame is captured.
+until box_y < 0.55 3
+expect box_y > 0.45
+until audio_played >= 1 1
+until crate_ready == 1 2
+mark box_y
+tap Space
+wait 0.1
+expect d_box_y > 0.5
+capture frame.png
+quit
+```
+
+`box_y` and `crate_ready` come from `Game::scenarioValue` (`m_crate.ready() ? 1.0 : 0.0`): wait for what loads
+before capturing it. `until NAME OP VALUE TIMEOUT` waits up to TIMEOUT seconds of app time. `audio_measure 0.3`
+measures the newest 0.3 s of the mix and sets `audio_rms`, `audio_peak`, `audio_freq` (the strongest frequency) for
+`expect`; the mix is real in offscreen runs, only not played.
+
+The tests (`CMakeLists.txt`, inside the template's `if(NOT CMAKE_CROSSCOMPILING)`):
+
+```cmake
+set(capture_dir ${CMAKE_CURRENT_BINARY_DIR}/captures)
+add_test(NAME frame COMMAND my_game --window 640x360 --frame-size 1280x720 --user-dir ${capture_dir}
+         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/frame.txt)
+set_tests_properties(frame PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" FIXTURES_SETUP frame_capture)
+
+# The engine's image compare tool, built in the game: mean channel difference at most 0.5, at most 0.1% of the
+# pixels off by more than 16 (flags change both); exit code 1 when the images differ, 2 when one cannot be read.
+add_executable(my_game_image_compare ${quench_SOURCE_DIR}/tools/imagecompare/ImageCompare.cpp)
+target_link_libraries(my_game_image_compare PRIVATE SDL3::SDL3-static)
+add_test(NAME frame_golden COMMAND my_game_image_compare ${capture_dir}/frame.png
+         ${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/metal/frame.png --diff ${capture_dir}/frame_diff.png)
+set_tests_properties(frame_golden PROPERTIES FIXTURES_REQUIRED frame_capture)
+```
+
+The first time, run the `frame` test, look at `build/<preset>/captures/frame.png`, and copy it to
+`tests/golden/metal/frame.png` if it is right. Captures are SDR PNGs with ImGui; `--frame-size` fixes their size.
+A one-off capture without a script: `my_game --capture /tmp/frame.png --capture-at 2 --quit-after 2`.
+
+## iOS
+
+```sh
+cmake --preset host-tools && cmake --build --preset host-tools    # macOS quench_shaderc and quench_cook
+cmake --preset ios-sim-release && cmake --build --preset ios-sim-release
+xcrun simctl boot "iPhone 18 Pro Max"                               # boots without the Simulator app's window
+xcrun simctl install booted build/ios-sim-release/my_game.app
+xcrun simctl launch --console --terminate-running-process booted com.example.my-game \
+    --capture /tmp/my_game.png --capture-at 2 --quit-after 2.5 --no-audio
+cmake --preset ios-xcode -DQUENCH_IOS_TEAM=<team id>               # device: Xcode project, Automatic signing
+```
+
+In the Simulator host paths work for `--capture` and `--script`. Device builds, `devicectl` installs and launches,
+bundle id suffixes and the user directory on the phone: `docs/app.md`, "iOS runs". Ask the user before using their
+phone, and ask them to check what is on its screen.
+
+## Web
+
+Experimental; needs Homebrew's `emscripten`, and for the check Node.js 22 or newer and Google Chrome.
+
+```sh
+cmake --preset host-tools && cmake --build --preset host-tools    # macOS quench_shaderc and quench_cook
+emcmake cmake --preset web && cmake --build --preset web          # build/web/my_game.html, .js, .wasm, .data
+python3 -m http.server 8000 --bind 127.0.0.1 --directory build/web
+# open http://127.0.0.1:8000/my_game.html in a browser with WebGPU; flags in the query string, separated by '&':
+#   my_game.html?--frame-size&1280x720
+# A scenario in headless Chrome (no window): the engine's script serves build/web at / and the game at /repo/
+node <engine>/tools/web_check.mjs --build build/web --repo . --page my_game.html --out build/web/check -- \
+    --script /repo/scenarios/smoke.txt
+```
+
+`web_check.mjs` adds `--offscreen` (in a browser not the default for scripted runs), prints the log, saves it and
+the captures of the user directory into `--out`, and exits with 1 when a check failed or WebGPU reported an error;
+`--golden DIR --compare TOOL` (the image compare tool of the section above) compares the captures with golden
+images of the same names, and
+`--onscreen` with a `--quit-after` runs the page as a person's browser would. `<engine>` is the engine checkout
+(`FETCHCONTENT_SOURCE_DIR_QUENCH`, or `build/<preset>/_deps/quench-src`).
+
+Deferred assets (`DEFERRED_ASSETS` above; engine `docs/assets.md`, "Deferred assets"): the web build copies them to
+`build/web/my_game.assets/`, which `web_check.mjs` serves beside the page and a site must publish with it. The game
+asks for them and looks at them through `quench::fs`:
+
+```cpp
+// At startup, in the order they are wanted (the highest priority first; at most two downloads at a time):
+quench::fs::requestAsset("music/menu.mp3", 10);
+quench::fs::requestAsset("music/level1.mp3", 5);
+// Each frame, before using one (Present on the desktop and iOS at once; nothing waits):
+if (quench::fs::assetState("music/menu.mp3") == quench::fs::AssetState::Present) startMenuMusic();
+```
+
+A scenario sees them with `asset_state:PATH` (0 missing, 1 present, 2 deferred, 3 fetching, 4 failed) and
+`asset_size:PATH`, and asks with `asset_request PATH [PRIORITY]`; `web_check.mjs --not-found PATH` answers a file
+with 404 to check the failure path.

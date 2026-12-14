@@ -1,0 +1,41 @@
+# Cruiser
+
+A coastal boating game built on [Quench](https://github.com/m-brtn/Quench). The island town,
+its vegetation, the offshore fleet, the boats and the game's shader sources live here.
+
+## Play on macOS
+
+Install Xcode with the Metal toolchain, CMake 3.28 or newer, Ninja, Python 3 and Git LFS.
+Run the following from the checkout. The first configure downloads the pinned engine and its dependencies.
+
+```sh
+git lfs install
+git lfs pull
+cmake --preset release
+cmake --build --preset release
+./build/release/cruiser
+```
+
+Drive with WASD, toggle the chase camera with C, reset with R and cycle cruises with F.
+Launch with `--section water` for the scene controls. Run `ctest --preset release` for the two
+offscreen scenarios. The assets under `art/` are editable sources. Running the game does not require Blender.
+
+## Develop the game and engine together
+
+Keep the two repositories next to each other. Use a separate build directory to work against live
+engine changes. The path only enters the local CMake cache.
+
+```sh
+cmake --preset release -B build/local -DFETCHCONTENT_SOURCE_DIR_QUENCH="$PWD/../engine"
+cmake --build build/local --target cruiser
+ctest --test-dir build/local --output-on-failure
+```
+
+Commit and push engine work in its own checkout. To adopt a published engine revision, set
+`GIT_TAG` in this project's `CMakeLists.txt` to that full commit hash, rebuild in a clean
+directory without the override and push the game changes here. For an existing cache, clear
+the override with `-U FETCHCONTENT_SOURCE_DIR_QUENCH` at configure time.
+
+Keep game assets here. Git LFS handles Blender, GLB, FBX, EXR and PSD files through
+`.gitattributes`. The palm generator is in `tools/assets/`. The material credits are in
+`assets_src/materials/CREDITS.md`.

@@ -1,0 +1,104 @@
+cmake_minimum_required(VERSION 3.28)
+# macOS 14 is the engine's minimum (its metallibs); the iOS presets set 26.0.
+if(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
+    set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0 CACHE STRING "Minimum macOS version" FORCE)
+endif()
+project(Cruiser VERSION 0.24.6 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_CXX_SCAN_FOR_MODULES OFF)
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
+
+# The engine at a pinned commit. Working on the engine at the same time: configure with
+# -DFETCHCONTENT_SOURCE_DIR_QUENCH=<engine checkout>.
+include(FetchContent)
+FetchContent_Declare(quench
+    GIT_REPOSITORY https://github.com/m-brtn/Quench.git
+    GIT_TAG b73730df9f4736f1aebd09330d7e12058e8331d7)
+FetchContent_MakeAvailable(quench)
+
+# The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
+if(QUENCH_HEADLESS)
+    return()
+endif()
+
+quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src
+    TEXTURES materials/plaster_color.jpg materials/limestone_color.jpg
+             materials/wood_color.jpg materials/bark_color.jpg materials/pinna_color.jpg materials/foliage_color.jpg
+    DATA_TEXTURES materials/plaster_mr.jpg materials/plaster_normal.jpg materials/limestone_mr.jpg materials/limestone_normal.jpg
+                  materials/wood_mr.jpg materials/wood_normal.jpg materials/bark_mr.jpg materials/bark_normal.jpg materials/pinna_normal.jpg
+                  materials/foliage_normal.jpg
+    FILES materials/CREDITS.md)
+# The licences the About panel shows, copied into the demo's assets.
+quench_cook_assets(cruiser_licences SOURCE_DIR ${quench_SOURCE_DIR} FILES LICENSE THIRD_PARTY_LICENSES)
+
+# The commit the About panel shows: demo_build_info.h, written at build time and only when the commit changes.
+set(demo_build_info_dir ${CMAKE_CURRENT_BINARY_DIR}/build_info)
+add_custom_target(cruiser_build_info
+    COMMAND ${CMAKE_COMMAND} -DSOURCE_DIR=${CMAKE_CURRENT_SOURCE_DIR} -DOUTPUT=${demo_build_info_dir}/demo_build_info.h
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/BuildInfo.cmake
+    BYPRODUCTS ${demo_build_info_dir}/demo_build_info.h
+    COMMENT "Checking the demo's build info"
+    VERBATIM)
+
+
+quench_add_game(cruiser
+    NAME "Cruiser"
+    BUNDLE_ID org.quench.demo.cruiser
+    ICON icon/icon.png
+    ASSETS assets
+    ORIENTATIONS all
+    COOKED_ASSETS cruiser_leaves cruiser_licences
+    SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Demo.cpp src/GraphicsPanel.cpp
+            src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/WaterSection.cpp)
+target_link_libraries(cruiser PRIVATE quench_render quench_physics quench_ui)
+target_include_directories(cruiser PRIVATE src ${demo_build_info_dir})
+target_compile_definitions(cruiser PRIVATE QUENCH_DEMO_CONFIG="$<CONFIG>")
+add_dependencies(cruiser cruiser_build_info)
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    target_sources(cruiser PRIVATE PrivacyInfo.xcprivacy)
+    set_source_files_properties(PrivacyInfo.xcprivacy PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
+    # The store's delivery number is independent of the engine's public version. Apply this during configure,
+    # so Xcode's automatic CMake regeneration cannot discard a local plist edit before archiving.
+    set(CRUISER_IOS_BUILD_NUMBER "246.2" CACHE STRING "App Store delivery number for the iOS demo")
+    if(NOT CRUISER_IOS_BUILD_NUMBER MATCHES "^[0-9]+(\\.[0-9]+)?(\\.[0-9]+)?$")
+        message(FATAL_ERROR "CRUISER_IOS_BUILD_NUMBER must contain one to three numeric components")
+    endif()
+    set(demo_plist ${CMAKE_CURRENT_BINARY_DIR}/quench_game/cruiser/Info.plist)
+    file(READ ${demo_plist} demo_plist_content)
+    string(REPLACE "<key>CFBundleVersion</key>\n    <string>${PROJECT_VERSION}</string>"
+        "<key>CFBundleVersion</key>\n    <string>${CRUISER_IOS_BUILD_NUMBER}</string>"
+        demo_plist_content "${demo_plist_content}")
+    # The standalone demo contains no non-exempt encryption.
+    string(REPLACE "<key>LSRequiresIPhoneOS</key>"
+        "<key>ITSAppUsesNonExemptEncryption</key>\n    <false/>\n    <key>LSRequiresIPhoneOS</key>"
+        demo_plist_content "${demo_plist_content}")
+    file(WRITE ${demo_plist} "${demo_plist_content}")
+    if(CMAKE_GENERATOR STREQUAL "Xcode")
+        # CMake's non-installed executables otherwise produce an empty Xcode archive.
+        set_target_properties(cruiser PROPERTIES
+            XCODE_ATTRIBUTE_SKIP_INSTALL NO
+            XCODE_ATTRIBUTE_INSTALL_PATH "$(LOCAL_APPS_DIR)")
+    endif()
+endif()
+quench_add_shaders(cruiser NAME demo_checker SOURCE shaders/checker.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_ray_hits(cruiser NAME demo_hits SURFACES shaders/checker.hlsl)
+quench_add_shaders(cruiser NAME demo_plants SOURCE shaders/plants.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_shadow_vs:vertex)
+quench_add_shaders(cruiser NAME demo_breaker SOURCE shaders/breaker.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+
+if(NOT CMAKE_CROSSCOMPILING)
+    enable_testing()
+    foreach(view water water_trees)
+        add_test(NAME ${view} COMMAND cruiser --frame-size 960x540 --offscreen --no-settings
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})
+        set_tests_properties(${view} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    endforeach()
+endif()
