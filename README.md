@@ -23,7 +23,10 @@ Press Esc and choose **Graphics → Distant scenery** to compare the far shore w
 This switch controls blur, tree detail and palm movement together. The game remembers it
 independently of the quality preset.
 
-Launch with `--section water` for the scene controls. Run `ctest --preset release` for the four
+In **Pause → Graphics → Render scale**, use the arrows to select 50%, 60%, 75%, 90% or 100%.
+The scene updates while paused. The interface stays at the display resolution.
+
+Launch with `--section water` for the scene controls. Run `ctest --preset release` for the six
 offscreen scenarios. Distant scenery softens from 35 to 110 metres. In the scene controls,
 toggle **Distant blur**, **Reduce distant trees** or **Rest distant palms** independently.
 All three are on by default. The assets under `art/` are editable sources. Running the game does not require Blender.

@@ -24,8 +24,9 @@ class CruiserMenu {
     using Settings = quench::render::RenderSettings;
     enum Option { Scale, Waves, Shadows, Sky, Mirrors, Count };
     using Profile = std::array<int, Count>;
-    static constexpr int sizes[]{4, 3, 3, 3, 2};
-    static constexpr float scales[]{0.6f, 0.75f, 0.9f, 1.f};
+    // The menu cycles in both directions. Append 50% after 100% to keep the saved v1 indices.
+    static constexpr float scales[]{0.6f, 0.75f, 0.9f, 1.f, 0.5f};
+    static constexpr int sizes[]{int(std::size(scales)), 3, 3, 3, 2};
     static constexpr Profile presets[]{{0, 0, 0, 1, 0}, {2, 1, 1, 2, 1}, {3, 2, 2, 2, 1}};
     static constexpr auto file = "cruiser-graphics-v1.txt";
     Profile quality{};
@@ -69,6 +70,7 @@ class CruiserMenu {
 public:
     static constexpr int routeCount = int(std::size(routes));
     bool open = false;
+    float renderScale() const { return scales[quality[Scale]]; }
     bool distanceEnabled() const { return distantScenery; }
     enum Result { Stay, Resume, Next, Restart };
     void init(const App& app) {
@@ -87,7 +89,7 @@ public:
         distantScenery = data->size() == Count || data->back() != '0';
     }
     void apply(Settings& s) const {
-        s.renderScale = scales[quality[Scale]];
+        s.renderScale = renderScale();
         s.water = quench::render::Water(1 + quality[Waves]);
         s.shadowMapSize = 1024u << quality[Shadows];
         s.clouds = quench::render::Clouds(quality[Sky]);
@@ -218,10 +220,10 @@ public:
             label(326, 28, 13, mint, "PAUSED", 1);
         }
         constexpr const char* main[]{"Resume", "Graphics", "Time of day", "Weather", "Next cruise", "Restart cruise"};
-        constexpr const char* names[]{"Preset", "Resolution", "Water", "Shadows", "Clouds", "Reflections",
+        constexpr const char* names[]{"Preset", "Render scale", "Water", "Shadows", "Clouds", "Reflections",
                                       "Distant scenery"};
-        constexpr const char* values[][4] = {{"Performance", "Balanced", "Quality", "Custom"},
-                                             {"60 %", "75 %", "90 %", "100 %"},
+        constexpr const char* values[][5] = {{"Performance", "Balanced", "Quality", "Custom"},
+                                             {"60 %", "75 %", "90 %", "100 %", "50 %"},
                                              {"Low", "Medium", "High"},
                                              {"1024", "2048", "4096"},
                                              {"Off", "Layer", "Volumetric"},

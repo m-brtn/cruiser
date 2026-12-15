@@ -1,0 +1,35 @@
+section water
+windows off
+set helm 1
+wait 0.3
+tap Escape
+wait 0.08
+tap Down
+wait 0.05
+tap Return
+wait 0.1
+# From Custom, choose Performance (60%) on either desktop or mobile.
+tap Right
+wait 0.1
+expect render_scale > 0.59
+expect render_scale < 0.61
+tap Down
+wait 0.05
+mark clock
+tap Left
+wait 0.1
+expect render_scale == 0.5
+expect d_clock == 0
+capture half.png
+tap Left
+wait 0.1
+expect render_scale == 1
+tap Right
+wait 0.1
+expect render_scale == 0.5
+tap Escape
+wait 0.05
+tap Escape
+wait 0.12
+expect render_scale == 0.5
+expect d_clock > 0

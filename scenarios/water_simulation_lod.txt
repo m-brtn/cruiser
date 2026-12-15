@@ -1,0 +1,27 @@
+section water
+windows off
+set cruise saltmarsh
+set helm 0
+set view street
+set clouds off
+until saltmarsh == 1 30
+set clock 4
+set wind 7
+set rest_palms 0
+set simulation_lod 1
+camera 0 5 16 0 3 -300
+wait 0.23
+expect held_wind > 0
+expect held_floaters > 0
+mark held_wind
+camera 180 5 16 0 3 -300
+wait 0.1
+expect d_held_wind < 0
+set sky tempest
+wait 0.22
+expect skipped_mist > 0
+set simulation_lod 0
+wait 0.1
+expect held_wind == 0
+expect held_floaters == 0
+expect skipped_mist == 0
