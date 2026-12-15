@@ -1092,6 +1092,8 @@ public:
         bed = {};
         Pier wharfModel;
         wharfModel.mainPier();
+        m_quaySamples.clear();
+        samplePier(wharfModel, placed(kPierFoot));
         const Result<MeshId> pier = addMesh(s, wharfModel.mesh);
         wharfModel.mesh = {};
         const Result<MeshId> buoy = addMesh(s, buoyMesh());
@@ -1119,6 +1121,7 @@ public:
         m_manager->update(); // finishing the model starts its texture requests
         island::Waterfront town;
         town.district();
+        m_quayBuildings = town.obstacles;
         m_manager->update();
         m_saltmarshBase = town.saltmarshBase;
         m_saltmarsh = m_scans->addModel(std::move(houseModel), glm::translate(glm::mat4(1), town.saltmarshBase), false);
@@ -1131,6 +1134,7 @@ public:
                                                      .name = "weathered pier"});
         // A separate bound for each landing allows culling along the sound.
         const auto installPier = [&](const Pier& model, glm::mat4 transform) -> Result<void> {
+            samplePier(model, transform);
             const auto id = addMesh(s, model.mesh);
             if (!id) return Error{id.error()};
             s.addInstance({.mesh = *id, .material = pierFinish, .transform = transform});
@@ -2027,6 +2031,7 @@ public:
         const float heading = m_boat.yaw;
         floatThings();
         updateBeacon();
+        camera.clearancePitch = OrbitCamera{}.clearancePitch;
         if (m_follow && m_helm)
             followCruiser(float(std::min(frameDt, 0.1)), heading);
         else if (m_follow)
@@ -2377,6 +2382,7 @@ public:
         if (name == "boat_x") return double(m_boat.position.x);
         if (name == "boat_z") return double(m_boat.position.y);
         if (name == "helm") return m_helm ? 1.0 : 0.0;
+        if (name == "camera_lift") return double(glm::degrees(std::max(0.f, camera.clearancePitch - camera.pitch)));
         if (name == "boat_speed") return double(m_boatSpeed);
         if (name == "boat_yaw") return double(glm::degrees(m_boat.yaw));
         if (name == "boat_submerged") return m_sail ? double(m_buoyancy.submerged(m_hull)) : 0.0;
@@ -3614,6 +3620,8 @@ private:
         }
         m_bankRocks = 0;
         for (const auto& rim : town.revetments) {
+            // Allow for the armour stones protruding above and beyond the coping.
+            for (auto p : rim) m_quaySamples.push_back(p + glm::vec3(0, 0.55f, -1.f));
             const float x = 0.5f * (rim.front().x + rim.back().x);
             m_bankRocks += riprap(banks[std::size_t(std::clamp(int((x + 105.f) / 35.f), 0, 5))], rim, chips);
         }
@@ -4295,6 +4303,57 @@ private:
         cameraCut = true;
     }
 
+    // Keep only the highest point in each metre of the fixed pier geometry.
+    std::vector<glm::vec3> m_quaySamples;
+    std::vector<island::Obstacle> m_quayBuildings;
+    void samplePier(const Pier& pier, const glm::mat4& transform) {
+        std::map<std::pair<int, int>, float> tops;
+        for (const auto& v : pier.mesh.vertices) {
+            const auto p = transform * glm::vec4(v.position, 1.f);
+            if (p.y <= 0.f) continue;
+            auto& top = tops[{int(std::floor(p.x)), int(std::floor(p.z))}];
+            top = std::max(top, p.y);
+        }
+        for (const auto& [cell, top] : tops) m_quaySamples.emplace_back(cell.first + 0.5f, top, cell.second + 0.5f);
+    }
+
+    void clearQuay() {
+        const glm::vec2 axis(std::sin(camera.yaw), std::cos(camera.yaw));
+        const glm::vec2 side(axis.y, -axis.x);
+        const glm::vec2 origin(camera.target.x, camera.target.z);
+        const float reach = camera.distance;
+        const float beam = hullSpec().half.x;
+        const float water = m_desc.level + m_boat.height;
+        // Protect the sightline to the waterline. Feather the sides and both ends
+        // of the corridor so the view returns continuously as the player orbits.
+        const auto protect = [&](glm::vec3 p, glm::vec2 half, float overlap = 1.f) {
+            const auto delta = glm::vec2(p.x, p.z) - origin;
+            const float along = glm::dot(delta, axis) - glm::dot(glm::abs(axis), half);
+            const float fade = std::max(3.f, reach * 0.18f);
+            if (along <= 0.f || along >= reach + fade) return;
+            const float lateral = std::abs(glm::dot(delta, side)) - glm::dot(glm::abs(side), half);
+            const float width = 1.f + beam * std::max(0.f, 1.f - along / reach);
+            if (lateral >= width + fade) return;
+            const float weight = overlap * glm::smoothstep(0.f, beam, along) *
+                                 (1.f - glm::smoothstep(reach, reach + fade, along)) *
+                                 (1.f - glm::smoothstep(width, width + fade, lateral));
+            const float slope = (p.y + 0.35f - water) / std::max(beam, along) - (camera.target.y - water) / reach;
+            const float limit = std::min(glm::radians(35.f), std::atan(slope));
+            camera.clearancePitch = std::max(camera.clearancePitch, glm::mix(camera.pitch, limit, weight));
+        };
+        for (auto p : m_quaySamples) protect(p, glm::vec2(0));
+        // The longer yacht orbit can reach through the houses and trees behind the quay.
+        for (const auto& box : m_quayBuildings)
+            protect(box.centre + glm::vec3(0, box.half.y, 0), {box.half.x, box.half.z});
+        for (const auto& tree : m_trees) {
+            // A short orbit can pass under the overhanging leaves without crossing the trunk.
+            const auto delta = glm::vec2(tree.crown.x, tree.crown.z) - origin;
+            if (glm::dot(delta, delta) >= reach * reach) continue;
+            const float overlap = glm::smoothstep(0.f, 4.f, reach - glm::length(delta));
+            protect(tree.crown + glm::vec3(0, 3, 0), glm::vec2(3), overlap);
+        }
+    }
+
     void followCruiser(float dt, float heading) {
         const auto blend = [dt](float rate) { return 1.f - std::exp(-dt * rate); };
         const auto wrap = [](float angle) { return std::remainder(angle, 6.283185307f); };
@@ -4329,10 +4388,12 @@ private:
                                       m_boat.height,
                                   blend(3.2f)),
                          look.y};
+        clearQuay();
         m_lastView = camera;
     }
 
     void releaseHelm() {
+        camera.clearancePitch = OrbitCamera{}.clearancePitch;
         m_menu.open = false;
         m_helm = false;
         m_throttle = m_rudder = 0.f;

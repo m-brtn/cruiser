@@ -1,0 +1,32 @@
+# Hardware ray queries near the Saltmarsh house. The reference path tracer excludes water and particles.
+section water
+windows off
+set view street
+set clouds off
+set clock 4
+set wind 0
+set freeze 1
+set sun_elevation 38
+set sun_azimuth 32
+camera 180 5 26 -11.8 5.7 -110
+until saltmarsh == 1 30
+until house_lod == 0 10
+set sun_shadows rt
+wait 0.15
+expect sun_shadows == 1
+expect ray_instances > 0
+expect cascades == 0
+expect water == 2
+capture house_rt.png
+set path_tracer 1
+until path_samples >= 32 2
+expect path_tracer == 1
+expect ray_instances > 0
+expect path_samples >= 32
+capture house_path.png
+set path_tracer 0
+set sun_shadows maps
+wait 0.05
+expect path_tracer == 0
+expect cascades > 0
+quit

@@ -38,6 +38,7 @@ struct OrbitCamera {
     float minDistance = 1.5f;
     float maxDistance = 60.0f;
     float fovY = glm::radians(50.0f);
+    float clearancePitch = -1.5707963f; // View only. Preserve the player's pitch behind an obstruction.
 
     glm::vec3 eye() const;
     glm::mat4 view() const;

@@ -1,0 +1,35 @@
+# A low orbit at Saltmarsh used to pass behind the coping and armour stones.
+section water
+windows off
+set cruise saltmarsh
+camera 0 1 14.8
+wait 0.3
+expect helm == 1
+expect camera_lift > 3
+expect camera_pitch < 1.1
+capture quay_lift.png
+camera 0 40 14.8
+wait 0.1
+expect camera_lift == 0
+camera 180 1 14.8
+wait 0.1
+expect camera_lift == 0
+camera 0 1 14.8
+wait 0.1
+expect camera_lift > 3
+set follow 0
+wait 0.1
+expect camera_lift == 0
+# The yacht's longer orbit reached the house behind the pier.
+set cruise yacht
+set boat_x -22
+set boat_z -146
+set boat_yaw -90
+camera -24 1 55
+wait 0.3
+expect camera_lift > 7
+capture yacht_quay.png
+camera 180 1 55
+wait 0.1
+expect camera_lift == 0
+quit

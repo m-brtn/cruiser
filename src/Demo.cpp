@@ -201,6 +201,12 @@ Result<void> DemoGame::init(App& app) {
             return Error{"Could not start the boat"};
         m_showUi = false;
     }
+    if (m_flags.rayShadows) {
+        if (app.device().caps().rayTracing)
+            current().settings.sunShadows = render::SunShadows::RayTraced;
+        else
+            log::warning("demo", "Ray queries unavailable, keeping shadow maps");
+    }
     log::info("demo", "{} sections, starting with '{}'", m_slots.size(), current().id());
 
     if (m_flags.checks)
@@ -1022,6 +1028,7 @@ namespace {
 constexpr const char* kHelp =
     "Cruiser options:\n"
     "  --saltmarsh             start at the helm by the Saltmarsh house\n"
+    "  --ray-shadows           request ray-traced sun shadows on supported devices\n"
     "  --bowrider              start on the small outboard boat\n"
     "  --yacht                 start on the 40 m motor yacht\n"
     "  --helm                  drive the cruiser with WASD, C for chase view, R to reset, F to cycle cruises\n"
@@ -1069,6 +1076,8 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
         } else if (a == "--saltmarsh" || a == "--bowrider" || a == "--yacht") {
             flags.helm = true;
             flags.cruise = a.substr(2);
+        } else if (a == "--ray-shadows") {
+            flags.rayShadows = true;
         } else if (a == "--helm") {
             flags.helm = true;
         } else if (a == "--tour") {

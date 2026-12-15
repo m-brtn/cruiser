@@ -17,8 +17,9 @@ using app::Binding;
 using app::GamepadAxis;
 
 glm::vec3 OrbitCamera::eye() const {
-    const float c = std::cos(pitch);
-    return target + distance * glm::vec3(std::sin(yaw) * c, std::sin(pitch), std::cos(yaw) * c);
+    const float elevation = std::max(pitch, clearancePitch);
+    const float c = std::cos(elevation);
+    return target + distance * glm::vec3(std::sin(yaw) * c, std::sin(elevation), std::cos(yaw) * c);
 }
 
 glm::mat4 OrbitCamera::view() const { return glm::lookAt(eye(), target, glm::vec3(0.0f, 1.0f, 0.0f)); }

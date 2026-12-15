@@ -78,6 +78,7 @@ struct DemoFlags {
     std::optional<float> tour;      // --tour [SECONDS]: seconds per section
     std::string cruise;
     bool helm = false;              // --helm: start at the controls of the cruiser
+    bool rayShadows = false;
     bool checks = false;            // --checks
     std::optional<float> benchmark; // --benchmark-all [SECONDS]: seconds measured per section
     bool noSettings = false;        // --no-settings
