@@ -31,6 +31,13 @@ camera returns to the chase angle as you accelerate.
 In **Pause → Graphics → Render scale**, use the arrows to select 50%, 60%, 75%, 90% or 100%.
 The scene updates while paused. The interface stays at the display resolution.
 
+Choose **Graphics → Ray shadows** to switch between shadow maps and ray-traced sun shadows
+on the same paused view. Press **T** in Graphics or while driving. The header shows FPS and
+average frame time. At the helm, **RT** beside the FPS counter means traced shadows are active.
+Allow a second for the average to settle after switching. The game remembers this choice
+independently of the preset. The switch is unavailable on backends without ray queries.
+Water reflections have their own setting.
+
 Start with `--saltmarsh` and compare **Graphics → Shadow range** while paused.
 **Full** keeps the original distance for each cruise. **120 m max** limits the reach
 of dynamic sun shadows. Shorter ranges, mesh detail and shadow map resolution stay unchanged.

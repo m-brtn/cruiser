@@ -1,0 +1,62 @@
+section water
+windows off
+set cruise saltmarsh
+until saltmarsh == 1 30
+wait 0.25
+expect sun_shadows == 0
+# Learn the renderer's RT result, including its fallback on devices without ray queries.
+set sun_shadows rt
+wait 0.15
+mark sun_shadows
+mark cascades
+set sun_shadows maps
+wait 0.15
+expect sun_shadows == 0
+expect cascades > 0
+tap Escape
+wait 0.05
+tap Down
+wait 0.05
+tap Return
+wait 0.05
+# Up from Preset goes to Shadow range, Distant scenery, then Ray shadows.
+tap Up
+wait 0.05
+tap Up
+wait 0.05
+tap Up
+wait 0.05
+mark clock
+mark camera_yaw
+mark render_scale
+tap Right
+wait 0.3
+expect d_sun_shadows == 0
+expect d_cascades == 0
+expect d_render_scale == 0
+capture ray_preview.png
+tap Left
+wait 0.2
+expect sun_shadows == 0
+expect cascades > 0
+expect d_clock == 0
+expect d_camera_yaw == 0
+capture maps_preview.png
+tap T
+wait 0.15
+expect d_sun_shadows == 0
+tap Escape
+wait 0.05
+tap Escape
+wait 0.1
+expect d_clock > 0
+expect d_sun_shadows == 0
+tap T
+wait 0.15
+expect sun_shadows == 0
+expect cascades > 0
+tap T
+wait 0.15
+expect d_sun_shadows == 0
+expect d_cascades == 0
+quit

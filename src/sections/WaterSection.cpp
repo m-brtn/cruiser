@@ -1850,8 +1850,9 @@ public:
     }
     void playControls(Context& c) override {
         if (!m_helm) return;
+        const bool rayActive = c.renderer.effects().sunShadows == render::SunShadows::RayTraced;
         if (m_menu.open) {
-            m_menu.draw(c.app, m_cruiseIndex, m_boatSpeed, timeOfDay(), kSkies[std::size_t(m_sky)].name);
+            m_menu.draw(c.app, m_cruiseIndex, m_boatSpeed, timeOfDay(), kSkies[std::size_t(m_sky)].name, rayActive);
             return;
         }
         const HelmPads pads(c.app.safeArea());
@@ -1859,7 +1860,7 @@ public:
 
         // App stats average the actual frame intervals over half a second.
         if (!c.app.deterministic() && c.app.stats().fps > 0.0) {
-            const auto label = std::format("{:.0f} FPS", c.app.stats().fps);
+            const auto label = std::format("{:.0f} FPS{}", c.app.stats().fps, rayActive ? "  RT" : "");
             const auto size = ImGui::CalcTextSize(label.c_str());
             const auto pause = pads.centres[Pause];
             const float x = pause.x + pads.radius + 12.f;
@@ -1966,7 +1967,7 @@ public:
                 camera = m_pauseView;
                 int minute = timeOfDay(), sky = m_sky;
                 const bool distanceBefore = m_menu.distanceEnabled();
-                const auto action = m_menu.input(c.app, back, minute, sky, int(kSkies.size()));
+                const auto action = m_menu.input(c.app, settings, back, minute, sky, int(kSkies.size()));
                 const bool changed = minute != timeOfDay() || sky != m_sky;
                 if (minute != timeOfDay()) setTimeOfDay(minute);
                 if (sky != m_sky) setSky(sky);
@@ -2002,6 +2003,7 @@ public:
                 sectionTime = m_clock;
                 return;
             }
+            if (active && input.keyPressed(SDL_SCANCODE_T)) m_menu.toggleRayShadows(c.app, settings);
             if (active && input.pressed(m_nextCruise))
                 takeHelm((m_cruiseIndex + 1) % CruiserMenu::routeCount);
             else if (active && input.pressed(m_relaunch))
@@ -4419,6 +4421,7 @@ private:
     }
 
     void takeHelm(int cruise) {
+        if (!m_helm && m_menu.startWithRayShadows()) settings.sunShadows = render::SunShadows::RayTraced;
         applyDistantScenery();
         m_cruiseIndex = cruise;
         if (cruise == 3)

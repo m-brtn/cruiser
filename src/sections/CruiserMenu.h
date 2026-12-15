@@ -21,6 +21,7 @@ class CruiserMenu {
     using V = glm::vec2;
     using Rect = quench::ui::Rect;
     using App = quench::app::App;
+    using SunShadows = quench::render::SunShadows;
     using Settings = quench::render::RenderSettings;
     enum Option { Scale, Waves, Shadows, Sky, Mirrors, Count };
     using Profile = std::array<int, Count>;
@@ -33,7 +34,10 @@ class CruiserMenu {
     // Keep the comparison independent of the selected quality preset.
     bool distantScenery = true;
     bool limitShadows = false;
-    static constexpr int distanceRow = Count + 1;
+    bool raySupported = false;
+    bool savedRayShadows = false;
+    static constexpr int rayRow = Count + 1;
+    static constexpr int distanceRow = rayRow + 1;
     static constexpr int rangeRow = distanceRow + 1;
     quench::ui::FontId font{};
     bool graphics = false;
@@ -52,6 +56,7 @@ class CruiserMenu {
         for (int v : quality) data += char('0' + v);
         data += distantScenery ? '1' : '0';
         data += limitShadows ? '1' : '0';
+        data += savedRayShadows ? '1' : '0';
         if (auto r = quench::fs::writeUserText(file, data); !r)
             quench::log::warning("cruiser", "Graphics preferences: {}", r.error());
     }
@@ -77,13 +82,22 @@ public:
     float shadowRange(float distance) const { return limitShadows ? std::min(distance, 120.f) : distance; }
     bool distanceEnabled() const { return distantScenery; }
     enum Result { Stay, Resume, Next, Restart };
-    void init(const App& app) {
+    bool startWithRayShadows() const { return raySupported && savedRayShadows; }
+    void toggleRayShadows(const App& app, Settings& s) {
+        if (!raySupported) return;
+        // The launch flag can override the saved value for this run.
+        savedRayShadows = s.sunShadows != SunShadows::RayTraced;
+        s.sunShadows = savedRayShadows ? SunShadows::RayTraced : SunShadows::ShadowMaps;
+        save(app);
+    }
+    void init(App& app) {
+        raySupported = app.device().caps().rayTracing;
         font = quench::ui::addFont("cruiser", {"fonts/Manrope-Bold.ttf"});
         quality = app.mobile() ? Profile{2, 0, 1, 2, 1} : Profile{3, 1, 1, 2, 1};
         if (app.scripted() || !quench::fs::userExists(file)) return;
         auto data = quench::fs::readUserText(file);
-        // Older files contain five preset values and optionally the distant scenery flag.
-        if (!data || data->size() < Count || data->size() > Count + 2) return;
+        // The five preset values are followed by optional flags in order of introduction.
+        if (!data || data->size() < Count || data->size() > Count + 3) return;
         Profile p{};
         for (std::size_t i = 0; i < Count; ++i) {
             p[i] = (*data)[i] - '0';
@@ -91,7 +105,8 @@ public:
         }
         quality = p;
         distantScenery = data->size() == Count || (*data)[Count] != '0';
-        limitShadows = data->size() == Count + 2 && (*data)[Count + 1] == '1';
+        limitShadows = data->size() >= Count + 2 && (*data)[Count + 1] == '1';
+        savedRayShadows = data->size() >= Count + 3 && (*data)[Count + 2] == '1';
     }
     void apply(Settings& s) const {
         s.renderScale = renderScale();
@@ -107,7 +122,7 @@ public:
         graphics = false;
         focus = 0;
     }
-    Result input(const App& app, bool back, int& minute, int& sky, int skyCount) {
+    Result input(const App& app, Settings& settings, bool back, int& minute, int& sky, int skyCount) {
         const auto& in = app.input();
         const Layout l(app, graphics);
         const int rows = l.rows;
@@ -174,6 +189,10 @@ public:
             }
             return focus == 4 ? Next : Restart;
         }
+        if (in.keyPressed(SDL_SCANCODE_T) || (focus == rayRow && (activate || step))) {
+            toggleRayShadows(app, settings);
+            return Stay;
+        }
         if (!activate && !step) return Stay;
         if (!step) step = 1;
         if (focus == rangeRow) {
@@ -191,7 +210,7 @@ public:
         save(app);
         return Stay;
     }
-    void draw(const App& app, int cruise, float speed, int minute, std::string_view weather) const {
+    void draw(const App& app, int cruise, float speed, int minute, std::string_view weather, bool rayActive) const {
         using namespace quench::ui;
         const Layout l(app, graphics);
         auto canvas = Canvas::screen(app);
@@ -216,6 +235,9 @@ public:
         if (graphics) {
             arrow(28, 28, -1, mint);
             label(48, 28, 21, white, "Graphics");
+            const auto& stats = app.stats();
+            if (!app.deterministic() && stats.fps > 0.0)
+                label(216, 28, 12, mint, std::format("{:.0f} FPS  {:.1f} ms", stats.fps, stats.frameMs), 0.5f);
             label(327, 28, 13, mint, "Back", 1);
         } else {
             for (float y : {25.f, 31.f}) {
@@ -227,13 +249,21 @@ public:
             label(326, 28, 13, mint, "PAUSED", 1);
         }
         constexpr const char* main[]{"Resume", "Graphics", "Time of day", "Weather", "Next cruise", "Restart cruise"};
-        constexpr const char* names[]{"Preset", "Render scale", "Water",           "Shadows",
-                                      "Clouds", "Reflections",  "Distant scenery", "Shadow range"};
+        const char* names[]{"Preset",
+                            "Render scale",
+                            "Water",
+                            "Shadows",
+                            "Clouds",
+                            "Reflections",
+                            app.mobile() ? "Ray shadows" : "Ray shadows (T)",
+                            "Distant scenery",
+                            "Shadow range"};
         constexpr const char* values[][5] = {{"Performance", "Balanced", "Quality", "Custom"},
                                              {"60 %", "75 %", "90 %", "100 %", "50 %"},
                                              {"Low", "Medium", "High"},
                                              {"1024", "2048", "4096"},
                                              {"Off", "Layer", "Volumetric"},
+                                             {"Off", "On"},
                                              {"Off", "On"},
                                              {"Off", "On"},
                                              {"Full", "120 m max"}};
@@ -249,10 +279,16 @@ public:
                                                 : i == focus ? 0.14f
                                                              : 0.045f),
                         9 * u);
+            if (graphics && i == rayRow && !raySupported) {
+                label(27, y, 15, muted, "Ray shadows");
+                label(243, y, 14, muted, "Unavailable", 0.5f);
+                continue;
+            }
             label(27, y, 15, primary ? ink : white, graphics ? names[i] : main[i]);
             if (graphics) {
                 const int v = i == rangeRow      ? int(limitShadows)
                               : i == distanceRow ? int(distantScenery)
+                              : i == rayRow      ? int(rayActive)
                               : i                ? quality[std::size_t(i - 1)]
                                                  : profile();
                 label(243, y, 14, mint, values[i][v], 0.5f);
