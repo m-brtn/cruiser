@@ -3,6 +3,7 @@
 // stiffness, z its leaves' flutter (m), w 1 for a patch of grass (each blade turns about the ground below it), 0 for
 // one plant, [-1.75,-0.75] for palms and [-3,-2] for hardwoods. Each range encodes individual growth.
 // Palms use custom.yz for stem and frond wind speeds filtered by WaterSection.
+// Hardwoods use custom.z for the horizontal speed sampled once per tree.
 
 #define QUENCH_SURFACE_BACKLIGHT quenchMaterial.params[0].x
 #include "quench/Surface.hlsli"
@@ -84,7 +85,7 @@ void plantSway(inout QuenchVertexIn v, InstanceData instance) {
     const float2 mean = quenchFrame.windAir.zw;
     const float speed = quenchFrame.windSpeed.x * quenchWindProfile(base.y+height,quenchFrame.windSpeed.y);
     float2 flow = mean*speed;
-    [branch] if (farWind < 1.0) {
+    [branch] if (palm && farWind < 1.0) {
         const QuenchWind air = quenchWindAt(base + float3(0,height,0));
         flow += (1.0-farWind)*air.gust.xz;
     }
@@ -108,8 +109,17 @@ void plantSway(inout QuenchVertexIn v, InstanceData instance) {
     n.xz += mean*delta.y;
     offset.y = vertical.x*c-along.x*s;
     n.y = vertical.y*c-along.y*s;
-    const float localSpeed = length(flow);
+    const float localSpeed = palm ? length(flow) : instance.custom.z;
     if (!palm) {
+        [branch] if (farWind >= 1.0) {
+            v.position = mul(offset,(float3x3)instance.normalMatrix);
+            v.normal = mul(n,(float3x3)instance.model);
+            if (v.tangent.w > 1.0) {
+                v.normal = normalize(v.normal);
+                v.tangent.w = 1.0;
+            }
+            return;
+        }
         // Nearby twigs in one limb yield together. The stem axis and the
         // lower bole have practically no leverage. Include leaf roots here.
         const float reach = saturate(length(offset.xz)/max(0.1,height*0.52));

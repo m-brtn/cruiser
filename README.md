@@ -17,11 +17,13 @@ cmake --build --preset release
 ```
 
 Drive with WASD, toggle the chase camera with C, reset with R and cycle cruises with F.
+Start beside the stilt house with `--saltmarsh` or cycle to **Saltmarsh** with **Next cruise**
+in the pause menu. The boat starts stationary, looking across the deck toward the veranda.
 Press Esc and choose **Graphics → Distant scenery** to compare the far shore while paused.
 This switch controls blur, tree detail and palm movement together. The game remembers it
 independently of the quality preset.
 
-Launch with `--section water` for the scene controls. Run `ctest --preset release` for the three
+Launch with `--section water` for the scene controls. Run `ctest --preset release` for the four
 offscreen scenarios. Distant scenery softens from 35 to 110 metres. In the scene controls,
 toggle **Distant blur**, **Reduce distant trees** or **Rest distant palms** independently.
 All three are on by default. The assets under `art/` are editable sources. Running the game does not require Blender.

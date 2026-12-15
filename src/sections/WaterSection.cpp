@@ -985,7 +985,11 @@ Result<void> addBlocks(Scene& scene, const MeshData& source, MaterialDesc materi
             block.indices.push_back(remap[k]);
         }
         for (auto k : indices) remap[k] = unused;
-        const auto mesh = scene.addMesh(block.desc(material.name));
+        auto desc = block.desc(material.name);
+#if CRUISER_VISIBILITY
+        desc.clusterTriangles = 1024;
+#endif
+        const auto mesh = scene.addMesh(desc);
         if (!mesh) return Error{mesh.error()};
         instances.push_back(scene.addInstance({.mesh = *mesh, .material = finish}));
     }
@@ -1000,6 +1004,11 @@ public:
         settings.cloudResolution = 0.5f;
         settings.cloudTemporal = true;
         settings.distanceDetail.blur = settings.distanceDetail.stopMotion = true;
+#if CRUISER_VISIBILITY
+        // Keep the entire first 32 metres in full detail, including any cascade overlapping them.
+        settings.shadowLodMinDepth = 32.f;
+        settings.shadowLod = settings.clusterCulling = settings.occlusionCulling = true;
+#endif
         setView(View::Lagoon);
     }
 
@@ -1031,13 +1040,24 @@ public:
         m_jobs = &c.app.jobs();
         m_scene.emplace(c.app.device());
         Scene& s = *m_scene;
-        m_manager = std::make_unique<assets::AssetManager>(c.app.jobs(), c.app.assets().settings());
+        auto loading = c.app.assets().settings();
+        const auto frameBudget = loading.uploadBytesPerFrame;
+        // Start decoding while the CPU builds the town. The house references 70 maps.
+        loading.maxLoadsInFlight = std::max(loading.maxLoadsInFlight, 24);
+        loading.uploadBytesPerFrame = 64ull << 20;
+        m_manager = std::make_unique<assets::AssetManager>(c.app.jobs(), loading);
         m_scans.emplace(s, *m_manager);
+        auto houseModel = m_scans->loadModel("saltmarsh/Saltmarsh.qmodel", 1.f);
+        m_manager->update();
         std::array<island::Bluff, 2> bluffs{island::Bluff(-187), island::Bluff(86)};
         bluffs[0].build(true, strandHeight);
         bluffs[1].build(false, strandHeight);
         auto bed = groundMesh(bluffs);
-        const Result<MeshId> ground = addMesh(s, bed);
+        auto bedDesc = bed.desc();
+#if CRUISER_VISIBILITY
+        bedDesc.clusterTriangles = 512;
+#endif
+        const Result<MeshId> ground = s.addMesh(bedDesc);
         if (!ground) return Error{ground.error()};
         if (auto result = plantReef(s, c.sand, bed); !result) return result;
         bed = {};
@@ -1067,8 +1087,12 @@ public:
         if (!colors) return Error{colors.error()};
         // The island's sand surface (shaders/sand.hlsl): grain, ripple marks, the damp band and the grass's edge.
         MaterialDesc groundMaterial{.surface = c.sand, .roughness = 0.92f, .name = "island"};
+        m_manager->update(); // finishing the model starts its texture requests
         island::Waterfront town;
         town.district();
+        m_manager->update();
+        m_saltmarsh = m_scans->addModel(std::move(houseModel), glm::translate(glm::mat4(1), town.saltmarshBase), false);
+        m_houseVisible = false;
         for (auto site : town.shops) island::QuayCafe{town}.build(site);
         const MaterialId pierFinish = s.addMaterial({.surface = c.sand,
                                                      .roughness = 0.85f,
@@ -1165,6 +1189,7 @@ public:
                     town.gardens.push_back({p, h - (low ? 2.14f * scale : 0.18f), scale, palm});
                 }
             }
+        m_manager->update();
         const auto shelter = town.shelter(s);
         if (!shelter) return Error{shelter.error()};
         groundMaterial.textures[3] = *shelter;
@@ -1243,6 +1268,7 @@ public:
         // The pier from the beach out into the lagoon, its deck 0.9 m over the water.
         s.addInstance({.mesh = *pier, .material = pierFinish, .transform = placed(kPierFoot)});
         const auto hill = kHill;
+        m_manager->update();
         if (auto added = plantIsland(s, c.plants, c.sand, rubble, stone, town, *shelter, *sod, bluffs); !added)
             return added;
         m_lightBase = {hill.x, groundAt(hill).height, hill.y};
@@ -1723,6 +1749,7 @@ public:
         if (!mist) return Error{mist.error()};
         m_mist = *mist;
         s.setParticlesVisible(m_mist, false);
+        m_manager->update();
         groupPalms();
         m_sun = s.addLight({.type = LightType::Directional});
         applySea();
@@ -1731,6 +1758,8 @@ public:
         s.setWeather(m_weather);
         floatThings();
         updateBeacon();
+        updateAssets();
+        m_manager->setUploadBudget(frameBudget);
         return {};
     }
 
@@ -1818,9 +1847,22 @@ public:
         }
     }
 
-    void update(Context& c, double frameDt) override {
+    void updateAssets() {
         m_manager->update();
         m_scans->update();
+        if (m_houseVisible) return;
+        const auto& house = m_scans->model(m_saltmarsh);
+        if (!house.ready() || house->parts().empty()) return;
+        // Only reveal the complete model. A failed map keeps its fallback instead
+        // of hiding the building indefinitely on a delayed or missing web asset.
+        for (const auto& map : house->textures())
+            if (map.state() == assets::AssetState::Loading) return;
+        m_scans->setVisible(m_saltmarsh, true);
+        m_houseVisible = true;
+    }
+
+    void update(Context& c, double frameDt) override {
+        updateAssets();
         m_stats = c.renderer.stats();
         if (m_helm) {
             const auto& input = c.app.input();
@@ -1855,6 +1897,7 @@ public:
                     }
                     if (changed) {
                         applyConditions();
+                        updateHardwoodWind();
                         m_scene->setWater(m_desc);
                         shadeBoats();
                         updateBeacon();
@@ -1977,6 +2020,15 @@ public:
                 if (ImGui::Selectable(kSkies[i].name, m_sky == int(i))) setSky(int(i));
             ImGui::EndCombo();
         }
+#if CRUISER_VISIBILITY
+        ImGui::Checkbox("Occlusion by walls", &settings.occlusionCulling);
+        ImGui::Checkbox("Cull triangle groups", &settings.clusterCulling);
+        if (settings.clusterCulling) ImGui::Checkbox("Cull groups on GPU", &settings.gpuClusterCulling);
+        ImGui::Checkbox("Distant shadow meshes", &settings.shadowLod);
+        ImGui::Checkbox("Cache static sun shadows", &settings.cacheStaticShadows);
+        bool share = settings.surfaceVertexBudget > 0;
+        if (ImGui::Checkbox("Share plant animation", &share)) settings.surfaceVertexBudget = share ? 524288 : 0;
+#endif
         auto& detail = settings.distanceDetail;
         ImGui::Checkbox("Distant blur", &detail.blur);
         ImGui::Checkbox("Reduce distant trees", &m_reduceTrees);
@@ -2155,6 +2207,13 @@ public:
         if (name == "flat_depth") return -groundAt({island::axisAt(340) + 219, 340}).height;
         if (name == "inlet_depth") return -strandHeight({122, -109});
         if (name == "shore_lamps") return double(m_sconceCount + m_jettyLights);
+        if (name == "saltmarsh_visible") return double(m_houseVisible);
+        if (name == "saltmarsh") {
+            const auto& house = m_scans->model(m_saltmarsh);
+            return m_houseVisible && house.ready() && !house->textures().empty() &&
+                           std::ranges::all_of(house->textures(), [](const auto& map) { return map.ready(); })
+                       ? 1.0 : 0.0;
+        }
         if (name == "homes") return double(m_homes);
         if (name == "palms") return double(m_palms);
         if (name == "thickets") return double(m_thickets);
@@ -2216,6 +2275,8 @@ public:
                 releaseHelm();
         } else if (name == "storm" && (value == "sea" || value == "boat")) {
             storm(value == "boat");
+        } else if (name == "cruise" && value == "saltmarsh") {
+            takeHelm(4);
         } else if (name == "cruise" && value == "night") {
             nightCruise(false);
         } else if (name == "cruise" && (value == "town" || value == "bow")) {
@@ -2273,6 +2334,20 @@ public:
             m_weather.setTime(kWeatherStart + m_clock);
             for (auto& palm : m_palmWind) palm.first = true;
             for (auto& grove : m_groves) grove.next = -1;
+#if CRUISER_VISIBILITY
+        } else if (name == "wall_culling" && flag) {
+            settings.occlusionCulling = *flag;
+        } else if (name == "cluster_culling" && flag) {
+            settings.clusterCulling = *flag;
+        } else if (name == "gpu_clusters" && flag) {
+            settings.gpuClusterCulling = *flag;
+        } else if (name == "shadow_lod" && flag) {
+            settings.shadowLod = *flag;
+        } else if (name == "shadow_cache" && flag) {
+            settings.cacheStaticShadows = *flag;
+        } else if (name == "shared_wind" && flag) {
+            settings.surfaceVertexBudget = *flag ? 524288 : 0;
+#endif
         } else if (name == "far_blur" && flag) {
             settings.distanceDetail.blur = *flag;
         } else if (name == "reduce_trees" && flag) {
@@ -2323,11 +2398,19 @@ public:
     }
 
     std::string perfDetails() const override {
-        return std::format("water={} compute={} modes={} rings={} triangles={} hs={:.2f} town_batches={} culled={} "
-                           "coral={} cube_faces={}",
-                           int(m_stats.water), int(m_stats.waterCompute), m_stats.waterModes, m_stats.waterRings,
-                           m_stats.waterTriangles, m_waves.significantHeight(), m_district.size(), m_stats.culled,
-                           m_colonies, m_stats.skyCubeFaces);
+        auto details =
+            std::format("water={} compute={} modes={} rings={} triangles={} hs={:.2f} town_batches={} culled={} "
+                        "coral={} cube_faces={}",
+                        int(m_stats.water), int(m_stats.waterCompute), m_stats.waterModes, m_stats.waterRings,
+                        m_stats.waterTriangles, m_waves.significantHeight(), m_district.size(), m_stats.culled,
+                        m_colonies, m_stats.skyCubeFaces);
+#if CRUISER_VISIBILITY
+        details += std::format(" hidden={} skipped={} proxies={} cached={} shared={} sun_triangles={} gpu_clusters={}",
+                               m_stats.occluded, m_stats.clusterTrianglesCulled, m_stats.shadowProxies,
+                               m_stats.cachedShadowInstances, m_stats.sharedSurfaceVertices, m_stats.shadowTriangles,
+                               m_stats.gpuClusters);
+#endif
+        return details;
     }
 
     void shutdown(Context& c) override {
@@ -2345,6 +2428,7 @@ public:
         m_world.reset();
         m_palmWind.clear();
         m_groves.clear();
+        m_hardwoods.clear();
         m_trees.clear();
         m_maps.clear();
         m_poleMaps = {};
@@ -2768,7 +2852,11 @@ private:
                                                    .params = {glm::vec4(0.52f, 0, 0, 1)},
                                                    .name = "sea oats"});
         const auto uploadPlant = [&](const island::Plant& plant) -> Result<Species> {
-            auto stem = addMesh(scene, plant.stem), crown = addMesh(scene, plant.leaves);
+            auto trunk = plant.stem.desc(), leavesDesc = plant.leaves.desc();
+#if CRUISER_VISIBILITY
+            trunk.computeDeformation = leavesDesc.computeDeformation = true;
+#endif
+            auto stem = scene.addMesh(trunk), crown = scene.addMesh(leavesDesc);
             if (!stem) return Error{stem.error()};
             if (!crown) return Error{crown.error()};
             return Species{*stem, *crown};
@@ -2797,6 +2885,12 @@ private:
             if (!full) return Error{full.error()};
             auto reduced = build(copy, true);
             if (!reduced) return Error{reduced.error()};
+#if CRUISER_VISIBILITY
+            if (!palm) {
+                scene.setShadowMesh(full->stem, reduced->stem, 0.075f);
+                scene.setShadowMesh(full->crown, reduced->crown, 0.095f);
+            }
+#endif
             return TreeMeshes{*full, *reduced, shapes.size() - 1};
         };
         // Share branch topologies across the long key, with individual
@@ -2920,6 +3014,8 @@ private:
                 };
                 m_trees.push_back(
                     {plant(tree.full, true), plant(tree.reduced, false), vec3(p.x, h + height * 4.f, p.y), r * 0.49f});
+                m_hardwoods.push_back({m_trees.size() - 1, vec3(model[3]),
+                                       {hue * (1.17f - 0.27f * stand), hue, 0.76f}, sway});
                 ++m_mangroves;
             }
         }
@@ -2953,6 +3049,25 @@ private:
             if (!low) return Error{low.error()};
             tree = {*species, *low};
         }
+#if CRUISER_VISIBILITY
+        // Use the finished triangles, after turning each lot. Only solid box faces qualify.
+        std::vector<Occluder> walls;
+        for (const auto* shell : {&town.plaster, &town.siding, &town.walls}) {
+            const auto& indices = shell->indices;
+            for (std::size_t k = 0; k + 5 < indices.size(); k += 3) {
+                if (indices[k + 2] != indices[k + 3] || indices[k + 1] != indices[k + 4]) continue;
+                const auto point = [&](int j) { return shell->vertices[indices[k + j]].position; };
+                const auto a = point(0), b = point(1), c = point(2), d = point(5);
+                const auto u = b - a, v = c - a;
+                if (glm::length(u) < 2.f || glm::length(v) < 2.f || glm::length(a + u + v - d) > 0.001f ||
+                    std::abs(glm::cross(u, v).y) > 0.001f)
+                    continue;
+                walls.push_back({(a + d) * 0.5f, u * 0.49f, v * 0.49f});
+                k += 3;
+            }
+        }
+        scene.setOccluders(walls);
+#endif
         m_homes = town.homes;
         m_blocks = town.buildings;
         m_turnarounds = town.courts;
@@ -3230,12 +3345,10 @@ private:
             if (specimen) ++m_specimens;
             if (fan) ++m_fanPalms;
             const auto placeTree = [&](Species mesh, bool full) {
-                auto load = sway;
-                if (!palm && !full) load.z = 0.f;
                 const auto trunk = scene.addInstance({.mesh = mesh.stem,
                                                       .material = !palm ? timber : stipe,
                                                       .transform = model,
-                                                      .custom = load,
+                                                      .custom = sway,
                                                       .visible = full});
                 const auto head = scene.addInstance({.mesh = mesh.crown,
                                                      .material = fan    ? fans
@@ -3244,7 +3357,7 @@ private:
                                                                         : leaves,
                                                      .transform = model,
                                                      .color = glm::vec4(leafTint, 1),
-                                                     .custom = load,
+                                                     .custom = sway,
                                                      .visible = full});
                 return TreeParts{trunk, head};
             };
@@ -3254,6 +3367,7 @@ private:
             m_trees.push_back({full, reduced, crown,
                                std::max(0.25f, glm::length(vec3(model[1]))) * (0.91f + 0.18f * growth) *
                                    (palm && !fan ? 0.40f : 1.f)});
+            if (!palm) m_hardwoods.push_back({m_trees.size() - 1, vec3(model[3]), leafTint, sway});
             if (palm) {
                 m_palmWind.push_back({m_trees.size() - 1, crown, leafTint, sway, windLimit});
                 ++m_palms;
@@ -3837,13 +3951,20 @@ private:
         else if (cruise == 2)
             storm(true);
         else
-            dayCruise(cruise == 1, true);
+            dayCruise(cruise == 1, true, cruise == 4);
         m_helm = true;
         m_throttle = m_rudder = 0.f;
         chaseView();
+        if (cruise == 4) {
+            // Start looking across the deck. Chase takes over once the boat moves.
+            camera.pitch = glm::radians(7.f);
+            camera.yaw = glm::radians(-177.f);
+            m_lastView = camera;
+            m_freeLook = 1.6f;
+        }
     }
 
-    void dayCruise(bool morning = false, bool byTown = false) {
+    void dayCruise(bool morning = false, bool byTown = false, bool saltmarsh = false) {
         setSail(false);
         m_minute = -1;
         m_freeze = m_night = false;
@@ -3872,7 +3993,10 @@ private:
         camera.pitch = glm::radians(morning ? 4.f : 12.f);
         camera.yaw = glm::radians(morning ? -112.f : -148.f);
         if (morning) camera.fovY = glm::radians(40.f);
-        if (byTown)
+        if (saltmarsh) {
+            m_azimuth = 32.f;
+            launch({-18.f, -136.f}, -103.f);
+        } else if (byTown)
             launch({-119, -184}, -107);
         else
             launch({-165, -245}, -90);
@@ -4971,6 +5095,8 @@ private:
     std::optional<Scene> m_scene;
     std::unique_ptr<assets::AssetManager> m_manager;
     std::optional<SceneAssets> m_scans;
+    ModelInstanceId m_saltmarsh{};
+    bool m_houseVisible = false;
     std::vector<assets::AssetRef<TextureAsset>> m_maps;
     std::array<assets::AssetRef<TextureAsset>, 3> m_poleMaps, m_plasterMaps, m_pavingMaps, m_rockMaps;
     struct TreeParts {
@@ -5017,7 +5143,37 @@ private:
             m_scene->setVisible(tree.full.leaves, !distant);
             m_scene->setVisible(tree.reduced.leaves, distant);
         }
+        updateHardwoodWind();
     }
+    // Gusts are sampled at the same crown point by every vertex and cascade.
+    // Share that sample, keeping the per-leaf phases and deformation in plants.hlsl.
+    struct HardwoodWind {
+        std::size_t tree;
+        glm::vec3 base, tint;
+        glm::vec4 sway;
+    };
+    std::vector<HardwoodWind> m_hardwoods;
+
+    void updateHardwoodWind() {
+        const auto eye = camera.eye();
+        for (const auto& wood : m_hardwoods) {
+            const auto delta = wood.base - eye;
+            const float distance2 = glm::dot(delta, delta);
+            // The shader uses no gust beyond the existing 140 m blend.
+            if (distance2 >= 19600.f) continue;
+            const auto at = wood.base + glm::vec3(0, wood.sway.x, 0);
+            auto flow = m_weather.windAt(at);
+            if (distance2 > 6400.f)
+                flow = glm::mix(flow, m_weather.meanWindAt(at), glm::smoothstep(6400.f, 19600.f, distance2));
+            const auto& tree = m_trees[wood.tree];
+            const auto parts = tree.distant ? tree.reduced : tree.full;
+            auto load = wood.sway;
+            load.z = glm::length(glm::vec2(flow.x, flow.z));
+            m_scene->setInstanceColor(parts.stem, glm::vec4(1), load);
+            m_scene->setInstanceColor(parts.leaves, glm::vec4(wood.tint, 1), load);
+        }
+    }
+
     struct PalmWind {
         std::size_t tree;
         glm::vec3 at, tint;

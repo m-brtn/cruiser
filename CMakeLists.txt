@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG dce0582f2a02426f6bcede8e53de07be76892b2b)
+    GIT_TAG 3eae311fbcbf5a5765b492b0041225179fbe7a5b)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -32,7 +32,8 @@ quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src
                   materials/plaster_mr.jpg materials/plaster_normal.jpg materials/limestone_mr.jpg materials/limestone_normal.jpg
                   materials/wood_mr.jpg materials/wood_normal.jpg materials/bark_mr.jpg materials/bark_normal.jpg materials/pinna_normal.jpg
                   materials/foliage_normal.jpg
-    FILES materials/CREDITS.md)
+    MODELS saltmarsh/Saltmarsh.glb
+    FILES materials/CREDITS.md saltmarsh/House-Credits.md)
 # The licences the About panel shows, copied into the demo's assets.
 quench_cook_assets(cruiser_licences SOURCE_DIR ${quench_SOURCE_DIR} FILES LICENSE THIRD_PARTY_LICENSES)
 
@@ -88,8 +89,13 @@ endif()
 quench_add_shaders(cruiser NAME demo_checker SOURCE shaders/checker.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_ray_hits(cruiser NAME demo_hits SURFACES shaders/checker.hlsl)
+# Allow a local override pointing at a checkout before the visibility controls.
+if(EXISTS "${quench_SOURCE_DIR}/shaders/quench/SurfaceDeform.hlsli")
+    target_compile_definitions(cruiser PRIVATE CRUISER_VISIBILITY=1)
+    set(cruiser_deform surface_deform_cs:compute)
+endif()
 quench_add_shaders(cruiser NAME demo_plants SOURCE shaders/plants.hlsl
-    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_shadow_vs:vertex)
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_shadow_vs:vertex ${cruiser_deform})
 quench_add_shaders(cruiser NAME demo_breaker SOURCE shaders/breaker.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
@@ -97,7 +103,7 @@ quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
 
 if(NOT CMAKE_CROSSCOMPILING)
     enable_testing()
-    foreach(view water water_trees water_distance)
+    foreach(view water water_trees water_distance water_saltmarsh)
         add_test(NAME ${view} COMMAND cruiser --frame-size 960x540 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})

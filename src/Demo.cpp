@@ -118,6 +118,9 @@ Result<void> DemoGame::init(App& app) {
         .basicFragmentShader = shaders::demo_plants.find("surface_basic_fs"),
         .shadowVertexShader = shaders::demo_plants.find("surface_shadow_vs"),
         .name = "plants",
+#if CRUISER_VISIBILITY
+        .deformShader = shaders::demo_plants.find("surface_deform_cs"),
+#endif
     });
     if (surface)
         plants = *surface;
@@ -182,7 +185,9 @@ Result<void> DemoGame::init(App& app) {
     applyStyle();
     select(start);
     if (m_flags.helm) {
-        if (!currentReady() || !current().set(*m_context, "helm", "1")) return Error{"Could not start the boat"};
+        if (!currentReady() || !(m_flags.saltmarsh ? current().set(*m_context, "cruise", "saltmarsh")
+                                                  : current().set(*m_context, "helm", "1")))
+            return Error{"Could not start the boat"};
         m_showUi = false;
     }
     log::info("demo", "{} sections, starting with '{}'", m_slots.size(), current().id());
@@ -1005,6 +1010,7 @@ namespace {
 
 constexpr const char* kHelp =
     "Cruiser options:\n"
+    "  --saltmarsh             start at the helm by the Saltmarsh house\n"
     "  --helm                  drive the cruiser with WASD, C for chase view, R to reset, F to cycle cruises\n"
     "  --section water         open the scene controls instead of driving immediately\n"
     "  --tour [SECONDS]        show every section in turn, SECONDS each (default 8); any input stops it\n"
@@ -1047,6 +1053,8 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
         if (a == "--help") {
             std::fputs(kHelp, stdout);
         } else if (a == "--section" && name(i, flags.section)) {
+        } else if (a == "--saltmarsh") {
+            flags.helm = flags.saltmarsh = true;
         } else if (a == "--helm") {
             flags.helm = true;
         } else if (a == "--tour") {

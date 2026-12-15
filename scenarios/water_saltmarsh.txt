@@ -1,0 +1,30 @@
+section water
+windows off
+set cruise saltmarsh
+# When the house appears the model and all its textures must already be resident.
+until saltmarsh_visible == 1 30
+expect saltmarsh == 1
+wait 0.35
+expect helm == 1
+expect boat_x < -12
+capture approach.png
+set helm 0
+set view street
+set clouds off
+set clock 4
+set sun_elevation 38
+set sun_azimuth 32
+camera 180 5 26 -11.8 5.7 -110
+wait 0.4
+capture front.png
+camera 158 3 12 -11.8 5.4 -110
+wait 0.4
+capture veranda.png
+camera 5 1 11 -11.8 6 -100
+wait 0.4
+capture entrance.png
+set cruise saltmarsh
+tap F
+wait 0.15
+expect helm == 1
+expect boat_x < -100
