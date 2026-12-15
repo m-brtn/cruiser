@@ -9,6 +9,38 @@ expect far_blur == 1
 expect resting_palms > 0
 expect reduced_trees > 0
 capture town_helm.png
+# Compare the same paused frame. Up from Preset wraps to Distant scenery.
+tap Escape
+wait 0.05
+tap Down
+wait 0.05
+tap Return
+wait 0.05
+tap Up
+wait 0.05
+mark clock
+mark camera_yaw
+mark reduced_trees
+tap Left
+wait 0.15
+expect far_blur == 0
+expect resting_palms == 0
+expect d_reduced_trees < 0
+capture graphics_off.png
+tap Return
+wait 0.15
+expect far_blur == 1
+expect resting_palms > 0
+expect d_reduced_trees == 0
+expect d_clock == 0
+expect d_camera_yaw == 0
+capture graphics_on.png
+tap Escape
+wait 0.05
+tap Escape
+wait 0.1
+expect d_clock > 0
+expect far_blur == 1
 set helm 0
 set quality high
 set clouds off

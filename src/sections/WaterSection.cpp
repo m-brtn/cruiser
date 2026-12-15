@@ -1840,12 +1840,19 @@ public:
             if (m_menu.open) {
                 camera = m_pauseView;
                 int minute = timeOfDay(), sky = m_sky;
+                const bool distanceBefore = m_menu.distanceEnabled();
                 const auto action = m_menu.input(c.app, back, minute, sky, int(kSkies.size()));
                 const bool changed = minute != timeOfDay() || sky != m_sky;
                 if (minute != timeOfDay()) setTimeOfDay(minute);
                 if (sky != m_sky) setSky(sky);
                 if (action == CruiserMenu::Stay) {
                     sectionTime = m_clock;
+                    if (distanceBefore != m_menu.distanceEnabled()) {
+                        applyDistantScenery();
+                        // The normal update is suspended while comparing the same paused view.
+                        updateTreeDetail();
+                        updatePalmWind(0.f);
+                    }
                     if (changed) {
                         applyConditions();
                         m_scene->setWater(m_desc);
@@ -3818,7 +3825,12 @@ private:
         cameraCut = true;
     }
 
+    void applyDistantScenery() {
+        settings.distanceDetail.blur = settings.distanceDetail.stopMotion = m_reduceTrees = m_menu.distanceEnabled();
+    }
+
     void takeHelm(int cruise) {
+        applyDistantScenery();
         m_cruiseIndex = cruise;
         if (cruise == 3)
             nightCruise(true);

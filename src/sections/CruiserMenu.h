@@ -29,6 +29,9 @@ class CruiserMenu {
     static constexpr Profile presets[]{{0, 0, 0, 1, 0}, {2, 1, 1, 2, 1}, {3, 2, 2, 2, 1}};
     static constexpr auto file = "cruiser-graphics-v1.txt";
     Profile quality{};
+    // Keep the comparison independent of the selected quality preset.
+    bool distantScenery = true;
+    static constexpr int distanceRow = Count + 1;
     quench::ui::FontId font{};
     bool graphics = false;
     bool draggingMouse = false;
@@ -44,15 +47,17 @@ class CruiserMenu {
         if (app.scripted()) return;
         std::string data;
         for (int v : quality) data += char('0' + v);
+        data += distantScenery ? '1' : '0';
         if (auto r = quench::fs::writeUserText(file, data); !r)
             quench::log::warning("cruiser", "Graphics preferences: {}", r.error());
     }
     struct Layout {
         float u;
         V origin;
-        explicit Layout(const App& app) {
+        int rows;
+        float height;
+        Layout(const App& app, bool graphics) : rows(graphics ? distanceRow + 1 : 6), height(66.f + 44.f * rows) {
             auto a = app.safeArea();
-            constexpr float height = 330.f;
             u = std::min({float(a.width) / 370.f, float(a.height) / (height + 12.f), 1.55f});
             origin = {float(a.x) + std::min(32.f * u, (float(a.width) - 350 * u) * 0.5f),
                       float(a.y) + (float(a.height) - height * u) * 0.5f};
@@ -64,19 +69,22 @@ class CruiserMenu {
 public:
     static constexpr int routeCount = int(std::size(routes));
     bool open = false;
+    bool distanceEnabled() const { return distantScenery; }
     enum Result { Stay, Resume, Next, Restart };
     void init(const App& app) {
         font = quench::ui::addFont("cruiser", {"fonts/Manrope-Bold.ttf"});
         quality = app.mobile() ? Profile{2, 0, 1, 2, 1} : Profile{3, 1, 1, 2, 1};
         if (app.scripted() || !quench::fs::userExists(file)) return;
         auto data = quench::fs::readUserText(file);
-        if (!data || data->size() != Count) return;
+        // Older files contain only the five preset values.
+        if (!data || (data->size() != Count && data->size() != Count + 1)) return;
         Profile p{};
         for (std::size_t i = 0; i < Count; ++i) {
             p[i] = (*data)[i] - '0';
             if (p[i] < 0 || p[i] >= sizes[i]) return;
         }
         quality = p;
+        distantScenery = data->size() == Count || data->back() != '0';
     }
     void apply(Settings& s) const {
         s.renderScale = scales[quality[Scale]];
@@ -94,8 +102,8 @@ public:
     }
     Result input(const App& app, bool back, int& minute, int& sky, int skyCount) {
         const auto& in = app.input();
-        Layout l(app);
-        constexpr int rows = 6;
+        const Layout l(app, graphics);
+        const int rows = l.rows;
         const int move = int(in.keyPressed(SDL_SCANCODE_DOWN)) - int(in.keyPressed(SDL_SCANCODE_UP));
         focus = (focus + rows + move) % rows;
         int step = int(in.keyPressed(SDL_SCANCODE_RIGHT)) - int(in.keyPressed(SDL_SCANCODE_LEFT));
@@ -161,7 +169,9 @@ public:
         }
         if (!activate && !step) return Stay;
         if (!step) step = 1;
-        if (focus == 0) {
+        if (focus == distanceRow) {
+            distantScenery = !distantScenery;
+        } else if (focus == 0) {
             int index = profile();
             if (index == 3) index = step > 0 ? -1 : 3;
             quality = presets[(index + 3 + step) % 3];
@@ -174,7 +184,7 @@ public:
     }
     void draw(const App& app, int cruise, float speed, int minute, std::string_view weather) const {
         using namespace quench::ui;
-        const Layout l(app);
+        const Layout l(app, graphics);
         auto canvas = Canvas::screen(app);
         const float u = l.u;
         const auto mint = rgb(0x88f4d8), white = rgb(0xf5fbff), muted = rgb(0xabc4cc), ink = rgb(0x092331);
@@ -188,8 +198,10 @@ public:
             line(x - 2 * d, y - 5, x + 3 * d, y, color);
             line(x + 3 * d, y, x - 2 * d, y + 5, color);
         };
-        canvas.rect(Rect::at({0, 0}, {float(app.windowWidth()), float(app.windowHeight())}), rgb(0x041623, 0.31f));
-        const auto box = Rect::at(l.origin, {350 * u, 330 * u});
+        // Preview graphics changes at the same brightness as the running game.
+        if (!graphics)
+            canvas.rect(Rect::at({0, 0}, {float(app.windowWidth()), float(app.windowHeight())}), rgb(0x041623, 0.31f));
+        const auto box = Rect::at(l.origin, {350 * u, l.height * u});
         canvas.rect(box, rgb(0x061927, 0.945f), 17 * u);
         canvas.frame(box, rgb(0xffffff, 0.16f), u, 17 * u);
         if (graphics) {
@@ -206,14 +218,17 @@ public:
             label(326, 28, 13, mint, "PAUSED", 1);
         }
         constexpr const char* main[]{"Resume", "Graphics", "Time of day", "Weather", "Next cruise", "Restart cruise"};
-        constexpr const char* names[]{"Preset", "Resolution", "Water", "Shadows", "Clouds", "Reflections"};
+        constexpr const char* names[]{"Preset", "Resolution", "Water", "Shadows", "Clouds", "Reflections",
+                                      "Distant scenery"};
         constexpr const char* values[][4] = {{"Performance", "Balanced", "Quality", "Custom"},
                                              {"60 %", "75 %", "90 %", "100 %"},
                                              {"Low", "Medium", "High"},
                                              {"1024", "2048", "4096"},
                                              {"Off", "Layer", "Volumetric"},
+                                             {"Off", "On"},
                                              {"Off", "On"}};
-        for (int i = 0; i < 6; ++i) {
+        static_assert(std::size(names) == distanceRow + 1 && std::size(values) == std::size(names));
+        for (int i = 0; i < l.rows; ++i) {
             const auto r = l.row(i);
             const float y = 76 + float(i) * 44;
             const bool primary = !graphics && i == 0;
@@ -226,7 +241,7 @@ public:
                         9 * u);
             label(27, y, 15, primary ? ink : white, graphics ? names[i] : main[i]);
             if (graphics) {
-                const int v = i ? quality[std::size_t(i - 1)] : profile();
+                const int v = i == distanceRow ? int(distantScenery) : i ? quality[std::size_t(i - 1)] : profile();
                 label(243, y, 14, mint, values[i][v], 0.5f);
                 arrow(177, y, -1, muted);
             }

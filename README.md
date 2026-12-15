@@ -17,10 +17,14 @@ cmake --build --preset release
 ```
 
 Drive with WASD, toggle the chase camera with C, reset with R and cycle cruises with F.
+Press Esc and choose **Graphics → Distant scenery** to compare the far shore while paused.
+This switch controls blur, tree detail and palm movement together. The game remembers it
+independently of the quality preset.
+
 Launch with `--section water` for the scene controls. Run `ctest --preset release` for the three
 offscreen scenarios. Distant scenery softens from 35 to 110 metres. In the scene controls,
 toggle **Distant blur**, **Reduce distant trees** or **Rest distant palms** independently.
-The helm starts with all three enabled. The assets under `art/` are editable sources. Running the game does not require Blender.
+All three are on by default. The assets under `art/` are editable sources. Running the game does not require Blender.
 
 ## Develop the game and engine together
 
