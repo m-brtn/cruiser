@@ -38,7 +38,7 @@ Orbit below the surface while accelerating. The 6.4 m bowrider turns its outboar
 cruiser turns both stern drives. The yacht's two propellers stay on fixed shafts while the rudders
 turn behind them. All three use a single throttle. Release it to watch the wash disperse.
 
-Launch with `--section water` for the scene controls. Run `ctest --preset release` for the ten
+Launch with `--section water` for the scene controls. Run `ctest --preset release` for the eleven
 offscreen scenarios. Distant scenery softens from 35 to 110 metres. In the scene controls,
 toggle **Distant blur**, **Reduce distant trees** or **Rest distant palms** independently.
 All three are on by default.
@@ -47,6 +47,12 @@ With **Distant scenery** on, palms and broadleaf trees keep individual leaves fa
 across the water at higher render scales. An intermediate model bridges the gap to the
 distant silhouette. The desktop version keeps its full-detail range. Use `--mobile` on
 Mac to preview the phone's earlier switch to the intermediate model.
+
+Cruiser streams shared close and intermediate tree meshes automatically. Background
+workers rebuild the trees from their original seeds. When the camera follows the boat,
+the preload distance increases with speed. After a sudden camera jump, a silhouette
+can appear first. The tree stream scenario leaves Saltmarsh for Yacht and returns,
+checking mesh eviction and detail recovery.
 
 The shoreline uses smaller groups of triangles so the camera can skip hidden parts
 during depth and colour rendering. Each sun shadow map skips objects whose shadows

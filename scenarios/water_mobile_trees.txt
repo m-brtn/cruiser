@@ -60,10 +60,14 @@ expect d_middle_trees == 0
 expect d_sun_triangles == 0
 expect d_instances == 0
 set reduce_trees off
+# Keep the existing level while the full geometry streams in.
 wait 0.1
+until middle_trees == 0 5
 expect middle_trees == 0
 set reduce_trees on
 wait 0.1
+until d_middle_trees == 0 5
+wait 0.05
 expect d_middle_trees == 0
 expect d_sun_triangles == 0
 # Cross the near threshold twice while the leaves are moving.

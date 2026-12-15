@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 71d97178e10ddcd219f071523c646fc39886530e)
+    GIT_TAG f3209e494d5dca3f0ec6fc0b9d97b9cd012a0266)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -111,6 +111,12 @@ if(NOT CMAKE_CROSSCOMPILING)
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})
         set_tests_properties(${view} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
+    if(EXISTS "${quench_SOURCE_DIR}/include/quench/render/MeshStream.h")
+        add_test(NAME water_tree_stream COMMAND cruiser --mobile --frame-size 1440x664 --offscreen --no-settings
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_tree_stream.txt
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_tree_stream)
+        set_tests_properties(water_tree_stream PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    endif()
     if(EXISTS "${quench_SOURCE_DIR}/shaders/quench/SurfaceDeform.hlsli")
         add_test(NAME water_mobile_trees COMMAND cruiser --mobile --frame-size 1440x664 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_mobile_trees.txt

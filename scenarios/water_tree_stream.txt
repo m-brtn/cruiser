@@ -1,0 +1,36 @@
+# Compare the same camera after leaving the coast and streaming it back.
+section water
+windows off
+set cruise saltmarsh
+set follow 0
+set manual_graphics on
+set scale 1
+set quality high
+until saltmarsh == 1 30
+wait 0.05
+until tree_pending == 0 10
+expect tree_missing == 0
+expect tree_mb > 0
+expect tree_failures == 0
+mark tree_mb
+mark tree_evictions
+mark middle_trees
+mark reduced_trees
+set cruise yacht
+set follow 0
+wait 0.05
+until tree_pending == 0 10
+expect tree_missing == 0
+expect d_tree_evictions > 0
+expect d_tree_mb < -100
+set cruise saltmarsh
+set follow 0
+wait 0.05
+until tree_pending == 0 10
+expect tree_missing == 0
+expect tree_failures == 0
+expect d_tree_mb == 0
+expect d_middle_trees == 0
+expect d_reduced_trees == 0
+capture return.png
+quit

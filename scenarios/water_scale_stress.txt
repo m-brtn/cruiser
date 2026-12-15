@@ -1,0 +1,75 @@
+# Enter High at Saltmarsh, resume to apply all effects, then preview only render scale.
+section water
+windows off
+set cruise saltmarsh
+until saltmarsh == 1 30
+wait 0.18
+tap Escape
+wait 0.05
+tap Down
+wait 0.05
+tap Return
+wait 0.05
+tap Left
+wait 0.08
+tap Escape
+wait 0.05
+tap Escape
+wait 0.2
+expect water_reflection_steps == 24
+expect render_scale == 1
+tap Escape
+wait 0.05
+tap Down
+wait 0.05
+tap Return
+wait 0.05
+tap Down
+wait 0.05
+mark clock
+tap Right
+wait 0.05
+expect render_scale == 0.5
+tap Right
+wait 0.05
+expect render_scale > 0.59
+expect render_scale < 0.61
+tap Right
+wait 0.05
+expect render_scale > 0.74
+expect render_scale < 0.76
+tap Right
+wait 0.05
+expect render_scale > 0.89
+expect render_scale < 0.91
+tap Right
+wait 0.05
+expect render_scale == 1
+expect d_clock == 0
+tap Right
+wait 0.05
+expect render_scale == 0.5
+tap Right
+wait 0.05
+expect render_scale > 0.59
+expect render_scale < 0.61
+tap Right
+wait 0.05
+expect render_scale > 0.74
+expect render_scale < 0.76
+tap Right
+wait 0.05
+expect render_scale > 0.89
+expect render_scale < 0.91
+tap Right
+wait 0.05
+expect render_scale == 1
+expect d_clock == 0
+tap Escape
+wait 0.05
+tap Escape
+wait 0.3
+expect d_clock > 0
+expect render_scale == 1
+expect water_reflection_steps == 24
+quit
