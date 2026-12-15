@@ -17,8 +17,10 @@ cmake --build --preset release
 ```
 
 Drive with WASD, toggle the chase camera with C, reset with R and cycle cruises with F.
-Launch with `--section water` for the scene controls. Run `ctest --preset release` for the two
-offscreen scenarios. The assets under `art/` are editable sources. Running the game does not require Blender.
+Launch with `--section water` for the scene controls. Run `ctest --preset release` for the three
+offscreen scenarios. Distant scenery softens from 35 to 110 metres. In the scene controls,
+toggle **Distant blur**, **Reduce distant trees** or **Rest distant palms** independently.
+The helm starts with all three enabled. The assets under `art/` are editable sources. Running the game does not require Blender.
 
 ## Develop the game and engine together
 

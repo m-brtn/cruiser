@@ -999,6 +999,7 @@ public:
         settings.clouds = Clouds::Volumetric;
         settings.cloudResolution = 0.5f;
         settings.cloudTemporal = true;
+        settings.distanceDetail.blur = settings.distanceDetail.stopMotion = true;
         setView(View::Lagoon);
     }
 
@@ -1969,6 +1970,16 @@ public:
                 if (ImGui::Selectable(kSkies[i].name, m_sky == int(i))) setSky(int(i));
             ImGui::EndCombo();
         }
+        auto& detail = settings.distanceDetail;
+        ImGui::Checkbox("Distant blur", &detail.blur);
+        ImGui::Checkbox("Reduce distant trees", &m_reduceTrees);
+        ImGui::Checkbox("Rest distant palms", &detail.stopMotion);
+        if (detail.blur || m_reduceTrees || detail.stopMotion) {
+            ImGui::SliderFloat("Sharp to", &detail.start, 0.f, detail.end - 1.f, "%.0f m",
+                               ImGuiSliderFlags_AlwaysClamp);
+            ImGui::SliderFloat("Far at", &detail.end, detail.start + 1.f, 300.f, "%.0f m",
+                               ImGuiSliderFlags_AlwaysClamp);
+        }
         ImGui::SliderFloat("Coastal grade", &m_grade, 0.f, 1.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::Checkbox("Clouds", &m_clouds);
         ImGui::Separator();
@@ -2072,8 +2083,15 @@ public:
             const auto v = m_weather.meanWindAt({0, 10, 0});
             return double(glm::length(glm::vec2(v.x, v.z) - m_desc.sea.windDirection * m_desc.sea.windSpeed));
         }
-        if (name == "stem_load" || name == "leaf_load")
-            return m_palmWind.empty() ? 0.0 : double(m_palmWind.front().sway[name == "stem_load" ? 1 : 2]);
+        if (name == "stem_load" || name == "leaf_load") {
+            // The first palm in the island may be at rest. Sample a moving crown.
+            for (const auto& palm : m_palmWind)
+                if (!palm.resting) return double(palm.sway[name == "stem_load" ? 1 : 2]);
+            return 0.0;
+        }
+        if (name == "far_blur") return settings.distanceDetail.blur ? 1.0 : 0.0;
+        if (name == "reduced_trees") return double(m_reducedTrees);
+        if (name == "resting_palms") return double(m_restingPalms);
         if (name == "crown_wind") return double(glm::length(m_weather.windAt({-46, 13, -105})));
         if (name == "radar_angle") return glm::degrees(radarAngle());
         if (name == "boat_height") return double(m_boat.height);
@@ -2248,6 +2266,12 @@ public:
             m_weather.setTime(kWeatherStart + m_clock);
             for (auto& palm : m_palmWind) palm.first = true;
             for (auto& grove : m_groves) grove.next = -1;
+        } else if (name == "far_blur" && flag) {
+            settings.distanceDetail.blur = *flag;
+        } else if (name == "reduce_trees" && flag) {
+            m_reduceTrees = *flag;
+        } else if (name == "rest_palms" && flag) {
+            settings.distanceDetail.stopMotion = *flag;
         } else if (name == "coastal_grade" && number && *number >= 0.f && *number <= 1.f) {
             m_grade = *number;
         } else if (name == "time_of_day" && number && *number >= 0 && *number <= 24) {
@@ -4945,19 +4969,32 @@ private:
         glm::vec3 crown;
         float scale;
         bool distant = false;
+        float motion = 1.f;
     };
+    bool m_reduceTrees = true;
+    int m_reducedTrees = 0, m_restingPalms = 0;
     std::vector<TreeDetail> m_trees;
     // Use projected size with a dead band and staggered thresholds. A boat
     // rocking on the boundary should not change an entire row every frame.
     void updateTreeDetail() {
+        auto& detail = settings.distanceDetail;
+        const float scale = m_reduceTrees ? 0.90f : 1.f;
+        // Toggling the bias should restore the baseline even in the hysteresis band.
+        const bool resetLod = scale != detail.lodScale;
+        detail.lodScale = scale;
+        m_reducedTrees = 0;
         const auto eye = camera.eye();
+        const auto forward = glm::normalize(camera.target - eye);
         const float range =
             78.f * std::sqrt(glm::clamp(settings.renderScale, 0.25f, 1.5f)) / std::tan(0.5f * camera.fovY);
         for (auto& tree : m_trees) {
-            if (!tree.reduced.leaves) continue;
             const auto offset = tree.crown - eye;
-            const float limit = range * tree.scale * (tree.distant ? 0.88f : 1.f);
-            const bool distant = glm::dot(offset, offset) > limit * limit;
+            const float depth = glm::dot(offset, forward);
+            tree.motion = detail.motion(depth);
+            if (!tree.reduced.leaves) continue;
+            const float limit = range * tree.scale;
+            const bool distant = detail.reduced(depth, glm::length(offset), limit, !resetLod && tree.distant);
+            if (distant) ++m_reducedTrees;
             if (distant == tree.distant) continue;
             tree.distant = distant;
             // Scrub shares a single stem mesh across the two crowns.
@@ -4974,7 +5011,7 @@ private:
         glm::vec3 at, tint;
         glm::vec4 sway;
         float windLimit = 32;
-        bool first = true;
+        bool first = true, resting = false, reduced = false;
         std::size_t grove = 0;
     };
     std::vector<PalmWind> m_palmWind;
@@ -5012,18 +5049,35 @@ private:
     // Serein Baths' two response times, applied to the load at each crown.
     // The shader takes the heading from the same wind field as the sea.
     void updatePalmWind(float dt) {
+        m_restingPalms = 0;
         const float trunk = -std::expm1(-1.25f * dt), leaf = -std::expm1(-6.7f * dt);
         for (auto& palm : m_palmWind) {
             const auto& tree = m_trees[palm.tree];
+            const auto parts = tree.distant ? tree.reduced : tree.full;
+            const bool changed = palm.reduced != tree.distant;
+            palm.reduced = tree.distant;
+            // Also initialise a newly selected mesh when crossing a LOD boundary at rest.
+            if (tree.motion == 0.f) {
+                ++m_restingPalms;
+                if (!palm.resting || changed) {
+                    auto still = palm.sway;
+                    still.y = still.z = 0.f;
+                    m_scene->setInstanceColor(parts.stem, glm::vec4(1), still);
+                    m_scene->setInstanceColor(parts.leaves, glm::vec4(palm.tint, 1), still);
+                }
+                palm.first = palm.resting = true;
+                continue;
+            }
+            palm.resting = false;
             const float speed = std::min(palm.windLimit, palmSpeed(palm, tree.distant));
             auto& sway = palm.sway;
             const bool snap = palm.first || speed == 0.f;
             sway.y = glm::mix(sway.y, speed, snap ? 1.f : trunk);
             sway.z = glm::mix(sway.z, speed, snap ? 1.f : leaf);
             palm.first = false;
-            const auto parts = tree.distant ? tree.reduced : tree.full;
             auto filtered = sway;
-            if (tree.distant) filtered.z *= 0.44f;
+            filtered.y *= tree.motion;
+            filtered.z *= tree.motion * (tree.distant ? 0.44f : 1.f);
             m_scene->setInstanceColor(parts.stem, glm::vec4(1), filtered);
             m_scene->setInstanceColor(parts.leaves, glm::vec4(palm.tint, 1), filtered);
         }

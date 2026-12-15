@@ -1,0 +1,41 @@
+# The shipping helm and a fixed shore view use the same distance settings.
+section water
+windows off
+set cruise town
+set helm 1
+wait 0.25
+expect helm == 1
+expect far_blur == 1
+expect resting_palms > 0
+expect reduced_trees > 0
+capture town_helm.png
+set helm 0
+set quality high
+set clouds off
+set view street
+set wind 7
+set clock 4
+set freeze 1
+camera 65 -21 6 -34.8 6.4 273.1
+wait 0.4
+expect far_blur == 1
+expect resting_palms > 0
+expect leaf_load > 0
+capture shore.png
+set far_blur 0
+set reduce_trees 0
+set rest_palms 0
+wait 0.4
+expect far_blur == 0
+expect resting_palms == 0
+capture sharp.png
+set far_blur 1
+set reduce_trees 1
+set rest_palms 1
+set freeze 0
+set view sound
+wait 0.4
+expect far_blur == 1
+expect resting_palms > 0
+capture sound.png
+quit
