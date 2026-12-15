@@ -72,4 +72,50 @@ wait 0.4
 expect far_blur == 1
 expect resting_palms > 0
 capture sound.png
+# The cost probes must restore the same tree LODs, shared scrub stems and shadow casters.
+set cruise saltmarsh
+set follow 0
+set manual_graphics on
+set scale 0.5
+until saltmarsh == 1 30
+wait 0.3
+set freeze 1
+# Hold the frustum planes still while comparing exact caster counts.
+set aa none
+wait 0.15
+expect render_scale == 0.5
+mark reduced_trees
+mark instances
+mark shadow_instances
+set tree_render reduced
+wait 0.1
+expect d_reduced_trees > 0
+set tree_render unshadowed
+wait 0.1
+expect d_reduced_trees == 0
+expect d_shadow_instances < 0
+set tree_render hidden
+wait 0.1
+expect d_instances < 0
+set tree_render normal
+wait 0.1
+expect d_instances == 0
+expect d_shadow_instances == 0
+expect d_reduced_trees == 0
+set aa taa
+# The desktop high profile should still show individual leaves across the channel.
+set helm 0
+set view street
+set quality high
+set scale 1
+camera 164 5 62 -16.8 13.4 -122
+wait 0.3
+expect render_scale == 1
+expect middle_trees > 0
+expect reduced_trees > 0
+capture across_channel.png
+set helm 1
+set manual_graphics off
+wait 0.1
+expect render_scale > 0.5
 quit

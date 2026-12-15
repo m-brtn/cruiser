@@ -38,10 +38,21 @@ Orbit below the surface while accelerating. The 6.4 m bowrider turns its outboar
 cruiser turns both stern drives. The yacht's two propellers stay on fixed shafts while the rudders
 turn behind them. All three use a single throttle. Release it to watch the wash disperse.
 
-Launch with `--section water` for the scene controls. Run `ctest --preset release` for the nine
+Launch with `--section water` for the scene controls. Run `ctest --preset release` for the ten
 offscreen scenarios. Distant scenery softens from 35 to 110 metres. In the scene controls,
 toggle **Distant blur**, **Reduce distant trees** or **Rest distant palms** independently.
-All three are on by default. The assets under `art/` are editable sources. Running the game does not require Blender.
+All three are on by default.
+
+With **Distant scenery** on, palms and broadleaf trees keep individual leaves farther
+across the water at higher render scales. An intermediate model bridges the gap to the
+distant silhouette. The desktop version keeps its full-detail range. Use `--mobile` on
+Mac to preview the phone's earlier switch to the intermediate model.
+
+The shoreline uses smaller groups of triangles so the camera can skip hidden parts
+during depth and colour rendering. Each sun shadow map skips objects whose shadows
+cannot reach its part of the view, allowing for wind and underwater refraction.
+
+The assets under `art/` are editable sources. Running the game does not require Blender.
 
 ## Develop the game and engine together
 

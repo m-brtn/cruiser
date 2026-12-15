@@ -1,0 +1,84 @@
+# At a fixed scale and eye, switch shading and geometry independently.
+section water
+windows off
+set cruise saltmarsh
+set follow 0
+set manual_graphics on
+set scale 0.5
+set quality high
+set shadow_size 4096
+until saltmarsh == 1 30
+wait 0.35
+# Remove projection jitter before comparing frustum counts frame to frame.
+set aa none
+set freeze 1
+set clock 4
+wait 0.3
+expect middle_trees > 0
+expect reduced_trees > 0
+mark middle_trees
+mark sun_triangles
+mark instances
+capture middle.png
+# An offscreen caster stays if the shadow can reach the frustum.
+# Test the savings without changing the camera, LOD or map size.
+expect cascades == 3
+expect cruise_shadow_distance == 220
+set sun_culling off
+wait 0.1
+expect d_sun_triangles > 0
+expect d_instances == 0
+expect d_middle_trees == 0
+set sun_culling on
+wait 0.1
+expect d_sun_triangles == 0
+# With sun maps out of the count, only camera depth and colour reject groups.
+set cascades 0
+wait 0.1
+expect sun_triangles == 0
+expect culled_triangles > 0
+set cluster_culling off
+wait 0.1
+expect culled_triangles == 0
+expect d_instances == 0
+set cluster_culling on
+set cascades 3
+wait 0.1
+expect d_sun_triangles == 0
+set shadow_lod off
+wait 0.1
+expect d_sun_triangles > 0
+expect d_instances == 0
+expect d_middle_trees == 0
+set shadow_lod on
+set tree_render reduced
+wait 0.1
+expect middle_trees == 0
+set tree_render normal
+wait 0.1
+expect d_middle_trees == 0
+expect d_sun_triangles == 0
+expect d_instances == 0
+set reduce_trees off
+wait 0.1
+expect middle_trees == 0
+set reduce_trees on
+wait 0.1
+expect d_middle_trees == 0
+expect d_sun_triangles == 0
+# Cross the near threshold twice while the leaves are moving.
+set aa taa
+set freeze 0
+set helm 0
+set view street
+set clouds off
+camera 164 5 35 -16.8 13.4 -122
+wait 0.2
+capture palms.png
+camera 164 5 6 -16.8 13.4 -122
+wait 0.2
+capture near.png
+camera 164 5 35 -16.8 13.4 -122
+wait 0.2
+expect middle_trees > 0
+quit

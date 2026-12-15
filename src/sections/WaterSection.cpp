@@ -966,6 +966,16 @@ MeshData buoyMesh() {
     return mesh;
 }
 
+// Only for rigid scenery. The same index ranges feed camera depth, HDR and sun shadows.
+// Keep triangle order, including coplanar details, and let Quench merge consecutive visible ranges.
+Result<MeshId> staticScenery(Scene& scene, const MeshData& mesh) {
+    auto desc = mesh.desc();
+#if CRUISER_VISIBILITY
+    desc.clusterTriangles = 384;
+#endif
+    return scene.addMesh(desc);
+}
+
 // Upload each spatial cell independently so the camera and every shadow cascade can
 // reject it. A triangle belongs to one cell. Its complete vertices define the bounds,
 // even where a long roof, road or wire crosses the nominal cell boundary.
@@ -997,7 +1007,7 @@ Result<void> addBlocks(Scene& scene, const MeshData& source, MaterialDesc materi
         for (auto k : indices) remap[k] = unused;
         auto desc = block.desc(material.name);
 #if CRUISER_VISIBILITY
-        desc.clusterTriangles = 1024;
+        desc.clusterTriangles = 384;
 #endif
         const auto mesh = scene.addMesh(desc);
         if (!mesh) return Error{mesh.error()};
@@ -1017,6 +1027,9 @@ public:
 #if CRUISER_VISIBILITY
         // Keep the entire first 32 metres in full detail, including any cascade overlapping them.
         settings.shadowLodMinDepth = 32.f;
+        // lagoonShadow can lift a sample 9 m and shift it 12 m horizontally.
+        // Allow 15 m for that vector plus 8 m for growth and wind beyond rest bounds.
+        settings.shadowCasterPadding = 23.f;
         settings.shadowLod = settings.clusterCulling = settings.occlusionCulling = true;
 #endif
         setView(View::Lagoon);
@@ -1280,7 +1293,8 @@ public:
         s.addInstance({.mesh = *pier, .material = pierFinish, .transform = placed(kPierFoot)});
         const auto hill = kHill;
         m_manager->update();
-        if (auto added = plantIsland(s, c.plants, c.sand, rubble, stone, town, *shelter, *sod, bluffs); !added)
+        if (auto added = plantIsland(s, c.plants, c.sand, rubble, stone, town, *shelter, *sod, bluffs, c.app.mobile());
+            !added)
             return added;
         m_lightBase = {hill.x, groundAt(hill).height, hill.y};
         const LightStation station;
@@ -2018,7 +2032,7 @@ public:
 
     void applyConditions() {
         settings.clouds = m_clouds ? Clouds::Volumetric : Clouds::Off;
-        if (m_helm) m_menu.apply(settings);
+        if (m_helm && !m_manualGraphics) m_menu.apply(settings);
         settings.ambientOcclusion = (m_cruiser || coastalView()) && settings.water != Water::Low
                                         ? AmbientOcclusion::ScreenSpace
                                         : AmbientOcclusion::None;
@@ -2224,6 +2238,11 @@ public:
         if (name == "skipped_mist") return double(m_skippedMist);
 #endif
         if (name == "far_blur") return settings.distanceDetail.blur ? 1.0 : 0.0;
+#if CRUISER_VISIBILITY
+        if (name == "culled_triangles") return double(m_stats.clusterTrianglesCulled);
+        if (name == "sun_triangles") return double(m_stats.shadowTriangles);
+#endif
+        if (name == "middle_trees") return double(m_middleTrees);
         if (name == "reduced_trees") return double(m_reducedTrees);
         if (name == "resting_palms") return double(m_restingPalms);
         if (name == "crown_wind") return double(glm::length(m_weather.windAt({-46, 13, -105})));
@@ -2352,7 +2371,21 @@ public:
         const std::optional<float> number = parseFloat(value);
         const std::optional<bool> flag = parseBool(value);
         m_stillFrames = 0;
-        if (name == "saltmarsh_render") {
+        if (name == "manual_graphics" && flag) {
+            // Let scripted graphics settings survive the next helm update.
+            m_manualGraphics = *flag;
+        } else if (name == "tree_render") {
+            if (value == "normal")
+                m_treePass = TreePass::Normal;
+            else if (value == "unshadowed")
+                m_treePass = TreePass::NoCaster;
+            else if (value == "hidden")
+                m_treePass = TreePass::Hidden;
+            else if (value == "reduced")
+                m_treePass = TreePass::Reduced;
+            else
+                return false;
+        } else if (name == "saltmarsh_render") {
             if (value == "full")
                 m_housePass = HousePass::Full;
             else if (value == "unshadowed")
@@ -2448,6 +2481,8 @@ public:
             settings.clusterCulling = *flag;
         } else if (name == "gpu_clusters" && flag) {
             settings.gpuClusterCulling = *flag;
+        } else if (name == "sun_culling" && flag) {
+            settings.shadowCasterCulling = *flag;
         } else if (name == "shadow_lod" && flag) {
             settings.shadowLod = *flag;
         } else if (name == "shadow_cache" && flag) {
@@ -2521,6 +2556,9 @@ public:
                                m_stats.cachedShadowInstances, m_stats.sharedSurfaceVertices, m_stats.shadowTriangles,
                                m_stats.gpuClusters);
 #endif
+        details += std::format(" shadow_size={} water_steps={} trees_reduced={} trees_mid={} trees_total={}",
+                               settings.shadowMapSize, m_stats.waterReflectionSteps, m_reducedTrees, m_middleTrees,
+                               m_trees.size());
         return details;
     }
 
@@ -2958,7 +2996,7 @@ private:
 
     Result<void> plantIsland(Scene& scene, SurfaceId plants, SurfaceId shore, const std::array<MeshId, 6>& rubble,
                              MaterialId stone, island::Waterfront& town, TextureId shelter, TextureId turf,
-                             const std::array<island::Bluff, 2>& bluffs) {
+                             const std::array<island::Bluff, 2>& bluffs, bool mobile) {
         using glm::vec2;
         using glm::vec3;
         Random rng{0x4ab35u};
@@ -3044,33 +3082,85 @@ private:
         struct TreeMeshes {
             Species full, reduced;
             std::size_t shape = 0;
+            Species middle{};
         };
-        const auto grow = [&](Random& seed, bool palm, bool fan, int form, bool fine = false) -> Result<TreeMeshes> {
-            shapes.emplace_back();
-            const auto build = [&](Random& stream, bool distant) -> Result<Species> {
-                island::Plant plant;
-                plant.distant = distant;
+        struct Site {
+            glm::mat4& model;
+            glm::vec4& sway;
+            float& windLimit;
+        };
+        const auto grow = [&](Random& seed, bool palm, bool fan, int form, bool fine = false,
+                              Site* site = nullptr) -> Result<TreeMeshes> {
+            const auto build = [&](island::Plant& plant, Random& stream) {
                 if (fan)
                     plant.fanPalm(stream, form);
                 else if (palm)
                     plant.palm(stream, form);
                 else
                     island::hardwood(plant, stream, form, fine);
-                shapes.back().include(plant, palm);
-                return uploadPlant(plant);
             };
-            auto copy = seed;
-            auto full = build(seed, false);
-            if (!full) return Error{full.error()};
-            auto reduced = build(copy, true);
-            if (!reduced) return Error{reduced.error()};
-#if CRUISER_VISIBILITY
-            if (!palm) {
-                scene.setShadowMesh(full->stem, reduced->stem, 0.075f);
-                scene.setShadowMesh(full->crown, reduced->crown, 0.095f);
+            const auto initial = seed;
+            auto copy = initial;
+            TreeMeshes meshes{};
+            {
+                island::Plant nearPlant, farPlant;
+                farPlant.distant = true;
+                build(nearPlant, seed);
+                build(farPlant, copy);
+                // One-off waterfront trees can fail the clearance test. Reject them before
+                // uploading any LOD. Shared cultivars keep their bounds for subsequent lots.
+                island::TreeShape shape;
+                shape.include(nearPlant, palm);
+                shape.include(farPlant, palm);
+                if (site) {
+                    if (!shape.fit(town.obstacles, site->model, site->sway, site->windLimit, palm))
+                        return TreeMeshes{};
+                } else {
+                    meshes.shape = shapes.size();
+                    shapes.push_back(std::move(shape));
+                }
+                auto full = uploadPlant(nearPlant);
+                if (!full) return Error{full.error()};
+                auto reduced = uploadPlant(farPlant);
+                if (!reduced) return Error{reduced.error()};
+                meshes.full = *full;
+                meshes.reduced = *reduced;
             }
+            {
+                // Same seed and root. Keep the existing clearance test and island scatter stable.
+                island::Plant mid;
+                mid.detail = island::palm::BladeDetail::Middle;
+                copy = initial;
+                build(mid, copy);
+                auto uploaded = uploadPlant(mid);
+                if (!uploaded) return Error{uploaded.error()};
+                meshes.middle = *uploaded;
+#if CRUISER_VISIBILITY
+                // The depth-only path cannot sample the far foliage alpha mask. Use open
+                // geometry with the same wind attributes for the coarse sun cascades.
+                auto proxy = meshes.reduced.crown;
+                if (!fan) {
+                    island::Plant shade;
+                    shade.detail = island::palm::BladeDetail::Shadow;
+                    copy = initial;
+                    build(shade, copy);
+                    auto id = scene.addMesh(shade.leaves.desc());
+                    if (!id) return Error{id.error()};
+                    proxy = *id;
+                }
+                scene.setShadowMesh(meshes.middle.stem, meshes.reduced.stem, 0.028f);
+                scene.setShadowMesh(meshes.middle.crown, proxy, 0.028f);
+                // Keep the existing near model's caster selection on each platform.
+                if (mobile) {
+                    scene.setShadowMesh(meshes.full.stem, meshes.reduced.stem, 0.028f);
+                    scene.setShadowMesh(meshes.full.crown, proxy, 0.028f);
+                } else if (!palm) {
+                    scene.setShadowMesh(meshes.full.stem, meshes.reduced.stem, 0.075f);
+                    scene.setShadowMesh(meshes.full.crown, meshes.reduced.crown, 0.095f);
+                }
 #endif
-            return TreeMeshes{*full, *reduced, shapes.size() - 1};
+            }
+            return meshes;
         };
         // Share branch topologies across the long key, with individual
         // growth and wind in the vertex shader. Generate the large specimens
@@ -3101,6 +3191,7 @@ private:
             if (!tree) return Error{tree.error()};
             groveTypes[i] = *tree;
         }
+        m_mobileTrees = mobile;
         m_mangroves = 0;
         MeshData shelf, bridge;
         island::crossing(town, bridge);
@@ -3180,11 +3271,11 @@ private:
                 if (ground < 0.16f) continue;
                 stemsAt.push_back({p, rootRadius});
                 island::crownShade(shelf, bankStart, q, p, r);
-                const auto plant = [&](Species mesh, bool full) {
+                const auto plant = [&](Species mesh, bool full, bool mid = false) {
                     auto trunk = scene.addInstance(
                         {.mesh = mesh.stem, .material = timber, .transform = model, .custom = sway, .visible = full});
                     auto crown = scene.addInstance({.mesh = mesh.crown,
-                                                    .material = full ? shoots : leaves,
+                                                    .material = full || mid ? shoots : leaves,
                                                     .transform = model,
                                                     .color = glm::vec4(hue * (1.17f - 0.27f * stand), hue, 0.76f, 1),
                                                     .custom = sway,
@@ -3193,6 +3284,8 @@ private:
                 };
                 m_trees.push_back(
                     {plant(tree.full, true), plant(tree.reduced, false), vec3(p.x, h + height * 4.f, p.y), r * 0.49f});
+                m_trees.back().middle = plant(tree.middle, false, true);
+                m_trees.back().reach = 1.24f;
                 m_hardwoods.push_back(
                     {m_trees.size() - 1, vec3(model[3]), {hue * (1.17f - 0.27f * stand), hue, 0.76f}, sway});
                 ++m_mangroves;
@@ -3200,7 +3293,7 @@ private:
         }
         const auto aggregate = roadMix(scene);
         if (!aggregate) return Error{aggregate.error()};
-        const auto seabanks = addMesh(scene, shelf), viaduct = addMesh(scene, bridge);
+        const auto seabanks = staticScenery(scene, shelf), viaduct = staticScenery(scene, bridge);
         if (!seabanks) return Error{seabanks.error()};
         if (!viaduct) return Error{viaduct.error()};
         m_bed.push_back(scene.addInstance(
@@ -3328,7 +3421,7 @@ private:
             !r)
             return r;
         auto fit = [&](const MeshData& mesh, MaterialDesc material) -> Result<void> {
-            const auto id = addMesh(scene, mesh);
+            const auto id = staticScenery(scene, mesh);
             if (!id) return Error{id.error()};
             scene.addInstance({.mesh = *id, .material = scene.addMaterial(material)});
             return {};
@@ -3377,7 +3470,7 @@ private:
             {.mesh = *ring,
              .material = scene.addMaterial({.roughness = 0.246f, .textures = {*print}, .name = "inflated vinyl"}),
              .transform = placed(m_poolAnchor)});
-        const auto pools = addMesh(scene, town.pools);
+        const auto pools = staticScenery(scene, town.pools);
         if (!pools) return Error{pools.error()};
         m_district.push_back(
             scene.addInstance({.mesh = *pools,
@@ -3422,7 +3515,7 @@ private:
         }
         for (const auto& bank : banks) {
             if (bank.indices.empty()) continue;
-            const auto part = addMesh(scene, bank);
+            const auto part = staticScenery(scene, bank);
             if (!part) return Error{part.error()};
             scene.addInstance({.mesh = *part, .material = stone});
         }
@@ -3492,12 +3585,6 @@ private:
             if (roadside && size >= 0.44f) type = types[types.size() - streetTrees + cultivar % streetTrees];
             if (courtyard) type = dates[(cultivar / 3) % dates.size()];
             const bool specimen = p.y < -88.f && island::town(p) && size > 0.56f;
-            if (specimen) {
-                Random local{cultivar};
-                auto single = grow(local, palm, fan, int(cultivar % 6));
-                if (!single) return Error{single.error()};
-                type = *single;
-            }
             const float growth = float(cultivar >> 8) * (1.f / 16777216.f);
             glm::vec4 sway(size * (lowPalm     ? 5.f
                                    : courtyard ? 6.f
@@ -3518,22 +3605,28 @@ private:
             if (!palm && glm::distance(p, vec2(149, -108)) < 7.7f) continue;
             if (n < mainland && palm && !drySite(p)) continue;
             float windLimit = 32;
-            if (n < mainland && !lowPalm && (palm || size >= 0.32f)) {
-                if (!shapes[type.shape].fit(town.obstacles, model, sway, windLimit, palm)) continue;
+            const bool checkLot = n < mainland && !lowPalm && (palm || size >= 0.32f);
+            if (specimen) {
+                Random local{cultivar};
+                Site site{model, sway, windLimit};
+                auto single = grow(local, palm, fan, int(cultivar % 6), false, checkLot ? &site : nullptr);
+                if (!single) return Error{single.error()};
+                if (!single->full.crown) continue;
+                type = *single;
+                ++m_specimens;
+            } else if (checkLot && !shapes[type.shape].fit(town.obstacles, model, sway, windLimit, palm)) {
+                continue;
             }
-            if (specimen) ++m_specimens;
             if (fan) ++m_fanPalms;
-            const auto placeTree = [&](Species mesh, bool full) {
+            const auto placeTree = [&](Species mesh, bool full, bool mid = false) {
                 const auto trunk = scene.addInstance({.mesh = mesh.stem,
                                                       .material = !palm ? timber : stipe,
                                                       .transform = model,
                                                       .custom = sway,
                                                       .visible = full});
                 const auto head = scene.addInstance({.mesh = mesh.crown,
-                                                     .material = fan    ? fans
-                                                                 : palm ? (full ? pinnae : fronds)
-                                                                 : full ? shoots
-                                                                        : leaves,
+                                                     .material = fan ? fans : palm ? (full || mid ? pinnae : fronds)
+                                                                                  : (full || mid ? shoots : leaves),
                                                      .transform = model,
                                                      .color = glm::vec4(leafTint, 1),
                                                      .custom = sway,
@@ -3546,6 +3639,10 @@ private:
             m_trees.push_back({full, reduced, crown,
                                std::max(0.25f, glm::length(vec3(model[1]))) * (0.91f + 0.18f * growth) *
                                    (palm && !fan ? 0.40f : 1.f)});
+            if (type.middle.crown) {
+                m_trees.back().middle = placeTree(type.middle, false, true);
+                m_trees.back().reach = palm && !fan ? 1.85f : 1.24f;
+            }
             if (!palm) m_hardwoods.push_back({m_trees.size() - 1, vec3(model[3]), leafTint, sway});
             if (palm) {
                 m_palmWind.push_back({m_trees.size() - 1, crown, leafTint, sway, windLimit});
@@ -3919,7 +4016,7 @@ private:
                        hue);
             }
         }
-        const auto debris = addMesh(scene, wash);
+        const auto debris = staticScenery(scene, wash);
         if (!debris) return Error{debris.error()};
         scene.addInstance({.mesh = *debris, .material = scene.addMaterial({.roughness = 0.93f, .name = "shell grit"})});
         // Bleached limbs settle almost parallel to the high-water mark.
@@ -3953,13 +4050,13 @@ private:
             }
         }
         if (!drift.stem.indices.empty()) {
-            const auto snags = addMesh(scene, drift.stem);
+            const auto snags = staticScenery(scene, drift.stem);
             if (!snags) return Error{snags.error()};
             scene.addInstance(
                 {.mesh = *snags, .material = scene.addMaterial({.roughness = 0.93f, .name = "driftwood"})});
         }
         for (const auto& bluff : bluffs) {
-            const auto part = addMesh(scene, bluff.rock);
+            const auto part = staticScenery(scene, bluff.rock);
             if (!part) return Error{part.error()};
             m_bed.push_back(scene.addInstance({.mesh = *part, .material = stone, .waterBed = true}));
         }
@@ -5647,6 +5744,9 @@ private:
     std::unique_ptr<assets::AssetManager> m_manager;
     std::optional<SceneAssets> m_scans;
     ModelInstanceId m_saltmarsh{};
+    bool m_manualGraphics = false;
+    enum class TreePass { Normal, NoCaster, Hidden, Reduced };
+    TreePass m_treePass = TreePass::Normal, m_appliedTreePass = TreePass::Normal;
     enum class HousePass { Full, NoCaster, Hidden };
     HousePass m_housePass = HousePass::Full;
     bool m_houseReady = false;
@@ -5659,9 +5759,15 @@ private:
         TreeParts full, reduced;
         glm::vec3 crown;
         float scale;
-        bool distant = false;
+        bool distant = false, automaticDistant = false;
         float motion = 1.f;
+        TreeParts middle{};
+        float reach = 1.f;
+        bool intermediate = false, automaticMiddle = false;
+        TreeParts active() const { return distant ? reduced : intermediate ? middle : full; }
     };
+    bool m_mobileTrees = false;
+    int m_middleTrees = 0;
     bool m_reduceTrees = true;
     int m_reducedTrees = 0, m_restingPalms = 0;
     std::vector<TreeDetail> m_trees;
@@ -5671,11 +5777,16 @@ private:
         auto& detail = settings.distanceDetail;
         const float scale = m_reduceTrees ? 0.90f : 1.f;
         // Toggling the bias should restore the baseline even in the hysteresis band.
+        const bool passChanged = m_treePass != m_appliedTreePass;
         const bool resetLod = scale != detail.lodScale;
+        const bool visible = m_treePass != TreePass::Hidden;
         detail.lodScale = scale;
-        m_reducedTrees = 0;
+        m_reducedTrees = m_middleTrees = 0;
         const auto eye = camera.eye();
         const auto forward = glm::normalize(camera.target - eye);
+        // Below 75% scale fewer individual leaves resolve. Keep the existing half-scale
+        // thresholds, then grow the detailed band smoothly as the pixel budget increases.
+        const float extra = glm::smoothstep(0.5f, 0.75f, settings.renderScale);
         const float range =
             78.f * std::sqrt(glm::clamp(settings.renderScale, 0.25f, 1.5f)) / std::tan(0.5f * camera.fovY);
         for (auto& tree : m_trees) {
@@ -5684,18 +5795,39 @@ private:
             tree.motion = detail.motion(depth);
             if (!tree.reduced.leaves) continue;
             const float limit = range * tree.scale;
-            const bool distant = detail.reduced(depth, glm::length(offset), limit, !resetLod && tree.distant);
-            if (distant) ++m_reducedTrees;
-            if (distant == tree.distant) continue;
-            tree.distant = distant;
-            // Scrub shares a single stem mesh across the two crowns.
-            if (tree.reduced.stem) {
-                m_scene->setVisible(tree.full.stem, !distant);
-                m_scene->setVisible(tree.reduced.stem, distant);
+            // Forced LOD must leave the normal hysteresis history intact when the probe ends.
+            const float distance = glm::length(offset);
+            // Keep the full desktop range. Beyond it, narrow palm pinnae need a longer
+            // transition than broad crowns before their silhouette can carry the whole frond.
+            const float farLimit = limit * glm::mix(1.f, tree.reach, extra);
+            tree.automaticDistant = detail.reduced(depth, distance, farLimit, !resetLod && tree.automaticDistant);
+            if (tree.middle.leaves) {
+                const float nearLimit = m_mobileTrees
+                                            ? std::max(14.f + 4.f * extra, limit * (0.31f + 0.11f * extra))
+                                            : limit;
+                tree.automaticMiddle = detail.reduced(depth, distance, nearLimit, !resetLod && tree.automaticMiddle);
             }
-            m_scene->setVisible(tree.full.leaves, !distant);
-            m_scene->setVisible(tree.reduced.leaves, distant);
+            const bool distant = m_treePass == TreePass::Reduced || tree.automaticDistant;
+            const bool mid = !distant && m_reduceTrees && tree.automaticMiddle;
+            if (distant) ++m_reducedTrees;
+            if (mid) ++m_middleTrees;
+            if (!passChanged && distant == tree.distant && mid == tree.intermediate) continue;
+            if (passChanged) {
+                for (auto part : {tree.full.stem, tree.full.leaves, tree.reduced.stem, tree.reduced.leaves,
+                                  tree.middle.stem, tree.middle.leaves})
+                    if (part) m_scene->setCastsShadows(part, m_treePass != TreePass::NoCaster);
+            }
+            const auto show = [&](TreeParts parts, bool on) {
+                // Scrub shares a single stem mesh across both crowns.
+                m_scene->setVisible(parts.stem ? parts.stem : tree.full.stem, on);
+                m_scene->setVisible(parts.leaves, on);
+            };
+            show(tree.active(), false);
+            tree.distant = distant;
+            tree.intermediate = mid;
+            if (visible) show(tree.active(), true);
         }
+        m_appliedTreePass = m_treePass;
         updateHardwoodWind();
     }
     // Gusts are sampled at the same crown point by every vertex and cascade.
@@ -5725,7 +5857,7 @@ private:
             if (distance2 > 6400.f)
                 flow = glm::mix(flow, m_weather.meanWindAt(at), glm::smoothstep(6400.f, 19600.f, distance2));
             const auto& tree = m_trees[wood.tree];
-            const auto parts = tree.distant ? tree.reduced : tree.full;
+            const auto parts = tree.active();
             auto load = wood.sway;
             load.z = glm::length(glm::vec2(flow.x, flow.z));
             m_scene->setInstanceColor(parts.stem, glm::vec4(1), load);
@@ -5738,7 +5870,8 @@ private:
         glm::vec3 at, tint;
         glm::vec4 sway;
         float windLimit = 32;
-        bool first = true, resting = false, reduced = false, initialized = false;
+        bool first = true, resting = false, initialized = false;
+        InstanceId activeLeaves{};
         std::size_t grove = 0;
     };
     std::vector<PalmWind> m_palmWind;
@@ -5780,9 +5913,9 @@ private:
         const float trunk = -std::expm1(-1.25f * dt), leaf = -std::expm1(-6.7f * dt);
         for (auto& palm : m_palmWind) {
             const auto& tree = m_trees[palm.tree];
-            const auto parts = tree.distant ? tree.reduced : tree.full;
-            const bool changed = palm.reduced != tree.distant;
-            palm.reduced = tree.distant;
+            const auto parts = tree.active();
+            const bool changed = palm.activeLeaves != parts.leaves;
+            palm.activeLeaves = parts.leaves;
             // Also initialise a newly selected mesh when crossing a LOD boundary at rest.
             if (tree.motion == 0.f) {
                 ++m_restingPalms;
@@ -5796,7 +5929,7 @@ private:
                 continue;
             }
 #if CRUISER_SIM_LOD
-            // Initialise both levels even behind the camera. Resume from the current wind on re-entry.
+            // Initialise every level even behind the camera. Resume from the current wind on re-entry.
             if (m_simulationLod && !m_freeze && !changed && !palm.resting && palm.initialized &&
                 !affectsView(palm.at, 10.f)) {
                 ++m_heldWind;

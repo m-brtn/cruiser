@@ -1,0 +1,152 @@
+# Saltmarsh at the helm. Run --onscreen --no-settings --no-audio (add --mobile on Mac).
+# Keep simulation live, the camera fixed and assets resident. Explicit settings bypass the helm preset.
+section water
+windows off
+set cruise saltmarsh
+set follow 0
+set manual_graphics on
+set scale 0.5
+set quality high
+set clouds on
+set reflections on
+set shadow_size 4096
+until saltmarsh == 1 30
+wait 0.4
+expect helm == 1
+expect render_scale > 0.49
+expect render_scale < 0.51
+expect water_reflection_steps == 24
+
+wait 0.1
+expect saltmarsh == 1
+expect water_reflection_steps == 24
+perf_begin base_0
+wait 1.65
+perf_end
+
+set saltmarsh_render hidden
+wait 0.1
+expect saltmarsh == 1
+expect water_reflection_steps == 24
+perf_begin house_1
+wait 1.65
+perf_end
+
+set saltmarsh_render full
+set tree_render reduced
+wait 0.1
+expect saltmarsh == 1
+expect water_reflection_steps == 24
+perf_begin lod_2
+wait 1.65
+perf_end
+
+set tree_render unshadowed
+wait 0.1
+expect saltmarsh == 1
+expect water_reflection_steps == 24
+perf_begin nocast_3
+wait 1.65
+perf_end
+
+set tree_render hidden
+wait 0.1
+expect saltmarsh == 1
+expect water_reflection_steps == 24
+perf_begin hidden_4
+wait 1.65
+perf_end
+
+set tree_render normal
+wait 0.1
+expect saltmarsh == 1
+expect water_reflection_steps == 24
+perf_begin base_5
+wait 1.65
+perf_end
+
+set shadow_size 2048
+wait 0.1
+expect saltmarsh == 1
+expect water_reflection_steps == 24
+perf_begin map2k_6
+wait 1.65
+perf_end
+
+set shadow_size 4096
+set shadow_distance 120
+wait 0.1
+expect saltmarsh == 1
+expect water_reflection_steps == 24
+perf_begin range_7
+wait 1.65
+perf_end
+
+set shadow_size 2048
+wait 0.1
+expect saltmarsh == 1
+expect water_reflection_steps == 24
+perf_begin combo_8
+wait 1.65
+perf_end
+
+set shadow_size 4096
+set shadow_distance 220
+set cascades 0
+wait 0.1
+expect saltmarsh == 1
+expect water_reflection_steps == 24
+perf_begin nosun_9
+wait 1.65
+perf_end
+
+set cascades 3
+wait 0.1
+expect saltmarsh == 1
+expect water_reflection_steps == 24
+perf_begin base_10
+wait 1.65
+perf_end
+
+set reflections off
+wait 0.1
+expect saltmarsh == 1
+expect water_reflection_steps == 0
+perf_begin mirror_11
+wait 1.65
+perf_end
+
+set quality off
+set reflections on
+wait 0.1
+expect saltmarsh == 1
+expect water_reflection_steps == 0
+perf_begin sea_12
+wait 1.65
+perf_end
+
+set quality medium
+wait 0.1
+expect saltmarsh == 1
+expect water_reflection_steps == 12
+perf_begin medium_13
+wait 1.65
+perf_end
+
+set quality high
+set clouds off
+wait 0.1
+expect saltmarsh == 1
+expect water_reflection_steps == 24
+perf_begin sky_14
+wait 1.65
+perf_end
+
+set clouds on
+wait 0.1
+expect saltmarsh == 1
+expect water_reflection_steps == 24
+perf_begin base_15
+wait 1.65
+perf_end
+quit

@@ -111,4 +111,10 @@ if(NOT CMAKE_CROSSCOMPILING)
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})
         set_tests_properties(${view} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
+    if(EXISTS "${quench_SOURCE_DIR}/shaders/quench/SurfaceDeform.hlsli")
+        add_test(NAME water_mobile_trees COMMAND cruiser --mobile --frame-size 1440x664 --offscreen --no-settings
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_mobile_trees.txt
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_mobile_trees)
+        set_tests_properties(water_mobile_trees PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    endif()
 endif()
