@@ -1,0 +1,44 @@
+section water
+windows off
+set cruise saltmarsh
+until saltmarsh == 1 30
+wait 0.4
+expect cruise_shadow_distance == 220
+tap Escape
+wait 0.05
+tap Down
+wait 0.05
+tap Return
+wait 0.08
+mark clock
+tap Up
+wait 0.05
+tap Right
+wait 0.25
+expect cruise_shadow_distance == 120
+expect d_clock == 0
+capture range.png
+tap Escape
+wait 0.05
+tap Escape
+wait 0.1
+expect cruise_shadow_distance == 120
+expect d_clock > 0
+set cruise night
+wait 0.1
+expect cruise_shadow_distance == 70
+set cruise saltmarsh
+wait 0.1
+expect cruise_shadow_distance == 120
+tap Escape
+wait 0.05
+tap Down
+wait 0.05
+tap Return
+wait 0.05
+tap Up
+wait 0.05
+tap Left
+wait 0.1
+expect cruise_shadow_distance == 220
+quit

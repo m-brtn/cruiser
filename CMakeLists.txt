@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 97fb2a07f88022782c794d6c5cc3faa68121725b)
+    GIT_TAG 8c55f956936ff153def34146db474bfa27daa7b3)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -65,7 +65,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     set_source_files_properties(PrivacyInfo.xcprivacy PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
     # The store's delivery number is independent of the engine's public version. Apply this during configure,
     # so Xcode's automatic CMake regeneration cannot discard a local plist edit before archiving.
-    set(CRUISER_IOS_BUILD_NUMBER "246.2" CACHE STRING "App Store delivery number for the iOS demo")
+    set(CRUISER_IOS_BUILD_NUMBER "246.7" CACHE STRING "App Store delivery number for the iOS demo")
     if(NOT CRUISER_IOS_BUILD_NUMBER MATCHES "^[0-9]+(\\.[0-9]+)?(\\.[0-9]+)?$")
         message(FATAL_ERROR "CRUISER_IOS_BUILD_NUMBER must contain one to three numeric components")
     endif()
@@ -98,12 +98,14 @@ quench_add_shaders(cruiser NAME demo_plants SOURCE shaders/plants.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_shadow_vs:vertex ${cruiser_deform})
 quench_add_shaders(cruiser NAME demo_breaker SOURCE shaders/breaker.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_propwash SOURCE shaders/propwash.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
 
 if(NOT CMAKE_CROSSCOMPILING)
     enable_testing()
-    foreach(view water water_trees water_distance water_saltmarsh water_simulation_lod water_render_scale)
+    foreach(view water water_outboard water_drives water_trees water_distance water_saltmarsh water_simulation_lod water_render_scale water_shadow_range)
         add_test(NAME ${view} COMMAND cruiser --frame-size 960x540 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})

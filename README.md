@@ -26,7 +26,19 @@ independently of the quality preset.
 In **Pause → Graphics → Render scale**, use the arrows to select 50%, 60%, 75%, 90% or 100%.
 The scene updates while paused. The interface stays at the display resolution.
 
-Launch with `--section water` for the scene controls. Run `ctest --preset release` for the six
+Start with `--saltmarsh` and compare **Graphics → Shadow range** while paused.
+**Full** keeps the original distance for each cruise. **120 m max** limits the reach
+of dynamic sun shadows. Shorter ranges, mesh detail and shadow map resolution stay unchanged.
+
+After **Saltmarsh**, **Next cruise** selects **Bowrider**, then **Yacht**, then **Day**.
+Start directly with `./build/release/cruiser --yacht` or `./build/release/cruiser --bowrider`.
+The 40 m yacht starts offshore near the bridge. The second yacht remains at anchor.
+
+Orbit below the surface while accelerating. The 6.4 m bowrider turns its outboard and the sport
+cruiser turns both stern drives. The yacht's two propellers stay on fixed shafts while the rudders
+turn behind them. All three use a single throttle. Release it to watch the wash disperse.
+
+Launch with `--section water` for the scene controls. Run `ctest --preset release` for the nine
 offscreen scenarios. Distant scenery softens from 35 to 110 metres. In the scene controls,
 toggle **Distant blur**, **Reduce distant trees** or **Rest distant palms** independently.
 All three are on by default. The assets under `art/` are editable sources. Running the game does not require Blender.

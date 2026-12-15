@@ -12,6 +12,7 @@
 #include <demo_checker_shaders.h>
 #include <demo_hits_shaders.h>
 #include <demo_plants_shaders.h>
+#include <demo_propwash_shaders.h>
 #include <demo_sand_shaders.h>
 
 #include <glm/trigonometric.hpp>
@@ -146,7 +147,17 @@ Result<void> DemoGame::init(App& app) {
         .name = "bow wave",
     });
     if (!surface) log::warning("demo", "bow wave surface: {}", surface.error());
-    m_context.emplace(Context{app, *m_renderer, checker, plants, sand, surface ? *surface : render::SurfaceId{}});
+    const auto breaker = surface ? *surface : render::SurfaceId{};
+    surface = m_renderer->addSurface({
+        .vertexShader = shaders::demo_propwash.find("surface_vs"),
+        .fragmentShader = shaders::demo_propwash.find("surface_fs"),
+        .basicFragmentShader = shaders::demo_propwash.find("surface_basic_fs"),
+        .localShadowFragmentShader = shaders::demo_propwash.find("surface_local_shadows_fs"),
+        .name = "propeller wash",
+    });
+    if (!surface) log::warning("demo", "propeller wash surface: {}", surface.error());
+    m_context.emplace(
+        Context{app, *m_renderer, checker, plants, sand, breaker, surface ? *surface : render::SurfaceId{}});
     m_emptyScene.emplace(app.device());
 
     {
@@ -185,8 +196,8 @@ Result<void> DemoGame::init(App& app) {
     applyStyle();
     select(start);
     if (m_flags.helm) {
-        if (!currentReady() || !(m_flags.saltmarsh ? current().set(*m_context, "cruise", "saltmarsh")
-                                                  : current().set(*m_context, "helm", "1")))
+        if (!currentReady() || !(m_flags.cruise.empty() ? current().set(*m_context, "helm", "1")
+                                                        : current().set(*m_context, "cruise", m_flags.cruise)))
             return Error{"Could not start the boat"};
         m_showUi = false;
     }
@@ -1011,6 +1022,8 @@ namespace {
 constexpr const char* kHelp =
     "Cruiser options:\n"
     "  --saltmarsh             start at the helm by the Saltmarsh house\n"
+    "  --bowrider              start on the small outboard boat\n"
+    "  --yacht                 start on the 40 m motor yacht\n"
     "  --helm                  drive the cruiser with WASD, C for chase view, R to reset, F to cycle cruises\n"
     "  --section water         open the scene controls instead of driving immediately\n"
     "  --tour [SECONDS]        show every section in turn, SECONDS each (default 8); any input stops it\n"
@@ -1053,8 +1066,9 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
         if (a == "--help") {
             std::fputs(kHelp, stdout);
         } else if (a == "--section" && name(i, flags.section)) {
-        } else if (a == "--saltmarsh") {
-            flags.helm = flags.saltmarsh = true;
+        } else if (a == "--saltmarsh" || a == "--bowrider" || a == "--yacht") {
+            flags.helm = true;
+            flags.cruise = a.substr(2);
         } else if (a == "--helm") {
             flags.helm = true;
         } else if (a == "--tour") {

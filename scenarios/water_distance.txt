@@ -9,12 +9,14 @@ expect far_blur == 1
 expect resting_palms > 0
 expect reduced_trees > 0
 capture town_helm.png
-# Compare the same paused frame. Up from Preset wraps to Distant scenery.
+# Compare the same paused frame. Step up past Shadow range to reach Distant scenery.
 tap Escape
 wait 0.05
 tap Down
 wait 0.05
 tap Return
+wait 0.05
+tap Up
 wait 0.05
 tap Up
 wait 0.05

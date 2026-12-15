@@ -32,12 +32,14 @@ class CruiserMenu {
     Profile quality{};
     // Keep the comparison independent of the selected quality preset.
     bool distantScenery = true;
+    bool limitShadows = false;
     static constexpr int distanceRow = Count + 1;
+    static constexpr int rangeRow = distanceRow + 1;
     quench::ui::FontId font{};
     bool graphics = false;
     bool draggingMouse = false;
     std::optional<std::uint64_t> draggingFinger;
-    static constexpr const char* routes[]{"Day", "Dawn", "Storm", "Night", "Saltmarsh"};
+    static constexpr const char* routes[]{"Day", "Dawn", "Storm", "Night", "Saltmarsh", "Bowrider", "Yacht"};
     int focus = 0;
     int profile() const {
         for (int i = 0; i < 3; ++i)
@@ -49,6 +51,7 @@ class CruiserMenu {
         std::string data;
         for (int v : quality) data += char('0' + v);
         data += distantScenery ? '1' : '0';
+        data += limitShadows ? '1' : '0';
         if (auto r = quench::fs::writeUserText(file, data); !r)
             quench::log::warning("cruiser", "Graphics preferences: {}", r.error());
     }
@@ -57,7 +60,7 @@ class CruiserMenu {
         V origin;
         int rows;
         float height;
-        Layout(const App& app, bool graphics) : rows(graphics ? distanceRow + 1 : 6), height(66.f + 44.f * rows) {
+        Layout(const App& app, bool graphics) : rows(graphics ? rangeRow + 1 : 6), height(66.f + 44.f * rows) {
             auto a = app.safeArea();
             u = std::min({float(a.width) / 370.f, float(a.height) / (height + 12.f), 1.55f});
             origin = {float(a.x) + std::min(32.f * u, (float(a.width) - 350 * u) * 0.5f),
@@ -71,6 +74,7 @@ public:
     static constexpr int routeCount = int(std::size(routes));
     bool open = false;
     float renderScale() const { return scales[quality[Scale]]; }
+    float shadowRange(float distance) const { return limitShadows ? std::min(distance, 120.f) : distance; }
     bool distanceEnabled() const { return distantScenery; }
     enum Result { Stay, Resume, Next, Restart };
     void init(const App& app) {
@@ -78,15 +82,16 @@ public:
         quality = app.mobile() ? Profile{2, 0, 1, 2, 1} : Profile{3, 1, 1, 2, 1};
         if (app.scripted() || !quench::fs::userExists(file)) return;
         auto data = quench::fs::readUserText(file);
-        // Older files contain only the five preset values.
-        if (!data || (data->size() != Count && data->size() != Count + 1)) return;
+        // Older files contain five preset values and optionally the distant scenery flag.
+        if (!data || data->size() < Count || data->size() > Count + 2) return;
         Profile p{};
         for (std::size_t i = 0; i < Count; ++i) {
             p[i] = (*data)[i] - '0';
             if (p[i] < 0 || p[i] >= sizes[i]) return;
         }
         quality = p;
-        distantScenery = data->size() == Count || data->back() != '0';
+        distantScenery = data->size() == Count || (*data)[Count] != '0';
+        limitShadows = data->size() == Count + 2 && (*data)[Count + 1] == '1';
     }
     void apply(Settings& s) const {
         s.renderScale = renderScale();
@@ -171,7 +176,9 @@ public:
         }
         if (!activate && !step) return Stay;
         if (!step) step = 1;
-        if (focus == distanceRow) {
+        if (focus == rangeRow) {
+            limitShadows = !limitShadows;
+        } else if (focus == distanceRow) {
             distantScenery = !distantScenery;
         } else if (focus == 0) {
             int index = profile();
@@ -220,16 +227,17 @@ public:
             label(326, 28, 13, mint, "PAUSED", 1);
         }
         constexpr const char* main[]{"Resume", "Graphics", "Time of day", "Weather", "Next cruise", "Restart cruise"};
-        constexpr const char* names[]{"Preset", "Render scale", "Water", "Shadows", "Clouds", "Reflections",
-                                      "Distant scenery"};
+        constexpr const char* names[]{"Preset", "Render scale", "Water",           "Shadows",
+                                      "Clouds", "Reflections",  "Distant scenery", "Shadow range"};
         constexpr const char* values[][5] = {{"Performance", "Balanced", "Quality", "Custom"},
                                              {"60 %", "75 %", "90 %", "100 %", "50 %"},
                                              {"Low", "Medium", "High"},
                                              {"1024", "2048", "4096"},
                                              {"Off", "Layer", "Volumetric"},
                                              {"Off", "On"},
-                                             {"Off", "On"}};
-        static_assert(std::size(names) == distanceRow + 1 && std::size(values) == std::size(names));
+                                             {"Off", "On"},
+                                             {"Full", "120 m max"}};
+        static_assert(std::size(names) == rangeRow + 1 && std::size(values) == std::size(names));
         for (int i = 0; i < l.rows; ++i) {
             const auto r = l.row(i);
             const float y = 76 + float(i) * 44;
@@ -243,7 +251,10 @@ public:
                         9 * u);
             label(27, y, 15, primary ? ink : white, graphics ? names[i] : main[i]);
             if (graphics) {
-                const int v = i == distanceRow ? int(distantScenery) : i ? quality[std::size_t(i - 1)] : profile();
+                const int v = i == rangeRow      ? int(limitShadows)
+                              : i == distanceRow ? int(distantScenery)
+                              : i                ? quality[std::size_t(i - 1)]
+                                                 : profile();
                 label(243, y, 14, mint, values[i][v], 0.5f);
                 arrow(177, y, -1, muted);
             }

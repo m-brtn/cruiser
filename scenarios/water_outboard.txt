@@ -1,0 +1,147 @@
+# A stationary propeller, acceleration, crossing the surface, a turn and reverse.
+section water
+windows off
+set quality medium
+set clouds off
+set sea calm
+set view pier
+set cruiser 0
+set clock 4
+set sail 1
+set follow 1
+set boat_yaw 0
+set throttle 0
+camera 18 19 10
+wait 0.2
+expect prop_foam == 0
+expect spray == 0
+set throttle 1
+wait 0.25
+expect prop_foam > 0
+expect prop_bubbles == 0
+expect prop_jet == 0
+expect spray == 0
+wait 0.4
+capture launch.png
+camera 23 -16 8.5
+wait 0.7
+expect prop_bubbles > 0
+expect prop_jet > 0
+expect prop_foam == 0
+expect spray == 0
+capture plume.png
+set time_of_day 17.5
+camera -30 32 6
+wait 1.6
+expect boat_speed > 3
+expect prop_bubbles == 0
+expect prop_jet == 0
+expect prop_foam > 0
+expect spray > 0
+capture cockpit.png
+set rudder 0.8
+camera -18 50 8
+wait 0.8
+expect prop_foam > 0
+capture turn.png
+set throttle 0
+wait 0.75
+expect prop_foam == 0
+camera -17 -20 7
+wait 0.2
+expect prop_bubbles == 0
+expect prop_jet == 0
+set throttle -0.4
+wait 0.5
+expect prop_bubbles > 0
+expect prop_jet > 0
+expect spray == 0
+expect prop_foam == 0
+capture reverse.png
+# Water already ejected disperses after the propeller stops.
+set throttle 0
+wait 0.12
+expect prop_jet > 0
+wait 0.7
+expect prop_jet == 0
+set throttle 0.8
+wait 0.3
+expect prop_jet > 0
+set wakes 0
+wait 0.05
+expect prop_bubbles == 0
+expect prop_jet == 0
+set wakes 1
+wait 0.2
+expect prop_bubbles > 0
+expect prop_jet > 0
+set throttle 0
+set cruiser 1
+wait 0.1
+expect prop_bubbles == 0
+expect prop_jet == 0
+expect prop_foam == 0
+# Storm spray must also stay in the air as the camera crosses a crest.
+set storm boat
+set cruiser 0
+set follow 1
+camera 20 30 14
+until spindrift > 0 3
+camera 20 -35 14
+wait 0.1
+expect spindrift == 0
+expect spray == 0
+expect prop_foam == 0
+camera 20 30 14
+until spindrift > 0 3
+# Playable route with the same input and chase controls as the cruiser.
+set cruise saltmarsh
+tap F
+wait 0.12
+expect helm == 1
+expect cruiser == 0
+down W
+until prop_foam > 0 2
+wait 0.6
+capture helm.png
+camera -80 -21 8.5
+wait 0.45
+expect prop_jet > 0
+capture helm_under.png
+up W
+tap R
+wait 0.15
+expect cruiser == 0
+tap F
+wait 0.1
+expect model == 2
+expect helm == 1
+expect prop_jet == 0
+expect prop_foam == 0
+down W
+until prop_foam > 0 2
+wait 0.9
+expect boat_speed > 0.5
+capture yacht_helm.png
+camera -42 -25 28
+wait 0.6
+expect prop_port > 0
+expect prop_starboard > 0
+capture yacht_under.png
+down D
+wait 1.4
+expect boat_yaw < -63.1
+up D
+up W
+tap R
+wait 0.15
+expect model == 2
+expect helm == 1
+expect prop_jet == 0
+expect boat_speed < 0.2
+tap F
+wait 0.1
+expect cruiser == 1
+expect prop_jet == 0
+expect prop_foam == 0
+quit
