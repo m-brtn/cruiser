@@ -310,6 +310,12 @@ m_sceneAssets.reset();
 `m_crate.ready()` turns true when the model is uploaded; a failed load shows a magenta box and logs one line. A
 model's own textures are cooked next to it (`models/crate_0.ktx2`) and loaded with it.
 
+On an engine with `render::ModelAsset::requestLod`, call `m_crate->requestLod(1)` on the main thread
+to reload the next coarser cooked mesh. Check `m_crate.ready()` first. All placements of a path
+share one level. Keep the highest detail needed by any placement and use hysteresis around
+distance thresholds. While `m_crate->reloading()`, the old model stays visible and new requests
+return false. See `docs/assets.md`.
+
 Textures for the game's own materials: the handle is valid at once (white until loaded), so the material can be
 added in `init`. Keep the references as members, released before `SceneAssets` like the models.
 
@@ -333,6 +339,12 @@ quench_cook_assets(my_game_portable SOURCE_DIR assets_src
 Loaded the same way; `m_groundColor->basisCodec()` names the file's codec and `format()` what it became.
 
 ## Weather and clouds
+
+For a clear night, set `render::Environment::starIntensity` to 1 and fade it to zero
+through twilight. Enable `render::Environment::moonDisc` to place the moon along the
+directional light. Set its colour with `sunDisc`, its angular radius in radians with
+`sunAngularRadius` and use `atmosphere = 0` for the night gradient. The catalogue
+has a fixed orientation. See the night sky section in `docs/render.md`.
 
 The weather is headless (`quench_weather`, which `quench_render` links); the renderer draws its clouds and their
 shadows. It is a pure function of its settings, cells and clock, so scripted runs give the same sky every time.

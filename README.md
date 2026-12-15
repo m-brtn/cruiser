@@ -23,6 +23,11 @@ Press Esc and choose **Graphics → Distant scenery** to compare the far shore w
 This switch controls blur, tree detail and palm movement together. The game remembers it
 independently of the quality preset.
 
+**Night** opens with the moon over the anchored yacht. Look up to see Orion on a
+clear night. The star field represents a fixed sky at 25° N. For the illuminated storm shelf,
+choose **Storm** and **Pause → Graphics → Clouds → Volumetric**. The night and storm
+camera returns to the chase angle as you accelerate.
+
 In **Pause → Graphics → Render scale**, use the arrows to select 50%, 60%, 75%, 90% or 100%.
 The scene updates while paused. The interface stays at the display resolution.
 
@@ -38,7 +43,7 @@ Orbit below the surface while accelerating. The 6.4 m bowrider turns its outboar
 cruiser turns both stern drives. The yacht's two propellers stay on fixed shafts while the rudders
 turn behind them. All three use a single throttle. Release it to watch the wash disperse.
 
-Launch with `--section water` for the scene controls. Run `ctest --preset release` for the eleven
+Launch with `--section water` for the scene controls. Run `ctest --preset release` for the
 offscreen scenarios. Distant scenery softens from 35 to 110 metres. In the scene controls,
 toggle **Distant blur**, **Reduce distant trees** or **Rest distant palms** independently.
 All three are on by default.
@@ -53,6 +58,10 @@ workers rebuild the trees from their original seeds. When the camera follows the
 the preload distance increases with speed. After a sudden camera jump, a silhouette
 can appear first. The tree stream scenario leaves Saltmarsh for Yacht and returns,
 checking mesh eviction and detail recovery.
+
+The Saltmarsh house selects one of three cooked meshes by distance and field of view. The previous mesh
+stays visible during loading. The `water_house_lod` scenario compares the same view at
+full and reduced detail.
 
 The shoreline uses smaller groups of triangles so the camera can skip hidden parts
 during depth and colour rendering. Each sun shadow map skips objects whose shadows

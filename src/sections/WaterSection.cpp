@@ -1120,6 +1120,7 @@ public:
         island::Waterfront town;
         town.district();
         m_manager->update();
+        m_saltmarshBase = town.saltmarshBase;
         m_saltmarsh = m_scans->addModel(std::move(houseModel), glm::translate(glm::mat4(1), town.saltmarshBase), false);
         m_houseReady = false;
         m_housePass = HousePass::Full;
@@ -1913,6 +1914,25 @@ public:
         applyHousePass();
     }
 
+    // With older engine pins keep the original full mesh.
+    template <class Model>
+    void updateHouseDetail(Model& house) {
+        if constexpr (requires { house.requestLod(0u); }) {
+            if (!m_houseReady || house.reloading()) return;
+            // Zooming in should recover the veranda. A dead band on each boundary
+            // prevents waves from repeatedly triggering a reload.
+            const auto centre = m_saltmarshBase + 0.5f * (house.boundsMin() + house.boundsMax());
+            const float span = glm::distance(camera.eye(), centre) * std::tan(0.5f * camera.fovY);
+            const float middle = house.lod() == 0 ? 34.f : 29.f;
+            const float far = house.lod() < 2 ? 71.f : 61.f;
+            const int level = m_houseLod >= 0 ? m_houseLod : span < middle ? 0 : span < far ? 1 : 2;
+            // On failure keep the current mesh until the next boundary crossing.
+            if (level == m_requestedHouseLod) return;
+            m_requestedHouseLod = level;
+            house.requestLod(std::uint32_t(level));
+        }
+    }
+
     // Isolate draw cost without changing asset residency, collisions or the surrounding lot.
     void applyHousePass() {
         m_scans->setCastsShadows(m_saltmarsh, m_housePass == HousePass::Full);
@@ -1921,6 +1941,7 @@ public:
 
     void update(Context& c, double frameDt) override {
         updateAssets();
+        updateHouseDetail(*m_scans->model(m_saltmarsh));
         m_stats = c.renderer.stats();
         if (m_helm) {
             const auto& input = c.app.input();
@@ -2320,6 +2341,9 @@ public:
         if (name == "inlet_depth") return -strandHeight({122, -109});
         if (name == "shore_lamps") return double(m_sconceCount + m_jettyLights);
         if (name == "cruise_shadow_distance") return settings.shadowDistance;
+        if (name == "house_lod") return m_houseReady ? int(m_scans->model(m_saltmarsh)->lod()) : -1;
+        if (name == "house_triangles") return m_scans->model(m_saltmarsh)->triangles();
+        if (name == "house_pending") return double(m_scans->model(m_saltmarsh)->reloading());
         if (name == "saltmarsh_visible") return double(m_houseReady && m_housePass != HousePass::Hidden);
         if (name == "saltmarsh") {
             const auto& house = m_scans->model(m_saltmarsh);
@@ -2401,6 +2425,17 @@ public:
                 m_treePass = TreePass::Hidden;
             else if (value == "reduced")
                 m_treePass = TreePass::Reduced;
+            else
+                return false;
+        } else if (name == "house_lod") {
+            if (value == "auto")
+                m_houseLod = -1;
+            else if (value == "full")
+                m_houseLod = 0;
+            else if (value == "middle")
+                m_houseLod = 1;
+            else if (value == "far")
+                m_houseLod = 2;
             else
                 return false;
         } else if (name == "saltmarsh_render") {
@@ -4307,7 +4342,14 @@ private:
         waterfront(true);
         setView(View::Yacht);
         setTimeOfDay(0);
-        if (drive) launch({44, -371}, -99.f);
+        if (drive) {
+            // Light the anchorage from across the bay. Like Storm this route
+            // starts at manual angles until the player changes the clock.
+            m_minute = -1;
+            m_azimuth = 115.f;
+            m_elevation = 12.5f;
+            launch({44, -371}, -99.f);
+        }
         cameraCut = true;
     }
 
@@ -4332,7 +4374,12 @@ private:
         m_helm = true;
         m_throttle = m_rudder = 0.f;
         chaseView();
-        if (cruise == 4) {
+        if (cruise == 2 || cruise == 3) {
+            // Frame the sky above the boat at rest. The usual chase view returns under way.
+            camera.pitch = glm::radians(cruise == 2 ? 2.f : 4.f);
+            m_lastView = camera;
+            m_freeLook = 1.6f;
+        } else if (cruise == 4) {
             // Start looking across the deck. Chase takes over once the boat moves.
             camera.pitch = glm::radians(7.f);
             camera.yaw = glm::radians(-177.f);
@@ -4558,6 +4605,11 @@ private:
         Daylight day = daylightFor(night ? skyDirection(-18.0f, m_azimuth) : towardSun);
         Environment& e = day.environment;
         if (night) {
+            // The moon uses the sun's light slot. The daytime air-mass model would
+            // turn that light red at grazing angles, even with no sunset left.
+            e.atmosphere = 0.f;
+            e.skyHorizon = {0.016f, 0.027f, 0.052f};
+            e.fogColor = e.skyHorizon;
             day.sunColor = glm::vec3(0.075f, 0.095f, 0.14f);
             e.sunDisc = glm::vec3(1.5f, 1.65f, 1.9f);
             e.sunAngularRadius = glm::radians(0.8f);
@@ -4655,6 +4707,10 @@ private:
             e.fogSunScatter = 0.42f;
             e.exposure = 1.25f;
         }
+        if (night) {
+            // At a high viewpoint the last water pixels also see below the sky dome.
+            e.skyGround = glm::mix(e.fogColor, e.groundAmbient, 0.5f);
+        }
         const float grade = night ? 0.f : coastalGrade();
         if (grade > 0.f) {
             e.saturation = 1.f - 0.135f * grade;
@@ -4667,6 +4723,19 @@ private:
             e.fogDensity = glm::mix(e.fogDensity, 0.00155f, grade);
         }
         return day;
+    }
+
+    // The pinned Quench release still draws the original plain disc.
+    template <class Env>
+    void nightSky(Env& sky) const {
+        if constexpr (requires {
+                          sky.moonDisc;
+                          sky.starIntensity;
+                      }) {
+            sky.moonDisc = m_night;
+            const float dusk = m_minute >= 0 ? glm::smoothstep(3.f, 9.f, -m_elevation) : 0.f;
+            sky.starIntensity = (tempest() ? 0.14f : 1.f) * (m_night ? 1.f : dusk);
+        }
     }
 
     void applySun() {
@@ -4682,6 +4751,7 @@ private:
             const auto moon = palette(true, towardSun).environment;
             const auto blend = [&](auto member) { e.*member = glm::mix(e.*member, moon.*member, t); };
             blend(&Environment::skyHorizon);
+            blend(&Environment::skyGround);
             blend(&Environment::skyZenith);
             blend(&Environment::fogColor);
             blend(&Environment::fogDensity);
@@ -4693,13 +4763,27 @@ private:
             blend(&Environment::exposure);
             blend(&Environment::whiteBalance);
             blend(&Environment::atmosphere);
-            e.sunGlow *= 1.f - t;
         } else if (m_minute >= 0 && m_night) {
             const float rise = glm::smoothstep(8.f + 18.f * 9.f / 68.f, 13.f, m_elevation);
             day.sunColor *= rise;
             e.sunGlow *= rise;
             e.sunDisc *= rise;
         }
+        // A low sun colours the marine haze and the light reflected in the wave slopes.
+        // Leave the zenith cool and let the existing sunset fade take over at night.
+        if (!m_night && marineSky()) {
+            const float rose =
+                glm::smoothstep(-6.f, -1.f, m_elevation) * (1.f - glm::smoothstep(0.f, 4.f, m_elevation));
+            // Keep the opposite sky cooler. The directional glow supplies the warm
+            // strip on waves whose normals reflect the sunset into the camera.
+            const float horizon = e.skyHorizon.r;
+            e.skyHorizon = glm::mix(e.skyHorizon, glm::vec3(0.52f, 0.26f, 0.32f) * horizon, rose);
+            e.skyZenith = glm::mix(e.skyZenith, glm::vec3(0.032f, 0.047f, 0.106f), 0.8f * rose);
+            e.sunGlow = glm::mix(e.sunGlow, glm::vec3(1.f, 0.32f, 0.26f) * (e.sunGlow.r + 1.65f * horizon), rose);
+            e.fogColor = glm::mix(e.fogColor, e.skyHorizon * 0.8f, 0.75f * rose);
+            e.atmosphere *= 1.f - 0.85f * rose;
+        }
+        nightSky(e);
         m_scene->setEnvironment(e);
         m_scene->setLight(m_sun, {.type = LightType::Directional,
                                   .color = day.sunColor,
@@ -5805,6 +5889,9 @@ private:
     enum class HousePass { Full, NoCaster, Hidden };
     HousePass m_housePass = HousePass::Full;
     bool m_houseReady = false;
+    glm::vec3 m_saltmarshBase{};
+    int m_houseLod = -1; // automatic, or a fixed level for a capture
+    int m_requestedHouseLod = -1;
     std::vector<assets::AssetRef<TextureAsset>> m_maps;
     std::array<assets::AssetRef<TextureAsset>, 3> m_poleMaps, m_plasterMaps, m_pavingMaps, m_rockMaps;
     struct TreeParts {

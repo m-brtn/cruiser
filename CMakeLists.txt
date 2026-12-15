@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG f3209e494d5dca3f0ec6fc0b9d97b9cd012a0266)
+    GIT_TAG ee59b766bf8b0da173823b6d54c5f9e51c89581f)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -105,7 +105,12 @@ quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
 
 if(NOT CMAKE_CROSSCOMPILING)
     enable_testing()
-    foreach(view water water_outboard water_drives water_trees water_distance water_saltmarsh water_simulation_lod water_render_scale water_shadow_range)
+    file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/SceneAssets.h" house_lod_api REGEX "bool requestLod")
+    set(house_tests water_saltmarsh)
+    if(house_lod_api)
+        list(APPEND house_tests water_house_lod)
+    endif()
+    foreach(view water water_outboard water_drives water_trees water_distance ${house_tests} water_simulation_lod water_render_scale water_shadow_range)
         add_test(NAME ${view} COMMAND cruiser --frame-size 960x540 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})
