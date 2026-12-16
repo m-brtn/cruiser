@@ -79,7 +79,8 @@ class CruiserMenu {
         V origin;
         int rows;
         float height;
-        Layout(const App& app, bool graphics) : rows(graphics ? rangeRow + 1 : 6), height(66.f + 44.f * rows) {
+        Layout(const App& app, bool graphics, bool strategy)
+            : rows(graphics ? rangeRow + 1 : 7), height(66.f + 44.f * rows + (strategy && !graphics ? 60.f : 0.f)) {
             auto a = app.safeArea();
             u = std::min({float(a.width) / 370.f, float(a.height) / (height + 12.f), 1.55f});
             origin = {float(a.x) + std::min(32.f * u, (float(a.width) - 350 * u) * 0.5f),
@@ -93,10 +94,13 @@ public:
     static constexpr int fastback = 8;
     static constexpr int routeCount = int(std::size(routes));
     bool open = false;
+    bool strategy = false;
+    V rowCenter(const App& app, int i) const { return Layout(app, graphics, strategy).row(i).center(); }
+    quench::ui::FontId hudFont() const { return font; }
     float renderScale() const { return scales[quality[Scale]]; }
     float shadowRange(float distance) const { return limitShadows ? std::min(distance, 120.f) : distance; }
     bool distanceEnabled() const { return distantScenery; }
-    enum Result { Stay, Resume, Next, Restart };
+    enum Result { Stay, Resume, Next, Restart, SwitchMode, ResetCamera };
     bool canTraceWater() const { return raySupported && hasWaterRays<Settings>; }
     bool startWithRayShadows() const { return raySupported && savedRayShadows; }
     void toggleRayShadows(const App& app, Settings& s) {
@@ -142,7 +146,7 @@ public:
     }
     Result input(const App& app, Settings& settings, bool back, int& minute, int& sky, int skyCount) {
         const auto& in = app.input();
-        const Layout l(app, graphics);
+        const Layout l(app, graphics, strategy);
         const int rows = l.rows;
         const int move = int(in.keyPressed(SDL_SCANCODE_DOWN)) - int(in.keyPressed(SDL_SCANCODE_UP));
         focus = (focus + rows + move) % rows;
@@ -205,7 +209,8 @@ public:
                 focus = 0;
                 return Stay;
             }
-            return focus == 4 ? Next : Restart;
+            if (focus == 4) return strategy ? ResetCamera : Next;
+            return focus == 5 ? Restart : SwitchMode;
         }
         if (in.keyPressed(SDL_SCANCODE_T) || (focus == rayRow && (activate || step))) {
             toggleRayShadows(app, settings);
@@ -233,7 +238,7 @@ public:
     void draw(const App& app, int cruise, float speed, int minute, std::string_view weather, bool rayActive,
               bool mirrorActive) const {
         using namespace quench::ui;
-        const Layout l(app, graphics);
+        const Layout l(app, graphics, strategy);
         auto canvas = Canvas::screen(app);
         const float u = l.u;
         const auto mint = rgb(0x88f4d8), white = rgb(0xf5fbff), muted = rgb(0xabc4cc), ink = rgb(0x092331);
@@ -269,7 +274,8 @@ public:
             label(55, 28, 19, white, "CRUISER");
             label(326, 28, 13, mint, "PAUSED", 1);
         }
-        constexpr const char* main[]{"Resume", "Graphics", "Time of day", "Weather", "Next cruise", "Restart cruise"};
+        const char* main[]{"Resume", "Graphics", "Time of day", "Weather", strategy ? "Reset camera" : "Next cruise",
+                           strategy ? "Restart strategy" : "Restart cruise", strategy ? "Free cruise" : "Strategy"};
         const char* names[]{"Preset",
                             "Render scale",
                             "Water",
@@ -333,12 +339,17 @@ public:
                 label(243, y, 14, mint, weather, 0.5f);
                 arrow(177, y, -1, muted);
             }
-            if (!graphics && i == 4) label(299, y, 13, muted, routes[(cruise + 1) % routeCount], 1);
+            if (!graphics && !strategy && i == 4) label(299, y, 13, muted, routes[(cruise + 1) % routeCount], 1);
             arrow(315, y, 1, primary ? ink : mint);
         }
         if (!graphics) {
-            label(26, 322, 11, muted, routes[cruise]);
-            label(324, 322, 11, muted,
+            if (strategy) {
+                label(175, 376, 12, muted, "Right-click water or map to move   /   X to stop", .5f);
+                label(175, 393, 12, muted, "Drag or WASD to pan   /   Scroll to zoom", .5f);
+                label(175, 410, 12, muted, "Middle or Alt + drag to orbit   /   Q E   /   Z C", .5f);
+            }
+            label(26, l.height - 8, 11, muted, strategy ? "Open Sea" : routes[cruise]);
+            label(324, l.height - 8, 11, muted,
                   cruise == fastback ? std::format("{:.0f} km/h", speed * 3.6f)
                                      : std::to_string(int(std::round(std::abs(speed) * 1.944f))) + " kn",
                   1);

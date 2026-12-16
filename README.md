@@ -3,6 +3,43 @@
 A coastal boating game built on [Quench](https://github.com/m-brtn/Quench). The island town,
 its vegetation, the offshore fleet, the boats and the game's shader sources live here.
 
+## Open Sea strategy
+
+Run `./build/release/cruiser --strategy` or choose **Strategy** from the cruise pause menu.
+The usual launch still starts at the helm. Press **2** for Strategy and **1** to return to the
+cruise. The Strategy menu also has **Free cruise**. Switching keeps each scene's state in memory.
+
+The sport cruiser is already selected. Right-click the sea to send it to a point on the 1.2 km square
+chart. It turns, accelerates and brakes on approach. A new order replaces the destination.
+A coral marker shows the destination on the water and on the mini-map. The autopilot uses the
+same throttle, steering, buoyancy and drag as Free cruise. The wheel needs forward or reverse
+motion to turn the hull. The pilot can reverse to a nearby point astern or back up for room
+to approach a close target off the beam. Allow room for the turn and for braking.
+
+Press **Esc** for **Graphics**, **Time of day** and **Weather**. Both modes use the same graphics
+preferences. Each scene keeps its own time and weather. **H** shows the advanced panels for wind,
+swell, water colour and sun direction. Press **H** again to return to the chart controls.
+
+| Input | Action |
+| --- | --- |
+| Right-click on water or tap the touchscreen | Set the destination |
+| Left-click on water | Leave the current order unchanged |
+| X or Stop | Cancel the order and brake |
+| WASD, arrows, left drag or finger drag | Pan and release follow mode |
+| Wheel, + / -, pinch or zoom buttons | Zoom between 24 and 520 m from the camera target |
+| Middle drag or Alt (Option) + left drag | Rotate horizontally and tilt vertically |
+| Q / E | Rotate the view |
+| Z / C | Lower the camera angle / look more directly down |
+| Click compass / R | Face north / restore camera and follow the boat |
+| F or click the boat card | Follow the boat |
+| Click Following | Release the camera |
+| Left / right click on the mini-map | Move the camera / send the boat |
+| Space | Pause movement while keeping navigation and orders available |
+| Esc or P | Open or close the pause menu |
+
+Manual tilt holds through zoom changes until R resets the view. The mini-map stays north-up. The scale above it measures distances at the centre of the main view.
+Run `ctest --preset release -R strategy --output-on-failure` for the navigation and scene checks.
+
 ## Play on macOS
 
 Install Xcode with the Metal toolchain, CMake 3.28 or newer, Ninja, Python 3 and Git LFS.

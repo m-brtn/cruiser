@@ -32,6 +32,7 @@
 #include "Pier.h"
 #include "QuayCafe.h"
 #include "Reef.h"
+#include "StrategyControls.h"
 #include "TwinDrive.h"
 #include "YachtRide.h"
 
@@ -1027,7 +1028,7 @@ Result<void> addBlocks(Scene& scene, const MeshData& source, MaterialDesc materi
 
 class WaterSection final : public Section {
 public:
-    WaterSection() {
+    explicit WaterSection(bool strategyMode = false) {
         settings.water = Water::Medium;
         settings.clouds = Clouds::Volumetric;
         settings.cloudResolution = 0.5f;
@@ -1042,11 +1043,13 @@ public:
         settings.shadowLod = settings.clusterCulling = settings.occlusionCulling = true;
 #endif
         setView(View::Lagoon);
+        if (strategyMode) m_strategy.emplace(camera, cameraCut);
     }
 
-    std::string_view id() const override { return "water"; }
-    std::string_view title() const override { return "Water"; }
+    std::string_view id() const override { return m_strategy ? "strategy" : "water"; }
+    std::string_view title() const override { return m_strategy ? "Strategy" : "Water"; }
     std::string_view about() const override {
+        if (m_strategy) return "Right-click the sea to set a course. Drag to pan, scroll to zoom.";
         return "A sea whose waves follow the wind: the colour of the water is its depth and what lies under it, the "
                "sky and the sun reflect in it, foam marks where crests break. The boat and the buoys ride the same "
                "waves, asked on the CPU; the waves fade over the shallows and wash up the beach. Under way the boat "
@@ -1054,11 +1057,47 @@ public:
                "glow in it.";
     }
 
+    static MaterialId lantern(Scene& s) {
+        return s.addMaterial(
+            {.baseColor = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f), .emissive = kWarmLight * 9.0f, .name = "lantern"});
+    }
+
+    auto makeLamp(Scene& s, MeshId bulb) {
+        return [this, &s, bulb](LightDesc desc, MaterialId glow, float radius, bool onBoat, bool cruiserOnly = false) {
+            desc.castsShadows = false;
+            LightDesc off = desc;
+            off.intensity = 0.0f;
+            InstanceId visibleBulb{};
+            if (radius > 0.f)
+                visibleBulb = s.addInstance({.mesh = bulb,
+                                             .material = glow,
+                                             .transform = placed(desc.position, glm::vec3(radius)),
+                                             .visible = false,
+                                             .castsShadows = false});
+            m_lamps.push_back({.light = s.addLight(off),
+                               .bulb = visibleBulb,
+                               .desc = desc,
+                               .radius = radius,
+                               .onBoat = onBoat,
+                               .cruiserOnly = cruiserOnly});
+        };
+    }
+
     Result<void> init(Context& c) override {
         if (c.app.mobile()) {
             settings.water = Water::Low;
             m_clouds = false;
         }
+        if (!c.cruiserMenu) {
+            c.cruiserMenu = std::make_shared<CruiserMenu>();
+            c.cruiserMenu->init(c.app);
+        }
+        m_menu = c.cruiserMenu;
+        m_jobs = &c.app.jobs();
+        m_scene.emplace(c.app.device());
+        Scene& s = *m_scene;
+        if (m_strategy) return initOpenSea(c, s);
+
         auto& input = c.app.input();
         using app::Binding;
         m_ahead = action(input, "boat_ahead", {*Binding::key("W")});
@@ -1068,10 +1107,7 @@ public:
         m_relaunch = action(input, "boat_reset", {*Binding::key("R")});
         m_chase = action(input, "boat_chase", {*Binding::key("C")});
         m_nextCruise = action(input, "boat_cruise", {*Binding::key("F")});
-        m_menu.init(c.app);
-        m_jobs = &c.app.jobs();
-        m_scene.emplace(c.app.device());
-        Scene& s = *m_scene;
+
         auto loading = c.app.assets().settings();
         const auto frameBudget = loading.uploadBytesPerFrame;
         // Start decoding while the CPU builds the town. The house references 70 maps.
@@ -1393,6 +1429,142 @@ public:
             m_bowParts[k] = s.addInstance({.mesh = *mesh, .material = material});
             if (k == 5) m_bowParts[6] = s.addInstance({.mesh = *mesh, .material = material});
         }
+        TextureId skyline{};
+        if (c.sand) {
+            auto map = coastReflection(s, town);
+            if (!map) return Error{map.error()};
+            skyline = *map;
+        }
+        if (auto r = buildCruiser(c, s, *enamel, *vinyl, *bulb, skyline); !r) return r;
+        const auto marker = s.addMaterial({.surface = c.sand,
+                                           .roughness = 0.52f,
+                                           .params = {glm::vec4(0), glm::vec4(2, 0, 0, 0)},
+                                           .name = "weathered buoy"});
+        for (const glm::vec2 p : {glm::vec2(-34.0f, -205.0f), glm::vec2(58.0f, -262.0f), glm::vec2(-95.0f, -318.0f)})
+            m_buoys.push_back(
+                {.instance = s.addInstance({.mesh = *buoy, .material = marker, .custom = glm::vec4(p.x, 0, 0, 0)}),
+                 .position = p,
+                 .yaw = p.x * 0.1f,
+                 .halfLength = 0.5f,
+                 .halfWidth = 0.5f,
+                 .ride = 0.0f});
+
+        if (auto r = buildFleet(s, c.sand, skyline); !r) return r;
+        // Shore fixtures and the lights of the selected player boat.
+        const auto warmGlow = lantern(s);
+        const auto lamp = makeLamp(s, *bulb);
+        for (const auto& site : town.shops) {
+            const glm::mat3 rot(glm::rotate(glm::mat4(1), site.yaw, island::up));
+            for (float side : {-1.f, 1.f})
+                lamp({.type = LightType::Spot,
+                      .color = kWarmLight,
+                      .intensity = 1.28f,
+                      .position = site.front + rot * island::QuayCafe::socket(side),
+                      .direction = rot * glm::normalize(glm::vec3(0, -1, -0.23f)),
+                      .range = 3.36f,
+                      .innerAngle = 0.45f,
+                      .outerAngle = 1.11f},
+                     warmGlow, 0.046f, false);
+        }
+        for (const auto& [pos, emissiveGlass] : town.sconces) {
+            const bool pier = pos.y < 1.7f;
+            const float bulbRadius = pier ? 0.072f : 0.084f;
+            lamp({.type = LightType::Point,
+                  .color = {1.f, 0.55f, 0.245f},
+                  .intensity = pier ? 1.38f : 4.7f,
+                  .position = pos,
+                  .range = pier ? 5.3f : 7.3f},
+                 warmGlow, emissiveGlass ? 0.f : bulbRadius, false);
+        }
+        lamp({.type = LightType::Point,
+              .color = kWarmLight,
+              .intensity = 5.1f,
+              .position = m_houseBase + KeeperHouse::lamp,
+              .range = 7.1f},
+             warmGlow, 0.084f, false);
+        m_beacon = s.addLight({.type = LightType::Spot, .intensity = 0.f});
+        lamp({.type = LightType::Point,
+              .color = kWarmLight,
+              .intensity = 4.8f,
+              .position = m_lightBase + LightStation::up * LightStation::focus,
+              .range = 6.f},
+             warmGlow, 0.12f, false);
+        lamp({.type = LightType::Point,
+              .color = kWarmLight,
+              .intensity = 6.f,
+              .position = m_lightBase + glm::vec3(-0.76f, 3.55f, -3.6f),
+              .range = 7.f},
+             warmGlow, 0.093f, false);
+        for (const glm::vec3& pos : jettyLamps)
+            lamp({.type = LightType::Spot,
+                  .color = kWarmLight,
+                  .intensity = 2.4f,
+                  .position = pos,
+                  .direction = glm::normalize(glm::vec3(0, -0.85f, 1)),
+                  .range = 4.1f,
+                  .innerAngle = 0.47f,
+                  .outerAngle = 0.98f},
+                 warmGlow, 0.086f, false);
+        for (const glm::vec3& socket : wharfModel.lanterns) {
+            // Aim across the boards. Keep the pile directly below outside the cone.
+            lamp({.type = LightType::Spot,
+                  .color = kWarmLight,
+                  .intensity = 2.8f,
+                  .position = kPierFoot + socket,
+                  .direction = glm::normalize(glm::vec3(-socket.x, -0.75f, 0.f)),
+                  .range = 5.2f,
+                  .innerAngle = 0.48f,
+                  .outerAngle = 0.99f},
+                 warmGlow, 0.086f, false);
+        }
+        lamp({.type = LightType::Point,
+              .color = kWarmLight,
+              .intensity = 0.55f,
+              .position = Bowrider::archLamp,
+              .range = 10.0f},
+             {}, 0.f, true);
+        lamp({.type = LightType::Spot,
+              .color = glm::vec3(1.0f, 0.95f, 0.85f),
+              .intensity = 220.0f,
+              .position = Bowrider::bowLamp - Bowrider::aft * 0.02f,
+              .direction = glm::normalize(glm::vec3(0.0f, -0.33f, -1.0f)),
+              .range = 45.0f,
+              .innerAngle = 0.3f,
+              .outerAngle = 0.5f},
+             {}, 0.f, true);
+        // A short wash behind the bowrider, just below the transom waterline.
+        lamp({.type = LightType::Spot,
+              .color = kPaleLight,
+              .intensity = 2.1f,
+              .position = Bowrider::sternLamp + Bowrider::aft * 0.027f,
+              .direction = glm::normalize(glm::vec3(0.0f, -0.28f, 1.0f)),
+              .range = 3.2f,
+              .innerAngle = 0.44f,
+              .outerAngle = 1.02f},
+             {}, 0.f, true);
+
+        for (float side : {-1.f, 1.f})
+            lamp({.type = LightType::Point,
+                  .color = Bowrider::lensColor(side),
+                  .intensity = 0.026f,
+                  .position = Bowrider::sidelight(side) + glm::vec3(side * 0.053f, 0, -0.055f),
+                  .range = 0.56f},
+                 {}, 0.f, true);
+        m_manager->update();
+        groupPalms();
+        m_sun = s.addLight({.type = LightType::Directional});
+        applySea();
+        applySun();
+        m_weather.setTime(kWeatherStart);
+        s.setWeather(m_weather);
+        floatThings();
+        updateBeacon();
+        updateAssets();
+        m_manager->setUploadBudget(frameBudget);
+        return {};
+    }
+
+    Result<void> buildCruiser(Context& c, Scene& s, TextureId enamel, TextureId vinyl, MeshId bulb, TextureId skyline) {
         const Cruiser cruiser;
         const auto addPart = [&](const MeshData& part, const MaterialDesc& desc) -> Result<void> {
             const auto mesh = addMesh(s, part);
@@ -1404,7 +1576,7 @@ public:
                                              .roughness = 0.17f,
                                              .metallic = 0.32f,
                                              .doubleSided = true,
-                                             .textures = {*enamel},
+                                             .textures = {enamel},
                                              .params = {glm::vec4(0), glm::vec4(-2, 0, 0, 0)},
                                              .name = "marine enamel",
                                              .waterSlopes = true});
@@ -1423,12 +1595,6 @@ public:
                              {.roughness = 0.082f, .metallic = 0.54f, .doubleSided = true, .name = "smoked glass"});
             !r)
             return r;
-        TextureId skyline{};
-        if (c.sand) {
-            auto map = coastReflection(s, town);
-            if (!map) return Error{map.error()};
-            skyline = *map;
-        }
         if (auto r = addPart(cruiser.panes, {.surface = c.sand,
                                              .baseColor = {1, 1, 1, 0.645f},
                                              .roughness = 0.072f,
@@ -1448,12 +1614,12 @@ public:
             !r)
             return r;
         if (auto r =
-                addPart(cruiser.upholstery, {.roughness = 0.54f, .textures = {*vinyl}, .name = "marine upholstery"});
+                addPart(cruiser.upholstery, {.roughness = 0.54f, .textures = {vinyl}, .name = "marine upholstery"});
             !r)
             return r;
         if (auto r = addPart(cruiser.planks, {.surface = c.sand,
                                               .roughness = 0.38f,
-                                              .textures = {*enamel},
+                                              .textures = {enamel},
                                               .params = {glm::vec4(0), glm::vec4(-3, 0, 0, 0)},
                                               .name = "satin teak"});
             !r)
@@ -1556,135 +1722,12 @@ public:
                 s.addMaterial({.surface = c.propWash, .blend = BlendMode::AlphaBlend, .name = "propeller wash"});
             for (auto& jet : m_jets)
                 for (auto& p : jet.parcels)
-                    p.id = s.addInstance({.mesh = *bulb, .material = wash, .visible = false, .castsShadows = false});
+                    p.id = s.addInstance({.mesh = bulb, .material = wash, .visible = false, .castsShadows = false});
         }
-        const auto marker = s.addMaterial({.surface = c.sand,
-                                           .roughness = 0.52f,
-                                           .params = {glm::vec4(0), glm::vec4(2, 0, 0, 0)},
-                                           .name = "weathered buoy"});
-        for (const glm::vec2 p : {glm::vec2(-34.0f, -205.0f), glm::vec2(58.0f, -262.0f), glm::vec2(-95.0f, -318.0f)})
-            m_buoys.push_back(
-                {.instance = s.addInstance({.mesh = *buoy, .material = marker, .custom = glm::vec4(p.x, 0, 0, 0)}),
-                 .position = p,
-                 .yaw = p.x * 0.1f,
-                 .halfLength = 0.5f,
-                 .halfWidth = 0.5f,
-                 .ride = 0.0f});
-
-        if (auto r = buildFleet(s, c.sand, skyline); !r) return r;
-        // Shore fixtures and the lights of the selected player boat.
-        const MaterialId warmGlow = s.addMaterial(
-            {.baseColor = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f), .emissive = kWarmLight * 9.0f, .name = "lantern"});
+        const auto lamp = makeLamp(s, bulb);
+        const auto warmGlow = lantern(s);
         const MaterialId paleGlow = s.addMaterial(
             {.baseColor = glm::vec4(0.0f, 0.0f, 0.0f, 1.0f), .emissive = kPaleLight * 7.0f, .name = "water lamp"});
-        const auto lamp = [&](LightDesc desc, MaterialId glow, float radius, bool onBoat, bool cruiserOnly = false) {
-            desc.castsShadows = false;
-            LightDesc off = desc;
-            off.intensity = 0.0f;
-            InstanceId visibleBulb{};
-            if (radius > 0.f)
-                visibleBulb = s.addInstance({.mesh = *bulb,
-                                             .material = glow,
-                                             .transform = placed(desc.position, glm::vec3(radius)),
-                                             .visible = false,
-                                             .castsShadows = false});
-            m_lamps.push_back({.light = s.addLight(off),
-                               .bulb = visibleBulb,
-                               .desc = desc,
-                               .radius = radius,
-                               .onBoat = onBoat,
-                               .cruiserOnly = cruiserOnly});
-        };
-        for (const auto& site : town.shops) {
-            const glm::mat3 rot(glm::rotate(glm::mat4(1), site.yaw, island::up));
-            for (float side : {-1.f, 1.f})
-                lamp({.type = LightType::Spot,
-                      .color = kWarmLight,
-                      .intensity = 1.28f,
-                      .position = site.front + rot * island::QuayCafe::socket(side),
-                      .direction = rot * glm::normalize(glm::vec3(0, -1, -0.23f)),
-                      .range = 3.36f,
-                      .innerAngle = 0.45f,
-                      .outerAngle = 1.11f},
-                     warmGlow, 0.046f, false);
-        }
-        for (const auto& [pos, emissiveGlass] : town.sconces) {
-            const bool pier = pos.y < 1.7f;
-            const float bulbRadius = pier ? 0.072f : 0.084f;
-            lamp({.type = LightType::Point,
-                  .color = {1.f, 0.55f, 0.245f},
-                  .intensity = pier ? 1.38f : 4.7f,
-                  .position = pos,
-                  .range = pier ? 5.3f : 7.3f},
-                 warmGlow, emissiveGlass ? 0.f : bulbRadius, false);
-        }
-        lamp({.type = LightType::Point,
-              .color = kWarmLight,
-              .intensity = 5.1f,
-              .position = m_houseBase + KeeperHouse::lamp,
-              .range = 7.1f},
-             warmGlow, 0.084f, false);
-        m_beacon = s.addLight({.type = LightType::Spot, .intensity = 0.f});
-        lamp({.type = LightType::Point,
-              .color = kWarmLight,
-              .intensity = 4.8f,
-              .position = m_lightBase + LightStation::up * LightStation::focus,
-              .range = 6.f},
-             warmGlow, 0.12f, false);
-        lamp({.type = LightType::Point,
-              .color = kWarmLight,
-              .intensity = 6.f,
-              .position = m_lightBase + glm::vec3(-0.76f, 3.55f, -3.6f),
-              .range = 7.f},
-             warmGlow, 0.093f, false);
-        for (const glm::vec3& pos : jettyLamps)
-            lamp({.type = LightType::Spot,
-                  .color = kWarmLight,
-                  .intensity = 2.4f,
-                  .position = pos,
-                  .direction = glm::normalize(glm::vec3(0, -0.85f, 1)),
-                  .range = 4.1f,
-                  .innerAngle = 0.47f,
-                  .outerAngle = 0.98f},
-                 warmGlow, 0.086f, false);
-        for (const glm::vec3& socket : wharfModel.lanterns) {
-            // Aim across the boards. Keep the pile directly below outside the cone.
-            lamp({.type = LightType::Spot,
-                  .color = kWarmLight,
-                  .intensity = 2.8f,
-                  .position = kPierFoot + socket,
-                  .direction = glm::normalize(glm::vec3(-socket.x, -0.75f, 0.f)),
-                  .range = 5.2f,
-                  .innerAngle = 0.48f,
-                  .outerAngle = 0.99f},
-                 warmGlow, 0.086f, false);
-        }
-        lamp({.type = LightType::Point,
-              .color = kWarmLight,
-              .intensity = 0.55f,
-              .position = Bowrider::archLamp,
-              .range = 10.0f},
-             {}, 0.f, true);
-        lamp({.type = LightType::Spot,
-              .color = glm::vec3(1.0f, 0.95f, 0.85f),
-              .intensity = 220.0f,
-              .position = Bowrider::bowLamp - Bowrider::aft * 0.02f,
-              .direction = glm::normalize(glm::vec3(0.0f, -0.33f, -1.0f)),
-              .range = 45.0f,
-              .innerAngle = 0.3f,
-              .outerAngle = 0.5f},
-             {}, 0.f, true);
-        // A short wash behind the bowrider, just below the transom waterline.
-        lamp({.type = LightType::Spot,
-              .color = kPaleLight,
-              .intensity = 2.1f,
-              .position = Bowrider::sternLamp + Bowrider::aft * 0.027f,
-              .direction = glm::normalize(glm::vec3(0.0f, -0.28f, 1.0f)),
-              .range = 3.2f,
-              .innerAngle = 0.44f,
-              .outerAngle = 1.02f},
-             {}, 0.f, true);
-
         lamp({.type = LightType::Point,
               .color = {0.91f, 0.97f, 1.0f},
               .intensity = 0.45f,
@@ -1692,12 +1735,6 @@ public:
               .range = 2.5f},
              paleGlow, 0.041f, true, true);
         for (float side : {-1.0f, 1.0f}) {
-            lamp({.type = LightType::Point,
-                  .color = Bowrider::lensColor(side),
-                  .intensity = 0.026f,
-                  .position = Bowrider::sidelight(side) + glm::vec3(side * 0.053f, 0, -0.055f),
-                  .range = 0.56f},
-                 {}, 0.f, true);
             const auto nav = side < 0 ? glm::vec3(1, 0.015f, 0.01f) : glm::vec3(0.01f, 1, 0.44f);
             const auto lens =
                 s.addMaterial({.baseColor = glm::vec4(nav, 1), .emissive = nav * 12.0f, .name = "sidelight"});
@@ -1809,25 +1846,88 @@ public:
         if (!mist) return Error{mist.error()};
         m_mist = *mist;
         s.setParticlesVisible(m_mist, false);
-        m_manager->update();
-        groupPalms();
+        return m_sternDrives.build(s, false);
+    }
+
+    static float openSeaFloor(glm::vec2 p) {
+        const auto q = glm::vec2(p.x + .4f * p.y, p.y - .4f * p.x) / 115.f;
+        return -3.2f - 11.f * glm::smoothstep(.24f, .76f, fbm(q + glm::vec2(4.3f, 3.6f), 4));
+    }
+
+    Result<void> initOpenSea(Context& c, Scene& s) {
+        m_strategy->setFont(m_menu->hudFont());
+        // A continuous submerged bed, with no island, static pier or moored boats.
+        MeshData bed;
+        constexpr int n = 320;
+        for (int j = 0; j <= n; ++j) {
+            for (int i = 0; i <= n; ++i) {
+                const float x = 8.f * (i - n / 2), z = 8.f * (j - n / 2);
+                bed.vertices.push_back({.position = {x, openSeaFloor({x, z}), z}});
+                if (i == n || j == n) continue;
+                const auto a = std::uint32_t(j * (n + 1) + i), b = a + n + 1;
+                bed.indices.insert(bed.indices.end(), {a, b, a + 1, b, b + 1, a + 1});
+            }
+        }
+        const auto bottom = addMesh(s, bed);
+        if (!bottom) return Error{bottom.error()};
+        m_bed.push_back(s.addInstance({.mesh = *bottom,
+                                      .material = s.addMaterial({.baseColor = {.65f, .57f, .39f, 1.f}}),
+                                      .castsShadows = false, .waterBed = true}));
+        const auto enamel = boatFinish(s, false), vinyl = boatFinish(s, true);
+        if (!enamel) return Error{enamel.error()};
+        if (!vinyl) return Error{vinyl.error()};
+        const auto bulb = addMesh(s, sphereMesh(1.0f, 10, 16));
+        if (!bulb) return Error{bulb.error()};
+        if (auto r = buildCruiser(c, s, *enamel, *vinyl, *bulb, {}); !r) return r;
         m_sun = s.addLight({.type = LightType::Directional});
-        applySea();
-        applySun();
-        m_weather.setTime(kWeatherStart);
-        s.setWeather(m_weather);
-        floatThings();
-        updateBeacon();
-        updateAssets();
-        m_manager->setUploadBudget(frameBudget);
+        m_boat.ride = .02f;
+        dayConditions(false);
+        restartStrategy();
         return {};
     }
 
-    // Positions in safe window points. Both thumbs can be held at the
-    // same time without their changing separation zooming the camera.
+    void restartStrategy() {
+        setSail(false);
+        m_strategy->resetView();
+        m_strategy->pilot.stop();
+        m_strategy->paused = m_freeze = false;
+        sectionTime = m_clock = 0;
+        m_weather.setTime(kWeatherStart);
+        m_propPhase = 0;
+        resetPropWash();
+        for (auto fan : m_fans) {
+            m_scene->restartParticles(fan.drops);
+            m_scene->restartParticles(fan.veil);
+        }
+        launch({0, 0}, -116);
+        m_throttle = m_rudder = 0;
+        m_follow = false;
+        applyConditions();
+        floatThings();
+        m_strategy->track({m_boat.position, -m_boat.yaw, m_boatSpeed});
+    }
+
+    bool ownsCameraControls() const override { return m_strategy.has_value(); }
+
+    void enter(Context&) override {
+        m_menu->strategy = m_strategy.has_value();
+        if (m_strategy || m_helm) {
+            applyDistantScenery();
+            settings.shadowDistance = m_menu->shadowRange(m_cruiseShadowDistance);
+            settings.sunShadows = m_menu->startWithRayShadows() ? SunShadows::RayTraced : SunShadows::ShadowMaps;
+        }
+    }
+
+    void leave(Context&) override {
+        m_menu->open = false;
+        if (m_strategy) m_strategy->cancelDrag();
+    }
+
     bool flying() const { return m_helm && m_cruiseIndex == 7; }
     bool usesArrowKeys() const override { return flying() || m_car; }
     bool freeCamera() const override { return (!flying() || !m_cockpit) && !m_hood; }
+    // Positions in safe window points. Both thumbs can be held at the
+    // same time without their changing separation zooming the camera.
     enum Pad { Left, Right, Ahead, Reverse, Chase, Pause, NoseUp, NoseDown, Flaps, ViewPad, Count };
     struct HelmPads {
         std::array<glm::vec2, Count> centres;
@@ -1848,8 +1948,9 @@ public:
         }
     };
     bool controlTouch(const app::App& app) const override {
+        if (m_strategy) return true;
         if (!m_helm) return false;
-        if (m_menu.open) return true;
+        if (m_menu->open) return true;
         const HelmPads pads(app.safeArea(), flying());
         if (pads.hit(app.input().mousePosition()) == Pause) return true;
         for (const auto& finger : app.input().fingers())
@@ -1857,14 +1958,18 @@ public:
         return false;
     }
     void playControls(Context& c) override {
-        if (!m_helm) return;
+        if (!m_helm && !m_strategy) return;
         const bool rayActive = c.renderer.effects().sunShadows == render::SunShadows::RayTraced;
-        if (m_menu.open) {
-            m_menu.draw(c.app, m_cruiseIndex,
+        if (m_menu->open) {
+            m_menu->draw(c.app, m_cruiseIndex,
                         m_car      ? m_car->read().speed
                         : flying() ? m_plane.speed
                                    : m_boatSpeed,
                         timeOfDay(), kSkies[std::size_t(m_sky)].name, rayActive, waterRaysActive(m_stats));
+            return;
+        }
+        if (m_strategy) {
+            if (!c.panelsVisible) m_strategy->draw(c, m_clock);
             return;
         }
         const HelmPads pads(c.app.safeArea(), flying());
@@ -1982,14 +2087,16 @@ public:
     }
 
     void update(Context& c, double frameDt) override {
-        updateAssets();
-        updateHouseDetail(*m_scans->model(m_saltmarsh));
+        if (!m_strategy) {
+            updateAssets();
+            updateHouseDetail(*m_scans->model(m_saltmarsh));
+        }
         m_stats = c.renderer.stats();
-        if (m_helm) {
+        if (m_helm || m_strategy) {
             const auto& input = c.app.input();
             const bool active = c.sceneInput && !m_freeze;
             m_pressedPads.fill(false);
-            if (active && c.app.mobile() && !input.uiCapturesMouse()) {
+            if (!m_strategy && active && c.app.mobile() && !input.uiCapturesMouse()) {
                 const HelmPads pads(c.app.safeArea(), flying());
                 for (const auto& finger : input.fingers()) {
                     const Pad pad = pads.hit(finger.position);
@@ -1999,14 +2106,16 @@ public:
                 }
             }
             const bool back = input.keyPressed(SDL_SCANCODE_ESCAPE) || input.keyPressed(SDL_SCANCODE_P);
-            const bool pauseClick = !input.mouseFromTouch() && !input.uiCapturesMouse() &&
-                                    input.mousePressed(app::MouseButton::Left) &&
-                                    HelmPads(c.app.safeArea(), flying()).hit(input.mousePosition()) == Pause;
-            if (m_menu.open) {
+            const bool pauseClick =
+                m_strategy ? !c.panelsVisible && m_strategy->menuPressed(c.app)
+                           : !input.mouseFromTouch() && !input.uiCapturesMouse() &&
+                                 input.mousePressed(app::MouseButton::Left) &&
+                                 HelmPads(c.app.safeArea(), flying()).hit(input.mousePosition()) == Pause;
+            if (m_menu->open) {
                 camera = m_pauseView;
                 int minute = timeOfDay(), sky = m_sky;
-                const bool distanceBefore = m_menu.distanceEnabled();
-                const auto action = m_menu.input(c.app, settings, back, minute, sky, int(kSkies.size()));
+                const bool distanceBefore = m_menu->distanceEnabled();
+                const auto action = m_menu->input(c.app, settings, back, minute, sky, int(kSkies.size()));
                 const bool changed = minute != timeOfDay() || sky != m_sky;
                 if (minute != timeOfDay()) setTimeOfDay(minute);
                 if (sky != m_sky) setSky(sky);
@@ -2015,88 +2124,54 @@ public:
                     // Preview the same graphics settings as at the helm without advancing the simulation.
                     const float scaleBefore = settings.renderScale;
                     const auto waterBefore = settings.water;
-                    if (!m_manualGraphics) m_menu.apply(settings);
-                    settings.shadowDistance = m_menu.shadowRange(m_cruiseShadowDistance);
-                    if (distanceBefore != m_menu.distanceEnabled()) applyDistantScenery();
-                    if (distanceBefore != m_menu.distanceEnabled() || treeStreamingBusy() ||
-                        scaleBefore != settings.renderScale) {
+                    if (!m_manualGraphics) m_menu->apply(settings);
+                    settings.shadowDistance = m_menu->shadowRange(m_cruiseShadowDistance);
+                    if (distanceBefore != m_menu->distanceEnabled()) applyDistantScenery();
+                    if (!m_strategy && (distanceBefore != m_menu->distanceEnabled() || treeStreamingBusy() ||
+                                        scaleBefore != settings.renderScale)) {
                         // The normal update is suspended while comparing the same paused view.
                         updateTreeDetail();
                         updatePalmWind(0.f);
                     }
                     if (changed || waterBefore != settings.water) {
                         applyConditions();
-                        updateHardwoodWind();
+                        if (!m_strategy) updateHardwoodWind();
                         m_scene->setWater(m_desc);
                         shadeBoats();
                         updateBeacon();
                     }
                     return;
                 }
-                m_menu.open = false;
+                m_menu->open = false;
                 m_pressedPads.fill(false);
+                if (action == CruiserMenu::SwitchMode) {
+                    c.playSection = m_strategy ? "water" : "strategy";
+                    sectionTime = m_clock;
+                    return;
+                }
+                if (m_strategy) {
+                    if (action == CruiserMenu::Restart) restartStrategy();
+                    if (action == CruiserMenu::ResetCamera) m_strategy->resetView();
+                    sectionTime = m_clock;
+                    m_strategy->track({m_boat.position, -m_boat.yaw, m_boatSpeed});
+                    return;
+                }
                 if (action != CruiserMenu::Resume)
                     takeHelm((m_cruiseIndex + int(action == CruiserMenu::Next)) % CruiserMenu::routeCount);
             } else if (active && (back || m_pressedPads[Pause] || pauseClick)) {
-                m_menu.show();
+                if (m_strategy) m_strategy->cancelDrag();
+                m_menu->show();
                 m_pauseView = camera;
                 sectionTime = m_clock;
                 return;
             }
-            if (active && input.keyPressed(SDL_SCANCODE_T)) m_menu.toggleRayShadows(c.app, settings);
-            // Use physical driving and flight keys regardless of keyboard layout or stale ImGui navigation focus.
-            const auto routeKey = [&](int code) {
-                return (flying() || m_car) && active && !ImGui::GetIO().WantTextInput && input.keyPressed(code);
-            };
-            if (active && (input.pressed(m_nextCruise) || routeKey(SDL_SCANCODE_F)))
-                takeHelm((m_cruiseIndex + 1) % CruiserMenu::routeCount);
-            else if (active && (input.pressed(m_relaunch) || routeKey(SDL_SCANCODE_R)))
-                takeHelm(m_cruiseIndex);
-            if (active && (input.pressed(m_chase) || routeKey(SDL_SCANCODE_C) || m_pressedPads[Chase])) {
-                if (m_car)
-                    driveView(false);
-                else if (flying())
-                    planeView(false);
-                else
-                    chaseView();
-            }
-            const auto held = [&](int code) { return active && !ImGui::GetIO().WantTextInput && input.keyDown(code); };
-            if (m_car) {
-                if (routeKey(SDL_SCANCODE_V)) driveView(!m_hood);
-                m_driveInput = {float(held(SDL_SCANCODE_W) || held(SDL_SCANCODE_UP) || m_pressedPads[Ahead]) -
-                                    float(held(SDL_SCANCODE_S) || held(SDL_SCANCODE_DOWN) || m_pressedPads[Reverse]),
-                                float(held(SDL_SCANCODE_D) || held(SDL_SCANCODE_RIGHT) || m_pressedPads[Right]) -
-                                    float(held(SDL_SCANCODE_A) || held(SDL_SCANCODE_LEFT) || m_pressedPads[Left]),
-                                held(SDL_SCANCODE_SPACE) || (m_pressedPads[Ahead] && m_pressedPads[Reverse])};
-            } else if (flying()) {
-                m_plane.input = {float(held(SDL_SCANCODE_W) || m_pressedPads[Ahead]) -
-                                     float(held(SDL_SCANCODE_S) || m_pressedPads[Reverse]),
-                                 float(held(SDL_SCANCODE_D) || held(SDL_SCANCODE_RIGHT) || m_pressedPads[Right]) -
-                                     float(held(SDL_SCANCODE_A) || held(SDL_SCANCODE_LEFT) || m_pressedPads[Left]),
-                                 float(held(SDL_SCANCODE_DOWN) || m_pressedPads[NoseUp]) -
-                                     float(held(SDL_SCANCODE_UP) || m_pressedPads[NoseDown]),
-                                 float(held(SDL_SCANCODE_E)) - float(held(SDL_SCANCODE_Q))};
-                if (routeKey(SDL_SCANCODE_SPACE) && !m_plane.grounded)
-                    m_plane.throttle = m_plane.throttle >= .99f ? 0.f : 1.f;
-                if (routeKey(SDL_SCANCODE_V) || m_pressedPads[ViewPad]) planeView(!m_cockpit);
-                if (routeKey(SDL_SCANCODE_X)) m_plane.flapStep = std::min(3, m_plane.flapStep + 1);
-                if (routeKey(SDL_SCANCODE_Z)) m_plane.flapStep = std::max(0, m_plane.flapStep - 1);
-                if (m_pressedPads[Flaps]) m_plane.flapStep = (m_plane.flapStep + 1) % 4;
-            } else {
-                const float thrust = m_pressedPads[Ahead] || m_pressedPads[Reverse]
-                                         ? float(m_pressedPads[Ahead]) - float(m_pressedPads[Reverse])
-                                     : active ? input.axis(m_astern, m_ahead)
-                                              : 0.f;
-                const float turn = m_pressedPads[Right] || m_pressedPads[Left]
-                                       ? float(m_pressedPads[Right]) - float(m_pressedPads[Left])
-                                   : active ? input.axis(m_port, m_starboard)
-                                            : 0.f;
-                const float dt = float(std::min(frameDt, 0.1));
-                m_throttle = glm::mix(m_throttle, std::max(-0.4f, thrust), 1.f - std::exp(-5.f * dt));
-                m_rudder = glm::mix(m_rudder, turn, 1.f - std::exp(-7.f * dt));
-            }
+            if (active && input.keyPressed(SDL_SCANCODE_T)) m_menu->toggleRayShadows(c.app, settings);
+            if (m_strategy)
+                m_strategy->handleInput(c, float(std::min(frameDt, .1)));
+            else
+                driveInput(c, frameDt, active);
         }
-        if (m_freeze) {
+        if (m_freeze || (m_strategy && m_strategy->paused)) {
             sectionTime = m_clock;
             ++m_stillFrames;
         } else {
@@ -2109,7 +2184,9 @@ public:
         floatThings();
         updateBeacon();
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
-        if (m_car)
+        if (m_strategy)
+            m_strategy->track({m_boat.position, -m_boat.yaw, m_boatSpeed});
+        else if (m_car)
             updateDrive(m_freeze ? 0.f : float(frameDt));
         else if (flying())
             updateFlight(m_freeze ? 0.f : float(std::min(frameDt, 0.1)));
@@ -2126,10 +2203,10 @@ public:
                              m_cruiser && glm::distance(camera.eye(), glm::vec3(m_boat.transform[3])) < 100.f, m_rudder,
                              m_propPhase);
         vesselSpray();
-        updateReefDetail();
+        if (!m_strategy) updateReefDetail();
 #if CRUISER_SIM_LOD
         // Follow camera is now at its final pose, including abrupt turns.
-        updateSimulationView(c);
+        if (!m_strategy) updateSimulationView(c);
         if (m_simulationLod) {
             for (Floater& buoy : m_buoys)
                 if (sampleMoored(buoy)) place(buoy);
@@ -2141,13 +2218,73 @@ public:
             m_scene->setParticlesVisible(m_mist, inAir);
             if (inAir && m_mistDt > 0) spindrift(m_mistDt);
         }
+        if (m_strategy) return;
         updateTreeDetail();
         updatePalmWind(m_freeze ? 0.f : float(std::min(frameDt, 0.1)));
     }
 
+    void setHelmInput(float thrust, float turn, float dt) {
+        m_throttle = glm::mix(m_throttle, std::max(-.4f, thrust), 1.f - std::exp(-5.f * dt));
+        m_rudder = glm::mix(m_rudder, turn, 1.f - std::exp(-(m_cruiser ? 10.f : 7.f) * dt));
+    }
+
+    void driveInput(Context& c, double frameDt, bool active) {
+        const auto& input = c.app.input();
+        // Use physical driving and flight keys regardless of keyboard layout or stale ImGui navigation focus.
+        const auto routeKey = [&](int code) {
+            return (flying() || m_car) && active && !ImGui::GetIO().WantTextInput && input.keyPressed(code);
+        };
+        if (active && (input.pressed(m_nextCruise) || routeKey(SDL_SCANCODE_F)))
+            takeHelm((m_cruiseIndex + 1) % CruiserMenu::routeCount);
+        else if (active && (input.pressed(m_relaunch) || routeKey(SDL_SCANCODE_R)))
+            takeHelm(m_cruiseIndex);
+        if (active && (input.pressed(m_chase) || routeKey(SDL_SCANCODE_C) || m_pressedPads[Chase])) {
+            if (m_car)
+                driveView(false);
+            else if (flying())
+                planeView(false);
+            else
+                chaseView();
+        }
+        const auto held = [&](int code) { return active && !ImGui::GetIO().WantTextInput && input.keyDown(code); };
+        if (m_car) {
+            if (routeKey(SDL_SCANCODE_V)) driveView(!m_hood);
+            m_driveInput = {float(held(SDL_SCANCODE_W) || held(SDL_SCANCODE_UP) || m_pressedPads[Ahead]) -
+                                float(held(SDL_SCANCODE_S) || held(SDL_SCANCODE_DOWN) || m_pressedPads[Reverse]),
+                            float(held(SDL_SCANCODE_D) || held(SDL_SCANCODE_RIGHT) || m_pressedPads[Right]) -
+                                float(held(SDL_SCANCODE_A) || held(SDL_SCANCODE_LEFT) || m_pressedPads[Left]),
+                            held(SDL_SCANCODE_SPACE) || (m_pressedPads[Ahead] && m_pressedPads[Reverse])};
+        } else if (flying()) {
+            m_plane.input = {float(held(SDL_SCANCODE_W) || m_pressedPads[Ahead]) -
+                                 float(held(SDL_SCANCODE_S) || m_pressedPads[Reverse]),
+                             float(held(SDL_SCANCODE_D) || held(SDL_SCANCODE_RIGHT) || m_pressedPads[Right]) -
+                                 float(held(SDL_SCANCODE_A) || held(SDL_SCANCODE_LEFT) || m_pressedPads[Left]),
+                             float(held(SDL_SCANCODE_DOWN) || m_pressedPads[NoseUp]) -
+                                 float(held(SDL_SCANCODE_UP) || m_pressedPads[NoseDown]),
+                             float(held(SDL_SCANCODE_E)) - float(held(SDL_SCANCODE_Q))};
+            if (routeKey(SDL_SCANCODE_SPACE) && !m_plane.grounded)
+                m_plane.throttle = m_plane.throttle >= .99f ? 0.f : 1.f;
+            if (routeKey(SDL_SCANCODE_V) || m_pressedPads[ViewPad]) planeView(!m_cockpit);
+            if (routeKey(SDL_SCANCODE_X)) m_plane.flapStep = std::min(3, m_plane.flapStep + 1);
+            if (routeKey(SDL_SCANCODE_Z)) m_plane.flapStep = std::max(0, m_plane.flapStep - 1);
+            if (m_pressedPads[Flaps]) m_plane.flapStep = (m_plane.flapStep + 1) % 4;
+        } else {
+            const float thrust = m_pressedPads[Ahead] || m_pressedPads[Reverse]
+                                     ? float(m_pressedPads[Ahead]) - float(m_pressedPads[Reverse])
+                                 : active ? input.axis(m_astern, m_ahead)
+                                          : 0.f;
+            const float turn = m_pressedPads[Right] || m_pressedPads[Left]
+                                   ? float(m_pressedPads[Right]) - float(m_pressedPads[Left])
+                               : active ? input.axis(m_port, m_starboard)
+                                        : 0.f;
+            const float dt = float(std::min(frameDt, 0.1));
+            setHelmInput(thrust, turn, dt);
+        }
+    }
+
     void applyConditions() {
         settings.clouds = m_clouds ? Clouds::Volumetric : Clouds::Off;
-        if (m_helm && !m_manualGraphics) m_menu.apply(settings);
+        if ((m_helm || m_strategy) && !m_manualGraphics) m_menu->apply(settings);
         settings.ambientOcclusion = (m_cruiser || coastalView()) && settings.water != Water::Low
                                         ? AmbientOcclusion::ScreenSpace
                                         : AmbientOcclusion::None;
@@ -2185,24 +2322,26 @@ public:
     void controls(Context& c) override {
         (void)c;
         ImGui::PushItemWidth(itemWidth());
-        if (ImGui::Button(m_helm ? "Release helm" : "Drive selected boat")) {
-            if (m_helm)
-                releaseHelm();
-            else
-                takeHelm(isYacht() ? 6 : m_cruiser ? 0 : 5);
+        if (!m_strategy) {
+            if (ImGui::Button(m_helm ? "Release helm" : "Drive selected boat")) {
+                if (m_helm)
+                    releaseHelm();
+                else
+                    takeHelm(isYacht() ? 6 : m_cruiser ? 0 : 5);
+            }
+            if (m_helm) ImGui::TextWrapped("W/S ahead or reverse, A/D steer, C chase view, R reset, F next cruise.");
+            if (ImGui::Button("Storm at sea")) storm(false);
+            ImGui::SameLine();
+            if (ImGui::Button("Storm cruise")) storm(true);
+            if (ImGui::Button("Island town")) waterfront();
+            ImGui::SameLine();
+            if (ImGui::Button("Day cruise")) dayCruise();
+            if (ImGui::Button("Morning cruise")) dayCruise(true);
+            if (ImGui::Button("Bowrider at pier")) waterfront(true);
+            ImGui::SameLine();
+            if (ImGui::Button("Yacht at night")) nightCruise(false);
+            ImGui::Separator();
         }
-        if (m_helm) ImGui::TextWrapped("W/S ahead or reverse, A/D steer, C chase view, R reset, F next cruise.");
-        if (ImGui::Button("Storm at sea")) storm(false);
-        ImGui::SameLine();
-        if (ImGui::Button("Storm cruise")) storm(true);
-        if (ImGui::Button("Island town")) waterfront();
-        ImGui::SameLine();
-        if (ImGui::Button("Day cruise")) dayCruise();
-        if (ImGui::Button("Morning cruise")) dayCruise(true);
-        if (ImGui::Button("Bowrider at pier")) waterfront(true);
-        ImGui::SameLine();
-        if (ImGui::Button("Yacht at night")) nightCruise(false);
-        ImGui::Separator();
         int minute = timeOfDay();
         const auto time = std::format("{:02}:{:02}", minute / 60, minute % 60);
         if (ImGui::SliderInt("Time of day", &minute, 0, 1439, time.c_str(), ImGuiSliderFlags_NoInput))
@@ -2213,7 +2352,7 @@ public:
             ImGui::EndCombo();
         }
 #if CRUISER_SIM_LOD
-        ImGui::Checkbox("Simulation LOD", &m_simulationLod);
+        if (!m_strategy) ImGui::Checkbox("Simulation LOD", &m_simulationLod);
         if (m_simulationLod)
             ImGui::TextWrapped("Skipped wind samples %d, moorings %d, spray probes %d", m_heldWind, m_heldFloaters,
                                m_skippedMist);
@@ -2240,10 +2379,12 @@ public:
         ImGui::SliderFloat("Coastal grade", &m_grade, 0.f, 1.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
         ImGui::Checkbox("Clouds", &m_clouds);
         ImGui::Separator();
-        int model = int(m_model);
-        if (ImGui::Combo("Boat model", &model, kModels.data(), int(kModels.size()))) selectBoat(Vessel(model));
-        int view = int(m_view);
-        if (ImGui::Combo("View", &view, kViewNames.data(), int(kViewNames.size()))) setView(View(view));
+        if (!m_strategy) {
+            int model = int(m_model);
+            if (ImGui::Combo("Boat model", &model, kModels.data(), int(kModels.size()))) selectBoat(Vessel(model));
+            int view = int(m_view);
+            if (ImGui::Combo("View", &view, kViewNames.data(), int(kViewNames.size()))) setView(View(view));
+        }
         if (ImGui::BeginCombo("Sea", m_sea < 0 ? "Custom" : kSeas[std::size_t(m_sea)].name)) {
             for (std::size_t i = 0; i < kSeas.size(); ++i)
                 if (ImGui::Selectable(kSeas[i].name, m_sea == int(i))) setSea(int(i));
@@ -2294,14 +2435,16 @@ public:
         }
         bool lamps = m_lampsOn;
         if (ImGui::Checkbox("Lamps", &lamps)) setLamps(lamps);
-        ImGui::Checkbox("Follow the boat", &m_follow);
-        ImGui::SameLine();
-        if (ImGui::Button("Stern view")) sternView();
-        bool sail = m_sail;
-        if (ImGui::Checkbox("Cast off", &sail)) setSail(sail); // the boat as a body in the water
-        if (m_sail && !m_helm) {
-            ImGui::SliderFloat("Throttle", &m_throttle, -0.4f, 1.0f, "%.2f");
-            ImGui::SliderFloat("Rudder", &m_rudder, -1.0f, 1.0f, "%.2f");
+        if (!m_strategy) {
+            ImGui::Checkbox("Follow the boat", &m_follow);
+            ImGui::SameLine();
+            if (ImGui::Button("Stern view")) sternView();
+            bool sail = m_sail;
+            if (ImGui::Checkbox("Cast off", &sail)) setSail(sail); // the boat as a body in the water
+            if (m_sail && !m_helm) {
+                ImGui::SliderFloat("Throttle", &m_throttle, -0.4f, 1.0f, "%.2f");
+                ImGui::SliderFloat("Rudder", &m_rudder, -1.0f, 1.0f, "%.2f");
+            }
         }
         ImGui::PopItemWidth();
     }
@@ -2326,7 +2469,20 @@ public:
 
     Scene& scene() override { return *m_scene; }
 
+    std::optional<glm::vec2> point(const Context& c, std::string_view name) const override {
+        if (!m_strategy) return std::nullopt;
+        if (name == "nav_restart") return m_menu->rowCenter(c.app, 5);
+        if (name == "nav_cruise") return m_menu->rowCenter(c.app, 6);
+        return m_strategy->point(c, name);
+    }
+
     std::optional<double> value(std::string_view name) const override {
+        if (m_strategy) {
+            if (name == "nav_menu") return m_menu->open;
+            if (name == "nav_paused") return m_menu->open || m_strategy->paused;
+            if (name.starts_with("nav_")) return m_strategy->value(name);
+            if (name.starts_with("house_") || name == "saltmarsh") return std::nullopt;
+        }
         if (name == "water") return double(int(m_stats.water));
         if (name == "water_compute") return m_stats.waterCompute ? 1.0 : 0.0;
         if (name == "water_modes") return double(m_stats.waterModes);
@@ -2542,6 +2698,99 @@ public:
         if (name == "manual_graphics" && flag) {
             // Let scripted graphics settings survive the next helm update.
             m_manualGraphics = *flag;
+        } else if (name == "sea") {
+            const auto it = std::ranges::find(kSeas, value, &SeaPreset::id);
+            if (it == kSeas.end()) return false;
+            setSea(int(it - kSeas.begin()));
+        } else if (name == "sky") {
+            const int sky = skyIndex(value);
+            if (sky == int(kSkies.size())) return false;
+            setSky(sky);
+        } else if (name == "look") {
+            const auto it = std::ranges::find(kLooks, value, &LookPreset::id);
+            if (it == kLooks.end()) return false;
+            m_look = int(it - kLooks.begin());
+            applySea();
+        } else if (name == "quality") {
+            if (value == "off")
+                settings.water = Water::Off;
+            else if (value == "low")
+                settings.water = Water::Low;
+            else if (value == "medium")
+                settings.water = Water::Medium;
+            else if (value == "high")
+                settings.water = Water::High;
+            else
+                return false;
+        } else if (name == "compute" && flag) {
+            settings.waterCompute = *flag;
+        } else if (name == "shores" && flag) {
+            setShores(*flag);
+        } else if (name == "water_rays" && flag) {
+            setWaterRays(settings, *flag);
+        } else if (name == "reflections" && flag) {
+            settings.waterReflections = *flag;
+        } else if (name == "caustics" && flag) {
+            settings.waterCaustics = *flag;
+        } else if (name == "clouds" && flag) {
+            m_clouds = *flag;
+        } else if (name == "freeze" && flag) {
+            m_freeze = *flag;
+            m_clock = sectionTime;
+        } else if (name == "clock" && number) {
+            resetWaveMotion();
+            m_clock = sectionTime = double(*number);
+            m_weather.setTime(kWeatherStart + m_clock);
+            for (auto& palm : m_palmWind) palm.first = true;
+            for (auto& grove : m_groves) grove.next = -1;
+#if CRUISER_VISIBILITY
+        } else if (name == "wall_culling" && flag) {
+            settings.occlusionCulling = *flag;
+        } else if (name == "cluster_culling" && flag) {
+            settings.clusterCulling = *flag;
+        } else if (name == "gpu_clusters" && flag) {
+            settings.gpuClusterCulling = *flag;
+        } else if (name == "sun_culling" && flag) {
+            settings.shadowCasterCulling = *flag;
+        } else if (name == "shadow_lod" && flag) {
+            settings.shadowLod = *flag;
+        } else if (name == "shadow_cache" && flag) {
+            settings.cacheStaticShadows = *flag;
+        } else if (name == "shared_wind" && flag) {
+            settings.surfaceVertexBudget = *flag ? 524288 : 0;
+#endif
+#if CRUISER_SIM_LOD
+        } else if (!m_strategy && name == "simulation_lod" && flag) {
+            m_simulationLod = *flag;
+#endif
+        } else if (name == "far_blur" && flag) {
+            settings.distanceDetail.blur = *flag;
+        } else if (name == "reduce_trees" && flag) {
+            m_reduceTrees = *flag;
+        } else if (name == "rest_palms" && flag) {
+            settings.distanceDetail.stopMotion = *flag;
+        } else if (name == "coastal_grade" && number && *number >= 0.f && *number <= 1.f) {
+            m_grade = *number;
+        } else if (name == "time_of_day" && number && *number >= 0 && *number <= 24) {
+            setTimeOfDay(int(std::round(*number * 60)) % 1440);
+        } else if (name == "sun_elevation" && number) {
+            setElevation(*number);
+        } else if (name == "sun_azimuth" && number) {
+            m_minute = -1;
+            m_azimuth = *number;
+        } else if (name == "night" && flag) {
+            m_minute = -1;
+            m_night = *flag;
+            setLamps(m_night || m_elevation < 9.f);
+        } else if (name == "lamps" && flag) {
+            setLamps(*flag);
+        } else if (name == "wakes" && flag) {
+            settings.waterWakes = *flag;
+        } else if (number && setSeaValue(name, *number)) {
+            m_sea = -1;
+            applySea();
+        } else if (m_strategy) {
+            return false;
         } else if (name == "tree_render") {
             if (value == "normal")
                 m_treePass = TreePass::Normal;
@@ -2614,92 +2863,6 @@ public:
             const auto it = std::ranges::find(kViewIds, value);
             if (it == kViewIds.end()) return false;
             setView(View(it - kViewIds.begin()));
-        } else if (name == "sea") {
-            const auto it = std::ranges::find(kSeas, value, &SeaPreset::id);
-            if (it == kSeas.end()) return false;
-            setSea(int(it - kSeas.begin()));
-        } else if (name == "sky") {
-            const int sky = skyIndex(value);
-            if (sky == int(kSkies.size())) return false;
-            setSky(sky);
-        } else if (name == "look") {
-            const auto it = std::ranges::find(kLooks, value, &LookPreset::id);
-            if (it == kLooks.end()) return false;
-            m_look = int(it - kLooks.begin());
-            applySea();
-        } else if (name == "quality") {
-            if (value == "off")
-                settings.water = Water::Off;
-            else if (value == "low")
-                settings.water = Water::Low;
-            else if (value == "medium")
-                settings.water = Water::Medium;
-            else if (value == "high")
-                settings.water = Water::High;
-            else
-                return false;
-        } else if (name == "compute" && flag) {
-            settings.waterCompute = *flag;
-        } else if (name == "shores" && flag) {
-            setShores(*flag);
-        } else if (name == "water_rays" && flag) {
-            setWaterRays(settings, *flag);
-        } else if (name == "reflections" && flag) {
-            settings.waterReflections = *flag;
-        } else if (name == "caustics" && flag) {
-            settings.waterCaustics = *flag;
-        } else if (name == "clouds" && flag) {
-            m_clouds = *flag;
-        } else if (name == "freeze" && flag) {
-            m_freeze = *flag;
-            m_clock = sectionTime;
-        } else if (name == "clock" && number) {
-            resetWaveMotion();
-            m_clock = sectionTime = double(*number);
-            m_weather.setTime(kWeatherStart + m_clock);
-            for (auto& palm : m_palmWind) palm.first = true;
-            for (auto& grove : m_groves) grove.next = -1;
-#if CRUISER_VISIBILITY
-        } else if (name == "wall_culling" && flag) {
-            settings.occlusionCulling = *flag;
-        } else if (name == "cluster_culling" && flag) {
-            settings.clusterCulling = *flag;
-        } else if (name == "gpu_clusters" && flag) {
-            settings.gpuClusterCulling = *flag;
-        } else if (name == "sun_culling" && flag) {
-            settings.shadowCasterCulling = *flag;
-        } else if (name == "shadow_lod" && flag) {
-            settings.shadowLod = *flag;
-        } else if (name == "shadow_cache" && flag) {
-            settings.cacheStaticShadows = *flag;
-        } else if (name == "shared_wind" && flag) {
-            settings.surfaceVertexBudget = *flag ? 524288 : 0;
-#endif
-#if CRUISER_SIM_LOD
-        } else if (name == "simulation_lod" && flag) {
-            m_simulationLod = *flag;
-#endif
-        } else if (name == "far_blur" && flag) {
-            settings.distanceDetail.blur = *flag;
-        } else if (name == "reduce_trees" && flag) {
-            m_reduceTrees = *flag;
-        } else if (name == "rest_palms" && flag) {
-            settings.distanceDetail.stopMotion = *flag;
-        } else if (name == "coastal_grade" && number && *number >= 0.f && *number <= 1.f) {
-            m_grade = *number;
-        } else if (name == "time_of_day" && number && *number >= 0 && *number <= 24) {
-            setTimeOfDay(int(std::round(*number * 60)) % 1440);
-        } else if (name == "sun_elevation" && number) {
-            setElevation(*number);
-        } else if (name == "sun_azimuth" && number) {
-            m_minute = -1;
-            m_azimuth = *number;
-        } else if (name == "night" && flag) {
-            m_minute = -1;
-            m_night = *flag;
-            setLamps(m_night || m_elevation < 9.f);
-        } else if (name == "lamps" && flag) {
-            setLamps(*flag);
         } else if (name == "follow" && flag) {
             m_follow = *flag;
         } else if (name == "boat_x" && number) {
@@ -2717,11 +2880,6 @@ public:
             m_throttle = std::clamp(*number, -0.4f, 1.0f);
         } else if (name == "rudder" && number) {
             m_rudder = std::clamp(*number, -1.0f, 1.0f);
-        } else if (name == "wakes" && flag) {
-            settings.waterWakes = *flag;
-        } else if (number && setSeaValue(name, *number)) {
-            m_sea = -1;
-            applySea();
         } else {
             return false;
         }
@@ -2908,7 +3066,6 @@ private:
                 anchor({-388, -1635}, 58);
             }
         }
-        if (auto r = m_sternDrives.build(scene, false); !r) return r;
         for (auto& a : m_fleet)
             if (a.type == HarbourBoat::Yacht)
                 if (auto r = a.shafts.build(scene, true); !r) return r;
@@ -3092,7 +3249,7 @@ private:
         float mass, thrust, turnRadius;
     };
     static constexpr Hull kLaunch{{1.0f, 0.45f, 2.9f}, 4160.f, 9000.f, 9.f};
-    static constexpr Hull kCruiser{{1.70f, 0.62f, 5.51f}, 19970.f, 91000.f, 24.f};
+    static constexpr Hull kCruiser{{1.70f, 0.62f, 5.51f}, 19970.f, 91000.f, 13.5f};
     static constexpr Hull kYacht{yacht::half, yacht::mass, 570000.f, 68.f};
     yacht::Ride m_yachtRide;
     Vessel m_model = Vessel::Bowrider;
@@ -4347,10 +4504,11 @@ private:
             m_scene->restartParticles(fan.veil);
         }
         resetPropWash();
-        m_scene->setVisible(m_boat.instance, next == Vessel::Bowrider);
+        if (m_boat.instance) m_scene->setVisible(m_boat.instance, next == Vessel::Bowrider);
         for (auto id : m_boat.fittings)
             if (id) m_scene->setVisible(id, next == Vessel::Bowrider);
-        for (auto id : m_bowParts) m_scene->setVisible(id, next == Vessel::Bowrider);
+        for (auto id : m_bowParts)
+            if (id) m_scene->setVisible(id, next == Vessel::Bowrider);
         for (auto part : m_cruiserParts) m_scene->setVisible(part, on);
         for (auto fan : m_fans) {
             m_scene->setParticlesVisible(fan.drops, on);
@@ -4742,7 +4900,7 @@ private:
         leaveDrive();
         if (flying()) leaveFlight();
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
-        m_menu.open = false;
+        m_menu->open = false;
         m_helm = false;
         m_throttle = m_rudder = 0.f;
     }
@@ -4763,11 +4921,11 @@ private:
     }
 
     void applyDistantScenery() {
-        settings.distanceDetail.blur = settings.distanceDetail.stopMotion = m_reduceTrees = m_menu.distanceEnabled();
+        settings.distanceDetail.blur = settings.distanceDetail.stopMotion = m_reduceTrees = m_menu->distanceEnabled();
     }
 
     void takeHelm(int cruise) {
-        if (!m_helm && m_menu.startWithRayShadows()) settings.sunShadows = render::SunShadows::RayTraced;
+        if (!m_helm && m_menu->startWithRayShadows()) settings.sunShadows = render::SunShadows::RayTraced;
         applyDistantScenery();
         leaveDrive();
         if (flying()) leaveFlight();
@@ -4789,7 +4947,7 @@ private:
             startFlight();
         }
         m_cruiseShadowDistance = settings.shadowDistance;
-        settings.shadowDistance = m_menu.shadowRange(m_cruiseShadowDistance);
+        settings.shadowDistance = m_menu->shadowRange(m_cruiseShadowDistance);
         m_helm = true;
         m_throttle = m_rudder = 0.f;
         if (m_car) {
@@ -4818,8 +4976,7 @@ private:
         }
     }
 
-    void dayCruise(bool morning = false, bool byTown = false, bool saltmarsh = false, Vessel vessel = Vessel::Cruiser) {
-        setSail(false);
+    void dayConditions(bool morning) {
         m_minute = -1;
         m_freeze = m_night = false;
         m_clouds = true;
@@ -4842,6 +4999,11 @@ private:
         if (settings.water == Water::Off) settings.water = Water::Medium;
         applySea();
         setSky(skyIndex(morning ? "mist" : "trades"));
+    }
+
+    void dayCruise(bool morning = false, bool byTown = false, bool saltmarsh = false, Vessel vessel = Vessel::Cruiser) {
+        setSail(false);
+        dayConditions(morning);
         setView(View::Lagoon);
         camera.distance = morning ? 25.f : 26.f;
         camera.pitch = glm::radians(morning ? 4.f : 12.f);
@@ -5283,7 +5445,7 @@ private:
         const glm::mat4 transform(glm::vec4(side, 0.0f), glm::vec4(up, 0.0f), glm::vec4(-ahead, 0.0f),
                                   glm::vec4(f.position.x, m_desc.level + f.height, f.position.y, 1.0f));
         f.transform = transform;
-        m_scene->setTransform(f.instance, transform);
+        if (f.instance) m_scene->setTransform(f.instance, transform);
         for (auto id : f.fittings)
             if (id) m_scene->setTransform(id, transform);
     }
@@ -5310,6 +5472,7 @@ private:
     }
 
     void updateBeacon() {
+        if (!m_beam) return;
         const float angle =
             float(std::fmod(sectionTime, LightStation::turn)) * (2 * LightStation::pi / LightStation::turn);
         m_beaconAxis = {std::cos(angle), 0, -std::sin(angle)};
@@ -5361,19 +5524,22 @@ private:
     }
     void setLamps(bool on) {
         m_lampsOn = on;
-        m_scene->setInstanceColor(m_house, glm::vec4(1), glm::vec4(m_houseBase, on ? 1.f : 0.f));
+        if (m_house)
+            m_scene->setInstanceColor(m_house, glm::vec4(1), glm::vec4(m_houseBase, on ? 1.f : 0.f));
         for (const auto id : m_district)
             m_scene->setInstanceColor(id, glm::vec4(1), glm::vec4(on ? 1.f : 0.f, 0, 0, 0));
         m_scene->setVisible(m_strips, on && m_cruiser);
-        for (auto lens : m_launchLights) m_scene->setVisible(lens, on && m_model == Vessel::Bowrider);
+        for (auto lens : m_launchLights)
+            if (lens) m_scene->setVisible(lens, on && m_model == Vessel::Bowrider);
         for (const Lamp& l : m_lamps) placeLamp(l);
     }
 
     // The share of the waves left at a place, as the renderer has it over the water's bed, and the water's height
     // there over its level.
     // What the island's bed leaves of each cascade's waves at a place: as the renderer draws them there.
+    float bottomAt(glm::vec2 p) const { return m_strategy ? openSeaFloor(p) : seaFloor(p); }
     water::BandShares shoalsAt(glm::vec2 p) const {
-        return m_shores ? m_waves.shoals(m_desc.level - seaFloor(p)) : m_waves.shoals(1e6f);
+        return m_shores ? m_waves.shoals(m_desc.level - bottomAt(p)) : m_waves.shoals(1e6f);
     }
     float waterAt(glm::vec2 p) const { return m_surface.height(p, shoalsAt(p)); }
 
@@ -5442,7 +5608,7 @@ private:
             if (height < high || height < 0.12f) continue;
             const float curvature =
                 2 * height - m_surface.height(p - along * 2.0f) - m_surface.height(p + along * 2.0f);
-            if (curvature < 0.18f || (m_shores && seaFloor(p) > -8)) continue;
+            if (curvature < 0.18f || (m_shores && bottomAt(p) > -8)) continue;
             // The broad crests persist through a lull. The amount stripped off them follows local wind.
             const glm::vec3 air = m_weather.windAt({p.x, m_desc.level + 2.f, p.y});
             const float speed = glm::dot(glm::vec2(air.x, air.z), along);
@@ -5471,7 +5637,7 @@ private:
         const auto& look = m_desc.look;
         const glm::vec3 tint = look.scattering / glm::max(look.scattering + look.absorption, glm::vec3(1e-5f));
         const float light = settings.water == Water::Off ? 0.f : 1.f;
-        m_scene->setInstanceColor(m_island, glm::vec4(1), glm::vec4(light, 0, 0, 0));
+        if (m_island) m_scene->setInstanceColor(m_island, glm::vec4(1), glm::vec4(light, 0, 0, 0));
         const auto bounce = [&](const Floater& f, float speed) {
             const float wet =
                 light *
@@ -5525,10 +5691,12 @@ private:
 
     void floatThings() {
         const float t = float(sectionTime);
-        const auto drift = m_poolAnchor + glm::vec3(0.29f * std::sin(0.38f * t), 0.013f * std::sin(2.78f * t),
-                                                    0.19f * std::sin(t * 0.57f));
-        m_scene->setTransform(m_poolRing, glm::rotate(placed(drift, glm::vec3(1), 0.22f + 0.37f * std::sin(0.32f * t)),
-                                                      0.036f * std::sin(2.14f * t), glm::vec3(1, 0, 0)));
+        if (m_poolRing) {
+            const auto drift = m_poolAnchor + glm::vec3(0.29f * std::sin(0.38f * t), 0.013f * std::sin(2.78f * t),
+                                                        0.19f * std::sin(t * 0.57f));
+            m_scene->setTransform(m_poolRing, glm::rotate(placed(drift, glm::vec3(1), 0.22f + 0.37f * std::sin(0.32f * t)),
+                                                          0.036f * std::sin(2.14f * t), glm::vec3(1, 0, 0)));
+        }
         m_surface.evaluate(m_waves, sectionTime);
         if (m_sail)
             sail();
@@ -5930,8 +6098,9 @@ private:
         if (!on && m_helm) releaseHelm();
         m_sail = on;
         if (on) {
-            if (!m_world) {
-                m_world = std::make_unique<PhysicsWorld>(m_jobs);
+            const bool createWorld = !m_world;
+            if (createWorld) m_world = std::make_unique<PhysicsWorld>(m_jobs);
+            if (createWorld && !m_strategy) {
                 // The pier, one block down into the bed: the boat does not pass through it.
                 const JPH::BodyCreationSettings pier(
                     new JPH::BoxShape(JPH::Vec3(Pier::halfWidth + 0.25f, 4.0f, Pier::length * 0.5f + 0.12f)),
@@ -6065,6 +6234,12 @@ private:
         const JPH::Vec3 starboard(-ahead.GetZ(), 0.0f, ahead.GetX());
         const JPH::Vec3 v = bodies.GetLinearVelocity(m_hull);
         const float along = v.Dot(ahead), across = v.Dot(starboard);
+        if (m_strategy) {
+            const strategy::Pose pose{
+                {float(at.GetX()), float(at.GetZ())}, std::atan2(ahead.GetX(), -ahead.GetZ()), along};
+            const auto command = m_strategy->pilot.steer(pose, -bodies.GetAngularVelocity(m_hull).GetY());
+            setHelmInput(command.throttle, command.rudder, kTick);
+        }
         // Along the keel only the forward component of thrust accelerates
         // the boat. Model the transverse component through the helm below.
         const bool outboard = m_model == Vessel::Bowrider;
@@ -6097,7 +6272,7 @@ private:
             // actual angular speed so the heel trails rudder input and decays
             // with headway. Roll about the horizontal bow, independent of trim.
             const float lateral = -along * spin.GetY();
-            const float bank = glm::clamp(lateral * 0.065f, -0.23f, 0.23f);
+            const float bank = glm::clamp(lateral * 0.055f, -0.20f, 0.20f);
             bodies.AddTorque(m_hull, ahead * (mass * roll * 24.f * bank));
             bodies.AddTorque(
                 m_hull,
@@ -6115,14 +6290,20 @@ private:
         }
         // The rudder turns the boat by the water that flows past it.
         const float helm = outboard ? std::sin(angle) / std::sin(kOutboardLock) : m_rudder;
-        const float turn = -helm * along / hullSpec().turnRadius;
-        spin.SetY(spin.GetY() + (turn - spin.GetY()) * (1.0f - std::exp(-2.5f * kTick)) * grip);
+        // Both cruiser drives share one throttle. Steering needs way through the water,
+        // reverses with sternway and cannot pivot the hull at rest.
+        float radius = hullSpec().turnRadius;
+        if (m_cruiser) radius = glm::mix(9.f, radius, glm::smoothstep(4.f, 8.f, std::abs(along)));
+        float turn = -helm * along / radius;
+        if (m_cruiser) turn = glm::clamp(turn, -.9f, .9f);
+        const float response = m_cruiser ? 4.2f : 2.5f;
+        spin.SetY(spin.GetY() + (turn - spin.GetY()) * (1.f - std::exp(-response * kTick)) * grip);
         bodies.SetAngularVelocity(m_hull, spin);
         // The bed under the bow, the middle and the stern holds the hull up and brakes it: the boat runs aground on
         // the beach instead of sailing through the island.
         for (const float station : {-0.8f, 0.0f, 0.8f}) {
             const JPH::RVec3 p = at + bow * (station * hullSpec().half.z);
-            const float bed = seaFloor({float(p.GetX()), float(p.GetZ())});
+            const float bed = bottomAt({float(p.GetX()), float(p.GetZ())});
             const float into = bed - (float(p.GetY()) - hullSpec().half.y);
             if (into <= 0.0f) continue;
             const float share = hullSpec().mass / 3.0f;
@@ -6149,7 +6330,7 @@ private:
         m_boat.height = origin.y - m_desc.level;
         m_boat.yaw = std::atan2(-bow.x, -bow.z);
         m_boat.tilt = glm::degrees(std::acos(std::clamp(up.y, -1.0f, 1.0f)));
-        m_scene->setTransform(m_boat.instance, m_boat.transform);
+        if (m_boat.instance) m_scene->setTransform(m_boat.instance, m_boat.transform);
         for (auto id : m_boat.fittings)
             if (id) m_scene->setTransform(id, m_boat.transform);
         const JPH::Vec3 v = bodies.GetLinearVelocity(m_hull);
@@ -6695,7 +6876,8 @@ private:
     bool m_night = false;
     bool m_lampsOn = false;
     std::array<bool, Count> m_pressedPads{};
-    CruiserMenu m_menu;
+    std::shared_ptr<CruiserMenu> m_menu;
+    std::optional<strategy::Controls> m_strategy;
     float m_cruiseShadowDistance = 220.f;
     OrbitCamera m_lastView, m_pauseView;
     float m_freeLook = 0, m_runView = 0, m_turnView = 0;
@@ -6750,5 +6932,7 @@ private:
 } // namespace
 
 std::unique_ptr<Section> makeWaterSection() { return std::make_unique<WaterSection>(); }
+
+std::unique_ptr<Section> makeStrategySection() { return std::make_unique<WaterSection>(true); }
 
 } // namespace demo

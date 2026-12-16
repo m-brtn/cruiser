@@ -161,8 +161,7 @@ Result<void> DemoGame::init(App& app) {
         Context{app, *m_renderer, checker, plants, sand, breaker, surface ? *surface : render::SurfaceId{}});
     m_emptyScene.emplace(app.device());
 
-    {
-        const SectionFactory make = makeWaterSection;
+    for (const SectionFactory make : {makeWaterSection, makeStrategySection}) {
         Slot slot{.make = make, .section = make()};
         slot.home = slot.section->camera;
         m_slots.push_back(std::move(slot));
@@ -196,6 +195,10 @@ Result<void> DemoGame::init(App& app) {
     m_touchScreen = directTouchDevice();
     applyStyle();
     select(start);
+    if (m_flags.section == "strategy") {
+        if (!currentReady()) return Error{m_slots[start].error};
+        m_showUi = false;
+    }
     if (m_flags.helm) {
         if (!currentReady() || !(m_flags.cruise.empty() ? current().set(*m_context, "helm", "1")
                                                         : current().set(*m_context, "cruise", m_flags.cruise)))
@@ -229,6 +232,11 @@ void DemoGame::fixedStep(App& app, double dt) {
 
 void DemoGame::update(App& app, double frameDt) {
     const app::Input& input = app.input();
+    if (!m_context->playSection.empty()) {
+        m_showUi = m_menuFocus = false;
+        if (auto index = find(m_context->playSection)) select(*index);
+        m_context->playSection.clear();
+    }
     // A touch screen attached later (scripted fingers on a Mac are not one: the layout must not move under them).
     if (!m_touchScreen && !input.fingers().empty() && input.fingers()[0].pressed && directTouchDevice()) {
         m_touchScreen = true;
@@ -257,7 +265,9 @@ void DemoGame::update(App& app, double frameDt) {
         noteSettings();
     }
     if (input.pressed(m_toggleGraphics)) openGraphics(true);
-    m_camera.update(app, current(), float(frameDt), !m_menuFocus, [this](glm::vec2 point) { click(point); });
+    m_context->panelsVisible = m_showUi && !m_windowsOff;
+    if (!current().ownsCameraControls())
+        m_camera.update(app, current(), float(frameDt), !m_menuFocus, [this](glm::vec2 point) { click(point); });
 
     updateMode(app, frameDt);
     if (currentReady()) {
@@ -347,10 +357,13 @@ bool DemoGame::prepare(Slot& slot) {
 void DemoGame::select(std::size_t index) {
     if (m_entered && index == m_current) return;
     const auto start = std::chrono::steady_clock::now();
+    const bool leavingStrategy = m_entered && current().id() == "strategy";
     if (m_entered && currentReady()) current().leave(*m_context);
     m_current = index;
     m_entered = true;
     if (prepare(m_slots[index])) current().enter(*m_context);
+    if (leavingStrategy && currentReady() && !m_showUi && current().id() == "water" && current().value("helm") == 0.0)
+        current().set(*m_context, "helm", "1");
     m_renderer->setSettings(rendererSettings(current().settings));
     m_cut = true; // another scene: no motion vectors from the previous one
     m_camera.reset();
@@ -1031,6 +1044,7 @@ namespace {
 
 constexpr const char* kHelp =
     "Cruiser options:\n"
+    "  --strategy              command a cruiser from above on the open sea\n"
     "  --saltmarsh             start at the helm by the Saltmarsh house\n"
     "  --ray-shadows           request ray-traced sun shadows on supported devices\n"
     "  --bowrider              start on the small outboard boat\n"
@@ -1079,6 +1093,9 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
         if (a == "--help") {
             std::fputs(kHelp, stdout);
         } else if (a == "--section" && name(i, flags.section)) {
+        } else if (a == "--strategy") {
+            flags.section = "strategy";
+            flags.noSettings = true;
         } else if (a == "--saltmarsh" || a == "--bowrider" || a == "--yacht" || a == "--cay172" || a == "--fastback") {
             flags.helm = true;
             flags.cruise = a.substr(2);

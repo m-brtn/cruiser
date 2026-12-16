@@ -65,6 +65,10 @@ struct Context {
     // The keyboard and the gamepad are the scene's this frame, not the windows' (Tab or the D-pad hand them to the
     // windows): sections read their actions only then.
     bool sceneInput = true;
+    bool panelsVisible = false;
+    // A play menu requests a change for the next update, after the click that opened it.
+    std::string playSection;
+    std::shared_ptr<class CruiserMenu> cruiserMenu;
 };
 
 // One section of the demo. Sections are made at the start (cheap: the camera and the settings) and initialized when
@@ -115,6 +119,7 @@ public:
     // false: fingers and sticks are the section's own (the input section's virtual stick and player), the camera
     // only zooms.
     virtual bool freeCamera() const { return true; }
+    virtual bool ownsCameraControls() const { return false; }
     // The pointer is on the section's own interface (drawn in overlay): the camera does not take that press or drag.
     virtual bool pointerOnInterface() const { return false; }
     // The width of the section's panel in the wide layout, in em (a chat pane wants more than sliders do).
@@ -155,6 +160,7 @@ public:
 
 using SectionFactory = std::unique_ptr<Section> (*)();
 std::unique_ptr<Section> makeWaterSection();
+std::unique_ptr<Section> makeStrategySection();
 
 // ---- helpers shared by the sections (Common.cpp)
 

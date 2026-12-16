@@ -1,0 +1,226 @@
+wait 0.1
+expect nav_follow == 1
+expect nav_speed < 0.05
+expect camera_distance == 72
+capture start.png
+click 77% 27%
+wait 0.05
+expect nav_goal == 0
+expect nav_speed < 0.05
+click 77% 27% right
+wait 0.45
+expect nav_goal == 1
+expect nav_speed > 1
+expect nav_x > 0
+expect nav_z > 0
+expect camera_x > 0
+capture course.png
+mark nav_goal_x
+mark nav_goal_z
+click 25% 35%
+wait 0.05
+expect nav_goal == 1
+expect d_nav_goal_x == 0
+expect d_nav_goal_z == 0
+click @nav_pause
+expect nav_paused == 1
+mark nav_x
+tap X
+expect nav_goal == 0
+click @nav_chart right
+expect nav_goal == 1
+expect nav_follow == 1
+tap X
+expect nav_goal == 0
+click 25% 35%
+wait 0.1
+expect nav_goal == 0
+click 25% 35% right
+expect nav_goal == 1
+expect d_nav_x == 0
+tap Space
+wait 0.05
+expect nav_paused == 0
+click @nav_stop
+expect nav_goal == 0
+until nav_speed < 0.05 2
+click @nav_chart
+expect nav_follow == 0
+expect camera_x > 295
+expect camera_z > 295
+click @nav_follow
+expect nav_follow == 1
+expect camera_x < 10
+mark camera_yaw
+down D
+down E
+wait 0.2
+up D
+up E
+expect camera_z > 10
+expect d_camera_yaw > 10
+expect nav_follow == 0
+tap F
+expect nav_follow == 1
+tap R
+down Z
+wait 0.65
+up Z
+expect camera_pitch > 28
+expect camera_pitch < 30
+mark camera_pitch
+mouse 50% 50%
+wheel 5
+wait 0.35
+expect d_camera_pitch == 0
+capture tilt.png
+down C
+wait 1
+up C
+expect camera_pitch > 84
+expect camera_pitch < 86
+tap R
+wait 0.05
+expect camera_pitch > 41
+expect camera_pitch < 43
+mouse 50% 50%
+wheel 50
+wait 0.65
+expect camera_distance == 24
+capture close.png
+wheel -50
+wait 0.85
+expect camera_distance == 520
+capture far.png
+tap Escape
+wait 0.05
+expect nav_menu == 1
+mark camera_x
+click 6% 20% right
+expect nav_goal == 0
+expect d_camera_x == 0
+capture menu.png
+mark clock
+tap Down
+tap Return
+tap Right
+wait 0.1
+expect render_scale > 0.59
+expect render_scale < 0.61
+capture graphics.png
+tap Right
+wait 0.05
+tap Escape
+tap Down
+mark time_of_day
+tap Right
+expect d_time_of_day > 0.24
+tap Down
+expect sky == 7
+tap Right
+wait 0.1
+expect sky == 8
+expect d_clock == 0
+capture weather.png
+tap Left
+expect sky == 7
+click @nav_restart
+expect nav_menu == 0
+expect camera_distance == 72
+expect nav_x < 0.01
+# Back straight to a close target astern without spinning.
+click 47% 55% right
+wait 0.8
+expect nav_goal == 1
+expect nav_speed < -0.5
+expect boat_yaw < -114
+expect boat_yaw > -118
+until nav_goal == 0 6
+wait 1.5
+expect nav_x < -3.4
+expect nav_x > -5.8
+expect nav_z < -1
+expect nav_z > -3.4
+expect nav_speed < 0.05
+expect nav_speed > -0.05
+tap Escape
+click @nav_restart
+# A more distant order astern needs headway and room for a real turn.
+click 28% 85% right
+wait 3
+expect nav_x > 7
+expect nav_speed > 3
+expect boat_yaw > -90
+expect boat_yaw < -45
+until nav_goal == 0 22
+wait 1.5
+expect nav_x < -24
+expect nav_x > -27
+expect nav_z < -11
+expect nav_z > -15
+tap Escape
+click @nav_restart
+touch 55% 40%
+wait 0.05
+expect nav_goal == 1
+until nav_goal == 0 6
+wait 1.4
+expect nav_speed < 0.05
+expect nav_x > 1
+expect nav_z > 3
+touch 65% 45% -20% 0 12
+expect nav_follow == 0
+expect camera_z > 10
+expect nav_goal == 0
+click @nav_menu
+click @nav_cruise
+wait 0.1
+expect helm == 1
+expect render_scale > 0.89
+expect render_scale < 0.91
+# Free cruise uses the same hull. Measure a full-lock turn in open water after three seconds of acceleration.
+set boat_x -119
+set boat_z -710
+set boat_yaw 0
+camera -80 40 72
+wait 0.3
+# Full helm without power, then the first half second of acceleration.
+mark boat_yaw
+down D
+wait 2
+expect d_boat_yaw > -1
+expect d_boat_yaw < 1
+down W
+wait 0.5
+expect boat_speed > 0.8
+expect d_boat_yaw > -4
+expect d_boat_yaw < 1
+up D
+up W
+tap R
+set boat_x -119
+set boat_z -710
+set boat_yaw 0
+wait 0.3
+down W
+wait 3
+expect boat_speed > 7
+down D
+mark clock
+wait 2
+expect boat_yaw < -38
+expect boat_yaw > -65
+expect boat_roll < -3
+until boat_yaw > 0 9
+expect d_clock > 5
+expect d_clock < 9
+up W
+up D
+tap Escape
+tap Up
+tap Return
+wait 0.05
+expect nav_goal == 0
+expect nav_z > 3
+expect imgui_id_conflicts == 0
+quit

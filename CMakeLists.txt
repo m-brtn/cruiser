@@ -56,7 +56,8 @@ quench_add_game(cruiser
     ORIENTATIONS all
     COOKED_ASSETS cruiser_leaves cruiser_licences
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Demo.cpp src/GraphicsPanel.cpp
-            src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp src/sections/FastbackModel.cpp src/sections/WaterSection.cpp)
+            src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
+            src/sections/FastbackModel.cpp src/sections/WaterSection.cpp src/sections/StrategyControls.cpp)
 target_link_libraries(cruiser PRIVATE quench_render quench_physics quench_ui)
 target_include_directories(cruiser PRIVATE src ${demo_build_info_dir})
 target_compile_definitions(cruiser PRIVATE QUENCH_DEMO_CONFIG="$<CONFIG>")
@@ -106,6 +107,14 @@ quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
 
 if(NOT CMAKE_CROSSCOMPILING)
     enable_testing()
+    add_executable(strategy_boat_tests tests/StrategyBoatTests.cpp)
+    target_include_directories(strategy_boat_tests PRIVATE src/sections)
+    target_link_libraries(strategy_boat_tests PRIVATE quench_glm)
+    add_test(NAME strategy_boat COMMAND strategy_boat_tests)
+    add_test(NAME strategy COMMAND cruiser --strategy --frame-size 960x540 --offscreen
+        --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy.txt
+        --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy)
+    set_tests_properties(strategy PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     add_executable(fastback_tests tests/FastbackTests.cpp src/sections/Fastback.cpp)
     target_include_directories(fastback_tests PRIVATE src/sections)
     target_link_libraries(fastback_tests PRIVATE quench_physics quench_glm)

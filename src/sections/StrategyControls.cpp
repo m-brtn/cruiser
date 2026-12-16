@@ -1,0 +1,375 @@
+#include "StrategyControls.h"
+
+#include <SDL3/SDL_scancode.h>
+
+#include <array>
+#include <format>
+#include <tuple>
+
+namespace demo::strategy {
+using namespace quench;
+using ui::Rect;
+using ui::rgb;
+using app::MouseButton;
+
+glm::vec3 world(V p, float y = 0) { return {p.x, y, p.y}; }
+V flat(glm::vec3 p) { return {p.x, p.z}; }
+
+OrbitCamera home() {
+    OrbitCamera view;
+    view.distance = 72;
+    view.yaw = glm::radians(-80.f);
+    view.pitch = glm::radians(42.f);
+    view.minDistance = 24;
+    view.maxDistance = 520;
+    view.fovY = glm::radians(44.f);
+    return view;
+}
+
+// The same geometry drives drawing, input and the scripted checks, in window points.
+struct Layout {
+    float u;
+    Rect menu, pause, unit, follow, stop, chart, scale, plus, minus;
+    explicit Layout(const app::App& app) {
+        const auto safe = app.safeArea();
+        const float preferred = std::clamp(float(safe.height) / 680.f, 1.1f, 1.5f);
+        u = std::min({float(safe.width) / 488.f, float(safe.height) / 386.f, preferred});
+        const V origin(safe.x, safe.y), size = V(safe.width, safe.height) / u;
+        auto box = [&](float x, float y, float w, float h) {
+            return Rect::at(origin + V(x, y) * u, V(w, h) * u);
+        };
+        menu = box(16, 16, 150, 42);
+        pause = box(size.x - 136, 16, 120, 42);
+        unit = box(16, size.y - 147, 266, 131);
+        follow = box(28, size.y - 62, 117, 35);
+        stop = box(153, size.y - 62, 117, 35);
+        chart = box(size.x - 147, size.y - 147, 131, 131);
+        scale = box(size.x - 147, size.y - 187, 131, 34);
+        plus = box(size.x - 193, size.y - 98, 38, 38);
+        minus = box(size.x - 193, size.y - 54, 38, 38);
+    }
+    V chartPoint(V p) const { return onChart((p - chart.center()) * (2 * extent) / chart.size()); }
+    bool hud(V p) const {
+        return unit.contains(p) || menu.contains(p) || pause.contains(p) || chart.contains(p) ||
+               plus.contains(p) || minus.contains(p) || scale.contains(p);
+    }
+};
+
+void Controls::resetView() {
+    drag.reset();
+    camera = home();
+    zoom = camera.distance;
+    manualPitch = false;
+    following = cameraCut = true;
+}
+
+void Controls::center(V p) {
+    camera.target = world(onChart(p));
+    following = false;
+}
+
+void Controls::press(const Layout& l, V p, bool orbit) {
+    if (l.pause.contains(p)) {
+        paused = !paused;
+    } else if (l.follow.contains(p)) {
+        following = !following;
+        cameraCut = following;
+    } else if (l.stop.contains(p)) {
+        pilot.stop();
+    } else if (l.unit.contains(p)) {
+        following = cameraCut = true;
+    } else if (l.chart.contains(p)) {
+        center(l.chartPoint(p));
+        cameraCut = true;
+    } else if (l.scale.contains(p)) {
+        camera.yaw = 0;
+        cameraCut = true;
+    } else if (l.plus.contains(p) || l.minus.contains(p)) {
+        zoom *= l.plus.contains(p) ? 0.72f : 1.f / 0.72f;
+    } else {
+        drag = Drag{p, p, orbit};
+    }
+}
+
+bool Controls::menuPressed(const app::App& app) const {
+    const auto& in = app.input();
+    if (in.uiCapturesMouse()) return false;
+    const auto button = Layout(app).menu;
+    for (const auto& finger : in.fingers())
+        if (finger.pressed && button.contains(finger.position)) return true;
+    return !in.mouseFromTouch() && in.mousePressed(MouseButton::Left) && button.contains(in.mousePosition());
+}
+
+void Controls::handleInput(Context& c, float dt) {
+    const Layout l(c.app);
+    const auto& in = c.app.input();
+    const auto key = [&](int code) { return in.keyPressed(code); };
+    const auto down = [&](int code) { return int(in.keyDown(code)); };
+    if (!c.sceneInput || c.panelsVisible) {
+        drag.reset();
+        return;
+    }
+    const auto fingers = in.fingers();
+    const bool mouse = !in.mouseFromTouch() && fingers.empty();
+    const V p = mouse ? in.mousePosition() : fingers.empty() ? V(-1) : fingers.front().position;
+    const bool left = mouse ? in.mousePressed(MouseButton::Left) : !fingers.empty() && fingers.front().pressed;
+    if (key(SDL_SCANCODE_SPACE)) paused = !paused;
+    if (key(SDL_SCANCODE_X)) pilot.stop();
+    if (key(SDL_SCANCODE_F)) following = cameraCut = true;
+    if (key(SDL_SCANCODE_R)) resetView();
+
+    V motion(down(SDL_SCANCODE_D) + down(SDL_SCANCODE_RIGHT) - down(SDL_SCANCODE_A) - down(SDL_SCANCODE_LEFT),
+             down(SDL_SCANCODE_S) + down(SDL_SCANCODE_DOWN) - down(SDL_SCANCODE_W) - down(SDL_SCANCODE_UP));
+    camera.yaw += dt * 1.65f * (down(SDL_SCANCODE_E) - down(SDL_SCANCODE_Q));
+    const int tilt = down(SDL_SCANCODE_C) - down(SDL_SCANCODE_Z);
+    if (tilt) {
+        manualPitch = true;
+        camera.pitch += dt * glm::radians(65.f) * tilt;
+    }
+    if (motion != V(0)) {
+        const V right(std::cos(camera.yaw), -std::sin(camera.yaw));
+        motion = glm::normalize(motion);
+        center(flat(camera.target) + (motion.x * right + motion.y * V(-right.y, right.x)) * (dt * camera.distance));
+    }
+    zoom *= std::exp(2.f * dt * (down(SDL_SCANCODE_MINUS) - down(SDL_SCANCODE_EQUALS)));
+    auto pan = [&](V from, V to) {
+        const auto a = groundPoint(c, camera, from), b = groundPoint(c, camera, to);
+        if (a && b) center(flat(camera.target + *a - *b));
+    };
+    auto order = [&](V point) {
+        if (const auto hit = groundPoint(c, camera, point)) pilot.order(flat(*hit));
+    };
+    if (in.uiCapturesMouse()) {
+        drag.reset();
+    } else if (fingers.size() >= 2) {
+        drag.reset();
+        const auto& a = fingers[0];
+        const auto& b = fingers[1];
+        const V span = a.position - b.position;
+        const V mid = (a.position + b.position) * .5f;
+        zoom *= glm::length(span - a.delta + b.delta) / std::max(1.f, glm::length(span));
+        pan(mid - (a.delta + b.delta) * .5f, mid);
+    } else {
+        if (mouse && l.chart.contains(p) && in.mousePressed(MouseButton::Right)) {
+            pilot.order(l.chartPoint(p));
+        } else if (mouse && !l.hud(p)) {
+            zoom *= std::exp(-.16f * in.wheel().y);
+            if (in.mousePressed(MouseButton::Right)) order(p);
+        }
+        const bool middle = mouse && in.mousePressed(MouseButton::Middle);
+        if (left || (middle && !l.hud(p))) {
+            press(l, p, middle || down(SDL_SCANCODE_LALT) || down(SDL_SCANCODE_RALT));
+        }
+        if (drag) {
+            if (glm::length(p - drag->start) > 4 * l.u) drag->moved = true;
+            if (drag->moved) {
+                if (drag->orbit) {
+                    const V delta = (p - drag->last) * (.006f / l.u);
+                    camera.yaw -= delta.x;
+                    if (delta.y != 0) {
+                        manualPitch = true;
+                        camera.pitch += delta.y;
+                    }
+                } else {
+                    pan(drag->last, p);
+                }
+                drag->last = p;
+            }
+            const bool released = mouse ? !in.mouseDown(MouseButton::Left) && !in.mouseDown(MouseButton::Middle)
+                                        : fingers.empty() || fingers.front().released;
+            if (released) {
+                // Only a real finger tap issues an order on release. Mouse orders use right-down above.
+                if (!drag->orbit && !drag->moved && !l.hud(p) && !fingers.empty() && fingers.front().released)
+                    order(p);
+                drag.reset();
+            }
+        }
+    }
+
+    zoom = std::clamp(zoom, camera.minDistance, camera.maxDistance);
+    const auto anchor = !following && mouse && !l.hud(p) && camera.distance != zoom
+                            ? groundPoint(c, camera, p)
+                            : std::nullopt;
+    camera.distance = glm::mix(camera.distance, zoom, 1.f - std::exp(-14.f * dt));
+    if (std::abs(camera.distance - zoom) < .02f) camera.distance = zoom;
+    const float fraction = std::log(camera.distance / camera.minDistance) /
+                           std::log(camera.maxDistance / camera.minDistance);
+    const auto size = windowSize(c);
+    const float halfFov = camera.fovFor(size.x / std::max(1.f, size.y)) * .5f;
+    // Keep the entire view below the horizon so panning and orders always intersect the sea.
+    camera.minPitch = std::min(glm::radians(85.f), halfFov + glm::radians(7.f));
+    if (!manualPitch) camera.pitch = glm::radians(32.f + 28.f * fraction);
+    camera.pitch = std::clamp(camera.pitch, camera.minPitch, glm::radians(85.f));
+    if (anchor) {
+        if (auto after = groundPoint(c, camera, p)) center(flat(camera.target + *anchor - *after));
+    }
+}
+
+void Controls::track(Pose pose) {
+    shown = pose;
+    if (following) camera.target = world(shown.position);
+}
+
+std::optional<double> Controls::value(std::string_view name) const {
+    if (name == "nav_speed") return shown.speed;
+    if (name == "nav_x") return shown.position.x;
+    if (name == "nav_z") return shown.position.y;
+    if (name == "nav_goal") return pilot.destination().has_value();
+    if (name == "nav_goal_x" && pilot.destination()) return pilot.destination()->x;
+    if (name == "nav_goal_z" && pilot.destination()) return pilot.destination()->y;
+    if (name == "nav_follow") return following;
+    return std::nullopt;
+}
+
+std::optional<V> Controls::point(const Context& c, std::string_view name) const {
+    const Layout l(c.app);
+    if (name == "nav_stop") return l.stop.center();
+    if (name == "nav_menu") return l.menu.center();
+    if (name == "nav_follow") return l.follow.center();
+    if (name == "nav_pause") return l.pause.center();
+    if (name == "nav_chart") return l.chart.center() + l.chart.size() * .25f;
+    return std::nullopt;
+}
+
+constexpr auto ink = rgb(0x061d2c), paper = rgb(0xf4ffff), muted = rgb(0xa6c5d2), mint = rgb(0x77fadb);
+constexpr auto coral = rgb(0xff987e), panel = rgb(0x051a2a, .92f), edge = rgb(0xc3eeff, .26f);
+
+void Controls::drawMarkers(ui::Canvas& canvas, const Layout& l) const {
+    const auto project = [&](V p) { return camera.project(world(p), canvas.window()); };
+    const float u = l.u;
+    const auto center = project(shown.position);
+    if (center && Rect::at(V(0), canvas.window()).grown(canvas.window().y).contains(*center)) {
+        const float radius = std::max(16 * u, 4.65f * canvas.window().y /
+                               (std::tan(camera.fovFor(canvas.window().x / canvas.window().y) / 2) * camera.distance));
+        // A broken waterline ellipse keeps the deck visible at the closest zoom.
+        for (int i = 0; i < 4; ++i) {
+            std::array<V, 17> arc;
+            for (int j = 0; j <= 16; ++j) {
+                const float a = glm::radians(90.f * i + 13.f + 4.f * j);
+                arc[j] = *center + radius * V(std::cos(a), std::sin(a) * std::sin(camera.pitch));
+            }
+            canvas.polyline(arc, rgb(0x073346, .48f), 3.6f * u, false);
+            canvas.polyline(arc, mint, 1.65f * u, false);
+        }
+    }
+    if (pilot.destination()) {
+        if (auto goal = project(*pilot.destination())) {
+            canvas.circle(*goal, 11 * u, panel);
+            canvas.ring(*goal, 10 * u, coral, 2 * u);
+            canvas.circle(*goal, 4 * u, coral);
+        }
+    }
+}
+
+void Controls::drawChart(Context& c, ui::Canvas& canvas, const Layout& l) const {
+    const float u = l.u;
+    // Scale along the horizontal centre line of the main view. The chart itself always faces north.
+    const V window = canvas.window();
+    const float pixels = window.y / (2 * std::tan(camera.fovFor(window.x / window.y) * .5f) * camera.distance);
+    float metres = 1.f;
+    for (float m : {2.f, 5.f, 10.f, 20.f, 50.f, 100.f, 200.f})
+        if (m * pixels <= 78 * u) metres = m;
+    canvas.rect(l.scale, panel, 8 * u);
+    canvas.frame(l.scale, edge, u, 8 * u);
+    const V compass = l.scale.min + V(19, 17) * u;
+    const V north = V(std::sin(camera.yaw), -std::cos(camera.yaw)) * u;
+    const V east(-north.y, north.x);
+    for (float sign : {-1.f, 1.f})
+        canvas.polygon(std::array{compass + 11.f * sign * north, compass + 5.f * east, compass - 5.f * east},
+                       sign > 0 ? coral : paper);
+    const V middle = l.scale.min + V(81, 24) * u;
+    const V half(metres * pixels * .5f, 0), tick(0, -4 * u);
+    canvas.polyline(std::array{middle - half + tick, middle - half, middle + half, middle + half + tick},
+                    muted, 1.5f * u, false);
+    canvas.text(middle - V(0, 13) * u, {.font = font, .size = 12 * u, .color = paper},
+                std::format("{:.0f} m", metres), {.5f, .5f});
+    const auto r = l.chart;
+    const auto map = [&](V p) { return r.center() + onChart(p) * r.size() / (2 * extent); };
+    canvas.rect(r, panel, 10 * u);
+    canvas.frame(r, edge, u, 10 * u);
+    for (float f : {.25f, .5f, .75f}) {
+        const auto p = r.min + f * r.size();
+        canvas.line({p.x, r.min.y}, {p.x, r.max.y}, edge, u);
+        canvas.line({r.min.x, p.y}, {r.max.x, p.y}, edge, u);
+    }
+    std::array<V, 4> corners{};
+    int i = 0;
+    for (V uv : {V(0, 0), V(1, 0), V(1, 1), V(0, 1)}) {
+        auto p = groundPoint(c, camera, uv * canvas.window());
+        corners[i++] = map(flat(p.value_or(camera.target)));
+    }
+    canvas.polygon(corners, rgb(0x99dfff, .16f));
+    canvas.polyline(corners, muted, u, true);
+    const V p = map(shown.position);
+    if (pilot.destination()) {
+        const V destination = map(*pilot.destination());
+        canvas.circle(destination, 3 * u, coral);
+    }
+    const V bow = shown.forward() * u, right(-bow.y, bow.x);
+    canvas.polygon(std::array{p + 8.f * bow, p - 5.f * bow + 5.f * right, p - 3.f * bow, p - 5.f * bow - 5.f * right}, mint);
+    canvas.text(r.min + V(8, 6) * u, {.font = font, .size = 11 * u, .color = paper}, "N");
+}
+
+void Controls::draw(Context& c, double clock) const {
+    auto canvas = ui::Canvas::screen(c.app);
+    const Layout l(c.app);
+    const float u = l.u;
+    const auto mouse = c.app.input().mousePosition();
+    auto label = [&](V at, float size, ui::Color color, std::string_view text, float align = .5f) {
+        canvas.text(at, {.font = font, .size = size * u, .color = color}, text, {align, .5f});
+    };
+    auto box = [&](Rect r) {
+        canvas.rect(r, panel, 10 * u);
+        canvas.frame(r, edge, u, 10 * u);
+        if (r.contains(mouse)) canvas.rect(r, rgb(0xffffff, .08f), 10 * u);
+    };
+    drawMarkers(canvas, l);
+    drawChart(c, canvas, l);
+    box(l.menu);
+    for (int i = -1; i <= 1; ++i) {
+        const V p = l.menu.min + V(15, 21 + i * 5) * u;
+        canvas.line(p, p + V(16, 0) * u, mint, 2 * u);
+    }
+    label(l.menu.center() + V(14, 0) * u, 17, paper, "CRUISER");
+    box(l.pause);
+    const V time = l.pause.center() + V(13, 0) * u;
+    if (paused) {
+        const V p = time - V(49, 0) * u;
+        canvas.polygon(std::array{p + V(-5, -7) * u, p + V(6, 0) * u, p + V(-5, 7) * u}, coral);
+        label(time, 14, coral, "PAUSED");
+    } else {
+        for (int x : {-52, -46}) canvas.rect(Rect::around(time + V(x, 0) * u, V(3, 14) * u), mint);
+        label(time, 16, paper, std::format("{:02}:{:02}", int(clock) / 60, int(clock) % 60));
+    }
+    for (auto r : {l.plus, l.minus}) {
+        box(r);
+        const V d(7 * u, 0);
+        canvas.line(r.center() - d, r.center() + d, paper, 2 * u);
+    }
+    canvas.line(l.plus.center() - V(0, 7) * u, l.plus.center() + V(0, 7) * u, paper, 2 * u);
+
+    box(l.unit);
+    auto at = [&](float x, float y) { return l.unit.min + V(x, y) * u; };
+    const bool underway = pilot.destination().has_value();
+    label(at(14, 20), 16, paper, "Sport Cruiser", 0);
+    label(at(253, 20), 12, mint, underway ? "EN ROUTE" : std::abs(shown.speed) > .05f ? "BRAKING" : "IDLE", 1);
+    canvas.line(at(14, 36), at(252, 36), edge, u);
+    const int heading = (int(std::round(glm::degrees(shown.heading))) % 360 + 360) % 360;
+    const auto distance = underway ? std::format("{:.0f} m", glm::distance(shown.position, *pilot.destination())) : "--";
+    for (const auto& [x, title, value] : std::array<std::tuple<float, const char*, std::string>, 3>{
+             {{51, "SPEED", std::format("{:.1f} kn", std::abs(shown.speed) * 1.944f)},
+              {133, "HEADING", std::format("{:03}°", heading)}, {215, "TO GO", distance}}}) {
+        label(at(x, 49), 10, muted, title);
+        label(at(x, 68), 16, paper, value);
+    }
+    canvas.rect(l.follow, following ? mint : edge, 6 * u);
+    label(l.follow.center(), 14, following ? ink : paper, following ? "Following" : "Follow");
+    canvas.rect(l.stop, l.stop.contains(mouse) ? rgb(0xff987e, .35f) : edge, 6 * u);
+    label(l.stop.center(), 14, paper, "Stop");
+    if (!underway && std::abs(shown.speed) < .05f && canvas.safe().size().x > 790 * u) {
+        const auto hint = Rect::around({canvas.safe().center().x, l.stop.center().y}, V(204, 34) * u);
+        canvas.rect(hint, panel, 17 * u);
+        label(hint.center(), 13, paper, c.app.mobile() ? "Tap water to set course" : "Right-click to set course");
+    }
+}
+} // namespace demo::strategy
