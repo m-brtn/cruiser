@@ -14,6 +14,7 @@ struct Cruiser : private BoatBuilder {
     static constexpr float platformHeight = 0.495f, platformEnd = transom + 0.39f;
     Mesh paint, glass, portlight, panes, fittings, metal, upholstery, lights, planks, instruments, scanner, spokes,
         needle;
+    std::array<Mesh, 2> sidelights;
     static constexpr V rigOffset{0, -0.296f, 1.106f};
     static constexpr V scannerCentre = V(0, 3.376f, 2.f) + rigOffset, hub{0.65f, 1.644f, -0.202f};
     static V wheelAxis() { return glm::normalize(V(0, 0.46f, 1)); }
@@ -23,9 +24,8 @@ struct Cruiser : private BoatBuilder {
         return V(x, 1.816f, -0.676f) + 0.062f * V(0, -std::sin(dashTilt), std::cos(dashTilt));
     }
 
-    static V sidelight(float side) {
-        constexpr float t = 0.76f;
-        return glm::mix(roof(side, t * arch), window(side, t, 1), 0.49f) + V(0.055f * side, 0, 0);
+    static V sidelight(float side, float t = 0.76f) {
+        return glm::mix(roof(side, t * arch), window(side, t, 1), 0.5f) + V(0.0575f * side, 0, 0);
     }
 
     // U follows the water outboard from the chine, V runs aft. The front
@@ -393,11 +393,7 @@ private:
                 const float base = beam(z) * 0.85f;
                 return glm::mix(cap, V(s * base, 0.24f, cap.z), v);
             });
-            // Navigation lamp on a polished socket above the side glass.
-            const V light = sidelight(s);
-            bevelBox(metal, light, {0.039f, 0.069f, 0.115f}, 0.036f, steel);
-            bevelBox(glass, light + V(0.034f * s, 0, 0), {0.044f, 0.051f, 0.086f}, 0.042f,
-                      s < 0 ? V(0.51f, 0.018f, 0.01f) : V(0.015f, 0.32f, 0.104f));
+            navigationLight(s);
             // A slim oval fairlead set flush with the sloping topsides.
             const V centre = section(station(31), s, 0.978f, 0.66f);
             const auto eye = [&](float u, float r, float d) {
@@ -458,6 +454,43 @@ private:
         return glm::mix(foot + V(0.019f * s, -0.014f, 0) * bulge,
                         head + V(0.058f * s, -0.084f, 0) * bulge - V(0, 0.319f * t * t, 0), v);
     }
+    void navigationLight(float s) {
+        // Fit the socket to the rolled edge above the glazing. Reverse the
+        // longitudinal axis on port so both lenses wind outwards.
+        const V centre = sidelight(s);
+        const V axis = s * glm::normalize(sidelight(s, 0.77f) - sidelight(s, 0.75f));
+        const V normal = glm::normalize(glm::cross(axis, window(s, 0.76f, 1) - roof(s, 0.76f * arch)));
+        const V up = glm::cross(axis, normal);
+        constexpr float half = 0.057f;
+        constexpr int arc = 6, steps = 2 * arc + 2;
+        // Two half circles joined by straight runs. Share each contour
+        // between the rolled stainless lip, seal and optical insert.
+        const auto ring = [&](float u, float radius, float depth) {
+            const float i = u * steps;
+            const auto unit = [](float t) { return glm::clamp(t, 0.f, 1.f); };
+            const float angle = pi * (unit(i / arc) + unit((i - arc - 1) / arc));
+            const float offset = half * (1 - 2 * unit(i - arc) + 2 * unit(i - steps + 1));
+            return centre + axis * (offset + radius * std::sin(angle)) + up * (radius * std::cos(angle)) +
+                   normal * depth;
+        };
+        patch(metal, steel, steps, 3, [&](float u, float v) {
+            const float a = v * pi * 0.5f;
+            return ring(u, 0.025f + 0.009f * std::cos(a), -0.009f + 0.020f * std::sin(a));
+        });
+        patch(metal, ink, steps, 1, [&](float u, float v) {
+            return ring(u, 0.025f - 0.004f * v, 0.011f - 0.003f * v);
+        });
+        Mesh& lens = sidelights[s > 0 ? 1 : 0];
+        const V colour = s < 0 ? V(0.56f, 0.009f, 0.014f) : V(0.008f, 0.36f, 0.115f);
+        patch(lens, colour, steps, 2, [&](float u, float v) {
+            return ring(u, 0.021f - 0.006f * v, 0.008f + 0.005f * v * (2 - v));
+        });
+        patch(lens, colour, 1, arc, [&](float u, float v) {
+            return centre + axis * ((2 * u - 1) * (half + 0.015f * std::sin(v * pi))) +
+                   up * (0.015f * std::cos(v * pi)) + normal * 0.013f;
+        });
+    }
+
     void canopy() {
         // Foredeck rises to the foot of the screen and flares over the side decks.
         const auto brow = [](float x, float t) {

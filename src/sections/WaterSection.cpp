@@ -1564,6 +1564,17 @@ public:
         return {};
     }
 
+    static glm::vec3 navigationColour(std::size_t index) {
+        return index == 0 ? glm::vec3(1, 0.015f, 0.01f) : glm::vec3(0.01f, 1, 0.44f);
+    }
+
+    static MaterialDesc navigationLens(std::size_t index, bool on) {
+        return {.emissive = on ? navigationColour(index) * 3.8f : glm::vec3(0),
+                .roughness = 0.18f,
+                .metallic = 0.18f,
+                .name = "sidelight"};
+    }
+
     Result<void> buildCruiser(Context& c, Scene& s, MeshId bulb, TextureId skyline) {
         m_cruiserMaps = {m_scans->loadTexture("materials/cruiser_teak_a.ktx2"),
                          m_scans->loadTexture("materials/cruiser_vinyl_a.ktx2"),
@@ -1744,15 +1755,21 @@ public:
               .range = 2.5f},
              paleGlow, 0.041f, true, true);
         for (float side : {-1.0f, 1.0f}) {
-            const auto nav = side < 0 ? glm::vec3(1, 0.015f, 0.01f) : glm::vec3(0.01f, 1, 0.44f);
-            const auto lens =
-                s.addMaterial({.baseColor = glm::vec4(nav, 1), .emissive = nav * 12.0f, .name = "sidelight"});
+            // The fitted lens itself lights up. The point only spills colour onto the rim.
+            const std::size_t index = side < 0 ? 0 : 1;
+            const auto lens = addMesh(s, cruiser.sidelights[index]);
+            if (!lens) return Error{lens.error()};
+            m_cruiserLenses[index] = s.addMaterial(navigationLens(index, m_lampsOn));
+            m_cruiserParts.push_back(s.addInstance({.mesh = *lens,
+                                                    .material = m_cruiserLenses[index],
+                                                    .visible = false,
+                                                    .castsShadows = false}));
             lamp({.type = LightType::Point,
-                  .color = nav,
-                  .intensity = 0.09f,
-                  .position = Cruiser::sidelight(side) + glm::vec3(side * 0.076f, 0, 0),
-                  .range = 1.4f},
-                 lens, 0.037f, true, true);
+                  .color = navigationColour(index),
+                  .intensity = 0.03f,
+                  .position = Cruiser::sidelight(side) + glm::vec3(side * 0.035f, 0, 0),
+                  .range = 0.56f},
+                 {}, 0.f, true, true);
             // One soft pool per staircase covers the three recessed
             // lenses. They already have emissive faces, so omit the bulb.
             lamp({.type = LightType::Spot,
@@ -2919,6 +2936,7 @@ public:
         m_fleet.clear();
         m_tenders.clear();
         m_cruiserParts.clear();
+        m_cruiserLenses = {};
         m_district.clear();
         m_reefPatches.clear();
         m_fans.clear();
@@ -5539,6 +5557,8 @@ private:
         for (const auto id : m_district)
             m_scene->setInstanceColor(id, glm::vec4(1), glm::vec4(on ? 1.f : 0.f, 0, 0, 0));
         m_scene->setVisible(m_strips, on && m_cruiser);
+        for (std::size_t i = 0; i < m_cruiserLenses.size(); ++i)
+            if (m_cruiserLenses[i]) m_scene->setMaterial(m_cruiserLenses[i], navigationLens(i, on));
         for (auto lens : m_launchLights)
             if (lens) m_scene->setVisible(lens, on && m_model == Vessel::Bowrider);
         for (const Lamp& l : m_lamps) placeLamp(l);
@@ -6881,6 +6901,7 @@ private:
     };
     std::array<Chine, 2> m_chines{};
     InstanceId m_strips;
+    std::array<MaterialId, 2> m_cruiserLenses{};
     std::array<InstanceId, 3> m_launchLights{};
     WakeId m_cruiserWake;
     int m_minute = -1; // Manual angles outside the time slider.
