@@ -1850,8 +1850,12 @@ public:
         updateAssets();
 #if CRUISER_PAGES
         if (m_pages) {
+#if CRUISER_CLUSTER_FEEDBACK
+            m_pages->update();
+#else
             const float pixels = .5f * c.renderer.stats().renderHeight / std::tan(.5f * camera.fovY);
             m_pages->update(camera.eye(), pixels, settings.clusterLodErrorPixels);
+#endif
         } else
 #endif
             if (!m_strategy)
@@ -1860,6 +1864,15 @@ public:
         if (m_rockStream) updateRocks();
 #endif
         m_stats = c.renderer.stats();
+#if CRUISER_GPU_PAGE_FEEDBACK
+        if (m_pages) {
+            m_pageGpu += m_stats.clusterPagesGpu;
+            m_pageZ += m_stats.clusterPagesHiZ;
+            m_pageRead += m_stats.clusterPagesRead;
+            m_pageHidden += m_stats.clusterPagesHidden;
+            m_pageCpu += !m_stats.clusterPagesGpu;
+        }
+#endif
 #if CRUISER_CLUSTER_LOD
         if (m_readList) {
             m_readList = false;
@@ -2531,6 +2544,13 @@ public:
 #if CRUISER_PAGES
         if (m_pages) {
             const auto& st = m_pages->stats();
+#if CRUISER_GPU_PAGE_FEEDBACK
+            if (name == "page_gpu") return double(m_pageGpu);
+            if (name == "page_hiz") return double(m_pageZ);
+            if (name == "page_read") return double(m_pageRead);
+            if (name == "page_hidden") return double(m_pageHidden);
+#endif
+            if (name == "page_wanted") return double(st.wanted);
             if (name == "page_resident") return double(st.resident);
             if (name == "page_pending") return double(st.pending);
             if (name == "page_bytes") return double(st.bytes);
@@ -2712,6 +2732,12 @@ public:
                 }
                 return false;
             }(settings);
+#if CRUISER_GPU_PAGE_FEEDBACK
+        } else if (name == "cluster_page_gpu" && m_pages && flag) {
+            settings.gpuPageRequests = *flag;
+        } else if (name == "page_reset_counters" && m_pages && flag && *flag) {
+            m_pageGpu = m_pageZ = m_pageRead = m_pageHidden = m_pageCpu = 0;
+#endif
         } else if (name == "cluster_gpu" && m_clusterPilot && flag) {
             settings.gpuClusterLod = *flag;
         } else if (name == "cluster_adaptive" && m_clusterPilot && flag) {
@@ -2918,6 +2944,14 @@ public:
 #if CRUISER_PAGES
         if (m_pages) {
             const auto& st = m_pages->stats();
+#if CRUISER_CLUSTER_FEEDBACK
+            details += std::format(" page_feedback=1 page_wanted={}", st.wanted);
+#if CRUISER_GPU_PAGE_FEEDBACK
+            details +=
+                std::format(" page_gpu={} page_hiz={} page_read={} page_hidden={} page_cpu={} page_buffers={}",
+                            m_pageGpu, m_pageZ, m_pageRead, m_pageHidden, m_pageCpu, m_stats.clusterPageFeedbackBytes);
+#endif
+#endif
             details +=
                 std::format(" page_bytes={} page_resident={} page_pending={} page_uploads={} page_evictions={}"
                             " page_failures={} page_deferred={} page_peak={} page_house={} page_shore={} page_dense={}",
@@ -6630,6 +6664,9 @@ private:
 #if CRUISER_CLUSTER_LOD
 #if CRUISER_PAGES
     std::optional<CoastPages> m_pages;
+#if CRUISER_GPU_PAGE_FEEDBACK
+    std::uint64_t m_pageGpu = 0, m_pageZ = 0, m_pageRead = 0, m_pageHidden = 0, m_pageCpu = 0;
+#endif
     std::size_t m_pageHouse = 0;
 #endif
     // Script-only stress test. Duplicate transforms, not asset uploads, so the

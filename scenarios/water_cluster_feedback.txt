@@ -1,0 +1,47 @@
+# Hold the eye fixed while turning 180 degrees. A distance-only selector keeps the house loaded.
+section water
+windows off
+set view street
+set clouds off
+set wind 0
+set freeze 1
+set cluster_gpu on
+set cluster_lod on
+set cluster_memory_mib 48
+camera 180 5 26 -11.8 5.7 -110
+until saltmarsh == 1 30
+until page_house > 0 15
+until page_pending == 0 15
+expect page_wanted > 0
+expect lod_limit == 50331648
+capture front.png
+mark page_evictions
+camera 0 5 26 -11.8 5.7 -161.8021
+until page_house == 0 5
+until d_page_evictions > 0 5
+capture away.png
+mark page_uploads
+camera 180 5 26 -11.8 5.7 -110
+until page_house > 0 15
+until page_pending == 0 15
+expect d_page_uploads > 0
+expect page_failures == 0
+expect page_peak <= 33554432
+expect lod_workspace <= 50331648
+capture return.png
+# A close view of the shared grid used to leave all six worker slots blocked by speculative requests.
+camera 180 35 360 1150 4 -900
+set saltmarsh_render hidden
+set stress_count 100
+set stress_rocks dense
+until page_dense_ready == 1 15
+camera 180 10 6 1173.5 0.6 -896.5
+until page_dense > 0 15
+until page_pending == 0 15
+expect page_dense > 0
+expect page_peak <= 33554432
+expect page_failures == 0
+expect lod_workspace <= 50331648
+capture shared.png
+set stress_count 0
+quit

@@ -79,14 +79,18 @@ public:
         site.pose = transform;
         site.material = material;
         site.bed = bed;
+#if !CRUISER_CLUSTER_FEEDBACK
         site.scale = std::max({glm::length(glm::vec3(transform[0])), glm::length(glm::vec3(transform[1])),
                                glm::length(glm::vec3(transform[2]))});
+#endif
         auto& pages = packs[k].pages;
         for (unsigned i = 0; i < pages.size(); ++i)
             if (pages[i].group == group) {
                 auto& slot = site.slots.emplace_back();
                 slot.part = i;
+#if !CRUISER_CLUSTER_FEEDBACK
                 slot.center = glm::vec3(transform * glm::vec4(pages[i].bounds.center, 1));
+#endif
             }
         return sites.size() - 1;
     }
@@ -116,21 +120,31 @@ public:
         }
     }
 
+#if CRUISER_CLUSTER_FEEDBACK
+    void update() {
+#else
     void update(glm::vec3 eye, float pixels, float tolerance) {
+#endif
         for (auto& pack : packs) pack.active = 0;
+#if !CRUISER_GPU_PAGE_FEEDBACK
         for (auto& site : sites) {
             if (!site.visible) continue;
             for (auto& slot : site.slots) {
                 auto& p = packs[site.kind].pages[slot.part];
                 if (!p.id) continue;
-                // World-space conservative radius for non-uniformly scaled boulders.
+#if CRUISER_CLUSTER_FEEDBACK
+                slot.wanted = stream.requestCluster(p.id, slot.handle);
+#else
+                // Quench 0.25.0 compatibility. World-space conservative radius for non-uniformly scaled boulders.
                 const float distance = glm::distance(eye, slot.center) - site.scale * p.bounds.radius;
                 const float boundary = tolerance > 0 ? pixels * p.bounds.error * site.scale / tolerance : 1.e9f;
                 const float gap = distance - boundary;
                 stream.request(p.id, gap);
                 slot.wanted = gap <= (slot.detail ? 1.f : 0.f);
+#endif
             }
         }
+#endif
         stream.update();
         peak = std::max(peak, stream.stats().bytes);
         for (auto& site : sites) {
@@ -140,10 +154,21 @@ public:
             const auto version = pack.model->version();
             for (auto& slot : site.slots) {
                 const auto meshes = stream.meshes(pack.pages[slot.part].id);
+#if CRUISER_GPU_PAGE_FEEDBACK
+                const bool detail = site.visible && !meshes.empty() && stream.clusterWanted(slot.handle);
+#else
                 const bool detail = site.visible && slot.wanted && !meshes.empty();
+#endif
                 if (detail) ++pack.active;
                 if (slot.handle && detail == slot.detail && version == site.version) continue;
                 const auto& base = parts[slot.part];
+#if CRUISER_GPU_PAGE_FEEDBACK
+                if (slot.handle && version == site.version &&
+                    stream.setClusterMesh(slot.handle, detail ? meshes.front() : base.mesh, detail)) {
+                    slot.detail = detail;
+                    continue;
+                }
+#endif
                 if (slot.handle) scene.removeInstance(slot.handle);
                 slot.handle = scene.addInstance({.mesh = detail ? meshes.front() : base.mesh,
                                                  .material = site.kind == House ? base.material : site.material,
@@ -151,6 +176,13 @@ public:
                                                  .visible = site.visible,
                                                  .castsShadows = site.shadows,
                                                  .waterBed = site.bed && bedEnabled});
+#if CRUISER_GPU_PAGE_FEEDBACK
+                const auto& page = pack.pages[slot.part];
+                if (page.id) stream.bindCluster(slot.handle, page.bounds, detail, page.id);
+#elif CRUISER_CLUSTER_FEEDBACK
+                const auto& page = pack.pages[slot.part];
+                if (page.id) stream.bindCluster(slot.handle, page.bounds, detail);
+#endif
                 slot.detail = detail;
             }
             site.version = version;
@@ -171,7 +203,9 @@ private:
     };
     struct Slot {
         unsigned part = 0;
+#if !CRUISER_CLUSTER_FEEDBACK
         glm::vec3 center{};
+#endif
         InstanceId handle{};
         bool wanted = false, detail = false;
     };
@@ -180,7 +214,9 @@ private:
         glm::mat4 pose{1};
         MaterialId material{};
         bool visible = true, shadows = true, bed = false;
+#if !CRUISER_CLUSTER_FEEDBACK
         float scale = 1;
+#endif
         unsigned version = 0;
         std::vector<Slot> slots;
     };

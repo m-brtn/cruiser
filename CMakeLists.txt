@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 8ad009556a775ac7828fd1ce64e546427d14b1ac)
+    GIT_TAG a3e8aa3219e1a8fcfd537a80860c47047907e542)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -89,6 +89,14 @@ if(cluster_lod_api AND NOT CMAKE_CROSSCOMPILING)
             VERBATIM)
         add_dependencies(cruiser cruiser_pages)
         target_compile_definitions(cruiser PRIVATE CRUISER_PAGES=1)
+        file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/MeshStream.h" feedback_api REGEX "bool requestCluster")
+        if(feedback_api)
+            target_compile_definitions(cruiser PRIVATE CRUISER_CLUSTER_FEEDBACK=1)
+            file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/Renderer.h" gpu_page_api REGEX "bool gpuPageRequests")
+            if(gpu_page_api)
+                target_compile_definitions(cruiser PRIVATE CRUISER_GPU_PAGE_FEEDBACK=1)
+            endif()
+        endif()
     endif()
 endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
@@ -173,6 +181,12 @@ if(NOT CMAKE_CROSSCOMPILING)
                 --cluster-pages --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_cluster_pages.txt
                 --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_cluster_pages)
             set_tests_properties(water_cluster_pages PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+        endif()
+        if(feedback_api AND cluster_memory_api)
+            add_test(NAME water_cluster_feedback COMMAND cruiser --frame-size 960x540 --offscreen --no-settings --no-audio
+                --cluster-pages --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_cluster_feedback.txt
+                --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_cluster_feedback)
+            set_tests_properties(water_cluster_feedback PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
         endif()
         if(cluster_memory_api)
             add_test(NAME water_cluster_memory COMMAND cruiser --frame-size 960x540 --offscreen --no-settings --cluster-lod

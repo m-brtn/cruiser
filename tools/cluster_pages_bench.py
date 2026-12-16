@@ -28,6 +28,13 @@ def run(exe, out, order, mode):
     script = root / "route.txt"
     with script.open("w") as commands, contextlib.redirect_stdout(commands):
         scenario(selection, budget)
+    if label in ("cpu48", "gpu48", "hiz48"):
+        # Same route and waits. Count only the timed regions and keep startup out of demand counts.
+        controls = "set cluster_page_gpu " + ("off" if label == "cpu48" else "on")
+        if label == "hiz48":
+            controls += "\nset cluster_adaptive off"
+        text = script.read_text().replace("set view street", "set view street\n" + controls)
+        script.write_text(text.replace("perf_begin ", "set page_reset_counters on\nperf_begin "))
     with (root / "run.log").open("w") as log:
         subprocess.run(["/usr/bin/time", "-l", exe, f"--cluster-{loader}", "--frame-size", "1120x630",
                         "--offscreen", "--no-settings", "--no-audio", "--script", script, "--user-dir", root],
@@ -35,7 +42,7 @@ def run(exe, out, order, mode):
 
 
 def results(out, order, mode):
-    label, loader, _, _ = mode
+    label, loader, _, budget = mode
     root = out / f"{order}_{label}"
     log = (root / "run.log").read_text()
     if "3 passed, 0 failed" not in log or not all((root / f"{s}.png").exists() for s in ("coast", "grid")):
@@ -47,6 +54,21 @@ def results(out, order, mode):
         frames, avg, p95, p99, worst = re.search(
             r"(\d+) frames; frame ms avg ([\d.]+).*?p95 ([\d.]+) p99 ([\d.]+) max ([\d.]+)", line).groups()
         counters = {k: int(v) for k, v in re.findall(r"(\w+)=(\d+)", line)}
+        if budget and (counters["lod_limit"] != budget * MIB or counters["lod_workspace"] > budget * MIB):
+            raise RuntimeError(f"Workspace check failed in {root}")
+        if label == "feedback48" and not counters.get("page_feedback"):
+            raise RuntimeError(f"Missing renderer feedback in {root}")
+        if label == "baseline48" and counters.get("page_feedback"):
+            raise RuntimeError(f"Baseline already uses feedback in {root}")
+        if label in ("gpu48", "hiz48"):
+            if not counters.get("page_gpu") or not counters.get("page_read") or counters["page_cpu"]:
+                raise RuntimeError(f"GPU demand was not active throughout {case} in {root}")
+            if label == "hiz48" and counters["page_hiz"] != counters["page_gpu"]:
+                raise RuntimeError(f"Missing depth for {case} in {root}")
+        if label == "cpu48" and (not counters.get("page_cpu") or counters["page_gpu"]):
+            raise RuntimeError(f"CPU demand unavailable in {root}")
+        if label == "prior48" and (not counters.get("page_feedback") or "page_gpu" in counters):
+            raise RuntimeError(f"Expected previous CPU page build in {root}")
         if case == "grid" and (counters["stress_cells"], counters["dense_tris"], counters["house_tris"]) != (
                 100, 123904, 391074):
             raise RuntimeError(f"Unexpected grid in {root}")
@@ -56,7 +78,9 @@ def results(out, order, mode):
         yield [label, order, case, int(frames), float(avg), round(1000 / float(avg), 2), p95, p99, worst,
                round(peak, 2), round(rss, 2), round(counters["lod_workspace"] / MIB, 2),
                round(counters.get("page_peak", 0) / MIB, 2), round(counters.get("page_bytes", 0) / MIB, 2),
-               counters.get("page_uploads", 0), counters.get("page_evictions", 0), counters.get("page_pending", 0)]
+               counters.get("page_uploads", 0), counters.get("page_evictions", 0), counters.get("page_pending", 0),
+               counters.get("page_wanted", ""), *[counters.get("page_" + key, "") for key in
+                   ("gpu", "cpu", "read", "hiz", "hidden", "buffers")]]
 
 
 def main():
@@ -64,17 +88,32 @@ def main():
     parser.add_argument("--exe", type=Path, default=Path("build/release/cruiser"))
     parser.add_argument("--out", type=Path, default=Path("build/clusters/pages"))
     parser.add_argument("--summarize", action="store_true", help="only parse existing logs")
+    comparison = parser.add_mutually_exclusive_group()
+    comparison.add_argument("--gpu-pages", action="store_true", help="compare CPU, GPU and always-on Hi-Z at 48 MiB")
+    comparison.add_argument("--prior-exe", type=Path, help="also include the previous CPU feedback executable")
+    comparison.add_argument("--baseline-exe", type=Path, help="compare a prior pages build to feedback and resident at 48 MiB")
     args = parser.parse_args()
+    modes = MODES
+    if args.gpu_pages or args.prior_exe:
+        labels = (["prior48"] if args.prior_exe else []) + ["cpu48", "gpu48", "hiz48"]
+        modes = [(label, "pages", "on", 48) for label in labels]
+    if args.baseline_exe:
+        modes = [("resident48", "lod", "on", 48), ("baseline48", "pages", "on", 48),
+                 ("feedback48", "pages", "on", 48)]
     out = args.out.resolve()
     out.mkdir(exist_ok=True, parents=True)
     with (out / "memory.csv").open("w", newline="") as file:
         writer = csv.writer(file)
         writer.writerow("mode order case frames avg_ms fps p95_ms p99_ms max_ms process_peak_mib peak_rss_mib "
-                        "workspace_end_mib detail_peak_mib detail_end_mib uploads evictions pending".split())
-        for order, modes in [("forward", MODES), ("reverse", reversed(MODES))]:
-            for mode in modes:
+                        "workspace_end_mib detail_peak_mib detail_end_mib uploads evictions pending wanted_end "
+                        "gpu cpu reads hiz hidden feedback_bytes".split())
+        for order, sequence in [("forward", modes), ("reverse", reversed(modes))]:
+            for mode in sequence:
                 if not args.summarize:
-                    run(args.exe.resolve(), out, order, mode)
+                    exe = args.baseline_exe if mode[0] == "baseline48" else args.exe
+                    if mode[0] == "prior48":
+                        exe = args.prior_exe
+                    run(exe.resolve(), out, order, mode)
                 for row in results(out, order, mode):
                     writer.writerow(row)
                     print(*row, flush=True)

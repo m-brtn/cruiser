@@ -200,7 +200,7 @@ The Saltmarsh house selects one of three cooked meshes by distance and field of 
 stays visible during loading. The `water_house_lod` scenario compares the same view at
 full and reduced detail.
 
-The pinned Quench 0.25.0 includes experimental cluster LOD. Launch
+The pinned Quench 0.26.0 includes experimental cluster LOD and renderer-driven page requests. Launch
 `./build/release/cruiser --section water --cluster-lod`.
 In the scene controls, **Cluster LOD error (px)** starts at 1.5. Set it to zero for full geometry.
 The pilot keeps the full Saltmarsh source resident while choosing detail per area of the house,
@@ -233,10 +233,15 @@ and for testing the two loaders side by side. Generated packs stay in the build 
 
 Run `./build/release/cruiser --cluster-pages` for the paged pilot. Add `--saltmarsh --cluster-memory-mib 48` to start at the helm with a 48 MiB workspace. The Saltmarsh house, six boulder
 variants, two bluffs and the revetments share a 32 MiB pool of uploaded detail with the dense test rock.
-The loader requests projected errors above the pixel tolerance, using the largest transform scale for
-the radius and error. The fallback stays visible until detail arrives. The pool releases unused
-pages after the camera moves away. The cap excludes base meshes, CPU jobs, textures and the separate
-cluster workspace. Setting the error to zero requests all detail subject to the pool cap.
+With `gpuPageRequests` enabled (the default), native Metal selects visible page
+roots on the GPU and merges placements by page ID. The largest projected error gets priority.
+The compute pass uses current opaque Hi-Z when available, including when draws use temporal
+depth. Adaptive bypass skips only the depth test. The stream consumes the newest finished
+readback without blocking. File jobs and uploads remain on the CPU. The fallback stays
+visible until detail arrives. A camera turn can release detail without changing the eye position.
+Zero tolerance requests full visible detail subject to the pool cap. Portable renderers select on the CPU.
+The 32 MiB cap excludes base meshes, CPU jobs, textures and the
+separate renderer workspace.
 Use `--cluster-lod` for the resident comparison. The usual distance switches remain the default.
 
 ```sh
@@ -247,8 +252,21 @@ python3 -B tools/cluster_pages_bench.py
 The macOS benchmark uses `/usr/bin/time -l` and runs the same [route](tools/cluster_route.py) in
 both orders. See `build/clusters/pages/memory.csv` and the adjacent per-run logs and captures.
 The process peak covers both views and is repeated on their two rows. Detail peak is cumulative.
+For a historical A/B run, keep a separate Release binary built with Quench 0.25.0.
+Run `python3 -B tools/cluster_pages_bench.py --baseline-exe build/old/cruiser --out build/clusters/isolated48`
+to compare resident geometry, distance-based pages and renderer-selected pages with the same 48 MiB
+workspace. Finish other GPU tests before timing. `water_cluster_feedback` checks a turn in place
+and a return to the house separately from the benchmark.
 The original grid view mainly measures base meshes. The scenario test separately approaches a
 rock inside the grid and checks unloading. Run the benchmark with `--summarize` to re-read the logs.
+
+Run `python3 -B tools/cluster_pages_bench.py --gpu-pages --out build/clusters/gpu48` with the
+pinned Release build to compare CPU selection, GPU selection and GPU with adaptive Hi-Z
+disabled (depth always on). Replace `--gpu-pages` with `--prior-exe PATH` to also run a saved
+CPU feedback binary. All use 48 MiB including request buffers. The script resets counters at
+the start of each measured section and fails if GPU modes fall back to CPU. In a scenario,
+`set cluster_page_gpu off` isolates the CPU path. `page_hidden` counts occluded placements
+before merging, and `page_buffers` reports feedback storage in bytes.
 
 ### Resident comparison
 
