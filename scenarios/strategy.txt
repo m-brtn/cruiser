@@ -2,8 +2,8 @@ wait 0.1
 expect nav_follow == 1
 expect nav_speed < 0.05
 expect camera_distance == 72
-until cruiser_maps == 4 3
-expect cruiser_maps == 4
+until cruiser_maps == 5 3
+expect cruiser_maps == 5
 capture start.png
 click 77% 27%
 wait 0.05

@@ -16,8 +16,8 @@ camera 4 -19 11
 wait 0.25
 expect prop_jet == 0
 expect prop_phase == 0
-until cruiser_maps == 4 3
-expect cruiser_maps == 4
+until cruiser_maps == 5 3
+expect cruiser_maps == 5
 capture idle.png
 set throttle 0.78
 wait 0.7

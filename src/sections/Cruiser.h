@@ -53,10 +53,15 @@ struct Cruiser : private BoatBuilder {
         mount(paint, b);
         mount(fittings, c);
         mount(lights, d);
-        // Keep the finish in metres across patch seams as the hull pitches.
+        // The hull sides already have continuous height coordinates. Keep
+        // coachwork and end caps in the two solid margins of the paint map.
         for (auto& vertex : paint.vertices) {
+            const V tint(vertex.color);
+            if (tint == V(1)) continue;
             const auto p = vertex.position;
-            vertex.uv = {p.z + 0.51f * p.x, p.y + p.x * 0.73f};
+            const float band = tint == graphite ? 0.9375f : 0.0625f;
+            vertex.uv = {0.5f + 0.06f * (p.z + 0.51f * p.x), band + 0.006f * (p.y + 0.73f * p.x)};
+            vertex.color = glm::vec4(1);
         }
         for (auto& vertex : upholstery.vertices) {
             const auto p = vertex.position;
@@ -102,6 +107,12 @@ private:
     }
     static float station(float i) { return glm::mix(-7.15f, 5.75f, i / 36.f); }
 
+    // Cruiser Enamel A uses the same station heights on both sides. A
+    // simplified triangle may cross several stripes without blending paint.
+    static glm::vec2 hullUV(float z, float height) {
+        return {0.5f + z * 0.06f, 0.125f + (height + 0.56f) * 0.48f};
+    }
+
     static constexpr int lightStart = 11, lightEnd = 23;
     void cabinLight(float side) {
         // A single curved opening, with more stations at the swept ends.
@@ -134,7 +145,7 @@ private:
         };
         for (float edge : {0.f, 1.f}) {
             const auto first = paint.vertices.size();
-            patch(paint, edge ? ivory : V(0.35f, 0.42f, 0.44f), samples, 1, [&](float u, float v) {
+            patch(paint, V(1), samples, 1, [&](float u, float v) {
                 // Land on the neighbouring strake's straight edges.
                 const float at = lightStart + bay(u);
                 const float j = std::floor(at);
@@ -145,6 +156,7 @@ private:
             for (auto k = first; k < paint.vertices.size(); ++k) {
                 auto& vertex = paint.vertices[k];
                 const float z = vertex.position.z;
+                vertex.uv = hullUV(z, vertex.position.y / sheer(z));
                 const V du = skin(z + 0.01f, 0.42f, 0) - skin(z - 0.01f, 0.42f, 0);
                 vertex.normal = glm::normalize(glm::cross(du, skin(z, 0.45f, 0) - skin(z, 0.39f, 0)));
             }
@@ -168,25 +180,13 @@ private:
     }
 
     void hull() {
-        struct Station {
-            float w, h;
-            V tint;
-        };
-        const std::array<Station, 14> profile{{{0, -0.56f, ink},
-                                               {0.73f, -0.22f, deep},
-                                               {0.84f, -0.19f, ink},
-                                               {0.88f, 0.04f, ivory},
-                                               {0.889f, 0.063f, V(0.35f, 0.42f, 0.44f)},
-                                               // Keep the transom vertical up to the swim step. The rake starts here.
-                                               {0.889f + 0.086f * (0.42f - 0.063f) / 0.597f, 0.42f, ivory},
-                                               {0.975f, 0.66f, deep},
-                                               {1, 0.86f, graphite},
-                                               {1.003f, 0.902f, ink},
-                                               {1.006f, 0.917f, steel},
-                                               {1.002f, 0.933f, graphite},
-                                               {0.98f, 0.992f, graphite},
-                                               {0.941f, 1.f, deep},
-                                               {0.90f, 0.96f, ink}}};
+        struct Station { float w, h; };
+        const std::array<Station, 14> profile{{
+            {0, -0.56f}, {0.73f, -0.22f}, {0.84f, -0.19f}, {0.88f, 0.04f}, {0.889f, 0.063f},
+            // Keep the transom vertical up to the swim step. The rake starts here.
+            {0.889f + 0.086f * (0.42f - 0.063f) / 0.597f, 0.42f}, {0.975f, 0.66f}, {1, 0.86f},
+            {1.003f, 0.902f}, {1.006f, 0.917f}, {1.002f, 0.933f}, {0.98f, 0.992f}, {0.941f, 1.f}, {0.90f, 0.96f}
+        }};
         constexpr float stern = 5.75f;
         for (float s : {-1.f, 1.f}) {
             for (std::size_t k = 1; k < profile.size(); ++k) {
@@ -194,16 +194,21 @@ private:
                 auto curve = [=](float z, float t) {
                     return section(z, s, glm::mix(a.w, b.w, t), glm::mix(a.h, b.h, t));
                 };
+                const auto first = paint.vertices.size();
                 if (k == 5 || k == 6) {
                     // Stop both strakes exactly at the ends of the opening.
                     for (int start : {0, lightEnd}) {
                         const int count = start ? 36 - lightEnd : lightStart;
-                        patch(paint, a.tint, count, 1,
+                        patch(paint, V(1), count, 1,
                               [&](float u, float v) { return curve(station(start + u * count), v); });
                     }
                 } else {
-                    patch(k == 10 ? metal : paint, a.tint, 36, 1,
+                    patch(k == 10 ? metal : paint, k == 10 ? steel : V(1), 36, 1,
                           [&](float u, float v) { return curve(station(u * 36), v); });
+                }
+                for (auto j = first; j < paint.vertices.size(); ++j) {
+                    auto& vertex = paint.vertices[j];
+                    vertex.uv = hullUV(vertex.position.z, glm::mix(a.h, b.h, vertex.uv.y));
                 }
                 // Close the stem, the transom below the steps, and the returns around the aft cockpit.
                 patch(paint, deep, 1, 1, [&](float u, float v) {
@@ -261,12 +266,18 @@ private:
             bevelBox(fittings, centre + V(s * 0.031f, 0, 0), {0.012f, 0.053f, 0.085f}, 0.011f, ink);
             // The rail bends inboard as it approaches the stem.
             const auto lifeline = [=](float z, float height) {
-                return V(s * beam(z) * 0.967f, sheer(z) + height * (1 - glm::smoothstep(1.5f, 3.95f, z)), z);
+                return V(s * beam(z) * 0.967f, sheer(z) + height, z);
             };
-            for (float h : {0.29f, 0.57f})
-                tube(metal, steel, h > 0.3f ? 0.018f : 0.009f, 32,
-                     [&](float t) { return lifeline(glm::mix(-7.15f, 3.95f, t), h); });
-            for (float z : {-7.03f, -6.32f, -5.17f, -3.88f, -2.56f, -1.16f, 0.27f, 1.68f, 2.96f})
+            // Return the top rail to the deck just forward of the aft cleat.
+            // The lower tube terminates on the sloping return at half height.
+            tube(metal, steel, 0.018f, 30, [&](float t) {
+                const float z = glm::mix(-7.15f, 3.58f, t);
+                return lifeline(z, std::min(0.57f, 0.57f * (3.50f - z)));
+            });
+            tube(metal, steel, 0.009f, 30, [&](float t) {
+                return lifeline(glm::mix(-7.15f, 3.f, t), 0.285f);
+            });
+            for (float z : {-7.03f, -6.32f, -5.17f, -3.88f, -2.56f, -1.16f, 0.27f, 1.68f})
                 rail(lifeline(z, -0.02f), lifeline(z, 0.57f), 0.014f);
             for (float z : {-5.7f, 0.55f, 3.74f}) {
                 const V p = lifeline(z, 0.022f);

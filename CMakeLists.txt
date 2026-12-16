@@ -28,7 +28,7 @@ quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src
     TEXTURES materials/rock_face_03_diff_4k.jpg
              materials/plaster_color.jpg materials/limestone_color.jpg
              materials/wood_color.jpg materials/bark_color.jpg materials/pinna_color.jpg materials/foliage_color.jpg
-             materials/cruiser_teak_a.png materials/cruiser_vinyl_a.png
+             materials/cruiser_enamel_a.png materials/cruiser_teak_a.png materials/cruiser_vinyl_a.png
     DATA_TEXTURES materials/cruiser_stainless_mr.png materials/cruiser_vinyl_mr.png
                   materials/rock_face_03_arm_2k.jpg materials/rock_face_03_nor_gl_4k.jpg
                   materials/plaster_mr.jpg materials/plaster_normal.jpg materials/limestone_mr.jpg materials/limestone_normal.jpg

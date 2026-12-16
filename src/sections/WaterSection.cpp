@@ -1568,7 +1568,8 @@ public:
         m_cruiserMaps = {m_scans->loadTexture("materials/cruiser_teak_a.ktx2"),
                          m_scans->loadTexture("materials/cruiser_vinyl_a.ktx2"),
                          m_scans->loadTexture("materials/cruiser_vinyl_mr.ktx2"),
-                         m_scans->loadTexture("materials/cruiser_stainless_mr.ktx2")};
+                         m_scans->loadTexture("materials/cruiser_stainless_mr.ktx2"),
+                         m_scans->loadTexture("materials/cruiser_enamel_a.ktx2")};
         const Cruiser cruiser;
         const auto addPart = [&](const MeshData& part, const MaterialDesc& desc) -> Result<void> {
             const auto mesh = addMesh(s, part);
@@ -1580,6 +1581,7 @@ public:
                                              .roughness = 0.17f,
                                              .metallic = 0.32f,
                                              .doubleSided = true,
+                                             .textures = {m_cruiserMaps[4]->texture()},
                                              .params = {glm::vec4(0), glm::vec4(-2, 0, 1, 0)},
                                              .name = "marine enamel",
                                              .waterSlopes = true});
@@ -6519,7 +6521,7 @@ private:
     glm::vec3 m_saltmarshBase{};
     int m_houseLod = -1; // automatic, or a fixed level for a capture
     int m_requestedHouseLod = -1;
-    std::array<assets::AssetRef<TextureAsset>, 4> m_cruiserMaps;
+    std::array<assets::AssetRef<TextureAsset>, 5> m_cruiserMaps;
     std::vector<assets::AssetRef<TextureAsset>> m_maps;
     std::array<assets::AssetRef<TextureAsset>, 3> m_poleMaps, m_plasterMaps, m_pavingMaps, m_rockMaps;
     struct TreeParts {
