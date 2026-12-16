@@ -1435,7 +1435,7 @@ public:
             if (!map) return Error{map.error()};
             skyline = *map;
         }
-        if (auto r = buildCruiser(c, s, *enamel, *vinyl, *bulb, skyline); !r) return r;
+        if (auto r = buildCruiser(c, s, *bulb, skyline); !r) return r;
         const auto marker = s.addMaterial({.surface = c.sand,
                                            .roughness = 0.52f,
                                            .params = {glm::vec4(0), glm::vec4(2, 0, 0, 0)},
@@ -1564,7 +1564,11 @@ public:
         return {};
     }
 
-    Result<void> buildCruiser(Context& c, Scene& s, TextureId enamel, TextureId vinyl, MeshId bulb, TextureId skyline) {
+    Result<void> buildCruiser(Context& c, Scene& s, MeshId bulb, TextureId skyline) {
+        m_cruiserMaps = {m_scans->loadTexture("materials/cruiser_teak_a.ktx2"),
+                         m_scans->loadTexture("materials/cruiser_vinyl_a.ktx2"),
+                         m_scans->loadTexture("materials/cruiser_vinyl_mr.ktx2"),
+                         m_scans->loadTexture("materials/cruiser_stainless_mr.ktx2")};
         const Cruiser cruiser;
         const auto addPart = [&](const MeshData& part, const MaterialDesc& desc) -> Result<void> {
             const auto mesh = addMesh(s, part);
@@ -1576,8 +1580,7 @@ public:
                                              .roughness = 0.17f,
                                              .metallic = 0.32f,
                                              .doubleSided = true,
-                                             .textures = {enamel},
-                                             .params = {glm::vec4(0), glm::vec4(-2, 0, 0, 0)},
+                                             .params = {glm::vec4(0), glm::vec4(-2, 0, 1, 0)},
                                              .name = "marine enamel",
                                              .waterSlopes = true});
             !r)
@@ -1608,19 +1611,22 @@ public:
             return r;
         if (auto r = addPart(cruiser.fittings, {.roughness = 0.49f, .doubleSided = true, .name = "cockpit"}); !r)
             return r;
-        if (auto r =
-                addPart(cruiser.metal,
-                        {.roughness = 0.20f, .metallic = 0.87f, .doubleSided = true, .name = "polished stainless"});
+        if (auto r = addPart(cruiser.metal, {.roughness = 1.f,
+                                             .metallic = 1.f,
+                                             .doubleSided = true,
+                                             .textures = {TextureId{}, m_cruiserMaps[3]->texture()},
+                                             .name = "polished stainless"});
             !r)
             return r;
-        if (auto r =
-                addPart(cruiser.upholstery, {.roughness = 0.54f, .textures = {vinyl}, .name = "marine upholstery"});
+        if (auto r = addPart(cruiser.upholstery, {.roughness = 1.f,
+                                                  .textures = {m_cruiserMaps[1]->texture(), m_cruiserMaps[2]->texture()},
+                                                  .name = "marine upholstery"});
             !r)
             return r;
         if (auto r = addPart(cruiser.planks, {.surface = c.sand,
                                               .roughness = 0.38f,
-                                              .textures = {enamel},
-                                              .params = {glm::vec4(0), glm::vec4(-3, 0, 0, 0)},
+                                              .textures = {m_cruiserMaps[0]->texture()},
+                                              .params = {glm::vec4(0), glm::vec4(-3, 0, 1, 0)},
                                               .name = "satin teak"});
             !r)
             return r;
@@ -1873,12 +1879,11 @@ public:
         m_bed.push_back(s.addInstance({.mesh = *bottom,
                                       .material = s.addMaterial({.baseColor = {.65f, .57f, .39f, 1.f}}),
                                       .castsShadows = false, .waterBed = true}));
-        const auto enamel = boatFinish(s, false), vinyl = boatFinish(s, true);
-        if (!enamel) return Error{enamel.error()};
-        if (!vinyl) return Error{vinyl.error()};
+        m_manager = std::make_unique<assets::AssetManager>(c.app.jobs(), c.app.assets().settings());
+        m_scans.emplace(s, *m_manager);
         const auto bulb = addMesh(s, sphereMesh(1.0f, 10, 16));
         if (!bulb) return Error{bulb.error()};
-        if (auto r = buildCruiser(c, s, *enamel, *vinyl, *bulb, {}); !r) return r;
+        if (auto r = buildCruiser(c, s, *bulb, {}); !r) return r;
         m_sun = s.addLight({.type = LightType::Directional});
         m_boat.ride = .02f;
         dayConditions(false);
@@ -2050,7 +2055,7 @@ public:
     void updateAssets() {
         m_manager->update();
         m_scans->update();
-        if (m_houseReady) return;
+        if (m_strategy || m_houseReady) return;
         const auto& house = m_scans->model(m_saltmarsh);
         if (!house.ready() || house->parts().empty()) return;
         // Only reveal the complete model. A failed map keeps its fallback instead
@@ -2087,10 +2092,8 @@ public:
     }
 
     void update(Context& c, double frameDt) override {
-        if (!m_strategy) {
-            updateAssets();
-            updateHouseDetail(*m_scans->model(m_saltmarsh));
-        }
+        updateAssets();
+        if (!m_strategy) updateHouseDetail(*m_scans->model(m_saltmarsh));
         m_stats = c.renderer.stats();
         if (m_helm || m_strategy) {
             const auto& input = c.app.input();
@@ -2559,6 +2562,8 @@ public:
         if (name == "rock_maps")
             return double(
                 std::count_if(m_rockMaps.begin(), m_rockMaps.end(), [](const auto& map) { return map.ready(); }));
+        if (name == "cruiser_maps")
+            return double(std::count_if(m_cruiserMaps.begin(), m_cruiserMaps.end(), [](const auto& map) { return map.ready(); }));
         if (name == "plant_maps")
             return double(std::count_if(m_maps.begin(), m_maps.end(), [](const auto& map) { return map.ready(); }));
         if (name == "fan_palms") return double(m_fanPalms);
@@ -2928,6 +2933,7 @@ public:
         m_treePlacements.clear();
         m_treeStream.reset();
 #endif
+        m_cruiserMaps = {};
         m_maps.clear();
         m_poleMaps = {};
         m_plasterMaps = {};
@@ -6513,6 +6519,7 @@ private:
     glm::vec3 m_saltmarshBase{};
     int m_houseLod = -1; // automatic, or a fixed level for a capture
     int m_requestedHouseLod = -1;
+    std::array<assets::AssetRef<TextureAsset>, 4> m_cruiserMaps;
     std::vector<assets::AssetRef<TextureAsset>> m_maps;
     std::array<assets::AssetRef<TextureAsset>, 3> m_poleMaps, m_plasterMaps, m_pavingMaps, m_rockMaps;
     struct TreeParts {

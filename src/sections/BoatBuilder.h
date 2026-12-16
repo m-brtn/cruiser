@@ -77,9 +77,49 @@ struct BoatBuilder {
             }
     }
 
+    // One bevel strip on each edge. Share the 24 face vertices across strips
+    // and corner triangles so the highlights roll between flat face normals.
+    static void bevelBox(Mesh& dst, V p, V half, float radius, V color, float tilt = 0) {
+        const V inner = half - glm::min(V(radius), half * 0.96f);
+        const auto rotate = [=](V v) {
+            return V(v.x, v.y * std::cos(tilt) - v.z * std::sin(tilt), v.y * std::sin(tilt) + v.z * std::cos(tilt));
+        };
+        std::uint32_t corner[8][3];
+        for (int c = 0; c < 8; ++c) {
+            const V sign(c & 1 ? 1 : -1, c & 2 ? 1 : -1, c & 4 ? 1 : -1);
+            for (int k = 0; k < 3; ++k) {
+                V q = inner, n(0), tangent(0);
+                q[k] = half[k];
+                n[k] = sign[k];
+                tangent[(k + 1) % 3] = 1;
+                corner[c][k] = std::uint32_t(dst.vertices.size());
+                dst.vertices.push_back({p + rotate(q * sign), rotate(n), {0, 0}, glm::vec4(color, 1),
+                                        glm::vec4(rotate(tangent), -1)});
+            }
+        }
+        auto face = [&](int a, int b, int c, int d = -1) {
+            const auto& v = dst.vertices;
+            const V cross = glm::cross(v[b].position - v[a].position, v[c].position - v[a].position);
+            if (glm::dot(cross, v[a].normal + v[b].normal + v[c].normal) < 0) std::swap(a, c);
+            for (int i : {a, b, c}) dst.indices.push_back(i);
+            if (d >= 0)
+                for (int i : {a, c, d}) dst.indices.push_back(i);
+        };
+        for (int c = 0; c < 8; ++c) {
+            face(corner[c][0], corner[c][1], corner[c][2]);
+            for (int k = 0; k < 3; ++k) {
+                const int i = (k + 1) % 3, j = (k + 2) % 3, next = c | (1 << k);
+                if (next != c) face(corner[c][i], corner[c][j], corner[next][j], corner[next][i]);
+                if (c == 0 || c == (1 << k))
+                    face(corner[c][k], corner[c | (1 << i)][k], corner[c | (1 << i) | (1 << j)][k],
+                         corner[c | (1 << j)][k]);
+            }
+        }
+    }
+
     template <class Curve>
-    static void tube(Mesh& dst, V color, float radius, int steps, Curve path, V guide = V(0, 1, 0)) {
-        patch(dst, color, steps, 10, [&](float t, float v) {
+    static void tube(Mesh& dst, V color, float radius, int steps, Curve path, V guide = V(0, 1, 0), int sides = 10) {
+        patch(dst, color, steps, sides, [&](float t, float v) {
             const V axis = glm::normalize(path(std::min(t + 0.002f, 1.f)) - path(std::max(t - 0.002f, 0.f)));
             const V a = glm::normalize(glm::cross(guide, axis)), b = glm::cross(a, axis);
             return path(t) + radius * (a * std::cos(2 * pi * v) + b * std::sin(2 * pi * v));

@@ -950,7 +950,12 @@ QuenchSurface marineFinish(QuenchSurface s, QuenchSurfaceInput i, bool teak, flo
     const float stain = valueNoise(p*float2(6.7,3.8));
     const float water = saturate(wet*(0.78+0.41*stain)+0.29*(1.0-smoothstep(0.15,0.8,height)));
     float bump = 0;
-    if (teak) {
+    if (quenchMaterial.params[1].z > 0.5) {
+        // The sport boat has sealed gelcoat and clean, pre-grained planks.
+        // Water still darkens the wood and beads on both finishes.
+        s.albedo *= 1.0 - (teak ? 0.22 : 0.055)*water;
+        s.roughness = lerp(teak ? 0.42 : 0.17,teak ? 0.216 : 0.116,water);
+    } else if (teak) {
         const float u = p.x + 0.0027*valueNoise(p*float2(18,3));
         const float fibres = valueNoise(float2(u*287,p.y*5.7))-0.5;
         const float fine = (valueNoise(float2(u*642,p.y*12.7))-0.5)*sandShows(0.004,pixel);

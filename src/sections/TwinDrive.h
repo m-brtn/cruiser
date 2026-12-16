@@ -26,8 +26,9 @@ struct TwinDrive : private BoatBuilder {
     bool yacht = false;
     bool visible = false;
 
-    static void barrel(Mesh& mesh, V centre, float length, float radius, V tint) {
-        patch(mesh, tint, 20, 8, [&](float u, float v) {
+    static void barrel(Mesh& mesh, V centre, float length, float radius, V tint, bool compact = false) {
+        patch(mesh, tint, compact ? 12 : 20, compact ? 3 : 8, [&](float u, float v) {
+            if (compact) v = v < 0.5f ? 0.375f * v : 1.f - 0.375f * (1.f - v);
             const float r = radius * std::min(1.f, 7.8f * std::min(v, 1.f - v));
             return centre + V(r * std::cos(u * 2 * pi), r * std::sin(u * 2 * pi), (v - 0.5f) * length);
         });
@@ -35,11 +36,12 @@ struct TwinDrive : private BoatBuilder {
 
     static Mesh propeller(float radius, int blades, float handed, V tint) {
         Mesh mesh;
-        barrel(mesh, V(0), radius * 0.55f, radius * 0.245f, tint);
-        barrel(mesh, aft * (radius * 0.27f), radius * 0.20f, radius * 0.15f, nickel);
+        const bool compact = radius < 0.3f;
+        barrel(mesh, V(0), radius * 0.55f, radius * 0.245f, tint, compact);
+        barrel(mesh, aft * (radius * 0.27f), radius * 0.20f, radius * 0.15f, nickel, compact);
         for (int j = 0; j < blades; j++) {
             // A swept blade with decreasing pitch and a rounded tip.
-            patch(mesh, tint, 12, 8, [&](float u, float v) {
+            patch(mesh, tint, compact ? 5 : 12, compact ? 4 : 8, [&](float u, float v) {
                 const float chord = (v - 0.5f) * std::sqrt(1.f - u * u) * (0.86f + 0.38f * u);
                 const float a = j * (2 * pi / blades) + handed * (0.78f * u * u + 1.48f * chord);
                 const float r = 0.19f + 0.81f * u;
@@ -68,12 +70,12 @@ struct TwinDrive : private BoatBuilder {
                          0.23f + 0.17f * v + (0.71f - 0.16f * v) * std::cos(a));
             });
         } else {
-            roundPart(base, {0, 0, 0}, {0.22f, 0.30f, 0.19f}, 0.08f, enamel);
-            roundPart(fin, {0, 0, 0.15f}, {0.18f, 0.23f, 0.22f}, 0.075f, enamel);
-            roundPart(fin, {0, -0.36f, 0.18f}, {0.095f, 0.36f, 0.165f}, 0.066f, enamel);
-            roundPart(fin, {0, -0.44f, 0.26f}, {0.21f, 0.018f, 0.312f}, 0.014f, nickel);
-            barrel(fin, {0, screw.y, 0.17f}, 0.49f, 0.102f, enamel);
-            roundPart(fin, {0, -0.87f, 0.18f}, {0.025f, 0.17f, 0.10f}, 0.02f, enamel);
+            bevelBox(base, {0, 0, 0}, {0.22f, 0.30f, 0.19f}, 0.08f, enamel);
+            bevelBox(fin, {0, 0, 0.15f}, {0.18f, 0.23f, 0.22f}, 0.075f, enamel);
+            bevelBox(fin, {0, -0.36f, 0.18f}, {0.095f, 0.36f, 0.165f}, 0.066f, enamel);
+            bevelBox(fin, {0, -0.44f, 0.26f}, {0.21f, 0.018f, 0.312f}, 0.014f, nickel);
+            barrel(fin, {0, screw.y, 0.17f}, 0.49f, 0.102f, enamel, true);
+            bevelBox(fin, {0, -0.87f, 0.18f}, {0.025f, 0.17f, 0.10f}, 0.02f, enamel);
         }
         const auto support = addMesh(scene, base), steering = addMesh(scene, fin);
         if (!support) return quench::Error{support.error()};

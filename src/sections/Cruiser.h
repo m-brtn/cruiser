@@ -62,9 +62,13 @@ struct Cruiser : private BoatBuilder {
             const auto p = vertex.position;
             vertex.uv = {p.x * 2.4f + 0.6f * p.z, p.z * 1.8f - p.y * 2.3f};
         }
+        for (auto& vertex : metal.vertices) {
+            const auto p = vertex.position;
+            vertex.uv = {p.z + 0.61f * p.x, p.y - p.x * 0.74f};
+        }
         for (auto& vertex : planks.vertices) {
             const auto p = vertex.position;
-            vertex.uv = {p.x, p.z + p.y};
+            vertex.uv = {p.x * 1.6f, (p.z + p.y) * 0.67f};
         }
     }
 
@@ -73,6 +77,11 @@ private:
     static constexpr V ink{0.008f, 0.011f, 0.014f}, smoke{0.021f, 0.035f, 0.042f};
     static constexpr V steel{0.68f, 0.72f, 0.75f}, ivory{0.82f, 0.76f, 0.59f};
     static constexpr V honey{0.64f, 0.437f, 0.24f}, teak{0.441f, 0.224f, 0.089f};
+    template <class Curve>
+    static void tube(Mesh& dst, V color, float r, int steps, Curve path, V guide = V(0, 1, 0)) {
+        BoatBuilder::tube(dst, color, r, steps, path, guide, r > 0.06f ? 12 : r > 0.016f ? 6 : 4);
+    }
+
     void rail(V a, V b, float r, V color = steel) {
         tube(
             metal, color, r, 1, [&](float u) { return glm::mix(a, b, u); },
@@ -91,21 +100,20 @@ private:
         const float stern = glm::smoothstep(3.f, 5.75f, z) * (1.60f * std::max(0.f, height - 0.42f) - 0.41f);
         return {side * beam(z) * width, height * sheer(z), z + rake - stern};
     }
-    static float station(float i) { return glm::mix(-7.15f, 5.75f, i / 72.f); }
+    static float station(float i) { return glm::mix(-7.15f, 5.75f, i / 36.f); }
 
-    static constexpr int lightStart = 22, lightEnd = 46;
+    static constexpr int lightStart = 11, lightEnd = 23;
     void cabinLight(float side) {
         // A single curved opening, with more stations at the swept ends.
         // Work in the hull's own coordinates. All strips share both edges
         // with their neighbours, including the seal and the inset glass.
-        // A full sixteen intervals in each end bay, then four per
-        // station. Keep the existing hull vertices on both long edges.
+        // Only the two rounded ends need more than one sample per hull station.
         constexpr int bays = lightEnd - lightStart;
-        constexpr int samples = 2 * 16 + (bays - 2) * 4;
+        constexpr int samples = 2 * 6 + (bays - 2);
         const auto bay = [](float u) {
             const float j = u * samples;
             const float t = std::min(j, samples - j);
-            const float curved = t < 16.f ? t * t / 256.f : 1.f + (t - 16.f) * 0.25f;
+            const float curved = t < 6.f ? t * t / 36.f : 1.f + (t - 6.f);
             return j < 0.5f * samples ? curved : bays - curved;
         };
         const auto skin = [side](float z, float h, float depth) {
@@ -145,7 +153,7 @@ private:
                   [&](float u, float v) { return pane(u, edge, 0.009f + v * 0.012f, 0.006f + v * 0.005f); });
         }
         const auto firstGlass = portlight.vertices.size();
-        patch(portlight, V(0.009f, 0.019f, 0.027f), samples, 8,
+        patch(portlight, V(0.009f, 0.019f, 0.027f), samples, 1,
               [&](float u, float v) { return pane(u, v, 0.021f, 0.011f); });
         // The two edges meet at the ends. Use the hull normal there too,
         // since a collapsed column cannot supply a transverse derivative.
@@ -189,13 +197,13 @@ private:
                 if (k == 5 || k == 6) {
                     // Stop both strakes exactly at the ends of the opening.
                     for (int start : {0, lightEnd}) {
-                        const int count = start ? 72 - lightEnd : lightStart;
+                        const int count = start ? 36 - lightEnd : lightStart;
                         patch(paint, a.tint, count, 1,
                               [&](float u, float v) { return curve(station(start + u * count), v); });
                     }
                 } else {
-                    patch(k == 10 ? metal : paint, a.tint, 72, 1,
-                          [&](float u, float v) { return curve(station(u * 72), v); });
+                    patch(k == 10 ? metal : paint, a.tint, 36, 1,
+                          [&](float u, float v) { return curve(station(u * 36), v); });
                 }
                 // Close the stem, the transom below the steps, and the returns around the aft cockpit.
                 patch(paint, deep, 1, 1, [&](float u, float v) {
@@ -210,53 +218,64 @@ private:
                 });
             }
             cabinLight(s);
-            for (int j = 1; j <= 4; ++j) {
-                const float z = 4.68f + j * 0.153f;
-                const V centre = section(z, s, 0.9174f, 0.255f);
-                const V out(s, -0.144f * beam(z) / sheer(z), 0.012f * z);
-                const float r = 0.034f + 0.004f * j;
-                bezel(metal, centre, out, r, steel, false);
-                bezel(fittings, centre, out, r, ink, true);
+            // Match the four through-hulls to the actual facets. The raked
+            // transom shifts stations aft, so space them in finished hull Z.
+            constexpr float radius = 0.044f, height = 0.28f, pitch = 0.18f;
+            for (int j = 0; j < 4; ++j) {
+                const float z = 5.13f + j * pitch;
+                auto edge = [&](int i, int k) {
+                    return section(station(float(i)), s, profile[k].w, profile[k].h);
+                };
+                int i = 0;
+                while (i < 35 && edge(i + 1, 4).z < z) ++i;
+                const V a = edge(i, 4), b = edge(i + 1, 4), c = edge(i, 5), d = edge(i + 1, 5);
+                const float t = (z - a.z) / (b.z - a.z);
+                const V low = glm::mix(a, b, t), high = glm::mix(c, d, t);
+                const V centre = glm::mix(low, high, (height - low.y) / (high.y - low.y));
+                const V out = s * glm::normalize(glm::cross(high - low, b - a));
+                bezel(metal, centre, out, radius, steel, false);
+                bezel(fittings, centre, out, radius, ink, true);
             }
-            tube(metal, steel, 0.014f, 72,
-                 [&](float t) { return section(glm::mix(-5.65f, 5.69f, t), s, 0.978f, 0.66f); });
+            tube(metal, steel, 0.014f, 31, [&](float t) {
+                return section(station(4 + 31 * t), s, 0.979f, 0.66f);
+            });
             // The narrow side deck becomes the staircase at the transom.
-            patch(fittings, ivory, 64, 1, [&](float u, float v) {
+            patch(fittings, ivory, 36, 1, [&](float u, float v) {
                 const float z = glm::mix(-7.15f, 4.25f, u);
                 return V(s * beam(z) * glm::mix(0.52f + 0.14f * glm::smoothstep(-2.f, -1.34f, z), 0.935f, v),
                          sheer(z) - 0.025f, z);
             });
-            patch(paint, graphite, 40, 1, [&](float u, float v) {
+            patch(paint, graphite, 16, 1, [&](float u, float v) {
                 const float z = glm::mix(-0.2f, stern, u);
                 const V cap = section(z, s, 0.90f, 0.96f);
                 return glm::mix(cap, V(s * beam(z) * 0.85f, 0.24f, z), v);
             });
             // Navigation lamp on a polished socket above the side glass.
             const V light = sidelight(s);
-            roundPart(metal, light, {0.039f, 0.069f, 0.115f}, 0.036f, steel);
-            roundPart(glass, light + V(0.034f * s, 0, 0), {0.044f, 0.051f, 0.086f}, 0.042f,
+            bevelBox(metal, light, {0.039f, 0.069f, 0.115f}, 0.036f, steel);
+            bevelBox(glass, light + V(0.034f * s, 0, 0), {0.044f, 0.051f, 0.086f}, 0.042f,
                       s < 0 ? V(0.51f, 0.018f, 0.01f) : V(0.015f, 0.32f, 0.104f));
             // Recessed fairlead with a bright bezel on each quarter.
             const V centre = section(5.24f, s, 0.980f, 0.667f);
-            roundPart(metal, centre, {0.037f, 0.085f, 0.118f}, 0.034f, steel);
-            roundPart(fittings, centre + V(s * 0.031f, 0, 0), {0.012f, 0.053f, 0.085f}, 0.011f, ink);
+            bevelBox(metal, centre, {0.037f, 0.085f, 0.118f}, 0.034f, steel);
+            bevelBox(fittings, centre + V(s * 0.031f, 0, 0), {0.012f, 0.053f, 0.085f}, 0.011f, ink);
             // The rail bends inboard as it approaches the stem.
             const auto lifeline = [=](float z, float height) {
                 return V(s * beam(z) * 0.967f, sheer(z) + height * (1 - glm::smoothstep(1.5f, 3.95f, z)), z);
             };
             for (float h : {0.29f, 0.57f})
-                tube(metal, steel, h > 0.3f ? 0.018f : 0.009f, 68,
+                tube(metal, steel, h > 0.3f ? 0.018f : 0.009f, 32,
                      [&](float t) { return lifeline(glm::mix(-7.15f, 3.95f, t), h); });
             for (float z : {-7.03f, -6.32f, -5.17f, -3.88f, -2.56f, -1.16f, 0.27f, 1.68f, 2.96f})
                 rail(lifeline(z, -0.02f), lifeline(z, 0.57f), 0.014f);
             for (float z : {-5.7f, 0.55f, 3.74f}) {
                 const V p = lifeline(z, 0.022f);
-                roundPart(metal, p - V(0, 0.021f, 0), {0.037f, 0.009f, 0.094f}, 0.008f, steel);
+                bevelBox(metal, p - V(0, 0.021f, 0), {0.037f, 0.009f, 0.094f}, 0.008f, steel);
                 for (float dz : {-0.057f, 0.057f}) rail(p + V(0, -0.018f, dz), p + V(0, 0.022f, dz), 0.018f);
-                roundPart(metal, p + V(0, 0.024f, 0), {0.022f, 0.014f, 0.131f}, 0.013f, steel);
+                bevelBox(metal, p + V(0, 0.024f, 0), {0.022f, 0.014f, 0.131f}, 0.013f, steel);
             }
         }
-        patch(fittings, ivory, 56, 4, [](float u, float v) {
+        patch(fittings, ivory, 20, 1, [](float u, float v) {
             const float z = glm::mix(-7.15f, -1.32f, u);
             return V((2 * v - 1) * beam(z) * 0.64f, sheer(z) - 0.055f, z);
         });
@@ -270,13 +289,18 @@ private:
         // Keep the side edge a straight generator all the way to the roof.
         return glm::mix(foot, head, v) + V(0, 0.071f, -0.064f) * (4 * v * (1 - v) * (1 - q));
     }
-    static constexpr float arch = 0.742f;
+    static constexpr float arch = 0.742f, pillarEnd = 0.863f, cornerStart = 0.955f;
+    static float cornerAngle(float t) {
+        return glm::smoothstep(cornerStart, 1.f, t) * (pi * 0.5f);
+    }
     static V roof(float x, float t) {
+        // Sweep the last section through a true quadrant. The side roll
+        // turns with it, ending tangent to the straight transom edge.
         const float q = x * x;
-        const float round = glm::smoothstep(0.94f, 1.f, t);
-        const V tail((1.365f - 0.085f * round) * x, 2.497f - 0.071f * q,
-                     4.703f - 0.188f * q * q - 0.063f * std::pow(q, 12.f));
-        return glm::mix(windscreen(x, 1), tail, t) + V(0.055f * x, 0.141f, 0) * (4 * t * (1 - t));
+        const float a = cornerAngle(t), u = std::min(t, cornerStart);
+        const V tail(1.365f * x, 2.497f - 0.071f * q, 4.643f);
+        const V deck = glm::mix(windscreen(x, 1), tail, u) + V(0.055f * x, 0.141f, 0) * (4 * u * (1 - u));
+        return deck + V(0.24f * x * (std::cos(a) - 1), -0.02f * std::sin(a), 0.24f * std::sin(a));
     }
     static V window(float s, float t, float v) {
         // End rake fades to zero at the centre mullion.
@@ -294,102 +318,124 @@ private:
     void canopy() {
         // Foredeck rises to the foot of the screen and flares over the side decks.
         const auto brow = [](float x, float t) {
-            const V nose(0.614f * x, 1.772f - 0.054f * x * x, -5.474f + 0.283f * x * x * x * x);
+            const V nose(0.734f * x, 1.791f - 0.042f * x * x, -5.474f + 0.165f * x * x * x * x);
             return glm::mix(nose, windscreen(x, 0), t) + V(x * 0.048f, 0.074f, 0) * (4 * t * (1 - t));
         };
-        patch(paint, graphite, 40, 22, [&](float u, float v) { return brow(2 * u - 1, v); });
-        patch(paint, graphite, 36, 1, [&](float u, float v) { return brow(2 * u - 1, 0) - V(0, 0.24f * v, 0); });
-        patch(panes, smoke, 48, 20, [](float u, float v) { return windscreen(2 * u - 1, v); });
+        patch(paint, graphite, 20, 6, [&](float u, float v) { return brow(2 * u - 1, v); });
+        patch(paint, graphite, 20, 1, [&](float u, float v) { return brow(2 * u - 1, 0) - V(0, 0.24f * v, 0); });
+        patch(panes, smoke, 20, 6, [](float u, float v) { return windscreen(2 * u - 1, v); });
+        // Parked twin wipers follow the curvature of the glass.
+        for (float x : {-0.42f, 0.42f}) {
+            const auto glassPoint = [&](float u, float v) { return windscreen(u, v) + V(0, 0.014f, -0.009f); };
+            tube(fittings, ink, 0.011f, 6, [&](float t) { return glassPoint(x + (t - 0.5f) * 0.59f, 0.094f); });
+            rail(glassPoint(x - 0.21f, 0.01f), glassPoint(x, 0.094f), 0.011f, ink);
+        }
         // Open sliding hatch. The headliner ends at the same four reveals.
-        const auto panel = [&](float l, float r, float a, float b) {
+        constexpr float edge = 0.8f, front = 0.043f, back = 0.398f;
+        const auto panel = [&](float l, float r, float a, float b, int nx, int nz) {
             for (float drop : {0.f, 0.115f})
-                patch(drop == 0 ? paint : fittings, drop == 0 ? graphite : V(0.42f, 0.39f, 0.31f), 24, 16,
+                patch(drop == 0 ? paint : fittings, drop == 0 ? graphite : V(0.42f, 0.39f, 0.31f), nx, nz,
                       [&](float u, float v) { return roof(glm::mix(l, r, u), glm::mix(a, b, v)) - V(0, drop, 0); });
         };
-        constexpr float edge = 0.773f, front = 0.043f, back = 0.398f;
-        panel(-1, 1, 0, front);
-        panel(-1, 1, back, 1);
-        for (float s : {-1.f, 1.f}) {
-            panel(s * edge, s, front, back);
-            patch(fittings, ink, 16, 1,
-                  [&](float u, float v) { return roof(s * edge, glm::mix(front, back, u)) - V(0, 0.116f * v, 0); });
-            tube(metal, deep, 0.021f, 24, [&](float u) { return roof(s * edge, glm::mix(front, 0.613f, u)); });
+        struct Strip { float from, to; int steps; };
+        constexpr std::array<Strip, 6> strips{{{0, front, 1}, {front, back, 6}, {back, arch, 6},
+                                               {arch, pillarEnd, 6}, {pillarEnd, cornerStart, 4}, {cornerStart, 1, 6}}};
+        for (auto [a, b, steps] : strips) {
+            if (a == front) {
+                for (float s : {-1.f, 1.f}) {
+                    panel(s * edge, s, a, b, 2, steps);
+                    patch(fittings, ink, steps, 1, [&](float u, float v) {
+                        return roof(s * edge, glm::mix(a, b, u)) - V(0, 0.115f * v, 0);
+                    });
+                    tube(metal, deep, 0.021f, 10, [&](float u) { return roof(s * edge, glm::mix(front, 0.613f, u)); });
+                }
+            } else {
+                panel(-1, 1, a, b, 20, steps);
+            }
         }
         for (float t : {front, back})
-            patch(fittings, ink, 24, 1,
+            patch(fittings, ink, 16, 1,
                   [&](float u, float v) { return roof((2 * u - 1) * edge, t) - V(0, 0.116f * v, 0); });
         // The trailing edge rolls over to the headliner, including the corners.
-        patch(paint, graphite, 64, 14, [](float u, float v) {
+        patch(paint, graphite, 20, 6, [](float u, float v) {
             return roof(2 * u - 1, 1) + V(0, 0.0575f * (std::cos(v * pi) - 1), 0.0575f * std::sin(v * pi));
         });
-        patch(glass, ink, 28, 12,
+        patch(glass, ink, 12, 3,
               [](float u, float v) { return roof((2 * u - 1) * 0.657f, 0.448f + v * 0.142f) + V(0, 0.012f, 0); });
-        patch(fittings, ink, 40, 1, [](float u, float v) { return roof(2 * u - 1, 0) - V(0, v * 0.115f, 0); });
-        for (float t : {0.f, 1.f}) tube(metal, deep, 0.035f, 44, [&](float u) { return windscreen(2 * u - 1, t); });
+        patch(fittings, ink, 20, 1, [](float u, float v) { return roof(2 * u - 1, 0) - V(0, v * 0.115f, 0); });
+        for (float t : {0.f, 1.f}) tube(metal, deep, 0.035f, 20, [&](float u) { return windscreen(2 * u - 1, t); });
         for (float s : {-1.f, 1.f}) {
-            patch(paint, graphite, 30, 3, [&](float u, float v) { return brow(s, u) + V(0.026f * s, -0.49f, 0) * v; });
-            patch(panes, smoke, 32, 14, [&](float u, float v) { return window(s, u, v); });
-            patch(paint, graphite, 32, 3,
-                  [&](float u, float v) { return window(s, u, 0) + V(0.021f * s, -0.51f, 0) * v; });
+            patch(paint, graphite, 6, 1, [&](float u, float v) { return brow(s, u) + V(0.026f * s, -0.49f, 0) * v; });
             // Roll the outer skin over the window rail and continue the
             // same section round the overhang. Its lower edge is also the
             // upper boundary of the swept rear pillar.
             const auto lower = [&](float t) {
                 if (t <= arch) return window(s, t / arch, 1);
-                const float f = glm::smoothstep(arch, arch + 0.146f, t);
+                const float f = glm::smoothstep(arch, pillarEnd, t);
                 return roof(s, t) + V(0, -glm::mix(0.319f, 0.115f, f), 0);
             };
             const auto rim = [&](float t, float v) {
                 const V top = roof(s, t), base = lower(t);
-                const float reach = glm::smoothstep(0.f, 0.13f, t) * (1 - glm::smoothstep(0.935f, 1.f, t));
-                const float w = 0.0575f * std::sin(pi * v);
+                const float angle = cornerAngle(t);
+                const float w = 0.0575f * std::sin(pi * v) * glm::smoothstep(0.f, 0.13f, t);
                 return glm::mix(top, base, 0.5f - 0.5f * std::cos(pi * v)) +
-                       V(s * w * reach, 0, w * glm::smoothstep(0.935f, 1.f, t));
+                       V(s * w * std::cos(angle), 0, w * std::sin(angle));
             };
-            for (auto span : {glm::vec2(0, arch), glm::vec2(arch, 1)}) {
-                patch(paint, graphite, 48, 14, [&](float u, float v) { return rim(glm::mix(span.x, span.y, u), v); });
-                patch(fittings, deep, 48, 1, [&](float u, float v) {
-                    const float t = glm::mix(span.x, span.y, u);
-                    return glm::mix(roof(s, t) - V(0, 0.115f, 0), lower(t), v);
-                });
+            for (auto [a, b, steps] : strips) {
+                auto at = [&](float u) { return glm::mix(a, b, u); };
+                patch(paint, graphite, steps, 6, [&](float u, float v) { return rim(at(u), v); });
+                if (a < pillarEnd)
+                    patch(fittings, deep, steps, 1, [&](float u, float v) {
+                        return glm::mix(roof(s, at(u)) - V(0, 0.115f, 0), lower(at(u)), v);
+                    });
+                if (a < arch) {
+                    patch(panes, smoke, steps, 1, [&](float u, float v) { return window(s, at(u) / arch, v); });
+                    patch(paint, graphite, steps, 1, [&](float u, float v) {
+                        return window(s, at(u) / arch, 0) + V(0.021f * s, -0.51f, 0) * v;
+                    });
+                    tube(metal, ink, 0.021f, steps, [&](float u) { return lower(at(u)); });
+                }
             }
             // One continuous return from the glazing to the aft passage.
             const auto post = [&](float u, float v) {
-                const auto top = lower(arch + 0.121f * u);
+                const auto top = lower(glm::mix(arch, pillarEnd, u));
                 const auto foot = window(s, 1, 0) + V(-s * 0.026f, 0, 0.294f) * u;
                 const V p = glm::mix(foot, top, v);
                 const float c = std::sin(pi * u);
-                return p + V(s * 0.033f * c, 0, -0.17f * u * std::sin(v * pi));
+                return p + V(s * 0.012f * c * (1 - v), 0, -0.17f * u * std::sin(v * pi));
             };
             for (float edgeSide : {0.f, 1.f}) {
                 const auto sidePanel = [&](float u, float v) { return post(u, v) - V(s * edgeSide * 0.105f, 0, 0); };
-                patch(paint, edgeSide == 0 ? graphite : deep, 16, 24, sidePanel);
-                patch(paint, graphite, 16, 8,
+                patch(paint, edgeSide == 0 ? graphite : deep, 6, 6, sidePanel);
+                patch(paint, graphite, 6, 3,
                       [&](float u, float v) { return sidePanel(u, 0) + V(0, -0.589f * v, -0.079f * v * v); });
             }
-            patch(paint, deep, 8, 24, [&](float u, float v) { return post(0, v) - V(s * 0.105f * u, 0, 0); });
-            patch(paint, graphite, 14, 36, [&](float u, float v) {
+            patch(paint, deep, 1, 6, [&](float u, float v) { return post(0, v) - V(s * 0.105f * u, 0, 0); });
+            patch(paint, graphite, 4, 9, [&](float u, float v) {
                 const float h = std::max(0.f, v * 1.5f - 0.5f), f = std::max(0.f, 1.f - v * 3);
                 return post(1, h) + V(0.0525f * s * (std::cos(pi * u) - 1), -0.589f * f,
                                       0.0525f * std::sin(pi * u) - 0.079f * f * f);
             });
-            patch(fittings, deep, 16, 2, [&](float u, float v) { return post(u, 1) - V(s * 0.105f * v, 0, 0); });
-            patch(fittings, deep, 32, 1, [&](float u, float v) {
+            patch(fittings, deep, 6, 1, [&](float u, float v) { return post(u, 1) - V(s * 0.105f * v, 0, 0); });
+            patch(fittings, deep, 12, 1, [&](float u, float v) {
                 const V sill = window(s, u, 0);
                 return glm::mix(sill, V(sill.x - 0.098f * s, 0.853f, sill.z), v);
             });
             for (float t : {0.f, 0.41f, 1.f}) rail(window(s, t, 0), window(s, t, 1), t == 0.41f ? 0.021f : 0.03f, ink);
-            tube(metal, ink, 0.021f, 32, [&](float u) { return window(s, u, 1); });
-            tube(metal, steel, 0.015f, 32, [&](float u) { return window(s, u, 0) + V(0.015f * s, -0.01f, 0); });
-            tube(metal, deep, 0.012f, 32, [&](float u) { return roof(s * 0.923f, u); });
+            tube(metal, steel, 0.015f, 12, [&](float u) { return window(s, u, 0) + V(0.015f * s, -0.01f, 0); });
         }
-        // Shape the entire nest, edge piping and pillows to the taper of the foredeck.
+        // A flush two-place lounger in a tapered graphite surround. The
+        // narrow welt and inset bands lie on the panel, below the screen.
         const auto base = paint.vertices.size(), pads = upholstery.vertices.size();
-        roundPart(paint, {0, 1.803f, -4.274f}, {0.82f, 0.064f, 1.036f}, 0.061f, deep);
+        bevelBox(paint, {0, 1.812f, -4.274f}, {0.82f, 0.058f, 1.036f}, 0.017f, deep);
         for (float side : {-1.f, 1.f}) {
-            roundPart(upholstery, {side * 0.39f, 1.881f, -4.274f}, {0.386f, 0.062f, 0.986f}, 0.057f, honey);
-            roundPart(upholstery, {side * 0.39f, 1.958f, -3.464f}, {0.336f, 0.054f, 0.129f}, 0.052f, honey * 0.78f,
-                      -0.11f);
+            bevelBox(upholstery, {side * 0.39f, 1.89f, -4.274f}, {0.385f, 0.039f, 0.986f}, 0.018f, honey);
+            for (float x : {0.055f, 0.725f})
+                solid(upholstery, {side * x, 1.929f, -4.274f}, {0.006f, 0.001f, 0.951f}, ivory);
+            for (int j = 0; j < 5; ++j)
+                solid(upholstery, {side * 0.39f, 1.929f, -3.64f - 0.31f * j}, {0.329f, 0.001f, 0.004f},
+                      honey * 0.53f);
+            bevelBox(upholstery, {side * 0.39f, 1.937f, -3.461f}, {0.335f, 0.028f, 0.121f}, 0.012f, deep, -0.12f);
         }
         auto taper = [](Mesh& mesh, std::size_t first) {
             for (auto i = first; i < mesh.vertices.size(); ++i) {
@@ -405,7 +451,7 @@ private:
         taper(paint, base);
         taper(upholstery, pads);
         // Recessed anchor roller and the short pulpit above the stem.
-        roundPart(metal, {0, 1.736f, -6.736f}, {0.128f, 0.041f, 0.316f}, 0.036f, steel, -0.10f);
+        bevelBox(metal, {0, 1.736f, -6.736f}, {0.128f, 0.041f, 0.316f}, 0.036f, steel, -0.10f);
         rail({-0.072f, 1.81f, -7.f}, {0.072f, 1.81f, -7.f}, 0.044f, deep);
     }
 
@@ -418,10 +464,16 @@ private:
             const float x = -half + (float(i) + 0.5f) * pitch;
             const float e = std::max(0.f, std::abs(x) - half + corner);
             const float end = b - corner + std::sqrt(std::max(0.f, corner * corner - e * e));
-            const float variation = 0.93f + 0.10f * std::sin(float(i) * 43.f) + 0.058f * std::cos(float(i) * 3.3f);
+            const float variation = 0.98f + 0.035f * std::sin(float(i) * 43.f) + 0.021f * std::cos(float(i) * 3.3f);
             const float start = swim && std::abs(x) + 0.5f * pitch > 1.55f ? transom : a;
-            solid(planks, {x, y, (start + end) * 0.5f}, {pitch * 0.46f, 0.009f, (end - start) * 0.5f},
-                  teak * variation);
+            // The dark step below closes the gaps. Only the top and the exposed end grain are visible.
+            patch(planks, teak * variation, 1, 1, [&](float u, float v) {
+                return V(x + (v - 0.5f) * pitch * 0.94f, y + 0.009f, glm::mix(start, end, u));
+            });
+            if (!swim)
+                patch(planks, teak * (0.72f * variation), 1, 1, [&](float u, float v) {
+                    return V(x + (u - 0.5f) * pitch * 0.94f, y + 0.009f * (2 * v - 1), end);
+                });
         }
     }
 
@@ -440,11 +492,11 @@ private:
             };
             Mesh& finish = i == 1 ? metal : fittings;
             const V color = i == 0 ? ivory : i == 1 ? steel : ink;
-            patch(finish, color, 100, 1, surface);
+            patch(finish, color, 32, 1, surface);
             const V drop(0, i == 0 ? 0.104f : 0.021f, 0);
-            if (i == 0) patch(finish, deep, 100, 1, [&](float u, float v) { return surface(u, v) - drop; });
+            if (i == 0) patch(finish, deep, 32, 1, [&](float u, float v) { return surface(u, v) - drop; });
             patch(finish, color, 1, 1, [&](float u, float v) { return surface(u, 0) - v * drop; });
-            patch(finish, color, 100, 1, [&](float u, float v) { return surface(u, 1) - v * drop; });
+            patch(finish, color, 32, 1, [&](float u, float v) { return surface(u, 1) - v * drop; });
             for (float side : {0.f, 1.f})
                 patch(finish, color, 1, 1, [&](float u, float v) { return surface(side, u) - v * drop; });
         }
@@ -462,12 +514,12 @@ private:
             return V(a * 1.38f + radius * std::sin(turn), platformHeight + 0.002f,
                      platformEnd - 0.297f + radius * std::cos(turn));
         };
-        patch(planks, teak * 1.24f, 100, 1, [&](float u, float v) { return margin(u, 1 - v); });
-        tube(fittings, ink, 0.005f, 100, [&](float u) { return margin(u, 0); });
-        tube(metal, steel, 0.013f, 100, [&](float u) { return margin(u, 1) - V(0, 0.013f, 0); });
+        patch(planks, teak * 1.24f, 20, 1, [&](float u, float v) { return margin(u, 1 - v); });
+        tube(fittings, ink, 0.005f, 20, [&](float u) { return margin(u, 0); });
+        tube(metal, steel, 0.013f, 20, [&](float u) { return margin(u, 1) - V(0, 0.013f, 0); });
         for (float x : {-0.91f, 0.f, 0.91f})
             solid(metal, {x, platformHeight - 0.012f, platformEnd + 0.064f}, {0.113f, 0.012f, 0.025f}, steel);
-        tube(metal, steel, 0.014f, 18, [&](float u) {
+        tube(metal, steel, 0.014f, 10, [&](float u) {
             const float rise = glm::smoothstep(0.f, 0.22f, std::min(u, 1.f - u));
             return V(0.294f * (u - 0.5f), platformHeight - 0.082f + 0.029f * rise,
                      platformEnd + 0.048f + 0.088f * rise);
@@ -478,7 +530,7 @@ private:
             solid(fittings, {1.19f, platformHeight + 0.001f, 6.10f + s * 0.435f}, {0.234f, 0.002f, 0.006f}, ink);
             solid(metal, {1.19f + s * 0.151f, platformHeight + 0.006f, 5.666f}, {0.038f, 0.005f, 0.032f}, steel);
         }
-        roundPart(metal, {1.19f, platformHeight + 0.004f, 6.438f}, {0.066f, 0.008f, 0.03f}, 0.006f, steel);
+        bevelBox(metal, {1.19f, platformHeight + 0.004f, 6.438f}, {0.066f, 0.008f, 0.03f}, 0.006f, steel);
         solid(fittings, {1.19f, platformHeight + 0.013f, 6.438f}, {0.05f, 0.002f, 0.015f}, ink);
         // Keep the side passages open to the bathing steps.
         for (int j = 0; j < 3; ++j) {
@@ -490,8 +542,8 @@ private:
                 solid(lights, {s * 1.286f, y - 0.051f, end + 0.005f}, {0.208f, 0.009f, 0.008f}, ivory);
         }
         // Sculpted central garage and aft-facing daybed, overhanging a recessed kick.
-        roundPart(paint, {0, 0.795f, 4.68f}, {0.922f, 0.315f, 1.104f}, 0.152f, deep);
-        roundPart(fittings, {0, 0.706f, 5.78f}, {0.712f, 0.098f, 0.019f}, 0.015f, ink);
+        bevelBox(paint, {0, 0.795f, 4.68f}, {0.922f, 0.315f, 1.104f}, 0.035f, deep);
+        bevelBox(fittings, {0, 0.706f, 5.78f}, {0.712f, 0.098f, 0.019f}, 0.015f, ink);
         // A louvred intake within the transom recess, below the grab rail.
         for (int i = 0; i < 4; ++i)
             solid(metal, {0, 0.657f + 0.036f * float(i), 5.806f}, {0.665f, 0.005f, 0.014f}, graphite);
@@ -503,22 +555,20 @@ private:
             for (float dx : {-0.049f, 0.049f})
                 rail(speaker + V(-dx, -0.049f, 0.01f), speaker + V(dx, 0.049f, 0.01f), 0.006f);
             rail({0.398f * s, 0.879f, 5.861f}, {0.398f * s, 0.879f, 5.78f}, 0.016f);
-            roundPart(metal, {0.63f * s, 1.058f, 5.88f}, {0.18f, 0.039f, 0.013f}, 0.012f, steel);
+            bevelBox(metal, {0.63f * s, 1.058f, 5.88f}, {0.18f, 0.039f, 0.013f}, 0.012f, steel);
         }
-        roundPart(paint, {0, 1.094f, 4.84f}, {0.99f, 0.141f, 1.038f}, 0.126f, graphite);
-        roundPart(metal, {0, 1.105f, 5.879f}, {0.26f, 0.045f, 0.014f}, 0.01f, ink);
+        bevelBox(paint, {0, 1.094f, 4.84f}, {0.99f, 0.141f, 1.038f}, 0.031f, graphite);
+        bevelBox(metal, {0, 1.105f, 5.879f}, {0.26f, 0.045f, 0.014f}, 0.01f, ink);
         solid(metal, {0, 1.117f, 5.896f}, {0.18f, 0.012f, 0.009f}, steel);
-        for (int j = -1; j <= 1; ++j) {
-            const float x = 0.638f * float(j);
-            roundPart(upholstery, {x, 1.267f, 4.802f}, {0.317f, 0.083f, 1.03f}, 0.079f, deep);
-            roundPart(upholstery, {x, 1.335f, 5.682f}, {0.316f, 0.047f, 0.153f}, 0.044f, honey);
-            // The edge piping follows the three separate pads.
-            for (float s : {-1.f, 1.f})
-                rail({x + s * 0.314f, 1.287f, 3.966f}, {x + s * 0.314f, 1.287f, 5.747f}, 0.005f, ivory);
-        }
-        roundPart(upholstery, {0, 1.506f, 3.938f}, {0.966f, 0.225f, 0.125f}, 0.103f, deep, -0.12f);
+        // One low sun deck with stitched panels, a contrasting perimeter and
+        // a raked backrest, all sitting on the engine hatch.
+        bevelBox(upholstery, {0, 1.269f, 4.802f}, {0.959f, 0.051f, 1.027f}, 0.023f, deep);
+        bevelBox(upholstery, {0, 1.319f, 4.825f}, {0.875f, 0.011f, 0.896f}, 0.007f, honey);
+        for (int j = -3; j <= 3; ++j)
+            solid(upholstery, {0.218f * j, 1.330f, 4.825f}, {0.004f, 0.001f, 0.888f}, honey * 0.47f);
+        bevelBox(upholstery, {0, 1.487f, 3.998f}, {0.952f, 0.192f, 0.077f}, 0.026f, deep, -0.24f);
         for (float side : {-1.f, 1.f}) {
-            roundPart(upholstery, {side * 0.625f, 1.555f, 4.069f}, {0.234f, 0.224f, 0.083f}, 0.082f, graphite, -0.26f);
+            solid(upholstery, {side * 0.902f, 1.32f, 4.825f}, {0.006f, 0.002f, 0.887f}, ivory);
             // A single coaming springs from the gunwale and sweeps down
             // to the platform. Rounded shoulders continue through the bend.
             const auto coaming = [&](float t, float u) {
@@ -538,12 +588,12 @@ private:
                 return V(side * (offset + x * r + (w - r) * glm::clamp(x * 6.f, -1.f, 1.f)),
                          sole + h + y * r + (h - r) * glm::clamp(y * 6.f, -1.f, 1.f), z);
             };
-            patch(paint, graphite, 64, 48, coaming);
+            patch(paint, graphite, 16, 16, coaming);
             for (float end : {0.f, 1.f})
-                patch(paint, deep, 48, 1,
+                patch(paint, deep, 16, 1,
                       [&](float u, float v) { return glm::mix(coaming(end, u), coaming(end, u + 0.5f), v * 0.5f); });
             // Recessed rail returns into the shoulder at both ends.
-            tube(metal, steel, 0.023f, 36, [&](float u) {
+            tube(metal, steel, 0.023f, 12, [&](float u) {
                 return coaming(0.32f + 0.442f * u, 0.25f) +
                        V(-0.035f * side, 0.111f * std::pow(std::max(0.f, std::sin(pi * u)), 0.56f) - 0.025f, 0);
             });
@@ -556,14 +606,20 @@ private:
         helm();
         chair(0.65f);
         chair(-0.807f);
-        roundPart(paint, {-1.14f, 1.15f, 2.26f}, {0.38f, 0.254f, 1.088f}, 0.097f, deep);
-        for (int i = -1; i <= 1; ++i) {
-            float z = 2.26f + 0.72f * float(i);
-            roundPart(upholstery, {-1.14f, 1.45f, z}, {0.384f, 0.105f, 0.355f}, 0.075f, honey * 0.75f);
-            roundPart(upholstery, {-1.425f, 1.69f, z}, {0.104f, 0.253f, 0.355f}, 0.081f, honey * 0.64f);
+        bevelBox(paint, {-1.14f, 1.15f, 2.26f}, {0.38f, 0.254f, 1.088f}, 0.025f, deep);
+        bevelBox(upholstery, {-1.14f, 1.443f, 2.26f}, {0.384f, 0.069f, 1.068f}, 0.029f, honey);
+        bevelBox(upholstery, {-1.425f, 1.68f, 2.26f}, {0.074f, 0.216f, 1.068f}, 0.025f, honey * 0.84f);
+        for (float z : {1.90f, 2.62f}) {
+            solid(upholstery, {-1.06f, 1.512f, z}, {0.27f, 0.001f, 0.005f}, deep);
+            solid(upholstery, {-1.351f, 1.692f, z}, {0.001f, 0.172f, 0.005f}, deep);
         }
-        roundPart(fittings, {0.99f, 1.242f, 2.082f}, {0.587f, 0.377f, 0.83f}, 0.061f, deep);
-        roundPart(fittings, {0.99f, 1.647f, 2.08f}, {0.609f, 0.048f, 0.842f}, 0.043f, deep);
+        // A flush cabinet with paired door reveals and a slim counter lip.
+        bevelBox(paint, {0.99f, 1.242f, 2.082f}, {0.587f, 0.377f, 0.83f}, 0.019f, deep);
+        bevelBox(fittings, {0.99f, 1.639f, 2.08f}, {0.609f, 0.024f, 0.842f}, 0.008f, ivory);
+        for (float z : {1.68f, 2.48f}) {
+            bevelBox(fittings, {0.401f, 1.269f, z}, {0.008f, 0.302f, 0.391f}, 0.004f, graphite);
+            solid(metal, {0.387f, 1.51f, z}, {0.012f, 0.012f, 0.104f}, steel);
+        }
         auto inset = [](Mesh& m, std::size_t start) {
             for (auto i = start; i < m.vertices.size(); ++i) {
                 auto& p = m.vertices[i].position;
@@ -589,12 +645,12 @@ private:
         const auto point = [&](float t, float radius, float depth) {
             return hub + axis * depth + radial(2 * pi * t) * radius;
         };
-        tube(fittings, ink, 0.022f, 64, [&](float t) { return point(t, 0.212f, 0); }, axis);
-        tube(upholstery, honey, 0.0026f, 64, [&](float t) { return point(t, 0.194f, 0.013f); }, axis);
-        tube(metal, steel, 0.003f, 64, [&](float t) { return point(t, 0.215f, -0.021f); }, axis);
+        tube(fittings, ink, 0.022f, 28, [&](float t) { return point(t, 0.212f, 0); }, axis);
+        tube(upholstery, honey, 0.0026f, 28, [&](float t) { return point(t, 0.194f, 0.013f); }, axis);
+        tube(metal, steel, 0.003f, 28, [&](float t) { return point(t, 0.215f, -0.021f); }, axis);
         // Turned steering column, bezel and recessed centre cap.
         auto lathe = [&](Mesh& dst, V tint, float z0, float r0, float z1, float r1) {
-            patch(dst, tint, 40, 1,
+            patch(dst, tint, 16, 1,
                   [&](float u, float v) { return point(u, glm::mix(r0, r1, v), glm::mix(z0, z1, v)); });
         };
         lathe(fittings, ink, -0.62f, 0.092f, -0.17f, 0.072f);
@@ -605,14 +661,14 @@ private:
         lathe(fittings, ink, 0.032f, 0.05f, 0.037f, 0.f);
         for (float angle : {0.12f, pi - 0.12f, 1.5f * pi}) {
             // Dished cast spokes, widening into the leather grips.
-            patch(spokes, steel, 10, 16, [&](float u, float v) {
+            patch(spokes, steel, 4, 6, [&](float u, float v) {
                 const V side = radial(angle + pi / 2);
                 return hub + radial(angle) * (0.046f + u * 0.164f) +
                        axis * (0.012f - 0.023f * std::sin(pi * u) - 0.011f * u + 0.009f * std::sin(2 * pi * v)) +
                        side * ((0.018f + 0.045f * (u - 0.4f) * (u - 0.4f)) * std::cos(2 * pi * v));
             });
             tube(
-                spokes, ink, 0.026f, 12, [&](float t) { return hub + 0.211f * radial(angle + 0.43f * (t - 0.5f)); },
+                spokes, ink, 0.026f, 4, [&](float t) { return hub + 0.211f * radial(angle + 0.43f * (t - 0.5f)); },
                 axis);
         }
     }
@@ -639,7 +695,7 @@ private:
                   i == 3   ? graphite
                   : i == 4 ? teak
                            : ink,
-                  32, 1, [&](float u, float v) {
+                  12, 1, [&](float u, float v) {
                       return station(glm::mix(outline[i - 1], outline[i], v), 3.12f * (u - 0.5f));
                   });
             for (float x : {-1.56f, 1.56f})
@@ -647,32 +703,33 @@ private:
                     return glm::mix(station(glm::mix(outline[i - 1], outline[i], v), x), V(x, 1.61f, -0.96f), u);
                 });
         }
-        tube(metal, steel, 0.011f, 32, [&](float t) { return station(outline[3], (t - 0.5f) * 3.12f); });
-        tube(upholstery, honey, 0.004f, 32, [&](float t) { return station(outline[7], (t - 0.5f) * 3.12f); });
+        tube(metal, steel, 0.011f, 12, [&](float t) { return station(outline[3], (t - 0.5f) * 3.12f); });
+        tube(upholstery, honey, 0.004f, 12, [&](float t) { return station(outline[7], (t - 0.5f) * 3.12f); });
         // Matched gauge clusters. Tick marks and pointers sit above the blue-black dial faces.
         for (float x : {0.32f, 0.915f}) {
-            roundPart(metal, fascia(x, 0, 0.008f), {0.286f, 0.162f, 0.029f}, 0.025f, graphite, tilt);
-            roundPart(fittings, fascia(x, 0, 0.032f), {0.277f, 0.155f, 0.018f}, 0.017f, ink, tilt);
-            roundPart(glass, fascia(x, 0, 0.05f), {0.255f, 0.136f, 0.006f}, 0.006f, smoke, tilt);
+            bevelBox(metal, fascia(x, 0, 0.008f), {0.286f, 0.162f, 0.029f}, 0.007f, graphite, tilt);
+            bevelBox(fittings, fascia(x, 0, 0.032f), {0.277f, 0.155f, 0.018f}, 0.004f, ink, tilt);
+            bevelBox(glass, fascia(x, 0, 0.05f), {0.255f, 0.136f, 0.006f}, 0.002f, smoke, tilt);
             for (float shift : {-0.121f, 0.121f}) {
                 const auto mark = [&](float t, float r) {
                     float a = pi * (1.24f - 1.48f * t);
                     return fascia(x + shift + r * std::cos(a), r * std::sin(a), 0.059f);
                 };
-                tube(metal, steel, 0.005f, 36, [&](float t) { return mark(t, 0.104f); }, axis);
+                tube(metal, steel, 0.005f, 16, [&](float t) { return mark(t, 0.104f); }, axis);
                 for (int i = 0; i <= 24; ++i) {
                     const float t = float(i) / 24.f;
-                    tube(
-                        instruments, ivory, i % 4 == 0 ? 0.003f : 0.0014f, 1,
-                        [&](float u) { return mark(t, 0.096f - u * (i % 4 == 0 ? 0.017f : 0.009f)); }, axis);
+                    const bool major = i % 4 == 0;
+                    patch(instruments, ivory, 1, 1, [&](float u, float v) {
+                        return mark(t + (v - 0.5f) * (major ? 0.014f : 0.006f), 0.096f - u * (major ? 0.017f : 0.009f));
+                    });
                 }
-                roundPart(metal, fascia(x + shift, 0, 0.062f), V(0.011f), 0.01f, steel, tilt);
+                bevelBox(metal, fascia(x + shift, 0, 0.062f), V(0.011f), 0.01f, steel, tilt);
             }
             for (int i = -3; i <= 3; ++i) {
                 const float key = x + 0.071f * float(i);
-                roundPart(fittings, fascia(key, -0.231f, 0.024f), {0.029f, 0.041f, 0.026f}, 0.008f, deep, tilt);
+                bevelBox(fittings, fascia(key, -0.231f, 0.024f), {0.029f, 0.041f, 0.026f}, 0.008f, deep, tilt);
                 if (i % 2 == 0)
-                    roundPart(instruments, fascia(key, -0.213f, 0.051f), {0.012f, 0.003f, 0.002f}, 0.002f, ivory, tilt);
+                    bevelBox(instruments, fascia(key, -0.213f, 0.051f), {0.012f, 0.003f, 0.002f}, 0.002f, ivory, tilt);
             }
         }
         rail({-1.28f, 1.69f, -0.43f}, {-0.37f, 1.69f, -0.43f}, 0.022f);
@@ -681,18 +738,18 @@ private:
         patch(needle, ivory, 1, 1,
               [](float u, float v) { return V(0.078f * u, (2 * v - 1) * (0.0048f - 0.003f * u), 0); });
         wheel();
-        roundPart(paint, {1.336f, 1.284f, -0.074f}, {0.181f, 0.386f, 0.48f}, 0.119f, deep);
+        bevelBox(paint, {1.336f, 1.284f, -0.074f}, {0.181f, 0.386f, 0.48f}, 0.021f, deep);
         for (float x : {1.282f, 1.384f}) {
-            roundPart(metal, {x, 1.663f, -0.11f}, {0.049f, 0.036f, 0.168f}, 0.033f, steel);
+            bevelBox(metal, {x, 1.663f, -0.11f}, {0.049f, 0.036f, 0.168f}, 0.033f, steel);
             rail({x, 1.68f, -0.12f}, {x, 1.84f, -0.174f}, 0.018f);
-            roundPart(fittings, {x, 1.84f, -0.174f}, {0.049f, 0.036f, 0.068f}, 0.032f, ink, -0.24f);
+            bevelBox(fittings, {x, 1.84f, -0.174f}, {0.049f, 0.036f, 0.068f}, 0.032f, ink, -0.24f);
         }
     }
 
     void chair(float x) {
-        roundPart(metal, {x, 0.935f, 0.57f}, {0.292f, 0.038f, 0.313f}, 0.036f, graphite);
+        bevelBox(metal, {x, 0.935f, 0.57f}, {0.292f, 0.038f, 0.313f}, 0.009f, graphite);
         rail({x, 0.94f, 0.57f}, {x, 1.31f, 0.57f}, 0.104f);
-        roundPart(paint, {x, 1.312f, 0.57f}, {0.386f, 0.079f, 0.322f}, 0.077f, deep);
+        bevelBox(paint, {x, 1.312f, 0.57f}, {0.386f, 0.079f, 0.322f}, 0.024f, deep);
         // Continuous curved shell, pulled in at the waist and rolled around both shoulders.
         auto back = [&](float u, float v, float depth) {
             const float a = 2 * u - 1;
@@ -701,25 +758,30 @@ private:
                      0.819f + v * 0.176f - a * a * (0.209f - 0.072f * v) + depth);
         };
         for (float d : {0.f, 0.08f})
-            patch(d == 0 ? fittings : paint, d == 0 ? honey : deep, 24, 18,
+            patch(d == 0 ? fittings : paint, d == 0 ? honey : deep, 8, 7,
                   [&](float u, float v) { return back(u, v, d); });
         for (float s : {0.f, 1.f}) {
-            patch(fittings, deep, 24, 1, [&](float u, float v) { return back(u, s, 0.08f * v); });
-            patch(fittings, deep, 1, 18, [&](float u, float v) { return back(s, v, 0.08f * u); });
-            tube(upholstery, ivory, 0.006f, 24, [&](float u) { return back(s, u, 0.024f); }, V(0, 0, 1));
+            patch(fittings, deep, 8, 1, [&](float u, float v) { return back(u, s, 0.08f * v); });
+            patch(fittings, deep, 1, 7, [&](float u, float v) { return back(s, v, 0.08f * u); });
+            tube(upholstery, ivory, 0.006f, 7, [&](float u) { return back(s, u, 0.024f); }, V(0, 0, 1));
             const float side = 2 * s - 1;
-            roundPart(upholstery, {x + 0.318f * side, 1.688f, 0.689f}, {0.085f, 0.279f, 0.101f}, 0.084f, honey, 0.172f);
-            roundPart(upholstery, {x + 0.337f * side, 1.443f, 0.435f}, {0.067f, 0.092f, 0.311f}, 0.065f, honey);
+            bevelBox(upholstery, {x + 0.318f * side, 1.688f, 0.689f}, {0.085f, 0.279f, 0.101f}, 0.035f, honey, 0.172f);
+            bevelBox(upholstery, {x + 0.337f * side, 1.443f, 0.435f}, {0.067f, 0.092f, 0.311f}, 0.028f, honey);
             rail(back(0.16f + 0.68f * s, 0.61f, 0.072f), {x + side * 0.246f, 1.818f, 1.081f}, 0.015f);
         }
         rail({x - 0.246f, 1.818f, 1.081f}, {x + 0.246f, 1.818f, 1.081f}, 0.019f);
-        for (int i = 0; i < 6; ++i) {
-            const float t = float(i) * 0.093f;
-            roundPart(upholstery, {x, 1.425f, 0.19f + t}, {0.278f, 0.069f, 0.049f}, 0.034f, honey * 0.79f);
-            roundPart(upholstery, {x, 1.48f + t, 0.779f + t * 0.19f}, {0.249f, 0.05f, 0.077f}, 0.032f, honey * 0.79f,
-                      0.186f);
+        // Continuous seat and back panels. Recessed-looking seam lines replace
+        // the stack of separate rolls, without changing the driving position.
+        bevelBox(upholstery, {x, 1.425f, 0.423f}, {0.278f, 0.058f, 0.281f}, 0.026f, honey * 0.81f);
+        bevelBox(upholstery, {x, 1.72f, 0.823f}, {0.249f, 0.281f, 0.049f}, 0.023f, honey * 0.81f, 0.186f);
+        for (int i = -2; i <= 2; ++i) {
+            const float dx = i * 0.089f;
+            solid(upholstery, {x + dx, 1.483f, 0.423f}, {0.002f, 0.001f, 0.253f}, honey * 0.49f);
+            patch(upholstery, honey * 0.49f, 1, 1, [&](float u, float v) {
+                return V(x + dx + 0.004f * (u - 0.5f), 1.729f + (v - 0.5f) * 0.50f, 0.773f + (v - 0.5f) * 0.094f);
+            });
         }
-        roundPart(upholstery, {x, 2.067f, 0.887f}, {0.247f, 0.108f, 0.102f}, 0.092f, honey, 0.145f);
+        bevelBox(upholstery, {x, 2.062f, 0.887f}, {0.247f, 0.081f, 0.076f}, 0.028f, deep, 0.145f);
     }
 
     void rig() {
@@ -729,21 +791,21 @@ private:
             const V elbow = base + V(0.182f * s, 0.44f, 0.35f);
             rail(base + V(0.182f * s, 0, 0), elbow, 0.024f);
             rail(elbow, elbow + V(0, 0.54f, 0), 0.024f);
-            roundPart(metal, {s * 1.078f, 2.81f, 2.76f}, {0.068f, 0.085f, 0.068f}, 0.049f, deep);
+            bevelBox(metal, {s * 1.078f, 2.81f, 2.76f}, {0.068f, 0.085f, 0.068f}, 0.049f, deep);
             rail({s * 1.078f, 2.858f, 2.76f}, {s * 1.131f, 4.625f, 2.842f}, 0.0105f, deep);
-            roundPart(metal, {s * 1.115f, 2.678f, 3.353f}, {0.131f, 0.064f, 0.101f}, 0.052f, ink);
+            bevelBox(metal, {s * 1.115f, 2.678f, 3.353f}, {0.131f, 0.064f, 0.101f}, 0.052f, ink);
             solid(lights, {s * 1.115f, 2.678f, 3.46f}, {0.10f, 0.021f, 0.012f}, ivory);
         }
         tube(
-            metal, steel, 0.024f, 18,
+            metal, steel, 0.024f, 8,
             [&](float u) { return base + V(0.182f * std::cos(pi * u), 0.98f + 0.182f * std::sin(pi * u), 0.35f); },
             V(0, 0, 1));
         rail({-0.182f, 3.71f, 3.04f}, {0.182f, 3.71f, 3.04f}, 0.018f);
         // A 0.85 m swept radius clears the fixed mast a metre aft.
-        roundPart(paint, {0, 2.921f, 2}, {0.328f, 0.068f, 0.342f}, 0.061f, deep);
+        bevelBox(paint, {0, 2.921f, 2}, {0.328f, 0.068f, 0.342f}, 0.019f, deep);
         // Sealed drive housing with a gasket, tapered shoulder and bearing collar.
         auto ring = [&](V centre, float h, float a, float b, V color) {
-            patch(fittings, color, 48, 1, [&](float u, float v) {
+            patch(fittings, color, 16, 1, [&](float u, float v) {
                 const float r = glm::mix(a, b, v);
                 return centre + V(r * std::cos(2 * pi * u), h * v, r * std::sin(2 * pi * u));
             });
@@ -754,17 +816,17 @@ private:
         ring({0, 3.137f, 2}, 0.046f, 0.23f, 0.15f, ivory);
         ring({0, 3.183f, 2}, 0.011f, 0.15f, 0.11f, graphite);
         rail({0, 3.14f, 2}, {0, 3.298f, 2}, 0.115f, deep);
-        roundPart(scanner, {0, -0.083f, 0}, {0.184f, 0.04f, 0.118f}, 0.036f, graphite);
-        roundPart(scanner, {0, 0, 0}, {0.831f, 0.066f, 0.107f}, 0.055f, ivory);
+        bevelBox(scanner, {0, -0.083f, 0}, {0.184f, 0.04f, 0.118f}, 0.009f, graphite);
+        bevelBox(scanner, {0, 0, 0}, {0.831f, 0.066f, 0.107f}, 0.011f, ivory);
         for (float s : {-1.f, 1.f}) {
-            roundPart(scanner, {s * 0.813f, 0, 0}, {0.029f, 0.062f, 0.101f}, 0.025f, graphite);
-            roundPart(scanner, {0, -0.014f, s * 0.106f}, {0.779f, 0.005f, 0.003f}, 0.002f, deep);
-            roundPart(metal, {s * 0.24f, 2.983f, 2.21f}, {0.025f, 0.014f, 0.025f}, 0.011f, steel);
-            roundPart(metal, {s * 1.078f, 2.89f, 2.76f}, {0.044f, 0.052f, 0.044f}, 0.017f, steel);
+            bevelBox(scanner, {s * 0.813f, 0, 0}, {0.029f, 0.062f, 0.101f}, 0.025f, graphite);
+            bevelBox(scanner, {0, -0.014f, s * 0.106f}, {0.779f, 0.005f, 0.003f}, 0.002f, deep);
+            bevelBox(metal, {s * 0.24f, 2.983f, 2.21f}, {0.025f, 0.014f, 0.025f}, 0.011f, steel);
+            bevelBox(metal, {s * 1.078f, 2.89f, 2.76f}, {0.044f, 0.052f, 0.044f}, 0.017f, steel);
             rail({0.52f * s, 2.78f, 2.84f}, {0.52f * s, 2.914f, 2.84f}, 0.025f);
-            roundPart(metal, {s * 0.52f, 2.914f, 2.85f}, V(0.039f), 0.038f, steel);
+            bevelBox(metal, {s * 0.52f, 2.914f, 2.85f}, V(0.039f), 0.038f, steel);
             rail({0.52f * s, 2.914f, 2.85f}, {0.52f * s, 2.961f, 2.56f}, 0.038f);
-            roundPart(metal, {0.52f * s, 2.961f, 2.56f}, {0.074f, 0.074f, 0.052f}, 0.047f, steel);
+            bevelBox(metal, {0.52f * s, 2.961f, 2.56f}, {0.074f, 0.074f, 0.052f}, 0.013f, steel);
         }
         rail({0, 3.71f, 3.04f}, {0, 3.878f, 3.04f}, 0.041f);
         ring({0, 3.80f, 3.04f}, 0.03f, 0.072f, 0.072f, deep);

@@ -16,3 +16,7 @@ Quench cooks the source images with mipmaps. Colour is stored in sRGB, the other
 ## Coconut palm leaflets
 
 The pinna colour texture comes from [Coconut leaf.JPG](https://commons.wikimedia.org/wiki/File:Coconut_leaf.JPG), photographed by Closed book in Mulleria, Kerala and dedicated to the public domain under [CC0](https://creativecommons.org/publicdomain/zero/1.0/). A section of the blade was straightened along its midrib and colour-corrected for the yellow sunlight. The roughness and tangent-space normal maps are approximations derived from this photograph. The mesh supplies the fold, taper and silhouette.
+
+## Sport Cruiser
+
+Original procedural maps generated in Saltmarsh by `Detail/Boats/import.py`. The two albedo tiles use sRGB. The stainless steel and vinyl maps store linear roughness in green and metalness in blue. The four PNGs match the embedded Sport Cruiser GLB images. Quench cooks mipmaps for both game modes.
