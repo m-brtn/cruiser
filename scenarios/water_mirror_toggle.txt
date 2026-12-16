@@ -1,0 +1,53 @@
+section water
+windows off
+set cruise saltmarsh
+until saltmarsh == 1 30
+wait 0.3
+expect water_reflection_steps == 12
+expect water_rays == 0
+# Compare the menu with a direct request, including the fallback on non-RT devices.
+set manual_graphics on
+set water_rays on
+wait 0.25
+mark water_rays
+set water_rays off
+set manual_graphics off
+wait 0.25
+expect water_rays == 0
+tap Escape
+wait 0.05
+tap Down
+wait 0.05
+tap Return
+wait 0.05
+# Up from Preset goes to Shadow range, Distant scenery, Ray shadows, Reflections.
+tap Up
+wait 0.05
+tap Up
+wait 0.05
+tap Up
+wait 0.05
+tap Up
+wait 0.05
+mark clock
+mark camera_yaw
+mark render_scale
+capture ssr_menu.png
+tap Right
+wait 0.3
+expect d_water_rays == 0
+expect sun_shadows == 0
+expect cascades > 0
+expect d_render_scale == 0
+capture reflection_menu.png
+tap Left
+wait 0.25
+expect water_rays == 0
+expect water_reflection_steps == 12
+tap Left
+wait 0.2
+expect water_reflection_steps == 0
+expect water_rays == 0
+expect d_clock == 0
+expect d_camera_yaw == 0
+quit

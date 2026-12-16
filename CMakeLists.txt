@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.28)
 if(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0 CACHE STRING "Minimum macOS version" FORCE)
 endif()
-project(Cruiser VERSION 0.24.7 LANGUAGES C CXX)
+project(Cruiser VERSION 0.24.8 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 9fbb398dd115e2be10767061aa6fa63366d0016d)
+    GIT_TAG 75e6e44fbf6ec53ceab63eb77335cf4033f3e05e)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -111,7 +111,7 @@ if(NOT CMAKE_CROSSCOMPILING)
         list(APPEND house_tests water_house_lod)
     endif()
     foreach(view water water_outboard water_drives water_trees water_distance ${house_tests} water_simulation_lod
-                 water_render_scale water_shadow_range water_ray_toggle)
+                 water_render_scale water_shadow_range water_ray_toggle water_mirror_toggle)
         add_test(NAME ${view} COMMAND cruiser --frame-size 960x540 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})

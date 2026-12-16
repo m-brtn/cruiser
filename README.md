@@ -36,7 +36,13 @@ on the same paused view. Press **T** in Graphics or while driving. The header sh
 average frame time. At the helm, **RT** beside the FPS counter means traced shadows are active.
 Allow a second for the average to settle after switching. The game remembers this choice
 independently of the preset. The switch is unavailable on backends without ray queries.
-Water reflections have their own setting.
+
+To compare reflections, pause at **Saltmarsh**, select **Graphics → Water → Medium** or **High**,
+then cycle **Reflections** between **Off** (sky only), **SSR** (screen space) and **RT + SSR**.
+The last option needs a Quench build with `waterRayReflections` and a ray-capable backend.
+It can show the hidden side of the hull and pier in nearby waves. Distant water keeps SSR.
+The **RT water** badge beside FPS indicates the pass ran. Ray shadows are independent.
+Low water always shows the sky alone.
 
 Start with `--saltmarsh` and compare **Graphics → Shadow range** while paused.
 **Full** keeps the original distance for each cruise. **120 m max** limits the reach

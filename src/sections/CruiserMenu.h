@@ -17,6 +17,19 @@
 #include <string>
 
 namespace demo {
+// Keep older pinned engine builds usable while testing the new renderer locally.
+template <class Settings>
+constexpr bool hasWaterRays = requires(Settings& s) { s.waterRayReflections; };
+template <class Settings>
+void setWaterRays(Settings& settings, bool enabled) {
+    if constexpr (hasWaterRays<Settings>) settings.waterRayReflections = enabled;
+}
+template <class Stats>
+bool waterRaysActive(const Stats& stats) {
+    if constexpr (requires { stats.waterReflectionsTraced; }) return stats.waterReflectionsTraced;
+    return false;
+}
+
 class CruiserMenu {
     using V = glm::vec2;
     using Rect = quench::ui::Rect;
@@ -27,7 +40,7 @@ class CruiserMenu {
     using Profile = std::array<int, Count>;
     // The menu cycles in both directions. Append 50% after 100% to keep the saved v1 indices.
     static constexpr float scales[]{0.6f, 0.75f, 0.9f, 1.f, 0.5f};
-    static constexpr int sizes[]{int(std::size(scales)), 3, 3, 3, 2};
+    static constexpr int sizes[]{int(std::size(scales)), 3, 3, 3, 3};
     static constexpr Profile presets[]{{0, 0, 0, 1, 0}, {2, 1, 1, 2, 1}, {3, 2, 2, 2, 1}};
     static constexpr auto file = "cruiser-graphics-v1.txt";
     Profile quality{};
@@ -82,6 +95,7 @@ public:
     float shadowRange(float distance) const { return limitShadows ? std::min(distance, 120.f) : distance; }
     bool distanceEnabled() const { return distantScenery; }
     enum Result { Stay, Resume, Next, Restart };
+    bool canTraceWater() const { return raySupported && hasWaterRays<Settings>; }
     bool startWithRayShadows() const { return raySupported && savedRayShadows; }
     void toggleRayShadows(const App& app, Settings& s) {
         if (!raySupported) return;
@@ -103,6 +117,7 @@ public:
             p[i] = (*data)[i] - '0';
             if (p[i] < 0 || p[i] >= sizes[i]) return;
         }
+        if (!canTraceWater() && p[Mirrors] == 2) p[Mirrors] = 1;
         quality = p;
         distantScenery = data->size() == Count || (*data)[Count] != '0';
         limitShadows = data->size() >= Count + 2 && (*data)[Count + 1] == '1';
@@ -114,6 +129,7 @@ public:
         s.shadowMapSize = 1024u << quality[Shadows];
         s.clouds = quench::render::Clouds(quality[Sky]);
         s.waterReflections = quality[Mirrors] != 0;
+        setWaterRays(s, canTraceWater() && quality[Mirrors] == 2);
     }
     void show() {
         draggingMouse = false;
@@ -205,12 +221,15 @@ public:
             quality = presets[(index + 3 + step) % 3];
         } else {
             const auto idx = std::size_t(focus - 1);
-            quality[idx] = (quality[idx] + sizes[idx] + step) % sizes[idx];
+            if (idx == Mirrors && quality[Waves] == 0) return Stay;
+            const int choices = idx == Mirrors && !canTraceWater() ? 2 : sizes[idx];
+            quality[idx] = (quality[idx] + choices + step) % choices;
         }
         save(app);
         return Stay;
     }
-    void draw(const App& app, int cruise, float speed, int minute, std::string_view weather, bool rayActive) const {
+    void draw(const App& app, int cruise, float speed, int minute, std::string_view weather, bool rayActive,
+              bool mirrorActive) const {
         using namespace quench::ui;
         const Layout l(app, graphics);
         auto canvas = Canvas::screen(app);
@@ -263,7 +282,7 @@ public:
                                              {"Low", "Medium", "High"},
                                              {"1024", "2048", "4096"},
                                              {"Off", "Layer", "Volumetric"},
-                                             {"Off", "On"},
+                                             {"Off", "SSR", "RT + SSR"},
                                              {"Off", "On"},
                                              {"Off", "On"},
                                              {"Full", "120 m max"}};
@@ -279,6 +298,11 @@ public:
                                                 : i == focus ? 0.14f
                                                              : 0.045f),
                         9 * u);
+            if (graphics && i == Mirrors + 1 && quality[Waves] == 0) {
+                label(27, y, 15, muted, names[i]);
+                label(243, y, 14, muted, "Sky only", 0.5f);
+                continue;
+            }
             if (graphics && i == rayRow && !raySupported) {
                 label(27, y, 15, muted, "Ray shadows");
                 label(243, y, 14, muted, "Unavailable", 0.5f);
@@ -291,7 +315,8 @@ public:
                               : i == rayRow      ? int(rayActive)
                               : i                ? quality[std::size_t(i - 1)]
                                                  : profile();
-                label(243, y, 14, mint, values[i][v], 0.5f);
+                const bool fallback = i == Mirrors + 1 && v == 2 && !mirrorActive;
+                label(243, y, 14, mint, fallback ? "SSR fallback" : values[i][v], 0.5f);
                 arrow(177, y, -1, muted);
             }
             if (!graphics && i == 2) {

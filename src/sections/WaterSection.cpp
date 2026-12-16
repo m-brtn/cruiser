@@ -1852,7 +1852,8 @@ public:
         if (!m_helm) return;
         const bool rayActive = c.renderer.effects().sunShadows == render::SunShadows::RayTraced;
         if (m_menu.open) {
-            m_menu.draw(c.app, m_cruiseIndex, m_boatSpeed, timeOfDay(), kSkies[std::size_t(m_sky)].name, rayActive);
+            m_menu.draw(c.app, m_cruiseIndex, m_boatSpeed, timeOfDay(), kSkies[std::size_t(m_sky)].name, rayActive,
+                        waterRaysActive(m_stats));
             return;
         }
         const HelmPads pads(c.app.safeArea());
@@ -1860,7 +1861,8 @@ public:
 
         // App stats average the actual frame intervals over half a second.
         if (!c.app.deterministic() && c.app.stats().fps > 0.0) {
-            const auto label = std::format("{:.0f} FPS{}", c.app.stats().fps, rayActive ? "  RT" : "");
+            const auto label = std::format("{:.0f} FPS{}{}", c.app.stats().fps, rayActive ? "  RT" : "",
+                                           waterRaysActive(m_stats) ? "  RT water" : "");
             const auto size = ImGui::CalcTextSize(label.c_str());
             const auto pause = pads.centres[Pause];
             const float x = pause.x + pads.radius + 12.f;
@@ -1973,9 +1975,10 @@ public:
                 if (sky != m_sky) setSky(sky);
                 if (action == CruiserMenu::Stay) {
                     sectionTime = m_clock;
-                    // Preview the internal resolution while the simulation is paused.
+                    // Preview the same graphics settings as at the helm without advancing the simulation.
                     const float scaleBefore = settings.renderScale;
-                    settings.renderScale = m_menu.renderScale();
+                    const auto waterBefore = settings.water;
+                    if (!m_manualGraphics) m_menu.apply(settings);
                     settings.shadowDistance = m_menu.shadowRange(m_cruiseShadowDistance);
                     if (distanceBefore != m_menu.distanceEnabled()) applyDistantScenery();
                     if (distanceBefore != m_menu.distanceEnabled() || treeStreamingBusy() ||
@@ -1984,7 +1987,7 @@ public:
                         updateTreeDetail();
                         updatePalmWind(0.f);
                     }
-                    if (changed) {
+                    if (changed || waterBefore != settings.water) {
                         applyConditions();
                         updateHardwoodWind();
                         m_scene->setWater(m_desc);
@@ -2377,6 +2380,7 @@ public:
         if (name == "water_bed_layers") return double(m_stats.waterBedLayers);
         if (name == "water_wash") return double(m_stats.waterWash);
         if (name == "water_bed_draws") return double(m_stats.waterBedDraws);
+        if (name == "water_rays") return waterRaysActive(m_stats) ? 1.0 : 0.0;
         if (name == "water_reflection_steps") return double(m_stats.waterReflectionSteps);
         if (name == "water_caustics") return m_stats.waterCaustics ? 1.0 : 0.0;
         if (name == "shores") return m_shores ? 1.0 : 0.0;
@@ -2520,6 +2524,8 @@ public:
             settings.waterCompute = *flag;
         } else if (name == "shores" && flag) {
             setShores(*flag);
+        } else if (name == "water_rays" && flag) {
+            setWaterRays(settings, *flag);
         } else if (name == "reflections" && flag) {
             settings.waterReflections = *flag;
         } else if (name == "caustics" && flag) {
