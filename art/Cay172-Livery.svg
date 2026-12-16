@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="4096" height="2048" viewBox="0 0 4096 2048">
+  <title>Cay 172 • Porcelain, champagne and petrol</title>
+  <defs>
+    <!-- Original condensed block alphabet. All the marks are outlines. -->
+    <g id="number" fill="#163a40" fill-rule="evenodd">
+      <path d="M0 100V0H15L50 68V0H65V100H50L15 32V100Z"/>
+      <path transform="translate(78)" d="M0 0H63V14L29 100H11L47 15H15V29H0Z"/>
+      <path transform="translate(154)" d="M0 31V11L11 0H53L64 11V43L16 79V85H64V100H0V71L48 35V18L45 15H19L16 18V31Z"/>
+      <path transform="translate(232)" d="M64 34H48V18L45 15H19L16 18V82L19 85H45L48 82V66H64V89L53 100H11L0 89V11L11 0H53L64 11Z"/>
+      <path transform="translate(310)" d="M0 11L11 0H55L66 11V87L63 90L72 101L62 110L52 100H11L0 89ZM16 18V82L19 85H40L31 74L42 65L50 75V18L47 15H19Z"/>
+    </g>
+    <!-- Local axes in metres. The top of the paint is positive Z. -->
+    <g id="fuselage">
+      <path fill="#c5a77e" d="M-2.17 1.565 Q-.6 1.636 1.409 1.673 L.971 1.43 L.636 1.322 L1.049 1.557 Q-.9 1.598 -2.17 1.565Z"/>
+      <path fill="#073c42" d="M-2.09 1.536 Q-.706 1.525 .918 1.486 L.975 1.53Z"/>
+      <path fill="#c5a77e" d="M.506 1.257 C1.589 1.673 2.069 1.997 3.587 1.754 Q4.193 1.683 5.19 1.696 L5.19 1.672 Q3.997 1.707 3.552 1.736 C2.201 1.826 1.845 1.706 .506 1.257Z"/>
+      <path fill="#073c42" d="M.513 1.247 C1.725 1.642 2.166 1.823 3.55 1.721 Q4.526 1.668 5.213 1.663 L5.213 1.628 Q4.332 1.636 3.55 1.682 C2.174 1.793 1.742 1.601 .513 1.247Z"/>
+      <path fill="none" stroke="#92938e" stroke-width=".0017" d="M-2.11 1.473H-.74 M1.599 1.22L3.95 1.399 M1.606 1.044V1.816 M2.313 1.118V1.85 M3.45 1.25V1.78"/>
+      <path stroke="#848783" stroke-linecap="round" stroke-dasharray=".001 .034" stroke-width=".005" d="M-2.11 1.46H-.74 M1.599 1.209L3.95 1.388 M1.617 1.045V1.812 M2.323 1.122V1.85 M3.46 1.26V1.78"/>
+      <path fill="#163a40" d="M-.16 1.129h.115v.006H-.16z M-.16 1.14h.078v.005H-.16z"/>
+    </g>
+    <g id="float">
+      <path fill="#c5a77e" d="M-2.716 .332 L2.414 .309 L2.414 .274 L-1.42 .214 L-2.03 .229Z"/>
+      <path fill="#073c42" d="M-2.21 .324 L1.934 .298 L1.889 .285 L-2.166 .28Z"/>
+      <path fill="#faf8ef" d="M-.457 .326H.061L.024 .218H-.494Z"/>
+      <path fill="#073c42" d="M-.449 .321H.05L.018 .224H-.482Z"/>
+      <path fill="none" stroke="#657479" stroke-width=".003" d="M-2.44 .31V.13M-1.59 .32V.005M-1.09 .325V-.04M-.58 .325V-.04M.6 .325V.063M1.22 .325V.12M1.91 .325V.176"/>
+      <path fill="none" stroke="#79888b" stroke-width=".006" stroke-dasharray=".002 .032" stroke-linecap="round" d="M-2.01 .18L2.41 .26M-2.55 .312L2.39 .307"/>
+    </g>
+      <g id="tag" transform="translate(-.394 .299) scale(.00052 -.00052) skewX(-11)" fill="#fffdf3" fill-rule="evenodd">
+        <path d="M64 34H48V18L45 15H19L16 18V82L19 85H45L48 82V66H64V89L53 100H11L0 89V11L11 0H53L64 11Z M78 100L102 0H125L149 100H131L126 79H101L96 100ZM104 63H123L113 18Z M151 0H170L187 40L204 0H223L195 59V100H179V59Z"/>
+        <path d="M270 25L297 0H316V100H298V21L282 36Z M334 0H399V15L363 100H345L381 15H350V29H334Z M415 31V11L426 0H468L479 11V43L431 79V85H479V100H415V71L463 35V18L460 15H434L431 18V31Z"/>
+        <path d="M500 20H713L680 37H500ZM500 49H660L631 65H500ZM500 77H610L580 93H500Z"/>
+      </g>
+    <g id="tickrow" fill="#e1dfce">
+      <path d="M-1.6-69H1.6V-56H-1.6Z M-1-68H1V-61H-1Z"/>
+      <path id="minor" d="M-.72-68H.72V-62H-.72Z" transform="rotate(6)"/>
+      <use xlink:href="#minor" transform="rotate(6)"/><use xlink:href="#minor" transform="rotate(12)"/><use xlink:href="#minor" transform="rotate(18)"/>
+    </g>
+    <g id="ticks">
+      <use xlink:href="#tickrow"/><use xlink:href="#tickrow" transform="rotate(30)"/><use xlink:href="#tickrow" transform="rotate(60)"/>
+      <use xlink:href="#tickrow" transform="rotate(90)"/><use xlink:href="#tickrow" transform="rotate(120)"/><use xlink:href="#tickrow" transform="rotate(150)"/>
+      <use xlink:href="#tickrow" transform="rotate(180)"/><use xlink:href="#tickrow" transform="rotate(210)"/><use xlink:href="#tickrow" transform="rotate(240)"/>
+      <use xlink:href="#tickrow" transform="rotate(270)"/><use xlink:href="#tickrow" transform="rotate(300)"/><use xlink:href="#tickrow" transform="rotate(330)"/>
+    </g>
+    <g id="scale">
+      <circle r="82" fill="#171c20"/>
+      <use xlink:href="#ticks"/>
+      <g text-anchor="middle" fill="#fbf8e5" font-family="sans-serif" font-weight="bold" font-size="12">
+        <text y="-41">0</text><text x="34" y="-25">1</text><text x="45" y="6">2</text>
+        <text x="33" y="38">3</text><text y="50">4</text><text x="-33" y="38">5</text>
+        <text x="-45" y="6">6</text><text x="-33" y="-25">7</text>
+      </g>
+      <path fill="#f3a043" d="M-7-70H7L0-59Z"/>
+    </g>
+    <g id="horizon">
+      <circle r="82" fill="#12171b"/><circle r="56" fill="#4a8fba"/>
+      <path d="M-56 0H56A56 56 0 0 1-56 0" fill="#97593c"/>
+      <use xlink:href="#ticks"/>
+      <path fill="none" stroke="#fff9dc" stroke-width="2" d="M-56 0H56 M-9-24H9 M-17-12H17 M-17 12H17 M-9 24H9"/>
+      <path fill="none" stroke="#f8a329" stroke-width="5" d="M-39-5H-15L0 6L15-5H39"/>
+    </g>
+    <g id="rpm">
+      <use xlink:href="#scale"/>
+      <path fill="none" stroke="#51ca8c" stroke-width="5" d="M-71 0A71 71 0 0 1 57-42"/>
+      <path fill="none" stroke="#e44626" stroke-width="5" d="M60-40A71 71 0 0 1 71 0"/>
+      <rect x="-24" y="17" width="48" height="13" fill="#000"/>
+      <text x="0" y="28" fill="#dfdecf" font-size="11" font-family="monospace" text-anchor="middle">0637.2</text>
+    </g>
+    <g id="radial">
+      <circle r="81" fill="#131b22"/>
+      <use xlink:href="#ticks"/>
+      <path fill="none" stroke="#e6e5db" stroke-width="2" d="M-40 0H40 M0-40V40 M-30-3V3 M30-3V3 M-3-30H3 M-3 30H3 M-7-49H7L0-40Z"/>
+      <path stroke="#e77e2c" stroke-width="3" d="M-30-43L19 40"/>
+    </g>
+  </defs>
+  <rect width="4096" height="2048" fill="#f6f5ed"/>
+  <!-- Common flush top skin. X follows the float, Y points outboard. -->
+  <g transform="translate(3230 115) scale(340)">
+    <rect x="-2.98" y="-.303" width="5.45" height=".606" fill="#bcbcb5"/>
+    <path d="M-1.09 -.246H-.58V.246H-1.09ZM.86 -.22H1.22V.22H.86Z" fill="#b8b8b2"/>
+    <path d="M-2.44-.3V.3 M-2.038-.3V.3 M-1.59-.3V.3 M-1.09-.3V.3 M-.58-.3V.3 M.075-.3V.3 M.6-.3V.3 M.86-.3V.3 M1.22-.3V.3 M1.565-.3V.3 M1.91-.3V.3 M2.234-.3V.3" fill="none" stroke="#747876" stroke-width=".004"/>
+    <path d="M-2.45 0H2.4" stroke="#858583" stroke-width=".004" stroke-dasharray=".004 .032"/>
+    <g transform="translate(-.38 .105)">
+      <rect x="-.113" y="-.091" width=".226" height=".182" rx=".009" fill="#ec901b"/>
+      <path d="M-.078-.043H.078V-.013H-.078Z" fill="#3b3932"/>
+      <path fill="#bcc3be" d="M-.069.009H-.015V.051H-.069Z M.015.009H.069V.051H.015Z"/>
+    </g>
+  </g>
+  <!-- Dial and radio tiles clear of the cowling UVs. -->
+  <use xlink:href="#scale" x="90" y="85"/>
+  <use xlink:href="#rpm" x="255" y="85"/>
+  <use xlink:href="#horizon" x="420" y="85"/>
+  <use xlink:href="#radial" x="585" y="85"/>
+  <rect x="14" y="831" width="692" height="96" fill="#071919"/>
+  <g font-family="monospace" font-size="24" font-weight="bold" fill="#81e7cd">
+    <text x="33" y="869">COM 1</text><text x="142" y="869" fill="#ffe2a1">118.75</text>
+    <text x="33" y="900">COM 2</text><text x="142" y="900" fill="#ffe2a1">124.12</text>
+    <text x="263" y="869">NAV 1</text><text x="372" y="869" fill="#ffe2a1">110.60</text>
+    <text x="263" y="900">NAV 2</text><text x="372" y="900" fill="#ffe2a1">113.25</text>
+    <text x="493" y="869">ALT</text><text x="602" y="869" fill="#ffe2a1">1200</text>
+    <text x="493" y="900">TIME</text><text x="602" y="900" fill="#ffe2a1">12:08</text>
+  </g>
+  <g transform="translate(1248 1195.2) scale(480 -480)">
+    <use xlink:href="#fuselage"/>
+    <use xlink:href="#number" transform="translate(2.119 1.561) skewY(4.3) scale(.00355 -.00272) skewX(-8)"/>
+  </g>
+  <g transform="translate(1248 1995.2) scale(480 -480)">
+    <use xlink:href="#fuselage"/>
+    <use xlink:href="#number" transform="translate(3.558 1.664) skewY(4.3) scale(-.00355 -.00272) skewX(-8)"/>
+  </g>
+  <use xlink:href="#float" transform="translate(1470 1724.96) scale(480 -284)"/>
+  <use xlink:href="#float" transform="translate(1470 1934.96) scale(480 -284)"/>
+  <use xlink:href="#tag" transform="translate(1470 1724.96) scale(480 -284)"/>
+  <use xlink:href="#tag" transform="translate(1276 1934.96) scale(-480 -284)"/>
+  <g transform="translate(2052 2368.74) scale(360 -238)">
+    <path fill="#c5a77e" d="M2.779 1.755Q4.42 1.724 5.54 2.269V1.77L2.78 1.711Z"/>
+    <path fill="#073c42" d="M2.779 1.805Q4.42 1.767 5.54 2.336V2.282Q4.42 1.743 2.779 1.767Z"/>
+    <path fill="#073c42" d="M4.482 2.997H5.66V2.947H4.482Z"/>
+    <path fill="#c5a77e" d="M4.482 3.065H5.66V3.014H4.482Z"/>
+    <path fill="#073c42" d="M4.596 2.728 Q4.777 2.735 4.86 2.648 Q4.945 2.763 5.092 2.791 Q4.94 2.72 4.868 2.56 Q4.746 2.697 4.596 2.728Z"/>
+    <path fill="#c5a77e" d="M4.685 2.547Q4.81 2.498 4.982 2.577Q4.82 2.451 4.685 2.547Z"/>
+  </g>
+</svg>

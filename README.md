@@ -48,13 +48,64 @@ Start with `--saltmarsh` and compare **Graphics → Shadow range** while paused.
 **Full** keeps the original distance for each cruise. **120 m max** limits the reach
 of dynamic sun shadows. Shorter ranges, mesh detail and shadow map resolution stay unchanged.
 
-After **Saltmarsh**, **Next cruise** selects **Bowrider**, then **Yacht**, then **Day**.
+After **Saltmarsh**, **Next cruise** selects **Bowrider**, then **Yacht**, **Cay 172** and **Day**.
 Start directly with `./build/release/cruiser --yacht` or `./build/release/cruiser --bowrider`.
 The 40 m yacht starts offshore near the bridge. The second yacht remains at anchor.
 
 Orbit below the surface while accelerating. The 6.4 m bowrider turns its outboard and the sport
 cruiser turns both stern drives. The yacht's two propellers stay on fixed shafts while the rudders
 turn behind them. All three use a single throttle. Release it to watch the wash disperse.
+
+### Fly the Cay 172
+
+Select **Cay 172** after **Yacht** or run `./build/release/cruiser --cay172`.
+Hold **W** to reach full power, then release it. Power holds its setting.
+The floatplane starts with 10 degrees of flap. Let the floats get on the step,
+then ease the nose up or let the wing lift the aircraft clear at full power.
+Gain height before retracting the flaps with **Z**. Watch the climb rate as
+the wing unloads. Use **S** to reduce power for a water landing.
+
+| Control | Action |
+| --- | --- |
+| Space | Set full power, or return to idle from full power |
+| W / S | Increase / decrease power |
+| A / D or Left / Right | Bank left / right, gentle course corrections on water |
+| Down / Up | Raise / lower the nose |
+| Q / E | Left / right rudder, primary steering on water |
+| Z / X | Retract / extend flaps one step (0, 10, 20, 30 degrees) |
+| V / C | Toggle pilot view / return to chase view |
+| R / F | Reset the aircraft / continue to Day |
+
+On touch screens use the left arrows to steer, UP and DN for the nose,
+the right arrows for power, FLP to cycle the flaps and V for the pilot view.
+The instrument strip shows knots, heading, altitude in feet, climb in feet per
+minute, RPM, flap position, power and flight state. The cockpit stack shows
+the bearing and nautical miles to Saltmarsh and elapsed time since reset.
+
+The flight model tracks velocity separately from attitude. Control deflection
+changes rotation rates, so releasing a key leaves some momentum. Counter
+the roll to level the wings. **AOA** shows angle of attack in degrees and
+**G** shows the wing load factor. A high angle of attack reduces lift and
+aileron response. **STALL** clears as flow reattaches. Lower the nose and
+let speed build before pulling up again.
+
+To try the in-game maneuvers over open water, climb first. With flaps up,
+build about 110 knots for a loop, hold **Down** through the inverted part,
+then release as the nose approaches the horizon. For a roll, start in a climb,
+hold **A** or **D** and release a little before the wings return to level.
+For a stall, slow down at altitude and hold **Down** at idle. The game uses
+tuned aerodynamic coefficients and simplified float contact. A wing strike
+or grounding stops the aircraft until reset.
+
+After changing the [Blender export](assets_src/aircraft/CREDITS.md), run
+`python3 tools/assets/rig_cay.py` before rebuilding. This generates
+`Cay172Flight.glb` from the static `Cay172.glb` and preserves the joint order used
+by `CayRig`. The desktop build includes `cay_flight_tests`. Run
+`ctest --preset release -R 'cay_flight_physics|water_flight|water_aerobatics' --output-on-failure`
+to check the dynamics, takeoff, controls, pause, landing, reset, return to a boat,
+loop and roll. The optional `scenarios/water_stall.txt` captures the stall and recovery.
+
+### Scene controls
 
 Launch with `--section water` for the scene controls. Run `ctest --preset release` for the
 offscreen scenarios. Distant scenery softens from 35 to 110 metres. In the scene controls,

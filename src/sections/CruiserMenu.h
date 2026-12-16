@@ -56,7 +56,7 @@ class CruiserMenu {
     bool graphics = false;
     bool draggingMouse = false;
     std::optional<std::uint64_t> draggingFinger;
-    static constexpr const char* routes[]{"Day", "Dawn", "Storm", "Night", "Saltmarsh", "Bowrider", "Yacht"};
+    static constexpr const char* routes[]{"Day", "Dawn", "Storm", "Night", "Saltmarsh", "Bowrider", "Yacht", "Cay 172"};
     int focus = 0;
     int profile() const {
         for (int i = 0; i < 3; ++i)

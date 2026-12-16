@@ -30,8 +30,9 @@ namespace demo {
 struct OrbitCamera {
     glm::vec3 target{0.0f};
     float distance = 8.0f;
-    float yaw = 0.0f;   // radians; 0: the camera is on +z looking toward -z
-    float pitch = 0.4f; // radians above the target
+    float yaw = 0.0f;      // radians; 0: the camera is on +z looking toward -z
+    float pitch = 0.4f;    // radians above the target
+    glm::vec3 up{0, 1, 0}; // Camera vertical in a banked cockpit.
     // The lowest pitch the controls reach: below 0 the camera looks up at its target from under it (the water's
     // section, whose camera dives).
     float minPitch = -0.0872665f; // -5 degrees
@@ -110,6 +111,7 @@ public:
     virtual quench::render::Scene& scene() = 0;
     // The display output the renderer maps to (the frame's, or the section's variant of it).
     virtual quench::gpu::DisplayOutput output(const quench::gpu::DisplayOutput& display) const { return display; }
+    virtual bool usesArrowKeys() const { return false; }
     // false: fingers and sticks are the section's own (the input section's virtual stick and player), the camera
     // only zooms.
     virtual bool freeCamera() const { return true; }

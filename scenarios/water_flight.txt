@@ -1,0 +1,81 @@
+section water
+windows off
+set cruise cay172
+until plane_ready == 1 15
+expect flying == 1
+expect plane_afloat == 1
+expect plane_flaps == 10
+expect plane_speed == 0
+down W
+until plane_rpm > 2500 3
+up W
+until plane_afloat == 0 22
+until plane_altitude > 5 7
+expect plane_speed > 26
+expect plane_climb > 0
+capture departure.png
+tap Z
+down D
+down E
+down Down
+wait 0.6
+expect plane_aileron > 0.85
+expect plane_rudder > 0.85
+expect plane_elevator > 0.85
+expect plane_bank > 10
+expect plane_flaps < 8
+capture bank.png
+up Down
+up D
+up E
+tap V
+wait 0.35
+expect plane_cockpit == 1
+capture cockpit.png
+tap Escape
+mark plane_altitude
+mark plane_speed
+wait 0.2
+expect d_plane_altitude == 0
+expect d_plane_speed == 0
+tap Escape
+wait 0.05
+tap C
+expect plane_cockpit == 0
+down A
+until plane_bank < 13 3
+up A
+tap X
+down S
+wait 2
+up S
+until plane_afloat == 1 24
+expect plane_grounded == 0
+mark plane_speed
+wait 3
+expect d_plane_speed < -3
+expect plane_rpm < 1000
+expect plane_altitude < 0.6
+expect plane_afloat == 1
+tap R
+until plane_ready == 1 5
+expect plane_speed == 0
+expect plane_flaps == 10
+tap Space
+down Left
+wait 0.35
+expect plane_rpm > 1800
+expect plane_aileron < -0.85
+up Left
+tap Space
+down Right
+wait 0.6
+expect plane_aileron > 0.85
+expect plane_rpm < 1000
+up Right
+tap F
+wait 0.15
+expect flying == 0
+expect helm == 1
+expect sail == 1
+quit

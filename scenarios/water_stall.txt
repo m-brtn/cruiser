@@ -1,0 +1,22 @@
+section water
+windows off
+set cruise cay172
+until plane_ready == 1 10
+tap Space
+until plane_altitude > 105 40
+tap Z
+tap Space
+wait 1.5
+down Down
+until plane_stall == 1 12
+expect plane_attack > 12
+capture stalled.png
+wait 1.5
+up Down
+tap Space
+until plane_stall == 0 7
+until plane_speed > 34 12
+expect plane_grounded == 0
+expect plane_afloat == 0
+capture recovered.png
+quit

@@ -1,0 +1,130 @@
+#include "CayFlight.h"
+#include <cstdio>
+#include <cstdlib>
+
+namespace {
+using demo::CayFlight;
+void check(bool value, const char* message) {
+    if (!value) {
+        std::fprintf(stderr, "Cay 172: %s\n", message);
+        std::exit(1);
+    }
+}
+CayFlight airborne(float speed, float power) {
+    CayFlight f;
+    f.afloat = false;
+    f.altitude = 300;
+    f.flapStep = 0;
+    f.flap = 0;
+    f.throttle = power;
+    f.rpm = 740 + 1910 * power;
+    f.velocity = {speed, 0, 0};
+    f.speed = speed;
+    return f;
+}
+void tick(CayFlight& f, float dt) {
+    f.step(dt, 0, 0, 0);
+    check(std::abs(glm::length(f.attitude) - 1.f) < .0001f, "invalid attitude");
+    check(std::isfinite(f.pos.x + f.pos.y + f.altitude + f.speed), "nonfinite trajectory");
+}
+void roll(float dt, float sign) {
+    auto f = airborne(55, 1);
+    f.input.roll = sign;
+    bool inverted = false;
+    while (f.elapsed < 5.f) {
+        tick(f, dt);
+        if (glm::mat3_cast(f.attitude)[1].y < -.95f) inverted = true;
+        if (inverted && sign * f.bank > -.03f && sign * f.bank < .12f) break;
+    }
+    check(inverted && std::abs(f.bank) < .12f && f.altitude > 230, "incomplete roll");
+    check(sign * f.rollRate > 1.f, "lost roll inertia");
+}
+void loop(float dt) {
+    auto f = airborne(58, 1);
+    f.input.pitch = 1;
+    int quadrant = 0;
+    while (f.elapsed < 16.f) {
+        tick(f, dt);
+        const auto axes = glm::mat3_cast(f.attitude);
+        if (quadrant == 0 && axes[2].y > .96f) ++quadrant;
+        if (quadrant == 1 && axes[1].y < -.98f) {
+            check(f.speed < 34 && f.altitude > 410, "no exchange of speed for height");
+            ++quadrant;
+        }
+        if (quadrant == 2 && axes[2].y < -.96f) ++quadrant;
+        if (quadrant == 3 && axes[1].y > .998f && axes[2].x > .99f) break;
+    }
+    check(quadrant == 3 && f.elapsed < 16 && f.speed > 50, "incomplete vertical loop");
+    std::printf("Loop %.2f s, exit %.1f m/s, height change %.1f m\n", f.elapsed, f.speed, f.altitude - 300);
+}
+void stall(float dt) {
+    auto f = airborne(32, 0);
+    f.input.pitch = 1;
+    while (!f.stall && f.elapsed < 5) tick(f, dt);
+    check(f.stall && f.attack > .23f && f.speed > 23, "no accelerated stall");
+    const float top = f.altitude;
+    float minLoad = f.load;
+    while (f.elapsed < 4) {
+        tick(f, dt);
+        minLoad = std::min(minLoad, f.load);
+    }
+    check(minLoad < .65f && f.climb < 0 && f.altitude < top, "stall did not unload the wing");
+    f.input.pitch = 0;
+    f.throttle = 1;
+    while (f.elapsed < 9) tick(f, dt);
+    check(!f.stall && std::abs(f.attack) < .14f && f.speed > 32, "flow did not reattach");
+}
+void waterSteering(float dt) {
+    const auto turn = [dt](float speed, float roll, float pedal) {
+        CayFlight f;
+        f.speed = speed;
+        f.throttle = speed > 13 ? .75f : .29f;
+        f.rpm = 740 + 1910 * f.throttle;
+        f.floatRudder = speed > 13 ? 0.f : 1.f;
+        f.input.roll = roll;
+        f.input.pedal = pedal;
+        const float initial = f.heading();
+        const int steps = int(std::round(2.f / dt));
+        for (int i = 0; i < steps; ++i) tick(f, dt);
+        check(f.afloat, "steering test left the water");
+        return f.heading() - initial;
+    };
+    for (float side : {-1.f, 1.f}) {
+        const float taxi = side * turn(5, side, 0);
+        const float fast = side * turn(25, side, 0);
+        const float pedal = side * turn(5, 0, side);
+        check(taxi > 10 && taxi < 16 && fast > 0 && fast < 1.5f, "roll steering assist on floats");
+        check(std::abs(pedal - 59.24f) < .5f && std::abs(side * turn(25, 0, side) - 16.66f) < .5f,
+              "pedal authority changed");
+        check(std::abs(side * turn(5, -side, side) - pedal) < .01f, "opposite roll overrode pedal steering");
+    }
+}
+void landing(float dt, float power) {
+    auto f = airborne(31, power);
+    f.velocity.y = -1;
+    f.altitude = .43f;
+    while (!f.afloat && f.elapsed < 2) tick(f, dt);
+    check(f.afloat && f.speed > 28, "failed to touch down with momentum");
+    const float contact = f.elapsed;
+    float atFive = 0;
+    while (f.elapsed < contact + 25) {
+        float before = f.speed;
+        tick(f, dt);
+        if (f.elapsed < contact + 5) atFive = f.speed;
+        check(f.afloat && f.speed >= 0 && f.speed <= before + .0001f, "water rebound or acceleration");
+    }
+    std::printf("Power %.0f%%, 5 s %.2f m/s, 25 s %.2f m/s\n", 100 * power, atFive, f.speed);
+    check(atFive < 21 && (power == 0 ? f.speed == 0 : f.speed < 1.5f), "insufficient float drag");
+}
+} // namespace
+int main() {
+    for (float dt : {1.f / 120, 1.f / 180, 1.f / 240}) {
+        roll(dt, 1);
+        roll(dt, -1);
+        loop(dt);
+        stall(dt);
+        waterSteering(dt);
+        landing(dt, 0);
+        landing(dt, .07f);
+    }
+}

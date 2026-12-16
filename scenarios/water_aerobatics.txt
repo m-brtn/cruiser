@@ -1,0 +1,42 @@
+section water
+windows off
+set cruise cay172
+until plane_ready == 1 10
+tap Space
+until plane_altitude > 57 35
+tap Z
+until plane_speed > 57 24
+capture entry.png
+down Down
+until plane_pitch > 79 5
+until plane_inverted == 1 3
+until plane_pitch < 5 6
+capture inverted.png
+expect plane_speed < 36
+tap V
+wait 0.1
+capture glass.png
+tap C
+until plane_pitch < -75 5
+until plane_inverted == 0 3
+until plane_pitch > -5 5
+up Down
+expect plane_afloat == 0
+expect plane_grounded == 0
+expect plane_stall == 0
+capture exit.png
+until plane_climb > 12 13
+down Right
+until plane_bank > 85 3
+until plane_inverted == 1 2
+until plane_bank < -140 3
+capture roll.png
+until plane_bank > -40 3
+up Right
+wait 0.8
+expect plane_bank > -18
+expect plane_bank < 18
+expect plane_altitude > 20
+expect plane_grounded == 0
+expect plane_afloat == 0
+quit

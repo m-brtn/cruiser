@@ -16,6 +16,8 @@
 
 #include "BoatYard.h"
 #include "Bowrider.h"
+#include "CayInstruments.h"
+#include "CayRig.h"
 #include "Coast.h"
 #include "Cruiser.h"
 #include "CruiserMenu.h"
@@ -1822,19 +1824,24 @@ public:
 
     // Positions in safe window points. Both thumbs can be held at the
     // same time without their changing separation zooming the camera.
-    enum Pad { Left, Right, Ahead, Reverse, Chase, Pause, Count };
+    bool flying() const { return m_helm && m_cruiseIndex == 7; }
+    bool usesArrowKeys() const override { return flying(); }
+    bool freeCamera() const override { return !flying() || !m_cockpit; }
+    enum Pad { Left, Right, Ahead, Reverse, Chase, Pause, NoseUp, NoseDown, Flaps, ViewPad, Count };
     struct HelmPads {
         std::array<glm::vec2, Count> centres;
         float radius;
-        explicit HelmPads(app::WindowRect area) {
+        bool aircraft;
+        explicit HelmPads(app::WindowRect area, bool flight) : aircraft(flight) {
             radius = glm::clamp(std::min(float(area.width) * 0.073f, float(area.height) * 0.087f), 24.f, 36.f);
             const float edge = radius + 14, x = float(area.x) + edge, right = float(area.x + area.width) - edge;
             const float y = float(area.y + area.height) - edge, top = float(area.y) + 0.87f * edge;
             const float gap = radius * 2.35f;
-            centres = {glm::vec2(x, y), {x + gap, y}, {right, y - gap}, {right, y}, {right, top}, {x, top}};
+            centres = {glm::vec2(x, y), {x + gap, y},       {right, y - gap}, {right, y},       {right, top},
+                       {x, top},        {x + gap, y - gap}, {x, y - gap},     {right - gap, y}, {right - gap, y - gap}};
         }
         Pad hit(glm::vec2 p) const {
-            for (int i = 0; i < Count; ++i)
+            for (int i = 0; i < (aircraft ? Count : NoseUp); ++i)
                 if (glm::distance(p, centres[std::size_t(i)]) <= radius * 1.14f) return Pad(i);
             return Count;
         }
@@ -1842,7 +1849,7 @@ public:
     bool controlTouch(const app::App& app) const override {
         if (!m_helm) return false;
         if (m_menu.open) return true;
-        const HelmPads pads(app.safeArea());
+        const HelmPads pads(app.safeArea(), flying());
         if (pads.hit(app.input().mousePosition()) == Pause) return true;
         for (const auto& finger : app.input().fingers())
             if (pads.hit(finger.position) != Count) return true;
@@ -1852,11 +1859,11 @@ public:
         if (!m_helm) return;
         const bool rayActive = c.renderer.effects().sunShadows == render::SunShadows::RayTraced;
         if (m_menu.open) {
-            m_menu.draw(c.app, m_cruiseIndex, m_boatSpeed, timeOfDay(), kSkies[std::size_t(m_sky)].name, rayActive,
-                        waterRaysActive(m_stats));
+            m_menu.draw(c.app, m_cruiseIndex, flying() ? m_plane.speed : m_boatSpeed, timeOfDay(),
+                        kSkies[std::size_t(m_sky)].name, rayActive, waterRaysActive(m_stats));
             return;
         }
-        const HelmPads pads(c.app.safeArea());
+        const HelmPads pads(c.app.safeArea(), flying());
         auto* draw = ImGui::GetForegroundDrawList();
 
         // App stats average the actual frame intervals over half a second.
@@ -1872,7 +1879,23 @@ public:
             draw->AddText({x, y}, IM_COL32(242, 250, 255, 235), label.c_str());
         }
 
-        for (std::size_t i = 0; i < Count; ++i) {
+        if (flying()) {
+            const auto area = c.app.safeArea();
+            const auto mobile = c.app.mobile();
+            const float available = float(area.width) - (mobile ? 9.f * pads.radius : 24.f);
+            const float y = m_cockpit ? area.y + 58.f : area.y + area.height - 61.f;
+            flightDisplay(m_plane, *draw, {area.x + area.width * .5f, y}, std::max(120.f, available), mobile, m_cockpit,
+                          m_planeReady);
+            if (m_cockpit && m_planeReady) {
+                const auto size = ImGui::GetIO().DisplaySize;
+                const auto pose = m_plane.pose(m_desc.level);
+                cayStack(m_plane, *draw, glm::vec2(m_saltmarshBase.x, m_saltmarshBase.z) - m_plane.pos,
+                         [&](glm::vec3 local) {
+                             return camera.project(glm::vec3(pose * glm::vec4(local, 1)), {size.x, size.y});
+                         });
+            }
+        }
+        for (std::size_t i = 0; i < (flying() ? Count : NoseUp); ++i) {
             if (!c.app.mobile() && i != Pause) continue;
             const auto white = IM_COL32(242, 250, 255, m_pressedPads[i] ? 202 : 119);
             const auto p = pads.centres[i];
@@ -1881,7 +1904,11 @@ public:
             draw->AddCircleFilled(centre, r, m_pressedPads[i] ? IM_COL32(7, 128, 144, 105) : IM_COL32(6, 24, 36, 45),
                                   48);
             draw->AddCircle(centre, r, IM_COL32(255, 255, 255, 68), 48, 1.3f);
-            if (i < Chase) {
+            if (i >= NoseUp) {
+                const char* text = i == NoseUp ? "UP" : i == NoseDown ? "DN" : i == Flaps ? "FLP" : "V";
+                const auto size = ImGui::CalcTextSize(text);
+                draw->AddText({p.x - size.x * .5f, p.y - size.y * .5f}, IM_COL32(242, 250, 255, 225), text);
+            } else if (i < Chase) {
                 const glm::vec2 d = i == Left    ? glm::vec2(-1, 0)
                                     : i == Right ? glm::vec2(1, 0)
                                     : i == Ahead ? glm::vec2(0, -1)
@@ -1955,16 +1982,18 @@ public:
             const bool active = c.sceneInput && !m_freeze;
             m_pressedPads.fill(false);
             if (active && c.app.mobile() && !input.uiCapturesMouse()) {
-                const HelmPads pads(c.app.safeArea());
+                const HelmPads pads(c.app.safeArea(), flying());
                 for (const auto& finger : input.fingers()) {
                     const Pad pad = pads.hit(finger.position);
-                    if (pad != Count && !finger.released && (pad < Chase || finger.pressed)) m_pressedPads[pad] = true;
+                    if (pad != Count && !finger.released &&
+                        (pad < Chase || pad == NoseUp || pad == NoseDown || finger.pressed))
+                        m_pressedPads[pad] = true;
                 }
             }
             const bool back = input.keyPressed(SDL_SCANCODE_ESCAPE) || input.keyPressed(SDL_SCANCODE_P);
             const bool pauseClick = !input.mouseFromTouch() && !input.uiCapturesMouse() &&
                                     input.mousePressed(app::MouseButton::Left) &&
-                                    HelmPads(c.app.safeArea()).hit(input.mousePosition()) == Pause;
+                                    HelmPads(c.app.safeArea(), flying()).hit(input.mousePosition()) == Pause;
             if (m_menu.open) {
                 camera = m_pauseView;
                 int minute = timeOfDay(), sky = m_sky;
@@ -2007,22 +2036,50 @@ public:
                 return;
             }
             if (active && input.keyPressed(SDL_SCANCODE_T)) m_menu.toggleRayShadows(c.app, settings);
-            if (active && input.pressed(m_nextCruise))
+            // Use physical flight keys regardless of keyboard layout or stale ImGui navigation focus.
+            const auto flightKey = [&](int code) {
+                return flying() && active && !ImGui::GetIO().WantTextInput && input.keyPressed(code);
+            };
+            if (active && (input.pressed(m_nextCruise) || flightKey(SDL_SCANCODE_F)))
                 takeHelm((m_cruiseIndex + 1) % CruiserMenu::routeCount);
-            else if (active && input.pressed(m_relaunch))
+            else if (active && (input.pressed(m_relaunch) || flightKey(SDL_SCANCODE_R)))
                 takeHelm(m_cruiseIndex);
-            if (active && (input.pressed(m_chase) || m_pressedPads[Chase])) chaseView();
-            const float thrust = m_pressedPads[Ahead] || m_pressedPads[Reverse]
-                                     ? float(m_pressedPads[Ahead]) - float(m_pressedPads[Reverse])
-                                 : active ? input.axis(m_astern, m_ahead)
-                                          : 0.f;
-            const float turn = m_pressedPads[Right] || m_pressedPads[Left]
-                                   ? float(m_pressedPads[Right]) - float(m_pressedPads[Left])
-                               : active ? input.axis(m_port, m_starboard)
-                                        : 0.f;
-            const float dt = float(std::min(frameDt, 0.1));
-            m_throttle = glm::mix(m_throttle, std::max(-0.4f, thrust), 1.f - std::exp(-5.f * dt));
-            m_rudder = glm::mix(m_rudder, turn, 1.f - std::exp(-7.f * dt));
+            if (active && (input.pressed(m_chase) || flightKey(SDL_SCANCODE_C) || m_pressedPads[Chase])) {
+                if (flying())
+                    planeView(false);
+                else
+                    chaseView();
+            }
+            if (flying()) {
+                const auto held = [&](int code) {
+                    return active && !ImGui::GetIO().WantTextInput && input.keyDown(code);
+                };
+                m_plane.input = {float(held(SDL_SCANCODE_W) || m_pressedPads[Ahead]) -
+                                     float(held(SDL_SCANCODE_S) || m_pressedPads[Reverse]),
+                                 float(held(SDL_SCANCODE_D) || held(SDL_SCANCODE_RIGHT) || m_pressedPads[Right]) -
+                                     float(held(SDL_SCANCODE_A) || held(SDL_SCANCODE_LEFT) || m_pressedPads[Left]),
+                                 float(held(SDL_SCANCODE_DOWN) || m_pressedPads[NoseUp]) -
+                                     float(held(SDL_SCANCODE_UP) || m_pressedPads[NoseDown]),
+                                 float(held(SDL_SCANCODE_E)) - float(held(SDL_SCANCODE_Q))};
+                if (flightKey(SDL_SCANCODE_SPACE) && !m_plane.grounded)
+                    m_plane.throttle = m_plane.throttle >= .99f ? 0.f : 1.f;
+                if (flightKey(SDL_SCANCODE_V) || m_pressedPads[ViewPad]) planeView(!m_cockpit);
+                if (flightKey(SDL_SCANCODE_X)) m_plane.flapStep = std::min(3, m_plane.flapStep + 1);
+                if (flightKey(SDL_SCANCODE_Z)) m_plane.flapStep = std::max(0, m_plane.flapStep - 1);
+                if (m_pressedPads[Flaps]) m_plane.flapStep = (m_plane.flapStep + 1) % 4;
+            } else {
+                const float thrust = m_pressedPads[Ahead] || m_pressedPads[Reverse]
+                                         ? float(m_pressedPads[Ahead]) - float(m_pressedPads[Reverse])
+                                     : active ? input.axis(m_astern, m_ahead)
+                                              : 0.f;
+                const float turn = m_pressedPads[Right] || m_pressedPads[Left]
+                                       ? float(m_pressedPads[Right]) - float(m_pressedPads[Left])
+                                   : active ? input.axis(m_port, m_starboard)
+                                            : 0.f;
+                const float dt = float(std::min(frameDt, 0.1));
+                m_throttle = glm::mix(m_throttle, std::max(-0.4f, thrust), 1.f - std::exp(-5.f * dt));
+                m_rudder = glm::mix(m_rudder, turn, 1.f - std::exp(-7.f * dt));
+            }
         }
         if (m_freeze) {
             sectionTime = m_clock;
@@ -2037,7 +2094,9 @@ public:
         floatThings();
         updateBeacon();
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
-        if (m_follow && m_helm)
+        if (flying())
+            updateFlight(m_freeze ? 0.f : float(std::min(frameDt, 0.1)));
+        else if (m_follow && m_helm)
             followCruiser(float(std::min(frameDt, 0.1)), heading);
         else if (m_follow)
             camera.target = glm::vec3(m_boat.position.x,
@@ -2351,6 +2410,26 @@ public:
         if (name == "inlet_depth") return -strandHeight({122, -109});
         if (name == "shore_lamps") return double(m_sconceCount + m_jettyLights);
         if (name == "cruise_shadow_distance") return settings.shadowDistance;
+        if (name == "flying") return double(flying());
+        if (name == "plane_ready") return double(m_planeReady);
+        if (name == "plane_speed") return m_plane.speed;
+        if (name == "plane_climb") return m_plane.climb;
+        if (name == "plane_altitude") return m_plane.altitude;
+        if (name == "plane_afloat") return double(m_plane.afloat);
+        if (name == "plane_heading") return m_plane.heading();
+        if (name == "plane_pitch") return glm::degrees(m_plane.pitch);
+        if (name == "plane_attack") return glm::degrees(m_plane.attack);
+        if (name == "plane_stall") return double(m_plane.stall);
+        if (name == "plane_load") return m_plane.load;
+        if (name == "plane_inverted") return double(glm::mat3_cast(m_plane.attitude)[1].y < 0);
+        if (name == "plane_grounded") return double(m_plane.grounded);
+        if (name == "plane_bank") return glm::degrees(m_plane.bank);
+        if (name == "plane_rpm") return m_plane.rpm;
+        if (name == "plane_flaps") return m_plane.flap;
+        if (name == "plane_cockpit") return double(m_cockpit);
+        if (name == "plane_rudder") return m_plane.rudder;
+        if (name == "plane_elevator") return m_plane.elevator;
+        if (name == "plane_aileron") return m_plane.aileron;
         if (name == "house_lod") return m_houseReady ? int(m_scans->model(m_saltmarsh)->lod()) : -1;
         if (name == "house_triangles") return m_scans->model(m_saltmarsh)->triangles();
         if (name == "house_pending") return double(m_scans->model(m_saltmarsh)->reloading());
@@ -2476,6 +2555,8 @@ public:
                 selectBoat(Vessel::Bowrider);
             else
                 return false;
+        } else if (name == "cruise" && value == "cay172") {
+            takeHelm(7);
         } else if (name == "cruise" && value == "yacht") {
             takeHelm(6);
         } else if (name == "cruise" && value == "bowrider") {
@@ -4362,6 +4443,94 @@ private:
         }
     }
 
+    void startFlight() {
+        m_plane = {};
+        m_planeReady = false;
+        m_follow = true;
+        m_wind = 1.2f;
+        m_swell = 0.07f;
+        applySea();
+        m_aircraft = m_scans->addModel(m_scans->loadModel("aircraft/Cay172Flight.qmodel", 1.f),
+                                       m_plane.pose(m_desc.level), false);
+        for (auto& id : m_floatWakes)
+            id =
+                m_scene->addWake({.halfLength = 2.58f, .halfWidth = .35f, .draft = .16f, .foam = .78f, .planing = 1.f});
+    }
+    void leaveFlight() {
+        if (m_aircraft) m_scans->removeModel(m_aircraft);
+        m_aircraft = {};
+        for (auto& id : m_floatWakes) {
+            if (id) m_scene->removeWake(id);
+            id = {};
+        }
+        m_planeReady = m_cockpit = m_follow = false;
+        camera.up = {0, 1, 0};
+    }
+    void planeView(bool cockpit) {
+        m_cockpit = cockpit;
+        camera.up = {0, 1, 0};
+        camera.fovY = glm::radians(cockpit ? 72.f : 46.f);
+        camera.distance = cockpit ? 2.f : 17.f;
+        camera.pitch = glm::radians(12.f);
+        camera.yaw = m_plane.yaw + glm::radians(180.f);
+        m_freeLook = 0;
+        m_lastView = camera;
+        cameraCut = true;
+    }
+    void updateFlight(float dt) {
+        auto& f = m_plane;
+        const auto& model = m_scans->model(m_aircraft);
+        if (!m_planeReady && model.ready() && !model->parts().empty() && model->skins().size() == 1) {
+            const auto maps = model->textures();
+            if (std::none_of(maps.begin(), maps.end(),
+                             [](const auto& map) { return map.state() == assets::AssetState::Loading; })) {
+                m_planeReady = m_rig.animate(f, model->skins()[0]);
+                m_scans->setVisible(m_aircraft, m_planeReady);
+            }
+        }
+        const glm::vec2 along = f.forward(), port{along.y, -along.x};
+        const auto at = [&](float x, float z) { return waterAt(f.pos + x * port + z * along); };
+        const float bow = at(0, 1.35f), stern = at(0, -1.35f), left = at(1.08f, 0), right = at(-1.08f, 0);
+        const float surface = .25f * (bow + stern + left + right);
+        if (m_planeReady) {
+            const int steps = std::max(1, int(std::ceil(dt * 120.f)));
+            for (int i = 0; i < steps; ++i)
+                f.step(dt / steps, surface, std::atan((bow - stern) / 2.7f), std::atan((left - right) / 2.16f));
+            const float floor = seaFloor(f.pos) - m_desc.level;
+            if (floor > -.03f && f.altitude < floor + .24f) { f.stop(floor + .24f); }
+        }
+        const glm::mat4 pose = f.pose(m_desc.level);
+        if (m_planeReady && !model->skins().empty() && m_rig.animate(f, model->skins()[0])) {
+            m_scans->setTransform(m_aircraft, pose, cameraCut);
+            m_scans->setJointPalette(m_aircraft, 0, m_rig.palette, cameraCut);
+        }
+        for (int i = 0; i < 2; ++i) {
+            const auto p = glm::vec3(pose * glm::vec4(i == 0 ? 1.08f : -1.08f, 0, 0, 1));
+            const float wet = f.afloat && !f.grounded ? 1.f - glm::smoothstep(6.f, 10.f, f.lift) : 0.f;
+            m_scene->setWake(m_floatWakes[i], {p.x, m_desc.level, p.z}, f.forward(), f.speed * wet);
+        }
+        if (m_cockpit) {
+            const auto eye = glm::vec3(pose * glm::vec4(.238f, 2.025f, .066f, 1));
+            const auto look = glm::normalize(glm::mat3(pose) * glm::vec3(0, -.22f, 1));
+            camera.yaw = std::atan2(-look.x, -look.z);
+            camera.pitch = std::atan2(-look.y, std::hypot(look.x, look.z));
+            camera.up = glm::vec3(pose[1]);
+            camera.target = eye + look * camera.distance;
+        } else {
+            if (camera.yaw != m_lastView.yaw || camera.pitch != m_lastView.pitch)
+                m_freeLook = 2.5f;
+            else if (f.speed > 1.f)
+                m_freeLook = std::max(0.f, m_freeLook - dt);
+            if (m_freeLook <= 0.f) {
+                camera.yaw += std::remainder(f.yaw + glm::radians(180.f) - camera.yaw, glm::radians(360.f)) *
+                              (1 - std::exp(-4.f * dt));
+                camera.pitch = glm::mix(camera.pitch, glm::radians(10.f) - f.pitch * .43f, 1.f - std::exp(-3.f * dt));
+            }
+            camera.target = glm::vec3(pose * glm::vec4(0, 1.45f, 0, 1));
+        }
+        m_lastView = camera;
+    }
+
     void followCruiser(float dt, float heading) {
         const auto blend = [dt](float rate) { return 1.f - std::exp(-dt * rate); };
         const auto wrap = [](float angle) { return std::remainder(angle, 6.283185307f); };
@@ -4401,6 +4570,7 @@ private:
     }
 
     void releaseHelm() {
+        if (flying()) leaveFlight();
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
         m_menu.open = false;
         m_helm = false;
@@ -4429,6 +4599,7 @@ private:
     void takeHelm(int cruise) {
         if (!m_helm && m_menu.startWithRayShadows()) settings.sunShadows = render::SunShadows::RayTraced;
         applyDistantScenery();
+        if (flying()) leaveFlight();
         m_cruiseIndex = cruise;
         if (cruise == 3)
             nightCruise(true);
@@ -4439,11 +4610,18 @@ private:
                       cruise == 6   ? Vessel::Yacht
                       : cruise == 5 ? Vessel::Bowrider
                                     : Vessel::Cruiser);
+        if (cruise == 7) {
+            setSail(false);
+            startFlight();
+        }
         m_cruiseShadowDistance = settings.shadowDistance;
         settings.shadowDistance = m_menu.shadowRange(m_cruiseShadowDistance);
         m_helm = true;
         m_throttle = m_rudder = 0.f;
-        chaseView();
+        if (flying())
+            planeView(false);
+        else
+            chaseView();
         if (cruise == 2 || cruise == 3) {
             // Frame the sky above the boat at rest. The usual chase view returns under way.
             camera.pitch = glm::radians(cruise == 2 ? 2.f : 4.f);
@@ -5952,6 +6130,11 @@ private:
     std::optional<Scene> m_scene;
     std::unique_ptr<assets::AssetManager> m_manager;
     std::optional<SceneAssets> m_scans;
+    CayFlight m_plane;
+    CayRig m_rig;
+    ModelInstanceId m_aircraft{};
+    std::array<WakeId, 2> m_floatWakes{};
+    bool m_cockpit = false, m_planeReady = false;
     ModelInstanceId m_saltmarsh{};
     bool m_manualGraphics = false;
     enum class TreePass { Normal, NoCaster, Hidden, Reduced };

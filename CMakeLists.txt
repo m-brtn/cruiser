@@ -32,8 +32,8 @@ quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src
                   materials/plaster_mr.jpg materials/plaster_normal.jpg materials/limestone_mr.jpg materials/limestone_normal.jpg
                   materials/wood_mr.jpg materials/wood_normal.jpg materials/bark_mr.jpg materials/bark_normal.jpg materials/pinna_normal.jpg
                   materials/foliage_normal.jpg
-    MODELS saltmarsh/Saltmarsh.glb
-    FILES materials/CREDITS.md saltmarsh/House-Credits.md)
+    MODELS saltmarsh/Saltmarsh.glb aircraft/Cay172Flight.glb
+    FILES aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md)
 # The licences the About panel shows, copied into the demo's assets.
 quench_cook_assets(cruiser_licences SOURCE_DIR ${quench_SOURCE_DIR} FILES LICENSE THIRD_PARTY_LICENSES)
 
@@ -105,13 +105,17 @@ quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
 
 if(NOT CMAKE_CROSSCOMPILING)
     enable_testing()
+    add_executable(cay_flight_tests tests/CayFlightTests.cpp)
+    target_include_directories(cay_flight_tests PRIVATE src/sections)
+    target_link_libraries(cay_flight_tests PRIVATE quench_glm)
+    add_test(NAME cay_flight_physics COMMAND cay_flight_tests)
     file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/SceneAssets.h" house_lod_api REGEX "bool requestLod")
     set(house_tests water_saltmarsh)
     if(house_lod_api)
         list(APPEND house_tests water_house_lod)
     endif()
     foreach(view water water_outboard water_drives water_trees water_distance ${house_tests} water_simulation_lod
-                 water_render_scale water_shadow_range water_ray_toggle water_mirror_toggle)
+                 water_render_scale water_shadow_range water_ray_toggle water_mirror_toggle water_flight water_aerobatics)
         add_test(NAME ${view} COMMAND cruiser --frame-size 960x540 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})

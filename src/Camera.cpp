@@ -22,7 +22,7 @@ glm::vec3 OrbitCamera::eye() const {
     return target + distance * glm::vec3(std::sin(yaw) * c, std::sin(elevation), std::cos(yaw) * c);
 }
 
-glm::mat4 OrbitCamera::view() const { return glm::lookAt(eye(), target, glm::vec3(0.0f, 1.0f, 0.0f)); }
+glm::mat4 OrbitCamera::view() const { return glm::lookAt(eye(), target, up); }
 
 float OrbitCamera::fovFor(float aspect) const {
     return std::max(fovY, 2.0f * std::atan(std::tan(glm::radians(32.0f)) / aspect));
@@ -155,8 +155,10 @@ void CameraControls::update(app::App& app, Section& section, float dt, bool scen
     // the triggers and + - zoom.
     if (sceneFocus) {
         if (section.freeCamera()) {
-            turn.x += input.axis(m_orbitLeft, m_orbitRight) * 2.0f * dt;
-            turn.y += input.axis(m_orbitUp, m_orbitDown) * 1.5f * dt;
+            if (!section.usesArrowKeys()) {
+                turn.x += input.axis(m_orbitLeft, m_orbitRight) * 2.0f * dt;
+                turn.y += input.axis(m_orbitUp, m_orbitDown) * 1.5f * dt;
+            }
             // The stick moves the view the way it is pushed (a drag moves the scene with the hand: the other sign).
             pan += glm::vec2(-input.axis(m_panLeft, m_panRight), input.axis(m_panBack, m_panForward)) * height * dt;
         }
