@@ -1659,7 +1659,7 @@ public:
         if (!strips) return Error{strips.error()};
         m_strips = s.addInstance(
             {.mesh = *strips,
-             .material = s.addMaterial({.emissive = glm::vec3(4.9f, 2.19f, 0.86f), .name = "deck lights"}),
+             .material = s.addMaterial({.emissive = glm::vec3(3.6f, 2.85f, 2.04f), .name = "deck lights"}),
              .visible = false,
              .castsShadows = false});
         m_breakers = {};
@@ -1674,7 +1674,8 @@ public:
                 id = s.addInstance({.mesh = *sheet, .material = foam, .visible = false, .castsShadows = false});
         }
         m_cruiserWake =
-            s.addWake({.halfLength = 5.64f, .halfWidth = 1.95f, .draft = 0.42f, .foam = 1.14f, .planing = 1.0f});
+            s.addWake({.halfLength = 5.64f + Cruiser::aftExtension * 0.5f,
+                       .halfWidth = 1.95f, .draft = 0.42f, .foam = 1.14f, .planing = 1.0f});
         // What the boat does to the water when it moves: its wake, and the spray its bow throws up.
         m_yachtWake = s.addWake({.halfLength = 15.f, .halfWidth = 3.6f, .draft = 1.05f});
         m_wake = s.addWake({.halfLength = 2.4f, .halfWidth = 0.8f, .draft = 0.25f});
@@ -1752,16 +1753,17 @@ public:
                   .position = Cruiser::sidelight(side) + glm::vec3(side * 0.076f, 0, 0),
                   .range = 1.4f},
                  lens, 0.037f, true, true);
-            // Shielded lamps throw two warm pools over the bathing platform.
+            // One soft pool per staircase covers the three recessed
+            // lenses. They already have emissive faces, so omit the bulb.
             lamp({.type = LightType::Spot,
-                  .color = {1, 0.51f, 0.21f},
-                  .intensity = 2.4f,
-                  .position = {side * 0.63f, 1.058f, 5.912f},
-                  .direction = glm::normalize(glm::vec3(side * 0.36f, -1.0f, 0.28f)),
-                  .range = 4.0f,
-                  .innerAngle = 0.31f,
-                  .outerAngle = 1.14f},
-                 warmGlow, 0.02f, true, true);
+                  .color = {1, 0.76f, 0.52f},
+                  .intensity = 0.92f,
+                  .position = {side * 1.301f, 0.91f, Cruiser::transom - 0.83f},
+                  .direction = glm::normalize(glm::vec3(0, -0.54f, 1.f)),
+                  .range = 1.86f,
+                  .innerAngle = 0.25f,
+                  .outerAngle = 1.04f},
+                 warmGlow, 0.f, true, true);
             lamp({.type = LightType::Point,
                   .color = {1, 0.56f, 0.24f},
                   .intensity = 2.1f,
@@ -5684,12 +5686,13 @@ private:
                 return;
             }
             // The cut ends inside the transom, leaving the external swim step wet.
-            if (m_cruiser)
-                desc.dryHull = {.transform = glm::translate(m_boat.transform, glm::vec3(0, 1.24f, -0.15f)),
-                                .halfLength = 6.f,
+            if (m_cruiser) {
+                constexpr glm::vec3 offset(0, 1.24f, Cruiser::aftExtension * 0.5f - 0.15f);
+                desc.dryHull = {.transform = glm::translate(m_boat.transform, offset),
+                                .halfLength = 6.f + Cruiser::aftExtension * 0.5f,
                                 .halfHeight = 0.81f,
                                 .halfWidths = {0.13f, 1.52f, 1.89f, 1.83f, 1.67f}};
-            else
+            } else
                 desc.dryHull = {.transform = glm::translate(m_boat.transform, glm::vec3(0, 0.62f, 0.09f)),
                                 .halfLength = 2.75f,
                                 .halfHeight = 0.56f,
@@ -5840,7 +5843,9 @@ private:
                 }
                 if (dt > 0.f && !m_lensWet) shedSpray(j, heading, out, pose, force, hit, dt);
             }
-            m_scene->setWakeWithLoads(m_cruiserWake, wakeAt, heading, m_boatSpeed, bowContact, loads);
+            // The stern moved aft while the bow spray roots stayed fixed.
+            const auto centre = wakeAt - glm::vec3(heading.x, 0, heading.y) * (Cruiser::aftExtension * 0.5f);
+            m_scene->setWakeWithLoads(m_cruiserWake, centre, heading, m_boatSpeed, bowContact, loads);
             return;
         }
         m_scene->setWake(m_wake, wakeAt, heading, m_boatSpeed);
