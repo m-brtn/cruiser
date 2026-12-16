@@ -1,0 +1,56 @@
+# The streamed pages share their fallbacks and detail across placements.
+section water
+windows off
+set view street
+set clouds off
+set wind 0
+set freeze 1
+camera 180 5 26 -11.8 5.7 -110
+until saltmarsh == 1 30
+until page_house > 0 15
+expect page_bytes > 0
+expect page_bytes <= 33554432
+wait 0.6
+capture veranda.png
+camera 180 10 24 -52 1 -196
+until page_shore > 0 15
+expect page_bytes <= 33554432
+wait 0.6
+capture shore.png
+mark page_evictions
+camera 180 3 900 -11.8 5.7 -110
+until page_resident == 0 15
+until page_pending == 0 15
+expect page_bytes == 0
+expect d_page_evictions > 0
+expect page_house == 0
+expect page_shore == 0
+capture fallback.png
+mark page_uploads
+camera 180 5 26 -11.8 5.7 -110
+until page_house > 0 15
+expect d_page_uploads > 0
+expect page_failures == 0
+camera 180 35 360 1150 4 -900
+set saltmarsh_render hidden
+set stress_count 100
+set stress_rocks dense
+until page_dense_ready == 1 15
+wait 0.5
+expect page_bytes <= 33554432
+expect page_failures == 0
+capture grid.png
+# Move to a single rotated boulder on the grid and exercise shared detail requests.
+camera 180 10 6 1173.5 0.6 -896.5
+until page_dense > 0 15
+expect page_peak <= 33554432
+wait 0.4
+capture close.png
+set stress_rocks coarse
+set stress_houses off
+until page_dense == 0 15
+until page_resident == 0 15
+expect page_bytes == 0
+expect page_failures == 0
+set stress_count 0
+quit

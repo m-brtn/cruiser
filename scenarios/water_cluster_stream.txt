@@ -1,0 +1,30 @@
+# --cluster-stream. Near and distant requests share six rock recipes.
+section water
+windows off
+set view street
+set clouds off
+set wind 0
+set freeze 1
+camera 180 10 24 -52 1 -196
+until saltmarsh == 1 30
+until rock_detail >= 4 15
+expect rock_bytes > 0
+expect rock_failures == 0
+wait 0.3
+capture loaded.png
+mark rock_evictions
+camera 180 3 460 -11.8 5.7 -110
+until rock_resident == 0 15
+expect rock_detail == 0
+expect rock_bytes == 0
+expect d_rock_evictions > 0
+until house_lod == 2 15
+camera 180 5 26 -11.8 5.7 -110
+until house_lod == 0 15
+expect saltmarsh_visible == 1
+camera 180 10 24 -52 1 -196
+until rock_detail >= 4 15
+expect rock_failures == 0
+wait 0.3
+capture returned.png
+quit

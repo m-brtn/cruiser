@@ -1,0 +1,53 @@
+# --cluster-lod. Release the high-water mark, fall back, recover, and change visibility paths.
+section water
+windows off
+set view street
+set clouds off
+set wind 0
+camera 180 5 26 -11.8 5.7 -110
+until saltmarsh == 1 30
+until house_lod == 0 30
+wait 0.6
+until tree_pending == 0 30
+expect tree_missing == 0
+set freeze 1
+set aa none
+set dither 0
+set cluster_gpu on
+set cluster_hiz off
+set cluster_memory_mib 96
+wait 0.4
+expect lod_limit == 100663296
+expect lod_workspace > 0
+expect lod_workspace <= 100663296
+capture lists.png
+set cluster_visibility on
+wait 0.3
+expect lod_workspace <= 100663296
+capture owners.png
+set cluster_visibility off
+wait 0.3
+capture restored.png
+set cluster_visibility on
+set cluster_memory_mib 1
+wait 0.3
+expect lod_limit == 1048576
+expect lod_workspace <= 1048576
+expect lod_limited == 1
+expect lod_visibility == 0
+capture fallback.png
+set cluster_visibility off
+set cluster_hiz on
+set cluster_memory_mib 48
+camera 170 10 30 -52 1 -196
+wait 0.35
+expect lod_workspace <= 50331648
+set cluster_memory_mib 0
+camera 180 5 26 -11.8 5.7 -110
+wait 0.4
+expect lod_workspace > 0
+expect lod_workspace <= 100663296
+set cluster_lod off
+wait 0.2
+expect lod_workspace == 0
+quit

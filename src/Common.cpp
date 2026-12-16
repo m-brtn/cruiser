@@ -16,12 +16,6 @@ Result<render::MeshId> addMesh(render::Scene& scene, const render::MeshData& mes
     return scene.addMesh(mesh.desc());
 }
 
-glm::mat4 placed(const glm::vec3& position, const glm::vec3& scale, float yaw) {
-    glm::mat4 m = glm::translate(glm::mat4(1.0f), position);
-    if (yaw != 0.0f) m = glm::rotate(m, yaw, glm::vec3(0.0f, 1.0f, 0.0f));
-    return glm::scale(m, scale);
-}
-
 render::MaterialId addCheckerMaterial(Context& c, render::Scene& scene, const glm::vec3& a, const glm::vec3& b,
                                       float cell, float roughness) {
     render::MaterialDesc desc{
@@ -166,15 +160,5 @@ std::optional<float> parseFloat(std::string_view value) {
     if (!v) return std::nullopt;
     return float(*v);
 }
-
-std::uint32_t Random::next() {
-    // xorshift32
-    state ^= state << 13;
-    state ^= state >> 17;
-    state ^= state << 5;
-    return state;
-}
-
-float Random::uniform(float lo, float hi) { return lo + (hi - lo) * float(next() >> 8) / float(1u << 24); }
 
 } // namespace demo

@@ -1,0 +1,104 @@
+# --cluster-lod, CPU and GPU selection, paired runs in both orders with TAA and frozen water.
+# --cluster-lod keeps Saltmarsh at its original source LOD. Isolate the coast by hiding it.
+section water
+windows off
+set view street
+set clouds off
+set clock 4
+set wind 0
+set sun_elevation 38
+set sun_azimuth 32
+camera 180 5 26 -11.8 5.7 -110
+until saltmarsh == 1 30
+until house_lod == 0 10
+expect house_triangles == 391074
+wait 0.4
+set freeze 1
+camera 180 5 26 -11.8 5.7 -110
+set cluster_gpu off
+wait 0.25
+perf_begin near_cpu_0
+wait 0.85
+perf_end
+set cluster_gpu on
+wait 0.25
+perf_begin near_gpu_1
+wait 0.85
+perf_end
+set cluster_gpu on
+wait 0.25
+perf_begin near_gpu_2
+wait 0.85
+perf_end
+set cluster_gpu off
+wait 0.25
+perf_begin near_cpu_3
+wait 0.85
+perf_end
+camera 180 3 135 -11.8 5.7 -110
+set cluster_gpu off
+wait 0.25
+perf_begin far_cpu_0
+wait 0.85
+perf_end
+set cluster_gpu on
+wait 0.25
+perf_begin far_gpu_1
+wait 0.85
+perf_end
+set cluster_gpu on
+wait 0.25
+perf_begin far_gpu_2
+wait 0.85
+perf_end
+set cluster_gpu off
+wait 0.25
+perf_begin far_cpu_3
+wait 0.85
+perf_end
+set saltmarsh_render hidden
+wait 0.15
+expect saltmarsh_visible == 0
+camera 180 10 24 -52 1 -196
+set cluster_gpu off
+wait 0.25
+perf_begin rocks_cpu_0
+wait 0.85
+perf_end
+set cluster_gpu on
+wait 0.25
+perf_begin rocks_gpu_1
+wait 0.85
+perf_end
+set cluster_gpu on
+wait 0.25
+perf_begin rocks_gpu_2
+wait 0.85
+perf_end
+set cluster_gpu off
+wait 0.25
+perf_begin rocks_cpu_3
+wait 0.85
+perf_end
+camera 180 7 110 -52 1 -196
+set cluster_gpu off
+wait 0.25
+perf_begin rocks-far_cpu_0
+wait 0.85
+perf_end
+set cluster_gpu on
+wait 0.25
+perf_begin rocks-far_gpu_1
+wait 0.85
+perf_end
+set cluster_gpu on
+wait 0.25
+perf_begin rocks-far_gpu_2
+wait 0.85
+perf_end
+set cluster_gpu off
+wait 0.25
+perf_begin rocks-far_cpu_3
+wait 0.85
+perf_end
+quit

@@ -159,6 +159,9 @@ Result<void> DemoGame::init(App& app) {
     if (!surface) log::warning("demo", "propeller wash surface: {}", surface.error());
     m_context.emplace(
         Context{app, *m_renderer, checker, plants, sand, breaker, surface ? *surface : render::SurfaceId{}});
+    m_context->clusterLod = m_flags.clusterLod;
+    m_context->clusterStream = m_flags.clusterStream;
+    m_context->clusterPages = m_flags.clusterPages;
     m_emptyScene.emplace(app.device());
 
     for (const SectionFactory make : {makeWaterSection, makeStrategySection}) {
@@ -213,6 +216,12 @@ Result<void> DemoGame::init(App& app) {
             current().settings.sunShadows = render::SunShadows::RayTraced;
         else
             log::warning("demo", "Ray queries unavailable, keeping shadow maps");
+    }
+    if (!m_flags.clusterMemoryMiB.empty()) {
+        if (!currentReady() || !current().set(*m_context, "cluster_memory_mib", m_flags.clusterMemoryMiB))
+            return Error{"--cluster-memory-mib requires cluster mode in Water and an integer from 0 to 512"};
+        log::info("demo", "Cluster workspace setting {} MiB (0 = default), spatial pages {}", m_flags.clusterMemoryMiB,
+                  m_flags.clusterPages);
     }
     log::info("demo", "{} sections, starting with '{}'", m_slots.size(), current().id());
 
@@ -1046,6 +1055,14 @@ constexpr const char* kHelp =
     "Cruiser options:\n"
     "  --strategy              command a cruiser from above on the open sea\n"
     "  --saltmarsh             start at the helm by the Saltmarsh house\n"
+#if CRUISER_CLUSTER_LOD
+#if CRUISER_PAGES
+    "  --cluster-pages         stream spatial pages for Saltmarsh and coastal rocks\n"
+    "  --cluster-memory-mib N  set the cluster workspace limit in MiB (0 = default)\n"
+#endif
+    "  --cluster-stream        enable cluster LOD with streamed boulders and distance-based house meshes\n"
+    "  --cluster-lod           enable resident cluster LOD for Saltmarsh and coastal rocks\n"
+#endif
     "  --ray-shadows           request ray-traced sun shadows on supported devices\n"
     "  --bowrider              start on the small outboard boat\n"
     "  --fastback              drive the Fastback GT in town\n"
@@ -1099,6 +1116,19 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
         } else if (a == "--saltmarsh" || a == "--bowrider" || a == "--yacht" || a == "--cay172" || a == "--fastback") {
             flags.helm = true;
             flags.cruise = a.substr(2);
+#if CRUISER_CLUSTER_LOD
+#if CRUISER_PAGES
+        } else if (a == "--cluster-memory-mib" && name(i, flags.clusterMemoryMiB)) {
+        } else if (a == "--cluster-pages") {
+            flags.clusterLod = flags.clusterPages = true;
+            flags.clusterStream = false;
+#endif
+        } else if (a == "--cluster-stream") {
+            flags.clusterPages = false;
+            flags.clusterLod = flags.clusterStream = true;
+        } else if (a == "--cluster-lod") {
+            flags.clusterLod = true;
+#endif
         } else if (a == "--ray-shadows") {
             flags.rayShadows = true;
         } else if (a == "--helm") {

@@ -75,10 +75,12 @@ private:
 // The demo's own command line (--help lists it; docs/demo.md).
 struct DemoFlags {
     std::string section;
-    std::optional<float> tour;      // --tour [SECONDS]: seconds per section
+    std::optional<float> tour; // --tour [SECONDS]: seconds per section
     std::string cruise;
-    bool helm = false;              // --helm: start at the controls of the cruiser
+    bool helm = false; // --helm: start at the controls of the cruiser
     bool rayShadows = false;
+    bool clusterLod = false, clusterStream = false, clusterPages = false;
+    std::string clusterMemoryMiB;
     bool checks = false;            // --checks
     std::optional<float> benchmark; // --benchmark-all [SECONDS]: seconds measured per section
     bool noSettings = false;        // --no-settings

@@ -200,6 +200,134 @@ The Saltmarsh house selects one of three cooked meshes by distance and field of 
 stays visible during loading. The `water_house_lod` scenario compares the same view at
 full and reduced detail.
 
+The pinned Quench 0.25.0 includes experimental cluster LOD. Launch
+`./build/release/cruiser --section water --cluster-lod`.
+In the scene controls, **Cluster LOD error (px)** starts at 1.5. Set it to zero for full geometry.
+The pilot keeps the full Saltmarsh source resident while choosing detail per area of the house,
+coastal bluffs, breakwaters and boulders. The normal launch keeps the existing distance switches.
+
+**Select cluster LOD on GPU** enables compute selection. On supported native Apple Metal devices, **GPU command lists** moves instance matching to the GPU and issues
+indirect draws by material and mesh. **Scene Hi-Z**, **Previous frame Hi-Z** and **Adaptive Hi-Z**
+are enabled in the cluster pilot. The next frame tests against the previous opaque image
+before water and moving foliage. The panel shows the sampled savings and whether Hi-Z is
+paused. Turn off **Adaptive Hi-Z** to force temporal testing after warmup. Turn off
+**Previous frame Hi-Z** for the current-frame prepass. Existing screen-space and ray
+prepasses always use current depth. Turning off **Scene Hi-Z** keeps the lists alone.
+Disable lists for the portable single-dispatch path with CPU-matched runs. Disable GPU
+selection for CPU cuts. Leave **Estimate GPU triangles on CPU** off for performance tests.
+Its estimates precede scene-depth refinement.
+
+The scene panel reports live cluster buffer capacity and its cap. The **Instance visibility buffer**
+option replaces Hi-Z with per-pixel instance ownership and a second draw of surviving runs.
+The default workspace cap is 96 MiB. The rock stream independently allows 32 MiB of published detail.
+These figures exclude ordinary meshes, textures, CPU caches and driver allocations.
+
+### Spatial pages on desktop
+
+In native desktop builds the `cruiser_pages`
+target runs the offline baker automatically when building the game. It reads the cooked Saltmarsh
+model and uses the same procedural recipes as the resident coast. The generated `assets/pages/`
+folder contains base models, page indices, separate compressed detail models and two CPU height maps.
+Rebuild after editing the recipes or the source GLB. Keep the original assets for ordinary launches
+and for testing the two loaders side by side. Generated packs stay in the build tree.
+
+Run `./build/release/cruiser --cluster-pages` for the paged pilot. Add `--saltmarsh --cluster-memory-mib 48` to start at the helm with a 48 MiB workspace. The Saltmarsh house, six boulder
+variants, two bluffs and the revetments share a 32 MiB pool of uploaded detail with the dense test rock.
+The loader requests projected errors above the pixel tolerance, using the largest transform scale for
+the radius and error. The fallback stays visible until detail arrives. The pool releases unused
+pages after the camera moves away. The cap excludes base meshes, CPU jobs, textures and the separate
+cluster workspace. Setting the error to zero requests all detail subject to the pool cap.
+Use `--cluster-lod` for the resident comparison. The usual distance switches remain the default.
+
+```sh
+ctest --test-dir build/release -R water_cluster_pages --output-on-failure
+python3 -B tools/cluster_pages_bench.py
+```
+
+The macOS benchmark uses `/usr/bin/time -l` and runs the same [route](tools/cluster_route.py) in
+both orders. See `build/clusters/pages/memory.csv` and the adjacent per-run logs and captures.
+The process peak covers both views and is repeated on their two rows. Detail peak is cumulative.
+The original grid view mainly measures base meshes. The scenario test separately approaches a
+rock inside the grid and checks unloading. Run the benchmark with `--summarize` to re-read the logs.
+
+### Resident comparison
+
+Run the same moving camera and 100-pair grid in separate processes to measure memory on macOS.
+Build the Release preset. The control keeps the prepared
+assets and disables runtime selection. Repeat in reverse order. Each process peak covers both views.
+
+```sh
+out="$PWD/build/clusters"
+mkdir -p "$out"
+for mode in off on low ids; do
+    if [ "$mode" = low ]; then
+        python3 tools/cluster_route.py on --mib 48 > "$out/$mode.txt"
+    else
+        python3 tools/cluster_route.py "$mode" > "$out/$mode.txt"
+    fi
+    /usr/bin/time -l ./build/release/cruiser --frame-size 1120x630 --offscreen --no-settings --no-audio \
+        --cluster-lod --script "$out/$mode.txt" --user-dir "$out/run-$mode" > "$out/run-$mode.log" 2>&1
+done
+```
+
+For a streaming run use `--cluster-stream` instead of
+`--cluster-lod`. This restores the house distance switches and requests the six detailed boulder
+meshes on background workers. Small rocks remain visible while their replacements load. Cliffs
+and breakwaters remain resident. The `water_cluster_stream` check exercises eviction and return.
+
+Run `ctest --test-dir build/release -R water_cluster_lod --output-on-failure` for paired captures under
+`build/release/checks/water_cluster_lod`. For timings, use
+`./build/release/cruiser --cluster-lod --offscreen --frame-size 1120x630 --no-settings --no-audio --script "$PWD/scenarios/water_cluster_cost.txt"`.
+Use `scenarios/water_cluster_gpu_cost.txt` with the same options to compare CPU and GPU selection
+on the same source. The capture scenario saves `-full.png`, `-cpu.png` and GPU-preferred `.png` views.
+The two comparisons use the same resident source. Measure ordinary launches separately to include
+the existing whole-house LOD and rock culling.
+
+For the resident stress test run the following from the repo root with a Release build. Change the build directory if needed.
+
+```sh
+out="$PWD/build/release/stress"
+mkdir -p "$out"
+python3 tools/cluster_stress.py > "$out/grid.txt"
+./build/release/cruiser --cluster-lod --offscreen --frame-size 1120x630 --no-settings --no-audio \
+  --user-dir "$out" --script "$out/grid.txt" > "$out/grid.log" 2>&1
+python3 tools/cluster_stress.py "$out/grid.log" > "$out/grid.csv"
+```
+
+The script places 1, 5, 10, 50 and 100 copies of Saltmarsh with one boulder per house,
+then runs 100 boulders alone. Full and cluster modes share the 176-ring source.
+Classic uses the cooked far house mesh and the original 44-ring boulder. The camera
+keeps every house beyond the far threshold. Repeated meshes share assets and can
+use ordinary instancing. Each case runs twice in opposite orders after warm-up.
+CSV timings are frame-weighted. The two p95 values belong to the separate runs.
+GPU and CPU input counts split the eligible geometry during timing. A separate
+CPU audit estimates selected triangles across both paths. For batched Quench builds, CSV also
+includes the dispatch count, extra shared instances, reserved and budgeted index bytes,
+the subset of GPU input matched on the CPU, and triangles skipped by hierarchical depth.
+The open grid has no occluding walls between copies. Use the engine's renderer tests to
+check combined wall coverage and openings. Add `--selection` to
+both Python commands and use a separate output directory to compare CPU-only
+and GPU-preferred cluster selection.
+
+Pass `--visibility` to both Python commands for a third comparison on native Metal.
+The same binary runs portable batches (`batched`), native lists alone (`lists`), current
+depth (`current`), forced history (`history`) and adaptive history (`cluster`). The
+script sets `cluster_driven`, `cluster_hiz`, `cluster_temporal` and `cluster_adaptive` and requests one `cluster_readback`
+before each native timing interval. `list_triangles` counts all rigid opaque list geometry
+in that submitted frame, including meshes without a cluster tree. `audit_hiz` refers only
+to the CPU estimate for authored walls. The CSV also records command slots, actual list
+executions, depth levels and dedicated prepass draws. Check `lod_temporal` for the
+history path and `lod_history` for actual reuse. Forced history should report both after warmup.
+In adaptive mode, `lod_sample` indicates a completed asynchronous sample. `lod_saved_bp`
+reports its savings in basis points. `lod_bypass` marks the cooldown. The renderer
+occasionally probes again even if the camera stays still. A single readback or a counter
+from the end of the interval describes one frame, while frame time includes the probes.
+
+`lod_resident` counts bytes occupied by the native tree and index arena, including
+slots awaiting reclamation. `lod_upload` counts new geometry copied into that arena this
+frame. `lod_cached` indicates reuse of the unoccluded cut. On an unchanged view with
+Hi-Z paused, both geometry copies and selection dispatches should fall to zero.
+
 The shoreline uses smaller groups of triangles so the camera can skip hidden parts
 during depth and colour rendering. Each sun shadow map skips objects whose shadows
 cannot reach its part of the view, allowing for wind and underwater refraction.

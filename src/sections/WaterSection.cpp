@@ -18,7 +18,10 @@
 #include "Bowrider.h"
 #include "CayInstruments.h"
 #include "CayRig.h"
-#include "Coast.h"
+#include "CoastGeometry.h"
+#if CRUISER_PAGES
+#include "CoastPages.h"
+#endif
 #include "Cruiser.h"
 #include "CruiserMenu.h"
 #include "Demo.h"
@@ -78,6 +81,7 @@ namespace {
 
 using namespace quench;
 using namespace quench::render;
+using namespace coast;
 namespace wx = quench::weather;
 
 enum class Vessel { Bowrider, Cruiser, Yacht };
@@ -187,248 +191,6 @@ constexpr int skyIndex(std::string_view id) {
     return int(std::ranges::find(kSkies, id, &SkyPreset::id) - kSkies.begin());
 }
 
-// ---- noise
-
-float gridNoise(glm::ivec2 p) {
-    std::uint32_t h = std::uint32_t(p.x) * 0x8da6b343u ^ std::uint32_t(p.y) * 0xd8163841u;
-    h ^= h >> 15;
-    h *= 0x2c1b3c6du;
-    h ^= h >> 12;
-    h *= 0x297a2d39u;
-    h ^= h >> 15;
-    return float(h & 0xffffffu) / float(0x1000000);
-}
-
-// Value noise, 0..1, one cell per unit.
-float valueNoise(glm::vec2 p) {
-    const glm::vec2 cell = glm::floor(p);
-    const glm::vec2 f = p - cell;
-    const glm::vec2 u = f * f * (3.0f - 2.0f * f);
-    const glm::ivec2 i(cell);
-    const float a = gridNoise(i), b = gridNoise(i + glm::ivec2(1, 0));
-    const float c = gridNoise(i + glm::ivec2(0, 1)), d = gridNoise(i + glm::ivec2(1, 1));
-    return glm::mix(glm::mix(a, b, u.x), glm::mix(c, d, u.x), u.y);
-}
-
-// 0..1, around 0.5.
-float fbm(glm::vec2 p, int octaves) {
-    float sum = 0.0f, amplitude = 0.5f, total = 0.0f;
-    for (int i = 0; i < octaves; ++i) {
-        sum += amplitude * valueNoise(p + glm::vec2(31.7f, 11.3f) * float(i));
-        total += amplitude;
-        amplitude *= 0.5f;
-        p *= 2.03f;
-    }
-    return sum / total;
-}
-
-// ---- the island and the seabed
-
-// The ground's height (m above the water at rest) by the distance from the island's middle: the hill, the beach, the
-// lagoon, the reef at its rim, the drop into the deep.
-struct Knot {
-    float r, h;
-};
-constexpr std::array<Knot, 19> kProfile{{{0.0f, 15.0f},
-                                         {45.0f, 12.5f},
-                                         {85.0f, 4.8f},
-                                         {104.0f, 2.2f},
-                                         {112.0f, 1.0f},
-                                         {118.0f, 0.3f},
-                                         {122.0f, 0.0f},
-                                         {127.0f, -0.3f},
-                                         {134.0f, -1.0f},
-                                         {146.0f, -1.6f},
-                                         {165.0f, -2.0f},
-                                         {230.0f, -2.8f},
-                                         {300.0f, -3.2f},
-                                         {345.0f, -1.6f},
-                                         {372.0f, -1.2f},
-                                         {410.0f, -7.0f},
-                                         {500.0f, -30.0f},
-                                         {700.0f, -70.0f},
-                                         {2600.0f, -300.0f}}};
-
-float profile(float r) {
-    const std::size_t last = kProfile.size() - 1;
-    if (r <= kProfile[0].r) return kProfile[0].h;
-    if (r >= kProfile[last].r) return kProfile[last].h;
-    std::size_t i = 0;
-    while (kProfile[i + 1].r < r) ++i;
-    const auto slope = [&](std::size_t k) {
-        const std::size_t a = k == 0 ? 0 : k - 1, b = std::min(k + 1, last);
-        return (kProfile[b].h - kProfile[a].h) / (kProfile[b].r - kProfile[a].r);
-    };
-    const float d = kProfile[i + 1].r - kProfile[i].r;
-    const float t = (r - kProfile[i].r) / d, t2 = t * t, t3 = t2 * t;
-    return (2.0f * t3 - 3.0f * t2 + 1.0f) * kProfile[i].h + (t3 - 2.0f * t2 + t) * d * slope(i) +
-           (-2.0f * t3 + 3.0f * t2) * kProfile[i + 1].h + (t3 - t2) * d * slope(i + 1);
-}
-
-// How much longer the island is along x than along z.
-constexpr float kIslandStretch = 1.25f;
-
-struct Ground {
-    float height = 0.0f; // m above the water at rest
-    float coral = 0.f;   // cover on submerged ridges
-    float rock = 0.0f;   // 0..1: an outcrop of the seabed
-    float coast = 0.0f;  // the distance from the island's middle the profile was read at (m)
-};
-
-constexpr glm::vec2 kHill(-125, -48);
-constexpr glm::vec2 kHouse(-114, -50);
-
-Ground groundAt(glm::vec2 p) {
-    Ground g;
-    // An island longer along x, its coast in lobes and, along the beach, in cusps and small coves.
-    const glm::vec2 q(p.x / kIslandStretch, p.y);
-    const float r = glm::length(q);
-    const float lobes = (fbm(p / 190.0f + glm::vec2(3.1f, 8.7f), 2) - 0.5f) * 2.0f;
-    const float cusps = 11.0f * (fbm(p / 31.0f + glm::vec2(7.3f, 1.9f), 2) - 0.5f) +
-                        3.0f * (valueNoise(p / 11.0f + glm::vec2(2.0f, 9.0f)) - 0.5f);
-    g.coast = std::max(r + 30.0f * lobes * glm::smoothstep(20.0f, 110.0f, r) +
-                           cusps * glm::smoothstep(70.0f, 105.0f, r) * (1.0f - glm::smoothstep(150.0f, 210.0f, r)),
-                       0.0f);
-    // A sheltered landing between two spurs, cut back by a cove on the far side.
-    // Fade their relief out inside the reef so the deep water retains its spectrum.
-    const auto lobe = [&](glm::vec2 centre, glm::vec2 extent) {
-        const auto d = (p - centre) / extent;
-        const float k = glm::max(0.f, 1.f - glm::dot(d, d));
-        return k * k;
-    };
-    if (r < 205.f) {
-        g.coast += 40.f * lobe({48, 84}, {97, 77}) - 48.f * lobe({-116, -87}, {74, 83}) -
-                   33.f * lobe({119, -64}, {76, 68}) - 36.f * lobe({-75, 110}, {68, 73}) +
-                   18.f * lobe({65, -94}, {55, 66}) + 19.f * lobe({-142, 27}, {47, 69});
-    }
-    // The lee spit hooks back around the tidal pool. On the weather side
-    // weaker beds have washed out between the limestone ribs.
-    if (p.y > -170.f && p.y < 55.f && std::abs(p.x) > 87.f && std::abs(p.x) < 202.f) {
-        const float reach = glm::smoothstep(-170.f, -141.f, p.y) * (1.f - glm::smoothstep(8.f, 55.f, p.y)) *
-                            (1.f - glm::smoothstep(175.f, 202.f, std::abs(p.x)));
-        const float waterline = 1.f - glm::smoothstep(20.f, 51.f, std::abs(g.coast - 122.f));
-        const float edge = glm::smoothstep(p.x < 0 ? 102.f : 90.f, p.x < 0 ? 111.f : 101.f, std::abs(p.x));
-        const float wear = (fbm(p / 13.f, 3) - 0.5f) * 6.5f;
-        const float cut = p.x < 0 ? -18.f * lobe({-116, -126}, {23, 25}) + 22.f * lobe({-136, -106}, {22, 23}) -
-                                        22.f * lobe({-153, -91}, {26, 21}) + 18.f * lobe({-146, -66}, {17, 23}) -
-                                        17.f * lobe({-156, -44}, {25, 16}) + 11.f * lobe({-137, -23}, {22, 15})
-                                  : 20.f * lobe({117, -97}, {29, 22}) - 16.f * lobe({145, -82}, {29, 22}) +
-                                        16.f * lobe({151, -56}, {25, 22}) - 14.f * lobe({162, -32}, {28, 18});
-        g.coast += reach * edge * waterline * (cut + wear);
-        if (p.x > 100 && p.y < -62) {
-            // Sample a curving ridge. The last tongue trails off just above the wash.
-            const glm::vec2 root(144, -79), tip(111, -122), elbow(168, -136);
-            float dist = 100.f;
-            glm::vec2 a = root;
-            for (int j = 1; j <= 12; ++j) {
-                const float t = float(j) / 12.f;
-                const auto b = glm::mix(glm::mix(root, elbow, t), glm::mix(elbow, tip, t), t);
-                const auto d = b - a;
-                const float f = glm::clamp(glm::dot(p - a, d) / glm::dot(d, d), 0.f, 1.f);
-                const float u = t - (1.f - f) / 12.f;
-                const float radius = 12.8f - 10.9f * u + 0.88f * std::sin(u * 14.f);
-                dist = std::min(dist, glm::length(p - a - f * d) - radius);
-                a = b;
-            }
-            const float bank = 122.f + 1.24f * dist + wear;
-            const float taper = reach * glm::smoothstep(100.f, 110.f, p.x) * (1.f - glm::smoothstep(-78.f, -62.f, p.y));
-            g.coast -= taper * glm::max(0.f, g.coast - bank);
-        }
-    }
-    // Break the offshore rim into shoals with deeper passages between them.
-    const float rim = glm::smoothstep(-52.f, 64.f, p.y) * glm::smoothstep(278.f, 339.f, g.coast) *
-                      (1.f - glm::smoothstep(421.f, 560.f, g.coast));
-    g.coast += rim * (102.f * lobes + cusps * 3.f);
-    float h = profile(g.coast);
-    if (p.y > 40.f && p.y < 1330.f) {
-        const float side = p.x - island::axisAt(p.y);
-        const float coast = std::min(142.f + 23.f * lobes - std::abs(side), 1190.f - p.y);
-        const float shoal = glm::smoothstep(80.f, 188.f, p.y) * (1.f - glm::smoothstep(1110.f, 1280.f, p.y));
-        const float margin = glm::smoothstep(101.f, 139.f, std::abs(side));
-        const float edge = coast + margin * shoal * (cusps * 1.7f + 10.f * std::sin(p.y * 0.058f + side * 0.11f));
-        const float bank = glm::mix(island::grade, h, glm::smoothstep(-16.f, 52.f, -coast));
-        // A reef flat cut by channels on the east, a deeper passage to
-        // the west. The back lots stay on the original building grade.
-        // A broad sand apron changes slope gradually. Small coves wash
-        // out before the start of the outer channel.
-        const float offshore = std::max(0.f, -glm::mix(edge, coast, glm::smoothstep(4.f, 63.f, -coast)));
-        const float flow = fbm(p / glm::vec2(88, 136), 4);
-        const float width = (side > 0 ? 244.f : 164.f) * (1.41f - 0.8f * flow);
-        const float slope = glm::smoothstep(0.f, width, offshore);
-        const float sound = side > 0 ? 3.1f + flow * 6.f : 9.3f + flow * 9.1f;
-        const float depth = 0.105f + 0.026f * std::min(offshore, 62.f) + slope * sound;
-        const float apron = glm::mix(-depth, island::grade, glm::smoothstep(-1.6f, 11.5f, edge));
-        const float extent = side > 0 ? 576.f : 329.f;
-        const float zone = shoal * (1.f - glm::smoothstep(extent * 0.66f, extent, -edge));
-        h = glm::mix(h, glm::mix(bank, apron, zone), glm::smoothstep(40.f, 88.f, p.y));
-        // Branching spurs on the shelf divided by sand channels. Save
-        // the growth mask with the bed so the pigment follows its relief.
-        if (h < -0.75f && h > -14.f && zone > 0.f) {
-            const auto v = p + glm::vec2(16, -12) * (fbm(p / 24.f, 3) - 0.5f);
-            const auto q = glm::vec2(v.x + v.y * 0.49f, v.y - v.x * 0.49f);
-            const float fan = fbm(q / glm::vec2(31.f, 16.f), 3);
-            const float spur = 1.f - glm::smoothstep(0.018f, 0.154f, std::abs(fan - 0.52f));
-            const float colony = glm::smoothstep(0.37f, 0.61f, fbm(v / 53.f + glm::vec2(2, 7), 3));
-            const float growth = zone * glm::smoothstep(0.75f, 1.9f, -h) * (1.f - glm::smoothstep(6.7f, 14.f, -h));
-            g.coral = growth * colony * (0.23f + 0.77f * spur);
-            h += std::min(-h - 0.67f, 0.53f - h * 0.32f) * g.coral;
-        }
-    }
-    const float streets = (1.f - glm::smoothstep(97.f, 113.f, std::abs(p.x))) * glm::smoothstep(-104.f, -89.f, p.y);
-    if (p.y < 105.f) h = glm::mix(h, island::grade, streets);
-    // Taper the dredged apron into both natural beaches beyond the last seawall.
-    const float end = glm::clamp(p.x, -102.f, 90.f);
-    if (p.y < -82 && island::waterfront(end) && std::abs(p.x - end) < 12.f) {
-        const float apron = 1.f - glm::smoothstep(0.f, 12.f, std::abs(p.x - end));
-        const float edge = island::setback(end);
-        h = glm::mix(h, glm::mix(-1.32f, 1.52f, glm::smoothstep(edge + 2, edge + 8, p.y)),
-                     apron * glm::smoothstep(edge - 17, edge - 4, p.y) * (1.f - glm::smoothstep(-89.f, -82.f, p.y)));
-    }
-    if (h > 0.4f) {
-        const float west = glm::smoothstep(101.f, 125.f, -p.x);
-        h += west * (4.f + 1.9f * fbm(p / 16.f, 3)) * glm::smoothstep(0.65f, 3.8f, h);
-        h = glm::mix(7.f, h, glm::smoothstep(12.f, 25.f, glm::length(p - glm::vec2(-120, -49))));
-    } else if (h < -0.4f) {
-        const float under = glm::smoothstep(0.4f, 1.2f, -h);
-        h += 0.14f * (valueNoise(p / 4.3f) - 0.5f) * under;
-        // Rock in the lagoon, more of it along the reef; it stays under the water.
-        const float reef = 1.0f - glm::smoothstep(18.0f, 46.0f, std::abs(g.coast - 360.0f));
-        const float mask = fbm(p / 36.0f + glm::vec2(19.0f, 4.0f), 3) + 0.16f * reef;
-        g.rock = glm::smoothstep(0.6f, 0.72f, mask) * (1.0f - glm::smoothstep(8.0f, 16.0f, -h));
-        h += std::min(0.8f * g.rock * (1.f - g.coral), std::max(-h - 0.35f, 0.0f));
-    }
-    // A scoured channel behind the sand bar.
-    if (p.x > 96 && p.x < 160 && p.y < -82 && p.y > -138 && h < 0) {
-        const float pool = lobe({122, -109}, {27, 20});
-        h -= pool * (0.62f + 0.53f * fbm(p / 7.f, 2)) * glm::smoothstep(0.f, 0.42f, -h);
-        g.rock *= 1.f - pool;
-    }
-    // Swash cuts shallow runnels between the higher tongues of dry sand.
-    // Keep the deep lagoon, dredged channel and the inhabited plateau fixed.
-    if (std::abs(p.x) > 99.f && std::abs(p.x) < 178 && p.y > -145 && p.y < 10 && h > -1.7f && h < 7.f) {
-        const float reach = glm::smoothstep(100.f, 111.f, std::abs(p.x)) *
-                            (1.f - glm::smoothstep(165.f, 178.f, std::abs(p.x))) *
-                            glm::smoothstep(-145.f, -132.f, p.y) * (1.f - glm::smoothstep(-12.f, 10.f, p.y));
-        const auto q = p + glm::vec2(4.5f, -3.3f) * valueNoise(p / 11.f);
-        const float bar = fbm(q / glm::vec2(9.4f, 5.1f), 3) - 0.47f;
-        const float scour = fbm(q / glm::vec2(2.4f, 5.7f), 2) - 0.5f;
-        const float ridges = glm::smoothstep(0.06f, 0.64f, h);
-        const float toe = glm::smoothstep(0.35f, 1.3f, h);
-        const float steep = p.x < 0 ? 1.f : 0.f;
-        h += reach * glm::smoothstep(-1.7f, -0.46f, h) * (1.f - glm::smoothstep(3.f, 7.f, h)) *
-             (bar * (0.39f + 0.69f * ridges + steep * toe) + scour * (0.15f + 0.32f * ridges));
-    }
-    // On the southern rim small colonies encrust the exposed limestone. Leave
-    // the navigation channel, beach runnels and rock-free sand open.
-    if (p.y < 120.f && h < -0.8f && h > -7.f && g.rock > 0.f) {
-        const float hard = g.rock * glm::smoothstep(0.8f, 1.7f, -h) * (1.f - glm::smoothstep(4.f, 7.f, -h));
-        const float cover = glm::smoothstep(0.4f, 0.69f, fbm(p / 18.f + glm::vec2(4, 11), 3));
-        g.coral = std::max(g.coral, hard * cover * (1.f - glm::smoothstep(65.f, 120.f, p.y)));
-    }
-    g.height = h;
-    return g;
-}
-
 float seaFloor(glm::vec2 p) { return island::seabed(p, groundAt(p).height); }
 
 // The same irregular beds drive the close leaves and the distant silt.
@@ -490,7 +252,6 @@ glm::vec4 groundColor(glm::vec2 p, const Ground& g, bool baked) {
 // The ground's grid: cells of kFineCell out to kFine of them from the middle, then kCoarse growing ones out to
 // kGroundRadius, where the bottom is far too deep to show.
 constexpr int kFine = 160;
-constexpr float kFineCell = 2.5f;
 constexpr int kCoarse = 40;
 constexpr float kGroundRadius = 2600.0f;
 constexpr int kGroundSide = 2 * (kFine + kCoarse) + 1;
@@ -504,20 +265,6 @@ float gridPosition(int i) {
         x += kFineCell * k + grow * k * k;
     }
     return i < 0 ? -x : x;
-}
-
-// Within the fine grid, seat small details on the same triangles that are drawn.
-// Sampling the continuous profile between grid vertices can leave them hanging in air.
-constexpr int kDivisions = 3;
-bool nearStrand(glm::vec2 p) { return std::abs(p.x) >= 95 && std::abs(p.x) < 180 && p.y >= -150 && p.y < 15; }
-float strandHeight(glm::vec2 p) {
-    const float step = nearStrand(p) ? kFineCell / kDivisions : kFineCell;
-    const glm::vec2 cell = glm::floor(p / step) * step;
-    const auto f = (p - cell) / step;
-    const auto x = glm::vec2(step, 0), z = glm::vec2(0, step);
-    const float b = groundAt(cell + x).height, c = groundAt(cell + z).height;
-    if (f.x + f.y <= 1.f) return (1.f - f.x - f.y) * groundAt(cell).height + f.x * b + f.y * c;
-    return (f.x + f.y - 1.f) * groundAt(cell + x + z).height + (1.f - f.y) * b + (1.f - f.x) * c;
 }
 
 // The side of the square the ground's colour texture covers (m).
@@ -669,129 +416,10 @@ Result<TextureId> coastReflection(Scene& scene, const island::Waterfront& town) 
 
 // ---- things made of parts
 
-void append(MeshData& to, const MeshData& part, const glm::mat4& transform, const glm::vec3& color) {
-    const auto base = std::uint32_t(to.vertices.size());
-    const glm::mat3 linear(transform);
-    const glm::mat3 normalMatrix = glm::transpose(glm::inverse(linear));
-    for (Vertex v : part.vertices) {
-        v.position = glm::vec3(transform * glm::vec4(v.position, 1.0f));
-        v.normal = glm::normalize(normalMatrix * v.normal);
-        v.tangent = glm::vec4(glm::normalize(linear * glm::vec3(v.tangent)), v.tangent.w);
-        v.color = glm::vec4(color, 1.0f);
-        to.vertices.push_back(v);
-    }
-    for (const std::uint32_t index : part.indices) to.indices.push_back(base + index);
-}
-
 // A closed post: a cylinder with a lid.
 void appendPost(MeshData& to, glm::vec3 foot, float radius, float height, const glm::vec3& color) {
     append(to, cylinderMesh(radius, height * 0.5f, 12), placed(foot + glm::vec3(0.0f, height * 0.5f, 0.0f)), color);
     append(to, diskMesh(radius, 12), placed(foot + glm::vec3(0.0f, height, 0.0f)), color);
-}
-
-// Intersect a bundle of fracture planes, then chip away at the exposed
-// edges. Keep the high resolution mesh for the outcrops in the channel.
-MeshData rockMesh(float seed, int rings) {
-    using namespace glm;
-    MeshData mesh = sphereMesh(1.f, rings, rings * 2);
-    Random rng{std::uint32_t(seed * 9127.f)};
-    std::array<vec3, 14> planes;
-    for (int i = 0; i < 7; ++i) {
-        const vec3 axis = island::radial(i * 0.899f + rng.uniform(-0.2f, 0.2f));
-        for (int j = 0; j < 2; ++j) {
-            const float tilt = (j ? -1.f : 1.f) * rng.uniform(0.06f, 1.05f);
-            planes[i * 2 + j] = normalize(axis + island::up * tilt) * rng.uniform(0.83f, 1.33f);
-        }
-    }
-    const vec3 cap(rng.uniform(-0.44f, 0.44f), 1.14f, rng.uniform(-0.33f, 0.33f));
-    const auto shape = [&](vec3 d, float& cavity) {
-        float inv = std::abs(dot(d, cap));
-        for (const auto& n : planes) inv = std::max(inv, dot(d, n));
-        vec3 p = d / inv;
-        const vec2 q(p.x + p.z * 0.41f + seed, p.y - p.z * 0.71f - seed);
-        const float chip = fbm(q * 4.3f, 3);
-        const float split = p.x + 0.38f * p.y + 0.61f * p.z + seed * 0.13f + 0.14f * chip;
-        const float crack = 1.f - smoothstep(0.005f, 0.084f, std::abs(split - std::round(split)));
-        const float notch = 1.f - smoothstep(0.02f, 0.17f, std::abs(p.y - p.z * 0.22f - 0.32f + 0.16f * chip));
-        cavity = crack * (0.25f + chip) + notch * 0.74f;
-        return p * (0.96f + 0.18f * (chip - 0.5f) + 0.19f * (valueNoise(q * 2.7f) - 0.5f) - 0.135f * cavity);
-    };
-    for (Vertex& v : mesh.vertices) {
-        const vec3 d = v.position;
-        const vec3 u = vec3(v.tangent), h = cross(d, u);
-        float cavity, unused;
-        v.position = shape(d, cavity);
-        // Local derivatives keep the quarried faces sharp across tessellation seams.
-        constexpr float step = 0.016f;
-        const vec3 du = shape(d + step * u, unused) - shape(d - step * u, unused);
-        const vec3 dh = shape(d + step * h, unused) - shape(d - step * h, unused);
-        v.normal = normalize(cross(du, dh));
-        const float light = smoothstep(-0.85f, 0.82f, d.y + 0.17f * v.normal.y);
-        const vec3 hue = mix(vec3(0.091f, 0.083f, 0.071f), vec3(0.397f, 0.349f, 0.275f), light);
-        v.color = vec4(hue * std::max(0.22f, 1.f - 0.47f * cavity), 1.f);
-    }
-    return mesh;
-}
-
-// Lay armour stone down the bank, then pack the gaps with smaller fragments.
-// Distances for packing are in metres along and down the slope.
-int riprap(MeshData& mesh, const island::Waterfront::Rim& rim, const std::array<MeshData, 6>& chips) {
-    using namespace glm;
-    Random rng{8713u + std::uint32_t(std::abs(rim.front().x) * 73)};
-    constexpr int steps = island::Waterfront::quaySteps;
-    constexpr float run = 4.52f;
-    const float width = rim.back().x - rim.front().x;
-    const auto surface = [&](vec2 p) {
-        const float u = clamp(p.x / width, 0.f, 1.f) * steps;
-        const int j = std::min(int(u), steps - 1);
-        const vec3 lip = mix(rim[j], rim[j + 1], u - j);
-        const float bulge = 0.70f * (valueNoise(vec2(lip.x * 0.63f, 3.2f)) - 0.5f);
-        return lip - vec3(0, 2.46f, 3.8f + bulge) * (p.y / run);
-    };
-    // Broken limestone in the deep crevices. Keep the top edge flush.
-    constexpr int columns = steps * 6, rows = 22;
-    const auto first = std::uint32_t(mesh.vertices.size());
-    for (int i = 0; i <= rows; ++i) {
-        for (int j = 0; j <= columns; ++j) {
-            const float relief = i == 0 ? 0.f : rng.uniform(-0.09f, 0.055f);
-            const vec3 p = surface({width * j / columns, run * i / rows}) + island::up * relief;
-            const vec3 tint = vec3(0.126f, 0.108f, 0.082f) * (1.f + 5.9f * relief);
-            const vec3 n = normalize(vec3(rng.uniform(-0.49f, 0.49f), 1, rng.uniform(-1.f, -0.22f)));
-            mesh.vertices.push_back({p, n, {}, vec4(tint, 1)});
-            if (i < rows && j < columns) island::join(mesh, first + i * (columns + 1) + j, columns + 1);
-        }
-    }
-
-    struct Stone {
-        vec2 centre;
-        float radius;
-    };
-    std::vector<Stone> laid;
-    for (float size : {0.64f, 0.37f, 0.22f, 0.127f}) {
-        const int attempts = int(3.f * width * run / (size * size));
-        for (int i = 0; i < attempts; ++i) {
-            const float r = size * rng.uniform(0.72f, 1.24f);
-            const vec2 p{rng.uniform(0.49f * r, width - 0.49f * r), rng.uniform(0.54f * r, 3.64f)};
-            if (r > 0.33f + 0.49f * p.y) continue;
-            const auto occupied = [&](const Stone& rock) {
-                const vec2 delta = rock.centre - p;
-                const float limit = 0.79f * rock.radius + 0.64f * r;
-                return dot(delta, delta) < limit * limit;
-            };
-            if (std::any_of(laid.begin(), laid.end(), occupied)) continue;
-            laid.push_back({p, r});
-            const auto& chip = chips[rng.next() % chips.size()];
-            const vec3 dims = r * vec3(rng.uniform(0.92f, 1.35f), rng.uniform(0.51f, 1.03f), rng.uniform(0.78f, 1.11f));
-            const vec3 centre = surface(p) + island::up * (r * rng.uniform(-0.13f, 0.14f));
-            const auto transform = glm::rotate(placed(centre), rng.uniform(-0.94f, -0.08f), vec3(1, 0, 0));
-            const auto base = mesh.vertices.size();
-            const float tint = rng.uniform(0.52f, 1.15f) * mix(0.64f, 1.f, smoothstep(0.13f, 0.41f, r));
-            append(mesh, chip, transform * placed(vec3(0), dims, rng.uniform(0, 6.28f)), vec3(tint));
-            for (std::size_t k = 0; k < chip.vertices.size(); ++k)
-                mesh.vertices[base + k].color *= chip.vertices[k].color;
-        }
-    }
-    return int(laid.size());
 }
 
 // One linear tile, sampled at two independent scales. RG stores signed
@@ -976,12 +604,17 @@ MeshData buoyMesh() {
     return mesh;
 }
 
-// Only for rigid scenery. The same index ranges feed camera depth, HDR and sun shadows.
-// Keep triangle order, including coplanar details, and let Quench merge consecutive visible ranges.
-Result<MeshId> staticScenery(Scene& scene, const MeshData& mesh) {
+// Retain the original ordering for ordinary scenery. Only the rock pilot opts into spatial reordering.
+Result<MeshId> staticScenery(Scene& scene, const MeshData& mesh, [[maybe_unused]] bool adaptive = false) {
     auto desc = mesh.desc();
 #if CRUISER_VISIBILITY
     desc.clusterTriangles = 384;
+#endif
+#if CRUISER_CLUSTER_LOD
+    if (adaptive) {
+        desc.clusterTriangles = 0;
+        desc.clusterLod = true;
+    }
 #endif
     return scene.addMesh(desc);
 }
@@ -1114,12 +747,56 @@ public:
         loading.maxLoadsInFlight = std::max(loading.maxLoadsInFlight, 24);
         loading.uploadBytesPerFrame = 64ull << 20;
         m_manager = std::make_unique<assets::AssetManager>(c.app.jobs(), loading);
-        m_scans.emplace(s, *m_manager);
-        auto houseModel = m_scans->loadModel("saltmarsh/Saltmarsh.qmodel", 1.f);
+        constexpr auto housePath = "saltmarsh/Saltmarsh.qmodel";
+        SceneAssetsSettings scanSettings;
+#if CRUISER_CLUSTER_LOD
+        m_clusterPilot = c.clusterLod;
+        if (m_clusterPilot) {
+            [&](auto& cfg) {
+                if constexpr (requires { cfg.clusterAllRigidModels; })
+                    cfg.clusterAllRigidModels = true;
+                else
+                    cfg.clusterLodModels.emplace_back(housePath);
+            }(scanSettings);
+            settings.clusterLodErrorPixels = 1.5f;
+            settings.gpuClusterLod = true;
+            [](auto& cfg) {
+                if constexpr (requires { cfg.gpuDrivenClusters; }) cfg.gpuDrivenClusters = true;
+                if constexpr (requires { cfg.clusterLodTemporalHiZ; }) cfg.clusterLodTemporalHiZ = true;
+                if constexpr (requires { cfg.clusterLodAdaptiveHiZ; }) cfg.clusterLodAdaptiveHiZ = true;
+            }(settings);
+            m_canCompact = c.app.device().caps().computeShaders && c.app.device().caps().indirectDraw;
+            if (c.clusterStream)
+                m_rockStream.emplace(s, *m_jobs, [](auto cfg) {
+                    if constexpr (requires { cfg.residentBytes; }) cfg.residentBytes = 32u << 20;
+                    return cfg;
+                }(MeshStream::Settings{.preload = 30, .keep = 55, .maxPending = 3, .uploadBytes = 1u << 20}));
+            else
+                m_houseLod = 0; // Hold the source mesh constant in the resident comparison.
+        }
+#endif
+        m_scans.emplace(s, *m_manager, scanSettings);
+#if CRUISER_PAGES
+        if (c.clusterPages) {
+            m_pages.emplace(s, *m_jobs);
+            if (auto r = m_pages->load(CoastPages::House, "house", *m_scans); !r) return r;
+            if (auto r = m_pages->load(CoastPages::Shore, "shore", *m_scans); !r) return r;
+        }
+        auto houseModel = m_pages ? m_pages->house() : m_scans->loadModel(housePath, 1.f);
+#else
+        auto houseModel = m_scans->loadModel(housePath, 1.f);
+#endif
         m_manager->update();
         std::array<island::Bluff, 2> bluffs{island::Bluff(-187), island::Bluff(86)};
-        bluffs[0].build(true, strandHeight);
-        bluffs[1].build(false, strandHeight);
+        for (unsigned i = 0; i < bluffs.size(); ++i) {
+#if CRUISER_PAGES
+            if (m_pages) {
+                if (auto r = m_pages->roof(i, bluffs[i].roof); !r) return r;
+                continue;
+            }
+#endif
+            bluffs[i].build(i == 0, strandHeight);
+        }
         auto bed = groundMesh(bluffs);
         auto bedDesc = bed.desc();
 #if CRUISER_VISIBILITY
@@ -1140,13 +817,33 @@ public:
         for (const Result<MeshId>* m : {&pier, &buoy, &bulb})
             if (!*m) return Error{m->error()};
         std::array<MeshId, 6> rocks, rubble;
+#if CRUISER_CLUSTER_LOD
+        std::array<MeshStream::Id, 6> recipes{};
+#endif
         for (std::size_t i = 0; i < rocks.size(); ++i) {
-            const float seed = 1.f + float(i) * 6.31f;
-            const auto big = addMesh(s, rockMesh(seed, 44)), small = addMesh(s, rockMesh(seed, 9));
-            if (!big) return Error{big.error()};
+            const float seed = rockSeed(i);
+            const auto small = addMesh(s, rockMesh(seed, 9));
             if (!small) return Error{small.error()};
-            rocks[i] = *big;
             rubble[i] = *small;
+#if CRUISER_PAGES
+            if (m_pages) continue;
+#endif
+#if CRUISER_CLUSTER_LOD
+            if (m_rockStream) {
+                recipes[i] = m_rockStream->add([seed] {
+                    std::vector<MeshStream::Part> parts(1);
+                    parts.front().data = rockMesh(seed, 44);
+                    parts.front().clusterLod = true;
+                    return parts;
+                });
+                rocks[i] = *small;
+                continue;
+            }
+#endif
+            const auto rock = rockMesh(seed, 44);
+            const auto big = m_clusterPilot ? staticScenery(s, rock, true) : addMesh(s, rock);
+            if (!big) return Error{big.error()};
+            rocks[i] = *big;
         }
 
         const std::vector<std::byte> pixels = groundTexture(!c.sand);
@@ -1164,6 +861,12 @@ public:
         m_manager->update();
         m_saltmarshBase = town.saltmarshBase;
         m_saltmarsh = m_scans->addModel(std::move(houseModel), glm::translate(glm::mat4(1), town.saltmarshBase), false);
+#if CRUISER_PAGES
+        if (m_pages) {
+            m_pageHouse = m_pages->place(CoastPages::House, 0, placed(town.saltmarshBase));
+            m_pages->show(m_pageHouse, false);
+        }
+#endif
         m_houseReady = false;
         m_housePass = HousePass::Full;
         for (auto site : town.shops) island::QuayCafe{town}.build(site);
@@ -1286,6 +989,15 @@ public:
                            .textures = {m_rockMaps[0]->texture(), m_rockMaps[1]->texture(), m_rockMaps[2]->texture()},
                            .params = {glm::vec4(0), glm::vec4(1, 0, 0, 0)},
                            .name = "rock"});
+#if CRUISER_CLUSTER_LOD
+        m_stressStone = stone;
+#if CRUISER_PAGES
+        if (m_pages) {
+            m_pages->place(CoastPages::Shore, 6, glm::mat4(1), stone, true);
+            m_pages->place(CoastPages::Shore, 7, glm::mat4(1), stone);
+        }
+#endif
+#endif
         Bowrider launch;
         const auto enamel = boatFinish(s, false), vinyl = boatFinish(s, true);
         if (!enamel) return Error{enamel.error()};
@@ -1396,13 +1108,23 @@ public:
                                                 {{-113.0f, -93.0f}, {2.3f, 1.6f, 2.0f}, 0.35f}}};
         for (std::size_t i = 0; i < placedRocks.size(); ++i) {
             const Rock& rock = placedRocks[i];
-            m_bed.push_back(s.addInstance(
-                {.mesh = rocks[i % rocks.size()],
-                 .material = stone,
-                 .transform =
-                     placed({rock.at.x, groundAt(rock.at).height + rock.size.y * (0.5f - rock.sink), rock.at.y},
-                            rock.size, float(i) * 1.3f),
-                 .waterBed = true}));
+            const auto k = i % rocks.size();
+            const auto transform =
+                placed({rock.at.x, groundAt(rock.at).height + rock.size.y * (.5f - rock.sink), rock.at.y}, rock.size,
+                       float(i) * 1.3f);
+#if CRUISER_CLUSTER_LOD
+#if CRUISER_PAGES
+            if (m_pages) {
+                m_pages->place(CoastPages::Shore, k, transform, stone, true);
+                continue;
+            }
+#endif
+            if (m_rockStream)
+                m_rockSites.push_back(
+                    {recipes[k], m_bed.size(), rocks[k], stone, transform, glm::length(rock.size) * 18.f});
+#endif
+            m_bed.push_back(
+                s.addInstance({.mesh = rocks[k], .material = stone, .transform = transform, .waterBed = true}));
         }
 
         m_boat = bowrider(s, kMooring, kMooredYaw, true);
@@ -1631,9 +1353,10 @@ public:
                                              .name = "polished stainless"});
             !r)
             return r;
-        if (auto r = addPart(cruiser.upholstery, {.roughness = 1.f,
-                                                  .textures = {m_cruiserMaps[1]->texture(), m_cruiserMaps[2]->texture()},
-                                                  .name = "marine upholstery"});
+        if (auto r =
+                addPart(cruiser.upholstery, {.roughness = 1.f,
+                                             .textures = {m_cruiserMaps[1]->texture(), m_cruiserMaps[2]->texture()},
+                                             .name = "marine upholstery"});
             !r)
             return r;
         if (auto r = addPart(cruiser.planks, {.surface = c.sand,
@@ -1684,9 +1407,11 @@ public:
             for (auto& id : m_breakers)
                 id = s.addInstance({.mesh = *sheet, .material = foam, .visible = false, .castsShadows = false});
         }
-        m_cruiserWake =
-            s.addWake({.halfLength = 5.64f + Cruiser::aftExtension * 0.5f,
-                       .halfWidth = 1.95f, .draft = 0.42f, .foam = 1.14f, .planing = 1.0f});
+        m_cruiserWake = s.addWake({.halfLength = 5.64f + Cruiser::aftExtension * 0.5f,
+                                   .halfWidth = 1.95f,
+                                   .draft = 0.42f,
+                                   .foam = 1.14f,
+                                   .planing = 1.0f});
         // What the boat does to the water when it moves: its wake, and the spray its bow throws up.
         m_yachtWake = s.addWake({.halfLength = 15.f, .halfWidth = 3.6f, .draft = 1.05f});
         m_wake = s.addWake({.halfLength = 2.4f, .halfWidth = 0.8f, .draft = 0.25f});
@@ -1760,10 +1485,8 @@ public:
             const auto lens = addMesh(s, cruiser.sidelights[index]);
             if (!lens) return Error{lens.error()};
             m_cruiserLenses[index] = s.addMaterial(navigationLens(index, m_lampsOn));
-            m_cruiserParts.push_back(s.addInstance({.mesh = *lens,
-                                                    .material = m_cruiserLenses[index],
-                                                    .visible = false,
-                                                    .castsShadows = false}));
+            m_cruiserParts.push_back(s.addInstance(
+                {.mesh = *lens, .material = m_cruiserLenses[index], .visible = false, .castsShadows = false}));
             lamp({.type = LightType::Point,
                   .color = navigationColour(index),
                   .intensity = 0.03f,
@@ -1898,8 +1621,9 @@ public:
         const auto bottom = addMesh(s, bed);
         if (!bottom) return Error{bottom.error()};
         m_bed.push_back(s.addInstance({.mesh = *bottom,
-                                      .material = s.addMaterial({.baseColor = {.65f, .57f, .39f, 1.f}}),
-                                      .castsShadows = false, .waterBed = true}));
+                                       .material = s.addMaterial({.baseColor = {.65f, .57f, .39f, 1.f}}),
+                                       .castsShadows = false,
+                                       .waterBed = true}));
         m_manager = std::make_unique<assets::AssetManager>(c.app.jobs(), c.app.assets().settings());
         m_scans.emplace(s, *m_manager);
         const auto bulb = addMesh(s, sphereMesh(1.0f, 10, 16));
@@ -1988,10 +1712,10 @@ public:
         const bool rayActive = c.renderer.effects().sunShadows == render::SunShadows::RayTraced;
         if (m_menu->open) {
             m_menu->draw(c.app, m_cruiseIndex,
-                        m_car      ? m_car->read().speed
-                        : flying() ? m_plane.speed
-                                   : m_boatSpeed,
-                        timeOfDay(), kSkies[std::size_t(m_sky)].name, rayActive, waterRaysActive(m_stats), m_current);
+                         m_car      ? m_car->read().speed
+                         : flying() ? m_plane.speed
+                                    : m_boatSpeed,
+                         timeOfDay(), kSkies[std::size_t(m_sky)].name, rayActive, waterRaysActive(m_stats), m_current);
             return;
         }
         if (m_strategy) {
@@ -2083,6 +1807,9 @@ public:
         // of hiding the building indefinitely on a delayed or missing web asset.
         for (const auto& map : house->textures())
             if (map.state() == assets::AssetState::Loading) return;
+#if CRUISER_PAGES
+        if (m_pages && (!m_pages->ready(CoastPages::House) || !m_pages->ready(CoastPages::Shore))) return;
+#endif
         m_houseReady = true;
         applyHousePass();
     }
@@ -2108,14 +1835,42 @@ public:
 
     // Isolate draw cost without changing asset residency, collisions or the surrounding lot.
     void applyHousePass() {
+#if CRUISER_PAGES
+        if (m_pages) {
+            m_pages->show(m_pageHouse, m_houseReady && m_housePass != HousePass::Hidden,
+                          m_housePass == HousePass::Full);
+            return;
+        }
+#endif
         m_scans->setCastsShadows(m_saltmarsh, m_housePass == HousePass::Full);
         m_scans->setVisible(m_saltmarsh, m_houseReady && m_housePass != HousePass::Hidden);
     }
 
     void update(Context& c, double frameDt) override {
         updateAssets();
-        if (!m_strategy) updateHouseDetail(*m_scans->model(m_saltmarsh));
+#if CRUISER_PAGES
+        if (m_pages) {
+            const float pixels = .5f * c.renderer.stats().renderHeight / std::tan(.5f * camera.fovY);
+            m_pages->update(camera.eye(), pixels, settings.clusterLodErrorPixels);
+        } else
+#endif
+            if (!m_strategy)
+            updateHouseDetail(*m_scans->model(m_saltmarsh));
+#if CRUISER_CLUSTER_LOD
+        if (m_rockStream) updateRocks();
+#endif
         m_stats = c.renderer.stats();
+#if CRUISER_CLUSTER_LOD
+        if (m_readList) {
+            m_readList = false;
+            m_listTriangles = [](auto& renderer) -> std::uint64_t {
+                if constexpr (requires { renderer.downloadListTriangles(); }) {
+                    if (auto result = renderer.downloadListTriangles()) return *result;
+                }
+                return 0;
+            }(c.renderer);
+        }
+#endif
         if (m_helm || m_strategy) {
             const auto& input = c.app.input();
             const bool active = c.sceneInput && !m_freeze;
@@ -2130,11 +1885,11 @@ public:
                 }
             }
             const bool back = input.keyPressed(SDL_SCANCODE_ESCAPE) || input.keyPressed(SDL_SCANCODE_P);
-            const bool pauseClick =
-                m_strategy ? !c.panelsVisible && m_strategy->menuPressed(c.app)
-                           : !input.mouseFromTouch() && !input.uiCapturesMouse() &&
-                                 input.mousePressed(app::MouseButton::Left) &&
-                                 HelmPads(c.app.safeArea(), flying()).hit(input.mousePosition()) == Pause;
+            const bool pauseClick = m_strategy
+                                        ? !c.panelsVisible && m_strategy->menuPressed(c.app)
+                                        : !input.mouseFromTouch() && !input.uiCapturesMouse() &&
+                                              input.mousePressed(app::MouseButton::Left) &&
+                                              HelmPads(c.app.safeArea(), flying()).hit(input.mousePosition()) == Pause;
             if (m_menu->open) {
                 camera = m_pauseView;
                 int minute = timeOfDay(), sky = m_sky;
@@ -2385,6 +2140,80 @@ public:
 #endif
 #if CRUISER_VISIBILITY
         ImGui::Checkbox("Occlusion by walls", &settings.occlusionCulling);
+#if CRUISER_CLUSTER_LOD
+        if (m_clusterPilot) {
+            ImGui::SliderFloat("Cluster LOD error (px)", &settings.clusterLodErrorPixels, 0.f, 8.f, "%.2f");
+            ImGui::Checkbox("Select cluster LOD on GPU", &settings.gpuClusterLod);
+            if (settings.gpuClusterLod) {
+                ImGui::Checkbox("Estimate GPU triangles on CPU", &settings.clusterLodAudit);
+                [](auto& cfg, const auto& stats) {
+                    if constexpr (requires {
+                                      cfg.gpuDrivenClusters;
+                                      stats.clusterLodLists;
+                                  }) {
+                        ImGui::Checkbox("GPU command lists", &cfg.gpuDrivenClusters);
+                        if (cfg.gpuDrivenClusters) {
+                            if constexpr (requires {
+                                              cfg.clusterVisibilityBuffer;
+                                              stats.clusterWorkspaceBytes;
+                                          }) {
+                                ImGui::Text("Cluster buffers %.1f / %.1f MiB%s", stats.clusterWorkspaceBytes / 1048576.,
+                                            stats.clusterWorkspaceLimit / 1048576.,
+                                            stats.clusterMemoryLimited ? " (limited)" : "");
+                                ImGui::Checkbox("Instance visibility buffer", &cfg.clusterVisibilityBuffer);
+                                if (cfg.clusterVisibilityBuffer) return;
+                            }
+                            ImGui::Checkbox("Scene Hi-Z", &cfg.clusterLodHiZ);
+                            if constexpr (requires {
+                                              cfg.clusterLodTemporalHiZ;
+                                              stats.clusterDepthReused;
+                                          }) {
+                                if (cfg.clusterLodHiZ) {
+                                    ImGui::Checkbox("Previous frame Hi-Z", &cfg.clusterLodTemporalHiZ);
+                                    if constexpr (requires {
+                                                      cfg.clusterLodAdaptiveHiZ;
+                                                      stats.clusterDepthSavings;
+                                                  }) {
+                                        if (cfg.clusterLodTemporalHiZ) {
+                                            ImGui::Checkbox("Adaptive Hi-Z", &cfg.clusterLodAdaptiveHiZ);
+                                            if (stats.clusterDepthSavings >= 0)
+                                                ImGui::Text("Sample: %.1f%% hidden%s",
+                                                            stats.clusterDepthSavings * 100.f,
+                                                            stats.clusterDepthBypassed ? " (Hi-Z paused)" : "");
+                                        }
+                                        ImGui::Text("Resident %.1f MiB, copied %u KiB%s",
+                                                    stats.clusterResidentBytes / 1048576.f,
+                                                    stats.clusterGeometryUploadBytes / 1024,
+                                                    stats.clusterCutReused ? ", cached cut" : "");
+                                    }
+                                    if (stats.clusterDepthTemporal)
+                                        ImGui::TextUnformatted(stats.clusterDepthReused ? "Reusing depth"
+                                                                                        : "Building history");
+                                }
+                            }
+                            ImGui::Text("%u lists, %u slots, %u depth levels", stats.clusterLodLists,
+                                        stats.clusterLodCommands, stats.clusterDepthLevels);
+                        }
+                    }
+                }(settings, m_stats);
+            }
+            ImGui::Text("LOD draws %u (%u GPU)", m_stats.clusterLodDraws, m_stats.clusterLodGpuDraws);
+            if (!m_stats.clusterLodGpuDraws || settings.clusterLodAudit)
+                ImGui::Text("LOD %llu / %llu triangles, %u proxies",
+                            static_cast<unsigned long long>(m_stats.clusterLodDrawn),
+                            static_cast<unsigned long long>(m_stats.clusterLodInput), m_stats.clusterLodProxies);
+#if CRUISER_PAGES
+            if (m_pages) {
+                const auto& pages = m_pages->stats();
+                ImGui::Text("Detail pages %u, pending %u, %.1f / %.0f MiB", pages.resident, pages.pending,
+                            pages.bytes / 1048576., CoastPages::budget / 1048576.);
+            }
+#endif
+            if (m_rockStream)
+                ImGui::Text("Rock meshes %u, pending %u", m_rockStream->stats().resident,
+                            m_rockStream->stats().pending);
+        }
+#endif
         ImGui::Checkbox("Cull triangle groups", &settings.clusterCulling);
         if (settings.clusterCulling) ImGui::Checkbox("Cull groups on GPU", &settings.gpuClusterCulling);
         ImGui::Checkbox("Distant shadow meshes", &settings.shadowLod);
@@ -2555,6 +2384,35 @@ public:
 #endif
         if (name == "far_blur") return settings.distanceDetail.blur ? 1.0 : 0.0;
 #if CRUISER_VISIBILITY
+#if CRUISER_CLUSTER_LOD
+        if (name == "lod_workspace" || name == "lod_limit" || name == "lod_visibility" || name == "lod_limited")
+            return [&](const auto& stats) -> double {
+                if constexpr (requires { stats.clusterWorkspaceBytes; }) {
+                    if (name == "lod_workspace") return double(stats.clusterWorkspaceBytes);
+                    if (name == "lod_limit") return double(stats.clusterWorkspaceLimit);
+                    if (name == "lod_limited") return double(stats.clusterMemoryLimited);
+                    return double(stats.clusterVisibilityBytes);
+                }
+                return 0;
+            }(m_stats);
+        if (name == "lod_gpu_draws") return double(m_stats.clusterLodGpuDraws);
+        if (name == "lod_draws") return double(m_stats.clusterLodDraws);
+        if (name == "lod_gpu_input") return double(m_stats.clusterLodGpuInput);
+        if (name == "lod_gpu_supported") return m_canCompact ? 1.0 : 0.0;
+        if (m_rockStream) {
+            const auto& stream = m_rockStream->stats();
+            if (name == "rock_resident") return double(stream.resident);
+            if (name == "rock_evictions") return double(stream.evictions);
+            if (name == "rock_bytes") return double(stream.bytes);
+            if (name == "rock_detail") return double(m_rockDetail);
+            if (name == "rock_failures") return double(stream.failures);
+        }
+        if (name == "lod_input") return double(m_stats.clusterLodInput);
+        if (name == "lod_drawn") return double(m_stats.clusterLodDrawn);
+        if (name == "lod_saved")
+            return double(m_stats.clusterLodInput - m_stats.clusterLodCulled - m_stats.clusterLodDrawn);
+        if (name == "lod_proxies") return double(m_stats.clusterLodProxies);
+#endif
         if (name == "culled_triangles") return double(m_stats.clusterTrianglesCulled);
         if (name == "sun_triangles") return double(m_stats.shadowTriangles);
 #endif
@@ -2605,7 +2463,8 @@ public:
             return double(
                 std::count_if(m_rockMaps.begin(), m_rockMaps.end(), [](const auto& map) { return map.ready(); }));
         if (name == "cruiser_maps")
-            return double(std::count_if(m_cruiserMaps.begin(), m_cruiserMaps.end(), [](const auto& map) { return map.ready(); }));
+            return double(
+                std::count_if(m_cruiserMaps.begin(), m_cruiserMaps.end(), [](const auto& map) { return map.ready(); }));
         if (name == "plant_maps")
             return double(std::count_if(m_maps.begin(), m_maps.end(), [](const auto& map) { return map.ready(); }));
         if (name == "fan_palms") return double(m_fanPalms);
@@ -2668,6 +2527,29 @@ public:
         if (name == "plane_rudder") return m_plane.rudder;
         if (name == "plane_elevator") return m_plane.elevator;
         if (name == "plane_aileron") return m_plane.aileron;
+#if CRUISER_CLUSTER_LOD
+#if CRUISER_PAGES
+        if (m_pages) {
+            const auto& st = m_pages->stats();
+            if (name == "page_resident") return double(st.resident);
+            if (name == "page_pending") return double(st.pending);
+            if (name == "page_bytes") return double(st.bytes);
+            if (name == "page_uploads") return double(st.uploads);
+            if (name == "page_evictions") return double(st.evictions);
+            if (name == "page_failures") return double(st.failures);
+            if (name == "page_house") return double(m_pages->active(CoastPages::House));
+            if (name == "page_shore") return double(m_pages->active(CoastPages::Shore));
+            if (name == "page_peak") return double(m_pages->peakBytes());
+            if (name == "page_dense") return double(m_pages->active(CoastPages::Dense));
+            if (name == "page_dense_ready") return double(m_pages->ready(CoastPages::Dense));
+        }
+#endif
+        if (name == "stress_span") {
+            float nearest = 1e6f;
+            for (const auto& cell : m_stress) nearest = std::min(nearest, glm::distance(camera.eye(), cell.centre));
+            return m_stress.empty() ? 0.f : nearest * std::tan(0.5f * camera.fovY);
+        }
+#endif
         if (name == "house_lod") return m_houseReady ? int(m_scans->model(m_saltmarsh)->lod()) : -1;
         if (name == "house_triangles") return m_scans->model(m_saltmarsh)->triangles();
         if (name == "house_pending") return double(m_scans->model(m_saltmarsh)->reloading());
@@ -2793,6 +2675,76 @@ public:
 #if CRUISER_VISIBILITY
         } else if (name == "wall_culling" && flag) {
             settings.occlusionCulling = *flag;
+#if CRUISER_CLUSTER_LOD
+        } else if (name == "stress_count" && m_clusterPilot && !m_rockStream && m_houseReady && number) {
+            if (!(*number >= 0 && *number <= 100 && std::floor(*number) == *number)) return false;
+            return buildStressGrid(int(*number));
+        } else if (name == "stress_rocks" && !m_stress.empty()) {
+            if (value != "dense" && value != "coarse") return false;
+            for (const auto& cell : m_stress) {
+#if CRUISER_PAGES
+                if (m_pages) m_pages->show(cell.rockSite, value == "dense");
+#endif
+                if (cell.dense) m_scene->setVisible(cell.dense, value == "dense");
+                m_scene->setVisible(cell.coarse, value == "coarse");
+            }
+        } else if (name == "stress_houses" && !m_stress.empty() && flag) {
+            for (const auto& cell : m_stress) {
+#if CRUISER_PAGES
+                if (m_pages) m_pages->show(cell.houseSite, *flag);
+#endif
+                if (cell.house) m_scans->setVisible(cell.house, *flag);
+            }
+        } else if (name == "cluster_memory_mib" && m_clusterPilot && number) {
+            if (!(*number >= 0 && *number <= 512 && std::floor(*number) == *number)) return false;
+            return [&](auto& cfg) {
+                if constexpr (requires { cfg.clusterWorkspaceBytes; }) {
+                    cfg.clusterWorkspaceBytes = std::uint32_t(*number) << 20;
+                    return true;
+                }
+                return false;
+            }(settings);
+        } else if (name == "cluster_visibility" && m_clusterPilot && flag) {
+            return [&](auto& cfg) {
+                if constexpr (requires { cfg.clusterVisibilityBuffer; }) {
+                    cfg.clusterVisibilityBuffer = *flag;
+                    return true;
+                }
+                return false;
+            }(settings);
+        } else if (name == "cluster_gpu" && m_clusterPilot && flag) {
+            settings.gpuClusterLod = *flag;
+        } else if (name == "cluster_adaptive" && m_clusterPilot && flag) {
+            return [&](auto& cfg) {
+                if constexpr (requires { cfg.clusterLodAdaptiveHiZ; }) {
+                    cfg.clusterLodAdaptiveHiZ = *flag;
+                    return true;
+                }
+                return false;
+            }(settings);
+        } else if (name == "cluster_readback" && m_clusterPilot && flag) {
+            m_readList = *flag;
+        } else if ((name == "cluster_driven" || name == "cluster_hiz" || name == "cluster_temporal") &&
+                   m_clusterPilot && flag) {
+            return [&](auto& cfg) {
+                if constexpr (requires { cfg.gpuDrivenClusters; }) {
+                    if (name == "cluster_driven")
+                        cfg.gpuDrivenClusters = *flag;
+                    else if (name == "cluster_hiz")
+                        cfg.clusterLodHiZ = *flag;
+                    else if constexpr (requires { cfg.clusterLodTemporalHiZ; })
+                        cfg.clusterLodTemporalHiZ = *flag;
+                    else
+                        return false;
+                    return true;
+                }
+                return false;
+            }(settings);
+        } else if (name == "cluster_audit" && m_clusterPilot && flag) {
+            settings.clusterLodAudit = *flag;
+        } else if (name == "cluster_lod" && m_clusterPilot && flag) {
+            settings.clusterLodErrorPixels = *flag ? 1.5f : 0.f;
+#endif
         } else if (name == "cluster_culling" && flag) {
             settings.clusterCulling = *flag;
         } else if (name == "gpu_clusters" && flag) {
@@ -2962,6 +2914,74 @@ public:
                                m_stats.cachedShadowInstances, m_stats.sharedSurfaceVertices, m_stats.shadowTriangles,
                                m_stats.gpuClusters);
 #endif
+#if CRUISER_CLUSTER_LOD
+#if CRUISER_PAGES
+        if (m_pages) {
+            const auto& st = m_pages->stats();
+            details +=
+                std::format(" page_bytes={} page_resident={} page_pending={} page_uploads={} page_evictions={}"
+                            " page_failures={} page_deferred={} page_peak={} page_house={} page_shore={} page_dense={}",
+                            st.bytes, st.resident, st.pending, st.uploads, st.evictions, st.failures, st.deferred,
+                            m_pages->peakBytes(), m_pages->active(CoastPages::House),
+                            m_pages->active(CoastPages::Shore), m_pages->active(CoastPages::Dense));
+        }
+#endif
+        if (!m_stress.empty()) {
+            auto houseTriangles = m_scans->model(m_saltmarsh)->triangles();
+#if CRUISER_PAGES
+            if (m_pages) houseTriangles = m_pages->triangles(CoastPages::House);
+#endif
+            details += std::format(" stress_cells={} dense_tris={} coarse_tris={} house_tris={}", m_stress.size(),
+                                   m_denseTriangles, m_coarseTriangles, houseTriangles);
+        }
+        if (m_clusterPilot)
+            details += std::format(" lod_input={} lod_culled={} lod_drawn={} lod_proxies={} lod_draws={} "
+                                   "lod_gpu_draws={} lod_gpu_input={}",
+                                   m_stats.clusterLodInput, m_stats.clusterLodCulled, m_stats.clusterLodDrawn,
+                                   m_stats.clusterLodProxies, m_stats.clusterLodDraws, m_stats.clusterLodGpuDraws,
+                                   m_stats.clusterLodGpuInput);
+        if (m_clusterPilot) {
+            details += std::format(" lod_last_readback={}", m_listTriangles);
+            details += [](const auto& stats) -> std::string {
+                if constexpr (requires { stats.clusterLodDispatches; })
+                    return std::format(" lod_dispatches={} lod_shared={} lod_reserved={} lod_budget={} lod_hiz={} "
+                                       "lod_matched_input={}",
+                                       stats.clusterLodDispatches, stats.clusterLodShared,
+                                       stats.clusterLodReservedBytes, stats.clusterLodBudgetBytes,
+                                       stats.clusterLodHiZCulled, stats.clusterLodSharedInput);
+                return {};
+            }(m_stats);
+            details += [](const auto& stats) -> std::string {
+                if constexpr (requires { stats.clusterWorkspaceBytes; })
+                    return std::format(" lod_workspace={} lod_limit={} lod_limited={} lod_evicted={} lod_visibility={}",
+                                       stats.clusterWorkspaceBytes, stats.clusterWorkspaceLimit,
+                                       int(stats.clusterMemoryLimited), stats.clusterPageEvictions,
+                                       stats.clusterVisibilityBytes);
+                return {};
+            }(m_stats);
+            details += [](const auto& stats) -> std::string {
+                if constexpr (requires { stats.clusterCutReused; })
+                    return std::format(
+                        " lod_resident={} lod_upload={} lod_cached={} lod_bypass={} lod_sample={} lod_saved_bp={}",
+                        stats.clusterResidentBytes, stats.clusterGeometryUploadBytes, int(stats.clusterCutReused),
+                        int(stats.clusterDepthBypassed), int(stats.clusterDepthSavings >= 0),
+                        int(std::max(0.f, stats.clusterDepthSavings) * 10000.f + .5f));
+                return {};
+            }(m_stats);
+            details += [](const auto& stats) -> std::string {
+                if constexpr (requires { stats.clusterDepthReused; })
+                    return std::format(
+                        " lod_lists={} lod_commands={} lod_levels={} lod_zdraws={} lod_temporal={} lod_history={}",
+                        stats.clusterLodLists, stats.clusterLodCommands, stats.clusterDepthLevels,
+                        stats.clusterDepthDraws, int(stats.clusterDepthTemporal), int(stats.clusterDepthReused));
+                if constexpr (requires { stats.clusterLodLists; })
+                    return std::format(" lod_lists={} lod_commands={} lod_levels={} lod_zdraws={}",
+                                       stats.clusterLodLists, stats.clusterLodCommands, stats.clusterDepthLevels,
+                                       stats.clusterDepthDraws);
+                return {};
+            }(m_stats);
+        }
+#endif
         details += std::format(" shadow_size={} water_steps={} trees_reduced={} trees_mid={} trees_total={}",
                                settings.shadowMapSize, m_stats.waterReflectionSteps, m_reducedTrees, m_middleTrees,
                                m_trees.size());
@@ -2979,6 +2999,18 @@ public:
         m_fans.clear();
         m_buoys.clear();
         m_lamps.clear();
+#if CRUISER_CLUSTER_LOD
+        clearStressGrid();
+        if (m_denseRock) m_scene->removeMesh(m_denseRock);
+        if (m_coarseRock) m_scene->removeMesh(m_coarseRock);
+        m_denseRock = m_coarseRock = {};
+        for (const auto& site : m_rockSites) m_scene->removeInstance(m_bed[site.slot]);
+        m_rockSites.clear();
+        m_rockStream.reset();
+#if CRUISER_PAGES
+        m_pages.reset();
+#endif
+#endif
         m_bed.clear();
         m_buoyancy.clear();
         leaveDrive();
@@ -3412,7 +3444,7 @@ private:
                              const std::array<island::Bluff, 2>& bluffs, bool mobile) {
         using glm::vec2;
         using glm::vec3;
-        Random rng{0x4ab35u};
+        Random rng{coast::bankSeed};
         const auto feather = island::feather(scene), spray = island::spray(scene);
         if (!feather) return Error{feather.error()};
         if (!spray) return Error{spray.error()};
@@ -3942,43 +3974,25 @@ private:
         for (auto pos : town.berths) m_tenders.push_back(bowrider(scene, pos, 1.570796f));
         // Group the little chips by stretch of shoreline. A separate
         // instance per chip put hundreds of transforms into every cascade.
-        Random scree{58121u};
         std::array<MeshData, 6> chips, banks;
         for (std::size_t k = 0; k < chips.size(); ++k) chips[k] = rockMesh(0.61f + float(k) * 2.1f, 5);
-        for (auto pos : town.stones) {
-            const float bank = valueNoise(vec2(pos.x * 0.15f, 7.f));
-            const float r = rng.uniform(0.32f, 1.17f) * (0.48f + bank);
-            const float yaw = rng.uniform(0, 6.28f);
-            pos.y = 0.2f * pos.y + r * 0.21f - 0.09f;
-            const vec3 scale =
-                r * vec3{scree.uniform(0.81f, 1.33f), scree.uniform(0.47f, 1.01f), scree.uniform(0.51f, 0.96f)};
-            const float tint = scree.uniform(0.42f, 1.18f);
-            scene.addInstance({.mesh = rubble[scree.next() % rubble.size()],
-                               .material = stone,
-                               .transform = placed(pos, scale, yaw),
-                               .color = glm::vec4(tint, tint, tint * scree.uniform(0.86f, 1.18f), 1)});
-            auto& mesh = banks[std::size_t(std::clamp(int((pos.x + 105.f) / 35.f), 0, 5))];
-            for (int j = 0; j < 3; ++j) {
-                const float size = r * scree.uniform(0.18f, 0.49f);
-                const vec3 at{pos.x + scree.uniform(-r, r), -0.037f, pos.z - r * scree.uniform(0.34f, 1.17f)};
-                const vec3 dims = size * vec3{1.24f, scree.uniform(0.49f, 0.92f), 0.73f};
-                const auto& chip = chips[scree.next() % chips.size()];
-                const auto first = mesh.vertices.size();
-                append(mesh, chip, placed(at, dims, yaw + float(j)), vec3(scree.uniform(0.48f, 1.12f)));
-                for (std::size_t k = 0; k < chip.vertices.size(); ++k)
-                    mesh.vertices[first + k].color *= chip.vertices[k].color;
-            }
-        }
-        m_bankRocks = 0;
-        for (const auto& rim : town.revetments) {
-            // Allow for the armour stones protruding above and beyond the coping.
+        bool bakedBanks = false;
+#if CRUISER_PAGES
+        bakedBanks = m_pages.has_value();
+#endif
+        m_bankRocks = makeBanks(
+            town, rng, chips, bakedBanks ? nullptr : &banks, [&](unsigned k, glm::mat4 transform, glm::vec4 color) {
+                scene.addInstance({.mesh = rubble[k], .material = stone, .transform = transform, .color = color});
+            });
+        // Allow for the armour stones protruding above and beyond the coping.
+        for (const auto& rim : town.revetments)
             for (auto p : rim) m_quaySamples.push_back(p + glm::vec3(0, 0.55f, -1.f));
-            const float x = 0.5f * (rim.front().x + rim.back().x);
-            m_bankRocks += riprap(banks[std::size_t(std::clamp(int((x + 105.f) / 35.f), 0, 5))], rim, chips);
-        }
+#if CRUISER_PAGES
+        if (m_pages) m_bankRocks = m_pages->rocks();
+#endif
         for (const auto& bank : banks) {
             if (bank.indices.empty()) continue;
-            const auto part = staticScenery(scene, bank);
+            const auto part = staticScenery(scene, bank, m_clusterPilot);
             if (!part) return Error{part.error()};
             scene.addInstance({.mesh = *part, .material = stone});
         }
@@ -4505,7 +4519,8 @@ private:
                 {.mesh = *snags, .material = scene.addMaterial({.roughness = 0.93f, .name = "driftwood"})});
         }
         for (const auto& bluff : bluffs) {
-            const auto part = staticScenery(scene, bluff.rock);
+            if (bluff.rock.indices.empty()) continue;
+            const auto part = staticScenery(scene, bluff.rock, m_clusterPilot);
             if (!part) return Error{part.error()};
             m_bed.push_back(scene.addInstance({.mesh = *part, .material = stone, .waterBed = true}));
         }
@@ -5579,6 +5594,9 @@ private:
 
     void setShores(bool on) {
         m_shores = on;
+#if CRUISER_PAGES
+        if (m_pages) m_pages->shores(on);
+#endif
         if (!m_scene) return;
         for (const InstanceId instance : m_bed) m_scene->setWaterBed(instance, on);
     }
@@ -5610,8 +5628,7 @@ private:
     }
     void setLamps(bool on) {
         m_lampsOn = on;
-        if (m_house)
-            m_scene->setInstanceColor(m_house, glm::vec4(1), glm::vec4(m_houseBase, on ? 1.f : 0.f));
+        if (m_house) m_scene->setInstanceColor(m_house, glm::vec4(1), glm::vec4(m_houseBase, on ? 1.f : 0.f));
         for (const auto id : m_district)
             m_scene->setInstanceColor(id, glm::vec4(1), glm::vec4(on ? 1.f : 0.f, 0, 0, 0));
         m_scene->setVisible(m_strips, on && m_cruiser);
@@ -5783,8 +5800,9 @@ private:
         if (m_poolRing) {
             const auto drift = m_poolAnchor + glm::vec3(0.29f * std::sin(0.38f * t), 0.013f * std::sin(2.78f * t),
                                                         0.19f * std::sin(t * 0.57f));
-            m_scene->setTransform(m_poolRing, glm::rotate(placed(drift, glm::vec3(1), 0.22f + 0.37f * std::sin(0.32f * t)),
-                                                          0.036f * std::sin(2.14f * t), glm::vec3(1, 0, 0)));
+            m_scene->setTransform(m_poolRing,
+                                  glm::rotate(placed(drift, glm::vec3(1), 0.22f + 0.37f * std::sin(0.32f * t)),
+                                              0.036f * std::sin(2.14f * t), glm::vec3(1, 0, 0)));
         }
         m_surface.evaluate(m_waves, sectionTime);
         if (m_sail)
@@ -6608,6 +6626,134 @@ private:
     HousePass m_housePass = HousePass::Full;
     bool m_houseReady = false;
     glm::vec3 m_saltmarshBase{};
+    bool m_clusterPilot = false;
+#if CRUISER_CLUSTER_LOD
+#if CRUISER_PAGES
+    std::optional<CoastPages> m_pages;
+    std::size_t m_pageHouse = 0;
+#endif
+    // Script-only stress test. Duplicate transforms, not asset uploads, so the
+    // regular renderer can still batch the same submesh across the whole grid.
+    struct StressCell {
+        ModelInstanceId house;
+        InstanceId dense, coarse;
+        glm::vec3 centre;
+#if CRUISER_PAGES
+        std::size_t houseSite = 0, rockSite = 0;
+#endif
+    };
+    MaterialId m_stressStone{};
+    MeshId m_denseRock{}, m_coarseRock{};
+    std::size_t m_denseTriangles = 0, m_coarseTriangles = 0;
+    std::vector<StressCell> m_stress;
+
+    void clearStressGrid() {
+#if CRUISER_PAGES
+        if (m_pages && !m_stress.empty()) m_pages->truncate(m_stress.front().houseSite);
+#endif
+        for (const auto& cell : m_stress) {
+            if (cell.house) m_scans->removeModel(cell.house);
+            if (cell.dense) m_scene->removeInstance(cell.dense);
+            m_scene->removeInstance(cell.coarse);
+        }
+        m_stress.clear();
+    }
+
+    bool buildStressGrid(int count) {
+        clearStressGrid();
+        if (!count) return true;
+#if CRUISER_PAGES
+        if (m_pages && !m_coarseRock) {
+            if (!m_pages->load(CoastPages::Dense, "dense", *m_scans)) return false;
+            const auto coarse = rockMesh(2.3f, 44);
+            const auto small = addMesh(*m_scene, coarse);
+            if (!small) return false;
+            m_coarseRock = *small;
+            m_coarseTriangles = coarse.indices.size() / 3;
+            m_denseTriangles = m_pages->triangles(CoastPages::Dense);
+        }
+#endif
+        if (!m_coarseRock) {
+            const auto dense = rockMesh(2.3f, 176), coarse = rockMesh(2.3f, 44);
+            const auto big = staticScenery(*m_scene, dense, true);
+            if (!big) return false;
+            const auto small = addMesh(*m_scene, coarse);
+            if (!small) {
+                m_scene->removeMesh(*big);
+                return false;
+            }
+            m_denseRock = *big;
+            m_coarseRock = *small;
+            m_denseTriangles = dense.indices.size() / 3;
+            m_coarseTriangles = coarse.indices.size() / 3;
+        }
+        const auto model = m_scans->model(m_saltmarsh);
+        const auto centre = (model->boundsMin() + model->boundsMax()) * 0.5f;
+        const int cols = std::min(10, count), rows = (count + cols - 1) / cols;
+        for (int i = 0; i < count; ++i) {
+            const glm::vec3 at{1150.f + (i % cols - .5f * (cols - 1)) * 29.f, 0.f,
+                               -900.f + (i / cols - .5f * (rows - 1)) * 25.f};
+            const auto base = at - glm::vec3(centre.x, model->boundsMin().y + .2f, centre.z);
+            const auto rock = placed(at + glm::vec3(9.f, .6f, -9.f), {4.f, 3.f, 3.f}, 1.3f * i);
+            const auto add = [&](MeshId mesh) {
+                return m_scene->addInstance(
+                    {.mesh = mesh, .material = m_stressStone, .transform = rock, .waterBed = true});
+            };
+#if CRUISER_PAGES
+            if (m_pages) {
+                const auto h = m_pages->place(CoastPages::House, 0, placed(base));
+                const auto r = m_pages->place(CoastPages::Dense, 0, rock, m_stressStone, true);
+                m_stress.push_back({{}, {}, add(m_coarseRock), base + centre, h, r});
+            } else
+#endif
+            {
+                const auto house = m_scans->addModel(model, placed(base));
+                m_stress.push_back({house, add(m_denseRock), add(m_coarseRock), base + centre});
+            }
+            m_scene->setVisible(m_stress.back().coarse, false);
+        }
+        return true;
+    }
+
+    bool m_canCompact = false;
+    bool m_readList = false;
+    std::uint64_t m_listTriangles = 0;
+    struct RockSite {
+        MeshStream::Id recipe;
+        std::size_t slot;
+        MeshId fallback;
+        MaterialId material;
+        glm::mat4 transform;
+        float range;
+        bool detailed = false;
+    };
+    std::vector<RockSite> m_rockSites;
+    std::optional<MeshStream> m_rockStream;
+    unsigned m_rockDetail = 0;
+    void updateRocks() {
+        const auto eye = camera.eye();
+        const float zoom = std::tan(.5f * camera.fovY) / .5f;
+        const auto distance = [&](const RockSite& site) {
+            return glm::distance(eye, glm::vec3(site.transform[3])) * zoom - site.range;
+        };
+        for (const auto& site : m_rockSites) m_rockStream->request(site.recipe, distance(site));
+        m_rockStream->update();
+        m_rockDetail = 0;
+        for (auto& site : m_rockSites) {
+            const auto parts = m_rockStream->meshes(site.recipe);
+            const bool detailed = !parts.empty() && distance(site) < (site.detailed ? 15.f : 0.f);
+            if (detailed) ++m_rockDetail;
+            if (detailed == site.detailed) continue;
+            auto& handle = m_bed[site.slot];
+            m_scene->removeInstance(handle);
+            handle = m_scene->addInstance({.mesh = detailed ? parts.front() : site.fallback,
+                                           .material = site.material,
+                                           .transform = site.transform,
+                                           .waterBed = m_shores});
+            site.detailed = detailed;
+        }
+    }
+#endif
     int m_houseLod = -1; // automatic, or a fixed level for a capture
     int m_requestedHouseLod = -1;
     std::array<assets::AssetRef<TextureAsset>, 5> m_cruiserMaps;

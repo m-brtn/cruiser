@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 7885d40645538dba26ebddc7aa60b29b88f38e0d)
+    GIT_TAG 8ad009556a775ac7828fd1ce64e546427d14b1ac)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -57,13 +57,40 @@ quench_add_game(cruiser
     ASSETS assets
     ORIENTATIONS all
     COOKED_ASSETS cruiser_leaves cruiser_licences
-    SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Demo.cpp src/GraphicsPanel.cpp
+    SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
             src/sections/FastbackModel.cpp src/sections/WaterSection.cpp src/sections/StrategyControls.cpp)
 target_link_libraries(cruiser PRIVATE quench_render quench_physics quench_ui)
 target_include_directories(cruiser PRIVATE src ${demo_build_info_dir})
 target_compile_definitions(cruiser PRIVATE QUENCH_DEMO_CONFIG="$<CONFIG>")
 add_dependencies(cruiser cruiser_build_info)
+# The pilot is available with the local Quench checkout until the next engine release.
+file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/Renderer.h" cluster_lod_api REGEX "bool gpuClusterLod")
+if(cluster_lod_api)
+    target_compile_definitions(cruiser PRIVATE CRUISER_CLUSTER_LOD=1)
+endif()
+if(cluster_lod_api AND NOT CMAKE_CROSSCOMPILING)
+    file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/MeshStream.h" page_api REGEX "bakePages")
+    if(page_api)
+        add_executable(cruiser_bake_pages tools/BakeCoast.cpp src/Geometry.cpp)
+        target_include_directories(cruiser_bake_pages PRIVATE src)
+        target_link_libraries(cruiser_bake_pages PRIVATE quench_render quench_app quench_meshoptimizer)
+        set(page_dir "${CMAKE_CURRENT_BINARY_DIR}/quench_cooked/cruiser_pages")
+        set(house_file "${CMAKE_CURRENT_BINARY_DIR}/quench_cooked/cruiser_leaves/saltmarsh/Saltmarsh.qmodel")
+        add_custom_command(OUTPUT "${page_dir}/baked.stamp"
+            COMMAND cruiser_bake_pages "${house_file}" "${page_dir}"
+            COMMAND ${CMAKE_COMMAND} -E touch "${page_dir}/baked.stamp"
+            DEPENDS cruiser_bake_pages cruiser_leaves "${house_file}"
+            VERBATIM)
+        # Multi-config generators place the executable in a configuration subdirectory.
+        add_custom_target(cruiser_pages
+            COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different "${page_dir}" "$<TARGET_FILE_DIR:cruiser>/assets/pages"
+            DEPENDS "${page_dir}/baked.stamp"
+            VERBATIM)
+        add_dependencies(cruiser cruiser_pages)
+        target_compile_definitions(cruiser PRIVATE CRUISER_PAGES=1)
+    endif()
+endif()
 if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
     target_sources(cruiser PRIVATE PrivacyInfo.xcprivacy)
     set_source_files_properties(PrivacyInfo.xcprivacy PROPERTIES MACOSX_PACKAGE_LOCATION Resources)
@@ -133,6 +160,28 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_link_libraries(cay_flight_tests PRIVATE quench_glm)
     add_test(NAME cay_flight_physics COMMAND cay_flight_tests)
     file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/SceneAssets.h" house_lod_api REGEX "bool requestLod")
+    if(cluster_lod_api)
+        add_test(NAME water_cluster_lod COMMAND cruiser --frame-size 960x540 --offscreen --no-settings --cluster-lod
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_cluster_lod.txt
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_cluster_lod)
+        add_test(NAME water_cluster_stream COMMAND cruiser --frame-size 960x540 --offscreen --no-settings --cluster-stream
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_cluster_stream.txt
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_cluster_stream)
+        file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/Renderer.h" cluster_memory_api REGEX "bool clusterVisibilityBuffer")
+        if(page_api)
+            add_test(NAME water_cluster_pages COMMAND cruiser --frame-size 960x540 --offscreen --no-settings --no-audio
+                --cluster-pages --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_cluster_pages.txt
+                --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_cluster_pages)
+            set_tests_properties(water_cluster_pages PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+        endif()
+        if(cluster_memory_api)
+            add_test(NAME water_cluster_memory COMMAND cruiser --frame-size 960x540 --offscreen --no-settings --cluster-lod
+                --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_cluster_memory.txt
+                --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_cluster_memory)
+            set_tests_properties(water_cluster_memory PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+        endif()
+        set_tests_properties(water_cluster_lod water_cluster_stream PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    endif()
     set(house_tests water_saltmarsh)
     if(house_lod_api)
         list(APPEND house_tests water_house_lod)

@@ -69,6 +69,7 @@ struct Context {
     // A play menu requests a change for the next update, after the click that opened it.
     std::string playSection;
     std::shared_ptr<class CruiserMenu> cruiserMenu;
+    bool clusterLod = false, clusterStream = false, clusterPages = false;
 };
 
 // One section of the demo. Sections are made at the start (cheap: the camera and the settings) and initialized when
