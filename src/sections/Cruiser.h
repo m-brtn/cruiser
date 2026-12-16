@@ -97,7 +97,9 @@ private:
         return (2.075f - 0.0065f * z * z) * std::pow(std::max(0.001f, 1 - std::pow(bow, 2.38f)), 0.79f);
     }
     static float sheer(float z) {
-        return 1.27f - 0.031f * z + 0.0058f * z * z - 0.21f * glm::smoothstep(3.f, 5.75f, z);
+        // Continue the tangent aft to the transom without a dip at the steps.
+        const float bow = std::min(z, 2.f);
+        return 1.27f - 0.031f * bow + 0.0058f * bow * bow - 0.0078f * (z - bow);
     }
     // A raked stem, deep V forward, broad running surface and swept transom aft.
     static V section(float z, float side, float width, float height) {
@@ -216,12 +218,32 @@ private:
                     p.x *= u + 0.0001f;
                     return p;
                 });
-                patch(paint, deep, 1, 1, [&](float u, float v) {
-                    auto p = curve(stern, v);
-                    p.x *= glm::mix(k <= 5 ? 0.f : 0.87f, 1.f, u);
-                    return p;
+                if (k <= 5) {
+                    patch(paint, deep, 1, 1, [&](float u, float v) {
+                        auto p = curve(stern, v);
+                        p.x *= u;
+                        return p;
+                    });
+                }
+            }
+            // Close the raked edge with a single flat strip following the hull
+            // profile. The inboard edge is shared with the stairwell liner.
+            const V corner = section(stern, s, profile.back().w, profile.back().h);
+            const V heel(s * 1.53f, 0.42f * sheer(stern), transom);
+            for (std::size_t k = 6; k < profile.size() - 1; ++k) {
+                const auto a = profile[k - 1], b = profile[k];
+                const V outerA = section(stern, s, a.w, a.h);
+                const V outerB = section(stern, s, b.w, b.h);
+                patch(paint, graphite, 1, 1, [&](float u, float v) {
+                    const V edge = glm::mix(outerA, outerB, v);
+                    const float t = glm::clamp((edge.y - heel.y) / (corner.y - heel.y), 0.f, 1.f);
+                    return glm::mix(glm::mix(heel, corner, t), edge, u);
                 });
             }
+            patch(paint, graphite, 1, 1, [&](float u, float v) {
+                const V top = glm::mix(corner, heel, u);
+                return glm::mix(top, V(s * 1.53f, 0.24f, top.z), v);
+            });
             cabinLight(s);
             // Match the four through-hulls to the actual facets. The raked
             // transom shifts stations aft, so space them in finished hull Z.
@@ -245,15 +267,23 @@ private:
                 return section(station(4 + 31 * t), s, 0.979f, 0.66f);
             });
             // The narrow side deck becomes the staircase at the transom.
-            patch(fittings, ivory, 36, 1, [&](float u, float v) {
+            const auto walkway = [=](float u, float v) {
                 const float z = glm::mix(-7.15f, 4.25f, u);
                 return V(s * beam(z) * glm::mix(0.52f + 0.14f * glm::smoothstep(-2.f, -1.34f, z), 0.935f, v),
                          sheer(z) - 0.025f, z);
+            };
+            patch(fittings, ivory, 36, 1, walkway);
+            patch(fittings, graphite, 1, 1, [&](float u, float v) {
+                return walkway(1.f, u) - V(0, 0.30f * v, 0);
+            });
+            patch(fittings, graphite, 2, 1, [&](float u, float v) {
+                return walkway((34.f + 2.f * u) / 36.f, 0.f) - V(0, 0.30f * v, 0);
             });
             patch(paint, graphite, 16, 1, [&](float u, float v) {
                 const float z = glm::mix(-0.2f, stern, u);
                 const V cap = section(z, s, 0.90f, 0.96f);
-                return glm::mix(cap, V(s * beam(z) * 0.85f, 0.24f, z), v);
+                const float base = glm::mix(beam(z) * 0.85f, 1.53f, glm::smoothstep(4.f, stern, z));
+                return glm::mix(cap, V(s * base, 0.24f, cap.z), v);
             });
             // Navigation lamp on a polished socket above the side glass.
             const V light = sidelight(s);
@@ -268,16 +298,29 @@ private:
             const auto lifeline = [=](float z, float height) {
                 return V(s * beam(z) * 0.967f, sheer(z) + height, z);
             };
-            // Return the top rail to the deck just forward of the aft cleat.
-            // The lower tube terminates on the sloping return at half height.
-            tube(metal, steel, 0.018f, 30, [&](float t) {
-                const float z = glm::mix(-7.15f, 3.58f, t);
-                return lifeline(z, std::min(0.57f, 0.57f * (3.50f - z)));
+            // Run one guardrail down to the outer corner of the swim platform.
+            // Roll the elbow over the top step. The midrail meets the straight leg.
+            const V bend = lifeline(4.94f, 0.57f);
+            const V elbow = lifeline(5.20f, 0.57f);
+            const V foot(s * 1.676f, platformHeight - 0.018f, 6.31f);
+            const V slope = glm::mix(elbow, foot, 0.16f);
+            auto run = [&](float t, float height) {
+                return lifeline(glm::mix(-7.15f, bend.z, t), height);
+            };
+            tube(metal, steel, 0.018f, 38, [&](float t) {
+                const float i = t * 38.f;
+                if (i <= 34.f) return run(i / 34.f, 0.57f);
+                if (i >= 37.f) return glm::mix(slope, foot, i - 37.f);
+                const float u = (i - 34.f) / 3.f;
+                return glm::mix(glm::mix(bend, elbow, u), glm::mix(elbow, slope, u), u);
             });
-            tube(metal, steel, 0.009f, 30, [&](float t) {
-                return lifeline(glm::mix(-7.15f, 3.f, t), 0.285f);
+            tube(metal, steel, 0.009f, 35, [&](float t) {
+                const float i = t * 35.f;
+                if (i <= 34.f) return run(i / 34.f, 0.285f);
+                const V joint = glm::mix(elbow, foot, 0.285f / (elbow.y - foot.y));
+                return glm::mix(lifeline(bend.z, 0.285f), joint, i - 34.f);
             });
-            for (float z : {-7.03f, -6.32f, -5.17f, -3.88f, -2.56f, -1.16f, 0.27f, 1.68f})
+            for (float z : {-7.03f, -6.32f, -5.17f, -3.88f, -2.56f, -1.16f, 0.27f, 1.68f, 3.12f, 4.60f})
                 rail(lifeline(z, -0.02f), lifeline(z, 0.57f), 0.014f);
             for (float z : {-5.7f, 0.55f, 3.74f}) {
                 const V p = lifeline(z, 0.022f);
@@ -578,39 +621,8 @@ private:
         for (int j = -3; j <= 3; ++j)
             solid(upholstery, {0.218f * j, 1.330f, 4.825f}, {0.004f, 0.001f, 0.888f}, honey * 0.47f);
         bevelBox(upholstery, {0, 1.487f, 3.998f}, {0.952f, 0.192f, 0.077f}, 0.026f, deep, -0.24f);
-        for (float side : {-1.f, 1.f}) {
+        for (float side : {-1.f, 1.f})
             solid(upholstery, {side * 0.902f, 1.32f, 4.825f}, {0.006f, 0.002f, 0.887f}, ivory);
-            // A single coaming springs from the gunwale and sweeps down
-            // to the platform. Rounded shoulders continue through the bend.
-            const auto coaming = [&](float t, float u) {
-                const float z = glm::mix(3.54f, 6.174f, t);
-                const float rise = glm::smoothstep(3.54f, 4.35f, z);
-                const float fall = glm::smoothstep(4.75f, 6.45f, z);
-                const float crown = glm::mix(sheer(z) - 0.084f, 1.358f, rise) - 0.844f * fall;
-                const float sole = glm::mix(0.85f, platformHeight - 0.014f, glm::smoothstep(4.34f, 5.73f, z));
-                const float h = (crown - sole) * 0.5f;
-                const float w = 0.105f + 0.032f * std::sin(pi * t);
-                const float r = std::min(h * 0.86f, 0.051f);
-                const float angle = u * 2 * pi;
-                const float x = std::cos(angle), y = std::sin(angle);
-                // Tuck the foot under the rub rail and clear the fairlead below.
-                const float offset = glm::mix(1.768f, 1.614f, glm::smoothstep(4.14f, 6.20f, z)) -
-                                     0.056f * glm::smoothstep(0.f, 0.12f, -y);
-                return V(side * (offset + x * r + (w - r) * glm::clamp(x * 6.f, -1.f, 1.f)),
-                         sole + h + y * r + (h - r) * glm::clamp(y * 6.f, -1.f, 1.f), z);
-            };
-            patch(paint, graphite, 16, 16, coaming);
-            for (float end : {0.f, 1.f})
-                patch(paint, deep, 16, 1,
-                      [&](float u, float v) { return glm::mix(coaming(end, u), coaming(end, u + 0.5f), v * 0.5f); });
-            // Recessed rail returns into the shoulder at both ends.
-            tube(metal, steel, 0.023f, 12, [&](float u) {
-                return coaming(0.32f + 0.442f * u, 0.25f) +
-                       V(-0.035f * side, 0.111f * std::pow(std::max(0.f, std::sin(pi * u)), 0.56f) - 0.025f, 0);
-            });
-            rail({side * 1.485f, 0.68f, 5.385f}, {side * 1.564f, 1.018f, 5.07f}, 0.021f);
-            solid(metal, {side * 1.604f, 0.924f, 5.132f}, {0.046f, 0.101f, 0.02f}, steel);
-        }
         // Keep furniture inside the side passage.
         const auto upholsteryStart = upholstery.vertices.size(), paintStart = paint.vertices.size(),
                    trimStart = fittings.vertices.size(), metalStart = metal.vertices.size();
@@ -642,7 +654,6 @@ private:
         inset(upholstery, upholsteryStart);
         inset(metal, metalStart);
         for (float s : {-1.f, 1.f}) {
-            rail({1.575f * s, 0.77f, 5.123f}, {1.64f * s, 1.065f, 4.88f}, 0.024f);
             solid(lights, {0.63f * s, 1.058f, 5.88f}, {0.161f, 0.024f, 0.015f}, ivory);
             solid(lights, {1.44f * s, 0.83f, 4.913f}, {0.129f, 0.018f, 0.012f}, ivory);
         }
