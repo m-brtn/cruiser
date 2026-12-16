@@ -225,4 +225,11 @@ wait 0.05
 expect nav_goal == 0
 expect nav_z > 3
 expect imgui_id_conflicts == 0
+perf_begin strategy_hud
+wait 0.8
+click @nav_fps right
+wait 0.05
+expect nav_goal == 0
+capture fps.png
+perf_end
 quit

@@ -29,7 +29,7 @@ OrbitCamera home() {
 // The same geometry drives drawing, input and the scripted checks, in window points.
 struct Layout {
     float u;
-    Rect menu, pause, unit, follow, stop, chart, scale, plus, minus;
+    Rect menu, fps, pause, unit, follow, stop, chart, scale, plus, minus;
     explicit Layout(const app::App& app) {
         const auto safe = app.safeArea();
         const float preferred = std::clamp(float(safe.height) / 680.f, 1.1f, 1.5f);
@@ -39,6 +39,7 @@ struct Layout {
             return Rect::at(origin + V(x, y) * u, V(w, h) * u);
         };
         menu = box(16, 16, 150, 42);
+        if (!app.deterministic() && app.stats().fps > 0) fps = box(176, 21, 86, 32);
         pause = box(size.x - 136, 16, 120, 42);
         unit = box(16, size.y - 147, 266, 131);
         follow = box(28, size.y - 62, 117, 35);
@@ -50,7 +51,7 @@ struct Layout {
     }
     V chartPoint(V p) const { return onChart((p - chart.center()) * (2 * extent) / chart.size()); }
     bool hud(V p) const {
-        return unit.contains(p) || menu.contains(p) || pause.contains(p) || chart.contains(p) ||
+        return unit.contains(p) || menu.contains(p) || fps.contains(p) || pause.contains(p) || chart.contains(p) ||
                plus.contains(p) || minus.contains(p) || scale.contains(p);
     }
 };
@@ -225,6 +226,7 @@ std::optional<V> Controls::point(const Context& c, std::string_view name) const 
     const Layout l(c.app);
     if (name == "nav_stop") return l.stop.center();
     if (name == "nav_menu") return l.menu.center();
+    if (name == "nav_fps" && l.fps.size().x > 0) return l.fps.center();
     if (name == "nav_follow") return l.follow.center();
     if (name == "nav_pause") return l.pause.center();
     if (name == "nav_chart") return l.chart.center() + l.chart.size() * .25f;
@@ -331,6 +333,10 @@ void Controls::draw(Context& c, double clock) const {
         canvas.line(p, p + V(16, 0) * u, mint, 2 * u);
     }
     label(l.menu.center() + V(14, 0) * u, 17, paper, "CRUISER");
+    if (l.fps.size().x > 0) {
+        canvas.rect(l.fps, panel, 8 * u);
+        label(l.fps.center(), 14, mint, std::format("{:.0f} FPS", c.app.stats().fps));
+    }
     box(l.pause);
     const V time = l.pause.center() + V(13, 0) * u;
     if (paused) {
