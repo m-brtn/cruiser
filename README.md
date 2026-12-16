@@ -20,6 +20,14 @@ Press **Esc** for **Graphics**, **Time of day** and **Weather**. Both modes use 
 preferences. Each scene keeps its own time and weather. **H** shows the advanced panels for wind,
 swell, water colour and sun direction. Press **H** again to return to the chart controls.
 
+With Quench's `WaterCurrent` API, **Esc → Current** sets speed (0–3 m/s), direction of flow
+(0° north, 90° east) and turbulence independently of the wind. The default is 0.5 m/s north
+with 25% turbulence. **Wake foam & waves** carries the existing wake and **Propeller wash**
+carries the froth and submerged jets. Each switch controls drift only. Set speed to zero to
+stop all current. **Boat drift** is optional in Free cruise and always off in Strategy.
+Each mode keeps its settings for the session. Older engine pins omit the current controls.
+Run `ctest --preset release -R water_current --output-on-failure` to check both modes.
+
 | Input | Action |
 | --- | --- |
 | Right-click on water or tap the touchscreen | Set the destination |

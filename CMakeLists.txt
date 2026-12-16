@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.28)
 if(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0 CACHE STRING "Minimum macOS version" FORCE)
 endif()
-project(Cruiser VERSION 0.24.8 LANGUAGES C CXX)
+project(Cruiser VERSION 0.24.9 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 75e6e44fbf6ec53ceab63eb77335cf4033f3e05e)
+    GIT_TAG 7885d40645538dba26ebddc7aa60b29b88f38e0d)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -117,6 +117,13 @@ if(NOT CMAKE_CROSSCOMPILING)
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy)
     set_tests_properties(strategy PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    file(STRINGS "${quench_SOURCE_DIR}/include/quench/water/Water.h" current_api REGEX "struct WaterCurrent")
+    if(current_api)
+        add_test(NAME water_current COMMAND cruiser --strategy --window 960x540 --offscreen --no-settings
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_current.txt
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_current)
+        set_tests_properties(water_current PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    endif()
     add_executable(fastback_tests tests/FastbackTests.cpp src/sections/Fastback.cpp)
     target_include_directories(fastback_tests PRIVATE src/sections)
     target_link_libraries(fastback_tests PRIVATE quench_physics quench_glm)

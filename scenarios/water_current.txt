@@ -1,0 +1,104 @@
+# Visual flow leaves the strategy hull anchored, even at maximum speed.
+set sea calm
+set current_speed 3
+set current_to 90
+set current_turbulence 0
+expect current_wakes == 1
+expect current_wash == 1
+expect current_boat == 0
+wait 0.3
+mark nav_x
+mark nav_z
+wait 1
+expect d_nav_x < 0.01
+expect d_nav_x > -0.01
+expect d_nav_z < 0.01
+expect d_nav_z > -0.01
+tap Escape
+wait 0.05
+tap Down
+tap Down
+tap Down
+tap Down
+tap Return
+tap Left
+expect current_speed > 2.89
+expect current_speed < 2.91
+tap Down
+tap Right
+expect current_to == 105
+tap Down
+tap Right
+expect current_turbulence > 0.04
+tap Down
+tap Left
+expect current_wakes == 0
+expect current_wash == 1
+tap Right
+tap Down
+tap Left
+expect current_wakes == 1
+expect current_wash == 0
+tap Down
+tap Right
+expect current_boat == 0
+capture strategy-current.png
+tap Escape
+tap Escape
+wait 0.1
+click 86% 32% right
+wait 3
+expect nav_speed > 3
+expect water_wake_map == 1
+capture cross-current.png
+tap Space
+mark clock
+wait 0.3
+expect d_clock == 0
+tap Space
+tap Escape
+click @nav_cruise
+wait 0.15
+expect helm == 1
+expect current_speed == 0.5
+expect current_wash == 1
+expect current_boat == 0
+# Enable hull response in free cruise only.
+set sea calm
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set current_to 90
+set current_speed 1.5
+set current_wakes 0
+set current_wash 0
+wait 0.3
+mark boat_x
+wait 0.5
+expect d_boat_x < 0.02
+expect d_boat_x > -0.02
+tap Escape
+tap Down
+tap Down
+tap Down
+tap Down
+tap Return
+tap Up
+tap Right
+expect current_boat == 1
+capture cruise-current.png
+tap Escape
+tap Escape
+wait 1.5
+expect d_boat_x > 1
+expect current_wakes == 0
+expect current_wash == 0
+tap Escape
+tap Up
+tap Return
+wait 0.1
+expect current_boat == 0
+expect current_speed > 2.89
+expect current_speed < 2.91
+expect current_wash == 0
+quit

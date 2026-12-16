@@ -1991,7 +1991,7 @@ public:
                         m_car      ? m_car->read().speed
                         : flying() ? m_plane.speed
                                    : m_boatSpeed,
-                        timeOfDay(), kSkies[std::size_t(m_sky)].name, rayActive, waterRaysActive(m_stats));
+                        timeOfDay(), kSkies[std::size_t(m_sky)].name, rayActive, waterRaysActive(m_stats), m_current);
             return;
         }
         if (m_strategy) {
@@ -2139,7 +2139,9 @@ public:
                 camera = m_pauseView;
                 int minute = timeOfDay(), sky = m_sky;
                 const bool distanceBefore = m_menu->distanceEnabled();
-                const auto action = m_menu->input(c.app, settings, back, minute, sky, int(kSkies.size()));
+                const auto previousCurrent = m_current;
+                const auto action = m_menu->input(c.app, settings, back, minute, sky, int(kSkies.size()), m_current);
+                if (previousCurrent != m_current) updateCurrent();
                 const bool changed = minute != timeOfDay() || sky != m_sky;
                 if (minute != timeOfDay()) setTimeOfDay(minute);
                 if (sky != m_sky) setSky(sky);
@@ -2427,6 +2429,19 @@ public:
             applySea();
         }
         ImGui::Checkbox("Hold the waves", &m_freeze);
+        if constexpr (CurrentSettings::supported) {
+            ImGui::SeparatorText("Current");
+            bool changed = ImGui::SliderFloat("Speed##current", &m_current.speed, 0.f, 3.f, "%.2f m/s",
+                                              ImGuiSliderFlags_AlwaysClamp);
+            changed |= ImGui::SliderFloat("Flow towards", &m_current.bearing, 0.f, 360.f, "%.0f deg",
+                                          ImGuiSliderFlags_AlwaysClamp);
+            changed |=
+                ImGui::SliderFloat("Turbulence", &m_current.turbulence, 0.f, 1.f, "%.2f", ImGuiSliderFlags_AlwaysClamp);
+            changed |= ImGui::Checkbox("Wake foam & waves", &m_current.wake);
+            changed |= ImGui::Checkbox("Propeller wash", &m_current.wash);
+            if (!m_strategy) changed |= ImGui::Checkbox("Boat drift", &m_current.boat);
+            if (changed) updateCurrent();
+        }
         ImGui::Separator();
         int quality = int(settings.water);
         if (ImGui::Combo("Quality", &quality, "Off\0Low\0Medium\0High\0")) settings.water = Water(quality);
@@ -2495,8 +2510,8 @@ public:
 
     std::optional<glm::vec2> point(const Context& c, std::string_view name) const override {
         if (!m_strategy) return std::nullopt;
-        if (name == "nav_restart") return m_menu->rowCenter(c.app, 5);
-        if (name == "nav_cruise") return m_menu->rowCenter(c.app, 6);
+        if (name == "nav_restart") return m_menu->rowCenter(c.app, CruiserMenu::restartRow);
+        if (name == "nav_cruise") return m_menu->rowCenter(c.app, CruiserMenu::switchRow);
         return m_strategy->point(c, name);
     }
 
@@ -2515,6 +2530,12 @@ public:
         if (name == "wave_height") return double(m_stats.waterHeight);
         if (name == "significant_height") return double(m_waves.significantHeight());
         if (name == "peak_period") return double(m_waves.peakPeriod());
+        if (name == "current_speed") return m_current.speed;
+        if (name == "current_to") return m_current.bearing;
+        if (name == "current_turbulence") return m_current.turbulence;
+        if (name == "current_wakes") return m_current.wake;
+        if (name == "current_wash") return m_current.wash;
+        if (name == "current_boat") return !m_strategy && m_current.boat;
         if (name == "wind") return double(m_wind);
         if (name == "wind_error") {
             const auto v = m_weather.meanWindAt({0, 10, 0});
@@ -2812,6 +2833,22 @@ public:
             setLamps(*flag);
         } else if (name == "wakes" && flag) {
             settings.waterWakes = *flag;
+        } else if (CurrentSettings::supported && name.starts_with("current_")) {
+            if (name == "current_speed" && number && *number >= 0 && *number <= 3)
+                m_current.speed = *number;
+            else if (name == "current_to" && number && *number >= 0 && *number <= 360)
+                m_current.bearing = *number;
+            else if (name == "current_turbulence" && number && *number >= 0 && *number <= 1)
+                m_current.turbulence = *number;
+            else if (name == "current_wakes" && flag)
+                m_current.wake = *flag;
+            else if (name == "current_wash" && flag)
+                m_current.wash = *flag;
+            else if (name == "current_boat" && flag && !m_strategy)
+                m_current.boat = *flag;
+            else
+                return false;
+            updateCurrent();
         } else if (number && setSeaValue(name, *number)) {
             m_sea = -1;
             applySea();
@@ -5193,6 +5230,26 @@ private:
         for (auto& a : m_fleet) a.ride = {};
     }
 
+    template <class Desc>
+    void configureCurrent(Desc& desc) {
+        if constexpr (hasWaterCurrent<Desc>) {
+            auto& flow = desc.current;
+            flow.velocity = -blowingFrom(m_current.bearing) * m_current.speed;
+            flow.turbulence = m_current.turbulence;
+            flow.affectsWakes = m_current.wake;
+            flow.affectsParticles = m_current.wash;
+            // Strategy orders and station keeping are always in world coordinates.
+            flow.affectsBodies = !m_strategy && m_current.boat;
+            m_bodyCurrent = flow.bodyVelocity();
+            m_washCurrent = flow.particleVelocity();
+        }
+    }
+
+    void updateCurrent() {
+        configureCurrent(m_desc);
+        if (m_scene) m_scene->setWater(m_desc);
+    }
+
     void applySea() {
         water::WaterDesc desc;
         desc.sea.windSpeed = m_wind;
@@ -5207,6 +5264,7 @@ private:
         applyWaterColour(desc);
         desc.look.foam = m_foam;
         desc.look.whitecaps = m_caps;
+        configureCurrent(desc);
         const bool waves = !m_made || !(desc.sea == m_desc.sea);
         m_desc = desc;
         if (m_scene) m_scene->setWater(desc);
@@ -5936,6 +5994,7 @@ private:
         for (auto& p : jet.parcels) {
             if (p.strength <= 0) continue;
             p.age += dt;
+            p.origin += m_washCurrent * dt;
             if (p.age >= lifetime) {
                 m_scene->setVisible(p.id, false);
                 p.strength = 0;
@@ -5950,7 +6009,7 @@ private:
                 auto& p = jet.parcels[jet.next];
                 jet.next = (jet.next + 1) % jet.parcels.size();
                 p.age = dt - jet.time;
-                p.origin = glm::mix(jet.lastHub, hub, jet.time / dt) + axis * (0.155f * size);
+                p.origin = glm::mix(jet.lastHub, hub, jet.time / dt) + axis * (0.155f * size) + m_washCurrent * p.age;
                 p.axis = axis;
                 p.deflection = isYacht() && m_throttle > 0 ? 0.32f * m_rudder : 0.f;
                 p.strength = drive;
@@ -6110,7 +6169,7 @@ private:
                     axis * (drive * rng.uniform(3.4f, 6.7f)) + spoke(phase + sign * 1.57f) * (0.73f * drive * spin);
                 if (submerged) {
                     flow *= size;
-                    m_scene->emitParticles(m_bubbles, std::span(points).first(batch), flow);
+                    m_scene->emitParticles(m_bubbles, std::span(points).first(batch), flow + m_washCurrent);
                 } else {
                     if (isYacht() && sign > 0.f) {
                         flow += glm::vec3(hull[0]) * (0.32f * m_rudder * glm::length(flow));
@@ -6118,7 +6177,7 @@ private:
                     }
                     if (sign < 0.f) flow *= 0.42f;
                     flow.y = drive * rng.uniform(0.48f, 1.38f);
-                    m_scene->emitParticles(m_froth, std::span(points).first(batch), flow);
+                    m_scene->emitParticles(m_froth, std::span(points).first(batch), flow + m_washCurrent);
                 }
             }
         }
@@ -6213,6 +6272,7 @@ private:
         JPH::BodyInterface& bodies = m_world->bodies();
         glm::vec3 rate{};
         Buoyancy::Water support{};
+        support.velocity = m_bodyCurrent;
         if (isYacht() && m_owed >= kTick) {
             // The wave field advances once per frame. Sample it once, even
             // when Jolt takes several substeps to catch up.
@@ -6235,7 +6295,8 @@ private:
             const glm::vec2 xz(p.x, p.z);
             const auto bow = m_from.rotation * JPH::Vec3(0, 0, -1);
             const auto f = JPH::Vec3(bow.GetX(), 0, bow.GetZ()).NormalizedOr(JPH::Vec3(0, 0, -1));
-            const auto plane = planingWater(xz, {f.GetX(), f.GetZ()}, m_boatSpeed);
+            auto plane = planingWater(xz, {f.GetX(), f.GetZ()}, m_boatSpeed);
+            plane.velocity = m_bodyCurrent;
             if (!m_cruiser) {
                 // Track the long rise and fall without differentiating individual wave samples.
                 const float previous = m_launchLevel.value_or(plane.height);
@@ -6266,7 +6327,9 @@ private:
         const JPH::Vec3 ahead = JPH::Vec3(bow.GetX(), 0.0f, bow.GetZ()).NormalizedOr(JPH::Vec3(0.0f, 0.0f, -1.0f));
         const JPH::Vec3 starboard(-ahead.GetZ(), 0.0f, ahead.GetX());
         const JPH::Vec3 v = bodies.GetLinearVelocity(m_hull);
-        const float along = v.Dot(ahead), across = v.Dot(starboard);
+        // Lift, keel drag and steering respond to water speed. Seabed contact still uses ground speed.
+        const auto relative = v - JPH::Vec3(m_bodyCurrent.x, 0, m_bodyCurrent.z);
+        const float along = relative.Dot(ahead), across = relative.Dot(starboard);
         if (m_strategy) {
             const strategy::Pose pose{
                 {float(at.GetX()), float(at.GetZ())}, std::atan2(ahead.GetX(), -ahead.GetZ()), along};
@@ -6367,7 +6430,8 @@ private:
         for (auto id : m_boat.fittings)
             if (id) m_scene->setTransform(id, m_boat.transform);
         const JPH::Vec3 v = bodies.GetLinearVelocity(m_hull);
-        m_boatSpeed = v.GetX() * -std::sin(m_boat.yaw) + v.GetZ() * -std::cos(m_boat.yaw);
+        m_boatSpeed =
+            (v.GetX() - m_bodyCurrent.x) * -std::sin(m_boat.yaw) + (v.GetZ() - m_bodyCurrent.z) * -std::cos(m_boat.yaw);
     }
 
     void setView(View view) {
@@ -6881,6 +6945,8 @@ private:
     float m_alignment = 0.25f;
     float m_grade = 0.5f;
     float m_murk = 1.0f;
+    CurrentSettings m_current;
+    glm::vec3 m_bodyCurrent{0}, m_washCurrent{0};
     float m_foam = 1.0f;
     float m_caps = 1.0f;
     float m_fetch = 150000.0f;
