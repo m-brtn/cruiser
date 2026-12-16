@@ -22,6 +22,7 @@
 #include "Cruiser.h"
 #include "CruiserMenu.h"
 #include "Demo.h"
+#include "FastbackModel.h"
 #include "Flamingo.h"
 #include "HarbourBoat.h"
 #include "Hardwood.h"
@@ -1825,8 +1826,8 @@ public:
     // Positions in safe window points. Both thumbs can be held at the
     // same time without their changing separation zooming the camera.
     bool flying() const { return m_helm && m_cruiseIndex == 7; }
-    bool usesArrowKeys() const override { return flying(); }
-    bool freeCamera() const override { return !flying() || !m_cockpit; }
+    bool usesArrowKeys() const override { return flying() || m_car; }
+    bool freeCamera() const override { return (!flying() || !m_cockpit) && !m_hood; }
     enum Pad { Left, Right, Ahead, Reverse, Chase, Pause, NoseUp, NoseDown, Flaps, ViewPad, Count };
     struct HelmPads {
         std::array<glm::vec2, Count> centres;
@@ -1859,8 +1860,11 @@ public:
         if (!m_helm) return;
         const bool rayActive = c.renderer.effects().sunShadows == render::SunShadows::RayTraced;
         if (m_menu.open) {
-            m_menu.draw(c.app, m_cruiseIndex, flying() ? m_plane.speed : m_boatSpeed, timeOfDay(),
-                        kSkies[std::size_t(m_sky)].name, rayActive, waterRaysActive(m_stats));
+            m_menu.draw(c.app, m_cruiseIndex,
+                        m_car      ? m_car->read().speed
+                        : flying() ? m_plane.speed
+                                   : m_boatSpeed,
+                        timeOfDay(), kSkies[std::size_t(m_sky)].name, rayActive, waterRaysActive(m_stats));
             return;
         }
         const HelmPads pads(c.app.safeArea(), flying());
@@ -1879,6 +1883,10 @@ public:
             draw->AddText({x, y}, IM_COL32(242, 250, 255, 235), label.c_str());
         }
 
+        if (m_car) {
+            const auto area = c.app.safeArea();
+            driveDisplay(*draw, area, c.app.mobile());
+        }
         if (flying()) {
             const auto area = c.app.safeArea();
             const auto mobile = c.app.mobile();
@@ -2036,24 +2044,31 @@ public:
                 return;
             }
             if (active && input.keyPressed(SDL_SCANCODE_T)) m_menu.toggleRayShadows(c.app, settings);
-            // Use physical flight keys regardless of keyboard layout or stale ImGui navigation focus.
-            const auto flightKey = [&](int code) {
-                return flying() && active && !ImGui::GetIO().WantTextInput && input.keyPressed(code);
+            // Use physical driving and flight keys regardless of keyboard layout or stale ImGui navigation focus.
+            const auto routeKey = [&](int code) {
+                return (flying() || m_car) && active && !ImGui::GetIO().WantTextInput && input.keyPressed(code);
             };
-            if (active && (input.pressed(m_nextCruise) || flightKey(SDL_SCANCODE_F)))
+            if (active && (input.pressed(m_nextCruise) || routeKey(SDL_SCANCODE_F)))
                 takeHelm((m_cruiseIndex + 1) % CruiserMenu::routeCount);
-            else if (active && (input.pressed(m_relaunch) || flightKey(SDL_SCANCODE_R)))
+            else if (active && (input.pressed(m_relaunch) || routeKey(SDL_SCANCODE_R)))
                 takeHelm(m_cruiseIndex);
-            if (active && (input.pressed(m_chase) || flightKey(SDL_SCANCODE_C) || m_pressedPads[Chase])) {
-                if (flying())
+            if (active && (input.pressed(m_chase) || routeKey(SDL_SCANCODE_C) || m_pressedPads[Chase])) {
+                if (m_car)
+                    driveView(false);
+                else if (flying())
                     planeView(false);
                 else
                     chaseView();
             }
-            if (flying()) {
-                const auto held = [&](int code) {
-                    return active && !ImGui::GetIO().WantTextInput && input.keyDown(code);
-                };
+            const auto held = [&](int code) { return active && !ImGui::GetIO().WantTextInput && input.keyDown(code); };
+            if (m_car) {
+                if (routeKey(SDL_SCANCODE_V)) driveView(!m_hood);
+                m_driveInput = {float(held(SDL_SCANCODE_W) || held(SDL_SCANCODE_UP) || m_pressedPads[Ahead]) -
+                                    float(held(SDL_SCANCODE_S) || held(SDL_SCANCODE_DOWN) || m_pressedPads[Reverse]),
+                                float(held(SDL_SCANCODE_D) || held(SDL_SCANCODE_RIGHT) || m_pressedPads[Right]) -
+                                    float(held(SDL_SCANCODE_A) || held(SDL_SCANCODE_LEFT) || m_pressedPads[Left]),
+                                held(SDL_SCANCODE_SPACE) || (m_pressedPads[Ahead] && m_pressedPads[Reverse])};
+            } else if (flying()) {
                 m_plane.input = {float(held(SDL_SCANCODE_W) || m_pressedPads[Ahead]) -
                                      float(held(SDL_SCANCODE_S) || m_pressedPads[Reverse]),
                                  float(held(SDL_SCANCODE_D) || held(SDL_SCANCODE_RIGHT) || m_pressedPads[Right]) -
@@ -2061,11 +2076,11 @@ public:
                                  float(held(SDL_SCANCODE_DOWN) || m_pressedPads[NoseUp]) -
                                      float(held(SDL_SCANCODE_UP) || m_pressedPads[NoseDown]),
                                  float(held(SDL_SCANCODE_E)) - float(held(SDL_SCANCODE_Q))};
-                if (flightKey(SDL_SCANCODE_SPACE) && !m_plane.grounded)
+                if (routeKey(SDL_SCANCODE_SPACE) && !m_plane.grounded)
                     m_plane.throttle = m_plane.throttle >= .99f ? 0.f : 1.f;
-                if (flightKey(SDL_SCANCODE_V) || m_pressedPads[ViewPad]) planeView(!m_cockpit);
-                if (flightKey(SDL_SCANCODE_X)) m_plane.flapStep = std::min(3, m_plane.flapStep + 1);
-                if (flightKey(SDL_SCANCODE_Z)) m_plane.flapStep = std::max(0, m_plane.flapStep - 1);
+                if (routeKey(SDL_SCANCODE_V) || m_pressedPads[ViewPad]) planeView(!m_cockpit);
+                if (routeKey(SDL_SCANCODE_X)) m_plane.flapStep = std::min(3, m_plane.flapStep + 1);
+                if (routeKey(SDL_SCANCODE_Z)) m_plane.flapStep = std::max(0, m_plane.flapStep - 1);
                 if (m_pressedPads[Flaps]) m_plane.flapStep = (m_plane.flapStep + 1) % 4;
             } else {
                 const float thrust = m_pressedPads[Ahead] || m_pressedPads[Reverse]
@@ -2094,7 +2109,9 @@ public:
         floatThings();
         updateBeacon();
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
-        if (flying())
+        if (m_car)
+            updateDrive(m_freeze ? 0.f : float(frameDt));
+        else if (flying())
             updateFlight(m_freeze ? 0.f : float(std::min(frameDt, 0.1)));
         else if (m_follow && m_helm)
             followCruiser(float(std::min(frameDt, 0.1)), heading);
@@ -2410,6 +2427,20 @@ public:
         if (name == "inlet_depth") return -strandHeight({122, -109});
         if (name == "shore_lamps") return double(m_sconceCount + m_jettyLights);
         if (name == "cruise_shadow_distance") return settings.shadowDistance;
+        if (name == "driving") return double(bool(m_car));
+        if (m_car) {
+            auto& car = m_car->read();
+            if (name == "car_speed") return car.forward;
+            if (name == "car_ready") return double(m_fastback.ready(*m_scans));
+            if (name == "car_gear") return car.gear;
+            if (name == "car_rpm") return car.rpm;
+            if (name == "car_steer") return car.steer;
+            if (name == "car_wheels") return car.contacts;
+            if (name == "car_x") return car.pose[3].x;
+            if (name == "car_z") return car.pose[3].z;
+            if (name == "car_brake") return double(car.braking);
+            if (name == "car_hood") return double(m_hood);
+        }
         if (name == "flying") return double(flying());
         if (name == "plane_ready") return double(m_planeReady);
         if (name == "plane_speed") return m_plane.speed;
@@ -2559,6 +2590,8 @@ public:
                 selectBoat(Vessel::Bowrider);
             else
                 return false;
+        } else if (name == "cruise" && value == "fastback") {
+            takeHelm(CruiserMenu::fastback);
         } else if (name == "cruise" && value == "cay172") {
             takeHelm(7);
         } else if (name == "cruise" && value == "yacht") {
@@ -2726,6 +2759,8 @@ public:
         m_lamps.clear();
         m_bed.clear();
         m_buoyancy.clear();
+        leaveDrive();
+        m_road = {};
         m_world.reset();
         m_palmWind.clear();
         m_groves.clear();
@@ -3543,6 +3578,7 @@ private:
         }
         scene.setOccluders(walls);
 #endif
+        collectStreets(town);
         m_homes = town.homes;
         m_blocks = town.buildings;
         m_turnarounds = town.courts;
@@ -4447,6 +4483,122 @@ private:
         }
     }
 
+    void collectStreets(const island::Waterfront& town) {
+        using namespace glm;
+        const float h = island::grade;
+        auto& blocks = m_road.blocks;
+        // A flat road bed through the gridded quarter, then short stretches
+        // following the same island axis as the three avenues.
+        blocks.push_back({{0, h + .039f - .5f, 2}, {99, .5f, 93}});
+        for (int z = 95; z < 1115; z += 20)
+            blocks.push_back({{island::axisAt(z + 10.f), h + .053f - .5f, z + 10.f}, {100, .5f, 10.01f}});
+        // Planning clearances also include porches, foliage and empty space under
+        // wires. Use only visible masonry, posts and raised sidewalk surfaces.
+        for (const auto* mesh : {&town.walls, &town.plaster, &town.siding, &town.paving, &town.poles, &town.facades}) {
+            for (std::size_t i = 0; i < mesh->indices.size(); i += 3) {
+                const auto& v = mesh->vertices[mesh->indices[i]];
+                vec3 a = v.position, b = mesh->vertices[mesh->indices[i + 1]].position,
+                     c = mesh->vertices[mesh->indices[i + 2]].position;
+                const float lo = std::min({a.y, b.y, c.y}), hi = std::max({a.y, b.y, c.y});
+                if (lo > h + 1.46f || hi < h + .06f) continue;
+                vec3 n = cross(b - a, c - a);
+                if (mesh == &town.walls && v.color.a == float(island::Waterfront::Finish::Sidewalk) / 8.f &&
+                    hi < h + .23f) {
+                    if (std::abs(n.y) < 1e-5f) continue;
+                    if (n.y < 0) std::swap(b, c);
+                } else {
+                    if (hi < h + .25f || hi - lo < .15f || dot(n, n) < .0144f || n.y * n.y > .12f * dot(n, n)) continue;
+                    if (dot(n, v.normal) < 0) std::swap(b, c);
+                }
+                m_road.surfaces.push_back({a, b, c});
+            }
+        }
+    }
+    void startDrive() {
+        m_driveInput = {};
+        m_car = std::make_unique<Fastback>(m_jobs, m_road, glm::vec3(9.92f, island::grade + .039f, -65.f));
+        m_fastback.load(*m_scans);
+        m_follow = false;
+    }
+    void leaveDrive() {
+        if (!m_car) return;
+        m_fastback.unload(*m_scans);
+        m_car.reset();
+        m_hood = false;
+        camera.up = {0, 1, 0};
+    }
+    void driveView(bool hood) {
+        m_hood = hood;
+        camera.up = {0, 1, 0};
+        camera.fovY = glm::radians(hood ? 70.f : 54.f);
+        camera.distance = hood ? 2.f : 7.3f;
+        camera.pitch = glm::radians(11.f);
+        auto forward = m_car->read().pose[2];
+        camera.yaw = std::atan2(-forward.x, -forward.z);
+        m_freeLook = 0;
+        m_lastView = camera;
+        cameraCut = true;
+        updateDrive(0);
+    }
+    void updateDrive(float dt) {
+        m_car->update(dt, m_driveInput);
+        if (m_car->read().pose[3].y < -.5f) {
+            startDrive();
+            driveView(false);
+            return;
+        }
+        const auto& car = m_car->read();
+        m_fastback.place(*m_scans, car, cameraCut);
+        if (m_hood) {
+            auto eye = glm::vec3(car.pose * glm::vec4(.27f, 1.22f, 1.01f, 1));
+            auto look = glm::normalize(glm::mat3(car.pose) * glm::vec3(0, -.075f, 1));
+            camera.yaw = std::atan2(-look.x, -look.z);
+            camera.pitch = -std::asin(look.y);
+            camera.up = glm::vec3(car.pose[1]);
+            camera.target = eye + look * camera.distance;
+        } else {
+            if (camera.yaw != m_lastView.yaw || camera.pitch != m_lastView.pitch)
+                m_freeLook = 1.6f;
+            else if (car.speed > .6f)
+                m_freeLook = std::max(0.f, m_freeLook - dt);
+            if (m_freeLook <= 0) {
+                const auto f = car.pose[2];
+                const float yaw = std::atan2(-f.x, -f.z);
+                camera.yaw += std::remainder(yaw - camera.yaw, glm::radians(360.f)) * (1 - std::exp(-6.f * dt));
+                camera.pitch = glm::mix(camera.pitch, glm::radians(11.f), 1 - std::exp(-3.f * dt));
+            }
+            camera.clearancePitch = 0;
+            camera.target = glm::vec3(car.pose[3]) + glm::vec3(0, 1.0f, 0);
+        }
+        m_lastView = camera;
+    }
+    void driveDisplay(ImDrawList& draw, app::WindowRect area, bool mobile) const {
+        auto& car = m_car->read();
+        const float s = std::clamp((area.width - (mobile ? 330.f : 20.f)) / 306.f, .56f, 1.22f);
+        const auto at = [&](float x, float y) {
+            return ImVec2(area.x + area.width * .5f + x * s, area.y + area.height - 12 + y * s);
+        };
+        constexpr auto mint = IM_COL32(136, 247, 216, 255), white = IM_COL32(241, 251, 255, 255),
+                       dim = IM_COL32(169, 197, 208, 255), hot = IM_COL32(255, 111, 85, 255);
+        auto text = [&](float x, float y, int size, ImU32 color, const std::string& str) {
+            draw.AddText(ImGui::GetFont(), size * s, at(x, y), color, str.c_str());
+        };
+        bool help = !mobile && car.speed < .5f;
+        draw.AddRectFilled(at(-153, help ? -104 : -65), at(153, 0), IM_COL32(5, 21, 32, 220), 12 * s);
+        if (help) {
+            text(-137, -97, 12, white, "W Gas    S Brake / Reverse    A/D Steer");
+            text(-137, -81, 12, mint, "Space Handbrake   V Hood   C Chase   R Reset");
+        }
+        for (int j = 0; j < 32; j++) {
+            auto color = car.rpm > (j + .5f) * 236 ? (j < 28 ? mint : hot) : IM_COL32(57, 78, 87, 255);
+            draw.AddRectFilled(at(-136 + j * 8.5f, -55), at(-129 + j * 8.5f, -50), color, 1);
+        }
+        text(-137, -42, 33, white, std::format("{:03}", int(std::round(car.speed * 3.6f))));
+        text(-66, -30, 13, dim, "KM/H");
+        text(-8, -40, 26, mint, car.gear < 0 ? "R" : car.gear == 0 ? "N" : std::to_string(car.gear));
+        text(45, -38, 17, car.braking ? hot : white, std::format("{:4} RPM", int(std::round(car.rpm / 10)) * 10));
+    }
+
     void startFlight() {
         m_plane = {};
         m_planeReady = false;
@@ -4587,6 +4739,7 @@ private:
     }
 
     void releaseHelm() {
+        leaveDrive();
         if (flying()) leaveFlight();
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
         m_menu.open = false;
@@ -4616,6 +4769,7 @@ private:
     void takeHelm(int cruise) {
         if (!m_helm && m_menu.startWithRayShadows()) settings.sunShadows = render::SunShadows::RayTraced;
         applyDistantScenery();
+        leaveDrive();
         if (flying()) leaveFlight();
         m_cruiseIndex = cruise;
         if (cruise == 3)
@@ -4627,7 +4781,10 @@ private:
                       cruise == 6   ? Vessel::Yacht
                       : cruise == 5 ? Vessel::Bowrider
                                     : Vessel::Cruiser);
-        if (cruise == 7) {
+        if (cruise == CruiserMenu::fastback) {
+            setSail(false);
+            startDrive();
+        } else if (cruise == 7) {
             setSail(false);
             startFlight();
         }
@@ -4635,7 +4792,15 @@ private:
         settings.shadowDistance = m_menu.shadowRange(m_cruiseShadowDistance);
         m_helm = true;
         m_throttle = m_rudder = 0.f;
-        if (flying())
+        if (m_car) {
+            driveView(false);
+            // Show the flank while parked. Ease into chase as the car pulls away.
+            camera.pitch = glm::radians(7.f);
+            camera.yaw = glm::radians(146.f);
+            camera.distance = 6.4f;
+            m_freeLook = .35f;
+            m_lastView = camera;
+        } else if (flying())
             planeView(false);
         else
             chaseView();
@@ -6147,6 +6312,11 @@ private:
     std::optional<Scene> m_scene;
     std::unique_ptr<assets::AssetManager> m_manager;
     std::optional<SceneAssets> m_scans;
+    Fastback::Road m_road;
+    FastbackModel m_fastback;
+    Fastback::Controls m_driveInput;
+    std::unique_ptr<Fastback> m_car;
+    bool m_hood = false;
     CayFlight m_plane;
     CayRig m_rig;
     ModelInstanceId m_aircraft{};

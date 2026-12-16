@@ -76,6 +76,10 @@ up Right
 tap F
 wait 0.15
 expect flying == 0
+expect driving == 1
 expect helm == 1
+tap F
+wait 0.1
+expect driving == 0
 expect sail == 1
 quit

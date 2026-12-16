@@ -56,7 +56,8 @@ class CruiserMenu {
     bool graphics = false;
     bool draggingMouse = false;
     std::optional<std::uint64_t> draggingFinger;
-    static constexpr const char* routes[]{"Day", "Dawn", "Storm", "Night", "Saltmarsh", "Bowrider", "Yacht", "Cay 172"};
+    static constexpr const char* routes[]{"Day",      "Dawn",  "Storm",   "Night",      "Saltmarsh",
+                                          "Bowrider", "Yacht", "Cay 172", "Fastback GT"};
     int focus = 0;
     int profile() const {
         for (int i = 0; i < 3; ++i)
@@ -89,6 +90,7 @@ class CruiserMenu {
     };
 
 public:
+    static constexpr int fastback = 8;
     static constexpr int routeCount = int(std::size(routes));
     bool open = false;
     float renderScale() const { return scales[quality[Scale]]; }
@@ -336,7 +338,10 @@ public:
         }
         if (!graphics) {
             label(26, 322, 11, muted, routes[cruise]);
-            label(324, 322, 11, muted, std::to_string(int(std::round(std::abs(speed) * 1.944f))) + " kn", 1);
+            label(324, 322, 11, muted,
+                  cruise == fastback ? std::format("{:.0f} km/h", speed * 3.6f)
+                                     : std::to_string(int(std::round(std::abs(speed) * 1.944f))) + " kn",
+                  1);
         }
     }
 };

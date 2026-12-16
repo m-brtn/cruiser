@@ -201,7 +201,8 @@ Result<void> DemoGame::init(App& app) {
                                                         : current().set(*m_context, "cruise", m_flags.cruise)))
             return Error{"Could not start the selected route"};
         m_showUi = false;
-        if (m_flags.cruise == "cay172" && !app.deterministic() && !app.mobile() && app.window())
+        if ((m_flags.cruise == "cay172" || m_flags.cruise == "fastback") && !app.deterministic() && !app.mobile() &&
+            app.window())
             SDL_RaiseWindow(app.window());
     }
     if (m_flags.rayShadows) {
@@ -1033,6 +1034,7 @@ constexpr const char* kHelp =
     "  --saltmarsh             start at the helm by the Saltmarsh house\n"
     "  --ray-shadows           request ray-traced sun shadows on supported devices\n"
     "  --bowrider              start on the small outboard boat\n"
+    "  --fastback              drive the Fastback GT in town\n"
     "  --cay172                start aboard the Cay 172 floatplane\n"
     "  --yacht                 start on the 40 m motor yacht\n"
     "  --helm                  drive the cruiser with WASD, C for chase view, R to reset, F to cycle cruises\n"
@@ -1077,7 +1079,7 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
         if (a == "--help") {
             std::fputs(kHelp, stdout);
         } else if (a == "--section" && name(i, flags.section)) {
-        } else if (a == "--saltmarsh" || a == "--bowrider" || a == "--yacht" || a == "--cay172") {
+        } else if (a == "--saltmarsh" || a == "--bowrider" || a == "--yacht" || a == "--cay172" || a == "--fastback") {
             flags.helm = true;
             flags.cruise = a.substr(2);
         } else if (a == "--ray-shadows") {

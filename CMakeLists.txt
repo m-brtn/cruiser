@@ -33,6 +33,7 @@ quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src
                   materials/wood_mr.jpg materials/wood_normal.jpg materials/bark_mr.jpg materials/bark_normal.jpg materials/pinna_normal.jpg
                   materials/foliage_normal.jpg
     MODELS saltmarsh/Saltmarsh.glb aircraft/Cay172Flight.glb
+           vehicles/GTBody.glb vehicles/GTWheel.glb vehicles/GTCaliper.glb vehicles/GTBrake.glb vehicles/GTReverse.glb
     FILES aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md)
 # The licences the About panel shows, copied into the demo's assets.
 quench_cook_assets(cruiser_licences SOURCE_DIR ${quench_SOURCE_DIR} FILES LICENSE THIRD_PARTY_LICENSES)
@@ -55,7 +56,7 @@ quench_add_game(cruiser
     ORIENTATIONS all
     COOKED_ASSETS cruiser_leaves cruiser_licences
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Demo.cpp src/GraphicsPanel.cpp
-            src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/WaterSection.cpp)
+            src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp src/sections/FastbackModel.cpp src/sections/WaterSection.cpp)
 target_link_libraries(cruiser PRIVATE quench_render quench_physics quench_ui)
 target_include_directories(cruiser PRIVATE src ${demo_build_info_dir})
 target_compile_definitions(cruiser PRIVATE QUENCH_DEMO_CONFIG="$<CONFIG>")
@@ -105,6 +106,10 @@ quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
 
 if(NOT CMAKE_CROSSCOMPILING)
     enable_testing()
+    add_executable(fastback_tests tests/FastbackTests.cpp src/sections/Fastback.cpp)
+    target_include_directories(fastback_tests PRIVATE src/sections)
+    target_link_libraries(fastback_tests PRIVATE quench_physics quench_glm)
+    add_test(NAME fastback_physics COMMAND fastback_tests)
     add_executable(cay_flight_tests tests/CayFlightTests.cpp)
     target_include_directories(cay_flight_tests PRIVATE src/sections)
     target_link_libraries(cay_flight_tests PRIVATE quench_glm)
@@ -116,7 +121,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     endif()
     foreach(view water water_outboard water_drives water_trees water_distance ${house_tests} water_simulation_lod
                  water_render_scale water_shadow_range water_ray_toggle water_mirror_toggle water_flight water_aerobatics
-                 water_skim)
+                 water_skim water_fastback)
         add_test(NAME ${view} COMMAND cruiser --frame-size 960x540 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})

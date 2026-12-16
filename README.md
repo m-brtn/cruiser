@@ -48,13 +48,39 @@ Start with `--saltmarsh` and compare **Graphics → Shadow range** while paused.
 **Full** keeps the original distance for each cruise. **120 m max** limits the reach
 of dynamic sun shadows. Shorter ranges, mesh detail and shadow map resolution stay unchanged.
 
-After **Saltmarsh**, **Next cruise** selects **Bowrider**, then **Yacht**, **Cay 172** and **Day**.
+After **Saltmarsh**, **Next cruise** selects **Bowrider**, then **Yacht**, **Cay 172**, **Fastback GT** and **Day**.
 Start directly with `./build/release/cruiser --yacht` or `./build/release/cruiser --bowrider`.
 The 40 m yacht starts offshore near the bridge. The second yacht remains at anchor.
 
 Orbit below the surface while accelerating. The 6.4 m bowrider turns its outboard and the sport
 cruiser turns both stern drives. The yacht's two propellers stay on fixed shafts while the rudders
 turn behind them. All three use a single throttle. Release it to watch the wash disperse.
+
+### Drive the Fastback GT
+
+Select **Fastback GT** after **Cay 172** or launch `./build/release/cruiser --fastback`.
+
+| Control | Action |
+| --- | --- |
+| W / Up | Accelerate forward, or brake while reversing |
+| S / Down | Brake, then hold to back up |
+| A / D or Left / Right | Steer |
+| Space | Lock the rear wheels with the handbrake |
+| V / C | Toggle hood view / return to chase view |
+| R / F | Reset at the quay / return to Day |
+
+The two white lamps follow reverse gear. The six red blades and the centre
+strip brighten when braking. The instrument panel shows km/h, gear and RPM.
+On touch screens use the arrow pads. Press both pedals for the handbrake.
+
+The chassis uses Jolt suspension and steering, rear drive with a limited-slip
+differential and a six-speed automatic. Street collisions use raised sidewalk
+tops and selected visible wall and post triangles. Foliage and small decorative
+props are passable. The ground is a simplified town and avenue roadbed.
+
+See [vehicle assets](assets_src/vehicles/CREDITS.md) for the Blender source.
+Run `ctest --preset release -R 'fastback_physics|water_fastback' --output-on-failure`
+to check steering, load transfer, braking, real street travel and route changes.
 
 ### Fly the Cay 172
 

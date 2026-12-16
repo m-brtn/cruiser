@@ -1,0 +1,71 @@
+section water
+windows off
+set cruise fastback
+until car_ready == 1 4
+wait 0.3
+expect driving == 1
+expect sail == 0
+expect car_wheels == 4
+expect car_speed < 0.1
+capture start.png
+camera 138 5 5.85
+wait 0.15
+capture rear.png
+camera 42 4 5.8
+wait 0.15
+capture front.png
+tap V
+wait 0.15
+expect car_hood == 1
+capture hood.png
+tap C
+expect car_hood == 0
+down W
+wait 2.2
+expect car_speed > 9
+expect car_gear == 1
+expect car_rpm > 3000
+up W
+tap Escape
+mark car_z
+mark car_speed
+wait 0.15
+expect d_car_z == 0
+expect d_car_speed == 0
+tap Escape
+down Right
+wait 0.32
+expect car_steer > 0.4
+expect car_x < 9.85
+up Right
+down Space
+wait 0.18
+expect car_brake == 1
+capture handbrake.png
+up Space
+tap R
+wait 0.12
+expect car_speed < 0.1
+expect car_wheels == 4
+down Up
+wait 1.6
+up Up
+expect car_speed > 5
+down S
+wait 0.25
+expect car_brake == 1
+until car_speed < -1 3
+expect car_gear == -1
+wait 0.1
+capture reverse.png
+up S
+tap R
+down W
+until car_z > -17 5.2
+expect car_speed > 17
+up W
+tap F
+wait 0.1
+expect driving == 0
+expect sail == 1
+quit
