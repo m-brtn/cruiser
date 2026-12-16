@@ -99,6 +99,37 @@ void waterSteering(float dt) {
         check(std::abs(side * turn(5, -side, side) - pedal) < .01f, "opposite roll overrode pedal steering");
     }
 }
+void skim(float dt) {
+    for (int i = 0; i < 2; ++i) {
+        const float side = i == 0 ? 1.f : -1.f;
+        auto f = airborne(35, 0);
+        f.altitude = .43f;
+        f.bank = -side * glm::radians(22.f);
+        f.alignFloats();
+        tick(f, dt);
+        check(f.contacts[i].depth > 0 && f.contacts[1 - i].depth == 0, "wrong keel in the water");
+        check(!f.afloat && !f.grounded && side * f.rollRate > 0, "single float locked the bank");
+        check(f.contacts[2].depth == 0 && f.contacts[3].depth == 0, "dry tip registered as wet");
+
+        auto g = airborne(36, 0);
+        g.altitude = .7f;
+        g.bank = -side * glm::radians(36.f);
+        g.alignFloats();
+        tick(g, dt);
+        check(g.contacts[i + 2].depth > 0 && g.contacts[3 - i].depth == 0, "wrong wingtip in the water");
+        check(g.contacts[0].depth == 0 && g.contacts[1].depth == 0, "dry floats registered as wet");
+        check(!g.grounded && !g.afloat && g.speed > 30 && g.speed < 36 && side * g.rollRate > 0,
+              "wingtip skim lost momentum or righting force");
+    }
+    auto wave = airborne(31, 0);
+    wave.altitude = .3f;
+    const float centre = wave.pos.y;
+    wave.step(dt, 0, 0, 0, [centre](glm::vec2 p) { return p.y < centre ? .18f : 0.f; });
+    check(wave.contacts[0].depth > 0 && wave.contacts[1].depth == 0, "ignored local wave crest");
+    wave.altitude = -1.f;
+    tick(wave, dt);
+    check(wave.grounded && wave.speed == 0, "submerged fuselage should stop");
+}
 void landing(float dt, float power) {
     auto f = airborne(31, power);
     f.velocity.y = -1;
@@ -124,6 +155,7 @@ int main() {
         loop(dt);
         stall(dt);
         waterSteering(dt);
+        skim(dt);
         landing(dt, 0);
         landing(dt, .07f);
     }

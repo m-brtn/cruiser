@@ -65,9 +65,10 @@ inline void flightDisplay(const CayFlight& f, ImDrawList& draw, ImVec2 origin, f
         label(22, y + 5, 13, f.stall ? orange : white, f.stall ? "STALL" : std::format("{:+.1f} G", f.load));
     }
     if (!mobile && !cockpit && f.afloat && f.speed < 3.f) {
-        draw.AddRectFilled(point(-193, -87), point(193, -46), IM_COL32(5, 21, 32, 207), 9 * s);
-        label(-181, -81, 12, white, "Space Full/Idle   W/S Power   Arrows Pitch/Bank");
-        label(-181, -64, 12, mint, "A/D Bank   Q/E Yaw   Z/X Flaps   V View   R Reset");
+        draw.AddRectFilled(point(-193, -104), point(193, -46), IM_COL32(5, 21, 32, 207), 9 * s);
+        label(-181, -98, 12, white, "Space Full/Idle   W/S Power   Arrows Pitch/Bank");
+        label(-181, -81, 12, white, "A/D Bank          Q/E Rudder  Z/X Flaps");
+        label(-181, -64, 12, mint, "V Cockpit         C Chase     R Reset");
     }
 }
 

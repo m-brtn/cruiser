@@ -1,0 +1,31 @@
+section water
+windows off
+set cruise cay172
+until plane_ready == 1 15
+capture controls.png
+tap Space
+until plane_speed > 17 10
+expect plane_float_contacts == 2
+expect water_wakes == 2
+capture two.png
+until plane_speed > 34 15
+down Left
+until plane_float_contacts == 1 5
+wait 0.08
+expect plane_grounded == 0
+expect water_wakes == 1
+capture single.png
+until plane_wing_contacts == 1 2
+up Left
+down Right
+wait 0.08
+expect water_wakes > 0
+capture wing.png
+wait 0.61
+up Right
+expect plane_speed > 25
+expect plane_grounded == 0
+expect plane_wing_contacts == 0
+wait 0.4
+capture clear.png
+quit

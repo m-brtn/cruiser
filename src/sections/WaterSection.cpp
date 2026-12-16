@@ -2419,6 +2419,10 @@ public:
         if (name == "plane_heading") return m_plane.heading();
         if (name == "plane_pitch") return glm::degrees(m_plane.pitch);
         if (name == "plane_attack") return glm::degrees(m_plane.attack);
+        if (name == "plane_float_contacts")
+            return double((m_plane.contacts[0].depth > 0) + (m_plane.contacts[1].depth > 0));
+        if (name == "plane_wing_contacts")
+            return double((m_plane.contacts[2].depth > 0) + (m_plane.contacts[3].depth > 0));
         if (name == "plane_stall") return double(m_plane.stall);
         if (name == "plane_load") return m_plane.load;
         if (name == "plane_inverted") return double(glm::mat3_cast(m_plane.attitude)[1].y < 0);
@@ -4452,14 +4456,17 @@ private:
         applySea();
         m_aircraft = m_scans->addModel(m_scans->loadModel("aircraft/Cay172Flight.qmodel", 1.f),
                                        m_plane.pose(m_desc.level), false);
-        for (auto& id : m_floatWakes)
-            id =
-                m_scene->addWake({.halfLength = 2.58f, .halfWidth = .35f, .draft = .16f, .foam = .78f, .planing = 1.f});
+        for (int i = 0; i < 2; ++i) {
+            m_aircraftWakes[i] = m_scene->addWake(
+                {.halfLength = 1.65f, .halfWidth = .35f, .draft = .125f, .foam = .94f, .planing = .35f});
+            m_aircraftWakes[i + 2] =
+                m_scene->addWake({.halfLength = .65f, .halfWidth = .24f, .draft = .068f, .foam = .62f});
+        }
     }
     void leaveFlight() {
         if (m_aircraft) m_scans->removeModel(m_aircraft);
         m_aircraft = {};
-        for (auto& id : m_floatWakes) {
+        for (auto& id : m_aircraftWakes) {
             if (id) m_scene->removeWake(id);
             id = {};
         }
@@ -4492,22 +4499,32 @@ private:
         const auto at = [&](float x, float z) { return waterAt(f.pos + x * port + z * along); };
         const float bow = at(0, 1.35f), stern = at(0, -1.35f), left = at(1.08f, 0), right = at(-1.08f, 0);
         const float surface = .25f * (bow + stern + left + right);
-        if (m_planeReady) {
+        // A brief skim may start and finish between rendered frames. Submit the
+        // deepest contact per source this frame and let the wake map decay on its own.
+        auto hits = f.contacts;
+        if (m_planeReady && dt > 0) {
+            hits = {};
             const int steps = std::max(1, int(std::ceil(dt * 120.f)));
-            for (int i = 0; i < steps; ++i)
-                f.step(dt / steps, surface, std::atan((bow - stern) / 2.7f), std::atan((left - right) / 2.16f));
+            const float slope = std::atan((bow - stern) / 2.7f), crossSlope = std::atan((left - right) / 2.16f);
+            for (int i = 0; i < steps; ++i) {
+                f.step(dt / steps, surface, slope, crossSlope, [this](glm::vec2 p) { return waterAt(p); });
+                for (std::size_t j = 0; j < hits.size(); ++j)
+                    if (f.contacts[j].depth > hits[j].depth) hits[j] = f.contacts[j];
+            }
             const float floor = seaFloor(f.pos) - m_desc.level;
-            if (floor > -.03f && f.altitude < floor + .24f) { f.stop(floor + .24f); }
+            if (floor > -.03f && f.altitude < floor + .24f) f.stop(floor + .24f);
         }
         const glm::mat4 pose = f.pose(m_desc.level);
         if (m_planeReady && !model->skins().empty() && m_rig.animate(f, model->skins()[0])) {
             m_scans->setTransform(m_aircraft, pose, cameraCut);
             m_scans->setJointPalette(m_aircraft, 0, m_rig.palette, cameraCut);
         }
-        for (int i = 0; i < 2; ++i) {
-            const auto p = glm::vec3(pose * glm::vec4(i == 0 ? 1.08f : -1.08f, 0, 0, 1));
-            const float wet = f.afloat && !f.grounded ? 1.f - glm::smoothstep(6.f, 10.f, f.lift) : 0.f;
-            m_scene->setWake(m_floatWakes[i], {p.x, m_desc.level, p.z}, f.forward(), f.speed * wet);
+        const glm::vec2 motion(f.velocity.x, f.velocity.z);
+        const float waterSpeed = std::min(glm::length(motion), 32.f);
+        for (std::size_t i = 0; i < hits.size(); ++i) {
+            const auto& hit = hits[i];
+            const float wet = std::sqrt(glm::smoothstep(0.f, i < 2 ? .13f : .18f, hit.depth));
+            m_scene->setWake(m_aircraftWakes[i], {hit.point.x, m_desc.level, hit.point.y}, motion, waterSpeed * wet);
         }
         if (m_cockpit) {
             const auto eye = glm::vec3(pose * glm::vec4(.238f, 2.025f, .066f, 1));
@@ -6133,7 +6150,7 @@ private:
     CayFlight m_plane;
     CayRig m_rig;
     ModelInstanceId m_aircraft{};
-    std::array<WakeId, 2> m_floatWakes{};
+    std::array<WakeId, 4> m_aircraftWakes{};
     bool m_cockpit = false, m_planeReady = false;
     ModelInstanceId m_saltmarsh{};
     bool m_manualGraphics = false;

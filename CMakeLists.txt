@@ -115,7 +115,8 @@ if(NOT CMAKE_CROSSCOMPILING)
         list(APPEND house_tests water_house_lod)
     endif()
     foreach(view water water_outboard water_drives water_trees water_distance ${house_tests} water_simulation_lod
-                 water_render_scale water_shadow_range water_ray_toggle water_mirror_toggle water_flight water_aerobatics)
+                 water_render_scale water_shadow_range water_ray_toggle water_mirror_toggle water_flight water_aerobatics
+                 water_skim)
         add_test(NAME ${view} COMMAND cruiser --frame-size 960x540 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <glm/glm.hpp>
 #include <glm/gtc/matrix_transform.hpp>
@@ -25,6 +26,12 @@ struct CayFlight {
     float attack = 0, separation = 0, load = 0;
     int flapStep = 1;
     bool afloat = true, stall = false, grounded = false;
+    struct Contact {
+        glm::vec2 point{0};
+        float depth = 0;
+    };
+    // Port and starboard keels followed by port and starboard wingtips.
+    std::array<Contact, 4> contacts{};
 
     glm::vec2 forward() const { return {std::sin(yaw), std::cos(yaw)}; }
     float heading() const { return std::fmod(540.f - glm::degrees(yaw), 360.f); }
@@ -33,6 +40,7 @@ struct CayFlight {
         return glm::translate(body, {0, -cg, 0});
     }
     void stop(float height) {
+        contacts = {};
         grounded = true;
         afloat = stall = false;
         speed = climb = throttle = rpm = rollRate = pitchRate = yawRate = 0;
@@ -55,7 +63,76 @@ struct CayFlight {
                    glm::angleAxis(bank, glm::vec3(0, 0, 1));
     }
 
+    // The exported model's keel runs below the nominal waterline. Test the step,
+    // bow and stern against the local wave even when the aircraft is still flying.
+    template <class Height>
+    void waterContact(float dt, float surface, const Height& height) {
+        contacts = {};
+        if (altitude > surface + 6.f) return;
+        const auto body = glm::mat3_cast(attitude);
+        const auto probe = [&](Contact& hit, glm::vec3 local) {
+            const auto offset = body * (local - glm::vec3(0, cg, 0));
+            const glm::vec2 at = pos + glm::vec2(offset.x, offset.z);
+            const float depth = height(at) - (altitude + cg + offset.y);
+            if (depth > hit.depth) hit = {at, depth};
+        };
+        for (int i = 0; i < 2; ++i) {
+            const float side = i == 0 ? 1.f : -1.f;
+            probe(contacts[i], {side * 1.08f, -.21f, 0});
+            probe(contacts[i], {side * 1.08f, -.164f, 1.59f});
+            probe(contacts[i], {side * 1.08f, .123f, -1.91f});
+            if (!afloat) probe(contacts[i + 2], {side * 5.35f, 2.38f, 0});
+        }
+        if (afloat) return;
+        // Only a submerged cabin or nose ends the run. A grazing tip or a single
+        // float creates drag and a righting moment while the other side stays dry.
+        const float hull = std::min({-.59f * body[1].y, .94f * body[1].y, .28f * body[1].y + 2.55f * body[2].y});
+        if (altitude + cg + hull <= surface) {
+            stop(surface - cg - hull);
+            return;
+        }
+        if (contacts[0].depth > 0 && contacts[1].depth > 0 && altitude <= surface && climb < 0 && body[1].y > .85f &&
+            std::abs(pitch) < .46f) {
+            afloat = true;
+            stall = false;
+            altitude = surface;
+            climb = velocity.y = 0;
+            const auto dir = forward();
+            speed = std::max(0.f, glm::dot(glm::vec2(velocity.x, velocity.z), dir));
+            velocity = glm::vec3(dir.x, 0, dir.y) * speed;
+            pitchRate = rollRate = 0;
+            return;
+        }
+        const float initialRoll = rollRate;
+        float drag = 0;
+        for (int i = 0; i < 4; i++) {
+            const float depth = contacts[i].depth;
+            if (depth <= 0) continue;
+            const float side = i % 2 == 0 ? 1.f : -1.f;
+            const bool wing = i >= 2;
+            const float lever = side * (wing ? 5.35f : 1.08f);
+            const float immersion = glm::smoothstep(0.f, wing ? .22f : .35f, depth);
+            const float sink = std::max(0.f, -climb - lever * initialRoll * body[1].y);
+            const float support = immersion * std::min(36.f, (wing ? 6.f : 10.f) + sink * 4.f);
+            velocity.y += dt * support;
+            rollRate += dt * lever * body[1].y * support / 5.5f;
+            const float resistance = immersion * std::min(12.f, speed * speed * (wing ? .009f : .003f));
+            drag += resistance;
+            yawRate -= dt * lever * resistance / 10.f;
+        }
+        const float horizontal = std::hypot(velocity.x, velocity.z);
+        const float damping = std::max(0.f, 1.f - dt * drag / std::max(.01f, horizontal));
+        velocity.x *= damping;
+        velocity.z *= damping;
+        speed = glm::length(velocity);
+        climb = velocity.y;
+    }
+
     void step(float dt, float water, float slope, float crossSlope) {
+        step(dt, water, slope, crossSlope, [water](glm::vec2) { return water; });
+    }
+    template <class Height>
+    void step(float dt, float water, float slope, float crossSlope, const Height& height) {
         if (grounded || dt <= 0) return;
         elapsed += dt;
         const auto smooth = [dt](float& x, float goal, float rate) { x += (goal - x) * (1.f - std::exp(-rate * dt)); };
@@ -148,29 +225,9 @@ struct CayFlight {
             speed = glm::length(velocity);
             climb = velocity.y;
             altitude += climb * dt;
-            // Keep the pivot at the centre of mass during rolls. A wing or roof strike cannot
-            // transition to a normal upright taxi.
-            const auto body = glm::mat3_cast(attitude);
-            const float lowest =
-                std::min({-cg * body[1].y - 1.08f * std::abs(body[0].y), .98f * body[1].y - 5.35f * std::abs(body[0].y),
-                          .28f * body[1].y + 2.55f * body[2].y});
-            const float contactHeight = surface - cg - lowest;
-            if (altitude <= contactHeight && (body[1].y < .85f || std::abs(bank) > .42f || std::abs(pitch) > .46f)) {
-                stop(contactHeight);
-                return;
-            }
-            if (altitude <= contactHeight && climb <= 0) {
-                afloat = true;
-                stall = false;
-                altitude = surface;
-                climb = velocity.y = 0;
-                const auto dir = forward();
-                speed = std::max(0.f, glm::dot(glm::vec2(velocity.x, velocity.z), dir));
-                velocity = glm::vec3(dir.x, 0, dir.y) * speed;
-                pitchRate = rollRate = 0;
-            }
         }
         pos += glm::vec2(velocity.x, velocity.z) * dt;
+        waterContact(dt, surface, height);
     }
 };
 } // namespace demo

@@ -94,8 +94,10 @@ build about 110 knots for a loop, hold **Down** through the inverted part,
 then release as the nose approaches the horizon. For a roll, start in a climb,
 hold **A** or **D** and release a little before the wings return to level.
 For a stall, slow down at altitude and hold **Down** at idle. The game uses
-tuned aerodynamic coefficients and simplified float contact. A wing strike
-or grounding stops the aircraft until reset.
+tuned aerodynamic coefficients and simplified water contact. Each float and
+wingtip leaves its own wake when skimming the surface. Drag slows the aircraft
+and the water pushes the low wing up. A submerged fuselage or grounding
+stops the aircraft until reset.
 
 After changing the [Blender export](assets_src/aircraft/CREDITS.md), run
 `python3 tools/assets/rig_cay.py` before rebuilding. This generates
