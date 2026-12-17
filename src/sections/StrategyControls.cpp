@@ -29,7 +29,7 @@ OrbitCamera home() {
 // The same geometry drives drawing, input and the scripted checks, in window points.
 struct Layout {
     float u;
-    Rect menu, fps, pause, unit, follow, stop, chart, scale, plus, minus;
+    Rect menu, fps, pause, unit, follow, stop, drive, strategy, chart, scale, plus, minus;
     explicit Layout(const app::App& app) {
         const auto safe = app.safeArea();
         const float preferred = std::clamp(float(safe.height) / 680.f, 1.1f, 1.5f);
@@ -42,8 +42,11 @@ struct Layout {
         if (!app.deterministic() && app.stats().fps > 0) fps = box(176, 21, 86, 32);
         pause = box(size.x - 136, 16, 120, 42);
         unit = box(16, size.y - 147, 266, 131);
-        follow = box(28, size.y - 62, 117, 35);
-        stop = box(153, size.y - 62, 117, 35);
+        follow = box(28, size.y - 62, 88, 35);
+        stop = box(122, size.y - 62, 58, 35);
+        drive = box(186, size.y - 62, 84, 35);
+        const float button = app.mobile() ? 116.f : 148.f;
+        strategy = box((size.x - button - 96) * .5f, 16, button, 42);
         chart = box(size.x - 147, size.y - 147, 131, 131);
         scale = box(size.x - 147, size.y - 187, 131, 34);
         plus = box(size.x - 193, size.y - 98, 38, 38);
@@ -58,10 +61,41 @@ struct Layout {
 
 void Controls::resetView() {
     drag.reset();
+    atWheel = false;
+    travel = 1.f;
     camera = home();
     zoom = camera.distance;
     manualPitch = false;
     following = cameraCut = true;
+}
+
+bool Controls::toggleRequested(const Context& c) const {
+    if (!c.sceneInput || c.panelsVisible) return false;
+    const auto& in = c.app.input();
+    if (in.keyPressed(SDL_SCANCODE_M)) return true;
+    if (in.uiCapturesMouse() || (!atWheel && transitioning())) return false;
+    const Layout l(c.app);
+    const auto button = atWheel ? l.strategy : l.drive;
+    const auto fingers = in.fingers();
+    if (!fingers.empty())
+        return fingers.size() == 1 && fingers.front().pressed && button.contains(fingers.front().position);
+    return !in.mouseFromTouch() && in.mousePressed(MouseButton::Left) && button.contains(in.mousePosition());
+}
+
+void Controls::switchView() {
+    drag.reset();
+    pilot.stop();
+    paused = false;
+    if (!atWheel && !transitioning()) {
+        chartView = camera;
+        zoom = camera.distance;
+    }
+    atWheel = !atWheel;
+    following = true;
+    // Keep the flight relative to the moving boat, including a handover mid-turn.
+    departure = camera;
+    departure.target -= world(shown.position);
+    travel = 0.f;
 }
 
 void Controls::center(V p) {
@@ -94,7 +128,7 @@ void Controls::press(const Layout& l, V p, bool orbit) {
 
 bool Controls::menuPressed(const app::App& app) const {
     const auto& in = app.input();
-    if (in.uiCapturesMouse()) return false;
+    if (in.uiCapturesMouse() || transitioning()) return false;
     const auto button = Layout(app).menu;
     for (const auto& finger : in.fingers())
         if (finger.pressed && button.contains(finger.position)) return true;
@@ -206,13 +240,34 @@ void Controls::handleInput(Context& c, float dt) {
     }
 }
 
-void Controls::track(Pose pose) {
+void Controls::track(Pose pose, float dt) {
     shown = pose;
-    if (following) camera.target = world(shown.position);
+    if (!atWheel) {
+        if (transitioning()) camera = chartView;
+        if (following) camera.target = world(shown.position);
+    }
+    if (!transitioning()) return;
+
+    // The destination is recomputed each frame by the live chase or chart camera.
+    travel = std::min(1.f, travel + dt / 1.25f);
+    if (!transitioning()) return;
+    const float t = glm::smoothstep(0.f, 1.f, travel);
+    const float turn = std::remainder(camera.yaw - departure.yaw, glm::radians(360.f));
+    camera.yaw = departure.yaw + t * turn;
+    camera.pitch = glm::mix(departure.pitch, camera.pitch, t);
+    camera.fovY = glm::mix(departure.fovY, camera.fovY, t);
+    camera.target = glm::mix(world(shown.position) + departure.target, camera.target,
+                             glm::smoothstep(0.f, .82f, travel));
+    camera.distance = std::exp(glm::mix(std::log(departure.distance), std::log(camera.distance), t));
+    // When the map was panned far away, pull up before crossing the water.
+    const float pan = glm::length(flat(departure.target));
+    camera.distance += 4.f * t * (1.f - t) * .35f * std::max(0.f, pan - departure.distance);
 }
 
 std::optional<double> Controls::value(std::string_view name) const {
     if (name == "nav_speed") return shown.speed;
+    if (name == "nav_drive") return atWheel;
+    if (name == "nav_transition") return transitioning();
     if (name == "nav_x") return shown.position.x;
     if (name == "nav_z") return shown.position.y;
     if (name == "nav_goal") return pilot.destination().has_value();
@@ -225,6 +280,8 @@ std::optional<double> Controls::value(std::string_view name) const {
 std::optional<V> Controls::point(const Context& c, std::string_view name) const {
     const Layout l(c.app);
     if (name == "nav_stop") return l.stop.center();
+    if (name == "nav_drive") return l.drive.center();
+    if (name == "nav_strategy") return l.strategy.center();
     if (name == "nav_menu") return l.menu.center();
     if (name == "nav_fps" && l.fps.size().x > 0) return l.fps.center();
     if (name == "nav_follow") return l.follow.center();
@@ -325,6 +382,26 @@ void Controls::draw(Context& c, double clock) const {
         canvas.frame(r, edge, u, 10 * u);
         if (r.contains(mouse)) canvas.rect(r, rgb(0xffffff, .08f), 10 * u);
     };
+    if (atWheel) {
+        box(l.strategy);
+        const auto p = l.strategy.center();
+        const bool mobile = c.app.mobile();
+        const auto arrow = p - V(mobile ? 42 : 52, 0) * u;
+        canvas.line(arrow, arrow + V(14, 0) * u, mint, 2 * u);
+        for (float sign : {-1.f, 1.f})
+            canvas.line(arrow, arrow + V(6, sign * 6) * u, mint, 2 * u);
+        label(p + V(mobile ? 12 : -3, 0) * u, 16, paper, "Strategy");
+        if (!mobile) {
+            const auto key = p + V(49, 0) * u;
+            canvas.frame(Rect::around(key, V(23, 22) * u), edge, u, 5 * u);
+            label(key, 13, mint, "M");
+        }
+        const V speed(l.strategy.max.x + 52 * u, p.y);
+        canvas.rect(Rect::around(speed, V(88, 42) * u), panel, 10 * u);
+        label(speed, 16, mint, std::format("{:.1f} kn", std::abs(shown.speed) * 1.944f));
+        return;
+    }
+    if (transitioning()) return;
     drawMarkers(canvas, l);
     drawChart(c, canvas, l);
     box(l.menu);
@@ -368,10 +445,16 @@ void Controls::draw(Context& c, double clock) const {
         label(at(x, 49), 10, muted, title);
         label(at(x, 68), 16, paper, value);
     }
-    canvas.rect(l.follow, following ? mint : edge, 6 * u);
-    label(l.follow.center(), 14, following ? ink : paper, following ? "Following" : "Follow");
+    canvas.rect(l.follow, following ? rgb(0x77fadb, .16f) : edge, 6 * u);
+    label(l.follow.center(), 14, following ? mint : paper, following ? "Following" : "Follow");
     canvas.rect(l.stop, l.stop.contains(mouse) ? rgb(0xff987e, .35f) : edge, 6 * u);
     label(l.stop.center(), 14, paper, "Stop");
+    canvas.rect(l.drive, l.drive.contains(mouse) ? paper : mint, 6 * u);
+    const auto wheel = l.drive.center() - V(22, 0) * u;
+    canvas.ring(wheel, 7 * u, ink, 1.6f * u);
+    canvas.line(wheel - V(7, 1) * u, wheel + V(7, -1) * u, ink, 1.6f * u);
+    canvas.line(wheel, wheel + V(0, 7) * u, ink, 1.6f * u);
+    label(l.drive.center() + V(11, 0) * u, 15, ink, "Drive");
     if (!underway && std::abs(shown.speed) < .05f && canvas.safe().size().x > 790 * u) {
         const auto hint = Rect::around({canvas.safe().center().x, l.stop.center().y}, V(204, 34) * u);
         canvas.rect(hint, panel, 17 * u);

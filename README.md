@@ -16,6 +16,17 @@ same throttle, steering, buoyancy and drag as Free cruise. The wheel needs forwa
 motion to turn the hull. The pilot can reverse to a nearby point astern or back up for room
 to approach a close target off the beam. Allow room for the turn and for braking.
 
+Choose **Drive** on the Sport Cruiser card or press **M** to take the wheel in Open Sea.
+This resumes a paused chart and cancels the current order. The camera moves behind the
+same boat over 1.25 seconds. You can steer immediately. Speed, heading, wake and weather
+carry through the transition. Use **W/S** for thrust and reverse, **A/D** to steer,
+drag to look around, scroll to zoom and press **C** to restore the chase view. On touch
+screens, steer on the left and use the throttle on the right.
+
+Choose **Strategy** above the boat or press **M** again to return. The chart follows the
+boat at the previous zoom and angle. The autopilot brakes until you give a new order.
+**Esc** opens the pause menu in either view. **Free cruise** remains a separate scene.
+
 Press **Esc** for **Graphics**, **Time of day** and **Weather**. Both modes use the same graphics
 preferences. Each scene keeps its own time and weather. **H** shows the advanced panels for wind,
 swell, water colour and sun direction. Press **H** again to return to the chart controls.
@@ -30,6 +41,7 @@ Run `ctest --preset release -R water_current --output-on-failure` to check both 
 
 | Input | Action |
 | --- | --- |
+| Drive / Strategy or M | Switch between the chart and the wheel in Open Sea |
 | Right-click on water or tap the touchscreen | Set the destination |
 | Left-click on water | Leave the current order unchanged |
 | X or Stop | Cancel the order and brake |

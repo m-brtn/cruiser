@@ -186,6 +186,10 @@ if(NOT CMAKE_CROSSCOMPILING)
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy)
     set_tests_properties(strategy PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    add_test(NAME strategy_drive COMMAND cruiser --strategy --window 960x540 --offscreen --no-settings
+        --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_drive.txt
+        --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_drive)
+    set_tests_properties(strategy_drive PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     file(STRINGS "${quench_SOURCE_DIR}/include/quench/water/Water.h" current_api REGEX "struct WaterCurrent")
     if(current_api)
         add_test(NAME water_current COMMAND cruiser --strategy --window 960x540 --offscreen --no-settings

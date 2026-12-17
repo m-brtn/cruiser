@@ -735,8 +735,6 @@ public:
         m_scene.emplace(c.app.device());
 #endif
         Scene& s = *m_scene;
-        if (m_strategy) return initOpenSea(c, s);
-
         auto& input = c.app.input();
         using app::Binding;
         m_ahead = action(input, "boat_ahead", {*Binding::key("W")});
@@ -746,6 +744,7 @@ public:
         m_relaunch = action(input, "boat_reset", {*Binding::key("R")});
         m_chase = action(input, "boat_chase", {*Binding::key("C")});
         m_nextCruise = action(input, "boat_cruise", {*Binding::key("F")});
+        if (m_strategy) return initOpenSea(c, s);
 
         auto loading = c.app.assets().settings();
         const auto frameBudget = loading.uploadBytesPerFrame;
@@ -1663,7 +1662,10 @@ public:
         m_strategy->track({m_boat.position, -m_boat.yaw, m_boatSpeed});
     }
 
-    bool ownsCameraControls() const override { return m_strategy.has_value(); }
+    bool drivingStrategy() const { return m_strategy && m_strategy->driving(); }
+    bool ownsCameraControls() const override {
+        return m_strategy && (!m_strategy->driving() || m_strategy->transitioning() || m_menu->open);
+    }
 
     void enter(Context&) override {
         m_menu->strategy = m_strategy.has_value();
@@ -1704,8 +1706,7 @@ public:
         }
     };
     bool controlTouch(const app::App& app) const override {
-        if (m_strategy) return true;
-        if (!m_helm) return false;
+        if (!m_helm && !drivingStrategy()) return m_strategy.has_value();
         if (m_menu->open) return true;
         const HelmPads pads(app.safeArea(), flying());
         if (pads.hit(app.input().mousePosition()) == Pause) return true;
@@ -1721,12 +1722,13 @@ public:
                          m_car      ? m_car->read().speed
                          : flying() ? m_plane.speed
                                     : m_boatSpeed,
-                         timeOfDay(), kSkies[std::size_t(m_sky)].name, rayActive, waterRaysActive(m_stats), m_current);
+                         timeOfDay(), kSkies[std::size_t(m_sky)].name, rayActive, waterRaysActive(m_stats), m_current,
+                         drivingStrategy());
             return;
         }
         if (m_strategy) {
             if (!c.panelsVisible) m_strategy->draw(c, m_clock);
-            return;
+            if (!drivingStrategy()) return;
         }
         const HelmPads pads(c.app.safeArea(), flying());
         auto* draw = ImGui::GetForegroundDrawList();
@@ -1894,7 +1896,8 @@ public:
             const auto& input = c.app.input();
             const bool active = c.sceneInput && !m_freeze;
             m_pressedPads.fill(false);
-            if (!m_strategy && active && c.app.mobile() && !input.uiCapturesMouse()) {
+            const bool chart = m_strategy && !drivingStrategy();
+            if (!chart && active && c.app.mobile() && !input.uiCapturesMouse()) {
                 const HelmPads pads(c.app.safeArea(), flying());
                 for (const auto& finger : input.fingers()) {
                     const Pad pad = pads.hit(finger.position);
@@ -1904,11 +1907,11 @@ public:
                 }
             }
             const bool back = input.keyPressed(SDL_SCANCODE_ESCAPE) || input.keyPressed(SDL_SCANCODE_P);
-            const bool pauseClick = m_strategy
-                                        ? !c.panelsVisible && m_strategy->menuPressed(c.app)
-                                        : !input.mouseFromTouch() && !input.uiCapturesMouse() &&
-                                              input.mousePressed(app::MouseButton::Left) &&
-                                              HelmPads(c.app.safeArea(), flying()).hit(input.mousePosition()) == Pause;
+            const bool pauseClick = chart
+                                     ? !c.panelsVisible && m_strategy->menuPressed(c.app)
+                                     : !input.mouseFromTouch() && !input.uiCapturesMouse() &&
+                                           input.mousePressed(app::MouseButton::Left) &&
+                                           HelmPads(c.app.safeArea(), flying()).hit(input.mousePosition()) == Pause;
             if (m_menu->open) {
                 camera = m_pauseView;
                 int minute = timeOfDay(), sky = m_sky;
@@ -1951,9 +1954,15 @@ public:
                 }
                 if (m_strategy) {
                     if (action == CruiserMenu::Restart) restartStrategy();
-                    if (action == CruiserMenu::ResetCamera) m_strategy->resetView();
+                    if (action == CruiserMenu::ResetCamera) {
+                        if (drivingStrategy()) {
+                            chaseView();
+                        } else {
+                            m_strategy->resetView();
+                            m_strategy->track({m_boat.position, -m_boat.yaw, m_boatSpeed});
+                        }
+                    }
                     sectionTime = m_clock;
-                    m_strategy->track({m_boat.position, -m_boat.yaw, m_boatSpeed});
                     return;
                 }
                 if (action != CruiserMenu::Resume)
@@ -1966,10 +1975,17 @@ public:
                 return;
             }
             if (active && input.keyPressed(SDL_SCANCODE_T)) m_menu->toggleRayShadows(c.app, settings);
-            if (m_strategy)
+            if (m_strategy && active && m_strategy->toggleRequested(c)) {
+                m_strategy->switchView();
+                if (drivingStrategy())
+                    chaseView(false);
+                else
+                    m_follow = false;
+            }
+            if (!m_strategy || drivingStrategy())
+                driveInput(c, frameDt, active && (!m_strategy || !c.panelsVisible));
+            else if (!m_strategy->transitioning())
                 m_strategy->handleInput(c, float(std::min(frameDt, .1)));
-            else
-                driveInput(c, frameDt, active);
         }
         if (m_freeze || (m_strategy && m_strategy->paused)) {
             sectionTime = m_clock;
@@ -1984,9 +2000,15 @@ public:
         floatThings();
         updateBeacon();
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
-        if (m_strategy)
-            m_strategy->track({m_boat.position, -m_boat.yaw, m_boatSpeed});
-        else if (m_car)
+        if (m_strategy) {
+            const float dt = float(std::min(frameDt, .1));
+            if (drivingStrategy()) {
+                // Feed the chase controller its own previous pose, never a blended orbit.
+                if (m_strategy->transitioning()) camera = m_lastView;
+                followCruiser(dt, heading);
+            }
+            m_strategy->track({m_boat.position, -m_boat.yaw, m_boatSpeed}, dt);
+        } else if (m_car)
             updateDrive(m_freeze ? 0.f : float(frameDt));
         else if (flying())
             updateFlight(m_freeze ? 0.f : float(std::min(frameDt, 0.1)));
@@ -2034,11 +2056,12 @@ public:
         const auto routeKey = [&](int code) {
             return (flying() || m_car) && active && !ImGui::GetIO().WantTextInput && input.keyPressed(code);
         };
-        if (active && (input.pressed(m_nextCruise) || routeKey(SDL_SCANCODE_F)))
+        if (!m_strategy && active && (input.pressed(m_nextCruise) || routeKey(SDL_SCANCODE_F)))
             takeHelm((m_cruiseIndex + 1) % CruiserMenu::routeCount);
-        else if (active && (input.pressed(m_relaunch) || routeKey(SDL_SCANCODE_R)))
+        else if (!m_strategy && active && (input.pressed(m_relaunch) || routeKey(SDL_SCANCODE_R)))
             takeHelm(m_cruiseIndex);
-        if (active && (input.pressed(m_chase) || routeKey(SDL_SCANCODE_C) || m_pressedPads[Chase])) {
+        if (active && (!m_strategy || !m_strategy->transitioning()) &&
+            (input.pressed(m_chase) || routeKey(SDL_SCANCODE_C) || m_pressedPads[Chase])) {
             if (m_car)
                 driveView(false);
             else if (flying())
@@ -2617,7 +2640,7 @@ public:
         if (name == "lights") return double(m_stats.lights);
         if (name == "boat_x") return double(m_boat.position.x);
         if (name == "boat_z") return double(m_boat.position.y);
-        if (name == "helm") return m_helm ? 1.0 : 0.0;
+        if (name == "helm") return m_helm || drivingStrategy();
         if (name == "camera_lift") return double(glm::degrees(std::max(0.f, camera.clearancePitch - camera.pitch)));
         if (name == "boat_speed") return double(m_boatSpeed);
         if (name == "boat_yaw") return double(glm::degrees(m_boat.yaw));
@@ -4704,8 +4727,15 @@ private:
         }
     }
 
-    void chaseView() {
+    void waterOrbitLimits() {
+        camera.minDistance = 1.5f;
+        camera.maxDistance = 3000.f;
+        camera.minPitch = glm::radians(-80.f); // under the water, looking up
+    }
+
+    void chaseView(bool cut = true) {
         m_follow = true;
+        waterOrbitLimits();
         camera.distance = isYacht() ? 55.f : m_cruiser ? 14.8f : 8.6f;
         camera.pitch = glm::radians(14.f);
         camera.fovY = glm::radians(43.f);
@@ -4718,7 +4748,7 @@ private:
                          m_boat.position.y};
         m_lastView = camera;
         m_freeLook = m_runView = m_turnView = 0;
-        cameraCut = true;
+        cameraCut = cut;
     }
 
     // Keep only the highest point in each metre of the fixed pier geometry.
@@ -6399,7 +6429,7 @@ private:
         // Lift, keel drag and steering respond to water speed. Seabed contact still uses ground speed.
         const auto relative = v - JPH::Vec3(m_bodyCurrent.x, 0, m_bodyCurrent.z);
         const float along = relative.Dot(ahead), across = relative.Dot(starboard);
-        if (m_strategy) {
+        if (m_strategy && !drivingStrategy()) {
             const strategy::Pose pose{
                 {float(at.GetX()), float(at.GetZ())}, std::atan2(ahead.GetX(), -ahead.GetZ()), along};
             const auto command = m_strategy->pilot.steer(pose, -bodies.GetAngularVelocity(m_hull).GetY());
@@ -6506,9 +6536,7 @@ private:
     void setView(View view) {
         m_follow = false;
         m_view = view;
-        camera.minDistance = 1.5f;
-        camera.maxDistance = 3000.0f;
-        camera.minPitch = glm::radians(-80.0f); // under the water, looking up
+        waterOrbitLimits();
         settings.shadowDistance = 220.0f;
         camera.fovY = glm::radians(coastalView() ? 33.f : 50.f);
         switch (view) {

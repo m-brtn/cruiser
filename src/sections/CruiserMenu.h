@@ -280,7 +280,7 @@ public:
         return Stay;
     }
     void draw(const App& app, int cruise, float speed, int minute, std::string_view weather, bool rayActive,
-              bool mirrorActive, const CurrentSettings& current) const {
+              bool mirrorActive, const CurrentSettings& current, bool driving) const {
         using namespace quench::ui;
         const Layout l(app, page, strategy);
         const bool graphics = page == Page::Graphics;
@@ -421,7 +421,15 @@ public:
             arrow(315, y, 1, primary ? ink : mint);
         }
         if (mainPage) {
-            if (strategy) {
+            if (driving && app.mobile()) {
+                label(175, l.height - 58, 12, muted, "Steer on the left   /   Throttle on the right", .5f);
+                label(175, l.height - 41, 12, muted, "Drag to orbit   /   Pinch to zoom", .5f);
+                label(175, l.height - 24, 12, muted, "Tap Strategy to return to the chart", .5f);
+            } else if (driving) {
+                label(175, l.height - 58, 12, muted, "W / S   Throttle and reverse   /   A / D   Steer", .5f);
+                label(175, l.height - 41, 12, muted, "Drag to orbit   /   Scroll to zoom   /   C   Chase", .5f);
+                label(175, l.height - 24, 12, muted, "M   Return to strategy", .5f);
+            } else if (strategy) {
                 label(175, l.height - 58, 12, muted, "Right-click water or map to move   /   X to stop", .5f);
                 label(175, l.height - 41, 12, muted, "Drag or WASD to pan   /   Scroll to zoom", .5f);
                 label(175, l.height - 24, 12, muted, "Middle or Alt + drag to orbit   /   Q E   /   Z C", .5f);
