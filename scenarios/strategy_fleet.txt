@@ -1,0 +1,70 @@
+# The three vessels have independent bodies, orders, waterplanes and helms.
+set sea calm
+wait 0.6
+expect model == 1
+expect nav_draft > 0.51
+expect nav_draft < 0.53
+capture fleet.png
+click 26% 38%
+wait .05
+expect model == 0
+expect nav_goal == 0
+click @nav_boat
+expect model == 1
+click @nav_bowrider
+expect model == 0
+expect nav_draft > 0.34
+expect nav_draft < 0.36
+click 880 447 right
+expect nav_goal == 1
+mark nav_goal_x
+click @nav_yacht
+expect model == 2
+expect nav_draft > 1.07
+expect nav_draft < 1.10
+expect nav_goal == 0
+click 888 455 right
+expect nav_goal == 1
+wait 2
+expect nav_speed > 1
+capture yacht.png
+click @nav_boat
+expect nav_goal == 0
+expect nav_speed < 0.1
+click @nav_bowrider
+expect nav_goal == 1
+expect d_nav_goal_x == 0
+expect nav_speed > 1
+click @nav_drive
+until nav_transition == 0 2
+expect nav_drive == 1
+expect nav_goal == 0
+expect camera_distance < 12
+capture bow-drive.png
+click @nav_strategy
+until nav_transition == 0 2
+click @nav_yacht
+expect nav_goal == 1
+expect nav_speed > 1
+click @nav_drive
+until nav_transition == 0 2
+expect nav_drive == 1
+expect nav_goal == 0
+expect camera_distance > 45
+capture yacht-drive.png
+click @nav_strategy
+until nav_transition == 0 2
+tap Escape
+click @nav_restart
+wait .4
+expect model == 1
+expect nav_goal == 0
+touch @nav_bowrider
+expect model == 0
+expect nav_goal == 0
+expect nav_speed < .1
+touch @nav_yacht
+expect model == 2
+expect nav_goal == 0
+expect nav_speed < .1
+quit

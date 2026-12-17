@@ -19,7 +19,8 @@ expect camera_x > 0
 capture course.png
 mark nav_goal_x
 mark nav_goal_z
-click 25% 35%
+# Left-click open water clear of the Bowrider.
+click 18% 35%
 wait 0.05
 expect nav_goal == 1
 expect d_nav_goal_x == 0
@@ -34,7 +35,7 @@ expect nav_goal == 1
 expect nav_follow == 1
 tap X
 expect nav_goal == 0
-click 25% 35%
+click 18% 35%
 wait 0.1
 expect nav_goal == 0
 click 25% 35% right

@@ -991,12 +991,33 @@ QuenchSurface seaBed(QuenchSurface s, QuenchSurfaceInput i, float depth, float w
     const float band = smoothstep(0.41,1.22,depth)*(1.0-smoothstep(4.4,8.0,depth));
     const float meadow = lerp(grass,smoothstep(0.49,0.71,valueNoise(q*0.037+11.7)+0.3*warp),shelf);
     const float clump = meadow*(0.75+0.45*lace)+0.39*(head-0.5);
-    const float growth = flat*band*(1.0-smoothstep(0.01,0.18,hard))*smoothstep(0.12,0.83,clump);
+    const bool cay = quenchMaterial.params[2].w > 0.5;
+    const float growth = flat*band*smoothstep(0.12,0.83,clump);
     const float blade = (valueNoise(q*float2(12.0,4.0)+head)-0.5)*sandShows(0.24,w);
     const float3 leaf = lerp(float3(0.021,0.056,0.039),float3(0.12,0.151,0.054),lace)*(1.0+0.8*blade);
-    const float3 floorTint = lerp(lerp(s.albedo,sandBed,shelf),polyps,reef);
-    s.albedo = lerp(s.albedo,lerp(floorTint,leaf,0.94*growth),smoothstep(0.2,0.56,depth));
-    s.occlusion *= 1.0-0.28*reef-0.22*growth;
+    const float3 sand = lerp(s.albedo,sandBed,shelf);
+    const float fade = smoothstep(0.2,0.56,depth);
+    if (cay) {
+        // A broad drift of sand broken up by smaller current-aligned
+        // streaks. Cover blends straight into coral without pale outlines.
+        const float2 flow = float2(0.81*q.x+0.59*q.y,0.81*q.y-0.59*q.x);
+        const float drift = valueNoise(flow*float2(0.056,0.115)+warp*0.67)-0.5;
+        const float bar = valueNoise(flow*float2(0.113,0.36)+drift*1.7)-0.5;
+        const float patch = drift*1.65+bar*0.82+(lace-0.5)*0.43;
+        const float edge = depth - i.uv.y*2.35 + patch*1.25 + warp*0.52;
+        const float strand = smoothstep(0.12,1.48,edge);
+        const float gap = smoothstep(-0.15,0.64,patch+0.24*(head-0.5));
+        const float3 substrate = lerp(sand,leaf,0.97*max(0.81*strand*(1.0-smoothstep(3.2,5.5,depth)),growth));
+        const float3 colony = lerp(substrate,polyps,reef);
+        const float3 bottom = lerp(colony,sandBed,hard*(0.12+0.78*gap));
+        const float3 shallows = lerp(s.albedo,float3(0.47,0.55,0.39),smoothstep(0.2,1.3,depth));
+        s.albedo = lerp(s.albedo,lerp(shallows,bottom,strand),fade);
+        s.occlusion *= 1.0-strand*lerp(0.22*growth,0.28,reef);
+    } else {
+        const float grassCover = growth*(1.0-smoothstep(0.01,0.18,hard));
+        s.albedo = lerp(s.albedo,lerp(lerp(sand,polyps,reef),leaf,0.94*grassCover),fade);
+        s.occlusion *= 1.0-0.28*reef-0.22*grassCover;
+    }
     return s;
 }
 
@@ -1615,9 +1636,10 @@ QuenchSurface sand(QuenchSurfaceInput i) {
     const float wash = h - tide + strand * (0.17 * stain + 0.085 * (bit - 0.5) * sandShows(0.08,w));
     const float damp = (1.0 - smoothstep(-0.06 - strand*0.08, 0.04 + strand*0.16, wash)) *
                        (1.0 - smoothstep(0.0, 0.2, -h));
-    albedo *= lerp(float3(1.0, 1.0, 1.0), float3(0.58, 0.55, 0.5), damp);
+    const float wetTint = quenchMaterial.params[2].w > 0.5 ? 0.32 : 1.0;
+    albedo *= lerp(float3(1.0, 1.0, 1.0), float3(0.58, 0.55, 0.5), wetTint*damp);
     const float retreat = strand*smoothstep(-0.12,0.025,h)*(1.0-smoothstep(0.047,0.19,h+0.065*stain));
-    albedo *= 1.0-0.28*retreat;
+    albedo *= 1.0-0.28*wetTint*retreat;
     float roughness = lerp(s.roughness, 0.5, damp);
     const float along = exp(-pow((h - tide - 0.02) / 0.016, 2.0));
     const float wrack = along * smoothstep(0.62, 0.8, valueNoise(xz * 31.0 + 4.0)) *
@@ -1640,7 +1662,7 @@ QuenchSurface sand(QuenchSurfaceInput i) {
     const float hollow = smoothstep(0.13,0.5,ridges + 0.32*grit) * sandShows(0.37,w);
     const float gritShadow = smoothstep(0.77,0.91,bit) * sandShows(0.067,w);
     albedo *= 1.0 - sandDetail * (0.245*hollow+0.54*gritShadow);
-    const float drift = beach * (1.0-0.83*bleached) * mat * (ribbon+0.54*trace);
+    const float drift = wetTint * beach * (1.0-0.83*bleached) * mat * (ribbon+0.54*trace);
     albedo *= 1.0 + beach*(1.0-0.55*bleached)*(0.21*warp+0.44*flake+0.53*grit-0.15*mat);
     albedo = lerp(albedo, float3(0.087,0.059,0.028), saturate(drift*(0.78+1.4*grit)));
     roughness = lerp(roughness,0.29,strand*damp*saturate(0.69+stain+warp*0.27)*(1.0-drift));

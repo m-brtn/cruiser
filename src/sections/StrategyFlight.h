@@ -21,6 +21,17 @@ struct AirPilot {
         runway = glm::distance(plane.pos, target) > 85.f ? target - plane.pos : plane.forward();
         if (glm::length(plane.pos) > extent * .8f && glm::dot(runway, plane.pos) > 0)
             runway = -plane.pos;
+        // Taxi and accelerate on open water even when the orbit is over land.
+        if (plane.afloat) {
+            const V axis = glm::normalize(runway);
+            for (int i = 0; i <= 24; ++i) {
+                const float a = glm::radians(15.f * ((i + 1) / 2)) * (i % 2 ? -1.f : 1.f);
+                const V course = axis * std::cos(a) + clockwise(axis) * std::sin(a);
+                if (!clearRunway(plane.pos, plane.pos + course * 300.f, -3.f)) continue;
+                runway = course;
+                break;
+            }
+        }
         direction = glm::dot(plane.forward(), clockwise(plane.pos - target)) < 0.f ? -1.f : 1.f;
     }
     // Hand back the actual aircraft. Manual flight supersedes a pending landing.

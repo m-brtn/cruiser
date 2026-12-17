@@ -1,0 +1,33 @@
+# Optional long replay comparing the same reef, island and beach in calm water.
+set sea calm
+wait .6
+click @nav_bowrider
+wait .25
+expect model == 0
+include passage/course.txt
+expect nav_x < -210
+capture bowrider-beach.png
+
+tap Escape
+click @nav_restart
+set sea calm
+wait .6
+click @nav_boat
+wait .25
+expect model == 1
+include passage/course.txt
+expect nav_x > -210
+expect nav_x < -200
+capture cruiser-beach.png
+
+tap Escape
+click @nav_restart
+set sea calm
+wait .6
+click @nav_yacht
+wait .25
+expect model == 2
+include passage/course.txt
+expect nav_x > -180
+capture yacht-beach.png
+quit

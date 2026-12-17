@@ -7,6 +7,8 @@
 
 namespace demo::strategy {
 
+enum class Vessel { Bowrider, Cruiser, Yacht };
+constexpr std::array vessels{Vessel::Bowrider, Vessel::Cruiser, Vessel::Yacht};
 struct Layout;
 
 // Strategy owns the view and the order, never the pose of the physical hull.
@@ -17,7 +19,8 @@ class Controls {
     const bool& cockpit;
     bool aircraft = false;
     quench::ui::FontId font{};
-    Pose shown;
+    std::array<Pose, vessels.size()> poses{};
+    const Pose& shown() const { return poses[int(selected)]; }
     bool following = true;
     float zoom = 0;
     bool manualPitch = false;
@@ -32,7 +35,12 @@ class Controls {
 
 public:
     bool paused = false;
-    Autopilot pilot;
+    Vessel selected = Vessel::Cruiser;
+    std::array<Autopilot, vessels.size()> pilots;
+    Autopilot& pilot() { return pilots[int(selected)]; }
+    const Autopilot& pilot() const { return pilots[int(selected)]; }
+    void report(Vessel id, Pose pose) { poses[int(id)] = pose; }
+    void selectBoat(Vessel id);
     AirPilot air;
 
     Controls(OrbitCamera& view, bool& cut, const CayFlight& cay, const bool& pilotView)

@@ -13,6 +13,11 @@ int main() {
         }
     };
     Autopilot pilot;
+    constexpr NavigationHull bowrider{.35f, 1.f, 2.9f, 9.f};
+    constexpr NavigationHull cruiser{.52f, 1.7f, 5.51f, 13.5f};
+    constexpr NavigationHull yacht{1.08f, 3.85f, 18.5f, 68.f};
+    pilot.survey([](V) { return -12.f; });
+    pilot.configure(cruiser, 0, {});
     Pose boat{};
     pilot.order({0, -100});
     auto cmd = pilot.steer(boat, 0);
@@ -49,5 +54,93 @@ int main() {
     cmd = pilot.steer(boat, 0);
     check(cmd.throttle == 0 && cmd.rudder == 0, "idle");
     check(onChart({-800, 700}) == V(-extent, extent), "chart limits");
+    // A one-cell reef dropping straight into a deep channel must turn
+    // into a ramp on both axes, including across the waterline.
+    std::vector<float> bank(21 * 21, -14.f);
+    bank[10 * 21 + 10] = .9f;
+    grade(bank, {21, 21}, {1, 2}, .16f);
+    check(bank[10 * 21 + 10] > .7f && bank[10 * 21 + 17] < 0, "beach crosses water level");
+    for (int z = 3; z < 18; ++z)
+        for (int x = 3; x < 18; ++x) {
+            const int k = z * 21 + x;
+            check(std::abs(bank[k] - bank[k + 1]) <= .161f &&
+                  std::abs(bank[k] - bank[k + 21]) <= .321f, "limit bank grade in metres");
+        }
+
+    for (const auto& key : keys) {
+        for (std::size_t j = 0; j < key.ridge.size(); ++j) {
+            const auto station = key.ridge[j];
+            const V p = V(station) * key.radii;
+            const float width = station.z * key.radii.y;
+            check(key.inland(p) >= width - .001f, "ridge centre inside the beach");
+            check(glm::length(p) + width + 8.f < key.exclusion(), "room for the hull beyond the spit");
+            if (j) {
+                const auto prev = key.ridge[j - 1];
+                check(std::abs(prev.z - station.z) * key.radii.y < glm::distance(p, V(prev) * key.radii),
+                      "valid beach taper between ridge stations");
+            }
+        }
+    }
+
+    // Same order, same centreline, different displacement. Both ends are
+    // deep, so sampling only the destination would miss the reef entirely.
+    const V from(-80, 0), to(80, 0);
+    const auto reef = [](V p) { return glm::length(p) <= 23.f ? -1.6f : -10.f; };
+    pilot.survey(reef);
+    pilot.configure(bowrider, 0, from);
+    pilot.order(to, from);
+    check(pilot.legs() == 1, "Bowrider crosses the 1.6 m reef");
+    pilot.configure(yacht, 0, from);
+    check(pilot.destination() == to && pilot.legs() > 1, "Motor Yacht goes around the 1.6 m reef");
+    pilot.configure(cruiser, 0, from);
+    check(pilot.legs() == 1, "Sport Cruiser crosses the 1.6 m reef");
+    auto loaded = cruiser;
+    loaded.draft = 1.45f;
+    pilot.configure(loaded, 0, from);
+    check(pilot.destination() == to && pilot.legs() > 1, "replot around a reef after loading");
+    pilot.configure(loaded, .9f, from);
+    check(pilot.legs() == 1, "rising water opens the passage");
+    Soundings chart;
+    chart.survey(reef);
+    chart.update(loaded, 0);
+    const auto turns = chart.route(from, to, loaded);
+    check(turns.size() > 1 && turns.front() == to, "route around the shoal");
+    auto last = from;
+    for (auto it = turns.rbegin(); it != turns.rend(); ++it) {
+        check(chart.passage(last, *it, loaded), "entire hull clears each leg");
+        last = *it;
+    }
+    const auto beach = chart.destination(from, {}, loaded);
+    check(beach.x < -23 && beach.x > from.x && chart.room(beach) >= loaded.approach(),
+          "stop on the approach side of an unsafe goal");
+
+    // A gap in a continuous shoal admits the narrow boat only.
+    chart.survey([](V p) { return std::abs(p.x) < 10 && std::abs(p.y) >= 6 ? 0.f : -8.f; });
+    chart.update(cruiser, 0);
+    auto wide = cruiser;
+    wide.halfBeam = 5.f;
+    check(chart.route(from, to, cruiser).size() == 1, "beam fits the channel");
+    check(chart.destination(from, {}, cruiser) == V(0), "stop inside an aligned channel");
+    check(chart.route(from, to, wide).empty(), "no route through an undersized gap");
+    check(!chart.clear({0, 0}, {0, 10}, cruiser.halfBeam), "blocked on the beam");
+    chart.survey([](V p) { return p.x >= 90 ? 0.f : -8.f; });
+    chart.update(cruiser, 0);
+    auto longBoat = cruiser;
+    longBoat.halfLength = 14;
+    check(chart.passage(from, to, cruiser) && !chart.passage(from, to, longBoat), "bow overhang");
+    check(!chart.passage(to, from, longBoat), "stern overhang");
+    pilot.configure(loaded, 0, from);
+    pilot.order(to, from);
+    pilot.stop();
+    check(!pilot.destination() && pilot.steer({}, 0).throttle == 0, "stop cancels the detour");
+
+    // Heading into a bank when the player hands over the helm.
+    pilot.survey([](V p) { return p.x >= 10.f ? 0.f : -8.f; });
+    pilot.configure(cruiser, 0, {});
+    pilot.order({0, 60});
+    boat = {{}, glm::radians(90.f), 0};
+    check(pilot.steer(boat, 0).throttle < 0 && pilot.destination(), "back away before turning");
+    boat.position.x = -12;
+    check(pilot.steer(boat, 0).throttle > 0 && pilot.destination(), "resume course after retreat");
     return failures != 0;
 }

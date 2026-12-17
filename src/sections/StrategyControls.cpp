@@ -29,7 +29,7 @@ OrbitCamera home() {
 // The same geometry drives drawing, input and the scripted checks, in window points.
 struct Layout {
     float u;
-    Rect menu, fps, pause, boat, plane, unit, follow, stop, drive, strategy, chart, scale, plus, minus;
+    Rect menu, fps, pause, boat, plane, yacht, bowrider, unit, follow, stop, drive, strategy, chart, scale, plus, minus;
     explicit Layout(const app::App& app, bool flying = false, bool cockpit = false) {
         const auto safe = app.safeArea();
         const float preferred = std::clamp(float(safe.height) / 680.f, 1.1f, 1.5f);
@@ -43,6 +43,8 @@ struct Layout {
         pause = box(size.x - 136, 16, 120, 42);
         boat = box(16, size.y - 190, 130, 37);
         plane = box(152, size.y - 190, 130, 37);
+        bowrider = box(16, size.y - 233, 130, 37);
+        yacht = box(152, size.y - 233, 130, 37);
         unit = box(16, size.y - 147, 266, 131);
         follow = box(28, size.y - 62, 88, 35);
         stop = box(122, size.y - 62, 58, 35);
@@ -56,14 +58,16 @@ struct Layout {
     }
     V chartPoint(V p) const { return onChart((p - chart.center()) * (2 * extent) / chart.size()); }
     bool hud(V p) const {
-        return boat.contains(p) || plane.contains(p) || unit.contains(p) || menu.contains(p) || fps.contains(p) ||
+        return boat.contains(p) || plane.contains(p) || yacht.contains(p) || bowrider.contains(p) ||
+               unit.contains(p) || menu.contains(p) || fps.contains(p) ||
                pause.contains(p) || chart.contains(p) || plus.contains(p) || minus.contains(p) || scale.contains(p);
     }
 };
 
 void Controls::restart() {
     aircraft = false;
-    pilot.stop();
+    selected = Vessel::Cruiser;
+    for (auto& captain : pilots) captain.stop();
     air = {};
     resetView();
 }
@@ -73,33 +77,48 @@ void Controls::select(bool selectPlane) {
     following = cameraCut = true;
 }
 
+void Controls::selectBoat(Vessel id) {
+    selected = id;
+    select(false);
+}
+
 void Controls::order(V point) {
     if (aircraft)
         air.order(plane, point);
     else
-        pilot.order(point);
+        pilot().order(point, shown().position);
 }
 
 glm::vec3 Controls::focus() const {
-    return aircraft ? world(plane.pos, plane.altitude + CayFlight::cg) : world(shown.position);
+    return aircraft ? world(plane.pos, plane.altitude + CayFlight::cg) : world(shown().position);
 }
 
 bool Controls::pick(V point, V window, float scale) {
     // Test projected models on release so a drag across a unit remains a pan.
-    float best = std::max(14.f * scale, 4.f * window.y /
-                         (2.f * std::tan(camera.fovFor(window.x / window.y) * .5f) * camera.distance));
-    std::optional<bool> nearest;
-    for (bool cay : {false, true}) {
-        const auto position = cay ? world(plane.pos, plane.altitude + CayFlight::cg) : world(shown.position, 1.f);
-        if (const auto p = camera.project(position, window)) {
-            const float distance = glm::distance(point, *p);
-            if (distance < best) {
-                best = distance;
-                nearest = cay;
-            }
+    const float pixels = window.y / (2.f * std::tan(camera.fovFor(window.x / window.y) * .5f) * camera.distance);
+    float best = std::max(14.f * scale, 4.f * pixels);
+    std::optional<Vessel> nearest;
+    for (auto id : vessels) {
+        const auto& boat = poses[int(id)];
+        const auto& hull = pilots[int(id)].dimensions();
+        const V axis = boat.forward() * (hull.halfLength - .5f * hull.halfBeam);
+        const auto a = camera.project(world(boat.position - axis, 1.f), window);
+        const auto b = camera.project(world(boat.position + axis, 1.f), window);
+        if (!a || !b) continue;
+        const V line = *b - *a;
+        const float t = std::clamp(glm::dot(point - *a, line) / std::max(.001f, glm::dot(line, line)), 0.f, 1.f);
+        const float distance = glm::distance(point, *a + line * t);
+        if (distance < best && distance < std::max(14.f * scale, hull.halfBeam * pixels)) {
+            best = distance;
+            nearest = id;
         }
     }
-    if (nearest) select(*nearest);
+    const auto cay = camera.project(world(plane.pos, plane.altitude + CayFlight::cg), window);
+    if (cay && glm::distance(point, *cay) < best) {
+        select(true);
+        return true;
+    }
+    if (nearest) selectBoat(*nearest);
     return nearest.has_value();
 }
 
@@ -129,7 +148,7 @@ bool Controls::toggleRequested(const Context& c) const {
 void Controls::switchView() {
     drag.reset();
     if (flying()) air.resume(plane);
-    if (!aircraft) pilot.stop();
+    if (!aircraft) pilot().stop();
     paused = false;
     if (!manual && !transitioning()) {
         chartView = camera;
@@ -151,14 +170,16 @@ void Controls::center(V p) {
 void Controls::press(const Layout& l, V p, bool orbit) {
     if (l.pause.contains(p)) {
         paused = !paused;
-    } else if (l.boat.contains(p) || l.plane.contains(p)) {
-        select(l.plane.contains(p));
+    } else if (l.plane.contains(p)) {
+        select(true);
+    } else if (l.boat.contains(p) || l.yacht.contains(p) || l.bowrider.contains(p)) {
+        selectBoat(l.boat.contains(p) ? Vessel::Cruiser : l.yacht.contains(p) ? Vessel::Yacht : Vessel::Bowrider);
     } else if (l.follow.contains(p)) {
         following = !following;
         cameraCut = following;
     } else if (l.stop.contains(p)) {
         if (aircraft) air.land(plane);
-        else pilot.stop();
+        else pilot().stop();
     } else if (l.unit.contains(p)) {
         following = cameraCut = true;
     } else if (l.chart.contains(p)) {
@@ -198,7 +219,7 @@ void Controls::handleInput(Context& c, float dt) {
     const bool left = mouse ? in.mousePressed(MouseButton::Left) : !fingers.empty() && fingers.front().pressed;
     if (key(SDL_SCANCODE_SPACE)) paused = !paused;
     if (key(SDL_SCANCODE_L) && aircraft) air.land(plane);
-    if (key(SDL_SCANCODE_X) && !aircraft) pilot.stop();
+    if (key(SDL_SCANCODE_X) && !aircraft) pilot().stop();
     if (key(SDL_SCANCODE_F)) following = cameraCut = true;
     if (key(SDL_SCANCODE_R)) resetView();
 
@@ -291,7 +312,7 @@ void Controls::handleInput(Context& c, float dt) {
 }
 
 void Controls::track(Pose pose, float dt) {
-    shown = pose;
+    report(selected, pose);
     if (!manual) {
         if (transitioning()) camera = chartView;
         if (following) camera.target = focus();
@@ -334,15 +355,15 @@ std::optional<double> Controls::value(std::string_view name) const {
     if (name == "nav_air_x") return plane.pos.x;
     if (name == "nav_air_goal_x") return air.target.x;
     if (name == "nav_air_goal_z") return air.target.y;
-    if (name == "nav_speed") return shown.speed;
+    if (name == "nav_speed") return shown().speed;
     if (name == "nav_drive") return driving();
     if (name == "nav_fly") return flying();
     if (name == "nav_transition") return transitioning();
-    if (name == "nav_x") return shown.position.x;
-    if (name == "nav_z") return shown.position.y;
-    if (name == "nav_goal") return pilot.destination().has_value();
-    if (name == "nav_goal_x" && pilot.destination()) return pilot.destination()->x;
-    if (name == "nav_goal_z" && pilot.destination()) return pilot.destination()->y;
+    if (name == "nav_x") return shown().position.x;
+    if (name == "nav_z") return shown().position.y;
+    if (name == "nav_goal") return pilot().destination().has_value();
+    if (name == "nav_goal_x" && pilot().destination()) return pilot().destination()->x;
+    if (name == "nav_goal_z" && pilot().destination()) return pilot().destination()->y;
     if (name == "nav_follow") return following;
     return std::nullopt;
 }
@@ -351,6 +372,8 @@ std::optional<V> Controls::point(const Context& c, std::string_view name) const 
     const Layout l(c.app, flying(), cockpit);
     if (name == "nav_plane") return l.plane.center();
     if (name == "nav_boat") return l.boat.center();
+    if (name == "nav_bowrider") return l.bowrider.center();
+    if (name == "nav_yacht") return l.yacht.center();
     if (name == "nav_land") return l.stop.center();
     if (name == "nav_fly") return l.drive.center();
     if (name == "nav_cay") return camera.project(world(plane.pos, plane.altitude + CayFlight::cg), windowSize(c));
@@ -374,7 +397,7 @@ void Controls::drawMarkers(ui::Canvas& canvas, const Layout& l) const {
     const float u = l.u;
     const auto center = camera.project(focus(), canvas.window());
     if (center && Rect::at(V(0), canvas.window()).grown(canvas.window().y).contains(*center)) {
-        const float radius = std::max(16 * u, (aircraft ? 3.75f : 4.65f) * canvas.window().y /
+        const float radius = std::max(16 * u, (aircraft ? 3.75f : selected == Vessel::Yacht ? 11.6f : selected == Vessel::Bowrider ? 2.4f : 4.65f) * canvas.window().y /
                                (std::tan(camera.fovFor(canvas.window().x / canvas.window().y) / 2) * camera.distance));
         // A broken waterline ellipse keeps the deck visible at the closest zoom.
         for (int i = 0; i < 4; ++i) {
@@ -387,8 +410,8 @@ void Controls::drawMarkers(ui::Canvas& canvas, const Layout& l) const {
             canvas.polyline(arc, aircraft ? gold : mint, 1.65f * u, false);
         }
     }
-    if (aircraft ? air.active() : pilot.destination().has_value()) {
-        if (auto goal = project(aircraft ? air.target : *pilot.destination())) {
+    if (aircraft ? air.active() : pilot().destination().has_value()) {
+        if (auto goal = project(aircraft ? air.target : *pilot().destination())) {
             canvas.circle(*goal, 11 * u, panel);
             const auto color = aircraft ? gold : coral;
             canvas.ring(*goal, 10 * u, color, 2 * u);
@@ -438,6 +461,26 @@ void Controls::drawChart(Context& c, ui::Canvas& canvas, const Layout& l) const 
         canvas.line({p.x, r.min.y}, {p.x, r.max.y}, edge, u);
         canvas.line({r.min.x, p.y}, {r.max.x, p.y}, edge, u);
     }
+    for (const auto& reef : reefs) {
+        for (int j = 0; j < 12; ++j) {
+            const float t = (j + .5f) / 12;
+            const float width = reef.width * std::sqrt(4 * t * (1 - t));
+            canvas.line(map(reef.point(j / 12.f)), map(reef.point((j + 1) / 12.f)),
+                        rgb(0x246976), width * r.size().x / extent);
+        }
+    }
+    for (const auto& key : keys) {
+        std::array<V, 16> coast{};
+        const V axis(std::cos(key.angle), std::sin(key.angle));
+        for (int j = 0; j < 16; ++j) {
+            const float a = j * (6.2831853f / 16);
+            coast[j] = map(key.centre + axis * (key.radii.x * std::cos(a)) +
+                           V(-axis.y, axis.x) * (key.radii.y * std::sin(a)));
+        }
+        canvas.polyline(coast, rgb(0x398f92), 3 * u, true);
+        canvas.polygon(coast, rgb(0x83a872));
+        canvas.polyline(coast, rgb(0xf0d49c), .85f * u, true);
+    }
     std::array<V, 4> corners{};
     int i = 0;
     for (V uv : {V(0, 0), V(1, 0), V(1, 1), V(0, 1)}) {
@@ -446,16 +489,23 @@ void Controls::drawChart(Context& c, ui::Canvas& canvas, const Layout& l) const 
     }
     canvas.polygon(corners, rgb(0x99dfff, .16f));
     canvas.polyline(corners, muted, u, true);
-    const V p = map(shown.position);
-    if (pilot.destination()) {
-        const V destination = map(*pilot.destination());
+    for (auto id : vessels) {
+        if (id == selected) continue;
+        const auto& boat = poses[int(id)];
+        const V p = map(boat.position), bow = boat.forward() * u, right(-bow.y, bow.x);
+        canvas.polygon(std::array{p + 4.f * bow, p - 3.f * bow + 2.8f * right,
+                                  p - 3.f * bow - 2.8f * right}, muted);
+    }
+    const V p = map(shown().position);
+    if (pilot().destination()) {
+        const V destination = map(*pilot().destination());
         canvas.circle(destination, 3 * u, coral);
     }
     if (air.active()) canvas.ring(map(air.target), 4 * u, gold, 1.5f * u);
     const V cay = map(plane.pos);
     const bool separate = glm::distance(p, cay) > 13 * u;
     if (!aircraft || separate) {
-        const V bow = shown.forward() * u, right(-bow.y, bow.x);
+        const V bow = shown().forward() * u, right(-bow.y, bow.x);
         canvas.polygon(std::array{p + 8.f * bow, p - 5.f * bow + 5.f * right, p - 3.f * bow,
                                   p - 5.f * bow - 5.f * right}, mint);
     }
@@ -494,7 +544,7 @@ void Controls::draw(Context& c, double clock) const {
         if (aircraft) return; // The flight instruments already include airspeed.
         const V speed(l.strategy.max.x + 52 * u, p.y);
         canvas.rect(Rect::around(speed, V(88, 42) * u), panel, 10 * u);
-        label(speed, 16, mint, std::format("{:.1f} kn", std::abs(shown.speed) * 1.944f));
+        label(speed, 16, mint, std::format("{:.1f} kn", std::abs(shown().speed) * 1.944f));
         return;
     }
     if (transitioning()) return;
@@ -527,31 +577,41 @@ void Controls::draw(Context& c, double clock) const {
     }
     canvas.line(l.plus.center() - V(0, 7) * u, l.plus.center() + V(0, 7) * u, paper, 2 * u);
 
-    box(l.boat);
-    box(l.plane);
     const auto accent = aircraft ? gold : mint;
-    canvas.frame(aircraft ? l.plane : l.boat, accent, 1.6f * u, 10 * u);
-    const auto boatIcon = l.boat.center() - V(43, 0) * u;
-    canvas.polygon(std::array{boatIcon + V(-10, -1) * u, boatIcon + V(10, -1) * u,
-                              boatIcon + V(5, 5) * u, boatIcon + V(-8, 5) * u}, mint);
-    canvas.rect(Rect::around(boatIcon - V(1, 4) * u, V(9, 4) * u), mint, u);
+    const auto tab = [&](Rect rect, Vessel id, std::string_view name) {
+        box(rect);
+        const bool active = !aircraft && selected == id;
+        const auto color = active ? mint : muted;
+        if (active) canvas.frame(rect, mint, 1.6f * u, 10 * u);
+        const auto icon = rect.center() - V(43, 0) * u;
+        canvas.polygon(std::array{icon + V(-10, -1) * u, icon + V(10, -1) * u,
+                                  icon + V(5, 5) * u, icon + V(-8, 5) * u}, color);
+        if (id != Vessel::Bowrider) canvas.rect(Rect::around(icon - V(1, 4) * u, V(9, 4) * u), color, u);
+        if (id == Vessel::Yacht) canvas.rect(Rect::around(icon - V(2, 8) * u, V(6, 3) * u), color, u);
+        label(rect.center() + V(10, 0) * u, 14, color, name);
+    };
+    tab(l.boat, Vessel::Cruiser, "Cruiser");
+    tab(l.bowrider, Vessel::Bowrider, "Bowrider");
+    tab(l.yacht, Vessel::Yacht, "Yacht");
+    box(l.plane);
+    if (aircraft) canvas.frame(l.plane, gold, 1.6f * u, 10 * u);
     planeIcon(canvas, l.plane.center() - V(43, 0) * u, V(0, -u), u, gold);
-    label(l.boat.center() + V(10, 0) * u, 14, aircraft ? muted : mint, "Cruiser");
     label(l.plane.center() + V(10, 0) * u, 14, aircraft ? gold : muted, "Cay 172");
 
     box(l.unit);
     auto at = [&](float x, float y) { return l.unit.min + V(x, y) * u; };
-    const bool underway = pilot.destination().has_value();
-    const auto boatStatus = underway ? "EN ROUTE" : std::abs(shown.speed) > .05f ? "BRAKING" : "IDLE";
+    const bool underway = pilot().destination().has_value();
+    const auto boatStatus = underway ? "EN ROUTE" : std::abs(shown().speed) > .05f ? "BRAKING" : "IDLE";
     constexpr std::array flightStatus{"ON WATER", "TAKEOFF", "EN ROUTE", "ORBITING", "LOW PASS", "APPROACH", "LANDING", "SLOWING"};
-    label(at(14, 20), 16, paper, aircraft ? "Cay 172" : "Sport Cruiser", 0);
+    constexpr std::array names{"Bowrider", "Sport Cruiser", "Motor Yacht"};
+    label(at(14, 20), 16, paper, aircraft ? "Cay 172" : names[int(selected)], 0);
     label(at(253, 20), 12, accent, aircraft ? (plane.grounded ? "DOWN" : flightStatus[int(air.phase)]) : boatStatus, 1);
     canvas.line(at(14, 36), at(252, 36), edge, u);
-    const float degrees = aircraft ? plane.heading() : glm::degrees(shown.heading);
+    const float degrees = aircraft ? plane.heading() : glm::degrees(shown().heading);
     const int heading = (int(std::round(degrees)) % 360 + 360) % 360;
-    const float speed = aircraft ? plane.speed : std::abs(shown.speed);
+    const float speed = aircraft ? plane.speed : std::abs(shown().speed);
     const auto metric = aircraft ? std::format("{:.0f} m", std::max(0.f, plane.altitude)) :
-                         underway ? std::format("{:.0f} m", glm::distance(shown.position, *pilot.destination())) : "--";
+                         underway ? std::format("{:.0f} m", glm::distance(shown().position, *pilot().destination())) : "--";
     for (const auto& [x, title, value] : std::array<std::tuple<float, const char*, std::string>, 3>{
              {{51, "SPEED", std::format("{:.1f} kn", speed * 1.944f)},
               {133, "HEADING", std::format("{:03}°", heading)}, {215, aircraft ? "ALTITUDE" : "TO GO", metric}}}) {
@@ -578,7 +638,7 @@ void Controls::draw(Context& c, double clock) const {
         canvas.line(wheel, wheel + V(0, 7) * u, ink, 1.6f * u);
         label(l.drive.center() + V(11, 0) * u, 15, ink, "Drive");
     }
-    const bool idle = aircraft ? !plane.grounded && air.phase == AirPilot::Phase::Idle : !underway && std::abs(shown.speed) < .05f;
+    const bool idle = aircraft ? !plane.grounded && air.phase == AirPilot::Phase::Idle : !underway && std::abs(shown().speed) < .05f;
     if (idle && canvas.safe().size().x > 790 * u) {
         const auto hint = Rect::around({canvas.safe().center().x, l.stop.center().y}, V(204, 34) * u);
         canvas.rect(hint, panel, 17 * u);

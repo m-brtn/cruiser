@@ -9,12 +9,21 @@ Run `./build/release/cruiser --strategy` or choose **Strategy** from the cruise 
 The usual launch still starts at the helm. Press **2** for Strategy and **1** to return to the
 cruise. The Strategy menu also has **Free cruise**. Switching keeps each scene's state in memory.
 
-The sport cruiser is already selected. Right-click the sea to send it to a point on the 1.2 km square
-chart. It turns, accelerates and brakes on approach. A new order replaces the destination.
+The Sport Cruiser starts selected. Left-click a boat or use **Bowrider**, **Cruiser**
+or **Yacht** above the card. Right-click the sea or mini-map to send the selected boat
+to a point on the 1.2 km square chart. Each boat turns, accelerates and brakes
+independently. A new order replaces only that boat's destination.
 A coral marker shows the destination on the water and on the mini-map. The autopilot uses the
 same throttle, steering, buoyancy and drag as Free cruise. The wheel needs forward or reverse
 motion to turn the hull. The pilot can reverse to a nearby point astern or back up for room
 to approach a close target off the beam. Allow room for the turn and for braking.
+
+Seven small islands and eight submerged reefs appear on the mini-map. All three boats can cross
+the turquoise reefs. The pale sand around each island rises to a beach where you can run
+aground in **Drive**. The autopilot checks depth across the hull's path, slows near
+shoals and looks for a detour when a crossing is too shallow. Click on an island to stop
+in open water on the approach side. If no safe route exists the pilot brakes.
+See the [seabed design rules](#seabed-design-rules) when editing the chart.
 
 Select **Cay 172** above the unit card or left-click the floatplane. Right-click the water
 or the mini-map to send it to a point. On a touchscreen, tap the unit and then the water.
@@ -37,10 +46,10 @@ Choose **Strategy** or press **M** to hand the controls back. In flight the pilo
 circling the last destination, or the handover point inside the chart if no order was active.
 Taking over cancels a landing. On the water the pilot cuts power and slows to a stop.
 
-Select **Cruiser** to return to the boat. Each unit keeps its orders while the other is
-selected, including while you drive the boat. **Space** pauses both on the chart.
+Each unit keeps its orders while you select, drive or fly another unit.
+**Space** pauses the whole scene on the chart.
 
-Choose **Drive** on the Sport Cruiser card or press **M** to take the wheel in Open Sea.
+Choose **Drive** on a boat's card or press **M** to take the wheel in Open Sea.
 This resumes a paused chart and cancels the boat's current order. The camera moves behind the
 same boat over 1.25 seconds. You can steer immediately. Speed, heading, wake and weather
 carry through the transition. Use **W/S** for thrust and reverse, **A/D** to steer,
@@ -66,7 +75,7 @@ Run `ctest --preset release -R water_current --output-on-failure` to check both 
 | Input | Action |
 | --- | --- |
 | Drive / Fly / Strategy or M | Switch between the chart and the selected unit’s controls |
-| Left-click a model or use the Cruiser / Cay 172 buttons | Select and follow that unit |
+| Left-click a model or use the unit buttons above the card | Select and follow that unit |
 | Right-click on water or tap the touchscreen | Set the boat destination or the centre of the plane’s orbit |
 | L or Land | Land the selected plane or cancel takeoff |
 | Left-click on water | Leave the current order unchanged |
@@ -456,6 +465,76 @@ during depth and colour rendering. Each sun shadow map skips objects whose shado
 cannot reach its part of the view, allowing for wind and underwater refraction.
 
 The assets under `art/` are editable sources. Running the game does not require Blender.
+
+## Seabed design rules
+
+**Start with the silhouette.** Sketch a different curved ridge for each island.
+Vary its width along the way from a broad, planted end to a tapering sand spit.
+Leave a distinct inlet on the inside of a bend. Set the height from the local
+width so the tip barely clears the water and continues beneath it. Raising a
+central plateau and grading outwards fills in the inlet and leaves a round stump.
+
+In Strategy, edit the ridge stations in [StrategySea.h](src/sections/StrategySea.h).
+Each station gives a local centre and a half-width. In metres, the change in
+half-width must be smaller than the distance between successive centres.
+Keep the whole beach and its rocks inside the floatplane's takeoff exclusion area.
+
+Shape the reef, submerged sand, wet beach and dry bank as one continuous slope.
+Use **0.15 m of rise per horizontal metre** for reef approaches and **0.16 m/m** across
+the waterline as starting grades. Measure in world space so small islands keep gentle
+beaches. Seat rocks and palms on the finished surface and sample those same triangles
+for grounding.
+
+Vary the width of exposed sand along each shore. Let sand tongues extend into the
+lagoon and break up the opposite edge with patches of seagrass and coral. Avoid
+uniform halos, repeated rings and patterns that reveal the terrain grid. Blend the
+colour and normals where the detailed shore meets the channel floor.
+
+Small sand cays have clear beaches by default. Reserve exposed limestone for
+an occasional outcrop on a larger island. Enable it per island with `Cay::limestone`.
+Group palms and scrub unevenly on the higher ground and leave the low spit open.
+Keep the wet sand subtle so it doesn't trace a dark outline around the island.
+
+Compare several islands at normal Strategy zoom. The inlet and taper should
+read at that distance, and each island should be recognisable by its outline.
+Check the result overhead, obliquely and from the helm with sunlight and caustics
+enabled. Long parallel light streaks or stretched grain call for a slope check.
+In Strategy, keep offshore reefs passable (about 3 m deep) and confine grounding
+to the island beaches. Verify that the pilot can cross a reef, detour around an
+island and stop in safe water when ordered onto land.
+
+### Boat navigation
+
+The three pilots share a survey of the physics bed sampled every 2 m when
+the scene loads. Each builds its own clearance map using
+mean water level and static draft from the buoyancy box, calculated as mass
+divided by seawater density and waterplane area. The Bowrider draws about
+0.35 m, the Sport Cruiser 0.52 m and the Motor Yacht 1.08 m.
+Allow 0.45 m under the keel plus 0.25 m for terrain between
+samples. Keep narrow hazards in the physics bed and check their footprint
+against the survey grid. Decorative mesh details alone do not affect routing.
+
+[StrategyNavigation.h](src/sections/StrategyNavigation.h) checks straight
+passages against beam and hull overhang. For detours it searches a 4 m grid
+with A*, reserving room for the hull to swing and preferring wider turns.
+Changing hull dimensions, mass or mean water level replots the active order.
+Individual waves still act on the body without moving the planned route.
+The route planner checks the bed only. Allow room for other vessels.
+
+The scenario probes `nav_draft` and `nav_depth` report metres at rest and
+water depth at the boat's centre respectively. `nav_clearance` reports
+horizontal room beyond the hull's turning disc. `nav_legs` counts remaining
+route segments. Run `strategy_boat` for alternative hulls and `strategy_islands`
+for a crossing, a beach order and a navigable reef in the game. Run
+`strategy_fleet` for concurrent orders, switching helms and restarting.
+To compare all three boats on the same long passage, run this optional replay
+from the repository root. It saves a beach capture per boat.
+
+```sh
+./build/release/cruiser --strategy --window 960x540 --offscreen --no-settings \
+  --script "$PWD/scenarios/strategy_passage.txt" \
+  --user-dir "$PWD/build/release/checks/strategy_passage"
+```
 
 ## Develop the game and engine together
 

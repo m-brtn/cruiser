@@ -1,0 +1,55 @@
+# Plot across the nearest key on the 960 x 540 chart.
+set sea calm
+expect nav_draft > 0.51
+expect nav_draft < 0.53
+wait 0.4
+click 884 439 right
+expect nav_goal == 1
+expect nav_goal_x > 108
+expect nav_goal_z < -88
+expect nav_legs > 1
+mouse 50% 50%
+wheel -3
+wait 4
+expect nav_depth > 2
+capture approach.png
+wait 6
+expect nav_clearance > 0
+expect nav_depth > 2
+capture pass.png
+until nav_goal == 0 42
+wait 1
+expect nav_speed < 0.1
+expect nav_speed > -0.1
+expect nav_x > 108
+expect nav_z < -88
+capture arrived.png
+
+# An order on the beach must end in navigable water on this side of the island.
+click 874 445 right
+expect nav_goal_x > 53
+expect nav_goal_z < -54
+until nav_goal == 0 35
+wait 1
+expect nav_speed < 0.1
+expect nav_speed > -0.1
+expect nav_clearance > 3
+expect nav_depth > 2
+capture beach.png
+
+# A navigable bar must stay open on the same survey.
+tap Escape
+click @nav_restart
+wait 0.4
+click 874 452 right
+expect nav_legs == 1
+until nav_goal == 0 16
+wait 1.5
+expect nav_x > 29
+expect nav_x < 32
+expect nav_z > 12
+expect nav_z < 15
+expect nav_depth > 2.5
+expect nav_depth < 3.4
+capture reef.png
+quit

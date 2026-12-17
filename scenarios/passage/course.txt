@@ -1,0 +1,41 @@
+# Shared 960 x 540 chart course. Start west of the reef and stop over it.
+set boat_x -84
+set boat_z 14
+set boat_yaw -90
+wait .4
+click 874 452 right
+expect nav_legs == 1
+until nav_goal == 0 42
+wait 1.6
+expect nav_x > 28
+expect nav_x < 34
+expect nav_depth > 2.5
+expect nav_depth < 3.4
+
+# Cross the large island west to east, then order a return to the beach.
+set boat_x -460
+set boat_z -218
+set boat_yaw -90
+wait .6
+click 860 424 right
+expect nav_legs > 1
+wait 16
+expect nav_depth > 2
+expect nav_speed > 1
+expect nav_clearance > 0
+until nav_goal == 0 94
+wait 2
+expect nav_x > -91
+expect nav_x < -81
+expect nav_z < -214
+expect nav_z > -224
+click 838 424 right
+expect nav_goal == 1
+expect nav_goal_x > -250
+until nav_goal == 0 110
+wait 2
+expect nav_clearance > 3
+expect nav_speed < .2
+expect nav_speed > -.2
+expect nav_x < -132
+expect nav_depth > 2
