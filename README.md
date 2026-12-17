@@ -200,7 +200,7 @@ The Saltmarsh house selects one of three cooked meshes by distance and field of 
 stays visible during loading. The `water_house_lod` scenario compares the same view at
 full and reduced detail.
 
-The pinned Quench commit after 0.26.0 includes experimental cluster LOD and renderer-driven page requests. Launch
+[Quench 0.27.0](https://github.com/m-brtn/Quench/releases/tag/v0.27.0) includes experimental cluster LOD and renderer-driven page requests. Launch
 `./build/release/cruiser --section water --cluster-lod`.
 In the scene controls, **Cluster LOD error (px)** starts at 1.5. Set it to zero for full geometry.
 The pilot keeps the full Saltmarsh source resident while choosing detail per area of the house,
@@ -239,7 +239,7 @@ streamed root either loads a terminal mesh or a pair of proxies. Once the pair i
 GPU selection can refine each half separately. Moving away releases the children and restores
 the resident parent. The earlier 0.26.0 release still cooks and reads CRP1. Keep each executable
 with its own cooked assets. Both paths use `--cluster-pages`. Only streamed files use the new
-precision settings on disk. With the new pin the paged scene also opts into compact GPU vertex
+precision settings on disk. With Quench 0.27.0 the paged scene also opts into compact GPU vertex
 buffers on native Metal. Eligible rigid meshes use 44 bytes per vertex, with full-precision positions
 and UVs, half-float colours and 16-bit normalized directions. CPU decoding keeps full vertices.
 
@@ -253,6 +253,28 @@ Zero tolerance requests full visible detail subject to the pool cap. Portable re
 The 32 MiB cap excludes base meshes, CPU jobs, textures and the
 separate renderer workspace.
 Use `--cluster-lod` for the resident comparison. The usual distance switches remain the default.
+
+### Spatial pages on iPhone
+
+The Xcode build can use the macOS baker from the same checkout. Build it on the Mac
+and supply the executable when configuring a separate device build directory.
+
+```sh
+cmake --preset release
+cmake --build --preset release --target cruiser_bake_pages
+cmake --preset host-tools
+cmake --build --preset host-tools
+cmake --preset ios-xcode -B build/ios-pages -DQUENCH_IOS_TEAM="<team id>" \
+    -DCRUISER_HOST_BAKE_PAGES="$PWD/build/release/cruiser_bake_pages"
+```
+
+In `build/ios-pages/Cruiser.xcodeproj`, select the cruiser scheme and add
+`--saltmarsh --cluster-pages --cluster-memory-mib 48` to the launch arguments.
+The host baker uses the iOS cook of Saltmarsh. Xcode stages the resulting pages
+before signing. Rebuild the host tool when changing the geometry recipes or engine.
+The standard iOS preset omits these optional packs.
+
+### Measuring page streaming
 
 ```sh
 ctest --test-dir build/release -R water_cluster_pages --output-on-failure

@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.28)
 if(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0 CACHE STRING "Minimum macOS version" FORCE)
 endif()
-project(Cruiser VERSION 0.24.9 LANGUAGES C CXX)
+project(Cruiser VERSION 0.25.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG da1492847d1fecccd1f9b1429fbff563460cec29)
+    GIT_TAG 7876994e7b2f48e9b9fefd5b0addac9501a47649)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -64,39 +64,64 @@ target_link_libraries(cruiser PRIVATE quench_render quench_physics quench_ui)
 target_include_directories(cruiser PRIVATE src ${demo_build_info_dir})
 target_compile_definitions(cruiser PRIVATE QUENCH_DEMO_CONFIG="$<CONFIG>")
 add_dependencies(cruiser cruiser_build_info)
-# The pilot is available with the local Quench checkout until the next engine release.
+# Keep local overrides of older Quench versions usable for comparisons.
 file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/Renderer.h" cluster_lod_api REGEX "bool gpuClusterLod")
 if(cluster_lod_api)
     target_compile_definitions(cruiser PRIVATE CRUISER_CLUSTER_LOD=1)
 endif()
-if(cluster_lod_api AND NOT CMAKE_CROSSCOMPILING)
+if(CMAKE_SYSTEM_NAME STREQUAL "iOS" AND CMAKE_GENERATOR STREQUAL "Xcode")
+    set(CRUISER_HOST_BAKE_PAGES "" CACHE FILEPATH "Optional macOS cruiser_bake_pages from this checkout")
+    if(CRUISER_HOST_BAKE_PAGES)
+        if(NOT EXISTS "${CRUISER_HOST_BAKE_PAGES}" OR NOT cluster_lod_api)
+            message(FATAL_ERROR "iOS pages require a host cruiser_bake_pages executable and Quench cluster LOD")
+        endif()
+        set(ios_page_baker "${CRUISER_HOST_BAKE_PAGES}")
+    endif()
+endif()
+if(cluster_lod_api AND (NOT CMAKE_CROSSCOMPILING OR ios_page_baker))
     file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/MeshStream.h" page_api REGEX "bakePages")
+    if(ios_page_baker AND NOT page_api)
+        message(FATAL_ERROR "This Quench checkout cannot stream spatial pages")
+    endif()
     if(page_api)
-        add_executable(cruiser_bake_pages tools/BakeCoast.cpp src/Geometry.cpp)
-        target_include_directories(cruiser_bake_pages PRIVATE src)
-        target_link_libraries(cruiser_bake_pages PRIVATE quench_render quench_app quench_meshoptimizer)
         file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/MeshStream.h" branch_api REGEX "bakeBranch")
+        if(ios_page_baker)
+            # Quench copies the staged assets into the bundle before Xcode signs it.
+            set(page_baker "${ios_page_baker}")
+            set(page_destination "${CMAKE_CURRENT_BINARY_DIR}/quench_game/cruiser/assets/pages")
+        else()
+            add_executable(cruiser_bake_pages tools/BakeCoast.cpp src/Geometry.cpp)
+            target_include_directories(cruiser_bake_pages PRIVATE src)
+            target_link_libraries(cruiser_bake_pages PRIVATE quench_render quench_app quench_meshoptimizer)
+            if(branch_api)
+                target_compile_definitions(cruiser_bake_pages PRIVATE CRUISER_BRANCHES=1)
+            endif()
+            set(page_baker cruiser_bake_pages)
+            set(page_destination "$<TARGET_FILE_DIR:cruiser>/assets/pages")
+        endif()
         file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/Scene.h" compact_api REGEX "bool compactVertices")
         if(compact_api)
             target_compile_definitions(cruiser PRIVATE CRUISER_COMPACT_VERTICES=1)
         endif()
         if(branch_api)
             target_compile_definitions(cruiser PRIVATE CRUISER_BRANCHES=1)
-            target_compile_definitions(cruiser_bake_pages PRIVATE CRUISER_BRANCHES=1)
         endif()
         set(page_dir "${CMAKE_CURRENT_BINARY_DIR}/quench_cooked/cruiser_pages")
         set(house_file "${CMAKE_CURRENT_BINARY_DIR}/quench_cooked/cruiser_leaves/saltmarsh/Saltmarsh.qmodel")
         add_custom_command(OUTPUT "${page_dir}/baked.stamp"
-            COMMAND cruiser_bake_pages "${house_file}" "${page_dir}"
+            COMMAND "${page_baker}" "${house_file}" "${page_dir}"
             COMMAND ${CMAKE_COMMAND} -E touch "${page_dir}/baked.stamp"
-            DEPENDS cruiser_bake_pages cruiser_leaves "${house_file}"
+            DEPENDS "${page_baker}" cruiser_leaves "${house_file}"
             VERBATIM)
-        # Multi-config generators place the executable in a configuration subdirectory.
         add_custom_target(cruiser_pages
-            COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different "${page_dir}" "$<TARGET_FILE_DIR:cruiser>/assets/pages"
+            COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different "${page_dir}" "${page_destination}"
             DEPENDS "${page_dir}/baked.stamp"
             VERBATIM)
-        add_dependencies(cruiser cruiser_pages)
+        if(ios_page_baker)
+            add_dependencies(cruiser_assets cruiser_pages)
+        else()
+            add_dependencies(cruiser cruiser_pages)
+        endif()
         target_compile_definitions(cruiser PRIVATE CRUISER_PAGES=1)
         file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/MeshStream.h" feedback_api REGEX "bool requestCluster")
         if(feedback_api)
