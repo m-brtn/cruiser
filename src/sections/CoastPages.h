@@ -36,7 +36,12 @@ public:
         std::istringstream input(*file);
         std::string tag;
         unsigned n = 0;
-        if (!(input >> tag >> n >> pack.rocks) || tag != "CRP1" || !n || n > 65536)
+#if CRUISER_BRANCHES
+        constexpr auto schema = "CRP2";
+#else
+        constexpr auto schema = "CRP1";
+#endif
+        if (!(input >> tag >> n >> pack.rocks) || tag != schema || !n || n > 65536)
             return Error{"Invalid page index " + prefix};
         pack.pages.resize(n);
         for (unsigned i = 0; i < n; ++i) {
@@ -46,11 +51,32 @@ public:
             if (!(input >> p.group >> triangles >> b.center.x >> b.center.y >> b.center.z >> b.radius >> b.error) ||
                 !triangles || p.group > (kind == Shore ? 7u : 0u) || !(b.radius >= 0 && b.error >= 0))
                 return Error{"Invalid page bounds " + prefix};
+#if CRUISER_BRANCHES
+            unsigned count;
+            if (!(input >> count) || (count != 0 && (count != 2 || !(b.error > 0))))
+                return Error{"Invalid branch " + prefix};
+            p.children.resize(count);
+            for (auto& child : p.children) {
+                auto& c = child.bounds;
+                if (!(input >> c.center.x >> c.center.y >> c.center.z >> c.radius >> c.error) ||
+                    !(c.radius >= 0 && c.error > 0 && c.error < b.error))
+                    return Error{"Invalid branch bounds " + prefix};
+            }
+#endif
             pack.triangles += triangles;
         }
         for (unsigned i = 0; i < n; ++i)
-            if (pack.pages[i].bounds.error > 0)
-                pack.pages[i].id = stream.addPage(prefix + "-" + std::to_string(i) + ".qmodel");
+            if (pack.pages[i].bounds.error > 0) {
+                auto& page = pack.pages[i];
+                auto path = prefix + "-" + std::to_string(i);
+#if CRUISER_BRANCHES
+                page.id = stream.addPage(path + ".qmodel", page.children.empty() ? 1 : 2);
+                for (unsigned j = 0; j < page.children.size(); ++j)
+                    page.children[j].id = stream.addPage(path + "-" + std::to_string(j) + ".qmodel");
+#else
+                page.id = stream.addPage(path + ".qmodel");
+#endif
+            }
         pack.model = assets.loadModel(prefix + ".qmodel", 1.f);
         return {};
     }
@@ -153,7 +179,17 @@ public:
             const auto parts = pack.model->parts();
             const auto version = pack.model->version();
             for (auto& slot : site.slots) {
+#if CRUISER_BRANCHES
+                const auto& branch = pack.pages[slot.part];
+                const bool split = !branch.children.empty();
+                if (split && slot.handle && version == site.version) {
+                    if (stream.updateBranch(slot.handle, branch.id, branch.children)) ++pack.active;
+                    continue;
+                }
+                const auto meshes = split ? std::span<const MeshId>{} : stream.meshes(branch.id);
+#else
                 const auto meshes = stream.meshes(pack.pages[slot.part].id);
+#endif
 #if CRUISER_GPU_PAGE_FEEDBACK
                 const bool detail = site.visible && !meshes.empty() && stream.clusterWanted(slot.handle);
 #else
@@ -194,6 +230,9 @@ private:
         MeshStream::Page bounds;
         MeshStream::Id id = 0;
         unsigned group = 0;
+#if CRUISER_BRANCHES
+        std::vector<MeshStream::Child> children;
+#endif
     };
     struct Pack {
         Model model;

@@ -1,0 +1,38 @@
+# Resolve an intermediate level, refine children, then release the whole shared grid.
+section water
+windows off
+set view street
+set clouds off
+set wind 0
+set freeze 1
+set cluster_gpu on
+set cluster_lod on
+set cluster_memory_mib 48
+camera 180 35 360 1150 4 -900
+until saltmarsh == 1 30
+set saltmarsh_render hidden
+set stress_count 100
+set stress_rocks dense
+until page_dense_ready == 1 15
+mark page_splits
+mark page_refinements
+camera 180 10 6 1173.5 0.6 -896.5
+until page_dense > 0 15
+until d_page_splits > 0 15
+until d_page_refinements > 0 15
+wait 0.5
+until page_pending == 0 15
+expect page_source > 0
+expect page_peak <= 33554432
+expect lod_limit == 50331648
+expect lod_workspace <= 50331648
+expect page_failures == 0
+capture detail.png
+mark page_evictions
+camera 180 35 360 1150 4 -900
+until page_dense == 0 15
+until d_page_evictions > 0 15
+until page_bytes == 0 15
+expect page_failures == 0
+set stress_count 0
+quit

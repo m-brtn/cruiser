@@ -200,7 +200,7 @@ The Saltmarsh house selects one of three cooked meshes by distance and field of 
 stays visible during loading. The `water_house_lod` scenario compares the same view at
 full and reduced detail.
 
-The pinned Quench 0.26.0 includes experimental cluster LOD and renderer-driven page requests. Launch
+The pinned Quench commit after 0.26.0 includes experimental cluster LOD and renderer-driven page requests. Launch
 `./build/release/cruiser --section water --cluster-lod`.
 In the scene controls, **Cluster LOD error (px)** starts at 1.5. Set it to zero for full geometry.
 The pilot keeps the full Saltmarsh source resident while choosing detail per area of the house,
@@ -233,6 +233,14 @@ and for testing the two loaders side by side. Generated packs stay in the build 
 
 Run `./build/release/cruiser --cluster-pages` for the paged pilot. Add `--saltmarsh --cluster-memory-mib 48` to start at the helm with a 48 MiB workspace. The Saltmarsh house, six boulder
 variants, two bluffs and the revetments share a 32 MiB pool of uploaded detail with the dense test rock.
+
+With `MeshStream::bakeBranch` in the pinned engine, the cooker emits CRP2 indices. Each
+streamed root either loads a terminal mesh or a pair of proxies. Once the pair is ready,
+GPU selection can refine each half separately. Moving away releases the children and restores
+the resident parent. The earlier 0.26.0 release still cooks and reads CRP1. Keep each executable
+with its own cooked assets. Both paths use `--cluster-pages`. Only streamed files use the new
+precision settings. Decoded geometry still uses full-size vertices.
+
 With `gpuPageRequests` enabled (the default), native Metal selects visible page
 roots on the GPU and merges placements by page ID. The largest projected error gets priority.
 The compute pass uses current opaque Hi-Z when available, including when draws use temporal
@@ -267,6 +275,17 @@ CPU feedback binary. All use 48 MiB including request buffers. The script resets
 the start of each measured section and fails if GPU modes fall back to CPU. In a scenario,
 `set cluster_page_gpu off` isolates the CPU path. `page_hidden` counts occluded placements
 before merging, and `page_buffers` reports feedback storage in bytes.
+
+To compare against a preserved 0.26.0 Release binary and its own assets, run
+`python3 -B tools/cluster_pages_bench.py --flat-exe PATH --out build/clusters/hierarchy48`.
+Both builds run the same 48 MiB route with GPU requests, first in forward and then reverse order.
+`page_splits` and `page_refinements` count cumulative placement transitions.
+`page_source` counts encoded bytes published by the stream including reloads. These counters
+span the process, so the grid row includes the preceding coast. The distant grid tests the
+resident base. Add `--close-grid` with a fresh output directory to time a third camera
+after the shared dense meshes load. This extends the process lifetime and can affect both
+memory peaks. Run `ctest --preset release -R water_cluster_branches` with the pinned engine
+to exercise close-up refinement and release in the shared grid.
 
 ### Resident comparison
 

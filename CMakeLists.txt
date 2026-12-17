@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG a3e8aa3219e1a8fcfd537a80860c47047907e542)
+    GIT_TAG 7fa691a88f53b063db63d4e71b0f3bba2b507eaa)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -75,6 +75,11 @@ if(cluster_lod_api AND NOT CMAKE_CROSSCOMPILING)
         add_executable(cruiser_bake_pages tools/BakeCoast.cpp src/Geometry.cpp)
         target_include_directories(cruiser_bake_pages PRIVATE src)
         target_link_libraries(cruiser_bake_pages PRIVATE quench_render quench_app quench_meshoptimizer)
+        file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/MeshStream.h" branch_api REGEX "bakeBranch")
+        if(branch_api)
+            target_compile_definitions(cruiser PRIVATE CRUISER_BRANCHES=1)
+            target_compile_definitions(cruiser_bake_pages PRIVATE CRUISER_BRANCHES=1)
+        endif()
         set(page_dir "${CMAKE_CURRENT_BINARY_DIR}/quench_cooked/cruiser_pages")
         set(house_file "${CMAKE_CURRENT_BINARY_DIR}/quench_cooked/cruiser_leaves/saltmarsh/Saltmarsh.qmodel")
         add_custom_command(OUTPUT "${page_dir}/baked.stamp"
@@ -187,6 +192,12 @@ if(NOT CMAKE_CROSSCOMPILING)
                 --cluster-pages --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_cluster_feedback.txt
                 --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_cluster_feedback)
             set_tests_properties(water_cluster_feedback PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+        endif()
+        if(branch_api)
+            add_test(NAME water_cluster_branches COMMAND cruiser --frame-size 960x540 --offscreen --no-settings --no-audio
+                --cluster-pages --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_cluster_branches.txt
+                --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_cluster_branches)
+            set_tests_properties(water_cluster_branches PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
         endif()
         if(cluster_memory_api)
             add_test(NAME water_cluster_memory COMMAND cruiser --frame-size 960x540 --offscreen --no-settings --cluster-lod

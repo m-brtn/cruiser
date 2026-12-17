@@ -2550,6 +2550,11 @@ public:
             if (name == "page_read") return double(m_pageRead);
             if (name == "page_hidden") return double(m_pageHidden);
 #endif
+#if CRUISER_BRANCHES
+            if (name == "page_splits") return double(st.splits);
+            if (name == "page_refinements") return double(st.refinements);
+            if (name == "page_source") return double(st.sourceBytes);
+#endif
             if (name == "page_wanted") return double(st.wanted);
             if (name == "page_resident") return double(st.resident);
             if (name == "page_pending") return double(st.pending);
@@ -2945,6 +2950,10 @@ public:
         if (m_pages) {
             const auto& st = m_pages->stats();
 #if CRUISER_CLUSTER_FEEDBACK
+#if CRUISER_BRANCHES
+            details += std::format(" page_splits={} page_refinements={} page_source={}", st.splits, st.refinements,
+                                   st.sourceBytes);
+#endif
             details += std::format(" page_feedback=1 page_wanted={}", st.wanted);
 #if CRUISER_GPU_PAGE_FEEDBACK
             details +=

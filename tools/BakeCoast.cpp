@@ -71,6 +71,10 @@ struct Pack {
     assets::ModelData base;
     std::ostringstream records;
     unsigned streamed = 0, full = 0, coarse = 0;
+#if CRUISER_BRANCHES
+    unsigned branches = 0;
+    std::size_t oldBytes = 0, newBytes = 0;
+#endif
 
     void add(const MeshData& source, unsigned group, unsigned material = 0, unsigned size = 4096) {
         auto pages = MeshStream::bakePages(source, size);
@@ -80,16 +84,47 @@ struct Pack {
             reduceSeams(page);
             unsigned tris = page.fallback.indices.size() / 3;
             coarse += tris;
+#if CRUISER_BRANCHES
+            std::vector<MeshStream::Page> children;
+#endif
             if (!page.detail.empty()) {
                 auto check = assets::readModel(page.detail);
                 if (!check || !(page.error > 0)) throw std::runtime_error("invalid detail");
                 tris = check->meshes.front().indices.size() / 3;
-                save(dir / (name + "-" + std::to_string(base.meshes.size()) + ".qmodel"), page.detail);
+                const auto path = name + "-" + std::to_string(base.meshes.size());
+#if CRUISER_BRANCHES
+                auto branch = MeshStream::bakeBranch(page);
+                if (!branch) throw std::runtime_error(branch.error());
+                oldBytes += page.detail.size();
+                newBytes += branch->payload.size();
+                children = std::move(branch->children);
+                page.detail = std::move(branch->payload);
+                if (!children.empty()) {
+                    ++branches;
+                    unsigned total = 0;
+                    for (unsigned j = 0; j < children.size(); ++j) {
+                        auto& child = children[j];
+                        auto leaf = assets::readModel(child.detail);
+                        if (!leaf) throw std::runtime_error(leaf.error());
+                        total += leaf->meshes.front().indices.size() / 3;
+                        newBytes += child.detail.size();
+                        save(dir / (path + "-" + std::to_string(j) + ".qmodel"), child.detail);
+                    }
+                    if (total != tris) throw std::runtime_error("incomplete branch coverage");
+                }
+#endif
+                save(dir / (path + ".qmodel"), page.detail);
                 ++streamed;
             }
             covered += tris;
             records << std::setprecision(9) << group << ' ' << tris << ' ' << page.center.x << ' ' << page.center.y
                     << ' ' << page.center.z << ' ' << page.radius << ' ' << page.error << '\n';
+#if CRUISER_BRANCHES
+            records << children.size() << '\n';
+            for (auto& child : children)
+                records << child.center.x << ' ' << child.center.y << ' ' << child.center.z << ' ' << child.radius
+                        << ' ' << child.error << '\n';
+#endif
             auto& m = base.meshes.emplace_back(modelMesh(page.fallback));
             m.name = name + std::to_string(base.meshes.size());
             m.material = material;
@@ -106,7 +141,14 @@ struct Pack {
         if (!data) throw std::runtime_error(data.error());
         save(dir / (name + ".qmodel"), *data);
         std::ofstream index(dir / (name + ".idx"));
-        index << "CRP1 " << base.meshes.size() << ' ' << rocks << '\n' << records.str();
+#if CRUISER_BRANCHES
+        std::cout << name << " branches " << branches << " previous bytes " << oldBytes << " packed bytes " << newBytes
+                  << '\n';
+        index << "CRP2 ";
+#else
+        index << "CRP1 ";
+#endif
+        index << base.meshes.size() << ' ' << rocks << '\n' << records.str();
         index.close();
         if (!index) throw std::runtime_error("cannot write index");
         std::cout << name << " triangles " << full << " fallback " << coarse << " parts " << base.meshes.size()
