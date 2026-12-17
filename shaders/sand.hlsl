@@ -1758,5 +1758,7 @@ QuenchSurface sand(QuenchSurfaceInput i) {
 }
 #endif
 
+// All finishes use opaque or blended coverage. Only the plants surface tests alpha.
+#define QUENCH_SOLID_SURFACE 1
 #define QUENCH_SURFACE sand
 #include "quench/SurfaceEntries.hlsli"

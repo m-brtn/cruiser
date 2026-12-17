@@ -622,7 +622,9 @@ Result<MeshId> staticScenery(Scene& scene, const MeshData& mesh, [[maybe_unused]
 // Upload each spatial cell independently so the camera and every shadow cascade can
 // reject it. A triangle belongs to one cell. Its complete vertices define the bounds,
 // even where a long roof, road or wire crosses the nominal cell boundary.
-Result<void> addBlocks(Scene& scene, const MeshData& source, MaterialDesc material, float extent,
+// Consume each source after street and occlusion extraction so successive block uploads
+// can reuse its CPU storage during scene construction.
+Result<void> addBlocks(Scene& scene, MeshData source, MaterialDesc material, float extent,
                        std::vector<InstanceId>& instances) {
     std::map<std::pair<int, int>, std::vector<std::uint32_t>> cells;
     for (std::size_t k = 0; k < source.indices.size(); k += 3) {
@@ -727,7 +729,11 @@ public:
         }
         m_menu = c.cruiserMenu;
         m_jobs = &c.app.jobs();
+#if CRUISER_COMPACT_VERTICES
+        m_scene.emplace(c.app.device(), c.clusterPages);
+#else
         m_scene.emplace(c.app.device());
+#endif
         Scene& s = *m_scene;
         if (m_strategy) return initOpenSea(c, s);
 
@@ -3829,6 +3835,8 @@ private:
         const auto aggregate = roadMix(scene);
         if (!aggregate) return Error{aggregate.error()};
         const auto seabanks = staticScenery(scene, shelf), viaduct = staticScenery(scene, bridge);
+        shelf = {};
+        bridge = {};
         if (!seabanks) return Error{seabanks.error()};
         if (!viaduct) return Error{viaduct.error()};
         m_bed.push_back(scene.addInstance(
@@ -3884,7 +3892,7 @@ private:
         m_plasterMaps = {m_scans->loadTexture("materials/plaster_color.ktx2"),
                          m_scans->loadTexture("materials/plaster_mr.ktx2"),
                          m_scans->loadTexture("materials/plaster_normal.ktx2")};
-        if (auto r = addBlocks(scene, town.facades,
+        if (auto r = addBlocks(scene, std::move(town.facades),
                                {.surface = shore,
                                 .roughness = 0.78f,
                                 .textures = {m_plasterMaps[0]->texture(), m_plasterMaps[1]->texture(),
@@ -3897,7 +3905,7 @@ private:
         island::BoatYard yard(town);
         const auto wire = island::BoatYard::meshPattern(scene);
         if (!wire) return Error{wire.error()};
-        if (auto r = addBlocks(scene, yard.wire,
+        if (auto r = addBlocks(scene, std::move(yard.wire),
                                {.roughness = 0.52f,
                                 .metallic = 0.43f,
                                 .blend = BlendMode::AlphaBlend,
@@ -3916,7 +3924,7 @@ private:
         m_poleMaps = {m_scans->loadTexture("materials/wood_color.ktx2"), m_scans->loadTexture("materials/wood_mr.ktx2"),
                       m_scans->loadTexture("materials/wood_normal.ktx2")};
         if (auto r =
-                addBlocks(scene, town.poles,
+                addBlocks(scene, std::move(town.poles),
                           {.roughness = 0.96f,
                            .textures = {m_poleMaps[0]->texture(), m_poleMaps[1]->texture(), m_poleMaps[2]->texture()},
                            .name = "weathered utility poles"},
@@ -3926,8 +3934,8 @@ private:
         m_pavingMaps = {m_scans->loadTexture("materials/limestone_color.ktx2"),
                         m_scans->loadTexture("materials/limestone_mr.ktx2"),
                         m_scans->loadTexture("materials/limestone_normal.ktx2")};
-        const auto exterior = [&](const MeshData& mesh, const auto& maps, const char* name) {
-            return addBlocks(scene, mesh,
+        const auto exterior = [&](MeshData& mesh, const auto& maps, const char* name) {
+            return addBlocks(scene, std::move(mesh),
                              {.surface = shore,
                               .roughness = 1.f,
                               .textures = {maps[0]->texture(), maps[1]->texture(), maps[2]->texture(), shelter},
@@ -3938,7 +3946,7 @@ private:
         if (auto r = exterior(town.plaster, m_plasterMaps, "lime render"); !r) return r;
         if (auto r = exterior(town.paving, m_pavingMaps, "limestone paving"); !r) return r;
         if (auto r = exterior(town.siding, m_poleMaps, "painted weatherboards"); !r) return r;
-        if (auto r = addBlocks(scene, town.walls,
+        if (auto r = addBlocks(scene, std::move(town.walls),
                                {.surface = shore,
                                 .roughness = 0.76f,
                                 .textures = {TextureId{}, turf, *aggregate, shelter},
@@ -3947,7 +3955,7 @@ private:
                                112.f, m_district);
             !r)
             return r;
-        if (auto r = addBlocks(scene, town.glass,
+        if (auto r = addBlocks(scene, std::move(town.glass),
                                {.surface = shore,
                                 .roughness = 0.14f,
                                 .metallic = 0.09f,

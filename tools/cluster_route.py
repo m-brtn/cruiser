@@ -2,6 +2,7 @@
 
 import argparse
 import math
+from pathlib import Path
 
 
 def scenario(mode, budget):
@@ -47,11 +48,41 @@ wait 0.4
 quit""")
 
 
+def soak():
+    """Repeat the branch scenario without captures in one macOS process, including warm-up."""
+    source = Path(__file__).resolve().parents[1] / "scenarios" / "water_cluster_branches.txt"
+    lines = source.read_text().splitlines()
+    start = lines.index("mark page_splits")
+    lap = lines[start:lines.index("set stress_count 0")]
+    lap.remove("capture detail.png")
+    print(*lines[:start], sep="\n")
+    for step in range(1, 91):
+        print(f"log lap_{step:02d}")
+        print(*lap, sep="\n")
+        print("""until page_pending == 0 15
+wait 0.6
+expect page_bytes == 0
+expect gpu_resources > 0
+expect memory_mb > 0
+expect memory_cpu_mb > 0""")
+        if step == 3:
+            print("mark memory_mb\nmark memory_cpu_mb")
+    print("""expect d_memory_cpu_mb < 128
+expect d_memory_mb < 512
+set stress_count 0
+quit""")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("mode", choices=("on", "off", "ids"))
+    parser.add_argument("mode", choices=("on", "off", "ids", "soak"))
     parser.add_argument("--mib", type=int, default=0, help="workspace cap, zero for engine default")
     args = parser.parse_args()
     if not 0 <= args.mib <= 512:
         parser.error("--mib must be in [0, 512]")
-    scenario(args.mode, args.mib)
+    if args.mode == "soak":
+        if args.mib not in (0, 48):
+            parser.error("the soak scenario uses the 48 MiB branch test")
+        soak()
+    else:
+        scenario(args.mode, args.mib)

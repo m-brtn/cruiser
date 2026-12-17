@@ -1,0 +1,66 @@
+section water
+windows off
+set view street
+set clouds off
+set wind 0
+set sun_elevation 38
+set sun_azimuth 32
+camera 180 5 26 -11.8 5.7 -110
+until saltmarsh == 1 30
+until house_lod == 0 30
+set cluster_gpu on
+set cluster_lod on
+set cluster_memory_mib 48
+set aa none
+set dither 0
+set freeze 1
+set clock 4
+wait 1.5
+until tree_pending == 0 30
+until page_pending == 0 15
+expect page_bytes <= 33554432
+expect page_failures == 0
+expect page_house > 0
+capture house.png
+camera 180 10 24 -52 1 -196
+wait 1.2
+until tree_pending == 0 30
+until page_pending == 0 15
+expect page_bytes <= 33554432
+expect page_failures == 0
+expect page_shore > 0
+capture rocks.png
+camera 180 10 36 -138 4 -104
+wait 1.2
+until tree_pending == 0 30
+until page_pending == 0 15
+expect page_bytes <= 33554432
+expect page_failures == 0
+capture bluff.png
+camera 180 3 900 -11.8 5.7 -110
+wait 1.2
+until tree_pending == 0 30
+until page_pending == 0 15
+expect page_bytes <= 33554432
+expect page_failures == 0
+expect page_bytes == 0
+capture fallback.png
+camera 180 35 360 1150 4 -900
+set saltmarsh_render hidden
+set stress_count 100
+set stress_rocks dense
+wait 1.5
+until tree_pending == 0 30
+until page_pending == 0 15
+expect page_bytes <= 33554432
+expect page_failures == 0
+capture grid.png
+camera 180 10 6 1173.5 0.6 -896.5
+wait 1.2
+until page_pending == 0 15
+expect page_bytes <= 33554432
+expect page_failures == 0
+expect page_dense > 0
+capture close.png
+set stress_count 0
+quit

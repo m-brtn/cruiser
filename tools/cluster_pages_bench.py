@@ -28,7 +28,7 @@ def run(exe, out, order, mode, close_grid=False):
     script = root / "route.txt"
     with script.open("w") as commands, contextlib.redirect_stdout(commands):
         scenario(selection, budget)
-    if label in ("cpu48", "gpu48", "hiz48", "flat48", "tree48"):
+    if label in ("cpu48", "gpu48", "hiz48", "flat48", "original48", "tree48"):
         # Same route and waits. Count only the timed regions and keep startup out of demand counts.
         controls = "set cluster_page_gpu " + ("off" if label == "cpu48" else "on")
         if label == "hiz48":
@@ -67,6 +67,8 @@ def results(out, order, mode, close_grid=False):
         line = next(s for s in log.splitlines() if f"perf: {case}:" in s and " frames;" in s)
         frames, avg, p95, p99, worst = re.search(
             r"(\d+) frames; frame ms avg ([\d.]+).*?p95 ([\d.]+) p99 ([\d.]+) max ([\d.]+)", line).groups()
+        cpu = re.search(r"cpu ms avg [\d.]+ p50 ([\d.]+).*?p99 ([\d.]+)", line)
+        thermal = re.search(r"thermal (\w+)", line)
         counters = {k: int(v) for k, v in re.findall(r"(\w+)=(\d+)", line)}
         if budget and (counters["lod_limit"] != budget * MIB or counters["lod_workspace"] > budget * MIB):
             raise RuntimeError(f"Workspace check failed in {root}")
@@ -76,9 +78,9 @@ def results(out, order, mode, close_grid=False):
             raise RuntimeError(f"Baseline already uses feedback in {root}")
         if label == "flat48" and "page_splits" in counters:
             raise RuntimeError(f"Expected a flat page build in {root}")
-        if label == "tree48" and not all(counters.get("page_" + key) for key in ("splits", "refinements", "source")):
+        if label in ("tree48", "original48") and not all(counters.get("page_" + key) for key in ("splits", "refinements", "source")):
             raise RuntimeError(f"Missing cumulative branch activity in {root}")
-        if label in ("gpu48", "hiz48", "flat48", "tree48"):
+        if label in ("gpu48", "hiz48", "flat48", "original48", "tree48"):
             if not counters.get("page_gpu") or not counters.get("page_read") or counters["page_cpu"]:
                 raise RuntimeError(f"GPU demand was not active throughout {case} in {root}")
             if label == "hiz48" and counters["page_hiz"] != counters["page_gpu"]:
@@ -90,7 +92,7 @@ def results(out, order, mode, close_grid=False):
         if case == "grid":
             grid_refinements = counters.get("page_refinements", 0)
         if case == "close" and (not counters["page_dense"] or counters["page_pending"] or
-                                (label == "tree48" and counters["page_refinements"] <= grid_refinements)):
+                                (label in ("tree48", "original48") and counters["page_refinements"] <= grid_refinements)):
             raise RuntimeError(f"No settled dense detail in {root}")
         if case in ("grid", "close") and (counters["stress_cells"], counters["dense_tris"], counters["house_tris"]) != (
                 100, 123904, 391074):
@@ -103,7 +105,8 @@ def results(out, order, mode, close_grid=False):
                round(counters.get("page_peak", 0) / MIB, 2), round(counters.get("page_bytes", 0) / MIB, 2),
                counters.get("page_uploads", 0), counters.get("page_evictions", 0), counters.get("page_pending", 0),
                counters.get("page_wanted", ""), *[counters.get("page_" + key, "") for key in
-                   ("gpu", "cpu", "read", "hiz", "hidden", "buffers", "splits", "refinements", "source")]]
+                   ("gpu", "cpu", "read", "hiz", "hidden", "buffers", "splits", "refinements", "source")],
+               *(cpu.groups() if cpu else ("", "")), thermal[1] if thermal else ""]
 
 
 def main():
@@ -116,16 +119,18 @@ def main():
     comparison.add_argument("--prior-exe", type=Path, help="also include the previous CPU feedback executable")
     comparison.add_argument("--baseline-exe", type=Path, help="compare a prior pages build to feedback and resident at 48 MiB")
     comparison.add_argument("--flat-exe", type=Path, help="compare flat GPU pages to hierarchical GPU pages at 48 MiB")
-    parser.add_argument("--close-grid", action="store_true", help="append settled dense close-up to --flat-exe runs")
+    comparison.add_argument("--tree-exe", type=Path, help="compare two hierarchical GPU builds at 48 MiB")
+    parser.add_argument("--close-grid", action="store_true", help="append settled dense close-up to --flat-exe or --tree-exe runs")
     args = parser.parse_args()
-    if args.close_grid and not args.flat_exe:
-        parser.error("--close-grid requires --flat-exe")
+    if args.close_grid and not (args.flat_exe or args.tree_exe):
+        parser.error("--close-grid requires --flat-exe or --tree-exe")
     modes = MODES
     if args.gpu_pages or args.prior_exe:
         labels = (["prior48"] if args.prior_exe else []) + ["cpu48", "gpu48", "hiz48"]
         modes = [(label, "pages", "on", 48) for label in labels]
-    if args.flat_exe:
-        modes = [(label, "pages", "on", 48) for label in ("flat48", "tree48")]
+    if args.flat_exe or args.tree_exe:
+        reference = "flat48" if args.flat_exe else "original48"
+        modes = [(label, "pages", "on", 48) for label in (reference, "tree48")]
     if args.baseline_exe:
         modes = [("resident48", "lod", "on", 48), ("baseline48", "pages", "on", 48),
                  ("feedback48", "pages", "on", 48)]
@@ -135,7 +140,8 @@ def main():
         writer = csv.writer(file)
         writer.writerow("mode order case frames avg_ms fps p95_ms p99_ms max_ms process_peak_mib peak_rss_mib "
                         "workspace_end_mib detail_peak_mib detail_end_mib uploads evictions pending wanted_end "
-                        "gpu cpu reads hiz hidden feedback_bytes splits refinements source_bytes".split())
+                        "gpu cpu reads hiz hidden feedback_bytes splits refinements source_bytes "
+                        "cpu_p50_ms cpu_p99_ms thermal".split())
         for order, sequence in [("forward", modes), ("reverse", reversed(modes))]:
             for mode in sequence:
                 if not args.summarize:
@@ -144,6 +150,8 @@ def main():
                         exe = args.prior_exe
                     if mode[0] == "flat48":
                         exe = args.flat_exe
+                    if mode[0] == "original48":
+                        exe = args.tree_exe
                     run(exe.resolve(), out, order, mode, args.close_grid)
                 for row in results(out, order, mode, args.close_grid):
                     writer.writerow(row)

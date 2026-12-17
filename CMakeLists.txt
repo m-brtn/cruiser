@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 7fa691a88f53b063db63d4e71b0f3bba2b507eaa)
+    GIT_TAG da1492847d1fecccd1f9b1429fbff563460cec29)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -76,6 +76,10 @@ if(cluster_lod_api AND NOT CMAKE_CROSSCOMPILING)
         target_include_directories(cruiser_bake_pages PRIVATE src)
         target_link_libraries(cruiser_bake_pages PRIVATE quench_render quench_app quench_meshoptimizer)
         file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/MeshStream.h" branch_api REGEX "bakeBranch")
+        file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/Scene.h" compact_api REGEX "bool compactVertices")
+        if(compact_api)
+            target_compile_definitions(cruiser PRIVATE CRUISER_COMPACT_VERTICES=1)
+        endif()
         if(branch_api)
             target_compile_definitions(cruiser PRIVATE CRUISER_BRANCHES=1)
             target_compile_definitions(cruiser_bake_pages PRIVATE CRUISER_BRANCHES=1)

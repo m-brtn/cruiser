@@ -239,7 +239,9 @@ streamed root either loads a terminal mesh or a pair of proxies. Once the pair i
 GPU selection can refine each half separately. Moving away releases the children and restores
 the resident parent. The earlier 0.26.0 release still cooks and reads CRP1. Keep each executable
 with its own cooked assets. Both paths use `--cluster-pages`. Only streamed files use the new
-precision settings. Decoded geometry still uses full-size vertices.
+precision settings on disk. With the new pin the paged scene also opts into compact GPU vertex
+buffers on native Metal. Eligible rigid meshes use 44 bytes per vertex, with full-precision positions
+and UVs, half-float colours and 16-bit normalized directions. CPU decoding keeps full vertices.
 
 With `gpuPageRequests` enabled (the default), native Metal selects visible page
 roots on the GPU and merges placements by page ID. The largest projected error gets priority.
@@ -278,7 +280,11 @@ before merging, and `page_buffers` reports feedback storage in bytes.
 
 To compare against a preserved 0.26.0 Release binary and its own assets, run
 `python3 -B tools/cluster_pages_bench.py --flat-exe PATH --out build/clusters/hierarchy48`.
+Use `--tree-exe PATH` instead of `--flat-exe PATH` for a previous hierarchical build.
 Both builds run the same 48 MiB route with GPU requests, first in forward and then reverse order.
+For independent image comparisons run `--script scenarios/water_cluster_views.txt` with
+`--cluster-pages --frame-size 1120x630 --offscreen --no-settings --no-audio` and a separate
+`--user-dir` per build. The script fixes the wave clock after loading and freezing the scene.
 `page_splits` and `page_refinements` count cumulative placement transitions.
 `page_source` counts encoded bytes published by the stream including reloads. These counters
 span the process, so the grid row includes the preceding coast. The distant grid tests the
@@ -286,6 +292,18 @@ resident base. Add `--close-grid` with a fresh output directory to time a third 
 after the shared dense meshes load. This extends the process lifetime and can affect both
 memory peaks. Run `ctest --preset release -R water_cluster_branches` with the pinned engine
 to exercise close-up refinement and release in the shared grid.
+
+For a separate memory check on macOS, repeat 90 refinements and evictions without restarting.
+The generated scenario uses the 48 MiB branch test. It samples live resources, CPU memory and
+physical footprint after each eviction. Growth is measured from the third lap.
+
+```sh
+mkdir -p build/clusters/soak
+python3 -B tools/cluster_route.py soak > build/clusters/soak/route.txt
+/usr/bin/time -l build/release/cruiser --cluster-pages --frame-size 1120x630 --offscreen \
+  --no-settings --no-audio --user-dir "$PWD/build/clusters/soak" \
+  --script "$PWD/build/clusters/soak/route.txt" > build/clusters/soak/run.log 2>&1
+```
 
 ### Resident comparison
 
