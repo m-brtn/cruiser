@@ -16,8 +16,32 @@ same throttle, steering, buoyancy and drag as Free cruise. The wheel needs forwa
 motion to turn the hull. The pilot can reverse to a nearby point astern or back up for room
 to approach a close target off the beam. Allow room for the turn and for braking.
 
+Select **Cay 172** above the unit card or left-click the floatplane. Right-click the water
+or the mini-map to send it to a point. On a touchscreen, tap the unit and then the water.
+It takes off and circles roughly 120 m from the point at about 40 m altitude. At speed the
+pilot banks about 56° in the orbit and can command up to 65° in a turn. Occasionally the
+Cay makes a **Low pass**, skims the water with the inside wing and climbs back into the turn.
+A new order moves the centre of the orbit, even during a low pass or landing approach.
+With the plane selected, choose **Land** or press **L**. The pilot leaves the circle,
+lines up for a straight approach and slows on the water near the last point. If the floats
+skim past the touchdown area, the pilot goes around. On the water, **Abort** or
+**L** cuts power and lets the plane slow down. Give another order to take off again.
+
+Choose **Fly** or press **M** with Cay 172 selected to take the controls on the water
+or in the air. The camera moves behind the same plane. Press **Space** for full power,
+**A/D** to bank, **Down/Up** to raise or lower the nose and **V** for the cockpit.
+The radio shows the bearing and range to the cruiser. **R** resets just the plane on the
+water. After a crash the card offers **Retry**. See [flight controls](#fly-the-cay-172).
+
+Choose **Strategy** or press **M** to hand the controls back. In flight the pilot resumes
+circling the last destination, or the handover point inside the chart if no order was active.
+Taking over cancels a landing. On the water the pilot cuts power and slows to a stop.
+
+Select **Cruiser** to return to the boat. Each unit keeps its orders while the other is
+selected, including while you drive the boat. **Space** pauses both on the chart.
+
 Choose **Drive** on the Sport Cruiser card or press **M** to take the wheel in Open Sea.
-This resumes a paused chart and cancels the current order. The camera moves behind the
+This resumes a paused chart and cancels the boat's current order. The camera moves behind the
 same boat over 1.25 seconds. You can steer immediately. Speed, heading, wake and weather
 carry through the transition. Use **W/S** for thrust and reverse, **A/D** to steer,
 drag to look around, scroll to zoom and press **C** to restore the chase view. On touch
@@ -41,19 +65,21 @@ Run `ctest --preset release -R water_current --output-on-failure` to check both 
 
 | Input | Action |
 | --- | --- |
-| Drive / Strategy or M | Switch between the chart and the wheel in Open Sea |
-| Right-click on water or tap the touchscreen | Set the destination |
+| Drive / Fly / Strategy or M | Switch between the chart and the selected unit’s controls |
+| Left-click a model or use the Cruiser / Cay 172 buttons | Select and follow that unit |
+| Right-click on water or tap the touchscreen | Set the boat destination or the centre of the plane’s orbit |
+| L or Land | Land the selected plane or cancel takeoff |
 | Left-click on water | Leave the current order unchanged |
-| X or Stop | Cancel the order and brake |
+| X or Stop | Cancel the selected boat’s order and brake |
 | WASD, arrows, left drag or finger drag | Pan and release follow mode |
 | Wheel, + / -, pinch or zoom buttons | Zoom between 24 and 520 m from the camera target |
 | Middle drag or Alt (Option) + left drag | Rotate horizontally and tilt vertically |
 | Q / E | Rotate the view |
 | Z / C | Lower the camera angle / look more directly down |
-| Click compass / R | Face north / restore camera and follow the boat |
-| F or click the boat card | Follow the boat |
+| Click compass / R | Face north / restore camera and follow the selection |
+| F or click the unit card | Follow the selection |
 | Click Following | Release the camera |
-| Left / right click on the mini-map | Move the camera / send the boat |
+| Left / right click on the mini-map | Move the camera / send the selected unit |
 | Space | Pause movement while keeping navigation and orders available |
 | Esc or P | Open or close the pause menu |
 
@@ -96,7 +122,9 @@ independently of the preset. The switch is unavailable on backends without ray q
 
 To compare reflections, pause at **Saltmarsh**, select **Graphics → Water → Medium** or **High**,
 then cycle **Reflections** between **Off** (sky only), **SSR** (screen space) and **RT + SSR**.
-The last option needs a Quench build with `waterRayReflections` and a ray-capable backend.
+On mobile the choices are **Off** and **SSR**. A saved **RT + SSR** preference is converted
+to **SSR** before the first frame to avoid a startup crash on iPhone. On desktop **RT + SSR**
+needs a Quench build with `waterRayReflections` and a ray-capable backend.
 It can show the hidden side of the hull and pier in nearby waves. Distant water keeps SSR.
 The **RT water** badge beside FPS indicates the pass ran. Ray shadows are independent.
 Low water always shows the sky alone.
@@ -148,6 +176,10 @@ then ease the nose up or let the wing lift the aircraft clear at full power.
 Gain height before retracting the flaps with **Z**. Watch the climb rate as
 the wing unloads. Use **S** to reduce power for a water landing.
 
+The Cay carries steady red (left), green (right) and white (tail) position lights.
+The red fin beacon and white wingtip strobes flash independently of the camera.
+The paired landing and taxi lamps illuminate the approach at dusk and at night.
+
 | Control | Action |
 | --- | --- |
 | Space | Set full power, or return to idle from full power |
@@ -157,13 +189,15 @@ the wing unloads. Use **S** to reduce power for a water landing.
 | Q / E | Left / right rudder, primary steering on water |
 | Z / X | Retract / extend flaps one step (0, 10, 20, 30 degrees) |
 | V / C | Toggle pilot view / return to chase view |
-| R / F | Reset the aircraft / continue to Day |
+| R / F | Reset the aircraft / next vehicle in Free cruise |
 
-On touch screens use the left arrows to steer, UP and DN for the nose,
-the right arrows for power, FLP to cycle the flaps and V for the pilot view.
+On touch screens in Fly and Free cruise, hold **T− / T+** on the left for power.
+The arrows below bank the plane. On the right, hold either side of **‹ RUD ›**
+for left or right rudder. The upper **DN** button lowers the nose. The lower **UP**
+button raises it. Tap **FLP** to cycle the flaps and **V** to switch views.
 The instrument strip shows knots, heading, altitude in feet, climb in feet per
 minute, RPM, flap position, power and flight state. The cockpit stack shows
-the bearing and nautical miles to Saltmarsh and elapsed time since reset.
+elapsed time and the bearing and nautical miles to Saltmarsh in Free cruise or the boat in Fly.
 
 The flight model tracks velocity separately from attitude. Control deflection
 changes rotation rates, so releasing a key leaves some momentum. Counter

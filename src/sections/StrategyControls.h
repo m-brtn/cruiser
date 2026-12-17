@@ -1,7 +1,7 @@
 #pragma once
 
 #include "Demo.h"
-#include "StrategyBoat.h"
+#include "StrategyFlight.h"
 
 #include <quench/ui/Canvas.h>
 
@@ -13,12 +13,15 @@ struct Layout;
 class Controls {
     OrbitCamera& camera;
     bool& cameraCut;
+    const CayFlight& plane;
+    const bool& cockpit;
+    bool aircraft = false;
     quench::ui::FontId font{};
     Pose shown;
     bool following = true;
     float zoom = 0;
     bool manualPitch = false;
-    bool atWheel = false;
+    bool manual = false;
     OrbitCamera chartView, departure;
     float travel = 1.f;
     struct Drag {
@@ -30,10 +33,15 @@ class Controls {
 public:
     bool paused = false;
     Autopilot pilot;
+    AirPilot air;
 
-    Controls(OrbitCamera& view, bool& cut) : camera(view), cameraCut(cut) { resetView(); }
+    Controls(OrbitCamera& view, bool& cut, const CayFlight& cay, const bool& pilotView)
+        : camera(view), cameraCut(cut), plane(cay), cockpit(pilotView) { resetView(); }
+    void restart();
     void resetView();
-    bool driving() const { return atWheel; }
+    bool manualControl() const { return manual; }
+    bool driving() const { return manual && !aircraft; }
+    bool flying() const { return manual && aircraft; }
     bool transitioning() const { return travel < 1.f; }
     bool toggleRequested(const Context& c) const;
     void switchView();
@@ -47,6 +55,10 @@ public:
     std::optional<V> point(const Context& c, std::string_view name) const;
 
 private:
+    void select(bool selectPlane);
+    void order(V point);
+    glm::vec3 focus() const;
+    bool pick(V point, V window, float scale);
     void center(V p);
     void press(const Layout& l, V p, bool orbit);
     void drawMarkers(quench::ui::Canvas& canvas, const Layout& l) const;

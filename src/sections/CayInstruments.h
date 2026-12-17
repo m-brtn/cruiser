@@ -74,10 +74,11 @@ inline void flightDisplay(const CayFlight& f, ImDrawList& draw, ImVec2 origin, f
 
 // The fixed pilot view projects the readouts onto the three radio bezels in the model.
 template <typename Project>
-inline void cayStack(const CayFlight& f, ImDrawList& draw, glm::vec2 destination, Project project) {
+inline void cayStack(const CayFlight& f, ImDrawList& draw, const char* beacon, glm::vec2 destination,
+                     Project project) {
     const float bearing = std::fmod(540.f - glm::degrees(std::atan2(destination.x, destination.y)), 360.f);
     const int seconds = int(f.elapsed);
-    const std::string rows[]{std::format("SALT {:03}", int(std::round(bearing)) % 360),
+    const std::string rows[]{std::format("{} {:03}", beacon, int(std::round(bearing)) % 360),
                              std::format("{:.2f} NM", glm::length(destination) / 1852.f),
                              std::format("T {:02}:{:02}", seconds / 60, seconds % 60)};
     for (int i = 0; i < 3; i++) {

@@ -182,6 +182,22 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_include_directories(strategy_boat_tests PRIVATE src/sections)
     target_link_libraries(strategy_boat_tests PRIVATE quench_glm)
     add_test(NAME strategy_boat COMMAND strategy_boat_tests)
+    add_executable(strategy_flight_tests tests/StrategyFlightTests.cpp)
+    target_include_directories(strategy_flight_tests PRIVATE src/sections)
+    target_link_libraries(strategy_flight_tests PRIVATE quench_glm)
+    add_test(NAME strategy_flight_physics COMMAND strategy_flight_tests)
+    add_test(NAME strategy_flight COMMAND cruiser --strategy --window 960x540 --offscreen --no-settings
+        --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_flight.txt
+        --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_flight)
+    set_tests_properties(strategy_flight PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    add_test(NAME strategy_fly COMMAND cruiser --strategy --window 960x540 --offscreen --no-settings
+        --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_fly.txt
+        --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_fly)
+    set_tests_properties(strategy_fly PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    add_test(NAME strategy_fly_touch COMMAND cruiser --mobile --strategy --window 844x390 --offscreen --no-settings
+        --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_fly_touch.txt
+        --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_fly_touch)
+    set_tests_properties(strategy_fly_touch PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     add_test(NAME strategy COMMAND cruiser --strategy --frame-size 960x540 --offscreen
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy)

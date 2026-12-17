@@ -14,6 +14,15 @@ scene = doc["scenes"][doc.get("scene", 0)]["nodes"]
 joints = []
 bind = []
 
+# The static asset shows all lamps lit. In flight the scene supplies the
+# flashing emitters, leaving the actual lenses visible between pulses.
+for material in doc["materials"]:
+    if material["name"] in ("17 | Beacon", "18 | Strobe"):
+        material.pop("emissiveFactor", None)
+        material.get("extensions", {}).pop("KHR_materials_emissive_strength", None)
+        if not material.get("extensions"):
+            material.pop("extensions", None)
+
 
 def accessor(raw, kind, component, count):
     data.extend(bytes(-len(data) % 4))

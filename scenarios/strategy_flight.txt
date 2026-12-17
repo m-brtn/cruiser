@@ -1,0 +1,73 @@
+# Select the parked Cay without ordering the boat, fly on while the player drives.
+until plane_ready == 1 4
+capture fleet.png
+click @nav_cay
+until nav_plane == 1 0.1
+expect nav_parked == 1
+click @nav_chart right
+expect nav_air_goal_x > 299
+expect nav_air_goal_z > 299
+expect nav_goal == 0
+until plane_afloat == 0 25
+wait 4
+expect plane_altitude > 5
+click @nav_boat
+expect nav_plane == 0
+click @nav_drive
+expect nav_drive == 1
+mark nav_air_x
+wait 2
+expect d_nav_air_x > 10
+click @nav_strategy
+until nav_transition == 0 2
+click @nav_plane
+until nav_orbit == 1 65
+wait 10
+expect plane_altitude > 30
+expect nav_air_distance > 95
+expect nav_air_distance < 145
+capture orbit.png
+tap Space
+mark nav_air_x
+wait 0.3
+expect d_nav_air_x == 0
+tap Space
+until nav_skim == 1 15
+until plane_wing_contacts > 0 16
+expect plane_afloat == 0
+capture skim.png
+until plane_altitude > 30 25
+expect nav_orbit == 1
+expect plane_grounded == 0
+click @nav_land
+expect nav_landing == 1
+until plane_afloat == 1 55
+until nav_parked == 1 35
+expect plane_grounded == 0
+expect plane_speed < 0.1
+expect nav_air_distance < 40
+capture landed.png
+# Select and order by touch, cancel takeoff, then restart in the default view.
+touch @nav_boat
+touch @nav_plane
+touch 75% 30%
+until nav_parked == 0 0.1
+wait 1
+touch @nav_land
+until nav_parked == 1 15
+tap Escape
+click @nav_restart
+expect nav_plane == 0
+expect nav_parked == 1
+expect nav_air_x == 16
+# Orders to different units can run concurrently.
+click @nav_chart right
+click @nav_plane
+click 74% 29% right
+wait 1.5
+expect nav_goal == 1
+expect nav_speed > 1
+expect plane_speed > 1
+tap L
+expect nav_goal == 1
+until nav_parked == 1 15

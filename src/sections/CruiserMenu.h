@@ -64,6 +64,7 @@ class CruiserMenu {
     bool distantScenery = true;
     bool limitShadows = false;
     bool raySupported = false;
+    bool waterRaysSupported = false;
     bool savedRayShadows = false;
     static constexpr int rayRow = Count + 1;
     static constexpr int distanceRow = rayRow + 1;
@@ -127,7 +128,7 @@ public:
     float shadowRange(float distance) const { return limitShadows ? std::min(distance, 120.f) : distance; }
     bool distanceEnabled() const { return distantScenery; }
     enum Result { Stay, Resume, Next, Restart, SwitchMode, ResetCamera };
-    bool canTraceWater() const { return raySupported && hasWaterRays<Settings>; }
+    bool canTraceWater() const { return waterRaysSupported; }
     bool startWithRayShadows() const { return raySupported && savedRayShadows; }
     void toggleRayShadows(const App& app, Settings& s) {
         if (!raySupported) return;
@@ -138,6 +139,9 @@ public:
     }
     void init(App& app) {
         raySupported = app.device().caps().rayTracing;
+        // Hybrid water reflections can prevent startup on iPhone even with hardware RT.
+        // Leave ray shadows independent and use the same gate for restore, cycling and rendering.
+        waterRaysSupported = raySupported && hasWaterRays<Settings> && !app.mobile();
         font = quench::ui::addFont("cruiser", {"fonts/Manrope-Bold.ttf"});
         quality = app.mobile() ? Profile{2, 0, 1, 2, 1} : Profile{3, 1, 1, 2, 1};
         if (app.scripted() || !quench::fs::userExists(file)) return;
@@ -149,11 +153,13 @@ public:
             p[i] = (*data)[i] - '0';
             if (p[i] < 0 || p[i] >= sizes[i]) return;
         }
-        if (!canTraceWater() && p[Mirrors] == 2) p[Mirrors] = 1;
+        const bool fallback = !canTraceWater() && p[Mirrors] == 2;
+        if (fallback) p[Mirrors] = 1;
         quality = p;
         distantScenery = data->size() == Count || (*data)[Count] != '0';
         limitShadows = data->size() >= Count + 2 && (*data)[Count + 1] == '1';
         savedRayShadows = data->size() >= Count + 3 && (*data)[Count + 2] == '1';
+        if (fallback && app.mobile()) save(app);
     }
     void apply(Settings& s) const {
         s.renderScale = renderScale();
@@ -280,7 +286,7 @@ public:
         return Stay;
     }
     void draw(const App& app, int cruise, float speed, int minute, std::string_view weather, bool rayActive,
-              bool mirrorActive, const CurrentSettings& current, bool driving) const {
+              bool mirrorActive, const CurrentSettings& current, bool manual, bool flying) const {
         using namespace quench::ui;
         const Layout l(app, page, strategy);
         const bool graphics = page == Page::Graphics;
@@ -421,16 +427,28 @@ public:
             arrow(315, y, 1, primary ? ink : mint);
         }
         if (mainPage) {
-            if (driving && app.mobile()) {
+            if (flying && app.mobile()) {
+                label(175, l.height - 58, 12, muted, "Left   Power and bank   /   Right   Pitch and rudder", .5f);
+                label(175, l.height - 41, 12, muted, "FLP   Flaps   /   V   Cockpit", .5f);
+                label(175, l.height - 24, 12, muted, "Tap Strategy to return to the chart", .5f);
+            } else if (flying) {
+                label(175, l.height - 58, 12, muted, "W / S   Power   /   A / D   Bank   /   Q / E   Rudder", .5f);
+                label(175, l.height - 41, 12, muted, "Down / Up   Pitch   /   Z / X   Flaps   /   V   Cockpit", .5f);
+                label(175, l.height - 24, 12, muted, "R   Reset plane   /   M   Return to strategy", .5f);
+            } else if (manual && app.mobile()) {
                 label(175, l.height - 58, 12, muted, "Steer on the left   /   Throttle on the right", .5f);
                 label(175, l.height - 41, 12, muted, "Drag to orbit   /   Pinch to zoom", .5f);
                 label(175, l.height - 24, 12, muted, "Tap Strategy to return to the chart", .5f);
-            } else if (driving) {
+            } else if (manual) {
                 label(175, l.height - 58, 12, muted, "W / S   Throttle and reverse   /   A / D   Steer", .5f);
                 label(175, l.height - 41, 12, muted, "Drag to orbit   /   Scroll to zoom   /   C   Chase", .5f);
                 label(175, l.height - 24, 12, muted, "M   Return to strategy", .5f);
+            } else if (strategy && app.mobile()) {
+                label(175, l.height - 58, 12, muted, "Select Cruiser or Cay 172, then tap the sea", .5f);
+                label(175, l.height - 41, 12, muted, "Tap Land to bring the plane down", .5f);
+                label(175, l.height - 24, 12, muted, "Drag to pan   /   Pinch to zoom", .5f);
             } else if (strategy) {
-                label(175, l.height - 58, 12, muted, "Right-click water or map to move   /   X to stop", .5f);
+                label(175, l.height - 58, 12, muted, "Right-click to move   /   X stop   /   L land", .5f);
                 label(175, l.height - 41, 12, muted, "Drag or WASD to pan   /   Scroll to zoom", .5f);
                 label(175, l.height - 24, 12, muted, "Middle or Alt + drag to orbit   /   Q E   /   Z C", .5f);
             }

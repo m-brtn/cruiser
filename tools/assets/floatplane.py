@@ -1,7 +1,8 @@
 """Generate the Cruiser floatplane in a fresh Blender background session.
 blender -b -t 8 --factory-startup --python-exit-code 1 -P tools/assets/floatplane.py -- [view ...]
 Views: Lagoon, Profile, Overhead, Stern, Port, Number, Harbour, Interior, Panel,
-Floats, Cockpit, Elevation, Front. Pass 'final' for production samples.
+Floats, Cockpit, Elevation, Front, PortLight, StarboardLight, AftLight, BeaconDetail, LandingDetail.
+Pass 'final' for production samples.
 """
 import bpy, bmesh, sys, subprocess, shutil
 from pathlib import Path
@@ -58,9 +59,14 @@ ivory=mat('15 | Parchment','DFCAAA',0,.54)
 walnut=mat('16 | Espresso welt','532F22',0,.48)
 pad=mat('09 | Slate','455761',.16,.65)
 seam=mat('10 | Flush joints','758285',.45,.41)
-red=mat('11 | Port','FF2712',.2,.19,1,1.7)
-green=mat('12 | Starboard','00FF9B',.2,.19,1,1.7)
-lamp=mat('13 | Landing','FFECC7',.18,.15,1,1.4)
+port=mat('11 | Port','FF0E03',.09,.135,1,3.8)
+green=mat('12 | Starboard','00EF64',.09,.135,1,3.4)
+lamp=mat('13 | Landing','FFEAC5',.12,.14,1,8.)
+red=mat('17 | Beacon','FF0B01',.08,.14,1,3.7)
+strobe=mat('18 | Strobe','DBF1FF',.08,.13,1,9.)
+clear=mat('19 | Tail position','FFFAEC',.08,.13,1,3.)
+emerald=mat('20 | Emerald lens','009D43',.18,.11,1,.38)
+ruby=mat('21 | Ruby lens','BA0605',.18,.11,1,.46)
 def collection(name,parent=None):
     c=bpy.data.collections.new(name)
     (parent or sc.collection).children.link(c)
@@ -73,6 +79,7 @@ cabin=collection('04  •  Cabin',plane)
 gear=collection('05  •  Twin floats',plane)
 trim=collection('06  •  Livery and hardware',plane)
 prop=collection('07  •  Propeller',plane)
+lights=collection('08  •  Exterior lights',plane)
 studio=collection('PREVIEW  /  excluded from GLB')
 batches={}
 pivots={}
@@ -287,6 +294,77 @@ def split(tab,s,name,a,b,h,num):
     for r in between(a+.09,b-.09,3):
         p=foil(tab,s,r,h,-1)
         ball(c,name,metal,p,(.017,.043,.015),8,4)
+# Each fixture is a single loft. Adjacent steps share a ring, so neither the
+# metal lip nor the active lens needs a transparent overlapping surface.
+def optic(name,origin,axis,u,v,profile,count=20,power=1):
+    def curve(x):
+        return (1 if x>=0 else -1)*abs(x)**power
+    def ring(d,w,h):
+        return [origin+axis*d+u*(w*curve(cos(a)))+v*(h*curve(sin(a))) for a in angles(count)]
+    rows=[ring(*section[:3]) for section in profile]
+    for i,(_,_,_,finish) in enumerate(profile[1:]):
+        grid(lights,name,finish,rows[i:i+2],True)
+    add(lights,name,profile[0][3],rows[0],[tuple(reversed(range(count)))])
+    add(lights,name,profile[-1][3],rows[-1],[tuple(range(count))])
+
+def tip_lights(s,side):
+    # The tangent runs aft along the swept nose of the wingtip. Roll the
+    # fixture with the droop of the cap and bury its shoe in the airfoil.
+    normal=V((s*.85,-.526,0)).normalized()
+    along=V((s*.526,.85,-.16)).normalized()
+    up=normal.cross(along)*s
+    p=foil(main,s,5.36,0,0)-along*.022
+    optic('Wingtip fairing '+side,p,normal,along,up,[
+        (-.077,.085,.014,blue),(-.045,.115,.033,blue),(-.012,.108,.038,blue),
+        (.002,.098,.036,blue),(.005,.096,.035,metal),(.006,.091,.032,dark)],24,.84)
+    lens=port if s>0 else green
+    rim=ruby if s>0 else emerald
+    optic('Position '+side,p,normal,along,up,[
+        (.004,.068,.029,black),(.008,.068,.029,black),(.011,.066,.027,metal),
+        (.012,.063,.025,metal),(.021,.059,.024,rim),
+        (.031,.049,.020,rim),(.037,.037,.015,lens),(.043,.017,.007,lens)])
+    for end in (-1,1):
+        bolt=p+along*(end*.080)
+        rod(lights,'Wingtip fairing '+side,metal,bolt+normal*.005,bolt+normal*.008,.0038,.003,k=8)
+    # Outboard domes clear the full span so a flash is visible from aft.
+    q=foil(main,s,5.41,.148,0)
+    optic('Strobe '+side,q,X*s,Y,Z,[
+        (-.064,.065,.016,blue),(-.035,.090,.027,blue),(-.009,.070,.031,blue),
+        (.003,.048,.029,blue),(.006,.040,.028,black),(.011,.038,.027,metal),
+        (.012,.034,.024,seam),(.024,.031,.023,strobe),(.033,.023,.017,strobe),
+        (.037,.012,.009,strobe)],16)
+
+def approach_lights():
+    # Paired sealed beams share a recessed, swept mounting plate.
+    u=(foil(main,1,4.24,0,0)-foil(main,1,4.,0,0)).normalized()
+    n=u.cross(Z).normalized()
+    up=n.cross(u)
+    p=foil(main,1,4.124,0,0)
+    optic('Approach fairing',p,n,u,up,[
+        (-.074,.146,.039,white),(-.035,.156,.059,white),(-.005,.148,.060,white),
+        (.002,.142,.058,metal),(.004,.139,.054,dark)],32,.58)
+    for i,name in [(-1,'Landing'),(1,'Taxi')]:
+        optic(name,p+u*(i*.060),n,u,up,[
+            (.002,.046,.046,black),(.008,.046,.046,black),(.012,.044,.044,metal),
+            (.013,.040,.040,metal),(.010,.037,.037,dark),(.006,.031,.031,metal),
+            (.009,.027,.027,ivory),(.013,.024,.024,lamp),(.016,.014,.014,lamp)],24)
+        bolt=p+u*(i*.122)
+        rod(lights,'Approach fairing',metal,bolt+n*.003,bolt+n*.006,.004,.003,k=8)
+
+def fin_lights():
+    optic('Beacon pedestal',V((0,5.136,3.132)),Z,X,Y,[
+        (-.026,.018,.076,white),(-.010,.041,.102,white),(.005,.046,.088,white),
+        (.012,.043,.058,white),(.014,.042,.049,black),(.021,.040,.045,metal)])
+    optic('Beacon',V((0,5.136,3.152)),Z,X,Y,[
+        (0,.037,.042,dark),(.005,.037,.042,dark),(.008,.036,.041,ruby),
+        (.016,.036,.041,ruby),(.018,.034,.039,ruby),(.021,.036,.041,red),
+        (.031,.035,.040,red),(.033,.033,.038,ruby),(.036,.035,.040,ruby),
+        (.044,.031,.036,ruby),(.049,.021,.026,ruby)])
+    optic('Tail position',V((0,5.49,3.137)),Y,X,Z,[
+        (-.135,.006,.007,white),(-.115,.010,.011,white),(-.056,.022,.023,white),(.004,.024,.026,white),
+        (.011,.022,.023,metal),(.012,.019,.020,dark),(.020,.017,.018,clear),
+        (.026,.011,.012,clear)],16)
+
 front=[0,.004,.015,.039,.08,.14,.23,.32,.45,.58]
 for s,side in [(-1,'R'),(1,'L')]:
     for c,tab,b,h,n in [(wings,main,5.16,.727,'Wing '),(tail,stab,1.63,.628,'Stabilizer ')]:
@@ -301,9 +379,7 @@ for s,side in [(-1,'R'),(1,'L')]:
     a=V((s*.518,-.784,1.132)); b=foil(main,s,2.81,.264,-1)
     rod(wings,'Lift struts',white,a,b,.032,.029,12,2.55)
     for p in (a,b): ball(wings,'Strut fairings',white,p,(.091,.139,.064),12)
-    p=foil(main,s,5.355,.129,0)
-    ball(wings,'Tip light housings',metal,p,(.049,.109,.037))
-    ball(wings,'Position lamps',red if s>0 else green,p+V((.022*s,-.067,0)),(.034,.059,.028))
+    tip_lights(s,side)
     p=foil(main,s,.992,.357,1)
     rod(wings,'Fuel caps',metal,p,p+Z*.012,.061,k=18)
     box(wings,'Fuel caps',blue,p+Z*.017,(.078,.019,.01),.003)
@@ -316,16 +392,12 @@ for s,side in [(-1,'R'),(1,'L')]:
     if s>0:
         p=foil(main,s,3.27,.14,-1)
         wire(wings,'Pitot',metal,[p,p-Z*.126,p-Z*.126-Y*.13],.011,8)
-        for r in (4.064,4.184):
-            p=foil(main,s,r,.003,0)
-            ball(wings,'Approach lights',black,p,(.063,.028,.052))
-            ball(wings,'Approach lights',lamp,p-Y*.015,(.046,.026,.037))
+        approach_lights()
 foilpart(tail,'Swept fin',white,fin,1,[r[0] for r in fin],front+[.681])
 split(fin,1,'Rudder',1.604,3.104,.684,10)
 foilpart(tail,'Fin cap',white,fin,1,[3.104,3.114,3.132],[.681,.82,1])
-ball(tail,'Beacon base',metal,(0,5.058,3.13),(.039,.071,.02))
-ball(tail,'Beacon',red,(0,5.058,3.144),(.031,.053,.025))
-rod(tail,'HF antenna',dark,(0,1.637,1.929),(0,4.946,3.12),.0025,k=5)
+fin_lights()
+rod(tail,'HF antenna',dark,(0,1.637,1.929),(0,4.971,3.116),.0025,k=5)
 rod(tail,'HF aerial base',white,(0,1.637,1.929),(0,1.74,2.1),.015,.007)
 # Cowling scoops, two-tone laminated propeller and separate spinner pivot.
 for s in (-1,1):
@@ -694,6 +766,11 @@ cams=[cam('Lagoon',(-15.9,-8.9,6.65),(0,.61,1.42),58),
       cam('Interior',(-1.825,-1.334,2.103),(.035,.187,1.735),45),
       cam('Panel',(0,.036,1.799),(0,-.851,1.616),24),
       cam('Cockpit',(-4.72,-5.43,2.16),(0,-.624,1.696),54)]
+for s,label in [(1,'PortLight'),(-1,'StarboardLight')]:
+    cams.append(cam(label,(s*6.16,-.54,2.66),(s*5.375,-.17,2.424),54))
+cams.extend([cam('AftLight',(5.86,.52,2.56),(5.41,-.04,2.414),64),
+             cam('BeaconDetail',(-.79,5.86,3.40),(0,5.27,3.148),57),
+             cam('LandingDetail',(4.42,-1.265,2.56),(4.124,-.56,2.427),54)])
 sc.camera=cams[3]
 for nm,pt in [('Elevation',(17,1.164,1.461)),('Front',(0,-16,1.46))]:
     obj=cam(nm,pt,(0,1.164,1.461),52)

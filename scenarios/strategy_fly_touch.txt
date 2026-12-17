@@ -1,0 +1,53 @@
+# Landscape thumb positions on a safe 844 x 390 screen.
+until plane_ready == 1 4
+touch @nav_plane
+touch @nav_fly
+until nav_transition == 0 2
+expect flying == 1
+capture controls.png
+# Power down/up are above roll left/right.
+touch 15% 67% 0 0 110
+expect plane_rpm > 1250
+touch 6% 67% 0 0 150
+wait 0.6
+expect plane_rpm < 1000
+touch 6% 88% 0 0 54
+expect plane_aileron < -0.75
+touch 15% 88% 0 0 54
+expect plane_aileron > 0.75
+wait 0.6
+# Independent pedals above nose down/up.
+touch 85% 47% 0 0 54
+expect plane_rudder < -0.75
+expect plane_aileron < 0.1
+touch 94% 47% 0 0 54
+expect plane_rudder > 0.75
+touch 90% 67% 0 0 54
+expect plane_elevator < -0.75
+touch 90% 88% 0 0 54
+expect plane_elevator > 0.75
+touch 6% 47%
+wait 0.35
+expect plane_flaps > 11
+touch 15% 47%
+expect plane_cockpit == 1
+capture cockpit.png
+touch @nav_strategy
+until nav_transition == 0 2
+expect plane_cockpit == 0
+expect nav_fly == 0
+expect nav_plane == 1
+until nav_parked == 1 15
+
+# Verify the actual response in flight, not just the input signal.
+touch @nav_fly
+until nav_transition == 0 2
+tap R
+tap Space
+until plane_altitude > 40 35
+mark plane_pitch
+touch 90% 67% 0 0 40
+expect d_plane_pitch < -2
+mark plane_pitch
+touch 90% 88% 0 0 60
+expect d_plane_pitch > 2
