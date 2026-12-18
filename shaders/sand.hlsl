@@ -1147,6 +1147,18 @@ float3 seaReturn(QuenchSurfaceInput i, float3 n, float pixel, bool fleet) {
         const float3 ray = (a+b+c+e)*0.25;
         const float3 dx = float3(1,0,0)+(b-a)*(0.5*t/stepSize);
         const float3 dz = float3(0,0,1)+(e-c)*(0.5*t/stepSize);
+        // The lee side sees a broad patch of sky reflected off the water even
+        // when no facet can return the sun. Reuse the same four facets to
+        // estimate how they concentrate that patch along the hull normal.
+        // Redistribute the existing wash, keeping its mean and the lamp pass.
+        if (!lamps) {
+            const float2 tilt = (ray.xz+L.xz)/max(0.25,ray.y+L.y);
+            const float2 delta = ((b.xz-a.xz)*outward.x+(e.xz-c.xz)*outward.y)
+                               / max(0.25,ray.y+L.y);
+            const float convergence = -dot(delta,outward)*min(t,2.4)/stepSize;
+            const float ripple = clamp(1.6*convergence-2.0*dot(tilt,outward),-0.65,1.0);
+            light *= 1.0+0.65*focus*ripple;
+        }
         const float spread = abs(dot(cross(dz,dx),ray))/max(0.13,L.y);
         const float blur = 0.168+pixel*3.1+0.011*t;
         const float gain = max(0.0,rsqrt(spread*spread+blur*blur)-1.0);

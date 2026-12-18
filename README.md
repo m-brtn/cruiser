@@ -1,6 +1,6 @@
 # Cruiser
 
-A coastal boating game built on [Quench 0.28.0](https://github.com/m-brtn/Quench/releases/tag/v0.28.0). The island town,
+A coastal boating game built on [Quench 0.29.0](https://github.com/m-brtn/Quench/releases/tag/v0.29.0). The island town,
 its vegetation, the offshore fleet, the boats and the game's shader sources live here.
 
 ## Open Sea strategy
@@ -70,6 +70,12 @@ weather keeps the clock and current. Leaving either storm restores the previous 
 settings. For moonlight choose a night hour and enable **Graphics → Clouds → Volumetric**
 to see the illuminated storm clouds.
 
+The two storm presets share a 680 m cloud base. Daytime storms use a weak
+directional light, cool diffuse fill and a layer of spray near the sea.
+The storm sea shortens the view through deep water while leaving shoals visible.
+The 19 m/s wind falls in [Beaufort force 8](https://www.weather.gov/media/marine/ObservingHandbook1_2010_508_compliant.pdf#page=44).
+The wave spectrum and the water used for navigation stay independent of these lighting choices.
+
 The tactical camera sees through the cloud layer and distant curtains of rain or snow.
 Drive and Fly restore the full cloud view. Rain, snow, wet surfaces and lightning
 still follow the selected weather in each view.
@@ -126,6 +132,9 @@ smaller groups, with a minimum of seven trees.
 The catalog trees blend from LOD 1 to LOD 3 by 36–96 m depending on height.
 Both levels share a ground pivot and wind response. The strategy wind
 fades between 140 and 360 m. Free cruise follows the distance settings.
+Between 9 and 20 m/s at ten metres, the stems gradually take a stronger
+load from gusts at crown height. Palms lean most, broadleaf trees less
+and mangroves least. The outer branches respond faster than the trunk.
 The game builds from the checked-in GLB without the catalog.
 Saltwind owns reusable models and their LODs. See [model sourcing](AGENTS.md).
 Update the catalog first. Import the published meshes and verify the resulting

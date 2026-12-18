@@ -69,4 +69,22 @@ touch @nav_yacht
 expect model == 2
 expect nav_goal == 0
 expect nav_speed < .1
+set quality medium
+set sky clear
+set sea breeze
+set time_of_day 9
+set caustics 1
+click @nav_drive
+until nav_transition == 0 2
+# Broadside in the shade, where direct solar caustics vanish.
+camera 180 6 46
+wait .5
+expect water_caustics == 1
+capture yacht-shade.png
+wait .5
+capture yacht-ripple.png
+set caustics 0
+wait .3
+expect water_caustics == 0
+capture yacht-diffuse.png
 quit

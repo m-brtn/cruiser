@@ -64,6 +64,7 @@
 #define CRUISER_TREE_STREAM 0
 #endif
 #include <quench/water/Water.h>
+#include <quench/weather/TreeWind.h>
 #include <quench/weather/Weather.h>
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
@@ -168,7 +169,7 @@ constexpr SeaControls kStormCruiseSea{.preset = -1,
                                       .choppiness = 1.15f,
                                       .alignment = .62f,
                                       .foam = 1.25f,
-                                      .caps = .51f,
+                                      .caps = .44f,
                                       .fetch = 32000.f};
 
 struct LookPreset {
@@ -216,10 +217,10 @@ constexpr std::array<SkyPreset, 10> kSkies{{
     {"Cloudy", "cloudy", 0.45f, wx::CloudType::Towering, 0.3f, 0.0f, 0.2f, 15.0f, 0.2f, 0.0f},
     {"Overcast", "overcast", 1.0f, wx::CloudType::Stratus, 0.1f, 0.0f, 0.0f, 15.0f, 0.2f, 0.0f},
     {"Rain", "rain", 1.0f, wx::CloudType::Stratus, 0.1f, 1.0f, 0.0f, 15.0f, 0.4f, 0.0f},
-    {"Thunderstorm", "storm", 0.9f, wx::CloudType::Cumulonimbus, 0.2f, 1.0f, 0.0f, 15.0f, 0.7f, 0.12f},
+    {"Thunderstorm", "storm", 0.9f, wx::CloudType::Cumulonimbus, 0.2f, 1.0f, 0.0f, 15.0f, 0.7f, 0.12f, 680.f},
     {"Snow", "snow", 1.0f, wx::CloudType::Stratus, 0.1f, 1.0f, 0.0f, -4.0f, 0.3f, 0.0f},
     {"Trade winds", "trades", 0.139f, wx::CloudType::Stratus, 0.47f, 0.f, 0.62f, 25.f, 0.34f, 0.f, 910.f, 3800.f},
-    {"Moonlit storm", "tempest", 0.88f, wx::CloudType::Cumulonimbus, 0.1f, 0.85f, 0.0f, 12.0f, 0.7f, 0.12f},
+    {"Moonlit storm", "tempest", 0.88f, wx::CloudType::Cumulonimbus, 0.1f, 0.85f, 0.0f, 12.0f, 0.7f, 0.12f, 680.f},
     // Keep the few clouds small in the low morning view. The fog hugs the water independently.
     {"Sea mist", "mist", 0.0065f, wx::CloudType::Stratus, 0.08f, 0.f, 0.f, 18.f, 0.08f, 0.f, 2850.f, 4200.f},
 }};
@@ -1761,14 +1762,14 @@ public:
     std::array<int, 5> m_nearbyTrees{};
     std::bitset<64> m_nearbyBroadleaf;
     int m_closePalms = 0;
-    float m_cayWind = 0, m_groveWind = 0;
+    float m_cayWind = 0, m_groveWind = 0, m_groveBend = 0;
     int m_closeGroveTrees = 0;
 
     void resetGroveStats() {
         m_nearbyTrees.fill(0);
         m_nearbyBroadleaf.reset();
         m_closePalms = m_closeGroveTrees = 0;
-        m_cayWind = m_groveWind = 0;
+        m_cayWind = m_groveWind = m_groveBend = 0;
     }
 
     Result<void> buildHorizon(Context& c, Scene& scene) {
@@ -1926,7 +1927,7 @@ public:
 
     void cayWind(SectorMesh& tile, float detail, float dt) {
         const auto eye = camera.eye();
-        const float trunk = -std::expm1(-1.25f * dt), leaf = -std::expm1(-6.7f * dt);
+        const wx::TreeWindResponse response(m_weather, dt);
         for (auto& plant : tile.props) {
             const float distance = glm::distance(eye, plant.at);
             auto sway = plant.sway;
@@ -1970,16 +1971,16 @@ public:
                 sway.z = 0;
             } else {
                 const auto wind = m_weather.windAt(plant.at);
-                const float speed = motion * std::min(32.f, glm::length(glm::vec2(wind.x, wind.z)));
-                // Keep neighbouring crowns out of phase. The root stays pinned
-                // and the stem and crown use the same bend in plantSway.
+                const float speed = motion * glm::length(glm::vec2(wind.x, wind.z));
                 const float offset = plant.group == Coconut ? sway.w * 19.f : plant.at.x * .37f + plant.at.z * .28f;
-                const float phase = float(std::fmod(m_weather.time(), 4.0)) * glm::half_pi<float>() + offset;
-                const float gust = std::sin(phase);
-                const float load = speed * glm::mix(1.f + .38f * gust, 2.25f + 1.53f * gust, fine);
-                sway.y = speed == 0 ? 0 : glm::mix(std::max(0.f, sway.y), load, trunk);
-                sway.z = speed == 0 ? 0 : glm::mix(sway.z, speed * 1.24f, leaf);
+                const auto kind = plant.group == Mangrove    ? wx::TreeKind::Mangrove
+                                  : plant.group == Broadleaf ? wx::TreeKind::Broadleaf
+                                                             : wx::TreeKind::Palm;
+                const auto state = response.step({std::max(0.f, sway.y), sway.z}, speed, kind, offset, fine);
+                sway.y = state.bend;
+                sway.z = state.crownSpeed;
                 m_cayWind = std::max(m_cayWind, sway.z);
+                if (distance < 90.f) m_groveBend = std::max(m_groveBend, sway.y);
                 if (plant.group != Coconut) m_groveWind = std::max(m_groveWind, sway.z);
             }
             update(plant.reduced, detail > 0 ? 1.f - fine : 0.f, plant.coarse, false);
@@ -3448,6 +3449,7 @@ public:
     std::optional<double> value(std::string_view name) const override {
         if (name == "grove_close") return m_closeGroveTrees;
         if (name == "grove_wind") return m_groveWind;
+        if (name == "grove_bend") return glm::degrees(m_groveBend);
         if (name == "grove_fans") return m_nearbyTrees[std::size_t(strategy::SpeciesGroup::Fan)];
         if (name == "grove_dates") return m_nearbyTrees[std::size_t(strategy::SpeciesGroup::Date)];
         if (name == "grove_trees") return m_nearbyTrees[std::size_t(strategy::SpeciesGroup::Broadleaf)];
@@ -3502,6 +3504,9 @@ public:
         if (name == "swell") return m_desc.sea.swellHeight;
         if (name == "swell_period") return m_desc.sea.swellPeriod;
         if (name == "rain_shafts") return m_stats.rainShafts;
+        if (name == "cloud_base") return m_weather.settings().cloudBase;
+        if (name == "fog_density") return m_scene->environment().fogDensity;
+        if (name == "sky_blue") return m_scene->environment().skyZenith.b;
         if (name == "wind_error") {
             const auto v = m_weather.meanWindAt({0, 10, 0});
             return double(glm::length(glm::vec2(v.x, v.z) - m_desc.sea.windDirection * m_desc.sea.windSpeed));
@@ -6528,6 +6533,12 @@ private:
         const float amount = coastalGrade() * (look.id == "reef" ? 0.85f : (look.id == "strait" ? 0.69f : 0.f));
         desc.look.absorption = glm::mix(look.absorption, glm::vec3(0.245f, 0.093f, 0.104f), amount) * m_sea.murk;
         desc.look.scattering = glm::mix(look.scattering, glm::vec3(0.025f, 0.055f, 0.043f), amount) * m_sea.murk;
+        // Entrained air and suspended sediment shorten the view through the storm sea.
+        // Keep the sand visible in the shallows and use the same optics for the hull bounce.
+        if (stormSky() && look.id == "sound") {
+            desc.look.absorption = glm::vec3(.39f, .177f, .159f) * m_sea.murk;
+            desc.look.scattering = glm::vec3(.009f, .026f, .026f) * m_sea.murk;
+        }
     }
 
     // A cut in time or a new wave spectrum is not a water velocity.
@@ -6680,12 +6691,25 @@ private:
             }
         }
         if (stormSky() && !night) {
-            // A break in the overcast still casts shadows, with a cooler, weaker key light.
-            day.sunColor *= glm::vec3(.46f, .52f, .61f);
-            e.skyZenith *= glm::vec3(.46f, .52f, .60f);
-            e.skyHorizon *= .72f;
+            // A thick overcast replaces most direct sun with diffuse skylight. Keep a weak key
+            // for waves and hulls, with a bright horizon below a much darker cloud base.
+            const float light = .085f + .915f * glm::smoothstep(-8.f, 21.f, m_elevation);
+            day.sunColor *= glm::vec3(.15f, .165f, .175f);
+            e.sunDisc *= .018f;
+            e.sunGlow *= .065f;
+            e.skyZenith = light * glm::vec3(.087f, .111f, .137f);
+            e.skyHorizon = light * glm::vec3(.34f, .40f, .445f);
+            e.skyAmbient = light * glm::vec3(.415f, .48f, .56f);
+            e.groundAmbient = light * glm::vec3(.134f, .162f, .179f);
+            e.exposure *= 1.18f;
+            e.skyGround = e.skyHorizon * .62f;
             e.fogColor = e.skyHorizon;
-            e.atmosphere *= .35f;
+            e.fogDensity = .0032f;
+            e.fogFalloff = .006f;
+            e.fogMaxAmount = 1.f;
+            e.fogSunScatter = .10f;
+            e.atmosphere = .016f;
+            e.whiteBalance = glm::vec2(1.f);
         }
         if (stormSky() && night) {
             day.sunColor = {0.56f, 0.76f, 1.04f};
@@ -8367,7 +8391,7 @@ private:
     // The shader takes the heading from the same wind field as the sea.
     void updatePalmWind(float dt) {
         m_restingPalms = 0;
-        const float trunk = -std::expm1(-1.25f * dt), leaf = -std::expm1(-6.7f * dt);
+        const wx::TreeWindResponse response(m_weather, dt);
         for (auto& palm : m_palmWind) {
             const auto& tree = m_trees[palm.tree];
             const auto parts = tree.active();
@@ -8397,13 +8421,13 @@ private:
             palm.resting = false;
             const float speed = std::min(palm.windLimit, palmSpeed(palm, tree.distant));
             auto& sway = palm.sway;
-            const bool snap = palm.first || speed == 0.f;
-            sway.y = glm::mix(sway.y, speed, snap ? 1.f : trunk);
-            sway.z = glm::mix(sway.z, speed, snap ? 1.f : leaf);
+            const auto loads = response.filterLoads({sway.y, sway.z}, speed, palm.first);
+            sway.y = loads.x;
+            sway.z = loads.y;
             palm.initialized = true;
             palm.first = false;
             auto filtered = sway;
-            filtered.y *= tree.motion;
+            filtered.y = response.palmBend(sway.y) * tree.motion;
             filtered.z *= tree.motion * (tree.distant ? 0.44f : 1.f);
             m_scene->setInstanceColor(parts.stem, glm::vec4(1), filtered);
             m_scene->setInstanceColor(parts.leaves, glm::vec4(palm.tint, 1), filtered);

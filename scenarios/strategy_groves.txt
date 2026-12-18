@@ -47,6 +47,19 @@ expect grove_mangroves <= 30
 expect grove_trees == 5
 expect grove_tree_variants == 5
 capture lagoon.png
+# Keep the roots in frame. A strong gust should exceed the old 3.7 degree
+# cap, keep moving in Drive and settle once the wind drops to zero.
+set sky storm
+wait 1.8
+expect wind == 19
+expect grove_bend > 4
+expect grove_bend < 19
+mark grove_bend
+capture gale.png
+wait .8
+expect d_grove_bend != 0
+capture gust.png
+set sky clear
 # Move in towards the prop roots for the full canopy.
 set boat_x -151
 set boat_z 35
@@ -57,4 +70,5 @@ capture roots.png
 set wind 0
 wait .55
 expect grove_wind == 0
+expect grove_bend == 0
 quit

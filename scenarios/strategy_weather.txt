@@ -102,3 +102,39 @@ expect swell == 2.5
 expect rain_shafts == 0
 set sky trades
 expect swell == 1.25
+
+# Daylight must not bring the clear marine sky or its long visibility back under a storm.
+set time_of_day 12
+set sky storm
+mouse 50% 50%
+wheel -50
+wait 1
+down C
+wait .8
+up C
+camera -115 85 250
+wait .5
+expect camera_pitch > 84
+expect cloud_base == 680
+expect fog_density > .003
+expect sky_blue < .2
+expect rain_shafts == 0
+expect wind_error < .0001
+capture storm-noon-overhead.png
+click @nav_boat
+click @nav_drive
+until nav_transition == 0 2
+camera 34 3 21
+wait .5
+expect nav_drive == 1
+expect night == 0
+expect storm_sky == 1
+expect fog_density > .003
+expect sky_blue < .2
+capture storm-noon-drive.png
+set sky clear
+wait .3
+expect cloud_base > 1000
+expect sky_blue > .2
+expect fog_density < .003
+expect swell == 1.25
