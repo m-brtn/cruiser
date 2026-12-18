@@ -1,0 +1,18 @@
+section water
+windows off
+set quality medium
+set clouds off
+set cruise bowrider
+set sea fresh
+wait 2
+audio_measure 1
+down W
+wait 7
+audio_measure 1
+expect boat_speed > 1
+up W
+wait 5
+audio_measure 1
+expect bow_splashes > 0
+expect audio_clipped == 0
+quit

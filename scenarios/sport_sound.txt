@@ -1,0 +1,24 @@
+section water
+windows off
+set quality medium
+set clouds off
+set helm 1
+expect cruiser == 1
+expect flying == 0
+set sea fresh
+wait 2
+audio_measure 1
+expect sport_rpm < 700
+down W
+wait 7
+audio_measure 1
+expect boat_speed > 3
+expect sport_rpm > 1800
+expect sport_rpm < 3000
+up W
+wait 5
+audio_measure 1
+expect sport_rpm < 700
+expect bow_splashes > 0
+expect audio_clipped == 0
+quit

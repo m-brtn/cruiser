@@ -1,6 +1,6 @@
 # Cruiser
 
-A coastal boating game built on [Quench 0.29.0](https://github.com/m-brtn/Quench/releases/tag/v0.29.0). The island town,
+A coastal boating game built on [Quench 0.30.0](https://github.com/m-brtn/Quench/releases/tag/v0.30.0). The island town,
 its vegetation, the offshore fleet, the boats and the game's shader sources live here.
 
 ## Open Sea strategy
@@ -291,6 +291,54 @@ props are passable. The ground is a simplified town and avenue roadbed.
 See [vehicle assets](assets_src/vehicles/CREDITS.md) for the Blender source.
 Run `ctest --preset release -R 'fastback_physics|water_fastback' --output-on-failure`
 to check steering, load transfer, braking, real street travel and route changes.
+
+### Listen to the fleet
+
+The pinned Quench release includes `EngineSynth` and `WaterFlow`. Build the game and
+start the fleet on a 16 km map with
+
+```sh
+cmake -S . -B build/release -DCMAKE_BUILD_TYPE=Release -DFETCHCONTENT_SOURCE_DIR_QUENCH=
+cmake --build build/release --target cruiser
+./build/release/cruiser --strategy-km 16
+```
+
+In strategy, sound follows each vehicle and the listener follows the camera. In free cruise use
+`--helm`, `--bowrider`, `--yacht` or `--cay172`. The three boats share shaft speeds with their
+propeller animations. Bowrider uses a single four-cylinder outboard (760–5500 rpm)
+with a three-bladed propeller. The Cay 172 has one piston engine and a water source
+at each float. The water layer falls away on takeoff and returns on touchdown.
+The Sport Cruiser profile assumes twin six-cylinder diesels (650–3500 rpm). Crank speed
+depends on throttle and speed through water. At 19 knots under power it targets about
+2580 rpm. The curve approximates the [Bavaria R40 Fly sea trial](https://boattest.com/boats/bavaria/r40-fly-2017).
+The audio adds two broad hull resonances and follows the three- and four-bladed counter-rotating
+propellers on each drive. The yacht has slower twelve-cylinder engines (620–1950 rpm)
+and five-bladed screws. Audio settings leave propulsion and vessel physics unchanged.
+
+Each bow shoulder and float has its own spatial water source. Local immersion and speed drive
+continuous flow, while wave entry, skimming a wingtip and landing produce transient splashes.
+The cockpit attenuates spray. On the Sport Cruiser, `streamGain` trims the steady flow,
+`washGain` controls stern wash and `sprayGain` softens splash hiss while preserving
+bubble resonance and the low impact. `hullResonance` sets the diesel enclosure response.
+Sport Cruiser uses `WaterFlow::Texture::Rolling` for short overlapping ripples.
+Most bubble sounds follow individual wave entries, with sparse bubbles in steady flow.
+The bow layer recedes as speed rises. `exhaustPresence` adds a second firing harmonic
+under load and `lowPassHz` softens the combined drive and stern wash.
+Each boat samples immersion at the propeller hubs. To estimate slip the audio model compares
+signed speed along each shaft with its theoretical advance. The assumed pitches in metres
+per turn are 0.62 for Bowrider, 0.70 for Sport Cruiser and 2.85 for the yacht.
+A submerged exhaust pulse fades under load. The bow voices trigger a damped hull impact
+on wave entry. None of these settings changes thrust.
+
+To record all four profiles, run from the project root
+
+```sh
+for model in sport bowrider yacht cay172; do
+    ./build/release/cruiser --frame-size 480x270 --offscreen --no-settings \
+        --script "$PWD/scenarios/${model}_sound.txt" --user-dir "$PWD/build/checks/${model}_sound" \
+        --audio-capture "$PWD/build/${model}.wav"
+done
+```
 
 ### Fly the Cay 172
 

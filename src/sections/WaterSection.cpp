@@ -41,6 +41,7 @@
 #include "StrategyShelf.h"
 #include "StrategyFoam.h"
 #include "TwinDrive.h"
+#include "VehicleAudio.h"
 #include "YachtRide.h"
 
 #if __has_include(<quench/SimulationLod.h>)
@@ -2664,7 +2665,8 @@ public:
         }
     }
 
-    void leave(Context&) override {
+    void leave(Context& c) override {
+        m_audio.stop(c.app.audio());
         m_menu->open = false;
         if (m_strategy) m_strategy->cancelDrag();
     }
@@ -2986,6 +2988,7 @@ public:
             } else if (active && (back || m_pressedPads[Pause] || pauseClick)) {
                 if (m_strategy) m_strategy->cancelDrag();
                 m_menu->show();
+                m_audio.stop(c.app.audio());
                 m_pauseView = camera;
                 sectionTime = m_clock;
                 return;
@@ -3057,6 +3060,7 @@ public:
         m_sternDrives.update(*m_scene, sport.m_boat.transform,
                              sport.m_cruiser && glm::distance(camera.eye(), glm::vec3(sport.m_boat.transform[3])) < 100.f,
                              sport.m_rudder, sport.m_propPhase);
+        updateVehicleAudio(c.app.audio(), float(std::min(frameDt, .1)));
         vesselSpray();
         updateReefDetail();
 #if CRUISER_SIM_LOD
@@ -3076,6 +3080,137 @@ public:
         if (m_strategy) return;
         updateTreeDetail(float(std::min(frameDt, 0.1)));
         updatePalmWind(m_freeze ? 0.f : float(std::min(frameDt, 0.1)));
+    }
+
+    VehicleAudio m_audio;
+
+    std::array<CayFlight::Contact, 4> m_soundContacts{};
+
+    void updateVehicleAudio(audio::AudioSystem& mix, float dt) {
+        if (m_freeze || (m_strategy && m_strategy->paused)) {
+            m_audio.stop(mix);
+            return;
+        }
+        const bool hearPlane = m_strategy || flying();
+        const bool atHelm = !m_car && !flying() && m_sail;
+        const auto eye = camera.eye();
+        const bool aboardPlane = flying();
+        const bool aboardBoat = (m_strategy ? m_strategy->driving() : m_helm) && !aboardPlane && !m_car;
+        const auto boatVelocity = [](const VesselMotion& ship) {
+            const float yaw = ship.m_boat.yaw;
+            return glm::vec3(-std::sin(yaw), 0.f, -std::cos(yaw)) * ship.m_boatSpeed;
+        };
+        mix.setListener({.position = eye,
+                         .forward = glm::normalize(camera.target - eye),
+                         .up = camera.up,
+                         .velocity = aboardPlane  ? m_plane.velocity
+                                     : aboardBoat ? boatVelocity(*this)
+                                                  : glm::vec3(0)});
+        if (hearPlane && !m_plane.grounded) {
+            const glm::vec3 hub = m_plane.pose(m_desc.level) * glm::vec4(0.f, 1.65f, -1.6f, 1.f);
+            const float speed = glm::length(glm::vec2(m_plane.velocity.x, m_plane.velocity.z));
+            m_audio.plane.update(mix, {},
+                                 {.rpm = m_plane.rpm,
+                                  .load = m_plane.throttle,
+                                  .propRpm = m_plane.rpm,
+                                  .airSpeed = m_plane.speed,
+                                  .cabin = aboardPlane && m_cockpit ? 1.f : 0.f},
+                                 hub, m_plane.velocity, .81f, 23.f, glm::distance(eye, hub), aboardPlane);
+            for (unsigned i = 0; i < 2; ++i) {
+                auto& water = m_audio.floats[i];
+                const auto& keel = m_soundContacts[i];
+                const auto& tip = m_soundContacts[i + 2];
+                const auto& hit = tip.depth > keel.depth ? tip : keel;
+                // Prime the dry floats on approach, so the first wet substep
+                // registers as an impact even after a long flight.
+                if (!m_planeReady || (hit.depth <= 0 && m_plane.altitude > 6.f)) {
+                    water.stop(mix);
+                    continue;
+                }
+                const auto point = hit.depth > 0 ? hit.point : m_plane.pos;
+                const glm::vec3 at(point.x, m_desc.level, point.y);
+                water.update(mix, i, VehicleAudio::Hull::Float, at, hit.depth, speed,
+                             glm::smoothstep(0.f, .115f, hit.depth), dt, glm::distance(eye, at),
+                             aboardPlane && m_cockpit);
+            }
+        } else {
+            m_audio.plane.stop(mix);
+            for (auto& water : m_audio.floats) water.stop(mix);
+        }
+
+        const auto updateBoat = [&](Vessel id, VehicleAudio::Boat& audioBoat) {
+            if (!m_strategy && (!atHelm || m_model != id)) {
+                audioBoat.stop(mix);
+                return;
+            }
+            const auto& ship = vessel(id);
+            const auto& hull = ship.m_boat;
+            const auto velocity = boatVelocity(ship);
+            using HullSound = VehicleAudio::Hull;
+            const bool sport = id == Vessel::Cruiser;
+            const bool launch = id == Vessel::Bowrider;
+            const auto kind = launch ? HullSound::Outboard : sport ? HullSound::Sport : HullSound::Yacht;
+            const bool aboard = aboardBoat && m_model == id;
+            const float load = std::abs(ship.m_throttle);
+            const float speed = std::abs(ship.m_boatSpeed);
+            const float shaftMax = (launch  ? outboardPropSpeed
+                                    : sport ? cruiserPropSpeed
+                                            : yachtPropSpeed) *
+                                   60.f / glm::two_pi<float>();
+            const float crank = launch  ? glm::mix(760.f, glm::min(5500.f, 2850.f + 205.f * speed), load)
+                                : sport ? VehicleAudio::sportRpm(load, speed)
+                                        : glm::mix(620.f, 1950.f, load);
+            for (unsigned i = 0; i < 2; ++i) {
+                const float side = i == 0 ? -1.f : 1.f;
+                const auto point = [&](float beam, float height, float station) {
+                    return glm::vec3(hull.transform * glm::vec4(side * beam, height, -station, 1.f));
+                };
+                const auto immersion = [&](glm::vec3 p) { return m_desc.level + waterAt({p.x, p.z}) - p.y; };
+                // Sample the same chines as the spray fans, even if graphics disable spray.
+                const float line = launch || sport ? 0.f : kHullCentre + demo::yacht::draft - demo::yacht::half.y;
+                const float depth = immersion(launch  ? point(.84f, line, 2.1f)
+                                              : sport ? point(1.35f, line, 3.85f)
+                                                      : point(2.2f, line, 15.f));
+                const float flank = immersion(launch  ? point(.99f, line, .48f)
+                                              : sport ? point(1.65f, line, .8f)
+                                                      : point(demo::yacht::half.x, line, 3.f));
+                const float contact =
+                    launch  ? .55f * glm::smoothstep(-.49f, -.12f, depth) + .45f * glm::smoothstep(-.34f, .08f, flank)
+                    : sport ? .55f * glm::smoothstep(-.77f, -.30f, depth) + .45f * glm::smoothstep(-.65f, .02f, flank)
+                            : .38f * glm::smoothstep(-.65f, .05f, depth) + .62f * glm::smoothstep(-.65f, .1f, flank);
+                const auto atSide = launch  ? point(.92f, line, 1.8f)
+                                    : sport ? point(1.55f, line, 3.f)
+                                            : point(3.6f, line, 9.f);
+                audioBoat.bow[i].update(mix, i, kind, atSide, depth, speed, contact, dt, glm::distance(eye, atSide),
+                                        false);
+
+                // Bowrider has two wetted shoulders but one centreline outboard.
+                if (launch && i) continue;
+                const auto hub = launch ? outboardHub(hull.transform, ship.m_rudder)
+                                        : TwinDrive::hub(hull.transform, !sport, side, ship.m_rudder);
+                const auto at = launch  ? glm::vec3(hub[3]) + glm::vec3(hub[1]) * .94f
+                                : sport ? point(TwinDrive::sternPivot.x, .36f, -TwinDrive::sternPivot.z + 1.4f)
+                                        : point(1.65f, 1.f, -8.f);
+                const float radius = launch ? .194f : sport ? .232f : .77f;
+                const float rpm = launch ? crank : crank * (1.f + side * .0035f);
+                const float motorGain = launch ? .72f : sport ? .64f + .12f * load : .57f;
+                audio::EngineInput input{.rpm = rpm,
+                                         .load = load,
+                                         .propRpm = ship.m_throttle * shaftMax,
+                                         .waterSpeed = -glm::dot(velocity, glm::vec3(hub[2])),
+                                         .propImmersion =
+                                             glm::smoothstep(-radius, radius, immersion(glm::vec3(hub[3])))};
+                audioBoat.engines[i].update(mix, VehicleAudio::profile(kind, i, shaftMax), input, at, velocity,
+                                            motorGain,
+                                            launch  ? 11.f
+                                            : sport ? 14.f
+                                                    : 42.f,
+                                            glm::distance(eye, at), aboard);
+            }
+        };
+        updateBoat(Vessel::Bowrider, m_audio.launch);
+        updateBoat(Vessel::Cruiser, m_audio.cruiser);
+        updateBoat(Vessel::Yacht, m_audio.yacht);
     }
 
     void setHelmInput(float thrust, float turn, float dt) {
@@ -3645,6 +3780,15 @@ public:
             if (name == "car_hood") return double(m_hood);
         }
         if (name == "flying") return double(flying());
+        if (name == "sport_rpm") {
+            const auto& sport = vessel(Vessel::Cruiser);
+            return VehicleAudio::sportRpm(std::abs(sport.m_throttle), std::abs(sport.m_boatSpeed));
+        }
+        if (name == "bow_splashes")
+            return double(isYacht()   ? m_audio.yacht.impacts()
+                          : m_cruiser ? m_audio.cruiser.impacts()
+                                      : m_audio.launch.impacts());
+        if (name == "float_splashes") return double(m_audio.floats[0].impacts + m_audio.floats[1].impacts);
         if (name == "plane_ready") return double(m_planeReady);
         if (name == "plane_speed") return m_plane.speed;
         if (name == "plane_climb") return m_plane.climb;
@@ -4160,7 +4304,7 @@ public:
     }
 
     void shutdown(Context& c) override {
-        (void)c;
+        m_audio.stop(c.app.audio());
         m_fleet.clear();
         m_tenders.clear();
         m_cruiserParts.clear();
@@ -4457,7 +4601,10 @@ private:
     };
     std::array<Finish, 6> m_launch{};
     std::array<InstanceId, 7> m_bowParts{};
-    float propSpeed() const { return isYacht() ? 32.f : m_cruiser ? 114.f : 131.f; } // rad/s at full throttle
+    static constexpr float yachtPropSpeed = 32.f, cruiserPropSpeed = 114.f, outboardPropSpeed = 131.f;
+    float propSpeed() const {
+        return isYacht() ? yachtPropSpeed : m_cruiser ? cruiserPropSpeed : outboardPropSpeed;
+    } // rad/s at full throttle
     // A positive helm sends the shaft aft and to starboard. Forward thrust
     // then pushes the stern to port and turns the bow to starboard.
     static constexpr float kOutboardLock = 0.46f;
@@ -4467,13 +4614,20 @@ private:
         const auto tilted = glm::rotate(placed(Bowrider::dials[k]), -Bowrider::rake, Bowrider::right);
         return glm::rotate(tilted, glm::pi<float>() * (1.24f - 1.48f * glm::clamp(reading, 0.f, 1.f)), Bowrider::aft);
     }
+    static glm::mat4 outboardLeg(const glm::mat4& hull, float rudder) {
+        return glm::translate(glm::rotate(glm::translate(hull, Bowrider::swivel), kOutboardLock * rudder, Bowrider::up),
+                              -Bowrider::swivel);
+    }
+    static glm::mat4 outboardHub(const glm::mat4& hull, float rudder) {
+        return glm::translate(outboardLeg(hull, rudder), Bowrider::shaft);
+    }
     void driveBowrider() {
         const auto hull = m_boat.transform;
         const auto pivot = [](glm::mat4 model, glm::vec3 at, float angle, glm::vec3 axis) {
             return glm::translate(glm::rotate(glm::translate(model, at), angle, axis), -at);
         };
         auto [arch, motor, prop, wheel, lever, tach, speed] = m_bowParts;
-        const auto leg = pivot(hull, Bowrider::swivel, outboardAngle(), Bowrider::up);
+        const auto leg = outboardLeg(hull, m_rudder);
         m_propPose = glm::translate(leg, Bowrider::shaft);
         m_shaftOffset = glm::dot(m_propPose[3] - hull * glm::vec4(Bowrider::swivel, 1), hull[0]);
         m_scene->setTransform(arch, hull);
@@ -6186,6 +6340,7 @@ private:
             const float floor = bottomAt(f.pos) - m_desc.level;
             if (floor > -.03f && f.altitude < floor + .24f) f.stop(floor + .24f);
         }
+        m_soundContacts = hits;
         const glm::mat4 pose = f.pose(m_desc.level);
         if (m_planeReady && !model->skins().empty() && m_rig.animate(f, model->skins()[0])) {
             m_scans->setTransform(m_aircraft, pose, cameraCut);
@@ -6743,7 +6898,7 @@ private:
         return day;
     }
 
-    // The pinned Quench release still draws the original plain disc.
+    // Keep the stars and the lunar disc in sync with the current daylight palette.
     template <class Env>
     void nightSky(Env& sky) const {
         if constexpr (requires {

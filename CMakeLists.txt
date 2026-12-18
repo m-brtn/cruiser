@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.28)
 if(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0 CACHE STRING "Minimum macOS version" FORCE)
 endif()
-project(Cruiser VERSION 0.27.0 LANGUAGES C CXX)
+project(Cruiser VERSION 0.28.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 73c358abf42fbea00fda9474fba56cfa9e63a56b)
+    GIT_TAG 269279444f51e0f9adf2fb206758e16545173ef2)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -222,6 +222,16 @@ if(NOT CMAKE_CROSSCOMPILING)
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_map.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_map)
     set_tests_properties(strategy_map PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    foreach(view strategy_audio water_audio)
+        set(audio_mode)
+        if(view STREQUAL "strategy_audio")
+            set(audio_mode --strategy-km 16)
+        endif()
+        add_test(NAME ${view} COMMAND cruiser ${audio_mode} --window 960x540 --offscreen --no-settings
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})
+        set_tests_properties(${view} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    endforeach()
     add_test(NAME strategy_groves COMMAND cruiser --strategy-km 16 --window 960x540 --offscreen --no-settings
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_groves.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_groves)

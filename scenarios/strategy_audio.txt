@@ -1,0 +1,25 @@
+# The outboard, four diesels and floatplane stay attached to their own units across selection.
+wait .6
+audio_measure .35
+expect audio_rms > .001
+expect audio_voices == 14
+click @nav_yacht
+click @nav_boat
+click @nav_drive
+until nav_transition == 0 2
+wait .35
+expect helm == 1
+expect audio_voices == 14
+tap Escape
+wait .45
+expect nav_menu == 1
+audio_measure .25
+expect audio_peak < .0001
+tap Escape
+wait .6
+expect nav_menu == 0
+audio_measure .35
+expect audio_rms > .001
+expect audio_voices == 14
+expect audio_clipped == 0
+quit

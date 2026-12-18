@@ -1,0 +1,23 @@
+section water
+windows off
+set quality medium
+set clouds off
+set cruise cay172
+until plane_ready == 1 15
+wait 1.8
+audio_measure 1
+down W
+until plane_rpm > 2500 4
+up W
+until plane_afloat == 0 23
+until plane_altitude > 6 8
+mark float_splashes
+down S
+wait 2
+up S
+until plane_afloat == 1 24
+expect d_float_splashes > 0
+wait 4
+audio_measure 1
+expect audio_clipped == 0
+quit
