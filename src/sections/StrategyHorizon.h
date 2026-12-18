@@ -35,40 +35,6 @@ inline quench::render::MeshData horizonCay(const Cay& cay) {
             vertices[i].normal = glm::normalize(glm::cross(dz, dx));
         }
 
-    // Open frond edges survive cluster simplification. Keep the low spit
-    // bare, matching the groves on the first half of the full island.
-    const int palms = 3 + int(cay.radii.x * cay.radii.y / 115.f);
-    for (int j = 0; j < palms; ++j) {
-        const float t = (j + .35f) * 3.f / palms;
-        const V p = V(glm::mix(cay.ridge[int(t)], cay.ridge[int(t) + 1], glm::fract(t))) * cay.radii;
-        const float h = cay.inland(p) * .135f;
-        if (h < .3f) continue;
-        const float a = j * 2.4f;
-        const glm::vec3 root(p.x, h - .3f, p.y);
-        const auto top = root + glm::vec3(1.7f * std::sin(a), 7.f + 2.2f * std::cos(a), 1.7f * std::cos(a));
-        auto vertex = [&](glm::vec3 position, glm::vec3 color) {
-            vertices.push_back({position, {0, 1, 0}, {}, {color, 1}});
-        };
-        for (int k = 0; k < 2; ++k) {
-            const glm::vec3 w = k ? glm::vec3(0, 0, .18f) : glm::vec3(.18f, 0, 0);
-            const glm::vec3 bark(.14f, .09f, .045f);
-            const auto i = std::uint32_t(vertices.size());
-            for (auto v : {root - w, root + w, top - w, top + w}) vertex(v, bark);
-            indices.insert(indices.end(), {i, i + 1, i + 2, i + 2, i + 1, i + 3});
-        }
-        for (int k = 0; k < 8; ++k) {
-            const float angle = a + .785398f * k;
-            const glm::vec3 dir(std::cos(angle), 0, std::sin(angle));
-            const glm::vec3 mid = top + dir * 1.55f + glm::vec3(0, .55f, 0);
-            const glm::vec3 w = .68f * glm::vec3(-dir.z, 0, dir.x);
-            const auto i = std::uint32_t(vertices.size());
-            vertex(top, {.04f, .065f, .015f});
-            vertex(mid - w, {.11f, .155f, .045f});
-            vertex(mid + w, {.08f, .13f, .035f});
-            vertex(top + dir * 3.35f - glm::vec3(0, .7f + .8f * (k % 2), 0), {.06f, .09f, .02f});
-            indices.insert(indices.end(), {i, i + 2, i + 1, i + 1, i + 2, i + 3});
-        }
-    }
     return mesh;
 }
 

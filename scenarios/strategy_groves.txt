@@ -8,6 +8,7 @@ mouse 50% 50%
 wheel 50
 wait .95
 expect grove_fans > 0
+expect grove_coconuts > 0
 expect grove_close > 0
 expect grove_wind > 0
 wheel -50

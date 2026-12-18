@@ -1,7 +1,7 @@
 """Pack existing Saltwind Vegetation meshes, retaining the original ground pivots.
 
 Run with python3 -B tools/assets/import_groves.py [path/to/saltmarsh/Library] [--check].
-Only the combined GLB is needed to build Cruiser.
+The game uses the checked-in exports without the catalog checkout.
 """
 import argparse
 import json
@@ -10,6 +10,9 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 SELECTION = {
+    "coconut-palm": (1, 2, 3, 5, 6, 9),
+    "rosette-palm": (1, 3),
+    "street-tree": (1, 3, 4),
     "fan-palm": (1, 2, 3),
     "date-palm": (2, 4),
     "island-tree": (1, 7, 9, 11, 17, 21, 22),
@@ -31,12 +34,17 @@ def export():
 
     data = json.loads((pack / "index.json").read_text())
     members = []
+    detail = []
     # The cooker batches by material. Give each independently placeable
     # primitive its own key, retaining shared texture and image references.
     for family, ids in SELECTION.items():
         for number in ids:
             key = f"{family}-{number}"
-            for lod in (1, 3):
+            # Free cruise shares the LOD 1 materials with the streamed close pair.
+            for part in data["meshes"][key]:
+                if family != "mangrove" and bool(part["lods"][0]) != bool(part["lods"][1]):
+                    raise ValueError(f"{key} needs separate LOD 0 materials")
+            for lod in ((1, 3) if family == "mangrove" else (0, 1, 3)):
                 member = f"{key}/lod{lod}"
                 parts = []
                 for part in data["meshes"][key]:
@@ -51,12 +59,18 @@ def export():
                 if len(parts) != 2 or kinds != {"stem", "crown"}:
                     raise ValueError(f"{member} requires a stem and a crown from Saltwind")
                 data["meshes"][member] = parts
-                members.append(member)
+                (detail if lod == 0 else members).append(member)
 
     serve.items["groves"] = dict(title="Island groves", source="Vegetation", origin=[0, 0, 0], members=members)
     serve.archives["groves"] = (pack, data)
+    serve.items["garden"] = dict(title="Garden detail", source="Vegetation", origin=[0, 0, 0], members=detail)
+    serve.archives["garden"] = (pack, data)
     dest = ROOT / "assets_src/vegetation"
-    files = {"groves.glb": serve.glb("groves", 0), "CREDITS.md": (pack / "CREDITS.md").read_bytes()}
+    files = {
+        "garden.glb": serve.glb("garden", 0),
+        "groves.glb": serve.glb("groves", 0),
+        "CREDITS.md": (pack / "CREDITS.md").read_bytes(),
+    }
     for name, content in files.items():
         path = dest / name
         if args.check:
@@ -64,7 +78,7 @@ def export():
                 raise SystemExit(f"{path} differs from Saltwind. Refresh with tools/assets/import_groves.py")
         else:
             path.write_bytes(content)
-    print(f"{len(members)} Saltwind meshes {'verified' if args.check else 'exported'}")
+    print(f"{len(members) + len(detail)} Saltwind meshes {'verified' if args.check else 'exported'}")
 
 
 

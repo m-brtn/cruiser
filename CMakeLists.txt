@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 380bbc9a2deb4f4c6d1115cd921d3bb9dd8602e7)
+    GIT_TAG 8b16cbdbccd1b72e17edc2c32364c6e179c72682)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -27,14 +27,14 @@ endif()
 quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src
     TEXTURES materials/rock_face_03_diff_4k.jpg
              materials/plaster_color.jpg materials/limestone_color.jpg
-             materials/wood_color.jpg materials/bark_color.jpg materials/pinna_color.jpg materials/foliage_color.jpg
+             materials/wood_color.jpg materials/foliage_color.jpg
              materials/cruiser_enamel_a.png materials/cruiser_teak_a.png materials/cruiser_vinyl_a.png
     DATA_TEXTURES materials/cruiser_stainless_mr.png materials/cruiser_vinyl_mr.png
                   materials/rock_face_03_arm_2k.jpg materials/rock_face_03_nor_gl_4k.jpg
                   materials/plaster_mr.jpg materials/plaster_normal.jpg materials/limestone_mr.jpg materials/limestone_normal.jpg
-                  materials/wood_mr.jpg materials/wood_normal.jpg materials/bark_mr.jpg materials/bark_normal.jpg materials/pinna_normal.jpg
+                  materials/wood_mr.jpg materials/wood_normal.jpg
                   materials/foliage_normal.jpg
-    MODELS saltmarsh/Saltmarsh.glb aircraft/Cay172Flight.glb vegetation/groves.glb
+    MODELS saltmarsh/Saltmarsh.glb aircraft/Cay172Flight.glb vegetation/groves.glb vegetation/garden.glb
            vegetation/coastal-shrub-1-lod0.glb vegetation/coastal-shrub-1-lod3.glb
            vegetation/coastal-shrub-2-lod0.glb vegetation/coastal-shrub-2-lod3.glb
            vegetation/coastal-shrub-3-lod0.glb vegetation/coastal-shrub-3-lod3.glb

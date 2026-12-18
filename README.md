@@ -1,6 +1,6 @@
 # Cruiser
 
-A coastal boating game built on [Quench 0.30.1](https://github.com/m-brtn/Quench/releases/tag/v0.30.1). The island town,
+A coastal boating game built on [Quench 8b16cbd](https://github.com/m-brtn/Quench/commit/8b16cbdbccd1b72e17edc2c32364c6e179c72682) with support for additional foliage masks in ray-traced shadows. The island town,
 its vegetation, the offshore fleet, the boats and the game's shader sources live here.
 
 ## Open Sea strategy
@@ -111,12 +111,14 @@ Run `ctest --preset release -R water_current --output-on-failure` to check both 
 
 Manual tilt holds through zoom changes until R resets the view. The mini-map stays north-up. The scale above it measures distances at the centre of the main view.
 
-Strategy, Drive, Fly and Free cruise share 16 Saltwind Vegetation models.
-Three fan palms and two date palms mix with the existing coconuts. Seven
-broadleaf trees grow on higher ground and four mangroves grow along low
-banks. In Strategy the home islands have distinct plant groups. Other
-islands keep their mix when a sector reloads. In Free cruise the new
-trees join the offshore stands and leave street planting unchanged.
+Strategy, Drive, Fly and Free cruise use Saltwind models for all trees.
+The island set includes six coconut palms, three fan palms, two date palms,
+seven broadleaf trees and four mangroves. Free cruise also uses three street
+trees and two compact rosette palms. The game places, colours and animates
+instances. Saltwind supplies the resting meshes, materials and detail levels.
+The home islands have distinct plant groups and each outer island keeps
+its mix when its sector reloads. Horizon palms use the same coconut family
+at LOD 3 and fade with the distant bank.
 
 Each stand of mangroves and each island's upland grove use all available
 variants of a family before repeating one. Further plantings favour the
@@ -129,25 +131,26 @@ Each patch has at most 30 trees. Roots follow the rendered shelf from
 26 cm below sea level to 42 cm above it. Crowded stretches can support
 smaller groups, with a minimum of seven trees.
 
-The catalog trees blend from LOD 1 to LOD 3 by 36–96 m depending on height.
+Island groves blend from LOD 1 to LOD 3 by 36–96 m depending on height.
 Both levels share a ground pivot and wind response. The strategy wind
 fades between 140 and 360 m. Free cruise follows the distance settings.
 Between 9 and 20 m/s at ten metres, the stems gradually take a stronger
 load from gusts at crown height. Palms lean most, broadleaf trees less
 and mangroves least. The outer branches respond faster than the trunk.
-The game builds from the checked-in GLB without the catalog.
+The game builds from the checked-in GLBs without the catalog.
 Saltwind owns reusable models and their LODs. See [model sourcing](AGENTS.md).
 Update the catalog first. Import the published meshes and verify the resulting
-GLB and credits byte for byte from the Cruiser checkout.
+GLBs and credits byte for byte from the Cruiser checkout.
 
 ```sh
 python3 -B tools/assets/import_groves.py ../saltmarsh/Library
 python3 -B tools/assets/import_groves.py ../saltmarsh/Library --check
 ```
 
-The check uses the sibling checkout only during asset updates. Existing
-procedural scenery still uses local meshes, including some trees in Free
-cruise. Use the catalog for new models and replacements.
+The check uses the sibling checkout only during asset updates. The
+Saltwind offline exporter still reads the historical plant definitions
+in Cruiser. Keep these available for catalog builds. Neither game mode
+calls the tree generators, including while a detailed model loads.
 
 The low vegetation uses Saltwind's Coastal Shrub and Sea Oats models from
 [`assets_src/vegetation`](assets_src/vegetation/). The three variants of
@@ -414,11 +417,14 @@ across the water at higher render scales. An intermediate model bridges the gap 
 distant silhouette. The desktop version keeps its full-detail range. Use `--mobile` on
 Mac to preview the phone's earlier switch to the intermediate model.
 
-Cruiser streams shared close and intermediate tree meshes automatically. Background
-workers rebuild the trees from their original seeds. When the camera follows the boat,
-the preload distance increases with speed. After a sudden camera jump, a silhouette
-can appear first. The tree stream scenario leaves Saltmarsh for Yacht and returns,
-checking mesh eviction and detail recovery.
+Free cruise keeps the intermediate and distant meshes from `groves.glb`
+resident. The town and larger garden specimens stream the matching LOD 0
+pairs from `garden.glb` to the GPU. The near and intermediate levels share
+materials. The game checks the bounds of all three levels against buildings.
+When the camera follows the boat, the preload distance increases with speed.
+After a camera jump, LOD 1 covers pending uploads. The tree stream scenario
+leaves Saltmarsh for Yacht, verifies that the entire LOD 0 working set leaves
+the GPU and checks detail recovery on return.
 
 The Saltmarsh house selects one of three cooked meshes by distance and field of view. The previous mesh
 stays visible during loading. The `water_house_lod` scenario compares the same view at

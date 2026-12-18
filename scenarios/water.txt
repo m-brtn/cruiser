@@ -221,7 +221,7 @@ expect inland_buildings == 238
 expect turnarounds == 3
 expect street_run > 70
 expect fan_palms > 10
-expect plant_maps == 7
+until plant_ready == 1 15
 expect waterfront_specimens > 20
 expect bank_rocks > 500
 expect slope_blades > 10000

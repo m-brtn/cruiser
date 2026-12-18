@@ -25,7 +25,7 @@ inline Habitat habitat(const Cay& cay, std::size_t index) {
     return home[local() % home.size()];
 }
 
-enum class SpeciesGroup { Coconut, Fan, Date, Broadleaf, Mangrove };
+enum class SpeciesGroup { Coconut, Fan, Date, Broadleaf, Mangrove, Street, Rosette };
 
 inline SpeciesGroup canopy(Habitat habitat, float height, float variation) {
     using enum SpeciesGroup;
@@ -93,12 +93,13 @@ struct Groves {
     };
     struct Level { Part stem, crown; };
     struct Tree {
+        std::string name;
         Level close, distant;
         float height = 0;
     };
     std::map<SpeciesGroup, std::vector<Tree>> families;
 
-    quench::Result<void> load(quench::render::Scene& scene, quench::render::SurfaceId plants, auto scan) {
+    quench::Result<void> load(quench::render::Scene& scene, quench::render::SurfaceId plants, auto scan, auto inspect) {
         using namespace quench;
         using namespace quench::render;
         auto file = fs::readAsset("vegetation/groves.qmodel");
@@ -117,7 +118,9 @@ struct Groves {
         for (const auto& mesh : model->meshes) {
             const auto& mat = model->materials[mesh.material];
             const auto split = mat.name.find('/');
-            auto& tree = trees[mat.name.substr(0, split)];
+            const auto key = mat.name.substr(0, split);
+            auto& tree = trees[key];
+            tree.name = key;
             const bool close = mat.name.find("/lod1/") != std::string::npos;
             const bool leaf = mat.name.ends_with("/crown");
             auto& level = close ? tree.close : tree.distant;
@@ -128,7 +131,9 @@ struct Groves {
             for (const auto& v : mesh.vertices)
                 vertices.push_back({v.position, v.normal, v.uv, v.color, v.tangent});
             const auto& lod = mesh.lods.front();
-            auto id = scene.addMesh({vertices, std::span(mesh.indices).subspan(lod.firstIndex, lod.indexCount), mat.name});
+            auto indices = std::span(mesh.indices).subspan(lod.firstIndex, lod.indexCount);
+            inspect(key, vertices, indices);
+            auto id = scene.addMesh({vertices, indices, mat.name});
             if (!id) return Error{id.error()};
             part.mesh = *id;
             part.material = scene.addMaterial({
@@ -143,11 +148,26 @@ struct Groves {
         for (const auto& [name, tree] : trees) {
             if (!tree.close.stem.mesh || !tree.close.crown.mesh || !tree.distant.stem.mesh || !tree.distant.crown.mesh ||
                 tree.height <= 0) return Error{"Missing Saltwind tree part in " + name};
-            const auto group = name.starts_with("fan-palm-") ? Fan : name.starts_with("date-palm-") ? Date :
-                               name.starts_with("island-tree-") ? Broadleaf : Mangrove;
+            SpeciesGroup group;
+            if (name.starts_with("fan-palm-"))
+                group = Fan;
+            else if (name.starts_with("date-palm-"))
+                group = Date;
+            else if (name.starts_with("coconut-palm-"))
+                group = Coconut;
+            else if (name.starts_with("rosette-palm-"))
+                group = Rosette;
+            else if (name.starts_with("street-tree-"))
+                group = Street;
+            else if (name.starts_with("island-tree-"))
+                group = Broadleaf;
+            else if (name.starts_with("mangrove-"))
+                group = Mangrove;
+            else
+                return Error{"Unknown Saltwind model " + name};
             families[group].push_back(tree);
         }
-        if (families.size() != 4) return Error{"Incomplete Saltwind vegetation pack"};
+        if (families.size() != 7) return Error{"Incomplete Saltwind vegetation pack"};
         return {};
     }
 };

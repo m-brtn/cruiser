@@ -22,7 +22,10 @@ wait 0.05
 until tree_pending == 0 10
 expect tree_missing == 0
 expect d_tree_evictions > 0
-expect d_tree_mb < -100
+# Shared catalog models have a smaller working set. All streamed detail
+# must leave the GPU here, regardless of the total at the marina.
+expect tree_mb == 0
+expect tree_failures == 0
 set cruise saltmarsh
 set follow 0
 wait 0.05

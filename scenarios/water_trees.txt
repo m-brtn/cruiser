@@ -15,7 +15,7 @@ expect thickets > 300
 expect fan_palms > 10
 expect mangroves > 500
 expect waterfront_specimens > 20
-expect plant_maps == 7
+until plant_ready == 1 15
 expect stem_load == 0
 expect leaf_load == 0
 capture hardwood_calm.png
