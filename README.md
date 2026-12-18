@@ -1,6 +1,6 @@
 # Cruiser
 
-A coastal boating game built on [Quench 0.30.0](https://github.com/m-brtn/Quench/releases/tag/v0.30.0). The island town,
+A coastal boating game built on [Quench 0.30.1](https://github.com/m-brtn/Quench/releases/tag/v0.30.1). The island town,
 its vegetation, the offshore fleet, the boats and the game's shader sources live here.
 
 ## Open Sea strategy
@@ -293,6 +293,11 @@ Run `ctest --preset release -R 'fastback_physics|water_fastback' --output-on-fai
 to check steering, load transfer, braking, real street travel and route changes.
 
 ### Listen to the fleet
+
+Try [Drive the cruiser](https://m-brtn.github.io/Quench/?--helm) in a WebGPU browser.
+Hold **W** to accelerate, release it to coast, press **B** to switch boats and **P** to pause.
+The [Quench audio demo](https://m-brtn.github.io/Quench/) has separate throttle and speed
+controls under **Audio → Listen**. For the Cay 172 on the water and in flight, run Cruiser.
 
 The pinned Quench release includes `EngineSynth` and `WaterFlow`. Build the game and
 start the fleet on a 16 km map with
