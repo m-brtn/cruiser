@@ -1,0 +1,13 @@
+section water
+windows off
+set cruise saltmarsh
+set follow 0
+set wind 7
+until saltmarsh == 1 30
+camera 178 15 9 271 15.3 -388
+wait .6
+capture fan_crown.png
+camera 178 12 4.3 263.6 9.3 -387
+wait .6
+capture fan_leaf.png
+quit

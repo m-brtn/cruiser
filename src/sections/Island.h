@@ -434,41 +434,77 @@ struct Plant {
             const int rays = distant ? 12 : middle ? 22 : 32;
             const float arc = (2.51f - .43f * openness) * (.68f + .32f * glm::smoothstep(0.f, .22f, rank));
             const float span = radius * (1.79f + .23f * std::sin(2.17f * j)) * (1 - .18f * age * age);
-            const int cols = distant || middle ? 2 : 3;
+            // Sample the hanging part more densely than the web. Keep the
+            // profile's split and tip but round the bend between them.
+            const int steps = distant ? 2 : middle ? 4 : 6;
+            const bool folded = !middle && !distant;
+            const auto tip = palm::fanRay[6];
             for (int i = 0; i < rays; ++i) {
                 const float crease = std::sin(1.84f * i + j * 4.65f);
-                const bool broken = age > .56f && std::sin(i * 18.57f + j * 7.75f) > .73f;
-                const int last = broken ? 4 : 6;
-                for (int k = 0; k <= last; ++k) {
-                    if ((distant || middle) && k != 0 && k != 3 && k != last && !(middle && k == 5)) continue;
-                    const auto row = palm::fanRay[k];
-                    const float split = glm::smoothstep(.51f, .93f, row.ahead);
-                    const float t = float(k) / 6;
+                const float wear = std::sin(i * 18.57f + j * 7.75f);
+                const bool broken = age > .56f && wear > .73f;
+                const float fall = age * .58f + .63f + .29f * crease + .16f * wear;
+                const float drift = std::sin(i * (2.31f + .11f * j) + j * 3.17f);
+                // Adjacent rays must agree on each crease until the split.
+                // Vary the shared boundaries, not the two edges independently.
+                const auto margin = [j](int m) { return std::sin(m * (1.79f + .13f * j) + 2.43f * j); };
+                const float left = margin(i), right = margin(i + 1);
+                const int last = broken ? 3 : 2 + steps;
+                auto prev = std::uint32_t(leaves.vertices.size());
+                vertex(hub, normal, 0, .43f, .61f);
+                for (int k = folded ? 1 : 2; k <= last; ++k) {
+                    const bool end = k == last && !broken;
+                    const float u = k <= 2 ? 0.f : broken ? .33f : float(k - 2) / steps;
+                    const float t = k == 1 ? 1.f / 3 : .5f + .5f * u;
+                    const auto row = palm::fanRay[k == 1 ? 2 : 3];
+                    const float ahead = glm::mix(row.ahead, tip.ahead, u * (1.51f - .51f * u));
+                    const float rise = glm::mix(row.rise, tip.rise, u * u * (.65f + .35f * u));
+                    const float split = u * u * (3.f - 2.f * u);
+                    const int cols = end ? 1 : folded && k <= 2 ? 3 : 2;
                     const auto first = std::uint32_t(leaves.vertices.size());
                     for (int l = 0; l < cols; ++l) {
-                        const float s = 2.f * l / (cols - 1) - 1;
-                        const float w = k <= 3 ? .5f : .5f * row.width / row.ahead;
-                        const float a = arc * ((i + .5f + s * w) / rays - .5f);
+                        const float s = cols == 1 ? 0.f : 2.f * l / (cols - 1) - 1;
+                        const float taper = 1 - u * (.93f + .21f * wear);
+                        const float seam = s < 0 ? left : right;
+                        const float shift = (.5f * s + .14f * seam * std::abs(s)) * taper + .48f * drift * split;
+                        const float a = arc * ((i + .5f + shift) / rays - .5f);
                         const V ray = side * std::sin(a) + axis * std::cos(a);
                         const V across = side * std::cos(a) - axis * std::sin(a);
-                        const float pleat = (1 - std::abs(s)) * (1 - split) * .045f;
-                        const float fall = age * .58f + .63f + .36f * crease;
-                        // Cup the connected web. Its side margins curl back
-                        // and the free ends droop by different amounts.
+                        const float pleat = (1 - std::abs(s)) * (1 - split) * (.023f + .006f * crease);
                         const float edge = std::sin(a);
                         const float cup = .22f * edge * edge + .084f * std::sin(j * 3.1f) * edge;
                         const float twist = .15f * std::sin(3 * a + j * 2.7f);
-                        const float reach =
-                            row.ahead * (1 - .23f * edge * edge + .078f * std::sin(j + 4 * a) + .14f * split * crease);
+                        const float reach = ahead * (1 - .23f * edge * edge + .078f * std::sin(j + 4 * a) +
+                                                     split * (.065f * crease + .08f * drift) +
+                                                     .085f * seam * std::abs(s) * taper);
                         const float curve = (twist - cup) * reach * reach;
-                        const V p = hub + span * (ray * reach + normal * (pleat * row.ahead + curve + row.rise * .38f) +
-                                                  side * (row.span * crease) +
-                                                  up * (std::min(0.f, row.rise) * fall - .12f * reach * reach));
-                        const V n =
-                            normal + across * (s * .63f + edge * .4f) + ray * (split * fall * 1.66f - 2 * curve);
-                        vertex(p, n, s, .43f + .57f * t, (.69f + .46f * t + .11f * crease) * (1 + pleat * 6));
-                        if (k && l) join(leaves, first + l - cols - 1, cols);
+                        const V p = hub + span * (ray * reach + normal * (pleat * ahead + curve + rise * .38f) +
+                                                  up * (glm::min(0.f, rise) * fall - .12f * reach * reach));
+                        const V n = normal + across * (s * .52f + edge * .4f + drift * split * .36f) +
+                                    ray * (u * fall * 1.66f - 2 * curve);
+                        const float tone = (.64f + .43f * t + .09f * crease + .045f * wear) * (1 + pleat * 6);
+                        vertex(p, n, s, .43f + .57f * t, tone);
+                        if (k > 2) {
+                            auto& color = leaves.vertices.back().color;
+                            const float dry = broken ? .78f : .81f * split * split *
+                                glm::smoothstep(.32f, 1.f, age + .48f * drift);
+                            color = glm::mix(color, glm::vec4(.315f, .197f, .053f, color.a), dry);
+                        }
                     }
+                    // One point at each end. Fold the centre rib back into
+                    // the two margins as they leave the connected web.
+                    auto& ix = leaves.indices;
+                    if (first == prev + 1) {
+                        for (int l = 1; l < cols; ++l) ix.insert(ix.end(), {prev, first + l, first + l - 1});
+                    } else if (cols == 1) {
+                        ix.insert(ix.end(), {prev, prev + 1, first});
+                    } else if (first == prev + 3 && cols == 2) {
+                        ix.insert(ix.end(), {prev, prev + 1, first, first, prev + 1, first + 1,
+                                             prev + 1, prev + 2, first + 1});
+                    } else {
+                        for (int l = 1; l < cols; ++l) join(leaves, prev + l - 1, cols);
+                    }
+                    prev = first;
                 }
             }
         }

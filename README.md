@@ -93,6 +93,19 @@ Run `ctest --preset release -R water_current --output-on-failure` to check both 
 | Esc or P | Open or close the pause menu |
 
 Manual tilt holds through zoom changes until R resets the view. The mini-map stays north-up. The scale above it measures distances at the centre of the main view.
+
+To refresh the groves after changing the palm profiles, bake from this
+checkout so the imported fans match the procedural trees. Use a configured
+Release build and Python with NumPy and Pillow. The working pack stays
+under `build/` and leaves the sibling catalog unchanged.
+
+```sh
+library=../saltmarsh/Library
+python3 -B "$library/grow.py" . build/groves/raw
+python3 -B "$library/vegetation.py" . build/groves/raw build/groves/pack
+python3 -B tools/assets/import_groves.py "$library" build/groves/pack
+```
+
 Run `ctest --preset release -R strategy --output-on-failure` for the navigation and scene checks.
 
 ## Play on macOS
