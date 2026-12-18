@@ -32,7 +32,8 @@ camera 10 16 26 -305 3 454
 wait 0.4
 capture grove.png
 set sun_azimuth 224
-camera 154 -35 6.2 -9.64 10 -120.55
+# Look through the pruned Washingtonia against the sky.
+camera 174 -11 6.7 269 14.15 -388
 wait 0.4
 capture fan.png
 camera 160 -39 6 -16.8 13.4 -122
