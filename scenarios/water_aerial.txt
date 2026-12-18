@@ -1,0 +1,39 @@
+# One line of sight over the town from 81 metres, close to the Cay's 260 ft pass.
+section water
+windows off
+set sky tempest
+set time_of_day 3.467
+camera 0 13 360 0 0 -115
+wait .5
+expect night == 1
+expect fog_density > .003
+expect fog_density < .004
+capture moonlit.png
+set time_of_day 12
+wait .35
+expect night == 0
+expect fog_density > .003
+capture thunderheads.png
+set sky rain
+wait .35
+expect fog_density > .0015
+expect fog_density < .003
+capture rain.png
+set sky clear
+wait .35
+expect fog_density < .0003
+capture clear.png
+set sky mist
+wait .35
+expect fog_density > .01
+capture mist.png
+camera 0 46 940 0 0 -115
+wait .35
+capture high_mist.png
+# The low camera retains the original heavy spray and fog bank.
+set sky tempest
+set time_of_day 3.467
+camera 0 4 22 0 0 -115
+wait .35
+expect fog_density > .007
+quit

@@ -1,0 +1,33 @@
+# Listen from the pilot seat through takeoff, then compare cameras at constant power.
+section water
+windows off
+set quality medium
+set clouds off
+set cruise cay172
+until plane_ready == 1 15
+tap V
+wait 1.8
+expect plane_cockpit == 1
+down W
+until plane_rpm > 2500 4
+up W
+until plane_afloat == 0 23
+until plane_altitude > 6 8
+audio_measure 1 65 170
+expect audio_rms > .01
+expect audio_clipped == 0
+tap C
+wait 1
+expect plane_cockpit == 0
+audio_measure 1 65 170
+expect audio_freq > 85
+expect audio_freq < 92
+expect audio_clipped == 0
+down S
+until plane_rpm < 2600 1
+up S
+wait 4
+tap V
+wait 4
+expect plane_cockpit == 1
+quit

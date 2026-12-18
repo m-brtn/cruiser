@@ -89,6 +89,12 @@ struct Shelf {
         seated = true;
     }
 
+    // Both the ground tint and Saltwind clumps follow the same dry patches.
+    static float grassCover(V p, float h, float (*noise)(V)) {
+        const float moisture = .34f * (noise(p / 4.f) - .5f) + .16f * (noise(p / 1.45f) - .5f);
+        return glm::smoothstep(.15f, .46f, h + moisture) * glm::smoothstep(.12f, .27f, h);
+    }
+
     void shape(quench::render::MeshData& land, float (*noise)(V)) const {
         const glm::ivec2 cells(island::Key::nx, island::Key::nz);
         land.vertices.resize((cells.x + 1) * (cells.y + 1));
@@ -97,7 +103,7 @@ struct Shelf {
                 auto& v = land.vertices[j * (cells.x + 1) + i];
                 const V p = key.world((V(i, j) / V(cells) - .5f) * V(3.2f, 3.6f));
                 const float h = height[(j + pad.y) * size.x + i + pad.x];
-                const float cover = glm::smoothstep(.26f, .55f, h + .42f * (noise(p / 4.f) - .5f));
+                const float cover = grassCover(p, h, noise);
                 v.position = {p.x, h, p.y};
                 v.uv = {0, cover};
                 v.color = glm::mix(glm::vec4(.82f, .74f, .51f, 1), glm::vec4(.13f, .12f, .05f, 1), cover);

@@ -13,6 +13,9 @@ expect grove_close > 0
 expect grove_wind > 0
 # Inspect the fan surface at a grazing angle on the landing beach.
 click @nav_follow
+camera 0 25 12 29 1 -42
+wait .6
+capture grass_bank.png
 camera 35 23 10 22.2 7 -47
 wait .6
 expect grove_close > 0

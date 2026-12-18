@@ -974,6 +974,41 @@ QuenchSurface marineFinish(QuenchSurface s, QuenchSurfaceInput i, bool teak, flo
     return relief(s,i.world,bump+0.017*drops.x);
 }
 
+// The same gravel bed crosses the swash line. Use the island's aggregate
+// slopes and pigment at two sizes, without the road tile's fracture channel.
+QuenchSurface cayShingle(QuenchSurface s, float2 p, float h, float w) {
+    const float wash = smoothstep(-2.6,-1.15,h)*(1.0-smoothstep(-0.15,0.22,h));
+    [branch] if (wash <= 0.0) return s;
+    const float drift = valueNoise(p*0.17+2.17);
+    const float field = valueNoise(p*0.39+drift*1.6);
+    const float shoal = smoothstep(0.39,0.76,0.51*drift+0.49*field+0.25*(valueNoise(p*1.18)-0.5));
+    // Keep broad lanes of clean sand. Small grains collect between larger
+    // pieces and carry a muted olive tint below the water.
+    const float wet = smoothstep(-0.08,0.65,-h);
+    const float mass = wash*shoal;
+    const float3 silt = lerp(float3(0.34,0.285,0.209),float3(0.16,0.226,0.146),wet);
+    s.albedo = lerp(s.albedo,silt*(0.68+0.54*field),mass*(0.22+0.36*wet));
+    const float detail = sandShows(0.46,w);
+    [branch] if (detail > 0.0) {
+        const float4 cobble = roadSample(p/32.0);
+        const float2 fineUV = float2(0.8*p.x+0.6*p.y,0.8*p.y-0.6*p.x)/9.3;
+        const float4 small = roadSample(fineUV);
+        const float2 face = cobble.rg-0.5;
+        const float2 grit = small.rg-0.5;
+        const float coarse = smoothstep(0.43,0.62,cobble.b+0.24*length(face))*(0.28+0.72*wet);
+        const float fine = smoothstep(0.41,0.64,small.b+0.21*length(grit))*sandShows(0.14,w);
+        const float2 tilt = lerp(float2(0.8*grit.x-0.6*grit.y,0.6*grit.x+0.8*grit.y)*fine,face,coarse);
+        const float tint = lerp(small.b,cobble.b,coarse);
+        const float3 stone = lerp(float3(0.055,0.056,0.042),float3(0.44,0.41,0.31),
+                                  smoothstep(0.53,0.93,tint+0.13*(field-0.5)));
+        const float amount = detail*wash*smoothstep(0.07,0.72,shoal)*max(coarse,0.81*fine);
+        s.albedo = lerp(s.albedo,stone*clamp(0.87+dot(tilt,float2(1.2,-1.5)),0.34,1.34),amount);
+        s.occlusion *= 1.0-0.27*amount;
+        aggregateNormal(s,tilt*(1.9*amount),float3(1,0,0),float3(0,0,1));
+    }
+    return s;
+}
+
 // Short path for submerged terrain. Use the existing cover channels for the
 // lagoon and the shelf, keeping the soft meadow out of the hard reef.
 QuenchSurface seaBed(QuenchSurface s, QuenchSurfaceInput i, float depth, float w, float grass) {
@@ -1605,6 +1640,7 @@ QuenchSurface sand(QuenchSurfaceInput i) {
     if (quenchMaterial.params[1].y > 1.5) return windowPane(s,i);
     if (quenchMaterial.params[1].y > 0.5) return masonry(s,i);
     const bool outerKey = quenchMaterial.params[2].z > 0.5;
+    const bool strategyBeach = outerKey && quenchMaterial.params[2].w == 1.0;
     // Texture 2 on the outer banks stores signed granular slopes.
     if (outerKey) s.normal=i.normal;
     const float grassy = s.opacity;
@@ -1645,7 +1681,9 @@ QuenchSurface sand(QuenchSurfaceInput i) {
     [branch] if (h < -0.2) {
         s.albedo = albedo;
         s.normal = normal;
-        return seaBed(s,i,-h,w,grassy);
+        s = seaBed(s,i,-h,w,grassy);
+        if (strategyBeach) return cayShingle(s,xz,h,w);
+        return s;
     }
 
     // What the tide left damp: darker and smoother up to a ragged line, bits of wrack along it.
@@ -1736,12 +1774,14 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         const float gritMix=(gravel.b-0.42)*0.82+(grain.b-0.42)*0.54;
         const float strands=(fine.a-0.48)*close;
         const float edge=i.uv.y+0.56*(patch-0.5)+0.29*warp+0.49*fibre+0.43*strands+0.34*gritMix;
-        const float grassMask=smoothstep(0.41-filterWidth,0.41+filterWidth,edge+0.26*(fine.r-0.31))*smoothstep(0.29,1.08,h);
-        const float earth=smoothstep(0.14,0.57,edge+0.18*under)*smoothstep(0.26,0.95,h);
+        const float rootsInSand = strategyBeach ? smoothstep(0.14,0.49,h) : smoothstep(0.29,1.08,h);
+        const float grassMask=smoothstep(0.41-filterWidth,0.41+filterWidth,edge+0.26*(fine.r-0.31))*rootsInSand;
+        const float earth=smoothstep(0.14,0.57,edge+0.18*under)*(strategyBeach ? smoothstep(0.13,0.47,h) : smoothstep(0.26,0.95,h));
         const float3 sand=lerp(albedo,float3(0.59,0.488,0.322)*(0.91+0.37*warp+0.22*flake),smoothstep(0.56,1.07,h));
         const float3 gravelBed=lerp(sand,float3(0.179,0.117,0.063)*(0.64+0.62*patch),earth);
+        const float3 sod = strategyBeach ? lerp(cover,leaf*(0.84+0.46*tuft+0.61*fibre),0.58) : cover;
         const float3 floorColour=lerp(gravelBed*max(0.28,1.0+1.36*gritMix+0.38*grit),
-            max(cover,0.012)*max(0.34,1.08+1.15*strands+0.4*gritMix),grassMask);
+            max(sod,0.012)*max(0.34,1.08+1.15*strands+0.4*gritMix),grassMask);
         // Scattered dry leaves: signed distance to a curved blade, with
         // one shaded edge and a lighter midrib. Fade before subpixel size.
         const float2 cell=xz*3.8;
@@ -1761,8 +1801,10 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         s.roughness=lerp(roughness,0.883,grassMask);
         s.normal=normal;
         aggregateNormal(s, (gravel.rg-0.5)*0.97+(grain.rg-0.5)*0.67,float3(1,0,0),float3(0,0,1));
-        return relief(s,i.world,beach*(0.012*warp+0.009*flake+0.005*grit)+0.014*drift+
+        s = relief(s,i.world,beach*(0.012*warp+0.009*flake+0.005*grit)+0.014*drift+
             grassMask*(turfHeight+0.006*fine.r*close)+0.006*dryLeaf+0.012*earth+0.004*gritMix);
+        if (strategyBeach) return cayShingle(s,xz,h,w);
+        return s;
     }
     // Exposed strata where the vegetation cannot hold on the western bluffs.
     const float scar = smoothstep(113.0,132.0,-xz.x)*smoothstep(0.4,1.3,h)*

@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 8b16cbdbccd1b72e17edc2c32364c6e179c72682)
+    GIT_TAG 9bf5641bd70e8a2a20197749cc939212db041769)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -39,6 +39,7 @@ quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src
            vegetation/coastal-shrub-2-lod0.glb vegetation/coastal-shrub-2-lod3.glb
            vegetation/coastal-shrub-3-lod0.glb vegetation/coastal-shrub-3-lod3.glb
            vegetation/sea-oats-1-lod0.glb vegetation/sea-oats-2-lod0.glb vegetation/sea-oats-3-lod0.glb
+           vegetation/sea-oats-1-lod3.glb vegetation/sea-oats-2-lod3.glb vegetation/sea-oats-3-lod3.glb
            vehicles/GTBody.glb vehicles/GTWheel.glb vehicles/GTCaliper.glb vehicles/GTBrake.glb vehicles/GTReverse.glb
     FILES aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md vegetation/CREDITS.md)
 # The licences the About panel shows, copied into the demo's assets.
@@ -312,7 +313,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     endif()
     foreach(view water water_outboard water_drives water_trees water_groves water_distance ${house_tests} water_simulation_lod
                  water_render_scale water_shadow_range water_ray_toggle water_mirror_toggle water_flight water_aerobatics
-                 water_skim water_fastback)
+                 water_skim water_fastback water_aerial)
         add_test(NAME ${view} COMMAND cruiser --frame-size 960x540 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})

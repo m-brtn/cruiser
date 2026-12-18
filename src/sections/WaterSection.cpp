@@ -1747,10 +1747,11 @@ public:
     };
     struct CayScrub {
         Species shrub;
-        MeshId sparse, oats;
+        MeshId sparse, oats, distantOats;
+        float oatHeight = 0;
     };
     std::array<CayScrub, 3> m_cayScrub;
-    MaterialId m_shoots, m_sparseShoots, m_twigs, m_oats;
+    MaterialId m_shoots, m_sparseShoots, m_twigs, m_oats, m_distantOats;
     MaterialId m_beachSand, m_limestone, m_channels;
     std::map<Sector, SectorMesh> m_sectors;
     struct HorizonIsland {
@@ -1978,9 +1979,12 @@ public:
             };
             if (sway.w == 0) {
                 // Saltwind scrub uses the ordinary root-pinned plant wind.
-                // Keep the fine blades close and fade the last shrubs into the bank.
-                const float fine = detail * (1.f - glm::smoothstep(24.f, 42.f, distance));
-                const float cover = detail * (1.f - glm::smoothstep(85.f, 125.f, distance));
+                // The grass has a lower silhouette than the woody scrub.
+                const bool grass = !plant.full.stem;
+                const float fine = detail * (1.f - (grass ? glm::smoothstep(7.f, 15.f, distance)
+                                                          : glm::smoothstep(24.f, 42.f, distance)));
+                const float cover = detail * (1.f - (grass ? glm::smoothstep(42.f, 75.f, distance)
+                                                           : glm::smoothstep(85.f, 125.f, distance)));
                 update(plant.full, fine, plant.fine, true);
                 if (plant.reduced.leaves) update(plant.reduced, cover - fine, plant.coarse, false);
                 continue;
@@ -2186,9 +2190,10 @@ public:
 
     // Keep the library's positions, leaf UVs and vertex pigment. Select its
     // authored levels instead of simplifying the tiny leaves again at runtime.
-    Result<void> loadCayScrub(Scene& scene, assets::ModelMaterial& foliage) {
+    Result<void> loadCayScrub(Scene& scene, assets::ModelMaterial& foliage, assets::ModelMaterial& grass) {
         m_cayScrub = {};
-        const auto load = [&](const std::string& path, MeshId& leaves, MeshId* twigs = nullptr) -> Result<void> {
+        const auto load = [&](const std::string& path, MeshId& leaves, MeshId* twigs = nullptr,
+                              float* bladeHeight = nullptr) -> Result<void> {
             auto bytes = fs::readAsset("vegetation/" + path + ".qmodel");
             if (!bytes) return Error{bytes.error()};
             auto model = assets::readModel(*bytes);
@@ -2198,6 +2203,10 @@ public:
                 const bool wood = material.name == "Shrub twigs";
                 if (wood && !twigs) continue;
                 if (!wood && twigs) foliage = material;
+                if (bladeHeight) {
+                    grass = material;
+                    *bladeHeight = mesh.boundsMax.y;
+                }
                 std::vector<Vertex> vertices;
                 vertices.reserve(mesh.vertices.size());
                 for (const auto& v : mesh.vertices)
@@ -2217,7 +2226,9 @@ public:
             const auto name = "coastal-shrub-" + n;
             if (auto r = load(name + "-lod0", bush.shrub.crown, &bush.shrub.stem); !r) return r;
             if (auto r = load(name + "-lod3", bush.sparse); !r) return r;
-            if (auto r = load("sea-oats-" + n + "-lod0", bush.oats); !r) return r;
+            const auto oats = "sea-oats-" + n;
+            if (auto r = load(oats + "-lod0", bush.oats, nullptr, &bush.oatHeight); !r) return r;
+            if (auto r = load(oats + "-lod3", bush.distantOats); !r) return r;
         }
         return {};
     }
@@ -2231,8 +2242,8 @@ public:
             return m_maps.back()->texture();
         };
         if (auto r = loadGroves(s, c.plants); !r) return r;
-        assets::ModelMaterial foliage;
-        if (auto r = loadCayScrub(s, foliage); !r) return r;
+        assets::ModelMaterial foliage, grass;
+        if (auto r = loadCayScrub(s, foliage, grass); !r) return r;
         // The three library shrubs share one pair of leaf maps.
         const auto pigment = scan(foliage.baseColorTexture.c_str());
         const auto relief = scan(foliage.normalTexture.c_str());
@@ -2251,11 +2262,19 @@ public:
                                  .doubleSided = true,
                                  .params = {glm::vec4(0), {}, {}, glm::vec4(-1, 0, 0, 0)},
                                  .name = "coastal shrub twigs"});
-        m_oats = s.addMaterial({.surface = c.plants,
-                                .roughness = .71f,
-                                .doubleSided = true,
-                                .params = {glm::vec4(.52f, 0, 0, 1), {}, {}, glm::vec4(-1, 0, 0, 0)},
-                                .name = "cay sea oats"});
+        const auto blades = scan(grass.baseColorTexture.c_str());
+        const auto folds = scan(grass.normalTexture.c_str());
+        const auto oats = [&](float level) {
+            return s.addMaterial({.surface = c.plants,
+                                  .baseColor = grass.baseColor,
+                                  .roughness = grass.roughness,
+                                  .doubleSided = grass.doubleSided,
+                                  .textures = {blades, TextureId{}, folds},
+                                  .params = {glm::vec4(.52f, 0, 0, 0), {}, {}, glm::vec4(level, 0, 0, 0)},
+                                  .name = "cay sea oats"});
+        };
+        m_oats = oats(-1);
+        m_distantOats = oats(1);
         m_beachSand = s.addMaterial({.surface = c.sand,
                                          .roughness = .93f,
                                          .textures = {TextureId{}, *turf, *aggregate},
@@ -2273,6 +2292,33 @@ public:
         out.meshes.push_back(*mesh);
         out.bed.push_back(s.addInstance({.mesh = *mesh, .material = material, .waterBed = m_shores}));
         return {};
+    }
+
+    // Colonies spread from the shelter of the grove onto the higher sand.
+    // Use a private random stream so grass never moves the canopy or the next island.
+    void duneGrass(Scene& scene, SectorMesh& tile, const strategy::Shelf& bank, glm::vec2 root, unsigned seed) {
+        Random rng{seed};
+        const float heading = rng.uniform(0, glm::two_pi<float>());
+        const glm::vec2 along(std::cos(heading), std::sin(heading)), across(-along.y, along.x);
+        const auto centre = root + along * rng.uniform(.38f, 1.65f);
+        const int count = 9 + int(rng.next() % 8);
+        for (int j = 0; j < count; ++j) {
+            const float u = rng.uniform(-1.f, 1.f);
+            const auto p = centre + across * (1.55f * u) + along * (rng.uniform(-.74f, .74f) + .58f * u * u);
+            const float h = bank.at(p);
+            if (h < .16f) continue;
+            const float cover = strategy::Shelf::grassCover(p, h, valueNoise);
+            if (cover < rng.uniform(-.05f, .68f)) continue;
+            const auto& model = m_cayScrub[rng.next() % m_cayScrub.size()];
+            const float width = rng.uniform(.55f, .96f) * (.74f + .26f * cover);
+            const float size = width * rng.uniform(.66f, .96f) * (.62f + .38f * cover);
+            const auto pose = placed({p.x, h - .025f, p.y}, {width, size, width}, rng.uniform(0, glm::two_pi<float>()));
+            const auto part = [&](MeshId mesh, MaterialId material) {
+                return scene.addInstance({.mesh = mesh, .material = material, .transform = pose, .visible = false});
+            };
+            tile.props.push_back({{{}, part(model.distantOats, m_distantOats)}, {{}, part(model.oats, m_oats)},
+                                  {p.x, h, p.y}, {size * model.oatHeight, 1.65f, .016f * size, 0}});
+        }
     }
 
     Result<void> buildKeys(Scene& s, SectorMesh& out, std::size_t first, std::size_t end, Random rng) {
@@ -2324,6 +2370,7 @@ public:
                         })) continue;
                     roots.push_back(p);
                     const auto variant = rng.next();
+                    duneGrass(s, out, bank, p, variant);
                     const bool tall = palm && !clearing;
                     const float scale = tall ? rng.uniform(.58f, 1.05f) : rng.uniform(.72f, 1.38f);
                     const float yaw = rng.uniform(0, 6.28f);
@@ -2339,22 +2386,6 @@ public:
                                              {part(scrub.shrub.stem, m_twigs), part(scrub.shrub.crown, m_shoots)},
                                              {p.x, h, p.y}, {height * 1.32f, 3.8f, .009f * height, 0}});
                         island::crownShade(shelf, 0, q, p, .93f * scale);
-                        // Ground each grass clump on the actual bank, keeping the wet sand open.
-                        Random verge{variant};
-                        const int count = 1 + int(verge.next() % 4);
-                        for (int l = 0; l < count; ++l) {
-                            const float angle = yaw + l * .72f + verge.uniform(-.3f, .3f);
-                            const auto edge = q + glm::vec2(std::cos(angle), std::sin(angle)) *
-                                                  (scale * verge.uniform(.78f, 1.52f)) / key.radii;
-                            const float y = island::Key::ground(shelf, 0, edge);
-                            if (y < .21f) continue;
-                            const auto at = key.world(edge);
-                            const float size = verge.uniform(.38f, .82f);
-                            const auto pose = placed({at.x, y - .06f * size, at.y}, glm::vec3(size), angle);
-                            const auto id = s.addInstance({.mesh = m_cayScrub[verge.next() % m_cayScrub.size()].oats,
-                                                           .material = m_oats, .transform = pose, .visible = false});
-                            out.props.push_back({{}, {{}, id}, {at.x, y, at.y}, {size, 1.65f, .016f * size, 0}});
-                        }
                         continue;
                     }
                     // Give the landing beach a single fan among the coconuts.
@@ -2364,6 +2395,18 @@ public:
                     const bool broad = group == strategy::SpeciesGroup::Broadleaf;
                     placeGroveTree(s, out, layout, group, variant, p, h, size, yaw);
                     island::crownShade(shelf, 0, q, p, (broad ? 3.9f : 3.f) * size);
+                }
+            }
+            // Carry clumps out onto open banks without shifting the tree or tidal seeds.
+            Random dunes{unsigned(8713 + int(def.centre.x) * 317 + int(def.centre.y) * 181)};
+            for (float x = -key.radii.x; x < key.radii.x; x += 3.f) {
+                for (float z = -key.radii.y; z < key.radii.y; z += 3.f) {
+                    const auto p = key.world(glm::vec2(x + dunes.uniform(0, 3), z + dunes.uniform(0, 3)) / key.radii);
+                    const float h = bank.at(p);
+                    if (h < .22f || h > .9f) continue;
+                    if (std::any_of(roots.begin(), roots.end(), [&](auto r) { return glm::distance(p, r) < 1.65f; }))
+                        continue;
+                    duneGrass(s, out, bank, p, dunes.next());
                 }
             }
             if (habitat == strategy::Habitat::Lagoon) {
@@ -3083,7 +3126,7 @@ public:
         if (hearPlane && !m_plane.grounded) {
             const glm::vec3 hub = m_plane.pose(m_desc.level) * glm::vec4(0.f, 1.65f, -1.6f, 1.f);
             const float speed = glm::length(glm::vec2(m_plane.velocity.x, m_plane.velocity.z));
-            m_audio.plane.update(mix, {},
+            m_audio.plane.update(mix, VehicleAudio::cay172,
                                  {.rpm = m_plane.rpm,
                                   .load = m_plane.throttle,
                                   .propRpm = m_plane.rpm,
@@ -6120,6 +6163,17 @@ private:
                                                .innerAngle = .105f,
                                                .outerAngle = .28f,
                                                .castsShadows = false});
+        // Skylight bouncing off the pale upholstery, then a dim warm panel light after dusk.
+        const float daylight = m_night ? 0.f : glm::smoothstep(-6.f, 18.f, m_elevation);
+        m_scene->setLight(m_aircraftLights[4], {.type = LightType::Spot,
+                                               .color = glm::mix(kWarmLight, glm::vec3(1.f, .96f, .9f), daylight),
+                                               .intensity = m_cockpit ? .72f + 1.65f * daylight : 0.f,
+                                               .position = at({0, 1.94f, .09f}),
+                                               .direction = glm::normalize(axes[2] - .48f * axes[1]),
+                                               .range = .94f,
+                                               .innerAngle = .57f,
+                                               .outerAngle = .94f,
+                                               .castsShadows = false});
     }
 
     void updateFlight(float dt) {
@@ -6170,8 +6224,8 @@ private:
         }
         if (m_strategy && !m_strategy->flying()) return;
         if (m_cockpit) {
-            const auto eye = glm::vec3(pose * glm::vec4(.238f, 2.025f, .066f, 1));
-            const auto look = glm::normalize(glm::mat3(pose) * glm::vec3(0, -.22f, 1));
+            const auto eye = glm::vec3(pose * glm::vec4(.238f, 2.005f, -.042f, 1));
+            const auto look = glm::normalize(glm::mat3(pose) * glm::vec3(0, -.30f, 1));
             camera.yaw = std::atan2(-look.x, -look.z);
             camera.pitch = std::atan2(-look.y, std::hypot(look.x, look.z));
             camera.up = glm::vec3(pose[1]);
@@ -6708,6 +6762,27 @@ private:
             e.fogColor = glm::mix(e.fogColor, glm::vec3(0.93f, 0.89f, 0.79f), grade * 0.42f);
             e.fogDensity = glm::mix(e.fogDensity, 0.00155f, grade);
         }
+        // Above the spray layer, keep the short downward path legible while
+        // long sightlines still disappear in rain. Sea mist has its own shallow layer.
+        if (!tacticalView() && m_sky != skyIndex("mist")) {
+            const auto& sky = kSkies[std::size_t(m_sky)];
+            const float altitude = camera.eye().y - m_desc.level;
+            const float flight = glm::smoothstep(12.f, 72.f, altitude);
+            const float rain = sky.precipitation * (sky.temperature <= 0.f ? .00165f : .00115f);
+            const float haze = (night ? .00048f : .00016f) + .00077f * sky.coverage + rain;
+            const float density = stormSky() ? (night ? .0036f : .0032f) : haze;
+            e.fogDensity = glm::mix(e.fogDensity, density, flight);
+            e.fogFalloff = glm::mix(e.fogFalloff, stormSky() ? .017f : .009f, flight);
+            if (night && !stormSky()) {
+                // Retain diffuse skylight on unlit islands, even outside the coastal camera presets.
+                e.skyAmbient = glm::mix(e.skyAmbient, glm::max(e.skyAmbient, glm::vec3(.060f, .092f, .15f)), flight);
+                e.fogColor = glm::mix(e.fogColor, glm::max(e.fogColor, glm::vec3(.032f, .05f, .09f)), flight);
+            } else if (!night && !stormSky()) {
+                // White roofs and a solid stratus deck otherwise clip together in the aerial view.
+                const float cover = glm::smoothstep(.6f, 1.f, sky.coverage);
+                e.exposure *= 1.f - flight * cover * (sky.temperature <= 0.f ? .34f : .14f);
+            }
+        }
         return day;
     }
 
@@ -6773,18 +6848,11 @@ private:
         // haze. Seen from above, that projects the low sun into a bright
         // spoke at the nadir. Fade the horizon tint as the chart looks down,
         // keeping the underlying height fog and direct water glints.
-        if (m_strategy && !m_night) {
+        if (!m_night) {
+            const float high = m_strategy ? 1.f : glm::smoothstep(12.f, 72.f, camera.eye().y - m_desc.level);
             const float overhead = glm::smoothstep(glm::radians(24.f), glm::radians(62.f), camera.pitch);
             const float lowSun = 1.f - glm::smoothstep(18.f, 36.f, m_elevation);
-            e.atmosphere *= 1.f - overhead * lowSun;
-        }
-        // The coastal haze is concentrated near the water. As the plane
-        // climbs, let clear-day sightlines extend across the archipelago.
-        if (m_strategy && m_strategy->sea.half && flying() && !m_night && !stormSky() &&
-            m_sky != skyIndex("mist") && kSkies[std::size_t(m_sky)].precipitation == 0.f) {
-            const float altitude = camera.eye().y - m_desc.level;
-            const float flight = glm::smoothstep(10.f, 68.f, altitude);
-            e.fogDensity = glm::mix(e.fogDensity, std::min(e.fogDensity, .00009f), flight);
+            e.atmosphere *= 1.f - high * overhead * lowSun;
         }
         if (tacticalView()) { e.fogMaxAmount = std::min(e.fogMaxAmount, .14f); }
         nightSky(e);
@@ -7954,7 +8022,7 @@ private:
     CayFlight m_plane;
     CayRig m_rig;
     ModelInstanceId m_aircraft{};
-    std::array<LightId, 4> m_aircraftLights{};
+    std::array<LightId, 5> m_aircraftLights{};
     std::array<WakeId, 4> m_aircraftWakes{};
     bool m_cockpit = false, m_planeReady = false;
     ModelInstanceId m_saltmarsh{};

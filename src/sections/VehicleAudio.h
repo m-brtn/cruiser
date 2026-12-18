@@ -13,6 +13,14 @@ namespace demo {
 
 struct VehicleAudio {
     static constexpr float waterGain = .8f;
+    static constexpr quench::audio::EngineProfile cay172{
+        .type = quench::audio::EngineProfile::Type::Aircraft,
+        .cylinders = 4,
+        .blades = 2,
+        .ratedRpm = 2650.f,
+        .seed = 172u,
+        .ratedPropRpm = 2650.f,
+        .lowPassHz = 5200.f};
     // The throttle is a momentary thrust command. Use speed through the water
     // to model the engine coming up to speed under load, with reserve for a faster run.
     static float sportRpm(float load, float speed) {

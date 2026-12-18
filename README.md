@@ -1,6 +1,6 @@
 # Cruiser
 
-A coastal boating game built on [Quench 8b16cbd](https://github.com/m-brtn/Quench/commit/8b16cbdbccd1b72e17edc2c32364c6e179c72682) with support for additional foliage masks in ray-traced shadows. The island town,
+A coastal boating game built on [Quench 9bf5641](https://github.com/m-brtn/Quench/commit/9bf5641bd70e8a2a20197749cc939212db041769) with direct-drive aircraft audio and height fog over water. The island town,
 its vegetation, the offshore fleet, the boats and the game's shader sources live here.
 
 ## Open Sea strategy
@@ -154,8 +154,10 @@ calls the tree generators, including while a detailed model loads.
 
 The low vegetation uses Saltwind's Coastal Shrub and Sea Oats models from
 [`assets_src/vegetation`](assets_src/vegetation/). The three variants of
-each come from the Vegetation catalog. Shrubs blend from LOD 0 to LOD 3
-between 24 and 42 m as the grass fades. The last shrubs fade by 125 m.
+each come from the Vegetation catalog. Sea oats blend from LOD 0 to LOD 3
+between 7 and 15 m and fade between 42 and 75 m. Shrubs switch between
+24 and 42 m and fade by 125 m. The dry banks carry clumps of grass, while
+the shoal material shows patches of gravel through the water.
 
 The hulls, floats and skimming wingtips leave a foam
 trail for up to 16 seconds. The foam spreads across the course, breaks into
@@ -196,9 +198,11 @@ geometry at a 1.5 pixel error budget. On approach in Fly and Drive, the
 shore and individual plants gradually replace the silhouette between 1,400
 and 850 m of horizontal distance from the island centre. Both versions use
 complementary screen coverage, so reversing course retraces the transition.
-Distant meshes have no collision or wave interaction. Fly keeps the view sharp and thins the
-coastal haze with altitude in clear daylight. Fog, rain and night still limit
-visibility.
+Distant meshes have no collision or wave interaction. In Fly and Free cruise
+the view transitions from sea-level haze to the aerial profile between 12
+and 72 m. Cloud cover, precipitation and daylight control visibility.
+Sea mist stays close to the water. Run `water_aerial` to compare the same
+shoreline in daylight, moonlit storm, rain and mist.
 
 Run `strategy_stream`, `strategy_crossing` and `strategy_horizon` with CTest
 to check a remote order, revisiting an island, crossing the home boundary
@@ -314,8 +318,9 @@ cmake --build build/release --target cruiser
 In strategy, sound follows each vehicle and the listener follows the camera. In free cruise use
 `--helm`, `--bowrider`, `--yacht` or `--cay172`. The three boats share shaft speeds with their
 propeller animations. Bowrider uses a single four-cylinder outboard (760–5500 rpm)
-with a three-bladed propeller. The Cay 172 has one piston engine and a water source
-at each float. The water layer falls away on takeoff and returns on touchdown.
+with a three-bladed propeller. The Cay 172 drives a two-blade propeller directly
+from its four-cylinder engine (740–2650 rpm). Each float has its own water source.
+The water layer falls away on takeoff and returns on touchdown.
 The Sport Cruiser profile assumes twin six-cylinder diesels (650–3500 rpm). Crank speed
 depends on throttle and speed through water. At 19 knots under power it targets about
 2580 rpm. The curve approximates the [Bavaria R40 Fly sea trial](https://boattest.com/boats/bavaria/r40-fly-2017).
@@ -350,6 +355,12 @@ done
 
 ### Fly the Cay 172
 
+For an audio comparison, record `scenarios/cay172_cabin.txt` with the capture
+options above. It starts in the cockpit, switches outside at full power, then
+reduces power and returns inside. The separate cabin resonances require the
+local Quench build with the direct-drive audio changes. The current pin still
+uses the original cabin filter.
+
 Select **Cay 172** after **Yacht** or run `./build/release/cruiser --cay172`.
 Hold **W** to reach full power, then release it. Power holds its setting.
 The floatplane starts with 10 degrees of flap. Let the floats get on the step,
@@ -379,6 +390,8 @@ button raises it. Tap **FLP** to cycle the flaps and **V** to switch views.
 The instrument strip shows knots, heading, altitude in feet, climb in feet per
 minute, RPM, flap position, power and flight state. The cockpit stack shows
 elapsed time and the bearing and nautical miles to Saltmarsh in Free cruise or the boat in Fly.
+The [Saltwind cockpit](assets_src/aircraft/CREDITS.md) uses moving yokes,
+needles and throttle controls. The panel lighting warms and dims at dusk.
 
 The flight model tracks velocity separately from attitude. Control deflection
 changes rotation rates, so releasing a key leaves some momentum. Counter

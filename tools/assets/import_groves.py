@@ -71,6 +71,13 @@ def export():
         "groves.glb": serve.glb("groves", 0),
         "CREDITS.md": (pack / "CREDITS.md").read_bytes(),
     }
+    # Keep the catalog root at local zero just as for the trees. The viewer's
+    # bounding-box offset would move the tuft sideways on a sloped bank.
+    for number in (1, 2, 3):
+        key = f"sea-oats-{number}"
+        serve.items[key] = dict(serve.items[key], origin=[0, 0, 0])
+        for lod in (0, 3):
+            files[f"{key}-lod{lod}.glb"] = serve.glb(key, lod)
     for name, content in files.items():
         path = dest / name
         if args.check:
@@ -78,7 +85,7 @@ def export():
                 raise SystemExit(f"{path} differs from Saltwind. Refresh with tools/assets/import_groves.py")
         else:
             path.write_bytes(content)
-    print(f"{len(members) + len(detail)} Saltwind meshes {'verified' if args.check else 'exported'}")
+    print(f"{len(members) + len(detail)} tree and 6 sea oats meshes {'verified' if args.check else 'exported'}")
 
 
 
