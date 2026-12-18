@@ -1,0 +1,71 @@
+wait .3
+expect nav_map == 0
+capture hud.png
+mouse 50% 50%
+wheel -50
+wait .85
+expect camera_distance == 250
+capture limit.png
+click @nav_map
+expect nav_map == 1
+capture map.png
+tap M
+expect nav_drive == 0
+tap Space
+expect nav_paused == 1
+click @nav_map_target right
+expect nav_goal == 1
+expect nav_goal_x > 296
+expect nav_goal_z > 296
+click @nav_yacht
+expect model == 2
+expect nav_goal == 0
+click @nav_plane
+expect nav_plane == 1
+click @nav_boat
+expect model == 1
+expect nav_plane == 0
+expect nav_goal == 1
+capture course.png
+tap Escape
+expect nav_map == 0
+expect nav_menu == 0
+expect nav_paused == 1
+expect nav_follow == 1
+tap N
+expect nav_map == 1
+mark nav_goal_x
+click @nav_map_target
+expect nav_map == 0
+expect nav_follow == 0
+expect camera_x > 296
+expect camera_z > 296
+expect d_nav_goal_x == 0
+expect camera_distance == 250
+touch @nav_map
+expect nav_map == 1
+touch @nav_bowrider
+expect model == 0
+expect nav_goal == 0
+touch @nav_map_course
+capture touch.png
+touch @nav_map_target
+expect nav_goal == 1
+expect nav_map == 1
+touch @nav_boat
+expect model == 1
+touch @nav_pause
+expect nav_paused == 0
+touch @nav_map_back
+expect nav_map == 0
+expect nav_goal == 1
+expect nav_follow == 1
+touch @nav_map
+touch @nav_map_target
+expect nav_map == 0
+expect nav_follow == 0
+expect d_nav_goal_x == 0
+tap N
+tap N
+expect nav_map == 0
+quit

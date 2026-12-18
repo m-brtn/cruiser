@@ -14,12 +14,12 @@ struct AirPilot {
     float direction = 1.f, passTime = 0.f;
 
     bool active() const { return phase != Phase::Idle && phase != Phase::Rollout; }
-    void order(const CayFlight& plane, V point) {
+    void order(const CayFlight& plane, V point, const Archipelago& sea = Archipelago{}) {
         if (plane.grounded) return;
-        target = onChart(point);
+        target = onChart(point, sea.radius);
         phase = plane.afloat ? Phase::Takeoff : Phase::Transit;
         runway = glm::distance(plane.pos, target) > 85.f ? target - plane.pos : plane.forward();
-        if (glm::length(plane.pos) > extent * .8f && glm::dot(runway, plane.pos) > 0)
+        if (glm::length(plane.pos) > sea.radius * .8f && glm::dot(runway, plane.pos) > 0)
             runway = -plane.pos;
         // Taxi and accelerate on open water even when the orbit is over land.
         if (plane.afloat) {
@@ -27,7 +27,7 @@ struct AirPilot {
             for (int i = 0; i <= 24; ++i) {
                 const float a = glm::radians(15.f * ((i + 1) / 2)) * (i % 2 ? -1.f : 1.f);
                 const V course = axis * std::cos(a) + clockwise(axis) * std::sin(a);
-                if (!clearRunway(plane.pos, plane.pos + course * 300.f, -3.f)) continue;
+                if (!clearRunway(plane.pos, plane.pos + course * 300.f, -3.f, sea.islands)) continue;
                 runway = course;
                 break;
             }
@@ -35,10 +35,10 @@ struct AirPilot {
         direction = glm::dot(plane.forward(), clockwise(plane.pos - target)) < 0.f ? -1.f : 1.f;
     }
     // Hand back the actual aircraft. Manual flight supersedes a pending landing.
-    void resume(const CayFlight& plane) {
+    void resume(const CayFlight& plane, const Archipelago& sea) {
         if (plane.grounded) phase = Phase::Idle;
         else if (plane.afloat) phase = Phase::Rollout;
-        else order(plane, active() ? target : plane.pos);
+        else order(plane, active() ? target : plane.pos, sea);
     }
     void land(const CayFlight& plane) {
         if (phase == Phase::Final) return;

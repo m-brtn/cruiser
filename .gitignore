@@ -7,6 +7,7 @@ imgui.ini
 .DS_Store
 compile_commands.json
 CMakeUserPresets.json
+__pycache__/
 
 !assets_src/**/*.png
 *.blend[0-9]*

@@ -36,7 +36,10 @@
 #include "QuayCafe.h"
 #include "Reef.h"
 #include "StrategyControls.h"
+#include "StrategyHorizon.h"
+#include "StrategyGroves.h"
 #include "StrategyShelf.h"
+#include "StrategyFoam.h"
 #include "TwinDrive.h"
 #include "YachtRide.h"
 
@@ -47,6 +50,9 @@
 #define CRUISER_SIM_LOD 0
 #endif
 #include <quench/assets/AssetManager.h>
+#include <quench/assets/Model.h>
+#include <quench/core/FileSystem.h>
+#include <quench/core/Log.h>
 #include <quench/physics/Buoyancy.h>
 #include <quench/physics/PhysicsWorld.h>
 #include <quench/render/Daylight.h>
@@ -70,6 +76,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cmath>
 #include <cstddef>
 #include <format>
@@ -134,6 +141,36 @@ constexpr std::array<SeaPreset, 5> kSeas{{
     {"Storm", "storm", 28.0f, 4.5f, 15.0f},
 }};
 
+// Keep the sea independent of current, camera, clock and navigation when switching weather.
+struct SeaControls {
+    int preset = 1;
+    int look = 0;
+    float wind = kSeas[1].wind;
+    float windFrom = 250.0f;
+    float swell = kSeas[1].swell;
+    float swellPeriod = kSeas[1].swellPeriod;
+    float swellFrom = 200.0f;
+    float choppiness = 1.0f;
+    float alignment = 0.25f;
+    float murk = 1.0f;
+    float foam = 1.0f;
+    float caps = 1.0f;
+    float fetch = 150000.0f;
+};
+
+constexpr SeaControls kStormCruiseSea{.preset = -1,
+                                      .look = 4,
+                                      .wind = 19.f,
+                                      .windFrom = 324.f,
+                                      .swell = 2.5f,
+                                      .swellPeriod = 7.f,
+                                      .swellFrom = 10.f,
+                                      .choppiness = 1.15f,
+                                      .alignment = .62f,
+                                      .foam = 1.25f,
+                                      .caps = .51f,
+                                      .fetch = 32000.f};
+
 struct LookPreset {
     const char* name;
     std::string_view id;
@@ -156,8 +193,7 @@ constexpr std::array<LookPreset, 7> kLooks{{
 constexpr glm::vec3 kWarmLight{1.0f, 0.66f, 0.36f};
 constexpr glm::vec3 kPaleLight{0.8f, 1.0f, 0.88f};
 
-// The sky over the sea: the weather's clouds and what falls from them. The rain and the snow are drawn at the water's
-// quality level; they fall on the island and through the air, the water itself does not know them yet (part 2).
+// The weather's cloud layer and precipitation. Rain and snow follow the water quality setting.
 struct SkyPreset {
     const char* name;
     std::string_view id;
@@ -605,7 +641,7 @@ MeshData buoyMesh() {
     return mesh;
 }
 
-// Retain the original ordering for ordinary scenery. Only the rock pilot opts into spatial reordering.
+// Retain the original ordering for ordinary scenery. Rocks and horizon islands opt into adaptive detail.
 Result<MeshId> staticScenery(Scene& scene, const MeshData& mesh, [[maybe_unused]] bool adaptive = false) {
     auto desc = mesh.desc();
 #if CRUISER_VISIBILITY
@@ -1684,45 +1720,472 @@ public:
         return m_sternDrives.build(s, false);
     }
 
-    static constexpr int channelCells = 320;
+    using Sector = std::pair<int, int>;
+    static constexpr int sectorSize = 1000;
+    static constexpr int sectorCells = 125;
+    struct TreeParts {
+        InstanceId stem, leaves;
+    };
+    struct Species {
+        MeshId stem, crown;
+    };
+    struct CayPlant {
+        TreeParts reduced, full;
+        glm::vec3 at;
+        glm::vec4 sway;
+        float fine = 0, coarse = 0;
+        strategy::SpeciesGroup group = strategy::SpeciesGroup::Coconut;
+        unsigned model = 0;
+    };
+    struct SectorMesh {
+        float detail = -1.f;
+        std::vector<CayPlant> props;
+        std::vector<InstanceId> bed;
+        std::vector<MeshId> meshes;
+    };
+    struct CayTree { Species reduced, full; };
+    std::array<CayTree, 6> m_cayTrees;
+    struct CayScrub {
+        Species shrub;
+        MeshId sparse, oats;
+    };
+    std::array<CayScrub, 3> m_cayScrub;
+    MaterialId m_shoots, m_sparseShoots, m_twigs, m_oats;
+    MaterialId m_fronds, m_bark, m_pinnae, m_stipe, m_beachSand, m_limestone, m_channels;
+    std::map<Sector, SectorMesh> m_sectors;
+    std::vector<InstanceId> m_horizon;
+    MaterialId m_farIsland, m_fadingIsland;
+    int m_detailedCays = 0, m_blendingCays = 0;
+    strategy::Groves m_islandGroves;
+    std::vector<assets::AssetRef<TextureAsset>> m_groveMaps;
+    std::array<int, 5> m_nearbyTrees{};
+    std::bitset<64> m_nearbyBroadleaf;
+    int m_closePalms = 0;
+    float m_cayWind = 0, m_groveWind = 0;
+    int m_closeGroveTrees = 0;
+
+    void resetGroveStats() {
+        m_nearbyTrees.fill(0);
+        m_nearbyBroadleaf.reset();
+        m_closePalms = m_closeGroveTrees = 0;
+        m_cayWind = m_groveWind = 0;
+    }
+
+    Result<void> buildHorizon(Context& c, Scene& scene) {
+        if (!m_strategy->sea.half) return {};
+#if CRUISER_CLUSTER_LOD
+        m_clusterPilot = true;
+        settings.clusterLodErrorPixels = 1.5f;
+        settings.gpuClusterLod = true;
+#endif
+        m_farIsland = scene.addMaterial({.roughness = .95f, .doubleSided = true, .name = "distant keys"});
+        if (c.sand && c.plants)
+            m_fadingIsland = scene.addMaterial({.surface = c.sand, .roughness = .95f, .doubleSided = true,
+                                                .params = {glm::vec4(0), glm::vec4(0), glm::vec4(0, 0, 2, 1)}, .name = "approaching keys"});
+        std::array<MeshId, strategy::keys.size()> profiles{};
+        const auto& islands = m_strategy->sea.islands;
+        m_horizon.resize(islands.size());
+        for (std::size_t i = strategy::keys.size(); i < islands.size(); ++i) {
+            const auto& cay = islands[i];
+            const auto& source = strategy::keys[cay.profile];
+            auto& mesh = profiles[cay.profile];
+            if (!mesh) {
+                auto result = staticScenery(scene, strategy::horizonCay(source), true);
+                if (!result) return Error{result.error()};
+                mesh = *result;
+            }
+            const float scale = cay.radii.x / source.radii.x;
+            const auto model = placed({cay.centre.x, 0, cay.centre.y}, glm::vec3(scale), -cay.angle);
+            m_horizon[i] = scene.addInstance({.mesh = mesh, .material = m_farIsland, .transform = model,
+                                              .castsShadows = false});
+        }
+        return {};
+    }
+
+    // Coverage is a function of distance, independent of sector load order or direction of travel.
+    // The channel bed stays in place under both representations.
+    void cayDetail(int i, SectorMesh& tile, float detail) {
+        if (tile.detail == detail) return;
+        const auto far = m_horizon[i];
+        const bool blend = detail > 0 && detail < 1;
+        const bool wasBlending = tile.detail > 0 && tile.detail < 1;
+        if (blend != wasBlending) m_scene->setInstanceMaterial(far, blend ? m_fadingIsland : m_farIsland);
+        const glm::vec4 coverage(0, blend ? detail - 1.f : 0.f, 0, 0);
+        if (blend || wasBlending) m_scene->setInstanceColor(far, glm::vec4(1), coverage);
+        m_scene->setVisible(far, detail < 1);
+        for (std::size_t j = 1; j < tile.bed.size(); ++j) {
+            m_scene->setVisible(tile.bed[j], detail > 0);
+            m_scene->setInstanceColor(tile.bed[j], glm::vec4(1), coverage);
+        }
+        tile.detail = detail;
+    }
+
+    Result<void> loadGroves(Scene& scene, SurfaceId plants) {
+        return m_islandGroves.load(scene, plants, [&](const char* path) {
+            m_groveMaps.push_back(m_scans->loadTexture(path));
+            return m_groveMaps.back()->texture();
+        });
+    }
+
+    void placeGroveTree(Scene& scene, SectorMesh& tile, strategy::GroveLayout& layout,
+                        strategy::SpeciesGroup group, unsigned variant, glm::vec2 p, float ground, float scale, float yaw) {
+        const auto& family = m_islandGroves.families.at(group);
+        const auto model = layout.choose(group, p, variant, unsigned(family.size()));
+        const auto& tree = family[model];
+        const bool mangrove = group == strategy::SpeciesGroup::Mangrove;
+        const auto size = mangrove ? scale * glm::vec3(1.12f, .86f, 1.12f) : glm::vec3(scale);
+        const auto pose = placed({p.x, ground, p.y}, size, yaw);
+        const auto place = [&](const strategy::Groves::Level& level) {
+            const auto part = [&](const strategy::Groves::Part& x) {
+                return scene.addInstance({.mesh = x.mesh, .material = x.material, .transform = pose, .visible = false});
+            };
+            return TreeParts{part(level.stem), part(level.crown)};
+        };
+        const float h = size.y * tree.height;
+        // The GLB is already rooted and posed. The shader only applies the wind.
+        tile.props.push_back({place(tree.distant), place(tree.close), {p.x, ground + h * .7f, p.y},
+                              {h, 0, 0, -.375f}, 0, 0, group, model});
+    }
+
+    // Grow a connected patch before submitting any instances. A narrow or
+    // occupied shore stays bare if it can't support a continuous canopy.
+    int mangrovePatch(Scene& scene, SectorMesh& tile, MeshData& shelf, std::size_t first, const island::Key& key,
+                      glm::vec2 seed, Random& rng, const auto& blocked) {
+        struct Site {
+            glm::vec2 q, p;
+            float ground;
+        };
+        std::array<Site, 30> patch;
+        const int target = std::clamp(int(key.radii.x * .8f), 14, int(patch.size()) - 4) + int(rng.next() % 5);
+        int count = 0;
+        const auto sample = [&](glm::vec2 q) -> std::optional<Site> {
+            if (std::abs(q.x) >= 1.59f || std::abs(q.y) >= 1.79f) return {};
+            const float ground = island::Key::ground(shelf, first, q);
+            const auto p = key.world(q);
+            if (ground < -.26f || ground > .42f) return {};
+            if (std::any_of(patch.begin(), patch.begin() + count, [&](const Site& site) {
+                    return glm::distance(p, site.p) < 1.16f;
+                }) || blocked(p)) return {};
+            return Site{q, p, ground};
+        };
+        const auto root = sample(seed);
+        if (!root) return 0;
+        patch[count++] = *root;
+
+        // Walk both ways along the waterline before filling the banks behind
+        // the roots. Prefer sites near sea level and turn with the shore.
+        const auto offset = [&](float angle) {
+            return glm::vec2(std::cos(angle), std::sin(angle)) * rng.uniform(1.35f, 1.92f) / key.radii;
+        };
+        for (int arm = 0; arm < 2; ++arm) {
+            auto tip = *root;
+            for (int step = 0; step < target / 4; ++step) {
+                std::optional<Site> next;
+                float best = 0;
+                const float phase = rng.uniform(0, glm::two_pi<float>());
+                for (int j = 0; j < 12; ++j) {
+                    const auto site = sample(tip.q + offset(phase + j * glm::two_pi<float>() / 12.f));
+                    if (!site) continue;
+                    if (arm && !step && count > 1 && glm::dot(site->p - root->p, patch[1].p - root->p) > 0) continue;
+                    const float progress = glm::distance(site->p, root->p) - glm::distance(tip.p, root->p);
+                    const float score = progress - 3.f * std::abs(site->ground);
+                    if (score > best) {
+                        next = site;
+                        best = score;
+                    }
+                }
+                if (!next) break;
+                tip = *next;
+                patch[count++] = tip;
+            }
+        }
+        const int shoreline = count;
+        for (int attempt = 0; attempt < 180 && count < target; ++attempt) {
+            const auto& parent = patch[rng.next() % shoreline];
+            const auto site = sample(parent.q + offset(rng.uniform(0, glm::two_pi<float>())));
+            if (site) patch[count++] = *site;
+        }
+        if (count < 7) return 0;
+        strategy::GroveLayout layout;
+        for (int i = 0; i < count; ++i) {
+            const auto& site = patch[i];
+            // The outer crowns sit just above the prop roots. Let a few
+            // taller stems emerge from the back of the stand.
+            const float fringe = 1.f - glm::smoothstep(-.2f, .19f, site.ground);
+            const float edge = glm::smoothstep(.16f * target, .42f * target, glm::distance(site.p, root->p));
+            const float maturity = glm::smoothstep(.24f, .76f, valueNoise(site.p / 5.f));
+            const float scale = rng.uniform(.64f, .84f) * (.86f + .2f * maturity) *
+                                (1.f - .28f * edge - .21f * fringe);
+            const auto variety = rng.next();
+            placeGroveTree(scene, tile, layout, strategy::SpeciesGroup::Mangrove, variety, site.p, site.ground, scale,
+                           rng.uniform(0, glm::two_pi<float>()));
+            island::crownShade(shelf, first, site.q, site.p, 3.2f * scale);
+        }
+        return count;
+    }
+
+    void cayWind(SectorMesh& tile, float detail, float dt) {
+        const auto eye = camera.eye();
+        const float trunk = -std::expm1(-1.25f * dt), leaf = -std::expm1(-6.7f * dt);
+        for (auto& plant : tile.props) {
+            const float distance = glm::distance(eye, plant.at);
+            auto sway = plant.sway;
+            // Instance alpha carries the fraction of pixels assigned to the
+            // fine mesh. Both levels test the same pattern in plants.hlsl.
+            const auto update = [&](TreeParts parts, float weight, float& previous, bool close) {
+                if (previous == weight && sway == plant.sway) return;
+                const glm::vec4 tint(1, 1, 1, 1.f + (close ? weight : 1.f - weight));
+                for (auto id : {parts.stem, parts.leaves}) {
+                    if (!id) continue;
+                    if ((weight > 0) != (previous > 0)) m_scene->setVisible(id, weight > 0);
+                    if (weight > 0) m_scene->setInstanceColor(id, tint, sway);
+                }
+                previous = weight;
+            };
+            if (sway.w == 0) {
+                // Saltwind scrub uses the ordinary root-pinned plant wind.
+                // Keep the fine blades close and fade the last shrubs into the bank.
+                const float fine = detail * (1.f - glm::smoothstep(24.f, 42.f, distance));
+                const float cover = detail * (1.f - glm::smoothstep(85.f, 125.f, distance));
+                update(plant.full, fine, plant.fine, true);
+                if (plant.reduced.leaves) update(plant.reduced, cover - fine, plant.coarse, false);
+                continue;
+            }
+            using enum strategy::SpeciesGroup;
+            if (distance < 90.f && detail > 0) {
+                ++m_nearbyTrees[std::size_t(plant.group)];
+                if (plant.group == Broadleaf) m_nearbyBroadleaf.set(plant.model);
+            }
+            const float reach = glm::clamp(plant.sway.x * 8.f, 36.f, 96.f) * (m_reduceTrees && !m_strategy ? .9f : 1.f);
+            const float fine = detail == 1 && m_treePass != TreePass::Reduced
+                                   ? 1.f - glm::smoothstep(.68f * reach, reach, distance) : 0.f;
+            if (fine == 1 && plant.group != Coconut) ++m_closeGroveTrees;
+            if (fine == 1 && plant.group != Broadleaf && plant.group != Mangrove) ++m_closePalms;
+            // Distant palms use the same coverage as their beach. Near palms
+            // share the weather and the two response times of Free mode.
+            const float motion = m_strategy ? 1.f - glm::smoothstep(140.f, 360.f, distance)
+                                            : settings.distanceDetail.motion(distance);
+            if (detail < 1 || motion == 0) {
+                sway.y = detail - 1.f;
+                sway.z = 0;
+            } else {
+                const auto wind = m_weather.windAt(plant.at);
+                const float speed = motion * std::min(32.f, glm::length(glm::vec2(wind.x, wind.z)));
+                // Keep neighbouring crowns out of phase. The root stays pinned
+                // and the stem and crown use the same bend in plantSway.
+                const float offset = plant.group == Coconut ? sway.w * 19.f : plant.at.x * .37f + plant.at.z * .28f;
+                const float phase = float(std::fmod(m_weather.time(), 4.0)) * glm::half_pi<float>() + offset;
+                const float gust = std::sin(phase);
+                const float load = speed * glm::mix(1.f + .38f * gust, 2.25f + 1.53f * gust, fine);
+                sway.y = speed == 0 ? 0 : glm::mix(std::max(0.f, sway.y), load, trunk);
+                sway.z = speed == 0 ? 0 : glm::mix(sway.z, speed * 1.24f, leaf);
+                m_cayWind = std::max(m_cayWind, sway.z);
+                if (plant.group != Coconut) m_groveWind = std::max(m_groveWind, sway.z);
+            }
+            update(plant.reduced, detail > 0 ? 1.f - fine : 0.f, plant.coarse, false);
+            update(plant.full, fine, plant.fine, true);
+            plant.sway = sway;
+        }
+    }
+
+    struct DepthTile {
+        std::vector<glm::vec2> samples;
+        unsigned long long used = 0;
+    };
+    mutable std::map<Sector, DepthTile> m_depths;
+    mutable unsigned long long m_query = 0;
+    int channelCells = 320;
     static constexpr float channelStep = 8.f;
     struct Channel {
         float height, coral;
     };
 
-    static Channel channel(glm::vec2 p) {
+    Channel channel(glm::vec2 p) const {
         const auto q = glm::vec2(p.x + .4f * p.y, p.y - .4f * p.x) / 115.f;
         const float depth = 4.7f + 9.5f * glm::smoothstep(.24f, .76f, fbm(q + glm::vec2(4.3f, 3.6f), 4));
         const auto warp = glm::vec2(valueNoise(p / 16.f), valueNoise(p / 19.f + 5.f)) - .5f;
         float coral = 0, shelf = 0;
-        for (const auto& reef : strategy::reefs)
-            coral = std::max(coral, reef.cover(p + 13.f * warp));
-        for (const auto& key : strategy::keys) {
+        const auto bank = [&](const strategy::Cay& key) {
             const float r = glm::distance(p + 5.f * warp, key.centre) - key.radii.x;
             shelf = std::max(shelf, 1.f - glm::smoothstep(23.f, 59.f, r));
+        };
+        if (std::max(std::abs(p.x), std::abs(p.y)) < sectorSize) {
+            for (const auto& reef : strategy::reefs)
+                coral = std::max(coral, reef.cover(p + 13.f * warp));
+            for (const auto& key : strategy::keys) bank(key);
+        } else {
+            const auto [x, z] = sectorAt(p);
+            const int id = m_strategy->sea.islandAt(x, z);
+            if (id >= 0) bank(m_strategy->sea.islands[id]);
         }
         // Even the tallest coral heads (1.24 m) have water above the keel.
         return {-glm::mix(depth, 2.95f + .6f * warp.x, std::max(coral, shelf)),
                 coral * (.24f + .73f * valueNoise(p / 8.f))};
     }
 
+    static Sector sectorAt(glm::vec2 p) {
+        return {int(std::floor(p.x / float(sectorSize))), int(std::floor(p.y / float(sectorSize)))};
+    }
+
+    // Sample past the edges before grading. The 12-cell apron exceeds the
+    // maximum relief divided by the grade, plus the final smoothing stencil.
+    std::vector<glm::vec2> channelGrid(glm::vec2 origin, int n) const {
+        const int pad = m_strategy->sea.half ? 12 : 0;
+        const int side = n + 1 + 2 * pad;
+        std::vector<float> depths(side * side);
+        std::vector<glm::vec2> samples((n + 1) * (n + 1));
+        for (int j = -pad; j <= n + pad; ++j)
+            for (int i = -pad; i <= n + pad; ++i) {
+                const auto [y, cover] = channel(origin + channelStep * glm::vec2(i, j));
+                depths[(j + pad) * side + i + pad] = y;
+                if (i >= 0 && j >= 0 && i <= n && j <= n)
+                    samples[j * (n + 1) + i].y = cover;
+            }
+        strategy::grade(depths, glm::ivec2(side), glm::vec2(channelStep), .15f);
+        for (int j = 0; j <= n; ++j)
+            for (int i = 0; i <= n; ++i)
+                samples[j * (n + 1) + i].x = depths[(j + pad) * side + i + pad];
+        return samples;
+    }
+
+    // Physics can request a distant sector without creating render objects.
+    const std::vector<glm::vec2>& sectorDepths(Sector id) const {
+        auto [it, fresh] = m_depths.try_emplace(id);
+        it->second.used = ++m_query;
+        if (fresh) {
+            it->second.samples = channelGrid(glm::vec2(id.first, id.second) * float(sectorSize), sectorCells);
+            if (m_depths.size() > 32) {
+                const auto oldest = std::min_element(m_depths.begin(), m_depths.end(),
+                    [](const auto& a, const auto& b) { return a.second.used < b.second.used; });
+                m_depths.erase(oldest);
+            }
+        }
+        return it->second.samples;
+    }
+
+    static MeshData channelMesh(glm::vec2 origin, int n, const std::vector<glm::vec2>& grid) {
+        MeshData bed;
+        bed.vertices.reserve(grid.size());
+        bed.indices.reserve(6 * n * n);
+        for (int j = 0; j <= n; ++j)
+            for (int i = 0; i <= n; ++i) {
+                const auto a = std::uint32_t(j * (n + 1) + i), b = a + n + 1;
+                const auto p = origin + channelStep * glm::vec2(i, j);
+                bed.vertices.push_back({{p.x, grid[a].x, p.y}, {0, 1, 0}, {}, {.82f, .74f, .51f, 1.f - grid[a].y}});
+                if (i != n && j != n) bed.indices.insert(bed.indices.end(), {a, b, a + 1, b, b + 1, a + 1});
+            }
+        return bed;
+    }
+
     Channel channelAt(glm::vec2 p) const {
-        const auto cell = p / channelStep + float(channelCells / 2);
-        if (m_channel.empty() || cell.x < 0 || cell.y < 0 || cell.x >= channelCells || cell.y >= channelCells)
-            return channel(p);
-        const auto f = glm::fract(cell);
-        const int i = int(cell.y) * (channelCells + 1) + int(cell.x), j = i + channelCells + 1;
-        const auto v = f.x + f.y <= 1 ? m_channel[i] * (1 - f.x - f.y) + m_channel[i + 1] * f.x + m_channel[j] * f.y
-                                     : m_channel[j + 1] * (f.x + f.y - 1) + m_channel[j] * (1 - f.x) +
-                                           m_channel[i + 1] * (1 - f.y);
+        auto cell = p / channelStep + float(channelCells / 2);
+        int n = channelCells;
+        const auto* grid = &m_channel;
+        if (cell.x < 0 || cell.y < 0 || cell.x >= n || cell.y >= n) {
+            if (!m_strategy->sea.half) return channel(p);
+            const auto id = sectorAt(p);
+            cell = (p - glm::vec2(id.first, id.second) * float(sectorSize)) / channelStep;
+            n = sectorCells;
+            grid = &sectorDepths(id);
+        }
+        const int x = std::clamp(int(cell.x), 0, n - 1), y = std::clamp(int(cell.y), 0, n - 1);
+        const auto f = cell - glm::vec2(x, y);
+        const int i = y * (n + 1) + x, j = i + n + 1;
+        const auto& g = *grid;
+        const auto v = f.x + f.y <= 1 ? g[i] * (1 - f.x - f.y) + g[i + 1] * f.x + g[j] * f.y
+                                     : g[j + 1] * (f.x + f.y - 1) + g[j] * (1 - f.x) + g[i + 1] * (1 - f.y);
         return {v.x, v.y};
+    }
+
+    const strategy::Shelf& bankAt(int i, bool seat = true) const {
+        auto& shelf = m_shelves[i];
+        if (shelf.height.empty()) shelf.shapeDepths(m_strategy->sea.islands[i], valueNoise);
+        if (seat) shelf.seat([this](glm::vec2 p) { return channelAt(p); });
+        return shelf;
     }
 
     float openSeaFloor(glm::vec2 p) const {
         float bed = channelAt(p).height;
-        for (const auto& shelf : m_shelves)
-            bed = std::max(bed, shelf.at(p));
+        if (std::max(std::abs(p.x), std::abs(p.y)) < sectorSize) {
+            for (std::size_t i = 0; i < strategy::keys.size(); ++i)
+                bed = std::max(bed, m_shelves[i].at(p));
+        } else {
+            const auto [x, z] = sectorAt(p);
+            const int id = m_strategy->sea.islandAt(x, z);
+            if (id >= 0) bed = std::max(bed, bankAt(id).at(p));
+        }
         return bed;
+    }
+
+    // The highest possible channel sample is -2.65 m, even on a reef.
+    // For ordinary drafts only island shelves can block a crossing.
+    void surveyPatch(glm::vec2 origin, int step, int side, float cutoff, std::vector<float>& d) const {
+        const auto mark = [&](int x, int z) {
+            if (d.empty()) d.assign(side * side, -200.f);
+            d[z * side + x] = 0;
+        };
+        const auto point = [&](int x, int z) { return origin + glm::vec2(x, z) * float(step); };
+        if (cutoff <= -2.65f) {
+            for (int z = 0; z < side; ++z)
+                for (int x = 0; x < side; ++x)
+                    if (openSeaFloor(point(x, z)) >= cutoff) mark(x, z);
+            return;
+        }
+        const auto visit = [&](int i) {
+            const auto& key = m_strategy->sea.islands[i];
+            const float size = glm::length(glm::vec2(1.6f, 1.8f) * key.radii + 30.f);
+            const auto lo = glm::max(glm::ivec2(0), glm::ivec2(glm::floor((key.centre - size - origin) / float(step))));
+            const auto hi = glm::min(glm::ivec2(side - 1), glm::ivec2(glm::ceil((key.centre + size - origin) / float(step))));
+            if (lo.x > hi.x || lo.y > hi.y) return;
+            const auto& bank = bankAt(i, false);
+            for (int z = lo.y; z <= hi.y; ++z)
+                for (int x = lo.x; x <= hi.x; ++x)
+                    if (bank.at(point(x, z)) >= cutoff) mark(x, z);
+        };
+        for (int i = 0; i < int(strategy::keys.size()); ++i) visit(i);
+        const auto [x0, z0] = sectorAt(origin);
+        const auto [x1, z1] = sectorAt(point(side - 1, side - 1));
+        for (int z = z0; z <= z1; ++z)
+            for (int x = x0; x <= x1; ++x)
+                if (const int i = m_strategy->sea.islandAt(x, z); i >= 0) visit(i);
+    }
+
+    // Keep the library's positions, leaf UVs and vertex pigment. Select its
+    // authored levels instead of simplifying the tiny leaves again at runtime.
+    Result<void> loadCayScrub(Scene& scene, assets::ModelMaterial& foliage) {
+        m_cayScrub = {};
+        const auto load = [&](const std::string& path, MeshId& leaves, MeshId* twigs = nullptr) -> Result<void> {
+            auto bytes = fs::readAsset("vegetation/" + path + ".qmodel");
+            if (!bytes) return Error{bytes.error()};
+            auto model = assets::readModel(*bytes);
+            if (!model) return Error{model.error()};
+            for (const auto& mesh : model->meshes) {
+                const auto& material = model->materials[mesh.material];
+                const bool wood = material.name == "Shrub twigs";
+                if (wood && !twigs) continue;
+                if (!wood && twigs) foliage = material;
+                std::vector<Vertex> vertices;
+                vertices.reserve(mesh.vertices.size());
+                for (const auto& v : mesh.vertices)
+                    vertices.push_back({v.position, v.normal, v.uv, v.color, v.tangent});
+                const auto& lod = mesh.lods.front();
+                auto id = scene.addMesh({vertices, std::span(mesh.indices).subspan(lod.firstIndex, lod.indexCount), path});
+                if (!id) return Error{id.error()};
+                if (wood) *twigs = *id;
+                else leaves = *id;
+            }
+            if (!leaves || (twigs && !*twigs)) return Error{"Missing vegetation part in " + path};
+            return {};
+        };
+        for (std::size_t i = 0; i < m_cayScrub.size(); ++i) {
+            auto& bush = m_cayScrub[i];
+            const auto n = std::to_string(i + 1);
+            const auto name = "coastal-shrub-" + n;
+            if (auto r = load(name + "-lod0", bush.shrub.crown, &bush.shrub.stem); !r) return r;
+            if (auto r = load(name + "-lod3", bush.sparse); !r) return r;
+            if (auto r = load("sea-oats-" + n + "-lod0", bush.oats); !r) return r;
+        }
+        return {};
     }
 
     Result<void> buildStrategyKeys(Context& c, Scene& s) {
@@ -1734,38 +2197,101 @@ public:
             m_maps.push_back(m_scans->loadTexture(path));
             return m_maps.back()->texture();
         };
-        const auto fronds = s.addMaterial({.surface = c.plants,
-                                           .roughness = .76f,
-                                           .alphaCutoff = .49f,
-                                           .doubleSided = true,
-                                           .textures = {*feather, scan("materials/pinna_color.ktx2"),
-                                                        scan("materials/pinna_normal.ktx2")},
-                                           .params = {glm::vec4(.61f, 0, 0, 1)},
-                                           .name = "cay palms"});
-        const auto bark = s.addMaterial({.surface = c.plants,
-                                         .roughness = .87f,
-                                         .doubleSided = true,
-                                         .params = {glm::vec4(0, 0, 1, 1)},
-                                         .name = "cay bark"});
+        const auto pinna = scan("materials/pinna_color.ktx2"), vein = scan("materials/pinna_normal.ktx2");
+        // Positive coverage selects the distant mesh, negative the close one.
+        m_fronds = s.addMaterial({.surface = c.plants,
+                                  .roughness = .76f,
+                                  .alphaCutoff = .49f,
+                                  .doubleSided = true,
+                                  .textures = {*feather, pinna, vein},
+                                  .params = {glm::vec4(.61f, 0, 0, 1), {}, {}, glm::vec4(1, 0, 0, 0)},
+                                  .name = "cay palms"});
+        m_bark = s.addMaterial({.surface = c.plants,
+                                .roughness = .87f,
+                                .doubleSided = true,
+                                .params = {glm::vec4(0, 0, 1, 1), {}, {}, glm::vec4(1, 0, 0, 0)},
+                                .name = "cay bark"});
+        m_pinnae = s.addMaterial({.surface = c.plants,
+                                  .roughness = .68f,
+                                  .doubleSided = true,
+                                  .textures = {TextureId{}, pinna, vein},
+                                  .params = {glm::vec4(.55f, -2, 0, 1), {}, {}, glm::vec4(-1, 0, 0, 0)},
+                                  .name = "cay palm leaflets"});
+        m_stipe = s.addMaterial({.surface = c.plants,
+                                 .roughness = .93f,
+                                 .doubleSided = true,
+                                 .textures = {scan("materials/bark_color.ktx2"), scan("materials/bark_mr.ktx2"),
+                                              scan("materials/bark_normal.ktx2")},
+                                 .params = {glm::vec4(0, 0, 2, 1), {}, {}, glm::vec4(-1, 0, 0, 0)},
+                                 .name = "cay palm bark"});
+        if (auto r = loadGroves(s, c.plants); !r) return r;
+        assets::ModelMaterial foliage;
+        if (auto r = loadCayScrub(s, foliage); !r) return r;
+        // The three library shrubs share one pair of leaf maps.
+        const auto pigment = scan(foliage.baseColorTexture.c_str());
+        const auto relief = scan(foliage.normalTexture.c_str());
+        const auto shoots = [&](float level) {
+            return s.addMaterial({.surface = c.plants,
+                                  .roughness = foliage.roughness,
+                                  .doubleSided = true,
+                                  .textures = {pigment, TextureId{}, relief},
+                                  .params = {glm::vec4(.48f, 0, 0, 0), {}, {}, glm::vec4(level, 0, 0, 0)},
+                                  .name = "coastal shrub leaves"});
+        };
+        m_shoots = shoots(-1);
+        m_sparseShoots = shoots(1);
+        m_twigs = s.addMaterial({.surface = c.plants,
+                                 .roughness = .87f,
+                                 .doubleSided = true,
+                                 .params = {glm::vec4(0), {}, {}, glm::vec4(-1, 0, 0, 0)},
+                                 .name = "coastal shrub twigs"});
+        m_oats = s.addMaterial({.surface = c.plants,
+                                .roughness = .71f,
+                                .doubleSided = true,
+                                .params = {glm::vec4(.52f, 0, 0, 1), {}, {}, glm::vec4(-1, 0, 0, 0)},
+                                .name = "cay sea oats"});
         Random rng{98154u};
-        struct Tree { MeshId trunk, crown; };
-        std::array<Tree, 8> trees;
-        for (int i = 0; i < 8; ++i) {
-            island::Plant plant;
-            plant.distant = true;
-            if (i < 6) plant.palm(rng, i);
-            else plant.rosette(rng);
-            const auto trunk = addMesh(s, plant.stem), crown = addMesh(s, plant.leaves);
-            if (!trunk) return Error{trunk.error()};
-            if (!crown) return Error{crown.error()};
-            trees[i] = {*trunk, *crown};
+        for (std::size_t i = 0; i < m_cayTrees.size(); ++i) {
+            // Same Free cultivar, placement stream and frond layout at both levels.
+            auto copy = rng;
+            for (bool distant : {true, false}) {
+                island::Plant plant;
+                plant.distant = distant;
+                auto& seed = distant ? rng : copy;
+                plant.palm(seed, int(i));
+                const auto trunk = addMesh(s, plant.stem), crown = addMesh(s, plant.leaves);
+                if (!trunk) return Error{trunk.error()};
+                if (!crown) return Error{crown.error()};
+                auto& tree = distant ? m_cayTrees[i].reduced : m_cayTrees[i].full;
+                tree = {*trunk, *crown};
+            }
         }
+        m_beachSand = s.addMaterial({.surface = c.sand,
+                                         .roughness = .93f,
+                                         .textures = {TextureId{}, *turf, *aggregate},
+                                         .params = {glm::vec4(0), glm::vec4(0), glm::vec4(0, 0, 1, 1)},
+                                         .name = "cay beaches"});
+        m_limestone = s.addMaterial({.surface = c.sand, .roughness = .9f,
+                                     .params = {glm::vec4(0), glm::vec4(0), glm::vec4(0, 0, 3, 1)}, .name = "limestone"});
+        // Preserve the original home grove coordinates independently of the nursery.
+        return buildKeys(s, m_homeKeys, 0, strategy::keys.size(), Random{3966421477u});
+    }
+
+    Result<void> uploadBed(Scene& s, SectorMesh& out, const MeshData& data, MaterialId material) {
+        const auto mesh = addMesh(s, data);
+        if (!mesh) return Error{mesh.error()};
+        out.meshes.push_back(*mesh);
+        out.bed.push_back(s.addInstance({.mesh = *mesh, .material = material, .waterBed = m_shores}));
+        return {};
+    }
+
+    Result<void> buildKeys(Scene& s, SectorMesh& out, std::size_t first, std::size_t end, Random rng) {
         MeshData beaches, rocks;
-        for (std::size_t i = 0; i < strategy::keys.size(); ++i) {
-            const auto& def = strategy::keys[i];
-            auto& bank = m_shelves[i];
+        for (std::size_t i = first; i < end; ++i) {
+            const auto& def = m_strategy->sea.islands[i];
+            const auto& bank = bankAt(int(i));
             MeshData shelf;
-            bank.shape(shelf, def, valueNoise);
+            bank.shape(shelf, valueNoise);
             const auto& key = bank.key;
             if (def.limestone) {
                 Random stone{4751u};
@@ -1784,12 +2310,17 @@ public:
                            {.48f, .41f, .33f});
                 }
             }
+            const auto habitat = strategy::habitat(def, i);
+            strategy::GroveLayout layout;
             std::vector<glm::vec2> roots;
             const int stands = 2 + int(key.radii.x * key.radii.y / 115.f);
             for (int j = 0; j < stands; ++j) {
                 // Cluster the grove on the broad shoulders, leaving the low hook bare.
                 const float t = (j + rng.uniform(.2f, .8f)) * 3.f / stands;
                 const auto centre = glm::vec2(glm::mix(def.ridge[int(t)], def.ridge[int(t) + 1], glm::fract(t)));
+                // Leave the lagoon's taper low. Keep the same root samples
+                // and random stream for the understory and tidal edge.
+                const bool clearing = habitat == strategy::Habitat::Lagoon && t > 2.3f;
                 for (int k = 0; k < 13; ++k) {
                     const bool palm = k < 4;
                     const float a = k * 2.4f + rng.uniform(-.4f, .4f);
@@ -1802,76 +2333,257 @@ public:
                             return glm::distance(p, root) < (palm ? 2.8f : .95f);
                         })) continue;
                     roots.push_back(p);
-                    const auto& tree = trees[palm ? rng.next() % 6 : 6 + rng.next() % 2];
-                    const float scale = palm ? rng.uniform(.58f, 1.05f) : rng.uniform(.6f, 1.45f);
-                    const auto model = placed({p.x, h - .15f, p.y}, glm::vec3(scale), rng.uniform(0, 6.28f));
-                    const glm::vec4 sway((palm ? 10.f : 2.f) * scale, 0, 0, -.75f - rng.uniform());
-                    s.addInstance({.mesh = tree.trunk, .material = bark, .transform = model, .custom = sway});
-                    s.addInstance({.mesh = tree.crown, .material = fronds, .transform = model, .custom = sway});
-                    island::crownShade(shelf, 0, q, p, (palm ? 3.f : 1.f) * scale);
+                    const auto variant = rng.next();
+                    const bool tall = palm && !clearing;
+                    const float scale = tall ? rng.uniform(.58f, 1.05f) : rng.uniform(.72f, 1.38f);
+                    const float yaw = rng.uniform(0, 6.28f);
+                    const float growth = rng.uniform();
+                    if (!tall) {
+                        const auto& scrub = m_cayScrub[variant % m_cayScrub.size()];
+                        const float height = scale * (.73f + .29f * growth);
+                        const auto shrub = placed({p.x, h - .16f * height, p.y}, {scale, height, scale}, yaw);
+                        const auto part = [&](MeshId mesh, MaterialId material) {
+                            return s.addInstance({.mesh = mesh, .material = material, .transform = shrub, .visible = false});
+                        };
+                        out.props.push_back({{{}, part(scrub.sparse, m_sparseShoots)},
+                                             {part(scrub.shrub.stem, m_twigs), part(scrub.shrub.crown, m_shoots)},
+                                             {p.x, h, p.y}, {height * 1.32f, 3.8f, .009f * height, 0}});
+                        island::crownShade(shelf, 0, q, p, .93f * scale);
+                        // Ground each grass clump on the actual bank, keeping the wet sand open.
+                        Random verge{variant};
+                        const int count = 1 + int(verge.next() % 4);
+                        for (int l = 0; l < count; ++l) {
+                            const float angle = yaw + l * .72f + verge.uniform(-.3f, .3f);
+                            const auto edge = q + glm::vec2(std::cos(angle), std::sin(angle)) *
+                                                  (scale * verge.uniform(.78f, 1.52f)) / key.radii;
+                            const float y = island::Key::ground(shelf, 0, edge);
+                            if (y < .21f) continue;
+                            const auto at = key.world(edge);
+                            const float size = verge.uniform(.38f, .82f);
+                            const auto pose = placed({at.x, y - .06f * size, at.y}, glm::vec3(size), angle);
+                            const auto id = s.addInstance({.mesh = m_cayScrub[verge.next() % m_cayScrub.size()].oats,
+                                                           .material = m_oats, .transform = pose, .visible = false});
+                            out.props.push_back({{}, {{}, id}, {at.x, y, at.y}, {size, 1.65f, .016f * size, 0}});
+                        }
+                        continue;
+                    }
+                    // Give the landing beach a single fan among the coconuts.
+                    const auto group = i == 0 && roots.size() == 1 ? strategy::SpeciesGroup::Fan
+                                                                   : strategy::canopy(habitat, h, growth);
+                    const float size = scale * layout.canopyScale(habitat, group, p, h);
+                    if (group != strategy::SpeciesGroup::Coconut) {
+                        const bool broad = group == strategy::SpeciesGroup::Broadleaf;
+                        placeGroveTree(s, out, layout, group, variant, p, h, size, yaw);
+                        island::crownShade(shelf, 0, q, p, (broad ? 3.9f : 2.85f) * size);
+                        continue;
+                    }
+                    const auto& tree = m_cayTrees[layout.choose(group, p, variant, m_cayTrees.size())];
+                    const auto model = placed({p.x, h - .15f, p.y}, glm::vec3(size), yaw);
+                    const glm::vec4 sway(10.f * size, 0, 0, -.75f - growth);
+                    const auto place = [&](Species mesh, MaterialId bark, MaterialId leaf) {
+                        return TreeParts{
+                            s.addInstance({.mesh = mesh.stem, .material = bark, .transform = model, .visible = false}),
+                            s.addInstance({.mesh = mesh.crown, .material = leaf, .transform = model, .visible = false})};
+                    };
+                    out.props.push_back({place(tree.reduced, m_bark, m_fronds), place(tree.full, m_stipe, m_pinnae),
+                                         {p.x, h + .7f * sway.x, p.y}, sway});
+                    island::crownShade(shelf, 0, q, p, 3.f * size);
+                }
+            }
+            if (habitat == strategy::Habitat::Lagoon) {
+                // Follow one side of the ridge out to the high-water line.
+                // Keep the opposite beach and the sand spit free of roots.
+                Random tide{unsigned(29017 + int(def.centre.x) * 317 + int(def.centre.y) * 181)};
+                const float side = tide.uniform() < .5f ? -1.f : 1.f;
+                const auto blocked = [&](glm::vec2 p) {
+                    return std::any_of(roots.begin(), roots.end(), [&](auto root) {
+                        return glm::distance(p, root) < 1.8f;
+                    });
+                };
+                bool planted = false;
+                for (int n = 0; n < 12 && !planted; ++n) {
+                    const float t = tide.uniform(.58f, 2.42f);
+                    const auto a = glm::vec2(def.ridge[int(t)]), b = glm::vec2(def.ridge[int(t) + 1]);
+                    const auto d = glm::normalize((b - a) * key.radii);
+                    const auto step = side * glm::vec2(-d.y, d.x) / key.radii;
+                    const auto start = glm::mix(a, b, glm::fract(t));
+                    const float target = tide.uniform(-.13f, .04f);
+                    for (float r = 0; r < key.radii.y * 1.3f; r += .35f) {
+                        const auto q = start + step * r;
+                        if (std::abs(q.x) >= 1.59f || std::abs(q.y) >= 1.79f) break;
+                        const float ground = island::Key::ground(shelf, 0, q);
+                        if (ground > target) continue;
+                        planted = mangrovePatch(s, out, shelf, 0, key, q, tide, blocked) > 0;
+                        break;
+                    }
                 }
             }
             bank.build(beaches, shelf, def, valueNoise, [this](glm::vec2 p) { return channelAt(p); });
         }
-        const auto land = addMesh(s, beaches);
-        if (!land) return Error{land.error()};
-        const auto sand = s.addMaterial({.surface = c.sand,
-                                         .roughness = .93f,
-                                         .textures = {TextureId{}, *turf, *aggregate},
-                                         .params = {glm::vec4(0), glm::vec4(0), glm::vec4(0, 0, 1, 1)},
-                                         .name = "cay beaches"});
-        m_bed.push_back(s.addInstance({.mesh = *land, .material = sand, .waterBed = true}));
-        if (!rocks.indices.empty()) {
-            const auto outcrops = addMesh(s, rocks);
-            if (!outcrops) return Error{outcrops.error()};
-            m_bed.push_back(s.addInstance({.mesh = *outcrops,
-                                           .material = s.addMaterial({.roughness = .9f, .name = "limestone"}),
-                                           .waterBed = true}));
-        }
+        if (auto result = uploadBed(s, out, beaches, m_beachSand); !result) return result;
+        if (!rocks.indices.empty()) return uploadBed(s, out, rocks, m_limestone);
         return {};
     }
 
-    Result<void> initOpenSea(Context& c, Scene& s) {
-        m_strategy->setFont(m_menu->hudFont());
-        // Coarse submerged floor beneath the local high-resolution shore meshes.
-        MeshData bed;
-        constexpr int n = channelCells;
-        m_channel.clear();
-        m_channel.reserve((n + 1) * (n + 1));
-        std::vector<float> depths;
-        depths.reserve((n + 1) * (n + 1));
-        for (int j = 0; j <= n; ++j) {
-            for (int i = 0; i <= n; ++i) {
-                const float x = channelStep * (i - n / 2), z = channelStep * (j - n / 2);
-                const auto [y, cover] = channel({x, z});
-                depths.push_back(y);
-                m_channel.emplace_back(y, cover);
-                bed.vertices.push_back({{x, y, z}, {0, 1, 0}, {}, {.82f, .74f, .51f, 1.f - cover}});
-                if (i == n || j == n) continue;
-                const auto a = std::uint32_t(j * (n + 1) + i), b = a + n + 1;
-                bed.indices.insert(bed.indices.end(), {a, b, a + 1, b, b + 1, a + 1});
+    void releaseSector(SectorMesh& tile) {
+        for (const auto& plant : tile.props) {
+            for (auto parts : {plant.reduced, plant.full}) {
+                if (parts.stem) m_scene->removeInstance(parts.stem);
+                if (parts.leaves) m_scene->removeInstance(parts.leaves);
             }
         }
-        // A steep reef wall stretches the sun's caustics into parallel
-        // streaks. Spread the descent into the channel over several cells.
-        strategy::grade(depths, glm::ivec2(n + 1), glm::vec2(channelStep), .15f);
-        for (std::size_t k = 0; k < depths.size(); ++k)
-            m_channel[k].x = bed.vertices[k].position.y = depths[k];
-        const auto bottom = addMesh(s, bed);
-        if (!bottom) return Error{bottom.error()};
-        const auto channels = s.addMaterial({.surface = c.sand,
+        for (auto id : tile.bed) m_scene->removeInstance(id);
+        for (auto id : tile.meshes) m_scene->removeMesh(id);
+    }
+
+    Result<void> loadSector(Sector id, SectorMesh& tile) {
+        const auto [x, z] = id;
+        const auto bed = channelMesh(glm::vec2(x, z) * float(sectorSize), sectorCells, sectorDepths(id));
+        if (auto r = uploadBed(*m_scene, tile, bed, m_channels); !r) return r;
+        const int i = m_strategy->sea.islandAt(x, z);
+        if (i < 0) return {};
+        return buildKeys(*m_scene, tile, i, i + 1, Random{98154u + 7919u * unsigned(x) + 104729u * unsigned(z)});
+    }
+
+    void updateSectors(float dt) {
+        resetGroveStats();
+        m_blendingCays = m_detailedCays = 0;
+        cayWind(m_homeKeys, 1.f, dt);
+        if (!m_strategy->sea.half) return;
+        // The home group stays resident. Keep a wider buffer when flying
+        // or looking towards the horizon. Hysteresis prevents edge churn.
+        const auto focus = manualStrategy() ? camera.eye() : camera.target;
+        const glm::vec2 p(focus.x, focus.z);
+        const float reach = manualStrategy() || camera.pitch < .65f ? 1450.f : 650.f;
+        const auto distance = [&](Sector id) {
+            const glm::vec2 corner = glm::vec2(id.first, id.second) * float(sectorSize);
+            return glm::distance(p, glm::clamp(p, corner, corner + float(sectorSize)));
+        };
+        for (auto it = m_sectors.begin(); it != m_sectors.end();) {
+            if (distance(it->first) <= reach + 240.f) {
+                ++it;
+            } else {
+                const auto [x, z] = it->first;
+                if (int i = m_strategy->sea.islandAt(x, z); i >= 0) cayDetail(i, it->second, 0);
+                releaseSector(it->second);
+                it = m_sectors.erase(it);
+            }
+        }
+        const auto lo = sectorAt(p - reach), hi = sectorAt(p + reach);
+        // Fill the view on a map jump, then prefetch at most one more
+        // sector per frame, closest first, even when switching to Fly.
+        std::optional<Sector> next;
+        float nearest = reach;
+        const auto load = [&](Sector id) {
+            auto& tile = m_sectors[id];
+            if (auto r = loadSector(id, tile); !r) {
+                log::error("strategy", "Sector {}, {} failed: {}", id.first, id.second, r.error());
+                releaseSector(tile);
+                m_sectors.erase(id);
+            }
+        };
+        for (int z = lo.second; z <= hi.second; ++z)
+            for (int x = lo.first; x <= hi.first; ++x) {
+                if ((x == -1 || x == 0) && (z == -1 || z == 0)) continue;
+                const Sector id{x, z};
+                if (m_sectors.contains(id)) continue;
+                const float d = distance(id);
+                if (d <= 350.f) load(id);
+                else if (d <= nearest) {
+                    nearest = d;
+                    next = id;
+                }
+            }
+        if (next) load(*next);
+        for (auto& [id, tile] : m_sectors) {
+            const int i = m_strategy->sea.islandAt(id.first, id.second);
+            if (i < 0) continue;
+            const float range = glm::distance(p, m_strategy->sea.islands[i].centre);
+            const float detail = m_fadingIsland ? 1.f - glm::smoothstep(850.f, 1400.f, range) : 1.f;
+            cayDetail(i, tile, detail);
+            cayWind(tile, detail, dt);
+            m_detailedCays += detail == 1;
+            m_blendingCays += detail > 0 && detail < 1;
+        }
+    }
+
+    strategy::Foam m_trails;
+    MeshId m_foamMesh;
+    MaterialId m_foamMaterial;
+    std::vector<InstanceId> m_foamPool;
+    std::size_t m_foamVisible = 0;
+    glm::vec2 m_foamCurrent{0};
+
+    bool strategyFoam() const {
+        return m_strategy && m_foamMesh && settings.waterWakes && settings.water != Water::Off;
+    }
+
+    void drawStrategyFoam() {
+        std::size_t used = 0;
+        const auto eye = camera.eye();
+        for (const auto& track : m_trails.tracks) {
+            for (const auto& parcel : track.parcels) {
+                const float age = float(m_trails.time - parcel.born);
+                const auto plume = parcel.spread(age);
+                const auto p = parcel.at + m_trails.drift + plume.offset;
+                const float range = glm::distance(eye, glm::vec3(p.x, m_desc.level, p.y));
+                if (range > 600.f) continue;
+                // Close to the boat the solver already supplies the fresh white water.
+                const float delayed = glm::mix(2.4f, .3f, glm::smoothstep(42.f, 108.f, range));
+                const float opacity = std::min(1.f, m_sea.foam) * parcel.strength * glm::smoothstep(0.f, delayed, age) *
+                                      plume.density * (1.f - glm::smoothstep(420.f, 600.f, range));
+                if (opacity < .01f) continue;
+                const float depth = m_desc.level - bottomAt(p);
+                if (depth <= 0) continue;
+                const float surface = m_desc.level + m_surface.height(p, m_waves.shoals(m_shores ? depth : 1e6f));
+                if (used == m_foamPool.size())
+                    m_foamPool.push_back(m_scene->addInstance({.mesh = m_foamMesh, .material = m_foamMaterial,
+                                                             .castsShadows = false}));
+                const auto id = m_foamPool[used];
+                if (used++ >= m_foamVisible) m_scene->setVisible(id, true);
+                const auto pose = placed({p.x, surface + .13f, p.y},
+                                         {plume.width, 1, 1.34f * parcel.spacing + .12f * age},
+                                         parcel.heading);
+                m_scene->setTransform(id, pose, true);
+                const float life = age / strategy::Foam::lifetime;
+                m_scene->setInstanceColor(id, glm::vec4(1), glm::vec4(m_trails.drift, -1.f - life, opacity));
+            }
+        }
+        for (auto i = used; i < m_foamVisible; ++i) m_scene->setVisible(m_foamPool[i], false);
+        m_foamVisible = used;
+    }
+
+    Result<void> initOpenSea(Context& c, Scene& s) {
+        if (c.propWash) {
+            const auto quad = addMesh(s, planeMesh({1, 1}));
+            if (!quad) return Error{quad.error()};
+            m_foamMesh = *quad;
+            m_foamMaterial = s.addMaterial({.surface = c.propWash, .blend = BlendMode::AlphaBlend,
+                                             .name = "drifting wake foam"});
+        }
+        m_strategy->setFont(m_menu->hudFont());
+        m_strategy->sea = strategy::Archipelago(c.strategyWidth);
+        m_shelves.resize(m_strategy->sea.islands.size());
+        channelCells = m_strategy->sea.half ? 2 * sectorCells : 320;
+        const glm::vec2 origin(-channelCells * channelStep * .5f);
+        m_channel = channelGrid(origin, channelCells);
+        auto bed = channelMesh(origin, channelCells, m_channel);
+        m_channels = s.addMaterial({.surface = c.sand,
                                              .roughness = .92f,
                                              .params = {glm::vec4(0), glm::vec4(0), glm::vec4(0, 0, 0, 1)},
                                              .name = "channels"});
-        m_bed.push_back(s.addInstance({.mesh = *bottom,
-                                       .material = channels,
-                                       .castsShadows = false,
-                                       .waterBed = true}));
+        if (auto r = uploadBed(s, m_homeKeys, bed, m_channels); !r) return r;
         m_manager = std::make_unique<assets::AssetManager>(c.app.jobs(), c.app.assets().settings());
         m_scans.emplace(s, *m_manager);
         if (auto r = buildStrategyKeys(c, s); !r) return r;
+        if (auto r = buildHorizon(c, s); !r) return r;
         strategy::Autopilot chart;
         chart.survey([this](glm::vec2 p) { return openSeaFloor(p); });
+        if (m_strategy->sea.half) {
+            chart.extend(m_strategy->sea.radius, [this](glm::vec2 p, int step, int n, float cutoff, auto& d) {
+                surveyPatch(p, step, n, cutoff, d);
+            });
+        }
         m_strategy->pilots.fill(chart);
         for (auto id : strategy::vessels) {
             auto& ship = m_berths[int(id)];
@@ -1902,6 +2614,8 @@ public:
         m_plane.pos = {16, -16};
         m_cockpit = false;
         m_strategy->restart();
+        m_trails = {};
+        if (m_strategy->sea.half && !m_manualGraphics) applyDistantScenery();
         m_strategy->paused = m_freeze = false;
         sectionTime = m_clock = 0;
         m_weather.setTime(kWeatherStart);
@@ -2193,7 +2907,7 @@ public:
             const auto& input = c.app.input();
             const bool active = c.sceneInput && !m_freeze;
             m_pressedPads.fill(false);
-            const bool chart = m_strategy && !manualStrategy();
+            const bool chart = tacticalView();
             if (!chart && active && c.app.mobile() && !input.uiCapturesMouse()) {
                 const HelmPads pads(c.app.safeArea(), flying());
                 for (const auto& finger : input.fingers()) {
@@ -2203,7 +2917,8 @@ public:
                         m_pressedPads[pad] = true;
                 }
             }
-            const bool back = input.keyPressed(SDL_SCANCODE_ESCAPE) || input.keyPressed(SDL_SCANCODE_P);
+            const bool back = (input.keyPressed(SDL_SCANCODE_ESCAPE) &&
+                               (m_menu->open || !chart || !m_strategy->mapOpen())) || input.keyPressed(SDL_SCANCODE_P);
             const bool pauseClick = chart
                                      ? !c.panelsVisible && m_strategy->menuPressed(c.app)
                                      : !input.mouseFromTouch() && !input.uiCapturesMouse() &&
@@ -2218,12 +2933,13 @@ public:
                 if (previousCurrent != m_current) updateCurrent();
                 const bool changed = minute != timeOfDay() || sky != m_sky;
                 if (minute != timeOfDay()) setTimeOfDay(minute);
-                if (sky != m_sky) setSky(sky);
+                if (sky != m_sky) selectWeather(sky);
                 if (action == CruiserMenu::Stay) {
                     sectionTime = m_clock;
                     // Preview the same graphics settings as at the helm without advancing the simulation.
                     const float scaleBefore = settings.renderScale;
                     const auto waterBefore = settings.water;
+                    const auto cloudsBefore = settings.clouds;
                     if (!m_manualGraphics) m_menu->apply(settings);
                     settings.shadowDistance = m_menu->shadowRange(m_cruiseShadowDistance);
                     if (distanceBefore != m_menu->distanceEnabled()) applyDistantScenery();
@@ -2233,7 +2949,7 @@ public:
                         updateTreeDetail();
                         updatePalmWind(0.f);
                     }
-                    if (changed || waterBefore != settings.water) {
+                    if (changed || waterBefore != settings.water || cloudsBefore != settings.clouds) {
                         applyConditions();
                         if (!m_strategy) updateHardwoodWind();
                         m_scene->setWater(m_desc);
@@ -2276,6 +2992,7 @@ public:
             if (active && input.keyPressed(SDL_SCANCODE_T)) m_menu->toggleRayShadows(c.app, settings);
             if (m_strategy && active && m_strategy->toggleRequested(c)) {
                 m_strategy->switchView();
+                if (m_strategy->sea.half && !m_manualGraphics) applyDistantScenery();
                 if (flying()) {
                     if (m_plane.grounded) resetStrategyPlane();
                     planeView(false);
@@ -2306,6 +3023,10 @@ public:
         }
         applyConditions();
         const float heading = m_boat.yaw;
+        if (m_strategy) {
+            if (strategyFoam()) m_trails.advance(sectionTime, m_foamCurrent);
+            else if (m_foamVisible || m_trails.time != 0) m_trails = {};
+        }
         floatThings();
         updateBeacon();
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
@@ -2316,6 +3037,8 @@ public:
             updateFlight(m_freeze || m_strategy->paused ? 0.f : dt);
             if (m_strategy->driving()) followCruiser(dt, heading);
             m_strategy->track({m_boat.position, -m_boat.yaw, m_boatSpeed}, dt);
+            drawStrategyFoam();
+            updateSectors(m_freeze || m_strategy->paused ? 0.f : dt);
         } else if (m_car)
             updateDrive(m_freeze ? 0.f : float(frameDt));
         else if (flying())
@@ -2344,13 +3067,13 @@ public:
             shadeBoats();
         }
 #endif
-        if (tempest()) {
+        if (stormSky()) {
             const bool inAir = !m_lensWet;
             m_scene->setParticlesVisible(m_mist, inAir);
             if (inAir && m_mistDt > 0) spindrift(m_mistDt);
         }
         if (m_strategy) return;
-        updateTreeDetail();
+        updateTreeDetail(float(std::min(frameDt, 0.1)));
         updatePalmWind(m_freeze ? 0.f : float(std::min(frameDt, 0.1)));
     }
 
@@ -2420,13 +3143,33 @@ public:
         }
     }
 
+    bool tacticalView() const { return m_strategy && !manualStrategy(); }
+
+    template <class Settings>
+    void weatherVisibility(Settings& view, bool snow) const {
+        // The storm bank draws its own curtains. In chart view keep clouds in reflections
+        // and lighting, leaving the sightline to vessels clear even above cloud base.
+        view.rainShafts = !tacticalView() && !(view.stormSky && view.clouds == Clouds::Volumetric);
+        if constexpr (requires {
+                          view.cloudsOverScene;
+                          view.rainShaftDensity;
+                      }) {
+            view.cloudsOverScene = !tacticalView();
+            // The snow shader uses four times the optical density of rain.
+            view.rainShaftDensity = snow ? .014f : .056f;
+        } else if (m_strategy || m_helm) {
+            // Older Quench builds have only the full-strength veil or local precipitation alone.
+            view.rainShafts = false;
+        }
+    }
+
     void applyConditions() {
         settings.clouds = m_clouds ? Clouds::Volumetric : Clouds::Off;
         if ((m_helm || m_strategy) && !m_manualGraphics) m_menu->apply(settings);
         settings.ambientOcclusion = (m_cruiser || coastalView()) && settings.water != Water::Low
                                         ? AmbientOcclusion::ScreenSpace
                                         : AmbientOcclusion::None;
-        settings.stormSky = tempest();
+        settings.stormSky = stormSky();
         settings.marineClouds = marineSky();
         // The deck drifts slowly relative to a cube texel. Lightning is evaluated every frame on the water.
         const bool high = settings.water == Water::High;
@@ -2435,20 +3178,21 @@ public:
         settings.occlusionRays = detailed ? 4 : 2;
         settings.occlusionRadius = coastalView() ? 1.72f : detailed ? 0.54f : 1.f;
         settings.reflections = detailed ? Reflections::ScreenSpace : Reflections::Sky;
-        settings.cloudResolution = tempest() ? (high  ? 0.75f
-                                                : low ? 0.36f
-                                                      : 0.55f)
-                                             : (high && settings.marineClouds ? 0.85f : 0.5f);
-        settings.cloudSteps = tempest() && !high ? (low ? 32 : 52) : 64;
-        settings.cloudShadows = !tempest();
-        settings.skyCubeSize = tempest() && !low ? 128 : 64;
+        settings.cloudResolution = stormSky() ? (high  ? 0.75f
+                                                 : low ? 0.36f
+                                                       : 0.55f)
+                                              : (high && settings.marineClouds ? 0.85f : 0.5f);
+        settings.cloudSteps = stormSky() && !high ? (low ? 32 : 52) : 64;
+        // The custom bank has visible gaps even when the precipitation map is fully closed.
+        settings.cloudShadows = !(settings.stormSky && settings.clouds == Clouds::Volumetric);
+        settings.skyCubeSize = stormSky() && !low ? 128 : 64;
         // Clouds redraw all six faces on camera cuts and changes of sky mode.
-        settings.skyCubeFacesPerFrame = tempest() ? 1 : marineSky() ? 2 : 6;
-        settings.rainShafts = !tempest();
+        settings.skyCubeFacesPerFrame = stormSky() ? 1 : marineSky() ? 2 : 6;
         const SkyPreset& sky = kSkies[std::size_t(m_sky)];
         const int level = std::max(int(settings.water), 1);
         const bool falls = sky.precipitation > 0.0f, snows = sky.temperature <= 0.0f;
-        settings.rain = falls && !snows && !tempest() ? Rain(level) : Rain::Off;
+        weatherVisibility(settings, snows);
+        settings.rain = falls && !snows ? Rain(level) : Rain::Off;
         settings.snow = falls && snows ? Snow(level) : Snow::Off;
         settings.lightning = sky.lightning > 0.0f;
         m_weather.setWetnessFocus({camera.target.x, camera.target.z});
@@ -2486,7 +3230,7 @@ public:
             setTimeOfDay(minute);
         if (ImGui::BeginCombo("Weather", kSkies[std::size_t(m_sky)].name)) {
             for (std::size_t i = 0; i < kSkies.size(); ++i)
-                if (ImGui::Selectable(kSkies[i].name, m_sky == int(i))) setSky(int(i));
+                if (ImGui::Selectable(kSkies[i].name, m_sky == int(i))) selectWeather(int(i));
             ImGui::EndCombo();
         }
 #if CRUISER_SIM_LOD
@@ -2597,21 +3341,21 @@ public:
             int view = int(m_view);
             if (ImGui::Combo("View", &view, kViewNames.data(), int(kViewNames.size()))) setView(View(view));
         }
-        if (ImGui::BeginCombo("Sea", m_sea < 0 ? "Custom" : kSeas[std::size_t(m_sea)].name)) {
+        if (ImGui::BeginCombo("Sea", m_sea.preset < 0 ? "Custom" : kSeas[std::size_t(m_sea.preset)].name)) {
             for (std::size_t i = 0; i < kSeas.size(); ++i)
-                if (ImGui::Selectable(kSeas[i].name, m_sea == int(i))) setSea(int(i));
+                if (ImGui::Selectable(kSeas[i].name, m_sea.preset == int(i))) setSea(int(i));
             ImGui::EndCombo();
         }
         bool sea = false;
-        sea |= ImGui::SliderFloat("Wind", &m_wind, 0.0f, 30.0f, "%.1f m/s");
-        sea |= ImGui::SliderFloat("Wind from", &m_windFrom, 0.0f, 360.0f, "%.0f deg");
-        sea |= ImGui::SliderFloat("Swell", &m_swell, 0.0f, 6.0f, "%.2f m");
-        sea |= ImGui::SliderFloat("Swell period", &m_swellPeriod, 6.0f, 16.0f, "%.1f s");
-        sea |= ImGui::SliderFloat("Swell from", &m_swellFrom, 0.0f, 360.0f, "%.0f deg");
-        sea |= ImGui::SliderFloat("Choppiness", &m_choppiness, 0.0f, 1.4f, "%.2f");
-        sea |= ImGui::SliderFloat("Alignment", &m_alignment, 0.0f, 1.0f, "%.2f");
+        sea |= ImGui::SliderFloat("Wind", &m_sea.wind, 0.0f, 30.0f, "%.1f m/s");
+        sea |= ImGui::SliderFloat("Wind from", &m_sea.windFrom, 0.0f, 360.0f, "%.0f deg");
+        sea |= ImGui::SliderFloat("Swell", &m_sea.swell, 0.0f, 6.0f, "%.2f m");
+        sea |= ImGui::SliderFloat("Swell period", &m_sea.swellPeriod, 6.0f, 16.0f, "%.1f s");
+        sea |= ImGui::SliderFloat("Swell from", &m_sea.swellFrom, 0.0f, 360.0f, "%.0f deg");
+        sea |= ImGui::SliderFloat("Choppiness", &m_sea.choppiness, 0.0f, 1.4f, "%.2f");
+        sea |= ImGui::SliderFloat("Alignment", &m_sea.alignment, 0.0f, 1.0f, "%.2f");
         if (sea) {
-            m_sea = -1;
+            m_sea.preset = -1;
             applySea();
         }
         ImGui::Checkbox("Hold the waves", &m_freeze);
@@ -2638,17 +3382,17 @@ public:
         ImGui::Checkbox("Caustics", &settings.waterCaustics);
         ImGui::Checkbox("Wakes", &settings.waterWakes);
         bool look = false;
-        if (ImGui::BeginCombo("Water", kLooks[std::size_t(m_look)].name)) {
+        if (ImGui::BeginCombo("Water", kLooks[std::size_t(m_sea.look)].name)) {
             for (std::size_t i = 0; i < kLooks.size(); ++i)
-                if (ImGui::Selectable(kLooks[i].name, m_look == int(i))) {
-                    m_look = int(i);
+                if (ImGui::Selectable(kLooks[i].name, m_sea.look == int(i))) {
+                    m_sea.look = int(i);
                     look = true;
                 }
             ImGui::EndCombo();
         }
-        look |= ImGui::SliderFloat("Murkiness", &m_murk, 0.25f, 4.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
-        look |= ImGui::SliderFloat("Foam", &m_foam, 0.0f, 2.0f, "%.2f");
-        look |= ImGui::SliderFloat("Whitecaps", &m_caps, 0.0f, 2.0f, "%.2f");
+        look |= ImGui::SliderFloat("Murkiness", &m_sea.murk, 0.25f, 4.0f, "%.2f", ImGuiSliderFlags_Logarithmic);
+        look |= ImGui::SliderFloat("Foam", &m_sea.foam, 0.0f, 2.0f, "%.2f");
+        look |= ImGui::SliderFloat("Whitecaps", &m_sea.caps, 0.0f, 2.0f, "%.2f");
         if (look) applySea();
         ImGui::Separator();
         float elevation = m_elevation;
@@ -2702,8 +3446,36 @@ public:
     }
 
     std::optional<double> value(std::string_view name) const override {
+        if (name == "grove_close") return m_closeGroveTrees;
+        if (name == "grove_wind") return m_groveWind;
+        if (name == "grove_fans") return m_nearbyTrees[std::size_t(strategy::SpeciesGroup::Fan)];
+        if (name == "grove_dates") return m_nearbyTrees[std::size_t(strategy::SpeciesGroup::Date)];
+        if (name == "grove_trees") return m_nearbyTrees[std::size_t(strategy::SpeciesGroup::Broadleaf)];
+        if (name == "grove_tree_variants") return m_nearbyBroadleaf.count();
+        if (name == "grove_mangroves") return m_nearbyTrees[std::size_t(strategy::SpeciesGroup::Mangrove)];
+        if (name == "grove_ready")
+            return !m_groveMaps.empty() && std::all_of(m_groveMaps.begin(), m_groveMaps.end(),
+                                                       [](const auto& map) { return map.ready(); });
         if (m_strategy) {
             if (name == "nav_depth") return m_desc.level - openSeaFloor(m_boat.position);
+            if (name == "nav_goal_depth" && m_strategy->pilot().destination())
+                return m_desc.level - openSeaFloor(*m_strategy->pilot().destination());
+            if (name == "nav_horizon")
+                return m_horizon.empty() ? 0 : m_horizon.size() - strategy::keys.size() - m_detailedCays;
+            if (name == "nav_foam") return m_foamVisible;
+            if (name == "nav_foam_ship") return m_trails.tracks[int(m_model)].parcels.size();
+            if (name == "nav_foam_air") return m_trails.tracks[3].parcels.size() + m_trails.tracks[4].parcels.size();
+            if (name == "nav_close_palms") return m_closePalms;
+            if (name == "nav_wind") return m_cayWind;
+            if (name == "nav_nearest_detail") {
+                float best = 0;
+                for (const auto& [id, tile] : m_sectors) best = std::max(best, tile.detail);
+                return best;
+            }
+            if (name == "nav_blending") return m_blendingCays;
+            if (name == "nav_detailed") return m_detailedCays;
+            if (name == "nav_sectors") return m_sectors.size();
+            if (name == "nav_depth_tiles") return m_depths.size();
             if (name == "nav_draft") return m_strategy->pilots[int(m_model)].draft();
             if (name == "nav_legs") return m_strategy->pilots[int(m_model)].legs();
             if (name == "nav_clearance") return m_strategy->pilots[int(m_model)].clearance(m_boat.position);
@@ -2726,7 +3498,10 @@ public:
         if (name == "current_wakes") return m_current.wake;
         if (name == "current_wash") return m_current.wash;
         if (name == "current_boat") return !m_strategy && m_current.boat;
-        if (name == "wind") return double(m_wind);
+        if (name == "wind") return double(m_sea.wind);
+        if (name == "swell") return m_desc.sea.swellHeight;
+        if (name == "swell_period") return m_desc.sea.swellPeriod;
+        if (name == "rain_shafts") return m_stats.rainShafts;
         if (name == "wind_error") {
             const auto v = m_weather.meanWindAt({0, 10, 0});
             return double(glm::length(glm::vec2(v.x, v.z) - m_desc.sea.windDirection * m_desc.sea.windSpeed));
@@ -3007,11 +3782,11 @@ public:
         } else if (name == "sky") {
             const int sky = skyIndex(value);
             if (sky == int(kSkies.size())) return false;
-            setSky(sky);
+            selectWeather(sky);
         } else if (name == "look") {
             const auto it = std::ranges::find(kLooks, value, &LookPreset::id);
             if (it == kLooks.end()) return false;
-            m_look = int(it - kLooks.begin());
+            m_sea.look = int(it - kLooks.begin());
             applySea();
         } else if (name == "quality") {
             if (value == "off")
@@ -3181,7 +3956,7 @@ public:
                 return false;
             updateCurrent();
         } else if (number && setSeaValue(name, *number)) {
-            m_sea = -1;
+            m_sea.preset = -1;
             applySea();
         } else if (name == "boat_x" && number) {
             m_boat.position.x = *number;
@@ -3409,7 +4184,17 @@ public:
             m_berths = {};
             static_cast<VesselMotion&>(*this) = {};
         }
-        for (auto& shelf : m_shelves) shelf.height.clear();
+        m_shelves.clear();
+        m_depths.clear();
+        m_foamMesh = {};
+        m_trails = {};
+        m_foamPool.clear();
+        m_foamVisible = 0;
+        m_homeKeys = {};
+        m_sectors.clear();
+        m_horizon.clear();
+        m_fadingIsland = {};
+        m_detailedCays = 0;
         m_buoyancy.clear();
         leaveDrive();
         m_road = {};
@@ -3423,6 +4208,8 @@ public:
         m_treeStream.reset();
 #endif
         m_cruiserMaps = {};
+        m_groveMaps.clear();
+        m_islandGroves = {};
         m_maps.clear();
         m_poleMaps = {};
         m_plasterMaps = {};
@@ -3748,7 +4535,7 @@ private:
     }
     static constexpr float kTick = 1.0f / 120.0f;
 
-    bool tempest() const { return m_sky == skyIndex("tempest"); }
+    bool stormSky() const { return kSkies[std::size_t(m_sky)].type == wx::CloudType::Cumulonimbus; }
     bool marineSky() const { return m_sky == skyIndex("trades") || m_sky == skyIndex("mist"); }
 
     struct ReefPatch {
@@ -3841,6 +4628,7 @@ private:
             return m_maps.back()->texture();
         };
         const auto pinna = scan("materials/pinna_color.ktx2"), vein = scan("materials/pinna_normal.ktx2");
+        if (auto r = loadGroves(scene, plants); !r) return r;
         const auto leaf = scan("materials/foliage_color.ktx2"), fold = scan("materials/foliage_normal.ktx2");
         const auto canopy = [&](TextureId mask, bool broadleaf) {
             return scene.addMaterial({.surface = plants,
@@ -3892,9 +4680,6 @@ private:
                                              .textures = {TextureId{}, pinna, vein, shelter},
                                              .params = {glm::vec4(0.44f, -1, 0, 1)},
                                              .name = "fan palm"});
-        struct Species {
-            MeshId stem, crown;
-        };
         const auto thinLeaves = scene.addMaterial({.surface = plants,
                                                    .roughness = 0.71f,
                                                    .doubleSided = true,
@@ -4075,27 +4860,22 @@ private:
             if (!type) return Error{type.error()};
             dates[i] = *type;
         }
-        // Keep the scatter independent of the number of draws used
-        // to grow a tree. Both detail levels use the same branch seed.
-        Random tide{1273770393u}, groveSeed{271339};
-        std::array<TreeMeshes, 16> groveTypes;
-        for (std::size_t i = 0; i < groveTypes.size(); ++i) {
-            auto tree = grow(groveSeed, false, false, 6 + int(i % 4));
-            if (!tree) return Error{tree.error()};
-            groveTypes[i] = *tree;
-        }
+        Random tide{1273770393u};
         m_mobileTrees = mobile;
         m_mangroves = 0;
         MeshData shelf, bridge;
         island::crossing(town, bridge);
         std::vector<island::Waterfront::Planting> offshore;
         Random cays{425127};
+        Random islandSeed{649807u};
         for (const auto& key : island::banks) {
             const auto bankStart = shelf.vertices.size();
             key.build(shelf, valueNoise);
             std::vector<island::Stand> stemsAt;
+            strategy::GroveLayout layout;
+            std::vector<vec2> tidalSites;
             // Loose families of palms stand above the canopy, leaving the salt flats open.
-            // Use the garden meshes so a boat can approach them right up to the beach.
+            // The leading palm keeps its garden mesh. Smaller neighbours use the catalog.
             const int clumps = 1 + int(key.radii.x / 34.f);
             const float palmScale = 0.7f + 0.44f * glm::smoothstep(9.f, 30.f, key.radii.y);
             for (int j = 0; j < clumps; ++j) {
@@ -4113,7 +4893,20 @@ private:
                     const float size = palm ? cays.uniform(0.78f, 1.24f) * palmScale * (k ? 0.89f : 1.26f)
                                             : cays.uniform(0.47f, 0.98f);
                     stemsAt.push_back({p, size * 0.85f});
-                    offshore.push_back({p, h - (palm ? 0.22f : 1.59f * size), size, palm});
+                    // Preserve the established spacing and clear approach to the runway.
+                    // Mix library specimens into offshore groups only.
+                    const auto variant = islandSeed.next();
+                    if ((palm && k > 0) || (!palm && variant % 3 == 0)) {
+                        using enum strategy::SpeciesGroup;
+                        const auto group = !palm ? Broadleaf : j % 2 ? Date : Fan;
+                        const vec2 axis = key.axis(), delta = p - key.centre;
+                        const vec2 q = vec2(glm::dot(delta, axis), glm::dot(delta, vec2(-axis.y, axis.x))) / key.radii;
+                        const float ground = island::Key::ground(shelf, bankStart, q);
+                        placeGroveTree(scene, m_homeKeys, layout, group, variant, p, ground, size, islandSeed.uniform(0, 6.28f));
+                        island::crownShade(shelf, bankStart, q, p, 3.f * size);
+                    } else {
+                        offshore.push_back({p, h - (palm ? 0.22f : 1.59f * size), size, palm});
+                    }
                 }
             }
             // Small outcrops punctuate the beach. Only place them on the bank itself.
@@ -4154,21 +4947,48 @@ private:
                 const float ground = island::Key::ground(shelf, bankStart, q);
                 const auto model = placed({p.x, ground - 0.039f * height, p.y}, {r, height, r}, tide.uniform(0, 6.28f));
                 const auto variant = tide.next();
-                const auto tree = groveTypes[4 * (variant % 4) + (rim < 0.42f ? 3 : (variant / 4) % 3)];
+                const auto& tree = types[palmCount + variant % (hardwoodCount - streetTrees)];
                 const glm::vec4 sway(7.f * height, 6.f, 0.03f * height, -2.f - tide.uniform());
                 const float hue = tide.uniform(0.82f, 1.23f);
                 const float rootRadius = 1.28f * r;
                 if (std::any_of(stemsAt.begin(), stemsAt.end(),
                                 [&](const auto& other) { return other.crowds(p, rootRadius); }))
                     continue;
-                if (ground < 0.16f) continue;
+                if (ground < .58f) {
+                    if (ground >= -.26f) tidalSites.push_back(q);
+                    continue;
+                }
                 stemsAt.push_back({p, rootRadius});
                 island::crownShade(shelf, bankStart, q, p, r);
                 placeSpecies(tree, vec3(p.x, h + height * 4.f, p.y), r * 0.49f, 1.24f, timber, shoots, leaves, model,
                              sway, glm::vec4(hue * (1.17f - 0.27f * stand), hue, 0.76f, 1));
                 m_hardwoods.push_back(
                     {m_trees.size() - 1, vec3(model[3]), {hue * (1.17f - 0.27f * stand), hue, 0.76f}, sway});
-                ++m_mangroves;
+            }
+            // Reuse ordinary hardwoods inland. Only complete tidal stands
+            // get the catalog's exposed roots. Keep clear of the crossing.
+            Random fringe{unsigned(29017 + int(key.centre.x) * 317 + int(key.centre.y) * 181)};
+            int patches = 0;
+            for (auto q : tidalSites) {
+                // Step out from the low bank to wet sand, sampling the
+                // actual shelf including sand tongues and headlands.
+                const vec2 outward = q / std::max(.01f, glm::length(q)) / key.radii;
+                for (int step = 0; step < 32 && std::abs(q.x) < 1.59f && std::abs(q.y) < 1.79f; ++step) {
+                    if (island::Key::ground(shelf, bankStart, q) <= .04f) break;
+                    q += outward * .32f;
+                }
+                const auto blocked = [&](vec2 p) {
+                    return island::approach(p) || key.beach(p) > .55f ||
+                           std::any_of(stemsAt.begin(), stemsAt.end(), [&](const auto& other) {
+                               return other.crowds(p, .85f);
+                           });
+                };
+                const int planted = mangrovePatch(scene, m_homeKeys, shelf, bankStart, key, q, fringe, blocked);
+                if (!planted) continue;
+                m_mangroves += planted;
+                for (const auto& tree : std::span(m_homeKeys.props).last(planted))
+                    stemsAt.push_back({{tree.at.x, tree.at.z}, 1.4f});
+                if (++patches >= (clumps + 1) / 2) break;
             }
         }
         const auto aggregate = roadMix(scene);
@@ -5026,10 +5846,12 @@ private:
         m_clouds = true;
         m_elevation = close ? 38.f : 52.f;
         m_azimuth = close ? 39.f : 97.f;
-        m_look = 5;
-        m_caps = 0.36f;
-        m_murk = 1.36f;
-        m_foam = 0.74f;
+        m_beforeStorm.reset();
+        m_sea = {};
+        m_sea.look = 5;
+        m_sea.caps = 0.36f;
+        m_sea.murk = 1.36f;
+        m_sea.foam = 0.74f;
         if (settings.water == Water::Off) settings.water = Water::Medium;
         setSea(0);
         setSky(skyIndex("trades"));
@@ -5242,8 +6064,8 @@ private:
         m_plane = {};
         m_planeReady = false;
         m_follow = true;
-        m_wind = 1.2f;
-        m_swell = 0.07f;
+        m_sea.wind = 1.2f;
+        m_sea.swell = 0.07f;
         applySea();
         addAircraft();
     }
@@ -5273,7 +6095,7 @@ private:
         camera.up = {0, 1, 0};
     }
     void resetStrategyPlane() {
-        const auto position = strategy::refloatPlane(m_plane.pos);
+        const auto position = strategy::refloatPlane(m_plane.pos, m_strategy->sea);
         m_plane = {};
         m_plane.pos = position;
         m_strategy->air = {};
@@ -5370,6 +6192,7 @@ private:
         for (std::size_t i = 0; i < hits.size(); ++i) {
             const auto& hit = hits[i];
             const float wet = std::sqrt(glm::smoothstep(0.f, i < 2 ? .13f : .18f, hit.depth));
+            if (strategyFoam() && dt > 0) m_trails.emit(3 + int(i), hit.point, motion, .86f, waterSpeed * wet);
             m_scene->setWake(m_aircraftWakes[i], {hit.point.x, m_desc.level, hit.point.y}, motion, waterSpeed * wet);
         }
         if (m_strategy && !m_strategy->flying()) return;
@@ -5459,6 +6282,9 @@ private:
 
     void applyDistantScenery() {
         settings.distanceDetail.blur = settings.distanceDetail.stopMotion = m_reduceTrees = m_menu->distanceEnabled();
+        // The coastal blur is already at full strength at 110 m. In flight
+        // it erases the few pixels covered by a distant island.
+        if (m_strategy && m_strategy->sea.half && flying()) settings.distanceDetail.blur = false;
     }
 
     void takeHelm(int cruise) {
@@ -5513,26 +6339,30 @@ private:
         }
     }
 
+    SeaControls cruisingSea(bool morning) const {
+        const int preset = morning ? 0 : 1;
+        const auto& sea = kSeas[std::size_t(preset)];
+        return {.preset = preset,
+                .look = m_strategy ? 5 : 3,
+                .wind = sea.wind,
+                .windFrom = 290.f,
+                .swell = sea.swell,
+                .swellPeriod = sea.swellPeriod,
+                .swellFrom = 23.f,
+                .alignment = .47f,
+                .murk = m_strategy ? .83f : 1.38f,
+                .foam = .98f,
+                .caps = .62f};
+    }
+
     void dayConditions(bool morning) {
         m_minute = -1;
         m_freeze = m_night = false;
         m_clouds = true;
         m_elevation = morning ? 5.5f : (m_strategy ? 38.f : 31.f);
         m_azimuth = morning ? 96.f : (m_strategy ? 115.f : 64.f);
-        m_windFrom = 290;
-        m_swellFrom = 23;
-        m_sea = morning ? 0 : 1;
-        const auto& sea = kSeas[std::size_t(m_sea)];
-        m_wind = sea.wind;
-        m_swell = sea.swell;
-        m_swellPeriod = sea.swellPeriod;
-        m_choppiness = 1.0f;
-        m_alignment = 0.47f;
-        m_foam = 0.98f;
-        m_caps = 0.62f;
-        m_murk = m_strategy ? .83f : 1.38f;
-        m_fetch = 150000;
-        m_look = m_strategy ? 5 : 3;
+        m_beforeStorm.reset();
+        m_sea = cruisingSea(morning);
         if (settings.water == Water::Off) settings.water = Water::Medium;
         applySea();
         setSky(skyIndex(morning ? "mist" : "trades"));
@@ -5567,19 +6397,8 @@ private:
         m_clouds = m_night = true;
         m_elevation = 16.0f;
         m_azimuth = 350.0f;
-        m_windFrom = 324.0f;
-        m_swellFrom = 10.0f;
-        m_wind = 19.0f;
-        m_swell = 2.5f;
-        m_swellPeriod = 7.0f;
-        m_choppiness = 1.15f;
-        m_alignment = 0.62f;
-        m_foam = 1.25f;
-        m_caps = 0.51f;
-        m_fetch = 32000.0f;
-        m_murk = 1.0f;
-        m_sea = -1;
-        m_look = 4;
+        m_beforeStorm = cruisingSea(false);
+        m_sea = kStormCruiseSea;
         if (settings.water == Water::Off) settings.water = Water::Medium;
         applySea();
         setSky(skyIndex("tempest"));
@@ -5594,45 +6413,61 @@ private:
 
     bool setSeaValue(std::string_view name, float number) {
         if (name == "wind")
-            m_wind = std::clamp(number, 0.0f, 30.0f);
+            m_sea.wind = std::clamp(number, 0.0f, 30.0f);
         else if (name == "wind_from")
-            m_windFrom = number;
+            m_sea.windFrom = number;
         else if (name == "swell")
-            m_swell = std::max(number, 0.0f);
+            m_sea.swell = std::max(number, 0.0f);
         else if (name == "swell_period")
-            m_swellPeriod = std::clamp(number, 4.0f, 20.0f);
+            m_sea.swellPeriod = std::clamp(number, 4.0f, 20.0f);
         else if (name == "swell_from")
-            m_swellFrom = number;
+            m_sea.swellFrom = number;
         else if (name == "choppiness")
-            m_choppiness = std::clamp(number, 0.0f, 1.6f);
+            m_sea.choppiness = std::clamp(number, 0.0f, 1.6f);
         else if (name == "alignment")
-            m_alignment = std::clamp(number, 0.0f, 1.0f);
+            m_sea.alignment = std::clamp(number, 0.0f, 1.0f);
         else if (name == "murk")
-            m_murk = std::clamp(number, 0.05f, 20.0f);
+            m_sea.murk = std::clamp(number, 0.05f, 20.0f);
         else if (name == "whitecaps")
-            m_caps = std::max(number, 0.0f);
+            m_sea.caps = std::max(number, 0.0f);
         else if (name == "foam")
-            m_foam = std::max(number, 0.0f);
+            m_sea.foam = std::max(number, 0.0f);
         else
             return false;
         return true;
     }
 
     void setSea(int preset) {
-        m_fetch = water::SeaState{}.fetch;
-        m_sea = preset;
+        m_sea.fetch = water::SeaState{}.fetch;
+        m_sea.preset = preset;
         const SeaPreset& p = kSeas[std::size_t(preset)];
-        m_wind = p.wind;
-        m_swell = p.swell;
-        m_swellPeriod = p.swellPeriod;
+        m_sea.wind = p.wind;
+        m_sea.swell = p.swell;
+        m_sea.swellPeriod = p.swellPeriod;
         applySea();
+    }
+
+    void selectWeather(int preset) {
+        setSky(preset);
+        // Keep the sandbox's independent sky and sea controls. In play, both storms use
+        // Storm Cruise waves. Switching between them must not reset the running spectrum.
+        if (!m_strategy && !m_helm) return;
+        if (stormSky() && !m_beforeStorm) {
+            m_beforeStorm = m_sea;
+            m_sea = kStormCruiseSea;
+            applySea();
+        } else if (!stormSky() && m_beforeStorm) {
+            m_sea = *m_beforeStorm;
+            m_beforeStorm.reset();
+            applySea();
+        }
     }
 
     // The weather over the sea. The wind stays the sea's (applySea); the weather is then as if it had always been
     // this one, so the island is wet or white at once.
     void setSky(int preset) {
         m_sky = preset;
-        m_scene->setParticlesVisible(m_mist, tempest());
+        m_scene->setParticlesVisible(m_mist, stormSky());
         m_sample = 0;
         m_probeBudget = 0;
         m_scene->restartParticles(m_mist);
@@ -5680,19 +6515,19 @@ private:
     }
 
     float coastalGrade() const {
-        if (m_night || tempest() || m_sky == skyIndex("mist")) return 0.f;
-        const auto id = kLooks[std::size_t(m_look)].id;
+        if (m_night || stormSky() || m_sky == skyIndex("mist")) return 0.f;
+        const auto id = kLooks[std::size_t(m_sea.look)].id;
         if (id != "reef" && id != "strait" && !coastalView() && !m_cruiser) return 0.f;
         return m_grade * glm::smoothstep(3.f, 19.f, m_elevation);
     }
 
     void applyWaterColour(water::WaterDesc& desc) const {
-        const auto& look = kLooks[std::size_t(m_look)];
+        const auto& look = kLooks[std::size_t(m_sea.look)];
         // Keep the colour of the volume consistent with the hull bounce.
         // Leave the dedicated clear, silty and underwater looks alone.
         const float amount = coastalGrade() * (look.id == "reef" ? 0.85f : (look.id == "strait" ? 0.69f : 0.f));
-        desc.look.absorption = glm::mix(look.absorption, glm::vec3(0.245f, 0.093f, 0.104f), amount) * m_murk;
-        desc.look.scattering = glm::mix(look.scattering, glm::vec3(0.025f, 0.055f, 0.043f), amount) * m_murk;
+        desc.look.absorption = glm::mix(look.absorption, glm::vec3(0.245f, 0.093f, 0.104f), amount) * m_sea.murk;
+        desc.look.scattering = glm::mix(look.scattering, glm::vec3(0.025f, 0.055f, 0.043f), amount) * m_sea.murk;
     }
 
     // A cut in time or a new wave spectrum is not a water velocity.
@@ -5714,6 +6549,7 @@ private:
             flow.affectsBodies = !m_strategy && m_current.boat;
             m_bodyCurrent = flow.bodyVelocity();
             m_washCurrent = flow.particleVelocity();
+            m_foamCurrent = flow.wakeVelocity();
         }
     }
 
@@ -5724,18 +6560,18 @@ private:
 
     void applySea() {
         water::WaterDesc desc;
-        desc.sea.windSpeed = m_wind;
-        desc.sea.windDirection = blowingFrom(m_windFrom);
-        desc.sea.swellHeight = m_swell;
-        desc.sea.swellPeriod = m_swellPeriod;
-        desc.sea.swellDirection = blowingFrom(m_swellFrom);
-        desc.sea.choppiness = m_choppiness;
-        desc.sea.alignment = m_alignment;
+        desc.sea.windSpeed = m_sea.wind;
+        desc.sea.windDirection = blowingFrom(m_sea.windFrom);
+        desc.sea.swellHeight = m_sea.swell;
+        desc.sea.swellPeriod = m_sea.swellPeriod;
+        desc.sea.swellDirection = blowingFrom(m_sea.swellFrom);
+        desc.sea.choppiness = m_sea.choppiness;
+        desc.sea.alignment = m_sea.alignment;
         desc.sea.seed = 3;
-        desc.sea.fetch = m_fetch;
+        desc.sea.fetch = m_sea.fetch;
         applyWaterColour(desc);
-        desc.look.foam = m_foam;
-        desc.look.whitecaps = m_caps;
+        desc.look.foam = m_sea.foam;
+        desc.look.whitecaps = m_sea.caps;
         configureCurrent(desc);
         const bool waves = !m_made || !(desc.sea == m_desc.sea);
         m_desc = desc;
@@ -5769,7 +6605,7 @@ private:
         e.fogFalloff = 0.0015f;
         e.fogMaxAmount = 0.75f;
         e.fogSunScatter = 0.5f;
-        if (kLooks[std::size_t(m_look)].id == "strait" && !night) {
+        if (kLooks[std::size_t(m_sea.look)].id == "strait" && !night) {
             e.skyHorizon = {0.45f, 0.68f, 0.95f};
             e.skyZenith = {0.041f, 0.165f, 0.334f};
             e.atmosphere = 0.085f;
@@ -5779,7 +6615,7 @@ private:
             e.whiteBalance = {1.03f, 0.97f};
             e.exposure = 0.86f;
         }
-        if (coastalView() && night && !tempest()) {
+        if (coastalView() && night && !stormSky()) {
             e.skyHorizon = {0.037f, 0.071f, 0.137f};
             e.skyZenith = {0.006f, 0.016f, 0.049f};
             e.fogColor = {0.055f, 0.085f, 0.141f};
@@ -5843,7 +6679,15 @@ private:
                 e.exposure = 0.88f;
             }
         }
-        if (tempest() && night) {
+        if (stormSky() && !night) {
+            // A break in the overcast still casts shadows, with a cooler, weaker key light.
+            day.sunColor *= glm::vec3(.46f, .52f, .61f);
+            e.skyZenith *= glm::vec3(.46f, .52f, .60f);
+            e.skyHorizon *= .72f;
+            e.fogColor = e.skyHorizon;
+            e.atmosphere *= .35f;
+        }
+        if (stormSky() && night) {
             day.sunColor = {0.56f, 0.76f, 1.04f};
             e.atmosphere = 0.0f;
             e.skyZenith = {0.009f, 0.014f, 0.024f};
@@ -5884,14 +6728,14 @@ private:
                       }) {
             sky.moonDisc = m_night;
             const float dusk = m_minute >= 0 ? glm::smoothstep(3.f, 9.f, -m_elevation) : 0.f;
-            sky.starIntensity = (tempest() ? 0.14f : 1.f) * (m_night ? 1.f : dusk);
+            sky.starIntensity = (stormSky() ? 0.14f : 1.f) * (m_night ? 1.f : dusk);
         }
     }
 
     void applySun() {
         const auto towardSun = skyDirection(m_night ? std::max(m_elevation, 8.f) : m_elevation, m_azimuth);
 #if CRUISER_SIM_LOD
-        m_shadowRay = tempest() ? glm::vec3(0.f) : -towardSun / std::max(towardSun.y, 0.01f);
+        m_shadowRay = -towardSun / std::max(towardSun.y, 0.01f);
 #endif
         auto day = palette(m_night, towardSun);
         auto& e = day.environment;
@@ -5933,12 +6777,29 @@ private:
             e.fogColor = glm::mix(e.fogColor, e.skyHorizon * 0.8f, 0.75f * rose);
             e.atmosphere *= 1.f - 0.85f * rose;
         }
+        // Quench samples the horizon along the view azimuth for atmospheric
+        // haze. Seen from above, that projects the low sun into a bright
+        // spoke at the nadir. Fade the horizon tint as the chart looks down,
+        // keeping the underlying height fog and direct water glints.
+        if (m_strategy && !m_night) {
+            const float overhead = glm::smoothstep(glm::radians(24.f), glm::radians(62.f), camera.pitch);
+            const float lowSun = 1.f - glm::smoothstep(18.f, 36.f, m_elevation);
+            e.atmosphere *= 1.f - overhead * lowSun;
+        }
+        // The coastal haze is concentrated near the water. As the plane
+        // climbs, let clear-day sightlines extend across the archipelago.
+        if (m_strategy && m_strategy->sea.half && flying() && !m_night && !stormSky() &&
+            m_sky != skyIndex("mist") && kSkies[std::size_t(m_sky)].precipitation == 0.f) {
+            const float altitude = camera.eye().y - m_desc.level;
+            const float flight = glm::smoothstep(10.f, 68.f, altitude);
+            e.fogDensity = glm::mix(e.fogDensity, std::min(e.fogDensity, .00009f), flight);
+        }
+        if (tacticalView()) { e.fogMaxAmount = std::min(e.fogMaxAmount, .14f); }
         nightSky(e);
         m_scene->setEnvironment(e);
-        m_scene->setLight(m_sun, {.type = LightType::Directional,
-                                  .color = day.sunColor,
-                                  .direction = -towardSun,
-                                  .castsShadows = !tempest()});
+        m_scene->setLight(
+            m_sun,
+            {.type = LightType::Directional, .color = day.sunColor, .direction = -towardSun, .castsShadows = true});
     }
 
     // Fit a waterplane to five pairs of points along the actual heading. The narrowing
@@ -6057,6 +6918,9 @@ private:
 #endif
         if (!m_scene) return;
         for (const InstanceId instance : m_bed) m_scene->setWaterBed(instance, on);
+        for (auto instance : m_homeKeys.bed) m_scene->setWaterBed(instance, on);
+        for (const auto& [id, tile] : m_sectors)
+            for (auto instance : tile.bed) m_scene->setWaterBed(instance, on);
     }
 
     int timeOfDay() const {
@@ -6204,14 +7068,14 @@ private:
         const auto bounce = [&](const Floater& f, float speed) {
             const float wet =
                 light *
-                (tempest() || settings.rain != Rain::Off ? 1.f : 0.14f + 0.56f * glm::smoothstep(1.f, 9.f, speed));
+                (stormSky() || settings.rain != Rain::Off ? 1.f : 0.14f + 0.56f * glm::smoothstep(1.f, 9.f, speed));
             for (auto part : {f.instance, f.fittings[3]})
                 m_scene->setInstanceColor(part, {1, 1, 1, wet}, glm::vec4(light * tint, m_desc.level + f.height));
         };
         if (m_strategy || m_cruiser) {
             const auto& sport = vessel(Vessel::Cruiser);
             // Reserve the opaque finishes' vertex alpha for spray exposure.
-            const float wet = light * (tempest() || settings.rain != Rain::Off
+            const float wet = light * (stormSky() || settings.rain != Rain::Off
                                            ? 1.f
                                            : 0.19f + 0.57f * glm::smoothstep(1.f, 9.f, std::abs(sport.m_boatSpeed)));
             for (auto part : {m_cruiserParts.front(), m_teak})
@@ -6293,7 +7157,7 @@ private:
         const bool jumped =
             passed < -1e-5 || passed > 0.5 || m_trailTime < 0.0 || glm::distance(m_boat.position, m_trailFrom) > 3.0f;
         const bool selected = !m_strategy || m_strategy->selected == m_model;
-        if (selected) m_mistDt = tempest() && settings.water != Water::Off && passed > 0 && !jumped ? passed : 0;
+        if (selected) m_mistDt = stormSky() && settings.water != Water::Off && passed > 0 && !jumped ? passed : 0;
         if (!m_sail && (passed > 1e-5 || jumped))
             m_boatSpeed = jumped ? 0.0f : glm::dot(m_boat.position - m_trailFrom, heading) / float(passed);
         m_trailTime = sectionTime;
@@ -6312,6 +7176,11 @@ private:
             bowContact = glm::smoothstep(-0.02f, 0.56f, depth);
         }
         const glm::vec3 wakeAt(m_boat.position.x, m_desc.level, m_boat.position.y);
+        if (strategyFoam() && passed > 0) {
+            const float length = isYacht() ? 15.f : m_cruiser ? 6.f : 2.4f;
+            const float width = isYacht() ? 4.3f : m_cruiser ? 2.65f : 1.45f;
+            m_trails.emit(int(m_model), m_boat.position - length * heading, heading, width, jumped ? 0.f : m_boatSpeed);
+        }
 
         if (isYacht()) {
             m_scene->setWake(m_yachtWake, wakeAt, heading, m_boatSpeed);
@@ -6541,7 +7410,7 @@ private:
         const bool active = settings.water != Water::Off && settings.waterWakes;
         // Particles composite after the water pass. Never draw the air layer through the interface.
         if (submerged != m_lensWet || active != m_washEnabled) resetPropWash();
-        if (submerged && !m_lensWet && tempest()) m_scene->restartParticles(m_mist);
+        if (submerged && !m_lensWet && stormSky()) m_scene->restartParticles(m_mist);
         if (m_cruiser || m_strategy) {
             for (auto fan : m_fans) {
                 for (auto id : {fan.drops, fan.veil}) {
@@ -7240,9 +8109,6 @@ private:
     std::array<assets::AssetRef<TextureAsset>, 5> m_cruiserMaps;
     std::vector<assets::AssetRef<TextureAsset>> m_maps;
     std::array<assets::AssetRef<TextureAsset>, 3> m_poleMaps, m_plasterMaps, m_pavingMaps, m_rockMaps;
-    struct TreeParts {
-        InstanceId stem, leaves;
-    };
     struct TreeDetail {
         TreeParts full, reduced;
         glm::vec3 crown;
@@ -7325,11 +8191,18 @@ private:
     std::vector<TreeDetail> m_trees;
     // Use projected size with a dead band and staggered thresholds. A boat
     // rocking on the boundary should not change an entire row every frame.
-    void updateTreeDetail() {
+    void updateTreeDetail(float dt = 0) {
         auto& detail = settings.distanceDetail;
         const float scale = m_reduceTrees ? 0.90f : 1.f;
         // Toggling the bias should restore the baseline even in the hysteresis band.
         const bool passChanged = m_treePass != m_appliedTreePass;
+        if (passChanged)
+            for (const auto& plant : m_homeKeys.props)
+                for (auto parts : {plant.full, plant.reduced})
+                    for (auto id : {parts.stem, parts.leaves})
+                        if (id) m_scene->setCastsShadows(id, m_treePass != TreePass::NoCaster);
+        resetGroveStats();
+        cayWind(m_homeKeys, m_treePass == TreePass::Hidden ? 0.f : 1.f, m_freeze ? 0.f : dt);
         // Starting another cruise must not inherit the last shore's hysteresis.
         const bool resetLod = (m_helm && cameraCut) || scale != detail.lodScale;
 #if CRUISER_TREE_STREAM
@@ -7559,23 +8432,12 @@ private:
     float m_streetRun = 0;
     int m_palms = 0, m_thickets = 0, m_homes = 0;
     View m_view = View::Lagoon;
-    int m_sea = 1;
-    int m_look = 0;
+    SeaControls m_sea;
+    std::optional<SeaControls> m_beforeStorm;
     int m_sky = 0;
-    float m_wind = kSeas[1].wind;
-    float m_windFrom = 250.0f;
-    float m_swell = kSeas[1].swell;
-    float m_swellPeriod = kSeas[1].swellPeriod;
-    float m_swellFrom = 200.0f;
-    float m_choppiness = 1.0f;
-    float m_alignment = 0.25f;
     float m_grade = 0.5f;
-    float m_murk = 1.0f;
     CurrentSettings m_current;
     glm::vec3 m_bodyCurrent{0}, m_washCurrent{0};
-    float m_foam = 1.0f;
-    float m_caps = 1.0f;
-    float m_fetch = 150000.0f;
     std::vector<InstanceId> m_cruiserParts;
     InstanceId m_teak, m_scanner, m_spokes;
     std::array<InstanceId, 4> m_needles{};
@@ -7604,7 +8466,8 @@ private:
     std::array<bool, Count> m_pressedPads{};
     std::shared_ptr<CruiserMenu> m_menu;
     std::optional<strategy::Controls> m_strategy;
-    std::array<strategy::Shelf, strategy::keys.size()> m_shelves;
+    SectorMesh m_homeKeys;
+    mutable std::vector<strategy::Shelf> m_shelves;
     std::vector<glm::vec2> m_channel;
     float m_cruiseShadowDistance = 220.f;
     OrbitCamera m_lastView, m_pauseView;

@@ -1,0 +1,42 @@
+# A distant order must be navigable with only a horizon instance at the island.
+set sea calm
+wait .4
+expect nav_width == 16000
+expect nav_islands == 259
+expect nav_horizon == 252
+expect nav_detailed == 0
+expect nav_sectors == 0
+tap N
+tap Space
+click @nav_map_outer right
+expect nav_goal == 1
+expect nav_goal_x > 7000
+expect nav_goal_z > 7000
+expect nav_goal_depth > 1.22
+mark nav_goal_depth
+expect nav_sectors == 0
+click @nav_map_outer
+wait .5
+expect nav_sectors > 0
+expect nav_sectors < 16
+expect nav_horizon < 252
+expect nav_detailed > 0
+expect d_nav_goal_depth == 0
+capture outer.png
+tap Space
+wait 1
+expect nav_speed > 0
+tap F
+wait .6
+expect nav_horizon == 252
+expect nav_detailed == 0
+expect nav_sectors == 0
+expect nav_goal == 1
+tap N
+click @nav_map_outer
+wait .5
+expect nav_sectors > 0
+expect nav_depth_tiles <= 32
+expect d_nav_goal_depth == 0
+capture revisit.png
+quit

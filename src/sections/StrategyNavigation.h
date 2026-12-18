@@ -2,8 +2,11 @@
 
 #include "StrategySea.h"
 
+#include <functional>
+#include <map>
 #include <memory>
 #include <queue>
+#include <unordered_map>
 
 namespace demo::strategy {
 
@@ -19,7 +22,21 @@ struct NavigationHull {
 // Distance to water too shallow for this hull. Sample the same bed as the
 // rigid body once per scene, then reclassify it when draft or level changes.
 class Soundings {
-    static constexpr int step = 2, limit = int(extent) + 48, side = 2 * limit / step + 1;
+    static constexpr int step = 2;
+    static constexpr int limit = int(extent) + 48, side = 2 * limit / step + 1;
+    float radius = extent;
+    // Outer banks are sampled on demand. A halo covers the hull, turn and
+    // interpolation margins even at a tile edge.
+    static constexpr int tile = 256, halo = 96, stride = (tile + 2 * halo) / step + 1;
+    struct Patch {
+        std::vector<float> distances;
+        unsigned long long used;
+    };
+    mutable std::map<std::pair<int, int>, Patch> cache;
+    mutable unsigned long long use = 0;
+    // A survey callback marks only cells at or above the cutoff. The
+    // renderer can skip whole regions whose shallowest point is safe.
+    std::function<void(V, int, int, float, std::vector<float>&)> mark;
     // A fleet shares one survey. Only the clearance field varies by vessel.
     std::shared_ptr<const std::vector<float>> bottom;
     std::vector<float> field;
@@ -28,6 +45,9 @@ class Soundings {
 public:
     template<class Bed>
     void survey(Bed bed) {
+        radius = extent;
+        mark = {};
+        cache.clear();
         field.clear();
         auto survey = std::make_shared<std::vector<float>>(side * side);
         for (int z = 0; z < side; ++z)
@@ -36,11 +56,19 @@ public:
         bottom = std::move(survey);
     }
 
+    template<class Survey>
+    void extend(float halfWidth, Survey surveyPatch) {
+        radius = halfWidth;
+        mark = surveyPatch;
+        cache.clear();
+    }
+
     void update(NavigationHull hull, float level) {
         // Allow for a crest between samples on a graded beach.
         const float threshold = level - hull.draft - hull.underKeel - .25f;
         if (!field.empty() && threshold == cutoff) return;
         cutoff = threshold;
+        cache.clear();
         if (!bottom) return;
         field.resize(bottom->size());
         for (std::size_t i = 0; i < bottom->size(); ++i)
@@ -48,9 +76,8 @@ public:
         if (!field.empty()) spread(field, {side, side}, V(step), 1.f);
     }
 
-    float room(V p) const {
-        if (field.empty()) return 0;
-        const V c = (p + float(limit)) / float(step);
+private:
+    static float interpolate(const std::vector<float>& field, V c, int side) {
         if (c.x < 0 || c.y < 0 || c.x >= side - 1 || c.y >= side - 1) return 0;
         const int i = int(c.y) * side + int(c.x);
         const V f = glm::fract(c);
@@ -59,6 +86,36 @@ public:
         // Eight-way distances can overestimate Euclidean distance by 8.24%.
         // Reserve half a cell diagonal for interpolation.
         return std::max(0.f, .92f * d - 1.42f);
+    }
+
+    float outerRoom(V p) const {
+        constexpr float cap = 80.f; // stay within the surveyed halo
+        const int x = int(std::floor(p.x / tile)), z = int(std::floor(p.y / tile));
+        const V origin = V(x, z) * float(tile) - float(halo);
+        auto [it, fresh] = cache.try_emplace({x, z});
+        auto& patch = it->second;
+        patch.used = ++use;
+        if (fresh) {
+            if (cache.size() > 96) {
+                auto oldest = std::min_element(cache.begin(), cache.end(),
+                    [](const auto& a, const auto& b) { return a.second.used < b.second.used; });
+                cache.erase(oldest);
+            }
+            auto& d = patch.distances;
+            mark(origin, step, stride, cutoff, d);
+            if (!d.empty()) spread(d, {stride, stride}, V(step), 1.f);
+        }
+        if (patch.distances.empty()) return cap;
+        return std::min(cap, interpolate(patch.distances, (p - origin) / float(step), stride));
+    }
+
+public:
+    float room(V p) const {
+        if (field.empty()) return 0;
+        const float reach = std::max(std::abs(p.x), std::abs(p.y));
+        if (reach >= radius + 48.f) return 0;
+        if (radius > extent && reach > extent - 48.f) return outerRoom(p);
+        return interpolate(field, (p + float(limit)) / float(step), side);
     }
 
     // March through the distance field. In deep water a single check can
@@ -86,7 +143,7 @@ public:
     // Clip a beach order on the side facing the boat. Unreachable deep
     // destinations stay distinct from orders deliberately placed on land.
     V destination(V from, V point, NavigationHull hull) const {
-        const V goal = onChart(point);
+        const V goal = onChart(point, radius);
         // An aligned vessel can also stop in a channel too tight to turn in.
         if (room(goal) < hull.approach() && passage(from, goal, hull)) return goal;
         const float length = glm::distance(from, goal);
@@ -104,16 +161,27 @@ public:
     std::vector<V> route(V from, V goal, NavigationHull hull) const {
         if (from == goal || room(from) < hull.halfBeam) return {};
         if (passage(from, goal, hull)) return {goal};
-        constexpr int cell = 4, n = int(2 * extent) / cell + 1;
-        const auto index = [](V p) {
-            const auto c = glm::ivec2(glm::round((onChart(p) + extent) / float(cell)));
+        // Long journeys use fewer candidate turns. Every edge still crosses
+        // the 2 m soundings. Retry on the fine grid for narrow passages.
+        if (radius > extent && glm::distance(from, goal) > 800.f) {
+            auto path = search(from, goal, hull, 32);
+            if (!path.empty()) return path;
+        }
+        return search(from, goal, hull, 4);
+    }
+
+private:
+    std::vector<V> search(V from, V goal, NavigationHull hull, int cell) const {
+        const int n = int(2 * radius) / cell + 1;
+        const auto index = [&](V p) {
+            const auto c = glm::ivec2(glm::round((onChart(p, radius) + radius) / float(cell)));
             return c.y * n + c.x;
         };
         const int start = index(from), finish = index(goal);
         const auto position = [&](int i) {
             if (i == start) return from;
             if (i == finish) return goal;
-            return V(i % n, i / n) * float(cell) - extent;
+            return V(i % n, i / n) * float(cell) - radius;
         };
         struct Node {
             float cost = std::numeric_limits<float>::infinity();
@@ -124,7 +192,8 @@ public:
             int id;
             bool operator<(const Visit& rhs) const { return score > rhs.score; }
         };
-        std::vector<Node> nodes(n * n);
+        // Allocate only visited cells. A full 16 km fine grid alone costs 128 MB.
+        std::unordered_map<int, Node> nodes;
         std::priority_queue<Visit> queue;
         nodes[start].cost = 0;
         queue.push({0, 0, start});

@@ -1,4 +1,5 @@
 #include "StrategyBoat.h"
+#include "StrategyFoam.h"
 
 #include <cstdio>
 
@@ -12,6 +13,26 @@ int main() {
             ++failures;
         }
     };
+    Foam trail;
+    trail.emit(0, {3, 0}, {1, 0}, 1, 8);
+    const auto parcel = trail.tracks[0].parcels.front();
+    const auto fresh = parcel.spread(0), scattered = parcel.spread(7), old = parcel.spread(13);
+    check(fresh.offset == V(0) && glm::length(scattered.offset) > 0 && std::abs(scattered.offset.x) < 1e-5f,
+          "foam spreads across the course without a current");
+    check(scattered.width > fresh.width && old.width > scattered.width && fresh.density > scattered.density &&
+              old.density < scattered.density && parcel.spread(Foam::lifetime).density == 0,
+          "widening foam thins and dissolves before removal");
+    trail.advance(10, {0, 1});
+    trail.emit(4, {0, 2}, {1, 0}, 1, 12);
+    check(trail.tracks[0].parcels.size() == 1 && trail.tracks[0].parcels.front().at + trail.drift == V(3, 10),
+          "old boat foam drifts independently of the aircraft");
+    trail.advance(10, {1, 0});
+    check(trail.drift == V(0, 10), "pause stops drift");
+    trail.advance(16, {0, 0});
+    check(trail.tracks[0].parcels.empty() && trail.tracks[4].parcels.size() == 1, "foam expires by age");
+    trail.advance(0, {0, 0});
+    check(trail.tracks[4].parcels.empty() && trail.drift == V(0), "rewind clears foam");
+
     Autopilot pilot;
     constexpr NavigationHull bowrider{.35f, 1.f, 2.9f, 9.f};
     constexpr NavigationHull cruiser{.52f, 1.7f, 5.51f, 13.5f};
@@ -142,5 +163,43 @@ int main() {
     check(pilot.steer(boat, 0).throttle < 0 && pilot.destination(), "back away before turning");
     boat.position.x = -12;
     check(pilot.steer(boat, 0).throttle > 0 && pilot.destination(), "resume course after retreat");
+
+    const Archipelago sea(16000);
+    check(sea.islands.size() == 259 && sea.islandAt(-1, 0) < 0 && sea.islandAt(8, 0) < 0,
+          "home and out-of-bounds sectors have no generated island");
+    for (int i = int(keys.size()); i < int(sea.islands.size()); ++i) {
+        const auto cell = glm::ivec2(glm::floor(sea.islands[i].centre / 1000.f));
+        check(sea.islandAt(cell.x, cell.y) == i, "sector lookup finds its island");
+    }
+
+    // The shallow patch straddles four navigation tiles. Its depth must be
+    // reclassified on a draft change even when no scene geometry exists.
+    chart.survey([](V) { return -12.f; });
+    const V shoal(2048, 0), west(1500, 0), east(2600, 0);
+    int queries = 0;
+    chart.extend(sea.radius, [&](V origin, int step, int side, float cutoff, std::vector<float>& d) {
+        ++queries;
+        if (-1.6f < cutoff) return;
+        d.assign(side * side, -200.f);
+        for (int z = 0; z < side; ++z)
+            for (int x = 0; x < side; ++x)
+                if (glm::distance(origin + V(x, z) * float(step), shoal) < 23.f)
+                    d[z * side + x] = 0.f;
+    });
+    chart.update(cruiser, 0);
+    check(queries == 0 && chart.passage(west, east, cruiser), "distant soundings are lazy");
+    const int first = queries;
+    check(first > 0 && chart.passage(west, east, cruiser) && queries == first, "reuse the chart tiles");
+    chart.update(loaded, 0);
+    check(!chart.passage(west, east, loaded), "loaded boat cannot cross a tile corner shoal");
+    const auto detour = chart.route(west, east, loaded);
+    check(detour.size() > 1 && detour.front() == east, "long route avoids a distant shoal");
+    last = west;
+    for (auto it = detour.rbegin(); it != detour.rend(); ++it) {
+        check(chart.passage(last, *it, loaded), "coarse search still checks the entire leg");
+        last = *it;
+    }
+    chart.update(loaded, .9f);
+    check(chart.passage(west, east, loaded), "tide invalidates distant clearance tiles");
     return failures != 0;
 }

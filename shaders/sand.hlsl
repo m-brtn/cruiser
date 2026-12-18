@@ -1329,6 +1329,14 @@ QuenchSurface exterior(QuenchSurfaceInput i) {
 }
 
 QuenchSurface sand(QuenchSurfaceInput i) {
+#if !QUENCH_SURFACE_HIT
+    // Strategy beach (1), distant island (2) and limestone (3).
+    const float cay = quenchMaterial.params[2].z;
+    if (cay > 0.5 && quenchMaterial.params[2].w == 1.0) {
+        cayCoverage(i, cay == 2.0);
+        if (cay > 1.5) return quenchStandardSurface(i);
+    }
+#endif
     if (quenchMaterial.params[1].y > 5.5) return exterior(i);
     if (quenchMaterial.params[1].y > 4.5) {
         // The procedural bays still count floors, while the actual wall

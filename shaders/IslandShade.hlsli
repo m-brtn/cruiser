@@ -1,3 +1,15 @@
+// Both meshes test the same pixel against the same threshold. A fixed
+// interleaved pattern avoids flicker without relying on temporal AA.
+// A negative custom.y stores detail - 1 outside the plant wind range.
+#if !QUENCH_SURFACE_HIT
+void cayCoverage(QuenchSurfaceInput i, bool horizon) {
+    if (i.custom.y < 0.0) {
+        const bool fine = ign(floor(i.pixel)) < 1.0 + i.custom.y;
+        if (fine == horizon) discard;
+    }
+}
+#endif
+
 // The town's static sky visibility at grade and 4 and 8 metres above it (Waterfront::shelter).
 // Blend out at the top and the edges. World positions follow the moving leaves through the volume.
 float2 islandUV(float2 p) {

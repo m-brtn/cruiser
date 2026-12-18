@@ -20,6 +20,8 @@ void plantSway(inout QuenchVertexIn v, InstanceData instance) {
     const float3 root = instance.custom.w > 0.5 ? float3(v.position.x, baseHeight, v.position.z) : float3(0.0, 0.0, 0.0);
     // Use the same continuous deformation on trunk, forks and leaf sprays.
     // The local frame and seed are fixed even with the wind stopped.
+    // Saltwind has baked UVs and pigment, but uses the same filtered wind.
+    const bool grove = instance.custom.w == -0.375;
     const bool palm = instance.custom.w < -0.5 && instance.custom.w > -1.9;
     const bool isBlade = v.color.a < 0.97;
     // Keep the rib coordinates for the wind while unwrapping each modelled blade.
@@ -70,15 +72,17 @@ void plantSway(inout QuenchVertexIn v, InstanceData instance) {
     if (instance.custom.w <= -2.0 && v.uv.x < -1.5)
         v.uv = mul((float3x3)instance.model,v.position).xz - float2(32,0);
     if (quenchFrame.windSpeed.x <= 0.0) return;
+    // A blending cay uses the stem speed slot for screen coverage.
+    if ((palm || grove) && instance.custom.y < 0.0) return;
     // A settled palm still needs the static growth and leaflet UVs above.
-    [branch] if (palm && instance.custom.y == 0.0 && instance.custom.z == 0.0) return;
+    [branch] if ((palm || grove) && instance.custom.y == 0.0 && instance.custom.z == 0.0) return;
     // Keep the expensive eddies near the viewer. Use the same distance at
     // the foot of the stem for the crown, branches and all their shadows.
     const float3 base = mul(instance.model, float4(root,1)).xyz;
     const float height = instance.custom.x;
     const float3 eye = base - quenchFrame.cameraPos.xyz;
-    const float farWind = instance.custom.w < -0.5 ? smoothstep(6400.0,19600.0,dot(eye,eye)) : 0.0;
-    if (!palm && instance.custom.w > -2.0) {
+    const float farWind = (grove || instance.custom.w < -0.5) ? smoothstep(6400.0,19600.0,dot(eye,eye)) : 0.0;
+    if (!grove && !palm && instance.custom.w > -2.0) {
         quenchWindSwayAbout(v.position, v.normal, instance, root, height, instance.custom.y, instance.custom.z);
         return;
     }
@@ -94,7 +98,7 @@ void plantSway(inout QuenchVertexIn v, InstanceData instance) {
     const float t = quenchFrame.windTime.x;
     const float phaseBase = dot(base.xz,float2(0.37,0.28));
     const float gust = sin(dot(base.xz - 0.6*quenchFrame.windAir.xy,mean)*0.079);
-    const float wood = palm ? 0.0016*instance.custom.y :
+    const float wood = (palm || grove) ? 0.0016*instance.custom.y :
         0.006*speed*(1.0+0.29*gust*quenchFrame.windSpeed.z)/max(0.1,instance.custom.y);
     float3 offset = mul((float3x3)instance.model,v.position);
     float3 n = mul((float3x3)instance.normalMatrix,v.normal);
@@ -168,6 +172,18 @@ void plantSway(inout QuenchVertexIn v, InstanceData instance) {
         offset.y += height*(load*(0.028*windward+0.012*slow)+0.06*rim*roll);
         n.xz -= n.y*(rib*roll+wind*(0.32*load*slow));
         n.y += dot(n.xz,rib)*roll;
+        // Close cay palms carry 1 + their share of LOD coverage in the tint.
+        // A gust lifts the whole rib, including the bases of its leaflets.
+        // The vertical component stays visible looking straight downwind.
+        if (instance.color.a > 1.0) {
+            const float flex = (instance.color.a-1.0)*min(load,1.0);
+            const float wave = sin(6.2831853*frac(t*0.625)+phaseBase+dot(rib,float2(4.1,2.7))-2.8*r);
+            offset.y += height*flex*(0.034*wave+0.009*slow);
+            offset.xz += height*flex*(0.019*wind*slow+0.016*rib*wave);
+            const float tilt = 0.19*flex*wave;
+            n.xz -= n.y*rib*tilt;
+            n.y += dot(n.xz,rib)*tilt;
+        }
         // A ripple travels out along the frond. Pin the insertions to
         // the rib and the fan rays to their hub, even under a strong gust.
         if (pinna || spread < 0.0) {
@@ -197,6 +213,15 @@ void plantSway(inout QuenchVertexIn v, InstanceData instance) {
 #if defined(QUENCH_STAGE_FRAGMENT)
 #include "IslandShade.hlsli"
 QuenchSurface foliage(QuenchSurfaceInput i) {
+#if !QUENCH_SURFACE_HIT
+    const float cayLevel = quenchMaterial.params[3].x;
+    if (abs(cayLevel) > 0.5) {
+        cayCoverage(i, false);
+        const float fine = i.color.a - 1.0;
+        if (fine > 0.0 && fine < 1.0 && (ign(floor(i.pixel)) < fine) != (cayLevel < 0.0)) discard;
+        i.color.a = 1.0;
+    }
+#endif
     const bool trunk = quenchMaterial.params[0].z > 1.5;
     if (trunk) i.uv.y *= 0.65;
     QuenchSurface s = quenchStandardSurface(i);

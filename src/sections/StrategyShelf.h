@@ -12,6 +12,7 @@ struct Shelf {
     V step;
     glm::ivec2 size{}, pad{};
     std::vector<float> height;
+    bool seated = false;
 
     float at(V p) const {
         if (height.empty()) return -100.f;
@@ -21,13 +22,14 @@ struct Shelf {
         const int i = int(cell.y) * size.x + int(cell.x);
         const V f = glm::fract(cell);
         const int j = i + size.x;
+        if (std::max({height[i], height[i + 1], height[j], height[j + 1]}) <= -3.7f) return -100.f;
         return f.x + f.y <= 1 ? height[i] * (1 - f.x - f.y) + height[i + 1] * f.x + height[j] * f.y
                               : height[j + 1] * (f.x + f.y - 1) + height[j] * (1 - f.x) + height[i + 1] * (1 - f.y);
     }
 
     // Shape the dry bank and the submerged apron together, then seat the
     // rocks and roots on this surface before baking their shade into the sand.
-    void shape(quench::render::MeshData& land, const Cay& cay, float (*noise)(V)) {
+    void shapeDepths(const Cay& cay, float (*noise)(V)) {
         key = {cay.centre, cay.radii, cay.angle, 0};
         const glm::ivec2 cells(island::Key::nx, island::Key::nz);
         step = V(3.2f, 3.6f) * key.radii / V(cells);
@@ -45,6 +47,50 @@ struct Shelf {
                 height[(j + pad.y) * size.x + i + pad.x] = d * (d > 0 ? .135f : .16f);
             }
         grade(height, size, step, .16f);
+        seated = false;
+        // The small sand ripples affect clearance too. Apply them even if
+        // this island has never been near a camera.
+        const V tip = V(cay.ridge.back()) * key.radii;
+        const V lee = glm::normalize(tip - V(cay.ridge[cay.ridge.size() - 2]) * key.radii);
+        for (int z = 0; z < size.y; ++z)
+            for (int x = 0; x < size.x; ++x) {
+                float& h = height[z * size.x + x];
+                if (h >= -.55f || h < -4.f) continue;
+                const V local = V(glm::ivec2(x, z) - pad);
+                const V p = key.world((local / V(cells) - .5f) * V(3.2f, 3.6f));
+                const auto pattern = bars((local - .5f * V(cells)) * step - tip, lee, p, noise);
+                h += glm::smoothstep(.55f, 2.55f, -h) * (.32f * pattern.bend + .12f * pattern.streaks);
+            }
+    }
+
+    struct SandBars { float along, across, bend, streaks; };
+    SandBars bars(V d, V lee, V p, float (*noise)(V)) const {
+        const float along = glm::dot(d, lee);
+        const float bend = noise(p / 10.f) - .5f;
+        const float across = glm::dot(d, V(-lee.y, lee.x)) - 5.f * bend;
+        const float streaks = noise(V(along * .079f, across * .22f) + key.centre + bend) - .5f;
+        return {along, across, bend, streaks};
+    }
+
+    // Only physical depth queries and rendering need the deep perimeter.
+    // Shallow-water route checks can skip the surrounding channel tile.
+    template<class Floor>
+    void seat(Floor floor) {
+        if (seated) return;
+        const V cells(island::Key::nx, island::Key::nz);
+        for (int z = 0; z < size.y; ++z)
+            for (int x = 0; x < size.x; ++x) {
+                float& h = height[z * size.x + x];
+                if (h >= -3.7f) continue;
+                const V local = V(glm::ivec2(x, z) - pad);
+                const V p = key.world((local / cells - .5f) * V(3.2f, 3.6f));
+                h = std::min(h, floor(p).height - .5f);
+            }
+        seated = true;
+    }
+
+    void shape(quench::render::MeshData& land, float (*noise)(V)) const {
+        const glm::ivec2 cells(island::Key::nx, island::Key::nz);
         land.vertices.resize((cells.x + 1) * (cells.y + 1));
         for (int j = 0; j <= cells.y; ++j)
             for (int i = 0; i <= cells.x; ++i) {
@@ -60,7 +106,7 @@ struct Shelf {
 
     template<class Floor>
     void build(quench::render::MeshData& mesh, const quench::render::MeshData& land, const Cay& cay,
-               float (*noise)(V), Floor floor) {
+               float (*noise)(V), Floor floor) const {
         const glm::ivec2 cells(island::Key::nx, island::Key::nz);
         // Continue the final bend underwater in the direction of the spit.
         const V tip = V(cay.ridge.back()) * key.radii;
@@ -76,26 +122,18 @@ struct Shelf {
                 auto& v = mesh.vertices.emplace_back();
                 if (local.x >= 0 && local.y >= 0 && local.x <= cells.x && local.y <= cells.y)
                     v = land.vertices[local.y * (cells.x + 1) + local.x];
-                float& h = height[k];
+                const float h = height[k];
                 if (h < 0) {
                     const V metres = (V(local) - .5f * V(cells)) * step;
-                    const float along = glm::dot(metres - tip, lee);
-                    const float bend = noise(p / 10.f) - .5f;
-                    const float across = glm::dot(metres - tip, V(-lee.y, lee.x)) - 5.f * bend;
+                    const auto [along, across, bend, streaks] = bars(metres - tip, lee, p, noise);
                     const float tongue = glm::smoothstep(-9.f, 1.f, along) *
                                          (1.f - glm::smoothstep(1.f, 11.f, std::abs(across)));
-                    const V bars(along * .079f, across * .22f);
-                    const float streaks = noise(bars + key.centre + bend) - .5f;
                     const float shoal = 1.05f * tongue + .92f * bend + .57f * streaks;
                     const float offshore = glm::smoothstep(.55f, 2.55f, -h);
-                    h += offshore * (.32f * bend + .12f * streaks);
                     const float coral = offshore * glm::smoothstep(.03f, .38f, streaks - .55f * shoal);
                     // Match both colour and normal before the beach dips below
                     // the large channel triangles. No hard edge in clear water.
                     const auto [bottom, cover] = floor(p);
-                    // Bury the padded perimeter even where deep channels
-                    // cross a corner of this rectangular grid.
-                    if (h < -3.7f) h = std::min(h, bottom - .5f);
                     blend[k] = glm::smoothstep(.06f, 1.65f, h - bottom);
                     v.color = {.82f, .74f, .51f, 1.f - glm::mix(cover, coral * .65f, blend[k])};
                     // Below the beach UV.y shifts where vegetation takes root.

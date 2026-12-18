@@ -1,0 +1,60 @@
+# The landing beach, date grove, woodland and tidal edge share the catalog.
+set wind 7
+until grove_ready == 1 15
+set boat_x 21
+set boat_z -34
+set boat_yaw 0
+mouse 50% 50%
+wheel 50
+wait .95
+expect grove_fans > 0
+expect grove_close > 0
+expect grove_wind > 0
+wheel -50
+wait .95
+expect grove_close == 0
+wheel 8
+wait .95
+set boat_x 48
+set boat_z 108
+camera 0 42 51
+wait .6
+expect grove_dates > 0
+capture dates.png
+set boat_x -268
+set boat_z -193
+camera 0 42 51
+wait .6
+# The woodland should show the full range of broadleaf silhouettes.
+expect grove_tree_variants >= 7
+capture woodland.png
+set boat_x -143
+set boat_z 25
+set boat_yaw 180
+camera 180 33 51
+wait .6
+expect grove_mangroves >= 20
+capture tidal_edge.png
+click @nav_drive
+until nav_transition == 0 2
+camera 175 19 21
+wait .55
+expect nav_drive == 1
+expect grove_wind > 0
+expect grove_mangroves >= 20
+expect grove_mangroves <= 30
+# Check both the density and variety of the row visible from the boat.
+expect grove_trees == 5
+expect grove_tree_variants == 5
+capture lagoon.png
+# Move in towards the prop roots for the full canopy.
+set boat_x -151
+set boat_z 35
+camera 180 9 9
+wait .6
+expect grove_close > 0
+capture roots.png
+set wind 0
+wait .55
+expect grove_wind == 0
+quit

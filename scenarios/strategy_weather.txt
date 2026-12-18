@@ -1,0 +1,104 @@
+# Take all ten presets around the same island, keeping time and the player's sea state.
+until grove_ready == 1 15
+set time_of_day 8.26667
+set wind 9
+set swell 1.25
+set swell_period 12
+set sky clear
+wait .15
+expect coverage == 0
+expect rain == 0
+expect snow == 0
+set sky fair
+wait .1
+expect coverage > 0
+set sky cloudy
+wait .1
+expect coverage > .4
+set sky overcast
+wait .1
+expect coverage == 1
+expect rain == 0
+set sky rain
+until rain > 0 2
+expect rain_shafts == 0
+expect snow == 0
+set sky snow
+until snow > 0 2
+expect rain == 0
+expect rain_shafts == 0
+set sky storm
+wait .3
+expect storm_sky == 1
+expect rain > 0
+expect snow == 0
+expect next_flash >= 0
+expect wind == 19
+expect swell == 2.5
+expect swell_period == 7
+expect wind_error < .0001
+expect night == 0
+expect sun_triangles > 0
+capture storm-chart.png
+click @nav_drive
+until nav_transition == 0 2
+camera -132 3 19
+set sky tempest
+wait .4
+expect storm_sky == 1
+expect wind == 19
+expect rain > 0
+expect rain_shafts == 0
+expect time_of_day > 8.26
+expect time_of_day < 8.27
+expect sun_triangles > 0
+capture storm-drive.png
+set time_of_day 23
+wait .4
+expect night == 1
+expect sun_triangles > 0
+capture storm-night.png
+set sky mist
+wait .2
+expect storm_sky == 0
+expect marine_clouds == 1
+expect sea_mist == 1
+expect wind == 9
+expect swell == 1.25
+expect swell_period == 12
+expect wind_error < .0001
+expect next_flash == -1
+expect rain == 0
+set sky trades
+wait .2
+expect sea_mist == 0
+expect marine_clouds == 1
+expect night == 1
+set time_of_day 8.26667
+set sky rain
+camera -132 82 125
+wait .35
+expect rain > 0
+capture high-rain.png
+click @nav_strategy
+until nav_transition == 0 2
+expect rain > 0
+expect rain_shafts == 0
+
+# The plane sees the same sea on taking control and on handing back to the chart.
+until plane_ready == 1 5
+click @nav_cay
+click @nav_fly
+until nav_transition == 0 2
+expect nav_fly == 1
+set sky storm
+wait .25
+expect storm_sky == 1
+expect swell == 2.5
+capture storm-fly.png
+click @nav_strategy
+until nav_transition == 0 2
+expect swell == 2.5
+expect rain_shafts == 0
+set sky trades
+expect swell == 1.25

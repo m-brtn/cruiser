@@ -69,6 +69,7 @@ struct Context {
     // A play menu requests a change for the next update, after the click that opened it.
     std::string playSection;
     std::shared_ptr<class CruiserMenu> cruiserMenu;
+    int strategyWidth = 1200; // metres, including the outer islands in scale tests
     bool clusterLod = false, clusterStream = false, clusterPages = false;
 };
 

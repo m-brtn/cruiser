@@ -1,0 +1,114 @@
+# The wind reaches nearby groves on the resident map too.
+set wind 9
+wait .65
+expect nav_wind > 0
+mark nav_wind
+wait .4
+expect d_nav_wind > 0
+mouse 50% 50%
+wheel -50
+wait .95
+expect camera_distance == 250
+expect nav_close_palms == 0
+expect nav_wind > 0
+click 77% 27% right
+wait 7
+expect nav_foam_ship > 0
+expect nav_foam > 0
+capture zoom-wake.png
+tap Space
+mark nav_foam_ship
+wait .5
+expect d_nav_foam_ship == 0
+tap Space
+set wakes 0
+wait .1
+expect nav_foam == 0
+expect nav_foam_ship == 0
+click @nav_follow
+wait .2
+mouse 50% 50%
+wheel 50
+wait .8
+camera 12 32 24 31 4 -44
+wait .6
+expect nav_wind > 0
+capture palm-a.png
+wait .8
+capture palm-b.png
+set wind 0
+wait .2
+expect nav_wind == 0
+
+# Low sun, full zoom out and steepest chart pitch. Compare the same
+# frozen water from two bearings and check the glint at a lower pitch.
+tap Escape
+click @nav_restart
+set wind 6.5
+set wakes 1
+wait .4
+click @nav_plane
+mouse 50% 50%
+wheel -50
+wait .95
+down C
+wait .8
+up C
+tap Space
+set sun_elevation 12
+set sun_azimuth 115
+camera -115 85 250
+wait .3
+expect camera_pitch > 84
+expect camera_pitch < 86
+capture overhead.png
+set sun_azimuth 205
+wait .3
+capture across.png
+set sun_azimuth 115
+camera -115 35 250
+wait .3
+capture glint.png
+
+# Record fresh and dispersed float foam with the chart at its steepest.
+camera -115 85 250
+tap Space
+click @nav_chart right
+wait 7
+expect nav_foam_air > 0
+expect nav_foam > 0
+capture floats.png
+click @nav_follow
+wait 6
+expect nav_foam_air > 0
+capture dispersed.png
+
+# Drive should see the individual leaflets even at rest. Wind and
+# camera distance control motion and geometry independently.
+tap Escape
+click @nav_restart
+set wind 6.5
+wait .5
+set boat_x 17
+set boat_z -18
+set boat_yaw 0
+wait .4
+click @nav_drive
+until nav_transition == 0 2
+camera 0 3 15
+wait .6
+expect nav_drive == 1
+expect nav_close_palms > 0
+expect nav_wind > 0
+capture drive-palms-a.png
+wait .8
+capture drive-palms-b.png
+set wind 0
+wait .6
+expect nav_wind == 0
+expect nav_close_palms > 0
+capture drive-palms-calm.png
+set wind 9
+wait .6
+expect nav_wind > 0
+quit

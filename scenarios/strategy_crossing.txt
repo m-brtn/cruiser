@@ -1,0 +1,40 @@
+# Cross the eastern home boundary first in Drive, then in the cockpit.
+
+set sea calm
+wait .6
+set boat_x 960
+set boat_z 0
+set boat_yaw -90
+wait .3
+click @nav_drive
+until nav_transition == 0 2
+expect nav_drive == 1
+expect nav_sectors > 0
+down W
+until nav_x > 1020 15
+up W
+expect nav_depth > 2
+capture drive.png
+tap M
+until nav_transition == 0 2
+expect nav_drive == 0
+click @nav_plane
+click @nav_fly
+until nav_transition == 0 2
+tap Space
+until plane_afloat == 0 22
+until plane_altitude > 8 8
+expect nav_foam_air > 0
+tap V
+wait .3
+expect plane_cockpit == 1
+capture departure.png
+wait 25
+expect plane_grounded == 0
+expect plane_cockpit == 1
+expect nav_sectors > 0
+expect nav_sectors < 24
+expect nav_air_x > 1000
+expect nav_depth_tiles <= 32
+capture flight.png
+quit

@@ -1,0 +1,48 @@
+# Look across the chart from Fly. Verify that Quench selects real cluster
+# proxies in multiple directions, including after a camera cut to cockpit.
+set sea calm
+until plane_ready == 1 4
+wait .3
+expect nav_horizon == 252
+set cluster_audit on
+click @nav_plane
+click @nav_fly
+until nav_transition == 0 2
+camera -90 10 1190
+wait .55
+expect far_blur == 0
+expect lod_draws > 0
+expect lod_proxies > 0
+expect lod_saved > 0
+expect nav_horizon > 220
+# First approach is inside the transition band. Reverse on the same line.
+expect nav_blending > 0
+expect nav_nearest_detail > 0
+expect nav_nearest_detail < 1
+mark nav_nearest_detail
+capture east.png
+camera -90 10 1510
+wait .55
+expect d_nav_nearest_detail > 0
+capture approach.png
+camera -90 10 1190
+wait .55
+expect d_nav_nearest_detail == 0
+camera 65 11 1580
+wait .55
+expect lod_proxies > 0
+expect nav_horizon > 220
+expect nav_detailed > 0
+expect nav_blending > 0
+capture west.png
+tap V
+wait .45
+expect plane_cockpit == 1
+expect lod_proxies > 0
+capture cockpit.png
+tap M
+until nav_transition == 0 2
+wait .3
+expect nav_horizon == 252
+expect nav_detailed == 0
+quit

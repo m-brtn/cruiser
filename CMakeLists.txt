@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.28)
 if(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0 CACHE STRING "Minimum macOS version" FORCE)
 endif()
-project(Cruiser VERSION 0.25.0 LANGUAGES C CXX)
+project(Cruiser VERSION 0.26.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 7876994e7b2f48e9b9fefd5b0addac9501a47649)
+    GIT_TAG 710f02ad8a97dd713a27c77eb8d640b1c6b103ea)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -34,9 +34,13 @@ quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src
                   materials/plaster_mr.jpg materials/plaster_normal.jpg materials/limestone_mr.jpg materials/limestone_normal.jpg
                   materials/wood_mr.jpg materials/wood_normal.jpg materials/bark_mr.jpg materials/bark_normal.jpg materials/pinna_normal.jpg
                   materials/foliage_normal.jpg
-    MODELS saltmarsh/Saltmarsh.glb aircraft/Cay172Flight.glb
+    MODELS saltmarsh/Saltmarsh.glb aircraft/Cay172Flight.glb vegetation/groves.glb
+           vegetation/coastal-shrub-1-lod0.glb vegetation/coastal-shrub-1-lod3.glb
+           vegetation/coastal-shrub-2-lod0.glb vegetation/coastal-shrub-2-lod3.glb
+           vegetation/coastal-shrub-3-lod0.glb vegetation/coastal-shrub-3-lod3.glb
+           vegetation/sea-oats-1-lod0.glb vegetation/sea-oats-2-lod0.glb vegetation/sea-oats-3-lod0.glb
            vehicles/GTBody.glb vehicles/GTWheel.glb vehicles/GTCaliper.glb vehicles/GTBrake.glb vehicles/GTReverse.glb
-    FILES aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md)
+    FILES aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md vegetation/CREDITS.md)
 # The licences the About panel shows, copied into the demo's assets.
 quench_cook_assets(cruiser_licences SOURCE_DIR ${quench_SOURCE_DIR} FILES LICENSE THIRD_PARTY_LICENSES)
 
@@ -210,6 +214,30 @@ if(NOT CMAKE_CROSSCOMPILING)
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_fleet.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_fleet)
     set_tests_properties(strategy_fleet PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    add_test(NAME strategy_effects COMMAND cruiser --strategy --window 960x540 --offscreen --no-settings
+        --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_effects.txt
+        --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_effects)
+    set_tests_properties(strategy_effects PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    add_test(NAME strategy_map COMMAND cruiser --strategy --window 960x540 --offscreen --no-settings
+        --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_map.txt
+        --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_map)
+    set_tests_properties(strategy_map PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    add_test(NAME strategy_groves COMMAND cruiser --strategy-km 16 --window 960x540 --offscreen --no-settings
+        --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_groves.txt
+        --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_groves)
+    set_tests_properties(strategy_groves PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    add_test(NAME strategy_weather COMMAND cruiser --strategy-km 16 --window 960x540 --offscreen --no-settings
+        --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_weather.txt
+        --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_weather)
+    set_tests_properties(strategy_weather PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    add_test(NAME strategy_stream COMMAND cruiser --strategy-km 16 --window 960x540 --offscreen --no-settings
+        --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_stream.txt
+        --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_stream)
+    set_tests_properties(strategy_stream PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    add_test(NAME strategy_crossing COMMAND cruiser --strategy-km 16 --window 960x540 --offscreen --no-settings
+        --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_crossing.txt
+        --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_crossing)
+    set_tests_properties(strategy_crossing PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     add_test(NAME strategy_drive COMMAND cruiser --strategy --window 960x540 --offscreen --no-settings
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_drive.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_drive)
@@ -231,6 +259,10 @@ if(NOT CMAKE_CROSSCOMPILING)
     add_test(NAME cay_flight_physics COMMAND cay_flight_tests)
     file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/SceneAssets.h" house_lod_api REGEX "bool requestLod")
     if(cluster_lod_api)
+        add_test(NAME strategy_horizon COMMAND cruiser --strategy-km 16 --window 1280x720 --offscreen --no-settings
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_horizon.txt
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_horizon)
+        set_tests_properties(strategy_horizon PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
         add_test(NAME water_cluster_lod COMMAND cruiser --frame-size 960x540 --offscreen --no-settings --cluster-lod
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_cluster_lod.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_cluster_lod)

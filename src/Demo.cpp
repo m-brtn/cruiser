@@ -159,6 +159,7 @@ Result<void> DemoGame::init(App& app) {
     if (!surface) log::warning("demo", "propeller wash surface: {}", surface.error());
     m_context.emplace(
         Context{app, *m_renderer, checker, plants, sand, breaker, surface ? *surface : render::SurfaceId{}});
+    m_context->strategyWidth = m_flags.strategyWidth;
     m_context->clusterLod = m_flags.clusterLod;
     m_context->clusterStream = m_flags.clusterStream;
     m_context->clusterPages = m_flags.clusterPages;
@@ -1053,6 +1054,7 @@ namespace {
 
 constexpr const char* kHelp =
     "Cruiser options:\n"
+    "  --strategy-km 4|8|16    test a larger square archipelago in strategy mode\n"
     "  --strategy              command a cruiser from above on the open sea\n"
     "  --saltmarsh             start at the helm by the Saltmarsh house\n"
 #if CRUISER_CLUSTER_LOD
@@ -1110,7 +1112,12 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
         if (a == "--help") {
             std::fputs(kHelp, stdout);
         } else if (a == "--section" && name(i, flags.section)) {
-        } else if (a == "--strategy") {
+        } else if (a == "--strategy" || a == "--strategy-km") {
+            if (a == "--strategy-km") {
+                if (++i == args.size() || (args[i] != "4" && args[i] != "8" && args[i] != "16"))
+                    return Error{"--strategy-km expects 4, 8 or 16"};
+                flags.strategyWidth = args[i] == "4" ? 4000 : args[i] == "8" ? 8000 : 16000;
+            }
             flags.section = "strategy";
             flags.noSettings = true;
         } else if (a == "--saltmarsh" || a == "--bowrider" || a == "--yacht" || a == "--cay172" || a == "--fastback") {

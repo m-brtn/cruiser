@@ -10,6 +10,7 @@ namespace demo::strategy {
 enum class Vessel { Bowrider, Cruiser, Yacht };
 constexpr std::array vessels{Vessel::Bowrider, Vessel::Cruiser, Vessel::Yacht};
 struct Layout;
+struct MapLayout;
 
 // Strategy owns the view and the order, never the pose of the physical hull.
 class Controls {
@@ -22,6 +23,9 @@ class Controls {
     std::array<Pose, vessels.size()> poses{};
     const Pose& shown() const { return poses[int(selected)]; }
     bool following = true;
+    bool overview = false;
+    double orderMs = 0;
+    bool touchMap = false, touchOrder = false;
     float zoom = 0;
     bool manualPitch = false;
     bool manual = false;
@@ -34,6 +38,7 @@ class Controls {
     std::optional<Drag> drag;
 
 public:
+    Archipelago sea;
     bool paused = false;
     Vessel selected = Vessel::Cruiser;
     std::array<Autopilot, vessels.size()> pilots;
@@ -48,6 +53,7 @@ public:
     void restart();
     void resetView();
     bool manualControl() const { return manual; }
+    bool mapOpen() const { return overview; }
     bool driving() const { return manual && !aircraft; }
     bool flying() const { return manual && aircraft; }
     bool transitioning() const { return travel < 1.f; }
@@ -71,6 +77,8 @@ private:
     void press(const Layout& l, V p, bool orbit);
     void drawMarkers(quench::ui::Canvas& canvas, const Layout& l) const;
     void drawChart(Context& c, quench::ui::Canvas& canvas, const Layout& l) const;
+    void drawMap(Context& c, quench::ui::Canvas& canvas, const MapLayout& map) const;
+    void drawViewport(Context& c, quench::ui::Canvas& canvas, quench::ui::Rect r, float u) const;
 };
 
 } // namespace demo::strategy

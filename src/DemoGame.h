@@ -77,6 +77,7 @@ struct DemoFlags {
     std::string section;
     std::optional<float> tour; // --tour [SECONDS]: seconds per section
     std::string cruise;
+    int strategyWidth = 1200; // metres, including the outer islands in scale tests
     bool helm = false; // --helm: start at the controls of the cruiser
     bool rayShadows = false;
     bool clusterLod = false, clusterStream = false, clusterPages = false;

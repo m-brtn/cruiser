@@ -6,12 +6,14 @@
 #include <array>
 #include <cmath>
 #include <limits>
+#include <random>
+#include <span>
 #include <vector>
 
 namespace demo::strategy {
 using V = glm::vec2; // east, south in metres
 constexpr float extent = 600.f;
-inline V onChart(V p) { return glm::clamp(p, V(-extent), V(extent)); }
+inline V onChart(V p, float radius = extent) { return glm::clamp(p, V(-radius), V(radius)); }
 
 // Extend the high ground outwards with a maximum drop per metre, along
 // both axes and diagonals.
@@ -49,6 +51,7 @@ struct Cay {
     float angle;
     std::array<glm::vec3, 6> ridge;
     bool limestone = false;
+    unsigned profile = 0; // source ridge for instanced outer islands
 
     float exclusion() const { return radii.x * 1.48f + 8.f; }
 
@@ -119,11 +122,49 @@ inline constexpr std::array reefs{
     Reef{{-202, 381}, {27, 288}, 44, 38}, Reef{{97, 246}, {253, 114}, -28, 27}
 };
 
+// The home waters stay identical across runs. Extra square kilometres get
+// repeatable cays with different sizes, headings and shoreline profiles.
+struct Archipelago {
+    float radius = extent;
+    std::vector<Cay> islands{keys.begin(), keys.end()};
+
+    // A one-kilometre cell beyond the four home cells holds one island.
+    // Keep an index for local terrain queries and leave the outer ocean empty.
+    int half = 0;
+    std::vector<int> cells;
+    int islandAt(int x, int z) const {
+        if (x < -half || z < -half || x >= half || z >= half) return -1;
+        return cells[(z + half) * 2 * half + x + half];
+    }
+
+    explicit Archipelago(int width = int(2 * extent)) : radius(.5f * width) {
+        const int n = half = width / 2000;
+        cells.resize(4 * n * n, -1);
+        for (int z = -n; z < n; ++z) {
+            for (int x = -n; x < n; ++x) {
+                if ((x == -1 || x == 0) && (z == -1 || z == 0)) continue;
+                std::mt19937 rng(9471u + 7919u * unsigned(x) + 104729u * unsigned(z));
+                const auto random = [&] { return float(rng() >> 8) / 16777216.f; };
+                const unsigned profile = rng() % keys.size();
+                Cay island = keys[profile];
+                island.profile = profile;
+                const float east = .21f + .58f * random();
+                const float south = .21f + .58f * random();
+                island.centre = V(x + east, z + south) * 1000.f;
+                island.angle = random() * 6.2831853f;
+                island.radii *= 1.f + .7f * random();
+                cells[(z + n) * 2 * n + x + n] = int(islands.size());
+                islands.push_back(island);
+            }
+        }
+    }
+};
+
 // The floatplane needs a clear takeoff run past the whole island canopy.
-inline bool clearRunway(V a, V b, float margin = 0.f) {
+inline bool clearRunway(V a, V b, float margin = 0.f, std::span<const Cay> islands = keys) {
     const V d = b - a;
     const float length2 = std::max(.0001f, glm::dot(d, d));
-    for (const auto& key : keys) {
+    for (const auto& key : islands) {
         const float t = glm::clamp(glm::dot(key.centre - a, d) / length2, 0.f, 1.f);
         const V offset = a + t * d - key.centre;
         const float r = key.exclusion() + margin;
@@ -132,9 +173,9 @@ inline bool clearRunway(V a, V b, float margin = 0.f) {
     return true;
 }
 
-inline V refloatPlane(V position) {
-    const V p = onChart(position);
-    for (const auto& key : keys) {
+inline V refloatPlane(V position, const Archipelago& sea) {
+    const V p = onChart(position, sea.radius);
+    for (const auto& key : sea.islands) {
         const float r = key.exclusion() + 5.f;
         if (glm::distance(p, key.centre) >= r) continue;
         const V offset = p - key.centre;

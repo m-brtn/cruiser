@@ -1,6 +1,6 @@
 # Cruiser
 
-A coastal boating game built on [Quench](https://github.com/m-brtn/Quench). The island town,
+A coastal boating game built on [Quench 0.28.0](https://github.com/m-brtn/Quench/releases/tag/v0.28.0). The island town,
 its vegetation, the offshore fleet, the boats and the game's shader sources live here.
 
 ## Open Sea strategy
@@ -18,8 +18,8 @@ same throttle, steering, buoyancy and drag as Free cruise. The wheel needs forwa
 motion to turn the hull. The pilot can reverse to a nearby point astern or back up for room
 to approach a close target off the beam. Allow room for the turn and for braking.
 
-Seven small islands and eight submerged reefs appear on the mini-map. All three boats can cross
-the turquoise reefs. The pale sand around each island rises to a beach where you can run
+The mini-map shows seven small islands. All three boats can cross the eight submerged
+reefs visible through the water. The pale sand around each island rises to a beach where you can run
 aground in **Drive**. The autopilot checks depth across the hull's path, slows near
 shoals and looks for a detour when a crossing is too shallow. Click on an island to stop
 in open water on the approach side. If no safe route exists the pilot brakes.
@@ -64,6 +64,16 @@ Press **Esc** for **Graphics**, **Time of day** and **Weather**. Both modes use 
 preferences. Each scene keeps its own time and weather. **H** shows the advanced panels for wind,
 swell, water colour and sun direction. Press **H** again to return to the chart controls.
 
+**Thunderstorm** and **Moonlit storm** use the Storm cruise sea in Strategy, Drive, Fly
+and Free cruise. Both set a 19 m/s wind and 2.5 m swell with a 7 s period. Changing
+weather keeps the clock and current. Leaving either storm restores the previous sea
+settings. For moonlight choose a night hour and enable **Graphics → Clouds → Volumetric**
+to see the illuminated storm clouds.
+
+The tactical camera sees through the cloud layer and distant curtains of rain or snow.
+Drive and Fly restore the full cloud view. Rain, snow, wet surfaces and lightning
+still follow the selected weather in each view.
+
 With Quench's `WaterCurrent` API, **Esc → Current** sets speed (0–3 m/s), direction of flow
 (0° north, 90° east) and turbulence independently of the wind. The default is 0.5 m/s north
 with 25% turbulence. **Wake foam & waves** carries the existing wake and **Propeller wash**
@@ -81,7 +91,7 @@ Run `ctest --preset release -R water_current --output-on-failure` to check both 
 | Left-click on water | Leave the current order unchanged |
 | X or Stop | Cancel the selected boat’s order and brake |
 | WASD, arrows, left drag or finger drag | Pan and release follow mode |
-| Wheel, + / -, pinch or zoom buttons | Zoom between 24 and 520 m from the camera target |
+| Wheel, + / -, pinch or zoom buttons | Zoom between 24 and 250 m from the camera target |
 | Middle drag or Alt (Option) + left drag | Rotate horizontally and tilt vertically |
 | Q / E | Rotate the view |
 | Z / C | Lower the camera angle / look more directly down |
@@ -89,24 +99,108 @@ Run `ctest --preset release -R water_current --output-on-failure` to check both 
 | F or click the unit card | Follow the selection |
 | Click Following | Release the camera |
 | Left / right click on the mini-map | Move the camera / send the selected unit |
+| Map or N | Open the world map. Return with N, Esc or Back to strategy |
 | Space | Pause movement while keeping navigation and orders available |
 | Esc or P | Open or close the pause menu |
 
 Manual tilt holds through zoom changes until R resets the view. The mini-map stays north-up. The scale above it measures distances at the centre of the main view.
 
-To refresh the groves after changing the palm profiles, bake from this
-checkout so the imported fans match the procedural trees. Use a configured
-Release build and Python with NumPy and Pillow. The working pack stays
-under `build/` and leaves the sibling catalog unchanged.
+Strategy, Drive, Fly and Free cruise share 16 Saltwind Vegetation models.
+Three fan palms and two date palms mix with the existing coconuts. Seven
+broadleaf trees grow on higher ground and four mangroves grow along low
+banks. In Strategy the home islands have distinct plant groups. Other
+islands keep their mix when a sector reloads. In Free cruise the new
+trees join the offshore stands and leave street planting unchanged.
+
+Each stand of mangroves and each island's upland grove use all available
+variants of a family before repeating one. Further plantings favour the
+model whose closest copy is farthest away. In Strategy, trees on low
+ground and younger neighbours sit below the dominant crowns.
+
+Mangroves follow the waterline in both directions from a sheltered site.
+The stand fills out on wet sand, tapering towards the ends and shallows.
+Each patch has at most 30 trees. Roots follow the rendered shelf from
+26 cm below sea level to 42 cm above it. Crowded stretches can support
+smaller groups, with a minimum of seven trees.
+
+The catalog trees blend from LOD 1 to LOD 3 by 36–96 m depending on height.
+Both levels share a ground pivot and wind response. The strategy wind
+fades between 140 and 360 m. Free cruise follows the distance settings.
+The game builds from the checked-in GLB without the catalog.
+Saltwind owns reusable models and their LODs. See [model sourcing](AGENTS.md).
+Update the catalog first. Import the published meshes and verify the resulting
+GLB and credits byte for byte from the Cruiser checkout.
 
 ```sh
-library=../saltmarsh/Library
-python3 -B "$library/grow.py" . build/groves/raw
-python3 -B "$library/vegetation.py" . build/groves/raw build/groves/pack
-python3 -B tools/assets/import_groves.py "$library" build/groves/pack
+python3 -B tools/assets/import_groves.py ../saltmarsh/Library
+python3 -B tools/assets/import_groves.py ../saltmarsh/Library --check
 ```
 
+The check uses the sibling checkout only during asset updates. Existing
+procedural scenery still uses local meshes, including some trees in Free
+cruise. Use the catalog for new models and replacements.
+
+The low vegetation uses Saltwind's Coastal Shrub and Sea Oats models from
+[`assets_src/vegetation`](assets_src/vegetation/). The three variants of
+each come from the Vegetation catalog. Shrubs blend from LOD 0 to LOD 3
+between 24 and 42 m as the grass fades. The last shrubs fade by 125 m.
+
+The hulls, floats and skimming wingtips leave a foam
+trail for up to 16 seconds. The foam spreads across the course, breaks into
+patches and thins even in still water. This layer follows the wake current beyond
+the wave solver’s 128 m square. It fades at grazing angles and between 420
+and 600 m from the camera. Pausing stops its clock. Disabling wakes clears it.
+Run the `strategy_effects` check for close and distant captures.
+
+The **World map** shows the entire 1.2 × 1.2 km play area. Each labelled square
+is 200 m across. The outline shows the current camera view. Choose a fleet row
+to follow that unit and see its destination. Left-click or tap the map to move
+the camera there and close the map. Right-click to issue an order while keeping
+the map open. On touchscreens choose **Set course** before tapping a destination.
+Opening the map keeps the current pause state. Use **Pause** or **Space** to
+plan orders while time stands still.
+
 Run `ctest --preset release -R strategy --output-on-failure` for the navigation and scene checks.
+
+### Large chart experiments
+
+Run `./build/release/cruiser --strategy-km 16` to explore a 16 × 16 km chart.
+The other test sizes are 4 and 8 km. They have 19, 67 and 259 islands at
+4, 8 and 16 km respectively. Plain `--strategy` retains the 1.2 km chart.
+Use **N** to issue a long-distance order or jump to an island, then **F**
+to follow the selected unit again.
+
+The central 2 × 2 km of terrain stays loaded on the test maps. Outside it,
+the game builds kilometre-square sectors near the camera. The loading radius
+is 650 m overhead and 1,450 m in Drive, Fly and low-angle views. The nearest
+350 m loads immediately on a jump. The remaining buffer fills one sector per
+frame. Sectors unload 240 m beyond the loading radius. The fleet keeps moving
+and querying depths independently of which sectors have been drawn. The world
+map uses the island descriptions directly.
+
+Outside the detailed sectors, seven shared meshes show the island profiles
+and palm silhouettes out to the edge of the chart. Quench Cluster LOD selects
+geometry at a 1.5 pixel error budget. On approach in Fly and Drive, the
+shore and individual plants gradually replace the silhouette between 1,400
+and 850 m of horizontal distance from the island centre. Both versions use
+complementary screen coverage, so reversing course retraces the transition.
+Distant meshes have no collision or wave interaction. Fly keeps the view sharp and thins the
+coastal haze with altitude in clear daylight. Fog, rain and night still limit
+visibility.
+
+Run `strategy_stream`, `strategy_crossing` and `strategy_horizon` with CTest
+to check a remote order, revisiting an island, crossing the home boundary
+by boat and plane, and cluster selection in Fly and cockpit views.
+For timing on macOS, repeat this command with each size or with `--strategy`.
+
+```sh
+./build/release/cruiser --strategy-km 16 --window 1440x810 --offscreen --no-settings \
+  --script "$PWD/scenarios/strategy_scale.txt" --user-dir "$PWD/build/scale16"
+```
+
+The log separates the two stationary views from the camera jump.
+`nav_order_ms` measures synchronous planning time. `nav_sectors` excludes
+the home group. `nav_depth_tiles` counts cached channel grids.
 
 ## Play on macOS
 
@@ -518,7 +612,7 @@ island and stop in safe water when ordered onto land.
 
 ### Boat navigation
 
-The three pilots share a survey of the physics bed sampled every 2 m when
+The three pilots share a survey of the central physics bed sampled every 2 m when
 the scene loads. Each builds its own clearance map using
 mean water level and static draft from the buoyancy box, calculated as mass
 divided by seawater density and waterplane area. The Bowrider draws about
@@ -530,6 +624,10 @@ against the survey grid. Decorative mesh details alone do not affect routing.
 [StrategyNavigation.h](src/sections/StrategyNavigation.h) checks straight
 passages against beam and hull overhang. For detours it searches a 4 m grid
 with A*, reserving room for the hull to swing and preferring wider turns.
+On the large charts, each pilot caches up to 96 outer clearance tiles
+of 256 m with a 96 m overlap on each side. In water known to be deep enough
+only the island shelves need sampling. Routes over 800 m try a 32 m grid
+first and fall back to 4 m. Both check every leg against the 2 m survey.
 Changing hull dimensions, mass or mean water level replots the active order.
 Individual waves still act on the body without moving the planned route.
 The route planner checks the bed only. Allow room for other vessels.
@@ -565,6 +663,6 @@ Commit and push engine work in its own checkout. To adopt a published engine rev
 directory without the override and push the game changes here. For an existing cache, clear
 the override with `-U FETCHCONTENT_SOURCE_DIR_QUENCH` at configure time.
 
-Keep game assets here. Git LFS handles Blender, GLB, FBX, EXR and PSD files through
-`.gitattributes`. The palm generator is in `tools/assets/`. The material credits are in
+Keep game exports here. Git LFS handles Blender, GLB, FBX, EXR and PSD files through
+`.gitattributes`. The material credits are in
 `assets_src/materials/CREDITS.md`.

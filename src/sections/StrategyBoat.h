@@ -45,6 +45,9 @@ public:
         hull = {};
     }
 
+    template<class Survey>
+    void extend(float halfWidth, Survey surveyPatch) { chart.extend(halfWidth, surveyPatch); }
+
     void configure(NavigationHull model, float level, V position) {
         if (model == hull && level == seaLevel) return;
         hull = model;

@@ -1,0 +1,50 @@
+# Optional Apple Metal benchmark at 1440x810, --strategy or --strategy-km 4, 8, 16.
+set sea calm
+wait .6
+mouse 50% 50%
+wheel -50
+wait .95
+expect camera_distance == 250
+expect nav_width >= 1200
+expect nav_islands >= 7
+expect nav_sectors == 0
+expect memory_mb > 0
+expect memory_cpu_mb > 0
+perf_begin overview
+wait 3
+perf_end
+expect perf_frame_p50 > 0
+expect perf_frame_p95 > 0
+capture home.png
+tap N
+click @nav_map_crossing right
+expect nav_goal == 1
+expect nav_goal_x < -455
+expect nav_legs > 1
+expect nav_order_ms >= 0
+expect nav_sectors == 0
+capture map.png
+perf_begin jump
+click @nav_map_outer
+wait .6
+perf_end
+expect nav_follow == 0
+expect nav_goal == 1
+expect nav_sectors < 16
+expect nav_depth_tiles <= 32
+expect memory_mb > 0
+capture outer.png
+perf_begin outer
+wait 3
+perf_end
+expect perf_frame_p50 > 0
+expect perf_frame_p95 > 0
+expect nav_speed > 1
+expect nav_goal == 1
+tap F
+wait .6
+expect nav_follow == 1
+expect nav_sectors == 0
+expect nav_goal == 1
+capture return.png
+quit

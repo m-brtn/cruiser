@@ -1,13 +1,37 @@
+# Approach the offshore groves in Free cruise, then restore distant trees.
 section water
 windows off
 set cruise saltmarsh
 set follow 0
 set wind 7
 until saltmarsh == 1 30
+until grove_ready == 1 15
+camera 20 24 65 283 5 -388
+wait .6
+expect grove_fans > 0
+expect grove_dates > 0
+expect grove_trees > 0
+expect grove_mangroves >= 20
+expect grove_wind > 0
+capture bank.png
+# Tall procedural fan and its smaller catalog neighbour, both in the wind.
 camera 178 15 9 271 15.3 -388
 wait .6
+expect grove_close > 0
+expect grove_fans > 0
 capture fan_crown.png
 camera 178 12 4.3 263.6 9.3 -387
 wait .6
+expect grove_wind > 0
 capture fan_leaf.png
+camera -40 19 34 -131 4 -449
+wait .6
+expect grove_close > 0
+capture shore.png
+set wind 0
+wait .55
+expect grove_wind == 0
+camera -40 60 290 -131 4 -449
+wait .3
+expect grove_close == 0
 quit

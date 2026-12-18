@@ -93,7 +93,7 @@ expect camera_distance == 24
 capture close.png
 wheel -50
 wait 0.85
-expect camera_distance == 520
+expect camera_distance == 250
 capture far.png
 tap Escape
 wait 0.05
@@ -120,13 +120,19 @@ tap Right
 expect d_time_of_day > 0.24
 tap Down
 expect sky == 7
+mark wind
+mark swell
 tap Right
 wait 0.1
 expect sky == 8
+expect wind == 19
+expect swell == 2.5
 expect d_clock == 0
 capture weather.png
 tap Left
 expect sky == 7
+expect d_wind == 0
+expect d_swell == 0
 click @nav_restart
 expect nav_menu == 0
 expect camera_distance == 72
