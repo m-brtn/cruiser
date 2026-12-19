@@ -14,7 +14,7 @@ from serve import glb
 target = game/'assets_src'/'strand'
 files = {'placement.txt': (args.library/'packs/strand/placement.txt').read_bytes()}
 for key in ['strand-key', 'strand-grass', 'strand-daisies', 'strand-branch']:
-    for level in ([0, 3] if key in ['strand-grass', 'strand-daisies'] else [0]):
+    for level in range(1 if key in ("strand-key", "strand-branch") else 4):
         files[f'{key}-lod{level}.glb'] = glb(key, level)
 for name, data in files.items():
     path = target/name

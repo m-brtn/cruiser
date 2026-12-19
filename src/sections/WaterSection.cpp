@@ -1998,9 +1998,8 @@ public:
                 // Saltwind scrub uses the ordinary root-pinned plant wind.
                 // The grass has a lower silhouette than the woody scrub.
                 const bool grass = !plant.full.stem;
-                const float thinning = sway.w == 1 ? glm::smoothstep(8.f, 14.f, distance)
-                                     : grass       ? glm::smoothstep(7.f, 15.f, distance)
-                                                   : glm::smoothstep(24.f, 42.f, distance);
+                const float thinning = grass ? glm::smoothstep(7.f, 15.f, distance)
+                                             : glm::smoothstep(24.f, 42.f, distance);
                 const float fine = detail * (1.f - thinning);
                 const float cover = detail * (1.f - (grass ? glm::smoothstep(42.f, 75.f, distance)
                                                            : glm::smoothstep(85.f, 125.f, distance)));
@@ -2258,6 +2257,47 @@ public:
     };
     std::vector<Flotsam> m_flotsam;
 
+    struct StrandLevel {
+        MeshId mesh;
+        MaterialId material;
+        std::size_t map; // Index in m_groveMaps for the two cutout levels.
+    };
+    struct StrandStand {
+        glm::mat4 pose;
+        glm::vec4 sway;
+        std::array<float, 4> limits;
+        bool flowers;
+        int level = 4; // Outside the visible range.
+        InstanceId id{};
+    };
+    std::array<std::array<StrandLevel, 4>, 2> m_strandLevels{};
+    std::vector<StrandStand> m_strandStands;
+
+    void updateStrandCover() {
+        const auto eye = camera.eye();
+        for (auto& stand : m_strandStands) {
+            const float distance = glm::distance(eye, glm::vec3(stand.pose[3]));
+            if (stand.level == 4 && distance >= stand.limits.back()) continue;
+            // Stagger whole stands. A small dead band keeps wave motion from
+            // flipping the same tuft back and forth at a boundary.
+            int level = stand.level;
+            while (level < 4 && distance > stand.limits[level] * 1.05f) ++level;
+            while (level > 0 && distance < stand.limits[level - 1] * .95f) --level;
+            if (level == stand.level) continue;
+            const auto& levels = m_strandLevels[stand.flowers];
+            if (level >= 2 && level < 4 && !m_groveMaps[levels[level].map].ready()) continue;
+            // One mesh and one shadow per stand, with no overlapping LODs.
+            if (stand.id) m_scene->removeInstance(stand.id);
+            stand.id = {};
+            stand.level = level;
+            if (level < 4) {
+                const auto& part = levels[level];
+                stand.id = m_scene->addInstance({.mesh = part.mesh, .material = part.material,
+                    .transform = stand.pose, .custom = stand.sway, .castsShadows = level < 3});
+            }
+        }
+    }
+
     Result<void> buildStrand(Context& c, Scene& s) {
         const auto centre = strategy::keys[strategy::strandIndex].centre;
         const auto base = glm::vec3(centre.x, -16, centre.y);
@@ -2285,26 +2325,41 @@ public:
         }
         if (!shelf.seated) return Error{"Missing Strand Key bed"};
 
-        using Part = strategy::Groves::Part;
-        std::map<std::string, std::array<Part, 2>> cover;
+        strategy::Groves::Part driftwood{};
         for (const std::string key : {"strand-branch", "strand-grass", "strand-daisies"}) {
-            const bool reed = key != "strand-branch";
-            for (int level = 0; level <= int(reed); ++level) {
-                auto model = strategy::strandModel(key, level * 3);
+            const bool plant = key != "strand-branch";
+            for (int level = 0; level < (plant ? 4 : 1); ++level) {
+                auto model = strategy::strandModel(key, level);
                 if (!model) return Error{model.error()};
                 if (model->meshes.size() != 1) return Error{"Expected one mesh for " + key};
                 const auto& mesh = model->meshes.front();
                 const auto& mat = model->materials[mesh.material];
                 std::vector<Vertex> vertices;
+                vertices.reserve(mesh.vertices.size());
                 for (const auto& v : mesh.vertices)
                     vertices.push_back({v.position, v.normal, v.uv, v.color, v.tangent});
                 const auto& lod = mesh.lods.front();
                 auto id = s.addMesh({vertices, std::span(mesh.indices).subspan(lod.firstIndex, lod.indexCount), key});
                 if (!id) return Error{id.error()};
-                const auto finish = s.addMaterial({.surface = reed ? c.plants : SurfaceId{},
-                    .roughness = mat.roughness, .doubleSided = true,
-                    .params = {glm::vec4(0), {}, {}, glm::vec4(level ? 1 : -1, 0, 0, 0)}, .name = key});
-                cover[key][level] = {*id, finish};
+                if (!plant) {
+                    driftwood = {*id, s.addMaterial({.roughness = mat.roughness, .doubleSided = true, .name = key})};
+                    continue;
+                }
+                const bool cutout = level >= 2;
+                const auto map = m_groveMaps.size();
+                TextureId texture{};
+                if (cutout) {
+                    if (mat.baseColorTexture.empty() || mat.alphaMode != assets::AlphaMode::Mask)
+                        return Error{"Missing Saltwind cutout for " + key};
+                    m_groveMaps.push_back(m_scans->loadTexture(mat.baseColorTexture));
+                    texture = m_groveMaps.back()->texture();
+                }
+                const auto finish = s.addMaterial({
+                    .surface = c.plants, .baseColor = mat.baseColor, .roughness = mat.roughness,
+                    .alphaCutoff = cutout ? mat.alphaCutoff : 0.f, .doubleSided = true, .textures = {texture},
+                    .params = {glm::vec4(.25f, 0, 0, 0), {}, {}, glm::vec4(0, cutout ? 2.f : 1.f, 0, 0)},
+                    .name = key});
+                m_strandLevels[key == "strand-daisies"][level] = {*id, finish, map};
             }
         }
         auto file = fs::readAssetText("strand/placement.txt");
@@ -2313,6 +2368,7 @@ public:
         std::string key;
         glm::vec3 at;
         float size, yaw, dx, dz;
+        Random stagger{176203u};
         while (plan >> key) {
             if (!(plan >> at.x >> at.y >> at.z >> size >> yaw >> dx >> dz)) return Error{"Incomplete Strand Key placement"};
             at += glm::vec3(centre.x, 0, centre.y);
@@ -2324,12 +2380,15 @@ public:
             const auto place = [&](MeshId mesh, MaterialId material) {
                 return s.addInstance({.mesh = mesh, .material = material, .transform = pose, .visible = false});
             };
-            if (auto it = cover.find(key); it != cover.end()) {
-                const auto& [near, far] = it->second;
-                const auto full = place(near.mesh, near.material);
-                if (!far.mesh) m_flotsam.push_back({full, pose});
-                else m_homeKeys.props.push_back({{{}, place(far.mesh, far.material)}, {{}, full}, at,
-                                                 {.32f * size, 1.65f, .009f * size, 1}});
+            if (key == "strand-branch") {
+                m_flotsam.push_back({place(driftwood.mesh, driftwood.material), pose});
+            } else if (key == "strand-grass" || key == "strand-daisies") {
+                const bool flowers = key == "strand-daisies";
+                const float jitter = stagger.uniform(.90f, 1.10f);
+                const float reach = flowers ? stagger.uniform(85.f, 115.f) : stagger.uniform(65.f, 96.f);
+                const std::array limits{(flowers ? 9.f : 6.f) * jitter, (flowers ? 18.f : 12.f) * jitter,
+                                        (flowers ? 39.f : 29.f) * jitter, reach};
+                m_strandStands.push_back({pose, {.32f * size, 1.65f, .009f * size, 1}, limits, flowers});
             } else if (key.starts_with("coastal-shrub-")) {
                 const auto& bush = m_cayScrub.at(key.back() - '1');
                 m_homeKeys.props.push_back({{{}, place(bush.sparse, m_sparseShoots)},
@@ -2603,6 +2662,7 @@ public:
         resetGroveStats();
         m_blendingCays = m_detailedCays = 0;
         cayWind(m_homeKeys, 1.f, dt);
+        updateStrandCover();
         updateFlotsam();
         if (!m_strategy->sea.half) return;
         // The home group stays resident. Keep a wider buffer when flying
@@ -4506,6 +4566,8 @@ public:
         m_foamPool.clear();
         m_foamVisible = 0;
         m_homeKeys = {};
+        m_strandStands.clear();
+        m_strandLevels = {};
         m_flotsam.clear();
         m_surveyCamera = false;
         m_sectors.clear();
@@ -6970,6 +7032,13 @@ private:
         // long sightlines still disappear in rain. Sea mist has its own shallow layer.
         if (!tacticalView() && m_sky != skyIndex("mist")) {
             const auto& sky = kSkies[std::size_t(m_sky)];
+            // In Free Cruise the city is over a kilometre across the channel.
+            // Keep the sea-level extinction, but let the upper floors clear
+            // the spray. The thicker moonlit bank has a shorter scale height.
+            if (!m_strategy) {
+                e.fogFalloff = stormSky() ? (night ? .079f : .058f)
+                                          : glm::mix(.029f, .021f, sky.precipitation);
+            }
             const float altitude = camera.eye().y - m_desc.level;
             const float flight = glm::smoothstep(12.f, 72.f, altitude);
             const float rain = sky.precipitation * (sky.temperature <= 0.f ? .00165f : .00115f);

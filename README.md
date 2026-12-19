@@ -74,6 +74,9 @@ to see the illuminated storm clouds.
 
 The two storm presets share a 680 m cloud base. Daytime storms use a weak
 directional light, cool diffuse fill and a layer of spray near the sea.
+In Free cruise the spray thins above the channel, so the upper floors and
+lit rooms remain visible while the waterfront disappears into the haze.
+The Sea mist preset keeps its own low fog layer.
 The storm sea shortens the view through deep water while leaving shoals visible.
 The 19 m/s wind falls in [Beaufort force 8](https://www.weather.gov/media/marine/ObservingHandbook1_2010_508_compliant.pdf#page=44).
 The wave spectrum and the water used for navigation stay independent of these lighting choices.
@@ -165,8 +168,11 @@ the shoal material shows patches of gravel through the water.
 
 Strand Key uses Saltwind's Coast collection. The island bed doubles as the
 one-metre depth grid for navigation. The Blender placement list aligns each
-stand of grass and daisies with the local slope. They blend from LOD 0 to
-LOD 3 over 8–14 m and fade into the ground material over 42–75 m. Branches
+stand of grass and daisies with the local slope. Each stand switches between
+four Saltwind models, with staggered distances and 5% hysteresis. Grass
+changes near 6, 12 and 29 m, daisies near 9, 18 and 39 m. The two far
+levels use silhouettes baked from the near plants. The grass thins out
+between 65 and 96 m and the flowers between 85 and 115 m. Branches
 follow the water at both ends. Run the strategy_strand and strategy_roof
 scenarios for close and distant views of the island and night lighting.
 

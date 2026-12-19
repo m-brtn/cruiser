@@ -311,7 +311,10 @@ QuenchSurface apartment(QuenchSurface s, QuenchSurfaceInput i) {
     const float2 footprint = max(fwidth(i.uv), 0.006);
     const float2 cell = floor(i.uv);
     const float2 uv = frac(i.uv);
-    const float clear = 1.0-smoothstep(0.31, 1.12, max(footprint.x, footprint.y));
+    // At a grazing angle several bays can fit in a pixel while individual
+    // storeys still resolve. Filter the two directions independently.
+    const float2 detail = 1.0-smoothstep(0.31,1.12,footprint);
+    const float clear = min(detail.x,detail.y);
     const float wall = round(dot(i.world.xz,i.normal.xz)*3.0);
     const float seed = hash12(cell + float2(wall,style)*13.0 + i.normal.xz*35.1);
     const float bay = hash12(float2(cell.x,wall));
@@ -319,9 +322,9 @@ QuenchSurface apartment(QuenchSurface s, QuenchSurfaceInput i) {
         (style == 0.0 ? float2(0.293,0.256) : float2(0.35,0.332));
     const float2 delta = uv - float2(0.5, 0.52);
     const float2 edge = halfWidth - abs(delta);
-    const float2 pane = saturate(edge / footprint + 0.5);
-    const float area = 4.0 * halfWidth.x * halfWidth.y;
-    const float window = lerp(area,pane.x*pane.y,clear)*step(0.0,i.uv.y)*(1.0-abs(i.normal.y));
+    const float2 pane = lerp(2.0*halfWidth,saturate(edge/footprint+0.5),detail);
+    const float facade = step(0.0,i.uv.y)*(1.0-abs(i.normal.y));
+    const float window = facade*pane.x*pane.y;
     const float facing = max(0.28,dot(i.normal,i.view));
     const float2 along = abs(i.normal.zx);
     const float2 room = delta - float2(dot(i.view.xz,along),i.view.y)*0.064/facing;
@@ -330,13 +333,17 @@ QuenchSurface apartment(QuenchSurface s, QuenchSurfaceInput i) {
     const float tilt = smoothstep(0.32, 0.78, seed);
     const float shade = smoothstep(0.27,0.33,room.y+0.43*seed*seed);
     const float linen = smoothstep(0.13,0.21,abs(room.x)+0.14*bay-0.31*seed);
-    const float2 frame = saturate((edge-0.021)/footprint+0.5);
-    const float mullion = saturate((0.014-abs(delta.x))/footprint.x+0.5);
-    const float opening = window*lerp(0.88,frame.x*frame.y*(1.0-mullion),clear);
+    // A subpixel mullion only masks its own area. Multiplying the two
+    // filtered edge masks used to dim bright rooms a second time.
+    const float2 frame = lerp(2.0*(halfWidth-0.021),saturate((edge-0.021)/footprint+0.5),detail);
+    const float mullion = min(0.028/footprint.x,saturate((0.014-abs(delta.x))/footprint.x+0.5));
+    const float opening = facade*max(0.0,frame.x-lerp(0.028,mullion,detail.x))*frame.y;
     const float3 sky = float3(0.028,0.057,0.076)*(0.7+0.6*tilt);
     const float drape = sin(room.x*98.0+seed*3.0)*(1.0-smoothstep(0.012,0.049,footprint.x));
     const float3 fabric = float3(0.44,0.407,0.356)*(0.86+0.19*drape);
-    const float3 reflected = lerp(sky,fabric,max(linen,shade)*0.71);
+    // Partially closed blinds vary by bay, even when individual folds
+    // have fallen below the pixel footprint.
+    const float3 reflected = lerp(sky,fabric,max(linen,shade)*lerp(0.26,0.78,bay));
     const float ledge = 1.0-0.36*clear*smoothstep(0.64,1.0,uv.y);
     const float streak = valueNoise(float2(dot(i.world.xz,along)*2.1,i.world.y*0.33));
     const float cover = islandShade(i.world);
@@ -344,11 +351,18 @@ QuenchSurface apartment(QuenchSurface s, QuenchSurfaceInput i) {
     const float3 joinery = lerp(float3(0.39,0.374,0.337),float3(0.09,0.11,0.12),step(0.78,bay));
     s.albedo = lerp(lerp(plaster,joinery*ledge,window),reflected*(0.23+0.77*inside),opening);
     s.occlusion = lerp(0.57,0.95,smoothstep(1.46,6.1,i.world.y))*(0.46+0.54*cover);
-    s.emissive += quenchFrame.skyAmbient.rgb * opening * float3(0.023,0.043,0.059)*(1.7-facing);
+    const float skyView = (1.0-0.64*shade)*lerp(0.28,1.0,bay)*(1.7-facing);
+    s.emissive += quenchFrame.skyAmbient.rgb * opening * float3(0.07,0.14,0.23)*skyView;
     s.normal = normalize(lerp(s.normal,i.normal,opening));
     s.roughness = lerp(s.roughness,0.24,opening);
-    const float3 lamp = lerp(float3(0.73,0.35,0.123),float3(0.44,0.57,0.63),step(0.93,seed));
-    s.emissive += i.custom.x * opening * lamp * lerp(0.37,step(0.61,seed)*(0.26+2.6*tilt*seed*seed),clear) * (1.0-0.62*shade);
+    // Under a closed deck some rooms are lit even in daytime. Blend the
+    // whole room (including blind and lamp colour) to its mean at distance.
+    const float overcast = smoothstep(0.50,0.90,quenchFrame.overcast.w)*(1.0-quenchFrame.sunGlow.w);
+    const float3 lamp = lerp(float3(0.73,0.35,0.123),float3(0.44,0.57,0.63),step(0.82,frac(3.0*seed+bay)));
+    const float light = max(i.custom.x*step(0.61,seed),0.72*overcast*step(0.747,seed));
+    const float3 roomLight = light*lamp*(0.26+2.6*tilt*seed*seed)*(1.0-0.62*shade);
+    const float3 meanLight = float3(0.31,0.18,0.10)*max(i.custom.x,0.48*overcast);
+    s.emissive += opening * lerp(meanLight,roomLight,clear);
     s.opacity = 1.0;
     return s;
 }

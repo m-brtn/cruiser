@@ -35,8 +35,10 @@ quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src
                   materials/wood_mr.jpg materials/wood_normal.jpg
                   materials/foliage_normal.jpg
     MODELS strand/strand-key-lod0.glb strand/strand-branch-lod0.glb
-           strand/strand-grass-lod0.glb strand/strand-grass-lod3.glb
-           strand/strand-daisies-lod0.glb strand/strand-daisies-lod3.glb
+           strand/strand-grass-lod0.glb strand/strand-grass-lod1.glb
+           strand/strand-grass-lod2.glb strand/strand-grass-lod3.glb
+           strand/strand-daisies-lod0.glb strand/strand-daisies-lod1.glb
+           strand/strand-daisies-lod2.glb strand/strand-daisies-lod3.glb
            saltmarsh/Saltmarsh.glb aircraft/Cay172Flight.glb aircraft/Cay172Flight-lod1.glb
            aircraft/Cay172Flight-lod2.glb aircraft/Cay172Flight-lod3.glb aircraft/Cay172-Shutter.glb
            vegetation/groves.glb vegetation/garden.glb

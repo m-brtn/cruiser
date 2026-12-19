@@ -68,7 +68,24 @@ QuenchSurface foliage(QuenchSurfaceInput i) {
 #endif
     const bool trunk = quenchMaterial.params[0].z > 1.5;
     if (trunk) i.uv.y *= 0.65;
+    // Strand Key uses upward canopy normals. Undo the two-sided flip
+    // before wetness and shadow offsets are evaluated, including on cards.
+    const float strand = quenchMaterial.params[3].y;
+    if (strand > 0.5) i.normal.y = abs(i.normal.y);
     QuenchSurface s = quenchStandardSurface(i);
+    if (strand > 0.5) {
+        s.backlightTint = float3(1.38,1.19,0.82);
+        if (strand < 1.5) {
+            // Saltwind's solid leaves run edge-to-edge across U, root
+            // to tip along V. Stems and petals have constant zero UVs.
+            const float across = 2.0*i.uv.x-1.0;
+            const float footprint = fwidth(across);
+            const float detail = smoothstep(0.0,0.10,i.uv.y) * (1.0-smoothstep(0.25,1.0,footprint));
+            const float rib = 1.0-smoothstep(0.015,0.10+footprint,abs(across));
+            s.albedo *= 1.0 + detail*(0.14*rib - 0.09*across*across + 0.045*across);
+        }
+        return s;
+    }
     if (i.custom.w > 1.1) s.normal.y = abs(s.normal.y);
     if (quenchMaterial.params[0].y > 2.5 && i.uv.x < -0.5) {
         // The hibiscus of Serein Baths. Fade its radial veins at distance.
