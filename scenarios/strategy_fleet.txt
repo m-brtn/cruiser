@@ -32,11 +32,16 @@ capture yacht.png
 click @nav_boat
 expect nav_goal == 0
 expect nav_speed < 0.1
+expect bow_sheets == 0
+expect spray == 0
 click @nav_bowrider
 expect nav_goal == 1
 expect d_nav_goal_x == 0
 expect nav_foam_ship > 0
 expect nav_speed > 1
+# The unselected runabout kept its own crest and live drops.
+expect bow_sheets == 2
+expect spray > 0
 click @nav_drive
 until nav_transition == 0 2
 expect nav_drive == 1
@@ -48,6 +53,8 @@ until nav_transition == 0 2
 click @nav_yacht
 expect nav_goal == 1
 expect nav_speed > 1
+expect bow_sheets == 2
+expect spray > 0
 click @nav_drive
 until nav_transition == 0 2
 expect nav_drive == 1

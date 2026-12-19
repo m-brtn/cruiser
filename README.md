@@ -1,6 +1,6 @@
 # Cruiser
 
-A coastal boating game built on [Quench 9bf5641](https://github.com/m-brtn/Quench/commit/9bf5641bd70e8a2a20197749cc939212db041769) with direct-drive aircraft audio and height fog over water. The island town,
+A coastal boating game built on [Quench bc60024](https://github.com/m-brtn/Quench/commit/bc60024196589747c98bc92bb5972b087c107241) with shared bow spray and submerged propeller wakes. The island town,
 its vegetation, the offshore fleet, the boats and the game's shader sources live here.
 
 ## Open Sea strategy
@@ -305,6 +305,26 @@ The 40 m yacht starts offshore near the bridge. The second yacht remains at anch
 Orbit below the surface while accelerating. The 6.4 m bowrider turns its outboard and the sport
 cruiser turns both stern drives. The yacht's two propellers stay on fixed shafts while the rudders
 turn behind them. All three use a single throttle. Release it to watch the wash disperse.
+
+Watch the bow from the side when pressing **W** from rest. On the Sport Cruiser and Bowrider,
+thrust below the centre of mass lifts the bow immediately. As speed through the water increases,
+trim peaks and then decreases while the hull rides higher. The 40 m yacht stays in displacement.
+The game approximates the transition with smooth curves around a beam Froude number of 1.5
+([Marín and Benites](https://shipjournal.co/index.php/sst/article/download/70/248?inline=1)).
+Using the physics hull widths gives reference speeds of 24 km/h for the Bowrider and 31 km/h
+for the Sport Cruiser. The `water_planing` scenario checks the initial response to **W**, running
+trim and settling after throttle release in flat water.
+
+All three boats use Quench's `render::BowSpray` in Free cruise and Strategy.
+Look along either side of the hull. The breaking crest moves aft as the
+bow rises, throws short-lived drops and leaves foam on the water. In a turn
+the outside crest gains strength. In Strategy each moving boat retains its
+own spray when you select another. Switching off wakes clears the effect.
+
+With Quench's `WakePropellers` API each submerged screw also raises a crest
+in the surface wave map. The jets follow thrust and steering as the boat
+starts, turns or reverses. On the sport cruiser, look through the water
+at the rear rotors. The bubbles rise into the surface wake over 1.3 m.
 
 ### Drive the Fastback GT
 

@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 9bf5641bd70e8a2a20197749cc939212db041769)
+    GIT_TAG bc60024196589747c98bc92bb5972b087c107241)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -181,8 +181,6 @@ if(EXISTS "${quench_SOURCE_DIR}/shaders/quench/SurfaceDeform.hlsli")
 endif()
 quench_add_shaders(cruiser NAME demo_plants SOURCE shaders/plants.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_shadow_vs:vertex ${cruiser_deform})
-quench_add_shaders(cruiser NAME demo_breaker SOURCE shaders/breaker.hlsl
-    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_propwash SOURCE shaders/propwash.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_cayprop SOURCE shaders/cayprop.hlsl
@@ -326,9 +324,9 @@ if(NOT CMAKE_CROSSCOMPILING)
     if(house_lod_api)
         list(APPEND house_tests water_house_lod)
     endif()
-    foreach(view water water_outboard water_drives water_trees water_groves water_distance ${house_tests} water_simulation_lod
-                 water_render_scale water_shadow_range water_ray_toggle water_mirror_toggle water_flight water_aerobatics
-                 water_skim water_fastback water_aerial)
+    foreach(view water water_outboard water_drives water_planing water_trees water_groves water_distance
+                 ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle
+                 water_mirror_toggle water_flight water_aerobatics water_skim water_fastback water_aerial)
         add_test(NAME ${view} COMMAND cruiser --frame-size 960x540 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})

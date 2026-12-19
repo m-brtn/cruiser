@@ -38,11 +38,19 @@ expect prop_bubbles == 0
 expect prop_jet == 0
 expect prop_foam > 0
 expect spray > 0
+expect bow_sheets == 2
 capture cockpit.png
+# Dive while the bow is still throwing spray, then surface on the turn.
+camera 23 -16 8.5
+wait 0.1
+expect prop_jet > 0
+expect bow_sheets == 0
+expect spray == 0
 set rudder 0.8
 camera -18 50 8
 wait 0.8
 expect prop_foam > 0
+expect spray > 0
 capture turn.png
 set throttle 0
 wait 0.75
