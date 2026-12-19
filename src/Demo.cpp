@@ -1070,6 +1070,8 @@ constexpr const char* kHelp =
 #endif
     "  --ray-shadows           request ray-traced sun shadows on supported devices\n"
     "  --bowrider              start on the small outboard boat\n"
+    "  --spark                 drive the two-seat Spark 90 watercraft\n"
+    "  --jet, --sloop, --tiki   Jet 190, Sloop 22 or Tiki 26. G toggles sails, Q/E trim sheets, W/S motor\n"
     "  --fastback              drive the Fastback GT in town\n"
     "  --cay172                start aboard the Cay 172 floatplane\n"
     "  --yacht                 start on the 40 m motor yacht\n"
@@ -1123,7 +1125,8 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
             }
             flags.section = "strategy";
             flags.noSettings = true;
-        } else if (a == "--saltmarsh" || a == "--bowrider" || a == "--yacht" || a == "--cay172" || a == "--fastback") {
+        } else if (a == "--saltmarsh" || a == "--bowrider" || a == "--yacht" || a == "--cay172" || a == "--fastback" ||
+                   a == "--jet" || a == "--sloop" || a == "--tiki" || a == "--spark") {
             flags.helm = true;
             flags.cruise = a.substr(2);
 #if CRUISER_CLUSTER_LOD

@@ -20,3 +20,7 @@ The pinna colour texture comes from [Coconut leaf.JPG](https://commons.wikimedia
 ## Sport Cruiser
 
 Original procedural maps generated in Saltmarsh by `Detail/Boats/import.py`. The enamel, teak and vinyl albedo maps use sRGB. The 128 × 1024 enamel map follows the normalized hull height, with solid margins for end caps and coachwork. The stainless steel and vinyl maps store linear roughness in green and metalness in blue. The five PNGs match the embedded Sport Cruiser GLB images. Quench cooks mipmaps for both game modes.
+
+## Stern markings
+
+`registrations.png` is the Saltwind `registrations` atlas from `Detail/Surfaces/Registrations.png`, baked with `Library/registrations.py`. Original Saltwind artwork under the marine packs’ terms, typeset with local Arial Bold. No font files are distributed. The linear red channel masks hull paint, with white green and blue channels to preserve the standard material’s roughness and metalness.

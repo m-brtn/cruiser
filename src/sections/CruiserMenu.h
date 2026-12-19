@@ -79,8 +79,9 @@ class CruiserMenu {
                                                 "Propeller wash", "Boat drift"};
     bool draggingMouse = false;
     std::optional<std::uint64_t> draggingFinger;
-    static constexpr const char* routes[]{"Day",      "Dawn",  "Storm",   "Night",      "Saltmarsh",
-                                          "Bowrider", "Yacht", "Cay 172", "Fastback GT"};
+    static constexpr const char* routes[]{"Day",      "Dawn",    "Storm",   "Night",       "Saltmarsh",
+                                          "Bowrider", "Yacht",   "Cay 172", "Fastback GT", "Jet 190",
+                                          "Sloop 22", "Tiki 26", "Spark 90", "Pilot", "Angler"};
     int focus = 0;
     int profile() const {
         for (int i = 0; i < 3; ++i)
@@ -118,6 +119,7 @@ class CruiserMenu {
 
 public:
     static constexpr int fastback = 8;
+    static constexpr int jet = 9, sloop = 10, tiki = 11, spark = 12, pilot = 13, angler = 14;
     static constexpr int routeCount = int(std::size(routes));
     bool open = false;
     bool strategy = false;
@@ -427,7 +429,14 @@ public:
             arrow(315, y, 1, primary ? ink : mint);
         }
         if (mainPage) {
-            if (flying && app.mobile()) {
+            if (!strategy && (cruise == sloop || cruise == tiki)) {
+                label(175, l.height - 41, 12, muted,
+                      app.mobile() ? "LOW / UP   Sails    IN / OUT   Sheet" : "G   Sails    Q / E   Trim in / Ease",
+                      .5f);
+                label(175, l.height - 24, 12, muted,
+                      app.mobile() ? "Left   Steering    Right   Auxiliary" : "W / S   Auxiliary    A / D   Steer",
+                      .5f);
+            } else if (flying && app.mobile()) {
                 label(175, l.height - 58, 12, muted, "Left   Power and bank   /   Right   Pitch and rudder", .5f);
                 label(175, l.height - 41, 12, muted, "FLP   Flaps   /   V   Cockpit", .5f);
                 label(175, l.height - 24, 12, muted, "Tap Strategy to return to the chart", .5f);

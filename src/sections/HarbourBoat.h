@@ -41,6 +41,9 @@ struct HarbourBoat : private BoatBuilder {
             for (auto& v : part->vertices)
                 if (v.color.a == workCode)
                     continue;
+                else if (type != Pilot && v.color.a == 0.f)
+                    // Exterior only. Match the launch's signed side coordinates.
+                    v.uv = {v.position.z, std::copysign(8.f + v.position.y, v.position.x)};
                 else if (v.color.a == reedCode)
                     v.uv = {v.position.z + v.position.x, v.position.y};
                 else if (v.color.a > 0.75f || v.color.a == liningCode)

@@ -78,6 +78,7 @@ struct VehicleAudio {
     }
     struct Voice {
         std::shared_ptr<quench::audio::EngineSynth> motor;
+        std::uint32_t profileSeed = 0;
         quench::audio::SoundHandle handle{};
 
         void stop(quench::audio::AudioSystem& mix) {
@@ -99,7 +100,10 @@ struct VehicleAudio {
                                                  .maxDistance = 650.f,
                                                  .rolloff = .75f,
                                                  .doppler = follow ? 0.f : 1.f};
+            // The same helm slot can change engines while the old voice is live.
+            if (motor && profileSeed != profile.seed) stop(mix);
             if (!motor || !mix.alive(handle)) {
+                profileSeed = profile.seed;
                 motor = std::make_shared<quench::audio::EngineSynth>(profile);
                 motor->setInput(input);
                 handle = mix.playGenerator(

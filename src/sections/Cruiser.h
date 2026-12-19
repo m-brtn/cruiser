@@ -313,6 +313,9 @@ private:
             for (auto i = first; i < paint.vertices.size(); ++i) {
                 auto& vertex = paint.vertices[i];
                 vertex.uv = hullUV(vertex.position.z, vertex.position.y / sheer(station(frame(vertex.uv.x))));
+                // The enamel atlas is shared. Keep port/starboard in the sign
+                // until the shader has oriented the registration.
+                vertex.uv.x *= s;
             }
             guardrail(s, [&](float i) { return quarter(i, 0.8f); });
             patch(fittings, gelcoat, 10, 1, [&](float u, float v) {

@@ -10,7 +10,7 @@ set sun_azimuth 32
 camera 180 5 26 -11.8 5.7 -110
 until saltmarsh == 1 30
 until house_lod == 0 10
-expect house_triangles == 391074
+expect house_triangles == 395914
 wait 0.4
 set freeze 1
 set cluster_audit on

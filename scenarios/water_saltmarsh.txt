@@ -27,4 +27,5 @@ set cruise saltmarsh
 tap F
 wait 0.15
 expect helm == 1
-expect boat_x < -100
+expect fleet_route == 5
+expect model == 0

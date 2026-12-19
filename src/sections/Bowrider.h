@@ -35,7 +35,7 @@ struct Bowrider : private BoatBuilder {
         // Keep the finish in hull space, including when a boat rolls or steers.
         for (auto& vertex : shell.vertices) {
             const V p = vertex.position;
-            vertex.uv = {p.z + 0.39f * p.x, p.y + p.x * 0.57f};
+            if (std::abs(vertex.uv.y) < 4.f) vertex.uv = {p.z + 0.39f * p.x, p.y + p.x * 0.57f};
             // Recesses under the rub rail and the damp lower strakes.
             const float dry = glm::smoothstep(-0.09f, 0.24f, p.y);
             vertex.color *= glm::vec4(glm::mix(V(0.39f, 0.51f, 0.53f), V(1.0f), dry), 1);
@@ -96,9 +96,17 @@ private:
                                 {0, 0.115f, 2.641f, pewter}};
         for (std::size_t k = 1; k < std::size(profile); ++k) {
             const auto a = profile[k - 1], b = profile[k];
+            const auto first = shell.vertices.size();
             patch(k > std::size(profile) - 5 ? trim : shell, a.finish, 96, 1, [&](float t, float v) {
                 return glm::mix(contour(t, s, a.radius, a.height, a.run), contour(t, s, b.radius, b.height, b.run), v);
             });
+            // The ivory strake below the dark band carries the registration.
+            // Signed V preserves the side even where the two halves meet.
+            if (k == 8)
+                for (auto i = first; i < shell.vertices.size(); ++i) {
+                    auto& vertex = shell.vertices[i];
+                    vertex.uv = {vertex.position.z, s * (8.f + vertex.position.y)};
+                }
         }
         tube(hardware, steel, 0.008f, 72, [=](float t) { return contour(t, s, 1.165f, 0.632f, 3.201f); });
         for (int j = 0; j < 3; ++j) {

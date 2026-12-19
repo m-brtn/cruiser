@@ -1,15 +1,15 @@
 # Cruiser
 
-Cruiser is a coastal boating game built on [Quench 0.31.0](https://github.com/m-brtn/Quench/releases/tag/v0.31.0).
+Cruiser is a coastal boating game built on [Quench 0.32.0](https://github.com/m-brtn/Quench/releases/tag/v0.32.0).
 Take the helm, direct the fleet from the chart or fly the Cay 172 above the islands.
 
 [Drive the Cruiser in a WebGPU browser](https://m-brtn.github.io/Quench/?--helm) ·
-[Play on macOS](#play-on-macos) · [What's new in 0.29.0](docs/releases/v0.29.0.md)
+[Play on macOS](#play-on-macos) · [What's new in 0.30.0](docs/releases/v0.30.0.md)
 
 In the Quench web demo, hold **W** to accelerate and use **A/D** to turn.
 Watch the spray on the outside of the turn, then press **B** to compare the
-three boats. For [Strategy](#open-sea-strategy), Strand Key and the
-[floatplane](#fly-the-cay-172), launch the full game.
+three boats. Launch the full game for the [harbour fleet](#harbour-fleet),
+[Strategy](#open-sea-strategy), Strand Key and the [floatplane](#fly-the-cay-172).
 
 ## Open Sea strategy
 
@@ -272,9 +272,44 @@ cmake --build --preset release
 ./build/release/cruiser
 ```
 
-Drive with WASD, toggle the chase camera with C, reset with R and cycle cruises with F.
-Start beside the stilt house with `--saltmarsh` or cycle to **Saltmarsh** with **Next cruise**
-in the pause menu. The boat starts stationary, looking across the deck toward the veranda.
+### Harbour fleet
+
+Free cruise opens aboard the Sport Cruiser by the pier. Nine boats and the Cay 172
+floatplane share the bay off Saltmarsh House. Use **W/S** for ahead and astern,
+**A/D** to steer and **C** to restore the chase camera.
+
+Press **B** or tap **Fleet** to pause and choose another craft. Click or tap a row,
+or use the arrow keys and **Enter**. A check mark identifies your current craft.
+**Esc**, **B** or a tap outside the menu cancels the choice.
+
+The camera rises over the bay and settles behind the new craft. Wait for the
+camera to arrive before steering. The time of day and weather carry over.
+Leave a boat in clear water and it stays at anchor there, ready for your
+return later in the same cruise. Shallow water, a conflict with another
+mooring or a capsize sends the boat back to its home berth. A plane left
+in flight also returns to its mooring.
+
+| Choose in Fleet | What to try |
+| --- | --- |
+| Sport Cruiser, Bowrider, Motor Yacht | [Compare sterndrives, an outboard and twin shafts](#compare-the-three-boats). |
+| Pilot, Angler | Try the flybridge launch with a single shaft and rudder, then the quicker boat with three outboards. |
+| Jet 190, Spark 90 | [Steer under power](#jet-propulsion-and-sailing) and try the reverse bucket. |
+| Sloop 22, Tiki 26 | [Sail or motor](#jet-propulsion-and-sailing) a monohull and a catamaran. |
+| Cay 172 | [Take off from the bay](#fly-the-cay-172) and look back at the moorings. |
+
+After a Fleet transfer, **R** returns just your current craft to its home berth.
+Before the first transfer, **R** restarts the current preset. **F** or **Next cruise**
+in the pause menu starts the next preset with fresh moorings. Use it to change
+the starting scene or [drive the Fastback GT](#drive-the-fastback-gt).
+
+### Views and graphics
+
+Start beside the stilt house with `--saltmarsh` or cycle to **Saltmarsh** with **Next cruise**.
+The boat starts stationary, looking across the deck toward the veranda.
+Orbit the [Saltwind house](assets_src/saltmarsh/House-Credits.md) to see the
+reclining chairs and sunshade, the potting bench with seedlings and hand tools,
+and the weights on the terrace.
+
 Press Esc and choose **Graphics → Distant scenery** to compare the far shore while paused.
 This switch controls blur, tree detail and palm movement together. The game remembers it
 independently of the quality preset.
@@ -311,9 +346,10 @@ of dynamic sun shadows. Shorter ranges, mesh detail and shadow map resolution st
 
 ### Compare the three boats
 
-After **Saltmarsh**, **Next cruise** selects **Bowrider**, then **Yacht**, **Cay 172**, **Fastback GT** and **Day**.
+After **Saltmarsh**, **Next cruise** selects **Bowrider**, then **Yacht**, **Cay 172**, **Fastback GT**,
+**Jet 190**, **Sloop 22**, **Tiki 26**, **Spark 90**, **Pilot**, **Angler** and **Day**.
 Start directly with `./build/release/cruiser --yacht` or `./build/release/cruiser --bowrider`.
-The 40 m yacht starts offshore near the bridge. The second yacht remains at anchor.
+The 40 m yacht starts in the bay. A second yacht remains at anchor offshore.
 
 Orbit below the surface while accelerating. The 6.4 m bowrider turns its outboard and the sport
 cruiser turns both stern drives. The yacht's two propellers stay on fixed shafts while the rudders
@@ -344,6 +380,54 @@ With Quench's `WakePropellers` API each submerged screw also raises a crest
 in the surface wave map. The jets follow thrust and steering as the boat
 starts, turns or reverses. On the sport cruiser, look through the water
 at the rear rotors. The bubbles rise into the surface wake over 1.3 m.
+
+### Jet propulsion and sailing
+
+Choose a craft from [Fleet](#harbour-fleet) to start in the bay. For an open-water
+start, launch Free cruise with `--jet`, `--sloop`, `--tiki` or `--spark`.
+These four craft are exclusive to Free cruise.
+
+| Input | Jet 190 and Spark 90 | Sloop 22 and Tiki 26 |
+| --- | --- | --- |
+| W / S | Power / reverse bucket | Auxiliary forward / reverse |
+| A / D | Steer the jet | Steer the rudder and auxiliary |
+| G | | Lower or raise both sails |
+| Q / E | | Trim in or ease the automatic sheet limit |
+
+The rig starts up with automatic trim. Release W to sail without the motor,
+hold it for motor sailing or press G and use the auxiliary alone. The helm display on every playable boat
+shows speed along the keel through the water (knots and km/h), heading,
+steering input, signed power demand and heel. AHEAD or ASTERN follows the
+motion of the boat while reversing. With sails it adds rig status and the
+actual main angle / permitted maximum in degrees. On touch screens use LOW / UP for the sails and IN / OUT for trim.
+Try a turn across the wind. The sheets change sides. Heading into the wind
+takes the drive out of the sails. With a jet, steering authority depends on flow.
+
+Spark has a smaller jet, a moving handlebar and a separate reverse bucket.
+At speed, steering input takes turn rate into account and the rider shifts
+weight into the turn. The rider is included in the loaded mass without a
+character mesh. Both jet pumps keep spinning forward in reverse.
+The running lights on Bluefin, Mistral and Moana follow the hull, with
+warm cockpit lamps and a pair of underwater lights at the stern. Spark
+retains the daytime fittings on the reference craft.
+
+On **Spark 90** (Skipper), press or tap **V** once for the rider's view,
+twice to look down at the instruments and again to return to chase view.
+**W** pulls the short right throttle trigger. **S** pulls the longer left
+brake and reverse lever. Watch the deck-mounted LCD as you release the throttle.
+It shows speed in km/h, an RPM bar and the drive setting (**F**, **N** or **R**).
+The display can read **N** while you are still coasting.
+
+On **Tiki 26** (Moana), a transverse link connects the two tillers and
+follows their pins through a turn.
+
+The game uses the Saltwind packs in [vessels](assets_src/vessels/CREDITS.md).
+Refresh them with `python3 tools/assets/import_vessels.py`. Each member keeps
+the catalog origin across all four authored levels. LOD switches at 24, 65 and
+155 m with a 12% return margin. Check all four with `water_craft`.
+The game feeds controls, wind and hull motion to Quench's
+[BoatDynamics](https://github.com/m-brtn/Quench/blob/v0.32.0/docs/water.md#boat-dynamics)
+and applies the resulting forces and moments to the active body.
 
 ### Drive the Fastback GT
 
@@ -434,7 +518,8 @@ reduces power and returns inside. The pinned engine models cabin resonances
 separately from the exterior sound of the engine and propeller. Press **V**
 for the cockpit and **C** for the chase camera to compare them in flight.
 
-Select **Cay 172** after **Yacht** or run `./build/release/cruiser --cay172`.
+Choose **Cay 172** from [Fleet](#harbour-fleet) to board in the bay. For the
+flight preset, select **Cay 172** after **Yacht** or run `./build/release/cruiser --cay172`.
 Hold **W** to reach full power, then release it. Power holds its setting.
 The floatplane starts with 10 degrees of flap. Let the floats get on the step,
 then ease the nose up or let the wing lift the aircraft clear at full power.

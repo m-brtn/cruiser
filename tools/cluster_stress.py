@@ -48,7 +48,7 @@ expect lod_gpu_supported == 1""")
                 print("set house_lod", "far" if far else "full")
                 print("set stress_rocks", "coarse" if classic else "dense")
                 print(f"until house_lod == {2 if far else 0} 30")
-                print("expect house_triangles ==", 206750 if far else 391074)
+                print("expect house_triangles ==", 209408 if far else 395914)
                 if adaptive:
                     print("set cluster_gpu", "off" if mode == "cpu" else "on")
                     if order == VISIBILITY:

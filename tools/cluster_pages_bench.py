@@ -95,7 +95,7 @@ def results(out, order, mode, close_grid=False):
                                 (label in ("tree48", "original48") and counters["page_refinements"] <= grid_refinements)):
             raise RuntimeError(f"No settled dense detail in {root}")
         if case in ("grid", "close") and (counters["stress_cells"], counters["dense_tris"], counters["house_tris"]) != (
-                100, 123904, 391074):
+                100, 123904, 395914):
             raise RuntimeError(f"Unexpected grid in {root}")
         if loader == "pages" and (counters["page_failures"] or not counters["page_uploads"]
                                   or counters["page_peak"] > 32 * MIB):

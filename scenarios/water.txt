@@ -398,17 +398,25 @@ expect cruiser == 0
 # At the helm the camera follows the turn. Returning to the launch cancels the throttle.
 set helm 1
 expect helm == 1
+wait 0.2
+mark boat_x
+mark boat_z
+mark boat_yaw
+mark camera_yaw
 down W
 until boat_speed > 3 5
 down D
 wait 1.8
 up D
 up W
-expect boat_yaw < -112
-expect camera_yaw < -112
+expect d_boat_yaw < -5
+expect d_camera_yaw < -5
 tap R
 wait 0.2
-expect boat_x < -118
+expect d_boat_x > -1
+expect d_boat_x < 1
+expect d_boat_z > -1
+expect d_boat_z < 1
 expect boat_speed < 1
 set helm 0
 expect helm == 0

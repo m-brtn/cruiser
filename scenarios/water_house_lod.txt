@@ -9,13 +9,13 @@ set sun_azimuth 32
 camera 180 5 26 -11.8 5.7 -110
 until saltmarsh == 1 30
 until house_lod == 0 10
-expect house_triangles == 391074
+expect house_triangles == 395914
 wait 0.3
 capture near.png
 camera 180 3 135 -11.8 5.7 -110
 until house_lod == 1 10
 expect saltmarsh == 1
-expect house_triangles == 243750
+expect house_triangles == 246884
 wait 0.3
 capture middle.png
 set house_lod full
@@ -30,7 +30,7 @@ expect house_lod == 1
 expect house_pending == 0
 camera 180 3 265 -11.8 5.7 -110
 until house_lod == 2 10
-expect house_triangles == 206750
+expect house_triangles == 209408
 expect saltmarsh == 1
 wait 0.3
 capture far.png
@@ -45,7 +45,7 @@ until house_lod == 1 10
 camera 180 5 26 -11.8 5.7 -110
 until house_lod == 0 10
 expect saltmarsh == 1
-expect house_triangles == 391074
+expect house_triangles == 395914
 wait 0.3
 capture return.png
 quit

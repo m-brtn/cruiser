@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.28)
 if(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0 CACHE STRING "Minimum macOS version" FORCE)
 endif()
-project(Cruiser VERSION 0.29.0 LANGUAGES C CXX)
+project(Cruiser VERSION 0.30.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 39632e64aadd2f8fb985e093f72eb0da18b25926)
+    GIT_TAG 1d7ba5dee51573cf50504fcbdf508dce96773982)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -24,17 +24,19 @@ if(QUENCH_HEADLESS)
     return()
 endif()
 
+include(assets_src/vessels/models.cmake)
 quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src
     TEXTURES materials/rock_face_03_diff_4k.jpg
              materials/plaster_color.jpg materials/limestone_color.jpg
              materials/wood_color.jpg materials/foliage_color.jpg
              materials/cruiser_enamel_a.png materials/cruiser_teak_a.png materials/cruiser_vinyl_a.png
     DATA_TEXTURES materials/cruiser_stainless_mr.png materials/cruiser_vinyl_mr.png
+                  materials/registrations.png
                   materials/rock_face_03_arm_2k.jpg materials/rock_face_03_nor_gl_4k.jpg
                   materials/plaster_mr.jpg materials/plaster_normal.jpg materials/limestone_mr.jpg materials/limestone_normal.jpg
                   materials/wood_mr.jpg materials/wood_normal.jpg
                   materials/foliage_normal.jpg
-    MODELS strand/strand-key-lod0.glb strand/strand-branch-lod0.glb
+    MODELS ${cruiser_vessels} strand/strand-key-lod0.glb strand/strand-branch-lod0.glb
            strand/strand-grass-lod0.glb strand/strand-grass-lod1.glb
            strand/strand-grass-lod2.glb strand/strand-grass-lod3.glb
            strand/strand-daisies-lod0.glb strand/strand-daisies-lod1.glb
@@ -48,7 +50,7 @@ quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src
            vegetation/sea-oats-1-lod0.glb vegetation/sea-oats-2-lod0.glb vegetation/sea-oats-3-lod0.glb
            vegetation/sea-oats-1-lod3.glb vegetation/sea-oats-2-lod3.glb vegetation/sea-oats-3-lod3.glb
            vehicles/GTBody.glb vehicles/GTWheel.glb vehicles/GTCaliper.glb vehicles/GTBrake.glb vehicles/GTReverse.glb
-    FILES strand/placement.txt strand/CREDITS.md aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md vegetation/CREDITS.md)
+    FILES vessels/CREDITS.md strand/placement.txt strand/CREDITS.md aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md vegetation/CREDITS.md)
 # The licences the About panel shows, copied into the demo's assets.
 quench_cook_assets(cruiser_licences SOURCE_DIR ${quench_SOURCE_DIR} FILES LICENSE THIRD_PARTY_LICENSES)
 
@@ -324,7 +326,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     if(house_lod_api)
         list(APPEND house_tests water_house_lod)
     endif()
-    foreach(view water water_outboard water_drives water_planing water_capsize water_trees water_groves water_distance
+    foreach(view water water_fleet water_outboard water_drives water_planing water_capsize water_craft water_trees water_groves water_distance
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle
                  water_mirror_toggle water_flight water_aerobatics water_skim water_fastback water_aerial)
         add_test(NAME ${view} COMMAND cruiser --frame-size 960x540 --offscreen --no-settings

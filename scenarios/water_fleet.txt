@@ -1,0 +1,163 @@
+# The default Cruiser bay hosts all nine boats and the floatplane.
+section water
+windows off
+set helm 1
+set quality medium
+set clouds off
+set wind 1.5
+set swell 0.05
+set time_of_day 15
+until fleet_ready == 1 15
+expect fleet_route == 0
+expect cruiser == 1
+
+# Cancel with a different berth focused. The menu holds the clock.
+tap B
+expect fleet_menu == 1
+mark clock
+tap Right
+wait 0.15
+expect d_clock == 0
+capture menu.png
+tap Escape
+expect fleet_menu == 0
+expect fleet_route == 0
+expect fleet_transfer == 0
+
+# Keyboard selection lifts the chase camera before settling on the launch.
+mark camera_distance
+tap B
+tap Right
+tap Return
+wait 0.9
+expect fleet_menu == 0
+expect fleet_transfer == 1
+expect d_camera_distance > 5
+capture transfer.png
+until fleet_transfer == 0 5
+expect fleet_route == 5
+expect model == 0
+expect d_camera_distance < 0
+tap B
+click @fleet_yacht
+until fleet_transfer == 0 5
+expect fleet_route == 6
+expect model == 2
+tap B
+click @fleet_jet
+until fleet_transfer == 0 5
+expect fleet_route == 9
+expect canvas == 0
+tap B
+click @fleet_sloop
+until fleet_transfer == 0 5
+expect fleet_route == 10
+expect canvas == 1
+tap B
+click @fleet_tiki
+until fleet_transfer == 0 5
+expect fleet_route == 11
+expect canvas == 1
+tap B
+click @fleet_spark
+until fleet_transfer == 0 5
+expect fleet_route == 12
+tap V
+expect rider_view == 1
+
+# Pilot and Angler start under their own power. Leave Pilot off its berth.
+tap B
+click @fleet_pilot
+until fleet_transfer == 0 5
+expect fleet_route == 13
+expect rider_view == 0
+mark boat_x
+mark boat_yaw
+down W
+wait 3.25
+expect boat_speed > 1
+expect boat_tilt < 16
+down D
+wait 2
+expect d_boat_yaw < -1
+up D
+up W
+mark boat_z
+capture pilot.png
+tap B
+click @fleet_angler
+until fleet_transfer == 0 5
+expect fleet_route == 14
+down W
+wait 2.45
+expect boat_speed > 1
+expect boat_tilt < 16
+mark boat_yaw
+down D
+wait 1.8
+expect d_boat_yaw < -5
+expect boat_capsized == 0
+up W
+up D
+capture angler.png
+
+# Boarding returns to the parked position, R returns to the original berth.
+tap B
+click @fleet_pilot
+until fleet_transfer == 0 5
+expect fleet_route == 13
+expect d_boat_z < 1
+expect d_boat_z > -1
+tap R
+wait 0.25
+expect d_boat_x > -1
+expect d_boat_x < 1
+expect d_boat_z > 5
+expect boat_speed < 1
+
+# Transfer out of the cockpit without changing the weather or time of day.
+tap B
+click @fleet_cay
+until fleet_transfer == 0 5
+expect fleet_route == 7
+expect flying == 1
+expect plane_afloat == 1
+down W
+until plane_rpm > 2500 3
+up W
+until plane_afloat == 0 22
+until plane_altitude > 5 7
+expect plane_grounded == 0
+expect plane_climb > 0
+tap V
+wait 0.25
+expect plane_cockpit == 1
+capture cockpit.png
+tap B
+click @fleet_cruiser
+until fleet_transfer == 0 5
+expect fleet_route == 0
+expect cruiser == 1
+expect flying == 0
+expect plane_cockpit == 0
+expect wind == 1.5
+expect time_of_day == 15
+
+# Leaving an aircraft in flight returns it safely to the water.
+tap B
+click @fleet_cay
+until fleet_transfer == 0 5
+expect plane_afloat == 1
+expect plane_grounded == 0
+tap B
+click @fleet_cruiser
+until fleet_transfer == 0 5
+
+# F still restarts the full next preset and its fleet.
+tap F
+until fleet_ready == 1 15
+expect helm == 1
+expect fleet_route == 0
+expect fleet_transfer == 0
+expect wind == 3
+quit

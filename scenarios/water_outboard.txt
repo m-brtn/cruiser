@@ -136,9 +136,10 @@ wait 0.6
 expect prop_port > 0
 expect prop_starboard > 0
 capture yacht_under.png
+mark boat_yaw
 down D
 wait 1.4
-expect boat_yaw < -63.1
+expect d_boat_yaw < -0.1
 up D
 up W
 tap R

@@ -1,0 +1,256 @@
+# Crosswind, motor sailing, bare poles and steering with a bucket.
+section water
+windows off
+set cruise sloop
+set quality medium
+set clouds off
+set swell 0
+set wind 7
+set wind_from 270
+until craft_lod == 0 6
+camera -52 10 16
+wait 1.5
+expect sail_force > 60
+expect drive_force == 0
+expect boat_speed > 0.1
+expect boat_tilt < 30
+capture sloop.png
+camera 140 10 16
+wait 0.12
+capture sloop-bow.png
+down W
+wait 1
+until drive_force > 10 1.5
+expect sail_force > 30
+tap G
+wait 0.25
+expect canvas == 0
+expect sail_force == 0
+until drive_force > 10 1.5
+capture sloop-motor.png
+up W
+section strategy
+wait 0.1
+section water
+wait 0.1
+expect helm == 1
+expect craft_lod == 0
+expect canvas == 0
+tap G
+down Q
+wait 1
+up Q
+expect canvas == 1
+expect sheet_limit < 36
+expect main_sheet > -39
+expect main_sheet < 39
+down E
+wait 1.2
+up E
+expect sheet_limit > 85
+camera -50 12 36
+until craft_lod == 1 4
+capture sloop-middle.png
+camera 55 12 95
+until craft_lod == 2 4
+camera 55 12 195
+until craft_lod == 3 4
+capture sloop-far.png
+set cruise tiki
+set clouds off
+set swell 0
+set wind 7
+set wind_from 90
+until craft_lod == 0 5
+camera 54 15 16
+wait 1.5
+expect sail_force > 60
+expect boat_speed > 0.1
+expect boat_tilt < 18
+capture tiki.png
+camera -141 9 16
+wait 0.12
+capture tiki-bow.png
+down W
+wait 1.1
+until drive_force > 10 1.5
+expect sail_force > 30
+tap G
+wait 0.2
+expect sail_force == 0
+until drive_force > 10 1.5
+up W
+# Inspect the two ends of the moving tiller crossbar at opposite locks.
+camera 7 51 9
+down D
+until boat_rudder > .96 1.5
+capture tiki-starboard-lock.png
+up D
+down A
+until boat_rudder < -.96 1.5
+capture tiki-port-lock.png
+up A
+tap G
+wait 1.2
+camera 85 12 38
+until craft_lod == 1 4
+capture tiki-middle.png
+camera 85 12 90
+until craft_lod == 2 4
+camera 85 12 194
+until craft_lod == 3 4
+capture tiki-far.png
+set cruise jet
+set clouds off
+set sea calm
+set wind 0
+set swell 0
+until craft_lod == 0 5
+camera 125 15 9
+wait 0.4
+capture jet.png
+set time_of_day 0.4
+set lamps 1
+camera 44 19 7
+wait .35
+expect lamps == 1
+capture jet-lights.png
+set time_of_day 13
+set lamps 0
+expect lamps == 0
+down W
+wait 3
+expect drive_force > 1000
+expect boat_speed > 6
+camera 42 13 10
+wait 0.12
+capture jet-plane.png
+down D
+wait 2
+expect boat_tilt < 35
+expect boat_yaw < -8
+expect boat_capsized == 0
+capture jet-turn.png
+up D
+down A
+wait 2
+expect boat_capsized == 0
+expect boat_tilt < 40
+up A
+up W
+tap R
+wait 0.2
+down S
+wait 1.8
+expect boat_speed < -0.5
+up S
+camera 40 14 35
+until craft_lod == 1 4
+capture jet-middle.png
+camera 40 14 84
+until craft_lod == 2 4
+camera 40 14 185
+until craft_lod == 3 4
+capture jet-far.png
+tap F
+wait 0.3
+expect canvas == 1
+until craft_lod == 0 4
+tap F
+wait 0.3
+expect canvas == 1
+until craft_lod == 0 4
+# The next route is the small two-seat jet. Turn out at sea to avoid
+# hitting the beach halfway through the second turn.
+tap F
+until craft_lod == 0 5
+set sea calm
+set clouds off
+set swell 0
+set wind 0
+set boat_x 1500
+set boat_z -2200
+camera 55 15 3.8
+wait 0.4
+capture spark.png
+# Check what the LCD material received, including neutral with the pump idling.
+expect spark_rpm == 1300
+expect spark_gear == 0
+set rider_view 1
+wait .15
+expect rider_view == 1
+capture spark-rider.png
+tap V
+set time_of_day 0.4
+wait .22
+expect rider_view == 2
+capture spark-lcd-night.png
+set time_of_day 13
+down W
+wait 7.5
+expect boat_speed > 20
+expect boat_speed < 24
+expect spark_kmh > 71
+expect spark_kmh < 87
+expect spark_gear == 1
+expect spark_rpm > 7800
+expect drive_force > 0
+capture spark-lcd-ahead.png
+tap V
+wait .05
+expect rider_view == 0
+down D
+wait 4
+expect boat_capsized == 0
+expect boat_roll < -2
+expect boat_yaw < -30
+capture spark-turn.png
+up D
+down A
+wait 4
+expect boat_capsized == 0
+expect boat_roll > 2
+expect boat_yaw > -28
+up A
+up W
+tap R
+wait 0.35
+set rider_view 2
+down S
+wait 2
+expect boat_speed < -1
+expect boat_speed > -5
+expect spark_kmh > 3
+expect spark_kmh < 19
+expect spark_gear == -1
+expect spark_rpm > 1300
+capture spark-lcd-reverse.png
+up S
+tap C
+wait .06
+expect rider_view == 0
+camera 50 12 35
+until craft_lod == 1 4
+camera 50 12 90
+until craft_lod == 2 4
+camera 50 12 195
+until craft_lod == 3 4
+camera 50 12 5
+until craft_lod == 0 4
+expect spark_rpm > 0
+set rider_view 1
+set boat_roll 175
+down W
+wait .4
+expect boat_capsized == 1
+expect rider_view == 0
+expect boat_throttle == 0
+expect drive_force == 0
+expect spark_kmh == 0
+expect spark_rpm == 0
+expect spark_gear == 0
+up W
+set helm 1
+wait 0.25
+expect craft_lod == -1
+expect current_boat == 0

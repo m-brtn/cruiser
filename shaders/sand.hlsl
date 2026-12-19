@@ -1221,49 +1221,27 @@ float3 seaReturn(QuenchSurfaceInput i, float3 n, float pixel, bool fleet) {
     return light;
 }
 
-// The sign painter's strokes are distances in the tangent plane of the stern quarter.
-float pilotStroke(float2 p, float2 a, float2 b) {
-    float2 v=b-a;
-    return length(p-a-v*saturate(dot(p-a,v)/dot(v,v)));
-}
-
-float pilotLoop(float2 p) {
-    float2 q=abs(p)-float2(0.018,0.008);
-    return abs(length(max(q,0.0))-0.04);
-}
-
-float pilotMark(float2 p, int serial, float pixel) {
-    // L3 86xP A2. Keep the two word spaces blank and mirror the baseline
-    // on the other side, so both registrations read from left to right.
-    float x=p.x+0.791;
-    int group=x<0.338?0:x<1.173?1:2;
-    float run=x-(group==0?0.0:group==1?0.448:1.266);
-    int index=clamp(int(floor((run+0.018)/0.174)),0,group==1?3:1);
-    float2 q=float2(run-index*0.174-0.058,p.y);
-    int c=group==0?index:group==1?2+index:6+index;
-    float d=1;
-    float top=pilotLoop(q-float2(0,0.048));
-    float bottom=pilotLoop(q+float2(0,0.048));
-    if(c==0) d=min(pilotStroke(q,float2(-0.05,0.096),float2(-0.05,-0.096)),
-                   pilotStroke(q,float2(-0.05,-0.096),float2(0.055,-0.096)));
-    else if(c==1) d=max(min(top,bottom),min(-q.x-0.01,0.034-abs(abs(q.y)-0.048)));
-    else if(c==2 || (c==4 && serial==8)) d=min(top,bottom);
-    else if(c==3 || (c==4 && serial==9)) {
-        float2 r=c==3?q:-q;
-        d=min(pilotLoop(r+float2(0,0.048)),max(pilotLoop(r-float2(0,0.048)),min(r.x,0.073-r.y)));
-        d=min(d,pilotStroke(r,float2(-0.058,-0.034),float2(-0.058,0.048)));
-    } else if(c==4) d=min(pilotStroke(q,float2(-0.059,0.096),float2(0.058,0.096)),
-                          pilotStroke(q,float2(0.058,0.096),float2(-0.033,-0.096)));
-    else if(c==5) d=min(top,pilotStroke(q,float2(-0.058,0.048),float2(-0.058,-0.096)));
-    else if(c==6) d=min(pilotStroke(float2(abs(q.x),q.y),float2(0,0.096),float2(0.062,-0.096)),
-                        pilotStroke(q,float2(-0.043,-0.033),float2(0.043,-0.033)));
-    else {
-        d=max(top,0.029-q.y);
-        d=min(d,pilotStroke(q,float2(0.054,0.029),float2(-0.058,-0.096)));
-        d=min(d,pilotStroke(q,float2(-0.058,-0.096),float2(0.058,-0.096)));
+// Saltwind Registrations. The upper strip reads "L3     P A2". Insert the
+// three tabular figures from the lower strip, including for distant tenders.
+float registrationMark(float2 p, int number, float pixel) {
+    float2 uv=float2(0.5+p.x/1.92,0.25-p.y/0.64);
+    const int cell=int(floor((uv.x*1024.0-324.0)/86.0));
+    if (cell>=0 && cell<3) {
+        const int digit=cell==0?number/100:cell==1?(number/10)%10:number%10;
+        uv+=float2((62.0+100.0*digit-(367.0+86.0*cell))/1024.0,0.5);
     }
-    float w=max(0.001,0.52*pixel);
-    return (1.0-smoothstep(0.016-w,0.016+w,d))*sandShows(0.143,pixel);
+    // Explicit gradients avoid derivatives across the boundary of the panel.
+    const float ink=1.0-quenchTexture1.SampleGrad(quenchSampler1,uv,
+        float2(pixel/1.92,0),float2(0,pixel/0.64)).r;
+    return ink*sandShows(0.143,pixel);
+}
+
+// Exterior UVs are in local metres. The sign of V identifies the side.
+float3 sternMark(float3 albedo, float2 uv, float pixel, int number, float2 center, float scale) {
+    float2 mark=float2(-(uv.x-center.x)*sign(uv.y),abs(uv.y)-8.0-center.y)/scale;
+    [branch] if(abs(mark.x)<0.89 && abs(mark.y)<0.16 && pixel<0.115*scale)
+        albedo=lerp(albedo,float3(0.009,0.028,0.042),registrationMark(mark,number,pixel/scale));
+    return albedo;
 }
 
 QuenchSurface pilotPaint(QuenchSurface s, float2 uv, float pixel, int serial) {
@@ -1277,7 +1255,7 @@ QuenchSurface pilotPaint(QuenchSurface s, float2 uv, float pixel, int serial) {
     const float scale=0.68;
     float2 mark=float2(-(p.x-3.567)*sign(uv.x),p.y-0.791)/scale;
     [branch] if(abs(mark.x)<0.89 && abs(mark.y)<0.16)
-        s.albedo=lerp(s.albedo,float3(0.88,0.815,0.66),pilotMark(mark,serial,pixel/scale)*(0.79+0.21*speck));
+        s.albedo=lerp(s.albedo,float3(0.88,0.815,0.66),registrationMark(mark,860+serial,pixel/scale)*(0.79+0.21*speck));
     s.albedo *= 0.83+0.22*chalk+0.095*speck;
     float chalking=smoothstep(0.27,0.92,0.7*chalk+0.3*speck);
     s.albedo=lerp(s.albedo,float3(0.48,0.186,0.113),0.18*chalking);
@@ -1389,7 +1367,52 @@ QuenchSurface exterior(QuenchSurfaceInput i) {
     return relief(s,i.world,h);
 }
 
+// The LCD and its two rows of printed glyphs share the Skipper atlas.
+// params[1].yzw are whole km/h, shaft RPM (zero when off) and drive direction.
+QuenchSurface skipperLCD(QuenchSurfaceInput i) {
+    QuenchSurface s = quenchStandardSurface(i);
+    const float3 reading = quenchMaterial.params[1].yzw;
+    if (reading.y == 0.0) {
+        s.albedo = float3(.025,.038,.037);
+        s.emissive = 0.0;
+        return s;
+    }
+
+    const float2 scale = float2(3.2,-1.6);
+    const float2 p = (i.uv-float2(.5,.45))*scale-float2(1.296,.020);
+    const bool gear = p.x > .10;
+    const float2 cell = p-float2(gear ? .146 : (p.x < 0.0 ? -.029 : .029), .012);
+#if !QUENCH_SURFACE_HIT
+    // Measure the uninterrupted screen UV before switching atlas cells.
+    const float2 dx = ddx(i.uv), dy = ddy(i.uv);
+    const float detail = sandShows(.055, max(length(dx*scale),length(dy*scale)));
+#else
+    const float detail = 1.0;
+#endif
+    if (all(abs(cell) <= float2(.029,.0415))) {
+        const int kmh = int(reading.x);
+        const int glyph = gear ? 11-int(reading.z) : (p.x < 0.0 ? kmh/10 : kmh%10);
+        const float2 centre = float2(-1.543+.080*(glyph%7), .075-.098*(glyph/7));
+        i.uv = float2(.5,.95)+(centre+cell)/scale;
+#if !QUENCH_SURFACE_HIT
+        const float3 print = quenchTexture0.SampleGrad(quenchSampler0,i.uv,dx,dy).rgb;
+#else
+        const float3 print = quenchStandardSurface(i).albedo;
+#endif
+        s.albedo = lerp(s.albedo,print,detail);
+    } else if (p.x >= -.192 && p.x < -.084 && p.y >= -.022 && p.y <= .051) {
+        // Darken the actual printed segments, leaving the gaps untouched.
+        const float segment = floor((p.x+.192)/.009);
+        const float active = step(segment+.5, reading.y*(12.0/8000.0));
+        const float ink = saturate((.68-s.albedo.g)/.39);
+        s.albedo = lerp(s.albedo,float3(.007,.015,.020),detail*active*ink);
+    }
+    s.emissive = s.albedo*float3(.37,.45,.43);
+    return s;
+}
+
 QuenchSurface sand(QuenchSurfaceInput i) {
+    if (quenchMaterial.params[1].x == -10.0) return skipperLCD(i);
 #if !QUENCH_SURFACE_HIT
     // Strategy beach (1), distant island (2) and limestone (3).
     const float cay = quenchMaterial.params[2].z;
@@ -1409,6 +1432,10 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         wall.color.a=18.0/8.0;
         return apartment(exterior(wall),i);
     }
+    // Both sides use one enamel atlas. Peel off the sign before any sampling.
+    const bool sportHull=quenchMaterial.params[1].x==-2.0 && quenchMaterial.params[1].z>0.5;
+    const float quarterSide=sign(i.uv.x);
+    if(sportHull) i.uv.x=abs(i.uv.x);
     QuenchSurface s = quenchStandardSurface(i);
     if (quenchMaterial.params[1].x < -8.5) {
         // Thin leaves transmit skylight through either face.
@@ -1486,10 +1513,14 @@ QuenchSurface sand(QuenchSurfaceInput i) {
                 s.emissive += night*float3(1,0.59,0.28)*s.albedo*(0.62/(1.0+2.7*dy*dy+dz*dz));
             } else if (i.color.a<0.03) {
                 [branch] if (i.color.a>0.008) s=pilotPaint(s,i.uv,pixel,serial);
+                else if (serial>=15 && serial<=17)
+                    s.albedo=sternMark(s.albedo,i.uv,pixel,860+serial,float2(3.28,0.695),0.50);
+                else if (serial==18 || serial==19)
+                    s.albedo=sternMark(s.albedo,i.uv,pixel,860+serial,float2(14.46,1.05),0.91);
                 s.emissive += s.albedo*seaReturn(i,s.normal,pixel,true);
             } else {
                 // Dirt runs down the painted wheelhouse from the roof and window tracks.
-                [branch] if(serial>0){
+                [branch] if(serial>=7 && serial<=9){
                     float seam=min(abs(i.uv.y-1.6),abs(i.uv.y-2.89));
                     float streak=valueNoise(i.uv*float2(28.0,1.7)+fairing);
                     float stain=smoothstep(0.43,0.89,streak+peel*0.17)*(0.29+0.71*exp(-seam*4.0));
@@ -1605,6 +1636,18 @@ QuenchSurface sand(QuenchSurfaceInput i) {
             s = marineFinish(s,i,quenchMaterial.params[1].x < -2.5,height);
         if (quenchMaterial.params[1].x == -2.0) {
             const float pixel = max(length(ddx(i.world)),length(ddy(i.world)));
+            if (sportHull) {
+                // Invert Cruiser::hullUV. The sheer is 1.21 m on this panel.
+                const float z=(i.uv.x-0.125)/0.012;
+                const float y=((i.uv.y-0.125)/0.48-0.56)*1.21;
+                s.albedo=sternMark(s.albedo,float2(z,quarterSide*(8.0+y)),pixel,871,float2(5.14,0.65),0.60);
+            } else {
+                // Tender instances share the launch mesh and material. Recover
+                // the water tint before it reaches the caustic calculation.
+                const int offset=int(floor(i.custom.x*0.5+0.125));
+                i.custom.x-=2.0*offset;
+                s.albedo=sternMark(s.albedo,i.uv,pixel,870+offset,float2(2.57,0.356),0.36);
+            }
             s.emissive += s.albedo*seaReturn(i,s.normal,pixel,false);
             return s;
         }
