@@ -328,6 +328,12 @@ Using the physics hull widths gives reference speeds of 24 km/h for the Bowrider
 for the Sport Cruiser. The `water_planing` scenario checks the initial response to **W**, running
 trim and settling after throttle release in flat water.
 
+At full helm the Sport Cruiser banks into the turn and takes a wider arc at speed.
+If a boat overturns, its engine and steering cut out and the hull takes on water.
+Press **R** to relaunch in Free cruise. In Strategy the other vessels remain available.
+Restart the session to restore the fleet. The [capsize scenario](scenarios/water_capsize.txt)
+checks both turns, flooding under held controls and recovery.
+
 All three boats use Quench's `render::BowSpray` in Free cruise and Strategy.
 Look along either side of the hull. The breaking crest moves aft as the
 bow rises, throws short-lived drops and leaves foam on the water. In a turn

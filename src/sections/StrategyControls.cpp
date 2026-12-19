@@ -107,6 +107,7 @@ void Controls::selectBoat(Vessel id) {
 }
 
 void Controls::order(V point) {
+    if (!aircraft && shown().capsized) return;
     const auto start = std::chrono::steady_clock::now();
     if (aircraft)
         air.order(plane, point, sea);
@@ -161,6 +162,7 @@ void Controls::resetView() {
 
 bool Controls::toggleRequested(const Context& c) const {
     if (!c.sceneInput || c.panelsVisible || overview) return false;
+    if (!manual && !aircraft && shown().capsized) return false;
     const auto& in = c.app.input();
     if (in.keyPressed(SDL_SCANCODE_M)) return true;
     if (in.uiCapturesMouse() || (!manual && transitioning())) return false;
@@ -766,7 +768,10 @@ void Controls::draw(Context& c, double clock) const {
         if (aircraft) return; // The flight instruments already include airspeed.
         const V speed(l.strategy.max.x + 52 * u, p.y);
         canvas.rect(Rect::around(speed, V(88, 42) * u), panel, 10 * u);
-        label(speed, 16, mint, std::format("{:.1f} kn", std::abs(shown().speed) * 1.944f));
+        if (shown().capsized)
+            label(speed, 12, coral, "CAPSIZED");
+        else
+            label(speed, 16, mint, std::format("{:.1f} kn", std::abs(shown().speed) * 1.944f));
         return;
     }
     if (transitioning()) return;
@@ -840,7 +845,7 @@ void Controls::draw(Context& c, double clock) const {
     box(l.unit);
     auto at = [&](float x, float y) { return l.unit.min + V(x, y) * u; };
     const bool underway = pilot().destination().has_value();
-    const auto boatStatus = underway ? "EN ROUTE" : std::abs(shown().speed) > .05f ? "BRAKING" : "IDLE";
+    const auto boatStatus = shown().capsized ? "CAPSIZED" : underway ? "EN ROUTE" : std::abs(shown().speed) > .05f ? "BRAKING" : "IDLE";
     constexpr std::array flightStatus{"ON WATER", "TAKEOFF", "EN ROUTE", "ORBITING", "LOW PASS", "APPROACH", "LANDING", "SLOWING"};
     label(at(14, 20), 16, paper, aircraft ? "Cay 172" : names[int(selected)], 0);
     label(at(253, 20), 12, accent, aircraft ? (plane.grounded ? "DOWN" : flightStatus[int(air.phase)]) : boatStatus, 1);
@@ -858,6 +863,7 @@ void Controls::draw(Context& c, double clock) const {
     }
     canvas.rect(l.follow, following ? rgb(0x77fadb, .16f) : edge, 6 * u);
     label(l.follow.center(), 14, following ? mint : paper, following ? "Following" : "Follow");
+    if (!aircraft && shown().capsized) return;
     if (aircraft) {
         using enum AirPilot::Phase;
         const bool canLand = air.active() && air.phase != Approach && air.phase != Final;

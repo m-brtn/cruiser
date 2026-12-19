@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 7b18d7cf640d7a1d86995232139c1640e86809ae)
+    GIT_TAG 39632e64aadd2f8fb985e093f72eb0da18b25926)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -324,7 +324,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     if(house_lod_api)
         list(APPEND house_tests water_house_lod)
     endif()
-    foreach(view water water_outboard water_drives water_planing water_trees water_groves water_distance
+    foreach(view water water_outboard water_drives water_planing water_capsize water_trees water_groves water_distance
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle
                  water_mirror_toggle water_flight water_aerobatics water_skim water_fastback water_aerial)
         add_test(NAME ${view} COMMAND cruiser --frame-size 960x540 --offscreen --no-settings

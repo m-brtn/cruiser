@@ -63,10 +63,30 @@ expect camera_distance > 45
 capture yacht-drive.png
 click @nav_strategy
 until nav_transition == 0 2
+# Capsizing a vessel disables its pilot even with a pending order.
+click @nav_boat
+wait .2
+click 86% 32% right
+expect nav_goal == 1
+set boat_roll 180
+wait .3
+expect boat_capsized == 1
+expect nav_goal == 0
+click 86% 32% right
+expect nav_goal == 0
+tap M
+expect nav_drive == 0
+expect boat_throttle == 0
+expect boat_rudder == 0
+click @nav_bowrider
+expect boat_capsized == 0
+click @nav_boat
+expect boat_capsized == 1
 tap Escape
 click @nav_restart
 wait .4
 expect model == 1
+expect boat_capsized == 0
 expect nav_goal == 0
 touch @nav_bowrider
 expect model == 0

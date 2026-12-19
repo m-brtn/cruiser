@@ -12,6 +12,7 @@ struct Pose {
     V position{};
     float heading = 0; // clockwise from north
     float speed = 0;
+    bool capsized = false;
     V forward() const { return {std::sin(heading), -std::cos(heading)}; }
 };
 
