@@ -1,0 +1,25 @@
+set sea calm
+set sky clear
+set boat_x 0
+set boat_z 0
+set boat_yaw 0
+click @nav_follow
+set survey_camera on
+set time_of_day 21
+wait .6
+expect lamps == 1
+expect water_lights > 0
+camera -31 14 15 0 1.4 1
+wait .5
+capture stern.png
+camera 74 9 14 0 1 1
+wait .35
+capture starboard.png
+camera -91 8 10 0 1.6 0
+wait .35
+capture port.png
+set time_of_day 13
+wait .45
+expect lamps == 0
+capture daylight.png
+quit

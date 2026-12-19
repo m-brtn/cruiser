@@ -14,6 +14,15 @@ struct CayFlight {
     struct Controls {
         float power = 0, roll = 0, pitch = 0, pedal = 0;
     } input;
+    bool spinning() const { return rpm >= 500.f; }
+    glm::vec4 propExposure(float frameSeconds) const {
+        // At least 1/48 s of blur even on fast displays. A half-turn per
+        // frame makes identical blades indistinguishable, so lose phase.
+        const float arc = rpm * glm::radians(6.f) * std::max(frameSeconds, 1.f / 48.f);
+        const float sigma = .3f * arc;
+        const float contrast = 1.f - glm::smoothstep(glm::radians(100.f), glm::radians(180.f), arc);
+        return {std::cos(prop), std::sin(prop), std::exp(-2.f * sigma * sigma), contrast};
+    }
     static constexpr float gravity = 9.81f, cg = 1.45f;
     glm::vec2 pos{-330.f, -266.f};
     float yaw = glm::radians(90.f), pitch = 0, bank = 0, speed = 0, altitude = 0, climb = 0;

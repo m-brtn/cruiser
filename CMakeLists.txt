@@ -34,14 +34,19 @@ quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src
                   materials/plaster_mr.jpg materials/plaster_normal.jpg materials/limestone_mr.jpg materials/limestone_normal.jpg
                   materials/wood_mr.jpg materials/wood_normal.jpg
                   materials/foliage_normal.jpg
-    MODELS saltmarsh/Saltmarsh.glb aircraft/Cay172Flight.glb vegetation/groves.glb vegetation/garden.glb
+    MODELS strand/strand-key-lod0.glb strand/strand-branch-lod0.glb
+           strand/strand-grass-lod0.glb strand/strand-grass-lod3.glb
+           strand/strand-daisies-lod0.glb strand/strand-daisies-lod3.glb
+           saltmarsh/Saltmarsh.glb aircraft/Cay172Flight.glb aircraft/Cay172Flight-lod1.glb
+           aircraft/Cay172Flight-lod2.glb aircraft/Cay172Flight-lod3.glb aircraft/Cay172-Shutter.glb
+           vegetation/groves.glb vegetation/garden.glb
            vegetation/coastal-shrub-1-lod0.glb vegetation/coastal-shrub-1-lod3.glb
            vegetation/coastal-shrub-2-lod0.glb vegetation/coastal-shrub-2-lod3.glb
            vegetation/coastal-shrub-3-lod0.glb vegetation/coastal-shrub-3-lod3.glb
            vegetation/sea-oats-1-lod0.glb vegetation/sea-oats-2-lod0.glb vegetation/sea-oats-3-lod0.glb
            vegetation/sea-oats-1-lod3.glb vegetation/sea-oats-2-lod3.glb vegetation/sea-oats-3-lod3.glb
            vehicles/GTBody.glb vehicles/GTWheel.glb vehicles/GTCaliper.glb vehicles/GTBrake.glb vehicles/GTReverse.glb
-    FILES aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md vegetation/CREDITS.md)
+    FILES strand/placement.txt strand/CREDITS.md aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md vegetation/CREDITS.md)
 # The licences the About panel shows, copied into the demo's assets.
 quench_cook_assets(cruiser_licences SOURCE_DIR ${quench_SOURCE_DIR} FILES LICENSE THIRD_PARTY_LICENSES)
 
@@ -178,6 +183,8 @@ quench_add_shaders(cruiser NAME demo_breaker SOURCE shaders/breaker.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_propwash SOURCE shaders/propwash.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_cayprop SOURCE shaders/cayprop.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
 
@@ -229,6 +236,12 @@ if(NOT CMAKE_CROSSCOMPILING)
             set(audio_mode --strategy-km 16)
         endif()
         add_test(NAME ${view} COMMAND cruiser ${audio_mode} --window 960x540 --offscreen --no-settings
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})
+        set_tests_properties(${view} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    endforeach()
+    foreach(view strategy_roof strategy_strand strategy_cay_lod)
+        add_test(NAME ${view} COMMAND cruiser --strategy-km 16 --window 1280x720 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})
         set_tests_properties(${view} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)

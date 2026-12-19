@@ -147,8 +147,31 @@ void landing(float dt, float power) {
     std::printf("Power %.0f%%, 5 s %.2f m/s, 25 s %.2f m/s\n", 100 * power, atFive, f.speed);
     check(atFive < 21 && (power == 0 ? f.speed == 0 : f.speed < 1.5f), "insufficient float drag");
 }
+void propeller() {
+    CayFlight f;
+    f.prop = 1.1f;
+    for (float fps : {24.f, 30.f, 60.f, 90.f, 120.f}) {
+        f.rpm = 30.f * fps;
+        const auto halfTurn = f.propExposure(1.f / fps);
+        check(halfTurn.w < .0001f, "a half-turn must not freeze the blade silhouette");
+        f.rpm *= 2;
+        check(f.propExposure(1.f / fps).w == 0.f, "full-turn alias");
+    }
+    f.rpm = 740.f;
+    auto idle = f.propExposure(1.f / 60.f);
+    check(f.spinning() && idle.w > .9f && idle.z > .4f && idle.z < .8f, "idle must show soft arcs");
+    check(std::abs(idle.x - std::cos(f.prop)) < .0001f && std::abs(idle.y - std::sin(f.prop)) < .0001f,
+          "shutter phase must follow the propeller");
+    f.rpm = 2650.f;
+    check(f.propExposure(1.f / 120.f).w == 0.f, "continuous disc at takeoff");
+    f.stop(0);
+    check(!f.spinning(), "show solid blades when stopped");
+}
+
 } // namespace
+
 int main() {
+    propeller();
     for (float dt : {1.f / 120, 1.f / 180, 1.f / 240}) {
         roll(dt, 1);
         roll(dt, -1);

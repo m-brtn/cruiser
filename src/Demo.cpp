@@ -12,6 +12,7 @@
 #include <demo_checker_shaders.h>
 #include <demo_hits_shaders.h>
 #include <demo_plants_shaders.h>
+#include <demo_cayprop_shaders.h>
 #include <demo_propwash_shaders.h>
 #include <demo_sand_shaders.h>
 
@@ -157,8 +158,16 @@ Result<void> DemoGame::init(App& app) {
         .name = "propeller wash",
     });
     if (!surface) log::warning("demo", "propeller wash surface: {}", surface.error());
-    m_context.emplace(
-        Context{app, *m_renderer, checker, plants, sand, breaker, surface ? *surface : render::SurfaceId{}});
+    const auto wash = surface ? *surface : render::SurfaceId{};
+    surface = m_renderer->addSurface({
+        .vertexShader = shaders::demo_cayprop.find("surface_vs"),
+        .fragmentShader = shaders::demo_cayprop.find("surface_fs"),
+        .basicFragmentShader = shaders::demo_cayprop.find("surface_basic_fs"),
+        .localShadowFragmentShader = shaders::demo_cayprop.find("surface_local_shadows_fs"),
+        .name = "Cay 172 propeller exposure",
+    });
+    if (!surface) return Error{surface.error()};
+    m_context.emplace(Context{app, *m_renderer, checker, plants, sand, breaker, wash, *surface});
     m_context->strategyWidth = m_flags.strategyWidth;
     m_context->clusterLod = m_flags.clusterLod;
     m_context->clusterStream = m_flags.clusterStream;

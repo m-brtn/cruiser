@@ -95,8 +95,13 @@ inline constexpr std::array keys{
           {.64f, -.18f, .24f}, {.89f, .41f, .17f}, {.68f, .97f, .02f}}}},
     Cay{{-82, 351}, {34, 18}, -1.2f,
         {{{.75f, -.48f, .26f}, {.52f, .1f, .45f}, {-.03f, .33f, .74f},
-          {-.44f, -.07f, .30f}, {-.86f, -.29f, .24f}, {-1.28f, -.07f, .06f}}}}
+          {-.44f, -.07f, .30f}, {-.86f, -.29f, .24f}, {-1.28f, -.07f, .06f}}}},
+    // Chart symbol and flight clearance only. Strand Key uses the catalog bed.
+    Cay{{290, 365}, {109, 37}, 0,
+        {{{-.88f, .05f, .34f}, {-.59f, -.20f, .81f}, {-.26f, -.24f, .86f},
+          {.18f, .07f, .80f}, {.58f, -.05f, .55f}, {.94f, -.18f, .15f}}}}
 };
+inline constexpr auto strandIndex = keys.size() - 1;
 
 // The submerged barrier bends around each lagoon. Offset is measured
 // perpendicular to the chord. The ends taper into open water.
@@ -145,7 +150,7 @@ struct Archipelago {
                 if ((x == -1 || x == 0) && (z == -1 || z == 0)) continue;
                 std::mt19937 rng(9471u + 7919u * unsigned(x) + 104729u * unsigned(z));
                 const auto random = [&] { return float(rng() >> 8) / 16777216.f; };
-                const unsigned profile = rng() % keys.size();
+                const unsigned profile = rng() % strandIndex;
                 Cay island = keys[profile];
                 island.profile = profile;
                 const float east = .21f + .58f * random();

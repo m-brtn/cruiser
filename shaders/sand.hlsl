@@ -1779,7 +1779,10 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         const float earth=smoothstep(0.14,0.57,edge+0.18*under)*(strategyBeach ? smoothstep(0.13,0.47,h) : smoothstep(0.26,0.95,h));
         const float3 sand=lerp(albedo,float3(0.59,0.488,0.322)*(0.91+0.37*warp+0.22*flake),smoothstep(0.56,1.07,h));
         const float3 gravelBed=lerp(sand,float3(0.179,0.117,0.063)*(0.64+0.62*patch),earth);
-        const float3 sod = strategyBeach ? lerp(cover,leaf*(0.84+0.46*tuft+0.61*fibre),0.58) : cover;
+        // Keep the green and straw patches visible beyond the last blade LOD.
+        const float cured = smoothstep(0.39,0.78,0.66*patch+0.34*(1.0-moss)+0.4*fibre);
+        const float3 duneGrass = lerp(leaf,hay,0.41*cured)*(0.65+0.42*tuft+0.58*fibre+0.16*warp);
+        const float3 sod = strategyBeach ? lerp(cover,duneGrass,0.67) : cover;
         const float3 floorColour=lerp(gravelBed*max(0.28,1.0+1.36*gritMix+0.38*grit),
             max(sod,0.012)*max(0.34,1.08+1.15*strands+0.4*gritMix),grassMask);
         // Scattered dry leaves: signed distance to a curved blade, with

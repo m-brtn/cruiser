@@ -17,7 +17,7 @@ struct CayRig {
             return glm::rotate(M(1), glm::radians(degrees), glm::normalize(axis));
         };
         // Check the channel order in the exported asset before applying the palette.
-        if (skin.joints[0] != "Cay_Aileron_L" || skin.joints[7] != "Cay_Spinner_and_blades" ||
+        if (skin.joints[0] != "Cay_Aileron_L" || skin.joints[7] != "Cay_Propeller_blades" ||
             skin.joints[13] != "Cay_Dial0" || skin.joints[24] != "Cay_Gauge_09")
             return false;
         for (int i = 0; i < 2; ++i) {
@@ -31,7 +31,9 @@ struct CayRig {
             palette[10 + i] = glm::translate(M(1), z * (-.055f * f.elevator)) * rotation(f.aileron * 62.f, z);
         }
         palette[6] = rotation(26.f * f.rudder, {0, 1, -.53f});
-        palette[7] = glm::rotate(M(1), f.prop, z);
+        // Retract both opaque blades inside the independent spinner while
+        // the shutter is visible. Keep the normal transform invertible.
+        palette[7] = f.spinning() ? glm::scale(M(1), V(.04f)) : glm::rotate(M(1), f.prop, z);
         palette[12] = glm::translate(M(1), z * (.072f * f.throttle));
         const float kts = f.speed * 1.94384f, feet = f.altitude * 3.28084f;
         const float airspeed = kts * 2.25f, tach = f.rpm * .09f, alt = feet * .36f, vsi = f.climb * 12.f;

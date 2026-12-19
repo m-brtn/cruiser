@@ -165,7 +165,7 @@ int main() {
     check(pilot.steer(boat, 0).throttle > 0 && pilot.destination(), "resume course after retreat");
 
     const Archipelago sea(16000);
-    check(sea.islands.size() == 259 && sea.islandAt(-1, 0) < 0 && sea.islandAt(8, 0) < 0,
+    check(sea.islands.size() == 260 && sea.islandAt(-1, 0) < 0 && sea.islandAt(8, 0) < 0,
           "home and out-of-bounds sectors have no generated island");
     for (int i = int(keys.size()); i < int(sea.islands.size()); ++i) {
         const auto cell = glm::ivec2(glm::floor(sea.islands[i].centre / 1000.f));

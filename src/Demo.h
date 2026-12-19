@@ -62,6 +62,7 @@ struct Context {
     quench::render::SurfaceId sand;     // the Water section's island: sand, its damp band, grass (shaders/sand.hlsl)
     quench::render::SurfaceId breaker;  // water thrown from a planing bow
     quench::render::SurfaceId propWash; // submerged outboard jet
+    quench::render::SurfaceId cayProp;
     // The keyboard and the gamepad are the scene's this frame, not the windows' (Tab or the D-pad hand them to the
     // windows): sections read their actions only then.
     bool sceneInput = true;

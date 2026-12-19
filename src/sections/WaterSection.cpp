@@ -39,6 +39,7 @@
 #include "StrategyHorizon.h"
 #include "StrategyGroves.h"
 #include "StrategyShelf.h"
+#include "StrandKey.h"
 #include "StrategyFoam.h"
 #include "TwinDrive.h"
 #include "VehicleAudio.h"
@@ -856,6 +857,7 @@ public:
         m_relaunch = action(input, "boat_reset", {*Binding::key("R")});
         m_chase = action(input, "boat_chase", {*Binding::key("C")});
         m_nextCruise = action(input, "boat_cruise", {*Binding::key("F")});
+        if (auto result = initPropeller(c, s); !result) return result;
         if (m_strategy) return initOpenSea(c, s);
 
         auto loading = c.app.assets().settings();
@@ -1333,7 +1335,7 @@ public:
     }
 
     static MaterialDesc navigationLens(std::size_t index, bool on) {
-        return {.emissive = on ? navigationColour(index) * 3.8f : glm::vec3(0),
+        return {.emissive = on ? navigationColour(index) * 14.f : glm::vec3(0),
                 .roughness = 0.18f,
                 .metallic = 0.18f,
                 .name = "sidelight"};
@@ -1602,6 +1604,10 @@ public:
               .position = Cruiser::rigOffset + glm::vec3(0, 3.866f, 3.04f),
               .range = 2.5f},
              paleGlow, 0.041f, true, true);
+        lamp({.type = LightType::Spot, .color = {1, .775f, .56f}, .intensity = 7.f,
+              .position = {0, 2.42f, 1.02f}, .direction = {0, -1, 0},
+              .range = 3.1f, .innerAngle = .62f, .outerAngle = 1.24f,
+              .castsShadows = false, .sourceRadius = .24f}, {}, 0, true, true);
         for (float side : {-1.0f, 1.0f}) {
             // The fitted lens itself lights up. The point only spills colour onto the rim.
             const std::size_t index = side < 0 ? 0 : 1;
@@ -1612,7 +1618,7 @@ public:
                 {.mesh = *lens, .material = m_cruiserLenses[index], .visible = false, .castsShadows = false}));
             lamp({.type = LightType::Point,
                   .color = navigationColour(index),
-                  .intensity = 0.03f,
+                  .intensity = .078f,
                   .position = Cruiser::sidelight(side) + glm::vec3(side * 0.035f, 0, 0),
                   .range = 0.56f},
                  {}, 0.f, true, true);
@@ -1627,12 +1633,23 @@ public:
                   .innerAngle = 0.25f,
                   .outerAngle = 1.04f},
                  warmGlow, 0.f, true, true);
-            lamp({.type = LightType::Point,
-                  .color = {1, 0.56f, 0.24f},
-                  .intensity = 2.1f,
+            // Keep warm spill inside the cockpit and let the swim platform shade the transom.
+            lamp({.type = LightType::Spot,
+                  .color = {1, .735f, .48f},
+                  .intensity = 9.5f,
                   .position = Cruiser::rigOffset + glm::vec3(side * 1.115f, 2.66f, 3.47f),
-                  .range = 3.0f},
-                 warmGlow, 0.038f, true, true);
+                  .direction = glm::normalize(glm::vec3(-side * .64f, -1, -.62f)),
+                  .range = 4.65f, .innerAngle = .45f, .outerAngle = 1.32f,
+                  .castsShadows = false, .sourceRadius = .18f},
+                 warmGlow, .038f, true, true);
+            lamp({.type = LightType::Spot,
+                  .color = {.105f, .94f, 1},
+                  .intensity = 47.f,
+                  .position = {side * 1.04f, -.16f, Cruiser::transom + .05f},
+                  .direction = glm::normalize(glm::vec3(side * .18f, -.24f, 1)),
+                  .range = 6.4f, .innerAngle = .51f, .outerAngle = 1.32f,
+                  .castsShadows = false, .sourceRadius = .39f},
+                 {}, 0, true, true);
             // Spray detaches along the crest. Let the falling drops
             // disappear into the wake rather than expanding into a cloud.
             const auto fan = s.addParticles({.maxParticles = 3072,
@@ -1977,12 +1994,14 @@ public:
                 }
                 previous = weight;
             };
-            if (sway.w == 0) {
+            if (sway.w >= 0) {
                 // Saltwind scrub uses the ordinary root-pinned plant wind.
                 // The grass has a lower silhouette than the woody scrub.
                 const bool grass = !plant.full.stem;
-                const float fine = detail * (1.f - (grass ? glm::smoothstep(7.f, 15.f, distance)
-                                                          : glm::smoothstep(24.f, 42.f, distance)));
+                const float thinning = sway.w == 1 ? glm::smoothstep(8.f, 14.f, distance)
+                                     : grass       ? glm::smoothstep(7.f, 15.f, distance)
+                                                   : glm::smoothstep(24.f, 42.f, distance);
+                const float fine = detail * (1.f - thinning);
                 const float cover = detail * (1.f - (grass ? glm::smoothstep(42.f, 75.f, distance)
                                                            : glm::smoothstep(85.f, 125.f, distance)));
                 update(plant.full, fine, plant.fine, true);
@@ -2233,6 +2252,121 @@ public:
         return {};
     }
 
+    struct Flotsam {
+        InstanceId id;
+        glm::mat4 pose;
+    };
+    std::vector<Flotsam> m_flotsam;
+
+    Result<void> buildStrand(Context& c, Scene& s) {
+        const auto centre = strategy::keys[strategy::strandIndex].centre;
+        const auto base = glm::vec3(centre.x, -16, centre.y);
+        auto& shelf = m_shelves[strategy::strandIndex];
+        auto land = strategy::strandModel("strand-key", 0);
+        if (!land) return Error{land.error()};
+        for (const auto& mesh : land->meshes) {
+            const auto& mat = land->materials[mesh.material];
+            MeshData part;
+            part.vertices.reserve(mesh.vertices.size());
+            for (const auto& v : mesh.vertices)
+                part.vertices.push_back({base + v.position, v.normal, v.uv, v.color, v.tangent});
+            const auto& level = mesh.lods.front();
+            const auto start = mesh.indices.begin() + level.firstIndex;
+            part.indices.assign(start, start + level.indexCount);
+            if (mat.name == "Strand sand") {
+                if (auto r = strategy::strandShelf(shelf, part); !r) return r;
+                if (auto r = uploadBed(s, m_homeKeys, part, m_beachSand); !r) return r;
+            } else {
+                auto id = addMesh(s, part);
+                if (!id) return Error{id.error()};
+                auto finish = s.addMaterial({.roughness = mat.roughness, .doubleSided = true, .name = mat.name});
+                s.addInstance({.mesh = *id, .material = finish});
+            }
+        }
+        if (!shelf.seated) return Error{"Missing Strand Key bed"};
+
+        using Part = strategy::Groves::Part;
+        std::map<std::string, std::array<Part, 2>> cover;
+        for (const std::string key : {"strand-branch", "strand-grass", "strand-daisies"}) {
+            const bool reed = key != "strand-branch";
+            for (int level = 0; level <= int(reed); ++level) {
+                auto model = strategy::strandModel(key, level * 3);
+                if (!model) return Error{model.error()};
+                if (model->meshes.size() != 1) return Error{"Expected one mesh for " + key};
+                const auto& mesh = model->meshes.front();
+                const auto& mat = model->materials[mesh.material];
+                std::vector<Vertex> vertices;
+                for (const auto& v : mesh.vertices)
+                    vertices.push_back({v.position, v.normal, v.uv, v.color, v.tangent});
+                const auto& lod = mesh.lods.front();
+                auto id = s.addMesh({vertices, std::span(mesh.indices).subspan(lod.firstIndex, lod.indexCount), key});
+                if (!id) return Error{id.error()};
+                const auto finish = s.addMaterial({.surface = reed ? c.plants : SurfaceId{},
+                    .roughness = mat.roughness, .doubleSided = true,
+                    .params = {glm::vec4(0), {}, {}, glm::vec4(level ? 1 : -1, 0, 0, 0)}, .name = key});
+                cover[key][level] = {*id, finish};
+            }
+        }
+        auto file = fs::readAssetText("strand/placement.txt");
+        if (!file) return Error{file.error()};
+        std::istringstream plan(*file);
+        std::string key;
+        glm::vec3 at;
+        float size, yaw, dx, dz;
+        while (plan >> key) {
+            if (!(plan >> at.x >> at.y >> at.z >> size >> yaw >> dx >> dz)) return Error{"Incomplete Strand Key placement"};
+            at += glm::vec3(centre.x, 0, centre.y);
+            auto pose = placed(at, glm::vec3(size), yaw);
+            if (dx != 0 || dz != 0) {
+                const auto slope = glm::quat(glm::vec3(0, 1, 0), glm::normalize(glm::vec3(-dx, 1, -dz)));
+                pose = glm::translate(glm::mat4(1), at) * glm::mat4_cast(slope) * placed({}, glm::vec3(size), yaw);
+            }
+            const auto place = [&](MeshId mesh, MaterialId material) {
+                return s.addInstance({.mesh = mesh, .material = material, .transform = pose, .visible = false});
+            };
+            if (auto it = cover.find(key); it != cover.end()) {
+                const auto& [near, far] = it->second;
+                const auto full = place(near.mesh, near.material);
+                if (!far.mesh) m_flotsam.push_back({full, pose});
+                else m_homeKeys.props.push_back({{{}, place(far.mesh, far.material)}, {{}, full}, at,
+                                                 {.32f * size, 1.65f, .009f * size, 1}});
+            } else if (key.starts_with("coastal-shrub-")) {
+                const auto& bush = m_cayScrub.at(key.back() - '1');
+                m_homeKeys.props.push_back({{{}, place(bush.sparse, m_sparseShoots)},
+                    {place(bush.shrub.stem, m_twigs), place(bush.shrub.crown, m_shoots)}, at,
+                    {1.32f * size, 3.8f, .009f * size, 0}});
+            } else {
+                using enum strategy::SpeciesGroup;
+                const auto group = key.starts_with("coconut-palm-") ? Coconut : Broadleaf;
+                const auto& family = m_islandGroves.families.at(group);
+                auto tree = std::ranges::find(family, key, &strategy::Groves::Tree::name);
+                if (tree == family.end()) return Error{"Missing Strand Key tree " + key};
+                const auto parts = [&](const strategy::Groves::Level& level) {
+                    return TreeParts{place(level.stem.mesh, level.stem.material), place(level.crown.mesh, level.crown.material)};
+                };
+                const auto h = size * tree->height;
+                m_homeKeys.props.push_back({parts(tree->distant), parts(tree->close), at + glm::vec3(0, .7f*h, 0),
+                    {h, 0, 0, -.375f}, 0, 0, group, unsigned(tree - family.begin())});
+            }
+        }
+        return {};
+    }
+
+    void updateFlotsam() {
+        for (const auto& item : m_flotsam) {
+            auto pose = item.pose;
+            const auto p = glm::vec2(pose[3].x, pose[3].z);
+            const bool close = glm::distance(camera.eye(), glm::vec3(pose[3])) < 100;
+            m_scene->setVisible(item.id, close);
+            if (!close) continue;
+            const auto axis = glm::vec2(pose[0].x, pose[0].z);
+            const auto a = waterAt(p - .46f * axis), b = waterAt(p + .46f * axis);
+            pose[3].y += m_desc.level + .5f * (a + b);
+            const auto tilt = std::atan2(b - a, .92f * glm::length(axis));
+            m_scene->setTransform(item.id, glm::rotate(pose, tilt, glm::vec3(0, 0, 1)));
+        }
+    }
+
     Result<void> buildStrategyKeys(Context& c, Scene& s) {
         const auto turf = island::sward(s), aggregate = roadMix(s);
         if (!turf) return Error{turf.error()};
@@ -2283,7 +2417,8 @@ public:
         m_limestone = s.addMaterial({.surface = c.sand, .roughness = .9f,
                                      .params = {glm::vec4(0), glm::vec4(0), glm::vec4(0, 0, 3, 1)}, .name = "limestone"});
         // Preserve the original home grove coordinates independently of the nursery.
-        return buildKeys(s, m_homeKeys, 0, strategy::keys.size(), Random{3966421477u});
+        if (auto r = buildStrand(c, s); !r) return r;
+        return buildKeys(s, m_homeKeys, 0, strategy::strandIndex, Random{3966421477u});
     }
 
     Result<void> uploadBed(Scene& s, SectorMesh& out, const MeshData& data, MaterialId material) {
@@ -2468,6 +2603,7 @@ public:
         resetGroveStats();
         m_blendingCays = m_detailedCays = 0;
         cayWind(m_homeKeys, 1.f, dt);
+        updateFlotsam();
         if (!m_strategy->sea.half) return;
         // The home group stays resident. Keep a wider buffer when flying
         // or looking towards the horizon. Hysteresis prevents edge churn.
@@ -2740,7 +2876,7 @@ public:
         return false;
     }
     void playControls(Context& c) override {
-        if (!m_helm && !m_strategy) return;
+        if (m_surveyCamera || (!m_helm && !m_strategy)) return;
         const bool rayActive = c.renderer.effects().sunShadows == render::SunShadows::RayTraced;
         if (m_menu->open) {
             m_menu->draw(c.app, m_cruiseIndex,
@@ -3026,7 +3162,7 @@ public:
             }
             if (!m_strategy || manualStrategy())
                 driveInput(c, frameDt, active && (!m_strategy || !c.panelsVisible));
-            else if (!m_strategy->transitioning())
+            else if (!m_surveyCamera && !m_strategy->transitioning())
                 m_strategy->handleInput(c, float(std::min(frameDt, .1)));
         }
         if (m_strategy && m_strategy->selected != m_model) {
@@ -3599,6 +3735,8 @@ public:
     }
 
     std::optional<double> value(std::string_view name) const override {
+        if (name == "strand_height" && m_strategy) return openSeaFloor(strategy::keys[strategy::strandIndex].centre);
+        if (name == "strand_flotsam") return double(m_flotsam.size());
         if (name == "grove_close") return m_closeGroveTrees;
         if (name == "grove_wind") return m_groveWind;
         if (name == "grove_bend") return glm::degrees(m_groveBend);
@@ -3812,6 +3950,9 @@ public:
                                       : m_audio.launch.impacts());
         if (name == "float_splashes") return double(m_audio.floats[0].impacts + m_audio.floats[1].impacts);
         if (name == "plane_ready") return double(m_planeReady);
+        if (name == "plane_lod") return m_planeReady ? m_planeLod : -1;
+        if (name == "plane_triangles")
+            return m_planeReady ? double(m_scans->model(m_aircraft[m_planeLod])->triangles()) : 0.;
         if (name == "plane_speed") return m_plane.speed;
         if (name == "plane_climb") return m_plane.climb;
         if (name == "plane_altitude") return m_plane.altitude;
@@ -3982,6 +4123,9 @@ public:
             settings.waterCaustics = *flag;
         } else if (name == "clouds" && flag) {
             m_clouds = *flag;
+        } else if (name == "survey_camera" && m_strategy && flag) {
+            // Let scripted shore inspections keep the supplied eye and lens.
+            m_surveyCamera = *flag;
         } else if (name == "freeze" && flag) {
             m_freeze = *flag;
             m_clock = sectionTime;
@@ -4362,6 +4506,8 @@ public:
         m_foamPool.clear();
         m_foamVisible = 0;
         m_homeKeys = {};
+        m_flotsam.clear();
+        m_surveyCamera = false;
         m_sectors.clear();
         m_horizon.clear();
         m_fadingIsland = {};
@@ -6085,8 +6231,15 @@ private:
         addAircraft();
     }
     void addAircraft() {
-        m_aircraft = m_scans->addModel(m_scans->loadModel("aircraft/Cay172Flight.qmodel", 1.f),
-                                       m_plane.pose(m_desc.level), false);
+        // Saltwind exports the same rig at each distance. Warm the smaller
+        // meshes once so an orbit never queues another decode or upload.
+        static constexpr std::array paths{"aircraft/Cay172Flight.qmodel", "aircraft/Cay172Flight-lod1.qmodel",
+                                          "aircraft/Cay172Flight-lod2.qmodel", "aircraft/Cay172Flight-lod3.qmodel"};
+        m_planeLod = 0;
+        m_planeReady = false;
+        for (std::size_t i = 0; i < paths.size(); ++i)
+            m_aircraft[i] = m_scans->addModel(m_scans->loadModel(paths[i], i ? .5f : 1.f),
+                                             m_plane.pose(m_desc.level), false);
         for (auto& id : m_aircraftLights) id = m_scene->addLight({.intensity = 0.f});
         for (int i = 0; i < 2; ++i) {
             m_aircraftWakes[i] = m_scene->addWake(
@@ -6095,8 +6248,30 @@ private:
                 m_scene->addWake({.halfLength = .65f, .halfWidth = .24f, .draft = .068f, .foam = .62f});
         }
     }
+    Result<void> initPropeller(Context& c, Scene& s) {
+        auto bytes = fs::readAsset("aircraft/Cay172-Shutter.qmodel");
+        if (!bytes) return Error{bytes.error()};
+        auto model = assets::readModel(*bytes);
+        if (!model) return Error{model.error()};
+        if (model->meshes.size() != 1 || model->meshes.front().lods.empty())
+            return Error{"Invalid Cay 172 shutter mesh"};
+        const auto& mesh = model->meshes.front();
+        std::vector<Vertex> vertices;
+        vertices.reserve(mesh.vertices.size());
+        for (const auto& v : mesh.vertices)
+            vertices.push_back({v.position, v.normal, v.uv, v.color, v.tangent});
+        const auto& lod = mesh.lods.front();
+        auto id = s.addMesh({vertices, std::span(mesh.indices).subspan(lod.firstIndex, lod.indexCount), "Cay shutter"});
+        if (!id) return Error{id.error()};
+        const auto mat = s.addMaterial({.surface = c.cayProp, .blend = BlendMode::AlphaBlend,
+                                        .doubleSided = true, .shadows = ShadowMode::None, .name = "Cay blades"});
+        m_propellerExposure = s.addInstance({.mesh = *id, .material = mat, .visible = false, .castsShadows = false});
+        return {};
+    }
     void leaveFlight() {
-        if (m_aircraft) m_scans->removeModel(m_aircraft);
+        m_scene->setVisible(m_propellerExposure, false);
+        for (auto id : m_aircraft)
+            if (id) m_scans->removeModel(id);
         m_aircraft = {};
         for (auto& id : m_aircraftLights) {
             if (id) m_scene->removeLight(id);
@@ -6176,17 +6351,37 @@ private:
                                                .castsShadows = false});
     }
 
+    int flightDetail(glm::vec3 centre) const {
+        if (m_cockpit && flying()) return 0;
+        // Half of the view height in metres at the airframe. Use a dead band
+        // for waves and let a camera cut jump straight to the desired level.
+        constexpr std::array limits{5.5f, 18.f, 48.f};
+        const float span = glm::distance(camera.eye(), centre) * std::tan(.5f * camera.fovY);
+        int level = 0;
+        for (float limit : limits) {
+            if (span < limit * (m_planeLod > level ? .9f : 1.1f)) break;
+            ++level;
+        }
+        return level;
+    }
+
     void updateFlight(float dt) {
         auto& f = m_plane;
-        const auto& model = m_scans->model(m_aircraft);
-        if (!m_planeReady && model.ready() && !model->parts().empty() && model->skins().size() == 1) {
-            const auto maps = model->textures();
-            if (std::none_of(maps.begin(), maps.end(),
-                             [](const auto& map) { return map.state() == assets::AssetState::Loading; })) {
-                m_planeReady = m_rig.animate(f, model->skins()[0]);
-                m_scans->setVisible(m_aircraft, m_planeReady);
+        const int desired = flightDetail(glm::vec3(f.pose(m_desc.level)[3]));
+        const int previous = m_planeLod;
+        if (!m_planeReady || desired != previous) {
+            const auto& next = m_scans->model(m_aircraft[desired]);
+            if (next.ready() && !next->parts().empty() && next->skins().size() == 1 &&
+                std::ranges::all_of(next->textures(), [](const auto& map) { return map.ready(); }) &&
+                m_rig.animate(f, next->skins()[0])) {
+                if (m_planeReady) m_scans->setVisible(m_aircraft[previous], false);
+                m_planeLod = desired;
+                m_planeReady = true;
+                m_scans->setVisible(m_aircraft[desired], true);
             }
         }
+        const auto id = m_aircraft[m_planeLod];
+        const auto& model = m_scans->model(id);
         const glm::vec2 along = f.forward(), port{along.y, -along.x};
         const auto at = [&](float x, float z) { return waterAt(f.pos + x * port + z * along); };
         const float bow = at(0, 1.35f), stern = at(0, -1.35f), left = at(1.08f, 0), right = at(-1.08f, 0);
@@ -6210,8 +6405,17 @@ private:
         m_soundContacts = hits;
         const glm::mat4 pose = f.pose(m_desc.level);
         if (m_planeReady && !model->skins().empty() && m_rig.animate(f, model->skins()[0])) {
-            m_scans->setTransform(m_aircraft, pose, cameraCut);
-            m_scans->setJointPalette(m_aircraft, 0, m_rig.palette, cameraCut);
+            m_scans->setTransform(id, pose, cameraCut || previous != m_planeLod);
+            m_scans->setJointPalette(id, 0, m_rig.palette, cameraCut || previous != m_planeLod);
+            m_scene->setVisible(m_propellerExposure, f.spinning());
+            if (f.spinning()) {
+                // Hold the last exposure on pause. Open immediately on a slow
+                // frame and recover gradually to avoid flicker at variable FPS.
+                if (dt > 0) m_shutterTime = std::max(dt, m_shutterTime * std::exp(-dt * 5.f));
+                const auto pivot = -glm::vec3(model->skins()[0].inverseBindMatrices[7][3]);
+                m_scene->setTransform(m_propellerExposure, glm::translate(pose, pivot));
+                m_scene->setInstanceColor(m_propellerExposure, glm::vec4(1), f.propExposure(m_shutterTime));
+            }
             updateAircraftLights(pose);
         }
         const glm::vec2 motion(f.velocity.x, f.velocity.z);
@@ -8021,7 +8225,10 @@ private:
     bool m_hood = false;
     CayFlight m_plane;
     CayRig m_rig;
-    ModelInstanceId m_aircraft{};
+    InstanceId m_propellerExposure{};
+    float m_shutterTime = 0.f;
+    std::array<ModelInstanceId, 4> m_aircraft{};
+    int m_planeLod = 0;
     std::array<LightId, 5> m_aircraftLights{};
     std::array<WakeId, 4> m_aircraftWakes{};
     bool m_cockpit = false, m_planeReady = false;
@@ -8554,7 +8761,7 @@ private:
     std::unique_ptr<PhysicsWorld> m_world;
     double m_sailTime = 0.0; // the section's clock the physics has reached, and what is left of it for a tick
     double m_owed = 0.0;
-    bool m_freeze = false;
+    bool m_freeze = false, m_surveyCamera = false;
     double m_clock = 0.0;
     // Frames since the waves were held and anything was last set: a script waits for a number of them, so that a
     // capture is the same frame after the view's cut whatever ran before (a wait in seconds ends a frame sooner

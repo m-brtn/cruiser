@@ -15,7 +15,7 @@ enum class Habitat { Strand, Dates, Lagoon, Woodland, Fans };
 inline Habitat habitat(const Cay& cay, std::size_t index) {
     using enum Habitat;
     constexpr std::array home{Strand, Dates, Lagoon, Woodland, Fans, Strand, Lagoon};
-    static_assert(home.size() == keys.size());
+    static_assert(home.size() == strandIndex);
     if (index < home.size()) return home[index];
     // Choose by location, independent of sector load order and chart width.
     const auto x = unsigned(int(std::floor(cay.centre.x / 1000.f)));

@@ -18,7 +18,9 @@ same throttle, steering, buoyancy and drag as Free cruise. The wheel needs forwa
 motion to turn the hull. The pilot can reverse to a nearby point astern or back up for room
 to approach a close target off the beam. Allow room for the turn and for braking.
 
-The mini-map shows seven small islands. All three boats can cross the eight submerged
+The home chart shows seven small islands and Strand Key. Find its long beach
+290 m east and 365 m south of the origin. Approach from the south to see
+the driftwood, gravel banks and flowering dunes. All three boats can cross the eight submerged
 reefs visible through the water. The pale sand around each island rises to a beach where you can run
 aground in **Drive**. The autopilot checks depth across the hull's path, slows near
 shoals and looks for a detour when a crossing is too shallow. Click on an island to stop
@@ -145,6 +147,8 @@ GLBs and credits byte for byte from the Cruiser checkout.
 ```sh
 python3 -B tools/assets/import_groves.py ../saltmarsh/Library
 python3 -B tools/assets/import_groves.py ../saltmarsh/Library --check
+python3 -B tools/assets/import_strand.py
+python3 -B tools/assets/import_strand.py --check
 ```
 
 The check uses the sibling checkout only during asset updates. The
@@ -158,6 +162,29 @@ each come from the Vegetation catalog. Sea oats blend from LOD 0 to LOD 3
 between 7 and 15 m and fade between 42 and 75 m. Shrubs switch between
 24 and 42 m and fade by 125 m. The dry banks carry clumps of grass, while
 the shoal material shows patches of gravel through the water.
+
+Strand Key uses Saltwind's Coast collection. The island bed doubles as the
+one-metre depth grid for navigation. The Blender placement list aligns each
+stand of grass and daisies with the local slope. They blend from LOD 0 to
+LOD 3 over 8–14 m and fade into the ground material over 42–75 m. Branches
+follow the water at both ends. Run the strategy_strand and strategy_roof
+scenarios for close and distant views of the island and night lighting.
+
+Cay 172 retains a fixed rear window above the lined baggage bay.
+The [four aircraft exports](assets_src/aircraft/CREDITS.md) keep the same
+25 flight joints. The cockpit always uses LOD 0. External views use the
+half-height of the camera view at the aircraft, with transitions near
+5.5, 18 and 48 m and 10% hysteresis. The game warms all four levels on
+load to avoid reading the models when zooming. Run `strategy_cay_lod`
+to check the selected levels and `scenarios/strategy_cay_cost.txt` to
+profile each view and a sweep on the 16 km chart.
+
+At 500 rpm and above, the Cay switches from solid blades to the
+[Saltwind shutter profile](assets_src/aircraft/Cay172-Shutter.glb).
+The spinner remains opaque. The shader broadens two arcs with rpm and
+frame duration. At a half-turn per frame the profile loses all angular
+contrast to avoid a stationary silhouette. The minimum exposure is 1/48 s.
+The aircraft simulation and engine audio retain the actual shaft speed.
 
 The hulls, floats and skimming wingtips leave a foam
 trail for up to 16 seconds. The foam spreads across the course, breaks into
@@ -179,7 +206,7 @@ Run `ctest --preset release -R strategy --output-on-failure` for the navigation 
 ### Large chart experiments
 
 Run `./build/release/cruiser --strategy-km 16` to explore a 16 × 16 km chart.
-The other test sizes are 4 and 8 km. They have 19, 67 and 259 islands at
+The other test sizes are 4 and 8 km. They have 20, 68 and 260 islands at
 4, 8 and 16 km respectively. Plain `--strategy` retains the 1.2 km chart.
 Use **N** to issue a long-distance order or jump to an island, then **F**
 to follow the selected unit again.

@@ -1,0 +1,30 @@
+set sea calm
+set sky clear
+set time_of_day 16
+until grove_ready == 1 15
+expect nav_islands == 260
+expect strand_height > 1
+expect strand_flotsam > 0
+set boat_x 290
+set boat_z 420
+click @nav_follow
+set survey_camera on
+camera 0 62 186 290 0 365
+wait .55
+capture strand.png
+camera 0 12 32 290 1 384
+wait .5
+expect grove_trees > 4
+capture meadow.png
+camera 84 3 10 288 1.25 393
+wait .5
+capture strandline.png
+camera 0 14 4 294 0.87 391
+wait .5
+capture daisies.png
+set time_of_day 17.6
+set sky fair
+camera -13 10 7 293 1.04 390
+wait .65
+capture verge.png
+quit

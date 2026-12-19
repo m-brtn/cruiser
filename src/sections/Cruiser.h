@@ -24,7 +24,9 @@ struct Cruiser : private BoatBuilder {
         return V(x, 1.816f, -0.676f) + 0.062f * V(0, -std::sin(dashTilt), std::cos(dashTilt));
     }
 
-    static V sidelight(float side, float t = 0.76f) {
+    // Saltwind sport-cruiser, forward section of the hardtop rail.
+    static constexpr float lightStation = .23f;
+    static V sidelight(float side, float t = lightStation) {
         return glm::mix(roof(side, t * arch), window(side, t, 1), 0.5f) + V(0.0575f * side, 0, 0);
     }
 
@@ -458,8 +460,8 @@ private:
         // Fit the socket to the rolled edge above the glazing. Reverse the
         // longitudinal axis on port so both lenses wind outwards.
         const V centre = sidelight(s);
-        const V axis = s * glm::normalize(sidelight(s, 0.77f) - sidelight(s, 0.75f));
-        const V normal = glm::normalize(glm::cross(axis, window(s, 0.76f, 1) - roof(s, 0.76f * arch)));
+        const V axis = s * glm::normalize(sidelight(s, lightStation + .01f) - sidelight(s, lightStation - .01f));
+        const V normal = glm::normalize(glm::cross(axis, window(s, lightStation, 1) - roof(s, lightStation * arch)));
         const V up = glm::cross(axis, normal);
         constexpr float half = 0.057f;
         constexpr int arc = 6, steps = 2 * arc + 2;

@@ -2,7 +2,7 @@
 set sea calm
 wait .4
 expect nav_width == 16000
-expect nav_islands == 259
+expect nav_islands == 260
 expect nav_horizon == 252
 expect nav_detailed == 0
 expect nav_sectors == 0

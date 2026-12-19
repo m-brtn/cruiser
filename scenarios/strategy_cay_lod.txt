@@ -1,0 +1,35 @@
+set sky clear
+set sea calm
+set time_of_day 9
+until plane_ready == 1 12
+click @nav_plane
+click @nav_follow
+set survey_camera on
+camera 38 14 7 16 1.6 -16
+until plane_lod == 0 5
+wait .25
+expect plane_triangles > 125000
+expect plane_triangles < 150000
+capture near.png
+camera 38 14 21 16 1.6 -16
+until plane_lod == 1 3
+wait .25
+expect plane_triangles < 50000
+expect plane_triangles > 40000
+capture chase.png
+camera 38 14 55 16 1.6 -16
+until plane_lod == 2 3
+wait .25
+expect plane_triangles < 20000
+expect plane_triangles > 15000
+capture orbit.png
+camera 38 14 185 16 1.6 -16
+until plane_lod == 3 3
+wait .25
+expect plane_triangles < 9500
+expect plane_triangles > 7000
+capture chart.png
+camera 38 14 7 16 1.6 -16
+until plane_lod == 0 3
+expect plane_ready == 1
+quit

@@ -1,0 +1,71 @@
+# Run manually with --strategy-km 16 --window 1280x720 --no-settings --offscreen.
+set sky clear
+set sea calm
+set time_of_day 9
+until plane_ready == 1 12
+click @nav_plane
+click @nav_follow
+set survey_camera on
+camera 38 14 7 16 1.6 -16
+wait .45
+expect plane_lod == 0
+perf_begin cay_lod0
+wait 2.5
+perf_end
+camera 38 14 21 16 1.6 -16
+wait .45
+expect plane_lod == 1
+perf_begin cay_lod1
+wait 2.5
+perf_end
+camera 38 14 55 16 1.6 -16
+wait .45
+expect plane_lod == 2
+perf_begin cay_lod2
+wait 2.5
+perf_end
+camera 38 14 185 16 1.6 -16
+wait .45
+expect plane_lod == 3
+perf_begin cay_lod3
+wait 2.5
+perf_end
+perf_begin cay_sweep
+camera 38 14 55 16 1.6 -16
+wait .24
+camera 38 14 21 16 1.6 -16
+wait .24
+camera 38 14 7 16 1.6 -16
+wait .24
+camera 38 14 21 16 1.6 -16
+wait .24
+camera 38 14 55 16 1.6 -16
+wait .24
+camera 38 14 185 16 1.6 -16
+wait .24
+camera 38 14 55 16 1.6 -16
+wait .24
+camera 38 14 21 16 1.6 -16
+wait .24
+camera 38 14 7 16 1.6 -16
+wait .24
+camera 38 14 21 16 1.6 -16
+wait .24
+camera 38 14 55 16 1.6 -16
+wait .24
+camera 38 14 185 16 1.6 -16
+wait .24
+camera 38 14 55 16 1.6 -16
+wait .24
+camera 38 14 21 16 1.6 -16
+wait .24
+camera 38 14 7 16 1.6 -16
+wait .24
+camera 38 14 21 16 1.6 -16
+wait .24
+camera 38 14 55 16 1.6 -16
+wait .24
+camera 38 14 185 16 1.6 -16
+wait .24
+perf_end
+quit

@@ -31,6 +31,7 @@ up E
 tap V
 wait 0.35
 expect plane_cockpit == 1
+expect plane_lod == 0
 capture cockpit.png
 tap Escape
 mark plane_altitude
