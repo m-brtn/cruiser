@@ -1,7 +1,15 @@
 # Cruiser
 
-A coastal boating game built on [Quench bc60024](https://github.com/m-brtn/Quench/commit/bc60024196589747c98bc92bb5972b087c107241) with shared bow spray and submerged propeller wakes. The island town,
-its vegetation, the offshore fleet, the boats and the game's shader sources live here.
+Cruiser is a coastal boating game built on [Quench 0.31.0](https://github.com/m-brtn/Quench/releases/tag/v0.31.0).
+Take the helm, direct the fleet from the chart or fly the Cay 172 above the islands.
+
+[Drive the Cruiser in a WebGPU browser](https://m-brtn.github.io/Quench/?--helm) ·
+[Play on macOS](#play-on-macos) · [What's new in 0.29.0](docs/releases/v0.29.0.md)
+
+In the Quench web demo, hold **W** to accelerate and use **A/D** to turn.
+Watch the spray on the outside of the turn, then press **B** to compare the
+three boats. For [Strategy](#open-sea-strategy), Strand Key and the
+[floatplane](#fly-the-cay-172), launch the full game.
 
 ## Open Sea strategy
 
@@ -271,7 +279,10 @@ Press Esc and choose **Graphics → Distant scenery** to compare the far shore w
 This switch controls blur, tree detail and palm movement together. The game remembers it
 independently of the quality preset.
 
-**Night** opens with the moon over the anchored yacht. Look up to see Orion on a
+**Night** opens with the moon over the anchored yacht. Orbit the Sport Cruiser
+to see the red port and green starboard lights on the forward corners of the
+hardtop. From astern you can see the warm cockpit lighting and the submerged
+lamps shining through the wake. Look up to see Orion on a
 clear night. The star field represents a fixed sky at 25° N. For the illuminated storm shelf,
 choose **Storm** and **Pause → Graphics → Clouds → Volumetric**. The night and storm
 camera returns to the chase angle as you accelerate.
@@ -297,6 +308,8 @@ Low water always shows the sky alone.
 Start with `--saltmarsh` and compare **Graphics → Shadow range** while paused.
 **Full** keeps the original distance for each cruise. **120 m max** limits the reach
 of dynamic sun shadows. Shorter ranges, mesh detail and shadow map resolution stay unchanged.
+
+### Compare the three boats
 
 After **Saltmarsh**, **Next cruise** selects **Bowrider**, then **Yacht**, **Cay 172**, **Fastback GT** and **Day**.
 Start directly with `./build/release/cruiser --yacht` or `./build/release/cruiser --bowrider`.
@@ -354,8 +367,9 @@ to check steering, load transfer, braking, real street travel and route changes.
 
 ### Listen to the fleet
 
-Try [Drive the cruiser](https://m-brtn.github.io/Quench/?--helm) in a WebGPU browser.
-Hold **W** to accelerate, release it to coast, press **B** to switch boats and **P** to pause.
+In [Drive the Cruiser](https://m-brtn.github.io/Quench/?--helm), release **W** at
+speed to hear the propellers slow while water still rushes past the hull.
+Press **P** to pause.
 The [Quench audio demo](https://m-brtn.github.io/Quench/) has separate throttle and speed
 controls under **Audio → Listen**. For the Cay 172 on the water and in flight, run Cruiser.
 
@@ -410,9 +424,9 @@ done
 
 For an audio comparison, record `scenarios/cay172_cabin.txt` with the capture
 options above. It starts in the cockpit, switches outside at full power, then
-reduces power and returns inside. The separate cabin resonances require the
-local Quench build with the direct-drive audio changes. The current pin still
-uses the original cabin filter.
+reduces power and returns inside. The pinned engine models cabin resonances
+separately from the exterior sound of the engine and propeller. Press **V**
+for the cockpit and **C** for the chase camera to compare them in flight.
 
 Select **Cay 172** after **Yacht** or run `./build/release/cruiser --cay172`.
 Hold **W** to reach full power, then release it. Power holds its setting.
