@@ -15,6 +15,11 @@ the catalog with `python3 tools/assets/import_vessels.py`.
 Sources live in Saltwind under `Library/blender`. The hulls use Saltwind
 marine materials, wood and original markings. The canvas uses the shared
 polyester weave with UV-mapped seams, reinforcement and emblems.
+During export, `tools/assets/rig_sails.py` binds each mainsail and jib to
+37 animation joints at all four levels. The binding bakes the catalog
+node translation into the skinned mesh and keeps the original faces,
+UVs and materials. Joint zero anchors the luff. The remaining joints
+drive changes in camber and movement of the trailing edge in `SailRig.h`.
 See `Detail/Surfaces/Jetcraft.md`, `Detail/Surfaces/Sailcloth`,
 `Detail/Surfaces/Tiki26` and `Library/packs/sloop-22` in the catalog.
 The reference drawings, manuals and brand artwork are not distributed here.

@@ -552,8 +552,12 @@ private:
             for (float z : {1.41f, 1.84f}) bar({s * 0.51f, 0.62f, z}, {s * 0.51f, 1.02f, z}, 0.038f);
             block({s * 1.081f, 0.96f, 2.842f}, {0.09f, 0.067f, 0.897f}, white);
         }
-        for (float x : {-0.625f, 0.f, 0.625f}) {
+        // The transom brackets stay fixed. Instance the existing centre
+        // engine mesh at each of the three swivel axes.
+        for (float x : {-0.625f, 0.f, 0.625f})
             block({x, 0.583f, 4.42f}, {0.14f, 0.29f, 0.238f}, rubber);
+        closeDetail([&] {
+            constexpr float x = 0.f;
             block({x, 0.907f, 4.801f}, {0.273f, 0.395f, 0.384f}, rubber, Paint, 0.167f);
             block({x, 1.194f, 4.82f}, {0.266f, 0.022f, 0.331f}, rail, Steel, 0.016f);
             for (int i = 0; i < 4; ++i) block({x, 1.011f + i * 0.031f, 5.183f}, {0.126f, 0.009f, 0.008f}, rail, Steel);
@@ -561,7 +565,7 @@ private:
             block({x, 0.302f, 4.737f}, {0.213f, 0.023f, 0.239f}, rubber);
             globe({x, -0.291f, 4.784f}, {0.103f, 0.089f, 0.27f}, rubber);
             block({x, 0.026f, 4.733f}, {0.096f, 0.524f, 0.155f}, rubber, Paint, 0.061f);
-        }
+        });
         navigation({0, 2.557f, -0.44f}, 1.082f, 0.43f);
     }
     void pilotBridge();

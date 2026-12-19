@@ -7,6 +7,8 @@ the catalog's own writer, preserving the common origin of its whole boat.
 from pathlib import Path
 import sys
 
+from rig_sails import LUFFS, bind_sail
+
 ROOT = Path(__file__).resolve().parents[2]
 DEST = ROOT / "assets_src/vessels"
 CATALOG = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT.parent / "saltmarsh/Library"
@@ -26,6 +28,8 @@ for key in ("sloop-22", "tiki-26", "jet-190", "spark"):
             for lod in range(4):
                 path = DEST / f"{member}-lod{lod}.glb"
                 blob = serve.glb(key, lod)
+                if member in LUFFS:
+                    blob = bind_sail(blob, member)
                 if not path.exists() or path.read_bytes() != blob:
                     path.write_bytes(blob)
                 outputs.append(path.relative_to(DEST.parent))

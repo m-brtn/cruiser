@@ -9,10 +9,13 @@ N72CQ marking. The wings span 10.82 m (10.894 m across the strobes), with two
 
 Saltwind owns the editable scene, livery artwork and previews for
 `cay-172` in `Detail/Aircraft/Cay172/`. The gauge faces and airframe
-markings share one packed 4096 × 2048 PNG. The 1024 × 1024 sRGB sheet
+markings share one packed 4096 × 2048 PNG. The 1024 × 1024 sRGB detail sheet
 contains mounting hardware, quilting, coaming stitches, wing fasteners,
-defroster slots and panel markings. Lower levels halve both texture
-dimensions at each step. These are original Saltwind maps. Rebuild the saved scene
+defroster slots and panel markings. A second 1024 × 1024 sRGB sheet,
+`Cay172-Cabin.png`, supplies the placards, switch and breaker legends,
+yoke badges, upholstery grain, perforated door inserts and carpet. Its
+editable SVG lives alongside the Blender scene. Lower levels halve the
+texture dimensions at each step. These are original Saltwind maps. Rebuild the saved scene
 with the aircraft instructions in Saltwind's `Library/README.md`.
 After publication, refresh all four levels and the matching
 `Cay172-Shutter.glb` from the Cruiser root. The latter is a companion

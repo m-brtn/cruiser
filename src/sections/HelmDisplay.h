@@ -8,7 +8,7 @@ namespace demo {
 // Speed through water is signed along the keel. The direction of thrust
 // can already be astern while the hull is still making way ahead.
 inline void helmDisplay(ImDrawList& draw, ImVec2 base, float width, float speed, float yaw, float roll, float helm,
-                        float throttle, bool capsized, const FleetBoat& craft) {
+                        float throttle, bool capsized, const FleetBoat& craft, bool mobile) {
     constexpr auto mint = IM_COL32(136, 247, 216, 255), white = IM_COL32(241, 251, 255, 255),
                    dim = IM_COL32(169, 197, 208, 255), amber = IM_COL32(255, 182, 97, 255);
     const float s = std::min(1.18f, width / 366.f);
@@ -28,9 +28,10 @@ inline void helmDisplay(ImDrawList& draw, ImVec2 base, float width, float speed,
     if (rig) {
         const auto& c = craft.control;
         const auto state = c.canvas == 0 ? "BARE" : glm::length(craft.loads.air) < 5.f ? "LUFF" : "SAIL";
+        const auto hint = mobile ? "" : c.canvas == 0 ? "    [G] RAISE" : "    [G] LOWER";
         label(0, -83, 13, mint,
-              std::format("{}{}    SHEET {:.0f} / {:.0f} DEG", state, std::abs(throttle) > .015f ? " + AUX" : "",
-                          glm::degrees(std::abs(craft.dynamics.sails.front().sheet)), glm::degrees(c.sheetLimit)));
+              std::format("{}{}    SHEET {:.0f} / {:.0f} DEG{}", state, std::abs(throttle) > .015f ? " + AUX" : "",
+                          glm::degrees(std::abs(craft.dynamics.sails.front().sheet)), glm::degrees(c.sheetLimit), hint));
     }
     label(-136, -61, 11, dim, "KNOTS");
     label(-136, -47, 24, white, std::format("{:.1f}", std::abs(speed) * 1.94384f));

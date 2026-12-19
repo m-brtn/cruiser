@@ -1,10 +1,10 @@
 # Cruiser
 
-Cruiser is a coastal boating game built on [Quench 0.32.0](https://github.com/m-brtn/Quench/releases/tag/v0.32.0).
+Cruiser is a coastal boating game built on [Quench 0.32.1](https://github.com/m-brtn/Quench/releases/tag/v0.32.1).
 Take the helm, direct the fleet from the chart or fly the Cay 172 above the islands.
 
 [Drive the Cruiser in a WebGPU browser](https://m-brtn.github.io/Quench/?--helm) ·
-[Play on macOS](#play-on-macos) · [What's new in 0.30.0](docs/releases/v0.30.0.md)
+[Play on macOS](#play-on-macos) · [What's new in 0.31.0](docs/releases/v0.31.0.md)
 
 In the Quench web demo, hold **W** to accelerate and use **A/D** to turn.
 Watch the spray on the outside of the turn, then press **B** to compare the
@@ -184,6 +184,15 @@ between 65 and 96 m and the flowers between 85 and 115 m. Branches
 follow the water at both ends. Run the strategy_strand and strategy_roof
 scenarios for close and distant views of the island and night lighting.
 
+The home lagoon also uses Dune meadow and Beach daisies on the two natural
+banks. Both modes share the four Saltwind levels for Cleft limestone,
+Undercut reef ledge and Limestone spur. Rock Face 03 supplies the colour,
+normal and packed surface maps. Small flakes disappear before the larger
+ledges as the projected area shrinks. The lagoon has additional eelgrass
+beds between outcrops and broken stretches of gravel on the exposed bottom.
+Run `scenarios/water_lagoon.txt` for views from below the surface, from
+above the reef and from the sand out to the full spit.
+
 Cay 172 retains a fixed rear window above the lined baggage bay.
 The [four aircraft exports](assets_src/aircraft/CREDITS.md) keep the same
 25 flight joints. The cockpit always uses LOD 0. External views use the
@@ -292,7 +301,7 @@ in flight also returns to its mooring.
 | Choose in Fleet | What to try |
 | --- | --- |
 | Sport Cruiser, Bowrider, Motor Yacht | [Compare sterndrives, an outboard and twin shafts](#compare-the-three-boats). |
-| Pilot, Angler | Try the flybridge launch with a single shaft and rudder, then the quicker boat with three outboards. |
+| Pilot, Angler | Try the flybridge launch with a single shaft and rudder, then steer the Angler's three outboards together with **A / D**. |
 | Jet 190, Spark 90 | [Steer under power](#jet-propulsion-and-sailing) and try the reverse bucket. |
 | Sloop 22, Tiki 26 | [Sail or motor](#jet-propulsion-and-sailing) a monohull and a catamaran. |
 | Cay 172 | [Take off from the bay](#fly-the-cay-172) and look back at the moorings. |
@@ -400,19 +409,31 @@ shows speed along the keel through the water (knots and km/h), heading,
 steering input, signed power demand and heel. AHEAD or ASTERN follows the
 motion of the boat while reversing. With sails it adds rig status and the
 actual main angle / permitted maximum in degrees. On touch screens use LOW / UP for the sails and IN / OUT for trim.
-Try a turn across the wind. The sheets change sides. Heading into the wind
-takes the drive out of the sails. With a jet, steering authority depends on flow.
+Try a turn across the wind. Watch the main and jib flatten and fill on the
+new tack. Heading into the wind takes the drive out of the sails and lets
+their free edges flutter. The helm shows **[G] LOWER** or **[G] RAISE**.
+
+With a jet, steering authority depends on flow. Jet 190 loses some speed
+climbing a wave and dampens pitching while the hull is in contact with water.
+As the boat planes, the outside chine takes more of the load. The hull
+banks into a turn and changes sides as the yaw rate reverses.
+On **Jet 190**, press or tap **V** to switch between the chase and deck
+views. The deck camera follows hull roll, shifts with acceleration at the
+seat and looks into the turn. **C** returns directly to chase view.
 
 Spark has a smaller jet, a moving handlebar and a separate reverse bucket.
-At speed, steering input takes turn rate into account and the rider shifts
-weight into the turn. The rider is included in the loaded mass without a
+Power builds progressively off the line. Hold **W** and full **A** or **D**
+to carve a tight circle. The rider leans in and the hull sheds speed through
+the turn. Straighten the bars to accelerate again.
+The rider is included in the loaded mass without a
 character mesh. Both jet pumps keep spinning forward in reverse.
 The running lights on Bluefin, Mistral and Moana follow the hull, with
 warm cockpit lamps and a pair of underwater lights at the stern. Spark
 retains the daytime fittings on the reference craft.
 
 On **Spark 90** (Skipper), press or tap **V** once for the rider's view,
-twice to look down at the instruments and again to return to chase view.
+twice to lean closer to the bars while keeping the water ahead in view,
+and again to return to chase view.
 **W** pulls the short right throttle trigger. **S** pulls the longer left
 brake and reverse lever. Watch the deck-mounted LCD as you release the throttle.
 It shows speed in km/h, an RPM bar and the drive setting (**F**, **N** or **R**).
@@ -426,7 +447,7 @@ Refresh them with `python3 tools/assets/import_vessels.py`. Each member keeps
 the catalog origin across all four authored levels. LOD switches at 24, 65 and
 155 m with a 12% return margin. Check all four with `water_craft`.
 The game feeds controls, wind and hull motion to Quench's
-[BoatDynamics](https://github.com/m-brtn/Quench/blob/v0.32.0/docs/water.md#boat-dynamics)
+[BoatDynamics](https://github.com/m-brtn/Quench/blob/v0.32.1/docs/water.md#boat-dynamics)
 and applies the resulting forces and moments to the active body.
 
 ### Drive the Fastback GT

@@ -1,5 +1,7 @@
 #pragma once
 
+#include "SailRig.h"
+
 #include <quench/physics/BoatDynamics.h>
 #include <quench/render/SceneAssets.h>
 
@@ -58,13 +60,21 @@ struct FleetBoat {
     V half{}, origin{};
     std::array<std::array<Id, Count>, 4> models{};
     int lod = -1;
-    std::array<bool, 2> mirrored{};
+    std::array<SailRig, 2> cloth{};
+    double lastWind = -1;
     float spin = 0.f;
     Display display{};
 
     bool harbourHull() const { return type == Pilot || type == Angler; }
+    int riderViews() const { return type == Spark ? 2 : type == Jet ? 1 : 0; }
     bool rigged() const { return type == Sloop || type == Tiki; }
     explicit operator bool() const { return type != None; }
+
+    static constexpr std::array outboards{-.625f, 0.f, .625f};
+    static M outboardPose(float x, float angle) {
+        const V pivot{0, 0, 4.58f};
+        return glm::translate(glm::rotate(glm::translate(M(1), pivot + V(x, 0, 0)), angle, V(0, 1, 0)), -pivot);
+    }
 
     void load(Assets& assets, Type choice) {
         type = choice;
@@ -93,12 +103,17 @@ struct FleetBoat {
                 half = {1.31f, .59f, 4.15f};
                 b.mass = 3840.f;
                 b.hulls.push_back({{0, -.1f, 0}, 7.94f, 2.57f, .43f, .026f, 10.2f});
-                for (float x : {-.625f, 0.f, .625f})
+                // Effective lateral area of the keel and the three lower units.
+                b.foils.push_back({{0, -.42f, -.75f}, .065f});
+                for (float x : outboards) {
+                    // The submerged lower units steer even when the props unload on plane.
+                    b.foils.push_back({{x, -.39f, 4.74f}, .045f, .38f});
                     b.drives.push_back({.outlet = {x, -.391f, 4.784f},
                                         .thrust = 7100,
                                         .freeSpeed = 26.f,
                                         .helm = .38f,
                                         .diameter = .36f});
+                }
             }
             return;
         }
@@ -173,16 +188,86 @@ struct FleetBoat {
         }
     }
 
-    float steer(float input, float speed, float yawRate) const {
-        if (type == Angler) return input * glm::mix(1.f, .21f, glm::smoothstep(3.f, 17.f, std::abs(speed)));
-        if (type != Spark) return input;
-        // A rider eases the bars as the jet accelerates. Feed back turn
-        // rate to avoid a snap spin when the intake re-enters the water.
-        // This only aims the nozzle. There is no steering force at idle.
-        const float run = glm::smoothstep(0.f, 18.f, std::abs(speed));
-        const float lock = glm::mix(.58f, .113f, run);
-        const float desired = input * glm::mix(1.7f, .46f, run);
-        return std::clamp(input * lock + .22f * (desired + yawRate), -1.f, 1.f);
+    void setControls(float dt, float throttle, float rudder, float speed, float yawRate) {
+        control.helm = rudder;
+        for (auto& motor : dynamics.drives) motor.command = throttle;
+        auto& drive = dynamics.drives.front();
+        if (type == Jet) {
+            // On plane the outside chine takes more of the load. Shift the
+            // support opposite the turn, proportional to lateral acceleration.
+            // Starboard turns have negative yaw rate in world coordinates.
+            const auto& hull = dynamics.hulls.front();
+            const float run = glm::smoothstep(.35f * hull.planingSpeed, hull.planingSpeed, speed);
+            const float lateralG = -speed * yawRate / 9.81f;
+            const float limit = .12f * hull.beam;
+            control.balance = run * std::clamp(.40f * lateralG, -limit, limit);
+        }
+        if (type == Angler) {
+            control.helm *= glm::mix(1.f, .88f, glm::smoothstep(3.f, 17.f, std::abs(speed)));
+            const float angle = control.helm * drive.helm;
+            for (size_t i = 0; i < outboards.size(); ++i) {
+                const auto swivel = outboardPose(outboards[i], angle);
+                dynamics.drives[i].outlet = V(swivel * glm::vec4(0, -.391f, 4.784f, 1));
+                dynamics.foils[1 + i].centre = V(swivel * glm::vec4(0, -.39f, 4.74f, 1));
+            }
+            // The outside chine carries more load in a powered turn.
+            control.balance = .20f * control.helm * glm::smoothstep(2.f, 11.f, speed);
+        }
+        if (type == Spark) {
+            // Ease the pump onto plane. Keep full bucket braking available.
+            if (throttle > 0) drive.command *= glm::mix(.69f, 1.f, glm::smoothstep(2.f, 12.f, speed));
+            // Starboard helm gives negative world yaw. Ease the nozzle as
+            // the turn develops, and open it again as the hull slows down.
+            const float run = glm::smoothstep(3.f, 19.f, std::abs(speed));
+            const float desired = rudder * glm::mix(1.22f, .80f, run);
+            control.helm = std::clamp(rudder * glm::mix(.58f, .10f, run) + .52f * (desired + yawRate), -1.f, 1.f);
+            // 82 kg rider moving up to 48 cm, plus the shift in chine load.
+            const float arm = 82.f * .48f / dynamics.mass + .06f * glm::smoothstep(7.f, 15.f, speed);
+            const float lean = arm * rudder * glm::smoothstep(2.f, 9.f, speed);
+            control.balance += (lean - control.balance) * (1.f - std::exp(-4.f * dt));
+        }
+        if (drive.type == Dynamics::Propulsion::Waterjet && drive.command < 0.f)
+            drive.command *= glm::mix(.47f, 1.f, glm::smoothstep(-2.8f, 1.f, speed));
+    }
+
+    void waterjetRide(const Dynamics::Motion& body, V current, V ahead, float speed) {
+        if (type != Jet && type != Spark) return;
+        // Scale the added water loads by actual support, excluding the jet.
+        // Reduce planing lift on the deeper V, damp heave and pitch, and
+        // never pull a dry hull down onto the wave.
+        const float mass = dynamics.mass;
+        const float support = std::max(0.f, loads.force.y - loads.propulsion.y);
+        const float wetMass = std::min(mass, support / 4.f);
+        const float run = glm::smoothstep(2.f, 8.f, speed);
+        const auto relative = body.velocity - current;
+        const float relief = (type == Spark ? 1.f : 3.65f) * run + 3.f * relative.y;
+        loads.force.y -= std::min(support, wetMass * relief);
+        const V right(-ahead.z, 0, ahead.x);
+        loads.torque -= wetMass * right * glm::dot(body.angular, right) * (type == Spark ? 1.1f : 5.f);
+        if (type == Jet) {
+            // Running into a crest costs speed. Absorb part of the upward
+            // impulse in the added water mass rather than launching off it.
+            const float impact = std::max(0.f, loads.force.y - loads.propulsion.y - mass * 9.81f);
+            loads.force.y -= .35f * run * impact;
+            loads.force -= ahead * (.27f * run * impact);
+            return;
+        }
+
+        // Sponson bite opposes sideslip. Induced drag follows the actual
+        // yaw rate, so full pump demand can sustain a tight circle without
+        // carrying straight-line speed into it. No change to yaw or pose.
+        const float turn = std::min(1.f, std::abs(body.angular.y));
+        const float drag = speed * std::min(1.f, .062f * speed) * turn * turn;
+        loads.force -= wetMass * run * (ahead * drag + right * glm::dot(relative, right) * 6.f);
+        const float bank = (body.rotation * V(1, 0, 0)).y;
+        const float lean = 2.1f * control.balance;
+        loads.torque += ahead * wetMass * (4.f * (bank + lean) - .95f * glm::dot(body.angular, ahead));
+    }
+
+    void trimCloth(double time, V apparent) {
+        const float dt = lastWind < 0 ? 1.f : float(std::clamp(time - lastWind, 0., .1));
+        lastWind = time;
+        for (size_t i = 0; i < cloth.size(); ++i) cloth[i].advance(dt, apparent, dynamics.sails[i].sheet, i == 1);
     }
 
     void unload(Assets& assets) {
@@ -302,18 +387,13 @@ struct FleetBoat {
         V tack = cat ? V(0, 1.04f, -3.48f) : V(0, .976f, -3.09f);
         V stay = cat ? V(0, 7.11f, 2.928f) : V(0, 7.349f, 2.52f);
         M boom = rotate(hull, mast, up, -dynamics.sails[0].sheet);
-        // The published cloth has its belly towards +X. Flip the
-        // camber on the opposite tack, keeping the luff on its stay.
-        auto belly = [&](M base, int sail) {
-            float sheet = dynamics.sails[sail].sheet;
-            if (std::abs(sheet) > .015f && (sheet > 0) != mirrored[sail]) {
-                mirrored[sail] = sheet > 0;
-                cut = true;
-            }
-            return mirrored[sail] ? glm::scale(base, V(-1, 1, 1)) : base;
+        auto canvas = [&](Part part, int i, M transform, V pivot, V axis) {
+            const auto id = models[lod][part];
+            if (control.canvas > 0.f) assets.setJointPalette(id, 0, cloth[i].pose(pivot + origin, axis), cut);
+            draw(part, transform, control.canvas > 0.f);
         };
-        draw(Main, belly(boom, 0), control.canvas > 0.f);
-        draw(Jib, belly(rotate(hull, tack, stay, -dynamics.sails[1].sheet), 1), control.canvas > 0.f);
+        canvas(Main, 0, boom, mast, up);
+        canvas(Jib, 1, rotate(hull, tack, stay, -dynamics.sails[1].sheet), tack, stay);
         spin = std::remainder(spin + drive.rpm * 185.f * dt, glm::two_pi<float>());
         if (cat) {
             draw(Propeller, rotate(hull, {0, -.125f, 2.871f}, {0, 0, 1}, spin));

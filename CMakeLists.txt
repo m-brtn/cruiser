@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.28)
 if(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0 CACHE STRING "Minimum macOS version" FORCE)
 endif()
-project(Cruiser VERSION 0.30.0 LANGUAGES C CXX)
+project(Cruiser VERSION 0.31.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 1d7ba5dee51573cf50504fcbdf508dce96773982)
+    GIT_TAG 6f25cac1740e0c241e40fac2918af819714e047d)
 FetchContent_MakeAvailable(quench)
 
 # The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
@@ -41,6 +41,9 @@ quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src
            strand/strand-grass-lod2.glb strand/strand-grass-lod3.glb
            strand/strand-daisies-lod0.glb strand/strand-daisies-lod1.glb
            strand/strand-daisies-lod2.glb strand/strand-daisies-lod3.glb
+           strand/reef-cleft-lod0.glb strand/reef-cleft-lod1.glb strand/reef-cleft-lod2.glb strand/reef-cleft-lod3.glb
+           strand/reef-scarp-lod0.glb strand/reef-scarp-lod1.glb strand/reef-scarp-lod2.glb strand/reef-scarp-lod3.glb
+           strand/reef-spur-lod0.glb strand/reef-spur-lod1.glb strand/reef-spur-lod2.glb strand/reef-spur-lod3.glb
            saltmarsh/Saltmarsh.glb aircraft/Cay172Flight.glb aircraft/Cay172Flight-lod1.glb
            aircraft/Cay172Flight-lod2.glb aircraft/Cay172Flight-lod3.glb aircraft/Cay172-Shutter.glb
            vegetation/groves.glb vegetation/garden.glb

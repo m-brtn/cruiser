@@ -110,6 +110,24 @@ QuenchSurface tidalRock(QuenchSurface s, QuenchSurfaceInput i) {
     // Bleached ledges above the spray line, olive staining in damp hollows.
     float luma = dot(rock,float3(0.25,0.65,0.10));
     float fleck = stoneNoise(i.world*8.6);
+    if (quenchMaterial.params[1].x < -4.5) {
+        // Saltwind patina holds the long stains and sheltered underside.
+        // Colonies spread from the scan's cavities and break up at the grain scale.
+        float grain = stoneNoise(i.world*38.0);
+        float mat = smoothstep(0.39,0.68,0.57*weather + 0.43*fleck + 0.24*(grain-0.5)
+                               + 0.32*(1.0-arm.x) + 0.12*n.y);
+        float3 tint = lerp(float3(1.68,0.89,0.61),float3(0.71,0.83,0.54),mat);
+        float3 mineral = lerp(rock,luma*tint,0.84);
+        float width = max(length(ddx(i.world)),length(ddy(i.world)));
+        float speck = sandShows(.017,width)*(stoneNoise(i.world*124.0)-.5);
+        float pits = smoothstep(.60,.84,grain+.53*speck);
+        float3 crust = lerp(i.color.rgb,i.color.ggg,.42);
+        s.albedo = mineral * i.custom.rgb * (.21 + 1.43*crust) * (.69 + .71*grain + .72*speck);
+        s.albedo *= lerp(float3(1,1,1),float3(1.37,1.05,.86),pits);
+        s.occlusion = arm.x * lerp(0.43,1.0,saturate(0.53+0.65*n.y));
+        s.roughness = 0.31 + 0.48*arm.y + 0.13*mat;
+        return relief(s,i.world,.0043*grain+.0031*speck-.002*pits);
+    }
     float tide = i.world.y + 0.48*(weather-0.5) + 0.23*(fleck-0.5) + 0.28*(arm.x-1.0);
     float wet = 1.0-smoothstep(0.05,0.68,tide);
     float chalk = smoothstep(0.38,0.82,weather+0.25*n.y+0.18*(fleck-0.5));
@@ -1046,13 +1064,13 @@ QuenchSurface seaBed(QuenchSurface s, QuenchSurfaceInput i, float depth, float w
     const float3 leaf = lerp(float3(0.021,0.056,0.039),float3(0.12,0.151,0.054),lace)*(1.0+0.8*blade);
     const float3 sand = lerp(s.albedo,sandBed,shelf);
     const float fade = smoothstep(0.2,0.56,depth);
+    // Sand drifts and narrower current-aligned channels follow the same
+    // direction across the outer cays and the lagoon.
+    const float2 flow = float2(0.81*q.x+0.59*q.y,0.81*q.y-0.59*q.x);
+    const float drift = valueNoise(flow*float2(0.056,0.115)+warp*0.67)-0.5;
+    const float bar = valueNoise(flow*float2(0.113,0.36)+drift*1.7)-0.5;
+    const float patch = drift*1.65+bar*0.82+(lace-0.5)*0.43;
     if (cay) {
-        // A broad drift of sand broken up by smaller current-aligned
-        // streaks. Cover blends straight into coral without pale outlines.
-        const float2 flow = float2(0.81*q.x+0.59*q.y,0.81*q.y-0.59*q.x);
-        const float drift = valueNoise(flow*float2(0.056,0.115)+warp*0.67)-0.5;
-        const float bar = valueNoise(flow*float2(0.113,0.36)+drift*1.7)-0.5;
-        const float patch = drift*1.65+bar*0.82+(lace-0.5)*0.43;
         const float edge = depth - i.uv.y*2.35 + patch*1.25 + warp*0.52;
         const float strand = smoothstep(0.12,1.48,edge);
         const float gap = smoothstep(-0.15,0.64,patch+0.24*(head-0.5));
@@ -1064,21 +1082,20 @@ QuenchSurface seaBed(QuenchSurface s, QuenchSurfaceInput i, float depth, float w
         s.occlusion *= 1.0-strand*lerp(0.22*growth,0.28,reef);
     } else {
         const float grassCover = growth*(1.0-smoothstep(0.01,0.18,hard));
-        s.albedo = lerp(s.albedo,lerp(lerp(sand,polyps,reef),leaf,0.94*grassCover),fade);
-        s.occlusion *= 1.0-0.28*reef-0.22*grassCover;
+        // Break up the broad limestone tint with sand fingers across the
+        // rim and small detached heads on its sheltered side.
+        const float lagoon = (1.0-shelf)*band*sandShows(4.0,w);
+        const float ledge = max(hard,1.0-smoothstep(0.12,0.55,sand.g));
+        const float scour = bar+0.38*drift+0.46*(head-0.5)+0.29*(lace-0.5);
+        const float gaps = lagoon*smoothstep(-0.15,0.29,scour+0.34*(1.0-ledge))*smoothstep(0.0,0.59,max(ledge,reef));
+        const float rubble = lagoon*smoothstep(0.31,0.64,-scour-0.31*patch)*0.84;
+        const float colony = max(reef,rubble);
+        const float3 rock = lerp(sand,polyps,colony);
+        const float3 bottom = lerp(rock,leaf,0.94*grassCover);
+        s.albedo = lerp(s.albedo,lerp(bottom,sandBed,gaps),fade);
+        s.occlusion *= 1.0-(0.28*colony+0.22*grassCover)*(1.0-gaps);
     }
     return s;
-}
-
-QuenchSurface coralHead(QuenchSurface s, float3 p) {
-    const float w = max(length(ddx(p)),length(ddy(p)));
-    const float folds = stoneNoise(p*float3(7.7,3.8,7.7));
-    const float maze = 1.0-smoothstep(0.025,0.155,abs(folds-0.52));
-    const float pores = (stoneNoise(p*52.0)-0.5)*sandShows(0.059,w);
-    const float groove = maze*sandShows(0.25,w);
-    s.albedo *= 0.84+0.39*folds-0.38*groove+0.42*pores;
-    s.occlusion *= 0.71+0.29*saturate(s.normal.y);
-    return relief(s,p,0.017*folds-0.006*groove+0.002*pores);
 }
 
 // Reflected positions follow the curved glazing in world space. Keep the sky
@@ -1627,7 +1644,7 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         }
         return s;
     }
-    if (quenchMaterial.params[1].x < -4.5) return coralHead(s,i.world);
+    if (quenchMaterial.params[1].x < -4.5) return tidalRock(s,i);
     if (quenchMaterial.params[1].x < -3.5) return cruiserGlass(s,i,false);
     if (quenchMaterial.params[1].x < -0.5) {
         const float3 colour = sqrt(max(i.custom.rgb,0.0));
@@ -1698,8 +1715,8 @@ QuenchSurface sand(QuenchSurfaceInput i) {
     if (quenchMaterial.params[1].y > 0.5) return masonry(s,i);
     const bool outerKey = quenchMaterial.params[2].z > 0.5;
     const bool strategyBeach = outerKey && quenchMaterial.params[2].w == 1.0;
-    // Texture 2 on the outer banks stores signed granular slopes.
-    if (outerKey) s.normal=i.normal;
+    // Texture 2 stores aggregate, so its blue channel is pigment, not normal Z.
+    if (quenchHasTexture(2)) s.normal=i.normal;
     const float grassy = s.opacity;
     s.opacity = 1.0;
     const float2 xz = i.world.xz;
@@ -1740,6 +1757,21 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         s.normal = normal;
         s = seaBed(s,i,-h,w,grassy);
         if (strategyBeach) return cayShingle(s,xz,h,w);
+        // Fines settle in the clearings. Exposed chips collect around the ledges.
+        const float detail = sandShows(.16,w) * smoothstep(-8.0,-3.9,h) * smoothstep(.2,.48,-h);
+        [branch] if (detail > 0.0 && quenchHasTexture(2)) {
+            const float4 chips = roadSample(xz * .092);
+            const float4 grit = roadSample(float2(.8*xz.x+.6*xz.y,.8*xz.y-.6*xz.x) * .44);
+            const float mass = smoothstep(.31,.78,valueNoise(xz*.87)+.38*(1.0-i.color.a)+.21*(bit-.5));
+            const float accent = smoothstep(.38,.71,chips.b+.25*length(chips.rg-.5));
+            const float fine = sandShows(.043,w);
+            const float3 pebble = lerp(float3(.062,.066,.049),float3(.54,.46,.32),smoothstep(.48,.96,chips.b));
+            s.albedo = lerp(s.albedo,pebble,detail*mass*accent*.84);
+            s.albedo *= 1.0+detail*((chips.b-.47)*.44+(.46+.61*mass)*(grit.b-.47)*fine);
+            s.occlusion *= 1.0-.33*detail*mass*(1.0-accent);
+            const float2 slope = (chips.rg-.5)*(.47+1.55*mass) + (grit.rg-.5)*fine;
+            aggregateNormal(s,detail*slope,float3(1,0,0),float3(0,0,1));
+        }
         return s;
     }
 

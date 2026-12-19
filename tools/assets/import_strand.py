@@ -13,7 +13,8 @@ from serve import glb
 
 target = game/'assets_src'/'strand'
 files = {'placement.txt': (args.library/'packs/strand/placement.txt').read_bytes()}
-for key in ['strand-key', 'strand-grass', 'strand-daisies', 'strand-branch']:
+for key in ['strand-key', 'strand-grass', 'strand-daisies', 'strand-branch',
+            'reef-cleft', 'reef-scarp', 'reef-spur']:
     for level in range(1 if key in ("strand-key", "strand-branch") else 4):
         files[f'{key}-lod{level}.glb'] = glb(key, level)
 for name, data in files.items():
@@ -23,5 +24,6 @@ for name, data in files.items():
             sys.exit(f'Update {name} from Saltwind')
     else:
         target.mkdir(exist_ok=True)
-        path.write_bytes(data)
-print('Verified' if args.check else 'Copied', len(files), 'Strand Key files')
+        if not path.exists() or path.read_bytes() != data:
+            path.write_bytes(data)
+print('Verified' if args.check else 'Copied', len(files), 'Saltwind coast files')

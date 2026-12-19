@@ -24,6 +24,7 @@
 #endif
 #include "Cruiser.h"
 #include "CruiserMenu.h"
+#include "DeckCamera.h"
 #include "Demo.h"
 #include "FastbackModel.h"
 #include "Flamingo.h"
@@ -242,7 +243,8 @@ float seaFloor(glm::vec2 p) { return island::seabed(p, groundAt(p).height); }
 
 // The same irregular beds drive the close leaves and the distant silt.
 constexpr std::array kBeds{glm::vec2(20, -162), glm::vec2(13, -146), glm::vec2(122, -109), glm::vec2(52, -188),
-                           glm::vec2(84, -352)};
+                           glm::vec2(84, -352), glm::vec2(94, -189), glm::vec2(106, -195), glm::vec2(97, -201),
+                           glm::vec2(-230, -248), glm::vec2(-241, -255), glm::vec2(-220, -168)};
 float bedCover(glm::vec2 p) {
     float distance2 = 81.f;
     for (const auto& centre : kBeds) {
@@ -251,7 +253,8 @@ float bedCover(glm::vec2 p) {
     }
     if (distance2 >= 81.f) return 0.f;
     const float channel = fbm(p / glm::vec2(4.7f, 2.6f), 3);
-    return (1.f - glm::smoothstep(18.f, 81.f, distance2)) * glm::smoothstep(0.235f, 0.51f, channel);
+    const float edge = distance2 + 37.f * (valueNoise(p / 2.1f) - .5f);
+    return (1.f - glm::smoothstep(22.f, 78.f, edge)) * glm::smoothstep(.21f, .49f, channel);
 }
 
 // The ground's colour (linear) and, in alpha, how much grass grows there: sand and, under the water, sand, seagrass
@@ -1114,15 +1117,15 @@ public:
         const auto sod = island::sward(s);
         if (!sod) return Error{sod.error()};
         groundMaterial.textures[1] = *sod;
+        const auto aggregate = roadMix(s);
+        if (!aggregate) return Error{aggregate.error()};
+        groundMaterial.textures[2] = *aggregate;
         groundMaterial.params[2] = glm::vec4(kHouse + KeeperHouse::foot, 0, 0);
         groundMaterial.params[0] = glm::vec4(0.0f, 0.0f, kIslandStretch, 0.0f);
         // The island and its rocks are the water's bed: the waves fade over their shallows, foam washes up them.
         m_island = s.addInstance({.mesh = *ground, .material = s.addMaterial(groundMaterial), .waterBed = true});
         m_bed.push_back(m_island);
 
-        m_rockMaps = {m_scans->loadTexture("materials/rock_face_03_diff_4k.ktx2"),
-                      m_scans->loadTexture("materials/rock_face_03_arm_2k.ktx2"),
-                      m_scans->loadTexture("materials/rock_face_03_nor_gl_4k.ktx2")};
         const MaterialId stone =
             s.addMaterial({.surface = c.sand,
                            .roughness = 0.9f,
@@ -1144,9 +1147,11 @@ public:
         s.addInstance({.mesh = *pier, .material = pierFinish, .transform = placed(kPierFoot)});
         const auto hill = kHill;
         m_manager->update();
-        if (auto added = plantIsland(s, c.plants, c.sand, rubble, stone, town, *shelter, *sod, bluffs, c.app.mobile());
+        if (auto added = plantIsland(s, c.plants, c.sand, rubble, stone, town, *shelter, *sod, *aggregate, bluffs, c.app.mobile());
             !added)
             return added;
+        if (auto r = loadStrandPlants(c, s, nullptr); !r) return r;
+        plantDunes(town, bluffs);
         m_lightBase = {hill.x, groundAt(hill).height, hill.y};
         const LightStation station;
         const auto install = [&](const MeshData& part, float code, std::string_view name,
@@ -2232,6 +2237,94 @@ public:
         }
     }
 
+    Result<void> loadStrandPlants(Context& c, Scene& s, strategy::Groves::Part* driftwood) {
+        for (const std::string key : {"strand-branch", "strand-grass", "strand-daisies"}) {
+            const bool plant = key != "strand-branch";
+            if (!plant && !driftwood) continue;
+            for (int level = 0; level < (plant ? 4 : 1); ++level) {
+                auto model = strategy::strandModel(key, level);
+                if (!model) return Error{model.error()};
+                if (model->meshes.size() != 1) return Error{"Expected one mesh for " + key};
+                const auto& mesh = model->meshes.front();
+                const auto& mat = model->materials[mesh.material];
+                std::vector<Vertex> vertices;
+                vertices.reserve(mesh.vertices.size());
+                for (const auto& v : mesh.vertices)
+                    vertices.push_back({v.position, v.normal, v.uv, v.color, v.tangent});
+                const auto& lod = mesh.lods.front();
+                auto id = s.addMesh({vertices, std::span(mesh.indices).subspan(lod.firstIndex, lod.indexCount), key});
+                if (!id) return Error{id.error()};
+                if (!plant) {
+                    *driftwood = {*id, s.addMaterial({.roughness = mat.roughness, .doubleSided = true, .name = key})};
+                    continue;
+                }
+                const bool cutout = level >= 2;
+                const auto map = m_groveMaps.size();
+                TextureId texture{};
+                if (cutout) {
+                    if (mat.baseColorTexture.empty() || mat.alphaMode != assets::AlphaMode::Mask)
+                        return Error{"Missing Saltwind cutout for " + key};
+                    m_groveMaps.push_back(m_scans->loadTexture(mat.baseColorTexture));
+                    texture = m_groveMaps.back()->texture();
+                }
+                const auto finish = s.addMaterial({
+                    .surface = c.plants, .baseColor = mat.baseColor, .roughness = mat.roughness,
+                    .alphaCutoff = cutout ? mat.alphaCutoff : 0.f, .doubleSided = true, .textures = {texture},
+                    .params = {glm::vec4(.25f, 0, 0, 0), {}, {}, glm::vec4(0, cutout ? 2.f : 1.f, 0, 0)},
+                    .name = key});
+                m_strandLevels[key == "strand-daisies"][level] = {*id, finish, map};
+            }
+        }
+        return {};
+    }
+
+    void addStrandStand(const glm::mat4& pose, float size, bool flowers, Random& stagger) {
+        const float jitter = stagger.uniform(.90f, 1.10f);
+        const float reach = flowers ? stagger.uniform(85.f, 115.f) : stagger.uniform(65.f, 96.f);
+        const std::array limits{(flowers ? 9.f : 6.f) * jitter, (flowers ? 18.f : 12.f) * jitter,
+                                (flowers ? 39.f : 29.f) * jitter, reach};
+        m_strandStands.push_back({pose, {.32f * size, 1.65f, .009f * size, 1}, limits, flowers});
+    }
+
+    void plantDunes(const island::Waterfront& town, const std::array<island::Bluff, 2>& bluffs) {
+        using glm::vec2;
+        using glm::vec3;
+        Random seeds{0xd00551u};
+        // Stay on the fine beach grid and leave paths and the wet swash clear.
+        const auto stand = [&](vec2 p, bool flowers, float size) {
+            const float h = strandHeight(p);
+            if (h < .61f || h > 2.85f || island::town(p) || bluffs[p.x > 0].topAt(p) > h) return false;
+            if (std::ranges::any_of(town.beachPaths, [p](vec2 q) { return glm::distance(p, q) < 2.5f; }))
+                return false;
+            const float span = size * (flowers ? .41f : .89f);
+            const auto grade = [&](vec2 step) { return (strandHeight(p + step) - strandHeight(p - step)) / (2 * span); };
+            const vec3 normal(-grade({span, 0}), 1, -grade({0, span}));
+            if (glm::dot(normal, normal) > 1.14f) return false;
+            const auto slope = glm::mat4_cast(glm::quat(island::up, glm::normalize(normal)));
+            const auto base = glm::translate(glm::mat4(1), vec3(p.x, h - .028f, p.y));
+            addStrandStand(base * slope * placed({}, vec3(size), seeds.uniform(0, 6.28f)), size, flowers, seeds);
+            return true;
+        };
+        for (float side : {-1.f, 1.f}) {
+            for (float z = -134; z < -13; z += 1.33f) {
+                for (float x = 102; x < 172; x += 1.43f) {
+                    const vec2 p(side * x + seeds.uniform(-.57f, .57f), z + seeds.uniform(-.58f, .58f));
+                    const float h = groundAt(p).height;
+                    if (h < .52f || h > 3.f) continue;
+                    const float drift = fbm(p / vec2(5.3f, 9.7f), 3);
+                    if (drift + .35f * glm::smoothstep(.65f, 1.65f, h) < seeds.uniform(.34f, .75f)) continue;
+                    if (!stand(p, false, seeds.uniform(.91f, 1.21f))) continue;
+                    if (drift < .49f || seeds.uniform() > .34f) continue;
+                    const int count = 2 + int(seeds.next() % 4);
+                    for (int k = 0; k < count; ++k) {
+                        const vec2 offset(seeds.uniform(-.68f, .68f), seeds.uniform(-1.06f, 1.06f));
+                        stand(p + offset, true, seeds.uniform(.82f, 1.22f));
+                    }
+                }
+            }
+        }
+    }
+
     Result<void> buildStrand(Context& c, Scene& s) {
         const auto centre = strategy::keys[strategy::strandIndex].centre;
         const auto base = glm::vec3(centre.x, -16, centre.y);
@@ -2260,42 +2353,7 @@ public:
         if (!shelf.seated) return Error{"Missing Strand Key bed"};
 
         strategy::Groves::Part driftwood{};
-        for (const std::string key : {"strand-branch", "strand-grass", "strand-daisies"}) {
-            const bool plant = key != "strand-branch";
-            for (int level = 0; level < (plant ? 4 : 1); ++level) {
-                auto model = strategy::strandModel(key, level);
-                if (!model) return Error{model.error()};
-                if (model->meshes.size() != 1) return Error{"Expected one mesh for " + key};
-                const auto& mesh = model->meshes.front();
-                const auto& mat = model->materials[mesh.material];
-                std::vector<Vertex> vertices;
-                vertices.reserve(mesh.vertices.size());
-                for (const auto& v : mesh.vertices)
-                    vertices.push_back({v.position, v.normal, v.uv, v.color, v.tangent});
-                const auto& lod = mesh.lods.front();
-                auto id = s.addMesh({vertices, std::span(mesh.indices).subspan(lod.firstIndex, lod.indexCount), key});
-                if (!id) return Error{id.error()};
-                if (!plant) {
-                    driftwood = {*id, s.addMaterial({.roughness = mat.roughness, .doubleSided = true, .name = key})};
-                    continue;
-                }
-                const bool cutout = level >= 2;
-                const auto map = m_groveMaps.size();
-                TextureId texture{};
-                if (cutout) {
-                    if (mat.baseColorTexture.empty() || mat.alphaMode != assets::AlphaMode::Mask)
-                        return Error{"Missing Saltwind cutout for " + key};
-                    m_groveMaps.push_back(m_scans->loadTexture(mat.baseColorTexture));
-                    texture = m_groveMaps.back()->texture();
-                }
-                const auto finish = s.addMaterial({
-                    .surface = c.plants, .baseColor = mat.baseColor, .roughness = mat.roughness,
-                    .alphaCutoff = cutout ? mat.alphaCutoff : 0.f, .doubleSided = true, .textures = {texture},
-                    .params = {glm::vec4(.25f, 0, 0, 0), {}, {}, glm::vec4(0, cutout ? 2.f : 1.f, 0, 0)},
-                    .name = key});
-                m_strandLevels[key == "strand-daisies"][level] = {*id, finish, map};
-            }
-        }
+        if (auto r = loadStrandPlants(c, s, &driftwood); !r) return r;
         auto file = fs::readAssetText("strand/placement.txt");
         if (!file) return Error{file.error()};
         std::istringstream plan(*file);
@@ -2317,12 +2375,7 @@ public:
             if (key == "strand-branch") {
                 m_flotsam.push_back({place(driftwood.mesh, driftwood.material), pose});
             } else if (key == "strand-grass" || key == "strand-daisies") {
-                const bool flowers = key == "strand-daisies";
-                const float jitter = stagger.uniform(.90f, 1.10f);
-                const float reach = flowers ? stagger.uniform(85.f, 115.f) : stagger.uniform(65.f, 96.f);
-                const std::array limits{(flowers ? 9.f : 6.f) * jitter, (flowers ? 18.f : 12.f) * jitter,
-                                        (flowers ? 39.f : 29.f) * jitter, reach};
-                m_strandStands.push_back({pose, {.32f * size, 1.65f, .009f * size, 1}, limits, flowers});
+                addStrandStand(pose, size, key == "strand-daisies", stagger);
             } else if (key.starts_with("coastal-shrub-")) {
                 const auto& bush = m_cayScrub.at(key.back() - '1');
                 m_homeKeys.props.push_back({{{}, place(bush.sparse, m_sparseShoots)},
@@ -2844,12 +2897,12 @@ public:
     struct HelmPads {
         std::array<glm::vec2, Count> centres;
         float radius;
-        bool aircraft, rig, ski;
+        bool aircraft, rig, rider;
         bool used(int i) const {
-            return i < NoseUp || (aircraft && i < Canvas) || (rig && i >= Canvas) || (ski && i == ViewPad);
+            return i < NoseUp || (aircraft && i < Canvas) || (rig && i >= Canvas) || (rider && i == ViewPad);
         }
         explicit HelmPads(app::WindowRect area, bool flight, const FleetBoat& craft)
-            : aircraft(flight), rig(craft.rigged()), ski(craft.type == FleetBoat::Spark) {
+            : aircraft(flight), rig(craft.rigged()), rider(craft.riderViews() > 0) {
             radius = glm::clamp(std::min(float(area.width) * 0.073f, float(area.height) * 0.087f), 24.f, 36.f);
             const float edge = radius + 14, x = float(area.x) + edge, right = float(area.x + area.width) - edge;
             const float y = float(area.y + area.height) - edge, top = float(area.y) + 0.87f * edge;
@@ -2859,7 +2912,7 @@ public:
             centres[Chase] = {right, top};
             centres[Pause] = {x, top};
             if (!aircraft) {
-                if (ski) centres[ViewPad] = {x + gap, y - gap};
+                if (rider) centres[ViewPad] = {x + gap, y - gap};
                 if (rig) {
                     centres[Canvas] = {x, y - 2 * gap};
                     centres[SheetIn] = {x, y - gap};
@@ -2953,7 +3006,7 @@ public:
                 });
             }
         }
-        if (!m_car && !flying() && !m_riderView) {
+        if (!m_car && !flying() && (!m_riderView || m_craft.type == FleetBoat::Jet)) {
             const auto area = c.app.safeArea();
             const auto& pose = m_boat.transform;
             const float roll = glm::degrees(std::atan2(pose[0].y, pose[1].y));
@@ -2961,7 +3014,7 @@ public:
             const float gap = c.app.mobile() ? float(area.width) - 9.f * pads.radius : area.width - 20.f;
             const float y = gap < 230.f ? area.y + area.height - 5.f * pads.radius - 16 : area.y + area.height - 12.f;
             helmDisplay(*draw, {area.x + area.width * .5f, y}, gap < 230.f ? area.width - 16.f : gap, m_boatSpeed,
-                        m_boat.yaw, roll, m_rudder, m_throttle, capsized(), m_craft);
+                        m_boat.yaw, roll, m_rudder, m_throttle, capsized(), m_craft, c.app.mobile());
         }
         for (std::size_t i = 0; i < Count; ++i) {
             if (!pads.used(int(i))) continue;
@@ -3274,6 +3327,7 @@ public:
         updateVehicleAudio(c.app.audio(), float(std::min(frameDt, .1)));
         vesselSpray();
         updateReefDetail();
+        if (!m_strategy) updateStrandCover();
 #if CRUISER_SIM_LOD
         // Follow camera is now at its final pose, including abrupt turns.
         if (!m_strategy) updateSimulationView(c);
@@ -3515,9 +3569,9 @@ public:
             if (routeKey(SDL_SCANCODE_Z)) m_plane.flapStep = std::max(0, m_plane.flapStep - 1);
             if (m_pressedPads[Flaps]) m_plane.flapStep = (m_plane.flapStep + 1) % 4;
         } else {
-            if (m_craft.type == FleetBoat::Spark && active && !capsized() && !ImGui::GetIO().WantTextInput &&
+            if (m_craft.riderViews() && active && !capsized() && !ImGui::GetIO().WantTextInput &&
                 (input.keyPressed(SDL_SCANCODE_V) || m_pressedPads[ViewPad]))
-                riderView((m_riderView + 1) % 3);
+                riderView((m_riderView + 1) % (1 + m_craft.riderViews()));
             const float thrust = m_pressedPads[Ahead] || m_pressedPads[Reverse]
                                      ? float(m_pressedPads[Ahead]) - float(m_pressedPads[Reverse])
                                  : active ? input.axis(m_astern, m_ahead)
@@ -3608,7 +3662,9 @@ public:
             }
             if (m_helm) ImGui::TextWrapped("W/S ahead or reverse, A/D steer, C chase view, R reset, F next cruise, B fleet.");
             if (m_helm && m_craft.type == FleetBoat::Spark)
-                ImGui::TextWrapped("V cycles chase, rider and instrument views.");
+                ImGui::TextWrapped("V cycles chase, seated and tucked rider views.");
+            if (m_helm && m_craft.type == FleetBoat::Jet)
+                ImGui::TextWrapped("V switches between chase and deck views.");
             if (ImGui::Button("Storm at sea")) storm(false);
             ImGui::SameLine();
             if (ImGui::Button("Storm cruise")) storm(true);
@@ -4009,9 +4065,21 @@ public:
         if (name == "canvas") return m_craft.rigged() ? m_craft.control.canvas : 0;
         if (name == "sail_force") return glm::length(m_craft.loads.air);
         if (name == "drive_force") return glm::length(m_craft.loads.propulsion);
+        if (name == "drive_angle" && m_craft)
+            return glm::degrees(m_craft.control.helm * m_craft.dynamics.drives.front().helm);
         if (name == "sheet_limit") return glm::degrees(m_craft.control.sheetLimit);
         if (name == "main_sheet") return m_craft.rigged() ? glm::degrees(m_craft.dynamics.sails[0].sheet) : 0;
         if (name == "boat_height") return double(m_boat.height);
+        if (name == "keel_clearance" && m_craft) {
+            float gap = std::numeric_limits<float>::max();
+            for (const auto& h : m_craft.dynamics.hulls)
+                for (float station : {-.35f, 0.f, .35f}) {
+                    const auto keel = h.centre + glm::vec3(0, kHullCentre - h.draft, station * h.length);
+                    const glm::vec3 p(m_boat.transform * glm::vec4(keel, 1));
+                    gap = std::min(gap, p.y - m_desc.level - waterAt({p.x, p.z}));
+                }
+            return gap;
+        }
         if (name == "boat_pitch") return glm::degrees(std::asin(std::clamp(-m_boat.transform[2].y, -1.f, 1.f)));
         if (name == "boat_roll") return glm::degrees(std::asin(std::clamp(m_boat.transform[0].y, -1.f, 1.f)));
         if (name == "shaft_offset") return m_shaftOffset;
@@ -4058,7 +4126,8 @@ public:
         if (name == "turnarounds") return double(m_turnarounds);
         if (name == "street_run") return m_streetRun;
         if (name == "reef_patches")
-            return double(std::count_if(m_reefPatches.begin(), m_reefPatches.end(),
+            return double(std::ranges::count_if(m_reefRocks, [](const auto& r) { return r.level < 4; }) +
+                          std::count_if(m_reefPatches.begin(), m_reefPatches.end(),
                                         [](const auto& patch) { return patch.visible; }));
         if (name == "town_batches") return double(m_district.size());
         if (name == "inland_buildings") return double(m_blocks);
@@ -4201,6 +4270,13 @@ public:
         if (name == "helm") return m_helm || manualStrategy();
         if (name == "camera_lift") return double(glm::degrees(std::max(0.f, camera.clearancePitch - camera.pitch)));
         if (name == "boat_speed") return double(m_boatSpeed);
+        if (name == "turn_radius" && m_sail) {
+            // Water-relative radius once the sideslip has settled.
+            const auto& bodies = m_world->bodies();
+            const auto v = bodies.GetLinearVelocity(m_hull);
+            const float rate = std::abs(bodies.GetAngularVelocity(m_hull).GetY());
+            return std::hypot(v.GetX() - m_bodyCurrent.x, v.GetZ() - m_bodyCurrent.z) / std::max(.001f, rate);
+        }
         if (name == "boat_yaw") return double(glm::degrees(m_boat.yaw));
         if (name == "boat_submerged") return m_sail ? double(m_buoyancy.submerged(m_hull)) : 0.0;
         if (name == "sail") return m_sail ? 1.0 : 0.0;
@@ -4473,8 +4549,8 @@ public:
                 takeHelm(0);
             else
                 releaseHelm();
-        } else if (name == "rider_view" && m_helm && m_craft.type == FleetBoat::Spark && number &&
-                   (*number == 0 || *number == 1 || *number == 2)) {
+        } else if (name == "rider_view" && m_helm && m_craft.riderViews() && number && *number >= 0 &&
+                   *number <= m_craft.riderViews() && *number == std::floor(*number)) {
             if (*number && capsized()) return false;
             riderView(int(*number));
         } else if (name == "storm" && (value == "sea" || value == "boat")) {
@@ -4641,6 +4717,7 @@ public:
         m_cruiserLenses = {};
         m_district.clear();
         m_reefPatches.clear();
+        m_reefRocks.clear();
         m_bowSprays = {};
         m_buoys.clear();
         m_lamps.clear();
@@ -4741,6 +4818,7 @@ private:
         HarbourBoat::Type type;
         yacht::Ride ride{};
         TwinDrive shafts{};
+        std::array<InstanceId, FleetBoat::outboards.size()> motors{};
         int route = -1;
         glm::vec2 original{};
         float originalYaw = 0;
@@ -4794,6 +4872,9 @@ private:
                             .route = route, .original = at, .originalYaw = glm::radians(yaw),
                             .registration = registration};
                 a.lamp = scene.addLight({.intensity = 0.f});
+                if (kind == HarbourBoat::Angler)
+                    for (auto& id : a.motors)
+                        id = scene.addInstance({.mesh = trim, .material = m_yachtFinish});
                 if (kind == HarbourBoat::Yacht) {
                     a.boat.fittings[1] = scene.addInstance({.mesh = trim, .material = paint, .visible = false});
                     for (auto& id : a.wash) id = scene.addLight({.intensity = 0.f});
@@ -4863,6 +4944,16 @@ private:
             if (caustics && glm::distance(eye, world(glm::vec3(0))) < 105.f) slopes = true;
             // The final channel selects lamp light, daylight caustics or diffuse bounce alone.
             const float lightMode = night ? 1.f : (caustics ? 0.f : -1.f);
+            if (a.type == HarbourBoat::Angler) {
+                const float angle = controlled && m_craft.type == FleetBoat::Angler
+                                        ? m_craft.control.helm * m_craft.dynamics.drives.front().helm
+                                        : 0.f;
+                for (size_t i = 0; i < a.motors.size(); ++i) {
+                    const auto motor = a.motors[i];
+                    m_scene->setTransform(motor, pose * FleetBoat::outboardPose(FleetBoat::outboards[i], angle));
+                    m_scene->setInstanceColor(motor, glm::vec4(1), glm::vec4(tint, lightMode));
+                }
+            }
             // Five fractional bits hold the registration offset from 860.
             // Pilot keeps its old 7..9 patina seeds and the signed lamp mode stays integral.
             m_scene->setInstanceColor(a.boat.instance, glm::vec4(1),
@@ -5101,28 +5192,102 @@ private:
     struct ReefPatch {
         InstanceId id;
         glm::vec3 centre;
-        float halfWidth = island::Reef::cellSize * 0.5f;
+        float halfWidth;
         bool visible = false;
     };
+    struct ReefRock {
+        glm::mat4 pose;
+        glm::vec4 tint;
+        float radius;
+        unsigned variant;
+        int level = 4;
+        InstanceId id{};
+    };
+    std::array<std::array<MeshId, 4>, 3> m_reefLevels{};
+    MaterialId m_reefMaterial{};
+    std::vector<ReefRock> m_reefRocks;
     int m_colonies = 0;
     std::vector<ReefPatch> m_reefPatches;
+
+    // Broken runs of rock on either side of the sand tongues. Coordinates
+    // are in the home lagoon only. Leave room above them for the keel.
+    static void lagoonLedges(island::Reef& reef) {
+        struct Ledge {
+            glm::vec2 at;
+            float radius, yaw;
+            unsigned shape;
+        };
+        constexpr Ledge ledges[]{
+            {{104.91f, -191.42f}, .83f, .43f, 1}, {{105.80f, -191.76f}, .54f, .2f, 0},
+            {{106.24f, -192.57f}, .75f, 1.12f, 2}, {{107.75f, -193.22f}, 1.19f, .21f, 1},
+            {{107.18f, -194.06f}, .51f, -.34f, 0}, {{108.96f, -193.64f}, .62f, -.16f, 2},
+            {{103.63f, -191.73f}, .51f, 1.9f, 2}, {{103.12f, -192.22f}, .44f, -.85f, 0},
+            {{96.19f, -187.78f}, .94f, -.41f, 1}, {{95.04f, -188.03f}, .63f, .84f, 0},
+            {{94.35f, -189.08f}, 1.05f, -.66f, 2}, {{98.53f, -185.37f}, .76f, -.71f, 1},
+            {{-224.63f, -250.06f}, 1.12f, -.93f, 2}, {{-225.69f, -251.24f}, 1.39f, -.44f, 1},
+            {{-226.89f, -252.19f}, .87f, .08f, 0}, {{-228.05f, -251.71f}, .67f, -.48f, 2},
+            {{-231.13f, -249.84f}, 1.14f, .64f, 0}, {{-232.53f, -249.54f}, 1.38f, .16f, 1},
+            {{-234.34f, -250.35f}, .97f, -.5f, 2}, {{-235.96f, -250.32f}, .72f, .71f, 2},
+        };
+        Random scatter{30215u};
+        for (auto [at, radius, yaw, shape] : ledges) {
+            const auto seat = [&](glm::vec2 p, float r, float h, float angle, unsigned variant) {
+                const float y = strandHeight(p);
+                if (y >= -1.32f) return;
+                const auto grade = [&](glm::vec2 d) { return (strandHeight(p+d) - strandHeight(p-d)) / r; };
+                const auto n = glm::normalize(glm::vec3(-grade({.5f*r, 0}), 1, -grade({0, .5f*r})));
+                reef.sites.push_back({{p.x, y, p.y}, n, {1.19f, .94f, .77f}, r, std::min(h, -y - 1.27f), angle, variant});
+            };
+            seat(at, radius, radius * scatter.uniform(.69f, 1.05f), yaw, shape);
+            for (int j = 0; j < 11; ++j) {
+                const float a = yaw + scatter.uniform(-2.44f, 2.44f);
+                const auto p = at + glm::vec2(std::cos(a), std::sin(a)) * radius * scatter.uniform(.84f, 1.64f);
+                const float r = radius * scatter.uniform(.09f, .38f);
+                seat(p, r, r * scatter.uniform(.51f, .99f), a, scatter.next() % 3);
+            }
+        }
+    }
 
     Result<void> plantReef(Scene& scene, SurfaceId shore, const MeshData& bed) {
         island::Reef reef;
         reef.grow(bed);
+        if (!m_strategy) lagoonLedges(reef);
         m_colonies = reef.colonies;
-        const auto coral = scene.addMaterial({.surface = shore,
-                                              .roughness = 0.81f,
-                                              .params = {glm::vec4(0), glm::vec4(-5, 0, 0, 0)},
-                                              .name = "reef colonies"});
-        for (const auto& [cell, mesh] : reef.patches) {
-            const auto part = addMesh(scene, mesh);
-            if (!part) return Error{part.error()};
-            const auto id =
-                scene.addInstance({.mesh = *part, .material = coral, .visible = false, .castsShadows = false});
-            const glm::vec3 centre((cell.first + 0.5f) * island::Reef::cellSize, -3.f,
-                                   (cell.second + 0.5f) * island::Reef::cellSize);
-            m_reefPatches.push_back({id, centre});
+        m_rockMaps = {m_scans->loadTexture("materials/rock_face_03_diff_4k.ktx2"),
+                      m_scans->loadTexture("materials/rock_face_03_arm_2k.ktx2"),
+                      m_scans->loadTexture("materials/rock_face_03_nor_gl_4k.ktx2")};
+        m_reefMaterial = scene.addMaterial({
+            .surface = shore,
+            .roughness = .81f,
+            .textures = {m_rockMaps[0]->texture(), m_rockMaps[1]->texture(), m_rockMaps[2]->texture()},
+            .params = {glm::vec4(0), glm::vec4(-5, 0, 0, 0)},
+            .name = "reef limestone"});
+        constexpr std::array keys{"reef-cleft", "reef-scarp", "reef-spur"};
+        for (unsigned i = 0; i < keys.size(); ++i) {
+            for (int level = 0; level < 4; ++level) {
+                auto model = strategy::strandModel(keys[i], level);
+                if (!model) return Error{model.error()};
+                if (model->meshes.size() != 1 || model->meshes.front().lods.empty())
+                    return Error{std::string("Invalid reef mesh ") + keys[i]};
+                const auto& mesh = model->meshes.front();
+                std::vector<Vertex> vertices;
+                vertices.reserve(mesh.vertices.size());
+                for (const auto& v : mesh.vertices)
+                    vertices.push_back({v.position, v.normal, v.uv, v.color, v.tangent});
+                const auto& lod = mesh.lods.front();
+                auto id = scene.addMesh({vertices, std::span(mesh.indices).subspan(lod.firstIndex, lod.indexCount), keys[i]});
+                if (!id) return Error{id.error()};
+                m_reefLevels[i][level] = *id;
+            }
+        }
+        m_reefRocks.reserve(reef.sites.size());
+        for (const auto& r : reef.sites) {
+            // Sink the lowest bedding plane into the local support triangle.
+            const auto foot = r.root - .18f * r.height * r.normal;
+            const auto slope = glm::mat4_cast(glm::quat(island::up, r.normal));
+            const auto pose = glm::translate(glm::mat4(1), foot) * slope *
+                              placed({}, {r.radius, r.height, r.radius}, r.yaw);
+            m_reefRocks.push_back({pose, {r.tint, 1}, r.radius, r.variant});
         }
         if (m_strategy) return {};
         // Short draws around the swimming spots. Each shoot is seated on
@@ -5135,15 +5300,28 @@ private:
         Random rng{0x5eaf12u};
         for (glm::vec2 centre : kBeds) {
             MeshData blades;
-            for (int j = 0; j < 4600; ++j) {
+            std::vector<glm::vec3> stones;
+            for (const auto& site : reef.sites) {
+                const auto p = glm::vec2(site.root.x, site.root.z);
+                if (glm::distance(p, centre) < 13.f) stones.emplace_back(p, 1.21f * site.radius + .08f);
+            }
+            const auto blocked = [&](glm::vec2 p) {
+                return std::ranges::any_of(stones, [p](glm::vec3 stone) {
+                    const auto d = p - glm::vec2(stone);
+                    return glm::dot(d, d) < stone.z * stone.z;
+                });
+            };
+            for (int j = 0; j < 5000; ++j) {
                 const auto runner = centre + glm::vec2(rng.uniform(-8.f, 8.f), rng.uniform(-8.f, 8.f));
                 const float cover = bedCover(runner);
-                if (rng.uniform() >= cover || groundAt(runner).rock > 0.65f) continue;
-                const float length = rng.uniform(0.56f, 1.19f) * (0.68f + 0.41f * cover);
+                if (rng.uniform() >= cover || blocked(runner)) continue;
+                // Short turf colonises crevices. Only sheltered sand carries tall leaves.
+                const float reach = 1.f - .43f * groundAt(runner).rock;
+                const float length = rng.uniform(.41f, .96f) * (.54f + .46f * cover) * reach;
                 for (int shoot = 0; shoot < 4; ++shoot) {
                     const auto p = runner + glm::vec2(rng.uniform(-0.2f, 0.2f), rng.uniform(-0.105f, 0.105f));
                     const float h = strandHeight(p);
-                    if (h > -0.78f || h < -7.5f || groundAt(p).rock > 0.57f) continue;
+                    if (h > -0.78f || h < -7.5f || blocked(p)) continue;
                     const float size = length * rng.uniform(0.58f, 1.f);
                     island::eelgrass(blades, rng, {p.x, h - 0.022f, p.y}, std::min(size, -h - 0.37f));
                 }
@@ -5162,11 +5340,29 @@ private:
         const auto eye = camera.eye();
         const float range =
             74.f * std::sqrt(glm::clamp(settings.renderScale, 0.25f, 1.5f)) / std::tan(0.5f * camera.fovY);
+        constexpr std::array limits{.09f, .22f, .46f, 1.05f};
+        for (auto& rock : m_reefRocks) {
+            const float size = range * rock.radius;
+            const auto delta = eye - glm::vec3(rock.pose[3]);
+            const float d2 = glm::dot(delta, delta);
+            if (rock.level == 4 && d2 > size * size * limits.back() * limits.back()) continue;
+            const float span = std::sqrt(d2) / size;
+            int level = rock.level;
+            while (level < 4 && span > limits[level] * 1.06f) ++level;
+            while (level > 0 && span < limits[level - 1] * .94f) --level;
+            if (level == rock.level) continue;
+            if (rock.id) m_scene->removeInstance(rock.id);
+            rock.id = {};
+            rock.level = level;
+            if (level < 4)
+                rock.id = m_scene->addInstance({.mesh = m_reefLevels[rock.variant][level], .material = m_reefMaterial,
+                                                .transform = rock.pose, .custom = rock.tint, .castsShadows = level < 2});
+        }
         for (auto& patch : m_reefPatches) {
             const auto delta =
                 glm::max(glm::abs(eye - patch.centre) - glm::vec3(patch.halfWidth + 2.f, 4.f, patch.halfWidth + 2.f),
                          glm::vec3(0));
-            const float distance = std::min(range, patch.halfWidth * 4.f) * (patch.visible ? 1.15f : 1.f);
+            const float distance = std::min(range, patch.halfWidth * 6.f) * (patch.visible ? 1.15f : 1.f);
             const bool show = glm::dot(delta, delta) < distance * distance;
             if (show == patch.visible) continue;
             patch.visible = show;
@@ -5175,7 +5371,7 @@ private:
     }
 
     Result<void> plantIsland(Scene& scene, SurfaceId plants, SurfaceId shore, const std::array<MeshId, 6>& rubble,
-                             MaterialId stone, island::Waterfront& town, TextureId shelter, TextureId turf,
+                             MaterialId stone, island::Waterfront& town, TextureId shelter, TextureId turf, TextureId aggregate,
                              const std::array<island::Bluff, 2>& bluffs, bool mobile) {
         using glm::vec2;
         using glm::vec3;
@@ -5428,8 +5624,6 @@ private:
                 if (++patches >= (clumps + 1) / 2) break;
             }
         }
-        const auto aggregate = roadMix(scene);
-        if (!aggregate) return Error{aggregate.error()};
         const auto seabanks = staticScenery(scene, shelf), viaduct = staticScenery(scene, bridge);
         shelf = {};
         bridge = {};
@@ -5439,7 +5633,7 @@ private:
             {.mesh = *seabanks,
              .material = scene.addMaterial({.surface = shore,
                                             .roughness = 0.93f,
-                                            .textures = {TextureId{}, turf, *aggregate, shelter},
+                                            .textures = {TextureId{}, turf, aggregate, shelter},
                                             .params = {glm::vec4(0), glm::vec4(0), glm::vec4(0, 0, 1, 0)},
                                             .name = "outer key shoals"}),
              .waterBed = true}));
@@ -5530,7 +5724,7 @@ private:
         if (auto r = addBlocks(scene, std::move(town.walls),
                                {.surface = shore,
                                 .roughness = 0.76f,
-                                .textures = {TextureId{}, turf, *aggregate, shelter},
+                                .textures = {TextureId{}, turf, aggregate, shelter},
                                 .params = {glm::vec4(0), glm::vec4(0, 1, 0, 0)},
                                 .name = "coastal town"},
                                112.f, m_district);
@@ -6321,24 +6515,31 @@ private:
             return;
         }
         m_riderView = mode;
+        m_deckCamera = {};
         m_follow = true;
         cameraCut = true;
         updateRiderView();
     }
 
     void updateRiderView() {
+        if (m_craft.type == FleetBoat::Jet) {
+            m_deckCamera.apply(camera, m_boat.transform);
+            m_lastView = camera;
+            return;
+        }
         // Keep the eye on the saddle axis as the hull banks. The deck-mounted
         // LCD stays fixed relative to the rider while the handlebars turn.
         const auto& pose = m_boat.transform;
-        const auto eye = glm::vec3(pose * glm::vec4(0, 1.14f, .326f, 1));
-        const bool instruments = m_riderView == 2;
-        const float down = glm::radians(instruments ? 44.f : 22.f);
+        const bool close = m_riderView == 2;
+        // Lean towards the grips without losing sight of the water ahead.
+        const auto eye = glm::vec3(pose * (close ? glm::vec4(0, 1.035f, .264f, 1) : glm::vec4(0, 1.14f, .326f, 1)));
+        const float down = glm::radians(close ? 20.f : 17.f);
         const auto look = glm::mat3(pose) * glm::vec3(0, -std::sin(down), -std::cos(down));
         camera.yaw = std::atan2(-look.x, -look.z);
         camera.pitch = std::atan2(-look.y, std::hypot(look.x, look.z));
         camera.up = glm::vec3(pose[1]);
         camera.distance = 1.5f;
-        camera.fovY = glm::radians(instruments ? 32.f : 76.f);
+        camera.fovY = glm::radians(close ? 70.f : 80.f);
         camera.target = eye + look * camera.distance;
         m_lastView = camera;
     }
@@ -6984,6 +7185,10 @@ private:
                 Floater f;
                 pose(f);
                 const auto eye = camera.eye();
+                if (dock.model.rigged()) {
+                    const auto wind = m_weather.windAt(glm::vec3(f.transform[3]) + glm::vec3(0, 3.5f, 0));
+                    dock.model.trimCloth(sectionTime, glm::transpose(glm::mat3(f.transform)) * wind);
+                }
                 dock.model.place(*m_scans, f.transform, glm::distance(eye, glm::vec3(f.transform[3])), 0, cameraCut,
                                  {m_displaySurface, 0, 0, false});
                 dock.lights.update(*m_scene, dock.model, f.transform, eye, m_lampsOn);
@@ -8054,6 +8259,12 @@ private:
             m_propPhase = std::fmod(m_propPhase + float(passed) * m_throttle * propSpeed(), glm::two_pi<float>());
         if (m_craft) {
             const auto pose = m_boat.transform;
+            if (m_craft.rigged() && m_sail) {
+                const auto wind = m_weather.windAt(glm::vec3(pose[3]) + glm::vec3(0, 3.5f, 0));
+                const auto v = m_world->bodies().GetLinearVelocity(m_hull);
+                const auto apparent = wind - glm::vec3(v.GetX(), v.GetY(), v.GetZ());
+                m_craft.trimCloth(sectionTime, glm::transpose(glm::mat3(pose)) * apparent);
+            }
             m_craft.place(*m_scans, pose, glm::distance(camera.eye(), glm::vec3(pose[3])), jumped ? 0.f : float(passed),
                           jumped || cameraCut, {m_displaySurface, m_throttle, m_boatSpeed, capsized()});
             m_craftLights.update(*m_scene, m_craft, pose, camera.eye(), m_lampsOn && !capsized());
@@ -8425,6 +8636,7 @@ private:
 
     // A script put the boat somewhere else: the body goes there, at rest.
     void moveHull() {
+        m_deckCamera = {};
         m_flood = 0.f;
         m_trailTime = -1.0;
         if (!m_sail) {
@@ -8501,27 +8713,13 @@ private:
                                  {q.GetW(), q.GetX(), q.GetY(), q.GetZ()},
                                  v3(velocity),
                                  v3(bodies.GetAngularVelocity(m_hull))};
-            m_craft.control.helm = m_craft.steer(m_rudder, speed, body.angular.y);
-            auto& drive = m_craft.dynamics.drives.front();
-            for (auto& motor : m_craft.dynamics.drives) motor.command = m_throttle;
-            if (m_craft.type == FleetBoat::Spark) {
-                // Approximate an 82 kg rider leaning up to 48 cm across the seat.
-                // Above planing speed the outside chine takes more of the
-                // load, shifting the centre of support outwards a further 6 cm.
-                const float arm = 82.f * .48f / m_craft.dynamics.mass + .06f * glm::smoothstep(7.f, 15.f, speed);
-                const float lean = arm * m_rudder * glm::smoothstep(2.f, 9.f, speed);
-                auto& balance = m_craft.control.balance;
-                balance += (lean - balance) * (1.f - std::exp(-4.f * kTick));
-            }
-            if (drive.type == D::Propulsion::Waterjet && drive.command < 0.f) {
-                // Full reverse braking while making way. Ease back the pump
-                // for manoeuvring astern, keeping the bucket fully deployed.
-                drive.command *= glm::mix(.47f, 1.f, glm::smoothstep(-2.8f, 1.f, speed));
-            }
+            if (m_riderView && m_craft.type == FleetBoat::Jet) m_deckCamera.step(body, kHullCentre, kTick);
+            m_craft.setControls(kTick, m_throttle, m_rudder, speed, body.angular.y);
             const auto wind = m_weather.windAt(body.position + glm::vec3(0, 3.5f, 0));
             m_craft.loads = m_craft.dynamics.step(kTick, body, m_craft.control, wind, [&](glm::vec3 p) {
                 return Buoyancy::Water{.height = m_desc.level + waterAt({p.x, p.z}), .velocity = m_bodyCurrent};
             });
+            m_craft.waterjetRide(body, m_bodyCurrent, v3(ahead), speed);
             const auto f = m_craft.loads.force, t = m_craft.loads.torque;
             bodies.AddForce(m_hull, JPH::Vec3(f.x, f.y, f.z));
             bodies.AddTorque(m_hull, JPH::Vec3(t.x, t.y, t.z));
@@ -8885,7 +9083,8 @@ private:
     Fastback::Controls m_driveInput;
     std::unique_ptr<Fastback> m_car;
     bool m_hood = false;
-    int m_riderView = 0; // Skipper: external, rider, instruments.
+    int m_riderView = 0; // External, on board, tucked (Skipper only).
+    DeckCamera m_deckCamera;
     CayFlight m_plane;
     CayRig m_rig;
     InstanceId m_propellerExposure{};

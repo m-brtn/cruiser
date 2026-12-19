@@ -1,0 +1,32 @@
+# Inspect the home lagoon with ordinary gameplay LOD selection.
+section water
+windows off
+set sky trades
+set look reef
+set sun_elevation 34
+set sun_azimuth 105
+set wind 1.35
+set swell 0
+set far_blur 0
+until rock_maps == 3 15
+until plant_ready == 1 15
+camera -18 7 2.52 104.53 -1.45 -191.57
+wait .45
+expect reef_patches > 0
+capture limestone.png
+camera 36 50 5.6 106.5 -1.42 -192.64
+wait .45
+capture shoal.png
+camera 12 61 24 101 -1.4 -190
+wait .45
+capture lagoon.png
+camera -75 12 4 146 1.30 -118
+wait .45
+capture flowers.png
+camera -61 15 28 146 1.9 -118
+wait .45
+capture dunes.png
+camera -27 37 62 146 1.9 -118
+wait .45
+capture spit.png
+quit

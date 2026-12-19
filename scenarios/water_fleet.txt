@@ -95,7 +95,9 @@ expect boat_tilt < 16
 mark boat_yaw
 down D
 wait 1.8
-expect d_boat_yaw < -5
+expect d_boat_yaw < -18
+expect drive_angle > 16
+expect boat_tilt < 20
 expect boat_capsized == 0
 up W
 up D
