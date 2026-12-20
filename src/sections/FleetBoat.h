@@ -17,7 +17,7 @@ namespace demo {
 // Each member is a separate Saltwind mesh in the coordinate system of its
 // boat. Positions below are relative to the design waterline at midships.
 struct FleetBoat {
-    enum Type { None, Jet, Sloop, Tiki, Spark, Pilot, Angler };
+    enum Type { None, Jet, Sloop, Tiki, Spark, Pilot, Angler, Thunder };
     using Dynamics = quench::BoatDynamics;
     using Assets = quench::render::SceneAssets;
     using Id = quench::render::ModelInstanceId;
@@ -39,6 +39,8 @@ struct FleetBoat {
         Throttle,
         LCD,
         Rod,
+        PortJet, StarboardJet,
+        PortGate, StarboardGate,
         Count
     };
 
@@ -64,6 +66,16 @@ struct FleetBoat {
     double lastWind = -1;
     float spin = 0.f;
     Display display{};
+
+    // Saltwind nozzle pivots relative to the design waterline.
+    static constexpr std::array<V, 2> jets{{{-.735f, -.101f, 6.245f}, {.735f, -.101f, 6.245f}}};
+    static constexpr float pumpSpeed = 25.5f;
+    float boost = 0.f;
+    bool boostHeld = false;
+
+    static M nozzlePose(V pivot, float angle) {
+        return glm::translate(glm::rotate(glm::translate(M(1), pivot), angle, V(0, 1, 0)), -pivot);
+    }
 
     bool harbourHull() const { return type == Pilot || type == Angler; }
     int riderViews() const { return type == Spark ? 2 : type == Jet ? 1 : 0; }
@@ -117,7 +129,25 @@ struct FleetBoat {
             }
             return;
         }
-        if (type == Jet) {
+        if (type == Thunder) {
+            member(Body, "thunder-hull");
+            member(PortJet, "thunder-nozzle-0");
+            member(StarboardJet, "thunder-nozzle-1");
+            member(PortGate, "thunder-bucket-0");
+            member(StarboardGate, "thunder-bucket-1");
+            half = {1.26f, .66f, 6.1f};
+            origin = {0, .58f, 0};
+            b.mass = 6500.f;
+            b.hulls.push_back({{0, -.1f, 0}, 11.9f, 2.45f, .53f, .014f, 11.f});
+            for (V pivot : jets) {
+                b.drives.push_back({.type = Dynamics::Propulsion::Waterjet,
+                                    .outlet = pivot + V(0, -.1f, .344f),
+                                    .intake = {pivot.x * .58f, -.49f, 4.81f},
+                                    .helm = .39f,
+                                    .diameter = .252f,
+                                    .jetSpeed = pumpSpeed});
+            }
+        } else if (type == Jet) {
             member(Body, "jet-190-hull");
             member(Nozzle, "jet-190-nozzle");
             member(Bucket, "jet-190-bucket");
@@ -144,7 +174,7 @@ struct FleetBoat {
             half = {.54f, .34f, 1.30f};
             origin = {0, .24f, 0};
             b.mass = 306.f; // dry with bucket, 30 L and one rider
-            b.hulls.push_back({{0, -.1f, 0}, 2.56f, 1.08f, .24f, .00305f, 6.f});
+            b.hulls.push_back({{0, -.1f, 0}, 2.56f, 1.08f, .24f, .0038f, 6.f});
             b.drives.push_back({.type = Dynamics::Propulsion::Waterjet,
                                 .outlet = {0, -.236f, 1.352f},
                                 .intake = {0, -.332f, .86f},
@@ -202,6 +232,23 @@ struct FleetBoat {
             const float limit = .12f * hull.beam;
             control.balance = run * std::clamp(.40f * lateralG, -limit, limit);
         }
+        if (type == Thunder) {
+            // Accelerate the pumps together. Limit vectoring as jet momentum
+            // rises and unload boost progressively near full lock.
+            float demand = boostHeld ? glm::smoothstep(.55f, .95f, throttle) * glm::smoothstep(3.f, 12.f, speed) : 0.f;
+            demand *= 1.f - glm::smoothstep(.42f, .98f, std::abs(rudder));
+            boost += (demand - boost) * (1.f - std::exp(-(demand > boost ? 2.6f : 4.8f) * dt));
+            const float run = glm::smoothstep(5.f, 50.f, std::abs(speed));
+            control.helm *= glm::mix(1.f, .14f, run);
+            const float lateral = -speed * yawRate / 9.81f;
+            control.balance = glm::smoothstep(4.f, 12.f, speed) * std::clamp(.63f * lateral, -.39f, .39f);
+            for (size_t i = 0; i < jets.size(); ++i) {
+                auto& pump = dynamics.drives[i];
+                const auto swivel = nozzlePose(jets[i], control.helm * pump.helm);
+                pump.outlet = V(swivel * glm::vec4(jets[i] + V(0, -.1f, .344f), 1));
+                pump.jetSpeed = pumpSpeed + 13.5f * boost;
+            }
+        }
         if (type == Angler) {
             control.helm *= glm::mix(1.f, .88f, glm::smoothstep(3.f, 17.f, std::abs(speed)));
             const float angle = control.helm * drive.helm;
@@ -226,11 +273,22 @@ struct FleetBoat {
             const float lean = arm * rudder * glm::smoothstep(2.f, 9.f, speed);
             control.balance += (lean - control.balance) * (1.f - std::exp(-4.f * dt));
         }
-        if (drive.type == Dynamics::Propulsion::Waterjet && drive.command < 0.f)
-            drive.command *= glm::mix(.47f, 1.f, glm::smoothstep(-2.8f, 1.f, speed));
+        for (auto& pump : dynamics.drives)
+            if (pump.type == Dynamics::Propulsion::Waterjet && pump.command < 0.f)
+                pump.command *= glm::mix(.47f, 1.f, glm::smoothstep(-2.8f, 1.f, speed));
     }
 
-    void waterjetRide(const Dynamics::Motion& body, V current, V ahead, float speed) {
+    void waterjetRide(const Dynamics::Motion& body, V current, V ahead, float speed, const auto& waterHeight) {
+        if (type == Thunder) {
+            // Trim the twin jets slightly up at speed. The reaction at the
+            // transom opposes the bow-down moment of the low ram intakes.
+            const float run = glm::smoothstep(8.f, 42.f, speed);
+            const float thrust = std::max(0.f, glm::dot(loads.propulsion, ahead));
+            const V trim = body.rotation * V(0, -.21f * run * thrust, 0);
+            loads.force += trim;
+            loads.torque += glm::cross(body.rotation * V(0, -.201f, 6.589f), trim);
+            return;
+        }
         if (type != Jet && type != Spark) return;
         // Scale the added water loads by actual support, excluding the jet.
         // Reduce planing lift on the deeper V, damp heave and pitch, and
@@ -251,6 +309,36 @@ struct FleetBoat {
             loads.force.y -= .35f * run * impact;
             loads.force -= ahead * (.27f * run * impact);
             return;
+        }
+
+        // The narrow V rides on its lifting strakes at speed. Move the
+        // resultant forward by up to 6% of the waterline to counter the
+        // bow-down moment of the low ram intake. Only redistribute existing
+        // support, easing off as the pump unloads or the hull leaves the sea.
+        const auto& hull = dynamics.hulls.front();
+        const float fast = glm::smoothstep(hull.planingSpeed, 3.5f * hull.planingSpeed, speed);
+        const float pump = glm::smoothstep(0.f, .35f, dynamics.drives.front().rpm);
+        const float arm = fast * hull.length * (.022f + .038f * pump);
+        loads.torque += right * (arm * std::min(support, mass * 9.81f));
+
+        // A short hull can cross a crest faster than the static buoyancy
+        // response. Resolve the water entering the V over the support span.
+        // Bound the impact, and spend forward momentum on lift and spray.
+        if (run > 0.f && wetMass > 0.f) {
+            const V at = body.position + body.rotation * hull.centre;
+            const float span = .7f * hull.length;
+            const V offset = ahead * (.5f * span);
+            const float front = waterHeight(at + offset), rear = waterHeight(at - offset);
+            const float slope = (front - rear) / span;
+            const float depth = .25f * (front + 2.f * waterHeight(at) + rear) - at.y;
+            const float closing = std::clamp(speed * slope, -3.f, 3.f) - relative.y;
+            // Once the lifting strakes are submerged, the wetted beam
+            // grows quickly. Additional pressure builds over the V.
+            const float entry = std::max(0.f, depth + .075f);
+            // Shed the load on exit. The water cannot pull the craft down.
+            const float reaction = wetMass * run * std::clamp(9.f * closing - 2.f * relative.y + 52.f * entry, -20.f, 23.f);
+            loads.force.y += std::max(loads.propulsion.y - loads.force.y, reaction);
+            loads.force -= ahead * (std::max(0.f, reaction) * (.06f + std::clamp(slope, 0.f, .25f)));
         }
 
         // Sponson bite opposes sideslip. Induced drag follows the actual
@@ -347,6 +435,15 @@ struct FleetBoat {
         draw(Body, hull);
         const auto& drive = dynamics.drives[0];
         const float helm = control.helm;
+        if (type == Thunder) {
+            for (size_t i = 0; i < jets.size(); ++i) {
+                const auto& pump = dynamics.drives[i];
+                const M jet = hull * nozzlePose(jets[i], helm * pump.helm);
+                draw(Part(PortJet + i), jet);
+                draw(Part(PortGate + i), rotate(jet, {jets[i].x, .006f, 6.43f}, {1, 0, 0}, pump.bucket * 1.15f));
+            }
+            return;
+        }
         if (type == Spark) {
             M jet = rotate(hull, {0, -.136f, 1.244f}, up, helm * drive.helm);
             draw(Nozzle, jet);

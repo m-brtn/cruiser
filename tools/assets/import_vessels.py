@@ -17,7 +17,7 @@ import serve
 
 DEST.mkdir(exist_ok=True)
 outputs = []
-for key in ("sloop-22", "tiki-26", "jet-190", "spark"):
+for key in ("sloop-22", "tiki-26", "jet-190", "spark", "thunder"):
     record = serve.items[key]
     members = record["members"]
     print(key, record["origin"], record["triangles"], members)

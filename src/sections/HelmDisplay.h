@@ -24,7 +24,14 @@ inline void helmDisplay(ImDrawList& draw, ImVec2 base, float width, float speed,
         return;
     }
     const bool rig = craft.rigged();
-    draw.AddRectFilled(at(-182, rig ? -90 : -69), at(182, 0), IM_COL32(5, 21, 32, 222), 11 * s);
+    const bool turbo = craft.type == FleetBoat::Thunder;
+    draw.AddRectFilled(at(-182, rig || turbo ? -90 : -69), at(182, 0), IM_COL32(5, 21, 32, 222), 11 * s);
+    if (turbo) {
+        label(-108, -83, 13, amber, mobile ? "TURBO" : "[SHIFT] TURBO");
+        draw.AddRectFilled(at(-36, -79), at(163, -74), IM_COL32(67, 87, 96, 255), 2 * s);
+        if (craft.boost > .005f)
+            draw.AddRectFilled(at(-36, -79), at(-36 + 199 * craft.boost, -74), amber, 2 * s);
+    }
     if (rig) {
         const auto& c = craft.control;
         const auto state = c.canvas == 0 ? "BARE" : glm::length(craft.loads.air) < 5.f ? "LUFF" : "SAIL";

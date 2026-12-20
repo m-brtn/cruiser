@@ -33,10 +33,12 @@ public:
                 scene.addInstance({.mesh = bulb, .material = glass, .visible = false, .castsShadows = false});
             lamps.push_back({source, scene.addLight({.intensity = 0.f}), emitter, glass, r, sector});
         };
+        const bool thunder = type == FleetBoat::Thunder;
         bool jet = type == FleetBoat::Jet, cat = type == FleetBoat::Tiki;
         constexpr V warm(1, .755f, .5f), white(.93f, .97f, 1);
         for (float side : {-1.f, 1.f}) {
-            const V pos = jet   ? V(.047f * side, .805f, -2.81f)
+            const V pos = thunder ? V(1.206f * side, .923f, 3.32f)
+                          : jet   ? V(.047f * side, .805f, -2.81f)
                           : cat ? V(2.046f * side, .993f, -2.709f)
                                 : V(.085f * side, .887f, -3.088f);
             fit({.type = LightType::Spot,
@@ -48,7 +50,8 @@ public:
                  .innerAngle = .5f,
                  .outerAngle = 1.04f},
                 .018f, side < 0 ? Port : Starboard);
-            const V transom = jet   ? V(.484f * side, -.10f, 2.281f)
+            const V transom = thunder ? V(.46f * side, -.082f, 6.05f)
+                              : jet   ? V(.484f * side, -.10f, 2.281f)
                               : cat ? V(1.805f * side, -.083f, 2.672f)
                                     : V(.277f * side, -.046f, 3.287f);
             V axis = jet   ? V(.174f * side, -.214f, .961f)
@@ -77,6 +80,10 @@ public:
                      .castsShadows = false,
                      .sourceRadius = .085f},
                     .015f);
+        }
+        if (thunder) {
+            fit({.color = white, .intensity = .25f, .position = {0, .802f, 6.505f}, .range = 1.2f}, .037f, Aft);
+            return;
         }
         fit({.color = white,
              .intensity = .33f,

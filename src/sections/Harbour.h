@@ -27,6 +27,7 @@ inline constexpr std::array home{
     Berth{CruiserMenu::spark, {40, -156}, -20, {.54f, 1.30f}},
     Berth{CruiserMenu::pilot, {-100, -185}, 15, {1.52f, 4.55f}},
     Berth{CruiserMenu::angler, {18, -272}, -18, {1.32f, 4.45f}},
+    Berth{CruiserMenu::thunder, {66, -281}, 17, {1.33f, 7.05f}},
 };
 
 inline constexpr int index(int route) {

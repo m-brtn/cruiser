@@ -100,4 +100,24 @@ set(cruiser_vessels
     vessels/spark-rod-lod1.glb
     vessels/spark-rod-lod2.glb
     vessels/spark-rod-lod3.glb
+    vessels/thunder-hull-lod0.glb
+    vessels/thunder-hull-lod1.glb
+    vessels/thunder-hull-lod2.glb
+    vessels/thunder-hull-lod3.glb
+    vessels/thunder-nozzle-0-lod0.glb
+    vessels/thunder-nozzle-0-lod1.glb
+    vessels/thunder-nozzle-0-lod2.glb
+    vessels/thunder-nozzle-0-lod3.glb
+    vessels/thunder-nozzle-1-lod0.glb
+    vessels/thunder-nozzle-1-lod1.glb
+    vessels/thunder-nozzle-1-lod2.glb
+    vessels/thunder-nozzle-1-lod3.glb
+    vessels/thunder-bucket-0-lod0.glb
+    vessels/thunder-bucket-0-lod1.glb
+    vessels/thunder-bucket-0-lod2.glb
+    vessels/thunder-bucket-0-lod3.glb
+    vessels/thunder-bucket-1-lod0.glb
+    vessels/thunder-bucket-1-lod1.glb
+    vessels/thunder-bucket-1-lod2.glb
+    vessels/thunder-bucket-1-lod3.glb
 )

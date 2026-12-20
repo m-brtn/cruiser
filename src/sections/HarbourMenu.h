@@ -30,6 +30,7 @@ class HarbourMenu {
         {7, "Cay 172", "Floatplane"},
         {CruiserMenu::pilot, "Pilot", "Flybridge launch"},
         {CruiserMenu::angler, "Angler", "Triple outboards"},
+        {CruiserMenu::thunder, "Thunder", "Offshore · Turbo"},
     };
     static constexpr int count = int(std::size(fleet));
     int focus = 0;
@@ -135,6 +136,12 @@ class HarbourMenu {
             line(-8, -6, -8, -14);
             line(5, -6, 5, -14);
             canvas.rect(Rect::at(p(-11, -16), V(19, 3) * u), hull, u);
+            return;
+        }
+        if (route == CruiserMenu::thunder) {
+            canvas.polygon(std::array{p(-23, 1), p(25, -1), p(13, 7), p(-21, 7)}, hull);
+            canvas.polygon(std::array{p(-21, -1), p(-6, -8), p(4, -2)}, upper);
+            line(-20, 10, 4, 10);
             return;
         }
         if (route == CruiserMenu::angler) {

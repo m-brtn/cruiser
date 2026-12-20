@@ -81,7 +81,7 @@ class CruiserMenu {
     std::optional<std::uint64_t> draggingFinger;
     static constexpr const char* routes[]{"Day",      "Dawn",    "Storm",   "Night",       "Saltmarsh",
                                           "Bowrider", "Yacht",   "Cay 172", "Fastback GT", "Jet 190",
-                                          "Sloop 22", "Tiki 26", "Spark 90", "Pilot", "Angler"};
+                                          "Sloop 22", "Tiki 26", "Spark 90", "Pilot", "Angler", "Thunder"};
     int focus = 0;
     int profile() const {
         for (int i = 0; i < 3; ++i)
@@ -119,7 +119,7 @@ class CruiserMenu {
 
 public:
     static constexpr int fastback = 8;
-    static constexpr int jet = 9, sloop = 10, tiki = 11, spark = 12, pilot = 13, angler = 14;
+    static constexpr int jet = 9, sloop = 10, tiki = 11, spark = 12, pilot = 13, angler = 14, thunder = 15;
     static constexpr int routeCount = int(std::size(routes));
     bool open = false;
     bool strategy = false;

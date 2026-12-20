@@ -1,4 +1,4 @@
-# The default Cruiser bay hosts all nine boats and the floatplane.
+# The default Cruiser bay hosts all ten boats and the floatplane.
 section water
 windows off
 set helm 1

@@ -202,6 +202,9 @@ expect boat_speed < 4
 wait 6.5
 expect boat_speed > 20
 expect boat_speed < 24
+expect boat_pitch > 0
+expect boat_pitch < 4
+expect keel_clearance < 0
 expect spark_kmh > 71
 expect spark_kmh < 87
 expect spark_gear == 1
@@ -235,7 +238,20 @@ expect boat_tilt < 35
 expect turn_radius > 7
 expect turn_radius < 9
 up A
+# Run straight again, then coast through 32 knots with the pump unloaded.
+wait 6
 up W
+camera 0 12 6.3
+until boat_speed < 16.8 4
+expect boat_speed > 14
+expect boat_throttle < 0.05
+expect keel_clearance < 0
+expect boat_pitch > 0
+expect wake_port > 0.05
+expect wake_port < 0.75
+expect wake_starboard > 0.05
+expect wake_starboard < 0.75
+capture spark-coast.png
 tap R
 wait 0.35
 set rider_view 2

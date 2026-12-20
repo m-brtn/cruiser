@@ -24,6 +24,8 @@ expect boat_tilt < 16
 wait 5
 expect boat_tilt < 16
 expect boat_capsized == 0
+expect wake_port > 0.1
+expect wake_starboard > 0.1
 capture full-lock.png
 
 # Start a fresh run due north. Accelerate straight for ten seconds
@@ -47,6 +49,12 @@ expect boat_roll > 6
 wait 2
 expect boat_roll > 7.5
 expect boat_tilt < 16
+# The raised starboard bow is dry, but the afterbody still sheds a thinner sheet.
+expect wake_starboard > 0.1
+expect wake_starboard < 0.6
+expect wake_port > 0.5
+camera 98 19 21
+capture high-side.png
 wait 7
 expect boat_speed > 5
 expect boat_tilt < 16
@@ -62,6 +70,8 @@ expect boat_capsized == 1
 expect boat_throttle == 0
 expect boat_rudder == 0
 expect bow_sheets == 0
+expect wake_port == 0
+expect wake_starboard == 0
 mark prop_phase
 mark boat_height
 capture inverted.png

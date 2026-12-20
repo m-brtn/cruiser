@@ -11,6 +11,15 @@ the catalog with `python3 tools/assets/import_vessels.py`.
 | sloop-22 | Mistral | L3 873P A2 | Sloop 22.blend | Catalina Yachts, Catalina 22 Sport |
 | tiki-26 | Moana | L3 874P A2 | Tiki 26.blend | James Wharram Designs, Tiki 26 study plans |
 | spark | Skipper | L3 880P A2 | Skipper.blend | 2023 Sea-Doo Spark 2up 90 |
+| thunder | Thunder | L3 881P A2 | Thunder.blend | [Scarab 43 photo profile](https://www.boatjournal.ru/boats/fiberglass/thunder) |
+
+Thunder uses the Saltwind `thunder` pack, including its painted port and
+starboard atlas, twin steerable nozzles and hinged reversing buckets.
+Its hull stations and deck layout are reconstructed from photographs.
+The jet propulsion and turbo are gameplay choices. The [production
+article](https://manuals.plus/m/b62af86d6bffd957f01c5c4a9d574a4d1810d449b18e9e43750cd06c32cabb48.pdf#page=78)
+describes three V8 engines. Reference photos are excluded. Names and marks
+belong to their respective owners.
 
 Sources live in Saltwind under `Library/blender`. The hulls use Saltwind
 marine materials, wood and original markings. The canvas uses the shared

@@ -283,7 +283,7 @@ cmake --build --preset release
 
 ### Harbour fleet
 
-Free cruise opens aboard the Sport Cruiser by the pier. Nine boats and the Cay 172
+Free cruise opens aboard the Sport Cruiser by the pier. Ten boats and the Cay 172
 floatplane share the bay off Saltmarsh House. Use **W/S** for ahead and astern,
 **A/D** to steer and **C** to restore the chase camera.
 
@@ -301,6 +301,7 @@ in flight also returns to its mooring.
 | Choose in Fleet | What to try |
 | --- | --- |
 | Sport Cruiser, Bowrider, Motor Yacht | [Compare sterndrives, an outboard and twin shafts](#compare-the-three-boats). |
+| Thunder | Hold **W** to accelerate, then hold either **Shift** key for turbo. On touchscreens, hold **Turbo** for full throttle and boost. |
 | Pilot, Angler | Try the flybridge launch with a single shaft and rudder, then steer the Angler's three outboards together with **A / D**. |
 | Jet 190, Spark 90 | [Steer under power](#jet-propulsion-and-sailing) and try the reverse bucket. |
 | Sloop 22, Tiki 26 | [Sail or motor](#jet-propulsion-and-sailing) a monohull and a catamaran. |
@@ -310,6 +311,14 @@ After a Fleet transfer, **R** returns just your current craft to its home berth.
 Before the first transfer, **R** restarts the current preset. **F** or **Next cruise**
 in the pause menu starts the next preset with fresh moorings. Use it to change
 the starting scene or [drive the Fastback GT](#drive-the-fastback-gt).
+
+Thunder's amber bar shows how much extra power the twin waterjets
+are delivering. Turbo builds as the hull comes onto plane and eases off
+at hard steering lock. As speed builds, the chase camera moves back and
+widens the field of view. Release Shift to ease back to normal power, or
+release the throttle to coast. The peripheral blur fades with the pullback.
+The effect is exclusive to Thunder. The [Saltwind model](assets_src/vessels/CREDITS.md)
+is a photo-based reconstruction of the modified Scarab. Turbo is a gameplay feature.
 
 ### Views and graphics
 
@@ -393,8 +402,8 @@ at the rear rotors. The bubbles rise into the surface wake over 1.3 m.
 ### Jet propulsion and sailing
 
 Choose a craft from [Fleet](#harbour-fleet) to start in the bay. For an open-water
-start, launch Free cruise with `--jet`, `--sloop`, `--tiki` or `--spark`.
-These four craft are exclusive to Free cruise.
+start, launch Free cruise with `--jet`, `--sloop`, `--tiki`, `--spark` or `--thunder`.
+These five craft are exclusive to Free cruise.
 
 | Input | Jet 190 and Spark 90 | Sloop 22 and Tiki 26 |
 | --- | --- | --- |

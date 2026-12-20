@@ -176,6 +176,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
             XCODE_ATTRIBUTE_INSTALL_PATH "$(LOCAL_APPS_DIR)")
     endif()
 endif()
+quench_add_shaders(cruiser NAME demo_turbo SOURCE shaders/turbo.hlsl
+    ENTRIES fullscreen_vs:vertex turbo_fs:fragment)
 quench_add_shaders(cruiser NAME demo_checker SOURCE shaders/checker.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_ray_hits(cruiser NAME demo_hits SURFACES shaders/checker.hlsl)
