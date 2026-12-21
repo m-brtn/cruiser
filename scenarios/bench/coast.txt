@@ -1,0 +1,66 @@
+# Close coastal vegetation, streamed village trees and distant islands at a fixed clock.
+section water
+windows off
+set view street
+set manual_graphics on
+set scale 1
+set quality high
+set clouds on
+set reflections on
+set shadow_size 4096
+set sky trades
+set dither 0
+set sun_elevation 34
+set sun_azimuth 105
+set wind 1.35
+set swell 0
+set far_blur 0
+wait .40
+wait .60
+expect plant_ready == 1
+set freeze 0
+camera 180 5 26 -11.8 5.7 -110
+wait .45
+set freeze 1
+wait .22
+capture garden.png
+perf_begin garden
+wait 2.8
+perf_end
+set freeze 0
+camera -75 12 4 146 1.30 -118
+wait .45
+set freeze 1
+wait .22
+capture beach.png
+perf_begin beach
+wait 2.8
+perf_end
+set freeze 0
+camera -61 15 28 146 1.9 -118
+wait .45
+set freeze 1
+wait .22
+capture flowers.png
+perf_begin flowers
+wait 2.8
+perf_end
+set freeze 0
+camera 65 -21 6 -34.8 6.4 273.1
+wait .45
+set freeze 1
+wait .22
+capture trees.png
+perf_begin trees
+wait 2.8
+perf_end
+set freeze 0
+camera -28 30 157 6 8 -186
+wait .45
+set freeze 1
+wait .22
+capture high.png
+perf_begin high
+wait 2.8
+perf_end
+quit

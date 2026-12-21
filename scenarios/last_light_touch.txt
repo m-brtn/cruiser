@@ -1,0 +1,62 @@
+section water
+windows off
+set cruise rescue
+set dither 0
+wait .2
+expect mobile == 1
+touch @rescue_next
+wait .2
+expect rescue_call == 1
+touch @rescue_previous
+wait .15
+expect rescue_call == 0
+capture briefing.png
+touch @rescue_go
+wait .24
+expect rescue_phase == 1
+expect signal_ready == 1
+touch @rescue_signal
+wait .67
+expect signal_ready == 0
+expect signal_glow == 1
+touch @rescue_ahead 0 0 125
+expect boat_speed > 1
+capture departure.png
+touch @rescue_left 0 0 40
+expect boat_rudder < -.4
+touch @rescue_view
+wait .12
+expect rider_view == 1
+capture controls.png
+touch @rescue_view
+wait .15
+expect rider_view == 2
+expect express_live == 1
+capture instruments.png
+touch @rescue_view
+wait .15
+expect rider_view == 0
+expect express_live == 0
+touch @rescue_pause
+wait .18
+capture pause.png
+expect imgui_id_conflicts == 0
+tap Escape
+tap R
+wait .22
+touch @rescue_previous
+wait .12
+touch @rescue_previous
+wait .18
+expect rescue_call == 3
+touch @rescue_go
+wait .25
+expect rescue_lamp == 1
+touch @rescue_signal
+wait .32
+expect rescue_focus == 1
+capture focus.png
+touch @rescue_signal
+wait .24
+expect rescue_focus == 0
+quit

@@ -1,0 +1,264 @@
+#pragma once
+
+#include "SoundingGrid.h"
+#include "VehicleAudio.h"
+#include <quench/core/Log.h>
+#include <quench/render/Scene.h>
+#include <quench/render/SceneAssets.h>
+#include <array>
+
+namespace demo {
+// A chart cell is six metres. Slew the centre continuously in the shader
+// between uploads. The border covers 54 m of slewing plus filter support.
+struct BridgeDisplay {
+    using V = glm::vec2;
+    static constexpr int width = 128, height = 80, metres = 6;
+    static constexpr V extent{width * metres, height * metres};
+    static constexpr float interval = 12 * metres;
+    quench::render::MaterialDesc panel{};
+    quench::render::MaterialId material{};
+    SoundingGrid<width, height, metres> grid;
+    V centre{};
+    bool live = false, failed = false;
+    std::array<quench::render::LightId, 3> lamps{};
+    float spill = 0.f;
+    int uploads = 0;
+    bool express = false;
+    struct Contacts {
+        std::array<V, 40> vessels{};
+        int count{};
+        void add(V at) {
+            if (count < int(vessels.size())) vessels[count++] = at;
+        }
+        bool moved(const Contacts& old) const {
+            if (count != old.count) return true;
+            for (int i = 0; i < count; ++i) {
+                const auto offset = vessels[i] - old.vessels[i];
+                if (glm::dot(offset, offset) > 2.25f) return true;
+            }
+            return false;
+        }
+    };
+    Contacts plotted;
+    double sampled = -1.;
+    int echoes = 0;
+    float baseLevel{};
+
+    void sheet(quench::render::Scene& scene, quench::render::TextureId texture) {
+        if (panel.textures[0] == texture) return;
+        panel.textures[0] = texture;
+        scene.setMaterial(material, panel);
+    }
+
+    // Keep the standard Quench material for the exterior camera. Activate
+    // cabin reflections only after both baked lighting conditions are ready.
+    quench::render::SurfaceId inlay{};
+    quench::render::MaterialId chrome{}, lacquer{}, seat{}, satin{};
+    quench::render::MaterialDesc upholstery{}, moulding{.roughness = .41f, .doubleSided = true,
+                                                       .name = "helm binnacle"};
+    quench::render::MaterialDesc stainless{.roughness = .21f, .metallic = .845f, .doubleSided = true,
+                                            .name = "helm stainless"};
+    quench::render::MaterialDesc varnish{.roughness = .244f, .metallic = .06f, .doubleSided = true,
+                                         .name = "helm lacquer"};
+    using Probe = quench::assets::AssetRef<quench::render::TextureAsset>;
+    Probe day, night, transfer;
+    bool reflecting{};
+
+    void loadProbes(quench::render::SceneAssets& assets) {
+        if (day || !inlay) return;
+        transfer = assets.loadTexture(express ? "materials/marine/helm_express_transfer.ktx2"
+                                               : "materials/marine/helm_yacht_transfer.ktx2");
+        day = assets.loadTexture(express ? "materials/marine/helm_express_day.ktx2"
+                                         : "materials/marine/helm_yacht_day.ktx2");
+        night = assets.loadTexture(express ? "materials/marine/helm_express_night.ktx2"
+                                           : "materials/marine/helm_yacht_night.ktx2");
+    }
+
+    void trim(quench::render::Scene& scene, quench::render::TextureId leather, quench::render::TextureId grain) {
+        if (upholstery.textures[0] == leather && upholstery.textures[2] == grain) return;
+        upholstery.textures[0] = leather;
+        upholstery.textures[2] = grain;
+        scene.setMaterial(seat, upholstery);
+    }
+
+    void reflections(quench::render::Scene& scene, const glm::mat4& pose) {
+        const bool active = live && day.ready() && night.ready() && transfer.ready();
+        if (!active && !reflecting) return;
+        if (reflecting != active) {
+            panel.textures[2] = active ? day->texture() : quench::render::TextureId{};
+            panel.textures[3] = active ? transfer->texture() : quench::render::TextureId{};
+            scene.setMaterial(material, panel);
+        }
+        reflecting = active;
+        const auto fit = [&](quench::render::MaterialId id, quench::render::MaterialDesc desc) {
+            if (active) {
+                desc.surface = inlay;
+                if (id != seat) desc.textures[0] = night->texture();
+                desc.textures[1] = day->texture();
+                desc.textures[3] = transfer->texture();
+                for (int j = 0; j < 3; ++j) desc.params[j] = glm::vec4(glm::vec3(pose[j]), pose[3][j]);
+                desc.params[3] = glm::vec4(express ? 1.f : 0.f, spill, id == seat ? 1.f : 0.f, 1.f);
+            }
+            scene.setMaterial(id, desc);
+        };
+        fit(chrome, stainless);
+        fit(lacquer, varnish);
+        fit(satin, moulding);
+        fit(seat, upholstery);
+    }
+
+    // Existing timber materials use slot 3 for light transfer only at the helm.
+    // Carry two orthogonal unit axes. Neither the cut nor its UVs change.
+    bool deck(quench::render::MaterialDesc& finish, const glm::mat4& pose) const {
+        if (!reflecting && !finish.textures[3]) return false;
+        if (reflecting) {
+            finish.textures[3] = transfer->texture();
+            finish.params[0] = glm::vec4(glm::vec3(pose[0]), pose[3].x);
+            finish.params[3] = glm::vec4(glm::vec3(pose[2]), pose[3].z);
+            finish.params[1].w = pose[3].y;
+        } else {
+            finish.textures[3] = {};
+            finish.params[0] = finish.params[3] = {};
+            finish.params[1].w = 0.f;
+        }
+        return true;
+    }
+
+    // Put the emitters between the retaining gasket and the dash, slightly
+    // inside the physical glass. The displays tilt up along the boat's Y axis.
+    // The flybridge uses two half-width runs across its three large panels.
+    void backlight(quench::render::Scene& scene, const glm::mat4& pose) {
+        const float strength = live ? panel.params[2].z : 0.f;
+        const bool change = strength > 0.f || spill > 0.f;
+        spill = strength;
+        reflections(scene, pose);
+        if (!change) return;
+        const auto place = [&](int slot, quench::render::LightDesc source) {
+            if (!lamps[slot]) lamps[slot] = scene.addLight(source);
+            else scene.setLight(lamps[slot], source);
+        };
+        const glm::mat3 frame(pose);
+        const auto normal = glm::normalize(glm::vec3(0, express ? .339f : .671f, 1));
+        for (int j = 0; j < 2; ++j) {
+            const auto glass = express ? glm::vec3(.384f + j * .491f, 1.836f, -.597f)
+                                       : glm::vec3(j ? .416f : -.416f, 6.149f, -3.814f);
+            place(j, {.type = quench::render::LightType::Rect,
+                      .color = j ? glm::vec3(.48f, .72f, .98f) : glm::vec3(.56f, .91f, 1.f),
+                      .intensity = spill * (j ? .62f : .96f),
+                      .position = glm::vec3(pose * glm::vec4(glass + normal * .009f, 1)),
+                      .direction = frame * normal,
+                      .range = express ? 1.28f : 1.62f,
+                      .castsShadows = false,
+                      .size = {express ? .403f : .823f, .21f},
+                      .tangent = frame[0]});
+        }
+
+        // A shielded reading light on the headliner picks up the top of
+        // the grip and the quadrant. Its beam falls below the windscreen.
+        const auto lamp = express ? glm::vec3(1.09f, 2.37f, 1.03f) : glm::vec3(-.72f, 7.30f, -2.04f);
+        const auto target = express ? glm::vec3(.729f, 1.472f, -.286f) : glm::vec3(.17f, 5.94f, -3.24f);
+        place(2, {.type = quench::render::LightType::Spot,
+                  .color = {1, .717f, .455f},
+                  .intensity = spill * (express ? 1.36f : 3.65f),
+                  .position = glm::vec3(pose * glm::vec4(lamp, 1)),
+                  .direction = frame * glm::normalize(target - lamp),
+                  .range = express ? 2.18f : 2.76f,
+                  .innerAngle = .41f,
+                  .outerAngle = 1.05f,
+                  .castsShadows = false,
+                  .sourceRadius = .126f});
+    }
+
+    void build(quench::render::Scene& scene, quench::render::SurfaceId shader,
+               quench::render::SurfaceId reflection, bool sport = false) {
+        inlay = reflection;
+        chrome = scene.addMaterial(stainless);
+        lacquer = scene.addMaterial(varnish);
+        express = sport;
+        satin = scene.addMaterial(moulding);
+        upholstery = {.surface = inlay,
+                      .roughness = .49f,
+                      .doubleSided = true,
+                      .params = {glm::vec4(0), glm::vec4(0), glm::vec4(0), glm::vec4(sport ? 1.f : 0.f, 0, 1, 0)},
+                      .name = "helm upholstery",
+                      .wetness = 0.f, .snow = 0.f};
+        seat = scene.addMaterial(upholstery);
+        panel = {.surface = shader,
+                 .roughness = .29f,
+                 .doubleSided = true,
+                 .textures = {quench::render::TextureId{}, scene.addEmptyTexture()},
+                 .name = sport ? "express displays" : "wheelhouse displays",
+                 .wetness = 0.f,
+                 .snow = 0.f};
+        material = scene.addMaterial(panel);
+    }
+
+    bool chart(quench::render::Scene& scene, V position, float level, float (*floor)(V), const Contacts& targets, double time) {
+        if (failed) return false;
+        const V next = glm::round(position / interval) * interval;
+        const bool recenter = !uploads || glm::any(glm::greaterThan(glm::abs(position - centre), V(interval * .75f)));
+        const bool refresh = (time < sampled || time - sampled >= .25) && targets.moved(plotted);
+        if (recenter || refresh || std::abs(level - baseLevel) > .05f) {
+            if (recenter) centre = next;
+            baseLevel = level;
+            sampled = time;
+            plotted = targets;
+            grid.survey(centre, floor);
+            std::array<std::uint8_t, width * height * 4> pixels;
+            for (int y = 0; y < height; ++y)
+                for (int x = 0; x < width; ++x) {
+                    const V sample = centre + V(x - width / 2, y - height / 2) * float(metres);
+                    // Depth in decimetres with a two metre band above mean sea level.
+                    const float dm = 10.f * (level - grid.elevation(sample) + 2.f);
+                    const auto k = 4 * (y * width + x);
+                    pixels[k + 1] = pixels[k + 2] = 0;
+                    pixels[k] = std::uint8_t(glm::clamp(std::round(dm), 0.f, 255.f));
+                    pixels[k + 3] = 255;
+                }
+            // Depth and contact reflectivity share one small dynamic texture.
+            // Sub-texel falloff avoids jumping six metres per radar contact.
+            for (int j = 0; j < targets.count; ++j) {
+                const V q = (targets.vessels[j] - centre) / float(metres) + V(width / 2, height / 2);
+                for (int y = int(q.y) - 1; y <= int(q.y) + 2; ++y)
+                    for (int x = int(q.x) - 1; x <= int(q.x) + 2; ++x) {
+                        if (x < 0 || y < 0 || x >= width || y >= height) continue;
+                        const float l = glm::length(q - V(x, y));
+                        auto& channel = pixels[4 * (y * width + x) + 1];
+                        channel = std::max(channel, std::uint8_t(255.f * (1.f - glm::smoothstep(.05f, 1.72f, l))));
+                    }
+            }
+            if (auto r = scene.setTexture(panel.textures[1],
+                                          quench::render::TextureData{.width = width,
+                                                                      .height = height,
+                                                                      .pixels = std::as_bytes(std::span(pixels)),
+                                                                      .srgb = false,
+                                                                      .name = "bridge soundings"});
+                !r) {
+                quench::log::warning("bridge", "Chart upload failed ({})", r.error());
+                failed = true;
+                return false;
+            }
+            ++uploads;
+        }
+        echoes = 0;
+        for (int i = 0; i < plotted.count; ++i)
+            echoes += int(glm::distance(position, plotted.vessels[i]) <= 150.f);
+        // The centre grid point sits at the centre of its texel.
+        panel.params[3] = glm::vec4(V(.5f) + (position - centre + V(.5f * metres)) / extent, 1.f / extent);
+        return true;
+    }
+
+    void update(quench::render::Scene& scene, const glm::mat4& pose, float heading, float speed, float depth,
+                float rudder, float throttle, V wind, float dimmer, float sweep) {
+        const auto compass = [](float radians) { return glm::mod(std::round(glm::degrees(radians)), 360.f); };
+        const float rpm = express ? VehicleAudio::sportRpm(std::abs(throttle), std::abs(speed))
+                                  : VehicleAudio::yachtRpm(std::abs(throttle));
+        panel.params[0] = {compass(-heading), std::abs(speed) * 1.94384f, std::max(depth, 0.f), rudder * 100.f};
+        panel.params[1] = {glm::length(wind) * 1.94384f, compass(std::atan2(-wind.x, wind.y)),
+                           VehicleAudio::twinRpm(rpm, -1), VehicleAudio::twinRpm(rpm, 1)};
+        panel.params[2] = {glm::degrees(std::asin(glm::clamp(-pose[2].y, -1.f, 1.f))),
+                           glm::degrees(std::atan2(pose[0].y, pose[1].y)), dimmer, sweep};
+        scene.setMaterial(material, panel);
+    }
+};
+} // namespace demo

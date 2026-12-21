@@ -34,21 +34,26 @@ constexpr ImGuiWindowFlags kSheetFlags = ImGuiWindowFlags_NoTitleBar | ImGuiWind
                                          ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
                                          ImGuiWindowFlags_NoSavedSettings;
 
-// The controls of every 3D section, per device (also in the About window and docs/demo.md).
-void controlsHelp() {
+void controlsHelp(const Section& section) {
     ImGui::SeparatorText("Camera");
-    ImGui::BulletText("Mouse: left drag orbits, right or middle drag pans, the wheel zooms; a click acts.");
-    ImGui::BulletText("Touch: one finger orbits, two fingers pan and pinch to zoom; a tap acts.");
-    ImGui::BulletText("Gamepad: the right stick orbits, the left stick pans, the triggers zoom.");
-    ImGui::BulletText("Keyboard: the arrows orbit, + and - zoom.");
+    ImGui::BulletText("Drag to look around. Scroll or pinch to zoom.");
+    if (section.ownsGamepad()) {
+        ImGui::BulletText("V or Y changes the view. Press C or click the right stick for chase view.");
+        ImGui::BulletText("Look around with the right stick. D-pad up and down zoom in chase view.");
+        ImGui::SeparatorText("At the helm");
+        ImGui::BulletText("Use WASD or steer with the left stick and use RT and LT for power.");
+        ImGui::BulletText("Press B for Fleet in the bay. Esc or Start pauses the game.");
+        ImGui::BulletText("Press L or the View button for Last Light. Use Q or X for the signal.");
+        if (section.usesGKey())
+            ImGui::BulletText("G or X sets and furls the sails. Use Q/E or LB/RB for the sheets.");
+    } else {
+        ImGui::BulletText("The right stick orbits, the left stick pans and the triggers zoom.");
+        ImGui::BulletText("The arrow keys orbit. Use + and - to zoom.");
+    }
     ImGui::SeparatorText("Sections and windows");
-    ImGui::BulletText("Next, previous: ] [ or PgDn PgUp, the shoulder buttons, the arrows of the top bar.");
-    ImGui::BulletText("Drive with WASD. C changes the camera. F changes the cruise.");
-    ImGui::BulletText("Menu by keyboard or gamepad: Tab or the D-pad; Enter or A press, Escape or B go back.");
-    ImGui::BulletText("Hide the windows: H, Start, or Hide in the menu.");
-    ImGui::BulletText("Graphics panel (render options for every section): G, or Graphics in the menu.");
-    ImGui::TextWrapped("The input section's character takes W A S D and the left stick; a section's own keys are in "
-                       "its description.");
+    ImGui::BulletText("Page Up and Page Down switch sections. H hides or shows the windows.");
+    ImGui::BulletText("Tab focuses the menu. Enter or A selects. Escape or B goes back.");
+    ImGui::BulletText("Open Graphics from the menu to change the render settings.");
 }
 
 } // namespace
@@ -575,7 +580,7 @@ void DemoGame::aboutContents(App& app) {
             ImGui::EndTabItem();
         }
         if (ImGui::BeginTabItem("Controls")) {
-            controlsHelp();
+            controlsHelp(current());
             ImGui::EndTabItem();
         }
         for (int i = 0; i < 2; ++i) {

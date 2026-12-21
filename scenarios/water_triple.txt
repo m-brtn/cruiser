@@ -1,0 +1,86 @@
+# The three existing lower units carry three independent submerged streams.
+section water
+windows off
+set helm 1
+set quality medium
+set sea calm
+set clouds off
+set swell 0
+set wind 0
+until fleet_ready == 1 12
+tap B
+click @fleet_angler
+until fleet_transfer == 0 5
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+camera 8 -6 9
+wait .74
+expect fleet_route == 14
+expect outboard_ready == 1
+expect rotor_lod == 0
+expect prop_jet == 0
+expect wash_port == 0
+expect wash_starboard == 0
+expect wash_centre == 0
+set follow 0
+camera 7 59 1.98 -60 .992 -515.198
+wait .22
+capture cowls.png
+camera 8 -11 2.44 -60 -.2 -515
+wait .18
+capture hubs.png
+set follow 1
+down W
+camera -5 -12 8.6
+wait .67
+expect prop_port > 5
+expect prop_centre > 5
+expect prop_starboard > 5
+expect wash_port > 0.1
+expect wash_starboard > 0.1
+expect wash_centre > 0.1
+expect wash_aft > .9
+capture ahead.png
+down D
+wait .72
+expect drive_angle > 16
+capture turn.png
+camera 13 14 12
+wait .2
+expect prop_jet == 0
+capture top.png
+camera 5 -20 9.3
+wait .07
+expect prop_centre > 5
+capture dive.png
+up W
+up D
+wait 1.62
+expect prop_jet == 0
+down S
+wait .57
+camera 29 -15 9
+wait .06
+expect prop_centre > 0
+expect wash_aft < -.95
+capture reverse.png
+up S
+camera -8 19 34
+wait .24
+expect rotor_lod == 1
+camera 35 15 96
+wait .24
+expect rotor_lod == 2
+camera 49 14 181
+wait .24
+expect rotor_lod == 3
+camera 25 -11 10
+wait .24
+expect rotor_lod == 0
+set cruise spark
+wait .2
+expect prop_centre == 0
+expect wash_centre == 0
+expect wash_starboard == 0
+quit

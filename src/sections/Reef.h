@@ -6,17 +6,26 @@
 #include <vector>
 
 namespace demo::island {
+// Store the existing shoot's six sampled parameters when placing a bed.
+// Uploading or revisiting it must never advance the placement sequence.
+struct Shoot {
+    V root;
+    float size, phase, spread, bend, twist, radius, pigment;
+    int steps() const { return 7 + int(10.f * size); }
+    static Shoot place(Random& rng, V root, float size) {
+        return {root, size, rng.uniform(0.f, 6.28f), rng.uniform(-1.85f, 1.85f), rng.uniform(0.94f, 2.28f),
+                rng.uniform(-1.65f, 1.65f), rng.uniform(0.0028f, 0.0061f), rng.uniform()};
+    }
+};
+
 // Follow the local current along the leaf. Integrating a unit tangent
 // keeps the length independent of the bend and lets older tips curl down.
-inline void eelgrass(MeshData& mesh, Random& rng, V root, float size) {
-    const int steps = 7 + int(10.f * size);
+inline void eelgrass(MeshData& mesh, const Shoot& shoot) {
+    const auto& [root, size, phase, spread, bend, twist, radius, pigment] = shoot;
+    const int steps = shoot.steps();
     const float flow = -0.37f + 0.63f * std::sin(root.x * 0.89f + root.z * 1.56f);
-    const float phase = rng.uniform(0.f, 6.28f);
-    const float bearing = flow + rng.uniform(-1.85f, 1.85f);
-    const float bend = rng.uniform(0.94f, 2.28f);
-    const float twist = rng.uniform(-1.65f, 1.65f);
-    const float radius = rng.uniform(0.0028f, 0.0061f);
-    const V tint = glm::mix(V(0.085f, 0.173f, 0.049f), V(0.47f, 0.50f, 0.118f), std::pow(rng.uniform(), 2.f));
+    const float bearing = flow + spread;
+    const V tint = glm::mix(V(0.085f, 0.173f, 0.049f), V(0.47f, 0.50f, 0.118f), std::pow(pigment, 2.f));
     V p = root;
     for (int k = 0; k <= steps; ++k) {
         const float t = float(k) / float(steps);

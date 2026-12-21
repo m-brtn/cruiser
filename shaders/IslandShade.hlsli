@@ -8,6 +8,14 @@ void cayCoverage(QuenchSurfaceInput i, bool horizon) {
         if (fine == horizon) discard;
     }
 }
+
+// Overlapping tree LODs must get complementary pixels in both game modes.
+// The instance alpha carries coverage, not translucency.
+void treeCoverage(inout QuenchSurfaceInput i, float level) {
+    const float fine = i.color.a - 1.0;
+    if (fine > 0.0 && fine < 1.0 && (ign(floor(i.pixel)) < fine) != (level < 0.0)) discard;
+    i.color.a = 1.0;
+}
 #endif
 
 // The town's static sky visibility at grade and 4 and 8 metres above it (Waterfront::shelter).

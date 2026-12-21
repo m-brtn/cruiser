@@ -1,0 +1,252 @@
+// Sport Cruiser and Motor Yacht. One sheet holds the instrument artwork,
+// digit masks, switches and the leather steering wheel. Only the upper
+// glass cells are powered. Printed hardware stays visible with power off.
+#define QUENCH_SURFACE_NO_RAIN
+#define QUENCH_SURFACE_NO_SNOW
+#define QUENCH_SOLID_SURFACE 1
+#if !QUENCH_SURFACE_HIT
+#define QUENCH_SURFACE_ENVIRONMENT instrumentEnvironment
+#endif
+#include "quench/Surface.hlsli"
+
+#if defined(QUENCH_STAGE_FRAGMENT)
+#if !QUENCH_SURFACE_HIT
+#include "SurfaceRelief.hlsli"
+#define BRIDGE_APERTURES
+#include "CabinReflection.hlsli"
+
+float4 instrumentEnvironment(QuenchSurfaceInput i, QuenchSurface s, float3 R, float roughness,
+                             float3 sunlight, inout float3 ambient) {
+    const uint settings = uint(i.custom.w+.5);
+    [branch] if ((settings & 4u) == 0u || !quenchHasTexture(3)) return 0.;
+    const float sport = (settings & 16u) != 0u ? 1. : 0.;
+    // Invert the same heading, trim and heel as the attitude indicator.
+    // The local frame belongs to the boat, not to the moving wheel.
+    const float4 attitude = quenchMaterial.params[2];
+    float3 sn, cs;
+    sincos(radians(float3(-quenchMaterial.params[0].x,attitude.xy)),sn,cs);
+    const float3 right = float3(cs.x,0,-sn.x);
+    const float3 aft = float3(sn.x*cs.y,-sn.y,cs.x*cs.y);
+    const float3 up = cross(aft,right);
+    const float3x3 axes = float3x3(right*cs.z+up*sn.z,up*cs.z-right*sn.z,aft);
+    const float3 p = mul(axes,i.world-i.custom.xyz);
+    return cabinReflection(s, R, roughness, sunlight, ambient, axes, p, sport, attitude.z, false);
+}
+#endif
+static const float2 texel = float2(1.0/4096.0,1.0/4096.0);
+static const float3 ice = float3(.78,.93,1);
+static const float3 amber = float3(.96,.53,.12);
+
+float2 course(float degreesFromNorth) {
+    const float a = radians(degreesFromNorth);
+    return float2(sin(a),-cos(a));
+}
+
+float lineAA(float d, float halfWidth, float aa) {
+    return 1.0 - smoothstep(halfWidth-aa*.56,halfWidth+aa*.56,abs(d));
+}
+
+float needle(float2 v, float bearing, float from, float to, float aa) {
+    float2 dir = course(bearing);
+    return lineAA(length(v-dir*clamp(dot(dir,v),from,to)),4,aa);
+}
+
+#if !QUENCH_SURFACE_HIT
+// DIN mask cells. Fetch at most one glyph for the current pixel, even
+// when a field includes both a sign and a decimal point.
+float reading(float2 p, float2 dx, float2 dy, float advance, float value, int digits, bool tenth, bool signedField) {
+    int data = int(round(abs(value)*(tenth ? 10.0 : 1.0)));
+    if (tenth || signedField || digits==4) {
+        digits = data>=1000 ? 4 : data>=100 ? 3 : (data>=10 || tenth) ? 2 : 1;
+    }
+    int count = digits + (signedField && data!=0 ? 1 : 0) + (tenth ? 1 : 0);
+    // Let the decimal point occupy half a digit of space.
+    float x = p.x/advance + .5*float(count) - (tenth ? .25 : 0.0);
+    if (tenth) x += .25*float(x>=count-2) + .25*float(x>=count-1.5);
+    float y = p.y/(advance*1.94);
+    if (x<0 || x>=float(count) || abs(y)>.49) return 0;
+    int place = count-1-int(floor(x));
+    int offset = place-(tenth && place>1 ? 1 : 0);
+    int power = offset==0 ? 1 : offset==1 ? 10 : offset==2 ? 100 : 1000;
+    int glyph = (data/power)%10;
+    if (tenth && place==1) glyph = 12;
+    if (signedField && data!=0 && place==count-1) glyph = value<0 ? 11 : 10;
+    float2 origin = float2(2048+148*glyph+74,655);
+    float2 scale = float2(106,202);
+    float2 uv = (origin+float2(frac(x)-.5,y)*scale)*texel;
+    float2 ratio = scale*texel/float2(advance,advance*1.94);
+    return quenchTexture0.SampleGrad(quenchSampler0,uv,ratio*dx,ratio*dy).r;
+}
+
+#endif
+
+float3 localChart(float2 q, float2 dx, float2 dy, float aa, float heading) {
+    float4 map = quenchMaterial.params[3];
+    // 300 metres either side of the boat. +Z points south, as do the
+    // image rows. Interpolate depths before colouring the shoreline.
+    float2 scale = (300.0/308.0)*map.zw;
+    float2 echo = quenchTexture1.SampleGrad(quenchSampler1,map.xy+q*scale,dx*scale,dy*scale).rg;
+    float depth = echo.r*25.5 - 2;
+    float3 c = lerp(float3(.16,.57,.49),float3(.014,.071,.149),smoothstep(1.7,7.0,depth));
+    c = lerp(c,float3(.65,.55,.39),1.0-smoothstep(-.25,.25,depth));
+    float contour = min(abs(depth-2),min(abs(depth-5),abs(depth-10)));
+    c *= 1.0 - .28 * lineAA(contour,.10,.018*aa);
+    c = lerp(c,float3(.98,.47,.03),smoothstep(.17,.57,echo.g));
+    float range = length(q);
+    c = lerp(c,ice,.32*lineAA(range-154,1.6,aa));
+    float2 axis = course(heading);
+    float ahead = dot(axis,q), side = abs(dot(q,float2(axis.y,-axis.x)));
+    float mark = max(side-.47*(23-ahead),max(-14-ahead,23-ahead-30-.4*side));
+    c = lerp(c,ice,.72*needle(q,heading,22,89,aa));
+    c = lerp(c,float3(.01,.04,.05),1.0-smoothstep(1-aa,5+aa,mark));
+    return lerp(c,amber,1.0-smoothstep(-aa,aa,mark));
+}
+
+// North-up sweep. The red channel is depth in decimetres, the green
+// channel tracks actual moorings and buoys at the very same chart origin.
+float3 radar(float3 grid, float2 q, float2 dx, float2 dy, float aa, float angle, float hdg) {
+    float4 map = quenchMaterial.params[3];
+    float2 scale = (150.0 / 168.0)*map.zw;
+    float2 signal = quenchTexture1.SampleGrad(quenchSampler1,map.xy+q*scale,dx*scale,dy*scale).rg;
+    float r = length(q);
+    float phase = frac((angle - atan2(q.x,-q.y+.00001))/6.2831853);
+    float afterglow = exp2(-4.3*phase);
+    float land = 1.0-smoothstep(.062,.091,signal.x);
+    float strength = max(.81*land, smoothstep(.055,.65,signal.y));
+    float3 returnColor = lerp(float3(.025,.69,.32),float3(1,.54,.04),saturate(signal.y*3));
+    float3 c = grid + returnColor*strength*(.46+.76*afterglow);
+    c += float3(.02,.31,.14)*(exp2(-24*phase)+.12*afterglow);
+    c = lerp(c,ice,max(needle(q,hdg,0,26,aa),1.0-smoothstep(4,7+aa,r)));
+    return lerp(grid,c,1.0-smoothstep(163,168,r));
+}
+
+QuenchSurface bridgePanel(QuenchSurfaceInput i) {
+    QuenchSurface s = (QuenchSurface)0;
+    s.albedo = float3(.011,.016,.022);
+    s.roughness = .29;
+    s.normal = i.normal;
+    s.anisotropyDirection = i.tangent.xyz;
+    s.occlusion = 1;
+    s.opacity = 1;
+    const uint settings = uint(i.custom.w+.5);
+    const float gearPosition = float(settings & 3u)-1.;
+    const bool powered = (settings & 4u) != 0u;
+    float2 p = i.uv*4096;
+#if QUENCH_SURFACE_HIT
+    // Hit textures cover 16 artwork pixels per texel. Keep the powered glass,
+    // map, sweep and controls, without rebuilding sub-texel glyphs for each ray.
+    float2 dx = float2(16,0), dy = float2(0,16);
+#else
+    float2 dx = ddx(p), dy = ddy(p);
+#endif
+    [branch] if (!quenchHasTexture(0)) return s;
+    float3 light = quenchTexture0.SampleGrad(quenchSampler0,i.uv,dx*texel,dy*texel).rgb;
+    [branch] if (p.y>=2048) {
+        bool leather = p.y>3423 && p.x<1820;
+        bool carbon = p.y>3423 && p.x>=1860 && p.x<3160;
+        bool pad = p.y < 2723 && (p.x < 2048 || p.x > 3072);
+        s.albedo = light * i.color.rgb;
+        s.roughness = leather ? .397 : carbon ? .317 : pad ? .49 : .38;
+        if (leather || carbon) {
+            // The embossed grip and fine weave are resolved by the same
+            // prefiltered artwork. Use the local height to break up highlights.
+            float grain = saturate(light.g*16.);
+            s.roughness += (.47-grain) * (leather ? .17 : .086);
+#if !QUENCH_SURFACE_HIT
+            s = relief(s,i.world,(leather ? .00027 : .00009)*grain);
+#endif
+            s.metallic = carbon ? .09 : 0.;
+        }
+        // Only the translucent legends have instrument backlighting.
+        [branch] if (powered && p.y<3390) {
+            float dimmer = quenchMaterial.params[2].z;
+            s.emissive = light*(.09+.30*dimmer);
+            // The gear lamps are on the same drum as the two levers.
+            // Their state comes from the signed engine command.
+            float2 led = p - float2(2636-156*gearPosition,2910);
+            float aa = max(1.0,max(length(dx),length(dy)));
+            float3 gear = gearPosition<-.5 ? amber : float3(.04,.90,.68);
+            s.emissive += gear*(1-smoothstep(12,21+aa,length(led)))*lerp(2.6,.7,dimmer);
+            if ((settings & 8u)!=0u && p.x<2032 && p.y<2388) {
+                float button = floor((p.x-16)/336);
+                float2 offset = p-float2(184+336*button,2252);
+                if (button==0 || button==2 || button==3)
+                    s.emissive += float3(.04,.72,.56)*lineAA(length(offset)-87,5,aa);
+            }
+        }
+        return s;
+    }
+    [branch] if (!powered) return s;
+    int index = int(p.x/1024)+4*int(p.y/512);
+    p = p - float2((index%4)*1024, (index/4)*512);
+    float4 nav = quenchMaterial.params[0];
+    float4 aux = quenchMaterial.params[1];
+    float4 pose = quenchMaterial.params[2];
+    float aa = max(1.0,max(length(dx),length(dy)));
+    if (index==3) {
+        float2 q = p-float2(352,289);
+        if (all(abs(q)<float2(308,180))) light = localChart(q,dx,dy,aa,nav.x);
+    } else if (index==9) {
+        float2 delta = p-float2(302,290);
+        if (length(delta)<169) light = radar(light,delta,dx,dy,aa,pose.w,nav.x);
+    }
+#if !QUENCH_SURFACE_HIT
+    bool upper = p.y<284, left = p.x<512;
+    float digits = 0;
+    [branch] if (index==2) {
+        float v = upper ? (left ? nav.x : nav.y) : (left ? min(99.9,nav.z) : nav.w);
+        float2 at = float2(left ? 230 : 718,upper ? 211 : 399);
+        digits = reading(p-at,dx,dy,78,v,3,upper!=left,!upper && !left);
+    } else if (index==1 || index==8) {
+        float2 q = p-float2(left ? 267 : 757,303);
+        float rpm = left ? aux.z : aux.w;
+        digits = reading(q,dx,dy,48,rpm,4,false,false);
+        light = lerp(light,amber,needle(q,(index==1?.1:.06)*rpm-120,107,177,aa));
+    } else if (index==10) {
+        if (left) {
+            float2 q = p-float2(268,291);
+            digits = reading(q,dx,dy,43,nav.y,3,true,false);
+            light = lerp(light,amber,needle(q,7.5*min(nav.y,32)-120,84,171,aa));
+        } else {
+            digits = reading(p-float2(740,upper?211:399),dx,dy,60,
+                             upper ? min(99.9,nav.z) : nav.x,3,upper,false);
+        }
+    } else if (index==11) {
+        if (p.x<775) {
+            bool port = p.x<390;
+            float2 q = p-float2(port ? 199 : 589,270);
+            float rpm = port ? aux.z : aux.w;
+            digits = reading(q,dx,dy,39,rpm,4,false,false);
+            light = lerp(light,amber,needle(q,.06*rpm-120,92,154,aa));
+        } else {
+            int row = p.y<232 ? 0 : p.y<347 ? 1 : 2;
+            float value = row==0 ? nav.y : row==1 ? min(99.9,nav.z) : nav.x;
+            digits = reading(p-float2(872,194+117*row),dx,dy,44,value,3,row!=2,false);
+        }
+    } else if (index==5) {
+        digits = reading(p-float2(512,235),dx,dy,93,nav.w,3,false,true);
+        float x = 4.3*nav.w;
+        float bar = max(abs(p.y-320)-10,abs(p.x-512-.5*x)-.5*abs(x));
+        light = lerp(light,x>0 ? float3(.14,.86,.56) : float3(.93,.22,.17),1.0-smoothstep(-aa,aa,bar));
+    } else if (index!=3 && index!=9) {
+        const bool wind = index==0;
+        float v = wind ? (upper ? aux.x : aux.y) : (upper ? pose.x : pose.y);
+        digits = reading(p-float2(720,upper?211:399),dx,dy,wind?71:63,v,3,!wind || upper,!wind);
+        float2 q = p-float2(274,289);
+        if (wind) {
+            light = lerp(light,amber,max(needle(q,aux.y,0,146,aa),lineAA(length(q),10,aa)));
+        } else if (length(q)<156) {
+            float y = dot(q,-course(-pose.y))-5.0*pose.x;
+            light = lerp(float3(.025,.25,.43),float3(.37,.15,.05),smoothstep(-aa,aa,y));
+            light = lerp(light,ice,lineAA(y,2.4,aa));
+            if (abs(q.x)<57 && (abs(q.x)>14 || length(q)<8)) light = lerp(light,amber,lineAA(q.y,4,aa));
+        }
+    }
+    light = lerp(light,ice,digits);
+#endif
+    s.emissive = light*lerp(2.15,.66,pose.z);
+    return s;
+}
+#endif
+#define QUENCH_SURFACE bridgePanel
+#include "quench/SurfaceEntries.hlsli"

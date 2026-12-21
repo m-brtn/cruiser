@@ -7,13 +7,14 @@ namespace demo::strategy {
 
 // The pilot only moves the Cay's controls. The flight model owns takeoff, attitude and float contact.
 struct AirPilot {
-    enum class Phase { Idle, Takeoff, Transit, Orbit, Skim, Approach, Final, Rollout };
+    enum class Phase { Idle, Takeoff, Transit, Orbit, Skim, Approach, Final, Rollout, Holding, Blocked };
     static constexpr float radius = 115.f, height = 42.f;
     Phase phase = Phase::Idle;
     V target{}, runway{};
-    float direction = 1.f, passTime = 0.f;
+    float direction = 1.f, passTime = 0.f, holdUntil = 0.f;
 
     bool active() const { return phase != Phase::Idle && phase != Phase::Rollout; }
+    bool landing() const { return phase == Phase::Holding || phase == Phase::Approach || phase == Phase::Final; }
     void order(const CayFlight& plane, V point, const Archipelago& sea = Archipelago{}) {
         if (plane.grounded) return;
         target = onChart(point, sea.radius);
@@ -41,11 +42,63 @@ struct AirPilot {
         else order(plane, active() ? target : plane.pos, sea);
     }
     void land(const CayFlight& plane) {
-        if (phase == Phase::Final) return;
-        if (active()) phase = plane.afloat ? Phase::Rollout : Phase::Approach;
+        if (!active() || landing()) return;
+        phase = plane.afloat ? Phase::Rollout : Phase::Holding;
+        passTime = plane.elapsed;
+        // Two circuits at cruise speed, with time to recover from a low pass.
+        holdUntil = passTime + 48.f;
     }
 
-    void steer(CayFlight& f) {
+    // The survey crew stays high and level around a fixed station. Use the
+    // same speed, bank and lift controller without triggering a wing skim.
+    static void survey(CayFlight& f, V station, float orbitRadius, float altitude) {
+        AirPilot pilot;
+        pilot.target = station;
+        pilot.phase = Phase::Orbit;
+        pilot.fly(f, orbitRadius, altitude);
+    }
+
+    void steer(CayFlight& f, const Soundings* chart = nullptr) {
+        using enum Phase;
+        if (phase == Holding && f.elapsed >= passTime) {
+            // Stay in the orbit until both floats have a clear run. Reuse the
+            // surveyed bed even inside the chart symbol of an elongated key.
+            if (!chart) phase = Approach;
+            else if (f.elapsed >= holdUntil || chart->room(target) < clearance) phase = Blocked;
+            else if (f.altitude > 12.f && clearApproach(f, *chart)) phase = Approach;
+            passTime = f.elapsed + .75f;
+        }
+        const bool onFinal = phase == Final;
+        fly(f);
+        // A missed landing changes the next runway. Regain height before
+        // surveying that path. Never skim the wing while a landing is pending.
+        if (chart && onFinal && phase == Approach) {
+            phase = Holding;
+            passTime = f.elapsed + .75f;
+            holdUntil = passTime + 48.f;
+        }
+    }
+
+private:
+    static constexpr float clearance = 8.f;
+
+    bool clearApproach(CayFlight plane, const Soundings& chart) const {
+        // The outbound leg and the bank on final both shift the touchdown
+        // heading. Predict them with the same controls over still water. Stop
+        // above the waves and leave room for the wingtips and rollout drift.
+        AirPilot trial = *this;
+        trial.phase = Phase::Approach;
+        constexpr int hz = 30;
+        for (int i = 0; i < 50 * hz; ++i) {
+            trial.fly(plane);
+            plane.step(1.f / hz, 0, 0, 0);
+            if (trial.phase == Phase::Final && plane.altitude < 6.f)
+                return chart.clear(plane.pos, target + 15.f * plane.forward(), clearance);
+        }
+        return false;
+    }
+
+    void fly(CayFlight& f, float orbitRadius = radius, float surveyHeight = 0.f) {
         using enum Phase;
         if ((phase == Approach || phase == Final) && f.afloat) phase = Rollout;
         if (phase == Rollout && f.afloat && f.speed == 0.f && f.throttle == 0.f) phase = Idle;
@@ -71,14 +124,14 @@ struct AirPilot {
         const float distance = glm::length(delta);
         const V radial = distance > .01f ? delta / distance : -f.forward();
         const V tangent = direction * clockwise(radial);
-        const float error = (distance - radius) / radius;
+        const float error = (distance - orbitRadius) / orbitRadius;
         const float alignment = glm::dot(tangent, f.forward());
         if (phase == Transit && f.altitude > 15.f && std::abs(error) < .14f && alignment > .95f) {
             phase = Orbit;
             passTime = f.elapsed + 15.f;
         }
         // Once settled, skim a wave with the inside wing. Contacts come from the physical wing probes.
-        if (phase == Orbit && f.elapsed >= passTime && f.altitude > 30.f && alignment > .98f &&
+        if (phase == Orbit && surveyHeight <= 0.f && f.elapsed >= passTime && f.altitude > 30.f && alignment > .98f &&
             std::abs(error) < .1f && f.speed > 38.f) {
             phase = Skim;
             passTime = f.elapsed;
@@ -93,9 +146,9 @@ struct AirPilot {
         const V course = tangent - 2.5f * error * radial;
         const float headingError = angle(f, course);
         const float speed = std::max(24.f, f.speed);
-        const float feed = std::atan(speed * speed / (CayFlight::gravity * radius));
+        const float feed = std::atan(speed * speed / (CayFlight::gravity * orbitRadius));
         float bank = direction * feed / (1.f + 5.f * error * error) + 1.6f * headingError;
-        float level = phase == Skim ? 2.25f : height;
+        float level = surveyHeight > 0.f ? surveyHeight : phase == Skim ? 2.25f : height;
         if (landing) {
             // Make room for a straight final, then line up on the ordered point.
             const float bearing = angle(f, -radial);
@@ -133,7 +186,6 @@ struct AirPilot {
                    control(.65f * std::sin(f.bank))};
     }
 
-private:
     static V clockwise(V v) { return {-v.y, v.x}; }
     static float angle(const CayFlight& f, V course) {
         return std::atan2(glm::dot(course, clockwise(f.forward())), glm::dot(course, f.forward()));

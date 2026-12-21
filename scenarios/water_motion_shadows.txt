@@ -1,0 +1,68 @@
+# A low sun sees the edge of the grove from outside the camera frustum.
+section water
+windows off
+set view street
+set manual_graphics on
+set scale 1
+set quality high
+set clouds off
+set reflections on
+set shadow_size 2048
+set sky trades
+set dither 0
+set aa none
+set sun_elevation 34
+set sun_azimuth 105
+set wind 0
+set swell 0
+set far_blur 0
+camera 180 5 26 -11.8 5.7 -110
+wait 1.1
+until plant_ready == 1 10
+expect plant_ready == 1
+set freeze 1
+wait .2
+expect shadow_margin > 1
+expect shadow_margin < 4
+expect sun_triangles > 0
+mark shadow_margin
+mark sun_triangles
+capture still.png
+set sun_culling off
+wait .2
+expect d_sun_triangles > 0
+capture still-reference.png
+set sun_culling on
+set freeze 0
+set wind_from 20
+set wind 19
+wait 1.3
+set freeze 1
+wait .2
+expect d_shadow_margin > 4
+expect d_sun_triangles > 0
+capture gust.png
+set sun_culling off
+wait .2
+capture gust-reference.png
+set sun_culling on
+set freeze 0
+set wind 1.8
+wait .05
+set freeze 1
+wait .2
+expect d_shadow_margin > 0
+expect d_shadow_margin < 6
+capture settling.png
+set freeze 0
+wait 1.9
+set freeze 1
+wait .2
+expect d_shadow_margin > 0
+expect d_shadow_margin < 4
+capture breeze.png
+set wind 0
+wait .2
+expect d_shadow_margin == 0
+expect d_sun_triangles == 0
+quit

@@ -421,7 +421,7 @@ std::optional<double> Controls::value(std::string_view name) const {
     if (name == "nav_plane") return aircraft;
     if (name == "nav_orbit") return air.phase == AirPilot::Phase::Orbit;
     if (name == "nav_skim") return air.phase == AirPilot::Phase::Skim;
-    if (name == "nav_landing") return air.phase == AirPilot::Phase::Approach || air.phase == AirPilot::Phase::Final;
+    if (name == "nav_landing") return air.landing();
     if (name == "nav_parked") return air.phase == AirPilot::Phase::Idle;
     if (name == "nav_air_distance") return glm::distance(air.target, plane.pos);
     if (name == "nav_air_x") return plane.pos.x;
@@ -846,7 +846,8 @@ void Controls::draw(Context& c, double clock) const {
     auto at = [&](float x, float y) { return l.unit.min + V(x, y) * u; };
     const bool underway = pilot().destination().has_value();
     const auto boatStatus = shown().capsized ? "CAPSIZED" : underway ? "EN ROUTE" : std::abs(shown().speed) > .05f ? "BRAKING" : "IDLE";
-    constexpr std::array flightStatus{"ON WATER", "TAKEOFF", "EN ROUTE", "ORBITING", "LOW PASS", "APPROACH", "LANDING", "SLOWING"};
+    constexpr std::array flightStatus{"ON WATER", "TAKEOFF", "EN ROUTE", "ORBITING", "LOW PASS",
+                                      "APPROACH", "LANDING", "SLOWING", "HOLDING", "NO CLEAR RUN"};
     label(at(14, 20), 16, paper, aircraft ? "Cay 172" : names[int(selected)], 0);
     label(at(253, 20), 12, accent, aircraft ? (plane.grounded ? "DOWN" : flightStatus[int(air.phase)]) : boatStatus, 1);
     canvas.line(at(14, 36), at(252, 36), edge, u);
@@ -865,8 +866,7 @@ void Controls::draw(Context& c, double clock) const {
     label(l.follow.center(), 14, following ? mint : paper, following ? "Following" : "Follow");
     if (!aircraft && shown().capsized) return;
     if (aircraft) {
-        using enum AirPilot::Phase;
-        const bool canLand = air.active() && air.phase != Approach && air.phase != Final;
+        const bool canLand = air.active() && !air.landing();
         canvas.rect(l.stop, canLand && l.stop.contains(mouse) ? rgb(0xffcf80, .35f) : edge, 6 * u);
         label(l.stop.center(), 14, canLand ? paper : muted, canLand && plane.afloat ? "Abort" : "Land");
         canvas.rect(l.drive, l.drive.contains(mouse) ? paper : gold, 6 * u);

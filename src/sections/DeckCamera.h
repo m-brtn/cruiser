@@ -8,8 +8,50 @@
 #include <glm/gtc/quaternion.hpp>
 
 #include <cmath>
+#include <optional>
 
 namespace demo {
+
+// Drag to turn a seated head. Only a gesture that starts off the controls
+// can own the view. A second thumb remains free to steer or change power.
+struct DeckLook {
+    glm::vec2 angle{}, start{};
+    std::optional<std::uint64_t> finger;
+    bool mouse = false;
+
+    template <class Allow>
+    void update(const quench::app::App& app, float dt, Allow allowed, float yawLimit = 105.f) {
+        using namespace quench::app;
+        const auto& input = app.input();
+        const auto axis = glm::vec2(input.gamepadAxis(GamepadAxis::RightX), input.gamepadAxis(GamepadAxis::RightY));
+        const auto limit = glm::radians(glm::vec2(yawLimit, 38));
+        glm::vec2 target = limit * axis;
+        const auto scale = glm::radians(glm::vec2(yawLimit - 7.f, 98.f)) /
+                           float(std::max(1, std::min(app.windowWidth(), app.windowHeight())));
+        if (input.mousePressed(MouseButton::Left) && !input.mouseFromTouch() && !input.uiCapturesMouse() &&
+            allowed(input.mousePosition()) && !finger) {
+            start = input.mousePosition() - angle / scale;
+            mouse = true;
+        }
+        mouse &= input.mouseDown(MouseButton::Left);
+        if (mouse) target = (input.mousePosition() - start) * scale;
+        bool held = false;
+        for (const auto& touch : input.fingers()) {
+            if (touch.pressed && !finger && !mouse && !input.uiCapturesMouse() && allowed(touch.position)) {
+                start = touch.position - angle / scale;
+                finger = touch.id;
+            }
+            if (finger == touch.id && !touch.released) {
+                target = (touch.position - start) * scale;
+                held = true;
+            }
+        }
+        if (!held) finger.reset();
+        const float damping = mouse || held ? 29.f : 10.f;
+        angle = glm::mix(angle, glm::clamp(target, -limit, limit), 1.f - std::exp(-damping * dt));
+        if (glm::length(angle) < .00015f) angle = {};
+    }
+};
 
 // Jet 190. The seat moves with the deck, the upper body yields to the load
 // and the eyes track the turn. All spring integration runs at the hull tick.
@@ -45,17 +87,16 @@ struct DeckCamera {
 
         // Look a little way into the turn. Resist fast pitch and roll, but
         // retain the bank of the boat once the head settles.
-        const glm::vec3 angles(-.085f * spin.x - .055f * load.z - .036f * load.y,
-                               .17f * spin.y + .055f * sway.rate.x,
+        const glm::vec3 angles(-.085f * spin.x - .055f * load.z - .036f * load.y, .17f * spin.y + .055f * sway.rate.x,
                                -.06f * spin.z - .30f * sway.value.x);
         const auto limit = glm::radians(glm::vec3(4, 9, 6));
         gaze.step(glm::clamp(angles, -limit, limit), 15.f, .68f, dt);
     }
 
-    void apply(OrbitCamera& view, const glm::mat4& hull) const {
+    void apply(OrbitCamera& view, const glm::mat4& hull, glm::vec2 glance = {}) const {
         const glm::vec3 eye(hull * glm::vec4(seat + sway.value, 1));
-        auto head = glm::rotate(hull, gaze.value.y, glm::vec3(0, 1, 0));
-        head = glm::rotate(head, gaze.value.x - glm::radians(7.8f), glm::vec3(1, 0, 0));
+        auto head = glm::rotate(hull, gaze.value.y - glance.x, glm::vec3(0, 1, 0));
+        head = glm::rotate(head, gaze.value.x - glm::radians(7.8f) - glance.y, glm::vec3(1, 0, 0));
         head = glm::rotate(head, gaze.value.z, glm::vec3(0, 0, 1));
         const auto look = -glm::vec3(head[2]);
         view.up = glm::vec3(head[1]);

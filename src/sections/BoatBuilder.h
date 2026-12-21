@@ -15,6 +15,41 @@ struct BoatBuilder {
     using V = glm::vec3;
     static constexpr float pi = 3.14159265f;
 
+    // Keep the tube coordinates continuous across the front seam and
+    // the full turn of the leg. The shader unwraps the local XZ pair.
+    static constexpr float cowlCode = .724f;
+    static void cowlUV(Mesh& dst, std::size_t first, float centreZ, float top, float height) {
+        for (auto k = first; k < dst.vertices.size(); ++k) {
+            auto& v = dst.vertices[k];
+            v.uv = {v.position.x, v.position.z - centreZ};
+            v.color = {(top - v.position.y) / height, 0.f, 0.f, cowlCode};
+        }
+    }
+
+    // Project the existing tilted glazing onto the Saltwind instrument
+    // sheet. Keep the hardware and live pointers in their own materials.
+    static void dialUV(Mesh& dst, std::size_t first, V centre, V vertical, float x, float pixelsPerMetre) {
+        for (auto k = first; k < dst.vertices.size(); ++k) {
+            auto& v = dst.vertices[k];
+            const V local = v.position - centre;
+            v.uv = {(x + local.x * pixelsPerMetre) / 4096.f,
+                    (256.f - glm::dot(local, vertical) * pixelsPerMetre) / 512.f};
+        }
+    }
+
+    // The unused margins between gauges carry four columns of printed
+    // rockers. Preserve the mounting angle and leave the physical LED clear.
+    static void rockerUV(Mesh& dst, std::size_t first, V centre, V vertical, glm::vec2 half, int icon) {
+        constexpr float columns[] = {80.f, 1196.f, 1364.f, 2480.f};
+        const glm::vec2 origin(columns[icon / 4], 64.f + 128.f * float(icon % 4));
+        for (auto k = first; k < dst.vertices.size(); ++k) {
+            auto& v = dst.vertices[k];
+            const V local = v.position - centre;
+            const glm::vec2 pixel = glm::vec2(local.x, glm::dot(local, vertical)) * glm::vec2(40, -56) / half;
+            v.uv = (origin + pixel) / glm::vec2(4096, 512);
+        }
+    }
+
     // Evaluate the derivatives of a patch on both sides of each interior vertex.
     // The paint then catches a continuous streak of light all along each chine.
     template <class Surface>

@@ -234,15 +234,26 @@ inline void daymark(Waterfront& town, V base, int number) {
     }
 }
 
-inline void crossing(Waterfront& town, MeshData& mesh) {
-    constexpr int spans = 16;
-    const auto at = [](int i) {
+// Render geometry, rescue collisions and the sounder share these stations.
+struct Crossing {
+    static constexpr int spans = 16;
+    static constexpr V collar{.92f, .63f, 1.21f};
+    static V at(int i) {
         const float t = float(i) / spans;
         const P p = glm::mix(banks[0].centre, banks[1].centre, t);
         return V(p.x, 2.49f + 10.9f * std::sin(t * 3.141593f), p.y);
-    };
+    }
     const V across = glm::normalize(glm::cross(up, at(spans) - at(0)));
     const float yaw = Waterfront::bearing(across) - 1.570796f;
+    V support(int span, float side) const { return at(span) + across * (side * 3.16f); }
+};
+
+inline void crossing(Waterfront& town, MeshData& mesh) {
+    const Crossing bridge;
+    constexpr int spans = Crossing::spans;
+    const auto at = Crossing::at;
+    const V across = bridge.across;
+    const float yaw = bridge.yaw;
     const V concrete(0.327f, 0.319f, 0.284f), steel(0.113f, 0.129f, 0.134f);
     const auto beam = [&](V a, V b, float height, float width, V tint) {
         const V delta = b - a;
@@ -288,9 +299,9 @@ inline void crossing(Waterfront& town, MeshData& mesh) {
                 beam(a + girder, b + girder, 0.53f, 0.32f, steel);
             }
             if (i) {
-                const V post = a + across * (sign * 3.16f);
+                const V post = bridge.support(i, sign);
                 town.part(mesh, post - up * (a.y * 0.5f + 2.2f), {0.87f, a.y * 0.5f + 0.86f, 1.18f}, concrete, yaw);
-                town.part(mesh, {post.x, 0.f, post.z}, {0.92f, 0.63f, 1.21f}, steel, yaw);
+                town.part(mesh, {post.x, 0.f, post.z}, Crossing::collar, steel, yaw);
             }
         }
         if (i) town.part(mesh, a - up * 1.91f, {5.93f, 0.56f, 1.31f}, concrete, yaw);

@@ -79,6 +79,41 @@ int main() {
         parked();
         check(glm::distance(plane.pos, pilot.target) < 30, "overshot landing area");
         orbit({0, 0}); // Depart again after a complete landing.
+
+        // A strip can be clear at both ends yet cross a beach during rollout.
+        // Put a short bank across the first predicted track, then let the pilot
+        // choose another exit from the very same orbit.
+        auto trial = pilot;
+        auto landing = plane;
+        trial.land(landing);
+        for (int i = 0; i < 50 * hz && !landing.afloat; ++i) {
+            trial.steer(landing);
+            landing.step(1.f / hz, 0, 0, 0);
+        }
+        check(landing.afloat, "expected trial touchdown");
+        const V island = .5f * (landing.pos + trial.target);
+        Soundings water;
+        water.survey([&](V p) { return glm::distance(p, island) < 30 ? 1.f : -8.f; });
+        water.update({.3f, 1.5f, 4.f, 0}, 0);
+        auto blocked = pilot;
+        auto circling = plane;
+        blocked.order(circling, island);
+        blocked.land(circling);
+        blocked.steer(circling, &water);
+        check(blocked.phase == Blocked && !blocked.landing(), "expected a blocked landing over dry ground");
+        blocked.order(circling, pilot.target);
+        check(blocked.phase == Transit, "new order must leave blocked orbit");
+        pilot.land(plane);
+        pilot.steer(plane, &water);
+        check(pilot.phase == Holding, "accepted a beach across the rollout");
+        bool clear = true;
+        for (int i = 0; i < 80 * hz && pilot.phase != Idle; ++i) {
+            pilot.steer(plane, &water);
+            plane.step(1.f / hz, 0, 0, 0);
+            clear &= plane.altitude > 2 || water.room(plane.pos) > 3.f;
+        }
+        parked();
+        check(clear && glm::distance(plane.pos, pilot.target) < 30, "unsafe alternate landing");
     }
     return failures != 0;
 }

@@ -83,16 +83,32 @@ inline void cayStack(const CayFlight& f, ImDrawList& draw, const char* beacon, g
                              std::format("T {:02}:{:02}", seconds / 60, seconds % 60)};
     for (int i = 0; i < 3; i++) {
         const float y = 1.71f - .072f * i;
-        const auto a = project({.070f, y + .023f, .707f}), b = project({-.070f, y - .023f, .707f});
-        if (!a || !b) continue;
-        draw.AddRectFilled({a->x, a->y}, {b->x, b->y}, IM_COL32(4, 16, 19, 255), 2);
+        // Project the four corners of the actual 132 x 38 mm receiver
+        // glass. Lay out the live lettering once, then carry each glyph
+        // with the panel as the pilot looks down or across the cabin.
+        const auto tl = project({.067f, y + .020f, .707f}), tr = project({-.067f, y + .020f, .707f});
+        const auto bl = project({.067f, y - .020f, .707f}), br = project({-.067f, y - .020f, .707f});
+        if (!tl || !tr || !bl || !br) continue;
+        const auto min = draw.GetClipRectMin(), max = draw.GetClipRectMax();
+        const auto lo = glm::min(glm::min(*tl, *tr), glm::min(*bl, *br));
+        const auto hi = glm::max(glm::max(*tl, *tr), glm::max(*bl, *br));
+        if (hi.x < min.x || lo.x > max.x || hi.y < min.y || lo.y > max.y) continue;
+        draw.AddQuadFilled({tl->x, tl->y}, {tr->x, tr->y}, {br->x, br->y}, {bl->x, bl->y}, IM_COL32(4, 16, 19, 255));
         auto* font = ImGui::GetFont();
-        float size = (b->y - a->y) * .64f;
+        constexpr float width = 134.f, height = 40.f;
         const char* text = rows[i].c_str();
-        size *= std::min(1.f, .93f * (b->x - a->x) / font->CalcTextSizeA(size, 10000.f, 0, text).x);
-        const float width = font->CalcTextSizeA(size, 10000.f, 0, text).x;
-        draw.AddText(font, size, {(a->x + b->x - width) * .5f, (a->y + b->y - size) * .5f},
-                     i == 2 ? IM_COL32(255, 199, 97, 255) : IM_COL32(122, 238, 206, 255), text);
+        const float w = font->CalcTextSizeA(24.f, 1000.f, 0, text).x;
+        const float scale = std::min(1.15f, width * .92f / w);
+        const ImVec2 origin{min.x + 4, min.y + 4};
+        const int start = draw.VtxBuffer.Size;
+        draw.AddText(font, 24.f, origin, i == 2 ? IM_COL32(255, 199, 97, 255) : IM_COL32(122, 238, 206, 255), text);
+        for (int j = start; j < draw.VtxBuffer.Size; ++j) {
+            auto& p = draw.VtxBuffer[j].pos;
+            const float u = .5f + (p.x - origin.x - w * .5f) * scale / width;
+            const float v = .5f + (p.y - origin.y - 12.f) * scale / height;
+            const auto eye = glm::mix(glm::mix(*tl, *tr, u), glm::mix(*bl, *br, u), v);
+            p = {eye.x, eye.y};
+        }
     }
 }
 } // namespace demo

@@ -60,6 +60,7 @@ expect boat_speed > 5
 expect boat_tilt < 16
 expect boat_capsized == 0
 capture planing-turn.png
+expect cockpit_cut > 11.9
 
 # Keep the keys down and physically invert the moving body. The engine
 # stops, the hull coasts and floods, and only a relaunch restores control.
@@ -67,6 +68,7 @@ set boat_roll 180
 wait 0.2
 expect boat_tilt > 140
 expect boat_capsized == 1
+expect cockpit_cut == 0
 expect boat_throttle == 0
 expect boat_rudder == 0
 expect bow_sheets == 0
@@ -91,6 +93,7 @@ tap R
 wait 0.5
 expect boat_capsized == 0
 expect boat_tilt < 12
+expect cockpit_cut > 11.9
 expect boat_speed < 1
 down W
 until boat_speed > 3 6

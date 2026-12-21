@@ -16,8 +16,11 @@ mark tree_mb
 mark tree_evictions
 mark middle_trees
 mark reduced_trees
-set cruise yacht
-set follow 0
+# The yacht now starts alongside the house in Free Cruise. Put the eye
+# over open water so it actually leaves the stream's retention radius.
+set helm 0
+set view street
+camera 65 15 16 12 4 -900
 wait 0.05
 until tree_pending == 0 10
 expect tree_missing == 0
@@ -26,6 +29,7 @@ expect d_tree_evictions > 0
 # must leave the GPU here, regardless of the total at the marina.
 expect tree_mb == 0
 expect tree_failures == 0
+capture offshore.png
 set cruise saltmarsh
 set follow 0
 wait 0.05

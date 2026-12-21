@@ -1,0 +1,67 @@
+# The two existing instrument faces on Mistral. Clockwise positive.
+section water
+windows off
+set helm 1
+set dither 0
+set quality medium
+set clouds off
+set sky trades
+set time_of_day 14
+set cruise sloop
+set wind 7
+set swell .02
+set wind_from 270
+set boat_yaw 0
+set boat_z -400
+until fleet_ready == 1 10
+set rider_view 1
+wait .5
+expect sloop_instruments == 1
+expect sloop_card > -2
+expect sloop_card < 2
+expect sloop_vane < -50
+expect sloop_vane > -130
+expect sloop_apparent_kn > 6
+capture port.png
+set boat_yaw -90
+set wind_from 180
+wait .44
+expect sloop_card > 86
+expect sloop_card < 94
+expect sloop_vane > 56
+expect sloop_vane < 120
+capture starboard.png
+set time_of_day 22
+set wind_from 90
+set wind 13
+wait .52
+expect sloop_apparent_kn > 12
+expect sloop_vane > -20
+expect sloop_vane < 20
+capture night.png
+
+# In still air the boat's own motion generates a headwind.
+set time_of_day 13
+set wind 0
+tap G
+wait .23
+expect canvas == 0
+capture idle.png
+down W
+until sloop_apparent_kn > 3 8
+expect boat_speed > 1.2
+expect boat_speed < 1.9
+expect sloop_vane > -12
+expect sloop_vane < 12
+expect sail_force == 0
+capture motor.png
+up W
+set rider_view 0
+camera -54 14 66
+wait .32
+expect sloop_instruments == 0
+camera -39 15 11
+wait .43
+expect sloop_instruments == 1
+capture port-hull.png
+quit

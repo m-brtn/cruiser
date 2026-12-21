@@ -9,13 +9,18 @@ N72CQ marking. The wings span 10.82 m (10.894 m across the strobes), with two
 
 Saltwind owns the editable scene, livery artwork and previews for
 `cay-172` in `Detail/Aircraft/Cay172/`. The gauge faces and airframe
-markings share one packed 4096 × 2048 PNG. The 1024 × 1024 sRGB detail sheet
-contains mounting hardware, quilting, coaming stitches, wing fasteners,
-defroster slots and panel markings. A second 1024 × 1024 sRGB sheet,
-`Cay172-Cabin.png`, supplies the placards, switch and breaker legends,
-yoke badges, upholstery grain, perforated door inserts and carpet. Its
-editable SVG lives alongside the Blender scene. Lower levels halve the
-texture dimensions at each step. These are original Saltwind maps. Rebuild the saved scene
+markings share one packed 4096 × 2048 PNG. The second 4096 × 2048 sRGB atlas,
+`Cay172-Interior.png`, combines two original Saltwind vector sheets. It
+carries the panel hardware and lettering, wing fasteners, yoke badges,
+restraint weave, metal buckles, door trim and carpet. Saltwind's
+`Detail/Surfaces/cay_fabrics.py` combines the shared marine grain with
+original fluting, piping and punched inserts on a separate 4096 × 2048
+leather sheet. The sheet has a tangent normal and a linear roughness map.
+The ceiling and reveals share a 1024 × 1024 wool colour and tangent normal
+pair. All seven maps halve in both dimensions at each detail step. The
+fixed return follows the painted surround, glass and shelf. The contact
+colour on the leather is present in the two closest cuts only.
+Rebuild the saved scene
 with the aircraft instructions in Saltwind's `Library/README.md`.
 After publication, refresh all four levels and the matching
 `Cay172-Shutter.glb` from the Cruiser root. The latter is a companion

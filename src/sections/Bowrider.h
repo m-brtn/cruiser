@@ -7,7 +7,7 @@ namespace demo {
 // 6.4 m open bowrider. The hull, cockpit liner and bow seats follow nested
 // sections of the same mould. The centre aisle is open all the way to the bow.
 struct Bowrider : private BoatBuilder {
-    Mesh shell, trim, hardware, screen, teak, arch, wheel, needle, lever, motor, prop, lenses;
+    Mesh shell, trim, hardware, screen, teak, arch, wheel, needle, lever, motor, prop, lenses, scales;
     std::array<Mesh, 2> sidelights;
     static constexpr V sidelight(float side) { return {side * 0.714f, 2.322f, 2.415f}; }
     static constexpr V lensColor(float side) { return side < 0 ? V(1, 0.012f, 0.006f) : V(0.004f, 1, 0.21f); }
@@ -31,7 +31,8 @@ struct Bowrider : private BoatBuilder {
         outboard();
         for (auto& v : teak.vertices) v.uv = {v.position.x, v.position.z};
         for (auto& v : motor.vertices)
-            v.uv = {v.position.z + 0.57f * v.position.x, v.position.y + 0.25f * v.position.x};
+            if (v.color.a != cowlCode)
+                v.uv = {v.position.z + 0.57f * v.position.x, v.position.y + 0.25f * v.position.x};
         // Keep the finish in hull space, including when a boat rolls or steers.
         for (auto& vertex : shell.vertices) {
             const V p = vertex.position;
@@ -338,8 +339,10 @@ private:
                             : (j == 9 || j == 10 || (j >= 14 && j <= 16)) ? black
                             : j >= 18                                     ? graphite * 1.65f
                                                                           : graphite;
+            const auto first = motor.vertices.size();
             patch(motor, paint, 1, 32,
                   [&](float u, float v) { return glm::mix(section(rings[j - 1], v), section(rings[j], v), u); });
+            if ((j >= 11 && j <= 13) || j >= 18) cowlUV(motor, first, 3.682f, 1.269f, .68f);
         }
         // Pinstripes follow the rounded sides of the cowl.
         for (float s : {-1.f, 1.f}) {
@@ -386,22 +389,15 @@ private:
             const V c = dials[j];
             const float r = j < 2 ? 0.068f : 0.047f;
             disc(hardware, c - axis * 0.026f, axis, r, 0.022f, steel, 28);
-            disc(trim, c - axis * 0.005f, axis, r - 0.007f, 0.006f, coal, 28);
+            const auto first = scales.vertices.size();
+            disc(scales, c - axis * 0.005f, axis, r - 0.007f, 0.006f, V(1), 28);
+            dialUV(scales, first, c, vertical, 2816.f + j * 512.f, 252.f / (r - 0.007f));
             tube(
                 hardware, steel, 0.003f, 28,
                 [=](float t) {
                     return c + (r - 0.005f) * (right * std::cos(2 * pi * t) + vertical * std::sin(2 * pi * t));
                 },
                 axis);
-            for (int k = 0; k <= 24; ++k) {
-                const float a = pi * (1.24f - 1.48f * k / 24.f);
-                const V d = right * std::cos(a) + vertical * std::sin(a);
-                const V centre = c + axis * 0.002f + d * (r - 0.014f);
-                const V half = glm::cross(axis, d) * (k % 4 == 0 ? 0.0022f : 0.001f);
-                patch(trim, k > 20 && j == 0 ? V(0.82f, 0.108f, 0.031f) : milk, 1, 1, [=](float u, float v) {
-                    return centre - d * ((1 - u) * (k % 4 == 0 ? 0.011f : 0.005f)) + half * (2 * v - 1);
-                });
-            }
             disc(hardware, c, axis, 0.006f, 0.009f, steel, 10);
         }
         // Fuel level on the small dial, two live pointers on the large dials.
@@ -412,7 +408,10 @@ private:
         for (int k = 0; k < 4; ++k) {
             const V p(0.716f + k * 0.034f, 0.791f, -0.621f);
             solid(hardware, p, {0.013f, 0.018f, 0.009f}, pewter);
-            solid(trim, p + aft * 0.01f, {0.009f, 0.014f, 0.005f}, coal);
+            constexpr int keys[] = {0, 3, 4, 2}; // running lights, horn, bilge and deck
+            const auto start = scales.vertices.size();
+            solid(scales, p + aft * 0.01f, {0.009f, 0.014f, 0.005f}, V(1));
+            rockerUV(scales, start, p + aft * 0.01f, up, {.009f, .014f}, keys[k]);
             solid(trim, p + aft * 0.016f + up * 0.008f, {0.005f, 0.0015f, 0.002f}, milk);
         }
         disc(hardware, hub - axis * 0.29f, axis, 0.04f, 0.25f, pewter);

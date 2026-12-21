@@ -1,0 +1,103 @@
+# A controller can take a call, move the actual boat, and quit to the fleet.
+section water
+windows off
+set cruise rescue
+set dither 0
+gamepad attach
+wait .3
+gamepad button dpleft tap
+wait .20
+expect rescue_call == 4
+capture dispatch.png
+gamepad button a tap
+wait .2
+expect rescue_observer == 1
+# Give the exterior fly-in time to settle on the sight before changing lenses.
+until rescue_elapsed > 2.45 3
+gamepad button x tap
+gamepad axis rightx .66
+wait .7
+expect rescue_zoom > .99
+expect boat_throttle == 0
+capture observer.png
+gamepad axis rightx 0
+gamepad button start tap
+mark clock
+gamepad button dpdown tap
+gamepad button dpdown tap
+wait .16
+expect d_clock == 0
+gamepad button a tap
+wait .4
+expect rescue_phase == 0
+expect rescue_call == 4
+gamepad button dpright tap
+wait .12
+gamepad button a tap
+wait .3
+expect rescue_call == 0
+expect rescue_phase == 1
+expect signal_ready == 1
+gamepad button x tap
+gamepad axis righttrigger .7
+gamepad axis leftx -.6
+wait .82
+expect boat_throttle > .4
+expect boat_throttle < .79
+expect boat_rudder < -.3
+expect boat_rudder > -.68
+expect signal_ready == 0
+expect camera_distance > 17
+capture helm.png
+gamepad button y tap
+gamepad axis rightx .9
+wait .3
+expect rider_view == 1
+expect rider_glance > 24
+gamepad axis rightx 0
+gamepad button rightstick tap
+wait .12
+expect rider_view == 0
+gamepad button dpup down
+wait .5
+gamepad button dpup up
+expect camera_distance < 16
+gamepad axis righttrigger 0
+gamepad axis lefttrigger 1
+wait .7
+expect boat_throttle < -.25
+
+# Disconnect under power. No stuck throttle or helm. A keyboard still works.
+gamepad detach
+wait 1.15
+expect boat_throttle > -.01
+expect boat_rudder > -.01
+down W
+wait .4
+expect boat_throttle > .6
+up W
+gamepad attach
+wait .2
+gamepad button start tap
+gamepad button dpup tap
+gamepad button a tap
+wait .28
+expect rescue == 0
+expect fleet_route == 0
+gamepad button b tap
+expect fleet_menu == 1
+gamepad button dpright tap
+wait .15
+capture fleet.png
+gamepad button a tap
+wait .12
+expect fleet_transfer == 1
+until fleet_transfer == 0 5
+expect fleet_route == 5
+gamepad button back tap
+wait .24
+expect rescue == 1
+expect rescue_phase == 0
+expect imgui_id_conflicts == 0
+gamepad detach
+quit

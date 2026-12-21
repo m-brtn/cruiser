@@ -80,6 +80,7 @@ struct Transfer {
         view.distance = std::hypot(horizontal, vertical);
         view.target = glm::mix(start.target, view.target, glm::smoothstep(.07f, .93f, u));
         view.fovY = glm::mix(start.fovY, view.fovY, u) + arc * glm::radians(7.f);
+        view.minFovX = glm::mix(start.minFovX, view.minFovX, u);
         const auto up = glm::mix(start.up, view.up, glm::smoothstep(0.f, .4f, u));
         view.up = glm::dot(up, up) > .0001f ? glm::normalize(up) : glm::vec3(0, 1, 0);
     }

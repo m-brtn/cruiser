@@ -1,0 +1,40 @@
+# A temporary berth assigned by a change of craft never reaches the screen.
+# Only the near and far versions of Saltmarsh House should be loaded here.
+section water
+windows off
+set helm 1
+set sea calm
+set sky trades
+set clouds off
+set wind 0
+set swell 0
+until fleet_ready == 1 12
+until saltmarsh == 1 30
+expect house_lod == 0
+expect house_version == 1
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+camera -12 15 11
+until house_lod == 2 10
+expect house_version == 2
+set cruise bowrider
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+camera -12 15 11
+wait .4
+expect house_pending == 0
+expect house_lod == 2
+expect house_version == 2
+capture offshore.png
+set cruise spark
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+camera -12 15 11
+wait .4
+expect house_pending == 0
+expect house_lod == 2
+expect house_version == 2
+quit

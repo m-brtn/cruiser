@@ -25,7 +25,7 @@ glm::vec3 OrbitCamera::eye() const {
 glm::mat4 OrbitCamera::view() const { return glm::lookAt(eye(), target, up); }
 
 float OrbitCamera::fovFor(float aspect) const {
-    return std::max(fovY, 2.0f * std::atan(std::tan(glm::radians(32.0f)) / aspect));
+    return std::max(fovY, 2.0f * std::atan(std::tan(.5f * minFovX) / aspect));
 }
 
 void OrbitCamera::ray(glm::vec2 point, glm::vec2 window, glm::vec3& origin, glm::vec3& direction) const {
@@ -71,12 +71,8 @@ void CameraControls::init(app::Input& input) {
     m_panRight = action(input, "pan_right", {Binding::gamepadAxis(GamepadAxis::LeftX, true)});
     m_panForward = action(input, "pan_forward", {Binding::gamepadAxis(GamepadAxis::LeftY, false)});
     m_panBack = action(input, "pan_back", {Binding::gamepadAxis(GamepadAxis::LeftY, true)});
-    m_zoomIn =
-        action(input, "zoom_in",
-               {Binding::gamepadAxis(GamepadAxis::RightTrigger, true), *Binding::key("="), *Binding::key("Keypad +")});
-    m_zoomOut =
-        action(input, "zoom_out",
-               {Binding::gamepadAxis(GamepadAxis::LeftTrigger, true), *Binding::key("-"), *Binding::key("Keypad -")});
+    m_zoomIn = action(input, "zoom_in", {*Binding::key("="), *Binding::key("Keypad +")});
+    m_zoomOut = action(input, "zoom_out", {*Binding::key("-"), *Binding::key("Keypad -")});
 }
 
 void CameraControls::reset() {
@@ -151,18 +147,30 @@ void CameraControls::update(app::App& app, Section& section, float dt, bool scen
         }
     }
 
-    // Gamepad and keyboard while no window has the focus: the right stick and the arrows turn, the left stick pans,
-    // the triggers and + - zoom.
+    // The helm owns the left stick and triggers. Orbit and zoom remain available in chase view.
     if (sceneFocus) {
+        const bool helm = section.ownsGamepad();
+        float zoomIn = input.value(m_zoomIn), zoomOut = input.value(m_zoomOut);
+        if (!helm) {
+            zoomIn = std::max(zoomIn, input.gamepadAxis(GamepadAxis::RightTrigger));
+            zoomOut = std::max(zoomOut, input.gamepadAxis(GamepadAxis::LeftTrigger));
+        }
         if (section.freeCamera()) {
             if (!section.usesArrowKeys()) {
                 turn.x += input.axis(m_orbitLeft, m_orbitRight) * 2.0f * dt;
                 turn.y += input.axis(m_orbitUp, m_orbitDown) * 1.5f * dt;
+            } else if (helm) {
+                turn.x += input.gamepadAxis(GamepadAxis::RightX) * 2.f * dt;
+                turn.y += input.gamepadAxis(GamepadAxis::RightY) * 1.5f * dt;
             }
-            // The stick moves the view the way it is pushed (a drag moves the scene with the hand: the other sign).
-            pan += glm::vec2(-input.axis(m_panLeft, m_panRight), input.axis(m_panBack, m_panForward)) * height * dt;
+            if (helm) {
+                if (input.gamepadDown(app::GamepadButton::DpadUp)) zoomIn = 1.f;
+                if (input.gamepadDown(app::GamepadButton::DpadDown)) zoomOut = 1.f;
+            } else {
+                pan += glm::vec2(-input.axis(m_panLeft, m_panRight), input.axis(m_panBack, m_panForward)) * height * dt;
+            }
         }
-        zoom *= std::pow(2.0f, (input.value(m_zoomOut) - input.value(m_zoomIn)) * dt);
+        zoom *= std::pow(2.0f, (zoomOut - zoomIn) * dt);
     }
     if (turn != glm::vec2(0.0f) || pan != glm::vec2(0.0f) || zoom != 1.0f) m_touched = true;
 

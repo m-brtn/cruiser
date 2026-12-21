@@ -702,6 +702,10 @@ void HarbourBoat::yacht() {
         };
         patch(mesh, white, 1, 1, [&](float u, float v) { return glm::mix(deck(36, v, true), deck(36, v, false), u); });
         finish(Paint);
+        // The hull reserves its fourth sampler for live water slopes. Put the
+        // existing teak strips in one batch that can bind the cabin field.
+        std::swap(mesh, sole);
+        next = mesh.vertices.size();
         for (int start : {0, 36}) {
             const int count = start == 0 ? 36 : runs - 36;
             patch(mesh, oak, count, 1, [&](float t, float v) {
@@ -711,6 +715,8 @@ void HarbourBoat::yacht() {
             });
         }
         finish(SunDeck);
+        std::swap(mesh, sole);
+        next = mesh.vertices.size();
         // A rounded intake follows the fold of the eyebrow on each side.
         const auto vent = [&](float u, float v) {
             const float a = 2 * v - 1, r = std::sqrt(std::max(0.f, 1 - a * a));
@@ -1097,9 +1103,6 @@ void HarbourBoat::bridge() {
         finish(Paint);
         tube(mesh, ink, 0.055f, 10, [&](float t) { return sideLight(1, t); }, across);
         finish(Paint);
-        for (float z : {-1.7f, 0.72f, 3.2f}) {
-            block({side * 2.37f, 5.92f, z}, {0.463f, 0.28f, 0.641f}, linen, Canvas, 0.086f);
-        }
     }
     patch(panes, smoke, 56, 4, [&](float u, float v) { return screen(2 * u - 1, v); });
     for (float x : {-1.f, -0.36f, 0.36f, 1.f})
@@ -1108,12 +1111,11 @@ void HarbourBoat::bridge() {
         tube(mesh, ink, 0.026f, 56, [&](float u) { return screen(2 * u - 1, v); });
         finish(Paint);
     }
-    for (float side : {-1.f, 1.f}) {
+    for (float side : {-1.f, 1.f})
         block({side * 1.56f, 7.335f, 1.58f}, {0.326f, 0.032f, 0.117f}, amber, Lens);
-        for (int j = 0; j < 3; ++j)
-            block({side * (0.446f + 0.688f * j), 6.04f, -3.45f}, {0.266f, 0.151f, 0.054f}, ink, Glass, 0.042f);
-    }
-    block({0, 5.744f, -3.69f}, {2.44f, 0.246f, 0.478f}, slate, Canvas, 0.111f);
+    // The watch seats, their cabinet and the controls are published
+    // together as four matching Saltwind assemblies.
+    next = mesh.vertices.size();
     for (float side : {-1.f, 1.f}) {
         block({side * 2.008f, 6.506f, 5.03f}, {0.847f, 0.925f, 0.123f}, white);
         block({side * 1.158f, 6.451f, 5.246f}, {0.041f, 0.842f, 0.033f}, rail, Steel);
@@ -1125,11 +1127,6 @@ void HarbourBoat::bridge() {
         patch(panes, ink, 1, 1,
               [&](float u, float v) { return V(0.575f * side + (2 * u - 1) * 0.575f, 5.613f + v * 1.588f, 5.217f); });
         block({side * 0.018f, 6.406f, 5.217f}, {0.016f, 0.787f, 0.026f}, ink, Steel, 0.006f);
-    }
-    for (int i = -1; i <= 1; ++i) {
-        block({i * 1.393f, 6.163f, -2.613f}, {0.348f, 0.122f, 0.334f}, slate, Canvas, 0.083f);
-        block({i * 1.393f, 6.391f, -2.274f}, {0.353f, 0.341f, 0.091f}, slate, Canvas, 0.089f);
-        bar({i * 1.393f, 5.563f, -2.613f}, {i * 1.393f, 6.091f, -2.613f}, 0.081f);
     }
     block({0, 7.412f, 6.83f}, {0.23f, 0.038f, 0.065f}, rail, Steel, 0.028f);
     block({0, 7.37f, 6.83f}, {0.19f, 0.011f, 0.043f}, amber, Lens, 0.009f);

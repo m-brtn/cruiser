@@ -1,0 +1,85 @@
+# A distress call with no electronic fix. The search cone is shared by
+# the deck light, the sounder and the 120 Hz visual-contact test.
+section water
+windows off
+set cruise rescue
+set dither 0
+wait .34
+tap Left
+wait .12
+tap Left
+wait .4
+expect rescue_call == 3
+expect sea_mist == 1
+expect night == 1
+expect rescue_lamp == 0
+capture briefing.png
+tap Return
+wait 1.63
+expect rescue_phase == 1
+expect rescue_sweep > 28
+expect rescue_lamp == 1
+expect signal_glow == 0
+expect signal_ready == 0
+expect rescue_range > 282
+expect rescue_range < 293
+capture sweep.png
+tap Q
+wait 1.13
+expect rescue_focus == 1
+expect rescue_sweep == 0
+expect rescue_horns == 1
+expect rescue_signal == 0
+tap V
+wait .24
+capture glass.png
+tap C
+click @rescue_signal
+wait .22
+expect rescue_focus == 0
+# At 122 metres, only the focused light has the reach to identify the Pilot.
+set boat_x -181
+set boat_z -196
+set boat_yaw 80
+tap C
+wait .71
+expect rescue_phase == 1
+expect rescue_visual == 0
+capture bearing.png
+tap Q
+until rescue_phase == 2 2.2
+expect rescue_visual == 1
+expect rescue_range > 105
+expect rescue_range < 140
+wait .25
+capture contact.png
+set boat_x -268
+set boat_z -211
+set boat_yaw 80
+tap C
+wait .42
+expect rescue_phase == 3
+capture close.png
+tap V
+wait .28
+capture wheel.png
+tap R
+wait .2
+expect rescue_lamp == 0
+expect rescue_visual == 0
+expect rescue_focus == 0
+expect rescue_horns == 0
+tap Right
+wait .12
+tap Right
+wait .3
+expect rescue_call == 0
+expect night == 0
+tap Return
+wait .2
+expect signal_ready == 1
+expect rescue_lamp == 0
+tap F
+wait .2
+expect rescue == 0
+quit

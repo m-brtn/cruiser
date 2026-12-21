@@ -16,44 +16,100 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 6f25cac1740e0c241e40fac2918af819714e047d)
+    GIT_TAG d70166b1232854c29daa6febcd0f69df223a6141)
 FetchContent_MakeAvailable(quench)
 
-# The host-tools preset builds only the engine's shader compiler and asset cooker (for the iOS builds).
+# The host tool folds identical model textures after Quench has chosen
+# the target platform's encoding and generated all mip levels.
+if(NOT CMAKE_CROSSCOMPILING AND NOT EMSCRIPTEN)
+    add_executable(cruiser_pack_models tools/PackModels.cpp)
+    target_link_libraries(cruiser_pack_models PRIVATE quench_assets)
+    set(pack_models cruiser_pack_models)
+else()
+    set(CRUISER_HOST_PACK_MODELS "${CMAKE_CURRENT_SOURCE_DIR}/build/host-tools/cruiser_pack_models"
+        CACHE FILEPATH "Host cruiser_pack_models built with the host-tools preset")
+    set(pack_models "${CRUISER_HOST_PACK_MODELS}")
+endif()
 if(QUENCH_HEADLESS)
     return()
 endif()
 
 include(assets_src/vessels/models.cmake)
-quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src
+quench_cook_assets(cruiser_finishes SOURCE_DIR assets_src
     TEXTURES materials/rock_face_03_diff_4k.jpg
              materials/plaster_color.jpg materials/limestone_color.jpg
              materials/wood_color.jpg materials/foliage_color.jpg
-             materials/cruiser_enamel_a.png materials/cruiser_teak_a.png materials/cruiser_vinyl_a.png
-    DATA_TEXTURES materials/cruiser_stainless_mr.png materials/cruiser_vinyl_mr.png
+             materials/cruiser_enamel_a.png materials/marine/marine_console.png materials/marine/marine_bridge.png
+             materials/marine/helm_express_day.png materials/marine/helm_express_night.png
+             materials/marine/helm_yacht_day.png materials/marine/helm_yacht_night.png
+             materials/marine/marine_outboard.png materials/marine/marine_wheelhouse.png
+             materials/marine/marine_locker_a.png materials/marine/marine_joinery_a.png
+             materials/marine/marine_bluefin_a.png
+             materials/marine/marine_step_a.png materials/marine/marine_angler.png
+             materials/marine/marine_timber_a.png materials/marine/marine_vinyl_a.png materials/marine/marine_scales.png
+             materials/marine/marine_coat_a.png materials/marine/marine_deck_a.png materials/marine/cedar_a.png
+             materials/marine/sloop_main.png materials/marine/sloop_jib.png materials/marine/mistral.png
+             materials/marine/tiki_main.png materials/marine/tiki_jib.png
+    DATA_TEXTURES materials/marine/helm_express_transfer.png materials/marine/helm_yacht_transfer.png
+                  materials/cruiser_stainless_mr.png materials/cruiser_vinyl_mr.png
+                  materials/marine/marine_locker_n.png materials/marine/marine_joinery_n.png
+                  materials/marine/marine_bluefin_n.png
+                  materials/marine/marine_deck_n.png materials/marine/marine_vinyl_n.png
+                  materials/marine/sloop_main_n.png materials/marine/sloop_jib_n.png
+                  materials/marine/tiki_main_n.png materials/marine/tiki_jib_n.png
                   materials/registrations.png
                   materials/rock_face_03_arm_2k.jpg materials/rock_face_03_nor_gl_4k.jpg
                   materials/plaster_mr.jpg materials/plaster_normal.jpg materials/limestone_mr.jpg materials/limestone_normal.jpg
                   materials/wood_mr.jpg materials/wood_normal.jpg
                   materials/foliage_normal.jpg
-    MODELS ${cruiser_vessels} strand/strand-key-lod0.glb strand/strand-branch-lod0.glb
-           strand/strand-grass-lod0.glb strand/strand-grass-lod1.glb
-           strand/strand-grass-lod2.glb strand/strand-grass-lod3.glb
-           strand/strand-daisies-lod0.glb strand/strand-daisies-lod1.glb
-           strand/strand-daisies-lod2.glb strand/strand-daisies-lod3.glb
-           strand/reef-cleft-lod0.glb strand/reef-cleft-lod1.glb strand/reef-cleft-lod2.glb strand/reef-cleft-lod3.glb
-           strand/reef-scarp-lod0.glb strand/reef-scarp-lod1.glb strand/reef-scarp-lod2.glb strand/reef-scarp-lod3.glb
-           strand/reef-spur-lod0.glb strand/reef-spur-lod1.glb strand/reef-spur-lod2.glb strand/reef-spur-lod3.glb
-           saltmarsh/Saltmarsh.glb aircraft/Cay172Flight.glb aircraft/Cay172Flight-lod1.glb
-           aircraft/Cay172Flight-lod2.glb aircraft/Cay172Flight-lod3.glb aircraft/Cay172-Shutter.glb
-           vegetation/groves.glb vegetation/garden.glb
-           vegetation/coastal-shrub-1-lod0.glb vegetation/coastal-shrub-1-lod3.glb
-           vegetation/coastal-shrub-2-lod0.glb vegetation/coastal-shrub-2-lod3.glb
-           vegetation/coastal-shrub-3-lod0.glb vegetation/coastal-shrub-3-lod3.glb
-           vegetation/sea-oats-1-lod0.glb vegetation/sea-oats-2-lod0.glb vegetation/sea-oats-3-lod0.glb
-           vegetation/sea-oats-1-lod3.glb vegetation/sea-oats-2-lod3.glb vegetation/sea-oats-3-lod3.glb
-           vehicles/GTBody.glb vehicles/GTWheel.glb vehicles/GTCaliper.glb vehicles/GTBrake.glb vehicles/GTReverse.glb
     FILES vessels/CREDITS.md strand/placement.txt strand/CREDITS.md aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md vegetation/CREDITS.md)
+set(cruiser_models
+    ${cruiser_vessels} strand/strand-key-lod0.glb strand/strand-branch-lod0.glb
+    strand/strand-grass-lod0.glb strand/strand-grass-lod1.glb
+    strand/strand-grass-lod2.glb strand/strand-grass-lod3.glb
+    strand/strand-daisies-lod0.glb strand/strand-daisies-lod1.glb
+    strand/strand-daisies-lod2.glb strand/strand-daisies-lod3.glb
+    strand/reef-cleft-lod0.glb strand/reef-cleft-lod1.glb strand/reef-cleft-lod2.glb strand/reef-cleft-lod3.glb
+    strand/reef-scarp-lod0.glb strand/reef-scarp-lod1.glb strand/reef-scarp-lod2.glb strand/reef-scarp-lod3.glb
+    strand/reef-spur-lod0.glb strand/reef-spur-lod1.glb strand/reef-spur-lod2.glb strand/reef-spur-lod3.glb
+    aircraft/Cay172Flight.glb aircraft/Cay172Flight-lod1.glb
+    aircraft/Cay172Flight-lod2.glb aircraft/Cay172Flight-lod3.glb aircraft/Cay172-Shutter.glb
+    vegetation/groves.glb vegetation/garden.glb
+    vegetation/coastal-shrub-1-lod0.glb vegetation/coastal-shrub-1-lod3.glb
+    vegetation/coastal-shrub-2-lod0.glb vegetation/coastal-shrub-2-lod3.glb
+    vegetation/coastal-shrub-3-lod0.glb vegetation/coastal-shrub-3-lod3.glb
+    vegetation/sea-oats-1-lod0.glb vegetation/sea-oats-2-lod0.glb vegetation/sea-oats-3-lod0.glb
+    vegetation/sea-oats-1-lod3.glb vegetation/sea-oats-2-lod3.glb vegetation/sea-oats-3-lod3.glb
+    vehicles/GTBody.glb vehicles/GTWheel.glb vehicles/GTCaliper.glb vehicles/GTBrake.glb vehicles/GTReverse.glb)
+# The mobile and desktop distance bands select authored members directly.
+# A second simplification inside each member wastes space and can break
+# a skinned sail. Only the house requests internal levels by number.
+quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src MODELS ${cruiser_models} MODEL_OPTIONS --lods 1)
+get_target_property(raw_dir cruiser_leaves QUENCH_COOK_OUTPUT_DIR)
+set(house_source saltmarsh/Saltmarsh.glb)
+quench_cook_assets(cruiser_house SOURCE_DIR assets_src OUTPUT_DIR "${raw_dir}" MODELS ${house_source})
+list(APPEND cruiser_models "${house_source}")
+
+# Keep the raw cook separate so individual models can be rebuilt in parallel
+# without racing another LOD for ownership of an image.
+set(bundle_dir "${CMAKE_CURRENT_BINARY_DIR}/quench_cooked/cruiser_shared")
+set(model_index "${CMAKE_CURRENT_BINARY_DIR}/models.txt")
+get_target_property(finish_dir cruiser_finishes QUENCH_COOK_OUTPUT_DIR)
+set(profile "${CMAKE_CURRENT_SOURCE_DIR}/assets_src/materials/marine/bindings.txt")
+list(TRANSFORM cruiser_models REPLACE "[.]glb$" ".qmodel" OUTPUT_VARIABLE cooked_models)
+list(SORT cooked_models)
+list(JOIN cooked_models "\n" model_lines)
+file(CONFIGURE OUTPUT "${model_index}" CONTENT "@model_lines@\n" @ONLY)
+list(TRANSFORM cooked_models PREPEND "${raw_dir}/")
+add_custom_command(OUTPUT "${bundle_dir}.stamp"
+    COMMAND ${CMAKE_COMMAND} -E rm -rf "${bundle_dir}"
+    COMMAND "${pack_models}" "${raw_dir}" "${bundle_dir}" "${model_index}" "${profile}" "${finish_dir}"
+    COMMAND ${CMAKE_COMMAND} -E touch "${bundle_dir}.stamp"
+    DEPENDS "${pack_models}" cruiser_leaves cruiser_house cruiser_finishes "${model_index}" "${profile}" ${cooked_models}
+    COMMENT "Sharing identical model textures"
+    VERBATIM)
+add_custom_target(cruiser_shared DEPENDS "${bundle_dir}.stamp")
+set_target_properties(cruiser_shared PROPERTIES QUENCH_COOK_OUTPUT_DIR "${bundle_dir}")
 # The licences the About panel shows, copied into the demo's assets.
 quench_cook_assets(cruiser_licences SOURCE_DIR ${quench_SOURCE_DIR} FILES LICENSE THIRD_PARTY_LICENSES)
 
@@ -73,11 +129,41 @@ quench_add_game(cruiser
     ICON icon/icon.png
     ASSETS assets
     ORIENTATIONS all
-    COOKED_ASSETS cruiser_leaves cruiser_licences
+    COOKED_ASSETS cruiser_shared cruiser_finishes cruiser_licences
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
-            src/sections/FastbackModel.cpp src/sections/WaterSection.cpp src/sections/StrategyControls.cpp)
-target_link_libraries(cruiser PRIVATE quench_render quench_physics quench_ui)
+            src/sections/FastbackModel.cpp src/sections/WaterSection.cpp src/sections/StrategyControls.cpp
+            src/sections/LastLightChart.cpp
+            src/sections/LastLightDisplay.cpp)
+target_link_libraries(cruiser PRIVATE quench_render quench_physics quench_ui quench_meshoptimizer)
+set(CRUISER_START "" CACHE STRING "Cruise to open in a no-argument demo build")
+if(CRUISER_START)
+    if(NOT CRUISER_START MATCHES "^(rescue|angler|pilot|saltmarsh|bowrider|yacht|jet|spark|sloop|tiki|thunder|cay172|fastback)$")
+        message(FATAL_ERROR "Unknown CRUISER_START cruise: ${CRUISER_START}")
+    endif()
+    set_property(SOURCE src/Demo.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_START="${CRUISER_START}")
+endif()
+
+# Quench merges the asset folders incrementally. A map that now shares a
+# path with another mesh can otherwise survive in the old package forever.
+if(EMSCRIPTEN OR (CMAKE_SYSTEM_NAME STREQUAL "iOS" AND CMAKE_GENERATOR STREQUAL "Xcode"))
+    set(stage_dir "${CMAKE_CURRENT_BINARY_DIR}/quench_game/cruiser/assets")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    set(stage_dir "$<TARGET_BUNDLE_DIR:cruiser>/assets")
+else()
+    set(stage_dir "$<TARGET_FILE_DIR:cruiser>/assets")
+endif()
+add_custom_target(cruiser_reconcile_assets
+    COMMAND ${CMAKE_COMMAND} "-DSTAGE=${stage_dir}" "-DCOOK=${raw_dir}" "-DPACK=${bundle_dir}"
+            "-DFINISH=${finish_dir}" "-DPLAIN=${CMAKE_CURRENT_SOURCE_DIR}/assets"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/tools/RetireModels.cmake"
+    DEPENDS cruiser_shared cruiser_finishes
+    VERBATIM)
+if(TARGET cruiser_assets)
+    add_dependencies(cruiser_assets cruiser_reconcile_assets)
+else()
+    add_dependencies(cruiser_bundle cruiser_reconcile_assets)
+endif()
 target_include_directories(cruiser PRIVATE src ${demo_build_info_dir})
 target_compile_definitions(cruiser PRIVATE QUENCH_DEMO_CONFIG="$<CONFIG>")
 add_dependencies(cruiser cruiser_build_info)
@@ -124,11 +210,11 @@ if(cluster_lod_api AND (NOT CMAKE_CROSSCOMPILING OR ios_page_baker))
             target_compile_definitions(cruiser PRIVATE CRUISER_BRANCHES=1)
         endif()
         set(page_dir "${CMAKE_CURRENT_BINARY_DIR}/quench_cooked/cruiser_pages")
-        set(house_file "${CMAKE_CURRENT_BINARY_DIR}/quench_cooked/cruiser_leaves/saltmarsh/Saltmarsh.qmodel")
+        set(house_file "${raw_dir}/saltmarsh/Saltmarsh.qmodel")
         add_custom_command(OUTPUT "${page_dir}/baked.stamp"
             COMMAND "${page_baker}" "${house_file}" "${page_dir}"
             COMMAND ${CMAKE_COMMAND} -E touch "${page_dir}/baked.stamp"
-            DEPENDS "${page_baker}" cruiser_leaves "${house_file}"
+            DEPENDS "${page_baker}" cruiser_house "${house_file}"
             VERBATIM)
         add_custom_target(cruiser_pages
             COMMAND ${CMAKE_COMMAND} -E copy_directory_if_different "${page_dir}" "${page_destination}"
@@ -178,9 +264,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
 endif()
 quench_add_shaders(cruiser NAME demo_turbo SOURCE shaders/turbo.hlsl
     ENTRIES fullscreen_vs:vertex turbo_fs:fragment)
+quench_add_shaders(cruiser NAME demo_search SOURCE shaders/search.hlsl
+    ENTRIES fullscreen_vs:vertex search_fs:fragment)
 quench_add_shaders(cruiser NAME demo_checker SOURCE shaders/checker.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
-quench_add_ray_hits(cruiser NAME demo_hits SURFACES shaders/checker.hlsl)
+quench_add_ray_hits(cruiser NAME demo_hits SURFACES shaders/checker.hlsl shaders/inlay.hlsl shaders/bridge.hlsl)
 # Allow a local override pointing at a checkout before the visibility controls.
 if(EXISTS "${quench_SOURCE_DIR}/shaders/quench/SurfaceDeform.hlsli")
     target_compile_definitions(cruiser PRIVATE CRUISER_VISIBILITY=1)
@@ -188,15 +276,65 @@ if(EXISTS "${quench_SOURCE_DIR}/shaders/quench/SurfaceDeform.hlsli")
 endif()
 quench_add_shaders(cruiser NAME demo_plants SOURCE shaders/plants.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_shadow_vs:vertex ${cruiser_deform})
+quench_add_shaders(cruiser NAME demo_garden SOURCE shaders/garden.hlsl
+    ENTRIES surface_fs:fragment surface_basic_fs:fragment)
+quench_add_shaders(cruiser NAME demo_canopy SOURCE shaders/canopy.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_shadow_vs:vertex ${cruiser_deform})
 quench_add_shaders(cruiser NAME demo_propwash SOURCE shaders/propwash.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_cayprop SOURCE shaders/cayprop.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_shore SOURCE shaders/shore.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_cay SOURCE shaders/cay.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_inlay SOURCE shaders/inlay.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_bridge SOURCE shaders/bridge.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_sailcloth SOURCE shaders/sailcloth.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_bulkhead SOURCE shaders/bulkhead.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
 
 if(NOT CMAKE_CROSSCOMPILING)
     enable_testing()
+    add_test(NAME model_integrity COMMAND cruiser_pack_models
+        "${raw_dir}" "${bundle_dir}" "${model_index}" "${profile}" "${finish_dir}" --verify)
+    add_test(NAME model_staging COMMAND ${CMAKE_COMMAND} -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/StageTests.cmake")
+    add_executable(sail_rig_tests tests/SailRigTests.cpp)
+    target_include_directories(sail_rig_tests PRIVATE src/sections)
+    target_link_libraries(sail_rig_tests PRIVATE quench_assets quench_glm)
+    add_dependencies(sail_rig_tests cruiser_shared)
+    add_test(NAME sail_rig_clearance COMMAND sail_rig_tests "${bundle_dir}/vessels")
+    add_executable(cockpit_water_tests tests/CockpitWaterTests.cpp src/sections/HarbourBoat.cpp)
+    target_include_directories(cockpit_water_tests PRIVATE src/sections)
+    target_link_libraries(cockpit_water_tests PRIVATE quench_render quench_app)
+    add_dependencies(cockpit_water_tests cruiser_shared)
+    add_test(NAME cockpit_clearance COMMAND cockpit_water_tests "${bundle_dir}/vessels")
+    add_executable(drive_wash_tests tests/DriveWashTests.cpp)
+    target_include_directories(drive_wash_tests PRIVATE src/sections)
+    target_link_libraries(drive_wash_tests PRIVATE quench_render quench_physics)
+    add_dependencies(drive_wash_tests cruiser_shared)
+    add_test(NAME drive_wash COMMAND drive_wash_tests "${bundle_dir}/vessels")
+    add_executable(last_light_tests tests/LastLightTests.cpp)
+    target_include_directories(last_light_tests PRIVATE src/sections)
+    target_link_libraries(last_light_tests PRIVATE quench_glm)
+    add_test(NAME last_light_rules COMMAND last_light_tests)
+    add_executable(sounding_grid_tests tests/SoundingGridTests.cpp)
+    target_include_directories(sounding_grid_tests PRIVATE src/sections)
+    target_link_libraries(sounding_grid_tests PRIVATE quench_glm)
+    add_test(NAME sounding_grid COMMAND sounding_grid_tests)
+    add_executable(shore_shadow_tests tests/ShoreShadowTests.cpp)
+    target_include_directories(shore_shadow_tests PRIVATE src/sections)
+    target_link_libraries(shore_shadow_tests PRIVATE quench_glm)
+    add_test(NAME shore_shadow_bounds COMMAND shore_shadow_tests)
+    add_executable(strand_height_tests tests/StrandHeightTests.cpp)
+    target_include_directories(strand_height_tests PRIVATE src)
+    target_link_libraries(strand_height_tests PRIVATE quench_render quench_app)
+    add_test(NAME strand_heights COMMAND strand_height_tests)
     add_executable(strategy_boat_tests tests/StrategyBoatTests.cpp)
     target_include_directories(strategy_boat_tests PRIVATE src/sections)
     target_link_libraries(strategy_boat_tests PRIVATE quench_glm)
@@ -217,6 +355,12 @@ if(NOT CMAKE_CROSSCOMPILING)
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_fly_touch.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_fly_touch)
     set_tests_properties(strategy_fly_touch PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    foreach(touch last_light_chart_touch last_light_touch last_light_survey_touch water_helm_touch)
+        add_test(NAME ${touch} COMMAND cruiser --mobile --window 844x390 --offscreen --no-settings
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${touch}.txt
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${touch})
+        set_tests_properties(${touch} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    endforeach()
     add_test(NAME strategy COMMAND cruiser --strategy --frame-size 960x540 --offscreen
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy)
@@ -329,11 +473,18 @@ if(NOT CMAKE_CROSSCOMPILING)
     endif()
     set(house_tests water_saltmarsh)
     if(house_lod_api)
-        list(APPEND house_tests water_house_lod)
+        list(APPEND house_tests water_house_lod water_house_transfer)
     endif()
-    foreach(view water water_fleet water_outboard water_drives water_planing water_capsize water_craft water_trees water_groves water_distance
+    add_test(NAME water_angler COMMAND cruiser --angler --frame-size 960x540 --offscreen --no-settings --no-audio
+        --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_angler.txt
+        --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_angler)
+    set_tests_properties(water_angler PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    foreach(view water water_fleet water_outboard water_drives water_triple water_planing water_capsize water_craft water_materials
+            water_instruments water_dials water_jet_helm water_bridge water_stations water_bulkhead water_rig water_eelgrass water_turbo
+            last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
+            water_gamepad water_trees water_groves water_distance
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle
-                 water_mirror_toggle water_flight water_aerobatics water_skim water_fastback water_aerial)
+                 water_indirect water_mirror_toggle water_flight water_cabin water_aerobatics water_skim water_fastback water_aerial)
         add_test(NAME ${view} COMMAND cruiser --frame-size 960x540 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})
@@ -346,6 +497,10 @@ if(NOT CMAKE_CROSSCOMPILING)
         set_tests_properties(water_tree_stream PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endif()
     if(EXISTS "${quench_SOURCE_DIR}/shaders/quench/SurfaceDeform.hlsli")
+        add_test(NAME water_motion_shadows COMMAND cruiser --frame-size 960x540 --offscreen --no-settings
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_motion_shadows.txt
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_motion_shadows)
+        set_tests_properties(water_motion_shadows PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
         add_test(NAME water_mobile_trees COMMAND cruiser --mobile --frame-size 1440x664 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_mobile_trees.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_mobile_trees)

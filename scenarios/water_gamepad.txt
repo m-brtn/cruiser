@@ -1,0 +1,87 @@
+# The shoulders must reach the sheets and rudder without changing the game section.
+section water
+windows off
+set cruise sloop
+set quality medium
+set clouds off
+gamepad attach
+wait .36
+expect canvas == 1
+mark sheet_limit
+gamepad button leftshoulder down
+wait .52
+gamepad button leftshoulder up
+expect d_sheet_limit < -24
+gamepad button rightshoulder down
+wait .24
+gamepad button rightshoulder up
+expect d_sheet_limit > -19
+gamepad button x tap
+gamepad axis righttrigger .73
+wait .4
+expect canvas == 0
+expect boat_throttle > .4
+expect drive_force > 0
+capture motor.png
+gamepad axis righttrigger 0
+tap G
+wait .1
+expect canvas == 1
+
+set cruise cay172
+until plane_ready == 1 12
+expect plane_flaps == 10
+gamepad button y tap
+gamepad button x tap
+gamepad axis rightx -.72
+gamepad axis righttrigger .76
+gamepad axis leftx .6
+gamepad axis lefty .5
+gamepad button rightshoulder down
+wait .75
+expect plane_afloat == 1
+expect plane_glance < -45
+expect plane_cockpit == 1
+expect plane_aileron > .25
+expect plane_elevator > .22
+expect plane_rudder > .8
+expect plane_flaps > 12
+expect plane_rpm > 940
+capture flight.png
+gamepad button rightshoulder up
+gamepad axis rightx 0
+gamepad axis leftx 0
+gamepad axis lefty 0
+gamepad axis righttrigger 0
+gamepad button rightstick tap
+expect plane_cockpit == 0
+
+set cruise thunder
+wait .35
+gamepad button x down
+until turbo > .85 4
+expect boat_throttle > .85
+capture boost.png
+gamepad button x up
+wait 1.3
+expect boat_throttle < .05
+expect turbo < .3
+set cruise fastback
+until car_ready == 1 12
+gamepad button y tap
+gamepad axis leftx .81
+gamepad axis righttrigger .78
+wait .68
+expect car_hood == 1
+expect car_speed > 0
+expect car_steer > .3
+gamepad axis righttrigger 0
+gamepad axis leftx 0
+gamepad button x down
+wait .18
+expect car_brake == 1
+gamepad detach
+wait .17
+expect car_brake == 0
+expect imgui_id_conflicts == 0
+quit

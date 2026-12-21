@@ -1,10 +1,10 @@
 # Cruiser
 
-Cruiser is a coastal boating game built on [Quench 0.32.1](https://github.com/m-brtn/Quench/releases/tag/v0.32.1).
+Cruiser is a coastal boating game built on [Quench at d70166b](https://github.com/m-brtn/Quench/commit/d70166b1232854c29daa6febcd0f69df223a6141).
 Take the helm, direct the fleet from the chart or fly the Cay 172 above the islands.
 
 [Drive the Cruiser in a WebGPU browser](https://m-brtn.github.io/Quench/?--helm) ·
-[Play on macOS](#play-on-macos) · [What's new in 0.31.0](docs/releases/v0.31.0.md)
+[Play on macOS](#play-on-macos) · [Last Light](#last-light) · [Controller](#controller) · [What's new in 0.31.0](docs/releases/v0.31.0.md)
 
 In the Quench web demo, hold **W** to accelerate and use **A/D** to turn.
 Watch the spray on the outside of the turn, then press **B** to compare the
@@ -193,7 +193,11 @@ beds between outcrops and broken stretches of gravel on the exposed bottom.
 Run `scenarios/water_lagoon.txt` for views from below the surface, from
 above the reef and from the sand out to the full spit.
 
-Cay 172 retains a fixed rear window above the lined baggage bay.
+Cay 172 has a fitted wraparound window above the lined baggage bay.
+The exterior, cabin print and seat leather each have a 4096 × 2048
+base colour map at LOD 0. The roof and window returns share a separate
+wool weave. Both fabrics have tangent normals and the leather has
+variable roughness at the seams, fluting and perforations.
 The [four aircraft exports](assets_src/aircraft/CREDITS.md) keep the same
 25 flight joints. The cockpit always uses LOD 0. External views use the
 half-height of the camera view at the aircraft, with transitions near
@@ -281,11 +285,98 @@ cmake --build --preset release
 ./build/release/cruiser
 ```
 
+### Last Light
+
+Take the Sport Cruiser out on a rescue call. A launch has lost power with
+two people aboard. The boat drifts while you search and the daylight fades
+on the way back. Run `./build/release/cruiser --rescue`, press **L** in Free
+cruise or choose **Last Light** from the pause menu.
+For a dedicated demo build, configure with `-DCRUISER_START=rescue`.
+Opening that build without arguments goes straight to dispatch.
+An explicit `--helm` still starts Free cruise.
+
+| Watch | Conditions | Time | First decision |
+| --- | --- | --- | --- |
+| Beacon Cut | Dusk | 3:00 | Leave room alongside the launch to turn back. |
+| West Passage | Rain | 2:55 | Watch the depth as the bank comes into view. |
+| East Crossing | Squall | 3:10 | Pick a span. Red lights mark the piers and green lights mark the passage. |
+| Dead Reckoning | Night mist | 3:05 | Find the unlit launch with the searchlight and the sound of its horn. |
+| Eyes Above | Late sun | 3:35 | Spot the distress light from the Cay 172 and send its position to the boat. |
+
+1. Choose a call with **← / →** or the arrows on the card. Press **Enter** or
+   tap the start button. At the helm use **W/S** for thrust and reverse and **A/D** to steer.
+2. With the radio working, keep the receiver centred as you leave the pier. Faster pings mean a
+   stronger bearing. You can ask the crew for **one** flare with **Q** or
+   **Call flare**. Point the bow at it to get a fix faster. Watch for two
+   short flashes from the launch. In **Dead Reckoning** you only have the
+   last reported position. Approach the orange ring and listen for the horn.
+   The searchlight sweeps 32° to either side. Use **Q** or tap **Focus**
+   to lock it ahead and extend the range from 102 to 145 m. Hold the boat
+   in the beam briefly to confirm the sighting. The lamp then tracks it.
+   **Eyes Above** starts in orbit on board the Cay 172. Pan with **WASD**
+   or click or tap the water. Use **Q** for 3× magnification. Keep the
+   right boat in the finder for a pair of flashes. The pilot sends the
+   fix and keeps circling while the camera returns to the Sport Cruiser.
+3. Ease alongside on either side. Match the launch's drift and hold below
+   3 knots of relative speed for three seconds. The transfer gauge recedes
+   when you move out of reach or come in too fast.
+4. Follow the green return bearing. Hard impacts and sharp turns with
+   passengers cost points. Enter the 21 m circle at the pier and stay
+   below 5 knots until both passengers are ashore.
+
+**V** puts you behind the wheel. **C** restores the chase view. Use **Esc**
+to pause, **R** to restart the call or **F** to return to Free cruise.
+Each watch keeps a local best score. Care is worth 700 points and the
+fraction of time left is worth up to 300. Scripted runs leave scores alone.
+
+On the result card, open **Voyage log** with **M** or the west face button.
+The map uses the same depths as the boat's sounder. Amber follows the search
+and mint traces the return. Red marks losses of care. The speed graph has a
+tick for the first fix and another for the transfer. Drag across it to scrub
+the route, or use **← / →** to step five seconds. **Space** pauses or replays
+the track. **Esc** returns to the card. Only the current trip is held in
+memory and a new call clears it.
+
+To replay a full trip with ordinary control inputs, run the command below.
+The [five passages](scenarios/passages) include the outbound and return
+legs, braking, transfer and docking. The short `last_light`, `last_light_touch`,
+`last_light_signal`, `last_light_blackout`, `last_light_survey`,
+`last_light_survey_touch`, `last_light_chart`, `last_light_chart_touch`, `last_light_pad` and
+`last_light_rules` checks run in the regular test suite.
+
+```sh
+./build/release/cruiser --offscreen --window 1280x720 --no-audio --no-settings \
+    --user-dir "$PWD/build/passage" --script "$PWD/scenarios/passages/beacon_cut.txt"
+```
+
+### Controller
+
+Free cruise and Last Light use the first connected SDL gamepad. The prompts
+use Xbox names. On other layouts, A is the bottom button, B the right, X the
+left and Y the top. **Start** pauses the game. Use the D-pad to move through
+menus, **A** to confirm and **B** to go back.
+
+| Where | Controls |
+| --- | --- |
+| At the helm | **RT** ahead, **LT** astern, left stick to steer. Release both triggers to coast. |
+| Camera | **Y** cycles views. Look around with the right stick. Press it to restore the chase camera. D-pad up and down zoom in chase view. |
+| Free cruise | **B** opens Fleet in the home bay. **Back / View** opens Last Light. |
+| Last Light | D-pad left and right select the call. **A** starts it. **X** calls the flare, focuses the searchlight or switches the aerial lens. Pan the finder with the right stick. |
+| Results | **X** opens the voyage log. **A** plays or pauses it. D-pad left and right step five seconds. **B** closes the log. |
+| Sailboats | **X** furls or sets the sails. **LB / RB** trim in or ease out. The triggers still run the auxiliary motor. |
+| Thunder | Hold **X** for full thrust and boost. |
+| Cay 172 | **RT / LT** increase or decrease the throttle setting. Left stick banks and pitches, **LB / RB** operate the rudder and **X** cycles flaps. |
+| Fastback | **RT / LT** drive and reverse. Left stick steers. Hold **X** for the handbrake. |
+
 ### Harbour fleet
 
 Free cruise opens aboard the Sport Cruiser by the pier. Ten boats and the Cay 172
 floatplane share the bay off Saltmarsh House. Use **W/S** for ahead and astern,
 **A/D** to steer and **C** to restore the chase camera.
+
+Use `--angler` or `--pilot` to take the Angler or the Pilot directly from its berth.
+A dedicated Angler preview built with `-DCRUISER_START=angler` starts there
+with no command-line arguments. All normal launch options remain available.
 
 Press **B** or tap **Fleet** to pause and choose another craft. Click or tap a row,
 or use the arrow keys and **Enter**. A check mark identifies your current craft.
@@ -307,6 +398,37 @@ in flight also returns to its mooring.
 | Sloop 22, Tiki 26 | [Sail or motor](#jet-propulsion-and-sailing) a monohull and a catamaran. |
 | Cay 172 | [Take off from the bay](#fly-the-cay-172) and look back at the moorings. |
 
+On Sport Cruiser and Motor Yacht 40 press **V** once to take the helm,
+again to lean towards the instruments, and once more to return outside.
+**C** returns directly to chase. The wheel follows the rudder and the two
+levers move together with the signed throttle. The gear light shows F, N
+or R. Entering the helm powers the displays. At dusk they dim and cast
+light on the adjacent surfaces. Leaving the seat turns them off.
+
+- Sport Cruiser has a starboard wheel, a chartplotter, a combined twin
+  tachometer with speed, depth and heading, and a small navigation repeater.
+  The radio and switches are on the left and the throttles are on the right.
+- Motor Yacht has a central helm, a separate throttle console and three main
+  screens under one hood. The radar sweeps every 2.5 seconds and shows banks,
+  nearby buoys and traffic on a 150 m scale. Four auxiliary panels show wind,
+  speed and depth, attitude and rudder position. This is a simulation using
+  the scene contacts. It does not model radio propagation.
+- Both charts stay north-up and cover 300 metres either side of centre.
+  They sample the same seabed used for grounding. The depth reading includes
+  wave elevation. The display print and seat sheet are shared across levels.
+- Bowrider has physical gauges. On Pilot press **V** again to move from
+  the flybridge into the wheelhouse. On Angler the second press moves closer
+  to the instruments. The instruments on Pilot and Angler follow speed,
+  heading and soundings. The VHF face, switch legends and the fixed fuel
+  gauge are cosmetic.
+
+On Sloop 22 and Tiki 26, **V** switches
+between the two sides of the cockpit.
+
+In any onboard boat view, hold and drag the left mouse button, slide a
+finger on the open view or use the right stick to glance around. Release
+to look ahead. On a touch screen a second finger can still steer.
+
 After a Fleet transfer, **R** returns just your current craft to its home berth.
 Before the first transfer, **R** restarts the current preset. **F** or **Next cruise**
 in the pause menu starts the next preset with fresh moorings. Use it to change
@@ -317,6 +439,9 @@ are delivering. Turbo builds as the hull comes onto plane and eases off
 at hard steering lock. As speed builds, the chase camera moves back and
 widens the field of view. Release Shift to ease back to normal power, or
 release the throttle to coast. The peripheral blur fades with the pullback.
+Press or tap **V** for a camera on the front lip of the roof. It stays
+fixed to the boat while the field of view opens under boost. **C** restores
+the chase view.
 The effect is exclusive to Thunder. The [Saltwind model](assets_src/vessels/CREDITS.md)
 is a photo-based reconstruction of the modified Scarab. Turbo is a gameplay feature.
 
@@ -342,6 +467,18 @@ camera returns to the chase angle as you accelerate.
 
 In **Pause → Graphics → Render scale**, use the arrows to select 50%, 60%, 75%, 90% or 100%.
 The scene updates while paused. The interface stays at the display resolution.
+
+Choose **Graphics → Indirect light** to compare the seats, roof and controls as the
+boat turns relative to the sun. **Sky** uses ambient sky light. **Screen** adds light
+from nearby surfaces visible in the frame. **Hybrid** combines that pass with a
+local grid of ray-traced probes. At the helm the grid moves with the vessel. It can
+pick up colours and occlusion from surfaces behind the camera. The two large helms
+also have baked cabin visibility and local reflections that remain in Sky.
+
+The initial choice is Hybrid on ray-capable desktop hardware and Screen elsewhere.
+The menu remembers the setting separately from the quality preset and reports
+fallbacks when a pass is unavailable. Try Screen first if memory is tight.
+The light grid and the switches for sun shadows and water reflections are independent.
 
 Choose **Graphics → Ray shadows** to switch between shadow maps and ray-traced sun shadows
 on the same paused view. Press **T** in Graphics or while driving. The header shows FPS and
@@ -372,6 +509,15 @@ The 40 m yacht starts in the bay. A second yacht remains at anchor offshore.
 Orbit below the surface while accelerating. The 6.4 m bowrider turns its outboard and the sport
 cruiser turns both stern drives. The yacht's two propellers stay on fixed shafts while the rudders
 turn behind them. All three use a single throttle. Release it to watch the wash disperse.
+
+On **Angler**, orbit just below the transom and turn at half power. The three
+propellers follow their steering legs. The centre motor has a longer leg than
+the two wings to follow the deeper centre of the hull. The mounting plates
+and trim tabs stay on the transom. Each shaft feeds its own underwater
+stream. The surface wake shares the middle shaft between the port and
+starboard trails, weighted by the load on each drive. Briefly lifting one
+propeller clear of a wave leaves the other two working. On Jet 190 and
+Spark 90 the nozzle and reverse bucket determine the wash direction.
 
 Watch the bow from the side when pressing **W** from rest. On the Sport Cruiser and Bowrider,
 thrust below the centre of mass lifts the bow immediately. As speed through the water increases,
@@ -422,13 +568,30 @@ Try a turn across the wind. Watch the main and jib flatten and fill on the
 new tack. Heading into the wind takes the drive out of the sails and lets
 their free edges flutter. The helm shows **[G] LOWER** or **[G] RAISE**.
 
+On Mistral, look either side of the cabin entrance at the helm. The compass
+card turns under the fixed orange index. The other dial shows where the
+apparent wind comes from relative to the bow, with its speed in knots.
+Red is port and green is starboard. With the sails down in calm water, a
+run under power moves the needle to the bow. At less than half a knot
+the needle holds the last direction.
+
+The helm's second number is the current mainsheet stop. **Q** and **E**
+move both stops through the same fraction of each sail's travel. At full
+ease the main and jib reach 56° and 63° on Mistral, 32° and 55° on Moana.
+These are clearances for the modelled rigs. The cloth bends away from the
+shrouds as it fills. Use **V** and look up to see the light through the seams.
+
 With a jet, steering authority depends on flow. Jet 190 loses some speed
 climbing a wave and dampens pitching while the hull is in contact with water.
 As the boat planes, the outside chine takes more of the load. The hull
 banks into a turn and changes sides as the yaw rate reverses.
-On **Jet 190**, press or tap **V** to switch between the chase and deck
-views. The deck camera follows hull roll, shifts with acceleration at the
-seat and looks into the turn. **C** returns directly to chase view.
+On **Jet 190**, press or tap **V** to ride on the deck. The camera follows
+hull roll, shifts with acceleration at the seat and looks into the turn.
+Press **V** again to sit at the wheel. The lever moves with the throttle,
+the left needle reads speed in knots and the middle one shows pump speed
+as a percentage of maximum. The fuel reading is fixed. **C** returns
+directly to chase view. Look aft to see how the tower feet sit on the
+gunwales. The pinned arch stays locked in the running position.
 
 Spark has a smaller jet, a moving handlebar and a separate reverse bucket.
 Power builds progressively off the line. Hold **W** and full **A** or **D**
@@ -456,7 +619,7 @@ Refresh them with `python3 tools/assets/import_vessels.py`. Each member keeps
 the catalog origin across all four authored levels. LOD switches at 24, 65 and
 155 m with a 12% return margin. Check all four with `water_craft`.
 The game feeds controls, wind and hull motion to Quench's
-[BoatDynamics](https://github.com/m-brtn/Quench/blob/v0.32.1/docs/water.md#boat-dynamics)
+[BoatDynamics](https://github.com/m-brtn/Quench/blob/d70166b1232854c29daa6febcd0f69df223a6141/docs/water.md#boat-dynamics)
 and applies the resulting forces and moments to the active body.
 
 ### Drive the Fastback GT
@@ -580,6 +743,9 @@ minute, RPM, flap position, power and flight state. The cockpit stack shows
 elapsed time and the bearing and nautical miles to Saltmarsh in Free cruise or the boat in Fly.
 The [Saltwind cockpit](assets_src/aircraft/CREDITS.md) uses moving yokes,
 needles and throttle controls. The panel lighting warms and dims at dusk.
+Hold the left mouse button and drag, use the right stick or slide a finger
+across the open view to look over either shoulder. The pilot leans towards
+the aisle and the radio readouts stay on the panel. Release to look forward.
 
 The flight model tracks velocity separately from attitude. Control deflection
 changes rotation rates, so releasing a key leaves some momentum. Counter
@@ -915,6 +1081,81 @@ from the repository root. It saves a beach capture per boat.
   --script "$PWD/scenarios/strategy_passage.txt" \
   --user-dir "$PWD/build/release/checks/strategy_passage"
 ```
+
+## Marine materials and build size
+
+The [Saltwind finishes](assets_src/materials/CREDITS.md) ship in
+`assets_src/materials/marine/`. The hulls share tiled 4096 × 4096 colour
+maps. Wood with physical plank seams uses bare timber. Decks that need
+printed seams use the caulked variant with its own relief. Vinyl has a
+separate normal map. The helm sheets keep the print at native scale
+and reuse it for night lighting. Mistral's scales are on its 4096 × 2048
+paint sheet. The long name on the Sport Cruiser transom comes from
+Saltwind's original vector, on the 4096 × 2048 enamel sheet.
+The mainsails and jibs use four 2048 × 4096 prints and a separate relief
+and light-transmission map per cut. Every cut keeps the same material
+through its four authored levels.
+
+The cockpit uses smaller directional textures for light. Each steering
+station has two 512 × 256 panoramas traced inside its own housing and a
+512 × 1040 transfer map. The glass, chrome and leather respond to the
+direction of the eye, sun and lamps. Static transfer omits moving
+equipment. Chart marks and contact positions come from the game.
+
+To refresh a published pack, run `python3 tools/assets/import_finishes.py`
+with Saltwind checked out at `../saltmarsh`. Review the generated bindings
+and credits. The game builds from this checkout alone.
+
+The host tool `cruiser_pack_models` reads cooked models, applies the
+published slot assignments and shares byte-identical KTX2 files across
+the pack. It keeps the platform's texture format, mip chain and all authored
+levels of detail. The raw cook remains available to the page baker. Build
+the `host-tools` preset before configuring iOS or Web. Run
+`ctest --test-dir build/release -R model_integrity --output-on-failure`
+to check all packed models against the original cook and bindings.
+
+### Measuring fleet and shoreline costs
+
+On macOS, supply two Release executables, each beside its own assets.
+Use a new output directory. With Pillow installed, add `--frames` to
+compare matched views in a separate fixed-clock pass.
+
+```sh
+python3 tools/bench_fleet.py --before build/reference/cruiser --after build/release/cruiser \
+    --out build/fleet-comparison --rounds 2 --size 1440x810 --frames
+```
+
+The benchmark runs the same [sixteen views](scenarios/bench) in both orders
+on Metal. It sets the render scale to 100%, keeps TAA, clouds and water
+reflections on and checks the actual resolution, AA, water level and shadow
+map size recorded for each sample. High uses High water and 4096 shadows.
+Use `--quality standard` for Medium water and 2048 shadows at full scale.
+It saves logs and captures per route, individual measurements in
+`samples.csv` and medians across runs in `medians.csv`. The peak memory
+footprint covers a whole route. `bay_ms` measures scene preparation once
+per route and excludes subsequent streaming. A negative frame-time change means less
+time per frame. These offscreen measurements exclude display pacing.
+Use `--summarize` with the same output directory, quality, size and round count to read
+existing results. With `--frames`, open `index.html` in the output directory.
+Drag the split or switch to a sixfold amplification of absolute differences.
+The images use the simulation clock and the measurements use wall time.
+`frames.csv` counts RGB channel values that differ by more than five levels.
+Expect intentional differences where materials, lighting or sail motion changed.
+
+Add `--routes bridge underway` when both builds support the two steering
+stations. The script can set and verify the mode on each marine route with
+`--before-indirect` and `--after-indirect`. Omit either flag for historical
+builds. The HTML and CSV files include the measured mode for both builds.
+The separate coastal route keeps its original graphics settings.
+
+For a single-build comparison of Sky, Screen and Hybrid, run
+
+```sh
+python3 tools/bench_indirect.py build/release/cruiser --out build/indirect-comparison --rounds 3
+```
+
+The sweep rotates the order across runs and reports each of the three views
+separately. Use `--screen-only` on devices without ray queries.
 
 ## Develop the game and engine together
 

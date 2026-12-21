@@ -188,7 +188,9 @@ public:
     }
     bool requested(const App& app, bool showButton = true) const {
         const auto& in = app.input();
-        if (!in.uiCapturesKeyboard() && in.keyPressed(SDL_SCANCODE_B)) return true;
+        if ((!in.uiCapturesKeyboard() && in.keyPressed(SDL_SCANCODE_B)) ||
+            in.gamepadPressed(quench::app::GamepadButton::East))
+            return true;
         if (!showButton || in.uiCapturesMouse()) return false;
         const auto p = press(in);
         return p && button(app).contains(*p);
@@ -201,12 +203,15 @@ public:
     std::optional<int> input(const App& app, bool back) {
         const auto& in = app.input();
         const Layout layout(app);
-        if (back || in.keyPressed(SDL_SCANCODE_B)) {
+        using enum quench::app::GamepadButton;
+        if (back || in.keyPressed(SDL_SCANCODE_B) || in.gamepadPressed(East)) {
             open = false;
             return {};
         }
-        const int horizontal = int(in.keyPressed(SDL_SCANCODE_RIGHT)) - int(in.keyPressed(SDL_SCANCODE_LEFT));
-        const int vertical = int(in.keyPressed(SDL_SCANCODE_DOWN)) - int(in.keyPressed(SDL_SCANCODE_UP));
+        const int horizontal = int(in.keyPressed(SDL_SCANCODE_RIGHT) || in.gamepadPressed(DpadRight)) -
+                               int(in.keyPressed(SDL_SCANCODE_LEFT) || in.gamepadPressed(DpadLeft));
+        const int vertical = int(in.keyPressed(SDL_SCANCODE_DOWN) || in.gamepadPressed(DpadDown)) -
+                             int(in.keyPressed(SDL_SCANCODE_UP) || in.gamepadPressed(DpadUp));
         focus = (focus + count + horizontal + vertical * layout.columns) % count;
         if (auto p = press(in)) {
             if (!layout.panel.contains(*p) || layout.close().contains(*p)) open = false;
@@ -215,7 +220,7 @@ public:
                 open = false;
                 return fleet[i].route;
             }
-        } else if (in.keyPressed(SDL_SCANCODE_RETURN) || in.keyPressed(SDL_SCANCODE_KP_ENTER)) {
+        } else if (in.keyPressed(SDL_SCANCODE_RETURN) || in.keyPressed(SDL_SCANCODE_KP_ENTER) || in.gamepadPressed(South)) {
             open = false;
             return fleet[focus].route;
         }
@@ -282,7 +287,8 @@ public:
         }
         if (!app.mobile())
             label({l.panel.center().x, l.panel.max.y - 20 * u}, 12 * u, muted,
-                  "Arrows to move    Enter to board    Esc to close", .5f);
+                  app.input().gamepadConnected() ? "D-pad to move    A to board    B to close"
+                                                 : "Arrows to move    Enter to board    Esc to close", .5f);
     }
 };
 } // namespace demo

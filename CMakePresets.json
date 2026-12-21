@@ -12,7 +12,7 @@
     { "name": "release", "inherits": "base", "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" } },
     {
       "name": "host-tools",
-      "displayName": "macOS shader compiler and asset cooker for the iOS and web builds",
+      "displayName": "macOS shader compiler, asset cooker and model packer for iOS and web",
       "inherits": "base",
       "condition": { "type": "equals", "lhs": "${hostSystemName}", "rhs": "Darwin" },
       "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "QUENCH_HEADLESS": "ON" }
@@ -60,7 +60,7 @@
   "buildPresets": [
     { "name": "debug", "configurePreset": "debug" },
     { "name": "release", "configurePreset": "release" },
-    { "name": "host-tools", "configurePreset": "host-tools", "targets": ["quench_shaderc", "quench_cook"] },
+    { "name": "host-tools", "configurePreset": "host-tools", "targets": ["quench_shaderc", "quench_cook", "cruiser_pack_models"] },
     { "name": "ios-sim-release", "configurePreset": "ios-sim-release" },
     { "name": "web", "configurePreset": "web" },
     {

@@ -1,0 +1,79 @@
+# The same berth, sun and camera in each build. Exercise the painted deck,
+# two different cuts of sailcloth, the shared upholstery and the whole bay.
+section water
+windows off
+set helm 1
+set dither 0
+set manual_graphics on
+set scale 1
+set quality high
+set clouds on
+set reflections on
+set shadow_size 4096
+set sky trades
+set time_of_day 15
+set wind 1.8
+set swell .02
+camera -132 31 12
+wait 1.6
+expect fleet_ready == 1
+set freeze 1
+wait .25
+capture deck.png
+perf_begin deck
+wait 2.8
+perf_end
+set freeze 0
+set cruise jet
+camera -153 36 6
+wait .55
+expect craft_lod == 0
+set freeze 1
+wait .25
+capture jet.png
+perf_begin jet
+wait 2.8
+perf_end
+set freeze 0
+# Close reach keeps both booms below the new rig stops. Measure the
+# same apparent sail area and show light coming through the panels.
+set cruise sloop
+set boat_yaw 0
+set wind 4
+set wind_from 318
+camera -108 22 10.5
+wait .57
+expect craft_lod == 0
+set freeze 1
+wait .25
+capture sloop.png
+perf_begin sloop
+wait 2.8
+perf_end
+set freeze 0
+set cruise tiki
+set boat_yaw 0
+set wind 4
+set wind_from 46
+camera -47 43 9.7
+wait .61
+expect craft_lod == 0
+set freeze 1
+wait .25
+capture tiki.png
+perf_begin tiki
+wait 2.8
+perf_end
+set freeze 0
+set cruise thunder
+camera -50 12 170
+wait .7
+expect craft_lod == 3
+set freeze 1
+wait .25
+capture anchorage.png
+perf_begin anchorage
+wait 2.8
+perf_end
+set freeze 0
+quit

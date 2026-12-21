@@ -2,19 +2,25 @@
 
 #include "BoatBuilder.h"
 
+#include <vector>
+
 namespace demo {
 
 // Anchored boats, bow toward -Z. Each type is uploaded once. Finish codes in
 // vertex alpha let the navigation lenses and the wheelhouse share the hull draw.
 struct HarbourBoat : private BoatBuilder {
     enum Type { Pilot, Angler, Yacht };
-    Mesh mesh, panes, trim;
+    Mesh mesh, panes, trim, sole, needle, wheel, lever;
+    std::vector<V> helmStations;
     const Type type;
     const float half, beam, freeboard;
     struct UnderwaterLamp {
         V position, direction;
         bool stern;
     };
+    static constexpr V helmHub() { return {0, -.125f, .249f}; }
+    static constexpr V throttlePivot() { return {.438f, -.14f, 0}; }
+    static constexpr V gauge(int index) { return {index ? .273f : .138f, .032f, .051f}; }
     static constexpr int washCount = 12;
     static const std::array<UnderwaterLamp, washCount>& underwaterLamps();
     static constexpr V sternLamp() { return {0, 5.86f, 15.88f}; }
@@ -30,16 +36,17 @@ struct HarbourBoat : private BoatBuilder {
           freeboard(kind == Yacht   ? 2.89f
                     : kind == Pilot ? 1.13f
                                     : 0.937f) {
-        if (type != Yacht) hull();
+        if (type == Pilot) pilotHull();
         if (type == Yacht)
             yacht();
         else if (type == Pilot)
             pilot();
         else
             angler();
-        for (Mesh* part : {&mesh, &trim})
+        for (Mesh* part : {&mesh, &trim, &sole})
             for (auto& v : part->vertices)
-                if (v.color.a == workCode)
+                if (v.color.a == workCode || v.color.a == fasciaCode || v.color.a == screenCode ||
+                    v.color.a == radioCode || v.color.a == padCode)
                     continue;
                 else if (type != Pilot && v.color.a == 0.f)
                     // Exterior only. Match the launch's signed side coordinates.
@@ -104,6 +111,21 @@ private:
         if (f == Joinery) code = 0.86f;
         while (next < mesh.vertices.size()) mesh.vertices[next++].color.a = code;
     }
+    static constexpr float padCode = .526f;
+    // The existing anti-glare caps use the pad template in Saltwind's
+    // console sheet. Preserve the plan dimensions and wheel centre for
+    // the two different seam runs. X and Z on the cover are in metres.
+    void helmPad(V at, V extent, float edge, float wheelX) {
+        const auto first = mesh.vertices.size();
+        block(at, extent, rubber, Canvas, edge);
+        for (auto k = first; k < mesh.vertices.size(); ++k) {
+            auto& v = mesh.vertices[k];
+            const V q = v.position - at;
+            v.uv = {q.x, q.z};
+            v.color = {extent.x, extent.z, q.y > 0.f ? wheelX : -wheelX, padCode};
+        }
+    }
+
     void block(V at, V extent, V c, Finish f = Paint, float r = 0.f) {
         if (r > 0)
             roundPart(mesh, at, extent, r, c);
@@ -134,17 +156,17 @@ private:
     V station(float t, float side, float width, float y) const {
         const float bow = 1 - t, flare = bow * bow * bow * bow;
         const float shape = (1.f - std::pow(bow, 4.8f)) * (1.f - 0.152f * std::pow(t, 9.f));
-        const float sheer = type == Pilot ? 0.17f * (1 - glm::smoothstep(0.496f, 0.693f, t)) : 0.f;
+        const float sheer = 0.17f * (1 - glm::smoothstep(0.496f, 0.693f, t));
         const float depth = std::max(0.f, 1.f - y);
         return {side * beam * shape * width,
                 freeboard * (y + (0.273f * flare + sheer + 0.035f * t * t) * glm::smoothstep(0.07f, 0.96f, y)),
-                half * (2 * t - 1 + 0.184f * depth * flare - (type == Pilot ? 0.047f : 0.014f) * t * depth)};
+                half * (2 * t - 1 + 0.184f * depth * flare - 0.047f * t * depth)};
     }
     // Turn the last half metre around the quarters. Keep both end tangents,
     // including the rake of the stern, on every strake and on the cap rail.
     V edge(float t, float s, float w, float y) const {
         constexpr float turn = 0.94f;
-        if (type != Pilot || t <= turn) return station(t, s, w, y);
+        if (t <= turn) return station(t, s, w, y);
         const V a = station(turn, s, w, y), end = station(1, s, w, y);
         const V b = a + 29.f * (station(turn + 0.001f, s, w, y) - a);
         const float inset = (y == 1.f && w == 0.88f) ? 0.149f : y == 0.68f ? 0.185f : 0.f;
@@ -159,24 +181,24 @@ private:
         bezel(mesh, centre, out, r, rubber, true);
         finish(Glass);
     }
-    void hull() {
-        const V paint = type == Pilot ? red : sea;
+    void pilotHull() {
+        const V paint = red;
         struct Cut {
             float w, h;
             V c;
         };
         const Cut hull[] = {{0, -0.62f, rubber},
                             {0.81f, -0.16f, rubber},
-                            {0.864f, 0.019f, type == Pilot ? V(0.076f, 0.157f, 0.29f) : smoke},
+                            {0.864f, 0.019f, V(0.076f, 0.157f, 0.29f)},
                             {0.889f, 0.065f, paint * 0.77f},
-                            {type == Pilot ? 0.916f : 0.932f, 0.23f, paint},
+                            {0.916f, 0.23f, paint},
                             {0.919f, 0.26f, paint},
                             {0.988f, 0.886f, paint},
                             {1, 0.934f, rubber},
                             {1, 0.976f, white},
                             {0.991f, 1.f, white},
                             {0.88f, 1.f, white},
-                            {0.856f, 0.68f, type == Pilot ? V(0.168f, 0.189f, 0.181f) : teak},
+                            {0.856f, 0.68f, V(0.168f, 0.189f, 0.181f)},
                             {0, 0.68f, teak}};
         const float r = 0.018f;
         for (float s : {-1.f, 1.f}) {
@@ -189,22 +211,20 @@ private:
                     return glm::mix(edge(t, s, a.w, a.h), edge(t, s, b.w, b.h), v);
                 };
                 // Concentrate stations at the turn. Match the well and cap there.
-                const bool work = type == Pilot;
                 const float start = j >= 11 ? 0.321f : 0.f;
                 const auto runAt = [&](float u) {
-                    if (!work) return u;
                     const float turn = (0.94f - start) / (1.f - start);
                     return u < 0.8f ? u * 1.25f * turn : glm::mix(turn, 1.f, (u - 0.8f) * 5.f);
                 };
-                patch(mesh, a.c, work ? 80 : 48, 1,
+                patch(mesh, a.c, 80, 1,
                       [&](float u, float v) { return profile(runAt(s < 0 ? u : 1 - u), v); });
                 const auto stern = mesh.vertices.size();
-                if (j <= (work ? 11 : 9))
+                if (j <= 11)
                     patch(mesh, a.c, 1, 1, [&](float u, float v) {
                         const V p = profile(1, v);
                         return V(p.x * (s > 0 ? u : 1 - u), p.y, p.z);
                     });
-                if (type == Pilot && j >= 4 && j <= 7) {
+                if (j >= 4 && j <= 7) {
                     // Local metres along each side and onto the stern. Preserve the side
                     // at the stem where port and starboard share a position.
                     for (auto k = next; k < mesh.vertices.size(); ++k) {
@@ -216,7 +236,7 @@ private:
                     }
                     finish(WorkPaint);
                 } else
-                    finish(j >= 12 ? (work ? Canvas : Deck) : j <= 7 ? Topsides : Paint);
+                    finish(j >= 12 ? Canvas : j <= 7 ? Topsides : Paint);
             }
             patch(mesh, white, 1, 1, [&](float u, float v) {
                 V p = glm::mix(edge(0.321f, s, 0.856f, 0.68f), edge(0.335f, s, 0.885f, 0.994f), v);
@@ -229,20 +249,17 @@ private:
                 const V along = edge(t + 0.001f, s, 0.95f, h) - edge(t - 0.001f, s, 0.95f, h);
                 const V out =
                     s * glm::normalize(glm::cross(edge(t, s, 0.988f, 0.886f) - edge(t, s, 0.919f, 0.26f), along));
-                if (type == Pilot) {
-                    bezel(mesh, p + out * 0.002f, out, radius, V(0.162f, 0.142f, 0.118f), false);
-                    finish(Steel);
-                    bezel(mesh, p + out * 0.002f, out, radius, V(0.005f), true);
-                    finish(Canvas);
-                } else
-                    throughHull(p + out * 0.002f, out, radius);
+                bezel(mesh, p + out * 0.002f, out, radius, V(0.162f, 0.142f, 0.118f), false);
+                finish(Steel);
+                bezel(mesh, p + out * 0.002f, out, radius, V(0.005f), true);
+                finish(Canvas);
             };
-            if (type == Pilot) pilotPorts(s);
+            pilotPorts(s);
             for (int j = 0; j < 3; ++j)
-                drain(0.829f + j * 0.019f, type == Pilot ? 0.39f : 0.54f, type == Pilot ? 0.033f : 0.041f);
-            const float stop = type == Pilot ? 0.36f : 0.32f;
+                drain(0.829f + j * 0.019f, 0.39f, 0.033f);
+            const float stop = 0.36f;
             const int posts = 5;
-            const float h = type == Pilot ? 0.56f : 0.28f;
+            const float h = 0.56f;
             for (int j = 0; j <= posts; ++j) {
                 const V a = edge(0.02f + (stop - 0.02f) * j / posts, s, 0.939f, 0.99f);
                 bar(a - 0.021f * up, a + 0.019f * up, 0.048f);
@@ -252,22 +269,6 @@ private:
                 tube(mesh, rail, r, 40,
                      [&](float t) { return edge(0.02f + (stop - 0.02f) * t, s, 0.939f, 0.99f) + up * h * dh; });
                 finish(Steel);
-            }
-            if (type == Angler) {
-                patch(mesh, white, 38, 1, [&](float u, float v) {
-                    const float t = 0.024f + u * 0.952f;
-                    const float sweep = 0.47f * glm::smoothstep(0.213f, 0.48f, t);
-                    const float y =
-                        0.71f - sweep + v * (0.065f + 0.315f * std::sin(t * pi) * glm::smoothstep(0.14f, 0.41f, t));
-                    return edge(t, s, 0.928f + 0.11f * (y - 0.26f), y);
-                });
-                finish(Paint);
-                patch(mesh, sea, 36, 1, [&](float u, float v) {
-                    const float t = 0.135f + u * 0.453f;
-                    const float y = 0.678f - 0.338f * glm::smoothstep(0.295f, 0.52f, t) + 0.114f * std::sin(pi * u) * v;
-                    return edge(t, s, 0.935f + 0.11f * (y - 0.26f), y);
-                });
-                finish(Paint);
             }
             for (float t : {0.27f, 0.78f}) {
                 const V p = edge(t, s, 0.942f, 1.f);
@@ -287,9 +288,6 @@ private:
         block(nose, {0.38f, 0.054f, 0.287f}, rubber, Glass, 0.043f);
         block(nose + up * 0.045f, {0.35f, 0.027f, 0.25f}, smoke, Glass, 0.024f);
         bar(edge(0.033f, -1, 0.83f, 1.034f), edge(0.033f, 1, 0.83f, 1.034f), r * 2);
-        // Cap the inside of the transom.
-        if (type == Angler)
-            block({0, 0.873f * freeboard, half - 0.113f}, {beam * 0.747f, 0.156f * freeboard, 0.057f}, white);
     }
 
     // Horizontal sections have a long elliptical stem and a much tighter
@@ -362,35 +360,82 @@ private:
             });
             finish(j == 1 ? Steel : Canvas);
         }
+        auto first = panes.vertices.size();
         patch(panes, smoke, 20, 1, [&](float u, float v) {
             const auto p = glm::mix(uv(u, scale), glm::vec2(0.5f), v);
             return at(p.x, p.y) + out * (0.006f + 0.21f * scale);
         });
+        // The middle of this fan collapses to a point. Use derivatives on
+        // the pane, not a zero-length tangent along the fan's inner ring.
+        for (; first < panes.vertices.size(); ++first) {
+            auto& v = panes.vertices[first];
+            const auto st = glm::mix(uv(v.uv.x, scale), glm::vec2(.5f), v.uv.y);
+            const auto u = glm::normalize(at(1, st.y) - at(0, st.y));
+            v.normal = glm::normalize(glm::cross(u, at(st.x, 1) - at(st.x, 0)));
+            v.tangent = glm::vec4(u, -1);
+            v.uv = st;
+        }
     }
 
+    // Project the existing panel in physical units. Keep the screen separate
+    // from the gauge plate so a second station can use the same print.
+    static constexpr float fasciaCode = 0.3359375f, screenCode = 0.3515625f, radioCode = 0.3671875f;
     void instruments(V p) {
+        auto start = mesh.vertices.size();
         block(p, {0.374f, 0.143f, 0.042f}, rubber, Paint, 0.026f);
-        block(p + V(-0.144f, 0, 0.046f), {0.174f, 0.108f, 0.008f}, V(0.024f, 0.146f, 0.195f), Glass);
-        for (float x : {0.138f, 0.273f}) {
-            const V q = p + V(x, 0.032f, 0.051f);
+        for (; start < mesh.vertices.size(); ++start) {
+            auto& v = mesh.vertices[start];
+            v.uv = glm::vec2(v.position - p);
+            v.color.a = fasciaCode;
+            v.color.b = std::clamp((v.position.z - p.z) / .042f, 0.f, 1.f);
+        }
+        const V screen = p + V(-0.144f, 0, 0.046f);
+        block(screen, {0.174f, 0.108f, 0.008f}, V(0.024f, 0.146f, 0.195f), Glass);
+        for (; start < mesh.vertices.size(); ++start) {
+            auto& v = mesh.vertices[start];
+            v.uv = glm::vec2(v.position - screen) / glm::vec2(.348f, -.216f) + .5f;
+            v.color.a = screenCode;
+            v.color.b = std::clamp((v.position.z - screen.z) / .008f, 0.f, 1.f);
+        }
+        for (int index : {0, 1}) {
+            const V q = p + gauge(index);
             tube(
                 mesh, rail, 0.009f, 16,
                 [&](float t) { return q + V(std::cos(t * 2 * pi), std::sin(t * 2 * pi), 0) * 0.056f; }, aft);
             finish(Steel);
-            bar(q, q + V(0.029f, 0.031f, 0), 0.005f, white);
+            // The same pointer now pivots independently at every station.
+
+            if (needle.vertices.empty()) {
+                std::swap(mesh, needle);
+                next = 0;
+                bar({}, V(0.029f, 0.031f, 0), 0.005f, white, Cabin);
+                std::swap(mesh, needle);
+                next = mesh.vertices.size();
+            }
         }
-        const V centre = p + V(0, -0.125f, 0.249f);
+        helmStations.push_back(p);
+        bar(p - up * 0.133f, p + helmHub(), 0.033f);
+        if (!wheel.indices.empty()) return;
+        // The wheel and lever were welded into the instrument cluster.
+        // Keep their original surfaces, local to the two rotation axes.
+        std::swap(mesh, wheel);
+        next = 0;
         const auto rim = [&](float t) {
             float a = t * 2 * pi;
-            return centre + 0.174f * V(std::cos(a), std::sin(a), -0.35f * std::sin(a));
+            return 0.174f * V(std::cos(a), std::sin(a), -0.35f * std::sin(a));
         };
         tube(mesh, rubber, 0.018f, 24, rim, aft);
         finish(Canvas);
-        bar(p - up * 0.133f, centre, 0.033f);
-        for (int i = 0; i < 3; ++i) bar(centre, rim(i / 3.f + 0.083f), 0.01f);
-        globe(centre, V(0.041f), rail, Steel);
-        bar(p + V(0.438f, -0.14f, 0), p + V(0.438f, 0.082f, 0.108f), 0.013f);
-        globe(p + V(0.438f, 0.082f, 0.108f), V(0.034f), rubber);
+        for (int i = 0; i < 3; ++i) bar({}, rim(i / 3.f + 0.083f), 0.01f);
+        globe({}, V(0.041f), rail, Steel);
+        std::swap(mesh, wheel);
+        std::swap(mesh, lever);
+        next = 0;
+        const V grip(0, .222f, .108f);
+        bar({}, grip, 0.013f);
+        globe(grip, V(0.034f), rubber);
+        std::swap(mesh, lever);
+        next = mesh.vertices.size();
     }
     void pilotHouse() {
         // Broad paired windscreens, a sliding side sash and an off-centre
@@ -456,7 +501,7 @@ private:
         pane([&](float u, float v) { return door + V(-0.351f + 0.702f * u, 0.041f + 0.708f * v, 0.096f); }, aft,
              0.081f);
         block({0, 1.432f, -1.194f}, {1.039f, 0.394f, 0.318f}, white, Paint, 0.071f);
-        block({0, 1.845f, -1.188f}, {1.062f, 0.063f, 0.369f}, rubber, Canvas, 0.058f);
+        helmPad({0, 1.845f, -1.188f}, {1.062f, 0.063f, 0.369f}, 0.058f, 0.509f);
         for (float s : {-1.f, 1.f}) {
             V foot(s * 0.536f, 1.021f, -0.159f);
             bar(foot, foot + up * 0.448f, 0.081f);
@@ -512,9 +557,10 @@ private:
         navigation({0, 4.55f, 0.83f}, 1.148f, 0.47f);
     }
     void angler() {
-        // Open centre console under a broad hardtop on four separate legs.
+        // Legacy glazing, console and working instruments. Saltwind supplies
+        // the shell, liner, seating, hardtop and running gear at every level.
         block({0, 1.04f, -0.305f}, {0.729f, 0.417f, 0.581f}, white, Paint, 0.118f);
-        block({0, 1.451f, -0.292f}, {0.735f, 0.059f, 0.603f}, rubber, Canvas, 0.055f);
+        helmPad({0, 1.451f, -0.292f}, {0.735f, 0.059f, 0.603f}, 0.055f, 0.214f);
         for (float s : {-1.f, 1.f}) {
             const auto glass = [&](float u, float v) {
                 return V(s * (0.012f + 0.696f * u), 1.481f + v * 0.68f, -0.83f + 0.23f * v);
@@ -522,16 +568,20 @@ private:
             pane(glass, glm::normalize(V(0, 0.338f, -1)), 0.052f);
             bar(glass(1, 0), glass(1, 1), 0.032f, rubber);
             bar(glass(0, 1), glass(1, 1), 0.028f, rubber);
-            bar({s * 0.803f, 0.686f, -1.093f}, {s * 0.788f, 2.528f, -0.637f}, 0.049f, rubber);
-            bar({s * 0.804f, 1.52f, -0.892f}, {s * 0.814f, 2.498f, 0.207f}, 0.031f, rail);
-            bar({s * 0.794f, 2.47f, -0.63f}, {s * 0.951f, 2.47f, 1.299f}, 0.037f, rubber);
-            block({s * 0.327f, 1.307f, 0.282f}, {0.264f, 0.113f, 0.033f}, smoke, Glass, 0.028f);
-            block({s * 0.478f, 1.21f, 1.871f}, {0.395f, 0.231f, 0.074f}, white, Canvas, 0.069f);
-            for (float z : {-1.52f, 1.85f, 2.46f}) bar({s * 1.193f, 0.942f, z}, {s * 1.201f, 1.042f, z}, 0.028f);
+            const V fascia(s * .327f, 1.307f, .282f);
+            const auto first = mesh.vertices.size();
+            block(fascia, {.264f, .113f, .033f}, smoke, Glass, .028f);
+            // Only 430 mm of the port panel are exposed beside the MFD.
+            if (s < 0.f)
+                for (auto k = first; k < mesh.vertices.size(); ++k) {
+                    auto& v = mesh.vertices[k];
+                    v.color.a = radioCode;
+                    v.color.b = std::clamp((v.position.z - fascia.z) / .033f, 0.f, 1.f);
+                    v.uv = glm::vec2(v.position - fascia + V(.047f, 0, 0)) / glm::vec2(.376f, -.194f) + .5f;
+                }
         }
         instruments({0.214f, 1.338f, 0.327f});
         block({0, 0.883f, -1.26f}, {0.617f, 0.194f, 0.372f}, white, Paint, 0.096f);
-        block({0, 1.114f, -1.26f}, {0.623f, 0.071f, 0.375f}, teak, Canvas, 0.064f);
         for (float s : {-1.f, 1.f}) {
             patch(panes, smoke, 1, 1, [&](float u, float v) {
                 return V(s * 0.712f, 1.492f + 0.666f * v, -0.827f + 0.23f * v + u * (0.662f - 0.266f * v));
@@ -543,29 +593,6 @@ private:
             for (int j = 0; j < 5; ++j)
                 block({s * 0.751f, 1.008f + 0.059f * j, -0.181f}, {0.012f, 0.011f, 0.127f}, rubber);
         }
-        slab({1.14f, -1.039f, 1.513f, 0.47f, 0.25f}, 2.447f, 2.55f, white);
-        slab({1.14f, -1.048f, 1.518f, 0.48f, 0.25f}, 2.535f, 2.636f, sea);
-        for (float s : {-1.f, 1.f}) {
-            bar({s * 0.869f, 0.688f, 1.81f}, {s * 0.951f, 2.54f, 1.291f}, 0.042f, rubber);
-            bar({s * 0.89f, 2.64f, 0.64f}, {s * 1.123f, 4.39f, 1.08f}, 0.016f, rubber);
-            block({s * 0.48f, 1.03f, 1.611f}, {0.395f, 0.106f, 0.317f}, teak, Canvas, 0.092f);
-            for (float z : {1.41f, 1.84f}) bar({s * 0.51f, 0.62f, z}, {s * 0.51f, 1.02f, z}, 0.038f);
-            block({s * 1.081f, 0.96f, 2.842f}, {0.09f, 0.067f, 0.897f}, white);
-        }
-        // The transom brackets stay fixed. Instance the existing centre
-        // engine mesh at each of the three swivel axes.
-        for (float x : {-0.625f, 0.f, 0.625f})
-            block({x, 0.583f, 4.42f}, {0.14f, 0.29f, 0.238f}, rubber);
-        closeDetail([&] {
-            constexpr float x = 0.f;
-            block({x, 0.907f, 4.801f}, {0.273f, 0.395f, 0.384f}, rubber, Paint, 0.167f);
-            block({x, 1.194f, 4.82f}, {0.266f, 0.022f, 0.331f}, rail, Steel, 0.016f);
-            for (int i = 0; i < 4; ++i) block({x, 1.011f + i * 0.031f, 5.183f}, {0.126f, 0.009f, 0.008f}, rail, Steel);
-            block({x, 0.821f, 5.189f}, {0.187f, 0.021f, 0.012f}, sea);
-            block({x, 0.302f, 4.737f}, {0.213f, 0.023f, 0.239f}, rubber);
-            globe({x, -0.291f, 4.784f}, {0.103f, 0.089f, 0.27f}, rubber);
-            block({x, 0.026f, 4.733f}, {0.096f, 0.524f, 0.155f}, rubber, Paint, 0.061f);
-        });
         navigation({0, 2.557f, -0.44f}, 1.082f, 0.43f);
     }
     void pilotBridge();

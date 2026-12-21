@@ -1603,6 +1603,10 @@ struct Waterfront {
                 const float half = end ? d : w;
                 const float bays = std::max(2.f, std::round(half * (style == 1 ? 0.48f : 0.69f)));
                 v.uv = {0.5f * (1.f + (end ? q.z : q.x) / half) * bays, q.y / 3.18f};
+                // One bay of the wall in metres. Keep this unnormalised until
+                // shading so Quench preserves the full-precision wall bearing
+                // used as the key for the rooms and lights on this elevation.
+                v.tangent = glm::vec4(glm::cross(up, v.normal) * (2.f * half / bays), 1.f);
                 v.color.a = float(style) * 0.25f;
             }
         }

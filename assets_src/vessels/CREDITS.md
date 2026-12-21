@@ -7,11 +7,21 @@ the catalog with `python3 tools/assets/import_vessels.py`.
 
 | Pack | Name | Registration | Blender source | Dimensional reference supplied for the project |
 | --- | --- | --- | --- | --- |
+| sport-cruiser | Sport Cruiser | L3 871P A2 | SportCruiser.blend | User-supplied locker profile and helm photographs |
+| motor-yacht | Motor Yacht 40 | L3 878P A2, L3 879P A2 | MotorYacht.blend | User-supplied yacht helm photographs |
 | jet-190 | Bluefin | L3 872P A2 | Jet 190.blend | Yamaha Technical Review, AR190/SX190 |
 | sloop-22 | Mistral | L3 873P A2 | Sloop 22.blend | Catalina Yachts, Catalina 22 Sport |
 | tiki-26 | Moana | L3 874P A2 | Tiki 26.blend | James Wharram Designs, Tiki 26 study plans |
 | spark | Skipper | L3 880P A2 | Skipper.blend | 2023 Sea-Doo Spark 2up 90 |
 | thunder | Thunder | L3 881P A2 | Thunder.blend | [Scarab 43 photo profile](https://www.boatjournal.ru/boats/fiberglass/thunder) |
+
+Angler carries the [sectional hull, deck and XXL centre drive](https://github.com/m-brtn/saltmarsh/tree/fe35bc2acd6dde62ee8de286b058a5c0660e3e3c/Detail/Boats)
+from `Library/blender/Angler.blend`. Its wing engines use two instances of
+Saltwind's [XL drive](https://github.com/m-brtn/saltmarsh/tree/fe35bc2acd6dde62ee8de286b058a5c0660e3e3c/Library/packs/angler-drive)
+from `Library/blender/Angler Drive.blend`. Each steering leg carries the separate
+three-blade `tiki-prop` from the `tiki-26` pack. All four published levels
+share the same hub and a uniform scale to the 360 mm drive diameter.
+The [wrap](../materials/CREDITS.md) and source vessels share the Saltwind terms.
 
 Thunder uses the Saltwind `thunder` pack, including its painted port and
 starboard atlas, twin steerable nozzles and hinged reversing buckets.
@@ -24,7 +34,7 @@ belong to their respective owners.
 Sources live in Saltwind under `Library/blender`. The hulls use Saltwind
 marine materials, wood and original markings. The canvas uses the shared
 polyester weave with UV-mapped seams, reinforcement and emblems.
-During export, `tools/assets/rig_sails.py` binds each mainsail and jib to
+During export, `tools/assets/rig_vessels.py` binds each mainsail and jib to
 37 animation joints at all four levels. The binding bakes the catalog
 node translation into the skinned mesh and keeps the original faces,
 UVs and materials. Joint zero anchors the luff. The remaining joints
@@ -33,6 +43,20 @@ See `Detail/Surfaces/Jetcraft.md`, `Detail/Surfaces/Sailcloth`,
 `Detail/Surfaces/Tiki26` and `Library/packs/sloop-22` in the catalog.
 The reference drawings, manuals and brand artwork are not distributed here.
 These interpretations are for the game and unsuitable for construction.
+
+## Jet 190
+
+The catalog's [helm groups](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/jet-190)
+carry the original speed and pump pointers at LOD 0, plus the throttle lever,
+release button and grip at LOD 0 and 1. `tools/assets/rig_vessels.py` turns
+the published pivots into rigid joints. All other primitives stay unskinned.
+The far levels keep the Saltwind distance meshes. The fuel gauge and
+switch legends are cosmetic. The tower clearance, closed cup wells, returned
+seat edges and pivot are authored in Saltwind. The [tower assembly](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Library/jet_arch.py)
+includes the front sockets, aft clevises, pins and fitted gaskets. The
+[source notes](https://github.com/m-brtn/saltmarsh/tree/bf2224250834dcb4582e152c8ed3128bc441fb99/Library/packs/jet-190)
+list the design references and fit checks. The two near levels use
+`Cruiser / Jet trim` for the console pads, visor and seat covers.
 
 ## Skipper
 
@@ -58,8 +82,9 @@ each pivot independently on the turning handlebar assembly.
 
 ## Lettering and instruments
 
-Saltwind's `Library/spark_livery.py` sets **SKIPPER 90** in Avenir Next
-Bold Italic and the switch and LCD legends in DIN Alternate Bold. The
+Saltwind's `Library/spark_livery.py` prints a 4096 × 2048 sheet from the
+original outlines. It sets **SKIPPER 90** in Avenir Next Bold Italic
+and the switch and LCD legends in DIN Alternate Bold. The
 deck-mounted LCD uses the same atlas for live speed and drive glyphs.
 The game sets the RPM bar from the simulated pump speed.
 
@@ -69,3 +94,29 @@ texture into `Detail/Surfaces/Registrations.png`. Copy it to
 `assets_src/materials/registrations.png` separately from the GLB import.
 The boat material selects three digits for each hull and orients the mark
 on each side. The game ships rasterized lettering only.
+
+## Surface profile
+
+The exported GLBs retain their portable embedded maps. The build applies
+[Saltwind's shared marine finishes](../materials/CREDITS.md#shared-marine-finishes)
+to named slots on every matching authored level. After importing updated vessel
+members, run `python3 tools/assets/import_finishes.py ../saltmarsh/Library` from
+the game repository. The build uses the checked-in copies and bindings.
+
+The Sloop 22 masthead terminal comes from the
+[revised Saltwind standing rig](https://github.com/m-brtn/saltmarsh/commit/c7e1f231d682800e5ab4f318aad6a5d19fb1bae8).
+The main stays at its original area on all four levels. The shroud positions
+in `tests/SailRigTests.cpp` are waterline coordinates from the published rigs.
+
+[Saltwind's native boat assemblies](https://github.com/m-brtn/saltmarsh/tree/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Boats)
+supply the stations, wheels and levers on both vessels, the Sport Cruiser
+locker and swim step, and the seats in both cabins. The game places these published
+members in the waterline frame of the existing hulls. Each moving part uses
+the pivot in the marine profile. The glass and seat prints are [shared
+assets](../materials/CREDITS.md). The four member levels use the same names
+and materials as the Saltwind packs.
+
+The [Sloop 22](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/sloop-22)
+cockpit includes the fitted companionway, locker lids and two stowed sheets.
+The compact joinery and locker plates share the charts of the
+[marine masters](../materials/CREDITS.md#shared-marine-finishes).

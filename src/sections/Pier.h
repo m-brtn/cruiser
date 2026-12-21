@@ -154,6 +154,15 @@ private:
         while (next < mesh.vertices.size()) {
             auto& v = mesh.vertices[next++];
             v.color.a = (float(finish) + 0.5f) / 8.f;
+            if (finish <= Piling) {
+                // pierSurface picks a grain pattern with floor(rg * 502).
+                // Keep the tint inside that same cell after half-float fetch.
+                const glm::vec2 tint = glm::vec2(v.color) * 502.f;
+                const auto cell = glm::floor(tint);
+                const auto safe = glm::clamp(tint, cell + .125f, cell + .875f) / 502.f;
+                v.color.r = safe.x;
+                v.color.g = safe.y;
+            }
             const auto p = v.position;
             if (finish == Piling) v.uv = {p.y, p.x + 0.69f * p.z};
             if (finish == Stringer) v.uv = {p.z, p.y + 0.56f * p.x};

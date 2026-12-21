@@ -39,11 +39,13 @@ struct OrbitCamera {
     float minDistance = 1.5f;
     float maxDistance = 60.0f;
     float fovY = glm::radians(50.0f);
+    float minFovX = glm::radians(64.f); // The observer's optical zoom narrows both axes.
+    bool focusFar = false;
     float clearancePitch = -1.5707963f; // View only. Preserve the player's pitch behind an obstruction.
 
     glm::vec3 eye() const;
     glm::mat4 view() const;
-    // fovY, widened on portrait screens to keep at least 64 degrees horizontally.
+    // Widen the vertical field on portrait screens to preserve horizontal coverage.
     float fovFor(float aspect) const;
     // A world-space ray through a window point (points, origin top left).
     void ray(glm::vec2 point, glm::vec2 window, glm::vec3& origin, glm::vec3& direction) const;
@@ -59,10 +61,17 @@ struct Context {
     quench::render::Renderer& renderer;
     quench::render::SurfaceId checker;  // the demo's checker surface shader (shaders/checker.hlsl)
     quench::render::SurfaceId plants;   // plants swaying in the weather's wind (shaders/plants.hlsl)
+    quench::render::SurfaceId canopy;   // Saltwind trees in the bay and the archipelago
+    quench::render::SurfaceId shore;    // the island and its submerged shelf
     quench::render::SurfaceId sand;     // the Water section's island: sand, its damp band, grass (shaders/sand.hlsl)
     quench::render::SurfaceId breaker;  // water thrown from a planing bow
     quench::render::SurfaceId propWash; // submerged outboard jet
     quench::render::SurfaceId cayProp;
+    quench::render::SurfaceId bridge, inlay;
+    quench::render::SurfaceId cay;
+    quench::render::SurfaceId garden;
+    quench::render::SurfaceId sailcloth;
+    quench::render::SurfaceId bulkhead;
     // The keyboard and the gamepad are the scene's this frame, not the windows' (Tab or the D-pad hand them to the
     // windows): sections read their actions only then.
     bool sceneInput = true;
@@ -127,9 +136,10 @@ public:
     virtual bool pointerOnInterface() const { return false; }
     // The width of the section's panel in the wide layout, in em (a chat pane wants more than sliders do).
     virtual float panelWidth() const { return 18.0f; }
-    // The section moves a focus of its own with the D-pad: the demo does not hand the gamepad to its windows on it
-    // (Tab still does).
-    virtual bool ownsDpad() const { return false; }
+    // At a helm the sticks, triggers and navigation buttons belong to the vehicle and its own menus.
+    // Tab can still explicitly give focus to the developer windows.
+    virtual bool ownsGamepad() const { return false; }
+    virtual bool usesGKey() const { return false; }
     // Scenario values and `set NAME VALUE` commands of the section; false: unknown name or bad value.
     virtual std::optional<double> value(std::string_view name) const {
         (void)name;
@@ -143,6 +153,8 @@ public:
     }
     // Appended to the perf line of a benchmark region (`key=value` pairs, docs/performance.md); empty: nothing.
     virtual std::string perfDetails() const { return {}; }
+    // Rigid reference for the optional diffuse gather inside a moving vehicle.
+    virtual std::optional<glm::mat4> indirectFrame() const { return std::nullopt; }
     // Named window points for the scenario pointer commands (`click @NAME`), e.g. a projected world point.
     virtual std::optional<glm::vec2> point(const Context& c, std::string_view name) const {
         (void)c;

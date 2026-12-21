@@ -1,0 +1,59 @@
+# Printed scales, live controls and the view through both windscreens.
+section water
+windows off
+set helm 1
+set dither 0
+set time_of_day 15
+set wind 1.2
+set swell .01
+until fleet_ready == 1 10
+until marine_ready == 1 10
+tap V
+wait .23
+expect rider_view == 1
+capture helm.png
+down W
+until boat_speed > 9 10
+down D
+wait .63
+expect boat_rudder > .45
+capture bank.png
+up D
+up W
+set time_of_day 22
+wait .32
+capture night.png
+tap V
+tap B
+click @fleet_bowrider
+until fleet_transfer == 0 5
+set time_of_day 15
+tap V
+wait .24
+expect rider_view == 1
+capture launch.png
+down W
+until boat_speed > 7 12
+down A
+wait .52
+expect boat_rudder < -.45
+capture run.png
+up A
+up W
+set time_of_day 21
+wait .32
+capture after.png
+tap V
+set cruise rescue
+wait .28
+tap Return
+wait .1
+tap V
+wait .22
+capture rescue.png
+expect rider_view == 1
+tap C
+wait .21
+expect rider_view == 0
+expect rescue_phase == 1
+quit

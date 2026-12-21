@@ -1,0 +1,63 @@
+#pragma once
+
+#include <demo_search_shaders.h>
+#include <quench/core/Log.h>
+#include <quench/gpu/CommandBuffer.h>
+#include <quench/gpu/Device.h>
+#include <quench/render/Renderer.h>
+
+namespace demo::rescue {
+struct LightCone {
+    glm::vec4 lamp{}, axis{}, power{};
+};
+
+// Draw into the existing HDR target. There is no colour copy, new depth
+// buffer or second scene. With a depthless upscale the spot itself is
+// still present, but skip the haze to keep opaque boats occluding it.
+class SearchBeam {
+    quench::gpu::Sampler point;
+    quench::gpu::GraphicsPipeline pipeline;
+    quench::gpu::TextureFormat format = quench::gpu::TextureFormat::Invalid;
+    bool failed = false;
+
+public:
+    void draw(quench::gpu::Device& device, quench::render::PassContext& c, const LightCone& light) {
+        using namespace quench;
+        using namespace quench::gpu;
+        if (failed || !c.depth || !any(c.depth.desc.usage & TextureUsage::Sampled)) return;
+        if (!pipeline || format != c.colorFormat) {
+            const ColorTargetDesc target{.format = c.colorFormat, .blend = BlendState::additive()};
+            auto result = device.createPipeline({.vertexShader = shaders::demo_search.find("fullscreen_vs"),
+                                                 .fragmentShader = shaders::demo_search.find("search_fs"),
+                                                 .colorTargets = {&target, 1},
+                                                 .name = "Searchlight in mist"});
+            if (!result) {
+                log::error("cruiser", "Search beam unavailable: {}", result.error());
+                failed = true;
+                return;
+            }
+            pipeline = std::move(*result);
+            format = c.colorFormat;
+        }
+        if (!point) {
+            auto result = device.createSampler({.minFilter = Filter::Nearest,
+                                                .magFilter = Filter::Nearest,
+                                                .mipmapMode = MipmapMode::Nearest,
+                                                .addressU = AddressMode::ClampToEdge,
+                                                .addressV = AddressMode::ClampToEdge});
+            if (!result) {
+                log::error("cruiser", "Search beam sampler unavailable: {}", result.error());
+                failed = true;
+                return;
+            }
+            point = std::move(*result);
+        }
+        auto pass = c.commands.beginRenderPass(ColorTarget{.texture = c.color, .load = LoadOp::Load});
+        pass.bindPipeline(pipeline);
+        pass.bindSampler(ShaderStage::Fragment, 0, {c.depth, point});
+        pass.pushUniforms(ShaderStage::Fragment, 0, c.frame);
+        pass.pushUniforms(ShaderStage::Fragment, 1, light);
+        pass.draw(3);
+    }
+};
+} // namespace demo::rescue

@@ -1,0 +1,52 @@
+# Real forward motion at High. Include changes in streaming, wake history and steering.
+# The displayed readings are samples. Compare pass times over several interleaved runs.
+section water
+windows off
+set helm 1
+set dither 0
+set manual_graphics on
+set scale 1
+set quality high
+set clouds on
+set reflections on
+set shadow_size 4096
+set sky trades
+set time_of_day 15
+set wind 2
+set swell .05
+set boat_x 12
+set boat_z -390
+set boat_yaw 0
+camera -31 15 19
+wait 1.15
+expect fleet_ready == 1
+down W
+wait 1
+capture departure.png
+perf_begin departure
+wait 4
+perf_end
+expect boat_speed > 6
+down D
+wait .35
+capture turning.png
+perf_begin turn
+wait 3.2
+perf_end
+up W
+up D
+set cruise spark
+set boat_x 160
+set boat_z -420
+set boat_yaw 0
+camera 18 12 6
+set time_of_day 11
+down W
+wait 2
+capture spray.png
+perf_begin spray
+wait 3.2
+perf_end
+expect boat_speed > 5
+up W
+quit

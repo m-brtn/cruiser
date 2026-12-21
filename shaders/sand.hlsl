@@ -5,12 +5,48 @@
 // MaterialDesc::params[0]: xy the island's middle (xz, m), z how much longer the island is along x, w the water's
 // level (m).
 
+#if !defined(CRUISER_COAST)
+#define QUENCH_SURFACE_ENVIRONMENT deckEnvironment
+#endif
 #define QUENCH_SURFACE_SUN_FILTER lagoonShadow
 #include "quench/Surface.hlsli"
 
 #if defined(QUENCH_STAGE_FRAGMENT)
 #include "IslandShade.hlsli"
+#include "HelmPanel.hlsli"
 #if !QUENCH_SURFACE_HIT
+#if !defined(CRUISER_COAST)
+#include "CabinLight.hlsli"
+// Apply only to upward facing boards at cabin height. Deck materials can
+// also be present on sister ships, swim steps and exterior furniture.
+float4 deckEnvironment(QuenchSurfaceInput i, QuenchSurface s, float3 R, float roughness,
+                       float3 sunlight, inout float3 ambient) {
+    const float4 deck = quenchMaterial.params[1];
+    [branch] if ((deck.x != -6. && deck.x != -3.) || !quenchHasTexture(3)) return 0.;
+    const float4 x = quenchMaterial.params[0], z = quenchMaterial.params[3];
+    if (abs(dot(x.xyz,x.xyz)-1.)>.01) return 0.;
+    const float3x3 axes = float3x3(x.xyz,cross(z.xyz,x.xyz),z.xyz);
+    const float3 p = mul(axes,i.world-float3(x.w,deck.w,z.w));
+    const float3 n = mul(axes,s.normal);
+    const float sport = deck.x == -3. ? 1. : 0.;
+    const float3 f = cabinFraction(p,sport);
+    const float2 edge = min(f.xz,1.-f.xz);
+    [branch] if (n.y < .85 || abs(f.y)>.026 || any(edge<0.)) return 0.;
+    float contact;
+    const Transfer field = floorTransfer(f.xz,contact);
+    const float3 sun = mul(axes,quenchFrame.sunDir.xyz);
+    const float3 r = mul(axes,R);
+    const float3 room = cabinIrradiance(field,n,sun,sunlight,ambient);
+    const float weight = smoothstep(0.,.042,min(edge.x,edge.y));
+    ambient = lerp(ambient,room*(1.-.86*contact),weight);
+    const float aperture = cubeLobe(r,field.pos,field.neg);
+    const float3 sky = quenchFrame.skyAmbient.rgb;
+    const float3 down = sunlight * (quenchFrame.sunDir.w/QUENCH_PI);
+    const float glint = pow(saturate(dot(r,sun)),lerp(32.,5.,roughness));
+    const float3 reflected = aperture*(sky*3.1 + down*(.24+.83*glint)) + ambient*.39;
+    return float4(reflected*(1.-.77*contact),weight*.85);
+}
+#endif
 // On submerged sand the short waves spread the projected shadow. Sample the
 // obstruction at the waterline so a wide filter cannot pick up the bed itself.
 // Mix the sun's refracted path with the sky directly overhead under a hull.
@@ -60,14 +96,7 @@ float stoneNoise(float3 p) {
     return lerp(valueNoise(a),valueNoise(a+float2(37,71)),smoothstep(0.0,1.0,frac(q.z)));
 }
 
-QuenchSurface relief(QuenchSurface s, float3 p, float height) {
-    const float3 dx = ddx(p), dy = ddy(p);
-    const float3 u = cross(dy, s.normal), v = cross(s.normal, dx);
-    const float det = dot(dx,u);
-    const float3 grad = (ddx(height)*u + ddy(height)*v) * (sign(det)/max(1e-8,abs(det)));
-    s.normal = normalize(s.normal - grad * rsqrt(1.0 + dot(grad,grad)));
-    return s;
-}
+#include "SurfaceRelief.hlsli"
 
 // Read the same patch of the scan for colour, crevices, gloss and slope.
 // The scan is OpenGL (+V up), but row zero in the cooked image is at the top.
@@ -974,36 +1003,56 @@ float2 sprayBead(float2 p, float coverage, float pixel) {
     return show*float2(r*max(0.0,1.0-q*q),1.0-smoothstep(0.64,1.12,q));
 }
 
+// Invert the paint projections in Cruiser.h for details measured in metres.
+// The signed UVs still address the bands, hatch script and registration.
+float2 enamelMetres(float2 uv) {
+    if (uv.x > 0.25)
+        return (uv-float2(0.625,0.5))*float2(1.578/0.6875,0.92/0.4375);
+    const bool cap = uv.y < 0.105 || uv.y > 0.895;
+    const float rim = uv.y < 0.5 ? 0.0625 : 0.9375;
+    const float y = cap ? (uv.y-rim)/0.006 : ((uv.y-0.125)/0.48-0.56)*1.21;
+    return float2((uv.x-0.125)/0.012,y);
+}
+
 QuenchSurface marineFinish(QuenchSurface s, QuenchSurfaceInput i, bool teak, float height) {
-    const float2 p = i.uv;
+    const bool enamel = !teak && quenchMaterial.params[1].z > 0.5;
+    const bool landing = teak && quenchMaterial.params[1].z > 1.5;
+    const float2 p = enamel ? enamelMetres(i.uv) : landing ? i.uv*float2(3.6,.94) : i.uv;
     const float pixel = max(length(ddx(p)),length(ddy(p)));
     const float wet = saturate(i.color.a);
     s.opacity = 1.0;
     const float stain = valueNoise(p*float2(6.7,3.8));
     const float water = saturate(wet*(0.78+0.41*stain)+0.29*(1.0-smoothstep(0.15,0.8,height)));
-    float bump = 0;
+    float grain = 0.0;
     if (quenchMaterial.params[1].z > 0.5) {
         // The sport boat has sealed gelcoat and clean, pre-grained planks.
         // Water still darkens the wood and beads on both finishes.
         s.albedo *= 1.0 - (teak ? 0.22 : 0.055)*water;
         s.roughness = lerp(teak ? 0.42 : 0.17,teak ? 0.216 : 0.116,water);
-    } else if (teak) {
-        const float u = p.x + 0.0027*valueNoise(p*float2(18,3));
-        const float fibres = valueNoise(float2(u*287,p.y*5.7))-0.5;
-        const float fine = (valueNoise(float2(u*642,p.y*12.7))-0.5)*sandShows(0.004,pixel);
-        const float grain = fibres*sandShows(0.011,pixel)+fine;
-        s.albedo *= (1.09+0.24*grain+0.14*stain)*(1.0-0.29*water);
-        s.roughness = lerp(0.48,0.216,water)+0.073*grain;
-        bump = 0.00029*grain;
+        [branch] if (landing) {
+            // Caulk is seated just below the oiled grain. The landing uses
+            // one continuous UV chart, including the two rolled corners.
+            const float wood = saturate(s.albedo.g*5.2);
+            const float caulk = (1.-smoothstep(.055,.37,wood))*sandShows(.026,pixel);
+            grain = .00034*wood-.00081*caulk;
+            s.roughness += (.5-wood)*.135 + .08*caulk;
+        }
+        [branch] if (enamel) {
+            const float coat = quenchTexture2.Sample(quenchSampler2,p).r;
+            const float peel = clamp(6.5*(coat-0.963),-0.5,0.5)*sandShows(0.038,pixel);
+            s.albedo *= 1.0 + 0.52*(coat-0.963);
+            s.roughness += 0.038*peel + 0.023*(stain-0.5);
+            grain = 0.00017*peel;
+        }
     } else {
-        const float scuff = smoothstep(0.71,0.89,valueNoise(p*float2(10.3,369.0)+stain))*sandShows(0.009,pixel);
-        s.albedo *= (1.0+0.085*scuff-0.064*water);
-        s.roughness = lerp(0.21,0.116,water)+0.094*scuff+0.046*(stain-0.5);
+        const float scuff = smoothstep(0.71,0.89,valueNoise(p*float2(34.0,265.0)+stain))*sandShows(0.006,pixel);
+        s.albedo *= (1.0+0.046*scuff-0.064*water);
+        s.roughness = lerp(0.21,0.116,water)+0.064*scuff+0.046*(stain-0.5);
     }
     const float2 drops = sprayBead(p*25.0,water*0.68,pixel*25.0)
                        + 0.51*sprayBead(p*57.0+27.1,water*0.51,pixel*57.0);
     s.roughness = lerp(s.roughness,0.053,saturate(drops.y));
-    return relief(s,i.world,bump+0.017*drops.x);
+    return relief(s,i.world,0.017*drops.x+grain);
 }
 
 // The same gravel bed crosses the swash line. Use the island's aggregate
@@ -1103,6 +1152,13 @@ QuenchSurface seaBed(QuenchSurface s, QuenchSurfaceInput i, float depth, float w
 QuenchSurface cruiserGlass(QuenchSurface s, QuenchSurfaceInput i, bool offshore) {
     const float grazing = 1.0-saturate(abs(dot(i.view,s.normal)));
     const float fresnel = 0.043+0.957*pow(grazing,5.0);
+    // Seen from the covered cockpit, the reflection is the dark cabin.
+    // The outdoor skyline lookup would put the shore behind the driver in the glass.
+    if (!offshore && i.custom.w < -0.5) {
+        s.opacity = lerp(0.13,0.86,fresnel);
+        s.metallic = 0.0;
+        return s;
+    }
     if (!offshore) s.opacity = lerp(s.opacity,0.985,saturate(fresnel+0.23*grazing*grazing));
     const float3 ray = reflect(-i.view,s.normal);
     float cover = 0.0;
@@ -1247,6 +1303,11 @@ float registrationMark(float2 p, int number, float pixel) {
         const int digit=cell==0?number/100:cell==1?(number/10)%10:number%10;
         uv+=float2((62.0+100.0*digit-(367.0+86.0*cell))/1024.0,0.5);
     }
+    // Free cruise shares its native registration art with the helm atlas.
+    if (quenchMaterial.params[1].x == -6.0 && quenchMaterial.params[1].y == 1.0) {
+        uv = float2(3056,752)*helmTexel + uv*0.25;
+        pixel *= 0.25;
+    }
     // Explicit gradients avoid derivatives across the boundary of the panel.
     const float ink=1.0-quenchTexture1.SampleGrad(quenchSampler1,uv,
         float2(pixel/1.92,0),float2(0,pixel/0.64)).r;
@@ -1259,6 +1320,26 @@ float3 sternMark(float3 albedo, float2 uv, float pixel, int number, float2 cente
     [branch] if(abs(mark.x)<0.89 && abs(mark.y)<0.16 && pixel<0.115*scale)
         albedo=lerp(albedo,float3(0.009,0.028,0.042),registrationMark(mark,number,pixel/scale));
     return albedo;
+}
+
+// A single sheet wraps the three Offshore engines and the Sport drive.
+// Derive the footprint before the forward seam so it cannot blur the foil.
+QuenchSurface motorCowl(QuenchSurface s, QuenchSurfaceInput i) {
+    const float2 q=i.uv;
+    const float2 uv=float2(.5+atan2(q.x,q.y+1.e-7)*.15915494,
+                           .5*(1.0+clamp(i.color.r,.012,.988)));
+    const float2 gradient=.15915494*float2(q.y,-q.x)/max(.0025,dot(q,q));
+    const float2 dx=float2(dot(gradient,ddx(q)),ddx(uv.y));
+    const float2 dy=float2(dot(gradient,ddy(q)),ddy(uv.y));
+    const float3 wrap=quenchTexture1.SampleGrad(quenchSampler1,uv,dx,dy).rgb;
+    const float grain=quenchTexture0.Sample(quenchSampler0,q*1.52+uv.y*1.8).r-.963;
+    const float foil=smoothstep(.15,.43,min(wrap.r,wrap.g));
+    const float vent=1.0-smoothstep(.004,.016,wrap.g);
+    s.albedo=wrap*(1.0+.94*grain);
+    s.metallic=.23+.37*foil-.14*vent;
+    s.roughness=clamp(.217+.39*grain+.07*foil+.25*vent,.13,.61);
+    s.opacity=1.0;
+    return relief(s,i.world,.00037*grain+.00012*foil-.00054*vent);
 }
 
 QuenchSurface pilotPaint(QuenchSurface s, float2 uv, float pixel, int serial) {
@@ -1429,21 +1510,23 @@ QuenchSurface skipperLCD(QuenchSurfaceInput i) {
 }
 
 QuenchSurface sand(QuenchSurfaceInput i) {
+#if !defined(CRUISER_COAST)
     if (quenchMaterial.params[1].x == -10.0) return skipperLCD(i);
-#if !QUENCH_SURFACE_HIT
+#endif
+#if !QUENCH_SURFACE_HIT && defined(CRUISER_CAY)
     // Strategy beach (1), distant island (2) and limestone (3).
     const float cay = quenchMaterial.params[2].z;
-    if (cay > 0.5 && quenchMaterial.params[2].w == 1.0) {
-        cayCoverage(i, cay == 2.0);
-        if (cay > 1.5) return quenchStandardSurface(i);
-    }
+    if (cay > 1.5) return quenchStandardSurface(i);
 #endif
+#if defined(CRUISER_COAST)
+    QuenchSurface s = quenchStandardSurface(i);
+#else
     if (quenchMaterial.params[1].y > 5.5) return exterior(i);
     if (quenchMaterial.params[1].y > 4.5) {
         // The procedural bays still count floors, while the actual wall
         // samples the same metre-scale plaster as the gallery below.
         QuenchSurfaceInput wall=i;
-        const float3 right=abs(i.normal.y)>0.5 ? float3(1,0,0) : normalize(cross(float3(0,1,0),i.normal));
+        const float3 right=abs(i.normal.y)>0.5 ? float3(1,0,0) : (i.front ? i.tangent.xyz : -i.tangent.xyz);
         wall.tangent=float4(right,1);
         wall.uv=float2(dot(right,i.world),dot(cross(right,i.normal),i.world));
         wall.color.a=18.0/8.0;
@@ -1453,7 +1536,22 @@ QuenchSurface sand(QuenchSurfaceInput i) {
     const bool sportHull=quenchMaterial.params[1].x==-2.0 && quenchMaterial.params[1].z>0.5;
     const float quarterSide=sign(i.uv.x);
     if(sportHull) i.uv.x=abs(i.uv.x);
-    QuenchSurface s = quenchStandardSurface(i);
+    // The harbour mesh carries a finish ID in alpha. The first map packs
+    // paint and cloth. The remaining slots hold transfers, wood and waves.
+    // Avoid interpreting lettering as roughness or grain as a normal map.
+    QuenchSurface s;
+    [branch] if (quenchMaterial.params[1].x == -6.0 || sportHull) {
+        s = (QuenchSurface)0;
+        s.albedo = i.color.rgb * quenchMaterial.baseColor.rgb;
+        s.normal = i.normal;
+        s.roughness = quenchMaterial.surface.x;
+        if (sportHull) {
+            s.albedo *= quenchTexture0.Sample(quenchSampler0,i.uv).rgb;
+            s.metallic = quenchMaterial.surface.y;
+        }
+        s.occlusion = 1.0;
+        s.anisotropyDirection = i.tangent.xyz;
+    } else s = quenchStandardSurface(i);
     if (quenchMaterial.params[1].x < -8.5) {
         // Thin leaves transmit skylight through either face.
         s.normal = normalize(float3(s.normal.x,abs(s.normal.y)+0.48,s.normal.z));
@@ -1480,6 +1578,9 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         return s;
     }
     if (quenchMaterial.params[1].x < -6.5) {
+        // A glance out of the wheelhouse should see the bay through the
+        // laminate. The outdoor reflection includes the hull behind the eye.
+        if (i.custom.w < -.5) return cruiserGlass(s,i,false);
         // A laminated pane picks up more of the horizon at grazing angles.
         // Leave the interior light to the fittings behind the glass.
         const float cosine = saturate(abs(dot(i.view,s.normal)));
@@ -1501,6 +1602,25 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         return s;
     }
     if (quenchMaterial.params[1].x < -5.5) {
+        [branch] if (quenchMaterial.params[1].z > .5) {
+            [branch] if (abs(i.color.a-.724)<.001) return motorCowl(s,i);
+            s.opacity=1.0;
+            s.metallic=quenchMaterial.surface.y;
+            return s;
+        }
+        // The two 9 m paint elevations have opposite reading directions.
+        // Recover physical coordinates for gelcoat, wetting and serials.
+        // The white gutter encodes the unprinted keel and transom.
+        [branch] if (quenchMaterial.params[1].z < -0.5) {
+            const float2 sheet = i.uv;
+            const bool blank = sheet.y > 0.38 && sheet.y < 0.49;
+            const float side = sheet.y < 0.5 ? 1.0 : -1.0;
+            const float height = 1.68-4.5*frac(2.0*sheet.y)*0.5;
+            s.albedo *= quenchTexture2.Sample(quenchSampler2,sheet).rgb;
+            i.color.a = 0.0;
+            i.uv = blank ? float2((sheet.x-0.5)*9.0,(sheet.y-0.428)/0.0196)
+                         : float2((0.5-sheet.x)*side*9.0,side*(8.0+height));
+        }
         const int serial = int(round(32.0*frac(i.custom.w)));
         i.custom.w = floor(i.custom.w);
         const float finish = floor(i.color.a*8.0);
@@ -1508,9 +1628,11 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         s.opacity = 1.0;
         if (finish < 0.5) {
             // Fairing and fine orange peel affect the highlights on clean gelcoat.
+            const float coat = quenchTexture0.Sample(quenchSampler0,i.uv).r;
+            s.albedo *= coat * 1.037;
             const float pixel = max(length(ddx(i.world)),length(ddy(i.world)));
             const float fairing = valueNoise(i.uv*float2(0.98,2.8))-0.5;
-            const float peel = (valueNoise(i.uv*51.0)-0.5)*sandShows(0.038,pixel);
+            const float peel = clamp(6.5*(coat-0.963),-0.5,0.5)*sandShows(0.038,pixel);
             const float waterOn = saturate(dot(i.custom.rgb,float3(1,1,1)));
             const float wet = (1.0-smoothstep(0.07,0.64,i.world.y+0.13*fairing))*waterOn;
             s.roughness = 0.212 + 0.048*fairing + 0.034*peel - 0.083*wet;
@@ -1531,7 +1653,7 @@ QuenchSurface sand(QuenchSurfaceInput i) {
             } else if (i.color.a<0.03) {
                 [branch] if (i.color.a>0.008) s=pilotPaint(s,i.uv,pixel,serial);
                 else if (serial>=15 && serial<=17)
-                    s.albedo=sternMark(s.albedo,i.uv,pixel,860+serial,float2(3.28,0.695),0.50);
+                    s.albedo=sternMark(s.albedo,i.uv,pixel,860+serial,float2(3.23,0.595),0.50);
                 else if (serial==18 || serial==19)
                     s.albedo=sternMark(s.albedo,i.uv,pixel,860+serial,float2(14.46,1.05),0.91);
                 s.emissive += s.albedo*seaReturn(i,s.normal,pixel,true);
@@ -1552,6 +1674,8 @@ QuenchSurface sand(QuenchSurfaceInput i) {
             const float water = (1.0-smoothstep(-0.21,0.05,ray.y));
             s.roughness = 0.155+0.072*valueNoise(i.uv*float2(1.6,81.0));
             s.albedo *= lerp(1.0,0.47+0.53*sqrt(max(i.custom.rgb,0.0)),water);
+        } else if (i.color.a>.33 && i.color.a<.38) {
+            return helmPanel(s,i,serial,night);
         } else if (finish < 3.5) {
             s.roughness = 0.078;
             s.metallic = 0.37;
@@ -1570,12 +1694,21 @@ QuenchSurface sand(QuenchSurfaceInput i) {
             }
         } else if (finish < 4.5) {
             s.roughness = 0.81;
-            if (i.color.a<=0.58) {
+            if (i.color.a < .545) {
+                // The wheelhouse cover shares its grain with the seats.
+                // Its edge stitching and blind stamp use the console sheet.
+                const float pixel = max(length(ddx(i.world)),length(ddy(i.world)));
+                const float grain = quenchTexture0.Sample(quenchSampler0,i.uv*2.5).a - .88;
+                const float stamp = helmPadImpression(i.uv,i.color.rgb,pixel);
+                s.albedo = float3(.040,.049,.058)*max(.22,1.0+2.65*grain+3.1*stamp+8.0*max(stamp,0.0));
+                s.roughness = clamp(.67-.70*grain-.26*stamp,.45,.91);
+                s = relief(s,i.world,.0011*grain+.0018*stamp);
+            } else if (i.color.a<=0.58) {
                 // Cotton catches a muted highlight along the grazing edge.
                 const float rim = 1.0-saturate(abs(dot(i.view,s.normal)));
-                const float pixel = max(length(ddx(i.world)),length(ddy(i.world)));
-                const float weave = (valueNoise(i.uv*255.0)-0.5)*sandShows(0.012,pixel);
-                s.albedo *= 1.0+0.12*weave;
+                const float cloth = quenchTexture0.Sample(quenchSampler0,i.uv*2.5).a;
+                s.albedo *= cloth*1.136;
+                s.roughness = saturate(0.81 + 0.48*(0.88-cloth));
                 s.emissive += sqrt(s.albedo)*quenchFrame.skyAmbient.rgb*(0.39*rim*rim*rim);
             } else {
                 // Local UVs are (longitudinal, transverse) in metres.
@@ -1608,11 +1741,32 @@ QuenchSurface sand(QuenchSurfaceInput i) {
             const float plank = st.y*(joinery ? 3.1 : 8.0)+0.5;
             const float px = max(length(ddx(st)),length(ddy(st)));
             const float board = hash12(float2(floor(plank),1.3));
-            const float fibre = (valueNoise(st*float2(1.2,168.0)+board*11.0)-0.5)*sandShows(0.024,px);
+            const float2 grainUV = st.yx/float2(0.96,2.0);
+            const float timber = quenchTexture2.SampleGrad(quenchSampler2,
+                grainUV+board*float2(.37,.73),ddx(grainUV),ddy(grainUV)).r;
+            const float fibre = clamp(3.55*(timber-0.789),-0.86,0.69);
             const float seam = (1.0-smoothstep(0.004,0.034+px*3.8,abs(frac(plank)-0.5)))*sandShows(0.11,px);
             s.albedo *= (0.86+0.14*board+0.23*fibre)*(1.0-(joinery ? 0.065 : 0.58)*seam);
             s.roughness = (joinery ? 0.32 : 0.47)+0.084*board+0.073*fibre;
             s = relief(s,i.world,0.00032*fibre-(joinery ? 0.0001 : 0.0011)*seam);
+            // The deck coordinates are (aft, starboard), in metres. Only
+            // attenuate ambient light close to a mounting foot or kickboard.
+            const float3 origin = float3(quenchMaterial.params[0].w,quenchMaterial.params[1].w,quenchMaterial.params[3].w);
+            const bool inside = quenchHasTexture(3) && distance(i.world,origin) < 10.;
+            [branch] if (!inside && abs(i.color.a-.78)<.002 && st.x>-4.55 && st.x<4.42 && abs(st.y)<3.15) {
+                const float beam = abs(st.y);
+                const float seat = length(float2(beam-1.393*step(.6965,beam),st.x+2.391));
+                const float foot = 1.0-smoothstep(.15,.202+px,seat);
+                const float pan = 1.0-smoothstep(.147,.625,seat);
+                float2 toe = max(float2(abs(st.x+3.803)-.32,beam-2.437),0.);
+                float2 pod = max(abs(st-float2(-3.037,.542))-float2(.501,.196),0.);
+                const float cabinet = 1.0-smoothstep(.007,.19+px,min(length(toe),length(pod)));
+                float2 recess = max(float2(abs(beam-2.445),abs(st.x-.52))-float2(.315,1.976),0.);
+                const float bench = 1.0-smoothstep(.016,.256+px,length(recess));
+                const float contact = max(.56*foot+.23*pan,max(.60*cabinet,.74*bench));
+                s.occlusion *= 1.0-contact;
+                s.albedo *= 1.0-.36*contact;
+            }
             if (i.color.a<0.8 && night>0.0) {
                 // Small rail lights have a short throw along the deck. Keep the
                 // pools in deck coordinates as the boat pitches and rolls.
@@ -1654,10 +1808,10 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         if (quenchMaterial.params[1].x == -2.0) {
             const float pixel = max(length(ddx(i.world)),length(ddy(i.world)));
             if (sportHull) {
-                // Invert Cruiser::hullUV. The sheer is 1.21 m on this panel.
-                const float z=(i.uv.x-0.125)/0.012;
-                const float y=((i.uv.y-0.125)/0.48-0.56)*1.21;
-                s.albedo=sternMark(s.albedo,float2(z,quarterSide*(8.0+y)),pixel,871,float2(5.14,0.65),0.60);
+                if (i.uv.x < 0.25 && i.uv.y > 0.105 && i.uv.y < 0.895) {
+                    const float2 panel = enamelMetres(i.uv);
+                    s.albedo=sternMark(s.albedo,float2(panel.x,quarterSide*(8.0+panel.y)),pixel,871,float2(5.14,0.65),0.60);
+                }
             } else {
                 // Tender instances share the launch mesh and material. Recover
                 // the water tint before it reaches the caustic calculation.
@@ -1713,8 +1867,16 @@ QuenchSurface sand(QuenchSurfaceInput i) {
     }
     if (quenchMaterial.params[1].y > 1.5) return windowPane(s,i);
     if (quenchMaterial.params[1].y > 0.5) return masonry(s,i);
+#endif
+#if defined(CRUISER_CAY)
+    // Only the strategy beach reaches the grain pass. Keep the unrelated home reef
+    // and island variants out of the fading pipeline and its Metal argument table.
+    const bool outerKey = true;
+    const bool strategyBeach = true;
+#else
     const bool outerKey = quenchMaterial.params[2].z > 0.5;
     const bool strategyBeach = outerKey && quenchMaterial.params[2].w == 1.0;
+#endif
     // Texture 2 stores aggregate, so its blue channel is pigment, not normal Z.
     if (quenchHasTexture(2)) s.normal=i.normal;
     const float grassy = s.opacity;
@@ -1936,5 +2098,15 @@ QuenchSurface sand(QuenchSurfaceInput i) {
 
 // All finishes use opaque or blended coverage. Only the plants surface tests alpha.
 #define QUENCH_SOLID_SURFACE 1
+#if defined(CRUISER_CAY) && defined(QUENCH_STAGE_FRAGMENT) && !QUENCH_SURFACE_HIT
+// Complete all quad derivatives before the cross-fade rejects pixels.
+QuenchSurface coastSample(QuenchSurfaceInput i) {
+    QuenchSurface s = sand(i);
+    cayCoverage(i, quenchMaterial.params[2].z == 2.0);
+    return s;
+}
+#define QUENCH_SURFACE coastSample
+#else
 #define QUENCH_SURFACE sand
+#endif
 #include "quench/SurfaceEntries.hlsli"

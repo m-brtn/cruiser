@@ -1,0 +1,52 @@
+# Trim and camera must remain independently reachable under the thumbs.
+section water
+windows off
+set helm 1
+set dither 0
+set sky trades
+set cruise sloop
+wait .42
+expect mobile == 1
+expect main_limit > 55
+touch @helm_in 0 0 85
+wait .10
+expect main_limit < 36
+touch @helm_out 0 0 95
+wait .10
+expect main_limit > 55
+expect rider_view == 0
+touch @helm_view
+wait .16
+expect rider_view == 1
+capture sloop.png
+touch @helm_canvas
+wait .16
+expect canvas == 0
+expect rider_view == 1
+set cruise tiki
+wait .38
+touch @helm_view
+wait .1
+expect rider_view == 1
+touch @helm_in 0 0 88
+wait .10
+expect main_limit < 20
+touch @helm_out 0 0 97
+wait .1
+expect main_limit > 31
+expect rider_view == 1
+capture tiki.png
+set cruise thunder
+wait .4
+touch @helm_view
+wait .14
+expect rider_view == 1
+touch @helm_turbo 0 0 275
+expect boat_speed > 3
+expect turbo > 0
+expect rider_view == 1
+capture thunder.png
+touch @helm_view
+wait .1
+expect rider_view == 0
+quit

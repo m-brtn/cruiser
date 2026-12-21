@@ -1,0 +1,52 @@
+# Use the same positions and sky at both revisions. Offscreen reports GPU costs, without display pacing.
+section water
+windows off
+set helm 1
+set dither 0
+set manual_graphics on
+set scale 1
+set quality high
+set clouds on
+set reflections on
+set shadow_size 4096
+set sky trades
+set time_of_day 15
+set wind 2
+set swell .05
+camera 65 15 16
+wait 1.4
+expect fleet_ready == 1
+set freeze 1
+wait .25
+capture quay.png
+perf_begin quay
+wait 2.8
+perf_end
+set freeze 0
+set boat_x 12
+set boat_z -900
+set boat_yaw 0
+set wind 4
+down W
+wait 2.6
+camera -34 11 19
+wait .25
+set freeze 1
+wait .25
+capture offshore.png
+perf_begin offshore
+wait 2.8
+perf_end
+up W
+set freeze 0
+set sky storm
+set time_of_day 19
+wait .65
+set freeze 1
+wait .28
+capture storm.png
+perf_begin storm
+wait 2.8
+perf_end
+set freeze 0
+quit

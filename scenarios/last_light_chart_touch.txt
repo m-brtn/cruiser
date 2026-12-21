@@ -1,0 +1,35 @@
+section water
+windows off
+set cruise rescue
+set dither 0
+wait .13
+expect mobile == 1
+touch @rescue_go
+touch @rescue_ahead 0 0 88
+set boat_roll 180
+until rescue_phase == 6 2
+expect chart_peak > .5
+capture report.png
+touch @rescue_chart
+wait .11
+expect rescue_chart == 1
+expect chart_play == 1
+touch @log_play
+wait .11
+expect chart_play == 0
+touch @log_seek
+wait .11
+expect chart_time > .37
+expect chart_time < .40
+capture track.png
+touch @log_play
+wait .12
+expect chart_play == 1
+touch @log_back
+wait .12
+expect rescue_chart == 0
+touch @rescue_leave
+wait .12
+expect rescue == 0
+expect imgui_id_conflicts == 0
+quit

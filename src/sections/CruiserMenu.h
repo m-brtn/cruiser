@@ -50,6 +50,7 @@ class CruiserMenu {
     using V = glm::vec2;
     using Rect = quench::ui::Rect;
     using App = quench::app::App;
+    using Indirect = quench::render::IndirectLight;
     using SunShadows = quench::render::SunShadows;
     using Settings = quench::render::RenderSettings;
     enum Option { Scale, Waves, Shadows, Sky, Mirrors, Count };
@@ -66,7 +67,11 @@ class CruiserMenu {
     bool raySupported = false;
     bool waterRaysSupported = false;
     bool savedRayShadows = false;
-    static constexpr int rayRow = Count + 1;
+    // A saved lighting choice takes precedence over the device default and survives quality changes.
+    int indirect = 0;
+    bool hybridSupported = false;
+    static constexpr int indirectRow = Count + 1;
+    static constexpr int rayRow = indirectRow + 1;
     static constexpr int distanceRow = rayRow + 1;
     static constexpr int rangeRow = distanceRow + 1;
     quench::ui::FontId font{};
@@ -95,6 +100,7 @@ class CruiserMenu {
         data += distantScenery ? '1' : '0';
         data += limitShadows ? '1' : '0';
         data += savedRayShadows ? '1' : '0';
+        data += char('0' + indirect);
         if (auto r = quench::fs::writeUserText(file, data); !r)
             quench::log::warning("cruiser", "Graphics preferences: {}", r.error());
     }
@@ -103,10 +109,10 @@ class CruiserMenu {
         V origin;
         int rows;
         float height;
-        Layout(const App& app, Page page, bool strategy)
+        Layout(const App& app, Page page, bool strategy, bool onCall)
             : rows(page == Page::Graphics  ? rangeRow + 1
                    : page == Page::Current ? int(std::size(currentNames))
-                                           : mainRows),
+                                           : onCall ? 4 : mainRows + int(!strategy)),
               height(66.f + 44.f * rows + (strategy && page == Page::Main ? 60.f : 0.f)) {
             auto a = app.safeArea();
             u = std::min({float(a.width) / 370.f, float(a.height) / (height + 12.f), 1.55f});
@@ -123,13 +129,17 @@ public:
     static constexpr int routeCount = int(std::size(routes));
     bool open = false;
     bool strategy = false;
+    bool onCall = false;
     static constexpr int restartRow = routeRow + 1, switchRow = routeRow + 2;
-    V rowCenter(const App& app, int i) const { return Layout(app, page, strategy).row(i).center(); }
+    // Keep the mode switch last so Up from Resume still toggles between
+    // the two main modes. Free cruise alone also has a rescue dispatch.
+    static constexpr int rescueRow = switchRow;
+    V rowCenter(const App& app, int i) const { return Layout(app, page, strategy, onCall).row(i).center(); }
     quench::ui::FontId hudFont() const { return font; }
     float renderScale() const { return scales[quality[Scale]]; }
     float shadowRange(float distance) const { return limitShadows ? std::min(distance, 120.f) : distance; }
     bool distanceEnabled() const { return distantScenery; }
-    enum Result { Stay, Resume, Next, Restart, SwitchMode, ResetCamera };
+    enum Result { Stay, Resume, Next, Restart, SwitchMode, ResetCamera, Rescue, FreeCruise };
     bool canTraceWater() const { return waterRaysSupported; }
     bool startWithRayShadows() const { return raySupported && savedRayShadows; }
     void toggleRayShadows(const App& app, Settings& s) {
@@ -141,6 +151,10 @@ public:
     }
     void init(App& app) {
         raySupported = app.device().caps().rayTracing;
+        hybridSupported = raySupported && !app.mobile();
+        // Keep local bounce on for a new installation and for pre-lighting profiles.
+        // Screen needs no acceleration structure. Quench falls back to Sky if even that pass is unavailable.
+        indirect = hybridSupported ? 2 : 1;
         // Hybrid water reflections can prevent startup on iPhone even with hardware RT.
         // Leave ray shadows independent and use the same gate for restore, cycling and rendering.
         waterRaysSupported = raySupported && hasWaterRays<Settings> && !app.mobile();
@@ -149,7 +163,7 @@ public:
         if (app.scripted() || !quench::fs::userExists(file)) return;
         auto data = quench::fs::readUserText(file);
         // The five preset values are followed by optional flags in order of introduction.
-        if (!data || data->size() < Count || data->size() > Count + 3) return;
+        if (!data || data->size() < Count || data->size() > Count + 4) return;
         Profile p{};
         for (std::size_t i = 0; i < Count; ++i) {
             p[i] = (*data)[i] - '0';
@@ -161,6 +175,8 @@ public:
         distantScenery = data->size() == Count || (*data)[Count] != '0';
         limitShadows = data->size() >= Count + 2 && (*data)[Count + 1] == '1';
         savedRayShadows = data->size() >= Count + 3 && (*data)[Count + 2] == '1';
+        if (data->size() == Count + 4 && (*data)[Count + 3] >= '0' && (*data)[Count + 3] <= '2')
+            indirect = std::min(int((*data)[Count + 3] - '0'), hybridSupported ? 2 : 1);
         if (fallback && app.mobile()) save(app);
     }
     void apply(Settings& s) const {
@@ -169,6 +185,14 @@ public:
         s.shadowMapSize = 1024u << quality[Shadows];
         s.clouds = quench::render::Clouds(quality[Sky]);
         s.waterReflections = quality[Mirrors] != 0;
+        s.indirectLight = indirect == 2 ? Indirect::Hybrid : indirect == 1 ? Indirect::ScreenSpace : Indirect::Sky;
+        if (indirect) s.indirectRange = 24.f;
+        if (indirect == 2) {
+            s.probeSpacing = .55f;
+            s.probeCascades = 1;
+            s.probeUpdatePeriod = 4;
+            s.probeRelocation = s.probeClassification = true;
+        }
         setWaterRays(s, canTraceWater() && quality[Mirrors] == 2);
     }
     void show() {
@@ -181,14 +205,19 @@ public:
     Result input(const App& app, Settings& settings, bool back, int& minute, int& sky, int skyCount,
                  CurrentSettings& current) {
         const auto& in = app.input();
-        const Layout l(app, page, strategy);
+        const Layout l(app, page, strategy, onCall);
         const bool graphics = page == Page::Graphics;
         const bool mainPage = page == Page::Main;
         const int rows = l.rows;
-        const int move = int(in.keyPressed(SDL_SCANCODE_DOWN)) - int(in.keyPressed(SDL_SCANCODE_UP));
+        using Button = quench::app::GamepadButton;
+        auto press = [&](Button button) { return !strategy && in.gamepadPressed(button); };
+        back |= press(Button::East);
+        const int move = int(in.keyPressed(SDL_SCANCODE_DOWN) || press(Button::DpadDown)) -
+                         int(in.keyPressed(SDL_SCANCODE_UP) || press(Button::DpadUp));
         focus = (focus + rows + move) % rows;
-        int step = int(in.keyPressed(SDL_SCANCODE_RIGHT)) - int(in.keyPressed(SDL_SCANCODE_LEFT));
-        bool activate = in.keyPressed(SDL_SCANCODE_RETURN);
+        int step = int(in.keyPressed(SDL_SCANCODE_RIGHT) || press(Button::DpadRight)) -
+                   int(in.keyPressed(SDL_SCANCODE_LEFT) || press(Button::DpadLeft));
+        bool activate = in.keyPressed(SDL_SCANCODE_RETURN) || press(Button::South);
         auto scrub = [&](V p) {
             minute = int(std::round(1439.f * std::clamp((p.x - l.at(164, 0).x) / (152 * l.u), 0.f, 1.f)));
         };
@@ -197,7 +226,7 @@ public:
             for (int i = 0; i < rows; ++i)
                 if (l.row(i).contains(p)) {
                     focus = i;
-                    if (mainPage && i == 2 && p.x >= l.at(152, 0).x) {
+                    if (mainPage && !onCall && i == 2 && p.x >= l.at(152, 0).x) {
                         draggingFinger = finger;
                         draggingMouse = !finger;
                         scrub(p);
@@ -246,6 +275,10 @@ public:
             return Stay;
         }
         if (mainPage) {
+            if (onCall && focus >= 2) {
+                if (!activate) return Stay;
+                return focus == 2 ? Restart : FreeCruise;
+            }
             if (focus == 2) {
                 if (activate || step) minute = (minute + 1440 + 15 * (step ? step : 1)) % 1440;
                 return Stay;
@@ -261,6 +294,7 @@ public:
                 focus = 0;
                 return Stay;
             }
+            if (!strategy && focus == rescueRow) return Rescue;
             if (focus == routeRow) return strategy ? ResetCamera : Next;
             return focus == restartRow ? Restart : SwitchMode;
         }
@@ -270,7 +304,10 @@ public:
         }
         if (!activate && !step) return Stay;
         if (!step) step = 1;
-        if (focus == rangeRow) {
+        if (focus == indirectRow) {
+            const int count = hybridSupported ? 3 : 2;
+            indirect = (indirect + count + step) % count;
+        } else if (focus == rangeRow) {
             limitShadows = !limitShadows;
         } else if (focus == distanceRow) {
             distantScenery = !distantScenery;
@@ -288,9 +325,9 @@ public:
         return Stay;
     }
     void draw(const App& app, int cruise, float speed, int minute, std::string_view weather, bool rayActive,
-              bool mirrorActive, const CurrentSettings& current, bool manual, bool flying) const {
+              bool mirrorActive, Indirect activeLight, const CurrentSettings& current, bool manual, bool flying) const {
         using namespace quench::ui;
-        const Layout l(app, page, strategy);
+        const Layout l(app, page, strategy, onCall);
         const bool graphics = page == Page::Graphics;
         const bool mainPage = page == Page::Main;
         auto canvas = Canvas::screen(app);
@@ -325,7 +362,7 @@ public:
                 line(29, y - 4, 36, y, mint);
                 line(36, y, 43, y - 4, mint);
             }
-            label(55, 28, 19, white, "CRUISER");
+            label(55, 28, 19, white, onCall ? "LAST LIGHT" : "CRUISER");
             label(326, 28, 13, mint, "PAUSED", 1);
         }
         const char* main[]{"Resume",
@@ -335,13 +372,15 @@ public:
                            "Current",
                            strategy ? "Reset camera" : "Next cruise",
                            strategy ? "Restart strategy" : "Restart cruise",
-                           strategy ? "Free cruise" : "Strategy"};
+                           strategy ? "Free cruise" : "Last Light",
+                           "Strategy"};
         const char* names[]{"Preset",
                             "Render scale",
                             "Water",
                             "Shadows",
                             "Clouds",
                             "Reflections",
+                            "Indirect light",
                             app.mobile() ? "Ray shadows" : "Ray shadows (T)",
                             "Distant scenery",
                             "Shadow range"};
@@ -351,6 +390,7 @@ public:
                                              {"1024", "2048", "4096"},
                                              {"Off", "Layer", "Volumetric"},
                                              {"Off", "SSR", "RT + SSR"},
+                                             {"Sky", "Screen", "Hybrid"},
                                              {"Off", "On"},
                                              {"Off", "On"},
                                              {"Full", "120 m max"}};
@@ -401,16 +441,30 @@ public:
                 label(243, y, 14, muted, "Unavailable", 0.5f);
                 continue;
             }
+            if (mainPage && onCall && i >= 2) {
+                label(27, y, 15, white, i == 2 ? "Restart rescue" : "Free cruise");
+                arrow(315, y, 1, mint);
+                continue;
+            }
+            if (mainPage && !strategy && i == rescueRow)
+                label(299, y, 13, mint, app.mobile() ? "Rescue" : "Rescue   /   L", 1);
             const int mainIndex = !CurrentSettings::supported && i >= currentRow ? i + 1 : i;
             label(27, y, 15, primary ? ink : white, graphics ? names[i] : main[mainIndex]);
             if (graphics) {
                 const int v = i == rangeRow      ? int(limitShadows)
                               : i == distanceRow ? int(distantScenery)
                               : i == rayRow      ? int(rayActive)
+                              : i == indirectRow ? indirect
                               : i                ? quality[std::size_t(i - 1)]
                                                  : profile();
                 const bool fallback = i == Mirrors + 1 && v == 2 && !mirrorActive;
-                label(243, y, 14, mint, fallback ? "SSR fallback" : values[i][v], 0.5f);
+                const char* value = fallback ? "SSR fallback" : values[i][v];
+                if (i == indirectRow && v > 0) {
+                    if (activeLight == Indirect::Sky) value = "Sky fallback";
+                    if (activeLight == Indirect::Probes) value = "Grid only";
+                    if (activeLight == Indirect::ScreenSpace && v == 2) value = "Screen only";
+                }
+                label(243, y, 14, mint, value, 0.5f);
                 arrow(177, y, -1, muted);
             }
             if (!graphics && i == 2) {
@@ -461,7 +515,7 @@ public:
                 label(175, l.height - 41, 12, muted, "Drag or WASD to pan   /   Scroll to zoom", .5f);
                 label(175, l.height - 24, 12, muted, "Middle or Alt + drag to orbit   /   Q E   /   Z C", .5f);
             }
-            label(26, l.height - 8, 11, muted, strategy ? "Open Sea" : routes[cruise]);
+            label(26, l.height - 8, 11, muted, strategy ? "Open Sea" : onCall ? "Rescue" : routes[cruise]);
             label(324, l.height - 8, 11, muted,
                   cruise == fastback ? std::format("{:.0f} km/h", speed * 3.6f)
                                      : std::to_string(int(std::round(std::abs(speed) * 1.944f))) + " kn",

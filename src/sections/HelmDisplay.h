@@ -38,7 +38,8 @@ inline void helmDisplay(ImDrawList& draw, ImVec2 base, float width, float speed,
         const auto hint = mobile ? "" : c.canvas == 0 ? "    [G] RAISE" : "    [G] LOWER";
         label(0, -83, 13, mint,
               std::format("{}{}    SHEET {:.0f} / {:.0f} DEG{}", state, std::abs(throttle) > .015f ? " + AUX" : "",
-                          glm::degrees(std::abs(craft.dynamics.sails.front().sheet)), glm::degrees(c.sheetLimit), hint));
+                          glm::degrees(std::abs(craft.dynamics.sails.front().sheet)),
+                          glm::degrees(craft.dynamics.sails.front().maxSheet), hint));
     }
     label(-136, -61, 11, dim, "KNOTS");
     label(-136, -47, 24, white, std::format("{:.1f}", std::abs(speed) * 1.94384f));
@@ -47,7 +48,7 @@ inline void helmDisplay(ImDrawList& draw, ImVec2 base, float width, float speed,
     label(-53, -47, 23, white, std::format("{:03}", int(std::round(360.f - glm::degrees(yaw))) % 360));
     label(-53, -18, 12, speed < -.12f ? amber : mint, speed < -.12f ? "ASTERN" : speed > .12f ? "AHEAD" : "STOP");
     label(34, -61, 11, dim, "HELM");
-    label(34, -47, 21, white, std::format("{:+.0f}%", 100.f * helm));
+    label(34, -47, 21, white, std::abs(helm) < .005f ? "0%" : std::format("{:+.0f}%", 100.f * helm));
     draw.AddRectFilled(at(-5, -15), at(73, -11), IM_COL32(69, 96, 109, 255), 2 * s);
     draw.AddRectFilled(at(34 + std::min(0.f, helm) * 39, -15), at(34 + std::max(0.f, helm) * 39, -11), mint);
     draw.AddLine(at(34, -18), at(34, -8), white, s);

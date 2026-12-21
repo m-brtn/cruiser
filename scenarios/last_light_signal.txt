@@ -1,0 +1,68 @@
+# The reply is visible only once per dispatch. Check both steering and cleanup.
+section water
+windows off
+set helm 1
+set dither 0
+until fleet_ready == 1 12
+tap L
+wait .25
+tap D
+wait .16
+tap D
+wait .3
+expect rescue_call == 2
+expect signal_ready == 0
+tap Return
+wait .5
+expect signal_ready == 1
+capture dark.png
+tap Q
+wait .65
+expect signal_ready == 0
+expect signal_glow == 1
+wait .65
+expect signal_motes > 0
+capture flare.png
+wait 1.2
+capture distant.png
+# Move the camera inside the squall for the arc, view from the wheel and reflection.
+set boat_x 530
+set boat_z -220
+set boat_yaw -74
+tap C
+wait 1.15
+capture side.png
+tap Q
+wait .35
+expect signal_ready == 0
+set boat_x 591
+set boat_z -250
+set boat_yaw -82
+tap C
+wait 2.3
+capture approach.png
+tap V
+wait .3
+capture deck.png
+tap V
+wait 2.2
+capture glow.png
+wait 3.85
+# The source goes dark before the last sparks expire.
+expect signal_glow == 0
+expect signal_motes == 0
+capture spent.png
+tap R
+wait .22
+tap Return
+wait .2
+expect signal_ready == 1
+click @rescue_signal
+wait .92
+expect signal_glow == 1
+tap F
+wait .25
+expect rescue == 0
+expect signal_glow == 0
+expect signal_motes == 0
+quit

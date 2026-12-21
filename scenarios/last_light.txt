@@ -1,0 +1,101 @@
+# Dispatch and the real boat. The unabridged manual passage is in passages/.
+section water
+windows off
+set helm 1
+set dither 0
+until fleet_ready == 1 12
+tap Escape
+wait .12
+click @last_light
+wait .25
+expect rescue == 1
+expect rescue_phase == 0
+expect rescue_elapsed == 0
+expect rescue_sun > 9
+expect sport_lamps == 1
+capture briefing.png
+click @rescue_next
+wait .18
+expect rescue_call == 1
+tap Right
+wait .3
+expect rescue_call == 2
+capture squall.png
+tap D
+wait .15
+expect rescue_call == 3
+tap D
+wait .15
+expect rescue_call == 4
+tap D
+wait .15
+expect rescue_call == 0
+click @rescue_go
+wait .25
+expect rescue_phase == 1
+expect rescue_signal > 0
+tap Escape
+wait .5
+expect rescue_elapsed < .45
+tap Escape
+down W
+wait 1.4
+expect boat_speed > 1
+expect water_wake_map == 1
+expect wake_port > 0.05
+expect wake_starboard > 0.05
+expect rescue_drift > .07
+up W
+capture signal.png
+
+# Drop next to (never on top of) the moving Pilot to keep this smoke test short.
+tap R
+wait .2
+tap Return
+set boat_x 48
+set boat_z -555
+set boat_yaw -7
+tap C
+wait .8
+expect rescue_phase == 3
+expect rescue_hold > .1
+capture pickup.png
+until rescue_phase == 4 4
+wait .15
+expect rescue_health > 95
+expect rescue_range > 300
+capture inbound.png
+set boat_x 6
+set boat_z -174
+set boat_yaw 180
+tap C
+until rescue_phase == 5 3
+wait .25
+expect rescue_score > 700
+expect rescue_best > 700
+capture landed.png
+tap Return
+wait .1
+expect rescue_phase == 1
+expect rescue_elapsed < .25
+set boat_roll 180
+wait .2
+expect rescue_phase == 6
+expect sport_lamps == 0
+expect lamps == 1
+expect rescue_score == 0
+expect rescue_best > 700
+capture lost.png
+tap Right
+wait .2
+expect rescue_best == 0
+click @rescue_leave
+wait .15
+expect rescue == 0
+expect helm == 1
+tap L
+wait .2
+expect rescue == 1
+expect rescue_best > 700
+expect imgui_id_conflicts == 0
+quit

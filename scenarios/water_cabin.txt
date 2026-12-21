@@ -1,0 +1,84 @@
+# Move the pilot's head without moving the aircraft. Both radios and
+# the aft closure should stay in place as the pilot looks over either shoulder.
+section water
+windows off
+set cruise cay172
+set dither 0
+set time_of_day 14
+until plane_ready == 1 15
+tap V
+wait .38
+expect plane_cockpit == 1
+expect plane_glance == 0
+capture centre.png
+gamepad attach
+wait .1
+gamepad axis rightx .17
+gamepad axis righty .36
+wait .58
+expect plane_glance > 18
+capture radio.png
+gamepad axis rightx .62
+gamepad axis righty .17
+wait .61
+expect plane_glance > 85
+capture side.png
+gamepad axis rightx 1
+wait .65
+expect plane_glance > 159
+expect plane_afloat == 1
+expect plane_speed == 0
+capture back.png
+gamepad axis rightx -1
+gamepad axis righty .20
+wait .84
+expect plane_glance < -159
+capture shoulder.png
+# Check the upper rear reveal, including both wing roots. Diagonal
+# deflection limits the yaw along the rim of the stick.
+gamepad axis righty -.47
+wait .68
+expect plane_glance < -146
+expect plane_glance > -154
+capture quarter.png
+gamepad axis rightx 1
+wait .84
+expect plane_glance > 146
+expect plane_glance < 154
+capture header.png
+# Check the tight bend between the side window and the roof in raking
+# sun, then follow the handhold and both rows of seats to the carpet.
+set time_of_day 8.5
+gamepad axis rightx -.63
+gamepad axis righty -.52
+wait .84
+expect plane_glance < -87
+capture pillar.png
+set time_of_day 12
+gamepad axis rightx .60
+gamepad axis righty .64
+wait .86
+expect plane_glance > 81
+capture armrest.png
+gamepad axis rightx .90
+gamepad axis righty .45
+wait .70
+expect plane_glance > 138
+expect plane_cockpit == 1
+expect plane_afloat == 1
+capture upholstery.png
+set time_of_day 14
+gamepad axis rightx 0
+gamepad axis righty 0
+wait .72
+expect plane_glance > -1
+expect plane_glance < 1
+touch 52% 55% -20% -6% 40
+expect plane_glance < -25
+capture glance.png
+wait .73
+expect plane_glance > -1
+tap C
+expect plane_cockpit == 0
+expect plane_glance == 0
+quit

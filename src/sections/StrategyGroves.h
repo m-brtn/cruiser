@@ -90,16 +90,20 @@ struct Groves {
     struct Part {
         quench::render::MeshId mesh;
         quench::render::MaterialId material;
+        quench::render::MaterialId opaque{};
+        quench::render::MaterialId garden() const { return opaque ? opaque : material; }
     };
     struct Level { Part stem, crown; };
     struct Tree {
         std::string name;
         Level close, distant;
         float height = 0;
+        float casterArm = 0;
     };
     std::map<SpeciesGroup, std::vector<Tree>> families;
 
-    quench::Result<void> load(quench::render::Scene& scene, quench::render::SurfaceId plants, auto scan, auto inspect) {
+    quench::Result<void> load(quench::render::Scene& scene, quench::render::SurfaceId plants,
+                              quench::render::SurfaceId garden, auto scan, auto inspect) {
         using namespace quench;
         using namespace quench::render;
         auto file = fs::readAsset("vegetation/groves.qmodel");
@@ -108,6 +112,10 @@ struct Groves {
         if (!model) return Error{model.error()};
         families.clear();
         std::map<std::string, Tree> trees;
+        // Only stems share a solid silhouette across catalog levels. Some
+        // LOD 3 crowns are cutouts even when their LOD 1 leaves are opaque.
+        struct Bounds { glm::vec3 lo, hi; };
+        std::map<std::string, std::array<Bounds, 2>> stems;
         std::map<std::string, TextureId> maps;
         const auto texture = [&](const std::string& path) {
             if (path.empty()) return TextureId{};
@@ -123,9 +131,11 @@ struct Groves {
             tree.name = key;
             const bool close = mat.name.find("/lod1/") != std::string::npos;
             const bool leaf = mat.name.ends_with("/crown");
+            if (!leaf) stems[key][close ? 0 : 1] = {mesh.boundsMin, mesh.boundsMax};
             auto& level = close ? tree.close : tree.distant;
             auto& part = leaf ? level.crown : level.stem;
             if (close && leaf) tree.height = mesh.boundsMax.y;
+            tree.casterArm = std::max(tree.casterArm, glm::length(.5f * (mesh.boundsMin + mesh.boundsMax)));
             std::vector<Vertex> vertices;
             vertices.reserve(mesh.vertices.size());
             for (const auto& v : mesh.vertices)
@@ -136,18 +146,29 @@ struct Groves {
             auto id = scene.addMesh({vertices, indices, mat.name});
             if (!id) return Error{id.error()};
             part.mesh = *id;
-            part.material = scene.addMaterial({
+            MaterialDesc finish{
                 .surface = plants, .baseColor = mat.baseColor, .roughness = mat.roughness, .metallic = mat.metallic,
                 .alphaCutoff = mat.alphaMode == assets::AlphaMode::Mask ? mat.alphaCutoff : 0.f,
                 .doubleSided = mat.doubleSided,
                 .textures = {texture(mat.baseColorTexture), texture(mat.metallicRoughnessTexture), texture(mat.normalTexture)},
                 .params = {glm::vec4(leaf ? .5f : 0.f, 0, 0, 0), {}, {}, glm::vec4(close ? -1.f : 1.f, 0, 0, 0)},
-                .name = mat.name});
+                .name = mat.name};
+            part.material = scene.addMaterial(finish);
+            // Offshore groups fade in with the island. Only home trees
+            // with a fully opaque source can use the no-discard path.
+            if (garden && mat.alphaMode == assets::AlphaMode::Opaque) {
+                finish.surface = garden;
+                part.opaque = scene.addMaterial(finish);
+            }
         }
         using enum SpeciesGroup;
         for (const auto& [name, tree] : trees) {
             if (!tree.close.stem.mesh || !tree.close.crown.mesh || !tree.distant.stem.mesh || !tree.distant.crown.mesh ||
                 tree.height <= 0) return Error{"Missing Saltwind tree part in " + name};
+            const auto& [trunk, proxy] = stems.at(name);
+            if (glm::all(glm::greaterThanEqual(proxy.lo, trunk.lo)) &&
+                glm::all(glm::lessThanEqual(proxy.hi, trunk.hi)))
+                scene.setShadowMesh(tree.close.stem.mesh, tree.distant.stem.mesh, .028f);
             SpeciesGroup group;
             if (name.starts_with("fan-palm-"))
                 group = Fan;

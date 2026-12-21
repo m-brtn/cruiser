@@ -1,0 +1,40 @@
+# Thunder crosses the west beds at speed, then clears the last one.
+section water
+windows off
+set helm 1
+set dither 0
+set sky trades
+set time_of_day 15
+set wind 1.2
+set swell .05
+set cruise thunder
+set boat_x -72
+set boat_z -259
+set boat_yaw 85
+wait .72
+expect fleet_ready == 1
+expect cockpit_cut > 10.6
+tap V
+wait .16
+expect rider_view == 1
+capture roof.png
+down W
+down Left Shift
+until turbo > .95 5
+until boat_speed > 42 8
+expect turbo_view > .8
+until grass_visible >= 1 4
+expect grass_failures == 0
+capture boost.png
+until boat_x < -376 8
+expect grass_visible == 0
+expect boat_speed > 47
+up Left Shift
+wait .8
+expect turbo_view < .1
+capture coast.png
+tap C
+wait .25
+expect rider_view == 0
+up W
+quit

@@ -1,0 +1,63 @@
+section water
+windows off
+set cruise saltmarsh
+until saltmarsh == 1 30
+wait 0.3
+# High-end desktops start in Hybrid. Screen is the default without hardware ray queries or on mobile.
+expect indirect > 2
+expect screen_indirect == 1
+# The new menu option is independent of ray shadows, time of day and render scale.
+tap Escape
+wait 0.05
+tap Down
+wait 0.05
+tap Return
+wait 0.05
+tap Up
+wait 0.05
+tap Up
+wait 0.05
+tap Up
+wait 0.05
+tap Up
+wait 0.05
+mark clock
+mark camera_yaw
+mark render_scale
+# Wrap around from the highest available mode to Sky and explicitly select Screen.
+tap Right
+wait 0.21
+expect indirect == 0
+expect screen_indirect == 0
+tap Right
+wait 0.3
+expect indirect == 3
+expect screen_indirect == 1
+expect sun_shadows == 0
+expect d_clock == 0
+expect d_camera_yaw == 0
+expect d_render_scale == 0
+capture screen_menu.png
+tap Left
+wait 0.16
+expect indirect == 0
+expect screen_indirect == 0
+tap Escape
+wait 0.05
+tap Escape
+wait 0.2
+expect d_clock > 0
+# Direct Hybrid also works with screen-only hardware.
+set manual_graphics on
+set indirect_range 24
+set bounce_radius 2.2
+set indirect hybrid
+wait 0.4
+expect indirect > 2
+expect screen_indirect == 1
+capture indirect_bay.png
+set indirect sky
+wait 0.15
+expect screen_indirect == 0
+expect indirect == 0
+quit

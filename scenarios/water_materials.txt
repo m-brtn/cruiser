@@ -1,0 +1,68 @@
+# Shared Saltwind finishes on the free cruise hulls and independently animated members.
+section water
+windows off
+set helm 1
+set sky trades
+set dither 0
+set time_of_day 15
+set wind 1.8
+set swell 0.02
+until marine_ready == 1 10
+until cruiser_maps == 5 10
+until fleet_ready == 1 12
+camera -132 35 8.6
+wait .32
+capture teak.png
+camera 0 1 11.6
+wait .34
+capture transom.png
+camera -63 6 12
+wait .33
+capture enamel.png
+set cruise jet
+until craft_lod == 0 6
+camera 29 44 4.5
+wait .28
+capture jet-upholstery.png
+set cruise spark
+set rider_view 2
+down W
+until spark_kmh > 24 6
+expect spark_gear == 1
+capture controls.png
+up W
+set rider_view 0
+set cruise sloop
+camera -108 22 9.5
+wait .32
+capture sail.png
+set cruise tiki
+camera -47 43 9.7
+wait .31
+capture timber.png
+set cruise thunder
+camera 139 18 10.1
+wait .35
+capture fairing.png
+camera 105 13 175
+wait .32
+capture fleet.png
+tap B
+click @fleet_angler
+until fleet_transfer == 0 5
+camera 38 24 6.6
+wait .36
+capture angler.png
+tap B
+click @fleet_pilot
+until fleet_transfer == 0 5
+camera 25 21 7.25
+wait .34
+capture pilot.png
+set helm 1
+set time_of_day 22
+camera -135 21 13
+wait .48
+capture night.png
+expect marine_ready == 1
+quit

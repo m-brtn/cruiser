@@ -18,6 +18,7 @@ class FleetLights {
         Sector sector;
     };
     std::vector<Fixture> lamps;
+    quench::render::LightId dialWash{};
 
 public:
     void load(Scene& scene, quench::render::MeshId bulb, FleetBoat::Type type) {
@@ -35,6 +36,7 @@ public:
         };
         const bool thunder = type == FleetBoat::Thunder;
         bool jet = type == FleetBoat::Jet, cat = type == FleetBoat::Tiki;
+        if (jet) dialWash = scene.addLight({.intensity = 0.f});
         constexpr V warm(1, .755f, .5f), white(.93f, .97f, 1);
         for (float side : {-1.f, 1.f}) {
             const V pos = thunder ? V(1.206f * side, .923f, 3.32f)
@@ -109,6 +111,19 @@ public:
 
     void update(Scene& scene, const FleetBoat& boat, const glm::mat4& pose, V eye, bool on) const {
         const auto rotation = glm::mat3(pose);
+        // A shielded strip under the dash hood lights the real hands,
+        // legends and throttle. No exposed bulb in the driver's sightline.
+        if (dialWash)
+            scene.setLight(dialWash, {.type = quench::render::LightType::Spot,
+                                      .color = {1.f, .87f, .71f},
+                                      .intensity = on && boat.lod >= 0 && boat.lod < 2 ? .25f : 0.f,
+                                      .position = V(pose * glm::vec4(.583f, 1.194f, -.158f, 1)),
+                                      .direction = rotation * V(0, -.8f, -.6f),
+                                      .range = .62f,
+                                      .innerAngle = .73f,
+                                      .outerAngle = 1.16f,
+                                      .castsShadows = false,
+                                      .sourceRadius = .09f});
         auto localEye = glm::transpose(rotation) * (eye - V(pose[3]));
         // Measure the bearing from the keel so that both sidelights are
         // visible dead ahead, even at the ends of a wide crossbeam.
@@ -141,6 +156,8 @@ public:
     }
 
     void unload(Scene& scene) {
+        if (dialWash) scene.removeLight(dialWash);
+        dialWash = {};
         for (auto& lamp : lamps) {
             scene.removeInstance(lamp.emitter);
             scene.removeLight(lamp.light);

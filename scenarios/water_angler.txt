@@ -1,0 +1,59 @@
+# Start at the Angler's berth. Inspect both sides with one moving waterline.
+windows off
+until fleet_ready == 1 12
+wait .56
+expect fleet_route == 14
+expect outboard_ready == 1
+expect rotor_lod == 0
+capture launch.png
+tap V
+wait .72
+capture pilot.png
+tap C
+down W
+wait 1.24
+# Immersed wash remains simulated when the bubbles are hidden above water.
+expect prop_centre == 0
+expect wash_centre > .1
+camera 7 -22 8.4
+wait .14
+expect wash_centre > .1
+expect prop_centre > 5
+capture immersion.png
+camera -12 12 11
+wait .10
+expect prop_centre == 0
+down D
+wait .73
+expect drive_angle > 16
+capture turn.png
+up D
+up W
+set cruise pilot
+wait .35
+expect fleet_route == 13
+expect wash_centre == 0
+capture wheelhouse.png
+set cruise angler
+wait .28
+expect fleet_route == 14
+expect rotor_lod == 0
+expect outboard_ready == 1
+set follow 0
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+wait .4
+camera 94 4 9.18 -60 1.33 -519.6
+wait .33
+capture port.png
+camera 0 89 14.8 -60 1.11 -519.61
+wait .38
+capture top.png
+camera -29 -9 3.27 -60 -.56 -515.83
+wait .37
+capture step.png
+camera -2 29 5.2 -60 .995 -518.36
+wait .35
+capture aft.png
+quit

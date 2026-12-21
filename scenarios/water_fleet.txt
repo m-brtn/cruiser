@@ -10,6 +10,7 @@ set time_of_day 15
 until fleet_ready == 1 15
 expect fleet_route == 0
 expect cruiser == 1
+expect cockpit_cut > 11.9
 
 # Cancel with a different berth focused. The menu holds the clock.
 tap B
@@ -38,30 +39,42 @@ until fleet_transfer == 0 5
 expect fleet_route == 5
 expect model == 0
 expect d_camera_distance < 0
+# Under the raised bow the water must still cover the bottom.
+expect cockpit_cut > 5.0
+expect cockpit_cut < 5.1
+camera 42 17 7
+wait .32
+capture bow-waterline.png
 tap B
 click @fleet_yacht
 until fleet_transfer == 0 5
 expect fleet_route == 6
 expect model == 2
+expect cockpit_cut == 0
 tap B
 click @fleet_jet
 until fleet_transfer == 0 5
 expect fleet_route == 9
+expect cockpit_cut > 4
+expect cockpit_cut < 4.1
 expect canvas == 0
 tap B
 click @fleet_sloop
 until fleet_transfer == 0 5
 expect fleet_route == 10
+expect cockpit_cut > 5.6
 expect canvas == 1
 tap B
 click @fleet_tiki
 until fleet_transfer == 0 5
 expect fleet_route == 11
+expect cockpit_cut == 0
 expect canvas == 1
 tap B
 click @fleet_spark
 until fleet_transfer == 0 5
 expect fleet_route == 12
+expect cockpit_cut == 0
 tap V
 expect rider_view == 1
 
@@ -70,6 +83,7 @@ tap B
 click @fleet_pilot
 until fleet_transfer == 0 5
 expect fleet_route == 13
+expect cockpit_cut > 7.6
 expect rider_view == 0
 mark boat_x
 mark boat_yaw
@@ -88,6 +102,8 @@ tap B
 click @fleet_angler
 until fleet_transfer == 0 5
 expect fleet_route == 14
+expect cockpit_cut > 7.1
+expect cockpit_cut < 7.2
 down W
 wait 2.45
 expect boat_speed > 1

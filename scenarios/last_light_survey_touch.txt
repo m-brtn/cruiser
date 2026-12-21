@@ -1,0 +1,42 @@
+# The operator can centre the finder and change magnification by touch.
+section water
+windows off
+set cruise rescue
+set dither 0
+wait .46
+touch @rescue_previous
+wait .19
+expect rescue_call == 4
+touch @rescue_go
+wait 1.28
+expect plane_altitude > 105
+expect rescue_observer == 1
+capture cay.png
+wait 2.26
+expect rescue_pulses == 0
+expect rescue_observer == 1
+capture signal.png
+touch @rescue_zoom
+wait .51
+expect rescue_zoom > .99
+capture tele.png
+touch @rescue_zoom
+wait .48
+expect rescue_zoom < .01
+touch @rescue_light
+wait .16
+expect rescue_offset < 9
+capture find.png
+wait 2.36
+expect rescue_phase == 2
+expect rescue_pulses == 2
+capture transfer.png
+wait 4.84
+expect rescue_observer == 0
+expect fleet_transfer == 0
+expect rescue_health == 100
+expect plane_altitude > 105
+touch @rescue_ahead 0 0 100
+expect boat_speed > 1
+capture cruiser.png
+quit

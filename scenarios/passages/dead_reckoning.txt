@@ -1,0 +1,77 @@
+# The launch has no radio. Follow its horn west, focus the lamp and pass to port.
+section water
+windows off
+set cruise rescue
+set dither 0
+wait .42
+tap Left
+wait .12
+tap Left
+wait .3
+expect rescue_call == 3
+capture briefing.png
+tap W
+down W
+wait 4
+wait 4
+wait 4
+expect rescue_horns > 0
+expect rescue_lamp == 1
+expect rescue_phase == 1
+capture pass.png
+tap Q
+wait 2
+wait 2
+expect rescue_focus == 1
+expect rescue_visual == 1
+expect rescue_phase == 2
+expect rescue_range > 105
+capture fix.png
+until rescue_range < 29 15
+wait .01
+capture stop.png
+up W
+down S
+wait 1
+wait 1
+wait 1
+wait 1
+up S
+wait 2
+wait 2
+expect rescue_phase == 4
+capture transfer.png
+down W
+down A
+wait 2.1
+up W
+wait 4
+down W
+wait .87
+up W
+wait 4
+capture around.png
+until boat_yaw > -98.45 8
+wait .01
+up A
+wait 1
+down W
+wait 4
+wait 4
+wait 4
+wait 4
+capture pier.png
+until rescue_range < 30 16
+wait .01
+capture home.png
+up W
+down S
+wait 4
+up S
+wait 4
+expect rescue_phase == 5
+expect rescue_health > 97
+expect rescue_score > 800
+expect rescue_range < 16
+capture ashore.png
+quit

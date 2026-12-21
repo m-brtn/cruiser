@@ -19,9 +19,27 @@ struct TreeShape {
         V centre, half;
     };
     std::vector<Part> parts;
+    std::vector<V> casterCentres;
+    // Quench encloses each part in its own sphere, centred on its vertex
+    // bounds. Measure that centre from the root at every supplied level.
+    float casterArm(const glm::mat3& m) const {
+        float squared = 0;
+        for (auto centre : casterCentres) {
+            const auto v = m * centre;
+            squared = std::max(squared, glm::dot(v, v));
+        }
+        return std::sqrt(squared);
+    }
     // Keep short runs of adjacent triangles together instead of reserving
     // the whole space below a leaning crown. Include the coarser mesh too.
     void include(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices) {
+        if (vertices.empty()) return;
+        V low(vertices.front().position), high(low);
+        for (const auto& v : vertices) {
+            low = glm::min(low, v.position);
+            high = glm::max(high, v.position);
+        }
+        casterCentres.push_back(.5f * (low + high));
         constexpr std::size_t step = 48;
         for (std::size_t i = 0; i < indices.size(); i += step) {
             V lo(1e4f), hi(-1e4f);

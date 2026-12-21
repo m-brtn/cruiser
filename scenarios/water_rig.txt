@@ -1,0 +1,74 @@
+# Low sun through the cuts, eased sheets and both tacks.
+section water
+windows off
+set helm 1
+set dither 0
+set quality high
+set cruise sloop
+set swell .05
+set wind 7
+set wind_from 270
+set sun_elevation 24
+set sun_azimuth 14
+until cloth_ready == 1 5
+until craft_lod == 0 5
+set rider_view 1
+gamepad attach
+wait .1
+gamepad axis righty -.9
+gamepad axis rightx .27
+wait .83
+expect rider_glance > 20
+expect main_limit > 55
+expect main_limit < 56.1
+expect jib_limit > 62
+expect main_sheet > -56.1
+expect main_sheet < -30
+capture backlit.png
+set sun_azimuth 210
+wait .40
+capture daylight.png
+down Q
+wait .6
+up Q
+expect main_limit < 36
+expect main_sheet > -36
+capture trim.png
+gamepad detach
+set cruise tiki
+set wind 7
+set wind_from 90
+set sun_elevation 30
+set sun_azimuth 14
+until cloth_ready == 1 5
+until craft_lod == 0 5
+set rider_view 2
+gamepad attach
+wait .1
+gamepad axis righty -1
+gamepad axis rightx -.19
+wait 1.15
+expect main_limit > 31
+expect main_limit < 32.1
+expect jib_limit > 54
+expect jib_limit < 55.1
+expect main_sheet > 30
+expect main_sheet < 32.1
+expect jib_sheet < 55.1
+capture crosscut.png
+set wind_from 270
+wait 1.63
+expect main_sheet < -30
+expect main_sheet > -32.1
+expect jib_sheet > -55.1
+capture tack.png
+set time_of_day 23
+wait .44
+capture dark.png
+gamepad detach
+tap G
+wait .3
+expect canvas == 0
+expect sail_force == 0
+capture lowered.png
+quit

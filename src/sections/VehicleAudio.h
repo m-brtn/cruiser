@@ -13,6 +13,8 @@ namespace demo {
 
 struct VehicleAudio {
     static constexpr float waterGain = .8f;
+    static float yachtRpm(float load) { return glm::mix(620.f, 1950.f, load); }
+    static float twinRpm(float crank, float side) { return crank * (1.f + side * .0035f); }
     static constexpr quench::audio::EngineProfile cay172{
         .type = quench::audio::EngineProfile::Type::Aircraft,
         .cylinders = 4,

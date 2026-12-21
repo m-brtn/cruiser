@@ -1,0 +1,71 @@
+# The same dial print and live readout serve the centre console and both pilot stations.
+section water
+windows off
+set helm 1
+set dither 0
+set sky trades
+set time_of_day 14
+set wind 1.4
+set swell 0.02
+until console_ready == 1 10
+until fleet_ready == 1 12
+expect console_live == 0
+tap B
+click @fleet_angler
+until fleet_transfer == 0 5
+tap V
+wait .24
+expect rider_view == 1
+expect console_live == 1
+expect console_depth > 0
+expect console_hdg >= 0
+expect console_hdg < 360
+capture angler.png
+tap V
+wait .21
+expect rider_view == 2
+capture angler-glass.png
+down W
+until console_knots > 10 5
+capture angler-moving.png
+down D
+wait .5
+expect console_hdg > 18
+capture angler-turn.png
+up D
+up W
+set time_of_day 22
+wait .26
+capture angler-night.png
+tap V
+wait .2
+expect rider_view == 0
+tap B
+click @fleet_pilot
+until fleet_transfer == 0 5
+set time_of_day 10
+tap V
+wait .27
+expect rider_view == 1
+expect console_live == 1
+expect console_depth > 0
+capture bridge.png
+tap V
+wait .25
+expect rider_view == 2
+capture wheelhouse.png
+down W
+until console_knots > 6 6
+up W
+set time_of_day 22
+wait .24
+capture instruments.png
+tap V
+wait .15
+expect rider_view == 0
+tap B
+click @fleet_cruiser
+until fleet_transfer == 0 5
+wait .27
+expect console_live == 0
+quit

@@ -20,7 +20,9 @@ tap Down
 wait 0.05
 tap Return
 wait 0.05
-# Up from Preset goes to Shadow range, Distant scenery, Ray shadows, Reflections.
+# Up from Preset goes to Shadow range, Distant scenery, Ray shadows, Indirect light, Reflections.
+tap Up
+wait 0.05
 tap Up
 wait 0.05
 tap Up

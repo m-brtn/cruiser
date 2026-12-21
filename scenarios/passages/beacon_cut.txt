@@ -1,0 +1,52 @@
+# Real-time control replay for the first Last Light rescue. No position or speed overrides.
+section water
+windows off
+set cruise rescue
+set dither 0
+wait .42
+capture watch.png
+tap W
+down W
+wait 24
+expect rescue_phase == 2
+capture channel.png
+until rescue_range < 29 22
+wait .01
+capture stop.png
+up W
+down S
+wait 4
+up S
+wait 4
+expect rescue_phase == 4
+capture transfer.png
+down W
+down A
+wait 2.1
+up W
+wait 4
+down W
+wait .87
+up W
+wait 4
+capture around.png
+until boat_yaw > 173.7 8
+wait .01
+up A
+wait 1
+down W
+wait 24
+capture pier.png
+until rescue_range < 34 17
+wait .01
+capture home.png
+up W
+down S
+wait 4
+up S
+wait 4
+expect rescue_phase == 5
+expect rescue_health > 90
+expect rescue_score > 700
+capture ashore.png
+quit

@@ -1,0 +1,72 @@
+#pragma once
+
+#include <quench/physics/BoatDynamics.h>
+#include <quench/render/Scene.h>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <span>
+
+namespace demo {
+
+// Follow the wet load of each shaft. The surface solver accepts two sources
+// on a hull stamp, while the submerged stream can resolve each lower unit.
+struct DriveWash {
+    using Drive = quench::BoatDynamics::Drive;
+    struct Stream {
+        glm::vec3 hub{}, axis{};
+        float strength = 0.f;
+    };
+    std::array<Stream, 3> streams{}; // port, starboard, centre
+    quench::render::WakePropellers surface{};
+
+    static Stream sample(const glm::mat4& body, const Drive& d, float helm, float gain) {
+        const float angle = helm * d.helm;
+        glm::vec3 axis(std::sin(angle), 0.f, std::cos(angle));
+        if (d.type == quench::BoatDynamics::Propulsion::Waterjet) {
+            // BoatDynamics subtracts the inlet momentum in load. A negative
+            // net thrust by itself does not mean the bucket is down.
+            axis.x *= 1.f - .35f * d.bucket;
+            axis.z *= 1.f - 1.52f * d.bucket;
+        } else if (d.rpm < 0.f) axis = -axis;
+        const float speed = glm::length(axis);
+        if (speed > .0001f) axis /= speed;
+        else axis = {0, 0, 1};
+        return {glm::vec3(body * glm::vec4(d.outlet, 1.f)), glm::mat3(body) * axis,
+                std::min(1.f, std::abs(d.load) * gain) * glm::smoothstep(.0f, .12f, speed)};
+    }
+
+    static DriveWash measure(const glm::mat4& body, std::span<const Drive> drives, float helm,
+                             float gain, float radius) {
+        DriveWash result;
+        if (drives.empty()) return result;
+        auto& s = result.streams;
+        s[0] = sample(body, drives.front(), helm, gain);
+        if (drives.size() > 1) s[1] = sample(body, drives.back(), helm, gain);
+        if (drives.size() == 3) s[2] = sample(body, drives[1], helm, gain);
+        // Share the centre jet by momentum, preserving both the lateral
+        // centre of effort and the mean strength of an evenly loaded bank.
+        const auto side = [&](int i) {
+            Stream a = s[i];
+            if (drives.size() == 3) {
+                const float sum = a.strength + .5f * s[2].strength;
+                if (sum > 0) a.hub = glm::mix(a.hub, s[2].hub, .5f * s[2].strength / sum);
+                a.strength = sum / 1.5f;
+            }
+            return a;
+        };
+        const auto port = side(0), starboard = side(1);
+        const auto xz = [](glm::vec3 v) { return glm::vec2(v.x, v.z); };
+        glm::vec2 axis{};
+        for (const auto& jet : s) axis += xz(jet.axis) * jet.strength;
+        const float length = glm::length(axis);
+        if (length > .0001f) axis /= length;
+        else axis = xz(port.axis);
+        result.surface = {.port = xz(port.hub), .starboard = xz(starboard.hub), .direction = axis,
+                          .thrust = {port.strength, starboard.strength}, .radius = radius,
+                          .rotorY = {port.hub.y, starboard.hub.y}, .run = .46f};
+        return result;
+    }
+};
+} // namespace demo

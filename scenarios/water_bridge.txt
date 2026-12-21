@@ -1,0 +1,115 @@
+section water
+windows off
+set helm 1
+set dither 0
+set quality high
+set time_of_day 14
+set wind 5
+set swell .05
+set cruise yacht
+wait .65
+expect fleet_ready == 1
+expect bridge_charts == 0
+expect bridge_trim == 0
+set rider_view 1
+wait .6
+expect rider_view == 1
+expect bridge_live == 1
+expect bridge_spill == 0
+expect bridge_trim == 1
+expect bridge_charts == 1
+expect bridge_depth > 1
+expect bridge_rpm > 600
+expect bridge_rpm < 700
+capture bridge.png
+tap V
+wait .34
+expect rider_view == 2
+capture near.png
+gamepad attach
+wait .12
+gamepad axis rightx -.7
+wait .63
+expect rider_glance < -52
+capture wind.png
+down D
+down W
+gamepad axis rightx .7
+wait .75
+expect rider_glance > 52
+expect bridge_helm > 90
+capture rudder.png
+gamepad axis rightx -.65
+wait .68
+expect bridge_rpm > 1800
+expect bridge_knots > 2
+capture engines.png
+up D
+gamepad axis rightx 0
+wait .82
+expect rider_glance > -1
+expect rider_glance < 1
+capture power.png
+gamepad detach
+up W
+set time_of_day 18.18
+wait .26
+expect bridge_spill > 0.3
+expect bridge_spill < 0.7
+capture dusk.png
+set time_of_day 23
+wait .4
+expect bridge_spill == 1
+capture lights.png
+gamepad attach
+wait .12
+gamepad axis rightx -.98
+wait .65
+expect rider_glance < -90
+capture port-seat.png
+gamepad detach
+tap V
+wait .2
+expect rider_view == 0
+expect bridge_live == 0
+expect bridge_spill == 0
+expect bridge_trim == 1
+set time_of_day 14
+set cruise sloop
+set wind 7
+set wind_from 270
+wait .55
+set rider_view 1
+wait .53
+expect rider_view == 1
+capture sloop.png
+touch 50% 50% 25% -5% 40
+expect rider_glance > 13
+capture sloop-look.png
+wait .58
+expect rider_glance < 1
+tap V
+wait .3
+expect rider_view == 2
+capture sloop-port.png
+tap G
+wait .25
+expect canvas == 0
+capture sloop-down.png
+set cruise tiki
+set wind 7
+set wind_from 90
+wait .65
+set rider_view 1
+wait .45
+expect rider_view == 1
+capture tiki.png
+tap V
+wait .3
+expect rider_view == 2
+capture tiki-port.png
+tap G
+wait .25
+expect canvas == 0
+capture tiki-down.png
+quit

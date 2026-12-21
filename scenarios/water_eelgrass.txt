@@ -1,0 +1,51 @@
+# A hard cut needs the original leaves in the very first view. Release all
+# beds offshore and leave no uploads orphaned across successive cuts.
+section water
+windows off
+set sky trades
+set look reef
+set sun_elevation 34
+set sun_azimuth 105
+set wind 1.35
+set swell 0
+set far_blur 0
+set dither 0
+wait 1.25
+expect rock_maps == 3
+camera -18 7 2.52 104.53 -1.45 -191.57
+wait .02
+expect grass_visible >= 3
+until grass_pending == 0 3
+expect grass_resident >= 3
+expect grass_mb > 40
+expect grass_mb < 130
+wait .34
+capture limestone.png
+camera 0 30 180 81 0 -350
+wait .02
+expect grass_visible == 0
+expect grass_resident == 0
+expect grass_pending == 0
+expect grass_mb == 0
+capture offshore.png
+camera 12 62 12 -230 -1.5 -248
+wait .02
+expect grass_visible >= 1
+wait .32
+capture west.png
+camera 24 10 5 36 -1.2 -169
+wait .02
+expect grass_visible > 0
+camera 0 30 180 81 0 -350
+wait .02
+expect grass_resident == 0
+camera -18 7 2.52 104.53 -1.45 -191.57
+wait .02
+expect grass_visible >= 3
+until grass_pending == 0 3
+expect grass_mb > 40
+expect grass_mb < 130
+expect grass_failures == 0
+wait .34
+capture return.png
+quit

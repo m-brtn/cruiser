@@ -1,0 +1,81 @@
+# The observer watches from the real Cay orbit. A tap on the visible lamp
+# goes through the same screen ray and deck plane as a click by the player.
+section water
+windows off
+set cruise rescue
+set dither 0
+wait .56
+tap Left
+wait .3
+expect rescue_call == 4
+capture dispatch.png
+tap Return
+wait 1.25
+expect rescue_observer == 1
+expect plane_altitude > 105
+expect plane_altitude < 110
+expect plane_speed > 35
+expect rescue_elapsed > 1
+expect rescue_signal == 0
+expect signal_ready == 0
+capture patrol.png
+wait 2.26
+expect rescue_pulses == 0
+expect rescue_phase == 1
+capture flash.png
+tap Q
+down D
+down W
+wait .66
+up D
+up W
+expect rescue_zoom > .99
+expect boat_speed < 1
+expect rescue_phase == 1
+capture telephoto.png
+tap Q
+wait .59
+expect rescue_zoom < .01
+click @rescue_light
+wait .11
+expect rescue_offset < 9
+capture lock.png
+until rescue_phase == 2 3
+wait .25
+expect rescue_pulses == 2
+expect rescue_observer == 1
+capture sent.png
+wait 1.32
+expect signal_glow == 1
+expect rescue_observer == 0
+expect fleet_transfer == 1
+capture relay.png
+until fleet_transfer == 0 5
+wait .28
+expect plane_altitude > 105
+expect rescue_phase == 2
+expect rescue_pulses == 2
+capture aboard.png
+down W
+wait 5.2
+up W
+expect boat_speed > 8
+expect rescue_health == 100
+expect rescue_error > -3
+expect rescue_error < 3
+capture departing.png
+tap R
+wait .35
+expect rescue_phase == 0
+expect rescue_pulses == 0
+expect rescue_zoom == 0
+tap Return
+wait 2.8
+tap F
+wait .35
+expect rescue == 0
+expect fleet_transfer == 0
+expect plane_altitude < 1
+expect helm == 1
+capture home.png
+quit

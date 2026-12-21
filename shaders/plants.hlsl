@@ -10,6 +10,7 @@
 #define QUENCH_SURFACE_BACKLIGHT quenchMaterial.params[0].x
 #include "quench/Surface.hlsli"
 #include "quench/Wind.hlsli"
+#include "TreeSway.hlsli"
 
 void plantSway(inout QuenchVertexIn v, InstanceData instance) {
     // Potted plants use custom.rgb for corolla colour.
@@ -28,28 +29,11 @@ void plantSway(inout QuenchVertexIn v, InstanceData instance) {
     // A blending cay uses the stem speed slot for screen coverage.
     if ((palm || grove) && instance.custom.y < 0.0) return;
     [branch] if ((palm || grove) && instance.custom.y == 0.0 && instance.custom.z == 0.0) return;
-    // Keep the expensive eddies near the viewer. Use the same distance at
-    // the foot of the stem for the crown, branches and all their shadows.
-    const float3 base = mul(instance.model, float4(root,1)).xyz;
-    const float height = instance.custom.x;
-    const float3 eye = base - quenchFrame.cameraPos.xyz;
-    const float farWind = (grove || instance.custom.w < -0.5) ? smoothstep(6400.0,19600.0,dot(eye,eye)) : 0.0;
     if (!grove && !palm && instance.custom.w > -2.0) {
-        quenchWindSwayAbout(v.position, v.normal, instance, root, height, instance.custom.y, instance.custom.z);
+        quenchWindSwayAbout(v.position, v.normal, instance, root, instance.custom.x, instance.custom.y, instance.custom.z);
         return;
     }
-    const float2 mean = quenchFrame.windAir.zw;
-    const float speed = quenchFrame.windSpeed.x * quenchWindProfile(base.y+height,quenchFrame.windSpeed.y);
-    const float phaseBase = dot(base.xz,float2(0.37,0.28));
-    const float gust = sin(dot(base.xz - 0.6*quenchFrame.windAir.xy,mean)*0.079);
-    const float wood = (palm || grove) ? instance.custom.y : quenchTreeBend(speed,instance.custom.y,gust);
-    float3 offset = mul((float3x3)instance.model,v.position);
-    float3 n = mul((float3x3)instance.normalMatrix,v.normal);
-    quenchTreeStem(offset,n,mean,height,wood);
-    const float load = instance.custom.z;
-    quenchTreeBranches(offset,mean,height,load,phaseBase,1.0-farWind);
-    v.position = mul(offset,(float3x3)instance.normalMatrix);
-    v.normal = mul(n,(float3x3)instance.model);
+    treeSway(v, instance, palm || grove);
 }
 
 // A cutout stores the coordinates on each individual blade in RG.
@@ -61,9 +45,7 @@ QuenchSurface foliage(QuenchSurfaceInput i) {
     const float cayLevel = quenchMaterial.params[3].x;
     if (abs(cayLevel) > 0.5) {
         cayCoverage(i, i.custom.w == -0.125);
-        const float fine = i.color.a - 1.0;
-        if (fine > 0.0 && fine < 1.0 && (ign(floor(i.pixel)) < fine) != (cayLevel < 0.0)) discard;
-        i.color.a = 1.0;
+        treeCoverage(i, cayLevel);
     }
 #endif
     const bool trunk = quenchMaterial.params[0].z > 1.5;

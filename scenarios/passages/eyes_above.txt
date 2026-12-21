@@ -1,0 +1,86 @@
+# Train the finder on the double flash. Throttle away from the pier after
+# the handoff and approach along the starboard side with room to turn.
+section water
+windows off
+set cruise rescue
+set dither 0
+wait .42
+tap Left
+wait .35
+tap Return
+wait 3.48
+expect rescue_observer == 1
+expect plane_altitude > 105
+expect rescue_phase == 1
+capture glint.png
+click @rescue_light
+wait 2.45
+expect rescue_pulses == 2
+expect rescue_phase == 2
+capture watch.png
+wait 4.65
+expect rescue_observer == 0
+expect fleet_transfer == 0
+capture release.png
+down W
+wait 3
+wait 3
+wait 6
+wait 6
+wait 6
+expect rescue_health == 100
+capture shallow.png
+until rescue_range < 29 16
+wait .01
+expect rescue_range < 29
+capture stop.png
+up W
+down S
+wait 1
+wait 1
+wait 1
+wait 1
+up S
+wait 2
+wait 2
+expect rescue_phase == 4
+expect rescue_health == 100
+capture transfer.png
+down W
+down D
+wait 2.1
+up W
+wait 4
+down W
+wait .87
+up W
+wait 5
+capture around.png
+until rescue_error < 1.45 5
+wait .01
+up D
+wait 1
+down W
+wait 4
+wait 4
+wait 4
+wait 4
+wait 4
+wait 4
+expect rescue_phase == 4
+capture pier.png
+until rescue_range < 30 23
+wait .01
+expect rescue_range < 30
+capture home.png
+up W
+down S
+wait 4
+up S
+wait 4
+expect rescue_phase == 5
+expect rescue_health == 100
+expect rescue_score > 800
+expect plane_altitude > 105
+capture ashore.png
+quit

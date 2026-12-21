@@ -19,8 +19,96 @@ The pinna colour texture comes from [Coconut leaf.JPG](https://commons.wikimedia
 
 ## Sport Cruiser
 
-Original procedural maps generated in Saltmarsh by `Detail/Boats/import.py`. The enamel, teak and vinyl albedo maps use sRGB. The 128 × 1024 enamel map follows the normalized hull height, with solid margins for end caps and coachwork. The stainless steel and vinyl maps store linear roughness in green and metalness in blue. The five PNGs match the embedded Sport Cruiser GLB images. Quench cooks mipmaps for both game modes.
+The [Saltwind enamel atlas](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/enamel.py)
+renders the original Sport Cruiser vector script and height bands at 4096 × 2048.
+Its left quarter carries the strakes and solid coachwork margins. The remaining
+area matches the curved transom hatch. It replaces the compact sRGB print without
+changing the UV layout. The smaller teak, vinyl and steel sheets come from
+`Detail/Boats/import.py`. Albedo is sRGB. Steel and vinyl store linear roughness
+in green and metalness in blue. Quench cooks mipmaps for both game modes.
 
 ## Stern markings
 
 `registrations.png` is the Saltwind `registrations` atlas from `Detail/Surfaces/Registrations.png`, baked with `Library/registrations.py`. Original Saltwind artwork under the marine packs’ terms, typeset with local Arial Bold. No font files are distributed. The linear red channel masks hull paint, with white green and blue channels to preserve the standard material’s roughness and metalness.
+
+## Shared marine finishes
+
+[Saltwind marine finishes](https://github.com/m-brtn/saltmarsh/tree/main/Detail/Surfaces/Marine)
+are original, tileable materials under the boat packs' terms. The 4096 × 4096 sRGB maps
+cover quarter-sawn timber, caulked decking, embossed upholstery and polished gelcoat.
+The gelcoat alpha channel carries linear upholstery luminance for the combined boat shader.
+The two 2048 × 2048 normal maps are linear. Tiki 26 uses Saltwind's original 1536 × 3072
+`Cedar A.png` at source resolution. The profile supersedes the compact teak and vinyl
+colours on Sport Cruiser. The metal, roughness, enamel, stern markings and liveries remain
+separate. See [the bindings](marine/bindings.txt).
+
+[Mistral paint](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/mistral.py)
+shares the Sloop 22 artwork's terms. The 4096 × 2048 sRGB print combines
+the Saltwind name, number, auxiliary engine colours, compass and apparent
+wind dial. The lower right contains masks for the wind vane, lubber mark
+and LCD figures. Saltwind uses local Georgia Italic, Arial Bold and Arial
+Narrow Bold to typeset the chart. No fonts are included.
+
+The four [Saltwind sail cuts](https://github.com/m-brtn/saltmarsh/blob/main/Library/marine_sails.py)
+come from the Sloop 22 and Tiki 26 lofts and Saltwind's two-metre polyester swatch.
+Their 2048 × 4096 sRGB sheets hold the original marks, seams, reef rows and corner
+patches. The 1024 × 2048 linear sheets encode tangent-space normals in RGB and
+relative light transmission through the plies in alpha. The mesh remains opaque
+and double-sided. The same Saltwind terms apply to all eight maps.
+
+The 4096 × 1024 sRGB `marine_console.png` is the [Saltwind dual helm](https://github.com/m-brtn/saltmarsh/blob/main/Library/helm_faces.py).
+It contains Pilot and Angler displays, the radio faceplate, lockstitch and blind stamp
+for the wheelhouse covers, shared Jet 190 dial scales, numeral masks and the original
+registration art at native resolution. It ships
+under the same terms as the boat packs, without font files. See the [UV layout](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/profile.json).
+
+[Saltwind analogue scales](https://github.com/m-brtn/saltmarsh/blob/main/Library/helm_scales.py)
+cover the original paired gauges, three Bowrider gauges and 14 rocker
+legends in one 4096 × 512 sRGB sheet. Jet 190 reuses its fuel gauge and
+six legends. The gauges on Bowrider use the same print for colour and
+backlighting. The artwork and distribution terms follow the other Saltwind
+marine finishes.
+
+The [Bluefin trim sheet](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/bluefin.py)
+covers the Jet 190 seat panels, visor and ribbed console caps. It pairs
+`marine_bluefin_a.png` (4096 × 2048 sRGB) with `marine_bluefin_n.png`
+(2048 × 1024 linear RGB). The portable version uses the same cuts. The
+patterns and height fields are original Saltwind work under the same terms.
+
+Sport Cruiser and Motor Yacht 40 share [Saltwind's bridge sheet](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Library/bridge_faces.py)
+in `marine_bridge.png` (4096 × 4096, sRGB). The upper half carries
+ten instrument faces and two masks. The lower half carries the [control
+surfaces](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Surfaces/Marine/console_art.py).
+The [mounting profile](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Surfaces/Marine/profile.json)
+records tile indices and hinge axes for both assemblies. Display lettering
+is baked into the sheet. The same marine pack terms apply.
+
+`marine_outboard.png` is the [Saltwind outboard wrap](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/outboard.py)
+(4096 × 2048, sRGB). The upper half is the Offshore enamel, foil and service
+markings used by all three Angler drives. The lower half is the Bowrider's
+Sport finish. The names and vector artwork are original to the pack.
+The same marine pack terms apply.
+
+`marine_wheelhouse.png` is [Saltwind's original upholstery sheet](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Surfaces/Marine/wheelhouse.py)
+(4096 × 2048, sRGB). The [seat layout](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Boats/watch_seats.py)
+maps two faces, rolled seams, pedestals and the console return onto the
+Motor Yacht seats. The same marine pack terms apply.
+
+[Locker lids and sheets](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/locker.py)
+and [companionway finishes](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/joinery.py)
+use original Saltwind artwork under the Sloop 22 terms. Each 4096 × 2048
+sRGB sheet has a 2048 × 1024 linear tangent normal. The fitted timber,
+moulded grip, braid and clean fields share UVs with the portable previews.
+
+[Angler's two cove stripes](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Surfaces/Marine/angler_cove.py)
+share the 4096 × 2048 sRGB sheet `marine_angler.png`. The two sides have
+independent elevations. The [swim step](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Surfaces/Marine/step_teak.py)
+uses one 4096 × 1024 sRGB sheet for the margin boards, field and ladder hatch.
+Both are original Saltwind designs under the respective boat terms.
+
+Each of the two stations has a pair of 512 × 256 boat-local
+[reflections](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Surfaces/Marine/helm_reflections.py)
+and one 512 × 1040 [visibility and light transfer field](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Surfaces/Marine/helm_transfer.py).
+These six images are derived from Saltwind's own Blender cabins and use the
+same terms. The environment is traced separately at each helm. Keep the
+transfer field in linear space.

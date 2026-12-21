@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cruiser · Fleet benchmark</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--water:#70dfce;--dim:#a1b7c8;--edge:#293945;--base:#0a131c;--text:#eff4f8;--amber:#ffc280}
+body{margin:0 auto;max-width:1710px;padding:24px clamp(14px,3vw,60px);font:15px/1.5 system-ui,sans-serif;background:var(--base);color:var(--text);font-variant-numeric:tabular-nums}
+a{color:var(--water);text-underline-offset:4px}button{background:none;font:inherit;color:inherit;cursor:pointer;border:none}
+header,nav,.row,.keys,footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{border-bottom:1px solid var(--edge);padding-bottom:18px}
+header b,small,.tag{font-size:12px;font-weight:650;letter-spacing:1.6px;text-transform:uppercase}
+header b{font-size:15px;letter-spacing:3px;display:flex;align-items:center;gap:11px}
+small,.notes,header span,.keys,footer{color:var(--dim);font-size:13px}
+main{display:grid;grid-template-columns: minmax(0,1fr) 310px;gap:clamp(20px,2.4vw,48px);margin-top:22px}
+aside{padding-left:22px;border-left:1px solid var(--edge)}
+h1{font-size:clamp(23px,2vw,32px);font-weight:550;margin:0;letter-spacing:-.6px}
+nav{margin:0 0 15px;min-height:44px}
+nav div{border:1px solid var(--edge);border-radius:8px;display:flex;overflow:hidden}
+nav button{font-size:14px;padding:7px 12px}
+button[aria-pressed=true]{background:var(--water);color:var(--base)}
+#stage{position:relative;overflow:hidden;isolation:isolate;border-radius:4px;background:#000;aspect-ratio:16/9}
+img,.split,.grip,#wipe{position:absolute;width:100%;height:100%;top:0;left:0;object-fit:contain;pointer-events:none}
+#stage:not(.diff) .split{clip-path:inset(0 0 0 var(--pos,50%))}
+#stage.diff .split{mix-blend-mode:difference}
+#stage.diff #photos{filter:brightness(6);height:100%}
+.grip{width:2px;box-shadow:0 0 4px #0006;left:var(--pos,50%);background:#fff;transform:translateX(-1px)}
+.grip::after{content:"‹  ›";position:absolute;left:1px;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;white-space:pre;width:39px;height:39px;background:#fff;color:#081822;border-radius:50%;font:600 19px/1 system-ui;box-shadow:0 2px 6px #0004}
+#wipe{opacity:0;cursor:ew-resize;pointer-events:all;margin:0}
+#stage:focus-within{outline:2px solid var(--water);outline-offset:3px}
+.diff :is(.grip,#wipe,.tag){display:none}
+.tag{position:absolute;left:14px;top:14px;border:1px solid #fff3;background:#071824cb;color:white;padding:5px 10px;border-radius:4px;pointer-events:none}
+.tag.right{left:auto;right:14px}
+.keys{margin:12px 0 22px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+td,th{padding:9px 5px;text-align:right;border-bottom:1px solid var(--edge)}
+th{font-size:12px;font-weight:500;color:var(--dim)}
+:is(td,th):first-child{text-align:left;padding-left:1px}
+.better{color:var(--water)}.slower{color:var(--amber)}
+#list{margin:10px -8px 0}
+#list button{display:grid;width:100%;grid-template-columns:minmax(0,1fr) 49px 73px;align-items:center;text-align:left;gap:4px;padding:8px 9px;border-radius:5px;font-size:14px}
+#list button span:not(:first-child){text-align:right}
+#list button:hover{background:#1b2b36}
+#list button[aria-current=true]{background:#173439;color:white;box-shadow:inset 3px 0 var(--water)}
+#list button:first-child{margin-top:12px}
+#list .group{margin-top:10px;border-top:1px solid var(--edge);padding-top:10px}
+footer{border-top:1px solid var(--edge);padding:16px 0;margin-top:24px}
+.notes{max-width:85ch;margin-bottom:0}
+section,aside{min-width:0}
+select{display:none;color:var(--text);background:var(--base);font:600 19px/1.3 system-ui;border:1px solid var(--edge);padding:7px;max-width:100%;border-radius:5px}
+@media(max-width:940px){
+ body{padding-top:14px}
+ main{grid-template-columns:minmax(0,1fr)}
+ h1{display:none}
+ select{display:block}
+ aside{border:0;padding:0}
+ #list button{grid-template-columns:minmax(0,1fr) 64px 78px;padding:10px}
+ .keys{gap:4px}
+ header span{font-size:12px}
+}
+@media(max-width:540px){
+ body{padding:12px}
+ header span{font-size:11px}
+ nav{gap:8px;margin-bottom:10px}
+ nav button{min-height:39px;font-size:13px;padding:7px 10px}
+ table{font-size:clamp(11px,3.3vw,14px)}
+ td,th{padding:9px 2px}
+ .keys,.notes{font-size:12px}
+ .tag{font-size:10px;top:8px;left:8px;padding:3px 6px}
+ .tag.right{right:8px}
+}
+</style>
+<header>
+  <b><svg width="31" height="25" viewBox="0 0 31 25" aria-hidden="true"><path fill="#70dfce" d="M1 18 21 1 12 18Z"/><path fill="#eff4f8" d="M15 18 24 0 26 18ZM0 21H31L25 25H5Z"/></svg>Cruiser</b>
+  <span id="spec"></span>
+</header>
+<main>
+<section>
+  <nav>
+    <h1 id="name"></h1>
+    <select id="scene" aria-label="Compare a scene"></select>
+    <div><button id="slider" aria-pressed="true">Compare</button><button id="diff" aria-pressed="false">Difference ×6</button></div>
+  </nav>
+  <div id="stage">
+    <div id="photos"><img id="old" alt="Reference"><img id="next" class="split" alt="Current"></div>
+    <span class="tag">Before</span><span class="tag right">After</span>
+    <div class="grip"></div>
+    <input type="range" min="0" max="100" step="0.1" value="50" id="wipe" aria-label="Reveal original image">
+  </div>
+  <div class="keys"><span id="photo"></span><span><a id="openOld" target="_blank">Original PNG</a>　<a id="openNew" target="_blank">New PNG</a></span></div>
+  <table><thead><tr><th>Per scene</th><th>Before</th><th>After</th><th>Change</th></tr></thead><tbody id="metrics"></tbody></table>
+  <p class="notes">Lower times are better. The 95th percentile shows the slower end of each run. Bay setup measures scene preparation. It excludes later streaming. Peak memory covers the whole route. Image comparisons use separate fixed-clock captures. Lighting, materials and rig motion can change the pixels.</p>
+</section>
+<aside>
+  <div class="row"><small id="profile"></small><small>p50 ms 　Δ</small></div>
+  <div id="list"></div>
+</aside>
+</main>
+<footer><span id="method"></span><span>Download CSV　<a href="samples.csv">Runs</a>　<a href="medians.csv">Medians</a>　<a href="frames.csv">Images</a></span></footer>
+<script>
+const data = /*FLEET_DATA*/;
+const $ = id => document.getElementById(id);
+const names = {quay:"Marina", offshore:"Open water", storm:"Squall", garden:"Saltwind house", beach:"Dunes",
+  flowers:"Shoreline", trees:"Canopy", high:"Over the bay", departure:"Acceleration", turn:"Full lock",
+  spray:"Waterjet spray", deck:"Cruiser deck", jet:"Jet 190", sloop:"Sloop 22", tiki:"Tiki 26", anchorage:"Fleet",
+  lookout:"Cruiser · forward view", seats:"Cruiser · lounge", express:"Cruiser · helm", skipper:"Motor Yacht · helm",
+  pilot:"Motor Yacht · night", jethelm:"Jet 190 · console", companionway:"Mistral · cockpit"};
+const measures = [["p50","Frame p50","ms"],["p95","Frame p95","ms"],["cpu_p50","CPU p50","ms"],
+  ["gpu_shadows","GPU shadows","ms"],["gpu_water","GPU water","ms"],["prepass","GPU prepass","ms"],
+  ["gather","GPU screen bounce","ms"],["probes","GPU probes","ms"],["sun_triangles","Shadow triangles","M",1e6],
+  ["peak_MiB","Peak memory","MiB"],["bay_ms","Bay setup","ms"]];
+const change = n => (n>0?"+":"") + n.toFixed(1) + "%";
+const tint = n => Math.abs(n)<1?"":n>0?"slower":"better";
+$("wipe").oninput = e => $("stage").style.setProperty("--pos",e.target.value+"%");
+$("diff").onclick = $("slider").onclick = e=>{
+  const diff = e.target.id === 'diff';
+  $("stage").classList.toggle("diff",diff);
+  $("diff").setAttribute("aria-pressed",diff);
+  $("slider").setAttribute("aria-pressed",!diff);
+};
+$("old").onload=()=>{
+  const img=$("old");
+  $("stage").style.aspectRatio=img.naturalWidth+"/"+img.naturalHeight;
+  $("spec").textContent=data.device+"　 /　Metal　 /　"+img.naturalWidth+" × "+img.naturalHeight;
+};
+$("profile").textContent=data.quality+" · Scenes";
+$("method").textContent = data.quality+" water · "+data.shadows+" shadows · TAA · Offscreen · "+data.rounds+" runs per build · Alternating order · Median across runs";
+function display(s,i){
+  $("name").textContent=names[s.scene] || s.scene;
+  $("scene").selectedIndex=i;
+  const path = b=>b+"_fixed_"+s.route+"/"+s.file;
+  $("old").src=$("openOld").href=path("before");
+  $("next").src=$("openNew").href=path("after");
+  $("photo").textContent = s.psnr_dB==="identical"?"Pixel match":
+    "PSNR "+s.psnr_dB+" dB　 /　"+s.rgb_over_5_percent+"% of RGB values differ by more than 5";
+  $("metrics").replaceChildren();
+  const light=$("metrics").insertRow();
+  for(const v of ["Indirect light",s.before_indirect,s.after_indirect,s.before_indirect===s.after_indirect?"Same":"Changed"]){
+    light.insertCell().textContent=v;
+  }
+  for(const [key,title,unit,k=1] of measures){
+    if(!s["before_"+key] && !s["after_"+key])continue;
+    const row=$("metrics").insertRow(), a=s["before_"+key]/k, b=s["after_"+key]/k;
+    const fmt=n=>n.toFixed(unit==="MiB"?0:2)+" "+unit;
+    for(const v of [title,fmt(a),fmt(b)])row.insertCell().textContent=v;
+    const delta=row.insertCell();
+    if(a>0){
+      const diff=100*(b/a-1);
+      delta.textContent=change(diff);
+      delta.className=tint(diff);
+    }else delta.textContent="—";
+  }
+  Array.from($("list").children).forEach((el,j)=>el.setAttribute("aria-current",i===j));
+}
+function show(i){
+  const scene=data.scenes[i];
+  display(scene,i);
+  location.hash=scene.scene;
+  $("scene").parentElement.scrollIntoView({block:"nearest"});
+}
+data.scenes.forEach((s,i)=>{
+  $("scene").add(new Option(names[s.scene] || s.scene,s.scene));
+  const b=document.createElement("button");
+  if(i && s.route!==data.scenes[i-1].route)b.className="group";
+  for(const v of [names[s.scene]||s.scene,s.after_p50.toFixed(2),change(s.change_percent)]){
+    const el=document.createElement("span");el.textContent=v;b.append(el);
+  }
+  b.lastChild.className=tint(s.change_percent);
+  b.onclick=()=>show(i);
+  $("list").append(b);
+});
+$("scene").onchange=()=>show($("scene").selectedIndex);
+function restore(){
+  const index=Math.max(0,data.scenes.findIndex(s=>s.scene===location.hash.slice(1)));
+  display(data.scenes[index],index);
+}
+window.addEventListener("hashchange",restore);
+restore();
+</script>
+</html>

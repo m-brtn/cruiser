@@ -12,9 +12,17 @@
 #include <demo_checker_shaders.h>
 #include <demo_hits_shaders.h>
 #include <demo_plants_shaders.h>
+#include <demo_canopy_shaders.h>
+#include <demo_garden_shaders.h>
 #include <demo_cayprop_shaders.h>
 #include <demo_propwash_shaders.h>
 #include <demo_sand_shaders.h>
+#include <demo_shore_shaders.h>
+#include <demo_bridge_shaders.h>
+#include <demo_inlay_shaders.h>
+#include <demo_sailcloth_shaders.h>
+#include <demo_bulkhead_shaders.h>
+#include <demo_cay_shaders.h>
 
 #include <glm/trigonometric.hpp>
 #include <imgui.h>
@@ -114,45 +122,49 @@ Result<void> DemoGame::init(App& app) {
         checker = *surface;
     else
         log::warning("demo", "checker surface: {}; grounds use the standard surface", surface.error());
-    render::SurfaceId plants{};
-    surface = m_renderer->addSurface({
-        .vertexShader = shaders::demo_plants.find("surface_vs"),
-        .fragmentShader = shaders::demo_plants.find("surface_fs"),
-        .basicFragmentShader = shaders::demo_plants.find("surface_basic_fs"),
-        .shadowVertexShader = shaders::demo_plants.find("surface_shadow_vs"),
-        .name = "plants",
+    const auto vegetation = [&](const auto& pack, const auto& pixels, const char* name, render::SurfaceId fallback) {
+        auto result = m_renderer->addSurface({
+            .vertexShader = pack.find("surface_vs"),
+            .fragmentShader = pixels.find("surface_fs"),
+            .basicFragmentShader = pixels.find("surface_basic_fs"),
+            .shadowVertexShader = pack.find("surface_shadow_vs"),
+            .name = name,
 #if CRUISER_VISIBILITY
-        .deformShader = shaders::demo_plants.find("surface_deform_cs"),
+            .deformShader = pack.find("surface_deform_cs"),
 #endif
-    });
-    if (surface)
-        plants = *surface;
-    else
-        log::warning("demo", "plants surface: {}; plants use the standard surface and do not sway", surface.error());
-    render::SurfaceId sand{};
-    surface = m_renderer->addSurface({
-        .vertexShader = shaders::demo_sand.find("surface_vs"),
-        .fragmentShader = shaders::demo_sand.find("surface_fs"),
-        .basicFragmentShader = shaders::demo_sand.find("surface_basic_fs"),
-        .localShadowFragmentShader = shaders::demo_sand.find("surface_local_shadows_fs"),
-        .name = "sand",
-    });
-    if (surface)
-        sand = *surface;
-    else
-        log::warning("demo", "sand surface: {}; the Water section's island uses the standard surface", surface.error());
+        });
+        if (result) return *result;
+        log::warning("demo", "{} surface: {}", name, result.error());
+        return fallback;
+    };
+    const auto plants = vegetation(shaders::demo_plants, shaders::demo_plants, "plants", {});
+    const auto canopy = vegetation(shaders::demo_canopy, shaders::demo_canopy, "island canopy", plants);
+    const auto garden = vegetation(shaders::demo_canopy, shaders::demo_garden, "solid garden", canopy);
+    const auto solid = [&](const auto& pack, const char* name, render::SurfaceId fallback, int rayHit = 0) {
+        auto result = m_renderer->addSurface({
+            .vertexShader = pack.find("surface_vs"),
+            .fragmentShader = pack.find("surface_fs"),
+            .basicFragmentShader = pack.find("surface_basic_fs"),
+            .localShadowFragmentShader = pack.find("surface_local_shadows_fs"),
+            .rayHitShaders = rayHit ? &shaders::demo_hits : nullptr,
+            .rayHit = std::uint32_t(rayHit),
+            .name = name,
+        });
+        if (result) return *result;
+        log::warning("demo", "{} surface: {}", name, result.error());
+        return fallback;
+    };
+    const auto sand = solid(shaders::demo_sand, "sand", {});
+    const auto shore = solid(shaders::demo_shore, "shore", sand);
+    const auto bridge = solid(shaders::demo_bridge, "glass bridge", {}, 3);
+    const auto inlay = solid(shaders::demo_inlay, "helm reflections", {}, 2);
+    const auto cloth = solid(shaders::demo_sailcloth, "woven sails", {});
+    const auto bulkhead = solid(shaders::demo_bulkhead, "Mistral bulkhead", {});
+    const auto cay = solid(shaders::demo_cay, "fading keys", {});
     surface = render::BowSpray::addSurface(*m_renderer);
     if (!surface) log::warning("demo", "bow wave surface: {}", surface.error());
     const auto breaker = surface ? *surface : render::SurfaceId{};
-    surface = m_renderer->addSurface({
-        .vertexShader = shaders::demo_propwash.find("surface_vs"),
-        .fragmentShader = shaders::demo_propwash.find("surface_fs"),
-        .basicFragmentShader = shaders::demo_propwash.find("surface_basic_fs"),
-        .localShadowFragmentShader = shaders::demo_propwash.find("surface_local_shadows_fs"),
-        .name = "propeller wash",
-    });
-    if (!surface) log::warning("demo", "propeller wash surface: {}", surface.error());
-    const auto wash = surface ? *surface : render::SurfaceId{};
+    const auto wash = solid(shaders::demo_propwash, "propeller wash", {});
     surface = m_renderer->addSurface({
         .vertexShader = shaders::demo_cayprop.find("surface_vs"),
         .fragmentShader = shaders::demo_cayprop.find("surface_fs"),
@@ -161,7 +173,8 @@ Result<void> DemoGame::init(App& app) {
         .name = "Cay 172 propeller exposure",
     });
     if (!surface) return Error{surface.error()};
-    m_context.emplace(Context{app, *m_renderer, checker, plants, sand, breaker, wash, *surface});
+    m_context.emplace(Context{app, *m_renderer, checker, plants, canopy, shore, sand, breaker, wash, *surface, bridge, inlay, cay,
+                              garden, cloth, bulkhead});
     m_context->strategyWidth = m_flags.strategyWidth;
     m_context->clusterLod = m_flags.clusterLod;
     m_context->clusterStream = m_flags.clusterStream;
@@ -175,15 +188,13 @@ Result<void> DemoGame::init(App& app) {
     }
 
     app::Input& input = app.input();
-    m_next = action(input, "next_section",
-                    {*Binding::key("]"), *Binding::key("PageDown"), Binding::gamepad(GamepadButton::RightShoulder)});
-    m_prev = action(input, "prev_section",
-                    {*Binding::key("["), *Binding::key("PageUp"), Binding::gamepad(GamepadButton::LeftShoulder)});
+    m_next = action(input, "next_section", {*Binding::key("]"), *Binding::key("PageDown")});
+    m_prev = action(input, "prev_section", {*Binding::key("["), *Binding::key("PageUp")});
     // Keys 1 to 9, then 0 for the tenth; later sections through the menu and [ ].
     for (std::size_t i = 0; i < m_slots.size() && i < 10; ++i)
         m_direct.push_back(
             action(input, std::format("section_{}", i + 1), {*Binding::key(std::to_string((i + 1) % 10))}));
-    m_toggleUi = action(input, "toggle_ui", {*Binding::key("H"), Binding::gamepad(GamepadButton::Start)});
+    m_toggleUi = action(input, "toggle_ui", {*Binding::key("H")});
     m_toggleGraphics = action(input, "toggle_graphics", {*Binding::key("G")});
     m_camera.init(input);
 
@@ -268,16 +279,19 @@ void DemoGame::update(App& app, double frameDt) {
     for (int a = 0; a < 4 && !pressed; ++a) pressed = std::abs(input.gamepadAxis(app::GamepadAxis(a))) > 0.5f;
     if (pressed && m_mode == Mode::Tour) stopMode("stopped by input");
 
-    if (input.pressed(m_next)) select((m_current + 1) % m_slots.size());
-    if (input.pressed(m_prev)) select((m_current + m_slots.size() - 1) % m_slots.size());
+    const bool demoPad = !currentReady() || !current().ownsGamepad();
+    if (input.pressed(m_next) || (demoPad && input.gamepadPressed(GamepadButton::RightShoulder)))
+        select((m_current + 1) % m_slots.size());
+    if (input.pressed(m_prev) || (demoPad && input.gamepadPressed(GamepadButton::LeftShoulder)))
+        select((m_current + m_slots.size() - 1) % m_slots.size());
     for (std::size_t i = 0; i < m_direct.size(); ++i)
         if (input.pressed(m_direct[i])) select(i);
-    if (input.pressed(m_toggleUi)) {
+    if (input.pressed(m_toggleUi) || (demoPad && input.gamepadPressed(GamepadButton::Start))) {
         m_showUi = !m_showUi;
         m_uiReappears = m_showUi;
         noteSettings();
     }
-    if (input.pressed(m_toggleGraphics)) openGraphics(true);
+    if (input.pressed(m_toggleGraphics) && !current().usesGKey()) openGraphics(true);
     m_context->panelsVisible = m_showUi && !m_windowsOff;
     if (!current().ownsCameraControls())
         m_camera.update(app, current(), float(frameDt), !m_menuFocus, [this](glm::vec2 point) { click(point); });
@@ -287,9 +301,10 @@ void DemoGame::update(App& app, double frameDt) {
         current().sectionTime += frameDt;
         current().update(*m_context, frameDt);
     }
-    if (const render::RenderSettings settings = rendererSettings(current().settings);
-        !(m_renderer->settings() == settings))
-        m_renderer->setSettings(settings);
+    auto activeSettings = rendererSettings(current().settings);
+    // Focus the aerial optics on the search area without changing the saved preset.
+    if (current().camera.focusFar) activeSettings.distanceDetail.blur = false;
+    if (!(m_renderer->settings() == activeSettings)) m_renderer->setSettings(activeSettings);
 
     if (app.hdrMode() != m_lastHdr) {
         // Changed in the HDR section or in the settings (not by --hdr, which only applies to its run).
@@ -312,7 +327,8 @@ void DemoGame::render(App& app, app::Frame& frame) {
                             .nearPlane = 0.1f,
                             .cut = m_cut || section.cameraCut,
                             .time = section.sectionTime,
-                            .probeCenter = section.camera.target};
+                            .probeCenter = section.camera.target,
+                            .indirectFrame = section.indirectFrame()};
     // The Graphics panel's exposure scales the section's own for this frame only.
     render::Scene& scene = currentScene();
     const render::Environment environment = scene.environment();
@@ -426,7 +442,7 @@ void DemoGame::updateFocus(App& app) {
         const bool dpad =
             input.gamepadPressed(GamepadButton::DpadUp) || input.gamepadPressed(GamepadButton::DpadDown) ||
             input.gamepadPressed(GamepadButton::DpadLeft) || input.gamepadPressed(GamepadButton::DpadRight);
-        const bool sectionDpad = currentReady() && current().ownsDpad();
+        const bool sectionDpad = currentReady() && current().ownsGamepad();
         if ((input.keyPressed(SDL_SCANCODE_TAB) && !io.WantTextInput) || (dpad && !sectionDpad)) {
             m_menuFocus = true;
             m_focusMenuNow = true;
@@ -546,8 +562,16 @@ bool DemoGame::setRenderSetting(std::string_view name, std::string_view value) {
             s.indirectLight = render::IndirectLight::Probes;
         else if (value == "rt")
             s.indirectLight = render::IndirectLight::RayTraced;
+        else if (value == "screen")
+            s.indirectLight = render::IndirectLight::ScreenSpace;
+        else if (value == "hybrid")
+            s.indirectLight = render::IndirectLight::Hybrid;
         else
             return false;
+    } else if (name == "indirect_range" && number) {
+        s.indirectRange = std::clamp(*number, 0.0f, 1000.0f);
+    } else if (name == "bounce_radius" && number) {
+        s.screenBounceRadius = std::clamp(*number, 0.1f, 10.0f);
     } else if (name == "probe_spacing" && number) {
         s.probeSpacing = std::clamp(*number, 0.25f, 16.0f);
     } else if (name == "probe_updates" && (value == "1" || value == "2" || value == "4" || value == "8")) {
@@ -824,6 +848,7 @@ std::optional<double> DemoGame::scenarioValue(std::string_view name) const {
     if (name == "local_maps") return double(s.localShadowMaps);
     if (name == "local_map_draws") return double(s.localShadowDraws);
     if (name == "screen_occlusion") return s.screenOcclusion ? 1.0 : 0.0;
+    if (name == "screen_indirect") return s.screenIndirect ? 1.0 : 0.0;
     if (name == "screen_reflections") return s.screenReflections ? 1.0 : 0.0;
     if (name == "screen_prepass_draws") return double(s.screenPrepassDraws);
     if (name == "reflections") return double(int(e.reflections));
@@ -1036,10 +1061,15 @@ std::string DemoGame::perfDetails(App& app) {
                                                             : "sky",
         e.indirectLight == render::IndirectLight::RayTraced ? "rt"
         : e.indirectLight == render::IndirectLight::Probes  ? "probes"
+        : e.indirectLight == render::IndirectLight::ScreenSpace ? "screen"
+        : e.indirectLight == render::IndirectLight::Hybrid      ? "hybrid"
                                                             : "sky",
         e.rayDenoiser == render::RayDenoiser::Temporal ? "temporal" : "spatial", e.pathTracer ? 1 : 0,
         double(s.rayMemoryBytes) / (1024.0 * 1024.0));
-    if (e.indirectLight == render::IndirectLight::Probes) {
+    if (e.indirectLight == render::IndirectLight::ScreenSpace || e.indirectLight == render::IndirectLight::Hybrid)
+        details += std::format(" screen_indirect={} bounce_radius={:.2f}", s.screenIndirect ? 1 : 0,
+                               m_renderer->settings().screenBounceRadius);
+    if (e.indirectLight == render::IndirectLight::Probes || e.indirectLight == render::IndirectLight::Hybrid) {
         const render::RenderSettings& rs = m_renderer->settings();
         details += std::format(" probe_spacing={:.2f} probe_updates={} probe_cascades={} probe_relocation={} "
                                "probe_classification={}",
@@ -1071,6 +1101,8 @@ constexpr const char* kHelp =
     "  --ray-shadows           request ray-traced sun shadows on supported devices\n"
     "  --bowrider              start on the small outboard boat\n"
     "  --spark                 drive the two-seat Spark 90 watercraft\n"
+    "  --rescue                Last Light, rescue calls by air and sea from Saltwind harbour\n"
+    "  --angler, --pilot       take the Angler or the Pilot from its berth in the bay\n"
     "  --thunder               drive Thunder offshore (hold Shift with throttle for turbo)\n"
     "  --jet, --sloop, --tiki   Jet 190, Sloop 22 or Tiki 26. G toggles sails, Q/E trim sheets, W/S motor\n"
     "  --fastback              drive the Fastback GT in town\n"
@@ -1127,7 +1159,8 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
             flags.section = "strategy";
             flags.noSettings = true;
         } else if (a == "--saltmarsh" || a == "--bowrider" || a == "--yacht" || a == "--cay172" || a == "--fastback" ||
-                   a == "--jet" || a == "--sloop" || a == "--tiki" || a == "--spark" || a == "--thunder") {
+                   a == "--jet" || a == "--sloop" || a == "--tiki" || a == "--spark" || a == "--thunder" ||
+                   a == "--angler" || a == "--pilot" || a == "--rescue") {
             flags.helm = true;
             flags.cruise = a.substr(2);
 #if CRUISER_CLUSTER_LOD
@@ -1162,7 +1195,12 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
             return Error{std::format("demo: unknown or incomplete argument '{}' (--help lists the options)", a)};
         }
     }
-    if (args.empty()) flags.helm = true;
+    if (args.empty()) {
+        flags.helm = true;
+#ifdef CRUISER_START
+        flags.cruise = CRUISER_START;
+#endif
+    }
     if (flags.helm) {
         if ((!flags.section.empty() && flags.section != "water") || flags.checks || flags.tour || flags.benchmark)
             return Error{"--helm requires the Water section in interactive mode"};

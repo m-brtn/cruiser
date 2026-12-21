@@ -1,0 +1,123 @@
+# Both Saltwind cockpits have distinct pivots and a shared two-engine quadrant.
+section water
+windows off
+set helm 1
+set quality medium
+set clouds off
+set dither 0
+set time_of_day 15
+set wind 1.2
+set swell .01
+until fleet_ready == 1 10
+until marine_ready == 1 10
+camera 65 15 16
+wait .56
+expect express_live == 0
+expect express_reflections == 0
+expect express_lod == 0
+until locker_teak == 1 5
+expect locker_lod == 0
+capture locker.png
+camera -36 12 38
+wait .23
+expect locker_lod == 1
+expect express_lod == 1
+capture middle.png
+camera 62 14 95
+wait .23
+expect locker_lod == 2
+expect express_lod == 2
+camera 52 16 195
+wait .23
+expect locker_lod == 3
+expect express_lod == 3
+capture far.png
+tap V
+until express_live == 1 5
+until express_reflections == 1 4
+expect rider_view == 1
+expect express_spill == 0
+expect express_depth > .5
+expect express_gear == 0
+expect express_rpm > 600
+expect express_lod == 0
+expect locker_lod == 0
+capture cruiser.png
+tap V
+wait .23
+expect rider_view == 2
+down W
+down D
+wait .8
+expect express_wheel < -90
+expect express_gear == 1
+expect express_power < -8
+expect express_rpm > 1200
+expect express_knots > 2
+capture ahead.png
+up D
+up W
+wait .67
+set time_of_day 22
+down S
+until express_power > 5 6
+expect express_gear == -1
+expect express_wheel > -1
+expect express_spill == 1
+capture astern.png
+up S
+tap V
+wait .15
+expect rider_view == 0
+expect express_live == 0
+expect express_reflections == 0
+expect express_spill == 0
+set time_of_day 15
+set cruise yacht
+camera -35 18 42
+wait .48
+expect bridge_lod == 1
+camera -35 18 97
+wait .25
+expect bridge_lod == 2
+camera 67 15 188
+wait .24
+expect bridge_lod == 3
+capture yacht.png
+set rider_view 1
+until bridge_live == 1 6
+until bridge_reflections == 1 4
+expect bridge_gear == 0
+expect bridge_lod == 0
+expect bridge_echoes > 0
+expect express_live == 0
+expect express_reflections == 0
+tap V
+wait .21
+expect rider_view == 2
+capture radar.png
+down A
+down W
+wait .88
+expect bridge_wheel > 90
+expect bridge_power < -8
+expect bridge_gear == 1
+expect bridge_helm < -90
+capture turn.png
+up A
+up W
+wait .75
+down S
+until bridge_power > 5 6
+expect bridge_gear == -1
+up S
+set time_of_day 22
+wait .53
+expect bridge_spill == 1
+capture night.png
+tap V
+wait .15
+expect bridge_spill == 0
+expect bridge_live == 0
+expect bridge_reflections == 0
+quit

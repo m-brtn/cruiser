@@ -1,0 +1,91 @@
+# Both onboard positions and the original Jet 190 hinge rig.
+section water
+windows off
+set cruise jet
+set clouds off
+set sea calm
+set wind 0
+set swell 0
+set dither 0
+set time_of_day 14
+until craft_lod == 0 8
+tap V
+expect rider_view == 1
+wait .24
+capture passenger.png
+# Lock the light and boat for a repeatable comparison of the two faces
+# of the flip backrest, chair shell, the rail pivots and the recessed tray.
+set rider_view 0
+set boat_yaw 0
+set boat_x -60
+set boat_z -520
+set follow 0
+set freeze 1
+camera -11 43 .776 -60.68 .946 -520.607
+wait .24
+capture tray.png
+camera -120 34 .99 -59.502 .71 -519.791
+wait .24
+capture bucket.png
+camera 32 25 1.36 -60.605 .627 -519.51
+wait .24
+capture return.png
+camera 152 39 2.45 -60 .676 -518.672
+wait .24
+capture lounge.png
+# Check the crevice at the glass return and both ends of the port leg.
+camera 120 13 1.5 -61.079 .894 -519.114
+wait .24
+capture clevis.png
+camera -62 12 1.5 -61.08 .938 -520.75
+wait .24
+capture shoe.png
+camera 130 23 1.5 -60 2.157 -518.995
+wait .24
+capture crown.png
+set freeze 0
+set follow 1
+set rider_view 1
+tap V
+expect rider_view == 2
+wait .3
+expect jet_lever_deg == 0
+expect jet_speed_deg > 1
+expect jet_speed_deg < 3
+expect jet_drive_deg > 20
+capture idle.png
+down W
+wait 3
+expect boat_speed > 6
+expect jet_speed_deg < -55
+expect jet_drive_deg < -120
+expect jet_lever_deg < -18
+capture running.png
+tap V
+expect rider_view == 0
+camera 76 17 36
+until craft_lod == 1 4
+wait .1
+expect jet_lever_deg < -18
+expect jet_speed_deg == 0
+capture middle.png
+camera 76 17 84
+until craft_lod == 2 4
+wait .1
+expect jet_lever_deg == 0
+up W
+tap R
+set time_of_day 0.4
+set lamps 1
+set rider_view 2
+until craft_lod == 0 4
+wait .25
+down S
+wait 1.7
+expect jet_lever_deg > 5
+expect boat_speed < -0.5
+capture astern.png
+up S
+tap C
+expect rider_view == 0
+quit

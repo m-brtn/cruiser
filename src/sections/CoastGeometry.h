@@ -4,6 +4,10 @@
 #include "Coast.h"
 #include "Waterfront.h"
 #include <glm/glm.hpp>
+#include <bit>
+#include <cstdint>
+#include <limits>
+#include <vector>
 
 namespace demo::coast {
 using namespace quench::render;
@@ -256,15 +260,44 @@ constexpr float kFineCell = 2.5f;
 // Sampling the continuous profile between grid vertices can leave them hanging in air.
 constexpr int kDivisions = 3;
 inline bool nearStrand(glm::vec2 p) { return std::abs(p.x) >= 95 && std::abs(p.x) < 180 && p.y >= -150 && p.y < 15; }
-inline float strandHeight(glm::vec2 p) {
+template<class Height> inline float strandSample(glm::vec2 p, Height at) {
     const float step = nearStrand(p) ? kFineCell / kDivisions : kFineCell;
     const glm::vec2 cell = glm::floor(p / step) * step;
     const auto f = (p - cell) / step;
     const auto x = glm::vec2(step, 0), z = glm::vec2(0, step);
-    const float b = groundAt(cell + x).height, c = groundAt(cell + z).height;
-    if (f.x + f.y <= 1.f) return (1.f - f.x - f.y) * groundAt(cell).height + f.x * b + f.y * c;
-    return (f.x + f.y - 1.f) * groundAt(cell + x + z).height + (1.f - f.y) * b + (1.f - f.x) * c;
+    const float b = at(cell + x), c = at(cell + z);
+    if (f.x + f.y <= 1.f) return (1.f - f.x - f.y) * at(cell) + f.x * b + f.y * c;
+    return (f.x + f.y - 1.f) * at(cell + x + z) + (1.f - f.y) * b + (1.f - f.x) * c;
 }
+inline float strandHeight(glm::vec2 p) {
+    return strandSample(p, [](glm::vec2 q) { return groundAt(q).height; });
+}
+
+// Local to a single planting pass. Adjacent tufts and slope probes repeatedly
+// visit the same terrain vertices. Preserve the exact float coordinates on
+// both sides of the fine grid seam, including on hash collisions.
+class StrandHeights {
+    struct Corner {
+        glm::vec2 at{std::numeric_limits<float>::infinity()};
+        float height{};
+    };
+    static constexpr unsigned bits = 15;
+    std::vector<Corner> corners{1u << bits};
+
+  public:
+    float operator()(glm::vec2 p) {
+        return strandSample(p, [this](glm::vec2 q) {
+            const auto mix = [](float v) {
+                const auto n = std::bit_cast<std::uint32_t>(v);
+                return n ^ (n >> 16);
+            };
+            const auto key = mix(q.x) * 0x8da6b343u ^ mix(q.y) * 0xd8163841u;
+            auto& corner = corners[key >> (32 - bits)];
+            if (corner.at != q) corner = {q, groundAt(q).height};
+            return corner.height;
+        });
+    }
+};
 
 inline void append(MeshData& to, const MeshData& part, const glm::mat4& transform, const glm::vec3& color) {
     const auto base = std::uint32_t(to.vertices.size());

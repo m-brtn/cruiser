@@ -1,0 +1,72 @@
+# Take the west bank with the helm alone. Charge back into the inlet and brake before the wharf.
+section water
+windows off
+set cruise rescue
+set dither 0
+wait .42
+tap Right
+tap W
+down W
+down A
+until boat_yaw > 36.75 6
+wait .01
+up A
+wait 14.5
+down A
+wait .26
+up A
+wait 20
+expect rescue_phase == 2
+capture west.png
+until rescue_range < 34 27
+wait .01
+capture stop.png
+up W
+down S
+until boat_speed < 0.72 7
+wait .01
+up S
+wait 2
+wait 2
+wait 2
+expect rescue_phase == 4
+capture transfer.png
+down W
+down D
+wait 2.1
+up W
+wait 4
+down W
+wait .87
+up W
+wait 4
+capture turn.png
+down W
+wait 1.15
+up W
+until boat_yaw < -134.8 12
+wait .01
+up D
+wait 1
+capture around.png
+down W
+wait 8
+wait 8
+wait 8
+wait 8
+capture inlet.png
+until rescue_range < 33 7
+wait .01
+capture pier.png
+up W
+down S
+until boat_speed < 1 7
+wait .01
+up S
+wait 2
+wait 2
+expect rescue_phase == 5
+expect rescue_health > 95
+expect rescue_score > 700
+capture ashore.png
+quit

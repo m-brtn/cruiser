@@ -1,0 +1,74 @@
+# The review clock and controls belong exclusively to a completed call.
+section water
+windows off
+set cruise rescue
+set dither 0
+wait .12
+tap M
+expect rescue_chart == 0
+tap Return
+set boat_x 48
+set boat_z -555
+set boat_yaw -7
+tap C
+until rescue_phase == 4 4
+wait .15
+expect chart_pickup > 2.9
+set boat_x 6
+set boat_z -174
+set boat_yaw 180
+tap C
+until rescue_phase == 5 3
+wait .24
+expect chart_samples > 16
+capture report.png
+tap M
+wait .32
+expect rescue_chart == 1
+expect chart_play == 1
+expect chart_time > .25
+tap Space
+wait .32
+expect chart_play == 0
+expect chart_time < .6
+tap Right
+wait .15
+expect chart_time > 4
+tap Left
+wait .1
+expect chart_time == 0
+click @log_seek
+wait .12
+expect chart_time > 2
+expect chart_time < 2.75
+capture track.png
+click @log_play
+until chart_play == 0 4
+expect chart_time > 4
+tap Escape
+wait .1
+expect rescue_chart == 0
+expect rescue_phase == 5
+click @rescue_chart
+wait .1
+click @log_back
+wait .1
+expect rescue_chart == 0
+tap Return
+wait .15
+expect chart_samples < 4
+expect chart_pickup < 0
+set boat_roll 180
+until rescue_phase == 6 1
+tap M
+wait .28
+expect rescue_chart == 1
+capture loss.png
+tap M
+wait .15
+click @rescue_leave
+wait .12
+expect rescue == 0
+expect chart_samples == 0
+expect imgui_id_conflicts == 0
+quit

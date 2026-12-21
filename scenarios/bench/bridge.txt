@@ -1,0 +1,102 @@
+# The same berth and lighting in each run, close enough to test the inner shadow cascade.
+# Compare builds with both helms and the same three camera stops.
+section water
+windows off
+set manual_graphics on
+set scale 1
+set quality high
+set clouds on
+set reflections on
+set shadow_size 4096
+set helm 1
+set dither 0
+set sky trades
+set time_of_day 15
+set wind 1.8
+set swell .02
+wait 1.6
+expect fleet_ready == 1
+expect marine_ready == 1
+set rider_view 1
+wait .6
+set freeze 1
+wait .25
+capture lookout.png
+perf_begin lookout
+wait 2.8
+perf_end
+set freeze 0
+gamepad attach
+gamepad axis rightx -.74
+gamepad axis righty -.04
+set time_of_day 17.76
+wait .9
+set freeze 1
+wait .25
+capture seats.png
+perf_begin seats
+wait 2.8
+perf_end
+set freeze 0
+gamepad detach
+set rider_view 2
+set time_of_day 12.5
+wait .5
+set freeze 1
+wait .25
+capture express.png
+perf_begin express
+wait 2.8
+perf_end
+set freeze 0
+set rider_view 0
+set cruise yacht
+wait .65
+set rider_view 2
+wait .5
+expect rider_view == 2
+set freeze 1
+wait .25
+capture skipper.png
+perf_begin skipper
+wait 2.8
+perf_end
+set freeze 0
+set lamps 1
+set time_of_day 22
+wait .62
+set freeze 1
+wait .25
+capture pilot.png
+perf_begin pilot
+wait 2.8
+perf_end
+set freeze 0
+set rider_view 0
+set cruise jet
+set time_of_day 14
+wait .55
+set rider_view 2
+wait .5
+expect rider_view == 2
+set freeze 1
+wait .25
+capture jethelm.png
+perf_begin jethelm
+wait 2.8
+perf_end
+set freeze 0
+set rider_view 0
+set cruise sloop
+set time_of_day 13
+wait .56
+set rider_view 1
+wait .5
+expect rider_view == 1
+set freeze 1
+wait .25
+capture companionway.png
+perf_begin companionway
+wait 2.8
+perf_end
+quit

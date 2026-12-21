@@ -33,6 +33,7 @@ private:
 
 public:
     const std::optional<V>& destination() const { return goal; }
+    const Soundings& soundings() const { return chart; }
 
     float clearance(V p) const { return chart.room(p) - hull.swing(); }
     const NavigationHull& dimensions() const { return hull; }

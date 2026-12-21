@@ -120,4 +120,56 @@ set(cruiser_vessels
     vessels/thunder-bucket-1-lod1.glb
     vessels/thunder-bucket-1-lod2.glb
     vessels/thunder-bucket-1-lod3.glb
+    vessels/angler-centre-lod0.glb
+    vessels/angler-centre-lod1.glb
+    vessels/angler-centre-lod2.glb
+    vessels/angler-centre-lod3.glb
+    vessels/angler-deck-lod0.glb
+    vessels/angler-deck-lod1.glb
+    vessels/angler-deck-lod2.glb
+    vessels/angler-deck-lod3.glb
+    vessels/angler-hull-lod0.glb
+    vessels/angler-hull-lod1.glb
+    vessels/angler-hull-lod2.glb
+    vessels/angler-hull-lod3.glb
+    vessels/angler-drive-lod0.glb
+    vessels/angler-drive-lod1.glb
+    vessels/angler-drive-lod2.glb
+    vessels/angler-drive-lod3.glb
+    vessels/sport-cruiser-aft-lod0.glb
+    vessels/sport-cruiser-aft-lod1.glb
+    vessels/sport-cruiser-aft-lod2.glb
+    vessels/sport-cruiser-aft-lod3.glb
+    vessels/sport-cruiser-levers-lod0.glb
+    vessels/sport-cruiser-levers-lod1.glb
+    vessels/sport-cruiser-levers-lod2.glb
+    vessels/sport-cruiser-levers-lod3.glb
+    vessels/sport-cruiser-seating-lod0.glb
+    vessels/sport-cruiser-seating-lod1.glb
+    vessels/sport-cruiser-seating-lod2.glb
+    vessels/sport-cruiser-seating-lod3.glb
+    vessels/sport-cruiser-station-lod0.glb
+    vessels/sport-cruiser-station-lod1.glb
+    vessels/sport-cruiser-station-lod2.glb
+    vessels/sport-cruiser-station-lod3.glb
+    vessels/sport-cruiser-wheel-lod0.glb
+    vessels/sport-cruiser-wheel-lod1.glb
+    vessels/sport-cruiser-wheel-lod2.glb
+    vessels/sport-cruiser-wheel-lod3.glb
+    vessels/motor-yacht-levers-lod0.glb
+    vessels/motor-yacht-levers-lod1.glb
+    vessels/motor-yacht-levers-lod2.glb
+    vessels/motor-yacht-levers-lod3.glb
+    vessels/motor-yacht-seating-lod0.glb
+    vessels/motor-yacht-seating-lod1.glb
+    vessels/motor-yacht-seating-lod2.glb
+    vessels/motor-yacht-seating-lod3.glb
+    vessels/motor-yacht-station-lod0.glb
+    vessels/motor-yacht-station-lod1.glb
+    vessels/motor-yacht-station-lod2.glb
+    vessels/motor-yacht-station-lod3.glb
+    vessels/motor-yacht-wheel-lod0.glb
+    vessels/motor-yacht-wheel-lod1.glb
+    vessels/motor-yacht-wheel-lod2.glb
+    vessels/motor-yacht-wheel-lod3.glb
 )

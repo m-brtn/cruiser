@@ -1,0 +1,89 @@
+# Hardware/driver-independent camera path. tools/bench_indirect.py selects the light mode.
+section water
+windows off
+set manual_graphics on
+set scale 1
+set quality high
+set clouds on
+set reflections on
+set shadow_size 4096
+set helm 1
+set dither 0
+set wind 1.2
+set swell .01
+set sky trades
+set indirect_range 24
+set bounce_radius 2.2
+set probe_spacing .55
+set probe_cascades 1
+set probe_updates 4
+set probe_classification on
+set probe_relocation on
+set indirect sky
+until fleet_ready == 1 30
+until marine_ready == 1 30
+set cruise yacht
+wait .66
+gamepad attach
+set time_of_day 11.5
+set rider_view 2
+wait .43
+gamepad axis rightx .72
+wait .67
+until bridge_reflections == 1 5
+# Freeze the watercraft and the clock. Accumulate lighting history.
+set freeze 1
+wait .62
+capture motor_salon.png
+perf_begin motor_salon
+wait 3
+perf_end
+set freeze 0
+set time_of_day 17.65
+wait .62
+set freeze 1
+wait .55
+capture low_sun.png
+set freeze 0
+set lamps 1
+set time_of_day 22
+gamepad axis rightx 0
+wait .62
+capture motor_night.png
+set lamps 0
+set rider_view 0
+gamepad detach
+set cruise saltmarsh
+until saltmarsh == 1 20
+set time_of_day 15
+set rider_view 2
+wait .86
+until express_reflections == 1 5
+set freeze 1
+wait .6
+capture sport_helm.png
+perf_begin sport_helm
+wait 3
+perf_end
+set freeze 0
+set rider_view 0
+set boat_x 12
+set boat_z -390
+set boat_yaw 0
+camera -31 15 19
+wait 1.15
+down W
+wait 3.2
+expect boat_speed > 6
+down D
+wait .35
+capture underway.png
+perf_begin underway
+wait 2.8
+perf_end
+up W
+up D
+set indirect sky
+wait .25
+expect screen_indirect == 0
+quit

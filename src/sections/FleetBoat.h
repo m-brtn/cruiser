@@ -1,5 +1,7 @@
 #pragma once
 
+#include "CockpitWater.h"
+#include "SailPrint.h"
 #include "SailRig.h"
 
 #include <quench/physics/BoatDynamics.h>
@@ -48,6 +50,9 @@ struct FleetBoat {
         quench::render::SurfaceId surface;
         float throttle, speed;
         bool capsized;
+        quench::render::SurfaceId fabric{};
+        quench::render::SurfaceId bulkhead{};
+        bool lamps = false;
     };
     struct Display {
         quench::render::MaterialId material{};
@@ -63,9 +68,13 @@ struct FleetBoat {
     std::array<std::array<Id, Count>, 4> models{};
     int lod = -1;
     std::array<SailRig, 2> cloth{};
+    std::array<quench::render::MaterialId, 2> canvasMaterial{};
     double lastWind = -1;
     float spin = 0.f;
     Display display{};
+    float windFrom = 0.f, windKnots = 0.f, compass = 0.f;
+    bool bulkheadLive = false;
+    V jetPanel{}; // Lever, speed hand and drive hand angles from the authored rest pose.
 
     // Saltwind nozzle pivots relative to the design waterline.
     static constexpr std::array<V, 2> jets{{{-.735f, -.101f, 6.245f}, {.735f, -.101f, 6.245f}}};
@@ -78,11 +87,34 @@ struct FleetBoat {
     }
 
     bool harbourHull() const { return type == Pilot || type == Angler; }
-    int riderViews() const { return type == Spark ? 2 : type == Jet ? 1 : 0; }
+    int riderViews() const {
+        if (type == Thunder) return 1;
+        return type == Spark || type == Jet || harbourHull() || rigged() ? 2 : 0;
+    }
     bool rigged() const { return type == Sloop || type == Tiki; }
     explicit operator bool() const { return type != None; }
 
     static constexpr std::array outboards{-.625f, 0.f, .625f};
+    // The XL units are centred on the leg. The XXL uses the common Angler origin.
+    // State is 100 mm above the model datum. The drive outlets and foils use
+    // the same steering frame as the meshes.
+    static constexpr V anglerBody = -cockpit::anglerOrigin;
+    static constexpr V anglerWing = -cockpit::wingOrigin;
+    static constexpr V anglerOrigin(float x) { return x == 0 ? anglerBody : anglerWing; }
+    static constexpr V anglerHub(float x) { return V(0, x == 0 ? -.657f : -.474f, 5.053f); }
+    static constexpr V anglerOutlet(float x) { return anglerHub(x) - V(0, .1f, 0); }
+    static constexpr V anglerFoil(float x) { return anglerOutlet(x) + V(0, .049f, -.309f); }
+    static constexpr float anglerDiameter = .36f;
+    static constexpr V tikiShaft{0, -.125f, 2.871f};
+    static constexpr V tikiOrigin{0, .40f, 0};
+    static constexpr float tikiRadius = .1364f;
+    static M anglerRotor(const M& motor, float x, float phase) {
+        // Instance the two-sided catalog propeller with the opposite hand at port.
+        const float hand = x < 0.f ? -1.f : 1.f;
+        const M shaft = glm::rotate(glm::translate(motor, anglerHub(x)), hand * phase, V(0, 0, 1));
+        const V scale = V(hand, 1.f, 1.f) * (.5f * anglerDiameter / tikiRadius);
+        return glm::translate(glm::scale(shaft, scale), -(tikiShaft + tikiOrigin));
+    }
     static M outboardPose(float x, float angle) {
         const V pivot{0, 0, 4.58f};
         return glm::translate(glm::rotate(glm::translate(M(1), pivot + V(x, 0, 0)), angle, V(0, 1, 0)), -pivot);
@@ -119,12 +151,12 @@ struct FleetBoat {
                 b.foils.push_back({{0, -.42f, -.75f}, .065f});
                 for (float x : outboards) {
                     // The submerged lower units steer even when the props unload on plane.
-                    b.foils.push_back({{x, -.39f, 4.74f}, .045f, .38f});
-                    b.drives.push_back({.outlet = {x, -.391f, 4.784f},
+                    b.foils.push_back({anglerFoil(x) + V(x, 0, 0), .045f, .38f});
+                    b.drives.push_back({.outlet = anglerOutlet(x) + V(x, 0, 0),
                                         .thrust = 7100,
                                         .freeSpeed = 26.f,
                                         .helm = .38f,
-                                        .diameter = .36f});
+                                        .diameter = anglerDiameter});
                 }
             }
             return;
@@ -136,7 +168,7 @@ struct FleetBoat {
             member(PortGate, "thunder-bucket-0");
             member(StarboardGate, "thunder-bucket-1");
             half = {1.26f, .66f, 6.1f};
-            origin = {0, .58f, 0};
+            origin = cockpit::thunderOrigin;
             b.mass = 6500.f;
             b.hulls.push_back({{0, -.1f, 0}, 11.9f, 2.45f, .53f, .014f, 11.f});
             for (V pivot : jets) {
@@ -153,7 +185,7 @@ struct FleetBoat {
             member(Bucket, "jet-190-bucket");
             member(Wheel, "jet-190-wheel");
             half = {1.16f, .44f, 2.77f};
-            origin = {0, .34f, 0};
+            origin = cockpit::jetOrigin;
             b.mass = 1410; // 1.376 cubic metres displaced at the modeled waterline
             b.hulls.push_back({{0, -.1f, 0}, 5.35f, 2.18f, .34f, .0082f, 9.f});
             b.drives.push_back({.type = Dynamics::Propulsion::Waterjet,
@@ -189,11 +221,12 @@ struct FleetBoat {
             member(Rudder, "sloop-22-rudder");
             member(Propeller, "sloop-22-prop");
             half = {1.13f, .61f, 3.2f};
-            origin = {0, 1.52f, -.3221f};
+            origin = cockpit::sloopOrigin;
             b.mass = 1190;
             b.hulls.push_back({{0, -.1f, 0}, 5.89f, 2.05f, .51f, .032f});
             b.foils = {{{0, -1.03f, 0}, .86f}, {{0, -.52f, 3.35f}, .24f, .55f}};
-            b.sails = {{{0, 3.45f, .48f}, 10.38f, 1.4f, .29f, .914f}, {{0, 3.1f, -1.37f}, 8.66f, 1.1f, .24f, .96f}};
+            b.sails = {{{0, 3.45f, .48f}, 10.38f, SailRig::cut(false, false).maxSheet(), .29f, .914f},
+                       {{0, 3.1f, -1.37f}, 8.66f, SailRig::cut(false, true).maxSheet(), .24f, .96f}};
             b.drives.push_back(
                 {.outlet = {-.527f, -.377f, 3.789f}, .thrust = 840, .freeSpeed = 4.5f, .helm = .32f, .diameter = .22f});
         } else {
@@ -205,14 +238,15 @@ struct FleetBoat {
             member(SecondRudder, "tiki-rudder-starboard");
             member(TillerLink, "tiki-link");
             half = {2.30f, .50f, 3.90f};
-            origin = {0, .40f, 0};
+            origin = tikiOrigin;
             b.mass = 1070;
             for (float x : {-1.7f, 1.7f}) {
                 b.hulls.push_back({{x, -.1f, 0}, 6.84f, 1.2f, .4f, .011f});
                 b.foils.push_back({{x, -.34f, .02f}, .45f});
                 b.foils.push_back({{x, -.36f, 3.52f}, .145f, .5f});
             }
-            b.sails = {{{0, 4.24f, .81f}, 17.09f, 1.39f, .29f, 1.185f}, {{0, 3.45f, -1.54f}, 9.37f, 1.04f, .24f, .91f}};
+            b.sails = {{{0, 4.24f, .81f}, 17.09f, SailRig::cut(true, false).maxSheet(), .29f, 1.185f},
+                       {{0, 3.45f, -1.54f}, 9.37f, SailRig::cut(true, true).maxSheet(), .24f, .91f}};
             b.drives.push_back(
                 {.outlet = {0, -.225f, 2.87f}, .thrust = 850, .freeSpeed = 5.f, .helm = .35f, .diameter = .22f});
         }
@@ -220,6 +254,12 @@ struct FleetBoat {
 
     void setControls(float dt, float throttle, float rudder, float speed, float yawRate) {
         control.helm = rudder;
+        // One in/out control pays out each sheet in proportion to its
+        // usable travel. The aerodynamic solver sees the same stop as the rig.
+        if (rigged()) {
+            for (size_t i = 0; i < cloth.size(); ++i)
+                dynamics.sails[i].maxSheet = SailRig::cut(type == Tiki, i == 1).maxSheet(control.sheetLimit);
+        }
         for (auto& motor : dynamics.drives) motor.command = throttle;
         auto& drive = dynamics.drives.front();
         if (type == Jet) {
@@ -254,8 +294,8 @@ struct FleetBoat {
             const float angle = control.helm * drive.helm;
             for (size_t i = 0; i < outboards.size(); ++i) {
                 const auto swivel = outboardPose(outboards[i], angle);
-                dynamics.drives[i].outlet = V(swivel * glm::vec4(0, -.391f, 4.784f, 1));
-                dynamics.foils[1 + i].centre = V(swivel * glm::vec4(0, -.39f, 4.74f, 1));
+                dynamics.drives[i].outlet = V(swivel * glm::vec4(anglerOutlet(outboards[i]), 1));
+                dynamics.foils[1 + i].centre = V(swivel * glm::vec4(anglerFoil(outboards[i]), 1));
             }
             // The outside chine carries more load in a powered turn.
             control.balance = .20f * control.helm * glm::smoothstep(2.f, 11.f, speed);
@@ -355,6 +395,12 @@ struct FleetBoat {
     void trimCloth(double time, V apparent) {
         const float dt = lastWind < 0 ? 1.f : float(std::clamp(time - lastWind, 0., .1));
         lastWind = time;
+        if (type == Sloop) {
+            // Same sample as the sails, even when running under auxiliary power.
+            // The wand points into the flow. In a calm, keep the last bearing.
+            windKnots = glm::length(glm::vec2(apparent.x, apparent.z)) * 1.9438445f;
+            if (windKnots >= .5f) windFrom = std::atan2(-apparent.x, apparent.z);
+        }
         for (size_t i = 0; i < cloth.size(); ++i) cloth[i].advance(dt, apparent, dynamics.sails[i].sheet, i == 1);
     }
 
@@ -394,35 +440,105 @@ struct FleetBoat {
                                     .snow = 0.f});
     }
 
-    void place(Assets& assets, M hull, float distance, float dt, bool cut, Rider rider) {
-        if (harbourHull()) return;
+    void bindFabric(Assets& assets, Rider rider, Id id, int index) {
+        const auto& model = assets.model(id);
+        const auto parts = model->parts();
+        const auto maps = model->textures();
+        const SailPrint print(type == Tiki, index == 1, parts.size());
+        if (!rider.fabric || parts.size() <= print.part || maps.size() != 2 || !maps[0] || !maps[1]) return;
+        auto& handle = canvasMaterial[index];
+        if (handle == parts[print.part].material) return;
+        handle = parts[print.part].material;
+        assets.scene().setMaterial(handle, {.surface = rider.fabric,
+                                            .roughness = print.roughness,
+                                            .doubleSided = true,
+                                            .textures = {maps[0]->texture(), {}, maps[1]->texture()},
+                                            .name = index ? "Jib fabric" : "Mainsail fabric"});
+    }
+
+    void updateBulkhead(Assets& assets, Rider rider, const M& hull) {
+        bulkheadLive = false;
+        if (lod != 0 || !rider.bulkhead) return;
+        const auto& model = assets.model(models[lod][Body]);
+        const auto parts = model->parts();
+        const auto maps = model->textures();
+        if (parts.size() <= BulkheadPrint::part || maps.size() != BulkheadPrint::textures || !maps[BulkheadPrint::map])
+            return;
+        // The hull's bow is -Z. Clockwise headings put east at +90 degrees.
+        compass = std::atan2(-hull[2].x, hull[2].z);
+        const glm::vec4 rotation(std::cos(compass), std::sin(compass), std::cos(windFrom), -std::sin(windFrom));
+        const float readout = rider.capsized ? -1.f : std::clamp(std::round(windKnots), 0.f, 99.f);
+        const float lamp = rider.capsized ? 0.f : rider.lamps ? .29f : .042f;
+        assets.scene().setMaterial(parts[BulkheadPrint::part].material,
+                                   {.surface = rider.bulkhead,
+                                    .roughness = BulkheadPrint::roughness,
+                                    .metallic = BulkheadPrint::metallic,
+                                    .doubleSided = true,
+                                    .textures = {maps[BulkheadPrint::map]->texture()},
+                                    .params = {rotation, glm::vec4(readout, lamp, 0, 0)},
+                                    .name = "Mistral paint and instruments"});
+        bulkheadLive = !rider.capsized;
+    }
+
+    void updateJetPanel(Assets& assets, Rider rider, bool cut) {
+        jetPanel = {};
+        const auto id = models[lod][Body];
+        const auto skins = assets.model(id)->skins();
+        if (skins.empty()) return; // Far levels have no cockpit controls.
+        const auto& bind = skins[0].inverseBindMatrices;
+        if (bind.size() != 1 && bind.size() != 3) return;
+        const float command = rider.capsized ? 0.f : rider.throttle;
+        jetPanel.x = -command * (command > 0.f ? .45f : .29f);
+        if (bind.size() == 3) {
+            // Dial zero is 135 degrees left of vertical. The two existing
+            // pointers are parked at different angles in the library.
+            const auto travel = [](float t) { return glm::radians(135.f - 270.f * std::clamp(t, 0.f, 1.f)); };
+            const float rpm = rider.capsized ? 0.f : std::abs(dynamics.drives.front().rpm);
+            jetPanel.y = travel(std::abs(rider.speed) * (1.9438445f / 50.f)) - 2.32f;
+            jetPanel.z = travel(rpm) - 1.945f;
+        }
+        std::array<M, 3> rotations;
+        for (std::size_t i = 0; i < bind.size(); ++i) {
+            // Each rigid joint's local +Z is the pivot axis from Saltwind.
+            const M frame(glm::transpose(glm::mat3(bind[i])));
+            const M basis = glm::translate(frame, -V(bind[i][3]));
+            rotations[i] = glm::rotate(basis, jetPanel[int(i)], V(0, 0, 1)) * bind[i];
+        }
+        assets.setJointPalette(id, 0, std::span(rotations).first(bind.size()), cut);
+    }
+
+    static bool selectLevel(Assets& assets, const auto& group, float distance, int& current) {
         // Keep the entire previous level visible until every member of
         // the next level has arrived. Use a dead band on return.
         constexpr float range[] = {24, 65, 155};
-        int next = std::max(0, lod);
+        int next = std::max(0, current);
         while (next < 3 && distance > range[next]) ++next;
         while (next > 0 && distance < range[next - 1] * .88f) --next;
         auto complete = [&](int level) {
-            for (auto id : models[level])
+            for (auto id : group[level])
                 if (id && !assets.model(id).ready()) return false;
             return true;
         };
         if (!complete(next)) {
             const int wanted = next;
-            next = lod;
+            next = current;
             // Initial streaming may finish a different authored level first.
             if (next < 0)
                 for (int i = 0; i < 4; ++i)
                     if (complete(i) && (next < 0 || std::abs(i - wanted) < std::abs(next - wanted))) next = i;
         }
-        if (next < 0) return;
-        if (lod != next) {
-            if (lod >= 0)
-                for (auto id : models[lod])
-                    if (id) assets.setVisible(id, false);
-            lod = next;
-            cut = true;
-        }
+        if (next < 0 || current == next) return false;
+        if (current >= 0)
+            for (auto id : group[current])
+                if (id) assets.setVisible(id, false);
+        current = next;
+        return true;
+    }
+
+    void place(Assets& assets, M hull, float distance, float dt, bool cut, Rider rider) {
+        if (harbourHull()) return;
+        if (selectLevel(assets, models, distance, lod)) cut = true;
+        if (lod < 0) return;
         auto draw = [&](Part part, M transform, bool visible = true) {
             auto id = models[lod][part];
             assets.setTransform(id, glm::translate(transform, -origin), cut);
@@ -433,6 +549,7 @@ struct FleetBoat {
             return glm::translate(glm::rotate(glm::translate(base, pivot), angle, glm::normalize(axis)), -pivot);
         };
         draw(Body, hull);
+        if (type == Sloop) updateBulkhead(assets, rider, hull);
         const auto& drive = dynamics.drives[0];
         const float helm = control.helm;
         if (type == Thunder) {
@@ -477,23 +594,25 @@ struct FleetBoat {
             draw(Nozzle, jet);
             draw(Bucket, rotate(jet, {0, -.15f, 2.49f}, {1, 0, 0}, drive.bucket * 1.1f));
             draw(Wheel, rotate(hull, {.602f, .876f, -.193f}, {0, .382683f, .92388f}, -helm * 2.f));
+            updateJetPanel(assets, rider, cut);
             return;
         }
         bool cat = type == Tiki;
-        V mast = cat ? V(0, 1.697f, -.375f) : V(0, 1.91f, -.434f);
-        V tack = cat ? V(0, 1.04f, -3.48f) : V(0, .976f, -3.09f);
-        V stay = cat ? V(0, 7.11f, 2.928f) : V(0, 7.349f, 2.52f);
-        M boom = rotate(hull, mast, up, -dynamics.sails[0].sheet);
-        auto canvas = [&](Part part, int i, M transform, V pivot, V axis) {
+        auto canvas = [&](Part part, int i) {
+            const auto plan = SailRig::cut(cat, i == 1);
+            const auto sheet = dynamics.sails[i].sheet;
+            const auto transform = rotate(hull, plan.tack, plan.axis, -sheet);
             const auto id = models[lod][part];
-            if (control.canvas > 0.f) assets.setJointPalette(id, 0, cloth[i].pose(pivot + origin, axis), cut);
+            bindFabric(assets, rider, id, i);
+            if (control.canvas > 0.f) assets.setJointPalette(id, 0, cloth[i].pose(origin, plan, sheet), cut);
             draw(part, transform, control.canvas > 0.f);
+            return transform;
         };
-        canvas(Main, 0, boom, mast, up);
-        canvas(Jib, 1, rotate(hull, tack, stay, -dynamics.sails[1].sheet), tack, stay);
+        const M boom = canvas(Main, 0);
+        canvas(Jib, 1);
         spin = std::remainder(spin + drive.rpm * 185.f * dt, glm::two_pi<float>());
         if (cat) {
-            draw(Propeller, rotate(hull, {0, -.125f, 2.871f}, {0, 0, 1}, spin));
+            draw(Propeller, rotate(hull, tikiShaft, {0, 0, 1}, spin));
             const V axis{0, 1, .4465f};
             const float angle = helm * .5f;
             for (float x : {-1.7f, 1.7f})
