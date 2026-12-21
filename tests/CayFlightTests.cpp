@@ -26,6 +26,18 @@ void tick(CayFlight& f, float dt) {
     f.step(dt, 0, 0, 0);
     check(std::abs(glm::length(f.attitude) - 1.f) < .0001f, "invalid attitude");
     check(std::isfinite(f.pos.x + f.pos.y + f.altitude + f.speed), "nonfinite trajectory");
+    // Follow both tips and the tail through turns, rolls and touchdown.
+    // A world-aligned volume or a second CG offset would shear off the light.
+    constexpr float sea = 17.f;
+    const auto frame = f.frame(sea);
+    const auto origin = glm::vec3(f.pos.x, sea + f.altitude + CayFlight::cg, f.pos.y);
+    check(glm::distance(glm::vec3(frame[3]), origin) < .0005f, "moving light origin");
+    for (glm::vec3 point : {glm::vec3(5.5f, 2.3f, 0), glm::vec3(-5.5f, 2.3f, 0), glm::vec3(0, 2.7f, -5.f)}) {
+        const auto local = point - glm::vec3(0, CayFlight::cg, 0);
+        const auto world = origin + f.attitude * local;
+        check(glm::distance(glm::vec3(frame * glm::vec4(local, 1.f)), world) < .001f, "probe frame slipped");
+        check(glm::distance(glm::vec3(f.pose(sea) * glm::vec4(point, 1.f)), world) < .001f, "airframe slipped");
+    }
 }
 void roll(float dt, float sign) {
     auto f = airborne(55, 1);

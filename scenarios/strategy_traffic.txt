@@ -1,0 +1,148 @@
+# Two live hulls, no scripted motion after cast-off. The bowrider
+# previously got struck amidships and both orders were lost.
+set sea calm
+wait .6
+set boat_x -2.91
+set boat_z -354.61
+set boat_yaw 0
+click @nav_bowrider
+set boat_x -55
+set boat_z -452.6
+set boat_yaw -90
+wait .3
+click 879 396 right
+expect nav_goal == 1
+expect nav_goal_z > -460
+expect nav_goal_z < -440
+click @nav_boat
+click 870 382 right
+expect nav_goal == 1
+expect nav_goal_x < 3
+expect nav_goal_x > -4
+
+wait 7.1
+expect nav_yield == 0
+click @nav_bowrider
+expect nav_yield == 1
+expect nav_goal == 1
+expect nav_speed > 2
+expect nav_speed < 6
+wait 2.8
+capture crossing.png
+expect nav_x < -12
+expect nav_z > -454
+expect nav_z < -451
+click @nav_boat
+expect nav_yield == 0
+expect nav_speed > 12
+until nav_z < -478 4
+click @nav_bowrider
+expect nav_goal == 1
+expect nav_yield == 0
+until nav_goal == 0 17
+expect nav_x > 70
+expect nav_x < 75
+expect nav_z > -454
+expect nav_z < -451
+click @nav_boat
+expect nav_goal == 0
+expect nav_z < -565
+expect nav_x > -4
+expect nav_x < 0
+
+# Reciprocal courses. Verify both keels have moved off the original
+# centreline and orders remain live until each destination is reached.
+tap Escape
+click @nav_restart
+set sea calm
+wait .6
+set boat_x 81
+set boat_z -452.6
+set boat_yaw 90
+click @nav_bowrider
+set boat_x -75
+set boat_z -452.6
+set boat_yaw -90
+wait .3
+click 886 396 right
+expect nav_goal == 1
+expect nav_goal_z > -460
+expect nav_goal_z < -440
+click @nav_boat
+click 856 396 right
+expect nav_goal == 1
+expect nav_goal_x < -100
+expect nav_goal_x > -130
+
+wait 8
+expect nav_yield == 1
+expect nav_z < -454
+click @nav_bowrider
+expect nav_yield == 1
+expect nav_z > -450
+wait 3.8
+capture reciprocal.png
+expect nav_z > -450
+expect nav_speed > 6
+click @nav_boat
+expect nav_z < -455
+expect nav_speed > 6
+wait 2
+expect nav_yield == 0
+expect nav_goal == 1
+click @nav_bowrider
+expect nav_yield == 0
+expect nav_goal == 1
+until nav_goal == 0 23
+expect nav_x > 127
+expect nav_x < 134
+expect nav_z > -454
+expect nav_z < -451
+click @nav_boat
+expect nav_goal == 0
+expect nav_x > -123
+expect nav_x < -115
+expect nav_z > -454
+expect nav_z < -451
+
+# A faster cruiser follows a bowrider to its berth, passes under power
+# and continues to its own destination. It used to have to back out.
+tap Escape
+click @nav_restart
+set sea calm
+wait .6
+set boat_x -90
+set boat_z -452.60
+set boat_yaw -90
+click @nav_bowrider
+set boat_x -60
+set boat_z -452.6
+set boat_yaw -90
+wait .3
+click 879 396 right
+expect nav_goal == 1
+expect nav_goal_z > -460
+expect nav_goal_z < -440
+click @nav_boat
+click 892 396 right
+expect nav_goal == 1
+expect nav_goal_x < 190
+expect nav_goal_x > 168
+wait 9
+expect nav_yield == 1
+expect nav_speed > 5
+wait 14.8
+expect nav_speed > 3
+expect nav_goal == 1
+expect nav_z > -445
+capture overtake.png
+until nav_goal == 0 24
+expect nav_x > 177
+expect nav_x < 184
+expect nav_z > -454
+expect nav_z < -451
+click @nav_bowrider
+expect nav_goal == 0
+expect nav_x > 70
+expect nav_x < 74
+quit

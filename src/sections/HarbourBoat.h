@@ -10,7 +10,7 @@ namespace demo {
 // vertex alpha let the navigation lenses and the wheelhouse share the hull draw.
 struct HarbourBoat : private BoatBuilder {
     enum Type { Pilot, Angler, Yacht };
-    Mesh mesh, panes, trim, sole, needle, wheel, lever;
+    Mesh mesh, panes, trim, sole, needle;
     std::vector<V> helmStations;
     const Type type;
     const float half, beam, freeboard;
@@ -18,8 +18,6 @@ struct HarbourBoat : private BoatBuilder {
         V position, direction;
         bool stern;
     };
-    static constexpr V helmHub() { return {0, -.125f, .249f}; }
-    static constexpr V throttlePivot() { return {.438f, -.14f, 0}; }
     static constexpr V gauge(int index) { return {index ? .273f : .138f, .032f, .051f}; }
     static constexpr int washCount = 12;
     static const std::array<UnderwaterLamp, washCount>& underwaterLamps();
@@ -76,7 +74,6 @@ private:
         Pool,
         Topsides,
         Lining,
-        Tread,
         Joinery,
         SunDeck,
         Bulkhead,
@@ -98,7 +95,7 @@ private:
     std::size_t next = 0;
     void finish(Finish f) {
         // Split the paint interval so only the exterior picks up wave caustics.
-        // The lining shares canvas shading, treads and joinery share teak.
+        // The lining shares canvas shading, joinery shares teak.
         float code = (float(f) + 0.5f) / 8.f;
         if (f == Topsides) code = 0.f;
         if (f == WorkPaint) code = workCode;
@@ -107,7 +104,6 @@ private:
         if (f == FlutedOak) code = reedCode;
         if (f == Quartz) code = 0.045f;
         if (f == Bulkhead) code = bulkheadCode;
-        if (f == Tread) code = 0.84f;
         if (f == Joinery) code = 0.86f;
         while (next < mesh.vertices.size()) mesh.vertices[next++].color.a = code;
     }
@@ -200,7 +196,6 @@ private:
                             {0.88f, 1.f, white},
                             {0.856f, 0.68f, V(0.168f, 0.189f, 0.181f)},
                             {0, 0.68f, teak}};
-        const float r = 0.018f;
         for (float s : {-1.f, 1.f}) {
             for (int j = 1; j < int(std::size(hull)); ++j) {
                 const auto a = hull[j - 1], b = hull[j];
@@ -257,26 +252,8 @@ private:
             pilotPorts(s);
             for (int j = 0; j < 3; ++j)
                 drain(0.829f + j * 0.019f, 0.39f, 0.033f);
-            const float stop = 0.36f;
-            const int posts = 5;
-            const float h = 0.56f;
-            for (int j = 0; j <= posts; ++j) {
-                const V a = edge(0.02f + (stop - 0.02f) * j / posts, s, 0.939f, 0.99f);
-                bar(a - 0.021f * up, a + 0.019f * up, 0.048f);
-                bar(a, a + h * up, r);
-            }
-            for (float dh : {0.49f, 1.f}) {
-                tube(mesh, rail, r, 40,
-                     [&](float t) { return edge(0.02f + (stop - 0.02f) * t, s, 0.939f, 0.99f) + up * h * dh; });
-                finish(Steel);
-            }
-            for (float t : {0.27f, 0.78f}) {
-                const V p = edge(t, s, 0.942f, 1.f);
-                bar(p, p + up * 0.067f, 0.03f);
-                bar(p + up * 0.067f - aft * 0.12f, p + up * 0.067f + aft * 0.12f, 0.022f);
-            }
         }
-        // A foredeck hatch, windlass and stem roller.
+        // The Saltwind pilot deck carries the rails, roller and cleats.
         for (float s : {-1.f, 1.f}) {
             patch(mesh, white, 18, 1, [&](float u, float v) {
                 const V a = edge(u * 0.335f, s, 0.885f, 0.994f);
@@ -287,7 +264,6 @@ private:
         const V nose = edge(0.172f, 0, 0, 1.02f);
         block(nose, {0.38f, 0.054f, 0.287f}, rubber, Glass, 0.043f);
         block(nose + up * 0.045f, {0.35f, 0.027f, 0.25f}, smoke, Glass, 0.024f);
-        bar(edge(0.033f, -1, 0.83f, 1.034f), edge(0.033f, 1, 0.83f, 1.034f), r * 2);
     }
 
     // Horizontal sections have a long elliptical stem and a much tighter
@@ -414,28 +390,6 @@ private:
             }
         }
         helmStations.push_back(p);
-        bar(p - up * 0.133f, p + helmHub(), 0.033f);
-        if (!wheel.indices.empty()) return;
-        // The wheel and lever were welded into the instrument cluster.
-        // Keep their original surfaces, local to the two rotation axes.
-        std::swap(mesh, wheel);
-        next = 0;
-        const auto rim = [&](float t) {
-            float a = t * 2 * pi;
-            return 0.174f * V(std::cos(a), std::sin(a), -0.35f * std::sin(a));
-        };
-        tube(mesh, rubber, 0.018f, 24, rim, aft);
-        finish(Canvas);
-        for (int i = 0; i < 3; ++i) bar({}, rim(i / 3.f + 0.083f), 0.01f);
-        globe({}, V(0.041f), rail, Steel);
-        std::swap(mesh, wheel);
-        std::swap(mesh, lever);
-        next = 0;
-        const V grip(0, .222f, .108f);
-        bar({}, grip, 0.013f);
-        globe(grip, V(0.034f), rubber);
-        std::swap(mesh, lever);
-        next = mesh.vertices.size();
     }
     void pilotHouse() {
         // Broad paired windscreens, a sliding side sash and an off-centre
@@ -480,15 +434,9 @@ private:
             bar(side(0.62f, 0) + out * 0.026f, side(0.601f, 1) + out * 0.026f, 0.012f);
             const auto screen = [&](float u, float v) { return front(s * (0.044f + u * 0.854f), 0.393f + v * 0.488f); };
             pane(screen, glm::normalize(V(0, 0.352f, -1)), 0.081f);
-            bar(screen(0.18f, 0.01f) - aft * 0.065f, screen(0.71f, 0.39f) - aft * 0.065f, 0.014f, rubber);
-            bar(screen(0.53f, 0.21f) - aft * 0.072f, screen(0.88f, 0.56f) - aft * 0.072f, 0.017f, rubber);
+            // The wiper spindle, wiping lip and handrails follow the pane in the Saltwind assembly.
             bar(flank(0, 0.344f), flank(1, 0.344f), 0.023f, rubber, Canvas);
             bar(flank(0, 0.344f) + out * 0.02f, flank(1, 0.344f) + out * 0.02f, 0.011f);
-            for (float u : {0.13f, 0.84f}) {
-                const V base = flank(u, 0.897f);
-                bar(base, base + out * 0.079f, 0.021f);
-            }
-            bar(flank(0.13f, 0.897f) + out * 0.079f, flank(0.84f, 0.897f) + out * 0.079f, 0.017f);
         }
         wall([&](float u, float v) { return rear(-1.f + 0.824f * u, v); }, 0.156f, 0.877f, 0.448f, 0.834f);
         patch(mesh, white, 1, 1, [&](float u, float v) { return rear(0.663f + 0.337f * u, v); });
@@ -497,22 +445,12 @@ private:
         const V door(0.344f, 1.827f, 1.686f);
         wall([&](float u, float v) { return door + V(-0.56f + 1.052f * u, -0.91f + 1.921f * v, 0.081f); }, 0.211f,
              0.854f, 0.501f, 0.856f);
-        for (float x : {-0.541f, 0.465f}) bar(door + V(x, -0.91f, 0.088f), door + V(x, 0.991f, 0.088f), 0.025f, rubber);
         pane([&](float u, float v) { return door + V(-0.351f + 0.702f * u, 0.041f + 0.708f * v, 0.096f); }, aft,
              0.081f);
         block({0, 1.432f, -1.194f}, {1.039f, 0.394f, 0.318f}, white, Paint, 0.071f);
         helmPad({0, 1.845f, -1.188f}, {1.062f, 0.063f, 0.369f}, 0.058f, 0.509f);
-        for (float s : {-1.f, 1.f}) {
-            V foot(s * 0.536f, 1.021f, -0.159f);
-            bar(foot, foot + up * 0.448f, 0.081f);
-            block(foot + up * 0.479f, {0.337f, 0.097f, 0.304f}, teak, Canvas, 0.093f);
-            block(foot + V(0, 0.751f, 0.273f), {0.337f, 0.295f, 0.095f}, teak, Canvas, 0.089f);
-            block(foot + V(0, 1.071f, 0.279f), {0.219f, 0.095f, 0.084f}, white, Canvas, 0.071f);
-            block({s * 0.544f, 1.598f, 1.281f}, {0.431f, 0.158f, 0.226f}, smoke, Canvas, 0.097f);
-        }
+        // The Saltwind interior includes the seats, slides, aft locker and door furniture.
         instruments({0.509f, 1.782f, -0.809f});
-        bar(door + V(0.331f, -0.126f, 0.131f), door + V(0.209f, -0.126f, 0.131f), 0.022f);
-        for (int j = 0; j < 5; ++j) block(door + V(0, -0.53f + j * 0.055f, 0.095f), {0.239f, 0.012f, 0.018f}, rubber);
         slab({1.284f, -1.558f, 1.984f, 0.316f, 0.234f}, 2.852f, 2.957f, white);
         slab({1.293f, -1.57f, 1.993f, 0.328f, 0.244f}, 2.922f, 2.947f, rubber, Canvas);
         slab({1.26f, -1.54f, 1.966f, 0.305f, 0.224f}, 2.952f, 2.991f, white);
@@ -521,7 +459,6 @@ private:
     void navigation(V p, float width, float height) {
         for (float s : {-1.f, 1.f}) {
             const V socket = p + across * (s * width);
-            block(socket, {0.071f, 0.049f, 0.113f}, rubber);
             globe(socket + across * (0.059f * s), {0.042f, 0.041f, 0.064f},
                   s < 0 ? V(1, 0.016f, 0.007f) : V(0.012f, 1, 0.29f), Lens);
         }
@@ -533,27 +470,7 @@ private:
         block({0, 0.904f, 0}, {1.102f, 0.174f, 1.66f}, white);
         pilotBridge();
         inboard();
-        for (float s : {-1.f, 1.f}) {
-            const auto toe = [&](float u) { return edge(0.724f + u * 0.276f, s, 0.94f, 1.f); };
-            for (float u : {0.f, 0.405f, 0.785f, 1.f}) {
-                const V p = toe(u);
-                bar(p - up * 0.014f, p + up * 0.028f, 0.049f);
-                bar(p, p + up * 0.436f, 0.017f);
-            }
-            for (float height : {0.215f, 0.436f}) {
-                tube(mesh, rail, 0.018f, 48, [&](float t) { return toe(t) + up * height; });
-                finish(Steel);
-                bar(toe(1) + up * height, toe(1) * V(0, 1, 1) + up * height, 0.018f);
-            }
-            // Grab rails return to the deck on both sides of the ladder.
-            bar({s * 1.042f, 3.012f, 1.841f}, {s * 1.042f, 3.661f, 1.833f}, 0.021f);
-            bar({s * 1.042f, 3.661f, 1.833f}, {s * 0.981f, 3.666f, 1.536f}, 0.021f);
-        }
-        for (float x : {-0.86f, -0.439f}) bar({x, 0.83f, 1.934f}, {x, 3.47f, 1.721f}, 0.024f);
-        for (int i = 0; i < 10; ++i) {
-            const V p(-0.86f, 1.03f + 0.25f * i, 1.92f - 0.02f * i);
-            bar(p, p + across * 0.421f, 0.016f);
-        }
+        // Saltwind also supplies the boarding ladder and its hand returns.
         navigation({0, 4.55f, 0.83f}, 1.148f, 0.47f);
     }
     void angler() {
@@ -566,8 +483,6 @@ private:
                 return V(s * (0.012f + 0.696f * u), 1.481f + v * 0.68f, -0.83f + 0.23f * v);
             };
             pane(glass, glm::normalize(V(0, 0.338f, -1)), 0.052f);
-            bar(glass(1, 0), glass(1, 1), 0.032f, rubber);
-            bar(glass(0, 1), glass(1, 1), 0.028f, rubber);
             const V fascia(s * .327f, 1.307f, .282f);
             const auto first = mesh.vertices.size();
             block(fascia, {.264f, .113f, .033f}, smoke, Glass, .028f);
@@ -586,14 +501,7 @@ private:
             patch(panes, smoke, 1, 1, [&](float u, float v) {
                 return V(s * 0.712f, 1.492f + 0.666f * v, -0.827f + 0.23f * v + u * (0.662f - 0.266f * v));
             });
-            bar({s * 0.72f, 1.494f, -0.163f}, {s * 0.72f, 2.16f, -0.201f}, 0.027f, rubber);
-            bar({s * 0.72f, 2.16f, -0.201f}, {s * 0.72f, 2.16f, -0.61f}, 0.027f, rubber);
-            bar({s * 0.765f, 1.07f, -0.481f}, {s * 0.765f, 1.308f, -0.481f}, 0.021f);
-            block({s * 0.729f, 1.128f, -0.18f}, {0.016f, 0.203f, 0.179f}, rail, Steel);
-            for (int j = 0; j < 5; ++j)
-                block({s * 0.751f, 1.008f + 0.059f * j, -0.181f}, {0.012f, 0.011f, 0.127f}, rubber);
         }
-        navigation({0, 2.557f, -0.44f}, 1.082f, 0.43f);
     }
     void pilotBridge();
     void inboard();
@@ -605,7 +513,7 @@ private:
     void loungeBar();
     void terraceSteps();
     void upholstered(V centre, V half, float radius, V cloth);
-    void wicker(V base, V back, bool daybed);
+    void sunFrame(V base, V back);
     void pillow(V centre, V back, V colour, float roll, float tilt, float seed, float seat);
     void refreshmentTray(V centre);
     void foredeck();

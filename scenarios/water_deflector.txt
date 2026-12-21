@@ -1,0 +1,63 @@
+# Both reversing deflectors share their active jet's yaw. The rods, gates
+# and nozzles use the same cut, including a return to the closest camera.
+section water
+windows off
+set helm 1
+set cruise thunder
+set quality medium
+set sky trades
+set time_of_day 14
+until fleet_ready == 1 32
+set rider_view 0
+set follow 0
+set wind 1.12
+set swell .01
+set boat_yaw 0
+set boat_x -60
+set boat_z -520
+camera 84 1.5 1.60 -59.87 .161 -513.77
+wait .94
+expect craft_lod == 0
+expect reverse_bucket == 0
+expect drive_angle == 0
+capture cylinder.png
+down D
+wait .85
+expect drive_angle > 22.1
+set throttle -.06
+wait .17
+expect reverse_bucket > .25
+expect reverse_bucket < .77
+capture stroke.png
+wait .25
+expect reverse_bucket == 1
+capture lowered.png
+up D
+down A
+wait 1.18
+expect drive_angle < -22.1
+expect reverse_bucket == 1
+up A
+set freeze 1
+camera 19 10 38 -60 0 -520
+wait .22
+expect craft_lod == 1
+camera -80 18 105 -60 0 -520
+wait .22
+expect craft_lod == 2
+camera 12 22 205 -60 .7 -520
+wait .22
+expect craft_lod == 3
+camera 11 -9 3.78 -60 -.13 -513.62
+wait .26
+expect craft_lod == 0
+expect reverse_bucket == 1
+capture buckets.png
+set lamps 1
+set throttle .10
+set freeze 0
+wait .42
+expect reverse_bucket == 0
+capture wash.png
+set lamps 0
+quit

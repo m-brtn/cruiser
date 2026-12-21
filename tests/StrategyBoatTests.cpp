@@ -1,5 +1,5 @@
-#include "StrategyBoat.h"
 #include "StrategyFoam.h"
+#include "StrategyTraffic.h"
 
 #include <cstdio>
 
@@ -37,9 +37,102 @@ int main() {
     constexpr NavigationHull bowrider{.35f, 1.f, 2.9f, 9.f};
     constexpr NavigationHull cruiser{.52f, 1.7f, 5.51f, 13.5f};
     constexpr NavigationHull yacht{1.08f, 3.85f, 18.5f, 68.f};
+    // Crossing, overtake, end-on. Routes and water physics stay live
+    // while only the automatically controlled vessel limits its speed.
+    Traffic traffic;
+    Traffic::Fleet tracks{{
+        {{{-25, 0}, glm::radians(90.f), 6}, bowrider, true},
+        {{{0, 42}, 0, 10}, cruiser, true},
+        {{{800, 50}, 0, 0}, yacht, false},
+    }};
+    traffic.update(tracks);
+    check(traffic.yielding(0) && !traffic.yielding(1) && traffic.limits[0].speed < 6,
+          "smaller crossing vessel slows before entering the lane");
+    tracks[0].pose.speed = 1;
+    traffic.update(tracks);
+    check(traffic.yielding(0), "braking does not cancel the agreement");
+    tracks[1].pose.position.y = -20;
+    traffic.update(tracks);
+    check(!traffic.yielding(0) && !traffic.yielding(1), "clear astern");
+    tracks[0].pose.speed = 6;
+    tracks[0].automatic = false;
+    tracks[1].pose.position.y = 42;
+    traffic.update(tracks);
+    check(!traffic.yielding(0) && traffic.yielding(1), "manual boat keeps the helm");
+    tracks[0].automatic = true;
+    tracks[0].pose = {{0, 0}, 0, 4};
+    tracks[1].pose = {{0, 24}, 0, 11};
+    traffic.update(tracks);
+    check(!traffic.yielding(0) && traffic.yielding(1) && traffic.limits[1].speed < 11, "overtaking boat slows");
+    tracks[1].pose.position.x = 12;
+    traffic.update(tracks);
+    check(!traffic.yielding(1), "parallel lanes");
+    tracks[0].pose = {{0, 34}, 0, 8};
+    tracks[1].pose = {{0, -30}, glm::radians(180.f), 8};
+    traffic.update(tracks);
+    check(traffic.limits[0].lane && traffic.limits[1].lane &&
+              traffic.limits[0].aim(tracks[0].pose.position, tracks[0].hull.turnRadius)->x > 0 &&
+              traffic.limits[1].aim(tracks[1].pose.position, tracks[1].hull.turnRadius)->x < 0,
+          "meet port to port with clear water on both starboard sides");
+    tracks[0].pose.position.y = -20;
+    tracks[1].pose.position.y = 15;
+    traffic.update(tracks);
+    check(!traffic.yielding(0) && !traffic.yielding(1), "passing ends once both sterns clear");
+    tracks[0].pose.position.y = 34;
+    tracks[1].pose.position.y = -30;
+    tracks[1].automatic = false;
+    traffic.update(tracks);
+    check(traffic.limits[0].lane && !traffic.yielding(1), "automatic vessel takes the whole passing offset");
+    tracks[0].pose.capsized = true;
+    traffic.update(tracks);
+    check(!traffic.yielding(0) && !traffic.yielding(1), "no helm for a capsized hull");
+
     pilot.survey([](V) { return -12.f; });
     pilot.configure(cruiser, 0, {});
     Pose boat{};
+    check(pilot.order({0, -100}) && pilot.order({20, -100}, {}, true) && pilot.order({20, -50}, {}, true),
+          "order three chart stops");
+    check(pilot.itinerary().size() == 3 && pilot.distanceFrom({}) == 170, "total distance follows each stop");
+    check(!pilot.order({20, -50}, {}, true) && pilot.itinerary().size() == 3, "duplicate does not cancel the leg");
+    pilot.undo();
+    check(pilot.itinerary().size() == 2, "undo only the last stop");
+    pilot.steer({{0, -100}}, 0);
+    check(pilot.destination() == V(20, -100) && pilot.itinerary().size() == 1, "handover after real arrival");
+    pilot.order({20, 0}, {}, false, 1);
+    pilot.order({20, 30}, {}, true);
+    pilot.steer({{20, 0}}, 0);
+    check(pilot.waiting() && pilot.service() == 1 && pilot.itinerary().size() == 2, "hold alongside");
+    pilot.order({-15, 48}, {20, 0}, true, 2);
+    pilot.order({-25, 10}, {20, 0}, true, 1);
+    pilot.order({-15, 48}, {20, 0}, true, 2);
+    pilot.locate(2, {-41, 39}, {20, 0});
+    check(pilot.waiting() && pilot.service() == 1 && pilot.itinerary().size() == 5 &&
+              pilot.itinerary()[2].path.front() == V(-41, 39) && pilot.itinerary().back().request == V(-41, 39),
+          "early search fix alters both future legs without releasing the current pickup");
+    for (int i = 0; i < 3; i++) pilot.undo();
+    pilot.intercept({21, 0}, {20, 0});
+    check(!pilot.waiting() && pilot.itinerary().size() == 2 && pilot.destination() == V(21, 0),
+          "track a moving contact");
+    pilot.depart({21, 0});
+    check(pilot.destination() == V(20, 30) && pilot.service() == -1, "cast off to next stop");
+    pilot.stop();
+    for (int i = 1; i <= Autopilot::limit; i++) check(pilot.order({0, -10.f * i}, {}, true), "append within capacity");
+    check(!pilot.order({0, -100}, {}, true) && pilot.itinerary().size() == Autopilot::limit, "no overflow");
+    pilot.order({0, -100});
+    check(pilot.itinerary().size() == 1, "normal order replaces whole trip");
+    const std::array anchorages{Anchorage{{18, 35}, {1, 0}, yacht.halfBeam, yacht.halfLength}};
+    pilot.setMoorings(anchorages);
+    const auto& berthed = anchorages.front();
+    check(berthed.room({28, 35}) == 0 && berthed.room({38, 35}) == 1.5f, "mooring follows the keel");
+    check(pilot.order({31, 30}) && berthed.room(*pilot.destination()) >= cruiser.standOff(),
+          "leave braking room at a point on another vessel");
+    check(pilot.order({18, 80}) && pilot.legs() > 1, "plan around a moored hull");
+    boat = {{18, 25.45f}, glm::radians(166.f)};
+    check(pilot.order({51, 54}, boat.position, false, -1, boat.forward()) && pilot.steer(boat, 0).throttle < 0,
+          "cast off astern after handing over against the yacht");
+    boat = {};
+    pilot.setMoorings({});
+    check(pilot.order({18, 80}) && pilot.legs() == 1, "vacated anchorage allows direct course");
     pilot.order({0, -100});
     auto cmd = pilot.steer(boat, 0);
     check(cmd.throttle == 1 && cmd.rudder == 0, "ahead");
@@ -100,6 +193,21 @@ int main() {
                 check(std::abs(prev.z - station.z) * key.radii.y < glm::distance(p, V(prev) * key.radii),
                       "valid beach taper between ridge stations");
             }
+        }
+    }
+
+    // A small point to port lies on the straight extension of the keel.
+    // The entire starboard turn clears it. A headland across the turn
+    // must still make the pilot back off instead of cutting the corner.
+    pilot.configure(bowrider, 0, {});
+    for (bool outside : {true, false}) {
+        const Anchorage point{{outside ? -.45f : 1.2f, -9.f}, {0, -1}, outside ? .45f : 1.2f, 1.f};
+        pilot.setMoorings(std::span(&point, 1));
+        check(pilot.order({150, 0}), "plot starboard departure");
+        for (auto v : {0.f, .25f, .8f, 1.9f}) {
+            const auto response = pilot.steer({{}, 0, v}, 0);
+            check(outside ? response.throttle > 0 : response.throttle < 0,
+                  outside ? "turn past the point without shifting astern" : "back off a blocked turn");
         }
     }
 

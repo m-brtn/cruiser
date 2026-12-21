@@ -7,7 +7,7 @@ namespace demo {
 // 6.4 m open bowrider. The hull, cockpit liner and bow seats follow nested
 // sections of the same mould. The centre aisle is open all the way to the bow.
 struct Bowrider : private BoatBuilder {
-    Mesh shell, trim, hardware, screen, teak, arch, wheel, needle, lever, motor, prop, lenses, scales;
+    Mesh shell, trim, hardware, teak, arch, wheel, needle, lever, motor, prop, lenses, scales;
     std::array<Mesh, 2> sidelights;
     static constexpr V sidelight(float side) { return {side * 0.714f, 2.322f, 2.415f}; }
     static constexpr V lensColor(float side) { return side < 0 ? V(1, 0.012f, 0.006f) : V(0.004f, 1, 0.21f); }
@@ -21,9 +21,9 @@ struct Bowrider : private BoatBuilder {
     Bowrider() {
         for (float side : {-1.f, 1.f}) {
             hull(side);
-            windscreen(side);
+            console(side);
             seat(side);
-            tower(side);
+            sidelamp(side);
         }
         lamps();
         cockpit();
@@ -137,14 +137,6 @@ private:
         tube(trim, leather, 0.006f, 12, [&](float t) { return cushion(0.60f, t); });
         for (float h : {0.42f, 0.692f})
             tube(trim, seam, 0.009f, 32, [&](float t) { return contour(t * 0.365f, s, 0.853f, h, 2.692f); });
-        tube(hardware, steel, 0.016f, 18, [&](float t) {
-            return contour(0.224f + t * 0.10f, s, 1.012f, 0.761f + 0.066f * std::sin(pi * t), 2.949f);
-        });
-        for (float z : {-1.34f, 2.57f}) {
-            const V p(s * 1.024f, 0.771f - 0.012f * z, z);
-            for (float dz : {-0.047f, 0.047f}) solid(hardware, p + V(0, 0.016f, dz), {0.015f, 0.023f, 0.015f}, steel);
-            roundPart(hardware, p + V(0, 0.038f, 0), {0.021f, 0.014f, 0.097f}, 0.011f, steel);
-        }
         // Alongside the aft seat, a pair of recessed cup wells with rolled rims.
         for (float z : {1.74f, 2.03f}) {
             const V centre(s * 0.974f, 0.772f - 0.012f * z, z);
@@ -156,20 +148,9 @@ private:
         }
     }
 
-    // Raked split screen with a continuous curved return on each side.
-    static V pane(float s, float t, float v) {
-        const float f = std::min(t * 1.65f, 1.f);
-        const float a = f * pi * 0.5f;
-        const float tail = std::max(0.f, t * 1.65f - 1.f) / 0.65f;
-        const float drop = 1.f - glm::smoothstep(0.f, 1.05f, tail);
-        return {s * (0.232f + (0.784f - 0.038f * v) * std::sin(a)), 0.78f + v * (0.43f - 0.053f * f) * drop,
-                -1.241f + 0.59f * (1.f - std::cos(a)) + 1.94f * tail + 0.394f * v * drop};
-    }
-    void windscreen(float s) {
-        patch(screen, {0.057f, 0.095f, 0.103f}, 44, 5, [&](float t, float v) { return pane(s, t, v); });
-        for (float v : {0.f, 1.f}) tube(hardware, pewter, 0.018f, 50, [&](float t) { return pane(s, t, v); });
-        for (float t : {0.f, 0.477f})
-            tube(hardware, coal, 0.022f, 6, [&](float v) { return pane(s, t, v); }, V(1, 0, 0));
+    // The wraparound screen, cleats and bow handholds are shared with
+    // the dock and yard models through Saltwind's deck assembly.
+    void console(float s) {
         roundPart(shell, {s * 0.584f, 0.47f, -0.972f}, {0.365f, 0.345f, 0.314f}, 0.075f, pearl);
         if (s < 0) roundPart(trim, {s * 0.587f, 0.786f, -0.816f}, {0.335f, 0.041f, 0.18f}, 0.04f, coal);
         roundPart(trim, {s * 0.57f, 0.647f, -0.657f}, {0.281f, 0.115f, 0.045f}, 0.037f, pewter, 0.21f);
@@ -193,27 +174,8 @@ private:
         }
     }
 
-    // Tapered composite arch. Sweep a flattened oval up each side and
-    // round it into half the crossbar, with a broad foot at the gunwale.
-    void tower(float s) {
-        const auto curve = [&](float t) {
-            const V foot(s * 1.032f, 0.726f, 1.29f), corner(s * 0.851f, 2.261f, 2.422f);
-            const V top(s * 0.706f, corner.y, corner.z);
-            const V shoulder = glm::mix(foot, corner, 0.90f);
-            if (t <= 0.55f) return glm::mix(foot, shoulder, t / 0.55f);
-            if (t >= 0.69f) return glm::mix(top, V(0, top.y, top.z), (t - 0.69f) / 0.31f);
-            const float a = (t - 0.55f) / 0.14f;
-            return glm::mix(glm::mix(shoulder, corner, a), glm::mix(corner, top, a), a);
-        };
-        patch(arch, pearl, 72, 16, [&](float t, float v) {
-            const float theta = v * 2 * pi;
-            const V axis = glm::normalize(curve(std::min(1.f, t + 0.002f)) - curve(std::max(0.f, t - 0.002f)));
-            const V across = glm::normalize(glm::cross(axis, V(0, 0, 1)));
-            const float chord = 0.061f + 0.104f * (1 - glm::smoothstep(0.f, 0.56f, t)) + 0.121f * std::exp(-t * 36);
-            return curve(t) + across * 0.034f * std::cos(theta) + glm::cross(across, axis) * chord * std::sin(theta);
-        });
-        roundPart(arch, {s * 1.02f, 0.757f, 1.31f}, {0.061f, 0.027f, 0.208f}, 0.026f, steel);
-
+    // The folding tower and mounting hardware come from Saltwind.
+    void sidelamp(float s) {
         // The two fittings sit on the shoulders of the tow arch. Each pane
         // wraps from the forward face to its own side, with a solid back.
         const V p = sidelight(s);

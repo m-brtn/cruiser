@@ -1,0 +1,72 @@
+section water
+windows off
+set helm 1
+set cruise pilot
+set quality medium
+set clouds off
+set sky trades
+set time_of_day 14
+until fleet_ready == 1 32
+set rider_view 0
+set follow 0
+set wind 1.12
+set swell .01
+set boat_yaw 0
+set boat_x -60
+set boat_z -520
+camera 56 -12 1.6 -60 -.959 -516.1
+wait .64
+expect fleet_route == 13
+expect pilot_prop == 0
+expect pilot_rudder == 0
+expect pilot_deck_lod == 0
+expect pilot_prop_lod == 0
+expect pilot_rudder_lod == 0
+capture idle.png
+down D
+wait .94
+expect pilot_rudder > 29.1
+expect pilot_rudder < 29.3
+capture stbd.png
+up D
+down A
+wait .99
+expect pilot_rudder < -29.1
+capture port.png
+up A
+set rudder 0
+set throttle 0.94
+wait 0.26
+expect pilot_prop > 0
+expect pilot_rudder == 0
+camera -112 16 31 -60 1.1 -520
+wait .2
+expect pilot_deck_lod == 1
+expect pilot_prop_lod == 1
+expect pilot_rudder_lod == 1
+capture one.png
+camera -112 16 78 -60 1.1 -520
+wait .2
+expect pilot_deck_lod == 2
+expect pilot_prop_lod == 2
+expect pilot_rudder_lod == 2
+capture two.png
+camera -112 16 175 -60 1.1 -520
+wait .2
+expect pilot_deck_lod == 3
+expect pilot_prop_lod == 3
+expect pilot_rudder_lod == 3
+capture three.png
+camera 97 12 9 -60 1.2 -520
+wait .22
+expect pilot_deck_lod == 0
+expect pilot_prop_lod == 0
+expect pilot_rudder_lod == 0
+capture near.png
+set cruise bowrider
+wait .42
+expect fleet_route == 5
+expect bow_deck_lod == 0
+expect bow_tower_lod == 0
+capture bow.png
+quit

@@ -15,17 +15,21 @@ the catalog with `python3 tools/assets/import_vessels.py`.
 | spark | Skipper | L3 880P A2 | Skipper.blend | 2023 Sea-Doo Spark 2up 90 |
 | thunder | Thunder | L3 881P A2 | Thunder.blend | [Scarab 43 photo profile](https://www.boatjournal.ru/boats/fiberglass/thunder) |
 
-Angler carries the [sectional hull, deck and XXL centre drive](https://github.com/m-brtn/saltmarsh/tree/fe35bc2acd6dde62ee8de286b058a5c0660e3e3c/Detail/Boats)
+Angler carries the [sectional hull, deck and XXL centre drive](https://github.com/m-brtn/saltmarsh/tree/e3a0ca29a69e718d4280ed6988f51511d3d9cf05/Detail/Boats)
 from `Library/blender/Angler.blend`. Its wing engines use two instances of
-Saltwind's [XL drive](https://github.com/m-brtn/saltmarsh/tree/fe35bc2acd6dde62ee8de286b058a5c0660e3e3c/Library/packs/angler-drive)
-from `Library/blender/Angler Drive.blend`. Each steering leg carries the separate
-three-blade `tiki-prop` from the `tiki-26` pack. All four published levels
-share the same hub and a uniform scale to the 360 mm drive diameter.
+Saltwind's [XL drive](https://github.com/m-brtn/saltmarsh/tree/e3a0ca29a69e718d4280ed6988f51511d3d9cf05/Library/packs/angler-drive)
+from `Library/blender/Angler Drive.blend`. Each shaft carries the three-blade
+`angler-prop`. The port instance is mirrored and turns in the opposite direction
+to the centre and starboard units. The sleeves on all three engines share
+one five-joint skin. The two UV components encode the drive and the
+weight along each sleeve, keeping the six plugs fixed in their sockets.
 The [wrap](../materials/CREDITS.md) and source vessels share the Saltwind terms.
 
 Thunder uses the Saltwind `thunder` pack, including its painted port and
 starboard atlas, twin steerable nozzles and hinged reversing buckets.
 Its hull stations and deck layout are reconstructed from photographs.
+Both gates, their hinge axes and the moving hardware come from
+the [Saltwind jet assembly](https://github.com/m-brtn/saltmarsh/blob/e3a0ca29a69e718d4280ed6988f51511d3d9cf05/Detail/Boats/twin_jet.py).
 The jet propulsion and turbo are gameplay choices. The [production
 article](https://manuals.plus/m/b62af86d6bffd957f01c5c4a9d574a4d1810d449b18e9e43750cd06c32cabb48.pdf#page=78)
 describes three V8 engines. Reference photos are excluded. Names and marks
@@ -108,7 +112,7 @@ The Sloop 22 masthead terminal comes from the
 The main stays at its original area on all four levels. The shroud positions
 in `tests/SailRigTests.cpp` are waterline coordinates from the published rigs.
 
-[Saltwind's native boat assemblies](https://github.com/m-brtn/saltmarsh/tree/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Boats)
+[Saltwind's native boat assemblies](https://github.com/m-brtn/saltmarsh/tree/e3a0ca29a69e718d4280ed6988f51511d3d9cf05/Detail/Boats)
 supply the stations, wheels and levers on both vessels, the Sport Cruiser
 locker and swim step, and the seats in both cabins. The game places these published
 members in the waterline frame of the existing hulls. Each moving part uses
@@ -116,7 +120,13 @@ the pivot in the marine profile. The glass and seat prints are [shared
 assets](../materials/CREDITS.md). The four member levels use the same names
 and materials as the Saltwind packs.
 
-The [Sloop 22](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/sloop-22)
+Pilot's upper and lower controls, passage, mortise lock and shaft bearing
+come from the same workshop. Motor Yacht uses its fitted boarding stairs
+and hooded lights, with independent shafts, bearings and rudders.
+The Tiki lashings use the two published rudder weights and a stationary
+joint. The line ends move with their respective gudgeons.
+
+The [Sloop 22](https://github.com/m-brtn/saltmarsh/tree/e3a0ca29a69e718d4280ed6988f51511d3d9cf05/Library/packs/sloop-22)
 cockpit includes the fitted companionway, locker lids and two stowed sheets.
 The compact joinery and locker plates share the charts of the
 [marine masters](../materials/CREDITS.md#shared-marine-finishes).

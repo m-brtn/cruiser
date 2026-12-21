@@ -1,0 +1,107 @@
+# Direct-read compass and engine selector of the occupied centre console.
+section water
+windows off
+set helm 1
+set manual_graphics on
+set scale 1
+set quality medium
+set dither 0
+set clouds off
+set reflections on
+set sky trades
+set cruise angler
+set wind 1.12
+set swell .01
+set boat_yaw 0
+set boat_x -60
+set boat_z -520
+set far_blur 0
+until fleet_ready == 1 32
+set rider_view 0
+set follow 0
+set time_of_day 9.75
+camera -62 12 8 -60 1.1 -520
+wait 1.14
+expect boat_height > -9
+expect boat_yaw > -9
+set freeze 1
+set boat_yaw 0
+camera 0 19 1.6 -59.786 1.10011 -521.12738
+wait 0.4
+capture north.png
+expect console_card > -2
+expect console_hdg > -2
+expect console_card < 2
+expect console_hdg < 2
+set boat_yaw -45
+camera -45 19 1.6 -59.05151 1.10011 -520.64589
+wait 0.4
+expect console_card > 43
+expect console_hdg > 43
+expect console_card < 47
+expect console_hdg < 47
+set boat_yaw -90
+camera -90 19 1.6 -58.87262 1.10011 -519.786
+wait 0.4
+expect console_card > 88
+expect console_hdg > 88
+expect console_card < 92
+expect console_hdg < 92
+set boat_yaw -180
+camera -180 19 1.6 -60.214 1.10011 -518.87262
+wait 0.4
+expect console_card > 178
+expect console_hdg > 178
+expect console_card < 182
+expect console_hdg < 182
+set boat_yaw 90
+camera 90 19 1.6 -61.12738 1.10011 -520.214
+wait 0.4
+capture west.png
+expect console_card > 268
+expect console_hdg > 268
+expect console_card < 272
+expect console_hdg < 272
+set boat_yaw 30
+camera 30 19 1.6 -60.37839 1.10011 -521.08335
+wait 0.4
+expect console_card > 328
+expect console_hdg > 328
+expect console_card < 332
+expect console_hdg < 332
+set boat_yaw 1
+camera 1 19 1.6 -59.8057 1.10011 -521.13098
+wait 0.4
+capture cross.png
+expect console_card > 357
+expect console_hdg > 357
+expect console_card < 361
+expect console_hdg < 361
+set boat_yaw -1
+camera -1 19 1.6 -59.7664 1.10011 -521.12348
+wait 0.4
+expect console_card > -1
+expect console_hdg > -1
+expect console_card < 3
+expect console_hdg < 3
+set time_of_day 22
+set boat_yaw 0
+camera 1 22 1.6 -59.8083 1.03579 -521.09246
+wait 0.88
+capture night.png
+camera -11 18 1.6 -59.09163 0.8686 -520.62759
+wait 0.27
+capture dark.png
+expect console_gear == 0
+set throttle 0.63
+wait .12
+expect console_gear == 1
+capture forward.png
+set throttle -0.5
+wait .12
+expect console_gear == -1
+capture reverse.png
+set throttle 0
+wait .12
+expect console_gear == 0
+quit

@@ -51,17 +51,8 @@ void HarbourBoat::pilotBridge() {
             bar(side(0.52f, v) + across * s * 0.002f, side(0.85f, v) + across * s * 0.002f, 0.016f, ink, Canvas);
             bar(side(0.52f, v) + V(s * 0.015f, 0.011f, 0), side(0.85f, v) + V(s * 0.015f, 0.011f, 0), 0.008f);
         }
-        bar(side(1, 1), V(s * 0.981f, 3.679f, 1.536f), 0.016f);
-        bar({s * 0.981f, 2.978f, 1.536f}, {s * 0.981f, 3.68f, 1.536f}, 0.02f);
-        for (float z : {-0.92f, 1.46f}) {
-            const V foot(s * 1.164f, 2.99f, z);
-            const V joint = bow(s * 1.164f, z);
-            block(foot, {0.063f, 0.017f, 0.093f}, rail, Steel);
-            bar(foot, joint, 0.031f);
-            bar(foot, foot + up * 0.107f, 0.043f);
-            bar(foot + up * 0.74f, bow(s * 1.164f, 0.22f), 0.019f);
-            bar(joint - up * 0.088f, joint, 0.04f);
-        }
+        // Retain the fabric hem and the continuous edge tube. The stays
+        // and their split jaws are part of the instanced deck assembly.
         const V p = bow(s * 1.18f, -1.2f);
         bar(p, p + aft * 2.84f, 0.024f);
         block(p + aft * 1.42f - up * 0.01f, {0.012f, 0.034f, 1.42f}, duck, Canvas);
@@ -80,12 +71,6 @@ void HarbourBoat::pilotBridge() {
     bar({-1.016f, 3.68f, -0.41f}, {1.016f, 3.68f, -0.41f}, 0.024f, teak, Deck);
     block({0, 3.324f, -0.299f}, {0.54f, 0.334f, 0.131f}, white, Paint, 0.012f);
     instruments({0, 3.512f, -0.167f});
-    bar({0, 2.992f, 0.627f}, {0, 3.415f, 0.627f}, 0.066f);
-    bar({0, 2.98f, 0.627f}, {0, 3.036f, 0.627f}, 0.17f);
-    block({0, 3.412f, 0.623f}, {0.359f, 0.023f, 0.3f}, ink);
-    block({0, 3.484f, 0.623f}, {0.355f, 0.053f, 0.29f}, teak, Canvas, 0.028f);
-    for (float x : {-0.291f, 0.291f}) bar({x, 3.394f, 0.917f}, {x, 3.802f, 1.01f}, 0.018f);
-    block({0, 3.72f, 0.927f}, {0.354f, 0.138f, 0.045f}, teak, Canvas, 0.019f);
 }
 
 // Fixed deadlights. Each insert has a rolled flange, a rubber seat and
@@ -139,42 +124,19 @@ void HarbourBoat::pilotPorts(float s) {
 // Engine below the working deck. The shaft exits the keel ahead of
 // the bearing, with clearance for the propeller and the rudder behind it.
 void HarbourBoat::inboard() {
-    constexpr V bronze{0.337f, 0.219f, 0.089f}, iron{0.063f, 0.079f, 0.084f};
-    const V hub(0, -1.057f, 3.83f), axis = glm::normalize(V(0, -0.202f, 1)), radial = glm::cross(axis, across);
+    constexpr V iron{0.063f, 0.079f, 0.084f};
+    const V hub(0, -1.057f, 3.83f), axis = glm::normalize(V(0, -0.202f, 1));
     const V engine(0, 0.071f, 1.083f);
     block(engine, {0.317f, 0.387f, 0.573f}, V(0.066f, 0.165f, 0.138f));
     block(engine + up * 0.422f, {0.237f, 0.056f, 0.51f}, iron);
     const V gearbox = engine + V(0, -0.296f, 0.549f);
     block(gearbox, {0.202f, 0.209f, 0.276f}, iron);
     bar(gearbox, hub - axis * 2.15f, 0.114f, iron);
-    bar(hub - axis * 2.15f, hub, 0.036f);
-    bar(hub - axis * 2.15f, hub - axis * 1.52f, 0.081f, iron);
+    // The inclined shaft, propeller, bracket and rudder are authored in Saltwind.
     for (float s : {-1.f, 1.f}) {
-        bar({s * 0.37f, -0.47f, 3.165f}, hub - axis * 0.347f, 0.036f, iron);
         const V outlet(s * 0.716f, 0.296f, 4.65f - 0.047f * half * 0.74f);
         throughHull(outlet, glm::normalize(V(0, -0.19f, 1)), 0.079f);
     }
-    bar(hub - axis * 0.444f, hub - axis * 0.249f, 0.072f, bronze);
-    bar(hub - axis * 0.111f, hub + axis * 0.088f, 0.079f, bronze);
-    globe(hub + axis * 0.088f, V(0.065f), bronze, Steel);
-    for (int j = 0; j < 4; j++)
-        patch(mesh, bronze, 16, 10, [&](float u, float v) {
-            const float r = 0.057f + 0.231f * u;
-            const float chord = (v - 0.5f) * std::sqrt(1 - u * u);
-            const float a = pi * 0.5f * j + 0.78f * u + 1.23f * chord;
-            return hub + r * (across * std::cos(a) + radial * std::sin(a)) + axis * (0.134f * chord - 0.043f * u);
-        });
-    finish(Steel);
-    bar({0, -0.58f, 4.214f}, {0, -1.23f, 4.214f}, 0.042f, bronze);
-    const auto foil = [&](float u, float v) {
-        return V(0.043f * std::sin(2 * pi * u), -0.756f - 0.553f * v,
-                 4.327f + 0.059f * v + (0.226f - 0.047f * v) * std::cos(2 * pi * u));
-    };
-    patch(mesh, iron, 24, 1, foil);
-    for (float end : {0.f, 1.f})
-        patch(mesh, iron, 24, 1,
-              [&](float u, float v) { return glm::mix(foil(u, end), 0.5f * (foil(0, end) + foil(0.5f, end)), v); });
-    finish(Paint);
     // A coil of working line stowed by the port cleat.
     tube(mesh, V(0.322f, 0.243f, 0.154f), 0.016f, 112, [&](float t) {
         const float a = 10 * pi * t, r = 0.251f - 0.177f * t;
@@ -888,16 +850,8 @@ void HarbourBoat::transom() {
                  [&](float u) { return face(side * u * (width - border), 0.035f + 0.93f * end); });
             finish(Paint);
         }
-        // Twelve equal rises including the last drop to the swim platform.
+        // Bridge from the aft saloon sole to the Saltwind stair cassette.
         block({side * 2.174f, 1.187f, 16.318f}, {0.434f, 0.68f, 0.092f}, white);
-        for (int j = 0; j < 12; ++j) {
-            const V p(side * 2.17f, 1.881f - j * (1.881f - 0.365f) / 12.f, 16.399f + j * 0.247f);
-            block(p - up * 0.089f, {0.441f, 0.063f, 0.134f}, white * 0.88f, Paint, 0.008f);
-            block(p - up * 0.016f, {0.438f, 0.016f, 0.148f}, oak, Tread, 0.008f);
-            const V light = p + V(-side * 0.284f, -0.078f, 0.135f);
-            bar(light - aft * 0.007f, light + aft * 0.006f, 0.034f, rail);
-            globe(light + aft * 0.006f, {0.026f, 0.026f, 0.009f}, amber, Lens);
-        }
     }
     block({0, 2.533f, 16.109f}, {1.747f, 0.052f, 0.146f}, oak, Joinery, 0.029f);
     // Two burnished sails on the curved hatch. The relieved edges catch
@@ -1189,23 +1143,15 @@ void HarbourBoat::dining(V centre, float w, float d, bool chairs) {
                   j % 3 ? V(0.91f, 0.47f, 0.016f) : V(0.197f, 0.345f, 0.021f), Canvas);
         }
     }
+    // The three pairs of turned pedestals ship with the terraces.
+    if (!chairs) return;
     for (float s : {-1.f, 1.f}) {
-        const V leg = centre + across * w * s * 0.613f;
-        bar(leg - up * 0.01f, leg + up * 0.715f, 0.065f);
-        globe(leg + up * 0.001f, {0.146f, 0.023f, 0.146f}, rail, Steel);
-        bar(leg + up * 0.644f, leg + up * 0.681f, 0.123f);
-        if (!chairs) continue;
         for (int i = 0; i < 3; ++i) {
             const V p =
                 centre + (i == 2 ? across * s * (w + 0.31f) : across * (i ? 0.382f : -0.382f) + aft * s * (d + 0.31f));
-            const V back = s * (i == 2 ? across : aft);
+            // The twelve laminated frames and their lacing are separate
+            // Saltwind cuts. Retain the matching seat pads and welts.
             upholstered(p + up * 0.414f, {0.23f, 0.055f, 0.23f}, 0.138f, linen);
-            for (float a : {-1.f, 1.f})
-                for (float b : {-1.f, 1.f}) {
-                    const V legOffset = (a * across + b * aft) * 0.17f;
-                    bar(p + legOffset * 1.19f - up * 0.011f, p + legOffset + up * 0.414f, 0.019f);
-                }
-            wicker(p + up * 0.379f, back, false);
         }
     }
 }
@@ -1284,7 +1230,7 @@ void HarbourBoat::terraces() {
                 bar(leg - up * 0.009f, leg + up * 0.142f, 0.029f);
             }
         }
-        wicker(p + V(0, 0.19f, -0.505f), -aft, true);
+        sunFrame(p + V(0, 0.19f, -0.505f), -aft);
         if (j == 0 || j == 3) {
             // A rolled towel, with the spiral exposed at both ends.
             const V pos = p + V(j ? 0.062f : -0.052f, 0.479f, j ? 0.567f : 0.644f);
@@ -1398,51 +1344,34 @@ void HarbourBoat::upholstered(V centre, V extent, float radius, V cloth) {
     });
 }
 
-void HarbourBoat::wicker(V base, V back, bool daybed) {
+void HarbourBoat::sunFrame(V base, V back) {
     const V right = glm::cross(back, up);
-    const int count = daybed ? 72 : 42;
     const auto rib = [&](float t, float v) {
         // Follow the mattress perimeter, with a straight return alongside
         // each arm. The lower rail lands just outside the upholstery welt.
-        const float w = daybed ? 0.501f : 0.249f;
-        const float r = daybed ? 0.136f : 0.157f;
+        constexpr float w = 0.501f;
+        constexpr float r = 0.136f;
         const float flat = w - r;
-        const float arm = flat + (daybed ? 0.014f : 0.078f);
+        const float arm = flat + 0.014f;
         const float arc = r * 0.5f * pi;
         const float span = (2 * t - 1) * (flat + arc + arm);
         const float d = std::abs(span);
         const float a = glm::clamp((d - flat) / r, 0.f, 0.5f * pi);
-        const float bend = r + v * (daybed ? 0.024f : 0.028f);
+        const float bend = r + v * 0.024f;
         const float x = std::min(flat, d) + bend * std::sin(a);
         const float z = flat + bend * std::cos(a) - std::max(0.f, d - flat - arc);
-        const float h =
-            daybed ? 0.405f + 0.119f * glm::smoothstep(0.f, w, z) : 0.322f + 0.107f * glm::smoothstep(0.f, w, z);
+        const float h = 0.405f + 0.119f * glm::smoothstep(0.f, w, z);
         return base + up * (v * h) + right * std::copysign(x, span) + back * z;
     };
-    closeDetail([&] {
-        // Two alternating sets of taut ropes cross between the bent frames.
-        for (int i = 0; i < count; ++i) {
-            const float a = float(i) / count, b = float(i + 1) / count;
-            for (int k = 0; k < 2; ++k) {
-                const auto start = rib(k ? b : a, 0), end = rib(k ? a : b, 1);
-                const V axis = glm::normalize(end - start);
-                const V x = glm::normalize(glm::cross(axis, right)), z = glm::cross(x, axis);
-                patch(mesh, linen * (k ? 0.76f : 0.93f), 1, 5, [&](float u, float v) {
-                    return glm::mix(start, end, u) + 0.0047f * (x * std::cos(2 * pi * v) + z * std::sin(2 * pi * v));
-                });
-            }
-        }
-
-        finish(Canvas);
-    });
-    for (float h : {0.f, 1.f}) tube(mesh, linen, 0.015f, daybed ? 48 : 32, [&](float t) { return rib(t, h); });
+    // The crossed textile bands are separate, distance-graded Saltwind members.
+    for (float h : {0.f, 1.f}) tube(mesh, linen, 0.015f, 48, [&](float t) { return rib(t, h); });
     finish(Canvas);
     for (float t : {0.f, 0.25f, 0.75f, 1.f}) {
         const V foot = rib(t, 0);
         bar(foot, rib(t, 1), 0.012f);
         globe(rib(t, 1), V(0.0157f), rail, Steel);
         const V mount = glm::normalize(base - foot);
-        bar(foot, foot + mount * (daybed ? 0.086f : 0.064f) - up * (daybed ? 0.035f : 0.015f), 0.014f);
+        bar(foot, foot + mount * 0.086f - up * 0.035f, 0.014f);
     }
 }
 

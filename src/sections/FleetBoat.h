@@ -33,6 +33,7 @@ struct FleetBoat {
         Rudder,
         SecondRudder,
         TillerLink,
+        Lashings,
         Propeller,
         Nozzle,
         Bucket,
@@ -41,8 +42,14 @@ struct FleetBoat {
         Throttle,
         LCD,
         Rod,
-        PortJet, StarboardJet,
-        PortGate, StarboardGate,
+        PortJet,
+        StarboardJet,
+        PortGate,
+        StarboardGate,
+        PortCylinder,
+        StarboardCylinder,
+        PortPiston,
+        StarboardPiston,
         Count
     };
 
@@ -79,6 +86,36 @@ struct FleetBoat {
     // Saltwind nozzle pivots relative to the design waterline.
     static constexpr std::array<V, 2> jets{{{-.735f, -.101f, 6.245f}, {.735f, -.101f, 6.245f}}};
     static constexpr float pumpSpeed = 25.5f;
+    static constexpr float hullCentre = .10f; // Rigid body above design waterline.
+    static constexpr V throat{0, 0, .344f};
+    static constexpr V scoopPin{0, .107f, .185f};
+    static constexpr V cylinderPin{0, .045f, -.240f};
+    static constexpr V pistonPin{0, .176f, .063f};
+    static constexpr float deflectorTravel = 1.15f;
+    static constexpr V jetOutlet(V pivot) { return pivot + throat - V(0, hullCentre, 0); }
+
+    struct Reverser {
+        M gate, cylinder, piston;
+    };
+    // The side pins share a plane normal to X. The body eye stays on the
+    // nozzle and the piston eye follows the gate. Rotate the two pieces as
+    // rigid parts around their pins, with the polished rod sliding inside.
+    static Reverser reverser(const M& nozzle, V pivot, float bucket) {
+        const V axis = pivot + scoopPin;
+        const M pitch = glm::rotate(M(1), bucket * deflectorTravel, V(1, 0, 0));
+        const M frame = glm::translate(nozzle, axis);
+        const V pin = V(pitch * glm::vec4(pistonPin, 0));
+        constexpr V rest = pistonPin - cylinderPin;
+        const V live = pin - cylinderPin;
+        const float inv = 1.f / std::sqrt(glm::dot(rest, rest) * glm::dot(live, live));
+        const float c = glm::dot(rest, live) * inv, s = glm::cross(rest, live).x * inv;
+        M swing(1);
+        swing[1] = {0, c, s, 0};
+        swing[2] = {0, -s, c, 0};
+        return {glm::translate(frame * pitch, -axis),
+                glm::translate(glm::translate(frame, cylinderPin) * swing, -(axis + cylinderPin)),
+                glm::translate(glm::translate(frame, pin) * swing, -(axis + pistonPin))};
+    }
     float boost = 0.f;
     bool boostHeld = false;
 
@@ -107,17 +144,43 @@ struct FleetBoat {
     static constexpr float anglerDiameter = .36f;
     static constexpr V tikiShaft{0, -.125f, 2.871f};
     static constexpr V tikiOrigin{0, .40f, 0};
-    static constexpr float tikiRadius = .1364f;
+    static constexpr V tikiAxis{0, 1, .4465f}, tikiLink{0, 1.05f, 2.627f};
+    static constexpr V tikiPivot(float x) { return V(x, 0, 3.452f); }
+    static M tikiTurn(float angle) { return glm::rotate(M(1), angle, glm::normalize(tikiAxis)); }
+    static M tikiStock(const M& turn, V pivot) { return glm::translate(glm::translate(M(1), pivot) * turn, -pivot); }
+    static std::array<M, 3> tikiLashings(const M& turn) {
+        return {M(1), tikiStock(turn, tikiPivot(-1.7f) + tikiOrigin), tikiStock(turn, tikiPivot(1.7f) + tikiOrigin)};
+    }
+    static V tikiTravel(const M& turn) {
+        const V arm = tikiLink - tikiPivot(0);
+        return V(turn * glm::vec4(arm, 0.f)) - arm;
+    }
+    static constexpr V anglerPropCentre() { return anglerHub(0.f) + cockpit::anglerOrigin; }
     static M anglerRotor(const M& motor, float x, float phase) {
         // Instance the two-sided catalog propeller with the opposite hand at port.
         const float hand = x < 0.f ? -1.f : 1.f;
         const M shaft = glm::rotate(glm::translate(motor, anglerHub(x)), hand * phase, V(0, 0, 1));
-        const V scale = V(hand, 1.f, 1.f) * (.5f * anglerDiameter / tikiRadius);
-        return glm::translate(glm::scale(shaft, scale), -(tikiShaft + tikiOrigin));
+        return glm::translate(glm::scale(shaft, V(hand, 1.f, 1.f)), -anglerPropCentre());
     }
     static M outboardPose(float x, float angle) {
         const V pivot{0, 0, 4.58f};
         return glm::translate(glm::rotate(glm::translate(M(1), pivot + V(x, 0, 0)), angle, V(0, 1, 0)), -pivot);
+    }
+
+    static std::array<M, 2 + outboards.size()> riggingPose(float angle) {
+        // The deck sockets stay fixed. Rotate each gland around its own
+        // kingpin in the harness's common, origin-shifted catalogue frame.
+        std::array<M, 2 + outboards.size()> joints;
+        joints[0] = M(1);
+        for (size_t i = 0; i < outboards.size(); ++i) {
+            const float x = outboards[i];
+            const M turn = glm::translate(M(1), cockpit::anglerOrigin) * outboardPose(x, angle);
+            joints[i + 1] = glm::translate(turn, anglerBody - V(x, 0, 0));
+        }
+        // The Saltwind jacket uses t(1-t) on its common travel joint.
+        // Consume/release the bight as the front of the drive sweeps.
+        joints.back() = glm::translate(M(1), V(0, 4.f * angle * (.063f - .178f * angle), 0));
+        return joints;
     }
 
     void load(Assets& assets, Type choice) {
@@ -167,13 +230,17 @@ struct FleetBoat {
             member(StarboardJet, "thunder-nozzle-1");
             member(PortGate, "thunder-bucket-0");
             member(StarboardGate, "thunder-bucket-1");
+            member(PortCylinder, "thunder-sleeve-0");
+            member(StarboardCylinder, "thunder-sleeve-1");
+            member(PortPiston, "thunder-rod-0");
+            member(StarboardPiston, "thunder-rod-1");
             half = {1.26f, .66f, 6.1f};
             origin = cockpit::thunderOrigin;
             b.mass = 6500.f;
             b.hulls.push_back({{0, -.1f, 0}, 11.9f, 2.45f, .53f, .014f, 11.f});
             for (V pivot : jets) {
                 b.drives.push_back({.type = Dynamics::Propulsion::Waterjet,
-                                    .outlet = pivot + V(0, -.1f, .344f),
+                                    .outlet = jetOutlet(pivot),
                                     .intake = {pivot.x * .58f, -.49f, 4.81f},
                                     .helm = .39f,
                                     .diameter = .252f,
@@ -237,6 +304,7 @@ struct FleetBoat {
             member(Rudder, "tiki-rudder-port");
             member(SecondRudder, "tiki-rudder-starboard");
             member(TillerLink, "tiki-link");
+            member(Lashings, "tiki-hinges");
             half = {2.30f, .50f, 3.90f};
             origin = tikiOrigin;
             b.mass = 1070;
@@ -285,7 +353,7 @@ struct FleetBoat {
             for (size_t i = 0; i < jets.size(); ++i) {
                 auto& pump = dynamics.drives[i];
                 const auto swivel = nozzlePose(jets[i], control.helm * pump.helm);
-                pump.outlet = V(swivel * glm::vec4(jets[i] + V(0, -.1f, .344f), 1));
+                pump.outlet = V(swivel * glm::vec4(jetOutlet(jets[i]), 1));
                 pump.jetSpeed = pumpSpeed + 13.5f * boost;
             }
         }
@@ -343,6 +411,18 @@ struct FleetBoat {
         const V right(-ahead.z, 0, ahead.x);
         loads.torque -= wetMass * right * glm::dot(body.angular, right) * (type == Spark ? 1.1f : 5.f);
         if (type == Jet) {
+            // The point samples already damp vertical hull motion. Also
+            // account for a rising face moving under the planing surface.
+            if (wetMass > 0.f && run > 0.f) {
+                const auto& hull = dynamics.hulls.front();
+                const V centre = body.position + body.rotation * hull.centre;
+                const float span = .7f * hull.length;
+                const V offset = body.rotation * V(0, 0, -.5f * span);
+                const float front = waterHeight(centre + offset), rear = waterHeight(centre - offset);
+                const float rise = speed * (front - rear) / span;
+                const float wet = glm::smoothstep(-hull.draft, 0.f, front - centre.y - offset.y);
+                loads.force.y += wetMass * run * wet * 5.f * std::clamp(rise, 0.f, 3.f);
+            }
             // Running into a crest costs speed. Absorb part of the upward
             // impulse in the added water mass rather than launching off it.
             const float impact = std::max(0.f, loads.force.y - loads.propulsion.y - mass * 9.81f);
@@ -557,7 +637,10 @@ struct FleetBoat {
                 const auto& pump = dynamics.drives[i];
                 const M jet = hull * nozzlePose(jets[i], helm * pump.helm);
                 draw(Part(PortJet + i), jet);
-                draw(Part(PortGate + i), rotate(jet, {jets[i].x, .006f, 6.43f}, {1, 0, 0}, pump.bucket * 1.15f));
+                const auto linkage = reverser(jet, jets[i], pump.bucket);
+                draw(Part(PortGate + i), linkage.gate);
+                draw(Part(PortCylinder + i), linkage.cylinder);
+                draw(Part(PortPiston + i), linkage.piston);
             }
             return;
         }
@@ -613,15 +696,15 @@ struct FleetBoat {
         spin = std::remainder(spin + drive.rpm * 185.f * dt, glm::two_pi<float>());
         if (cat) {
             draw(Propeller, rotate(hull, tikiShaft, {0, 0, 1}, spin));
-            const V axis{0, 1, .4465f};
-            const float angle = helm * .5f;
-            for (float x : {-1.7f, 1.7f})
-                draw(x < 0 ? Rudder : SecondRudder, rotate(hull, {x, 0, 3.452f}, axis, angle));
+            const M turn = tikiTurn(helm * .5f);
+            for (float x : {-1.7f, 1.7f}) draw(x < 0 ? Rudder : SecondRudder, hull * tikiStock(turn, tikiPivot(x)));
+            // Keep each crossing seated in its two bored lands. Only its
+            // middle ring blends between the stock and the rigid stern.
+            assets.setJointPalette(models[lod][Lashings], 0, tikiLashings(turn), cut);
+            draw(Lashings, hull);
             // Both parallel tillers move their pins by the same amount.
             // Translate the crossbar in hull space to keep both ends seated.
-            const V arm{0, 1.05f, 2.627f - 3.452f};
-            const M turn = glm::rotate(M(1), angle, glm::normalize(axis));
-            draw(TillerLink, glm::translate(hull, V(turn * glm::vec4(arm, 0.f)) - arm));
+            draw(TillerLink, glm::translate(hull, tikiTravel(turn)));
         } else {
             draw(Boom, boom);
             draw(Rudder, rotate(hull, {0, .2f, 3.35f}, up, helm * .55f));

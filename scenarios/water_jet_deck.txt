@@ -1,0 +1,50 @@
+# Bluefin's centre passage used to fill on the first crest after closing
+# the throttle. Retain the trade swell and the boat's own wake.
+section water
+windows off
+set cruise jet
+set dither 0
+set quality high
+wait .65
+until craft_lod == 0 12
+set boat_x -90
+set boat_z -520
+set boat_yaw 9
+set rider_view 0
+set follow 1
+camera 9 14 6.1 -90 .62 -520
+wait .4
+down W
+wait 2.8
+expect boat_speed > 6
+up W
+wait .32
+expect boat_speed > 5
+expect boat_capsized == 0
+expect cockpit_cut > 3.19
+expect cockpit_cut < 3.21
+expect cockpit_cut_height > .59
+expect cockpit_cut_height < .61
+capture passage.png
+wait 1
+down W
+wait 1.32
+down D
+wait 1.04
+expect boat_speed > 5
+expect boat_roll < -2
+expect boat_capsized == 0
+expect cockpit_cut_height > .59
+capture starboard.png
+up D
+up W
+tap V
+wait .32
+expect rider_view == 1
+expect cockpit_cut_height > .59
+capture aboard.png
+set cruise tiki
+wait .24
+expect cockpit_cut == 0
+expect cockpit_cut_height == 0
+quit

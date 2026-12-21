@@ -36,8 +36,9 @@ std::vector<Wire> standingRig(bool cat, int lod) {
     std::vector<Wire> lines;
     for (float s : {-1.f, 1.f}) {
         if (cat) {
-            lines.push_back({{2.004f * s, .871f, 2.32f}, {.04f * s, 8.177f, -.46f}});
-            lines.push_back({{1.982f * s, .946f, -2.638f}, {.04f * s, 8.177f, -.46f}});
+            const float x = s * (lod == 0 ? .068f : (lod == 1 ? .061f : .058f));
+            lines.push_back({{2.053f * s, lod < 2 ? .923f : .884f, 2.343f}, {x, 8.191f, -.439f}});
+            lines.push_back({{1.961f * s, lod < 2 ? .998f : .958f, -2.651f}, {x, 8.191f, -.481f}});
         } else {
             const V end{.769f * s, 4.782f, -.453f};
             lines.push_back({{0, 4.709f, -.5f}, end});
@@ -49,7 +50,11 @@ std::vector<Wire> standingRig(bool cat, int lod) {
             }
         }
     }
-    if (!cat) lines.push_back({{0, .657f, 3.168f}, {0, 8.608f, -.24f}});
+    if (!cat) {
+        const V split{0, 2.426f, 2.509f};
+        for (float s : {-1.f, 1.f}) lines.push_back({{s * .556f, .68f, 3.187f}, split});
+        lines.push_back({split, {0, 8.608f, -.24f}});
+    }
     return lines;
 }
 
@@ -91,9 +96,24 @@ bool verify(const std::filesystem::path& path, bool cat, bool jib, int lod) {
                         }
                     points[n] = plan.tack + turn * (v - origin - plan.tack);
                 }
+                // A wire test alone misses a collar dipping into the spar.
+                // Check the spans too, since a chord cuts inside a round hoop.
+                auto mastClear = [](V p) {
+                    if (p.y > 7.7f || p.y < 1.6f) return true;
+                    const float radius = p.y <= 4.657f ? glm::mix(.081f, .072f, (p.y - .967f) / (4.657f - .967f))
+                                                       : glm::mix(.072f, .054f, (p.y - 4.657f) / (8.514f - 4.657f));
+                    return std::hypot(p.x, p.z + .46f) >= radius + .001f;
+                };
                 const auto& indices = mesh.indices;
                 for (std::size_t k = 0; k < indices.size(); k += 3) {
                     const V a = points.at(indices[k]), b = points.at(indices[k + 1]), c = points.at(indices[k + 2]);
+                    if (cat && !jib) {
+                        for (V p : {a, b, c, .5f * (a + b), .5f * (b + c), .5f * (c + a)})
+                            if (!mastClear(p)) {
+                                std::cerr << "Mast contact y=" << p.y << " at " << glm::degrees(sheet) << " deg\n";
+                                return false;
+                            }
+                    }
                     for (const auto& line : wires)
                         if (line.crosses(a, b, c)) {
                             std::cerr << "Wire at " << line.a.x << ", " << line.a.z << " crossed at "

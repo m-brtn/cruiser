@@ -32,6 +32,10 @@ set(cruiser_vessels
     vessels/tiki-rudder-port-lod1.glb
     vessels/tiki-rudder-port-lod2.glb
     vessels/tiki-rudder-port-lod3.glb
+    vessels/tiki-hinges-lod0.glb
+    vessels/tiki-hinges-lod1.glb
+    vessels/tiki-hinges-lod2.glb
+    vessels/tiki-hinges-lod3.glb
     vessels/tiki-rudder-starboard-lod0.glb
     vessels/tiki-rudder-starboard-lod1.glb
     vessels/tiki-rudder-starboard-lod2.glb
@@ -120,46 +124,166 @@ set(cruiser_vessels
     vessels/thunder-bucket-1-lod1.glb
     vessels/thunder-bucket-1-lod2.glb
     vessels/thunder-bucket-1-lod3.glb
+    vessels/thunder-sleeve-0-lod0.glb
+    vessels/thunder-sleeve-0-lod1.glb
+    vessels/thunder-sleeve-0-lod2.glb
+    vessels/thunder-sleeve-0-lod3.glb
+    vessels/thunder-sleeve-1-lod0.glb
+    vessels/thunder-sleeve-1-lod1.glb
+    vessels/thunder-sleeve-1-lod2.glb
+    vessels/thunder-sleeve-1-lod3.glb
+    vessels/thunder-rod-0-lod0.glb
+    vessels/thunder-rod-0-lod1.glb
+    vessels/thunder-rod-0-lod2.glb
+    vessels/thunder-rod-0-lod3.glb
+    vessels/thunder-rod-1-lod0.glb
+    vessels/thunder-rod-1-lod1.glb
+    vessels/thunder-rod-1-lod2.glb
+    vessels/thunder-rod-1-lod3.glb
     vessels/angler-centre-lod0.glb
     vessels/angler-centre-lod1.glb
     vessels/angler-centre-lod2.glb
     vessels/angler-centre-lod3.glb
+    vessels/angler-compass-lod0.glb
+    vessels/angler-compass-lod1.glb
+    vessels/angler-compass-lod2.glb
+    vessels/angler-compass-lod3.glb
     vessels/angler-deck-lod0.glb
     vessels/angler-deck-lod1.glb
     vessels/angler-deck-lod2.glb
     vessels/angler-deck-lod3.glb
+    vessels/angler-harness-lod0.glb
+    vessels/angler-harness-lod1.glb
+    vessels/angler-harness-lod2.glb
+    vessels/angler-harness-lod3.glb
     vessels/angler-hull-lod0.glb
     vessels/angler-hull-lod1.glb
     vessels/angler-hull-lod2.glb
     vessels/angler-hull-lod3.glb
+    vessels/angler-prop-lod0.glb
+    vessels/angler-prop-lod1.glb
+    vessels/angler-prop-lod2.glb
+    vessels/angler-prop-lod3.glb
+    vessels/angler-remote-lod0.glb
+    vessels/angler-remote-lod1.glb
+    vessels/angler-remote-lod2.glb
+    vessels/angler-remote-lod3.glb
+    vessels/angler-selector-lod0.glb
+    vessels/angler-selector-lod1.glb
+    vessels/angler-selector-lod2.glb
+    vessels/angler-selector-lod3.glb
+    vessels/angler-wheel-lod0.glb
+    vessels/angler-wheel-lod1.glb
+    vessels/angler-wheel-lod2.glb
+    vessels/angler-wheel-lod3.glb
     vessels/angler-drive-lod0.glb
     vessels/angler-drive-lod1.glb
     vessels/angler-drive-lod2.glb
     vessels/angler-drive-lod3.glb
+    vessels/sport-cruiser-lod0.glb
+    vessels/sport-cruiser-lod1.glb
+    vessels/sport-cruiser-lod2.glb
+    vessels/sport-cruiser-lod3.glb
     vessels/sport-cruiser-aft-lod0.glb
     vessels/sport-cruiser-aft-lod1.glb
     vessels/sport-cruiser-aft-lod2.glb
     vessels/sport-cruiser-aft-lod3.glb
+    vessels/sport-cruiser-array-lod0.glb
+    vessels/sport-cruiser-array-lod1.glb
+    vessels/sport-cruiser-array-lod2.glb
+    vessels/sport-cruiser-array-lod3.glb
+    vessels/sport-cruiser-guard-lod0.glb
+    vessels/sport-cruiser-guard-lod1.glb
+    vessels/sport-cruiser-guard-lod2.glb
+    vessels/sport-cruiser-guard-lod3.glb
     vessels/sport-cruiser-levers-lod0.glb
     vessels/sport-cruiser-levers-lod1.glb
     vessels/sport-cruiser-levers-lod2.glb
     vessels/sport-cruiser-levers-lod3.glb
+    vessels/sport-cruiser-light-lod0.glb
+    vessels/sport-cruiser-light-lod1.glb
+    vessels/sport-cruiser-light-lod2.glb
+    vessels/sport-cruiser-light-lod3.glb
+    vessels/sport-cruiser-port-aft-lod0.glb
+    vessels/sport-cruiser-port-aft-lod1.glb
+    vessels/sport-cruiser-port-aft-lod2.glb
+    vessels/sport-cruiser-port-aft-lod3.glb
+    vessels/sport-cruiser-port-fore-lod0.glb
+    vessels/sport-cruiser-port-fore-lod1.glb
+    vessels/sport-cruiser-port-fore-lod2.glb
+    vessels/sport-cruiser-port-fore-lod3.glb
+    vessels/sport-cruiser-port-leg-lod0.glb
+    vessels/sport-cruiser-port-leg-lod1.glb
+    vessels/sport-cruiser-port-leg-lod2.glb
+    vessels/sport-cruiser-port-leg-lod3.glb
+    vessels/sport-cruiser-port-lens-lod0.glb
+    vessels/sport-cruiser-port-lens-lod1.glb
+    vessels/sport-cruiser-port-lens-lod2.glb
+    vessels/sport-cruiser-port-lens-lod3.glb
+    vessels/sport-cruiser-rig-lod0.glb
+    vessels/sport-cruiser-rig-lod1.glb
+    vessels/sport-cruiser-rig-lod2.glb
+    vessels/sport-cruiser-rig-lod3.glb
     vessels/sport-cruiser-seating-lod0.glb
     vessels/sport-cruiser-seating-lod1.glb
     vessels/sport-cruiser-seating-lod2.glb
     vessels/sport-cruiser-seating-lod3.glb
+    vessels/sport-cruiser-shell-lod0.glb
+    vessels/sport-cruiser-shell-lod1.glb
+    vessels/sport-cruiser-shell-lod2.glb
+    vessels/sport-cruiser-shell-lod3.glb
+    vessels/sport-cruiser-shield-lod0.glb
+    vessels/sport-cruiser-shield-lod1.glb
+    vessels/sport-cruiser-shield-lod2.glb
+    vessels/sport-cruiser-shield-lod3.glb
     vessels/sport-cruiser-station-lod0.glb
     vessels/sport-cruiser-station-lod1.glb
     vessels/sport-cruiser-station-lod2.glb
     vessels/sport-cruiser-station-lod3.glb
+    vessels/sport-cruiser-stbd-aft-lod0.glb
+    vessels/sport-cruiser-stbd-aft-lod1.glb
+    vessels/sport-cruiser-stbd-aft-lod2.glb
+    vessels/sport-cruiser-stbd-aft-lod3.glb
+    vessels/sport-cruiser-stbd-fore-lod0.glb
+    vessels/sport-cruiser-stbd-fore-lod1.glb
+    vessels/sport-cruiser-stbd-fore-lod2.glb
+    vessels/sport-cruiser-stbd-fore-lod3.glb
+    vessels/sport-cruiser-stbd-leg-lod0.glb
+    vessels/sport-cruiser-stbd-leg-lod1.glb
+    vessels/sport-cruiser-stbd-leg-lod2.glb
+    vessels/sport-cruiser-stbd-leg-lod3.glb
+    vessels/sport-cruiser-stbd-lens-lod0.glb
+    vessels/sport-cruiser-stbd-lens-lod1.glb
+    vessels/sport-cruiser-stbd-lens-lod2.glb
+    vessels/sport-cruiser-stbd-lens-lod3.glb
+    vessels/sport-cruiser-sundeck-lod0.glb
+    vessels/sport-cruiser-sundeck-lod1.glb
+    vessels/sport-cruiser-sundeck-lod2.glb
+    vessels/sport-cruiser-sundeck-lod3.glb
     vessels/sport-cruiser-wheel-lod0.glb
     vessels/sport-cruiser-wheel-lod1.glb
     vessels/sport-cruiser-wheel-lod2.glb
     vessels/sport-cruiser-wheel-lod3.glb
+    vessels/motor-yacht-gear-lod0.glb
+    vessels/motor-yacht-gear-lod1.glb
+    vessels/motor-yacht-gear-lod2.glb
+    vessels/motor-yacht-gear-lod3.glb
     vessels/motor-yacht-levers-lod0.glb
     vessels/motor-yacht-levers-lod1.glb
     vessels/motor-yacht-levers-lod2.glb
     vessels/motor-yacht-levers-lod3.glb
+    vessels/motor-yacht-port-prop-lod0.glb
+    vessels/motor-yacht-port-prop-lod1.glb
+    vessels/motor-yacht-port-prop-lod2.glb
+    vessels/motor-yacht-port-prop-lod3.glb
+    vessels/motor-yacht-port-rudder-lod0.glb
+    vessels/motor-yacht-port-rudder-lod1.glb
+    vessels/motor-yacht-port-rudder-lod2.glb
+    vessels/motor-yacht-port-rudder-lod3.glb
+    vessels/motor-yacht-rails-lod0.glb
+    vessels/motor-yacht-rails-lod1.glb
+    vessels/motor-yacht-rails-lod2.glb
+    vessels/motor-yacht-rails-lod3.glb
     vessels/motor-yacht-seating-lod0.glb
     vessels/motor-yacht-seating-lod1.glb
     vessels/motor-yacht-seating-lod2.glb
@@ -168,8 +292,80 @@ set(cruiser_vessels
     vessels/motor-yacht-station-lod1.glb
     vessels/motor-yacht-station-lod2.glb
     vessels/motor-yacht-station-lod3.glb
+    vessels/motor-yacht-stbd-prop-lod0.glb
+    vessels/motor-yacht-stbd-prop-lod1.glb
+    vessels/motor-yacht-stbd-prop-lod2.glb
+    vessels/motor-yacht-stbd-prop-lod3.glb
+    vessels/motor-yacht-stbd-rudder-lod0.glb
+    vessels/motor-yacht-stbd-rudder-lod1.glb
+    vessels/motor-yacht-stbd-rudder-lod2.glb
+    vessels/motor-yacht-stbd-rudder-lod3.glb
+    vessels/motor-yacht-steps-lod0.glb
+    vessels/motor-yacht-steps-lod1.glb
+    vessels/motor-yacht-steps-lod2.glb
+    vessels/motor-yacht-steps-lod3.glb
+    vessels/motor-yacht-terrace-lod0.glb
+    vessels/motor-yacht-terrace-lod1.glb
+    vessels/motor-yacht-terrace-lod2.glb
+    vessels/motor-yacht-terrace-lod3.glb
+    vessels/motor-yacht-weave-lod0.glb
+    vessels/motor-yacht-weave-lod1.glb
+    vessels/motor-yacht-weave-lod2.glb
+    vessels/motor-yacht-weave-lod3.glb
     vessels/motor-yacht-wheel-lod0.glb
     vessels/motor-yacht-wheel-lod1.glb
     vessels/motor-yacht-wheel-lod2.glb
     vessels/motor-yacht-wheel-lod3.glb
+    vessels/bowrider-arch-lod0.glb
+    vessels/bowrider-arch-lod1.glb
+    vessels/bowrider-arch-lod2.glb
+    vessels/bowrider-arch-lod3.glb
+    vessels/bowrider-deck-lod0.glb
+    vessels/bowrider-deck-lod1.glb
+    vessels/bowrider-deck-lod2.glb
+    vessels/bowrider-deck-lod3.glb
+    vessels/pilot-boat-compass-lod0.glb
+    vessels/pilot-boat-compass-lod1.glb
+    vessels/pilot-boat-compass-lod2.glb
+    vessels/pilot-boat-compass-lod3.glb
+    vessels/pilot-boat-deck-lod0.glb
+    vessels/pilot-boat-deck-lod1.glb
+    vessels/pilot-boat-deck-lod2.glb
+    vessels/pilot-boat-deck-lod3.glb
+    vessels/pilot-boat-prop-lod0.glb
+    vessels/pilot-boat-prop-lod1.glb
+    vessels/pilot-boat-prop-lod2.glb
+    vessels/pilot-boat-prop-lod3.glb
+    vessels/pilot-boat-remote-lod0.glb
+    vessels/pilot-boat-remote-lod1.glb
+    vessels/pilot-boat-remote-lod2.glb
+    vessels/pilot-boat-remote-lod3.glb
+    vessels/pilot-boat-rudder-lod0.glb
+    vessels/pilot-boat-rudder-lod1.glb
+    vessels/pilot-boat-rudder-lod2.glb
+    vessels/pilot-boat-rudder-lod3.glb
+    vessels/pilot-boat-selector-lod0.glb
+    vessels/pilot-boat-selector-lod1.glb
+    vessels/pilot-boat-selector-lod2.glb
+    vessels/pilot-boat-selector-lod3.glb
+    vessels/pilot-boat-upper-compass-lod0.glb
+    vessels/pilot-boat-upper-compass-lod1.glb
+    vessels/pilot-boat-upper-compass-lod2.glb
+    vessels/pilot-boat-upper-compass-lod3.glb
+    vessels/pilot-boat-upper-remote-lod0.glb
+    vessels/pilot-boat-upper-remote-lod1.glb
+    vessels/pilot-boat-upper-remote-lod2.glb
+    vessels/pilot-boat-upper-remote-lod3.glb
+    vessels/pilot-boat-upper-selector-lod0.glb
+    vessels/pilot-boat-upper-selector-lod1.glb
+    vessels/pilot-boat-upper-selector-lod2.glb
+    vessels/pilot-boat-upper-selector-lod3.glb
+    vessels/pilot-boat-upper-wheel-lod0.glb
+    vessels/pilot-boat-upper-wheel-lod1.glb
+    vessels/pilot-boat-upper-wheel-lod2.glb
+    vessels/pilot-boat-upper-wheel-lod3.glb
+    vessels/pilot-boat-wheel-lod0.glb
+    vessels/pilot-boat-wheel-lod1.glb
+    vessels/pilot-boat-wheel-lod2.glb
+    vessels/pilot-boat-wheel-lod3.glb
 )

@@ -1,0 +1,101 @@
+# Direct tapping of rescue calls, queue handling, handover, failure and retry.
+set sea calm
+wait .3
+touch @nav_mission
+expect nav_brief == 1
+capture info.png
+touch @nav_cancel
+expect nav_mission == 0
+expect nav_brief == 0
+expect nav_paused == 0
+touch @nav_mission
+touch @nav_confirm
+expect nav_mission == 1
+expect nav_map == 1
+expect nav_paused == 1
+touch @nav_plane
+touch @nav_c
+expect nav_parked == 0
+touch @nav_boat
+touch @nav_b
+expect nav_orders == 1
+expect nav_pickup == 1
+touch @nav_queue
+touch @nav_base
+expect nav_orders == 2
+touch @nav_c
+touch @nav_base
+expect nav_orders == 4
+touch @nav_undo
+expect nav_orders == 3
+touch @nav_base
+expect nav_orders == 4
+touch @nav_bowrider
+touch @nav_a
+expect nav_pickup == 0
+touch @nav_queue
+touch @nav_base
+expect nav_orders == 2
+capture phone.png
+# Switch modes without changing the order, then cancel placement.
+expect nav_append == 1
+touch @nav_map_course
+expect nav_set_course == 1
+expect nav_append == 0
+expect nav_orders == 2
+touch @nav_map_course
+expect nav_set_course == 0
+expect nav_orders == 2
+touch @nav_queue
+expect nav_append == 1
+touch @nav_queue
+expect nav_set_course == 0
+expect nav_append == 0
+expect nav_orders == 2
+wait 1.5
+expect nav_time_left == 180
+touch @nav_pause
+touch @nav_map_back
+expect nav_paused == 0
+wait 1
+capture chart.png
+expect nav_time_left < 179.1
+touch @nav_drive
+until nav_transition == 0 2
+expect nav_drive == 1
+capture drive.png
+touch @nav_strategy
+until nav_transition == 0 2
+touch @nav_boat
+expect nav_orders == 4
+touch @nav_mission
+expect nav_paused == 1
+touch @nav_confirm
+expect nav_paused == 0
+touch @nav_mission
+touch @nav_cancel
+expect nav_mission == 0
+expect nav_anchors == 0
+expect nav_orders == 0
+expect nav_map == 0
+wait .3
+touch @nav_mission
+touch @nav_confirm
+touch @nav_yacht
+touch @nav_map_back
+touch @nav_pause
+set boat_roll 180
+wait .4
+expect nav_lost == 1
+expect nav_paused == 1
+capture lost.png
+touch @nav_confirm
+expect nav_map == 1
+expect nav_anchors == 3
+expect nav_time_left == 180
+expect nav_delivered == 0
+touch @nav_map_back
+touch @nav_mission
+touch @nav_cancel
+expect nav_mission == 0
+quit

@@ -124,7 +124,7 @@ class CruiserMenu {
     };
 
 public:
-    static constexpr int fastback = 8;
+    static constexpr int cay = 7, fastback = 8;
     static constexpr int jet = 9, sloop = 10, tiki = 11, spark = 12, pilot = 13, angler = 14, thunder = 15;
     static constexpr int routeCount = int(std::size(routes));
     bool open = false;

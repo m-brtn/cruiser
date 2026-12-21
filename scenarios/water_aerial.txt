@@ -36,4 +36,64 @@ set time_of_day 3.467
 camera 0 4 22 0 0 -115
 wait .35
 expect fog_density > .007
+
+# Resolve the water through the channel at altitude, then return to
+# the ordinary focus range on approach without changing the waves.
+set cruise cay172
+until plane_ready == 1 32
+set freeze 1
+set helm_hud off
+expect wind > 5
+expect wind < 5.3
+expect swell > .13
+expect swell < .14
+expect wind_error < .0001
+camera -141 15 1370 0 0 -115
+wait .25
+expect focus_scale > 65
+expect plane_light_error < .001
+expect fog_density > .00031
+expect fog_density < .00033
+expect fog_falloff > .0054
+expect fog_falloff < .0056
+expect coastal_grade == .5
+expect water_reflection_steps > 0
+capture channel.png
+# Rain and nighttime keep their own weather even at the same height.
+set sky tempest
+wait .25
+expect fog_density > .003
+expect fog_falloff > .016
+set sky trades
+set time_of_day 2
+wait .25
+expect night == 1
+expect fog_falloff > .0089
+set time_of_day 7.8
+set freeze 1
+wait .25
+expect night == 0
+expect fog_falloff < .0056
+expect coastal_grade == .5
+camera -141 15 52 0 0 -115
+wait .25
+expect focus_scale > 1
+expect focus_scale < 4
+camera -141 9 21 0 0 -115
+wait .25
+expect focus_scale == 1
+expect fog_falloff > .02
+set sky tempest
+wait .15
+expect wind > 18
+set sky trades
+wait .15
+expect wind > 5
+expect wind < 5.3
+expect wind_error < .0001
+set freeze 0
+tap F
+wait .2
+expect flying == 0
+expect focus_scale == 1
 quit

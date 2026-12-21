@@ -44,10 +44,11 @@ struct CayFlight {
 
     glm::vec2 forward() const { return {std::sin(yaw), std::cos(yaw)}; }
     float heading() const { return std::fmod(540.f - glm::degrees(yaw), 360.f); }
-    glm::mat4 pose(float level) const {
-        auto body = glm::translate(glm::mat4(1), {pos.x, level + altitude + cg, pos.y}) * glm::mat4_cast(attitude);
-        return glm::translate(body, {0, -cg, 0});
+    glm::vec3 centre(float level) const { return {pos.x, level + altitude + cg, pos.y}; }
+    glm::mat4 frame(float level) const {
+        return glm::translate(glm::mat4(1), centre(level)) * glm::mat4_cast(attitude);
     }
+    glm::mat4 pose(float level) const { return glm::translate(frame(level), {0, -cg, 0}); }
     void stop(float height) {
         contacts = {};
         grounded = true;

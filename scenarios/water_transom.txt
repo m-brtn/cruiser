@@ -1,0 +1,43 @@
+section water
+windows off
+set helm 1
+set cruise angler
+set quality high
+set clouds off
+set sky trades
+set time_of_day 14
+until fleet_ready == 1 32
+set rider_view 0
+set follow 0
+set wind 1.12
+set swell .01
+set boat_yaw 0
+set boat_x -60
+set boat_z -520
+camera 179 41 2.34 -60 .72 -515.661
+wait .62
+expect fleet_route == 14
+expect rotor_lod == 0
+expect drive_angle == 0
+capture idle.png
+down D
+wait .94
+expect drive_angle > 21.6
+capture stbd.png
+camera 145 49 1.6 -59.74038 0.41623 -515.39997
+wait .26
+capture clamp.png
+up D
+down A
+wait 1.18
+expect drive_angle < -21.6
+capture clamp2.png
+camera 179 41 2.34 -60 .72 -515.661
+wait .22
+capture port.png
+up A
+set rudder 0
+wait .4
+expect drive_angle == 0
+capture home.png
+quit

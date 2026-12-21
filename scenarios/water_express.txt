@@ -1,0 +1,71 @@
+# Both coaxial sets steer around the gimbal. The housings and screws
+# always share a cut. The rest of the ship follows the actual eye.
+section water
+windows off
+set helm 1
+set cruise saltmarsh
+set quality medium
+set sky trades
+set time_of_day 14
+until fleet_ready == 1 32
+set rider_view 0
+set follow 0
+set wind 1.12
+set swell .01
+set boat_yaw 0
+set boat_x -60
+set boat_z -520
+camera 6 -4 4.05 -60 -.496 -512.77
+wait .65
+expect express_drive_lod == 0
+expect express_steer == 0
+expect express_spin == 0
+capture idle.png
+down D
+wait .98
+expect express_steer > 24.5
+expect express_steer < 24.7
+capture starboard.png
+up D
+down A
+wait 1.12
+expect express_steer < -24.5
+capture port.png
+up A
+set rudder 0
+set throttle .65
+wait .36
+expect express_spin > 0
+expect express_steer == 0
+capture wake.png
+set throttle 0
+set freeze 1
+camera 12 -5 7 -60 -.7 -512.53
+wait .22
+expect express_drive_lod == 1
+expect express_shell_lod == 0
+camera 16 24 18 -60 -.7 -512.53
+wait .22
+expect express_drive_lod == 2
+expect express_shell_lod == 1
+expect express_trim_lod == 0
+camera 24 10 46 -60 -.7 -512.53
+wait .24
+expect express_drive_lod == 3
+expect express_shell_lod == 2
+expect express_trim_lod == 1
+camera 31 22 107 -60 -.7 -512.53
+wait .21
+expect express_drive_lod == -1
+expect express_shell_lod == 3
+expect express_trim_lod == 2
+camera 44 14 169 -60 1.3 -520
+wait .24
+expect express_trim_lod == 3
+camera 86 -6 1.79 -59.126 -.447 -512.7
+wait .20
+expect express_drive_lod == 0
+expect express_shell_lod == 0
+expect express_trim_lod == 0
+capture return.png
+quit

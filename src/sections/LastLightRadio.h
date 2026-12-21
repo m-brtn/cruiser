@@ -159,15 +159,17 @@ public:
                                                  .rolloff = .28f};
             air = mix.play(horn, {.bus = mix.bus("effects"), .volume = .58f, .spatial = true, .emitter = emitter});
         }
-        const auto cue = std::exchange(run.pending, Cue::None);
+        playCue(mix, std::exchange(run.pending, Cue::None), run.strength(), run.error());
+    }
+    void playCue(quench::audio::AudioSystem& mix, Cue cue, float strength = 0, float error = 0) {
         if (cue == Cue::None) return;
         auto& sample = clips[std::size_t(cue)];
         if (!sample) sample = make(cue);
         const bool ping = cue == Cue::Ping;
         stopVoice(mix);
-        voice = mix.play(sample, {.volume = ping ? .105f + run.strength() * .13f : .31f,
-                                  .pitch = ping ? .76f + .44f * run.strength() : 1.f,
-                                  .pan = ping ? std::clamp(run.error() / 50.f, -.82f, .82f) : 0.f});
+        voice = mix.play(sample, {.volume = ping ? .105f + strength * .13f : .31f,
+                                  .pitch = ping ? .76f + .44f * strength : 1.f,
+                                  .pan = ping ? std::clamp(error / 50.f, -.82f, .82f) : 0.f});
     }
 };
 } // namespace demo::rescue

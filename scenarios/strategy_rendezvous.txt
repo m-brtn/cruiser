@@ -1,0 +1,71 @@
+# Give both launches their orders before relocating the yacht. They should
+# automatically meet the new anchorage. The yacht backs into the channel.
+set sea calm
+wait .6
+capture free.png
+tap J
+expect nav_brief == 1
+capture briefing.png
+click @nav_confirm
+expect nav_mission == 1
+expect nav_map == 1
+expect nav_paused == 1
+expect nav_time_left == 180
+capture plan.png
+click @nav_plane
+click @nav_c right
+click @nav_bowrider
+click @nav_a right
+expect nav_pickup == 0
+down Left Shift
+click @nav_base right
+up Left Shift
+expect nav_orders == 2
+click @nav_boat
+click @nav_b right
+expect nav_pickup == 1
+down Left Shift
+click @nav_base right
+click @nav_c right
+click @nav_base right
+up Left Shift
+expect nav_orders == 4
+capture dispatch.png
+click @nav_yacht
+# 960 x 540 strategy chart, target (-60, 128) m
+click 606 319 right
+expect nav_goal == 1
+expect nav_goal_x < -42
+expect nav_goal_z > 105
+capture meet.png
+tap N
+tap Space
+wait 3
+capture base-out.png
+until nav_speed < -1 18
+expect nav_clearance > 0
+capture astern.png
+until nav_orders == 0 62
+expect nav_x < -57
+expect nav_x > -62
+expect nav_z > 125
+expect nav_z < 130
+capture rendezvous.png
+until nav_delivered == 5 82
+capture transfer.png
+until nav_won == 1 77
+expect nav_delivered == 6
+expect nav_improved == 1
+expect nav_time_left > 0
+capture home.png
+click @nav_confirm
+expect nav_paused == 1
+expect nav_map == 1
+expect nav_record > 0
+expect nav_improved == 0
+expect nav_delivered == 0
+expect nav_passengers == 0
+expect nav_orders == 0
+expect nav_time_left == 180
+expect nav_located == 0
+quit

@@ -1,60 +1,58 @@
 #pragma once
 
 #include "FleetBoat.h"
-
-#include <imgui.h>
+#include "Hud.h"
 
 namespace demo {
-// Speed through water is signed along the keel. The direction of thrust
-// can already be astern while the hull is still making way ahead.
-inline void helmDisplay(ImDrawList& draw, ImVec2 base, float width, float speed, float yaw, float roll, float helm,
-                        float throttle, bool capsized, const FleetBoat& craft, bool mobile) {
-    constexpr auto mint = IM_COL32(136, 247, 216, 255), white = IM_COL32(241, 251, 255, 255),
-                   dim = IM_COL32(169, 197, 208, 255), amber = IM_COL32(255, 182, 97, 255);
-    const float s = std::min(1.18f, width / 366.f);
-    auto at = [&](float x, float y) { return ImVec2(base.x + x * s, base.y + y * s); };
-    auto label = [&](float x, float y, float size, ImU32 color, const std::string& str) {
-        auto font = ImGui::GetFont();
-        float half = font->CalcTextSizeA(size * s, FLT_MAX, 0, str.c_str()).x * .5f;
-        draw.AddText(font, size * s, {base.x + x * s - half, base.y + y * s}, color, str.c_str());
-    };
+// Speed through water is signed along the keel. Thrust can already be
+// astern while the hull is still making way ahead.
+inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float roll, float helm, float throttle,
+                        bool capsized, const FleetBoat& craft, bool mobile, bool detail) {
+    using namespace hud;
     if (capsized) {
-        draw.AddRectFilled(at(-115, -32), at(115, 0), IM_COL32(5, 21, 32, 220), 10 * s);
-        label(0, -24, 15, amber, "CAPSIZED   |   DRIVE OFF");
+        d.label(0, -20, 17, danger, "Capsized   /   Drive off");
         return;
     }
-    const bool rig = craft.rigged();
-    const bool turbo = craft.type == FleetBoat::Thunder;
-    draw.AddRectFilled(at(-182, rig || turbo ? -90 : -69), at(182, 0), IM_COL32(5, 21, 32, 222), 11 * s);
+    const int heading = degrees(-glm::degrees(yaw));
+    const bool rig = craft.rigged(), turbo = craft.type == FleetBoat::Thunder;
+    const bool backing = speed < -.12f;
+    const auto power = throttle < -.005f ? warm : sea;
+    const float kn = std::abs(speed) * 1.94384f;
+    d.label(-46, -26, 40, paper, std::format("{:.1f}", kn), 1);
+    d.label(-38, -33, 17, backing ? warm : sea, backing ? "REV" : "KN", 0);
+    d.label(-38, -14, 15, paper, std::format("{:.0f} km/h", std::abs(speed) * 3.6f), 0);
+    d.stroke(27, -39, 27, -11, rgb(0xffffff, .9f), 1.65f);
+    d.label(36, -25, 26, paper, std::format("{:03}°", heading), 0);
+    d.label(116, -25, 17, sea, compass(heading), 1);
+    d.lane(-111, -1, 222, std::abs(throttle), power);
+    if (detail) {
+        d.label(-110, -59, 14, power, std::format("{} {:+d}%", rig ? "AUX" : "PWR", int(std::round(throttle * 100))),
+                0);
+        d.label(1, -59, 14, silver, std::format("HELM {:+d}%", int(std::round(helm * 100))));
+        d.label(111, -59, 14, std::abs(roll) > 22 ? warm : silver, std::format("HEEL {:.0f}°", std::abs(roll)), 1);
+    } else if (std::abs(roll) > 22) {
+        d.label(110, -59, 16, warm, std::format("Heel {:.0f}°", std::abs(roll)), 1);
+    }
+    // A tiller mark only while turning. A second bar is reserved for the jets.
+    if (std::abs(helm) > .015f) {
+        auto p = d.at(111 * std::clamp(helm, -1.f, 1.f), -1);
+        dot(d.canvas, p, 3.3f * d.u, paper);
+    }
+    const float extra = detail || std::abs(roll) > 22 ? -83 : -59;
     if (turbo) {
-        label(-108, -83, 13, amber, mobile ? "TURBO" : "[SHIFT] TURBO");
-        draw.AddRectFilled(at(-36, -79), at(163, -74), IM_COL32(67, 87, 96, 255), 2 * s);
-        if (craft.boost > .005f)
-            draw.AddRectFilled(at(-36, -79), at(-36 + 199 * craft.boost, -74), amber, 2 * s);
+        d.label(-110, extra, 15, warm, mobile ? "TURBO" : "Shift   TURBO", 0);
+        d.lane(-2, extra, 112, craft.boost, warm);
     }
     if (rig) {
         const auto& c = craft.control;
-        const auto state = c.canvas == 0 ? "BARE" : glm::length(craft.loads.air) < 5.f ? "LUFF" : "SAIL";
-        const auto hint = mobile ? "" : c.canvas == 0 ? "    [G] RAISE" : "    [G] LOWER";
-        label(0, -83, 13, mint,
-              std::format("{}{}    SHEET {:.0f} / {:.0f} DEG{}", state, std::abs(throttle) > .015f ? " + AUX" : "",
-                          glm::degrees(std::abs(craft.dynamics.sails.front().sheet)),
-                          glm::degrees(craft.dynamics.sails.front().maxSheet), hint));
+        const auto state = c.canvas == 0 ? "Bare poles" : glm::length(craft.loads.air) < 5.f ? "Luffing" : "Sailing";
+        const auto hint = mobile ? "" : c.canvas == 0 ? "     G  Raise" : "     G  Lower";
+        const auto sheet = c.canvas == 0 ? std::string()
+                                         : std::format("    {:.0f}° / {:.0f}°",
+                                                       glm::degrees(std::abs(craft.dynamics.sails.front().sheet)),
+                                                       glm::degrees(craft.dynamics.sails.front().maxSheet));
+        d.label(0, extra, 15, paper,
+                std::format("{}{}{}{}", state, std::abs(throttle) > .015f ? " + aux" : "", sheet, hint));
     }
-    label(-136, -61, 11, dim, "KNOTS");
-    label(-136, -47, 24, white, std::format("{:.1f}", std::abs(speed) * 1.94384f));
-    label(-136, -18, 12, mint, std::format("{:.0f} KM/H", std::abs(speed) * 3.6f));
-    label(-53, -61, 11, dim, "HDG");
-    label(-53, -47, 23, white, std::format("{:03}", int(std::round(360.f - glm::degrees(yaw))) % 360));
-    label(-53, -18, 12, speed < -.12f ? amber : mint, speed < -.12f ? "ASTERN" : speed > .12f ? "AHEAD" : "STOP");
-    label(34, -61, 11, dim, "HELM");
-    label(34, -47, 21, white, std::abs(helm) < .005f ? "0%" : std::format("{:+.0f}%", 100.f * helm));
-    draw.AddRectFilled(at(-5, -15), at(73, -11), IM_COL32(69, 96, 109, 255), 2 * s);
-    draw.AddRectFilled(at(34 + std::min(0.f, helm) * 39, -15), at(34 + std::max(0.f, helm) * 39, -11), mint);
-    draw.AddLine(at(34, -18), at(34, -8), white, s);
-    label(133, -61, 11, dim, rig ? "AUX" : "POWER");
-    label(133, -47, 21, throttle < -.01f ? amber : white,
-          std::format("{:.0f}%", std::abs(throttle) < .005f ? 0.f : 100.f * throttle));
-    label(133, -18, 12, std::abs(roll) > 22 ? amber : mint, std::format("HEEL {:.0f} DEG", std::abs(roll)));
 }
 } // namespace demo

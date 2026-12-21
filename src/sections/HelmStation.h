@@ -13,10 +13,9 @@ struct HelmStation {
     struct Mount {
         glm::vec3 origin, hub, shaft, quadrant;
     };
-    static constexpr Mount express{{0, -1.04f, .27964187f}, {.65f, 1.612f, -.18f}, {0, .49f, 1},
-                                   {1.15f, 1.538f, -.222f}};
-    static constexpr Mount yacht{{0, -2.79175377f, 0}, {0, 6.098f, -3.012f}, {0, .715f, 1},
-                                 {.529f, 6.037f, -2.989f}};
+    static constexpr Mount express{
+        {0, -1.04f, .22755146f}, {.65f, 1.612f, -.18f}, {0, .49f, 1}, {1.15f, 1.538f, -.222f}};
+    static constexpr Mount yacht{{0, -2.79628611f, 0}, {0, 6.098f, -3.012f}, {0, .715f, 1}, {.529f, 6.037f, -2.989f}};
     Mount mount{};
     Material graphic{}, trim{};
     BoatModule station, wheel, levers, seating;

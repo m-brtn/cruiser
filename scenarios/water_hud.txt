@@ -1,0 +1,60 @@
+# Keep normal and expanded readings inspectable in glare, shade and spray.
+section water
+windows off
+set helm 1
+expect helm_hud == 1
+set dither 0
+set quality high
+until fleet_ready == 1 15
+set time_of_day 14
+wait .4
+expect instrument_detail == 0
+capture still.png
+set boat_x -90
+set boat_z -520
+set boat_yaw 0
+tap C
+down W
+wait 4
+down D
+wait 1.4
+expect instrument_detail == 0
+capture speed.png
+tap F3
+expect instrument_detail == 1
+capture telemetry.png
+tap F3
+expect instrument_detail == 0
+up D
+up W
+set time_of_day .2
+wait .62
+capture dark.png
+set cruise spark
+set time_of_day 17
+wait .42
+down W
+wait 3.2
+capture foam.png
+up W
+expect instrument_detail == 0
+set cruise fastback
+until car_ready == 1 12
+down W
+wait .8
+capture road.png
+up W
+set cruise cay172
+until plane_ready == 1 15
+wait .5
+expect instrument_detail == 0
+capture floats.png
+tap F3
+expect instrument_detail == 1
+capture air_detail.png
+set helm_hud 0
+expect helm_hud == 0
+capture clear.png
+set helm_hud 1
+expect helm_hud == 1
+quit

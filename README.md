@@ -1,10 +1,10 @@
 # Cruiser
 
-Cruiser is a coastal boating game built on [Quench at d70166b](https://github.com/m-brtn/Quench/commit/d70166b1232854c29daa6febcd0f69df223a6141).
+Cruiser is a coastal boating game built on [Quench 0.33.0](https://github.com/m-brtn/Quench/commit/c41174ec02f86fef2aad7a5e3f7fead762e9e470).
 Take the helm, direct the fleet from the chart or fly the Cay 172 above the islands.
 
 [Drive the Cruiser in a WebGPU browser](https://m-brtn.github.io/Quench/?--helm) ·
-[Play on macOS](#play-on-macos) · [Last Light](#last-light) · [Controller](#controller) · [What's new in 0.31.0](docs/releases/v0.31.0.md)
+[Play on macOS](#play-on-macos) · [Lifeline](#lifeline) · [Last Light](#last-light) · [Controller](#controller) · [What's new in 0.32.0](docs/releases/v0.32.0.md)
 
 In the Quench web demo, hold **W** to accelerate and use **A/D** to turn.
 Watch the spray on the outside of the turn, then press **B** to compare the
@@ -17,10 +17,18 @@ Run `./build/release/cruiser --strategy` or choose **Strategy** from the cruise 
 The usual launch still starts at the helm. Press **2** for Strategy and **1** to return to the
 cruise. The Strategy menu also has **Free cruise**. Switching keeps each scene's state in memory.
 
-The Sport Cruiser starts selected. Left-click a boat or use **Bowrider**, **Cruiser**
-or **Yacht** above the card. Right-click the sea or mini-map to send the selected boat
-to a point on the 1.2 km square chart. Each boat turns, accelerates and brakes
-independently. A new order replaces only that boat's destination.
+The Sport Cruiser starts selected. Left-click a boat or use the vessel names at the bottom left.
+Right-click the sea or mini-map to send it to a point on the 1.2 km square chart.
+Each boat turns, accelerates and brakes independently. A new order replaces that boat's route.
+
+Hold **Shift** and right-click to append a stop. Queue up to eight stops per boat,
+including the current one. **Backspace** removes the last stop. On the full map use
+**+ Waypoint** to add stops by clicking or tapping, **Finish route** to leave that mode
+and **Undo** to remove a stop. Each leg can include several bends around shoals.
+The chart numbers the selected boat's stops and shows the remaining distance.
+On the water, dots trace the current leg. The selection marks fade as the camera
+settles on the boat and return when you zoom out or pan away.
+
 A coral marker shows the destination on the water and on the mini-map. The autopilot uses the
 same throttle, steering, buoyancy and drag as Free cruise. The wheel needs forward or reverse
 motion to turn the hull. The pilot can reverse to a nearby point astern or back up for room
@@ -35,7 +43,7 @@ shoals and looks for a detour when a crossing is too shallow. Click on an island
 in open water on the approach side. If no safe route exists the pilot brakes.
 See the [seabed design rules](#seabed-design-rules) when editing the chart.
 
-Select **Cay 172** above the unit card or left-click the floatplane. Right-click the water
+Select **Cay 172** in the fleet list or left-click the floatplane. Right-click the water
 or the mini-map to send it to a point. On a touchscreen, tap the unit and then the water.
 It takes off and circles roughly 120 m from the point at about 40 m altitude. At speed the
 pilot banks about 56° in the orbit and can command up to 65° in a turn. Occasionally the
@@ -50,17 +58,22 @@ Choose **Fly** or press **M** with Cay 172 selected to take the controls on the 
 or in the air. The camera moves behind the same plane. Press **Space** for full power,
 **A/D** to bank, **Down/Up** to raise or lower the nose and **V** for the cockpit.
 The radio shows the bearing and range to the cruiser. **R** resets just the plane on the
-water. After a crash the card offers **Retry**. See [flight controls](#fly-the-cay-172).
+water. After a crash the flight controls offer **Retry**. See [flight controls](#fly-the-cay-172).
 
 Choose **Strategy** or press **M** to hand the controls back. In flight the pilot resumes
 circling the last destination, or the handover point inside the chart if no order was active.
 Taking over cancels a landing. On the water the pilot cuts power and slows to a stop.
 
 Each unit keeps its orders while you select, drive or fly another unit.
+During a crossing the smaller boat usually slows to pass astern. On reciprocal
+courses the pilots check for room to pass on separate tracks. **Giving way**
+marks a speed or course adjustment. The original stops remain in the queue.
+Drive leaves the helm with you. Allow space for braking, especially when
+retasking a boat in a narrow channel.
 **Space** pauses the whole scene on the chart.
 
-Choose **Drive** on a boat's card or press **M** to take the wheel in Open Sea.
-This resumes a paused chart and cancels the boat's current order. The camera moves behind the
+Select a boat and choose **Drive** or press **M** to take the wheel in Open Sea.
+This resumes a paused chart and clears the selected boat's route. The camera moves behind the
 same boat over 1.25 seconds. You can steer immediately. Speed, heading, wake and weather
 carry through the transition. Use **W/S** for thrust and reverse, **A/D** to steer,
 drag to look around, scroll to zoom and press **C** to restore the chase view. On touch
@@ -104,18 +117,22 @@ Run `ctest --preset release -R water_current --output-on-failure` to check both 
 | Input | Action |
 | --- | --- |
 | Drive / Fly / Strategy or M | Switch between the chart and the selected unit’s controls |
-| Left-click a model or use the unit buttons above the card | Select and follow that unit |
+| Left-click a model or use the fleet list | Select and follow that unit |
 | Right-click on water or tap the touchscreen | Set the boat destination or the centre of the plane’s orbit |
+| Shift + right-click / + Waypoint | Append a stop to the selected boat’s route |
+| Backspace / Undo | Remove the last stop |
+| Lifeline / J | Open the rescue briefing or resume the active operation |
+| F3 | Toggle additional readings, including FPS during live play |
 | L or Land | Land the selected plane or cancel takeoff |
 | Left-click on water | Leave the current order unchanged |
-| X or Stop | Cancel the selected boat’s order and brake |
+| X or Stop | Clear the selected boat’s route and brake |
 | WASD, arrows, left drag or finger drag | Pan and release follow mode |
 | Wheel, + / -, pinch or zoom buttons | Zoom between 24 and 250 m from the camera target |
 | Middle drag or Alt (Option) + left drag | Rotate horizontally and tilt vertically |
 | Q / E | Rotate the view |
 | Z / C | Lower the camera angle / look more directly down |
 | Click compass / R | Face north / restore camera and follow the selection |
-| F or click the unit card | Follow the selection |
+| F or click Follow | Follow the selection |
 | Click Following | Release the camera |
 | Left / right click on the mini-map | Move the camera / send the selected unit |
 | Map or N | Open the world map. Return with N, Esc or Back to strategy |
@@ -199,7 +216,7 @@ base colour map at LOD 0. The roof and window returns share a separate
 wool weave. Both fabrics have tangent normals and the leather has
 variable roughness at the seams, fluting and perforations.
 The [four aircraft exports](assets_src/aircraft/CREDITS.md) keep the same
-25 flight joints. The cockpit always uses LOD 0. External views use the
+33 joints for flight, water steering, the controls and the compass. The cockpit always uses LOD 0. External views use the
 half-height of the camera view at the aircraft, with transitions near
 5.5, 18 and 48 m and 10% hysteresis. The game warms all four levels on
 load to avoid reading the models when zooming. Run `strategy_cay_lod`
@@ -225,8 +242,37 @@ is 200 m across. The outline shows the current camera view. Choose a fleet row
 to follow that unit and see its destination. Left-click or tap the map to move
 the camera there and close the map. Right-click to issue an order while keeping
 the map open. On touchscreens choose **Set course** before tapping a destination.
+This leaves **+ Waypoint** mode and arms a single order. **Cancel** keeps
+the current route. A valid tap replaces it. Choose **Finish route** to stop
+adding waypoints and return to browsing the map.
 Opening the map keeps the current pause state. Use **Pause** or **Space** to
 plan orders while time stands still.
+
+### Lifeline
+
+In Strategy, choose **Lifeline** or press **J**. Confirm with **Start planning** or
+**Enter**. This resets the fleet and opens a paused chart. Six people are waiting
+on three vessels. Deliver everyone to **Motor Yacht** within three minutes of
+simulation time. You can pause to change orders. Pick a launch and click or tap
+a call sign, then use **+ Waypoint** to queue the return to **Base**.
+
+- Bowrider has two seats. Sport Cruiser has three. A full launch skips pickups
+  until it has room again. The rescue count only increases on handover to the yacht.
+- Sloop 22 (A) needs two seats and Jet 190 (B) needs three. Search the last reported
+  area around C for the sixth survivor. A pass by Cay 172 or a nearby boat reveals
+  the Tiki 26. A launch assigned to search C will adjust course when spotted.
+- Stay alongside for 2.5 seconds at 3 knots or less. The receiver also has to slow
+  down. The yacht can move to a new rendezvous while the launches are away.
+  Return orders follow the receiver. Take over in **Drive** for a manual pickup.
+- Losing the receiver, both launches or a launch with passengers ends the operation.
+  **J** opens the briefing again. Use **End operation** to return to a fresh fleet.
+
+For a first run, send Cay to C and Bowrider to A then Base. Queue B, Base, C, Base
+on Sport Cruiser. Resume and watch the approaches. On a second run try moving
+the yacht south to shorten the last leg. The game saves your fastest completed
+time to tenths of a second in `lifeline-best-v1.txt`. Scripted runs keep a separate
+record in memory. Run `ctest --preset release -R 'lifeline|strategy_(route|rendezvous)' --output-on-failure`
+to exercise departures, search, transfers, moving the yacht, restart and touch controls.
 
 Run `ctest --preset release -R strategy --output-on-failure` for the navigation and scene checks.
 
@@ -274,6 +320,12 @@ the home group. `nav_depth_tiles` counts cached channel grids.
 
 ## Play on macOS
 
+Download the [Mac release](https://github.com/m-brtn/cruiser/releases/tag/v0.32.0)
+for Apple silicon on macOS 14 or later. Open the ZIP and start Cruiser.
+The local ad-hoc signature is not notarized.
+
+### Build from source
+
 Install Xcode with the Metal toolchain, CMake 3.28 or newer, Ninja, Python 3 and Git LFS.
 Run the following from the checkout. The first configure downloads the pinned engine and its dependencies.
 
@@ -284,6 +336,11 @@ cmake --preset release
 cmake --build --preset release
 ./build/release/cruiser
 ```
+
+To package a release build, run `tools/package_macos.sh` from the repository
+root. It writes the app and ZIP to `dist/`, verifies the signature after
+extraction and runs the harbour and aerial checks offscreen. Two optional
+arguments select a build directory and an output directory.
 
 ### Last Light
 
@@ -482,7 +539,7 @@ The light grid and the switches for sun shadows and water reflections are indepe
 
 Choose **Graphics → Ray shadows** to switch between shadow maps and ray-traced sun shadows
 on the same paused view. Press **T** in Graphics or while driving. The header shows FPS and
-average frame time. At the helm, **RT** beside the FPS counter means traced shadows are active.
+average frame time. At the helm, press **F3** to show FPS. **RT** beside it means traced shadows are active.
 Allow a second for the average to settle after switching. The game remembers this choice
 independently of the preset. The switch is unavailable on backends without ray queries.
 
@@ -558,11 +615,21 @@ These five craft are exclusive to Free cruise.
 | G | | Lower or raise both sails |
 | Q / E | | Trim in or ease the automatic sheet limit |
 
+For scripted captures, `set helm_hud 0` hides the instrument overlay and
+touch controls while keeping helm input, camera tracking and hull motion.
+Use `set helm_hud 1` to restore them. The map and pause menu are independent.
+The `water_hud` and `water_hud_portrait` checks exercise glare, night, spray,
+the car and the floatplane. The two `strategy_flight_hud` checks follow an
+active mission into the cockpit and back. They include a touch near the
+stick, a change of craft, both zoom keys and the map. Projected rescue
+labels avoid the visible controls and point back at their contacts.
+
 The rig starts up with automatic trim. Release W to sail without the motor,
-hold it for motor sailing or press G and use the auxiliary alone. The helm display on every playable boat
-shows speed along the keel through the water (knots and km/h), heading,
-steering input, signed power demand and heel. AHEAD or ASTERN follows the
-motion of the boat while reversing. With sails it adds rig status and the
+hold it for motor sailing or press G and use the auxiliary alone. At the helm the
+small readout shows speed through the water (knots and km/h), heading and
+a power line with a tiller mark while steering. **REV** follows actual motion
+astern. **F3** adds power demand, helm and heel. A strong heel also triggers
+a warning in the compact view. With sails the display adds rig status and the
 actual main angle / permitted maximum in degrees. On touch screens use LOW / UP for the sails and IN / OUT for trim.
 Try a turn across the wind. Watch the main and jib flatten and fill on the
 new tack. Heading into the wind takes the drive out of the sails and lets
@@ -619,7 +686,7 @@ Refresh them with `python3 tools/assets/import_vessels.py`. Each member keeps
 the catalog origin across all four authored levels. LOD switches at 24, 65 and
 155 m with a 12% return margin. Check all four with `water_craft`.
 The game feeds controls, wind and hull motion to Quench's
-[BoatDynamics](https://github.com/m-brtn/Quench/blob/d70166b1232854c29daa6febcd0f69df223a6141/docs/water.md#boat-dynamics)
+[BoatDynamics](https://github.com/m-brtn/Quench/blob/c41174ec02f86fef2aad7a5e3f7fead762e9e470/docs/water.md#boat-dynamics)
 and applies the resulting forces and moments to the active body.
 
 ### Drive the Fastback GT
@@ -719,6 +786,17 @@ then ease the nose up or let the wing lift the aircraft clear at full power.
 Gain height before retracting the flaps with **Z**. Watch the climb rate as
 the wing unloads. Use **S** to reduce power for a water landing.
 
+In the cockpit, the fixed index on the compass above the panel reads
+the same heading as the directional gyro. The card turns separately
+from the housing. Both columns turn with the ailerons and slide through
+their bearings as the elevator moves. See the [nose outline and cockpit
+references](https://github.com/m-brtn/saltmarsh/blob/702309c81cb96f55351ccc5d2387369d46f80d05/Detail/Aircraft/README.md#forward-profile-and-controls).
+
+In Free cruise the flight over the reef uses a light trade wind. The
+focus range follows the camera above the water, so the wave pattern
+remains visible across the channel. The extra haze thins on approach.
+Night and storms use their own settings.
+
 The Cay carries steady red (left), green (right) and white (tail) position lights.
 The red fin beacon and white wingtip strobes flash independently of the camera.
 The paired landing and taxi lamps illuminate the approach at dusk and at night.
@@ -738,8 +816,8 @@ On touch screens in Fly and Free cruise, hold **T− / T+** on the left for powe
 The arrows below bank the plane. On the right, hold either side of **‹ RUD ›**
 for left or right rudder. The upper **DN** button lowers the nose. The lower **UP**
 button raises it. Tap **FLP** to cycle the flaps and **V** to switch views.
-The instrument strip shows knots, heading, altitude in feet, climb in feet per
-minute, RPM, flap position, power and flight state. The cockpit stack shows
+The flight display shows knots, heading, altitude in feet, climb in feet per
+minute and flight state. **F3** adds RPM, flaps, power and airborne readings. The cockpit stack shows
 elapsed time and the bearing and nautical miles to Saltmarsh in Free cruise or the boat in Fly.
 The [Saltwind cockpit](assets_src/aircraft/CREDITS.md) uses moving yokes,
 needles and throttle controls. The panel lighting warms and dims at dusk.
@@ -1065,7 +1143,13 @@ only the island shelves need sampling. Routes over 800 m try a 32 m grid
 first and fall back to 4 m. Both check every leg against the 2 m survey.
 Changing hull dimensions, mass or mean water level replots the active order.
 Individual waves still act on the body without moving the planned route.
-The route planner checks the bed only. Allow room for other vessels.
+The planner also checks the length, beam and orientation of moored vessels.
+It updates local obstacles independently of the depth tiles. Automatic pilots
+also predict close encounters with the other boats. They can slow down,
+wait for a crossing, steer to starboard in a head-on encounter or hold back
+behind a slower boat. Manual steering takes priority. The prediction uses
+current motion, so allow braking room when changing course abruptly.
+Run `strategy_traffic` to check crossing, head-on and following approaches.
 
 The scenario probes `nav_draft` and `nav_depth` report metres at rest and
 water depth at the boat's centre respectively. `nav_clearance` reports

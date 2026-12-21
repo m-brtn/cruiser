@@ -1640,7 +1640,15 @@ QuenchSurface sand(QuenchSurfaceInput i) {
             const float3 ray = reflect(-i.view,s.normal);
             const float sheen = (1.0-smoothstep(-0.31,0.06,ray.y))*(0.19+0.43*wet);
             s.albedo *= lerp(1.0,0.54+0.46*sqrt(max(i.custom.rgb,0.0)),sheen*waterOn);
-            if (i.color.a>0.031 && i.color.a<0.052) {
+            if (abs(i.color.a-.055)<.002) {
+                // In the riser plane the origin is the centre of the fitting.
+                const float2 d = i.uv;
+                float bezel = length(d*float2(.75,1.));
+                float under = smoothstep(.013,.046,d.y);
+                s.occlusion *= (.56+.44*smoothstep(.021,.036,bezel))*(1.-.52*under);
+                float spill = saturate(-d.y*54.)/(1.+530.*dot(d,d));
+                s.emissive += night*float3(1.,.51,.19)*s.albedo*.48*spill;
+            } else if (i.color.a>0.031 && i.color.a<0.052) {
                 const float grain = (valueNoise(i.uv*94.0)-0.5)*sandShows(0.022,pixel);
                 const float vein = valueNoise(i.uv*float2(6.7,2.4)+fairing);
                 s.albedo *= 0.88+0.13*vein+0.21*grain;
@@ -1719,6 +1727,17 @@ QuenchSurface sand(QuenchSurfaceInput i) {
                 s.emissive += night*float3(1,0.62,0.34)*(0.23*cove*cove+0.24/(1.0+36.0*dot(d,d)));
             }
         } else if (finish < 5.5) {
+            // The frosted step optics are shielded by a polished eyelid.
+            // Their ribbed diffuser and narrow aperture share a single draw.
+            if (abs(i.color.a-.711)<.002) {
+                float2 d = abs(i.uv-.5);
+                float edge = 1.-smoothstep(.41,.5,d.x);
+                float ribs = cos(6.2831853*31.*d.x)*sandShows(1./31.,fwidth(i.uv.x));
+                s.albedo = float3(.46,.473,.44)*(.76+.055*ribs)*(.44+.56*edge);
+                s.roughness = .28+.047*ribs;
+                s.emissive = night*float3(1.,.58,.266)*edge*(1.9+.20*ribs);
+                return s;
+            }
             s.albedo *= lerp(0.26,1.0,night);
             s.roughness = 0.14;
             s.emissive = night*i.color.rgb*10.0;
@@ -1737,15 +1756,22 @@ QuenchSurface sand(QuenchSurfaceInput i) {
                 return s;
             }
             const bool joinery = i.color.a>0.85;
-            const float2 st = joinery ? i.uv.yx : i.uv;
-            const float plank = st.y*(joinery ? 3.1 : 8.0)+0.5;
+            const bool tread = i.color.a>0.825 && !joinery;
+            // Each bullnose is unrolled in metres. The integer part
+            // identifies the tread, including both returns on its lip.
+            const float depth = frac(i.uv.x)-.10;
+            const float ordinal = floor(i.uv.x);
+            const float2 st = (joinery || tread) ? i.uv.yx : i.uv;
+            const float plank = tread ? depth/.085 + 4.*ordinal : st.y*(joinery ? 3.1 : 8.0)+0.5;
             const float px = max(length(ddx(st)),length(ddy(st)));
             const float board = hash12(float2(floor(plank),1.3));
             const float2 grainUV = st.yx/float2(0.96,2.0);
             const float timber = quenchTexture2.SampleGrad(quenchSampler2,
                 grainUV+board*float2(.37,.73),ddx(grainUV),ddy(grainUV)).r;
             const float fibre = clamp(3.55*(timber-0.789),-0.86,0.69);
-            const float seam = (1.0-smoothstep(0.004,0.034+px*3.8,abs(frac(plank)-0.5)))*sandShows(0.11,px);
+            const float seam = tread ? (1.-smoothstep(.001,.0024+px*.57,
+                min(abs(depth-.085),abs(depth-.17))))*sandShows(.078,px) :
+                (1.0-smoothstep(0.004,0.034+px*3.8,abs(frac(plank)-0.5)))*sandShows(0.11,px);
             s.albedo *= (0.86+0.14*board+0.23*fibre)*(1.0-(joinery ? 0.065 : 0.58)*seam);
             s.roughness = (joinery ? 0.32 : 0.47)+0.084*board+0.073*fibre;
             s = relief(s,i.world,0.00032*fibre-(joinery ? 0.0001 : 0.0011)*seam);
@@ -1777,15 +1803,27 @@ QuenchSurface sand(QuenchSurfaceInput i) {
                 const float spill = 1.0/(1.0+23.0*dot(side,side)) + 0.7/(1.0+12.0*dot(end,end));
                 s.emissive += float3(1,0.57,0.27)*s.albedo*spill*saturate(s.normal.y);
             }
-            // Light from the previous riser, in the local frame of the stairs.
-            if (i.color.a>0.825 && !joinery) {
-                const float along = frac((st.x-16.286)/0.247);
-                const float across = abs(st.y)-1.886;
-                const float2 d = float2(across,0.185*along);
-                const float shade = smoothstep(0.0,0.095,0.435-abs(abs(st.y)-2.17))*smoothstep(0.0,0.29,along);
-                s.occlusion *= lerp(0.44,1.0,shade);
-                s.emissive += night*float3(1,0.54,0.20)*s.albedo*(0.78/(1.0+94.0*dot(d,d)))
-                              *saturate(s.normal.y)*step(16.52,st.x);
+            // The first step has no light above it. The last light grazes
+            // the swim platform. These two cuts meet at the final riser.
+            const bool platform = abs(i.color.a-.8125)<.002 && st.x>=19.25;
+            if (tread || platform) {
+                const float x = abs(tread ? st.x : st.y);
+                const float run = tread ? depth : st.x-19.25;
+                const float2 d = float2(x-1.886,.8*run);
+                const float shade = smoothstep(0.,.09,.435-abs(x-2.17))*smoothstep(.0,.064,run);
+                if (tread) {
+                    const float g = abs(abs(depth-.224)-.007);
+                    const float grip = (1.-smoothstep(.0008,.0018+.53*px,g))*sandShows(.037,px);
+                    const float end = smoothstep(.427,.433,abs(x-2.17));
+                    s.albedo *= (1.-.29*grip)*(1.-.74*end);
+                    s.roughness += .122*grip;
+                    s = relief(s,i.world,-.00089*grip);
+                    s.occlusion *= lerp(.5,1.,shade);
+                }
+                const float beam = saturate(1.-7.*dot(d,d));
+                const float wash = (beam*beam)/(1.+82.*dot(d,d));
+                s.emissive += night*float3(1.,.54,.20)*s.albedo*wash*saturate(s.normal.y)
+                              *saturate(run*96.)*(tread ? step(1.,ordinal) : 1.);
             }
         } else {
             const float2 st = i.uv*4.3;

@@ -303,7 +303,14 @@ void DemoGame::update(App& app, double frameDt) {
     }
     auto activeSettings = rendererSettings(current().settings);
     // Focus the aerial optics on the search area without changing the saved preset.
-    if (current().camera.focusFar) activeSettings.distanceDetail.blur = false;
+    auto& focus = activeSettings.distanceDetail;
+    if (current().camera.focusFar) {
+        focus.blur = false;
+    } else if (focus.blur) {
+        const float scale = current().focusScale();
+        focus.start *= scale;
+        focus.end *= scale;
+    }
     if (!(m_renderer->settings() == activeSettings)) m_renderer->setSettings(activeSettings);
 
     if (app.hdrMode() != m_lastHdr) {
@@ -327,7 +334,7 @@ void DemoGame::render(App& app, app::Frame& frame) {
                             .nearPlane = 0.1f,
                             .cut = m_cut || section.cameraCut,
                             .time = section.sectionTime,
-                            .probeCenter = section.camera.target,
+                            .probeCenter = section.probeCenter(),
                             .indirectFrame = section.indirectFrame()};
     // The Graphics panel's exposure scales the section's own for this frame only.
     render::Scene& scene = currentScene();

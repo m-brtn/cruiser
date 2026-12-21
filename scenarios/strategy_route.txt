@@ -1,0 +1,60 @@
+# A two-leg trip with a spare stop deleted in the chart. The launch keeps
+# her own commands while the cruiser is selected.
+set sea calm
+wait .5
+tap Space
+click 77% 27% right
+# The requested point lies across the edge of the yacht's turning clearance.
+expect nav_goal_z > 19
+expect nav_goal_z < 22
+mark nav_goal_x
+mark nav_length
+down Left Shift
+click 74% 69% right
+up Left Shift
+expect nav_orders == 2
+expect d_nav_goal_x == 0
+expect d_nav_length > 12
+tap N
+click @nav_queue
+expect nav_append == 1
+click @nav_map_target right
+expect nav_orders == 3
+capture queue.png
+click @nav_undo
+expect nav_orders == 2
+click @nav_boat
+expect nav_append == 0
+click @nav_yacht
+expect nav_orders == 0
+click @nav_boat
+expect nav_orders == 2
+tap N
+tap Space
+until nav_orders == 1 32
+expect nav_x > 20
+expect nav_z < 23
+capture turn.png
+until nav_orders == 0 42
+wait 1.3
+expect nav_speed < .1
+expect nav_x < -8.5
+expect nav_x > -12
+expect nav_z > 21.5
+expect nav_z < 25
+expect nav_goal == 0
+capture arrival.png
+touch @nav_map
+touch @nav_queue
+expect nav_append == 1
+touch @nav_map_target
+touch @nav_map_crossing
+expect nav_orders == 2
+touch @nav_queue
+expect nav_append == 0
+touch @nav_map_back
+tap Backspace
+expect nav_orders == 1
+tap M
+expect nav_orders == 0
+quit

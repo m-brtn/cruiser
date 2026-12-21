@@ -1,4 +1,4 @@
-"""Rig the flat Blender Cay 172 export for Quench. Run with Python 3 after floatplane.py."""
+"""Bind the four published Saltwind Cay 172 levels to the matching Quench flight channels."""
 import json
 import math
 import struct
@@ -47,7 +47,12 @@ def rig(suffix):
     parts = ["Aileron L", "Aileron R", "Inboard flap L", "Inboard flap R", "Elevator L", "Elevator R",
              "Rudder", "Propeller blades", "Water rudder L", "Water rudder R"]
     objects = {n["name"]: n for n in nodes}
-    for name in parts + ["Yokes", "Throttle", "Needles", "Gauge 09"]:
+    # Preserve the original 25 joint slots. Upper posts turn with the
+    # rudders but never fold. The horn and cable eyes are separate pivots.
+    controls = ["Water post L", "Water post R", "Rudder tie bar",
+                "Steering lead L", "Steering lead R", "Lift pendant L", "Lift pendant R",
+                "Compass card"]
+    for name in parts + ["Yokes", "Throttle", "Needles", "Gauge 09"] + controls:
         node = objects[name]
         assert not any(key in node for key in ("rotation", "matrix", "scale", "children"))
         shift = node.pop("translation", [0., 0., 0.])

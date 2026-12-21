@@ -41,8 +41,8 @@ public:
         for (float side : {-1.f, 1.f}) {
             const V pos = thunder ? V(1.206f * side, .923f, 3.32f)
                           : jet   ? V(.047f * side, .805f, -2.81f)
-                          : cat ? V(2.046f * side, .993f, -2.709f)
-                                : V(.085f * side, .887f, -3.088f);
+                          : cat   ? V(2.046f * side, .993f, -2.709f)
+                                  : V(.065f * side, .888f, -3.035f);
             fit({.type = LightType::Spot,
                  .color = side < 0 ? V(1, .015f, .01f) : V(.01f, 1, .44f),
                  .intensity = .04f,
@@ -52,10 +52,10 @@ public:
                  .innerAngle = .5f,
                  .outerAngle = 1.04f},
                 .018f, side < 0 ? Port : Starboard);
-            const V transom = thunder ? V(.46f * side, -.082f, 6.05f)
+            const V transom = thunder ? V(.355f * side, -.082f, 5.889f)
                               : jet   ? V(.484f * side, -.10f, 2.281f)
-                              : cat ? V(1.805f * side, -.083f, 2.672f)
-                                    : V(.277f * side, -.046f, 3.287f);
+                              : cat   ? V(1.805f * side, -.083f, 2.672f)
+                                      : V(.277f * side, -.046f, 3.287f);
             V axis = jet   ? V(.174f * side, -.214f, .961f)
                      : cat ? V(.43f * side, -.134f, .893f)
                            : V(.12f * side, -.19f, .97f);

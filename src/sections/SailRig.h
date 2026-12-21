@@ -33,9 +33,10 @@ struct SailRig {
     // between rows on a coarser cut. Mistral's jib clears the spreaders.
     static constexpr Cut cut(bool cat, bool jib) {
         if (cat && jib) return {{0, 1.04f, -3.48f}, {0, 7.11f, 2.928f}, 55, {63, 63, 63, 63, 62, 61, 58, 50, 35}};
-        if (cat) return {{0, 1.697f, -.375f}, {0, 1, 0}, 32, {35, 35, 35, 35, 36, 36, 37, 39, 39}};
+        // Tiki's hoops revolve around the mast, 100 mm ahead of the bolt rope.
+        if (cat) return {{0, 1.697f, -.46f}, {0, 1, 0}, 32, {35, 35, 35, 35, 36, 36, 37, 39, 39}};
         if (jib) return {{0, .976f, -3.09f}, {0, 7.349f, 2.52f}, 63, {}};
-        return {{0, 1.91f, -.434f}, {0, 1, 0}, 56, {59, 59, 61, 67, 75, 79, 79, 79, 79}};
+        return {{0, 1.91f, -.392f}, {0, 1, 0}, 56, {59, 59, 61, 67, 75, 79, 79, 79, 79}};
     }
 
     void advance(float dt, V apparent, float sheet, bool jib) {

@@ -1,4 +1,5 @@
 #include "LastLightDisplay.h"
+#include "Hud.h"
 
 #include <SDL3/SDL_scancode.h>
 #include <imgui.h>
@@ -50,7 +51,7 @@ struct Receiver {
                                   : app.mobile() ? 166.f
                                                  : 134.f)) /
                           500.f,
-                      std::clamp(a.height / 736.f, .87f, 1.65f), 1.65f});
+                      std::clamp(a.height / 655.f, .98f, 1.68f), 1.65f});
         at = {a.x + .5f * a.width, a.y + (phone ? 74.f : 14.f) + 32.f * u};
     }
     Rect radio() const { return Rect::around(at - V(191 * u, 0), u * V(108, 64)); }
@@ -73,8 +74,12 @@ struct Finder {
 struct Ink {
     Canvas c;
     FontId font;
+    bool inWorld = true;
     void label(V at, float size, Color color, std::string_view text, float align = 0.f) {
-        c.text(at, {.font = font, .size = size, .color = color}, text, {align, .5f});
+        if (inWorld)
+            hud::text(c, font, at, size, color, text, align);
+        else
+            c.text(at, {.font = font, .size = size, .color = color}, text, {align, .5f});
     }
     void mark(V at, float scale, Color color, float pulse) {
         // A narrow lighthouse casting a split beam.
@@ -171,29 +176,29 @@ struct Ink {
 
     void instruments(const App& app, const Mission& job, const Sounder& radar) {
         const auto a = app.safeArea();
-        const float u = std::clamp(std::min(a.width / 930.f, a.height / 704.f), .76f, 1.52f);
+        const bool stacked = a.height > a.width;
+        const float u = std::clamp(std::min(a.width / (stacked ? 370.f : 950.f), a.height / 670.f), .91f, 1.55f);
         const float pad = app.mobile() ? std::clamp(std::min(a.width * .073f, a.height * .087f), 24.f, 36.f) : 0.f;
         const float base = a.y + a.height;
-        const auto bg = rgb(0x041721, .91f);
-        const float gap = a.width - pad * 9.f;
-        const float scale = std::min(u, std::max(.72f, (gap - 20.f) / 304.f));
-        const float lift = gap < 242.f ? 2 * pad + 21.f : 0.f;
-        const V at{a.x + a.width * .5f, base - lift - 32 * scale};
-        auto p = [&](float x, float y) { return at + V(x, y) * scale; };
-        c.rect(Rect::around(at, V(286, 42) * scale), bg, 9 * scale);
-        const auto heading = (int(std::round(job.player.heading)) % 360 + 360) % 360;
-        label(p(-126, 0), 18 * scale, paper, std::format("{:.1f}", std::abs(radar.speed) * Mission::knots));
-        label(p(-80, 1), 12 * scale, mint, "KN");
-        label(p(-41, 0), 17 * scale, paper, std::format("{:03}°", heading));
-        const auto thrust = std::format("{}%", int(std::round(100 * radar.throttle)));
-        label(p(126, 0), 16 * scale, radar.throttle < 0 ? orange : paper, thrust, 1.f);
-        c.line(p(9, 0), p(73, 0), rgb(0xa6c8ce, .42f), 2 * scale);
-        c.line(p(41, -6), p(41, 6), mist, 1.3f * scale);
-        c.circle(p(41 + 30 * radar.helm, 0), 3.7f * scale, mint);
+        // The narrow layout sits above the rudder pads, in the gap between
+        // the throttle column and the left edge of the safe area.
+        const bool raised = app.mobile() && a.width - 9 * pad < 242.f;
+        const float gap = a.width - (raised ? 4 * pad + 44.f : 9 * pad);
+        const float scale = std::min(u, (gap - 12.f) / 222.f);
+        const float lift = raised ? 2 * pad + 21.f : 0.f;
+        const V at{a.x + (app.mobile() ? a.width * .5f : a.width - 137 * scale), base - lift - 22 * scale};
+        const hud::Readout d{c, font, at, scale};
+        const auto heading = hud::degrees(job.player.heading);
+        d.label(-48, -25, 34, paper, std::format("{:.1f}", std::abs(radar.speed) * Mission::knots), 1);
+        d.label(-41, -19, 16, radar.speed < -.12f ? orange : mint, radar.speed < -.12f ? "REV" : "KN", 0);
+        d.label(23, -23, 25, paper, std::format("{:03}°", heading));
+        d.label(110, -21, 17, radar.throttle < -.01f ? orange : hud::silver,
+                std::format("{}%", int(std::round(100 * radar.throttle))), 1);
+        d.lane(-110, -1, 220, std::abs(radar.throttle), radar.throttle < 0 ? orange : mint);
+        if (std::abs(radar.helm) > .015f) hud::dot(c, d.at(109 * radar.helm, -1), 3.2f * scale, paper);
 
         // Heading-up sounder. Each scan line batches equal depth bands.
         // Leave enough space for steering on a touch screen.
-        const bool stacked = a.height > a.width;
         const float bottom = base - (stacked ? lift + 72 * scale : app.mobile() ? 2 * pad + 24.f : 16.f);
         const float radius = std::min({72.f * u, (bottom - a.y - 2 * pad - 41.f) * .5f,
                                        stacked ? .17f * a.width : (a.width * .5f - 146 * scale - 28.f) * .5f + pad});
@@ -206,7 +211,8 @@ struct Ink {
             const V delta = world - job.player.at;
             return V(glm::dot(beam, delta), -glm::dot(facing, delta)) * (radius / metres);
         };
-        c.circle(centre, radius + 4 * u, bg);
+        // Only non-navigable ground and shallow water carry a tint.
+        c.ring(centre, radius, hud::edge, 3.2f * u);
         constexpr int half = 36;
         const float pixel = radius / half;
         for (int j = -half; j < half; ++j) {
@@ -221,13 +227,13 @@ struct Ink {
                 if (band) {
                     const V topLeft = centre + V(start, j) * pixel;
                     c.rect(Rect::at(topLeft, V(pixel * (i - start), pixel + .1f)),
-                           band == 2 ? rgb(0x54796b) : rgb(0x225256));
+                           band == 2 ? rgb(0xffdd94, .63f) : rgb(0x89f4dd, .45f));
                 }
                 start = i;
                 band = next;
             }
         }
-        c.ring(centre, radius, rgb(0xa7eeea, .46f), 1.2f * u);
+        c.ring(centre, radius, rgb(0xe4fffb, .91f), 1.2f * u);
         c.ring(centre, .5f * radius, rgb(0xa7eeea, .23f), u);
         for (int i = 0; i < 24; i++) {
             const V dir = forward(i * 15.f - job.player.heading);
@@ -238,11 +244,11 @@ struct Ink {
         label(north, 11 * u, paper, "N", .5f);
         for (V post : radar.piers) {
             const auto v = local(post);
-            if (glm::length(v) < radius - 2 * u) c.rect(Rect::around(centre + v, V(3.2f * u)), red);
+            if (glm::length(v) < radius - 2 * u) hud::dot(c, centre + v, 1.8f * u, red);
         }
         for (V other : radar.contacts) {
             const auto v = local(other);
-            if (glm::length(v) < radius - 2 * u) c.circle(centre + v, 2.1f * u, mist);
+            if (glm::length(v) < radius - 2 * u) hud::dot(c, centre + v, 2.1f * u, paper);
         }
         const auto pin = [&](V pos, Color col, bool edge) {
             V v = local(pos);
@@ -252,7 +258,7 @@ struct Ink {
                 v *= (radius - 3 * u) / length;
             }
             c.ring(centre + v, 6 * u, col, 1.1f * u);
-            c.circle(centre + v, 2.8f * u, col);
+            hud::dot(c, centre + v, 2.8f * u, col);
         };
         if (job.phase != Phase::Search) pin(job.launch(), orange, !job.inbound());
         if (job.scanning()) {
@@ -273,11 +279,12 @@ struct Ink {
         }
         if (job.inbound()) pin(job.station, mint, true);
         const auto xy = [&](float x, float y) { return centre + u * V(x, y); };
+        c.polyline(std::array{xy(0, -8), xy(5, 5), xy(0, 3), xy(-5, 5)}, hud::edge, 2.6f * u, true);
         c.polygon(std::array{xy(0, -8), xy(5, 5), xy(0, 3)}, paper);
         c.polygon(std::array{xy(0, -8), xy(0, 3), xy(-5, 5)}, mint);
         if (radius > 58 * u) {
             const V text = centre + V(0, radius - 13 * u);
-            if (glm::distance(north, text) > 22 * u) label(text, 10 * u, mist, close ? "55 m" : "160 m", .5f);
+            if (glm::distance(north, text) > 22 * u) label(text, 13 * u, mist, close ? "55 m" : "160 m", .5f);
         }
     }
 
@@ -298,32 +305,32 @@ struct Ink {
         const auto accent = home ? mint : orange;
         const float gap = job.turnHint();
         const auto urgency = job.remaining() < 25.f ? red : paper;
-        const auto bg = rgb(0x041721, .91f);
-        c.rect(box(0, 0, 490, 64), bg, 10 * u);
-        c.line(p(-136, -20), p(-136, 20), rgb(0xd0eef4, .19f), u);
-        c.line(p(139, -20), p(139, 20), rgb(0xd0eef4, .19f), u);
+        hud::line(c, p(-136, -11), p(-136, 11), rgb(0xffffff, .85f), 1.6f * u);
+        hud::line(c, p(139, -11), p(139, 11), rgb(0xffffff, .85f), 1.6f * u);
         if (job.scanning()) {
-            c.rect(box(-191, -13, 88, 20), job.focus ? mint : orange, 5 * u);
             const char* action = job.focus ? "SWEEP" : "FOCUS";
-            text(-191, -13, 12, ink, app.mobile() ? std::string(action) :
-                 std::format("{}   {}", app.input().gamepadConnected() ? 'X' : 'Q', action));
+            text(-191, -13, 14, job.focus ? mint : hud::warm,
+                 app.mobile() ? std::string(action)
+                              : std::format("{}   {}", app.input().gamepadConnected() ? 'X' : 'Q', action));
         } else if (job.canSignal()) {
-            c.rect(box(-191, -13, 82, 20), orange, 5 * u);
-            text(-191, -13, 12, ink, app.mobile() ? "CALL FLARE" : app.input().gamepadConnected() ? "X   FLARE" : "Q   FLARE");
+            text(-191, -13, 14, hud::warm,
+                 app.mobile()                     ? "CALL FLARE"
+                 : app.input().gamepadConnected() ? "X   FLARE"
+                                                  : "Q   FLARE");
         } else {
-            text(-191, -12, 11.5f, accent, home ? "ON BOARD" : search ? "VHF  16" : "PILOT  867");
+            text(-191, -14, 14.5f, accent, home ? "ON BOARD" : search ? "VHF  16" : "PILOT  867");
         }
         const auto left = job.scanning() ? std::format("{:.0f} m", job.range())
                           : search       ? std::format("{}%", int(100.f * job.reception / Mission::acquisition))
                           : home         ? std::format("2  /  {:.0f}%", job.condition)
                                          : std::format("{:.0f} m", job.range());
-        text(-191, 9, 20, paper, left);
-        text(192, -12, 11.5f, mist, "TIME LEFT");
-        text(192, 9, 20, urgency, duration(job.remaining()));
+        text(-191, 10, 23, paper, left);
+        text(192, -14, 14.5f, mist, "TIME LEFT");
+        text(192, 10, 23, urgency, duration(job.remaining()));
 
         if (job.scanning() && job.range() < 90.f) {
-            text(0, -12, 14, paper, job.contact > 0 ? "IN THE BEAM" : job.focus ? "FIXED BEAM" : "SWEEPING");
-            c.line(p(-100, 11), p(100, 11), mist, u);
+            text(0, -14, 16, paper, job.contact > 0 ? "IN THE BEAM" : job.focus ? "FIXED BEAM" : "SWEEPING");
+            hud::line(c, p(-100, 11), p(100, 11), mist, 1.7f * u);
             const float centre = job.sweep * 2.3f, edge = job.cone() * 2.3f;
             c.rect(box(centre, 11, 2.f * edge, 7), job.contact > 0 ? mint : paper, 2.f * u);
             c.line(p(0, 5), p(0, 17), orange, 1.8f * u);
@@ -333,15 +340,16 @@ struct Ink {
             const auto course = degrees <= 4 ? std::string("STEADY")
                                 : search     ? std::string(port ? "TURN LEFT" : "TURN RIGHT")
                                              : std::format("{}  {}°", port ? "LEFT" : "RIGHT", degrees);
-            text(0, -12, 14, paper, job.scanning() ? "LAST FIX  /  " + course : course);
+            text(0, -14, 16, paper, job.scanning() ? "LAST FIX  /  " + course : course);
             const float dx = std::clamp(gap / (search ? 36.f : 65.f), -1.f, 1.f) * 114.f;
             const float pulse = search ? std::exp(-job.pingAge * 3.f) : .6f;
             for (int i = -12; i <= 12; ++i) {
                 const float x = 9.5f * i;
                 const float level =
                     (1.f - glm::smoothstep(0.f, search ? 50.f : 31.f, std::abs(x - dx))) * (.63f + .37f * pulse);
-                const auto tint = glm::mix(rgb(0x769093, .53f), accent, level);
-                c.rect(box(x, 10, 3.8f, 5 + 14 * level), tint, 1.9f * u);
+                const auto tint = glm::mix(rgb(0xe1faf8, .91f), accent, level);
+                const auto h = 2.f + 7.f * level;
+                hud::line(c, p(x, 10 - h), p(x, 10 + h), tint, u * (1.7f + 1.65f * level));
             }
             c.polygon(std::array{p(-4, 24), p(0, 19), p(4, 24)}, paper);
         } else {
@@ -354,8 +362,8 @@ struct Ink {
                                                 ? std::format("{}  {:.0f}°", gap < 0 ? "LEFT" : "RIGHT", std::abs(gap))
                                             : home ? "ENTER HARBOUR"
                                                    : "COME ALONGSIDE";
-            text(0, -13, 14, paper, instruction);
-            text(0, 6, 12.5f, slow ? mint : orange,
+            text(0, -14, 16, paper, instruction);
+            text(0, 6, 14.5f, slow ? mint : orange,
                  std::format("{:.1f} kn    /    {:.0f} kn max", job.relativeKnots(), limit));
             c.bar(box(0, 21, 216, 4), job.transfer(), accent, rgb(0x32505d), 2 * u);
         }
@@ -372,7 +380,7 @@ struct Ink {
             hint = job.range() > 90.f ? "Steer towards the last reported position."
                    : job.focus        ? "Aim the bow or switch back to sweep."
                                       : "Slow down. Sweep towards the horn.";
-        } else if (search)
+        } else if (search && (job.stageTime < 7.f || job.reception >= Mission::acquisition))
             hint = job.reception >= Mission::acquisition ? "Move out of the harbour to confirm."
                    : app.mobile()                        ? "Keep the signal centred."
                    : app.input().gamepadConnected()      ? "RT / LT   Throttle      Left stick   Steer"
@@ -389,12 +397,13 @@ struct Ink {
         // the fascia to keep the horizon and the approaching launch clear.
         const bool onDash = radar.atWheel && a.width >= a.height;
         if (!hint.empty()) {
-            const float line = onDash           ? (a.y + .49f * a.height - cy) / u
-                               : job.flareLit() ? (a.y + .78f * a.height - cy) / u
-                                                : 56.f;
-            const float width = c.measure({.font = font, .size = 13.7f * u}, hint).x + u * 32.f;
-            c.rect(Rect::around(p(0, line), {width, 31 * u}), bg, 5 * u);
-            text(0, line, 13.7f, job.alarm > 0 || shoal ? red : paper, hint);
+            // The sounder occupies the lower left of a tall screen. Keep
+            // the flare instruction with the receiver in that layout.
+            const bool overWake = job.flareLit() && a.width >= a.height;
+            const float line = onDash     ? (a.y + .49f * a.height - cy) / u
+                               : overWake ? (a.y + .78f * a.height - cy) / u
+                                          : 56.f;
+            text(0, line, 16.5f, job.alarm > 0 || shoal ? red : paper, hint);
         }
         // The marker is tied to the physical target. The receiver above still
         // works when the launch is outside the camera or behind the player.
@@ -408,8 +417,6 @@ struct Ink {
             const float flash = home ? 0.f : job.flash();
             const auto color = glm::mix(accent, paper, flash);
             const auto dist = std::format("{:.0f} m", job.range());
-            const float width = std::max(52 * u, c.measure({.font = font, .size = 14 * u}, dist).x + 18 * u);
-            c.rect(Rect::around(spot - V(0, 23 * u), {width, 25 * u}), bg, 6 * u);
             label(spot - V(0, 23 * u), 14 * u, color, dist, .5f);
             for (float sign : {-1.f, 1.f}) {
                 const V v = spot + V(sign * 10, -6) * u;
@@ -491,11 +498,10 @@ void surveyDisplay(const App& app, quench::ui::FontId font, const Mission& job, 
     const auto u = layout.u;
     const auto above = [&](float x, float y) { return layout.upper + V(x, y) * u; };
     const auto below = [&](float x, float y) { return layout.lower + V(x, y) * u; };
-    const auto bg = rgb(0x051720, .88f);
+
     const bool locked = job.relaying();
     const auto light = locked ? mint : orange;
     const auto count = job.lens.pulses;
-    c.rect(Rect::around(layout.upper, V(409, 46) * u), bg, 8.f * u);
     c.circle(above(-184, 0), 3.5f * u, light);
     draw.label(above(-171, 0), 14 * u, paper, "CAY 172");
     draw.label(above(-80, 0), 13 * u, mist,
@@ -503,7 +509,6 @@ void surveyDisplay(const App& app, quench::ui::FontId font, const Mission& job, 
     draw.label(above(185, 0), 16 * u, paper, duration(job.remaining()), 1);
     const bool outside = job.elapsed < Observer::intro;
     if (outside || locked) {
-        c.rect(Rect::around(layout.lower, V(330, 39) * u), bg, 6 * u);
         draw.label(layout.lower, 14 * u, light,
                    locked ? "FIX SENT    /    SPORT CRUISER" : "ON STATION    /    EYES ABOVE", .5f);
         return;
@@ -531,20 +536,19 @@ void surveyDisplay(const App& app, quench::ui::FontId font, const Mission& job, 
     }
     for (int i = 0; i < 2; ++i) {
         const auto p = layout.centre + V(i ? 9 : -9, 29) * u;
-        c.rect(Rect::around(p, V(16, 5) * u), bg, u);
+        c.frame(Rect::around(p, V(15, 4) * u), hud::edge, 1.1f * u, u);
         c.rect(Rect::around(p, V(14, 3) * u), count > i ? mint : rgb(0xa6c8ce, .7f), u);
     }
-    c.rect(Rect::around(layout.lower, V(410, 52) * u), bg, 8.f * u);
     draw.label(below(-186, -10), 14.f * u, count ? mint : paper,
                count ? "Hold for the double flash" : "Find the boat flashing twice");
     draw.label(below(-186, 10), 12.5f * u, mist,
                app.mobile() ? "Tap a boat and hold it in view"
                : app.input().gamepadConnected() ? "Right stick to aim    /    X to zoom"
                                                 : "Click to aim    /    W A S D to pan");
-    c.rect(Rect::around(below(158, 0), V(75, 32) * u), orange, 4 * u);
     const auto x = job.lens.magnified ? "1x" : "3x";
-    draw.label(below(158, 0), 14.f * u, ink, app.mobile() ? std::string(x) :
-               std::format("{}   {}", app.input().gamepadConnected() ? 'X' : 'Q', x), .5f);
+    draw.label(below(158, 0), 17.f * u, hud::warm,
+               app.mobile() ? std::string(x) : std::format("{}   {}", app.input().gamepadConnected() ? 'X' : 'Q', x),
+               .5f);
 }
 std::optional<V> button(const App& app, std::string_view id, bool done) {
     if (id == "rescue_zoom") return Finder(app).zoomButton().center();
@@ -559,7 +563,7 @@ std::optional<V> button(const App& app, std::string_view id, bool done) {
 }
 void draw(const App& app, quench::ui::FontId font, const Mission& job, int best, const Sounder& radar,
           std::optional<V> projected, float time) {
-    Ink ink{quench::ui::Canvas::screen(app), font};
+    Ink ink{quench::ui::Canvas::screen(app), font, job.running()};
     if (job.running()) {
         ink.receiver(app, job, radar, projected);
         ink.instruments(app, job, radar);

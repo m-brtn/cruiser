@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.28)
 if(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0 CACHE STRING "Minimum macOS version" FORCE)
 endif()
-project(Cruiser VERSION 0.31.0 LANGUAGES C CXX)
+project(Cruiser VERSION 0.32.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG d70166b1232854c29daa6febcd0f69df223a6141)
+    GIT_TAG c41174ec02f86fef2aad7a5e3f7fead762e9e470)
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -132,7 +132,7 @@ quench_add_game(cruiser
     COOKED_ASSETS cruiser_shared cruiser_finishes cruiser_licences
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
-            src/sections/FastbackModel.cpp src/sections/WaterSection.cpp src/sections/StrategyControls.cpp
+            src/sections/FastbackModel.cpp src/sections/WaterSection.cpp src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
             src/sections/LastLightChart.cpp
             src/sections/LastLightDisplay.cpp)
 target_link_libraries(cruiser PRIVATE quench_render quench_physics quench_ui quench_meshoptimizer)
@@ -339,6 +339,10 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_include_directories(strategy_boat_tests PRIVATE src/sections)
     target_link_libraries(strategy_boat_tests PRIVATE quench_glm)
     add_test(NAME strategy_boat COMMAND strategy_boat_tests)
+    add_executable(lifeline_tests tests/LifelineTests.cpp)
+    target_include_directories(lifeline_tests PRIVATE src/sections)
+    target_link_libraries(lifeline_tests PRIVATE quench_glm)
+    add_test(NAME lifeline COMMAND lifeline_tests)
     add_executable(strategy_flight_tests tests/StrategyFlightTests.cpp)
     target_include_directories(strategy_flight_tests PRIVATE src/sections)
     target_link_libraries(strategy_flight_tests PRIVATE quench_glm)
@@ -377,6 +381,29 @@ if(NOT CMAKE_CROSSCOMPILING)
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_effects.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_effects)
     set_tests_properties(strategy_effects PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    foreach(view strategy_route strategy_lifeline strategy_rendezvous strategy_traffic)
+        add_test(NAME ${view} COMMAND cruiser --strategy --window 960x540 --offscreen --no-settings
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})
+        set_tests_properties(${view} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    endforeach()
+    foreach(view strategy_lifeline_touch strategy_flight_hud)
+        add_test(NAME ${view} COMMAND cruiser --mobile --strategy --window 844x390 --offscreen --no-settings
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})
+        set_tests_properties(${view} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    endforeach()
+    # Keep narrow screens covered as the touch controls and the instrument cluster evolve.
+    foreach(view water_hud last_light_touch strategy_lifeline_touch strategy_flight_hud)
+        set(portrait_mode)
+        if(view MATCHES "^strategy_")
+            set(portrait_mode --strategy)
+        endif()
+        add_test(NAME ${view}_portrait COMMAND cruiser --mobile ${portrait_mode} --window 390x844 --offscreen --no-settings
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view}_portrait)
+        set_tests_properties(${view}_portrait PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    endforeach()
     add_test(NAME strategy_map COMMAND cruiser --strategy --window 960x540 --offscreen --no-settings
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_map.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_map)
@@ -432,6 +459,12 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_include_directories(cay_flight_tests PRIVATE src/sections)
     target_link_libraries(cay_flight_tests PRIVATE quench_glm)
     add_test(NAME cay_flight_physics COMMAND cay_flight_tests)
+
+    add_executable(cay_rig_tests tests/CayRigTests.cpp)
+    target_include_directories(cay_rig_tests PRIVATE src/sections)
+    target_link_libraries(cay_rig_tests PRIVATE quench_render quench_physics)
+    add_dependencies(cay_rig_tests cruiser_shared)
+    add_test(NAME cay_float_rig COMMAND cay_rig_tests "${bundle_dir}/aircraft")
     file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/SceneAssets.h" house_lod_api REGEX "bool requestLod")
     if(cluster_lod_api)
         add_test(NAME strategy_horizon COMMAND cruiser --strategy-km 16 --window 1280x720 --offscreen --no-settings
@@ -480,7 +513,9 @@ if(NOT CMAKE_CROSSCOMPILING)
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_angler)
     set_tests_properties(water_angler PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     foreach(view water water_fleet water_outboard water_drives water_triple water_planing water_capsize water_craft water_materials
-            water_instruments water_dials water_jet_helm water_bridge water_stations water_bulkhead water_rig water_eelgrass water_turbo
+            water_hud water_controls water_pilot_rig water_transom water_shaftlines water_express
+            water_instruments water_dials water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
+            water_rig water_eelgrass water_turbo water_deflector
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
             water_gamepad water_trees water_groves water_distance
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle

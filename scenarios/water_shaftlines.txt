@@ -1,0 +1,84 @@
+# Independent screw phase and rudder throw. A single level binds both
+# moving parts to the same fixed bearings on the two motor yachts.
+section water
+windows off
+set helm 1
+set cruise yacht
+set quality medium
+set sky trades
+set time_of_day 16.4
+until fleet_ready == 1 32
+set rider_view 0
+set follow 0
+set wind 1.12
+set swell .01
+set boat_yaw 0
+set boat_x -60
+set boat_z -520
+camera 87 -5 5.32 -58.02 -1.667 -504.66
+wait .74
+expect fleet_route == 6
+expect yacht_shaft_lod == 0
+expect yacht_spin == 0
+expect yacht_foil == 0
+capture idle.png
+down D
+wait .98
+expect yacht_foil > 32
+expect yacht_foil < 32.2
+capture starboard.png
+up D
+down A
+wait 1.13
+expect yacht_foil < -32
+capture port.png
+up A
+set rudder 0
+set throttle .65
+wait .48
+expect yacht_spin > 0
+expect yacht_foil == 0
+capture wake.png
+set throttle 0
+set freeze 1
+camera 22 15 16 -60 -1.82 -504.55
+wait .24
+expect yacht_shaft_lod == 1
+camera 16 24 31 -60 -1.82 -504.55
+wait .16
+expect yacht_shaft_lod == 2
+camera 25 14 69 -60 -1.82 -504.55
+wait .17
+expect yacht_shaft_lod == 3
+expect yacht_weave_lod == -1
+camera 30 20 110 -60 -1.82 -504.55
+wait .17
+expect yacht_shaft_lod == -1
+camera -26 15 2.163 -60 2.463 -507.23
+wait .22
+expect yacht_shaft_lod == 0
+expect yacht_weave_lod == 0
+capture table.png
+# The cockpit can leave range but the boarding stairs must stay attached.
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+camera 49 13 1.6 -58.66023 0.76679 -502.14922
+wait .28
+expect yacht_step_lod == 0
+capture treads.png
+set time_of_day 22
+camera -19 12 2.96 -62.17 1.096 -502.003
+wait .37
+expect yacht_step_lod == 0
+capture courtesy.png
+camera 0 12 23 -60 1.1 -502
+wait .17
+expect yacht_step_lod == 1
+camera 0 12 50 -60 1.1 -502
+wait .17
+expect yacht_step_lod == 2
+camera 0 12 144 -60 1.1 -502
+wait .17
+expect yacht_step_lod == 3
+quit

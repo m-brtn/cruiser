@@ -55,8 +55,10 @@ tap B
 click @fleet_jet
 until fleet_transfer == 0 5
 expect fleet_route == 9
-expect cockpit_cut > 4
-expect cockpit_cut < 4.1
+# The Jet 190 cut ends under the bench, ahead of the low swim step.
+expect cockpit_cut > 3.19
+expect cockpit_cut < 3.21
+expect cockpit_cut_height > .59
 expect canvas == 0
 tap B
 click @fleet_sloop

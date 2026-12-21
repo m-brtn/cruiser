@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CruiserMenu.h"
+#include "Hud.h"
 
 #include <algorithm>
 #include <array>
@@ -239,15 +240,16 @@ public:
         if (!open) {
             const auto r = button(app);
             const auto p = r.center();
-            canvas.rect(r, rgb(0x061927, hover(r) ? .95f : .8f), 13.f);
-            canvas.frame(r, hover(r) ? mint : rgb(0xffffff, .23f), 1.f, 13.f);
-            waves(canvas, {r.min.x + 20, p.y}, .8f, mint);
-            label({r.min.x + 35, p.y}, 15, white, "Fleet");
-            if (!app.mobile()) {
-                const V key{r.max.x - 21, p.y};
-                canvas.frame(Rect::around(key, {22, 23}), rgb(0x88f4d8, .5f), 1, 5);
-                label(key, 13, mint, "B", .5f);
+            const auto color = hover(r) ? mint : hud::paper;
+            const auto middle = V(r.min.x + 15, p.y);
+            for (float dy : {-4.f, 2.f}) {
+                const auto a = middle + V(-9, dy);
+                hud::line(canvas, a, a + V(6, 2), color, 1.8f);
+                hud::line(canvas, a + V(6, 2), a + V(12, -1), color, 1.8f);
+                hud::line(canvas, a + V(12, -1), a + V(18, 1), color, 1.8f);
             }
+            hud::text(canvas, font, {r.min.x + 35, p.y}, 16, color, "Fleet", 0);
+            if (!app.mobile()) hud::text(canvas, font, {r.max.x - 19, p.y}, 14, hud::sea, "B");
             return;
         }
         const Layout l(app);

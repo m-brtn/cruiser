@@ -136,6 +136,8 @@ public:
     virtual bool pointerOnInterface() const { return false; }
     // The width of the section's panel in the wide layout, in em (a chat pane wants more than sliders do).
     virtual float panelWidth() const { return 18.0f; }
+    // Optical distance multiplier. Leave the shared LOD and motion range alone.
+    virtual float focusScale() const { return 1.f; }
     // At a helm the sticks, triggers and navigation buttons belong to the vehicle and its own menus.
     // Tab can still explicitly give focus to the developer windows.
     virtual bool ownsGamepad() const { return false; }
@@ -153,7 +155,9 @@ public:
     }
     // Appended to the perf line of a benchmark region (`key=value` pairs, docs/performance.md); empty: nothing.
     virtual std::string perfDetails() const { return {}; }
-    // Rigid reference for the optional diffuse gather inside a moving vehicle.
+    // World-space probe centre and optional rigid frame for a moving
+    // vehicle. Neither has to follow a free look or a chase camera.
+    virtual glm::vec3 probeCenter() const { return camera.target; }
     virtual std::optional<glm::mat4> indirectFrame() const { return std::nullopt; }
     // Named window points for the scenario pointer commands (`click @NAME`), e.g. a projected world point.
     virtual std::optional<glm::vec2> point(const Context& c, std::string_view name) const {

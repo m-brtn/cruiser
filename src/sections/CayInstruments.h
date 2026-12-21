@@ -1,74 +1,67 @@
 #pragma once
 #include "CayFlight.h"
+#include "Hud.h"
 #include <format>
 #include <imgui.h>
 
 namespace demo {
-// A compact flight display in safe-area points. The horizon stays level in the world.
-inline void flightDisplay(const CayFlight& f, ImDrawList& draw, ImVec2 origin, float available, bool mobile,
-                          bool cockpit, bool ready) {
-    const float s = std::min(1.18f, available / 396.f);
-    auto point = [&](float x, float y) { return ImVec2(origin.x + x * s, origin.y + y * s); };
-    constexpr ImU32 white = IM_COL32(241, 251, 255, 255), mint = IM_COL32(136, 247, 216, 255),
-                    dim = IM_COL32(169, 197, 208, 255), orange = IM_COL32(255, 176, 81, 255);
-    auto label = [&](float x, float y, float size, ImU32 color, const std::string& str) {
-        draw.AddText(ImGui::GetFont(), size * s, point(x, y), color, str.c_str());
-    };
-    draw.AddRectFilled(point(-193, -42), point(193, 42), IM_COL32(5, 21, 32, 220), 12 * s);
+// Bank and pitch rotate the ladder through a fixed pair of wings. The gap
+// at the centre preserves a view of the runway in the cockpit.
+inline void flightDisplay(const CayFlight& f, const hud::Readout& d, bool mobile, bool cockpit, bool ready,
+                          bool detail) {
+    using namespace hud;
     if (!ready) {
-        label(-86, -8, 14, mint, "Preparing Cay 172...");
+        d.label(0, 0, 14, sea, "Preparing Cay 172…");
         return;
     }
-    const float a = -f.bank;
-    auto dial = [&](float u, float v) {
-        return point(u * std::cos(a) - v * std::sin(a), u * std::sin(a) + v * std::cos(a));
-    };
-    const float h = glm::clamp(glm::degrees(f.pitch) * .98f, -26.f, 26.f);
-    draw.AddCircleFilled(point(0, 0), 35 * s, IM_COL32(58, 133, 173, 255), 52);
-    // Circle segment below the rotated horizon.
-    const float cut = std::asin(h / 35.f);
-    for (int i = 0; i <= 40; ++i) {
-        float t = cut + (glm::radians(180.f) - 2 * cut) * float(i) / 40.f;
-        draw.PathLineTo(dial(35 * std::cos(t), 35 * std::sin(t)));
+    const float sn = std::sin(-f.bank), cs = std::cos(-f.bank);
+    auto dial = [&](float u, float v) { return d.at(u * cs - v * sn, u * sn + v * cs); };
+    const float h = glm::clamp(glm::degrees(f.pitch) * .75f, -23.f, 23.f);
+    for (int i = -3; i <= 3; ++i) {
+        float y = h + i * 7.5f;
+        if (std::abs(y) > 23.f) continue;
+        const float side = i == 0 ? 23.f : 5.f;
+        line(d.canvas, dial(-side, y), dial(side, y), i == 0 ? paper : rgb(0xffffff, .68f),
+             d.u * (i == 0 ? 1.65f : 1.05f));
     }
-    draw.PathFillConvex(IM_COL32(151, 96, 60, 255));
-    const float chord = std::sqrt(35 * 35 - h * h);
-    draw.AddLine(dial(-chord, h), dial(chord, h), white, 1.35f * s);
-    for (int i = -3; i <= 3; ++i)
-        if (i && std::abs(h + 9.8f * i) < 31.f) draw.AddLine(dial(-7, h + 9.8f * i), dial(7, h + 9.8f * i), white, s);
     for (float side : {-1.f, 1.f}) {
-        draw.AddLine(point(19 * side, 0), point(6 * side, 0), orange, 2.4f * s);
-        draw.AddLine(point(6 * side, 0), point(0, 4), orange, 2.4f * s);
+        d.stroke(17 * side, 0, 5 * side, 0, warm, 2.3f);
+        d.stroke(5 * side, 0, 0, 4, warm, 2.3f);
     }
-    draw.AddCircle(point(0, 0), 35 * s, IM_COL32(85, 116, 132, 255), 52, 1.4f * s);
-    label(-180, -31, 11, dim, "KNOTS");
-    label(-180, -16, 23, white, std::format("{:03}", int(std::round(f.speed * 1.94384f))));
-    label(-180, 14, 12, mint, std::format("PWR {:3}%", int(std::round(f.throttle * 100))));
-    label(-109, -31, 11, dim, "HDG");
-    label(-109, -16, 21, white, std::format("{:03}", int(std::round(f.heading())) % 360));
-    label(-109, 14, 12, mint, std::format("FLAP {:02}", int(std::round(f.flap))));
-    label(48, -31, 11, dim, "ALT FT");
-    label(48, -16, 21, white, std::format("{:04}", std::max(0, int(std::round(f.altitude * 3.28084f)))));
-    label(48, 14, 12, mint, std::format("{:+} FPM", int(std::round(f.climb * 19.685f)) * 10));
-    label(125, -31, 11, dim, "RPM");
-    label(125, -16, 18, white, std::to_string(int(std::round(f.rpm / 10)) * 10));
-    label(125, 14, 12, f.stall || f.grounded ? orange : mint,
-          f.grounded ? "RESET"
-          : f.afloat ? "WATER"
-          : f.stall  ? "STALL"
-                     : "FLIGHT");
-    if (!f.afloat && !f.grounded) {
-        const float y = cockpit ? 46.f : -70.f;
-        const bool warning = f.stall || std::abs(f.attack) > .202f;
-        draw.AddRectFilled(point(-105, y), point(105, y + 24), IM_COL32(5, 21, 32, 220), 8 * s);
-        label(-94, y + 5, 13, warning ? orange : mint, std::format("AOA {:+.1f}", glm::degrees(f.attack)));
-        label(22, y + 5, 13, f.stall ? orange : white, f.stall ? "STALL" : std::format("{:+.1f} G", f.load));
+    const auto heading = degrees(f.heading());
+    const bool warning = f.stall || (!f.afloat && std::abs(f.attack) > .202f);
+    d.label(-69, -11, 28, paper, std::format("{:.0f}", f.speed * 1.94384f), 1);
+    d.label(-63, -9, 15, sea, "KN", 0);
+    d.label(-41, 15, 17, silver, std::format("{}  {:03}°", compass(heading), heading), 1);
+    d.label(41, -11, 24, paper, std::format("{:.0f} ft", std::max(0.f, f.altitude * 3.28084f)), 0);
+    d.label(41, 15, 15, silver,
+            f.afloat ? "On water" : std::format("{:+} ft/min", int(std::round(f.climb * 19.685f)) * 10), 0);
+    d.lane(-122, 33, 244, f.throttle, sea);
+    const float shift = cockpit ? 1.f : -1.f;
+    float y = shift * 51.f;
+    if (f.grounded || warning) {
+        d.label(0, y, 16, danger,
+                f.grounded ? (mobile ? "Reset aircraft" : "R   Reset aircraft")
+                : f.stall  ? "Stall"
+                           : "High angle of attack");
+        y += 22 * shift;
     }
-    if (!mobile && !cockpit && f.afloat && f.speed < 3.f) {
-        draw.AddRectFilled(point(-193, -104), point(193, -46), IM_COL32(5, 21, 32, 207), 9 * s);
-        label(-181, -98, 12, white, "Space Full/Idle   W/S Power   Arrows Pitch/Bank");
-        label(-181, -81, 12, white, "A/D Bank          Q/E Rudder  Z/X Flaps");
-        label(-181, -64, 12, mint, "V Cockpit         C Chase     R Reset");
+    if (detail) {
+        d.label(0, y, 15, silver,
+                std::format("Power {:.0f}%     Flaps {:.0f}°     {} rpm", f.throttle * 100, f.flap,
+                            int(std::round(f.rpm / 10)) * 10));
+        y += 18 * shift;
+        if (!f.afloat && !f.grounded) {
+            d.label(0, y, 13, warning ? warm : silver,
+                    std::format("AOA {:+.1f}°     {:+.1f} G", glm::degrees(f.attack), f.load));
+            y += 18 * shift;
+        }
+    } else if (f.flap > 0 && !f.afloat && !warning) {
+        d.label(0, y, 15, silver, std::format("Flaps {:.0f}°", f.flap));
+    }
+    if (!mobile && !cockpit && f.afloat && !f.grounded && f.speed < 3.f) {
+        d.label(0, y, 13.5f, paper, "Space   Power     ↑ ↓   Pitch     A D   Bank");
+        if (detail) d.label(0, y - 18, 12.5f, silver, "Q E   Rudder     Z X   Flaps     V   View");
     }
 }
 

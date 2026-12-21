@@ -1,4 +1,4 @@
-"""Bind Saltwind cloth and tagged helm controls, preserving all authored LODs."""
+"""Bind Saltwind cloth, outboard sleeves and tagged helm controls, preserving all authored LODs."""
 
 import json
 import math
@@ -6,9 +6,9 @@ import struct
 
 # Foot, head in the catalog's Y-up frame. The luff is the hinge line.
 LUFFS = {
-    "sloop-22-main": ((1.96, -.434), (8.533, -.434)),
+    "sloop-22-main": ((1.96, -.392), (8.533, -.392)),
     "sloop-22-jib": ((.976, -3.09), (8.325, -.57)),
-    "tiki-main": ((1.697, -.375), (7.818, -.375)),
+    "tiki-main": ((1.697, -.360), (7.818, -.360)),
     "tiki-jib": ((1.04, -3.48), (8.15, -.552)),
 }
 ROWS, COLUMNS = 9, 4
@@ -35,6 +35,34 @@ def bind_sail(blob, member):
     names = [f"Cloth{i}" for i in range(1 + ROWS * COLUMNS)]
     identity = [float(i % 5 == 0) for i in range(16)]
     return skin(blob, member, [dict(name=n) for n in names], [identity] * len(names))
+
+
+def bind_lashings(blob, member, archive, lod):
+    """Preserve the two vertex groups of each Tiki rudder crossing.
+
+    The hinge and the hull share the cordage material. Its printed UV stays
+    independent of the weights exported from the Blender vertex groups.
+    """
+    folder, index = archive
+    source, = (p["lods"][lod] for p in index["meshes"][member] if p["lods"][lod] is not None)
+    offset, size = source["lashing"]
+    if size != source["v"][1] // 4:
+        raise ValueError(f"{member} LOD {lod}: invalid lashing stream size")
+    with (folder / "meshes.bin").open("rb") as file:
+        file.seek(offset)
+        groups = list(struct.iter_unpack("<2f", file.read(size)))
+    if {(side, w) for side, w in groups} != {(s, t) for s in (1, 2) for t in (0., .5, 1.)}:
+        raise ValueError(f"{member} LOD {lod}: incomplete port or starboard binding")
+    bones = [dict(name=n) for n in ("Sternpost", "Port", "Starboard")]
+    identity = [float(i % 5 == 0) for i in range(16)]
+    return skin(blob, member, bones, [identity] * len(bones), lashings=groups)
+
+
+def bind_harness(blob, member):
+    """The unprinted Angler sleeves carry their authored weights in UV0."""
+    bones = [dict(name=n) for n in ("Well", "Port", "Keel", "Starboard", "Slack")]
+    identity = [float(i % 5 == 0) for i in range(16)]
+    return skin(blob, member, bones, [identity] * len(bones), harness=True)
 
 
 def hinge(name, spec, shift):
@@ -73,7 +101,7 @@ def bind_helm(blob, member, index, lod, origin):
     return skin(blob, member, nodes, inverses, assignments)
 
 
-def skin(blob, member, bones, inverses, assignments=None):
+def skin(blob, member, bones, inverses, assignments=None, *, harness=False, lashings=None):
     size, = struct.unpack_from("<I", blob, 12)
     doc = json.loads(blob[20:20+size])
     data = bytearray(blob[28+size:])
@@ -112,11 +140,32 @@ def skin(blob, member, bones, inverses, assignments=None):
         assert pos["type"] == "VEC3" and pos["componentType"] == 5126
         start = view.get("byteOffset", 0) + pos.get("byteOffset", 0)
         count = pos["count"]
+        if lashings is not None and (i != 0 or len(lashings) != count):
+            raise ValueError(f"{member}: lashing weights do not match the mesh")
+        if harness:
+            uv = doc["accessors"][attrs["TEXCOORD_0"]]
+            uv_view = doc["bufferViews"][uv["bufferView"]]
+            assert uv["type"] == "VEC2" and uv["componentType"] == 5126 and uv["count"] == count
+            uv_first = uv_view.get("byteOffset", 0) + uv.get("byteOffset", 0)
+            ends = set()
         indices, factors = bytearray(), bytearray()
         for v in range(count):
             at = start + v * view.get("byteStride", 12)
             p = struct.unpack_from("<3f", data, at)
-            if assignments is None:
+            if harness:
+                u, t = struct.unpack_from("<2f", data, uv_first + v * uv_view.get("byteStride", 8))
+                drive = round(4 * u)
+                if drive not in (1, 2, 3) or drive != 4 * u or not 0 <= t <= 1:
+                    raise ValueError(f"{member} invalid drive or weight at vertex {v}")
+                if t in (0., 1.):
+                    ends.add((drive, t))
+                # Quadratic allowance lifts the bight. Both glands remain
+                # rigid. All three motors steer through the same angle.
+                joints, blend = (0, drive, 4, 0), ((1. - t)**2, t, t * (1. - t), 0.)
+            elif lashings is not None:
+                side, t = lashings[v]
+                joints, blend = (0, int(side), 0, 0), (1. - t, t, 0., 0.)
+            elif assignments is None:
                 joints, blend = weights(*p, *LUFFS[member])
             else:
                 joints, blend = (assignments[i], 0, 0, 0), (1., 0., 0., 0.)
@@ -125,6 +174,8 @@ def skin(blob, member, bones, inverses, assignments=None):
             # glTF ignores the transform of a skinned node. Bake only the
             # original catalog translation, identical at every detail level.
             struct.pack_into("<3f", data, at, *(a+b for a, b in zip(p, shift)))
+        if harness and len(ends) != 6:
+            raise ValueError(f"{member} missing rigid socket at one or more ends")
         for key in ("min", "max"):
             pos[key] = [a+b for a, b in zip(pos[key], shift)]
         attrs.update(JOINTS_0=append(indices, count, "VEC4", 5121),

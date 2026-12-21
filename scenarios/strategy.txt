@@ -232,6 +232,8 @@ wait 0.05
 expect nav_goal == 0
 expect nav_z > 3
 expect imgui_id_conflicts == 0
+tap F3
+expect instrument_detail == 1
 perf_begin strategy_hud
 wait 0.8
 click @nav_fps right

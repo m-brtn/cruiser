@@ -1,0 +1,52 @@
+# Change views during the timed search while the traffic sim remains live.
+set sea calm
+wait .6
+touch @nav_mission
+touch @nav_confirm
+expect nav_mission == 1
+touch @nav_plane
+touch @nav_map_back
+expect nav_map == 0
+touch @nav_pause
+expect nav_paused == 0
+wait .5
+capture live.png
+touch @nav_fly
+until nav_transition == 0 2
+expect flying == 1
+wait .45
+capture fly.png
+tap V
+wait .55
+expect plane_cockpit == 1
+capture helm.png
+tap F3
+wait .46
+capture detail.png
+# The inside edge of the stick must not activate Strategy on a narrow phone.
+touch 36% 93% 0 0 8
+expect nav_fly == 1
+expect plane_cockpit == 1
+touch @nav_strategy
+until nav_transition == 0 2
+expect nav_fly == 0
+touch @nav_boat
+wait .34
+capture back.png
+touch @nav_bowrider
+wait .4
+capture select.png
+# The map and both zoom controls stay reachable after returning to the fleet.
+touch @nav_map
+expect nav_map == 1
+touch @nav_map_back
+expect nav_map == 0
+touch @nav_zoom_in
+wait .56
+expect camera_distance < 56
+touch @nav_zoom_out
+wait .56
+expect camera_distance > 68
+expect nav_mission == 1
+capture controls.png
+quit

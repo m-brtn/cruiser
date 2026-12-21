@@ -19,6 +19,8 @@ struct BoatModule {
         std::string_view label;
         quench::render::MaterialId material;
         bool shadow = true;
+        // Negative preserves the catalog alpha. The harbour shader packs the finish into it.
+        float code = -1.f;
     };
     struct Part {
         Instance instance;
@@ -49,8 +51,11 @@ struct BoatModule {
                 quench::render::MeshData data;
                 data.indices.assign(faces.begin(), faces.end());
                 data.vertices.reserve(source.vertices.size());
-                for (const auto& v : source.vertices)
-                    data.vertices.push_back({v.position + origin, v.normal, v.uv, v.color, v.tangent});
+                for (const auto& v : source.vertices) {
+                    auto color = v.color;
+                    if (finish->code >= 0.f) color.a = finish->code;
+                    data.vertices.push_back({v.position + origin, v.normal, v.uv, color, v.tangent});
+                }
                 auto mesh = addMesh(scene, data);
                 if (!mesh) return quench::Error{mesh.error()};
                 const auto instance = scene.addInstance({.mesh = *mesh,

@@ -13,10 +13,28 @@ namespace demo::strategy {
 struct NavigationHull {
     float draft, halfBeam, halfLength, turnRadius;
     float underKeel = .45f;
+    float asternRadius = 0.f;
 
     float swing() const { return std::hypot(halfBeam, halfLength); }
     float approach() const { return swing() + .45f * turnRadius + 2.f; }
+    // The pilot checks the bow and a braking margin before engaging a gear.
+    // Leave room to cast off even when pointing straight at the other ship.
+    float standOff() const { return 1.3f * halfLength + halfBeam + 1.f; }
     bool operator==(const NavigationHull&) const = default;
+};
+
+// Top view of a hull at rest. The extent along the keel is important when
+// squeezing past the beam of the motor yacht. Neither a disc nor a point
+// obstacle represents its footprint.
+struct Anchorage {
+    V position, forward;
+    float halfBeam, halfLength;
+
+    float room(V p) const {
+        const V d = p - position;
+        const V q(glm::dot(d, V(-forward.y, forward.x)), glm::dot(d, forward));
+        return glm::length(glm::max(glm::abs(q) - V(halfBeam, halfLength), V(0)));
+    }
 };
 
 // Distance to water too shallow for this hull. Sample the same bed as the
@@ -41,12 +59,14 @@ class Soundings {
     std::shared_ptr<const std::vector<float>> bottom;
     std::vector<float> field;
     float cutoff = 0;
+    std::vector<Anchorage> moored;
 
 public:
     template<class Bed>
     void survey(Bed bed) {
         radius = extent;
         mark = {};
+        moored.clear();
         cache.clear();
         field.clear();
         auto survey = std::make_shared<std::vector<float>>(side * side);
@@ -109,14 +129,23 @@ private:
         return std::min(cap, interpolate(patch.distances, (p - origin) / float(step), stride));
     }
 
-public:
-    float room(V p) const {
+    float bottomRoom(V p) const {
         if (field.empty()) return 0;
         const float reach = std::max(std::abs(p.x), std::abs(p.y));
         if (reach >= radius + 48.f) return 0;
         if (radius > extent && reach > extent - 48.f) return outerRoom(p);
         return interpolate(field, (p + float(limit)) / float(step), side);
     }
+
+public:
+    // Moving a mooring must never invalidate a distant bathymetry tile.
+    void setMoorings(std::span<const Anchorage> ships) { moored.assign(ships.begin(), ships.end()); }
+    float berthRoom(V p) const {
+        float gap = std::numeric_limits<float>::max();
+        for (const auto& vessel : moored) gap = std::min(gap, vessel.room(p));
+        return gap;
+    }
+    float room(V p) const { return std::min(bottomRoom(p), berthRoom(p)); }
 
     // March through the distance field. In deep water a single check can
     // cover many metres. Near a bank check at least once per metre.
@@ -145,12 +174,13 @@ public:
     V destination(V from, V point, NavigationHull hull) const {
         const V goal = onChart(point, radius);
         // An aligned vessel can also stop in a channel too tight to turn in.
-        if (room(goal) < hull.approach() && passage(from, goal, hull)) return goal;
+        if (berthRoom(goal) >= hull.standOff() && bottomRoom(goal) < hull.approach() && passage(from, goal, hull))
+            return goal;
         const float length = glm::distance(from, goal);
         const V axis = (from - goal) / std::max(length, .001f);
         for (float t = 0; t < length; t += 1.f) {
             const V p = goal + t * axis;
-            if (room(p) >= hull.approach()) return p;
+            if (bottomRoom(p) >= hull.approach() && berthRoom(p) >= hull.standOff()) return p;
         }
         return from;
     }

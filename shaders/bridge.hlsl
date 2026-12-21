@@ -176,6 +176,14 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
         }
         return s;
     }
+    [branch] if (p.y>=1536) {
+        // Printed compass strip. Visible without electricity, with a
+        // low green binnacle light when the boat is powered at night.
+        s.albedo = light;
+        s.roughness = .49;
+        if (powered && (settings & 8u)!=0u) s.emissive = light*float3(.28,.92,.72);
+        return s;
+    }
     [branch] if (!powered) return s;
     int index = int(p.x/1024)+4*int(p.y/512);
     p = p - float2((index%4)*1024, (index/4)*512);

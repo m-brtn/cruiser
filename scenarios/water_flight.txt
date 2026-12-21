@@ -6,13 +6,17 @@ expect flying == 1
 expect plane_afloat == 1
 expect plane_flaps == 10
 expect plane_speed == 0
+expect plane_water_lift == 0
 down W
 until plane_rpm > 2500 3
 up W
+until plane_water_lift > 5 17
+expect plane_afloat == 1
 until plane_afloat == 0 22
 until plane_altitude > 5 7
 expect plane_speed > 26
 expect plane_climb > 0
+expect plane_light_error < .001
 capture departure.png
 tap Z
 down D
@@ -21,9 +25,12 @@ down Down
 wait 0.6
 expect plane_aileron > 0.85
 expect plane_rudder > 0.85
+expect plane_water_lift > 70.99
+expect plane_water_steer < 0.01
 expect plane_elevator > 0.85
 expect plane_bank > 10
 expect plane_flaps < 8
+expect plane_light_error < .001
 capture bank.png
 up Down
 up D
@@ -32,6 +39,7 @@ tap V
 wait 0.35
 expect plane_cockpit == 1
 expect plane_lod == 0
+expect plane_light_error < .001
 capture cockpit.png
 tap Escape
 mark plane_altitude
@@ -62,6 +70,16 @@ tap R
 until plane_ready == 1 5
 expect plane_speed == 0
 expect plane_flaps == 10
+expect plane_water_lift == 0
+down E
+wait .45
+expect plane_water_steer > 27
+expect plane_water_lift == 0
+up E
+down Q
+wait .58
+expect plane_water_steer < -27
+up Q
 tap Space
 down Left
 wait 0.35

@@ -1,6 +1,5 @@
 #include "Bowrider.h"
 #include "CockpitWater.h"
-#include "Cruiser.h"
 #include "HarbourBoat.h"
 
 #include <quench/assets/Model.h>
@@ -48,6 +47,34 @@ struct Slice {
     }
 };
 
+// The outside clearance test also accepts a cut that ends below a crest.
+// Check the occupied side of the skin too, from the sole to just below the
+// gunwale, including both sides of the chairs and the centre passage.
+bool jetWalkway() {
+    const auto inside = [](float x, float y, float z) {
+        if (z <= jet.bow || z >= jet.stern || y <= jet.bottom || y >= jet.top) return false;
+        const float u = 4.f * (z - jet.bow) / (jet.stern - jet.bow);
+        const int k = std::min(int(u), 3);
+        return std::abs(x) < glm::mix(jet.widths[k], jet.widths[k + 1], u - k);
+    };
+    for (int i = 0; i <= 100; ++i) {
+        const float z = glm::mix(-1.24f, .86f, i * .01f);
+        const float x = z < -.6f ? .23f : .84f;
+        for (const float side : {-x, x})
+            if (!inside(side, .174f, z) || !inside(side, .735f, z)) {
+                std::cerr << "Jet 190 exposed cockpit at " << side << ", " << z << '\n';
+                return false;
+            }
+    }
+    // The aft step is open to the sea. Do not mask water on it, below
+    // the keel or above the top of the coaming.
+    if (inside(0, .24f, 1.55f) || inside(0, -.34f, 0) || inside(0, .86f, 0)) {
+        std::cerr << "Jet 190 cut extends past the cockpit\n";
+        return false;
+    }
+    return true;
+}
+
 int checks = 0;
 bool verify(const std::string& tag, const Cut& c, auto add) {
     if (c.bottom >= c.top || c.bow >= c.stern) return false;
@@ -76,23 +103,67 @@ bool legacy(const std::string& tag, const Cut& c, const auto&... meshes) {
     return verify(tag, c, [&](Slice& s, float y) { (s.include(meshes, glm::vec3(0), y, c), ...); });
 }
 
-bool checkModel(const std::filesystem::path& dir, std::string name, const Cut& c, glm::vec3 origin) {
+bool checkModel(const std::filesystem::path& dir, std::string name, const Cut& c, glm::vec3 origin,
+                std::string fittings = {}) {
     for (int lod = 0; lod < 4; ++lod) {
-        const std::string file = name + "-lod" + std::to_string(lod) + ".qmodel";
-        std::ifstream in(dir / file, std::ios::binary);
-        const std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>{in}, {});
-        const auto model = quench::assets::readModel(bytes);
+        const auto suffix = "-lod" + std::to_string(lod) + ".qmodel";
+        const auto read = [&](const std::string& part) {
+            std::ifstream in(dir / (part + suffix), std::ios::binary);
+            const std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>{in}, {});
+            return quench::assets::readModel(bytes);
+        };
+        const auto model = read(name);
         if (!model || model->meshes.empty()) {
-            std::cerr << "Missing hull " << file << '\n';
+            std::cerr << "Missing hull " << name + suffix << '\n';
             return false;
         }
-        if (!verify(file, c, [&](Slice& s, float y) {
-                for (const auto& mesh : model->meshes) s.include(mesh, origin, y, c);
+        // Fixed portlights and the rub rail close the two openings in
+        // the paint. The running surface can change level independently.
+        auto include = [&](Slice& s, float y) {
+            for (const auto& mesh : model->meshes) s.include(mesh, origin, y, c);
+        };
+        if (fittings.empty()) {
+            if (!verify(name + suffix, c, include)) return false;
+            continue;
+        }
+        const auto trim = read(fittings);
+        if (!trim || trim->meshes.empty()) return false;
+        if (!verify(name + suffix, c, [&](Slice& s, float y) {
+                include(s, y);
+                for (const auto& mesh : trim->meshes) {
+                    const auto& finish = trim->materials.at(mesh.material).name;
+                    if (finish == "Cruiser / Bonded glass" || finish == "Cruiser / Stainless" ||
+                        finish == "Cruiser / Fittings")
+                        s.include(mesh, origin, y, c);
+                }
             }))
             return false;
     }
     return true;
 }
+
+// The port, starboard and masthead optics travel in the same model as
+// the Angler skin. Check their colours and seat locations independently
+// of the open boundary between the coaming and deck.
+bool navigationOptics(const auto& mesh) {
+    std::array<unsigned, 3> samples{};
+    for (const auto& v : mesh.vertices) {
+        const auto p = v.position - anglerOrigin;
+        if (std::abs(p.x) < .06f) {
+            if (std::abs(p.y - 2.987f) > .039f || std::abs(p.z + .44f) > .052f || std::min(v.color.r, v.color.g) < .7f)
+                return false;
+            ++samples[2];
+        } else {
+            const bool port = p.x < 0.f;
+            const float r = glm::length(glm::vec2{std::abs(p.x) - 1.091f, p.z + .44f});
+            if (std::abs(p.y - 2.553f) > .03f || r < .075f || r > .083f || (v.color.r > v.color.g) != port)
+                return false;
+            ++samples[port ? 0 : 1];
+        }
+    }
+    return std::ranges::all_of(samples, [](auto n) { return n >= 12; });
+}
+
 // The shell is one continuous member from the pad to the sheer.
 // Merge the duplicate corners at hard edges and UV breaks to find its
 // open boundary. Every such edge must have a matching cap in the deck.
@@ -101,6 +172,7 @@ bool anglerJoints(const std::filesystem::path& dir) {
     using Edge = std::pair<Point,Point>;
     for (int lod = 0; lod < 4; ++lod) {
         std::map<Edge,int> hull, deck;
+        bool optics = false;
         auto inspect = [&](const char* name, auto& edges) -> bool {
             const auto file = dir / ("angler-" + std::string(name) + "-lod" + std::to_string(lod) + ".qmodel");
             std::ifstream in(file, std::ios::binary);
@@ -108,6 +180,11 @@ bool anglerJoints(const std::filesystem::path& dir) {
             const auto model = quench::assets::readModel(bytes);
             if (!model || model->meshes.empty()) return false;
             for (const auto& m : model->meshes) {
+                if (model->materials.at(m.material).name == "Cruiser / Lens") {
+                    if (optics || !navigationOptics(m)) return false;
+                    optics = true;
+                    continue;
+                }
                 auto point = [&](size_t i) {
                     const auto v = glm::round((m.vertices[m.indices[i]].position - anglerOrigin) * 10000.f);
                     return Point{int(v.x), int(v.y), int(v.z)};
@@ -121,7 +198,7 @@ bool anglerJoints(const std::filesystem::path& dir) {
             }
             return true;
         };
-        if (!inspect("hull", hull) || !inspect("deck", deck)) return false;
+        if (!inspect("hull", hull) || !optics || !inspect("deck", deck)) return false;
         int contacts = 0, missing = 0;
         for (auto& [edge,num] : hull) {
             if (num == 2) continue;
@@ -143,12 +220,11 @@ bool anglerJoints(const std::filesystem::path& dir) {
 
 int main(int argc, char** argv) {
     if (argc != 2) return 1;
-    const Cruiser boat;
     const bool pass = legacy("Bowrider", launch, Bowrider().shell) &&
-                      legacy("Sport Cruiser", sport, boat.paint, boat.portlight, boat.metal, boat.fittings) &&
-                      legacy("Pilot", pilot, HarbourBoat(HarbourBoat::Pilot).mesh) &&
-                      anglerJoints(argv[1]) && checkModel(argv[1], "angler-hull", angler, anglerOrigin) &&
-                      checkModel(argv[1], "jet-190-hull", jet, jetOrigin) &&
+                      checkModel(argv[1], "sport-cruiser-shell", sport, sportOrigin, "sport-cruiser") &&
+                      legacy("Pilot", pilot, HarbourBoat(HarbourBoat::Pilot).mesh) && anglerJoints(argv[1]) &&
+                      checkModel(argv[1], "angler-hull", angler, anglerOrigin) &&
+                      jetWalkway() && checkModel(argv[1], "jet-190-hull", jet, jetOrigin) &&
                       checkModel(argv[1], "sloop-22", sloop, sloopOrigin) &&
                       checkModel(argv[1], "thunder-hull", thunder, thunderOrigin);
     if (!pass) return 1;

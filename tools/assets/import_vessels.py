@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 from copy import deepcopy
 
-from rig_vessels import LUFFS, bind_helm, bind_sail
+from rig_vessels import LUFFS, bind_harness, bind_helm, bind_lashings, bind_sail
 
 ROOT = Path(__file__).resolve().parents[2]
 DEST = ROOT / "assets_src/vessels"
@@ -21,13 +21,24 @@ def shared_graphics(key, folder, archive):
     """Bind each physical print once across all boats and LODs."""
     index = deepcopy(archive)
     surfaces = {"Helm / Graphics": "marine_bridge.png", "Helm / Wheelhouse": "marine_wheelhouse.png"}
-    if key in ("angler", "angler-drive"):
+    if key == "angler-drive":
         surfaces = {"Saltwind / Offshore": "marine_outboard.png"}
-        if key == "angler":
-            surfaces["Angler / Cove"] = "marine_angler.png"
-            surfaces["Helm / Wheelhouse"] = "marine_wheelhouse.png"
+    if key == "angler":
+        surfaces["Angler / Cove"] = "marine_angler.png"
+        surfaces["Saltwind / Offshore"] = "marine_outboard.png"
     if key == "sport-cruiser":
         surfaces["Locker / Teak"] = "marine_step_a.png"
+        # The complete express hull now comes from the catalogue. It shares
+        # the same named coatings as the locker, bridge and deck. Bind the
+        # title's 4K marine finishes once instead of packing the preview
+        # normals into each distance cut again.
+        for mat in index["materials"]:
+            if mat.get("name") in {"Cruiser / Enamel", "Cruiser / Teak", "Cruiser / Vinyl",
+                                  "Cruiser / Stainless", "Locker / Lid"}:
+                mat.pop("normalTexture", None)
+                pbr = mat["pbrMetallicRoughness"]
+                pbr.pop("metallicRoughnessTexture", None)
+                pbr.pop("baseColorTexture", None)
     with (folder / "meshes.bin").open("rb") as package:
         for label, path in surfaces.items():
             slot, = (m for m in index["materials"] if m.get("name") == label)
@@ -42,19 +53,22 @@ def shared_graphics(key, folder, archive):
 
 DEST.mkdir(exist_ok=True)
 outputs = []
-for key in ("sloop-22", "tiki-26", "jet-190", "spark", "thunder", "angler", "angler-drive", "sport-cruiser", "motor-yacht"):
+for key in ("sloop-22", "tiki-26", "jet-190", "spark", "thunder", "angler", "angler-drive", "sport-cruiser", "motor-yacht",
+            "bowrider", "pilot-boat"):
     record = serve.items[key]
     members = record["members"]
     print(key, record["origin"], record["triangles"], members)
     assert len(record["triangles"]) == 4 and len(members) == len(set(members))
     base = serve.archives[key]
     try:
-        if key in ("sport-cruiser", "motor-yacht", "angler", "angler-drive"):
+        if key in ("sport-cruiser", "motor-yacht", "angler", "angler-drive", "pilot-boat"):
             serve.archives[key] = shared_graphics(key, *base)
         for member in members:
             # The game uses selected hull assemblies and two instances of
-            # angler-drive in place of the joined outboards.
-            if member in ("angler", "angler-outboards", "sport-cruiser", "motor-yacht"):
+            # angler-drive in place of the joined outboards. All three
+            # propellers instance the centre rotor on their own drives.
+            if member in ("angler", "angler-outboards", "angler-wing-props",
+                          "motor-yacht", "bowrider", "pilot-boat"):
                 # All additional assemblies use the catalogue's independent cuts.
                 continue
             record["members"] = [member]
@@ -63,6 +77,10 @@ for key in ("sloop-22", "tiki-26", "jet-190", "spark", "thunder", "angler", "ang
                 blob = serve.glb(key, lod)
                 if member in LUFFS:
                     blob = bind_sail(blob, member)
+                elif member == "tiki-hinges":
+                    blob = bind_lashings(blob, member, base, lod)
+                elif member == "angler-harness":
+                    blob = bind_harness(blob, member)
                 elif member == "jet-190-hull":
                     blob = bind_helm(blob, member, serve.archives[key][1], lod, record["origin"])
                 if not path.exists() or path.read_bytes() != blob:
