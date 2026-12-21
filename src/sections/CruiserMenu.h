@@ -31,6 +31,16 @@ bool waterRaysActive(const Stats& stats) {
     return false;
 }
 
+template <class Settings>
+void filterWaterImage(Settings& settings, bool enabled) {
+    if constexpr (requires { settings.waterReflectionFilter; }) settings.waterReflectionFilter = enabled;
+}
+template <class Settings>
+bool waterImageFiltered(const Settings& settings) {
+    if constexpr (requires { settings.waterReflectionFilter; }) return settings.waterReflectionFilter;
+    return false;
+}
+
 // Keep the pre-current engine pin usable during local Quench development.
 template <class Desc>
 constexpr bool hasWaterCurrent = requires(Desc& d) { d.current.wakeVelocity(); };

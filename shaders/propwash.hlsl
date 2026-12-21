@@ -1,5 +1,7 @@
 // A parcel of aerated water. Its unit sphere is stretched along the propeller axis.
 // custom = swirl angle, age in seconds, length/radius, entrained air.
+// Negative age marks a pressure jet: distance, -1-flight time,
+// length/radius, optical density (negative on the air side).
 #define QUENCH_SURFACE_NO_RAIN
 #define QUENCH_SURFACE_NO_SNOW
 #include "quench/Surface.hlsli"
@@ -79,6 +81,29 @@ QuenchSurface propWash(QuenchSurfaceInput i) {
     // Integrate three samples across the chord inside the ellipsoid.
     float3 mid = i.color.xyz - view * dot(i.color.xyz, view);
     float path = saturate(1.0 - dot(mid, mid));
+    [branch] if (i.custom.y < 0.) {
+        // Stretch the fine breakup along the flow. Neighbouring volumes
+        // share the pump clock and the same transverse coordinates.
+        float travel = i.custom.x;
+        float flight = -1. - i.custom.y;
+        float clock = quenchFrame.cameraPos.w - flight;
+        float2 swirl = float2(sin(clock*11.+travel),cos(clock*9.-travel));
+        float2 q = mid.xy + .12*swirl;
+        float lane = valueNoise(q*5.2 + .75*swirl);
+        float spray = bubbleGrain(float3(14.*q, clock*22.+mid.z*.6));
+        float core = saturate(1. - dot(q,q)*1.8);
+        float envelope = path * (1.-.53*abs(mid.z)) * abs(i.custom.w);
+        float air = i.custom.w < 0. ? 1. : 0.;
+        float3 incident = quenchFrame.skyAmbient.rgb + quenchFrame.sunColor.rgb *
+            (saturate(quenchFrame.sunDir.y) * quenchFrame.sunDir.w / QUENCH_PI);
+        float3 scattering = lerp(float3(.21,.56,.63),float3(.82,.94,.96),.48*air+.52*spray);
+        s.normal = i.view;
+        s.roughness = 1.;
+        s.albedo = scattering * .26;
+        s.emissive = scattering * incident * (.23 + .20*lane + .19*spray);
+        s.opacity = saturate(envelope * (.34*core + .62*lane + .75*spray*spray));
+        return s;
+    }
     float3 stepRay = view * (sqrt(path) * 0.47);
     float density = airDensity(mid, i.custom.y, i.custom.x) * 0.46
                   + airDensity(mid + stepRay, i.custom.y, i.custom.x) * 0.27

@@ -1,6 +1,6 @@
 # Cruiser
 
-Cruiser is a coastal boating game built on [Quench 0.33.0](https://github.com/m-brtn/Quench/commit/c41174ec02f86fef2aad7a5e3f7fead762e9e470).
+Cruiser is a coastal boating game built on [Quench 0.34.0](https://github.com/m-brtn/Quench/commit/390068fb753804c5f8476720a7ff6dba373bf16b).
 Take the helm, direct the fleet from the chart or fly the Cay 172 above the islands.
 
 [Drive the Cruiser in a WebGPU browser](https://m-brtn.github.io/Quench/?--helm) ·
@@ -337,6 +337,12 @@ cmake --build --preset release
 ./build/release/cruiser
 ```
 
+To open directly in the Jet 190 with audio and the live readout, run
+`./build/release/cruiser --jet --fps --window 1440x810`. The window dimensions
+are in points. At 100% render scale the game uses the drawable pixel size
+on a Retina display. Leave `--frame-size` out of a normal launch. It sets
+a fixed capture resolution. **F3** toggles the readout during play.
+
 To package a release build, run `tools/package_macos.sh` from the repository
 root. It writes the app and ZIP to `dist/`, verifies the signature after
 extraction and runs the harbour and aerial checks offscreen. Two optional
@@ -405,6 +411,38 @@ legs, braking, transfer and docking. The short `last_light`, `last_light_touch`,
 ./build/release/cruiser --offscreen --window 1280x720 --no-audio --no-settings \
     --user-dir "$PWD/build/passage" --script "$PWD/scenarios/passages/beacon_cut.txt"
 ```
+
+### Tern Spit
+
+Run `build/release/cruiser --section spit --no-settings` to survey a separate
+bank. Its four dry crests share a single continuous seabed. The western
+hook shelters a mangrove creek, a tidal cut separates it from the long
+wooded ridge, and the eastern tip is bare sand. The published Saltwind
+surface and planting plan supply the heights, meadow, beach daisies and
+staggered groves. This section has no town, bridge or legacy islands.
+
+Drag to orbit and scroll to zoom. **C** cycles through twelve views and
+**R** returns to the overview. **T** advances the time of day. **F** cycles
+through trade winds, a local shower and mist. **M** opens a chart sampled
+from the ground triangles. Pan, zoom or click to move the camera. The grid
+spacing is 25 metres. The arrow shows the camera heading.
+
+The western seabed includes the original Sea Trials outcrops. The new
+coral gardens occupy the outer lip on Tern Spit and an independent shelf
+in the eastern home lagoon. The original Jet 190 run remains clear.
+In a `water` scenario use `set view garden` or `set view tubes` to inspect
+the second shelf. With `set coral_detail 0` both the local shelf and its
+colonies are hidden for comparison. The four levels of each shelf and
+colony come from Saltwind. Use `python3 tools/assets/import_strand.py --check`
+with that checkout available to verify the game copies. The build uses
+the exported assets in this repository.
+
+For a reproducible survey run `scenarios/tern_spit.txt` in the spit section
+and `scenarios/water_coral_garden.txt` in water. The optional
+`set spit_stage 0` through `4` settings measure, in order, the base scene,
+marine haze and light, limited screen-space effects, distant cover and
+shadows, and cloud rendering. `set spit_bounce 1` enables an additional
+screen-space indirect light pass.
 
 ### Controller
 
@@ -552,6 +590,14 @@ It can show the hidden side of the hull and pier in nearby waves. Distant water 
 The **RT water** badge beside FPS indicates the pass ran. Ray shadows are independent.
 Low water always shows the sky alone.
 
+Cruiser enables the open-sea reflection filter when the Quench checkout
+supports it. Short waves still change brightness inside a reflected hull.
+Longer waves steer the screen and ray lookups. For a fixed view in a
+scenario, compare `set reflection_filter 0` and `set reflection_filter 1`.
+The pinned Quench 0.34.0 supplies the filter on Medium and High.
+Run `scenarios/water_ripples.txt` at 1920 × 1080 with `--no-settings` to
+compare the quarter view, a hybrid request, dusk and the sky fallback.
+
 Start with `--saltmarsh` and compare **Graphics → Shadow range** while paused.
 **Full** keeps the original distance for each cruise. **120 m max** limits the reach
 of dynamic sun shadows. Shorter ranges, mesh detail and shadow map resolution stay unchanged.
@@ -614,6 +660,12 @@ These five craft are exclusive to Free cruise.
 | A / D | Steer the jet | Steer the rudder and auxiliary |
 | G | | Lower or raise both sails |
 | Q / E | | Trim in or ease the automatic sheet limit |
+
+On Jet 190, orbit beneath the swim platform and press **W**. The impeller
+spins up and the stream follows the steering nozzle. Hold **S** to lower
+the gate and split the flow into two streams. Spray depends on the water
+picked up by the intake and the height of the outlet relative to each wave.
+The close-up spray fades out between 24 and 48 metres.
 
 For scripted captures, `set helm_hud 0` hides the instrument overlay and
 touch controls while keeping helm input, camera tracking and hull motion.
@@ -686,7 +738,7 @@ Refresh them with `python3 tools/assets/import_vessels.py`. Each member keeps
 the catalog origin across all four authored levels. LOD switches at 24, 65 and
 155 m with a 12% return margin. Check all four with `water_craft`.
 The game feeds controls, wind and hull motion to Quench's
-[BoatDynamics](https://github.com/m-brtn/Quench/blob/c41174ec02f86fef2aad7a5e3f7fead762e9e470/docs/water.md#boat-dynamics)
+[BoatDynamics](https://github.com/m-brtn/Quench/blob/390068fb753804c5f8476720a7ff6dba373bf16b/docs/water.md#boat-dynamics)
 and applies the resulting forces and moments to the active body.
 
 ### Drive the Fastback GT

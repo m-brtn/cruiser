@@ -17,11 +17,47 @@
 #if !QUENCH_SURFACE_HIT
 #if !defined(CRUISER_COAST)
 #include "CabinLight.hlsli"
+// Opaque reflections run before the ocean. Intersect the reflected view
+// with the local water plane and return an estimate of incoming radiance.
+// The engine still applies the gelcoat BRDF and prefers actual scene hits.
+float4 seaBelowHull(QuenchSurfaceInput i, float3 R, float roughness, float3 sunlight) {
+    float3 delta = quenchFrame.cameraPos.xyz - i.world;
+    float coverage = (1. - smoothstep(22.*22., 55.*55., dot(delta,delta))) *
+                     smoothstep(-.05,.04,i.world.y) * smoothstep(.01,.13,-R.y);
+    [branch] if (coverage <= .001) return 0.;
+    float travel = min(12., i.world.y / max(-R.y,.045));
+    float2 water = i.world.xz + R.xz * travel;
+    float2 wind = quenchFrame.windAir.zw;
+    wind = dot(wind,wind) > .5 ? wind : float2(1.,0.);
+    float2 crosswind = float2(-wind.y,wind.x);
+    float2 p = float2(dot(water,wind),dot(water,crosswind));
+    float t = quenchFrame.cameraPos.w;
+    // Two crossing bands, with short waves averaged out by the footprint.
+    float footprint = roughness * travel;
+    float2 swell = sin(p * float2(2.4,3.8) + p.yx * float2(.84,-1.2) - t * float2(4.9,6.2));
+    float2 chop = sin(p * float2(7.5,12.5) + p.yx * float2(-4.3,1.3) - t * float2(9.2,11.1));
+    float2 slope = .092*swell/(1.+2.*footprint) + .043*chop/(1.+8.*footprint);
+    float2 tilt = wind*slope.x + crosswind*slope.y;
+    float3 n = normalize(float3(tilt.x,1.,tilt.y));
+    float3 skyRay = reflect(R,n);
+    skyRay.y = abs(skyRay.y);
+    float3 sky = quenchSkyReflection(quenchSkyCube,quenchSkyCubeSampler,skyRay,
+                                    sqrt(roughness*roughness+.009));
+    float3 sun = sunlight * (quenchFrame.sunDir.w/QUENCH_PI);
+    float3 sea = (quenchFrame.skyAmbient.rgb + sun*saturate(quenchFrame.sunDir.y)) *
+                 float3(.041,.185,.213);
+    float grazing = 1. - saturate(-dot(R,n));
+    float fresnel = .021 + .979*grazing*grazing*grazing*grazing*grazing;
+    float shine = pow(saturate(dot(skyRay,quenchFrame.sunDir.xyz)), 76.);
+    return float4(lerp(sea,sky+sun*(shine*8.),fresnel), coverage);
+}
+
 // Apply only to upward facing boards at cabin height. Deck materials can
 // also be present on sister ships, swim steps and exterior furniture.
 float4 deckEnvironment(QuenchSurfaceInput i, QuenchSurface s, float3 R, float roughness,
                        float3 sunlight, inout float3 ambient) {
     const float4 deck = quenchMaterial.params[1];
+    [branch] if (deck.x == -11.) return seaBelowHull(i,R,roughness,sunlight);
     [branch] if ((deck.x != -6. && deck.x != -3.) || !quenchHasTexture(3)) return 0.;
     const float4 x = quenchMaterial.params[0], z = quenchMaterial.params[3];
     if (abs(dot(x.xyz,x.xyz)-1.)>.01) return 0.;
@@ -1111,6 +1147,20 @@ QuenchSurface seaBed(QuenchSurface s, QuenchSurfaceInput i, float depth, float w
     const float growth = flat*band*smoothstep(0.12,0.83,clump);
     const float blade = (valueNoise(q*float2(12.0,4.0)+head)-0.5)*sandShows(0.24,w);
     const float3 leaf = lerp(float3(0.021,0.056,0.039),float3(0.12,0.151,0.054),lace)*(1.0+0.8*blade);
+#if defined(CRUISER_CAY)
+    // Tern's two submerged survey channels are hard bottom and seagrass.
+    // Only the small-scale breakup lives in the shader. Keep the tidal
+    // channels open all the way through the bed, including the deep fans.
+    if (quenchMaterial.params[2].x > 0.5) {
+        const float shoal = smoothstep(0.20,0.62,depth);
+        const float stone = smoothstep(0.07,0.86,i.uv.x+(lace-0.5)*0.43+(head-0.5)*0.19);
+        const float meadowCover = smoothstep(0.12,0.85,i.uv.y+(head-0.5)*0.5);
+        const float3 benthos = lerp(lerp(s.albedo,leaf,0.83*meadowCover),polyps,0.81*stone);
+        s.albedo = lerp(s.albedo,benthos,shoal);
+        s.occlusion *= 1.0 - shoal*max(0.29*stone,0.26*meadowCover);
+        return s;
+    }
+#endif
     const float3 sand = lerp(s.albedo,sandBed,shelf);
     const float fade = smoothstep(0.2,0.56,depth);
     // Sand drifts and narrower current-aligned channels follow the same
@@ -1511,6 +1561,7 @@ QuenchSurface skipperLCD(QuenchSurfaceInput i) {
 
 QuenchSurface sand(QuenchSurfaceInput i) {
 #if !defined(CRUISER_COAST)
+    if (quenchMaterial.params[1].x == -11.0) return quenchStandardSurface(i);
     if (quenchMaterial.params[1].x == -10.0) return skipperLCD(i);
 #endif
 #if !QUENCH_SURFACE_HIT && defined(CRUISER_CAY)

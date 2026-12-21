@@ -6,6 +6,30 @@ Strand clumps atlas baked from the original grass and leaf meshes.
 Tree and shrub references use the existing vegetation exports and credits.
 No reference screenshots are bundled.
 
+Tern Spit is an original Saltwind coastal model by the Cruiser project.
+Library/tern.py and Library/packs/tern-spit contain its sounding lines,
+survey mesh, sediment and vegetation channels and planting plan. All four
+catalog levels reference one surface with its pivot 38 m below mean sea
+level. The planting plan uses mean sea level as its datum. The standalone
+game uses this surface and instances of the credited vegetation
+and reef models. No third-party map data is included.
+
+Coral Garden and its surface maps are original Saltwind work for Cruiser.
+The six Coast models coral-tubes, coral-vase, coral-brain, coral-scroll,
+coral-staghorn and coral-elkhorn retain all four published detail levels.
+Library/packs/corals holds the meshes, pigments and eastern lagoon layout.
+Library/packs/tern-spit supplies the independent outer lip garden and
+the western Sea Trials bed fragment surveyed from Cruiser. The finished
+game includes no reference photography.
+
+Coral Spurs uses all four Saltwind Coast levels of reef-lagoon and reef-lip.
+Saltwind authored the supporting limestone, shell grit, angular fragments,
+young plate colonies and site-specific pigments. The reef pavement colour,
+normal and packed surface maps combine the CC0 Tidal limestone textures
+credited below with original calices and shell deposits. The first record
+of each garden plan locates the supporting shelf in the game. The filmed
+Sea Trials bed remains a separate site.
+
 Cleft limestone, Undercut reef ledge and Limestone spur are original Saltwind
 Coast assets. Library/blender/Reef.blend and Library/packs/reef contain the
 source and four authored levels of reef-cleft, reef-scarp and reef-spur.

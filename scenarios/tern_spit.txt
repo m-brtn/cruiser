@@ -1,0 +1,105 @@
+# One continuous bank and a dry meadow seen at three different distances.
+windows off
+wait .35
+expect spit_view == 0
+expect spit_stage == 4
+expect spit_banks == 1
+expect spit_plants > 300
+expect spit_rocks == 50
+expect grove_foreground == 0
+expect coral_heads == 0
+expect coral_shelf_lod == -1
+expect spit_meadow == 0
+expect spit_flowers == 0
+set spit_view 7
+wait .24
+expect spit_meadow > 100
+expect spit_flowers > 100
+expect spit_blends > 0
+expect spit_screen_range == 24
+capture meadow.png
+camera -101 10 2.55 -138.739 2.193 31.99
+until grove_foreground > 0 5
+capture bark.png
+camera 105 13 20 -28.71 .9 65.14
+wait .18
+expect spit_meadow > 0
+expect spit_flowers > 0
+expect spit_blends > 0
+camera 105 13 80 -28.71 .9 65.14
+wait .18
+expect spit_fades > 0
+set spit_stage 0
+wait .15
+expect spit_blends == 0
+expect spit_fades == 0
+set spit_stage 4
+tap R
+wait .18
+expect spit_view == 0
+expect spit_blends == 0
+expect spit_meadow == 0
+expect spit_flowers == 0
+# Inspect the eastern garden above and below, then check the western
+# Sea Trials ledge independently of the new settlement.
+set spit_view 9
+wait .24
+expect coral_heads > 30
+expect coral_tubes > 0
+expect coral_shelf_lod > 0
+capture shelf.png
+set spit_view 10
+wait .24
+expect coral_shelf_lod == 0
+expect coral_close > 0
+expect coral_tubes > 0
+capture tubes.png
+set spit_view 11
+wait .22
+expect coral_heads == 0
+expect coral_shelf_lod == -1
+capture ledge.png
+tap R
+wait .18
+# Zoom out to the full extent, then pick the middle dune on the chart.
+tap M
+until spit_map_ready == 1 5
+wait .1
+expect spit_map == 1
+mouse 45% 70%
+wheel 5
+wait .1
+wheel -10
+wait .1
+capture survey.png
+click 47% 70%
+wait .17
+expect spit_map == 0
+expect camera_target_x > -20
+expect camera_target_x < -14
+expect camera_target_z > 57
+expect camera_target_z < 66
+expect camera_distance == 62
+expect spit_focus_height > 0
+expect spit_focus_height < 2
+tap C
+wait .15
+expect spit_view == 1
+tap R
+wait .14
+tap F
+wait .26
+expect spit_shower == 1
+expect spit_west_rain > 0.3
+expect spit_east_rain < 0.1
+capture squall.png
+tap T
+wait .15
+expect time_of_day == 17.5
+tap F
+wait .15
+expect spit_shower == 0
+tap F
+wait .15
+expect spit_west_rain < 0.1
+quit

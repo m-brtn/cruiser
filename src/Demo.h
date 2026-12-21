@@ -79,6 +79,7 @@ struct Context {
     // A play menu requests a change for the next update, after the click that opened it.
     std::string playSection;
     std::shared_ptr<class CruiserMenu> cruiserMenu;
+    bool detailHud = false;
     int strategyWidth = 1200; // metres, including the outer islands in scale tests
     bool clusterLod = false, clusterStream = false, clusterPages = false;
 };
@@ -179,6 +180,7 @@ public:
 
 using SectionFactory = std::unique_ptr<Section> (*)();
 std::unique_ptr<Section> makeWaterSection();
+std::unique_ptr<Section> makeSpitSection();
 std::unique_ptr<Section> makeStrategySection();
 
 // ---- helpers shared by the sections (Common.cpp)

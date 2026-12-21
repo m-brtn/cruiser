@@ -176,12 +176,15 @@ Result<void> DemoGame::init(App& app) {
     m_context.emplace(Context{app, *m_renderer, checker, plants, canopy, shore, sand, breaker, wash, *surface, bridge, inlay, cay,
                               garden, cloth, bulkhead});
     m_context->strategyWidth = m_flags.strategyWidth;
+    m_context->detailHud = m_flags.fps;
     m_context->clusterLod = m_flags.clusterLod;
     m_context->clusterStream = m_flags.clusterStream;
     m_context->clusterPages = m_flags.clusterPages;
     m_emptyScene.emplace(app.device());
 
-    for (const SectionFactory make : {makeWaterSection, makeStrategySection}) {
+    // Keep the inspection level out of normal play, saved routes and tours.
+    for (const SectionFactory make : {makeWaterSection, makeStrategySection, makeSpitSection}) {
+        if ((make == makeSpitSection) != (m_flags.section == "spit")) continue;
         Slot slot{.make = make, .section = make()};
         slot.home = slot.section->camera;
         m_slots.push_back(std::move(slot));
@@ -213,7 +216,7 @@ Result<void> DemoGame::init(App& app) {
     m_touchScreen = directTouchDevice();
     applyStyle();
     select(start);
-    if (m_flags.section == "strategy") {
+    if (m_flags.section == "strategy" || m_flags.section == "spit") {
         if (!currentReady()) return Error{m_slots[start].error};
         m_showUi = false;
     }
@@ -1116,7 +1119,9 @@ constexpr const char* kHelp =
     "  --cay172                start aboard the Cay 172 floatplane\n"
     "  --yacht                 start on the 40 m motor yacht\n"
     "  --helm                  drive the cruiser with WASD, C for chase view, R to reset, F to cycle cruises\n"
+    "  --fps                   start with the F3 readout, including FPS during live play\n"
     "  --section water         open the scene controls instead of driving immediately\n"
+    "  --section spit          inspect Tern Spit in isolation (C cycles cameras)\n"
     "  --tour [SECONDS]        show every section in turn, SECONDS each (default 8); any input stops it\n"
     "  --checks                the check mode: the checks waiting for a person, marked OK or problem with a note,\n"
     "                          saved to checks.json in the user directory\n"
@@ -1156,6 +1161,8 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
         const std::string_view a = args[i];
         if (a == "--help") {
             std::fputs(kHelp, stdout);
+        } else if (a == "--fps") {
+            flags.fps = true;
         } else if (a == "--section" && name(i, flags.section)) {
         } else if (a == "--strategy" || a == "--strategy-km") {
             if (a == "--strategy-km") {
@@ -1202,12 +1209,13 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
             return Error{std::format("demo: unknown or incomplete argument '{}' (--help lists the options)", a)};
         }
     }
-    if (args.empty()) {
+    if (args.empty() || (args.size() == 1 && flags.fps)) {
         flags.helm = true;
 #ifdef CRUISER_START
         flags.cruise = CRUISER_START;
 #endif
     }
+    if (flags.section == "spit") flags.noSettings = true;
     if (flags.helm) {
         if ((!flags.section.empty() && flags.section != "water") || flags.checks || flags.tour || flags.benchmark)
             return Error{"--helm requires the Water section in interactive mode"};

@@ -1,0 +1,47 @@
+# Look for ripples through the hull image, especially under the light stripe and across the bow.
+# Start with --no-settings --frame-size 1920x1080. The optional switches can fall back on older builds.
+section water
+windows off
+wait .5
+set cruise day
+set manual_graphics 1
+set scale 1
+set quality high
+set time_of_day 15.3
+set clock 4
+set freeze 1
+set wind 3.8
+set swell .17
+set far_blur off
+set water_rays off
+set reflections 1
+camera -50 2 17
+wait .31
+mark reflection_filter
+expect water_reflection_steps == 24
+capture quarter.png
+set reflection_filter off
+wait .31
+expect reflection_filter == 0
+capture unfiltered.png
+set reflection_filter on
+wait .31
+expect d_reflection_filter == 0
+set water_rays on
+wait .31
+capture hybrid.png
+set water_rays off
+set quality medium
+wait .31
+expect water_rays == 0
+expect water_reflection_steps == 12
+capture medium.png
+set time_of_day 17.68
+camera -62 5 18
+wait .31
+capture dusk.png
+set quality low
+wait .31
+expect water_reflection_steps == 0
+capture sky.png
+quit

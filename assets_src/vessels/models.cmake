@@ -72,6 +72,18 @@ set(cruiser_vessels
     vessels/jet-190-wheel-lod1.glb
     vessels/jet-190-wheel-lod2.glb
     vessels/jet-190-wheel-lod3.glb
+    vessels/jet-190-sleeve-lod0.glb
+    vessels/jet-190-sleeve-lod1.glb
+    vessels/jet-190-sleeve-lod2.glb
+    vessels/jet-190-sleeve-lod3.glb
+    vessels/jet-190-rod-lod0.glb
+    vessels/jet-190-rod-lod1.glb
+    vessels/jet-190-rod-lod2.glb
+    vessels/jet-190-rod-lod3.glb
+    vessels/jet-190-rotor-lod0.glb
+    vessels/jet-190-rotor-lod1.glb
+    vessels/jet-190-rotor-lod2.glb
+    vessels/jet-190-rotor-lod3.glb
     vessels/spark-hull-lod0.glb
     vessels/spark-hull-lod1.glb
     vessels/spark-hull-lod2.glb

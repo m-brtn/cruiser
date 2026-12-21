@@ -50,6 +50,14 @@ These interpretations are for the game and unsuitable for construction.
 
 ## Jet 190
 
+The hull, Bluefin paint, intake, impeller, swivel, gate and both actuator
+members come from [Saltwind at a3f9889](https://github.com/m-brtn/saltmarsh/tree/a3f98898d6e2e167670c68844c9a83705574fbd3/Library/packs/jet-190).
+All four authored levels use the same seven member IDs, including the
+unchanged wheel. The [cartridge](https://github.com/m-brtn/saltmarsh/blob/a3f98898d6e2e167670c68844c9a83705574fbd3/Library/jet_drive.py)
+shares castings with the offshore jets. The intake, bolted mounting, ride
+plate and impeller are specific to Bluefin. The game animates the published
+members and attaches spray at the moving discharge.
+
 The catalog's [helm groups](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/jet-190)
 carry the original speed and pump pointers at LOD 0, plus the throttle lever,
 release button and grip at LOD 0 and 1. `tools/assets/rig_vessels.py` turns
@@ -119,6 +127,10 @@ members in the waterline frame of the existing hulls. Each moving part uses
 the pivot in the marine profile. The glass and seat prints are [shared
 assets](../materials/CREDITS.md). The four member levels use the same names
 and materials as the Saltwind packs.
+
+The four `sport-cruiser-station` members use Saltwind revision
+`fa079bc7f6644c3b6dfc91ee3247ae9ed2524b56`. The console case, binding,
+trim and brow end at distinct depths on both sides of the helm.
 
 Pilot's upper and lower controls, passage, mortise lock and shaft bearing
 come from the same workshop. Motor Yacht uses its fitted boarding stairs

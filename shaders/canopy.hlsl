@@ -30,7 +30,17 @@ QuenchSurface canopy(QuenchSurfaceInput i) {
     cayCoverage(i, i.custom.w == -0.125);
     treeCoverage(i, quenchMaterial.params[3].x);
 #endif
-    return quenchStandardSurface(i);
+    QuenchSurface s = quenchStandardSurface(i);
+#if !QUENCH_SURFACE_HIT && !defined(QUENCH_SOLID_SURFACE)
+    // The branch atlases average 22-26% coverage in a coarse mip.
+    // Compensate only as a whole spray of leaves shrinks into a pixel.
+    // The shadow and colour passes each use their own texel footprint.
+    if (quenchMaterial.params[3].y > 0.5) {
+        const float span = length(fwidth(i.uv));
+        s.opacity = saturate(s.opacity * (1.0 + 1.03*smoothstep(0.003,0.038,span)));
+    }
+#endif
+    return s;
 }
 #endif
 

@@ -50,6 +50,8 @@ struct FleetBoat {
         StarboardCylinder,
         PortPiston,
         StarboardPiston,
+        ReverseCylinder,
+        ReversePiston,
         Count
     };
 
@@ -92,7 +94,12 @@ struct FleetBoat {
     static constexpr V cylinderPin{0, .045f, -.240f};
     static constexpr V pistonPin{0, .176f, .063f};
     static constexpr float deflectorTravel = 1.15f;
-    static constexpr V jetOutlet(V pivot) { return pivot + throat - V(0, hullCentre, 0); }
+    // The Jet 190 carries the smaller centreline cartridge. Keep the
+    // control points shared by the animation, force application and spray.
+    static constexpr V singleJet{0, -.194f, 2.420f};
+    static constexpr float singleScale = .435f;
+    static constexpr float singleBore = .126f * singleScale; // exit radius
+    static constexpr V jetOutlet(V pivot, float scale = 1.f) { return pivot + scale * throat - V(0, hullCentre, 0); }
 
     struct Reverser {
         M gate, cylinder, piston;
@@ -100,8 +107,8 @@ struct FleetBoat {
     // The side pins share a plane normal to X. The body eye stays on the
     // nozzle and the piston eye follows the gate. Rotate the two pieces as
     // rigid parts around their pins, with the polished rod sliding inside.
-    static Reverser reverser(const M& nozzle, V pivot, float bucket) {
-        const V axis = pivot + scoopPin;
+    static Reverser reverser(const M& nozzle, V pivot, float bucket, float scale = 1.f) {
+        const V axis = pivot + scale * scoopPin;
         const M pitch = glm::rotate(M(1), bucket * deflectorTravel, V(1, 0, 0));
         const M frame = glm::translate(nozzle, axis);
         const V pin = V(pitch * glm::vec4(pistonPin, 0));
@@ -113,8 +120,8 @@ struct FleetBoat {
         swing[1] = {0, c, s, 0};
         swing[2] = {0, -s, c, 0};
         return {glm::translate(frame * pitch, -axis),
-                glm::translate(glm::translate(frame, cylinderPin) * swing, -(axis + cylinderPin)),
-                glm::translate(glm::translate(frame, pin) * swing, -(axis + pistonPin))};
+                glm::translate(glm::translate(frame, scale * cylinderPin) * swing, -(axis + scale * cylinderPin)),
+                glm::translate(glm::translate(frame, scale * pin) * swing, -(axis + scale * pistonPin))};
     }
     float boost = 0.f;
     bool boostHeld = false;
@@ -250,13 +257,16 @@ struct FleetBoat {
             member(Body, "jet-190-hull");
             member(Nozzle, "jet-190-nozzle");
             member(Bucket, "jet-190-bucket");
+            member(ReverseCylinder, "jet-190-sleeve");
+            member(ReversePiston, "jet-190-rod");
+            member(Propeller, "jet-190-rotor");
             member(Wheel, "jet-190-wheel");
             half = {1.16f, .44f, 2.77f};
             origin = cockpit::jetOrigin;
             b.mass = 1410; // 1.376 cubic metres displaced at the modeled waterline
             b.hulls.push_back({{0, -.1f, 0}, 5.35f, 2.18f, .34f, .0082f, 9.f});
             b.drives.push_back({.type = Dynamics::Propulsion::Waterjet,
-                                .outlet = {0, -.29f, 2.57f},
+                                .outlet = jetOutlet(singleJet, singleScale),
                                 .intake = {0, -.37f, 1.58f},
                                 .helm = .39f,
                                 .diameter = .155f,
@@ -331,6 +341,8 @@ struct FleetBoat {
         for (auto& motor : dynamics.drives) motor.command = throttle;
         auto& drive = dynamics.drives.front();
         if (type == Jet) {
+            const auto swivel = nozzlePose(singleJet, control.helm * drive.helm);
+            drive.outlet = V(swivel * glm::vec4(jetOutlet(singleJet, singleScale), 1));
             // On plane the outside chine takes more of the load. Shift the
             // support opposite the turn, proportional to lateral acceleration.
             // Starboard turns have negative yaw rate in world coordinates.
@@ -595,8 +607,16 @@ struct FleetBoat {
         while (next < 3 && distance > range[next]) ++next;
         while (next > 0 && distance < range[next - 1] * .88f) --next;
         auto complete = [&](int level) {
-            for (auto id : group[level])
-                if (id && !assets.model(id).ready()) return false;
+            for (auto id : group[level]) {
+                if (!id) continue;
+                const auto& model = assets.model(id);
+                if (!model.ready()) return false;
+                // A model can finish several uploads before its maps. Avoid
+                // exposing a white hull while the livery is still streaming.
+                // A failed map retains the engine's normal missing-map path.
+                for (const auto& map : model->textures())
+                    if (map.state() == quench::assets::AssetState::Loading) return false;
+            }
             return true;
         };
         if (!complete(next)) {
@@ -673,9 +693,16 @@ struct FleetBoat {
             return;
         }
         if (type == Jet) {
-            M jet = rotate(hull, {0, -.19f, 2.38f}, up, helm * drive.helm);
+            const M jet = hull * nozzlePose(singleJet, helm * drive.helm);
+            const auto linkage = reverser(jet, singleJet, drive.bucket, singleScale);
             draw(Nozzle, jet);
-            draw(Bucket, rotate(jet, {0, -.15f, 2.49f}, {1, 0, 0}, drive.bucket * 1.1f));
+            draw(Bucket, linkage.gate);
+            draw(ReverseCylinder, linkage.cylinder);
+            draw(ReversePiston, linkage.piston);
+            // The rotor stays on the pump shaft while the ball turns.
+            // Stay below half a blade pitch per frame to avoid reversal.
+            spin = std::remainder(spin + .94f * std::tanh(drive.rpm * 185.f * dt / .94f), glm::two_pi<float>());
+            draw(Propeller, rotate(hull, singleJet, {0, 0, 1}, spin));
             draw(Wheel, rotate(hull, {.602f, .876f, -.193f}, {0, .382683f, .92388f}, -helm * 2.f));
             updateJetPanel(assets, rider, cut);
             return;

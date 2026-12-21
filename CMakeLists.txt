@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG c41174ec02f86fef2aad7a5e3f7fead762e9e470)
+    GIT_TAG 390068fb753804c5f8476720a7ff6dba373bf16b)
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -62,9 +62,12 @@ quench_cook_assets(cruiser_finishes SOURCE_DIR assets_src
                   materials/plaster_mr.jpg materials/plaster_normal.jpg materials/limestone_mr.jpg materials/limestone_normal.jpg
                   materials/wood_mr.jpg materials/wood_normal.jpg
                   materials/foliage_normal.jpg
-    FILES vessels/CREDITS.md strand/placement.txt strand/CREDITS.md aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md vegetation/CREDITS.md)
+    FILES vessels/CREDITS.md strand/placement.txt strand/tern-spit.txt strand/CREDITS.md
+          strand/lagoon-garden.txt strand/tern-garden.txt strand/trial-ledge.txt
+          aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md vegetation/CREDITS.md)
 set(cruiser_models
-    ${cruiser_vessels} strand/strand-key-lod0.glb strand/strand-branch-lod0.glb
+    ${cruiser_vessels} strand/strand-key-lod0.glb strand/strand-branch-lod0.glb strand/tern-spit-lod0.glb
+    strand/corals.glb strand/reef-lagoon.glb strand/reef-lip.glb
     strand/strand-grass-lod0.glb strand/strand-grass-lod1.glb
     strand/strand-grass-lod2.glb strand/strand-grass-lod3.glb
     strand/strand-daisies-lod0.glb strand/strand-daisies-lod1.glb
@@ -134,6 +137,7 @@ quench_add_game(cruiser
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
             src/sections/FastbackModel.cpp src/sections/WaterSection.cpp src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
             src/sections/LastLightChart.cpp
+            src/sections/SpitChart.cpp
             src/sections/LastLightDisplay.cpp)
 target_link_libraries(cruiser PRIVATE quench_render quench_physics quench_ui quench_meshoptimizer)
 set(CRUISER_START "" CACHE STRING "Cruise to open in a no-argument demo build")
@@ -512,12 +516,16 @@ if(NOT CMAKE_CROSSCOMPILING)
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_angler.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_angler)
     set_tests_properties(water_angler PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    add_test(NAME tern_spit COMMAND cruiser --section spit --frame-size 960x540 --offscreen --no-settings --no-audio
+        --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/tern_spit.txt
+        --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/tern_spit)
+    set_tests_properties(tern_spit PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     foreach(view water water_fleet water_outboard water_drives water_triple water_planing water_capsize water_craft water_materials
             water_hud water_controls water_pilot_rig water_transom water_shaftlines water_express
             water_instruments water_dials water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
             water_rig water_eelgrass water_turbo water_deflector
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
-            water_gamepad water_trees water_groves water_distance
+            water_gamepad water_trees water_groves water_distance water_coral_garden
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle
                  water_indirect water_mirror_toggle water_flight water_cabin water_aerobatics water_skim water_fastback water_aerial)
         add_test(NAME ${view} COMMAND cruiser --frame-size 960x540 --offscreen --no-settings

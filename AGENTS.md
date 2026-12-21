@@ -17,3 +17,15 @@
   pivot, scale, materials, wind and transitions in every affected mode.
 - For vegetation, follow the catalog import and verification steps in README.md.
   Verify both close and distant views. Preserve unrelated catalog edits.
+
+## Coastal planting
+
+- Include a ground layer on planted islands. Use the lush grass and flower
+  patches of Strand Key and the home lagoon as references. Reuse Saltwind's
+  Dune meadow (`strand-grass`) and Beach daisies (`strand-daisies`) with all
+  four published LODs, their wind response and staggered transitions.
+- Compose dense, overlapping drifts on dry dunes and sunny margins, changing
+  their width and density with the site. Leave tidal channels, wet sand,
+  exposed tips and paths clear. Seat the patches on the actual terrain slope.
+- Inspect the planting at flower height, from the water and from the air.
+  Check ground contact, transitions in motion and frame time near dense cover.

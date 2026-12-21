@@ -1,0 +1,56 @@
+# The original Jet 190 run and the new east garden are independent.
+section water
+windows off
+set manual_graphics 1
+set quality high
+set scale 1
+set sky trades
+set time_of_day 11.6
+set look reef
+set wind 2.55
+set wind_from 301
+set swell .13
+set caustics 1
+set reflections 1
+set clock 4
+set freeze 1
+camera -85 79 15 -246 -1 -212
+wait .45
+expect coral_heads == 0
+expect coral_shelf_lod == -1
+capture original.png
+set view garden
+wait .33
+expect coral_heads > 50
+expect coral_tubes > 0
+expect coral_shelf_lod == 1
+capture east.png
+set view tubes
+wait .3
+expect coral_shelf_lod == 0
+expect coral_close > 0
+expect coral_tubes > 0
+capture tubes.png
+set coral_detail 0
+wait .2
+expect coral_heads == 0
+expect coral_shelf_lod == -1
+set coral_detail 1
+wait .23
+expect coral_heads > 50
+expect coral_shelf_lod == 0
+camera 0 83 26 218 -1.5 -219
+wait .24
+expect coral_shelf_lod == 2
+expect coral_close == 0
+camera 0 83 43 218 -1.5 -219
+wait .24
+expect coral_shelf_lod == 3
+camera 0 83 145 218 -1.5 -219
+wait .24
+expect coral_heads == 0
+expect coral_shelf_lod == -1
+set view reef
+wait .23
+expect coral_heads == 0
+quit

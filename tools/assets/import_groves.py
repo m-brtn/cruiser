@@ -40,11 +40,11 @@ def export():
     for family, ids in SELECTION.items():
         for number in ids:
             key = f"{family}-{number}"
-            # Free cruise shares the LOD 1 materials with the streamed close pair.
+            # The streamed close pair shares the LOD 1 materials in all modes.
             for part in data["meshes"][key]:
-                if family != "mangrove" and bool(part["lods"][0]) != bool(part["lods"][1]):
+                if bool(part["lods"][0]) != bool(part["lods"][1]):
                     raise ValueError(f"{key} needs separate LOD 0 materials")
-            for lod in ((1, 3) if family == "mangrove" else (0, 1, 3)):
+            for lod in (0, 1, 3):
                 member = f"{key}/lod{lod}"
                 parts = []
                 for part in data["meshes"][key]:
@@ -52,7 +52,7 @@ def export():
                     if not geometry:
                         continue
                     source = data["materials"][part["material"]]
-                    kind = "stem" if source["name"] in ("Palm bark", "Furrowed bark") else "crown"
+                    kind = "stem" if source["name"] in ("Palm bark", "Furrowed bark", "Fissured bark") else "crown"
                     parts.append(dict(material=len(data["materials"]), lods=[geometry]))
                     data["materials"].append(dict(source, name=f"{member}/{kind}"))
                 kinds = {data["materials"][part["material"]]["name"].split("/")[-1] for part in parts}

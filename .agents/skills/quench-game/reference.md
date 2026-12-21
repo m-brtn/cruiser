@@ -371,6 +371,11 @@ m_sceneAssets.reset();
 `m_crate.ready()` turns true when the model is uploaded; a failed load shows a magenta box and logs one line. A
 model's own textures are cooked next to it (`models/crate_0.ktx2`) and loaded with it.
 
+With `SceneAssetsSettings::configureMaterial`, select a custom surface on the main thread
+using the model path and `MaterialDesc::name`. The loader passes the populated description
+on upload and every reload. Keep the texture bindings and PBR values you need. The path
+and name are borrowed for this call.
+
 On an engine with `render::ModelAsset::requestLod`, call `m_crate->requestLod(1)` on the main thread
 to reload the next coarser cooked mesh. Check `m_crate.ready()` first. All placements of a path
 share one level. Keep the highest detail needed by any placement and use hysteresis around
@@ -759,6 +764,9 @@ m_sea.stir = 0.0f;           // ripples of decimetres that pumps and eddies keep
   surface shader (damp sand, ripple marks: the demo's `examples/demo/shaders/sand.hlsl`).
 - **Reflections and caustics** are on at `Medium` and `High` (`RenderSettings::waterReflections`, `waterCaustics`).
   The default reflection uses screen space. TAA helps resolve thin objects in the image.
+  Set `RenderSettings::waterReflectionFilter` to true on the open sea to filter the scene ray by
+  distance and wave scale. Short waves still modulate reflectance. The setting defaults to false,
+  applies to both screen and traced hits and leaves Low and bounded water unchanged.
   Set `RenderSettings::waterRayReflections` as well for nearby geometry outside the view when ray lighting
   is available. Check `renderer.effects().waterRayReflections`, `renderer.stats().waterReflectionsTraced`
   and the GPU range `water_reflections`. Misses and distant water use screen space and the sky.
@@ -828,7 +836,9 @@ downwind velocity and a `Buoyancy::Water` sampler. Apply the force and torque fr
 `Loads` at the centre of mass before integration. Skip the regular
 buoyancy pass for that hull. The sails and auxiliary have separate controls.
 Use `Control::canvas` for area, `Control::sheetLimit` for maximum sheet angle
-and `Drive::command` for signed throttle. Set `Control::balance` to the transverse
+and `Drive::command` for signed throttle. Where available, `Drive::exitSpeed` (m/s) and
+`Drive::massFlow` (kg/s) drive nozzle effects before the reverse bucket redirects the flow.
+Set `Control::balance` to the transverse
 weight shift in metres for crew hiking or leaning. Check both tacks, a dead run, zero
 wind, a dry intake and reverse. See `docs/water.md`, Boat dynamics.
 
