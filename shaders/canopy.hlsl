@@ -3,6 +3,8 @@
 // the same trunk and crown motion for lighting and shadow maps.
 #define QUENCH_SURFACE_BACKLIGHT quenchMaterial.params[0].x
 #include "quench/Surface.hlsli"
+// A ray's hit (quench_add_ray_hits) takes the leaves' light from here, not their motion.
+#if !QUENCH_SURFACE_HIT
 #include "quench/Wind.hlsli"
 #include "TreeSway.hlsli"
 
@@ -20,26 +22,62 @@ void canopyWind(inout QuenchVertexIn v, InstanceData instance) {
                               (instance.custom.y == 0.0 && instance.custom.z == 0.0))) return;
     treeSway(v, instance, filtered);
 }
+#endif
 
 #if defined(QUENCH_STAGE_FRAGMENT)
 #include "IslandShade.hlsli"
+#if !defined(QUENCH_SOLID_SURFACE) && !QUENCH_SURFACE_HIT
+void canopyCut(inout QuenchSurfaceInput i) {
+    cayCoverage(i, i.custom.w == -0.125);
+    treeCoverage(i, quenchMaterial.params[3].x);
+}
+#define QUENCH_SURFACE_CUT(i) canopyCut(i)
+#endif
 QuenchSurface canopy(QuenchSurfaceInput i) {
 #if defined(QUENCH_SOLID_SURFACE)
     i.color.a = 1.0;
 #elif !QUENCH_SURFACE_HIT
-    cayCoverage(i, i.custom.w == -0.125);
-    treeCoverage(i, quenchMaterial.params[3].x);
+    canopyCut(i);
 #endif
-    QuenchSurface s = quenchStandardSurface(i);
-#if !QUENCH_SURFACE_HIT && !defined(QUENCH_SOLID_SURFACE)
-    // The branch atlases average 22-26% coverage in a coarse mip.
-    // Compensate only as a whole spray of leaves shrinks into a pixel.
-    // The shadow and colour passes each use their own texel footprint.
-    if (quenchMaterial.params[3].y > 0.5) {
-        const float span = length(fwidth(i.uv));
-        s.opacity = saturate(s.opacity * (1.0 + 1.03*smoothstep(0.003,0.038,span)));
+    // Saltwind crowns bake the light that reaches a leaf through the others. The largest channel of
+    // the vertex colour is that share, the ratio of the other two an individual shade of green.
+    const float kind = quenchMaterial.params[3].z;
+    float shelter = 1.0;
+    if (kind > 0.5) {
+        shelter = max(i.color.r, max(i.color.g, i.color.b));
+        i.color.rgb /= max(shelter, 1e-3);
+        const float fresh = saturate((i.color.r / max(i.color.g, 1e-3) - 0.70) / 0.28);
+        i.color.rgb *= lerp(0.80, 1.24, fresh);
     }
+#if defined(QUENCH_ENTRY_surface_gbuffer_fs)
+    // The prepass asks where a leaf is and which way it faces. Its maps of relief and gloss are not worth a lookup
+    // in every hidden layer of a crown.
+    QuenchSurface s = (QuenchSurface)0;
+    const float4 leaf = quenchMaterial.baseColor * quenchTexture0.Sample(quenchSampler0, i.uv) * i.color;
+    s.albedo = leaf.rgb;
+    s.opacity = leaf.a;
+    s.normal = i.normal;
+    s.roughness = 0.8;
+    s.occlusion = 1.0;
+#else
+    QuenchSurface s = quenchStandardSurface(i);
 #endif
+    if (kind > 0.5) {
+        // Sprays carry the normals of their lobe on both faces. Fronds keep the flip of a real blade.
+        if (kind < 1.5) {
+            if (!i.front) s.normal = -s.normal;
+            s.normal = normalize(s.normal + i.view * max(0.0, 0.2 - dot(s.normal, i.view)));
+        }
+        // Chlorophyll passes about as much green as it sends back and hardly any blue. A leaflet of a palm is thin,
+        // the leathery leaves of sea grape and mangrove let less through.
+        s.backlightTint = kind < 1.5 ? float3(1.55, 1.70, 0.60) : float3(1.95, 2.15, 0.70);
+        shelter = quenchBakedShade(shelter, i.world);
+        s.occlusion *= shelter;
+        // A card stands for leaves that all turn differently. Their waxy highlights add up to a broad, faint one.
+        s.roughness = max(s.roughness, kind < 1.5 ? 0.80 : 0.58);
+        // Direct light is lost on the way in as well, beyond what the shadow map resolves.
+        s.albedo *= lerp(0.55, 1.0, smoothstep(0.05, 0.45, shelter));
+    }
     return s;
 }
 #endif

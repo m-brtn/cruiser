@@ -29,3 +29,36 @@
   exposed tips and paths clear. Seat the patches on the actual terrain slope.
 - Inspect the planting at flower height, from the water and from the air.
   Check ground contact, transitions in motion and frame time near dense cover.
+
+## Trees and palms
+
+These rules come from the maintainer's reviews. The approved examples are the
+broadleaf trees and coconut palms in Saltwind (`Library/hardwood.py`,
+`boles.py`, `foliage.py` and `pinnate.py`).
+
+- Look at photographs of the real species and at current games first. Compare
+  every result with them side by side. A tree that only looks better than the
+  previous one is not finished.
+- Keep leaves whole and at their natural size. A crown must not look torn,
+  a frond needs a full comb of narrow leaflets. Avoid oversized leaves and
+  wide flat slats.
+- Never build a crown from repeated clusters of branches or from large flat
+  cards. The eye finds the pattern at once. Grow small twig ends into the
+  outer shell of separate leaf masses, with sky between them.
+- Give the skeleton natural forks, bends and taper in one continuous surface.
+  Bark has no seams, bulges or knots at the joints.
+- Seat the trunk. It widens into roots that run into the ground, with litter,
+  grass and shade around the foot. A straight cut into the sand is a defect.
+- Avoid perfect plants. Vary lean, bend, girth, height, yellowing, dry fronds
+  under the crown and fruit. Ship several characters of a species and vary
+  angle and size when planting them. Palm rings are faint and uneven.
+- Colour is a muted olive that differs between trees and darkens inside the
+  crown. Light comes through leaves against the sun without turning neon.
+- Compose a closed canopy with undergrowth down to the sand. Single round
+  trees on a lawn look dated.
+- Mip levels keep the share of the cut-out that the leaves cover, so distant
+  crowns do not thin out. The far level stays at hundreds of triangles with
+  the same outline.
+- Check each tree from its foot, across the water, from the air, against the
+  sun and in motion while its levels change. Measure the frame in every mode,
+  first at the town's dock (`set cruise saltmarsh`), the heaviest view.

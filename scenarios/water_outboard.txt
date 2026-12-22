@@ -56,7 +56,10 @@ set throttle 0
 wait 0.75
 expect prop_foam == 0
 camera -17 -20 7
-wait 0.2
+wait 0.1
+# The milky water outlives the throttle by two seconds. Its last bubbles take a little longer to rise and fade.
+expect prop_jet > 0
+wait 2.6
 expect prop_bubbles == 0
 expect prop_jet == 0
 set throttle -0.4
@@ -70,7 +73,7 @@ capture reverse.png
 set throttle 0
 wait 0.12
 expect prop_jet > 0
-wait 0.7
+wait 2
 expect prop_jet == 0
 set throttle 0.8
 wait 0.3
@@ -127,7 +130,8 @@ expect helm == 1
 expect prop_jet == 0
 expect prop_foam == 0
 down W
-until prop_foam > 0 2
+# The yacht's screws run too deep to throw drops. Its streams show through the water.
+until prop_ribbon > 5 2
 wait 0.9
 expect boat_speed > 0.5
 capture yacht_helm.png

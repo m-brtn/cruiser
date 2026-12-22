@@ -65,7 +65,9 @@ struct DriveWash {
         else axis = xz(port.axis);
         result.surface = {.port = xz(port.hub), .starboard = xz(starboard.hub), .direction = axis,
                           .thrust = {port.strength, starboard.strength}, .radius = radius,
-                          .rotorY = {port.hub.y, starboard.hub.y}, .run = .46f};
+                          .rotorY = {port.hub.y, starboard.hub.y}, .run = .46f,
+                          // A pump throws its water on the sea instead of raising it from below.
+                          .lift = drives.front().type == quench::BoatDynamics::Propulsion::Waterjet ? .15f : 1.f};
         return result;
     }
 };

@@ -104,7 +104,7 @@ struct Groves {
     std::map<SpeciesGroup, std::vector<Tree>> families;
 
     quench::Result<void> load(quench::render::Scene& scene, quench::render::SurfaceId plants,
-                              quench::render::SurfaceId garden, auto scan, auto inspect, bool aerialCover = false) {
+                              quench::render::SurfaceId garden, auto scan, auto inspect) {
         using namespace quench;
         using namespace quench::render;
         auto file = fs::readAsset("vegetation/groves.qmodel");
@@ -154,8 +154,9 @@ struct Groves {
                 .textures = {texture(mat.baseColorTexture), texture(mat.metallicRoughnessTexture), texture(mat.normalTexture)},
                 .params = {glm::vec4(leaf ? .5f : 0.f, 0, 0, 0), {}, {}, glm::vec4(close ? -1.f : 1.f, 0, 0, 0)},
                 .name = mat.name};
-            if (aerialCover && leaf && !close && (key.starts_with("mangrove-") || key.starts_with("island-tree-")))
-                finish.params[3].y = 1.f;
+            // Leaf sprays and feather fronds bring the light inside their crown in the vertex colour.
+            // The fan palms still use a plain tint.
+            if (leaf && !key.starts_with("fan-palm-")) finish.params[3].z = key.find("-palm-") == key.npos ? 1.f : 2.f;
             part.material = scene.addMaterial(finish);
             if (close) {
                 // LOD 0 shares all maps and the pivot with LOD 1. Its coverage

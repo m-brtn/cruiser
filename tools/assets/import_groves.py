@@ -10,7 +10,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 SELECTION = {
-    "coconut-palm": (1, 2, 3, 5, 6, 9),
+    "coconut-palm": range(1, 13),
     "rosette-palm": (1, 3),
     "street-tree": (1, 3, 4),
     "fan-palm": (1, 2, 3),

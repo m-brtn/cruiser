@@ -13,6 +13,8 @@ namespace demo {
 struct SpitWeather {
     int stage = 4;
     bool bounce = false;
+    bool gather = true; // rays from probes on the screen (Quench's IndirectLight::Gather), where the device traces them
+    float reach = 50.f; // metres from the eye that they light. Beyond it the crowns' own shade takes over
     bool shower = false;
 
     void lighting(quench::render::Environment& e, glm::vec3& sunlight, const quench::weather::Weather& sky,
@@ -43,12 +45,23 @@ struct SpitWeather {
         view.indirectLight = stage >= 1 && high && bounce && near ? IndirectLight::ScreenSpace : IndirectLight::Sky;
         view.indirectRange = 18.f;
         view.screenBounceRadius = 1.55f;
+        // The gathered light draws in as the camera climbs and ends where it no longer meets the crowns below.
+        const float range = reach * (1.f - glm::smoothstep(40.f, 75.f, height));
+        if (stage >= 1 && high && gather && range > glm::max(height - 14.f, 8.f)) {
+            view.indirectLight = IndirectLight::Gather;
+            view.indirectRange = range;
+            view.probeSpacing = 2.5f;
+            view.probeCascades = 3;
+            view.probeUpdatePeriod = 8;
+        }
         if (stage >= 2) {
             // Opaque SSR and contact occlusion fade over the last quarter.
             // Water has its own wave march and reflection of the sky cube.
             view.screenSpaceRange = 24.f;
             view.occlusionRays = 2;
             view.reflectionRoughness = .42f;
+            // Leaves, sand and wood: nothing here is worth a ray through a thousand crowns.
+            if (view.reflections == Reflections::RayTraced) view.reflections = Reflections::ScreenSpace;
             if (!near) {
                 view.reflections = Reflections::Sky;
                 view.ambientOcclusion = AmbientOcclusion::None;

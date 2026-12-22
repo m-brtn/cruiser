@@ -56,7 +56,9 @@ expect prop_centre > 5
 capture dive.png
 up W
 up D
-wait 1.62
+wait .5
+expect prop_jet > 0
+wait 2
 expect prop_jet == 0
 down S
 wait .57

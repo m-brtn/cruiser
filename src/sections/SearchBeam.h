@@ -24,7 +24,9 @@ public:
     void draw(quench::gpu::Device& device, quench::render::PassContext& c, const LightCone& light) {
         using namespace quench;
         using namespace quench::gpu;
-        if (failed || !c.depth || !any(c.depth.desc.usage & TextureUsage::Sampled)) return;
+        // The upscaled image is larger than the depth. The shader reads that by uv.
+        const TextureRef depth = c.depth ? c.depth : c.renderDepth;
+        if (failed || !depth || !any(depth.desc.usage & TextureUsage::Sampled)) return;
         if (!pipeline || format != c.colorFormat) {
             const ColorTargetDesc target{.format = c.colorFormat, .blend = BlendState::additive()};
             auto result = device.createPipeline({.vertexShader = shaders::demo_search.find("fullscreen_vs"),
@@ -54,7 +56,7 @@ public:
         }
         auto pass = c.commands.beginRenderPass(ColorTarget{.texture = c.color, .load = LoadOp::Load});
         pass.bindPipeline(pipeline);
-        pass.bindSampler(ShaderStage::Fragment, 0, {c.depth, point});
+        pass.bindSampler(ShaderStage::Fragment, 0, {depth, point});
         pass.pushUniforms(ShaderStage::Fragment, 0, c.frame);
         pass.pushUniforms(ShaderStage::Fragment, 1, light);
         pass.draw(3);

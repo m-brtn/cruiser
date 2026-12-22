@@ -74,6 +74,7 @@ struct FleetBoat {
     Dynamics::Control control;
     Dynamics::Loads loads;
     V half{}, origin{};
+    float transom = 0.f; // m aft of the middle, where the running bottom ends (0: half the hull's length)
     std::array<std::array<Id, Count>, 4> models{};
     int lod = -1;
     std::array<SailRig, 2> cloth{};
@@ -242,6 +243,7 @@ struct FleetBoat {
             member(PortPiston, "thunder-rod-0");
             member(StarboardPiston, "thunder-rod-1");
             half = {1.26f, .66f, 6.1f};
+            transom = 5.85f;
             origin = cockpit::thunderOrigin;
             b.mass = 6500.f;
             b.hulls.push_back({{0, -.1f, 0}, 11.9f, 2.45f, .53f, .014f, 11.f});
@@ -262,6 +264,7 @@ struct FleetBoat {
             member(Propeller, "jet-190-rotor");
             member(Wheel, "jet-190-wheel");
             half = {1.16f, .44f, 2.77f};
+            transom = 2.45f;
             origin = cockpit::jetOrigin;
             b.mass = 1410; // 1.376 cubic metres displaced at the modeled waterline
             b.hulls.push_back({{0, -.1f, 0}, 5.35f, 2.18f, .34f, .0082f, 9.f});

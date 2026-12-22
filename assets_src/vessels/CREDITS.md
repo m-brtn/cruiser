@@ -51,9 +51,9 @@ These interpretations are for the game and unsuitable for construction.
 ## Jet 190
 
 The hull, Bluefin paint, intake, impeller, swivel, gate and both actuator
-members come from [Saltwind at a3f9889](https://github.com/m-brtn/saltmarsh/tree/a3f98898d6e2e167670c68844c9a83705574fbd3/Library/packs/jet-190).
+members come from [Saltwind at 1574dd7](https://github.com/m-brtn/saltmarsh/tree/1574dd7e7aa41db268aa2a6bb80378e69fb685b6/Library/packs/jet-190).
 All four authored levels use the same seven member IDs, including the
-unchanged wheel. The [cartridge](https://github.com/m-brtn/saltmarsh/blob/a3f98898d6e2e167670c68844c9a83705574fbd3/Library/jet_drive.py)
+unchanged wheel. The [cartridge](https://github.com/m-brtn/saltmarsh/blob/1574dd7e7aa41db268aa2a6bb80378e69fb685b6/Library/jet_drive.py)
 shares castings with the offshore jets. The intake, bolted mounting, ride
 plate and impeller are specific to Bluefin. The game animates the published
 members and attaches spray at the moving discharge.

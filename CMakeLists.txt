@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 390068fb753804c5f8476720a7ff6dba373bf16b)
+    GIT_TAG 283a5f539da779c028ff22fd72b79afad065c0b0)
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -271,37 +271,41 @@ quench_add_shaders(cruiser NAME demo_turbo SOURCE shaders/turbo.hlsl
 quench_add_shaders(cruiser NAME demo_search SOURCE shaders/search.hlsl
     ENTRIES fullscreen_vs:vertex search_fs:fragment)
 quench_add_shaders(cruiser NAME demo_checker SOURCE shaders/checker.hlsl
-    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
-quench_add_ray_hits(cruiser NAME demo_hits SURFACES shaders/checker.hlsl shaders/inlay.hlsl shaders/bridge.hlsl)
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_ray_hits(cruiser NAME demo_hits SURFACES shaders/checker.hlsl shaders/inlay.hlsl shaders/bridge.hlsl
+    shaders/canopy.hlsl shaders/coast_hit.hlsl)
 # Allow a local override pointing at a checkout before the visibility controls.
 if(EXISTS "${quench_SOURCE_DIR}/shaders/quench/SurfaceDeform.hlsli")
     target_compile_definitions(cruiser PRIVATE CRUISER_VISIBILITY=1)
     set(cruiser_deform surface_deform_cs:compute)
 endif()
 quench_add_shaders(cruiser NAME demo_plants SOURCE shaders/plants.hlsl
-    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_shadow_vs:vertex ${cruiser_deform})
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_shadow_vs:vertex ${cruiser_deform})
 quench_add_shaders(cruiser NAME demo_garden SOURCE shaders/garden.hlsl
-    ENTRIES surface_fs:fragment surface_basic_fs:fragment)
+    ENTRIES surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment)
 quench_add_shaders(cruiser NAME demo_canopy SOURCE shaders/canopy.hlsl
-    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_shadow_vs:vertex ${cruiser_deform})
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_shadow_vs:vertex ${cruiser_deform})
 quench_add_shaders(cruiser NAME demo_propwash SOURCE shaders/propwash.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_plume SOURCE shaders/plume.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment
+        dry_vs:vertex dry_fs:fragment)
 quench_add_shaders(cruiser NAME demo_cayprop SOURCE shaders/cayprop.hlsl
-    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_shore SOURCE shaders/shore.hlsl
-    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_cay SOURCE shaders/cay.hlsl
-    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_inlay SOURCE shaders/inlay.hlsl
-    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_bridge SOURCE shaders/bridge.hlsl
-    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_sailcloth SOURCE shaders/sailcloth.hlsl
-    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_bulkhead SOURCE shaders/bulkhead.hlsl
-    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
-    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND NOT CMAKE_CROSSCOMPILING)
     include(studio/Studio.cmake)

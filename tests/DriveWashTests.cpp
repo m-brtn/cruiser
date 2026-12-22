@@ -1,8 +1,10 @@
 #include "DriveWash.h"
 #include "FleetBoat.h"
+#include "WashPlume.h"
 
 #include <quench/assets/Model.h>
 
+#include <array>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
@@ -330,6 +332,103 @@ bool jets() {
     d[1].rpm = -.5f;
     return single().surface.direction.y < -.99f;
 }
+
+// The record behind an aerated stream: water keeps the way it left, whatever the outlet or the frame rate does since.
+bool streams() {
+    using demo::WashPlume;
+    const auto close = [](V a, V b, float by) { return glm::distance(a, b) < by; };
+    const V still(0);
+    // A boat at 12 m/s that swings its nozzle, at 120 and at 30 frames a second.
+    const auto swing = [&](int rate) {
+        WashPlume s;
+        for (int k = 1; k <= 2 * rate; ++k) {
+            const float t = float(k) / float(rate), helm = .4f * std::sin(2.f * t);
+            s.follow({.mouth = V(0, -.3f, -12.f * t),
+                      .velocity = V(16.f * std::sin(helm), 0, 16.f * std::cos(helm) - 12.f),
+                      .strength = std::min(t, 1.f)},
+                     still, 1.f / float(rate));
+        }
+        return s;
+    };
+    const auto fine = swing(120), slow = swing(30);
+    for (float age = .05f; age < 1.8f; age += .05f) {
+        const auto a = fine.water(age), b = slow.water(age);
+        if (!close(a.at, b.at, .03f) || std::abs(a.strength - b.strength) > .03f) return false;
+    }
+    // Hard over: what left before the turn holds its line. Then the pump stops and the stream runs out.
+    WashPlume s;
+    const auto run = [&](V aim, float strength, V current, float flight, int frames) {
+        for (int k = 0; k < frames; ++k)
+            s.follow({.velocity = 14.f * aim + current, .strength = strength, .flight = flight}, current, 1.f / 60.f);
+    };
+    run(V(0, 0, 1), 1.f, still, 0.f, 60);
+    run(V(1, 0, 0), 1.f, still, 0.f, 24);
+    const auto old = s.water(.8f), young = s.water(.2f);
+    if (std::abs(old.at.x) > .02f || old.at.z < 1.f || std::abs(young.at.z) > .02f || young.at.x < .5f) return false;
+    s.starve(still, still, 1.f / 60.f);
+    if (!s.flowing()) return false;
+    for (int k = 0; k < 180; ++k) s.starve(still, still, 1.f / 60.f);
+    if (s.flowing()) return false;
+    // Water that has left keeps its pace, so its width, when the nozzle of a boat under way comes up for air.
+    s.clear();
+    float ahead = 0.f;
+    const auto sail = [&](float strength, float flight, int frames) {
+        for (int k = 0; k < frames; ++k, ahead += .1f)
+            s.follow({.mouth = V(0, -.1f, -ahead),
+                      .velocity = V(0, 0, strength > 0.f ? 8.f : 0.f),
+                      .strength = strength,
+                      .flight = flight},
+                     still, 1.f / 60.f);
+    };
+    std::array<float, 40> ages;
+    for (std::size_t k = 0; k < ages.size(); ++k) ages[k] = .05f * float(k);
+    sail(1.f, 0.f, 150);
+    const auto before = s.pace(ages);
+    if (std::abs(before.through - 8.f) > .1f || before.share < .5f || before.share > .65f) return false;
+    for (int k = 0; k < 20; ++k) {
+        sail(0.f, .06f, 1);
+        const auto now = s.pace(ages);
+        if (std::abs(now.through - before.through) > .3f || std::abs(now.share - before.share) > .03f) return false;
+    }
+    // A tidal stream takes all of it along.
+    s.clear();
+    run(V(0, 0, 1), 1.f, V(.6f, 0, 0), 0.f, 90);
+    if (std::abs(s.water(1.f).at.x - .6f) > .02f) return false;
+    // A nozzle in the air: its water falls until it strikes the surface. Then it skims along and rides on it.
+    s.clear();
+    run(V(0, 0, 1), 1.f, still, .2f, 90);
+    const auto flies = s.water(.15f), lands = s.water(.2f), floats = s.water(.4f);
+    if (flies.landed || !lands.landed || !floats.landed || flies.strength != 1.f || floats.strength != 1.f ||
+        std::abs(lands.at.y + .196f) > .01f || std::abs(floats.at.y - lands.at.y) > .1f)
+        return false;
+    const auto risen = [](const V&) { return .5f; };
+    if (s.afloat(flies, risen) != flies.at || !close(s.afloat(floats, risen), floats.at + V(0, .5f, 0), 1e-4f))
+        return false;
+    // The water that closes behind a hull carries the bands of its screws in. Seen from the water they stay streams.
+    s.clear();
+    for (int k = 0; k < 120; ++k)
+        s.follow({.velocity = V(0, 0, 14), .strength = 1.f, .gather = V(.6f, 0, 0)}, still, 1.f / 60.f);
+    if (s.water(.02f).gathered.x > .1f || std::abs(s.water(1.2f).gathered.x - .6f) > .01f ||
+        s.water(1.2f).at.x != 0.f || s.shown(s.water(1.2f), risen).x != 0.f)
+        return false;
+    // The strip of billows repeats without a seam, across the slices too.
+    quench::JobSystem jobs;
+    const auto pixels = WashPlume::noise(jobs);
+    constexpr int n = WashPlume::kNoise, tile = WashPlume::kTile;
+    if (pixels.size() != std::size_t(4 * WashPlume::kStrip * n)) return false;
+    const auto texel = [&](int x, int y, int z) {
+        return &pixels[std::size_t(4 * (z * tile + x + WashPlume::kStrip * y))];
+    };
+    for (int z = 0; z < n; ++z)
+        for (int y = 0; y < n; ++y) {
+            if (!std::equal(texel(0, y, z), texel(0, y, z) + 4, texel(n, y, z)) ||
+                !std::equal(texel(n + 1, y, z), texel(n + 1, y, z) + 4, texel(1, y, z)))
+                return false;
+            for (int x = 0; x < tile; ++x)
+                if (!std::equal(texel(x, y, z) + 2, texel(x, y, z) + 4, texel(x, y, (z + 1) % n))) return false;
+        }
+    return true;
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -344,6 +443,10 @@ int main(int argc, char** argv) {
     }
     if (!jets()) {
         std::cerr << "Jet steering or reverse failed\n";
+        return 1;
+    }
+    if (!streams()) {
+        std::cerr << "Aerated stream record failed\n";
         return 1;
     }
     for (int i = 0; i < 4; ++i) {
@@ -363,5 +466,5 @@ int main(int argc, char** argv) {
             if (!placement(argv[1], i, x)) return 1;
     }
     std::cout << "6,600 Thunder deflector states, 196 Tiki steering poses, 1,032 helm and load states, four rotor and "
-                 "harness levels and jet bucket direction passed\n";
+                 "harness levels, jet bucket direction and stream records passed\n";
 }

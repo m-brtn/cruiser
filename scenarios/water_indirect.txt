@@ -3,9 +3,9 @@ windows off
 set cruise saltmarsh
 until saltmarsh == 1 30
 wait 0.3
-# High-end desktops start in Hybrid. Screen is the default without hardware ray queries or on mobile.
+# High-end desktops start in Full, the light gathered by probes on the screen. Screen is the default without
+# hardware ray queries or on mobile.
 expect indirect > 2
-expect screen_indirect == 1
 # The new menu option is independent of ray shadows, time of day and render scale.
 tap Escape
 wait 0.05

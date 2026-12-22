@@ -40,13 +40,19 @@ void plantSway(inout QuenchVertexIn v, InstanceData instance) {
 // Sample the scan through its own gradients, retaining the cutout's holes.
 #if defined(QUENCH_STAGE_FRAGMENT)
 #include "IslandShade.hlsli"
-QuenchSurface foliage(QuenchSurfaceInput i) {
 #if !QUENCH_SURFACE_HIT
+void foliageCut(inout QuenchSurfaceInput i) {
     const float cayLevel = quenchMaterial.params[3].x;
     if (abs(cayLevel) > 0.5) {
         cayCoverage(i, i.custom.w == -0.125);
         treeCoverage(i, cayLevel);
     }
+}
+#define QUENCH_SURFACE_CUT(i) foliageCut(i)
+#endif
+QuenchSurface foliage(QuenchSurfaceInput i) {
+#if !QUENCH_SURFACE_HIT
+    foliageCut(i);
 #endif
     const bool trunk = quenchMaterial.params[0].z > 1.5;
     if (trunk) i.uv.y *= 0.65;
@@ -164,7 +170,7 @@ QuenchSurface foliage(QuenchSurfaceInput i) {
     }
     if (quenchMaterial.params[0].w > 0.5) {
         const float visible = islandShade(i.world);
-        s.occlusion *= 0.39 + 0.61 * visible;
+        s.occlusion *= 0.39 + 0.61 * quenchBakedShade(visible, i.world);
         if (i.custom.w < -0.5 && quenchMaterial.params[0].z < 0.5) {
             // Cool skylight in sheltered foliage, strongest at the base.
             const float shelter = (1.0-visible)*saturate(0.79-0.46*s.normal.y);

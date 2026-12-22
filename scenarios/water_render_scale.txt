@@ -13,6 +13,8 @@ tap Right
 wait 0.1
 expect render_scale > 0.59
 expect render_scale < 0.61
+# Below 100% a Mac scales the picture up with MetalFX (2: temporal), at 100% nothing does.
+expect upscaling == 2
 tap Down
 wait 0.05
 mark clock
@@ -24,6 +26,7 @@ capture half.png
 tap Left
 wait 0.1
 expect render_scale == 1
+expect upscaling == 0
 tap Right
 wait 0.1
 expect render_scale == 0.5

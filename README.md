@@ -1,6 +1,6 @@
 # Cruiser
 
-Cruiser is a coastal boating game built on [Quench 0.34.0](https://github.com/m-brtn/Quench/commit/390068fb753804c5f8476720a7ff6dba373bf16b).
+Cruiser is a coastal boating game built on [Quench 0.34.0](https://github.com/m-brtn/Quench/commit/283a5f539da779c028ff22fd72b79afad065c0b0).
 Take the helm, direct the fleet from the chart or fly the Cay 172 above the islands.
 
 [Drive the Cruiser in a WebGPU browser](https://m-brtn.github.io/Quench/?--helm) ·
@@ -142,7 +142,7 @@ Run `ctest --preset release -R water_current --output-on-failure` to check both 
 Manual tilt holds through zoom changes until R resets the view. The mini-map stays north-up. The scale above it measures distances at the centre of the main view.
 
 Strategy, Drive, Fly and Free cruise use Saltwind models for all trees.
-The island set includes six coconut palms, three fan palms, two date palms,
+The island set includes twelve coconut palms, three fan palms, two date palms,
 seven broadleaf trees and four mangroves. Free cruise also uses three street
 trees and two compact rosette palms. The game places, colours and animates
 instances. Saltwind supplies the resting meshes, materials and detail levels.
@@ -447,8 +447,9 @@ For a reproducible survey run `scenarios/tern_spit.txt` in the spit section
 and `scenarios/water_coral_garden.txt` in water. The optional
 `set spit_stage 0` through `4` settings measure, in order, the base scene,
 marine haze and light, limited screen-space effects, distant cover and
-shadows, and cloud rendering. `set spit_bounce 1` enables an additional
-screen-space indirect light pass.
+shadows, and cloud rendering. On hardware with ray queries the spit is lit by rays from probes on
+the screen out to 50 m (`set spit_gather off` switches back to the sky's light, `set spit_reach N`
+changes the distance in metres). `set spit_bounce 1` enables the screen-space pass in its place.
 
 ### Controller
 
@@ -567,16 +568,22 @@ choose **Storm** and **Pause → Graphics → Clouds → Volumetric**. The night
 camera returns to the chase angle as you accelerate.
 
 In **Pause → Graphics → Render scale**, use the arrows to select 50%, 60%, 75%, 90% or 100%.
-The scene updates while paused. The interface stays at the display resolution.
+The scene updates while paused. The interface stays at the display resolution. Below 100% a Mac
+builds the full picture from several frames with MetalFX, so 75% is hard to tell from 100% and
+costs far less in a large window. Phones stretch the smaller picture. A first start in a window
+of far more pixels than 1080p, such as a Retina screen's, chooses a scale with about as many
+pixels as 1080p. A saved choice always wins.
 
 Choose **Graphics → Indirect light** to compare the seats, roof and controls as the
 boat turns relative to the sun. **Sky** uses ambient sky light. **Screen** adds light
 from nearby surfaces visible in the frame. **Hybrid** combines that pass with a
 local grid of ray-traced probes. At the helm the grid moves with the vessel. It can
-pick up colours and occlusion from surfaces behind the camera. The two large helms
+pick up colours and occlusion from surfaces behind the camera. **Full** gathers the light
+with rays from a probe on every 8 × 8 pixels of the picture, out to 50 m, so each fitting,
+seat and frond receives the light thrown back by what stands around it. The two large helms
 also have baked cabin visibility and local reflections that remain in Sky.
 
-The initial choice is Hybrid on ray-capable desktop hardware and Screen elsewhere.
+The initial choice is Full on ray-capable desktop hardware and Screen elsewhere.
 The menu remembers the setting separately from the quality preset and reports
 fallbacks when a pass is unavailable. Try Screen first if memory is tight.
 The light grid and the switches for sun shadows and water reflections are independent.
@@ -619,6 +626,14 @@ Orbit below the surface while accelerating. The 6.4 m bowrider turns its outboar
 cruiser turns both stern drives. The yacht's two propellers stay on fixed shafts while the rudders
 turn behind them. All three use a single throttle. Release it to watch the wash disperse.
 
+Each drive leaves one stream of aerated water, which `shaders/plume.hlsl` marches as a volume.
+Its billows start fine at the screw or nozzle and grow downstream. Water keeps the way it left the
+drive, so turns, throttle steps and the current bend the stream. A loaded propeller adds thin tip
+vortices. At low revs it draws little air and the stream is thin. After the throttle closes, the
+milky water lasts about two seconds and the single bubbles near the lens a little longer. The
+streams fade out between 70 and 130 metres from the camera. Water quality sets the steps of the
+march.
+
 On **Angler**, orbit just below the transom and turn at half power. The three
 propellers follow their steering legs. The centre motor has a longer leg than
 the two wings to follow the deeper centre of the hull. The mounting plates
@@ -652,7 +667,8 @@ own spray when you select another. Switching off wakes clears the effect.
 With Quench's `WakePropellers` API each submerged screw also raises a crest
 in the surface wave map. The jets follow thrust and steering as the boat
 starts, turns or reverses. On the sport cruiser, look through the water
-at the rear rotors. The bubbles rise into the surface wake over 1.3 m.
+at the rear rotors. Their streams widen as they rise and throw a few drops
+where they break the surface.
 
 ### Jet propulsion and sailing
 
@@ -669,13 +685,15 @@ These five craft are exclusive to Free cruise.
 
 On Jet 190, orbit beneath the swim platform and press **W**. The impeller
 spins up and the stream follows the steering nozzle. Hold **S** to lower
-the gate and split the flow into two streams. Spray depends on the water
+the gate and split the flow into two streams. The stream depends on the water
 picked up by the intake and the height of the outlet relative to each wave.
-The close-up spray fades out between 24 and 48 metres.
+Clear of the water it falls as a rope that breaks into strands and drops.
+At full speed in a swell the intake can lift out for a moment and cut the jet.
 
 For scripted captures, `set helm_hud 0` hides the instrument overlay and
 touch controls while keeping helm input, camera tracking and hull motion.
 Use `set helm_hud 1` to restore them. The map and pause menu are independent.
+In Strategy the switch works once you fly or drive the craft yourself.
 The `water_hud` and `water_hud_portrait` checks exercise glare, night, spray,
 the car and the floatplane. The two `strategy_flight_hud` checks follow an
 active mission into the cockpit and back. They include a touch near the
@@ -744,7 +762,7 @@ Refresh them with `python3 tools/assets/import_vessels.py`. Each member keeps
 the catalog origin across all four authored levels. LOD switches at 24, 65 and
 155 m with a 12% return margin. Check all four with `water_craft`.
 The game feeds controls, wind and hull motion to Quench's
-[BoatDynamics](https://github.com/m-brtn/Quench/blob/390068fb753804c5f8476720a7ff6dba373bf16b/docs/water.md#boat-dynamics)
+[BoatDynamics](https://github.com/m-brtn/Quench/blob/283a5f539da779c028ff22fd72b79afad065c0b0/docs/water.md#boat-dynamics)
 and applies the resulting forces and moments to the active body.
 
 ### Drive the Fastback GT
@@ -917,8 +935,10 @@ All three are on by default.
 
 With **Distant scenery** on, palms and broadleaf trees keep individual leaves farther
 across the water at higher render scales. An intermediate model bridges the gap to the
-distant silhouette. The desktop version keeps its full-detail range. Use `--mobile` on
-Mac to preview the phone's earlier switch to the intermediate model.
+distant silhouette. In the town the desktop version draws the full-detail model within
+about a quarter of that range, where its separate leaves are wider than a pixel. Broadleaf
+trees pass to the silhouette at 36 to 96 metres by their height at 1080p, as on the cays. Use
+`--mobile` on Mac to preview the phone's choice.
 
 Free cruise keeps the intermediate and distant meshes from `groves.glb`
 resident. The town and larger garden specimens stream the matching LOD 0

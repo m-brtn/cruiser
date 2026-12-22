@@ -15,6 +15,7 @@
 #include <demo_canopy_shaders.h>
 #include <demo_garden_shaders.h>
 #include <demo_cayprop_shaders.h>
+#include <demo_plume_shaders.h>
 #include <demo_propwash_shaders.h>
 #include <demo_sand_shaders.h>
 #include <demo_shore_shaders.h>
@@ -114,6 +115,7 @@ Result<void> DemoGame::init(App& app) {
         .fragmentShader = shaders::demo_checker.find("surface_fs"),
         .basicFragmentShader = shaders::demo_checker.find("surface_basic_fs"),
         .localShadowFragmentShader = shaders::demo_checker.find("surface_local_shadows_fs"),
+        .gbufferShader = shaders::demo_checker.find("surface_gbuffer_fs"),
         .rayHitShaders = &shaders::demo_hits, // the checker in reflections, indirect light and the path tracer
         .rayHit = 1,
         .name = "checker",
@@ -122,12 +124,16 @@ Result<void> DemoGame::init(App& app) {
         checker = *surface;
     else
         log::warning("demo", "checker surface: {}; grounds use the standard surface", surface.error());
-    const auto vegetation = [&](const auto& pack, const auto& pixels, const char* name, render::SurfaceId fallback) {
+    const auto vegetation = [&](const auto& pack, const auto& pixels, const char* name, render::SurfaceId fallback,
+                                int rayHit = 0) {
         auto result = m_renderer->addSurface({
             .vertexShader = pack.find("surface_vs"),
             .fragmentShader = pixels.find("surface_fs"),
             .basicFragmentShader = pixels.find("surface_basic_fs"),
             .shadowVertexShader = pack.find("surface_shadow_vs"),
+            .gbufferShader = pixels.find("surface_gbuffer_fs"),
+            .rayHitShaders = rayHit ? &shaders::demo_hits : nullptr,
+            .rayHit = std::uint32_t(rayHit),
             .name = name,
 #if CRUISER_VISIBILITY
             .deformShader = pack.find("surface_deform_cs"),
@@ -138,14 +144,16 @@ Result<void> DemoGame::init(App& app) {
         return fallback;
     };
     const auto plants = vegetation(shaders::demo_plants, shaders::demo_plants, "plants", {});
-    const auto canopy = vegetation(shaders::demo_canopy, shaders::demo_canopy, "island canopy", plants);
-    const auto garden = vegetation(shaders::demo_canopy, shaders::demo_garden, "solid garden", canopy);
+    // Rays see the light that comes through the leaves of a crown.
+    const auto canopy = vegetation(shaders::demo_canopy, shaders::demo_canopy, "island canopy", plants, 4);
+    const auto garden = vegetation(shaders::demo_canopy, shaders::demo_garden, "solid garden", canopy, 4);
     const auto solid = [&](const auto& pack, const char* name, render::SurfaceId fallback, int rayHit = 0) {
         auto result = m_renderer->addSurface({
             .vertexShader = pack.find("surface_vs"),
             .fragmentShader = pack.find("surface_fs"),
             .basicFragmentShader = pack.find("surface_basic_fs"),
             .localShadowFragmentShader = pack.find("surface_local_shadows_fs"),
+            .gbufferShader = pack.find("surface_gbuffer_fs"),
             .rayHitShaders = rayHit ? &shaders::demo_hits : nullptr,
             .rayHit = std::uint32_t(rayHit),
             .name = name,
@@ -154,27 +162,29 @@ Result<void> DemoGame::init(App& app) {
         log::warning("demo", "{} surface: {}", name, result.error());
         return fallback;
     };
-    const auto sand = solid(shaders::demo_sand, "sand", {});
-    const auto shore = solid(shaders::demo_shore, "shore", sand);
+    const auto sand = solid(shaders::demo_sand, "sand", {}, 5);
+    const auto shore = solid(shaders::demo_shore, "shore", sand, 5);
     const auto bridge = solid(shaders::demo_bridge, "glass bridge", {}, 3);
     const auto inlay = solid(shaders::demo_inlay, "helm reflections", {}, 2);
     const auto cloth = solid(shaders::demo_sailcloth, "woven sails", {});
     const auto bulkhead = solid(shaders::demo_bulkhead, "Mistral bulkhead", {});
-    const auto cay = solid(shaders::demo_cay, "fading keys", {});
+    const auto cay = solid(shaders::demo_cay, "fading keys", {}, 5);
     surface = render::BowSpray::addSurface(*m_renderer);
     if (!surface) log::warning("demo", "bow wave surface: {}", surface.error());
     const auto breaker = surface ? *surface : render::SurfaceId{};
     const auto wash = solid(shaders::demo_propwash, "propeller wash", {});
+    const auto plume = solid(shaders::demo_plume, "aerated streams", {});
     surface = m_renderer->addSurface({
         .vertexShader = shaders::demo_cayprop.find("surface_vs"),
         .fragmentShader = shaders::demo_cayprop.find("surface_fs"),
         .basicFragmentShader = shaders::demo_cayprop.find("surface_basic_fs"),
         .localShadowFragmentShader = shaders::demo_cayprop.find("surface_local_shadows_fs"),
+        .gbufferShader = shaders::demo_cayprop.find("surface_gbuffer_fs"),
         .name = "Cay 172 propeller exposure",
     });
     if (!surface) return Error{surface.error()};
     m_context.emplace(Context{app, *m_renderer, checker, plants, canopy, shore, sand, breaker, wash, *surface, bridge, inlay, cay,
-                              garden, cloth, bulkhead});
+                              garden, cloth, bulkhead, plume});
     m_context->strategyWidth = m_flags.strategyWidth;
     m_context->detailHud = m_flags.fps;
     m_context->clusterLod = m_flags.clusterLod;
@@ -582,6 +592,8 @@ bool DemoGame::setRenderSetting(std::string_view name, std::string_view value) {
             s.indirectLight = render::IndirectLight::ScreenSpace;
         else if (value == "hybrid")
             s.indirectLight = render::IndirectLight::Hybrid;
+        else if (value == "gather")
+            s.indirectLight = render::IndirectLight::Gather;
         else
             return false;
     } else if (name == "indirect_range" && number) {
@@ -1079,13 +1091,16 @@ std::string DemoGame::perfDetails(App& app) {
         : e.indirectLight == render::IndirectLight::Probes  ? "probes"
         : e.indirectLight == render::IndirectLight::ScreenSpace ? "screen"
         : e.indirectLight == render::IndirectLight::Hybrid      ? "hybrid"
+        : e.indirectLight == render::IndirectLight::Gather      ? "gather"
                                                             : "sky",
         e.rayDenoiser == render::RayDenoiser::Temporal ? "temporal" : "spatial", e.pathTracer ? 1 : 0,
         double(s.rayMemoryBytes) / (1024.0 * 1024.0));
     if (e.indirectLight == render::IndirectLight::ScreenSpace || e.indirectLight == render::IndirectLight::Hybrid)
         details += std::format(" screen_indirect={} bounce_radius={:.2f}", s.screenIndirect ? 1 : 0,
                                m_renderer->settings().screenBounceRadius);
-    if (e.indirectLight == render::IndirectLight::Probes || e.indirectLight == render::IndirectLight::Hybrid) {
+    if (e.indirectLight == render::IndirectLight::Gather) details += std::format(" gather_rays={}", s.gatherRays);
+    if (e.indirectLight == render::IndirectLight::Probes || e.indirectLight == render::IndirectLight::Hybrid ||
+        e.indirectLight == render::IndirectLight::Gather) {
         const render::RenderSettings& rs = m_renderer->settings();
         details += std::format(" probe_spacing={:.2f} probe_updates={} probe_cascades={} probe_relocation={} "
                                "probe_classification={}",

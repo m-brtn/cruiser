@@ -78,8 +78,12 @@ class CruiserMenu {
     bool waterRaysSupported = false;
     bool savedRayShadows = false;
     // A saved lighting choice takes precedence over the device default and survives quality changes.
-    int indirect = 0;
+    int indirect = 0; // Light: sky, screen, hybrid, full
     bool hybridSupported = false;
+    // Below 100% a temporal upscaler rebuilds the window's pixels from several frames (MetalFX; the renderer scales
+    // bilinearly where there is none). Phones keep the bilinear scale their presets were chosen with.
+    bool upscales = false;
+    enum Light { SkyLight, ScreenLight, HybridLight, FullLight, LightCount };
     static constexpr int indirectRow = Count + 1;
     static constexpr int rayRow = indirectRow + 1;
     static constexpr int distanceRow = rayRow + 1;
@@ -110,7 +114,7 @@ class CruiserMenu {
         data += distantScenery ? '1' : '0';
         data += limitShadows ? '1' : '0';
         data += savedRayShadows ? '1' : '0';
-        data += char('0' + indirect);
+        data += char('a' + indirect);
         if (auto r = quench::fs::writeUserText(file, data); !r)
             quench::log::warning("cruiser", "Graphics preferences: {}", r.error());
     }
@@ -151,6 +155,17 @@ public:
     bool distanceEnabled() const { return distantScenery; }
     enum Result { Stay, Resume, Next, Restart, SwitchMode, ResetCamera, Rescue, FreeCruise };
     bool canTraceWater() const { return waterRaysSupported; }
+    int mirrors() const { return quality[Mirrors]; }
+    // Scenarios choose the light without walking through the menu: "sky", "screen", "hybrid" or "full".
+    bool setLight(std::string_view name) {
+        constexpr std::string_view names[]{"sky", "screen", "hybrid", "full"};
+        for (int i = 0; i < LightCount; ++i)
+            if (name == names[i]) {
+                indirect = std::min(i, int(hybridSupported ? FullLight : ScreenLight));
+                return true;
+            }
+        return false;
+    }
     bool startWithRayShadows() const { return raySupported && savedRayShadows; }
     void toggleRayShadows(const App& app, Settings& s) {
         if (!raySupported) return;
@@ -162,45 +177,69 @@ public:
     void init(App& app) {
         raySupported = app.device().caps().rayTracing;
         hybridSupported = raySupported && !app.mobile();
+        upscales = app.device().caps().temporalUpscaling && !app.mobile();
         // Keep local bounce on for a new installation and for pre-lighting profiles.
         // Screen needs no acceleration structure. Quench falls back to Sky if even that pass is unavailable.
-        indirect = hybridSupported ? 2 : 1;
+        indirect = hybridSupported ? FullLight : ScreenLight;
         // Hybrid water reflections can prevent startup on iPhone even with hardware RT.
         // Leave ray shadows independent and use the same gate for restore, cycling and rendering.
         waterRaysSupported = raySupported && hasWaterRays<Settings> && !app.mobile();
         font = quench::ui::addFont("cruiser", {"fonts/Manrope-Bold.ttf"});
         quality = app.mobile() ? Profile{2, 0, 1, 2, 1} : Profile{3, 1, 1, 2, 1};
+        // A new player's large window, a Retina screen's for one, starts at about as many pixels as a 1080p frame has
+        // and is scaled up. Scenarios always start at 100%.
+        if (upscales && !app.scripted()) {
+            constexpr double kHd = 1.1 * 1920 * 1080;
+            const double pixels = double(app.pixelWidth()) * double(app.pixelHeight());
+            for (const int smaller : {2, 1, 0, 4})
+                if (pixels * std::pow(double(scales[quality[Scale]]), 2.) > kHd) quality[Scale] = smaller;
+        }
         if (app.scripted() || !quench::fs::userExists(file)) return;
-        auto data = quench::fs::readUserText(file);
-        // The five preset values are followed by optional flags in order of introduction.
-        if (!data || data->size() < Count || data->size() > Count + 4) return;
+        const auto data = quench::fs::readUserText(file);
+        if (data && restore(*data) && app.mobile()) save(app);
+    }
+    // A saved set of choices: the five preset values, then optional flags in order of introduction. True when it
+    // asked for more than this device has. Anything malformed is ignored.
+    bool restore(std::string_view data) {
+        if (data.size() < Count || data.size() > Count + 4) return false;
         Profile p{};
         for (std::size_t i = 0; i < Count; ++i) {
-            p[i] = (*data)[i] - '0';
-            if (p[i] < 0 || p[i] >= sizes[i]) return;
+            p[i] = data[i] - '0';
+            if (p[i] < 0 || p[i] >= sizes[i]) return false;
         }
         const bool fallback = !canTraceWater() && p[Mirrors] == 2;
         if (fallback) p[Mirrors] = 1;
         quality = p;
-        distantScenery = data->size() == Count || (*data)[Count] != '0';
-        limitShadows = data->size() >= Count + 2 && (*data)[Count + 1] == '1';
-        savedRayShadows = data->size() >= Count + 3 && (*data)[Count + 2] == '1';
-        if (data->size() == Count + 4 && (*data)[Count + 3] >= '0' && (*data)[Count + 3] <= '2')
-            indirect = std::min(int((*data)[Count + 3] - '0'), hybridSupported ? 2 : 1);
-        if (fallback && app.mobile()) save(app);
+        distantScenery = data.size() == Count || data[Count] != '0';
+        limitShadows = data.size() >= Count + 2 && data[Count + 1] == '1';
+        savedRayShadows = data.size() >= Count + 3 && data[Count + 2] == '1';
+        if (data.size() == Count + 4) {
+            // Letters since Full. Profiles from before it hold digits, and their highest level becomes the new one.
+            const char light = data[Count + 3];
+            const int best = hybridSupported ? FullLight : ScreenLight;
+            if (light >= 'a' && light < 'a' + LightCount) indirect = std::min(light - 'a', best);
+            else if (light >= '0' && light <= '2')
+                indirect = light == '2' ? best : light - '0';
+        }
+        return fallback;
     }
     void apply(Settings& s) const {
         s.renderScale = renderScale();
+        s.upscaling = upscales && s.renderScale < 1.f ? quench::render::Upscaling::Temporal
+                                                      : quench::render::Upscaling::Bilinear;
+        // One ray toward the sun: the shadow's history holds enough of them, a second one costs more than it shows.
+        s.shadowRays = 1;
         s.water = quench::render::Water(1 + quality[Waves]);
         s.shadowMapSize = 1024u << quality[Shadows];
         s.clouds = quench::render::Clouds(quality[Sky]);
         s.waterReflections = quality[Mirrors] != 0;
-        s.indirectLight = indirect == 2 ? Indirect::Hybrid : indirect == 1 ? Indirect::ScreenSpace : Indirect::Sky;
-        if (indirect) s.indirectRange = 24.f;
-        if (indirect == 2) {
+        constexpr Indirect lights[]{Indirect::Sky, Indirect::ScreenSpace, Indirect::Hybrid, Indirect::Gather};
+        s.indirectLight = lights[indirect];
+        if (indirect) s.indirectRange = indirect == FullLight ? 50.f : 24.f;
+        if (indirect >= HybridLight) {
             s.probeSpacing = .55f;
-            s.probeCascades = 1;
-            s.probeUpdatePeriod = 4;
+            s.probeCascades = indirect == FullLight ? 3 : 1;
+            s.probeUpdatePeriod = indirect == FullLight ? 8 : 4;
             s.probeRelocation = s.probeClassification = true;
         }
         setWaterRays(s, canTraceWater() && quality[Mirrors] == 2);
@@ -315,7 +354,7 @@ public:
         if (!activate && !step) return Stay;
         if (!step) step = 1;
         if (focus == indirectRow) {
-            const int count = hybridSupported ? 3 : 2;
+            const int count = hybridSupported ? LightCount : HybridLight;
             indirect = (indirect + count + step) % count;
         } else if (focus == rangeRow) {
             limitShadows = !limitShadows;
@@ -400,7 +439,7 @@ public:
                                              {"1024", "2048", "4096"},
                                              {"Off", "Layer", "Volumetric"},
                                              {"Off", "SSR", "RT + SSR"},
-                                             {"Sky", "Screen", "Hybrid"},
+                                             {"Sky", "Screen", "Hybrid", "Full"},
                                              {"Off", "On"},
                                              {"Off", "On"},
                                              {"Full", "120 m max"}};
@@ -472,7 +511,7 @@ public:
                 if (i == indirectRow && v > 0) {
                     if (activeLight == Indirect::Sky) value = "Sky fallback";
                     if (activeLight == Indirect::Probes) value = "Grid only";
-                    if (activeLight == Indirect::ScreenSpace && v == 2) value = "Screen only";
+                    if (activeLight == Indirect::ScreenSpace && v >= HybridLight) value = "Screen only";
                 }
                 label(243, y, 14, mint, value, 0.5f);
                 arrow(177, y, -1, muted);

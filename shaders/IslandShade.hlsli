@@ -1,10 +1,18 @@
-// Both meshes test the same pixel against the same threshold. A fixed
-// interleaved pattern avoids flicker without relying on temporal AA.
+// Both meshes test the same pixel against the same threshold. With temporal AA the
+// pattern moves every frame and resolves to an even blend. Without it and in the
+// shadow maps a fixed pattern avoids flicker.
 // A negative custom.y stores detail - 1 outside the plant wind range.
 #if !QUENCH_SURFACE_HIT
+float coveragePattern(float2 pixel) {
+#if !defined(QUENCH_ENTRY_surface_shadow_fs)
+    pixel += 5.588238 * fmod(quenchFrame.options.y, 64.0) * quenchFrame.options.z;
+#endif
+    return ign(floor(pixel));
+}
+
 void cayCoverage(QuenchSurfaceInput i, bool horizon) {
     if (i.custom.y < 0.0) {
-        const bool fine = ign(floor(i.pixel)) < 1.0 + i.custom.y;
+        const bool fine = coveragePattern(i.pixel) < 1.0 + i.custom.y;
         if (fine == horizon) discard;
     }
 }
@@ -13,7 +21,7 @@ void cayCoverage(QuenchSurfaceInput i, bool horizon) {
 // The instance alpha carries coverage, not translucency.
 void treeCoverage(inout QuenchSurfaceInput i, float level) {
     const float fine = i.color.a - 1.0;
-    if (fine > 0.0 && fine < 1.0 && (ign(floor(i.pixel)) < fine) != (level < 0.0)) discard;
+    if (fine > 0.0 && fine < 1.0 && (coveragePattern(i.pixel) < fine) != (level < 0.0)) discard;
     i.color.a = 1.0;
 }
 #endif

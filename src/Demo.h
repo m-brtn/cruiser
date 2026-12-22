@@ -65,13 +65,14 @@ struct Context {
     quench::render::SurfaceId shore;    // the island and its submerged shelf
     quench::render::SurfaceId sand;     // the Water section's island: sand, its damp band, grass (shaders/sand.hlsl)
     quench::render::SurfaceId breaker;  // water thrown from a planing bow
-    quench::render::SurfaceId propWash; // submerged outboard jet
+    quench::render::SurfaceId propWash; // drifting rafts of wake foam (shaders/propwash.hlsl)
     quench::render::SurfaceId cayProp;
     quench::render::SurfaceId bridge, inlay;
     quench::render::SurfaceId cay;
     quench::render::SurfaceId garden;
     quench::render::SurfaceId sailcloth;
     quench::render::SurfaceId bulkhead;
+    quench::render::SurfaceId plume; // aerated streams of the drives (shaders/plume.hlsl)
     // The keyboard and the gamepad are the scene's this frame, not the windows' (Tab or the D-pad hand them to the
     // windows): sections read their actions only then.
     bool sceneInput = true;

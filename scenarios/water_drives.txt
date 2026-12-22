@@ -39,11 +39,13 @@ capture helm.png
 camera 12 20 17
 wait 0.5
 expect water_wake_map == 1
-expect prop_foam == 0
+# Both streams show through the surface. prop_jet counts them for a lens under water only.
+expect prop_ribbon > 5
+expect prop_jet == 0
 capture top.png
 camera 4 -19 11
 wait 0.05
-# Diving reveals the stream already in progress, sampled every 20 ms per screw.
+# Diving reveals the stream already in progress.
 expect prop_port > 5
 expect prop_starboard > 5
 capture dive.png
@@ -68,12 +70,15 @@ wait 0.8
 capture steered.png
 camera 2 28 62
 wait 0.4
-expect prop_foam > 0
+expect prop_ribbon > 5
 capture sea.png
 camera 6 -18 31
 set rudder 0
 set throttle 0
-wait 0.9
+wait 0.5
+# The streams of the large screws take two and a half seconds to disperse.
+expect prop_jet > 0
+wait 2.3
 expect prop_jet == 0
 set throttle -0.4
 wait 0.6

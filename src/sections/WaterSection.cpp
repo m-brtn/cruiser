@@ -23,6 +23,7 @@
 #include "CockpitWater.h"
 #include "HelmStation.h"
 #include "TurboBlur.h"
+#include "WashStreams.h"
 #include "WorkHelm.h"
 #if CRUISER_PAGES
 #include "CoastPages.h"
@@ -37,6 +38,7 @@
 #include "Flamingo.h"
 #include "FleetBoat.h"
 #include "FleetLights.h"
+#include "Gloss.h"
 #include "Harbour.h"
 #include "HarbourBoat.h"
 #include "HarbourMenu.h"
@@ -251,7 +253,7 @@ constexpr std::array<SkyPreset, 10> kSkies{{
     {"Rain", "rain", 1.0f, wx::CloudType::Stratus, 0.1f, 1.0f, 0.0f, 15.0f, 0.4f, 0.0f},
     {"Thunderstorm", "storm", 0.9f, wx::CloudType::Cumulonimbus, 0.2f, 1.0f, 0.0f, 15.0f, 0.7f, 0.12f, 680.f},
     {"Snow", "snow", 1.0f, wx::CloudType::Stratus, 0.1f, 1.0f, 0.0f, -4.0f, 0.3f, 0.0f},
-    {"Trade winds", "trades", 0.139f, wx::CloudType::Stratus, 0.47f, 0.f, 0.62f, 25.f, 0.34f, 0.f, 910.f, 3800.f},
+    {"Trade winds", "trades", 0.21f, wx::CloudType::Cumulus, 0.35f, 0.f, 0.55f, 25.f, 0.34f, 0.f, 760.f, 5200.f},
     {"Moonlit storm", "tempest", 0.88f, wx::CloudType::Cumulonimbus, 0.1f, 0.85f, 0.0f, 12.0f, 0.7f, 0.12f, 680.f},
     // Keep the few clouds small in the low morning view. The fog hugs the water independently.
     {"Sea mist", "mist", 0.0065f, wx::CloudType::Stratus, 0.08f, 0.f, 0.f, 18.f, 0.08f, 0.f, 2850.f, 4200.f},
@@ -834,6 +836,8 @@ public:
         // Keep the entire first 32 metres in full detail, including any cascade overlapping them.
         settings.shadowLodMinDepth = 32.f;
         settings.shadowLod = settings.clusterCulling = settings.occlusionCulling = true;
+        // At 1080p these are under ten pixels wide.
+        settings.shadowCasterMinSize = .004f;
 #endif
         if (m_spit) {
             settings.water = Water::High;
@@ -934,6 +938,11 @@ public:
                 material.surface = surface;
                 material.params[1].x = -11.f;
             }
+            const std::string_view name = material.name;
+            if (!path.starts_with("saltmarsh/"))
+                gloss::finish(material);
+            else if (name.ends_with("float glass") || name.ends_with("shadowed window"))
+                material = gloss::glass(std::move(material));
         };
 #if CRUISER_CLUSTER_LOD
         m_clusterPilot = c.clusterLod;
@@ -1462,13 +1471,16 @@ public:
     }
 
     MaterialDesc sportFinish(SurfaceId surface) const {
-        return {.surface = surface,
-                .roughness = .25f,
-                .metallic = .39f,
-                .doubleSided = true,
-                .textures = {m_gelcoat->texture(), m_outboardArt->texture()},
-                .params = {glm::vec4(0), glm::vec4(-6.f, 0.f, 1.f, 0.f)},
-                .name = "Sport drive and helm"};
+        // The shader gives the coat to the cowl alone.
+        const float metallic = .39f;
+        auto paint = gloss::lacquer({.surface = surface,
+                                     .roughness = .25f,
+                                     .doubleSided = true,
+                                     .textures = {m_gelcoat->texture(), m_outboardArt->texture()},
+                                     .params = {glm::vec4(0), glm::vec4(-6.f, 0.f, 1.f, 0.f)},
+                                     .name = "Sport drive and helm"});
+        paint.metallic = metallic;
+        return paint;
     }
 
     MaterialDesc upholstery() const {
@@ -1491,15 +1503,15 @@ public:
     Result<void> buildBowrider(Context& c, Scene& s) {
         Bowrider launch;
         const std::array finishes{
-            MaterialDesc{.surface = c.sand,
-                         .baseColor = {0.848f, 0.848f, 0.848f, 1.f},
-                         .roughness = 0.21f,
-                         .metallic = 0.13f,
-                         .doubleSided = true,
-                         .textures = {m_gelcoat->texture(), m_registrations->texture()},
-                         .params = {glm::vec4(0), glm::vec4(-2, 0, 0, 0)},
-                         .name = "ivory gelcoat",
-                         .waterSlopes = true},
+            gloss::lacquer({.surface = c.sand,
+                            .baseColor = {0.848f, 0.848f, 0.848f, 1.f},
+                            .roughness = 0.21f,
+                            .metallic = 0.13f,
+                            .doubleSided = true,
+                            .textures = {m_gelcoat->texture(), m_registrations->texture()},
+                            .params = {glm::vec4(0), glm::vec4(-2, 0, 0, 0)},
+                            .name = "ivory gelcoat",
+                            .waterLight = true}),
             upholstery(),
             MaterialDesc{.roughness = 0.18f, .metallic = 0.81f, .doubleSided = true, .name = "deck hardware"},
             MaterialDesc{.surface = c.sand,
@@ -1535,17 +1547,18 @@ public:
         }
 
         constexpr glm::vec3 origin{0, -.737f, .4325f}; // Saltwind bowrider, common waterline frame
-        const auto tower = s.addMaterial({.roughness = .29f, .doubleSided = true, .name = "folding tow arch"});
+        const auto tower =
+            s.addMaterial(gloss::lacquer({.roughness = .29f, .doubleSided = true, .name = "folding tow arch"}));
         if (auto r = m_launchTower.load(s, "bowrider-arch", origin,
                                         {{"Cruiser / Enamel", tower}, {"Cruiser / Stainless", m_launch[2].material}});
             !r)
             return r;
-        const auto glassFinish = s.addMaterial({.baseColor = {1, 1, 1, .56f},
-                                                .roughness = .08f,
-                                                .metallic = .23f,
-                                                .blend = BlendMode::AlphaBlend,
-                                                .doubleSided = true,
-                                                .name = "wraparound glass"});
+        const auto glassFinish = s.addMaterial(gloss::clearGlass({.baseColor = {1, 1, 1, .56f},
+                                                                  .roughness = .08f,
+                                                                  .metallic = .23f,
+                                                                  .blend = BlendMode::AlphaBlend,
+                                                                  .doubleSided = true,
+                                                                  .name = "wraparound glass"}));
         if (auto r = m_launchDeck.load(
                 s, "bowrider-deck", origin,
                 {{"Cruiser / Screen", glassFinish, false}, {"Cruiser / Stainless", m_launch[2].material}});
@@ -1583,32 +1596,33 @@ public:
     Result<void> buildCruiser(Context& c, Scene& s, MeshId bulb, TextureId skyline) {
         m_lampCore = bulb;
         m_lidPaint =
-            s.addMaterial({.surface = c.sand,
-                           .roughness = 0.17f,
-                           .metallic = 0.32f,
-                           .doubleSided = true,
-                           .textures = {m_cruiserMaps[4]->texture(), m_registrations->texture(), m_gelcoat->texture()},
-                           .params = {glm::vec4(0), glm::vec4(-2, 0, 1, 0)},
-                           .name = "marine enamel",
-                           .waterSlopes = true});
-        const auto bonded = s.addMaterial({.surface = c.sand,
-                                           .roughness = 0.072f,
-                                           .metallic = 0.39f,
-                                           .doubleSided = true,
-                                           .params = {glm::vec4(0), glm::vec4(-8, 0, 0, 0)},
-                                           .name = "bonded cabin glass",
-                                           .waterSlopes = true});
-        const auto smoke =
-            s.addMaterial({.roughness = 0.082f, .metallic = 0.54f, .doubleSided = true, .name = "smoked glass"});
-        const auto windshield = s.addMaterial({.surface = c.sand,
-                                               .baseColor = {1, 1, 1, 0.645f},
-                                               .roughness = 0.072f,
-                                               .metallic = 0.15f,
-                                               .blend = BlendMode::AlphaBlend,
-                                               .doubleSided = true,
-                                               .textures = {TextureId{}, TextureId{}, TextureId{}, skyline},
-                                               .params = {glm::vec4(0), glm::vec4(-4, 0, 0, 0)},
-                                               .name = "panoramic screen"});
+            s.addMaterial(gloss::lacquer(
+                {.surface = c.sand,
+                 .roughness = 0.17f,
+                 .metallic = 0.32f,
+                 .doubleSided = true,
+                 .textures = {m_cruiserMaps[4]->texture(), m_registrations->texture(), m_gelcoat->texture()},
+                 .params = {glm::vec4(0), glm::vec4(-2, 0, 1, 0)},
+                 .name = "marine enamel",
+                 .waterLight = true}));
+        const auto bonded = s.addMaterial(gloss::glass({.surface = c.sand,
+                                                        .roughness = 0.072f,
+                                                        .metallic = 0.39f,
+                                                        .doubleSided = true,
+                                                        .params = {glm::vec4(0), glm::vec4(-8, 0, 0, 0)},
+                                                        .name = "bonded cabin glass",
+                                                        .waterLight = true}));
+        const auto smoke = s.addMaterial(gloss::glass(
+            {.roughness = 0.082f, .metallic = 0.54f, .doubleSided = true, .name = "smoked glass"}));
+        const auto windshield = s.addMaterial(gloss::glass({.surface = c.sand,
+                                                            .baseColor = {1, 1, 1, 0.645f},
+                                                            .roughness = 0.072f,
+                                                            .metallic = 0.15f,
+                                                            .blend = BlendMode::AlphaBlend,
+                                                            .doubleSided = true,
+                                                            .textures = {TextureId{}, TextureId{}, TextureId{}, skyline},
+                                                            .params = {glm::vec4(0), glm::vec4(-4, 0, 0, 0)},
+                                                            .name = "panoramic screen"}));
         const auto frame = s.addMaterial({.roughness = 0.49f, .doubleSided = true, .name = "cockpit"});
         const auto steel = s.addMaterial({.roughness = 1.f,
                                           .metallic = 1.f,
@@ -1654,34 +1668,12 @@ public:
         auto foam = s.addParticles(frothDesc());
         if (!foam) return Error{foam.error()};
         m_froth = *foam;
-        auto bubbles = s.addParticles({.maxParticles = 768,
-                                       .seed = 1731,
-                                       .rate = 0,
-                                       .lifetime = {0.21f, 0.62f},
-                                       .speed = {0.12f, 1.24f},
-                                       .spread = 2.7f,
-                                       .size = {0.001f, 0.0065f},
-                                       .gravity = {0, 1.45f, 0},
-                                       .drag = 2.1f,
-                                       .noise = 0.62f,
-                                       .color = {0.38f, 0.76f, 0.79f},
-                                       .opacity = 0.24f,
-                                       .sizeOverLife = {{0, 0.94f}, {0.12f, 1.04f}, {1, 0.43f}},
-                                       .brightnessVariation = 0.48f,
-                                       .blend = particles::Blend::Alpha,
-                                       .sprite = particles::Sprite::Soft,
-                                       .softness = 0.025f,
-                                       .lit = true});
+        auto bubbles = s.addParticles(WashStreams::bubbleDesc());
         if (!bubbles) return Error{bubbles.error()};
         m_bubbles = *bubbles;
         s.setParticlesVisible(m_bubbles, false);
-        if (c.propWash) {
-            const auto wash =
-                s.addMaterial({.surface = c.propWash, .blend = BlendMode::AlphaBlend, .name = "propeller wash"});
-            for (auto& jet : m_jets)
-                for (auto& p : jet.parcels)
-                    p.id = s.addInstance({.mesh = bulb, .material = wash, .visible = false, .castsShadows = false});
-        }
+        if (c.plume)
+            if (auto r = m_wash.create(c.app.device(), s, *m_jobs, c.plume); !r) return r;
         const auto lamp = makeLamp(s, bulb);
         const auto warmGlow = lantern(s);
         const MaterialId paleGlow = s.addMaterial(
@@ -1786,7 +1778,17 @@ public:
         glm::mat4 pose{1.f};
         TreeParts foreground{};
         float sharp = 0;
+        float level = -1; // share of the LOD 1 mesh, negative before the first frame
+        glm::vec3 shade = leafShade(at);
     };
+
+    // Soil, age and season set the green of a tree, and neighbours resemble each other. Green stays the largest
+    // channel: canopy.hlsl reads the light inside a crown from it.
+    static glm::vec3 leafShade(const glm::vec3& at) {
+        const float own = glm::fract(std::sin(at.x * 12.9898f + at.z * 78.233f) * 43758.547f);
+        const float warm = glm::smoothstep(.12f, .88f, .5f * own + .5f * valueNoise(glm::vec2(at.x, at.z) / 19.f));
+        return glm::mix(glm::vec3(.80f, 1.f, 1.02f), glm::vec3(1.f, 1.f, .74f), warm);
+    }
     struct SectorMesh {
         float detail = -1.f;
         std::vector<CayPlant> props;
@@ -1907,7 +1909,7 @@ public:
             },
             [&](const std::string& key, const auto& vertices, auto indices) {
                 if (bounds) (*bounds)[key].include(vertices, indices);
-            }, m_spit);
+            });
         if (!result) return result;
         return loadGarden(scene, bounds);
     }
@@ -1955,8 +1957,8 @@ public:
                     std::vector<MeshStream::Part> result;
                     result.reserve(2);
                     result.push_back({(*data)[0], trunk, .028f, true});
-                    // LOD 1 keeps the individual solid palm leaflets. LOD 3
-                    // would cast a solid rectangle without its alpha test.
+                    // The close crown casts the shadow of the intermediate one,
+                    // which keeps its cut-out and a tenth of the triangles.
                     result.push_back({(*data)[1], crown, .028f, true});
                     return result;
                 });
@@ -2068,6 +2070,14 @@ public:
         return count;
     }
 
+    // Two levels of a tree trade places in a moment once it crosses the limit. At rest it shows only
+    // one of them, without a dither. A margin keeps a tree near the limit from turning back.
+    static float exchange(float share, float distance, float limit, float dt, float seconds) {
+        const bool fine = distance < limit * (share > .5f ? 1.06f : .96f);
+        if (share < 0 || dt <= 0) return fine ? 1.f : 0.f;
+        return glm::clamp(share + (fine ? dt : -dt) / seconds, 0.f, 1.f);
+    }
+
     // Closeness to the bole, not just the centre of a high crown. A camera
     // beside a tall palm needs the root flare at the same time as the fronds.
     float foregroundTree(CayPlant& plant, glm::vec3 eye, float fine, float dt) {
@@ -2086,7 +2096,7 @@ public:
 #else
             const Species high = source;
 #endif
-            const float weight = 1.f - glm::smoothstep(.72f * limit, limit, distance);
+            const float weight = exchange(plant.sharp, distance, .88f * limit, dt, .3f);
             if (weight > 0) {
                 if (!plant.foreground.stem) {
                     const auto part = [&](MeshId id, MaterialId material) {
@@ -2096,8 +2106,7 @@ public:
                     plant.foreground = {part(high.stem, tree.close.stem.foreground),
                                         part(high.crown, tree.close.crown.foreground)};
                 }
-                // A just-finished upload can arrive in the middle of a move.
-                return dt > 0 ? std::min(weight, plant.sharp + 9.f * dt) : weight;
+                return weight;
             }
         }
         // Release both instances before the stream evicts the mesh pair.
@@ -2119,11 +2128,12 @@ public:
             // fine mesh. Both levels test the same pattern in plants.hlsl.
             const auto update = [&](TreeParts parts, float weight, float& previous, bool close) {
                 if (previous == weight && sway == plant.sway) return;
-                const glm::vec4 tint(1, 1, 1, 1.f + (close ? weight : 1.f - weight));
+                const float cover = 1.f + (close ? weight : 1.f - weight);
                 for (auto id : {parts.stem, parts.leaves}) {
                     if (!id) continue;
                     if ((weight > 0) != (previous > 0)) m_scene->setVisible(id, weight > 0);
-                    if (weight > 0) m_scene->setInstanceColor(id, tint, sway);
+                    if (weight > 0)
+                        m_scene->setInstanceColor(id, glm::vec4(id == parts.stem ? glm::vec3(1) : plant.shade, cover), sway);
                 }
                 previous = weight;
             };
@@ -2147,8 +2157,11 @@ public:
             }
             const float range = m_spit && m_spitWeather.stage >= 3 ? .8f : (m_reduceTrees && !m_strategy ? .9f : 1.f);
             const float reach = glm::clamp(plant.sway.x * 8.f, 36.f, 96.f) * range;
-            const float fine = detail == 1 && m_treePass != TreePass::Reduced
-                                   ? 1.f - glm::smoothstep(.68f * reach, reach, distance) : 0.f;
+            if (detail == 1 && m_treePass != TreePass::Reduced)
+                plant.level = exchange(plant.level, distance, .86f * reach, dt, .4f);
+            else
+                plant.level = 0;
+            const float fine = plant.level;
             if (fine == 1 && plant.group != Coconut) ++m_closeGroveTrees;
             if (fine == 1 && plant.group != Broadleaf && plant.group != Mangrove) ++m_closePalms;
             // Distant palms use the same coverage as their beach. Near palms
@@ -2655,6 +2668,27 @@ public:
             }
         }
         return {};
+    }
+
+    // A potted hibiscus has every petal modelled and only one level. Beyond its reach it is a few pixels tall.
+    struct BalconyBush {
+        InstanceId id;
+        glm::vec3 at;
+        float reach;
+        bool shown = true;
+    };
+    std::vector<BalconyBush> m_balconies;
+
+    void updateBalconies() {
+        const auto eye = camera.eye();
+        const float zoom = std::tan(.5f * glm::radians(50.f)) / std::tan(.5f * camera.fovY);
+        for (auto& bush : m_balconies) {
+            const float limit = bush.reach * zoom * (bush.shown ? 1.06f : 1.f);
+            const bool show = glm::distance(eye, bush.at) < limit;
+            if (show == bush.shown) continue;
+            bush.shown = show;
+            m_scene->setVisible(bush.id, show);
+        }
     }
 
     void updateFlotsam() {
@@ -3198,7 +3232,7 @@ public:
             if (!m_chart.open && input.pressed(m_nextCruise)) nextSpitWeather();
             if (!m_chart.open && input.keyPressed(SDL_SCANCODE_T)) {
                 const int minute = timeOfDay();
-                setTimeOfDay(minute < 560 ? 925 : minute < 1020 ? 1050 : minute < 1150 ? 1260 : 465);
+                setTimeOfDay(float(minute < 560 ? 925 : minute < 1020 ? 1050 : minute < 1150 ? 1260 : 465));
                 cameraCut = true;
             }
         }
@@ -3334,6 +3368,10 @@ public:
 
     void enter(Context& c) override {
         m_detailHud = c.detailHud;
+        m_streamPass = c.renderer.addPass(PassStage::Opaque, "Aerated streams",
+                                          [this, device = &c.app.device()](PassContext& context) {
+                                              m_wash.draw(*device, context);
+                                          });
         m_marinePass = c.renderer.addPass(PassStage::PostHdr, "Marine atmosphere",
                                          [this, device = &c.app.device()](PassContext& context) {
             const bool chase = m_helm && m_follow && m_craft.type == FleetBoat::Thunder &&
@@ -3343,16 +3381,19 @@ public:
         });
         m_menu->strategy = m_strategy.has_value();
         m_menu->onCall = m_rescue.has_value();
-        if (m_strategy || m_helm) {
-            applyDistantScenery();
-            settings.shadowDistance = m_menu->shadowRange(m_cruiseShadowDistance);
-            settings.sunShadows = m_menu->startWithRayShadows() ? SunShadows::RayTraced : SunShadows::ShadowMaps;
-        }
+        if (m_strategy || m_helm) startGraphics();
+    }
+
+    void startGraphics() {
+        applyDistantScenery();
+        settings.shadowDistance = m_menu->shadowRange(m_cruiseShadowDistance);
+        settings.sunShadows = m_menu->startWithRayShadows() ? SunShadows::RayTraced : SunShadows::ShadowMaps;
     }
 
     void leave(Context& c) override {
         c.renderer.removePass(m_marinePass);
-        m_marinePass = {};
+        c.renderer.removePass(m_streamPass);
+        m_marinePass = m_streamPass = {};
         m_turboBlur = {};
         m_beamMist = {};
         stopAudio(c.app.audio());
@@ -3822,7 +3863,7 @@ public:
                 const auto action = m_menu->input(c.app, settings, back, minute, sky, int(kSkies.size()), m_current);
                 if (previousCurrent != m_current) updateCurrent();
                 const bool changed = minute != timeOfDay() || sky != m_sky;
-                if (minute != timeOfDay()) setTimeOfDay(minute);
+                if (minute != timeOfDay()) setTimeOfDay(float(minute));
                 if (sky != m_sky) selectWeather(sky);
                 if (action == CruiserMenu::Stay) {
                     sectionTime = m_clock;
@@ -4027,6 +4068,7 @@ public:
         }
         if (!m_strategy) {
             updateTreeDetail(float(std::min(frameDt, 0.1)));
+            updateBalconies();
             updatePalmWind(m_freeze ? 0.f : float(std::min(frameDt, 0.1)));
         }
 #if CRUISER_VISIBILITY
@@ -4043,6 +4085,10 @@ public:
             margin += m_canopyMotion.metres(speed, wind.gusts, wind.turbulence) - plantMotion;
         }
         settings.shadowCasterPadding = margin;
+        // How far the wind bends the tallest palms (quenchTreeBend), for hiding trees behind the houses.
+        const float gale = m_desc.sea.windSpeed;
+        settings.occlusionPadding =
+            .4f + 13.f * std::min(.32f, (.006f + .022f * glm::smoothstep(9.f, 20.f, gale)) * gale * 1.3f);
 #endif
     }
 
@@ -4369,13 +4415,19 @@ public:
             m_menu->apply(settings);
             // The exterior grid must cover both tips of the 11 m wing and the tail.
             // Keep the smaller cockpit cells inside, without adding probes or rays.
-            if (flying() && !m_cockpit && settings.indirectLight == IndirectLight::Hybrid)
+            if (flying() && !m_cockpit &&
+                (settings.indirectLight == IndirectLight::Hybrid || settings.indirectLight == IndirectLight::Gather))
                 settings.probeSpacing = CayRig::exteriorProbeSpacing;
         }
         settings.ambientOcclusion = (m_cruiser || coastalView()) && settings.water != Water::Low
                                         ? AmbientOcclusion::ScreenSpace
                                         : AmbientOcclusion::None;
         settings.stormSky = stormSky();
+        // The palette lights the storm bank itself.
+        settings.cloudAdaptation = settings.stormSky ? .12f : .35f;
+        settings.eyeAdaptation = m_night || settings.stormSky ? 0.f : m_eyeAdaptation;
+        // The sun dazzles the lens: one small pass, skipped while it is out of the picture.
+        settings.sunGlare = m_sunGlare;
         settings.marineClouds = marineSky();
         // The deck drifts slowly relative to a cube texel. Lightning is evaluated every frame on the water.
         const bool high = settings.water == Water::High;
@@ -4383,21 +4435,34 @@ public:
         const bool detailed = high && settings.marineClouds && (coastalView() || m_cruiser);
         settings.occlusionRays = detailed ? 4 : 2;
         settings.occlusionRadius = coastalView() ? 1.72f : detailed ? 0.54f : 1.f;
-        settings.reflections = detailed ? Reflections::ScreenSpace : Reflections::Sky;
+        // Hulls, glass and chrome mirror the sea, the sky and each other. Rays see what is off the screen;
+        // the screen's own image stands in on a device without them, the sky alone at the lowest level.
+        const bool mirrors = !m_menu || m_menu->mirrors() > 0;
+        settings.reflections = !mirrors                                          ? Reflections::Sky
+                               : m_hullRays && m_menu && m_menu->canTraceWater() ? Reflections::RayTraced
+                               : !low && settings.marineClouds && (coastalView() || m_cruiser)
+                                   ? Reflections::ScreenSpace
+                                   : Reflections::Sky;
+        // Lacquer, glass and polished steel are far below this. Brushed parts keep the sky's image.
+        settings.reflectionRoughness = settings.reflections == Reflections::RayTraced ? .28f : .5f;
+        // From here on a hull is small and mirrors little but the sky. Seen from the map's height nothing is traced.
+        settings.reflectionRange = 112.f;
         // Keep nearby hulls and shoreline in screen reflections and occlusion while at the helm.
         // Coastal showcases and views outside the helm session retain the full depth range.
         settings.screenSpaceRange = m_cruiser && !coastalView() && m_helm ? 64.f : 0.f;
-        settings.cloudResolution = stormSky() ? (high  ? 0.75f
-                                                 : low ? 0.36f
-                                                       : 0.55f)
-                                              : (high && settings.marineClouds ? 0.85f : 0.5f);
+        // The clouds build up over the frames at twice the march's size, so half the pixels each way fill the screen.
+        settings.cloudResolution = stormSky() && low ? 0.36f : high && settings.marineClouds ? 0.56f : 0.5f;
         settings.cloudSteps = stormSky() && !high ? (low ? 32 : 52) : 64;
         // The custom bank has visible gaps even when the precipitation map is fully closed.
         settings.cloudShadows = !(settings.stormSky && settings.clouds == Clouds::Volumetric);
         settings.skyCubeSize = stormSky() && !low ? 128 : 64;
         // Clouds redraw all six faces on camera cuts and changes of sky mode.
-        settings.skyCubeFacesPerFrame = stormSky() ? 1 : marineSky() ? 2 : 6;
-        if (m_spit) m_spitWeather.configure(settings, camera.eye().y - m_desc.level, settings.marineClouds);
+        settings.skyCubeFacesPerFrame = stormSky() || marineSky() ? 1 : 6;
+        if (m_spit) {
+            auto air = m_spitWeather;
+            air.gather &= m_menu && m_menu->canTraceWater();
+            air.configure(settings, camera.eye().y - m_desc.level, settings.marineClouds);
+        }
         const SkyPreset& sky = kSkies[std::size_t(m_sky)];
         const int level = std::max(int(settings.water), 1);
         const bool falls = sky.precipitation > 0.0f || (m_spit && m_spitWeather.shower), snows = sky.temperature <= 0.0f;
@@ -4423,7 +4488,7 @@ public:
             ImGui::SameLine();
             ImGui::TextUnformatted(m_spitWeather.shower ? "Passing shower" : kSkies[std::size_t(m_sky)].name);
             int minute = timeOfDay();
-            if (ImGui::SliderInt("Time (T)", &minute, 0, 1439)) setTimeOfDay(minute);
+            if (ImGui::SliderInt("Time (T)", &minute, 0, 1439)) setTimeOfDay(float(minute));
             ImGui::Checkbox("Pause waves", &m_freeze);
             return;
         }
@@ -4455,7 +4520,7 @@ public:
         int minute = timeOfDay();
         const auto time = std::format("{:02}:{:02}", minute / 60, minute % 60);
         if (ImGui::SliderInt("Time of day", &minute, 0, 1439, time.c_str(), ImGuiSliderFlags_NoInput))
-            setTimeOfDay(minute);
+            setTimeOfDay(float(minute));
         if (ImGui::BeginCombo("Weather", kSkies[std::size_t(m_sky)].name)) {
             for (std::size_t i = 0; i < kSkies.size(); ++i)
                 if (ImGui::Selectable(kSkies[i].name, m_sky == int(i))) selectWeather(int(i));
@@ -5288,8 +5353,9 @@ public:
         if (name == "storm_sky") return settings.stormSky && m_stats.clouds == Clouds::Volumetric ? 1.0 : 0.0;
         if (name == "sea_mist") return m_sky == skyIndex("mist") ? 1.0 : 0.0;
         if (name == "bow_sheets") return double(bowSpray().sheets());
-        if (name == "prop_jet") return double(m_jets[0].live + m_jets[1].live + m_jets[2].live);
-        if (name == "prop_centre") return double(m_jets[2].live);
+        if (name == "prop_jet") return double(m_wash.live(0) + m_wash.live(1) + m_wash.live(2));
+        if (name == "prop_centre") return double(m_wash.live(2));
+        if (name == "prop_ribbon") return double(m_wash.seen());
         if (name == "rotor_lod") {
             for (const auto& a : m_fleet)
                 if (a.route == CruiserMenu::angler) return a.rotorLod;
@@ -5299,8 +5365,8 @@ public:
         if (name == "wash_starboard") return m_craftWash.surface.thrust.y;
         if (name == "wash_centre") return m_craftWash.streams[2].strength;
         if (name == "wash_aft") return glm::dot(m_craftWash.streams[0].axis, glm::vec3(m_boat.transform[2]));
-        if (name == "prop_port") return double(m_jets[0].live);
-        if (name == "prop_starboard") return double(m_jets[1].live);
+        if (name == "prop_port") return double(m_wash.live(0));
+        if (name == "prop_starboard") return double(m_wash.live(1));
         if (name == "prop_phase") return double(m_propPhase);
         if (name == "prop_bubbles") return m_scene ? double(m_scene->particlesAlive(m_bubbles)) : 0.0;
         if (name == "prop_foam") return m_scene ? double(m_scene->particlesAlive(m_froth)) : 0.0;
@@ -5320,6 +5386,25 @@ public:
             m_corals.enabled = *flag;
             return true;
         }
+        if (name == "helm_light" && m_menu) return m_menu->setLight(value);
+        // The choices of the graphics page as its file keeps them.
+        if (name == "helm_graphics" && m_menu && (m_helm || m_strategy)) {
+            m_menu->restore(value);
+            startGraphics();
+            return true;
+        }
+        if (name == "helm_hud" && flag) {
+            m_helmHud = *flag;
+            return true;
+        }
+        if (name == "eye_adaptation" && number && *number >= 0.f && *number <= 1.f) {
+            m_eyeAdaptation = *number;
+            return true;
+        }
+        if (name == "sun_glare" && number && *number >= 0.f && *number <= 4.f) {
+            m_sunGlare = *number;
+            return true;
+        }
         if (m_spit && name == "spit_stage" && number && *number >= 0 && *number <= 4 && *number == std::floor(*number)) {
             m_spitWeather.stage = int(*number);
             cameraCut = true;
@@ -5327,6 +5412,19 @@ public:
         }
         if (m_spit && name == "spit_bounce" && flag) {
             m_spitWeather.bounce = *flag;
+            return true;
+        }
+        if (m_spit && name == "clear_air" && flag) { // no haze or fog: comparisons with the path tracer, which has none
+            m_clearAir = *flag;
+            return true;
+        }
+        if (m_spit && name == "spit_reach" && number) {
+            if (!(*number >= 0 && *number <= 400)) return false;
+            m_spitWeather.reach = float(*number);
+            return true;
+        }
+        if (m_spit && name == "spit_gather" && flag) {
+            m_spitWeather.gather = *flag;
             return true;
         }
         if (m_spit && name == "spit_cover" && flag) {
@@ -5347,7 +5445,7 @@ public:
             spitView(unsigned(*number));
             return true;
         }
-        if (m_spit && name != "clock" && name != "water_rays" && name != "reflection_filter" &&
+        if (m_spit && name != "clock" && name != "water_rays" && name != "reflection_filter" && name != "hull_rays" &&
             name != "sea" && name != "look" && name != "quality" && name != "time_of_day" &&
             name != "freeze" && name != "clouds" && name != "shores" && name != "reflections" &&
             name != "caustics" && name != "sun_elevation" && name != "sun_azimuth") return false;
@@ -5386,6 +5484,8 @@ public:
             setWaterRays(settings, *flag && m_menu->canTraceWater());
         } else if (name == "reflection_filter" && flag) {
             filterWaterImage(settings, *flag);
+        } else if (name == "hull_rays" && flag) {
+            m_hullRays = *flag;
         } else if (name == "reflections" && flag) {
             settings.waterReflections = *flag;
         } else if (name == "caustics" && flag) {
@@ -5491,6 +5591,8 @@ public:
             settings.shadowCasterCulling = *flag;
         } else if (name == "shadow_lod" && flag) {
             settings.shadowLod = *flag;
+        } else if (name == "shadow_caster_size" && number && *number >= 0.f && *number < 1.f) {
+            settings.shadowCasterMinSize = *number;
         } else if (name == "shadow_cache" && flag) {
             settings.cacheStaticShadows = *flag;
         } else if (name == "shared_wind" && flag) {
@@ -5509,7 +5611,7 @@ public:
         } else if (name == "coastal_grade" && number && *number >= 0.f && *number <= 1.f) {
             m_grade = *number;
         } else if (name == "time_of_day" && number && *number >= 0 && *number <= 24) {
-            setTimeOfDay(int(std::round(*number * 60)) % 1440);
+            setTimeOfDay(std::fmod(float(*number) * 60.f, 1440.f));
         } else if (name == "sun_elevation" && number) {
             setElevation(*number);
         } else if (name == "sun_azimuth" && number) {
@@ -5591,8 +5693,6 @@ public:
             else
                 return false;
             applyHousePass();
-        } else if (name == "helm_hud" && flag) {
-            m_helmHud = *flag;
         } else if (name == "helm" && flag) {
             if (*flag)
                 takeHelm(0);
@@ -5677,10 +5777,10 @@ public:
     std::string perfDetails() const override {
         auto details =
             std::format("water={} compute={} modes={} rings={} triangles={} hs={:.2f} town_batches={} culled={} "
-                        "coral={} cube_faces={}",
+                        "coral={} cube_faces={} depth_reused={}",
                         int(m_stats.water), int(m_stats.waterCompute), m_stats.waterModes, m_stats.waterRings,
                         m_stats.waterTriangles, m_waves.significantHeight(), m_district.size(), m_stats.culled,
-                        m_colonies, m_stats.skyCubeFaces);
+                        m_colonies, m_stats.skyCubeFaces, int(m_stats.depthReused));
 #if CRUISER_VISIBILITY
         details += std::format(" hidden={} skipped={} proxies={} cached={} shared={} sun_triangles={} gpu_clusters={}",
                                m_stats.occluded, m_stats.clusterTrianglesCulled, m_stats.shadowProxies,
@@ -5784,6 +5884,7 @@ public:
         m_launchTower = {};
         m_launchDeck = {};
         m_yardLaunches.clear();
+        m_balconies.clear();
         m_locker = {};
         m_sportHelm = {};
         m_express = {};
@@ -5958,27 +6059,28 @@ private:
     assets::AssetRef<TextureAsset> m_bridgeAtlas, m_wheelhouse;
     Result<void> buildFleet(Scene& scene, SurfaceId surface, SurfaceId bridge, SurfaceId inlay, TextureId skyline) {
         const auto numbers = m_strategy ? m_registrations->texture() : m_console->texture();
-        m_yachtPaint = {.surface = surface,
-                        .roughness = 0.32f,
-                        .doubleSided = true,
-                        .textures = {m_gelcoat->texture(), numbers, m_cruiserMaps[0]->texture()},
-                        .params = {glm::vec4(0), glm::vec4(-6, m_strategy ? 0.f : 1.f, 0, 0)},
-                        .name = "harbour boats"};
+        // The shader gives the coat to gelcoat and window bands only: the mesh carries every finish of a yacht.
+        m_yachtPaint = gloss::lacquer({.surface = surface,
+                                       .roughness = 0.32f,
+                                       .doubleSided = true,
+                                       .textures = {m_gelcoat->texture(), numbers, m_cruiserMaps[0]->texture()},
+                                       .params = {glm::vec4(0), glm::vec4(-6, m_strategy ? 0.f : 1.f, 0, 0)},
+                                       .name = "harbour boats"});
         const auto paint = scene.addMaterial(m_yachtPaint);
         m_yachtFinish = scene.addMaterial(m_yachtPaint);
         if (!m_strategy) m_anglerFinish = scene.addMaterial(anglerPaint());
         m_upperTeak = m_yachtPaint;
         m_upperTeak.name = "flybridge teak";
         m_upperFinish = scene.addMaterial(m_upperTeak);
-        const auto glazing = scene.addMaterial({.surface = surface,
-                                                .baseColor = {1, 1, 1, 0.32f},
-                                                .roughness = 0.075f,
-                                                .metallic = 0.23f,
-                                                .blend = BlendMode::AlphaBlend,
-                                                .doubleSided = true,
-                                                .textures = {TextureId{}, TextureId{}, TextureId{}, skyline},
-                                                .params = {glm::vec4(0), glm::vec4(-7, 0, 0, 0)},
-                                                .name = "marine glazing"});
+        const auto glazing = scene.addMaterial(gloss::glass({.surface = surface,
+                                                             .baseColor = {1, 1, 1, 0.32f},
+                                                             .roughness = 0.075f,
+                                                             .metallic = 0.23f,
+                                                             .blend = BlendMode::AlphaBlend,
+                                                             .doubleSided = true,
+                                                             .textures = {TextureId{}, TextureId{}, TextureId{}, skyline},
+                                                             .params = {glm::vec4(0), glm::vec4(-7, 0, 0, 0)},
+                                                             .name = "marine glazing"}));
         for (auto kind : {HarbourBoat::Pilot, HarbourBoat::Angler, HarbourBoat::Yacht}) {
             if (m_strategy && kind != HarbourBoat::Yacht) continue;
             const HarbourBoat model(kind);
@@ -6406,10 +6508,10 @@ private:
             deckShadows && (settings.water == Water::High || settings.water == Water::Medium) ? 4 : 0;
         settings.localShadowMapSize = settings.water == Water::High ? 512u : 256u;
         if (m_bridge.deck(m_upperTeak, m_boat.transform)) m_scene->setMaterial(m_upperFinish, m_upperTeak);
-        const bool updateWater = slopes != m_yachtPaint.waterSlopes;
+        const bool updateWater = slopes != m_yachtPaint.waterLight;
         if (updateWater || m_yachtPaint.params[2] != console) {
             m_yachtPaint.params[2] = console;
-            m_yachtPaint.waterSlopes = slopes;
+            m_yachtPaint.waterLight = slopes;
             if (updateWater && !m_strategy) m_scene->setMaterial(m_anglerFinish, anglerPaint());
             m_scene->setMaterial(m_yachtFinish, m_yachtPaint);
         }
@@ -7003,7 +7105,8 @@ private:
         scene.addInstance(
             {.mesh = *viaduct, .material = scene.addMaterial({.roughness = 0.79f, .name = "sound crossing"})});
 #if CRUISER_VISIBILITY
-        // Use the finished triangles, after turning each lot. Only solid box faces qualify.
+        // Use the finished triangles, after turning each lot. Solid faces of walls and roofs qualify. What lies flat
+        // hides nothing from a boat.
         std::vector<Occluder> walls;
         for (const auto* shell : {&town.plaster, &town.siding, &town.walls}) {
             const auto& indices = shell->indices;
@@ -7012,14 +7115,16 @@ private:
                 const auto point = [&](int j) { return shell->vertices[indices[k + j]].position; };
                 const auto a = point(0), b = point(1), c = point(2), d = point(5);
                 const auto u = b - a, v = c - a;
+                const auto across = glm::cross(u, v);
                 if (glm::length(u) < 2.f || glm::length(v) < 2.f || glm::length(a + u + v - d) > 0.001f ||
-                    std::abs(glm::cross(u, v).y) > 0.001f)
+                    std::abs(across.y) > 0.94f * glm::length(across))
                     continue;
-                walls.push_back({(a + d) * 0.5f, u * 0.49f, v * 0.49f});
+                walls.push_back({(a + d) * 0.5f, u * 0.4995f, v * 0.4995f});
                 k += 3;
             }
         }
         scene.setOccluders(walls);
+        log::info("water", "{} walls and roofs hide what is behind them", walls.size());
 #endif
         collectStreets(town);
         m_homes = town.homes;
@@ -7096,11 +7201,11 @@ private:
             !r)
             return r;
         if (auto r = addBlocks(scene, std::move(town.glass),
-                               {.surface = shore,
-                                .roughness = 0.14f,
-                                .metallic = 0.09f,
-                                .params = {glm::vec4(0), glm::vec4(0, 2, 0, 0)},
-                                .name = "windows"},
+                               gloss::glass({.surface = shore,
+                                             .roughness = 0.14f,
+                                             .metallic = 0.09f,
+                                             .params = {glm::vec4(0), glm::vec4(0, 2, 0, 0)},
+                                             .name = "windows"}),
                                192.f, m_district);
             !r)
             return r;
@@ -7124,10 +7229,13 @@ private:
             if (!bush) return Error{bush.error()};
             for (const auto& plant : town.hibiscus)
                 if (plant.variety == v)
-                    scene.addInstance({.mesh = *bush,
-                                       .material = shrub,
-                                       .transform = placed(plant.root, plant.scale, plant.yaw),
-                                       .custom = glm::vec4(plant.hue, -0.25f)});
+                    m_balconies.push_back({scene.addInstance({.mesh = *bush,
+                                                              .material = shrub,
+                                                              .transform = placed(plant.root, plant.scale, plant.yaw),
+                                                              .custom = glm::vec4(plant.hue, -0.25f)}),
+                                           plant.root,
+                                           150.f * glm::clamp(plant.scale.y, .8f, 1.6f) *
+                                               (.86f + .28f * glm::fract(plant.root.x * 7.31f + plant.root.z * 3.17f))});
         }
         if (auto r = fit(town.rooms, {.surface = shore,
                                       .roughness = 0.83f,
@@ -7136,13 +7244,13 @@ private:
             !r)
             return r;
         if (auto r = fit(town.diffusers, {.emissive = {1.76f, 0.93f, 0.39f}, .name = "pendant shades"}); !r) return r;
-        if (auto r = fit(town.glazing, {.surface = shore,
-                                        .baseColor = {1.f, 1.f, 1.f, 0.33f},
-                                        .roughness = 0.094f,
-                                        .blend = BlendMode::AlphaBlend,
-                                        .shadows = ShadowMode::None,
-                                        .params = {glm::vec4(0), glm::vec4(0, 3, 0, 0)},
-                                        .name = "villa glazing"});
+        if (auto r = fit(town.glazing, gloss::glass({.surface = shore,
+                                                     .baseColor = {1.f, 1.f, 1.f, 0.33f},
+                                                     .roughness = 0.094f,
+                                                     .blend = BlendMode::AlphaBlend,
+                                                     .shadows = ShadowMode::None,
+                                                     .params = {glm::vec4(0), glm::vec4(0, 3, 0, 0)},
+                                                     .name = "villa glazing"}));
             !r)
             return r;
         const auto print = island::flamingoPrint(scene);
@@ -7673,7 +7781,11 @@ private:
         }
         const auto debris = coastalSurface(scene, wash, "shell grit");
         if (!debris) return Error{debris.error()};
-        scene.addInstance({.mesh = *debris, .material = scene.addMaterial({.roughness = 0.93f, .name = "shell grit"})});
+        // Chips of one to eight centimetres. From 90 m off the beach the largest cover less than a pixel.
+        m_balconies.push_back({scene.addInstance({.mesh = *debris,
+                                                  .material = scene.addMaterial({.roughness = 0.93f, .name = "shell grit"})}),
+                               {132.f, 0.3f, -108.f},
+                               120.f});
         // Bleached limbs settle almost parallel to the high-water mark.
         // Sample along each limb so its forks rest on uneven sand.
         island::Plant drift;
@@ -9466,6 +9578,8 @@ private:
             e.atmosphere *= 1.f - 0.58f * late;
             e.skyAmbient *= 1.f - 0.26f * late;
             day.sunColor *= glm::mix(glm::vec3(1), glm::vec3(1.21f, 1.077f, 0.95f), late);
+            // The lens glares by itself (RenderSettings::sunGlare): the air adds a small warm glow around a high sun.
+            e.sunGlow *= glm::mix(glm::vec3(1.f), glm::vec3(.44f, .37f, .25f), glm::smoothstep(16.f, 34.f, m_elevation));
             const float dusk = 1.f - glm::smoothstep(-2.f, 8.f, m_elevation);
             e.skyHorizon = glm::mix(e.skyHorizon, glm::vec3(0.51f, 0.196f, 0.138f), dusk);
             e.skyZenith = glm::mix(e.skyZenith, glm::vec3(0.022f, 0.026f, 0.079f), dusk);
@@ -9474,6 +9588,14 @@ private:
             e.fogColor = glm::mix(e.fogColor, glm::vec3(0.113f, 0.098f, 0.158f), dusk);
             e.fogDensity += 0.00072f * dusk;
             e.atmosphere *= 1.f - dusk;
+            // The golden hour: an orange band low in the west under a sky that keeps its blue, and a small hot sun.
+            const float gold = glm::smoothstep(-1.5f, 4.f, m_elevation) * (1.f - glm::smoothstep(7.f, 19.f, m_elevation));
+            e.skyHorizon = glm::mix(e.skyHorizon, glm::vec3(1.46f, 0.79f, 0.36f), 0.8f * gold);
+            e.skyZenith = glm::mix(e.skyZenith, glm::vec3(0.082f, 0.134f, 0.31f), 0.75f * gold);
+            e.fogColor = glm::mix(e.fogColor, glm::vec3(0.80f, 0.50f, 0.31f), 0.6f * gold);
+            e.sunGlow = glm::mix(e.sunGlow, glm::vec3(3.1f, 1.5f, 0.5f), 0.7f * gold);
+            e.sunDisc = glm::mix(e.sunDisc, glm::vec3(26.f, 15.f, 6.5f), gold);
+            e.sunAngularRadius = glm::mix(e.sunAngularRadius, glm::radians(0.62f), std::max(gold, dusk));
         }
         if (m_sky == skyIndex("mist")) {
             // The layer thins above the treetops. Keep a cooler fill in the
@@ -9490,6 +9612,13 @@ private:
                 e.sunAngularRadius = glm::radians(0.72f);
                 e.skyAmbient = {0.24f, 0.29f, 0.36f};
                 e.exposure = 0.88f;
+                // Under a high sun the bank is milk white with blue showing through overhead.
+                const float high = glm::smoothstep(11.f, 32.f, m_elevation);
+                e.skyZenith = glm::mix(e.skyZenith, glm::vec3(0.17f, 0.285f, 0.47f), high);
+                e.skyHorizon = glm::mix(e.skyHorizon, glm::vec3(0.86f, 0.94f, 1.03f), high);
+                e.fogColor = glm::mix(e.fogColor, glm::vec3(0.72f, 0.79f, 0.86f), high);
+                e.skyAmbient = glm::mix(e.skyAmbient, glm::vec3(0.40f, 0.46f, 0.53f), high);
+                e.sunGlow *= 1.f - 0.6f * high;
             }
         }
         if (stormSky() && !night) {
@@ -9577,6 +9706,10 @@ private:
                 e.exposure *= 1.f - flight * cover * (sky.temperature <= 0.f ? .34f : .14f);
             }
         }
+        // Below the horizon lies the sea, not pale ground: hulls and glass that look down mirror a dark
+        // green with a little of the sky on it.
+        const glm::vec3 down = e.skyAmbient + day.sunColor * (std::max(towardSun.y, 0.f) / glm::pi<float>());
+        e.skyGround = down * glm::vec3(.041f, .185f, .213f) + .06f * e.skyHorizon;
         return day;
     }
 
@@ -9591,6 +9724,38 @@ private:
             const float dusk = (m_minute >= 0 || m_rescue) ? glm::smoothstep(3.f, 9.f, -m_elevation) : 0.f;
             sky.starIntensity = (stormSky() ? 0.14f : 1.f) * (m_night ? 1.f : dusk);
         }
+    }
+
+    // How far the sky over the sea has gone over to its sunset colours: 0 by day, 1 with the sun just over the horizon and
+    // below it. Storms have a light of their own, and the mist keeps its low golden sun to the last.
+    float sunset() const {
+        if (m_night || stormSky()) return 0.f;
+        return 1.f - (m_sky == skyIndex("mist") ? glm::smoothstep(0.f, 4.f, m_elevation)
+                                                : glm::smoothstep(3.f, 10.5f, m_elevation));
+    }
+
+    // The moist air over a warm sea: on both sides of the horizon a glowing band, golden under a low sun, in place of
+    // a hard line. It belongs to fair weather; a closing cover greys it, storms and sea mist have their own air.
+    void seaAir(Environment& e, const glm::vec3& sun) const {
+        if (stormSky() || m_sky == skyIndex("mist")) return;
+        const auto& sky = kSkies[std::size_t(m_sky)];
+        const float cover = glm::smoothstep(.45f, .95f, sky.coverage);
+        const float height = std::sin(glm::radians(std::max(m_elevation, 0.f)));
+        // Nearly white by day, a little brighter than a white wall in the sun; a low sun gilds it by its own colour.
+        // Around sunset the glow over the horizon does (Environment::twilight), on the sun's side alone.
+        const float set = sunset();
+        const glm::vec3 bright = sun * ((.25f + .23f * height) * (1.f - .88f * set)) * glm::vec3(.98f, 1.03f, .91f) +
+                                 glm::mix(e.skyAmbient * .30f, e.skyHorizon * .68f, set);
+        const glm::vec3 grey = e.skyAmbient * glm::vec3(1.42f, 1.36f, 1.30f);
+        e.hazeColor = m_night ? glm::max(e.fogColor, e.skyHorizon) * .8f : glm::mix(bright, grey, cover);
+        e.hazeHeight = 950.f;
+        e.hazeDensity = (m_night ? 2.4e-5f : glm::mix(5.4e-5f, 5.4e-5f, cover)) * (1.f + 1.5f * sky.precipitation);
+        // A sun that has set shines through it no more; what is left comes from the whole sky.
+        e.hazeForward = .30f * (1.f - cover) * (1.f - set * glm::smoothstep(-1.f, 5.f, -m_elevation));
+        // It takes over from the shallow blue fog of a camera high above the spray.
+        const float high = glm::smoothstep(20.f, 120.f, camera.eye().y - m_desc.level);
+        e.fogDensity *= glm::mix(.78f, .30f, high);
+        if (m_clearAir) e.fogDensity = e.hazeDensity = 0.f;
     }
 
     void applySun() {
@@ -9628,19 +9793,25 @@ private:
             e.sunGlow *= rise;
             e.sunDisc *= rise;
         }
-        // A low sun colours the marine haze and the light reflected in the wave slopes.
-        // Leave the zenith cool and let the existing sunset fade take over at night.
-        if (!m_night && marineSky()) {
-            const float rose =
-                glm::smoothstep(-6.f, -1.f, m_elevation) * (1.f - glm::smoothstep(0.f, 4.f, m_elevation));
-            // Keep the opposite sky cooler. The directional glow supplies the warm
-            // strip on waves whose normals reflect the sunset into the camera.
-            const float horizon = e.skyHorizon.r;
-            e.skyHorizon = glm::mix(e.skyHorizon, glm::vec3(0.52f, 0.26f, 0.32f) * horizon, rose);
-            e.skyZenith = glm::mix(e.skyZenith, glm::vec3(0.032f, 0.047f, 0.106f), 0.8f * rose);
-            e.sunGlow = glm::mix(e.sunGlow, glm::vec3(1.f, 0.32f, 0.26f) * (e.sunGlow.r + 1.65f * horizon), rose);
-            e.fogColor = glm::mix(e.fogColor, e.skyHorizon * 0.8f, 0.75f * rose);
-            e.atmosphere *= 1.f - 0.85f * rose;
+        // Around sunset the gradient holds the blue of the sky alone, and Quench adds the light that stays over the
+        // horizon under the sun: orange, gold above it, a rose band on the far side.
+        if (const float set = sunset(); set > 0.f) {
+            const float down = glm::smoothstep(0.f, 9.f, -m_elevation);
+            // The band over the horizon outlasts the colours above it, until the night's own palette takes over.
+            const float left = glm::mix(.17f, .97f, glm::smoothstep(-6.5f, 1.5f, m_elevation)) *
+                               glm::smoothstep(-9.f, -7.5f, m_elevation);
+            const auto toward = [&](glm::vec3& colour, glm::vec3 dusk, glm::vec3 night) {
+                colour = glm::mix(colour, glm::mix(dusk, night, down), set);
+            };
+            toward(e.skyHorizon, {.170f, .215f, .315f}, {.037f, .071f, .137f});
+            toward(e.skyZenith, {.036f, .086f, .210f}, {.006f, .016f, .049f});
+            toward(e.fogColor, {.125f, .150f, .210f}, {.055f, .085f, .141f});
+            toward(e.skyAmbient, {.108f, .122f, .172f}, {.067f, .104f, .181f});
+            e.twilight = glm::mix(glm::vec3(1.26f, 1.05f, .92f), glm::vec3(1.18f, .80f, .56f),
+                                  glm::smoothstep(1.f, 5.f, -m_elevation)) *
+                         (set * left * (1.f - glm::smoothstep(.45f, .95f, kSkies[std::size_t(m_sky)].coverage)));
+            e.sunGlow = glm::mix(e.sunGlow, glm::vec3(1.7f, .74f, .24f) * glm::smoothstep(-4.f, 1.f, m_elevation), set);
+            e.atmosphere *= 1.f - set;
         }
         // Quench samples the horizon along the view azimuth for atmospheric
         // haze. Seen from above, that projects the low sun into a bright
@@ -9652,6 +9823,7 @@ private:
             const float lowSun = 1.f - glm::smoothstep(18.f, 36.f, m_elevation);
             e.atmosphere *= 1.f - high * overhead * lowSun;
         }
+        seaAir(e, day.sunColor);
         if (tacticalView()) { e.fogMaxAmount = std::min(e.fogMaxAmount, .14f); }
         if (m_spit) m_spitWeather.lighting(e, day.sunColor, m_weather, camera.eye(), m_elevation, m_night);
         nightSky(e);
@@ -9791,9 +9963,10 @@ private:
         return (1440 + centre + int(std::round(m_azimuth < (m_night ? 265.f : 180.f) ? -offset : offset))) % 1440;
     }
 
-    void setTimeOfDay(int minute) {
-        m_minute = minute;
-        const float angle = float(minute) * 0.25f;
+    // A scenario may pass a part of a minute, so that a time lapse moves the sun evenly.
+    void setTimeOfDay(float minute) {
+        m_minute = int(std::round(minute)) % 1440;
+        const float angle = minute * 0.25f;
         const float altitude = -68.f * std::cos(glm::radians(angle));
         m_night = altitude < -9.f;
         m_elevation = m_night ? 8.f - 18.f * altitude / 68.f : altitude;
@@ -10034,6 +10207,24 @@ private:
         return gap;
     }
 
+    // On the plane the water leaves the lower edge of the transom. `edge`: its middle, from the design waterline.
+    void setTransom(int index, WakeId wake, glm::vec3 edge, float halfWidth, bool planing) {
+        const auto& hull = m_boat.transform;
+        const glm::vec3 p(hull * glm::vec4(edge, 1));
+        const quench::render::WakeTransom transom{
+            .edge = {p.x, p.z}, .halfWidth = halfWidth, .depth = planing ? std::max(immersedDepth(edge), 0.f) : 0.f};
+        m_scene->setWakeTransom(wake, transom);
+        const glm::vec3 ahead = -glm::normalize(glm::vec3(hull[2]));
+        const float held = transom.depth > 0.f ? m_scene->wakeHollow(transom.edge) / transom.depth : 0.f;
+        const float dry = glm::clamp(held, 0.f, 1.f);
+        if (index == 0) m_transomDry = dry;
+        m_wash.stern(index, {.edge = p, .side = glm::vec3(hull[0]) * halfWidth, .velocity = ahead * m_boatSpeed,
+                             .dry = dry});
+    }
+    float m_transomDry = 0.f; // 0..1: how far the sea has left the first hull's transom
+    // Behind a dry transom the screws' water runs astern on the bottom of a hollow instead of boiling up.
+    float boilLift() const { return glm::mix(1.f, .15f, m_transomDry); }
+
     // The bow spray probe can lift clear on the high side of a turn.
     // Surface froth also peels off the wetted bottom farther aft. Approximate
     // each half of the V with two inboard samples of the running surface.
@@ -10086,7 +10277,8 @@ private:
                                     // Keep the shaft boils distinct at the yacht's 3.96 m spacing.
                                     .radius = isYacht() ? 1.22f : 0.44f * size,
                                     .rotorY = {m_screws[0].outlet.y, m_screws[1].outlet.y},
-                                    .run = m_model == Vessel::Cruiser ? 1.30f : 0.f});
+                                    .run = m_model == Vessel::Cruiser ? 1.30f : 0.f,
+                                    .lift = boilLift()});
             return;
         } else {
             for (auto& s : m_screws) s.drive = 0.f;
@@ -10212,8 +10404,12 @@ private:
                 centre -= glm::vec3(heading.x, 0, heading.y) * retreat;
                 // The cat has two hulls and a single auxiliary on the bridge.
                 auto wash = m_craftWash.surface;
+                wash.lift = std::min(wash.lift, boilLift());
                 if (i != 0) wash.thrust = {};
                 m_scene->setWakeWithLoads(m_craftWakes[i], centre, heading, wakeSpeed, bowContact, m_wakeLoads, wash);
+                const float stern = m_craft.transom > 0.f ? m_craft.transom : .5f * h.length;
+                setTransom(int(i), m_craftWakes[i], h.centre + glm::vec3(0, kHullCentre - h.draft, stern),
+                           .5f * h.beam, touching && h.planingSpeed > 0.f);
             }
             return;
         }
@@ -10258,409 +10454,149 @@ private:
             const auto centre = wakeAt - glm::vec3(heading.x, 0, heading.y) * (Cruiser::aftExtension * 0.5f);
             setVesselWake(*m_scene, m_cruiserWake, centre, heading, bowContact, m_wakeLoads,
                           jumped ? 1.f : -std::expm1(-10.f * dt));
+            setTransom(0, m_cruiserWake, {0, -.68f, Cruiser::transom}, 1.62f, active);
             return;
         }
         setVesselWake(*m_scene, m_wake, wakeAt, heading, 1.f, m_wakeLoads);
+        setTransom(0, m_wake, {0, -.46f, 3.f}, .98f, active);
     }
 
-    struct JetParcel {
-        InstanceId id{};
-        glm::vec3 origin{}, axis{};
-        float strength = 0, age = 0, phase = 0, deflection = 0;
-    };
-    struct Jet {
-        std::array<JetParcel, 40> parcels{};
-        std::size_t next = 0, live = 0;
-        float time = -1.f, carry = 0;
-        glm::vec3 lastHub{};
-    };
-    std::array<Jet, 3> m_jets{};
+    WashStreams m_wash;
+    PassId m_streamPass{};
     DriveWash m_craftWash;
-    particles::ParticleDesc frothDesc() const {
-        particles::ParticleDesc foam = {.maxParticles = 768,
-                                        .seed = 871,
-                                        .rate = 0,
-                                        .lifetime = {0.13f, 0.34f},
-                                        .speed = {0.12f, 0.74f},
-                                        .spread = 1.85f,
-                                        .size = {0.043f, 0.155f},
-                                        .gravity = {0, -7.f, 0},
-                                        .drag = 2.8f,
-                                        .noise = 0.55f,
-                                        .color = {0.93f, 1.12f, 1.18f},
-                                        .opacity = 0.41f,
-                                        .sizeOverLife = {{0, 0.52f}, {0.44f, 1.06f}, {1, 1.17f}},
-                                        .blend = particles::Blend::Alpha,
-                                        .sprite = particles::Sprite::Puff,
-                                        .softness = 0.10f,
-                                        .lit = true};
-        if (m_craft.type == FleetBoat::Thunder || m_craft.type == FleetBoat::Jet) {
-            foam.lifetime = {.046f, .115f};
-            foam.speed = {.25f, 1.4f};
-            foam.size = {.022f, .088f};
-            foam.color = {.52f, .80f, .93f};
-            foam.sprite = particles::Sprite::Soft;
-            foam.facing = particles::Facing::Velocity;
-            foam.stretch = .021f;
-            // Queued drops start at zero age. They must already be visible
-            // there or the boat travels a whole frame away from the jet.
-            foam.colorOverLife = {{0.f, glm::vec4(.59f, .8f, .87f, .86f)},
-                                  {.46f, glm::vec4(1.f)}, {1.f, glm::vec4(1.f, 1.f, 1.f, 0.f)}};
-            foam.sizeOverLife = {{0.f, .75f}, {1.f, 1.13f}};
-            foam.brightnessVariation = .33f;
-            foam.opacity = .18f;
-            foam.gravity = {0, -12.f, 0};
-            foam.softness = .044f;
-            if (m_craft.type == FleetBoat::Jet) {
-                foam.size = {.011f, .045f};
-                foam.stretch = .006f;
-                foam.opacity = .31f;
-                foam.softness = .022f;
-                foam.gravity.y = -9.81f;
-            }
-            return foam;
-        }
-        // Scale the foam patches with the propeller diameter, keeping the same slot budget.
-        if (isYacht()) {
-            foam.size = {0.115f, 0.48f};
-            foam.lifetime = {0.21f, 0.49f};
-            foam.opacity = 0.145f;
-        }
-        return foam;
+    float seaLevel(glm::vec3 at) const { return m_desc.level + waterAt({at.x, at.z}); }
+    // As the sea is drawn, with the hollow behind a hull on the plane.
+    float washLevel(glm::vec3 at) const { return seaLevel(at) - m_scene->wakeHollow({at.x, at.z}); }
+    WashPlume::Medium washMedium() const {
+        // The surface at the lens, as a plane.
+        const glm::vec3 eye = camera.eye();
+        constexpr float step = .12f;
+        const float base = seaLevel(eye);
+        return {.absorption = m_desc.look.absorption,
+                .scattering = m_desc.look.scattering,
+                .eye = eye,
+                .lens = {base, (seaLevel(eye + glm::vec3(step, 0, 0)) - base) / step,
+                         (seaLevel(eye + glm::vec3(0, 0, step)) - base) / step},
+                .bed = bottomAt(m_boat.position),
+                .segments = settings.water == Water::Low ? 2 : settings.water == Water::High ? 4 : 3};
     }
+    particles::ParticleDesc frothDesc() const { return WashStreams::dropDesc(isYacht() ? 2.2f : 1.f); }
 
-    void resetPropWash(bool keepFlow = false) {
+    void resetPropWash() {
         for (auto id : {m_froth, m_bubbles}) m_scene->restartParticles(id);
-        for (auto& jet : m_jets) {
-            for (auto& p : jet.parcels) {
-                if (jet.live && p.strength > 0.f) m_scene->setVisible(p.id, false);
-                if (!keepFlow) p.strength = 0.f;
-            }
-            jet.live = 0;
-            if (!keepFlow) jet.time = -1.f;
-            jet.carry = 0;
-        }
+        m_wash.clear(*m_scene);
     }
 
-    // Sample the shaft at a fixed cadence, including between slow frames. Each parcel
-    // keeps its exit direction while the boat moves on. Drag slows the jet as it rises.
-    void advanceWash(Jet& jet, glm::vec3 hub, glm::vec3 axis, float drive, float size, float spin) {
-        if (!jet.parcels.front().id) return;
-        constexpr float lifetime = 0.72f;
-        constexpr float interval = 0.02f;
-        const float dt = m_sprayDt;
-        for (auto& p : jet.parcels) {
-            if (p.strength <= 0) continue;
-            p.age += dt;
-            p.origin += m_washCurrent * dt;
-            if (p.age >= lifetime) {
-                if (m_lensWet) m_scene->setVisible(p.id, false);
-                p.strength = 0;
-            }
-        }
-        if (drive > 0) {
-            if (jet.time < 0.f) {
-                jet.lastHub = hub;
-                jet.time = 0.f;
-            }
-            for (; jet.time < dt; jet.time += interval) {
-                auto& p = jet.parcels[jet.next];
-                jet.next = (jet.next + 1) % jet.parcels.size();
-                p.age = dt - jet.time;
-                p.origin = glm::mix(jet.lastHub, hub, jet.time / dt) + m_washCurrent * p.age;
-                if (!m_craft && m_model != Vessel::Cruiser) p.origin += axis * (0.155f * size);
-                p.axis = axis;
-                p.deflection = !m_craft && isYacht() && m_throttle > 0 ? 0.32f * m_rudder : 0.f;
-                p.strength = drive;
-                p.phase = spin * (m_propPhase - p.age * m_throttle * propSpeed());
-            }
-            jet.time -= dt;
-        } else {
-            jet.time = -1.f;
-        }
-        jet.lastHub = hub;
-        const bool firstView = jet.live == 0;
-        jet.live = 0;
-        // Keep only the history above water so diving reveals the existing stream.
-        if (!m_lensWet) return;
-        const auto eye = camera.eye();
-        for (const auto& p : jet.parcels) {
-            if (p.strength <= 0) continue;
-            const float t = p.age / lifetime;
-            const float reach = (1.f - std::exp(-2.2f * p.age)) * (3.15f * p.strength * size);
-            const auto guide = std::abs(p.axis.y) < 0.98f ? Bowrider::up : Bowrider::right;
-            const auto right = glm::normalize(glm::cross(guide, p.axis));
-            const auto up = glm::cross(p.axis, right);
-            const float angle = p.phase + spin * reach * 2.4f / size;
-            const auto drift = (right * std::cos(angle) + up * std::sin(angle)) * ((0.026f + 0.068f * t) * size);
-            auto centre = p.origin + p.axis * reach + drift + Bowrider::up * (0.28f * t * t * size);
-            // The fixed shaft points straight aft. Only the stream beyond the rudder bends.
-            if (isYacht()) centre += right * p.deflection * std::max(0.f, reach - 1.3f);
-            const float width = (0.204f + 0.414f * t) * size;
-            const float length = width + 0.112f * size;
-            glm::mat4 pose(glm::vec4(right * width, 0), glm::vec4(up * width, 0), glm::vec4(p.axis * length, 0),
-                           glm::vec4(centre, 1));
-            // Fade before the lens enters the proxy, where backface culling would cut it out.
-            const float nearFade = glm::smoothstep(length, 1.65f * length, glm::distance(eye, centre));
-            const float air = p.strength * (1.f - t) * (1.f - t) * nearFade;
-            m_scene->setVisible(p.id, air > 0.002f);
-            if (air <= 0.002f) continue;
-            ++jet.live;
-            m_scene->setTransform(p.id, pose, firstView || p.age <= dt);
-            m_scene->setInstanceColor(p.id, glm::vec4(1), {angle, p.age, length / width, air});
-        }
-    }
-
-    // The intake determines how much water is available. The jet can
-    // ventilate at the lip while the pickup still has a full head of water.
-    void singleJetSpray(bool active) {
-        const auto& d = m_craft.dynamics.drives.front();
-        auto& stream = m_jets.front();
-        auto& scene = *m_scene;
+    // The Jet 190 splits its flow at the reversing gate. The other pumps turn it down and forward.
+    void feedWaterjet(int index, const BoatDynamics::Drive& d) {
         const auto& hull = m_boat.transform;
-        const auto eye = camera.eye();
-        const float distance = glm::distance(eye, glm::vec3(hull[3]));
-        const float viewFade = 1.f - glm::smoothstep(24.f, 48.f, distance);
-        const float density = glm::clamp(settings.particleDensity, 0.f, 1.f);
-        const bool on = active && m_sail && viewFade > 0 && density > 0;
-        scene.setParticlesVisible(m_froth, on && !m_lensWet);
-        scene.setParticlesVisible(m_bubbles, on && m_lensWet);
-        if (m_sprayDt <= 0.f && on) return;
-        const float pump = on ? viewFade * density * glm::smoothstep(.03f, .52f, d.rpm) *
-                                    std::sqrt(glm::clamp(d.massFlow / 400.f, 0.f, 1.f))
-                              : 0.f;
-        const auto nozzle = hull * FleetBoat::nozzlePose(FleetBoat::singleJet, m_craft.control.helm * d.helm);
-        const glm::vec3 mouth(nozzle * glm::vec4(FleetBoat::singleJet + FleetBoat::singleScale * FleetBoat::throat, 1));
-        const auto level = [&](glm::vec3 p) { return m_desc.level + waterAt({p.x, p.z}); };
-        const glm::vec3 up(0, 1, 0);
-        const auto velocity = m_washCurrent - glm::vec3(hull[2]) * m_boatSpeed;
-        const auto flow = [&](int start, int count, glm::vec3 lip, glm::vec3 axis, float radius, float speed,
-                              float amount) {
-            if (amount < .003f) {
-                for (int i = start; i < start + count; ++i) {
-                    auto& p = stream.parcels[i];
-                    if (p.strength > 0.f) scene.setVisible(p.id, false);
-                    p.strength = 0.f;
-                }
-                return;
-            }
-            // Short, overlapping volumes keep the core attached at low FPS.
-            // Advect spray separately so a fast turn leaves droplets behind.
-            const float length = speed * .105f;
-            const float step = length / count;
-            const glm::vec3 end = lip + axis * length;
-            const float base = level(lip), crest = level(.5f * (lip + end)), tail = level(end);
-            const float emergence = glm::smoothstep(-radius, radius, lip.y - base);
-            for (int i = 0; i < count; ++i) {
-                const float f = (i + .5f) / count;
-                const float s = f * length, age = .105f * f;
-                const float spread = glm::mix(.105f, .065f, emergence);
-                const float width = radius + s * spread;
-                const float half = std::min(s + .002f, step * .94f + .38f * width);
-                const float wave = f < .5f ? glm::mix(base, crest, 2.f * f) : glm::mix(crest, tail, 2.f * f - 1.f);
-                const float gravity = 9.81f * emergence;
-                auto centre = lip + axis * s - up * (.5f * gravity * age * age);
-                const auto tangent = glm::normalize(axis * speed - up * (gravity * age));
-                const auto side = glm::normalize(glm::cross(glm::vec3(nozzle[1]), tangent));
-                const auto radial = glm::cross(tangent, side);
-                const float air = glm::smoothstep(-width, width, centre.y - wave);
-                const float visible = m_lensWet ? 1.f - air : air;
-                const float fade = 1.f - glm::smoothstep(.22f, 1.f, f);
-                const float weight = amount * visible * fade;
-                auto& p = stream.parcels[start + i];
-                if (p.id) {
-                    const float gap = glm::distance(eye, centre);
-                    const float strength = weight * glm::smoothstep(half, 1.65f * half, gap);
-                    if (strength > .002f) {
-                        const glm::mat4 pose(glm::vec4(side * width, 0), glm::vec4(radial * width, 0),
-                                             glm::vec4(tangent * half, 0), glm::vec4(centre, 1));
-                        scene.setTransform(p.id, pose, p.strength <= 0.f);
-                        scene.setInstanceColor(p.id, glm::vec4(1),
-                                               {s, -1.f - age, half / width, m_lensWet ? strength : -strength});
-                        scene.setVisible(p.id, true);
-                        ++stream.live;
-                    } else if (p.strength > 0.f) {
-                        scene.setVisible(p.id, false);
-                    }
-                    p.strength = strength > .002f ? strength : 0.f;
-                }
-                // Concentrate spray at re-entry. Never put a post-water
-                // billboard on the wrong side of the water surface.
-                const float breaking = 4.f * air * (1.f - air);
-                const float rate = m_lensWet ? 900.f : 1650.f + breaking * 2300.f;
-                stream.carry += weight * rate * m_sprayDt / count;
-                std::array<glm::vec3, 32> drops;
-                const int n = int(stream.carry);
-                stream.carry -= n;
-                int used = 0;
-                for (int j = 0; j < n; ++j) {
-                    const float a = m_sprayRandom.uniform(0.f, glm::two_pi<float>());
-                    const float r = width * m_sprayRandom.uniform(.52f, 1.32f);
-                    auto point = centre + tangent * m_sprayRandom.uniform(-.48f, .48f) * step +
-                                 r * (side * std::cos(a) + radial * std::sin(a));
-                    if ((point.y < wave) == m_lensWet) drops[used++] = point;
-                    if (used && (used == int(drops.size()) || j == n - 1)) {
-                        scene.emitParticles(m_lensWet ? m_bubbles : m_froth, std::span(drops).first(used),
-                                            velocity + tangent * speed * (m_lensWet ? .42f : .89f) +
-                                                up * (breaking * 1.1f));
-                        used = 0;
-                    }
-                }
-            }
-        };
-        stream.live = 0;
+        const float full = 1025.f * glm::quarter_pi<float>() * d.diameter * d.diameter * d.jetSpeed;
+        const float pump = glm::smoothstep(.03f, .52f, d.rpm) * std::sqrt(glm::clamp(d.massFlow / full, 0.f, 1.f));
+        const auto level = [this](glm::vec3 p) { return washLevel(p); };
+        const float helm = m_craft.control.helm * d.helm;
+        if (m_craft.type != FleetBoat::Jet) {
+            const float turn = 2.5f * glm::smoothstep(0.f, 1.f, d.bucket);
+            const glm::vec3 aft(std::sin(helm) * std::cos(turn), -std::sin(turn), std::cos(helm) * std::cos(turn));
+            m_wash.nozzle(index,
+                          {.mouth = m_craftWash.streams[std::size_t(index)].hub, .axis = glm::normalize(glm::mat3(hull) * aft),
+                           .radius = .5f * d.diameter, .speed = d.exitSpeed * (1.f - .3f * d.bucket), .strength = pump},
+                          level);
+            return;
+        }
+        using Boat = FleetBoat;
+        const auto nozzle = hull * Boat::nozzlePose(Boat::singleJet, helm);
         const float diverted = glm::smoothstep(.36f, .94f, d.bucket);
-        flow(0, 16, mouth, glm::vec3(nozzle[2]), FleetBoat::singleBore, d.exitSpeed, pump * (1.f - diverted));
+        m_wash.nozzle(0,
+                      {.mouth = glm::vec3(nozzle * glm::vec4(Boat::singleJet + Boat::singleScale * Boat::throat, 1)),
+                       .axis = glm::vec3(nozzle[2]), .radius = Boat::singleBore, .speed = d.exitSpeed,
+                       .strength = pump * (1.f - diverted)},
+                      level);
         // The two lips belong to the moving gate. Their axes rotate past
         // vertical as the gate deploys and send water clear of the keel.
-        const auto hinge = FleetBoat::singleJet + FleetBoat::singleScale * FleetBoat::scoopPin;
-        const auto gate = glm::rotate(glm::translate(nozzle, hinge), d.bucket * FleetBoat::deflectorTravel,
-                                      glm::vec3(1, 0, 0));
-        for (float sign : {-1.f, 1.f}) {
-            const glm::vec3 lip(gate * glm::vec4(FleetBoat::singleScale * glm::vec3(.11f * sign, .04f, .344f), 1));
-            const auto dir = glm::mat3(gate) * glm::normalize(glm::vec3(.49f * sign, -.77f, .44f));
-            flow(sign < 0 ? 16 : 28, 12, lip, dir, FleetBoat::singleBore * .72f, d.exitSpeed * .71f,
-                 pump * diverted * .7f);
+        const auto hinge = Boat::singleJet + Boat::singleScale * Boat::scoopPin;
+        const auto gate =
+            glm::rotate(glm::translate(nozzle, hinge), d.bucket * Boat::deflectorTravel, glm::vec3(1, 0, 0));
+        for (int i : {1, 2}) {
+            const float sign = i == 1 ? -1.f : 1.f;
+            m_wash.nozzle(i,
+                          {.mouth = glm::vec3(gate * glm::vec4(Boat::singleScale * glm::vec3(.11f * sign, .04f, .344f), 1)),
+                           .axis = glm::mat3(gate) * glm::normalize(glm::vec3(.49f * sign, -.77f, .44f)),
+                           .radius = Boat::singleBore * .72f, .speed = d.exitSpeed * .71f,
+                           .strength = pump * diverted * .7f},
+                          level);
         }
     }
 
-    // Bridge the short air gap between each ventilated nozzle and the
-    // surface wake. Sample the swept length so low frame rates leave no gaps.
-    void jetSpray() {
-        if (m_sprayDt <= 0.f) return;
-        const auto& hull = m_boat.transform;
-        const float fade = 1.f - glm::smoothstep(30.f, 52.f, glm::distance(camera.eye(), glm::vec3(hull[3])));
-        for (size_t j = 0; j < m_craft.dynamics.drives.size(); ++j) {
-            const auto& pump = m_craft.dynamics.drives[j];
-            if (pump.load <= 0 || pump.bucket > .05f) continue;
-            const glm::vec3 p(hull * glm::vec4(pump.outlet + glm::vec3(0, kHullCentre, 0), 1));
-            const float gap = p.y - m_desc.level - waterAt({p.x, p.z});
-            const float power = fade * glm::smoothstep(-.105f, .065f, gap) * glm::smoothstep(200.f, 12000.f, pump.load);
-            if (power <= 0.f) continue;
-            const float angle = m_craft.control.helm * pump.helm;
-            auto dir = glm::mat3(hull) * glm::vec3(std::sin(angle), 0, std::cos(angle));
-            dir.y = -std::clamp(gap, .02f, .22f);
-            auto& carry = m_jets[j].carry;
-            carry += 2240.f * power * m_sprayDt * std::clamp(settings.particleDensity, 0.f, 1.f);
-            const int count = int(carry);
-            carry -= count;
-            std::array<glm::vec3, 32> drops;
-            for (int first = 0; first < count; first += int(drops.size())) {
-                const int n = std::min(int(drops.size()), count - first);
-                for (int i = 0; i < n; ++i) {
-                    const float u = m_sprayRandom.uniform(0.f, 1.f);
-                    const float a = m_sprayRandom.uniform(0.f, glm::two_pi<float>());
-                    const float r = (.082f + u * .123f) * std::sqrt(m_sprayRandom.uniform(0.f, 1.f));
-                    drops[i] = p + dir * (u * std::max(1.05f, m_boatSpeed * m_sprayDt) - .026f) +
-                               r * (glm::vec3(hull[0]) * std::cos(a) + glm::vec3(hull[1]) * std::sin(a));
-                }
-                m_scene->emitParticles(m_froth, std::span(drops).first(n), dir * (2.f + 3.5f * power));
+    void feedPropeller(int index, glm::vec3 hub, glm::vec3 axis, float size, float load, float rate, float hand) {
+        // Air is drawn from the surface when the blades run shallow.
+        const float depth = (seaLevel(hub) - hub.y) / size;
+        const glm::vec3 side(m_boat.transform[0]);
+        const float off = glm::dot(hub - glm::vec3(m_boat.transform[3]), side);
+        m_wash.rotor(index, {.hub = hub, .axis = axis, .size = size,
+                             .load = load * glm::smoothstep(-.15f, .18f, depth), .rate = rate, .hand = hand,
+                             .vent = 1.f - glm::smoothstep(.52f, 1.24f, depth),
+                             .plane = isYacht() ? 0.f : m_transomDry, .gather = side * (-.66f * off)},
+                     [this](glm::vec3 p) { return washLevel(p); });
+    }
+
+    void feedWash() {
+        if (!m_sail) return;
+        if (m_craft) {
+            const auto& drives = m_craft.dynamics.drives;
+            for (std::size_t i = 0; i < std::min(drives.size(), m_craftWash.streams.size()); ++i) {
+                // DriveWash keeps port, starboard, centre.
+                const int j = i == 0 ? 0 : i + 1 == drives.size() ? 1 : 2;
+                const auto& d = drives[i];
+                const auto& s = m_craftWash.streams[std::size_t(j)];
+                if (d.type == BoatDynamics::Propulsion::Waterjet) feedWaterjet(j, d);
+                else
+                    feedPropeller(j, s.hub, s.axis, d.diameter / .36f, std::min(std::abs(d.rpm), 1.f),
+                                  std::abs(d.rpm) * outboardPropSpeed, j == 0 && drives.size() > 1 ? -1.f : 1.f);
             }
+            return;
+        }
+        const bool twin = m_model != Vessel::Bowrider;
+        for (int j = 0; j < (twin ? 2 : 1); ++j) {
+            const auto& s = m_screws[std::size_t(j)];
+            auto axis = s.axis;
+            // The rudder behind the yacht's fixed shaft turns the slipstream.
+            if (isYacht() && m_throttle > 0.f)
+                axis = glm::normalize(axis + glm::vec3(m_boat.transform[0]) * (.32f * m_rudder));
+            feedPropeller(j, m_model == Vessel::Cruiser ? s.outlet : glm::vec3(s.pose[3]), axis, washSize(), s.drive,
+                          std::abs(m_throttle) * propSpeed(), twin && !j ? -1.f : 1.f);
         }
     }
 
     void vesselSpray() {
-        const auto height = [&](glm::vec3 p) { return m_desc.level + waterAt({p.x, p.z}); };
         const auto eye = camera.eye();
-        const bool submerged = eye.y < height(eye);
+        const bool submerged = eye.y < seaLevel(eye);
         const bool active = settings.water != Water::Off && settings.waterWakes && !capsized();
-        // Particles composite after the water pass. Never draw the air layer through the interface.
         if (active != m_washEnabled)
             resetPropWash();
         else if (submerged != m_lensWet)
-            resetPropWash(m_craft ? m_craft.type == FleetBoat::Angler : m_model == Vessel::Cruiser);
+            // Particles composite after the water pass. Never draw the air layer through the interface.
+            for (auto id : {m_froth, m_bubbles}) m_scene->restartParticles(id);
         if (submerged && !m_lensWet && stormSky()) m_scene->restartParticles(m_mist);
         m_lensWet = submerged;
         m_washEnabled = active;
-        if (m_craft) {
-            if (!m_craft.rigged()) bowSpray().finishFrame(*m_scene, submerged);
-            if (m_craft.type == FleetBoat::Jet) {
-                singleJetSpray(active);
-                return;
-            }
-            const bool jets = m_craft.type == FleetBoat::Thunder && !submerged && active;
-            m_scene->setParticlesVisible(m_froth, jets);
-            if (jets) jetSpray();
-            m_scene->setParticlesVisible(m_bubbles, false);
-            if (m_craft.type == FleetBoat::Angler && active && m_sprayDt > 0.f) {
-                const float density = glm::clamp(settings.particleDensity, 0.f, 1.f);
-                for (std::size_t i = 0; i < m_jets.size(); ++i) {
-                    const auto& jet = m_craftWash.streams[i];
-                    advanceWash(m_jets[i], jet.hub, jet.axis, jet.strength * density, .73f, 1.f);
-                }
-            }
-            return;
-        }
-        for (auto& spray : m_bowSprays) spray.finishFrame(*m_scene, submerged);
-        // The cruiser's submerged drives aerate the wake map. A billboard
-        // drawn after water would put a second, detached puff in the air.
-        const bool surfacePuffs = !submerged && m_model != Vessel::Cruiser;
-        m_scene->setParticlesVisible(m_froth, active && surfacePuffs);
+        if (!m_craft)
+            for (auto& spray : m_bowSprays) spray.finishFrame(*m_scene, submerged);
+        else if (!m_craft.rigged())
+            bowSpray().finishFrame(*m_scene, submerged);
+        m_scene->setParticlesVisible(m_froth, active && !submerged);
         m_scene->setParticlesVisible(m_bubbles, active && submerged);
-        if (!active || m_sprayDt <= 0.f) return;
-        const float amount = m_sprayDt * glm::clamp(settings.particleDensity, 0.f, 2.f);
-        const auto count = [amount](float& carry, float rate) {
-            carry += amount * rate;
-            const int n = int(carry);
-            carry -= n;
-            return n;
-        };
-        auto& rng = m_sprayRandom;
-        const auto& hull = m_boat.transform;
-        std::array<glm::vec3, 12> points;
-
-        // The screw pumps water even before the hull has gathered speed. Reverse sends the jet forward.
-        const bool twin = m_model != Vessel::Bowrider;
-        const float size = washSize();
-        for (int j = 0; j < (twin ? 2 : 1); ++j) {
-            const float spin = twin && !j ? -1.f : 1.f;
-            const auto& [pose, outlet, axis, depth, drive] = m_screws[j];
-            const glm::vec3 hub = m_model == Vessel::Cruiser ? outlet : glm::vec3(pose[3]);
-            const float sign = m_throttle < 0 ? -1.f : 1.f;
-            if (!surfacePuffs)
-                advanceWash(m_jets[j], hub, axis, drive * glm::clamp(settings.particleDensity, 0.f, 1.f), size, spin);
-            if (drive <= 0.f || (!surfacePuffs && !submerged)) continue;
-            const float vent = 1.f - glm::smoothstep(0.52f, 1.24f, depth / size);
-            const int n = count(m_jets[j].carry, drive * (twin ? 0.55f : 1.f) * (submerged ? 1240.f : 1470.f * vent));
-            if (!n) continue;
-            const float surface = twin && !submerged ? height(outlet) : hub.y + depth;
-            for (int first = 0; first < n; first += int(points.size())) {
-                const int batch = std::min(n - first, int(points.size()));
-                const float phase =
-                    spin * m_propPhase + float(first / int(points.size()) % 3) * glm::two_pi<float>() / 3.f;
-                const auto spoke = [&](float a) {
-                    return glm::vec3(pose[0]) * std::cos(a) + glm::vec3(pose[1]) * std::sin(a);
-                };
-                for (int k = 0; k < batch; ++k) {
-                    const float a = phase + rng.uniform(-1.3f, 1.3f);
-                    const float radius = size * rng.uniform(0.045f, 0.19f);
-                    glm::vec3 p;
-                    if (submerged) {
-                        p = hub + spoke(a) * radius + axis * (size * rng.uniform(0.05f, 0.19f));
-                        p.y = std::min(p.y, hub.y + depth - 0.025f);
-                    } else {
-                        // The churn reaches the surface aft of the swim platform.
-                        p = outlet + spoke(a) * radius + axis * (size * rng.uniform(0.06f, sign > 0 ? 0.59f : 0.18f));
-                        p.y = surface + rng.uniform(0.015f, 0.086f);
-                    }
-                    points[k] = p;
-                }
-                auto flow =
-                    axis * (drive * rng.uniform(3.4f, 6.7f)) + spoke(phase + sign * 1.57f) * (0.73f * drive * spin);
-                if (submerged) {
-                    flow *= size;
-                    m_scene->emitParticles(m_bubbles, std::span(points).first(batch), flow + m_washCurrent);
-                } else {
-                    if (isYacht() && sign > 0.f) {
-                        flow += glm::vec3(hull[0]) * (0.32f * m_rudder * glm::length(flow));
-                        flow *= 1.65f;
-                    }
-                    if (sign < 0.f) flow *= 0.42f;
-                    flow.y = drive * rng.uniform(0.48f, 1.38f);
-                    m_scene->emitParticles(m_froth, std::span(points).first(batch), flow + m_washCurrent);
-                }
-            }
-        }
+        if (!active) return;
+        const float away = glm::distance(eye, glm::vec3(m_boat.transform[3]));
+        const float density = glm::clamp(settings.particleDensity, 0.f, 1.f);
+        const auto level = [this](glm::vec3 p) { return washLevel(p); };
+        m_wash.begin({.medium = washMedium(), .current = m_washCurrent, .dt = m_sprayDt,
+                      .amount = 1.f - glm::smoothstep(70.f, 130.f, away)});
+        feedWash();
+        m_wash.finish(*m_scene, level);
+        if (submerged)
+            m_wash.bubbles(*m_scene, m_bubbles, m_sprayRandom, density, level);
+        else
+            m_wash.drops(*m_scene, m_froth, m_sprayRandom, density, level);
     }
 
     // ---- the boat under way
@@ -11481,11 +11417,17 @@ private:
             const float distance = glm::length(offset);
             // Keep the full desktop range. Beyond it, narrow palm pinnae need a longer
             // transition than broad crowns before their silhouette can carry the whole frond.
-            const float farLimit = limit * glm::mix(1.f, tree.reach, extra);
+            float farLimit = limit * glm::mix(1.f, tree.reach, extra);
+#if CRUISER_TREE_STREAM
+            // Broadleaf crowns keep their outline in the last level and change over where the cays' groves do.
+            if (tree.placement && !m_mobileTrees)
+                if (const auto& sway = m_treePlacements[tree.placement - 1].sway; sway.w <= -1.9f)
+                    farLimit = std::min(farLimit, glm::clamp(8.f * sway.x, 36.f, 96.f) * range / 167.f);
+#endif
             tree.automaticDistant = detail.reduced(depth, distance, farLimit, !resetLod && tree.automaticDistant);
             if (tree.placement || tree.middle.leaves) {
                 const float nearLimit =
-                    m_mobileTrees ? std::max(14.f + 4.f * extra, limit * (0.31f + 0.11f * extra)) : limit;
+                    m_mobileTrees ? std::max(14.f + 4.f * extra, limit * (0.31f + 0.11f * extra)) : limit * 0.27f;
                 tree.automaticMiddle = detail.reduced(depth, distance, nearLimit, !resetLod && tree.automaticMiddle);
 #if CRUISER_TREE_STREAM
                 if (tree.placement) {
@@ -11706,6 +11648,9 @@ private:
     float m_elevation = 40.0f;
     float m_azimuth = 105.0f;
     bool m_clouds = true;
+    float m_sunGlare = 1.f; // RenderSettings::sunGlare, scenario setting sun_glare
+    float m_eyeAdaptation = .5f; // RenderSettings::eyeAdaptation by day, scenario setting eye_adaptation
+    bool m_hullRays = true;  // traced reflections on hulls and glass where the device can, scenario setting hull_rays
     bool m_night = false;
     bool m_lampsOn = false;
     bool m_sportLit = false, m_launchLit = false;
@@ -11756,6 +11701,7 @@ private:
     SpitChart m_chart;
     SpitWeather m_spitWeather;
     bool m_spitGroundCover = true;
+    bool m_clearAir = false; // scenarios: no haze or fog
 };
 
 } // namespace
