@@ -1,0 +1,44 @@
+section water
+windows off
+set cruise sloop
+set manual_graphics 1
+set quality high
+set scale .25
+set clouds 0
+set sky trades
+set look reef
+set sun_elevation 34
+set sun_azimuth 105
+set wind 5.25
+set wind_from 85
+set swell 0.22
+set boat_x 101
+set boat_z -188
+set boat_yaw 0
+wait .55
+wait 3
+set manual_graphics 1
+set quality high
+set scale 1
+set clouds 1
+set water_rays 1
+set caustics 1
+set reflections 1
+expect reflection_filter == 1
+set aa fxaa
+set shadow_size 4096
+set shadow_filter 2
+set shadow_lod 0
+set cascades 4
+set sun_shadows rt
+set shadow_rays 8
+set denoiser spatial
+set far_blur 1
+set reduce_trees 0
+set rest_palms 0
+set bloom 1
+set track 3.08,57,44,23,3.8,0,-1.7,30,0.4,0,15,37,21.8,3.78,0,-2.1,29.8,0.52,0
+wait 0.245
+frames glide 0 61
+wait .32
+quit

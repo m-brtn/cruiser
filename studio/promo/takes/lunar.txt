@@ -1,0 +1,54 @@
+section water
+windows off
+set helm 1
+set manual_graphics 1
+set quality high
+set scale .25
+set clouds 0
+set sky trades
+set look reef
+set sun_elevation 12
+set sun_azimuth 88
+set wind 3.8
+set wind_from 277
+set swell 0.28
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+wait .55
+set scale .25
+down W
+wait 8.27
+set manual_graphics 1
+set quality high
+set scale 1
+set clouds 1
+set water_rays 1
+set caustics 1
+set reflections 1
+expect reflection_filter == 1
+set aa fxaa
+set shadow_size 4096
+set shadow_filter 2
+set shadow_lod 0
+set cascades 4
+set sun_shadows rt
+set shadow_rays 8
+set denoiser spatial
+set far_blur 1
+set reduce_trees 0
+set rest_palms 0
+set bloom 1
+set track 1.2083333333333333,109,2,12.5,1.03,-1.2,0.3,19,0.52,-1,83,2,12.3,1.29,-0.4,0,20,0.5,0
+wait .245
+wait 1.249
+wait 1.26
+set time_of_day 23
+set sun_azimuth 6
+set track 8.708333333333334,-32,4.1,21,1.58,0,-0.4,23,0.44,0,34,23,53,0.86,2.4,12.85,26,0.42,0
+wait .245
+wait 3.458
+expect render_w == 3840
+expect water_rays == 1
+frames moon 83 127
+quit

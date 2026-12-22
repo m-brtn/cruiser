@@ -254,7 +254,13 @@ Result<void> DemoGame::init(App& app) {
 
 void DemoGame::fixedStep(App& app, double dt) {
     (void)app;
+#ifdef CRUISER_STUDIO
+    // Each film frame advances five 120 Hz ticks, independent of GPU or disk speed.
+    if (currentReady())
+        for (int tick = 0; tick < 5; ++tick) current().fixedStep(*m_context, dt / 5.0);
+#else
     if (currentReady()) current().fixedStep(*m_context, dt);
+#endif
 }
 
 void DemoGame::update(App& app, double frameDt) {
@@ -1146,6 +1152,9 @@ std::optional<float> optionalSeconds(std::span<const std::string_view> args, std
 
 quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDesc& desc,
                                                                            std::span<const std::string_view> args) {
+#ifdef CRUISER_STUDIO
+    desc.fixedStep = 1.0 / 24.0;
+#endif
     desc.name = QUENCH_GAME_NAME;
     desc.organization = "Quench";
     desc.version = QUENCH_GAME_VERSION;

@@ -318,6 +318,12 @@ The log separates the two stationary views from the camera jump.
 `nav_order_ms` measures synchronous planning time. `nav_sectors` excludes
 the home group. `nav_depth_tiles` counts cached channel grids.
 
+## Film the current game
+
+[Studio](studio/README.md) holds the repeatable Sea Trials demo and Saltwater Rush promo.
+Run `./studio/studio list` for the shot timings or `./studio/studio preview promo --take eyes`
+to see the Jet 190 turn from the helm.
+
 ## Play on macOS
 
 Download the [Mac release](https://github.com/m-brtn/cruiser/releases/tag/v0.32.0)

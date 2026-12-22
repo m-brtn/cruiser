@@ -1,0 +1,56 @@
+section water
+windows off
+set helm 1
+set manual_graphics 1
+set quality high
+set scale .25
+set clouds 0
+set sky fair
+set look reef
+set sun_elevation 4
+set sun_azimuth 288
+set wind 2.1
+set wind_from 277
+set current_to 97
+set current_speed 0.30
+set current_turbulence 0.34
+set current_boat 0
+set current_wakes 1
+set current_wash 1
+set swell 0.14
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+wait .65
+down W
+wait 5
+set manual_graphics 1
+set quality high
+set scale 1
+set clouds 1
+set water_rays 1
+set caustics 1
+set reflections 1
+expect reflection_filter == 1
+set aa fxaa
+set shadow_size 4096
+set shadow_filter 2
+set shadow_lod 0
+set cascades 4
+set sun_shadows rt
+set shadow_rays 8
+set denoiser spatial
+set far_blur 1
+set reduce_trees 0
+set rest_palms 0
+set bloom 1
+set track 3.75,54,9,38,1.72,0,-9,24,0.35,0,73,3.8,36,1.6,0,-8,22,0.35,0
+wait 0.245
+frames intro 0 90
+set sun_elevation -2
+set sun_azimuth 350
+set track 6.25,7,10,21,1.9,0,0,34,0.5,0,3,33,53,0.9,5,0,37,0,0
+wait 0.245
+frames end 0 150
+wait .44
+quit

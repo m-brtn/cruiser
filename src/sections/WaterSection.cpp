@@ -109,6 +109,10 @@
 #include <memory>
 #include <vector>
 
+#ifdef CRUISER_STUDIO
+#include "Director.h"
+#endif
+
 namespace demo {
 namespace {
 
@@ -780,6 +784,10 @@ struct VesselMotion {
 };
 
 class WaterSection final : public Section, private VesselMotion {
+#ifdef CRUISER_STUDIO
+    friend class studio::Director;
+    studio::Director m_director;
+#endif
     std::array<VesselMotion, strategy::vessels.size()> m_berths;
     // Strategy simulates all three hulls concurrently, including unselected boats.
     std::array<BowSpray, strategy::vessels.size()> m_bowSprays{};
@@ -3457,6 +3465,9 @@ public:
         return false;
     }
     void playControls(Context& c) override {
+#ifdef CRUISER_STUDIO
+        if (c.app.scripted()) return;
+#endif
         if (m_spit) {
             if (m_chart.open) m_chart.draw(c.app, m_menu->hudFont(), camera);
             return;
@@ -3929,7 +3940,13 @@ public:
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
         if (m_riderView && capsized()) chaseView();
         if (m_transfer.active()) camera = m_lastView;
-        if (m_harbour && !flying()) updateFlight(0);
+        if (m_harbour && !flying()) {
+#ifdef CRUISER_STUDIO
+            updateFlight(m_director.advancePlane(m_plane, float(frameDt)));
+#else
+            updateFlight(0);
+#endif
+        }
         if (m_strategy) {
             const float dt = float(std::min(frameDt, .1));
             // Feed the active chase controller its own previous pose, never a blended orbit.
@@ -3962,6 +3979,9 @@ public:
             camera.target =
                 glm::vec3(m_boat.position.x, m_desc.level + m_boat.height + helmHeight(), m_boat.position.y);
         if (m_transfer.active()) m_transfer.advance(camera, float(std::min(frameDt, .1)));
+#ifdef CRUISER_STUDIO
+        m_director.frame(*this, c.app.frame());
+#endif
         // A vessel switch briefly sets the orbit to the default berth. Only
         // the eye sent to the renderer should trigger an expensive model reload.
         updateQuayDetail(c);
@@ -4040,7 +4060,7 @@ public:
             m_audio.stop(mix);
             return;
         }
-        const bool hearPlane = m_strategy || flying() || onPatrol();
+        const bool hearPlane = m_strategy || flying() || onPatrol() || filmingPlane();
         const bool atHelm = !m_car && !flying() && m_sail;
         const auto eye = camera.eye();
         const bool aboardPlane = flying() || atFinder();
@@ -4208,6 +4228,9 @@ public:
     }
 
     void setHelmInput(float thrust, float turn, float dt) {
+#ifdef CRUISER_STUDIO
+        m_director.helm(sectionTime, thrust, turn);
+#endif
         if (capsized()) return;
         m_throttle = glm::mix(m_throttle, std::max(m_craft ? -1.f : -.4f, thrust), 1.f - std::exp(-5.f * dt));
         m_rudder = glm::mix(m_rudder, turn, 1.f - std::exp(-(m_cruiser ? 10.f : 7.f) * dt));
@@ -5286,6 +5309,9 @@ public:
     }
 
     bool set(Context& c, std::string_view name, std::string_view value) override {
+#ifdef CRUISER_STUDIO
+        if (auto result = m_director.command(*this, name, value)) return *result;
+#endif
         (void)c;
         const std::optional<float> number = parseFloat(value);
         const std::optional<bool> flag = parseBool(value);
@@ -8244,6 +8270,14 @@ private:
                                                .castsShadows = false});
     }
 
+    bool filmingPlane() const {
+#ifdef CRUISER_STUDIO
+        return m_director.duo();
+#else
+        return false;
+#endif
+    }
+
     int flightDetail(glm::vec3 centre) const {
         if (m_cockpit && flying()) return 0;
         // Half of the view height in metres at the airframe. Use a dead band
@@ -8260,7 +8294,11 @@ private:
 
     void updateFlight(float dt) {
         auto& f = m_plane;
+#ifdef CRUISER_STUDIO
+        const int desired = 0;
+#else
         const int desired = flightDetail(glm::vec3(f.pose(m_desc.level)[3]));
+#endif
         const int previous = m_planeLod;
         if (!m_planeReady || desired != previous) {
             const auto& next = m_scans->model(m_aircraft[desired]);
@@ -8282,7 +8320,7 @@ private:
         // A brief skim may start and finish between rendered frames. Submit the
         // deepest contact per source this frame and let the wake map decay on its own.
         auto hits = f.contacts;
-        if (m_harbour && !flying() && !onPatrol()) {
+        if (m_harbour && !flying() && !onPatrol() && !filmingPlane()) {
             f.altitude = surface;
             f.pitch = std::atan((bow - stern) / 2.7f);
             f.bank = std::atan((left - right) / 2.16f);
@@ -10092,7 +10130,12 @@ private:
                 const auto apparent = wind - glm::vec3(v.GetX(), v.GetY(), v.GetZ());
                 m_craft.trimCloth(sectionTime, glm::transpose(glm::mat3(pose)) * apparent);
             }
-            m_craft.place(*m_scans, pose, glm::distance(camera.eye(), glm::vec3(pose[3])), jumped ? 0.f : float(passed),
+#ifdef CRUISER_STUDIO
+            const float detailDistance = 0.f; // Keep the subject at its authored close level across cuts.
+#else
+            const float detailDistance = glm::distance(camera.eye(), glm::vec3(pose[3]));
+#endif
+            m_craft.place(*m_scans, pose, detailDistance, jumped ? 0.f : float(passed),
                           jumped || cameraCut, {m_displaySurface, m_throttle, m_boatSpeed, capsized(), m_sailSurface,
                                                 m_bulkheadSurface, m_lampsOn});
             m_craftLights.update(*m_scene, m_craft, pose, camera.eye(), m_lampsOn && !capsized());

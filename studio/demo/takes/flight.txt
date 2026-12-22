@@ -1,0 +1,55 @@
+section water
+windows off
+set cruise jet
+set manual_graphics 1
+set quality high
+set scale .25
+set clouds 0
+set sky trades
+set look reef
+set sun_elevation 17
+set sun_azimuth 210
+set wind 2
+set wind_from 316
+set swell .095
+set boat_x -240
+set boat_z -425
+set boat_yaw -90
+until plane_ready == 1 15
+wait .6
+set duo -360,-547,90
+wait .15
+set manual_graphics 1
+set quality high
+set scale 1
+set clouds 1
+set water_rays 1
+set caustics 1
+set reflections 1
+expect reflection_filter == 1
+set aa fxaa
+set shadow_size 4096
+set shadow_filter 2
+set shadow_lod 0
+set cascades 4
+set sun_shadows rt
+set shadow_rays 8
+set denoiser spatial
+set far_blur 1
+set reduce_trees 0
+set rest_palms 0
+set bloom 1
+set aircam 1
+set track 5.25,152,8.5,16.9,1.52,0,.25,28,.76,0,119,4,14.6,1.4,0,.64,26,.76,0
+wait 0.245
+frames taxi 0 126
+set track 5.25,63,39,26,1,0,-.8,28,.7,0,16,24,24,1.2,0,-.15,27,.7,0
+frames step 0 132
+set track 3,65,3,9.5,.51,0,.32,23,.7,0,87,1,10.6,.59,0,.45,23,.7,0
+frames floats 0 78
+set track 5,104,3,18.9,1.48,0,1.04,21,.92,0,78,-4.8,33,1.94,0,2.1,26,.64,0
+frames rotate 0 126
+set track 3.5,-28,12,17,.66,0,.43,30,.97,0,-48,23,24,.4,0,-.75,31,1,0
+frames climb 0 90
+wait .75
+quit

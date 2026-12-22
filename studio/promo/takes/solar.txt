@@ -1,0 +1,256 @@
+section water
+windows off
+set helm 1
+set manual_graphics 1
+set quality high
+set scale .25
+set clouds 0
+set sky trades
+set look reef
+set sun_elevation 12
+set sun_azimuth 88
+set wind 3.8
+set wind_from 277
+set swell 0.28
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+wait .55
+set scale .25
+down W
+wait 8.27
+set scale 1
+set manual_graphics 1
+set quality high
+set scale 1
+set clouds 1
+set water_rays 1
+set caustics 1
+set reflections 1
+expect reflection_filter == 1
+set aa fxaa
+set shadow_size 4096
+set shadow_filter 2
+set shadow_lod 0
+set cascades 4
+set sun_shadows rt
+set shadow_rays 8
+set denoiser spatial
+set far_blur 1
+set reduce_trees 0
+set rest_palms 0
+set bloom 1
+set track 1.2083333333333333,109,2,12.5,1.03,-1.2,0.3,19,0.52,-1,83,2,12.3,1.29,-0.4,0,20,0.5,0
+wait .245
+expect render_w == 3840
+expect render_h == 1728
+expect water_rays == 1
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait .041
+wait 1.26
+set sun_azimuth 7
+set sun_elevation 1.7
+set lamps 1
+set track 8.708333333333334,-32,4.1,21,1.58,0,-0.4,23,0.44,0,34,23,53,0.86,2.4,12.85,26,0.42,0
+wait .245
+frames sunset 0 40
+set sun_elevation 1.700
+frames sunset 40 1
+set sun_elevation 1.696
+frames sunset 41 1
+set sun_elevation 1.686
+frames sunset 42 1
+set sun_elevation 1.669
+frames sunset 43 1
+set sun_elevation 1.645
+frames sunset 44 1
+set sun_elevation 1.615
+frames sunset 45 1
+set sun_elevation 1.579
+frames sunset 46 1
+set sun_elevation 1.537
+frames sunset 47 1
+set sun_elevation 1.488
+frames sunset 48 1
+set sun_elevation 1.435
+frames sunset 49 1
+set sun_elevation 1.375
+frames sunset 50 1
+set sun_elevation 1.310
+frames sunset 51 1
+set sun_elevation 1.240
+frames sunset 52 1
+set sun_elevation 1.165
+frames sunset 53 1
+set sun_elevation 1.085
+frames sunset 54 1
+set sun_elevation 1.001
+frames sunset 55 1
+set sun_elevation 0.911
+frames sunset 56 1
+set sun_elevation 0.818
+frames sunset 57 1
+set sun_elevation 0.720
+frames sunset 58 1
+set sun_elevation 0.618
+frames sunset 59 1
+set sun_elevation 0.512
+frames sunset 60 1
+set sun_elevation 0.403
+frames sunset 61 1
+set sun_elevation 0.290
+frames sunset 62 1
+set sun_elevation 0.174
+frames sunset 63 1
+set sun_elevation 0.055
+frames sunset 64 1
+set sun_elevation -0.068
+frames sunset 65 1
+set sun_elevation -0.193
+frames sunset 66 1
+set sun_elevation -0.321
+frames sunset 67 1
+set sun_elevation -0.452
+frames sunset 68 1
+set sun_elevation -0.585
+frames sunset 69 1
+set sun_elevation -0.720
+frames sunset 70 1
+set sun_elevation -0.857
+frames sunset 71 1
+set sun_elevation -0.996
+frames sunset 72 1
+set sun_elevation -1.136
+frames sunset 73 1
+set sun_elevation -1.279
+frames sunset 74 1
+set sun_elevation -1.422
+frames sunset 75 1
+set sun_elevation -1.567
+frames sunset 76 1
+set sun_elevation -1.712
+frames sunset 77 1
+set sun_elevation -1.859
+frames sunset 78 1
+set sun_elevation -2.006
+frames sunset 79 1
+set sun_elevation -2.154
+frames sunset 80 1
+set sun_elevation -2.302
+frames sunset 81 1
+set sun_elevation -2.450
+frames sunset 82 1
+set sun_elevation -2.598
+frames sunset 83 1
+set sun_elevation -2.746
+frames sunset 84 1
+set sun_elevation -2.894
+frames sunset 85 1
+set sun_elevation -3.041
+frames sunset 86 1
+set sun_elevation -3.188
+frames sunset 87 1
+set sun_elevation -3.333
+frames sunset 88 1
+set sun_elevation -3.478
+frames sunset 89 1
+set sun_elevation -3.621
+frames sunset 90 1
+set sun_elevation -3.764
+frames sunset 91 1
+set sun_elevation -3.904
+frames sunset 92 1
+set sun_elevation -4.043
+frames sunset 93 1
+set sun_elevation -4.180
+frames sunset 94 1
+set sun_elevation -4.315
+frames sunset 95 1
+set sun_elevation -4.448
+frames sunset 96 1
+set sun_elevation -4.579
+frames sunset 97 1
+set sun_elevation -4.707
+frames sunset 98 1
+set sun_elevation -4.832
+frames sunset 99 1
+set sun_elevation -4.955
+frames sunset 100 1
+set sun_elevation -5.074
+frames sunset 101 1
+set sun_elevation -5.190
+frames sunset 102 1
+set sun_elevation -5.303
+frames sunset 103 1
+set sun_elevation -5.412
+frames sunset 104 1
+set sun_elevation -5.518
+frames sunset 105 1
+set sun_elevation -5.620
+frames sunset 106 1
+set sun_elevation -5.718
+frames sunset 107 1
+set sun_elevation -5.811
+frames sunset 108 1
+set sun_elevation -5.901
+frames sunset 109 1
+set sun_elevation -5.985
+frames sunset 110 1
+set sun_elevation -6.065
+frames sunset 111 1
+set sun_elevation -6.140
+frames sunset 112 1
+set sun_elevation -6.210
+frames sunset 113 1
+set sun_elevation -6.275
+frames sunset 114 1
+set sun_elevation -6.335
+frames sunset 115 1
+set sun_elevation -6.388
+frames sunset 116 1
+set sun_elevation -6.437
+frames sunset 117 1
+set sun_elevation -6.479
+frames sunset 118 1
+set sun_elevation -6.515
+frames sunset 119 1
+set sun_elevation -6.545
+frames sunset 120 1
+set sun_elevation -6.569
+frames sunset 121 1
+set sun_elevation -6.586
+frames sunset 122 1
+set sun_elevation -6.596
+frames sunset 123 1
+set sun_elevation -6.600
+frames sunset 124 24
+wait .25
+quit

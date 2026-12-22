@@ -1,0 +1,59 @@
+;FFMETADATA1
+title=Cruiser — Sea Trials
+artist=Cruiser
+comment=In-game footage and telemetry. Original game audio.
+[CHAPTER]
+TIMEBASE=1/24
+START=0
+END=90
+title=Sea Trials
+[CHAPTER]
+TIMEBASE=1/24
+START=90
+END=390
+title=Sport Cruiser · From Displacement to Planing
+[CHAPTER]
+TIMEBASE=1/24
+START=390
+END=630
+title=Sport Cruiser · Starboard Turn
+[CHAPTER]
+TIMEBASE=1/24
+START=630
+END=765
+title=Jet 190 · Standing Start
+[CHAPTER]
+TIMEBASE=1/24
+START=765
+END=1080
+title=Jet 190 · Reversing the Turn
+[CHAPTER]
+TIMEBASE=1/24
+START=1080
+END=1275
+title=Sloop 22 · From Motor to Sail
+[CHAPTER]
+TIMEBASE=1/24
+START=1275
+END=1590
+title=Sloop 22 · Motor-Assisted Tack
+[CHAPTER]
+TIMEBASE=1/24
+START=1590
+END=1770
+title=Sloop 22 · Port Tack
+[CHAPTER]
+TIMEBASE=1/24
+START=1770
+END=2106
+title=Cay 172 · Takeoff Run
+[CHAPTER]
+TIMEBASE=1/24
+START=2106
+END=2322
+title=Cay 172 · Liftoff and Climb
+[CHAPTER]
+TIMEBASE=1/24
+START=2322
+END=2472
+title=Cruiser

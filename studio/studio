@@ -1,0 +1,167 @@
+#!/usr/bin/env python3
+"""Reshoot the Cruiser films using the current game checkout."""
+
+import argparse
+import json
+import os
+import subprocess as sp
+import sys
+import tempfile
+from datetime import datetime
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+import capture as cap
+
+ROOT = cap.PROJECT
+STUDIO = ROOT / "build" / "studio"
+VENV = STUDIO / "venv"
+PYTHON = VENV / "bin" / "python"
+RELEASE = ROOT / "build" / "release"
+FILMS = ("demo", "promo")
+
+
+def setup():
+    if not PYTHON.exists():
+        sp.run([sys.executable, "-m", "venv", VENV], check=True)
+    sp.run(
+        [PYTHON, "-m", "pip", "install", "-r", cap.HERE / "requirements.txt"],
+        check=True,
+    )
+
+
+def import_mix(source):
+    dest = cap.HERE / "promo" / "mix.m4a"
+    if dest.exists():
+        raise FileExistsError(
+            f"Move the current mix aside before importing another one: {dest}"
+        )
+    with tempfile.TemporaryDirectory(dir=dest.parent) as temp:
+        audio = Path(temp) / dest.name
+        sp.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-n",
+                "-i",
+                source,
+                "-map",
+                "0:a:0",
+                "-vn",
+                "-c:a",
+                "copy",
+                "-map_metadata",
+                "-1",
+                "-movflags",
+                "+faststart",
+                audio,
+            ],
+            check=True,
+        )
+        info = json.loads(
+            sp.check_output(
+                ["ffprobe", "-v", "error", "-show_streams", "-of", "json", audio]
+            )
+        )["streams"][0]
+        if (info["codec_name"], info["channels"], int(info["sample_rate"])) != (
+            "aac",
+            2,
+            48000,
+        ) or abs(float(info["duration"]) - 36.25) > 1 / 24:
+            raise ValueError(
+                "Expected the V11 master with 36.25 s of stereo 48 kHz AAC"
+            )
+        audio.rename(dest)
+    print(f"Saved the local soundtrack in {dest}")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    sub = parser.add_subparsers(dest="action", required=True)
+    sub.add_parser(
+        "setup", help="Install the editing dependencies in a local environment"
+    )
+    sub.add_parser(
+        "import-mix", help="Restore the local soundtrack from the V11 promo"
+    ).add_argument("source", type=Path)
+    sub.add_parser("list", help="Show the edit and check the take sheets").add_argument(
+        "film", choices=(*FILMS, "all"), nargs="?", default="all"
+    )
+    for action, help_text in (
+        ("preview", "Shoot a contact sheet"),
+        ("render", "Shoot and edit the 4K and mobile films"),
+    ):
+        cmd = sub.add_parser(action, help=help_text)
+        cmd.add_argument("film", choices=(*FILMS, "all"))
+        cmd.add_argument(
+            "--take", help="Record only this take, including all its shots"
+        )
+        cmd.add_argument(
+            "--keep-frames",
+            action="store_true",
+            help="Keep uncompressed frames after editing",
+        )
+    args = parser.parse_args()
+    if args.action == "setup":
+        return setup()
+    if args.action == "import-mix":
+        return import_mix(args.source)
+    films = FILMS if args.film == "all" else (args.film,)
+    for film in films:
+        cuts = cap.edit(film)
+        if args.action == "list":
+            print(
+                f"{film}   {len(cuts)} shots   {sum(c.frames for c in cuts) / cap.FPS:g} s"
+            )
+            at = 0
+            for cut in cuts:
+                print(
+                    f"  {at / cap.FPS:6.2f} s   {cut.take:12} {cut.shot:12} {cut.frames:4} frames"
+                )
+                at += cut.frames
+        elif args.take and (len(films) > 1 or args.take not in {c.take for c in cuts}):
+            parser.error("Use --take with one film and a take from 'studio list'")
+    if args.action == "list":
+        return
+    if not PYTHON.is_file():
+        setup()
+    if Path(sys.prefix) != VENV:
+        os.execv(PYTHON, [str(PYTHON), "-B", str(cap.HERE / "studio"), *sys.argv[1:]])
+    import edit
+
+    if not (RELEASE / "CMakeCache.txt").exists():
+        sp.run(["cmake", "--preset", "release"], cwd=ROOT, check=True)
+    sp.run(
+        ["cmake", "--build", RELEASE, "--target", "cruiser_studio", "-j", "7"],
+        cwd=ROOT,
+        check=True,
+    )
+    runs = STUDIO / "runs"
+    runs.mkdir(parents=True, exist_ok=True)
+    run = Path(
+        tempfile.mkdtemp(prefix=datetime.now().strftime("%Y%m%d-%H%M%S-"), dir=runs)
+    )
+    dest = ROOT / "dist" / "studio" / run.name
+    dest.mkdir(parents=True)
+    print(f"Working files in {run}", flush=True)
+    for film in films:
+        work = run / film
+        work.mkdir()
+        edit.run(
+            RELEASE / "cruiser_studio",
+            film,
+            args.take,
+            args.action == "preview",
+            work,
+            dest,
+            args.keep_frames,
+        )
+        print(f"Finished {film} in {dest}", flush=True)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (OSError, ValueError, RuntimeError, sp.CalledProcessError) as error:
+        sys.exit(f"studio: {error}")

@@ -303,6 +303,10 @@ quench_add_shaders(cruiser NAME demo_bulkhead SOURCE shaders/bulkhead.hlsl
 quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
 
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND NOT CMAKE_CROSSCOMPILING)
+    include(studio/Studio.cmake)
+endif()
+
 if(NOT CMAKE_CROSSCOMPILING)
     enable_testing()
     add_test(NAME model_integrity COMMAND cruiser_pack_models
