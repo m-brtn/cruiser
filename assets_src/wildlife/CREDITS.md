@@ -1,16 +1,24 @@
 # Saltwind wildlife
 
 `lesser-black-backed-gull` is original Saltwind artwork from the Wildlife collection.
-All four GLBs are unmodified catalog downloads, with the original vane texture,
-linear vertex colours, skeleton and 22 animation clips. No external files are required.
+All four GLBs are unmodified catalog downloads, with Saltwind's vane colour map,
+linear vertex colours, skeleton and 27 animation clips. LODs 0 and 1 include
+the matching feather normal map and tangent frames. No external files are required.
 The species reference is the [Cornell Lab identification guide](https://www.allaboutbirds.org/guide/Lesser_Black-backed_Gull/id/).
 No reference photograph is included.
 
 See `Library/birds.md` in Saltmarsh for the motion states and rig conventions.
 Each GLB uses metres, Y up, Z forward and a base-centre pivot. The actor owns travel.
 The Heading joint supplies turn rotation. Read the animation extras for source and
-destination states, loop flags and yaw angles. Changing level preserves joint names
+destination states, loop flags and yaw angles. Call, Chatter and Long call include
+`callSeconds` for synchronizing sounds supplied by the host. Each clip keys all
+animated properties on this rig. Changing level preserves joint names
 and normalized animation time.
+
+For Running takeoff, use the clip's `extras.runUp` parameters. Move forward
+by `metres * (elapsed / seconds) ** exponent` from the starting point until
+`seconds` elapse, then start climbing with the current forward speed.
+The motion is in place. The travel curve keeps the supporting foot planted.
 
 To refresh from a sibling checkout, run the following in an empty staging directory.
 Replace all four files together after reviewing the new export.
