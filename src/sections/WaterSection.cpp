@@ -2202,17 +2202,22 @@ public:
                     growPlant(plant, eye, detail, dt, response);
                     continue;
                 }
-                const bool wanted = detail > 0 && !covered(plant, eye) &&
-                                    glm::distance(eye, plant.at) < std::min(210.f * plant.sway.x, plant.range) * zoom;
-                const float step = near ? dt / .35f : 4.f * dt / .35f;
-                plant.shown = all ? float(wanted) : glm::clamp(plant.shown + (wanted ? step : -step), 0.f, 1.f);
+                // covered() uses the previous share to keep crowns stable along the skyline.
+                // A temporary visibility probe must not reset that history.
+                const bool hidden = m_treePass == TreePass::Hidden;
+                if (!hidden) {
+                    const bool wanted = detail > 0 && !covered(plant, eye) &&
+                                        glm::distance(eye, plant.at) < std::min(210.f * plant.sway.x, plant.range) * zoom;
+                    const float step = near ? dt / .35f : 4.f * dt / .35f;
+                    plant.shown = all ? float(wanted) : glm::clamp(plant.shown + (wanted ? step : -step), 0.f, 1.f);
+                }
                 plant.level = 0;
                 auto sway = plant.sway;
                 sway.y = sway.z = 0;
                 releaseForeground(plant);
                 plant.sharp = 0;
                 showPlant(plant, plant.full, 0.f, plant.fine, true, sway);
-                showPlant(plant, plant.reduced, plant.shown, plant.coarse, false, sway);
+                showPlant(plant, plant.reduced, hidden ? 0.f : plant.shown, plant.coarse, false, sway);
                 plant.sway = sway;
             }
             wood.near = near;
@@ -11736,7 +11741,7 @@ private:
             for (const auto& plant : m_homeKeys.props)
                 for (auto parts : {plant.full, plant.reduced, plant.foreground})
                     for (auto id : {parts.stem, parts.leaves})
-                        if (id) m_scene->setCastsShadows(id, m_treePass != TreePass::NoCaster);
+                        if (id) m_scene->setCastsShadows(id, m_treePass != TreePass::NoCaster && !plant.inner);
         resetGroveStats();
         m_canopyMotion.cayShift = 0;
         cayWind(m_homeKeys, m_treePass == TreePass::Hidden ? 0.f : 1.f, m_freeze ? 0.f : dt);

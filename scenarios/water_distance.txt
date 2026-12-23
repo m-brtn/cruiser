@@ -3,6 +3,9 @@ section water
 windows off
 set cruise town
 set helm 1
+# Face the wooded shore. The default helm looks out to sea.
+set follow 0
+camera 180 12 16
 wait 0.25
 expect helm == 1
 expect far_blur == 1
