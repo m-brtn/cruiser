@@ -73,7 +73,7 @@ list the design references and fit checks. The two near levels use
 ## Skipper
 
 The two-seat craft measures 2.79 × 1.18 × 1.045 m overall. Saltwind's
-`Library/spark.py` joins 21 transverse sections into one hull mesh. The
+`Library/spark.py` joins 19 transverse sections into one hull mesh. The
 editable **Skipper • hull cage** in `Skipper.blend` uses Catmull–Clark
 subdivision with weighted creases along the keel, chines and footwells.
 The [side](https://library.rvusa.com/owners-manual/ps/2020-Sea-Doo-Spark-om.pdf#page=62)
@@ -91,13 +91,6 @@ the column end of the steering cable.
 The 17° column tilt and 62 mm arm radius are estimates for Skipper.
 The short right throttle trigger and longer left brake and reverse lever
 each pivot independently on the turning handlebar assembly.
-
-Saltwind's `Library/spark_surface.py` supplies the original Skipper tread,
-polymer and grip maps. The member GLBs embed the colour and normal pairs
-from `Detail/Surfaces` at all four levels. The footwells and boarding step
-share the tread. The knee pads and handlebar grips share the rubber dots.
-The saddle retains the shared marine vinyl. See Saltwind's
-`Detail/Surfaces/Jetcraft.md` for the map scales and usage terms.
 
 ## Lettering and instruments
 
