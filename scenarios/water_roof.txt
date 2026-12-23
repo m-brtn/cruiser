@@ -24,9 +24,10 @@ expect roof_hatch > .08
 expect roof_hatch < .3
 expect roof_motor > .95
 tap G
-wait .72
+# Nearly at rest where it turns round.
+wait .38
 expect roof_motor < .3
-wait 2.4
+wait 2.75
 expect roof_hatch == 0
 expect roof_raised == 0
 expect roof_motor == 0

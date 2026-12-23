@@ -20,12 +20,12 @@ namespace demo {
 
 struct RoofPanel {
     using V = glm::vec3;
-    enum class Touch { None, Seal, Stop };
+    enum class Touch { None, Free, Seal, Stop }; // lets go of its seal, settles on it, meets the stop
 
     static constexpr float run = 1.77f;   // m along the rails, from over the opening to the stop
-    static constexpr float pace = .36f;   // m/s
-    static constexpr float pull = .5f;    // m/s2, to gather way and to lose it
-    static constexpr float creep = .05f;  // m/s left at either end of the run
+    static constexpr float pace = .35f;   // m/s
+    static constexpr float pull = .9f;    // m/s2, to gather way and to lose it
+    static constexpr float creep = .16f;  // m/s left at either end of the run
     static constexpr float rise = .008f;  // m off the seal, to slide free of it
     static constexpr float lift = .45f;   // s to rise and to settle
     static constexpr float passes = .15f; // of the light, by its privacy glass (also in shaders/CabinLight.hlsli)
@@ -88,9 +88,11 @@ private:
             // On the lifting arms.
             speed = 0;
             if (!open && raised == 0) return Touch::None;
+            const bool resting = raised == 0;
             raised = glm::clamp(raised + (open ? h : -h) / lift, 0.f, 1.f);
-            motor = .5f;
-            return !open && raised == 0 ? Touch::Seal : Touch::None;
+            // The arms take up their slack without a sound of the motor, then it turns under load.
+            motor = open && raised < .7f ? 0.f : .3f;
+            return resting ? Touch::Free : !open && raised == 0 ? Touch::Seal : Touch::None;
         }
         // On the rails.
         const float left = run * (open ? 1 - slid : slid);
@@ -120,42 +122,46 @@ struct SoundBand {
     }
 };
 
-// A small geared motor behind the headliner: the buzz of its commutator, no two bars alike, the hum of the worm gear
-// and the rustle of four pads on their rails, all through the lining. Pitch and level follow the shaft.
+// A small geared motor behind the headliner, after a recording of a car's sliding roof: a clear whine near 610 Hz that
+// sinks and grows as the panel goes its way, never quite steady, over the broad rustle of the runners in their slots.
 class RoofMotor final : public quench::audio::Generator {
 public:
-    static constexpr float rate = 48000, revolutions = 36; // a second at the full pace
-    static constexpr int bars = 12, teeth = 5;
+    static constexpr float rate = 48000, whine = 612; // Hz, off the seal and at the full pace
 
-    RoofMotor() : Generator({1, std::uint32_t(rate)}) {
-        for (auto& bar : m_bars) bar = 1 + .34f * noise();
+    RoofMotor() : Generator({1, std::uint32_t(rate)}) {}
+
+    // `share` of the full pace, `way` of its run behind it.
+    void turn(float share, float way) {
+        m_goal.store(glm::clamp(share, 0.f, 1.2f), std::memory_order_relaxed);
+        m_strain.store(glm::clamp(way, 0.f, 1.f), std::memory_order_relaxed);
     }
 
-    void turn(float share) { m_goal.store(glm::clamp(share, 0.f, 1.2f), std::memory_order_relaxed); }
-
     std::uint32_t generate(float* out, std::uint32_t frames) override {
-        const float goal = m_goal.load(std::memory_order_relaxed);
+        const float share = m_goal.load(std::memory_order_relaxed), way = m_strain.load(std::memory_order_relaxed);
+        // It holds its speed from the start, sags as the panel nears the stop and dies away within a tenth of a second.
+        const float slack = (1 - share) * (1 - share) * way;
+        const float spin = share > 0 ? 1 - .3f * slack : 0, power = share > 0 ? .55f + .45f * share : 0;
+        const float strain = way * way * (3 - 2 * way);
         for (std::uint32_t i = 0; i < frames; ++i) {
-            // The rotor runs on for a moment once the current is off.
-            m_shaft += (goal - m_shaft) * (goal > m_shaft ? .00042f : .00026f);
-            const float n = noise();
-            m_wander += (n - m_wander) * .0006f;
-            m_drag += (n - m_drag) * .00009f;
-            m_grain += (n - m_grain) * .0032f;
-            m_turn += revolutions * m_shaft * (1 + 1.1f * m_wander + 2.6f * m_drag) / rate;
+            m_shaft += (spin - m_shaft) * (spin > m_shaft ? .0011f : .00052f);
+            m_level += (power - m_level) * (power > m_level ? .00022f : .00060f);
+            m_load += (strain - m_load) * .0001f;
+            const float n = noise(), slow = noise();
+            m_quiver += (n - m_quiver) * .0016f;
+            m_swell += (slow - m_swell) * .0010f;
+            m_flutter += (noise() - m_flutter) * .0018f;
+            m_turn += whine * m_shaft * (1 - .105f * m_load) * (1 + .37f * m_quiver) / rate;
             m_turn -= std::floor(m_turn);
 
-            const float bar = m_turn * bars, u = bar - std::floor(bar), hump = 4 * u * (1 - u);
-            const float buzz = (hump * hump * hump - .457f) * m_bars[std::min(int(bar), bars - 1)];
-            const float hum = wave(m_turn * teeth) + .3f * wave(m_turn * teeth * 2 + .2f);
-            const float torque = 1 + .11f * wave(m_turn) + 5 * m_wander;
-            const float drive = (.58f * buzz + .33f * hum) * torque;
-            const float body = m_low(drive) + .80f * m_mid(drive) + .52f * m_high(drive) + .24f * m_top(drive);
-            const float rails = m_rustle(n) * (.75f + 9 * m_grain) * m_shaft;
-
-            const float level = m_shaft * (1.4f - .4f * m_shaft);
-            m_soft += ((body + .42f * rails) * level - m_soft) * .27f;
-            out[i] = .42f * m_soft;
+            const float tone = wave(m_turn) + .18f * (1 + 22 * m_flutter) * wave(2 * m_turn + .13f) +
+                               .070f * wave(3 * m_turn + .40f) + .040f * wave(4 * m_turn + .71f) +
+                               .028f * wave(5 * m_turn + .22f) + .018f * wave(6 * m_turn + .57f);
+            // Noise of equal strength in every octave from one to ten kilohertz, and the panel's own low rumble.
+            const float rails = .50f * m_near(n) + .34f * m_mid(n) + .16f * m_far(n);
+            const float rumble = m_body(slow);
+            out[i] =
+                m_level * (.76f + .50f * m_load) *
+                (.30f * tone * (1 + 11 * m_swell) + m_shaft * (.32f * rails * (1 + 9 * m_flutter) + 2.3f * rumble));
         }
         return frames;
     }
@@ -173,12 +179,10 @@ private:
         return float(m_seed >> 8) * (1.f / 8388608.f) - 1;
     }
 
-    std::atomic<float> m_goal{0};
+    std::atomic<float> m_goal{0}, m_strain{0};
     std::uint32_t m_seed = 5471;
-    std::array<float, bars> m_bars{};
-    float m_shaft = 0, m_turn = 0, m_wander = 0, m_drag = 0, m_grain = 0, m_soft = 0;
-    SoundBand m_low{178, 1.6f, rate}, m_mid{330, 1.5f, rate}, m_high{570, 1.5f, rate}, m_top{1150, 1.3f, rate},
-        m_rustle{1450, .5f, rate};
+    float m_shaft = 0, m_level = 0, m_load = 0, m_turn = 0, m_quiver = 0, m_swell = 0, m_flutter = 0;
+    SoundBand m_near{1700, .7f, rate}, m_mid{4200, .7f, rate}, m_far{8500, .7f, rate}, m_body{222, .9f, rate};
 };
 
 struct RoofSound {
@@ -215,53 +219,79 @@ struct RoofSound {
         }
     }
 
+    // What the recording holds, rebuilt from its modes. A knock starts bright and ends low: the metal rings out within
+    // ten milliseconds, the panel after it.
+
+    // The panel comes off its seal: a relay, the arms taking the weight, and the clack as the rubber lets go.
+    static Clip freed() {
+        Clip clip{{1, std::uint32_t(rate)}, {}};
+        brush(clip, 0, .0008f, .0040f, 5200, .16f, 41);
+        strike(clip, 0, .0006f, {{690, .008f, .11f}, {890, .009f, .14f}, {1178, .006f, .08f}});
+        brush(clip, .110f, .012f, .022f, 420, .20f, 43);
+        strike(clip, .110f, .010f, {{72, .030f, .20f}, {208, .034f, .30f}, {338, .020f, .16f}, {615, .012f, .09f}});
+        clack(clip, .290f, .92f);
+        return clip;
+    }
+    static void clack(Clip& clip, float at, float level) {
+        brush(clip, at, .0014f, .0062f, 6000, .40f * level, 57);
+        brush(clip, at, .0014f, .0140f, 2100, .32f * level, 61);
+        strike(clip, at, .0012f,
+               {{342, .012f, .50f * level},
+                {602, .009f, .19f * level},
+                {720, .008f, .27f * level},
+                {875, .007f, .15f * level},
+                {1080, .006f, .15f * level},
+                {1338, .006f, .14f * level}});
+        strike(clip, at + .014f, .006f, {{220, .021f, .34f * level}});
+        strike(clip, at + .028f, .010f, {{128, .023f, .22f * level}, {62, .030f, .10f * level}});
+    }
     // The panel settles: the rubber gives, the frame lands with a low, short clap, and the latch draws it down.
     static Clip sealed() {
         Clip clip{{1, std::uint32_t(rate)}, {}};
-        brush(clip, 0, .035f, .030f, 520, .42f, 71);
+        brush(clip, 0, .035f, .030f, 520, .36f, 71);
         strike(clip, .018f, .0028f,
-               {{77, .080f, .24f},
-                {119, .066f, .40f},
-                {187, .046f, .48f},
-                {293, .030f, .42f},
-                {452, .019f, .26f},
-                {688, .011f, .12f}});
-        strike(clip, .172f, .0008f, {{236, .016f, .12f}, {1130, .0075f, .095f}, {1990, .0050f, .052f}});
-        strike(clip, .197f, .0007f, {{205, .020f, .14f}, {940, .0085f, .100f}, {1720, .0055f, .056f}});
+               {{66, .078f, .16f}, {128, .060f, .30f}, {220, .042f, .44f}, {342, .026f, .38f}, {602, .013f, .17f}});
+        clack(clip, .176f, .24f);
         return clip;
     }
-    // The stop: rubber on metal at a creep, and a touch as the panel comes to rest against it.
+    // The stop: a click while the motor dies away, and the panel comes to rest against the rubber.
     static Clip stopped() {
         Clip clip{{1, std::uint32_t(rate)}, {}};
-        brush(clip, 0, .006f, .012f, 760, .20f, 113);
-        strike(clip, 0, .0020f, {{138, .040f, .40f}, {226, .031f, .40f}, {391, .018f, .25f}, {718, .009f, .10f}});
-        strike(clip, .068f, .0026f, {{134, .032f, .10f}, {221, .024f, .09f}, {384, .013f, .04f}});
+        brush(clip, 0, .0010f, .0036f, 4600, .52f, 113);
+        brush(clip, 0, .0012f, .0070f, 1600, .42f, 127);
+        strike(clip, 0, .0012f, {{450, .011f, .28f}, {672, .009f, .24f}, {788, .007f, .10f}, {1078, .006f, .08f}});
+        strike(clip, .010f, .0040f, {{315, .017f, .52f}});
+        strike(clip, .026f, .0080f, {{138, .021f, .26f}, {55, .040f, .12f}});
+        brush(clip, .135f, .0012f, .0032f, 2400, .035f, 131);
+        strike(clip, .135f, .0045f,
+               {{85, .018f, .18f}, {142, .020f, .13f}, {328, .020f, .16f}, {470, .012f, .04f}, {722, .010f, .035f}});
         return clip;
     }
 
     std::shared_ptr<RoofMotor> motor;
     quench::audio::SoundHandle hum{}, hit{};
-    std::shared_ptr<const Clip> seal, stop;
+    std::shared_ptr<const Clip> free, seal, stop;
     float idle = 0; // s since the motor was switched off
 
     // Behind the headliner aft of the opening, and the middle of the panel.
     static constexpr glm::vec3 gearbox{0, 2.56f, 1.06f}, middle{0, 2.62f, .06f};
-    static constexpr float humLevel = .34f, hitLevel = .6f;
+    static constexpr float humLevel = .12f, hitLevel = .9f;
 
     // `throttle` 0..1: with the engines working the motor would drown in them.
     void update(Mix& mix, const RoofPanel& roof, RoofPanel::Touch touch, const glm::mat4& boat, float throttle,
                 float dt) {
         const auto at = [&](glm::vec3 p) {
             return quench::audio::Emitter{.position = glm::vec3(boat * glm::vec4(p, 1)),
-                                          .minDistance = 3.2f,
+                                          .minDistance = 6, // still plain from the chase camera
                                           .maxDistance = 70,
-                                          .rolloff = .7f,
+                                          .rolloff = .5f,
                                           .doppler = 0};
         };
         const auto play = [&](std::shared_ptr<const Clip>& clip, Clip (*make)(), glm::vec3 p) {
             if (!clip) clip = std::make_shared<const Clip>(make());
             hit = mix.play(clip, {.bus = mix.bus("effects"), .volume = hitLevel, .spatial = true, .emitter = at(p)});
         };
+        if (touch == RoofPanel::Touch::Free) play(free, freed, middle);
         if (touch == RoofPanel::Touch::Seal) play(seal, sealed, middle);
         if (touch == RoofPanel::Touch::Stop) play(stop, stopped, gearbox);
         if (hit.valid() && mix.alive(hit)) mix.setPosition(hit, at(middle).position);
@@ -277,7 +307,7 @@ struct RoofSound {
             hum = mix.playGenerator(
                 motor, {.bus = mix.bus("effects"), .volume = humLevel, .spatial = true, .emitter = at(gearbox)});
         }
-        motor->turn(roof.motor);
+        motor->turn(roof.motor, roof.open ? roof.slid : 1 - roof.slid);
         mix.setEmitter(hum, at(gearbox));
         mix.setVolume(hum, humLevel * (1 + .9f * throttle));
     }

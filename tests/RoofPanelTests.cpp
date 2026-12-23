@@ -22,7 +22,7 @@ void check(bool ok, std::string_view what, double value = 0) {
 
 struct Trip {
     float seconds = 0, top = 0, jolt = 0;
-    int seals = 0, stops = 0;
+    int frees = 0, seals = 0, stops = 0;
 };
 
 // Runs the panel until it rests, at one frame rate.
@@ -33,6 +33,7 @@ Trip travel(RoofPanel& roof, bool open, float rate, float limit = 12) {
     while (roof.moving() && trip.seconds < limit) {
         const auto touch = roof.advance(1 / rate);
         trip.seconds += 1 / rate;
+        trip.frees += touch == Touch::Free;
         trip.seals += touch == Touch::Seal;
         trip.stops += touch == Touch::Stop;
         trip.top = std::max(trip.top, std::abs(roof.speed));
@@ -51,13 +52,14 @@ void motion() {
         check(roof.slid == 1 && roof.raised == 1 && roof.speed == 0, "it opens to the stop", roof.slid);
         check(out.seconds > 5.5f && out.seconds < 7, "seconds to open", out.seconds);
         check(out.stops == 1 && out.seals == 0, "one knock at the stop", out.stops);
+        check(out.frees == 1, "it lets go of its seal once", out.frees);
         check(out.top <= RoofPanel::pace + 1e-4f, "its pace", out.top);
         check(out.jolt < RoofPanel::pull * 1.3f + RoofPanel::creep * rate, "it gathers way smoothly", out.jolt);
         check(roof.advance(.5f) == Touch::None && roof.motor == 0, "it rests at the stop", roof.motor);
         const auto back = travel(roof, false, rate);
         check(roof.slid == 0 && roof.raised == 0, "it shuts", roof.slid);
         check(std::abs(back.seconds - out.seconds) < .3f, "seconds to shut", back.seconds);
-        check(back.seals == 1 && back.stops == 0, "one clap on the seal", back.seals);
+        check(back.seals == 1 && back.stops == 0 && back.frees == 0, "one clap on the seal", back.seals);
         check(roof.pose() == glm::mat4(1), "it returns to the pose it left");
     }
     // A change of mind on the way: the panel slows down, turns and comes back without a leap.
@@ -146,10 +148,17 @@ void sound(const char* folder) {
     check(clap > 3 * hum, "the clap stands out of the hum", clap / hum);
     check(take.tone(sealed, sealed + .17, 40, 4000).frequency < 260, "a low clap",
           take.tone(sealed, sealed + .17, 40, 4000).frequency);
+    // The recording it follows sinks from about 612 to 548 Hz on the way.
+    const auto early = take.tone(opened + .9, opened + 1.5, 300, 4000).frequency;
+    const auto late = take.tone(stopped - .9, stopped - .3, 300, 4000).frequency;
+    check(early > 595 && early < 625, "its pitch off the seal", early);
+    check(late > 540 && late < 565, "its pitch near the stop", late);
+    const float clack = take.peak(opened + .25, opened + .34);
+    check(clack > 4 * hum && clack < .5f, "it comes off the seal with a clack", clack);
     float step = 0;
-    for (std::size_t i = 2; i < take.samples.size(); ++i)
+    for (std::size_t i = std::size_t((opened + .5) * 48000) * 2; i < std::size_t((stopped - .02) * 48000) * 2; ++i)
         step = std::max(step, std::abs(take.samples[i] - take.samples[i - 2]));
-    check(step < .06f, "no crackle", step);
+    check(step < 4 * hum, "no crackle on the way", step / hum);
     if (!folder) return;
     const auto wav = quench::audio::encodeWav(take.samples, 2, 48000);
     std::ofstream(std::filesystem::path(folder) / "roof.wav", std::ios::binary)
