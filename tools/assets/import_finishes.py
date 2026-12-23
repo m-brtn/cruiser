@@ -56,7 +56,7 @@ def publish():
             assignment = {k: v for k, v in assignment.items() if k.startswith('Helm / ') or k == 'Locker / Teak'}
         assigned = set()
         for part in record['members']:
-            if (helm and part == key) or part in ('angler', 'angler-outboards'):
+            if (helm and part == key) or part in ('angler', 'angler-outboards', 'angler-wing-props'):
                 continue
             for lod in range(4):
                 glb = Path('vessels') / f'{part}-lod{lod}.glb'

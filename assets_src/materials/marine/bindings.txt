@@ -93,7 +93,6 @@ vessels/sloop-22-rudder-lod3.qmodel "Sloop / Varnished teak" materials/marine/ma
 vessels/spark-bars-lod0.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
 vessels/spark-bars-lod1.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
 vessels/spark-bars-lod2.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
-vessels/spark-bars-lod3.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
 vessels/spark-hull-lod0.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
 vessels/spark-hull-lod0.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
 vessels/spark-hull-lod1.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
