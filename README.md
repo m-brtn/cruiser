@@ -535,14 +535,19 @@ it lets 15% of the light into the cabin. Check it with `water_roof` and `roof_pa
   nearby buoys and traffic on a 150 m scale. Four auxiliary panels show wind,
   speed and depth, attitude and rudder position. This is a simulation using
   the scene contacts. It does not model radio propagation.
-- Both charts stay north-up and cover 300 metres either side of centre.
+- Angler has a port chartplotter and a second display for speed, depth and
+  heading. Its lower panel shows radar. Three digital tachometers follow the
+  port, centre and starboard drives individually. The two throttle levers
+  move together and control all three outboards.
+  Selecting Angler powers the displays, including in the exterior view.
+  Press **V** once to look through the windscreen and again for a close
+  view of the instruments. The wiper and upper vent stay in their parked positions.
+- All three charts stay north-up and cover 300 metres either side of centre.
   They sample the same seabed used for grounding. The depth reading includes
   wave elevation. The display print and seat sheet are shared across levels.
 - Bowrider has physical gauges. On Pilot press **V** again to move from
-  the flybridge into the wheelhouse. On Angler the second press moves closer
-  to the instruments. The instruments on Pilot and Angler follow speed,
-  heading and soundings. The VHF face, switch legends and the fixed fuel
-  gauge are cosmetic.
+  the flybridge into the wheelhouse. Pilot shows speed, heading and soundings.
+  The VHF face, switch legends and the fixed fuel gauge are cosmetic.
 
 On Sloop 22 and Tiki 26, **V** switches
 between the two sides of the cockpit.

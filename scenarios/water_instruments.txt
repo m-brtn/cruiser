@@ -1,4 +1,4 @@
-# The same dial print and live readout serve the centre console and both pilot stations.
+# Angler uses live chart, radar and engine pages. Pilot retains its two analogue stations.
 section water
 windows off
 set helm 1
@@ -16,7 +16,11 @@ until fleet_transfer == 0 5
 tap V
 wait .24
 expect rider_view == 1
-expect console_live == 1
+until console_live == 1 5
+expect angler_charts > 0
+expect angler_rpm_port >= 760
+expect angler_rpm_centre >= 760
+expect angler_rpm_starboard >= 760
 expect console_depth > 0
 expect console_hdg >= 0
 expect console_hdg < 360
@@ -27,6 +31,9 @@ expect rider_view == 2
 capture angler-glass.png
 down W
 until console_knots > 10 5
+expect angler_rpm_port > 1500
+expect angler_rpm_centre > 1500
+expect angler_rpm_starboard > 1500
 capture angler-moving.png
 down D
 wait .5

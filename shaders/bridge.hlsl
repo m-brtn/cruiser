@@ -1,4 +1,4 @@
-// Sport Cruiser and Motor Yacht. One sheet holds the instrument artwork,
+// Angler, Sport Cruiser and Motor Yacht share the instrument artwork,
 // digit masks, switches and the leather steering wheel. Only the upper
 // glass cells are powered. Printed hardware stays visible with power off.
 #define QUENCH_SURFACE_NO_RAIN
@@ -206,6 +206,11 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
         float v = upper ? (left ? nav.x : nav.y) : (left ? min(99.9,nav.z) : nav.w);
         float2 at = float2(left ? 230 : 718,upper ? 211 : 399);
         digits = reading(p-at,dx,dy,78,v,3,upper!=left,!upper && !left);
+    } else if (index==8 && aux.w<0) {
+        // The three Angler windows sample the centre of one RPM face.
+        // Saltwind stores port, centre and starboard in the red channel.
+        float rpm = i.color.r<.85 ? aux.x : i.color.r<.95 ? aux.y : aux.z;
+        digits = reading(p-float2(267,297),dx,dy,40,rpm,4,false,false);
     } else if (index==1 || index==8) {
         float2 q = p-float2(left ? 267 : 757,303);
         float rpm = left ? aux.z : aux.w;

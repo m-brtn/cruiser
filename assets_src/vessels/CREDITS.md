@@ -56,6 +56,18 @@ efficiency gives about 114 metric horsepower at the shaft. The marking
 rounds this to the nearest five and does not change propulsion.
 The [wrap](../materials/CREDITS.md) and source vessels share the Saltwind terms.
 
+Saltwind revision `58b1839a4fe666e94edac62520677d7570a44863` supplies the
+Angler centre console and hardtop. The export follows revision
+`f881fd83276289e6bf1ffb13025258f4caa00c3b`, including the shared radar
+and switch panel and the raised lettering on both sides of the hull.
+Each level keeps the glass in `angler`,
+the mouldings and hardware in `angler-deck`, and the display faces, bezels
+and overhead electronics in `angler-station`. The screens share the
+marine bridge sheet. Live chart and instrument data are rendered in Cruiser.
+The [Canyon 306](https://www.gradywhite.com/models/canyon-306/) and
+[280 Outrage](https://www.bostonwhaler.com/us/en/boats/outrage/280-outrage)
+informed the console and hardtop layout. All artwork is original.
+
 Thunder uses the Saltwind `thunder` pack, including its painted port and
 starboard atlas, twin steerable nozzles and hinged reversing buckets.
 Its hull stations and deck layout are reconstructed from photographs.

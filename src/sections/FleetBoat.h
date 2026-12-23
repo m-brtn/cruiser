@@ -141,6 +141,8 @@ struct FleetBoat {
     bool rigged() const { return type == Sloop || type == Tiki; }
     explicit operator bool() const { return type != None; }
 
+    // Dashboard and engine audio share the same idle and full-load limits.
+    static constexpr float harbourIdle = 760.f, anglerRated = 5900.f;
     static constexpr std::array outboards{-.625f, 0.f, .625f};
     // The XL units are centred on the leg. The XXL uses the common Angler origin.
     // State is 100 mm above the model datum. The drive outlets and foils use

@@ -57,7 +57,7 @@ relative light transmission through the plies in alpha. The mesh remains opaque
 and double-sided. The same Saltwind terms apply to all eight maps.
 
 The 4096 × 1024 sRGB `marine_console.png` is the [Saltwind dual helm](https://github.com/m-brtn/saltmarsh/blob/main/Library/helm_faces.py).
-It contains Pilot and Angler displays, the radio faceplate, lockstitch and blind stamp
+It contains Pilot and earlier Angler displays, the radio faceplate, lockstitch and blind stamp
 for the wheelhouse covers, shared Jet 190 dial scales, numeral masks and the original
 registration art at native resolution. It ships
 under the same terms as the boat packs, without font files. See the [UV layout](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/profile.json).
@@ -75,7 +75,7 @@ covers the Jet 190 seat panels, visor and ribbed console caps. It pairs
 (2048 × 1024 linear RGB). The portable version uses the same cuts. The
 patterns and height fields are original Saltwind work under the same terms.
 
-Sport Cruiser and Motor Yacht 40 share [Saltwind's bridge sheet](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Library/bridge_faces.py)
+Angler, Sport Cruiser and Motor Yacht 40 share [Saltwind's bridge sheet](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Library/bridge_faces.py)
 in `marine_bridge.png` (4096 × 4096, sRGB). The upper half carries
 ten instrument faces and two masks. The lower half carries the [control
 surfaces](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Surfaces/Marine/console_art.py).
@@ -112,9 +112,12 @@ use original Saltwind artwork under the Sloop 22 terms. Each 4096 × 2048
 sRGB sheet has a 2048 × 1024 linear tangent normal. The fitted timber,
 moulded grip, braid and clean fields share UVs with the portable previews.
 
-[Angler's two cove stripes](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Surfaces/Marine/angler_cove.py)
-share the 4096 × 2048 sRGB sheet `marine_angler.png`. The two sides have
-independent elevations. The [swim step](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Surfaces/Marine/step_teak.py)
+Angler's cove stripes, marlin and lettering share the 4096 × 2048 sRGB
+sheet `marine_angler.png` from Saltwind revision
+`f881fd83276289e6bf1ffb13025258f4caa00c3b`. The port and starboard
+elevations in `Detail/Surfaces/Marine/angler_cove.py` share their letter
+outlines with the raised badges on the two near levels.
+The [swim step](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Surfaces/Marine/step_teak.py)
 uses one 4096 × 1024 sRGB sheet for the margin boards, field and ladder hatch.
 Both are original Saltwind designs under the respective boat terms.
 

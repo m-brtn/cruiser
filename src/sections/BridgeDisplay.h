@@ -185,11 +185,16 @@ struct BridgeDisplay {
                       .name = "helm upholstery",
                       .wetness = 0.f, .snow = 0.f};
         seat = scene.addMaterial(upholstery);
+        buildPanel(scene, shader, sport ? "express displays" : "wheelhouse displays");
+    }
+
+    // Open consoles share the helm finishes but need their own chart and power state.
+    void buildPanel(quench::render::Scene& scene, quench::render::SurfaceId shader, const char* name) {
         panel = {.surface = shader,
                  .roughness = .29f,
                  .doubleSided = true,
                  .textures = {quench::render::TextureId{}, scene.addEmptyTexture()},
-                 .name = sport ? "express displays" : "wheelhouse displays",
+                 .name = name,
                  .wetness = 0.f,
                  .snow = 0.f};
         material = scene.addMaterial(panel);
@@ -251,13 +256,18 @@ struct BridgeDisplay {
     }
 
     void update(quench::render::Scene& scene, const glm::mat4& pose, float heading, float speed, float depth,
-                float rudder, float throttle, V wind, float dimmer, float sweep) {
+                float rudder, float throttle, V wind, float dimmer, float sweep, glm::vec3 outboards = {}) {
         const auto compass = [](float radians) { return glm::mod(std::round(glm::degrees(radians)), 360.f); };
-        const float rpm = express ? VehicleAudio::sportRpm(std::abs(throttle), std::abs(speed))
-                                  : VehicleAudio::yachtRpm(std::abs(throttle));
         panel.params[0] = {compass(-heading), std::abs(speed) * 1.94384f, std::max(depth, 0.f), rudder * 100.f};
-        panel.params[1] = {glm::length(wind) * 1.94384f, compass(std::atan2(-wind.x, wind.y)),
-                           VehicleAudio::twinRpm(rpm, -1), VehicleAudio::twinRpm(rpm, 1)};
+        if (outboards.x > 0.f) {
+            // Angler uses the auxiliary channels for three independent engines.
+            panel.params[1] = glm::vec4(outboards, -1.f);
+        } else {
+            const float rpm = express ? VehicleAudio::sportRpm(std::abs(throttle), std::abs(speed))
+                                      : VehicleAudio::yachtRpm(std::abs(throttle));
+            panel.params[1] = {glm::length(wind) * 1.94384f, compass(std::atan2(-wind.x, wind.y)),
+                               VehicleAudio::twinRpm(rpm, -1), VehicleAudio::twinRpm(rpm, 1)};
+        }
         panel.params[2] = {glm::degrees(std::asin(glm::clamp(-pose[2].y, -1.f, 1.f))),
                            glm::degrees(std::atan2(pose[0].y, pose[1].y)), dimmer, sweep};
         scene.setMaterial(material, panel);

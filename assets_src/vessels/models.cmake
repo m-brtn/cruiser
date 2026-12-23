@@ -168,6 +168,10 @@ set(cruiser_vessels
     vessels/thunder-rod-1-lod1.glb
     vessels/thunder-rod-1-lod2.glb
     vessels/thunder-rod-1-lod3.glb
+    vessels/angler-lod0.glb
+    vessels/angler-lod1.glb
+    vessels/angler-lod2.glb
+    vessels/angler-lod3.glb
     vessels/angler-centre-lod0.glb
     vessels/angler-centre-lod1.glb
     vessels/angler-centre-lod2.glb
@@ -200,6 +204,10 @@ set(cruiser_vessels
     vessels/angler-selector-lod1.glb
     vessels/angler-selector-lod2.glb
     vessels/angler-selector-lod3.glb
+    vessels/angler-station-lod0.glb
+    vessels/angler-station-lod1.glb
+    vessels/angler-station-lod2.glb
+    vessels/angler-station-lod3.glb
     vessels/angler-wheel-lod0.glb
     vessels/angler-wheel-lod1.glb
     vessels/angler-wheel-lod2.glb

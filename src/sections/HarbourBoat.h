@@ -40,11 +40,11 @@ struct HarbourBoat : private BoatBuilder {
         else if (type == Pilot)
             pilot();
         else
-            angler();
+            helmStations.push_back({.214f, 1.338f, .327f}); // Saltwind Angler helm datum
         for (Mesh* part : {&mesh, &trim, &sole})
             for (auto& v : part->vertices)
                 if (v.color.a == workCode || v.color.a == fasciaCode || v.color.a == screenCode ||
-                    v.color.a == radioCode || v.color.a == padCode)
+                    v.color.a == padCode)
                     continue;
                 else if (type != Pilot && v.color.a == 0.f)
                     // Exterior only. Match the launch's signed side coordinates.
@@ -355,7 +355,7 @@ private:
 
     // Project the existing panel in physical units. Keep the screen separate
     // from the gauge plate so a second station can use the same print.
-    static constexpr float fasciaCode = 0.3359375f, screenCode = 0.3515625f, radioCode = 0.3671875f;
+    static constexpr float fasciaCode = 0.3359375f, screenCode = 0.3515625f;
     void instruments(V p) {
         auto start = mesh.vertices.size();
         block(p, {0.374f, 0.143f, 0.042f}, rubber, Paint, 0.026f);
@@ -472,36 +472,6 @@ private:
         inboard();
         // Saltwind also supplies the boarding ladder and its hand returns.
         navigation({0, 4.55f, 0.83f}, 1.148f, 0.47f);
-    }
-    void angler() {
-        // Legacy glazing, console and working instruments. Saltwind supplies
-        // the shell, liner, seating, hardtop and running gear at every level.
-        block({0, 1.04f, -0.305f}, {0.729f, 0.417f, 0.581f}, white, Paint, 0.118f);
-        helmPad({0, 1.451f, -0.292f}, {0.735f, 0.059f, 0.603f}, 0.055f, 0.214f);
-        for (float s : {-1.f, 1.f}) {
-            const auto glass = [&](float u, float v) {
-                return V(s * (0.012f + 0.696f * u), 1.481f + v * 0.68f, -0.83f + 0.23f * v);
-            };
-            pane(glass, glm::normalize(V(0, 0.338f, -1)), 0.052f);
-            const V fascia(s * .327f, 1.307f, .282f);
-            const auto first = mesh.vertices.size();
-            block(fascia, {.264f, .113f, .033f}, smoke, Glass, .028f);
-            // Only 430 mm of the port panel are exposed beside the MFD.
-            if (s < 0.f)
-                for (auto k = first; k < mesh.vertices.size(); ++k) {
-                    auto& v = mesh.vertices[k];
-                    v.color.a = radioCode;
-                    v.color.b = std::clamp((v.position.z - fascia.z) / .033f, 0.f, 1.f);
-                    v.uv = glm::vec2(v.position - fascia + V(.047f, 0, 0)) / glm::vec2(.376f, -.194f) + .5f;
-                }
-        }
-        instruments({0.214f, 1.338f, 0.327f});
-        block({0, 0.883f, -1.26f}, {0.617f, 0.194f, 0.372f}, white, Paint, 0.096f);
-        for (float s : {-1.f, 1.f}) {
-            patch(panes, smoke, 1, 1, [&](float u, float v) {
-                return V(s * 0.712f, 1.492f + 0.666f * v, -0.827f + 0.23f * v + u * (0.662f - 0.266f * v));
-            });
-        }
     }
     void pilotBridge();
     void inboard();
