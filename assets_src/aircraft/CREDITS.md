@@ -9,6 +9,9 @@ N72CQ marking. The wings span 10.82 m (10.894 m across the strobes), with two
 
 Saltwind owns the editable scene, livery artwork and previews for
 [`cay-172`](https://github.com/m-brtn/saltmarsh/tree/702309c81cb96f55351ccc5d2387369d46f80d05/Detail/Aircraft/Cay172).
+Saltwind revision `7797c99680a258585c78a9d3f83d1cf606d1f93d` supplies the
+original Cay Aircraft tern on the fin and the two control wheels.
+Its master is `Detail/Aircraft/Cay172/Cay-Aircraft.svg`.
 The windscreen, door fittings and two water rudders use the published
 geometry at all four levels. Seven extra joints in `rig_cay.py` turn the
 upper posts, follow the tie bar and carry the steering and lifting lines.
@@ -36,6 +39,7 @@ relative to the swept blade. Keep it at the origin for joint 7.
 
 ```sh
 cp ../saltmarsh/Detail/Aircraft/Cay172/Cay172*.glb assets_src/aircraft/
+cp ../saltmarsh/Detail/Surfaces/Cay172-Livery.png assets_src/aircraft/
 python3 tools/assets/rig_cay.py
 ```
 
