@@ -37,6 +37,14 @@ struct DriveWash {
                 std::min(1.f, std::abs(d.load) * gain) * glm::smoothstep(.0f, .12f, speed)};
     }
 
+    // Twice the thrust of a screw over the density of the water and its disc (m2/s2). What it adds to the speed u of
+    // the water that runs through it is sqrt(u^2 + push) - u: the thrust is the water it takes in times what it adds,
+    // half of that before the disc (Rankine and Froude).
+    static float push(const Drive& d) {
+        const float disc = .7854f * d.diameter * d.diameter;
+        return disc > 0.f ? 2.f * std::abs(d.load) / (1025.f * disc) : 0.f;
+    }
+
     static DriveWash measure(const glm::mat4& body, std::span<const Drive> drives, float helm,
                              float gain, float radius) {
         DriveWash result;
@@ -63,11 +71,19 @@ struct DriveWash {
         const float length = glm::length(axis);
         if (length > .0001f) axis /= length;
         else axis = xz(port.axis);
-        result.surface = {.port = xz(port.hub), .starboard = xz(starboard.hub), .direction = axis,
-                          .thrust = {port.strength, starboard.strength}, .radius = radius,
-                          .rotorY = {port.hub.y, starboard.hub.y}, .run = .46f,
+        const bool pump = drives.front().type == quench::BoatDynamics::Propulsion::Waterjet;
+        // A pump's water is all froth. A small outboard blows its exhaust out through the hub.
+        const float foam = pump ? 2.6f : radius < .3f ? 4.f : 1.f;
+        result.surface = {.port = xz(port.hub),
+                          .starboard = xz(starboard.hub),
+                          .direction = axis,
+                          .thrust = {port.strength, starboard.strength},
+                          .radius = radius,
+                          .rotorY = {port.hub.y, starboard.hub.y},
+                          .run = .46f,
                           // A pump throws its water on the sea instead of raising it from below.
-                          .lift = drives.front().type == quench::BoatDynamics::Propulsion::Waterjet ? .15f : 1.f};
+                          .lift = pump ? .15f : 1.f,
+                          .foam = foam};
         return result;
     }
 };

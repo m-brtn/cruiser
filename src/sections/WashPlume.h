@@ -50,6 +50,7 @@ public:
         float flat = 2.6f;    // how much lower than thick its foam stands over the water
         float tear = .22f;    // the opening of water that flies
         float fine = 1.f;     // seen from the air: how much finer than round its pattern is across
+        float stands = .62f;  // seen from the air: for how much of its life and reach its foam stands out of the sea
         // Seen from the air, what a screw behind a dry transom churns up lies on the water as a band of strands.
         float band = 0.f;    // 0..1: the stream itself .. that band
         float breadth = .4f; // m: half the band's breadth at the screw
@@ -413,7 +414,6 @@ public:
 
 private:
     // Shared with shaders/plume.hlsl.
-    static constexpr float kStands = .62f;   // of a stream's life and reach: how long its foam stands out of the sea
     static constexpr float kSkin = 1.3f;     // of the mean radius: how far the billows reach
     static constexpr float kRate = 11.f;     // 1/s: how fast the pattern leaves the outlet, in local radii
     static constexpr float kCell = .85f;     // a billow at the outlet, in local radii
@@ -491,7 +491,7 @@ private:
         const float strikes = entry(), first = dry ? 0.f : strikes;
         // Seen from the air its lumps sink back within a boat's length or so. The foam that the sea's own shader draws
         // goes on from there.
-        const float life = shape.life * (dry ? kStands : 1.f), reach = shape.reach * (dry ? kStands : 1.f);
+        const float seen = dry ? shape.stands : 1.f, life = shape.life * seen, reach = shape.reach * seen;
         for (int k = 0; k < kPoints; ++k) {
             const float f = float(k) / float(kPoints - 1);
             age[k] = first + life * f * std::sqrt(f);

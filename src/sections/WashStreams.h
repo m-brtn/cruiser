@@ -31,6 +31,7 @@ public:
         V3 hub{}, axis{0, 0, 1};      // the way the slipstream leaves
         float size = 1.f;             // 1: about 0.36 m across
         float load = 0.f, rate = 0.f; // 0..1, rad/s
+        float push = 0.f;             // m2/s2: DriveWash::push. 0: not known, its water goes by the load
         float hand = 1.f, vent = 0.f; // the way it turns, 0..1: air drawn from the surface
         float plane = 0.f;            // 0..1: it works behind the dry transom of a hull on the plane
         V3 gather{};                  // m: how far the hollow there carries its wash in as it closes
@@ -139,9 +140,13 @@ public:
         turn(d, r.axis);
         // The faster the boat, the less the slipstream has on the water around it.
         const float advance = std::max(0.f, -glm::dot(carry - m_frame.current, r.axis));
-        const float speed = (2.2f + 6.3f * r.load) * (1.f - .5f * glm::smoothstep(1.f, 16.f, advance));
+        const float speed = r.push > 0.f ? std::min(std::sqrt(advance * advance + r.push) - advance, 9.f)
+                                         : (2.2f + 6.3f * r.load) * (1.f - .5f * glm::smoothstep(1.f, 16.f, advance));
         // Few bubbles at low revs. Blades near the surface draw air down.
-        const float air = std::pow(r.load, 1.4f) * glm::mix(.72f, 1.f, r.vent);
+        // What a slow boat's screw throws astern comes to rest close behind her. It is seen longer and thinner, and
+        // goes over into the band that the sea keeps there (WakePropellers::foam).
+        const float slow = r.push > 0.f ? 1.f - glm::smoothstep(3.5f, 7.f, advance) : 0.f;
+        const float air = std::pow(r.load, 1.4f) * glm::mix(.72f, 1.f, r.vent) * (1.f - .3f * slow);
         d.now.follow({.mouth = r.hub + r.axis * (.07f * r.size),
                       .velocity = r.axis * speed + m_frame.current,
                       .radius = .175f * r.size,
@@ -155,12 +160,13 @@ public:
         const float root = std::sqrt(r.size);
         d.shape = {.opening = .17f,
                    .limit = 9.f * root,
-                   .life = std::min(1.8f * root, 2.5f),
+                   .life = glm::mix(std::min(1.8f * root, 2.5f), 2.5f, slow),
                    .reach = 15.f * root,
                    .settle = 4.2f * root,
                    .swirl = .5f * r.hand,
                    .tips = glm::smoothstep(.3f, .8f, r.load) * (1.f - .5f * r.vent),
                    .phase = d.spin,
+                   .stands = glm::mix(.62f, 1.f, slow),
                    .band = r.plane,
                    .breadth = .43f * r.size,
                    .spread = .5f * root};

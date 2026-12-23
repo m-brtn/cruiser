@@ -516,6 +516,25 @@ bool streams() {
     return true;
 }
 
+// The water that a screw throws astern carries its thrust (actuator disc), so a sailing boat's outboard throws it
+// slowly and a boat under way slower than one at the quay. Pumps and small outboards leave the whitest tracks.
+bool slipstream() {
+    for (const float diameter : {.23f, .38f})
+        for (const float thrust : {60.f, 312.f, 6700.f})
+            for (const float speed : {0.f, .8f, 2.85f, 15.f}) {
+                const Drive d{.diameter = diameter, .load = thrust};
+                const float gain = std::sqrt(speed * speed + DriveWash::push(d)) - speed;
+                const float disc = .7854f * diameter * diameter;
+                if (std::abs(1025.f * disc * (speed + .5f * gain) * gain / thrust - 1.f) > .01f) return false;
+            }
+    const auto foam = [](quench::BoatDynamics::Propulsion type, float radius) {
+        const std::array drives{Drive{.type = type, .load = 300.f}};
+        return DriveWash::measure(M(1), drives, 0.f, .001f, radius).surface.foam;
+    };
+    using enum quench::BoatDynamics::Propulsion;
+    return foam(Propeller, .38f) == 1.f && foam(Propeller, .23f) > 3.f && foam(Waterjet, .38f) > 2.f;
+}
+
 // Each texel of the plume's tiles comes from its own column, row and slices, the borders from the other side.
 bool noiseTiles() {
     constexpr int n = WashPlume::kNoise, tile = WashPlume::kTile, strip = WashPlume::kStrip;
@@ -555,6 +574,10 @@ int main(int argc, char** argv) {
     }
     if (!jets()) {
         std::cerr << "Jet steering or reverse failed\n";
+        return 1;
+    }
+    if (!slipstream()) {
+        std::cerr << "The speed of a screw's wash or its foam failed\n";
         return 1;
     }
     if (!streams()) {

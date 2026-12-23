@@ -10737,15 +10737,23 @@ private:
         }
     }
 
-    void feedPropeller(int index, glm::vec3 hub, glm::vec3 axis, float size, float load, float rate, float hand) {
+    void feedPropeller(int index, glm::vec3 hub, glm::vec3 axis, float size, float load, float rate, float hand,
+                       float push = 0.f) {
         // Air is drawn from the surface when the blades run shallow.
         const float depth = (seaLevel(hub) - hub.y) / size;
         const glm::vec3 side(m_boat.transform[0]);
         const float off = glm::dot(hub - glm::vec3(m_boat.transform[3]), side);
-        m_wash.rotor(index, {.hub = hub, .axis = axis, .size = size,
-                             .load = load * glm::smoothstep(-.15f, .18f, depth), .rate = rate, .hand = hand,
-                             .vent = 1.f - glm::smoothstep(.52f, 1.24f, depth),
-                             .plane = isYacht() ? 0.f : m_transomDry, .gather = side * (-.66f * off)},
+        m_wash.rotor(index,
+                     {.hub = hub,
+                      .axis = axis,
+                      .size = size,
+                      .load = load * glm::smoothstep(-.15f, .18f, depth),
+                      .rate = rate,
+                      .push = push,
+                      .hand = hand,
+                      .vent = 1.f - glm::smoothstep(.52f, 1.24f, depth),
+                      .plane = isYacht() ? 0.f : m_transomDry,
+                      .gather = side * (-.66f * off)},
                      [this](glm::vec3 p) { return washLevel(p); });
     }
 
@@ -10761,7 +10769,8 @@ private:
                 if (d.type == BoatDynamics::Propulsion::Waterjet) feedWaterjet(j, d);
                 else
                     feedPropeller(j, s.hub, s.axis, d.diameter / .36f, std::min(std::abs(d.rpm), 1.f),
-                                  std::abs(d.rpm) * outboardPropSpeed, j == 0 && drives.size() > 1 ? -1.f : 1.f);
+                                  std::abs(d.rpm) * outboardPropSpeed, j == 0 && drives.size() > 1 ? -1.f : 1.f,
+                                  DriveWash::push(d));
             }
             return;
         }
