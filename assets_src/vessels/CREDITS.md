@@ -187,9 +187,10 @@ assets](../materials/CREDITS.md). The four member levels use the same names
 and materials as the Saltwind packs.
 
 The Sport Cruiser's members use Saltwind revision
-`fe63fe629752660cfea3d4c51c44bbb8d54ebcd4`. The console case, binding,
-trim and brow end at distinct depths on both sides of the helm, inside the
-side glass. [express_glazing.py](https://github.com/m-brtn/saltmarsh/blob/fe63fe629752660cfea3d4c51c44bbb8d54ebcd4/Detail/Boats/express_glazing.py)
+`03078b5492494d260e754b6fbde0acfc5c2456e0`. Its
+[moulded dash](https://github.com/m-brtn/saltmarsh/blob/03078b5492494d260e754b6fbde0acfc5c2456e0/Detail/Boats/express_cowl.py)
+has a white case, a satin hood and a stitched roll that end at distinct depths
+on both sides of the helm, inside the side glass. [express_glazing.py](https://github.com/m-brtn/saltmarsh/blob/03078b5492494d260e754b6fbde0acfc5c2456e0/Detail/Boats/express_glazing.py)
 builds the five panes, their mouldings and the printed border,
 `express_rails.py` the rails, the seal and the carriages of the sliding roof,
 `express_wipers.py` the pantograph wipers and `express_lamps.py` the running

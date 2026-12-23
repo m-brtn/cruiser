@@ -1,6 +1,6 @@
 # Cruiser
 
-Cruiser is a coastal boating game built on [Quench 0.35.0](https://github.com/m-brtn/Quench/commit/fe315dbc814a932ce3089d003fb63e0488927e2c).
+Cruiser is a coastal boating game built on [Quench 0.35.0](https://github.com/m-brtn/Quench/commit/88cec45a5f0273e1907e65b52dc4e8a256c366e3).
 Take the helm, direct the fleet from the chart or fly the Cay 172 above the islands.
 
 [Drive the Cruiser in a WebGPU browser](https://m-brtn.github.io/Quench/?--helm) ·
@@ -798,7 +798,7 @@ Refresh them with `python3 tools/assets/import_vessels.py`. Each member keeps
 the catalog origin across all four authored levels. LOD switches at 24, 65 and
 155 m with a 12% return margin. Check all four with `water_craft`.
 The game feeds controls, wind and hull motion to Quench's
-[BoatDynamics](https://github.com/m-brtn/Quench/blob/fe315dbc814a932ce3089d003fb63e0488927e2c/docs/water.md#boat-dynamics)
+[BoatDynamics](https://github.com/m-brtn/Quench/blob/88cec45a5f0273e1907e65b52dc4e8a256c366e3/docs/water.md#boat-dynamics)
 and applies the resulting forces and moments to the active body.
 
 ### Drive the Fastback GT
