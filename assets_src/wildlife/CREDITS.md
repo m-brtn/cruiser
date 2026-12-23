@@ -4,6 +4,8 @@
 All four GLBs are unmodified catalog downloads, with Saltwind's vane colour map,
 linear vertex colours, skeleton and 27 animation clips. LODs 0 through 2 include
 the matching normal map for feathers, bill and feet with tangent frames.
+The embedded vane map carries the overlapping contour feathers. Keep vertex
+colours enabled for the grey hindneck and warm breast at every level.
 All levels include optional `_SCATTER` data for the Saltwind viewer. The standard
 glTF materials work without that attribute. No external files are required.
 The species reference is the [Cornell Lab identification guide](https://www.allaboutbirds.org/guide/Lesser_Black-backed_Gull/id/).
