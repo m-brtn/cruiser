@@ -20,9 +20,10 @@ and normalized animation time.
 For Running takeoff, use the clip's `extras.runUp` parameters. Move forward
 by `metres * (elapsed / seconds) ** exponent` from the starting point until
 `seconds` elapse, then start climbing with the current forward speed.
-The motion is in place. The travel curve keeps the supporting toes planted while
-the thigh, knee and hock extend. Keep the final rise in the chest animation.
-Start host lift only after the right foot pushes off.
+The six pushes cover 1.84 m in 1.10 s. Keep the chest translation in the
+animation. It adds the impulse of each supporting leg to the continuous travel
+curve and holds the toes in place. Start a shallow climb after the final right
+toe lifts. Preserve subframe keys when resampling the 120 Hz run.
 
 To refresh from a sibling checkout, run the following in an empty staging directory.
 Replace all four files together after reviewing the new export.
