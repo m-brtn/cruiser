@@ -86,8 +86,11 @@ is baked into the sheet. The same marine pack terms apply.
 `marine_outboard.png` is the [Saltwind outboard wrap](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/outboard.py)
 (4096 × 2048, sRGB). The upper half is the Offshore enamel, foil and service
 markings used by all three Angler drives. The lower half is the Bowrider's
-Sport finish. The names and vector artwork are original to the pack.
-The same marine pack terms apply.
+Sport finish. The Offshore 115 numerals use [Chakra Petch Bold Italic](https://github.com/google/fonts/blob/main/ofl/chakrapetch/ChakraPetch-BoldItalic.ttf),
+copyright 2018 The Chakra Petch Project Authors, under the
+[SIL Open Font License 1.1](https://github.com/google/fonts/blob/main/ofl/chakrapetch/OFL.txt).
+Only the raster print ships with the game. The Saltwind marine pack
+terms apply to the original names and livery.
 
 `marine_wheelhouse.png` is [Saltwind's original upholstery sheet](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Surfaces/Marine/wheelhouse.py)
 (4096 × 2048, sRGB). The [seat layout](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Boats/watch_seats.py)

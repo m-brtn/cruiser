@@ -23,6 +23,14 @@ from `Library/blender/Angler Drive.blend`. Each shaft carries the three-blade
 to the centre and starboard units. The sleeves on all three engines share
 one five-joint skin. The two UV components encode the drive and the
 weight along each sleeve, keeping the six plugs fixed in their sockets.
+Saltwind revision `ae252dfe510605580c80db33598da70745a7fca2` supplies the
+closed Offshore V6 cowls, faired legs and gearcases at all four levels.
+The pan follows the cowl seal and the side releases sit below the Offshore labels.
+The 115 marking is an estimate. At full immersion and full throttle the
+game's straight-ahead thrust curve peaks in useful power at 13 m/s,
+giving 3,550 N × 13 m/s = 46.15 kW per drive. Assuming 55% propeller
+efficiency gives about 114 metric horsepower at the shaft. The marking
+rounds this to the nearest five and does not change propulsion.
 The [wrap](../materials/CREDITS.md) and source vessels share the Saltwind terms.
 
 Thunder uses the Saltwind `thunder` pack, including its painted port and
@@ -103,9 +111,10 @@ The saddle retains the shared marine vinyl. See Saltwind's
 
 ## Lettering and instruments
 
-Saltwind's `Library/spark_livery.py` prints a 4096 × 2048 sheet from the
-original outlines. It sets **SKIPPER 90** in Avenir Next Bold Italic
-and the switch and LCD legends in DIN Alternate Bold. The
+Saltwind's `Library/spark_livery.py` at revision `653d0b6` prints a 4096 × 2048
+sheet with custom **SKIPPER 90** lettering and the Saltwind sails on both
+sides. The stern carries the sails over **SALTWIND** in Avenir Next Bold.
+The switches and LCD use DIN Alternate Bold. The
 deck-mounted LCD uses the same atlas for live speed and drive glyphs.
 The game sets the RPM bar from the simulated pump speed.
 
