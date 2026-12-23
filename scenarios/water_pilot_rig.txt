@@ -70,6 +70,7 @@ expect fleet_route == 5
 expect bow_deck_lod == 0
 expect bow_tower_lod == 0
 expect bow_mount_lod == 0
+expect bow_hose_lod == 0
 expect bow_drive_lod == 0
 expect bow_prop_lod == 0
 capture bow.png
@@ -90,18 +91,21 @@ camera 42 17 34 -60 1 -520
 wait .2
 expect bow_deck_lod == 1
 expect bow_mount_lod == 1
+expect bow_hose_lod == 1
 expect bow_drive_lod == 1
 expect bow_prop_lod == 1
 camera 42 17 84 -60 1 -520
 wait .2
 expect bow_deck_lod == 2
 expect bow_mount_lod == 2
+expect bow_hose_lod == 2
 expect bow_drive_lod == 2
 expect bow_prop_lod == 2
 camera 42 17 175 -60 1 -520
 wait .2
 expect bow_deck_lod == 3
 expect bow_mount_lod == 3
+expect bow_hose_lod == 3
 expect bow_drive_lod == 3
 expect bow_prop_lod == 3
 quit

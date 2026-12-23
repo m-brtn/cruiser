@@ -87,7 +87,7 @@ for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "s
                     blob = bind_sail(blob, member)
                 elif member == "tiki-hinges":
                     blob = bind_lashings(blob, member, base, lod)
-                elif member == "angler-harness":
+                elif member in ("angler-harness", "bowrider-harness"):
                     blob = bind_harness(blob, member)
                 elif member == "jet-190-hull":
                     blob = bind_helm(blob, member, serve.archives[key][1], lod, record["origin"])

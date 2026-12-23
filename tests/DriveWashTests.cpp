@@ -125,7 +125,7 @@ bool rigging(const std::filesystem::path& dir, int level) {
 
 bool bowriderDrive(const std::filesystem::path& dir, int level) {
     const auto suffix = "-lod" + std::to_string(level) + ".qmodel";
-    for (const std::string part : {"bowrider-mount", "bowrider-drive", "bowrider-prop"}) {
+    for (const std::string part : {"bowrider-mount", "bowrider-drive", "bowrider-prop", "bowrider-harness"}) {
         const auto model = read(dir / (part + suffix));
         if (!model || model->meshes.empty()) return false;
         // Check the cooked node translation in the same frame as the wake and the steering pivot.
@@ -147,6 +147,34 @@ bool bowriderDrive(const std::filesystem::path& dir, int level) {
             if (std::abs(radius - Bowrider::propRadius) > .002f ||
                 lo.z > Bowrider::shaft.z || hi.z < Bowrider::shaft.z)
                 return false;
+        } else if (part == "bowrider-harness") {
+            if (model->meshes.size() != 1 || model->skins.size() != 1 ||
+                model->skins.front().joints != std::vector<std::string>{"Deck", "Swivel"})
+                return false;
+            const auto& hose = model->meshes.front();
+            if (hose.skin != 0 || hose.skinning.size() != hose.vertices.size()) return false;
+            // Both cuffs must follow their own sockets exactly at full lock.
+            const V deck{-.327f, .7677f, 2.964f}, inlet{-.076f, .71165f, 3.2445f};
+            bool fixed = false, moving = false, flexible = false;
+            for (size_t j = 0; j < hose.vertices.size(); ++j) {
+                const auto& skin = hose.skinning[j];
+                const V p = hose.vertices[j].position + Bowrider::driveOrigin;
+                float t = 0.f;
+                for (int k = 0; k < 4; ++k) {
+                    if (skin.joints[k] > 1) return false;
+                    if (skin.joints[k] == 1) t += skin.weights[k] / 65535.f;
+                }
+                if (glm::distance(p, deck) < .028f) {
+                    if (t != 0.f) return false;
+                    fixed = true;
+                }
+                if (glm::distance(p, inlet) < .028f) {
+                    if (t != 1.f) return false;
+                    moving = true;
+                }
+                if (t > .25f && t < .75f) flexible = true;
+            }
+            if (!(fixed && moving && flexible)) return false;
         } else if (part == "bowrider-mount") {
             if (lo.z >= Bowrider::swivel.z || lo.y >= Bowrider::swivel.y || hi.y <= Bowrider::swivel.y) return false;
         } else if (lo.y >= Bowrider::shaft.y - Bowrider::propRadius || hi.y <= Bowrider::swivel.y) {

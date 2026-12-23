@@ -56,7 +56,19 @@ struct BoatModule {
                     if (finish->code >= 0.f) color.a = finish->code;
                     data.vertices.push_back({v.position + origin, v.normal, v.uv, color, v.tangent});
                 }
-                auto mesh = addMesh(scene, data);
+                auto desc = data.desc(name);
+                std::vector<quench::render::SkinVertex> skin;
+                if (!source.skinning.empty()) {
+                    if (source.skin < 0 || static_cast<size_t>(source.skin) >= model->skins.size() ||
+                        source.skinning.size() != data.vertices.size())
+                        return quench::Error{"Invalid Saltwind skin " + path};
+                    skin.reserve(data.vertices.size());
+                    for (const auto& v : source.skinning)
+                        skin.push_back({std::to_array(v.joints), std::to_array(v.weights)});
+                    desc.skin = skin;
+                    desc.jointCount = static_cast<std::uint32_t>(model->skins[source.skin].joints.size());
+                }
+                auto mesh = scene.addMesh(desc);
                 if (!mesh) return quench::Error{mesh.error()};
                 const auto instance = scene.addInstance({.mesh = *mesh,
                                                          .material = finish->material,

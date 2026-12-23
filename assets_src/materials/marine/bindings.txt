@@ -30,6 +30,10 @@ vessels/bowrider-drive-lod0.qmodel "Rivaro / Enamel" materials/marine/marine_riv
 vessels/bowrider-drive-lod1.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
 vessels/bowrider-drive-lod2.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
 vessels/bowrider-drive-lod3.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-harness-lod0.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-harness-lod1.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-harness-lod2.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-harness-lod3.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
 vessels/bowrider-mount-lod0.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
 vessels/bowrider-mount-lod1.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
 vessels/bowrider-mount-lod2.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -

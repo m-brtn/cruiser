@@ -17,9 +17,11 @@ the catalog with `python3 tools/assets/import_vessels.py`, followed by
 | thunder | Thunder | L3 881P A2 | Thunder.blend | [Scarab 43 photo profile](https://www.boatjournal.ru/boats/fiberglass/thunder) |
 
 Bowrider uses Saltwind's [Rivaro 200](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/bowrider-drive)
-at all four levels. `bowrider-mount` holds the clamps and rigging on the transom.
+at all four levels. `bowrider-mount` holds the bracket and deck flange.
+`bowrider-harness` follows the swivel weights stored in the Saltwind UVs,
+with one cuff fixed to the deck and the other in the engine pan.
 `bowrider-drive` turns about the steering axis and `bowrider-prop` spins
-on its shaft. The player and parked boats share these three meshes and
+on its shaft. The player and parked boats share these four meshes and
 the [Rivaro finish](../materials/CREDITS.md). The 200 marking is an estimate.
 After 14 seconds of acceleration in calm water, `water_planing` measured
 9.275 m/s. At the game's full 9,000 N thrust and an assumed 55% propeller

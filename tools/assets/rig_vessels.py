@@ -59,8 +59,9 @@ def bind_lashings(blob, member, archive, lod):
 
 
 def bind_harness(blob, member):
-    """The unprinted Angler sleeves carry their authored weights in UV0."""
-    bones = [dict(name=n) for n in ("Well", "Port", "Keel", "Starboard", "Slack")]
+    """Saltwind stores the steering weights of its outboard sleeves in UV0."""
+    names = ("Deck", "Swivel") if member == "bowrider-harness" else ("Well", "Port", "Keel", "Starboard", "Slack")
+    bones = [dict(name=n) for n in names]
     identity = [float(i % 5 == 0) for i in range(16)]
     return skin(blob, member, bones, [identity] * len(bones), harness=True)
 
@@ -154,14 +155,22 @@ def skin(blob, member, bones, inverses, assignments=None, *, harness=False, lash
             p = struct.unpack_from("<3f", data, at)
             if harness:
                 u, t = struct.unpack_from("<2f", data, uv_first + v * uv_view.get("byteStride", 8))
-                drive = round(4 * u)
-                if drive not in (1, 2, 3) or drive != 4 * u or not 0 <= t <= 1:
+                # The single Rivaro sleeve uses the white band of the shared
+                # paint sheet. The three Angler sleeves have an unpainted UV.
+                if member == "bowrider-harness":
+                    drive, t = 1, 64 * u - .5
+                    joints, blend = (0, 1, 0, 0), (1. - t, t, 0., 0.)
+                else:
+                    drive = round(4 * u)
+                    if drive not in (1, 2, 3) or drive != 4 * u:
+                        raise ValueError(f"{member} invalid drive at vertex {v}")
+                    # Quadratic allowance lifts the bight. Both glands remain
+                    # rigid. All three motors steer through the same angle.
+                    joints, blend = (0, drive, 4, 0), ((1. - t)**2, t, t * (1. - t), 0.)
+                if not 0 <= t <= 1:
                     raise ValueError(f"{member} invalid drive or weight at vertex {v}")
                 if t in (0., 1.):
                     ends.add((drive, t))
-                # Quadratic allowance lifts the bight. Both glands remain
-                # rigid. All three motors steer through the same angle.
-                joints, blend = (0, drive, 4, 0), ((1. - t)**2, t, t * (1. - t), 0.)
             elif lashings is not None:
                 side, t = lashings[v]
                 joints, blend = (0, int(side), 0, 0), (1. - t, t, 0., 0.)
@@ -174,7 +183,7 @@ def skin(blob, member, bones, inverses, assignments=None, *, harness=False, lash
             # glTF ignores the transform of a skinned node. Bake only the
             # original catalog translation, identical at every detail level.
             struct.pack_into("<3f", data, at, *(a+b for a, b in zip(p, shift)))
-        if harness and len(ends) != 6:
+        if harness and len(ends) != (2 if member == "bowrider-harness" else 6):
             raise ValueError(f"{member} missing rigid socket at one or more ends")
         for key in ("min", "max"):
             pos[key] = [a+b for a, b in zip(pos[key], shift)]

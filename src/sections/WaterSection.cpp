@@ -1560,6 +1560,7 @@ public:
         gloss::finish(enamel);
         const BoatModule::Finish rivaro{enamel.name, s.addMaterial(enamel)};
         if (auto r = m_launchGear.mount.load(s, "bowrider-mount", Bowrider::driveOrigin, {rivaro}); !r) return r;
+        if (auto r = m_launchGear.hose.load(s, "bowrider-harness", Bowrider::driveOrigin, {rivaro}); !r) return r;
         if (auto r = m_launchGear.drive.load(s, "bowrider-drive", Bowrider::driveOrigin, {rivaro}); !r) return r;
         if (auto r = m_launchGear.prop.load(s, "bowrider-prop", Bowrider::driveOrigin, {rivaro}); !r) return r;
         m_boat = bowrider(s, kMooring, kMooredYaw, true);
@@ -5632,6 +5633,7 @@ public:
         }
         if (name == "bow_deck_lod") return m_launchGear.deck.lod;
         if (name == "bow_mount_lod") return m_launchGear.mount.lod;
+        if (name == "bow_hose_lod") return m_launchGear.hose.lod;
         if (name == "bow_drive_lod") return m_launchGear.drive.lod;
         if (name == "bow_prop_lod") return m_launchGear.prop.lod;
         if (name == "bow_tower_lod") return m_launchTower.lod;
@@ -6824,11 +6826,12 @@ private:
     std::array<Finish, 6> m_launch{};
     BoatModule m_launchTower;
     struct LaunchGear {
-        BoatModule deck, mount, drive, prop;
+        BoatModule deck, mount, hose, drive, prop;
 
         void instanceOf(Scene& scene, const LaunchGear& original) {
             deck.instanceOf(scene, original.deck);
             mount.instanceOf(scene, original.mount);
+            hose.instanceOf(scene, original.hose);
             drive.instanceOf(scene, original.drive);
             prop.instanceOf(scene, original.prop);
         }
@@ -6836,16 +6839,23 @@ private:
         void hide(Scene& scene) {
             deck.hide(scene);
             mount.hide(scene);
+            hose.hide(scene);
             drive.hide(scene);
             prop.hide(scene);
         }
 
-        // All four members switch together, including on parked launches.
+        // All members switch together, including on parked launches.
         glm::mat4 pose(Scene& scene, const glm::mat4& hull, float distance, float rudder = 0.f, float phase = 0.f) {
-            const auto leg = rudder == 0.f ? hull : outboardLeg(hull, rudder);
+            const auto swivel = rudder == 0.f ? glm::mat4(1) : outboardLeg(glm::mat4(1), rudder);
+            const auto leg = rudder == 0.f ? hull : hull * swivel;
             const auto rotor = phase == 0.f ? leg : pivot(leg, Bowrider::shaft, phase, Bowrider::aft);
             deck.pose(scene, hull, distance);
             mount.poseCut(scene, hull, deck.lod);
+            // The through-deck fitting is fixed and the inlet turns with the pan.
+            const bool cut = hose.lod != deck.lod;
+            hose.poseCut(scene, hull, deck.lod);
+            const std::array joints{glm::mat4(1), swivel};
+            for (const auto& part : hose.cuts[hose.lod]) scene.setJointPalette(part.instance, joints, cut);
             drive.poseCut(scene, leg, deck.lod);
             prop.poseCut(scene, rotor, deck.lod);
             return leg;
