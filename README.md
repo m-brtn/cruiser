@@ -1,6 +1,6 @@
 # Cruiser
 
-Cruiser is a coastal boating game built on [Quench 0.34.0](https://github.com/m-brtn/Quench/commit/c477f64c05efdd29b69e09f5ec07edd2788e5018).
+Cruiser is a coastal boating game built on [Quench 0.35.0](https://github.com/m-brtn/Quench/commit/fe315dbc814a932ce3089d003fb63e0488927e2c).
 Take the helm, direct the fleet from the chart or fly the Cay 172 above the islands.
 
 [Drive the Cruiser in a WebGPU browser](https://m-brtn.github.io/Quench/?--helm) ·
@@ -627,7 +627,7 @@ Cruiser enables the open-sea reflection filter when the Quench checkout
 supports it. Short waves still change brightness inside a reflected hull.
 Longer waves steer the screen and ray lookups. For a fixed view in a
 scenario, compare `set reflection_filter 0` and `set reflection_filter 1`.
-The pinned Quench 0.34.0 supplies the filter on Medium and High.
+Quench supplies the filter since 0.34.0 on Medium and High.
 Run `scenarios/water_ripples.txt` at 1920 × 1080 with `--no-settings` to
 compare the quarter view, a hybrid request, dusk and the sky fallback.
 
@@ -790,7 +790,7 @@ Refresh them with `python3 tools/assets/import_vessels.py`. Each member keeps
 the catalog origin across all four authored levels. LOD switches at 24, 65 and
 155 m with a 12% return margin. Check all four with `water_craft`.
 The game feeds controls, wind and hull motion to Quench's
-[BoatDynamics](https://github.com/m-brtn/Quench/blob/c477f64c05efdd29b69e09f5ec07edd2788e5018/docs/water.md#boat-dynamics)
+[BoatDynamics](https://github.com/m-brtn/Quench/blob/fe315dbc814a932ce3089d003fb63e0488927e2c/docs/water.md#boat-dynamics)
 and applies the resulting forces and moments to the active body.
 
 ### Drive the Fastback GT
