@@ -120,6 +120,8 @@ includes the front sockets, aft clevises, pins and fitted gaskets. The
 [source notes](https://github.com/m-brtn/saltmarsh/tree/bf2224250834dcb4582e152c8ed3128bc441fb99/Library/packs/jet-190)
 list the design references and fit checks. The two near levels use
 `Cruiser / Jet trim` for the console pads, visor and seat covers.
+The steering rim uses `Cruiser / Jet grip`, Saltwind's moulded grip pair
+`marine_grip_a.png` and `marine_grip_n.png`. Bowrider's rim shares it.
 
 ## Skipper
 

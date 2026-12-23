@@ -26,7 +26,8 @@ restraint weave, metal buckles, door trim and carpet. Saltwind's
 original fluting, piping and punched inserts on a separate 4096 × 2048
 leather sheet. The sheet has a tangent normal and a linear roughness map.
 The ceiling and reveals share a 1024 × 1024 wool colour and tangent normal
-pair. All seven maps halve in both dimensions at each detail step. The
+pair. Both control wheels use the normal of Saltwind's shared moulded grip,
+`marine_grip_n.png`. All eight maps halve in both dimensions at each detail step. The
 fixed return follows the painted surround, glass and shelf. The contact
 colour on the leather is present in the two closest cuts only.
 Rebuild the saved scene

@@ -7,7 +7,7 @@ namespace demo {
 // 6.4 m open bowrider. The hull, cockpit liner and bow seats follow nested
 // sections of the same mould. The centre aisle is open all the way to the bow.
 struct Bowrider : private BoatBuilder {
-    Mesh shell, trim, hardware, teak, arch, wheel, needle, lever, lenses, scales;
+    Mesh shell, trim, hardware, teak, arch, wheel, grip, needle, lever, lenses, scales;
     std::array<Mesh, 2> sidelights;
     static constexpr V sidelight(float side) { return {side * 0.714f, 2.322f, 2.415f}; }
     static constexpr V lensColor(float side) { return side < 0 ? V(1, 0.012f, 0.006f) : V(0.004f, 1, 0.21f); }
@@ -293,7 +293,9 @@ private:
         disc(wheel, hub + axis * 0.013f, axis, 0.038f, 0.009f, coal);
         disc(wheel, hub + axis * 0.022f, axis, 0.012f, 0.002f, steel, 12);
         const auto rim = [&](float t) { return right * std::cos(t) + vertical * std::sin(t); };
-        tube(wheel, coal, 0.017f, 52, [&](float t) { return hub + rim(2 * pi * t) * 0.164f; }, axis);
+        // Whole repeats of the 50 mm swatch close the grain along the rim and around the grip.
+        tube(grip, coal, 0.017f, 52, [&](float t) { return hub + rim(2 * pi * t) * 0.164f; }, axis, 14);
+        for (auto& v : grip.vertices) v.uv *= glm::vec2(21, 2);
         tube(wheel, steel, 0.0035f, 52, [&](float t) { return hub + rim(2 * pi * t) * 0.15f + axis * 0.009f; }, axis);
         for (float a : {0.15f, pi - 0.15f, 1.5f * pi}) {
             const V d = rim(a), across = glm::cross(axis, d);

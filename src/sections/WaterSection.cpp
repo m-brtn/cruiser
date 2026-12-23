@@ -1484,6 +1484,8 @@ public:
         m_outboardArt = m_scans->loadTexture("materials/marine/marine_outboard.ktx2");
         m_rivaroArt = m_scans->loadTexture("materials/marine/marine_rivaro.ktx2");
         m_embossing = m_scans->loadTexture("materials/marine/marine_vinyl_n.ktx2");
+        m_gripMaps = {m_scans->loadTexture("materials/marine/marine_grip_a.ktx2"),
+                      m_scans->loadTexture("materials/marine/marine_grip_n.ktx2")};
     }
 
     MaterialDesc upholstery() const {
@@ -1538,6 +1540,7 @@ public:
             for (auto index : mesh.indices) parked.indices.push_back(first + index);
         };
         stow(launch.wheel);
+        stow(launch.grip);
         stow(launch.lever);
         for (int i = 0; i < 2; ++i) stow(launch.needle, bowDial(i, 0));
         const std::array parts{&launch.shell, &launch.trim, &launch.hardware, &launch.teak, &parked, &launch.scales};
@@ -1593,13 +1596,18 @@ public:
         const auto indicator = s.addMaterial({.emissive = {.69f, .059f, .009f},
                                               .doubleSided = true,
                                               .name = "outboard dial needles"});
-        const std::array controls{&launch.arch, &launch.wheel, &launch.lever, &launch.needle};
+        // The same swatch as the Jet 190's grip.
+        const auto moulded = s.addMaterial({.roughness = .56f,
+                                            .doubleSided = true,
+                                            .textures = {m_gripMaps[0]->texture(), TextureId{}, m_gripMaps[1]->texture()},
+                                            .name = "moulded grip"});
+        const std::array controls{&launch.arch, &launch.wheel, &launch.lever, &launch.needle, &launch.grip};
         for (std::size_t k = 0; k < controls.size(); ++k) {
             const auto mesh = addMesh(s, *controls[k]);
             if (!mesh) return Error{mesh.error()};
-            const auto material = k == 0 ? tower : k == 3 ? indicator : moving;
+            const auto material = k == 0 ? tower : k == 3 ? indicator : k == 4 ? moulded : moving;
             m_bowParts[k] = s.addInstance({.mesh = *mesh, .material = material});
-            if (k == 3) m_bowParts[4] = s.addInstance({.mesh = *mesh, .material = material});
+            if (k == 3) m_bowParts[5] = s.addInstance({.mesh = *mesh, .material = material});
         }
         return {};
     }
@@ -5478,7 +5486,8 @@ public:
         }
         if (name == "console_depth") return m_yachtPaint.params[2].z * .1;
         if (name == "marine_ready")
-            return m_gelcoat.ready() && m_embossing.ready() && m_registrations.ready() && m_scales.ready();
+            return m_gelcoat.ready() && m_embossing.ready() && m_registrations.ready() && m_scales.ready() &&
+                   m_gripMaps[1].ready();
         if (name == "cruiser_maps")
             return double(
                 std::count_if(m_cruiserMaps.begin(), m_cruiserMaps.end(), [](const auto& map) { return map.ready(); }));
@@ -6350,6 +6359,7 @@ public:
         m_outboardArt = {};
         m_rivaroArt = {};
         m_embossing = {};
+        m_gripMaps = {};
         m_groveMaps.clear();
         m_islandGroves = {};
         m_garden.clear();
@@ -7029,7 +7039,7 @@ private:
         LaunchGear gear;
     };
     std::vector<YardLaunch> m_yardLaunches;
-    std::array<InstanceId, 5> m_bowParts{};
+    std::array<InstanceId, 6> m_bowParts{};
     static constexpr float yachtPropSpeed = 32.f, cruiserPropSpeed = 114.f, outboardPropSpeed = 131.f;
     float propSpeed() const {
         return isYacht() ? yachtPropSpeed : m_cruiser ? cruiserPropSpeed : outboardPropSpeed;
@@ -7077,7 +7087,7 @@ private:
 
     void driveBowrider(const VesselMotion& ship) {
         const auto hull = ship.m_boat.transform;
-        auto [arch, wheel, lever, tach, speed] = m_bowParts;
+        auto [arch, wheel, lever, tach, grip, speed] = m_bowParts;
         const float distance = glm::distance(camera.eye(), glm::vec3(hull[3]));
         const auto leg = m_launchGear.pose(*m_scene, hull, distance, ship.m_rudder, ship.m_propPhase);
         if (&ship == this) {
@@ -7087,7 +7097,8 @@ private:
         m_launchTower.pose(*m_scene, hull, distance);
         m_scene->setTransform(arch, hull);
         for (auto lens : m_launchLights) m_scene->setTransform(lens, hull);
-        m_scene->setTransform(wheel, pivot(hull, Bowrider::hub, -2.35f * ship.m_rudder, Bowrider::wheelAxis()));
+        for (auto id : {wheel, grip})
+            m_scene->setTransform(id, pivot(hull, Bowrider::hub, -2.35f * ship.m_rudder, Bowrider::wheelAxis()));
         m_scene->setTransform(lever, pivot(hull, Bowrider::throttlePivot, -0.71f * ship.m_throttle, Bowrider::right));
         m_scene->setTransform(tach,
                               hull * bowDial(0, ship.m_sail && !ship.capsized() ? 0.12f + 0.83f * std::abs(ship.m_throttle) : 0.f));
@@ -11722,6 +11733,7 @@ private:
     int m_houseLod = -1; // automatic, or a fixed level for a capture
     int m_requestedHouseLod = -1;
     std::array<assets::AssetRef<TextureAsset>, 5> m_cruiserMaps;
+    std::array<assets::AssetRef<TextureAsset>, 2> m_gripMaps;
     assets::AssetRef<TextureAsset> m_registrations, m_gelcoat, m_embossing, m_console, m_scales, m_outboardArt, m_rivaroArt;
     std::vector<assets::AssetRef<TextureAsset>> m_maps;
     std::array<assets::AssetRef<TextureAsset>, 3> m_poleMaps, m_plasterMaps, m_pavingMaps, m_rockMaps;

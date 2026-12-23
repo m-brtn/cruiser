@@ -52,7 +52,7 @@ set(finish_colors
              materials/marine/marine_step_a.png materials/marine/marine_angler.png
              materials/marine/marine_saddle.png
              materials/marine/marine_timber_a.png materials/marine/marine_vinyl_a.png materials/marine/marine_scales.png
-             materials/marine/marine_coat_a.png materials/marine/marine_deck_a.png materials/marine/cedar_a.png
+             materials/marine/marine_coat_a.png materials/marine/marine_grip_a.png materials/marine/marine_deck_a.png materials/marine/cedar_a.png
              materials/marine/sloop_main.png materials/marine/sloop_jib.png materials/marine/mistral.png
              materials/marine/tiki_main.png materials/marine/tiki_jib.png)
 set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm_yacht_transfer.png
@@ -60,6 +60,7 @@ set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm
                   materials/marine/marine_locker_n.png materials/marine/marine_joinery_n.png
                   materials/marine/marine_bluefin_n.png materials/marine/marine_bridge_n.png
                   materials/marine/marine_deck_n.png materials/marine/marine_vinyl_n.png
+                  materials/marine/marine_grip_n.png
                   materials/marine/sloop_main_n.png materials/marine/sloop_jib_n.png
                   materials/marine/tiki_main_n.png materials/marine/tiki_jib_n.png
                   materials/registrations.png

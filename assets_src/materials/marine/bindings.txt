@@ -64,10 +64,10 @@ vessels/jet-190-hull-lod2.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl
 vessels/jet-190-hull-lod3.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
 vessels/jet-190-hull-lod3.qmodel "Cruiser / Teak" materials/marine/marine_deck_a.ktx2 materials/marine/marine_deck_n.ktx2
 vessels/jet-190-hull-lod3.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
-vessels/jet-190-wheel-lod0.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
-vessels/jet-190-wheel-lod1.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
-vessels/jet-190-wheel-lod2.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
-vessels/jet-190-wheel-lod3.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/jet-190-wheel-lod0.qmodel "Cruiser / Jet grip" materials/marine/marine_grip_a.ktx2 materials/marine/marine_grip_n.ktx2
+vessels/jet-190-wheel-lod1.qmodel "Cruiser / Jet grip" materials/marine/marine_grip_a.ktx2 materials/marine/marine_grip_n.ktx2
+vessels/jet-190-wheel-lod2.qmodel "Cruiser / Jet grip" materials/marine/marine_grip_a.ktx2 materials/marine/marine_grip_n.ktx2
+vessels/jet-190-wheel-lod3.qmodel "Cruiser / Jet grip" materials/marine/marine_grip_a.ktx2 materials/marine/marine_grip_n.ktx2
 vessels/motor-yacht-levers-lod0.qmodel "Helm / Graphics" materials/marine/marine_bridge.ktx2 materials/marine/marine_bridge_n.ktx2
 vessels/motor-yacht-seating-lod0.qmodel "Helm / Wheelhouse" materials/marine/marine_wheelhouse.ktx2 -
 vessels/motor-yacht-seating-lod1.qmodel "Helm / Wheelhouse" materials/marine/marine_wheelhouse.ktx2 -
