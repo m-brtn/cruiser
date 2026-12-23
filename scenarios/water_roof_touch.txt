@@ -1,0 +1,38 @@
+# The big cruiser's sliding roof under a thumb: its pad opens and shuts it from the chase view and from the wheel, and
+# only this boat has one.
+section water
+windows off
+set helm 1
+set dither 0
+set sky trades
+set cruise saltmarsh
+until fleet_ready == 1 32
+set wind 1.1
+set swell .01
+set boat_yaw 0
+set boat_x -60
+set boat_z -520
+wait .3
+expect mobile == 1
+expect roof_hatch == 0
+capture shut.png
+touch @helm_roof
+wait .3
+expect roof_raised > .3
+wait 6.2
+expect roof_hatch == 1
+expect roof_motor == 0
+capture open.png
+touch @helm_view
+wait .3
+expect rider_view == 1
+touch @helm_roof
+wait 3.1
+expect roof_hatch > .2
+expect roof_hatch < .8
+expect rider_view == 1
+capture halfway.png
+wait 3.4
+expect roof_hatch == 0
+expect roof_raised == 0
+quit

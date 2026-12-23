@@ -2179,12 +2179,10 @@ public:
         const glm::vec2 d(eye.x - plant.pose[3].x, eye.z - plant.pose[3].z);
         constexpr int n = island::KeyWoods::bearings;
         const float turn = std::atan2(d.y, d.x) * (float(n) / 6.283185f);
+        if (plant.inner) // The canopy hides the screen in the heart of a wood from above.
+            return eye.y - plant.sight > (plant.shown > .5f ? .24f : .20f) * glm::length(d);
         const auto k = unsigned(int(std::floor(turn)) + n);
-        const auto least = std::min(plant.skyline[k % n], plant.skyline[(k + 1) % n]);
-        if (plant.inner) // The canopy hides the screen in the heart of a wood from above, the first rows elsewhere.
-            return eye.y - plant.sight > (plant.shown > .5f ? .24f : .20f) * glm::length(d) ||
-                   (least > 0 && glm::length(d) > 90.f);
-        const float skyline = float(least) / 64.f;
+        const float skyline = float(std::min(plant.skyline[k % n], plant.skyline[(k + 1) % n])) / 64.f;
         return (eye.y - plant.sight) / glm::length(d) < skyline - (plant.shown > .5f ? .03f : .012f);
     }
 
@@ -5024,6 +5022,7 @@ public:
             if (name == "helm_out" && pads.rig) return pads.centres[SheetOut];
             if (name == "helm_canvas" && pads.rig) return pads.centres[Canvas];
             if (name == "helm_turbo" && pads.thunder) return pads.centres[Turbo];
+            if (name == "helm_roof" && pads.used(Hatch)) return pads.centres[Hatch];
         }
         if (m_rescue) {
             if (name == "rescue_signal" && m_rescue->canUseReceiver()) return rescue::button(c.app, name);

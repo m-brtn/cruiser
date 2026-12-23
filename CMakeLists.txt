@@ -375,7 +375,7 @@ if(NOT CMAKE_CROSSCOMPILING)
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_fly_touch.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_fly_touch)
     set_tests_properties(strategy_fly_touch PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
-    foreach(touch last_light_chart_touch last_light_touch last_light_survey_touch water_helm_touch)
+    foreach(touch last_light_chart_touch last_light_touch last_light_survey_touch water_helm_touch water_roof_touch)
         add_test(NAME ${touch} COMMAND cruiser --mobile --window 844x390 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${touch}.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${touch})

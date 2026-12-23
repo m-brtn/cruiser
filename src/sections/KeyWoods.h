@@ -91,7 +91,7 @@ public:
         float range;      // the small ones between the large are left out beyond it, m
         float sight = 0;  // height of what must show of it, see skylines()
         Skyline skyline{};
-        bool inner = false; // of the screen in the heart of a wood, see screen() and gaps()
+        bool inner = false; // of the screen in the heart of a wood, see screen()
     };
     std::vector<Plant> plants;
     static constexpr float everywhere = 1e5f;
@@ -131,7 +131,6 @@ public:
         groundCover(rng, ground);
         if (site.sea) screen(ground);
         skylines();
-        gaps();
     }
 
     // Mangroves stay wider and lower than the catalogue's pose.
@@ -581,52 +580,6 @@ private:
                     least = std::min(least, slopes[std::size_t(needed - 1)]);
                 }
                 plant.skyline[std::size_t(k)] = std::int8_t(glm::clamp(std::floor(least * 64.f), -127.f, 127.f));
-            }
-        }
-    }
-
-    // From which bearings a tree of the screen shows between the trees that are drawn before it. The crowns count as
-    // ellipsoids, and three and a half metres of leaves hide what is behind them.
-    void gaps() {
-        struct Crown {
-            P at;
-            float middle, high, reach;
-            const Skyline* skyline;
-        };
-        std::vector<Crown> crowns;
-        for (const auto& plant : plants)
-            if (plant.kind == Kind::Tree && !plant.inner && plant.range >= everywhere &&
-                plant.group != Group::Coconut && plant.group != Group::Fan) {
-                const float foot = plant.group == Group::Mangrove ? .12f : .34f;
-                crowns.push_back({P(plant.at.x, plant.at.z), plant.at.y + .5f * (foot + .96f) * plant.top,
-                                  .5f * (.96f - foot) * plant.top, .92f * plant.crown, &plant.skyline});
-            }
-        constexpr int columns = 7, rows = 5;
-        for (auto& plant : plants) {
-            if (!plant.inner) continue;
-            const P root(plant.at.x, plant.at.z);
-            const float ground = sample(m_ground, root);
-            for (int k = 0; k < bearings; ++k) {
-                const float a = 6.283185f * float(k) / float(bearings);
-                const P along(std::cos(a), std::sin(a)), across(-along.y, along.x);
-                std::array<float, columns * rows> leaves{};
-                for (const auto& crown : crowns) {
-                    const P off = crown.at - root;
-                    const float before = glm::dot(off, along), aside = glm::dot(off, across);
-                    // Those behind the first rows are not drawn for a low eye, see skylines().
-                    if (before < 0 || before > 70.f || std::abs(aside) > plant.crown + crown.reach ||
-                        (*crown.skyline)[std::size_t(k)] > 0)
-                        continue;
-                    for (int y = 0; y < rows; ++y)
-                        for (int x = 0; x < columns; ++x) {
-                            const float u = (.28f * float(x - columns / 2) * plant.crown - aside) / crown.reach;
-                            const float v = (ground + 1.6f + 1.1f * float(y) - crown.middle) / crown.high;
-                            const float w = 1.f - u * u - v * v;
-                            if (w > 0) leaves[std::size_t(y * columns + x)] += 2.f * crown.reach * std::sqrt(w);
-                        }
-                }
-                const auto open = std::ranges::count_if(leaves, [](float way) { return way < 3.5f; });
-                plant.skyline[std::size_t(k)] = open > 1 ? std::int8_t(-127) : std::int8_t(127);
             }
         }
     }
