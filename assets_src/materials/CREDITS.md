@@ -84,8 +84,8 @@ records tile indices and hinge axes for both assemblies. Display lettering
 is baked into the sheet. The same marine pack terms apply.
 
 `marine_outboard.png` is the [Saltwind outboard wrap](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/outboard.py)
-(4096 × 2048, sRGB). The upper half is the Offshore enamel, foil and service
-markings used by all three Angler drives. The Offshore 115 numerals use
+(4096 × 1024, sRGB). All three Angler drives share the Offshore enamel,
+foil and service markings. The Offshore 115 numerals use
 [Chakra Petch Bold Italic](https://github.com/google/fonts/blob/main/ofl/chakrapetch/ChakraPetch-BoldItalic.ttf),
 copyright 2018 The Chakra Petch Project Authors, under the
 [SIL Open Font License 1.1](https://github.com/google/fonts/blob/main/ofl/chakrapetch/OFL.txt).

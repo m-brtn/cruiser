@@ -226,6 +226,18 @@ bool placement(const std::filesystem::path& dir, int level, float x) {
     const auto& leg = unit->meshes.front();
     const auto& coating = unit->materials.at(leg.material);
     if (coating.baseColorTexture != "materials/marine/marine_outboard.ktx2") return false;
+    // The cowl spans the single Offshore wrap. Unprinted hardware samples its white patch.
+    constexpr glm::vec2 patch(96.f / 4096.f, 948.f / 1024.f);
+    bool hasHardware = false, hasLowerCowl = false;
+    for (const auto& v : leg.vertices) {
+        if (glm::distance(v.uv, patch) < .001f) {
+            hasHardware = true;
+        } else {
+            if (!(v.uv.y >= .171f && v.uv.y <= .863f)) return false;
+            if (v.uv.y > .85f) hasLowerCowl = true;
+        }
+    }
+    if (!hasHardware || !hasLowerCowl) return false;
     const V hub = FleetBoat::anglerHub(x);
     const auto place = FleetBoat::anglerRotor(M(1), x, 0.f);
     float radius = 0, start = 10.f;
@@ -249,7 +261,6 @@ bool placement(const std::filesystem::path& dir, int level, float x) {
         for (int j = 0; j < 3; ++j) {
             const auto& v = leg.vertices[leg.indices[i+j]];
             const auto p = FleetBoat::anglerOrigin(x) + v.position;
-            if (!(v.uv.y > 0.f && v.uv.y < .5f)) return false;
             const auto r = glm::length(glm::vec2(p - hub));
             extent = std::max(extent, r);
             lo = glm::min(lo, p);
