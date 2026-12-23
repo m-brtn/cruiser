@@ -154,7 +154,14 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
             float grain = saturate(light.g*16.);
             s.roughness += (.47-grain) * (leather ? .17 : .086);
 #if !QUENCH_SURFACE_HIT
-            s = relief(s,i.world,(leather ? .00027 : .00009)*grain);
+            [branch] if (leather && quenchMaterial.params[3].w<0) {
+                // The wheel's material holds a normal map in place of the
+                // chart. A punched hole is darker than its shallow bowl.
+                s.normal = quenchNormalFromMap(i,quenchTexture1.SampleGrad(quenchSampler1,i.uv,dx*texel,dy*texel).rgb);
+                s.occlusion = lerp(.35,1.0,smoothstep(.1,.36,grain));
+            } else {
+                s = relief(s,i.world,(leather ? .00027 : .00009)*grain);
+            }
 #endif
             s.metallic = carbon ? .09 : 0.;
         }

@@ -48,6 +48,9 @@ def shared_graphics(key, folder, archive):
         for label, path in surfaces.items():
             slot, = (m for m in index["materials"] if m.get("name") == label)
             texture = slot["pbrMetallicRoughness"].pop("baseColorTexture")
+            if label == "Helm / Graphics":
+                # The game loads the relief of the wheel leather with the sheet.
+                slot.pop("normalTexture", None)
             start, size = index["images"][index["textures"][texture["index"]]["source"]]["slice"]
             original = CATALOG.parent / "Detail/Surfaces/Marine" / path
             package.seek(start)

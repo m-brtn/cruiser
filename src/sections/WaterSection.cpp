@@ -6342,6 +6342,7 @@ public:
         m_gelcoat = {};
         m_console = {};
         m_bridgeAtlas = {};
+        m_bridgeRelief = {};
         m_wheelhouse = {};
         m_bridge = {};
         m_anglerBridge = {};
@@ -6465,7 +6466,22 @@ private:
         return paint;
     }
     BridgeDisplay m_bridge, m_express, m_anglerBridge;
-    assets::AssetRef<TextureAsset> m_bridgeAtlas, m_wheelhouse;
+    assets::AssetRef<TextureAsset> m_bridgeAtlas, m_bridgeRelief, m_wheelhouse;
+
+    void loadBridge() {
+        if (m_bridgeAtlas) return;
+        m_bridgeAtlas = m_scans->loadTexture("materials/marine/marine_bridge.ktx2");
+        m_bridgeRelief = m_scans->loadTexture("materials/marine/marine_bridge_n.ktx2");
+    }
+
+    // The print shows as soon as it is there, the relief of the leather follows.
+    bool dressBridge(BridgeDisplay& display) {
+        if (!m_bridgeAtlas.ready()) return false;
+        display.sheet(*m_scene, m_bridgeAtlas->texture());
+        if (m_bridgeRelief.ready()) display.emboss(*m_scene, m_bridgeRelief->texture());
+        return true;
+    }
+
     Result<void> buildFleet(Scene& scene, SurfaceId surface, SurfaceId bridge, SurfaceId inlay, TextureId skyline) {
         const auto numbers = m_strategy ? m_registrations->texture() : m_console->texture();
         // The shader gives the coat to gelcoat and window bands only: the mesh carries every finish of a yacht.
@@ -6687,13 +6703,11 @@ private:
     bool powerBridge(BridgeDisplay& display, const VesselMotion& ship, bool occupied, float distance) {
         const bool angler = &display == &m_anglerBridge;
         if (occupied && !angler) display.loadProbes(*m_scans);
-        if (!m_strategy && (occupied || distance < 28.f) && !m_bridgeAtlas)
-            m_bridgeAtlas = m_scans->loadTexture("materials/marine/marine_bridge.ktx2");
+        if (!m_strategy && (occupied || distance < 28.f)) loadBridge();
         if (!m_strategy && !angler && (occupied || distance < 10.f) && !m_wheelhouse)
             m_wheelhouse = m_scans->loadTexture("materials/marine/marine_wheelhouse.ktx2");
         if (!angler && m_wheelhouse.ready()) display.trim(*m_scene, m_wheelhouse->texture(), m_embossing->texture());
-        if (!m_bridgeAtlas.ready()) return false;
-        display.sheet(*m_scene, m_bridgeAtlas->texture());
+        if (!dressBridge(display)) return false;
         if (!occupied || ship.capsized()) return false;
         const auto at = ship.m_boat.position;
         BridgeDisplay::Contacts targets;
@@ -6789,9 +6803,8 @@ private:
                         m_scene->setTransform(id, glm::rotate(glm::translate(pose, station.centre + centre), angle, axis));
                     };
                     const float distance = glm::distance(eye, world(station.centre));
-                    if (distance < 28.f && !m_bridgeAtlas)
-                        m_bridgeAtlas = m_scans->loadTexture("materials/marine/marine_bridge.ktx2");
-                    if (m_bridgeAtlas.ready()) m_bridge.sheet(*m_scene, m_bridgeAtlas->texture());
+                    if (distance < 28.f) loadBridge();
+                    dressBridge(m_bridge);
                     station.pose(*m_scene, pose, distance, ship.m_rudder, ship.m_throttle, live, night,
                                  m_bridge.material);
                     if (!a.pilot) continue;

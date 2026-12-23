@@ -65,6 +65,9 @@ the current four deck levels, including the open-back chairs and their
 slides, the forward cooler seats, the post, hardtop mounts, parked
 pantograph and foredeck fittings. The chair dimensions draw on the
 [Boca Sport Gen. 2](https://tacomarine.com/taco-seating-helm-chairs-ha4-25-gen2).
+Saltwind revision `eb1d504d8e2222e9b1dd93126a84959054cc7876` supplies
+the console pad, displays, throttle, steering boss, compass flange, wheel
+leather and quarter step, and moves the seats 0.16 m towards the wheel.
 Each level keeps the glass in `angler`,
 the mouldings and hardware in `angler-deck`, and the display faces, bezels
 and overhead electronics in `angler-station`. The screens share the

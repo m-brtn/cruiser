@@ -80,7 +80,9 @@ in `marine_bridge.png` (4096 × 4096, sRGB). The upper half carries
 ten instrument faces and two masks. The lower half carries the [control
 surfaces](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Surfaces/Marine/console_art.py).
 The [mounting profile](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Surfaces/Marine/profile.json)
-records tile indices and hinge axes for both assemblies. Display lettering
+records tile indices and hinge axes for both assemblies. The wheel leather
+and its relief in `marine_bridge_n.png` (2048 × 2048, linear) follow Saltwind
+revision `6cd1979035d713e98c1f5bff2756be4849dfd1b9`. Display lettering
 is baked into the sheet. The same marine pack terms apply.
 
 `marine_outboard.png` is the [Saltwind outboard wrap](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/outboard.py)

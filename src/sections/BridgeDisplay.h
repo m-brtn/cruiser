@@ -17,6 +17,10 @@ struct BridgeDisplay {
     static constexpr float interval = 12 * metres;
     quench::render::MaterialDesc panel{};
     quench::render::MaterialId material{};
+    // The wheel shows printed parts only. Its copy of the panel carries the
+    // relief of the leather in place of the chart.
+    quench::render::MaterialId wheel{};
+    quench::render::TextureId relief{};
     SoundingGrid<width, height, metres> grid;
     V centre{};
     bool live = false, failed = false;
@@ -47,7 +51,27 @@ struct BridgeDisplay {
     void sheet(quench::render::Scene& scene, quench::render::TextureId texture) {
         if (panel.textures[0] == texture) return;
         panel.textures[0] = texture;
+        show(scene);
+    }
+
+    void emboss(quench::render::Scene& scene, quench::render::TextureId normals) {
+        if (relief == normals) return;
+        relief = normals;
+        show(scene);
+    }
+
+    quench::render::MaterialDesc grip() const {
+        auto desc = panel;
+        desc.textures[1] = relief;
+        // A negative chart scale tells the shader what texture 1 holds.
+        desc.params[3] = glm::vec4(0, 0, 0, relief ? -1.f : 0.f);
+        desc.name = "helm wheel";
+        return desc;
+    }
+
+    void show(quench::render::Scene& scene) {
         scene.setMaterial(material, panel);
+        scene.setMaterial(wheel, grip());
     }
 
     // Keep the standard Quench material for the exterior camera. Activate
@@ -88,7 +112,7 @@ struct BridgeDisplay {
         if (reflecting != active) {
             panel.textures[2] = active ? day->texture() : quench::render::TextureId{};
             panel.textures[3] = active ? transfer->texture() : quench::render::TextureId{};
-            scene.setMaterial(material, panel);
+            show(scene);
         }
         reflecting = active;
         const auto fit = [&](quench::render::MaterialId id, quench::render::MaterialDesc desc) {
@@ -198,6 +222,7 @@ struct BridgeDisplay {
                  .wetness = 0.f,
                  .snow = 0.f};
         material = scene.addMaterial(panel);
+        wheel = scene.addMaterial(grip());
     }
 
     bool chart(quench::render::Scene& scene, V position, float level, const auto& floor, const Contacts& targets,
@@ -271,7 +296,7 @@ struct BridgeDisplay {
         }
         panel.params[2] = {glm::degrees(std::asin(glm::clamp(-pose[2].y, -1.f, 1.f))),
                            glm::degrees(std::atan2(pose[0].y, pose[1].y)), dimmer, sweep};
-        scene.setMaterial(material, panel);
+        show(scene);
     }
 };
 } // namespace demo

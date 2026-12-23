@@ -1309,6 +1309,8 @@ station has two 512 × 256 panoramas traced inside its own housing and a
 512 × 1040 transfer map. The glass, chrome and leather respond to the
 direction of the eye, sun and lamps. Static transfer omits moving
 equipment. Chart marks and contact positions come from the game.
+The steering wheels have a material of their own, with the relief of the
+leather in the slot where the displays keep the chart.
 
 To refresh a published pack, run `python3 tools/assets/import_finishes.py`
 with Saltwind checked out at `../saltmarsh`. Review the generated bindings

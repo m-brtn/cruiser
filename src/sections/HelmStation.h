@@ -17,7 +17,7 @@ struct HelmStation {
         {0, -1.04f, .22755146f}, {.65f, 1.612f, -.18f}, {0, .49f, 1}, {1.15f, 1.538f, -.222f}};
     static constexpr Mount yacht{{0, -2.79628611f, 0}, {0, 6.098f, -3.012f}, {0, .715f, 1}, {.529f, 6.037f, -2.989f}};
     Mount mount{};
-    Material graphic{}, trim{};
+    Material graphic{}, leather{}, trim{};
     BoatModule station, wheel, levers, seating;
     float rim = 0.f, throwAngle = 0.f;
     int gear = 0;
@@ -27,10 +27,12 @@ struct HelmStation {
         expressLayout = sport;
         mount = sport ? express : yacht;
         graphic = bridge.material;
+        leather = bridge.wheel;
         trim = bridge.seat;
         auto module = [&](BoatModule& part, std::string_view suffix) {
             return part.load(scene, std::format("{}-{}", sport ? "sport-cruiser" : "motor-yacht", suffix),
-                             mount.origin, {{"Helm / Graphics", graphic, false}, {"Helm / Wheelhouse", trim},
+                             mount.origin, {{"Helm / Graphics", &part == &wheel ? leather : graphic, false},
+                                            {"Helm / Wheelhouse", trim},
                                             {"Helm / Binnacle", bridge.satin},
                                             {"Helm / Stainless", bridge.chrome}, {"Helm / Lacquer", bridge.lacquer}});
         };
@@ -44,6 +46,7 @@ struct HelmStation {
         expressLayout = first.expressLayout;
         mount = first.mount;
         graphic = first.graphic;
+        leather = first.leather;
         trim = first.trim;
         station.instanceOf(scene, first.station);
         wheel.instanceOf(scene, first.wheel);
@@ -84,7 +87,8 @@ struct HelmStation {
         const glm::vec4 panel{glm::vec3(hull[3]), float(controls)};
         for (const BoatModule* part : {&station, &wheel, &levers})
             for (const auto& cut : part->cuts[part->lod])
-                if (cut.surface == graphic) scene.setInstanceColor(cut.instance, glm::vec4(1), panel);
+                if (cut.surface == graphic || cut.surface == leather)
+                    scene.setInstanceColor(cut.instance, glm::vec4(1), panel);
     }
 };
 } // namespace demo

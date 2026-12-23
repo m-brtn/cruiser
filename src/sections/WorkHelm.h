@@ -24,7 +24,7 @@ struct WorkHelm {
         cardHeight = name == "angler" ? .172f : name == "pilot-boat-upper" ? .146f : .126f;
         const auto module = [&](BoatModule& part, std::string_view suffix) {
             return part.load(scene, std::format("{}-{}", name, suffix), origin,
-                             {{"Helm / Graphics", bridge.material, false},
+                             {{"Helm / Graphics", &part == &wheel ? bridge.wheel : bridge.material, false},
                               {"Cruiser / Glazing", glass, false},
                               {"Helm / Stainless", bridge.chrome},
                               {"Helm / Binnacle", bridge.satin}});
