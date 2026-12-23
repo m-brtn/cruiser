@@ -93,9 +93,11 @@ The short right throttle trigger and longer left brake and reverse lever
 each pivot independently on the turning handlebar assembly.
 
 Saltwind's `Library/spark_surface.py` supplies the original Skipper tread,
-polymer and grip maps. The member GLBs embed the colour and normal pairs
-from `Detail/Surfaces` at all four levels. The footwells and boarding step
-share the tread. The knee pads and handlebar grips share the rubber dots.
+polymer and grip maps. The nearest GLBs embed all six colour and normal
+maps from `Detail/Surfaces`. The second level keeps the tread colour map
+for the drainage grooves. The outer two use averaged tints and adjusted
+roughness. The footwells and boarding step share the tread. The knee pads
+and handlebar grips share the rubber dots.
 The saddle retains the shared marine vinyl. See Saltwind's
 `Detail/Surfaces/Jetcraft.md` for the map scales and usage terms.
 
