@@ -188,21 +188,33 @@ public:
         mean /= double(field.size());
         const glm::dvec2 deviation = glm::sqrt(square / double(field.size()) - mean * mean);
         const V2 offset(mean), gain(.25 / glm::max(deviation, glm::dvec2(1e-6)));
+        for (V2& v : field) v = (v - offset) * gain + .5f;
+        return tiles(field);
+    }
+
+    // The volume's slices as tiles of the strip, two slices a texel, each field from 0 to 1 as a byte. The columns are
+    // copied without wrapping them by a remainder: Apple's clang 21 vectorises (x + n - 1) % n as if the columns ran on
+    // without a break, into the next row and, at the very end, out of the volume.
+    static std::vector<std::byte> tiles(const std::vector<V2>& field) {
+        constexpr int n = kNoise;
         std::vector<std::byte> pixels(std::size_t(kStrip * n * 4));
         for (int z = 0; z < n; ++z)
-            for (int y = 0; y < n; ++y)
-                for (int x = 0; x < kTile; ++x) {
-                    const auto texel = [&](int slice) {
-                        const V2 v = field[std::size_t((x + n - 1) % n + n * (y + n * (slice % n)))];
-                        return glm::clamp((v - offset) * gain + .5f, V2(0), V2(1)) * 255.f + .5f;
-                    };
-                    const V2 a = texel(z), b = texel(z + 1);
-                    auto* out = &pixels[std::size_t(4 * (z * kTile + x + kStrip * y))];
-                    out[0] = std::byte(a.x);
-                    out[1] = std::byte(a.y);
-                    out[2] = std::byte(b.x);
-                    out[3] = std::byte(b.y);
-                }
+            for (int y = 0; y < n; ++y) {
+                const V2* here = &field[std::size_t(n * (y + n * z))];
+                const V2* next = &field[std::size_t(n * (y + n * ((z + 1) % n)))];
+                auto* row = &pixels[std::size_t(4 * (z * kTile + kStrip * y))];
+                const auto put = [&](int x, int column) {
+                    const V2 a = glm::clamp(here[column], V2(0), V2(1)) * 255.f + .5f;
+                    const V2 b = glm::clamp(next[column], V2(0), V2(1)) * 255.f + .5f;
+                    row[4 * x] = std::byte(a.x);
+                    row[4 * x + 1] = std::byte(a.y);
+                    row[4 * x + 2] = std::byte(b.x);
+                    row[4 * x + 3] = std::byte(b.y);
+                };
+                for (int x = 0; x < n; ++x) put(x + 1, x);
+                put(0, n - 1);
+                put(n + 1, 0);
+            }
         return pixels;
     }
 

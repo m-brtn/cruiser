@@ -447,6 +447,32 @@ bool streams() {
         }
     return true;
 }
+
+// Each texel of the plume's tiles comes from its own column, row and slices, the borders from the other side.
+bool noiseTiles() {
+    constexpr int n = WashPlume::kNoise, tile = WashPlume::kTile, strip = WashPlume::kStrip;
+    // Two volumes, so that every byte names its place: column and row, then row and slice.
+    for (const bool deep : {false, true}) {
+        std::vector<glm::vec2> field;
+        field.reserve(std::size_t(n * n * n));
+        for (int z = 0; z < n; ++z)
+            for (int y = 0; y < n; ++y)
+                for (int x = 0; x < n; ++x)
+                    field.push_back(glm::vec2(deep ? glm::ivec2(y, z) : glm::ivec2(x, y)) / 255.f);
+        const auto pixels = WashPlume::tiles(field);
+        if (pixels.size() != std::size_t(strip * n * 4)) return false;
+        for (int z = 0; z < n; ++z)
+            for (int y = 0; y < n; ++y)
+                for (int x = 0; x < tile; ++x) {
+                    const int column = x == 0 ? n - 1 : x == n + 1 ? 0 : x - 1, after = (z + 1) % n;
+                    const std::array want = deep ? std::array{y, z, y, after} : std::array{column, y, column, y};
+                    for (int i = 0; i < 4; ++i)
+                        if (int(pixels[std::size_t(4 * (z * tile + x + strip * y) + i)]) != want[std::size_t(i)])
+                            return false;
+                }
+    }
+    return true;
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -465,6 +491,10 @@ int main(int argc, char** argv) {
     }
     if (!streams()) {
         std::cerr << "Aerated stream record failed\n";
+        return 1;
+    }
+    if (!noiseTiles()) {
+        std::cerr << "The tiles of the plume's noise are out of place\n";
         return 1;
     }
     for (int i = 0; i < 4; ++i) {
