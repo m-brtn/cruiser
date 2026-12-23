@@ -34,9 +34,12 @@ if(QUENCH_HEADLESS)
     return()
 endif()
 
+# The short cruise for the website: the archipelago, four craft and only the assets they use.
+option(CRUISER_ISLES "Build the archipelago's four-craft cruise without the town" OFF)
+
 include(assets_src/vessels/models.cmake)
-quench_cook_assets(cruiser_finishes SOURCE_DIR assets_src
-    TEXTURES materials/rock_face_03_diff_4k.jpg
+set(finish_colors
+             materials/rock_face_03_diff_4k.jpg
              materials/plaster_color.jpg materials/limestone_color.jpg
              materials/wood_color.jpg materials/foliage_color.jpg
              materials/cruiser_enamel_a.png materials/marine/marine_console.png materials/marine/marine_bridge.png
@@ -51,8 +54,8 @@ quench_cook_assets(cruiser_finishes SOURCE_DIR assets_src
              materials/marine/marine_timber_a.png materials/marine/marine_vinyl_a.png materials/marine/marine_scales.png
              materials/marine/marine_coat_a.png materials/marine/marine_deck_a.png materials/marine/cedar_a.png
              materials/marine/sloop_main.png materials/marine/sloop_jib.png materials/marine/mistral.png
-             materials/marine/tiki_main.png materials/marine/tiki_jib.png
-    DATA_TEXTURES materials/marine/helm_express_transfer.png materials/marine/helm_yacht_transfer.png
+             materials/marine/tiki_main.png materials/marine/tiki_jib.png)
+set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm_yacht_transfer.png
                   materials/cruiser_stainless_mr.png materials/cruiser_vinyl_mr.png
                   materials/marine/marine_locker_n.png materials/marine/marine_joinery_n.png
                   materials/marine/marine_bluefin_n.png
@@ -63,10 +66,31 @@ quench_cook_assets(cruiser_finishes SOURCE_DIR assets_src
                   materials/rock_face_03_arm_2k.jpg materials/rock_face_03_nor_gl_4k.jpg
                   materials/plaster_mr.jpg materials/plaster_normal.jpg materials/limestone_mr.jpg materials/limestone_normal.jpg
                   materials/wood_mr.jpg materials/wood_normal.jpg
-                  materials/foliage_normal.jpg
-    FILES vessels/CREDITS.md strand/placement.txt strand/tern-spit.txt strand/CREDITS.md
+                  materials/foliage_normal.jpg)
+set(finish_files vessels/CREDITS.md strand/placement.txt strand/tern-spit.txt strand/CREDITS.md
           strand/lagoon-garden.txt strand/tern-garden.txt strand/trial-ledge.txt
           aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md vegetation/CREDITS.md)
+set(profile "${CMAKE_CURRENT_SOURCE_DIR}/assets_src/materials/marine/bindings.txt")
+set(cook_options)
+if(CRUISER_ISLES)
+    list(FILTER cruiser_vessels INCLUDE REGEX "^vessels/(jet-190|angler|sport-cruiser|bowrider)-")
+    # Bowrider and yacht finishes stay: the Sport Cruiser and the helms share them.
+    set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail)")
+    list(FILTER finish_colors EXCLUDE REGEX "${unused}")
+    list(FILTER finish_data EXCLUDE REGEX "${unused}")
+    list(FILTER finish_files EXCLUDE REGEX "saltmarsh/|-garden|tern-spit|trial-ledge")
+    # Keep the slots of the packed models, the tool rejects any others.
+    file(STRINGS "${profile}" slots REGEX "^vessels/(jet-190|angler|sport-cruiser|bowrider)-")
+    list(JOIN slots "\n" slot_lines)
+    set(profile "${CMAKE_CURRENT_BINARY_DIR}/bindings.txt")
+    file(CONFIGURE OUTPUT "${profile}" CONTENT "@slot_lines@\n" @ONLY)
+    # One small download for desktops and phones, transcoded to what the browser samples.
+    set(CRUISER_TEXTURE_SIZE 1024 CACHE STRING "Largest texture side in the archipelago build")
+    set(pack_options --compact)
+    set(cook_options TEXTURE_FORMAT basis TEXTURE_MAX_SIZE ${CRUISER_TEXTURE_SIZE})
+endif()
+quench_cook_assets(cruiser_finishes SOURCE_DIR assets_src TEXTURES ${finish_colors} DATA_TEXTURES ${finish_data}
+    FILES ${finish_files} ${cook_options})
 set(cruiser_models
     ${cruiser_vessels} strand/strand-key-lod0.glb strand/strand-branch-lod0.glb strand/tern-spit-lod0.glb
     strand/corals.glb strand/reef-lagoon.glb strand/reef-lip.glb
@@ -86,21 +110,27 @@ set(cruiser_models
     vegetation/sea-oats-1-lod0.glb vegetation/sea-oats-2-lod0.glb vegetation/sea-oats-3-lod0.glb
     vegetation/sea-oats-1-lod3.glb vegetation/sea-oats-2-lod3.glb vegetation/sea-oats-3-lod3.glb
     vehicles/GTBody.glb vehicles/GTWheel.glb vehicles/GTCaliper.glb vehicles/GTBrake.glb vehicles/GTReverse.glb)
+if(CRUISER_ISLES)
+    list(FILTER cruiser_models EXCLUDE REGEX "^vehicles/|vegetation/garden|strand/(tern-spit|corals|reef-(lagoon|lip))")
+endif()
 # The mobile and desktop distance bands select authored members directly.
 # A second simplification inside each member wastes space and can break
 # a skinned sail. Only the house requests internal levels by number.
-quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src MODELS ${cruiser_models} MODEL_OPTIONS --lods 1)
+quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src MODELS ${cruiser_models} MODEL_OPTIONS --lods 1
+    ${cook_options})
 get_target_property(raw_dir cruiser_leaves QUENCH_COOK_OUTPUT_DIR)
-set(house_source saltmarsh/Saltmarsh.glb)
-quench_cook_assets(cruiser_house SOURCE_DIR assets_src OUTPUT_DIR "${raw_dir}" MODELS ${house_source})
-list(APPEND cruiser_models "${house_source}")
+if(NOT CRUISER_ISLES)
+    set(house_source saltmarsh/Saltmarsh.glb)
+    quench_cook_assets(cruiser_house SOURCE_DIR assets_src OUTPUT_DIR "${raw_dir}" MODELS ${house_source})
+    list(APPEND cruiser_models "${house_source}")
+    set(house_target cruiser_house)
+endif()
 
 # Keep the raw cook separate so individual models can be rebuilt in parallel
 # without racing another LOD for ownership of an image.
 set(bundle_dir "${CMAKE_CURRENT_BINARY_DIR}/quench_cooked/cruiser_shared")
 set(model_index "${CMAKE_CURRENT_BINARY_DIR}/models.txt")
 get_target_property(finish_dir cruiser_finishes QUENCH_COOK_OUTPUT_DIR)
-set(profile "${CMAKE_CURRENT_SOURCE_DIR}/assets_src/materials/marine/bindings.txt")
 list(TRANSFORM cruiser_models REPLACE "[.]glb$" ".qmodel" OUTPUT_VARIABLE cooked_models)
 list(SORT cooked_models)
 list(JOIN cooked_models "\n" model_lines)
@@ -108,9 +138,9 @@ file(CONFIGURE OUTPUT "${model_index}" CONTENT "@model_lines@\n" @ONLY)
 list(TRANSFORM cooked_models PREPEND "${raw_dir}/")
 add_custom_command(OUTPUT "${bundle_dir}.stamp"
     COMMAND ${CMAKE_COMMAND} -E rm -rf "${bundle_dir}"
-    COMMAND "${pack_models}" "${raw_dir}" "${bundle_dir}" "${model_index}" "${profile}" "${finish_dir}"
+    COMMAND "${pack_models}" "${raw_dir}" "${bundle_dir}" "${model_index}" "${profile}" "${finish_dir}" ${pack_options}
     COMMAND ${CMAKE_COMMAND} -E touch "${bundle_dir}.stamp"
-    DEPENDS "${pack_models}" cruiser_leaves cruiser_house cruiser_finishes "${model_index}" "${profile}" ${cooked_models}
+    DEPENDS "${pack_models}" cruiser_leaves ${house_target} cruiser_finishes "${model_index}" "${profile}" ${cooked_models}
     COMMENT "Sharing identical model textures"
     VERBATIM)
 add_custom_target(cruiser_shared DEPENDS "${bundle_dir}.stamp")
@@ -150,6 +180,16 @@ if(CRUISER_START)
     set_property(SOURCE src/Demo.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_START="${CRUISER_START}")
 endif()
 
+if(CRUISER_ISLES)
+    set_property(SOURCE src/Demo.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_ISLES_ONLY=1)
+    if(EMSCRIPTEN)
+        # The site's cover with the download's progress in place of the engine's plain page.
+        set(shell "${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html")
+        target_link_options(cruiser PRIVATE "SHELL:--shell-file ${shell}")
+        set_property(TARGET cruiser APPEND PROPERTY LINK_DEPENDS "${shell}")
+    endif()
+endif()
+
 # Quench merges the asset folders incrementally. A map that now shares a
 # path with another mesh can otherwise survive in the old package forever.
 if(EMSCRIPTEN OR (CMAKE_SYSTEM_NAME STREQUAL "iOS" AND CMAKE_GENERATOR STREQUAL "Xcode"))
@@ -187,7 +227,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS" AND CMAKE_GENERATOR STREQUAL "Xcode")
         set(ios_page_baker "${CRUISER_HOST_BAKE_PAGES}")
     endif()
 endif()
-if(cluster_lod_api AND (NOT CMAKE_CROSSCOMPILING OR ios_page_baker))
+if(cluster_lod_api AND NOT CRUISER_ISLES AND (NOT CMAKE_CROSSCOMPILING OR ios_page_baker))
     file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/MeshStream.h" page_api REGEX "bakePages")
     if(ios_page_baker AND NOT page_api)
         message(FATAL_ERROR "This Quench checkout cannot stream spatial pages")
@@ -313,7 +353,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND NOT CMAKE_CROSSCOMPILING)
     include(studio/Studio.cmake)
 endif()
 
-if(NOT CMAKE_CROSSCOMPILING)
+if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     enable_testing()
     add_test(NAME model_integrity COMMAND cruiser_pack_models
         "${raw_dir}" "${bundle_dir}" "${model_index}" "${profile}" "${finish_dir}" --verify)

@@ -4,6 +4,8 @@
 #include "../src/sections/SailPrint.h"
 #include <quench/assets/Model.h>
 
+#include <glm/common.hpp>
+
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
@@ -76,9 +78,25 @@ struct Finishes {
     }
 };
 
+// For the download on the website: keep every authored level and vertex, but drop the digits no screen shows. The low
+// bytes become zero and pack well. Equal positions stay equal, so seams between parts and levels do not open.
+// Plants and ground go to a grid of a millimetre. Craft are seen from arm's length and shine: they keep 1/8 mm.
+void trim(quench::assets::ModelData& model, bool craft) {
+    const auto snap = [](auto v, float steps) { return glm::round(v * steps) / steps; };
+    for (auto& mesh : model.meshes)
+        for (auto& v : mesh.vertices) {
+            v.position = snap(v.position, craft ? 8192.f : 1024.f);
+            v.normal = snap(v.normal, craft ? 512.f : 128.f);
+            v.uv = snap(v.uv, craft ? 16384.f : 4096.f);
+            v.color = snap(v.color, craft ? 2048.f : 256.f);
+            v.tangent = snap(v.tangent, craft ? 256.f : 64.f);
+        }
+}
+
 struct Pack {
     fs::path source, dest;
     Finishes& finishes;
+    bool compact = false;
     std::map<std::string, std::string> paths;
     std::multimap<std::size_t, std::string> candidates;
     std::uintmax_t saved = 0;
@@ -144,7 +162,8 @@ struct Pack {
         const auto bytes = read(source / name);
         auto model = quench::assets::readModel(bytes);
         if (!model) throw std::runtime_error(name + ": " + model.error());
-        bool changed = false;
+        bool changed = compact;
+        if (compact) trim(*model, name.starts_with("vessels/") || name.starts_with("aircraft/"));
         for (auto& m : model->materials) {
             changed |= finishes.apply(name, m);
             changed |= share(m.baseColorTexture);
@@ -207,11 +226,12 @@ struct Verification {
 
 int main(int argc, char** argv) try {
     const bool verify = argc == 7 && std::string_view(argv[6]) == "--verify";
-    if (argc != 6 && !verify)
+    const bool compact = argc == 7 && std::string_view(argv[6]) == "--compact";
+    if (argc != 6 && !verify && !compact)
         throw std::runtime_error(
-            "Usage: cruiser_pack_models source destination model-list profile finishes [--verify]");
+            "Usage: cruiser_pack_models source destination model-list profile finishes [--verify | --compact]");
     Finishes finishes(argv[4], argv[5]);
-    Pack pack{argv[1], argv[2], finishes};
+    Pack pack{argv[1], argv[2], finishes, compact};
     Verification verification{argv[1], argv[2], finishes};
     std::ifstream names(argv[3]);
     std::string name;
