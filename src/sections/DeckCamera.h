@@ -53,10 +53,13 @@ struct DeckLook {
     }
 };
 
-// Jet 190. The seat moves with the deck, the upper body yields to the load
+// The seat moves with the deck, the upper body yields to the load
 // and the eyes track the turn. All spring integration runs at the hull tick.
 struct DeckCamera {
-    static constexpr glm::vec3 seat{0.f, 1.71f, .24f};
+    struct Mount {
+        glm::vec3 eye; // Resting eye in the hull's waterline frame.
+        float down, fovY; // Degrees.
+    };
     struct Spring {
         glm::vec3 value{}, rate{};
 
@@ -69,12 +72,12 @@ struct DeckCamera {
     glm::vec3 lastVelocity{};
     bool primed = false;
 
-    void step(const quench::BoatDynamics::Motion& body, float centreHeight, float dt) {
+    void step(const Mount& mount, const quench::BoatDynamics::Motion& body, float centreHeight, float dt) {
         const auto axes = glm::mat3_cast(body.rotation);
         const auto local = glm::transpose(axes);
         // Measure acceleration at the shoulders. Rolling into a turn moves
         // them before the hull has developed much lateral acceleration.
-        const auto arm = axes * (seat - glm::vec3(0, centreHeight + .28f, 0));
+        const auto arm = axes * (mount.eye - glm::vec3(0, centreHeight + .28f, 0));
         const auto velocity = body.velocity + glm::cross(body.angular, arm);
         const auto acceleration = primed ? (velocity - lastVelocity) / dt : glm::vec3(0);
         lastVelocity = velocity;
@@ -93,17 +96,17 @@ struct DeckCamera {
         gaze.step(glm::clamp(angles, -limit, limit), 15.f, .68f, dt);
     }
 
-    void apply(OrbitCamera& view, const glm::mat4& hull, glm::vec2 glance = {}) const {
-        const glm::vec3 eye(hull * glm::vec4(seat + sway.value, 1));
+    void apply(const Mount& mount, OrbitCamera& view, const glm::mat4& hull, glm::vec2 glance = {}) const {
+        const glm::vec3 eye(hull * glm::vec4(mount.eye + sway.value, 1));
         auto head = glm::rotate(hull, gaze.value.y - glance.x, glm::vec3(0, 1, 0));
-        head = glm::rotate(head, gaze.value.x - glm::radians(7.8f) - glance.y, glm::vec3(1, 0, 0));
+        head = glm::rotate(head, gaze.value.x - glm::radians(mount.down) - glance.y, glm::vec3(1, 0, 0));
         head = glm::rotate(head, gaze.value.z, glm::vec3(0, 0, 1));
         const auto look = -glm::vec3(head[2]);
         view.up = glm::vec3(head[1]);
         view.yaw = std::atan2(-look.x, -look.z);
         view.pitch = std::atan2(-look.y, std::hypot(look.x, look.z));
         view.distance = 4.f;
-        view.fovY = glm::radians(56.f);
+        view.fovY = glm::radians(mount.fovY);
         view.target = eye + look * view.distance;
     }
 };

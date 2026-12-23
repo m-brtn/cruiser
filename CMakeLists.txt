@@ -129,7 +129,7 @@ add_custom_target(cruiser_build_info
 
 
 quench_add_game(cruiser
-    NAME "Cruiser"
+    NAME "Cruiser: Saltmarsh"
     BUNDLE_ID org.quench.demo.cruiser
     ICON icon/icon.png
     ASSETS assets

@@ -251,7 +251,7 @@ def master(work, film, cuts, starts, full):
             ]
     else:
         soundtrack, codec = promo_sound(work, cuts, starts, full)
-        metadata = ["-metadata", "title=Cruiser — Saltwater Rush"]
+        metadata = ["-metadata", "title=Cruiser: Saltmarsh — Saltwater Rush"]
     args = ["ffmpeg", "-v", "error", "-xerror", "-n"]
     source = work / "4K.mp4"
     small = work / "Mobile.mp4"

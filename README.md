@@ -1,9 +1,9 @@
-# Cruiser
+# Cruiser: Saltmarsh
 
-Cruiser is a coastal boating game built on [Quench 0.35.0](https://github.com/m-brtn/Quench/commit/88cec45a5f0273e1907e65b52dc4e8a256c366e3).
+Cruiser: Saltmarsh is a coastal boating game built on [Quench 0.35.0](https://github.com/m-brtn/Quench/commit/88cec45a5f0273e1907e65b52dc4e8a256c366e3).
 Take the helm, direct the fleet from the chart or fly the Cay 172 above the islands.
 
-[Drive the Cruiser in a WebGPU browser](https://m-brtn.github.io/Quench/?--helm) ·
+[Try the WebGPU boating demo](https://m-brtn.github.io/Quench/?--helm) ·
 [Play on macOS](#play-on-macos) · [Lifeline](#lifeline) · [Last Light](#last-light) · [Controller](#controller) · [What's new in 0.32.0](docs/releases/v0.32.0.md)
 
 In the Quench web demo, hold **W** to accelerate and use **A/D** to turn.
@@ -170,7 +170,7 @@ and mangroves least. The outer branches respond faster than the trunk.
 The game builds from the checked-in GLBs without the catalog.
 Saltwind owns reusable models and their LODs. See [model sourcing](AGENTS.md).
 Update the catalog first. Import the published meshes and verify the resulting
-GLBs and credits byte for byte from the Cruiser checkout.
+GLBs and credits byte for byte from the game checkout.
 
 ```sh
 python3 -B tools/assets/import_groves.py ../saltmarsh/Library
@@ -181,7 +181,7 @@ python3 -B tools/assets/import_strand.py --check
 
 The check uses the sibling checkout only during asset updates. The
 Saltwind offline exporter still reads the historical plant definitions
-in Cruiser. Keep these available for catalog builds. Neither game mode
+in the game repository. Keep these available for catalog builds. Neither game mode
 calls the tree generators, including while a detailed model loads.
 
 The low vegetation uses Saltwind's Coastal Shrub and Sea Oats models from
@@ -341,7 +341,8 @@ to see the Jet 190 turn from the helm.
 ## Play on macOS
 
 Download the [Mac release](https://github.com/m-brtn/cruiser/releases/tag/v0.32.0)
-for Apple silicon on macOS 14 or later. Open the ZIP and start Cruiser.
+for Apple silicon on macOS 14 or later. Extract the ZIP and launch `Cruiser.app`.
+New builds use the name **Cruiser: Saltmarsh** and keep the same settings and records.
 The local ad-hoc signature is not notarized.
 
 ### Build from source
@@ -515,9 +516,16 @@ in flight also returns to its mooring.
 | Sloop 22, Tiki 26 | [Sail or motor](#jet-propulsion-and-sailing) a monohull and a catamaran. |
 | Cay 172 | [Take off from the bay](#fly-the-cay-172) and look back at the moorings. |
 
-On Sport Cruiser and Motor Yacht 40 press **V** once to take the helm,
-again to lean towards the instruments, and once more to return outside.
-**C** returns directly to chase. The wheel follows the rudder and the two
+On Sport Cruiser, Angler and Bowrider, press **V** once for the driver's
+view behind the wheel. The camera moves with acceleration and waves and
+looks into turns, as on Jet 190. Press **V** again for a higher, wider
+overview of the controls and the water ahead. This view stays with the
+deck. A third press returns outside. **C** goes straight to chase.
+Use **Y** on a gamepad or the view button on a touchscreen to cycle views.
+
+On Motor Yacht 40 press **V** once to take the helm, again to lean towards
+the instruments and once more to return outside.
+On Sport Cruiser and Motor Yacht the wheel follows the rudder and the two
 levers move together with the signed throttle. The gear light shows F, N
 or R. Entering the helm powers the displays. At dusk they dim and cast
 light on the adjacent surfaces. Leaving the seat turns them off.
@@ -545,8 +553,8 @@ back, also on its way. Shut, it lets 15% of the light into the cabin. Check it w
   nominal speed. This offset leaves thrust unchanged. The two throttle levers
   move together and control all three outboards.
   Selecting Angler powers the displays, including in the exterior view.
-  Press **V** once to look through the windscreen and again for a close
-  view of the instruments. The wiper and upper vent stay in their parked positions.
+  The overview includes the lower radar panel. The wiper and upper vent
+  stay in their parked positions.
 - All three charts stay north-up and cover 300 metres either side of centre.
   They sample the same seabed used for grounding. The depth reading includes
   wave elevation. The display print and seat sheet are shared across levels.
@@ -633,7 +641,7 @@ It can show the hidden side of the hull and pier in nearby waves. Distant water 
 The **RT water** badge beside FPS indicates the pass ran. Ray shadows are independent.
 Low water always shows the sky alone.
 
-Cruiser enables the open-sea reflection filter when the Quench checkout
+The game enables the open-sea reflection filter when the Quench checkout
 supports it. Short waves still change brightness inside a reflected hull.
 Longer waves steer the screen and ray lookups. For a fixed view in a
 scenario, compare `set reflection_filter 0` and `set reflection_filter 1`.
@@ -831,11 +839,11 @@ to check steering, load transfer, braking, real street travel and route changes.
 
 ### Listen to the fleet
 
-In [Drive the Cruiser](https://m-brtn.github.io/Quench/?--helm), release **W** at
+In [the browser demo](https://m-brtn.github.io/Quench/?--helm), release **W** at
 speed to hear the propellers slow while water still rushes past the hull.
 Press **P** to pause.
 The [Quench audio demo](https://m-brtn.github.io/Quench/) has separate throttle and speed
-controls under **Audio → Listen**. For the Cay 172 on the water and in flight, run Cruiser.
+controls under **Audio → Listen**. For the Cay 172 on the water and in flight, run Cruiser: Saltmarsh.
 
 The pinned Quench release includes `EngineSynth` and `WaterFlow`. Build the game and
 start the fleet on a 16 km map with

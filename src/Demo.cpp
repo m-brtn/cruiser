@@ -28,6 +28,7 @@
 #include <glm/trigonometric.hpp>
 #include <imgui.h>
 
+#include <SDL3/SDL_init.h>
 #include <SDL3/SDL_scancode.h>
 #include <SDL3/SDL_touch.h>
 #include <SDL3/SDL_video.h>
@@ -100,6 +101,9 @@ DemoGame::DemoGame(DemoFlags flags) : m_flags(std::move(flags)) {}
 DemoGame::~DemoGame() = default;
 
 Result<void> DemoGame::init(App& app) {
+    SDL_SetAppMetadataProperty(SDL_PROP_APP_METADATA_NAME_STRING, QUENCH_GAME_NAME);
+    if (app.window()) SDL_SetWindowTitle(app.window(), QUENCH_GAME_NAME);
+
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard | ImGuiConfigFlags_NavEnableGamepad;
     // The demo's keys keep working while a window has the keyboard focus (they avoid the navigation keys).
@@ -1117,7 +1121,7 @@ std::string DemoGame::perfDetails(App& app) {
 namespace {
 
 constexpr const char* kHelp =
-    "Cruiser options:\n"
+    QUENCH_GAME_NAME " options:\n"
     "  --strategy-km 4|8|16    test a larger square archipelago in strategy mode\n"
     "  --strategy              command a cruiser from above on the open sea\n"
     "  --saltmarsh             start at the helm by the Saltmarsh house\n"
@@ -1170,7 +1174,8 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
 #ifdef CRUISER_STUDIO
     desc.fixedStep = 1.0 / 24.0;
 #endif
-    desc.name = QUENCH_GAME_NAME;
+    // Quench uses this as the preferences folder. Keep existing saves and avoid ':' on Windows.
+    desc.name = "Cruiser";
     desc.organization = "Quench";
     desc.version = QUENCH_GAME_VERSION;
     // The audio section's reverb, under the effects bus: muting or pausing the effects also silences their reverb.

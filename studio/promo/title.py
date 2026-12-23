@@ -71,7 +71,14 @@ def title():
         [0, 0.17, 0.46, 0.64, 0.82],
     )
     layer.paste(g, (0, 0), mask)
-    return layer
+    lockup = Image.new("RGBA", (layer.width, 516))
+    lockup.paste(layer)
+    d = ImageDraw.Draw(lockup)
+    subtitle = ImageFont.truetype("/System/Library/Fonts/HelveticaNeue.ttc", 108, index=1)
+    for i, letter in enumerate("SALTMARSH"):
+        d.text((770 + (i - 4) * 151, 420), letter, font=subtitle, anchor="mm",
+               fill=(255, 246, 219), stroke_width=5, stroke_fill=(14, 16, 43))
+    return lockup
 
 
 @lru_cache(maxsize=1)
@@ -103,7 +110,7 @@ def sign(im, i):
         e = fade(i, 104, 128)
         f = 0.945 + 0.047 * e + 0.027 * fade(i, 120, 207)
         ww = round(1540 * f)
-        hh = round(400 * f)
+        hh = round(title().height * f)
         t = title().resize((ww, hh), Image.Resampling.LANCZOS)
-        over(t, center - ww // 2, round(912 - hh / 2 + (1 - e) * 42), e)
+        over(t, center - ww // 2, round(912 - 200 * f + (1 - e) * 42), e)
     return im

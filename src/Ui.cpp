@@ -356,7 +356,7 @@ void DemoGame::wideLayout(App& app) {
     ImGui::SetNextWindowBgAlpha(0.8f);
     if (m_focusMenuNow) ImGui::SetNextWindowFocus();
     // Both windows collapse with their title arrow (H and Start are not there on a phone).
-    if (ImGui::Begin("Cruiser", nullptr,
+    if (ImGui::Begin(QUENCH_GAME_NAME, nullptr,
                      ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove | navFlags())) {
         sectionList(false);
         ImGui::Separator();
@@ -396,7 +396,7 @@ void DemoGame::wideLayout(App& app) {
                                 ImGuiCond_Always, ImVec2(0.5f, 0.5f));
         ImGui::SetNextWindowSize(ImVec2(wide, float(safe.height) * 0.85f), ImGuiCond_Always);
         if (m_focusMenuNow) ImGui::SetNextWindowFocus();
-        if (ImGui::Begin("About Cruiser", &m_aboutOpen,
+        if (ImGui::Begin("About " QUENCH_GAME_NAME, &m_aboutOpen,
                          ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoCollapse |
                              navFlags()))
             aboutContents(app);
@@ -547,7 +547,7 @@ void DemoGame::aboutContents(App& app) {
         }
     if (ImGui::BeginTabBar("##about")) {
         if (ImGui::BeginTabItem("About")) {
-            ImGui::Text("Cruiser %s", QUENCH_GAME_VERSION);
+            ImGui::TextWrapped("%s %s", QUENCH_GAME_NAME, QUENCH_GAME_VERSION);
             ImGui::TextWrapped("Build: %s, commit %s", QUENCH_DEMO_CONFIG, QUENCH_DEMO_COMMIT);
             ImGui::TextWrapped("Platform: %s", SDL_GetPlatform());
             ImGui::TextWrapped("GPU: %s backend, driver %s, %s", gpu::backendName(caps.backend), caps.driver.c_str(),

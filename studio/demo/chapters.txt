@@ -1,6 +1,6 @@
 ;FFMETADATA1
-title=Cruiser — Sea Trials
-artist=Cruiser
+title=Cruiser: Saltmarsh — Sea Trials
+artist=Cruiser: Saltmarsh
 comment=In-game footage and telemetry. Original game audio.
 [CHAPTER]
 TIMEBASE=1/24
@@ -56,4 +56,4 @@ title=Cay 172 · Liftoff and Climb
 TIMEBASE=1/24
 START=2322
 END=2472
-title=Cruiser
+title=Cruiser: Saltmarsh

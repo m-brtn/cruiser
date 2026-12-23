@@ -10,6 +10,7 @@ namespace demo {
 // vertex alpha let the navigation lenses and the wheelhouse share the hull draw.
 struct HarbourBoat : private BoatBuilder {
     enum Type { Pilot, Angler, Yacht };
+    static constexpr V anglerStation{.214f, 1.338f, .327f}; // Saltwind Angler helm datum
     Mesh mesh, panes, trim, sole, needle;
     std::vector<V> helmStations;
     const Type type;
@@ -40,7 +41,7 @@ struct HarbourBoat : private BoatBuilder {
         else if (type == Pilot)
             pilot();
         else
-            helmStations.push_back({.214f, 1.338f, .327f}); // Saltwind Angler helm datum
+            helmStations.push_back(anglerStation);
         for (Mesh* part : {&mesh, &trim, &sole})
             for (auto& v : part->vertices)
                 if (v.color.a == workCode || v.color.a == fasciaCode || v.color.a == screenCode ||

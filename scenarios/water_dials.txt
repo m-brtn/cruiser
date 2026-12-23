@@ -11,12 +11,17 @@ until marine_ready == 1 10
 tap V
 wait .23
 expect rider_view == 1
+# The driver's eye stays behind the starboard wheel, close to the glass.
+expect rider_x > .60
+expect rider_x < .70
+expect rider_z < .36
 capture helm.png
 down W
 until boat_speed > 9 10
 down D
 wait .63
 expect boat_rudder > .45
+expect rider_sway > .003
 capture bank.png
 up D
 up W
@@ -24,6 +29,14 @@ set time_of_day 22
 wait .32
 capture night.png
 tap V
+wait .12
+expect rider_view == 2
+expect rider_sway == 0
+expect rider_z > .46
+expect rider_y > 2.13
+capture cruiser-wide.png
+tap V
+expect rider_view == 0
 tap B
 click @fleet_bowrider
 until fleet_transfer == 0 5
@@ -31,12 +44,16 @@ set time_of_day 15
 tap V
 wait .24
 expect rider_view == 1
+expect rider_x > .49
+expect rider_x < .59
+expect rider_z < .13
 capture launch.png
 down W
 until boat_speed > 7 12
 down A
 wait .52
 expect boat_rudder < -.45
+expect rider_sway > .003
 capture run.png
 up A
 up W
@@ -44,6 +61,14 @@ set time_of_day 21
 wait .32
 capture after.png
 tap V
+wait .12
+expect rider_view == 2
+expect rider_sway == 0
+expect rider_z > .25
+expect rider_y > 1.36
+capture bowrider-wide.png
+tap V
+expect rider_view == 0
 set cruise rescue
 wait .28
 tap Return

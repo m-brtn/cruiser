@@ -3676,7 +3676,7 @@ public:
     int riderViews() const {
         if (!m_helm || m_strategy || flying() || m_car || showingDispatch()) return 0;
         if (m_craft) return m_craft.riderViews();
-        return (isYacht() || m_cruiser) ? 2 : 1;
+        return 2;
     }
 
     struct HelmPads {
@@ -5319,6 +5319,12 @@ public:
         }
         if (name == "auxiliary_spin") return m_craft.rigged() ? m_craft.spin : 0.f;
         if (name == "rider_view") return m_riderView;
+        if (name == "rider_sway") return m_riderView ? glm::length(m_deckCamera.sway.value) : 0.f;
+        if (name == "rider_x" || name == "rider_y" || name == "rider_z") {
+            const auto eye = glm::transpose(glm::mat3(m_boat.transform)) *
+                             (camera.eye() - glm::vec3(m_boat.transform[3]));
+            return name == "rider_x" ? eye.x : name == "rider_y" ? eye.y : eye.z;
+        }
         if (name == "rider_glance") return m_riderView ? glm::degrees(m_deckLook.angle.x) : 0.f;
         if (name == "turbo") return m_craft.boost;
         if (name == "turbo_view") return m_boostView;
@@ -8314,9 +8320,22 @@ private:
         updateRiderView();
     }
 
+    // Both the force sample and the rendered eye follow the same station.
+    // The Jet keeps its original amidships ride. The other drivers sit at the wheel.
+    std::optional<DeckCamera::Mount> riderMount() const {
+        if (m_riderView != 1) return std::nullopt;
+        if (m_craft.type == FleetBoat::Jet) return DeckCamera::Mount{{0.f, 1.71f, .24f}, 7.8f, 56.f};
+        if (m_craft.type == FleetBoat::Angler)
+            return DeckCamera::Mount{HarbourBoat::anglerStation + WorkHelm::hub + glm::vec3(0, .655f, .43f), 18.f, 70.f};
+        if (m_craft || isYacht()) return std::nullopt;
+        if (m_cruiser)
+            return DeckCamera::Mount{HelmStation::express.hub + glm::vec3(0, .56f, .48f), 14.f, 62.f};
+        return DeckCamera::Mount{Bowrider::hub + glm::vec3(0, .60f, .39f), 18.f, 62.f};
+    }
+
     void updateRiderView() {
-        if (m_craft.type == FleetBoat::Jet && m_riderView == 1) {
-            m_deckCamera.apply(camera, m_boat.transform, m_deckLook.angle);
+        if (const auto mount = riderMount()) {
+            m_deckCamera.apply(*mount, camera, m_boat.transform, m_deckLook.angle);
             m_lastView = camera;
             return;
         }
@@ -8345,11 +8364,11 @@ private:
             tilt = 8.f;
             fov = 77.f;
         } else if (!m_craft) {
-            // Seated eye below the windscreen header. The dashboard and
-            // horizon share the deck's real roll and pitch throughout the run.
-            seat = m_cruiser ? glm::vec3(.65f, 2.14f, close ? .36f : .468f) : glm::vec3(.535f, 1.36f, .135f);
-            tilt = m_cruiser ? (close ? 30.f : 14.f) : 17.f;
-            fov = m_cruiser ? (close ? 70.f : 73.f) : 73.f;
+            // Keep the Sport Cruiser's original wide view under the windscreen header.
+            seat = m_cruiser ? glm::vec3(HelmStation::express.hub.x, 2.14f, .468f)
+                             : glm::vec3(Bowrider::hub.x, 1.54f, .30f);
+            tilt = m_cruiser ? 14.f : 21.f;
+            fov = m_cruiser ? 73.f : 76.f;
         } else if (m_craft.type == FleetBoat::Jet) {
             // Lean over the wheel bolster. The full 270-degree drive sweep
             // stays visible above the rim at the authored eye position.
@@ -8362,10 +8381,10 @@ private:
             tilt = close ? 30.f : 18.f;
             fov = close ? 72.f : 79.f;
         } else if (m_craft.type == FleetBoat::Angler) {
-            // Lean toward the port chart in the instrument view.
-            seat = close ? glm::vec3(.128f, 1.942f, 1.045f) : glm::vec3(.205f, 2.08f, 1.095f);
-            tilt = close ? 36.f : 20.f;
-            fov = close ? 62.f : 74.f;
+            // Back up to frame the low port radar and the sea in the same shot.
+            seat = {HarbourBoat::anglerStation.x, 2.025f, 1.40f};
+            tilt = 19.f;
+            fov = 76.f;
         }
         const auto eye = glm::vec3(pose * glm::vec4(seat, 1));
         const float down = glm::radians(tilt) + m_deckLook.angle.y;
@@ -11054,7 +11073,7 @@ private:
             return plane;
         };
         const float buoyancy = floodBuoyancy();
-        if (m_craft && !capsized()) {
+        if (const auto mount = riderMount(); (m_craft || mount) && !capsized()) {
             using D = quench::BoatDynamics;
             const auto v3 = [](auto v) { return glm::vec3(float(v.GetX()), float(v.GetY()), float(v.GetZ())); };
             const auto q = m_from.rotation;
@@ -11062,18 +11081,20 @@ private:
                                  {q.GetW(), q.GetX(), q.GetY(), q.GetZ()},
                                  v3(velocity),
                                  v3(bodies.GetAngularVelocity(m_hull))};
-            if (m_riderView == 1 && m_craft.type == FleetBoat::Jet) m_deckCamera.step(body, kHullCentre, kTick);
-            m_craft.setControls(kTick, m_throttle, m_rudder, speed, body.angular.y);
-            const auto wind = m_weather.windAt(body.position + glm::vec3(0, 3.5f, 0));
-            const auto sea = [&](glm::vec3 p) { return seaAt(p); };
-            m_craft.loads = m_craft.dynamics.step(kTick, body, m_craft.control, wind, sea);
-            m_craft.waterjetRide(body, m_bodyCurrent, v3(ahead), speed, sea);
-            m_craft.crestGivesWay(body);
-            const auto f = m_craft.loads.force, t = m_craft.loads.torque;
-            bodies.AddForce(m_hull, JPH::Vec3(f.x, f.y, f.z));
-            bodies.AddTorque(m_hull, JPH::Vec3(t.x, t.y, t.z));
-            groundHull(bow);
-            return;
+            if (mount) m_deckCamera.step(*mount, body, kHullCentre, kTick);
+            if (m_craft) {
+                m_craft.setControls(kTick, m_throttle, m_rudder, speed, body.angular.y);
+                const auto wind = m_weather.windAt(body.position + glm::vec3(0, 3.5f, 0));
+                const auto sea = [&](glm::vec3 p) { return seaAt(p); };
+                m_craft.loads = m_craft.dynamics.step(kTick, body, m_craft.control, wind, sea);
+                m_craft.waterjetRide(body, m_bodyCurrent, v3(ahead), speed, sea);
+                m_craft.crestGivesWay(body);
+                const auto f = m_craft.loads.force, t = m_craft.loads.torque;
+                bodies.AddForce(m_hull, JPH::Vec3(f.x, f.y, f.z));
+                bodies.AddTorque(m_hull, JPH::Vec3(t.x, t.y, t.z));
+                groundHull(bow);
+                return;
+            }
         }
         if (m_craft) {
             m_craft.loads = {};

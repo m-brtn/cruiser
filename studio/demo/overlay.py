@@ -122,7 +122,7 @@ def opening(im, i):
     d = ImageDraw.Draw(lay)
     x = 204
     mark(d, x + 7, 49, 0.92)
-    letters(d, x + 147, 99, "CRUISER", 63, mint, 0, 13)
+    letters(d, x + 147, 99, "CRUISER: SALTMARSH", 63, mint, 0, 13)
     shift = int(50 * (1 - a))
     word(d, x, 423 + shift, "Sea Trials", 289, white, 0)
     line = int(ease((i - 6) / 17) * 164)
@@ -147,11 +147,12 @@ def closing(im, i):
         lay = im.crop((1050, 1240, 2790, 1700))
         d = ImageDraw.Draw(lay)
         # Center the wordmark optically.
-        ft = font(139, 8)
-        size = ft.getlength("CRUISER") + 21 * 6 + 201
+        title = "CRUISER: SALTMARSH"
+        ft = font(102, 8)
+        size = sum(ft.getlength(c) for c in title) + 10 * (len(title) - 1) + 198
         x = (1740 - size) * 0.5
-        mark(d, int(x), 133, 1.52)
-        letters(d, x + 198, 235, "CRUISER", 139, white, 8, 21)
+        mark(d, int(x), 148, 1.52)
+        letters(d, x + 198, 230, title, 102, white, 8, 10)
         im.paste(Image.blend(im.crop((1050, 1240, 2790, 1700)), lay, k), (1050, 1240))
     return im
 

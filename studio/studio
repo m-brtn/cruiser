@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Reshoot the Cruiser films using the current game checkout."""
+"""Reshoot the Cruiser: Saltmarsh films using the current game checkout."""
 
 import argparse
 import json

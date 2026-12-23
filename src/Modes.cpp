@@ -49,7 +49,7 @@ bool settled(const Section& section) {
 
 CheckRun DemoGame::runInfo() const {
     const gpu::Caps& caps = m_context->app.device().caps();
-    return {.app = "Quench Demo",
+    return {.app = QUENCH_GAME_NAME,
             .version = QUENCH_GAME_VERSION,
             .build = std::format("{} {}", QUENCH_DEMO_CONFIG, QUENCH_DEMO_COMMIT),
             .backend = gpu::backendName(caps.backend),

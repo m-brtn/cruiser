@@ -10,12 +10,13 @@ mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 version="$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' "$build/CMakeCache.txt")"
 rev="$(git rev-parse --short HEAD)"
-name="Cruiser-$version-$rev-macos"
+title="Cruiser: Saltmarsh"
+name="Cruiser-Saltmarsh-$version-$rev-macos"
 archive="$out/$name.zip"
 if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
    ! grep -Fxq 'CMAKE_PROJECT_NAME:STATIC=Cruiser' "$build/CMakeCache.txt" ||
    ! grep -Fxq 'CMAKE_BUILD_TYPE:STRING=Release' "$build/CMakeCache.txt"; then
-    echo "Expected a Cruiser Release build in $build" >&2
+    echo "Expected a $title Release build in $build" >&2
     exit 1
 fi
 if [[ -e "$archive" || -e "$out/$name" ]]; then
@@ -26,7 +27,7 @@ fi
 work="$(mktemp -d "$out/.package.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
 base="$work/$name"
-app="$base/Cruiser.app"
+app="$base/Cruiser Saltmarsh.app"
 resources="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$resources" "$work/Cruiser.iconset"
 cp "$build/cruiser" "$app/Contents/MacOS/"
@@ -49,7 +50,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
     <key>CFBundleName</key><string>Cruiser</string>
-    <key>CFBundleDisplayName</key><string>Cruiser</string>
+    <key>CFBundleDisplayName</key><string>$title</string>
     <key>CFBundleIdentifier</key><string>org.quench.demo.cruiser</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <key>CFBundleExecutable</key><string>cruiser</string>
@@ -68,7 +69,7 @@ codesign --verify --deep --strict "$app"
 ditto -c -k --norsrc --keepParent "$base" "$work/$name.zip"
 ditto -x -k "$work/$name.zip" "$work/unpacked"
 cd "$work/unpacked"
-game="$PWD/$name/Cruiser.app"
+game="$PWD/$name/Cruiser Saltmarsh.app"
 codesign --verify --deep --strict "$game"
 for item in LICENSE THIRD_PARTY_LICENSES "v$version.md"; do
     cmp "$base/$item" "$name/$item"
@@ -105,6 +106,7 @@ run_check() {
 }
 run_check "$work/helm.txt" "$work/helm.log" --helm
 grep -Fq "app: Cruiser $version (" "$work/helm.log"
+"$game/Contents/MacOS/cruiser" --help | grep -F "$title options:" > /dev/null
 run_check "$root/scenarios/water_aerial.txt" "$work/cay.log"
 for view in harbour channel; do
     cp "$work/run/$view.png" "$out/$name-$view.png"

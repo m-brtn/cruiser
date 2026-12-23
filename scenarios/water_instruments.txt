@@ -16,6 +16,9 @@ until fleet_transfer == 0 5
 tap V
 wait .24
 expect rider_view == 1
+expect rider_x > .17
+expect rider_x < .26
+expect rider_z < 1.045
 until console_live == 1 5
 expect angler_charts > 0
 # The outer cranks straddle the centre by 0.35% at idle and under power.
@@ -29,7 +32,14 @@ capture angler.png
 tap V
 wait .21
 expect rider_view == 2
-capture angler-glass.png
+expect rider_sway == 0
+expect rider_y > 1.94
+expect rider_z > 1.20
+capture angler-wide.png
+tap V
+expect rider_view == 0
+tap V
+expect rider_view == 1
 down W
 until console_knots > 10 5
 expect angler_rpm_port > 1500
@@ -39,6 +49,7 @@ capture angler-moving.png
 down D
 wait .5
 expect console_hdg > 18
+expect rider_sway > .003
 capture angler-turn.png
 up D
 until angler_rpm_centre > 5899 3
@@ -46,8 +57,11 @@ expect angler_rpm_port == 5879.35
 expect angler_rpm_centre == 5900
 expect angler_rpm_starboard == 5920.65
 up W
+tap V
+expect rider_view == 2
 set time_of_day 22
 wait .26
+expect rider_sway == 0
 capture angler-night.png
 tap V
 wait .2

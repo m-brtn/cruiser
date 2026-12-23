@@ -411,7 +411,7 @@ public:
                 line(29, y - 4, 36, y, mint);
                 line(36, y, 43, y - 4, mint);
             }
-            label(55, 28, 19, white, onCall ? "LAST LIGHT" : "CRUISER");
+            label(55, 28, 19, white, onCall ? "LAST LIGHT" : QUENCH_GAME_NAME);
             label(326, 28, 13, mint, "PAUSED", 1);
         }
         const char* main[]{"Resume",

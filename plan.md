@@ -1,0 +1,66 @@
+# Cruiser: Saltmarsh — план проекта
+
+[Game title and naming rules](AGENTS.md#game-title)
+
+[Задачи](#задачи) · [Направления](#направления) · [Разработка](#разработка) · [История](#история)
+
+## Задачи
+
+**Обновление правил проекта.** После реализации каждой такой функции, как эффекты погоды,
+работа дворников или подъём подвесных моторов, обновить [AGENTS.md](AGENTS.md).
+До закрытия задачи описать требования к новым и обновляемым моделям и способы проверки функции в игре.
+
+### В ближайшее время
+
+- [ ] **Дать игроку возможность поднимать и опускать подвесные моторы.**
+  Проверить, что при подъёме и опускании моторы не задевают транец и друг друга.
+  Когда винт полностью выходит из воды, тяга и струя за винтом должны исчезать.
+
+  [Модели судов и моторов](assets_src/vessels/CREDITS.md) · [Крепления и поворот моторов Angler](src/sections/FleetBoat.h#L188-L205) · [Проверка работы винта](scenarios/water_outboard.txt)
+
+### На будущее
+
+- [ ] **Добавить капли воды на все суда.** Приступить только после завершения работы над всеми моделями.
+  Сейчас капли есть только на Sport Cruiser. Использовать его как образец для [остального флота](README.md#harbour-fleet).
+  На каждом судне проверить размер капель вблизи и убедиться, что при крене они остаются на месте.
+
+  [Шейдер `sprayBead`](shaders/sand.hlsl#L1033-L1106) · [Размер капель на палубе и подушках](devlog/2026-12-22.md#boats-glass-and-water) · [Модели судов](assets_src/vessels/CREDITS.md)
+
+- [ ] **Доработать систему погоды и параллельно запустить дворники.**
+  - [ ] **Дождь на стёклах и корпусе.** На стёклах капли сливаются и стекают струйками.
+    На мокром корпусе видны потёки и блики. Эффекты меняются с интенсивностью дождя.
+  - [ ] **Дворники.** Синхронизировать движение щёток с очисткой стекла. Из рубки должно быть видно,
+    как щётки убирают воду по дуге, а между взмахами на очищенном участке снова собираются капли.
+
+  [Сценарий дождя и шторма](scenarios/water.txt#L75-L88) · [Стёкла и дворники Sport Cruiser](assets_src/vessels/CREDITS.md#L184-L192) · [Текущее состояние дворников](devlog/2026-12-22.md#the-sport-cruisers-glasshouse)
+
+- [ ] **Добавить флаги на суда.** Игрок может выбрать судно, установить на нём флаг и снять его.
+  Проверить, что смена флага на одном судне не затрагивает остальные.
+
+  [Флот](README.md#harbour-fleet) · [Модели судов](assets_src/vessels/CREDITS.md) · [Правила работы с моделями](AGENTS.md#model-sourcing)
+
+## Направления
+
+| Направление | Описание и материалы | Как проверить |
+| --- | --- | --- |
+| Free cruise | [Флот и приборы](README.md#harbour-fleet) · [Паруса и водомёты](README.md#jet-propulsion-and-sailing) · [Звук](README.md#listen-to-the-fleet) | [Флот](scenarios/water_fleet.txt) · [Звук](scenarios/water_audio.txt) |
+| Strategy и Drive | [Управление флотом](README.md#open-sea-strategy) · [Навигация](README.md#boat-navigation) | [Маршруты](scenarios/strategy_route.txt) · [Ручное управление](scenarios/strategy_drive.txt) |
+| Fly | [Полёт на Cay 172](README.md#fly-the-cay-172) · [Модель](assets_src/aircraft/CREDITS.md) | [Полёт](scenarios/strategy_fly.txt) · [Кабина](scenarios/cay172_cabin.txt) |
+| Fastback GT | [Управление автомобилем](README.md#drive-the-fastback-gt) · [Модель](assets_src/vehicles/CREDITS.md) | [Поездка](scenarios/water_fastback.txt) |
+| Спасательные операции | [Last Light](README.md#last-light) · [Lifeline](README.md#lifeline) | [Last Light](tests/LastLightTests.cpp) · [Lifeline](tests/LifelineTests.cpp) |
+| Вода и погода | [Отражения и графика](README.md#views-and-graphics) · [Пена и брызги](devlog/2026-12-23.md#the-spray-at-the-bow) | [Вид с воздуха](scenarios/water_aerial.txt) · [Погода](scenarios/strategy_weather.txt) |
+| Острова и растительность | [Tern Spit](README.md#tern-spit) · [Рельеф дна](README.md#seabed-design-rules) · [Посадки](AGENTS.md#coastal-planting) | [Strand Key](scenarios/strategy_strand.txt) · [Рощи](scenarios/water_groves.txt) |
+| Большие карты | [Масштаб и подгрузка островов](README.md#large-chart-experiments) | [Переход между районами](scenarios/strategy_crossing.txt) · [Горизонт](scenarios/strategy_horizon.txt) |
+
+## Разработка
+
+- **Сборка** · [macOS](README.md#play-on-macos) · [Windows](WINDOWS_TEST.md) · [iPhone](README.md#spatial-pages-on-iphone) · [Профили CMake](CMakePresets.json)
+- **Код** · [Игровые системы](src/sections/) · [Шейдеры](shaders/) · [Работа с Quench](README.md#develop-the-game-and-engine-together)
+- **Saltwind** · [Правила импорта](AGENTS.md#model-sourcing) · [Инструменты](tools/assets/) · [Экспорты](assets_src/) · [Суда](assets_src/vessels/CREDITS.md) · [Растительность](assets_src/vegetation/CREDITS.md) · [Материалы](assets_src/materials/CREDITS.md)
+- **Проверки** · [Тесты](tests/) · [Игровые сценарии](scenarios/) · [Статус после перехода на Quench 0.35.0](devlog/2026-12-23.md#quench-0350-1145)
+- **Производительность** · [Флот и берег](README.md#measuring-fleet-and-shoreline-costs) · [Подгрузка геометрии](README.md#measuring-page-streaming) · [Сценарии замеров](scenarios/bench/)
+- **Видео** · [Съёмка демо и проморолика](studio/README.md) · [Результаты съёмки](devlog/2026-12-23.md#the-films-once-more-1130)
+
+## История
+
+[Журнал разработки](devlog/) · [Изменения в 0.32.0](docs/releases/v0.32.0.md) · [Все выпуски](docs/releases/)
