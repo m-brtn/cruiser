@@ -1470,20 +1470,8 @@ public:
         m_gelcoat = m_scans->loadTexture("materials/marine/marine_coat_a.ktx2");
         m_scales = m_scans->loadTexture("materials/marine/marine_scales.ktx2");
         m_outboardArt = m_scans->loadTexture("materials/marine/marine_outboard.ktx2");
+        m_rivaroArt = m_scans->loadTexture("materials/marine/marine_rivaro.ktx2");
         m_embossing = m_scans->loadTexture("materials/marine/marine_vinyl_n.ktx2");
-    }
-
-    MaterialDesc sportFinish(SurfaceId surface) const {
-        // The shader gives the coat to the cowl alone.
-        const float metallic = .39f;
-        auto paint = gloss::lacquer({.surface = surface,
-                                     .roughness = .25f,
-                                     .doubleSided = true,
-                                     .textures = {m_gelcoat->texture(), m_outboardArt->texture()},
-                                     .params = {glm::vec4(0), glm::vec4(-6.f, 0.f, 1.f, 0.f)},
-                                     .name = "Sport drive and helm"});
-        paint.metallic = metallic;
-        return paint;
     }
 
     MaterialDesc upholstery() const {
@@ -1522,9 +1510,9 @@ public:
                          .textures = {m_cruiserMaps[0]->texture()},
                          .params = {glm::vec4(0), glm::vec4(-3, 0, 1, 0)},
                          .name = "bowrider teak"},
-            sportFinish(c.sand),
+            MaterialDesc{.roughness = .25f, .metallic = .39f, .doubleSided = true, .name = "Bowrider helm"},
             dialPrint()};
-        // The small boats at the houses share one neutral drive and helm.
+        // The small boats at the houses share one neutral helm.
         // Only the player's boat needs separately moving controls and a tow arch.
         MeshData parked;
         const auto stow = [&](const MeshData& mesh, glm::mat4 pose = glm::mat4(1)) {
@@ -1537,8 +1525,6 @@ public:
             }
             for (auto index : mesh.indices) parked.indices.push_back(first + index);
         };
-        stow(launch.motor);
-        stow(launch.prop);
         stow(launch.wheel);
         stow(launch.lever);
         for (int i = 0; i < 2; ++i) stow(launch.needle, bowDial(i, 0));
@@ -1549,10 +1535,9 @@ public:
             m_launch[k] = {*part, s.addMaterial(finishes[k])};
         }
 
-        constexpr glm::vec3 origin{0, -.737f, .4325f}; // Saltwind bowrider, common waterline frame
         const auto tower =
             s.addMaterial(gloss::lacquer({.roughness = .29f, .doubleSided = true, .name = "folding tow arch"}));
-        if (auto r = m_launchTower.load(s, "bowrider-arch", origin,
+        if (auto r = m_launchTower.load(s, "bowrider-arch", Bowrider::deckOrigin,
                                         {{"Cruiser / Enamel", tower}, {"Cruiser / Stainless", m_launch[2].material}});
             !r)
             return r;
@@ -1562,11 +1547,21 @@ public:
                                                                   .blend = BlendMode::AlphaBlend,
                                                                   .doubleSided = true,
                                                                   .name = "wraparound glass"}));
-        if (auto r = m_launchDeck.load(
-                s, "bowrider-deck", origin,
+        if (auto r = m_launchGear.deck.load(
+                s, "bowrider-deck", Bowrider::deckOrigin,
                 {{"Cruiser / Screen", glassFinish, false}, {"Cruiser / Stainless", m_launch[2].material}});
             !r)
             return r;
+        MaterialDesc enamel{.roughness = .22f,
+                            .metallic = .25f,
+                            .doubleSided = true,
+                            .textures = {m_rivaroArt->texture()},
+                            .name = "Rivaro / Enamel"};
+        gloss::finish(enamel);
+        const BoatModule::Finish rivaro{enamel.name, s.addMaterial(enamel)};
+        if (auto r = m_launchGear.mount.load(s, "bowrider-mount", Bowrider::driveOrigin, {rivaro}); !r) return r;
+        if (auto r = m_launchGear.drive.load(s, "bowrider-drive", Bowrider::driveOrigin, {rivaro}); !r) return r;
+        if (auto r = m_launchGear.prop.load(s, "bowrider-prop", Bowrider::driveOrigin, {rivaro}); !r) return r;
         m_boat = bowrider(s, kMooring, kMooredYaw, true);
         const std::array glass{&launch.lenses, &launch.sidelights[0], &launch.sidelights[1]};
         for (std::size_t k = 0; k < glass.size(); ++k) {
@@ -1585,13 +1580,13 @@ public:
         const auto indicator = s.addMaterial({.emissive = {.69f, .059f, .009f},
                                               .doubleSided = true,
                                               .name = "outboard dial needles"});
-        const std::array drive{&launch.arch, &launch.motor, &launch.prop, &launch.wheel, &launch.lever, &launch.needle};
-        for (std::size_t k = 0; k < drive.size(); ++k) {
-            const auto mesh = addMesh(s, *drive[k]);
+        const std::array controls{&launch.arch, &launch.wheel, &launch.lever, &launch.needle};
+        for (std::size_t k = 0; k < controls.size(); ++k) {
+            const auto mesh = addMesh(s, *controls[k]);
             if (!mesh) return Error{mesh.error()};
-            const auto material = k == 0 ? tower : k == 5 ? indicator : moving;
+            const auto material = k == 0 ? tower : k == 3 ? indicator : moving;
             m_bowParts[k] = s.addInstance({.mesh = *mesh, .material = material});
-            if (k == 5) m_bowParts[6] = s.addInstance({.mesh = *mesh, .material = material});
+            if (k == 3) m_bowParts[4] = s.addInstance({.mesh = *mesh, .material = material});
         }
         return {};
     }
@@ -4465,7 +4460,7 @@ public:
                 const auto at = launch  ? glm::vec3(hub[3]) + glm::vec3(hub[1]) * .94f
                                 : sport ? point(TwinDrive::sternPivot.x, .36f, -TwinDrive::sternPivot.z + 1.4f)
                                         : point(1.65f, 1.f, -8.f);
-                const float radius = launch ? .194f : sport ? .232f : .77f;
+                const float radius = launch ? Bowrider::propRadius : sport ? .232f : .77f;
                 const float rpm = launch ? crank : VehicleAudio::twinRpm(crank, side);
                 const float motorGain = m_craft.rigged() ? .36f : launch ? .72f : sport ? .64f + .12f * load : .57f;
                 audio::EngineInput input{.rpm = rpm,
@@ -5360,6 +5355,7 @@ public:
                 std::count_if(m_rockMaps.begin(), m_rockMaps.end(), [](const auto& map) { return map.ready(); }));
         if (name == "console_ready") return m_console.ready();
         if (name == "outboard_ready") return m_outboardArt.ready();
+        if (name == "rivaro_ready") return m_rivaroArt.ready();
         if (name == "bridge_reflections") return m_bridge.reflecting;
         if (name == "express_reflections") return m_express.reflecting;
         if (name == "bridge_live") return m_bridge.live;
@@ -5621,7 +5617,10 @@ public:
             }
             return -1;
         }
-        if (name == "bow_deck_lod") return m_launchDeck.lod;
+        if (name == "bow_deck_lod") return m_launchGear.deck.lod;
+        if (name == "bow_mount_lod") return m_launchGear.mount.lod;
+        if (name == "bow_drive_lod") return m_launchGear.drive.lod;
+        if (name == "bow_prop_lod") return m_launchGear.prop.lod;
         if (name == "bow_tower_lod") return m_launchTower.lod;
         if (name == "express_shell_lod") return m_sportRig.shell.lod;
         if (name == "express_trim_lod") return m_sportRig.trim.lod;
@@ -6167,7 +6166,7 @@ public:
         m_fleet.clear();
         m_tenders.clear();
         m_launchTower = {};
-        m_launchDeck = {};
+        m_launchGear = {};
         m_yardLaunches.clear();
         m_balconies.clear();
         m_locker = {};
@@ -6243,6 +6242,7 @@ public:
         m_bridge = {};
         m_scales = {};
         m_outboardArt = {};
+        m_rivaroArt = {};
         m_embossing = {};
         m_groveMaps.clear();
         m_islandGroves = {};
@@ -6809,13 +6809,42 @@ private:
         MaterialId material;
     };
     std::array<Finish, 6> m_launch{};
-    BoatModule m_launchTower, m_launchDeck;
+    BoatModule m_launchTower;
+    struct LaunchGear {
+        BoatModule deck, mount, drive, prop;
+
+        void instanceOf(Scene& scene, const LaunchGear& original) {
+            deck.instanceOf(scene, original.deck);
+            mount.instanceOf(scene, original.mount);
+            drive.instanceOf(scene, original.drive);
+            prop.instanceOf(scene, original.prop);
+        }
+
+        void hide(Scene& scene) {
+            deck.hide(scene);
+            mount.hide(scene);
+            drive.hide(scene);
+            prop.hide(scene);
+        }
+
+        // All four members switch together, including on parked launches.
+        glm::mat4 pose(Scene& scene, const glm::mat4& hull, float distance, float rudder = 0.f, float phase = 0.f) {
+            const auto leg = rudder == 0.f ? hull : outboardLeg(hull, rudder);
+            const auto rotor = phase == 0.f ? leg : pivot(leg, Bowrider::shaft, phase, Bowrider::aft);
+            deck.pose(scene, hull, distance);
+            mount.poseCut(scene, hull, deck.lod);
+            drive.poseCut(scene, leg, deck.lod);
+            prop.poseCut(scene, rotor, deck.lod);
+            return leg;
+        }
+    };
+    LaunchGear m_launchGear;
     struct YardLaunch {
         glm::mat4 transform;
-        BoatModule deck;
+        LaunchGear gear;
     };
     std::vector<YardLaunch> m_yardLaunches;
-    std::array<InstanceId, 7> m_bowParts{};
+    std::array<InstanceId, 5> m_bowParts{};
     static constexpr float yachtPropSpeed = 32.f, cruiserPropSpeed = 114.f, outboardPropSpeed = 131.f;
     float propSpeed() const {
         return isYacht() ? yachtPropSpeed : m_cruiser ? cruiserPropSpeed : outboardPropSpeed;
@@ -6863,19 +6892,16 @@ private:
 
     void driveBowrider(const VesselMotion& ship) {
         const auto hull = ship.m_boat.transform;
-        auto [arch, motor, prop, wheel, lever, tach, speed] = m_bowParts;
-        const auto leg = outboardLeg(hull, ship.m_rudder);
+        auto [arch, wheel, lever, tach, speed] = m_bowParts;
+        const float distance = glm::distance(camera.eye(), glm::vec3(hull[3]));
+        const auto leg = m_launchGear.pose(*m_scene, hull, distance, ship.m_rudder, ship.m_propPhase);
         if (&ship == this) {
             m_propPose = glm::translate(leg, Bowrider::shaft);
             m_shaftOffset = glm::dot(m_propPose[3] - hull * glm::vec4(Bowrider::swivel, 1), hull[0]);
         }
-        const float distance = glm::distance(camera.eye(), glm::vec3(hull[3]));
         m_launchTower.pose(*m_scene, hull, distance);
-        m_launchDeck.pose(*m_scene, hull, distance);
         m_scene->setTransform(arch, hull);
         for (auto lens : m_launchLights) m_scene->setTransform(lens, hull);
-        m_scene->setTransform(motor, leg);
-        m_scene->setTransform(prop, pivot(leg, Bowrider::shaft, ship.m_propPhase, Bowrider::aft));
         m_scene->setTransform(wheel, pivot(hull, Bowrider::hub, -2.35f * ship.m_rudder, Bowrider::wheelAxis()));
         m_scene->setTransform(lever, pivot(hull, Bowrider::throttlePivot, -0.71f * ship.m_throttle, Bowrider::right));
         m_scene->setTransform(tach,
@@ -7571,7 +7597,7 @@ private:
             for (const auto& part : m_launch)
                 scene.addInstance({.mesh = part.mesh, .material = part.material, .transform = pose});
             m_yardLaunches.push_back({pose, {}});
-            m_yardLaunches.back().deck.instanceOf(scene, m_launchDeck);
+            m_yardLaunches.back().gear.instanceOf(scene, m_launchGear);
         }
         m_poleMaps = {m_scans->loadTexture("materials/wood_color.ktx2"), m_scans->loadTexture("materials/wood_mr.ktx2"),
                       m_scans->loadTexture("materials/wood_normal.ktx2")};
@@ -7679,7 +7705,7 @@ private:
                                                               .name = "pool surface"})}));
         for (auto pos : town.berths) {
             m_tenders.push_back({bowrider(scene, pos, 1.570796f), {}});
-            m_tenders.back().deck.instanceOf(scene, m_launchDeck);
+            m_tenders.back().gear.instanceOf(scene, m_launchGear);
         }
         // Group the little chips by stretch of shoreline. A separate
         // instance per chip put hundreds of transforms into every cascade.
@@ -9252,7 +9278,7 @@ private:
     void showLaunch(bool visible) {
         if (!visible) {
             m_launchTower.hide(*m_scene);
-            m_launchDeck.hide(*m_scene);
+            m_launchGear.hide(*m_scene);
         }
         if (m_boat.instance) m_scene->setVisible(m_boat.instance, visible);
         for (auto id : m_boat.fittings)
@@ -10254,19 +10280,11 @@ private:
             const float wet =
                 light *
                 (stormSky() || settings.rain != Rain::Off ? 1.f : 0.14f + 0.56f * glm::smoothstep(1.f, 9.f, speed));
-            const glm::vec4 water(light * tint, m_desc.level + f.height);
             // R is in [0,1]. Keep each tender's number above it so the hulls
             // still share a material, including when off-screen sampling is skipped.
-            auto hull = water;
+            glm::vec4 hull(light * tint, m_desc.level + f.height);
             hull.r += 2.f * (registration - 870);
             m_scene->setInstanceColor(f.instance, {1, 1, 1, wet}, hull);
-            // Tenders batch the drive and controls in a single parked mesh.
-            // On the playable Bowrider the same finish covers four moving parts.
-            if (const auto parked = f.fittings[3]) {
-                m_scene->setInstanceColor(parked, {1, 1, 1, wet}, water);
-            } else {
-                for (int i = 1; i <= 4; ++i) m_scene->setInstanceColor(m_bowParts[i], {1, 1, 1, wet}, water);
-            }
         };
         if (m_strategy || m_harbour || m_cruiser) {
             const auto& sport = vessel(Vessel::Cruiser);
@@ -10287,14 +10305,14 @@ private:
         }
         floatFleet(light * tint);
         for (auto& stand : m_yardLaunches)
-            stand.deck.pose(*m_scene, stand.transform, glm::distance(camera.eye(), glm::vec3(stand.transform[3])));
+            stand.gear.pose(*m_scene, stand.transform, glm::distance(camera.eye(), glm::vec3(stand.transform[3])));
         for (std::size_t berth = 0; berth < m_tenders.size(); ++berth) {
             auto& tender = m_tenders[berth];
 #if CRUISER_SIM_LOD
             if (!sampleMoored(tender)) continue;
 #endif
             place(tender);
-            tender.deck.pose(*m_scene, tender.transform, glm::distance(camera.eye(), glm::vec3(tender.transform[3])));
+            tender.gear.pose(*m_scene, tender.transform, glm::distance(camera.eye(), glm::vec3(tender.transform[3])));
             bounce(tender, 0.f, 881 + int(berth));
         }
         if (m_lampsOn) {
@@ -11479,7 +11497,7 @@ private:
     int m_houseLod = -1; // automatic, or a fixed level for a capture
     int m_requestedHouseLod = -1;
     std::array<assets::AssetRef<TextureAsset>, 5> m_cruiserMaps;
-    assets::AssetRef<TextureAsset> m_registrations, m_gelcoat, m_embossing, m_console, m_scales, m_outboardArt;
+    assets::AssetRef<TextureAsset> m_registrations, m_gelcoat, m_embossing, m_console, m_scales, m_outboardArt, m_rivaroArt;
     std::vector<assets::AssetRef<TextureAsset>> m_maps;
     std::array<assets::AssetRef<TextureAsset>, 3> m_poleMaps, m_plasterMaps, m_pavingMaps, m_rockMaps;
     struct TreeDetail {
@@ -11801,7 +11819,7 @@ private:
     water::Surface m_surface, m_lastSurface; // this frame's waves and the last one's
     bool m_made = false;
     struct Tender : Floater {
-        BoatModule deck;
+        LaunchGear gear;
     };
     std::vector<Tender> m_tenders;
     std::vector<Floater> m_buoys;

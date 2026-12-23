@@ -52,11 +52,16 @@ wait 0.8
 expect prop_foam > 0
 expect spray > 0
 capture turn.png
+mark prop_foam
 set throttle 0
 wait 0.75
-expect prop_foam == 0
+# The coasting transom still sheds drops into the same system as the screw.
+expect boat_throttle == 0
+expect boat_speed > 1
+expect d_prop_foam < 0
 camera -17 -20 7
 wait 0.1
+expect prop_foam == 0
 # The milky water outlives the throttle by two seconds. Its last bubbles take a little longer to rise and fade.
 expect prop_jet > 0
 wait 2.6
@@ -75,6 +80,10 @@ wait 0.12
 expect prop_jet > 0
 wait 2
 expect prop_jet == 0
+# Face down the centreline for the wake restart, independent of the preceding turn.
+set rudder 0
+set boat_yaw 0
+camera 0 -25 5.5
 set throttle 0.8
 wait 0.3
 expect prop_jet > 0
@@ -83,8 +92,8 @@ wait 0.05
 expect prop_bubbles == 0
 expect prop_jet == 0
 set wakes 1
-wait 0.2
-expect prop_bubbles > 0
+# Only bubbles within five metres of the lens are emitted as the new stream fills.
+until prop_bubbles > 0 1.2
 expect prop_jet > 0
 set throttle 0
 set cruiser 1

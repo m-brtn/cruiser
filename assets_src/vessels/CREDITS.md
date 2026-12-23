@@ -3,7 +3,8 @@
 These are original Saltwind Blender models with four authored levels of detail.
 Each member GLB keeps the common origin of its pack, including the fittings,
 control surfaces, rig or jet parts that move independently. Re-export from
-the catalog with `python3 tools/assets/import_vessels.py`.
+the catalog with `python3 tools/assets/import_vessels.py`, followed by
+`python3 tools/assets/import_finishes.py` for the shared marine textures.
 
 | Pack | Name | Registration | Blender source | Dimensional reference supplied for the project |
 | --- | --- | --- | --- | --- |
@@ -15,6 +16,16 @@ the catalog with `python3 tools/assets/import_vessels.py`.
 | spark | Skipper | L3 880P A2 | Skipper.blend | 2023 Sea-Doo Spark 2up 90 |
 | thunder | Thunder | L3 881P A2 | Thunder.blend | [Scarab 43 photo profile](https://www.boatjournal.ru/boats/fiberglass/thunder) |
 
+Bowrider uses Saltwind's [Rivaro 200](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/bowrider-drive)
+at all four levels. `bowrider-mount` holds the clamps and rigging on the transom.
+`bowrider-drive` turns about the steering axis and `bowrider-prop` spins
+on its shaft. The player and parked boats share these three meshes and
+the [Rivaro finish](../materials/CREDITS.md). The 200 marking is an estimate.
+After 14 seconds of acceleration in calm water, `water_planing` measured
+9.275 m/s. At the game's full 9,000 N thrust and an assumed 55% propeller
+efficiency, this corresponds to 152 kW at the shaft, about 206 metric
+horsepower. The 200 hp class keeps the original thrust and handling.
+
 Angler carries the [sectional hull, deck and XXL centre drive](https://github.com/m-brtn/saltmarsh/tree/e3a0ca29a69e718d4280ed6988f51511d3d9cf05/Detail/Boats)
 from `Library/blender/Angler.blend`. Its wing engines use two instances of
 Saltwind's [XL drive](https://github.com/m-brtn/saltmarsh/tree/e3a0ca29a69e718d4280ed6988f51511d3d9cf05/Library/packs/angler-drive)
@@ -23,9 +34,10 @@ from `Library/blender/Angler Drive.blend`. Each shaft carries the three-blade
 to the centre and starboard units. The sleeves on all three engines share
 one five-joint skin. The two UV components encode the drive and the
 weight along each sleeve, keeping the six plugs fixed in their sockets.
-Saltwind revision `ae252dfe510605580c80db33598da70745a7fca2` supplies the
-closed Offshore V6 cowls, faired legs and gearcases at all four levels.
-The pan follows the cowl seal and the side releases sit below the Offshore labels.
+Saltwind revision `b56bb1cf4e695183939dd17f7ceed5f7b03e079d` supplies the
+Offshore V6 cowls, faired legs and gearcases at all four levels. The
+rear intake, cowl latch and double seal follow a user-supplied outboard
+reference. The swivel pin, end seals and lower arm turn with the drive.
 The 115 marking is an estimate. At full immersion and full throttle the
 game's straight-ahead thrust curve peaks in useful power at 13 m/s,
 giving 3,550 N × 13 m/s = 46.15 kW per drive. Assuming 55% propeller

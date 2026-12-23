@@ -642,8 +642,9 @@ After **Saltmarsh**, **Next cruise** selects **Bowrider**, then **Yacht**, **Cay
 Start directly with `./build/release/cruiser --yacht` or `./build/release/cruiser --bowrider`.
 The 40 m yacht starts in the bay. A second yacht remains at anchor offshore.
 
-Orbit below the surface while accelerating. The 6.4 m bowrider turns its outboard and the sport
-cruiser turns both stern drives. The yacht's two propellers stay on fixed shafts while the rudders
+Orbit below the surface while accelerating. The 6.4 m Bowrider turns its Rivaro 200 outboard
+on a fixed transom mount. The Sport Cruiser turns both stern drives.
+The yacht's two propellers stay on fixed shafts while the rudders
 turn behind them. All three use a single throttle. Release it to watch the wash disperse.
 
 Each drive leaves one stream of aerated water, which `shaders/plume.hlsl` marches as a volume.

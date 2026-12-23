@@ -42,7 +42,7 @@ def publish():
     bindings = []
     unit = doc['outboard']
     doc['boats'][unit['drive']] = {unit['material']: unit['texture']}
-    for key in ('spark', 'jet-190', 'sloop-22', 'tiki-26', 'thunder', unit['drive'], 'angler',
+    for key in ('spark', 'jet-190', 'sloop-22', 'tiki-26', 'thunder', unit['drive'], 'angler', 'bowrider-drive',
                 'sport-cruiser', 'motor-yacht'):
         catalog = json.loads((LIBRARY / 'packs' / key / 'catalog.json').read_text())
         record = next(entry for entry in catalog if entry['id'] == key)
@@ -56,7 +56,8 @@ def publish():
             assignment = {k: v for k, v in assignment.items() if k.startswith('Helm / ') or k == 'Locker / Teak'}
         assigned = set()
         for part in record['members']:
-            if (helm and part == key) or part in ('angler', 'angler-outboards', 'angler-wing-props'):
+            # The unprinted harness uses UV0 for its steering weights.
+            if (helm and part == key) or part in ('angler', 'angler-outboards', 'angler-wing-props', 'angler-harness'):
                 continue
             for lod in range(4):
                 glb = Path('vessels') / f'{part}-lod{lod}.glb'

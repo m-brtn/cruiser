@@ -26,6 +26,18 @@ vessels/angler-hull-lod0.qmodel "Angler / Cove" materials/marine/marine_angler.k
 vessels/angler-hull-lod1.qmodel "Angler / Cove" materials/marine/marine_angler.ktx2 -
 vessels/angler-hull-lod2.qmodel "Angler / Cove" materials/marine/marine_angler.ktx2 -
 vessels/angler-hull-lod3.qmodel "Angler / Cove" materials/marine/marine_angler.ktx2 -
+vessels/bowrider-drive-lod0.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-drive-lod1.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-drive-lod2.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-drive-lod3.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-mount-lod0.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-mount-lod1.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-mount-lod2.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-mount-lod3.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-prop-lod0.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-prop-lod1.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-prop-lod2.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-prop-lod3.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
 vessels/jet-190-hull-lod0.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
 vessels/jet-190-hull-lod0.qmodel "Cruiser / Jet instruments" materials/marine/marine_console.ktx2 -
 vessels/jet-190-hull-lod0.qmodel "Cruiser / Jet legends" materials/marine/marine_scales.ktx2 -

@@ -1,3 +1,4 @@
+#include "Bowrider.h"
 #include "DriveWash.h"
 #include "FleetBoat.h"
 #include "WashPlume.h"
@@ -120,6 +121,39 @@ bool rigging(const std::filesystem::path& dir, int level) {
         }
     }
     return sockets == std::array<unsigned, 3>{7, 7, 7};
+}
+
+bool bowriderDrive(const std::filesystem::path& dir, int level) {
+    const auto suffix = "-lod" + std::to_string(level) + ".qmodel";
+    for (const std::string part : {"bowrider-mount", "bowrider-drive", "bowrider-prop"}) {
+        const auto model = read(dir / (part + suffix));
+        if (!model || model->meshes.empty()) return false;
+        // Check the cooked node translation in the same frame as the wake and the steering pivot.
+        V lo(1e3f), hi(-1e3f);
+        float radius = 0.f;
+        for (const auto& mesh : model->meshes) {
+            if (mesh.lods.empty() || mesh.lods.front().indexCount == 0) return false;
+            const auto& coating = model->materials.at(mesh.material);
+            if (coating.name != "Rivaro / Enamel" || coating.baseColorTexture != "materials/marine/marine_rivaro.ktx2")
+                return false;
+            for (const auto& vertex : mesh.vertices) {
+                const V p = vertex.position + Bowrider::driveOrigin;
+                lo = glm::min(lo, p);
+                hi = glm::max(hi, p);
+                if (part == "bowrider-prop") radius = std::max(radius, glm::length(glm::vec2(p - Bowrider::shaft)));
+            }
+        }
+        if (part == "bowrider-prop") {
+            if (std::abs(radius - Bowrider::propRadius) > .002f ||
+                lo.z > Bowrider::shaft.z || hi.z < Bowrider::shaft.z)
+                return false;
+        } else if (part == "bowrider-mount") {
+            if (lo.z >= Bowrider::swivel.z || lo.y >= Bowrider::swivel.y || hi.y <= Bowrider::swivel.y) return false;
+        } else if (lo.y >= Bowrider::shaft.y - Bowrider::propRadius || hi.y <= Bowrider::swivel.y) {
+            return false;
+        }
+    }
+    return true;
 }
 
 bool placement(const std::filesystem::path& dir, int level, float x) {
@@ -508,6 +542,10 @@ int main(int argc, char** argv) {
         }
         if (!rigging(argv[1], i)) {
             std::cerr << "Outboard harness LOD " << i << " failed\n";
+            return 1;
+        }
+        if (!bowriderDrive(argv[1], i)) {
+            std::cerr << "Bowrider drive placement or finish LOD " << i << " failed\n";
             return 1;
         }
         for (const float x : FleetBoat::outboards)

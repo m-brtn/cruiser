@@ -42,7 +42,7 @@ quench_cook_assets(cruiser_finishes SOURCE_DIR assets_src
              materials/cruiser_enamel_a.png materials/marine/marine_console.png materials/marine/marine_bridge.png
              materials/marine/helm_express_day.png materials/marine/helm_express_night.png
              materials/marine/helm_yacht_day.png materials/marine/helm_yacht_night.png
-             materials/marine/marine_outboard.png materials/marine/marine_wheelhouse.png
+             materials/marine/marine_outboard.png materials/marine/marine_rivaro.png materials/marine/marine_wheelhouse.png
              materials/marine/marine_locker_a.png materials/marine/marine_joinery_a.png
              materials/marine/marine_bluefin_a.png
              materials/marine/marine_step_a.png materials/marine/marine_angler.png

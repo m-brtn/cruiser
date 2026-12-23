@@ -364,6 +364,18 @@ set(cruiser_vessels
     vessels/bowrider-deck-lod1.glb
     vessels/bowrider-deck-lod2.glb
     vessels/bowrider-deck-lod3.glb
+    vessels/bowrider-mount-lod0.glb
+    vessels/bowrider-mount-lod1.glb
+    vessels/bowrider-mount-lod2.glb
+    vessels/bowrider-mount-lod3.glb
+    vessels/bowrider-drive-lod0.glb
+    vessels/bowrider-drive-lod1.glb
+    vessels/bowrider-drive-lod2.glb
+    vessels/bowrider-drive-lod3.glb
+    vessels/bowrider-prop-lod0.glb
+    vessels/bowrider-prop-lod1.glb
+    vessels/bowrider-prop-lod2.glb
+    vessels/bowrider-prop-lod3.glb
     vessels/pilot-boat-compass-lod0.glb
     vessels/pilot-boat-compass-lod1.glb
     vessels/pilot-boat-compass-lod2.glb

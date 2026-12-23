@@ -7,12 +7,15 @@ namespace demo {
 // 6.4 m open bowrider. The hull, cockpit liner and bow seats follow nested
 // sections of the same mould. The centre aisle is open all the way to the bow.
 struct Bowrider : private BoatBuilder {
-    Mesh shell, trim, hardware, teak, arch, wheel, needle, lever, motor, prop, lenses, scales;
+    Mesh shell, trim, hardware, teak, arch, wheel, needle, lever, lenses, scales;
     std::array<Mesh, 2> sidelights;
     static constexpr V sidelight(float side) { return {side * 0.714f, 2.322f, 2.415f}; }
     static constexpr V lensColor(float side) { return side < 0 ? V(1, 0.012f, 0.006f) : V(0.004f, 1, 0.21f); }
     static constexpr V archLamp{0, 2.329f, 2.422f}, bowLamp{0, 0.785f, -3.202f}, sternLamp{-0.42f, -0.14f, 3.01f};
     static constexpr V right{1, 0, 0}, up{0, 1, 0}, aft{0, 0, 1};
+    // Saltwind centres the deck and the independent Rivaro assembly separately.
+    static constexpr V deckOrigin{0, -.737f, .4325f}, driveOrigin{0, -.737f, 3.4995f};
+    static constexpr float propRadius = .194f;
     static constexpr V swivel{0, 0.48f, 3.396f}, shaft{0, -0.472f, 3.809f};
     static constexpr V hub{0.537f, 0.805f, -0.375f}, throttlePivot{0.816f, 0.62f, -0.202f};
     static constexpr float rake = 0.431f;
@@ -28,11 +31,7 @@ struct Bowrider : private BoatBuilder {
         lamps();
         cockpit();
         helm();
-        outboard();
         for (auto& v : teak.vertices) v.uv = {v.position.x, v.position.z};
-        for (auto& v : motor.vertices)
-            if (v.color.a != cowlCode)
-                v.uv = {v.position.z + 0.57f * v.position.x, v.position.y + 0.25f * v.position.x};
         // Keep the finish in hull space, including when a boat rolls or steers.
         for (auto& vertex : shell.vertices) {
             const V p = vertex.position;
@@ -248,93 +247,6 @@ private:
             tube(trim, seam, 0.005f, 3, [&](float t) { return p + V(0.689f * (t - 0.5f), 0.085f, 0.077f); });
         }
     }
-    // The leg, cowl and steering yoke pivot together. Fixed clamps, hydraulic
-    // ram and rigging stay on the transom. Metres in the hull's local frame.
-    void outboard() {
-        constexpr V graphite{0.027f, 0.035f, 0.044f}, black{0.007f, 0.009f, 0.012f}, alloy{0.38f, 0.42f, 0.45f};
-        for (float s : {-1.f, 1.f}) {
-            const float x = s * 0.153f;
-            roundPart(hardware, {x, 0.426f, 3.159f}, {0.039f, 0.246f, 0.078f}, 0.023f, pewter, -0.16f);
-            solid(hardware, {x, 0.529f, 3.279f}, {0.028f, 0.11f, 0.132f}, pewter);
-            for (float y : {0.305f, 0.604f})
-                disc(hardware, {x, y, 3.25f + 0.16f * (y - 0.426f)}, aft, 0.023f, 0.013f, steel, 6);
-        }
-        disc(hardware, {-0.24f, 0.555f, 3.284f}, right, 0.037f, 0.48f, steel);
-        disc(hardware, {-0.142f, 0.555f, 3.284f}, right, 0.052f, 0.284f, coal);
-        for (float s : {-1.f, 1.f}) {
-            const V foot(s * 0.327f, 0.731f, 2.964f);
-            disc(hardware, foot, up, 0.049f, 0.026f, coal);
-            tube(
-                trim, coal, s > 0 ? 0.026f : 0.018f, 23,
-                [=](float t) {
-                    const V a = glm::mix(foot, V(s * 0.36f, 1.08f, 3.012f), t);
-                    const V b = glm::mix(V(s * 0.36f, 1.08f, 3.012f), V(s * 0.085f, 0.753f, 3.459f), t);
-                    return glm::mix(a, b, t);
-                },
-                right);
-        }
-
-        // Soft rectangular waterlines with a swept shoulder and a recessed
-        // air intake. Close the top with a shallow crown, leaving a polished lip.
-        struct Station {
-            float y, x, z, centre, rake;
-        };
-        static constexpr Station rings[] = {{-0.737f, 0.009f, 0.06f, 3.72f, 0},       {-0.50f, 0.018f, 0.15f, 3.633f, 0},
-                                     {-0.248f, 0.050f, 0.16f, 3.61f, 0},       {-0.145f, 0.079f, 0.222f, 3.635f, 0},
-                                     {0.219f, 0.108f, 0.185f, 3.599f, 0},      {0.414f, 0.126f, 0.216f, 3.59f, 0},
-                                     {0.477f, 0.168f, 0.289f, 3.624f, 0.018f}, {0.56f, 0.242f, 0.362f, 3.668f, 0.043f},
-                                     {0.621f, 0.254f, 0.383f, 3.678f, 0.031f}, {0.632f, 0.249f, 0.378f, 3.678f, 0.031f},
-                                     {0.643f, 0.255f, 0.385f, 3.678f, 0.031f}, {0.756f, 0.276f, 0.393f, 3.679f, 0.033f},
-                                     {1.033f, 0.277f, 0.384f, 3.69f, 0.016f},  {1.097f, 0.264f, 0.357f, 3.687f, 0.023f},
-                                     {1.126f, 0.238f, 0.326f, 3.68f, 0.032f},  {1.168f, 0.23f, 0.305f, 3.675f, 0.039f},
-                                     {1.179f, 0.25f, 0.346f, 3.69f, 0.035f},   {1.189f, 0.251f, 0.348f, 3.69f, 0.035f},
-                                     {1.207f, 0.244f, 0.339f, 3.69f, 0.036f},  {1.24f, 0.19f, 0.25f, 3.71f, 0.022f},
-                                     {1.253f, 0.10f, 0.146f, 3.71f, 0.011f},   {1.26f, 0.0001f, 0.0001f, 3.71f, 0}};
-        const auto section = [](Station r, float t) {
-            const float a = 2 * pi * t;
-            const float x = std::cos(a), z = std::sin(a);
-            const float k = 1.f / std::sqrt(std::sqrt(x * x * x * x + z * z * z * z));
-            return V(r.x * x * k * (0.96f - 0.046f * z), r.y + z * k * r.rake, r.centre + r.z * z * k);
-        };
-        for (int j = 1; j < int(std::size(rings)); ++j) {
-            const V paint = j == 17                                       ? alloy
-                            : (j == 9 || j == 10 || (j >= 14 && j <= 16)) ? black
-                            : j >= 18                                     ? graphite * 1.65f
-                                                                          : graphite;
-            const auto first = motor.vertices.size();
-            patch(motor, paint, 1, 32,
-                  [&](float u, float v) { return glm::mix(section(rings[j - 1], v), section(rings[j], v), u); });
-            if ((j >= 11 && j <= 13) || j >= 18) cowlUV(motor, first, 3.682f, 1.269f, .68f);
-        }
-        // Pinstripes follow the rounded sides of the cowl.
-        for (float s : {-1.f, 1.f}) {
-            for (int stripe = 0; stripe < 2; ++stripe) {
-                patch(motor, stripe ? alloy : V(0.52f, 0.108f, 0.027f), 18, 1, [&](float u, float v) {
-                    const float t = (u - 0.5f) * 0.303f;
-                    const float a = s > 0 ? t : 0.5f - t;
-                    const float k = 0.36f + 0.364f * u + 0.088f * stripe + v * (0.086f - 0.063f * u);
-                    return glm::mix(section(rings[11], a), section(rings[12], a), k) + s * 0.0028f * right;
-                });
-            }
-        }
-        for (int j = 0; j < 4; ++j)
-            solid(motor, {0, 0.748f + 0.026f * j, 4.072f}, {0.108f - 0.009f * j, 0.006f, 0.006f}, black);
-        roundPart(motor, {0, -0.234f, 3.68f}, {0.133f, 0.013f, 0.315f}, 0.012f, graphite);
-        patch(motor, graphite, 12, 16, [](float u, float v) {
-            const float r = 0.078f * std::sin(pi * 0.71f * u);
-            return V(r * std::cos(2 * pi * v), -0.472f - r * std::sin(2 * pi * v), 3.29f + 0.493f * u);
-        });
-        disc(prop, shaft - aft * 0.068f, aft, 0.063f, 0.145f, alloy);
-        disc(prop, shaft + aft * 0.077f, aft, 0.048f, 0.003f, black);
-        for (int j = 0; j < 3; ++j)
-            patch(prop, steel, 10, 7, [&](float u, float v) {
-                const float chord = std::sin(pi * (0.22f + 0.78f * u)) * (v - 0.5f);
-                const float a = 2 * pi * j / 3 + 0.69f * u + 0.87f * chord;
-                const float r = 0.055f + 0.139f * u;
-                return shaft + V(r * std::cos(a), r * std::sin(a), 0.041f * u + 0.103f * chord);
-            });
-    }
-
     static void disc(Mesh& dst, V c, V axis, float radius, float depth, V tint, int sides = 20) {
         const V a = glm::normalize(glm::cross(axis, std::abs(axis.y) > 0.9f ? right : up)), b = glm::cross(axis, a);
         const auto rim = [=](float t) { return radius * (a * std::cos(t * 2 * pi) + b * std::sin(t * 2 * pi)); };

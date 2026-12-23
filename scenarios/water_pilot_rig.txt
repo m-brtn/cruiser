@@ -64,9 +64,44 @@ expect pilot_prop_lod == 0
 expect pilot_rudder_lod == 0
 capture near.png
 set cruise bowrider
+until rivaro_ready == 1 12
 wait .42
 expect fleet_route == 5
 expect bow_deck_lod == 0
 expect bow_tower_lod == 0
+expect bow_mount_lod == 0
+expect bow_drive_lod == 0
+expect bow_prop_lod == 0
 capture bow.png
+# Check the Rivaro on the transom, at full lock and across the deck's distance cuts.
+set follow 0
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+camera 26 12 1.65 -60 .88 -516.32
+wait .34
+capture rivaro.png
+camera -44 -14 1.6 -60 -.38 -516.32
+down D
+until shaft_offset > .18 2
+capture rivaro-turn.png
+up D
+camera 42 17 34 -60 1 -520
+wait .2
+expect bow_deck_lod == 1
+expect bow_mount_lod == 1
+expect bow_drive_lod == 1
+expect bow_prop_lod == 1
+camera 42 17 84 -60 1 -520
+wait .2
+expect bow_deck_lod == 2
+expect bow_mount_lod == 2
+expect bow_drive_lod == 2
+expect bow_prop_lod == 2
+camera 42 17 175 -60 1 -520
+wait .2
+expect bow_deck_lod == 3
+expect bow_mount_lod == 3
+expect bow_drive_lod == 3
+expect bow_prop_lod == 3
 quit

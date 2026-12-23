@@ -1412,26 +1412,6 @@ float3 sternMark(float3 albedo, float2 uv, float pixel, int number, float2 cente
     return albedo;
 }
 
-// A single sheet wraps the three Offshore engines and the Sport drive.
-// Derive the footprint before the forward seam so it cannot blur the foil.
-QuenchSurface motorCowl(QuenchSurface s, QuenchSurfaceInput i) {
-    const float2 q=i.uv;
-    const float2 uv=float2(.5+atan2(q.x,q.y+1.e-7)*.15915494,
-                           .5*(1.0+clamp(i.color.r,.012,.988)));
-    const float2 gradient=.15915494*float2(q.y,-q.x)/max(.0025,dot(q,q));
-    const float2 dx=float2(dot(gradient,ddx(q)),ddx(uv.y));
-    const float2 dy=float2(dot(gradient,ddy(q)),ddy(uv.y));
-    const float3 wrap=quenchTexture1.SampleGrad(quenchSampler1,uv,dx,dy).rgb;
-    const float grain=quenchTexture0.Sample(quenchSampler0,q*1.52+uv.y*1.8).r-.963;
-    const float foil=smoothstep(.15,.43,min(wrap.r,wrap.g));
-    const float vent=1.0-smoothstep(.004,.016,wrap.g);
-    s.albedo=wrap*(1.0+.94*grain);
-    s.metallic=max(0.0,.05+.45*foil-.14*vent);
-    s.roughness=clamp(.217+.39*grain+.07*foil+.25*vent,.13,.61);
-    s.opacity=1.0;
-    return relief(s,i.world,.00037*grain+.00012*foil-.00054*vent);
-}
-
 QuenchSurface pilotPaint(QuenchSurface s, float2 uv, float pixel, int serial) {
     float2 p=float2(abs(uv.x)-8.0,uv.y);
     float2 q=uv+float2(17*serial,0);
@@ -1672,13 +1652,6 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         return s;
     }
     if (quenchMaterial.params[1].x < -5.5) {
-        [branch] if (quenchMaterial.params[1].z > .5) {
-            [branch] if (abs(i.color.a-.724)<.001) return motorCowl(s,i);
-            s.coat=0.0;
-            s.opacity=1.0;
-            s.metallic=quenchMaterial.surface.y;
-            return s;
-        }
         // The two 9 m paint elevations have opposite reading directions.
         // Recover physical coordinates for gelcoat, wetting and serials.
         // The white gutter encodes the unprinted keel and transom.
