@@ -49,4 +49,17 @@ up W
 audio_measure .5
 expect audio_rms > .02
 expect audio_clipped == 0
+# Three separate outboards and two bow shoulders. Pilot reuses the same helm slot.
+set cruise angler
+wait .5
+expect audio_voices == 5
+down W
+wait 1.8
+audio_measure .5
+expect audio_rms > .02
+expect audio_clipped == 0
+up W
+set cruise pilot
+wait .5
+expect audio_voices == 3
 quit

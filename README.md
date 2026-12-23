@@ -537,7 +537,10 @@ it lets 15% of the light into the cabin. Check it with `water_roof` and `roof_pa
   the scene contacts. It does not model radio propagation.
 - Angler has a port chartplotter and a second display for speed, depth and
   heading. Its lower panel shows radar. Three digital tachometers follow the
-  port, centre and starboard drives individually. The two throttle levers
+  port, centre and starboard drives individually. Like Sport Cruiser, the
+  outer engines run 0.35% below and above nominal crank speed on both
+  the gauges and the soundtrack. The centre engine stays at its own
+  nominal speed. This offset leaves thrust unchanged. The two throttle levers
   move together and control all three outboards.
   Selecting Angler powers the displays, including in the exterior view.
   Press **V** once to look through the windscreen and again for a close

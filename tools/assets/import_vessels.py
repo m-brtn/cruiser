@@ -29,6 +29,7 @@ def shared_graphics(key, folder, archive):
         surfaces = {"Rivaro / Sail": "marine_rivaro_sail.png"}
     if key == "angler":
         surfaces["Angler / Cove"] = "marine_angler.png"
+        surfaces["Angler / Saddle"] = "marine_saddle.png"
         surfaces["Saltwind / Offshore"] = "marine_outboard.png"
     if key == "sport-cruiser":
         surfaces["Locker / Teak"] = "marine_step_a.png"

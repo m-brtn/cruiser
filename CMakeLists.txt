@@ -47,6 +47,7 @@ quench_cook_assets(cruiser_finishes SOURCE_DIR assets_src
              materials/marine/marine_locker_a.png materials/marine/marine_joinery_a.png
              materials/marine/marine_bluefin_a.png
              materials/marine/marine_step_a.png materials/marine/marine_angler.png
+             materials/marine/marine_saddle.png
              materials/marine/marine_timber_a.png materials/marine/marine_vinyl_a.png materials/marine/marine_scales.png
              materials/marine/marine_coat_a.png materials/marine/marine_deck_a.png materials/marine/cedar_a.png
              materials/marine/sloop_main.png materials/marine/sloop_jib.png materials/marine/mistral.png

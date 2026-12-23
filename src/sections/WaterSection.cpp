@@ -4346,6 +4346,11 @@ public:
 
     std::array<CayFlight::Contact, 4> m_soundContacts{};
 
+    static float anglerRpm(float drive, unsigned index) {
+        const float crank = glm::mix(FleetBoat::harbourIdle, FleetBoat::anglerRated, std::abs(drive));
+        return VehicleAudio::sideRpm(crank, float(index) - 1.f);
+    }
+
     void updateVehicleAudio(audio::AudioSystem& mix, float dt) {
         if (m_freeze || (m_strategy && m_strategy->paused)) {
             m_audio.stop(mix);
@@ -4422,12 +4427,15 @@ public:
             const float crank = launch  ? glm::mix(760.f, glm::min(5500.f, 2850.f + 205.f * speed), load)
                                 : sport ? VehicleAudio::sportRpm(load, speed)
                                         : VehicleAudio::yachtRpm(load);
+            const auto immersion = [&](glm::vec3 p) { return m_desc.level + waterAt({p.x, p.z}) - p.y; };
+            const auto local = [&](float x, float height, float station) {
+                return glm::vec3(hull.transform * glm::vec4(x, height, -station, 1.f));
+            };
             for (unsigned i = 0; i < 2; ++i) {
                 const float side = i == 0 ? -1.f : 1.f;
                 const auto point = [&](float beam, float height, float station) {
-                    return glm::vec3(hull.transform * glm::vec4(side * beam, height, -station, 1.f));
+                    return local(side * beam, height, station);
                 };
-                const auto immersion = [&](glm::vec3 p) { return m_desc.level + waterAt({p.x, p.z}) - p.y; };
                 // Sample the same chines as the spray fans, even if graphics disable spray.
                 const float line = launch || sport ? 0.f : kHullCentre + demo::yacht::draft - demo::yacht::half.y;
                 const float depth = immersion(m_craft  ? point(m_craft.half.x * .73f, line, m_craft.half.z * .7f)
@@ -4448,22 +4456,39 @@ public:
                                              : point(3.6f, line, 9.f);
                 audioBoat.bow[i].update(mix, i, kind, atSide, depth, speed, contact, dt, glm::distance(eye, atSide),
                                         false);
+            }
 
-                // Bowrider has two wetted shoulders but one centreline outboard.
-                if (launch && i) continue;
-                if (m_craft.rigged() && load < .015f) {
+            // The launch slot can switch between Angler's three outboards and a single engine.
+            const bool angler = launch && m_craft.type == FleetBoat::Angler;
+            const auto count = angler ? FleetBoat::outboards.size() : launch ? 1u : 2u;
+            const float radius = angler ? FleetBoat::anglerDiameter * .5f
+                                 : launch ? Bowrider::propRadius
+                                 : sport  ? .232f
+                                          : .77f;
+            // Share the single outboard's sound power between three independent voices.
+            const float motorGain = angler           ? .72f / std::sqrt(3.f)
+                                    : m_craft.rigged() ? .36f
+                                    : launch           ? .72f
+                                    : sport            ? .64f + .12f * load
+                                                       : .57f;
+            for (unsigned i = 0; i < audioBoat.engines.size(); ++i) {
+                if (i >= count || (m_craft.rigged() && load < .015f)) {
                     audioBoat.engines[i].stop(mix);
                     continue;
                 }
-                const auto hub = m_craft  ? m_propPose
-                                 : launch ? outboardHub(hull.transform, ship.m_rudder)
-                                          : TwinDrive::hub(hull.transform, !sport, side, ship.m_rudder);
+                const float side = i == 0 ? -1.f : 1.f;
+                auto hub = m_craft  ? m_propPose
+                           : launch ? outboardHub(hull.transform, ship.m_rudder)
+                                    : TwinDrive::hub(hull.transform, !sport, side, ship.m_rudder);
+                if (angler) {
+                    const float x = FleetBoat::outboards[i];
+                    const float angle = m_craft.control.helm * m_craft.dynamics.drives[i].helm;
+                    hub = glm::translate(hull.transform * FleetBoat::outboardPose(x, angle), FleetBoat::anglerHub(x));
+                }
                 const auto at = launch  ? glm::vec3(hub[3]) + glm::vec3(hub[1]) * .94f
-                                : sport ? point(TwinDrive::sternPivot.x, .36f, -TwinDrive::sternPivot.z + 1.4f)
-                                        : point(1.65f, 1.f, -8.f);
-                const float radius = launch ? Bowrider::propRadius : sport ? .232f : .77f;
-                const float rpm = launch ? crank : VehicleAudio::twinRpm(crank, side);
-                const float motorGain = m_craft.rigged() ? .36f : launch ? .72f : sport ? .64f + .12f * load : .57f;
+                                : sport ? local(side * TwinDrive::sternPivot.x, .36f, -TwinDrive::sternPivot.z + 1.4f)
+                                        : local(side * 1.65f, 1.f, -8.f);
+                const float rpm = launch ? crank : VehicleAudio::sideRpm(crank, side);
                 audio::EngineInput input{.rpm = rpm,
                                          .load = load,
                                          .propRpm = ship.m_throttle * shaftMax,
@@ -4472,10 +4497,10 @@ public:
                                              glm::smoothstep(-radius, radius, immersion(glm::vec3(hub[3])))};
                 auto profile = VehicleAudio::profile(kind, i, shaftMax);
                 if (m_craft) {
-                    const auto& d = m_craft.dynamics.drives.front();
+                    const auto& d = m_craft.dynamics.drives[i];
                     const bool ski = m_craft.type == FleetBoat::Spark;
                     const bool aux = m_craft.rigged();
-                    profile.seed = 4100u + unsigned(m_craft.type);
+                    profile.seed = 4100u + unsigned(m_craft.type) + i * 336u;
                     profile.cylinders = aux ? 2u : ski ? 3u : 4u;
                     profile.ratedRpm = aux ? 5500.f : ski ? 7900.f : 7400.f;
                     profile.ratedPropRpm = aux ? 1767.f : profile.ratedRpm;
@@ -4491,7 +4516,8 @@ public:
                         profile.ratedRpm = shaft ? 3200.f : FleetBoat::anglerRated;
                         profile.ratedPropRpm = shaft ? 1340.f : 2875.f;
                         profile.propPitch = shaft ? .62f : .45f;
-                        input.rpm = glm::mix(FleetBoat::harbourIdle, profile.ratedRpm, std::abs(d.rpm));
+                        input.rpm = shaft ? glm::mix(FleetBoat::harbourIdle, profile.ratedRpm, std::abs(d.rpm))
+                                          : anglerRpm(d.rpm, i);
                         input.propRpm = d.rpm * profile.ratedPropRpm;
                     }
                     if (m_craft.type == FleetBoat::Thunder) {
@@ -6631,8 +6657,7 @@ private:
         if (angler) {
             const auto& drives = m_craft.dynamics.drives;
             if (drives.size() != FleetBoat::outboards.size()) return false;
-            for (int i = 0; i < 3; ++i)
-                outboards[i] = glm::mix(FleetBoat::harbourIdle, FleetBoat::anglerRated, std::abs(drives[i].rpm));
+            for (unsigned i = 0; i < drives.size(); ++i) outboards[i] = anglerRpm(drives[i].rpm, i);
         }
         display.update(*m_scene, ship.m_boat.transform, ship.m_boat.yaw, ship.m_boatSpeed,
                        m_desc.level + waterAt(at) - bottomAt(at), ship.m_rudder, ship.m_throttle,

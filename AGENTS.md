@@ -18,6 +18,16 @@
 - For vegetation, follow the catalog import and verification steps in README.md.
   Verify both close and distant views. Preserve unrelated catalog edits.
 
+## Multi-engine helms
+
+- When updating a powered helm, preserve each drive's mounting position
+  and the correspondence between its tachometer and sound source. Check
+  the lever and wheel sweep against the seats and armrests at every LOD.
+- In Free cruise, select Angler and press V twice. Compare port, centre
+  and starboard readings at idle and under power, then switch to Pilot
+  and check that the extra voices stop. The scenarios are
+  `water_instruments`, `water_audio` and `water_triple`.
+
 ## Coastal planting
 
 - Include a ground layer on planted islands. Use the lush grass and flower

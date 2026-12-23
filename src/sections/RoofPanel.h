@@ -271,7 +271,8 @@ struct RoofSound {
     std::shared_ptr<RoofMotor> motor;
     quench::audio::SoundHandle hum{}, hit{};
     std::shared_ptr<const Clip> free, seal, stop;
-    float idle = 0; // s since the motor was switched off
+    // Start at rest, as in silence(). Only a running motor needs a coast-down voice.
+    float idle = 1;
 
     // Behind the headliner aft of the opening, and the middle of the panel.
     static constexpr glm::vec3 gearbox{0, 2.56f, 1.06f}, middle{0, 2.62f, .06f};

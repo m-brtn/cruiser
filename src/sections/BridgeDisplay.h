@@ -266,7 +266,7 @@ struct BridgeDisplay {
             const float rpm = express ? VehicleAudio::sportRpm(std::abs(throttle), std::abs(speed))
                                       : VehicleAudio::yachtRpm(std::abs(throttle));
             panel.params[1] = {glm::length(wind) * 1.94384f, compass(std::atan2(-wind.x, wind.y)),
-                               VehicleAudio::twinRpm(rpm, -1), VehicleAudio::twinRpm(rpm, 1)};
+                               VehicleAudio::sideRpm(rpm, -1), VehicleAudio::sideRpm(rpm, 1)};
         }
         panel.params[2] = {glm::degrees(std::asin(glm::clamp(-pose[2].y, -1.f, 1.f))),
                            glm::degrees(std::atan2(pose[0].y, pose[1].y)), dimmer, sweep};

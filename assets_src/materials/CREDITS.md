@@ -112,6 +112,12 @@ use original Saltwind artwork under the Sloop 22 terms. Each 4096 × 2048
 sRGB sheet has a 2048 × 1024 linear tangent normal. The fitted timber,
 moulded grip, braid and clean fields share UVs with the portable previews.
 
+The Angler helm chairs and cooler seats share `marine_saddle.png` across
+all four deck levels. This 4096 × 2048 sRGB albedo contains original
+Saltwind embroidery, grain, curved quilting and knee roll seams. The
+source is `Detail/Surfaces/Marine/angler_saddle.py` at Saltwind revision
+`8cea61b9fd3e95bdef585b3e7e9e344df65e748b`. The boat pack terms apply.
+
 Angler's cove stripes, marlin and lettering share the 4096 × 2048 sRGB
 sheet `marine_angler.png` from Saltwind revision
 `f881fd83276289e6bf1ffb13025258f4caa00c3b`. The port and starboard

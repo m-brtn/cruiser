@@ -131,6 +131,7 @@ void sound(const char* folder) {
         voice.update(mix, roof, touch, glm::mat4(1), 0, 1 / 60.f);
         mix.update();
         mix.mixOffline(1 / 60., &take.samples);
+        if (frame == 1) check(mix.stats().voices == 0, "parked roof starts without a voice", mix.stats().voices);
     }
     const float hum = take.rms(opened + 2, stopped - 1.5), back = take.rms(shut + 1.5, sealed - 2);
     const float stop = take.peak(stopped - .02, stopped + .3), clap = take.peak(sealed - .02, sealed + .5);

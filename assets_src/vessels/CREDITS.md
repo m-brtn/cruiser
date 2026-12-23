@@ -60,6 +60,11 @@ Saltwind revision `58b1839a4fe666e94edac62520677d7570a44863` supplies the
 Angler centre console and hardtop. The export follows revision
 `f881fd83276289e6bf1ffb13025258f4caa00c3b`, including the shared radar
 and switch panel and the raised lettering on both sides of the hull.
+Saltwind revision `8cea61b9fd3e95bdef585b3e7e9e344df65e748b` supplies
+the current four deck levels, including the open-back chairs and their
+slides, the forward cooler seats, the post, hardtop mounts, parked
+pantograph and foredeck fittings. The chair dimensions draw on the
+[Boca Sport Gen. 2](https://tacomarine.com/taco-seating-helm-chairs-ha4-25-gen2).
 Each level keeps the glass in `angler`,
 the mouldings and hardware in `angler-deck`, and the display faces, bezels
 and overhead electronics in `angler-station`. The screens share the

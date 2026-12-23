@@ -14,7 +14,8 @@ namespace demo {
 struct VehicleAudio {
     static constexpr float waterGain = .8f;
     static float yachtRpm(float load) { return glm::mix(620.f, 1950.f, load); }
-    static float twinRpm(float crank, float side) { return crank * (1.f + side * .0035f); }
+    // Port runs slightly slower, starboard slightly faster. A centre engine stays on nominal rpm.
+    static float sideRpm(float crank, float side) { return crank * (1.f + side * .0035f); }
     static constexpr quench::audio::EngineProfile cay172{
         .type = quench::audio::EngineProfile::Type::Aircraft,
         .cylinders = 4,
@@ -199,7 +200,7 @@ struct VehicleAudio {
     };
     struct Boat {
         std::array<Water, 2> bow;
-        std::array<Voice, 2> engines;
+        std::array<Voice, 3> engines;
         void stop(quench::audio::AudioSystem& mix) {
             for (auto& engine : engines) engine.stop(mix);
             for (auto& wave : bow) wave.stop(mix);
