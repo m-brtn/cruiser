@@ -284,8 +284,8 @@ bool reversingGear(const std::filesystem::path& dir, int level) {
     return true;
 }
 
-// A head sea changes the closing speed even if the craft has zero heave.
-// A flat surface, a falling face and a dry bow must add no such impulse.
+// The hull rides on the moving face: the water pushes back until the hull climbs as fast as the crest closes in,
+// eases off on the way down, and never pulls. A dry or a resting hull gets nothing added.
 bool jetCrest() {
     FleetBoat boat;
     boat.type = FleetBoat::Jet;
@@ -293,22 +293,40 @@ bool jetCrest() {
     boat.dynamics.hulls.push_back({{0, -.1f, 0}, 5.35f, 2.18f, .34f, .0082f, 9.f});
     const float weight = boat.dynamics.mass * 9.81f;
     const V ahead(0, 0, -1);
-    const auto sample = [&](float slope, float height, float speed, float support) {
+    const auto sample = [&](float slope, float speed, float support, float climb = 0.f, float swell = 0.f) {
         FleetBoat::Dynamics::Motion body;
-        body.position.y = FleetBoat::hullCentre + height;
-        body.velocity = speed * ahead;
+        body.position.y = FleetBoat::hullCentre;
+        body.velocity = speed * ahead + V(0, climb, 0);
         boat.loads = {};
         boat.loads.force.y = support;
-        boat.waterjetRide(body, {}, ahead, speed, [&](V p) { return -slope * p.z; });
+        boat.waterjetRide(body, {}, ahead, speed, [&](V p) {
+            return quench::Buoyancy::Water{.height = -slope * p.z, .velocity = V(0, swell, 0)};
+        });
         return boat.loads.force;
     };
-    const V flat = sample(0, 0, 12, weight);
-    const V rising = sample(.15f, 0, 12, weight);
-    const V steep = sample(.75f, 0, 12, weight);
-    return rising.y > flat.y && glm::dot(rising, ahead) < glm::dot(flat, ahead) &&
-           steep.y > rising.y && steep.y < 2.f * weight &&
-           sample(-.15f, 0, 12, weight) == flat && sample(.15f, 1, 12, weight) == flat &&
-           sample(.15f, 0, 12, 0) == V(0) && sample(.15f, 0, 0, weight) == V(0, weight, 0);
+    const auto along = [&](V force) { return glm::dot(force, ahead); };
+    const V flat = sample(0, 12, weight), rising = sample(.15f, 12, weight), steep = sample(.75f, 12, weight);
+    if (rising.y <= flat.y || along(rising) >= along(flat) || steep.y <= rising.y || steep.y >= 3.f * weight)
+        return false;
+    const V falling = sample(-.15f, 12, weight), drop = sample(-.75f, 12, weight);
+    if (falling.y >= flat.y || drop.y < 0.f || along(drop) < 0.f) return false;
+    // At the pace of the face the ride is that of flat water. A swell lifts a boat that lies still.
+    if (glm::distance(sample(.15f, 12, weight, 1.8f), flat) > .01f * weight) return false;
+    if (sample(0, 0, weight, 0, 1.f).y <= weight || sample(.15f, 0, weight) != V(0, weight, 0)) return false;
+    if (sample(.15f, 12, 0) != V(0)) return false;
+
+    // A crest gives way under a hull that it already throws up. The jet's own thrust stays.
+    const auto thrown = [&](float climb) {
+        FleetBoat::Dynamics::Motion body;
+        body.velocity = V(0, climb, 0);
+        boat.loads = {};
+        boat.loads.propulsion.y = 700.f;
+        boat.loads.force.y = 700.f + weight;
+        boat.crestGivesWay(body);
+        return boat.loads.force.y - 700.f;
+    };
+    return thrown(-3) == weight && thrown(2) == weight && thrown(4) < weight &&
+           std::abs(thrown(9) - .25f * weight) < .001f * weight;
 }
 
 bool jets() {

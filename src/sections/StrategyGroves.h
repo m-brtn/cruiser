@@ -99,7 +99,9 @@ struct Groves {
         std::string name;
         Level close, distant;
         float height = 0;
+        float reach = 0; // mean radius of the crown, m
         float casterArm = 0;
+        unsigned farTriangles = 0; // of the distant level
     };
     std::map<SpeciesGroup, std::vector<Tree>> families;
 
@@ -135,7 +137,11 @@ struct Groves {
             if (!leaf) stems[key][close ? 0 : 1] = {mesh.boundsMin, mesh.boundsMax};
             auto& level = close ? tree.close : tree.distant;
             auto& part = leaf ? level.crown : level.stem;
-            if (close && leaf) tree.height = mesh.boundsMax.y;
+            if (close && leaf) {
+                tree.height = mesh.boundsMax.y;
+                tree.reach = .25f * (mesh.boundsMax.x - mesh.boundsMin.x + mesh.boundsMax.z - mesh.boundsMin.z);
+            }
+            if (!close) tree.farTriangles += mesh.lods.front().indexCount / 3;
             tree.casterArm = std::max(tree.casterArm, glm::length(.5f * (mesh.boundsMin + mesh.boundsMax)));
             std::vector<Vertex> vertices;
             vertices.reserve(mesh.vertices.size());

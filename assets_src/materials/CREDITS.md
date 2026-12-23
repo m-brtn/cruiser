@@ -107,8 +107,8 @@ uses one 4096 × 1024 sRGB sheet for the margin boards, field and ladder hatch.
 Both are original Saltwind designs under the respective boat terms.
 
 Each of the two stations has a pair of 512 × 256 boat-local
-[reflections](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Surfaces/Marine/helm_reflections.py)
-and one 512 × 1040 [visibility and light transfer field](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Detail/Surfaces/Marine/helm_transfer.py).
+[reflections](https://github.com/m-brtn/saltmarsh/blob/a368138fa91bf25d358164968cf5cbc4f760adb2/Detail/Surfaces/Marine/helm_reflections.py)
+and one 512 × 1040 [visibility and light transfer field](https://github.com/m-brtn/saltmarsh/blob/a368138fa91bf25d358164968cf5cbc4f760adb2/Detail/Surfaces/Marine/helm_transfer.py).
 These six images are derived from Saltwind's own Blender cabins and use the
 same terms. The environment is traced separately at each helm. Keep the
 transfer field in linear space.

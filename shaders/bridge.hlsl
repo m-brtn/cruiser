@@ -30,7 +30,8 @@ float4 instrumentEnvironment(QuenchSurfaceInput i, QuenchSurface s, float3 R, fl
     const float3 up = cross(aft,right);
     const float3x3 axes = float3x3(right*cs.z+up*sn.z,up*cs.z-right*sn.z,aft);
     const float3 p = mul(axes,i.world-i.custom.xyz);
-    return cabinReflection(s, R, roughness, sunlight, ambient, axes, p, sport, attitude.z, false);
+    return cabinReflection(s, R, roughness, sunlight, ambient, axes, p, sport, attitude.z, false,
+                           float(settings >> 5)/255.);
 }
 #endif
 static const float2 texel = float2(1.0/4096.0,1.0/4096.0);

@@ -20,7 +20,7 @@ float4 cabinEnvironment(QuenchSurfaceInput i, QuenchSurface s, float3 R, float r
     const float4 a = quenchMaterial.params[0], b = quenchMaterial.params[1], c = quenchMaterial.params[2];
     const float3x3 axes = float3x3(a.xyz,b.xyz,c.xyz);
     const float3 p = mul(axes,i.world-float3(a.w,b.w,c.w));
-    return cabinReflection(s, R, roughness, sunlight, ambient, axes, p, state.x, state.y, state.z > .5);
+    return cabinReflection(s, R, roughness, sunlight, ambient, axes, p, state.x, state.y, state.z > .5, state.w-1.);
 }
 #endif
 

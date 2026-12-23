@@ -33,6 +33,18 @@ void canopyCut(inout QuenchSurfaceInput i) {
 }
 #define QUENCH_SURFACE_CUT(i) canopyCut(i)
 #endif
+#if !defined(QUENCH_SOLID_SURFACE) && !QUENCH_SURFACE_HIT
+// A card of leaves far away covers a pixel or two. The level of its map that fits them is too small to hold a leaf:
+// whole cards passed the cutoff or failed it, and a wood 700 m away was bare stems. The cut-out stays on a level that
+// still shows the leaves, and temporal anti-aliasing averages what its pixels hit.
+float canopyLeaf(float2 uv, float alpha) {
+    const float2 dx = ddx(uv), dy = ddy(uv);
+    const float footprint = sqrt(max(dot(dx, dx), dot(dy, dy))) * 96.0; // of texels in a map 96 wide
+    [branch] if (footprint > 1.0)
+        alpha = quenchTexture0.SampleGrad(quenchSampler0, uv, dx / footprint, dy / footprint).a;
+    return alpha;
+}
+#endif
 QuenchSurface canopy(QuenchSurfaceInput i) {
 #if defined(QUENCH_SOLID_SURFACE)
     i.color.a = 1.0;
@@ -53,7 +65,11 @@ QuenchSurface canopy(QuenchSurfaceInput i) {
     // The prepass asks where a leaf is and which way it faces. Its maps of relief and gloss are not worth a lookup
     // in every hidden layer of a crown.
     QuenchSurface s = (QuenchSurface)0;
-    const float4 leaf = quenchMaterial.baseColor * quenchTexture0.Sample(quenchSampler0, i.uv) * i.color;
+    float4 leaf = quenchTexture0.Sample(quenchSampler0, i.uv);
+#if !defined(QUENCH_SOLID_SURFACE)
+    leaf.a = canopyLeaf(i.uv, leaf.a);
+#endif
+    leaf *= quenchMaterial.baseColor * i.color;
     s.albedo = leaf.rgb;
     s.opacity = leaf.a;
     s.normal = i.normal;
@@ -61,6 +77,9 @@ QuenchSurface canopy(QuenchSurfaceInput i) {
     s.occlusion = 1.0;
 #else
     QuenchSurface s = quenchStandardSurface(i);
+#if !defined(QUENCH_SOLID_SURFACE) && !QUENCH_SURFACE_HIT
+    s.opacity = canopyLeaf(i.uv, s.opacity);
+#endif
 #endif
     if (kind > 0.5) {
         // Sprays carry the normals of their lobe on both faces. Fronds keep the flip of a real blade.

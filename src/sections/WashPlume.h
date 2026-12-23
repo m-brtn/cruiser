@@ -401,6 +401,7 @@ public:
 
 private:
     // Shared with shaders/plume.hlsl.
+    static constexpr float kStands = .62f;   // of a stream's life and reach: how long its foam stands out of the sea
     static constexpr float kSkin = 1.3f;     // of the mean radius: how far the billows reach
     static constexpr float kRate = 11.f;     // 1/s: how fast the pattern leaves the outlet, in local radii
     static constexpr float kCell = .85f;     // a billow at the outlet, in local radii
@@ -475,7 +476,10 @@ private:
         int points = 0;
         float far = 0.f, before = 0.f;
         // A lens in the water sees a jet from where it strikes the surface.
-        const float strikes = entry(), first = dry ? 0.f : strikes, life = shape.life;
+        const float strikes = entry(), first = dry ? 0.f : strikes;
+        // Seen from the air its lumps sink back within a boat's length or so. The foam that the sea's own shader draws
+        // goes on from there.
+        const float life = shape.life * (dry ? kStands : 1.f), reach = shape.reach * (dry ? kStands : 1.f);
         for (int k = 0; k < kPoints; ++k) {
             const float f = float(k) / float(kPoints - 1);
             age[k] = first + life * f * std::sqrt(f);
@@ -485,9 +489,9 @@ private:
                 far = gap;
                 points = k + 1;
             }
-            if (gap >= shape.reach) {
+            if (gap >= reach) {
                 // End at the exact age, so that the stream does not step as points pass the limit.
-                age[k] = glm::mix(age[k - 1], age[k], (shape.reach - before) / std::max(gap - before, 1e-4f));
+                age[k] = glm::mix(age[k - 1], age[k], (reach - before) / std::max(gap - before, 1e-4f));
                 take(k);
                 break;
             }
@@ -560,9 +564,9 @@ private:
 
         for (int k = 0; k < points; ++k) {
             const float t = glm::clamp(glm::dot(at[k] - at[0], dir) / length, 0.f, 1.f);
-            const float old = (age[k] - first) / shape.life;
+            const float old = (age[k] - first) / life;
             const float s = air[k] * amount * (1.f - glm::smoothstep(0.f, 1.f, .45f * old + .55f * old * old)) *
-                            (1.f - glm::smoothstep(.62f, 1.f, t));
+                            (1.f - glm::smoothstep(dry ? .38f : .62f, 1.f, t));
             const float u = 3.f * std::sqrt(t);
             for (int i = 0; i < 4; ++i) {
                 const float w = std::max(0.f, 1.f - std::abs(u - float(i)));

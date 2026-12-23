@@ -2,12 +2,13 @@
 
 #include "FleetBoat.h"
 #include "Hud.h"
+#include "RoofPanel.h"
 
 namespace demo {
 // Speed through water is signed along the keel. Thrust can already be
 // astern while the hull is still making way ahead.
 inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float roll, float helm, float throttle,
-                        bool capsized, const FleetBoat& craft, bool mobile, bool detail) {
+                        bool capsized, const FleetBoat& craft, const RoofPanel* roof, bool mobile, bool detail) {
     using namespace hud;
     if (capsized) {
         d.label(0, -20, 17, danger, "Capsized   /   Drive off");
@@ -42,6 +43,17 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
     if (turbo) {
         d.label(-110, extra, 15, warm, mobile ? "TURBO" : "Shift   TURBO", 0);
         d.lane(-2, extra, 112, craft.boost, warm);
+    }
+    // The roof has its line while it runs and while the boat lies or potters about.
+    if (roof && (roof->moving() || std::abs(speed) < 2.5f)) {
+        const auto state = roof->moving() ? (roof->open ? "Roof opening" : "Roof closing")
+                           : roof->open   ? "Roof open"
+                                          : "Roof closed";
+        d.label(0, extra, 15, paper,
+                std::format("{}{}", state,
+                            mobile       ? ""
+                            : roof->open ? "     G  Close"
+                                         : "     G  Open"));
     }
     if (rig) {
         const auto& c = craft.control;

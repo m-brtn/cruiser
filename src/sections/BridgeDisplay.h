@@ -63,6 +63,7 @@ struct BridgeDisplay {
     using Probe = quench::assets::AssetRef<quench::render::TextureAsset>;
     Probe day, night, transfer;
     bool reflecting{};
+    float roof{}; // how much of a sliding roof is shut: its glass dims the cabin
 
     void loadProbes(quench::render::SceneAssets& assets) {
         if (day || !inlay) return;
@@ -97,7 +98,7 @@ struct BridgeDisplay {
                 desc.textures[1] = day->texture();
                 desc.textures[3] = transfer->texture();
                 for (int j = 0; j < 3; ++j) desc.params[j] = glm::vec4(glm::vec3(pose[j]), pose[3][j]);
-                desc.params[3] = glm::vec4(express ? 1.f : 0.f, spill, id == seat ? 1.f : 0.f, 1.f);
+                desc.params[3] = glm::vec4(express ? 1.f : 0.f, spill, id == seat ? 1.f : 0.f, 1.f + roof);
             }
             scene.setMaterial(id, desc);
         };
@@ -116,10 +117,11 @@ struct BridgeDisplay {
             finish.params[0] = glm::vec4(glm::vec3(pose[0]), pose[3].x);
             finish.params[3] = glm::vec4(glm::vec3(pose[2]), pose[3].z);
             finish.params[1].w = pose[3].y;
+            finish.params[2].y = roof;
         } else {
             finish.textures[3] = {};
             finish.params[0] = finish.params[3] = {};
-            finish.params[1].w = 0.f;
+            finish.params[1].w = finish.params[2].y = 0.f;
         }
         return true;
     }

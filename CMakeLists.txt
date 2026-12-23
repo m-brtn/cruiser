@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 283a5f539da779c028ff22fd72b79afad065c0b0)
+    GIT_TAG 5a10073e24877b3b0ec83c80cb87c072f45f1cc1)
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -331,6 +331,10 @@ if(NOT CMAKE_CROSSCOMPILING)
     target_link_libraries(drive_wash_tests PRIVATE quench_render quench_physics)
     add_dependencies(drive_wash_tests cruiser_shared)
     add_test(NAME drive_wash COMMAND drive_wash_tests "${bundle_dir}/vessels")
+    add_executable(roof_panel_tests tests/RoofPanelTests.cpp)
+    target_include_directories(roof_panel_tests PRIVATE src/sections)
+    target_link_libraries(roof_panel_tests PRIVATE quench_audio quench_glm)
+    add_test(NAME roof_panel COMMAND roof_panel_tests)
     add_executable(last_light_tests tests/LastLightTests.cpp)
     target_include_directories(last_light_tests PRIVATE src/sections)
     target_link_libraries(last_light_tests PRIVATE quench_glm)
@@ -531,7 +535,7 @@ if(NOT CMAKE_CROSSCOMPILING)
     foreach(view water water_fleet water_outboard water_drives water_triple water_planing water_capsize water_craft water_materials
             water_hud water_controls water_pilot_rig water_transom water_shaftlines water_express
             water_instruments water_dials water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
-            water_rig water_eelgrass water_turbo water_deflector
+            water_rig water_eelgrass water_turbo water_deflector water_roof
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
             water_gamepad water_trees water_groves water_distance water_coral_garden
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle

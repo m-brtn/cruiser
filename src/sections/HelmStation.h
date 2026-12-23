@@ -63,7 +63,9 @@ struct HelmStation {
         return glm::translate(glm::rotate(pin, angle, axis), -at);
     }
 
-    void pose(Scene& scene, const glm::mat4& hull, float distance, float rudder, float throttle, bool power, bool lamps) {
+    // `roof`: how much of a sliding roof is shut, 0..1.
+    void pose(Scene& scene, const glm::mat4& hull, float distance, float rudder, float throttle, bool power, bool lamps,
+              float roof = 0) {
         rim = -2.35f * glm::clamp(rudder, -1.f, 1.f);
         throwAngle = -.63f * glm::clamp(throttle, -1.f, 1.f);
         gear = power ? int(throttle > .035f) - int(throttle < -.035f) : 0;
@@ -77,7 +79,8 @@ struct HelmStation {
                 scene.setInstanceColor(cut.instance, glm::vec4(1), glm::vec4(0, 0, 0, lamps ? 1.f : 0.f));
         // The panel kind and discrete controls share a small exact integer.
         // Leave xyz for the hull origin, even on the independently hinged parts.
-        const int controls = (gear + 1) | (power ? 4 : 0) | (lamps ? 8 : 0) | (expressLayout ? 16 : 0);
+        const int controls = (gear + 1) | (power ? 4 : 0) | (lamps ? 8 : 0) | (expressLayout ? 16 : 0) |
+                             int(std::round(255 * roof)) << 5;
         const glm::vec4 panel{glm::vec3(hull[3]), float(controls)};
         for (const BoatModule* part : {&station, &wheel, &levers})
             for (const auto& cut : part->cuts[part->lod])

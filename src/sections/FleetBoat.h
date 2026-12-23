@@ -401,7 +401,14 @@ struct FleetBoat {
                 pump.command *= glm::mix(.47f, 1.f, glm::smoothstep(-2.8f, 1.f, speed));
     }
 
-    void waterjetRide(const Dynamics::Motion& body, V current, V ahead, float speed, const auto& waterHeight) {
+    // A crest breaks away under a hull that it already throws up. Boats still leap off the big ones, but lower: in full
+    // follow of the steepest faces a light hull would clear the next wave.
+    void crestGivesWay(const Dynamics::Motion& body) {
+        const float support = std::max(0.f, loads.force.y - loads.propulsion.y);
+        loads.force.y -= .75f * glm::smoothstep(2.5f, 6.f, body.velocity.y) * support;
+    }
+
+    void waterjetRide(const Dynamics::Motion& body, V current, V ahead, float speed, const auto& water) {
         if (type == Thunder) {
             // Trim the twin jets slightly up at speed. The reaction at the
             // transom opposes the bow-down moment of the low ram intakes.
@@ -421,28 +428,29 @@ struct FleetBoat {
         const float wetMass = std::min(mass, support / 4.f);
         const float run = glm::smoothstep(2.f, 8.f, speed);
         const auto relative = body.velocity - current;
-        const float relief = (type == Spark ? 1.f : 3.65f) * run + 3.f * relative.y;
-        loads.force.y -= std::min(support, wetMass * relief);
         const V right(-ahead.z, 0, ahead.x);
-        loads.torque -= wetMass * right * glm::dot(body.angular, right) * (type == Spark ? 1.1f : 5.f);
+        // The sea under the running surface keeps rising and tilting: the waves pass, and the hull climbs them.
+        // Damp the motion against that surface. Against still water the hull lags a steep face and cuts the crest.
+        const auto& hull = dynamics.hulls.front();
+        const V centre = body.position + body.rotation * hull.centre;
+        const float span = .7f * hull.length, over = glm::dot(body.velocity, ahead);
+        const auto fore = water(centre + ahead * (.5f * span)), mid = water(centre),
+                   aft = water(centre - ahead * (.5f * span));
+        const float slope = (fore.height - aft.height) / span;
+        const float rise = (fore.velocity.y + mid.velocity.y + aft.velocity.y) / 3.f + over * slope;
+        const float tilt = (fore.velocity.y - aft.velocity.y) / span +
+                           over * (fore.height - 2.f * mid.height + aft.height) / (.25f * span * span);
+        const float closing = std::clamp(rise - body.velocity.y, -8.f, 8.f);
+        const float relief = (type == Spark ? 1.f : 3.65f) * run - 3.f * closing;
+        loads.force.y -= std::min(support, wetMass * relief);
+        const float spin = glm::dot(body.angular, right) - std::clamp(tilt, -1.5f, 1.5f);
+        loads.torque -= wetMass * right * spin * (type == Spark ? 1.1f : 5.f);
         if (type == Jet) {
-            // The point samples already damp vertical hull motion. Also
-            // account for a rising face moving under the planing surface.
-            if (wetMass > 0.f && run > 0.f) {
-                const auto& hull = dynamics.hulls.front();
-                const V centre = body.position + body.rotation * hull.centre;
-                const float span = .7f * hull.length;
-                const V offset = body.rotation * V(0, 0, -.5f * span);
-                const float front = waterHeight(centre + offset), rear = waterHeight(centre - offset);
-                const float rise = speed * (front - rear) / span;
-                const float wet = glm::smoothstep(-hull.draft, 0.f, front - centre.y - offset.y);
-                loads.force.y += wetMass * run * wet * 5.f * std::clamp(rise, 0.f, 3.f);
-            }
-            // Running into a crest costs speed. Absorb part of the upward
-            // impulse in the added water mass rather than launching off it.
+            // Absorb part of the upward impulse in the added water mass
+            // rather than launching off a crest. The spray costs some speed.
             const float impact = std::max(0.f, loads.force.y - loads.propulsion.y - mass * 9.81f);
-            loads.force.y -= .35f * run * impact;
-            loads.force -= ahead * (.27f * run * impact);
+            loads.force.y -= .15f * run * impact;
+            loads.force -= ahead * (.1f * run * impact);
             return;
         }
 
@@ -450,7 +458,6 @@ struct FleetBoat {
         // resultant forward by up to 6% of the waterline to counter the
         // bow-down moment of the low ram intake. Only redistribute existing
         // support, easing off as the pump unloads or the hull leaves the sea.
-        const auto& hull = dynamics.hulls.front();
         const float fast = glm::smoothstep(hull.planingSpeed, 3.5f * hull.planingSpeed, speed);
         const float pump = glm::smoothstep(0.f, .35f, dynamics.drives.front().rpm);
         const float arm = fast * hull.length * (.022f + .038f * pump);
@@ -460,18 +467,12 @@ struct FleetBoat {
         // response. Resolve the water entering the V over the support span.
         // Bound the impact, and spend forward momentum on lift and spray.
         if (run > 0.f && wetMass > 0.f) {
-            const V at = body.position + body.rotation * hull.centre;
-            const float span = .7f * hull.length;
-            const V offset = ahead * (.5f * span);
-            const float front = waterHeight(at + offset), rear = waterHeight(at - offset);
-            const float slope = (front - rear) / span;
-            const float depth = .25f * (front + 2.f * waterHeight(at) + rear) - at.y;
-            const float closing = std::clamp(speed * slope, -3.f, 3.f) - relative.y;
+            const float depth = .25f * (fore.height + 2.f * mid.height + aft.height) - centre.y;
             // Once the lifting strakes are submerged, the wetted beam
             // grows quickly. Additional pressure builds over the V.
             const float entry = std::max(0.f, depth + .075f);
             // Shed the load on exit. The water cannot pull the craft down.
-            const float reaction = wetMass * run * std::clamp(9.f * closing - 2.f * relative.y + 52.f * entry, -20.f, 23.f);
+            const float reaction = wetMass * run * std::clamp(9.f * closing + 52.f * entry, -20.f, 23.f);
             loads.force.y += std::max(loads.propulsion.y - loads.force.y, reaction);
             loads.force -= ahead * (std::max(0.f, reaction) * (.06f + std::clamp(slope, 0.f, .25f)));
         }

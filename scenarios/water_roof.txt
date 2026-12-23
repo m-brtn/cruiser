@@ -1,0 +1,74 @@
+# The big cruiser's sliding roof: G, the pad's X and a setting move it. It clears its seal before it slides, turns
+# round on the way when asked again and answers on no other boat.
+section water
+windows off
+set helm 1
+set cruise saltmarsh
+until fleet_ready == 1 32
+set wind 1.1
+set swell .01
+set boat_yaw 0
+set boat_x -60
+set boat_z -520
+wait .3
+expect roof_hatch == 0
+expect roof_raised == 0
+tap G
+wait .25
+expect roof_raised > .4
+expect roof_raised < .8
+expect roof_hatch == 0
+wait 1.25
+expect roof_raised == 1
+expect roof_hatch > .08
+expect roof_hatch < .3
+expect roof_motor > .95
+tap G
+wait .72
+expect roof_motor < .3
+wait 2.4
+expect roof_hatch == 0
+expect roof_raised == 0
+expect roof_motor == 0
+# From the wheel, all the way to the stop and back on the pad.
+tap V
+wait .4
+tap G
+wait 6.3
+expect roof_hatch == 1
+expect roof_motor == 0
+capture open.png
+gamepad attach
+wait .1
+gamepad button x tap
+wait 3.1
+expect roof_hatch > .3
+expect roof_hatch < .7
+capture halfway.png
+wait 3.3
+expect roof_hatch == 0
+expect roof_raised == 0
+capture shut.png
+gamepad detach
+# The key furls the sloop's sails and does nothing on the jet boat.
+set cruise sloop
+wait .5
+tap G
+wait 1
+expect canvas == 0
+expect roof_hatch == 0
+set cruise jet
+wait .5
+tap G
+wait 1
+expect roof_hatch == 0
+expect roof_motor == 0
+# Back on the cruiser a scenario can ask for either end.
+set cruise saltmarsh
+wait .3
+set roof_hatch on
+wait 6.3
+expect roof_hatch == 1
+set roof_hatch off
+wait 6.3
+expect roof_hatch == 0

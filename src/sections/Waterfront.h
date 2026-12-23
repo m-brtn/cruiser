@@ -3,6 +3,7 @@
 // Coastal lots, in metres. The channel runs east-west. South-facing houses
 // open onto the water, with a service road along their north boundary.
 #include "BalconyGarden.h"
+#include "KeyWoods.h"
 #include "StreetPlan.h"
 #include "TreeClearance.h"
 #include <glm/ext/matrix_transform.hpp>
@@ -1526,9 +1527,42 @@ struct Waterfront {
             for (float s : {-1.f, 1.f}) box(p + V(1.09f * s, h * t, 0), {0.11f, 0.93f, 0.23f}, cream);
         }
     }
+    // The squares of a metre where something stands or lies on the ground.
+    struct BuiltGround {
+        static constexpr glm::ivec2 size{660, 1310};
+        static constexpr P corner{-190, -145};
+        std::vector<bool> squares = std::vector<bool>(std::size_t(size.x) * std::size_t(size.y));
+        bool at(P p) const {
+            const auto q = glm::ivec2(glm::floor(p - corner));
+            return glm::all(glm::greaterThanEqual(q, glm::ivec2(0))) && glm::all(glm::lessThan(q, size)) &&
+                   squares[std::size_t(q.y) * std::size_t(size.x) + std::size_t(q.x)];
+        }
+        void mark(P p) {
+            const auto q = glm::clamp(glm::ivec2(glm::floor(p - corner)), glm::ivec2(0), size - 1);
+            squares[std::size_t(q.y) * std::size_t(size.x) + std::size_t(q.x)] = true;
+        }
+    };
+    BuiltGround builtGround() const {
+        BuiltGround map;
+        for (const auto* mesh : {&walls, &paving, &plaster, &siding, &poles, &facades, &pools, &rooms})
+            for (std::size_t i = 0; i + 2 < mesh->indices.size(); i += 3) {
+                std::array<V, 3> v;
+                for (std::size_t k = 0; k < 3; ++k) v[k] = mesh->vertices[mesh->indices[i + k]].position;
+                // Wires and roofs stay above the trees of a yard.
+                if (std::min({v[0].y, v[1].y, v[2].y}) > 5.f) continue;
+                const P a(v[0].x, v[0].z), ab = P(v[1].x, v[1].z) - a, ac = P(v[2].x, v[2].z) - a;
+                const int rows = int(std::max(glm::length(ab), glm::length(ac)) * 1.5f) + 1;
+                for (int y = 0; y <= rows; ++y) {
+                    const P from = a + ab * (float(y) / rows), to = a + ac * (float(y) / rows);
+                    const int steps = int(glm::distance(from, to) * 1.5f) + 1;
+                    for (int x = 0; x <= steps; ++x) map.mark(glm::mix(from, to, float(x) / steps));
+                }
+            }
+        return map;
+    }
     // Approximate the fraction of visible sky on the terrace floor.
     // Stamp treetops and structures at two radii to soften contact shadows.
-    Result<TextureId> shelter(Scene& scene) const {
+    Result<TextureId> shelter(Scene& scene, std::span<const KeyWoods> woods) const {
         // Keep in sync with islandUV. Two texels per metre across the island,
         // one and a half along it, including the last bend of the key.
         constexpr int width = 1280, height = 2048;
@@ -1555,6 +1589,27 @@ struct Waterfront {
                 const float cover = glm::smoothstep(k * 4.f, k * 4.f + 3.f, top);
                 if (cover > 0.f) shade(g.at, P(0.f), g.scale * 7.3f, cover * (g.palm ? 0.33f : 0.57f), k);
             }
+        }
+        // Below a closed canopy the ground sees little of the sky.
+        for (const auto& wood : woods) {
+            const auto [low, high] = wood.bounds();
+            const P from = glm::max((low + P(192, 152)) * density, P(0));
+            const P to = glm::min((high + P(192, 152)) * density, P(width, height));
+            for (int y = int(from.y); y < int(to.y); ++y)
+                for (int x = int(from.x); x < int(to.x); ++x) {
+                    const P p = P(x + .5f, y + .5f) / density - P(192, 152);
+                    const float cover = wood.shade(p);
+                    if (cover <= 0.f) continue;
+                    const float ground = wood.ground(p);
+                    auto* texel = &texels[std::size_t(y * width + x) * 4];
+                    const auto dim = [&](int channel, float share) {
+                        auto& b = texel[channel];
+                        b = std::byte(std::max(35, int(std::to_integer<int>(b) * (1.f - cover * share))));
+                    };
+                    dim(0, .35f);
+                    for (int k = 1; k < 3; ++k)
+                        dim(k, .68f * (1.f - glm::smoothstep(ground + 2.5f, ground + 8.5f, 1.65f + 4.f * float(k))));
+                }
         }
         // The inverse of the unused alpha channel stores the lamplight
         // footprint. It follows the actual fixtures, including missing ones.

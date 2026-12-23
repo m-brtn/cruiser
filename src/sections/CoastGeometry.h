@@ -97,6 +97,7 @@ struct Ground {
     float height = 0.0f; // m above the water at rest
     float coral = 0.f;   // cover on submerged ridges
     float rock = 0.0f;   // 0..1: an outcrop of the seabed
+    float halo = 0.0f;   // 0..1: bare sand around an outcrop, which grazers keep clear of seagrass
     float coast = 0.0f;  // the distance from the island's middle the profile was read at (m)
 };
 
@@ -167,7 +168,9 @@ inline Ground groundAt(glm::vec2 p) {
     float h = profile(g.coast);
     if (p.y > 40.f && p.y < 1330.f) {
         const float side = p.x - island::axisAt(p.y);
-        const float coast = std::min(142.f + 23.f * lobes - std::abs(side), 1190.f - p.y);
+        // The tip rounds off in low lobes.
+        const float tip = 1196.f - .0027f * side * side + 21.f * (valueNoise(p / 61.f + glm::vec2(5, 3)) - .5f);
+        const float coast = std::min(142.f + 23.f * lobes - std::abs(side), tip - p.y);
         const float shoal = glm::smoothstep(80.f, 188.f, p.y) * (1.f - glm::smoothstep(1110.f, 1280.f, p.y));
         const float margin = glm::smoothstep(101.f, 139.f, std::abs(side));
         const float edge = coast + margin * shoal * (cusps * 1.7f + 10.f * std::sin(p.y * 0.058f + side * 0.11f));
@@ -220,6 +223,7 @@ inline Ground groundAt(glm::vec2 p) {
         const float reef = 1.0f - glm::smoothstep(18.0f, 46.0f, std::abs(g.coast - 360.0f));
         const float mask = fbm(p / 36.0f + glm::vec2(19.0f, 4.0f), 3) + 0.16f * reef;
         g.rock = glm::smoothstep(0.6f, 0.72f, mask) * (1.0f - glm::smoothstep(8.0f, 16.0f, -h));
+        g.halo = glm::smoothstep(0.5f, 0.56f, mask);
         h += std::min(0.8f * g.rock * (1.f - g.coral), std::max(-h - 0.35f, 0.0f));
     }
     // A scoured channel behind the sand bar.
@@ -254,17 +258,39 @@ inline Ground groundAt(glm::vec2 p) {
     return g;
 }
 
+// How much of the bottom corals cover: lobed brushes on the outcrops, cut by gutters where the sand drains off, and
+// small heads scattered over the bare sand around them.
+inline float reefCover(glm::vec2 p, const Ground& g) {
+    const float hard = std::max(g.rock, g.coral);
+    if (std::max(hard, g.halo) < 0.1f || g.height > -1.2f || g.height < -11.f) return 0.f;
+    const auto v = p + 4.6f * (glm::vec2(valueNoise(p / 5.3f), valueNoise(p / 5.3f + 37.f)) - 0.5f);
+    const float lobes = fbm(v / 8.3f + glm::vec2(8, 3), 3) - 0.5f;
+    const float gutter = std::abs(fbm(v / 27.f + glm::vec2(-14, 27), 2) - 0.5f) + 0.09f * lobes;
+    const float depth = glm::smoothstep(1.2f, 1.7f, -g.height) * (1.f - glm::smoothstep(8.f, 11.f, -g.height));
+    const float ridge = glm::smoothstep(0.36f, 0.48f, hard + 1.25f * lobes) * glm::smoothstep(0.022f, 0.05f, gutter);
+    const float strays = (g.halo - hard) * glm::smoothstep(0.17f, 0.22f, lobes);
+    // The surveyed garden in the east brings its own shelf and colonies.
+    const auto garden = (p - glm::vec2(218.6f, -220.4f)) / glm::vec2(19.f, 14.f);
+    const float open = glm::smoothstep(0.8f, 1.15f, glm::dot(garden, garden));
+    return open * depth * std::max(ridge * glm::smoothstep(0.1f, 0.3f, hard), strays);
+}
+
 constexpr float kFineCell = 2.5f;
+// The cells grow longer beside the inhabited key north of here.
+constexpr float kNorthStart = 400.f, kNorthRow = 6.f;
 
 // Within the fine grid, seat small details on the same triangles that are drawn.
 // Sampling the continuous profile between grid vertices can leave them hanging in air.
 constexpr int kDivisions = 3;
 inline bool nearStrand(glm::vec2 p) { return std::abs(p.x) >= 95 && std::abs(p.x) < 180 && p.y >= -150 && p.y < 15; }
 template<class Height> inline float strandSample(glm::vec2 p, Height at) {
-    const float step = nearStrand(p) ? kFineCell / kDivisions : kFineCell;
-    const glm::vec2 cell = glm::floor(p / step) * step;
+    const bool north = p.y >= kNorthStart;
+    const glm::vec2 step =
+        nearStrand(p) ? glm::vec2(kFineCell / kDivisions) : glm::vec2(kFineCell, north ? kNorthRow : kFineCell);
+    const glm::vec2 origin(0, north ? kNorthStart : 0.f);
+    const glm::vec2 cell = origin + glm::floor((p - origin) / step) * step;
     const auto f = (p - cell) / step;
-    const auto x = glm::vec2(step, 0), z = glm::vec2(0, step);
+    const auto x = glm::vec2(step.x, 0), z = glm::vec2(0, step.y);
     const float b = at(cell + x), c = at(cell + z);
     if (f.x + f.y <= 1.f) return (1.f - f.x - f.y) * at(cell) + f.x * b + f.y * c;
     return (f.x + f.y - 1.f) * at(cell + x + z) + (1.f - f.y) * b + (1.f - f.x) * c;

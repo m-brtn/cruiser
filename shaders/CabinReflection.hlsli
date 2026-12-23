@@ -17,14 +17,15 @@ float2 cabinUv(float3 p, float3 r, float sport) {
 
 float4 cabinReflection(QuenchSurface s, float3 R, float roughness, float3 sunlight,
                        inout float3 ambient, float3x3 axes, float3 p,
-                       float sport, float dimmer, bool seat) {
+                       float sport, float dimmer, bool seat, float shut) {
     // The vacant boat at the anchorage shares this material.
     if (any(abs(cabinFraction(p,sport)-.5)>.72)) return 0.;
     const float3 n = mul(axes,s.normal);
     const float3 r = mul(axes,R);
     const float3 sun = mul(axes,quenchFrame.sunDir.xyz);
     const float3 bias = lerp(float3(.071,.077,.089),float3(.042,.057,.044),sport);
-    const Transfer field = roomTransfer(cabinFraction(p+n*bias,sport));
+    Transfer field = roomTransfer(cabinFraction(p+n*bias,sport));
+    [branch] if (shut > 0.) ambient *= shadeUnderRoof(field,p+n*bias,n,shut);
     ambient = cabinIrradiance(field,n,sun,sunlight,ambient);
 
     // Reproject the aperture image from the survey camera. Broad lobes see
@@ -33,10 +34,11 @@ float4 cabinReflection(QuenchSurface s, float3 R, float roughness, float3 sunlig
     const float2 uv = cabinUv(p-eye,r,sport);
     const float level = max(0.,log2(max(.01,76.*roughness*roughness)));
 #ifdef BRIDGE_APERTURES
-    const float3 aperture = quenchTexture2.SampleLevel(quenchSampler2,uv,level).rgb;
+    float3 aperture = quenchTexture2.SampleLevel(quenchSampler2,uv,level).rgb;
 #else
-    const float3 aperture = quenchTexture1.SampleLevel(quenchSampler1,uv,level).rgb;
+    float3 aperture = quenchTexture1.SampleLevel(quenchSampler1,uv,level).rgb;
 #endif
+    [branch] if (shut > 0.) aperture *= roofInMirror(p,r,roughness,shut);
     const float openness = cubeLobe(r,field.pos,field.neg);
 #ifdef BRIDGE_APERTURES
     const float3 low = float3(.075,.052,.033)*openness;

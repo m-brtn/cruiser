@@ -62,6 +62,50 @@ Transfer floorTransfer(float2 fraction, out float contact) {
     return field;
 }
 
+// The field holds the big cruiser with its roof open. The sliding panel is privacy glass, which passes a quarter of the
+// light (RoofPanel::passes): `shut` is the share of its way that it still covers. The opening in the boat's frame:
+static const float roofPasses = .25, roofHeight = 2.64;
+static const float2 roofFore = float2(-1.005,-.818), roofAft = float2(1.005,.946);
+
+// What a level rectangle adds to the six axial integrals of a point below it, its corners given over its height: form
+// factors in closed form. The part of it that lies behind an axis does not count there.
+void rectangleLobes(float2 lo, float2 hi, out float3 pos, out float3 neg) {
+    const float4 a = float4(lo.x,hi.x,lo.x,hi.x), b = float4(lo.y,lo.y,hi.y,hi.y);
+    const float4 ra = rsqrt(1.+a*a), rb = rsqrt(1.+b*b);
+    const float4 across = ra*atan(b*ra), along = rb*atan(a*rb), sides = atan(float4(lo,hi));
+    const float4 level = a*across+b*along, x = sides.yyww-across, z = sides.xzxz-along;
+    const float2 dx = x.zw-x.xy, dz = float2(z.y-z.x,z.w-z.z);
+    pos = float3((hi.x>0.?dx.y:0.)-(lo.x>0.?dx.x:0.), level.x-level.y-level.z+level.w,
+                 (hi.y>0.?dz.y:0.)-(lo.y>0.?dz.x:0.))*(.5/QUENCH_PI);
+    neg = float3((lo.x<0.?dx.x:0.)-(hi.x<0.?dx.y:0.), 0., (lo.y<0.?dz.x:0.)-(hi.y<0.?dz.y:0.))*(.5/QUENCH_PI);
+}
+
+// Takes from the field what the panel keeps out, and returns how much of the light on a surface remains.
+float shadeUnderRoof(inout Transfer field, float3 p, float3 n, float shut) {
+    const float below = roofHeight-p.y;
+    if (below < .05) return 1.;
+    const float before = cubeLobe(n,field.pos,field.neg)+cubeLobe(n,field.diffusePos,field.diffuseNeg);
+    float3 pos, neg;
+    rectangleLobes((float2(roofFore.x,lerp(roofAft.y,roofFore.y,shut))-p.xz)/below,(roofAft-p.xz)/below,pos,neg);
+    field.pos -= (1.-roofPasses)*min(field.pos,pos);
+    field.neg -= (1.-roofPasses)*min(field.neg,neg);
+    // Over half of the light that the room throws back came in by the roof.
+    const float bounced = 1.-(1.-roofPasses)*.55*shut;
+    field.diffusePos *= bounced;
+    field.diffuseNeg *= bounced;
+    return (cubeLobe(n,field.pos,field.neg)+cubeLobe(n,field.diffusePos,field.diffuseNeg))/max(before,.001);
+}
+
+// The panel in a mirror image of the openings.
+float roofInMirror(float3 p, float3 r, float roughness, float shut) {
+    if (r.y < .02 || p.y > roofHeight-.05) return 1.;
+    const float way = (roofHeight-p.y)/r.y, soft = .03+way*roughness;
+    const float2 at = p.xz+r.xz*way;
+    const float2 lo = float2(roofFore.x,lerp(roofAft.y,roofFore.y,shut));
+    const float2 inside = smoothstep(-soft,soft,at-lo)*smoothstep(-soft,soft,roofAft-at);
+    return 1.-(1.-roofPasses)*inside.x*inside.y;
+}
+
 float3 cabinIrradiance(Transfer field, float3 n, float3 localSun, float3 sunlight, float3 ambient) {
     const float sky = cubeLobe(n,field.pos,field.neg);
     const float wall = cubeLobe(n,field.diffusePos,field.diffuseNeg);

@@ -204,6 +204,10 @@ set(cruiser_vessels
     vessels/sport-cruiser-array-lod1.glb
     vessels/sport-cruiser-array-lod2.glb
     vessels/sport-cruiser-array-lod3.glb
+    vessels/sport-cruiser-glazing-lod0.glb
+    vessels/sport-cruiser-glazing-lod1.glb
+    vessels/sport-cruiser-glazing-lod2.glb
+    vessels/sport-cruiser-glazing-lod3.glb
     vessels/sport-cruiser-guard-lod0.glb
     vessels/sport-cruiser-guard-lod1.glb
     vessels/sport-cruiser-guard-lod2.glb
@@ -232,10 +236,26 @@ set(cruiser_vessels
     vessels/sport-cruiser-port-lens-lod1.glb
     vessels/sport-cruiser-port-lens-lod2.glb
     vessels/sport-cruiser-port-lens-lod3.glb
+    vessels/sport-cruiser-port-pane-lod0.glb
+    vessels/sport-cruiser-port-pane-lod1.glb
+    vessels/sport-cruiser-port-pane-lod2.glb
+    vessels/sport-cruiser-port-pane-lod3.glb
+    vessels/sport-cruiser-port-screen-lod0.glb
+    vessels/sport-cruiser-port-screen-lod1.glb
+    vessels/sport-cruiser-port-screen-lod2.glb
+    vessels/sport-cruiser-port-screen-lod3.glb
     vessels/sport-cruiser-rig-lod0.glb
     vessels/sport-cruiser-rig-lod1.glb
     vessels/sport-cruiser-rig-lod2.glb
     vessels/sport-cruiser-rig-lod3.glb
+    vessels/sport-cruiser-roof-frame-lod0.glb
+    vessels/sport-cruiser-roof-frame-lod1.glb
+    vessels/sport-cruiser-roof-frame-lod2.glb
+    vessels/sport-cruiser-roof-frame-lod3.glb
+    vessels/sport-cruiser-roof-pane-lod0.glb
+    vessels/sport-cruiser-roof-pane-lod1.glb
+    vessels/sport-cruiser-roof-pane-lod2.glb
+    vessels/sport-cruiser-roof-pane-lod3.glb
     vessels/sport-cruiser-seating-lod0.glb
     vessels/sport-cruiser-seating-lod1.glb
     vessels/sport-cruiser-seating-lod2.glb
@@ -268,6 +288,14 @@ set(cruiser_vessels
     vessels/sport-cruiser-stbd-lens-lod1.glb
     vessels/sport-cruiser-stbd-lens-lod2.glb
     vessels/sport-cruiser-stbd-lens-lod3.glb
+    vessels/sport-cruiser-stbd-pane-lod0.glb
+    vessels/sport-cruiser-stbd-pane-lod1.glb
+    vessels/sport-cruiser-stbd-pane-lod2.glb
+    vessels/sport-cruiser-stbd-pane-lod3.glb
+    vessels/sport-cruiser-stbd-screen-lod0.glb
+    vessels/sport-cruiser-stbd-screen-lod1.glb
+    vessels/sport-cruiser-stbd-screen-lod2.glb
+    vessels/sport-cruiser-stbd-screen-lod3.glb
     vessels/sport-cruiser-sundeck-lod0.glb
     vessels/sport-cruiser-sundeck-lod1.glb
     vessels/sport-cruiser-sundeck-lod2.glb

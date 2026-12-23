@@ -71,7 +71,9 @@ float4 deckEnvironment(QuenchSurfaceInput i, QuenchSurface s, float3 R, float ro
     const float2 edge = min(f.xz,1.-f.xz);
     [branch] if (n.y < .85 || abs(f.y)>.026 || any(edge<0.)) return 0.;
     float contact;
-    const Transfer field = floorTransfer(f.xz,contact);
+    Transfer field = floorTransfer(f.xz,contact);
+    const float shut = quenchMaterial.params[2].y; // the sliding roof
+    [branch] if (shut > 0.) ambient *= shadeUnderRoof(field,p,n,shut);
     const float3 sun = mul(axes,quenchFrame.sunDir.xyz);
     const float3 r = mul(axes,R);
     const float3 room = cabinIrradiance(field,n,sun,sunlight,ambient);
@@ -1055,6 +1057,8 @@ float2 enamelMetres(float2 uv) {
 QuenchSurface marineFinish(QuenchSurface s, QuenchSurfaceInput i, bool teak, float height) {
     const bool enamel = !teak && quenchMaterial.params[1].z > 0.5;
     const bool landing = teak && quenchMaterial.params[1].z > 1.5;
+    // Narrow mouldings are polished flat. The skin's faint waviness would break up their highlights.
+    const bool moulded = enamel && quenchMaterial.params[1].y > 0.5;
     const float2 p = enamel ? enamelMetres(i.uv) : landing ? i.uv*float2(3.6,.94) : i.uv;
     const float pixel = max(length(ddx(p)),length(ddy(p)));
     const float wet = saturate(i.color.a);
@@ -1075,12 +1079,19 @@ QuenchSurface marineFinish(QuenchSurface s, QuenchSurfaceInput i, bool teak, flo
             grain = .00034*wood-.00081*caulk;
             s.roughness += (.5-wood)*.135 + .08*caulk;
         }
-        [branch] if (enamel) {
+        [branch] if (enamel && !moulded) {
             const float coat = quenchTexture2.Sample(quenchSampler2,p).r;
             const float peel = clamp(6.5*(coat-0.963),-0.5,0.5)*sandShows(0.038,pixel);
             s.albedo *= 1.0 + 0.52*(coat-0.963);
             s.roughness += 0.038*peel + 0.023*(stain-0.5);
             grain = 0.00017*peel;
+        }
+        [branch] if (moulded) {
+            // From about ten metres the nose of the dark trim is two or three pixels high. A bright line beside its lip
+            // would break up into steps there, so the trim turns to satin and stays dark.
+            const float afar = smoothstep(0.0032,0.0076,pixel)*(1.0-smoothstep(0.03,0.12,s.albedo.g));
+            s.coat *= 1.0 - 0.75*afar;
+            s.roughness = lerp(s.roughness,0.58,afar);
         }
     } else {
         const float scuff = smoothstep(0.71,0.89,valueNoise(p*float2(34.0,265.0)+stain))*sandShows(0.006,pixel);
@@ -1088,7 +1099,7 @@ QuenchSurface marineFinish(QuenchSurface s, QuenchSurfaceInput i, bool teak, flo
         s.roughness = lerp(0.21,0.116,water)+0.064*scuff+0.046*(stain-0.5);
     }
     // Beads of 1.5 to 4 mm and finer ones of 0.7 to 2 mm in radius.
-    const float2 drops = sprayBead(p*36.0,water*0.68,pixel*36.0)
+    const float2 drops = (moulded ? 0.0 : sprayBead(p*36.0,water*0.68,pixel*36.0))
                        + 0.51*sprayBead(p*82.0+27.1,water*0.51,pixel*82.0);
     s.roughness = lerp(s.roughness,0.053,saturate(drops.y));
     return relief(s,i.world,0.0118*drops.x+grain);
@@ -1129,6 +1140,27 @@ QuenchSurface cayShingle(QuenchSurface s, float2 p, float h, float w) {
     return s;
 }
 
+// A reef's canopy from above: rounded heads of many sizes, crowded against each other. x: how much light reaches the
+// point between them, y: a number for each head, zw: the slope of its dome.
+float4 reefCanopy(float2 p) {
+    const float2 cell = floor(p);
+    float near = 1.0, number = 0.0;
+    float2 slope = 0.0;
+    [loop] for (int k=0; k<9; ++k) {
+        const float2 q = cell+float2(k%3-1,k/3-1);
+        const float a = hash12(q+3.7), b = hash12(q.yx+19.1);
+        const float radius = 0.43+0.42*frac(7.3*a+3.1*b);
+        const float2 d = p-q-0.12-0.76*float2(a,b);
+        const float far = dot(d,d)/(radius*radius);
+        if (far < near) {
+            near = far;
+            number = frac(13.7*a+5.9*b);
+            slope = d/radius;
+        }
+    }
+    return float4(1.0-near,number,slope);
+}
+
 // Short path for submerged terrain. Use the existing cover channels for the
 // lagoon and the shelf, keeping the soft meadow out of the hard reef.
 QuenchSurface seaBed(QuenchSurface s, QuenchSurfaceInput i, float depth, float w, float grass) {
@@ -1164,7 +1196,8 @@ QuenchSurface seaBed(QuenchSurface s, QuenchSurfaceInput i, float depth, float w
         return s;
     }
 #endif
-    const float3 sand = lerp(s.albedo,sandBed,shelf);
+    const float3 ground = s.albedo;
+    const float3 sand = lerp(ground,sandBed,shelf);
     const float fade = smoothstep(0.2,0.56,depth);
     // Sand drifts and narrower current-aligned channels follow the same
     // direction across the outer cays and the lagoon.
@@ -1184,18 +1217,31 @@ QuenchSurface seaBed(QuenchSurface s, QuenchSurfaceInput i, float depth, float w
         s.occlusion *= 1.0-strand*lerp(0.22*growth,0.28,reef);
     } else {
         const float grassCover = growth*(1.0-smoothstep(0.01,0.18,hard));
-        // Break up the broad limestone tint with sand fingers across the
-        // rim and small detached heads on its sheltered side.
-        const float lagoon = (1.0-shelf)*band*sandShows(4.0,w);
-        const float ledge = max(hard,1.0-smoothstep(0.12,0.55,sand.g));
-        const float scour = bar+0.38*drift+0.46*(head-0.5)+0.29*(lace-0.5);
-        const float gaps = lagoon*smoothstep(-0.15,0.29,scour+0.34*(1.0-ledge))*smoothstep(0.0,0.59,max(ledge,reef));
-        const float rubble = lagoon*smoothstep(0.31,0.64,-scour-0.31*patch)*0.84;
-        const float colony = max(reef,rubble);
-        const float3 rock = lerp(sand,polyps,colony);
-        const float3 bottom = lerp(rock,leaf,0.94*grassCover);
-        s.albedo = lerp(s.albedo,lerp(bottom,sandBed,gaps),fade);
-        s.occlusion *= 1.0-(0.28*colony+0.22*grassCover)*(1.0-gaps);
+        // The ground's colours hold the reef's outline at a metre's step. Break it into lobes with clean edges.
+        const float charted = 1.0-smoothstep(560.0,620.0,max(abs(xz.x),abs(xz.y)));
+        const float ledge = max(1.0-smoothstep(0.14,0.46,ground.g),0.0)*charted;
+        const float ragged = 0.3*(head-0.5)+0.34*(valueNoise(xz*1.45+7.0)-0.5)*sandShows(0.7,w);
+        const float colony = max(smoothstep(0.55,0.74,ledge+ragged),reef*(1.0-charted));
+        const float rubble = (1.0-shelf)*band*smoothstep(0.31,0.56,lace+0.7*ragged-0.21)*smoothstep(0.12,0.4,ledge);
+        float3 crust = ground*(0.72+0.5*head);
+        [branch] if (colony > 0.01) {
+            // Small heads fill the crust between the large colonies. Past the size of a pixel their mean remains.
+            const float shown = sandShows(0.95,w);
+            const float4 canopy = reefCanopy(xz*0.93+0.5*warp);
+            const float shallow = 1.0-smoothstep(1.8,3.9,depth);
+            const float3 tan = lerp(float3(0.128,0.102,0.047),float3(0.31,0.197,0.074),shallow);
+            const float3 olive = lerp(float3(0.052,0.061,0.027),float3(0.135,0.122,0.046),shallow);
+            const float3 coat = lerp(olive,tan,smoothstep(0.35,0.8,canopy.y))*(0.72+0.62*frac(canopy.y*9.0));
+            const float lit = 0.17+0.83*smoothstep(0.0,0.55,canopy.x);
+            crust = lerp(0.62*lerp(olive,tan,0.42),coat*lit,shown);
+            s.occlusion *= 1.0-0.5*colony*shown*(1.0-smoothstep(0.0,0.42,canopy.x));
+            const float2 tilt = canopy.zw*(0.85*colony*shown*step(0.001,canopy.x));
+            s.normal = normalize(s.normal+float3(tilt.x,0.0,tilt.y));
+        }
+        const float3 stones = lerp(sand,polyps,0.72*rubble);
+        const float3 bottom = lerp(stones,leaf,0.94*grassCover*(1.0-colony));
+        s.albedo = lerp(s.albedo,lerp(bottom,crust,colony),fade);
+        s.occlusion *= 1.0-(0.2*rubble+0.22*grassCover)*(1.0-colony);
     }
     return s;
 }
@@ -1208,7 +1254,8 @@ QuenchSurface cruiserGlass(QuenchSurface s, QuenchSurfaceInput i, bool offshore)
     // Seen from the covered cockpit, the reflection is the dark cabin.
     // The outdoor skyline lookup would put the shore behind the driver in the glass.
     if (!offshore && i.custom.w < -0.5) {
-        s.opacity = lerp(0.13,0.86,fresnel);
+        // The panes one steers by are kept clear. The roof's privacy glass dims the sky.
+        s.opacity = quenchMaterial.params[1].y > 0.5 ? lerp(s.opacity,0.96,fresnel) : lerp(0.13,0.86,fresnel);
         s.metallic = 0.0;
         // A traced mirror image shows the dash and the seats, faintly, so the bay stays clear. Without one the coat
         // would hold the sky that stands behind the roof.
@@ -1250,6 +1297,42 @@ QuenchSurface cruiserGlass(QuenchSurface s, QuenchSurfaceInput i, bool offshore)
     }
     s.occlusion *= 1.0-0.88*cover;
     s.emissive += coast*daylight*fresnel*float3(0.81,0.94,1.0);
+    return s;
+}
+
+// The ceramic print burnt into the inner face of each pane, as on a car's windscreen. U runs in metres from its clean
+// edge into the clear opening, V along that edge. Past the edge the print breaks up into five rows of shrinking dots.
+QuenchSurface ceramicPrint(QuenchSurface s, QuenchSurfaceInput i) {
+    static const float pitch = 0.0032, row = 0.0028, fringe = 5.0*row;
+#if QUENCH_SURFACE_HIT
+    const float pixel = 0.004;
+#else
+    const float pixel = max(fwidth(i.uv.x),fwidth(i.uv.y));
+#endif
+    // The mesh carries these coordinates as far as 20 mm into the opening. Past that ring lies clear glass.
+    if (i.uv.x > min(fringe+0.5*pixel,0.0199)) return s;
+    // Seen from farther off the rows read as a ramp. Average it over the pixel, so that the edge never sparkles.
+    static const float solid = 0.86;
+    const float2 span = i.uv.x + float2(-0.5,0.5)*max(pixel,0.0002);
+    const float2 inside = saturate(span/fringe);
+    const float2 sum = min(span,0.0) + solid*fringe/3.0*(1.0-(1.0-inside)*(1.0-inside)*(1.0-inside));
+    float cover = saturate((sum.y-sum.x)/(span.y-span.x));
+    const float near = 1.0-smoothstep(0.32,0.80,pixel/pitch);
+    [branch] if (near > 0.0) {
+        float dots = 1.0-smoothstep(-0.5*pixel,0.5*pixel,i.uv.x);
+        const float base = floor(i.uv.x/row);
+        for (float k=max(base-1.0,0.0); k<=min(base+1.0,4.0); k+=1.0) {
+            const float along = i.uv.y/pitch + 0.5*fmod(k,2.0);
+            const float2 d = float2(i.uv.x-(k+0.5)*row,(along-round(along))*pitch);
+            const float radius = 0.00150-0.00025*k;
+            dots = max(dots,1.0-smoothstep(-0.5*pixel,0.5*pixel,length(d)-radius));
+        }
+        cover = lerp(cover,dots,near);
+    }
+    // The clear face lies over the print and keeps its mirror image. Nothing of the cabin comes through.
+    const float whole = lerp(s.opacity,1.0,cover);
+    s.albedo = (s.albedo*s.opacity*(1.0-cover)+float3(0.0105,0.0115,0.0130)*cover)/max(whole,0.001);
+    s.opacity = whole;
     return s;
 }
 
@@ -1832,7 +1915,20 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         return s;
     }
     if (quenchMaterial.params[1].x < -4.5) return tidalRock(s,i);
-    if (quenchMaterial.params[1].x < -3.5) return cruiserGlass(s,i,false);
+    if (quenchMaterial.params[1].x < -3.5) {
+        // Near the outline of a curved pane the smooth normal of a facet that faces the eye can lean past edge-on.
+        // Hold it there, or the mirror ray would start into the cabin.
+        const float lean = dot(s.normal,i.view);
+        if (lean < 0.02) s.normal = normalize(s.normal+(0.02-lean)*i.view);
+        if (!i.front && i.custom.w > -0.5) {
+            // From outside, the far glass shows its inner face: clear, and what it mirrors is the dark cabin.
+            if (quenchMaterial.params[1].y < 0.5) s.opacity = 0.16;
+            s.metallic = 0.0;
+            s.coat = 0.0;
+            return ceramicPrint(s,i);
+        }
+        return ceramicPrint(cruiserGlass(s,i,false),i);
+    }
     if (quenchMaterial.params[1].x < -0.5) {
         const float3 colour = sqrt(max(i.custom.rgb,0.0));
         const float height = i.world.y - i.custom.w;
@@ -2059,7 +2155,9 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         const float strands=(fine.a-0.48)*close;
         const float edge=i.uv.y+0.56*(patch-0.5)+0.29*warp+0.49*fibre+0.43*strands+0.34*gritMix;
         const float rootsInSand = strategyBeach ? smoothstep(0.14,0.49,h) : smoothstep(0.29,1.08,h);
-        const float grassMask=smoothstep(0.41-filterWidth,0.41+filterWidth,edge+0.26*(fine.r-0.31))*rootsInSand;
+        // Little turf grows below closed crowns. Their fallen leaves cover the soil instead.
+        const float shaded=strategyBeach ? 0.0 : 0.34*i.uv.x;
+        const float grassMask=smoothstep(0.41-filterWidth,0.41+filterWidth,edge+0.26*(fine.r-0.31)-shaded)*rootsInSand;
         const float earth=smoothstep(0.14,0.57,edge+0.18*under)*(strategyBeach ? smoothstep(0.13,0.47,h) : smoothstep(0.26,0.95,h));
         const float3 sand=lerp(albedo,float3(0.59,0.488,0.322)*(0.91+0.37*warp+0.22*flake),smoothstep(0.56,1.07,h));
         const float3 gravelBed=lerp(sand,float3(0.179,0.117,0.063)*(0.64+0.62*patch),earth);
@@ -2084,6 +2182,11 @@ QuenchSurface sand(QuenchSurfaceInput i) {
             *smoothstep(0.31,0.42,under*0.53+0.29*patch+0.24*seed)*step(0.49,seed)*earth;
         const float3 litter=lerp(float3(0.139,0.063,0.024),float3(0.47,0.305,0.092),frac(41.8*seed));
         s.albedo=lerp(floorColour,litter*(0.89+0.36*v+0.47*exp(-16.0*abs(v))),dryLeaf);
+#if !QUENCH_SURFACE_HIT
+        // The small trees between the crowns are left out far away (KeyWoods.h). The floor takes their colour.
+        if (!strategyBeach) s.albedo=lerp(s.albedo,float3(0.040,0.055,0.019)*(0.7+0.6*patch),
+            0.86*i.uv.x*smoothstep(150.0,330.0,length(i.world-quenchFrame.cameraPos.xyz)));
+#endif
         s.occlusion*=quenchBakedShade(1.0-0.35*under,i.world);
         s.roughness=lerp(roughness,0.883,grassMask);
         s.normal=normal;
@@ -2110,12 +2213,21 @@ QuenchSurface sand(QuenchSurfaceInput i) {
     }
     const float street = smoothstep(81.0,98.0,xz.y) * smoothstep(1.36,1.61,h);
     const float shelter = islandShade(i.world);
+    // Only crowns still keep the sky off three metres higher. Leaves and thin soil lie below them (KeyWoods.h).
+    const float crowns = 1.0-smoothstep(0.56,0.80,islandShade(i.world+float3(0.0,3.2,0.0))+0.12*(patch-0.6));
+    const float fallen = crowns*smoothstep(0.5,1.1,h)*(1.0-scar);
+    s.albedo = lerp(s.albedo,float3(0.105,0.069,0.036)*(0.62+0.62*patch+0.5*fibre+0.3*flake),0.86*fallen);
+#if !QUENCH_SURFACE_HIT
+    // The small trees between the crowns are left out far away. The floor takes their colour.
+    s.albedo = lerp(s.albedo,float3(0.040,0.055,0.019)*(0.7+0.6*patch),
+                    0.86*fallen*smoothstep(150.0,330.0,length(i.world-quenchFrame.cameraPos.xyz)));
+#endif
     const float scrub = valueNoise(xz*0.047+0.27*patch);
     const float bare = smoothstep(0.51,0.85,scrub+0.165*(patch-0.5));
     const float3 litter = float3(0.109,0.086,0.047)*(0.55+tuft);
     const float3 soil = lerp(litter, float3(0.41,0.319,0.208),shelter*shelter);
     const float3 turf = lerp(max(cover,0.009)*float3(0.81,0.84,0.93),soil,bare*0.61);
-    s.albedo = lerp(s.albedo,turf*(0.39+0.61*shelter),street*0.94);
+    s.albedo = lerp(s.albedo,turf*(0.39+0.61*shelter),street*0.94*(1.0-fallen));
     // North of the last lamp, the alpha channel traces foot traffic from the piers.
     if (xz.y>120.0 && h>0.55) {
         const float track = 1.0-quenchTexture3.SampleLevel(quenchSampler3,islandUV(xz),0.0).a;

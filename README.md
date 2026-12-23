@@ -1,6 +1,6 @@
 # Cruiser
 
-Cruiser is a coastal boating game built on [Quench 0.34.0](https://github.com/m-brtn/Quench/commit/283a5f539da779c028ff22fd72b79afad065c0b0).
+Cruiser is a coastal boating game built on [Quench 0.34.0](https://github.com/m-brtn/Quench/commit/5a10073e24877b3b0ec83c80cb87c072f45f1cc1).
 Take the helm, direct the fleet from the chart or fly the Cay 172 above the islands.
 
 [Drive the Cruiser in a WebGPU browser](https://m-brtn.github.io/Quench/?--helm) ·
@@ -209,6 +209,20 @@ ledges as the projected area shrinks. The lagoon has additional eelgrass
 beds between outcrops and broken stretches of gravel on the exposed bottom.
 Run `scenarios/water_lagoon.txt` for views from below the surface, from
 above the reef and from the sand out to the full spit.
+
+In Free cruise the outer keys and the home island's two ends, shores and
+northern tip carry closed woods. [KeyWoods.h](src/sections/KeyWoods.h) plans
+each wood from its own shoreline: trees on the high ground, sea grape down
+to the beach, leaning coconuts at the edge, mangroves on still shores, and
+oats, grass and daisies on the open sand. The home woods keep clear of
+buildings, paths, boulders and the keeper's yard.
+
+Corals grow on the outcrops of the home lagoon and its shelf. `reefCover` in
+[CoastGeometry.h](src/sections/CoastGeometry.h) draws their outline and also
+colours the bed, so a reef keeps its shape from the air after its single
+heads have left the picture. The six forms and their four levels are the
+ones of the coral gardens below. Nothing grows higher than 1.3 m under the
+surface.
 
 Cay 172 has a fitted wraparound window above the lined baggage bay.
 The exterior, cabin print and seat leather each have a 4096 × 2048
@@ -466,6 +480,7 @@ menus, **A** to confirm and **B** to go back.
 | Last Light | D-pad left and right select the call. **A** starts it. **X** calls the flare, focuses the searchlight or switches the aerial lens. Pan the finder with the right stick. |
 | Results | **X** opens the voyage log. **A** plays or pauses it. D-pad left and right step five seconds. **B** closes the log. |
 | Sailboats | **X** furls or sets the sails. **LB / RB** trim in or ease out. The triggers still run the auxiliary motor. |
+| Sport Cruiser | **X** opens or closes the roof. |
 | Thunder | Hold **X** for full thrust and boost. |
 | Cay 172 | **RT / LT** increase or decrease the throttle setting. Left stick banks and pitches, **LB / RB** operate the rudder and **X** cycles flaps. |
 | Fastback | **RT / LT** drive and reverse. Left stick steers. Hold **X** for the handbrake. |
@@ -506,6 +521,11 @@ again to lean towards the instruments, and once more to return outside.
 levers move together with the signed throttle. The gear light shows F, N
 or R. Entering the helm powers the displays. At dusk they dim and cast
 light on the adjacent surfaces. Leaving the seat turns them off.
+
+The roof over the Sport Cruiser's helm opens. Press **G** from the chase view or at the
+wheel, or tap **ROOF** on a touch screen. The panel of tinted glass lifts off its seal and
+slides aft in about six seconds. Press again to send it back, also on its way. Shut, it lets a
+quarter of the light into the cabin. Check it with `water_roof` and `roof_panel`.
 
 - Sport Cruiser has a starboard wheel, a chartplotter, a combined twin
   tachometer with speed, depth and heading, and a small navigation repeater.
@@ -744,7 +764,10 @@ The rider is included in the loaded mass without a
 character mesh. Both jet pumps keep spinning forward in reverse.
 The running lights on Bluefin, Mistral and Moana follow the hull, with
 warm cockpit lamps and a pair of underwater lights at the stern. Spark
-retains the daytime fittings on the reference craft.
+retains the daytime fittings on the reference craft. The Sport Cruiser
+carries red and green lights on the wings of its hardtop, a masthead light
+and a stern light. Each shows over its own arc, so from astern only the white
+stern light is in sight.
 
 On **Spark 90** (Skipper), press or tap **V** once for the rider's view,
 twice to lean closer to the bars while keeping the water ahead in view,
@@ -762,7 +785,7 @@ Refresh them with `python3 tools/assets/import_vessels.py`. Each member keeps
 the catalog origin across all four authored levels. LOD switches at 24, 65 and
 155 m with a 12% return margin. Check all four with `water_craft`.
 The game feeds controls, wind and hull motion to Quench's
-[BoatDynamics](https://github.com/m-brtn/Quench/blob/283a5f539da779c028ff22fd72b79afad065c0b0/docs/water.md#boat-dynamics)
+[BoatDynamics](https://github.com/m-brtn/Quench/blob/5a10073e24877b3b0ec83c80cb87c072f45f1cc1/docs/water.md#boat-dynamics)
 and applies the resulting forces and moments to the active body.
 
 ### Drive the Fastback GT

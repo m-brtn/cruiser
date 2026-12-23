@@ -307,7 +307,8 @@ PlumeSpot plumeAt(Plume P, float3 p) {
     o.body = float4(air, lerp(0.55, 0.16, solid) + 0.10 * saturate(x * P.perMouth / 12.0),
                     lerp(0.30, 0.80, solid) - 1.1 * head * head - 0.7 * unborn * unborn,
                     lerp(0.35, 1.0, saturate(x * P.perMouth / 3.0)));
-    o.flat = (P.s.more.w - 1.0) * flies.y;
+    // It sinks back into the sea as it runs out.
+    o.flat = (P.s.more.w - 1.0) * flies.y + 9.0 * flies.y * smoothstep(0.30, 0.95, t);
     // Water that flies is a smooth rope at the nozzle and torn on its way.
     const float worn = saturate(x * P.perMouth / 9.0);
     o.body = lerp(o.body, float4(air, 0.10 + 0.24 * worn, lerp(0.92, 0.72, worn), lerp(0.12, 1.1, worn)), flies.x);
@@ -567,6 +568,7 @@ struct PlumeSeen {
     float bare; // 1: out of the water
     float lies; // 1: it does not fly, it lies on the water
     float fine; // 0..1: how well a pixel resolves the lace of its foam
+    float spent; // 1: near its end, where the sea's own foam takes over
 };
 
 // Light what was met once: a dense cloud at its surface, a thin one where most of it is seen.
@@ -592,8 +594,10 @@ PlumeSeen plumeShade(Plume P, PlumeSum sum, float2 pixel, float3 lens, float3 vi
     const float R = here.radius, over = here.look.z, rho2 = dot(here.look.xy, here.look.xy);
     light = plumeLight(world);
     o.over = over;
-    o.bare = dry ? smoothstep(-0.3, 0.02, over) : 0.0;
     o.lies = dry ? plumeFlight(P, p.x, R).y : 0.0;
+    // The level is known at four knots only. Between them a chop lays foam bare that seems to lie deeper.
+    o.bare = dry ? smoothstep(-0.3 - 0.6 * o.lies, 0.02 - 0.27 * o.lies, over) : 0.0;
+    o.spent = dry ? smoothstep(0.25, 0.60, p.x * P.perLength) : 0.0;
     const float clear = dry ? plumeClear(over) : 1.0;
 
     const float3 L = quenchFrame.sunDir.xyz;
@@ -628,12 +632,15 @@ PlumeSeen plumeShade(Plume P, PlumeSum sum, float2 pixel, float3 lens, float3 vi
     const float2 squashed = here.look.xy + (dry ? P.zenith.yz * plumeOver(here) : 0.0);
     const float crown = smoothstep(0.0, 1.0, 0.62 + 1.7 * (length(squashed) - here.body.z) + 0.8 * grain);
     const float solid = saturate(1.6 * here.body.x), body = solid * firm;
-    const float open = lerp(1.0, lerp(0.74, lerp(dry ? 0.58 : 0.60, 1.05, crown), clear), solid);
+    // What lies on the sea lies in white foam, which lights its seams and undersides too.
+    const float rests = o.lies * o.bare;
+    const float open = lerp(1.0, lerp(0.74, lerp(dry ? lerp(0.58, 0.84, rests) : 0.60, 1.05, crown), clear), solid);
     const float relief = clamp(1.0 + (dry ? 1.5 : 2.2) * slope * solid * clear, 0.45, 1.5);
     // Foam passes light on, so its shaded sides are not black.
-    const float toSun =
-        lerp(1.0, (dry ? 0.40 : 0.22) + (dry ? 0.76 : 0.96) * saturate((dot(facing, sun) + 0.25) / 1.25), body);
-    const float toSky = lerp(1.0, (dry ? 0.68 : 0.76) + (dry ? 0.36 : 0.28) * dot(facing, P.zenith), body);
+    const float toSun = lerp(1.0, (dry ? lerp(0.40, 0.58, rests) : 0.22) + (dry ? lerp(0.76, 0.52, rests) : 0.96) *
+                                      saturate((dot(facing, sun) + 0.25) / 1.25), body);
+    const float toSky = lerp(1.0, (dry ? lerp(0.68, 0.88, rests) : 0.76) + (dry ? lerp(0.36, 0.14, rests) : 0.28) *
+                                      dot(facing, P.zenith), body);
     // Bubbles take nothing from the light: what has been scattered often comes out on the far side too.
     const float often = dry ? 0.38 * exp(-0.14 * tSun) * toSun : 0.52 / (1.0 + 0.25 * tSun) * lerp(1.0, toSun, 0.4);
     const float litSun = ((dry ? 0.62 : 0.55) * exp(-tSun) * toSun + often) * lerp(1.0, open, 0.8) * relief;
@@ -657,12 +664,14 @@ PlumeSeen plumeShade(Plume P, PlumeSum sum, float2 pixel, float3 lens, float3 vi
                          lerp(0.8, 0.10 + 0.95 * saturate((dot(facing, mul(frame, lamp)) + 0.2) / 1.2), body));
     o.colour *= lerp(dry ? float3(0.60, 0.87, 0.92) : float3(0.74, 0.92, 0.95), float3(0.98, 0.995, 1.0),
                      saturate(0.8 * (litSun + litSky)));
+    // Bubbles all around even out what lies in the foam.
+    o.colour = lerp(o.colour, (sunAt * high + skyAt) * float3(0.86, 0.90, 0.90) + lamps, 0.35 * rests * body);
 
     // Fine tears at the edges. Foam on the water that is thin, old or gets no new air is a web around bubbles.
     const float torn = o.covered + grain * 2.4 * o.covered * (1.0 - o.covered);
     const float left = lerp(0.5, 1.0, saturate(2.6 * here.body.x - 0.5 - 0.035 * p.x * P.perMouth));
     // Where a pixel does not resolve it, or looks along its fibres, it is one tone.
-    const float holes = 2.0 * clear;
+    const float holes = 1.3 * clear;
     o.fine = fine * (1.0 - here.fibre * smoothstep(0.55, 0.9, abs(d.x)));
     const float laced = lerp(smoothstep(0.3, 0.7, torn * left),
                              smoothstep(0.3, 0.7, torn * left * (1.0 + 2.0 * holes) - holes * (web + 0.5)), o.fine);
@@ -826,7 +835,8 @@ PlumeDry plumeDry(float2 pixel, float3 lens, float3 view, PlumeSum sum) {
     const float share = min(kept.r, min(kept.g, kept.b));
     float3 depths = falls * (light.body * (1.0 - kept) + float3(0.42, 0.38, 0.30) * (kept - share));
     // Between the lumps that stand out of the water it is full of fine bubbles.
-    depths = lerp(depths, falls * float3(0.21, 0.36, 0.355), 0.8 * seen.bare * seen.within);
+    depths = lerp(depths, falls * lerp(float3(0.44, 0.63, 0.63), float3(0.64, 0.79, 0.80), seen.lies),
+                  0.9 * seen.bare * lerp(seen.within, 1.0, seen.lies));
     // A lens low over the water looks past the lumps through their holes, not down into the stream.
     const float past = smoothstep(0.5, 1.2, seen.over / max(-view.y, 0.01));
     depths = lerp(depths, seen.colour, past);
@@ -835,13 +845,14 @@ PlumeDry plumeDry(float2 pixel, float3 lens, float3 view, PlumeSum sum) {
     // Foam that lies on the water hides it. Where it is thin the sea belongs over it, so it goes under the surface,
     // which a hull has drawn down there.
     const float over = seen.over + 0.4;
-    if (over > 0.0 && seen.covered < 0.5 * seen.fine)
+    if (over > 0.0 && seen.covered < 0.5 * max(seen.fine, seen.spent))
         seen.far += min(over / max(-view.y, 0.1), 2.0);
     else if (view.y < 0.0)
         // It floats: the ripples do not cut its lumps off.
         seen.far -= min(max(0.08 - seen.over, 0.0) * seen.lies * smoothstep(-0.6, -0.2, seen.over) /
                             max(-view.y, 0.12), 1.0);
-    const bool open = seen.within < 0.01 || seen.covered < 0.5 * past;
+    // Between the lumps of what lies on the sea its own foam shows.
+    const bool open = seen.within < 0.01 || seen.covered < 0.5 * max(max(past, seen.spent), seen.fine * seen.lies);
     o.colour = open ? 0.0 : float4(seen.colour * seen.covered + depths * clear, 1.0 - clear * share);
     o.depth = quenchFrame.cameraFwd.w / (seen.far * dot(view, quenchFrame.cameraFwd.xyz));
     return o;

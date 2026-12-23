@@ -128,9 +128,14 @@ the pivot in the marine profile. The glass and seat prints are [shared
 assets](../materials/CREDITS.md). The four member levels use the same names
 and materials as the Saltwind packs.
 
-The four `sport-cruiser-station` members use Saltwind revision
-`fa079bc7f6644c3b6dfc91ee3247ae9ed2524b56`. The console case, binding,
-trim and brow end at distinct depths on both sides of the helm.
+The Sport Cruiser's members use Saltwind revision
+`a368138fa91bf25d358164968cf5cbc4f760adb2`. The console case, binding,
+trim and brow end at distinct depths on both sides of the helm, inside the
+side glass. [express_glazing.py](https://github.com/m-brtn/saltmarsh/blob/a368138fa91bf25d358164968cf5cbc4f760adb2/Detail/Boats/express_glazing.py)
+builds the five panes, their mouldings and the printed border,
+`express_wipers.py` the pantograph wipers and `express_lamps.py` the running
+lights. Each pane is a member of its own, because blended glass sorts by
+instance.
 
 Pilot's upper and lower controls, passage, mortise lock and shaft bearing
 come from the same workshop. Motor Yacht uses its fitted boarding stairs

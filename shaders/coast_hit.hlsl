@@ -33,7 +33,7 @@ QuenchSurface coastHit(QuenchSurfaceInput i) {
     if (kind > 0.5) {
         const float shade = i.uv.x * smoothstep(0.27, 0.83, h);
         const float earth = smoothstep(0.14, 0.57, i.uv.y + 0.18 * shade) * smoothstep(0.18, 0.70, h);
-        const float grown = smoothstep(0.25, 0.57, i.uv.y) * smoothstep(0.20, 0.75, h);
+        const float grown = smoothstep(0.25, 0.57, i.uv.y - (quenchMaterial.params[2].w == 1.0 ? 0.0 : 0.34) * i.uv.x) * smoothstep(0.20, 0.75, h);
         s.albedo = lerp(s.albedo, float3(0.55, 0.455, 0.30), smoothstep(0.56, 1.07, h));
         s.albedo = lerp(s.albedo, float3(0.170, 0.111, 0.060), earth);
         s.albedo = lerp(s.albedo, turf, grown);
