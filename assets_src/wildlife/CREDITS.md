@@ -25,6 +25,10 @@ animation. It adds the impulse of each supporting leg to the continuous travel
 curve and holds the toes in place. Start a shallow climb after the final right
 toe lifts. Preserve subframe keys when resampling the 120 Hz run.
 
+The four levels use 62,300, 31,552, 7,484 and 3,008 triangles. During Paddle
+and its two turns, advance along the current heading. Keep the chest motion
+and alternating strokes intact. The outer foot drives the turn.
+
 For Skim touchdown and Deep touchdown, descend to the waterline at
 `extras.waterContactSeconds` (1.50 s and 1.10 s respectively). Keep the pivot
 there and carry the approach speed into the slide. Reduce speed to zero
