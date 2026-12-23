@@ -1,19 +1,22 @@
 <!doctype html>
-<!-- The website's page of the archipelago cruise (CRUISER_ISLES). Emscripten puts the program's script in place of the
-     SCRIPT marker. Arguments come from the query string, separated by '&'. quenchLog and quenchExit serve
-     tools/web_check.mjs of the engine. -->
+<!-- The website's page of the archipelago cruise (CRUISER_ISLES). CMake puts Quench's page script in place of
+     QUENCH_WEB_SCRIPT, Emscripten the program's script in place of the SCRIPT marker. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#9bfae1">
 <title>Cruiser: Saltbay</title>
 <style>
 html, body { margin:0; height:100%; background:#9bfae1; color:#071c27; -webkit-font-smoothing:antialiased }
+/* Safari tints its bars, and the strips beside a phone's safe area, with the page's colour. A fixed element along the
+   edges would set that colour for good, so the cover is not one. */
+html.sailing, .sailing body { background:#071c27 }
 body { overflow:hidden; touch-action:none; overscroll-behavior:none }
 #canvas { display:block; outline:none }
 /* The cover is drawn for a window of 1000 x 558 units. */
-#cover { --u:clamp(.8px,min(.1vw,.179vh),1.7px); position:fixed; inset:0; overflow:hidden; background:#9bfae1; font:max(11px,calc(10*var(--u)))/1.5 Menlo,Consolas,"DejaVu Sans Mono",monospace; transition:opacity .7s }
-#cover.done { opacity:0; pointer-events:none }
+#cover { --u:clamp(.8px,min(.1vw,.179vh),1.7px); position:absolute; inset:0; overflow:hidden; background:#9bfae1; font:max(11px,calc(10*var(--u)))/1.5 Menlo,Consolas,"DejaVu Sans Mono",monospace; transition:opacity .7s,visibility .7s }
+#cover.done { opacity:0; visibility:hidden; pointer-events:none }
 .chart { position:absolute; width:calc(300*var(--u)); height:calc(310*var(--u)) }
 .chart text { font:11px Menlo,Consolas,"DejaVu Sans Mono",monospace; text-anchor:middle; fill:#3a8b7d; opacity:.88 }
 #sound { left:0; bottom:0 }
@@ -109,61 +112,44 @@ body { overflow:hidden; touch-action:none; overscroll-behavior:none }
 </div>
 </div>
 <script>
-var cover = document.getElementById('cover'), bar = document.getElementById('bar');
-var word = document.getElementById('word'), amount = document.getElementById('amount'), share = document.getElementById('share');
-function progress(part) {
-    bar.style.transform = 'translateX(' + (part - 1) * 100 + '%)';
-    share.textContent = Math.floor(part * 100) + '%';
-}
-function stopped(text) {
-    cover.className = 'failed';
-    cover.setAttribute('role', 'alert');
-    word.textContent = text;
-}
-var quenchLog = [];
-function keepLog(kind, text) {
-    if (quenchLog.length < 20000) quenchLog.push(kind + ' ' + text);
-}
-['warn', 'error'].forEach(function (kind) {
-    var original = console[kind].bind(console);
-    console[kind] = function () {
-        keepLog(kind, Array.prototype.join.call(arguments, ' '));
-        original.apply(null, arguments);
-    };
-});
-var Module = {
-    canvas: document.getElementById('canvas'),
-    arguments: location.search.length > 1 ? location.search.substring(1).split('&').map(decodeURIComponent) : [],
-    print: function (text) { keepLog('out', text); console.log(text); },
-    printErr: function (text) { keepLog('log', text); console.info(text); },
-    setStatus: function (text) {
-        // Emscripten reports the download as "Downloading data... (done/total)".
-        var part = text.match(/\((\d+(?:\.\d+)?)\/(\d+)\)/);
-        if (part && +part[2] > 1e5) {
-            progress(part[1] / part[2]);
-            amount.textContent = Math.round(part[1] / 1e6) + ' / ' + Math.round(part[2] / 1e6) + ' MB';
-        } else if (!text) {
-            progress(1);
-            word.textContent = 'Dropping anchor';
-            amount.textContent = '';
-        }
-    },
-    // Called with the first frame that has every model (src/Demo.cpp).
-    cruiserReady: function () {
-        cover.className = 'done';
-        Module.canvas.focus();
-    },
-    onAbort: function (what) { stopped('The demo stopped: ' + what); },
-    quenchEnded: function (code) {
-        window.quenchExit = code;
-        Module.canvas.style.display = 'none';
-        stopped(code ? 'The demo could not start on this device.' : 'The demo has ended. Reload the page to go back on the water.');
+// What the engine tells a page (Quench, docs/app.md, "The loading screen").
+var quenchPage = (function () {
+    var cover = document.getElementById('cover'), bar = document.getElementById('bar');
+    var word = document.getElementById('word'), amount = document.getElementById('amount'), share = document.getElementById('share');
+    function sailing(on) {
+        document.documentElement.classList.toggle('sailing', on);
+        document.querySelector('meta[name=theme-color]').content = on ? '#071c27' : '#9bfae1';
     }
-};
-Module.canvas.addEventListener('pointerdown', function () { window.focus(); Module.canvas.focus(); });
-if (!navigator.gpu)
-    stopped('This browser has no WebGPU, which the demo needs.\nTry a current Chrome, Edge or Safari.');
-window.addEventListener('error', function (event) { stopped('The demo stopped: ' + event.message); });
+    function megabytes(bytes) { return Math.round(bytes / 1e6); }
+    return {
+        pipelines: 121,
+        loading: function (stage, done, total) {
+            var part = done / total;
+            bar.style.transform = 'translateX(' + (part - 1) * 100 + '%)';
+            share.textContent = Math.floor(part * 100) + '%';
+            word.textContent = { download: 'Loading', shaders: 'Compiling shaders', start: 'Dropping anchor' }[stage];
+            amount.textContent = stage === 'download' ? megabytes(done) + ' / ' + megabytes(total) + ' MB' : done + ' / ' + total;
+        },
+        ready: function () {
+            cover.className = 'done';
+            sailing(true);
+        },
+        stopped: function (reason, detail) {
+            sailing(false);
+            cover.className = 'failed';
+            cover.setAttribute('role', 'alert');
+            word.textContent = {
+                webgpu: 'This browser has no WebGPU, which the demo needs.\nTry a current Chrome, Edge or Safari.',
+                download: 'The download did not finish. Reload the page to try again.',
+                error: 'The demo stopped: ' + detail,
+                ended: detail ? 'The demo could not start on this device.' : 'The demo has ended. Reload the page to go back on the water.'
+            }[reason];
+        }
+    };
+})();
+</script>
+<script>
+@QUENCH_WEB_SCRIPT@
 </script>
 {{{ SCRIPT }}}
 </body>

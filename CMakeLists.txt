@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 88cec45a5f0273e1907e65b52dc4e8a256c366e3)
+    GIT_TAG 5851c3a3f870d012b03713c9081805d1a908a444)
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -158,8 +158,13 @@ add_custom_target(cruiser_build_info
     VERBATIM)
 
 
+set(web_page "")
+if(CRUISER_ISLES)
+    set(web_page WEB_PAGE web/shell.html) # the website's loading screen
+endif()
 quench_add_game(cruiser
     NAME "Cruiser: Saltbay"
+    ${web_page}
     BUNDLE_ID org.quench.demo.cruiser
     ICON icon/icon.png
     ASSETS assets
@@ -182,12 +187,6 @@ endif()
 
 if(CRUISER_ISLES)
     set_property(SOURCE src/Demo.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_ISLES_ONLY=1)
-    if(EMSCRIPTEN)
-        # The site's cover with the download's progress in place of the engine's plain page.
-        set(shell "${CMAKE_CURRENT_SOURCE_DIR}/web/shell.html")
-        target_link_options(cruiser PRIVATE "SHELL:--shell-file ${shell}")
-        set_property(TARGET cruiser APPEND PROPERTY LINK_DEPENDS "${shell}")
-    endif()
 endif()
 
 # Quench merges the asset folders incrementally. A map that now shares a

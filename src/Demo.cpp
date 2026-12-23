@@ -33,10 +33,6 @@
 #include <SDL3/SDL_touch.h>
 #include <SDL3/SDL_video.h>
 
-#if CRUISER_ISLES_ONLY && defined(__EMSCRIPTEN__)
-#include <emscripten.h>
-#endif
-
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -384,12 +380,9 @@ void DemoGame::render(App& app, app::Frame& frame) {
     if (currentReady()) section.prepare(*m_context, frame.commands);
     m_renderer->render(scene, view, frame.commands, frame.target, section.output(frame.output));
     if (exposure != 1.0f) scene.setEnvironment(environment);
-#if CRUISER_ISLES_ONLY && defined(__EMSCRIPTEN__)
-    // The page keeps its cover until the craft have their models and textures (web/shell.html).
-    if (!m_shown && section.value("assets_loading").value_or(0) == 0) {
-        m_shown = true;
-        EM_ASM({ if (Module.cruiserReady) Module.cruiserReady(); });
-    }
+#if CRUISER_ISLES_ONLY
+    // The website's page keeps its cover until the craft have their models and textures.
+    if (m_loading) app.setLoading(m_loading = section.value("assets_loading").value_or(0) != 0);
 #endif
     m_targetWidth = frame.width;
     m_cut = false;

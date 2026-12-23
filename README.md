@@ -1,6 +1,6 @@
 # Cruiser: Saltbay
 
-Cruiser: Saltbay is a coastal boating game built on [Quench 0.35.0](https://github.com/m-brtn/Quench/commit/88cec45a5f0273e1907e65b52dc4e8a256c366e3).
+Cruiser: Saltbay is a coastal boating game built on [Quench 0.35.1](https://github.com/m-brtn/Quench/commit/5851c3a3f870d012b03713c9081805d1a908a444).
 Take the helm, direct the fleet from the chart or fly the Cay 172 above the islands.
 
 [Try the WebGPU boating demo](https://m-brtn.github.io/Quench/?--helm) ·
@@ -808,7 +808,7 @@ Refresh them with `python3 tools/assets/import_vessels.py`. Each member keeps
 the catalog origin across all four authored levels. LOD switches at 24, 65 and
 155 m with a 12% return margin. Check all four with `water_craft`.
 The game feeds controls, wind and hull motion to Quench's
-[BoatDynamics](https://github.com/m-brtn/Quench/blob/88cec45a5f0273e1907e65b52dc4e8a256c366e3/docs/water.md#boat-dynamics)
+[BoatDynamics](https://github.com/m-brtn/Quench/blob/5851c3a3f870d012b03713c9081805d1a908a444/docs/water.md#boat-dynamics)
 and applies the resulting forces and moments to the active body.
 
 ### Drive the Fastback GT
@@ -1332,12 +1332,13 @@ closest trees. Build `host-tools` first. The build needs Emscripten.
 ```sh
 emcmake cmake --preset web -DCRUISER_ISLES=ON
 cmake --build --preset web --target cruiser
-python3 tools/package_web.py --out dist/web
+python3 <quench>/tools/package_web.py --build build/web --name cruiser --out dist/web
 ```
 
-`dist/web` holds the four files of the page. The two large ones are gzip data
-that the page unpacks itself. The page with its loading screen is
-`web/shell.html`. After a change there, only run `package_web.py` again.
+`<quench>` is the Quench checkout or `build/web/_deps/quench-src`. `dist/web`
+holds the four files of the page. The two large ones are gzip data that the page
+unpacks itself. `web/shell.html` is the page with the loading screen. Quench
+fills in the script that counts the download and the shaders.
 The frame rate stops at 60, clouds are a layer and a Retina window starts at a
 reduced scale. Players can change all of it under Graphics.
 `scenarios/isles.txt` checks the four craft and the menus, `isles_flight.txt`
