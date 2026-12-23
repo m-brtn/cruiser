@@ -25,6 +25,12 @@ animation. It adds the impulse of each supporting leg to the continuous travel
 curve and holds the toes in place. Start a shallow climb after the final right
 toe lifts. Preserve subframe keys when resampling the 120 Hz run.
 
+For Skim touchdown and Deep touchdown, descend to the waterline at
+`extras.waterContactSeconds` (1.50 s and 1.10 s respectively). Keep the pivot
+there and let forward speed decay through the slide. The 60 Hz clips supply
+the staggered web strikes, dip and rebound. They connect Glide to Float.
+Use the contact cue for host water effects.
+
 To refresh from a sibling checkout, run the following in an empty staging directory.
 Replace all four files together after reviewing the new export.
 
