@@ -11,10 +11,10 @@ until craft_lod == 0 6
 expect auxiliary_lod == 0
 expect auxiliary_spin == 0
 camera -52 10 16
-wait 1.5
+# Allow the initial drift to settle before checking forward way under sail.
+until boat_speed > 0.1 3
 expect sail_force > 60
 expect drive_force == 0
-expect boat_speed > 0.1
 expect boat_tilt < 30
 capture sloop.png
 camera 140 10 16
@@ -30,9 +30,12 @@ wait 0.25
 expect canvas == 0
 expect sail_force == 0
 until drive_force > 10 1.5
-camera -13 8 6
+# Leave the chase camera to frame the port transom bracket.
+set follow 0
+camera -44 16 2.25 -60.3 .49 -516.7
 wait .15
 capture sloop-motor.png
+set follow 1
 up W
 section strategy
 wait 0.1
@@ -90,9 +93,12 @@ tap G
 wait 0.2
 expect sail_force == 0
 until drive_force > 10 1.5
-camera 5 10 5.5
+# Look into the motor well between the nets.
+set follow 0
+camera 34 27 2.4 -60.38 .54 -519.4
 wait .15
 capture tiki-motor.png
+set follow 1
 up W
 # Inspect the two ends of the moving tiller crossbar at opposite locks.
 camera 7 51 9
