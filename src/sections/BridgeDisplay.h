@@ -181,7 +181,7 @@ struct BridgeDisplay {
 
         // A shielded reading light on the headliner picks up the top of
         // the grip and the quadrant. Its beam falls below the windscreen.
-        const auto lamp = express ? glm::vec3(1.09f, 2.37f, 1.03f) : glm::vec3(-.72f, 7.30f, -2.04f);
+        const auto lamp = express ? glm::vec3(1.08f, 2.36f, .82f) : glm::vec3(-.72f, 7.30f, -2.04f);
         const auto target = express ? glm::vec3(.729f, 1.472f, -.286f) : glm::vec3(.17f, 5.94f, -3.24f);
         place(2, {.type = quench::render::LightType::Spot,
                   .color = {1, .717f, .455f},
