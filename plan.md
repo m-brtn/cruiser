@@ -18,6 +18,35 @@
 
   [Модели судов и моторов](assets_src/vessels/CREDITS.md) · [Крепления и поворот моторов Angler](src/sections/FleetBoat.h#L188-L205) · [Проверка работы винта](scenarios/water_outboard.txt)
 
+### Boat model refinements
+
+Refine these four boats in Saltwind before the fleet-wide water drop work.
+Leave Thunder unchanged. It is a test boat.
+
+- [ ] **Mistral (Sloop 22)** — refine the hull, deck fittings, rigging and cockpit instruments.
+  [Sailing controls](README.md#jet-propulsion-and-sailing) · [Rig checks](scenarios/water_rig.txt)
+- [ ] **Moana (Tiki 26)** — refine both hulls, the connecting deck, rigging and linked tillers.
+  [Twin tillers](README.md#L803-L804) · [Sailing rig](src/sections/SailRig.h)
+- [ ] **Pilot** — refine the red hull, wheelhouse and flybridge, including both helm stations.
+  [Pilot checks](scenarios/water_pilot_rig.txt) · [Instruments](scenarios/water_instruments.txt)
+- [ ] **Bowrider** — refine the open bow, seating, helm and transom around the single Rivaro 200 outboard.
+  [Outboard assembly](assets_src/vessels/CREDITS.md#L19-L25) · [Helm checks](scenarios/water_dials.txt)
+
+For each boat, [check real-world references](AGENTS.md#modeling-references), refresh the
+[Saltwind exports](assets_src/vessels/CREDITS.md) and verify all four detail levels and
+[both onboard views](AGENTS.md#onboard-cameras) in the game.
+
+### New boat types
+
+- [ ] **Heavy four-engine speedboat.** Add a new high-speed boat with four engines.
+  Check how its mass affects acceleration, turning and stopping at speed.
+- [ ] **Twin-engine rigid inflatable boat (RIB).** Fit a rigid hull with an inflatable
+  rubber collar around the bow and along both sides.
+
+Build both models in [Saltwind](AGENTS.md#model-sourcing) using [real-world references](AGENTS.md#modeling-references).
+Verify [both onboard views](AGENTS.md#onboard-cameras) and check that each engine has
+its own [matching tachometer and sound source](AGENTS.md#multi-engine-helms).
+
 ### На будущее
 
 - [ ] **Make water drops a system of the game.** Today the paint shader draws them as a pattern on the texture
