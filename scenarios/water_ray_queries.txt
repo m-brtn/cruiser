@@ -1,4 +1,4 @@
-# Hardware ray queries near the Saltmarsh house. The reference path tracer excludes water and particles.
+# Hardware ray queries near the Saltbay house. The reference path tracer excludes water and particles.
 section water
 windows off
 set view street
@@ -9,7 +9,7 @@ set freeze 1
 set sun_elevation 38
 set sun_azimuth 32
 camera 180 5 26 -11.8 5.7 -110
-until saltmarsh == 1 30
+until saltbay == 1 30
 until house_lod == 0 10
 set sun_shadows rt
 wait 0.15

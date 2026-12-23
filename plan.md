@@ -1,4 +1,4 @@
-# Cruiser: Saltmarsh — план проекта
+# Cruiser: Saltbay — план проекта
 
 [Game title and naming rules](AGENTS.md#game-title)
 

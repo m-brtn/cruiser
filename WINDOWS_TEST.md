@@ -1,4 +1,4 @@
-# Windows PC test for Quench and Cruiser: Saltmarsh
+# Windows PC test for Quench and Cruiser: Saltbay
 
 Start here on the Windows PC. This is the real hardware check in Quench's
 `docs/roadmap.md`, stage 15 part 1. Compare SDL GPU on Direct3D 12 and Vulkan
@@ -18,7 +18,7 @@ v0.24.14 (d635333) and Cruiser 6efd6b5. Later documentation commits are fine.
 Use an x64 Visual Studio developer PowerShell with MSVC, Windows SDK,
 CMake 3.28+, Ninja, Python 3, Git and Git LFS. Use short paths. Dependencies
 including DXC download on the first configure. Keep LF line endings.
-Cruiser: Saltmarsh requires authorized access to its private repository. If unavailable,
+Cruiser: Saltbay requires authorized access to its private repository. If unavailable,
 continue with Quench and report which checks remain.
 
 ## Build
@@ -86,8 +86,8 @@ one window at a time with the same camera, scale and quality on each driver.
 ```powershell
 & $demo --section water --gpu-driver direct3d12 --no-settings
 & $demo --section water --gpu-driver vulkan --no-settings
-& $cruiser --saltmarsh --gpu-driver direct3d12 --no-settings
-& $cruiser --saltmarsh --gpu-driver vulkan --no-settings
+& $cruiser --saltbay --gpu-driver direct3d12 --no-settings
+& $cruiser --saltbay --gpu-driver vulkan --no-settings
 ```
 
 Check water, stars, storm clouds, vegetation, shadows and house detail.

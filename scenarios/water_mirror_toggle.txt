@@ -1,7 +1,7 @@
 section water
 windows off
-set cruise saltmarsh
-until saltmarsh == 1 30
+set cruise saltbay
+until saltbay == 1 30
 wait 0.3
 expect water_reflection_steps == 12
 expect water_rays == 0

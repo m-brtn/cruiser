@@ -2,13 +2,13 @@
 # Two samples per view in off, on, on, off order.
 section water
 windows off
-set cruise saltmarsh
+set cruise saltbay
 set clock 4
 set wall_culling off
 set cluster_culling off
 set shadow_lod off
 wait 0.6
-expect saltmarsh == 1
+expect saltbay == 1
 perf_begin house_off_0
 wait 4
 perf_end
@@ -23,13 +23,13 @@ wait 0.35
 perf_begin veranda_off_0
 wait 3
 perf_end
-set cruise saltmarsh
+set cruise saltbay
 set clock 4
 set wall_culling on
 set cluster_culling on
 set shadow_lod on
 wait 0.6
-expect saltmarsh == 1
+expect saltbay == 1
 perf_begin house_on_1
 wait 4
 perf_end
@@ -44,13 +44,13 @@ wait 0.35
 perf_begin veranda_on_1
 wait 3
 perf_end
-set cruise saltmarsh
+set cruise saltbay
 set clock 4
 set wall_culling on
 set cluster_culling on
 set shadow_lod on
 wait 0.6
-expect saltmarsh == 1
+expect saltbay == 1
 perf_begin house_on_2
 wait 4
 perf_end
@@ -65,13 +65,13 @@ wait 0.35
 perf_begin veranda_on_2
 wait 3
 perf_end
-set cruise saltmarsh
+set cruise saltbay
 set clock 4
 set wall_culling off
 set cluster_culling off
 set shadow_lod off
 wait 0.6
-expect saltmarsh == 1
+expect saltbay == 1
 perf_begin house_off_3
 wait 4
 perf_end

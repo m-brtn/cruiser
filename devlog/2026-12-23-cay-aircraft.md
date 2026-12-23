@@ -13,4 +13,4 @@ Refreshed all four [Saltwind exports](../assets_src/aircraft/CREDITS.md)
 and their flight rigs. Only the interior and livery image buffers changed
 in the source GLBs. All 33 flight joints remain in each rig. The strategy
 LOD, flight physics and float rig tests passed. Checked the bird during
-the climb from the beach in the Above Saltmarsh capture at 2560 × 1440.
+the climb from the beach in the Above Saltbay capture at 2560 × 1440.

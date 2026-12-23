@@ -1,5 +1,5 @@
 # A temporary berth assigned by a change of craft never reaches the screen.
-# Only the near and far versions of Saltmarsh House should be loaded here.
+# Only the near and far versions of Saltbay House should be loaded here.
 section water
 windows off
 set helm 1
@@ -9,7 +9,7 @@ set clouds off
 set wind 0
 set swell 0
 until fleet_ready == 1 12
-until saltmarsh == 1 30
+until saltbay == 1 30
 expect house_lod == 0
 expect house_version == 1
 set boat_x -60

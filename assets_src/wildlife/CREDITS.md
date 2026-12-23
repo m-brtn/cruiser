@@ -11,7 +11,7 @@ glTF materials work without that attribute. No external files are required.
 The species reference is the [Cornell Lab identification guide](https://www.allaboutbirds.org/guide/Lesser_Black-backed_Gull/id/).
 No reference photograph is included.
 
-See `Library/birds.md` in Saltmarsh for the motion states and rig conventions.
+See `Library/birds.md` in Saltwind for the motion states and rig conventions.
 Each GLB uses metres, Y up, Z forward and a base-centre pivot. The actor owns travel.
 The Heading joint supplies turn rotation. Read the animation extras for source and
 destination states, loop flags and yaw angles. Call, Chatter and Long call include

@@ -1,13 +1,13 @@
 # At a fixed scale and eye, switch shading and geometry independently.
 section water
 windows off
-set cruise saltmarsh
+set cruise saltbay
 set follow 0
 set manual_graphics on
 set scale 0.5
 set quality high
 set shadow_size 4096
-until saltmarsh == 1 30
+until saltbay == 1 30
 wait 0.35
 # Remove projection jitter before comparing frustum counts frame to frame.
 set aa none

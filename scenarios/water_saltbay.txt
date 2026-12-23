@@ -1,9 +1,9 @@
 section water
 windows off
-set cruise saltmarsh
+set cruise saltbay
 # When the house appears the model and all its textures must already be resident.
-until saltmarsh_visible == 1 30
-expect saltmarsh == 1
+until saltbay_visible == 1 30
+expect saltbay == 1
 wait 0.35
 expect helm == 1
 expect boat_x < -12
@@ -23,7 +23,7 @@ capture veranda.png
 camera 5 1 11 -11.8 6 -100
 wait 0.4
 capture entrance.png
-set cruise saltmarsh
+set cruise saltbay
 tap F
 wait 0.15
 expect helm == 1

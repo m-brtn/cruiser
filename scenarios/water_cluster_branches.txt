@@ -9,8 +9,8 @@ set cluster_gpu on
 set cluster_lod on
 set cluster_memory_mib 48
 camera 180 35 360 1150 4 -900
-until saltmarsh == 1 30
-set saltmarsh_render hidden
+until saltbay == 1 30
+set saltbay_render hidden
 set stress_count 100
 set stress_rocks dense
 until page_dense_ready == 1 15

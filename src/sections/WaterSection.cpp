@@ -1076,11 +1076,11 @@ public:
         auto& town = *district;
         m_quayBuildings = town.obstacles;
         m_manager->update();
-        m_saltmarshBase = town.saltmarshBase;
-        m_saltmarsh = m_scans->addModel(std::move(houseModel), glm::translate(glm::mat4(1), town.saltmarshBase), false);
+        m_saltbayBase = town.saltbayBase;
+        m_saltbay = m_scans->addModel(std::move(houseModel), glm::translate(glm::mat4(1), town.saltbayBase), false);
 #if CRUISER_PAGES
         if (m_pages) {
-            m_pageHouse = m_pages->place(CoastPages::House, 0, placed(town.saltmarshBase));
+            m_pageHouse = m_pages->place(CoastPages::House, 0, placed(town.saltbayBase));
             m_pages->show(m_pageHouse, false);
         }
 #endif
@@ -3877,7 +3877,7 @@ public:
             if (m_cockpit && m_planeReady) {
                 const auto size = ImGui::GetIO().DisplaySize;
                 const auto pose = m_plane.pose(m_desc.level);
-                const auto beacon = m_strategy ? m_boat.position : glm::vec2(m_saltmarshBase.x, m_saltmarshBase.z);
+                const auto beacon = m_strategy ? m_boat.position : glm::vec2(m_saltbayBase.x, m_saltbayBase.z);
                 cayStack(m_plane, *draw, m_strategy ? "BOAT" : "SALT", beacon - m_plane.pos, [&](glm::vec3 local) {
                     return camera.project(glm::vec3(pose * glm::vec4(local, 1)), {size.x, size.y});
                 });
@@ -3962,7 +3962,7 @@ public:
         m_manager->update();
         m_scans->update();
         if (m_spit || m_strategy || m_houseReady) return;
-        const auto& house = m_scans->model(m_saltmarsh);
+        const auto& house = m_scans->model(m_saltbay);
         if (!house.ready() || house->parts().empty()) return;
         // Only reveal the complete model. A failed map keeps its fallback instead
         // of hiding the building indefinitely on a delayed or missing web asset.
@@ -3982,7 +3982,7 @@ public:
             if (!m_houseReady || house.reloading()) return;
             // Zooming in should recover the veranda. A dead band on each boundary
             // prevents waves from repeatedly triggering a reload.
-            const auto centre = m_saltmarshBase + 0.5f * (house.boundsMin() + house.boundsMax());
+            const auto centre = m_saltbayBase + 0.5f * (house.boundsMin() + house.boundsMax());
             const float span = glm::distance(camera.eye(), centre) * std::tan(0.5f * camera.fovY);
             const float middle = house.lod() == 0 ? 34.f : 29.f;
             const float far = house.lod() < 2 ? 71.f : 61.f;
@@ -4003,8 +4003,8 @@ public:
             return;
         }
 #endif
-        m_scans->setCastsShadows(m_saltmarsh, m_housePass == HousePass::Full);
-        m_scans->setVisible(m_saltmarsh, m_houseReady && m_housePass != HousePass::Hidden);
+        m_scans->setCastsShadows(m_saltbay, m_housePass == HousePass::Full);
+        m_scans->setVisible(m_saltbay, m_houseReady && m_housePass != HousePass::Hidden);
     }
 
     void updateQuayDetail([[maybe_unused]] Context& c) {
@@ -4020,7 +4020,7 @@ public:
             return;
         }
 #endif
-        updateHouseDetail(*m_scans->model(m_saltmarsh));
+        updateHouseDetail(*m_scans->model(m_saltbay));
     }
 
     void update(Context& c, double frameDt) override {
@@ -5166,7 +5166,7 @@ public:
             if (name == "nav_menu") return m_menu->open;
             if (name == "nav_paused") return m_menu->open || m_strategy->paused;
             if (name.starts_with("nav_")) return m_strategy->value(name);
-            if (name.starts_with("house_") || name == "saltmarsh") return std::nullopt;
+            if (name.starts_with("house_") || name == "saltbay" || name == "saltmarsh") return std::nullopt;
         }
         if (name == "water") return double(int(m_stats.water));
         if (name == "water_compute") return m_stats.waterCompute ? 1.0 : 0.0;
@@ -5568,13 +5568,13 @@ public:
             return m_stress.empty() ? 0.f : nearest * std::tan(0.5f * camera.fovY);
         }
 #endif
-        if (name == "house_lod") return m_houseReady ? int(m_scans->model(m_saltmarsh)->lod()) : -1;
-        if (name == "house_version") return m_houseReady ? m_scans->model(m_saltmarsh)->version() : 0;
-        if (name == "house_triangles") return m_scans->model(m_saltmarsh)->triangles();
-        if (name == "house_pending") return double(m_scans->model(m_saltmarsh)->reloading());
-        if (name == "saltmarsh_visible") return double(m_houseReady && m_housePass != HousePass::Hidden);
-        if (name == "saltmarsh") {
-            const auto& house = m_scans->model(m_saltmarsh);
+        if (name == "house_lod") return m_houseReady ? int(m_scans->model(m_saltbay)->lod()) : -1;
+        if (name == "house_version") return m_houseReady ? m_scans->model(m_saltbay)->version() : 0;
+        if (name == "house_triangles") return m_scans->model(m_saltbay)->triangles();
+        if (name == "house_pending") return double(m_scans->model(m_saltbay)->reloading());
+        if (name == "saltbay_visible" || name == "saltmarsh_visible") return double(m_houseReady && m_housePass != HousePass::Hidden);
+        if (name == "saltbay" || name == "saltmarsh") {
+            const auto& house = m_scans->model(m_saltbay);
             return m_houseReady && house.ready() && !house->textures().empty() &&
                            std::ranges::all_of(house->textures(), [](const auto& map) { return map.ready(); })
                        ? 1.0
@@ -6023,7 +6023,7 @@ public:
                 m_houseLod = 2;
             else
                 return false;
-        } else if (name == "saltmarsh_render") {
+        } else if (name == "saltbay_render" || name == "saltmarsh_render") {
             if (value == "full")
                 m_housePass = HousePass::Full;
             else if (value == "unshadowed")
@@ -6072,7 +6072,7 @@ public:
             takeHelm(6);
         } else if (name == "cruise" && value == "bowrider") {
             takeHelm(5);
-        } else if (name == "cruise" && value == "saltmarsh") {
+        } else if (name == "cruise" && (value == "saltbay" || value == "saltmarsh")) {
             takeHelm(4);
         } else if (name == "cruise" && value == "night") {
             nightCruise(false);
@@ -6152,7 +6152,7 @@ public:
         }
 #endif
         if (!m_stress.empty()) {
-            auto houseTriangles = m_scans->model(m_saltmarsh)->triangles();
+            auto houseTriangles = m_scans->model(m_saltbay)->triangles();
 #if CRUISER_PAGES
             if (m_pages) houseTriangles = m_pages->triangles(CoastPages::House);
 #endif
@@ -9582,7 +9582,7 @@ private:
         setSky(skyIndex(morning ? "mist" : "trades"));
     }
 
-    void dayCruise(bool morning = false, bool byTown = false, bool saltmarsh = false, Vessel vessel = Vessel::Cruiser,
+    void dayCruise(bool morning = false, bool byTown = false, bool saltbay = false, Vessel vessel = Vessel::Cruiser,
                    bool berth = false) {
         setSail(false);
         dayConditions(morning, byTown && m_cruiseIndex == CruiserMenu::cay);
@@ -9594,7 +9594,7 @@ private:
         if (berth) {
             const auto& start = harbour::home[harbour::index(vessel == Vessel::Yacht ? 6 : 0)];
             launch(start.at, start.yaw, vessel);
-        } else if (saltmarsh) {
+        } else if (saltbay) {
             m_azimuth = 32.f;
             launch({-18.f, -136.f}, -103.f);
         } else if (byTown)
@@ -11497,14 +11497,14 @@ private:
     std::array<LightId, 5> m_aircraftLights{};
     std::array<WakeId, 4> m_aircraftWakes{};
     bool m_cockpit = false, m_planeReady = false;
-    ModelInstanceId m_saltmarsh{};
+    ModelInstanceId m_saltbay{};
     bool m_manualGraphics = false;
     enum class TreePass { Normal, NoCaster, Hidden, Reduced };
     TreePass m_treePass = TreePass::Normal, m_appliedTreePass = TreePass::Normal;
     enum class HousePass { Full, NoCaster, Hidden };
     HousePass m_housePass = HousePass::Full;
     bool m_houseReady = false;
-    glm::vec3 m_saltmarshBase{};
+    glm::vec3 m_saltbayBase{};
     bool m_clusterPilot = false;
 #if CRUISER_CLUSTER_LOD
 #if CRUISER_PAGES
@@ -11569,7 +11569,7 @@ private:
             m_denseTriangles = dense.indices.size() / 3;
             m_coarseTriangles = coarse.indices.size() / 3;
         }
-        const auto model = m_scans->model(m_saltmarsh);
+        const auto model = m_scans->model(m_saltbay);
         const auto centre = (model->boundsMin() + model->boundsMax()) * 0.5f;
         const int cols = std::min(10, count), rows = (count + cols - 1) / cols;
         for (int i = 0; i < count; ++i) {

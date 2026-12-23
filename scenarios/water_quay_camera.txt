@@ -1,7 +1,7 @@
-# A low orbit at Saltmarsh used to pass behind the coping and armour stones.
+# A low orbit at Saltbay used to pass behind the coping and armour stones.
 section water
 windows off
-set cruise saltmarsh
+set cruise saltbay
 camera 0 1 14.8
 wait 0.3
 expect helm == 1

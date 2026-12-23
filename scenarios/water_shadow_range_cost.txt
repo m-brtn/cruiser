@@ -1,10 +1,10 @@
 # The same approach, in both orders. Run with --mobile --onscreen --no-settings.
 section water
 windows off
-set cruise saltmarsh
-until saltmarsh == 1 30
+set cruise saltbay
+until saltbay == 1 30
 wait 0.6
-set cruise saltmarsh
+set cruise saltbay
 set clock 4
 set shadow_distance 220
 wait 0.4
@@ -12,7 +12,7 @@ expect cruise_shadow_distance == 220
 perf_begin range_220_0
 wait 2.0
 perf_end
-set cruise saltmarsh
+set cruise saltbay
 set clock 4
 set shadow_distance 120
 wait 0.4
@@ -20,7 +20,7 @@ expect cruise_shadow_distance == 120
 perf_begin range_120_1
 wait 2.0
 perf_end
-set cruise saltmarsh
+set cruise saltbay
 set clock 4
 set shadow_distance 120
 wait 0.4
@@ -28,7 +28,7 @@ expect cruise_shadow_distance == 120
 perf_begin range_120_2
 wait 2.0
 perf_end
-set cruise saltmarsh
+set cruise saltbay
 set clock 4
 set shadow_distance 220
 wait 0.4

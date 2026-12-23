@@ -39,7 +39,7 @@ struct Waterfront {
     std::vector<Rim> revetments;
     std::vector<P> berths;
     V floatAt{};
-    V saltmarshBase{};
+    V saltbayBase{};
     static constexpr V cream{0.65f, 0.597f, 0.48f}, trim{0.78f, 0.785f, 0.732f};
     static constexpr V dark{0.035f, 0.043f, 0.046f}, panes{0.019f, 0.042f, 0.056f};
     static constexpr V wood{0.214f, 0.149f, 0.097f}, concrete{0.36f, 0.344f, 0.31f};
@@ -1358,7 +1358,7 @@ struct Waterfront {
         pave(left, right, start, 11.2f);
     }
 
-    void lot(float x, float width, int style, bool saltmarsh = false) {
+    void lot(float x, float width, int style, bool saltbay = false) {
         const float front = setback(x), half = width * 0.5f;
         const V p(x, grade, front);
         // Cap and face of the retaining wall, with a flight of steps to each float.
@@ -1391,11 +1391,11 @@ struct Waterfront {
         }
         const float w = width * rng.uniform(0.19f, 0.24f);
         const V base(x, grade + 0.076f, front + 17.9f);
-        if (saltmarsh) {
+        if (saltbay) {
             // The GLB is in metres with footings at zero and the veranda facing -Z.
-            saltmarshBase = p + V(0.7f, 0.091f, 17.4f);
-            box(saltmarshBase + V(0, -0.07f, 1.65f), {8.4f, 0.07f, 7.85f}, concrete);
-            obstacles.push_back({saltmarshBase + V(-0.54f, 4.1f, -1.44f), {7.4f, 4.1f, 9.05f}});
+            saltbayBase = p + V(0.7f, 0.091f, 17.4f);
+            box(saltbayBase + V(0, -0.07f, 1.65f), {8.4f, 0.07f, 7.85f}, concrete);
+            obstacles.push_back({saltbayBase + V(-0.54f, 4.1f, -1.44f), {7.4f, 4.1f, 9.05f}});
             planter(p + V(5.3f, 0.37f, 3.2f), 2.03f, 0.28f, 0.42f, wood, 0.49f,
                     {0.91f, 0.12f, 0.16f}, true);
             ++homes;
@@ -1428,7 +1428,7 @@ struct Waterfront {
             }
         }
         if (style != 0) {
-            const V pole = p + V(saltmarsh ? 9.f : 0.f, 0, 10.97f);
+            const V pole = p + V(saltbay ? 9.f : 0.f, 0, 10.97f);
             box(pole + up * 1.34f, {0.041f, 1.38f, 0.041f}, dark);
             box(pole + up * 2.71f, {0.102f, 0.059f, 0.102f}, dark);
             box(pole + up * 2.96f, {0.164f, 0.031f, 0.164f}, dark);
@@ -1482,7 +1482,7 @@ struct Waterfront {
             for (int j = 0; j < 8; ++j)
                 garden(x + dx + 0.62f * std::cos(2.f * j), front + 3.1f + j * 1.08f, grade - 0.54f, 0.31f, false);
         }
-        if (style == 1 && !saltmarsh) {
+        if (style == 1 && !saltbay) {
             const V lawn = p + V(1.9f, 0.11f, 5.87f);
             constexpr V extent{5.52f, 0.02f, 3.73f};
             const float stride = 2.f * extent.z / 8;

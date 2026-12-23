@@ -1,4 +1,4 @@
-# Cruiser: Saltmarsh studio
+# Cruiser: Saltbay studio
 
 Reshoot the two films from the current game checkout on macOS. Studio rebuilds the game scene, runs the recorded camera and control cues, then edits the new pictures. The reference sheets never supply footage.
 
@@ -79,4 +79,4 @@ The importer copies the first stereo 48 kHz AAC track and checks its length. It 
 
 ## Credits
 
-The reference sheets use footage from Cruiser: Saltmarsh. The game retains the model and material credits in [assets_src](../assets_src/). Studio uses the installed macOS fonts at render time. The V11 soundtrack is supplied separately by the project owner. Keep its distribution rights separate from the source code.
+The reference sheets use footage from Cruiser: Saltbay. The game retains the model and material credits in [assets_src](../assets_src/). Studio uses the installed macOS fonts at render time. The V11 soundtrack is supplied separately by the project owner. Keep its distribution rights separate from the source code.

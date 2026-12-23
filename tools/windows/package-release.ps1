@@ -1,5 +1,5 @@
 param([string]$Build = "$PSScriptRoot/../../build/win-pc",
-      [string]$Output = "$PSScriptRoot/../../build/Cruiser-Saltmarsh-Windows")
+      [string]$Output = "$PSScriptRoot/../../build/Cruiser-Saltbay-Windows")
 $ErrorActionPreference = 'Stop'
 $outDir = (New-Item -ItemType Directory -Force -Path $Output).FullName
 Copy-Item -LiteralPath "$Build/cruiser.exe" -Destination $outDir -Force
@@ -11,7 +11,7 @@ foreach ($mode in @('D3D12', 'D3D12 RT', 'Vulkan', 'Vulkan RT')) {
     $flags = if ($rt) { ' --ray-shadows' } else { '' }
     $lines = @('@echo off', 'setlocal', 'cd /d "%~dp0"')
     if ($rt) { $lines += "set $variable=1" }
-    $lines += "start `"Cruiser: Saltmarsh`" `"%~dp0cruiser.exe`" --gpu-driver $driver --saltmarsh$flags"
-    Set-Content -LiteralPath "$outDir/Cruiser Saltmarsh $mode.cmd" -Value $lines -Encoding ASCII
+    $lines += "start `"Cruiser: Saltbay`" `"%~dp0cruiser.exe`" --gpu-driver $driver --saltbay$flags"
+    Set-Content -LiteralPath "$outDir/Cruiser Saltbay $mode.cmd" -Value $lines -Encoding ASCII
 }
 Write-Output $outDir

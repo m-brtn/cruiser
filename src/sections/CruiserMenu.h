@@ -98,7 +98,7 @@ class CruiserMenu {
                                                 "Propeller wash", "Boat drift"};
     bool draggingMouse = false;
     std::optional<std::uint64_t> draggingFinger;
-    static constexpr const char* routes[]{"Day",      "Dawn",    "Storm",   "Night",       "Saltmarsh",
+    static constexpr const char* routes[]{"Day",      "Dawn",    "Storm",   "Night",       "Saltbay",
                                           "Bowrider", "Yacht",   "Cay 172", "Fastback GT", "Jet 190",
                                           "Sloop 22", "Tiki 26", "Spark 90", "Pilot", "Angler", "Thunder"};
     int focus = 0;

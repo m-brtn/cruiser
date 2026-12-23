@@ -1,16 +1,16 @@
-# Cruiser: Saltmarsh
+# Cruiser: Saltbay
 
 ## Game title
 
-Use **Cruiser: Saltmarsh** in the game, on the website, in documentation,
+Use **Cruiser: Saltbay** in the game, on the website, in documentation,
 in release notes and in film credits. In a stacked logo, set CRUISER above
-SALTMARSH without the colon. Match their optical widths and align the
+SALTBAY without the colon. Match their optical widths and align the
 emblem with the top and bottom of the lettering.
 Use `QUENCH_GAME_NAME` for the display title in game code.
 
 Keep the `cruiser` executable, bundle ID, save paths and existing links stable.
-Use `Cruiser-Saltmarsh` for new filenames that include the full title.
-Sport Cruiser is a boat. Saltmarsh is also a location in the game.
+Use `Cruiser-Saltbay` for new filenames that include the full title.
+Sport Cruiser is a boat. Saltbay is also a location in the game.
 
 ## Before starting work
 
@@ -126,4 +126,4 @@ broadleaf trees and coconut palms in Saltwind (`Library/hardwood.py`,
   the same outline.
 - Check each tree from its foot, across the water, from the air, against the
   sun and in motion while its levels change. Measure the frame in every mode,
-  first at the town's dock (`set cruise saltmarsh`), the heaviest view.
+  first at the town's dock (`set cruise saltbay`), the heaviest view.

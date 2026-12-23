@@ -9,7 +9,7 @@ set cluster_gpu on
 set cluster_lod on
 set cluster_memory_mib 48
 camera 180 5 26 -11.8 5.7 -110
-until saltmarsh == 1 30
+until saltbay == 1 30
 until page_house > 0 15
 until page_pending == 0 15
 expect page_wanted > 0
@@ -31,7 +31,7 @@ expect lod_workspace <= 50331648
 capture return.png
 # A close view of the shared grid used to leave all six worker slots blocked by speculative requests.
 camera 180 35 360 1150 4 -900
-set saltmarsh_render hidden
+set saltbay_render hidden
 set stress_count 100
 set stress_rocks dense
 until page_dense_ready == 1 15

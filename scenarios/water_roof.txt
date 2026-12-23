@@ -3,7 +3,7 @@
 section water
 windows off
 set helm 1
-set cruise saltmarsh
+set cruise saltbay
 until fleet_ready == 1 32
 set wind 1.1
 set swell .01
@@ -65,7 +65,7 @@ wait 1
 expect roof_hatch == 0
 expect roof_motor == 0
 # Back on the cruiser a scenario can ask for either end.
-set cruise saltmarsh
+set cruise saltbay
 wait .3
 set roof_hatch on
 wait 6.3

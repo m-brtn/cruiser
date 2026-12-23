@@ -1,49 +1,49 @@
 # Compare the same camera and resident assets in both orders. Only the imported model changes.
 section water
 windows off
-set cruise saltmarsh
-until saltmarsh == 1 30
+set cruise saltbay
+until saltbay == 1 30
 wait 0.6
 set freeze 1
-set saltmarsh_render full
+set saltbay_render full
 wait 0.25
-expect saltmarsh_visible == 1
-expect saltmarsh == 1
+expect saltbay_visible == 1
+expect saltbay == 1
 perf_begin full_0
 wait 0.65
 perf_end
-set saltmarsh_render unshadowed
+set saltbay_render unshadowed
 wait 0.25
-expect saltmarsh_visible == 1
-expect saltmarsh == 1
+expect saltbay_visible == 1
+expect saltbay == 1
 perf_begin unshadowed_1
 wait 0.65
 perf_end
-set saltmarsh_render hidden
+set saltbay_render hidden
 wait 0.25
-expect saltmarsh_visible == 0
-expect saltmarsh == 1
+expect saltbay_visible == 0
+expect saltbay == 1
 perf_begin hidden_2
 wait 0.65
 perf_end
-set saltmarsh_render hidden
+set saltbay_render hidden
 wait 0.25
-expect saltmarsh_visible == 0
-expect saltmarsh == 1
+expect saltbay_visible == 0
+expect saltbay == 1
 perf_begin hidden_3
 wait 0.65
 perf_end
-set saltmarsh_render unshadowed
+set saltbay_render unshadowed
 wait 0.25
-expect saltmarsh_visible == 1
-expect saltmarsh == 1
+expect saltbay_visible == 1
+expect saltbay == 1
 perf_begin unshadowed_4
 wait 0.65
 perf_end
-set saltmarsh_render full
+set saltbay_render full
 wait 0.25
-expect saltmarsh_visible == 1
-expect saltmarsh == 1
+expect saltbay_visible == 1
+expect saltbay == 1
 perf_begin full_5
 wait 0.65
 perf_end

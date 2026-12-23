@@ -1,4 +1,4 @@
-# Cruiser: Saltmarsh interface studies
+# Cruiser: Saltbay interface studies
 
 Open either SVG in a browser or vector editor. The background in the HUD
 study is embedded concept art. Both files work offline.

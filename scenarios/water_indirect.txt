@@ -1,7 +1,7 @@
 section water
 windows off
-set cruise saltmarsh
-until saltmarsh == 1 30
+set cruise saltbay
+until saltbay == 1 30
 wait 0.3
 # High-end desktops start in Full, the light gathered by probes on the screen. Screen is the default without
 # hardware ray queries or on mobile.

@@ -115,7 +115,7 @@ expect prop_foam == 0
 camera 20 30 14
 until spindrift > 0 3
 # Playable route with the same input and chase controls as the cruiser.
-set cruise saltmarsh
+set cruise saltbay
 tap F
 wait 0.12
 expect helm == 1

@@ -5,7 +5,7 @@ set view street
 set clouds off
 set wind 0
 camera 180 5 26 -11.8 5.7 -110
-until saltmarsh == 1 30
+until saltbay == 1 30
 until house_lod == 0 30
 wait 0.6
 until tree_pending == 0 30

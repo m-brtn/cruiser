@@ -15,7 +15,7 @@ set wind 0
 set sun_elevation 38
 set sun_azimuth 32
 camera 180 5 26 -11.8 5.7 -110
-until saltmarsh == 1 30
+until saltbay == 1 30
 until house_lod == 0 30
 set freeze 1
 set cluster_gpu on
@@ -34,7 +34,7 @@ set cluster_audit off""")
     print("""perf_end
 capture coast.png
 camera 180 35 360 1150 4 -900
-set saltmarsh_render hidden
+set saltbay_render hidden
 set stress_count 100
 set stress_rocks dense
 wait 1.2

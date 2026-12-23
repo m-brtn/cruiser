@@ -1124,14 +1124,14 @@ constexpr const char* kHelp =
     QUENCH_GAME_NAME " options:\n"
     "  --strategy-km 4|8|16    test a larger square archipelago in strategy mode\n"
     "  --strategy              command a cruiser from above on the open sea\n"
-    "  --saltmarsh             start at the helm by the Saltmarsh house\n"
+    "  --saltbay               start at the helm by the Saltbay house\n"
 #if CRUISER_CLUSTER_LOD
 #if CRUISER_PAGES
-    "  --cluster-pages         stream spatial pages for Saltmarsh and coastal rocks\n"
+    "  --cluster-pages         stream spatial pages for Saltbay and coastal rocks\n"
     "  --cluster-memory-mib N  set the cluster workspace limit in MiB (0 = default)\n"
 #endif
     "  --cluster-stream        enable cluster LOD with streamed boulders and distance-based house meshes\n"
-    "  --cluster-lod           enable resident cluster LOD for Saltmarsh and coastal rocks\n"
+    "  --cluster-lod           enable resident cluster LOD for Saltbay and coastal rocks\n"
 #endif
     "  --ray-shadows           request ray-traced sun shadows on supported devices\n"
     "  --bowrider              start on the small outboard boat\n"
@@ -1201,8 +1201,8 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
             }
             flags.section = "strategy";
             flags.noSettings = true;
-        } else if (a == "--saltmarsh" || a == "--bowrider" || a == "--yacht" || a == "--cay172" || a == "--fastback" ||
-                   a == "--jet" || a == "--sloop" || a == "--tiki" || a == "--spark" || a == "--thunder" ||
+        } else if (a == "--saltbay" || a == "--saltmarsh" || a == "--bowrider" || a == "--yacht" || a == "--cay172" ||
+                   a == "--fastback" || a == "--jet" || a == "--sloop" || a == "--tiki" || a == "--spark" || a == "--thunder" ||
                    a == "--angler" || a == "--pilot" || a == "--rescue") {
             flags.helm = true;
             flags.cruise = a.substr(2);

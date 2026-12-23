@@ -1,10 +1,10 @@
 section water
 windows off
-set cruise saltmarsh
+set cruise saltbay
 set helm 0
 set view street
 set clouds off
-until saltmarsh == 1 30
+until saltbay == 1 30
 set clock 4
 set wind 7
 set rest_palms 0

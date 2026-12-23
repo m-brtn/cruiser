@@ -129,7 +129,7 @@ add_custom_target(cruiser_build_info
 
 
 quench_add_game(cruiser
-    NAME "Cruiser: Saltmarsh"
+    NAME "Cruiser: Saltbay"
     BUNDLE_ID org.quench.demo.cruiser
     ICON icon/icon.png
     ASSETS assets
@@ -144,7 +144,7 @@ quench_add_game(cruiser
 target_link_libraries(cruiser PRIVATE quench_render quench_physics quench_ui quench_meshoptimizer)
 set(CRUISER_START "" CACHE STRING "Cruise to open in a no-argument demo build")
 if(CRUISER_START)
-    if(NOT CRUISER_START MATCHES "^(rescue|angler|pilot|saltmarsh|bowrider|yacht|jet|spark|sloop|tiki|thunder|cay172|fastback)$")
+    if(NOT CRUISER_START MATCHES "^(rescue|angler|pilot|saltbay|saltmarsh|bowrider|yacht|jet|spark|sloop|tiki|thunder|cay172|fastback)$")
         message(FATAL_ERROR "Unknown CRUISER_START cruise: ${CRUISER_START}")
     endif()
     set_property(SOURCE src/Demo.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_START="${CRUISER_START}")
@@ -522,7 +522,7 @@ if(NOT CMAKE_CROSSCOMPILING)
         endif()
         set_tests_properties(water_cluster_lod water_cluster_stream PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endif()
-    set(house_tests water_saltmarsh)
+    set(house_tests water_saltbay)
     if(house_lod_api)
         list(APPEND house_tests water_house_lod water_house_transfer)
     endif()

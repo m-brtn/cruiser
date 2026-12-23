@@ -1,6 +1,6 @@
-# Cruiser: Saltmarsh
+# Cruiser: Saltbay
 
-Cruiser: Saltmarsh is a coastal boating game built on [Quench 0.35.0](https://github.com/m-brtn/Quench/commit/88cec45a5f0273e1907e65b52dc4e8a256c366e3).
+Cruiser: Saltbay is a coastal boating game built on [Quench 0.35.0](https://github.com/m-brtn/Quench/commit/88cec45a5f0273e1907e65b52dc4e8a256c366e3).
 Take the helm, direct the fleet from the chart or fly the Cay 172 above the islands.
 
 [Try the WebGPU boating demo](https://m-brtn.github.io/Quench/?--helm) ·
@@ -342,7 +342,7 @@ to see the Jet 190 turn from the helm.
 
 Download the [Mac release](https://github.com/m-brtn/cruiser/releases/tag/v0.32.0)
 for Apple silicon on macOS 14 or later. Extract the ZIP and launch `Cruiser.app`.
-New builds use the name **Cruiser: Saltmarsh** and keep the same settings and records.
+New builds use the name **Cruiser: Saltbay** and keep the same settings and records.
 The local ad-hoc signature is not notarized.
 
 ### Build from source
@@ -489,7 +489,7 @@ menus, **A** to confirm and **B** to go back.
 ### Harbour fleet
 
 Free cruise opens aboard the Sport Cruiser by the pier. Ten boats and the Cay 172
-floatplane share the bay off Saltmarsh House. Use **W/S** for ahead and astern,
+floatplane share the bay off Saltbay House. Use **W/S** for ahead and astern,
 **A/D** to steer and **C** to restore the chase camera.
 
 Use `--angler` or `--pilot` to take the Angler or the Pilot directly from its berth.
@@ -587,7 +587,7 @@ is a photo-based reconstruction of the modified Scarab. Turbo is a gameplay feat
 
 ### Views and graphics
 
-Start beside the stilt house with `--saltmarsh` or cycle to **Saltmarsh** with **Next cruise**.
+Start beside the stilt house with `--saltbay` or cycle to **Saltbay** with **Next cruise**.
 The boat starts stationary, looking across the deck toward the veranda.
 Orbit the [Saltwind house](assets_src/saltmarsh/House-Credits.md) to see the
 reclining chairs and sunshade, the potting bench with seedlings and hand tools,
@@ -632,7 +632,7 @@ average frame time. At the helm, press **F3** to show FPS. **RT** beside it mean
 Allow a second for the average to settle after switching. The game remembers this choice
 independently of the preset. The switch is unavailable on backends without ray queries.
 
-To compare reflections, pause at **Saltmarsh**, select **Graphics → Water → Medium** or **High**,
+To compare reflections, pause at **Saltbay**, select **Graphics → Water → Medium** or **High**,
 then cycle **Reflections** between **Off** (sky only), **SSR** (screen space) and **RT + SSR**.
 On mobile the choices are **Off** and **SSR**. A saved **RT + SSR** preference is converted
 to **SSR** before the first frame to avoid a startup crash on iPhone. On desktop **RT + SSR**
@@ -649,13 +649,13 @@ Quench supplies the filter since 0.34.0 on Medium and High.
 Run `scenarios/water_ripples.txt` at 1920 × 1080 with `--no-settings` to
 compare the quarter view, a hybrid request, dusk and the sky fallback.
 
-Start with `--saltmarsh` and compare **Graphics → Shadow range** while paused.
+Start with `--saltbay` and compare **Graphics → Shadow range** while paused.
 **Full** keeps the original distance for each cruise. **120 m max** limits the reach
 of dynamic sun shadows. Shorter ranges, mesh detail and shadow map resolution stay unchanged.
 
 ### Compare the three boats
 
-After **Saltmarsh**, **Next cruise** selects **Bowrider**, then **Yacht**, **Cay 172**, **Fastback GT**,
+After **Saltbay**, **Next cruise** selects **Bowrider**, then **Yacht**, **Cay 172**, **Fastback GT**,
 **Jet 190**, **Sloop 22**, **Tiki 26**, **Spark 90**, **Pilot**, **Angler** and **Day**.
 Start directly with `./build/release/cruiser --yacht` or `./build/release/cruiser --bowrider`.
 The 40 m yacht starts in the bay. A second yacht remains at anchor offshore.
@@ -843,7 +843,7 @@ In [the browser demo](https://m-brtn.github.io/Quench/?--helm), release **W** at
 speed to hear the propellers slow while water still rushes past the hull.
 Press **P** to pause.
 The [Quench audio demo](https://m-brtn.github.io/Quench/) has separate throttle and speed
-controls under **Audio → Listen**. For the Cay 172 on the water and in flight, run Cruiser: Saltmarsh.
+controls under **Audio → Listen**. For the Cay 172 on the water and in flight, run Cruiser: Saltbay.
 
 The pinned Quench release includes `EngineSynth` and `WaterFlow`. Build the game and
 start the fleet on a 16 km map with
@@ -940,7 +940,7 @@ for left or right rudder. The upper **DN** button lowers the nose. The lower **U
 button raises it. Tap **FLP** to cycle the flaps and **V** to switch views.
 The flight display shows knots, heading, altitude in feet, climb in feet per
 minute and flight state. **F3** adds RPM, flaps, power and airborne readings. The cockpit stack shows
-elapsed time and the bearing and nautical miles to Saltmarsh in Free cruise or the boat in Fly.
+elapsed time and the bearing and nautical miles to Saltbay in Free cruise or the boat in Fly.
 The [Saltwind cockpit](assets_src/aircraft/CREDITS.md) uses moving yokes,
 needles and throttle controls. The panel lighting warms and dims at dusk.
 Hold the left mouse button and drag, use the right stick or slide a finger
@@ -992,17 +992,17 @@ pairs from `garden.glb` to the GPU. The near and intermediate levels share
 materials. The game checks the bounds of all three levels against buildings.
 When the camera follows the boat, the preload distance increases with speed.
 After a camera jump, LOD 1 covers pending uploads. The tree stream scenario
-leaves Saltmarsh for Yacht, verifies that the entire LOD 0 working set leaves
+leaves Saltbay for Yacht, verifies that the entire LOD 0 working set leaves
 the GPU and checks detail recovery on return.
 
-The Saltmarsh house selects one of three cooked meshes by distance and field of view. The previous mesh
+The Saltbay house selects one of three cooked meshes by distance and field of view. The previous mesh
 stays visible during loading. The `water_house_lod` scenario compares the same view at
 full and reduced detail.
 
 [Quench 0.27.0](https://github.com/m-brtn/Quench/releases/tag/v0.27.0) includes experimental cluster LOD and renderer-driven page requests. Launch
 `./build/release/cruiser --section water --cluster-lod`.
 In the scene controls, **Cluster LOD error (px)** starts at 1.5. Set it to zero for full geometry.
-The pilot keeps the full Saltmarsh source resident while choosing detail per area of the house,
+The pilot keeps the full Saltbay source resident while choosing detail per area of the house,
 coastal bluffs, breakwaters and boulders. The normal launch keeps the existing distance switches.
 
 **Select cluster LOD on GPU** enables compute selection. On supported native Apple Metal devices, **GPU command lists** moves instance matching to the GPU and issues
@@ -1024,13 +1024,13 @@ These figures exclude ordinary meshes, textures, CPU caches and driver allocatio
 ### Spatial pages on desktop
 
 In native desktop builds the `cruiser_pages`
-target runs the offline baker automatically when building the game. It reads the cooked Saltmarsh
+target runs the offline baker automatically when building the game. It reads the cooked Saltbay
 model and uses the same procedural recipes as the resident coast. The generated `assets/pages/`
 folder contains base models, page indices, separate compressed detail models and two CPU height maps.
 Rebuild after editing the recipes or the source GLB. Keep the original assets for ordinary launches
 and for testing the two loaders side by side. Generated packs stay in the build tree.
 
-Run `./build/release/cruiser --cluster-pages` for the paged pilot. Add `--saltmarsh --cluster-memory-mib 48` to start at the helm with a 48 MiB workspace. The Saltmarsh house, six boulder
+Run `./build/release/cruiser --cluster-pages` for the paged pilot. Add `--saltbay --cluster-memory-mib 48` to start at the helm with a 48 MiB workspace. The Saltbay house, six boulder
 variants, two bluffs and the revetments share a 32 MiB pool of uploaded detail with the dense test rock.
 
 With `MeshStream::bakeBranch` in the pinned engine, the cooker emits CRP2 indices. Each
@@ -1068,8 +1068,8 @@ cmake --preset ios-xcode -B build/ios-pages -DQUENCH_IOS_TEAM="<team id>" \
 ```
 
 In `build/ios-pages/Cruiser.xcodeproj`, select the cruiser scheme and add
-`--saltmarsh --cluster-pages --cluster-memory-mib 48` to the launch arguments.
-The host baker uses the iOS cook of Saltmarsh. Xcode stages the resulting pages
+`--saltbay --cluster-pages --cluster-memory-mib 48` to the launch arguments.
+The host baker uses the iOS cook of Saltbay. Xcode stages the resulting pages
 before signing. Rebuild the host tool when changing the geometry recipes or engine.
 The standard iOS preset omits these optional packs.
 
@@ -1170,7 +1170,7 @@ python3 tools/cluster_stress.py > "$out/grid.txt"
 python3 tools/cluster_stress.py "$out/grid.log" > "$out/grid.csv"
 ```
 
-The script places 1, 5, 10, 50 and 100 copies of Saltmarsh with one boulder per house,
+The script places 1, 5, 10, 50 and 100 copies of Saltbay with one boulder per house,
 then runs 100 boulders alone. Full and cluster modes share the 176-ring source.
 Classic uses the cooked far house mesh and the original 44-ring boulder. The camera
 keeps every house beyond the far threshold. Repeated meshes share assets and can

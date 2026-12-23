@@ -1,7 +1,7 @@
 section water
 windows off
-set cruise saltmarsh
-until saltmarsh == 1 30
+set cruise saltbay
+until saltbay == 1 30
 wait 0.4
 expect cruise_shadow_distance == 220
 tap Escape
@@ -27,7 +27,7 @@ expect d_clock > 0
 set cruise night
 wait 0.1
 expect cruise_shadow_distance == 70
-set cruise saltmarsh
+set cruise saltbay
 wait 0.1
 expect cruise_shadow_distance == 120
 tap Escape

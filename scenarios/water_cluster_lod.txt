@@ -1,4 +1,4 @@
-# --cluster-lod keeps Saltmarsh at its original source LOD. Isolate the coast by hiding it.
+# --cluster-lod keeps Saltbay at its original source LOD. Isolate the coast by hiding it.
 section water
 windows off
 set view street
@@ -8,7 +8,7 @@ set wind 0
 set sun_elevation 38
 set sun_azimuth 32
 camera 180 5 26 -11.8 5.7 -110
-until saltmarsh == 1 30
+until saltbay == 1 30
 until house_lod == 0 10
 expect house_triangles == 395914
 wait 0.4
@@ -25,7 +25,7 @@ wait 0.2
 expect lod_proxies > 0
 expect lod_saved > 0
 expect house_lod == 0
-expect saltmarsh_visible == 1
+expect saltbay_visible == 1
 perf_begin near
 wait 0.1
 perf_end
@@ -41,16 +41,16 @@ mark lod_proxies
 mark lod_input
 mark lod_drawn
 mark lod_saved
-set saltmarsh_render hidden
+set saltbay_render hidden
 wait 0.15
-expect saltmarsh_visible == 0
+expect saltbay_visible == 0
 expect d_lod_input < -300000
 expect d_lod_drawn < 0
 expect d_lod_saved < 0
 perf_begin near_coast
 wait 0.1
 perf_end
-set saltmarsh_render full
+set saltbay_render full
 camera 180 3 135 -11.8 5.7 -110
 set cluster_lod off
 wait 0.2
@@ -61,7 +61,7 @@ wait 0.2
 expect lod_proxies > 0
 expect lod_saved > 0
 expect house_lod == 0
-expect saltmarsh_visible == 1
+expect saltbay_visible == 1
 perf_begin far
 wait 0.1
 perf_end
@@ -77,9 +77,9 @@ wait 0.15
 mark lod_input
 mark lod_drawn
 mark lod_saved
-set saltmarsh_render hidden
+set saltbay_render hidden
 wait 0.15
-expect saltmarsh_visible == 0
+expect saltbay_visible == 0
 expect d_lod_input < -300000
 expect d_lod_drawn < 0
 expect d_lod_saved < 0
@@ -127,7 +127,7 @@ capture rocks-far-cpu.png
 set cluster_gpu on
 wait 0.15
 # Switch back at the original camera without reloading the source.
-set saltmarsh_render full
+set saltbay_render full
 camera 180 5 26 -11.8 5.7 -110
 wait 0.25
 expect d_lod_proxies == 0

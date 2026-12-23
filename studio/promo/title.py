@@ -75,8 +75,9 @@ def title():
     lockup.paste(layer)
     d = ImageDraw.Draw(lockup)
     subtitle = ImageFont.truetype("/System/Library/Fonts/HelveticaNeue.ttc", 108, index=1)
-    for i, letter in enumerate("SALTMARSH"):
-        d.text((770 + (i - 4) * 151, 420), letter, font=subtitle, anchor="mm",
+    subtitle_text = "SALTBAY"
+    for i, letter in enumerate(subtitle_text):
+        d.text((166 + i * 1208 / (len(subtitle_text) - 1), 420), letter, font=subtitle, anchor="mm",
                fill=(255, 246, 219), stroke_width=5, stroke_fill=(14, 16, 43))
     return lockup
 

@@ -1,4 +1,4 @@
-# Saltmarsh House
+# Saltbay House
 
 The Blender file contains the exterior, veranda furnishings, cameras and lighting. All coordinates are in metres. The footings and lower ends of the stairs share the plane Z = 0. The portable ladder is a separate mesh. The upper windows have recessed openings with curtains and dark backing. The lower windows and doors are exterior details. No rooms were modelled.
 

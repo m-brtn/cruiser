@@ -6,7 +6,7 @@ set clouds off
 set wind 0
 set freeze 1
 camera 180 10 24 -52 1 -196
-until saltmarsh == 1 30
+until saltbay == 1 30
 until rock_detail >= 4 15
 expect rock_bytes > 0
 expect rock_failures == 0
@@ -21,7 +21,7 @@ expect d_rock_evictions > 0
 until house_lod == 2 15
 camera 180 5 26 -11.8 5.7 -110
 until house_lod == 0 15
-expect saltmarsh_visible == 1
+expect saltbay_visible == 1
 camera 180 10 24 -52 1 -196
 until rock_detail >= 4 15
 expect rock_failures == 0

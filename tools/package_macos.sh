@@ -10,8 +10,8 @@ mkdir -p "$out"
 out="$(cd "$out" && pwd)"
 version="$(sed -n 's/^CMAKE_PROJECT_VERSION:STATIC=//p' "$build/CMakeCache.txt")"
 rev="$(git rev-parse --short HEAD)"
-title="Cruiser: Saltmarsh"
-name="Cruiser-Saltmarsh-$version-$rev-macos"
+title="Cruiser: Saltbay"
+name="Cruiser-Saltbay-$version-$rev-macos"
 archive="$out/$name.zip"
 if [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
    ! grep -Fxq 'CMAKE_PROJECT_NAME:STATIC=Cruiser' "$build/CMakeCache.txt" ||
@@ -27,7 +27,7 @@ fi
 work="$(mktemp -d "$out/.package.XXXXXXXX")"
 trap 'rm -rf "$work"' EXIT
 base="$work/$name"
-app="$base/Cruiser Saltmarsh.app"
+app="$base/Cruiser Saltbay.app"
 resources="$app/Contents/Resources"
 mkdir -p "$app/Contents/MacOS" "$resources" "$work/Cruiser.iconset"
 cp "$build/cruiser" "$app/Contents/MacOS/"
@@ -69,7 +69,7 @@ codesign --verify --deep --strict "$app"
 ditto -c -k --norsrc --keepParent "$base" "$work/$name.zip"
 ditto -x -k "$work/$name.zip" "$work/unpacked"
 cd "$work/unpacked"
-game="$PWD/$name/Cruiser Saltmarsh.app"
+game="$PWD/$name/Cruiser Saltbay.app"
 codesign --verify --deep --strict "$game"
 for item in LICENSE THIRD_PARTY_LICENSES "v$version.md"; do
     cmp "$base/$item" "$name/$item"

@@ -1,8 +1,8 @@
-# Enter High at Saltmarsh, resume to apply all effects, then preview only render scale.
+# Enter High at Saltbay, resume to apply all effects, then preview only render scale.
 section water
 windows off
-set cruise saltmarsh
-until saltmarsh == 1 30
+set cruise saltbay
+until saltbay == 1 30
 wait 0.18
 tap Escape
 wait 0.05

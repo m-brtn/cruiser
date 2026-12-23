@@ -53,8 +53,8 @@ capture motor_night.png
 set lamps 0
 set rider_view 0
 gamepad detach
-set cruise saltmarsh
-until saltmarsh == 1 20
+set cruise saltbay
+until saltbay == 1 20
 set time_of_day 15
 set rider_view 2
 wait .86

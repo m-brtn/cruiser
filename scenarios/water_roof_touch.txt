@@ -5,7 +5,7 @@ windows off
 set helm 1
 set dither 0
 set sky trades
-set cruise saltmarsh
+set cruise saltbay
 until fleet_ready == 1 32
 set wind 1.1
 set swell .01

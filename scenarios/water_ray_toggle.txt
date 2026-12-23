@@ -1,7 +1,7 @@
 section water
 windows off
-set cruise saltmarsh
-until saltmarsh == 1 30
+set cruise saltbay
+until saltbay == 1 30
 wait 0.25
 expect sun_shadows == 0
 # Learn the renderer's RT result, including its fallback on devices without ray queries.
