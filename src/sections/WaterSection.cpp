@@ -1641,6 +1641,8 @@ public:
                                           .doubleSided = true,
                                           .textures = {TextureId{}, m_cruiserMaps[3]->texture()},
                                           .name = "polished stainless"});
+        const auto alloy =
+            s.addMaterial({.roughness = .34f, .metallic = .82f, .doubleSided = true, .name = "satin alloy rails"});
         m_landingTeak = s.addMaterial({.surface = c.sand,
                                         .roughness = .38f,
                                         .textures = {m_swimSheet->texture()},
@@ -1661,7 +1663,7 @@ public:
         m_teakFinish = s.addMaterial(m_planks);
         for (std::size_t index = 0; index < m_cruiserLenses.size(); ++index)
             m_cruiserLenses[index] = s.addMaterial(navigationLens(index, m_lampsOn));
-        if (auto r = m_sportRig.load(s, m_lidPaint, mouldings, bonded, smoke, windshield, shade, frame, steel,
+        if (auto r = m_sportRig.load(s, m_lidPaint, mouldings, bonded, smoke, windshield, shade, frame, steel, alloy,
                                      s.addMaterial(upholstery()), m_teakFinish, m_cruiserLenses);
             !r)
             return r;

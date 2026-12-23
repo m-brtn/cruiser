@@ -62,9 +62,9 @@ Transfer floorTransfer(float2 fraction, out float contact) {
     return field;
 }
 
-// The field holds the big cruiser with its roof open. The sliding panel is privacy glass, which passes a quarter of the
-// light (RoofPanel::passes): `shut` is the share of its way that it still covers. The opening in the boat's frame:
-static const float roofPasses = .25, roofHeight = 2.64;
+// The field holds the big cruiser with its roof open. The sliding panel is privacy glass and passes little of the light
+// (RoofPanel::passes): `shut` is the share of its way that it still covers. The opening in the boat's frame:
+static const float roofPasses = .15, roofHeight = 2.64;
 static const float2 roofFore = float2(-1.005,-.818), roofAft = float2(1.005,.946);
 
 // What a level rectangle adds to the six axial integrals of a point below it, its corners given over its height: form

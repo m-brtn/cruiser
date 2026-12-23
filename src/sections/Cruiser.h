@@ -100,8 +100,8 @@ struct Cruiser {
     }
 
     quench::Result<void> load(Scene& scene, Material enamel, Material mouldings, Material bonded, Material smoked,
-                              Material pane, Material shade, Material fittings, Material steel, Material vinyl,
-                              Material planks, std::array<Material, 2> lamps) {
+                              Material pane, Material shade, Material fittings, Material steel, Material alloy,
+                              Material vinyl, Material planks, std::array<Material, 2> lamps) {
         constexpr V origin = HelmStation::express.origin;
         paint = mouldings;
         teak = planks;
@@ -114,9 +114,11 @@ struct Cruiser {
                                 {"Cruiser / Teak", teak}});
             !r)
             return r;
-        if (auto r = glazing.load(
-                scene, "sport-cruiser-glazing", origin,
-                {{"Cruiser / Enamel", mouldings}, {"Cruiser / Fittings", fittings}, {"Cruiser / Stainless", steel}});
+        if (auto r = glazing.load(scene, "sport-cruiser-glazing", origin,
+                                  {{"Cruiser / Enamel", mouldings},
+                                   {"Cruiser / Fittings", fittings},
+                                   {"Cruiser / Stainless", steel},
+                                   {"Cruiser / Drive", alloy}});
             !r)
             return r;
         constexpr std::array glass{"sport-cruiser-port-screen", "sport-cruiser-stbd-screen", "sport-cruiser-roof-pane",

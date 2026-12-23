@@ -77,10 +77,10 @@ void motion() {
 
     // Saltwind's travel() at five settings: where it takes a point on the middle of the shut panel.
     constexpr std::array<V, 5> marks{{{0, 2.6f, 0},
-                                      {0, 2.63756f, .43962f},
-                                      {0, 2.66605f, .88142f},
-                                      {0, 2.6858f, 1.32498f},
-                                      {0, 2.69703f, 1.76996f}}};
+                                      {0, 2.63958f, .43844f},
+                                      {0, 2.66992f, .87903f},
+                                      {0, 2.69137f, 1.32138f},
+                                      {0, 2.70417f, 1.76512f}}};
     for (std::size_t i = 0; i < marks.size(); ++i) {
         RoofPanel at;
         at.slid = .25f * float(i);

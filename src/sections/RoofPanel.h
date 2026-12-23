@@ -22,13 +22,13 @@ struct RoofPanel {
     using V = glm::vec3;
     enum class Touch { None, Seal, Stop };
 
-    static constexpr float run = 1.76f;   // m along the rails, from over the opening to the stop
+    static constexpr float run = 1.77f;   // m along the rails, from over the opening to the stop
     static constexpr float pace = .36f;   // m/s
     static constexpr float pull = .5f;    // m/s2, to gather way and to lose it
     static constexpr float creep = .05f;  // m/s left at either end of the run
     static constexpr float rise = .008f;  // m off the seal, to slide free of it
     static constexpr float lift = .45f;   // s to rise and to settle
-    static constexpr float passes = .25f; // of the light, by its privacy glass (also in shaders/CabinLight.hlsli)
+    static constexpr float passes = .15f; // of the light, by its privacy glass (also in shaders/CabinLight.hlsli)
 
     bool open = false; // the helm's wish
     float slid = 0;    // share of the run
@@ -60,10 +60,10 @@ struct RoofPanel {
     }
 
     // Pose in the boat's frame, the identity while shut. Saltwind has the same formula in travel(),
-    // Detail/Boats/express_glazing.py: the ends of the panel follow the rails at one height.
+    // Detail/Boats/express_glazing.py: its carriages follow the rails at one height.
     glm::mat4 pose() const {
         const auto chord = [](float s) {
-            const V a = rail(.0345f + .323f * s), b = rail(.361f + .323f * s);
+            const V a = rail(.19775f + .323f * s), b = rail(.32835f + .323f * s);
             return std::pair{(a + b) * .5f, std::atan2(b.y - a.y, b.z - a.z)};
         };
         const auto [rest, level] = chord(0);
@@ -74,9 +74,9 @@ struct RoofPanel {
     }
 
 private:
-    // The roof under a rail of the panel's gauge, by the share of the roof's length.
+    // The roof under a rail, by the share of the roof's length.
     static V rail(float t) {
-        constexpr float gauge = 1.052f;
+        constexpr float gauge = 1.131f;
         const float camber = 4 * t * (1 - t);
         const float x = gauge / (glm::mix(1.198f, 1.365f, t) + .055f * camber), q = x * x;
         return {gauge, glm::mix(2.565f - .234f * q, 2.497f - .071f * q, t) + .141f * camber,

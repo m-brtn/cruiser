@@ -73,7 +73,7 @@ list the design references and fit checks. The two near levels use
 ## Skipper
 
 The two-seat craft measures 2.79 × 1.18 × 1.045 m overall. Saltwind's
-`Library/spark.py` joins 19 transverse sections into one hull mesh. The
+`Library/spark.py` joins 21 transverse sections into one hull mesh. The
 editable **Skipper • hull cage** in `Skipper.blend` uses Catmull–Clark
 subdivision with weighted creases along the keel, chines and footwells.
 The [side](https://library.rvusa.com/owners-manual/ps/2020-Sea-Doo-Spark-om.pdf#page=62)
@@ -91,6 +91,13 @@ the column end of the steering cable.
 The 17° column tilt and 62 mm arm radius are estimates for Skipper.
 The short right throttle trigger and longer left brake and reverse lever
 each pivot independently on the turning handlebar assembly.
+
+Saltwind's `Library/spark_surface.py` supplies the original Skipper tread,
+polymer and grip maps. The member GLBs embed the colour and normal pairs
+from `Detail/Surfaces` at all four levels. The footwells and boarding step
+share the tread. The knee pads and handlebar grips share the rubber dots.
+The saddle retains the shared marine vinyl. See Saltwind's
+`Detail/Surfaces/Jetcraft.md` for the map scales and usage terms.
 
 ## Lettering and instruments
 
@@ -129,13 +136,14 @@ assets](../materials/CREDITS.md). The four member levels use the same names
 and materials as the Saltwind packs.
 
 The Sport Cruiser's members use Saltwind revision
-`a368138fa91bf25d358164968cf5cbc4f760adb2`. The console case, binding,
+`fe63fe629752660cfea3d4c51c44bbb8d54ebcd4`. The console case, binding,
 trim and brow end at distinct depths on both sides of the helm, inside the
-side glass. [express_glazing.py](https://github.com/m-brtn/saltmarsh/blob/a368138fa91bf25d358164968cf5cbc4f760adb2/Detail/Boats/express_glazing.py)
+side glass. [express_glazing.py](https://github.com/m-brtn/saltmarsh/blob/fe63fe629752660cfea3d4c51c44bbb8d54ebcd4/Detail/Boats/express_glazing.py)
 builds the five panes, their mouldings and the printed border,
+`express_rails.py` the rails, the seal and the carriages of the sliding roof,
 `express_wipers.py` the pantograph wipers and `express_lamps.py` the running
 lights. Each pane is a member of its own, because blended glass sorts by
-instance.
+instance. The roof's glass and its frame move together over the rails.
 
 Pilot's upper and lower controls, passage, mortise lock and shaft bearing
 come from the same workshop. Motor Yacht uses its fitted boarding stairs
