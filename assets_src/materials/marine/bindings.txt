@@ -133,10 +133,10 @@ vessels/spark-hull-lod2.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_
 vessels/spark-hull-lod2.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
 vessels/spark-hull-lod3.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
 vessels/spark-hull-lod3.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
-vessels/sport-cruiser-aft-lod0.qmodel "Locker / Teak" materials/marine/marine_step_a.ktx2 -
-vessels/sport-cruiser-aft-lod1.qmodel "Locker / Teak" materials/marine/marine_step_a.ktx2 -
-vessels/sport-cruiser-aft-lod2.qmodel "Locker / Teak" materials/marine/marine_step_a.ktx2 -
-vessels/sport-cruiser-aft-lod3.qmodel "Locker / Teak" materials/marine/marine_step_a.ktx2 -
+vessels/sport-cruiser-aft-lod0.qmodel "Locker / Teak" materials/marine/marine_step_a.ktx2 materials/marine/marine_step_n.ktx2
+vessels/sport-cruiser-aft-lod1.qmodel "Locker / Teak" materials/marine/marine_step_a.ktx2 materials/marine/marine_step_n.ktx2
+vessels/sport-cruiser-aft-lod2.qmodel "Locker / Teak" materials/marine/marine_step_a.ktx2 materials/marine/marine_step_n.ktx2
+vessels/sport-cruiser-aft-lod3.qmodel "Locker / Teak" materials/marine/marine_step_a.ktx2 materials/marine/marine_step_n.ktx2
 vessels/sport-cruiser-levers-lod0.qmodel "Helm / Graphics" materials/marine/marine_bridge.ktx2 materials/marine/marine_bridge_n.ktx2
 vessels/sport-cruiser-seating-lod0.qmodel "Helm / Wheelhouse" materials/marine/marine_wheelhouse.ktx2 -
 vessels/sport-cruiser-seating-lod1.qmodel "Helm / Wheelhouse" materials/marine/marine_wheelhouse.ktx2 -

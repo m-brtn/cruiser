@@ -60,6 +60,7 @@ set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm
                   materials/marine/marine_locker_n.png materials/marine/marine_joinery_n.png
                   materials/marine/marine_bluefin_n.png materials/marine/marine_bridge_n.png
                   materials/marine/marine_deck_n.png materials/marine/marine_vinyl_n.png
+                  materials/marine/marine_timber_n.png materials/marine/marine_step_n.png
                   materials/marine/marine_grip_n.png
                   materials/marine/sloop_main_n.png materials/marine/sloop_jib_n.png
                   materials/marine/tiki_main_n.png materials/marine/tiki_jib_n.png

@@ -1072,11 +1072,10 @@ QuenchSurface marineFinish(QuenchSurface s, QuenchSurfaceInput i, bool teak, flo
         s.albedo *= 1.0 - (teak ? 0.22 : 0.055)*water;
         s.roughness = lerp(teak ? 0.42 : 0.17,teak ? 0.216 : 0.116,water);
         [branch] if (landing) {
-            // Caulk is seated just below the oiled grain. The landing uses
-            // one continuous UV chart, including the two rolled corners.
+            // The landing uses one continuous UV chart, including the two rolled
+            // corners. Its normal map holds the grain and the recessed caulk.
             const float wood = saturate(s.albedo.g*5.2);
             const float caulk = (1.-smoothstep(.055,.37,wood))*sandShows(.026,pixel);
-            grain = .00034*wood-.00081*caulk;
             s.roughness += (.5-wood)*.135 + .08*caulk;
         }
         [branch] if (enamel && !moulded) {

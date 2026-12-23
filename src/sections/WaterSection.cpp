@@ -1473,6 +1473,8 @@ public:
         m_registrations = m_scans->loadTexture("materials/registrations.ktx2");
         if (!m_strategy) m_anglerWrap = m_scans->loadTexture("materials/marine/marine_angler.ktx2");
         m_swimSheet = m_scans->loadTexture("materials/marine/marine_step_a.ktx2");
+        m_teakRelief = {m_scans->loadTexture("materials/marine/marine_timber_n.ktx2"),
+                        m_scans->loadTexture("materials/marine/marine_step_n.ktx2")};
         m_cruiserMaps = {m_scans->loadTexture("materials/marine/marine_timber_a.ktx2"),
                          m_scans->loadTexture("materials/marine/marine_vinyl_a.ktx2"),
                          m_scans->loadTexture("materials/cruiser_vinyl_mr.ktx2"),
@@ -1661,7 +1663,7 @@ public:
             s.addMaterial({.roughness = .34f, .metallic = .82f, .doubleSided = true, .name = "satin alloy rails"});
         m_landingTeak = s.addMaterial({.surface = c.sand,
                                         .roughness = .38f,
-                                        .textures = {m_swimSheet->texture()},
+                                        .textures = {m_swimSheet->texture(), TextureId{}, m_teakRelief[1]->texture()},
                                         .params = {glm::vec4(0), glm::vec4(-3, 0, 2, 0)},
                                         .name = "swim step teak"});
         if (auto r = m_locker.load(s, "sport-cruiser-aft", HelmStation::express.origin,
@@ -1673,7 +1675,7 @@ public:
             return r;
         m_planks = {.surface = c.sand,
                     .roughness = 0.38f,
-                    .textures = {m_cruiserMaps[0]->texture()},
+                    .textures = {m_cruiserMaps[0]->texture(), TextureId{}, m_teakRelief[0]->texture()},
                     .params = {glm::vec4(0), glm::vec4(-3, 0, 1, 0)},
                     .name = "satin teak"};
         m_teakFinish = s.addMaterial(m_planks);
@@ -5487,7 +5489,7 @@ public:
         if (name == "console_depth") return m_yachtPaint.params[2].z * .1;
         if (name == "marine_ready")
             return m_gelcoat.ready() && m_embossing.ready() && m_registrations.ready() && m_scales.ready() &&
-                   m_gripMaps[1].ready();
+                   m_gripMaps[1].ready() && m_teakRelief[0].ready() && m_teakRelief[1].ready();
         if (name == "cruiser_maps")
             return double(
                 std::count_if(m_cruiserMaps.begin(), m_cruiserMaps.end(), [](const auto& map) { return map.ready(); }));
@@ -6346,6 +6348,7 @@ public:
 #endif
         m_anglerWrap = {};
         m_swimSheet = {};
+        m_teakRelief = {};
         m_cruiserMaps = {};
         m_registrations = {};
         m_gelcoat = {};
@@ -11733,6 +11736,7 @@ private:
     int m_houseLod = -1; // automatic, or a fixed level for a capture
     int m_requestedHouseLod = -1;
     std::array<assets::AssetRef<TextureAsset>, 5> m_cruiserMaps;
+    std::array<assets::AssetRef<TextureAsset>, 2> m_teakRelief; // the planks and the swim step
     std::array<assets::AssetRef<TextureAsset>, 2> m_gripMaps;
     assets::AssetRef<TextureAsset> m_registrations, m_gelcoat, m_embossing, m_console, m_scales, m_outboardArt, m_rivaroArt;
     std::vector<assets::AssetRef<TextureAsset>> m_maps;

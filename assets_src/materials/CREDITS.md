@@ -37,7 +37,8 @@ in green and metalness in blue. Quench cooks mipmaps for both game modes.
 are original, tileable materials under the boat packs' terms. The 4096 × 4096 sRGB maps
 cover quarter-sawn timber, caulked decking, embossed upholstery and polished gelcoat.
 The gelcoat alpha channel carries linear upholstery luminance for the combined boat shader.
-The two 2048 × 2048 normal maps are linear. Tiki 26 uses Saltwind's original 1536 × 3072
+The 2048 × 2048 normal maps are linear, like the 8192 × 1024 one of the Sport Cruiser's
+swim step. They carry the wood grain and the recessed caulk. Tiki 26 uses Saltwind's original 1536 × 3072
 `Cedar A.png` at source resolution. The profile supersedes the compact teak and vinyl
 colours on Sport Cruiser. The metal, roughness, enamel, stern markings and liveries remain
 separate. See [the bindings](marine/bindings.txt).
