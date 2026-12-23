@@ -272,6 +272,10 @@ set(cruiser_vessels
     vessels/sport-cruiser-rig-lod1.glb
     vessels/sport-cruiser-rig-lod2.glb
     vessels/sport-cruiser-rig-lod3.glb
+    vessels/sport-cruiser-roof-cars-lod0.glb
+    vessels/sport-cruiser-roof-cars-lod1.glb
+    vessels/sport-cruiser-roof-cars-lod2.glb
+    vessels/sport-cruiser-roof-cars-lod3.glb
     vessels/sport-cruiser-roof-frame-lod0.glb
     vessels/sport-cruiser-roof-frame-lod1.glb
     vessels/sport-cruiser-roof-frame-lod2.glb

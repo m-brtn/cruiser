@@ -22,17 +22,19 @@ struct RoofPanel {
     using V = glm::vec3;
     enum class Touch { None, Free, Seal, Stop }; // lets go of its seal, settles on it, meets the stop
 
-    static constexpr float run = 1.77f;   // m along the rails, from over the opening to the stop
+    static constexpr float run = 1.677f;  // m along the rails, from over the opening to the stop
     static constexpr float pace = .35f;   // m/s
     static constexpr float pull = .9f;    // m/s2, to gather way and to lose it
     static constexpr float creep = .16f;  // m/s left at either end of the run
-    static constexpr float rise = .008f;  // m off the seal, to slide free of it
-    static constexpr float lift = .45f;   // s to rise and to settle
+    static constexpr float rise = .022f;  // m out of the opening, to slide clear of its frame
+    static constexpr float cam = .076f;   // m that the carriages make under the standing glass: their pins raise it
+    static constexpr float lift = .75f;   // s for that way, up and down
+    static constexpr float grip = .13f;   // share of it at which the aft edge leaves the seal and comes down on it
     static constexpr float passes = .15f; // of the light, by its privacy glass (also in shaders/CabinLight.hlsli)
 
     bool open = false; // the helm's wish
     float slid = 0;    // share of the run
-    float raised = 0;  // share of the rise
+    float raised = 0;  // share of the carriages' way under the glass
     float speed = 0;   // m/s aft
     float motor = 0;   // how fast it turns, 1 at the full pace
 
@@ -59,18 +61,30 @@ struct RoofPanel {
         return touch;
     }
 
-    // Pose in the boat's frame, the identity while shut. Saltwind has the same formula in travel(),
-    // Detail/Boats/express_glazing.py: its carriages follow the rails at one height.
-    glm::mat4 pose() const {
+    // Poses in the boat's frame, the identity while shut. Saltwind has the same formulas in panel_pose() and cars_pose(),
+    // Detail/Boats/express_glazing.py. The carriages follow the rails, the glass stands on their pins.
+    struct Pose {
+        glm::mat4 glass, cars;
+    };
+    Pose pose() const {
         const auto chord = [](float s) {
-            const V a = rail(.19775f + .323f * s), b = rail(.32835f + .323f * s);
-            return std::pair{(a + b) * .5f, std::atan2(b.y - a.y, b.z - a.z)};
+            const V a = rail(.15268777f + .307f * s), b = rail(.31699928f + .307f * s);
+            return std::pair{(a + b) * .5f, V(0, b.y - a.y, b.z - a.z)};
         };
-        const auto [rest, level] = chord(0);
-        const auto [at, pitch] = chord(slid);
+        const auto pitch = [](V along) { return std::atan2(along.y, along.z); };
+        const auto [rest, base] = chord(0);
+        const auto [at, along] = chord(slid);
         const glm::mat4 one(1);
-        return glm::translate(one, V(0, at.y + rise * glm::smoothstep(0.f, 1.f, raised), at.z)) *
-               glm::rotate(one, level - pitch, V(1, 0, 0)) * glm::translate(one, V(0, -rest.y, -rest.z));
+        const glm::mat4 way = glm::translate(one, V(0, at.y, at.z)) *
+                              glm::rotate(one, pitch(base) - pitch(along), V(1, 0, 0)) *
+                              glm::translate(one, V(0, -rest.y, -rest.z));
+        // The aft edge goes up first, then the front one after it.
+        const float x = cam * raised, aft = rise * glm::smoothstep(.004f, .044f, x);
+        const float fore = .48f * aft + .52f * rise * glm::smoothstep(.028f, .072f, x);
+        const glm::mat4 up = glm::translate(one, V(0, rest.y + .5f * (fore + aft), rest.z)) *
+                             glm::rotate(one, -std::atan2(aft - fore, base.z), V(1, 0, 0)) *
+                             glm::translate(one, V(0, -rest.y, -rest.z));
+        return {way * up, way * glm::translate(one, glm::normalize(base) * x)};
     }
 
 private:
@@ -85,14 +99,17 @@ private:
 
     Touch step(float h) {
         if (open ? raised < 1 : slid == 0) {
-            // On the lifting arms.
+            // The carriages creep under the glass and their pins lift or lower it.
             speed = 0;
             if (!open && raised == 0) return Touch::None;
-            const bool resting = raised == 0;
+            const float before = raised;
             raised = glm::clamp(raised + (open ? h : -h) / lift, 0.f, 1.f);
-            // The arms take up their slack without a sound of the motor, then it turns under load.
-            motor = open && raised < .7f ? 0.f : .3f;
-            return resting ? Touch::Free : !open && raised == 0 ? Touch::Seal : Touch::None;
+            // They take up the slack of the cables without a sound of the motor, then it turns under load.
+            motor = open && raised < .42f ? 0.f : raised > 0 ? .3f : 0.f;
+            // At the end of their slots the pins take the glass along at the pace they have.
+            if (raised == 1) speed = cam / lift;
+            if (before == 0) return Touch::Free;
+            return !open && before > grip && raised <= grip ? Touch::Seal : Touch::None;
         }
         // On the rails.
         const float left = run * (open ? 1 - slid : slid);

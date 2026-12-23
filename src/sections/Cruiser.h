@@ -4,6 +4,7 @@
 // comes from the same Saltwind assembly as the bridge and transom locker.
 #include "BoatModule.h"
 #include "HelmStation.h"
+#include "RoofPanel.h"
 
 #include <quench/render/MeshBuilder.h>
 
@@ -29,7 +30,7 @@ struct Cruiser {
     // Blended panes sort by instance: the two halves of the windscreen, the roof's sliding pane, then each side.
     static constexpr std::size_t roofPane = 2;
     std::array<BoatModule, 5> panes;
-    BoatModule panel; // the frame that slides with the roof's pane
+    BoatModule panel, cars; // the arms that move with the roof's pane, and the carriages that lift it
     std::array<BoatModule, 2> lenses;
     Material paint, teak;
 
@@ -132,6 +133,10 @@ struct Cruiser {
                                 {{"Cruiser / Fittings", fittings}, {"Cruiser / Stainless", steel}});
             !r)
             return r;
+        if (auto r = cars.load(scene, "sport-cruiser-roof-cars", origin,
+                               {{"Cruiser / Fittings", fittings}, {"Cruiser / Stainless", steel}});
+            !r)
+            return r;
         if (auto r = rig.load(scene, "sport-cruiser-rig", origin,
                               {{"Cruiser / Fittings", fittings}, {"Cruiser / Stainless", steel}});
             !r)
@@ -160,6 +165,7 @@ struct Cruiser {
         glazing.hide(scene);
         for (auto& pane : panes) pane.hide(scene);
         panel.hide(scene);
+        cars.hide(scene);
         rig.hide(scene);
         guard.hide(scene);
         pads.hide(scene);
@@ -169,8 +175,8 @@ struct Cruiser {
         for (const auto& glare : glares) scene.setVisible(glare.disc, false);
     }
 
-    // `roof` is the pose of the sliding panel in the boat's frame.
-    void pose(Scene& scene, const glm::mat4& model, const glm::mat4& roof, V eye, float angle, bool inside, bool lit) {
+    void pose(Scene& scene, const glm::mat4& model, const RoofPanel::Pose& roof, V eye, float angle, bool inside,
+              bool lit) {
         // Load the fine running surface only close to the skin. Use distance
         // to the keel segment so neither end switches levels prematurely.
         const V axis(model[2]);
@@ -190,8 +196,9 @@ struct Cruiser {
             std::abs(seat.x) < 1.35f && seat.y > 1.f && seat.y < 2.4f && seat.z < 3.7f && seat.z > 3 * seat.y - 7.3f;
         // The print lies a millimetre and a half behind each pane, and each lens in its pod: one level for all of them.
         glazing.pose(scene, model, roofRange * 2.35f);
-        const auto slid = model * roof;
+        const auto slid = model * roof.glass;
         panel.poseCut(scene, slid, glazing.lod);
+        cars.poseCut(scene, model * roof.cars, glazing.lod);
         for (auto& pane : panes) {
             pane.poseCut(scene, &pane == &panes[roofPane] ? slid : model, glazing.lod);
             for (auto part : pane.cuts[pane.lod])

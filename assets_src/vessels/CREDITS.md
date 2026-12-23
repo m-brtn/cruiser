@@ -187,15 +187,16 @@ assets](../materials/CREDITS.md). The four member levels use the same names
 and materials as the Saltwind packs.
 
 The Sport Cruiser's members use Saltwind revision
-`03078b5492494d260e754b6fbde0acfc5c2456e0`. Its
-[moulded dash](https://github.com/m-brtn/saltmarsh/blob/03078b5492494d260e754b6fbde0acfc5c2456e0/Detail/Boats/express_cowl.py)
+`5e17adc2ac3cea19826278686b618e22dc1c6a12`. Its
+[moulded dash](https://github.com/m-brtn/saltmarsh/blob/5e17adc2ac3cea19826278686b618e22dc1c6a12/Detail/Boats/express_cowl.py)
 has a white case, a satin hood and a stitched roll that end at distinct depths
-on both sides of the helm, inside the side glass. [express_glazing.py](https://github.com/m-brtn/saltmarsh/blob/03078b5492494d260e754b6fbde0acfc5c2456e0/Detail/Boats/express_glazing.py)
+on both sides of the helm, inside the side glass. [express_glazing.py](https://github.com/m-brtn/saltmarsh/blob/5e17adc2ac3cea19826278686b618e22dc1c6a12/Detail/Boats/express_glazing.py)
 builds the five panes, their mouldings and the printed border,
-`express_rails.py` the rails, the seal and the carriages of the sliding roof,
+`express_rails.py` the rails, the gutter, the seal, the arms and the carriages of the sliding roof,
 `express_wipers.py` the pantograph wipers and `express_lamps.py` the running
 lights. Each pane is a member of its own, because blended glass sorts by
-instance. The roof's glass and its frame move together over the rails.
+instance. The roof's glass and its arms move as one. The carriages are a member of
+their own: their pins lift the glass out of its opening before it slides.
 
 Pilot's upper and lower controls, passage, mortise lock and shaft bearing
 come from the same workshop. Motor Yacht uses its fitted boarding stairs

@@ -47,7 +47,8 @@ Trip travel(RoofPanel& roof, bool open, float rate, float limit = 12) {
 void motion() {
     for (const float rate : {30.f, 60.f, 120.f, 144.f}) {
         RoofPanel roof;
-        check(roof.pose() == glm::mat4(1), "a shut panel stays as modelled");
+        const auto rests = [&] { return roof.pose().glass == glm::mat4(1) && roof.pose().cars == glm::mat4(1); };
+        check(rests(), "a shut panel stays as modelled");
         const auto out = travel(roof, true, rate);
         check(roof.slid == 1 && roof.raised == 1 && roof.speed == 0, "it opens to the stop", roof.slid);
         check(out.seconds > 5.5f && out.seconds < 7, "seconds to open", out.seconds);
@@ -60,7 +61,7 @@ void motion() {
         check(roof.slid == 0 && roof.raised == 0, "it shuts", roof.slid);
         check(std::abs(back.seconds - out.seconds) < .3f, "seconds to shut", back.seconds);
         check(back.seals == 1 && back.stops == 0 && back.frees == 0, "one clap on the seal", back.seals);
-        check(roof.pose() == glm::mat4(1), "it returns to the pose it left");
+        check(rests(), "it returns to the pose it left");
     }
     // A change of mind on the way: the panel slows down, turns and comes back without a leap.
     RoofPanel roof;
@@ -77,17 +78,33 @@ void motion() {
     }
     check(seals == 1 && roof.slid == 0 && roof.raised == 0, "it shuts after all", seals);
 
-    // Saltwind's travel() at five settings: where it takes a point on the middle of the shut panel.
-    constexpr std::array<V, 5> marks{{{0, 2.6f, 0},
-                                      {0, 2.63958f, .43844f},
-                                      {0, 2.66992f, .87903f},
-                                      {0, 2.69137f, 1.32138f},
-                                      {0, 2.70417f, 1.76512f}}};
-    for (std::size_t i = 0; i < marks.size(); ++i) {
+    // Saltwind's panel_pose() and cars_pose(): where they take a point at the middle of the glass, one near its front
+    // edge and one on the carriages.
+    struct Mark {
+        float slid, way; // m under the glass
+        V middle, front, car;
+    };
+    constexpr std::array<Mark, 8> marks{
+        {{0, 0, {0, 2.6f, 0}, {0, 2.6f, -.8f}, {0, 2.6f, 0}},
+         {0, .02f, {0, 2.60362f, -.00049f}, {0, 2.59997f, -.80048f}, {0, 2.60159f, .01994f}},
+         {0, .04f, {0, 2.61212f, -.00108f}, {0, 2.60395f, -.80104f}, {0, 2.60317f, .03987f}},
+         {0, .076f, {0, 2.622f, 0}, {0, 2.622f, -.8f}, {0, 2.60603f, .07576f}},
+         {.25f, .076f, {0, 2.66004f, .41652f}, {0, 2.67586f, -.38333f}, {0, 2.64257f, .49195f}},
+         {.5f, .076f, {0, 2.68969f, .83507f}, {0, 2.72072f, .03567f}, {0, 2.67079f, .91015f}},
+         {.75f, .076f, {0, 2.71125f, 1.25529f}, {0, 2.75698f, .4566f}, {0, 2.69098f, 1.33001f}},
+         {1, .076f, {0, 2.72497f, 1.67687f}, {0, 2.78496f, .87912f}, {0, 2.70336f, 1.75122f}}}};
+    for (const auto& mark : marks) {
         RoofPanel at;
-        at.slid = .25f * float(i);
-        const V p(at.pose() * glm::vec4(marks[0], 1));
-        check(glm::distance(p, marks[i]) < 2e-4f, "Saltwind's rails", glm::distance(p, marks[i]));
+        at.slid = mark.slid;
+        at.raised = mark.way / RoofPanel::cam;
+        const auto pose = at.pose();
+        const auto off = [](const glm::mat4& m, V p, V to) { return glm::distance(V(m * glm::vec4(p, 1)), to); };
+        check(off(pose.glass, marks[0].middle, mark.middle) < 2e-4f, "Saltwind's glass, middle",
+              off(pose.glass, marks[0].middle, mark.middle));
+        check(off(pose.glass, marks[0].front, mark.front) < 2e-4f, "Saltwind's glass, front",
+              off(pose.glass, marks[0].front, mark.front));
+        check(off(pose.cars, marks[0].car, mark.car) < 2e-4f, "Saltwind's carriages",
+              off(pose.cars, marks[0].car, mark.car));
     }
 }
 

@@ -523,9 +523,11 @@ or R. Entering the helm powers the displays. At dusk they dim and cast
 light on the adjacent surfaces. Leaving the seat turns them off.
 
 The roof over the Sport Cruiser's helm opens. Press **G** from the chase view or at the
-wheel, or tap **ROOF** on a touch screen. The panel of tinted glass lifts off its seal and
-slides aft on two rails in about six seconds. Press again to send it back, also on its way. Shut,
-it lets 15% of the light into the cabin. Check it with `water_roof` and `roof_panel`.
+wheel, or tap **ROOF** on a touch screen. Shut, the panel of tinted glass lies in its opening,
+level with the roof. Four carriages first raise it 22 mm, the aft edge ahead of the front one,
+then it slides aft on two rails. All of it takes about six seconds. Press again to send it
+back, also on its way. Shut, it lets 15% of the light into the cabin. Check it with
+`water_roof` and `roof_panel`.
 
 - Sport Cruiser has a starboard wheel, a chartplotter, a combined twin
   tachometer with speed, depth and heading, and a small navigation repeater.

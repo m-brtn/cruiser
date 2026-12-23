@@ -15,8 +15,8 @@ expect roof_hatch == 0
 expect roof_raised == 0
 tap G
 wait .25
-expect roof_raised > .4
-expect roof_raised < .8
+expect roof_raised > .2
+expect roof_raised < .6
 expect roof_hatch == 0
 wait 1.25
 expect roof_raised == 1
