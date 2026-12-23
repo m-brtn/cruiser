@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 5a10073e24877b3b0ec83c80cb87c072f45f1cc1)
+    GIT_TAG 22a905840ff80a5c7fe8b098eea84a9379fefaa6)
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen

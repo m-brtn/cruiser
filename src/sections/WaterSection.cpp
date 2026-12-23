@@ -4717,9 +4717,10 @@ public:
         settings.cloudSteps = stormSky() && !high ? (low ? 32 : 52) : 64;
         // The custom bank has visible gaps even when the precipitation map is fully closed.
         settings.cloudShadows = !(settings.stormSky && settings.clouds == Clouds::Volumetric);
-        settings.skyCubeSize = stormSky() && !low ? 128 : 64;
+        // Glass and lacquer show the clouds in it: under half a degree to a texel.
+        settings.skyCubeSize = low ? 64 : 256;
         // Clouds redraw all six faces on camera cuts and changes of sky mode.
-        settings.skyCubeFacesPerFrame = stormSky() || marineSky() ? 1 : 6;
+        settings.skyCubeFacesPerFrame = 1;
         if (m_spit) {
             auto air = m_spitWeather;
             air.gather &= m_menu && m_menu->canTraceWater();
