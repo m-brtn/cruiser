@@ -18,6 +18,16 @@
 
   [Модели судов и моторов](assets_src/vessels/CREDITS.md) · [Крепления и поворот моторов Angler](src/sections/FleetBoat.h#L188-L205) · [Проверка работы винта](scenarios/water_outboard.txt)
 
+### Boat materials and bump mapping
+
+Before marking any of the four refinements or two new boats below complete, check its
+[materials and bump mapping](README.md#marine-materials-and-build-size). Use the
+[Saltwind finishes and normal maps](assets_src/materials/CREDITS.md#shared-marine-finishes)
+to match the roughness, grain direction and scale of each surface to real-world references.
+Inspect the hull, deck, upholstery, controls, sails and rubber where fitted. Check for
+stretched textures, visible seams and excessive relief under low-angle light, both
+[up close](scenarios/water_materials.txt) and through all four detail levels.
+
 ### Boat model refinements
 
 Refine these four boats in Saltwind before the fleet-wide water drop work.
