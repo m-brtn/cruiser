@@ -25,6 +25,8 @@ def shared_graphics(key, folder, archive):
         surfaces = {"Saltwind / Offshore": "marine_outboard.png"}
     if key == "bowrider-drive":
         surfaces = {"Rivaro / Enamel": "marine_rivaro.png"}
+    if key in ("sloop-22-drive", "tiki-drive"):
+        surfaces = {"Rivaro / Sail": "marine_rivaro_sail.png"}
     if key == "angler":
         surfaces["Angler / Cove"] = "marine_angler.png"
         surfaces["Saltwind / Offshore"] = "marine_outboard.png"
@@ -55,19 +57,20 @@ def shared_graphics(key, folder, archive):
 
 DEST.mkdir(exist_ok=True)
 outputs = []
-for key in ("sloop-22", "tiki-26", "jet-190", "spark", "thunder", "angler", "angler-drive", "sport-cruiser", "motor-yacht",
-            "bowrider", "bowrider-drive", "pilot-boat"):
+drives = {"sloop-22": "sloop-22-drive", "tiki-26": "tiki-drive", "bowrider": "bowrider-drive"}
+for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "spark", "thunder", "angler",
+            "angler-drive", "sport-cruiser", "motor-yacht", "bowrider", "bowrider-drive", "pilot-boat"):
     record = serve.items[key]
     members = record["members"]
     print(key, record["origin"], record["triangles"], members)
     assert len(record["triangles"]) == 4 and len(members) == len(set(members))
     base = serve.archives[key]
     try:
-        if key in ("sport-cruiser", "motor-yacht", "angler", "angler-drive", "bowrider-drive", "pilot-boat"):
+        if key in drives.values() or key in ("sport-cruiser", "motor-yacht", "angler", "angler-drive", "pilot-boat"):
             serve.archives[key] = shared_graphics(key, *base)
         for member in members:
-            # The three Rivaro members use the standalone pack's pivot frame.
-            if key == "bowrider" and member in serve.items["bowrider-drive"]["members"]:
+            # Use each Rivaro's own pack origin for the mount, motor and propeller.
+            if key in drives and member in serve.items[drives[key]]["members"]:
                 continue
             # The game uses selected hull assemblies and two instances of
             # angler-drive in place of the joined outboards. All three

@@ -156,6 +156,40 @@ bool bowriderDrive(const std::filesystem::path& dir, int level) {
     return true;
 }
 
+bool auxiliaryDrive(const std::filesystem::path& dir, int level, bool cat) {
+    const auto& motor = cat ? FleetBoat::tikiMotor : FleetBoat::sloopMotor;
+    const std::string prefix = cat ? "tiki-" : "sloop-22-";
+    const float blade = cat ? .115f : .112f;
+    const auto body = glm::translate(M(1), V(0, FleetBoat::hullCentre, 0));
+    const V hub = DriveWash::sample(body, {.outlet = motor.outlet()}, 0.f, 1.f).hub;
+    for (const std::string part : {"mount", "drive", "prop"}) {
+        const auto model = read(dir / (prefix + part + "-lod" + std::to_string(level) + ".qmodel"));
+        if (!model || model->meshes.empty()) return false;
+        // Check a moving blade against the actual wake source after restoring the pack origin.
+        const auto pose = part == "prop" ? motor.rotor(M(1), 1.17f) : glm::translate(M(1), motor.origin);
+        V lo(1e3f), hi(-1e3f);
+        float radius = 0.f;
+        for (const auto& mesh : model->meshes) {
+            if (mesh.lods.empty() || mesh.lods.front().indexCount == 0) return false;
+            const auto& coating = model->materials.at(mesh.material);
+            if (coating.name != "Rivaro / Sail" ||
+                coating.baseColorTexture != "materials/marine/marine_rivaro_sail.ktx2")
+                return false;
+            for (const auto& vertex : mesh.vertices) {
+                const V p = V(pose * glm::vec4(vertex.position, 1.f)) - hub;
+                lo = glm::min(lo, p);
+                hi = glm::max(hi, p);
+                if (part == "prop") radius = std::max(radius, glm::length(glm::vec2(p)));
+            }
+        }
+        if (lo.x >= 0.f || hi.x <= 0.f) return false;
+        if (part == "prop" && (std::abs(radius - blade) > .002f || lo.z >= 0.f || hi.z <= 0.f)) return false;
+        if (part == "drive" && (lo.y >= -blade || hi.y <= .8f)) return false;
+        if (part == "mount" && (lo.y <= 0.f || hi.z >= 0.f)) return false;
+    }
+    return true;
+}
+
 bool placement(const std::filesystem::path& dir, int level, float x) {
     const auto suffix = "-lod" + std::to_string(level) + ".qmodel";
     const auto model = read(dir / ("angler-prop" + suffix));
@@ -547,6 +581,12 @@ int main(int argc, char** argv) {
         if (!bowriderDrive(argv[1], i)) {
             std::cerr << "Bowrider drive placement or finish LOD " << i << " failed\n";
             return 1;
+        }
+        for (bool cat : {false, true}) {
+            if (!auxiliaryDrive(argv[1], i, cat)) {
+                std::cerr << (cat ? "Tiki" : "Sloop") << " auxiliary placement or finish LOD " << i << " failed\n";
+                return 1;
+            }
         }
         for (const float x : FleetBoat::outboards)
             if (!placement(argv[1], i, x)) return 1;

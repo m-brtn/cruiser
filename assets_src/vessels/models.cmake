@@ -20,6 +20,14 @@ set(cruiser_vessels
     vessels/sloop-22-rudder-lod1.glb
     vessels/sloop-22-rudder-lod2.glb
     vessels/sloop-22-rudder-lod3.glb
+    vessels/sloop-22-mount-lod0.glb
+    vessels/sloop-22-mount-lod1.glb
+    vessels/sloop-22-mount-lod2.glb
+    vessels/sloop-22-mount-lod3.glb
+    vessels/sloop-22-drive-lod0.glb
+    vessels/sloop-22-drive-lod1.glb
+    vessels/sloop-22-drive-lod2.glb
+    vessels/sloop-22-drive-lod3.glb
     vessels/sloop-22-prop-lod0.glb
     vessels/sloop-22-prop-lod1.glb
     vessels/sloop-22-prop-lod2.glb
@@ -44,10 +52,6 @@ set(cruiser_vessels
     vessels/tiki-link-lod1.glb
     vessels/tiki-link-lod2.glb
     vessels/tiki-link-lod3.glb
-    vessels/tiki-prop-lod0.glb
-    vessels/tiki-prop-lod1.glb
-    vessels/tiki-prop-lod2.glb
-    vessels/tiki-prop-lod3.glb
     vessels/tiki-main-lod0.glb
     vessels/tiki-main-lod1.glb
     vessels/tiki-main-lod2.glb
@@ -56,6 +60,18 @@ set(cruiser_vessels
     vessels/tiki-jib-lod1.glb
     vessels/tiki-jib-lod2.glb
     vessels/tiki-jib-lod3.glb
+    vessels/tiki-mount-lod0.glb
+    vessels/tiki-mount-lod1.glb
+    vessels/tiki-mount-lod2.glb
+    vessels/tiki-mount-lod3.glb
+    vessels/tiki-drive-lod0.glb
+    vessels/tiki-drive-lod1.glb
+    vessels/tiki-drive-lod2.glb
+    vessels/tiki-drive-lod3.glb
+    vessels/tiki-prop-lod0.glb
+    vessels/tiki-prop-lod1.glb
+    vessels/tiki-prop-lod2.glb
+    vessels/tiki-prop-lod3.glb
     vessels/jet-190-hull-lod0.glb
     vessels/jet-190-hull-lod1.glb
     vessels/jet-190-hull-lod2.glb

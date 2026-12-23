@@ -44,7 +44,7 @@ separate. See [the bindings](marine/bindings.txt).
 
 [Mistral paint](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/mistral.py)
 shares the Sloop 22 artwork's terms. The 4096 × 2048 sRGB print combines
-the Saltwind name, number, auxiliary engine colours, compass and apparent
+the Saltwind name, number, compass and apparent
 wind dial. The lower right contains masks for the wind vane, lubber mark
 and LCD figures. Saltwind uses local Georgia Italic, Arial Bold and Arial
 Narrow Bold to typeset the chart. No fonts are included.
@@ -93,8 +93,10 @@ Only the raster print ships with the game. The Saltwind marine pack
 terms apply to the original names and livery.
 
 `marine_rivaro.png` carries the [Rivaro 200](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/bowrider-drive)
-livery for Bowrider's single outboard. Saltwind's marine pack terms apply
-to the artwork. The print uses [Racing Sans One](https://github.com/google/fonts/tree/main/ofl/racingsansone),
+livery for Bowrider's single outboard. `marine_rivaro_sail.png` is the
+4096 × 1024 sRGB sheet shared by Mistral's Rivaro 8 XL and Moana's Rivaro 6 XL.
+Saltwind's marine pack terms apply to both prints. The lettering uses
+[Racing Sans One](https://github.com/google/fonts/tree/main/ofl/racingsansone),
 copyright 2012 Pablo Impallari and Rodrigo Fuenzalida,
 under the [SIL Open Font License 1.1](https://github.com/google/fonts/blob/main/ofl/racingsansone/OFL.txt).
 Only the raster print ships with the game.

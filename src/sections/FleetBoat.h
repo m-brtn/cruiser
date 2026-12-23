@@ -34,6 +34,8 @@ struct FleetBoat {
         SecondRudder,
         TillerLink,
         Lashings,
+        AuxiliaryMount,
+        AuxiliaryDrive,
         Propeller,
         Nozzle,
         Bucket,
@@ -150,7 +152,18 @@ struct FleetBoat {
     static constexpr V anglerOutlet(float x) { return anglerHub(x) - V(0, .1f, 0); }
     static constexpr V anglerFoil(float x) { return anglerOutlet(x) + V(0, .049f, -.309f); }
     static constexpr float anglerDiameter = .36f;
-    static constexpr V tikiShaft{0, -.125f, 2.871f};
+    // Rivaro exports are centred independently of their host boats.
+    // Keep the discharge and the rotating propeller on the same axis.
+    struct Auxiliary {
+        V origin, shaft;
+        V outlet() const { return shaft - V(0, hullCentre, 0); }
+        M rotor(const M& hull, float angle) const {
+            const auto turn = glm::rotate(glm::translate(hull, shaft), angle, V(0, 0, 1));
+            return glm::translate(turn, origin - shaft);
+        }
+    };
+    static constexpr Auxiliary sloopMotor{{-.527f, -.416f, 3.61f}, {-.527f, -.277f, 3.789f}};
+    static constexpr Auxiliary tikiMotor{{0, -.354f, 2.62f}, {0, -.215f, 2.871f}};
     static constexpr V tikiOrigin{0, .40f, 0};
     static constexpr V tikiAxis{0, 1, .4465f}, tikiLink{0, 1.05f, 2.627f};
     static constexpr V tikiPivot(float x) { return V(x, 0, 3.452f); }
@@ -299,6 +312,8 @@ struct FleetBoat {
             member(Jib, "sloop-22-jib");
             member(Boom, "sloop-22-boom");
             member(Rudder, "sloop-22-rudder");
+            member(AuxiliaryMount, "sloop-22-mount");
+            member(AuxiliaryDrive, "sloop-22-drive");
             member(Propeller, "sloop-22-prop");
             half = {1.13f, .61f, 3.2f};
             origin = cockpit::sloopOrigin;
@@ -308,10 +323,12 @@ struct FleetBoat {
             b.sails = {{{0, 3.45f, .48f}, 10.38f, SailRig::cut(false, false).maxSheet(), .29f, .914f},
                        {{0, 3.1f, -1.37f}, 8.66f, SailRig::cut(false, true).maxSheet(), .24f, .96f}};
             b.drives.push_back(
-                {.outlet = {-.527f, -.377f, 3.789f}, .thrust = 840, .freeSpeed = 4.5f, .helm = .32f, .diameter = .22f});
+                {.outlet = sloopMotor.outlet(), .thrust = 840, .freeSpeed = 4.5f, .helm = .32f, .diameter = .22f});
         } else {
             member(Body, "tiki-26");
             member(Main, "tiki-main");
+            member(AuxiliaryMount, "tiki-mount");
+            member(AuxiliaryDrive, "tiki-drive");
             member(Propeller, "tiki-prop");
             member(Jib, "tiki-jib");
             member(Rudder, "tiki-rudder-port");
@@ -329,7 +346,7 @@ struct FleetBoat {
             b.sails = {{{0, 4.24f, .81f}, 17.09f, SailRig::cut(true, false).maxSheet(), .29f, 1.185f},
                        {{0, 3.45f, -1.54f}, 9.37f, SailRig::cut(true, true).maxSheet(), .24f, .91f}};
             b.drives.push_back(
-                {.outlet = {0, -.225f, 2.87f}, .thrust = 850, .freeSpeed = 5.f, .helm = .35f, .diameter = .22f});
+                {.outlet = tikiMotor.outlet(), .thrust = 850, .freeSpeed = 5.f, .helm = .35f, .diameter = .22f});
         }
     }
 
@@ -643,10 +660,13 @@ struct FleetBoat {
         if (harbourHull()) return;
         if (selectLevel(assets, models, distance, lod)) cut = true;
         if (lod < 0) return;
-        auto draw = [&](Part part, M transform, bool visible = true) {
+        auto placeMember = [&](Part part, M transform, bool visible = true) {
             auto id = models[lod][part];
-            assets.setTransform(id, glm::translate(transform, -origin), cut);
+            assets.setTransform(id, transform, cut);
             assets.setVisible(id, visible);
+        };
+        auto draw = [&](Part part, M transform, bool visible = true) {
+            placeMember(part, glm::translate(transform, -origin), visible);
         };
         const V up{0, 1, 0};
         auto rotate = [](M base, V pivot, V axis, float angle) {
@@ -724,9 +744,18 @@ struct FleetBoat {
         };
         const M boom = canvas(Main, 0);
         canvas(Jib, 1);
-        spin = std::remainder(spin + drive.rpm * 185.f * dt, glm::two_pi<float>());
+        // The auxiliaries stay locked down. The transom rudders steer both boats.
+        const auto& motor = cat ? tikiMotor : sloopMotor;
+        const M mount = glm::translate(hull, motor.origin);
+        placeMember(AuxiliaryMount, mount);
+        placeMember(AuxiliaryDrive, mount);
+        // Stay below half a blade interval per frame, as on Pilot and Angler.
+        // Mistral has four blades and Moana three.
+        const float limit = cat ? .94f : .72f;
+        const float step = limit * std::tanh(drive.rpm * 185.f * dt / limit);
+        spin = std::remainder(spin + step, glm::two_pi<float>());
+        placeMember(Propeller, motor.rotor(hull, spin));
         if (cat) {
-            draw(Propeller, rotate(hull, tikiShaft, {0, 0, 1}, spin));
             const M turn = tikiTurn(helm * .5f);
             for (float x : {-1.7f, 1.7f}) draw(x < 0 ? Rudder : SecondRudder, hull * tikiStock(turn, tikiPivot(x)));
             // Keep each crossing seated in its two bored lands. Only its
@@ -739,7 +768,6 @@ struct FleetBoat {
         } else {
             draw(Boom, boom);
             draw(Rudder, rotate(hull, {0, .2f, 3.35f}, up, helm * .55f));
-            draw(Propeller, rotate(hull, {-.527f, -.277f, 3.789f}, {0, 0, 1}, spin));
         }
     }
 };

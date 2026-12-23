@@ -71,6 +71,10 @@ vessels/motor-yacht-station-lod2.qmodel "Helm / Graphics" materials/marine/marin
 vessels/motor-yacht-station-lod3.qmodel "Helm / Graphics" materials/marine/marine_bridge.ktx2 -
 vessels/motor-yacht-wheel-lod0.qmodel "Helm / Graphics" materials/marine/marine_bridge.ktx2 -
 vessels/motor-yacht-wheel-lod1.qmodel "Helm / Graphics" materials/marine/marine_bridge.ktx2 -
+vessels/sloop-22-drive-lod0.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/sloop-22-drive-lod1.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/sloop-22-drive-lod2.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/sloop-22-drive-lod3.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
 vessels/sloop-22-jib-lod0.qmodel "Sloop / Jib polyester" materials/marine/sloop_jib.ktx2 materials/marine/sloop_jib_n.ktx2
 vessels/sloop-22-jib-lod1.qmodel "Sloop / Jib polyester" materials/marine/sloop_jib.ktx2 materials/marine/sloop_jib_n.ktx2
 vessels/sloop-22-jib-lod2.qmodel "Sloop / Jib polyester" materials/marine/sloop_jib.ktx2 materials/marine/sloop_jib_n.ktx2
@@ -94,6 +98,14 @@ vessels/sloop-22-main-lod0.qmodel "Sloop / Crosscut polyester" materials/marine/
 vessels/sloop-22-main-lod1.qmodel "Sloop / Crosscut polyester" materials/marine/sloop_main.ktx2 materials/marine/sloop_main_n.ktx2
 vessels/sloop-22-main-lod2.qmodel "Sloop / Crosscut polyester" materials/marine/sloop_main.ktx2 materials/marine/sloop_main_n.ktx2
 vessels/sloop-22-main-lod3.qmodel "Sloop / Crosscut polyester" materials/marine/sloop_main.ktx2 materials/marine/sloop_main_n.ktx2
+vessels/sloop-22-mount-lod0.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/sloop-22-mount-lod1.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/sloop-22-mount-lod2.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/sloop-22-mount-lod3.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/sloop-22-prop-lod0.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/sloop-22-prop-lod1.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/sloop-22-prop-lod2.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/sloop-22-prop-lod3.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
 vessels/sloop-22-rudder-lod0.qmodel "Cruiser / Gelcoat" materials/marine/marine_joinery_a.ktx2 materials/marine/marine_joinery_n.ktx2
 vessels/sloop-22-rudder-lod0.qmodel "Sloop / Varnished teak" materials/marine/marine_joinery_a.ktx2 materials/marine/marine_joinery_n.ktx2
 vessels/sloop-22-rudder-lod1.qmodel "Cruiser / Gelcoat" materials/marine/marine_joinery_a.ktx2 materials/marine/marine_joinery_n.ktx2
@@ -136,6 +148,10 @@ vessels/tiki-26-lod0.qmodel "Tiki / Cedar" materials/marine/cedar_a.ktx2 -
 vessels/tiki-26-lod1.qmodel "Tiki / Cedar" materials/marine/cedar_a.ktx2 -
 vessels/tiki-26-lod2.qmodel "Tiki / Cedar" materials/marine/cedar_a.ktx2 -
 vessels/tiki-26-lod3.qmodel "Tiki / Cedar" materials/marine/cedar_a.ktx2 -
+vessels/tiki-drive-lod0.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/tiki-drive-lod1.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/tiki-drive-lod2.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/tiki-drive-lod3.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
 vessels/tiki-jib-lod0.qmodel "Tiki / Jib" materials/marine/tiki_jib.ktx2 materials/marine/tiki_jib_n.ktx2
 vessels/tiki-jib-lod1.qmodel "Tiki / Jib" materials/marine/tiki_jib.ktx2 materials/marine/tiki_jib_n.ktx2
 vessels/tiki-jib-lod2.qmodel "Tiki / Jib" materials/marine/tiki_jib.ktx2 materials/marine/tiki_jib_n.ktx2
@@ -148,6 +164,14 @@ vessels/tiki-main-lod0.qmodel "Tiki / Mainsail" materials/marine/tiki_main.ktx2 
 vessels/tiki-main-lod1.qmodel "Tiki / Mainsail" materials/marine/tiki_main.ktx2 materials/marine/tiki_main_n.ktx2
 vessels/tiki-main-lod2.qmodel "Tiki / Mainsail" materials/marine/tiki_main.ktx2 materials/marine/tiki_main_n.ktx2
 vessels/tiki-main-lod3.qmodel "Tiki / Mainsail" materials/marine/tiki_main.ktx2 materials/marine/tiki_main_n.ktx2
+vessels/tiki-mount-lod0.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/tiki-mount-lod1.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/tiki-mount-lod2.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/tiki-mount-lod3.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/tiki-prop-lod0.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/tiki-prop-lod1.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/tiki-prop-lod2.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
+vessels/tiki-prop-lod3.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
 vessels/tiki-rudder-port-lod0.qmodel "Tiki / Cedar" materials/marine/cedar_a.ktx2 -
 vessels/tiki-rudder-port-lod1.qmodel "Tiki / Cedar" materials/marine/cedar_a.ktx2 -
 vessels/tiki-rudder-port-lod2.qmodel "Tiki / Cedar" materials/marine/cedar_a.ktx2 -

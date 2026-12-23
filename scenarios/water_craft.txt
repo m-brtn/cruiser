@@ -8,6 +8,8 @@ set swell 0
 set wind 7
 set wind_from 270
 until craft_lod == 0 6
+expect auxiliary_lod == 0
+expect auxiliary_spin == 0
 camera -52 10 16
 wait 1.5
 expect sail_force > 60
@@ -19,6 +21,7 @@ camera 140 10 16
 wait 0.12
 capture sloop-bow.png
 down W
+until auxiliary_spin > .1 1
 wait 1
 until drive_force > 10 1.5
 expect sail_force > 30
@@ -27,6 +30,8 @@ wait 0.25
 expect canvas == 0
 expect sail_force == 0
 until drive_force > 10 1.5
+camera -13 8 6
+wait .15
 capture sloop-motor.png
 up W
 section strategy
@@ -50,11 +55,14 @@ up E
 expect sheet_limit > 85
 camera -50 12 36
 until craft_lod == 1 4
+expect auxiliary_lod == 1
 capture sloop-middle.png
 camera 55 12 95
 until craft_lod == 2 4
+expect auxiliary_lod == 2
 camera 55 12 195
 until craft_lod == 3 4
+expect auxiliary_lod == 3
 capture sloop-far.png
 set cruise tiki
 set clouds off
@@ -62,6 +70,8 @@ set swell 0
 set wind 7
 set wind_from 90
 until craft_lod == 0 5
+expect auxiliary_lod == 0
+expect auxiliary_spin == 0
 camera 54 15 16
 wait 1.5
 expect sail_force > 60
@@ -72,6 +82,7 @@ camera -141 9 16
 wait 0.12
 capture tiki-bow.png
 down W
+until auxiliary_spin > .1 1
 wait 1.1
 until drive_force > 10 1.5
 expect sail_force > 30
@@ -79,6 +90,9 @@ tap G
 wait 0.2
 expect sail_force == 0
 until drive_force > 10 1.5
+camera 5 10 5.5
+wait .15
+capture tiki-motor.png
 up W
 # Inspect the two ends of the moving tiller crossbar at opposite locks.
 camera 7 51 9
@@ -94,11 +108,14 @@ tap G
 wait 1.2
 camera 85 12 38
 until craft_lod == 1 4
+expect auxiliary_lod == 1
 capture tiki-middle.png
 camera 85 12 90
 until craft_lod == 2 4
+expect auxiliary_lod == 2
 camera 85 12 194
 until craft_lod == 3 4
+expect auxiliary_lod == 3
 capture tiki-far.png
 set cruise jet
 set clouds off

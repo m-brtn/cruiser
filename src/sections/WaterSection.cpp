@@ -5278,6 +5278,19 @@ public:
             return 1;
         }
         if (name == "craft_lod") return m_craft.lod;
+        if (name == "auxiliary_lod") {
+            if (!m_craft.rigged() || m_craft.lod < 0) return -1;
+            for (auto part : {FleetBoat::AuxiliaryMount, FleetBoat::AuxiliaryDrive, FleetBoat::Propeller}) {
+                const auto id = m_craft.models[m_craft.lod][part];
+                if (!id) return -1;
+                const auto& model = m_scans->model(id);
+                if (!model.ready() || model->parts().empty() || model->textures().empty()) return -1;
+                for (const auto& map : model->textures())
+                    if (!map.ready()) return -1;
+            }
+            return m_craft.lod;
+        }
+        if (name == "auxiliary_spin") return m_craft.rigged() ? m_craft.spin : 0.f;
         if (name == "rider_view") return m_riderView;
         if (name == "rider_glance") return m_riderView ? glm::degrees(m_deckLook.angle.x) : 0.f;
         if (name == "turbo") return m_craft.boost;

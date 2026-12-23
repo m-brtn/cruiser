@@ -732,6 +732,10 @@ Try a turn across the wind. Watch the main and jib flatten and fill on the
 new tack. Heading into the wind takes the drive out of the sails and lets
 their free edges flutter. The helm shows **[G] LOWER** or **[G] RAISE**.
 
+Mistral carries a Rivaro 8 XL to port of its rudder. Moana carries a Rivaro 6 XL
+between the hulls. Both motors stay lowered. Orbit below the surface to see
+Mistral's four blades or Moana's three blades spin as the rudders turn.
+
 On Mistral, look either side of the cabin entrance at the helm. The compass
 card turns under the fixed orange index. The other dial shows where the
 apparent wind comes from relative to the bow, with its speed in knots.

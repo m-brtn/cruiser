@@ -42,8 +42,8 @@ def publish():
     bindings = []
     unit = doc['outboard']
     doc['boats'][unit['drive']] = {unit['material']: unit['texture']}
-    for key in ('spark', 'jet-190', 'sloop-22', 'tiki-26', 'thunder', unit['drive'], 'angler', 'bowrider-drive',
-                'sport-cruiser', 'motor-yacht'):
+    for key in ('spark', 'jet-190', 'sloop-22', 'sloop-22-drive', 'tiki-26', 'tiki-drive', 'thunder',
+                unit['drive'], 'angler', 'bowrider-drive', 'sport-cruiser', 'motor-yacht'):
         catalog = json.loads((LIBRARY / 'packs' / key / 'catalog.json').read_text())
         record = next(entry for entry in catalog if entry['id'] == key)
         # Legacy shell materials are applied at runtime. The raked door

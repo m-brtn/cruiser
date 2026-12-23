@@ -26,6 +26,13 @@ After 14 seconds of acceleration in calm water, `water_planing` measured
 efficiency, this corresponds to 152 kW at the shaft, about 206 metric
 horsepower. The 200 hp class keeps the original thrust and handling.
 
+Mistral carries Saltwind's [Rivaro 8 XL](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/sloop-22-drive)
+with a four-bladed propeller. Moana carries the [Rivaro 6 XL](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/tiki-drive)
+with a three-bladed propeller. Each pack supplies its own mount, drive and
+propeller at four levels of detail. The mounts and drive legs stay fixed
+while the rudders turn. Each propeller spins about its discharge point
+in the model's waterline frame. Both use the [Rivaro sailboat sheet](../materials/CREDITS.md).
+
 Angler carries the [sectional hull, deck and XXL centre drive](https://github.com/m-brtn/saltmarsh/tree/e3a0ca29a69e718d4280ed6988f51511d3d9cf05/Detail/Boats)
 from `Library/blender/Angler.blend`. Its wing engines use two instances of
 Saltwind's [XL drive](https://github.com/m-brtn/saltmarsh/tree/e3a0ca29a69e718d4280ed6988f51511d3d9cf05/Library/packs/angler-drive)
@@ -34,10 +41,9 @@ from `Library/blender/Angler Drive.blend`. Each shaft carries the three-blade
 to the centre and starboard units. The sleeves on all three engines share
 one five-joint skin. The two UV components encode the drive and the
 weight along each sleeve, keeping the six plugs fixed in their sockets.
-Saltwind revision `b56bb1cf4e695183939dd17f7ceed5f7b03e079d` supplies the
-Offshore V6 cowls, faired legs and gearcases at all four levels. The
-rear intake, cowl latch and double seal follow a user-supplied outboard
-reference. The swivel pin, end seals and lower arm turn with the drive.
+Saltwind revision `ae252dfe510605580c80db33598da70745a7fca2` supplies the
+closed Offshore V6 cowls, faired legs and gearcases at all four levels.
+The pan follows the cowl seal and the side releases sit below the Offshore labels.
 The 115 marking is an estimate. At full immersion and full throttle the
 game's straight-ahead thrust curve peaks in useful power at 13 m/s,
 giving 3,550 N × 13 m/s = 46.15 kW per drive. Assuming 55% propeller

@@ -48,7 +48,7 @@ inline void finish(MaterialDesc& m) {
     } else if (m.clearCoat > 0.f ||
                any("Gelcoat", "Bluefin", "Enamel", "/ Thunder", "Mistral paint", "Varnished teak", "Angler / Cove",
                    "Lacquer", "/ Offshore", "livery", "Porcelain pearl", "wing skin", "Deep petrol") ||
-               name == "Cruiser / Skipper") {
+               name == "Cruiser / Skipper" || name == "Rivaro / Sail") {
         m = lacquer(m);
     }
     // The net of light that the waves throw at a hull reaches everything on board that is not glass or a screen.
