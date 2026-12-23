@@ -20,6 +20,15 @@
 
 ### На будущее
 
+- [ ] **Make water drops a system of the game.** Today the paint shader draws them as a pattern on the texture
+  coordinates of the model, so a rounded edge can stretch a drop into a stroke.
+  The game should place the drops on the surface itself, in metres, and add them from spray and rain.
+  Do this before the drops for the whole fleet and the rain on glass and hulls below. Both should build on this system.
+  Check that drops stay round on edges, have the same size on every boat and at every detail level
+  and stay in place when the boat heels.
+
+  [The `sprayBead` shader](shaders/sand.hlsl#L1033-L1106) · [Wetness of the Sport Cruiser](src/sections/Cruiser.h#L213-L222) · [Drops as strokes](devlog/2026-12-23.md#sport-cruiser-rebuilt-deckhouse-and-a-steering-display)
+
 - [ ] **Добавить капли воды на все суда.** Приступить только после завершения работы над всеми моделями.
   Сейчас капли есть только на Sport Cruiser. Использовать его как образец для [остального флота](README.md#harbour-fleet).
   На каждом судне проверить размер капель вблизи и убедиться, что при крене они остаются на месте.

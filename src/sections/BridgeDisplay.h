@@ -166,7 +166,7 @@ struct BridgeDisplay {
         const glm::mat3 frame(pose);
         const auto normal = glm::normalize(glm::vec3(0, express ? .339f : .671f, 1));
         for (int j = 0; j < 2; ++j) {
-            const auto glass = express ? glm::vec3(.384f + j * .491f, 1.836f, -.597f)
+            const auto glass = express ? glm::vec3(.24725f + j * .491f, 1.836f, -.597f)
                                        : glm::vec3(j ? .416f : -.416f, 6.149f, -3.814f);
             place(j, {.type = quench::render::LightType::Rect,
                       .color = j ? glm::vec3(.48f, .72f, .98f) : glm::vec3(.56f, .91f, 1.f),
@@ -284,7 +284,8 @@ struct BridgeDisplay {
     void update(quench::render::Scene& scene, const glm::mat4& pose, float heading, float speed, float depth,
                 float rudder, float throttle, V wind, float dimmer, float sweep, glm::vec3 outboards = {}) {
         const auto compass = [](float radians) { return glm::mod(std::round(glm::degrees(radians)), 360.f); };
-        panel.params[0] = {compass(-heading), std::abs(speed) * 1.94384f, std::max(depth, 0.f), rudder * 100.f};
+        // The card and the needles turn smoothly. The shader rounds the figures.
+        panel.params[0] = {glm::mod(glm::degrees(-heading), 360.f), std::abs(speed) * 1.94384f, std::max(depth, 0.f), rudder * 100.f};
         if (outboards.x > 0.f) {
             // Angler uses the auxiliary channels for three independent engines.
             panel.params[1] = glm::vec4(outboards, -1.f);

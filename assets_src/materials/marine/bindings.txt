@@ -143,9 +143,13 @@ vessels/sport-cruiser-seating-lod1.qmodel "Helm / Wheelhouse" materials/marine/m
 vessels/sport-cruiser-seating-lod2.qmodel "Helm / Wheelhouse" materials/marine/marine_wheelhouse.ktx2 -
 vessels/sport-cruiser-seating-lod3.qmodel "Helm / Wheelhouse" materials/marine/marine_wheelhouse.ktx2 -
 vessels/sport-cruiser-station-lod0.qmodel "Helm / Graphics" materials/marine/marine_bridge.ktx2 materials/marine/marine_bridge_n.ktx2
+vessels/sport-cruiser-station-lod0.qmodel "Helm / Wheelhouse" materials/marine/marine_wheelhouse.ktx2 -
 vessels/sport-cruiser-station-lod1.qmodel "Helm / Graphics" materials/marine/marine_bridge.ktx2 materials/marine/marine_bridge_n.ktx2
+vessels/sport-cruiser-station-lod1.qmodel "Helm / Wheelhouse" materials/marine/marine_wheelhouse.ktx2 -
 vessels/sport-cruiser-station-lod2.qmodel "Helm / Graphics" materials/marine/marine_bridge.ktx2 materials/marine/marine_bridge_n.ktx2
+vessels/sport-cruiser-station-lod2.qmodel "Helm / Wheelhouse" materials/marine/marine_wheelhouse.ktx2 -
 vessels/sport-cruiser-station-lod3.qmodel "Helm / Graphics" materials/marine/marine_bridge.ktx2 materials/marine/marine_bridge_n.ktx2
+vessels/sport-cruiser-station-lod3.qmodel "Helm / Wheelhouse" materials/marine/marine_wheelhouse.ktx2 -
 vessels/sport-cruiser-wheel-lod0.qmodel "Helm / Graphics" materials/marine/marine_bridge.ktx2 materials/marine/marine_bridge_n.ktx2
 vessels/sport-cruiser-wheel-lod1.qmodel "Helm / Graphics" materials/marine/marine_bridge.ktx2 materials/marine/marine_bridge_n.ktx2
 vessels/thunder-hull-lod0.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -

@@ -121,6 +121,58 @@ float3 radar(float3 grid, float2 q, float2 dx, float2 dy, float aa, float angle,
     return lerp(grid,c,1.0-smoothstep(163,168,r));
 }
 
+#if !QUENCH_SURFACE_HIT
+// Clockwise on the page by an angle given as its cosine and sine.
+float2 turned(float2 v, float2 by) {
+    return float2(v.x*by.x-v.y*by.y,v.x*by.y+v.y*by.x);
+}
+
+float arrow(float along, float across, float size, float aa) {
+    float d = max(-size-along,.92*abs(across)+.39*along);
+    return 1.0-smoothstep(-.56*aa,.56*aa,d);
+}
+
+// The upright page of the Sport Cruiser: heading over heel and rudder. The
+// compass card and the boat from astern are printed on the spare half of the
+// page and turned here. Scales, water and labels belong to the glass.
+float3 steering(float3 light, float2 p, float2 dx, float2 dy, float aa, float heading, float heel, float helm) {
+    // Pixels of this glass are 8% taller than wide.
+    const float2 square = float2(1.0,1.0/.924);
+    const float2 page = float2(2048,0);
+    const float2 ax = dx*square, ay = dy*square;
+    const float2 q = (p-float2(256,288))*square;
+    const float r = length(q);
+    float2 by;
+    [branch] if (q.y<0 && r>116 && r<181) {
+        sincos(radians(heading),by.y,by.x);
+        const float k = 236.0/176.0;
+        float3 card = quenchTexture0.SampleGrad(quenchSampler0,(page+float2(768,256)+k*turned(q,by))*texel,
+                                                k*texel*turned(ax,by),k*texel*turned(ay,by)).rgb;
+        light = max(light,card*smoothstep(116,120,r)*smoothstep(0,16,-q.y));
+    }
+    // A positive heel lifts the starboard side. The water stays level.
+    sincos(radians(heel),by.y,by.x);
+    const float2 b = turned((p-float2(256,384))*square,by);
+    [branch] if (abs(b.x)<78 && b.y>-113 && b.y<23) {
+        const float k = 215.0/150.0;
+        float3 boat = quenchTexture0.SampleGrad(quenchSampler0,(page+float2(768,322)+k*b)*texel,
+                                                k*texel*turned(ax,by),k*texel*turned(ay,by)).rgb;
+        float cover = smoothstep(.02,.16,max(boat.r,max(boat.g,boat.b)));
+        boat *= lerp(1.0,float3(.16,.34,.45),smoothstep(383.5-aa,383.5+aa,p.y));
+        light = lerp(light,boat,cover);
+    }
+    light = lerp(light,amber,arrow(abs(b.x)-133,b.y,15,aa));
+    // Rudder from the keel, full travel at 34 degrees.
+    const float angle = radians(.34*clamp(helm,-100,100));
+    const float at = atan2(q.x,q.y);
+    float fill = (1.0-smoothstep(4.5-.5*aa,4.5+.5*aa,abs(r-170)))
+               * smoothstep(-.5*aa,.5*aa,r*min(at*sign(angle),abs(angle)-at*sign(angle)));
+    light = lerp(light,angle>0 ? float3(.14,.86,.56) : float3(.93,.22,.17),angle!=0 ? fill : 0.0);
+    sincos(angle,by.y,by.x);
+    return lerp(light,amber,arrow(dot(q,by.yx)-160,dot(q,float2(by.x,-by.y)),16,aa));
+}
+#endif
+
 QuenchSurface bridgePanel(QuenchSurfaceInput i) {
     QuenchSurface s = (QuenchSurface)0;
     s.albedo = float3(.011,.016,.022);
@@ -208,11 +260,14 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
     }
 #if !QUENCH_SURFACE_HIT
     bool upper = p.y<284, left = p.x<512;
+    // The needles take the exact heading, the figures whole degrees.
+    const float bearing = fmod(round(nav.x),360.0);
     float digits = 0;
     [branch] if (index==2) {
-        float v = upper ? (left ? nav.x : nav.y) : (left ? min(99.9,nav.z) : nav.w);
-        float2 at = float2(left ? 230 : 718,upper ? 211 : 399);
-        digits = reading(p-at,dx,dy,78,v,3,upper!=left,!upper && !left);
+        light = steering(light,p,dx,dy,aa,nav.x,pose.y,nav.w);
+        const bool heel = p.x<256;
+        if (upper) digits = reading(p-float2(256,228),dx,dy,42,bearing,3,false,false);
+        else digits = reading(p-float2(heel ? 76 : 421,470),dx,dy,20,abs(heel ? pose.y : nav.w),4,false,false);
     } else if (index==8 && aux.w<0) {
         // The three Angler windows sample the centre of one RPM face.
         // Saltwind stores port, centre and starboard in the red channel.
@@ -230,7 +285,7 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
             light = lerp(light,amber,needle(q,7.5*min(nav.y,32)-120,84,171,aa));
         } else {
             digits = reading(p-float2(740,upper?211:399),dx,dy,60,
-                             upper ? min(99.9,nav.z) : nav.x,3,upper,false);
+                             upper ? min(99.9,nav.z) : bearing,3,upper,false);
         }
     } else if (index==11) {
         if (p.x<775) {
@@ -241,7 +296,7 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
             light = lerp(light,amber,needle(q,.06*rpm-120,92,154,aa));
         } else {
             int row = p.y<232 ? 0 : p.y<347 ? 1 : 2;
-            float value = row==0 ? nav.y : row==1 ? min(99.9,nav.z) : nav.x;
+            float value = row==0 ? nav.y : row==1 ? min(99.9,nav.z) : bearing;
             digits = reading(p-float2(872,194+117*row),dx,dy,44,value,3,row!=2,false);
         }
     } else if (index==5) {
