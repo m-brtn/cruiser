@@ -17,7 +17,7 @@ class SoundingGrid {
 
 public:
     static constexpr int step = Pitch;
-    void survey(GridPoint at, float (*seabed)(GridPoint)) {
+    void survey(GridPoint at, const auto& seabed) {
         const glm::ivec2 next(glm::round(at / float(step)));
         if (centre == next) return;
         for (int z = next.y - Height / 2; z < next.y + Height / 2; ++z) {

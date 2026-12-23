@@ -183,6 +183,7 @@ using SectionFactory = std::unique_ptr<Section> (*)();
 std::unique_ptr<Section> makeWaterSection();
 std::unique_ptr<Section> makeSpitSection();
 std::unique_ptr<Section> makeStrategySection();
+std::unique_ptr<Section> makeIslesSection();
 
 // ---- helpers shared by the sections (Common.cpp)
 

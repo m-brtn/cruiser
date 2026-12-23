@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <span>
 #include <string_view>
 
 namespace demo {
@@ -20,7 +21,7 @@ class HarbourMenu {
         int route;
         std::string_view model, detail;
     };
-    static constexpr Berth fleet[]{
+    static constexpr Berth harbour[]{
         {0, "Sport Cruiser", "Twin sterndrives"},
         {5, "Bowrider", "Single outboard"},
         {6, "Motor Yacht", "Twin shafts"},
@@ -33,9 +34,16 @@ class HarbourMenu {
         {CruiserMenu::angler, "Angler", "Triple outboards"},
         {CruiserMenu::thunder, "Thunder", "Offshore · Turbo"},
     };
-    static constexpr int count = int(std::size(fleet));
+    static constexpr Berth archipelago[]{
+        {CruiserMenu::jet, "Jet 190", "Bluefin · Waterjet"},
+        {CruiserMenu::angler, "Angler", "Triple outboards"},
+        {0, "Sport Cruiser", "Twin sterndrives"},
+        {7, "Cay 172", "Floatplane"},
+    };
+    std::span<const Berth> fleet = harbour;
+    int count = int(std::size(harbour));
     int focus = 0;
-    static int index(int route) {
+    int index(int route) const {
         if (route >= 0 && route <= 4) return 0;
         for (int i = 0; i < count; ++i)
             if (route == fleet[i].route) return i;
@@ -48,7 +56,7 @@ class HarbourMenu {
         float u, rowWidth, rowHeight;
         bool compact;
         Rect panel;
-        explicit Layout(const App& app) {
+        Layout(const App& app, int count) {
             const auto a = app.safeArea();
             columns = a.height < 530 || a.width >= a.height || a.width >= 580 ? 2 : 1;
             compact = columns == 2 && a.width < 530;
@@ -170,12 +178,19 @@ class HarbourMenu {
         }
     }
 
+    bool isles() const { return fleet.data() == archipelago; }
+
 public:
     bool open = false;
+    // The archipelago has four craft at anchor instead of the town's eleven.
+    void showIsles() {
+        fleet = archipelago;
+        count = int(std::size(archipelago));
+    }
     V buttonCenter(const App& app) const { return button(app).center(); }
     V rowCenter(const App& app, int route) const {
         const int i = index(route);
-        return i < 0 ? V(-1) : Layout(app).row(i).center();
+        return i < 0 ? V(-1) : Layout(app, count).row(i).center();
     }
 
     bool hit(const App& app, bool showButton = true) const {
@@ -203,7 +218,7 @@ public:
     // A choice closes the menu and returns its route. Escape and a tap outside cancel.
     std::optional<int> input(const App& app, bool back) {
         const auto& in = app.input();
-        const Layout layout(app);
+        const Layout layout(app, count);
         using enum quench::app::GamepadButton;
         if (back || in.keyPressed(SDL_SCANCODE_B) || in.gamepadPressed(East)) {
             open = false;
@@ -252,14 +267,14 @@ public:
             if (!app.mobile()) hud::text(canvas, font, {r.max.x - 19, p.y}, 14, hud::sea, "B");
             return;
         }
-        const Layout l(app);
+        const Layout l(app, count);
         const float u = l.u;
         const auto active = index(route);
         canvas.rect(Rect::at({0, 0}, canvas.window()), rgb(0x041623, .33f));
         canvas.rect(l.panel, rgb(0x061927, .96f), 17 * u);
         canvas.frame(l.panel, rgb(0xffffff, .16f), u, 17 * u);
         waves(canvas, l.panel.min + V(32, 29) * u, u, mint);
-        label(l.panel.min + V(55, 29) * u, 21 * u, white, "Harbour fleet");
+        label(l.panel.min + V(55, 29) * u, 21 * u, white, isles() ? "Fleet" : "Harbour fleet");
         const auto close = l.close().center();
         canvas.circle(close, 15 * u, rgb(0xbdeeff, hover(l.close()) ? .24f : .09f));
         for (float d : {-5.f, 5.f}) canvas.line(close - V(d, 5) * u, close + V(d, 5) * u, white, 1.8f * u);

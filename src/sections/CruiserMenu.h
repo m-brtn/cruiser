@@ -123,10 +123,10 @@ class CruiserMenu {
         V origin;
         int rows;
         float height;
-        Layout(const App& app, Page page, bool strategy, bool onCall)
+        Layout(const App& app, Page page, bool strategy, bool onCall, bool isles)
             : rows(page == Page::Graphics  ? rangeRow + 1
                    : page == Page::Current ? int(std::size(currentNames))
-                                           : onCall ? 4 : mainRows + int(!strategy)),
+                                           : onCall ? 4 : isles ? switchRow : mainRows + int(!strategy)),
               height(66.f + 44.f * rows + (strategy && page == Page::Main ? 60.f : 0.f)) {
             auto a = app.safeArea();
             u = std::min({float(a.width) / 370.f, float(a.height) / (height + 12.f), 1.55f});
@@ -138,17 +138,26 @@ class CruiserMenu {
     };
 
 public:
+    static constexpr int restartRow = routeRow + 1, switchRow = routeRow + 2;
     static constexpr int cay = 7, fastback = 8;
     static constexpr int jet = 9, sloop = 10, tiki = 11, spark = 12, pilot = 13, angler = 14, thunder = 15;
     static constexpr int routeCount = int(std::size(routes));
     bool open = false;
     bool strategy = false;
     bool onCall = false;
-    static constexpr int restartRow = routeRow + 1, switchRow = routeRow + 2;
+    // The archipelago's short fleet has neither the strategy chart nor the rescue dispatch.
+    bool isles = false;
+    static constexpr std::array isleRoutes{jet, angler, 0, cay};
+    int nextRoute(int cruise) const {
+        if (!isles) return (cruise + 1) % routeCount;
+        const auto it = std::ranges::find(isleRoutes, cruise);
+        return it == isleRoutes.end() || it + 1 == isleRoutes.end() ? isleRoutes.front() : it[1];
+    }
+    const char* routeName(int route) const { return isles && route == 0 ? "Sport Cruiser" : routes[route]; }
     // Keep the mode switch last so Up from Resume still toggles between
     // the two main modes. Free cruise alone also has a rescue dispatch.
     static constexpr int rescueRow = switchRow;
-    V rowCenter(const App& app, int i) const { return Layout(app, page, strategy, onCall).row(i).center(); }
+    V rowCenter(const App& app, int i) const { return Layout(app, page, strategy, onCall, isles).row(i).center(); }
     quench::ui::FontId hudFont() const { return font; }
     float renderScale() const { return scales[quality[Scale]]; }
     float shadowRange(float distance) const { return limitShadows ? std::min(distance, 120.f) : distance; }
@@ -186,6 +195,15 @@ public:
         waterRaysSupported = raySupported && hasWaterRays<Settings> && !app.mobile();
         font = quench::ui::addFont("cruiser", {"fonts/Manrope-Bold.ttf"});
         quality = app.mobile() ? Profile{2, 0, 1, 2, 1} : Profile{3, 1, 1, 2, 1};
+        if (isles) {
+            // The website's visitors bring any graphics chip. The layer of clouds saves a third of the frame, and a
+            // Retina window starts at about 1600 x 1000 pixels. The menu still offers the rest.
+            quality[Sky] = 1;
+            const double pixels = double(app.pixelWidth()) * double(app.pixelHeight());
+            for (const int smaller : {2, 1, 0, 4})
+                if (!app.scripted() && pixels * std::pow(double(scales[quality[Scale]]), 2.) > 1.6e6)
+                    quality[Scale] = smaller;
+        }
         // A new player's large window, a Retina screen's for one, starts at about as many pixels as a 1080p frame has
         // and is scaled up. Scenarios always start at 100%.
         if (upscales && !app.scripted()) {
@@ -254,7 +272,7 @@ public:
     Result input(const App& app, Settings& settings, bool back, int& minute, int& sky, int skyCount,
                  CurrentSettings& current) {
         const auto& in = app.input();
-        const Layout l(app, page, strategy, onCall);
+        const Layout l(app, page, strategy, onCall, isles);
         const bool graphics = page == Page::Graphics;
         const bool mainPage = page == Page::Main;
         const int rows = l.rows;
@@ -343,7 +361,7 @@ public:
                 focus = 0;
                 return Stay;
             }
-            if (!strategy && focus == rescueRow) return Rescue;
+            if (!strategy && !isles && focus == rescueRow) return Rescue;
             if (focus == routeRow) return strategy ? ResetCamera : Next;
             return focus == restartRow ? Restart : SwitchMode;
         }
@@ -376,7 +394,7 @@ public:
     void draw(const App& app, int cruise, float speed, int minute, std::string_view weather, bool rayActive,
               bool mirrorActive, Indirect activeLight, const CurrentSettings& current, bool manual, bool flying) const {
         using namespace quench::ui;
-        const Layout l(app, page, strategy, onCall);
+        const Layout l(app, page, strategy, onCall, isles);
         const bool graphics = page == Page::Graphics;
         const bool mainPage = page == Page::Main;
         auto canvas = Canvas::screen(app);
@@ -419,7 +437,7 @@ public:
                            "Time of day",
                            "Weather",
                            "Current",
-                           strategy ? "Reset camera" : "Next cruise",
+                           strategy ? "Reset camera" : isles ? "Next craft" : "Next cruise",
                            strategy ? "Restart strategy" : "Restart cruise",
                            strategy ? "Free cruise" : "Last Light",
                            "Strategy"};
@@ -495,7 +513,7 @@ public:
                 arrow(315, y, 1, mint);
                 continue;
             }
-            if (mainPage && !strategy && i == rescueRow)
+            if (mainPage && !strategy && !isles && i == rescueRow)
                 label(299, y, 13, mint, app.mobile() ? "Rescue" : "Rescue   /   L", 1);
             const int mainIndex = !CurrentSettings::supported && i >= currentRow ? i + 1 : i;
             label(27, y, 15, primary ? ink : white, graphics ? names[i] : main[mainIndex]);
@@ -528,7 +546,7 @@ public:
                 label(243, y, 14, mint, weather, 0.5f);
                 arrow(177, y, -1, muted);
             }
-            if (mainPage && !strategy && i == routeRow) label(299, y, 13, muted, routes[(cruise + 1) % routeCount], 1);
+            if (mainPage && !strategy && i == routeRow) label(299, y, 13, muted, routeName(nextRoute(cruise)), 1);
             arrow(315, y, 1, primary ? ink : mint);
         }
         if (mainPage) {
@@ -564,7 +582,7 @@ public:
                 label(175, l.height - 41, 12, muted, "Drag or WASD to pan   /   Scroll to zoom", .5f);
                 label(175, l.height - 24, 12, muted, "Middle or Alt + drag to orbit   /   Q E   /   Z C", .5f);
             }
-            label(26, l.height - 8, 11, muted, strategy ? "Open Sea" : onCall ? "Rescue" : routes[cruise]);
+            label(26, l.height - 8, 11, muted, strategy ? "Open Sea" : onCall ? "Rescue" : routeName(cruise));
             label(324, l.height - 8, 11, muted,
                   cruise == fastback ? std::format("{:.0f} km/h", speed * 3.6f)
                                      : std::to_string(int(std::round(std::abs(speed) * 1.944f))) + " kn",

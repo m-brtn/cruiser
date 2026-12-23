@@ -1,0 +1,45 @@
+# The website's cruise: four craft at anchor in the archipelago, no town.
+section isles
+windows off
+until craft_lod == 0 20
+wait 1
+expect fleet_route == 9
+capture jet.png
+tap V
+wait .3
+expect rider_view == 1
+capture jet_eyes.png
+tap V
+wait .3
+expect rider_view == 2
+capture jet_cockpit.png
+tap C
+wait .3
+expect rider_view == 0
+tap B
+wait .4
+expect fleet_menu == 1
+capture fleet.png
+tap B
+wait .2
+expect fleet_menu == 0
+down W
+wait 6
+expect boat_speed > 8
+capture jet_speed.png
+up W
+set cruise angler
+wait 1.5
+expect fleet_route == 14
+capture angler.png
+set cruise day
+wait 1.5
+expect fleet_route == 0
+capture cruiser.png
+set cruise cay172
+wait 1.5
+expect fleet_route == 7
+capture cay.png
+tap Escape
+wait .5
+capture menu.png
