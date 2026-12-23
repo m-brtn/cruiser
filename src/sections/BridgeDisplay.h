@@ -200,7 +200,8 @@ struct BridgeDisplay {
         material = scene.addMaterial(panel);
     }
 
-    bool chart(quench::render::Scene& scene, V position, float level, float (*floor)(V), const Contacts& targets, double time) {
+    bool chart(quench::render::Scene& scene, V position, float level, const auto& floor, const Contacts& targets,
+               double time) {
         if (failed) return false;
         const V next = glm::round(position / interval) * interval;
         const bool recenter = !uploads || glm::any(glm::greaterThan(glm::abs(position - centre), V(interval * .75f)));

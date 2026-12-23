@@ -216,6 +216,7 @@ private:
     bool m_entered = false;
     bool m_cut = true;
     std::uint32_t m_targetWidth = 0;
+    bool m_shown = false; // the web page has dropped its cover
     int m_clicks = 0;
     double m_switchMs = -1.0; // the last section switch, with the init on a first visit
 

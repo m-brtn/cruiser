@@ -33,6 +33,10 @@
 #include <SDL3/SDL_touch.h>
 #include <SDL3/SDL_video.h>
 
+#if CRUISER_ISLES_ONLY && defined(__EMSCRIPTEN__)
+#include <emscripten.h>
+#endif
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -197,8 +201,10 @@ Result<void> DemoGame::init(App& app) {
     m_emptyScene.emplace(app.device());
 
     // Keep the inspection level out of normal play, saved routes and tours.
-    for (const SectionFactory make : {makeWaterSection, makeStrategySection, makeSpitSection}) {
-        if ((make == makeSpitSection) != (m_flags.section == "spit")) continue;
+    // The archipelago's short cruise runs alone as well: it ships without the town.
+    for (const SectionFactory make : {makeWaterSection, makeStrategySection, makeSpitSection, makeIslesSection}) {
+        const std::string_view alone = make == makeSpitSection ? "spit" : make == makeIslesSection ? "isles" : "";
+        if (alone != (m_flags.section == "spit" || m_flags.section == "isles" ? m_flags.section : "")) continue;
         Slot slot{.make = make, .section = make()};
         slot.home = slot.section->camera;
         m_slots.push_back(std::move(slot));
@@ -216,6 +222,13 @@ Result<void> DemoGame::init(App& app) {
     m_camera.init(input);
 
     loadSettings(app);
+#if CRUISER_ISLES_ONLY
+    // A guest on the website: every second refresh of a 120 Hz display is enough, and a slow GPU draws fewer pixels.
+    if (!app.scripted()) {
+        m_settings.adaptToLoad = true;
+        if (app.maxFrameRate() == 0) app.setMaxFrameRate(60);
+    }
+#endif
     applyAdaptToHeat(app);
     applyAdaptToLoad(app);
     std::size_t start = 0;
@@ -371,6 +384,13 @@ void DemoGame::render(App& app, app::Frame& frame) {
     if (currentReady()) section.prepare(*m_context, frame.commands);
     m_renderer->render(scene, view, frame.commands, frame.target, section.output(frame.output));
     if (exposure != 1.0f) scene.setEnvironment(environment);
+#if CRUISER_ISLES_ONLY && defined(__EMSCRIPTEN__)
+    // The page keeps its cover until the craft have their models and textures (web/shell.html).
+    if (!m_shown && section.value("assets_loading").value_or(0) == 0) {
+        m_shown = true;
+        EM_ASM({ if (Module.cruiserReady) Module.cruiserReady(); });
+    }
+#endif
     m_targetWidth = frame.width;
     m_cut = false;
     section.cameraCut = false;
@@ -1145,6 +1165,7 @@ constexpr const char* kHelp =
     "  --yacht                 start on the 40 m motor yacht\n"
     "  --helm                  drive the cruiser with WASD, C for chase view, R to reset, F to cycle cruises\n"
     "  --fps                   start with the F3 readout, including FPS during live play\n"
+    "  --isles                 cruise the archipelago with the Jet 190, Angler, Sport Cruiser or Cay 172\n"
     "  --section water         open the scene controls instead of driving immediately\n"
     "  --section spit          inspect Tern Spit in isolation (C cycles cameras)\n"
     "  --tour [SECONDS]        show every section in turn, SECONDS each (default 8); any input stops it\n"
@@ -1223,6 +1244,8 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
             flags.rayShadows = true;
         } else if (a == "--helm") {
             flags.helm = true;
+        } else if (a == "--isles") {
+            flags.section = "isles";
         } else if (a == "--tour") {
             flags.tour = optionalSeconds(args, i).value_or(8.0f);
         } else if (a == "--checks") {
@@ -1244,11 +1267,22 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
         flags.cruise = CRUISER_START;
 #endif
     }
+#if CRUISER_ISLES_ONLY
+    // This build ships the archipelago's assets only.
+    if (!flags.section.empty() && flags.section != "isles")
+        return Error{std::format("demo: this build has no section '{}'", flags.section)};
+    flags.section = "isles";
+#endif
     if (flags.section == "spit") flags.noSettings = true;
+    if (flags.section == "isles") {
+        flags.helm = true;
+        if (flags.cruise.empty()) flags.cruise = "jet";
+    }
     if (flags.helm) {
-        if ((!flags.section.empty() && flags.section != "water") || flags.checks || flags.tour || flags.benchmark)
+        const bool isles = flags.section == "isles";
+        if ((!flags.section.empty() && flags.section != "water" && !isles) || flags.checks || flags.tour || flags.benchmark)
             return Error{"--helm requires the Water section in interactive mode"};
-        flags.section = "water";
+        if (!isles) flags.section = "water";
         flags.noSettings = true;
     }
     if (int(flags.checks) + int(flags.benchmark.has_value()) + int(flags.tour.has_value()) > 1)

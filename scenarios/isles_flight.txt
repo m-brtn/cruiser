@@ -1,0 +1,18 @@
+# The website's floatplane leaves the water with W and the down arrow.
+section isles
+windows off
+set cruise cay172
+until assets_loading == 0 20
+wait 1
+expect plane_afloat == 1
+down W
+until plane_speed > 27 30
+down Down
+until plane_altitude > 12 25
+up Down
+wait 3
+expect plane_afloat == 0
+capture isles_fly.png
+tap V
+wait 1
+capture isles_cockpit.png

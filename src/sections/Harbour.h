@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <span>
 
 namespace demo::harbour {
 // All bearings here use the boat convention (-Z forward). The Cay model
@@ -30,20 +31,29 @@ inline constexpr std::array home{
     Berth{CruiserMenu::thunder, {66, -281}, 17, {1.33f, 7.05f}},
 };
 
-inline constexpr int index(int route) {
-    for (int i = 0; i < int(home.size()); ++i)
-        if (home[i].route == route) return i;
+// The short fleet of the archipelago: four craft at anchor in its home waters.
+// The Cay points north-west, 50 m clear of the canopies on both sides of its takeoff run.
+inline constexpr std::array isles{
+    Berth{0, {-4, 2}, 10, {1.88f, 6.7f}},
+    Berth{CruiserMenu::jet, {-20, -12}, 18, {1.16f, 2.77f}},
+    Berth{CruiserMenu::angler, {-16, 16}, 6, {1.32f, 4.45f}},
+    Berth{7, {-43, 1}, 15, {1.37f, 2.45f}},
+};
+
+inline constexpr int index(int route, std::span<const Berth> berths = home) {
+    for (int i = 0; i < int(berths.size()); ++i)
+        if (berths[i].route == route) return i;
     return 0; // dawn, storm, night and Saltwind all use the sport cruiser
 }
 
 // Reserve both the last mooring and the reset berth. Use the full footprint
 // (including wings and overhangs) even when physics only sees the waterline.
-inline bool clearToMoor(const Berth& boat, const decltype(home)& moorings) {
+inline bool clearToMoor(const Berth& boat, std::span<const Berth> homes, std::span<const Berth> moorings) {
     const auto radius = [](const Berth& b) { return b.route == 7 ? 7.8f : glm::length(b.half) + 1.5f; };
     const auto overlaps = [&](const Berth& other) {
         return other.route != boat.route && glm::distance(boat.at, other.at) < radius(boat) + radius(other);
     };
-    return std::ranges::none_of(home, overlaps) && std::ranges::none_of(moorings, overlaps);
+    return std::ranges::none_of(homes, overlaps) && std::ranges::none_of(moorings, overlaps);
 }
 
 // Lift away from the deck before crossing the pier. Interpolate the orbit

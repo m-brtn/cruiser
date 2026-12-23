@@ -1322,6 +1322,27 @@ the `host-tools` preset before configuring iOS or Web. Run
 `ctest --test-dir build/release -R model_integrity --output-on-failure`
 to check all packed models against the original cook and bindings.
 
+### The website's demo
+
+`CRUISER_ISLES` builds a small version for the browser: the archipelago without
+the town, with the Jet 190, Angler, Sport Cruiser and Cay 172. It ships only
+their models and the islands' plants, at every authored level except the
+closest trees. Build `host-tools` first. The build needs Emscripten.
+
+```sh
+emcmake cmake --preset web -DCRUISER_ISLES=ON
+cmake --build --preset web --target cruiser
+python3 tools/package_web.py --out dist/web
+```
+
+`dist/web` holds the four files of the page. The two large ones are gzip data
+that the page unpacks itself. The page with its loading screen is
+`web/shell.html`. After a change there, only run `package_web.py` again.
+The frame rate stops at 60, clouds are a layer
+and a Retina window starts at a reduced scale. Players can change all of it
+under Graphics. `scenarios/isles.txt` checks the four craft and the menus, `isles_flight.txt` the takeoff.
+Run it with `web_check.mjs` from the Quench checkout, which starts headless Chrome.
+
 ### Measuring fleet and shoreline costs
 
 On macOS, supply two Release executables, each beside its own assets.
