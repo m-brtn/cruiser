@@ -43,9 +43,12 @@ from `Library/blender/Angler Drive.blend`. Each shaft carries the three-blade
 to the centre and starboard units. The sleeves on all three engines share
 one five-joint skin. The two UV components encode the drive and the
 weight along each sleeve, keeping the six plugs fixed in their sockets.
-Saltwind revision `ae252dfe510605580c80db33598da70745a7fca2` supplies the
-closed Offshore V6 cowls, faired legs and gearcases at all four levels.
-The pan follows the cowl seal and the side releases sit below the Offshore labels.
+Saltwind revision `cc3b2fc15b4bfebb3a6c73da0321415e1a9a606e` supplies the
+Offshore V6 cowls, faired legs and gearcases at all four levels. The
+recessed aft intake rolls into the same surface as the shoulders and
+flush access door. The intake, cowl latch and double seal follow a
+user-supplied outboard reference. The swivel pin, end seals and lower
+arm turn with the drive.
 The 115 marking is an estimate. At full immersion and full throttle the
 game's straight-ahead thrust curve peaks in useful power at 13 m/s,
 giving 3,550 N × 13 m/s = 46.15 kW per drive. Assuming 55% propeller
