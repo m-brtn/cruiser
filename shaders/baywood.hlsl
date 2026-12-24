@@ -10,7 +10,7 @@
 // Material: params[0].x light through the leaves, yzw the survey's west, north and 1 / side.
 // Textures: colour, facing, growth (w: the share of the sun past the mountains), fine patterns (w: leaves).
 #define QUENCH_SURFACE_BACKLIGHT quenchMaterial.params[0].x
-#define QUENCH_SURFACE_SUN_FILTER mountainShade
+#define QUENCH_SURFACE_SUN_FILTER crownShadow
 #define QUENCH_SURFACE_TRACED_SUN ownShade
 #define QUENCH_SURFACE_ENVIRONMENT bayEnvironment
 #include "quench/Surface.hlsli"
@@ -105,12 +105,20 @@ float mountainShade(QuenchSurfaceInput i, float visibility) {
     return visibility * quenchTexture2.SampleLevel(quenchSampler2, uv, 0.0).w;
 }
 
+// The share of the sun that the leaves at a pixel get past the rest of their own crown. baywood() works it out before
+// the light is added up.
+static float ownSun = 1.0;
+float crownShadow(QuenchSurfaceInput i, float visibility) { return ownSun * mountainShade(i, visibility); }
+
+// How far a crown is looked down upon, 0 from the side to 1 from 30 degrees above it.
+float lookedDown(float3 toward) { return smoothstep(0.12, 0.50, toward.y); }
+
 // Rays toward the sun start on the picture, which faces the eye and not the sun, and meet no other picture. A crown
 // has its own shade below. Of the land around it the survey's map tells.
 float3 ownShade(QuenchSurfaceInput i, float3 visibility) {
     // Seen across the light, a model's leaves shade each other more under rays than under shadow maps (measured).
     const float across = (dot(i.normal, quenchFrame.sunDir.xyz) - 0.08) / 0.32;
-    return mountainShade(i, 1.0).xxx * (1.0 - 0.55 * exp(-across * across));
+    return crownShadow(i, 1.0).xxx * (1.0 - 0.55 * exp(-across * across)) * (1.0 - 0.18 * lookedDown(i.normal));
 }
 
 // The share of the sun on the leaves of a crown's far side and of its lit side.
@@ -206,7 +214,11 @@ QuenchSurface baywood(QuenchSurfaceInput i) {
     // side leaves shade each other. A model has both from the shadow maps.
     const float lit = dot(right * n.x + up * n.y + toward * n.z, quenchFrame.sunDir.xyz);
     const float2 sunny = lerp(float2(0.62, 0.78), float2(crownShade, crownLight), spray);
-    const float direct = lerp(1.0, saturate(lerp(sunny.x, sunny.y, smoothstep(-0.45, 0.20, lit)) + 0.5 * tuft), saturate(3.0 * leafy));
+    float direct = lerp(1.0, saturate(lerp(sunny.x, sunny.y, smoothstep(-0.45, 0.20, lit)) + 0.5 * tuft), saturate(3.0 * leafy));
+    // Looked down upon, a crown shows the shade between its boughs, more of it the farther the sun stands from the
+    // eye's side: a wood seen from the air is brightest around the plane's own shadow (fitted to the models).
+    const float down = spray * lookedDown(toward);
+    direct *= lerp(1.0, lerp(0.42, 1.12, smoothstep(0.25, 0.70, facing.w)) / (1.38 - 0.55 * dot(toward, quenchFrame.sunDir.xyz)), down);
     n.xy += lean;
     s.backlightTint = float3(1.55, 1.70, 0.60) * leafy * lerp(1.7, 1.0, spray) * (1.0 + 1.2 * tuft);
     s.normal = normalize(right * n.x + up * n.y + toward * max(n.z, 0.05));
@@ -220,9 +232,9 @@ QuenchSurface baywood(QuenchSurfaceInput i) {
                        lerp(0.80, 1.17, saturate((frac(i.color.r) - 0.05) / 0.9));
     const float3 tint = lerp(float3(0.89, 1.04, 0.97), own, leafy > 0.05 ? 1.0 : 0.0);
     s.albedo = leaf.rgb * tint * lerp(0.55, 1.0, smoothstep(0.05, 0.45, shelter)) * (1.0 + 1.1 * tuft);
-    // The sky's light does not take part in that shade.
-    s.albedo *= direct;
-    s.occlusion = min(1.0, shelter / max(direct, 0.05));
+    ownSun = direct;
+    // The crowns around take a part of the sky, too.
+    s.occlusion = shelter * lerp(1.0, 0.84, saturate(3.0 * leafy));
     return s;
 #endif
 }
