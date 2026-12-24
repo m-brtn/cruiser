@@ -107,7 +107,11 @@ float mountainShade(QuenchSurfaceInput i, float visibility) {
 
 // Rays toward the sun start on the picture, which faces the eye and not the sun, and meet no other picture. A crown
 // has its own shade below. Of the land around it the survey's map tells.
-float3 ownShade(QuenchSurfaceInput i, float3 visibility) { return mountainShade(i, 1.0).xxx; }
+float3 ownShade(QuenchSurfaceInput i, float3 visibility) {
+    // Seen across the light, a model's leaves shade each other more under rays than under shadow maps (measured).
+    const float across = (dot(i.normal, quenchFrame.sunDir.xyz) - 0.08) / 0.32;
+    return mountainShade(i, 1.0).xxx * (1.0 - 0.55 * exp(-across * across));
+}
 
 // The share of the sun on the leaves of a crown's far side and of its lit side.
 static const float crownShade = 0.10, crownLight = 0.64;
