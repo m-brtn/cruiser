@@ -109,20 +109,22 @@ its own [matching tachometer and sound source](AGENTS.md#multi-engine-helms).
 
 ### Proposals
 
-Not decided yet. Both are worth settling before the town grows, since a finished city costs far more to rework.
+The current town will be removed, and how the next city is made is still open. These two points do not choose a method.
+They are what to weigh when one is chosen, since a finished city costs far more to rework.
 
-- [ ] **Build houses from repeated parts.** Today every building of Saltbay is a mesh of its own. The buildings and
-  their weatherboards take about 170 MiB, and ray tracing holds a second copy of them. Model windows, balconies,
-  railings and wall sections in Saltwind and place them as instances, with enough variants, colours and wear
-  that streets do not repeat.
-  Check memory with rays on, frame time at the town's dock and the street from close up.
+- [ ] **Let the city repeat its parts.** Whatever makes the buildings, windows, balconies, railings and wall sections
+  should be shared models placed as instances, with enough variants, colours and wear that streets do not repeat.
+  For scale: the buildings of the current town are meshes of their own. They and their weatherboards take about
+  170 MiB, and ray tracing holds a second copy.
 
-- [ ] **Load the city by blocks.** The town stays in memory as a whole today. Build or load the blocks near the
-  camera and show the rest as simple silhouettes, the way the islands of the large charts work.
-  Check that blocks change unnoticed from the water, from the car and from the plane, and that fast travel
-  brings no long frames.
+- [ ] **Let the city load by blocks.** The current town stays in memory as a whole. The next one should be divided so that
+  only the blocks near the camera are loaded and the rest stand as simple silhouettes, the way the islands of
+  the large charts work.
 
-  [Loading islands on large charts](README.md#large-chart-experiments) · [Spatial pages](README.md#spatial-pages-on-desktop) · [Memory of the scene](devlog/2026-12-24.md#memory-of-the-rays)
+Try both on one block before building more: memory with rays on, frame time, the street from close up, and whether blocks
+change unnoticed from the water, from the car and from the plane.
+
+[Loading islands on large charts](README.md#large-chart-experiments) · [Spatial pages](README.md#spatial-pages-on-desktop)
 
 ## Направления
 
