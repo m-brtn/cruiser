@@ -1,6 +1,13 @@
 #!/bin/bash
 # Package the Release preset, then run the extracted game with a temporary user directory.
+# --no-flight as the first argument leaves out the flight scenario. The start in the home lagoon always runs.
 set -euo pipefail
+
+flight=1
+if [[ ${1:-} == --no-flight ]]; then
+    flight=0
+    shift
+fi
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
@@ -107,8 +114,12 @@ run_check() {
 run_check "$work/helm.txt" "$work/helm.log" --helm
 grep -Fq "app: Cruiser $version (" "$work/helm.log"
 "$game/Contents/MacOS/cruiser" --help | grep -F "$title options:" > /dev/null
-run_check "$root/scenarios/water_aerial.txt" "$work/cay.log"
-for view in harbour channel; do
+views=(harbour)
+if [[ $flight == 1 ]]; then
+    run_check "$root/scenarios/water_aerial.txt" "$work/cay.log"
+    views+=(channel)
+fi
+for view in "${views[@]}"; do
     cp "$work/run/$view.png" "$out/$name-$view.png"
 done
 mv "$base" "$out/"

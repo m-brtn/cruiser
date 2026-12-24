@@ -43,6 +43,12 @@ of new and updated models and how to check it in the game.
 
   [The great bay](README.md#great-bay) · [Nine views](scenarios/isles_bay.txt) · [What was measured and what is open](devlog/2026-12-24.md)
 
+- [ ] **Settle the haze in the flight scenario.** `water_aerial` expects the haze of 0.32.0 in two places, in rain and
+  over the channel, and today's is thinner (.00096 for .0015, .00012 for .00031). Look at both views, then change the haze or the expectation.
+  Until then package with `tools/package_macos.sh --no-flight`.
+
+  [The scenario](scenarios/water_aerial.txt) · [The numbers](devlog/2026-12-23.md#cruiser-saltbay)
+
 ### Boat materials and bump mapping
 
 Before marking any of the four refinements or two new boats below complete, check its

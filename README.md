@@ -371,7 +371,8 @@ a fixed capture resolution. **F3** toggles the readout during play.
 To package a release build, run `tools/package_macos.sh` from the repository
 root. It writes the app and ZIP to `dist/`, verifies the signature after
 extraction and runs the harbour and aerial checks offscreen. Two optional
-arguments select a build directory and an output directory.
+arguments select a build directory and an output directory. `--no-flight` before
+them leaves out the aerial check.
 
 ### Last Light
 
