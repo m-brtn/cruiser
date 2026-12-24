@@ -4,12 +4,17 @@
 // InstanceDesc::custom.x: the tile's cells (m).
 
 #define QUENCH_SURFACE_SUN_FILTER mountainShade
+#if !QUENCH_SURFACE_HIT
+#define QUENCH_SURFACE_ENVIRONMENT bayEnvironment
+#endif
 #include "quench/Surface.hlsli"
 
 #if defined(QUENCH_STAGE_FRAGMENT)
 #include "BayGround.hlsli"
 
 #if !QUENCH_SURFACE_HIT
+#include "BaySky.hlsli"
+
 // The shadow maps end a few hundred metres away. The mountains go on shading their valleys.
 float mountainShade(QuenchSurfaceInput i, float visibility) {
     return visibility * quenchTexture2.SampleLevel(quenchSampler2, bayUV(i.world.xz), 0.0).w;
@@ -132,7 +137,8 @@ QuenchSurface bay(QuenchSurfaceInput i) {
     // ---- grass and soil
     const float green = saturate(soil.z + 0.24 * (mid - 0.5) + 0.26 * (broad.x - 0.5) + 0.22 * (small - 0.5));
     const float tone = saturate(0.5 + 0.55 * (wide - 0.5) + 0.45 * (mid - 0.5) + 0.60 * (broad.x - 0.5) + 0.3 * (small - 0.5));
-    float3 grass = bayGrass(smoothstep(0.22, 0.80, green), tone) * (0.46 + 1.08 * turf);
+    // From afar a sward is darker and warmer than its blades: they shade each other.
+    float3 grass = bayGrass(smoothstep(0.22, 0.80, green), tone) * (0.46 + 1.08 * turf) * float3(0.77, 0.74, 0.68);
     // Trodden ledges along the contours of steep grass.
     const float ledges = shows(1.6, w) * smoothstep(0.10, 0.24, steep) * (1.0 - smoothstep(0.38, 0.5, steep));
     const float tread = frac(h / 1.15 + 1.7 * mid + 0.7 * small);
@@ -266,8 +272,8 @@ QuenchSurface bay(QuenchSurfaceInput i) {
     s.occlusion *= quenchBakedShade(shape.z, i.world);
     // Between the tussocks around the eye (sections/BayGrass.cpp).
     const float sward = open * (1.0 - rock) * (1.0 - sandy) * (1.0 - under) * smoothstep(1.2, 2.0, h) * (1.0 - smoothstep(52.0, 82.0, range));
-    s.occlusion *= 1.0 - 0.42 * sward;
-    s.albedo *= 1.0 - 0.30 * sward;
+    s.occlusion *= 1.0 - 0.34 * sward;
+    s.albedo *= 1.0 - 0.14 * sward;
     return tilt(s, float3(bump.x, 0.0, bump.y) + wallBump * (1.0 - sandy));
 }
 #endif

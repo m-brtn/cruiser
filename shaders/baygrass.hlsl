@@ -4,6 +4,9 @@
 // InstanceDesc::custom: x the height of the blades (m), y their stiffness, z their flutter (m), w the reach (m).
 
 #define QUENCH_SURFACE_BACKLIGHT 0.42
+#if !QUENCH_SURFACE_HIT
+#define QUENCH_SURFACE_ENVIRONMENT bayEnvironment
+#endif
 #include "quench/Surface.hlsli"
 #if !QUENCH_SURFACE_HIT
 #include "quench/Wind.hlsli"
@@ -17,11 +20,18 @@ void bladeSway(inout QuenchVertexIn v, InstanceData instance) {
 #endif
 
 #if defined(QUENCH_STAGE_FRAGMENT)
+#if !QUENCH_SURFACE_HIT
+#include "BaySky.hlsli"
+#endif
 QuenchSurface blades(QuenchSurfaceInput i) {
     // Both faces of a blade take the light of the sward they stand in.
     i.normal.y = abs(i.normal.y);
     QuenchSurface s = quenchStandardSurface(i);
     s.backlightTint = float3(1.30, 1.12, 0.66);
+    // Each blade hides a part of the sky from the others. Their waxy sides mirror too little of it to turn a shaded
+    // hill grey.
+    s.occlusion *= 0.86;
+    s.roughness = max(s.roughness, 0.92);
     return s;
 }
 #endif

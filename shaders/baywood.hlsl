@@ -11,6 +11,7 @@
 // Textures: colour, facing, growth (w: the share of the sun past the mountains), fine patterns (w: leaves).
 #define QUENCH_SURFACE_BACKLIGHT quenchMaterial.params[0].x
 #define QUENCH_SURFACE_SUN_FILTER mountainShade
+#define QUENCH_SURFACE_ENVIRONMENT bayEnvironment
 #include "quench/Surface.hlsli"
 
 #ifndef BAY_SHADE
@@ -95,6 +96,7 @@ void bayTurn(inout QuenchVertexIn v, InstanceData instance, bool caster) {
 
 #if defined(QUENCH_STAGE_FRAGMENT)
 #include "IslandShade.hlsli"
+#include "BaySky.hlsli"
 
 // The shadow maps end a few hundred metres away. The mountains go on shading their valleys.
 float mountainShade(QuenchSurfaceInput i, float visibility) {

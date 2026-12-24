@@ -84,6 +84,7 @@ Result<void> Stands::init(SurfaceId plants, const Texture& texture) {
             // Crowns bring the light inside them in the vertex colour (canopy.hlsl).
             // Agave, cactus and grass have no map: their vertex colour is the pigment itself.
             if (leaf && !mat.baseColorTexture.empty()) finish.params[3].z = kind.wind == weather::TreeKind::Palm ? 2.f : 1.f;
+            finish.params[2].w = 1.f; // the light of the open sky (BaySky.hlsli)
             finish.params[3].x = -1.f;
             part.finer = m_scene.addMaterial(finish);
             finish.params[3].x = 1.f;

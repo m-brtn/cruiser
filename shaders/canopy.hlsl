@@ -2,6 +2,9 @@
 // cutouts. Compile without the petal, blade and branch atlas paths. Keep
 // the same trunk and crown motion for lighting and shadow maps.
 #define QUENCH_SURFACE_BACKLIGHT quenchMaterial.params[0].x
+#if !QUENCH_SURFACE_HIT
+#define QUENCH_SURFACE_ENVIRONMENT canopyEnvironment
+#endif
 #include "quench/Surface.hlsli"
 // A ray's hit (quench_add_ray_hits) takes the leaves' light from here, not their motion.
 #if !QUENCH_SURFACE_HIT
@@ -26,6 +29,15 @@ void canopyWind(inout QuenchVertexIn v, InstanceData instance) {
 
 #if defined(QUENCH_STAGE_FRAGMENT)
 #include "IslandShade.hlsli"
+#if !QUENCH_SURFACE_HIT
+#include "BaySky.hlsli"
+// The woods of the great bay stand on slopes that are seen whole from afar (params[2].w, sections/BayStands.cpp).
+float4 canopyEnvironment(QuenchSurfaceInput i, QuenchSurface s, float3 R, float roughness, float3 sunlight,
+                         inout float3 ambient) {
+    [branch] if (quenchMaterial.params[2].w > 0.5) return bayEnvironment(i, s, R, roughness, sunlight, ambient);
+    return float4(0.0, 0.0, 0.0, 0.0);
+}
+#endif
 #if !defined(QUENCH_SOLID_SURFACE) && !QUENCH_SURFACE_HIT
 void canopyCut(inout QuenchSurfaceInput i) {
     cayCoverage(i, i.custom.w == -0.125);
