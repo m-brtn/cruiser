@@ -970,6 +970,7 @@ public:
         // hot reload. The local environment supplies the missing sea below
         // the horizon before the water pass has run.
         scanSettings.configureMaterial = marineFinish(c.sand);
+        textures::configure(scanSettings, m_menu->textures());
 #if CRUISER_CLUSTER_LOD
         m_clusterPilot = c.clusterLod;
         if (m_clusterPilot) {
@@ -3351,7 +3352,9 @@ public:
 
     Result<void> initSpit(Context& c, Scene& s) {
         m_manager = std::make_unique<assets::AssetManager>(c.app.jobs(), c.app.assets().settings());
-        m_scans.emplace(s, *m_manager);
+        SceneAssetsSettings scanSettings;
+        textures::configure(scanSettings, m_menu->textures());
+        m_scans.emplace(s, *m_manager, scanSettings);
         if (auto r = loadKeyMaterials(c, s); !r) return r;
         if (auto r = loadReefModels(s, c.sand); !r) return r;
         if (auto r = loadStrandPlants(c, s, nullptr); !r) return r;
@@ -3547,6 +3550,7 @@ public:
         SceneAssetsSettings scanSettings;
         // The craft share the finishes of the town's harbour.
         if (m_isles) scanSettings.configureMaterial = marineFinish(c.sand);
+        textures::configure(scanSettings, m_menu->textures());
         m_scans.emplace(s, *m_manager, scanSettings);
         loadMarineFinishes();
         if (auto r = buildStrategyKeys(c, s); !r) return r;
@@ -4006,6 +4010,7 @@ public:
     }
 
     void updateAssets() {
+        textures::follow(*m_scans, m_menu->textures());
         m_manager->update();
         m_scans->update();
         if (m_spit || openSea() || m_houseReady) return;
@@ -4789,9 +4794,12 @@ public:
         settings.skyCubeSize = low ? 64 : 256;
         // Clouds redraw all six faces on camera cuts and changes of sky mode.
         settings.skyCubeFacesPerFrame = 1;
+        holdRays(settings, false);
         if (m_spit) {
             auto air = m_spitWeather;
             air.gather &= m_menu && m_menu->canTraceWater();
+            // The camera's height switches the gathered light, so its rays keep their data for the way down.
+            holdRays(settings, air.gather);
             air.configure(settings, camera.eye().y - m_desc.level, settings.marineClouds);
         }
         const SkyPreset& sky = kSkies[std::size_t(m_sky)];
@@ -5118,6 +5126,14 @@ public:
 
     std::optional<double> value(std::string_view name) const override {
         if (name == "reflection_filter") return waterImageFiltered(settings) ? 1.0 : 0.0;
+        if (name == "texture_size") return m_menu->textures();
+        if (name == "textures_changing") return textures::changing(*m_scans);
+        if (name == "texture_mib") {
+            std::uint64_t bytes = 0;
+            for (const auto& type : m_manager->stats().types)
+                if (type.name == "texture") bytes += type.memory.gpu;
+            return double(bytes) / double(1 << 20);
+        }
         if (name == "water_reflection_steps") return double(m_stats.waterReflectionSteps);
         if (name == "coral_heads") return m_corals.visible;
         if (name == "coral_close") return m_corals.close;
@@ -5776,6 +5792,7 @@ public:
             return true;
         }
         if (name == "helm_light" && m_menu) return m_menu->setLight(value);
+        if (name == "helm_textures" && m_menu) return m_menu->setTextures(value);
         // The choices of the graphics page as its file keeps them.
         if (name == "helm_graphics" && m_menu && (m_helm || m_strategy)) {
             m_menu->restore(value);

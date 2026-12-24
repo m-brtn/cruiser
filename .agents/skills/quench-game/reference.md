@@ -148,6 +148,9 @@ private:
   the light. With both set the prepass and the rays cover only what lies in reach, and `RenderStats::raysIdle`
   tells that nothing did. A surface function that discards by itself defines `QUENCH_SURFACE_CUT(i)` before
   `SurfaceEntries.hlsli`: a call that does only that.
+- **Ray data on the GPU.** `RenderSettings::rayHoldFrames` (600) frames after the last one that wanted rays their
+  acceleration structures and tables are freed, and built again at once when rays return (a hitch). Set 0 where the
+  game's own views switch rays off and on. `RenderStats::rayMemoryBytes` is what is held.
 - **Glossy paint and glass.** `MaterialDesc::clearCoat` (1 for lacquer or a pane), `clearCoatRoughness` (.03 to .1)
   and `clearCoatReflectance` (.04, a pane .08) add a reflecting layer over the material. A clear pane is an
   alpha-blended material of low opacity with a coat. A glTF's clear coat is cooked into the model.
@@ -420,6 +423,14 @@ to reload the next coarser cooked mesh. Check `m_crate.ready()` first. All place
 share one level. Keep the highest detail needed by any placement and use hysteresis around
 distance thresholds. While `m_crate->reloading()`, the old model stays visible and new requests
 return false. See `docs/assets.md`.
+
+For a texture quality setting call `m_sceneAssets->changeTextureSkipLevels(levels)` in the running game: 0 is
+full size, each level halves the sides. Loaded textures are read again in the background under the same handles;
+`texturesChanging()` counts the ones left. Set `SceneAssetsSettings::textureMinSize` (512, for example) so that small
+maps stay whole, and `textureSkipLimit` to let instruments and lettering give up fewer levels. `setTextureSkipLevels`
+changes later loads only. A texture's `source()` (`assets::TextureSource`: the file's `width`, `height`, `mipLevels`,
+`blocks` for a block format, `skipLevels()` for how many levels can go) and `skippedLevels()` tell what is resident.
+See `docs/assets.md`.
 
 Textures for the game's own materials: the handle is valid at once (white until loaded), so the material can be
 added in `init`. Keep the references as members, released before `SceneAssets` like the models.

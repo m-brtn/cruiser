@@ -1,0 +1,63 @@
+# The Textures choice changes the size of the maps in the running game, from the menu and back.
+section water
+windows off
+set helm 1
+until saltbay == 1 30
+until textures_changing == 0 20
+wait 0.3
+expect texture_size == 0
+expect texture_mib > 400
+mark texture_mib
+capture high.png
+tap Escape
+wait 0.08
+mark clock
+tap Down
+wait 0.05
+tap Return
+wait 0.1
+tap Down
+wait 0.05
+tap Down
+wait 0.05
+tap Left
+wait 0.1
+expect texture_size == 1
+until textures_changing == 0 20
+expect texture_mib < 260
+expect d_clock == 0
+capture menu.png
+tap Left
+wait 0.05
+expect texture_size == 2
+until textures_changing == 0 20
+expect texture_mib < 160
+tap Left
+wait 0.05
+expect texture_size == 0
+# Changing one's mind while the maps are still read: the last choice counts.
+tap Right
+wait 0.02
+tap Right
+wait 0.02
+tap Right
+wait 0.02
+expect texture_size == 0
+until textures_changing == 0 20
+expect d_texture_mib == 0
+tap Escape
+wait 0.05
+tap Escape
+wait 0.12
+capture back.png
+# A saved set of choices from before this one means full size, a longer one names it.
+set helm_graphics 322221012
+wait 0.05
+expect texture_size == 0
+set helm_graphics 32222101d2
+wait 0.05
+expect texture_size == 2
+set helm_graphics 32222101d
+wait 0.05
+expect texture_size == 0
+until textures_changing == 0 20

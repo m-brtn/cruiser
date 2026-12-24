@@ -567,6 +567,10 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     if(house_lod_api)
         list(APPEND house_tests water_house_lod water_house_transfer)
     endif()
+    file(STRINGS "${quench_SOURCE_DIR}/include/quench/render/SceneAssets.h" texture_size_api REGEX "changeTextureSkipLevels")
+    if(texture_size_api)
+        list(APPEND house_tests water_textures)
+    endif()
     add_test(NAME water_angler COMMAND cruiser --angler --frame-size 960x540 --offscreen --no-settings --no-audio
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_angler.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_angler)

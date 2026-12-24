@@ -1,5 +1,7 @@
 #pragma once
 
+#include "TextureSizes.h"
+
 #include <quench/app/App.h>
 #include <quench/app/Input.h>
 #include <quench/core/FileSystem.h>
@@ -29,6 +31,12 @@ template <class Stats>
 bool waterRaysActive(const Stats& stats) {
     if constexpr (requires { stats.waterReflectionsTraced; }) return stats.waterReflectionsTraced;
     return false;
+}
+
+// Whether a view that needs no rays for now keeps their data on the GPU, else the engine's hold time frees it.
+template <class Settings>
+void holdRays(Settings& settings, bool keep) {
+    if constexpr (requires { settings.rayHoldFrames; }) settings.rayHoldFrames = keep ? 0 : Settings{}.rayHoldFrames;
 }
 
 template <class Settings>
@@ -79,12 +87,15 @@ class CruiserMenu {
     bool savedRayShadows = false;
     // A saved lighting choice takes precedence over the device default and survives quality changes.
     int indirect = 0; // Light: sky, screen, hybrid, full
+    int textureSize = textures::High; // independent of the preset like the light
     bool hybridSupported = false;
     // Below 100% a temporal upscaler rebuilds the window's pixels from several frames (MetalFX; the renderer scales
     // bilinearly where there is none). Phones keep the bilinear scale their presets were chosen with.
     bool upscales = false;
     enum Light { SkyLight, ScreenLight, HybridLight, FullLight, LightCount };
-    static constexpr int indirectRow = Count + 1;
+    static constexpr int textureRow = 2; // under Render scale, where the engine can change the sizes
+    static constexpr int optionRow(int option) { return option + 1 + int(textures::supported && option > Scale); }
+    static constexpr int indirectRow = Count + 1 + int(textures::supported);
     static constexpr int rayRow = indirectRow + 1;
     static constexpr int distanceRow = rayRow + 1;
     static constexpr int rangeRow = distanceRow + 1;
@@ -115,6 +126,8 @@ class CruiserMenu {
         data += limitShadows ? '1' : '0';
         data += savedRayShadows ? '1' : '0';
         data += char('a' + indirect);
+        // Left out at full size: builds from before this choice refuse a longer file.
+        if (textureSize != textures::High) data += char('0' + textureSize);
         if (auto r = quench::fs::writeUserText(file, data); !r)
             quench::log::warning("cruiser", "Graphics preferences: {}", r.error());
     }
@@ -165,6 +178,15 @@ public:
     enum Result { Stay, Resume, Next, Restart, SwitchMode, ResetCamera, Rescue, FreeCruise };
     bool canTraceWater() const { return waterRaysSupported; }
     int mirrors() const { return quality[Mirrors]; }
+    int textures() const { return textures::supported ? textureSize : textures::High; }
+    // Scenarios: "high", "medium" or "low".
+    bool setTextures(std::string_view name) {
+        constexpr std::string_view names[]{"high", "medium", "low"};
+        const auto it = std::ranges::find(names, name);
+        if (!textures::supported || it == std::end(names)) return false;
+        textureSize = int(it - std::begin(names));
+        return true;
+    }
     // Scenarios choose the light without walking through the menu: "sky", "screen", "hybrid" or "full".
     bool setLight(std::string_view name) {
         constexpr std::string_view names[]{"sky", "screen", "hybrid", "full"};
@@ -219,7 +241,8 @@ public:
     // A saved set of choices: the five preset values, then optional flags in order of introduction. True when it
     // asked for more than this device has. Anything malformed is ignored.
     bool restore(std::string_view data) {
-        if (data.size() < Count || data.size() > Count + 4) return false;
+        if (data.size() < Count || data.size() > Count + 5) return false;
+        if (data.size() == Count + 5 && (data.back() < '0' || data.back() >= '0' + textures::SizeCount)) return false;
         Profile p{};
         for (std::size_t i = 0; i < Count; ++i) {
             p[i] = data[i] - '0';
@@ -231,7 +254,8 @@ public:
         distantScenery = data.size() == Count || data[Count] != '0';
         limitShadows = data.size() >= Count + 2 && data[Count + 1] == '1';
         savedRayShadows = data.size() >= Count + 3 && data[Count + 2] == '1';
-        if (data.size() == Count + 4) {
+        textureSize = data.size() == Count + 5 ? data.back() - '0' : textures::High;
+        if (data.size() >= Count + 4) {
             // Letters since Full. Profiles from before it hold digits, and their highest level becomes the new one.
             const char light = data[Count + 3];
             const int best = hybridSupported ? FullLight : ScreenLight;
@@ -374,6 +398,8 @@ public:
         if (focus == indirectRow) {
             const int count = hybridSupported ? LightCount : HybridLight;
             indirect = (indirect + count + step) % count;
+        } else if (textures::supported && focus == textureRow) {
+            textureSize = (textureSize + textures::SizeCount - step) % textures::SizeCount; // right: larger
         } else if (focus == rangeRow) {
             limitShadows = !limitShadows;
         } else if (focus == distanceRow) {
@@ -383,7 +409,7 @@ public:
             if (index == 3) index = step > 0 ? -1 : 3;
             quality = presets[(index + 3 + step) % 3];
         } else {
-            const auto idx = std::size_t(focus - 1);
+            const auto idx = std::size_t(focus - 1 - int(textures::supported && focus > textureRow));
             if (idx == Mirrors && quality[Waves] == 0) return Stay;
             const int choices = idx == Mirrors && !canTraceWater() ? 2 : sizes[idx];
             quality[idx] = (quality[idx] + choices + step) % choices;
@@ -443,6 +469,7 @@ public:
                            "Strategy"};
         const char* names[]{"Preset",
                             "Render scale",
+                            "Textures",
                             "Water",
                             "Shadows",
                             "Clouds",
@@ -453,6 +480,7 @@ public:
                             "Shadow range"};
         constexpr const char* values[][5] = {{"Performance", "Balanced", "Quality", "Custom"},
                                              {"60 %", "75 %", "90 %", "100 %", "50 %"},
+                                             {"High", "Medium", "Low"},
                                              {"Low", "Medium", "High"},
                                              {"1024", "2048", "4096"},
                                              {"Off", "Layer", "Volumetric"},
@@ -461,7 +489,8 @@ public:
                                              {"Off", "On"},
                                              {"Off", "On"},
                                              {"Full", "120 m max"}};
-        static_assert(std::size(names) == rangeRow + 1 && std::size(values) == std::size(names));
+        static_assert(std::size(names) == rangeRow + 1 + int(!textures::supported) &&
+                      std::size(values) == std::size(names));
         for (int i = 0; i < l.rows; ++i) {
             const auto r = l.row(i);
             const float y = 76 + float(i) * 44;
@@ -498,8 +527,9 @@ public:
                 arrow(315, y, 1, mint);
                 continue;
             }
-            if (graphics && i == Mirrors + 1 && quality[Waves] == 0) {
-                label(27, y, 15, muted, names[i]);
+            const int named = i + int(!textures::supported && i >= textureRow);
+            if (graphics && i == optionRow(Mirrors) && quality[Waves] == 0) {
+                label(27, y, 15, muted, names[named]);
                 label(243, y, 14, muted, "Sky only", 0.5f);
                 continue;
             }
@@ -516,16 +546,18 @@ public:
             if (mainPage && !strategy && !isles && i == rescueRow)
                 label(299, y, 13, mint, app.mobile() ? "Rescue" : "Rescue   /   L", 1);
             const int mainIndex = !CurrentSettings::supported && i >= currentRow ? i + 1 : i;
-            label(27, y, 15, primary ? ink : white, graphics ? names[i] : main[mainIndex]);
+            label(27, y, 15, primary ? ink : white, graphics ? names[named] : main[mainIndex]);
             if (graphics) {
                 const int v = i == rangeRow      ? int(limitShadows)
                               : i == distanceRow ? int(distantScenery)
                               : i == rayRow      ? int(rayActive)
                               : i == indirectRow ? indirect
-                              : i                ? quality[std::size_t(i - 1)]
-                                                 : profile();
-                const bool fallback = i == Mirrors + 1 && v == 2 && !mirrorActive;
-                const char* value = fallback ? "SSR fallback" : values[i][v];
+                              : named == textureRow ? textureSize
+                              : i == 0           ? profile()
+                              : i == 1           ? quality[Scale]
+                                                 : quality[std::size_t(named - 2)];
+                const bool fallback = i == optionRow(Mirrors) && v == 2 && !mirrorActive;
+                const char* value = fallback ? "SSR fallback" : values[named][v];
                 if (i == indirectRow && v > 0) {
                     if (activeLight == Indirect::Sky) value = "Sky fallback";
                     if (activeLight == Indirect::Probes) value = "Grid only";

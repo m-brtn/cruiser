@@ -612,6 +612,16 @@ costs far less in a large window. Phones stretch the smaller picture. A first st
 of far more pixels than 1080p, such as a Retina screen's, chooses a scale with about as many
 pixels as 1080p. A saved choice always wins.
 
+**Graphics → Textures** sets how much graphics memory the surface maps take. **High** keeps their full
+size. **Medium** halves both sides of every map larger than 512 pixels and **Low** halves them once more.
+Dials, switch labels and lettering stop at half size so that they stay legible. Around the start pier the maps hold
+about 570, 160 and 70 MB. The change also shows while the game is paused. It does not depend on the
+quality preset. Use it when memory is short: it is not meant to raise the frame rate. A larger share
+belongs to ray tracing: once no choice in the menu uses rays, their data (about 1 GB in Saltbay) is freed
+after some ten seconds. The row needs a Quench
+build with `changeTextureSkipLevels`. Scenarios use `set helm_textures high|medium|low` and read
+`texture_mib`.
+
 Choose **Graphics → Indirect light** to compare the seats, roof and controls as the
 boat turns relative to the sun. **Sky** uses ambient sky light. **Screen** adds light
 from nearby surfaces visible in the frame. **Hybrid** combines that pass with a
