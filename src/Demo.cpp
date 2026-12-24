@@ -45,6 +45,10 @@
 #include <string>
 #include <vector>
 
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
+
 namespace demo {
 
 using namespace quench;
@@ -1187,9 +1191,10 @@ constexpr const char* kHelp =
     "  --fastback              drive the Fastback GT in town\n"
     "  --cay172                start aboard the Cay 172 floatplane\n"
     "  --yacht                 start on the 40 m motor yacht\n"
-    "  --helm                  drive the cruiser with WASD, C for chase view, R to reset, F to cycle cruises\n"
+    "  --helm                  start in the home lagoon at the cruiser's helm: the whole fleet, the town and the rescues\n"
     "  --fps                   start with the F3 readout, including FPS during live play\n"
-    "  --isles                 cruise the archipelago with the Jet 190, Angler, Sport Cruiser or Cay 172\n"
+    "  --isles                 the great bay and the archipelago with the Jet 190, Angler, Sport Cruiser or Cay 172\n"
+    "                          (without options the game starts here)\n"
     "  --section water         open the scene controls instead of driving immediately\n"
     "  --section spit          inspect Tern Spit in isolation (C cycles cameras)\n"
     "  --tour [SECONDS]        show every section in turn, SECONDS each (default 8); any input stops it\n"
@@ -1286,9 +1291,14 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
         }
     }
     if (args.empty() || (args.size() == 1 && flags.fps)) {
-        flags.helm = true;
 #ifdef CRUISER_START
+        flags.helm = true;
         flags.cruise = CRUISER_START;
+#elif defined(__APPLE__) && TARGET_OS_IPHONE
+        // Nobody has run the great bay on a phone yet, and a phone cannot change the level from the menu.
+        flags.helm = true;
+#else
+        flags.section = "isles"; // the great bay, the main scene
 #endif
     }
 #if CRUISER_ISLES_ONLY

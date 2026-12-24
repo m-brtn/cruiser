@@ -329,14 +329,17 @@ void GreatBay::shade(const View& view) {
     if (glm::dot(view.towardSun, m_shadeSun) > .99996f) return;
     m_shadeSun = view.towardSun;
     m_shadeResult = std::make_shared<Shade>();
-    m_shadeJob = m_jobs.run("Bay shade", [survey = m_survey, result = m_shadeResult, sun = view.towardSun] {
+    m_shadeResult->growth.resize(m_survey->plants.size());
+    // One job aside. In a browser, where jobs share the frame's thread, a few rows at a time.
+    const auto rows = std::uint32_t(m_survey->half);
+    m_shadeJob = m_jobs.parallelFor("Bay shade", rows, m_jobs.workerCount() ? rows : 4,
+                                    [survey = m_survey, result = m_shadeResult, sun = view.towardSun](std::uint32_t begin, std::uint32_t end) {
         const Survey& s = *survey;
-        result->growth.resize(s.plants.size());
         const float flat = glm::length(glm::vec2(sun.x, sun.z));
         const bool day = sun.y > .002f && flat > .02f;
         const glm::vec2 toward = day ? glm::vec2(sun.x, sun.z) / flat : glm::vec2(0);
         const float rise = day ? sun.y / flat : 1.f;
-        for (int z = 0; z < s.half; ++z)
+        for (int z = int(begin); z < int(end); ++z)
             for (int x = 0; x < s.half; ++x) {
                 const auto k = std::size_t(z) * std::size_t(s.half) + std::size_t(x);
                 const float h = s.sample(2 * x, 2 * z);

@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.28)
 if(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0 CACHE STRING "Minimum macOS version" FORCE)
 endif()
-project(Cruiser VERSION 0.32.0 LANGUAGES C CXX)
+project(Cruiser VERSION 0.33.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 5851c3a3f870d012b03713c9081805d1a908a444)
+    GIT_TAG 27ec5b49f0ac02e9339a628d7f7a8df058b26c88)
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -34,8 +34,8 @@ if(QUENCH_HEADLESS)
     return()
 endif()
 
-# The short cruise for the website: the archipelago, four craft and only the assets they use.
-option(CRUISER_ISLES "Build the archipelago's four-craft cruise without the town" OFF)
+# The game for the website: the great bay and the archipelago, four craft and only the assets they use.
+option(CRUISER_ISLES "Build the great bay and the archipelago with four craft, without the town" OFF)
 
 include(assets_src/vessels/models.cmake)
 set(finish_colors
@@ -80,10 +80,10 @@ set(cook_options)
 if(CRUISER_ISLES)
     list(FILTER cruiser_vessels INCLUDE REGEX "^vessels/(jet-190|angler|sport-cruiser|bowrider)-")
     # Bowrider and yacht finishes stay: the Sport Cruiser and the helms share them.
-    set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail)|great-bay")
+    set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail)|great-bay-(plants|relief)")
     list(FILTER finish_colors EXCLUDE REGEX "${unused}")
     list(FILTER finish_data EXCLUDE REGEX "${unused}")
-    list(FILTER finish_files EXCLUDE REGEX "saltmarsh/|-garden|tern-spit|trial-ledge|great-bay")
+    list(FILTER finish_files EXCLUDE REGEX "saltmarsh/|-garden|tern-spit|trial-ledge")
     # Keep the slots of the packed models, the tool rejects any others.
     file(STRINGS "${profile}" slots REGEX "^vessels/(jet-190|angler|sport-cruiser|bowrider)-")
     list(JOIN slots "\n" slot_lines)
@@ -96,6 +96,13 @@ if(CRUISER_ISLES)
 endif()
 quench_cook_assets(cruiser_finishes SOURCE_DIR assets_src TEXTURES ${finish_colors} DATA_TEXTURES ${finish_data}
     FILES ${finish_files} ${cook_options})
+set(bay_pictures)
+if(CRUISER_ISLES)
+    # Sheets of forty small pictures of plants. At the size of the other textures a tree would have 64 pixels.
+    quench_cook_assets(cruiser_bay_pictures SOURCE_DIR assets_src TEXTURES strand/great-bay-plants.png
+        DATA_TEXTURES strand/great-bay-relief.png TEXTURE_FORMAT basis TEXTURE_MAX_SIZE 2560)
+    set(bay_pictures cruiser_bay_pictures)
+endif()
 set(cruiser_models
     ${cruiser_vessels} strand/strand-key-lod0.glb strand/strand-branch-lod0.glb strand/tern-spit-lod0.glb
     strand/corals.glb strand/reef-lagoon.glb strand/reef-lip.glb
@@ -117,7 +124,7 @@ set(cruiser_models
     vegetation/sea-oats-1-lod3.glb vegetation/sea-oats-2-lod3.glb vegetation/sea-oats-3-lod3.glb
     vehicles/GTBody.glb vehicles/GTWheel.glb vehicles/GTCaliper.glb vehicles/GTBrake.glb vehicles/GTReverse.glb)
 if(CRUISER_ISLES)
-    list(FILTER cruiser_models EXCLUDE REGEX "^vehicles/|vegetation/(garden|highland)|strand/(tern-spit|corals|reef-(lagoon|lip))")
+    list(FILTER cruiser_models EXCLUDE REGEX "^vehicles/|vegetation/garden|strand/(tern-spit|corals|reef-(lagoon|lip))")
 endif()
 # The mobile and desktop distance bands select authored members directly.
 # A second simplification inside each member wastes space and can break
@@ -175,7 +182,7 @@ quench_add_game(cruiser
     ICON icon/icon.png
     ASSETS assets
     ORIENTATIONS all
-    COOKED_ASSETS cruiser_shared cruiser_finishes cruiser_licences
+    COOKED_ASSETS cruiser_shared cruiser_finishes ${bay_pictures} cruiser_licences
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
             src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayGrass.cpp
@@ -193,7 +200,7 @@ if(CRUISER_START)
 endif()
 
 if(CRUISER_ISLES)
-    set_property(SOURCE src/Demo.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_ISLES_ONLY=1)
+    set_property(SOURCE src/Demo.cpp src/sections/WaterSection.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_ISLES_ONLY=1)
 endif()
 
 # Quench merges the asset folders incrementally. A map that now shares a

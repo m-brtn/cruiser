@@ -3862,8 +3862,29 @@ public:
         m_menu->strategy = m_strategy.has_value();
         m_menu->isles = m_isles;
         m_menu->woods = m_bayStands.has_value();
+#ifndef CRUISER_ISLES_ONLY
+        m_menu->elsewhere = !m_spit && c.app.canRelaunch() && !c.app.scripted();
+#endif
         m_menu->onCall = m_rescue.has_value();
         if (m_strategy || m_helm) startGraphics();
+    }
+
+    // The other level in a new process, which keeps the engine's own options.
+    void changeLevel(Context& c) {
+        std::vector<std::string> args;
+        const auto old = c.app.arguments();
+        for (std::size_t i = 0; i < old.size(); ++i) {
+            if (old[i] == "--section" || old[i] == "--strategy-km") ++i;
+            else if (!startsScene(old[i])) args.push_back(old[i]);
+        }
+        args.push_back(m_isles ? "--helm" : "--isles");
+        if (auto r = c.app.relaunch(args); !r) log::error("cruiser", "{}", r.error());
+    }
+    static bool startsScene(std::string_view flag) {
+        constexpr std::string_view flags[]{"--isles",  "--helm",  "--strategy", "--saltbay", "--saltmarsh", "--bowrider",
+                                           "--spark",  "--rescue", "--angler",  "--pilot",   "--thunder",   "--jet",
+                                           "--sloop",  "--tiki",   "--fastback", "--cay172",  "--yacht"};
+        return std::ranges::find(flags, flag) != std::end(flags);
     }
 
     void startGraphics() {
@@ -4406,6 +4427,11 @@ public:
                 }
                 m_menu->open = false;
                 m_pressedPads.fill(false);
+                if (action == CruiserMenu::Elsewhere) {
+                    changeLevel(c);
+                    sectionTime = m_clock;
+                    return;
+                }
                 if (action == CruiserMenu::SwitchMode) {
                     c.playSection = m_strategy ? "water" : "strategy";
                     sectionTime = m_clock;

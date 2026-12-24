@@ -159,10 +159,10 @@ class CruiserMenu {
         V origin;
         int rows;
         float height;
-        Layout(const App& app, Page page, bool strategy, bool onCall, bool isles, bool woods)
+        Layout(const App& app, Page page, bool strategy, bool onCall, bool isles, bool woods, bool elsewhere)
             : rows(page == Page::Graphics  ? treeRow + int(woods)
                    : page == Page::Current ? int(std::size(currentNames))
-                                           : onCall ? 4 : isles ? switchRow : mainRows + int(!strategy)),
+                                           : onCall ? 4 : (isles ? switchRow : mainRows + int(!strategy)) + int(elsewhere && !strategy)),
               height(66.f + 44.f * rows + (strategy && page == Page::Main ? 60.f : 0.f)) {
             auto a = app.safeArea();
             u = std::min({float(a.width) / 370.f, float(a.height) / (height + 12.f), 1.55f});
@@ -184,6 +184,10 @@ public:
     // The archipelago's short fleet has neither the strategy chart nor the rescue dispatch.
     bool isles = false;
     bool woods = false; // the great bay's stand in this level
+    // The great bay and the home lagoon are two levels too large to keep side by side. The last row of either starts
+    // the game again in the other one, on desktops.
+    bool elsewhere = false;
+    int elsewhereRow() const { return !elsewhere || strategy || onCall ? -1 : isles ? switchRow : mainRows + 1; }
     static constexpr std::array isleRoutes{jet, angler, 0, cay};
     int nextRoute(int cruise) const {
         if (!isles) return (cruise + 1) % routeCount;
@@ -195,13 +199,13 @@ public:
     // the two main modes. Free cruise alone also has a rescue dispatch.
     static constexpr int rescueRow = switchRow;
     V rowCenter(const App& app, int i) const {
-        return Layout(app, page, strategy, onCall, isles, woods).row(i).center();
+        return Layout(app, page, strategy, onCall, isles, woods, elsewhere).row(i).center();
     }
     quench::ui::FontId hudFont() const { return font; }
     float renderScale() const { return scales[quality[Scale]]; }
     float shadowRange(float distance) const { return limitShadows ? std::min(distance, 120.f) : distance; }
     bool distanceEnabled() const { return distantScenery; }
-    enum Result { Stay, Resume, Next, Restart, SwitchMode, ResetCamera, Rescue, FreeCruise };
+    enum Result { Stay, Resume, Next, Restart, SwitchMode, ResetCamera, Rescue, FreeCruise, Elsewhere };
     bool canTraceWater() const { return waterRaysSupported; }
     int mirrors() const { return quality[Mirrors]; }
     int textures() const { return textures::supported ? textureSize : textures::High; }
@@ -334,7 +338,7 @@ public:
     Result input(const App& app, Settings& settings, bool back, int& minute, int& sky, int skyCount,
                  CurrentSettings& current) {
         const auto& in = app.input();
-        const Layout l(app, page, strategy, onCall, isles, woods);
+        const Layout l(app, page, strategy, onCall, isles, woods, elsewhere);
         const bool graphics = page == Page::Graphics;
         const bool mainPage = page == Page::Main;
         const int rows = l.rows;
@@ -423,6 +427,7 @@ public:
                 focus = 0;
                 return Stay;
             }
+            if (focus == elsewhereRow()) return Elsewhere;
             if (!strategy && !isles && focus == rescueRow) return Rescue;
             if (focus == routeRow) return strategy ? ResetCamera : Next;
             return focus == restartRow ? Restart : SwitchMode;
@@ -462,7 +467,7 @@ public:
     void draw(const App& app, int cruise, float speed, int minute, std::string_view weather, bool rayActive,
               bool mirrorActive, Indirect activeLight, const CurrentSettings& current, bool manual, bool flying) const {
         using namespace quench::ui;
-        const Layout l(app, page, strategy, onCall, isles, woods);
+        const Layout l(app, page, strategy, onCall, isles, woods, elsewhere);
         const bool graphics = page == Page::Graphics;
         const bool mainPage = page == Page::Main;
         auto canvas = Canvas::screen(app);
@@ -590,7 +595,7 @@ public:
             if (mainPage && !strategy && !isles && i == rescueRow)
                 label(299, y, 13, mint, app.mobile() ? "Rescue" : "Rescue   /   L", 1);
             const int mainIndex = !CurrentSettings::supported && i >= currentRow ? i + 1 : i;
-            label(27, y, 15, primary ? ink : white, graphics ? names[named] : main[mainIndex]);
+            label(27, y, 15, primary ? ink : white, graphics ? names[named] : i == elsewhereRow() ? (isles ? "Home lagoon" : "Great bay") : main[mainIndex]);
             if (graphics) {
                 const int v = i == treeRow       ? trees
                               : i == rangeRow    ? int(limitShadows)
