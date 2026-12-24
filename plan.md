@@ -27,20 +27,14 @@
 
   [What has been compared](devlog/2026-12-24.md) · [Rules per texture](src/sections/TextureSizes.h)
 
-- [ ] **Bring the great bay into the main branch.** The high island north of the archipelago lies on the branch `great-bay`
-  of this repository, of Saltwind and of Quench. So far it was judged in captures and recorded frames only.
-  - [ ] **Play it.** Cruise along the shores and fly over the mountains in a window, by day, in the evening, at night and
-    in a storm, by default and at the highest graphics settings.
+- [ ] **Finish the great bay.** The high island north of the archipelago is the scene the game starts in since 0.33.0.
   - [ ] **Choose a tree distance.** Compare the six steps of **Graphics → Tree distance** from the plane, by their look
     and by the FPS in the menu, and decide on the default.
-  - [ ] **Look for the border between models and pictures.** Trees now change one by one. If a border still shows in
+  - [ ] **Look for the border between models and pictures.** Trees change one by one. If a border still shows in
     flight, match the brightness of the pictures to the models, against the sun first.
-  - [ ] **Merge Quench first.** Run its `tools/check.sh full` and `step web` and look at the water's captures,
-    then move the pin of the game.
-  - [ ] **Squash before a push.** The branches hold several versions of the same large files in Git LFS: 743 MB here
-    instead of 174, 1,431 MB in Saltwind instead of 344.
-  - [ ] **Choose what the browser demo gets.** Its build leaves the island out. Run the build and see that the short
-    cruise still works without it.
+  - [ ] **Try it on an iPhone.** Nobody has. Until then the game starts in the home lagoon there.
+  - [ ] **Bring the whole fleet, Last Light and Strategy to the bay.** They are in the home lagoon, and the menu starts
+    the game again to get there.
   - [ ] **Finish the plants in Saltwind.** Bay rum, fig and guava berry need sheets with simple leaves. The sea stack
     waits for a place off the headlands.
   - [ ] **Give trees a body.** A boat and a plane pass through them today.
@@ -167,7 +161,7 @@ change unnoticed from the water, from the car and from the plane.
 | Fastback GT | [Управление автомобилем](README.md#drive-the-fastback-gt) · [Модель](assets_src/vehicles/CREDITS.md) | [Поездка](scenarios/water_fastback.txt) |
 | Спасательные операции | [Last Light](README.md#last-light) · [Lifeline](README.md#lifeline) | [Last Light](tests/LastLightTests.cpp) · [Lifeline](tests/LifelineTests.cpp) |
 | Вода и погода | [Отражения и графика](README.md#views-and-graphics) · [Пена и брызги](devlog/2026-12-23.md#the-spray-at-the-bow) | [Вид с воздуха](scenarios/water_aerial.txt) · [Погода](scenarios/strategy_weather.txt) |
-| Острова и растительность | [Tern Spit](README.md#tern-spit) · [Great bay](README.md#great-bay) · [Рельеф дна](README.md#seabed-design-rules) · [Посадки](AGENTS.md#coastal-planting) | [Strand Key](scenarios/strategy_strand.txt) · [Great bay](scenarios/isles_bay.txt) · [Рощи](scenarios/water_groves.txt) |
+| Острова и растительность | [Tern Spit](README.md#tern-spit) · [Рельеф дна](README.md#seabed-design-rules) · [Посадки](AGENTS.md#coastal-planting) | [Strand Key](scenarios/strategy_strand.txt) · [Рощи](scenarios/water_groves.txt) |
 | Большие карты | [Масштаб и подгрузка островов](README.md#large-chart-experiments) | [Переход между районами](scenarios/strategy_crossing.txt) · [Горизонт](scenarios/strategy_horizon.txt) |
 
 ## Разработка
