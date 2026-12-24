@@ -1,5 +1,6 @@
 #pragma once
 
+#include <quench/SimulationLod.h>
 #include <quench/core/Jobs.h>
 #include <quench/render/MeshStream.h>
 #include <quench/render/Scene.h>
@@ -52,7 +53,8 @@ struct View {
     float pixelScale = 900; // pixels of a metre at a metre
     glm::vec3 towardSun{0, 1, 0};
     float level = 0; // the water at rest
-    float models = 1; // the share of their usual reach that models of plants have, 0 pictures only
+    float models = 1;               // the reach of the models of plants over their usual one, 0 pictures only
+    quench::SimulationView sight{}; // what the frame shows. Everything counts as seen by default
 };
 
 class GreatBay {

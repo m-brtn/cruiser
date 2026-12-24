@@ -9,7 +9,7 @@
 #include <string>
 
 // The plants of the great bay that stand near the eye: the catalogue's models at three levels of detail, moving in the
-// wind. Past modelRange() their pictures take over (BayWoods.h).
+// wind. Past modelRange() times View::models their pictures take over (BayWoods.h).
 namespace demo::bay {
 
 class Stands {
@@ -63,7 +63,7 @@ private:
     std::shared_ptr<const Flora> m_flora;
     std::vector<Kind> m_kinds; // as Flora::models
     std::vector<Stand> m_stands;
-    float m_reach = 0;
+    float m_reach = 0; // usual, of the largest plant (m)
     int m_standing = 0;
 };
 

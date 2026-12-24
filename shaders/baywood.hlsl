@@ -6,7 +6,8 @@
 // Vertex: position the middle of the picture (the foot in a shadow), normal the ground's, tangent.x the height of the
 // middle over the foot / 32, tangent.y how far it leans with the slope, uv the corner + 2 x (place in the sheet, turn
 // of the plant in 256ths), color.r a warm or cool green, g how close the wood stands, a half the picture's side (m).
-// Instance: custom.x the reach of the models, y where shadows on the ground begin, z where they end (m).
+// Instance: custom.x the reach of the models, y where shadows on the ground begin, z where they end (m), w 1 when none
+// begins before the model of its plant ends.
 // Material: params[0].x light through the leaves, yzw the survey's west, north and 1 / side.
 // Textures: colour, facing, growth (w: the share of the sun past the mountains), fine patterns (w: leaves).
 #define QUENCH_SURFACE_BACKLIGHT quenchMaterial.params[0].x
@@ -51,6 +52,9 @@ void bayTurn(inout QuenchVertexIn v, InstanceData instance, bool caster) {
     float3 right, up;
     float2 frame;
     float between;
+    // Models stand near the eye. Each plant changes over at its own distance.
+    const float range = bayModelRange(side) * instance.custom.x + 10.0 * (v.color.r - 0.5);
+    const float cover = smoothstep(range - 12.0, range, distance);
 #if BAY_SHADE
     const float3 ground = normalize(v.normal);
     bayAxes(sun, right, up);
@@ -60,14 +64,12 @@ void bayTurn(inout QuenchVertexIn v, InstanceData instance, bool caster) {
     p -= sun * (dot(p, ground) / max(dot(sun, ground), 0.14));
     p += ground * (0.22 + 0.0011 * distance);
     const float shown = smoothstep(instance.custom.y - 30.0, instance.custom.y + 20.0, distance) *
+                        lerp(1.0, cover, instance.custom.w) *
                         (1.0 - smoothstep(0.72, 1.0, distance / instance.custom.z)) * smoothstep(0.05, 0.14, sun.y);
     v.position += side > 0.0 && shown > 0.0 ? p : float3(0.0, 0.0, 0.0);
     v.color.b = shown;
     v.normal = ground;
 #else
-    // Models stand near the eye. Each plant changes over at its own distance.
-    const float range = bayModelRange(side) * instance.custom.x + 10.0 * (v.color.r - 0.5);
-    const float cover = smoothstep(range - 12.0, range, distance);
     const float3 d = caster ? sun : toEye / max(distance, 1e-3);
     bayAxes(d, right, up);
     bayFrames(d, turn, frame, between);

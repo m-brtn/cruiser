@@ -31,6 +31,8 @@
   of this repository, of Saltwind and of Quench. So far it was judged in captures and recorded frames only.
   - [ ] **Play it.** Cruise along the shores and fly over the mountains in a window, by day, in the evening, at night and
     in a storm, by default and at the highest graphics settings.
+  - [ ] **Choose a tree distance.** Compare the four steps of **Graphics → Tree distance** from the plane, by their look
+    and by the FPS in the menu, and decide on the default.
   - [ ] **Merge Quench first.** Run its `tools/check.sh full` and `step web` and look at the water's captures,
     then move the pin of the game.
   - [ ] **Squash before a push.** The branches hold several versions of the same large files in Git LFS: 743 MB here

@@ -3687,7 +3687,7 @@ public:
         if (!m_survey) return {};
         m_bayPatterns = m_scans->loadTexture("strand/great-bay-ground.ktx2");
         m_bay.emplace(s, c.app.jobs(), m_survey);
-        if (auto r = m_bay->init(c.bay, m_bayPatterns->texture(), bayView()); !r) return r;
+        if (auto r = m_bay->init(c.bay, m_bayPatterns->texture(), bayView(c)); !r) return r;
         const auto flora = bay::Flora::load();
         if (!flora) return {};
         m_bayPictures = {m_scans->loadTexture("strand/great-bay-plants.ktx2"),
@@ -3768,13 +3768,22 @@ public:
             glm::smoothstep(.45f, .85f, m_survey->plantsAt(at).x) * (1.f - glm::smoothstep(.35f, .85f, up));
         m_shade += share * (shade - m_shade);
     }
-    bay::View bayView() const {
+    bay::View bayView(const Context& c) const {
         const float height = m_stats.renderHeight ? float(m_stats.renderHeight) : 1080.f;
+        const float aspect = float(c.app.pixelWidth()) / float(std::max(1u, c.app.pixelHeight()));
         return {.eye = camera.eye(),
                 .pixelScale = .5f * height / std::tan(.5f * camera.fovY),
                 .towardSun = skyDirection(m_night ? std::max(m_elevation, 8.f) : m_elevation, m_azimuth),
                 .level = m_desc.level,
-                .models = m_bayModels};
+                .models = m_bayModels * m_menu->treeReach(),
+                .sight = SimulationView(camera.view(), camera.fovFor(aspect), aspect, .18f)};
+    }
+
+    // The plants of the great bay: models near the eye, pictures beyond.
+    void growBay(Context& c, float dt) {
+        if (m_bayStands) m_bayStands->update(bayView(c), m_weather, dt);
+        if (m_bayWoods)
+            m_bayWoods->update(bayView(c), c.renderer.effects().sunShadows == render::SunShadows::RayTraced);
     }
 
     void restartStrategy(bool operation = false) {
@@ -3845,6 +3854,7 @@ public:
         });
         m_menu->strategy = m_strategy.has_value();
         m_menu->isles = m_isles;
+        m_menu->woods = m_bayStands.has_value();
         m_menu->onCall = m_rescue.has_value();
         if (m_strategy || m_helm) startGraphics();
     }
@@ -3853,9 +3863,13 @@ public:
         applyDistantScenery();
         settings.shadowDistance = m_menu->shadowRange(m_cruiseShadowDistance);
         settings.sunShadows = m_menu->startWithRayShadows() ? SunShadows::RayTraced : SunShadows::ShadowMaps;
-        // As far as the woods around the great bay are models. Their pictures farther off light themselves.
+        lightLeaves();
+    }
+    // As far as the woods around the great bay are models. Their pictures farther off light themselves.
+    void lightLeaves() {
         [&](auto& s) {
-            if constexpr (requires { s.backlightRange; }) s.backlightRange = m_isles ? 160.f : 0.f;
+            if constexpr (requires { s.backlightRange; })
+                s.backlightRange = m_isles ? 42.f + 118.f * m_menu->treeReach() : 0.f;
         }(settings);
     }
 
@@ -4348,6 +4362,7 @@ public:
                 camera = m_pauseView;
                 int minute = timeOfDay(), sky = m_sky;
                 const bool distanceBefore = m_menu->distanceEnabled();
+                const float treesBefore = m_menu->treeReach();
                 const auto previousCurrent = m_current;
                 const auto action = m_menu->input(c.app, settings, back, minute, sky, int(kSkies.size()), m_current);
                 if (previousCurrent != m_current) updateCurrent();
@@ -4368,6 +4383,10 @@ public:
                         // The normal update is suspended while comparing the same paused view.
                         updateTreeDetail();
                         updatePalmWind(0.f);
+                    }
+                    if (treesBefore != m_menu->treeReach()) {
+                        lightLeaves();
+                        growBay(c, 1e-4f); // next to no time: the trees around keep the bend they paused with
                     }
                     if (changed || waterBefore != settings.water || cloudsBefore != settings.clouds) {
                         applyConditions();
@@ -4515,12 +4534,9 @@ public:
 #endif
         if (m_drone) camera = *m_drone;
         if (m_survey) openToShade(m_freeze || cameraCut ? 1.f : 1.f - std::exp(-float(std::min(frameDt, .1)) / .7f));
-        if (m_bay) m_bay->update(bayView());
-        if (m_baySward) m_baySward->update(bayView());
-        if (m_bayStands)
-            m_bayStands->update(bayView(), m_weather, m_freeze ? 0.f : cameraCut ? 0.f : float(std::min(frameDt, .1)));
-        if (m_bayWoods)
-            m_bayWoods->update(bayView(), c.renderer.effects().sunShadows == render::SunShadows::RayTraced);
+        if (m_bay) m_bay->update(bayView(c));
+        if (m_baySward) m_baySward->update(bayView(c));
+        growBay(c, m_freeze || cameraCut ? 0.f : float(std::min(frameDt, .1)));
         // A vessel switch briefly sets the orbit to the default berth. Only
         // the eye sent to the renderer should trigger an expensive model reload.
         updateQuayDetail(c);
@@ -6006,6 +6022,11 @@ public:
         }
         if (name == "helm_light" && m_menu) return m_menu->setLight(value);
         if (name == "helm_textures" && m_menu) return m_menu->setTextures(value);
+        if (name == "helm_trees" && m_menu && number) {
+            if (!m_menu->setTrees(int(*number))) return false;
+            lightLeaves();
+            return true;
+        }
         if (name == "texture_fit" && flag) {
             m_coarseTime = 0;
             return textures::setFit(*m_scans, *flag);

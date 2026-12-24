@@ -99,7 +99,7 @@ Result<void> Stands::init(SurfaceId plants, const Texture& texture) {
     for (std::size_t k = 0; k < m_kinds.size(); ++k)
         for (const auto& level : m_kinds[k].parts)
             if (!level[0].mesh && !level[1].mesh) return Error{"No near model of " + m_flora->models[k].name};
-    for (const auto& model : m_flora->models) m_reach = std::max(m_reach, modelRange(2.f * model.half) + 6.f);
+    for (const auto& model : m_flora->models) m_reach = std::max(m_reach, modelRange(2.f * model.half));
     return {};
 }
 
@@ -184,19 +184,20 @@ void Stands::update(const View& view, const weather::Weather& weather, float dt)
         const glm::vec2 low(m_flora->west + float(x) * side, m_flora->north + float(z) * side);
         return glm::distance(eye, glm::clamp(eye, low, low + side));
     };
-    const bool high = view.eye.y - view.level > m_survey->ground(eye) + m_reach + 60.f;
+    const float reach = m_reach * view.models + 6.f;
+    const bool high = view.eye.y - view.level > m_survey->ground(eye) + reach + 60.f;
     std::erase_if(m_stands, [&](Stand& stand) {
-        if (!high && gap(stand.x, stand.z) < m_reach + 16.f) return false;
+        if (!high && gap(stand.x, stand.z) < reach + 16.f) return false;
         for (auto& plant : stand.plants) clear(plant);
         return true;
     });
     if (!high) {
         const int cx = int(std::floor((eye.x - m_flora->west) / side)),
                   cz = int(std::floor((eye.y - m_flora->north) / side));
-        const int n = int(std::ceil(m_reach / side)) + 1;
+        const int n = int(std::ceil(reach / side)) + 1;
         for (int z = cz - n; z <= cz + n; ++z)
             for (int x = cx - n; x <= cx + n; ++x)
-                if (!m_flora->square(x, z).empty() && gap(x, z) < m_reach &&
+                if (!m_flora->square(x, z).empty() && gap(x, z) < reach &&
                     std::ranges::none_of(m_stands, [&](const Stand& s) { return s.x == x && s.z == z; }))
                     raise(x, z);
     }
@@ -207,13 +208,15 @@ void Stands::update(const View& view, const weather::Weather& weather, float dt)
             const glm::vec3 at = plant.middle + glm::vec3(0, view.level, 0);
             const float distance = glm::distance(view.eye, at);
             const float share = modelShare(plant.half, plant.shade, view.models, distance);
-            if (share <= 0) {
+            const float range = modelRange(plant.half);
+            // Farther out than usual a model only stands where the frame shows it or the shadow it throws.
+            const auto shadow = -view.towardSun * (plant.height / std::max(view.towardSun.y, .2f));
+            if (share <= 0 || (distance > range + 6.f && !view.sight.relevant(at, 1.45f * plant.half, shadow))) {
                 if (plant.fine >= 0) clear(plant);
                 continue;
             }
             ++m_standing;
             const auto& kind = m_kinds[plant.kind];
-            const float range = modelRange(plant.half);
             const float first = glm::clamp(3.4f * plant.height, 9.f, .36f * range);
             const float second = glm::clamp(6.5f * plant.height, 16.f, .70f * range);
             plant.medium = exchange(plant.medium, distance, second, dt);
