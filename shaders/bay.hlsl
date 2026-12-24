@@ -5,6 +5,7 @@
 
 #define QUENCH_SURFACE_SUN_FILTER mountainShade
 #if !QUENCH_SURFACE_HIT
+#define QUENCH_SURFACE_TRACED_SUN mountainRays
 #define QUENCH_SURFACE_ENVIRONMENT bayEnvironment
 #endif
 #include "quench/Surface.hlsli"
@@ -19,6 +20,8 @@
 float mountainShade(QuenchSurfaceInput i, float visibility) {
     return visibility * quenchTexture2.SampleLevel(quenchSampler2, bayUV(i.world.xz), 0.0).w;
 }
+// Rays toward the sun end after a kilometre.
+float3 mountainRays(QuenchSurfaceInput i, float3 visibility) { return visibility * mountainShade(i, 1.0); }
 #endif
 
 // 1 where a pattern of this size (m) shows at a pixel that covers w (m), 0 where it would alias.

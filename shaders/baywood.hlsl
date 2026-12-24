@@ -11,6 +11,7 @@
 // Textures: colour, facing, growth (w: the share of the sun past the mountains), fine patterns (w: leaves).
 #define QUENCH_SURFACE_BACKLIGHT quenchMaterial.params[0].x
 #define QUENCH_SURFACE_SUN_FILTER mountainShade
+#define QUENCH_SURFACE_TRACED_SUN ownShade
 #define QUENCH_SURFACE_ENVIRONMENT bayEnvironment
 #include "quench/Surface.hlsli"
 
@@ -103,6 +104,10 @@ float mountainShade(QuenchSurfaceInput i, float visibility) {
     const float2 uv = (i.world.xz - quenchMaterial.params[0].yz) * quenchMaterial.params[0].w;
     return visibility * quenchTexture2.SampleLevel(quenchSampler2, uv, 0.0).w;
 }
+
+// Rays toward the sun start on the picture, which faces the eye and not the sun, and meet no other picture. A crown
+// has its own shade below. Of the land around it the survey's map tells.
+float3 ownShade(QuenchSurfaceInput i, float3 visibility) { return mountainShade(i, 1.0).xxx; }
 
 // The share of the sun on the leaves of a crown's far side and of its lit side.
 static const float crownShade = 0.10, crownLight = 0.64;
