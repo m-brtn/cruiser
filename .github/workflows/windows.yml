@@ -1,0 +1,105 @@
+# The Windows build of the game on GitHub's runner (MSVC, Ninja). The Mac cannot build it, and a rented Windows machine
+# with an RTX GPU then only has to download and run it. By hand, or on a push to windows-rtx. Not a check: the runner
+# has no GPU, so nothing of the game runs here.
+name: Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      engine:
+        description: Quench branch, tag or commit (empty for the pinned one)
+        default: ""
+  push:
+    branches: [windows-rtx]
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    name: Windows x64 (MSVC, Ninja)
+    runs-on: windows-2025
+    timeout-minutes: 240
+    env:
+      SCCACHE_GHA_ENABLED: "true"
+      # A push builds against the engine's branch of the same name; a run by hand against the pin or the input.
+      ENGINE: ${{ github.event_name == 'push' && github.ref_name || inputs.engine }}
+    steps:
+      # Scenarios and shader sources are read as they are in the repository (LF).
+      - name: Keep LF line endings
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@v7
+        with:
+          lfs: true
+
+      - name: Quench
+        if: env.ENGINE != ''
+        uses: actions/checkout@v7
+        with:
+          repository: m-brtn/Quench
+          ref: ${{ env.ENGINE }}
+          path: build/quench
+
+      - name: Visual Studio developer environment (x64)
+        shell: pwsh
+        run: |
+          $before = @{}
+          Get-ChildItem env: | ForEach-Object { $before[$_.Name] = $_.Value }
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          Import-Module (Join-Path $vs 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
+          Enter-VsDevShell -VsInstallPath $vs -SkipAutomaticLocation -DevCmdArguments '-arch=x64 -host_arch=x64'
+          Get-ChildItem env: | Where-Object { $before[$_.Name] -ne $_.Value } |
+            ForEach-Object { "$($_.Name)=$($_.Value)" } | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - uses: mozilla-actions/sccache-action@v0.0.11
+
+      - name: Configure
+        shell: bash
+        run: |
+          engine=()
+          [ -n "$ENGINE" ] && engine=("-DFETCHCONTENT_SOURCE_DIR_QUENCH=$(cygpath -m "$PWD/build/quench")")
+          cmake --preset release -B build/win-pc -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl \
+            -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded \
+            -DCMAKE_C_COMPILER_LAUNCHER=sccache -DCMAKE_CXX_COMPILER_LAUNCHER=sccache "${engine[@]}"
+
+      - name: Build
+        shell: bash
+        run: |
+          status=0
+          cmake --build build/win-pc --target cruiser -- -k 0 2>&1 | tee build-windows.log || status=$?
+          sccache --show-stats || true
+          exit $status
+
+      - name: Package
+        shell: pwsh
+        run: |
+          ./tools/windows/package-release.ps1
+          Move-Item build/Cruiser-Saltbay-Windows/assets build/cruiser-assets
+          Get-ChildItem build/Cruiser-Saltbay-Windows | Select-Object Name, Length
+
+      # Two parts: after a change of code only the small one has to be downloaded again.
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cruiser-exe
+          path: build/Cruiser-Saltbay-Windows
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cruiser-assets
+          path: build/cruiser-assets
+          compression-level: 3
+          if-no-files-found: error
+
+      - name: Upload the log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-logs
+          path: build-windows.log
+          if-no-files-found: ignore
