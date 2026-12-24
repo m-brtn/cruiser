@@ -222,12 +222,15 @@ QuenchSurface bay(QuenchSurfaceInput i) {
     [branch] if (under > 0.0) {
         // Dead leaves of a few centimetres around the eye, drifts of them further off.
         const Pattern leaves = relieved(turned(xz, 0.6, 0.8), turned(gx, 0.6, 0.8), turned(gy, 0.6, 0.8), 1.3);
-        const float leaf = lerp(near.w, leaves.v.w, 0.75 * shows(0.5, w));
+        // From above the repeats of a few metres would show: a noise without any takes over.
+        const float close = shows(0.045, w);
+        const float drifts = 0.36 * far.w + 0.20 * near.w + 0.44 * (0.55 * valueNoise(xz / 2.3 + 6.0) + 0.45 * valueNoise(xz / 0.9 + 11.0));
+        const float leaf = lerp(lerp(0.52, drifts, shows(1.6, w)), lerp(near.w, leaves.v.w, 0.75), close);
         const float3 brown = lerp(float3(0.150, 0.092, 0.044), float3(0.205, 0.152, 0.088), smoothstep(0.35, 0.7, small));
         const float3 litter = lerp(float3(0.026, 0.018, 0.010), brown, leaf * leaf) * (0.6 + 0.7 * small);
         const float shrubby = smoothstep(0.42, 0.62, 0.55 * mid + 0.45 * small + 0.28 * (soil.z - 0.5));
         ground = lerp(ground, lerp(litter, bayLeaves(near.w) * 1.15, 0.75 * shrubby * smoothstep(25.0, 120.0, range)), under * (1.0 - 0.7 * rock));
-        fallen = shows(0.5, w) * 0.0055 * turned(float2(leaves.x.w, leaves.y.w), 0.6, -0.8);
+        fallen = close * 0.0055 * turned(float2(leaves.x.w, leaves.y.w), 0.6, -0.8);
     }
     // Past the reach of the pictures: the mean of the crowns with the shade between them.
     const float away = smoothstep(4600.0, 5400.0, range) * smoothstep(0.05, 0.4, woods);
