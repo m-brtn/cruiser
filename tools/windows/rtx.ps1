@@ -65,6 +65,7 @@ if ($Task -eq 'state') {
 # The scenario on both drivers, then the median frame time of every region side by side.
 if ($Task -eq 'rays') {
     $table = [ordered]@{}
+    $passes = @{} # GPU ms of every timed range of the views with all the light, where the driver has timestamps
     $failed = 0
     foreach ($driver in 'direct3d12', 'vulkan') {
         $dir = "$Out\$Scenario-$([IO.Path]::GetFileNameWithoutExtension($Exe))-$driver"
@@ -83,10 +84,26 @@ if ($Task -eq 'rays') {
                 if (-not $table.Contains($matches[1])) { $table[$matches[1]] = [ordered]@{ region = $matches[1] } }
                 $row = $table[$matches[1]]
                 $row["$driver p50"] = $matches[4]; $row["$driver p95"] = $matches[5]; $row["$driver cpu"] = $matches[6]
+                if ($line -match 'gpu ms avg [\d.]+ min [\d.]+ p10 [\d.]+ p50 ([\d.]+)') { $row["$driver gpu"] = $matches[1] }
+            }
+            if ($line -match 'perf: (\w+)_full: GPU busy ms p50 per timed range: (.*?); top-level') {
+                $view = $matches[1]
+                foreach ($item in $matches[2] -split ', ') {
+                    $name, $ms = $item -split ' '
+                    if (-not $passes[$name]) { $passes[$name] = @{ pass = $name; most = 0.0 } }
+                    $passes[$name][$view] = $ms
+                    $passes[$name].most = [Math]::Max($passes[$name].most, [double]$ms)
+                }
             }
         }
     }
     $table.Values | ForEach-Object { [pscustomobject]$_ } | Format-Table -AutoSize | Out-String -Width 160 | Tee-Object -FilePath "$Out\$Scenario-$([IO.Path]::GetFileNameWithoutExtension($Exe)).txt"
+    $views = $passes.Values | ForEach-Object { $_.Keys } | Where-Object { $_ -notin 'pass', 'most' } | Sort-Object -Unique
+    $passes.Values | Where-Object { $_.most -ge 0.15 } | Sort-Object { -$_.most } | ForEach-Object {
+        $row = [ordered]@{ pass = $_.pass }
+        foreach ($view in $views) { $row[$view] = $_[$view] }
+        [pscustomobject]$row
+    } | Format-Table -AutoSize | Out-String -Width 160 | Tee-Object -FilePath "$Out\$Scenario-$([IO.Path]::GetFileNameWithoutExtension($Exe))-passes.txt"
     exit $failed
 }
 
