@@ -199,7 +199,7 @@ QuenchSurface baywood(QuenchSurfaceInput i) {
     const float2 sunny = lerp(float2(0.62, 0.78), float2(crownShade, crownLight), spray);
     const float direct = lerp(1.0, saturate(lerp(sunny.x, sunny.y, smoothstep(-0.45, 0.20, lit)) + 0.5 * tuft), saturate(3.0 * leafy));
     n.xy += lean;
-    s.backlightTint = float3(1.55, 1.70, 0.60) * leafy * lerp(3.2, 1.0, spray) * (1.0 + 1.2 * tuft);
+    s.backlightTint = float3(1.55, 1.70, 0.60) * leafy * lerp(1.7, 1.0, spray) * (1.0 + 1.2 * tuft);
     s.normal = normalize(right * n.x + up * n.y + toward * max(n.z, 0.05));
     float shelter = facing.w * saturate(1.0 + 1.1 * tuft);
     // In a closed wood the lower half of a crown stands in the shade of its neighbours.

@@ -10378,6 +10378,12 @@ private:
     // The moist air over a warm sea: on both sides of the horizon a glowing band, golden under a low sun, in place of
     // a hard line. It belongs to fair weather; a closing cover greys it, storms and sea mist have their own air.
     void seaAir(Environment& e, const glm::vec3& sun) const {
+        if (stormSky() && m_bay && !m_night) {
+            // A hill in the rain is never brighter than the cloud behind it, and its top stands above the spray.
+            e.fogDensity *= .36f;
+            e.fogFalloff = std::max(e.fogFalloff, .009f);
+            e.fogColor *= .62f;
+        }
         if (stormSky() || m_sky == skyIndex("mist")) return;
         const auto& sky = kSkies[std::size_t(m_sky)];
         const float cover = glm::smoothstep(.45f, .95f, sky.coverage);
