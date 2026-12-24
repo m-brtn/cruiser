@@ -148,6 +148,8 @@ function Test-Crashes([string]$Scenario) {
 # drivers. None of them measures time, so they run at once.
 function Test-Engine {
     $env:QUENCH_DXR = $env:QUENCH_VKRT = '1'
+    $images = "$Out\images" # what a failed comparison saw, a folder for each run
+    if (Test-Path $images) { Remove-Item -Recurse -LiteralPath $images }
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $tests = "$Engine\build\windows-release\tests"
     $runs = @([pscustomobject]@{ name = 'headless'; driver = 'direct3d12'; exe = 'ctest.exe'; options = '--preset windows-release -j4 --timeout 300 -L "^(core|physics|assets|audio|animation|navigation|weather|particles|water|ecs|net|assistant)$"' })
@@ -156,6 +158,8 @@ function Test-Engine {
     }
     $runs = foreach ($run in $runs) {
         $env:SDL_GPU_DRIVER = $env:QUENCH_TEST_GPU_DRIVER = $run.driver
+        $env:QUENCH_TEST_IMAGES = "$images\$($run.name)"
+        New-Item -ItemType Directory -Force -Path $env:QUENCH_TEST_IMAGES | Out-Null
         $more = if ($run.options) { @{ ArgumentList = $run.options } } else { @{} }
         $process = Start-Process -FilePath $run.exe @more -WorkingDirectory $Engine -PassThru -NoNewWindow -RedirectStandardOutput "$Out\test-$($run.name).txt" -RedirectStandardError "$Out\test-$($run.name)-errors.txt"
         $null = $process.Handle
@@ -168,6 +172,7 @@ function Test-Engine {
         Write-Host ("{0}: exit code {1} after {2:n0} s" -f $run.name, $run.process.ExitCode, $clock.Elapsed.TotalSeconds)
         $lines | Select-String -Pattern 'tests passed|cases: |^\s*FAIL|\*\*\*' | Select-Object -Last 12 | ForEach-Object { Write-Host '  ' $_.Line.Substring(0, [Math]::Min(170, $_.Line.Length)) }
     }
+    Get-ChildItem $images -Recurse -Filter *.bmp | ForEach-Object { Start-Process msedge -ArgumentList "file:///$($_.FullName -replace '\\', '/')" }
 }
 
 # The captures of the last runs side by side in the browser.
