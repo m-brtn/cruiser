@@ -4,3 +4,6 @@
 *.psd filter=lfs diff=lfs merge=lfs -text
 *.exr filter=lfs diff=lfs merge=lfs -text
 assets_src/materials/marine/*.png filter=lfs diff=lfs merge=lfs -text
+*.plants filter=lfs diff=lfs merge=lfs -text
+*.survey filter=lfs diff=lfs merge=lfs -text
+assets_src/strand/*.png filter=lfs diff=lfs merge=lfs -text

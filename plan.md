@@ -27,6 +27,22 @@ of new and updated models and how to check it in the game.
 
   [What has been compared](devlog/2026-12-24.md) · [Rules per texture](src/sections/TextureSizes.h)
 
+- [ ] **Finish the great bay.** The high island north of the archipelago is the scene the game starts in since 0.33.0.
+  - [ ] **Choose a tree distance.** Compare the six steps of **Graphics → Tree distance** from the plane, by their look
+    and by the FPS in the menu, and decide on the default.
+  - [ ] **Look for the border between models and pictures.** Trees change one by one. If a border still shows in
+    flight, match the brightness of the pictures to the models, against the sun first.
+  - [ ] **Try it on an iPhone.** Nobody has. Until then the game starts in the home lagoon there.
+  - [ ] **Bring the whole fleet, Last Light and Strategy to the bay.** They are in the home lagoon, and the menu starts
+    the game again to get there.
+  - [ ] **Finish the plants in Saltwind.** Bay rum, fig and guava berry need sheets with simple leaves. The sea stack
+    waits for a place off the headlands.
+  - [ ] **Give trees a body.** A boat and a plane pass through them today.
+  - [ ] **Free memory of ray tracing.** The pictures of distant trees fill its structures although no ray meets them.
+    This needs a flag in Quench.
+
+  [The great bay](README.md#great-bay) · [Nine views](scenarios/isles_bay.txt) · [What was measured and what is open](devlog/2026-12-24.md)
+
 ### Boat materials and bump mapping
 
 Before marking any of the four refinements or two new boats below complete, check its

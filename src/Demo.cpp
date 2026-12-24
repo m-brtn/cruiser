@@ -19,6 +19,10 @@
 #include <demo_propwash_shaders.h>
 #include <demo_sand_shaders.h>
 #include <demo_shore_shaders.h>
+#include <demo_bay_shaders.h>
+#include <demo_baygrass_shaders.h>
+#include <demo_bayshade_shaders.h>
+#include <demo_baywood_shaders.h>
 #include <demo_bridge_shaders.h>
 #include <demo_inlay_shaders.h>
 #include <demo_sailcloth_shaders.h>
@@ -40,6 +44,10 @@
 #include <format>
 #include <string>
 #include <vector>
+
+#ifdef __APPLE__
+#include <TargetConditionals.h>
+#endif
 
 namespace demo {
 
@@ -173,6 +181,33 @@ Result<void> DemoGame::init(App& app) {
     const auto cloth = solid(shaders::demo_sailcloth, "woven sails", {});
     const auto bulkhead = solid(shaders::demo_bulkhead, "Mistral bulkhead", {});
     const auto cay = solid(shaders::demo_cay, "fading keys", {}, 5);
+    const auto bay = solid(shaders::demo_bay, "great bay", {}, 5);
+    const auto woods = m_renderer->addSurface({
+        .vertexShader = shaders::demo_baywood.find("surface_vs"),
+        .fragmentShader = shaders::demo_baywood.find("surface_fs"),
+        .basicFragmentShader = shaders::demo_baywood.find("surface_basic_fs"),
+        .shadowVertexShader = shaders::demo_baywood.find("surface_shadow_vs"),
+        .shadowFragmentShader = shaders::demo_baywood.find("surface_shadow_fs"),
+        .gbufferShader = shaders::demo_baywood.find("surface_gbuffer_fs"),
+        .name = "far woods",
+    });
+    if (!woods) return Error{woods.error()};
+    const auto woodShade = m_renderer->addSurface({
+        .vertexShader = shaders::demo_bayshade.find("surface_vs"),
+        .fragmentShader = shaders::demo_bayshade.find("surface_fs"),
+        .basicFragmentShader = shaders::demo_bayshade.find("surface_basic_fs"),
+        .name = "shadows of the far woods",
+    });
+    if (!woodShade) return Error{woodShade.error()};
+    const auto hillGrass = m_renderer->addSurface({
+        .vertexShader = shaders::demo_baygrass.find("surface_vs"),
+        .fragmentShader = shaders::demo_baygrass.find("surface_fs"),
+        .basicFragmentShader = shaders::demo_baygrass.find("surface_basic_fs"),
+        .shadowVertexShader = shaders::demo_baygrass.find("surface_shadow_vs"),
+        .gbufferShader = shaders::demo_baygrass.find("surface_gbuffer_fs"),
+        .name = "hill grass",
+    });
+    if (!hillGrass) return Error{hillGrass.error()};
     surface = render::BowSpray::addSurface(*m_renderer);
     if (!surface) log::warning("demo", "bow wave surface: {}", surface.error());
     const auto breaker = surface ? *surface : render::SurfaceId{};
@@ -188,7 +223,7 @@ Result<void> DemoGame::init(App& app) {
     });
     if (!surface) return Error{surface.error()};
     m_context.emplace(Context{app, *m_renderer, checker, plants, canopy, shore, sand, breaker, wash, *surface, bridge, inlay, cay,
-                              garden, cloth, bulkhead, plume});
+                              garden, cloth, bulkhead, plume, bay, *woods, *woodShade, *hillGrass});
     m_context->strategyWidth = m_flags.strategyWidth;
     m_context->detailHud = m_flags.fps;
     m_context->clusterLod = m_flags.clusterLod;
@@ -1156,9 +1191,10 @@ constexpr const char* kHelp =
     "  --fastback              drive the Fastback GT in town\n"
     "  --cay172                start aboard the Cay 172 floatplane\n"
     "  --yacht                 start on the 40 m motor yacht\n"
-    "  --helm                  drive the cruiser with WASD, C for chase view, R to reset, F to cycle cruises\n"
+    "  --helm                  start in the home lagoon at the cruiser's helm: the whole fleet, the town and the rescues\n"
     "  --fps                   start with the F3 readout, including FPS during live play\n"
-    "  --isles                 cruise the archipelago with the Jet 190, Angler, Sport Cruiser or Cay 172\n"
+    "  --isles                 the great bay and the archipelago with the Jet 190, Angler, Sport Cruiser or Cay 172\n"
+    "                          (without options the game starts here)\n"
     "  --section water         open the scene controls instead of driving immediately\n"
     "  --section spit          inspect Tern Spit in isolation (C cycles cameras)\n"
     "  --tour [SECONDS]        show every section in turn, SECONDS each (default 8); any input stops it\n"
@@ -1255,9 +1291,14 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
         }
     }
     if (args.empty() || (args.size() == 1 && flags.fps)) {
-        flags.helm = true;
 #ifdef CRUISER_START
+        flags.helm = true;
         flags.cruise = CRUISER_START;
+#elif defined(__APPLE__) && TARGET_OS_IPHONE
+        // Nobody has run the great bay on a phone yet, and a phone cannot change the level from the menu.
+        flags.helm = true;
+#else
+        flags.section = "isles"; // the great bay, the main scene
 #endif
     }
 #if CRUISER_ISLES_ONLY

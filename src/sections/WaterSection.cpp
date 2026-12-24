@@ -40,6 +40,10 @@
 #include "FleetBoat.h"
 #include "FleetLights.h"
 #include "Gloss.h"
+#include "BayGrass.h"
+#include "BayStands.h"
+#include "BayWoods.h"
+#include "GreatBay.h"
 #include "Harbour.h"
 #include "HarbourBoat.h"
 #include "HarbourMenu.h"
@@ -158,6 +162,9 @@ constexpr std::array<const char*, std::size_t(View::Count)> kViewNames{
     "Into the sun",    "Under the water", "Island town",  "Lighthouse",    "Sand spit",
     "Coral beach",     "Over the keys",   "Patch reefs",  "Eastern sound", "Coral Key lane",
     "Anchored yacht",  "Outer palms",     "Eelgrass",     "Quay road", "East reef", "Tube sponges"};
+// The yacht and the aircraft from their chase cameras, with room to orbit (m).
+constexpr float kNearReach = 80.f;
+
 constexpr std::array<std::string_view, std::size_t(View::Count)> kViewIds{
     "lagoon", "beach", "air",  "pier",  "sea",    "low",   "under", "island",   "lighthouse", "spit",
     "cay",    "keys",  "reef", "sound", "street", "yacht", "palms", "eelgrass", "quay",
@@ -609,10 +616,10 @@ constexpr float kBoatBeam = 1.16f; // half the width
 
 // Welded channel marker. The float, tower and lantern share one moving
 // mesh. Its paint coordinates stay in the local frame as the marker rolls.
-MeshData buoyMesh() {
+MeshData buoyMesh(glm::vec3 red = {0.39f, 0.038f, 0.019f}, glm::vec3 band = {0.67f, 0.59f, 0.44f}) {
     using glm::vec3;
     MeshData mesh;
-    const vec3 red(0.39f, 0.038f, 0.019f), white(0.67f, 0.59f, 0.44f), iron(0.073f, 0.059f, 0.047f);
+    const vec3 white(0.67f, 0.59f, 0.44f), iron(0.073f, 0.059f, 0.047f);
     const vec3 rubber(0.023f, 0.025f, 0.024f);
     const auto ring = [&](float h, float r, float tube, vec3 color) {
         append(mesh, torusMesh(r, tube, 48, 8), placed({0, h, 0}), color);
@@ -637,7 +644,7 @@ MeshData buoyMesh() {
     ring(0.35f, 0.54f, 0.012f, red);
     appendPost(mesh, {0, 0.36f, 0}, 0.304f, 0.068f, iron);
     shell(0.426f, 0.47f, 0.235f, 0.183f, red);
-    shell(0.896f, 0.245f, 0.183f, 0.156f, white);
+    shell(0.896f, 0.245f, 0.183f, 0.156f, band);
     shell(1.141f, 0.277f, 0.156f, 0.126f, red);
     for (float h : {0.49f, 0.85f, 1.19f}) ring(h, 0.281f - h * 0.11f, 0.009f, red * 0.63f);
     for (int i = 0; i < 12; ++i) {
@@ -843,6 +850,7 @@ public:
         m_moorings.assign(homes().begin(), homes().end());
         settings.water = Water::Medium;
         filterWaterImage(settings, true);
+        mirrorBehindNear(settings, kNearReach);
         settings.clouds = Clouds::Volumetric;
         settings.cloudResolution = 0.5f;
         settings.cloudTemporal = true;
@@ -1229,35 +1237,11 @@ public:
         plantDunes(town, bluffs[1], woods[1]);
         gatherStands();
         m_lightBase = {hill.x, groundAt(hill).height, hill.y};
-        const LightStation station;
-        const auto install = [&](const MeshData& part, float code, std::string_view name,
-                                 InstanceId* out = nullptr) -> Result<void> {
-            const auto id = addMesh(s, part);
-            if (!id) return Error{id.error()};
-            const bool clear = code == 5 || code == 7;
-            const auto material = s.addMaterial({.surface = c.sand,
-                                                 .blend = clear ? BlendMode::AlphaBlend : BlendMode::Opaque,
-                                                 .shadows = clear ? ShadowMode::None : ShadowMode::Auto,
-                                                 .params = {glm::vec4(0), glm::vec4(code, 0, 0, 0)},
-                                                 .name = name});
-            const auto base = code >= 8 ? m_houseBase : m_lightBase;
-            const auto instance = s.addInstance({.mesh = *id,
-                                                 .material = material,
-                                                 .transform = placed(base),
-                                                 .custom = glm::vec4(base, 0),
-                                                 .castsShadows = !clear});
-            if (out) *out = instance;
-            return {};
-        };
-        if (auto r = install(station.wall, 3, "light tower"); !r) return r;
-        if (auto r = install(station.fittings, 4, "gallery"); !r) return r;
-        if (auto r = install(station.glass, 5, "lantern panes"); !r) return r;
-        if (auto r = install(station.lens, 6, "Fresnel optic", &m_lens); !r) return r;
-        if (auto r = install(station.shaft, 7, "lit air", &m_beam); !r) return r;
+        if (auto r = raiseLight(c, s); !r) return r;
         m_houseBase = {kHouse.x, groundAt(kHouse).height, kHouse.y};
         const KeeperHouse house;
-        if (auto r = install(house.timber, 8, "weatherboard", &m_house); !r) return r;
-        if (auto r = install(house.hardware, 9, "house fittings"); !r) return r;
+        if (auto r = raisePart(c, s, house.timber, 8, "weatherboard", m_houseBase, &m_house); !r) return r;
+        if (auto r = raisePart(c, s, house.hardware, 9, "house fittings", m_houseBase); !r) return r;
         // Rocks: a group that stands out of the lagoon, a few on the beach.
         struct Rock {
             glm::vec2 at;
@@ -2456,6 +2440,13 @@ public:
         return {int(std::floor(p.x / float(sectorSize))), int(std::floor(p.y / float(sectorSize)))};
     }
 
+    // How far the shallow bank under the archipelago has given way to the surveyed sea around it.
+    static float offBank(glm::vec2 p) {
+        const float ragged = valueNoise(p / 210.f) - .5f + .4f * (valueNoise(p / 67.f + 5.f) - .5f);
+        return glm::smoothstep(740.f, bankEnd, glm::length(p) + 170.f * ragged * glm::smoothstep(1190.f, 980.f, glm::length(p)));
+    }
+    static constexpr float bankEnd = 1200.f;
+
     // Sample past the edges before grading. The 12-cell apron exceeds the
     // maximum relief divided by the grade, plus the final smoothing stencil.
     std::vector<glm::vec2> channelGrid(glm::vec2 origin, int n) const {
@@ -2471,6 +2462,16 @@ public:
                     samples[j * (n + 1) + i].y = cover;
             }
         strategy::grade(depths, glm::ivec2(side), glm::vec2(channelStep), .15f);
+        if (m_survey)
+            for (int j = 0; j <= n; ++j)
+                for (int i = 0; i <= n; ++i) {
+                    const auto p = origin + channelStep * glm::vec2(i, j);
+                    const float deep = offBank(p);
+                    if (deep <= 0) continue;
+                    auto& y = depths[(j + pad) * side + i + pad];
+                    y = glm::mix(y, m_survey->ground(p), deep);
+                    samples[j * (n + 1) + i].y *= 1.f - deep;
+                }
         for (int j = 0; j <= n; ++j)
             for (int i = 0; i <= n; ++i)
                 samples[j * (n + 1) + i].x = depths[(j + pad) * side + i + pad];
@@ -2492,7 +2493,7 @@ public:
         return it->second.samples;
     }
 
-    static MeshData channelMesh(glm::vec2 origin, int n, const std::vector<glm::vec2>& grid) {
+    MeshData channelMesh(glm::vec2 origin, int n, const std::vector<glm::vec2>& grid) const {
         MeshData bed;
         bed.vertices.reserve(grid.size());
         bed.indices.reserve(6 * n * n);
@@ -2501,7 +2502,9 @@ public:
                 const auto a = std::uint32_t(j * (n + 1) + i), b = a + n + 1;
                 const auto p = origin + channelStep * glm::vec2(i, j);
                 bed.vertices.push_back({{p.x, grid[a].x, p.y}, {0, 1, 0}, {}, {.82f, .74f, .51f, 1.f - grid[a].y}});
-                if (i != n && j != n) bed.indices.insert(bed.indices.end(), {a, b, a + 1, b, b + 1, a + 1});
+                // The great bay's own tiles draw the ground past the bank.
+                const bool drawn = !m_survey || glm::distance(p, glm::vec2(0)) < bankEnd + 2.f * channelStep;
+                if (i != n && j != n && drawn) bed.indices.insert(bed.indices.end(), {a, b, a + 1, b, b + 1, a + 1});
             }
         return bed;
     }
@@ -2511,6 +2514,7 @@ public:
         int n = channelCells;
         const auto* grid = &m_channel;
         if (cell.x < 0 || cell.y < 0 || cell.x >= n || cell.y >= n) {
+            if (m_survey) return {m_survey->ground(p), 0};
             if (!archipelago().half) return channel(p);
             const auto id = sectorAt(p);
             cell = (p - glm::vec2(id.first, id.second) * float(sectorSize)) / channelStep;
@@ -2762,6 +2766,35 @@ public:
                     .transform = stand.pose, .custom = stand.sway, .castsShadows = level < 3});
             }
         }
+    }
+
+    // A part of the light station. sand.hlsl tells their finishes apart by the code.
+    static Result<void> raisePart(Context& c, Scene& s, const MeshData& part, float code, std::string_view name,
+                                  glm::vec3 base, InstanceId* out = nullptr) {
+        const auto id = addMesh(s, part);
+        if (!id) return Error{id.error()};
+        const bool clear = code == 5 || code == 7;
+        const auto material = s.addMaterial({.surface = c.sand,
+                                             .blend = clear ? BlendMode::AlphaBlend : BlendMode::Opaque,
+                                             .shadows = clear ? ShadowMode::None : ShadowMode::Auto,
+                                             .params = {glm::vec4(0), glm::vec4(code, 0, 0, 0)},
+                                             .name = name});
+        const auto instance = s.addInstance({.mesh = *id,
+                                             .material = material,
+                                             .transform = placed(base),
+                                             .custom = glm::vec4(base, 0),
+                                             .castsShadows = !clear});
+        if (out) *out = instance;
+        return {};
+    }
+    // The tower at m_lightBase.
+    Result<void> raiseLight(Context& c, Scene& s) {
+        const LightStation station;
+        if (auto r = raisePart(c, s, station.wall, 3, "light tower", m_lightBase); !r) return r;
+        if (auto r = raisePart(c, s, station.fittings, 4, "gallery", m_lightBase); !r) return r;
+        if (auto r = raisePart(c, s, station.glass, 5, "lantern panes", m_lightBase); !r) return r;
+        if (auto r = raisePart(c, s, station.lens, 6, "Fresnel optic", m_lightBase, &m_lens); !r) return r;
+        return raisePart(c, s, station.shaft, 7, "lit air", m_lightBase, &m_beam);
     }
 
     Result<void> loadStrandPlants(Context& c, Scene& s, strategy::Groves::Part* driftwood) {
@@ -3539,6 +3572,8 @@ public:
         m_shelves.resize(archipelago().islands.size());
         channelCells = archipelago().half ? 2 * sectorCells : 320;
         const glm::vec2 origin(-channelCells * channelStep * .5f);
+        if (m_isles) m_survey = bay::Survey::load();
+        if (m_survey) m_moorings.assign(homes().begin(), homes().end());
         m_channel = channelGrid(origin, channelCells);
         auto bed = channelMesh(origin, channelCells, m_channel);
         m_channels = s.addMaterial({.surface = c.shore,
@@ -3581,6 +3616,7 @@ public:
         m_boat.ride = .02f;
         dayConditions(false);
         if (m_isles) {
+            if (auto r = raiseBay(c, s); !r) return r;
             m_harbourMenu.showIsles();
             showLaunch(false);
             m_weather.setTime(kWeatherStart);
@@ -3592,6 +3628,169 @@ public:
         addAircraft();
         restartStrategy();
         return {};
+    }
+
+    // Scripts: an eye anywhere, "x y z heading pitch [fov]" in metres over the water and degrees. "off" lets go.
+    bool flyDrone(std::string_view value) {
+        if (value == "off") {
+            m_drone.reset();
+            m_surveyCamera = false;
+            cameraCut = true;
+            return true;
+        }
+        const auto v = numbers(value);
+        if (v.size() < 5) return false;
+        OrbitCamera eye = camera;
+        eye.up = {0, 1, 0};
+        eye.distance = 10.f;
+        eye.yaw = -glm::radians(v[3]);
+        eye.pitch = -glm::radians(v[4]);
+        eye.clearancePitch = OrbitCamera{}.clearancePitch;
+        eye.fovY = glm::radians(v.size() > 5 ? v[5] : 50.f);
+        eye.target = {0, 0, 0};
+        eye.target = glm::vec3(v[0], m_desc.level + v[1], v[2]) - eye.eye();
+        cameraCut = !m_drone || glm::distance(m_drone->eye(), eye.eye()) > 60.f;
+        m_drone = eye;
+        m_surveyCamera = true;
+        return true;
+    }
+    // Scripts: the seaplane in the air, "x z altitude heading [speed [bank]]". A bank to the right is positive.
+    bool placePlane(std::string_view value) {
+        const auto v = numbers(value);
+        if (v.size() < 4 || !flying()) return false;
+        auto& f = m_plane;
+        f.pos = {v[0], v[1]};
+        f.altitude = v[2];
+        f.yaw = glm::radians(540.f - v[3]);
+        f.pitch = f.bank = f.climb = 0;
+        f.attitude = glm::angleAxis(f.yaw, glm::vec3(0, 1, 0)) *
+                     glm::angleAxis(glm::radians(v.size() > 5 ? v[5] : 0.f), glm::vec3(0, 0, 1));
+        f.speed = v.size() > 4 ? v[4] : 42.f;
+        const auto along = f.forward();
+        f.velocity = f.speed * glm::vec3(along.x, 0, along.y);
+        f.rollRate = f.pitchRate = f.yawRate = 0;
+        f.throttle = .72f;
+        f.afloat = f.stall = f.grounded = false;
+        cameraCut = true;
+        return true;
+    }
+    static std::vector<float> numbers(std::string_view text) {
+        std::vector<float> out;
+        while (!text.empty()) {
+            const auto end = std::min(text.find_first_of(" ,"), text.size());
+            if (end) {
+                const auto n = parseFloat(text.substr(0, end));
+                if (!n) return {};
+                out.push_back(*n);
+            }
+            text.remove_prefix(std::min(end + 1, text.size()));
+        }
+        return out;
+    }
+
+    // The big island north of the archipelago.
+    Result<void> raiseBay(Context& c, Scene& s) {
+        if (!m_survey) return {};
+        m_bayPatterns = m_scans->loadTexture("strand/great-bay-ground.ktx2");
+        m_bay.emplace(s, c.app.jobs(), m_survey);
+        if (auto r = m_bay->init(c.bay, m_bayPatterns->texture(), bayView(c)); !r) return r;
+        const auto flora = bay::Flora::load();
+        if (!flora) return {};
+        m_bayPictures = {m_scans->loadTexture("strand/great-bay-plants.ktx2"),
+                         m_scans->loadTexture("strand/great-bay-relief.ktx2")};
+        m_bayStands.emplace(s, m_survey, flora);
+        if (auto r = m_bayStands->init(c.canopy, [&](const std::string& path) {
+                m_groveMaps.push_back(m_scans->loadTexture(path));
+                return m_groveMaps.back()->texture();
+            }); !r) return r;
+        m_bayWoods.emplace(s, c.app.jobs(), m_survey, flora);
+        if (auto r = m_bayWoods->init(c.woods, c.woodShade,
+                                      {m_bayPictures[0]->texture(), m_bayPictures[1]->texture(), m_bay->growth(),
+                                       m_bayPatterns->texture()}); !r)
+            return r;
+        std::array<bay::Sward::Levels, 2> dunes;
+        for (std::size_t kind = 0; kind < 2; ++kind)
+            for (std::size_t level = 0; level < 4; ++level)
+                dunes[kind][level] = {m_strandLevels[kind][level].mesh, m_strandLevels[kind][level].material};
+        m_baySward.emplace(s, m_survey, *flora);
+        if (auto r = m_baySward->init(c.hillGrass, dunes); !r) return r;
+        return markBay(c, s);
+    }
+    // The lighthouse on the rocky head west of the mouth and the buoys of the channel that passes it: green to port and
+    // red to starboard for a boat that comes in, as in the Caribbean.
+    Result<void> markBay(Context& c, Scene& s) {
+        const glm::vec2 head(-1244, -1558);
+        m_lightBase = {head.x, m_desc.level + m_survey->height(head) + .12f, head.y};
+        m_beacon = s.addLight({.type = LightType::Spot, .intensity = 0.f});
+        if (auto r = raiseLight(c, s); !r) return r;
+        const auto marker = s.addMaterial({.surface = c.sand,
+                                           .roughness = .52f,
+                                           .params = {glm::vec4(0), glm::vec4(2, 0, 0, 0)},
+                                           .name = "weathered buoy"});
+        const glm::vec3 green(.016f, .150f, .070f), red(.42f, .030f, .018f);
+        std::array<MeshId, 2> marks;
+        for (std::size_t side = 0; side < 2; ++side) {
+            const auto colour = side ? red : green;
+            auto mesh = buoyMesh(colour, colour);
+            for (auto& v : mesh.vertices) v.position *= 1.75f;
+            const auto id = addMesh(s, mesh);
+            if (!id) return Error{id.error()};
+            marks[side] = *id;
+        }
+        const auto bulb = addMesh(s, sphereMesh(1.f, 10, 16));
+        if (!bulb) return Error{bulb.error()};
+        const std::array<glm::vec3, 2> shine{{{.014f, 1.f, .34f}, {1.f, .031f, .014f}}};
+        std::array<MaterialId, 2> lit;
+        for (std::size_t side = 0; side < 2; ++side)
+            lit[side] = s.addMaterial({.baseColor = glm::vec4(0, 0, 0, 1), .emissive = shine[side] * 46.f, .name = "channel flash"});
+        struct Mark {
+            glm::vec2 at;
+            int side;
+        };
+        for (const auto& [at, side] : {Mark{{-1058, -1452}, 0}, {{-906, -1432}, 1}, {{-1002, -1838}, 0}, {{-838, -1846}, 1},
+                                       {{-752, -2466}, 0}, {{-578, -2452}, 1}, {{190, -2610}, 0}, {{1250, -2496}, 1}})
+            if (m_survey->height(at) < -5.f) {
+                m_markLamps.push_back({.buoy = m_buoys.size(),
+                                       .bulb = s.addInstance({.mesh = *bulb, .material = lit[std::size_t(side)], .visible = false}),
+                                       .light = s.addLight({.type = LightType::Point, .intensity = 0.f, .castsShadows = false}),
+                                       .colour = shine[std::size_t(side)],
+                                       .phase = .83f * float(m_markLamps.size())});
+                m_buoys.push_back({.instance = s.addInstance({.mesh = marks[std::size_t(side)], .material = marker,
+                                                              .custom = glm::vec4(at.x, 0, 0, 0)}),
+                                   .position = at,
+                                   .yaw = at.x * .1f,
+                                   .halfLength = .85f,
+                                   .halfWidth = .85f,
+                                   .ride = 0.f});
+            }
+        return {};
+    }
+    // How far the eye stands under closed crowns, for the exposure there (environment).
+    void openToShade(float share) {
+        const glm::vec2 at{camera.eye().x, camera.eye().z};
+        const float crowns = std::max(m_survey->natureAt(at).y * bay::Survey::tallest, 1.f);
+        const float up = (camera.eye().y - m_desc.level - m_survey->ground(at)) / crowns;
+        const float shade =
+            glm::smoothstep(.45f, .85f, m_survey->plantsAt(at).x) * (1.f - glm::smoothstep(.35f, .85f, up));
+        m_shade += share * (shade - m_shade);
+    }
+    bay::View bayView(const Context& c) const {
+        const float height = m_stats.renderHeight ? float(m_stats.renderHeight) : 1080.f;
+        const float aspect = float(c.app.pixelWidth()) / float(std::max(1u, c.app.pixelHeight()));
+        return {.eye = camera.eye(),
+                .pixelScale = .5f * height / std::tan(.5f * camera.fovY),
+                .towardSun = skyDirection(m_night ? std::max(m_elevation, 8.f) : m_elevation, m_azimuth),
+                .level = m_desc.level,
+                .models = m_bayModels * m_menu->treeReach(),
+                .sight = SimulationView(camera.view(), camera.fovFor(aspect), aspect, .18f)};
+    }
+
+    // The plants of the great bay: models near the eye, pictures beyond.
+    void growBay(Context& c, float dt) {
+        if (m_bayStands) m_bayStands->update(bayView(c), m_weather, dt);
+        if (m_bayWoods)
+            m_bayWoods->update(bayView(c), c.renderer.effects().sunShadows == render::SunShadows::RayTraced,
+                               settings.shadowDistance);
     }
 
     void restartStrategy(bool operation = false) {
@@ -3662,14 +3861,44 @@ public:
         });
         m_menu->strategy = m_strategy.has_value();
         m_menu->isles = m_isles;
+        m_menu->woods = m_bayStands.has_value();
+#ifndef CRUISER_ISLES_ONLY
+        m_menu->elsewhere = !m_spit && c.app.canRelaunch() && !c.app.scripted();
+#endif
         m_menu->onCall = m_rescue.has_value();
         if (m_strategy || m_helm) startGraphics();
+    }
+
+    // The other level in a new process, which keeps the engine's own options.
+    void changeLevel(Context& c) {
+        std::vector<std::string> args;
+        const auto old = c.app.arguments();
+        for (std::size_t i = 0; i < old.size(); ++i) {
+            if (old[i] == "--section" || old[i] == "--strategy-km") ++i;
+            else if (!startsScene(old[i])) args.push_back(old[i]);
+        }
+        args.push_back(m_isles ? "--helm" : "--isles");
+        if (auto r = c.app.relaunch(args); !r) log::error("cruiser", "{}", r.error());
+    }
+    static bool startsScene(std::string_view flag) {
+        constexpr std::string_view flags[]{"--isles",  "--helm",  "--strategy", "--saltbay", "--saltmarsh", "--bowrider",
+                                           "--spark",  "--rescue", "--angler",  "--pilot",   "--thunder",   "--jet",
+                                           "--sloop",  "--tiki",   "--fastback", "--cay172",  "--yacht"};
+        return std::ranges::find(flags, flag) != std::end(flags);
     }
 
     void startGraphics() {
         applyDistantScenery();
         settings.shadowDistance = m_menu->shadowRange(m_cruiseShadowDistance);
         settings.sunShadows = m_menu->startWithRayShadows() ? SunShadows::RayTraced : SunShadows::ShadowMaps;
+        lightLeaves();
+    }
+    // As far as the woods around the great bay are models. Their pictures farther off light themselves.
+    void lightLeaves() {
+        [&](auto& s) {
+            if constexpr (requires { s.backlightRange; })
+                s.backlightRange = m_isles ? 42.f + 118.f * bay::farthestEnd(m_menu->treeReach()) : 0.f;
+        }(settings);
     }
 
     void leave(Context& c) override {
@@ -4161,6 +4390,7 @@ public:
                 camera = m_pauseView;
                 int minute = timeOfDay(), sky = m_sky;
                 const bool distanceBefore = m_menu->distanceEnabled();
+                const float treesBefore = m_menu->treeReach();
                 const auto previousCurrent = m_current;
                 const auto action = m_menu->input(c.app, settings, back, minute, sky, int(kSkies.size()), m_current);
                 if (previousCurrent != m_current) updateCurrent();
@@ -4182,6 +4412,10 @@ public:
                         updateTreeDetail();
                         updatePalmWind(0.f);
                     }
+                    if (treesBefore != m_menu->treeReach()) {
+                        lightLeaves();
+                        growBay(c, 1e-4f); // next to no time: the trees around keep the bend they paused with
+                    }
                     if (changed || waterBefore != settings.water || cloudsBefore != settings.clouds) {
                         applyConditions();
                         if (!openSea()) updateHardwoodWind();
@@ -4193,6 +4427,11 @@ public:
                 }
                 m_menu->open = false;
                 m_pressedPads.fill(false);
+                if (action == CruiserMenu::Elsewhere) {
+                    changeLevel(c);
+                    sectionTime = m_clock;
+                    return;
+                }
                 if (action == CruiserMenu::SwitchMode) {
                     c.playSection = m_strategy ? "water" : "strategy";
                     sectionTime = m_clock;
@@ -4326,6 +4565,11 @@ public:
 #ifdef CRUISER_STUDIO
         m_director.frame(*this, c.app.frame());
 #endif
+        if (m_drone) camera = *m_drone;
+        if (m_survey) openToShade(m_freeze || cameraCut ? 1.f : 1.f - std::exp(-float(std::min(frameDt, .1)) / .7f));
+        if (m_bay) m_bay->update(bayView(c));
+        if (m_baySward) m_baySward->update(bayView(c));
+        growBay(c, m_freeze || cameraCut ? 0.f : float(std::min(frameDt, .1)));
         // A vessel switch briefly sets the orbit to the default berth. Only
         // the eye sent to the renderer should trigger an expensive model reload.
         updateQuayDetail(c);
@@ -5134,6 +5378,7 @@ public:
 
     std::optional<double> value(std::string_view name) const override {
         if (name == "reflection_filter") return waterImageFiltered(settings) ? 1.0 : 0.0;
+        if (name == "near_image") return nearInWaterImage(m_stats);
         if (name == "texture_size") return m_menu->textures();
         if (name == "textures_changing") return textures::changing(*m_scans);
         if (name == "textures_coarse") return textures::coarse(*m_scans);
@@ -5201,6 +5446,12 @@ public:
             return std::nullopt;
         }
         if (name == "strand_height" && openSea()) return openSeaFloor(strategy::keys[strategy::strandIndex].centre);
+        if (name == "bay_ready")
+            return m_bay && m_bay->settled() && (!m_bayWoods || m_bayWoods->settled()) && (!m_baySward || m_baySward->settled());
+        if (name == "bay_grass") return m_baySward ? m_baySward->standing() : 0;
+        if (name == "bay_plants") return m_bayWoods ? m_bayWoods->drawn() : 0;
+        if (name == "bay_models") return m_bayStands ? m_bayStands->standing() : 0;
+        if (name == "bay_tiles") return m_bay ? m_bay->tiles() : 0;
         if (name == "strand_flotsam") return double(m_flotsam.size());
         if (name == "grove_close") return m_closeGroveTrees;
         if (name == "grove_wind") return m_groveWind;
@@ -5805,6 +6056,11 @@ public:
         }
         if (name == "helm_light" && m_menu) return m_menu->setLight(value);
         if (name == "helm_textures" && m_menu) return m_menu->setTextures(value);
+        if (name == "helm_trees" && m_menu && number) {
+            if (!m_menu->setTrees(int(*number))) return false;
+            lightLeaves();
+            return true;
+        }
         if (name == "texture_fit" && flag) {
             m_coarseTime = 0;
             return textures::setFit(*m_scans, *flag);
@@ -5825,6 +6081,10 @@ public:
         }
         if (name == "eye_adaptation" && number && *number >= 0.f && *number <= 1.f) {
             m_eyeAdaptation = *number;
+            return true;
+        }
+        if (name == "shade_exposure" && number && *number >= 1.f && *number <= 6.f) {
+            m_shadeExposure = *number;
             return true;
         }
         if (name == "sun_glare" && number && *number >= 0.f && *number <= 4.f) {
@@ -5910,6 +6170,8 @@ public:
             setWaterRays(settings, *flag && m_menu->canTraceWater());
         } else if (name == "reflection_filter" && flag) {
             filterWaterImage(settings, *flag);
+        } else if (name == "near_image" && flag) {
+            mirrorBehindNear(settings, *flag ? kNearReach : 0.f); // comparisons
         } else if (name == "roof_hatch" && flag) {
             m_roof.open = *flag;
         } else if (name == "roof_placed" && number) {
@@ -5922,6 +6184,12 @@ public:
             settings.waterCaustics = *flag;
         } else if (name == "clouds" && flag) {
             m_clouds = *flag;
+        } else if (name == "drone" && c.app.scripted()) {
+            return flyDrone(value);
+        } else if (name == "bay_models" && c.app.scripted() && number) {
+            m_bayModels = glm::clamp(*number, 0.f, 9.f); // comparisons of the pictures with the models
+        } else if (name == "plane_at" && c.app.scripted()) {
+            return placePlane(value);
         } else if (name == "survey_camera" && m_strategy && flag) {
             // Let scripted shore inspections keep the supplied eye and lens.
             m_surveyCamera = *flag;
@@ -6334,6 +6602,7 @@ public:
         m_corals = {};
         m_bowSprays = {};
         m_buoys.clear();
+        m_markLamps.clear();
         m_lamps.clear();
 #if CRUISER_CLUSTER_LOD
         clearStressGrid();
@@ -6408,6 +6677,14 @@ public:
         m_plasterMaps = {};
         m_rockMaps = {};
         m_pavingMaps = {};
+        m_baySward.reset();
+        m_bayStands.reset();
+        m_bayWoods.reset();
+        m_bay.reset();
+        m_bayPatterns = {};
+        m_bayPictures = {};
+        m_survey.reset();
+        m_drone.reset();
         m_scans.reset();
         m_manager.reset();
         m_scene.reset();
@@ -7230,7 +7507,7 @@ private:
     static constexpr glm::vec2 kYachtBerth{84, -352};
     static constexpr float kYachtYaw = -63;
     glm::vec2 mooring() const {
-        if (m_isles) return harbour::isles.front().at;
+        if (m_isles) return homes().front().at;
         if (isYacht()) return kYachtBerth;
         return kMooring + glm::vec2(m_cruiser ? 1.1f : 0.f, 0.f);
     }
@@ -8981,6 +9258,7 @@ private:
     std::array<ParkedCraft, CruiserMenu::routeCount - CruiserMenu::jet> m_parked;
     std::vector<harbour::Berth> m_moorings;
     std::span<const harbour::Berth> homes() const {
+        if (m_survey) return harbour::greatBay;
         if (m_isles) return harbour::isles;
         return harbour::home;
     }
@@ -9875,6 +10153,15 @@ private:
         const float amount = coastalGrade() * (look.id == "reef" ? 0.85f : (look.id == "strait" ? 0.69f : 0.f));
         desc.look.absorption = glm::mix(look.absorption, glm::vec3(0.245f, 0.093f, 0.104f), amount) * m_sea.murk;
         desc.look.scattering = glm::mix(look.scattering, glm::vec3(0.025f, 0.055f, 0.043f), amount) * m_sea.murk;
+        // The great bay is deep and open to the ocean: clear blue water that turns turquoise over the sand. The home
+        // waters among the keys keep their green. The colour goes over on the way between them, or on a climb.
+        if (m_bay && !m_night) {
+            const glm::vec3 eye = camera.eye();
+            const float there = std::max(glm::smoothstep(-450.f, -1500.f, eye.z),
+                                         .8f * glm::smoothstep(90.f, 320.f, eye.y - m_desc.level));
+            desc.look.absorption = glm::mix(desc.look.absorption, glm::vec3(.300f, .070f, .042f) * m_sea.murk, there);
+            desc.look.scattering = glm::mix(desc.look.scattering, glm::vec3(.0050f, .0150f, .0185f) * m_sea.murk, there);
+        }
         // Entrained air and suspended sediment shorten the view through the storm sea.
         // Keep the sand visible in the shallows and use the same optics for the hull bounce.
         if (stormSky() && look.id == "sound") {
@@ -10149,6 +10436,8 @@ private:
                 e.exposure *= 1.f - flight * cover * (sky.temperature <= 0.f ? .34f : .14f);
             }
         }
+        // The renderer's adaptation stops well before a wood does: about a tenth of the daylight reaches its floor.
+        if (!night) e.exposure *= glm::mix(1.f, m_shadeExposure, m_shade);
         // Below the horizon lies the sea, not pale ground: hulls and glass that look down mirror a dark
         // green with a little of the sky on it.
         const glm::vec3 down = e.skyAmbient + day.sunColor * (std::max(towardSun.y, 0.f) / glm::pi<float>());
@@ -10180,6 +10469,12 @@ private:
     // The moist air over a warm sea: on both sides of the horizon a glowing band, golden under a low sun, in place of
     // a hard line. It belongs to fair weather; a closing cover greys it, storms and sea mist have their own air.
     void seaAir(Environment& e, const glm::vec3& sun) const {
+        if (stormSky() && m_bay && !m_night) {
+            // A hill in the rain is never brighter than the cloud behind it, and its top stands above the spray.
+            e.fogDensity *= .36f;
+            e.fogFalloff = std::max(e.fogFalloff, .009f);
+            e.fogColor *= .62f;
+        }
         if (stormSky() || m_sky == skyIndex("mist")) return;
         const auto& sky = kSkies[std::size_t(m_sky)];
         const float cover = glm::smoothstep(.45f, .95f, sky.coverage);
@@ -10198,6 +10493,22 @@ private:
         // It takes over from the shallow blue fog of a camera high above the spray.
         const float high = glm::smoothstep(20.f, 120.f, camera.eye().y - m_desc.level);
         e.fogDensity *= glm::mix(.78f, .30f, high);
+        // Around the great bay the trade wind keeps the air clean: ridges stand behind each other in blue.
+        if (m_bay && !m_night) {
+            e.hazeDensity *= .62f;
+            e.hazeForward *= .75f;
+            e.hazeColor *= glm::vec3(.80f, .92f, 1.07f);
+            // A forested ridge 5 km away keeps about four fifths of its own colour, as in photographs of the Virgin
+            // Islands on a clear day. Under a closed cover and in rain it keeps less.
+            // The layer is as deep as the island is high: a plane has as much blue air before a far ridge as a boat.
+            e.fogDensity = glm::mix(7.6e-5f, 2.1e-4f, cover) + 2.6e-4f * sky.precipitation;
+            e.fogFalloff = .0015f;
+            // What it adds is blue, under a low sun too: far ridges in photographs gain .37 : .56 : 1 of red, green
+            // and blue. Clouds turn it grey, the sunset takes it over.
+            const float low = 1.f - glm::smoothstep(12.f, 38.f, m_elevation);
+            const auto blue = glm::mix(glm::vec3(.80f, 1.02f, 1.28f), glm::vec3(.60f, .84f, 1.22f), low);
+            e.fogColor *= glm::mix(glm::vec3(1), blue, (1.f - cover) * (1.f - set));
+        }
         if (m_clearAir) e.fogDensity = e.hazeDensity = 0.f;
     }
 
@@ -10366,7 +10677,28 @@ private:
                m_view == View::Palms || m_view == View::Garden || m_view == View::Tubes;
     }
 
+    // A short flash every four seconds, as real channel buoys have it.
+    void updateMarks() {
+        const bool dark = m_lampsOn && (m_night || m_elevation < 4.f);
+        for (const auto& mark : m_markLamps) {
+            const float t = std::fmod(float(std::fmod(sectionTime, 4.)) + mark.phase, 4.f);
+            const float glow = dark ? glm::smoothstep(0.f, .09f, t) * (1.f - glm::smoothstep(.50f, .74f, t)) : 0.f;
+            const glm::vec3 at(m_buoys[mark.buoy].transform * glm::vec4(0, 2.82f, 0, 1));
+            m_scene->setVisible(mark.bulb, glow > .05f);
+            // From afar a lamp is a point of light, about a pixel wide.
+            const float size = std::clamp(.0011f * glm::distance(at, camera.eye()), .19f, 1.1f);
+            if (glow > .05f) m_scene->setTransform(mark.bulb, placed(at, glm::vec3(size)));
+            m_scene->setLight(mark.light, {.type = LightType::Point,
+                                           .color = mark.colour,
+                                           .intensity = 5.f * glow,
+                                           .position = at + glm::vec3(0, .2f, 0),
+                                           .range = 26.f,
+                                           .castsShadows = false});
+        }
+    }
+
     void updateBeacon() {
+        updateMarks();
         if (!m_beam) return;
         const float angle =
             float(std::fmod(sectionTime, LightStation::turn)) * (2 * LightStation::pi / LightStation::turn);
@@ -11604,6 +11936,15 @@ private:
     std::optional<Scene> m_scene;
     std::unique_ptr<assets::AssetManager> m_manager;
     std::optional<SceneAssets> m_scans;
+    std::shared_ptr<const bay::Survey> m_survey;
+    assets::AssetRef<TextureAsset> m_bayPatterns;
+    std::optional<bay::GreatBay> m_bay;
+    std::array<assets::AssetRef<TextureAsset>, 2> m_bayPictures;
+    std::optional<bay::Woods> m_bayWoods;
+    std::optional<bay::Stands> m_bayStands;
+    std::optional<bay::Sward> m_baySward;
+    std::optional<OrbitCamera> m_drone; // a scripted eye over the whole map
+    float m_bayModels = 1;
     float m_coarseTime = 0; // s with a texture too coarse for the view, for the scenarios
     Fastback::Road m_road;
     MeshId m_lampCore{};
@@ -12100,6 +12441,14 @@ private:
     };
     std::vector<Tender> m_tenders;
     std::vector<Floater> m_buoys;
+    struct MarkLamp { // of a buoy in the great bay
+        std::size_t buoy = 0;
+        InstanceId bulb{};
+        LightId light{};
+        glm::vec3 colour{0.f};
+        float phase = 0.f;
+    };
+    std::vector<MarkLamp> m_markLamps;
     RenderStats m_stats{};
     glm::vec3 m_poolAnchor{};
     InstanceId m_poolRing, m_island;
@@ -12135,6 +12484,8 @@ private:
     bool m_clouds = true;
     float m_sunGlare = 1.f; // RenderSettings::sunGlare, scenario setting sun_glare
     float m_eyeAdaptation = .5f; // RenderSettings::eyeAdaptation by day, scenario setting eye_adaptation
+    float m_shade = 0.f;         // the eye under closed crowns, 0 to 1 (openToShade)
+    float m_shadeExposure = 3.0f; // the exposure there by day, scenario setting shade_exposure
     bool m_hullRays = true;  // traced reflections on hulls and glass where the device can, scenario setting hull_rays
     bool m_night = false;
     bool m_lampsOn = false;

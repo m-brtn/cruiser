@@ -73,6 +73,10 @@ struct Context {
     quench::render::SurfaceId sailcloth;
     quench::render::SurfaceId bulkhead;
     quench::render::SurfaceId plume; // aerated streams of the drives (shaders/plume.hlsl)
+    quench::render::SurfaceId bay;   // the ground of the island around the great bay (shaders/bay.hlsl)
+    quench::render::SurfaceId woods; // its far plants, pictures that turn to the eye (shaders/baywood.hlsl)
+    quench::render::SurfaceId woodShade; // their shadows on the ground (shaders/bayshade.hlsl)
+    quench::render::SurfaceId hillGrass; // the grass around the eye there (shaders/baygrass.hlsl)
     // The keyboard and the gamepad are the scene's this frame, not the windows' (Tab or the D-pad hand them to the
     // windows): sections read their actions only then.
     bool sceneInput = true;

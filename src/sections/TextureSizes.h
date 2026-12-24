@@ -24,6 +24,11 @@ inline bool lettered(std::string_view path) {
     return std::ranges::any_of(sheets, [&](std::string_view sheet) { return path.find(sheet) != path.npos; });
 }
 
+// Whole trees drawn small, 128 pixels each: a wood seen from afar needs them all.
+inline bool pictures(std::string_view path) {
+    return path.find("great-bay-plants") != path.npos || path.find("great-bay-relief") != path.npos;
+}
+
 // Textures as large as the distance needs. Not on phones and the website yet: nobody has watched them there.
 #ifdef __EMSCRIPTEN__
 constexpr bool fittable = false;
@@ -37,8 +42,10 @@ constexpr std::uint32_t farLevels = 3;
 template <class Rule>
 Rule rule(std::string_view path) {
     const auto holds = [&](std::string_view part) { return path.find(part) != path.npos; };
+    if (pictures(path)) return {Rule::By::Whole};
     // Sheets that a shader cuts into cards, and rock laid by its position.
-    if (lettered(path) || holds("marine_bridge_n") || holds("marine_wheelhouse") || holds("rock_face"))
+    if (lettered(path) || holds("marine_bridge_n") || holds("marine_wheelhouse") || holds("rock_face") ||
+        holds("great-bay"))
         return {Rule::By::Distance};
     // Laid longer than the mesh's own coordinates say: paving and boards in the town, planks and joinery on board.
     if (holds("materials/limestone") || holds("marine_timber")) return {.stretch = 2.f};
@@ -57,7 +64,9 @@ void configure(Settings& settings, int size, bool mobile) {
     if constexpr (requires { settings.textureSkipLimit; }) {
         settings.textureSkipLevels = std::uint32_t(size);
         settings.textureMinSize = 512; // smaller maps give up little memory and a lot of their look
-        settings.textureSkipLimit = [](std::string_view path) { return lettered(path) ? 1u : 2u; };
+        settings.textureSkipLimit = [](std::string_view path) {
+            return pictures(path) ? 0u : lettered(path) ? 1u : 2u;
+        };
     }
 }
 

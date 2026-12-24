@@ -49,6 +49,17 @@ bool waterImageFiltered(const Settings& settings) {
     return false;
 }
 
+// The sea mirrors what a wing or a boat within `reach` m of the camera hides (0: only what the frame shows).
+template <class Settings>
+void mirrorBehindNear(Settings& settings, float reach) {
+    if constexpr (requires { settings.waterNearReach; }) settings.waterNearReach = reach;
+}
+template <class Stats>
+unsigned nearInWaterImage(const Stats& stats) {
+    if constexpr (requires { stats.waterNearInstances; }) return stats.waterNearInstances;
+    return 0;
+}
+
 // Keep the pre-current engine pin usable during local Quench development.
 template <class Desc>
 constexpr bool hasWaterCurrent = requires(Desc& d) { d.current.wakeVelocity(); };
@@ -78,6 +89,9 @@ class CruiserMenu {
     static constexpr int sizes[]{int(std::size(scales)), 3, 3, 3, 3};
     static constexpr Profile presets[]{{0, 0, 0, 1, 0}, {2, 1, 1, 2, 1}, {3, 2, 2, 2, 1}};
     static constexpr auto file = "cruiser-graphics-v1.txt";
+    // In a file of its own: builds from before this choice refuse a longer one of the first kind and would start with
+    // their defaults.
+    static constexpr auto treeFile = "cruiser-trees-v1.txt";
     Profile quality{};
     // Keep the comparison independent of the selected quality preset.
     bool distantScenery = true;
@@ -88,6 +102,9 @@ class CruiserMenu {
     // A saved lighting choice takes precedence over the device default and survives quality changes.
     int indirect = 0; // Light: sky, screen, hybrid, full
     int textureSize = textures::High; // independent of the preset like the light
+    static constexpr std::array treeReaches{1.f, 2.f, 3.f, 4.f, 6.f, 1000.f / 120.f};
+    static constexpr int treeSteps = int(treeReaches.size());
+    int trees = 0; // how far the great bay's trees are models, one of treeReaches. Independent of the preset, too
     bool hybridSupported = false;
     // Below 100% a temporal upscaler rebuilds the window's pixels from several frames (MetalFX; the renderer scales
     // bilinearly where there is none). Phones keep the bilinear scale their presets were chosen with.
@@ -99,6 +116,7 @@ class CruiserMenu {
     static constexpr int rayRow = indirectRow + 1;
     static constexpr int distanceRow = rayRow + 1;
     static constexpr int rangeRow = distanceRow + 1;
+    static constexpr int treeRow = rangeRow + 1; // where the great bay is
     quench::ui::FontId font{};
     enum class Page { Main, Graphics, Current };
     Page page = Page::Main;
@@ -131,15 +149,20 @@ class CruiserMenu {
         if (auto r = quench::fs::writeUserText(file, data); !r)
             quench::log::warning("cruiser", "Graphics preferences: {}", r.error());
     }
+    void saveTrees(const App& app) const {
+        if (app.scripted()) return;
+        if (auto r = quench::fs::writeUserText(treeFile, std::string(1, char('1' + trees))); !r)
+            quench::log::warning("cruiser", "Tree distance: {}", r.error());
+    }
     struct Layout {
         float u;
         V origin;
         int rows;
         float height;
-        Layout(const App& app, Page page, bool strategy, bool onCall, bool isles)
-            : rows(page == Page::Graphics  ? rangeRow + 1
+        Layout(const App& app, Page page, bool strategy, bool onCall, bool isles, bool woods, bool elsewhere)
+            : rows(page == Page::Graphics  ? treeRow + int(woods)
                    : page == Page::Current ? int(std::size(currentNames))
-                                           : onCall ? 4 : isles ? switchRow : mainRows + int(!strategy)),
+                                           : onCall ? 4 : (isles ? switchRow : mainRows + int(!strategy)) + int(elsewhere && !strategy)),
               height(66.f + 44.f * rows + (strategy && page == Page::Main ? 60.f : 0.f)) {
             auto a = app.safeArea();
             u = std::min({float(a.width) / 370.f, float(a.height) / (height + 12.f), 1.55f});
@@ -160,6 +183,11 @@ public:
     bool onCall = false;
     // The archipelago's short fleet has neither the strategy chart nor the rescue dispatch.
     bool isles = false;
+    bool woods = false; // the great bay's stand in this level
+    // The great bay and the home lagoon are two levels too large to keep side by side. The last row of either starts
+    // the game again in the other one, on desktops.
+    bool elsewhere = false;
+    int elsewhereRow() const { return !elsewhere || strategy || onCall ? -1 : isles ? switchRow : mainRows + 1; }
     static constexpr std::array isleRoutes{jet, angler, 0, cay};
     int nextRoute(int cruise) const {
         if (!isles) return (cruise + 1) % routeCount;
@@ -170,15 +198,25 @@ public:
     // Keep the mode switch last so Up from Resume still toggles between
     // the two main modes. Free cruise alone also has a rescue dispatch.
     static constexpr int rescueRow = switchRow;
-    V rowCenter(const App& app, int i) const { return Layout(app, page, strategy, onCall, isles).row(i).center(); }
+    V rowCenter(const App& app, int i) const {
+        return Layout(app, page, strategy, onCall, isles, woods, elsewhere).row(i).center();
+    }
     quench::ui::FontId hudFont() const { return font; }
     float renderScale() const { return scales[quality[Scale]]; }
     float shadowRange(float distance) const { return limitShadows ? std::min(distance, 120.f) : distance; }
     bool distanceEnabled() const { return distantScenery; }
-    enum Result { Stay, Resume, Next, Restart, SwitchMode, ResetCamera, Rescue, FreeCruise };
+    enum Result { Stay, Resume, Next, Restart, SwitchMode, ResetCamera, Rescue, FreeCruise, Elsewhere };
     bool canTraceWater() const { return waterRaysSupported; }
     int mirrors() const { return quality[Mirrors]; }
     int textures() const { return textures::supported ? textureSize : textures::High; }
+    // How many times as far as usual the trees of the great bay are models instead of pictures.
+    float treeReach() const { return woods ? treeReaches[std::size_t(trees)] : 1.f; }
+    // Scenarios: 1 to 6.
+    bool setTrees(int step) {
+        if (step < 1 || step > treeSteps) return false;
+        trees = step - 1;
+        return true;
+    }
     // Scenarios: "high", "medium" or "low".
     bool setTextures(std::string_view name) {
         constexpr std::string_view names[]{"high", "medium", "low"};
@@ -234,7 +272,11 @@ public:
             for (const int smaller : {2, 1, 0, 4})
                 if (pixels * std::pow(double(scales[quality[Scale]]), 2.) > kHd) quality[Scale] = smaller;
         }
-        if (app.scripted() || !quench::fs::userExists(file)) return;
+        if (app.scripted()) return;
+        if (quench::fs::userExists(treeFile))
+            if (const auto reach = quench::fs::readUserText(treeFile); reach && reach->size() == 1)
+                setTrees(reach->front() - '0');
+        if (!quench::fs::userExists(file)) return;
         const auto data = quench::fs::readUserText(file);
         if (data && restore(*data) && app.mobile()) save(app);
     }
@@ -296,7 +338,7 @@ public:
     Result input(const App& app, Settings& settings, bool back, int& minute, int& sky, int skyCount,
                  CurrentSettings& current) {
         const auto& in = app.input();
-        const Layout l(app, page, strategy, onCall, isles);
+        const Layout l(app, page, strategy, onCall, isles, woods, elsewhere);
         const bool graphics = page == Page::Graphics;
         const bool mainPage = page == Page::Main;
         const int rows = l.rows;
@@ -385,6 +427,7 @@ public:
                 focus = 0;
                 return Stay;
             }
+            if (focus == elsewhereRow()) return Elsewhere;
             if (!strategy && !isles && focus == rescueRow) return Rescue;
             if (focus == routeRow) return strategy ? ResetCamera : Next;
             return focus == restartRow ? Restart : SwitchMode;
@@ -400,6 +443,10 @@ public:
             indirect = (indirect + count + step) % count;
         } else if (textures::supported && focus == textureRow) {
             textureSize = (textureSize + textures::SizeCount - step) % textures::SizeCount; // right: larger
+        } else if (focus == treeRow) {
+            trees = (trees + treeSteps + step) % treeSteps;
+            saveTrees(app);
+            return Stay;
         } else if (focus == rangeRow) {
             limitShadows = !limitShadows;
         } else if (focus == distanceRow) {
@@ -420,7 +467,7 @@ public:
     void draw(const App& app, int cruise, float speed, int minute, std::string_view weather, bool rayActive,
               bool mirrorActive, Indirect activeLight, const CurrentSettings& current, bool manual, bool flying) const {
         using namespace quench::ui;
-        const Layout l(app, page, strategy, onCall, isles);
+        const Layout l(app, page, strategy, onCall, isles, woods, elsewhere);
         const bool graphics = page == Page::Graphics;
         const bool mainPage = page == Page::Main;
         auto canvas = Canvas::screen(app);
@@ -477,8 +524,9 @@ public:
                             "Indirect light",
                             app.mobile() ? "Ray shadows" : "Ray shadows (T)",
                             "Distant scenery",
-                            "Shadow range"};
-        constexpr const char* values[][5] = {{"Performance", "Balanced", "Quality", "Custom"},
+                            "Shadow range",
+                            "Tree distance"};
+        constexpr const char* values[][6] = {{"Performance", "Balanced", "Quality", "Custom"},
                                              {"60 %", "75 %", "90 %", "100 %", "50 %"},
                                              {"High", "Medium", "Low"},
                                              {"Low", "Medium", "High"},
@@ -488,8 +536,9 @@ public:
                                              {"Sky", "Screen", "Hybrid", "Full"},
                                              {"Off", "On"},
                                              {"Off", "On"},
-                                             {"Full", "120 m max"}};
-        static_assert(std::size(names) == rangeRow + 1 + int(!textures::supported) &&
+                                             {"Full", "120 m max"},
+                                             {"120 m", "240 m", "360 m", "480 m", "720 m", "1 km"}};
+        static_assert(std::size(names) == treeRow + 1 + int(!textures::supported) &&
                       std::size(values) == std::size(names));
         for (int i = 0; i < l.rows; ++i) {
             const auto r = l.row(i);
@@ -546,9 +595,10 @@ public:
             if (mainPage && !strategy && !isles && i == rescueRow)
                 label(299, y, 13, mint, app.mobile() ? "Rescue" : "Rescue   /   L", 1);
             const int mainIndex = !CurrentSettings::supported && i >= currentRow ? i + 1 : i;
-            label(27, y, 15, primary ? ink : white, graphics ? names[named] : main[mainIndex]);
+            label(27, y, 15, primary ? ink : white, graphics ? names[named] : i == elsewhereRow() ? (isles ? "Home lagoon" : "Great bay") : main[mainIndex]);
             if (graphics) {
-                const int v = i == rangeRow      ? int(limitShadows)
+                const int v = i == treeRow       ? trees
+                              : i == rangeRow    ? int(limitShadows)
                               : i == distanceRow ? int(distantScenery)
                               : i == rayRow      ? int(rayActive)
                               : i == indirectRow ? indirect

@@ -14,6 +14,21 @@ level. The planting plan uses mean sea level as its datum. The standalone
 game uses this surface and instances of the credited vegetation
 and reef models. No third-party map data is included.
 
+The great bay is an original Saltwind island by the Cruiser project, invented
+and not surveyed from a real one. Library/greatbay.cpp writes great-bay.survey
+(heights, plant cover, rock, sand and light), Library/greatbay_plants.cpp
+writes great-bay.plants (1.84 million plants and stones). great-bay-ground.png
+holds four fine patterns of the ground, packed by Library/greatbay_maps.py:
+painted turf and leaves, the rock of
+[Rock Face 03](https://polyhaven.com/a/rock_face_03) by Dario Barresi and
+Rico Cilliers (CC0) and the gravel of Saltwind's reef pavement described below.
+great-bay-plants.png and great-bay-relief.png are pictures of the Highland
+models and of Saltwind's coconut palms, fan palm and mangroves, taken by
+Library/impostors.py. The scans on those models are in the
+[vegetation credits](../vegetation/CREDITS.md). Species, sources and estimates
+are in Library/packs/highland/README.md. No reference photography and no
+third-party map data is included.
+
 Coral Garden and its surface maps are original Saltwind work for Cruiser.
 The six Coast models coral-tubes, coral-vase, coral-brain, coral-scroll,
 coral-staghorn and coral-elkhorn retain all four published detail levels.

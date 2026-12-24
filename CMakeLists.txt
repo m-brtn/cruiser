@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.28)
 if(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT CMAKE_OSX_DEPLOYMENT_TARGET)
     set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0 CACHE STRING "Minimum macOS version" FORCE)
 endif()
-project(Cruiser VERSION 0.32.0 LANGUAGES C CXX)
+project(Cruiser VERSION 0.33.0 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 5851c3a3f870d012b03713c9081805d1a908a444)
+    GIT_TAG 27ec5b49f0ac02e9339a628d7f7a8df058b26c88)
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -34,11 +34,12 @@ if(QUENCH_HEADLESS)
     return()
 endif()
 
-# The short cruise for the website: the archipelago, four craft and only the assets they use.
-option(CRUISER_ISLES "Build the archipelago's four-craft cruise without the town" OFF)
+# The game for the website: the great bay and the archipelago, four craft and only the assets they use.
+option(CRUISER_ISLES "Build the great bay and the archipelago with four craft, without the town" OFF)
 
 include(assets_src/vessels/models.cmake)
 set(finish_colors
+             strand/great-bay-plants.png
              materials/rock_face_03_diff_4k.jpg
              materials/plaster_color.jpg materials/limestone_color.jpg
              materials/wood_color.jpg materials/foliage_color.jpg
@@ -68,16 +69,18 @@ set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm
                   materials/rock_face_03_arm_2k.jpg materials/rock_face_03_nor_gl_4k.jpg
                   materials/plaster_mr.jpg materials/plaster_normal.jpg materials/limestone_mr.jpg materials/limestone_normal.jpg
                   materials/wood_mr.jpg materials/wood_normal.jpg
-                  materials/foliage_normal.jpg)
+                  materials/foliage_normal.jpg
+                  strand/great-bay-ground.png strand/great-bay-relief.png)
 set(finish_files vessels/CREDITS.md strand/placement.txt strand/tern-spit.txt strand/CREDITS.md
-          strand/lagoon-garden.txt strand/tern-garden.txt strand/trial-ledge.txt
+          strand/lagoon-garden.txt strand/tern-garden.txt strand/trial-ledge.txt strand/great-bay.survey
+          strand/great-bay.plants
           aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md vegetation/CREDITS.md)
 set(profile "${CMAKE_CURRENT_SOURCE_DIR}/assets_src/materials/marine/bindings.txt")
 set(cook_options)
 if(CRUISER_ISLES)
     list(FILTER cruiser_vessels INCLUDE REGEX "^vessels/(jet-190|angler|sport-cruiser|bowrider)-")
     # Bowrider and yacht finishes stay: the Sport Cruiser and the helms share them.
-    set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail)")
+    set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail)|great-bay-(plants|relief)")
     list(FILTER finish_colors EXCLUDE REGEX "${unused}")
     list(FILTER finish_data EXCLUDE REGEX "${unused}")
     list(FILTER finish_files EXCLUDE REGEX "saltmarsh/|-garden|tern-spit|trial-ledge")
@@ -93,6 +96,13 @@ if(CRUISER_ISLES)
 endif()
 quench_cook_assets(cruiser_finishes SOURCE_DIR assets_src TEXTURES ${finish_colors} DATA_TEXTURES ${finish_data}
     FILES ${finish_files} ${cook_options})
+set(bay_pictures)
+if(CRUISER_ISLES)
+    # Sheets of forty small pictures of plants. At the size of the other textures a tree would have 64 pixels.
+    quench_cook_assets(cruiser_bay_pictures SOURCE_DIR assets_src TEXTURES strand/great-bay-plants.png
+        DATA_TEXTURES strand/great-bay-relief.png TEXTURE_FORMAT basis TEXTURE_MAX_SIZE 2560)
+    set(bay_pictures cruiser_bay_pictures)
+endif()
 set(cruiser_models
     ${cruiser_vessels} strand/strand-key-lod0.glb strand/strand-branch-lod0.glb strand/tern-spit-lod0.glb
     strand/corals.glb strand/reef-lagoon.glb strand/reef-lip.glb
@@ -105,7 +115,8 @@ set(cruiser_models
     strand/reef-spur-lod0.glb strand/reef-spur-lod1.glb strand/reef-spur-lod2.glb strand/reef-spur-lod3.glb
     aircraft/Cay172Flight.glb aircraft/Cay172Flight-lod1.glb
     aircraft/Cay172Flight-lod2.glb aircraft/Cay172Flight-lod3.glb aircraft/Cay172-Shutter.glb
-    vegetation/groves.glb vegetation/garden.glb
+    vegetation/groves.glb vegetation/garden.glb vegetation/highland-vegetation.glb
+    vegetation/highland.glb
     vegetation/coastal-shrub-1-lod0.glb vegetation/coastal-shrub-1-lod3.glb
     vegetation/coastal-shrub-2-lod0.glb vegetation/coastal-shrub-2-lod3.glb
     vegetation/coastal-shrub-3-lod0.glb vegetation/coastal-shrub-3-lod3.glb
@@ -171,10 +182,11 @@ quench_add_game(cruiser
     ICON icon/icon.png
     ASSETS assets
     ORIENTATIONS all
-    COOKED_ASSETS cruiser_shared cruiser_finishes cruiser_licences
+    COOKED_ASSETS cruiser_shared cruiser_finishes ${bay_pictures} cruiser_licences
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
-            src/sections/FastbackModel.cpp src/sections/WaterSection.cpp src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
+            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayGrass.cpp
+            src/sections/WaterSection.cpp src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
             src/sections/LastLightChart.cpp
             src/sections/SpitChart.cpp
             src/sections/LastLightDisplay.cpp)
@@ -188,7 +200,7 @@ if(CRUISER_START)
 endif()
 
 if(CRUISER_ISLES)
-    set_property(SOURCE src/Demo.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_ISLES_ONLY=1)
+    set_property(SOURCE src/Demo.cpp src/sections/WaterSection.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_ISLES_ONLY=1)
 endif()
 
 # Quench merges the asset folders incrementally. A map that now shares a
@@ -337,6 +349,16 @@ quench_add_shaders(cruiser NAME demo_cayprop SOURCE shaders/cayprop.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_shore SOURCE shaders/shore.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_bay SOURCE shaders/bay.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_baywood SOURCE shaders/baywood.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment
+            surface_shadow_vs:vertex surface_shadow_fs:fragment)
+quench_add_shaders(cruiser NAME demo_baygrass SOURCE shaders/baygrass.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment
+            surface_shadow_vs:vertex)
+quench_add_shaders(cruiser NAME demo_bayshade SOURCE shaders/bayshade.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment)
 quench_add_shaders(cruiser NAME demo_cay SOURCE shaders/cay.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_inlay SOURCE shaders/inlay.hlsl

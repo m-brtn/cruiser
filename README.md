@@ -1,10 +1,10 @@
 # Cruiser: Saltbay
 
-Cruiser: Saltbay is a coastal boating game built on [Quench 0.35.1](https://github.com/m-brtn/Quench/commit/5851c3a3f870d012b03713c9081805d1a908a444).
-Take the helm, direct the fleet from the chart or fly the Cay 172 above the islands.
+Cruiser: Saltbay is a coastal boating game built on [Quench 0.37.0](https://github.com/m-brtn/Quench/releases/tag/v0.37.0).
+Cruise a [great bay](#great-bay) under wooded mountains, fly the Cay 172 over the ridges or direct the fleet from the chart.
 
 [Try the WebGPU boating demo](https://m-brtn.github.io/Quench/?--helm) ·
-[Play on macOS](#play-on-macos) · [Lifeline](#lifeline) · [Last Light](#last-light) · [Controller](#controller) · [What's new in 0.32.0](docs/releases/v0.32.0.md)
+[Play on macOS](#play-on-macos) · [Lifeline](#lifeline) · [Last Light](#last-light) · [Controller](#controller) · [What's new in 0.33.0](docs/releases/v0.33.0.md)
 
 In the Quench web demo, hold **W** to accelerate and use **A/D** to turn.
 Watch the spray on the outside of the turn, then press **B** to compare the
@@ -14,7 +14,7 @@ three boats. Launch the full game for the [harbour fleet](#harbour-fleet),
 ## Open Sea strategy
 
 Run `./build/release/cruiser --strategy` or choose **Strategy** from the cruise pause menu.
-The usual launch still starts at the helm. Press **2** for Strategy and **1** to return to the
+The home lagoon (`--helm`) starts at the helm. Press **2** there for Strategy and **1** to return to the
 cruise. The Strategy menu also has **Free cruise**. Switching keeps each scene's state in memory.
 
 The Sport Cruiser starts selected. Left-click a boat or use the vessel names at the bottom left.
@@ -340,9 +340,9 @@ to see the Jet 190 turn from the helm.
 
 ## Play on macOS
 
-Download the [Mac release](https://github.com/m-brtn/cruiser/releases/tag/v0.32.0)
-for Apple silicon on macOS 14 or later. Extract the ZIP and launch `Cruiser.app`.
-New builds use the name **Cruiser: Saltbay** and keep the same settings and records.
+Download the [Mac release](https://github.com/m-brtn/cruiser/releases/tag/v0.33.0)
+for Apple silicon on macOS 14 or later. Extract the ZIP and launch `Cruiser Saltbay.app`.
+It keeps the settings and records of earlier versions.
 The local ad-hoc signature is not notarized.
 
 ### Build from source
@@ -357,6 +357,10 @@ cmake --preset release
 cmake --build --preset release
 ./build/release/cruiser
 ```
+
+The game starts in the [great bay](#great-bay) with four craft. The whole fleet, Last Light and Strategy are in the
+home lagoon: choose **Home lagoon** in the pause menu, or start with `--helm`. **Great bay** in its menu leads back.
+Each choice starts the game again. On an iPhone the game starts in the home lagoon.
 
 To open directly in the Jet 190 with audio and the live readout, run
 `./build/release/cruiser --jet --fps --window 1440x810`. The window dimensions
@@ -466,6 +470,44 @@ shadows, and cloud rendering. On hardware with ray queries the spit is lit by ra
 the screen out to 50 m (`set spit_gather off` switches back to the sky's light, `set spit_reach N`
 changes the distance in metres). `set spit_bounce 1` enables the screen-space pass in its place.
 
+### Great bay
+
+The game starts here (`build/release/cruiser`, or `--isles` with other options). A high island lies north of the archipelago, a horseshoe of 9 by
+7 km with its summit at 759 m. It holds a bay up to 5 km wide that opens towards the home waters through a mouth of
+3.3 km. The bed falls from the beaches to 30 m in the middle and 65 m at the mouth. The island is empty. A lighthouse
+stands on the western point of the mouth, and buoys mark the way in with green to port and red to starboard. All four
+craft start just inside the mouth, off its eastern headland and some 200 m from the woods. Take the Cay 172 for the
+mountains and the Jet 190 for the beaches.
+
+Saltwind works out the relief as rivers do and decides where each of the 1.84 million plants stands, by height, slope,
+wind and moisture. The guide of its Highland pack (`Library/packs/highland/README.md`) names the species and their
+sources and says what is an estimate. In the game
+
+- `GreatBay` draws the ground from the survey in tiles as fine as the view needs,
+- `BayWoods` shows every plant as a picture of its model, `BayStands` puts the models in place of the pictures near
+  the eye, out to 28 to 177 m by size and by chance unless the menu asks for more,
+- `BayGrass` lays hill grass and the dune meadow around the eye, ferns and seedlings under closed crowns.
+
+**Pause → Graphics → Tree distance** sets how far off a tree is still a model: around 120, 240, 360, 480 or 720 m or
+1 km for the largest ones, less for smaller plants in proportion. Bushes go no further than at 480 m. Beyond that a plant
+is a flat picture. So that no border shows, each changes at a distance of its own, the largest between 118 and 177 m at
+the first step and between 738 and 1,229 m at the last, and its picture comes in over the last fifth of the way. Each step costs frame time, the header of the page has
+the FPS. The view follows the choice while the game is paused. The choice does not depend on the quality preset, and the
+row is only there where the island is. Scenarios use `set helm_trees 1` to `6`.
+
+Under the crowns the exposure rises by day as an eye gets used to the shade (`set shade_exposure 1` turns that off).
+
+The ground stops a boat and a plane, trees do not. After a change in the catalog refresh the game's models, survey, list of plants and pictures:
+
+```sh
+python3 -B tools/assets/import_highland.py ../saltmarsh/Library
+```
+
+`scenarios/isles_bay.txt` captures nine views. In a scenario `set drone x,y,z,heading,pitch[,fov]` places the camera
+(metres, y over the water, heading 0 north and 90 east, `off` gives it back) and `set plane_at
+x,z,altitude,heading[,speed[,bank]]` the plane (bank in degrees, positive to the right). Wait with `until bay_ready == 1 30`. `set bay_models 0` leaves only the
+pictures, for a comparison.
+
 ### Controller
 
 Free cruise and Last Light use the first connected SDL gamepad. The prompts
@@ -488,7 +530,7 @@ menus, **A** to confirm and **B** to go back.
 
 ### Harbour fleet
 
-Free cruise opens aboard the Sport Cruiser by the pier. Ten boats and the Cay 172
+In the home lagoon (`--helm`) free cruise opens aboard the Sport Cruiser by the pier. Ten boats and the Cay 172
 floatplane share the bay off Saltbay House. Use **W/S** for ahead and astern,
 **A/D** to steer and **C** to restore the chase camera.
 
@@ -661,6 +703,10 @@ The game enables the open-sea reflection filter when the Quench checkout
 supports it. Short waves still change brightness inside a reflected hull.
 Longer waves steer the screen and ray lookups. For a fixed view in a
 scenario, compare `set reflection_filter 0` and `set reflection_filter 1`.
+The sea also mirrors what the plane or a boat within 80 m of the camera hides
+from view, where the Quench checkout has `RenderSettings::waterNearReach`.
+Compare `set near_image 0` and `set near_image 1`. The value `near_image`
+counts what was left out of the second image.
 Quench supplies the filter since 0.34.0 on Medium and High.
 Run `scenarios/water_ripples.txt` at 1920 × 1080 with `--no-settings` to
 compare the quarter view, a hybrid request, dusk and the sky fallback.
@@ -1342,10 +1388,10 @@ to check all packed models against the original cook and bindings.
 
 ### The website's demo
 
-`CRUISER_ISLES` builds a small version for the browser: the archipelago without
-the town, with the Jet 190, Angler, Sport Cruiser and Cay 172. It ships only
+`CRUISER_ISLES` builds a smaller version for the browser: the great bay and the
+archipelago, with the Jet 190, Angler, Sport Cruiser and Cay 172. It ships only
 their models and the islands' plants, at every authored level except the
-closest trees. Build `host-tools` first. The build needs Emscripten.
+closest trees, with textures of up to 1024 pixels a side. Build `host-tools` first. The build needs Emscripten.
 
 ```sh
 emcmake cmake --preset web -DCRUISER_ISLES=ON
