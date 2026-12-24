@@ -3731,13 +3731,24 @@ public:
             if (!id) return Error{id.error()};
             marks[side] = *id;
         }
+        const auto bulb = addMesh(s, sphereMesh(1.f, 10, 16));
+        if (!bulb) return Error{bulb.error()};
+        const std::array<glm::vec3, 2> shine{{{.014f, 1.f, .34f}, {1.f, .031f, .014f}}};
+        std::array<MaterialId, 2> lit;
+        for (std::size_t side = 0; side < 2; ++side)
+            lit[side] = s.addMaterial({.baseColor = glm::vec4(0, 0, 0, 1), .emissive = shine[side] * 46.f, .name = "channel flash"});
         struct Mark {
             glm::vec2 at;
             int side;
         };
         for (const auto& [at, side] : {Mark{{-1058, -1452}, 0}, {{-906, -1432}, 1}, {{-1002, -1838}, 0}, {{-838, -1846}, 1},
                                        {{-752, -2466}, 0}, {{-578, -2452}, 1}, {{190, -2610}, 0}, {{1250, -2496}, 1}})
-            if (m_survey->height(at) < -5.f)
+            if (m_survey->height(at) < -5.f) {
+                m_markLamps.push_back({.buoy = m_buoys.size(),
+                                       .bulb = s.addInstance({.mesh = *bulb, .material = lit[std::size_t(side)], .visible = false}),
+                                       .light = s.addLight({.type = LightType::Point, .intensity = 0.f, .castsShadows = false}),
+                                       .colour = shine[std::size_t(side)],
+                                       .phase = .83f * float(m_markLamps.size())});
                 m_buoys.push_back({.instance = s.addInstance({.mesh = marks[std::size_t(side)], .material = marker,
                                                               .custom = glm::vec4(at.x, 0, 0, 0)}),
                                    .position = at,
@@ -3745,6 +3756,7 @@ public:
                                    .halfLength = .85f,
                                    .halfWidth = .85f,
                                    .ride = 0.f});
+            }
         return {};
     }
     bay::View bayView() const {
@@ -6515,6 +6527,7 @@ public:
         m_corals = {};
         m_bowSprays = {};
         m_buoys.clear();
+        m_markLamps.clear();
         m_lamps.clear();
 #if CRUISER_CLUSTER_LOD
         clearStressGrid();
@@ -10580,7 +10593,28 @@ private:
                m_view == View::Palms || m_view == View::Garden || m_view == View::Tubes;
     }
 
+    // A short flash every four seconds, as real channel buoys have it.
+    void updateMarks() {
+        const bool dark = m_lampsOn && (m_night || m_elevation < 4.f);
+        for (const auto& mark : m_markLamps) {
+            const float t = std::fmod(float(std::fmod(sectionTime, 4.)) + mark.phase, 4.f);
+            const float glow = dark ? glm::smoothstep(0.f, .09f, t) * (1.f - glm::smoothstep(.50f, .74f, t)) : 0.f;
+            const glm::vec3 at(m_buoys[mark.buoy].transform * glm::vec4(0, 2.82f, 0, 1));
+            m_scene->setVisible(mark.bulb, glow > .05f);
+            // From afar a lamp is a point of light, about a pixel wide.
+            const float size = std::clamp(.0011f * glm::distance(at, camera.eye()), .19f, 1.1f);
+            if (glow > .05f) m_scene->setTransform(mark.bulb, placed(at, glm::vec3(size)));
+            m_scene->setLight(mark.light, {.type = LightType::Point,
+                                           .color = mark.colour,
+                                           .intensity = 5.f * glow,
+                                           .position = at + glm::vec3(0, .2f, 0),
+                                           .range = 26.f,
+                                           .castsShadows = false});
+        }
+    }
+
     void updateBeacon() {
+        updateMarks();
         if (!m_beam) return;
         const float angle =
             float(std::fmod(sectionTime, LightStation::turn)) * (2 * LightStation::pi / LightStation::turn);
@@ -12323,6 +12357,14 @@ private:
     };
     std::vector<Tender> m_tenders;
     std::vector<Floater> m_buoys;
+    struct MarkLamp { // of a buoy in the great bay
+        std::size_t buoy = 0;
+        InstanceId bulb{};
+        LightId light{};
+        glm::vec3 colour{0.f};
+        float phase = 0.f;
+    };
+    std::vector<MarkLamp> m_markLamps;
     RenderStats m_stats{};
     glm::vec3 m_poolAnchor{};
     InstanceId m_poolRing, m_island;
