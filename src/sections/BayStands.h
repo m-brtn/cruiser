@@ -9,7 +9,7 @@
 #include <string>
 
 // The plants of the great bay that stand near the eye: the catalogue's models at three levels of detail, moving in the
-// wind. Past modelRange() times View::models their pictures take over (BayWoods.h).
+// wind. Past modelEnd() their pictures take over, for each plant at a distance of its own (BayWoods.h).
 namespace demo::bay {
 
 class Stands {
@@ -42,7 +42,7 @@ private:
         glm::vec3 tint{};
         float open = 1;    // the share of the sky that the wood around leaves its stem
         glm::vec2 slope{}; // that its foot follows
-        float half = 0, height = 0, size = 0, yaw = 0, shade = 0;
+        float half = 0, height = 0, size = 0, yaw = 0, lot = 0;
         float fine = -1, medium = -1; // shares of level 1, and of levels 1 and 2 together
         quench::weather::TreeWind sway{};
         unsigned kind = 0;
@@ -63,7 +63,7 @@ private:
     std::shared_ptr<const Flora> m_flora;
     std::vector<Kind> m_kinds; // as Flora::models
     std::vector<Stand> m_stands;
-    float m_reach = 0; // usual, of the largest plant (m)
+    float m_reach = 0; // modelRange() of the largest plant
     int m_standing = 0;
 };
 

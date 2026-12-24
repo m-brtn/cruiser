@@ -33,6 +33,8 @@
     in a storm, by default and at the highest graphics settings.
   - [ ] **Choose a tree distance.** Compare the four steps of **Graphics → Tree distance** from the plane, by their look
     and by the FPS in the menu, and decide on the default.
+  - [ ] **Look for the border between models and pictures.** Trees now change one by one. If a border still shows in
+    flight, match the brightness of the pictures to the models, against the sun first.
   - [ ] **Merge Quench first.** Run its `tools/check.sh full` and `step web` and look at the water's captures,
     then move the pin of the game.
   - [ ] **Squash before a push.** The branches hold several versions of the same large files in Git LFS: 743 MB here

@@ -79,6 +79,9 @@ inline Seat seat(const Survey& survey, glm::vec2 at, float reach, bool stone) {
 
 // Some crowns are darker than others (baywood.hlsl has the same numbers).
 inline float brightness(const Flora::Record& r) { return glm::mix(.80f, 1.17f, glm::fract(float(r.yaw) * .6180339f)); }
+// A number of its own for each plant, 0..1, spread evenly and without regard to its hue and brightness (baywood.hlsl
+// has the same numbers).
+inline float lot(const Flora::Record& r) { return float((75u * r.yaw + 57u * r.shade) & 255u) / 255.f; }
 // Cool to warm greens, and past .84 the bronze of a dry season (baywood.hlsl has the same numbers).
 inline glm::vec3 crownTint(float shade) {
     return glm::mix(glm::mix(glm::vec3(.80f, 1.f, 1.02f), glm::vec3(1.f, 1.f, .74f), glm::min(1.f, shade / .82f)),
@@ -89,12 +92,18 @@ inline glm::vec3 crownTint(float shade) {
 // (baywood.hlsl has the same numbers).
 constexpr glm::vec3 stoneTint{.89f, 1.04f, .97f};
 
-// Up to where a plant is a model (baywood.hlsl has the same numbers).
+// The unit of the distances at which a plant's model changes, by its size (m).
 inline float modelRange(float half) { return glm::clamp(20.f * half, 28.f, 118.f); }
-// The share of the pixels that the model takes.
-inline float modelShare(float half, float shade, float range, float distance) {
-    const float end = modelRange(half) * range + 10.f * (shade - .5f);
-    return 1.f - glm::smoothstep(end - 12.f, end, distance);
+// Models end between these two, in modelRange(). Each plant has a place of its own there: were it the same for all, a
+// line would run through the wood where the pictures begin. reach: View::models. baywood.hlsl has the same numbers.
+inline float nearestEnd(float reach) { return std::max(std::min(reach, 1.f), .75f * reach); }
+inline float farthestEnd(float reach) { return nearestEnd(reach) + .5f * reach; }
+inline float modelEnd(float half, float lot, float reach) {
+    return modelRange(half) * (nearestEnd(reach) + .5f * reach * lot);
+}
+// The share of the pixels that the model takes. Over the last fifth of its way the picture comes in.
+inline float modelShare(float end, float distance) {
+    return 1.f - glm::smoothstep(end - std::max(12.f, .2f * end), end, distance);
 }
 
 class Woods {

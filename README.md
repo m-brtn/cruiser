@@ -480,13 +480,15 @@ sources and says what is an estimate. In the game
 
 - `GreatBay` draws the ground from the survey in tiles as fine as the view needs,
 - `BayWoods` shows every plant as a picture of its model, `BayStands` puts the models in place of the pictures near
-  the eye, within 28 to 118 m by size unless the menu asks for more,
+  the eye, out to 28 to 177 m by size and by chance unless the menu asks for more,
 - `BayGrass` lays hill grass and the dune meadow around the eye, ferns and seedlings under closed crowns.
 
-**Pause → Graphics → Tree distance** sets how far off a tree is still a model: 120 m, 240 m, 360 m or 480 m for the
-largest ones, less for smaller plants in proportion. Beyond that it is a flat picture, which shows from a low plane. Each
-step costs frame time, the header of the page has the FPS. The picture changes while the game is paused. The choice does
-not depend on the quality preset, and the row is only there where the island is. Scenarios use `set helm_trees 1` to `4`.
+**Pause → Graphics → Tree distance** sets how far off a tree is still a model: around 120 m, 240 m, 360 m or 480 m for
+the largest ones, less for smaller plants in proportion. Beyond that it is a flat picture. So that no border shows, every
+plant changes at a distance of its own, the largest between 118 and 177 m at the first step and between 354 and 590 m at
+the last, and its picture comes in over the last fifth of the way. Each step costs frame time, the header of the page has
+the FPS. The view follows the choice while the game is paused. The choice does not depend on the quality preset, and the
+row is only there where the island is. Scenarios use `set helm_trees 1` to `4`.
 
 Under the crowns the exposure rises by day as an eye gets used to the shade (`set shade_exposure 1` turns that off).
 

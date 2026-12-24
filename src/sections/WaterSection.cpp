@@ -3869,7 +3869,7 @@ public:
     void lightLeaves() {
         [&](auto& s) {
             if constexpr (requires { s.backlightRange; })
-                s.backlightRange = m_isles ? 42.f + 118.f * m_menu->treeReach() : 0.f;
+                s.backlightRange = m_isles ? 42.f + 118.f * bay::farthestEnd(m_menu->treeReach()) : 0.f;
         }(settings);
     }
 

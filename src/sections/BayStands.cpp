@@ -117,7 +117,7 @@ void Stands::raise(int x, int z) {
         near.height = model.height * plant.size;
         near.size = plant.size;
         near.yaw = plant.yaw;
-        near.shade = plant.shade;
+        near.lot = lot(record);
         near.tint = crownTint(plant.shade) * brightness(record);
         near.open = 1.f - .70f * glm::smoothstep(.35f, .85f, m_survey->plantsAt(plant.at).x);
         near.kind = plant.model;
@@ -184,7 +184,7 @@ void Stands::update(const View& view, const weather::Weather& weather, float dt)
         const glm::vec2 low(m_flora->west + float(x) * side, m_flora->north + float(z) * side);
         return glm::distance(eye, glm::clamp(eye, low, low + side));
     };
-    const float reach = m_reach * view.models + 6.f;
+    const float reach = m_reach * farthestEnd(view.models) + 6.f;
     const bool high = view.eye.y - view.level > m_survey->ground(eye) + reach + 60.f;
     std::erase_if(m_stands, [&](Stand& stand) {
         if (!high && gap(stand.x, stand.z) < reach + 16.f) return false;
@@ -207,9 +207,9 @@ void Stands::update(const View& view, const weather::Weather& weather, float dt)
         for (auto& plant : stand.plants) {
             const glm::vec3 at = plant.middle + glm::vec3(0, view.level, 0);
             const float distance = glm::distance(view.eye, at);
-            const float share = modelShare(plant.half, plant.shade, view.models, distance);
+            const float share = modelShare(modelEnd(plant.half, plant.lot, view.models), distance);
             const float range = modelRange(plant.half);
-            // Farther out than usual a model only stands where the frame shows it or the shadow it throws.
+            // Farther out a model only stands where the frame shows it or the shadow it throws.
             const auto shadow = -view.towardSun * (plant.height / std::max(view.towardSun.y, .2f));
             if (share <= 0 || (distance > range + 6.f && !view.sight.relevant(at, 1.45f * plant.half, shadow))) {
                 if (plant.fine >= 0) clear(plant);
@@ -217,8 +217,10 @@ void Stands::update(const View& view, const weather::Weather& weather, float dt)
             }
             ++m_standing;
             const auto& kind = m_kinds[plant.kind];
-            const float first = glm::clamp(3.4f * plant.height, 9.f, .36f * range);
-            const float second = glm::clamp(6.5f * plant.height, 16.f, .70f * range);
+            // The levels change at distances of their own too, 15 % to either side.
+            const float own = .85f + .3f * plant.lot;
+            const float first = own * glm::clamp(3.4f * plant.height, 9.f, .36f * range);
+            const float second = own * glm::clamp(6.5f * plant.height, 16.f, .70f * range);
             plant.medium = exchange(plant.medium, distance, second, dt);
             plant.fine = plant.medium == 1 ? exchange(plant.fine, distance, first, dt) : 0.f;
             // The last number marks a tree whose sway is worked out here. Below it stands what the wood hides

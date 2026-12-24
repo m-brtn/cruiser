@@ -6,8 +6,8 @@
 // Vertex: position the middle of the picture (the foot in a shadow), normal the ground's, tangent.x the height of the
 // middle over the foot / 32, tangent.y how far it leans with the slope, uv the corner + 2 x (place in the sheet, turn
 // of the plant in 256ths), color.r a warm or cool green, g how close the wood stands, a half the picture's side (m).
-// Instance: custom.x the reach of the models, y where shadows on the ground begin, z where they end (m), w 1 when none
-// begins before the model of its plant ends.
+// Instance: custom.x the reach of the models, y where shadows on the ground begin, z where they end (m), w 1 where
+// none begins before the model of its plant ends.
 // Material: params[0].x light through the leaves, yzw the survey's west, north and 1 / side.
 // Textures: colour, facing, growth (w: the share of the sun past the mountains), fine patterns (w: leaves).
 #define QUENCH_SURFACE_BACKLIGHT quenchMaterial.params[0].x
@@ -22,6 +22,11 @@
 
 // The same numbers stand in BayWoods.h.
 float bayModelRange(float halfSide) { return clamp(20.0 * halfSide, 28.0, 118.0); }
+// Where the model of a plant ends (m). turn and hue are its bytes in the list of plants.
+float bayModelEnd(float halfSide, float reach, uint turn, uint hue) {
+    const float lot = float((75u * turn + 57u * hue) & 255u) / 255.0;
+    return bayModelRange(halfSide) * (max(min(reach, 1.0), 0.75 * reach) + 0.5 * reach * lot);
+}
 
 #if defined(QUENCH_STAGE_VERTEX)
 // The picture's axes for something seen along d (toward the eye or the sun).
@@ -53,8 +58,8 @@ void bayTurn(inout QuenchVertexIn v, InstanceData instance, bool caster) {
     float2 frame;
     float between;
     // Models stand near the eye. Each plant changes over at its own distance.
-    const float range = bayModelRange(side) * instance.custom.x + 10.0 * (v.color.r - 0.5);
-    const float cover = smoothstep(range - 12.0, range, distance);
+    const float end = bayModelEnd(side, instance.custom.x, uint(number.y + 0.5), uint(255.0 * v.color.r + 0.5));
+    const float cover = smoothstep(end - max(12.0, 0.2 * end), end, distance);
 #if BAY_SHADE
     const float3 ground = normalize(v.normal);
     bayAxes(sun, right, up);
@@ -64,7 +69,7 @@ void bayTurn(inout QuenchVertexIn v, InstanceData instance, bool caster) {
     p -= sun * (dot(p, ground) / max(dot(sun, ground), 0.14));
     p += ground * (0.22 + 0.0011 * distance);
     const float shown = smoothstep(instance.custom.y - 30.0, instance.custom.y + 20.0, distance) *
-                        lerp(1.0, cover, instance.custom.w) *
+                        lerp(1.0, smoothstep(end - 12.0, end, distance), instance.custom.w) *
                         (1.0 - smoothstep(0.72, 1.0, distance / instance.custom.z)) * smoothstep(0.05, 0.14, sun.y);
     v.position += side > 0.0 && shown > 0.0 ? p : float3(0.0, 0.0, 0.0);
     v.color.b = shown;
