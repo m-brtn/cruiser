@@ -167,9 +167,11 @@ QuenchSurface baywood(QuenchSurfaceInput i) {
     const float4 facing = quenchTexture1.SampleGrad(quenchSampler1, picture.uv, picture.dx, picture.dy);
     // Leaves let light through and differ from tree to tree. Wood and stone do neither.
     const float leafy = facing.z;
+    // Sprays of leaves close a crown. Fronds (0.45) stand free of each other, and the light passes between them.
+    const float spray = smoothstep(0.50, 0.90, leafy);
     // A crown has 128 texels in the sheet. Closer by, tufts of leaves of a hand's length or two stand in it.
     const float across = 2.0 * 32.0 * i.tangent.x; // m
-    const float tufted = saturate(3.0 * leafy) * (1.0 - smoothstep(0.17, 0.40, across * max(length(picture.cx), length(picture.cy))));
+    const float tufted = spray * (1.0 - smoothstep(0.17, 0.40, across * max(length(picture.cx), length(picture.cy))));
     float tuft = 0.0;
     float2 lean = float2(0.0, 0.0);
     [branch] if (tufted > 0.0) {
@@ -194,9 +196,10 @@ QuenchSurface baywood(QuenchSurfaceInput i) {
     // A crown stands in its own shade. Past its lit side the sun comes through more and more of it, and on the lit
     // side leaves shade each other. A model has both from the shadow maps.
     const float lit = dot(right * n.x + up * n.y + toward * n.z, quenchFrame.sunDir.xyz);
-    const float direct = lerp(1.0, saturate(lerp(crownShade, crownLight, smoothstep(-0.45, 0.20, lit)) + 0.5 * tuft), saturate(3.0 * leafy));
+    const float2 sunny = lerp(float2(0.62, 0.78), float2(crownShade, crownLight), spray);
+    const float direct = lerp(1.0, saturate(lerp(sunny.x, sunny.y, smoothstep(-0.45, 0.20, lit)) + 0.5 * tuft), saturate(3.0 * leafy));
     n.xy += lean;
-    s.backlightTint = float3(1.55, 1.70, 0.60) * leafy * (1.0 + 1.2 * tuft);
+    s.backlightTint = float3(1.55, 1.70, 0.60) * leafy * lerp(3.2, 1.0, spray) * (1.0 + 1.2 * tuft);
     s.normal = normalize(right * n.x + up * n.y + toward * max(n.z, 0.05));
     float shelter = facing.w * saturate(1.0 + 1.1 * tuft);
     // In a closed wood the lower half of a crown stands in the shade of its neighbours.
