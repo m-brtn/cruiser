@@ -1,10 +1,10 @@
 # Cruiser: Saltbay
 
-Cruiser: Saltbay is a coastal boating game built on [Quench 0.38.0](https://github.com/m-brtn/Quench/releases/tag/v0.38.0).
+Cruiser: Saltbay is a coastal boating game built on [Quench 0.38.1](https://github.com/m-brtn/Quench/releases/tag/v0.38.1).
 Cruise a [great bay](#great-bay) under wooded mountains, fly the Cay 172 over the ridges or direct the fleet from the chart.
 
 [Try the WebGPU boating demo](https://m-brtn.github.io/Quench/?--helm) ·
-[Play on macOS](#play-on-macos) · [Lifeline](#lifeline) · [Last Light](#last-light) · [Controller](#controller) · [What's new in 0.34.0](docs/releases/v0.34.0.md)
+[Play on macOS](#play-on-macos) · [Lifeline](#lifeline) · [Last Light](#last-light) · [Controller](#controller) · [What's new in 0.34.1](docs/releases/v0.34.1.md)
 
 In the Quench web demo, hold **W** to accelerate and use **A/D** to turn.
 Watch the spray on the outside of the turn, then press **B** to compare the
@@ -340,7 +340,7 @@ to see the Jet 190 turn from the helm.
 
 ## Play on macOS
 
-Download the [Mac release](https://github.com/m-brtn/cruiser/releases/tag/v0.34.0)
+Download the [Mac release](https://github.com/m-brtn/cruiser/releases/tag/v0.34.1)
 for Apple silicon on macOS 14 or later. Extract the ZIP and launch `Cruiser Saltbay.app`.
 It keeps the settings and records of earlier versions.
 The local ad-hoc signature is not notarized.
