@@ -198,7 +198,7 @@ void Stands::update(const View& view, const weather::Weather& weather, float dt)
         for (auto& plant : stand.plants) {
             const glm::vec3 at = plant.middle + glm::vec3(0, view.level, 0);
             const float distance = glm::distance(view.eye, at);
-            const float share = modelShare(plant.half, plant.shade, 1.f, distance);
+            const float share = modelShare(plant.half, plant.shade, view.models, distance);
             if (share <= 0) {
                 if (plant.fine >= 0) clear(plant);
                 continue;

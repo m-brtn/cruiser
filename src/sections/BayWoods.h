@@ -80,7 +80,7 @@ inline float modelShare(float half, float shade, float range, float distance) {
 class Woods {
 public:
     struct Maps {
-        TextureId colour, facing, growth;
+        TextureId colour, facing, growth, patterns;
     };
     Woods(quench::render::Scene& scene, quench::JobSystem& jobs, std::shared_ptr<const Survey> survey,
           std::shared_ptr<const Flora> flora);

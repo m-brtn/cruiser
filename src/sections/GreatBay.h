@@ -52,6 +52,7 @@ struct View {
     float pixelScale = 900; // pixels of a metre at a metre
     glm::vec3 towardSun{0, 1, 0};
     float level = 0; // the water at rest
+    float models = 1; // the share of their usual reach that models of plants have, 0 pictures only
 };
 
 class GreatBay {

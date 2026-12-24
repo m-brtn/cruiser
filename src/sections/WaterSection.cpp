@@ -3699,7 +3699,8 @@ public:
             }); !r) return r;
         m_bayWoods.emplace(s, c.app.jobs(), m_survey, flora);
         if (auto r = m_bayWoods->init(c.woods, c.woodShade,
-                                      {m_bayPictures[0]->texture(), m_bayPictures[1]->texture(), m_bay->growth()}); !r)
+                                      {m_bayPictures[0]->texture(), m_bayPictures[1]->texture(), m_bay->growth(),
+                                       m_bayPatterns->texture()}); !r)
             return r;
         std::array<bay::Sward::Levels, 2> dunes;
         for (std::size_t kind = 0; kind < 2; ++kind)
@@ -3751,7 +3752,8 @@ public:
         return {.eye = camera.eye(),
                 .pixelScale = .5f * height / std::tan(.5f * camera.fovY),
                 .towardSun = skyDirection(m_night ? std::max(m_elevation, 8.f) : m_elevation, m_azimuth),
-                .level = m_desc.level};
+                .level = m_desc.level,
+                .models = m_bayModels};
     }
 
     void restartStrategy(bool operation = false) {
@@ -6097,6 +6099,8 @@ public:
             m_clouds = *flag;
         } else if (name == "drone" && c.app.scripted()) {
             return flyDrone(value);
+        } else if (name == "bay_models" && c.app.scripted() && number) {
+            m_bayModels = glm::clamp(*number, 0.f, 1.f); // comparisons of the pictures with the models
         } else if (name == "plane_at" && c.app.scripted()) {
             return placePlane(value);
         } else if (name == "survey_camera" && m_strategy && flag) {
@@ -10060,6 +10064,15 @@ private:
         const float amount = coastalGrade() * (look.id == "reef" ? 0.85f : (look.id == "strait" ? 0.69f : 0.f));
         desc.look.absorption = glm::mix(look.absorption, glm::vec3(0.245f, 0.093f, 0.104f), amount) * m_sea.murk;
         desc.look.scattering = glm::mix(look.scattering, glm::vec3(0.025f, 0.055f, 0.043f), amount) * m_sea.murk;
+        // The great bay is deep and open to the ocean: clear blue water that turns turquoise over the sand. The home
+        // waters among the keys keep their green. The colour goes over on the way between them, or on a climb.
+        if (m_bay && !m_night) {
+            const glm::vec3 eye = camera.eye();
+            const float there = std::max(glm::smoothstep(-450.f, -1500.f, eye.z),
+                                         .8f * glm::smoothstep(90.f, 320.f, eye.y - m_desc.level));
+            desc.look.absorption = glm::mix(desc.look.absorption, glm::vec3(.300f, .070f, .042f) * m_sea.murk, there);
+            desc.look.scattering = glm::mix(desc.look.scattering, glm::vec3(.0050f, .0150f, .0185f) * m_sea.murk, there);
+        }
         // Entrained air and suspended sediment shorten the view through the storm sea.
         // Keep the sand visible in the shallows and use the same optics for the hull bounce.
         if (stormSky() && look.id == "sound") {
@@ -10388,7 +10401,10 @@ private:
             e.hazeDensity *= .62f;
             e.hazeForward *= .75f;
             e.hazeColor *= glm::vec3(.80f, .92f, 1.07f);
-            e.fogDensity *= .45f;
+            // A forested ridge 5 km away keeps about four fifths of its own colour, as in photographs of the Virgin
+            // Islands on a clear day. Under a closed cover and in rain it keeps less.
+            const float thick = glm::mix(8.5e-5f, 2.1e-4f, cover) + 2.6e-4f * sky.precipitation;
+            e.fogDensity = std::min(e.fogDensity * .45f, thick);
         }
         if (m_clearAir) e.fogDensity = e.hazeDensity = 0.f;
     }
@@ -11804,6 +11820,7 @@ private:
     std::optional<bay::Stands> m_bayStands;
     std::optional<bay::Sward> m_baySward;
     std::optional<OrbitCamera> m_drone; // a scripted eye over the whole map
+    float m_bayModels = 1;
     float m_coarseTime = 0; // s with a texture too coarse for the view, for the scenarios
     Fastback::Road m_road;
     MeshId m_lampCore{};

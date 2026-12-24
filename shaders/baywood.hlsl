@@ -8,7 +8,7 @@
 // of the plant in 256ths), color.r a warm or cool green, g how close the wood stands, a half the picture's side (m).
 // Instance: custom.x the reach of the models, y where shadows on the ground begin, z where they end (m).
 // Material: params[0].x light through the leaves, yzw the survey's west, north and 1 / side.
-// Textures: colour, facing, growth (w: the share of the sun past the mountains).
+// Textures: colour, facing, growth (w: the share of the sun past the mountains), fine patterns (w: leaves).
 #define QUENCH_SURFACE_BACKLIGHT quenchMaterial.params[0].x
 #define QUENCH_SURFACE_SUN_FILTER mountainShade
 #include "quench/Surface.hlsli"
@@ -84,7 +84,8 @@ void bayTurn(inout QuenchVertexIn v, InstanceData instance, bool caster) {
     v.color.b = cover;
     v.normal = d;
 #endif
-    v.tangent = float4(right, 1.0);
+    // The axes follow from the normal. The tangent brings half the picture's side.
+    v.tangent = float4(side / 32.0, sqrt(1.0 - side * side / 1024.0), 0.0, 1.0);
     v.uv = corner + 2.0 * float2(number.x, frame.x + 8.0 * frame.y);
     v.color.a = between;
     // Its own brightness beside its hue (BayWoods.h).
@@ -101,8 +102,12 @@ float mountainShade(QuenchSurfaceInput i, float visibility) {
     return visibility * quenchTexture2.SampleLevel(quenchSampler2, uv, 0.0).w;
 }
 
+// The share of the sun on the leaves of a crown's far side and of its lit side.
+static const float crownShade = 0.10, crownLight = 0.64;
+
 struct BayPicture {
     float2 uv, dx, dy;
+    float2 cx, cy; // the corner's own slopes
     float2 corner; // 0..1 across the picture, 0 at the top
     float level;   // of the sheet
 };
@@ -123,6 +128,8 @@ BayPicture bayPicture(QuenchSurfaceInput i) {
     const float2 size = 128.0 / float2(4096.0, 4096.0 * sheet.y / sheet.x);
     const float2 place = float2(fmod(slot, 4.0) * 8.0, floor(slot / 4.0) * 4.0) + frame;
     float2 dx = ddx(i.uv), dy = ddy(i.uv);
+    o.cx = dx;
+    o.cy = dy;
     const float footprint = max(dot(dx, dx), dot(dy, dy));
     o.level = clamp(0.5 * log2(max(footprint, 1e-9)) + 7.0, 0.0, 4.0);
     // Past the fourth level a texel would hold parts of two pictures.
@@ -155,19 +162,41 @@ QuenchSurface baywood(QuenchSurfaceInput i) {
     if (grain < 1.0 - i.color.b) discard;
     // Near pictures keep a clean edge. In far ones the share of a pixel decides.
     const float crisp = lerp(3.5, 1.0, saturate(picture.level * 0.6));
-    const float cover = saturate((leaf.a - 0.45) * crisp + 0.45);
-    s.opacity = cover > 0.06 + 0.88 * frac(grain * 3.7 + 0.31) ? 1.0 : 0.0;
     const float4 facing = quenchTexture1.SampleGrad(quenchSampler1, picture.uv, picture.dx, picture.dy);
-    const float3 up = cross(i.normal, i.tangent.xyz);
-    float3 n = float3(facing.xy * 2.0 - 1.0, 0.0);
-    n.z = sqrt(saturate(1.0 - dot(n.xy, n.xy)));
     // Leaves let light through and differ from tree to tree. Wood and stone do neither.
     const float leafy = facing.z;
-    s.backlightTint = float3(1.55, 1.70, 0.60) * leafy;
+    // A crown has 128 texels in the sheet. Closer by, tufts of leaves of a hand's length or two stand in it.
+    const float across = 2.0 * 32.0 * i.tangent.x; // m
+    const float tufted = saturate(3.0 * leafy) * (1.0 - smoothstep(0.17, 0.40, across * max(length(picture.cx), length(picture.cy))));
+    float tuft = 0.0;
+    float2 lean = float2(0.0, 0.0);
+    [branch] if (tufted > 0.0) {
+        const float tile = 15.0, scale = across / tile;
+        const float2 at = picture.corner * scale + float2(0.618, 0.387) * i.color.r;
+        const float2 gx = picture.cx * scale, gy = picture.cy * scale;
+        const float e = max(0.0016, 0.7 * max(length(gx), length(gy)));
+        const float leaves = quenchTexture3.SampleGrad(quenchSampler3, at, gx, gy).w;
+        tuft = tufted * (leaves - 0.5);
+        lean = tufted * 0.075 / (e * tile) *
+               float2(leaves - quenchTexture3.SampleGrad(quenchSampler3, at + float2(e, 0.0), gx, gy).w,
+                      quenchTexture3.SampleGrad(quenchSampler3, at + float2(0.0, e), gx, gy).w - leaves);
+    }
+    const float cover = saturate((leaf.a + 0.8 * tuft - 0.45) * crisp + 0.45) * step(0.02, leaf.a);
+    s.opacity = cover > 0.06 + 0.88 * frac(grain * 3.7 + 0.31) ? 1.0 : 0.0;
     // The quad's own normal points at the eye, whichever side of it is seen.
     const float3 toward = i.front ? i.normal : -i.normal;
-    s.normal = normalize(i.tangent.xyz * n.x + (i.front ? up : -up) * n.y + toward * max(n.z, 0.05));
-    float shelter = facing.w;
+    const float3 right = normalize(float3(toward.z, 0.0, -toward.x) + float3(1e-4, 0.0, 0.0));
+    const float3 up = cross(toward, right);
+    float3 n = float3(facing.xy * 2.0 - 1.0, 0.0);
+    n.z = sqrt(saturate(1.0 - dot(n.xy, n.xy)));
+    // A crown stands in its own shade. Past its lit side the sun comes through more and more of it, and on the lit
+    // side leaves shade each other. A model has both from the shadow maps.
+    const float lit = dot(right * n.x + up * n.y + toward * n.z, quenchFrame.sunDir.xyz);
+    const float direct = lerp(1.0, saturate(lerp(crownShade, crownLight, smoothstep(-0.45, 0.20, lit)) + 0.5 * tuft), saturate(3.0 * leafy));
+    n.xy += lean;
+    s.backlightTint = float3(1.55, 1.70, 0.60) * leafy * (1.0 + 1.2 * tuft);
+    s.normal = normalize(right * n.x + up * n.y + toward * max(n.z, 0.05));
+    float shelter = facing.w * saturate(1.0 + 1.1 * tuft);
     // In a closed wood the lower half of a crown stands in the shade of its neighbours.
     const float high = 1.0 - picture.corner.y;
     shelter *= lerp(1.0, lerp(0.30, 1.0, smoothstep(0.30, 0.78, high)), i.color.g);
@@ -176,8 +205,10 @@ QuenchSurface baywood(QuenchSurfaceInput i) {
                             float3(1.38, 1.00, 0.60), smoothstep(0.84, 0.92, hue)) *
                        lerp(0.80, 1.17, saturate((frac(i.color.r) - 0.05) / 0.9));
     const float3 tint = lerp(float3(1.0, 1.0, 1.0), own, leafy > 0.05 ? 1.0 : 0.0);
-    s.albedo = leaf.rgb * tint * lerp(0.55, 1.0, smoothstep(0.05, 0.45, shelter));
-    s.occlusion = shelter;
+    s.albedo = leaf.rgb * tint * lerp(0.55, 1.0, smoothstep(0.05, 0.45, shelter)) * (1.0 + 1.1 * tuft);
+    // The sky's light does not take part in that shade.
+    s.albedo *= direct;
+    s.occlusion = min(1.0, shelter / max(direct, 0.05));
     return s;
 #endif
 }

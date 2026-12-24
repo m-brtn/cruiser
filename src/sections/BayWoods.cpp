@@ -144,7 +144,7 @@ Result<void> Woods::init(SurfaceId pictures, SurfaceId shade, const Maps& maps) 
                         .roughness = .85f,
                         .alphaCutoff = .5f,
                         .doubleSided = true,
-                        .textures = {maps.colour, maps.facing, maps.growth},
+                        .textures = {maps.colour, maps.facing, maps.growth, maps.patterns},
                         .params = {place},
                         .name = "far woods"};
     m_pictures = m_scene.addMaterial(leaves);
@@ -174,7 +174,7 @@ void Woods::update(const View& view, bool tracedShadows) {
     m_waiting = 0;
     m_plants = 0;
     // Rays do not meet the pictures: their shadows lie on the ground from the end of the models on.
-    const glm::vec4 reach(1, tracedShadows ? 105.f : 430.f, shadeRange, 0);
+    const glm::vec4 reach(view.models, tracedShadows ? 105.f : 430.f, shadeRange, 0);
     const bool turned = reach != m_reach;
     m_reach = reach;
     for (int layer = 0; layer < 2; ++layer)

@@ -86,7 +86,7 @@ QuenchSurface bay(QuenchSurfaceInput i) {
     const float2 widerTurf = turned(float2(wider.x.x, wider.y.x), 0.83, -0.557), widerRock = turned(float2(wider.x.y, wider.y.y), 0.83, -0.557);
     const float turf = 0.62 * near.x + 0.38 * far.x;
 
-    const float3 dampSand = float3(0.56, 0.52, 0.46), wetStone = float3(0.30, 0.29, 0.27);
+    const float3 dampSand = float3(0.655, 0.62, 0.56), wetStone = float3(0.30, 0.29, 0.27);
 
     // ---- under the water
     [branch] if (h < -0.35) {
@@ -97,7 +97,7 @@ QuenchSurface bay(QuenchSurfaceInput i) {
         // The dark sand of the waterline pales on its way down.
         const float3 foot = baySand(saturate(0.45 + 0.6 * (mid - 0.5) + 0.35 * (grain - 0.5) * shows(0.6, w))) * dampSand;
         float3 bed = lerp(foot, lerp(float3(0.47, 0.40, 0.29), float3(0.66, 0.585, 0.44), 0.45 * bars + 0.35 * mid + 0.2 * grain),
-                          smoothstep(0.35, 1.9 + 0.9 * mid, depth));
+                          smoothstep(0.35, 1.5 + 0.8 * mid, depth));
         const float edge = 0.46 * mid + 0.30 * bars + 0.24 * small;
         const float meadow = smoothstep(0.47, 0.60, edge + 0.78 * (soil.w - 0.5)) * smoothstep(1.0, 2.6, depth);
         const float coral = smoothstep(0.56, 0.72, edge * 0.4 + soil.w * 0.55 + 0.22 * (near.w - 0.5)) *
@@ -236,8 +236,10 @@ QuenchSurface bay(QuenchSurfaceInput i) {
         sand *= lerp(float3(1.0, 1.0, 1.0), dampSand, damp);
         // Weed and shells along the last tides.
         const float ragged = 0.16 * (valueNoise(xz * 0.9 + 2.0) - 0.5) + 0.07 * (valueNoise(xz * 4.3) - 0.5) * shows(0.5, w);
-        const float line1 = 1.0 - smoothstep(0.010, 0.055, abs(h - tide - 0.20 + ragged));
-        const float line2 = 1.0 - smoothstep(0.012, 0.080, abs(h - tide - 0.66 + 1.7 * ragged));
+        // Lines of half a metre along the sand, however flat it lies, never narrower than a pixel.
+        const float rise = clamp(length(n.xz) / n.y, 0.03, 0.4), thin = 0.45 / (0.45 + 0.9 * w);
+        const float line1 = thin * (1.0 - smoothstep(0.10, 0.50 + 0.9 * w, abs(h - tide - 0.20 + ragged) / rise));
+        const float line2 = thin * (1.0 - smoothstep(0.12, 0.70 + 0.9 * w, abs(h - tide - 0.66 + 1.7 * ragged) / rise));
         const float pieces = lerp(0.42, smoothstep(0.42, 0.66, 0.55 * valueNoise(xz * 13.0) + 0.45 * valueNoise(xz * 31.0 + 4.0)), shows(0.14, w));
         const float wrack = (line1 + 0.55 * line2) * pieces * smoothstep(0.34, 0.62, valueNoise(xz * 0.21 + 8.0));
         sand = lerp(sand, float3(0.092, 0.062, 0.033), 0.80 * saturate(wrack));
