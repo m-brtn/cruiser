@@ -17,7 +17,7 @@ and reef models. No third-party map data is included.
 The great bay is an original Saltwind island by the Cruiser project, invented
 and not surveyed from a real one. Library/greatbay.cpp writes great-bay.survey
 (heights, plant cover, rock, sand and light), Library/greatbay_plants.cpp
-writes great-bay.plants (1.85 million plants and stones). great-bay-ground.png
+writes great-bay.plants (1.84 million plants and stones). great-bay-ground.png
 holds four fine patterns of the ground, packed by Library/greatbay_maps.py:
 painted turf and leaves, the rock of
 [Rock Face 03](https://polyhaven.com/a/rock_face_03) by Dario Barresi and

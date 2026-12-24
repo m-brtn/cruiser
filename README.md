@@ -475,7 +475,7 @@ stands on the western point of the mouth, and buoys mark the way in with green t
 craft start just inside the mouth, off its eastern headland and some 200 m from the woods. Take the Cay 172 for the
 mountains and the Jet 190 for the beaches.
 
-Saltwind works out the relief as rivers do and decides where each of the 1.85 million plants stands, by height, slope,
+Saltwind works out the relief as rivers do and decides where each of the 1.84 million plants stands, by height, slope,
 wind and moisture. The guide of its Highland pack (`Library/packs/highland/README.md`) names the species and their
 sources and says what is an estimate. In the game
 

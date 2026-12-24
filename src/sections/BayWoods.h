@@ -123,8 +123,8 @@ public:
     Woods& operator=(const Woods&) = delete;
 
     quench::Result<void> init(quench::render::SurfaceId pictures, quench::render::SurfaceId shade, const Maps& maps);
-    // tracedShadows: rays shade the ground, and only models stand in what they meet.
-    void update(const View& view, bool tracedShadows);
+    // tracedShadows: rays shade the ground, and only models stand in what they meet. shadowRange: of the maps (m).
+    void update(const View& view, bool tracedShadows, float shadowRange);
 
     const Survey& survey() const { return *m_survey; }
     const Flora& flora() const { return *m_flora; }

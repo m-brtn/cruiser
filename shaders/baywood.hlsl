@@ -177,10 +177,14 @@ QuenchSurface baywood(QuenchSurfaceInput i) {
     s.occlusion = 1.0;
     s.roughness = 0.85;
 #if BAY_SHADE
-    const float3 sun = quenchFrame.sunColor.rgb * saturate(dot(i.normal, quenchFrame.sunDir.xyz));
-    const float direct = dot(sun, float3(0.2126, 0.7152, 0.0722)) * mountainShade(i, 1.0);
-    const float sky = dot(quenchFrame.skyAmbient.rgb, float3(0.2126, 0.7152, 0.0722));
-    s.opacity = saturate(1.25 * leaf.a) * i.color.b * 0.96 * direct / max(direct + sky, 1e-4);
+    // A shadow keeps the light of the sky, as much of it as bay.hlsl gives the ground, and with it the blue. The cover
+    // takes away what the least lit colour loses. The rest comes back as light on dry grass, where these plants stand.
+    const float3 sun = quenchFrame.sunColor.rgb * (saturate(dot(i.normal, quenchFrame.sunDir.xyz)) * mountainShade(i, 1.0) / QUENCH_PI);
+    const float3 sky = bayOpenSky(i.normal);
+    const float3 kept = sky / max(sun + sky, 1e-4);
+    const float least = min(kept.r, min(kept.g, kept.b));
+    s.opacity = saturate(1.25 * leaf.a) * i.color.b * 0.96 * (1.0 - least);
+    s.emissive = (kept - least) / max(1.0 - least, 1e-3) * (sun + sky) * float3(0.24, 0.167, 0.071);
     s.albedo = float3(0.0, 0.0, 0.0);
     s.roughness = 1.0;
     s.normal = i.normal;

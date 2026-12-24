@@ -3784,7 +3784,8 @@ public:
     void growBay(Context& c, float dt) {
         if (m_bayStands) m_bayStands->update(bayView(c), m_weather, dt);
         if (m_bayWoods)
-            m_bayWoods->update(bayView(c), c.renderer.effects().sunShadows == render::SunShadows::RayTraced);
+            m_bayWoods->update(bayView(c), c.renderer.effects().sunShadows == render::SunShadows::RayTraced,
+                               settings.shadowDistance);
     }
 
     void restartStrategy(bool operation = false) {
@@ -6152,7 +6153,7 @@ public:
         } else if (name == "drone" && c.app.scripted()) {
             return flyDrone(value);
         } else if (name == "bay_models" && c.app.scripted() && number) {
-            m_bayModels = glm::clamp(*number, 0.f, 1.f); // comparisons of the pictures with the models
+            m_bayModels = glm::clamp(*number, 0.f, 9.f); // comparisons of the pictures with the models
         } else if (name == "plane_at" && c.app.scripted()) {
             return placePlane(value);
         } else if (name == "survey_camera" && m_strategy && flag) {
