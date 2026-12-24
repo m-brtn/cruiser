@@ -2,9 +2,10 @@
 #   powershell -ExecutionPolicy Bypass -File tools\windows\rtx.ps1 build
 # and measures the ray traced effects offscreen on both drivers: rtx.ps1 rays. all: the build, then the runs of
 # scenarios\bench\rtx_full.txt and orbit.txt. rays without -Scenario compares every effect (rtx.txt, longer).
+# look: opens the captures of the last runs side by side in the browser.
 # play: copies the built game to -Games and puts a shortcut to it on the desktop.
 # Both repositories follow the branch named by -Branch. A checkout with local changes is left alone.
-param([ValidateSet('state', 'build', 'engine', 'rays', 'all', 'play')][string]$Task = 'state',
+param([ValidateSet('state', 'build', 'engine', 'rays', 'all', 'look', 'play')][string]$Task = 'state',
       [string]$Branch = 'windows-rtx',
       [string]$Engine = 'C:\src\Quench',
       [string]$Out = 'C:\src\rtx',
@@ -119,6 +120,38 @@ function Invoke-Scenario([string]$Scenario) {
     if ($failed) { Write-Host "$failed of the runs failed" }
 }
 if ($Task -eq 'rays') { Invoke-Scenario $Scenario; exit 0 }
+
+# Several runs at once, of which only the end counts: twice on Direct3D 12 and once on Vulkan.
+function Test-Crashes([string]$Scenario) {
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $began = Get-Date
+    $env:QUENCH_DXR = $env:QUENCH_VKRT = '1'
+    $runs = foreach ($run in 'direct3d12', 'direct3d12-2', 'vulkan') {
+        $dir = "$Out\$Scenario-$([IO.Path]::GetFileNameWithoutExtension($Exe))-$run"
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        $options = "--isles --offscreen --no-settings --audio-device null --gpu-driver $($run -replace '-2') --frame-size $Size --user-dir $dir --script scenarios\bench\$Scenario.txt"
+        $process = Start-Process -FilePath "$game\build\win-pc\$Exe" -ArgumentList $options -WorkingDirectory $game -PassThru -NoNewWindow -RedirectStandardOutput "$dir\out.txt" -RedirectStandardError "$dir\log.txt"
+        $null = $process.Handle # or the exit code is lost
+        [pscustomobject]@{ name = $run; dir = $dir; process = $process }
+    }
+    foreach ($run in $runs) {
+        $run.process.WaitForExit()
+        $log = Get-Content -LiteralPath "$($run.dir)\log.txt"
+        $end = $log | Select-String -Pattern 'passed' | Select-Object -Last 1
+        Write-Host ("{0} {1}: exit code {2} after {3:n0} s  {4}" -f $Scenario, $run.name, $run.process.ExitCode, $clock.Elapsed.TotalSeconds, $end.Line)
+        if ($run.process.ExitCode -ne 0) { Show-Crash $log $began }
+    }
+}
+
+if ($Task -eq 'look') {
+    $folders = Get-ChildItem $Out -Directory -Filter "*-$([IO.Path]::GetFileNameWithoutExtension($Exe))-*"
+    $rows = $folders | ForEach-Object { Get-ChildItem $_.FullName -Filter *.png } | Group-Object Name | ForEach-Object {
+        '<div>' + (-join ($_.Group | ForEach-Object { "<figure><img src='file:///$($_.FullName -replace '\\', '/')'><figcaption>$($_.Directory.Name) $($_.Name)</figcaption></figure>" })) + '</div>'
+    }
+    Set-Content -LiteralPath "$Out\look.html" -Encoding UTF8 -Value ("<style>body{margin:0;background:#111;color:#ccc;font:12px sans-serif}div{display:flex}figure{flex:1;margin:2px}img{width:100%}</style>" + (-join $rows))
+    Start-Process msedge -ArgumentList '--new-window', "file:///$($Out -replace '\\', '/')/look.html"
+    exit 0
+}
 if ($Task -eq 'play') {
     & "$PSScriptRoot\package-release.ps1" -Output $Games | Out-Null
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Cruiser Saltbay.lnk")
@@ -147,4 +180,4 @@ if ((Test-Path "$game\build\win-pc\cruiser.exe") -and -not (Test-Path "$game\bui
 }
 Step 'game-build' $game 'cmake --build build/win-pc --target cruiser'
 Get-Item "$game\build\win-pc\cruiser.exe" | ForEach-Object { Write-Host $_.FullName $_.Length $_.LastWriteTime }
-if ($Task -eq 'all') { 'rtx_full', 'orbit' | ForEach-Object { Invoke-Scenario $_ } }
+if ($Task -eq 'all') { Invoke-Scenario 'rtx_full'; Test-Crashes 'orbit' }
