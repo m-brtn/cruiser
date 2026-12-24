@@ -19,6 +19,10 @@
 #include <demo_propwash_shaders.h>
 #include <demo_sand_shaders.h>
 #include <demo_shore_shaders.h>
+#include <demo_bay_shaders.h>
+#include <demo_baygrass_shaders.h>
+#include <demo_bayshade_shaders.h>
+#include <demo_baywood_shaders.h>
 #include <demo_bridge_shaders.h>
 #include <demo_inlay_shaders.h>
 #include <demo_sailcloth_shaders.h>
@@ -173,6 +177,33 @@ Result<void> DemoGame::init(App& app) {
     const auto cloth = solid(shaders::demo_sailcloth, "woven sails", {});
     const auto bulkhead = solid(shaders::demo_bulkhead, "Mistral bulkhead", {});
     const auto cay = solid(shaders::demo_cay, "fading keys", {}, 5);
+    const auto bay = solid(shaders::demo_bay, "great bay", {}, 5);
+    const auto woods = m_renderer->addSurface({
+        .vertexShader = shaders::demo_baywood.find("surface_vs"),
+        .fragmentShader = shaders::demo_baywood.find("surface_fs"),
+        .basicFragmentShader = shaders::demo_baywood.find("surface_basic_fs"),
+        .shadowVertexShader = shaders::demo_baywood.find("surface_shadow_vs"),
+        .shadowFragmentShader = shaders::demo_baywood.find("surface_shadow_fs"),
+        .gbufferShader = shaders::demo_baywood.find("surface_gbuffer_fs"),
+        .name = "far woods",
+    });
+    if (!woods) return Error{woods.error()};
+    const auto woodShade = m_renderer->addSurface({
+        .vertexShader = shaders::demo_bayshade.find("surface_vs"),
+        .fragmentShader = shaders::demo_bayshade.find("surface_fs"),
+        .basicFragmentShader = shaders::demo_bayshade.find("surface_basic_fs"),
+        .name = "shadows of the far woods",
+    });
+    if (!woodShade) return Error{woodShade.error()};
+    const auto hillGrass = m_renderer->addSurface({
+        .vertexShader = shaders::demo_baygrass.find("surface_vs"),
+        .fragmentShader = shaders::demo_baygrass.find("surface_fs"),
+        .basicFragmentShader = shaders::demo_baygrass.find("surface_basic_fs"),
+        .shadowVertexShader = shaders::demo_baygrass.find("surface_shadow_vs"),
+        .gbufferShader = shaders::demo_baygrass.find("surface_gbuffer_fs"),
+        .name = "hill grass",
+    });
+    if (!hillGrass) return Error{hillGrass.error()};
     surface = render::BowSpray::addSurface(*m_renderer);
     if (!surface) log::warning("demo", "bow wave surface: {}", surface.error());
     const auto breaker = surface ? *surface : render::SurfaceId{};
@@ -188,7 +219,7 @@ Result<void> DemoGame::init(App& app) {
     });
     if (!surface) return Error{surface.error()};
     m_context.emplace(Context{app, *m_renderer, checker, plants, canopy, shore, sand, breaker, wash, *surface, bridge, inlay, cay,
-                              garden, cloth, bulkhead, plume});
+                              garden, cloth, bulkhead, plume, bay, *woods, *woodShade, *hillGrass});
     m_context->strategyWidth = m_flags.strategyWidth;
     m_context->detailHud = m_flags.fps;
     m_context->clusterLod = m_flags.clusterLod;

@@ -1,0 +1,216 @@
+#include "BayWoods.h"
+
+#include <quench/core/FileSystem.h>
+#include <quench/core/Log.h>
+
+#include <glm/ext/matrix_transform.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+
+namespace demo::bay {
+using namespace quench;
+using namespace quench::render;
+
+std::shared_ptr<const Flora> Flora::load() {
+    auto file = fs::readAsset(path);
+    if (!file) return {};
+    struct Header {
+        char magic[8];
+        std::int32_t models, squares, plants, spare;
+        float west, north, side, sizeUnit;
+    } h;
+    struct Entry {
+        char name[24];
+        float centre, half, reach, height;
+    };
+    static_assert(sizeof(Header) == 40 && sizeof(Entry) == 40 && sizeof(Record) == 8);
+    const auto* bytes = reinterpret_cast<const std::uint8_t*>(file->data());
+    if (file->size() < sizeof h) return {};
+    std::memcpy(&h, bytes, sizeof h);
+    const bool sane = !std::memcmp(h.magic, "PLANTS01", 8) && h.models > 0 && h.models <= 64 && h.squares > 0 &&
+                      h.squares <= 1024 && h.plants >= 0;
+    const auto squares = sane ? std::size_t(h.squares) * std::size_t(h.squares) + 1 : 0;
+    if (!sane || file->size() != sizeof h + std::size_t(h.models) * sizeof(Entry) + 4 * squares + 8 * std::size_t(h.plants)) {
+        log::warning("demo", "{}: not a list of plants", path);
+        return {};
+    }
+    auto f = std::make_shared<Flora>();
+    f->squares = h.squares;
+    f->west = h.west;
+    f->north = h.north;
+    f->side = h.side;
+    f->sizeUnit = h.sizeUnit;
+    bytes += sizeof h;
+    for (int k = 0; k < h.models; ++k, bytes += sizeof(Entry)) {
+        Entry e;
+        std::memcpy(&e, bytes, sizeof e);
+        e.name[sizeof e.name - 1] = 0;
+        const std::string name = e.name;
+        const bool low = name.starts_with("rock-") || name.starts_with("croton") || name.starts_with("black-sage") || name.starts_with("century");
+        const bool bush = name.starts_with("tan-tan") || name.starts_with("thorn-acacia") || name == "sea-grape-1";
+        f->models.push_back({name, e.centre, e.half, e.reach, e.height, low ? 1.f : bush ? .45f : .10f});
+    }
+    f->first.resize(squares);
+    std::memcpy(f->first.data(), bytes, 4 * squares);
+    f->records.resize(std::size_t(h.plants));
+    std::memcpy(f->records.data(), bytes + 4 * squares, 8 * std::size_t(h.plants));
+    if (!std::ranges::is_sorted(f->first) || f->first.back() != f->records.size() ||
+        std::ranges::any_of(f->records, [&](const Record& r) { return r.model >= h.models; })) {
+        log::warning("demo", "{}: a broken list of plants", path);
+        return {};
+    }
+    return f;
+}
+
+namespace {
+constexpr int cellSquares = 4;
+
+// The pictures of one cell and, for plants that stand in the open, the quads of their shadows.
+std::vector<MeshStream::Part> grow(const Survey& survey, const Flora& flora, int cx, int cz, bool shrubs, float cellSide) {
+    std::vector<MeshStream::Part> parts(2);
+    auto& pictures = parts[0].data;
+    auto& shade = parts[1].data;
+    const glm::vec2 centre(flora.west + (float(cx) + .5f) * cellSide, flora.north + (float(cz) + .5f) * cellSide);
+    glm::vec3 low(1e9f), high(-1e9f);
+    const auto quad = [](MeshData& mesh, const Vertex& v) {
+        const auto base = std::uint32_t(mesh.vertices.size());
+        for (int k = 0; k < 4; ++k) {
+            Vertex corner = v;
+            corner.uv += glm::vec2(k & 1, k >> 1);
+            mesh.vertices.push_back(corner);
+        }
+        mesh.indices.insert(mesh.indices.end(), {base, base + 2, base + 1, base + 1, base + 2, base + 3});
+    };
+    for (int z = cz * cellSquares; z < (cz + 1) * cellSquares; ++z)
+        for (int x = cx * cellSquares; x < (cx + 1) * cellSquares; ++x)
+            for (const auto& record : flora.square(x, z)) {
+                const auto& model = flora.models[record.model];
+                if (flora.small(record) != shrubs) continue;
+                const auto plant = flora.plant(record);
+                const float ground = survey.ground(plant.at) - model.sunk(plant.size), half = model.half * plant.size, middle = model.centre * plant.size;
+                const float close = survey.plantsAt(plant.at).x;
+                const glm::vec3 normal = lie(survey, plant.at, model.reach * plant.size);
+                const glm::vec3 foot(plant.at.x - centre.x, ground, plant.at.y - centre.y);
+                Vertex v;
+                v.position = foot + glm::vec3(0, middle, 0);
+                v.normal = normal;
+                v.tangent = {glm::clamp(middle / 32.f, 0.f, 1.f), model.skirt, 0, 1};
+                v.uv = 2.f * glm::vec2(record.model, record.yaw);
+                v.color = {plant.shade, shrubs ? .35f * glm::smoothstep(.2f, .7f, close) : glm::smoothstep(.35f, .85f, close), 0, half};
+                quad(pictures, v);
+                low = glm::min(low, v.position - 1.7f * half);
+                high = glm::max(high, v.position + 1.7f * half);
+                if (close < .55f) {
+                    v.position = foot;
+                    quad(shade, v);
+                }
+            }
+    // The quads grow out of points. Two empty triangles tell the culling how far.
+    for (auto* mesh : {&pictures, &shade}) {
+        if (mesh->indices.empty()) continue;
+        const auto base = std::uint32_t(mesh->vertices.size());
+        for (const auto& corner : {low - 3.f, high + 3.f}) {
+            Vertex v;
+            v.position = corner;
+            v.normal = {0, 1, 0};
+            v.color = glm::vec4(0);
+            mesh->vertices.push_back(v);
+        }
+        mesh->indices.insert(mesh->indices.end(), {base, base, base, base + 1, base + 1, base + 1});
+    }
+    if (shade.indices.empty()) parts.pop_back();
+    return parts;
+}
+} // namespace
+
+Woods::Woods(Scene& scene, JobSystem& jobs, std::shared_ptr<const Survey> survey, std::shared_ptr<const Flora> flora)
+    : m_scene(scene), m_survey(std::move(survey)), m_flora(std::move(flora)) {
+    m_stream.emplace(scene, jobs, MeshStream::Settings{.preload = 100, .keep = 400, .maxPending = 10, .uploadBytes = 6u << 20});
+}
+
+Woods::~Woods() {
+    for (auto& layer : m_cells)
+        for (auto& cell : layer)
+            for (auto id : {cell.pictures, cell.shade})
+                if (id) m_scene.removeInstance(id);
+}
+
+Result<void> Woods::init(SurfaceId pictures, SurfaceId shade, const Maps& maps) {
+    const Survey& s = *m_survey;
+    const glm::vec4 place(.5f, s.west, s.north, 1.f / s.side());
+    MaterialDesc leaves{.surface = pictures,
+                        .roughness = .85f,
+                        .alphaCutoff = .5f,
+                        .doubleSided = true,
+                        .textures = {maps.colour, maps.facing, maps.growth},
+                        .params = {place},
+                        .name = "far woods"};
+    m_pictures = m_scene.addMaterial(leaves);
+    m_shade = m_scene.addMaterial({.surface = shade,
+                                   .roughness = 1.f,
+                                   .blend = BlendMode::AlphaBlend,
+                                   .doubleSided = true,
+                                   .shadows = ShadowMode::None,
+                                   .textures = {maps.colour, maps.facing, maps.growth},
+                                   .params = {glm::vec4(0, place.y, place.z, place.w)},
+                                   .name = "shadows of the far woods"});
+    const Flora& f = *m_flora;
+    for (auto& layer : m_cells) layer.assign(std::size_t(cells) * cells, {});
+    for (int z = 0; z < f.squares; ++z)
+        for (int x = 0; x < f.squares; ++x)
+            for (const auto& record : f.square(x, z)) {
+                auto& cell = m_cells[f.small(record)][std::size_t(z / cellSquares) * cells + std::size_t(x / cellSquares)];
+                const float y = s.height(f.plant(record).at);
+                if (!cell.plants++) cell.low = cell.high = y;
+                cell.low = std::min(cell.low, y);
+                cell.high = std::max(cell.high, y + 12.f);
+            }
+    return {};
+}
+
+void Woods::update(const View& view, bool tracedShadows) {
+    m_waiting = 0;
+    m_plants = 0;
+    // Rays do not meet the pictures: their shadows lie on the ground from the end of the models on.
+    const glm::vec4 reach(1, tracedShadows ? 105.f : 430.f, shadeRange, 0);
+    const bool turned = reach != m_reach;
+    m_reach = reach;
+    for (int layer = 0; layer < 2; ++layer)
+        for (int z = 0; z < cells; ++z)
+            for (int x = 0; x < cells; ++x) {
+                auto& cell = m_cells[std::size_t(layer)][std::size_t(z) * cells + std::size_t(x)];
+                if (!cell.plants) continue;
+                const glm::vec3 low(m_flora->west + float(x) * cellSide, view.level + cell.low, m_flora->north + float(z) * cellSide);
+                const glm::vec3 high(low.x + cellSide, view.level + cell.high, low.z + cellSide);
+                const float distance = glm::distance(view.eye, glm::clamp(view.eye, low, high));
+                const float range = layer ? shrubRange : treeRange;
+                const bool wanted = distance < range;
+                if (!cell.mesh)
+                    cell.mesh = m_stream->add([survey = m_survey, flora = m_flora, x, z, layer] {
+                        return grow(*survey, *flora, x, z, layer == 1, cellSide);
+                    });
+                m_stream->request(cell.mesh, distance - range);
+                const auto meshes = m_stream->meshes(cell.mesh);
+                if (wanted && meshes.empty()) ++m_waiting;
+                const auto pose = glm::translate(glm::mat4(1), {low.x + .5f * cellSide, view.level, low.z + .5f * cellSide});
+                const auto keep = [&](InstanceId& id, bool on, std::size_t part, MaterialId material, bool casts) {
+                    on = on && meshes.size() > part && meshes[part];
+                    if (on && !id)
+                        id = m_scene.addInstance({.mesh = meshes[part], .material = material, .transform = pose, .custom = reach, .castsShadows = casts});
+                    else if (!on && id) {
+                        m_scene.removeInstance(id);
+                        id = {};
+                    } else if (id && turned) {
+                        m_scene.setInstanceColor(id, glm::vec4(1), reach);
+                    }
+                };
+                keep(cell.pictures, wanted, 0, m_pictures, true);
+                keep(cell.shade, wanted && distance < shadeRange, 1, m_shade, false);
+                if (cell.pictures) m_plants += cell.plants;
+            }
+    m_stream->update();
+}
+
+} // namespace demo::bay

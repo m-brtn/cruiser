@@ -1,0 +1,69 @@
+#pragma once
+
+#include "BayWoods.h"
+
+#include <quench/weather/TreeWind.h>
+#include <quench/weather/Weather.h>
+
+#include <functional>
+#include <string>
+
+// The plants of the great bay that stand near the eye: the catalogue's models at three levels of detail, moving in the
+// wind. Past modelRange() their pictures take over (BayWoods.h).
+namespace demo::bay {
+
+class Stands {
+public:
+    using Texture = std::function<TextureId(const std::string& path)>;
+    Stands(quench::render::Scene& scene, std::shared_ptr<const Survey> survey, std::shared_ptr<const Flora> flora);
+    ~Stands();
+    Stands(const Stands&) = delete;
+    Stands& operator=(const Stands&) = delete;
+
+    // Reads "vegetation/highland*.qmodel". Leaves and bark share one surface (canopy.hlsl).
+    quench::Result<void> init(quench::render::SurfaceId plants, const Texture& texture);
+    void update(const View& view, const quench::weather::Weather& weather, float dt);
+    int standing() const { return m_standing; }
+
+private:
+    using InstanceId = quench::render::InstanceId;
+    static constexpr int levels = 3; // catalogue levels 1, 2 and 3
+    struct Part {
+        quench::render::MeshId mesh{};
+        MaterialId finer{}, coarser{}; // which side of a change between two levels it is on
+    };
+    struct Kind {
+        std::array<std::array<Part, 2>, levels> parts; // stem, crown
+        quench::weather::TreeKind wind = quench::weather::TreeKind::Broadleaf;
+        bool still = false; // a rock
+    };
+    struct Near {
+        glm::vec3 middle{}; // of the crown, over the water's level
+        glm::vec3 tint{};
+        glm::vec2 slope{}; // that its foot follows
+        float half = 0, height = 0, size = 0, yaw = 0, shade = 0;
+        float fine = -1, medium = -1; // shares of level 1, and of levels 1 and 2 together
+        quench::weather::TreeWind sway{};
+        unsigned kind = 0;
+        std::array<std::array<InstanceId, 2>, levels> shown{};
+        std::array<glm::vec4, levels> last{};
+        std::array<float, levels> cover{};
+    };
+    struct Stand {
+        int x = 0, z = 0;
+        std::vector<Near> plants;
+    };
+    void raise(int x, int z);
+    void clear(Near& plant);
+    void show(Near& plant, int level, float cover, bool finer, glm::vec4 motion, const View& view);
+
+    quench::render::Scene& m_scene;
+    std::shared_ptr<const Survey> m_survey;
+    std::shared_ptr<const Flora> m_flora;
+    std::vector<Kind> m_kinds; // as Flora::models
+    std::vector<Stand> m_stands;
+    float m_reach = 0;
+    int m_standing = 0;
+};
+
+} // namespace demo::bay

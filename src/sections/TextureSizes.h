@@ -38,7 +38,8 @@ template <class Rule>
 Rule rule(std::string_view path) {
     const auto holds = [&](std::string_view part) { return path.find(part) != path.npos; };
     // Sheets that a shader cuts into cards, and rock laid by its position.
-    if (lettered(path) || holds("marine_bridge_n") || holds("marine_wheelhouse") || holds("rock_face"))
+    if (lettered(path) || holds("marine_bridge_n") || holds("marine_wheelhouse") || holds("rock_face") ||
+        holds("great-bay"))
         return {Rule::By::Distance};
     // Laid longer than the mesh's own coordinates say: paving and boards in the town, planks and joinery on board.
     if (holds("materials/limestone") || holds("marine_timber")) return {.stretch = 2.f};

@@ -1,0 +1,121 @@
+#pragma once
+
+#include "GreatBay.h"
+
+#include <span>
+#include <string>
+
+// What grows on the island around the great bay. Saltwind decides where every plant stands
+// (Library/greatbay_plants.cpp). Models of the catalogue stand near the eye, their pictures further away.
+namespace demo::bay {
+
+struct Flora {
+    static constexpr const char* path = "strand/great-bay.plants";
+    static std::shared_ptr<const Flora> load(); // null: this build leaves the island out
+
+    struct Model {
+        std::string name;
+        float centre = 0, half = 0; // of its picture: height over the foot and half its side
+        float reach = 0, height = 0;
+        float skirt = 0; // how far it leans with the slope under it: 1 a stone or a bush that lies on the ground
+        bool rock() const { return name.starts_with("rock-"); }
+        // How deep its foot stands in the ground (m).
+        float sunk(float size) const { return rock() ? (name.starts_with("rock-boulder") ? .24f : .14f) * height * size : .04f; }
+    };
+    struct Record {
+        std::uint16_t x, z;
+        std::uint8_t model, size, yaw, shade;
+    };
+    struct Plant {
+        glm::vec2 at;
+        float size, yaw, shade; // yaw in radians, shade 0..1
+        unsigned model;
+    };
+    std::vector<Model> models;
+    int squares = 0; // a side, of 64 m
+    float west = 0, north = 0, side = 0, sizeUnit = 0;
+    std::vector<std::uint32_t> first;
+    std::vector<Record> records;
+
+    float squareSide() const { return side / float(squares); }
+    std::span<const Record> square(int x, int z) const {
+        if (x < 0 || z < 0 || x >= squares || z >= squares) return {};
+        const auto k = std::size_t(z) * std::size_t(squares) + std::size_t(x);
+        return std::span(records).subspan(first[k], first[k + 1] - first[k]);
+    }
+    // What is too small to be seen from afar.
+    bool small(const Record& r) const {
+        const auto& m = models[r.model];
+        return std::max(m.height, .8f * m.reach) * sizeUnit * float(r.size) < 3.3f;
+    }
+    Plant plant(const Record& r) const {
+        return {{west + side * (float(r.x) + .5f) / 65536.f, north + side * (float(r.z) + .5f) / 65536.f},
+                sizeUnit * float(r.size), float(r.yaw) * (6.2831853f / 256.f), float(r.shade) / 255.f, r.model};
+    }
+};
+
+// The ground's normal under something that reaches so far (m).
+inline glm::vec3 lie(const Survey& survey, glm::vec2 at, float reach) {
+    const float e = glm::clamp(.8f * reach, 1.5f, 6.f);
+    return glm::normalize(glm::vec3(survey.height(at - glm::vec2(e, 0)) - survey.height(at + glm::vec2(e, 0)), 2 * e,
+                                    survey.height(at - glm::vec2(0, e)) - survey.height(at + glm::vec2(0, e))));
+}
+
+// Some crowns are darker than others (baywood.hlsl has the same numbers).
+inline float brightness(const Flora::Record& r) { return glm::mix(.80f, 1.17f, glm::fract(float(r.yaw) * .6180339f)); }
+// Cool to warm greens, and past .84 the bronze of a dry season (baywood.hlsl has the same numbers).
+inline glm::vec3 crownTint(float shade) {
+    return glm::mix(glm::mix(glm::vec3(.80f, 1.f, 1.02f), glm::vec3(1.f, 1.f, .74f), glm::min(1.f, shade / .82f)),
+                    glm::vec3(1.38f, 1.00f, .60f), glm::smoothstep(.84f, .92f, shade));
+}
+
+// Up to where a plant is a model (baywood.hlsl has the same numbers).
+inline float modelRange(float half) { return glm::clamp(20.f * half, 28.f, 118.f); }
+// The share of the pixels that the model takes.
+inline float modelShare(float half, float shade, float range, float distance) {
+    const float end = modelRange(half) * range + 10.f * (shade - .5f);
+    return 1.f - glm::smoothstep(end - 12.f, end, distance);
+}
+
+class Woods {
+public:
+    struct Maps {
+        TextureId colour, facing, growth;
+    };
+    Woods(quench::render::Scene& scene, quench::JobSystem& jobs, std::shared_ptr<const Survey> survey,
+          std::shared_ptr<const Flora> flora);
+    ~Woods();
+    Woods(const Woods&) = delete;
+    Woods& operator=(const Woods&) = delete;
+
+    quench::Result<void> init(quench::render::SurfaceId pictures, quench::render::SurfaceId shade, const Maps& maps);
+    // tracedShadows: rays shade the ground, and only models stand in what they meet.
+    void update(const View& view, bool tracedShadows);
+
+    const Survey& survey() const { return *m_survey; }
+    const Flora& flora() const { return *m_flora; }
+    bool settled() const { return m_waiting == 0; }
+    int drawn() const { return m_plants; } // pictures in cells in range
+
+private:
+    // Cells of four by four squares, with their trees and their shrubs apart.
+    static constexpr int cells = 40;
+    static constexpr float cellSide = 256;
+    static constexpr float treeRange = 5400, shrubRange = 2100, shadeRange = 1700;
+    struct Cell {
+        MeshStream::Id mesh = 0;
+        InstanceId pictures{}, shade{};
+        float low = 0, high = 0;
+        int plants = 0;
+    };
+    quench::render::Scene& m_scene;
+    std::shared_ptr<const Survey> m_survey;
+    std::shared_ptr<const Flora> m_flora;
+    std::array<std::vector<Cell>, 2> m_cells; // trees, shrubs
+    std::optional<MeshStream> m_stream;
+    MaterialId m_pictures{}, m_shade{};
+    glm::vec4 m_reach{}; // InstanceDesc::custom of both kinds
+    int m_waiting = 0, m_plants = 0;
+};
+
+} // namespace demo::bay

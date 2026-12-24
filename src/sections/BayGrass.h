@@ -1,0 +1,70 @@
+#pragma once
+
+#include "GreatBay.h"
+
+#include <functional>
+#include <span>
+#include <string>
+
+// The grass around the eye on the island of the great bay: patches of the catalogue's hill grass on open ground, dune
+// meadow and beach daisies behind the beaches. Past their reach the ground's own pattern carries on in the same
+// colours (bay.hlsl).
+namespace demo::bay {
+
+class Sward {
+public:
+    struct Level {
+        quench::render::MeshId mesh{};
+        MaterialId material{};
+    };
+    using Levels = std::array<Level, 4>; // the catalogue's four, the finest first
+
+    Sward(quench::render::Scene& scene, std::shared_ptr<const Survey> survey);
+    ~Sward();
+    Sward(const Sward&) = delete;
+    Sward& operator=(const Sward&) = delete;
+
+    // Reads "vegetation/highland.qmodel". dunes: the dune meadow and the daisies of the level's beaches.
+    quench::Result<void> init(quench::render::SurfaceId grass, const std::array<Levels, 2>& dunes);
+    void update(const View& view);
+    int standing() const { return m_standing; }
+    bool settled() const { return m_settled; }
+
+private:
+    struct Kind {
+        Levels levels;
+        std::array<float, 4> limits{}; // metres
+        glm::vec3 mean{1};             // of its blades
+        float height = 0;
+        bool dune = false;
+    };
+    // A patch in a square of the grid around the eye. The grid wraps: a square that leaves on one side comes back on
+    // the other.
+    struct Patch {
+        glm::ivec2 square{1 << 30};
+        glm::vec3 foot{};
+        glm::vec2 slope{};
+        glm::vec3 tint{1};
+        float size = 1, yaw = 0, jitter = 1;
+        int kind = -1, level = 4;
+        InstanceId id{};
+    };
+    struct Layer {
+        float spacing = 1, reach = 1;
+        int across = 0;
+        std::vector<Patch> patches;
+    };
+    void seed(Patch& patch, glm::ivec2 square, const Layer& layer, bool dune) const;
+    void show(Patch& patch, int level, const View& view);
+    void clear();
+
+    quench::render::Scene& m_scene;
+    std::shared_ptr<const Survey> m_survey;
+    std::vector<Kind> m_kinds; // three hill grasses, dune meadow, daisies
+    std::array<Layer, 2> m_layers;
+    glm::vec3 m_eye{1e9f};
+    int m_row = 0, m_standing = 0;
+    bool m_settled = false;
+};
+
+} // namespace demo::bay

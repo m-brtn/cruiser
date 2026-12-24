@@ -4,7 +4,29 @@
 #include "quench/Surface.hlsli"
 
 #if defined(QUENCH_STAGE_FRAGMENT)
+#include "BayGround.hlsli"
+// The big island's ground by its maps alone: what a few metres of it look like.
+QuenchSurface bayHit(QuenchSurfaceInput i) {
+    QuenchSurface s = (QuenchSurface)0;
+    const float2 uv = bayUV(i.world.xz);
+    const float4 soil = quenchTexture1.SampleLevel(quenchSampler1, uv, 0.0);
+    const float4 growth = quenchTexture2.SampleLevel(quenchSampler2, uv, 0.0);
+    s.albedo = bayGrass(smoothstep(0.22, 0.80, soil.z), 0.5);
+    s.albedo = lerp(s.albedo, float3(0.052, 0.058, 0.024), 0.62 * growth.y);
+    s.albedo = lerp(s.albedo, bayRock(0.5), smoothstep(0.40, 0.60, soil.x));
+    s.albedo = lerp(s.albedo, bayLeaves(0.42) * 0.8, smoothstep(0.05, 0.6, growth.x));
+    s.albedo = lerp(s.albedo, baySand(0.45), smoothstep(0.38, 0.56, soil.y));
+    s.opacity = 1.0;
+    s.normal = i.normal;
+    s.roughness = quenchMaterial.surface.x;
+    s.occlusion = 1.0;
+    s.anisotropyDirection = i.tangent.xyz;
+    s.backlightTint = float3(1.0, 1.0, 1.0);
+    return s;
+}
+
 QuenchSurface coastHit(QuenchSurfaceInput i) {
+    if (quenchMaterial.params[3].w == 7.0) return bayHit(i);
     const float4 finish = quenchMaterial.params[1];
     const float kind = quenchMaterial.params[2].z; // 0 the home island, 1 a key, 2 and 3 plain rock and far keys
     const bool atlas = finish.x == -2.0 && finish.z > 0.5;

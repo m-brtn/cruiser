@@ -39,6 +39,7 @@ option(CRUISER_ISLES "Build the archipelago's four-craft cruise without the town
 
 include(assets_src/vessels/models.cmake)
 set(finish_colors
+             strand/great-bay-plants.png
              materials/rock_face_03_diff_4k.jpg
              materials/plaster_color.jpg materials/limestone_color.jpg
              materials/wood_color.jpg materials/foliage_color.jpg
@@ -68,19 +69,21 @@ set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm
                   materials/rock_face_03_arm_2k.jpg materials/rock_face_03_nor_gl_4k.jpg
                   materials/plaster_mr.jpg materials/plaster_normal.jpg materials/limestone_mr.jpg materials/limestone_normal.jpg
                   materials/wood_mr.jpg materials/wood_normal.jpg
-                  materials/foliage_normal.jpg)
+                  materials/foliage_normal.jpg
+                  strand/great-bay-ground.png strand/great-bay-relief.png)
 set(finish_files vessels/CREDITS.md strand/placement.txt strand/tern-spit.txt strand/CREDITS.md
-          strand/lagoon-garden.txt strand/tern-garden.txt strand/trial-ledge.txt
+          strand/lagoon-garden.txt strand/tern-garden.txt strand/trial-ledge.txt strand/great-bay.survey
+          strand/great-bay.plants
           aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md vegetation/CREDITS.md)
 set(profile "${CMAKE_CURRENT_SOURCE_DIR}/assets_src/materials/marine/bindings.txt")
 set(cook_options)
 if(CRUISER_ISLES)
     list(FILTER cruiser_vessels INCLUDE REGEX "^vessels/(jet-190|angler|sport-cruiser|bowrider)-")
     # Bowrider and yacht finishes stay: the Sport Cruiser and the helms share them.
-    set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail)")
+    set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail)|great-bay")
     list(FILTER finish_colors EXCLUDE REGEX "${unused}")
     list(FILTER finish_data EXCLUDE REGEX "${unused}")
-    list(FILTER finish_files EXCLUDE REGEX "saltmarsh/|-garden|tern-spit|trial-ledge")
+    list(FILTER finish_files EXCLUDE REGEX "saltmarsh/|-garden|tern-spit|trial-ledge|great-bay")
     # Keep the slots of the packed models, the tool rejects any others.
     file(STRINGS "${profile}" slots REGEX "^vessels/(jet-190|angler|sport-cruiser|bowrider)-")
     list(JOIN slots "\n" slot_lines)
@@ -105,7 +108,8 @@ set(cruiser_models
     strand/reef-spur-lod0.glb strand/reef-spur-lod1.glb strand/reef-spur-lod2.glb strand/reef-spur-lod3.glb
     aircraft/Cay172Flight.glb aircraft/Cay172Flight-lod1.glb
     aircraft/Cay172Flight-lod2.glb aircraft/Cay172Flight-lod3.glb aircraft/Cay172-Shutter.glb
-    vegetation/groves.glb vegetation/garden.glb
+    vegetation/groves.glb vegetation/garden.glb vegetation/highland-vegetation.glb
+    vegetation/highland.glb
     vegetation/coastal-shrub-1-lod0.glb vegetation/coastal-shrub-1-lod3.glb
     vegetation/coastal-shrub-2-lod0.glb vegetation/coastal-shrub-2-lod3.glb
     vegetation/coastal-shrub-3-lod0.glb vegetation/coastal-shrub-3-lod3.glb
@@ -113,7 +117,7 @@ set(cruiser_models
     vegetation/sea-oats-1-lod3.glb vegetation/sea-oats-2-lod3.glb vegetation/sea-oats-3-lod3.glb
     vehicles/GTBody.glb vehicles/GTWheel.glb vehicles/GTCaliper.glb vehicles/GTBrake.glb vehicles/GTReverse.glb)
 if(CRUISER_ISLES)
-    list(FILTER cruiser_models EXCLUDE REGEX "^vehicles/|vegetation/garden|strand/(tern-spit|corals|reef-(lagoon|lip))")
+    list(FILTER cruiser_models EXCLUDE REGEX "^vehicles/|vegetation/(garden|highland)|strand/(tern-spit|corals|reef-(lagoon|lip))")
 endif()
 # The mobile and desktop distance bands select authored members directly.
 # A second simplification inside each member wastes space and can break
@@ -174,7 +178,8 @@ quench_add_game(cruiser
     COOKED_ASSETS cruiser_shared cruiser_finishes cruiser_licences
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
-            src/sections/FastbackModel.cpp src/sections/WaterSection.cpp src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
+            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayGrass.cpp
+            src/sections/WaterSection.cpp src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
             src/sections/LastLightChart.cpp
             src/sections/SpitChart.cpp
             src/sections/LastLightDisplay.cpp)
@@ -337,6 +342,16 @@ quench_add_shaders(cruiser NAME demo_cayprop SOURCE shaders/cayprop.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_shore SOURCE shaders/shore.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_bay SOURCE shaders/bay.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_baywood SOURCE shaders/baywood.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment
+            surface_shadow_vs:vertex surface_shadow_fs:fragment)
+quench_add_shaders(cruiser NAME demo_baygrass SOURCE shaders/baygrass.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment
+            surface_shadow_vs:vertex)
+quench_add_shaders(cruiser NAME demo_bayshade SOURCE shaders/bayshade.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment)
 quench_add_shaders(cruiser NAME demo_cay SOURCE shaders/cay.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_inlay SOURCE shaders/inlay.hlsl
