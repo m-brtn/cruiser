@@ -40,6 +40,7 @@ private:
     struct Near {
         glm::vec3 middle{}; // of the crown, over the water's level
         glm::vec3 tint{};
+        float open = 1;    // the share of the sky that the wood around leaves its stem
         glm::vec2 slope{}; // that its foot follows
         float half = 0, height = 0, size = 0, yaw = 0, shade = 0;
         float fine = -1, medium = -1; // shares of level 1, and of levels 1 and 2 together

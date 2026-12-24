@@ -63,6 +63,10 @@ QuenchSurface canopy(QuenchSurfaceInput i) {
 #elif !QUENCH_SURFACE_HIT
     canopyCut(i);
 #endif
+#if !QUENCH_SURFACE_HIT
+    // Bark in the great bay: how much of the sky the wood around leaves it (sections/BayStands.cpp).
+    if (quenchMaterial.params[2].w > 1.5) bayShelter = saturate(1.375 + i.custom.w);
+#endif
     // Saltwind crowns bake the light that reaches a leaf through the others. The largest channel of
     // the vertex colour is that share, the ratio of the other two an individual shade of green.
     const float kind = quenchMaterial.params[3].z;
@@ -104,6 +108,13 @@ QuenchSurface canopy(QuenchSurfaceInput i) {
         s.backlightTint = kind < 1.5 ? float3(1.55, 1.70, 0.60) : float3(1.95, 2.15, 0.70);
         shelter = quenchBakedShade(shelter, i.world);
         s.occlusion *= shelter;
+#if QUENCH_SURFACE_HIT
+        // Leaves hand the daylight on from one to the next, a hit has one step of that: under the closed woods of the
+        // great bay the floor was black. Rays that rise into a crown meet what comes down through it, some per cent of
+        // the light above, green.
+        s.emissive = quenchMaterial.params[2].w * smoothstep(-0.05, 0.45, -i.view.y) * float3(0.085, 0.104, 0.056) *
+                     (quenchFrame.sunColor.rgb * (max(quenchFrame.sunDir.y, 0.0) / QUENCH_PI) + quenchFrame.skyAmbient.rgb);
+#endif
         // A card stands for leaves that all turn differently. Their waxy highlights add up to a broad, faint one.
         s.roughness = max(s.roughness, kind < 1.5 ? 0.80 : 0.58);
         // Direct light is lost on the way in as well, beyond what the shadow map resolves.

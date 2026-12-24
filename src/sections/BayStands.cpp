@@ -38,7 +38,9 @@ Result<void> Stands::init(SurfaceId plants, const Texture& texture) {
         const auto& name = m_flora->models[k].name;
         names[name] = k;
         using enum weather::TreeKind;
-        m_kinds[k].wind = name.starts_with("mangrove") ? Mangrove : name.find("-palm") != name.npos || name.starts_with("tree-fern") ? Palm : Broadleaf;
+        m_kinds[k].wind = name.starts_with("mangrove")                                       ? Mangrove
+                          : name.find("-palm") != name.npos || name.starts_with("tree-fern") ? Palm
+                                                                                             : Broadleaf;
         m_kinds[k].still = m_flora->models[k].rock();
     }
     std::map<std::string, TextureId> maps;
@@ -68,23 +70,26 @@ Result<void> Stands::init(SurfaceId plants, const Texture& texture) {
             vertices.reserve(mesh.vertices.size());
             for (const auto& v : mesh.vertices) vertices.push_back({v.position, v.normal, v.uv, v.color, v.tangent});
             const auto& lod = mesh.lods.front();
-            const auto id = m_scene.addMesh(
-                {vertices, std::span(mesh.indices).subspan(lod.firstIndex, lod.indexCount), mat.name});
+            const auto id =
+                m_scene.addMesh({vertices, std::span(mesh.indices).subspan(lod.firstIndex, lod.indexCount), mat.name});
             if (!id) return Error{id.error()};
             part.mesh = *id;
-            MaterialDesc finish{.surface = plants,
-                                .baseColor = mat.baseColor,
-                                .roughness = mat.roughness,
-                                .metallic = mat.metallic,
-                                .alphaCutoff = mat.alphaMode == assets::AlphaMode::Mask ? mat.alphaCutoff : 0.f,
-                                .doubleSided = mat.doubleSided,
-                                .textures = {map(mat.baseColorTexture), map(mat.metallicRoughnessTexture), map(mat.normalTexture)},
-                                .params = {glm::vec4(leaf ? .5f : 0.f, 0, 0, 0)},
-                                .name = mat.name};
+            MaterialDesc finish{
+                .surface = plants,
+                .baseColor = mat.baseColor,
+                .roughness = mat.roughness,
+                .metallic = mat.metallic,
+                .alphaCutoff = mat.alphaMode == assets::AlphaMode::Mask ? mat.alphaCutoff : 0.f,
+                .doubleSided = mat.doubleSided,
+                .textures = {map(mat.baseColorTexture), map(mat.metallicRoughnessTexture), map(mat.normalTexture)},
+                .params = {glm::vec4(leaf ? .5f : 0.f, 0, 0, 0)},
+                .name = mat.name};
             // Crowns bring the light inside them in the vertex colour (canopy.hlsl).
             // Agave, cactus and grass have no map: their vertex colour is the pigment itself.
-            if (leaf && !mat.baseColorTexture.empty()) finish.params[3].z = kind.wind == weather::TreeKind::Palm ? 2.f : 1.f;
-            finish.params[2].w = 1.f; // the light of the open sky (BaySky.hlsli)
+            if (leaf && !mat.baseColorTexture.empty())
+                finish.params[3].z = kind.wind == weather::TreeKind::Palm ? 2.f : 1.f;
+            // The light of the open sky (BaySky.hlsli). Bark in a closed wood gets less of it.
+            finish.params[2].w = !leaf && !mat.baseColorTexture.empty() && !kind.still ? 2.f : 1.f;
             finish.params[3].x = -1.f;
             part.finer = m_scene.addMaterial(finish);
             finish.params[3].x = 1.f;
@@ -93,10 +98,8 @@ Result<void> Stands::init(SurfaceId plants, const Texture& texture) {
     }
     for (std::size_t k = 0; k < m_kinds.size(); ++k)
         for (const auto& level : m_kinds[k].parts)
-            if (!level[0].mesh && !level[1].mesh)
-                return Error{"No near model of " + m_flora->models[k].name};
-    for (const auto& model : m_flora->models)
-        m_reach = std::max(m_reach, modelRange(2.f * model.half) + 6.f);
+            if (!level[0].mesh && !level[1].mesh) return Error{"No near model of " + m_flora->models[k].name};
+    for (const auto& model : m_flora->models) m_reach = std::max(m_reach, modelRange(2.f * model.half) + 6.f);
     return {};
 }
 
@@ -107,13 +110,16 @@ void Stands::raise(int x, int z) {
         const auto& model = m_flora->models[plant.model];
         Near near;
         const auto [normal, deeper] = seat(*m_survey, plant.at, model.reach * plant.size, model.rock());
-        near.middle = {plant.at.x, m_survey->ground(plant.at) - model.sunk(plant.size) - deeper + model.centre * plant.size, plant.at.y};
+        near.middle = {plant.at.x,
+                       m_survey->ground(plant.at) - model.sunk(plant.size) - deeper + model.centre * plant.size,
+                       plant.at.y};
         near.half = model.half * plant.size;
         near.height = model.height * plant.size;
         near.size = plant.size;
         near.yaw = plant.yaw;
         near.shade = plant.shade;
         near.tint = crownTint(plant.shade) * brightness(record);
+        near.open = 1.f - .70f * glm::smoothstep(.35f, .85f, m_survey->plantsAt(plant.at).x);
         near.kind = plant.model;
         near.slope = -model.skirt / std::max(.35f, normal.y) * glm::vec2(normal.x, normal.z);
         stand.plants.push_back(near);
@@ -185,7 +191,8 @@ void Stands::update(const View& view, const weather::Weather& weather, float dt)
         return true;
     });
     if (!high) {
-        const int cx = int(std::floor((eye.x - m_flora->west) / side)), cz = int(std::floor((eye.y - m_flora->north) / side));
+        const int cx = int(std::floor((eye.x - m_flora->west) / side)),
+                  cz = int(std::floor((eye.y - m_flora->north) / side));
         const int n = int(std::ceil(m_reach / side)) + 1;
         for (int z = cz - n; z <= cz + n; ++z)
             for (int x = cx - n; x <= cx + n; ++x)
@@ -211,7 +218,9 @@ void Stands::update(const View& view, const weather::Weather& weather, float dt)
             const float second = glm::clamp(6.5f * plant.height, 16.f, .70f * range);
             plant.medium = exchange(plant.medium, distance, second, dt);
             plant.fine = plant.medium == 1 ? exchange(plant.fine, distance, first, dt) : 0.f;
-            glm::vec4 motion(plant.height, share < 1 ? share - 1.f : 0.f, 0, -.375f);
+            // The last number marks a tree whose sway is worked out here. Below it stands what the wood hides
+            // (canopy.hlsl).
+            glm::vec4 motion(plant.height, share < 1 ? share - 1.f : 0.f, 0, -.375f - (1.f - plant.open));
             const float moving = kind.still ? 0.f : 1.f - glm::smoothstep(.55f * range, .85f * range, distance);
             if (share >= 1 && moving > 0) {
                 const auto wind = weather.windAt(at);

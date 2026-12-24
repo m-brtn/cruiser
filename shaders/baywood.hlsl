@@ -232,6 +232,8 @@ QuenchSurface baywood(QuenchSurfaceInput i) {
                        lerp(0.80, 1.17, saturate((frac(i.color.r) - 0.05) / 0.9));
     const float3 tint = lerp(float3(0.89, 1.04, 0.97), own, leafy > 0.05 ? 1.0 : 0.0);
     s.albedo = leaf.rgb * tint * lerp(0.55, 1.0, smoothstep(0.05, 0.45, shelter)) * (1.0 + 1.1 * tuft);
+    // A dead tree has no crown of its own. Those around it take the sun from its lower half.
+    direct *= lerp(1.0, smoothstep(0.35, 0.80, high), i.color.g * (1.0 - saturate(3.0 * leafy)));
     ownSun = direct;
     // The crowns around take a part of the sky, too.
     s.occlusion = shelter * lerp(1.0, 0.84, saturate(3.0 * leafy));
