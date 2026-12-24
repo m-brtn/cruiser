@@ -63,6 +63,14 @@ if ($Task -eq 'state') {
     exit 0
 }
 
+# The end of the log of a run that failed, and the module Windows names for a crash.
+function Show-Crash($log, [datetime]$since) {
+    $log | Select-Object -Last 3 | ForEach-Object { Write-Host '   >' $_.Substring(0, [Math]::Min(150, $_.Length)) }
+    Start-Sleep -Seconds 2 # the report is written after the program has gone
+    Get-WinEvent -FilterHashtable @{ LogName = 'Application'; ProviderName = 'Application Error'; StartTime = $since } -MaxEvents 1 -ErrorAction SilentlyContinue |
+        ForEach-Object { $_.Message -split "`n" | Where-Object { $_ -match 'module name|Exception code|offset' } | ForEach-Object { Write-Host '   >' $_.Trim() } }
+}
+
 # The scenario on both drivers, then the median frame time of every region side by side.
 function Invoke-Scenario([string]$Scenario) {
     $table = [ordered]@{}
@@ -73,13 +81,14 @@ function Invoke-Scenario([string]$Scenario) {
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         $env:QUENCH_DXR = $env:QUENCH_VKRT = '1'
         $clock = [Diagnostics.Stopwatch]::StartNew()
+        $began = Get-Date
         Set-Location $game
         cmd /c "build\win-pc\$Exe --isles --offscreen --no-settings --audio-device null --gpu-driver $driver --frame-size $Size --user-dir $dir --script scenarios\bench\$Scenario.txt > $dir\log.txt 2>&1"
         $code = $LASTEXITCODE
         Write-Host ("{0}: exit code {1}, {2:n0} s, log {3}\log.txt" -f $driver, $code, $clock.Elapsed.TotalSeconds, $dir)
         $log = Get-Content -LiteralPath "$dir\log.txt"
         $log | Select-String -Pattern 'gpu: |FAIL|ray quer|passed|fatal|lost|removed' | Select-Object -First 9 | ForEach-Object { Write-Host '  ' $_.Line.Substring(0, [Math]::Min(150, $_.Line.Length)) }
-        if ($code -ne 0) { $failed++ }
+        if ($code -ne 0) { $failed++; Show-Crash $log $began }
         foreach ($line in $log) {
             if ($line -match 'perf: (\w+): (\d+) frames; frame ms avg ([\d.]+) p10 [\d.]+ p50 ([\d.]+) p95 ([\d.]+).*?cpu ms avg [\d.]+ p50 ([\d.]+)') {
                 if (-not $table.Contains($matches[1])) { $table[$matches[1]] = [ordered]@{ region = $matches[1] } }

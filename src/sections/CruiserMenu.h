@@ -273,6 +273,8 @@ public:
                 if (pixels * std::pow(double(scales[quality[Scale]]), 2.) > kHd) quality[Scale] = smaller;
         }
         if (app.scripted()) return;
+        // Rays spare a graphics card under Windows the shadow maps of the woods, the slowest part of its frame there.
+        savedRayShadows = raySupported && app.device().caps().backend == quench::gpu::Backend::SdlGpu;
         if (quench::fs::userExists(treeFile))
             if (const auto reach = quench::fs::readUserText(treeFile); reach && reach->size() == 1)
                 setTrees(reach->front() - '0');
