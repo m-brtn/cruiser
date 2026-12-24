@@ -2,6 +2,7 @@
 #   powershell -ExecutionPolicy Bypass -File tools\windows\rtx.ps1 build
 # and measures the ray traced effects offscreen on both drivers: rtx.ps1 rays. all: the build, then the runs of
 # scenarios\bench\rtx_full.txt and orbit.txt, and their captures. rays without -Scenario compares every effect (rtx.txt, longer).
+# engine: builds the engine by itself and runs its tests, on both drivers where they need a GPU.
 # look: opens the captures of the last runs side by side in the browser.
 # play: copies the built game to -Games and puts a shortcut to it on the desktop.
 # Both repositories follow the branch named by -Branch. A checkout with local changes is left alone.
@@ -143,6 +144,32 @@ function Test-Crashes([string]$Scenario) {
     }
 }
 
+# The engine's own tests on this machine: the headless ones, and those of the GPU layer and the renderer on both
+# drivers. None of them measures time, so they run at once.
+function Test-Engine {
+    $env:QUENCH_DXR = $env:QUENCH_VKRT = '1'
+    $clock = [Diagnostics.Stopwatch]::StartNew()
+    $tests = "$Engine\build\windows-release\tests"
+    $runs = @([pscustomobject]@{ name = 'headless'; driver = 'direct3d12'; exe = 'ctest.exe'; options = '--preset windows-release -j4 --timeout 300 -L "^(core|physics|assets|audio|animation|navigation|weather|particles|water|ecs|net|assistant)$"' })
+    foreach ($driver in 'direct3d12', 'vulkan') {
+        foreach ($set in 'gpu_device', 'render') { $runs += [pscustomobject]@{ name = "$set-$driver"; driver = $driver; exe = "$tests\quench_${set}_tests.exe"; options = '' } }
+    }
+    $runs = foreach ($run in $runs) {
+        $env:SDL_GPU_DRIVER = $env:QUENCH_TEST_GPU_DRIVER = $run.driver
+        $more = if ($run.options) { @{ ArgumentList = $run.options } } else { @{} }
+        $process = Start-Process -FilePath $run.exe @more -WorkingDirectory $Engine -PassThru -NoNewWindow -RedirectStandardOutput "$Out\test-$($run.name).txt" -RedirectStandardError "$Out\test-$($run.name)-errors.txt"
+        $null = $process.Handle
+        [pscustomobject]@{ name = $run.name; process = $process }
+    }
+    Remove-Item Env:SDL_GPU_DRIVER, Env:QUENCH_TEST_GPU_DRIVER
+    foreach ($run in $runs) {
+        $run.process.WaitForExit()
+        $lines = Get-Content -LiteralPath "$Out\test-$($run.name).txt", "$Out\test-$($run.name)-errors.txt"
+        Write-Host ("{0}: exit code {1} after {2:n0} s" -f $run.name, $run.process.ExitCode, $clock.Elapsed.TotalSeconds)
+        $lines | Select-String -Pattern 'tests passed|cases: |^\s*FAIL|\*\*\*' | Select-Object -Last 12 | ForEach-Object { Write-Host '  ' $_.Line.Substring(0, [Math]::Min(170, $_.Line.Length)) }
+    }
+}
+
 # The captures of the last runs side by side in the browser.
 function Show-Captures {
     $folders = Get-ChildItem $Out -Directory -Filter "*-$([IO.Path]::GetFileNameWithoutExtension($Exe))-*"
@@ -171,6 +198,7 @@ Update-Checkout $game 'game'
 if ($Task -eq 'engine') {
     Step 'engine-configure' $Engine 'cmake --preset windows-release'
     Step 'engine-build' $Engine 'cmake --build --preset windows-release'
+    Test-Engine
     exit 0
 }
 Step 'game-lfs' $game 'git lfs pull'
