@@ -49,9 +49,15 @@ glm::vec3 grassColour(float green, float tone) {
     return glm::mix(straw, fresh, green);
 }
 int wrap(int a, int n) { return ((a % n) + n) % n; }
+std::uint64_t key(glm::ivec2 square) { return std::uint64_t(std::uint32_t(square.x)) << 32 | std::uint32_t(square.y); }
 } // namespace
 
-Sward::Sward(Scene& scene, std::shared_ptr<const Survey> survey) : m_scene(scene), m_survey(std::move(survey)) {
+Sward::Sward(Scene& scene, std::shared_ptr<const Survey> survey, const Flora& flora) : m_scene(scene), m_survey(std::move(survey)) {
+    for (const auto& record : flora.records)
+        if (flora.models[record.model].name.starts_with("coconut-palm")) {
+            const auto at = flora.plant(record).at;
+            m_palms[key(glm::ivec2(glm::floor(at / 4.f)))].push_back(at);
+        }
     m_layers[0] = {.spacing = 2.15f, .reach = 84.f};
     m_layers[1] = {.spacing = 1.22f, .reach = 74.f};
     for (auto& layer : m_layers) {
@@ -61,6 +67,16 @@ Sward::Sward(Scene& scene, std::shared_ptr<const Survey> survey) : m_scene(scene
 }
 
 Sward::~Sward() { clear(); }
+
+bool Sward::atPalm(glm::vec2 at) const {
+    const auto square = glm::ivec2(glm::floor(at / 4.f));
+    for (int z = -1; z <= 1; ++z)
+        for (int x = -1; x <= 1; ++x)
+            if (const auto found = m_palms.find(key(square + glm::ivec2(x, z))); found != m_palms.end())
+                for (const auto& foot : found->second)
+                    if (glm::distance(foot, at) < 1.25f) return true;
+    return false;
+}
 
 void Sward::clear() {
     for (auto& layer : m_layers)
@@ -148,7 +164,8 @@ void Sward::seed(Patch& patch, glm::ivec2 square, const Layer& layer, bool dune)
         if (h > 5.5f || steep > .13f || plant.w < .18f) return;
         const float drift = .62f * noise(at / 13.f + 21.f) + .38f * noise(at / 4.7f + 5.f);
         const float cover = glm::smoothstep(.95f, 2.0f, h + .9f * (mid - .5f)) * glm::smoothstep(.36f, .56f, drift + .14f * h - .1f);
-        if (dice.next() > cover * (.35f + .65f * open)) return;
+        // Runners and seedlings hold on around the foot of a coconut palm.
+        if (dice.next() > std::max(cover * (.35f + .65f * open), atPalm(at) ? .85f : 0.f)) return;
         patch.kind = hills + int(dice.next() < glm::smoothstep(.50f, .66f, noise(at / 17.f + 60.f)) * .8f);
         patch.size = dice.between(.78f, 1.28f);
         patch.tint = glm::vec3(1);

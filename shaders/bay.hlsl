@@ -263,6 +263,20 @@ QuenchSurface bay(QuenchSurfaceInput i) {
         const float chip = valueNoise(xz * 47.0 + 41.0);
         sand = lerp(sand, hash12(floor(xz * 47.0 + 41.0)) > 0.4 ? float3(0.74, 0.69, 0.60) : float3(0.22, 0.17, 0.13),
                     0.6 * smoothstep(0.86, 0.9, chip) * smoothstep(0.45, 0.7, valueNoise(xz * 0.9 + 17.0)) * shows(0.045, w));
+        // The dune meadow past the reach of its plants, by the same rule (sections/BayGrass.cpp).
+        const float distant = smoothstep(42.0, 70.0, range);
+        [branch] if (distant > 0.0) {
+            const float drift = 0.62 * valueNoise(xz / 13.0 + 21.0) + 0.38 * valueNoise(xz / 4.7 + 5.0);
+            const float clear = 1.0 - smoothstep(0.30, 0.72, woods + 0.3 * (small - 0.5));
+            const float meadow = smoothstep(0.95, 2.0, h + 0.9 * (mid - 0.5)) * smoothstep(0.36, 0.56, drift + 0.14 * h - 0.1) *
+                                 (1.0 - smoothstep(5.2, 5.8, h)) * (1.0 - smoothstep(0.11, 0.15, steep)) * (0.35 + 0.65 * clear);
+            // Tussocks with sand between them. Seen along the ground they close.
+            const float leafs = patterns(turned(xz, 0.8, 0.6), turned(gx, 0.8, 0.6), turned(gy, 0.8, 0.6), 7.0).w;
+            const float tufts = lerp(0.5, smoothstep(0.42, 0.56, leafs + 0.5 * (small - 0.5)), shows(0.5, w));
+            const float slant = 1.0 - abs(quenchFrame.cameraPos.y - i.world.y) / max(range, 1.0);
+            sand = lerp(sand, lerp(float3(0.030, 0.047, 0.014), float3(0.088, 0.106, 0.036), saturate(0.45 + 0.9 * (far.x - 0.5) + 0.6 * (small - 0.5))),
+                        distant * saturate(1.15 * meadow) * lerp(0.92 * tufts, 0.94, 0.5 * slant));
+        }
         ground = lerp(ground, sand, sandy);
         bump = lerp(bump, dimple, sandy);
         s.roughness = lerp(0.95, 0.42, damp * sandy);

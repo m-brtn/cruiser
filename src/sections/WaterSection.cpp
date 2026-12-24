@@ -3706,7 +3706,7 @@ public:
         for (std::size_t kind = 0; kind < 2; ++kind)
             for (std::size_t level = 0; level < 4; ++level)
                 dunes[kind][level] = {m_strandLevels[kind][level].mesh, m_strandLevels[kind][level].material};
-        m_baySward.emplace(s, m_survey);
+        m_baySward.emplace(s, m_survey, *flora);
         if (auto r = m_baySward->init(c.hillGrass, dunes); !r) return r;
         return markBay(c, s);
     }

@@ -1,10 +1,11 @@
 #pragma once
 
-#include "GreatBay.h"
+#include "BayWoods.h"
 
 #include <functional>
 #include <span>
 #include <string>
+#include <unordered_map>
 
 // The grass around the eye on the island of the great bay: patches of the catalogue's hill grass on open ground, dune
 // meadow and beach daisies behind the beaches. Past their reach the ground's own pattern carries on in the same
@@ -19,7 +20,7 @@ public:
     };
     using Levels = std::array<Level, 4>; // the catalogue's four, the finest first
 
-    Sward(quench::render::Scene& scene, std::shared_ptr<const Survey> survey);
+    Sward(quench::render::Scene& scene, std::shared_ptr<const Survey> survey, const Flora& flora);
     ~Sward();
     Sward(const Sward&) = delete;
     Sward& operator=(const Sward&) = delete;
@@ -57,11 +58,13 @@ private:
     void seed(Patch& patch, glm::ivec2 square, const Layer& layer, bool dune) const;
     void show(Patch& patch, int level, const View& view);
     void clear();
+    bool atPalm(glm::vec2 at) const;
 
     quench::render::Scene& m_scene;
     std::shared_ptr<const Survey> m_survey;
     std::vector<Kind> m_kinds; // three hill grasses, dune meadow, daisies
     std::array<Layer, 2> m_layers;
+    std::unordered_map<std::uint64_t, std::vector<glm::vec2>> m_palms; // the feet of the coconuts by squares of 4 m
     glm::vec3 m_eye{1e9f};
     int m_row = 0, m_standing = 0;
     bool m_settled = false;
