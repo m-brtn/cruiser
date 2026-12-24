@@ -171,11 +171,13 @@ Result<void> Woods::init(SurfaceId pictures, SurfaceId shade, const Maps& maps) 
     return {};
 }
 
-void Woods::update(const View& view, bool tracedShadows) {
+void Woods::update(const View& view, bool tracedShadows, float shadowRange) {
     m_waiting = 0;
     m_plants = 0;
-    // Rays do not meet the pictures: with them a plant's shadow lies on the ground from where its own model ends.
-    const glm::vec4 reach(view.models, tracedShadows ? 105.f : 430.f, shadeRange, tracedShadows ? 1.f : 0.f);
+    // Rays do not meet the pictures: with them a plant's shadow lies on the ground from where its own model ends, at
+    // any distance. Shadow maps hold the pictures too, and the shadows on the ground follow where the maps end.
+    const float from = tracedShadows ? -20.f : shadowRange - 30.f;
+    const glm::vec4 reach(view.models, from, shadeRange, tracedShadows ? 1.f : 0.f);
     const bool turned = reach != m_reach;
     m_reach = reach;
     for (int layer = 0; layer < 2; ++layer)
