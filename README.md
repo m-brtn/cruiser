@@ -502,7 +502,7 @@ python3 -B tools/assets/import_highland.py ../saltmarsh/Library
 
 `scenarios/isles_bay.txt` captures nine views. In a scenario `set drone x,y,z,heading,pitch[,fov]` places the camera
 (metres, y over the water, heading 0 north and 90 east, `off` gives it back) and `set plane_at
-x,z,altitude,heading[,speed]` the plane. Wait with `until bay_ready == 1 30`. `set bay_models 0` leaves only the
+x,z,altitude,heading[,speed[,bank]]` the plane (bank in degrees, positive to the right). Wait with `until bay_ready == 1 30`. `set bay_models 0` leaves only the
 pictures, for a comparison.
 
 ### Controller
@@ -700,6 +700,10 @@ The game enables the open-sea reflection filter when the Quench checkout
 supports it. Short waves still change brightness inside a reflected hull.
 Longer waves steer the screen and ray lookups. For a fixed view in a
 scenario, compare `set reflection_filter 0` and `set reflection_filter 1`.
+The sea also mirrors what the plane or a boat within 80 m of the camera hides
+from view, where the Quench checkout has `RenderSettings::waterNearReach`.
+Compare `set near_image 0` and `set near_image 1`. The value `near_image`
+counts what was left out of the second image.
 Quench supplies the filter since 0.34.0 on Medium and High.
 Run `scenarios/water_ripples.txt` at 1920 × 1080 with `--no-settings` to
 compare the quarter view, a hybrid request, dusk and the sky fallback.

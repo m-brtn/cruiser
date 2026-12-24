@@ -162,6 +162,9 @@ constexpr std::array<const char*, std::size_t(View::Count)> kViewNames{
     "Into the sun",    "Under the water", "Island town",  "Lighthouse",    "Sand spit",
     "Coral beach",     "Over the keys",   "Patch reefs",  "Eastern sound", "Coral Key lane",
     "Anchored yacht",  "Outer palms",     "Eelgrass",     "Quay road", "East reef", "Tube sponges"};
+// The yacht and the aircraft from their chase cameras, with room to orbit (m).
+constexpr float kNearReach = 80.f;
+
 constexpr std::array<std::string_view, std::size_t(View::Count)> kViewIds{
     "lagoon", "beach", "air",  "pier",  "sea",    "low",   "under", "island",   "lighthouse", "spit",
     "cay",    "keys",  "reef", "sound", "street", "yacht", "palms", "eelgrass", "quay",
@@ -847,6 +850,7 @@ public:
         m_moorings.assign(homes().begin(), homes().end());
         settings.water = Water::Medium;
         filterWaterImage(settings, true);
+        mirrorBehindNear(settings, kNearReach);
         settings.clouds = Clouds::Volumetric;
         settings.cloudResolution = 0.5f;
         settings.cloudTemporal = true;
@@ -3650,7 +3654,7 @@ public:
         m_surveyCamera = true;
         return true;
     }
-    // Scripts: the seaplane in the air, "x z altitude heading [speed]".
+    // Scripts: the seaplane in the air, "x z altitude heading [speed [bank]]". A bank to the right is positive.
     bool placePlane(std::string_view value) {
         const auto v = numbers(value);
         if (v.size() < 4 || !flying()) return false;
@@ -3659,7 +3663,8 @@ public:
         f.altitude = v[2];
         f.yaw = glm::radians(540.f - v[3]);
         f.pitch = f.bank = f.climb = 0;
-        f.attitude = glm::angleAxis(f.yaw, glm::vec3(0, 1, 0));
+        f.attitude = glm::angleAxis(f.yaw, glm::vec3(0, 1, 0)) *
+                     glm::angleAxis(glm::radians(v.size() > 5 ? v[5] : 0.f), glm::vec3(0, 0, 1));
         f.speed = v.size() > 4 ? v[4] : 42.f;
         const auto along = f.forward();
         f.velocity = f.speed * glm::vec3(along.x, 0, along.y);
@@ -5347,6 +5352,7 @@ public:
 
     std::optional<double> value(std::string_view name) const override {
         if (name == "reflection_filter") return waterImageFiltered(settings) ? 1.0 : 0.0;
+        if (name == "near_image") return nearInWaterImage(m_stats);
         if (name == "texture_size") return m_menu->textures();
         if (name == "textures_changing") return textures::changing(*m_scans);
         if (name == "textures_coarse") return textures::coarse(*m_scans);
@@ -6138,6 +6144,8 @@ public:
             setWaterRays(settings, *flag && m_menu->canTraceWater());
         } else if (name == "reflection_filter" && flag) {
             filterWaterImage(settings, *flag);
+        } else if (name == "near_image" && flag) {
+            mirrorBehindNear(settings, *flag ? kNearReach : 0.f); // comparisons
         } else if (name == "roof_hatch" && flag) {
             m_roof.open = *flag;
         } else if (name == "roof_placed" && number) {

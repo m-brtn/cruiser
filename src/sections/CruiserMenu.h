@@ -49,6 +49,17 @@ bool waterImageFiltered(const Settings& settings) {
     return false;
 }
 
+// The sea mirrors what a wing or a boat within `reach` m of the camera hides (0: only what the frame shows).
+template <class Settings>
+void mirrorBehindNear(Settings& settings, float reach) {
+    if constexpr (requires { settings.waterNearReach; }) settings.waterNearReach = reach;
+}
+template <class Stats>
+unsigned nearInWaterImage(const Stats& stats) {
+    if constexpr (requires { stats.waterNearInstances; }) return stats.waterNearInstances;
+    return 0;
+}
+
 // Keep the pre-current engine pin usable during local Quench development.
 template <class Desc>
 constexpr bool hasWaterCurrent = requires(Desc& d) { d.current.wakeVelocity(); };
