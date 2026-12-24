@@ -68,14 +68,20 @@ Sward::Sward(Scene& scene, std::shared_ptr<const Survey> survey, const Flora& fl
 
 Sward::~Sward() { clear(); }
 
-bool Sward::atPalm(glm::vec2 at) const {
+float Sward::atPalm(glm::vec2 at) const {
+    float chance = 0;
     const auto square = glm::ivec2(glm::floor(at / 4.f));
     for (int z = -1; z <= 1; ++z)
         for (int x = -1; x <= 1; ++x)
             if (const auto found = m_palms.find(key(square + glm::ivec2(x, z))); found != m_palms.end())
-                for (const auto& foot : found->second)
-                    if (glm::distance(foot, at) < 1.25f) return true;
-    return false;
+                for (const auto& foot : found->second) {
+                    // A few seedlings around most, a wide patch around some, lying to one side.
+                    const float own = noise(foot * 1.7f + 13.f), reach = glm::mix(1.15f, 2.6f, own * own);
+                    const float turn = 40.f * own;
+                    const glm::vec2 middle = foot + .5f * (reach - 1.15f) * glm::vec2(std::cos(turn), std::sin(turn));
+                    chance = std::max(chance, .92f * (1.f - glm::smoothstep(.42f * reach, reach, glm::distance(middle, at))));
+                }
+    return chance;
 }
 
 void Sward::clear() {
@@ -165,9 +171,10 @@ void Sward::seed(Patch& patch, glm::ivec2 square, const Layer& layer, bool dune)
         const float drift = .62f * noise(at / 13.f + 21.f) + .38f * noise(at / 4.7f + 5.f);
         const float cover = glm::smoothstep(.95f, 2.0f, h + .9f * (mid - .5f)) * glm::smoothstep(.36f, .56f, drift + .14f * h - .1f);
         // Runners and seedlings hold on around the foot of a coconut palm.
-        if (dice.next() > std::max(cover * (.35f + .65f * open), atPalm(at) ? .85f : 0.f)) return;
+        const float meadow = cover * (.35f + .65f * open), foot = atPalm(at);
+        if (dice.next() > std::max(meadow, foot)) return;
         patch.kind = hills + int(dice.next() < glm::smoothstep(.50f, .66f, noise(at / 17.f + 60.f)) * .8f);
-        patch.size = dice.between(.78f, 1.28f);
+        patch.size = dice.between(.78f, 1.28f) * (foot > meadow ? .74f : 1.f);
         patch.tint = glm::vec3(1);
     } else {
         const float stony = .92f * plant.z + 1.25f * std::max(steep - .30f, 0.f) + .34f * (small - .5f);

@@ -58,7 +58,7 @@ private:
     void seed(Patch& patch, glm::ivec2 square, const Layer& layer, bool dune) const;
     void show(Patch& patch, int level, const View& view);
     void clear();
-    bool atPalm(glm::vec2 at) const;
+    float atPalm(glm::vec2 at) const; // the share of the sand that runners and seedlings cover around a coconut's foot
 
     quench::render::Scene& m_scene;
     std::shared_ptr<const Survey> m_survey;
