@@ -1,7 +1,7 @@
 # Builds the game on a Windows machine with an NVIDIA GPU, from an ordinary prompt:
 #   powershell -ExecutionPolicy Bypass -File tools\windows\rtx.ps1 build
 # and measures the ray traced effects offscreen on both drivers: rtx.ps1 rays. all: the build, then the runs of
-# scenarios\bench\rtx.txt and orbit.txt.
+# scenarios\bench\rtx_full.txt and orbit.txt. rays without -Scenario compares every effect (rtx.txt, longer).
 # Both repositories follow the branch named by -Branch. A checkout with local changes is left alone.
 param([ValidateSet('state', 'build', 'engine', 'rays', 'all')][string]$Task = 'state',
       [string]$Branch = 'windows-rtx',
@@ -9,7 +9,7 @@ param([ValidateSet('state', 'build', 'engine', 'rays', 'all')][string]$Task = 's
       [string]$Out = 'C:\src\rtx',
       [string]$Size = '1920x1080',
       [string]$Scenario = 'rtx',
-      [string]$Exe = 'cruiser.exe') # 'before.exe': the program of the build before the last one
+      [string]$Exe = 'cruiser.exe') # 'before.exe': the program kept for a comparison
 $ErrorActionPreference = 'Stop'
 $game = (Resolve-Path "$PSScriptRoot\..\..").Path
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
@@ -64,7 +64,7 @@ if ($Task -eq 'state') {
 }
 
 # The scenario on both drivers, then the median frame time of every region side by side.
-function Measure([string]$Scenario) {
+function Invoke-Scenario([string]$Scenario) {
     $table = [ordered]@{}
     $passes = @{} # GPU ms of every timed range of the views with all the light, where the driver has timestamps
     $failed = 0
@@ -107,7 +107,7 @@ function Measure([string]$Scenario) {
     } | Format-Table -AutoSize | Out-String -Width 160 | Tee-Object -FilePath "$Out\$Scenario-$([IO.Path]::GetFileNameWithoutExtension($Exe))-passes.txt"
     if ($failed) { Write-Host "$failed of the runs failed" }
 }
-if ($Task -eq 'rays') { Measure $Scenario; exit 0 }
+if ($Task -eq 'rays') { Invoke-Scenario $Scenario; exit 0 }
 
 Use-VisualStudio
 if (-not (Test-Path "$Engine\.git")) { Step 'engine-clone' 'C:\src' "git clone https://github.com/m-brtn/Quench.git `"$Engine`"" }
@@ -120,10 +120,11 @@ if ($Task -eq 'engine') {
 }
 Step 'game-lfs' $game 'git lfs pull'
 Step 'game-configure' $game "cmake --preset release -B build/win-pc -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `"-DFETCHCONTENT_SOURCE_DIR_QUENCH=$Engine`""
-# The last program stays beside the new one, for a comparison in one session (-Exe before.exe).
-if (Test-Path "$game\build\win-pc\cruiser.exe") {
+# The first program stays beside the later ones, for a comparison in one session (-Exe before.exe). Delete it to
+# start from the program that is there now.
+if ((Test-Path "$game\build\win-pc\cruiser.exe") -and -not (Test-Path "$game\build\win-pc\before.exe")) {
     Copy-Item -LiteralPath "$game\build\win-pc\cruiser.exe" -Destination "$game\build\win-pc\before.exe" -Force
 }
 Step 'game-build' $game 'cmake --build build/win-pc --target cruiser'
 Get-Item "$game\build\win-pc\cruiser.exe" | ForEach-Object { Write-Host $_.FullName $_.Length $_.LastWriteTime }
-if ($Task -eq 'all') { 'rtx', 'orbit' | ForEach-Object { Measure $_ } }
+if ($Task -eq 'all') { 'rtx_full', 'orbit' | ForEach-Object { Invoke-Scenario $_ } }

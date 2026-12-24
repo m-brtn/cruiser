@@ -1,0 +1,58 @@
+# The four views of rtx.txt with all the traced light only: the quick look at a change. Needs --isles.
+section isles
+windows off
+set helm_hud 0
+set manual_graphics 0
+until assets_loading == 0 60
+set time_of_day 10
+set cruise jet
+wait 1
+# helm
+set drone off
+set boat_x -1100
+set boat_z -1400
+set boat_yaw 30
+until bay_ready == 1 30
+set helm_graphics 32222101d
+wait 1.5
+expect sun_shadows == 1
+expect water_rays == 1
+capture helm_full.png
+perf_begin helm_full
+wait 2.5
+perf_end
+expect indirect == 5
+# beach
+set drone 2366,2.6,-3002,292,-4,60
+until bay_ready == 1 30
+set helm_graphics 32222101d
+wait 1.5
+expect sun_shadows == 1
+capture beach_full.png
+perf_begin beach_full
+wait 2.5
+perf_end
+expect indirect == 5
+# wood
+set drone 2751.6,249.7,-6511.7,258,-2.2,38
+until bay_ready == 1 30
+set helm_graphics 32222101d
+wait 1.5
+expect sun_shadows == 1
+capture wood_full.png
+perf_begin wood_full
+wait 2.5
+perf_end
+expect indirect == 5
+# air
+set drone 3300,420,-2300,330,-10,55
+until bay_ready == 1 30
+set helm_graphics 32222101d
+wait 1.5
+expect sun_shadows == 1
+capture air_full.png
+perf_begin air_full
+wait 2.5
+perf_end
+expect indirect == 5
+quit
