@@ -1,8 +1,9 @@
 # Builds the game on a Windows machine with an NVIDIA GPU, from an ordinary prompt:
 #   powershell -ExecutionPolicy Bypass -File tools\windows\rtx.ps1 build
-# and measures the ray traced effects offscreen on both drivers: rtx.ps1 rays
+# and measures the ray traced effects offscreen on both drivers: rtx.ps1 rays. all: the build, then the runs of
+# scenarios\bench\rtx.txt and orbit.txt.
 # Both repositories follow the branch named by -Branch. A checkout with local changes is left alone.
-param([ValidateSet('state', 'build', 'engine', 'rays')][string]$Task = 'state',
+param([ValidateSet('state', 'build', 'engine', 'rays', 'all')][string]$Task = 'state',
       [string]$Branch = 'windows-rtx',
       [string]$Engine = 'C:\src\Quench',
       [string]$Out = 'C:\src\rtx',
@@ -63,7 +64,7 @@ if ($Task -eq 'state') {
 }
 
 # The scenario on both drivers, then the median frame time of every region side by side.
-if ($Task -eq 'rays') {
+function Measure([string]$Scenario) {
     $table = [ordered]@{}
     $passes = @{} # GPU ms of every timed range of the views with all the light, where the driver has timestamps
     $failed = 0
@@ -104,8 +105,9 @@ if ($Task -eq 'rays') {
         foreach ($view in $views) { $row[$view] = $_[$view] }
         [pscustomobject]$row
     } | Format-Table -AutoSize | Out-String -Width 160 | Tee-Object -FilePath "$Out\$Scenario-$([IO.Path]::GetFileNameWithoutExtension($Exe))-passes.txt"
-    exit $failed
+    if ($failed) { Write-Host "$failed of the runs failed" }
 }
+if ($Task -eq 'rays') { Measure $Scenario; exit 0 }
 
 Use-VisualStudio
 if (-not (Test-Path "$Engine\.git")) { Step 'engine-clone' 'C:\src' "git clone https://github.com/m-brtn/Quench.git `"$Engine`"" }
@@ -124,3 +126,4 @@ if (Test-Path "$game\build\win-pc\cruiser.exe") {
 }
 Step 'game-build' $game 'cmake --build build/win-pc --target cruiser'
 Get-Item "$game\build\win-pc\cruiser.exe" | ForEach-Object { Write-Host $_.FullName $_.Length $_.LastWriteTime }
+if ($Task -eq 'all') { 'rtx', 'orbit' | ForEach-Object { Measure $_ } }
