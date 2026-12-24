@@ -4,10 +4,10 @@
 # scenarios\bench\rtx_full.txt and orbit.txt, and their captures. rays without -Scenario compares every effect (rtx.txt, longer).
 # engine: builds the engine by itself and runs its tests, on both drivers where they need a GPU.
 # look: opens the captures of the last runs side by side in the browser.
-# play: copies the built game to -Games and puts a shortcut to it on the desktop.
-# Both repositories follow the branch named by -Branch. A checkout with local changes is left alone.
+# play: the build, then copies the game to -Games and puts a shortcut to it on the desktop.
+# Both repositories follow the branch named by -Branch. A checkout with local changes or unpushed commits is left alone.
 param([ValidateSet('state', 'build', 'engine', 'rays', 'all', 'look', 'play')][string]$Task = 'state',
-      [string]$Branch = 'windows-rtx',
+      [string]$Branch = 'main',
       [string]$Engine = 'C:\src\Quench',
       [string]$Out = 'C:\src\rtx',
       [string]$Games = 'C:\src\Cruiser-Saltbay',
@@ -55,7 +55,11 @@ function Show-State([string]$folder) {
 
 function Update-Checkout([string]$folder, [string]$name) {
     if (git -C $folder status --porcelain) { throw "$folder has local changes, not touched." }
-    Step "$name-fetch" $folder "git fetch origin +refs/heads/${Branch}:refs/remotes/origin/${Branch} && git checkout -B $Branch refs/remotes/origin/$Branch"
+    Step "$name-fetch" $folder "git fetch origin +refs/heads/${Branch}:refs/remotes/origin/${Branch}"
+    if ((git -C $folder branch --list $Branch) -and (git -C $folder rev-list --max-count=1 "refs/remotes/origin/$Branch..refs/heads/$Branch")) {
+        throw "$folder has commits on $Branch that were not pushed, not touched."
+    }
+    Step "$name-checkout" $folder "git checkout -B $Branch refs/remotes/origin/$Branch"
 }
 
 Show-State $game
@@ -186,16 +190,6 @@ function Show-Captures {
 }
 
 if ($Task -eq 'look') { Show-Captures; exit 0 }
-if ($Task -eq 'play') {
-    & "$PSScriptRoot\package-release.ps1" -Output $Games | Out-Null
-    $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Cruiser Saltbay.lnk")
-    $link.TargetPath = "$Games\cruiser.exe"
-    $link.WorkingDirectory = $Games
-    $link.Save()
-    Get-ChildItem $Games | ForEach-Object { Write-Host $_.FullName }
-    exit 0
-}
-
 Use-VisualStudio
 if (-not (Test-Path "$Engine\.git")) { Step 'engine-clone' 'C:\src' "git clone https://github.com/m-brtn/Quench.git `"$Engine`"" }
 Update-Checkout $Engine 'engine'
@@ -216,3 +210,11 @@ if ((Test-Path "$game\build\win-pc\cruiser.exe") -and -not (Test-Path "$game\bui
 Step 'game-build' $game 'cmake --build build/win-pc --target cruiser'
 Get-Item "$game\build\win-pc\cruiser.exe" | ForEach-Object { Write-Host $_.FullName $_.Length $_.LastWriteTime }
 if ($Task -eq 'all') { Invoke-Scenario 'rtx_full'; Test-Crashes 'orbit'; Show-Captures }
+if ($Task -eq 'play') {
+    & "$PSScriptRoot\package-release.ps1" -Output $Games | Out-Null
+    $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Cruiser Saltbay.lnk")
+    $link.TargetPath = "$Games\cruiser.exe"
+    $link.WorkingDirectory = $Games
+    $link.Save()
+    Get-ChildItem $Games | ForEach-Object { Write-Host $_.FullName }
+}

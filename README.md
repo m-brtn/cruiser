@@ -1,10 +1,10 @@
 # Cruiser: Saltbay
 
-Cruiser: Saltbay is a coastal boating game built on [Quench 0.37.0](https://github.com/m-brtn/Quench/releases/tag/v0.37.0).
+Cruiser: Saltbay is a coastal boating game built on [Quench 0.38.0](https://github.com/m-brtn/Quench/releases/tag/v0.38.0).
 Cruise a [great bay](#great-bay) under wooded mountains, fly the Cay 172 over the ridges or direct the fleet from the chart.
 
 [Try the WebGPU boating demo](https://m-brtn.github.io/Quench/?--helm) ·
-[Play on macOS](#play-on-macos) · [Lifeline](#lifeline) · [Last Light](#last-light) · [Controller](#controller) · [What's new in 0.33.0](docs/releases/v0.33.0.md)
+[Play on macOS](#play-on-macos) · [Lifeline](#lifeline) · [Last Light](#last-light) · [Controller](#controller) · [What's new in 0.34.0](docs/releases/v0.34.0.md)
 
 In the Quench web demo, hold **W** to accelerate and use **A/D** to turn.
 Watch the spray on the outside of the turn, then press **B** to compare the
@@ -373,6 +373,20 @@ root. It writes the app and ZIP to `dist/`, verifies the signature after
 extraction and runs the harbour and aerial checks offscreen. Two optional
 arguments select a build directory and an output directory. `--no-flight` before
 them leaves out the aerial check.
+
+### Play on Windows
+
+There is no download for Windows yet. On a PC with Visual Studio 2022's C++ tools, CMake, Ninja, Python 3, Git LFS
+and a sibling checkout of Quench in `C:\src\Quench`, run from an ordinary prompt:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File tools\windows\rtx.ps1 play
+```
+
+It builds the game, copies it to `C:\src\Cruiser-Saltbay` and puts a shortcut on the desktop. The first start on an
+RTX card traces the sun's shadows and the light under the trees. **Graphics** in the pause menu changes that and adds
+traced reflections (RT + SSR). The folder also holds launchers for Vulkan and for a start without ray tracing.
+The script brings both checkouts to `main` and refuses to touch one with local changes or unpushed commits.
 
 ### Last Light
 
