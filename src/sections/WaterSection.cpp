@@ -5522,6 +5522,7 @@ public:
             return double(std::ranges::count_if(m_reefRocks, [](const auto& r) { return r.level < 4; }) +
                           m_eelgrass.visible);
         if (name == "grass_visible") return m_eelgrass.visible;
+        if (name == "grass_tufts") return m_eelgrass.tufts;
         if (name == "grass_resident") return m_eelgrass.resident;
         if (name == "grass_mb") return double(m_eelgrass.bytes) / 1048576.;
         if (name == "grass_misses") return m_eelgrass.misses;
@@ -5793,6 +5794,10 @@ public:
         }
         if (name == "helm_light" && m_menu) return m_menu->setLight(value);
         if (name == "helm_textures" && m_menu) return m_menu->setTextures(value);
+        if (name == "grass_copies" && flag) {
+            m_eelgrass.setCopies(*m_scene, *flag);
+            return true;
+        }
         // The choices of the graphics page as its file keeps them.
         if (name == "helm_graphics" && m_menu && (m_helm || m_strategy)) {
             m_menu->restore(value);
@@ -7388,6 +7393,7 @@ private:
             }
             m_eelgrass.add(centre, std::move(blades), grass);
         }
+        m_eelgrass.height = [](glm::vec2 p) { return strandHeight(p); };
         return {};
     }
 

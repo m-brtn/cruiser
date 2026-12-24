@@ -20,10 +20,10 @@ struct Shoot {
 
 // Follow the local current along the leaf. Integrating a unit tangent
 // keeps the length independent of the bend and lets older tips curl down.
-inline void eelgrass(MeshData& mesh, const Shoot& shoot) {
+inline float current(V root) { return -0.37f + 0.63f * std::sin(root.x * 0.89f + root.z * 1.56f); }
+inline void eelgrass(MeshData& mesh, const Shoot& shoot, float flow) {
     const auto& [root, size, phase, spread, bend, twist, radius, pigment] = shoot;
     const int steps = shoot.steps();
-    const float flow = -0.37f + 0.63f * std::sin(root.x * 0.89f + root.z * 1.56f);
     const float bearing = flow + spread;
     const V tint = glm::mix(V(0.085f, 0.173f, 0.049f), V(0.47f, 0.50f, 0.118f), std::pow(pigment, 2.f));
     V p = root;
@@ -45,6 +45,7 @@ inline void eelgrass(MeshData& mesh, const Shoot& shoot) {
             mesh.vertices.push_back({p + axis * (side * r), n, {}, glm::vec4(c * (1.f + 0.15f * side), 1)});
     }
 }
+inline void eelgrass(MeshData& mesh, const Shoot& shoot) { eelgrass(mesh, shoot, current(shoot.root)); }
 
 struct Reef {
     struct Site {
