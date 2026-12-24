@@ -1,22 +1,22 @@
-# Cruiser: Saltbay — план проекта
+# Cruiser: Saltbay project plan
 
 [Game title and naming rules](AGENTS.md#game-title)
 
-[Задачи](#задачи) · [Направления](#направления) · [Разработка](#разработка) · [История](#история)
+[Tasks](#tasks) · [Areas](#areas) · [Development](#development) · [History](#history)
 
-## Задачи
+## Tasks
 
-**Обновление правил проекта.** После реализации каждой такой функции, как эффекты погоды,
-работа дворников или подъём подвесных моторов, обновить [AGENTS.md](AGENTS.md).
-До закрытия задачи описать требования к новым и обновляемым моделям и способы проверки функции в игре.
+**Keep the project rules current.** After building a feature such as the weather effects, the wipers
+or the outboard tilt, update [AGENTS.md](AGENTS.md). Before closing the task, describe what the feature requires
+of new and updated models and how to check it in the game.
 
-### В ближайшее время
+### Up next
 
-- [ ] **Дать игроку возможность поднимать и опускать подвесные моторы.**
-  Проверить, что при подъёме и опускании моторы не задевают транец и друг друга.
-  Когда винт полностью выходит из воды, тяга и струя за винтом должны исчезать.
+- [ ] **Let the player raise and lower the outboards.**
+  Check that the engines clear the transom and each other on the way up and down.
+  Once a propeller is fully out of the water, its thrust and the jet behind it should disappear.
 
-  [Модели судов и моторов](assets_src/vessels/CREDITS.md) · [Крепления и поворот моторов Angler](src/sections/FleetBoat.h#L188-L205) · [Проверка работы винта](scenarios/water_outboard.txt)
+  [Boat and engine models](assets_src/vessels/CREDITS.md) · [Mounts and steering of the Angler's engines](src/sections/FleetBoat.h#L188-L205) · [Propeller check](scenarios/water_outboard.txt)
 
 - [ ] **Run the large test of Quench 0.36.0 and of textures by distance.** The release went out without it.
   In Quench run `tools/check.sh full`, which includes the sanitizers, and `tools/check.sh step web`.
@@ -66,7 +66,7 @@ Build both models in [Saltwind](AGENTS.md#model-sourcing) using [real-world refe
 Verify [both onboard views](AGENTS.md#onboard-cameras) and check that each engine has
 its own [matching tachometer and sound source](AGENTS.md#multi-engine-helms).
 
-### На будущее
+### Later
 
 - [ ] **Make water drops a system of the game.** Today the paint shader draws them as a pattern on the texture
   coordinates of the model, so a rounded edge can stretch a drop into a stroke.
@@ -77,24 +77,24 @@ its own [matching tachometer and sound source](AGENTS.md#multi-engine-helms).
 
   [The `sprayBead` shader](shaders/sand.hlsl#L1033-L1106) · [Wetness of the Sport Cruiser](src/sections/Cruiser.h#L213-L222) · [Drops as strokes](devlog/2026-12-23.md#sport-cruiser-rebuilt-deckhouse-and-a-steering-display)
 
-- [ ] **Добавить капли воды на все суда.** Приступить только после завершения работы над всеми моделями.
-  Сейчас капли есть только на Sport Cruiser. Использовать его как образец для [остального флота](README.md#harbour-fleet).
-  На каждом судне проверить размер капель вблизи и убедиться, что при крене они остаются на месте.
+- [ ] **Add water drops to every boat.** Start only after the work on all the models is finished.
+  Today only the Sport Cruiser has drops. Use it as the example for [the rest of the fleet](README.md#harbour-fleet).
+  On each boat check the size of the drops up close and that they stay in place when the boat heels.
 
-  [Шейдер `sprayBead`](shaders/sand.hlsl#L1033-L1106) · [Размер капель на палубе и подушках](devlog/2026-12-22.md#boats-glass-and-water) · [Модели судов](assets_src/vessels/CREDITS.md)
+  [The `sprayBead` shader](shaders/sand.hlsl#L1033-L1106) · [Drop size on the deck and cushions](devlog/2026-12-22.md#boats-glass-and-water) · [Boat models](assets_src/vessels/CREDITS.md)
 
-- [ ] **Доработать систему погоды и параллельно запустить дворники.**
-  - [ ] **Дождь на стёклах и корпусе.** На стёклах капли сливаются и стекают струйками.
-    На мокром корпусе видны потёки и блики. Эффекты меняются с интенсивностью дождя.
-  - [ ] **Дворники.** Синхронизировать движение щёток с очисткой стекла. Из рубки должно быть видно,
-    как щётки убирают воду по дуге, а между взмахами на очищенном участке снова собираются капли.
+- [ ] **Improve the weather system and get the wipers working alongside it.**
+  - [ ] **Rain on glass and hulls.** On glass the drops merge and run down in rivulets.
+    A wet hull shows runs and highlights. The effects follow the intensity of the rain.
+  - [ ] **Wipers.** Keep the movement of the blades in step with the clearing of the glass. From the wheelhouse
+    the player should see the blades sweep the water away in an arc and drops gather there again between strokes.
 
-  [Сценарий дождя и шторма](scenarios/water.txt#L75-L88) · [Стёкла и дворники Sport Cruiser](assets_src/vessels/CREDITS.md#L184-L192) · [Текущее состояние дворников](devlog/2026-12-22.md#the-sport-cruisers-glasshouse)
+  [Rain and storm scenario](scenarios/water.txt#L75-L88) · [Glass and wipers of the Sport Cruiser](assets_src/vessels/CREDITS.md#L184-L192) · [Current state of the wipers](devlog/2026-12-22.md#the-sport-cruisers-glasshouse)
 
-- [ ] **Добавить флаги на суда.** Игрок может выбрать судно, установить на нём флаг и снять его.
-  Проверить, что смена флага на одном судне не затрагивает остальные.
+- [ ] **Add flags to the boats.** The player can choose a boat, put a flag on it and take it down.
+  Check that changing the flag on one boat leaves the others alone.
 
-  [Флот](README.md#harbour-fleet) · [Модели судов](assets_src/vessels/CREDITS.md) · [Правила работы с моделями](AGENTS.md#model-sourcing)
+  [Fleet](README.md#harbour-fleet) · [Boat models](assets_src/vessels/CREDITS.md) · [Rules for models](AGENTS.md#model-sourcing)
 
 - [ ] **Replace the eelgrass built in code with Saltwind models.** Today the game bends every blade in the home lagoon
   as its own ribbon. Three beds near the camera took 41 MiB of mesh memory, before their copy for ray tracing.
@@ -135,28 +135,28 @@ change unnoticed from the water, from the car and from the plane.
 
 [Loading islands on large charts](README.md#large-chart-experiments) · [Spatial pages](README.md#spatial-pages-on-desktop)
 
-## Направления
+## Areas
 
-| Направление | Описание и материалы | Как проверить |
+| Area | Description and materials | How to check |
 | --- | --- | --- |
-| Free cruise | [Флот и приборы](README.md#harbour-fleet) · [Паруса и водомёты](README.md#jet-propulsion-and-sailing) · [Звук](README.md#listen-to-the-fleet) | [Флот](scenarios/water_fleet.txt) · [Звук](scenarios/water_audio.txt) |
-| Strategy и Drive | [Управление флотом](README.md#open-sea-strategy) · [Навигация](README.md#boat-navigation) | [Маршруты](scenarios/strategy_route.txt) · [Ручное управление](scenarios/strategy_drive.txt) |
-| Fly | [Полёт на Cay 172](README.md#fly-the-cay-172) · [Модель](assets_src/aircraft/CREDITS.md) | [Полёт](scenarios/strategy_fly.txt) · [Кабина](scenarios/cay172_cabin.txt) |
-| Fastback GT | [Управление автомобилем](README.md#drive-the-fastback-gt) · [Модель](assets_src/vehicles/CREDITS.md) | [Поездка](scenarios/water_fastback.txt) |
-| Спасательные операции | [Last Light](README.md#last-light) · [Lifeline](README.md#lifeline) | [Last Light](tests/LastLightTests.cpp) · [Lifeline](tests/LifelineTests.cpp) |
-| Вода и погода | [Отражения и графика](README.md#views-and-graphics) · [Пена и брызги](devlog/2026-12-23.md#the-spray-at-the-bow) | [Вид с воздуха](scenarios/water_aerial.txt) · [Погода](scenarios/strategy_weather.txt) |
-| Острова и растительность | [Tern Spit](README.md#tern-spit) · [Рельеф дна](README.md#seabed-design-rules) · [Посадки](AGENTS.md#coastal-planting) | [Strand Key](scenarios/strategy_strand.txt) · [Рощи](scenarios/water_groves.txt) |
-| Большие карты | [Масштаб и подгрузка островов](README.md#large-chart-experiments) | [Переход между районами](scenarios/strategy_crossing.txt) · [Горизонт](scenarios/strategy_horizon.txt) |
+| Free cruise | [Fleet and instruments](README.md#harbour-fleet) · [Sails and water jets](README.md#jet-propulsion-and-sailing) · [Sound](README.md#listen-to-the-fleet) | [Fleet](scenarios/water_fleet.txt) · [Sound](scenarios/water_audio.txt) |
+| Strategy and Drive | [Commanding the fleet](README.md#open-sea-strategy) · [Navigation](README.md#boat-navigation) | [Routes](scenarios/strategy_route.txt) · [Manual control](scenarios/strategy_drive.txt) |
+| Fly | [Flying the Cay 172](README.md#fly-the-cay-172) · [Model](assets_src/aircraft/CREDITS.md) | [Flight](scenarios/strategy_fly.txt) · [Cabin](scenarios/cay172_cabin.txt) |
+| Fastback GT | [Driving the car](README.md#drive-the-fastback-gt) · [Model](assets_src/vehicles/CREDITS.md) | [Drive](scenarios/water_fastback.txt) |
+| Rescue missions | [Last Light](README.md#last-light) · [Lifeline](README.md#lifeline) | [Last Light](tests/LastLightTests.cpp) · [Lifeline](tests/LifelineTests.cpp) |
+| Water and weather | [Reflections and graphics](README.md#views-and-graphics) · [Foam and spray](devlog/2026-12-23.md#the-spray-at-the-bow) | [View from the air](scenarios/water_aerial.txt) · [Weather](scenarios/strategy_weather.txt) |
+| Islands and vegetation | [Tern Spit](README.md#tern-spit) · [Seabed relief](README.md#seabed-design-rules) · [Planting](AGENTS.md#coastal-planting) | [Strand Key](scenarios/strategy_strand.txt) · [Groves](scenarios/water_groves.txt) |
+| Large charts | [Scale and island streaming](README.md#large-chart-experiments) | [Crossing between areas](scenarios/strategy_crossing.txt) · [Horizon](scenarios/strategy_horizon.txt) |
 
-## Разработка
+## Development
 
-- **Сборка** · [macOS](README.md#play-on-macos) · [Windows](WINDOWS_TEST.md) · [iPhone](README.md#spatial-pages-on-iphone) · [Профили CMake](CMakePresets.json)
-- **Код** · [Игровые системы](src/sections/) · [Шейдеры](shaders/) · [Работа с Quench](README.md#develop-the-game-and-engine-together)
-- **Saltwind** · [Правила импорта](AGENTS.md#model-sourcing) · [Инструменты](tools/assets/) · [Экспорты](assets_src/) · [Суда](assets_src/vessels/CREDITS.md) · [Растительность](assets_src/vegetation/CREDITS.md) · [Материалы](assets_src/materials/CREDITS.md)
-- **Проверки** · [Тесты](tests/) · [Игровые сценарии](scenarios/) · [Статус после перехода на Quench 0.35.0](devlog/2026-12-23.md#quench-0350-1145)
-- **Производительность** · [Флот и берег](README.md#measuring-fleet-and-shoreline-costs) · [Подгрузка геометрии](README.md#measuring-page-streaming) · [Сценарии замеров](scenarios/bench/)
-- **Видео** · [Съёмка демо и проморолика](studio/README.md) · [Результаты съёмки](devlog/2026-12-23.md#the-films-once-more-1130)
+- **Building** · [macOS](README.md#play-on-macos) · [Windows](WINDOWS_TEST.md) · [iPhone](README.md#spatial-pages-on-iphone) · [CMake presets](CMakePresets.json)
+- **Code** · [Game systems](src/sections/) · [Shaders](shaders/) · [Working with Quench](README.md#develop-the-game-and-engine-together)
+- **Saltwind** · [Import rules](AGENTS.md#model-sourcing) · [Tools](tools/assets/) · [Exports](assets_src/) · [Boats](assets_src/vessels/CREDITS.md) · [Vegetation](assets_src/vegetation/CREDITS.md) · [Materials](assets_src/materials/CREDITS.md)
+- **Checks** · [Tests](tests/) · [Game scenarios](scenarios/) · [Status after the move to Quench 0.35.0](devlog/2026-12-23.md#quench-0350-1145)
+- **Performance** · [Fleet and shoreline](README.md#measuring-fleet-and-shoreline-costs) · [Geometry streaming](README.md#measuring-page-streaming) · [Benchmark scenarios](scenarios/bench/)
+- **Video** · [Filming the demo and the promo](studio/README.md) · [Filming results](devlog/2026-12-23.md#the-films-once-more-1130)
 
-## История
+## History
 
-[Журнал разработки](devlog/) · [Изменения в 0.32.0](docs/releases/v0.32.0.md) · [Все выпуски](docs/releases/)
+[Development log](devlog/) · [Changes in 0.32.0](docs/releases/v0.32.0.md) · [All releases](docs/releases/)
