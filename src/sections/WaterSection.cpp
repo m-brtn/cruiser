@@ -3845,7 +3845,9 @@ public:
         settings.shadowDistance = m_menu->shadowRange(m_cruiseShadowDistance);
         settings.sunShadows = m_menu->startWithRayShadows() ? SunShadows::RayTraced : SunShadows::ShadowMaps;
         // As far as the woods around the great bay are models. Their pictures farther off light themselves.
-        settings.backlightRange = m_isles ? 160.f : 0.f;
+        [&](auto& s) {
+            if constexpr (requires { s.backlightRange; }) s.backlightRange = m_isles ? 160.f : 0.f;
+        }(settings);
     }
 
     void leave(Context& c) override {

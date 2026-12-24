@@ -483,7 +483,7 @@ sources and says what is an estimate. In the game
   the eye, within 28 to 118 m by size,
 - `BayGrass` lays hill grass and the dune meadow around the eye.
 
-Trees do not stop a boat or a plane. The build for the browser leaves the island out. After a change in the catalog
+The ground stops a boat and a plane, trees do not. The build for the browser leaves the island out. After a change in the catalog
 refresh the game's models, survey, list of plants and pictures:
 
 ```sh

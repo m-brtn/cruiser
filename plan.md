@@ -27,6 +27,24 @@
 
   [What has been compared](devlog/2026-12-24.md) · [Rules per texture](src/sections/TextureSizes.h)
 
+- [ ] **Bring the great bay into the main branch.** The high island north of the archipelago lies on the branch `great-bay`
+  of this repository, of Saltwind and of Quench. So far it was judged in captures and recorded frames only.
+  - [ ] **Play it.** Cruise along the shores and fly over the mountains in a window, by day, in the evening, at night and
+    in a storm, by default and at the highest graphics settings.
+  - [ ] **Merge Quench first.** Run its `tools/check.sh full` and `step web` and look at the water's captures,
+    then move the pin of the game.
+  - [ ] **Squash before a push.** The branches hold several versions of the same large files in Git LFS: 677 MB here
+    instead of 170, 1,177 MB in Saltwind instead of 338.
+  - [ ] **Choose what the browser demo gets.** Its build leaves the island out. Run the build and see that the short
+    cruise still works without it.
+  - [ ] **Finish the plants in Saltwind.** Bay rum, fig and guava berry need sheets with simple leaves. The sea stack
+    waits for a place off the headlands.
+  - [ ] **Give trees a body.** A boat and a plane pass through them today.
+  - [ ] **Free memory of ray tracing.** The pictures of distant trees fill its structures although no ray meets them.
+    This needs a flag in Quench.
+
+  [The great bay](README.md#great-bay) · [Nine views](scenarios/isles_bay.txt) · [What was measured and what is open](devlog/2026-12-24.md)
+
 ### Boat materials and bump mapping
 
 Before marking any of the four refinements or two new boats below complete, check its
@@ -145,7 +163,7 @@ change unnoticed from the water, from the car and from the plane.
 | Fastback GT | [Управление автомобилем](README.md#drive-the-fastback-gt) · [Модель](assets_src/vehicles/CREDITS.md) | [Поездка](scenarios/water_fastback.txt) |
 | Спасательные операции | [Last Light](README.md#last-light) · [Lifeline](README.md#lifeline) | [Last Light](tests/LastLightTests.cpp) · [Lifeline](tests/LifelineTests.cpp) |
 | Вода и погода | [Отражения и графика](README.md#views-and-graphics) · [Пена и брызги](devlog/2026-12-23.md#the-spray-at-the-bow) | [Вид с воздуха](scenarios/water_aerial.txt) · [Погода](scenarios/strategy_weather.txt) |
-| Острова и растительность | [Tern Spit](README.md#tern-spit) · [Рельеф дна](README.md#seabed-design-rules) · [Посадки](AGENTS.md#coastal-planting) | [Strand Key](scenarios/strategy_strand.txt) · [Рощи](scenarios/water_groves.txt) |
+| Острова и растительность | [Tern Spit](README.md#tern-spit) · [Great bay](README.md#great-bay) · [Рельеф дна](README.md#seabed-design-rules) · [Посадки](AGENTS.md#coastal-planting) | [Strand Key](scenarios/strategy_strand.txt) · [Great bay](scenarios/isles_bay.txt) · [Рощи](scenarios/water_groves.txt) |
 | Большие карты | [Масштаб и подгрузка островов](README.md#large-chart-experiments) | [Переход между районами](scenarios/strategy_crossing.txt) · [Горизонт](scenarios/strategy_horizon.txt) |
 
 ## Разработка
