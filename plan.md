@@ -33,8 +33,8 @@
     in a storm, by default and at the highest graphics settings.
   - [ ] **Merge Quench first.** Run its `tools/check.sh full` and `step web` and look at the water's captures,
     then move the pin of the game.
-  - [ ] **Squash before a push.** The branches hold several versions of the same large files in Git LFS: 677 MB here
-    instead of 170, 1,177 MB in Saltwind instead of 338.
+  - [ ] **Squash before a push.** The branches hold several versions of the same large files in Git LFS: 743 MB here
+    instead of 174, 1,431 MB in Saltwind instead of 344.
   - [ ] **Choose what the browser demo gets.** Its build leaves the island out. Run the build and see that the short
     cruise still works without it.
   - [ ] **Finish the plants in Saltwind.** Bay rum, fig and guava berry need sheets with simple leaves. The sea stack
