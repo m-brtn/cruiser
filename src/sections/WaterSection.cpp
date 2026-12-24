@@ -10424,8 +10424,14 @@ private:
             e.hazeColor *= glm::vec3(.80f, .92f, 1.07f);
             // A forested ridge 5 km away keeps about four fifths of its own colour, as in photographs of the Virgin
             // Islands on a clear day. Under a closed cover and in rain it keeps less.
-            const float thick = glm::mix(8.5e-5f, 2.1e-4f, cover) + 2.6e-4f * sky.precipitation;
-            e.fogDensity = std::min(e.fogDensity * .45f, thick);
+            // The layer is as deep as the island is high: a plane has as much blue air before a far ridge as a boat.
+            e.fogDensity = glm::mix(7.6e-5f, 2.1e-4f, cover) + 2.6e-4f * sky.precipitation;
+            e.fogFalloff = .0015f;
+            // What it adds is blue, under a low sun too: far ridges in photographs gain .37 : .56 : 1 of red, green
+            // and blue. Clouds turn it grey, the sunset takes it over.
+            const float low = 1.f - glm::smoothstep(12.f, 38.f, m_elevation);
+            const auto blue = glm::mix(glm::vec3(.80f, 1.02f, 1.28f), glm::vec3(.60f, .84f, 1.22f), low);
+            e.fogColor *= glm::mix(glm::vec3(1), blue, (1.f - cover) * (1.f - set));
         }
         if (m_clearAir) e.fogDensity = e.hazeDensity = 0.f;
     }
