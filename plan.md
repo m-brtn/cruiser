@@ -87,6 +87,43 @@ its own [matching tachometer and sound source](AGENTS.md#multi-engine-helms).
 
   [Флот](README.md#harbour-fleet) · [Модели судов](assets_src/vessels/CREDITS.md) · [Правила работы с моделями](AGENTS.md#model-sourcing)
 
+- [ ] **Replace the eelgrass built in code with Saltwind models.** Today the game bends every blade in the home lagoon
+  as its own ribbon. Three beds near the camera took 41 MiB of mesh memory, before their copy for ray tracing.
+  A trial with copies of 12 tufts of the same blades freed about 100 MiB with rays on, at the same frame time.
+  Build several different tufts in Saltwind with all their detail levels, then place them as instances in the same beds.
+  Vary the tufts, their angle, size and tint so that no pattern shows, and keep them leaning with the current.
+  Check that the roots sit on the sand, that levels change unnoticed as the camera swims in
+  and that memory and frame time by the beds are lower than before.
+
+  [How a blade is built](src/sections/Reef.h#L11-L48) · [Loading the beds by distance](src/sections/EelgrassStream.h) · [Eelgrass views](scenarios/water_eelgrass.txt) · [Rules for models](AGENTS.md#model-sourcing)
+
+- [ ] **Plant the eelgrass in the archipelago.** Do this after the Saltwind tufts above have replaced the grass of
+  the home lagoon. The free cruise among the keys has no underwater grass today. Use the same models there.
+  Model them with care for this level: study photographs of real eelgrass meadows first and compare the result with them
+  side by side. Plant meadows of different shape and density on the sheltered sand, thinning towards their edges,
+  with bare sand, reef and boat channels left clear.
+  Check the meadows from under the water, from the helm through clear water and from the plane.
+  Compare frame time and the size of the browser demo before and after, since the demo ships this level.
+
+  [Archipelago views](scenarios/isles.txt) · [Seabed design rules](README.md#seabed-design-rules) · [The website's demo](README.md#the-websites-demo) · [Modeling references](AGENTS.md#modeling-references)
+
+### Proposals
+
+Not decided yet. Both are worth settling before the town grows, since a finished city costs far more to rework.
+
+- [ ] **Build houses from repeated parts.** Today every building of Saltbay is a mesh of its own. The buildings and
+  their weatherboards take about 170 MiB, and ray tracing holds a second copy of them. Model windows, balconies,
+  railings and wall sections in Saltwind and place them as instances, with enough variants, colours and wear
+  that streets do not repeat.
+  Check memory with rays on, frame time at the town's dock and the street from close up.
+
+- [ ] **Load the city by blocks.** The town stays in memory as a whole today. Build or load the blocks near the
+  camera and show the rest as simple silhouettes, the way the islands of the large charts work.
+  Check that blocks change unnoticed from the water, from the car and from the plane, and that fast travel
+  brings no long frames.
+
+  [Loading islands on large charts](README.md#large-chart-experiments) · [Spatial pages](README.md#spatial-pages-on-desktop) · [Memory of the scene](devlog/2026-12-24.md#memory-of-the-rays)
+
 ## Направления
 
 | Направление | Описание и материалы | Как проверить |
