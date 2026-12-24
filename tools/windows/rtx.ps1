@@ -29,7 +29,7 @@ function Step([string]$name, [string]$folder, [string]$command) {
     $code = $LASTEXITCODE
     Write-Host ("{0:HH:mm:ss} {1}: exit code {2}, {3:n0} s" -f (Get-Date), $name, $code, $clock.Elapsed.TotalSeconds)
     if ($code -ne 0) {
-        $lines = Select-String -LiteralPath $log -Pattern 'error|FAILED|fatal|Failed' | Select-Object -First 14
+        $lines = Select-String -LiteralPath $log -Pattern ': (fatal )?error |: warning C|FAILED:|CMake Error|^fatal' | Select-Object -First 24
         if (-not $lines) { $lines = Get-Content -LiteralPath $log -Tail 14 }
         $lines | ForEach-Object { $t = if ($_.Line) { $_.Line } else { "$_" }; Write-Host $t.Substring(0, [Math]::Min(210, $t.Length)) }
         exit $code
@@ -197,7 +197,7 @@ Update-Checkout $Engine 'engine'
 Update-Checkout $game 'game'
 if ($Task -eq 'engine') {
     Step 'engine-configure' $Engine 'cmake --preset windows-release'
-    Step 'engine-build' $Engine 'cmake --build --preset windows-release'
+    Step 'engine-build' $Engine 'cmake --build --preset windows-release -- -k 0'
     Test-Engine
     exit 0
 }
