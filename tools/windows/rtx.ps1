@@ -2,11 +2,13 @@
 #   powershell -ExecutionPolicy Bypass -File tools\windows\rtx.ps1 build
 # and measures the ray traced effects offscreen on both drivers: rtx.ps1 rays. all: the build, then the runs of
 # scenarios\bench\rtx_full.txt and orbit.txt. rays without -Scenario compares every effect (rtx.txt, longer).
+# play: copies the built game to -Games and puts a shortcut to it on the desktop.
 # Both repositories follow the branch named by -Branch. A checkout with local changes is left alone.
-param([ValidateSet('state', 'build', 'engine', 'rays', 'all')][string]$Task = 'state',
+param([ValidateSet('state', 'build', 'engine', 'rays', 'all', 'play')][string]$Task = 'state',
       [string]$Branch = 'windows-rtx',
       [string]$Engine = 'C:\src\Quench',
       [string]$Out = 'C:\src\rtx',
+      [string]$Games = 'C:\src\Cruiser-Saltbay',
       [string]$Size = '1920x1080',
       [string]$Scenario = 'rtx',
       [string]$Exe = 'cruiser.exe') # 'before.exe': the program kept for a comparison
@@ -117,6 +119,15 @@ function Invoke-Scenario([string]$Scenario) {
     if ($failed) { Write-Host "$failed of the runs failed" }
 }
 if ($Task -eq 'rays') { Invoke-Scenario $Scenario; exit 0 }
+if ($Task -eq 'play') {
+    & "$PSScriptRoot\package-release.ps1" -Output $Games | Out-Null
+    $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Cruiser Saltbay.lnk")
+    $link.TargetPath = "$Games\cruiser.exe"
+    $link.WorkingDirectory = $Games
+    $link.Save()
+    Get-ChildItem $Games | ForEach-Object { Write-Host $_.FullName }
+    exit 0
+}
 
 Use-VisualStudio
 if (-not (Test-Path "$Engine\.git")) { Step 'engine-clone' 'C:\src' "git clone https://github.com/m-brtn/Quench.git `"$Engine`"" }
