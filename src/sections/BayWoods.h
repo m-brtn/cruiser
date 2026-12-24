@@ -69,6 +69,10 @@ inline glm::vec3 crownTint(float shade) {
                     glm::vec3(1.38f, 1.00f, .60f), glm::smoothstep(.84f, .92f, shade));
 }
 
+// Stones take the hue of the rock in the ground (bayRock): theirs is redder and turns lilac under a blue sky
+// (baywood.hlsl has the same numbers).
+constexpr glm::vec3 stoneTint{.89f, 1.04f, .97f};
+
 // Up to where a plant is a model (baywood.hlsl has the same numbers).
 inline float modelRange(float half) { return glm::clamp(20.f * half, 28.f, 118.f); }
 // The share of the pixels that the model takes.

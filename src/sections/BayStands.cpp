@@ -152,7 +152,7 @@ void Stands::show(Near& plant, int level, float cover, bool finer, glm::vec4 mot
     for (std::size_t k = 0; k < 2; ++k) {
         const auto& part = parts[k];
         if (!part.mesh) continue;
-        const glm::vec4 colour(k ? plant.tint : glm::vec3(1), side);
+        const glm::vec4 colour(k ? plant.tint : m_kinds[plant.kind].still ? stoneTint : glm::vec3(1), side);
         const auto material = finer ? part.finer : part.coarser;
         if (!shown[k]) {
             const float drop = m_flora->models[plant.kind].centre * plant.size;

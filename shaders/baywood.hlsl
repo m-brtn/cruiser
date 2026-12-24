@@ -209,7 +209,7 @@ QuenchSurface baywood(QuenchSurfaceInput i) {
     const float3 own = lerp(lerp(float3(0.80, 1.00, 1.02), float3(1.00, 1.00, 0.74), min(1.0, hue / 0.82)),
                             float3(1.38, 1.00, 0.60), smoothstep(0.84, 0.92, hue)) *
                        lerp(0.80, 1.17, saturate((frac(i.color.r) - 0.05) / 0.9));
-    const float3 tint = lerp(float3(1.0, 1.0, 1.0), own, leafy > 0.05 ? 1.0 : 0.0);
+    const float3 tint = lerp(float3(0.89, 1.04, 0.97), own, leafy > 0.05 ? 1.0 : 0.0);
     s.albedo = leaf.rgb * tint * lerp(0.55, 1.0, smoothstep(0.05, 0.45, shelter)) * (1.0 + 1.1 * tuft);
     // The sky's light does not take part in that shade.
     s.albedo *= direct;
