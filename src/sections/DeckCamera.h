@@ -56,9 +56,12 @@ struct DeckLook {
 // The seat moves with the deck, the upper body yields to the load
 // and the eyes track the turn. All spring integration runs at the hull tick.
 struct DeckCamera {
+    // Every view through someone's eyes, afloat or in the air, shares the
+    // Jet 190's vertical field, in degrees. Overviews choose their own.
+    static constexpr float eyeFov = 56.f;
     struct Mount {
         glm::vec3 eye; // Resting eye in the hull's waterline frame.
-        float down, fovY; // Degrees.
+        float down; // Degrees.
     };
     struct Spring {
         glm::vec3 value{}, rate{};
@@ -106,7 +109,7 @@ struct DeckCamera {
         view.yaw = std::atan2(-look.x, -look.z);
         view.pitch = std::atan2(-look.y, std::hypot(look.x, look.z));
         view.distance = 4.f;
-        view.fovY = glm::radians(mount.fovY);
+        view.fovY = glm::radians(eyeFov);
         view.target = eye + look * view.distance;
     }
 };

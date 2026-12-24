@@ -8445,13 +8445,13 @@ private:
     // The Jet keeps its original amidships ride. The other drivers sit at the wheel.
     std::optional<DeckCamera::Mount> riderMount() const {
         if (m_riderView != 1) return std::nullopt;
-        if (m_craft.type == FleetBoat::Jet) return DeckCamera::Mount{{0.f, 1.71f, .24f}, 7.8f, 56.f};
+        if (m_craft.type == FleetBoat::Jet) return DeckCamera::Mount{{0.f, 1.71f, .24f}, 7.8f};
         if (m_craft.type == FleetBoat::Angler)
-            return DeckCamera::Mount{HarbourBoat::anglerStation + WorkHelm::hub + glm::vec3(0, .655f, .43f), 18.f, 70.f};
+            return DeckCamera::Mount{HarbourBoat::anglerStation + WorkHelm::hub + glm::vec3(0, .655f, .43f), 18.f};
         if (m_craft || isYacht()) return std::nullopt;
         if (m_cruiser)
-            return DeckCamera::Mount{HelmStation::express.hub + glm::vec3(0, .56f, .48f), 14.f, 62.f};
-        return DeckCamera::Mount{Bowrider::hub + glm::vec3(0, .60f, .39f), 18.f, 62.f};
+            return DeckCamera::Mount{HelmStation::express.hub + glm::vec3(0, .56f, .48f), 14.f};
+        return DeckCamera::Mount{Bowrider::hub + glm::vec3(0, .60f, .39f), 18.f};
     }
 
     void updateRiderView() {
@@ -8466,11 +8466,10 @@ private:
         const bool close = m_riderView == 2;
         // Lean towards the grips without losing sight of the water ahead.
         glm::vec3 seat = close ? glm::vec3(0, 1.035f, .264f) : glm::vec3(0, 1.14f, .326f);
-        float tilt = close ? 20.f : 17.f, fov = close ? 70.f : 80.f;
+        float tilt = close ? 20.f : 17.f, fov = DeckCamera::eyeFov;
         if (isYacht()) {
             seat = close ? glm::vec3(0, 6.603f, -2.49f) : glm::vec3(0, 6.615f, -2.36f);
-            tilt = close ? 29.f : 12.f;
-            fov = close ? 73.f : 68.f;
+            tilt = close ? 22.f : 12.f;
         } else if (m_craft.type == FleetBoat::Thunder) {
             // External mount on the forward lip of the Saltwind roof. Stay
             // fixed to the hull through boost and look over the foredeck.
@@ -8483,7 +8482,6 @@ private:
             seat = m_craft.type == FleetBoat::Tiki ? glm::vec3(1.02f * side, 1.99f, 2.64f) :
                                                      glm::vec3(.75f * side, 1.64f, 2.65f);
             tilt = 8.f;
-            fov = 77.f;
         } else if (!m_craft) {
             // Keep the Sport Cruiser's original wide view under the windscreen header.
             seat = m_cruiser ? glm::vec3(HelmStation::express.hub.x, 2.14f, .468f)
@@ -8499,8 +8497,7 @@ private:
         } else if (m_craft.type == FleetBoat::Pilot) {
             // Flybridge, then the sheltered wheelhouse.
             seat = close ? glm::vec3(.49f, 2.43f, -.105f) : glm::vec3(0, 4.28f, .59f);
-            tilt = close ? 30.f : 18.f;
-            fov = close ? 72.f : 79.f;
+            tilt = close ? 23.f : 18.f;
         } else if (m_craft.type == FleetBoat::Angler) {
             // Back up to frame the low port radar and the sea in the same shot.
             seat = {HarbourBoat::anglerStation.x, 2.025f, 1.40f};
@@ -8748,7 +8745,7 @@ private:
         m_deckLook = {};
         m_cockpit = cockpit;
         camera.up = {0, 1, 0};
-        camera.fovY = glm::radians(cockpit ? 72.f : 46.f);
+        camera.fovY = glm::radians(cockpit ? DeckCamera::eyeFov : 46.f);
         camera.distance = cockpit ? 2.f : 17.f;
         camera.pitch = glm::radians(12.f);
         camera.yaw = m_plane.yaw + glm::radians(180.f);

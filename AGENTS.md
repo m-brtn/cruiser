@@ -65,6 +65,10 @@ for new additions to existing materials as well.
   close enough to read the main instruments while looking ahead. Respect
   offset helms. Use the Jet 190's DeckCamera response to acceleration,
   waves and turns, sampling motion at the driver's own position.
+- Every view through someone's eyes uses the Jet 190's field of view,
+  `DeckCamera::eyeFov`, including the second seat of the sailboats, both
+  Pilot stations and the Cay 172 pilot. Do not widen it to fit more
+  instruments. It should feel like standing on deck.
 - Use the Sport Cruiser's wide view as the reference for the overview.
   Move up and aft far enough to frame the controls and the course ahead.
   Keep the view steady relative to the deck, with no residual head sway.
