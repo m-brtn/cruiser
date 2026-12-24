@@ -46,7 +46,7 @@ function Show-State([string]$folder) {
 
 function Update-Checkout([string]$folder, [string]$name) {
     if (git -C $folder status --porcelain) { throw "$folder has local changes, not touched." }
-    Step "$name-fetch" $folder "git fetch origin $Branch && git checkout -B $Branch origin/$Branch"
+    Step "$name-fetch" $folder "git fetch origin +refs/heads/${Branch}:refs/remotes/origin/${Branch} && git checkout -B $Branch refs/remotes/origin/$Branch"
 }
 
 Show-State $game
