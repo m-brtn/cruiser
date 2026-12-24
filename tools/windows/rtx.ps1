@@ -1,7 +1,7 @@
 # Builds the game on a Windows machine with an NVIDIA GPU, from an ordinary prompt:
 #   powershell -ExecutionPolicy Bypass -File tools\windows\rtx.ps1 build
 # and measures the ray traced effects offscreen on both drivers: rtx.ps1 rays. all: the build, then the runs of
-# scenarios\bench\rtx_full.txt and orbit.txt. rays without -Scenario compares every effect (rtx.txt, longer).
+# scenarios\bench\rtx_full.txt and orbit.txt, and their captures. rays without -Scenario compares every effect (rtx.txt, longer).
 # look: opens the captures of the last runs side by side in the browser.
 # play: copies the built game to -Games and puts a shortcut to it on the desktop.
 # Both repositories follow the branch named by -Branch. A checkout with local changes is left alone.
@@ -143,15 +143,17 @@ function Test-Crashes([string]$Scenario) {
     }
 }
 
-if ($Task -eq 'look') {
+# The captures of the last runs side by side in the browser.
+function Show-Captures {
     $folders = Get-ChildItem $Out -Directory -Filter "*-$([IO.Path]::GetFileNameWithoutExtension($Exe))-*"
     $rows = $folders | ForEach-Object { Get-ChildItem $_.FullName -Filter *.png } | Group-Object Name | ForEach-Object {
         '<div>' + (-join ($_.Group | ForEach-Object { "<figure><img src='file:///$($_.FullName -replace '\\', '/')'><figcaption>$($_.Directory.Name) $($_.Name)</figcaption></figure>" })) + '</div>'
     }
     Set-Content -LiteralPath "$Out\look.html" -Encoding UTF8 -Value ("<style>body{margin:0;background:#111;color:#ccc;font:12px sans-serif}div{display:flex}figure{flex:1;margin:2px}img{width:100%}</style>" + (-join $rows))
     Start-Process msedge -ArgumentList '--new-window', "file:///$($Out -replace '\\', '/')/look.html"
-    exit 0
 }
+
+if ($Task -eq 'look') { Show-Captures; exit 0 }
 if ($Task -eq 'play') {
     & "$PSScriptRoot\package-release.ps1" -Output $Games | Out-Null
     $link = (New-Object -ComObject WScript.Shell).CreateShortcut("$([Environment]::GetFolderPath('Desktop'))\Cruiser Saltbay.lnk")
@@ -180,4 +182,4 @@ if ((Test-Path "$game\build\win-pc\cruiser.exe") -and -not (Test-Path "$game\bui
 }
 Step 'game-build' $game 'cmake --build build/win-pc --target cruiser'
 Get-Item "$game\build\win-pc\cruiser.exe" | ForEach-Object { Write-Host $_.FullName $_.Length $_.LastWriteTime }
-if ($Task -eq 'all') { Invoke-Scenario 'rtx_full'; Test-Crashes 'orbit' }
+if ($Task -eq 'all') { Invoke-Scenario 'rtx_full'; Test-Crashes 'orbit'; Show-Captures }
