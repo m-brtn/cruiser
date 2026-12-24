@@ -340,7 +340,7 @@ to see the Jet 190 turn from the helm.
 
 ## Play on macOS
 
-Download the [Mac release](https://github.com/m-brtn/cruiser/releases/tag/v0.33.0)
+Download the [Mac release](https://github.com/m-brtn/cruiser/releases/tag/v0.34.0)
 for Apple silicon on macOS 14 or later. Extract the ZIP and launch `Cruiser Saltbay.app`.
 It keeps the settings and records of earlier versions.
 The local ad-hoc signature is not notarized.
