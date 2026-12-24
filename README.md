@@ -622,6 +622,12 @@ after some ten seconds. The row needs a Quench
 build with `changeTextureSkipLevels`. Scenarios use `set helm_textures high|medium|low` and read
 `texture_mib`.
 
+On a Mac or PC every map is also only as large as its distance needs, whatever the row says: about 110 to 190 MB
+in the home lagoon at 1600 × 900 with **High**. It needs a Quench build with `fitTextures`. A texture that a shader does
+not lay by the mesh's own coordinates needs a rule in `src/sections/TextureSizes.h`, or it blurs. To compare,
+scenarios use `set texture_fit off|on` and read `textures_coarse`, the maps that are too coarse for the view. Phones and
+the website keep whole maps until somebody has looked at it there.
+
 Choose **Graphics → Indirect light** to compare the seats, roof and controls as the
 boat turns relative to the sun. **Sky** uses ambient sky light. **Screen** adds light
 from nearby surfaces visible in the frame. **Hybrid** combines that pass with a

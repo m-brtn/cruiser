@@ -24,8 +24,36 @@ inline bool lettered(std::string_view path) {
     return std::ranges::any_of(sheets, [&](std::string_view sheet) { return path.find(sheet) != path.npos; });
 }
 
+// Textures as large as the distance needs. Not on phones and the website yet: nobody has watched them there.
+#ifdef __EMSCRIPTEN__
+constexpr bool fittable = false;
+#else
 template <class Settings>
-void configure(Settings& settings, int size) {
+constexpr bool canFit = requires(Settings& settings) { settings.textureFit; };
+constexpr bool fittable = canFit<quench::render::SceneAssetsSettings>;
+#endif
+constexpr std::uint32_t farLevels = 3;
+
+template <class Rule>
+Rule rule(std::string_view path) {
+    const auto holds = [&](std::string_view part) { return path.find(part) != path.npos; };
+    // Sheets that a shader cuts into cards, and rock laid by its position.
+    if (lettered(path) || holds("marine_bridge_n") || holds("marine_wheelhouse") || holds("rock_face"))
+        return {Rule::By::Distance};
+    // Laid longer than the mesh's own coordinates say: paving and boards in the town, planks and joinery on board.
+    if (holds("materials/limestone") || holds("marine_timber")) return {.stretch = 2.f};
+    if (holds("materials/wood_")) return {.stretch = 2.6f};
+    return {};
+}
+
+template <class Settings>
+void configure(Settings& settings, int size, bool mobile) {
+    if constexpr (fittable && requires { settings.textureFit; }) {
+        settings.textureFit.levels = mobile ? 0 : farLevels;
+        settings.textureFit.rule = [](std::string_view path) {
+            return rule<decltype(settings.textureFit.rule(path))>(path);
+        };
+    }
     if constexpr (requires { settings.textureSkipLimit; }) {
         settings.textureSkipLevels = std::uint32_t(size);
         settings.textureMinSize = 512; // smaller maps give up little memory and a lot of their look
@@ -38,6 +66,42 @@ void follow(Assets& assets, int size) {
     if constexpr (changeable<Assets>)
         if (assets.settings().textureSkipLevels != std::uint32_t(size))
             assets.changeTextureSkipLevels(std::uint32_t(size));
+}
+
+// Every frame, once the camera stands.
+template <class Assets>
+void fit(Assets& assets, glm::vec3 eye, float fovY, std::uint32_t height, float seconds) {
+    if constexpr (fittable && requires { assets.textureFit(); })
+        assets.fitTextures({.eye = eye, .fovY = fovY, .height = height, .seconds = seconds});
+}
+
+// Textures with too little detail for the view, while larger ones are on their way.
+template <class Assets>
+std::uint32_t coarse(const Assets& assets) {
+    if constexpr (requires { assets.textureFit(); })
+        return assets.textureFit().tooCoarse;
+    else
+        return 0;
+}
+
+// ms of the last look at the scene.
+template <class Assets>
+float fitCost(const Assets& assets) {
+    if constexpr (requires { assets.textureFit(); })
+        return assets.textureFit().cpuMs;
+    else
+        return 0;
+}
+
+// For the scenarios: whole textures to compare with.
+template <class Assets>
+bool setFit(Assets& assets, bool on) {
+    if constexpr (fittable && requires { assets.textureFit(); }) {
+        assets.changeTextureFit(on ? farLevels : 0);
+        return true;
+    } else {
+        return false;
+    }
 }
 
 template <class Assets>

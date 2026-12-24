@@ -3,6 +3,8 @@ section water
 windows off
 set helm 1
 until saltbay == 1 30
+# This is about the player's choice alone: no texture gives way to its distance.
+set texture_fit off
 until textures_changing == 0 20
 wait 0.3
 expect texture_size == 0

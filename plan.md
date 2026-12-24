@@ -18,6 +18,15 @@
 
   [Модели судов и моторов](assets_src/vessels/CREDITS.md) · [Крепления и поворот моторов Angler](src/sections/FleetBoat.h#L188-L205) · [Проверка работы винта](scenarios/water_outboard.txt)
 
+- [ ] **Run the large test of Quench 0.36.0 and of textures by distance.** The release went out without it.
+  In Quench run `tools/check.sh full`, which includes the sanitizers, and `tools/check.sh step web`.
+  In the game compare whole and fitted maps (`set texture_fit off|on`) at the helm of every boat and aircraft that has
+  not been compared yet, in Drive, in Strategy and in the town. Start with the planks of the Pilot's cockpit, which are
+  slightly softer. Measure memory and time while the game loads, and run `water_textures`, `water_instruments`,
+  `water_dials` and `water_jet_helm`.
+
+  [What has been compared](devlog/2026-12-24.md) · [Rules per texture](src/sections/TextureSizes.h)
+
 ### Boat materials and bump mapping
 
 Before marking any of the four refinements or two new boats below complete, check its

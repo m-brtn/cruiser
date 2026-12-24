@@ -970,7 +970,7 @@ public:
         // hot reload. The local environment supplies the missing sea below
         // the horizon before the water pass has run.
         scanSettings.configureMaterial = marineFinish(c.sand);
-        textures::configure(scanSettings, m_menu->textures());
+        textures::configure(scanSettings, m_menu->textures(), c.app.mobile());
 #if CRUISER_CLUSTER_LOD
         m_clusterPilot = c.clusterLod;
         if (m_clusterPilot) {
@@ -3353,7 +3353,7 @@ public:
     Result<void> initSpit(Context& c, Scene& s) {
         m_manager = std::make_unique<assets::AssetManager>(c.app.jobs(), c.app.assets().settings());
         SceneAssetsSettings scanSettings;
-        textures::configure(scanSettings, m_menu->textures());
+        textures::configure(scanSettings, m_menu->textures(), c.app.mobile());
         m_scans.emplace(s, *m_manager, scanSettings);
         if (auto r = loadKeyMaterials(c, s); !r) return r;
         if (auto r = loadReefModels(s, c.sand); !r) return r;
@@ -3550,7 +3550,7 @@ public:
         SceneAssetsSettings scanSettings;
         // The craft share the finishes of the town's harbour.
         if (m_isles) scanSettings.configureMaterial = marineFinish(c.sand);
-        textures::configure(scanSettings, m_menu->textures());
+        textures::configure(scanSettings, m_menu->textures(), c.app.mobile());
         m_scans.emplace(s, *m_manager, scanSettings);
         loadMarineFinishes();
         if (auto r = buildStrategyKeys(c, s); !r) return r;
@@ -4075,9 +4075,17 @@ public:
         updateHouseDetail(*m_scans->model(m_saltbay));
     }
 
+    // Textures are as large as this view needs. The first frame has no size yet.
+    void fitTextures(double frameDt) {
+        const auto height = m_stats.renderHeight ? m_stats.renderHeight : 1080u;
+        textures::fit(*m_scans, camera.eye(), camera.fovY, height, float(frameDt));
+        if (textures::coarse(*m_scans)) m_coarseTime += float(frameDt);
+    }
+
     void update(Context& c, double frameDt) override {
         updateAssets();
         m_stats = c.renderer.stats();
+        fitTextures(frameDt);
         if (m_spit) return updateSpit(c, frameDt);
 #if CRUISER_CLUSTER_LOD
         if (m_rockStream) updateRocks();
@@ -5128,6 +5136,9 @@ public:
         if (name == "reflection_filter") return waterImageFiltered(settings) ? 1.0 : 0.0;
         if (name == "texture_size") return m_menu->textures();
         if (name == "textures_changing") return textures::changing(*m_scans);
+        if (name == "textures_coarse") return textures::coarse(*m_scans);
+        if (name == "textures_coarse_time") return m_coarseTime;
+        if (name == "textures_fit_ms") return textures::fitCost(*m_scans);
         if (name == "texture_mib") {
             std::uint64_t bytes = 0;
             for (const auto& type : m_manager->stats().types)
@@ -5794,6 +5805,10 @@ public:
         }
         if (name == "helm_light" && m_menu) return m_menu->setLight(value);
         if (name == "helm_textures" && m_menu) return m_menu->setTextures(value);
+        if (name == "texture_fit" && flag) {
+            m_coarseTime = 0;
+            return textures::setFit(*m_scans, *flag);
+        }
         if (name == "grass_copies" && flag) {
             m_eelgrass.setCopies(*m_scene, *flag);
             return true;
@@ -11592,6 +11607,7 @@ private:
     std::optional<Scene> m_scene;
     std::unique_ptr<assets::AssetManager> m_manager;
     std::optional<SceneAssets> m_scans;
+    float m_coarseTime = 0; // s with a texture too coarse for the view, for the scenarios
     Fastback::Road m_road;
     MeshId m_lampCore{};
     SurfaceId m_displaySurface{};
