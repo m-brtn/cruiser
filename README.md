@@ -471,8 +471,9 @@ changes the distance in metres). `set spit_bounce 1` enables the screen-space pa
 Free cruise in the archipelago (`build/release/cruiser --isles`) has a high island in the north, a horseshoe of 9 by
 7 km with its summit at 759 m. It holds a bay up to 5 km wide that opens towards the home waters through a mouth of
 3.3 km. The bed falls from the beaches to 30 m in the middle and 65 m at the mouth. The island is empty. A lighthouse
-stands on the western point of the mouth, and buoys mark the way in with green to port and red to starboard. Take the
-Cay 172 for the mountains and the Jet 190 for the beaches.
+stands on the western point of the mouth, and buoys mark the way in with green to port and red to starboard. All four
+craft start just inside the mouth, off its eastern headland and some 200 m from the woods. Take the Cay 172 for the
+mountains and the Jet 190 for the beaches.
 
 Saltwind works out the relief as rivers do and decides where each of the 1.85 million plants stands, by height, slope,
 wind and moisture. The guide of its Highland pack (`Library/packs/highland/README.md`) names the species and their
@@ -492,8 +493,8 @@ row is only there where the island is. Scenarios use `set helm_trees 1` to `4`.
 
 Under the crowns the exposure rises by day as an eye gets used to the shade (`set shade_exposure 1` turns that off).
 
-The ground stops a boat and a plane, trees do not. The build for the browser leaves the island out. After a change in the catalog
-refresh the game's models, survey, list of plants and pictures:
+The ground stops a boat and a plane, trees do not. The build for the browser leaves the island out, there the craft
+start among the keys. After a change in the catalog refresh the game's models, survey, list of plants and pictures:
 
 ```sh
 python3 -B tools/assets/import_highland.py ../saltmarsh/Library

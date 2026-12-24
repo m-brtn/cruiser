@@ -3569,6 +3569,7 @@ public:
         channelCells = archipelago().half ? 2 * sectorCells : 320;
         const glm::vec2 origin(-channelCells * channelStep * .5f);
         if (m_isles) m_survey = bay::Survey::load();
+        if (m_survey) m_moorings.assign(homes().begin(), homes().end());
         m_channel = channelGrid(origin, channelCells);
         auto bed = channelMesh(origin, channelCells, m_channel);
         m_channels = s.addMaterial({.surface = c.shore,
@@ -7471,7 +7472,7 @@ private:
     static constexpr glm::vec2 kYachtBerth{84, -352};
     static constexpr float kYachtYaw = -63;
     glm::vec2 mooring() const {
-        if (m_isles) return harbour::isles.front().at;
+        if (m_isles) return homes().front().at;
         if (isYacht()) return kYachtBerth;
         return kMooring + glm::vec2(m_cruiser ? 1.1f : 0.f, 0.f);
     }
@@ -9222,6 +9223,7 @@ private:
     std::array<ParkedCraft, CruiserMenu::routeCount - CruiserMenu::jet> m_parked;
     std::vector<harbour::Berth> m_moorings;
     std::span<const harbour::Berth> homes() const {
+        if (m_survey) return harbour::greatBay;
         if (m_isles) return harbour::isles;
         return harbour::home;
     }
