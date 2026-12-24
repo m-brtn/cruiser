@@ -7,7 +7,8 @@ param([ValidateSet('state', 'build', 'engine', 'rays')][string]$Task = 'state',
       [string]$Engine = 'C:\src\Quench',
       [string]$Out = 'C:\src\rtx',
       [string]$Size = '1920x1080',
-      [string]$Scenario = 'rtx')
+      [string]$Scenario = 'rtx',
+      [string]$Exe = 'cruiser.exe') # 'before.exe': the program of the build before the last one
 $ErrorActionPreference = 'Stop'
 $game = (Resolve-Path "$PSScriptRoot\..\..").Path
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
@@ -66,12 +67,12 @@ if ($Task -eq 'rays') {
     $table = [ordered]@{}
     $failed = 0
     foreach ($driver in 'direct3d12', 'vulkan') {
-        $dir = "$Out\$Scenario-$driver"
+        $dir = "$Out\$Scenario-$([IO.Path]::GetFileNameWithoutExtension($Exe))-$driver"
         New-Item -ItemType Directory -Force -Path $dir | Out-Null
         $env:QUENCH_DXR = $env:QUENCH_VKRT = '1'
         $clock = [Diagnostics.Stopwatch]::StartNew()
         Set-Location $game
-        cmd /c "build\win-pc\cruiser.exe --isles --offscreen --no-settings --audio-device null --gpu-driver $driver --frame-size $Size --user-dir $dir --script scenarios\bench\$Scenario.txt > $dir\log.txt 2>&1"
+        cmd /c "build\win-pc\$Exe --isles --offscreen --no-settings --audio-device null --gpu-driver $driver --frame-size $Size --user-dir $dir --script scenarios\bench\$Scenario.txt > $dir\log.txt 2>&1"
         $code = $LASTEXITCODE
         Write-Host ("{0}: exit code {1}, {2:n0} s, log {3}\log.txt" -f $driver, $code, $clock.Elapsed.TotalSeconds, $dir)
         $log = Get-Content -LiteralPath "$dir\log.txt"
@@ -85,7 +86,7 @@ if ($Task -eq 'rays') {
             }
         }
     }
-    $table.Values | ForEach-Object { [pscustomobject]$_ } | Format-Table -AutoSize | Out-String -Width 160 | Tee-Object -FilePath "$Out\$Scenario.txt"
+    $table.Values | ForEach-Object { [pscustomobject]$_ } | Format-Table -AutoSize | Out-String -Width 160 | Tee-Object -FilePath "$Out\$Scenario-$([IO.Path]::GetFileNameWithoutExtension($Exe)).txt"
     exit $failed
 }
 
@@ -100,5 +101,9 @@ if ($Task -eq 'engine') {
 }
 Step 'game-lfs' $game 'git lfs pull'
 Step 'game-configure' $game "cmake --preset release -B build/win-pc -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded `"-DFETCHCONTENT_SOURCE_DIR_QUENCH=$Engine`""
+# The last program stays beside the new one, for a comparison in one session (-Exe before.exe).
+if (Test-Path "$game\build\win-pc\cruiser.exe") {
+    Copy-Item -LiteralPath "$game\build\win-pc\cruiser.exe" -Destination "$game\build\win-pc\before.exe" -Force
+}
 Step 'game-build' $game 'cmake --build build/win-pc --target cruiser'
 Get-Item "$game\build\win-pc\cruiser.exe" | ForEach-Object { Write-Host $_.FullName $_.Length $_.LastWriteTime }
