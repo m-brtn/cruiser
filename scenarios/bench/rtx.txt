@@ -1,0 +1,146 @@
+# The great bay at full settings: four views, each with maps alone, with ray shadows, with ray mirrors in the water
+# as well and with all the traced light. For devices with ray queries; tools/windows/rtx.ps1 runs it on both drivers. Needs --isles.
+section isles
+windows off
+set helm_hud 0
+set manual_graphics 0
+until assets_loading == 0 60
+set time_of_day 10
+set cruise jet
+wait 1
+# helm
+set drone off
+set boat_x -1100
+set boat_z -1400
+set boat_yaw 30
+until bay_ready == 1 30
+set helm_graphics 32221100b
+wait 1.5
+expect sun_shadows == 0
+expect water_rays == 0
+capture helm_raster.png
+perf_begin helm_raster
+wait 2.5
+perf_end
+set helm_graphics 32221101b
+wait 1.5
+expect sun_shadows == 1
+expect water_rays == 0
+capture helm_shadows.png
+perf_begin helm_shadows
+wait 2.5
+perf_end
+set helm_graphics 32222101b
+wait 1.5
+expect sun_shadows == 1
+expect water_rays == 1
+capture helm_mirrors.png
+perf_begin helm_mirrors
+wait 2.5
+perf_end
+set helm_graphics 32222101d
+wait 1.5
+expect sun_shadows == 1
+expect water_rays == 1
+capture helm_full.png
+perf_begin helm_full
+wait 2.5
+perf_end
+expect indirect == 5
+# beach
+set drone 2366,2.6,-3002,292,-4,60
+until bay_ready == 1 30
+set helm_graphics 32221100b
+wait 1.5
+expect sun_shadows == 0
+capture beach_raster.png
+perf_begin beach_raster
+wait 2.5
+perf_end
+set helm_graphics 32221101b
+wait 1.5
+expect sun_shadows == 1
+capture beach_shadows.png
+perf_begin beach_shadows
+wait 2.5
+perf_end
+set helm_graphics 32222101b
+wait 1.5
+expect sun_shadows == 1
+capture beach_mirrors.png
+perf_begin beach_mirrors
+wait 2.5
+perf_end
+set helm_graphics 32222101d
+wait 1.5
+expect sun_shadows == 1
+capture beach_full.png
+perf_begin beach_full
+wait 2.5
+perf_end
+expect indirect == 5
+# wood
+set drone 2751.6,249.7,-6511.7,258,-2.2,38
+until bay_ready == 1 30
+set helm_graphics 32221100b
+wait 1.5
+expect sun_shadows == 0
+capture wood_raster.png
+perf_begin wood_raster
+wait 2.5
+perf_end
+set helm_graphics 32221101b
+wait 1.5
+expect sun_shadows == 1
+capture wood_shadows.png
+perf_begin wood_shadows
+wait 2.5
+perf_end
+set helm_graphics 32222101b
+wait 1.5
+expect sun_shadows == 1
+capture wood_mirrors.png
+perf_begin wood_mirrors
+wait 2.5
+perf_end
+set helm_graphics 32222101d
+wait 1.5
+expect sun_shadows == 1
+capture wood_full.png
+perf_begin wood_full
+wait 2.5
+perf_end
+expect indirect == 5
+# air
+set drone 3300,420,-2300,330,-10,55
+until bay_ready == 1 30
+set helm_graphics 32221100b
+wait 1.5
+expect sun_shadows == 0
+capture air_raster.png
+perf_begin air_raster
+wait 2.5
+perf_end
+set helm_graphics 32221101b
+wait 1.5
+expect sun_shadows == 1
+capture air_shadows.png
+perf_begin air_shadows
+wait 2.5
+perf_end
+set helm_graphics 32222101b
+wait 1.5
+expect sun_shadows == 1
+capture air_mirrors.png
+perf_begin air_mirrors
+wait 2.5
+perf_end
+set helm_graphics 32222101d
+wait 1.5
+expect sun_shadows == 1
+capture air_full.png
+perf_begin air_full
+wait 2.5
+perf_end
+expect indirect == 5
+quit

@@ -1,10 +1,13 @@
 # Builds the game on a Windows machine with an NVIDIA GPU, from an ordinary prompt:
 #   powershell -ExecutionPolicy Bypass -File tools\windows\rtx.ps1 build
+# and measures the ray traced effects offscreen on both drivers: rtx.ps1 rays
 # Both repositories follow the branch named by -Branch. A checkout with local changes is left alone.
-param([ValidateSet('state', 'build', 'engine')][string]$Task = 'state',
+param([ValidateSet('state', 'build', 'engine', 'rays')][string]$Task = 'state',
       [string]$Branch = 'windows-rtx',
       [string]$Engine = 'C:\src\Quench',
-      [string]$Out = 'C:\src\rtx')
+      [string]$Out = 'C:\src\rtx',
+      [string]$Size = '1920x1080',
+      [string]$Scenario = 'rtx')
 $ErrorActionPreference = 'Stop'
 $game = (Resolve-Path "$PSScriptRoot\..\..").Path
 New-Item -ItemType Directory -Force -Path $Out | Out-Null
@@ -56,6 +59,34 @@ if ($Task -eq 'state') {
     if (Test-Path $cache) { Select-String $cache -Pattern 'SOURCE_DIR_QUENCH|CMAKE_BUILD_TYPE:|CXX_COMPILER:|CMAKE_GENERATOR:' | ForEach-Object { Write-Host $_.Line } }
     Get-ChildItem C:\src | ForEach-Object { Write-Host $_.FullName }
     exit 0
+}
+
+# The scenario on both drivers, then the median frame time of every region side by side.
+if ($Task -eq 'rays') {
+    $table = [ordered]@{}
+    $failed = 0
+    foreach ($driver in 'direct3d12', 'vulkan') {
+        $dir = "$Out\$Scenario-$driver"
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        $env:QUENCH_DXR = $env:QUENCH_VKRT = '1'
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        Set-Location $game
+        cmd /c "build\win-pc\cruiser.exe --isles --offscreen --no-settings --audio-device null --gpu-driver $driver --frame-size $Size --user-dir $dir --script scenarios\bench\$Scenario.txt > $dir\log.txt 2>&1"
+        $code = $LASTEXITCODE
+        Write-Host ("{0}: exit code {1}, {2:n0} s, log {3}\log.txt" -f $driver, $code, $clock.Elapsed.TotalSeconds, $dir)
+        $log = Get-Content -LiteralPath "$dir\log.txt"
+        $log | Select-String -Pattern 'gpu: |FAIL|ray quer|passed|fatal|lost|removed' | Select-Object -First 9 | ForEach-Object { Write-Host '  ' $_.Line.Substring(0, [Math]::Min(150, $_.Line.Length)) }
+        if ($code -ne 0) { $failed++ }
+        foreach ($line in $log) {
+            if ($line -match 'perf: (\w+): (\d+) frames; frame ms avg ([\d.]+) p10 [\d.]+ p50 ([\d.]+) p95 ([\d.]+).*?cpu ms avg [\d.]+ p50 ([\d.]+)') {
+                if (-not $table.Contains($matches[1])) { $table[$matches[1]] = [ordered]@{ region = $matches[1] } }
+                $row = $table[$matches[1]]
+                $row["$driver p50"] = $matches[4]; $row["$driver p95"] = $matches[5]; $row["$driver cpu"] = $matches[6]
+            }
+        }
+    }
+    $table.Values | ForEach-Object { [pscustomobject]$_ } | Format-Table -AutoSize | Out-String -Width 160 | Tee-Object -FilePath "$Out\$Scenario.txt"
+    exit $failed
 }
 
 Use-VisualStudio
