@@ -98,8 +98,13 @@ inline float modelRange(float half) { return glm::clamp(20.f * half, 28.f, 118.f
 // line would run through the wood where the pictures begin. reach: View::models. baywood.hlsl has the same numbers.
 inline float nearestEnd(float reach) { return std::max(std::min(reach, 1.f), .75f * reach); }
 inline float farthestEnd(float reach) { return nearestEnd(reach) + .5f * reach; }
+// Past four times the usual reach only trees go on. Bushes are a few pixels there, and most of the plants.
+inline float reachOf(float range, float reach) {
+    return glm::mix(std::min(reach, 4.f), reach, glm::smoothstep(60.f, 118.f, range));
+}
 inline float modelEnd(float half, float lot, float reach) {
-    return modelRange(half) * (nearestEnd(reach) + .5f * reach * lot);
+    const float range = modelRange(half), own = reachOf(range, reach);
+    return range * (nearestEnd(own) + .5f * own * lot);
 }
 // The share of the pixels that the model takes. Over the last fifth of its way the picture comes in.
 inline float modelShare(float end, float distance) {

@@ -53,8 +53,13 @@ private:
     struct Stand {
         int x = 0, z = 0;
         std::vector<Near> plants;
+        // A ball around all of them, and the most of what they have.
+        glm::vec3 middle{};
+        float radius = 0, range = 0, height = 0;
+        bool shows = false; // any model
     };
     void raise(int x, int z);
+    void clear(Stand& stand);
     void clear(Near& plant);
     void show(Near& plant, int level, float cover, bool finer, glm::vec4 motion, const View& view);
 
@@ -63,6 +68,7 @@ private:
     std::shared_ptr<const Flora> m_flora;
     std::vector<Kind> m_kinds; // as Flora::models
     std::vector<Stand> m_stands;
+    std::vector<bool> m_raised; // by square of the list
     float m_reach = 0; // modelRange() of the largest plant
     int m_standing = 0;
 };

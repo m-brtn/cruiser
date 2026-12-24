@@ -31,7 +31,7 @@
   of this repository, of Saltwind and of Quench. So far it was judged in captures and recorded frames only.
   - [ ] **Play it.** Cruise along the shores and fly over the mountains in a window, by day, in the evening, at night and
     in a storm, by default and at the highest graphics settings.
-  - [ ] **Choose a tree distance.** Compare the four steps of **Graphics → Tree distance** from the plane, by their look
+  - [ ] **Choose a tree distance.** Compare the six steps of **Graphics → Tree distance** from the plane, by their look
     and by the FPS in the menu, and decide on the default.
   - [ ] **Look for the border between models and pictures.** Trees now change one by one. If a border still shows in
     flight, match the brightness of the pictures to the models, against the sun first.

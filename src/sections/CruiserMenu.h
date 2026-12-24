@@ -91,8 +91,9 @@ class CruiserMenu {
     // A saved lighting choice takes precedence over the device default and survives quality changes.
     int indirect = 0; // Light: sky, screen, hybrid, full
     int textureSize = textures::High; // independent of the preset like the light
-    static constexpr int treeSteps = 4;
-    int trees = 0; // how far the great bay's trees are models, in steps of 120 m. Independent of the preset, too
+    static constexpr std::array treeReaches{1.f, 2.f, 3.f, 4.f, 6.f, 1000.f / 120.f};
+    static constexpr int treeSteps = int(treeReaches.size());
+    int trees = 0; // how far the great bay's trees are models, one of treeReaches. Independent of the preset, too
     bool hybridSupported = false;
     // Below 100% a temporal upscaler rebuilds the window's pixels from several frames (MetalFX; the renderer scales
     // bilinearly where there is none). Phones keep the bilinear scale their presets were chosen with.
@@ -194,11 +195,11 @@ public:
     int mirrors() const { return quality[Mirrors]; }
     int textures() const { return textures::supported ? textureSize : textures::High; }
     // How many times as far as usual the trees of the great bay are models instead of pictures.
-    float treeReach() const { return woods ? float(1 + trees) : 1.f; }
-    // Scenarios: 1 to 4.
-    bool setTrees(int reach) {
-        if (reach < 1 || reach > treeSteps) return false;
-        trees = reach - 1;
+    float treeReach() const { return woods ? treeReaches[std::size_t(trees)] : 1.f; }
+    // Scenarios: 1 to 6.
+    bool setTrees(int step) {
+        if (step < 1 || step > treeSteps) return false;
+        trees = step - 1;
         return true;
     }
     // Scenarios: "high", "medium" or "low".
@@ -509,7 +510,7 @@ public:
                             "Distant scenery",
                             "Shadow range",
                             "Tree distance"};
-        constexpr const char* values[][5] = {{"Performance", "Balanced", "Quality", "Custom"},
+        constexpr const char* values[][6] = {{"Performance", "Balanced", "Quality", "Custom"},
                                              {"60 %", "75 %", "90 %", "100 %", "50 %"},
                                              {"High", "Medium", "Low"},
                                              {"Low", "Medium", "High"},
@@ -520,7 +521,7 @@ public:
                                              {"Off", "On"},
                                              {"Off", "On"},
                                              {"Full", "120 m max"},
-                                             {"120 m", "240 m", "360 m", "480 m"}};
+                                             {"120 m", "240 m", "360 m", "480 m", "720 m", "1 km"}};
         static_assert(std::size(names) == treeRow + 1 + int(!textures::supported) &&
                       std::size(values) == std::size(names));
         for (int i = 0; i < l.rows; ++i) {

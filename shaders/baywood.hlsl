@@ -25,7 +25,9 @@ float bayModelRange(float halfSide) { return clamp(20.0 * halfSide, 28.0, 118.0)
 // Where the model of a plant ends (m). turn and hue are its bytes in the list of plants.
 float bayModelEnd(float halfSide, float reach, uint turn, uint hue) {
     const float lot = float((75u * turn + 57u * hue) & 255u) / 255.0;
-    return bayModelRange(halfSide) * (max(min(reach, 1.0), 0.75 * reach) + 0.5 * reach * lot);
+    const float range = bayModelRange(halfSide);
+    const float own = lerp(min(reach, 4.0), reach, smoothstep(60.0, 118.0, range));
+    return range * (max(min(own, 1.0), 0.75 * own) + 0.5 * own * lot);
 }
 
 #if defined(QUENCH_STAGE_VERTEX)

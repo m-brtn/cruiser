@@ -100,11 +100,13 @@ Result<void> Stands::init(SurfaceId plants, const Texture& texture) {
         for (const auto& level : m_kinds[k].parts)
             if (!level[0].mesh && !level[1].mesh) return Error{"No near model of " + m_flora->models[k].name};
     for (const auto& model : m_flora->models) m_reach = std::max(m_reach, modelRange(2.f * model.half));
+    m_raised.assign(std::size_t(m_flora->squares) * std::size_t(m_flora->squares), false);
     return {};
 }
 
 void Stands::raise(int x, int z) {
     Stand stand{.x = x, .z = z};
+    glm::vec3 low(1e9f), high(-1e9f);
     for (const auto& record : m_flora->square(x, z)) {
         const auto plant = m_flora->plant(record);
         const auto& model = m_flora->models[plant.model];
@@ -123,8 +125,22 @@ void Stands::raise(int x, int z) {
         near.kind = plant.model;
         near.slope = -model.skirt / std::max(.35f, normal.y) * glm::vec2(normal.x, normal.z);
         stand.plants.push_back(near);
+        low = glm::min(low, near.middle - 1.45f * near.half);
+        high = glm::max(high, near.middle + 1.45f * near.half);
+        stand.range = std::max(stand.range, modelRange(near.half));
+        stand.height = std::max(stand.height, near.height);
     }
+    stand.middle = .5f * (low + high);
+    stand.radius = .5f * glm::distance(low, high);
+    m_raised[std::size_t(z * m_flora->squares + x)] = true;
     m_stands.push_back(std::move(stand));
+}
+
+void Stands::clear(Stand& stand) {
+    if (stand.shows)
+        for (auto& plant : stand.plants)
+            if (plant.fine >= 0) clear(plant);
+    stand.shows = false;
 }
 
 void Stands::clear(Near& plant) {
@@ -188,7 +204,8 @@ void Stands::update(const View& view, const weather::Weather& weather, float dt)
     const bool high = view.eye.y - view.level > m_survey->ground(eye) + reach + 60.f;
     std::erase_if(m_stands, [&](Stand& stand) {
         if (!high && gap(stand.x, stand.z) < reach + 16.f) return false;
-        for (auto& plant : stand.plants) clear(plant);
+        clear(stand);
+        m_raised[std::size_t(stand.z * m_flora->squares + stand.x)] = false;
         return true;
     });
     if (!high) {
@@ -197,25 +214,36 @@ void Stands::update(const View& view, const weather::Weather& weather, float dt)
         const int n = int(std::ceil(reach / side)) + 1;
         for (int z = cz - n; z <= cz + n; ++z)
             for (int x = cx - n; x <= cx + n; ++x)
-                if (!m_flora->square(x, z).empty() && gap(x, z) < reach &&
-                    std::ranges::none_of(m_stands, [&](const Stand& s) { return s.x == x && s.z == z; }))
+                if (!m_flora->square(x, z).empty() && !m_raised[std::size_t(z * m_flora->squares + x)] &&
+                    gap(x, z) < reach)
                     raise(x, z);
     }
     const weather::TreeWindResponse response(weather, dt);
+    const auto fall = -view.towardSun / std::max(view.towardSun.y, .2f); // of a shadow, for a metre of height
     m_standing = 0;
-    for (auto& stand : m_stands)
+    for (auto& stand : m_stands) {
+        // Most squares are out of reach or out of the frame as a whole.
+        const glm::vec3 middle = stand.middle + glm::vec3(0, view.level, 0);
+        const float nearest = glm::distance(view.eye, middle) - stand.radius;
+        if (nearest > stand.range * farthestEnd(reachOf(stand.range, view.models)) ||
+            (nearest > stand.range + 6.f && !view.sight.relevant(middle, stand.radius, fall * stand.height))) {
+            clear(stand);
+            continue;
+        }
+        stand.shows = false;
         for (auto& plant : stand.plants) {
             const glm::vec3 at = plant.middle + glm::vec3(0, view.level, 0);
             const float distance = glm::distance(view.eye, at);
             const float share = modelShare(modelEnd(plant.half, plant.lot, view.models), distance);
             const float range = modelRange(plant.half);
             // Farther out a model only stands where the frame shows it or the shadow it throws.
-            const auto shadow = -view.towardSun * (plant.height / std::max(view.towardSun.y, .2f));
-            if (share <= 0 || (distance > range + 6.f && !view.sight.relevant(at, 1.45f * plant.half, shadow))) {
+            if (share <= 0 ||
+                (distance > range + 6.f && !view.sight.relevant(at, 1.45f * plant.half, fall * plant.height))) {
                 if (plant.fine >= 0) clear(plant);
                 continue;
             }
             ++m_standing;
+            stand.shows = true;
             const auto& kind = m_kinds[plant.kind];
             // The levels change at distances of their own too, 15 % to either side.
             const float own = .85f + .3f * plant.lot;
@@ -246,6 +274,7 @@ void Stands::update(const View& view, const weather::Weather& weather, float dt)
                 show(plant, 2, 0, false, motion, view);
             }
         }
+    }
 }
 
 } // namespace demo::bay
