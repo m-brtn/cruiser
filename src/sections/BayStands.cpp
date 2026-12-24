@@ -106,7 +106,8 @@ void Stands::raise(int x, int z) {
         const auto plant = m_flora->plant(record);
         const auto& model = m_flora->models[plant.model];
         Near near;
-        near.middle = {plant.at.x, m_survey->ground(plant.at) - model.sunk(plant.size) + model.centre * plant.size, plant.at.y};
+        const auto [normal, deeper] = seat(*m_survey, plant.at, model.reach * plant.size, model.rock());
+        near.middle = {plant.at.x, m_survey->ground(plant.at) - model.sunk(plant.size) - deeper + model.centre * plant.size, plant.at.y};
         near.half = model.half * plant.size;
         near.height = model.height * plant.size;
         near.size = plant.size;
@@ -114,7 +115,6 @@ void Stands::raise(int x, int z) {
         near.shade = plant.shade;
         near.tint = crownTint(plant.shade) * brightness(record);
         near.kind = plant.model;
-        const glm::vec3 normal = lie(*m_survey, plant.at, model.reach * plant.size);
         near.slope = -model.skirt / std::max(.35f, normal.y) * glm::vec2(normal.x, normal.z);
         stand.plants.push_back(near);
     }

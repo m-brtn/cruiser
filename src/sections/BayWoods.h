@@ -61,6 +61,22 @@ inline glm::vec3 lie(const Survey& survey, glm::vec2 at, float reach) {
                                     survey.height(at - glm::vec2(0, e)) - survey.height(at + glm::vec2(0, e))));
 }
 
+// How something sits on the ground: the normal it leans with, and how much deeper it stands (m). A stone leans no
+// further than 29 degrees. On a steeper face it stands in the slope with its uphill side instead of being drawn out.
+struct Seat {
+    glm::vec3 normal;
+    float deeper = 0;
+};
+inline Seat seat(const Survey& survey, glm::vec2 at, float reach, bool stone) {
+    Seat s{lie(survey, at, reach)};
+    constexpr float most = .55f;
+    const float steep = glm::length(glm::vec2(s.normal.x, s.normal.z)) / std::max(.2f, s.normal.y);
+    if (!stone || steep <= most) return s;
+    s.deeper = .5f * reach * std::min(steep - most, 1.f);
+    s.normal = glm::normalize(glm::vec3(s.normal.x * most / steep, s.normal.y, s.normal.z * most / steep));
+    return s;
+}
+
 // Some crowns are darker than others (baywood.hlsl has the same numbers).
 inline float brightness(const Flora::Record& r) { return glm::mix(.80f, 1.17f, glm::fract(float(r.yaw) * .6180339f)); }
 // Cool to warm greens, and past .84 the bronze of a dry season (baywood.hlsl has the same numbers).

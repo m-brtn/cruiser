@@ -89,9 +89,10 @@ std::vector<MeshStream::Part> grow(const Survey& survey, const Flora& flora, int
                 const auto& model = flora.models[record.model];
                 if (flora.small(record) != shrubs) continue;
                 const auto plant = flora.plant(record);
-                const float ground = survey.ground(plant.at) - model.sunk(plant.size), half = model.half * plant.size, middle = model.centre * plant.size;
+                const auto [normal, deeper] = seat(survey, plant.at, model.reach * plant.size, model.rock());
+                const float ground = survey.ground(plant.at) - model.sunk(plant.size) - deeper;
+                const float half = model.half * plant.size, middle = model.centre * plant.size;
                 const float close = survey.plantsAt(plant.at).x;
-                const glm::vec3 normal = lie(survey, plant.at, model.reach * plant.size);
                 const glm::vec3 foot(plant.at.x - centre.x, ground, plant.at.y - centre.y);
                 Vertex v;
                 v.position = foot + glm::vec3(0, middle, 0);
