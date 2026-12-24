@@ -1,0 +1,61 @@
+# The great bay north of the archipelago: from the plane, the water, the beach and inside the wood.
+# Run with --isles. The camera moves freely: set drone x,y,z,heading,pitch,fov (metres, degrees).
+section isles
+windows off
+set helm_hud 0
+until assets_loading == 0 30
+set time_of_day 10
+set cruise cay172
+wait .5
+set plane_at -700,-600,330,350
+wait 1.5
+until bay_ready == 1 30
+wait 1.5
+expect plane_altitude > 50
+capture bay_plane.png
+set drone 3300,420,-2300,330,-10,55
+until bay_ready == 1 30
+wait 1.2
+expect bay_plants > 0
+expect bay_tiles > 0
+capture bay_air.png
+set drone 1060,40,-5250,10,-3,55
+until bay_ready == 1 30
+wait 1.2
+capture bay_valley.png
+set cruise jet
+wait .5
+set boat_x -1100
+set boat_z -1400
+set boat_yaw 30
+set drone -1086,4.4,-1386,318,-1,60
+until bay_ready == 1 30
+wait 1.2
+capture bay_light.png
+set drone 2366,2.6,-3002,292,-4,60
+until bay_ready == 1 30
+wait 1.2
+expect bay_models > 0
+expect bay_grass > 0
+capture bay_beach.png
+set drone 3043.8,5.0,-1499.9,178,-33.9,38
+until bay_ready == 1 30
+wait 1.2
+capture bay_boulders.png
+set drone 2751.6,249.7,-6511.7,258,-2.2,38
+until bay_ready == 1 30
+# The eye and the light of the rays take a moment under the crowns.
+wait 3
+capture bay_wood.png
+set time_of_day 16
+set drone -4116.5,39.3,-2715.1,0,2,55
+until bay_ready == 1 30
+wait 1.5
+capture bay_agave.png
+set time_of_day 17
+set drone -3400,260,-2300,40,-10,55
+until bay_ready == 1 30
+wait 1.5
+capture bay_evening.png
+set drone off
+quit

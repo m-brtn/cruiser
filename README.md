@@ -466,6 +466,35 @@ shadows, and cloud rendering. On hardware with ray queries the spit is lit by ra
 the screen out to 50 m (`set spit_gather off` switches back to the sky's light, `set spit_reach N`
 changes the distance in metres). `set spit_bounce 1` enables the screen-space pass in its place.
 
+### Great bay
+
+Free cruise in the archipelago (`build/release/cruiser --isles`) has a high island in the north, a horseshoe of 9 by
+7 km with its summit at 759 m. It holds a bay up to 5 km wide that opens towards the home waters through a mouth of
+3.3 km. The bed falls from the beaches to 30 m in the middle and 65 m at the mouth. The island is empty. A lighthouse
+stands on the western point of the mouth, and buoys mark the way in with green to port and red to starboard. Take the
+Cay 172 for the mountains and the Jet 190 for the beaches.
+
+Saltwind works out the relief as rivers do and decides where each of the 1.85 million plants stands, by height, slope,
+wind and moisture. The guide of its Highland pack (`Library/packs/highland/README.md`) names the species and their
+sources and says what is an estimate. In the game
+
+- `GreatBay` draws the ground from the survey in tiles as fine as the view needs,
+- `BayWoods` shows every plant as a picture of its model, `BayStands` puts the models in place of the pictures near
+  the eye, within 28 to 118 m by size,
+- `BayGrass` lays hill grass and the dune meadow around the eye.
+
+Trees do not stop a boat or a plane. The build for the browser leaves the island out. After a change in the catalog
+refresh the game's models, survey, list of plants and pictures:
+
+```sh
+python3 -B tools/assets/import_highland.py ../saltmarsh/Library
+```
+
+`scenarios/isles_bay.txt` captures nine views. In a scenario `set drone x,y,z,heading,pitch[,fov]` places the camera
+(metres, y over the water, heading 0 north and 90 east, `off` gives it back) and `set plane_at
+x,z,altitude,heading[,speed]` the plane. Wait with `until bay_ready == 1 30`. `set bay_models 0` leaves only the
+pictures, for a comparison.
+
 ### Controller
 
 Free cruise and Last Light use the first connected SDL gamepad. The prompts
