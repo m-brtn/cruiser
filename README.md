@@ -1401,8 +1401,8 @@ python3 <quench>/tools/package_web.py --build build/web --name cruiser --out dis
 ```
 
 `<quench>` is the Quench checkout or `build/web/_deps/quench-src`. `dist/web`
-holds the four files of the page. The two large ones are gzip data that the page
-unpacks itself. `web/shell.html` is the page with the loading screen. Quench
+holds the files of the page. The large ones are gzip data that the page
+unpacks itself, cut into parts of 80 MiB. `web/shell.html` is the page with the loading screen. Quench
 fills in the script that counts the download and the shaders.
 The frame rate stops at 60, clouds are a layer and a Retina window starts at a
 reduced scale. Players can change all of it under Graphics.
