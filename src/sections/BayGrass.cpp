@@ -13,7 +13,7 @@ using namespace quench;
 using namespace quench::render;
 
 namespace {
-constexpr int hills = 3;
+constexpr int hills = 3, floors = 3, dunesFrom = hills + floors;
 constexpr float kNever = 1e9f;
 
 // hash12 and valueNoise of quench/Common.hlsli: the tints of the patches follow the ground's.
@@ -94,17 +94,20 @@ void Sward::clear() {
 }
 
 Result<void> Sward::init(SurfaceId grass, const std::array<Levels, 2>& dunes) {
-    m_kinds.resize(hills + dunes.size());
+    m_kinds.resize(dunesFrom + dunes.size());
     auto file = fs::readAsset("vegetation/highland.qmodel");
     if (!file) return Error{"vegetation/highland.qmodel is missing"};
     auto model = assets::readModel(*file);
     if (!model) return Error{model.error()};
     const auto finish = m_scene.addMaterial({.surface = grass, .roughness = .82f, .doubleSided = true, .name = "hill grass"});
     for (const auto& mesh : model->meshes) {
-        const auto& name = model->materials[mesh.material].name; // hill-grass-1/lod0/crown
-        if (!name.starts_with("hill-grass-") || mesh.lods.empty()) continue;
-        const int kind = name[11] - '1', level = name[16] - '0';
-        if (kind < 0 || kind >= hills || level < 0 || level > 3) return Error{"Unexpected model " + name};
+        const auto& name = model->materials[mesh.material].name; // hill-grass-1/lod0/crown, wood-floor-1/lod0/crown
+        const bool shade = name.starts_with("wood-floor-");
+        if ((!shade && !name.starts_with("hill-grass-")) || mesh.lods.empty()) continue;
+        const int number = name[11] - '1', level = name[16] - '0';
+        if (number < 0 || number >= (shade ? floors : hills) || level < 0 || level > 3)
+            return Error{"Unexpected model " + name};
+        const int kind = shade ? hills + number : number;
         std::vector<Vertex> vertices;
         vertices.reserve(mesh.vertices.size());
         glm::vec3 sum(0);
@@ -121,17 +124,18 @@ Result<void> Sward::init(SurfaceId grass, const std::array<Levels, 2>& dunes) {
         if (!id) return Error{id.error()};
         auto& k = m_kinds[std::size_t(kind)];
         k.levels[std::size_t(level)] = {*id, finish};
-        k.limits = {4.6f, 13.f, 34.f, m_layers[0].reach};
+        k.limits = shade ? std::array{4.0f, 10.f, 22.f, 44.f} : std::array{4.6f, 13.f, 34.f, m_layers[0].reach};
+        k.shade = shade;
         if (level == 1) {
             k.mean = sum / std::max(weight, 1e-3f);
             k.height = top;
         }
     }
-    for (int k = 0; k < hills; ++k)
+    for (int k = 0; k < dunesFrom; ++k)
         for (const auto& level : m_kinds[std::size_t(k)].levels)
-            if (!level.mesh) return Error{"No hill grass in vegetation/highland.qmodel"};
+            if (!level.mesh) return Error{"No hill grass or no floor of the woods in vegetation/highland.qmodel"};
     for (std::size_t k = 0; k < dunes.size(); ++k) {
-        auto& kind = m_kinds[hills + k];
+        auto& kind = m_kinds[dunesFrom + k];
         kind.levels = dunes[k];
         kind.limits = k ? std::array{8.f, 16.f, 36.f, m_layers[1].reach} : std::array{5.f, 11.f, 27.f, .92f * m_layers[1].reach};
         kind.height = .32f;
@@ -141,7 +145,7 @@ Result<void> Sward::init(SurfaceId grass, const std::array<Levels, 2>& dunes) {
 }
 
 // What grows in a square, always the same. The rules are the ground's (bay.hlsl): grass leaves rock, sand and the
-// floor of the woods clear.
+// floor of the woods clear. Ferns and seedlings take the floor.
 void Sward::seed(Patch& patch, glm::ivec2 square, const Layer& layer, bool dune) const {
     if (patch.id) {
         m_scene.removeInstance(patch.id);
@@ -173,25 +177,45 @@ void Sward::seed(Patch& patch, glm::ivec2 square, const Layer& layer, bool dune)
         // Runners and seedlings hold on around the foot of a coconut palm.
         const float meadow = cover * (.35f + .65f * open), foot = atPalm(at);
         if (dice.next() > std::max(meadow, foot)) return;
-        patch.kind = hills + int(dice.next() < glm::smoothstep(.50f, .66f, noise(at / 17.f + 60.f)) * .8f);
+        patch.kind = dunesFrom + int(dice.next() < glm::smoothstep(.50f, .66f, noise(at / 17.f + 60.f)) * .8f);
         patch.size = dice.between(.78f, 1.28f) * (foot > meadow ? .74f : 1.f);
         patch.tint = glm::vec3(1);
     } else {
         const float stony = .92f * plant.z + 1.25f * std::max(steep - .30f, 0.f) + .34f * (small - .5f);
         const float sandy = plant.w + .34f * (small - .5f);
         if (sandy > .40f || h < 1.3f) return;
-        const float cover = open * (1.f - glm::smoothstep(.40f, .56f, stony)) * (1.f - .35f * plant.y);
-        if (dice.next() > cover) return;
-        const float lush = s.natureAt(at).x;
-        const float green = glm::smoothstep(.22f, .80f, glm::clamp(lush + .34f * (mid - .5f) + .22f * (small - .5f), 0.f, 1.f));
-        const float tone = glm::clamp(.5f + .55f * (wide - .5f) + .75f * (mid - .5f) + .3f * (small - .5f), 0.f, 1.f);
-        // Short mats on the crests, waist-high guinea grass in drifts down the slopes, green in the hollows.
-        const float tall = glm::smoothstep(.40f, .62f, noise(at / 29.f + 33.f) + .5f * (lush - .3f) + .2f * (small - .5f));
-        patch.kind = dice.next() < green ? 2 : dice.next() < .15f + .75f * tall ? 1 : 0;
-        patch.size = dice.between(.80f, 1.22f) * (patch.kind ? .74f + .30f * tall : 1.f);
-        const auto& kind = m_kinds[std::size_t(patch.kind)];
-        patch.tint = grassColour(green, tone) / glm::max(kind.mean, glm::vec3(.01f)) * dice.between(.90f, 1.10f);
-        patch.tint = glm::clamp(patch.tint, glm::vec3(.45f), glm::vec3(1.7f));
+        const float soil = 1.f - glm::smoothstep(.40f, .56f, stony);
+        const float cover = open * soil * (1.f - .35f * plant.y);
+        const glm::vec4 nature = s.natureAt(at);
+        const float luck = dice.next();
+        if (luck > cover) {
+            // The floor of the woods, in drifts with bare litter between them. Ferns where the wood is tall and moist,
+            // wild pineapple in the low dry one, bird's nests and young trees in both.
+            const float crowd = .62f * noise(at / 11.f + 71.f) + .38f * noise(at / 4.3f + 17.f);
+            const float under =
+                (1.f - open) * (.35f + .65f * soil) * glm::mix(.34f, .97f, glm::smoothstep(.32f, .56f, crowd));
+            if (luck > cover + (1.f - cover) * under) return;
+            const float damp = .62f * glm::smoothstep(8.f, 18.f, nature.y * Survey::tallest) +
+                               .42f * glm::smoothstep(90.f, 420.f, h) + .55f * (noise(at / 37.f + 11.f) - .5f) +
+                               .3f * (dice.next() - .5f);
+            patch.kind = hills + (damp > .62f ? 0 : damp > .22f ? 1 : 2);
+            patch.size = dice.between(.78f, 1.20f);
+            patch.tint = glm::vec3(.90f + .20f * wide, 1.f, .92f + .16f * mid) * dice.between(.84f, 1.10f);
+        } else {
+            const float lush = nature.x;
+            const float green =
+                glm::smoothstep(.22f, .80f, glm::clamp(lush + .34f * (mid - .5f) + .22f * (small - .5f), 0.f, 1.f));
+            const float tone =
+                glm::clamp(.5f + .55f * (wide - .5f) + .75f * (mid - .5f) + .3f * (small - .5f), 0.f, 1.f);
+            // Short mats on the crests, waist-high guinea grass in drifts down the slopes, green in the hollows.
+            const float tall =
+                glm::smoothstep(.40f, .62f, noise(at / 29.f + 33.f) + .5f * (lush - .3f) + .2f * (small - .5f));
+            patch.kind = dice.next() < green ? 2 : dice.next() < .15f + .75f * tall ? 1 : 0;
+            patch.size = dice.between(.80f, 1.22f) * (patch.kind ? .74f + .30f * tall : 1.f);
+            const auto& kind = m_kinds[std::size_t(patch.kind)];
+            patch.tint = grassColour(green, tone) / glm::max(kind.mean, glm::vec3(.01f)) * dice.between(.90f, 1.10f);
+            patch.tint = glm::clamp(patch.tint, glm::vec3(.45f), glm::vec3(1.7f));
+        }
     }
     patch.foot = {at.x, .2f * (s.ground(at) + mx + px + mz + pz) - (dune ? .03f : .02f), at.y};
     patch.slope = slope;
@@ -214,8 +238,11 @@ void Sward::show(Patch& patch, int level, const View& view) {
     lie[2][1] = patch.slope.y;
     const auto pose = glm::scale(glm::rotate(glm::translate(glm::mat4(1), patch.foot + glm::vec3(0, view.level, 0)) * lie,
                                              patch.yaw, glm::vec3(0, 1, 0)), glm::vec3(patch.size));
+    // A negative reach: in the shade of the crowns (baygrass.hlsl).
     const glm::vec4 custom = kind.dune ? glm::vec4(kind.height * patch.size, 1.65f, .009f * patch.size, 1)
-                                       : glm::vec4(kind.height * patch.size, 1.5f, .008f, kind.limits[3] * patch.jitter);
+                             : kind.shade
+                                 ? glm::vec4(kind.height * patch.size, 2.6f, .005f, -kind.limits[3] * patch.jitter)
+                                 : glm::vec4(kind.height * patch.size, 1.5f, .008f, kind.limits[3] * patch.jitter);
     patch.id = m_scene.addInstance({.mesh = part.mesh, .material = part.material, .transform = pose,
                                     .color = glm::vec4(patch.tint, 1), .custom = custom, .castsShadows = level < 2});
 }

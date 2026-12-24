@@ -57,7 +57,7 @@ Result<void> Stands::init(SurfaceId plants, const Texture& texture) {
         if (!model) return Error{model.error()};
         for (const auto& mesh : model->meshes) {
             const auto& mat = model->materials[mesh.material];
-            if (mat.name.starts_with("hill-grass")) continue; // BayGrass.h
+            if (mat.name.starts_with("hill-grass") || mat.name.starts_with("wood-floor")) continue; // BayGrass.h
             const auto split = mat.name.find("/lod");
             const auto found = split == mat.name.npos ? names.end() : names.find(mat.name.substr(0, split));
             const int level = split == mat.name.npos ? 0 : mat.name[split + 4] - '1';

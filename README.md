@@ -481,7 +481,9 @@ sources and says what is an estimate. In the game
 - `GreatBay` draws the ground from the survey in tiles as fine as the view needs,
 - `BayWoods` shows every plant as a picture of its model, `BayStands` puts the models in place of the pictures near
   the eye, within 28 to 118 m by size,
-- `BayGrass` lays hill grass and the dune meadow around the eye.
+- `BayGrass` lays hill grass and the dune meadow around the eye, ferns and seedlings under closed crowns.
+
+Under the crowns the exposure rises by day as an eye gets used to the shade (`set shade_exposure 1` turns that off).
 
 The ground stops a boat and a plane, trees do not. The build for the browser leaves the island out. After a change in the catalog
 refresh the game's models, survey, list of plants and pictures:

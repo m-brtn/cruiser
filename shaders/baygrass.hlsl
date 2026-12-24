@@ -1,7 +1,8 @@
-// Hill grass around the eye on the island of the great bay (sections/BayGrass.cpp): patches of the catalogue's blades,
-// each turning in the wind about the ground below it. They sink into the ground at the end of their reach, where its
-// pattern in the same colours takes over (bay.hlsl).
-// InstanceDesc::custom: x the height of the blades (m), y their stiffness, z their flutter (m), w the reach (m).
+// Hill grass and the floor of the woods around the eye on the island of the great bay (sections/BayGrass.cpp): patches
+// of the catalogue's blades and leaves, each turning in the wind about the ground below it. They sink into the ground
+// at the end of their reach, where its pattern in the same colours takes over (bay.hlsl).
+// InstanceDesc::custom: x the height of the blades (m), y their stiffness, z their flutter (m), w the reach (m),
+// negative in the shade of a closed wood.
 
 #define QUENCH_SURFACE_BACKLIGHT 0.42
 #if !QUENCH_SURFACE_HIT
@@ -14,7 +15,8 @@
 void bladeSway(inout QuenchVertexIn v, InstanceData instance) {
     const float3 root = float3(v.position.x, 0.0, v.position.z);
     const float away = length(mul(instance.model, float4(root, 1.0)).xyz - quenchFrame.cameraPos.xyz);
-    v.position.y *= 1.0 - smoothstep(0.66 * instance.custom.w, instance.custom.w, away);
+    const float reach = abs(instance.custom.w);
+    v.position.y *= 1.0 - smoothstep(0.66 * reach, reach, away);
     quenchWindSwayAbout(v.position, v.normal, instance, root, instance.custom.x, instance.custom.y, instance.custom.z);
 }
 #endif
@@ -24,6 +26,9 @@ void bladeSway(inout QuenchVertexIn v, InstanceData instance) {
 #include "BaySky.hlsli"
 #endif
 QuenchSurface blades(QuenchSurfaceInput i) {
+#if !QUENCH_SURFACE_HIT
+    if (i.custom.w < 0.0) bayShelter = 0.30;
+#endif
     // Both faces of a blade take the light of the sward they stand in.
     i.normal.y = abs(i.normal.y);
     QuenchSurface s = quenchStandardSurface(i);

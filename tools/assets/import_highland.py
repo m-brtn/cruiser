@@ -2,8 +2,8 @@
 
 Run with python3 -B tools/assets/import_highland.py [path/to/saltmarsh/Library] [--check].
 The list of plants is the one their distant pictures were taken from (Library/packs/highland/distant.txt). The game
-stands detail levels 1 to 3 near the eye and draws the pictures further away. The hill grass comes with it in all four
-levels. The game builds without the catalog checkout.
+stands detail levels 1 to 3 near the eye and draws the pictures further away. The hill grass and the floor of the woods
+come with them in all four levels. The game builds without the catalog checkout.
 """
 import argparse
 import json
@@ -12,8 +12,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 STEMS = ("Palm bark", "Furrowed bark", "Fissured bark", "Weathered rock")
-# Grass around the eye. It has no picture for the distance and uses all four levels.
-GROUND = ("hill-grass-1", "hill-grass-2", "hill-grass-3")
+# Low plants around the eye. They have no picture for the distance and use all four levels.
+GROUND = ("hill-grass-1", "hill-grass-2", "hill-grass-3", "wood-floor-1", "wood-floor-2", "wood-floor-3")
 # Library path: file of the game
 MAPS = {
     "packs/highland/great-bay.plants": "strand/great-bay.plants",

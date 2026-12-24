@@ -3759,6 +3759,15 @@ public:
             }
         return {};
     }
+    // How far the eye stands under closed crowns, for the exposure there (environment).
+    void openToShade(float share) {
+        const glm::vec2 at{camera.eye().x, camera.eye().z};
+        const float crowns = std::max(m_survey->natureAt(at).y * bay::Survey::tallest, 1.f);
+        const float up = (camera.eye().y - m_desc.level - m_survey->ground(at)) / crowns;
+        const float shade =
+            glm::smoothstep(.45f, .85f, m_survey->plantsAt(at).x) * (1.f - glm::smoothstep(.35f, .85f, up));
+        m_shade += share * (shade - m_shade);
+    }
     bay::View bayView() const {
         const float height = m_stats.renderHeight ? float(m_stats.renderHeight) : 1080.f;
         return {.eye = camera.eye(),
@@ -4505,6 +4514,7 @@ public:
         m_director.frame(*this, c.app.frame());
 #endif
         if (m_drone) camera = *m_drone;
+        if (m_survey) openToShade(m_freeze || cameraCut ? 1.f : 1.f - std::exp(-float(std::min(frameDt, .1)) / .7f));
         if (m_bay) m_bay->update(bayView());
         if (m_baySward) m_baySward->update(bayView());
         if (m_bayStands)
@@ -6016,6 +6026,10 @@ public:
         }
         if (name == "eye_adaptation" && number && *number >= 0.f && *number <= 1.f) {
             m_eyeAdaptation = *number;
+            return true;
+        }
+        if (name == "shade_exposure" && number && *number >= 1.f && *number <= 6.f) {
+            m_shadeExposure = *number;
             return true;
         }
         if (name == "sun_glare" && number && *number >= 0.f && *number <= 4.f) {
@@ -10364,6 +10378,8 @@ private:
                 e.exposure *= 1.f - flight * cover * (sky.temperature <= 0.f ? .34f : .14f);
             }
         }
+        // The renderer's adaptation stops well before a wood does: about a tenth of the daylight reaches its floor.
+        if (!night) e.exposure *= glm::mix(1.f, m_shadeExposure, m_shade);
         // Below the horizon lies the sea, not pale ground: hulls and glass that look down mirror a dark
         // green with a little of the sky on it.
         const glm::vec3 down = e.skyAmbient + day.sunColor * (std::max(towardSun.y, 0.f) / glm::pi<float>());
@@ -12410,6 +12426,8 @@ private:
     bool m_clouds = true;
     float m_sunGlare = 1.f; // RenderSettings::sunGlare, scenario setting sun_glare
     float m_eyeAdaptation = .5f; // RenderSettings::eyeAdaptation by day, scenario setting eye_adaptation
+    float m_shade = 0.f;         // the eye under closed crowns, 0 to 1 (openToShade)
+    float m_shadeExposure = 3.0f; // the exposure there by day, scenario setting shade_exposure
     bool m_hullRays = true;  // traced reflections on hulls and glass where the device can, scenario setting hull_rays
     bool m_night = false;
     bool m_lampsOn = false;
