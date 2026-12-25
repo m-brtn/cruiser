@@ -1,0 +1,65 @@
+# Trunks, mangrove roots and rocks of the great bay stop a boat. Crowns and rocks stop the floatplane, which then falls
+# to the ground or the water. Above them it flies on.
+section isles
+windows off
+set cruise jet
+until assets_loading == 0 60
+set time_of_day 12
+set boat_x 2116.7
+set boat_z -7586.0
+set boat_yaw 9.1
+until bay_ready == 1 60
+wait 1
+expect bay_bodies > 0
+down W
+wait 7
+up W
+capture isles_rock_boat.png
+wait .1
+expect boat_z > -7630.4
+expect boat_z < -7588.9
+expect boat_speed < 1.5
+set boat_x 317.8
+set boat_z -4446.7
+set boat_yaw 126.5
+until bay_ready == 1 60
+wait 1
+expect bay_bodies > 0
+down W
+wait 7
+up W
+capture isles_mangrove_boat.png
+wait .1
+expect boat_x > 293.7
+expect boat_x < 315.4
+expect boat_speed < 1.5
+set cruise cay172
+until assets_loading == 0 60
+wait 1
+set plane_at -1192.1,-7776.0,65.6,196.2,40
+until bay_ready == 1 60
+wait .3
+set plane_at -1192.1,-7776.0,65.6,196.2,40
+wait 2
+expect plane_grounded == 0
+set plane_at -1189.3,-7785.6,27.6,196.2,40
+wait 1
+until bay_ready == 1 60
+set plane_at -1189.3,-7785.6,27.6,196.2,40
+until plane_grounded == 1 5
+capture isles_tree_plane.png
+wait 2.5
+expect plane_altitude < 26.6
+expect plane_speed == 0
+set plane_at 2121.1,-7586.9,4.0,345.2,40
+wait 1
+until bay_ready == 1 60
+set plane_at 2121.1,-7586.9,4.0,345.2,40
+until plane_grounded == 1 5
+capture isles_rock_plane.png
+wait 2.5
+expect plane_altitude < 3
+set plane_at 2124.9,-7572.4,38.0,345.2,40
+wait 2.5
+expect plane_grounded == 0
+quit

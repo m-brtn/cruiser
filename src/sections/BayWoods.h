@@ -2,6 +2,8 @@
 
 #include "GreatBay.h"
 
+#include <glm/ext/matrix_transform.hpp>
+
 #include <span>
 #include <string>
 
@@ -19,6 +21,9 @@ struct Flora {
         float reach = 0, height = 0;
         float skirt = 0; // how far it leans with the slope under it: 1 a stone or a bush that lies on the ground
         bool rock() const { return name.starts_with("rock-"); }
+        // Sea stacks stand with their waterline on the sea and not with their foot on the bed. They have no picture:
+        // their models show at any distance.
+        bool landmark() const { return name.starts_with("rock-stack"); }
         // How deep its foot stands in the ground (m).
         float sunk(float size) const { return rock() ? (name.starts_with("rock-boulder") ? .24f : .14f) * height * size : .04f; }
     };
@@ -75,6 +80,25 @@ inline Seat seat(const Survey& survey, glm::vec2 at, float reach, bool stone) {
     s.deeper = .5f * reach * std::min(steep - most, 1.f);
     s.normal = glm::normalize(glm::vec3(s.normal.x * most / steep, s.normal.y, s.normal.z * most / steep));
     return s;
+}
+
+// Where a plant or a stone stands: its foot over the water at rest, and the slope that what lies on the ground shears
+// with. A stem stays upright.
+struct Stance {
+    glm::vec3 foot;
+    glm::vec2 slope{0};
+    glm::mat4 pose(const Flora::Plant& plant) const {
+        glm::mat4 lie(1);
+        lie[0][1] = slope.x;
+        lie[2][1] = slope.y;
+        return glm::scale(glm::rotate(glm::translate(glm::mat4(1), foot) * lie, plant.yaw, glm::vec3(0, 1, 0)), glm::vec3(plant.size));
+    }
+};
+inline Stance standing(const Survey& survey, const Flora::Model& model, const Flora::Plant& plant) {
+    if (model.landmark()) return {{plant.at.x, 0, plant.at.y}};
+    const auto [normal, deeper] = seat(survey, plant.at, model.reach * plant.size, model.rock());
+    return {{plant.at.x, survey.ground(plant.at) - model.sunk(plant.size) - deeper, plant.at.y},
+            -model.skirt / std::max(.35f, normal.y) * glm::vec2(normal.x, normal.z)};
 }
 
 // Some crowns are darker than others (baywood.hlsl has the same numbers).

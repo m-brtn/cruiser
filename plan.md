@@ -16,7 +16,7 @@ of new and updated models and how to check it in the game.
   Check that the engines clear the transom and each other on the way up and down.
   Once a propeller is fully out of the water, its thrust and the jet behind it should disappear.
 
-  [Boat and engine models](assets_src/vessels/CREDITS.md) · [Mounts and steering of the Angler's engines](src/sections/FleetBoat.h#L195-L212) · [Propeller check](scenarios/water_outboard.txt)
+  [Boat and engine models](assets_src/vessels/CREDITS.md) · [Mounts and steering of the Angler's engines](src/sections/FleetBoat.h#L161-L225) · [Propeller check](scenarios/water_outboard.txt)
 
 - [ ] **Finish the main menu.** Start, Settings and Quit are cards, and the way into the game works.
   - [ ] **Decide what other cards it needs.** The modes, the fleet or the last cruise.
@@ -32,25 +32,11 @@ of new and updated models and how to check it in the game.
 
   [What has been compared](devlog/2026-12-24.md) · [Rules per texture](src/sections/TextureSizes.h)
 
-- [ ] **Finish the great bay.** The high island north of the archipelago is the scene the game starts in since 0.33.0.
-  - [ ] **Choose a tree distance.** Compare the six steps of **Graphics → Tree distance** from the plane, by their look
-    and by the FPS in the menu, and decide on the default.
-  - [ ] **Look for the border between models and pictures.** Trees change one by one. If a border still shows in
-    flight, match the brightness of the pictures to the models, against the sun first.
-  - [ ] **Try it on an iPhone.** Nobody has. Until then the game starts in the home lagoon there.
-  - [ ] **Bring the whole fleet, Last Light and Strategy to the bay.** They are in the home lagoon, and the menu starts
-    the game again to get there.
-  - [ ] **Finish the plants in Saltwind.** Bay rum, fig and guava berry need sheets with simple leaves. The sea stack
-    waits for a place off the headlands.
-  - [ ] **Give trees a body.** A boat and a plane pass through them today.
+- [ ] **Bring the whole fleet, Last Light and Strategy to the great bay.** The high island north of the archipelago is
+  the scene the game starts in since 0.33.0. The rest is in the home lagoon, and the menu starts the game again to get
+  there.
 
-  [The great bay](README.md#great-bay) · [Nine views](scenarios/isles_bay.txt) · [What was measured and what is open](devlog/2026-12-24.md)
-
-- [ ] **Settle the haze in the flight scenario.** `water_aerial` expects the haze of 0.32.0 in two places, in rain and
-  over the channel, and today's is thinner (.00096 for .0015, .00012 for .00031). Look at both views, then change the haze or the expectation.
-  Until then package with `tools/package_macos.sh --no-flight`.
-
-  [The scenario](scenarios/water_aerial.txt) · [The numbers](devlog/2026-12-23.md#cruiser-saltbay)
+  [The great bay](README.md#great-bay) · [Nine views](scenarios/isles_bay.txt) · [What was measured and what is open](devlog/2026-12-26.md)
 
 ### Boat materials and bump mapping
 
@@ -70,7 +56,7 @@ Leave Thunder unchanged. It is a test boat.
 - [ ] **Mistral (Sloop 22)** — refine the hull, deck fittings, rigging and cockpit instruments.
   [Sailing controls](README.md#jet-propulsion-and-sailing) · [Rig checks](scenarios/water_rig.txt)
 - [ ] **Moana (Tiki 26)** — refine both hulls, the connecting deck, rigging and linked tillers.
-  [Twin tillers](README.md#L803-L804) · [Sailing rig](src/sections/SailRig.h)
+  [Twin tillers](README.md#jet-propulsion-and-sailing) · [Sailing rig](src/sections/SailRig.h)
 - [ ] **Pilot** — refine the red hull, wheelhouse and flybridge, including both helm stations.
   [Pilot checks](scenarios/water_pilot_rig.txt) · [Instruments](scenarios/water_instruments.txt)
 - [ ] **Bowrider** — refine the open bow, seating, helm and transom around the single Rivaro 200 outboard.
@@ -114,7 +100,7 @@ its own [matching tachometer and sound source](AGENTS.md#multi-engine-helms).
   - [ ] **Wipers.** Keep the movement of the blades in step with the clearing of the glass. From the wheelhouse
     the player should see the blades sweep the water away in an arc and drops gather there again between strokes.
 
-  [Rain and storm scenario](scenarios/water.txt#L75-L88) · [Glass and wipers of the Sport Cruiser](assets_src/vessels/CREDITS.md#L184-L192) · [Current state of the wipers](devlog/2026-12-22.md#the-sport-cruisers-glasshouse)
+  [Rain and storm scenario](scenarios/water.txt#L75-L88) · [Glass and wipers of the Sport Cruiser](assets_src/vessels/CREDITS.md#L212) · [Current state of the wipers](devlog/2026-12-22.md#the-sport-cruisers-glasshouse)
 
 - [ ] **Add flags to the boats.** The player can choose a boat, put a flag on it and take it down.
   Check that changing the flag on one boat leaves the others alone.

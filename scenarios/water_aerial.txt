@@ -16,12 +16,16 @@ expect fog_density > .003
 capture thunderheads.png
 set sky rain
 wait .35
-expect fog_density > .0015
-expect fog_density < .003
+# From above, the shallow fog hands over to a haze a kilometre deep.
+expect fog_density > .0008
+expect fog_density < .0012
+expect haze_density > .00012
+expect haze_density < .00015
 capture rain.png
 set sky clear
 wait .35
 expect fog_density < .0003
+expect haze_density < .00006
 capture clear.png
 set sky mist
 wait .35
@@ -52,8 +56,10 @@ camera -141 15 1370 0 0 -115
 wait .25
 expect focus_scale > 65
 expect plane_light_error < .001
-expect fog_density > .00031
-expect fog_density < .00033
+expect fog_density > .00011
+expect fog_density < .00013
+expect haze_density > .00005
+expect haze_density < .00006
 expect fog_falloff > .0054
 expect fog_falloff < .0056
 expect coastal_grade == .5

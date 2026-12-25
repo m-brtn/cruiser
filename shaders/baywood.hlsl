@@ -232,6 +232,10 @@ QuenchSurface baywood(QuenchSurfaceInput i) {
     // eye's side: a wood seen from the air is brightest around the plane's own shadow (fitted to the models).
     const float down = spray * lookedDown(toward);
     direct *= lerp(1.0, lerp(0.42, 1.12, smoothstep(0.25, 0.70, facing.w)) / (1.38 - 0.55 * dot(toward, quenchFrame.sunDir.xyz)), down);
+    // Against the sun its light comes through the upper leaves, and a low sun reaches under the boughs. Models take more
+    // of it then (fitted at 41 and 18 degrees above the horizon).
+    const float against = max(0.0, 0.35 - dot(toward, quenchFrame.sunDir.xyz));
+    direct *= lerp(1.0, (1.0 + 0.9 * against) * (1.0 + 0.25 * smoothstep(0.60, 0.30, quenchFrame.sunDir.y)), spray);
     n.xy += lean;
     s.backlightTint = float3(1.55, 1.70, 0.60) * leafy * lerp(1.7, 1.0, spray) * (1.0 + 1.2 * tuft);
     s.normal = normalize(right * n.x + up * n.y + toward * max(n.z, 0.05));
@@ -249,7 +253,7 @@ QuenchSurface baywood(QuenchSurfaceInput i) {
     direct *= lerp(1.0, smoothstep(0.35, 0.80, high), i.color.g * (1.0 - saturate(3.0 * leafy)));
     ownSun = direct;
     // The crowns around take a part of the sky, too.
-    s.occlusion = shelter * lerp(1.0, 0.84, saturate(3.0 * leafy));
+    s.occlusion = shelter * lerp(1.0, 0.90, saturate(3.0 * leafy));
     return s;
 #endif
 }

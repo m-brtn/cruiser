@@ -191,7 +191,7 @@ quench_add_game(cruiser
     COOKED_ASSETS cruiser_shared cruiser_finishes ${bay_pictures} cruiser_sounds cruiser_licences
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/Slices.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
-            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayGrass.cpp
+            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
             src/sections/WaterSection.cpp src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
             src/sections/LastLightChart.cpp
             src/sections/SpitChart.cpp

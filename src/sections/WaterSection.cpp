@@ -3721,10 +3721,11 @@ public:
                          m_scans->loadTexture("strand/great-bay-relief.ktx2")};
         m_bayStands.emplace(s, m_survey, flora);
         Slices::breathe();
-        if (auto r = m_bayStands->init(c.canopy, [&](const std::string& path) {
+        if (auto r = m_bayStands->init(c.canopy, m_bay->growth(), [&](const std::string& path) {
                 m_groveMaps.push_back(m_scans->loadTexture(path));
                 return m_groveMaps.back()->texture();
             }); !r) return r;
+        m_bayBodies.emplace(m_survey, flora, m_bayStands->takeSolids());
         m_bayWoods.emplace(s, c.app.jobs(), m_survey, flora);
         Slices::breathe();
         if (auto r = m_bayWoods->init(c.woods, c.woodShade,
@@ -5545,6 +5546,7 @@ public:
             return m_bay && m_bay->settled() && (!m_bayWoods || m_bayWoods->settled()) && (!m_baySward || m_baySward->settled());
         if (name == "bay_grass") return m_baySward ? m_baySward->standing() : 0;
         if (name == "bay_plants") return m_bayWoods ? m_bayWoods->drawn() : 0;
+        if (name == "bay_bodies") return m_bayBodies ? m_bayBodies->count() : 0;
         if (name == "bay_models") return m_bayStands ? m_bayStands->standing() : 0;
         if (name == "bay_tiles") return m_bay ? m_bay->tiles() : 0;
         if (name == "strand_flotsam") return double(m_flotsam.size());
@@ -5609,6 +5611,7 @@ public:
         if (name == "rain_shafts") return m_stats.rainShafts;
         if (name == "cloud_base") return m_weather.settings().cloudBase;
         if (name == "fog_density") return m_scene->environment().fogDensity;
+        if (name == "haze_density") return m_scene->environment().hazeDensity;
         if (name == "fog_falloff") return m_scene->environment().fogFalloff;
         if (name == "sky_blue") return m_scene->environment().skyZenith.b;
         if (name == "wind_error") {
@@ -5876,6 +5879,7 @@ public:
         if (name == "plant_maps")
             return double(std::count_if(m_maps.begin(), m_maps.end(), [](const auto& map) { return map.ready(); }));
         if (name == "fan_palms") return double(m_fanPalms);
+        if (name == "date_palms") return double(m_datePalms);
         if (name == "turnarounds") return double(m_turnarounds);
         if (name == "street_run") return m_streetRun;
         if (name == "reef_patches")
@@ -6753,6 +6757,8 @@ public:
         leaveDrive();
         m_road = {};
         m_world.reset();
+        m_bayBodies.reset();
+        m_planeStruck = false;
         m_palmWind.clear();
         m_canopyMotion = {};
         m_groves.clear();
@@ -8362,7 +8368,7 @@ private:
             }
             return true;
         };
-        m_fanPalms = m_specimens = 0;
+        m_fanPalms = m_datePalms = m_specimens = 0;
         // Keep the random stream and the final draw order serial. Each crown
         // tests its candidate bearings only against the fixed town geometry.
         struct Planting {
@@ -8431,6 +8437,7 @@ private:
             if (!tree) continue;
             if (specimen) ++m_specimens;
             if (fan) ++m_fanPalms;
+            if (tree->name.starts_with("date-palm-")) ++m_datePalms;
             const vec3 crown = vec3(model[3]) + vec3(0, sway.x, 0);
             const float scale =
                 std::max(0.25f, glm::length(vec3(model[1]))) * (0.91f + 0.18f * growth) * (palm && !fan ? 0.40f : 1.f);
@@ -9194,6 +9201,20 @@ private:
         return level;
     }
 
+    // rest: the height at which the ground or the water carries it.
+    void strikeBay(CayFlight& f, const CayFlight& before, float rest, float dt) {
+        if (!f.grounded) {
+            m_planeStruck = m_bayBodies && m_bayBodies->strikes(f.pose(0));
+            if (!m_planeStruck) return;
+            f.pos = before.pos;
+            f.stop(before.altitude);
+            m_planeFall = 0;
+        }
+        if (!m_planeStruck || f.altitude <= rest) return;
+        m_planeFall += 9.81f * dt;
+        f.altitude = std::max(rest, f.altitude - m_planeFall * dt);
+    }
+
     void updateFlight(float dt) {
         auto& f = m_plane;
 #ifdef CRUISER_STUDIO
@@ -9230,6 +9251,7 @@ private:
         }
         if (m_planeReady && dt > 0) {
             hits = {};
+            const CayFlight before = f;
             const int steps = std::max(1, int(std::ceil(dt * 120.f)));
             const float slope = std::atan((bow - stern) / 2.7f), crossSlope = std::atan((left - right) / 2.16f);
             for (int i = 0; i < steps; ++i) {
@@ -9241,6 +9263,7 @@ private:
             }
             const float floor = bottomAt(f.pos) - m_desc.level;
             if (floor > -.03f && f.altitude < floor + .24f) f.stop(floor + .24f);
+            strikeBay(f, before, std::max(floor + .24f, surface), dt);
         }
         m_soundContacts = hits;
         const glm::mat4 pose = f.pose(m_desc.level);
@@ -11678,6 +11701,7 @@ private:
         m_owed += frame;
         const bool moving = frame > 0.0 && !m_lastSurface.empty();
         eachVessel([&] { prepareWater(); });
+        if (m_bayBodies) m_bayBodies->follow(*m_world, m_boat.position, m_desc.level);
         while (m_owed >= double(kTick)) {
             m_owed -= double(kTick);
             m_tick = moving ? Tick{std::clamp(1.f - float(m_owed / frame), 0.f, 1.f), float(1.0 / passed)} : Tick{};
@@ -12042,6 +12066,10 @@ private:
     std::array<assets::AssetRef<TextureAsset>, 2> m_bayPictures;
     std::optional<bay::Woods> m_bayWoods;
     std::optional<bay::Stands> m_bayStands;
+    std::optional<bay::Bodies> m_bayBodies;
+    // An aircraft that has struck a tree or a stone comes down where it was last clear of it.
+    bool m_planeStruck = false;
+    float m_planeFall = 0; // m/s
     std::optional<bay::Sward> m_baySward;
     std::optional<OrbitCamera> m_drone; // a scripted eye over the whole map
     float m_bayModels = 1;
@@ -12560,7 +12588,7 @@ private:
     std::size_t m_jettyLights = 0;
     int m_mangroves = 0;
     int m_bankRocks = 0, m_specimens = 0;
-    int m_blocks = 0, m_fanPalms = 0, m_turnarounds = 0;
+    int m_blocks = 0, m_fanPalms = 0, m_datePalms = 0, m_turnarounds = 0;
     float m_streetRun = 0;
     int m_palms = 0, m_thickets = 0, m_homes = 0;
     View m_view = View::Lagoon;

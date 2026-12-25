@@ -3,6 +3,8 @@
 // the same trunk and crown motion for lighting and shadow maps.
 #define QUENCH_SURFACE_BACKLIGHT quenchMaterial.params[0].x
 #if !QUENCH_SURFACE_HIT
+#define QUENCH_SURFACE_SUN_FILTER canopySun
+#define QUENCH_SURFACE_TRACED_SUN canopyRays
 #define QUENCH_SURFACE_ENVIRONMENT canopyEnvironment
 #endif
 #include "quench/Surface.hlsli"
@@ -31,6 +33,16 @@ void canopyWind(inout QuenchVertexIn v, InstanceData instance) {
 #include "IslandShade.hlsli"
 #if !QUENCH_SURFACE_HIT
 #include "BaySky.hlsli"
+// The shadow maps end a few hundred metres away and rays toward the sun after a kilometre. The mountains of the great
+// bay go on shading their valleys (params[1]: the survey's west, north and 1 / side, texture 3: BayGround.hlsli).
+float canopySun(QuenchSurfaceInput i, float visibility) {
+    [branch] if (quenchMaterial.params[1].z > 0.0)
+        visibility *= quenchTexture3.SampleLevel(
+            quenchSampler3, (i.world.xz - quenchMaterial.params[1].xy) * quenchMaterial.params[1].z, 0.0).w;
+    return visibility;
+}
+float3 canopyRays(QuenchSurfaceInput i, float3 visibility) { return visibility * canopySun(i, 1.0); }
+
 // The woods of the great bay stand on slopes that are seen whole from afar (params[2].w, sections/BayStands.cpp).
 float4 canopyEnvironment(QuenchSurfaceInput i, QuenchSurface s, float3 R, float roughness, float3 sunlight,
                          inout float3 ambient) {

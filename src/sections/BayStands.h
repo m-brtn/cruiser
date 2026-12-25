@@ -1,6 +1,6 @@
 #pragma once
 
-#include "BayWoods.h"
+#include "BayBodies.h"
 
 #include <quench/weather/TreeWind.h>
 #include <quench/weather/Weather.h>
@@ -20,10 +20,13 @@ public:
     Stands(const Stands&) = delete;
     Stands& operator=(const Stands&) = delete;
 
-    // Reads "vegetation/highland*.qmodel". Leaves and bark share one surface (canopy.hlsl).
-    quench::Result<void> init(quench::render::SurfaceId plants, const Texture& texture);
+    // Reads "vegetation/highland*.qmodel". Leaves and bark share one surface (canopy.hlsl). growth: the survey's map
+    // with the sun past the mountains.
+    quench::Result<void> init(quench::render::SurfaceId plants, TextureId growth, const Texture& texture);
     void update(const View& view, const quench::weather::Weather& weather, float dt);
     int standing() const { return m_standing; }
+    // Once, after init().
+    std::vector<Solid> takeSolids() { return std::move(m_solids); }
 
 private:
     using InstanceId = quench::render::InstanceId;
@@ -59,6 +62,7 @@ private:
         bool shows = false; // any model
     };
     void raise(int x, int z);
+    void setLandmarks();
     void clear(Stand& stand);
     void clear(Near& plant);
     void show(Near& plant, int level, float cover, bool finer, glm::vec4 motion, const View& view);
@@ -67,7 +71,9 @@ private:
     std::shared_ptr<const Survey> m_survey;
     std::shared_ptr<const Flora> m_flora;
     std::vector<Kind> m_kinds; // as Flora::models
+    std::vector<Solid> m_solids;
     std::vector<Stand> m_stands;
+    std::vector<Near> m_landmarks; // at any distance
     std::vector<bool> m_raised; // by square of the list
     float m_reach = 0; // modelRange() of the largest plant
     int m_standing = 0;

@@ -134,6 +134,18 @@ for new additions to existing materials as well.
 - Inspect the planting at flower height, from the water and from the air.
   Check ground contact, transitions in motion and frame time near dense cover.
 
+## Rocks
+
+These rules come from the maintainer's reviews. The approved examples are the sea stacks and crags of the great bay
+(Saltwind's `Library/searock.py`).
+
+- Look at photographs of the real coast first. A rock is one solid mass that weather and waves have broken. Never
+  assemble it from blocks, slabs or lobes: it then looks like bricks or a toy.
+- A rock off a shore is the rock of that shore. Match its colour, grain and structure to the cliffs behind it.
+- Take the relief from a scan that the library already has. Ask before downloading another.
+- Check it from a boat, from the air and from a few metres, next to its shore, in low and in high sun.
+- A new rock or tree needs a body in `BayBodies`. Run `isles_bodies`.
+
 ## Trees and palms
 
 These rules come from the maintainer's reviews. The approved examples are the

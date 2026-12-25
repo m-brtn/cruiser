@@ -87,7 +87,7 @@ std::vector<MeshStream::Part> grow(const Survey& survey, const Flora& flora, int
         for (int x = cx * cellSquares; x < (cx + 1) * cellSquares; ++x)
             for (const auto& record : flora.square(x, z)) {
                 const auto& model = flora.models[record.model];
-                if (flora.small(record) != shrubs) continue;
+                if (model.landmark() || flora.small(record) != shrubs) continue;
                 const auto plant = flora.plant(record);
                 const auto [normal, deeper] = seat(survey, plant.at, model.reach * plant.size, model.rock());
                 const float ground = survey.ground(plant.at) - model.sunk(plant.size) - deeper;
@@ -162,6 +162,7 @@ Result<void> Woods::init(SurfaceId pictures, SurfaceId shade, const Maps& maps) 
     for (int z = 0; z < f.squares; ++z)
         for (int x = 0; x < f.squares; ++x)
             for (const auto& record : f.square(x, z)) {
+                if (f.models[record.model].landmark()) continue;
                 auto& cell = m_cells[f.small(record)][std::size_t(z / cellSquares) * cells + std::size_t(x / cellSquares)];
                 const float y = s.height(f.plant(record).at);
                 if (!cell.plants++) cell.low = cell.high = y;

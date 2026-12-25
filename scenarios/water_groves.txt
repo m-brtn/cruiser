@@ -8,8 +8,11 @@ until saltbay == 1 30
 until grove_ready == 1 15
 camera 20 24 65 283 5 -388
 wait .6
+# The outer keys carry a wood of the Florida Keys. Date palms stand in the courtyards of the town.
 expect grove_fans > 0
-expect grove_dates > 0
+expect grove_coconuts > 0
+expect grove_dates == 0
+expect date_palms > 10
 expect grove_trees > 0
 expect grove_mangroves >= 20
 expect grove_wind > 0

@@ -534,7 +534,11 @@ row is only there where the island is. Scenarios use `set helm_trees 1` to `6`.
 
 Under the crowns the exposure rises by day as an eye gets used to the shade (`set shade_exposure 1` turns that off).
 
-The ground stops a boat and a plane, trees do not. After a change in the catalog refresh the game's models, survey, list of plants and pictures:
+The ground stops a boat and a plane. So do trees and rocks (`BayBodies`): trunks, the roots of mangroves and stones stop
+a hull, crowns, trunks and stones an aircraft, which then falls to the ground or the water until **R** resets it. Shrubs, grass and the outermost twigs give
+way. `scenarios/isles_bodies.txt` checks both. Ten sea stacks stand off the rocky capes. They are models at any distance.
+
+After a change in the catalog refresh the game's models, survey, list of plants and pictures:
 
 ```sh
 python3 -B tools/assets/import_highland.py ../saltmarsh/Library
