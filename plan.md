@@ -24,12 +24,11 @@ of new and updated models and how to check it in the game.
 
   [How it works](README.md#main-menu) · [What was checked](devlog/2026-12-25.md)
 
-- [ ] **Run the large test of Quench 0.36.0 and of textures by distance.** The release went out without it.
-  In Quench run `tools/check.sh full`, which includes the sanitizers, and `tools/check.sh step web`.
-  In the game compare whole and fitted maps (`set texture_fit off|on`) at the helm of every boat and aircraft that has
-  not been compared yet, in Drive, in Strategy and in the town. Start with the planks of the Pilot's cockpit, which are
-  slightly softer. Measure memory and time while the game loads, and run `water_textures`, `water_instruments`,
-  `water_dials` and `water_jet_helm`.
+- [ ] **Finish the comparison of textures by distance.** The large test on Quench's side is done.
+  - [ ] **Compare whole and fitted maps** (`set texture_fit off|on`) at the helm of every boat and aircraft that has
+    not been compared yet, in Drive, in Strategy and in the town. Start with the planks of the Pilot's cockpit, which
+    are slightly softer.
+  - [ ] **Measure memory and time while the game loads.**
 
   [What has been compared](devlog/2026-12-24.md) · [Rules per texture](src/sections/TextureSizes.h)
 
@@ -44,8 +43,6 @@ of new and updated models and how to check it in the game.
   - [ ] **Finish the plants in Saltwind.** Bay rum, fig and guava berry need sheets with simple leaves. The sea stack
     waits for a place off the headlands.
   - [ ] **Give trees a body.** A boat and a plane pass through them today.
-  - [ ] **Free memory of ray tracing.** The pictures of distant trees fill its structures although no ray meets them.
-    This needs a flag in Quench.
 
   [The great bay](README.md#great-bay) · [Nine views](scenarios/isles_bay.txt) · [What was measured and what is open](devlog/2026-12-24.md)
 

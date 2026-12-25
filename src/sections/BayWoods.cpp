@@ -200,8 +200,9 @@ void Woods::update(const View& view, bool tracedShadows, float shadowRange) {
                 const auto pose = glm::translate(glm::mat4(1), {low.x + .5f * cellSide, view.level, low.z + .5f * cellSide});
                 const auto keep = [&](InstanceId& id, bool on, std::size_t part, MaterialId material, bool casts) {
                     on = on && meshes.size() > part && meshes[part];
+                    // The quads grow out of points in the vertex shader, so rays never meet them: no memory for that.
                     if (on && !id)
-                        id = m_scene.addInstance({.mesh = meshes[part], .material = material, .transform = pose, .custom = reach, .castsShadows = casts});
+                        id = m_scene.addInstance({.mesh = meshes[part], .material = material, .transform = pose, .custom = reach, .castsShadows = casts, .rayTraced = false});
                     else if (!on && id) {
                         m_scene.removeInstance(id);
                         id = {};
