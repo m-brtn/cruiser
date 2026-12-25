@@ -142,6 +142,7 @@ struct FleetBoat {
     }
     float boost = 0.f;
     bool boostHeld = false;
+    float bank = 0.f; // Angler: how far a turn moves the support to the outer side, metres
 
     static M nozzlePose(V pivot, float angle) {
         return glm::translate(glm::rotate(glm::translate(M(1), pivot), angle, V(0, 1, 0)), -pivot);
@@ -389,7 +390,8 @@ struct FleetBoat {
         return planing > 0.f ? glm::smoothstep(.35f, 1.f, speed / planing) : 0.f;
     }
 
-    void setControls(float dt, float throttle, float rudder, float speed, float yawRate) {
+    // heel: radians, starboard side down.
+    void setControls(float dt, float throttle, float rudder, float speed, float yawRate, float heel = 0.f) {
         control.helm = rudder;
         // One in/out control pays out each sheet in proportion to its
         // usable travel. The aerodynamic solver sees the same stop as the rig.
@@ -442,8 +444,14 @@ struct FleetBoat {
                 dynamics.drives[i].outlet = V(swivel * glm::vec4(anglerOutlet(outboards[i]), 1));
                 dynamics.foils[1 + i].centre = V(swivel * glm::vec4(anglerFoil(outboards[i]), 1));
             }
-            // The outside chine carries more load in a powered turn.
-            control.balance = .20f * turn * glm::smoothstep(2.f, 11.f, speed);
+            // In a turn the hull slides outwards, and the outer half of its vee bottom takes more of the load. That
+            // follows the turn, not the wheel, and builds up with it: about 34 degrees of heel per g, as in Sadati et
+            // al., "Simulation of turning manoeuvre of planing craft" (2022). Heeled to the angle of the vee (taken
+            // as 23 degrees), the outer half lies flat and pushes no further, so a wave cannot roll the boat over.
+            const float lateralG = -speed * yawRate / 9.81f;
+            const float load = glm::smoothstep(1.5f, 7.f, speed) * std::clamp(1.05f * lateralG, -.46f, .46f);
+            bank += (load - bank) * (1.f - std::exp(-3.f * dt));
+            control.balance = bank * (1.f - glm::smoothstep(.26f, .40f, bank < 0.f ? -heel : heel));
         }
         if (type == Spark) {
             // Ease the pump onto plane. Keep full bucket braking available.
