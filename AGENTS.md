@@ -19,6 +19,12 @@ approach against related tasks, their dependencies and planned order.
 If you find a conflict, flag it before making the affected changes and
 explain how you propose to resolve it. Follow the user's latest instructions.
 
+## Plans and devlogs
+
+Do not write in the plan or the devlog whether work is committed or pushed.
+We commit all the time, so such notes are out of date at once. Git has the
+answer.
+
 ## Language
 
 Write all new project materials in English from the first draft onward.
