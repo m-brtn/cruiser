@@ -49,7 +49,7 @@ set(finish_colors
              materials/marine/marine_outboard.png materials/marine/marine_rivaro.png materials/marine/marine_rivaro_sail.png
              materials/marine/marine_wheelhouse.png
              materials/marine/marine_locker_a.png materials/marine/marine_joinery_a.png
-             materials/marine/marine_bluefin_a.png
+             materials/marine/marine_bluefin_a.png materials/marine/marine_canvas_a.png
              materials/marine/marine_step_a.png materials/marine/marine_angler.png
              materials/marine/marine_saddle.png
              materials/marine/marine_timber_a.png materials/marine/marine_vinyl_a.png materials/marine/marine_scales.png
@@ -59,7 +59,8 @@ set(finish_colors
 set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm_yacht_transfer.png
                   materials/cruiser_stainless_mr.png materials/cruiser_vinyl_mr.png
                   materials/marine/marine_locker_n.png materials/marine/marine_joinery_n.png
-                  materials/marine/marine_bluefin_n.png materials/marine/marine_bridge_n.png
+                  materials/marine/marine_bluefin_n.png materials/marine/marine_canvas_n.png
+                  materials/marine/marine_bridge_n.png
                   materials/marine/marine_deck_n.png materials/marine/marine_vinyl_n.png
                   materials/marine/marine_timber_n.png materials/marine/marine_step_n.png
                   materials/marine/marine_grip_n.png
@@ -74,7 +75,8 @@ set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm
 set(finish_files vessels/CREDITS.md strand/placement.txt strand/tern-spit.txt strand/CREDITS.md
           strand/lagoon-garden.txt strand/tern-garden.txt strand/trial-ledge.txt strand/great-bay.survey
           strand/great-bay.plants
-          aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md vegetation/CREDITS.md)
+          aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md vegetation/CREDITS.md
+          sounds/CREDITS.md)
 set(profile "${CMAKE_CURRENT_SOURCE_DIR}/assets_src/materials/marine/bindings.txt")
 set(cook_options)
 if(CRUISER_ISLES)
@@ -158,6 +160,10 @@ add_custom_command(OUTPUT "${bundle_dir}.stamp"
     VERBATIM)
 add_custom_target(cruiser_shared DEPENDS "${bundle_dir}.stamp")
 set_target_properties(cruiser_shared PROPERTIES QUENCH_COOK_OUTPUT_DIR "${bundle_dir}")
+# Recordings from Saltwind's Library/sounds, by collection.
+file(GLOB cruiser_recordings CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/assets_src"
+    "${CMAKE_CURRENT_SOURCE_DIR}/assets_src/sounds/*/*.wav")
+quench_cook_assets(cruiser_sounds SOURCE_DIR assets_src SOUNDS ${cruiser_recordings})
 # The licences the About panel shows, copied into the demo's assets.
 quench_cook_assets(cruiser_licences SOURCE_DIR ${quench_SOURCE_DIR} FILES LICENSE THIRD_PARTY_LICENSES)
 
@@ -182,7 +188,7 @@ quench_add_game(cruiser
     ICON icon/icon.png
     ASSETS assets
     ORIENTATIONS all
-    COOKED_ASSETS cruiser_shared cruiser_finishes ${bay_pictures} cruiser_licences
+    COOKED_ASSETS cruiser_shared cruiser_finishes ${bay_pictures} cruiser_sounds cruiser_licences
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/Slices.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
             src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayGrass.cpp
@@ -406,6 +412,10 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(roof_panel_tests PRIVATE src/sections)
     target_link_libraries(roof_panel_tests PRIVATE quench_audio quench_glm)
     add_test(NAME roof_panel COMMAND roof_panel_tests)
+    add_executable(bimini_top_tests tests/BiminiTopTests.cpp)
+    target_include_directories(bimini_top_tests PRIVATE src/sections)
+    target_link_libraries(bimini_top_tests PRIVATE quench_audio quench_glm)
+    add_test(NAME bimini_top COMMAND bimini_top_tests "${CMAKE_CURRENT_SOURCE_DIR}/assets_src")
     add_executable(last_light_tests tests/LastLightTests.cpp)
     target_include_directories(last_light_tests PRIVATE src/sections)
     target_link_libraries(last_light_tests PRIVATE quench_glm)
@@ -446,7 +456,8 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_fly_touch.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_fly_touch)
     set_tests_properties(strategy_fly_touch PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
-    foreach(touch last_light_chart_touch last_light_touch last_light_survey_touch water_helm_touch water_roof_touch)
+    foreach(touch last_light_chart_touch last_light_touch last_light_survey_touch water_helm_touch water_roof_touch
+            water_bimini_touch)
         add_test(NAME ${touch} COMMAND cruiser --mobile --window 844x390 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${touch}.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${touch})
@@ -620,8 +631,9 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     set_tests_properties(tern_spit PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     foreach(view water water_fleet water_outboard water_drives water_triple water_planing water_capsize water_craft water_materials
             water_hud water_controls water_pilot_rig water_transom water_shaftlines water_express
-            water_instruments water_dials water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
+            water_instruments water_dials water_seats water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
             water_rig water_eelgrass water_turbo water_deflector water_slow_turn water_dry_prop water_astern water_roof
+            water_bimini water_bimini_fleet
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
             water_gamepad water_trees water_groves water_distance water_coral_garden
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle

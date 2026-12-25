@@ -46,6 +46,17 @@ vessels/bowrider-prop-lod0.qmodel "Rivaro / Enamel" materials/marine/marine_riva
 vessels/bowrider-prop-lod1.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
 vessels/bowrider-prop-lod2.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
 vessels/bowrider-prop-lod3.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/jet-190-bimini-front-lod0.qmodel "Cruiser / Jet canvas" materials/marine/marine_canvas_a.ktx2 materials/marine/marine_canvas_n.ktx2
+vessels/jet-190-bimini-front-lod1.qmodel "Cruiser / Jet canvas" materials/marine/marine_canvas_a.ktx2 materials/marine/marine_canvas_n.ktx2
+vessels/jet-190-bimini-front-lod2.qmodel "Cruiser / Jet canvas" materials/marine/marine_canvas_a.ktx2 materials/marine/marine_canvas_n.ktx2
+vessels/jet-190-bimini-front-lod3.qmodel "Cruiser / Jet canvas" materials/marine/marine_canvas_a.ktx2 materials/marine/marine_canvas_n.ktx2
+vessels/jet-190-bimini-top-lod0.qmodel "Cruiser / Jet canvas" materials/marine/marine_canvas_a.ktx2 materials/marine/marine_canvas_n.ktx2
+vessels/jet-190-bimini-top-lod0.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/jet-190-bimini-top-lod1.qmodel "Cruiser / Jet canvas" materials/marine/marine_canvas_a.ktx2 materials/marine/marine_canvas_n.ktx2
+vessels/jet-190-bimini-top-lod1.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/jet-190-bimini-top-lod2.qmodel "Cruiser / Jet canvas" materials/marine/marine_canvas_a.ktx2 materials/marine/marine_canvas_n.ktx2
+vessels/jet-190-bimini-top-lod2.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/jet-190-bimini-top-lod3.qmodel "Cruiser / Jet canvas" materials/marine/marine_canvas_a.ktx2 materials/marine/marine_canvas_n.ktx2
 vessels/jet-190-hull-lod0.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
 vessels/jet-190-hull-lod0.qmodel "Cruiser / Jet instruments" materials/marine/marine_console.ktx2 -
 vessels/jet-190-hull-lod0.qmodel "Cruiser / Jet legends" materials/marine/marine_scales.ktx2 -

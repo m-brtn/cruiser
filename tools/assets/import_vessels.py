@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 from copy import deepcopy
 
-from rig_vessels import LUFFS, bind_harness, bind_helm, bind_lashings, bind_sail
+from rig_vessels import LUFFS, bind_bimini, bind_harness, bind_helm, bind_lashings, bind_sail
 
 ROOT = Path(__file__).resolve().parents[2]
 DEST = ROOT / "assets_src/vessels"
@@ -59,6 +59,15 @@ def shared_graphics(key, folder, archive):
     return folder, index
 
 
+def without_preview(folder, archive, label):
+    """Leave the portable maps of one finish out of every member. bindings.txt puts the full sheet in their place."""
+    index = deepcopy(archive)
+    slot, = (m for m in index["materials"] if m.get("name") == label)
+    slot.pop("normalTexture")
+    slot["pbrMetallicRoughness"].pop("baseColorTexture")
+    return folder, index
+
+
 DEST.mkdir(exist_ok=True)
 outputs = []
 drives = {"sloop-22": "sloop-22-drive", "tiki-26": "tiki-drive", "bowrider": "bowrider-drive"}
@@ -72,6 +81,8 @@ for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "s
     try:
         if key in drives.values() or key in ("sport-cruiser", "motor-yacht", "angler", "angler-drive", "pilot-boat"):
             serve.archives[key] = shared_graphics(key, *base)
+        if key == "jet-190":
+            serve.archives[key] = without_preview(*base, "Cruiser / Jet canvas")
         for member in members:
             # Use each Rivaro's own pack origin for the mount, motor and propeller.
             if key in drives and member in serve.items[drives[key]]["members"]:
@@ -93,6 +104,8 @@ for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "s
                     blob = bind_lashings(blob, member, base, lod)
                 elif member in ("angler-harness", "bowrider-harness"):
                     blob = bind_harness(blob, member)
+                elif member == "jet-190-bimini-top":
+                    blob = bind_bimini(blob, member, serve.archives[key][1], lod)
                 elif member == "jet-190-hull":
                     blob = bind_helm(blob, member, serve.archives[key][1], lod, record["origin"])
                 if not path.exists() or path.read_bytes() != blob:

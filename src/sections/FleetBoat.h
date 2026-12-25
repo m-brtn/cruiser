@@ -1,5 +1,6 @@
 #pragma once
 
+#include "BiminiTop.h"
 #include "CockpitWater.h"
 #include "SailPrint.h"
 #include "SailRig.h"
@@ -54,6 +55,12 @@ struct FleetBoat {
         StarboardPiston,
         ReverseCylinder,
         ReversePiston,
+        MainBow,
+        MiddleBow,
+        FrontBow,
+        PropTube,
+        PropRod,
+        TopCanvas,
         Count
     };
 
@@ -91,6 +98,8 @@ struct FleetBoat {
     float windFrom = 0.f, windKnots = 0.f, compass = 0.f;
     bool bulkheadLive = false;
     V jetPanel{}; // Lever, speed hand and drive hand angles from the authored rest pose.
+    BiminiTop bimini; // The Jet 190's folding top, furled when she is launched.
+    float airTime = 0.f;
 
     // Saltwind nozzle pivots relative to the design waterline.
     static constexpr std::array<V, 2> jets{{{-.735f, -.101f, 6.245f}, {.735f, -.101f, 6.245f}}};
@@ -105,6 +114,7 @@ struct FleetBoat {
     // control points shared by the animation, force application and spray.
     static constexpr V singleJet{0, -.194f, 2.420f};
     static constexpr float singleScale = .435f;
+    static constexpr V jetHub{.602f, .876f, -.193f}; // the wheel, to starboard
     static constexpr float singleBore = .126f * singleScale; // exit radius
     static constexpr V jetOutlet(V pivot, float scale = 1.f) { return pivot + scale * throat - V(0, hullCentre, 0); }
 
@@ -285,6 +295,12 @@ struct FleetBoat {
             member(Bucket, "jet-190-bucket");
             member(ReverseCylinder, "jet-190-sleeve");
             member(ReversePiston, "jet-190-rod");
+            member(MainBow, "jet-190-bimini-main");
+            member(MiddleBow, "jet-190-bimini-middle");
+            member(FrontBow, "jet-190-bimini-front");
+            member(PropTube, "jet-190-bimini-tube");
+            member(PropRod, "jet-190-bimini-rod");
+            member(TopCanvas, "jet-190-bimini-top");
             member(Propeller, "jet-190-rotor");
             member(Wheel, "jet-190-wheel");
             half = {1.16f, .44f, 2.77f};
@@ -769,8 +785,20 @@ struct FleetBoat {
             const float shaft = rider.capsized ? drive.rpm : std::max(drive.rpm, drive.idle);
             spin = std::remainder(spin + .94f * std::tanh(shaft * 185.f * dt / .94f), glm::two_pi<float>());
             draw(Propeller, rotate(hull, singleJet, {0, 0, 1}, spin));
-            draw(Wheel, rotate(hull, {.602f, .876f, -.193f}, {0, .382683f, .92388f}, -helm * 2.f));
+            draw(Wheel, rotate(hull, jetHub, {0, .382683f, .92388f}, -helm * 2.f));
             updateJetPanel(assets, rider, cut);
+            airTime = std::fmod(airTime + dt, BiminiTop::tremble);
+            auto fold = BiminiTop::pose(bimini.share, BiminiTop::lift(bimini.share, rider.speed, airTime));
+            draw(MainBow, hull * fold.main);
+            draw(MiddleBow, hull * fold.middle);
+            draw(FrontBow, hull * fold.front);
+            draw(PropTube, hull * fold.sleeve);
+            draw(PropRod, hull * fold.rod);
+            // The skinned canvas is stored relative to the model's origin.
+            const M in = glm::translate(M(1), -origin), out = glm::translate(M(1), origin);
+            for (auto& joint : fold.cloth) joint = out * joint * in;
+            assets.setJointPalette(models[lod][TopCanvas], 0, fold.cloth, cut);
+            draw(TopCanvas, hull);
             return;
         }
         bool cat = type == Tiki;

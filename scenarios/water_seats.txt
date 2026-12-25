@@ -1,0 +1,368 @@
+# Both onboard views of every boat, under power and in a turn. The first is the driver's eyes: behind the wheel, the
+# bars or the tiller, moving with the deck. The second is the overview: on the centreline, steady on the deck.
+section water
+windows off
+set helm 1
+set dither 0
+set clouds off
+set time_of_day 15
+until fleet_ready == 1 10
+# sport-cruiser
+wait .3
+set rider_view 0
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set follow 1
+tap V
+wait .3
+expect rider_view == 1
+expect rider_x > 0.50
+expect rider_x < 0.80
+capture sport-cruiser-eyes.png
+down W
+down D
+wait 2.2
+expect rider_sway > .0005
+capture sport-cruiser-eyes-turn.png
+up D
+tap V
+wait .2
+expect rider_view == 2
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture sport-cruiser-overview.png
+down A
+wait .8
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture sport-cruiser-overview-turn.png
+up A
+up W
+tap V
+wait .1
+expect rider_view == 0
+# bowrider
+set cruise bowrider
+wait .3
+set rider_view 0
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set follow 1
+tap V
+wait .3
+expect rider_view == 1
+expect rider_x > 0.39
+expect rider_x < 0.69
+capture bowrider-eyes.png
+down W
+down D
+wait 2.2
+expect rider_sway > .0005
+capture bowrider-eyes-turn.png
+up D
+tap V
+wait .2
+expect rider_view == 2
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture bowrider-overview.png
+down A
+wait .8
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture bowrider-overview-turn.png
+up A
+up W
+tap V
+wait .1
+expect rider_view == 0
+# yacht
+set cruise yacht
+wait .3
+set rider_view 0
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set follow 1
+tap V
+wait .3
+expect rider_view == 1
+expect rider_x > -0.15
+expect rider_x < 0.15
+capture yacht-eyes.png
+down W
+down D
+wait 2.2
+expect rider_sway > .0005
+capture yacht-eyes-turn.png
+up D
+tap V
+wait .2
+expect rider_view == 2
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture yacht-overview.png
+down A
+wait .8
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture yacht-overview-turn.png
+up A
+up W
+tap V
+wait .1
+expect rider_view == 0
+# jet
+set cruise jet
+wait .3
+until craft_lod == 0 12
+set bimini_placed 1
+set rider_view 0
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set follow 1
+tap V
+wait .3
+expect rider_view == 1
+expect rider_x > 0.45
+expect rider_x < 0.75
+capture jet-eyes.png
+down W
+down D
+wait 2.2
+expect rider_sway > .0005
+capture jet-eyes-turn.png
+up D
+tap V
+wait .2
+expect rider_view == 2
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture jet-overview.png
+down A
+wait .8
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture jet-overview-turn.png
+up A
+up W
+tap V
+wait .1
+expect rider_view == 0
+# spark
+set cruise spark
+wait .3
+until craft_lod == 0 12
+set rider_view 0
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set follow 1
+tap V
+wait .3
+expect rider_view == 1
+expect rider_x > -0.15
+expect rider_x < 0.15
+capture spark-eyes.png
+down W
+down D
+wait 2.2
+expect rider_sway > .0005
+capture spark-eyes-turn.png
+up D
+tap V
+wait .2
+expect rider_view == 2
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture spark-overview.png
+down A
+wait .8
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture spark-overview-turn.png
+up A
+up W
+tap V
+wait .1
+expect rider_view == 0
+# angler
+set cruise angler
+wait .3
+until craft_lod == 0 12
+set rider_view 0
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set follow 1
+tap V
+wait .3
+expect rider_view == 1
+expect rider_x > 0.06
+expect rider_x < 0.36
+capture angler-eyes.png
+down W
+down D
+wait 2.2
+expect rider_sway > .0005
+capture angler-eyes-turn.png
+up D
+tap V
+wait .2
+expect rider_view == 2
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture angler-overview.png
+down A
+wait .8
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture angler-overview-turn.png
+up A
+up W
+tap V
+wait .1
+expect rider_view == 0
+# pilot
+set cruise pilot
+wait .3
+until craft_lod == 0 12
+set rider_view 0
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set follow 1
+tap V
+wait .3
+expect rider_view == 1
+expect rider_x > -0.15
+expect rider_x < 0.15
+capture pilot-eyes.png
+down W
+down D
+wait 2.2
+expect rider_sway > .0005
+capture pilot-eyes-turn.png
+up D
+tap V
+wait .2
+expect rider_view == 2
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture pilot-overview.png
+down A
+wait .8
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture pilot-overview-turn.png
+up A
+up W
+tap V
+wait .1
+expect rider_view == 0
+# sloop
+set cruise sloop
+wait .3
+until craft_lod == 0 12
+set rider_view 0
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set follow 1
+tap V
+wait .3
+expect rider_view == 1
+expect rider_x > 0.60
+expect rider_x < 0.90
+capture sloop-eyes.png
+down W
+down D
+wait 2.2
+expect rider_sway > .0005
+capture sloop-eyes-turn.png
+up D
+tap V
+wait .2
+expect rider_view == 2
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture sloop-overview.png
+down A
+wait .8
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture sloop-overview-turn.png
+up A
+up W
+tap V
+wait .1
+expect rider_view == 0
+# tiki
+set cruise tiki
+wait .3
+until craft_lod == 0 12
+set rider_view 0
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set follow 1
+tap V
+wait .3
+expect rider_view == 1
+expect rider_x > 0.87
+expect rider_x < 1.17
+capture tiki-eyes.png
+down W
+down D
+wait 2.2
+expect rider_sway > .0005
+capture tiki-eyes-turn.png
+up D
+tap V
+wait .2
+expect rider_view == 2
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture tiki-overview.png
+down A
+wait .8
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture tiki-overview-turn.png
+up A
+up W
+tap V
+wait .1
+expect rider_view == 0
+# Thunder has no cabin. Its one camera sits on the lip of the roof.
+set cruise thunder
+wait .3
+tap V
+wait .2
+expect rider_view == 1
+expect rider_sway == 0
+tap V
+wait .1
+expect rider_view == 0
+quit

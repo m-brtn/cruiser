@@ -1,0 +1,117 @@
+# The Jet 190's folding top: G, the pad's X and a setting move it, it turns round on the way, stays clear of both helm
+# views and leaves the big cruiser's roof alone.
+section water
+windows off
+set cruise jet
+set clouds off
+set sea calm
+set wind 0
+set swell 0
+set dither 0
+set time_of_day 14
+until craft_lod == 0 12
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set follow 1
+camera 52 12 6.2 -60 1.25 -519.6
+wait .3
+expect bimini == 0
+expect bimini_moving == 0
+capture folded.png
+tap G
+wait .1
+expect bimini_moving == 1
+wait 2.3
+expect bimini > .3
+expect bimini < .4
+capture third.png
+wait 1.4
+expect bimini > .5
+expect bimini < .62
+capture halfway.png
+# Another wish takes it from where it is.
+tap G
+wait 1
+expect bimini < .56
+expect bimini_moving == 1
+tap G
+wait 5.4
+expect bimini == 1
+expect bimini_moving == 0
+capture up.png
+# Both views from the helm with the top overhead, at rest, under power and in a turn.
+tap V
+wait .3
+expect rider_view == 1
+capture eyes.png
+tap V
+wait .3
+expect rider_view == 2
+capture overview.png
+down W
+wait 3
+expect boat_speed > 6
+capture overview_running.png
+tap V
+tap V
+wait .2
+expect rider_view == 1
+down D
+wait 1
+capture eyes_turn.png
+up D
+tap C
+expect rider_view == 0
+wait .5
+expect boat_capsized == 0
+expect bimini == 1
+capture running.png
+up W
+# The pad folds it, from the wheel as well.
+tap V
+gamepad attach
+wait .1
+gamepad button x tap
+wait 3.5
+expect bimini > .4
+expect bimini < .6
+capture eyes_folding.png
+wait 3.8
+expect bimini == 0
+gamepad detach
+tap C
+# The other levels carry the same linkage.
+set bimini_placed .5
+camera 76 17 36
+until craft_lod == 1 4
+wait .1
+capture middle.png
+set bimini_placed 1
+camera 76 17 84
+until craft_lod == 2 4
+wait .1
+capture far.png
+camera 76 17 180
+until craft_lod == 3 4
+wait .1
+capture farthest.png
+# The key furls the sloop's sails and leaves the roof alone.
+expect roof_hatch == 0
+set cruise sloop
+wait .5
+tap G
+wait 1
+expect canvas == 0
+expect bimini == 0
+expect roof_hatch == 0
+# Back on the Jet a scenario can ask for either end.
+set cruise jet
+until craft_lod == 0 12
+set bimini on
+wait 7.3
+expect bimini == 1
+set bimini off
+wait 7.3
+expect bimini == 0
+quit

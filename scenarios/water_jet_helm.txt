@@ -12,7 +12,14 @@ until craft_lod == 0 8
 tap V
 expect rider_view == 1
 wait .24
-capture passenger.png
+# The driver's eyes, behind the offset wheel.
+expect rider_x > .57
+expect rider_x < .64
+expect rider_y > 1.58
+expect rider_y < 1.66
+expect rider_z > .36
+expect rider_z < .44
+capture driver.png
 # Lock the light and boat for a repeatable comparison of the two faces
 # of the flip backrest, chair shell, the rail pivots and the recessed tray.
 set rider_view 0

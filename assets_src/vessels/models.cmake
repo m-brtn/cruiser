@@ -100,6 +100,30 @@ set(cruiser_vessels
     vessels/jet-190-rotor-lod1.glb
     vessels/jet-190-rotor-lod2.glb
     vessels/jet-190-rotor-lod3.glb
+    vessels/jet-190-bimini-main-lod0.glb
+    vessels/jet-190-bimini-main-lod1.glb
+    vessels/jet-190-bimini-main-lod2.glb
+    vessels/jet-190-bimini-main-lod3.glb
+    vessels/jet-190-bimini-middle-lod0.glb
+    vessels/jet-190-bimini-middle-lod1.glb
+    vessels/jet-190-bimini-middle-lod2.glb
+    vessels/jet-190-bimini-middle-lod3.glb
+    vessels/jet-190-bimini-front-lod0.glb
+    vessels/jet-190-bimini-front-lod1.glb
+    vessels/jet-190-bimini-front-lod2.glb
+    vessels/jet-190-bimini-front-lod3.glb
+    vessels/jet-190-bimini-tube-lod0.glb
+    vessels/jet-190-bimini-tube-lod1.glb
+    vessels/jet-190-bimini-tube-lod2.glb
+    vessels/jet-190-bimini-tube-lod3.glb
+    vessels/jet-190-bimini-rod-lod0.glb
+    vessels/jet-190-bimini-rod-lod1.glb
+    vessels/jet-190-bimini-rod-lod2.glb
+    vessels/jet-190-bimini-rod-lod3.glb
+    vessels/jet-190-bimini-top-lod0.glb
+    vessels/jet-190-bimini-top-lod1.glb
+    vessels/jet-190-bimini-top-lod2.glb
+    vessels/jet-190-bimini-top-lod3.glb
     vessels/spark-hull-lod0.glb
     vessels/spark-hull-lod1.glb
     vessels/spark-hull-lod2.glb

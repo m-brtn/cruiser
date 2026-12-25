@@ -43,6 +43,10 @@ swim step. They carry the wood grain and the recessed caulk. Tiki 26 uses Saltwi
 colours on Sport Cruiser. The metal, roughness, enamel, stern markings and liveries remain
 separate. See [the bindings](marine/bindings.txt).
 
+The [sewn canvas](https://github.com/m-brtn/saltmarsh/blob/a8771ee211fefa35491202cfc030b2bc72045684/Detail/Surfaces/Marine/canvas.py)
+of Jet 190's folding top is drawn from photographs of navy marine acrylic, with its panels, seams and hems in one
+4096 × 2048 chart. The same Saltwind terms apply to its colour and normal maps.
+
 [Mistral paint](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/mistral.py)
 shares the Sloop 22 artwork's terms. The 4096 × 2048 sRGB print combines
 the Saltwind name, number, compass and apparent

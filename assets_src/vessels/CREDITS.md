@@ -101,6 +101,17 @@ These interpretations are for the game and unsuitable for construction.
 
 ## Jet 190
 
+The folding top, the tower without its fixed cover bow and the smaller stern
+signature come from [Saltwind at a8771ee](https://github.com/m-brtn/saltmarsh/tree/a8771ee211fefa35491202cfc030b2bc72045684/Library/packs/jet-190).
+Six more members make up the top: three bows, the two halves of the props and
+the canvas, each with its four authored levels. `rig_vessels.py` binds every
+vertex of the canvas to one of the 49 rows in the `bimini` table and the roll
+to a joint of its own. The arrangement follows Yamaha's canopy on the
+[AR195](https://www.manualslib.com/manual/2742124/Yamaha-Ar195.html?page=72).
+Clamps, slides, sag and timing are estimates. The navy cloth is Saltwind's
+[sewn canvas](https://github.com/m-brtn/saltmarsh/blob/a8771ee211fefa35491202cfc030b2bc72045684/Detail/Surfaces/Marine/README.md#sewn-canvas),
+one sheet for both faces. Its [sounds](../sounds/CREDITS.md) have their own notes.
+
 The hull, Bluefin paint, intake, impeller, swivel, gate and both actuator
 members come from [Saltwind at 1574dd7](https://github.com/m-brtn/saltmarsh/tree/1574dd7e7aa41db268aa2a6bb80378e69fb685b6/Library/packs/jet-190).
 All four authored levels use the same seven member IDs, including the

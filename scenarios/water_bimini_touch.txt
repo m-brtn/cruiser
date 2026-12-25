@@ -1,0 +1,32 @@
+# The Jet 190's folding top under a thumb: its pad unfolds it from the chase view and folds it from the wheel.
+section water
+windows off
+set helm 1
+set dither 0
+set sky trades
+set cruise jet
+until craft_lod == 0 12
+set wind 1.1
+set swell .01
+set boat_yaw 0
+set boat_x -60
+set boat_z -520
+wait .3
+expect mobile == 1
+expect bimini == 0
+touch @helm_roof
+wait 3
+expect bimini > .3
+expect bimini < .55
+capture halfway.png
+wait 4.4
+expect bimini == 1
+touch @helm_view
+wait .3
+expect rider_view == 1
+touch @helm_roof
+wait 7.4
+expect bimini == 0
+expect rider_view == 1
+capture folded.png
+quit

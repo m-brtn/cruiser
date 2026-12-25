@@ -87,7 +87,10 @@ capture bridge.png
 tap V
 wait .25
 expect rider_view == 2
-capture wheelhouse.png
+expect rider_sway == 0
+expect rider_x > -.02
+expect rider_x < .02
+capture bridge-wide.png
 down W
 until console_knots > 6 6
 up W

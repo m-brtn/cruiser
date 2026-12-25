@@ -561,6 +561,7 @@ menus, **A** to confirm and **B** to go back.
 | Results | **X** opens the voyage log. **A** plays or pauses it. D-pad left and right step five seconds. **B** closes the log. |
 | Sailboats | **X** furls or sets the sails. **LB / RB** trim in or ease out. The triggers still run the auxiliary motor. |
 | Sport Cruiser | **X** opens or closes the roof. |
+| Jet 190 | **X** unfolds or folds the top. |
 | Thunder | Hold **X** for full thrust and boost. |
 | Cay 172 | **RT / LT** increase or decrease the throttle setting. Left stick banks and pitches, **LB / RB** operate the rudder and **X** cycles flaps. |
 | Fastback | **RT / LT** drive and reverse. Left stick steers. Hold **X** for the handbrake. |
@@ -591,19 +592,19 @@ in flight also returns to its mooring.
 | Sport Cruiser, Bowrider, Motor Yacht | [Compare sterndrives, an outboard and twin shafts](#compare-the-three-boats). |
 | Thunder | Hold **W** to accelerate, then hold either **Shift** key for turbo. On touchscreens, hold **Turbo** for full throttle and boost. |
 | Pilot, Angler | Try the flybridge launch with a single shaft and rudder, then steer the Angler's three outboards together with **A / D**. |
-| Jet 190, Spark 90 | [Steer under power](#jet-propulsion-and-sailing) and try the reverse bucket. |
+| Jet 190, Spark 90 | [Steer under power](#jet-propulsion-and-sailing) and try the reverse bucket. Unfold the top on Jet 190. |
 | Sloop 22, Tiki 26 | [Sail or motor](#jet-propulsion-and-sailing) a monohull and a catamaran. |
 | Cay 172 | [Take off from the bay](#fly-the-cay-172) and look back at the moorings. |
 
-On Sport Cruiser, Angler and Bowrider, press **V** once for the driver's
-view behind the wheel. The camera moves with acceleration and waves and
-looks into turns, as on Jet 190. Press **V** again for a higher, wider
-overview of the controls and the water ahead. This view stays with the
-deck. A third press returns outside. **C** goes straight to chase.
-Use **Y** on a gamepad or the view button on a touchscreen to cycle views.
+Every boat has the same two views on board. Press **V** once for the driver's
+eyes, behind the wheel, the bars or the tiller. The camera moves with
+acceleration and waves and looks into turns. Press **V** again for a wider
+overview on the centreline, further back and steady on the deck, with the
+controls and the water ahead. A third press returns outside. **C** goes
+straight to chase. Use **Y** on a gamepad or the view button on a touchscreen
+to cycle views. Thunder has no cabin and one camera, on the roof.
+Check the views of the whole fleet with `water_seats`.
 
-On Motor Yacht 40 press **V** once to take the helm, again to lean towards
-the instruments and once more to return outside.
 On Sport Cruiser and Motor Yacht the wheel follows the rudder and the two
 levers move together with the signed throttle. The gear light shows F, N
 or R. Entering the helm powers the displays. At dusk they dim and cast
@@ -643,12 +644,11 @@ back, also on its way. Shut, it lets 15% of the light into the cabin. Check it w
 - All three charts stay north-up and cover 300 metres either side of centre.
   They sample the same seabed used for grounding. The depth reading includes
   wave elevation. The display print and seat sheet are shared across levels.
-- Bowrider has physical gauges. On Pilot press **V** again to move from
-  the flybridge into the wheelhouse. Pilot shows speed, heading and soundings.
+- Bowrider has physical gauges. Pilot is steered from the flybridge. Its
+  screen shows speed, heading and soundings.
   The VHF face, switch legends and the fixed fuel gauge are cosmetic.
 
-On Sloop 22 and Tiki 26, **V** switches
-between the two sides of the cockpit.
+On Sloop 22 and Tiki 26 the driver sits beside the tiller, to starboard.
 
 In any onboard boat view, hold and drag the left mouse button, slide a
 finger on the open view or use the right stick to glance around. Release
@@ -890,13 +890,21 @@ With a jet, steering authority depends on flow. Jet 190 loses some speed
 climbing a wave and dampens pitching while the hull is in contact with water.
 As the boat planes, the outside chine takes more of the load. The hull
 banks into a turn and changes sides as the yaw rate reverses.
-On **Jet 190**, press or tap **V** to ride on the deck. The camera follows
+On **Jet 190**, press or tap **V** to sit at the wheel. The camera follows
 hull roll, shifts with acceleration at the seat and looks into the turn.
-Press **V** again to sit at the wheel. The lever moves with the throttle,
-the left needle reads speed in knots and the middle one shows pump speed
-as a percentage of maximum. The fuel reading is fixed. **C** returns
+The left needle reads speed in knots and the middle one shows pump speed
+as a percentage of maximum. The fuel reading is fixed. Press **V** again
+for the wide view, where the lever moves with the throttle. **C** returns
 directly to chase view. Look aft to see how the tower feet sit on the
 gunwales. The pinned arch stays locked in the running position.
+
+**G** unfolds the top of the Jet 190, from the chase view or at the wheel. On a touch screen it is **TOP**.
+Furled, it is a roll on the main bow under the arch. The front bow swings forward on its clamps and draws the canvas off
+the roll, the middle bow slides along it in two jaws, then the main bow leans aft on two telescopic props until the
+canvas is taut. All of it takes about seven seconds. Press again to send it back, also on its way. It stays as it is
+under way, and other boats left at anchor keep theirs. Each way has its own recording, cut to the motion. A change of
+mind fades into the other one where the top is. The canvas is navy acrylic, with its panels, hems and stitching in one
+sheet of maps. Check it with `water_bimini`, `water_bimini_touch`, `water_bimini_fleet` and `bimini_top`.
 
 Spark has a smaller jet, a moving handlebar and a separate reverse bucket.
 Power builds progressively off the line. Hold **W** and full **A** or **D**
@@ -911,9 +919,8 @@ carries red and green lights on the wings of its hardtop, a masthead light
 and a stern light. Each shows over its own arc, so from astern only the white
 stern light is in sight.
 
-On **Spark 90** (Skipper), press or tap **V** once for the rider's view,
-twice to lean closer to the bars while keeping the water ahead in view,
-and again to return to chase view.
+On **Spark 90** (Skipper), press or tap **V** once for the rider's view over
+the bars, twice for the overview and again to return to chase view.
 **W** pulls the short right throttle trigger. **S** pulls the longer left
 brake and reverse lever. Watch the deck-mounted LCD as you release the throttle.
 It shows speed in km/h, an RPM bar and the drive setting (**F**, **N** or **R**).

@@ -1,0 +1,33 @@
+# The Jet 190 keeps its folding top as it was left while the player takes another boat of the bay.
+section water
+windows off
+set helm 1
+set quality medium
+set clouds off
+set wind 1.5
+set swell 0.05
+set time_of_day 15
+until fleet_ready == 1 15
+tap B
+click @fleet_jet
+until fleet_transfer == 0 5
+expect fleet_route == 9
+expect bimini == 0
+tap G
+wait 3
+expect bimini > .4
+# Leaving in the middle of it: the top goes on opening at the berth.
+tap B
+click @fleet_sloop
+until fleet_transfer == 0 5
+expect fleet_route == 10
+expect bimini == 0
+wait 4
+tap B
+click @fleet_jet
+until fleet_transfer == 0 5
+expect fleet_route == 9
+expect bimini == 1
+expect bimini_moving == 0
+capture back.png
+quit

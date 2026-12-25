@@ -66,6 +66,30 @@ def bind_harness(blob, member):
     return skin(blob, member, bones, [identity] * len(bones), harness=True)
 
 
+def bind_bimini(blob, member, index, lod):
+    """Carry the canvas of the Jet 190's top on its rows and the furled part of it on the roll.
+
+    Each vertex follows one row. Between rows the cloth is straight, as in Saltwind's own check of the way it unfolds.
+    """
+    rows = index["bimini"]["rows"]
+    parts = [p.get("control") for p in index["meshes"][member] if p["lods"][lod] is not None]
+    if set(parts) != {None, "roll"}:
+        raise ValueError(f"{member} LOD {lod}: invalid canvas parts {parts}")
+
+    def carrier(i, p):
+        if parts[i] == "roll":
+            return len(rows)
+        # The catalog's Y-up frame: height is Y and the bow is -Z.
+        k, gap = min(((k, math.hypot(p[1]-z, p[2]+y)) for k, (y, z, _) in enumerate(rows)), key=lambda v: v[1])
+        if gap > .012:
+            raise ValueError(f"{member} LOD {lod}: a vertex lies {1000*gap:.0f} mm off the cloth's rows")
+        return k
+
+    bones = [dict(name=f"Row{i}") for i in range(len(rows))] + [dict(name="Roll")]
+    identity = [float(i % 5 == 0) for i in range(16)]
+    return skin(blob, member, bones, [identity] * len(bones), carrier=carrier)
+
+
 def hinge(name, spec, shift):
     """Align the local Z of a joint with its Blender control axis."""
     x, y, z = spec["pivot"]
@@ -102,7 +126,7 @@ def bind_helm(blob, member, index, lod, origin):
     return skin(blob, member, nodes, inverses, assignments)
 
 
-def skin(blob, member, bones, inverses, assignments=None, *, harness=False, lashings=None):
+def skin(blob, member, bones, inverses, assignments=None, *, harness=False, lashings=None, carrier=None):
     size, = struct.unpack_from("<I", blob, 12)
     doc = json.loads(blob[20:20+size])
     data = bytearray(blob[28+size:])
@@ -174,6 +198,8 @@ def skin(blob, member, bones, inverses, assignments=None, *, harness=False, lash
             elif lashings is not None:
                 side, t = lashings[v]
                 joints, blend = (0, int(side), 0, 0), (1. - t, t, 0., 0.)
+            elif carrier is not None:
+                joints, blend = (carrier(i, p), 0, 0, 0), (1., 0., 0., 0.)
             elif assignments is None:
                 joints, blend = weights(*p, *LUFFS[member])
             else:

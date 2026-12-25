@@ -15,6 +15,7 @@
 // lies, as the buoys do.
 
 #include "../Slices.h"
+#include "BiminiSound.h"
 #include "BoatYard.h"
 #include "Bowrider.h"
 #include "BridgeDisplay.h"
@@ -3861,7 +3862,9 @@ public:
 
     bool manualStrategy() const { return m_strategy && m_strategy->manualControl(); }
     bool ownsGamepad() const override { return m_helm && !m_strategy; }
-    bool usesGKey() const override { return (m_helm || manualStrategy()) && (m_craft.rigged() || hasRoofPanel()); }
+    bool usesGKey() const override {
+        return (m_helm || manualStrategy()) && (m_craft.rigged() || hasRoofPanel() || hasFoldingTop());
+    }
     bool ownsCameraControls() const override {
         if (m_spit) return m_chart.open;
         if (m_transfer.active() || m_harbourMenu.open || showingDispatch() || atFinder() ||
@@ -3975,6 +3978,10 @@ public:
     bool hasRoofPanel() const {
         return m_cruiser && !m_craft && !m_car && !flying() && !atFinder() && (!m_strategy || manualStrategy());
     }
+    // So does the top on the Jet 190's tower.
+    bool hasFoldingTop() const {
+        return m_craft.type == FleetBoat::Jet && !m_car && !flying() && !atFinder() && (!m_strategy || manualStrategy());
+    }
     int riderViews() const {
         if (!m_helm || m_strategy || flying() || m_car || showingDispatch()) return 0;
         if (m_craft) return m_craft.riderViews();
@@ -3984,15 +3991,15 @@ public:
     struct HelmPads {
         std::array<glm::vec2, Count> centres;
         float radius;
-        bool aircraft, rig, rider, thunder, sunroof;
+        bool aircraft, rig, rider, thunder, cover;
         bool used(int i) const {
             return i < NoseUp || (aircraft && i < Canvas) || (rig && i >= Canvas && i <= SheetOut) ||
-                   (rider && i == ViewPad) || (thunder && i == Turbo) || (sunroof && i == Hatch);
+                   (rider && i == ViewPad) || (thunder && i == Turbo) || (cover && i == Hatch);
         }
         explicit HelmPads(app::WindowRect area, bool flight, const FleetBoat& craft, bool onboard, bool rescue,
-                          bool panel)
+                          bool overhead)
             : aircraft(flight), rig(craft.rigged()), rider(onboard), thunder(craft.type == FleetBoat::Thunder),
-              sunroof(panel) {
+              cover(overhead) {
             radius = hud::padRadius(glm::vec2(area.width, area.height));
             const float edge = radius + 14, x = float(area.x) + edge, right = float(area.x + area.width) - edge;
             const float y = float(area.y + area.height) - edge, top = float(area.y) + 0.87f * edge;
@@ -4003,7 +4010,7 @@ public:
             centres[Pause] = {x, top};
             if (!aircraft) {
                 if (thunder) centres[Turbo] = {right, y - 2 * gap};
-                if (sunroof) centres[Hatch] = {x, y - gap};
+                if (cover) centres[Hatch] = {x, y - gap};
                 // Rigged boats use the left pad above the rudder to ease the sheets.
                 if (rider) centres[ViewPad] = rescue || rig ? glm::vec2(right, y - 2 * gap) : glm::vec2(x + gap, y - gap);
                 if (rig) {
@@ -4034,7 +4041,8 @@ public:
         }
     };
     HelmPads helmPads(const app::App& app) const {
-        return HelmPads(app.safeArea(), flying(), m_craft, riderViews() > 0, m_rescue.has_value(), hasRoofPanel());
+        return HelmPads(app.safeArea(), flying(), m_craft, riderViews() > 0, m_rescue.has_value(),
+                        hasRoofPanel() || hasFoldingTop());
     }
     bool controlTouch(const app::App& app) const override {
         if (!m_helm && !manualStrategy()) return m_strategy.has_value();
@@ -4187,8 +4195,7 @@ public:
                 });
             }
         }
-        const bool passenger = (m_craft.type == FleetBoat::Jet && m_riderView == 1) ||
-                               m_craft.type == FleetBoat::Thunder || m_craft.rigged();
+        const bool passenger = m_craft.type == FleetBoat::Thunder || m_craft.rigged(); // no instruments on board
         if (!m_rescue && !m_car && !flying() && (!m_riderView || passenger)) {
             const auto& pose = m_boat.transform;
             const float roll = glm::degrees(std::atan2(pose[0].y, pose[1].y));
@@ -4225,7 +4232,7 @@ public:
             if (i == Turbo) {
                 label("TURBO");
             } else if (i == Hatch) {
-                label("ROOF");
+                label(m_craft ? "TOP" : "ROOF");
             } else if (i >= Canvas) {
                 label(i == Canvas ? (m_craft.control.canvas > 0 ? "LOW" : "UP") : i == SheetIn ? "IN" : "OUT");
             } else if (pads.aircraft && (i == Ahead || i == Reverse)) {
@@ -4667,10 +4674,12 @@ public:
     VehicleAudio m_audio;
     RoofPanel m_roof;
     RoofSound m_roofSound;
+    BiminiSound m_topSound;
     rescue::Radio m_radio;
     void stopAudio(audio::AudioSystem& mix) {
         m_audio.stop(mix);
         m_roofSound.silence(mix);
+        m_topSound.silence(mix);
         m_radio.stop(mix);
     }
 
@@ -4759,9 +4768,13 @@ public:
         if (m_freeze || (m_strategy && m_strategy->paused)) {
             m_audio.stop(mix);
             m_roofSound.silence(mix);
+            m_topSound.silence(mix);
             return;
         }
         const auto touch = m_roof.advance(dt);
+        m_craft.bimini.advance(dt);
+        // A top left on its way finishes at the mooring.
+        for (auto& dock : m_parked) dock.model.bimini.advance(dt);
         const bool hearPlane = m_strategy || flying() || onPatrol() || filmingPlane();
         const bool atHelm = !m_car && !flying() && m_sail;
         const auto eye = camera.eye();
@@ -4930,6 +4943,10 @@ public:
             m_roofSound.update(mix, m_roof, touch, cruiser.m_boat.transform, std::abs(cruiser.m_throttle), dt);
         else
             m_roofSound.silence(mix);
+        if (m_craft.type == FleetBoat::Jet && !capsized())
+            m_topSound.update(mix, m_craft.bimini, m_boat.transform);
+        else
+            m_topSound.silence(mix);
     }
 
     void setHelmInput(float thrust, float turn, float dt) {
@@ -5038,9 +5055,11 @@ public:
             const float dt = float(std::min(frameDt, 0.1));
             setHelmInput(thrust, turn, dt);
             // On a rescue the pad's button works the receiver and the searchlight.
-            if (hasRoofPanel() && active && !capsized() && !ImGui::GetIO().WantTextInput &&
-                (input.keyPressed(SDL_SCANCODE_G) || (!m_rescue && press(Button::West)) || m_pressedPads[Hatch]))
-                m_roof.open = !m_roof.open;
+            if ((hasRoofPanel() || hasFoldingTop()) && active && !capsized() && !ImGui::GetIO().WantTextInput &&
+                (input.keyPressed(SDL_SCANCODE_G) || (!m_rescue && press(Button::West)) || m_pressedPads[Hatch])) {
+                auto& open = m_craft ? m_craft.bimini.open : m_roof.open;
+                open = !open;
+            }
             if (m_craft.rigged() && active && !capsized() && !ImGui::GetIO().WantTextInput) {
                 auto& rig = m_craft.control;
                 if (input.keyPressed(SDL_SCANCODE_G) || press(Button::West) || m_pressedPads[Canvas])
@@ -5171,7 +5190,7 @@ public:
             if (m_helm && m_craft.type == FleetBoat::Spark)
                 ImGui::TextWrapped("V cycles chase, seated and tucked rider views.");
             if (m_helm && m_craft.type == FleetBoat::Jet)
-                ImGui::TextWrapped("V switches between chase and deck views.");
+                ImGui::TextWrapped("V switches between chase and deck views. G folds or unfolds the top.");
             if (ImGui::Button("Storm at sea")) storm(false);
             ImGui::SameLine();
             if (ImGui::Button("Storm cruise")) storm(true);
@@ -5753,6 +5772,8 @@ public:
         if (name == "roof_hatch") return m_roof.slid;
         if (name == "roof_raised") return m_roof.raised;
         if (name == "roof_motor") return m_roof.motor;
+        if (name == "bimini") return m_craft.bimini.share;
+        if (name == "bimini_moving") return m_craft.bimini.moving();
         if (name == "sail_force") return glm::length(m_craft.loads.air);
         if (name == "drive_force") return glm::length(m_craft.loads.propulsion);
         if (name == "drive_angle" && m_craft)
@@ -6261,6 +6282,10 @@ public:
             m_roof.open = *flag;
         } else if (name == "roof_placed" && number) {
             m_roof.place(*number);
+        } else if (name == "bimini" && flag) {
+            m_craft.bimini.open = *flag;
+        } else if (name == "bimini_placed" && number) {
+            m_craft.bimini.place(*number);
         } else if (name == "hull_rays" && flag) {
             m_hullRays = *flag;
         } else if (name == "reflections" && flag) {
@@ -7271,8 +7296,7 @@ private:
                 }
             }
             if (a.boat.instance) m_scene->setInstanceColor(a.boat.instance, glm::vec4(1), identity);
-            const bool inside = controlled && !m_strategy && m_riderView &&
-                                (big || (a.type == HarbourBoat::Pilot && m_riderView == 2));
+            const bool inside = controlled && !m_strategy && m_riderView && big;
             if (a.boat.fittings[0])
                 m_scene->setInstanceColor(a.boat.fittings[0], glm::vec4(1),
                                           glm::vec4(tint, inside ? -1.f : night && big ? 1.f : 0.f));
@@ -8795,17 +8819,48 @@ private:
         updateRiderView();
     }
 
-    // Both the force sample and the rendered eye follow the same station.
-    // The Jet keeps its original amidships ride. The other drivers sit at the wheel.
+    // The driver's eyes, behind whatever steers the boat. They ride with the deck: the force sample and the rendered
+    // eye follow the same station.
     std::optional<DeckCamera::Mount> riderMount() const {
+        using Mount = DeckCamera::Mount;
+        using V = glm::vec3;
         if (m_riderView != 1) return std::nullopt;
-        if (m_craft.type == FleetBoat::Jet) return DeckCamera::Mount{{0.f, 1.71f, .24f}, 7.8f};
-        if (m_craft.type == FleetBoat::Angler)
-            return DeckCamera::Mount{HarbourBoat::anglerStation + WorkHelm::hub + glm::vec3(0, .655f, .43f), 18.f};
-        if (m_craft || isYacht()) return std::nullopt;
-        if (m_cruiser)
-            return DeckCamera::Mount{HelmStation::express.hub + glm::vec3(0, .56f, .48f), 14.f};
-        return DeckCamera::Mount{Bowrider::hub + glm::vec3(0, .60f, .39f), 18.f};
+        switch (m_craft.type) {
+        case FleetBoat::Jet: return Mount{FleetBoat::jetHub + V(0, .744f, .593f), 19.f};
+        case FleetBoat::Angler: return Mount{HarbourBoat::anglerStation + WorkHelm::hub + V(0, .655f, .43f), 18.f};
+        case FleetBoat::Pilot: return Mount{{0, 4.28f, .75f}, 21.f}; // flybridge
+        case FleetBoat::Spark: return Mount{{0, 1.12f, .40f}, 22.f};
+        // Beside the tiller, to starboard.
+        case FleetBoat::Sloop: return Mount{{.75f, 1.64f, 2.65f}, 8.f};
+        case FleetBoat::Tiki: return Mount{{1.02f, 1.99f, 2.64f}, 8.f};
+        case FleetBoat::Thunder: return std::nullopt; // the model has no cabin
+        case FleetBoat::None: break;
+        }
+        if (isYacht()) return Mount{{0, 6.615f, -2.36f}, 12.f};
+        if (m_cruiser) return Mount{HelmStation::express.hub + V(0, .56f, .48f), 14.f};
+        return Mount{Bowrider::hub + V(0, .60f, .39f), 18.f};
+    }
+
+    // Further back on the centreline and steady on the deck: the helm in its place and the water ahead.
+    struct Overview {
+        glm::vec3 eye; // in the hull's waterline frame
+        float down, field; // degrees
+    };
+    Overview riderOverview() const {
+        switch (m_craft.type) {
+        case FleetBoat::Jet: return {{0, 1.76f, .42f}, 28.f, 80.f};
+        case FleetBoat::Angler: return {{0, 2.025f, 1.40f}, 19.f, 76.f};
+        case FleetBoat::Pilot: return {{0, 4.30f, 1.f}, 24.f, 76.f};
+        case FleetBoat::Spark: return {{0, 1.45f, .75f}, 24.f, 70.f};
+        case FleetBoat::Sloop: return {{0, 1.9f, 3.2f}, 12.f, 73.f};
+        case FleetBoat::Tiki: return {{0, 2.2f, 3.3f}, 12.f, 73.f};
+        case FleetBoat::Thunder: return {{0, 2.43f, 1.025f}, 8.f, 69.f}; // the forward lip of the roof
+        case FleetBoat::None: break;
+        }
+        if (isYacht()) return {{0, 6.80f, -2.15f}, 20.f, 76.f};
+        // Under the windscreen's header.
+        if (m_cruiser) return {{0, 2.14f, .468f}, 14.f, 73.f};
+        return {{0, 1.54f, .30f}, 21.f, 76.f};
     }
 
     void updateRiderView() {
@@ -8814,63 +8869,24 @@ private:
             m_lastView = camera;
             return;
         }
-        // Keep the eye on the saddle axis as the hull banks. The deck-mounted
-        // LCD stays fixed relative to the rider while the handlebars turn.
         const auto& pose = m_boat.transform;
-        const bool close = m_riderView == 2;
-        // Lean towards the grips without losing sight of the water ahead.
-        glm::vec3 seat = close ? glm::vec3(0, 1.035f, .264f) : glm::vec3(0, 1.14f, .326f);
-        float tilt = close ? 20.f : 17.f, fov = DeckCamera::eyeFov;
-        if (isYacht()) {
-            seat = close ? glm::vec3(0, 6.603f, -2.49f) : glm::vec3(0, 6.615f, -2.36f);
-            tilt = close ? 22.f : 12.f;
-        } else if (m_craft.type == FleetBoat::Thunder) {
-            // External mount on the forward lip of the Saltwind roof. Stay
-            // fixed to the hull through boost and look over the foredeck.
-            seat = {0, 2.43f, 1.025f};
-            tilt = 8.f;
+        auto view = riderOverview();
+        if (m_craft.type == FleetBoat::Thunder) {
             m_boostView = m_craft.boost * glm::smoothstep(12.f, 43.f, m_boatSpeed);
-            fov = 69.f + 8.f * m_boostView;
-        } else if (m_craft.rigged()) {
-            const float side = close ? -1.f : 1.f;
-            seat = m_craft.type == FleetBoat::Tiki ? glm::vec3(1.02f * side, 1.99f, 2.64f) :
-                                                     glm::vec3(.75f * side, 1.64f, 2.65f);
-            tilt = 8.f;
-        } else if (!m_craft) {
-            // Keep the Sport Cruiser's original wide view under the windscreen header.
-            seat = m_cruiser ? glm::vec3(HelmStation::express.hub.x, 2.14f, .468f)
-                             : glm::vec3(Bowrider::hub.x, 1.54f, .30f);
-            tilt = m_cruiser ? 14.f : 21.f;
-            fov = m_cruiser ? 73.f : 76.f;
-        } else if (m_craft.type == FleetBoat::Jet) {
-            // Lean over the wheel bolster. The full 270-degree drive sweep
-            // stays visible above the rim at the authored eye position.
-            seat = {.602f, 1.655f, .096f};
-            tilt = 31.f;
-            fov = 84.f;
-        } else if (m_craft.type == FleetBoat::Pilot) {
-            // Flybridge, then the sheltered wheelhouse.
-            seat = close ? glm::vec3(.49f, 2.43f, -.105f) : glm::vec3(0, 4.28f, .59f);
-            tilt = close ? 23.f : 18.f;
-        } else if (m_craft.type == FleetBoat::Angler) {
-            // Back up to frame the low port radar and the sea in the same shot.
-            seat = {HarbourBoat::anglerStation.x, 2.025f, 1.40f};
-            tilt = 19.f;
-            fov = 76.f;
+            view.field += 8.f * m_boostView;
         }
-        const auto eye = glm::vec3(pose * glm::vec4(seat, 1));
-        const float down = glm::radians(tilt) + m_deckLook.angle.y;
-        // Look slightly through a turn once under way. Preserve the true
-        // bank, including when counter-steering or taking a wave abeam.
-        const float turn = m_deckLook.angle.x +
-                           (m_craft ? 0.f : glm::radians(8.f) * m_rudder * glm::smoothstep(1.f, 7.f, m_boatSpeed));
+        const auto eye = glm::vec3(pose * glm::vec4(view.eye, 1));
+        const float down = glm::radians(view.down) + m_deckLook.angle.y;
+        // Only the hand turns this view. It keeps the true bank, including
+        // when counter-steering or taking a wave abeam.
+        const float turn = m_deckLook.angle.x;
         const auto look = glm::mat3(pose) * glm::vec3(std::sin(turn) * std::cos(down), -std::sin(down),
                                                        -std::cos(turn) * std::cos(down));
         camera.yaw = std::atan2(-look.x, -look.z);
         camera.pitch = std::atan2(-look.y, std::hypot(look.x, look.z));
         camera.up = glm::vec3(pose[1]);
         camera.distance = 1.5f;
-        camera.fovY = glm::radians(fov);
+        camera.fovY = glm::radians(view.field);
         camera.target = eye + look * camera.distance;
         m_lastView = camera;
     }
@@ -12042,7 +12058,7 @@ private:
     Fastback::Controls m_driveInput;
     std::unique_ptr<Fastback> m_car;
     bool m_hood = false;
-    int m_riderView = 0; // External, on board, secondary driving position.
+    int m_riderView = 0; // External, the driver's eyes, the overview on the centreline.
     DeckCamera m_deckCamera;
     DeckLook m_deckLook;
     CayFlight m_plane;

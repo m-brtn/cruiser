@@ -44,7 +44,7 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
         d.label(-110, extra, 15, warm, mobile ? "TURBO" : "Shift   TURBO", 0);
         d.lane(-2, extra, 112, craft.boost, warm);
     }
-    // The roof has its line while it runs and while the boat lies or potters about.
+    // The roof and the folding top have their line while they move and while the boat lies or potters about.
     if (roof && (roof->moving() || std::abs(speed) < 2.5f)) {
         const auto state = roof->moving() ? (roof->open ? "Roof opening" : "Roof closing")
                            : roof->open   ? "Roof open"
@@ -54,6 +54,11 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
                             mobile       ? ""
                             : roof->open ? "     G  Close"
                                          : "     G  Open"));
+    }
+    if (const auto& top = craft.bimini; craft.type == FleetBoat::Jet && (top.moving() || std::abs(speed) < 2.5f)) {
+        const auto state = top.moving() ? (top.open ? "Top unfolding" : "Top folding") : top.open ? "Top up" : "Top folded";
+        d.label(0, extra, 15, paper,
+                std::format("{}{}", state, mobile ? "" : top.open ? "     G  Fold" : "     G  Unfold"));
     }
     if (rig) {
         const auto& c = craft.control;

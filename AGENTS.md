@@ -69,25 +69,48 @@ for new additions to existing materials as well.
 
 ## Onboard cameras
 
-- Give every new or updated boat two onboard views in Free cruise.
-  From chase, V cycles through the driver's eyes, the cockpit overview
-  and back to chase. C goes directly to chase. Keep the same cycle on
-  the gamepad and the touch view button.
-- Put the driver's resting eye behind the actual wheel or steering control,
-  close enough to read the main instruments while looking ahead. Respect
-  offset helms. Use the Jet 190's DeckCamera response to acceleration,
-  waves and turns, sampling motion at the driver's own position.
-- Every view through someone's eyes uses the Jet 190's field of view,
-  `DeckCamera::eyeFov`, including the second seat of the sailboats, both
-  Pilot stations and the Cay 172 pilot. Do not widen it to fit more
-  instruments. It should feel like standing on deck.
-- Use the Sport Cruiser's wide view as the reference for the overview.
-  Move up and aft far enough to frame the controls and the course ahead.
-  Keep the view steady relative to the deck, with no residual head sway.
+- Every boat has the same two onboard views in Free cruise. From chase, V
+  cycles through the driver's eyes, the overview and back to chase. C goes
+  directly to chase. Keep the same cycle on the gamepad and the touch view
+  button.
+- The first view is the driver's eyes, always behind the actual wheel, bars
+  or tiller, never on the centreline of a boat with an offset helm. Sit close
+  enough to read the main instruments while looking ahead. It moves with the
+  deck: use `DeckCamera` with its response to acceleration, waves and turns,
+  sampling motion at the driver's own position (`riderMount`).
+- Every view through someone's eyes uses the same field of view,
+  `DeckCamera::eyeFov`, including the Cay 172 pilot. Do not widen it to fit
+  more instruments. It should feel like standing on deck.
+- The second view is the overview, always on the centreline, further aft and
+  a little higher, with the controls and the course ahead in the frame
+  (`riderOverview`). Keep it steady relative to the deck, with no residual
+  head sway.
+- Thunder has no cabin in its model. It keeps one camera on the roof.
 - Check both views at idle, under power and in a turn. Look to either
   side, return to chase and switch boats. Check that the windscreen frame,
   seats and roof stay clear of the eye and the panel remains legible.
-  Run water_dials, water_instruments and water_jet_helm.
+  Run water_seats, water_dials, water_instruments and water_jet_helm.
+
+## Folding tops
+
+- A top that folds needs its bows, props and canvas as separate members of
+  the Saltwind model, with a pin for each hinge, and one motion file that
+  the generator, the inspection and the game share. Jet 190's is
+  `Library/bimini_motion.py`, `src/sections/BiminiTop.h` repeats it.
+  Change both together, `bimini_top` compares them.
+- Bind each vertex of the canvas to one row. Blending two rows cuts
+  across the roll.
+- Look at it furled, on the way and set up, from outside and through both
+  helm views, at rest, under power and in a turn. The bows, the roll and
+  the canvas stay clear of the tower, the glass and the driver's eyes.
+- The sound is one recording for each way, cut to the seven seconds of the
+  motion (`BiminiSound.h`, Saltwind's `Library/sounds/jet-190-top`). When
+  the motion changes, cut the recordings again. Synthesised cloth was tried
+  and rejected.
+- Model the cloth from photographs of sewn marine acrylic: panels with
+  double-stitched seams, turned hems in its own colour, folds from the bows.
+  No dark webbing along the edges.
+- Run bimini_top, water_bimini, water_bimini_touch and water_bimini_fleet.
 
 ## Multi-engine helms
 
