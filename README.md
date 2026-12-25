@@ -1,6 +1,6 @@
 # Cruiser: Saltbay
 
-Cruiser: Saltbay is a coastal boating game built on [Quench 0.41.0](https://github.com/m-brtn/Quench/releases/tag/v0.41.0).
+Cruiser: Saltbay is a coastal boating game built on [Quench 0.41.1](https://github.com/m-brtn/Quench/releases/tag/v0.41.1).
 Cruise a [great bay](#great-bay) under wooded mountains, fly the Cay 172 over the ridges or direct the fleet from the chart.
 
 [Try the WebGPU boating demo](https://m-brtn.github.io/Quench/?--helm) ·
@@ -835,11 +835,18 @@ Clear of the water it falls as a rope that breaks into strands and drops.
 At full speed in a swell the intake can lift out for a moment and cut the jet.
 
 At low speed the boats turn on circles of a few lengths. With the throttle released the
-pump of Jet 190 idles, so **A** and **D** still swing the bow, even at rest. The
+pump of Jet 190 idles, so **A** and **D** still steer while the boat has way on, but not at rest. The
 outboards of Angler steer up to 26 degrees below about 4 knots, 21 at 12 knots and 19 at full
 speed. Out of gear they steer as long as the boat has way. On Spark 90 and Thunder the pumps stop
 with the throttle, so give a little power to turn. Any slow boat yaws more in waves than at speed.
 Check it with `ctest --preset release -R water_slow_turn --output-on-failure`.
+
+Going astern on Jet 190 and Thunder the stern follows the wheel, as in a car: their reverse buckets
+turn with the nozzles. On Spark 90 the bow follows the bars instead, as on a Sea-Doo.
+The flat transom holds the planing boats back: at full reverse Jet 190 and Spark make 4 to 5 knots,
+Thunder 7 and Angler 10. The propellers of Angler, the pilot boat and the two sailing boats push astern
+with about two thirds of their thrust ahead. Check it with
+`ctest --preset release -R water_astern --output-on-failure`.
 
 For scripted captures, `set helm_hud 0` hides the instrument overlay and
 touch controls while keeping helm input, camera tracking and hull motion.

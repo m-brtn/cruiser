@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG f552f19e695fa66268a7f67247e5e81de6ab3ac6)
+    GIT_TAG 80b749adf9d111050c1674186ddadf23254e3d28)
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -621,7 +621,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     foreach(view water water_fleet water_outboard water_drives water_triple water_planing water_capsize water_craft water_materials
             water_hud water_controls water_pilot_rig water_transom water_shaftlines water_express
             water_instruments water_dials water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
-            water_rig water_eelgrass water_turbo water_deflector water_slow_turn water_dry_prop water_roof
+            water_rig water_eelgrass water_turbo water_deflector water_slow_turn water_dry_prop water_astern water_roof
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
             water_gamepad water_trees water_groves water_distance water_coral_garden
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle

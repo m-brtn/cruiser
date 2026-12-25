@@ -146,6 +146,7 @@ struct FleetBoat {
     explicit operator bool() const { return type != None; }
 
     // Dashboard and engine audio share the same idle and full-load limits.
+    static constexpr float sternThrottle = .8f; // demand of a propeller at full astern
     static constexpr float harbourIdle = 760.f, anglerRated = 5900.f;
     static constexpr std::array outboards{-.625f, 0.f, .625f};
     // The XL units are centred on the leg. The XXL uses the common Angler origin.
@@ -275,7 +276,8 @@ struct FleetBoat {
                                     .intake = {pivot.x * .58f, -.49f, 4.81f},
                                     .helm = .39f,
                                     .diameter = .252f,
-                                    .jetSpeed = pumpSpeed});
+                                    .jetSpeed = pumpSpeed,
+                                    .gateSteers = true});
             }
         } else if (type == Jet) {
             member(Body, "jet-190-hull");
@@ -296,7 +298,8 @@ struct FleetBoat {
                                 .helm = .39f,
                                 .diameter = .155f,
                                 .jetSpeed = 21.f,
-                                .idle = .16f}); // 1300 rpm: the nozzle steers with the throttle released
+                                .idle = .16f, // 1300 rpm: it steers with the throttle released while the boat has way
+                                .gateSteers = true});
             skeg = .02f;
             b.foils.push_back({{0, -.36f, 2.2f}, skeg});
         } else if (type == Spark) {
@@ -317,7 +320,7 @@ struct FleetBoat {
                                 .intake = {0, -.332f, .86f},
                                 .helm = .38f,
                                 .diameter = .113f,
-                                .jetSpeed = 20.55f});
+                                .jetSpeed = 20.55f}); // the gate stays with the hull: astern the bow follows the bars
             skeg = .015f;
             b.foils.push_back({{0, -.30f, 1.1f}, skeg});
         } else if (type == Sloop) {
@@ -378,8 +381,13 @@ struct FleetBoat {
             for (size_t i = 0; i < cloth.size(); ++i)
                 dynamics.sails[i].maxSheet = SailRig::cut(type == Tiki, i == 1).maxSheet(control.sheetLimit);
         }
-        for (auto& motor : dynamics.drives) motor.command = throttle;
-        if (skeg > 0.f) dynamics.foils.front().area = skeg * (1.f - onPlane(speed));
+        // A propeller turning backwards works on the wrong side of its blades. Yachting Monthly measured about .65 of
+        // the thrust of ahead on a fixed three-blade one (2009). The jets lose theirs in the bucket.
+        for (auto& motor : dynamics.drives)
+            motor.command =
+                motor.type == Dynamics::Propulsion::Propeller && throttle < 0.f ? sternThrottle * throttle : throttle;
+        // The fin trails the hull ahead. Astern it would lead and throw the hull off its course.
+        if (skeg > 0.f) dynamics.foils.front().area = skeg * (1.f - onPlane(speed)) * glm::smoothstep(-.8f, 0.f, speed);
         auto& drive = dynamics.drives.front();
         if (type == Jet) {
             const auto swivel = nozzlePose(singleJet, control.helm * drive.helm);
@@ -427,8 +435,11 @@ struct FleetBoat {
             // Starboard helm gives negative world yaw. Ease the nozzle as
             // the turn develops, and open it again as the hull slows down.
             const float run = glm::smoothstep(3.f, 19.f, std::abs(speed));
-            const float desired = rudder * glm::mix(1.22f, .80f, run);
-            control.helm = std::clamp(rudder * glm::mix(.58f, .10f, run) + .52f * (desired + yawRate), -1.f, 1.f);
+            // Going astern the hull swings on by itself, so the rider asks for less and holds it harder.
+            const float back = glm::smoothstep(0.f, 1.2f, -speed) * glm::smoothstep(0.f, .3f, -throttle);
+            const float desired = rudder * glm::mix(1.22f, .80f, run) * glm::mix(1.f, .42f, back);
+            control.helm = std::clamp(
+                rudder * glm::mix(.58f, .10f, run) + glm::mix(.52f, 5.f, back) * (desired + yawRate), -1.f, 1.f);
             // 82 kg rider moving up to 48 cm, plus the shift in chine load.
             const float arm = 82.f * .48f / dynamics.mass + .06f * glm::smoothstep(7.f, 15.f, speed);
             const float lean = arm * rudder * glm::smoothstep(2.f, 9.f, speed);

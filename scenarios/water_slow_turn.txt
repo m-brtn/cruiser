@@ -1,5 +1,5 @@
 # Boats answer the helm at a crawl: the Angler under way with its engines out of gear, the Jet 190 on its idling pump.
-# Then both keep their course with the helm centred. Flat water without wind.
+# At rest the idling pump turns nothing, and the Jet 190 keeps its course with the helm centred. Flat water without wind.
 section water
 windows off
 set helm 1
@@ -59,8 +59,9 @@ expect boat_speed < .5
 mark boat_yaw
 down D
 wait 6
-# In neutral the pump idles and swings the bow without driving the boat off.
-expect d_boat_yaw < -14
+# In neutral at rest the gate on the nozzle cancels the side force along with the thrust.
+expect d_boat_yaw > -2
+expect d_boat_yaw < 2
 expect boat_speed < .5
 expect boat_speed > -.5
 up D
@@ -78,7 +79,8 @@ expect d_boat_yaw > -8
 mark boat_yaw
 down A
 wait 5
-expect d_boat_yaw > 11
+# The gate that balances the idling jet takes part of the side force away too.
+expect d_boat_yaw > 7
 up A
 capture slow_turn_jet.png
 quit

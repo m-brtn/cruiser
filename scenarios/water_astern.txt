@@ -1,0 +1,96 @@
+# Going astern with the helm to starboard. A gate that turns with the nozzle takes the stern to starboard, so the bow
+# swings to port, where the yaw grows. The Spark's gate stays with the hull: its bow follows the bars.
+section water
+windows off
+set clouds off
+set cruise jet
+set dither 0
+wait .5
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+wait .5
+down S
+wait 1.5
+mark boat_yaw
+down D
+wait 5
+# The transom holds the hull to about 4 knots. It ran up to 14 before.
+expect boat_speed < -1.2
+expect boat_speed > -2.6
+expect d_boat_yaw > 25
+capture astern_jet.png
+up D
+up S
+set cruise thunder
+set dither 0
+wait .5
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+wait .5
+down S
+wait 1.5
+mark boat_yaw
+down D
+wait 5
+expect boat_speed < -1.5
+expect boat_speed > -4.2
+expect d_boat_yaw > 14
+up D
+up S
+set cruise angler
+set dither 0
+wait .5
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+wait .5
+down S
+wait 1.5
+mark boat_yaw
+down D
+wait 5
+# Three outboards at two thirds of their thrust. They ran up to 31 knots backwards before.
+expect boat_speed < -2.5
+expect boat_speed > -5.6
+expect d_boat_yaw > 35
+up D
+up S
+set cruise spark
+set dither 0
+wait .5
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+wait .5
+down S
+wait 1.5
+mark boat_yaw
+down D
+wait 2
+expect boat_speed < -.8
+expect boat_speed > -3
+expect d_boat_yaw < -25
+capture astern_spark.png
+up D
+# With the bars centred it settles on a course. It went on turning by 14 degrees a second.
+wait 3
+mark boat_yaw
+wait 4
+expect d_boat_yaw > -20
+expect d_boat_yaw < 20
+up S
+quit
