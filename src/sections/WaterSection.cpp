@@ -9557,7 +9557,7 @@ private:
                 m_craft.boost = 0.f;
                 m_craft.boostHeld = false;
                 m_craft.control.helm = 0;
-                m_craft.control.balance = 0;
+                m_craft.control.balance = m_craft.bank = 0;
                 for (auto& d : m_craft.dynamics.drives) d.bucket = d.rpm = d.load = d.command = 0;
                 swapCraft(old);
             }
@@ -11626,7 +11626,8 @@ private:
                                  v3(bodies.GetAngularVelocity(m_hull))};
             if (mount) m_deckCamera.step(*mount, body, kHullCentre, kTick);
             if (m_craft) {
-                m_craft.setControls(kTick, m_throttle, m_rudder, speed, body.angular.y);
+                const float heel = -std::asin(std::clamp((body.rotation * glm::vec3(1, 0, 0)).y, -1.f, 1.f));
+                m_craft.setControls(kTick, m_throttle, m_rudder, speed, body.angular.y, heel);
                 const auto wind = m_weather.windAt(body.position + glm::vec3(0, 3.5f, 0));
                 const auto sea = [&](glm::vec3 p) { return seaAt(p); };
                 m_craft.loads = m_craft.dynamics.step(kTick, body, m_craft.control, wind, sea);
