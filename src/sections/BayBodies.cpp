@@ -142,7 +142,7 @@ void Bodies::follow(PhysicsWorld& world, glm::vec2 boat, float level) {
                 const auto plant = m_flora->plant(record);
                 const auto& model = m_flora->models[plant.model];
                 const auto& solid = m_solids[plant.model];
-                const float reach = model.reach * plant.size;
+                const float reach = model.reach * plant.wide;
                 if (glm::distance(boat, plant.at) > boatReach + reach) continue;
                 const auto number = std::uint32_t(&record - m_flora->records.data());
                 if (std::ranges::find(m_bodies, number, &Body::record) != m_bodies.end()) continue;
@@ -150,7 +150,7 @@ void Bodies::follow(PhysicsWorld& world, glm::vec2 boat, float level) {
                 const glm::mat4 pose = standing(*m_survey, model, plant).pose(plant);
                 const glm::vec3 foot(pose[3]);
                 if (model.rock()) {
-                    if (solid.points.empty() || model.height * plant.size < .35f) continue;
+                    if (solid.points.empty() || model.height * plant.tall < .35f) continue;
                     if (model.landmark()) {
                         if (const auto& stack = m_stacks[plant.model])
                             add(new JPH::ScaledShape(stack, JPH::Vec3::sReplicate(plant.size)), foot, plant.yaw, number, reach);
@@ -165,10 +165,10 @@ void Bodies::follow(PhysicsWorld& world, glm::vec2 boat, float level) {
                     if (auto shape = JPH::ConvexHullShapeSettings(hull).Create(); shape.IsValid()) add(shape.Get(), foot, 0, number, reach);
                     continue;
                 }
-                const float radius = solid.girth * plant.size;
-                if (radius < thinnest || model.height * plant.size < 1.6f) continue;
+                const float radius = solid.girth * plant.wide;
+                if (radius < thinnest || model.height * plant.tall < 1.6f) continue;
                 const glm::vec3 stem(pose * glm::vec4(solid.stem.x, 0, solid.stem.y, 1));
-                const float half = .5f * std::min(.6f * model.height * plant.size + 1.f, 6.f);
+                const float half = .5f * std::min(.6f * model.height * plant.tall + 1.f, 6.f);
                 add(new JPH::CylinderShape(half, radius, std::min(.04f, .5f * radius)), stem + glm::vec3(0, half - 1.f, 0),
                     0, number, reach);
             }
@@ -201,8 +201,8 @@ bool Bodies::strikes(const glm::mat4& aircraft) const {
                 const auto plant = m_flora->plant(record);
                 const auto& model = m_flora->models[plant.model];
                 const auto& solid = m_solids[plant.model];
-                const float height = model.height * plant.size;
-                if (glm::distance(here, plant.at) > model.reach * plant.size + 6.f) continue;
+                const float height = model.height * plant.tall;
+                if (glm::distance(here, plant.at) > model.reach * plant.wide + 6.f) continue;
                 if (height < (model.rock() ? .5f : 2.5f)) continue;
                 const auto stance = standing(*m_survey, model, plant);
                 if (at.y - 2.f > stance.foot.y + height + 3.f) continue;
@@ -217,8 +217,8 @@ bool Bodies::strikes(const glm::mat4& aircraft) const {
                 }
                 const glm::vec3 crown(pose * glm::vec4(solid.crown, 1)), stem(pose * glm::vec4(solid.stem.x, 0, solid.stem.y, 1));
                 // The outermost twigs give way.
-                const glm::vec2 spread = glm::max(.82f * plant.size * solid.spread, glm::vec2(.05f));
-                const float trunk = solid.girth * plant.size;
+                const glm::vec2 spread = glm::max(.82f * glm::vec2(plant.wide, plant.tall) * solid.spread, glm::vec2(.05f));
+                const float trunk = solid.girth * plant.wide;
                 for (const auto& p : points) {
                     const glm::vec3 q = (p - crown) / glm::vec3(spread.x, spread.y, spread.x);
                     if (glm::dot(q, q) < 1.f) return true;

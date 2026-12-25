@@ -172,9 +172,13 @@ broadleaf trees and coconut palms in Saltwind (`Library/hardwood.py`,
   crown. Light comes through leaves against the sun without turning neon.
 - Compose a closed canopy with undergrowth down to the sand. Single round
   trees on a lawn look dated.
+- From the air a wood must not look like peas, near or far: no equal round
+  domes in rows. Crowns press together, break into several masses, and differ
+  in width, height and green. No bare or blue ground between them.
 - Mip levels keep the share of the cut-out that the leaves cover, so distant
   crowns do not thin out. The far level stays at hundreds of triangles with
   the same outline.
 - Check each tree from its foot, across the water, from the air, against the
-  sun and in motion while its levels change. Measure the frame in every mode,
-  first at the town's dock (`set cruise saltbay`), the heaviest view.
+  sun and in motion while its levels change. Measure the frame on the island
+  first (`--isles`: a valley from the air, in flight, under the trees). It is
+  the main scene of the game.

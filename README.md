@@ -521,7 +521,8 @@ wind and moisture. The guide of its Highland pack (`Library/packs/highland/READM
 sources and says what is an estimate. In the game
 
 - `GreatBay` draws the ground from the survey in tiles as fine as the view needs,
-- `BayWoods` shows every plant as a picture of its model, `BayStands` puts the models in place of the pictures near
+- `BayWoods` shows every plant as a picture of its model, broadleaf crowns each with a width and boughs of its own.
+  `BayStands` puts the models in place of the pictures near
   the eye, out to 28 to 177 m by size and by chance unless the menu asks for more,
 - `BayGrass` lays hill grass and the dune meadow around the eye, ferns and seedlings under closed crowns.
 

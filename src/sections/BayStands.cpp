@@ -130,7 +130,7 @@ void Stands::setLandmarks() {
         mark.middle = {plant.at.x, model.centre * plant.size, plant.at.y};
         mark.half = model.half * plant.size;
         mark.height = model.height * plant.size;
-        mark.size = plant.size;
+        mark.scale = plant.scale();
         mark.yaw = plant.yaw;
         mark.tint = crownTint(plant.shade);
         mark.kind = plant.model;
@@ -147,10 +147,10 @@ void Stands::raise(int x, int z) {
         if (model.landmark()) continue;
         Near near;
         const auto stance = bay::standing(*m_survey, model, plant);
-        near.middle = stance.foot + glm::vec3(0, model.centre * plant.size, 0);
+        near.middle = stance.foot + glm::vec3(0, model.centre * plant.tall, 0);
         near.half = model.half * plant.size;
-        near.height = model.height * plant.size;
-        near.size = plant.size;
+        near.height = model.height * plant.tall;
+        near.scale = plant.scale();
         near.yaw = plant.yaw;
         near.lot = lot(record);
         near.tint = crownTint(plant.shade) * brightness(record);
@@ -158,8 +158,8 @@ void Stands::raise(int x, int z) {
         near.kind = plant.model;
         near.slope = stance.slope;
         stand.plants.push_back(near);
-        low = glm::min(low, near.middle - 1.45f * near.half);
-        high = glm::max(high, near.middle + 1.45f * near.half);
+        low = glm::min(low, near.middle - 1.7f * near.half);
+        high = glm::max(high, near.middle + 1.7f * near.half);
         stand.range = std::max(stand.range, modelRange(near.half));
         stand.height = std::max(stand.height, near.height);
     }
@@ -211,13 +211,13 @@ void Stands::show(Near& plant, int level, float cover, bool finer, glm::vec4 mot
         const glm::vec4 colour(k ? plant.tint : m_kinds[plant.kind].still ? stoneTint : glm::vec3(1), side);
         const auto material = finer ? part.finer : part.coarser;
         if (!shown[k]) {
-            const float drop = m_flora->models[plant.kind].centre * plant.size;
+            const float drop = m_flora->models[plant.kind].centre * plant.scale.y;
             auto pose = glm::translate(glm::mat4(1), plant.middle + glm::vec3(0, view.level - drop, 0));
             // Stems stay upright. What lies on a slope shears with it.
             glm::mat4 lie(1);
             lie[0][1] = plant.slope.x;
             lie[2][1] = plant.slope.y;
-            pose = glm::scale(glm::rotate(pose * lie, plant.yaw, glm::vec3(0, 1, 0)), glm::vec3(plant.size));
+            pose = glm::scale(glm::rotate(pose * lie, plant.yaw, glm::vec3(0, 1, 0)), plant.scale);
             // The sea breaks around a stack.
             shown[k] = m_scene.addInstance({.mesh = part.mesh,
                                             .material = material,
@@ -277,7 +277,7 @@ void Stands::update(const View& view, const weather::Weather& weather, float dt)
             const float range = modelRange(plant.half);
             // Farther out a model only stands where the frame shows it or the shadow it throws.
             if (share <= 0 ||
-                (distance > range + 6.f && !view.sight.relevant(at, 1.45f * plant.half, fall * plant.height))) {
+                (distance > range + 6.f && !view.sight.relevant(at, 1.7f * plant.half, fall * plant.height))) {
                 if (plant.fine >= 0) clear(plant);
                 continue;
             }
@@ -317,7 +317,7 @@ void Stands::update(const View& view, const weather::Weather& weather, float dt)
     for (auto& mark : m_landmarks) {
         const glm::vec3 at = mark.middle + glm::vec3(0, view.level, 0);
         const float distance = glm::distance(view.eye, at);
-        if (distance > 400.f && !view.sight.relevant(at, 1.45f * mark.half, fall * mark.height)) {
+        if (distance > 400.f && !view.sight.relevant(at, 1.7f * mark.half, fall * mark.height)) {
             if (mark.fine >= 0) clear(mark);
             continue;
         }

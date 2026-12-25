@@ -229,7 +229,10 @@ QuenchSurface bay(QuenchSurfaceInput i) {
         const float3 brown = lerp(float3(0.150, 0.092, 0.044), float3(0.205, 0.152, 0.088), smoothstep(0.35, 0.7, small));
         const float3 litter = lerp(float3(0.026, 0.018, 0.010), brown, leaf * leaf) * (0.6 + 0.7 * small);
         const float shrubby = smoothstep(0.42, 0.62, 0.55 * mid + 0.45 * small + 0.28 * (soil.z - 0.5));
-        ground = lerp(ground, lerp(litter, bayLeaves(near.w) * 1.15, 0.75 * shrubby * smoothstep(25.0, 120.0, range)), under * (1.0 - 0.7 * rock));
+        // Far away saplings and bushes close every gap between the crowns.
+        const float filled = lerp(0.75 * shrubby * smoothstep(25.0, 120.0, range), 0.96, smoothstep(110.0, 300.0, range));
+        const float tuft = lerp(near.w, saturate(0.25 + 0.5 * small + 0.5 * (far.w - 0.5)), smoothstep(110.0, 300.0, range));
+        ground = lerp(ground, lerp(litter, bayLeaves(tuft) * 1.15, filled), under * (1.0 - 0.7 * rock));
         fallen = close * 0.0055 * turned(float2(leaves.x.w, leaves.y.w), 0.6, -0.8);
     }
     // Past the reach of the pictures: the mean of the crowns with the shade between them.

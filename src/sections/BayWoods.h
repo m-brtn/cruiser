@@ -24,6 +24,12 @@ struct Flora {
         // Sea stacks stand with their waterline on the sea and not with their foot on the bed. They have no picture:
         // their models show at any distance.
         bool landmark() const { return name.starts_with("rock-stack"); }
+        // A broadleaf tree or bush, whose crown is wide and flat in one place and narrow and tall in another.
+        bool spreads() const {
+            for (const char* kin : {"canopy-tree", "mahogany", "gumbo-limbo", "white-cedar", "sea-grape", "thorn-acacia", "tan-tan"})
+                if (name.starts_with(kin)) return true;
+            return false;
+        }
         // How deep its foot stands in the ground (m).
         float sunk(float size) const { return rock() ? (name.starts_with("rock-boulder") ? .24f : .14f) * height * size : .04f; }
     };
@@ -35,6 +41,8 @@ struct Flora {
         glm::vec2 at;
         float size, yaw, shade; // yaw in radians, shade 0..1
         unsigned model;
+        float wide, tall; // its size across and upward
+        glm::vec3 scale() const { return {wide, tall, wide}; }
     };
     std::vector<Model> models;
     int squares = 0; // a side, of 64 m
@@ -53,9 +61,20 @@ struct Flora {
         const auto& m = models[r.model];
         return std::max(m.height, .8f * m.reach) * sizeUnit * float(r.size) < 3.3f;
     }
+    // The width of a crown over that of its model. What it gains across it loses in height (baywood.hlsl has the same
+    // rule): a wood of equal domes looks like a heap of peas from the air.
+    static constexpr float narrowest = .88f, widest = 1.38f;
+    float broad(const Record& r) const {
+        if (!models[r.model].spreads()) return 1;
+        std::uint32_t h = r.x * 73856093u ^ r.z * 19349663u;
+        h = (h ^ h >> 13) * 0x5bd1e995u;
+        return glm::mix(narrowest, widest, float((h ^ h >> 15) & 0xffffu) / 65535.f);
+    }
+    static float rise(float broad) { return 1.5f - .5f * broad; }
     Plant plant(const Record& r) const {
+        const float size = sizeUnit * float(r.size), across = broad(r);
         return {{west + side * (float(r.x) + .5f) / 65536.f, north + side * (float(r.z) + .5f) / 65536.f},
-                sizeUnit * float(r.size), float(r.yaw) * (6.2831853f / 256.f), float(r.shade) / 255.f, r.model};
+                size, float(r.yaw) * (6.2831853f / 256.f), float(r.shade) / 255.f, r.model, size * across, size * rise(across)};
     }
 };
 
@@ -91,7 +110,7 @@ struct Stance {
         glm::mat4 lie(1);
         lie[0][1] = slope.x;
         lie[2][1] = slope.y;
-        return glm::scale(glm::rotate(glm::translate(glm::mat4(1), foot) * lie, plant.yaw, glm::vec3(0, 1, 0)), glm::vec3(plant.size));
+        return glm::scale(glm::rotate(glm::translate(glm::mat4(1), foot) * lie, plant.yaw, glm::vec3(0, 1, 0)), plant.scale());
     }
 };
 inline Stance standing(const Survey& survey, const Flora::Model& model, const Flora::Plant& plant) {
@@ -102,13 +121,13 @@ inline Stance standing(const Survey& survey, const Flora::Model& model, const Fl
 }
 
 // Some crowns are darker than others (baywood.hlsl has the same numbers).
-inline float brightness(const Flora::Record& r) { return glm::mix(.80f, 1.17f, glm::fract(float(r.yaw) * .6180339f)); }
+inline float brightness(const Flora::Record& r) { return glm::mix(.66f, 1.27f, glm::fract(float(r.yaw) * .6180339f)); }
 // A number of its own for each plant, 0..1, spread evenly and without regard to its hue and brightness (baywood.hlsl
 // has the same numbers).
 inline float lot(const Flora::Record& r) { return float((75u * r.yaw + 57u * r.shade) & 255u) / 255.f; }
 // Cool to warm greens, and past .84 the bronze of a dry season (baywood.hlsl has the same numbers).
 inline glm::vec3 crownTint(float shade) {
-    return glm::mix(glm::mix(glm::vec3(.80f, 1.f, 1.02f), glm::vec3(1.f, 1.f, .74f), glm::min(1.f, shade / .82f)),
+    return glm::mix(glm::mix(glm::vec3(.79f, .96f, 1.00f), glm::vec3(1.12f, 1.03f, .64f), glm::min(1.f, shade / .82f)),
                     glm::vec3(1.38f, 1.00f, .60f), glm::smoothstep(.84f, .92f, shade));
 }
 

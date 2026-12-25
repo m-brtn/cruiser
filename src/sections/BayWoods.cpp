@@ -91,18 +91,18 @@ std::vector<MeshStream::Part> grow(const Survey& survey, const Flora& flora, int
                 const auto plant = flora.plant(record);
                 const auto [normal, deeper] = seat(survey, plant.at, model.reach * plant.size, model.rock());
                 const float ground = survey.ground(plant.at) - model.sunk(plant.size) - deeper;
-                const float half = model.half * plant.size, middle = model.centre * plant.size;
+                const float half = model.half * plant.size, middle = model.centre * plant.tall;
                 const float close = survey.plantsAt(plant.at).x;
                 const glm::vec3 foot(plant.at.x - centre.x, ground, plant.at.y - centre.y);
                 Vertex v;
                 v.position = foot + glm::vec3(0, middle, 0);
                 v.normal = normal;
-                v.tangent = {glm::clamp(middle / 32.f, 0.f, 1.f), model.skirt, 0, 1};
+                v.tangent = {glm::clamp(middle / 32.f, 0.f, 1.f), model.skirt, .5f * plant.wide / plant.size, 1};
                 v.uv = 2.f * glm::vec2(record.model, record.yaw);
                 v.color = {plant.shade, shrubs ? .35f * glm::smoothstep(.2f, .7f, close) : glm::smoothstep(.35f, .85f, close), 0, half};
                 quad(pictures, v);
-                low = glm::min(low, v.position - 1.7f * half);
-                high = glm::max(high, v.position + 1.7f * half);
+                low = glm::min(low, v.position - 2.f * half);
+                high = glm::max(high, v.position + 2.f * half);
                 if (close < .55f) {
                     v.position = foot;
                     quad(shade, v);
