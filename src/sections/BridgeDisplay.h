@@ -1,5 +1,6 @@
 #pragma once
 
+#include "EngineRevs.h"
 #include "SoundingGrid.h"
 #include "VehicleAudio.h"
 #include <quench/core/Log.h>
@@ -281,19 +282,24 @@ struct BridgeDisplay {
         return true;
     }
 
+    // One channel holds what a twin tachometer shows: the figures in tens of rpm
+    // and, in the fraction, the needle over 10000. bridge.hlsl takes them apart.
+    static float tachometer(const EngineRevs& revs, int i) {
+        return std::round(.1f * revs.figure[i]) + glm::clamp(revs.crank[i], 0.f, 9999.f) * .0001f;
+    }
+    static float figure(float tachometer) { return 10.f * std::floor(tachometer); }
+
     void update(quench::render::Scene& scene, const glm::mat4& pose, float heading, float speed, float depth,
-                float rudder, float throttle, V wind, float dimmer, float sweep, glm::vec3 outboards = {}) {
+                float rudder, const EngineRevs& revs, V wind, float dimmer, float sweep) {
         const auto compass = [](float radians) { return glm::mod(std::round(glm::degrees(radians)), 360.f); };
         // The card and the needles turn smoothly. The shader rounds the figures.
         panel.params[0] = {glm::mod(glm::degrees(-heading), 360.f), std::abs(speed) * 1.94384f, std::max(depth, 0.f), rudder * 100.f};
-        if (outboards.x > 0.f) {
+        if (revs.count() == 3) {
             // Angler uses the auxiliary channels for three independent engines.
-            panel.params[1] = glm::vec4(outboards, -1.f);
+            panel.params[1] = {revs.figure[0], revs.figure[1], revs.figure[2], -1.f};
         } else {
-            const float rpm = express ? VehicleAudio::sportRpm(std::abs(throttle), std::abs(speed))
-                                      : VehicleAudio::yachtRpm(std::abs(throttle));
-            panel.params[1] = {glm::length(wind) * 1.94384f, compass(std::atan2(-wind.x, wind.y)),
-                               VehicleAudio::sideRpm(rpm, -1), VehicleAudio::sideRpm(rpm, 1)};
+            panel.params[1] = {glm::length(wind) * 1.94384f, compass(std::atan2(-wind.x, wind.y)), tachometer(revs, 0),
+                               tachometer(revs, 1)};
         }
         panel.params[2] = {glm::degrees(std::asin(glm::clamp(-pose[2].y, -1.f, 1.f))),
                            glm::degrees(std::atan2(pose[0].y, pose[1].y)), dimmer, sweep};

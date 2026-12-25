@@ -21,10 +21,13 @@ expect rider_x < .26
 expect rider_z < 1.045
 until console_live == 1 5
 expect angler_charts > 0
-# The outer cranks straddle the centre by 0.35% at idle and under power.
-expect angler_rpm_port == 757.34
-expect angler_rpm_centre == 760
-expect angler_rpm_starboard == 762.66
+# Each engine idles on its own and wanders by a few rpm. The figures step by 10.
+expect angler_rpm_port > 745
+expect angler_rpm_port < 775
+expect angler_rpm_centre > 745
+expect angler_rpm_centre < 775
+expect angler_rpm_starboard > 745
+expect angler_rpm_starboard < 775
 expect console_depth > 0
 expect console_hdg >= 0
 expect console_hdg < 360
@@ -52,10 +55,15 @@ expect console_hdg > 18
 expect rider_sway > .003
 capture angler-turn.png
 up D
-until angler_rpm_centre > 5899 3
-expect angler_rpm_port == 5879.35
-expect angler_rpm_centre == 5900
-expect angler_rpm_starboard == 5920.65
+# Under power the controls hold the three together.
+until angler_rpm_centre > 5870 3
+wait .3
+expect angler_rpm_port > 5870
+expect angler_rpm_port < 5930
+expect angler_rpm_centre > 5870
+expect angler_rpm_centre < 5930
+expect angler_rpm_starboard > 5870
+expect angler_rpm_starboard < 5930
 up W
 tap V
 expect rider_view == 2

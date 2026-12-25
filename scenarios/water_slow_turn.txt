@@ -1,0 +1,84 @@
+# Boats answer the helm at a crawl: the Angler under way with its engines out of gear, the Jet 190 on its idling pump.
+# Then both keep their course with the helm centred. Flat water without wind.
+section water
+windows off
+set helm 1
+set quality medium
+set clouds off
+# A cruise brings its own sea.
+set cruise angler
+until craft_lod == 0 12
+until outboard_ready == 1 12
+set sea calm
+set wind 0
+set swell 0
+set boat_x -60
+set boat_z -1400
+set boat_yaw 0
+camera 120 16 16
+wait .4
+expect significant_height < 0.01
+down D
+wait 1
+# The full lock of 26 degrees. On the plane it is 19 to 21.
+expect drive_angle > 25
+expect drive_angle < 26.5
+expect boat_speed < .2
+mark boat_yaw
+down W
+wait 2
+# 25 degrees before the hull's hold followed its speed, 48 since.
+expect d_boat_yaw < -36
+until boat_speed > 10 10
+expect drive_angle > 18
+expect drive_angle < 20.5
+up W
+up D
+until boat_speed < 5 14
+mark boat_yaw
+down A
+wait 5
+# Out of gear the lower units still steer: about 19 degrees before.
+expect d_boat_yaw > 28
+up A
+wait 1
+capture slow_turn_angler.png
+
+set cruise jet
+until craft_lod == 0 12
+set sea calm
+set wind 0
+set swell 0
+set boat_x -60
+set boat_z -1400
+set boat_yaw 0
+camera 120 16 12
+wait .5
+expect significant_height < 0.01
+expect boat_speed < .5
+mark boat_yaw
+down D
+wait 6
+# In neutral the pump idles and swings the bow without driving the boat off.
+expect d_boat_yaw < -14
+expect boat_speed < .5
+expect boat_speed > -.5
+up D
+wait 2
+down W
+wait .9
+up W
+wait 2
+expect boat_speed > 1
+expect boat_speed < 4
+mark boat_yaw
+wait 4
+expect d_boat_yaw < 8
+expect d_boat_yaw > -8
+mark boat_yaw
+down A
+wait 5
+expect d_boat_yaw > 11
+up A
+capture slow_turn_jet.png
+quit

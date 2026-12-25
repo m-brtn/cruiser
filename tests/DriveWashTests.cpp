@@ -108,7 +108,7 @@ bool rigging(const std::filesystem::path& dir, int level) {
         }
         if (t == 1.f && p.z > 4.35f) sockets[i] |= 2;
         if (t > .25f && t < .75f) sockets[i] |= 4;
-        for (float angle : {-.38f, 0.f, .38f}) {
+        for (float angle : {-FleetBoat::anglerLock, 0.f, FleetBoat::anglerLock}) {
             const auto pose = FleetBoat::riggingPose(angle);
             const auto goal = FleetBoat::outboardPose(x, angle) * glm::vec4(p - V(x, 0, 0), 1);
             const float travel = 4.f * t * (1.f - t) * angle * (.063f - .178f * angle);
@@ -274,7 +274,7 @@ bool placement(const std::filesystem::path& dir, int level, float x) {
         if (extent >= bore && glm::length(glm::vec2(near - hub)) <= radius)
             caseEnd = std::max(caseEnd, hi.z);
     }
-    const float gap = FleetBoat::outboards.back() * std::cos(.38f) - 2.f * std::max(radius, halfWidth);
+    const float gap = FleetBoat::outboards.back() * std::cos(FleetBoat::anglerLock) - 2.f * std::max(radius, halfWidth);
     const float edge = start - caseEnd;
     std::cout << "LOD " << level << (x == 0 ? " XXL" : " XL") << " diameter " << radius * 2
               << " shaft overlap " << axle-start << " blade gap " << edge << " motor gap " << gap
@@ -294,7 +294,7 @@ bool triple() {
     const M body = glm::translate(hull, V(0, .1f, 0));
     for (int k = -64; k <= 64; ++k) {
         const float helm = k / 64.f;
-        for (auto& d : a.dynamics.drives) d.helm = .38f;
+        for (auto& d : a.dynamics.drives) d.helm = FleetBoat::anglerLock;
         a.setControls(1.f / 120, .82f, helm, 12, 0);
         for (int mask = 0; mask < 8; ++mask) {
             V sum{};

@@ -206,7 +206,8 @@ camera 55 15 3.8
 wait 0.4
 capture spark.png
 # Check what the LCD material received, including neutral with the pump idling.
-expect spark_rpm == 1300
+expect spark_rpm > 1280
+expect spark_rpm < 1320
 expect spark_gear == 0
 set rider_view 1
 wait .15

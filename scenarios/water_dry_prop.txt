@@ -1,0 +1,39 @@
+# A pump or a propeller that leaves the water loses its load: the engine races to its limiter and settles again.
+section water
+windows off
+set cruise spark
+set dither 0
+wait .5
+set sea gale
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+wait 1
+expect prop_wet > .9
+expect engine_race < 1.012
+down W
+until prop_wet < .01 15
+wait .1
+expect engine_race > 1.02
+expect spark_rpm > 8050
+until engine_race < 1.01 6
+expect prop_wet > .5
+up W
+# Three outboards: a crest uncovers one of the outer two first, and only that engine races.
+set cruise angler
+wait .5
+set sea gale
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set rider_view 1
+wait 1
+down W
+until prop_wet < .01 25
+until engine_race > 1.03 1
+wait .1
+until angler_rpm_port > 6050 1
+expect angler_rpm_centre < 5960
+until engine_race < 1.01 4
+up W
+quit

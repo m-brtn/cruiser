@@ -64,6 +64,7 @@ struct FleetBoat {
         quench::render::SurfaceId fabric{};
         quench::render::SurfaceId bulkhead{};
         bool lamps = false;
+        float revs = 1.f; // the engine's crank over its nominal speed
     };
     struct Display {
         quench::render::MaterialId material{};
@@ -76,6 +77,9 @@ struct FleetBoat {
     Dynamics::Control control;
     Dynamics::Loads loads;
     V half{}, origin{};
+    // m2 of strakes, ride plate and sponsons under the stern of a jet boat. Without them it would not hold a course at
+    // a crawl. The planing hull's own side load includes them.
+    float skeg = 0.f;
     float transom = 0.f; // m aft of the middle, where the running bottom ends (0: half the hull's length)
     std::array<std::array<Id, Count>, 4> models{};
     int lod = -1;
@@ -154,6 +158,9 @@ struct FleetBoat {
     static constexpr V anglerOutlet(float x) { return anglerHub(x) - V(0, .1f, 0); }
     static constexpr V anglerFoil(float x) { return anglerOutlet(x) + V(0, .049f, -.309f); }
     static constexpr float anglerDiameter = .36f;
+    // Full lock is for manoeuvring: 26 degrees leave 34 mm between the engines. The helm closes it to the second value
+    // before the hull comes onto the plane.
+    static constexpr float anglerLock = .46f, anglerRunningLock = .38f;
     // Rivaro exports are centred independently of their host boats.
     // Keep the discharge and the rotating propeller on the same axis.
     struct Auxiliary {
@@ -237,11 +244,11 @@ struct FleetBoat {
                 b.foils.push_back({{0, -.42f, -.75f}, .065f});
                 for (float x : outboards) {
                     // The submerged lower units steer even when the props unload on plane.
-                    b.foils.push_back({anglerFoil(x) + V(x, 0, 0), .045f, .38f});
+                    b.foils.push_back({anglerFoil(x) + V(x, 0, 0), .045f, anglerLock});
                     b.drives.push_back({.outlet = anglerOutlet(x) + V(x, 0, 0),
                                         .thrust = 7100,
                                         .freeSpeed = 26.f,
-                                        .helm = .38f,
+                                        .helm = anglerLock,
                                         .diameter = anglerDiameter});
                 }
             }
@@ -288,7 +295,10 @@ struct FleetBoat {
                                 .intake = {0, -.37f, 1.58f},
                                 .helm = .39f,
                                 .diameter = .155f,
-                                .jetSpeed = 21.f});
+                                .jetSpeed = 21.f,
+                                .idle = .16f}); // 1300 rpm: the nozzle steers with the throttle released
+            skeg = .02f;
+            b.foils.push_back({{0, -.36f, 2.2f}, skeg});
         } else if (type == Spark) {
             member(Body, "spark-hull");
             member(Wheel, "spark-bars");
@@ -308,6 +318,8 @@ struct FleetBoat {
                                 .helm = .38f,
                                 .diameter = .113f,
                                 .jetSpeed = 20.55f});
+            skeg = .015f;
+            b.foils.push_back({{0, -.30f, 1.1f}, skeg});
         } else if (type == Sloop) {
             member(Body, "sloop-22");
             member(Main, "sloop-22-main");
@@ -352,6 +364,12 @@ struct FleetBoat {
         }
     }
 
+    // How far the hull has come onto the plane, as BoatDynamics takes it: 0 afloat, 1 planing.
+    float onPlane(float speed) const {
+        const float planing = dynamics.hulls.front().planingSpeed;
+        return planing > 0.f ? glm::smoothstep(.35f, 1.f, speed / planing) : 0.f;
+    }
+
     void setControls(float dt, float throttle, float rudder, float speed, float yawRate) {
         control.helm = rudder;
         // One in/out control pays out each sheet in proportion to its
@@ -361,6 +379,7 @@ struct FleetBoat {
                 dynamics.sails[i].maxSheet = SailRig::cut(type == Tiki, i == 1).maxSheet(control.sheetLimit);
         }
         for (auto& motor : dynamics.drives) motor.command = throttle;
+        if (skeg > 0.f) dynamics.foils.front().area = skeg * (1.f - onPlane(speed));
         auto& drive = dynamics.drives.front();
         if (type == Jet) {
             const auto swivel = nozzlePose(singleJet, control.helm * drive.helm);
@@ -368,11 +387,9 @@ struct FleetBoat {
             // On plane the outside chine takes more of the load. Shift the
             // support opposite the turn, proportional to lateral acceleration.
             // Starboard turns have negative yaw rate in world coordinates.
-            const auto& hull = dynamics.hulls.front();
-            const float run = glm::smoothstep(.35f * hull.planingSpeed, hull.planingSpeed, speed);
             const float lateralG = -speed * yawRate / 9.81f;
-            const float limit = .12f * hull.beam;
-            control.balance = run * std::clamp(.40f * lateralG, -limit, limit);
+            const float limit = .12f * dynamics.hulls.front().beam;
+            control.balance = onPlane(speed) * std::clamp(.40f * lateralG, -limit, limit);
         }
         if (type == Thunder) {
             // Accelerate the pumps together. Limit vectoring as jet momentum
@@ -392,7 +409,9 @@ struct FleetBoat {
             }
         }
         if (type == Angler) {
-            control.helm *= glm::mix(1.f, .88f, glm::smoothstep(3.f, 17.f, std::abs(speed)));
+            const float turn = control.helm * glm::mix(1.f, .88f, glm::smoothstep(3.f, 17.f, std::abs(speed)));
+            const float lock = glm::mix(anglerLock, anglerRunningLock, glm::smoothstep(2.f, 6.f, std::abs(speed)));
+            control.helm = turn * (lock / anglerLock);
             const float angle = control.helm * drive.helm;
             for (size_t i = 0; i < outboards.size(); ++i) {
                 const auto swivel = outboardPose(outboards[i], angle);
@@ -400,7 +419,7 @@ struct FleetBoat {
                 dynamics.foils[1 + i].centre = V(swivel * glm::vec4(anglerFoil(outboards[i]), 1));
             }
             // The outside chine carries more load in a powered turn.
-            control.balance = .20f * control.helm * glm::smoothstep(2.f, 11.f, speed);
+            control.balance = .20f * turn * glm::smoothstep(2.f, 11.f, speed);
         }
         if (type == Spark) {
             // Ease the pump onto plane. Keep full bucket braking available.
@@ -418,6 +437,15 @@ struct FleetBoat {
         for (auto& pump : dynamics.drives)
             if (pump.type == Dynamics::Propulsion::Waterjet && pump.command < 0.f)
                 pump.command *= glm::mix(.47f, 1.f, glm::smoothstep(-2.8f, 1.f, speed));
+    }
+
+    // The solver takes the same share of a turn away every second, at a crawl as at full speed. Off the plane that held
+    // the bow harder than the water does, which BoatDynamics works out from the boat's way: give the share back there.
+    void turnFreely(const Dynamics::Motion& body, float speed, float damping) {
+        const float run = onPlane(speed);
+        const float inertia = dynamics.mass / 3.f * (half.x * half.x + half.z * half.z);
+        const V up = body.rotation * V(0, 1, 0);
+        loads.torque += up * (damping * (1.f - run) * inertia * glm::dot(body.angular, up));
     }
 
     // A crest breaks away under a hull that it already throws up. Boats still leap off the big ones, but lower: in full
@@ -536,7 +564,7 @@ struct FleetBoat {
         Display next{model->parts()[0].material};
         if (!rider.capsized) {
             next.kmh = std::min(99, int(std::round(std::abs(rider.speed) * 3.6f)));
-            next.rpm = int(std::round(1300.f + 6600.f * std::abs(drive.rpm)));
+            next.rpm = 10 * int(std::round((130.f + 660.f * std::abs(drive.rpm)) * rider.revs));
             // Neutral while the bucket crosses the jet, and on release
             // even if the hull is coasting in the previous direction.
             if (rider.throttle > .03f && drive.bucket < .35f) next.gear = 1;
@@ -608,7 +636,7 @@ struct FleetBoat {
             // Dial zero is 135 degrees left of vertical. The two existing
             // pointers are parked at different angles in the library.
             const auto travel = [](float t) { return glm::radians(135.f - 270.f * std::clamp(t, 0.f, 1.f)); };
-            const float rpm = rider.capsized ? 0.f : std::abs(dynamics.drives.front().rpm);
+            const float rpm = rider.capsized ? 0.f : std::abs(dynamics.drives.front().rpm) * rider.revs;
             jetPanel.y = travel(std::abs(rider.speed) * (1.9438445f / 50.f)) - 2.32f;
             jetPanel.z = travel(rpm) - 1.945f;
         }
@@ -727,7 +755,8 @@ struct FleetBoat {
             draw(ReversePiston, linkage.piston);
             // The rotor stays on the pump shaft while the ball turns.
             // Stay below half a blade pitch per frame to avoid reversal.
-            spin = std::remainder(spin + .94f * std::tanh(drive.rpm * 185.f * dt / .94f), glm::two_pi<float>());
+            const float shaft = rider.capsized ? drive.rpm : std::max(drive.rpm, drive.idle);
+            spin = std::remainder(spin + .94f * std::tanh(shaft * 185.f * dt / .94f), glm::two_pi<float>());
             draw(Propeller, rotate(hull, singleJet, {0, 0, 1}, spin));
             draw(Wheel, rotate(hull, {.602f, .876f, -.193f}, {0, .382683f, .92388f}, -helm * 2.f));
             updateJetPanel(assets, rider, cut);

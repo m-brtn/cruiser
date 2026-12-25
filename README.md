@@ -1,6 +1,6 @@
 # Cruiser: Saltbay
 
-Cruiser: Saltbay is a coastal boating game built on [Quench 0.40.0](https://github.com/m-brtn/Quench/releases/tag/v0.40.0).
+Cruiser: Saltbay is a coastal boating game built on [Quench 0.41.0](https://github.com/m-brtn/Quench/releases/tag/v0.41.0).
 Cruise a [great bay](#great-bay) under wooded mountains, fly the Cay 172 over the ridges or direct the fleet from the chart.
 
 [Try the WebGPU boating demo](https://m-brtn.github.io/Quench/?--helm) ·
@@ -626,14 +626,20 @@ back, also on its way. Shut, it lets 15% of the light into the cabin. Check it w
   the scene contacts. It does not model radio propagation.
 - Angler has a port chartplotter and a second display for speed, depth and
   heading. Its lower panel shows radar. Three digital tachometers follow the
-  port, centre and starboard drives individually. Like Sport Cruiser, the
-  outer engines run 0.35% below and above nominal crank speed on both
-  the gauges and the soundtrack. The centre engine stays at its own
-  nominal speed. This offset leaves thrust unchanged. The two throttle levers
+  port, centre and starboard drives individually. The two throttle levers
   move together and control all three outboards.
   Selecting Angler powers the displays, including in the exterior view.
   The overview includes the lower radar panel. The wiper and upper vent
   stay in their parked positions.
+- No engine holds one exact speed. At idle each one wanders by a few rpm on
+  its own. From about 800 to 1200 rpm the controls bring the engines of one
+  boat together, as on real twin and triple installations, and they move by
+  up to 0.3% as one. The revs swing slightly as the boat pitches, and a
+  propeller that leaves the water races up to the limiter. Gauges and sound
+  share these revs on every boat. The figures step by 10 rpm, up to four
+  times a second on the bridges and Angler, and the needles move smoothly.
+  Thrust does not depend on any of this. The sizes are estimates, see
+  `src/sections/EngineRevs.h`.
 - All three charts stay north-up and cover 300 metres either side of centre.
   They sample the same seabed used for grounding. The depth reading includes
   wave elevation. The display print and seat sheet are shared across levels.
@@ -827,6 +833,13 @@ the gate and split the flow into two streams. The stream depends on the water
 picked up by the intake and the height of the outlet relative to each wave.
 Clear of the water it falls as a rope that breaks into strands and drops.
 At full speed in a swell the intake can lift out for a moment and cut the jet.
+
+At low speed the boats turn on circles of a few lengths. With the throttle released the
+pump of Jet 190 idles, so **A** and **D** still swing the bow, even at rest. The
+outboards of Angler steer up to 26 degrees below about 4 knots, 21 at 12 knots and 19 at full
+speed. Out of gear they steer as long as the boat has way. On Spark 90 and Thunder the pumps stop
+with the throttle, so give a little power to turn. Any slow boat yaws more in waves than at speed.
+Check it with `ctest --preset release -R water_slow_turn --output-on-failure`.
 
 For scripted captures, `set helm_hud 0` hides the instrument overlay and
 touch controls while keeping helm input, camera tracking and hull motion.

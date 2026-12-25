@@ -16,7 +16,7 @@ of new and updated models and how to check it in the game.
   Check that the engines clear the transom and each other on the way up and down.
   Once a propeller is fully out of the water, its thrust and the jet behind it should disappear.
 
-  [Boat and engine models](assets_src/vessels/CREDITS.md) · [Mounts and steering of the Angler's engines](src/sections/FleetBoat.h#L188-L205) · [Propeller check](scenarios/water_outboard.txt)
+  [Boat and engine models](assets_src/vessels/CREDITS.md) · [Mounts and steering of the Angler's engines](src/sections/FleetBoat.h#L195-L212) · [Propeller check](scenarios/water_outboard.txt)
 
 - [ ] **Finish the main menu.** Start, Settings and Quit are cards, and the way into the game works.
   - [ ] **Decide what other cards it needs.** The modes, the fleet or the last cruise.

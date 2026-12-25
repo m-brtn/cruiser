@@ -274,9 +274,10 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
         float rpm = i.color.r<.85 ? aux.x : i.color.r<.95 ? aux.y : aux.z;
         digits = reading(p-float2(267,297),dx,dy,40,rpm,4,false,false);
     } else if (index==1 || index==8) {
+        // The figures refresh a few times a second, the needle every frame.
         float2 q = p-float2(left ? 267 : 757,303);
-        float rpm = left ? aux.z : aux.w;
-        digits = reading(q,dx,dy,48,rpm,4,false,false);
+        float rpm = frac(left ? aux.z : aux.w)*10000;
+        digits = reading(q,dx,dy,48,10*floor(left ? aux.z : aux.w),4,false,false);
         light = lerp(light,amber,needle(q,(index==1?.1:.06)*rpm-120,107,177,aa));
     } else if (index==10) {
         if (left) {
@@ -291,8 +292,8 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
         if (p.x<775) {
             bool port = p.x<390;
             float2 q = p-float2(port ? 199 : 589,270);
-            float rpm = port ? aux.z : aux.w;
-            digits = reading(q,dx,dy,39,rpm,4,false,false);
+            float rpm = frac(port ? aux.z : aux.w)*10000;
+            digits = reading(q,dx,dy,39,10*floor(port ? aux.z : aux.w),4,false,false);
             light = lerp(light,amber,needle(q,.06*rpm-120,92,154,aa));
         } else {
             int row = p.y<232 ? 0 : p.y<347 ? 1 : 2;

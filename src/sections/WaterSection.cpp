@@ -36,6 +36,7 @@
 #include "Demo.h"
 #include "DriveWash.h"
 #include "EelgrassStream.h"
+#include "EngineRevs.h"
 #include "FastbackModel.h"
 #include "Flamingo.h"
 #include "FleetBoat.h"
@@ -790,6 +791,7 @@ struct VesselMotion {
     float m_throttle = 0.0f; // -0.4 (astern) .. 1
     float m_rudder = 0.0f;   // -1 (to port) .. 1 (to starboard)
     float m_propPhase = 0;
+    EngineRevs m_revs; // crank speeds for the gauges and the sound
     float m_boatSpeed = 0.0f;  // m/s through the water, along its heading
     glm::vec2 m_wakeLoads{0.f}; // port and starboard inputs to the surface foam field
     yacht::Ride m_yachtRide;
@@ -4539,6 +4541,7 @@ public:
             if (strategyFoam()) m_trails.advance(sectionTime, m_foamCurrent);
             else if (m_foamVisible || m_trails.time != 0) m_trails = {};
         }
+        turnEngines(m_freeze || (m_strategy && m_strategy->paused) ? 0.f : float(std::min(frameDt, .1)));
         floatThings();
         updateBeacon();
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
@@ -4673,9 +4676,83 @@ public:
 
     std::array<CayFlight::Contact, 4> m_soundContacts{};
 
-    static float anglerRpm(float drive, unsigned index) {
-        const float crank = glm::mix(FleetBoat::harbourIdle, FleetBoat::anglerRated, std::abs(drive));
-        return VehicleAudio::sideRpm(crank, float(index) - 1.f);
+    bool threeOutboards(Vessel id) const { return id == Vessel::Bowrider && m_craft.type == FleetBoat::Angler; }
+    unsigned engineCount(Vessel id) const {
+        return threeOutboards(id) ? unsigned(FleetBoat::outboards.size()) : id == Vessel::Bowrider ? 1u : 2u;
+    }
+    // Where one engine's propeller turns. The sound and the revs read the water there.
+    glm::mat4 driveHub(const VesselMotion& ship, Vessel id, unsigned i) const {
+        const auto& hull = ship.m_boat.transform;
+        if (threeOutboards(id)) {
+            const float x = FleetBoat::outboards[i];
+            const float angle = m_craft.control.helm * m_craft.dynamics.drives[i].helm;
+            return glm::translate(hull * FleetBoat::outboardPose(x, angle), FleetBoat::anglerHub(x));
+        }
+        if (id == Vessel::Bowrider) return m_craft ? m_propPose : outboardHub(hull, ship.m_rudder);
+        return TwinDrive::hub(hull, id == Vessel::Yacht, i == 0 ? -1.f : 1.f, ship.m_rudder);
+    }
+    // Wetted part of the propeller, or of the intake that feeds a pump.
+    float driveImmersion(const VesselMotion& ship, Vessel id, unsigned i) const {
+        const auto depth = [&](glm::vec3 p) { return m_desc.level + waterAt({p.x, p.z}) - p.y; };
+        if (id == Vessel::Bowrider && m_craft) {
+            const auto& d = m_craft.dynamics.drives[i];
+            if (d.type == FleetBoat::Dynamics::Propulsion::Waterjet)
+                return glm::smoothstep(0.f, .14f, depth(ship.m_boat.transform *
+                                                        glm::vec4(d.intake + glm::vec3(0, kHullCentre, 0), 1)));
+        }
+        const float radius = threeOutboards(id)       ? FleetBoat::anglerDiameter * .5f
+                             : id == Vessel::Bowrider ? Bowrider::propRadius
+                             : id == Vessel::Cruiser  ? .232f
+                                                      : .77f;
+        return glm::smoothstep(-radius, radius, depth(driveHub(ship, id, i)[3]));
+    }
+    // The speed that the throttle and the load ask of one engine.
+    EngineRevs::Engine engineDemand(const VesselMotion& ship, Vessel id, unsigned i) const {
+        const float load = std::abs(ship.m_throttle), speed = std::abs(ship.m_boatSpeed);
+        EngineRevs::Engine e{.load = load, .immersion = driveImmersion(ship, id, i)};
+        if (id == Vessel::Bowrider && m_craft) {
+            const auto type = m_craft.type;
+            const float turns = std::abs(m_craft.dynamics.drives[i].rpm);
+            e.idle = m_craft.rigged()             ? 800.f
+                     : type == FleetBoat::Thunder ? 740.f
+                     : m_craft.harbourHull()      ? FleetBoat::harbourIdle
+                                                  : 1300.f;
+            e.rated = m_craft.rigged()             ? 5500.f
+                      : type == FleetBoat::Thunder ? 5250.f + 1550.f * m_craft.boost
+                      : type == FleetBoat::Pilot   ? 3200.f
+                      : type == FleetBoat::Angler  ? FleetBoat::anglerRated
+                      : type == FleetBoat::Spark   ? 7900.f
+                                                   : 7400.f;
+            e.load = std::abs(m_craft.dynamics.drives[i].command);
+            e.nominal = glm::mix(e.idle, e.rated, turns);
+        } else if (id == Vessel::Bowrider) {
+            e.idle = 760.f;
+            e.rated = 5500.f;
+            e.nominal = glm::mix(e.idle, glm::min(e.rated, 2850.f + 205.f * speed), load);
+        } else if (id == Vessel::Cruiser) {
+            e.idle = VehicleAudio::sportRpm(0.f, 0.f);
+            e.rated = 3500.f;
+            e.nominal = VehicleAudio::sportRpm(load, speed);
+        } else {
+            e.idle = VehicleAudio::yachtRpm(0.f);
+            e.rated = VehicleAudio::yachtRpm(1.f);
+            e.nominal = VehicleAudio::yachtRpm(load);
+        }
+        return e;
+    }
+
+    void turnEngines(float dt) {
+        for (const auto id : {Vessel::Bowrider, Vessel::Cruiser, Vessel::Yacht}) {
+            if (!m_strategy && id != m_model) continue;
+            auto& ship = id == m_model ? static_cast<VesselMotion&>(*this) : m_berths[int(id)];
+            std::array<EngineRevs::Engine, EngineRevs::most> engines;
+            unsigned count = 0;
+            if (!ship.capsized() && (m_strategy || (!m_car && !flying())))
+                for (; count < engineCount(id); ++count) engines[count] = engineDemand(ship, id, count);
+            ship.m_revs.seed = 1u + unsigned(id) + 4u * unsigned(id == Vessel::Bowrider && m_craft ? m_craft.type : 0);
+            const float trim = std::asin(glm::clamp(-ship.m_boat.transform[2].y, -1.f, 1.f));
+            ship.m_revs.update(std::span(engines).first(count), trim, dt);
+        }
     }
 
     void updateVehicleAudio(audio::AudioSystem& mix, float dt) {
@@ -4751,9 +4828,6 @@ public:
                                     : sport ? cruiserPropSpeed
                                             : yachtPropSpeed) *
                                    60.f / glm::two_pi<float>();
-            const float crank = launch  ? glm::mix(760.f, glm::min(5500.f, 2850.f + 205.f * speed), load)
-                                : sport ? VehicleAudio::sportRpm(load, speed)
-                                        : VehicleAudio::yachtRpm(load);
             const auto immersion = [&](glm::vec3 p) { return m_desc.level + waterAt({p.x, p.z}) - p.y; };
             const auto local = [&](float x, float height, float station) {
                 return glm::vec3(hull.transform * glm::vec4(x, height, -station, 1.f));
@@ -4786,12 +4860,8 @@ public:
             }
 
             // The launch slot can switch between Angler's three outboards and a single engine.
-            const bool angler = launch && m_craft.type == FleetBoat::Angler;
-            const auto count = angler ? FleetBoat::outboards.size() : launch ? 1u : 2u;
-            const float radius = angler ? FleetBoat::anglerDiameter * .5f
-                                 : launch ? Bowrider::propRadius
-                                 : sport  ? .232f
-                                          : .77f;
+            const bool angler = threeOutboards(id);
+            const auto count = engineCount(id);
             // Share the single outboard's sound power between three independent voices.
             const float motorGain = angler           ? .72f / std::sqrt(3.f)
                                     : m_craft.rigged() ? .36f
@@ -4804,24 +4874,16 @@ public:
                     continue;
                 }
                 const float side = i == 0 ? -1.f : 1.f;
-                auto hub = m_craft  ? m_propPose
-                           : launch ? outboardHub(hull.transform, ship.m_rudder)
-                                    : TwinDrive::hub(hull.transform, !sport, side, ship.m_rudder);
-                if (angler) {
-                    const float x = FleetBoat::outboards[i];
-                    const float angle = m_craft.control.helm * m_craft.dynamics.drives[i].helm;
-                    hub = glm::translate(hull.transform * FleetBoat::outboardPose(x, angle), FleetBoat::anglerHub(x));
-                }
+                const auto hub = driveHub(ship, id, i);
                 const auto at = launch  ? glm::vec3(hub[3]) + glm::vec3(hub[1]) * .94f
                                 : sport ? local(side * TwinDrive::sternPivot.x, .36f, -TwinDrive::sternPivot.z + 1.4f)
                                         : local(side * 1.65f, 1.f, -8.f);
-                const float rpm = launch ? crank : VehicleAudio::sideRpm(crank, side);
-                audio::EngineInput input{.rpm = rpm,
+                // The gauges show the same cranks.
+                audio::EngineInput input{.rpm = ship.m_revs.crank[i],
                                          .load = load,
                                          .propRpm = ship.m_throttle * shaftMax,
                                          .waterSpeed = -glm::dot(velocity, glm::vec3(hub[2])),
-                                         .propImmersion =
-                                             glm::smoothstep(-radius, radius, immersion(glm::vec3(hub[3])))};
+                                         .propImmersion = driveImmersion(ship, id, i)};
                 auto profile = VehicleAudio::profile(kind, i, shaftMax);
                 if (m_craft) {
                     const auto& d = m_craft.dynamics.drives[i];
@@ -4834,7 +4896,6 @@ public:
                     profile.propPitch = aux ? .25f : .185f;
                     profile.hullResonance = aux ? .12f : ski ? .19f : .34f;
                     profile.washGain = aux ? .19f : .27f;
-                    input.rpm = glm::mix(aux ? 800.f : 1300.f, profile.ratedRpm, std::abs(d.rpm));
                     input.propRpm = d.rpm * profile.ratedPropRpm;
                     input.load = std::abs(d.command);
                     if (m_craft.harbourHull()) {
@@ -4843,8 +4904,6 @@ public:
                         profile.ratedRpm = shaft ? 3200.f : FleetBoat::anglerRated;
                         profile.ratedPropRpm = shaft ? 1340.f : 2875.f;
                         profile.propPitch = shaft ? .62f : .45f;
-                        input.rpm = shaft ? glm::mix(FleetBoat::harbourIdle, profile.ratedRpm, std::abs(d.rpm))
-                                          : anglerRpm(d.rpm, i);
                         input.propRpm = d.rpm * profile.ratedPropRpm;
                     }
                     if (m_craft.type == FleetBoat::Thunder) {
@@ -4852,15 +4911,10 @@ public:
                         profile.ratedRpm = 5250.f;
                         profile.ratedPropRpm = 3100.f;
                         profile.propPitch = .71f;
-                        input.rpm = glm::mix(740.f, 5250.f + 1550.f * m_craft.boost, std::abs(d.rpm));
                         input.propRpm = d.rpm * (3100.f + 915.f * m_craft.boost);
                     }
-                    if (d.type == FleetBoat::Dynamics::Propulsion::Waterjet) {
-                        // Flow and impeller spin stay forward in reverse.
-                        auto intake = glm::vec3(hull.transform * glm::vec4(d.intake + glm::vec3(0, kHullCentre, 0), 1));
-                        input.propImmersion = glm::smoothstep(0.f, .14f, immersion(intake));
-                    }
                 }
+                input.propRpm *= ship.m_revs.ratio(i);
                 audioBoat.engines[i].update(mix, profile, input, at, velocity, motorGain,
                                             launch  ? 11.f
                                             : sport ? 14.f
@@ -5764,7 +5818,7 @@ public:
         if (name == "bridge_knots") return m_bridge.panel.params[0].y;
         if (name == "bridge_depth") return m_bridge.panel.params[0].z;
         if (name == "bridge_helm") return m_bridge.panel.params[0].w;
-        if (name == "bridge_rpm") return m_bridge.panel.params[1].z;
+        if (name == "bridge_rpm") return BridgeDisplay::figure(m_bridge.panel.params[1].z);
         if (name == "angler_charts") return m_anglerBridge.uploads;
         if (name == "angler_rpm_port") return m_anglerBridge.panel.params[1].x;
         if (name == "angler_rpm_centre") return m_anglerBridge.panel.params[1].y;
@@ -5846,8 +5900,7 @@ public:
         if (name == "flying") return double(flying());
         if (name == "sport_rpm") {
             const auto& sport = vessel(Vessel::Cruiser);
-            return sport.capsized() ? 0.0
-                                    : VehicleAudio::sportRpm(std::abs(sport.m_throttle), std::abs(sport.m_boatSpeed));
+            return double(sport.m_revs.crank[0]);
         }
         if (name == "bow_splashes")
             return double(isYacht()   ? m_audio.yacht.impacts()
@@ -5986,7 +6039,7 @@ public:
         if (name == "express_spill") return m_express.spill;
         if (name == "express_depth") return m_express.panel.params[0].z;
         if (name == "express_knots") return m_express.panel.params[0].y;
-        if (name == "express_rpm") return m_express.panel.params[1].z;
+        if (name == "express_rpm") return BridgeDisplay::figure(m_express.panel.params[1].z);
         if (name == "express_lod") return m_sportHelm.station.lod;
         if (name == "express_wheel") return glm::degrees(m_sportHelm.rim);
         if (name == "express_gear") return m_sportHelm.gear;
@@ -6059,6 +6112,15 @@ public:
         if (name == "prop_port") return double(m_wash.live(0));
         if (name == "prop_starboard") return double(m_wash.live(1));
         if (name == "prop_phase") return double(m_propPhase);
+        // The driest of the boat's propellers or intakes, 0 to 1, and the fastest engine over the speed asked of it.
+        if (name == "prop_wet" || name == "engine_race") {
+            float wet = 1.f, race = 0.f;
+            for (unsigned i = 0; i < m_revs.count(); ++i) {
+                wet = std::min(wet, driveImmersion(*this, m_model, i));
+                race = std::max(race, m_revs.ratio(i));
+            }
+            return double(name == "prop_wet" ? wet : race);
+        }
         if (name == "prop_bubbles") return m_scene ? double(m_scene->particlesAlive(m_bubbles)) : 0.0;
         if (name == "prop_foam") return m_scene ? double(m_scene->particlesAlive(m_froth)) : 0.0;
         if (name == "spray") return m_scene ? double(bowSpray().drops(*m_scene)) : 0.0;
@@ -7056,7 +7118,7 @@ private:
             m_wheelhouse = m_scans->loadTexture("materials/marine/marine_wheelhouse.ktx2");
         if (!angler && m_wheelhouse.ready()) display.trim(*m_scene, m_wheelhouse->texture(), m_embossing->texture());
         if (!dressBridge(display)) return false;
-        if (!occupied || ship.capsized()) return false;
+        if (!occupied || ship.capsized() || ship.m_revs.count() != (angler ? 3u : 2u)) return false;
         const auto at = ship.m_boat.position;
         BridgeDisplay::Contacts targets;
         for (const auto& buoy : m_buoys) targets.add(buoy.position);
@@ -7076,15 +7138,9 @@ private:
             return false;
         const auto wind = m_weather.windAt(glm::vec3(ship.m_boat.transform * glm::vec4(0, 10, 0, 1)));
         const float dimmer = m_night ? 1.f : glm::smoothstep(-2.f, 8.f, -m_elevation);
-        glm::vec3 outboards{};
-        if (angler) {
-            const auto& drives = m_craft.dynamics.drives;
-            if (drives.size() != FleetBoat::outboards.size()) return false;
-            for (unsigned i = 0; i < drives.size(); ++i) outboards[i] = anglerRpm(drives[i].rpm, i);
-        }
         display.update(*m_scene, ship.m_boat.transform, ship.m_boat.yaw, ship.m_boatSpeed,
-                       m_desc.level + waterAt(at) - bottomAt(at), ship.m_rudder, ship.m_throttle,
-                       {wind.x, wind.z}, dimmer, radarAngle(), outboards);
+                       m_desc.level + waterAt(at) - bottomAt(at), ship.m_rudder, ship.m_revs,
+                       {wind.x, wind.z}, dimmer, radarAngle());
         return true;
     }
 
@@ -7439,7 +7495,7 @@ private:
             m_scene->setTransform(id, pivot(hull, Bowrider::hub, -2.35f * ship.m_rudder, Bowrider::wheelAxis()));
         m_scene->setTransform(lever, pivot(hull, Bowrider::throttlePivot, -0.71f * ship.m_throttle, Bowrider::right));
         m_scene->setTransform(tach,
-                              hull * bowDial(0, ship.m_sail && !ship.capsized() ? 0.12f + 0.83f * std::abs(ship.m_throttle) : 0.f));
+                              hull * bowDial(0, ship.m_sail ? ship.m_revs.crank[0] / 6000.f : 0.f));
         m_scene->setTransform(speed, hull * bowDial(1, speedGauge(ship.m_boatSpeed)));
     }
     Floater bowrider(Scene& scene, glm::vec2 at, float yaw, bool player = false) const {
@@ -9508,6 +9564,7 @@ private:
         }
         m_boostView = 0.f;
         m_throttle = m_rudder = m_propPhase = m_boatSpeed = 0;
+        m_revs = {};
         m_trailTime = -1;
         m_yachtRide = {};
         m_screws = {};
@@ -11142,7 +11199,7 @@ private:
 #endif
             m_craft.place(*m_scans, pose, detailDistance, jumped ? 0.f : float(passed),
                           jumped || cameraCut, {m_displaySurface, m_throttle, m_boatSpeed, capsized(), m_sailSurface,
-                                                m_bulkheadSurface, m_lampsOn});
+                                                m_bulkheadSurface, m_lampsOn, m_revs.ratio(0)});
             m_craftLights.update(*m_scene, m_craft, pose, camera.eye(), m_lampsOn && !capsized());
             const auto body = glm::translate(pose, glm::vec3(0, kHullCentre, 0));
             m_propPose = glm::translate(body, m_craft.dynamics.drives.front().outlet);
@@ -11449,7 +11506,7 @@ private:
             hull.mMassPropertiesOverride.mMass = hullSpec().mass;
             // The water's own drag is quadratic and leaves a slow bobbing for long: some damping calms it.
             hull.mLinearDamping = hullDamping();
-            hull.mAngularDamping = 0.9f;
+            hull.mAngularDamping = kTurnDamping;
             hull.mAllowSleeping = false;
             m_hull = m_world->bodies().CreateAndAddBody(hull, JPH::EActivation::Activate);
             m_owed = 0.0;
@@ -11529,6 +11586,7 @@ private:
     }
 
     float hullDamping() const { return m_craft ? .017f : .12f; } // of the body's velocity (1/s)
+    static constexpr float kTurnDamping = .9f;                   // of its angular velocity (1/s)
 
     void applyHullForces() {
         auto& bodies = m_world->bodies();
@@ -11574,6 +11632,7 @@ private:
                 m_craft.loads = m_craft.dynamics.step(kTick, body, m_craft.control, wind, sea);
                 m_craft.waterjetRide(body, m_bodyCurrent, v3(ahead), speed, sea);
                 m_craft.crestGivesWay(body);
+                m_craft.turnFreely(body, speed, kTurnDamping);
                 const auto f = m_craft.loads.force, t = m_craft.loads.torque;
                 bodies.AddForce(m_hull, JPH::Vec3(f.x, f.y, f.z));
                 bodies.AddTorque(m_hull, JPH::Vec3(t.x, t.y, t.z));
