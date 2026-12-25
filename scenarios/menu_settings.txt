@@ -1,0 +1,60 @@
+# The main menu's settings page: the mouse chooses a value, the keys and a gamepad go on and back, and the game that
+# starts afterwards has what was chosen. option_a, option_b...: the options in their order (Preset, Render scale,
+# Textures, Water, Shadows, Clouds, Reflections, Indirect light...), option_b0: the first thing to press on a card.
+expect main_menu == 1
+wait 1
+mouse @settings
+wait .4
+capture hover.png
+click @settings
+wait .6
+expect menu_settings == 1
+expect menu_state == 0
+expect option_b == 3
+expect option_d == 1
+click @option_d2
+wait .5
+expect option_d == 2
+capture settings.png
+# Performance is the first preset after a mixture. Without waves the sea mirrors the sky only.
+tap UP
+wait .1
+expect menu_focus == 0
+tap RETURN
+wait .1
+expect option_a == 0
+expect option_b == 0
+expect option_d == 0
+expect option_g == 0
+tap RIGHT
+wait .1
+expect menu_focus == 1
+down Left Shift
+tap RETURN
+wait .05
+up Left Shift
+wait .4
+expect option_b == 4
+expect option_a == 3
+capture mixture.png
+gamepad attach
+wait .1
+gamepad button dpdown tap
+wait .1
+expect menu_focus == 4
+gamepad button a tap
+wait .1
+expect option_e == 1
+gamepad button x tap
+wait .1
+expect option_e == 0
+gamepad button b tap
+wait .5
+expect menu_settings == 0
+expect menu_focus == 1
+gamepad detach
+click @start
+until main_menu == 0 600
+wait .5
+expect render_scale == .5
+capture game.png

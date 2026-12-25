@@ -1,14 +1,30 @@
-# The main menu with the keyboard: the page waits, the keys go between Start and Quit, the game loads behind the page
-# without hearing the player, and the squares end in it.
+# The main menu with the keyboard: the page waits, the keys go between Start, Settings and Quit, the pill takes the
+# page's place, the game loads behind it without hearing the player, and the squares end in it.
 expect main_menu == 1
 wait 1.2
 expect menu_state == 0
+expect loading_screen == 0
 expect menu_focus == 0
 capture page.png
-tap DOWN
+# The cards are drawn anew in every frame: about .2 ms on an M4 Pro, some 80 times that when the shader copied a table.
+perf_begin page
+wait .5
+perf_end
+expect perf_gpu_p50 < 4
+tap RIGHT
 wait .1
 expect menu_focus == 1
 tap DOWN
+wait .1
+expect menu_focus == 2
+tap DOWN
+wait .1
+expect menu_focus == 2
+capture focus.png
+tap LEFT
+wait .1
+expect menu_focus == 0
+tap TAB
 wait .1
 expect menu_focus == 1
 tap UP
@@ -17,8 +33,10 @@ expect menu_focus == 0
 tap RETURN
 until loading_progress >= .3 600
 expect main_menu == 1
+expect menu_state == 2
+expect loading_screen == 1
 capture loading.png
-# Past .55 the game runs hidden behind the page. Escape and P would pause it, Tab would take its keys away.
+# Past .55 the game runs hidden behind the loading screen. Escape and P would pause it, Tab would take its keys away.
 until loading_progress >= .6 600
 tap TAB
 tap ESCAPE
@@ -27,7 +45,7 @@ expect pause_menu == 0
 tap P
 wait .05
 expect pause_menu == 0
-# Loaded: the page goes and the game updates in every frame.
+# Loaded: the loading screen goes and the game updates in every frame.
 until menu_state >= 3 600
 tap ESCAPE
 wait .05
@@ -43,6 +61,7 @@ wait .5
 capture squares.png
 until main_menu == 0 10
 expect loading_progress >= 1
+expect loading_screen == 0
 wait .8
 expect pause_menu == 0
 expect fleet_menu == 0

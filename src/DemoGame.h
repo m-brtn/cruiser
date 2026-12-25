@@ -98,6 +98,8 @@ public:
 
     // A loading screen lies over the game, which runs without the player's input.
     void cover(bool covered) { m_covered = covered; }
+    // The graphics options that were chosen before the game is made. Without them the scene reads its own.
+    void graphics(std::shared_ptr<class CruiserMenu> menu) { m_graphics = std::move(menu); }
 
     quench::Result<void> init(quench::app::App& app) override;
     void fixedStep(quench::app::App& app, double dt) override;
@@ -212,6 +214,7 @@ private:
 
     DemoFlags m_flags;
     std::optional<quench::render::Renderer> m_renderer;
+    std::shared_ptr<class CruiserMenu> m_graphics;
     bool m_covered = false;
     std::optional<Context> m_context;
     std::vector<Slot> m_slots;

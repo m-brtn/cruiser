@@ -370,16 +370,25 @@ a fixed capture resolution. **F3** toggles the readout during play.
 
 ### Main menu
 
-A white page with **Start**, **Quit** and a field of cards, which have no content yet. The arrow keys, Tab or the D-pad
-choose, Enter, Space or **A** confirm, Escape quits. After **Start** its row shows the progress while the game loads
-behind the page. Then the page turns over in squares into the game.
+A white page with cards in the style of the development journal: **Start**, **Settings** and **Quit**. The arrow keys, Tab
+or the D-pad choose, Enter, Space or **A** confirm, Escape quits. After **Start** the page is empty but for a mint pill
+that fills while the game loads. Then the white turns over in squares into the game. The first start after a build without
+the Metal toolchain compiles the shaders and can take a minute. The pill then says so. macOS keeps them for the next
+starts.
+
+**Settings** opens a page with the options of **Graphics** in the pause menu, a card for each. They are saved in the same
+files, and the game starts with them. A click chooses a value. Enter or **A** goes on to the next one, Shift and Enter or
+**X** back to the last. Escape or **B** returns to the first page.
 
 Starting with an option that names a scene, such as `--jet` or `--strategy`, skips the menu. So do scripted runs and
 captures, unless `--menu` asks for it. The phone's menu has no **Quit**. The website's demo keeps its own cover.
 
-The page is drawn by [menu.hlsl](shaders/menu.hlsl), [MainMenu.cpp](src/MainMenu.cpp) has its layout and states and
-[Slices.h](src/Slices.h) runs the loading in short steps between frames, while the pipelines compile on a worker
-(`gpu::Device::setCompileRunner`). Run `ctest --test-dir build/release -R "^menu"` after a change.
+[menu.hlsl](shaders/menu.hlsl) draws the page, the chart and the radar on its cards, the pill and the squares.
+[MainMenu.cpp](src/MainMenu.cpp) has the layout, the texts, the buttons and the states. [Slices.h](src/Slices.h) runs the
+loading in short steps between frames, while the pipelines compile on a worker (`gpu::Device::setCompileRunner`). A new
+graphics option goes into [CruiserMenu.h](src/sections/CruiserMenu.h) (`optionNames`, `optionValues`, `choices`, `chosen`
+and `choose`). Both menus then show it. The page has room for 12 (`MainMenu::kOptions`).
+Run `ctest --test-dir build/release -R "^menu"` after a change.
 
 To package a release build, run `tools/package_macos.sh` from the repository
 root. It writes the app and ZIP to `dist/`, verifies the signature after

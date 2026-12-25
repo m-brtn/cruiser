@@ -18,9 +18,9 @@ of new and updated models and how to check it in the game.
 
   [Boat and engine models](assets_src/vessels/CREDITS.md) · [Mounts and steering of the Angler's engines](src/sections/FleetBoat.h#L188-L205) · [Propeller check](scenarios/water_outboard.txt)
 
-- [ ] **Fill the main menu.** The page, the loading and the way into the game work. The 14 cards are empty places.
-  - [ ] **Decide what the cards show.** The modes, the fleet, the settings or the last cruise.
-  - [ ] **Try it on a phone, with a gamepad and on an HDR display.** Nobody has.
+- [ ] **Finish the main menu.** Start, Settings and Quit are cards, and the way into the game works.
+  - [ ] **Decide what other cards it needs.** The modes, the fleet or the last cruise.
+  - [ ] **Try it on a phone, with a real gamepad and on an HDR display.** Nobody has.
 
   [How it works](README.md#main-menu) · [What was checked](devlog/2026-12-25.md)
 

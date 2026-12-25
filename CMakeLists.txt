@@ -449,7 +449,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         set_tests_properties(${touch} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
     # The main menu, which scripted runs skip without --menu.
-    foreach(menu menu menu_quit menu_touch)
+    foreach(menu menu menu_quit menu_touch menu_settings)
         set(menu_window --window 960x540)
         if(menu STREQUAL "menu_touch")
             set(menu_window --mobile --window 390x844)

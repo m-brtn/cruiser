@@ -131,6 +131,25 @@ class CruiserMenu {
                                           "Bowrider", "Yacht",   "Cay 172", "Fastback GT", "Jet 190",
                                           "Sloop 22", "Tiki 26", "Spark 90", "Pilot", "Angler", "Thunder"};
     int focus = 0;
+    // The names and values of the graphics options, with a row for the textures also where there is none.
+    static constexpr const char* optionNames[]{"Preset",         "Render scale", "Textures",        "Water",
+                                               "Shadows",        "Clouds",       "Reflections",     "Indirect light",
+                                               "Ray shadows",    "Distant scenery", "Shadow range", "Tree distance"};
+    static constexpr const char* optionValues[][6] = {{"Performance", "Balanced", "Quality", "Custom"},
+                                                      {"60 %", "75 %", "90 %", "100 %", "50 %"},
+                                                      {"High", "Medium", "Low"},
+                                                      {"Low", "Medium", "High"},
+                                                      {"1024", "2048", "4096"},
+                                                      {"Off", "Layer", "Volumetric"},
+                                                      {"Off", "SSR", "RT + SSR"},
+                                                      {"Sky", "Screen", "Hybrid", "Full"},
+                                                      {"Off", "On"},
+                                                      {"Off", "On"},
+                                                      {"Full", "120 m max"},
+                                                      {"120 m", "240 m", "360 m", "480 m", "720 m", "1 km"}};
+    static_assert(std::size(optionNames) == treeRow + 1 + int(!textures::supported) &&
+                  std::size(optionValues) == std::size(optionNames));
+    static constexpr int named(int row) { return row + int(!textures::supported && row >= textureRow); }
     int profile() const {
         for (int i = 0; i < 3; ++i)
             if (quality == presets[i]) return i;
@@ -202,6 +221,68 @@ public:
         return Layout(app, page, strategy, onCall, isles, woods, elsewhere).row(i).center();
     }
     quench::ui::FontId hudFont() const { return font; }
+
+    // ---- the graphics options one by one, for this menu's page and the main menu's
+    struct Choices { // what a row offers, from less to more
+        std::array<int, 6> values{};
+        int count = 0;
+    };
+    int optionCount() const { return treeRow + int(woods); }
+    static const char* optionName(int row) { return optionNames[named(row)]; }
+    static const char* optionValue(int row, int value) { return optionValues[named(row)][value]; }
+    // Why a row has nothing to choose now, or null.
+    const char* optionOff(int row) const {
+        if (row == optionRow(Mirrors) && quality[Waves] == 0) return "Sky only";
+        if (row == rayRow && !raySupported) return "Unavailable";
+        return nullptr;
+    }
+    Choices choices(int row) const {
+        if (row == optionRow(Scale)) return {{4, 0, 1, 2, 3}, 5};
+        if (textures::supported && row == textureRow) return {{2, 1, 0}, 3};
+        if (row == rangeRow) return {{1, 0}, 2};
+        const int count = row == 0                    ? 3
+                          : row == indirectRow        ? hybridSupported ? int(LightCount) : int(HybridLight)
+                          : row == treeRow            ? treeSteps
+                          : row > indirectRow         ? 2
+                          : row == optionRow(Mirrors) ? canTraceWater() ? 3 : 2
+                                                      : 3;
+        return {{0, 1, 2, 3, 4, 5}, count};
+    }
+    // The preset's is 3 when the choices below it are none of the three.
+    int chosen(int row) const {
+        return row == 0                                  ? profile()
+               : row == treeRow                          ? trees
+               : row == rangeRow                         ? int(limitShadows)
+               : row == distanceRow                      ? int(distantScenery)
+               : row == rayRow                           ? int(savedRayShadows)
+               : row == indirectRow                      ? indirect
+               : textures::supported && row == textureRow ? textureSize
+                                                         : quality[std::size_t(named(row) - (row > 1 ? 2 : 1))];
+    }
+    // The ray shadows chosen here count from the next start; toggleRayShadows changes a running game's.
+    void choose(const App& app, int row, int value) {
+        if (optionOff(row)) return;
+        if (row == treeRow) {
+            trees = value;
+            return saveTrees(app);
+        }
+        if (row == 0) quality = presets[value];
+        else if (row == rangeRow) limitShadows = value != 0;
+        else if (row == distanceRow) distantScenery = value != 0;
+        else if (row == rayRow) savedRayShadows = value != 0;
+        else if (row == indirectRow) indirect = value;
+        else if (textures::supported && row == textureRow) textureSize = value;
+        else quality[std::size_t(named(row) - (row > 1 ? 2 : 1))] = value;
+        save(app);
+    }
+    // The next choice in either direction, round and round.
+    void step(const App& app, int row, int way) {
+        const Choices c = choices(row);
+        const auto end = c.values.begin() + c.count;
+        const auto at = std::find(c.values.begin(), end, chosen(row));
+        const int now = at != end ? int(at - c.values.begin()) : way > 0 ? -1 : c.count;
+        choose(app, row, c.values[std::size_t((now + c.count + way) % c.count)]);
+    }
     float renderScale() const { return scales[quality[Scale]]; }
     float shadowRange(float distance) const { return limitShadows ? std::min(distance, 120.f) : distance; }
     bool distanceEnabled() const { return distantScenery; }
@@ -438,32 +519,7 @@ public:
             toggleRayShadows(app, settings);
             return Stay;
         }
-        if (!activate && !step) return Stay;
-        if (!step) step = 1;
-        if (focus == indirectRow) {
-            const int count = hybridSupported ? LightCount : HybridLight;
-            indirect = (indirect + count + step) % count;
-        } else if (textures::supported && focus == textureRow) {
-            textureSize = (textureSize + textures::SizeCount - step) % textures::SizeCount; // right: larger
-        } else if (focus == treeRow) {
-            trees = (trees + treeSteps + step) % treeSteps;
-            saveTrees(app);
-            return Stay;
-        } else if (focus == rangeRow) {
-            limitShadows = !limitShadows;
-        } else if (focus == distanceRow) {
-            distantScenery = !distantScenery;
-        } else if (focus == 0) {
-            int index = profile();
-            if (index == 3) index = step > 0 ? -1 : 3;
-            quality = presets[(index + 3 + step) % 3];
-        } else {
-            const auto idx = std::size_t(focus - 1 - int(textures::supported && focus > textureRow));
-            if (idx == Mirrors && quality[Waves] == 0) return Stay;
-            const int choices = idx == Mirrors && !canTraceWater() ? 2 : sizes[idx];
-            quality[idx] = (quality[idx] + choices + step) % choices;
-        }
-        save(app);
+        if (activate || step) this->step(app, focus, step ? step : 1);
         return Stay;
     }
     void draw(const App& app, int cruise, float speed, int minute, std::string_view weather, bool rayActive,
@@ -516,32 +572,6 @@ public:
                            strategy ? "Restart strategy" : "Restart cruise",
                            strategy ? "Free cruise" : "Last Light",
                            "Strategy"};
-        const char* names[]{"Preset",
-                            "Render scale",
-                            "Textures",
-                            "Water",
-                            "Shadows",
-                            "Clouds",
-                            "Reflections",
-                            "Indirect light",
-                            app.mobile() ? "Ray shadows" : "Ray shadows (T)",
-                            "Distant scenery",
-                            "Shadow range",
-                            "Tree distance"};
-        constexpr const char* values[][6] = {{"Performance", "Balanced", "Quality", "Custom"},
-                                             {"60 %", "75 %", "90 %", "100 %", "50 %"},
-                                             {"High", "Medium", "Low"},
-                                             {"Low", "Medium", "High"},
-                                             {"1024", "2048", "4096"},
-                                             {"Off", "Layer", "Volumetric"},
-                                             {"Off", "SSR", "RT + SSR"},
-                                             {"Sky", "Screen", "Hybrid", "Full"},
-                                             {"Off", "On"},
-                                             {"Off", "On"},
-                                             {"Full", "120 m max"},
-                                             {"120 m", "240 m", "360 m", "480 m", "720 m", "1 km"}};
-        static_assert(std::size(names) == treeRow + 1 + int(!textures::supported) &&
-                      std::size(values) == std::size(names));
         for (int i = 0; i < l.rows; ++i) {
             const auto r = l.row(i);
             const float y = 76 + float(i) * 44;
@@ -578,15 +608,9 @@ public:
                 arrow(315, y, 1, mint);
                 continue;
             }
-            const int named = i + int(!textures::supported && i >= textureRow);
-            if (graphics && i == optionRow(Mirrors) && quality[Waves] == 0) {
-                label(27, y, 15, muted, names[named]);
-                label(243, y, 14, muted, "Sky only", 0.5f);
-                continue;
-            }
-            if (graphics && i == rayRow && !raySupported) {
-                label(27, y, 15, muted, "Ray shadows");
-                label(243, y, 14, muted, "Unavailable", 0.5f);
+            if (const char* off = graphics ? optionOff(i) : nullptr) {
+                label(27, y, 15, muted, optionName(i));
+                label(243, y, 14, muted, off, 0.5f);
                 continue;
             }
             if (mainPage && onCall && i >= 2) {
@@ -597,19 +621,14 @@ public:
             if (mainPage && !strategy && !isles && i == rescueRow)
                 label(299, y, 13, mint, app.mobile() ? "Rescue" : "Rescue   /   L", 1);
             const int mainIndex = !CurrentSettings::supported && i >= currentRow ? i + 1 : i;
-            label(27, y, 15, primary ? ink : white, graphics ? names[named] : i == elsewhereRow() ? (isles ? "Home lagoon" : "Great bay") : main[mainIndex]);
+            label(27, y, 15, primary ? ink : white,
+                  graphics              ? i == rayRow && !app.mobile() ? "Ray shadows (T)" : optionName(i)
+                  : i == elsewhereRow() ? isles ? "Home lagoon" : "Great bay"
+                                        : main[mainIndex]);
             if (graphics) {
-                const int v = i == treeRow       ? trees
-                              : i == rangeRow    ? int(limitShadows)
-                              : i == distanceRow ? int(distantScenery)
-                              : i == rayRow      ? int(rayActive)
-                              : i == indirectRow ? indirect
-                              : named == textureRow ? textureSize
-                              : i == 0           ? profile()
-                              : i == 1           ? quality[Scale]
-                                                 : quality[std::size_t(named - 2)];
+                const int v = i == rayRow ? int(rayActive) : chosen(i);
                 const bool fallback = i == optionRow(Mirrors) && v == 2 && !mirrorActive;
-                const char* value = fallback ? "SSR fallback" : values[named][v];
+                const char* value = fallback ? "SSR fallback" : optionValue(i, v);
                 if (i == indirectRow && v > 0) {
                     if (activeLight == Indirect::Sky) value = "Sky fallback";
                     if (activeLight == Indirect::Probes) value = "Grid only";

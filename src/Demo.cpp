@@ -235,6 +235,7 @@ Result<void> DemoGame::init(App& app) {
     if (!surface) return Error{surface.error()};
     m_context.emplace(Context{app, *m_renderer, checker, plants, canopy, shore, sand, breaker, wash, *surface, bridge, inlay, cay,
                               garden, cloth, bulkhead, plume, bay, *woods, *woodShade, *hillGrass});
+    m_context->cruiserMenu = std::move(m_graphics);
     m_context->strategyWidth = m_flags.strategyWidth;
     m_context->detailHud = m_flags.fps;
     m_context->clusterLod = m_flags.clusterLod;
