@@ -8,6 +8,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <exception>
 #include <thread>
 #include <utility>
@@ -35,7 +36,11 @@ struct Slices::Stack {
     bool ended = false, stopping = false, begun = false;
 #if CRUISER_SLICES
     static constexpr std::size_t kBytes = 8u << 20; // as the main thread's
-    std::unique_ptr<std::byte[]> memory{new std::byte[kBytes]};
+    // Zeros above the stack. Metal takes a backtrace when it makes a command queue (MetalFX's upscaler has one), and the
+    // walk reads the record past the first frame: with nothing mapped there it crashed, a zero ends it.
+    static constexpr std::size_t kEnd = 256;
+    std::unique_ptr<std::byte[]> memory{new std::byte[kBytes + kEnd]};
+    Stack() { std::memset(memory.get() + kBytes, 0, kEnd); }
     ucontext_t caller{}, inside{};
 
     static void enter(unsigned high, unsigned low) {
