@@ -358,7 +358,7 @@ cmake --build --preset release
 ./build/release/cruiser
 ```
 
-The game starts in the [great bay](#great-bay) with four craft. The whole fleet, Last Light and Strategy are in the
+The game opens on its [main menu](#main-menu). **Start** leads to the [great bay](#great-bay) with four craft. The whole fleet, Last Light and Strategy are in the
 home lagoon: choose **Home lagoon** in the pause menu, or start with `--helm`. **Great bay** in its menu leads back.
 Each choice starts the game again. On an iPhone the game starts in the home lagoon.
 
@@ -367,6 +367,20 @@ To open directly in the Jet 190 with audio and the live readout, run
 are in points. At 100% render scale the game uses the drawable pixel size
 on a Retina display. Leave `--frame-size` out of a normal launch. It sets
 a fixed capture resolution. **F3** toggles the readout during play.
+
+### Main menu
+
+A white page with **Start**, **Quit** and a field of cards, which have no content yet. The arrow keys, Tab or the D-pad
+choose, Enter, Space or **A** confirm, Escape quits. After **Start** its row shows the progress while the game loads
+behind the page. Then the page turns over in squares into the game.
+
+Starting with an option that names a scene, such as `--jet` or `--strategy`, skips the menu. So do scripted runs and
+captures, unless `--menu` asks for it. The phone's menu has no **Quit**. The website's demo keeps its own cover.
+
+The page is drawn by [menu.hlsl](shaders/menu.hlsl), [MainMenu.cpp](src/MainMenu.cpp) has its layout and states and
+[Slices.h](src/Slices.h) runs the loading in short steps between frames. With an engine that has
+`gpu::Device::setCompileRunner` the pipelines compile on a worker meanwhile. With an older one the page can stand
+still while pipelines compile. Run `ctest --test-dir build/release -R "^menu"` after a change.
 
 To package a release build, run `tools/package_macos.sh` from the repository
 root. It writes the app and ZIP to `dist/`, verifies the signature after

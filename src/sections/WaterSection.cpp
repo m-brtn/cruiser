@@ -14,6 +14,7 @@
 // leaves a wake (Scene::addWake) and throws spray at the bow (BowSpray); moored it rides the waves where it
 // lies, as the buoys do.
 
+#include "../Slices.h"
 #include "BoatYard.h"
 #include "Bowrider.h"
 #include "BridgeDisplay.h"
@@ -1853,7 +1854,6 @@ public:
     MaterialId m_farIsland, m_fadingIsland;
     int m_detailedCays = 0, m_blendingCays = 0;
     strategy::Groves m_islandGroves;
-    std::vector<assets::AssetRef<TextureAsset>> m_groveMaps;
     std::array<int, std::size_t(strategy::SpeciesGroup::Rosette) + 1> m_nearbyTrees{};
     std::bitset<64> m_nearbyBroadleaf;
     int m_closePalms = 0;
@@ -3039,11 +3039,15 @@ public:
     }
 
     Result<void> loadKeyMaterials(Context& c, Scene& s) {
-        const auto turf = island::sward(s), aggregate = roadMix(s);
+        const auto turf = island::sward(s);
+        Slices::breathe();
+        const auto aggregate = roadMix(s);
         if (!turf) return Error{turf.error()};
         if (!aggregate) return Error{aggregate.error()};
+        Slices::breathe();
         m_mobileTrees = c.app.mobile();
         if (auto r = loadGroves(s, c.canopy); !r) return r;
+        Slices::breathe();
         if (auto r = loadUndergrowth(c, s); !r) return r;
         m_beachSand = s.addMaterial({.surface = c.cay ? c.cay : c.shore,
                                          .roughness = .93f,
@@ -3057,8 +3061,10 @@ public:
 
     Result<void> buildStrategyKeys(Context& c, Scene& s) {
         if (auto r = loadKeyMaterials(c, s); !r) return r;
+        Slices::breathe();
         // Preserve the original home grove coordinates independently of the nursery.
         if (auto r = buildStrand(c, s); !r) return r;
+        Slices::breathe();
         return buildKeys(s, m_homeKeys, 0, strategy::strandIndex, Random{3966421477u});
     }
 
@@ -3573,14 +3579,17 @@ public:
         channelCells = archipelago().half ? 2 * sectorCells : 320;
         const glm::vec2 origin(-channelCells * channelStep * .5f);
         if (m_isles) m_survey = bay::Survey::load();
+        Slices::breathe();
         if (m_survey) m_moorings.assign(homes().begin(), homes().end());
         m_channel = channelGrid(origin, channelCells);
         auto bed = channelMesh(origin, channelCells, m_channel);
+        Slices::breathe();
         m_channels = s.addMaterial({.surface = c.shore,
                                              .roughness = .92f,
                                              .params = {glm::vec4(0), glm::vec4(0), glm::vec4(0, 0, 0, 1)},
                                              .name = "channels"});
         if (auto r = uploadBed(s, m_homeKeys, bed, m_channels); !r) return r;
+        Slices::breathe();
         m_manager = std::make_unique<assets::AssetManager>(c.app.jobs(), c.app.assets().settings());
         SceneAssetsSettings scanSettings;
         // The craft share the finishes of the town's harbour.
@@ -3588,8 +3597,11 @@ public:
         textures::configure(scanSettings, m_menu->textures(), c.app.mobile());
         m_scans.emplace(s, *m_manager, scanSettings);
         loadMarineFinishes();
+        Slices::breathe();
         if (auto r = buildStrategyKeys(c, s); !r) return r;
+        Slices::breathe();
         if (auto r = buildHorizon(c, s); !r) return r;
+        Slices::breathe();
         if (m_strategy) {
             strategy::Autopilot chart;
             chart.survey([this](glm::vec2 p) { return openSeaFloor(p); });
@@ -3607,11 +3619,15 @@ public:
             ship.m_boat.ride = .02f;
         }
         if (auto r = plantReef(s, c.sand, bed); !r) return r;
+        Slices::breathe();
         const auto bulb = addMesh(s, sphereMesh(1.0f, 10, 16));
         if (!bulb) return Error{bulb.error()};
         if (auto r = buildBowrider(c, s); !r) return r;
+        Slices::breathe();
         if (auto r = buildFleet(s, c.sand, c.bridge, c.inlay, {}); !r) return r;
+        Slices::breathe();
         if (auto r = buildCruiser(c, s, *bulb, {}); !r) return r;
+        Slices::breathe();
         m_sun = s.addLight({.type = LightType::Directional});
         m_boat.ride = .02f;
         dayConditions(false);
@@ -3694,16 +3710,20 @@ public:
         m_bayPatterns = m_scans->loadTexture("strand/great-bay-ground.ktx2");
         m_bay.emplace(s, c.app.jobs(), m_survey);
         if (auto r = m_bay->init(c.bay, m_bayPatterns->texture(), bayView(c)); !r) return r;
+        Slices::breathe();
         const auto flora = bay::Flora::load();
         if (!flora) return {};
+        Slices::breathe();
         m_bayPictures = {m_scans->loadTexture("strand/great-bay-plants.ktx2"),
                          m_scans->loadTexture("strand/great-bay-relief.ktx2")};
         m_bayStands.emplace(s, m_survey, flora);
+        Slices::breathe();
         if (auto r = m_bayStands->init(c.canopy, [&](const std::string& path) {
                 m_groveMaps.push_back(m_scans->loadTexture(path));
                 return m_groveMaps.back()->texture();
             }); !r) return r;
         m_bayWoods.emplace(s, c.app.jobs(), m_survey, flora);
+        Slices::breathe();
         if (auto r = m_bayWoods->init(c.woods, c.woodShade,
                                       {m_bayPictures[0]->texture(), m_bayPictures[1]->texture(), m_bay->growth(),
                                        m_bayPatterns->texture()}); !r)
@@ -3713,7 +3733,9 @@ public:
             for (std::size_t level = 0; level < 4; ++level)
                 dunes[kind][level] = {m_strandLevels[kind][level].mesh, m_strandLevels[kind][level].material};
         m_baySward.emplace(s, m_survey, *flora);
+        Slices::breathe();
         if (auto r = m_baySward->init(c.hillGrass, dunes); !r) return r;
+        Slices::breathe();
         return markBay(c, s);
     }
     // The lighthouse on the rocky head west of the mouth and the buoys of the channel that passes it: green to port and
@@ -3881,7 +3903,7 @@ public:
         if (auto r = c.app.relaunch(args); !r) log::error("cruiser", "{}", r.error());
     }
     static bool startsScene(std::string_view flag) {
-        constexpr std::string_view flags[]{"--isles",  "--helm",  "--strategy", "--saltbay", "--saltmarsh", "--bowrider",
+        constexpr std::string_view flags[]{"--menu",   "--isles",  "--helm",  "--strategy", "--saltbay", "--saltmarsh", "--bowrider",
                                            "--spark",  "--rescue", "--angler",  "--pilot",   "--thunder",   "--jet",
                                            "--sloop",  "--tiki",   "--fastback", "--cay172",  "--yacht"};
         return std::ranges::find(flags, flag) != std::end(flags);
@@ -4361,10 +4383,10 @@ public:
                         m_pressedPads[pad] = true;
                 }
             }
-            const bool back = (input.keyPressed(SDL_SCANCODE_ESCAPE) &&
-                               (m_menu->open || !chart || !m_strategy->mapOpen())) ||
-                              input.keyPressed(SDL_SCANCODE_P) ||
-                              (active && ownsGamepad() && input.gamepadPressed(app::GamepadButton::Start));
+            const bool back = !c.covered && ((input.keyPressed(SDL_SCANCODE_ESCAPE) &&
+                                              (m_menu->open || !chart || !m_strategy->mapOpen())) ||
+                                             input.keyPressed(SDL_SCANCODE_P) ||
+                                             (active && ownsGamepad() && input.gamepadPressed(app::GamepadButton::Start)));
             if (m_harbourMenu.open) {
                 camera = m_pauseView;
                 const auto route = m_harbourMenu.input(c.app, back);
@@ -5620,6 +5642,7 @@ public:
             if (name == "rescue_best") return m_radio.best[m_rescue->index];
         }
         if (name == "fleet_menu") return m_harbourMenu.open;
+        if (name == "pause_menu") return m_menu->open;
         if (name == "fleet_transfer") return m_transfer.active();
         if (name == "assets_loading") {
             const auto stats = m_manager ? m_manager->stats() : assets::AssetManager::Stats{};
@@ -6784,7 +6807,6 @@ private:
     MaterialDesc m_yachtPaint{}, m_planks{}, m_upperTeak{};
     MaterialId m_teakFinish{}, m_upperFinish{};
     MaterialId m_yachtFinish{}, m_anglerFinish{};
-    assets::AssetRef<TextureAsset> m_anglerWrap;
     MaterialDesc anglerPaint() const {
         auto paint = m_yachtPaint;
         paint.textures[2] = m_anglerWrap->texture();
@@ -6793,7 +6815,6 @@ private:
         return paint;
     }
     BridgeDisplay m_bridge, m_express, m_anglerBridge;
-    assets::AssetRef<TextureAsset> m_bridgeAtlas, m_bridgeRelief, m_wheelhouse;
 
     void loadBridge() {
         if (m_bridgeAtlas) return;
@@ -11936,6 +11957,9 @@ private:
     std::optional<Scene> m_scene;
     std::unique_ptr<assets::AssetManager> m_manager;
     std::optional<SceneAssets> m_scans;
+    // After the manager: a start that ends half way has only the destructors.
+    std::vector<assets::AssetRef<TextureAsset>> m_groveMaps;
+    assets::AssetRef<TextureAsset> m_anglerWrap, m_bridgeAtlas, m_bridgeRelief, m_wheelhouse;
     std::shared_ptr<const bay::Survey> m_survey;
     assets::AssetRef<TextureAsset> m_bayPatterns;
     std::optional<bay::GreatBay> m_bay;

@@ -1,0 +1,17 @@
+# The main menu under a thumb, on a phone held upright: no Quit there, a slide off Start chooses nothing, a tap starts.
+expect mobile == 1
+expect main_menu == 1
+wait 1.2
+capture page.png
+tap DOWN
+wait .1
+expect menu_focus == 0
+touch @start 0 -200 12
+wait .3
+expect menu_state == 0
+touch @start
+until menu_state >= 1 2
+until main_menu == 0 600
+expect loading_progress >= 1
+wait .8
+capture game.png

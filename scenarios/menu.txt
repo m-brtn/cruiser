@@ -1,0 +1,53 @@
+# The main menu with the keyboard: the page waits, the keys go between Start and Quit, the game loads behind the page
+# without hearing the player, and the squares end in it.
+expect main_menu == 1
+wait 1.2
+expect menu_state == 0
+expect menu_focus == 0
+capture page.png
+tap DOWN
+wait .1
+expect menu_focus == 1
+tap DOWN
+wait .1
+expect menu_focus == 1
+tap UP
+wait .1
+expect menu_focus == 0
+tap RETURN
+until loading_progress >= .3 600
+expect main_menu == 1
+capture loading.png
+# Past .55 the game runs hidden behind the page. Escape and P would pause it, Tab would take its keys away.
+until loading_progress >= .6 600
+tap TAB
+tap ESCAPE
+wait .05
+expect pause_menu == 0
+tap P
+wait .05
+expect pause_menu == 0
+# Loaded: the page goes and the game updates in every frame.
+until menu_state >= 3 600
+tap ESCAPE
+wait .05
+expect menu_state == 3
+expect pause_menu == 0
+tap P
+wait .05
+expect menu_state == 3
+expect pause_menu == 0
+until menu_state >= 4 2
+# From here on the player sees the game and it hears them.
+wait .5
+capture squares.png
+until main_menu == 0 10
+expect loading_progress >= 1
+wait .8
+expect pause_menu == 0
+expect fleet_menu == 0
+expect assets_loading == 0
+capture game.png
+tap ESCAPE
+wait .3
+expect pause_menu == 1

@@ -183,7 +183,7 @@ quench_add_game(cruiser
     ASSETS assets
     ORIENTATIONS all
     COOKED_ASSETS cruiser_shared cruiser_finishes ${bay_pictures} cruiser_licences
-    SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp
+    SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/Slices.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
             src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayGrass.cpp
             src/sections/WaterSection.cpp src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
@@ -323,6 +323,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "iOS")
 endif()
 quench_add_shaders(cruiser NAME demo_turbo SOURCE shaders/turbo.hlsl
     ENTRIES fullscreen_vs:vertex turbo_fs:fragment)
+quench_add_shaders(cruiser NAME demo_menu SOURCE shaders/menu.hlsl
+    ENTRIES fullscreen_vs:vertex menu_fs:fragment)
 quench_add_shaders(cruiser NAME demo_search SOURCE shaders/search.hlsl
     ENTRIES fullscreen_vs:vertex search_fs:fragment)
 quench_add_shaders(cruiser NAME demo_checker SOURCE shaders/checker.hlsl
@@ -445,6 +447,17 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${touch}.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${touch})
         set_tests_properties(${touch} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    endforeach()
+    # The main menu, which scripted runs skip without --menu.
+    foreach(menu menu menu_quit menu_touch)
+        set(menu_window --window 960x540)
+        if(menu STREQUAL "menu_touch")
+            set(menu_window --mobile --window 390x844)
+        endif()
+        add_test(NAME ${menu} COMMAND cruiser --menu ${menu_window} --offscreen --no-audio
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${menu}.txt
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${menu})
+        set_tests_properties(${menu} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
     add_test(NAME strategy COMMAND cruiser --strategy --frame-size 960x540 --offscreen
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy.txt

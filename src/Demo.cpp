@@ -3,6 +3,8 @@
 // examples/demo/scenarios; docs/demo.md.
 
 #include "DemoGame.h"
+#include "MainMenu.h"
+#include "Slices.h"
 
 #include <quench/app/Scenario.h>
 #include <quench/core/FileSystem.h>
@@ -121,6 +123,7 @@ Result<void> DemoGame::init(App& app) {
     Result<render::Renderer> renderer = render::Renderer::create(app.device());
     if (!renderer) return Error{std::format("renderer: {}", renderer.error())};
     m_renderer.emplace(std::move(*renderer));
+    Slices::breathe();
     render::SurfaceId checker{};
     Result<render::SurfaceId> surface = m_renderer->addSurface({
         .vertexShader = shaders::demo_checker.find("surface_vs"),
@@ -138,6 +141,7 @@ Result<void> DemoGame::init(App& app) {
         log::warning("demo", "checker surface: {}; grounds use the standard surface", surface.error());
     const auto vegetation = [&](const auto& pack, const auto& pixels, const char* name, render::SurfaceId fallback,
                                 int rayHit = 0) {
+        Slices::breathe();
         auto result = m_renderer->addSurface({
             .vertexShader = pack.find("surface_vs"),
             .fragmentShader = pixels.find("surface_fs"),
@@ -160,6 +164,7 @@ Result<void> DemoGame::init(App& app) {
     const auto canopy = vegetation(shaders::demo_canopy, shaders::demo_canopy, "island canopy", plants, 4);
     const auto garden = vegetation(shaders::demo_canopy, shaders::demo_garden, "solid garden", canopy, 4);
     const auto solid = [&](const auto& pack, const char* name, render::SurfaceId fallback, int rayHit = 0) {
+        Slices::breathe();
         auto result = m_renderer->addSurface({
             .vertexShader = pack.find("surface_vs"),
             .fragmentShader = pack.find("surface_fs"),
@@ -182,6 +187,7 @@ Result<void> DemoGame::init(App& app) {
     const auto bulkhead = solid(shaders::demo_bulkhead, "Mistral bulkhead", {});
     const auto cay = solid(shaders::demo_cay, "fading keys", {}, 5);
     const auto bay = solid(shaders::demo_bay, "great bay", {}, 5);
+    Slices::breathe();
     const auto woods = m_renderer->addSurface({
         .vertexShader = shaders::demo_baywood.find("surface_vs"),
         .fragmentShader = shaders::demo_baywood.find("surface_fs"),
@@ -192,6 +198,7 @@ Result<void> DemoGame::init(App& app) {
         .name = "far woods",
     });
     if (!woods) return Error{woods.error()};
+    Slices::breathe();
     const auto woodShade = m_renderer->addSurface({
         .vertexShader = shaders::demo_bayshade.find("surface_vs"),
         .fragmentShader = shaders::demo_bayshade.find("surface_fs"),
@@ -199,6 +206,7 @@ Result<void> DemoGame::init(App& app) {
         .name = "shadows of the far woods",
     });
     if (!woodShade) return Error{woodShade.error()};
+    Slices::breathe();
     const auto hillGrass = m_renderer->addSurface({
         .vertexShader = shaders::demo_baygrass.find("surface_vs"),
         .fragmentShader = shaders::demo_baygrass.find("surface_fs"),
@@ -208,11 +216,14 @@ Result<void> DemoGame::init(App& app) {
         .name = "hill grass",
     });
     if (!hillGrass) return Error{hillGrass.error()};
+    Slices::breathe();
     surface = render::BowSpray::addSurface(*m_renderer);
     if (!surface) log::warning("demo", "bow wave surface: {}", surface.error());
     const auto breaker = surface ? *surface : render::SurfaceId{};
+    Slices::breathe();
     const auto wash = solid(shaders::demo_propwash, "propeller wash", {});
     const auto plume = solid(shaders::demo_plume, "aerated streams", {});
+    Slices::breathe();
     surface = m_renderer->addSurface({
         .vertexShader = shaders::demo_cayprop.find("surface_vs"),
         .fragmentShader = shaders::demo_cayprop.find("surface_fs"),
@@ -333,8 +344,9 @@ void DemoGame::update(App& app, double frameDt) {
         m_touchScreen = true;
         applyStyle();
     }
-    updateFocus(app);
-    m_context->sceneInput = !m_menuFocus;
+    if (!m_covered) updateFocus(app);
+    m_context->covered = m_covered;
+    m_context->sceneInput = !m_menuFocus && !m_covered;
 
     // Any press or a moved stick stops the tour.
     bool pressed = false;
@@ -346,7 +358,7 @@ void DemoGame::update(App& app, double frameDt) {
     for (int a = 0; a < 4 && !pressed; ++a) pressed = std::abs(input.gamepadAxis(app::GamepadAxis(a))) > 0.5f;
     if (pressed && m_mode == Mode::Tour) stopMode("stopped by input");
 
-    const bool demoPad = !currentReady() || !current().ownsGamepad();
+    const bool demoPad = !m_covered && (!currentReady() || !current().ownsGamepad());
     if (input.pressed(m_next) || (demoPad && input.gamepadPressed(GamepadButton::RightShoulder)))
         select((m_current + 1) % m_slots.size());
     if (input.pressed(m_prev) || (demoPad && input.gamepadPressed(GamepadButton::LeftShoulder)))
@@ -361,7 +373,7 @@ void DemoGame::update(App& app, double frameDt) {
     if (input.pressed(m_toggleGraphics) && !current().usesGKey()) openGraphics(true);
     m_context->panelsVisible = m_showUi && !m_windowsOff;
     if (!current().ownsCameraControls())
-        m_camera.update(app, current(), float(frameDt), !m_menuFocus, [this](glm::vec2 point) { click(point); });
+        m_camera.update(app, current(), float(frameDt), m_context->sceneInput, [this](glm::vec2 point) { click(point); });
 
     updateMode(app, frameDt);
     if (currentReady()) {
@@ -1194,7 +1206,8 @@ constexpr const char* kHelp =
     "  --helm                  start in the home lagoon at the cruiser's helm: the whole fleet, the town and the rescues\n"
     "  --fps                   start with the F3 readout, including FPS during live play\n"
     "  --isles                 the great bay and the archipelago with the Jet 190, Angler, Sport Cruiser or Cay 172\n"
-    "                          (without options the game starts here)\n"
+    "                          (Start in the main menu goes here)\n"
+    "  --menu                  open the main menu, also in a scripted run (without options the game opens it)\n"
     "  --section water         open the scene controls instead of driving immediately\n"
     "  --section spit          inspect Tern Spit in isolation (C cycles cameras)\n"
     "  --tour [SECONDS]        show every section in turn, SECONDS each (default 8); any input stops it\n"
@@ -1231,6 +1244,7 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
     // The audio section's reverb, under the effects bus: muting or pausing the effects also silences their reverb.
     desc.audio.buses.push_back({.name = "reverb", .parent = "effects", .reverb = audio::ReverbDesc{.roomSize = 0.6f}});
     demo::DemoFlags flags;
+    bool menu = false; // --menu
     const auto name = [&](std::size_t& i, std::string& out) {
         if (i + 1 >= args.size() || args[i + 1].empty() || args[i + 1].starts_with("--")) return false;
         out = std::string(args[++i]);
@@ -1242,6 +1256,8 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
             std::fputs(kHelp, stdout);
         } else if (a == "--fps") {
             flags.fps = true;
+        } else if (a == "--menu") {
+            menu = true;
         } else if (a == "--section" && name(i, flags.section)) {
         } else if (a == "--strategy" || a == "--strategy-km") {
             if (a == "--strategy-km") {
@@ -1290,7 +1306,8 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
             return Error{std::format("demo: unknown or incomplete argument '{}' (--help lists the options)", a)};
         }
     }
-    if (args.empty() || (args.size() == 1 && flags.fps)) {
+    const bool plain = args.size() == std::size_t(flags.fps) + std::size_t(menu);
+    if (plain) {
 #ifdef CRUISER_START
         flags.helm = true;
         flags.cruise = CRUISER_START;
@@ -1321,5 +1338,9 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
     }
     if (int(flags.checks) + int(flags.benchmark.has_value()) + int(flags.tour.has_value()) > 1)
         return Error{"demo: --tour, --checks and --benchmark-all exclude each other"};
+#if !defined(__EMSCRIPTEN__) && !defined(CRUISER_STUDIO)
+    // The website's page has its own cover, and films start in the scene.
+    if (plain || menu) return std::unique_ptr<Game>(std::make_unique<demo::MainMenu>(std::move(flags), menu));
+#endif
     return std::unique_ptr<Game>(std::make_unique<demo::DemoGame>(std::move(flags)));
 }

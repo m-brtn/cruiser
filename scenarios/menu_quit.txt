@@ -1,0 +1,6 @@
+# Quit ends the program: the checks after it are never reached.
+wait .6
+expect main_menu == 1
+click @quit
+wait 5
+expect main_menu == 0

@@ -96,6 +96,9 @@ public:
     explicit DemoGame(DemoFlags flags);
     ~DemoGame() override;
 
+    // A loading screen lies over the game, which runs without the player's input.
+    void cover(bool covered) { m_covered = covered; }
+
     quench::Result<void> init(quench::app::App& app) override;
     void fixedStep(quench::app::App& app, double dt) override;
     void update(quench::app::App& app, double frameDt) override;
@@ -209,6 +212,7 @@ private:
 
     DemoFlags m_flags;
     std::optional<quench::render::Renderer> m_renderer;
+    bool m_covered = false;
     std::optional<Context> m_context;
     std::vector<Slot> m_slots;
     std::optional<quench::render::Scene> m_emptyScene; // drawn for a section whose init failed

@@ -18,6 +18,13 @@ of new and updated models and how to check it in the game.
 
   [Boat and engine models](assets_src/vessels/CREDITS.md) · [Mounts and steering of the Angler's engines](src/sections/FleetBoat.h#L188-L205) · [Propeller check](scenarios/water_outboard.txt)
 
+- [ ] **Fill the main menu.** The page, the loading and the way into the game work. The 14 cards are empty places.
+  - [ ] **Decide what the cards show.** The modes, the fleet, the settings or the last cruise.
+  - [ ] **Release the engine hook.** Without `gpu::Device::setCompileRunner` the page can stand still while pipelines compile.
+  - [ ] **Try it on a phone, with a gamepad and on an HDR display.** Nobody has.
+
+  [How it works](README.md#main-menu) · [What was checked](devlog/2026-12-25.md)
+
 - [ ] **Run the large test of Quench 0.36.0 and of textures by distance.** The release went out without it.
   In Quench run `tools/check.sh full`, which includes the sanitizers, and `tools/check.sh step web`.
   In the game compare whole and fitted maps (`set texture_fit off|on`) at the helm of every boat and aircraft that has

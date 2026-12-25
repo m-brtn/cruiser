@@ -80,6 +80,7 @@ struct Context {
     // The keyboard and the gamepad are the scene's this frame, not the windows' (Tab or the D-pad hand them to the
     // windows): sections read their actions only then.
     bool sceneInput = true;
+    bool covered = false; // a loading screen lies over the game: keys and buttons are not for it
     bool panelsVisible = false;
     // A play menu requests a change for the next update, after the click that opened it.
     std::string playSection;
