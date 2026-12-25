@@ -841,6 +841,10 @@ speed. Out of gear they steer as long as the boat has way. On Spark 90 and Thund
 with the throttle, so give a little power to turn. Any slow boat yaws more in waves than at speed.
 Check it with `ctest --preset release -R water_slow_turn --output-on-failure`.
 
+Angler lies over into a turn and stays there until the wheel comes back: about 15 degrees with the wheel
+hard over at full speed, 7 with a third of it, 3 at 10 knots. Check it with
+`ctest --preset release -R water_heel --output-on-failure`.
+
 Going astern on Jet 190 and Thunder the stern follows the wheel, as in a car: their reverse buckets
 turn with the nozzles. On Spark 90 the bow follows the bars instead, as on a Sea-Doo.
 The flat transom holds the planing boats back: at full reverse Jet 190 and Spark make 4 to 5 knots,

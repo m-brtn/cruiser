@@ -1,0 +1,38 @@
+# The Angler lies over into a hard turn and stays there. It leaned for half a second before and came back up.
+section water
+windows off
+set clouds off
+set cruise angler
+set dither 0
+wait .5
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+wait .5
+down W
+until boat_speed > 14.5 25
+expect boat_roll > -1
+expect boat_roll < 1
+down D
+wait 1.5
+# To starboard the starboard side goes down, a negative roll.
+expect boat_roll < -13
+expect boat_roll > -19
+capture heel_in.png
+wait 3
+expect boat_roll < -13
+expect boat_roll > -19
+capture heel_held.png
+up D
+down A
+wait 3
+expect boat_roll > 13
+expect boat_roll < 19
+up A
+wait 3
+expect boat_roll > -1.5
+expect boat_roll < 1.5
+quit
