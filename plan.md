@@ -141,6 +141,24 @@ its own [matching tachometer and sound source](AGENTS.md#multi-engine-helms).
 
   [Archipelago views](scenarios/isles.txt) · [Seabed design rules](README.md#seabed-design-rules) · [The website's demo](README.md#the-websites-demo) · [Modeling references](AGENTS.md#modeling-references)
 
+- [ ] **Add DLSS on Windows.** Starts once the maintainer has a PC with an RTX card, since none of it can be checked
+  without one. The work is mostly in Quench, which has the places for the first two: on the Mac MetalFX fills them.
+  - [ ] **Super Resolution.** In the place of the temporal upscaler. Compare it with the engine's own anti-aliasing at
+    100 % and at each render scale, on rigging, palms and the horizon in motion.
+  - [ ] **Ray Reconstruction.** In the place of the denoising upscaler. It takes over from the engine's denoiser and
+    from Super Resolution while it is on. It needs albedo, normals, roughness and the length of the reflection rays.
+    Look at reflections on the water and at light under the trees.
+  - [ ] **Frame Generation.** For RTX 40 and 50 cards. NVIDIA requires Reflex with it, and the picture without the
+    instruments and menus apart from them. Measure the delay at the helm, not only the frame rate.
+  - [ ] **Multi Frame Generation?** Decide after Frame Generation. It needs an RTX 50 card.
+
+  Settle two things first. The DLSS libraries are under NVIDIA's own licence, while Quench takes permissive ones only:
+  they would have to be an option of the build, stay out of both repositories and be named in the credits. And DLSS works
+  on the resources of Direct3D 12 or Vulkan themselves, so choose between extending SDL's drivers, as for the ray queries,
+  and the native backends of Quench's stage 15. Every other computer keeps today's upscaling.
+
+  [Ray queries on Windows](https://github.com/m-brtn/Quench/blob/main/docs/windows-ray-queries.md) · [Stage 15 of Quench](https://github.com/m-brtn/Quench/blob/main/docs/roadmap.md) · [Play on Windows](README.md#play-on-windows) · [NVIDIA's guides](https://github.com/NVIDIA-RTX/Streamline/tree/main/docs) · [DLSS licence](https://github.com/NVIDIA/DLSS/blob/main/LICENSE.txt)
+
 ### Proposals
 
 The current town will be removed, and how the next city is made is still open. These two points do not choose a method.
