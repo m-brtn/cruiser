@@ -20,7 +20,6 @@ of new and updated models and how to check it in the game.
 
 - [ ] **Fill the main menu.** The page, the loading and the way into the game work. The 14 cards are empty places.
   - [ ] **Decide what the cards show.** The modes, the fleet, the settings or the last cruise.
-  - [ ] **Release the engine hook.** Without `gpu::Device::setCompileRunner` the page can stand still while pipelines compile.
   - [ ] **Try it on a phone, with a gamepad and on an HDR display.** Nobody has.
 
   [How it works](README.md#main-menu) · [What was checked](devlog/2026-12-25.md)

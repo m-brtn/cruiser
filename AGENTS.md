@@ -25,6 +25,12 @@ Do not write in the plan or the devlog whether work is committed or pushed.
 We commit all the time, so such notes are out of date at once. Git has the
 answer.
 
+## No releases
+
+The game is published as code only. Do not make GitHub releases, version
+tags, release notes or Mac archives for it, also when Quench gets a new
+release. Move the engine pin, check the game and leave it at that.
+
 ## Language
 
 Write all new project materials in English from the first draft onward.

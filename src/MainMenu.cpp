@@ -118,18 +118,14 @@ void wordmark(Canvas& c, const Rect& box, float seen) {
     }
 }
 
-// While the work in slices compiles a pipeline, a worker does it and frames go on. Engines without the hook compile in
-// place: the loading screen then stands still on a cold start.
-template <class Device>
-void compileOnWorkers(Device& device, JobSystem* jobs, float* progress = nullptr) {
-    if constexpr (requires { device.setCompileRunner({}); }) {
-        if (!jobs || jobs->workerCount() == 0) return device.setCompileRunner({});
-        device.setCompileRunner([jobs, progress](const std::function<void()>& compile) {
-            const Job job = jobs->run("pipeline", compile, JobPriority::High);
-            while (!job.done()) Slices::compiling();
-            if (progress && *progress < .5f) *progress += .03f * (.5f - *progress);
-        });
-    }
+// While the work in slices compiles a pipeline, a worker does it and frames go on.
+void compileOnWorkers(gpu::Device& device, JobSystem* jobs, float* progress = nullptr) {
+    if (!jobs || jobs->workerCount() == 0) return device.setCompileRunner({});
+    device.setCompileRunner([jobs, progress](const std::function<void()>& compile) {
+        const Job job = jobs->run("pipeline", compile, JobPriority::High);
+        while (!job.done()) Slices::compiling();
+        if (progress && *progress < .5f) *progress += .03f * (.5f - *progress);
+    });
 }
 
 } // namespace
