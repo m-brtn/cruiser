@@ -305,7 +305,8 @@ public:
         V4 level{};  // height of the water's surface at the knots
         V4 look{};   // closing length, swirl, tip vortices, the rotor's angle
         V4 more{};   // settling length, how far the water flies first, the least cells on a local radius, flatness
-        V4 band{1, 0, 0, 0}; // crosswise detail, breadth variation, share in a surface sheet, unused
+        // Crosswise detail, breadth variation, share in a surface sheet, how far under that sheet the screw turns (m).
+        V4 band{1, 0, 0, 0};
     };
     const Stream& stream() const { return m_stream; }
     bool dry() const { return m_dry; } // seen from the air: PlumePass draws it
@@ -344,6 +345,7 @@ public:
         m_fromAir = fromAir;
         m_live = seen.live;
         m_begins = seen.begins;
+        m_deep = seen.curve.deep;
         carry(scene, medium, seen.curve);
     }
 
@@ -368,7 +370,13 @@ public:
     // Where it is drawn.
     template <class Level>
     V3 shown(const Water& w, Level&& level) const {
-        return shown(w, m_band, level);
+        const V3 p = shown(w, m_band, level);
+        return p - V3(0, m_deep * root(glm::distance(p, mouth()), m_deep), 0);
+    }
+    // The band of a planing hull's screw lies on the water, and the screw turns `deep` metres under it. The stream
+    // leaves the hub and comes up over a few times that depth (kRise, an estimate). 1: as deep as the hub, x metres on.
+    static float root(float x, float deep) {
+        return 1.f - glm::smoothstep(0.f, kRise * std::max(std::abs(deep), .001f), x);
     }
     Water water(float age) const {
         const auto [o, drift, known] = outlet(age);
@@ -429,12 +437,13 @@ private:
     static constexpr float kCell = .85f;     // a billow at the outlet, in local radii
     static constexpr float kShutter = .022f; // s: how long a fibre takes to pass a point, at least
     static constexpr float kStrands = 3.f, kBandFlat = 4.f; // of a band: finer across, lower over the water
+    static constexpr float kRise = 7.f;                     // of its screw's depth: the way on which it comes up
     static constexpr int kPeriod = 512; // cells after which the pattern's phase wraps: whole tiles of every octave
     static constexpr int kPatches = 6;
     // The drawn stream of one frame, as the shader has it.
     struct Curve {
         V3 origin{}, dir{}, right{}, up{};
-        float length = 0.f, r0 = 0.f, opening = 0.f, limit = 1.f, swirl = 0.f, settle = 1.f;
+        float length = 0.f, r0 = 0.f, opening = 0.f, limit = 1.f, swirl = 0.f, settle = 1.f, deep = 0.f;
         V2 a{}, b{};
         V3 flow{};
         double phase = 0;
@@ -462,7 +471,7 @@ private:
         V3 at(float x, V2 across) const {
             const float t = glm::clamp(x / length, 0.f, 1.f);
             const V2 off = t * (1.f - t) * V2(a.x + a.y * t, b.x + b.y * t) + across;
-            return origin + dir * x + right * off.x + up * off.y;
+            return origin + dir * x + right * off.x + up * off.y - V3(0, deep * root(x, deep), 0);
         }
     };
 
@@ -492,8 +501,8 @@ private:
         const auto take = [&](int k) {
             const Water w = water(age[k]);
             at[k] = shown(w, band, level);
-            // The band comes up on its first metre or two.
-            air[k] = w.strength * (1.f - band * (1.f - glm::smoothstep(0.f, .052f, age[k])));
+            // On its way up from the screw the water over it still dims the band.
+            air[k] = w.strength * (1.f - .35f * band * (1.f - glm::smoothstep(0.f, .052f, age[k])));
         };
         int points = 0;
         float far = 0.f, before = 0.f;
@@ -532,6 +541,7 @@ private:
             age[points] = lo;
             take(points++);
         }
+        const float deep = band > 0.f ? glm::clamp(at[0].y - afloat(water(first), level).y, -.2f, .9f) : 0.f;
         const V3 chord = at[std::size_t(points - 1)] - at[0];
         const float length = glm::length(chord);
         const Outlet from = outlet(first).water;
@@ -638,7 +648,7 @@ private:
             .look = {limit, swirl, shape.tips, shape.phase},
             .more = {settle, flies > 0.f ? glm::dot(afloat(water(strikes), level) - at[0], dir) : 0.f, drawn,
                      glm::mix(shape.flat, kBandFlat, band)},
-            .band = dry ? V4(glm::mix(shape.fine, kStrands, band), .30f, band, 0) : V4(1, 0, 0, 0)};
+            .band = dry ? V4(glm::mix(shape.fine, kStrands, band), .30f, band, deep) : V4(1, 0, 0, 0)};
         for (int i = 0; i < 4; ++i) {
             const float t = float(i * i) / 9.f;
             out.stream.level[i] =
@@ -655,6 +665,7 @@ private:
                      .limit = limit,
                      .swirl = swirl,
                      .settle = settle,
+                     .deep = deep,
                      .a = a,
                      .b = b,
                      .flow = flow,
@@ -776,7 +787,7 @@ private:
     std::array<Sample, kTrail> m_trail{};
     int m_next = 0, m_count = 0, m_live = 0;
     bool m_shown = false, m_dry = false, m_carried = false, m_flowing = false, m_fromAir = true;
-    float m_begins = 0.f, m_band = 0.f;
+    float m_begins = 0.f, m_band = 0.f, m_deep = 0.f;
     Outlet m_last{};
     V3 m_current{}, m_drift{};
     std::array<V3, 2> m_right{V3(1, 0, 0), V3(1, 0, 0)}; // of the last fit from the water and from the air

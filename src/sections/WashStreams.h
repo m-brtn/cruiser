@@ -168,7 +168,12 @@ public:
         // What a slow boat's screw throws astern comes to rest close behind her. It is seen longer and thinner, and
         // goes over into the band that the sea keeps there (WakePropellers::foam).
         const float slow = r.push > 0.f ? 1.f - glm::smoothstep(3.5f, 7.f, advance) : 0.f;
-        const float air = std::pow(r.load, 1.4f) * glm::mix(.72f, 1.f, r.vent) * (1.f - .3f * slow);
+        // The exhaust leaves through the hub. The slower the water runs past, the less of it takes the gas up: a hull
+        // that has only just come on the plane leaves water as white as one at full speed does with more gas (an
+        // estimate).
+        const float thick = glm::mix(1.f, glm::clamp(20.f / (advance + speed), 1.f, 1.8f), r.plane);
+        const float air =
+            std::min(std::pow(r.load, 1.4f) * glm::mix(.72f, 1.f, r.vent) * (1.f - .3f * slow) * thick, 1.f);
         d.now.follow({.mouth = r.hub + r.axis * (.07f * r.size),
                       .velocity = r.axis * speed + m_frame.current,
                       .radius = .175f * r.size,
@@ -401,8 +406,8 @@ public:
                     b.y = level(b) + .012f;
                 }
                 scene.emitParticles(system, at,
-                                    f.current + s.velocity * random.uniform(.02f, .22f) +
-                                        s.side * (.5f * u / wide) + V3(0, random.uniform(.1f, .9f), 0));
+                                    f.current + s.velocity * random.uniform(.02f, .22f) + s.side * (.5f * u / wide) +
+                                        V3(0, random.uniform(.1f, .9f), 0));
             }
         }
         for (auto& d : m_drives) {

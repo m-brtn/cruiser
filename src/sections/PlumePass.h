@@ -59,8 +59,8 @@ public:
             for (int k = 0; k <= 8; ++k) {
                 const float t = float(k * k) / 64.f, x = t * s.origin.w;
                 const glm::vec2 off = t * (1.f - t) * (glm::vec2(s.bend) + glm::vec2(s.bend.z, s.bend.w) * t);
-                const glm::vec3 at =
-                    glm::vec3(s.origin) + x * glm::vec3(s.along) + off.x * glm::vec3(s.right) + off.y * up;
+                const glm::vec3 at = glm::vec3(s.origin) + x * glm::vec3(s.along) + off.x * glm::vec3(s.right) +
+                                     off.y * up - glm::vec3(0, s.band.w * WashPlume::root(x, s.band.w), 0);
                 // As far as the billows reach, and half way to the next ring.
                 const float r = 1.3f * (s.along.w + s.right.w * x / (1.f + x / s.look.x)) +
                                 .5f * s.origin.w * float(2 * k + 1) / 64.f;

@@ -26,7 +26,8 @@ struct PlumeStream { // WashPlume::Stream
                      // flies before it strikes the surface, the least cells on a local radius: those of a pattern drawn
                      // out along the stream, how much lower than thick its foam stands over the water
     float4 band;     // x: how much finer the pattern is across, y: how much its breadth swells and shrinks along the
-                     // way, z: share spread into a surface sheet behind a dry transom, w: unused
+                     // way, z: share spread into a surface sheet behind a dry transom, w: how far under that sheet
+                     // the screw turns (m)
 };
 
 struct PlumeVaryings {
@@ -45,6 +46,7 @@ static const float kRate = 11.0;
 static const float kCell = 0.85;
 static const float kReach = 1.2; // of the mean radius: where a ray starts to look for billows
 static const float kSlab = 1.1;  // of the local radius: how deep the first slab is for a lens inside a stream
+static const float kRise = 7.0;  // of the screw's depth under its sheet: the way on which the stream comes up
 
 float plumeRadius(float x, float r0, float opening, float limit) {
     x = max(x, 0.0);
@@ -178,6 +180,15 @@ float2 plumeFlight(Plume P, float x, float R) {
                      : float2(0.0, 1.0);
 }
 
+// The centreline off the chord x metres on, t of its length. It comes up from the screw to the sheet at the surface
+// (WashPlume::root).
+float2 plumeCentre(Plume P, float x, float t, out float2 slope) {
+    const float run = max(kRise * abs(P.s.band.w), 1e-3), f = saturate(x / run);
+    slope = ((1.0 - 2.0 * t) * P.s.bend.xy + (2.0 - 3.0 * t) * t * P.s.bend.zw) * P.perLength +
+            P.zenith.yz * (P.s.band.w * 6.0 * f * (1.0 - f) / run);
+    return plumeBend(t, P.s.bend) - P.zenith.yz * (P.s.band.w * (1.0 - f * f * (3.0 - 2.0 * f)));
+}
+
 float4 plumeKnots(float t) { return max(0.0, 1.0 - abs(3.0 * sqrt(t) - float4(0.0, 1.0, 2.0, 3.0))); }
 
 // The part of a ray inside the stream (m along the ray): against the cone that fits the stream at the nearest point
@@ -190,8 +201,9 @@ bool plumeSpan(Plume P, float3 e, float3 d, bool dry, float near, float far, out
     float2 hit = 0.0;
     for (int i = 0; i < 2; ++i) {
         const float x = e.x + d.x * s, on = clamp(x, 0.0, len), t = on / len, closing = 1.0 + on / limit;
-        const float2 slope = ((1.0 - 2.0 * t) * P.s.bend.xy + (2.0 - 3.0 * t) * t * P.s.bend.zw) / len;
-        const float2 q = e.yz + d.yz * s - plumeBend(t, P.s.bend) - slope * (x - on), lateral = d.yz - slope * d.x;
+        float2 slope;
+        const float2 centre = plumeCentre(P, on, t, slope);
+        const float2 q = e.yz + d.yz * s - centre - slope * (x - on), lateral = d.yz - slope * d.x;
         const float widen = kReach * opening / (closing * closing);
         const float r = kReach * (r0 + opening * on / closing) + widen * (x - on), grow = widen * d.x;
         const float a = dot(lateral, lateral) - grow * grow, b = dot(q, lateral) - r * grow, c = dot(q, q) - r * r;
@@ -265,8 +277,7 @@ float plumeSlow(Plume P, float x) { // s per m along the stream
 PlumeSpot plumeAt(Plume P, float3 p) {
     PlumeSpot o;
     const float r0 = P.s.along.w, t = saturate(p.x * P.perLength);
-    o.slope = ((1.0 - 2.0 * t) * P.s.bend.xy + (2.0 - 3.0 * t) * t * P.s.bend.zw) * P.perLength;
-    const float2 q = p.yz - plumeBend(t, P.s.bend);
+    const float2 q = p.yz - plumeCentre(P, max(p.x, 0.0), t, o.slope);
     const float4 knots = plumeKnots(t);
     const float air = dot(knots, P.s.air);
     const float x = max(p.x + dot(q, o.slope), 0.0);
@@ -307,12 +318,14 @@ PlumeSpot plumeAt(Plume P, float3 p) {
     o.fibre = P.s.more.z > 0.0 ? 1.0 : 0.0;
 
     // Billows push the edge out and in. A thinning stream breaks into separate clouds, and its head is round. Behind a
-    // rotor it grows out of the disc from the hub. A nozzle hides where it begins.
+    // rotor it grows out of the disc from the hub, at speed as a cone. A nozzle hides where it begins.
     const float solid = saturate(air * 1.4), head = saturate(5.0 * t - 4.0);
     // A lens below the sea first sees a jet where it hits. Entrained air builds over
     // the first few radii there, so the cross section at the strike has no flat cap.
     const float entry = P.s.more.z == 0.0 ? 1.0 - smoothstep(0.0, 2.8, p.x * P.perMouth) : 0.0;
-    const float unborn = P.s.look.y != 0.0 ? saturate(0.7 - p.x * P.perMouth) : entry;
+    const float begun = max(p.x, 0.0) * P.perMouth;
+    const float unborn = P.s.look.y != 0.0 || P.s.band.z > 0.0
+                             ? lerp(saturate(0.7 - begun), saturate(0.8 - 0.36 * begun), P.s.band.z) : entry;
     o.body = float4(air, lerp(0.55, 0.28, solid) + 0.10 * saturate(x * P.perMouth / 12.0),
                     lerp(0.30, 0.80, solid) - 1.1 * head * head - 0.7 * unborn * unborn,
                     lerp(0.35, 1.0, saturate(x * P.perMouth / 3.0)));

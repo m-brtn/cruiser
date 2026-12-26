@@ -799,13 +799,14 @@ starboard trails, weighted by the load on each drive. Briefly lifting one
 propeller clear of a wave leaves the other two working. On Jet 190 and
 Spark 90 the nozzle and reverse bucket determine the wash direction.
 
-On the plane, look aft over Angler's motors. Three streams leave the hubs and gradually
-join. Just beyond them, the two sides of the hollow meet in a ridge and a burst of spray. The
-ridge parts into two crests that run out to either side. Watch for reflections
-between the strands of foam. In a chop each side of the hull leaves a fan where it strikes
-the water. Turn hard and let go of the throttle. The crests keep spreading. Each patch of
-bubbles loses most of the speed the propeller gave it and stays in the water the boat
-crossed. Look for the pale arc that remains after the white strands have broken up.
+On the plane, look aft over Angler's motors. Three streams leave the hubs, come up to the
+surface within about two metres and gradually join. Just beyond them, the two sides of the
+hollow meet in a ridge and a burst of spray. The ridge parts into two crests that run out to
+either side. Watch for reflections between the strands of foam. In a chop each side of the
+hull leaves a fan where it strikes the water. Turn hard and let go of the throttle. The crests
+keep spreading. Each patch of bubbles loses most of the speed the propeller gave it and stays
+in the water the boat crossed. Look for the pale arc that remains after the white strands have
+broken up.
 
 On Jet 190 look under the stern platform at speed. The pump draws through a grate under
 the hull. Water leaves the back edge of the ride plate and a hollow opens behind it.
@@ -822,10 +823,11 @@ speed for her length. The hollow closes in the time measured behind a
 as the measured one. The foam and the pale water of the track stay in a square of 768 m around
 the boat. The spray follows the recent course of the transom, with a delay for the two sides to
 meet. It starts at about 9 knots, which is an estimate. Crest heights, the flight and spread of
-the streams, the light scattered by bubbles and the size and speed of the drops are visual
-estimates. So is the mixing rate. On the plane, each time the boat advances fourteen propeller
-diameters, mixing alone takes about two thirds off the excess speed of an earlier parcel. A free
-jet starts mixing on entry.
+the streams, the way on which they come up from the propellers, their air at part throttle, the
+light scattered by bubbles and the size and speed of the drops are visual estimates. So is the
+mixing rate. On the plane, each time the boat advances fourteen propeller diameters, mixing
+alone takes about two thirds off the excess speed of an earlier parcel. A free jet starts mixing
+on entry.
 The boat still rides on the sea that Quench calculates for buoyancy.
 
 ### Stop and start the engines
