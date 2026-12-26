@@ -1,0 +1,44 @@
+# The menu and the direct thumb pads can be used interchangeably.
+section water
+windows off
+set helm 1
+set cruise angler
+set quality medium
+set clouds off
+set wind 1
+set swell .01
+wait .3
+expect mobile == 1
+capture collapsed.png
+touch @motor_menu
+expect motor_menu == 1
+capture opened.png
+touch @motor_key 1 0 30
+wait .1
+expect engines_running == 0
+touch @motor_raise 2 0 64
+wait .2
+expect engine_tilt > 1
+expect engine_tilting == 0
+expect engines_running == 0
+capture trim.png
+touch @helm_ignition
+wait .2
+expect engines_running == 3
+touch @motor_lower 0 0 30
+wait .2
+expect engine_tilt < 2
+expect engine_tilting == 0
+touch @motor_menu
+expect motor_menu == 0
+touch @helm_view
+wait .15
+expect rider_view == 1
+touch @motor_menu
+capture eyes.png
+touch @motor_raise 90 112 50
+wait .2
+expect engine_tilting == 0
+expect rider_view == 1
+expect rider_glance == 0
+quit

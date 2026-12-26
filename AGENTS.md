@@ -227,6 +227,10 @@ for new additions to existing materials as well.
 - At a boat helm I, the left stick button and the touch switch operate the whole bank. Keep Thunder out of this
   feature. Starting needs neutral and the outboard intakes in water. A manual stop survives a change of boat.
   Leave electric trim, steering, the hull's momentum and any sail forces available with the key off.
+- Use the common `EngineMenu` at a boat helm. Its ignition switch works the same bank as I.
+  Expose tilt or running trim through `hasTilt` and `tiltReadout` only when fitted. Keep the signed
+  angle, stops and warnings in sync with the drive. Check the folded and open panel at the helm
+  and in chase view with `water_engine_menu`, `water_engine_menu_touch` and `water_engine_menu_touch_portrait`.
 - Use the running crank and the actual submerged outlet for each boil in `IdleWater.h`. Check the exhaust path
   of a new engine against its manual. On a jet use the intake and the nozzle instead. Neutral circulation and
   free propeller rotation must never feed the throttle or the thrust streams.

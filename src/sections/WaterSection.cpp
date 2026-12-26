@@ -52,6 +52,7 @@
 #include "HarbourBoat.h"
 #include "HarbourMenu.h"
 #include "Hardwood.h"
+#include "EngineMenu.h"
 #include "HelmDisplay.h"
 #include "IdleWater.h"
 #include "KeeperHouse.h"
@@ -4128,11 +4129,20 @@ public:
         return HelmPads(app.safeArea(), flying(), m_craft, riderViews() > 0, m_rescue.has_value(),
                         hasRoofPanel() || hasFoldingTop(), hasTilt(), atIgnition());
     }
+    EngineMenu m_engineMenu;
+    bool showEngineMenu() const {
+        return m_helmHud && atIgnition() && !m_surveyCamera && !m_transfer.active() && !m_logbook.opened &&
+               !m_menu->open && !m_harbourMenu.open;
+    }
+    EngineMenu::Layout engineLayout(const app::App& app) const {
+        return {app, m_engineMenu.open, hasTilt(), manualStrategy(), m_rescue.has_value()};
+    }
     bool controlTouch(const app::App& app) const override {
         if (!m_helm && !manualStrategy()) return m_strategy.has_value();
         if (showingDispatch() || atFinder() || m_transfer.active() ||
             (m_harbour && !m_rescue && m_harbourMenu.hit(app, !app.scripted()))) return true;
         if (m_menu->open) return true;
+        if (showEngineMenu() && m_engineMenu.hit(app, engineLayout(app))) return true;
         const auto pads = helmPads(app);
         if (pads.hit(app.input().mousePosition()) == Pause) return true;
         for (const auto& finger : app.input().fingers())
@@ -4211,7 +4221,9 @@ public:
         const float margin = 24 * u;
         const float centreX = area.x + area.width * .5f;
         const float right = area.x + area.width - margin, bottom = area.y + area.height - margin;
-        if (atIgnition() && (m_keyOff || (!mobile && !m_riderView && !m_rescue && std::abs(m_boatSpeed) < 1.f))) {
+        const bool panel = showEngineMenu();
+        const bool expanded = panel && m_engineMenu.open;
+        if (atIgnition() && !expanded && (m_keyOff || (!mobile && !m_riderView && !m_rescue && std::abs(m_boatSpeed) < 1.f))) {
             const bool many = engineCount(m_model) > 1;
             const auto hint = !m_keyOff ? (many ? "I   Stop engines" : "I   Stop engine")
                             : m_startInGear ? "Release throttle to start"
@@ -4223,8 +4235,20 @@ public:
         }
         // Keep projected rescue labels off the controls that are actually
         // visible, including the stacked flight instruments on tall phones.
-        std::array<ui::Rect, Count + 2> reserved;
+        std::array<ui::Rect, Count + 3> reserved;
         std::size_t used = 0;
+        const auto trim = hasTilt() ? tiltReadout() : TiltReadout{};
+        if (panel) {
+            const auto layout = engineLayout(c.app);
+            std::string warning;
+            if (m_keyOff && m_startInGear) warning = "Release throttle";
+            else if (m_keyOff && !intakesWet()) warning = "Lower to start";
+            else if (trim.hot) warning = "No cooling water";
+            else if (!m_keyOff && trim.running < trim.engines)
+                warning = std::format("{} of {} running", trim.running, trim.engines);
+            m_engineMenu.draw(c.app, overlay, font, layout, engineCount(m_model) > 1, !m_keyOff, trim, warning);
+            reserved[used++] = layout.panel;
+        }
         if (!m_rescue && m_detailHud && !c.app.deterministic() && c.app.stats().fps > 0.0) {
             const auto pause = pads.centres[Pause];
             auto p = pause + glm::vec2(pads.radius + 10, 0);
@@ -4295,9 +4319,7 @@ public:
             const float roll = glm::degrees(std::atan2(pose[0].y, pose[1].y));
             auto display = instruments(252, 112);
             helmDisplay(display, m_boatSpeed, m_boat.yaw, roll, m_rudder, engineDemand(), capsized(), m_craft,
-                        hasRoofPanel() ? &m_roof : nullptr, 
-                        hasTilt() ? tiltReadout() : TiltReadout{}, mobile,
-                        m_detailHud);
+                        hasRoofPanel() ? &m_roof : nullptr, expanded ? TiltReadout{} : trim, mobile, m_detailHud);
             reserved[used++] = {display.at(-126, -70), display.at(126, 5)};
         }
         if (m_strategy && !c.panelsVisible) {
@@ -4479,6 +4501,15 @@ public:
             const bool active = c.sceneInput && !m_freeze && !m_transfer.active();
             const bool wasPaused = m_menu->open;
             m_pressedPads.fill(false);
+            if (active && showEngineMenu() && (!m_strategy || !c.panelsVisible) &&
+                !input.uiCapturesMouse() && !ImGui::GetIO().WantTextInput) {
+                const auto action = m_engineMenu.input(c.app, engineLayout(c.app));
+                if (action == EngineMenu::Key) m_pressedPads[Ignition] = true;
+                if (action == EngineMenu::Lower) m_pressedPads[SheetIn] = true;
+                if (action == EngineMenu::Raise) m_pressedPads[SheetOut] = true;
+            } else {
+                m_engineMenu.release();
+            }
             if (m_logbook.opened) {
                 if (active) m_logbook.update(c.app, float(frameDt));
                 sectionTime = m_clock;
@@ -4488,6 +4519,7 @@ public:
             if (!chart && active && c.app.mobile() && !input.uiCapturesMouse()) {
                 const auto pads = helmPads(c.app);
                 for (const auto& finger : input.fingers()) {
+                    if (m_engineMenu.finger == finger.id) continue;
                     if ((m_riderView || (flying() && m_cockpit)) && m_deckLook.finger == finger.id) continue;
                     const Pad pad = pads.hit(finger.position);
                     if (pad != Count && !finger.released &&
@@ -5210,6 +5242,8 @@ public:
             const auto pads = helmPads(c.app);
             m_deckLook.update(c.app, float(std::min(frameDt, .1)), [&](glm::vec2 point) {
                 if (c.app.mobile() && pads.hit(point) != Count) return false;
+                if (showEngineMenu() && (m_engineMenu.mouse || m_engineMenu.finger || engineLayout(c.app).panel.contains(point)))
+                    return false;
                 return !m_rescue || point.y > c.app.safeArea().y + 90;
             }, yawLimit);
         };
@@ -5650,6 +5684,13 @@ public:
             if (name == "rescue_light") return pilotLight(c.app);
             if (name == "rescue_zoom") return rescue::button(c.app, name);
         }
+        if (name.starts_with("motor_") && showEngineMenu()) {
+            const auto l = engineLayout(c.app);
+            if (name == "motor_menu") return l.header.center();
+            if (m_engineMenu.open && name == "motor_key") return l.key.center();
+            if (m_engineMenu.open && hasTilt() && name == "motor_lower") return l.lower.center();
+            if (m_engineMenu.open && hasTilt() && name == "motor_raise") return l.raise.center();
+        }
         if (m_helm && name.starts_with("helm_")) {
             const auto pads = helmPads(c.app);
             if (name == "helm_view" && pads.used(ViewPad)) return pads.centres[ViewPad];
@@ -5993,6 +6034,8 @@ public:
         if (name == "trim_lift") return m_trimLoads.lift;
         if (name == "trim_drag") return m_trimLoads.drag;
         if (name == "engine_tilting") return engineTilt().moving();
+        if (name == "motor_menu") return showEngineMenu() && m_engineMenu.open;
+        if (name == "motor_trim") return showEngineMenu() && m_engineMenu.open && hasTilt();
         if (name == "ignition") return !m_keyOff;
         if (name == "engines_running")
             return double(std::ranges::count_if(m_revs.crank, [](float rpm) { return rpm > 0.f; }));

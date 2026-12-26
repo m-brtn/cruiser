@@ -798,7 +798,12 @@ Spark 90 the nozzle and reverse bucket determine the wash direction.
 
 ### Stop and start the engines
 
-Press **I**, click the **left stick** or tap **STOP** or **START** at the helm. One switch works the whole
+Open **Engine** or **Engines** in the helm HUD and switch **Ignition** on or off. Click the heading
+again to fold the panel. On Bowrider and Angler, hold **Lower** or **Raise** and read the angle as
+the engines move. On Sport Cruiser, use **In** and **Out** for drive trim. Release to stop partway,
+or press twice for a full stroke. The trim controls appear only on boats that have them.
+
+You can also press **I**, click the **left stick** or tap **STOP** or **START**. One switch works the whole
 boat, including all three outboards on Angler. On a sailing boat it works the auxiliary. Thunder keeps its
 original controls. Release the throttle to start. On Bowrider and Angler, lower the water intakes first.
 The batteries still run the instruments and the trim pump with the engines off. A moving boat coasts.
