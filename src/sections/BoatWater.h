@@ -16,7 +16,8 @@ namespace demo::boatwater {
 using quench::render::MaterialDesc;
 using quench::render::SurfaceId;
 
-enum Kind { Dry, Beads, Film, Soaks }; // WATER_* in the shader
+enum Kind { Dry, Beads, Film, Soaks };  // WATER_* in the shader
+inline constexpr float paneCode = 1.25f; // WATER_PANE
 
 // Saltwind names its finishes. What lies behind glass or works under water stays as it is.
 inline Kind kind(std::string_view name) {
@@ -72,7 +73,8 @@ inline void finish(MaterialDesc& m, SurfaceId surface, const Hull& boat, std::st
     const Kind what = kind(name);
     if (what == Dry) return;
     m.surface = surface;
-    m.params[1].x = float(what);
+    // The blend tells a pane. An opaque paint can carry anything in the alpha of its texture.
+    m.params[1].x = m.blend == quench::render::BlendMode::AlphaBlend ? paneCode : float(what);
     reach(m, boat);
 }
 inline void finish(MaterialDesc& m, SurfaceId surface, const Hull& boat) { finish(m, surface, boat, m.name); }

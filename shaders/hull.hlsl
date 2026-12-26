@@ -10,7 +10,7 @@
 
 QuenchSurface hull(QuenchSurfaceInput i) {
     QuenchSurface s = quenchStandardSurface(i);
-    if (s.opacity < 0.995) glassWater(s,i,quenchMaterial.params[2],i.custom.yz);
+    if (quenchMaterial.params[1].x == WATER_PANE) glassWater(s,i,quenchMaterial.params[2],i.custom.yz);
     else boatWater(s,i,quenchMaterial.params[1].x,quenchMaterial.params[2],i.custom.yz);
     return s;
 }

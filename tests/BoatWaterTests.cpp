@@ -48,6 +48,16 @@ int main() {
     reach(m, angler);
     check(m.params[2].y == .4f && m.params[2].x == angler.half, "the reach keeps the cabin's roof");
 
+    // Glass is told by its blend, not by the alpha of a texture or a colour.
+    const SurfaceId surface{1, 1};
+    MaterialDesc paint, pane;
+    paint.baseColor.a = .9f;
+    finish(paint, surface, bowrider, "Spark / Gelcoat");
+    pane.blend = quench::render::BlendMode::AlphaBlend;
+    finish(pane, surface, bowrider, "Cruiser / Screen");
+    check(paint.surface == surface && paint.params[1].x == float(Beads), "paint stays paint", paint.params[1].x);
+    check(pane.surface == surface && pane.params[1].x == paneCode, "a blended finish is a pane", pane.params[1].x);
+
     // The sea's colour survives the trip through one number, and stays exact as a float.
     for (const glm::vec3 c : {glm::vec3(0), glm::vec3(1), glm::vec3(.02f, .31f, .44f), glm::vec3(.6f, .01f, .9f)}) {
         const float v = packed(c);
