@@ -561,12 +561,13 @@ menus, **A** to confirm and **B** to go back.
 | Where | Controls |
 | --- | --- |
 | At the helm | **RT** ahead, **LT** astern, left stick to steer. Release both triggers to coast. |
+| Ignition | Press the left stick to stop or start the engines. Release both triggers before starting. |
 | Camera | **Y** cycles views. Look around with the right stick. Press it to restore the chase camera. D-pad up and down zoom in chase view. |
 | Free cruise | **B** opens Fleet in the home bay. **Back / View** opens Last Light. |
 | Last Light | D-pad left and right select the call. **A** starts it. **X** calls the flare, focuses the searchlight or switches the aerial lens. Pan the finder with the right stick. |
 | Results | **X** opens the voyage log. **A** plays or pauses it. D-pad left and right step five seconds. **B** closes the log. |
 | Sailboats | **X** furls or sets the sails. **LB / RB** trim in or ease out. The triggers still run the auxiliary motor. |
-| Sport Cruiser | **X** opens or closes the roof. |
+| Sport Cruiser | **X** opens or closes the roof. **RB / LB** trim both stern drives out or in. |
 | Jet 190 | **X** unfolds or folds the top. |
 | Angler, Bowrider | **RB / LB** raise or lower the outboards. Two quick presses run to the stop. |
 | Thunder | Hold **X** for full thrust and boost. |
@@ -795,6 +796,25 @@ starboard trails, weighted by the load on each drive. Briefly lifting one
 propeller clear of a wave leaves the other two working. On Jet 190 and
 Spark 90 the nozzle and reverse bucket determine the wash direction.
 
+### Stop and start the engines
+
+Press **I**, click the **left stick** or tap **STOP** or **START** at the helm. One switch works the whole
+boat, including all three outboards on Angler. On a sailing boat it works the auxiliary. Thunder keeps its
+original controls. Release the throttle to start. On Bowrider and Angler, lower the water intakes first.
+The batteries still run the instruments and the trim pump with the engines off. A moving boat coasts.
+
+Free cruise starts with the engines running. Switch them off at the helm and they stay off when you leave
+the boat and come back. Relaunching starts a fresh trip. In Strategy the automatic pilot takes care of starting
+when you hand back the helm. A shared switch, immediate starting and the automatic restart after a cooling
+cut-out with the key still on are simplifications.
+
+In neutral, look just astern of the lower units on **Bowrider**, **Angler** and **Sport Cruiser**. Bubbles
+rise from each submerged outlet. The propellers can turn slowly in the moving water without driving the boat.
+The fraction of the exhaust leaving below water, the amount of foam and the rate of free rotation are estimates.
+**Jet 190** and **Spark 90** stir the surface with water diverted at the gate. The neutral flow on Spark is a
+visual approximation with no extra steering force. The normal powered wake takes over as the throttle opens.
+Check with `water_idle`, `water_ignition`, `water_ignition_touch` and `water_drives`.
+
 ### Raise the outboards
 
 The three engines of **Angler** and the single one of **Bowrider** trim and tilt on their brackets.
@@ -837,12 +857,28 @@ The rules follow the manuals: the trim range and the way back to it above 2000 r
 beyond it those of Mercury and Suzuki, the alarm and the 20 seconds those of Honda. The angles of the brackets come from Yamaha's
 and from the shapes of the two hulls. Estimates are the speeds of the motion, the fifth of the power, the push of the lever that
 counts as more than 2000 rpm, the 15 seconds until the alarm and the place of the intakes. An engine that starts by itself in the
-water is a simplification, the game has no ignition key. The cooling water alarm is visual only.
+water with the key still on is a simplification. The cooling water alarm is visual only.
 
 Check it with `water_tilt`, `water_tilt_shallows`, `water_tilt_bowrider`, `water_tilt_fleet`, `water_tilt_touch` and `outboard_tilt`.
 The sound checks are `outboard_sound` and `water_tilt_sound`.
 
 ### Trim and heel under way
+
+On **Sport Cruiser**, **E / Q**, **RB / LB** or **UP / DN** trim both stern drives out or in together.
+The display shows the angle from level. The boat starts at 0° and remembers the angle while moored.
+The running range is −5° to +6°. The lower stop for this transom and the rate of 4.5° per second are
+estimates. The pumps reuse the slow hydraulic recording. Beach and trailer positions are outside this model.
+
+Try **Bowrider**, **Angler** and **Sport Cruiser** on calm water. Hold the throttle steady and trim out.
+The propeller shafts direct more force down at the stern and the bow rises. Trim in to bring the bow down.
+Each submerged propeller contributes its own thrust. The running hull changes how much water it touches,
+how much weight it carries dynamically and how much resistance it meets. At speed, less wetted surface
+can save friction while a higher bow costs pressure drag and the shaft gives less forward thrust.
+
+The game estimates the change in running angle from the loaded shafts and the stiffness of the waterplane.
+`PlaningTrim.h` uses an approximate pressure shift, wetted area and skin friction, with the lift dependence
+on angle taken from Savitsky's flat-bottom relation. These are estimates for play. They do not predict a
+measured best angle for a real boat. Check with `planing_trim`, `water_trim` and `water_roof_touch`.
 
 Watch the bow from the side when pressing **W** from rest. On the Sport Cruiser and Bowrider,
 thrust below the centre of mass lifts the bow immediately. As speed through the water increases,
@@ -918,8 +954,8 @@ At full speed in a swell the intake can lift out for a moment and cut the jet.
 At low speed the boats turn on circles of a few lengths. With the throttle released the
 pump of Jet 190 idles, so **A** and **D** still steer while the boat has way on, but not at rest. The
 outboards of Angler steer up to 26 degrees below about 4 knots, 21 at 12 knots and 19 at full
-speed. Out of gear they steer as long as the boat has way. On Spark 90 and Thunder the pumps stop
-with the throttle, so give a little power to turn. Any slow boat yaws more in waves than at speed.
+speed. Out of gear they steer as long as the boat has way. On Spark 90 and Thunder give a little power to
+turn. Any slow boat yaws more in waves than at speed.
 Check it with `ctest --preset release -R water_slow_turn --output-on-failure`.
 
 Angler lies over into a turn and stays there until the wheel comes back: about 15 degrees with the wheel

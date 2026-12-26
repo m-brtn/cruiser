@@ -199,6 +199,46 @@ for new additions to existing materials as well.
 - Run `outboard_sound` and `water_tilt_sound`. Listen through a release, a reversal at the surface and both stops.
   Check for silence on pause and after changing boats. The cooling water alarm is still visual only.
 
+## Propulsion and running trim on a new boat
+
+- Before importing a powered boat, identify the installation in Saltwind and check the maker's manual.
+  Record the number of drives, their gear and steering, the datum for zero degrees, the running range and
+  any separate beach and transport ranges. Keep fixed shafts fixed. A waterjet needs its own nozzle and
+  reversing gate behaviour. Never give it outboard trim by default.
+- In every LOD locate each pivot, steering axis, shaft centre, blade radius, water intake and exhaust outlet.
+  On a stern drive the shield stays on the transom. Both counter-rotating propellers travel with the leg.
+  Use the same transform for rendering, immersion, thrust, sound and wash. Convert the waterline datum to
+  the rigid body origin after the rotation. Keep the port, centre and starboard indices in the same order.
+- Apply the immersed thrust at each hub with its vertical component and moment about the centre of mass.
+  Resolve steering once. One drive clearing the water must leave the others working. In a planing hull
+  couple the change of pitch to support, wetted area and drag through water. See `PlaningTrim.h` and the
+  two paths in `WaterSection::drive` and `FleetBoat::tiltThrust`. Retain the hull's level-shaft calibration.
+  Never add planing lift while stopped, backing or airborne. Mark estimates in the code and README.
+- Use E/Q, RB/LB and UP/DN for a powered trim switch. Display the signed angle for stern drives. Preserve
+  the setting at the mooring and keep roof, ignition and camera pads clear of the trim controls.
+- Extend `water_trim` for each new trim installation. Compare identical throttle runs in calm water, from rest
+  through the hump to steady planing. Check speed, pitch, lift and drag at different angles, the stops,
+  neutral and restart. Inspect the legs and wash from the side, astern and below while steering.
+  Run `planing_trim`, `water_planing`, `water_drives` and the applicable tilt, helm and touch scenarios.
+  For Sport Cruiser include `water_express` and `water_roof_touch`.
+
+## Ignition and water at idle
+
+- At a boat helm I, the left stick button and the touch switch operate the whole bank. Keep Thunder out of this
+  feature. Starting needs neutral and the outboard intakes in water. A manual stop survives a change of boat.
+  Leave electric trim, steering, the hull's momentum and any sail forces available with the key off.
+- Use the running crank and the actual submerged outlet for each boil in `IdleWater.h`. Check the exhaust path
+  of a new engine against its manual. On a jet use the intake and the nozzle instead. Neutral circulation and
+  free propeller rotation must never feed the throttle or the thrust streams.
+- Size per-drive state and effect sources for the full bank before adding a boat with more engines.
+  In particular check `EngineRevs::most`, `OutboardSound` voices, `IdleWater::sources`, propeller phases,
+  cooling, wash streams, tachometers and positional sound emitters. Test all engines at once and one dry
+  drive among wet ones. Check each hub separately with the others still running. With the key off check for zero torque, RPM,
+  new bubbles and engine voices. Foam already in the water can drift away. Check a restart in neutral,
+  an attempted start in gear and a return from another helm.
+- Run `water_idle`, `water_ignition`, `water_ignition_touch` and `water_drives`. Inspect the water from above
+  and below, the lifted legs, the dead engines, the gauges, a restart and the change to the powered wake.
+
 ## Multi-engine helms
 
 - When updating a powered helm, preserve each drive's mounting position

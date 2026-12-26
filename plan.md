@@ -76,6 +76,9 @@ For each boat, [check real-world references](AGENTS.md#modeling-references), ref
 Build both models in [Saltwind](AGENTS.md#model-sourcing) using [real-world references](AGENTS.md#modeling-references).
 Verify [both onboard views](AGENTS.md#onboard-cameras) and check that each engine has
 its own [matching tachometer and sound source](AGENTS.md#multi-engine-helms).
+Follow the rules for [propulsion and running trim](AGENTS.md#propulsion-and-running-trim-on-a-new-boat)
+and [ignition and idle water](AGENTS.md#ignition-and-water-at-idle) on both boats. Allow for all four
+drives on the speedboat when sizing per-engine state and effects.
 
 ### Later
 
