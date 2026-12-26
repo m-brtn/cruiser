@@ -95,9 +95,9 @@ public:
         if (frame.dt > 0.f) {
             // The crest will rise in the water we just crossed. Retain the course of
             // the sheet leaving each transom, including while the lens is submerged.
-            // Keep at least half a second of history even at high frame rates.
+            // Keep at least eight tenths of a second of history even at high frame rates.
             const float span = m_trail[m_tip].dt;
-            if (span > 0.f && span < 1.f / 240.f)
+            if (span > 0.f && span < 1.f / 150.f)
                 m_trail[m_tip] = {m_sterns, span + frame.dt};
             else {
                 m_tip = (m_tip + 1) % m_trail.size();
@@ -290,7 +290,7 @@ public:
                 .lit = true};
     }
 
-    // At the meeting of the returning waves the spray breaks up in flecks of foam.
+    // Where the sides of the hollow meet, the ridge throws up flecks of foam.
     // These are larger and shorter lived than the drops at a screw.
     static quench::particles::ParticleDesc crestDesc() {
         auto d = dropDesc(1.f);
@@ -336,26 +336,28 @@ public:
         const auto& f = m_frame;
         if (f.dt <= 0.f || density <= 0.f || f.amount <= 0.f) return;
         for (std::size_t i = 0; i < m_sterns.size(); ++i) {
-            // Estimate the travel of a lip in Quench's wake map. The release lies 87% of
-            // the way down the hollow. The two sides then run in at about 4.2 m/s.
             const float wide = glm::length(m_sterns[i].side);
             if (wide <= 0.f) continue;
-            const float delay = .97f * wide / 4.2f;
-            const Stern s = released(i, delay);
+            // Gravity closes the hollow from its sides, in a time that goes by its width. In Quench's wake map the
+            // ridge over the track stands highest 1.6 to 1.8 sqrt(half width / g) after the edge has passed, six
+            // tenths of the edge's depth over the sea (measured there with edges 0.2 to 0.36 m deep at 5 to 16 m/s).
+            const float met = 1.6f * std::sqrt(wide / kFall);
+            const Stern s = released(i, met);
             const float speed = glm::length(s.velocity);
             if (s.dry <= 0.f || speed < 1.f || s.depth <= 0.f) continue;
             // A harder hit on one side throws spray towards the other. The
             // weaker side limits the height of the burst when a chine lifts.
             const float lean = .21f * (s.loads.x - s.loads.y);
-            const V3 at = s.edge - s.velocity * (.87f * 1.5f * std::sqrt(2.f * s.depth / kFall)) + f.current * delay +
-                          s.side * lean;
+            const V3 at = s.edge + f.current * met + s.side * lean;
             const float meet = glm::smoothstep(0.f, .48f, std::min(s.loads.x, s.loads.y));
-            const float force = s.dry * glm::smoothstep(.03f, .24f, s.depth) * meet;
+            // Behind a slow hull the water rolls in. It takes speed to throw drops (an estimate).
+            const float force =
+                s.dry * glm::smoothstep(.03f, .24f, s.depth) * glm::smoothstep(4.5f, 11.f, speed) * meet;
             const float reach = 1.f - glm::smoothstep(24.f, 52.f, glm::distance(at, f.medium.eye));
             if (force * reach <= 0.f) continue;
             const float rate = 5800.f * force * reach * density * f.amount * f.dt;
             const float sea = level(at);
-            const float rise = std::min(.43f, 1.30f * s.depth) * meet;
+            const float rise = .6f * s.depth * meet; // of the ridge over the sea
             const float launch = std::sqrt(2.f * kFall * s.depth);
             constexpr int flecks = 10;
             for (m_shed += rate; m_shed >= 1.f; m_shed -= flecks) {

@@ -284,8 +284,11 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - In `DriveWash`, `WashPlume` and `WashStreams`, follow the moving nozzle centre, its bore and direction
   or each immersed propeller hub and its axis. Look along the stream at both steering stops. The jet fills
   the opening and meets the water downstream. A dry propeller stops adding wash.
-- Compare photographs and moving views from astern, abeam and overhead. Watch the crests spread and cross,
-  the pattern from hull impacts and the bubbles left on the old course after a turn and a throttle cut.
+- Give the wake the real depth of the keel (`WakeDesc::draft`): the hull presses that much water aside. Quench brings
+  in the wake of a boat on the plane by the speed for her length.
+- Compare photographs and moving views from astern, abeam and overhead. Behind the hollow the sides meet in one ridge
+  that parts into two crests. Watch them spread, the pattern from hull impacts and the bubbles left on the old
+  course after a turn and a throttle cut. Look again at 8 to 10 knots: no ditch may run along behind a slow boat.
   Run `drive_wash`, `water_wash`, `water_transom`, `water_drives` and `water_planing`.
 
 ## Ignition and water at idle

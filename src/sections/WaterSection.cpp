@@ -6373,6 +6373,9 @@ public:
         if (name == "launch_side_lamps") return m_launchLamps.burns(boatlamps::Side);
         if (name == "launch_docking_lamps") return m_launchLamps.burns(boatlamps::Docking);
         if (name == "launch_transom_lamps") return m_launchLamps.burns(boatlamps::Underwater);
+        // How deep the lower edge of the first hull's transom runs (m), and how far the sea has left it (0..1).
+        if (name == "transom_depth") return m_transomDepth;
+        if (name == "transom_dry") return m_transomDry;
         if (name == "water_lights") return double(m_stats.waterLights);
         if (name == "water_bed_instances") return double(m_stats.waterBedInstances);
         if (name == "water_bed_layers") return double(m_stats.waterBedLayers);
@@ -10450,17 +10453,10 @@ private:
                           .foam = m_craft.rigged() ? .6f : 1.f,
                           .planing = m_craft.rigged() ? 0.f : 1.f};
             if (m_craft.type == FleetBoat::Spark) {
-                // The deep keel is a poor proxy for the whole swept section.
-                // Use the mean displaced depth and the beam inside the chines.
-                wake.draft = m_craft.dynamics.mass / (Buoyancy::kWaterDensity * hull.length * hull.beam);
+                // The beam inside the chines.
                 wake.halfWidth = .43f;
                 wake.foam = .78f;
                 wake.planing = .28f;
-            }
-            if (m_craft.type == FleetBoat::Jet) {
-                // Use the mean displacement over the waterplane for the wake.
-                // Keep the full V depth for the six buoyancy stations.
-                wake.draft = m_craft.dynamics.mass / (Buoyancy::kWaterDensity * hull.length * hull.beam);
             }
             m_craftWakes.push_back(m_scene->addWake(wake));
         }
@@ -11650,7 +11646,10 @@ private:
         const glm::vec3 ahead = -glm::normalize(glm::vec3(hull[2]));
         const float held = transom.depth > 0.f ? m_scene->wakeHollow(transom.edge) / transom.depth : 0.f;
         const float dry = glm::clamp(held, 0.f, 1.f);
-        if (index == 0) m_transomDry = dry;
+        if (index == 0) {
+            m_transomDry = dry;
+            m_transomDepth = transom.depth;
+        }
         m_wash.stern(index, {.edge = p,
                              .side = glm::vec3(hull[0]) * halfWidth,
                              .velocity = ahead * m_boatSpeed,
@@ -11658,7 +11657,8 @@ private:
                              .depth = transom.depth,
                              .loads = m_wakeLoads});
     }
-    float m_transomDry = 0.f; // 0..1: how far the sea has left the first hull's transom
+    float m_transomDry = 0.f;   // 0..1: how far the sea has left the first hull's transom
+    float m_transomDepth = 0.f; // m: how deep its lower edge runs
     // Behind a dry transom the screws' water runs astern on the bottom of a hollow instead of boiling up.
     float boilLift() const { return glm::mix(1.f, .15f, m_transomDry); }
 
