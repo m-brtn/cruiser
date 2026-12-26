@@ -179,13 +179,16 @@ Result<void> Stands::init(SurfaceId plants, TextureId growth, const Texture& tex
             } else if (auto r = add(leaf ? Crown : Stem, vertices, indices); !r) {
                 return r;
             }
+            // A trunk is closed, and its bark has one side. The wind draws it beside the one that rays meet: a ray from the
+            // bark often starts inside that one and only leaves it through one-sided walls. Two-sided bark turned black.
+            const bool bark = !leaf && !mat.baseColorTexture.empty() && !kind.still;
             MaterialDesc finish{
                 .surface = plants,
                 .baseColor = mat.baseColor,
                 .roughness = mat.roughness,
                 .metallic = mat.metallic,
                 .alphaCutoff = mat.alphaMode == assets::AlphaMode::Mask ? mat.alphaCutoff : 0.f,
-                .doubleSided = mat.doubleSided,
+                .doubleSided = mat.doubleSided && !bark,
                 .textures = {map(mat.baseColorTexture), map(mat.metallicRoughnessTexture), map(mat.normalTexture), growth},
                 .params = {glm::vec4(leaf ? .5f : 0.f, 0, 0, 0),
                            glm::vec4(m_survey->west, m_survey->north, 1.f / m_survey->side(), 0)},
@@ -195,7 +198,7 @@ Result<void> Stands::init(SurfaceId plants, TextureId growth, const Texture& tex
             if (leaf && !mat.baseColorTexture.empty())
                 finish.params[3].z = kind.wind == weather::TreeKind::Palm ? 2.f : 1.f;
             // The light of the open sky (BaySky.hlsli). Bark in a closed wood gets less of it.
-            finish.params[2].w = !leaf && !mat.baseColorTexture.empty() && !kind.still ? 2.f : 1.f;
+            finish.params[2].w = bark ? 2.f : 1.f;
             finish.params[3].x = -1.f;
             const auto finer = m_scene.addMaterial(finish);
             finish.params[3].x = 1.f;
