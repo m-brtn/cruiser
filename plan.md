@@ -42,7 +42,7 @@ of new and updated models and how to check it in the game.
 
 ### Boat materials and bump mapping
 
-Before marking any of the four refinements or two new boats below complete, check its
+For every new or refined boat below, check the
 [materials and bump mapping](README.md#marine-materials-and-build-size). Use the
 [Saltwind finishes and normal maps](assets_src/materials/CREDITS.md#shared-marine-finishes)
 to match the roughness, grain direction and scale of each surface to real-world references.
@@ -52,7 +52,8 @@ stretched textures, visible seams and excessive relief under low-angle light, bo
 
 ### Boat model refinements
 
-Refine these four boats in Saltwind before the fleet-wide water drop work.
+Refine these boats in Saltwind. Prepare the glass and any fitted wipers
+[while working on each model](AGENTS.md#preparing-boats-for-rain-and-wipers).
 Leave Thunder unchanged. It is a test boat.
 
 - [ ] **Mistral (Sloop 22)** — refine the hull, deck fittings, rigging and cockpit instruments.
@@ -74,6 +75,8 @@ For each boat, [check real-world references](AGENTS.md#modeling-references), ref
   rubber collar around the bow and along both sides.
 
 Build both models in [Saltwind](AGENTS.md#model-sourcing) using [real-world references](AGENTS.md#modeling-references).
+Prepare each for [rain and wipers](AGENTS.md#preparing-boats-for-rain-and-wipers) before export.
+Check the existing drops on both boats. The new boats can sail before the runoff simulation is ready.
 Verify [both onboard views](AGENTS.md#onboard-cameras) and check that each engine has
 its own [matching tachometer and sound source](AGENTS.md#multi-engine-helms).
 Follow the rules for [propulsion and running trim](AGENTS.md#propulsion-and-running-trim-on-a-new-boat)
@@ -82,14 +85,45 @@ drives on the speedboat when sizing per-engine state and effects.
 
 ### Later
 
-- [ ] **Improve the weather system and get the wipers working alongside it.**
-  - [ ] **Rain on glass and hulls.** On glass the drops merge and run down in rivulets.
-    A wet hull shows runs and highlights. The effects follow the intensity of the rain. Build on
-    [the drops of the fleet](README.md#water-on-the-boats): standing drops from rain are there, on glass too.
-  - [ ] **Wipers.** Keep the movement of the blades in step with the clearing of the glass. From the wheelhouse
-    the player should see the blades sweep the water away in an arc and drops gather there again between strokes.
+- [ ] **Rain, runoff and working wipers across the fleet.** After the new boats, start at the helm of
+  Sport Cruiser. Extend [the shared drops](README.md#water-on-the-boats) in [BoatWater.h](src/sections/BoatWater.h)
+  and [BoatWater.hlsli](shaders/BoatWater.hlsli). Today drops form and dry in place. Glass approximates
+  the view in a drop with two tones, and the [wipers stay parked](devlog/2026-12-22.md#the-sport-cruisers-glasshouse).
 
-  [Rain and storm scenario](scenarios/water.txt#L75-L88) · [Glass and wipers of the Sport Cruiser](assets_src/vessels/CREDITS.md#L214-L224) · [Current state of the wipers](devlog/2026-12-22.md#the-sport-cruisers-glasshouse)
+  - [ ] **Record the view from the wheel.** Match real footage of a marine windscreen in drizzle, heavy rain
+    and spray, at rest and under way. Compare the same angles from inside and outside, by day and against
+    harbour lights at night. Keep a dry view and a wet view at 1080p for comparison. Measure frame time and
+    memory before adding the simulation.
+  - [ ] **Follow the water on each boat.** Track water on each pane in its own local frame.
+    Feed rain and bow spray separately. Use the rain rate, wind relative
+    to the boat, pane angle and shelter to decide where drops land. Open the roof or a windscreen gate and
+    update the shelter as it moves. Keep the water already on the moving part with it. When rain stops,
+    let the remaining water drain and dry.
+  - [ ] **Let drops move and merge.** Small beads cling. Larger ones collect neighbours, leave a thinning
+    trail and feed rivulets. Account for gravity, heel, acceleration and airflow along the surface. Compare
+    the same pane moored, accelerating, turning both ways and slowing down. Water gathers at seals, runs
+    along gutters and falls from exposed edges. A rivulet should stop at the seal between panes.
+  - [ ] **See through wet glass.** Use the slope of each drop and streak to refract the actual view of
+    the shore, horizon and lights. Try Quench's existing `PostHdr` pass with a mask of the visible glass
+    before deciding on engine changes. Keep the dash, pillars, blades and view through an open gate sharp.
+    Look for flicker in motion and compare visibility in drizzle and a downpour at 1080p.
+  - [ ] **Carry runoff onto the hull and deck.** Follow the curves of the hull and catch the light along wet
+    tracks on paint and steel. Leave a film on vinyl and let teak and canvas darken. Check rounded edges,
+    seams, sheltered seats and dry instruments in low sun, rain and spray.
+  - [ ] **Make the blades work.** Separate Sport Cruiser's [parked pantographs](assets_src/vessels/CREDITS.md#L214-L224)
+    in Saltwind. Use the maker's travel, speeds and parking behaviour. Drive the links and the clearing
+    from the same motion. Sweep the rubber edge between successive positions, including reversals. Push water
+    to the ends of the stroke, leave a thin film and let drops build up again. Check the untouched corners,
+    the return stroke and a stop during a sweep. Apply the system to each boat fitted with wipers.
+  - [ ] **Measure the cost across the fleet.** Keep detailed moving water close to the camera and blend into
+    simpler wet finishes at a distance. Repeat the dry and wet measurements at the helm, in chase view and among
+    moored boats. Watch all four detail levels change. Switch boats and come back. Each boat keeps its own
+    water and wiper state, including boats that share a model.
+  - [ ] **Add repeatable scenarios.** Extend [water_drops](scenarios/water_drops.txt) and the
+    [storm sequence](scenarios/water.txt#L75-L90) through clearing skies. Add wet runs of the
+    [opening gate](scenarios/water_gate.txt), [parked copies](scenarios/water_gate_fleet.txt) and
+    [sliding roof](scenarios/water_roof.txt). Compare water inside and outside the swept area before a
+    stroke, immediately behind the blade and between strokes at different frame rates.
 
 - [ ] **Add flags to the boats.** The player can choose a boat, put a flag on it and take it down.
   Check that changing the flag on one boat leaves the others alone.

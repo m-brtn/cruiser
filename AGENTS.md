@@ -111,6 +111,35 @@ for new additions to existing materials as well.
   Then in rain, under her roof, at night and heeled. The dials stay dry.
 - Run boat_water and water_drops.
 
+## Preparing boats for rain and wipers
+
+Prepare new and updated boats in Saltwind before export. A boat can ship with
+[the shared water system](#water-on-the-boats) ahead of the [runoff and wiper work](plan.md#later).
+
+- Identify the exposed finishes, the dry interior, roofs and overhangs from photographs. Preserve the edges
+  that steer or shed water, including seals, gutters and drip rails where fitted. Keep glass, trim and
+  instrument covers distinguishable in the export. Leave drops, streaks and wiped areas out of the textures.
+- Give each pane a stable name, a separate glass surface and a known outside face. Keep its outline at the
+  seal, curvature, outward normals and local frame in metres consistent across all four detail levels.
+  Record which parts shelter it and where water can leave its lower edge. Use the same pane identity
+  from the cockpit and from outside.
+- Give opening panes and sliding roofs their own moving members. Preserve the hinge or rail and the
+  transform from the pane to the boat through export. The water follows the pane as it moves. Check
+  [windscreen gates](#windscreen-gates) and roof openings through their full travel.
+- **Where wipers are fitted**, use the maker's drawings and manual. Record which pane each blade serves,
+  spindle positions and axes, link lengths, blade length, park position and sweep limits. Keep the arms,
+  links and blades independently movable, with the rubber contact edge located in the blade's frame.
+  Include the faces hidden at park that become visible during a stroke. Keep the mount fixed to its support.
+- Where fitted, describe the linkage once in Saltwind for the generator, inspection and game. Preserve
+  the pane names, joints and motion data in the game export. Use the same blade path for animation and
+  clearing. Inspect the exported pivots and contact edge at park, mid-stroke and both
+  limits at every level. Through the whole sweep the rubber must follow the curved glass and the arms must
+  clear the frame, fittings and one another. Mark estimated dimensions in the devlog beside the references.
+- **Before accepting the model**, run `boat_water` and `water_drops`. Check the wet glass from both helm
+  views and outside, with openings closed, partly open and fully open where fitted. Check shelter, scale
+  and alignment through level changes. Until the simulation is available, check the sweep in Saltwind.
+  Once it is available, compare the cleared track with the moving rubber edge in the game.
+
 ## Onboard cameras
 
 - Every boat has the same two onboard views in Free cruise. From chase, V
