@@ -824,13 +824,23 @@ again in the water. Whoever leaves the boat switches the engines off. Boats at a
 A propeller that has left the water gives no thrust, and its jet, foam and spray are gone. Angler stops at 64° and
 Bowrider at 62°, where the cowls come close to the hulls.
 
+The electric pump starts at the speed for the current angle. Its whine rises as the short trim rods fall behind.
+Release the switch halfway up and it winds down. At either end it strains briefly. Thrust can push a leg down
+without running the pump. The lift still works after the engine has stopped for lack of cooling water.
+
+Each motor has a pump at the ram and a separate splash at the propeller. On **Angler** the three pumps differ
+slightly in pitch. The middle propeller sits deeper and comes clear last on level water. The pitch differences
+and splash timing within a crossing are estimates. As a simplification, a wave washing over the same blade
+does not repeat the splash during a continuous stroke. [Sound sources](assets_src/sounds/CREDITS.md#outboard-tilt).
+
 The rules follow the manuals: the trim range and the way back to it above 2000 rpm those of Mariner and Mercury, slow running
 beyond it those of Mercury and Suzuki, the alarm and the 20 seconds those of Honda. The angles of the brackets come from Yamaha's
 and from the shapes of the two hulls. Estimates are the speeds of the motion, the fifth of the power, the push of the lever that
 counts as more than 2000 rpm, the 15 seconds until the alarm and the place of the intakes. An engine that starts by itself in the
-water is a simplification, the game has no ignition key. The motion and the alarm have no sound yet.
+water is a simplification, the game has no ignition key. The cooling water alarm is visual only.
 
 Check it with `water_tilt`, `water_tilt_shallows`, `water_tilt_bowrider`, `water_tilt_fleet`, `water_tilt_touch` and `outboard_tilt`.
+The sound checks are `outboard_sound` and `water_tilt_sound`.
 
 ### Trim and heel under way
 

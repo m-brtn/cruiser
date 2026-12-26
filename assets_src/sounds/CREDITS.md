@@ -6,3 +6,10 @@
 [Jet 190 folding top](https://github.com/m-brtn/saltmarsh/tree/a8771ee211fefa35491202cfc030b2bc72045684/Library/sounds/jet-190-top)
 in Saltwind. They were edited for Cruiser: Saltbay from CC0 recordings of a stage curtain, fabric and fasteners, one for
 each way, as long as the motion of the top.
+
+## Outboard tilt
+
+The 18 mono WAVs in `outboard-tilt/` come from the [Saltwind outboard tilt collection](https://github.com/m-brtn/saltmarsh/tree/4bf12876b268261456b1ff9336bc06b0735712a8/Library/sounds/outboard-tilt).
+They were generated with OpenAI Sound and edited for Cruiser: Saltbay. A recording of a Mercury 200 V6 guided the
+pitch only. The pitch of the Saltwind 115 is an estimate. Each boat has two pickups, two loops, two releases and
+two end stops. They share the sounds of a propeller entering and leaving the water.

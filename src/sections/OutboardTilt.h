@@ -71,6 +71,13 @@ struct OutboardTilt {
 
     bool moving() const { return rate != 0; }
     float degrees() const { return glm::degrees(angle); }
+    float fastShare() const { return glm::smoothstep(trimRange - .02f, trimRange + .06f, angle); }
+
+    // The leg can coast after release, or be pushed down by thrust with the switch at rest.
+    int pumpDirection() const {
+        const int command = held != 0 ? held : run;
+        return rate * float(command) > 0 ? command : 0;
+    }
 
     void place(float at) {
         angle = std::max(0.f, at);
@@ -109,7 +116,7 @@ struct OutboardTilt {
         }
         const bool stopped = way == 0 || (way > 0 ? angle >= top : angle <= bottom);
         // Beyond the trim range only the long central ram lifts, and it does so faster.
-        const float speed = glm::mix(trimSpeed, tiltSpeed, glm::smoothstep(trimRange - .02f, trimRange + .06f, angle));
+        const float speed = glm::mix(trimSpeed, tiltSpeed, fastShare());
         const float goal = stopped ? 0.f : float(way) * speed;
         rate += glm::clamp(goal - rate, -tiltSpeed * dt / gather, tiltSpeed * dt / gather);
         const float before = std::exchange(angle, angle + rate * dt);

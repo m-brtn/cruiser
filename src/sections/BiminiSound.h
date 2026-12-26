@@ -4,17 +4,14 @@
 // cut to the motion: the cloth over the frame, the front bow at its stop, the fasteners. They play whole and as they
 // are.
 #include "BiminiTop.h"
+#include "SoundSlice.h"
 
 #include <quench/audio/AudioSystem.h>
-
-#include <algorithm>
-#include <memory>
 
 namespace demo {
 
 struct BiminiSound {
     using Mix = quench::audio::AudioSystem;
-    using Data = quench::audio::SoundData;
     static constexpr float level = 1.f;
 
     quench::assets::AssetRef<quench::audio::SoundAsset> unfold, fold;
@@ -50,7 +47,7 @@ struct BiminiSound {
                 mix.stop(voice, BiminiTop::gather);
                 voice = {};
                 const float done = top.open ? top.share : 1 - top.share;
-                if (const auto rest = from(pass->data(), done * BiminiTop::time - BiminiTop::gather))
+                if (const auto rest = soundFrom(pass->data(), done * BiminiTop::time - BiminiTop::gather))
                     voice = mix.play(rest, how);
             } else {
                 voice = mix.play(pass, how);
@@ -65,17 +62,6 @@ struct BiminiSound {
         if (voice.valid()) mix.stop(voice, .08f);
         voice = {};
         moving = false;
-    }
-
-    // The recording from `seconds` on.
-    static std::shared_ptr<const Data> from(const std::shared_ptr<const Data>& whole, float seconds) {
-        if (!whole || seconds <= 0) return whole;
-        const auto skip = std::min<std::size_t>(whole->samples.size(), std::size_t(seconds * whole->format.sampleRate) *
-                                                                           whole->format.channels);
-        auto rest = std::make_shared<Data>();
-        rest->format = whole->format;
-        rest->samples.assign(whole->samples.begin() + std::ptrdiff_t(skip), whole->samples.end());
-        return rest->samples.empty() ? nullptr : rest;
     }
 };
 

@@ -192,7 +192,12 @@ for new additions to existing materials as well.
   and at a mooring. The engines stay as they were left when the player changes boats.
 - Run outboard_tilt, water_tilt, water_tilt_shallows, water_tilt_bowrider, water_tilt_fleet and water_tilt_touch, then
   water_outboard and water_planing for the engines left down.
-- The motion and the alarm have no sound yet.
+- Keep each pump at the fixed pin of its ram and its water sound at the moving propeller. A new installation needs
+  the matching Saltwind clips in `assets_src/sounds/outboard-tilt`, their credits, the engine positions and the
+  pickup and relief timings in `OutboardSound.h`. Share the speed change with `OutboardTilt` and the immersion
+  with `driveImmersion`. The middle engine of Angler sits deeper than the other two.
+- Run `outboard_sound` and `water_tilt_sound`. Listen through a release, a reversal at the surface and both stops.
+  Check for silence on pause and after changing boats. The cooling water alarm is still visual only.
 
 ## Multi-engine helms
 

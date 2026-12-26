@@ -12,12 +12,13 @@ of new and updated models and how to check it in the game.
 
 ### Up next
 
-- [ ] **Give the outboards' tilt its sound.** The engines of Angler and Bowrider rise and lower without one.
-  The electric pump of the hydraulics runs as long as they move, strains a little at the stops, and the note of the
-  exhaust changes as it comes out of the water. The alarm for missing cooling water needs its buzzer. Use recordings, as for
-  the folding top. Synthesised sound was rejected there.
+- [ ] **Finish the outboards' sound.**
+  - [x] Play the approved Saltwind pumps and propeller splashes on Angler and Bowrider. A release along the way and
+    the strain against a stop have different endings.
+  - [ ] Change the exhaust note as the outlet leaves the water.
+  - [ ] Give the cooling water alarm its buzzer. Source recordings for the remaining sounds.
 
-  [How the tilt works](README.md#raise-the-outboards) · [Its motion](src/sections/OutboardTilt.h) · [The top's sound](src/sections/BiminiSound.h)
+  [How the tilt works](README.md#raise-the-outboards) · [Its motion](src/sections/OutboardTilt.h) · [Its sound](src/sections/OutboardSound.h)
 
 - [ ] **Finish the main menu.** Start, Settings and Quit are cards, and the way into the game works.
   - [ ] **Decide what other cards it needs.** The modes, the fleet or the last cruise.

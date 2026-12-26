@@ -423,6 +423,10 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(outboard_tilt_tests PRIVATE src/sections)
     target_link_libraries(outboard_tilt_tests PRIVATE quench_glm)
     add_test(NAME outboard_tilt COMMAND outboard_tilt_tests)
+    add_executable(outboard_sound_tests tests/OutboardSoundTests.cpp)
+    target_include_directories(outboard_sound_tests PRIVATE src/sections)
+    target_link_libraries(outboard_sound_tests PRIVATE quench_audio quench_glm)
+    add_test(NAME outboard_sound COMMAND outboard_sound_tests "${CMAKE_CURRENT_SOURCE_DIR}/assets_src")
     add_executable(boat_water_tests tests/BoatWaterTests.cpp)
     target_include_directories(boat_water_tests PRIVATE src/sections)
     target_link_libraries(boat_water_tests PRIVATE quench_render quench_glm)
@@ -649,7 +653,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             water_instruments water_dials water_seats water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
             water_rig water_eelgrass water_turbo water_deflector water_slow_turn water_dry_prop water_astern water_heel water_roof
             water_heel_bowrider water_lamps_bowrider water_lamps water_drops
-            water_bimini water_bimini_fleet water_tilt water_tilt_shallows water_tilt_bowrider water_tilt_fleet
+            water_bimini water_bimini_fleet water_tilt water_tilt_shallows water_tilt_bowrider water_tilt_fleet water_tilt_sound
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
             water_gamepad water_trees water_groves water_distance water_coral_garden
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle

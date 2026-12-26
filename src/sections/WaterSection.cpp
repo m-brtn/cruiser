@@ -61,6 +61,7 @@
 #include "LastLightRadio.h"
 #include "LastLightSignal.h"
 #include "LightStation.h"
+#include "OutboardSound.h"
 #include "OutKeys.h"
 #include "Pier.h"
 #include "QuayCafe.h"
@@ -4750,11 +4751,13 @@ public:
     RoofPanel m_roof;
     RoofSound m_roofSound;
     BiminiSound m_topSound;
+    OutboardSound m_tiltSound;
     rescue::Radio m_radio;
     void stopAudio(audio::AudioSystem& mix) {
         m_audio.stop(mix);
         m_roofSound.silence(mix);
         m_topSound.silence(mix);
+        m_tiltSound.silence(mix);
         m_radio.stop(mix);
     }
 
@@ -4876,6 +4879,7 @@ public:
             m_audio.stop(mix);
             m_roofSound.silence(mix);
             m_topSound.silence(mix);
+            m_tiltSound.silence(mix);
             return;
         }
         const auto touch = m_roof.advance(dt);
@@ -5055,6 +5059,22 @@ public:
         updateBoat(Vessel::Bowrider, m_audio.launch);
         updateBoat(Vessel::Cruiser, m_audio.cruiser);
         updateBoat(Vessel::Yacht, m_audio.yacht);
+        // The electric lift still works with a stopped crank. Mount the pump at the fixed pin of each ram.
+        if (hasOutboards() && (m_strategy || atHelm) && !capsized()) {
+            const auto& mount = m_craft ? OutboardTilt::angler : OutboardTilt::rivaro;
+            const auto pin = mount.hinge + mount.foot;
+            std::array<OutboardSound::Drive, FleetBoat::outboards.size()> drives;
+            const auto count = engineCount(Vessel::Bowrider);
+            for (unsigned i = 0; i < count; ++i) {
+                const float x = m_craft ? FleetBoat::outboards[i] : 0.f;
+                drives[i] = {m_boat.transform * glm::vec4(x, pin.x + FleetBoat::outboardLift(x), pin.y, 1),
+                             driveHub(*this, Vessel::Bowrider, i)[3],
+                             engineTilt().moving() ? driveImmersion(*this, Vessel::Bowrider, i) : 0.f};
+            }
+            m_tiltSound.update(mix, engineTilt(), std::span(drives).first(count), dt);
+        } else {
+            m_tiltSound.silence(mix);
+        }
         const auto& cruiser = m_strategy ? vessel(Vessel::Cruiser) : static_cast<const VesselMotion&>(*this);
         if (cruiser.m_cruiser && !m_craft && !cruiser.capsized())
             m_roofSound.update(mix, m_roof, touch, cruiser.m_boat.transform, std::abs(cruiser.m_throttle), dt);
