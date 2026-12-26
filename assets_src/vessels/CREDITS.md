@@ -121,6 +121,11 @@ Clamps, slides, sag and timing are estimates. The navy cloth is Saltwind's
 [sewn canvas](https://github.com/m-brtn/saltmarsh/blob/a8771ee211fefa35491202cfc030b2bc72045684/Detail/Surfaces/Marine/README.md#sewn-canvas),
 one sheet for both faces. Its [sounds](../sounds/CREDITS.md) have their own notes.
 
+`jet-190-gate`, the centre pane of the windscreen with its two latches, and the posts, buffers and catch in the hull come from
+[Saltwind at 1b0b78d](https://github.com/m-brtn/saltmarsh/tree/1b0b78d/Library/packs/jet-190#walk-through-gate). The latches and
+the way of the pane follow the [AR190 manual](https://www.manualslib.com/manual/3903274/Yamaha-Ar190.html?page=68). The buffers and the
+catch in place of its strap, the angle and the times are estimates.
+
 The hull, Bluefin paint, intake, impeller, swivel, gate and both actuator
 members come from [Saltwind at 1574dd7](https://github.com/m-brtn/saltmarsh/tree/1574dd7e7aa41db268aa2a6bb80378e69fb685b6/Library/packs/jet-190).
 All four authored levels use the same seven member IDs, including the

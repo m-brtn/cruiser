@@ -568,7 +568,7 @@ menus, **A** to confirm and **B** to go back.
 | Results | **X** opens the voyage log. **A** plays or pauses it. D-pad left and right step five seconds. **B** closes the log. |
 | Sailboats | **X** furls or sets the sails. **LB / RB** trim in or ease out. The triggers still run the auxiliary motor. |
 | Sport Cruiser | **X** opens or closes the roof. **RB / LB** trim both stern drives out or in. |
-| Jet 190 | **X** unfolds or folds the top. |
+| Jet 190 | **X** unfolds or folds the top, **RB** opens or closes the gate in the windscreen. |
 | Bowrider | **X** opens or closes the gate in the windscreen. |
 | Angler, Bowrider | **RB / LB** raise or lower the outboards. Two quick presses run to the stop. |
 | Thunder | Hold **X** for full thrust and boost. |
@@ -1085,6 +1085,13 @@ canvas is taut. All of it takes about seven seconds. Press again to send it back
 under way, and other boats left at anchor keep theirs. Each way has its own recording, cut to the motion. A change of
 mind fades into the other one where the top is. The canvas is navy acrylic, with its panels, hems and stitching in one
 sheet of maps. Check it with `water_bimini`, `water_bimini_touch`, `water_bimini_fleet` and `bimini_top`.
+
+**H** opens the centre pane of her windscreen, **RB** on a gamepad and a second **GATE** pad above **TOP** on a touch screen.
+It is the [Bowrider's gate](#jet-propulsion-and-sailing) on her own posts: the same latches, four seconds and sound. The
+pane passes 32 cm under the top wherever that is on its way, so both can move at once. Yamaha's
+[AR190](https://www.manualslib.com/manual/3903274/Yamaha-Ar190.html?page=68), her prototype, holds the open pane with a strap to
+the port deck. Ours has the Bowrider's rubber buffers and catch instead. Check it with `water_jet_gate`,
+`water_jet_gate_touch`, `water_jet_gate_sound` and `water_gate_fleet`.
 
 Spark has a smaller jet, a moving handlebar and a separate reverse bucket.
 Power builds progressively off the line. Hold **W** and full **A** or **D**

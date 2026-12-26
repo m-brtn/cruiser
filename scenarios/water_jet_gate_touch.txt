@@ -1,0 +1,40 @@
+# The gate in the Jet 190's windscreen under a thumb: it has a pad of its own above the top's, in the chase view and at the wheel.
+section water
+windows off
+set helm 1
+set dither 0
+set sky trades
+set cruise jet
+until craft_lod == 0 12
+set wind 1.1
+set swell .01
+set boat_yaw 0
+set boat_x -60
+set boat_z -520
+wait .3
+expect mobile == 1
+expect gate == 0
+capture pads.png
+touch @helm_gate
+wait 2.2
+expect gate > .4
+expect gate < .7
+expect bimini == 0
+capture upright.png
+wait 2.2
+expect gate == 1
+# The top's pad leaves the gate alone.
+touch @helm_roof
+wait 1
+expect bimini_moving == 1
+expect gate_moving == 0
+touch @helm_view
+wait .3
+expect rider_view == 1
+capture eyes.png
+touch @helm_gate
+wait 4.4
+expect gate == 0
+expect rider_view == 1
+capture closed.png
+quit

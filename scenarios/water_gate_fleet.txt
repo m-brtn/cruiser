@@ -1,5 +1,5 @@
-# The Bowrider keeps the gate of her windscreen as it was left while the player takes another boat of the bay. The boats
-# in the yard and at the berths share her model and stay closed.
+# The Bowrider and the Jet 190 keep the gates of their windscreens as they were left while the player takes another boat of
+# the bay. The boats in the yard and at the berths share her model and stay closed.
 section water
 windows off
 set helm 1
@@ -25,17 +25,29 @@ until fleet_transfer == 0 5
 expect fleet_route == 9
 tap G
 wait 3
-# The key works the top of the Jet 190 now and leaves the gate alone.
+# The key works the top of the Jet 190, whose own gate has H and is still closed.
 expect bimini > .3
-expect gate == 1
+expect gate == 0
 expect gate_moving == 0
+tap H
+wait 2
+expect gate > .3
+expect gate < .7
 tap B
 click @fleet_bowrider
 until fleet_transfer == 0 5
 expect gate == 1
+expect gate_moving == 0
 expect bow_gate_lod >= 0
 capture back.png
-# On the big cruiser it slides the roof.
+# The Jet's went on opening at her berth as well.
+tap B
+click @fleet_jet
+until fleet_transfer == 0 5
+expect gate == 1
+expect gate_moving == 0
+capture jet.png
+# On the big cruiser the key slides the roof.
 tap B
 click @fleet_cruiser
 until fleet_transfer == 0 5
@@ -44,4 +56,5 @@ tap G
 wait 1.5
 expect roof_hatch > 0
 expect gate == 1
+expect gate_moving == 0
 quit

@@ -1,0 +1,109 @@
+# The walk-through gate in the Jet 190's windscreen: H and the pad's RB open and close it, beside the folding top on G and X.
+# It turns round on the way, passes under the top and stays clear of both helm views.
+section water
+windows off
+set cruise jet
+set clouds off
+set sea calm
+set wind 0
+set swell 0
+set dither 0
+set time_of_day 14
+until craft_lod == 0 12
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set follow 1
+camera 220 18 5 -60 1.1 -520.7
+wait .4
+expect gate == 0
+expect gate_moving == 0
+capture closed.png
+tap H
+wait .6
+expect gate_moving == 1
+expect gate_deg == 0
+expect bimini_moving == 0
+capture latches.png
+wait 1.7
+expect gate_deg > 60
+expect gate_deg < 125
+capture upright.png
+# Another wish takes it from where it is.
+tap H
+wait .9
+expect gate_deg < 60
+expect gate_moving == 1
+tap H
+wait 4
+expect gate == 1
+expect gate_moving == 0
+expect gate_deg > 178.9
+expect bimini == 0
+capture open.png
+camera 40 20 4 -60 1.1 -520.7
+wait .3
+capture open_aft.png
+# Both views from the helm, at rest, under power and in a turn.
+tap V
+wait .3
+expect rider_view == 1
+capture eyes.png
+tap V
+wait .3
+expect rider_view == 2
+capture overview.png
+down W
+wait 3
+expect boat_speed > 6
+capture overview_running.png
+tap V
+tap V
+wait .2
+expect rider_view == 1
+down D
+wait 1
+capture eyes_turn.png
+up D
+tap C
+wait .5
+expect gate == 1
+expect boat_capsized == 0
+capture running.png
+up W
+# The pad closes it from the wheel while the top unfolds above it.
+tap V
+gamepad attach
+wait .1
+gamepad button rightshoulder tap
+gamepad button x tap
+wait 2
+expect gate > .4
+expect gate < .6
+expect bimini > .2
+capture eyes_closing.png
+wait 2.4
+expect gate == 0
+expect bimini_moving == 1
+gamepad detach
+wait 3.5
+expect bimini == 1
+tap C
+# The other levels carry the same pane. The latches end with the second.
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set gate_placed 1
+camera 220 17 34
+until craft_lod == 1 4
+wait .1
+capture middle.png
+camera 220 17 84
+until craft_lod == 2 4
+wait .1
+capture far.png
+camera 220 17 180
+until craft_lod == 3 4
+wait .1
+capture farthest.png
+quit

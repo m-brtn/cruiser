@@ -189,17 +189,20 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 
 - A centre pane that opens needs in Saltwind: the pane as a member of its own with its frame, gasket, keepers and hinge
   leaves, each latch on a joint of its own, and buffers and a catch where the pane comes to rest. Bowrider's is
-  `bowrider-gate`. One motion file serves the generator, the inspection and the game: Saltwind's
-  `Library/gate_motion.py`, which `src/sections/ScreenGate.h` repeats. Change both together, `screen_gate` compares them.
+  `bowrider-gate`, Jet 190's `jet-190-gate`. One motion file serves the generator, the inspection and the game: Saltwind's
+  `Library/gate_motion.py`, which `src/sections/ScreenGate.h` repeats. The motion is common, the ends of the posts belong
+  to each boat. Change both together, `screen_gate` compares them.
+- A boat with one thing to open has it on G, X and the first pad. Jet 190's is her top, so her gate has H, RB and a pad of its own.
 - After any change to the screen, the consoles or the helm run Saltwind's `Library/gate_check.py`. It swings the gate
-  through its way at every level and lists each contact. Export with `tools/assets/import_vessels.py`, whose
+  through its way at every level, lists each contact and measures the distance to a folding top. Export with `tools/assets/import_vessels.py`, whose
   `bind_gate` ties the pane and the latches to their joints.
 - The manuals want the gate secured under way. Show it in the HUD and do not enforce it: nothing on a real boat does.
 - Look at it closed, half way and open from the bow, from the cockpit, through both helm views, under power, wet and at
   night. The parked boats that share the model stay closed.
 - The sound is one recording for each way, cut to the four seconds and the marks of the motion (`ScreenGateSound.h`, Saltwind's
   `Library/sounds/bowrider-gate`). When the motion changes, cut the recordings again: `screen_gate` compares the clicks.
-- Run screen_gate, water_gate, water_gate_touch, water_gate_fleet and water_gate_sound.
+- Run screen_gate, water_gate, water_gate_touch, water_gate_fleet and water_gate_sound, for the Jet 190 also water_jet_gate,
+  water_jet_gate_touch, water_jet_gate_sound and the runs of her top.
 
 ## Behaviour of real equipment
 

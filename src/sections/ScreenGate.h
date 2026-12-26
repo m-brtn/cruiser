@@ -1,6 +1,6 @@
 #pragma once
 
-// The walk-through gate in the Bowrider's windscreen: how its pane and its two latches move.
+// The walk-through gate in the windscreens of the Bowrider and the Jet 190: how its pane and its two latches move.
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/gtc/constants.hpp>
@@ -23,10 +23,15 @@ struct ScreenGate {
 
     static constexpr float time = 4.f;    // s each way
     static constexpr float gather = .35f; // s to turn round on the way
+    // Both ends of a post, amidships in the boat's frame with y = 0 on the design water plane. The boats have the same
+    // castings and the same motion on posts of their own.
+    struct Posts {
+        V sill, head;
+    };
+    static constexpr Posts bowrider{{0, 1.0425f, -1.280f}, {0, 1.420f, -.800f}};
+    static constexpr Posts jet{{0, .9715f, -.912f}, {0, 1.332f, -.476f}};
     static constexpr float joint = .2465f; // m, half the opening between the posts
-    // Both ends of a post and what stands off the plane of the glass, in the boat's frame of Bowrider.h.
-    static constexpr V sill{0, 1.0425f, -1.280f}, head{0, 1.420f, -.800f};
-    static constexpr float pin = .0192f, hub = .0115f, face = -.0124f;
+    static constexpr float pin = .0192f, hub = .0115f, face = -.0124f; // what stands off the plane of the glass
     static constexpr std::array stations{.124f, .352f}; // of the latches, along the starboard post
     static constexpr float wide = glm::radians(179.f), buffer = glm::radians(178.6f);
     struct Span {
@@ -69,12 +74,13 @@ struct ScreenGate {
     }
 
     // Joints of the pack in the same order, in the boat's frame. The identity while the gate is closed.
-    static std::array<M, 3> pose(float share) {
+    static std::array<M, 3> pose(const Posts& posts, float share) {
+        const auto& [sill, head] = posts;
         const V along = glm::normalize(head - sill), out = glm::cross(along, V(1, 0, 0));
         const auto turn = [&](V at, V axis, float angle) {
             return glm::translate(glm::rotate(glm::translate(M(1), at), angle, axis), -at);
         };
-        const auto latch = [&](float s) { return sill + V(joint + hub, 0, 0) + s * along + face * out; };
+        const auto latch = [&, sill = sill](float s) { return sill + V(joint + hub, 0, 0) + s * along + face * out; };
         const V a = angles(share);
         return {turn(sill + V(-joint, 0, 0) + pin * out, along, a.x), turn(latch(stations[0]), out, a.y),
                 turn(latch(stations[1]), out, a.z)};

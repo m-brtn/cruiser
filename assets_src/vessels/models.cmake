@@ -124,6 +124,10 @@ set(cruiser_vessels
     vessels/jet-190-bimini-top-lod1.glb
     vessels/jet-190-bimini-top-lod2.glb
     vessels/jet-190-bimini-top-lod3.glb
+    vessels/jet-190-gate-lod0.glb
+    vessels/jet-190-gate-lod1.glb
+    vessels/jet-190-gate-lod2.glb
+    vessels/jet-190-gate-lod3.glb
     vessels/spark-hull-lod0.glb
     vessels/spark-hull-lod1.glb
     vessels/spark-hull-lod2.glb

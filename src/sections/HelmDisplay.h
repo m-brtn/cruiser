@@ -66,7 +66,9 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
                             : roof->open ? "     G  Close"
                                          : "     G  Open"));
     }
-    if (const auto& top = craft.bimini; craft.type == FleetBoat::Jet && (top.moving() || std::abs(speed) < 2.5f)) {
+    const auto& top = craft.bimini;
+    const bool showingTop = craft.type == FleetBoat::Jet && (top.moving() || std::abs(speed) < 2.5f);
+    if (showingTop) {
         const auto state = top.moving() ? (top.open ? "Top unfolding" : "Top folding") : top.open ? "Top up" : "Top folded";
         d.label(0, extra, 15, paper,
                 std::format("{}{}", state, mobile ? "" : top.open ? "     G  Fold" : "     G  Unfold"));
@@ -75,8 +77,10 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
     const bool showingGate = gate && (gate->moving() || gate->open || std::abs(speed) < 2.5f);
     if (showingGate) {
         const auto state = gate->moving() ? (gate->open ? "opening" : "closing") : gate->open ? "open" : "closed";
-        d.label(0, extra, 15, gate->open && std::abs(speed) >= 2.5f ? warm : paper,
-                std::format("Windscreen gate {}{}", state, mobile ? "" : gate->open ? "     G  Close" : "     G  Open"));
+        const bool over = craft.type == FleetBoat::Jet; // the top has the first line and the G key there
+        d.label(0, extra - (showingTop ? 22 : 0), 15, gate->open && std::abs(speed) >= 2.5f ? warm : paper,
+                std::format("Windscreen gate {}{}", state,
+                            mobile ? std::string() : std::format("     {}  {}", over ? 'H' : 'G', gate->open ? "Close" : "Open")));
     }
     // The tilt of the outboards stays on show for as long as they are not all the way down.
     if (const auto* tilt = trim.tilt; tilt && trim.lower < 0.f) {

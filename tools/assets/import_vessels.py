@@ -116,7 +116,7 @@ for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "s
                     blob = bind_tilt(blob, member, lod)
                 elif member == "jet-190-bimini-top":
                     blob = bind_bimini(blob, member, serve.archives[key][1], lod)
-                elif member == "bowrider-gate":
+                elif member in ("bowrider-gate", "jet-190-gate"):
                     blob = bind_gate(blob, member, serve.archives[key][1], lod)
                 elif member == "bowrider-lanyard":
                     blob = bind_lanyard(blob, member, serve.archives[key][1], lod)

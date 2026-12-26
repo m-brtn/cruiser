@@ -9,6 +9,7 @@
 #include "PlaningTrim.h"
 #include "SailPrint.h"
 #include "SailRig.h"
+#include "ScreenGate.h"
 
 #include <quench/physics/BoatDynamics.h>
 #include <quench/render/SceneAssets.h>
@@ -66,6 +67,7 @@ struct FleetBoat {
         PropTube,
         PropRod,
         TopCanvas,
+        WindscreenGate,
         Count
     };
 
@@ -103,6 +105,7 @@ struct FleetBoat {
     bool bulkheadLive = false;
     V jetPanel{}; // Lever, speed hand and drive hand angles from the authored rest pose.
     BiminiTop bimini; // The Jet 190's folding top, furled when she is launched.
+    ScreenGate gate; // The one in the Jet 190's windscreen, closed when she is launched.
     OutboardTilt tilt; // Power trim and tilt of the Angler's three engines, which move together.
     std::array<OutboardCooling, 3> cooling; // Each has its own pump: the outer two come out of the water first.
     float airTime = 0.f;
@@ -328,6 +331,7 @@ struct FleetBoat {
             member(PropTube, "jet-190-bimini-tube");
             member(PropRod, "jet-190-bimini-rod");
             member(TopCanvas, "jet-190-bimini-top");
+            member(WindscreenGate, "jet-190-gate");
             member(Propeller, "jet-190-rotor");
             member(Wheel, "jet-190-wheel");
             half = {1.16f, .44f, 2.77f};
@@ -882,11 +886,15 @@ struct FleetBoat {
             draw(FrontBow, hull * fold.front);
             draw(PropTube, hull * fold.sleeve);
             draw(PropRod, hull * fold.rod);
-            // The skinned canvas is stored relative to the model's origin.
+            // The canvas and the gate are skinned, and stored relative to the model's origin.
             const M in = glm::translate(M(1), -origin), out = glm::translate(M(1), origin);
             for (auto& joint : fold.cloth) joint = out * joint * in;
             assets.setJointPalette(models[lod][TopCanvas], 0, fold.cloth, cut);
             draw(TopCanvas, hull);
+            auto swing = ScreenGate::pose(ScreenGate::jet, gate.share);
+            for (auto& joint : swing) joint = out * joint * in;
+            assets.setJointPalette(models[lod][WindscreenGate], 0, swing, cut);
+            draw(WindscreenGate, hull);
             return;
         }
         bool cat = type == Tiki;

@@ -22,15 +22,15 @@ void check(bool ok, std::string_view what, double value = 0) {
     std::cerr << "FAIL " << what << "  " << value << '\n';
 }
 
-// Saltwind's Library/gate_motion.py: the turns of the pane and both latches, then the free corner of the header, a point
+// Saltwind's Library/gate_motion.py, BOWRIDER and JET_190: the turns of the pane and both latches, then the free corner of the header, a point
 // on the lower latch and one on the upper latch.
 struct Mark {
     float share;
     V turns;
     std::array<V, 3> points;
 };
-constexpr std::array<V, 3> rest{{{0.24650f, 1.42000f, -0.80000f}, {0.25800f, 1.14032f, -1.13556f}, {0.22650f, 1.25035f, -0.99565f}}};
-const Mark marks[]{
+constexpr std::array<V, 3> bowriderRest{{{0.24650f, 1.42000f, -0.80000f}, {0.25800f, 1.14032f, -1.13556f}, {0.22650f, 1.25035f, -0.99565f}}};
+const Mark bowrider[]{
     {0.0000f, {0.00000f, 0.00000f, 0.00000f}, {{{0.24650f, 1.42000f, -0.80000f}, {0.25800f, 1.14032f, -1.13556f}, {0.22650f, 1.25035f, -0.99565f}}}},
     {0.0600f, {0.00000f, 0.83659f, 0.00000f}, {{{0.24650f, 1.42000f, -0.80000f}, {0.29512f, 1.13012f, -1.14853f}, {0.22650f, 1.25035f, -0.99565f}}}},
     {0.1200f, {0.00000f, 1.57080f, 0.53332f}, {{{0.24650f, 1.42000f, -0.80000f}, {0.30800f, 1.10941f, -1.17487f}, {0.23087f, 1.26025f, -0.98306f}}}},
@@ -42,11 +42,21 @@ const Mark marks[]{
     {0.9600f, {3.11991f, 1.57080f, 1.57080f}, {{{-0.73897f, 1.45858f, -0.83034f}, {0.30800f, 1.10941f, -1.17487f}, {0.25800f, 1.26983f, -0.97089f}}}},
     {1.0000f, {3.12414f, 1.57080f, 1.57080f}, {{{-0.73909f, 1.45694f, -0.82906f}, {0.30800f, 1.10941f, -1.17487f}, {0.25800f, 1.26983f, -0.97089f}}}},
 };
+constexpr std::array<V, 3> jetRest{{{0.24650f, 1.33200f, -0.47600f}, {0.25800f, 1.07282f, -0.77000f}, {0.22650f, 1.18625f, -0.63282f}}};
+const Mark jet[]{
+    {0.0000f, {0.00000f, 0.00000f, 0.00000f}, {{{0.24650f, 1.33200f, -0.47600f}, {0.25800f, 1.07282f, -0.77000f}, {0.22650f, 1.18625f, -0.63282f}}}},
+    {0.0600f, {0.00000f, 0.83659f, 0.00000f}, {{{0.24650f, 1.33200f, -0.47600f}, {0.29512f, 1.06231f, -0.78272f}, {0.22650f, 1.18625f, -0.63282f}}}},
+    {0.1200f, {0.00000f, 1.57080f, 0.53332f}, {{{0.24650f, 1.33200f, -0.47600f}, {0.30800f, 1.04096f, -0.80853f}, {0.23087f, 1.19645f, -0.62048f}}}},
+    {0.3000f, {0.12169f, 1.57080f, 1.57080f}, {{{0.24519f, 1.37823f, -0.51422f}, {0.30800f, 1.04096f, -0.80853f}, {0.25800f, 1.20632f, -0.60854f}}}},
+    {0.5725f, {1.55858f, 1.57080f, 1.57080f}, {{{-0.22128f, 1.72653f, -0.80221f}, {0.30800f, 1.04096f, -0.80853f}, {0.25800f, 1.20632f, -0.60854f}}}},
+    {0.9300f, {3.11716f, 1.57080f, 1.57080f}, {{{-0.73888f, 1.37087f, -0.50814f}, {0.30800f, 1.04096f, -0.80853f}, {0.25800f, 1.20632f, -0.60854f}}}},
+    {1.0000f, {3.12414f, 1.57080f, 1.57080f}, {{{-0.73909f, 1.36822f, -0.50595f}, {0.30800f, 1.04096f, -0.80853f}, {0.25800f, 1.20632f, -0.60854f}}}},
+};
 
-void repeatsSaltwind() {
+void repeatsSaltwind(const ScreenGate::Posts& posts, const std::array<V, 3>& rest, std::span<const Mark> marks) {
     for (const auto& mark : marks) {
         check(glm::distance(ScreenGate::angles(mark.share), mark.turns) < 1e-4f, "turns", mark.share);
-        const auto joints = ScreenGate::pose(mark.share);
+        const auto joints = ScreenGate::pose(posts, mark.share);
         for (std::size_t i = 0; i < joints.size(); ++i)
             check(glm::distance(V(joints[i] * glm::vec4(rest[i], 1)), mark.points[i]) < 5e-5f, "place of a part", mark.share);
     }
@@ -62,7 +72,7 @@ void keepsOrder() {
         check(a.x >= before, "the pane turns back on its way", share);
         before = a.x;
     }
-    const V corner = ScreenGate::pose(1)[0] * glm::vec4(rest[0], 1);
+    const V corner = ScreenGate::pose(ScreenGate::bowrider, 1)[0] * glm::vec4(bowriderRest[0], 1);
     check(corner.x < -ScreenGate::joint - .45f, "the open pane leaves the passage", corner.x);
 }
 
@@ -142,7 +152,7 @@ void sound(const char* recordings) {
         const bool moved = gate.moving();
         gate.advance(1 / 60.f);
         if (moved && !gate.moving()) end = (frame + 1) / 60.; // a step ends with its frame
-        voice.update(mix, gate, glm::mat4(1));
+        voice.update(mix, gate, ScreenGate::bowrider, glm::mat4(1));
         mix.update();
         mix.mixOffline(1 / 60., &take.samples);
         if (frame == 1) check(mix.stats().voices == 0, "a gate at rest is silent", mix.stats().voices);
@@ -171,7 +181,8 @@ void sound(const char* recordings) {
 } // namespace
 
 int main(int argc, char** argv) {
-    repeatsSaltwind();
+    repeatsSaltwind(ScreenGate::bowrider, bowriderRest, bowrider);
+    repeatsSaltwind(ScreenGate::jet, jetRest, jet);
     keepsOrder();
     runs();
     if (argc > 1)

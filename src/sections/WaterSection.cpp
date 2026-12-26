@@ -4034,6 +4034,7 @@ public:
         SheetOut,
         Turbo,
         Hatch,
+        ScreenPad,
         Ignition,
         Count
     };
@@ -4045,11 +4046,14 @@ public:
     bool hasFoldingTop() const {
         return m_craft.type == FleetBoat::Jet && !m_car && !flying() && !atFinder() && (!m_strategy || manualStrategy());
     }
-    // And the walk-through gate in the Bowrider's windscreen.
+    // And the walk-through gate in the windscreen of the Bowrider and the Jet 190. Where a top folds as well, the gate has
+    // a key and a pad of its own.
     bool hasScreenGate() const {
-        return !m_craft && m_model == Vessel::Bowrider && !m_car && !flying() && !atFinder() &&
+        return (m_craft ? m_craft.type == FleetBoat::Jet : m_model == Vessel::Bowrider) && !m_car && !flying() && !atFinder() &&
                (!m_strategy || manualStrategy());
     }
+    const ScreenGate& screenGate() const { return m_craft.type == FleetBoat::Jet ? m_craft.gate : m_launchGate; }
+    ScreenGate& screenGate() { return m_craft.type == FleetBoat::Jet ? m_craft.gate : m_launchGate; }
     bool hasHatch() const { return hasRoofPanel() || hasFoldingTop() || hasScreenGate(); }
     // The boats whose outboards tilt: the Angler and the Bowrider.
     bool hasOutboards() const { return m_craft ? m_craft.type == FleetBoat::Angler : m_model == Vessel::Bowrider; }
@@ -4103,16 +4107,16 @@ public:
     struct HelmPads {
         std::array<glm::vec2, Count> centres;
         float radius;
-        bool aircraft, rig, rider, thunder, cover, tilt, ignition;
+        bool aircraft, rig, rider, thunder, cover, screen, tilt, ignition;
         bool used(int i) const {
             return i < NoseUp || (aircraft && i < Canvas) || (rig && i >= Canvas && i <= SheetOut) ||
-                   (rider && i == ViewPad) || (thunder && i == Turbo) || (cover && i == Hatch) ||
+                   (rider && i == ViewPad) || (thunder && i == Turbo) || (cover && i == Hatch) || (screen && i == ScreenPad) ||
                    (tilt && (i == SheetIn || i == SheetOut)) || (ignition && i == Ignition);
         }
         explicit HelmPads(app::WindowRect area, bool flight, const FleetBoat& craft, bool onboard, bool rescue,
-                          bool overhead, bool outboards, bool key)
+                          bool overhead, bool both, bool outboards, bool key)
             : aircraft(flight), rig(craft.rigged()), rider(onboard), thunder(craft.type == FleetBoat::Thunder),
-              cover(overhead), tilt(outboards), ignition(key) {
+              cover(overhead), screen(both), tilt(outboards), ignition(key) {
             radius = hud::padRadius(glm::vec2(area.width, area.height));
             const float edge = radius + 14, x = float(area.x) + edge, right = float(area.x + area.width) - edge;
             const float y = float(area.y + area.height) - edge, top = float(area.y) + 0.87f * edge;
@@ -4125,6 +4129,7 @@ public:
                 centres[Ignition] = {right - gap, top};
                 if (thunder) centres[Turbo] = {right, y - 2 * gap};
                 if (cover) centres[Hatch] = {x, y - (tilt ? 2 : 1) * gap};
+                if (screen) centres[ScreenPad] = {x, y - 2 * gap};
                 // Rigged boats use the left pads above the rudder to ease the sheets, the Angler to tilt her engines.
                 if (rider)
                     centres[ViewPad] = rescue || rig || tilt ? glm::vec2(right, y - 2 * gap) : glm::vec2(x + gap, y - gap);
@@ -4157,7 +4162,7 @@ public:
     };
     HelmPads helmPads(const app::App& app) const {
         return HelmPads(app.safeArea(), flying(), m_craft, riderViews() > 0, m_rescue.has_value(),
-                        hasHatch(), hasTilt(), atIgnition());
+                        hasHatch(), hasFoldingTop() && hasScreenGate(), hasTilt(), atIgnition());
     }
     EngineMenu m_engineMenu;
     bool showEngineMenu() const {
@@ -4349,7 +4354,7 @@ public:
             const float roll = glm::degrees(std::atan2(pose[0].y, pose[1].y));
             auto display = instruments(252, 112);
             helmDisplay(display, m_boatSpeed, m_boat.yaw, roll, m_rudder, engineDemand(), capsized(), m_craft,
-                        hasRoofPanel() ? &m_roof : nullptr, hasScreenGate() ? &m_launchGate : nullptr,
+                        hasRoofPanel() ? &m_roof : nullptr, hasScreenGate() ? &screenGate() : nullptr,
                         expanded ? TiltReadout{} : trim, mobile, m_detailHud);
             reserved[used++] = {display.at(-126, -70), display.at(126, 5)};
         }
@@ -4384,6 +4389,8 @@ public:
                 label("TURBO");
             } else if (i == Hatch) {
                 label(m_craft ? "TOP" : hasScreenGate() ? "GATE" : "ROOF");
+            } else if (i == ScreenPad) {
+                label("GATE");
             } else if (pads.tilt && i >= SheetIn) {
                 label(i == SheetIn ? "DN" : "UP");
                 if (i == SheetOut) {
@@ -4844,6 +4851,7 @@ public:
     RoofSound m_roofSound;
     BiminiSound m_topSound;
     ScreenGateSound m_gateSound;
+    const ScreenGate* m_heardGate = nullptr;
     OutboardSound m_tiltSound;
     rescue::Radio m_radio;
     void stopAudio(audio::AudioSystem& mix) {
@@ -4990,6 +4998,7 @@ public:
         }
         const auto touch = m_roof.advance(dt);
         m_craft.bimini.advance(dt);
+        m_craft.gate.advance(dt);
         m_craft.tilt.advance(dt, OutboardTilt::angler.limit, threeOutboards(m_model) ? tiltLever(*this, m_model) : 0.f);
         // Whoever steers by the chart lets the engine down first.
         if (m_strategy && m_launchTilt.angle > 0 && !(m_strategy->driving() && m_strategy->selected == Vessel::Bowrider))
@@ -4999,9 +5008,10 @@ public:
         m_launchTilt.advance(dt, OutboardTilt::rivaro.limit,
                              launched ? tiltLever(vessel(Vessel::Bowrider), Vessel::Bowrider) : 0.f);
         m_launchGate.advance(dt);
-        // A top left on its way finishes at the mooring. So do engines on their way to a stop.
+        // A top or a gate left on its way finishes at the mooring. So do engines on their way to a stop.
         for (auto& dock : m_parked) {
             dock.model.bimini.advance(dt);
+            dock.model.gate.advance(dt);
             dock.model.tilt.advance(dt, OutboardTilt::angler.limit);
         }
         const bool hearPlane = m_strategy || flying() || onPatrol() || filmingPlane();
@@ -5201,10 +5211,13 @@ public:
         else
             m_topSound.silence(mix);
         const auto& launch = vessel(Vessel::Bowrider);
-        if ((m_strategy || (!m_craft && m_model == Vessel::Bowrider)) && !m_car && !flying() && !launch.capsized())
-            m_gateSound.update(mix, m_launchGate, launch.m_boat.transform);
-        else
-            m_gateSound.silence(mix);
+        // One boat's gate at a time: the one on board, in Strategy the Bowrider's. Another boat starts in silence.
+        const bool jet = m_craft.type == FleetBoat::Jet;
+        const auto& host = jet ? static_cast<const VesselMotion&>(*this) : launch;
+        const bool heard = (jet || m_strategy || (!m_craft && m_model == Vessel::Bowrider)) && !m_car && !flying() && !host.capsized();
+        const auto* gate = heard ? &screenGate() : nullptr;
+        if (gate != std::exchange(m_heardGate, gate)) m_gateSound.silence(mix);
+        if (gate) m_gateSound.update(mix, *gate, jet ? ScreenGate::jet : ScreenGate::bowrider, host.m_boat.transform);
     }
 
     bool m_startInGear = false;
@@ -5341,6 +5354,10 @@ public:
                 auto& open = m_craft ? m_craft.bimini.open : hasScreenGate() ? m_launchGate.open : m_roof.open;
                 open = !open;
             }
+            // On the Jet 190 that is the top, so her gate has H and the right bumper, which no trim needs there.
+            if (hasFoldingTop() && hasScreenGate() && active && !capsized() && !ImGui::GetIO().WantTextInput &&
+                (input.keyPressed(SDL_SCANCODE_H) || (!m_rescue && press(Button::RightShoulder)) || m_pressedPads[ScreenPad]))
+                m_craft.gate.open = !m_craft.gate.open;
             if (hasTilt() && active && !capsized() && !ImGui::GetIO().WantTextInput)
                 engineTilt().press(int(held(SDL_SCANCODE_E) || hold(Button::RightShoulder) || m_pressedPads[SheetOut]) -
                                    int(held(SDL_SCANCODE_Q) || hold(Button::LeftShoulder) || m_pressedPads[SheetIn]));
@@ -5476,7 +5493,7 @@ public:
             if (m_helm && m_craft.type == FleetBoat::Jet)
                 ImGui::TextWrapped("V switches between chase and deck views. G folds or unfolds the top.");
             if (m_helm && hasScreenGate())
-                ImGui::TextWrapped("G opens or closes the walk-through gate in the windscreen.");
+                ImGui::TextWrapped("%s opens or closes the walk-through gate in the windscreen.", hasFoldingTop() ? "H" : "G");
             if (ImGui::Button("Storm at sea")) storm(false);
             ImGui::SameLine();
             if (ImGui::Button("Storm cruise")) storm(true);
@@ -5744,6 +5761,7 @@ public:
             if (name == "helm_canvas" && pads.rig) return pads.centres[Canvas];
             if (name == "helm_turbo" && pads.thunder) return pads.centres[Turbo];
             if (name == "helm_roof" && pads.used(Hatch)) return pads.centres[Hatch];
+            if (name == "helm_gate" && pads.used(ScreenPad)) return pads.centres[ScreenPad];
         }
         if (m_rescue) {
             if (name == "rescue_signal" && m_rescue->canUseReceiver()) return rescue::button(c.app, name);
@@ -6072,9 +6090,10 @@ public:
         if (name == "roof_raised") return m_roof.raised;
         if (name == "roof_motor") return m_roof.motor;
         if (name == "bimini") return m_craft.bimini.share;
-        if (name == "gate") return m_launchGate.share;
-        if (name == "gate_deg") return glm::degrees(ScreenGate::angles(m_launchGate.share).x);
-        if (name == "gate_moving") return m_launchGate.moving();
+        // The Jet 190's at her helm, the Bowrider's everywhere else.
+        if (name == "gate") return screenGate().share;
+        if (name == "gate_deg") return glm::degrees(ScreenGate::angles(screenGate().share).x);
+        if (name == "gate_moving") return screenGate().moving();
         if (name == "engine_tilt") return hasSternDrives() ? glm::degrees(sportTrim()) : engineTilt().degrees();
         if (name == "trim_lift") return m_trimLoads.lift;
         if (name == "trim_drag") return m_trimLoads.drag;
@@ -6631,9 +6650,9 @@ public:
         } else if (name == "bimini_placed" && number) {
             m_craft.bimini.place(*number);
         } else if (name == "gate" && flag) {
-            m_launchGate.open = *flag;
+            screenGate().open = *flag;
         } else if (name == "gate_placed" && number) {
-            m_launchGate.place(*number);
+            screenGate().place(*number);
         } else if (name == "engine_tilt" && number) {
             const float lower = hasSternDrives() ? TwinDrive::trimIn : 0.f;
             engineTilt().place(std::min(glm::radians(*number) - lower, tiltLimit()));
@@ -7883,7 +7902,7 @@ private:
             drive.poseCut(scene, leg, level);
             prop.poseCut(scene, pivot(leg, Bowrider::shaft, c.phase, Bowrider::aft), level);
             hull.bend(scene, Bowrider::controls(c.dials), changed);
-            gate.bend(scene, ScreenGate::pose(c.gate), changed);
+            gate.bend(scene, ScreenGate::pose(ScreenGate::bowrider, c.gate), changed);
             lanyard.bend(scene, c.lanyard.pose(Lanyard::bowrider), changed);
             tilt.bend(scene, OutboardTilt::gear(OutboardTilt::rivaro, c.tilt), changed);
             static const OutboardTilt::Sleeve sleeve(OutboardTilt::rivaro);
@@ -10087,6 +10106,7 @@ private:
             if (reset) {
                 m_craft.control = {};
                 m_craft.tilt.place(0);
+                m_craft.gate.place(0);
                 for (auto& sail : m_craft.dynamics.sails) sail.sheet = 0;
             }
             prepareCraft();
