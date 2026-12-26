@@ -12,11 +12,12 @@ of new and updated models and how to check it in the game.
 
 ### Up next
 
-- [ ] **Finish the outboards' sound.**
+- [ ] **Outboard sounds and cooling alarm.**
   - [x] Play the approved Saltwind pumps and propeller splashes on Angler and Bowrider. A release along the way and
     the strain against a stop have different endings.
-  - [ ] Change the exhaust note as the outlet leaves the water.
-  - [ ] Give the cooling water alarm its buzzer. Source recordings for the remaining sounds.
+  - [x] Create and approve the Raised and Lowered sounds in Saltwind. All four outboards have Start, looping
+    Idle and a short Stop with the exhaust above and below water, 24 clips in all.
+  - [ ] Source a recording of the cooling water alarm and play the buzzer when the warning comes on.
 
   [How the tilt works](README.md#raise-the-outboards) · [Its motion](src/sections/OutboardTilt.h) · [Its sound](src/sections/OutboardSound.h)
 
@@ -84,6 +85,26 @@ and [ignition and idle water](AGENTS.md#ignition-and-water-at-idle) on both boat
 drives on the speedboat when sizing per-engine state and effects.
 
 ### Later
+
+- [ ] **Integrate the approved Saltwind outboard sounds.** Start with Bowrider's single 200 hp I4.
+  - [ ] Play Start once when the starter engages, loop Idle seamlessly until the throttle opens or the
+    engine stops, and play Stop once on shutdown. Keep the existing starting conditions. Use the approved
+    Raised and Lowered clips as the exhaust crosses the surface. Keep the same starter in both positions.
+  - [ ] **Rework the running sound across the full rev range.** Drive `EngineSynth` from the same crank
+    speed as the tachometer, with load controlled separately. Let the throttle take effect as soon as the
+    engine catches. Listen from idle through acceleration and steady running to 5500 rpm, then cut the
+    throttle and return to 760 rpm. Check for jumps in pitch or volume and overlapping engine sounds.
+  - [ ] Review Bowrider by ear before moving on to the 115 hp I4, 200 hp V6 and 400 hp V8, one at a time.
+    Match each installation to its cylinder count and give each motor its own spatial sound source.
+    Preview any revised clips and get approval before adding them to Saltwind.
+
+  [Engine speeds](src/sections/EngineRevs.h) · [Ignition](scenarios/water_ignition.txt) · [Three engines](scenarios/water_triple.txt)
+
+- [ ] **Rework the background wave splashes.** Listen to waves against the hull with the engine off,
+  at idle and under way. Vary the timing and strength with wave contact so repeated splashes sound natural.
+  Keep the steady rush of water past the hull and the separate outboard tilt splashes unchanged.
+
+  [Water sounds](src/sections/VehicleAudio.h) · [Listen to the fleet](README.md#listen-to-the-fleet) · [Tilt sounds](scenarios/water_tilt_sound.txt)
 
 - [ ] **Rain, runoff and working wipers across the fleet.** After the new boats, start at the helm of
   Sport Cruiser. Extend [the shared drops](README.md#water-on-the-boats) in [BoatWater.h](src/sections/BoatWater.h)
