@@ -40,8 +40,8 @@ expect fleet_route == 5
 expect model == 0
 expect d_camera_distance < 0
 # Under the raised bow the water must still cover the bottom.
-expect cockpit_cut > 5.0
-expect cockpit_cut < 5.1
+expect cockpit_cut > 3.9
+expect cockpit_cut < 4.1
 camera 42 17 7
 wait .32
 capture bow-waterline.png

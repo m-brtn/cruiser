@@ -19,7 +19,7 @@ struct Berth {
 };
 inline constexpr std::array home{
     Berth{0, {6, -163}, 4, {1.88f, 6.7f}},
-    Berth{5, {-32, -162}, -19, {1.1f, 3.1f}},
+    Berth{5, {-32, -162}, -19, {1.3f, 3.3f}},
     Berth{6, {-52, -264}, 8, {3.85f, 18.5f}},
     Berth{7, {103, -238}, 14, {1.37f, 2.45f}},
     Berth{CruiserMenu::jet, {62, -186}, -13, {1.16f, 2.77f}},

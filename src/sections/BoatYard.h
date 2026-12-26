@@ -5,7 +5,7 @@
 namespace demo::island {
 
 // Coordinates are shared with the bowrider instances. The tow hitch is
-// ahead of the bow (-Z), with the bunks supporting the chines at ±0.67 m.
+// ahead of the bow (-Z). The bunks follow her bottom outside the strakes, 0.70 m from the keel.
 struct BoatYard {
     Waterfront& town;
     MeshData wire;
@@ -18,10 +18,39 @@ struct BoatYard {
     static constexpr float pad = grade + 0.055f, ride = 0.93f;
     static constexpr Stand stands[] = {{{-5.73f, pad, -82.67f}, 1.26f, false}, {{-3.54f, pad, -87.56f}, 1.75f, true}};
     static constexpr V steel{0.264f, 0.278f, 0.26f}, rubber{0.019f, 0.018f, 0.017f}, zinc{0.42f, 0.424f, 0.392f};
+    // The bottom of the hull over the middle of a bunk, from the waterline: z, height. It rises outwards by 0.36.
+    static constexpr float bunkX = 0.7f, deadrise = 0.36f;
+    static constexpr glm::vec2 bottom[] = {{-1.2f, 0.0522f}, {-0.9f, -0.0121f}, {-0.6f, -0.0558f}, {-0.3f, -0.087f},
+                                           {0.f, -0.1088f},  {0.4f, -0.1258f},  {0.8f, -0.1358f},  {2.58f, -0.1433f}};
+    void bunks(V o) {
+        const float half = 0.035f, tilt = std::atan(deadrise);
+        for (float side : {-1.f, 1.f}) {
+            const V n(-side * std::sin(tilt), std::cos(tilt), 0);
+            const auto at = [&](glm::vec2 p) { return o + V(side * bunkX, ride + p.y - 0.003f, p.x) - n * half; };
+            for (std::size_t i = 0; i + 1 < std::size(bottom); ++i) {
+                const V a = at(bottom[i]), b = at(bottom[i + 1]), axis = glm::normalize(b - a);
+                const V top = glm::normalize(n - axis * glm::dot(n, axis));
+                const glm::mat3 rot(axis, top, glm::cross(axis, top));
+                const auto first = std::uint32_t(town.walls.vertices.size());
+                for (auto v : town.cube.vertices) {
+                    v.position = (a + b) * 0.5f + rot * (v.position * V(glm::distance(a, b) * 0.5f, half, 0.055f));
+                    v.normal = rot * v.normal;
+                    v.color = glm::vec4(rubber * 1.6f, 1);
+                    town.walls.vertices.push_back(v);
+                }
+                for (auto idx : town.cube.indices) town.walls.indices.push_back(first + idx);
+                town.finish(first, Finish::Fitting);
+            }
+            for (glm::vec2 post : {glm::vec2(-1.15f, 0.04f), glm::vec2(1.14f, -0.137f), glm::vec2(2.52f, -0.1433f)})
+                town.beam(o + V(side * 0.71f, 0.36f, post.x), o + V(side * 0.71f, ride + post.y - 0.06f, post.x), 0.04f,
+                          steel, Finish::Fitting);
+        }
+    }
     void trailer(V o) {
-        const auto bar = [&](V a, V b, float r) { town.beam(o + a, o + b, r, steel, Finish::Fitting); };
+        const auto bar = [&](V a, V b, float r, V tint = steel) { town.beam(o + a, o + b, r, tint, Finish::Fitting); };
         const auto pin = [&](V a, V b, float r, V paint) { town.turned(o + a, o + b, r, r, paint, 12); };
-        for (float z : {-1.6f, 0.26f, 1.14f, 2.52f}) {
+        bunks(o);
+        for (float z : {-1.15f, 0.26f, 1.14f, 2.52f}) {
             bar({-1.05f, 0.343f, z}, {1.05f, 0.343f, z}, 0.042f);
             if (z > 0 && z < 2) pin({-1.18f, 0.343f, z}, {1.18f, 0.343f, z}, 0.055f, rubber);
         }
@@ -30,8 +59,6 @@ struct BoatYard {
             const V rail{side * 1.02f, 0.412f, -1.62f};
             bar(rail, {rail.x, rail.y, 2.71f}, 0.053f);
             bar(rail, {0, 0.412f, -3.65f}, 0.053f);
-            for (float z : {-1.55f, 1.14f, 2.52f}) bar({side * 0.67f, 0.36f, z}, {side * 0.67f, 0.62f, z}, 0.04f);
-            town.box(o + V(side * 0.67f, 0.649f, 0.55f), {0.063f, 0.049f, 2.1f}, rubber, Finish::Fitting);
             town.box(o + V(side * 1.02f, 0.411f, 2.79f), {0.102f, 0.055f, 0.037f}, {0.6f, 0.022f, 0.011f},
                      Finish::Fitting);
             for (float z : {0.26f, 1.14f}) {
@@ -72,8 +99,11 @@ struct BoatYard {
             }
         }
         bar({0, 0.416f, -3.06f}, {0, 0.416f, -4.58f}, 0.06f);
-        bar({0, 0.42f, -3.6f}, {0, 1.29f, -3.07f}, 0.047f);
-        pin({-0.155f, 1.28f, -3.06f}, {0.155f, 1.28f, -3.06f}, 0.087f, rubber);
+        // The stem rests against the roller. The strap runs from the winch to her bow eye below it.
+        bar({0, 0.42f, -3.5f}, {0, 1.32f, -2.99f}, 0.047f);
+        pin({-0.155f, ride + 0.396f, -2.956f}, {0.155f, ride + 0.396f, -2.956f}, 0.087f, rubber);
+        pin({-0.062f, 1.04f, -3.06f}, {0.062f, 1.04f, -3.06f}, 0.058f, zinc);
+        bar({0, 1.08f, -3.03f}, {0, ride + 0.252f, -2.742f}, 0.012f, rubber);
         pin({0.093f, 0, -4.16f}, {0.093f, 0.63f, -4.16f}, 0.038f, zinc);
         town.box(o + V(0.093f, 0.016f, -4.16f), {0.09f, 0.016f, 0.119f}, steel, Finish::Fitting);
         pin({0, 0.421f, -4.59f}, {0, 0.421f, -4.84f}, 0.08f, zinc);
@@ -108,13 +138,13 @@ struct BoatYard {
                             6);
         }
         for (float side : {-1.f, 1.f}) {
-            const V foot = o + V(side * 1.034f, ride + 0.71f, 0.79f);
+            const V foot = o + V(side * 1.1f, ride + 1.015f, 0.79f);
             for (int j = 0; j <= 2; ++j) town.turned(foot, cover(side, j), 0.017f, 0.017f, zinc, 8);
             for (int j = 0; j < 12; ++j)
                 town.turned(cover(side, j / 6.f), cover(side, (j + 1) / 6.f), 0.022f, 0.022f, navy, 6, Finish::Canvas);
-            for (float j : {0.f, 2.f})
-                town.turned(o + V(side * 1.024f, ride + 0.71f, 1.76f * j - 1.11f), cover(side, j), 0.009f, 0.009f,
-                            rubber, 5);
+            // Tied down to the coaming ahead of the windscreen and beside the sun pad.
+            town.turned(o + V(side * 1.1f, ride + 1.03f, -1.11f), cover(side, 0.f), 0.009f, 0.009f, rubber, 5);
+            town.turned(o + V(side * 1.1f, ride + 0.75f, 1.99f), cover(side, 2.f), 0.009f, 0.009f, rubber, 5);
         }
     }
 
