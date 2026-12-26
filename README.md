@@ -999,8 +999,9 @@ the light stands in them. Under way the side lamps burn, each in its own sector,
 Lamps under water go out above about 6 knots. The speeds are estimates. Under sail Mistral shows her masthead lamp
 aft only and Moana a sternlight. Under power Mistral's shows all round and Moana's ahead. Spark has no lamps in its model.
 
-Simplified: the motor yacht shows one all-round white light in place of a masthead light and a sternlight, and Thunder
-has no masthead light in its model. Moana's masthead lamp also serves as the anchor light. Check the lamps with
+The motor yacht shows a masthead light and a sternlight under way and the all-round light on its mast at anchor.
+
+Simplified: Thunder has no masthead light in its model. Moana's masthead lamp also serves as the anchor light. Check the lamps with
 `ctest --preset release -R 'boat_lamps|water_lamps' --output-on-failure`.
 
 On **Spark 90** (Skipper), press or tap **V** once for the rider's view over

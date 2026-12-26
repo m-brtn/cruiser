@@ -356,6 +356,10 @@ set(cruiser_vessels
     vessels/sport-cruiser-sundeck-lod1.glb
     vessels/sport-cruiser-sundeck-lod2.glb
     vessels/sport-cruiser-sundeck-lod3.glb
+    vessels/sport-cruiser-wash-lod0.glb
+    vessels/sport-cruiser-wash-lod1.glb
+    vessels/sport-cruiser-wash-lod2.glb
+    vessels/sport-cruiser-wash-lod3.glb
     vessels/sport-cruiser-wheel-lod0.glb
     vessels/sport-cruiser-wheel-lod1.glb
     vessels/sport-cruiser-wheel-lod2.glb
@@ -364,6 +368,10 @@ set(cruiser_vessels
     vessels/motor-yacht-gear-lod1.glb
     vessels/motor-yacht-gear-lod2.glb
     vessels/motor-yacht-gear-lod3.glb
+    vessels/motor-yacht-lamps-lod0.glb
+    vessels/motor-yacht-lamps-lod1.glb
+    vessels/motor-yacht-lamps-lod2.glb
+    vessels/motor-yacht-lamps-lod3.glb
     vessels/motor-yacht-levers-lod0.glb
     vessels/motor-yacht-levers-lod1.glb
     vessels/motor-yacht-levers-lod2.glb

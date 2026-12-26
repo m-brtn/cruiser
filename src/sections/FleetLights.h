@@ -91,7 +91,7 @@ public:
         }
         fit({.color = white,
              .intensity = .33f,
-             .position = jet   ? V(0, 2.18f, .858f)
+             .position = jet   ? V(0, 2.306f, .986f)
                          : cat ? V(0, 8.6f, -.46f)
                                : V(0, 8.678f, -.5f),
              .range = 1.55f},

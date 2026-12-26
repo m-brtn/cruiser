@@ -27,7 +27,7 @@ struct Cruiser {
     static constexpr V masthead{0, 3.512f, 4.146f};
     static constexpr V sternLight{0, 2.447f, 4.690f};
 
-    BoatModule shell, trim, glazing, rig, guard, pads, scanner, strips;
+    BoatModule shell, trim, glazing, rig, guard, pads, scanner, strips, wash;
     // Blended panes sort by instance: the two halves of the windscreen, the roof's sliding pane, then each side.
     static constexpr std::size_t roofPane = 2;
     std::array<BoatModule, 5> panes;
@@ -105,7 +105,7 @@ struct Cruiser {
 
     quench::Result<void> load(Scene& scene, Material enamel, Material mouldings, Material bonded, Material smoked,
                               Material pane, Material shade, Material fittings, Material steel, Material alloy,
-                              Material vinyl, Material planks, std::array<Material, 2> lamps) {
+                              Material vinyl, Material planks, std::array<Material, 2> lamps, Material underwater) {
         constexpr V origin = HelmStation::express.origin;
         paint = mouldings;
         teak = planks;
@@ -159,6 +159,12 @@ struct Cruiser {
                                         {{"Cruiser / Lens", lamps[i], false}, {"Cruiser / Fittings", fittings, false}});
                 !r)
                 return r;
+        if (auto r = wash.load(scene, "sport-cruiser-wash", origin,
+                               {{"Cruiser / Lens", underwater, false},
+                                {"Cruiser / Stainless", steel},
+                                {"Cruiser / Fittings", fittings, false}});
+            !r)
+            return r;
         return loadGlares(scene);
     }
 
@@ -174,6 +180,7 @@ struct Cruiser {
         pads.hide(scene);
         scanner.hide(scene);
         strips.hide(scene);
+        wash.hide(scene);
         for (auto& lens : lenses) lens.hide(scene);
         for (const auto& glare : glares) scene.setVisible(glare.disc, false);
     }
@@ -187,6 +194,7 @@ struct Cruiser {
         const float range = glm::distance(eye, V(model * glm::vec4(0, -.38f, z, 1)));
         shell.pose(scene, model, range * 2.25f);
         trim.pose(scene, model, range);
+        wash.poseCut(scene, model, shell.lod);
         guard.pose(scene, model, range * 3.65f);
         pads.pose(scene, model, range * 3.65f);
         // The antenna and the bridge sweep share the same 2.5 s clock.

@@ -1484,6 +1484,13 @@ public:
                 .name = "sidelight"};
     }
 
+    static MaterialDesc washLens(bool on) {
+        return {.emissive = on ? glm::vec3(1.8f, 9.4f, 11.f) : glm::vec3(0),
+                .roughness = 0.18f,
+                .metallic = 0.18f,
+                .name = "lamps under water"};
+    }
+
     // Named maps reference the same KTX2 paths used by the Saltwind
     // profile on the independently animated boats, including parked copies.
     void loadMarineFinishes() {
@@ -1687,8 +1694,9 @@ public:
         m_teakFinish = s.addMaterial(m_planks);
         for (std::size_t index = 0; index < m_cruiserLenses.size(); ++index)
             m_cruiserLenses[index] = s.addMaterial(navigationLens(index, m_lampsOn));
+        m_washLens = s.addMaterial(washLens(m_lampsOn));
         if (auto r = m_sportRig.load(s, m_lidPaint, mouldings, bonded, smoke, windshield, shade, frame, steel, alloy,
-                                     wet(upholstery()), m_teakFinish, m_cruiserLenses);
+                                     wet(upholstery()), m_teakFinish, m_cruiserLenses, m_washLens);
             !r)
             return r;
         m_express.build(s, c.bridge, c.inlay, true);
@@ -1768,9 +1776,10 @@ public:
             lamp({.type = LightType::Spot,
                   .color = {.105f, .94f, 1},
                   .intensity = 47.f,
-                  .position = {side * 1.04f, -.16f, Cruiser::transom + .05f},
-                  .direction = glm::normalize(glm::vec3(side * .18f, -.24f, 1)),
-                  .range = 6.4f, .innerAngle = .51f, .outerAngle = 1.32f,
+                  // Aimed outboard, so that the pool lies behind her and not on the drives.
+                  .position = {side * 1.24f, -.155f, Cruiser::transom + .02f},
+                  .direction = glm::normalize(glm::vec3(side * .36f, -.24f, 1)),
+                  .range = 6.4f, .innerAngle = .51f, .outerAngle = 1.10f,
                   .castsShadows = false, .sourceRadius = .39f},
                  {}, 0, true, true, boatlamps::Underwater);
         }
@@ -6851,6 +6860,7 @@ public:
         m_roof = {};
         m_sternDrives = {};
         m_cruiserLenses = {};
+        m_washLens = {};
         m_district.clear();
         m_eelgrass = {};
         m_reefRocks.clear();
@@ -7086,6 +7096,11 @@ private:
              .name = "harbour boats"});
         const auto paint = scene.addMaterial(m_yachtPaint);
         m_yachtFinish = scene.addMaterial(m_yachtPaint);
+        m_yachtLens = scene.addMaterial({.surface = m_yachtPaint.surface,
+                                         .roughness = .18f,
+                                         .metallic = .18f,
+                                         .params = {glm::vec4(0), glm::vec4(boatlamps::lensCode, boatlamps::lensGlow, 0, 0)},
+                                         .name = "yacht running lights"});
         if (!m_strategy) {
             m_anglerFinish = scene.addMaterial(anglerPaint());
             m_pilotFinish = scene.addMaterial(pilotPaint());
@@ -7289,7 +7304,7 @@ private:
                 shafts.instanceOf(scene, *primary->shafts);
                 helm.instanceOf(scene, *primary->helm);
             } else {
-                if (auto r = shafts.load(scene, m_yachtFinish, m_bridge.chrome); !r) return r;
+                if (auto r = shafts.load(scene, m_yachtFinish, m_bridge.chrome, m_yachtLens); !r) return r;
                 if (auto r = helm.load(scene, false, m_bridge); !r) return r;
                 primary = &a;
             }
@@ -7425,9 +7440,10 @@ private:
             const auto& coat = coatOf(a.route);
             const float sea = boatwater::packed(tint);
             // Under way her side lamps burn, at her berth the white one alone.
-            a.lamps.update(boatlamps::Rig::Motor, {.lit = night && !dark && !(controlled && ship.capsized()),
-                                                   .manned = controlled,
-                                                   .speed = controlled ? ship.m_boatSpeed : 0.f});
+            a.lamps.update(big ? boatlamps::Rig::Yacht : boatlamps::Rig::Motor,
+                           {.lit = night && !dark && !(controlled && ship.capsized()),
+                            .manned = controlled,
+                            .speed = controlled ? ship.m_boatSpeed : 0.f});
             const float lampMode =
                 lightMode > 0.f ? boatlamps::harbour(a.lamps, boatlamps::turn(a.boat.transform)) : lightMode;
             if (a.type != HarbourBoat::Yacht && !controlled && m_harbour && a.route >= CruiserMenu::jet) {
@@ -7521,6 +7537,13 @@ private:
                 } else {
                     rails.hide(*m_scene);
                 }
+                // The housings of her masthead light and sternlight cut the sectors. The anchor light is on the painted mast.
+                auto& lamps = a.shafts->lamps;
+                lamps.pose(*m_scene, pose, glm::distance(eye, world({0, 8.5f, 10.3f})) * 1.65f);
+                boatlamps::Switches running;
+                running.on = a.lamps.burns(boatlamps::MastAhead) ? boatlamps::Mast : 0;
+                lamps.set(*m_scene, m_yachtLens,
+                          boatlamps::custom(glm::vec4(0), running, boatlamps::turn(a.boat.transform)));
                 auto& steps = a.shafts->steps;
                 steps.pose(*m_scene, pose, aftDistance * 1.65f);
                 for (const auto& cut : steps.cuts[steps.lod])
@@ -9031,7 +9054,7 @@ private:
     };
     Overview riderOverview() const {
         switch (m_craft.type) {
-        case FleetBoat::Jet: return {{0, 1.76f, .42f}, 28.f, 80.f};
+        case FleetBoat::Jet: return {{0, 1.758f, .42f}, 28.f, 80.f}; // 25 cm under the middle bow of her top
         case FleetBoat::Angler: return {{0, 2.025f, 1.40f}, 19.f, 76.f};
         case FleetBoat::Pilot: return {{0, 4.30f, 1.f}, 24.f, 76.f};
         case FleetBoat::Spark: return {{0, 1.45f, .75f}, 24.f, 70.f};
@@ -11065,8 +11088,10 @@ private:
             return m_lampsOn && present && !vessel(model).capsized();
         };
         const auto sport = lit(Vessel::Cruiser), launch = lit(Vessel::Bowrider);
-        const bool sides = m_sportLamps.burns(boatlamps::Side);
+        const bool sides = m_sportLamps.burns(boatlamps::Side), wash = m_sportLamps.burns(boatlamps::Underwater);
         switchLamps(m_sportLamps, m_sportUnderway, Vessel::Cruiser, sport);
+        if (m_washLens && (reset || wash != m_sportLamps.burns(boatlamps::Underwater)))
+            m_scene->setMaterial(m_washLens, washLens(m_sportLamps.burns(boatlamps::Underwater)));
         if (reset || sport != m_sportLit || sides != m_sportLamps.burns(boatlamps::Side)) {
             m_sportLit = sport;
             if (!sport) m_sportRig.strips.hide(*m_scene);
@@ -12823,6 +12848,7 @@ private:
     assets::AssetRef<TextureAsset> m_swimSheet;
     Cruiser m_sportRig;
     std::array<MaterialId, 2> m_cruiserLenses{};
+    MaterialId m_washLens{}, m_yachtLens{};
     WakeId m_cruiserWake;
     int m_minute = -1; // Manual angles outside the time slider.
     float m_elevation = 40.0f;

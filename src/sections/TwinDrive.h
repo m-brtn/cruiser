@@ -88,11 +88,12 @@ struct TwinDrive {
 struct YachtGear {
     using Scene = BoatModule::Scene;
     using V = glm::vec3;
-    BoatModule bed, weave, rails, steps, terrace;
+    BoatModule bed, weave, rails, steps, terrace, lamps;
     std::array<BoatModule, 2> screws, rudders;
     float spin{}, angle{};
 
-    quench::Result<void> load(Scene& scene, quench::render::MaterialId cloth, quench::render::MaterialId steel) {
+    quench::Result<void> load(Scene& scene, quench::render::MaterialId cloth, quench::render::MaterialId steel,
+                              quench::render::MaterialId lens) {
         const auto paint = scene.addMaterial({.roughness = .394f, .metallic = .42f, .name = "Yacht / shaft line"});
         const auto alloy = scene.addMaterial({.roughness = .314f, .metallic = .78f, .name = "Yacht / bronze screws"});
         constexpr auto origin = HelmStation::yacht.origin;
@@ -119,6 +120,10 @@ struct YachtGear {
                              {{"Cruiser / Joinery", cloth, true, .86f}, {"Cruiser / Stainless", cloth, true, .1875f}});
             !r)
             return r;
+        if (auto r = lamps.load(scene, "motor-yacht-lamps", origin,
+                                {{"Cruiser / Lens", lens, false}, {"Cruiser / Stainless", steel}, {"Cruiser / Drive", paint}});
+            !r)
+            return r;
         return weave.load(scene, "motor-yacht-weave", origin, {{"Cruiser / Canvas", cloth, true, .5625f}});
     }
 
@@ -128,6 +133,7 @@ struct YachtGear {
         rails.instanceOf(scene, first.rails);
         steps.instanceOf(scene, first.steps);
         terrace.instanceOf(scene, first.terrace);
+        lamps.instanceOf(scene, first.lamps);
         for (int j = 0; j < 2; ++j) {
             screws[j].instanceOf(scene, first.screws[j]);
             rudders[j].instanceOf(scene, first.rudders[j]);

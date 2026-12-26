@@ -43,6 +43,12 @@ int main() {
     check(at(Rig::Ketch, sailing).burns(WhiteAft), "but a sternlight");
     check(at(Rig::Ketch, {.lit = true, .manned = true}).burns(MastAhead), "under power it shows ahead");
 
+    const auto yacht = at(Rig::Yacht, {.lit = true, .manned = true, .speed = 6.f});
+    check(yacht.burns(MastAhead) && yacht.burns(WhiteAft) && yacht.burns(Side), "the yacht under way");
+    check(!yacht.burns(White), "without her anchor light");
+    const auto anchored = at(Rig::Yacht, {.lit = true});
+    check(anchored.burns(White) && !anchored.burns(MastAhead) && !anchored.burns(WhiteAft), "which burns alone at anchor");
+
     // A wave does not switch the docking lights.
     Switches lamps;
     lamps.update(Rig::Motor, {.lit = true, .manned = true, .speed = 2.6f});

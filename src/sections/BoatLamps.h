@@ -35,6 +35,7 @@ enum class Rig {
     Sternlight, // the low white lamp is a sternlight
     Sloop,      // one lamp at the masthead: all round under power, its aft sector under sail
     Ketch,      // a sternlight, and a masthead lamp for power and for the anchor (the Tiki 26)
+    Yacht,      // over 12 m: a masthead light and a sternlight under way, another lamp for the anchor
 };
 
 struct Motion {
@@ -63,6 +64,11 @@ struct Switches {
         // At a berth and at anchor a white light shows all round. On the Tiki that is the lamp on the mast.
         if (rig == Rig::Sternlight || rig == Rig::Ketch) on |= WhiteAft;
         if (!m.manned) return;
+        // Her White is the anchor light. The housings of the other two cut their sectors.
+        if (rig == Rig::Yacht) {
+            on &= ~std::uint32_t(White);
+            on |= WhiteAft | MastAhead;
+        }
         if (rig == Rig::Sloop && !m.motor) on |= MastAft;
         if (rig == Rig::Ketch) {
             if (m.motor)
