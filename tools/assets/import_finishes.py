@@ -43,7 +43,7 @@ def publish():
     unit = doc['outboard']
     doc['boats'][unit['drive']] = {unit['material']: unit['texture']}
     for key in ('spark', 'jet-190', 'sloop-22', 'sloop-22-drive', 'tiki-26', 'tiki-drive', 'thunder',
-                unit['drive'], 'angler', 'bowrider-drive', 'sport-cruiser', 'motor-yacht'):
+                unit['drive'], 'angler', 'bowrider', 'bowrider-drive', 'sport-cruiser', 'motor-yacht'):
         catalog = json.loads((LIBRARY / 'packs' / key / 'catalog.json').read_text())
         record = next(entry for entry in catalog if entry['id'] == key)
         # Legacy shell materials are applied at runtime. The raked door
@@ -56,8 +56,9 @@ def publish():
             assignment = {k: v for k, v in assignment.items() if k.startswith('Helm / ') or k == 'Locker / Teak'}
         assigned = set()
         for part in record['members']:
-            # The unprinted harness uses UV0 for its steering weights.
-            if (helm and part == key) or part in ('angler', 'angler-outboards', 'angler-wing-props', 'angler-harness'):
+            # The unprinted harness and tilt gear use UV0 for their joints.
+            if (helm and part == key) or part in ('angler', 'angler-outboards', 'angler-wing-props', 'angler-harness',
+                                                  'angler-tilt'):
                 continue
             for lod in range(4):
                 glb = Path('vessels') / f'{part}-lod{lod}.glb'

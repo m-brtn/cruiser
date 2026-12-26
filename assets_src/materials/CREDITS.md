@@ -68,10 +68,9 @@ registration art at native resolution. It ships
 under the same terms as the boat packs, without font files. See the [UV layout](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/profile.json).
 
 [Saltwind analogue scales](https://github.com/m-brtn/saltmarsh/blob/main/Library/helm_scales.py)
-cover the original paired gauges, three Bowrider gauges and 14 rocker
+cover the original paired gauges, three spare gauges and 14 rocker
 legends in one 4096 × 512 sRGB sheet. Jet 190 reuses its fuel gauge and
-six legends. The gauges on Bowrider use the same print for colour and
-backlighting. The artwork and distribution terms follow the other Saltwind
+six legends. The artwork and distribution terms follow the other Saltwind
 marine finishes.
 
 The [Bluefin trim sheet](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/bluefin.py)
@@ -79,6 +78,11 @@ covers the Jet 190 seat panels, visor and ribbed console caps. It pairs
 `marine_bluefin_a.png` (4096 × 2048 sRGB) with `marine_bluefin_n.png`
 (2048 × 1024 linear RGB). The portable version uses the same cuts. The
 patterns and height fields are original Saltwind work under the same terms.
+
+The [Bowrider trim sheets](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/lounge.py) are
+`marine_lounge_a.png` (4096 × 2048 sRGB) with its relief `marine_lounge_n.png` (linear RGB) and
+`marine_lounge_dials.png` (2048 × 1024 sRGB). They carry her deck covering, quilting, side panels, seams, dials, display,
+radio and switch legends. All of it is original Saltwind work under the same terms.
 
 Angler, Sport Cruiser and Motor Yacht 40 share [Saltwind's bridge sheet](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Library/bridge_faces.py)
 in `marine_bridge.png` (4096 × 4096, sRGB). The upper half carries

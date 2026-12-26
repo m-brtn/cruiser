@@ -1,0 +1,115 @@
+# The Angler's power trim and tilt: the keys and the pad's shoulders, two quick presses, what is left of the thrust, the
+# steering and the wash on the way up, and engines that stay up at the mooring. Flat water without wind.
+section water
+windows off
+set quality medium
+set clouds off
+set cruise angler
+until outboard_ready == 1 12
+set sea calm
+set wind 0
+set swell 0
+set dither 0
+set time_of_day 14
+set boat_x -60
+set boat_z -1400
+set boat_yaw 0
+set follow 1
+camera 150 10 9
+wait .4
+until rotor_lod == 0 8
+expect engine_tilt == 0
+expect engine_tilting == 0
+expect engines_running == 3
+capture down.png
+# The full trim range takes about four and a half seconds.
+down E
+wait 2
+expect engine_tilting == 1
+expect engine_tilt > 6
+expect engine_tilt < 10
+capture trim.png
+wait 3.6
+expect engine_tilt > 25
+expect engine_tilt < 40
+up E
+wait .4
+expect engine_tilting == 0
+mark engine_tilt
+wait .5
+expect d_engine_tilt == 0
+expect engines_running == 3
+capture tilted.png
+# Two quick presses go on to the stop by themselves. On the way the propellers leave the water and the engines stop.
+tap E
+wait .1
+tap E
+wait .3
+expect engine_tilting == 1
+until engine_tilt > 63.9 6
+wait .3
+expect engine_tilting == 0
+expect engines_running == 0
+capture up.png
+# No thrust, no wash and no answer to the wheel, however hard the lever is pushed.
+down W
+down D
+wait 2
+expect boat_throttle > .9
+expect drive_force < 1
+expect boat_speed < .1
+expect drive_angle < .01
+expect prop_ribbon == 0
+expect prop_foam == 0
+expect wash_port == 0
+expect wash_centre == 0
+capture idle.png
+up D
+# The displays run on the batteries: three engines at zero.
+tap V
+wait .3
+expect rider_view == 1
+until console_live == 1 5
+expect angler_rpm_centre == 0
+capture eyes_up.png
+tap V
+wait .3
+capture overview_up.png
+tap C
+wait .3
+# Down again with the lever ahead: she starts to pull as the propellers go under.
+tap Q
+wait .1
+tap Q
+until engine_tilt < 30 6
+expect engines_running == 3
+wait .8
+expect drive_force > 200
+until engine_tilt == 0 6
+wait 1.5
+expect boat_speed > 2
+expect wash_centre > .1
+expect engine_tilting == 0
+# From under the surface: the jets stand behind the propellers and are gone once these are out of the water.
+camera -5 -12 8.6
+wait .5
+expect prop_port > 5
+expect prop_centre > 5
+capture jets.png
+tap E
+wait .1
+tap E
+until engine_tilt > 63.9 11
+expect wash_port == 0
+expect wash_centre == 0
+until prop_jet == 0 4
+capture jets_gone.png
+camera 24 12 11
+wait .3
+capture coasting.png
+up W
+# A relaunch puts the engines down.
+tap R
+wait .5
+expect engine_tilt == 0
+quit

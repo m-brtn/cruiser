@@ -44,8 +44,8 @@ set time_of_day 15
 tap V
 wait .24
 expect rider_view == 1
-expect rider_x > .49
-expect rider_x < .59
+expect rider_x > .57
+expect rider_x < .66
 expect rider_z < .13
 capture launch.png
 down W

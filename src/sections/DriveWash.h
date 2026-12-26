@@ -21,7 +21,7 @@ struct DriveWash {
     std::array<Stream, 3> streams{}; // port, starboard, centre
     quench::render::WakePropellers surface{};
 
-    static Stream sample(const glm::mat4& body, const Drive& d, float helm, float gain) {
+    static Stream sample(const glm::mat4& body, const Drive& d, float helm, float gain, float tilt = 0.f) {
         const float angle = helm * d.helm;
         glm::vec3 axis(std::sin(angle), 0.f, std::cos(angle));
         if (d.type == quench::BoatDynamics::Propulsion::Waterjet) {
@@ -29,7 +29,11 @@ struct DriveWash {
             // net thrust by itself does not mean the bucket is down.
             axis.x *= 1.f - .35f * d.bucket;
             axis.z *= 1.f - 1.52f * d.bucket;
-        } else if (d.rpm < 0.f) axis = -axis;
+        } else {
+            // Trimmed out, a propeller sends its water up towards the surface.
+            axis = glm::vec3(axis.x * std::cos(tilt), std::sin(tilt), axis.z * std::cos(tilt));
+            if (d.rpm < 0.f) axis = -axis;
+        }
         const float speed = glm::length(axis);
         if (speed > .0001f) axis /= speed;
         else axis = {0, 0, 1};
@@ -46,13 +50,13 @@ struct DriveWash {
     }
 
     static DriveWash measure(const glm::mat4& body, std::span<const Drive> drives, float helm,
-                             float gain, float radius) {
+                             float gain, float radius, float tilt = 0.f) {
         DriveWash result;
         if (drives.empty()) return result;
         auto& s = result.streams;
-        s[0] = sample(body, drives.front(), helm, gain);
-        if (drives.size() > 1) s[1] = sample(body, drives.back(), helm, gain);
-        if (drives.size() == 3) s[2] = sample(body, drives[1], helm, gain);
+        s[0] = sample(body, drives.front(), helm, gain, tilt);
+        if (drives.size() > 1) s[1] = sample(body, drives.back(), helm, gain, tilt);
+        if (drives.size() == 3) s[2] = sample(body, drives[1], helm, gain, tilt);
         // Share the centre jet by momentum, preserving both the lateral
         // centre of effort and the mean strength of an evenly loaded bank.
         const auto side = [&](int i) {

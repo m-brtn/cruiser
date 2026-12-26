@@ -12,11 +12,11 @@ of new and updated models and how to check it in the game.
 
 ### Up next
 
-- [ ] **Let the player raise and lower the outboards.**
-  Check that the engines clear the transom and each other on the way up and down.
-  Once a propeller is fully out of the water, its thrust and the jet behind it should disappear.
+- [ ] **Give the outboards' tilt its sound.** The engines of Angler and Bowrider rise and lower without one.
+  The electric pump of the hydraulics runs as long as they move, strains a little at the stops, and the note of the
+  exhaust changes as it comes out of the water. Use recordings, as for the folding top. Synthesised sound was rejected there.
 
-  [Boat and engine models](assets_src/vessels/CREDITS.md) · [Mounts and steering of the Angler's engines](src/sections/FleetBoat.h#L161-L225) · [Propeller check](scenarios/water_outboard.txt)
+  [How the tilt works](README.md#raise-the-outboards) · [Its motion](src/sections/OutboardTilt.h) · [The top's sound](src/sections/BiminiSound.h)
 
 - [ ] **Finish the main menu.** Start, Settings and Quit are cards, and the way into the game works.
   - [ ] **Decide what other cards it needs.** The modes, the fleet or the last cruise.
@@ -59,8 +59,6 @@ Leave Thunder unchanged. It is a test boat.
   [Twin tillers](README.md#jet-propulsion-and-sailing) · [Sailing rig](src/sections/SailRig.h)
 - [ ] **Pilot** — refine the red hull, wheelhouse and flybridge, including both helm stations.
   [Pilot checks](scenarios/water_pilot_rig.txt) · [Instruments](scenarios/water_instruments.txt)
-- [ ] **Bowrider** — refine the open bow, seating, helm and transom around the single Rivaro 200 outboard.
-  [Outboard assembly](assets_src/vessels/CREDITS.md#L19-L25) · [Helm checks](scenarios/water_dials.txt)
 
 For each boat, [check real-world references](AGENTS.md#modeling-references), refresh the
 [Saltwind exports](assets_src/vessels/CREDITS.md) and verify all four detail levels and
@@ -100,7 +98,7 @@ its own [matching tachometer and sound source](AGENTS.md#multi-engine-helms).
   - [ ] **Wipers.** Keep the movement of the blades in step with the clearing of the glass. From the wheelhouse
     the player should see the blades sweep the water away in an arc and drops gather there again between strokes.
 
-  [Rain and storm scenario](scenarios/water.txt#L75-L88) · [Glass and wipers of the Sport Cruiser](assets_src/vessels/CREDITS.md#L212) · [Current state of the wipers](devlog/2026-12-22.md#the-sport-cruisers-glasshouse)
+  [Rain and storm scenario](scenarios/water.txt#L75-L88) · [Glass and wipers of the Sport Cruiser](assets_src/vessels/CREDITS.md#L214-L224) · [Current state of the wipers](devlog/2026-12-22.md#the-sport-cruisers-glasshouse)
 
 - [ ] **Add flags to the boats.** The player can choose a boat, put a flag on it and take it down.
   Check that changing the flag on one boat leaves the others alone.
@@ -168,7 +166,7 @@ change unnoticed from the water, from the car and from the plane.
 
 | Area | Description and materials | How to check |
 | --- | --- | --- |
-| Free cruise | [Fleet and instruments](README.md#harbour-fleet) · [Sails and water jets](README.md#jet-propulsion-and-sailing) · [Sound](README.md#listen-to-the-fleet) | [Fleet](scenarios/water_fleet.txt) · [Sound](scenarios/water_audio.txt) |
+| Free cruise | [Fleet and instruments](README.md#harbour-fleet) · [Raising the outboards](README.md#raise-the-outboards) · [Sails and water jets](README.md#jet-propulsion-and-sailing) · [Sound](README.md#listen-to-the-fleet) | [Fleet](scenarios/water_fleet.txt) · [Sound](scenarios/water_audio.txt) |
 | Strategy and Drive | [Commanding the fleet](README.md#open-sea-strategy) · [Navigation](README.md#boat-navigation) | [Routes](scenarios/strategy_route.txt) · [Manual control](scenarios/strategy_drive.txt) |
 | Fly | [Flying the Cay 172](README.md#fly-the-cay-172) · [Model](assets_src/aircraft/CREDITS.md) | [Flight](scenarios/strategy_fly.txt) · [Cabin](scenarios/cay172_cabin.txt) |
 | Fastback GT | [Driving the car](README.md#drive-the-fastback-gt) · [Model](assets_src/vehicles/CREDITS.md) | [Drive](scenarios/water_fastback.txt) |

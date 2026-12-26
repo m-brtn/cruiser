@@ -1,0 +1,38 @@
+# The Angler's engines under a thumb: UP raises them for as long as it is held, a double tap goes to the stop, DN lowers.
+section water
+windows off
+set helm 1
+set dither 0
+set sky trades
+set cruise angler
+until craft_lod == 0 12
+set wind 1.1
+set swell .01
+set boat_yaw 0
+set boat_x -60
+set boat_z -520
+wait .3
+expect mobile == 1
+expect engine_tilt == 0
+capture pads.png
+touch @helm_raise 2 0 90
+wait 1.9
+expect engine_tilt > 2
+expect engine_tilt < 8
+expect engine_tilting == 0
+capture trimmed.png
+touch @helm_raise
+wait .1
+touch @helm_raise
+until engine_tilt > 63.9 12
+capture raised.png
+touch @helm_view
+wait .3
+expect rider_view == 1
+capture eyes.png
+touch @helm_lower
+wait .1
+touch @helm_lower
+until engine_tilt == 0 12
+expect rider_view == 1
+quit

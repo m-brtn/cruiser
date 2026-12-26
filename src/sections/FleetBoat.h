@@ -2,6 +2,7 @@
 
 #include "BiminiTop.h"
 #include "CockpitWater.h"
+#include "OutboardTilt.h"
 #include "SailPrint.h"
 #include "SailRig.h"
 
@@ -99,6 +100,7 @@ struct FleetBoat {
     bool bulkheadLive = false;
     V jetPanel{}; // Lever, speed hand and drive hand angles from the authored rest pose.
     BiminiTop bimini; // The Jet 190's folding top, furled when she is launched.
+    OutboardTilt tilt; // Power trim and tilt of the Angler's three engines, which move together.
     float airTime = 0.f;
 
     // Saltwind nozzle pivots relative to the design waterline.
@@ -204,25 +206,36 @@ struct FleetBoat {
         const M shaft = glm::rotate(glm::translate(motor, anglerHub(x)), hand * phase, V(0, 0, 1));
         return glm::translate(glm::scale(shaft, V(hand, 1.f, 1.f)), -anglerPropCentre());
     }
-    static M outboardPose(float x, float angle) {
-        const V pivot{0, 0, 4.58f};
-        return glm::translate(glm::rotate(glm::translate(M(1), pivot + V(x, 0, 0)), angle, V(0, 1, 0)), -pivot);
+    // The outer two engines hang higher on the same brackets.
+    static constexpr float outboardLift(float x) { return x == 0 ? 0.f : OutboardTilt::wing; }
+    static M outboardPose(float x, float angle, float tilt = 0.f) {
+        return glm::translate(M(1), V(x, 0, 0)) * OutboardTilt::engine(OutboardTilt::angler, tilt, angle, outboardLift(x));
     }
 
-    static std::array<M, 2 + outboards.size()> riggingPose(float angle) {
-        // The deck sockets stay fixed. Rotate each gland around its own
-        // kingpin in the harness's common, origin-shifted catalogue frame.
-        std::array<M, 2 + outboards.size()> joints;
-        joints[0] = M(1);
-        for (size_t i = 0; i < outboards.size(); ++i) {
-            const float x = outboards[i];
-            const M turn = glm::translate(M(1), cockpit::anglerOrigin) * outboardPose(x, angle);
-            joints[i + 1] = glm::translate(turn, anglerBody - V(x, 0, 0));
+    // Joints of the rigging sleeves and of the tilt gear, port to starboard, in the catalogue frame of their meshes.
+    static constexpr std::size_t sleeveJoints = outboards.size() * OutboardTilt::bones;
+    static constexpr std::size_t gearJoints = outboards.size() * OutboardTilt::gears;
+    static std::array<M, sleeveJoints> riggingPose(float angle, float tilt) {
+        static const OutboardTilt::Sleeve centre(OutboardTilt::angler), outer(OutboardTilt::angler, OutboardTilt::wing);
+        const std::array poses{outer.pose(tilt, angle), centre.pose(tilt, angle)};
+        std::array<M, sleeveJoints> joints;
+        for (size_t i = 0; i < joints.size(); ++i) {
+            const float x = outboards[i / OutboardTilt::bones];
+            joints[i] = catalogue(poses[x == 0 ? 1 : 0][i % OutboardTilt::bones], x);
         }
-        // The Saltwind jacket uses t(1-t) on its common travel joint.
-        // Consume/release the bight as the front of the drive sweeps.
-        joints.back() = glm::translate(M(1), V(0, 4.f * angle * (.063f - .178f * angle), 0));
         return joints;
+    }
+    static std::array<M, gearJoints> gearPose(float tilt) {
+        std::array<M, gearJoints> joints;
+        for (size_t i = 0; i < outboards.size(); ++i) {
+            const auto gear = OutboardTilt::gear(OutboardTilt::angler, tilt, outboardLift(outboards[i]));
+            for (size_t k = 0; k < gear.size(); ++k) joints[i * gear.size() + k] = catalogue(gear[k], outboards[i]);
+        }
+        return joints;
+    }
+    static M catalogue(const M& pose, float x) {
+        const V to = cockpit::anglerOrigin + V(x, 0, 0);
+        return glm::translate(glm::translate(M(1), to) * pose, -to);
     }
 
     void load(Assets& assets, Type choice) {
@@ -390,6 +403,21 @@ struct FleetBoat {
         return planing > 0.f ? glm::smoothstep(.35f, 1.f, speed / planing) : 0.f;
     }
 
+    // BoatDynamics pushes along the hull. Tilted up, the shafts send the water aft and up: they push the stern down, which
+    // raises the bow, and ahead by so much less.
+    void tiltThrust(const Dynamics::Motion& body) {
+        if (type != Angler || tilt.angle <= 0) return;
+        const float angle = control.helm * dynamics.drives.front().helm;
+        const float up = std::sin(tilt.angle), level = 1 - std::cos(tilt.angle);
+        for (const auto& d : dynamics.drives) {
+            const V change = d.load * V(std::sin(angle) * level, -up, std::cos(angle) * level);
+            const V force = body.rotation * change;
+            loads.force += force;
+            loads.propulsion += force;
+            loads.torque += glm::cross(body.rotation * d.outlet, force);
+        }
+    }
+
     // heel: radians, starboard side down.
     void setControls(float dt, float throttle, float rudder, float speed, float yawRate, float heel = 0.f) {
         control.helm = rudder;
@@ -435,12 +463,14 @@ struct FleetBoat {
             }
         }
         if (type == Angler) {
-            const float turn = control.helm * glm::mix(1.f, .88f, glm::smoothstep(3.f, 17.f, std::abs(speed)));
+            const float turn = OutboardTilt::steering(tilt.angle) * control.helm *
+                               glm::mix(1.f, .88f, glm::smoothstep(3.f, 17.f, std::abs(speed)));
             const float lock = glm::mix(anglerLock, anglerRunningLock, glm::smoothstep(2.f, 6.f, std::abs(speed)));
             control.helm = turn * (lock / anglerLock);
             const float angle = control.helm * drive.helm;
             for (size_t i = 0; i < outboards.size(); ++i) {
-                const auto swivel = outboardPose(outboards[i], angle);
+                const auto swivel = outboardPose(outboards[i], angle, tilt.angle);
+                dynamics.drives[i].command *= OutboardTilt::power(tilt.angle);
                 dynamics.drives[i].outlet = V(swivel * glm::vec4(anglerOutlet(outboards[i]), 1));
                 dynamics.foils[1 + i].centre = V(swivel * glm::vec4(anglerFoil(outboards[i]), 1));
             }

@@ -1,0 +1,54 @@
+# The Angler and the Bowrider keep their engines as they were left while the player takes another boat of the bay.
+section water
+windows off
+set helm 1
+set quality medium
+set clouds off
+set wind 1.5
+set swell 0.05
+set time_of_day 15
+until fleet_ready == 1 15
+tap B
+click @fleet_angler
+until fleet_transfer == 0 5
+expect engine_tilt == 0
+tap E
+wait .1
+tap E
+wait 1.5
+expect engine_tilting == 1
+# Leaving in the middle of it: the engines go on to their stop at the berth.
+tap B
+click @fleet_sloop
+until fleet_transfer == 0 5
+expect fleet_route == 10
+expect engine_tilt == 0
+wait 7
+tap B
+click @fleet_angler
+until fleet_transfer == 0 5
+expect engine_tilt > 63.9
+expect engine_tilting == 0
+expect engines_running == 0
+capture back.png
+# The Bowrider the same way, looked at from the boat beside her.
+tap B
+click @fleet_bowrider
+until fleet_transfer == 0 5
+expect fleet_route == 5
+expect engine_tilt == 0
+tap E
+wait .1
+tap E
+until engine_tilt > 61.9 11
+expect engines_running == 0
+tap B
+click @fleet_sloop
+until fleet_transfer == 0 5
+tap B
+click @fleet_bowrider
+until fleet_transfer == 0 5
+expect engine_tilt > 61.9
+expect engines_running == 0
+capture bowrider.png
+quit

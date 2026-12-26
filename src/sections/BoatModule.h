@@ -27,6 +27,7 @@ struct BoatModule {
         quench::render::MaterialId surface;
         quench::render::MeshId mesh;
         bool shadow;
+        std::uint32_t joints = 0; // of a skinned part
     };
     std::array<std::vector<Part>, 4> cuts;
     int lod = -1;
@@ -74,7 +75,7 @@ struct BoatModule {
                                                          .material = finish->material,
                                                          .visible = false,
                                                          .castsShadows = finish->shadow});
-                cuts[level].push_back({instance, finish->material, *mesh, finish->shadow});
+                cuts[level].push_back({instance, finish->material, *mesh, finish->shadow, desc.jointCount});
             }
             if (cuts[level].empty()) return quench::Error{"Empty Saltwind cut " + path};
         }
@@ -107,6 +108,14 @@ struct BoatModule {
         while (next < 3 && distance > range[next]) ++next;
         while (next > 0 && distance < .88f * range[next - 1]) --next;
         poseCut(scene, model, next);
+    }
+
+    // Turns the skinned parts of the level on show. The matrices are in the boat's frame, as the vertices are.
+    void bend(Scene& scene, std::span<const glm::mat4> joints, bool teleport) {
+        if (lod < 0) return;
+        for (const auto& part : cuts[lod])
+            if (part.joints > 0 && part.joints <= joints.size())
+                scene.setJointPalette(part.instance, joints.first(part.joints), teleport);
     }
 
     // Streamed assemblies can be one or more updates behind the eye.

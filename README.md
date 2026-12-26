@@ -567,6 +567,7 @@ menus, **A** to confirm and **B** to go back.
 | Sailboats | **X** furls or sets the sails. **LB / RB** trim in or ease out. The triggers still run the auxiliary motor. |
 | Sport Cruiser | **X** opens or closes the roof. |
 | Jet 190 | **X** unfolds or folds the top. |
+| Angler, Bowrider | **RB / LB** raise or lower the outboards. Two quick presses run to the stop. |
 | Thunder | Hold **X** for full thrust and boost. |
 | Cay 172 | **RT / LT** increase or decrease the throttle setting. Left stick banks and pitches, **LB / RB** operate the rudder and **X** cycles flaps. |
 | Fastback | **RT / LT** drive and reverse. Left stick steers. Hold **X** for the handbrake. |
@@ -649,7 +650,8 @@ back, also on its way. Shut, it lets 15% of the light into the cabin. Check it w
 - All three charts stay north-up and cover 300 metres either side of centre.
   They sample the same seabed used for grounding. The depth reading includes
   wave elevation. The display print and seat sheet are shared across levels.
-- Bowrider has physical gauges. Pilot is steered from the flybridge. Its
+- Bowrider has physical gauges for speed, revs, trim and fuel, and a chart on the display between them. The lever
+  of her throttle moves with the power. Pilot is steered from the flybridge. Its
   screen shows speed, heading and soundings.
   The VHF face, switch legends and the fixed fuel gauge are cosmetic.
 
@@ -770,7 +772,7 @@ After **Saltbay**, **Next cruise** selects **Bowrider**, then **Yacht**, **Cay 1
 Start directly with `./build/release/cruiser --yacht` or `./build/release/cruiser --bowrider`.
 The 40 m yacht starts in the bay. A second yacht remains at anchor offshore.
 
-Orbit below the surface while accelerating. The 6.4 m Bowrider turns its Rivaro 200 outboard
+Orbit below the surface while accelerating. The 6.6 m Bowrider turns its Rivaro 200 outboard
 on a fixed transom mount. The Sport Cruiser turns both stern drives.
 The yacht's two propellers stay on fixed shafts while the rudders
 turn behind them. All three use a single throttle. Release it to watch the wash disperse.
@@ -791,6 +793,33 @@ stream. The surface wake shares the middle shaft between the port and
 starboard trails, weighted by the load on each drive. Briefly lifting one
 propeller clear of a wave leaves the other two working. On Jet 190 and
 Spark 90 the nozzle and reverse bucket determine the wash direction.
+
+### Raise the outboards
+
+The three engines of **Angler** and the single one of **Bowrider** trim and tilt on their brackets.
+
+| | Raise | Lower |
+| --- | --- | --- |
+| Keyboard | **E** | **Q** |
+| Gamepad | **RB** | **LB** |
+| Touch | **UP** | **DN** |
+
+Hold to move them and let go to stop anywhere. Press twice quickly and they run to the stop by themselves. Any press
+ends that. The whole way takes about ten seconds: slowly over the first 20 degrees, twice as fast above them.
+
+- **Up to 20°** is trim. The engines give full power. In calm water the bow rises a little with each step and the boat
+  loses some speed at the end of the range.
+- **From 20° to 40°** is for shallow water. The power falls to about a fifth and the wheel turns the engines less and less.
+- **Above 40°** the engines are switched off. The displays stay on.
+
+A propeller that has left the water gives no thrust, and its jet, foam and spray are gone. Angler stops at 64° and
+Bowrider at 62°, where the cowls come close to the hulls. Boats at a mooring keep their engines as you left them.
+The angles come from Yamaha's owner's manuals and the shapes of the two hulls. The speeds and the power on the way up are
+estimates. The motion has no sound yet.
+
+Check it with `water_tilt`, `water_tilt_bowrider`, `water_tilt_fleet`, `water_tilt_touch` and `outboard_tilt`.
+
+### Trim and heel under way
 
 Watch the bow from the side when pressing **W** from rest. On the Sport Cruiser and Bowrider,
 thrust below the centre of mass lifts the bow immediately. As speed through the water increases,

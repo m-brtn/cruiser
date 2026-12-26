@@ -122,6 +122,30 @@ for new additions to existing materials as well.
   No dark webbing along the edges.
 - Run bimini_top, water_bimini, water_bimini_touch and water_bimini_fleet.
 
+## Outboard tilt
+
+- The outboards of Angler and Bowrider trim and tilt. Their motion is one file that the generators, the
+  inspection and the game share: Saltwind's `Library/tilt_motion.py`, which `src/sections/OutboardTilt.h` repeats.
+  Change both together. The unit test `outboard_tilt` checks the game's side.
+- A boat whose engines tilt needs in Saltwind:
+  - a tilt tube, clamp brackets that stay on the transom, and a swivel bracket, an upright ram and trim rods, each on a
+    joint of its own (`*-tilt`). Follow the drawings of an owner's manual;
+  - a rigging sleeve with its place along the hose in the UVs (`*-harness`). It bends and keeps its length;
+  - a transom low enough and a splash well long enough for the cowl to come down into. The hull sets the upper limit:
+    64° on Angler, 62° on Bowrider;
+  - all of it at four levels, posed on the lower stop.
+- After any change to a stern, cowl, bracket or sleeve run Saltwind's `Library/tilt_check.py` for both boats. It turns
+  the engines through the whole range with the wheel amidships and hard over and lists every contact with the hull and
+  between the engines.
+- Export with `tools/assets/import_vessels.py`. `rig_vessels.py` binds the brackets and the sleeves to their joints.
+- Power falls with the angle: full to 20°, a fifth at 25°, and from 40° the engines are off. Thrust, the jet, the
+  foam and the spray also end as soon as a propeller is out of the water, whatever the angle.
+- Look at both boats from astern, from the side and from the cockpit, on the way up and down, with the wheel hard over,
+  and at a mooring. The engines stay as they were left when the player changes boats.
+- Run outboard_tilt, water_tilt, water_tilt_bowrider, water_tilt_fleet and water_tilt_touch, then water_outboard and
+  water_planing for the engines left down.
+- The motion has no sound yet.
+
 ## Multi-engine helms
 
 - When updating a powered helm, preserve each drive's mounting position

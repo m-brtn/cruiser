@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 from copy import deepcopy
 
-from rig_vessels import LUFFS, bind_bimini, bind_harness, bind_helm, bind_lashings, bind_sail
+from rig_vessels import LUFFS, bind_bimini, bind_harness, bind_helm, bind_lashings, bind_sail, bind_tilt
 
 ROOT = Path(__file__).resolve().parents[2]
 DEST = ROOT / "assets_src/vessels"
@@ -27,6 +27,13 @@ def shared_graphics(key, folder, archive):
         surfaces = {"Rivaro / Enamel": "marine_rivaro.png"}
     if key in ("sloop-22-drive", "tiki-drive"):
         surfaces = {"Rivaro / Sail": "marine_rivaro_sail.png"}
+    if key == "bowrider":
+        # Her coated cloth, printed cockpit trim and wheel leather are the title's own sheets.
+        surfaces = {"Cruiser / Lounge dials": "marine_lounge_dials.png"}
+        for mat in index["materials"]:
+            if mat.get("name") in {"Cruiser / Vinyl", "Cruiser / Lounge trim", "Cruiser / Lounge grip"}:
+                mat.pop("normalTexture", None)
+                mat["pbrMetallicRoughness"].pop("baseColorTexture", None)
     if key == "angler":
         surfaces["Angler / Cove"] = "marine_angler.png"
         surfaces["Angler / Saddle"] = "marine_saddle.png"
@@ -79,7 +86,7 @@ for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "s
     assert len(record["triangles"]) == 4 and len(members) == len(set(members))
     base = serve.archives[key]
     try:
-        if key in drives.values() or key in ("sport-cruiser", "motor-yacht", "angler", "angler-drive", "pilot-boat"):
+        if key in drives.values() or key in ("sport-cruiser", "motor-yacht", "angler", "angler-drive", "pilot-boat", "bowrider"):
             serve.archives[key] = shared_graphics(key, *base)
         if key == "jet-190":
             serve.archives[key] = without_preview(*base, "Cruiser / Jet canvas")
@@ -104,9 +111,11 @@ for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "s
                     blob = bind_lashings(blob, member, base, lod)
                 elif member in ("angler-harness", "bowrider-harness"):
                     blob = bind_harness(blob, member)
+                elif member in ("angler-tilt", "bowrider-tilt"):
+                    blob = bind_tilt(blob, member, lod)
                 elif member == "jet-190-bimini-top":
                     blob = bind_bimini(blob, member, serve.archives[key][1], lod)
-                elif member == "jet-190-hull":
+                elif member in ("jet-190-hull", "bowrider-hull"):
                     blob = bind_helm(blob, member, serve.archives[key][1], lod, record["origin"])
                 if not path.exists() or path.read_bytes() != blob:
                     path.write_bytes(blob)

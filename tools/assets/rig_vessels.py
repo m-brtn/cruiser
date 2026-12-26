@@ -12,6 +12,15 @@ LUFFS = {
     "tiki-jib": ((1.04, -3.48), (8.15, -.552)),
 }
 ROWS, COLUMNS = 9, 4
+SLEEVE = 17  # joints along a rigging sleeve
+GEAR = "Swivel", "Cylinder", "Rod", "Trim"
+# The outboards whose sleeves or tilt gear a member holds.
+ENGINES = {
+    "angler-harness": ("Port", "Centre", "Starboard"),
+    "angler-tilt": ("Port", "Centre", "Starboard"),
+    "bowrider-harness": ("Rivaro",),
+    "bowrider-tilt": ("Rivaro",),
+}
 
 
 def weights(x, y, z, foot, head):
@@ -59,11 +68,36 @@ def bind_lashings(blob, member, archive, lod):
 
 
 def bind_harness(blob, member):
-    """Saltwind stores the steering weights of its outboard sleeves in UV0."""
-    names = ("Deck", "Swivel") if member == "bowrider-harness" else ("Well", "Port", "Keel", "Starboard", "Slack")
-    bones = [dict(name=n) for n in names]
+    """Lay the rigging sleeves of the outboards on their joints, evenly spaced from the hull to the cowl.
+
+    Saltwind stores the share of the way along a sleeve in UV0. Library/tilt_motion.py says where its joints go.
+    """
+    bones = [dict(name=f"{side}{i}") for side in ENGINES[member] for i in range(SLEEVE)]
     identity = [float(i % 5 == 0) for i in range(16)]
     return skin(blob, member, bones, [identity] * len(bones), harness=True)
+
+
+def bind_tilt(blob, member, lod):
+    """Carry the moving parts of the power trim and tilt. Saltwind stores the joint of each vertex in UV0."""
+    engines = ENGINES[member]
+    bones = [dict(name=f"{side} {part}") for side in engines for part in GEAR]
+    identity = [float(i % 5 == 0) for i in range(16)]
+    found = set()
+
+    def carrier(i, p, uv):
+        # The Rivaro's gear samples the white band at the left edge of its paint sheet.
+        k = 3 * (64 * uv[0] - .5) if len(engines) == 1 else 16 * uv[0] - .5
+        joint = round(k)
+        if abs(k - joint) > 1e-3 or not 0 <= joint < len(bones):
+            raise ValueError(f"{member} LOD {lod}: invalid joint {k:.3f}")
+        found.add(joint)
+        return joint
+
+    blob = skin(blob, member, bones, [identity] * len(bones), carrier=carrier)
+    # The farthest cut leaves out the short trim rods between the brackets.
+    if found != {k for k in range(len(bones)) if lod < 3 or GEAR[k % len(GEAR)] != "Trim"}:
+        raise ValueError(f"{member} LOD {lod}: a part of the tilt gear is missing, only {sorted(found)} found")
+    return blob
 
 
 def bind_bimini(blob, member, index, lod):
@@ -76,7 +110,7 @@ def bind_bimini(blob, member, index, lod):
     if set(parts) != {None, "roll"}:
         raise ValueError(f"{member} LOD {lod}: invalid canvas parts {parts}")
 
-    def carrier(i, p):
+    def carrier(i, p, uv):
         if parts[i] == "roll":
             return len(rows)
         # The catalog's Y-up frame: height is Y and the bow is -Z.
@@ -115,7 +149,7 @@ def bind_helm(blob, member, index, lod, origin):
     controls = index["controls"]
     order = [name for name in controls if name in parts]
     # No substitute hands or low-detail lever. Reject a silently dropped part.
-    expected = (["throttle", "knots", "drive"], ["throttle"], [], [])[lod]
+    expected = (list(controls), ["throttle"], [], [])[lod]
     if order != expected or set(parts).difference(controls, {None}):
         raise ValueError(f"{member} LOD {lod}: invalid control set {order}")
     if not order:
@@ -167,39 +201,39 @@ def skin(blob, member, bones, inverses, assignments=None, *, harness=False, lash
         count = pos["count"]
         if lashings is not None and (i != 0 or len(lashings) != count):
             raise ValueError(f"{member}: lashing weights do not match the mesh")
-        if harness:
+        if harness or carrier is not None:
             uv = doc["accessors"][attrs["TEXCOORD_0"]]
             uv_view = doc["bufferViews"][uv["bufferView"]]
             assert uv["type"] == "VEC2" and uv["componentType"] == 5126 and uv["count"] == count
             uv_first = uv_view.get("byteOffset", 0) + uv.get("byteOffset", 0)
-            ends = set()
+        ends = set()
         indices, factors = bytearray(), bytearray()
         for v in range(count):
             at = start + v * view.get("byteStride", 12)
             p = struct.unpack_from("<3f", data, at)
-            if harness:
+            if harness or carrier is not None:
                 u, t = struct.unpack_from("<2f", data, uv_first + v * uv_view.get("byteStride", 8))
+            if harness:
                 # The single Rivaro sleeve uses the white band of the shared
                 # paint sheet. The three Angler sleeves have an unpainted UV.
-                if member == "bowrider-harness":
+                if len(ENGINES[member]) == 1:
                     drive, t = 1, 64 * u - .5
-                    joints, blend = (0, 1, 0, 0), (1. - t, t, 0., 0.)
                 else:
                     drive = round(4 * u)
                     if drive not in (1, 2, 3) or drive != 4 * u:
                         raise ValueError(f"{member} invalid drive at vertex {v}")
-                    # Quadratic allowance lifts the bight. Both glands remain
-                    # rigid. All three motors steer through the same angle.
-                    joints, blend = (0, drive, 4, 0), ((1. - t)**2, t, t * (1. - t), 0.)
                 if not 0 <= t <= 1:
                     raise ValueError(f"{member} invalid drive or weight at vertex {v}")
+                k = min(int(t * (SLEEVE - 1)), SLEEVE - 2)
+                f = t * (SLEEVE - 1) - k
+                joints, blend = ((drive-1)*SLEEVE + k, (drive-1)*SLEEVE + k + 1, 0, 0), (1. - f, f, 0., 0.)
                 if t in (0., 1.):
                     ends.add((drive, t))
             elif lashings is not None:
                 side, t = lashings[v]
                 joints, blend = (0, int(side), 0, 0), (1. - t, t, 0., 0.)
             elif carrier is not None:
-                joints, blend = (carrier(i, p), 0, 0, 0), (1., 0., 0., 0.)
+                joints, blend = (carrier(i, p, (u, t)), 0, 0, 0), (1., 0., 0., 0.)
             elif assignments is None:
                 joints, blend = weights(*p, *LUFFS[member])
             else:
@@ -209,7 +243,7 @@ def skin(blob, member, bones, inverses, assignments=None, *, harness=False, lash
             # glTF ignores the transform of a skinned node. Bake only the
             # original catalog translation, identical at every detail level.
             struct.pack_into("<3f", data, at, *(a+b for a, b in zip(p, shift)))
-        if harness and len(ends) != (2 if member == "bowrider-harness" else 6):
+        if harness and len(ends) != 2 * len(ENGINES[member]):
             raise ValueError(f"{member} missing rigid socket at one or more ends")
         for key in ("min", "max"):
             pos[key] = [a+b for a, b in zip(pos[key], shift)]

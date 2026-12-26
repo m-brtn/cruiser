@@ -71,66 +71,141 @@ bool lashings(const std::filesystem::path& dir, int level) {
     return true;
 }
 
+// The sleeves of the Angler on their joints: at rest where they were modelled, then with both ends held by the well and
+// by the cowl wherever the engine goes.
 bool rigging(const std::filesystem::path& dir, int level) {
     const auto model = read(dir / ("angler-harness-lod" + std::to_string(level) + ".qmodel"));
     if (!model || model->skins.size() != 1 || model->meshes.size() != 1 ||
-        model->skins.front().joints != std::vector<std::string>{"Well", "Port", "Keel", "Starboard", "Slack"})
+        model->skins.front().joints.size() != FleetBoat::sleeveJoints)
         return false;
     const auto& rig = model->meshes.front();
     if (rig.skin != 0 || rig.skinning.size() != rig.vertices.size()) return false;
-    constexpr auto axes = FleetBoat::outboards;
-    std::array<unsigned, 3> sockets{};
-    // Validate both clamps and the deformable span of every hose.
-    for (size_t j = 0; j < rig.vertices.size(); ++j) {
-        const auto& vertex = rig.vertices[j];
-        const auto& skin = rig.skinning[j];
-        const int motor = int(std::round(vertex.position.x / axes.back()));
-        if (motor < -1 || motor > 1) return false;
-        const int i = motor + 1;
-        const float x = axes[i];
-        // Quantisation may reorder equal weights in the cooked skin.
-        std::array<float, 5> w{};
-        for (int k = 0; k < 4; ++k) {
-            if (skin.joints[k] >= w.size()) return false;
-            w[skin.joints[k]] += skin.weights[k] / 65535.f;
+    constexpr int bones = OutboardTilt::bones;
+    struct Pose {
+        float angle, tilt;
+    };
+    const auto limit = OutboardTilt::angler.limit;
+    for (const auto pose : {Pose{0, 0}, Pose{FleetBoat::anglerLock, 0}, Pose{-FleetBoat::anglerLock, OutboardTilt::trimRange},
+                            Pose{0, glm::radians(40.f)}, Pose{0, limit}}) {
+        const auto joints = FleetBoat::riggingPose(pose.angle, pose.tilt);
+        std::array<unsigned, 3> seen{};
+        for (size_t j = 0; j < rig.vertices.size(); ++j) {
+            const auto& skin = rig.skinning[j];
+            const V p = rig.vertices[j].position;
+            float along = 0, sum = 0;
+            int engine = -1;
+            V q{};
+            for (int k = 0; k < 4; ++k) {
+                if (skin.weights[k] == 0) continue;
+                const float w = skin.weights[k] / 65535.f;
+                if (skin.joints[k] >= joints.size() || (engine >= 0 && skin.joints[k] / bones != engine)) return false;
+                engine = skin.joints[k] / bones;
+                along += w * float(skin.joints[k] % bones);
+                sum += w;
+                q += w * V(joints[skin.joints[k]] * glm::vec4(p, 1));
+            }
+            if (std::abs(sum - 1) > .0001f) return false;
+            const float x = FleetBoat::outboards[std::size_t(engine)];
+            const bool still = pose.angle == 0 && pose.tilt == 0;
+            const V from = p + FleetBoat::anglerBody, to = q + FleetBoat::anglerBody;
+            const bool hull = along <= .001f, cowl = along >= bones - 1.001f;
+            seen[std::size_t(engine)] |= hull ? 1 : cowl ? 2 : 4;
+            if ((still || hull) && glm::distance(to, from) > .0003f) return false;
+            if (cowl) {
+                // It may turn about its own axis in the boot, but neither slides out of it nor leaves its middle.
+                const V at(glm::inverse(FleetBoat::outboardPose(x, pose.angle, pose.tilt)) * glm::vec4(to, 1));
+                const V boot = OutboardTilt::angler.plug + V(x, FleetBoat::outboardLift(x), 0), a = at + V(x, 0, 0) - boot,
+                        b = from - boot;
+                if (std::abs(a.z - b.z) > .0003f || std::abs(std::hypot(a.x, a.y) - std::hypot(b.x, b.y)) > .0003f)
+                    return false;
+            }
         }
-        const float t = w[i + 1];
-        if (std::abs(w.back() - t * (1.f - t)) > .00005f || std::abs(w[0] - (1.f - t) * (1.f - t)) > .00005f)
-            return false;
-        const V p = vertex.position + FleetBoat::anglerBody;
-        if (p.z < 4.096f || p.z > 4.414f || std::abs(p.x - x) > .141f) return false;
-        if (t == 0.f) {
-            // Fixed cuff is a circle centred on the physical deck fitting,
-            // independent of the catalog bounds used to centre the export.
-            const V root{x - .087f, .739f, 4.128f};
-            if (std::abs(p.y - root.y) > .0003f || std::abs(glm::distance(p, root) - .026f) > .0026f) return false;
-            sockets[i] |= 1;
-        }
-        if (t == 1.f && p.z > 4.35f) sockets[i] |= 2;
-        if (t > .25f && t < .75f) sockets[i] |= 4;
-        for (float angle : {-FleetBoat::anglerLock, 0.f, FleetBoat::anglerLock}) {
-            const auto pose = FleetBoat::riggingPose(angle);
-            const auto goal = FleetBoat::outboardPose(x, angle) * glm::vec4(p - V(x, 0, 0), 1);
-            const float travel = 4.f * t * (1.f - t) * angle * (.063f - .178f * angle);
-            const V flex = glm::mix(p, V(goal), t) + V(0, travel, 0);
-            V q = FleetBoat::anglerBody;
-            for (size_t k = 0; k < w.size(); ++k) q += w[k] * V(pose[k] * glm::vec4(vertex.position, 1));
-            if (glm::distance(q, flex) > .00002f) return false;
-            // Keep the entire moving conduit above the transom return.
-            if (q.z > 4.23f && q.z < 4.27f && q.y < .778f) return false;
+        if (seen != std::array<unsigned, 3>{7, 7, 7}) return false;
+    }
+    return true;
+}
+
+// The swivel brackets go with their engines, the rams stay on their pins.
+bool tiltGear(const std::filesystem::path& dir, int level) {
+    const auto model = read(dir / ("angler-tilt-lod" + std::to_string(level) + ".qmodel"));
+    if (!model || model->skins.size() != 1 || model->skins.front().joints.size() != FleetBoat::gearJoints) return false;
+    const float tilt = OutboardTilt::angler.limit;
+    const auto joints = FleetBoat::gearPose(tilt);
+    std::array<unsigned, FleetBoat::gearJoints> count{};
+    for (const auto& mesh : model->meshes) {
+        if (mesh.skin != 0 || mesh.skinning.size() != mesh.vertices.size()) return false;
+        for (size_t j = 0; j < mesh.vertices.size(); ++j) {
+            const auto& skin = mesh.skinning[j];
+            const auto k = skin.joints[0];
+            if (skin.weights[0] != 65535 || k >= joints.size()) return false;
+            ++count[k];
+            if (k % OutboardTilt::gears != 0) continue;
+            const float x = FleetBoat::outboards[k / OutboardTilt::gears];
+            const V p = mesh.vertices[j].position, at = p + FleetBoat::anglerBody - V(x, 0, 0);
+            const V goal(FleetBoat::outboardPose(x, 0, tilt) * glm::vec4(at, 1));
+            if (glm::distance(V(joints[k] * glm::vec4(p, 1)) + FleetBoat::anglerBody, goal) > .0001f) return false;
         }
     }
-    return sockets == std::array<unsigned, 3>{7, 7, 7};
+    for (size_t k = 0; k < count.size(); ++k)
+        if ((count[k] == 0) != (level == 3 && k % OutboardTilt::gears == 3)) return false;
+    return true;
+}
+
+// The Rivaro's rigging sleeve: fast on the hull, fast in the cowl, the joints in between only bend.
+bool bowriderHose(const quench::assets::ModelData& model) {
+    constexpr int bones = OutboardTilt::bones;
+    if (model.meshes.size() != 1 || model.skins.size() != 1 || model.skins.front().joints.size() != std::size_t(bones))
+        return false;
+    const auto& hose = model.meshes.front();
+    if (hose.skin != 0 || hose.skinning.size() != hose.vertices.size()) return false;
+    const OutboardTilt::Sleeve sleeve(OutboardTilt::rivaro);
+    struct Pose {
+        float tilt, steer;
+    };
+    for (const Pose pose : {Pose{0, 0}, Pose{0, Bowrider::lock}, Pose{0, -Bowrider::lock},
+                            Pose{OutboardTilt::trimRange, Bowrider::lock}, Pose{OutboardTilt::rivaro.limit, 0}}) {
+        const auto joints = sleeve.pose(pose.tilt, pose.steer);
+        const auto leg = OutboardTilt::engine(OutboardTilt::rivaro, pose.tilt, pose.steer);
+        const bool still = pose.tilt == 0 && pose.steer == 0;
+        unsigned seen = 0;
+        for (size_t j = 0; j < hose.vertices.size(); ++j) {
+            const auto& skin = hose.skinning[j];
+            const V p = hose.vertices[j].position + Bowrider::driveOrigin;
+            V q(0);
+            float along = 0, sum = 0;
+            for (int k = 0; k < 4; ++k) {
+                const float w = skin.weights[k] / 65535.f;
+                if (skin.joints[k] >= bones) return false;
+                along += w * float(skin.joints[k]);
+                sum += w;
+                q += w * V(joints[skin.joints[k]] * glm::vec4(p, 1));
+            }
+            if (std::abs(sum - 1) > .0001f) return false;
+            const bool hull = along <= .001f, cowl = along >= bones - 1.001f;
+            seen |= hull ? 1 : cowl ? 2 : 4;
+            if ((still || hull) && glm::distance(q, p) > .0003f) return false;
+            if (cowl) {
+                const V a = V(glm::inverse(leg) * glm::vec4(q, 1)) - OutboardTilt::rivaro.plug,
+                        b = p - OutboardTilt::rivaro.plug;
+                if (std::abs(a.z - b.z) > .0003f || std::abs(std::hypot(a.x, a.y) - std::hypot(b.x, b.y)) > .0003f)
+                    return false;
+            }
+        }
+        if (seen != 7) return false;
+    }
+    return true;
 }
 
 bool bowriderDrive(const std::filesystem::path& dir, int level) {
     const auto suffix = "-lod" + std::to_string(level) + ".qmodel";
-    for (const std::string part : {"bowrider-mount", "bowrider-drive", "bowrider-prop", "bowrider-harness"}) {
+    for (const std::string part :
+         {"bowrider-mount", "bowrider-tilt", "bowrider-drive", "bowrider-prop", "bowrider-harness"}) {
         const auto model = read(dir / (part + suffix));
         if (!model || model->meshes.empty()) return false;
         // Check the cooked node translation in the same frame as the wake and the steering pivot.
         V lo(1e3f), hi(-1e3f);
         float radius = 0.f;
+        std::array<unsigned, OutboardTilt::gears> gear{};
         for (const auto& mesh : model->meshes) {
             if (mesh.lods.empty() || mesh.lods.front().indexCount == 0) return false;
             const auto& coating = model->materials.at(mesh.material);
@@ -142,41 +217,27 @@ bool bowriderDrive(const std::filesystem::path& dir, int level) {
                 hi = glm::max(hi, p);
                 if (part == "bowrider-prop") radius = std::max(radius, glm::length(glm::vec2(p - Bowrider::shaft)));
             }
+            for (const auto& skin : mesh.skinning)
+                if (part == "bowrider-tilt") {
+                    if (skin.weights[0] != 65535 || skin.joints[0] >= gear.size()) return false;
+                    ++gear[skin.joints[0]];
+                }
         }
         if (part == "bowrider-prop") {
             if (std::abs(radius - Bowrider::propRadius) > .002f ||
                 lo.z > Bowrider::shaft.z || hi.z < Bowrider::shaft.z)
                 return false;
+            // All the way up, the lowest blade clears the design waterline.
+            const V up(OutboardTilt::tilt(OutboardTilt::rivaro, OutboardTilt::rivaro.limit) *
+                       glm::vec4(Bowrider::shaft, 1));
+            if (up.y < Bowrider::propRadius) return false;
         } else if (part == "bowrider-harness") {
-            if (model->meshes.size() != 1 || model->skins.size() != 1 ||
-                model->skins.front().joints != std::vector<std::string>{"Deck", "Swivel"})
-                return false;
-            const auto& hose = model->meshes.front();
-            if (hose.skin != 0 || hose.skinning.size() != hose.vertices.size()) return false;
-            // Both cuffs must follow their own sockets exactly at full lock.
-            const V deck{-.327f, .7677f, 2.964f}, inlet{-.076f, .71165f, 3.2445f};
-            bool fixed = false, moving = false, flexible = false;
-            for (size_t j = 0; j < hose.vertices.size(); ++j) {
-                const auto& skin = hose.skinning[j];
-                const V p = hose.vertices[j].position + Bowrider::driveOrigin;
-                float t = 0.f;
-                for (int k = 0; k < 4; ++k) {
-                    if (skin.joints[k] > 1) return false;
-                    if (skin.joints[k] == 1) t += skin.weights[k] / 65535.f;
-                }
-                if (glm::distance(p, deck) < .028f) {
-                    if (t != 0.f) return false;
-                    fixed = true;
-                }
-                if (glm::distance(p, inlet) < .028f) {
-                    if (t != 1.f) return false;
-                    moving = true;
-                }
-                if (t > .25f && t < .75f) flexible = true;
-            }
-            if (!(fixed && moving && flexible)) return false;
+            if (!bowriderHose(*model)) return false;
+        } else if (part == "bowrider-tilt") {
+            // The farthest cut leaves out the short trim rods.
+            if (!gear[0] || !gear[1] || !gear[2] || (gear[3] == 0) != (level == 3)) return false;
         } else if (part == "bowrider-mount") {
-            if (lo.z >= Bowrider::swivel.z || lo.y >= Bowrider::swivel.y || hi.y <= Bowrider::swivel.y) return false;
+            if (lo.z >= Bowrider::swivel.z || lo.y >= OutboardTilt::rivaro.hinge.x || hi.y <= .4f) return false;
         } else if (lo.y >= Bowrider::shaft.y - Bowrider::propRadius || hi.y <= Bowrider::swivel.y) {
             return false;
         }
@@ -638,6 +699,10 @@ int main(int argc, char** argv) {
         }
         if (!rigging(argv[1], i)) {
             std::cerr << "Outboard harness LOD " << i << " failed\n";
+            return 1;
+        }
+        if (!tiltGear(argv[1], i)) {
+            std::cerr << "Tilt gear LOD " << i << " failed\n";
             return 1;
         }
         if (!bowriderDrive(argv[1], i)) {

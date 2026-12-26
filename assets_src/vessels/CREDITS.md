@@ -16,11 +16,16 @@ the catalog with `python3 tools/assets/import_vessels.py`, followed by
 | spark | Skipper | L3 880P A2 | Skipper.blend | 2023 Sea-Doo Spark 2up 90 |
 | thunder | Thunder | L3 881P A2 | Thunder.blend | [Scarab 43 photo profile](https://www.boatjournal.ru/boats/fiberglass/thunder) |
 
-Bowrider uses Saltwind's [Rivaro 200](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/bowrider-drive)
-at all four levels. `bowrider-mount` holds the bracket and deck flange.
-`bowrider-harness` follows the swivel weights stored in the Saltwind UVs,
-with one cuff fixed to the deck and the other in the engine pan.
-`bowrider-drive` turns about the steering axis and `bowrider-prop` spins
+Bowrider carries Saltwind's [Bluefin Bowrider](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/bowrider),
+`bowrider-hull` and `bowrider-wheel` at four levels. Her plan, profile, beam and deadrise follow the published brochure and
+photographs of the [Sea Ray SPX 210 Outboard](https://www.searay.com/eu/en/boats/spx/spx-210-outboard). They were looked at,
+not copied. Names and marks belong to their respective owners.
+
+Her engine is Saltwind's [Rivaro 200](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/bowrider-drive)
+at all four levels. `bowrider-mount` holds the clamp brackets on the transom. `bowrider-tilt` holds the swivel
+bracket, the ram and the trim rods, each on a joint of its own. `bowrider-harness` is the rigging sleeve on 17 joints,
+with one end fixed to the splash well and the other in the engine pan.
+`bowrider-drive` turns about the steering axis and the tilt tube, and `bowrider-prop` spins
 on its shaft. The player and parked boats share these four meshes and
 the [Rivaro finish](../materials/CREDITS.md). The 200 marking is an estimate.
 After 14 seconds of acceleration in calm water, `water_planing` measured
@@ -41,8 +46,12 @@ Saltwind's [XL drive](https://github.com/m-brtn/saltmarsh/tree/e3a0ca29a69e718d4
 from `Library/blender/Angler Drive.blend`. Each shaft carries the three-blade
 `angler-prop`. The port instance is mirrored and turns in the opposite direction
 to the centre and starboard units. The sleeves on all three engines share
-one five-joint skin. The two UV components encode the drive and the
-weight along each sleeve, keeping the six plugs fixed in their sockets.
+one skin with 17 joints for each. The two UV components encode the drive and the
+place along each sleeve, keeping the six plugs fixed in their sockets.
+`angler-tilt` holds the three swivel brackets with their rams and trim rods. The brackets of both
+boats follow the drawings in Yamaha's owner's manuals for the
+[F250 and F300](https://cdn2.yamaha-motor.eu/prod/owner-manuals/Outboard%20Engines/6KA-28199-75-E0.pdf) and the
+[F175 and F200](https://www.pieces-yamaha.ca/thumbs/y/pdf/p6da2819971e.pdf).
 Saltwind revision `cc3b2fc15b4bfebb3a6c73da0321415e1a9a606e` supplies the
 Offshore V6 cowls, faired legs and gearcases at all four levels. The
 recessed aft intake rolls into the same surface as the shoulders and

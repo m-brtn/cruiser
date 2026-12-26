@@ -232,6 +232,10 @@ set(cruiser_vessels
     vessels/angler-station-lod1.glb
     vessels/angler-station-lod2.glb
     vessels/angler-station-lod3.glb
+    vessels/angler-tilt-lod0.glb
+    vessels/angler-tilt-lod1.glb
+    vessels/angler-tilt-lod2.glb
+    vessels/angler-tilt-lod3.glb
     vessels/angler-wheel-lod0.glb
     vessels/angler-wheel-lod1.glb
     vessels/angler-wheel-lod2.glb
@@ -408,18 +412,22 @@ set(cruiser_vessels
     vessels/motor-yacht-wheel-lod1.glb
     vessels/motor-yacht-wheel-lod2.glb
     vessels/motor-yacht-wheel-lod3.glb
-    vessels/bowrider-arch-lod0.glb
-    vessels/bowrider-arch-lod1.glb
-    vessels/bowrider-arch-lod2.glb
-    vessels/bowrider-arch-lod3.glb
-    vessels/bowrider-deck-lod0.glb
-    vessels/bowrider-deck-lod1.glb
-    vessels/bowrider-deck-lod2.glb
-    vessels/bowrider-deck-lod3.glb
+    vessels/bowrider-hull-lod0.glb
+    vessels/bowrider-hull-lod1.glb
+    vessels/bowrider-hull-lod2.glb
+    vessels/bowrider-hull-lod3.glb
+    vessels/bowrider-wheel-lod0.glb
+    vessels/bowrider-wheel-lod1.glb
+    vessels/bowrider-wheel-lod2.glb
+    vessels/bowrider-wheel-lod3.glb
     vessels/bowrider-mount-lod0.glb
     vessels/bowrider-mount-lod1.glb
     vessels/bowrider-mount-lod2.glb
     vessels/bowrider-mount-lod3.glb
+    vessels/bowrider-tilt-lod0.glb
+    vessels/bowrider-tilt-lod1.glb
+    vessels/bowrider-tilt-lod2.glb
+    vessels/bowrider-tilt-lod3.glb
     vessels/bowrider-drive-lod0.glb
     vessels/bowrider-drive-lod1.glb
     vessels/bowrider-drive-lod2.glb

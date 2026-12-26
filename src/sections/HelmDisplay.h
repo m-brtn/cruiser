@@ -7,8 +7,16 @@
 namespace demo {
 // Speed through water is signed along the keel. Thrust can already be
 // astern while the hull is still making way ahead.
+// The switch for the power trim of the boat at hand.
+struct TiltReadout {
+    const OutboardTilt* tilt = nullptr;
+    float limit = 0;
+    bool several = true;
+};
+
 inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float roll, float helm, float throttle,
-                        bool capsized, const FleetBoat& craft, const RoofPanel* roof, bool mobile, bool detail) {
+                        bool capsized, const FleetBoat& craft, const RoofPanel* roof,
+                        const TiltReadout& trim, bool mobile, bool detail) {
     using namespace hud;
     if (capsized) {
         d.label(0, -20, 17, danger, "Capsized   /   Drive off");
@@ -59,6 +67,19 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
         const auto state = top.moving() ? (top.open ? "Top unfolding" : "Top folding") : top.open ? "Top up" : "Top folded";
         d.label(0, extra, 15, paper,
                 std::format("{}{}", state, mobile ? "" : top.open ? "     G  Fold" : "     G  Unfold"));
+    }
+    // The tilt of the outboards stays on show for as long as they are not all the way down.
+    if (const auto* tilt = trim.tilt; tilt && (tilt->moving() || tilt->angle > 0 || std::abs(speed) < 2.5f)) {
+        const bool off = OutboardTilt::off(tilt->angle);
+        const float limit = trim.limit;
+        const auto engines = trim.several ? "Engines" : "Engine";
+        const auto state = tilt->angle <= 0                      ? std::format("{} down", engines)
+                           : tilt->angle <= OutboardTilt::trimRange ? std::format("Trim {:.0f}°", tilt->degrees())
+                           : off ? std::format("{} up {:.0f}°, off", engines, tilt->degrees())
+                                 : std::format("{} up {:.0f}°, slow only", engines, tilt->degrees());
+        d.label(0, extra, 15, tilt->angle > OutboardTilt::trimRange ? warm : paper,
+                std::format("{}{}{}", state, mobile || tilt->angle <= 0 ? "" : "     Q  Lower",
+                            mobile || tilt->angle >= limit ? "" : "     E  Raise"));
     }
     if (rig) {
         const auto& c = craft.control;

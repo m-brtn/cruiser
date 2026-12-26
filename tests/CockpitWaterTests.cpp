@@ -1,4 +1,3 @@
-#include "Bowrider.h"
 #include "CockpitWater.h"
 #include "HarbourBoat.h"
 
@@ -203,7 +202,9 @@ bool anglerJoints(const std::filesystem::path& dir) {
         for (auto& [edge,num] : hull) {
             if (num == 2) continue;
             const auto [a,b] = edge;
-            if (num == 1 && deck.contains(edge) && std::min(a[1],b[1]) >= 6200) {
+            // Along the sheer, and down the cut in the transom to the sill of the engine well.
+            const bool well = std::min(a[2],b[2]) >= 42000;
+            if (num == 1 && deck.contains(edge) && std::min(a[1],b[1]) >= (well ? 4050 : 6200)) {
                 ++contacts;
                 continue;
             }
@@ -220,7 +221,7 @@ bool anglerJoints(const std::filesystem::path& dir) {
 
 int main(int argc, char** argv) {
     if (argc != 2) return 1;
-    const bool pass = legacy("Bowrider", launch, Bowrider().shell) &&
+    const bool pass = checkModel(argv[1], "bowrider-hull", launch, launchOrigin) &&
                       checkModel(argv[1], "sport-cruiser-shell", sport, sportOrigin, "sport-cruiser") &&
                       legacy("Pilot", pilot, HarbourBoat(HarbourBoat::Pilot).mesh) && anglerJoints(argv[1]) &&
                       checkModel(argv[1], "angler-hull", angler, anglerOrigin) &&

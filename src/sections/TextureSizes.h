@@ -19,8 +19,8 @@ constexpr bool supported = changeable<quench::render::SceneAssets>;
 // Dials, screens, switch labels, registrations and engine lettering: half size is as small as they stay legible.
 inline bool lettered(std::string_view path) {
     constexpr std::array sheets{"marine/marine_bridge.",   "marine/marine_console.",   "marine/marine_scales.",
-                                "marine/marine_outboard.", "marine/marine_rivaro.",    "materials/registrations.",
-                                "aircraft/Cay172Flight_3", "vessels/spark-bars-lod0_4"};
+                                "marine/marine_outboard.", "marine/marine_rivaro.",    "marine/marine_lounge_dials.",
+                                "materials/registrations.", "aircraft/Cay172Flight_3", "vessels/spark-bars-lod0_4"};
     return std::ranges::any_of(sheets, [&](std::string_view sheet) { return path.find(sheet) != path.npos; });
 }
 

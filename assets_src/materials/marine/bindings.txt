@@ -38,6 +38,20 @@ vessels/bowrider-harness-lod0.qmodel "Rivaro / Enamel" materials/marine/marine_r
 vessels/bowrider-harness-lod1.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
 vessels/bowrider-harness-lod2.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
 vessels/bowrider-harness-lod3.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-hull-lod0.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/bowrider-hull-lod0.qmodel "Cruiser / Lounge dials" materials/marine/marine_lounge_dials.ktx2 -
+vessels/bowrider-hull-lod0.qmodel "Cruiser / Lounge trim" materials/marine/marine_lounge_a.ktx2 materials/marine/marine_lounge_n.ktx2
+vessels/bowrider-hull-lod0.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/bowrider-hull-lod1.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/bowrider-hull-lod1.qmodel "Cruiser / Lounge dials" materials/marine/marine_lounge_dials.ktx2 -
+vessels/bowrider-hull-lod1.qmodel "Cruiser / Lounge trim" materials/marine/marine_lounge_a.ktx2 materials/marine/marine_lounge_n.ktx2
+vessels/bowrider-hull-lod1.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/bowrider-hull-lod2.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/bowrider-hull-lod2.qmodel "Cruiser / Lounge trim" materials/marine/marine_lounge_a.ktx2 materials/marine/marine_lounge_n.ktx2
+vessels/bowrider-hull-lod2.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/bowrider-hull-lod3.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/bowrider-hull-lod3.qmodel "Cruiser / Lounge trim" materials/marine/marine_lounge_a.ktx2 materials/marine/marine_lounge_n.ktx2
+vessels/bowrider-hull-lod3.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
 vessels/bowrider-mount-lod0.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
 vessels/bowrider-mount-lod1.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
 vessels/bowrider-mount-lod2.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
@@ -46,6 +60,14 @@ vessels/bowrider-prop-lod0.qmodel "Rivaro / Enamel" materials/marine/marine_riva
 vessels/bowrider-prop-lod1.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
 vessels/bowrider-prop-lod2.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
 vessels/bowrider-prop-lod3.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-tilt-lod0.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-tilt-lod1.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-tilt-lod2.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-tilt-lod3.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
+vessels/bowrider-wheel-lod0.qmodel "Cruiser / Lounge grip" materials/marine/marine_bridge.ktx2 materials/marine/marine_bridge_n.ktx2
+vessels/bowrider-wheel-lod0.qmodel "Cruiser / Lounge trim" materials/marine/marine_lounge_a.ktx2 materials/marine/marine_lounge_n.ktx2
+vessels/bowrider-wheel-lod1.qmodel "Cruiser / Lounge grip" materials/marine/marine_bridge.ktx2 materials/marine/marine_bridge_n.ktx2
+vessels/bowrider-wheel-lod1.qmodel "Cruiser / Lounge trim" materials/marine/marine_lounge_a.ktx2 materials/marine/marine_lounge_n.ktx2
 vessels/jet-190-bimini-front-lod0.qmodel "Cruiser / Jet canvas" materials/marine/marine_canvas_a.ktx2 materials/marine/marine_canvas_n.ktx2
 vessels/jet-190-bimini-front-lod1.qmodel "Cruiser / Jet canvas" materials/marine/marine_canvas_a.ktx2 materials/marine/marine_canvas_n.ktx2
 vessels/jet-190-bimini-front-lod2.qmodel "Cruiser / Jet canvas" materials/marine/marine_canvas_a.ktx2 materials/marine/marine_canvas_n.ktx2

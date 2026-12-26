@@ -52,6 +52,7 @@ set(finish_colors
              materials/marine/marine_bluefin_a.png materials/marine/marine_canvas_a.png
              materials/marine/marine_step_a.png materials/marine/marine_angler.png
              materials/marine/marine_saddle.png
+             materials/marine/marine_lounge_a.png materials/marine/marine_lounge_dials.png
              materials/marine/marine_timber_a.png materials/marine/marine_vinyl_a.png materials/marine/marine_scales.png
              materials/marine/marine_coat_a.png materials/marine/marine_grip_a.png materials/marine/marine_deck_a.png materials/marine/cedar_a.png
              materials/marine/sloop_main.png materials/marine/sloop_jib.png materials/marine/mistral.png
@@ -60,7 +61,7 @@ set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm
                   materials/cruiser_stainless_mr.png materials/cruiser_vinyl_mr.png
                   materials/marine/marine_locker_n.png materials/marine/marine_joinery_n.png
                   materials/marine/marine_bluefin_n.png materials/marine/marine_canvas_n.png
-                  materials/marine/marine_bridge_n.png
+                  materials/marine/marine_bridge_n.png materials/marine/marine_lounge_n.png
                   materials/marine/marine_deck_n.png materials/marine/marine_vinyl_n.png
                   materials/marine/marine_timber_n.png materials/marine/marine_step_n.png
                   materials/marine/marine_grip_n.png
@@ -416,6 +417,10 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(bimini_top_tests PRIVATE src/sections)
     target_link_libraries(bimini_top_tests PRIVATE quench_audio quench_glm)
     add_test(NAME bimini_top COMMAND bimini_top_tests "${CMAKE_CURRENT_SOURCE_DIR}/assets_src")
+    add_executable(outboard_tilt_tests tests/OutboardTiltTests.cpp)
+    target_include_directories(outboard_tilt_tests PRIVATE src/sections)
+    target_link_libraries(outboard_tilt_tests PRIVATE quench_glm)
+    add_test(NAME outboard_tilt COMMAND outboard_tilt_tests)
     add_executable(last_light_tests tests/LastLightTests.cpp)
     target_include_directories(last_light_tests PRIVATE src/sections)
     target_link_libraries(last_light_tests PRIVATE quench_glm)
@@ -457,7 +462,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_fly_touch)
     set_tests_properties(strategy_fly_touch PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     foreach(touch last_light_chart_touch last_light_touch last_light_survey_touch water_helm_touch water_roof_touch
-            water_bimini_touch)
+            water_bimini_touch water_tilt_touch)
         add_test(NAME ${touch} COMMAND cruiser --mobile --window 844x390 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${touch}.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${touch})
@@ -633,7 +638,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             water_hud water_controls water_pilot_rig water_transom water_shaftlines water_express
             water_instruments water_dials water_seats water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
             water_rig water_eelgrass water_turbo water_deflector water_slow_turn water_dry_prop water_astern water_heel water_roof
-            water_bimini water_bimini_fleet
+            water_bimini water_bimini_fleet water_tilt water_tilt_bowrider water_tilt_fleet
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
             water_gamepad water_trees water_groves water_distance water_coral_garden
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle
