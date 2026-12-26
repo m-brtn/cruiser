@@ -25,6 +25,16 @@ Do not write in the plan or the devlog whether work is committed or pushed.
 We commit all the time, so such notes are out of date at once. Git has the
 answer.
 
+## Commits and pushing
+
+Commit and push finished work without being asked, once it is validated: the
+checks for this kind of change passed and the result was looked at. Say in the
+commit message what was checked.
+
+Keep no work on the disk alone. What is not finished or not validated yet goes
+to a branch of its own, not to `main`, and its commit message says what is
+missing.
+
 ## No releases
 
 The game is published as code only. Do not make GitHub releases, version
