@@ -124,6 +124,21 @@ def bind_bimini(blob, member, index, lod):
     return skin(blob, member, bones, [identity] * len(bones), carrier=carrier)
 
 
+def bind_gate(blob, member, index, lod):
+    """Carry the walk-through gate of a windscreen: the pane on its hinges, each latch on its own hub.
+
+    The far cuts have no latches. src/sections/ScreenGate.h turns the joints as Saltwind's Library/gate_motion.py does.
+    """
+    names = [None] + [k for k, spec in index["controls"].items() if spec.get("member") == member]
+    parts = [p.get("control") for p in index["meshes"][member] if p["lods"][lod] is not None]
+    joints = [j["name"] for j in index["gate"]["joints"]]
+    if set(parts) != set(names if lod < 2 else names[:1]) or joints != ["pane", "low", "high"]:
+        raise ValueError(f"{member} LOD {lod}: invalid gate parts {parts}")
+    bones = [dict(name=name.capitalize()) for name in joints]
+    identity = [float(i % 5 == 0) for i in range(16)]
+    return skin(blob, member, bones, [identity] * len(bones), carrier=lambda i, p, uv: names.index(parts[i]))
+
+
 def hinge(name, spec, shift):
     """Align the local Z of a joint with its Blender control axis."""
     x, y, z = spec["pivot"]
@@ -146,7 +161,7 @@ def hinge(name, spec, shift):
 
 def bind_helm(blob, member, index, lod, origin):
     parts = [p.get("control") for p in index["meshes"][member] if p["lods"][lod] is not None]
-    controls = index["controls"]
+    controls = {k: spec for k, spec in index["controls"].items() if spec.get("member", member) == member}
     order = [name for name in controls if name in parts]
     # No substitute hands or low-detail lever. Reject a silently dropped part.
     expected = (list(controls), ["throttle"], [], [])[lod]

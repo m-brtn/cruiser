@@ -68,6 +68,7 @@
 #include "Pier.h"
 #include "QuayCafe.h"
 #include "RoofPanel.h"
+#include "ScreenGate.h"
 #include "ShoreShadows.h"
 #include "SpitChart.h"
 #include "SpitWeather.h"
@@ -1587,19 +1588,26 @@ public:
         m_launchLenses = lens.material;
         m_launchDials = dials.material;
         m_launchPointers = pointer.material;
+        // The hull and the gate of the windscreen share these.
+        const auto drive = coat({.roughness = .36f, .metallic = .44f}, "Cruiser / Drive");
+        const auto enamel = coat({.roughness = .17f, .metallic = .32f}, "Cruiser / Enamel");
+        const auto screen = coat(
+            {.baseColor = {1, 1, 1, .56f}, .roughness = .08f, .metallic = .23f, .blend = BlendMode::AlphaBlend},
+            "Cruiser / Screen");
         if (auto r = m_launchGear.hull.load(
                 s, "bowrider-hull", Bowrider::hullOrigin,
                 {gelcoat, steel, trim, helm, dials, plotter,
                  coat({.roughness = .56f,
                        .textures = {m_cruiserMaps[1]->texture(), TextureId{}, m_embossing->texture()}},
                       "Cruiser / Vinyl"),
-                 coat({.roughness = .36f, .metallic = .44f}, "Cruiser / Drive"),
+                 drive,
                  lens,
                  pointer,
-                 coat({.roughness = .17f, .metallic = .32f}, "Cruiser / Enamel"),
-                 coat({.baseColor = {1, 1, 1, .56f}, .roughness = .08f, .metallic = .23f, .blend = BlendMode::AlphaBlend},
-                      "Cruiser / Screen")});
+                 enamel,
+                 screen});
             !r)
+            return r;
+        if (auto r = m_launchGear.gate.load(s, "bowrider-gate", Bowrider::hullOrigin, {steel, drive, enamel, screen}); !r)
             return r;
         if (auto r = m_launchGear.wheel.load(
                 s, "bowrider-wheel", Bowrider::hullOrigin,
@@ -3903,7 +3911,7 @@ public:
     bool manualStrategy() const { return m_strategy && m_strategy->manualControl(); }
     bool ownsGamepad() const override { return m_helm && !m_strategy; }
     bool usesGKey() const override {
-        return (m_helm || manualStrategy()) && (m_craft.rigged() || hasRoofPanel() || hasFoldingTop());
+        return (m_helm || manualStrategy()) && (m_craft.rigged() || hasHatch());
     }
     bool ownsCameraControls() const override {
         if (m_spit) return m_chart.open;
@@ -4023,6 +4031,12 @@ public:
     bool hasFoldingTop() const {
         return m_craft.type == FleetBoat::Jet && !m_car && !flying() && !atFinder() && (!m_strategy || manualStrategy());
     }
+    // And the walk-through gate in the Bowrider's windscreen.
+    bool hasScreenGate() const {
+        return !m_craft && m_model == Vessel::Bowrider && !m_car && !flying() && !atFinder() &&
+               (!m_strategy || manualStrategy());
+    }
+    bool hasHatch() const { return hasRoofPanel() || hasFoldingTop() || hasScreenGate(); }
     // The boats whose outboards tilt: the Angler and the Bowrider.
     bool hasOutboards() const { return m_craft ? m_craft.type == FleetBoat::Angler : m_model == Vessel::Bowrider; }
     bool hasSternDrives() const { return !m_craft && m_model == Vessel::Cruiser; }
@@ -4129,7 +4143,7 @@ public:
     };
     HelmPads helmPads(const app::App& app) const {
         return HelmPads(app.safeArea(), flying(), m_craft, riderViews() > 0, m_rescue.has_value(),
-                        hasRoofPanel() || hasFoldingTop(), hasTilt(), atIgnition());
+                        hasHatch(), hasTilt(), atIgnition());
     }
     EngineMenu m_engineMenu;
     bool showEngineMenu() const {
@@ -4321,7 +4335,8 @@ public:
             const float roll = glm::degrees(std::atan2(pose[0].y, pose[1].y));
             auto display = instruments(252, 112);
             helmDisplay(display, m_boatSpeed, m_boat.yaw, roll, m_rudder, engineDemand(), capsized(), m_craft,
-                        hasRoofPanel() ? &m_roof : nullptr, expanded ? TiltReadout{} : trim, mobile, m_detailHud);
+                        hasRoofPanel() ? &m_roof : nullptr, hasScreenGate() ? &m_launchGate : nullptr,
+                        expanded ? TiltReadout{} : trim, mobile, m_detailHud);
             reserved[used++] = {display.at(-126, -70), display.at(126, 5)};
         }
         if (m_strategy && !c.panelsVisible) {
@@ -4354,7 +4369,7 @@ public:
             } else if (i == Turbo) {
                 label("TURBO");
             } else if (i == Hatch) {
-                label(m_craft ? "TOP" : "ROOF");
+                label(m_craft ? "TOP" : hasScreenGate() ? "GATE" : "ROOF");
             } else if (pads.tilt && i >= SheetIn) {
                 label(i == SheetIn ? "DN" : "UP");
                 if (i == SheetOut) {
@@ -4966,6 +4981,7 @@ public:
         m_sportTrim.advance(dt, TwinDrive::stroke);
         m_launchTilt.advance(dt, OutboardTilt::rivaro.limit,
                              launched ? tiltLever(vessel(Vessel::Bowrider), Vessel::Bowrider) : 0.f);
+        m_launchGate.advance(dt);
         // A top left on its way finishes at the mooring. So do engines on their way to a stop.
         for (auto& dock : m_parked) {
             dock.model.bimini.advance(dt);
@@ -5298,9 +5314,9 @@ public:
                 ignition(input.keyPressed(SDL_SCANCODE_I) || press(Button::LeftStick) || m_pressedPads[Ignition], thrust);
             setHelmInput(thrust, turn, dt);
             // On a rescue the pad's button works the receiver and the searchlight.
-            if ((hasRoofPanel() || hasFoldingTop()) && active && !capsized() && !ImGui::GetIO().WantTextInput &&
+            if (hasHatch() && active && !capsized() && !ImGui::GetIO().WantTextInput &&
                 (input.keyPressed(SDL_SCANCODE_G) || (!m_rescue && press(Button::West)) || m_pressedPads[Hatch])) {
-                auto& open = m_craft ? m_craft.bimini.open : m_roof.open;
+                auto& open = m_craft ? m_craft.bimini.open : hasScreenGate() ? m_launchGate.open : m_roof.open;
                 open = !open;
             }
             if (hasTilt() && active && !capsized() && !ImGui::GetIO().WantTextInput)
@@ -5437,6 +5453,8 @@ public:
                 ImGui::TextWrapped("V cycles chase, seated and tucked rider views.");
             if (m_helm && m_craft.type == FleetBoat::Jet)
                 ImGui::TextWrapped("V switches between chase and deck views. G folds or unfolds the top.");
+            if (m_helm && hasScreenGate())
+                ImGui::TextWrapped("G opens or closes the walk-through gate in the windscreen.");
             if (ImGui::Button("Storm at sea")) storm(false);
             ImGui::SameLine();
             if (ImGui::Button("Storm cruise")) storm(true);
@@ -6032,6 +6050,9 @@ public:
         if (name == "roof_raised") return m_roof.raised;
         if (name == "roof_motor") return m_roof.motor;
         if (name == "bimini") return m_craft.bimini.share;
+        if (name == "gate") return m_launchGate.share;
+        if (name == "gate_deg") return glm::degrees(ScreenGate::angles(m_launchGate.share).x);
+        if (name == "gate_moving") return m_launchGate.moving();
         if (name == "engine_tilt") return hasSternDrives() ? glm::degrees(sportTrim()) : engineTilt().degrees();
         if (name == "trim_lift") return m_trimLoads.lift;
         if (name == "trim_drag") return m_trimLoads.drag;
@@ -6397,6 +6418,7 @@ public:
         if (name == "bow_hull_lod") return m_launchGear.hull.lod;
         if (name == "bow_wheel_lod") return m_launchGear.wheel.lod;
         if (name == "bow_tilt_lod") return m_launchGear.tilt.lod;
+        if (name == "bow_gate_lod") return m_launchGear.gate.lod;
         if (name == "bow_mount_lod") return m_launchGear.mount.lod;
         if (name == "bow_hose_lod") return m_launchGear.hose.lod;
         if (name == "bow_drive_lod") return m_launchGear.drive.lod;
@@ -6581,6 +6603,10 @@ public:
             m_craft.bimini.open = *flag;
         } else if (name == "bimini_placed" && number) {
             m_craft.bimini.place(*number);
+        } else if (name == "gate" && flag) {
+            m_launchGate.open = *flag;
+        } else if (name == "gate_placed" && number) {
+            m_launchGate.place(*number);
         } else if (name == "engine_tilt" && number) {
             const float lower = hasSternDrives() ? TwinDrive::trimIn : 0.f;
             engineTilt().place(std::min(glm::radians(*number) - lower, tiltLimit()));
@@ -7002,6 +7028,7 @@ public:
         m_tenders.clear();
         m_launchGear = {};
         m_launchTilt = {};
+        m_launchGate = {};
         m_sportTrim.place(-TwinDrive::trimIn);
         m_launchCooling = {};
         m_yardLaunches.clear();
@@ -7786,19 +7813,19 @@ private:
 
     MaterialId m_pilotCoat{}, m_pilotSteel{}, m_launchDials{}, m_launchPointers{}, m_launchLenses{};
     struct LaunchGear {
-        BoatModule hull, wheel, mount, tilt, hose, drive, prop;
+        BoatModule hull, wheel, gate, mount, tilt, hose, drive, prop;
 
-        // What moves on her. A parked boat has her engine down and her controls at rest.
+        // What moves on her. A parked boat has her engine down, her windscreen closed and her controls at rest.
         struct Controls {
-            float helm = 0, tilt = 0, phase = 0;
+            float helm = 0, tilt = 0, phase = 0, gate = 0;
             Bowrider::Readings dials;
         };
 
-        auto members() { return std::array{&hull, &wheel, &mount, &tilt, &hose, &drive, &prop}; }
+        auto members() { return std::array{&hull, &wheel, &gate, &mount, &tilt, &hose, &drive, &prop}; }
 
         void instanceOf(Scene& scene, const LaunchGear& original) {
-            const std::array from{&original.hull, &original.wheel, &original.mount, &original.tilt,
-                                  &original.hose, &original.drive, &original.prop};
+            const std::array from{&original.hull, &original.wheel, &original.gate, &original.mount,
+                                  &original.tilt, &original.hose, &original.drive, &original.prop};
             const auto to = members();
             for (std::size_t i = 0; i < to.size(); ++i) to[i]->instanceOf(scene, *from[i]);
         }
@@ -7812,7 +7839,7 @@ private:
             const int before = hull.lod;
             hull.pose(scene, at, distance);
             const int level = hull.lod;
-            for (auto* member : {&mount, &tilt, &hose}) member->poseCut(scene, at, level);
+            for (auto* member : {&gate, &mount, &tilt, &hose}) member->poseCut(scene, at, level);
             if (!controls) {
                 for (auto* member : {&wheel, &drive, &prop}) member->poseCut(scene, at, level);
                 return at;
@@ -7825,6 +7852,7 @@ private:
             drive.poseCut(scene, leg, level);
             prop.poseCut(scene, pivot(leg, Bowrider::shaft, c.phase, Bowrider::aft), level);
             hull.bend(scene, Bowrider::controls(c.dials), changed);
+            gate.bend(scene, ScreenGate::pose(c.gate), changed);
             tilt.bend(scene, OutboardTilt::gear(OutboardTilt::rivaro, c.tilt), changed);
             static const OutboardTilt::Sleeve sleeve(OutboardTilt::rivaro);
             hose.bend(scene, sleeve.pose(c.tilt, Bowrider::lock * c.helm * OutboardTilt::steering(c.tilt)), changed);
@@ -7839,6 +7867,7 @@ private:
     std::vector<YardLaunch> m_yardLaunches;
     OutboardTilt m_sportTrim; // stroke from the lower stop, signed angle at the shaft
     OutboardTilt m_launchTilt; // there is one Bowrider to drive in every mode
+    ScreenGate m_launchGate;
     OutboardCooling m_launchCooling;
     static constexpr float yachtPropSpeed = 32.f, cruiserPropSpeed = 114.f, outboardPropSpeed = 131.f;
     float propSpeed() const {
@@ -7883,6 +7912,7 @@ private:
             .helm = ship.m_rudder,
             .tilt = up,
             .phase = ship.m_propPhase,
+            .gate = m_launchGate.share,
             .dials = {.throttle = ship.m_throttle,
                       .knots = std::abs(ship.m_boatSpeed) * 1.9438445f,
                       .revs = ship.m_sail ? ship.m_revs.crank[0] : 0.f,
@@ -9977,7 +10007,10 @@ private:
         m_yachtRide = {};
         m_screws = {};
         m_cruiseIndex = route;
-        if (reset && route == kBowriderRoute) m_launchTilt.place(0);
+        if (reset && route == kBowriderRoute) {
+            m_launchTilt.place(0);
+            m_launchGate.place(0);
+        }
         if (reset && route == 0) m_sportTrim.place(-TwinDrive::trimIn);
         const auto& next = mooringOf(route);
         m_model = route == 6 ? Vessel::Yacht : route == 0 ? Vessel::Cruiser : Vessel::Bowrider;

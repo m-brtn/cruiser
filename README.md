@@ -569,6 +569,7 @@ menus, **A** to confirm and **B** to go back.
 | Sailboats | **X** furls or sets the sails. **LB / RB** trim in or ease out. The triggers still run the auxiliary motor. |
 | Sport Cruiser | **X** opens or closes the roof. **RB / LB** trim both stern drives out or in. |
 | Jet 190 | **X** unfolds or folds the top. |
+| Bowrider | **X** opens or closes the gate in the windscreen. |
 | Angler, Bowrider | **RB / LB** raise or lower the outboards. Two quick presses run to the stop. |
 | Thunder | Hold **X** for full thrust and boost. |
 | Cay 172 | **RT / LT** increase or decrease the throttle setting. Left stick banks and pitches, **LB / RB** operate the rudder and **X** cycles flaps. |
@@ -974,6 +975,13 @@ hard over at full speed, 7 with a third of it, 3 at 10 knots. Check it with
 
 Bowrider leans by the same rule: about 18 degrees as a hard turn begins at full speed, 8 once it has slowed her down, 5 with a third
 of the wheel. Check it with `ctest --preset release -R water_heel_bowrider --output-on-failure`.
+
+**G** opens the centre pane of her windscreen and clears the way to the bow, from the chase view or at the wheel. On a touch
+screen it is **GATE**. Two latches turn a quarter, the pane swings forward over the port side, lands on two rubber buffers and
+snaps into its catch. It takes four seconds each way, and another press turns it round. She keeps it as you left it when you take
+another boat. The owner's manuals of such boats ask for a [secured windscreen under way](https://www.manualslib.com/manual/3903274/Yamaha-Ar190.html?page=68).
+The game leaves that to you, but the line over the speed turns amber. The times and the last angle of 179 degrees are estimates.
+There is no sound yet. Check it with `water_gate`, `water_gate_touch`, `water_gate_fleet` and `screen_gate`.
 
 Her lamps follow the rules of the road. Under way the side lamps burn with the white light on its staff, each side lamp in its own
 sector. At her berth only the white light and the lamps under water do. The docking lights come on below about 5 knots and go out

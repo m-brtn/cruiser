@@ -45,7 +45,8 @@ void controlsHelp(const Section& section) {
         ImGui::BulletText("Press B for Fleet in the bay. Esc or Start pauses the game.");
         ImGui::BulletText("Press L or the View button for Last Light. Use Q or X for the signal.");
         if (section.usesGKey())
-            ImGui::BulletText("G or X sets and furls the sails. Use Q/E or LB/RB for the sheets.");
+            ImGui::BulletText("G or X works the sails, the roof, the top or the windscreen gate. "
+                               "Use Q/E or LB/RB for the sheets or the trim.");
     } else {
         ImGui::BulletText("The right stick orbits, the left stick pans and the triggers zoom.");
         ImGui::BulletText("The arrow keys orbit. Use + and - to zoom.");

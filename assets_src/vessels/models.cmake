@@ -428,6 +428,10 @@ set(cruiser_vessels
     vessels/bowrider-wheel-lod1.glb
     vessels/bowrider-wheel-lod2.glb
     vessels/bowrider-wheel-lod3.glb
+    vessels/bowrider-gate-lod0.glb
+    vessels/bowrider-gate-lod1.glb
+    vessels/bowrider-gate-lod2.glb
+    vessels/bowrider-gate-lod3.glb
     vessels/bowrider-mount-lod0.glb
     vessels/bowrider-mount-lod1.glb
     vessels/bowrider-mount-lod2.glb

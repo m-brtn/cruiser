@@ -3,6 +3,7 @@
 #include "FleetBoat.h"
 #include "Hud.h"
 #include "RoofPanel.h"
+#include "ScreenGate.h"
 
 namespace demo {
 // Speed through water is signed along the keel. Thrust can already be
@@ -18,7 +19,7 @@ struct TiltReadout {
 
 inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float roll, float helm, float throttle,
                         bool capsized, const FleetBoat& craft, const RoofPanel* roof,
-                        const TiltReadout& trim, bool mobile, bool detail) {
+                        const ScreenGate* gate, const TiltReadout& trim, bool mobile, bool detail) {
     using namespace hud;
     if (capsized) {
         d.label(0, -20, 17, danger, "Capsized   /   Drive off");
@@ -70,6 +71,13 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
         d.label(0, extra, 15, paper,
                 std::format("{}{}", state, mobile ? "" : top.open ? "     G  Fold" : "     G  Unfold"));
     }
+    // The manuals want the windscreen secured under way: an open gate stays on show then.
+    const bool showingGate = gate && (gate->moving() || gate->open || std::abs(speed) < 2.5f);
+    if (showingGate) {
+        const auto state = gate->moving() ? (gate->open ? "opening" : "closing") : gate->open ? "open" : "closed";
+        d.label(0, extra, 15, gate->open && std::abs(speed) >= 2.5f ? warm : paper,
+                std::format("Windscreen gate {}{}", state, mobile ? "" : gate->open ? "     G  Close" : "     G  Open"));
+    }
     // The tilt of the outboards stays on show for as long as they are not all the way down.
     if (const auto* tilt = trim.tilt; tilt && trim.lower < 0.f) {
         const bool showingRoof = roof && (roof->moving() || std::abs(speed) < 2.5f);
@@ -88,7 +96,8 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
                            : trim.running == 0                      ? raised("off")
                            : trim.running < trim.engines            ? raised(std::format("{} running", trim.running))
                                                                     : raised("slow only");
-        d.label(0, extra, 15, trim.hot ? danger : tilt->angle > OutboardTilt::trimRange ? warm : paper,
+        d.label(0, extra - (showingGate ? 22 : 0), 15,
+                trim.hot ? danger : tilt->angle > OutboardTilt::trimRange ? warm : paper,
                 std::format("{}{}{}", state, mobile || tilt->angle <= 0 ? "" : "     Q  Lower",
                             mobile || tilt->angle >= limit ? "" : "     E  Raise"));
     }

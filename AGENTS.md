@@ -156,6 +156,20 @@ for new additions to existing materials as well.
   No dark webbing along the edges.
 - Run bimini_top, water_bimini, water_bimini_touch and water_bimini_fleet.
 
+## Windscreen gates
+
+- A centre pane that opens needs in Saltwind: the pane as a member of its own with its frame, gasket, keepers and hinge
+  leaves, each latch on a joint of its own, and buffers and a catch where the pane comes to rest. Bowrider's is
+  `bowrider-gate`. One motion file serves the generator, the inspection and the game: Saltwind's
+  `Library/gate_motion.py`, which `src/sections/ScreenGate.h` repeats. Change both together, `screen_gate` compares them.
+- After any change to the screen, the consoles or the helm run Saltwind's `Library/gate_check.py`. It swings the gate
+  through its way at every level and lists each contact. Export with `tools/assets/import_vessels.py`, whose
+  `bind_gate` ties the pane and the latches to their joints.
+- The manuals want the gate secured under way. Show it in the HUD and do not enforce it: nothing on a real boat does.
+- Look at it closed, half way and open from the bow, from the cockpit, through both helm views, under power, wet and at
+  night. The parked boats that share the model stay closed.
+- Run screen_gate, water_gate, water_gate_touch and water_gate_fleet.
+
 ## Behaviour of real equipment
 
 - How an engine, a drive, a sail or an instrument behaves comes from the manufacturers' manuals, as its shape does: its
