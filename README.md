@@ -1005,8 +1005,9 @@ screen it is **GATE**. Two latches turn a quarter, the pane swings forward over 
 snaps into its catch. It takes four seconds each way, and another press turns it round. She keeps it as you left it when you take
 another boat. The owner's manuals of such boats ask for a [secured windscreen under way](https://www.manualslib.com/manual/3903274/Yamaha-Ar190.html?page=68).
 The game leaves that to you, but the line over the speed turns amber. The times and the last angle of 179 degrees are estimates.
-One recording for each way follows the latches, the hinges, the buffers and the catch. After a change of mind the other
-one takes over from where the pane is. Check it with `water_gate`, `water_gate_touch`, `water_gate_fleet`,
+The latches click softly at their stops. The pane swings silently and lands on the buffers when opening or against
+the gasket when closing. If you reverse the motion, the other recording takes over where the pane is.
+Check it with `water_gate`, `water_gate_touch`, `water_gate_fleet`,
 `water_gate_sound` and `screen_gate`.
 
 The red coiled lanyard of her stop switch hangs from its clip under the throttle and moves with the deck: aft when she

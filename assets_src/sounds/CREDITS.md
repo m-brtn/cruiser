@@ -10,9 +10,9 @@ each way, as long as the motion of the top.
 ## Windscreen gates of the Bowrider and the Jet 190
 
 `bowrider-gate/Open.wav` and `bowrider-gate/Close.wav` come from the collection
-[Bowrider windscreen gate](https://github.com/m-brtn/saltmarsh/tree/b301be3/Library/sounds/bowrider-gate) in Saltwind.
-They were generated with OpenAI Sound for Cruiser: Saltbay. The latches, hinges and rubber were edited and mixed to follow
-Saltwind's `Library/gate_motion.py`, one recording for each way. Both boats share the motion and the recordings.
+[Bowrider windscreen gate](https://github.com/m-brtn/saltmarsh/tree/bf9dcc2ef37302fff520d00a2678305d4dee770f/Library/sounds/bowrider-gate) in Saltwind.
+Both recordings use OpenAI Sound effects edited for Cruiser: Saltbay. The latch stops, catch, buffers and gasket follow
+Saltwind's `Library/gate_motion.py`. Both boats share the motion and the recordings.
 
 ## Outboard tilt
 

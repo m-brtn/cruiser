@@ -1,8 +1,7 @@
 #pragma once
 
 // What the gate in the windscreen sounds like. Saltwind has one recording for each way (Library/sounds/bowrider-gate),
-// the same for both boats and cut to the marks of the motion: both latches, the hinges, the buffers and the catch, the
-// gasket on the way back.
+// the same for both boats. The latch stops, buffers, catch and gasket follow the motion. The swing itself is silent.
 #include "ScreenGate.h"
 #include "WaySound.h"
 
