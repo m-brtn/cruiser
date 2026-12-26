@@ -649,10 +649,12 @@ back, also on its way. Shut, it lets 15% of the light into the cabin. Check it w
   times a second on the bridges and Angler, and the needles move smoothly.
   Thrust does not depend on any of this. The sizes are estimates, see
   `src/sections/EngineRevs.h`.
-- All three charts stay north-up and cover 300 metres either side of centre.
+- All charts stay north-up. They cover 300 metres either side of centre, 200 on
+  the smaller display of Bowrider.
   They sample the same seabed used for grounding. The depth reading includes
   wave elevation. The display print and seat sheet are shared across levels.
-- Bowrider has physical gauges for speed, revs, trim and fuel, and a chart on the display between them. The lever
+- Bowrider has physical gauges for speed, revs, trim and fuel. The Saltwind display beside them shows a live chart with
+  contacts, depth and heading while someone is at her helm. The lever
   of her throttle moves with the power. Pilot is steered from the flybridge. Its
   screen shows speed, heading and soundings.
   The VHF face, switch legends and the fixed fuel gauge are cosmetic.

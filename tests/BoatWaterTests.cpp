@@ -35,6 +35,7 @@ int main() {
     check(kind("Sloop / Mainsail") == Soaks, "sailcloth soaks");
     check(kind("marine vinyl") == Film, "vinyl carries a film");
     check(kind("Helm / Graphics") == Dry, "the dials stay dry");
+    check(kind("Cruiser / Lounge display") == Dry, "the plotter stays dry");
     check(kind("Cruiser / Pointer") == Dry, "what lies behind glass stays dry");
 
     // Each boat by the path of her model.

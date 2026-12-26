@@ -29,7 +29,7 @@ def shared_graphics(key, folder, archive):
         surfaces = {"Rivaro / Sail": "marine_rivaro_sail.png"}
     if key == "bowrider":
         # Her coated cloth, printed cockpit trim and wheel leather are the title's own sheets.
-        surfaces = {"Cruiser / Lounge dials": "marine_lounge_dials.png"}
+        surfaces = {label: "marine_lounge_dials.png" for label in ("Cruiser / Lounge dials", "Cruiser / Lounge display")}
         for mat in index["materials"]:
             if mat.get("name") in {"Cruiser / Vinyl", "Cruiser / Lounge trim", "Cruiser / Lounge grip"}:
                 mat.pop("normalTexture", None)

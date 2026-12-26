@@ -214,11 +214,13 @@ struct BridgeDisplay {
     }
 
     // Open consoles share the helm finishes but need their own chart and power state.
-    void buildPanel(quench::render::Scene& scene, quench::render::SurfaceId shader, const char* name) {
+    // page names a layout of its own to the shader before the first reading arrives.
+    void buildPanel(quench::render::Scene& scene, quench::render::SurfaceId shader, const char* name, float page = 0.f) {
         panel = {.surface = shader,
                  .roughness = .29f,
                  .doubleSided = true,
                  .textures = {quench::render::TextureId{}, scene.addEmptyTexture()},
+                 .params = {glm::vec4(0), glm::vec4(0, 0, 0, page), glm::vec4(0), glm::vec4(0)},
                  .name = name,
                  .wetness = 0.f,
                  .snow = 0.f};
@@ -289,14 +291,20 @@ struct BridgeDisplay {
     }
     static float figure(float tachometer) { return 10.f * std::floor(tachometer); }
 
+    // In params[1].w, which holds a tachometer on the bridges with two engines.
+    static constexpr float triplePage = -1.f, plotterPage = -2.f;
+
     void update(quench::render::Scene& scene, const glm::mat4& pose, float heading, float speed, float depth,
-                float rudder, const EngineRevs& revs, bool triple, V wind, float dimmer, float sweep) {
+                float rudder, const EngineRevs& revs, V wind, float dimmer, float sweep) {
         const auto compass = [](float radians) { return glm::mod(std::round(glm::degrees(radians)), 360.f); };
         // The card and the needles turn smoothly. The shader rounds the figures.
         panel.params[0] = {glm::mod(glm::degrees(-heading), 360.f), std::abs(speed) * 1.94384f, std::max(depth, 0.f), rudder * 100.f};
-        if (triple) {
+        if (revs.count() == 1) {
+            // The Bowrider's dials show her engine. Her display has the chart, the depth and the heading.
+            panel.params[1] = {revs.figure[0], 0.f, 0.f, plotterPage};
+        } else if (revs.count() == 3) {
             // Angler uses the auxiliary channels for three independent engines.
-            panel.params[1] = {revs.figure[0], revs.figure[1], revs.figure[2], -1.f};
+            panel.params[1] = {revs.figure[0], revs.figure[1], revs.figure[2], triplePage};
         } else {
             panel.params[1] = {glm::length(wind) * 1.94384f, compass(std::atan2(-wind.x, wind.y)), tachometer(revs, 0),
                                tachometer(revs, 1)};

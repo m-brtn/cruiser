@@ -1,6 +1,7 @@
 // Angler, Sport Cruiser and Motor Yacht share the instrument artwork,
 // digit masks, switches and the leather steering wheel. Only the upper
 // glass cells are powered. Printed hardware stays visible with power off.
+// The Bowrider's plotter shows the same chart on a page of her own sheet.
 #define QUENCH_SURFACE_NO_RAIN
 #define QUENCH_SURFACE_NO_SNOW
 #define QUENCH_SOLID_SURFACE 1
@@ -55,7 +56,10 @@ float needle(float2 v, float bearing, float from, float to, float aa) {
 #if !QUENCH_SURFACE_HIT
 // DIN mask cells. Fetch at most one glyph for the current pixel, even
 // when a field includes both a sign and a decimal point.
-float reading(float2 p, float2 dx, float2 dy, float advance, float value, int digits, bool tenth, bool signedField) {
+// masks.xyz: middle of the first cell and the step to the next. sheet: one
+// over its size in pixels.
+float readingFrom(float4 masks, float2 scale, float2 sheet, float2 p, float2 dx, float2 dy, float advance, float value,
+                  int digits, bool tenth, bool signedField) {
     int data = int(round(abs(value)*(tenth ? 10.0 : 1.0)));
     if (tenth || signedField || digits==4) {
         digits = data>=1000 ? 4 : data>=100 ? 3 : (data>=10 || tenth) ? 2 : 1;
@@ -72,11 +76,14 @@ float reading(float2 p, float2 dx, float2 dy, float advance, float value, int di
     int glyph = (data/power)%10;
     if (tenth && place==1) glyph = 12;
     if (signedField && data!=0 && place==count-1) glyph = value<0 ? 11 : 10;
-    float2 origin = float2(2048+148*glyph+74,655);
-    float2 scale = float2(106,202);
-    float2 uv = (origin+float2(frac(x)-.5,y)*scale)*texel;
-    float2 ratio = scale*texel/float2(advance,advance*1.94);
+    float2 origin = float2(masks.x+masks.z*glyph,masks.y);
+    float2 uv = (origin+float2(frac(x)-.5,y)*scale)*sheet;
+    float2 ratio = scale*sheet/float2(advance,advance*1.94);
     return quenchTexture0.SampleGrad(quenchSampler0,uv,ratio*dx,ratio*dy).r;
+}
+
+float reading(float2 p, float2 dx, float2 dy, float advance, float value, int digits, bool tenth, bool signedField) {
+    return readingFrom(float4(2122,655,148,0),float2(106,202),texel,p,dx,dy,advance,value,digits,tenth,signedField);
 }
 
 #endif
@@ -173,6 +180,36 @@ float3 steering(float3 light, float2 p, float2 dx, float2 dy, float aa, float he
 }
 #endif
 
+// The Bowrider's display, marked by aux.w = -2. Layout and numerals are those of
+// SCREEN, WINDOW, CORNER and DIGITS in Saltwind's Library/bowrider_trim.py.
+float3 plotter(float2 uv) {
+    const float2 sheet = float2(1.0/2048.0,1.0/1024.0);
+    const float2 p = uv/sheet-float2(8,526);
+#if QUENCH_SURFACE_HIT
+    const float2 dx = float2(8,0), dy = float2(0,8);
+#else
+    const float2 dx = ddx(p), dy = ddy(p);
+#endif
+    float3 light = quenchTexture0.SampleGrad(quenchSampler0,uv,dx*sheet,dy*sheet).rgb;
+    const float4 nav = quenchMaterial.params[0];
+    const float aa = max(1.0,max(length(dx),length(dy)));
+    [branch] if (p.x<560) {
+        // 200 metres either side of the boat, in the units of the fleet's chart page.
+        const float k = (200.0/280.0)*(308.0/300.0);
+        const float3 water = localChart(k*(p-float2(280,226)),k*dx,k*dy,k*aa,nav.x);
+        light = p.x<64 && p.y<88 ? light : water;
+    }
+#if !QUENCH_SURFACE_HIT
+    else {
+        const bool upper = p.y<165;
+        const float digits = readingFrom(float4(1282,600,60,0),float2(52,99),sheet,p-float2(663,upper ? 106 : 272),dx,dy,40,
+                                         upper ? min(999.0,nav.z) : fmod(round(nav.x),360.0),3,upper && nav.z<99.95,false);
+        light = lerp(light,ice,digits);
+    }
+#endif
+    return light;
+}
+
 QuenchSurface bridgePanel(QuenchSurfaceInput i) {
     QuenchSurface s = (QuenchSurface)0;
     s.albedo = float3(.011,.016,.022);
@@ -193,6 +230,11 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
     float2 dx = ddx(p), dy = ddy(p);
 #endif
     [branch] if (!quenchHasTexture(0)) return s;
+    [branch] if (quenchMaterial.params[1].w<-1.5) {
+        // She lies in the shoals of the bay, whose pale colours fill the glass. Keep it level with the dials beside it.
+        if (powered) s.emissive = plotter(i.uv)*lerp(1.25,.40,quenchMaterial.params[2].z);
+        return s;
+    }
     float3 light = quenchTexture0.SampleGrad(quenchSampler0,i.uv,dx*texel,dy*texel).rgb;
     [branch] if (p.y>=2048) {
         bool leather = p.y>3423 && p.x<1820;

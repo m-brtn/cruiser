@@ -1576,6 +1576,8 @@ public:
         // The deck and the fittings of the Pilot have the same finishes, at her own size.
         m_pilotCoat = coat(skin, "Cruiser / Gelcoat", boatwater::pilot).material;
         m_pilotSteel = coat(bright, "Cruiser / Stainless", boatwater::pilot).material;
+        m_launchPlotter.buildPanel(s, c.bridge, "bowrider display", BridgeDisplay::plotterPage);
+        const auto plotter = BoatModule::Finish{"Cruiser / Lounge display", m_launchPlotter.material, false};
         const auto pointer = BoatModule::Finish{"Cruiser / Pointer", s.addMaterial(loungePointers(false))};
         const auto lens = coat({.surface = c.sand,
                                 .roughness = .18f,
@@ -1587,7 +1589,7 @@ public:
         m_launchPointers = pointer.material;
         if (auto r = m_launchGear.hull.load(
                 s, "bowrider-hull", Bowrider::hullOrigin,
-                {gelcoat, steel, trim, helm, dials,
+                {gelcoat, steel, trim, helm, dials, plotter,
                  coat({.roughness = .56f,
                        .textures = {m_cruiserMaps[1]->texture(), TextureId{}, m_embossing->texture()}},
                       "Cruiser / Vinyl"),
@@ -6387,6 +6389,11 @@ public:
             }
             return -1;
         }
+        if (name == "bow_chart_live") return m_launchPlotter.live;
+        if (name == "bow_charts") return m_launchPlotter.uploads;
+        if (name == "bow_chart_echoes") return m_launchPlotter.echoes;
+        if (name == "bow_chart_depth") return m_launchPlotter.panel.params[0].z;
+        if (name == "bow_chart_heading") return m_launchPlotter.panel.params[0].x;
         if (name == "bow_hull_lod") return m_launchGear.hull.lod;
         if (name == "bow_wheel_lod") return m_launchGear.wheel.lod;
         if (name == "bow_tilt_lod") return m_launchGear.tilt.lod;
@@ -7078,6 +7085,7 @@ public:
         m_wheelhouse = {};
         m_bridge = {};
         m_anglerBridge = {};
+        m_launchPlotter = {};
         m_outboardArt = {};
         m_rivaroArt = {};
         m_embossing = {};
@@ -7215,7 +7223,7 @@ private:
         paint.name = "Pilot / Paint";
         return paint;
     }
-    BridgeDisplay m_bridge, m_express, m_anglerBridge;
+    BridgeDisplay m_bridge, m_express, m_anglerBridge, m_launchPlotter;
 
     void loadBridge() {
         if (m_bridgeAtlas) return;
@@ -7469,13 +7477,18 @@ private:
             m_wheelhouse = m_scans->loadTexture("materials/marine/marine_wheelhouse.ktx2");
         if (!angler && m_wheelhouse.ready()) display.trim(*m_scene, m_wheelhouse->texture(), m_embossing->texture());
         if (!dressBridge(display)) return false;
+        return occupied && plot(display, ship, angler ? 3 : 2, angler ? CruiserMenu::angler : display.express ? -1 : 6);
+    }
+
+    // The chart and the readings of a display that someone stands at. own: the route of a boat that lies in the fleet too.
+    bool plot(BridgeDisplay& display, const VesselMotion& ship, std::size_t engines, int own) {
         // The batteries keep the displays on when the engines have stopped.
-        if (!occupied || ship.capsized() || ship.m_revs.count() != (angler ? 3u : 2u)) return false;
+        if (ship.capsized() || ship.m_revs.count() != engines) return false;
         const auto at = ship.m_boat.position;
         BridgeDisplay::Contacts targets;
         for (const auto& buoy : m_buoys) targets.add(buoy.position);
         for (const auto& shipAtAnchor : m_fleet) {
-            if (!display.express && shipAtAnchor.route == (angler ? CruiserMenu::angler : 6)) continue;
+            if (own >= 0 && shipAtAnchor.route == own) continue;
             if (m_harbour && shipAtAnchor.route >= 0)
                 targets.add(mooringOf(shipAtAnchor.route).at);
             else
@@ -7492,7 +7505,7 @@ private:
         const float dimmer = m_night ? 1.f : glm::smoothstep(-2.f, 8.f, -m_elevation);
         display.update(*m_scene, ship.m_boat.transform, ship.m_boat.yaw, ship.m_boatSpeed,
                        m_desc.level + waterAt(at) - bottomAt(at), ship.m_rudder, ship.m_revs,
-                       angler, {wind.x, wind.z}, dimmer, radarAngle());
+                       {wind.x, wind.z}, dimmer, radarAngle());
         return true;
     }
 
@@ -7876,6 +7889,13 @@ private:
                       .trim = up / OutboardTilt::rivaro.limit}};
         const auto leg = m_launchGear.pose(*m_scene, hull, distance, &controls);
         for (const auto* part : m_launchGear.members()) m_wetFinishes.pour(*m_scene, *part, coatOf(kBowriderRoute));
+        // Her display wakes for whoever takes the helm. On the parked launches, which share its material, it stays dark.
+        m_launchPlotter.live = false;
+        if (&ship == this && !m_strategy && m_loungeMaps[2].ready()) {
+            m_launchPlotter.sheet(*m_scene, m_loungeMaps[2]->texture());
+            m_launchPlotter.live = plot(m_launchPlotter, ship, 1, -1);
+        }
+        m_launchGear.hull.set(*m_scene, m_launchPlotter.material, glm::vec4(0, 0, 0, m_launchPlotter.live ? 5.f : 1.f));
         if (&ship == this) {
             m_propPose = glm::translate(leg, Bowrider::shaft);
             m_shaftOffset = glm::dot(m_propPose[3] - hull * glm::vec4(Bowrider::swivel, 1), hull[0]);

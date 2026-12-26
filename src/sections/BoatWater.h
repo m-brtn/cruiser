@@ -23,7 +23,7 @@ inline constexpr float paneCode = 1.25f; // WATER_PANE
 inline Kind kind(std::string_view name) {
     const auto any = [&](auto... words) { return ((name.find(words) != std::string_view::npos) || ...); };
     if (name.starts_with("Helm / ")) return Dry;
-    if (any("instruments", "dials", "legends", "Graphics", "Pointer", "Lens", "lens", "Propeller", "Lining", "Light",
+    if (any("instruments", "dials", "legends", "display", "Graphics", "Pointer", "Lens", "lens", "Propeller", "Lining", "Light",
             "Radar", "Joinery", "cabin"))
         return Dry;
     if (any("eak", "anvas", "Cordage", "polyester", "sheet", "Mainsail", "/ Jib", "Cedar", "Treads", "timber", "Fabric",

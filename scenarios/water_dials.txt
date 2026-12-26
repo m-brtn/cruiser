@@ -47,6 +47,12 @@ expect rider_view == 1
 expect rider_x > .57
 expect rider_x < .66
 expect rider_z < .13
+# Her display shows the live chart, with the depth and the heading beside it.
+expect bow_chart_live == 1
+expect bow_charts > 0
+expect bow_chart_echoes > 0
+expect bow_chart_depth > .5
+expect bow_chart_depth < 20
 capture launch.png
 down W
 until boat_speed > 7 12
