@@ -53,6 +53,7 @@ set(finish_colors
              materials/marine/marine_step_a.png materials/marine/marine_angler.png
              materials/marine/marine_saddle.png
              materials/marine/marine_lounge_a.png materials/marine/marine_lounge_dials.png
+             materials/marine/marine_braid_a.png
              materials/marine/marine_timber_a.png materials/marine/marine_vinyl_a.png materials/marine/marine_scales.png
              materials/marine/marine_coat_a.png materials/marine/marine_grip_a.png materials/marine/marine_deck_a.png materials/marine/cedar_a.png
              materials/marine/sloop_main.png materials/marine/sloop_jib.png materials/marine/mistral.png
@@ -62,6 +63,7 @@ set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm
                   materials/marine/marine_locker_n.png materials/marine/marine_joinery_n.png
                   materials/marine/marine_bluefin_n.png materials/marine/marine_canvas_n.png
                   materials/marine/marine_bridge_n.png materials/marine/marine_lounge_n.png
+                  materials/marine/marine_braid_n.png
                   materials/marine/marine_deck_n.png materials/marine/marine_vinyl_n.png
                   materials/marine/marine_timber_n.png materials/marine/marine_step_n.png
                   materials/marine/marine_grip_n.png
@@ -423,6 +425,10 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(screen_gate_tests PRIVATE src/sections)
     target_link_libraries(screen_gate_tests PRIVATE quench_audio quench_glm)
     add_test(NAME screen_gate COMMAND screen_gate_tests "${CMAKE_CURRENT_SOURCE_DIR}/assets_src")
+    add_executable(lanyard_tests tests/LanyardTests.cpp)
+    target_include_directories(lanyard_tests PRIVATE src/sections)
+    target_link_libraries(lanyard_tests PRIVATE quench_glm)
+    add_test(NAME lanyard COMMAND lanyard_tests)
     add_executable(outboard_tilt_tests tests/OutboardTiltTests.cpp)
     target_include_directories(outboard_tilt_tests PRIVATE src/sections)
     target_link_libraries(outboard_tilt_tests PRIVATE quench_glm)
@@ -660,7 +666,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             water_instruments water_dials water_seats water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
             water_rig water_eelgrass water_turbo water_deflector water_slow_turn water_dry_prop water_astern water_heel water_roof
             water_heel_bowrider water_lamps_bowrider water_lamps water_drops
-            water_bimini water_bimini_fleet water_gate water_gate_fleet water_gate_sound
+            water_bimini water_bimini_fleet water_gate water_gate_fleet water_gate_sound water_lanyard
             water_tilt water_tilt_shallows water_tilt_bowrider water_tilt_fleet water_tilt_sound
             water_ignition water_idle water_trim water_engine_menu
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad

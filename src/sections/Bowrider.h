@@ -20,7 +20,7 @@ struct Bowrider {
 
     static constexpr V right{1, 0, 0}, up{0, 1, 0}, aft{0, 0, 1};
     // The packs' own origins.
-    static constexpr V hullOrigin{0, -.385f, .02385f}, driveOrigin{0, -.737f, 3.375716f};
+    static constexpr V hullOrigin{0, -.385f, .019442f}, driveOrigin{0, -.737f, 3.375716f};
 
     // The Rivaro: kingpin, propeller and its radius. OutboardTilt::rivaro has the tilt tube and the rams.
     static constexpr V swivel{0, .48f, 3.396f}, shaft{0, -.472f, 3.809f};

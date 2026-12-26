@@ -17,7 +17,7 @@ the catalog with `python3 tools/assets/import_vessels.py`, followed by
 | thunder | Thunder | L3 881P A2 | Thunder.blend | [Scarab 43 photo profile](https://www.boatjournal.ru/boats/fiberglass/thunder) |
 
 Bowrider carries Saltwind's [Bluefin Bowrider](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/bowrider),
-`bowrider-hull` and `bowrider-wheel` at four levels. Her plan, profile, beam and deadrise follow the published brochure and
+`bowrider-hull`, `bowrider-wheel`, `bowrider-gate` and `bowrider-lanyard` at four levels. Her plan, profile, beam and deadrise follow the published brochure and
 photographs of the [Sea Ray SPX 210 Outboard](https://www.searay.com/eu/en/boats/spx/spx-210-outboard). They were looked at,
 not copied. Names and marks belong to their respective owners.
 

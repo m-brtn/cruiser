@@ -1,0 +1,69 @@
+# The lanyard of the Bowrider's stop switch: it hangs still at rest, swings aft under power and aside in a turn, and
+# comes to rest again. From further away and after a change of boats it hangs as it was built.
+section water
+windows off
+set clouds off
+set cruise bowrider
+until rivaro_ready == 1 12
+until marine_ready == 1 12
+set sea calm
+set wind 0
+set swell 0
+set dither 0
+set time_of_day 14
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set follow 0
+# From the port side of the wheel, half a metre away.
+camera 282.8 5 1.5 -58.04 .43 -520.61
+wait 2
+expect bow_lanyard_lod == 0
+expect lanyard_lean < 2
+expect lanyard_mm > 234
+expect lanyard_mm < 242
+capture rest.png
+set follow 1
+down W
+until lanyard_lean > 5 4
+wait 3
+expect boat_speed > 4
+expect lanyard_lean < 40
+expect lanyard_mm < 420
+down D
+until lanyard_lean > 8 5
+expect boat_capsized == 0
+up D
+up W
+tap V
+wait .3
+expect rider_view == 1
+capture eyes.png
+tap C
+until boat_speed < 1 30
+wait 6
+expect lanyard_lean < 4
+# Another boat and back: it hangs as it was built.
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+wait .1
+expect lanyard_lean < 2
+set cruise jet
+wait 1
+set cruise bowrider
+wait 6
+expect lanyard_lean < 4
+# From further away the coarser levels hang plumb.
+camera 220 17 34
+until bow_lanyard_lod == 1 4
+wait .1
+capture middle.png
+camera 220 17 84
+until bow_lanyard_lod == 2 4
+camera 220 17 180
+until bow_lanyard_lod == 3 4
+wait .1
+expect lanyard_lean < 2
+capture farthest.png
+quit

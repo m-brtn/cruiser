@@ -8,7 +8,7 @@ from pathlib import Path
 import sys
 from copy import deepcopy
 
-from rig_vessels import LUFFS, bind_bimini, bind_gate, bind_harness, bind_helm, bind_lashings, bind_sail, bind_tilt
+from rig_vessels import LUFFS, bind_bimini, bind_gate, bind_harness, bind_helm, bind_lanyard, bind_lashings, bind_sail, bind_tilt
 
 ROOT = Path(__file__).resolve().parents[2]
 DEST = ROOT / "assets_src/vessels"
@@ -28,10 +28,11 @@ def shared_graphics(key, folder, archive):
     if key in ("sloop-22-drive", "tiki-drive"):
         surfaces = {"Rivaro / Sail": "marine_rivaro_sail.png"}
     if key == "bowrider":
-        # Her coated cloth, printed cockpit trim and wheel leather are the title's own sheets.
+        # Her coated cloth, printed cockpit trim, wheel leather and braid are the title's own sheets.
         surfaces = {label: "marine_lounge_dials.png" for label in ("Cruiser / Lounge dials", "Cruiser / Lounge display")}
         for mat in index["materials"]:
-            if mat.get("name") in {"Cruiser / Vinyl", "Cruiser / Lounge trim", "Cruiser / Lounge grip"}:
+            if mat.get("name") in {"Cruiser / Vinyl", "Cruiser / Lounge trim", "Cruiser / Lounge grip",
+                                  "Cruiser / Cordage"}:
                 mat.pop("normalTexture", None)
                 mat["pbrMetallicRoughness"].pop("baseColorTexture", None)
     if key == "angler":
@@ -117,6 +118,8 @@ for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "s
                     blob = bind_bimini(blob, member, serve.archives[key][1], lod)
                 elif member == "bowrider-gate":
                     blob = bind_gate(blob, member, serve.archives[key][1], lod)
+                elif member == "bowrider-lanyard":
+                    blob = bind_lanyard(blob, member, serve.archives[key][1], lod)
                 elif member in ("jet-190-hull", "bowrider-hull"):
                     blob = bind_helm(blob, member, serve.archives[key][1], lod, record["origin"])
                 if not path.exists() or path.read_bytes() != blob:

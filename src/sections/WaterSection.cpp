@@ -57,6 +57,7 @@
 #include "IdleWater.h"
 #include "KeeperHouse.h"
 #include "KeyWoods.h"
+#include "Lanyard.h"
 #include "LastLightChart.h"
 #include "LastLightDisplay.h"
 #include "LastLightPatrol.h"
@@ -1523,6 +1524,8 @@ public:
                         m_scans->loadTexture("materials/marine/marine_lounge_dials.ktx2"),
                         m_scans->loadTexture("materials/marine/marine_bridge.ktx2"),
                         m_scans->loadTexture("materials/marine/marine_bridge_n.ktx2")};
+        m_braid = {m_scans->loadTexture("materials/marine/marine_braid_a.ktx2"),
+                   m_scans->loadTexture("materials/marine/marine_braid_n.ktx2")};
     }
 
     MaterialDesc upholstery() const {
@@ -1609,6 +1612,13 @@ public:
             !r)
             return r;
         if (auto r = m_launchGear.gate.load(s, "bowrider-gate", Bowrider::hullOrigin, {steel, drive, enamel, screen}); !r)
+            return r;
+        if (auto r = m_launchGear.lanyard.load(
+                s, "bowrider-lanyard", Bowrider::hullOrigin,
+                {coat({.roughness = .66f, .textures = {m_braid[0]->texture(), TextureId{}, m_braid[1]->texture()}},
+                      "Cruiser / Cordage"),
+                 steel, helm});
+            !r)
             return r;
         if (auto r = m_launchGear.wheel.load(
                 s, "bowrider-wheel", Bowrider::hullOrigin,
@@ -6171,6 +6181,7 @@ public:
         if (name == "marine_ready")
             return m_gelcoat.ready() && m_embossing.ready() && m_registrations.ready() &&
                    std::ranges::all_of(m_loungeMaps, [](const auto& map) { return map.ready(); }) &&
+                   m_braid[0].ready() && m_braid[1].ready() &&
                    m_teakRelief[0].ready() && m_teakRelief[1].ready();
         if (name == "cruiser_maps")
             return double(
@@ -6431,6 +6442,9 @@ public:
         if (name == "bow_wheel_lod") return m_launchGear.wheel.lod;
         if (name == "bow_tilt_lod") return m_launchGear.tilt.lod;
         if (name == "bow_gate_lod") return m_launchGear.gate.lod;
+        if (name == "bow_lanyard_lod") return m_launchGear.lanyard.lod;
+        if (name == "lanyard_lean") return m_lanyard.lean();
+        if (name == "lanyard_mm") return 1000 * m_lanyard.length(Lanyard::bowrider);
         if (name == "bow_mount_lod") return m_launchGear.mount.lod;
         if (name == "bow_hose_lod") return m_launchGear.hose.lod;
         if (name == "bow_drive_lod") return m_launchGear.drive.lod;
@@ -7042,6 +7056,7 @@ public:
         m_launchGear = {};
         m_launchTilt = {};
         m_launchGate = {};
+        m_lanyard = {};
         m_sportTrim.place(-TwinDrive::trimIn);
         m_launchCooling = {};
         m_yardLaunches.clear();
@@ -7130,6 +7145,7 @@ public:
         m_rivaroArt = {};
         m_embossing = {};
         m_loungeMaps = {};
+        m_braid = {};
         m_groveMaps.clear();
         m_islandGroves = {};
         m_garden.clear();
@@ -7826,19 +7842,21 @@ private:
 
     MaterialId m_pilotCoat{}, m_pilotSteel{}, m_launchDials{}, m_launchPointers{}, m_launchLenses{};
     struct LaunchGear {
-        BoatModule hull, wheel, gate, mount, tilt, hose, drive, prop;
+        BoatModule hull, wheel, gate, lanyard, mount, tilt, hose, drive, prop;
 
         // What moves on her. A parked boat has her engine down, her windscreen closed and her controls at rest.
         struct Controls {
             float helm = 0, tilt = 0, phase = 0, gate = 0;
             Bowrider::Readings dials;
+            const Lanyard& lanyard;
         };
 
-        auto members() { return std::array{&hull, &wheel, &gate, &mount, &tilt, &hose, &drive, &prop}; }
+        auto members() { return std::array{&hull, &wheel, &gate, &lanyard, &mount, &tilt, &hose, &drive, &prop}; }
 
         void instanceOf(Scene& scene, const LaunchGear& original) {
-            const std::array from{&original.hull, &original.wheel, &original.gate, &original.mount,
-                                  &original.tilt, &original.hose, &original.drive, &original.prop};
+            const std::array from{&original.hull, &original.wheel, &original.gate,
+                                  &original.lanyard, &original.mount, &original.tilt,
+                                  &original.hose, &original.drive, &original.prop};
             const auto to = members();
             for (std::size_t i = 0; i < to.size(); ++i) to[i]->instanceOf(scene, *from[i]);
         }
@@ -7852,7 +7870,7 @@ private:
             const int before = hull.lod;
             hull.pose(scene, at, distance);
             const int level = hull.lod;
-            for (auto* member : {&gate, &mount, &tilt, &hose}) member->poseCut(scene, at, level);
+            for (auto* member : {&gate, &lanyard, &mount, &tilt, &hose}) member->poseCut(scene, at, level);
             if (!controls) {
                 for (auto* member : {&wheel, &drive, &prop}) member->poseCut(scene, at, level);
                 return at;
@@ -7866,6 +7884,7 @@ private:
             prop.poseCut(scene, pivot(leg, Bowrider::shaft, c.phase, Bowrider::aft), level);
             hull.bend(scene, Bowrider::controls(c.dials), changed);
             gate.bend(scene, ScreenGate::pose(c.gate), changed);
+            lanyard.bend(scene, c.lanyard.pose(Lanyard::bowrider), changed);
             tilt.bend(scene, OutboardTilt::gear(OutboardTilt::rivaro, c.tilt), changed);
             static const OutboardTilt::Sleeve sleeve(OutboardTilt::rivaro);
             hose.bend(scene, sleeve.pose(c.tilt, Bowrider::lock * c.helm * OutboardTilt::steering(c.tilt)), changed);
@@ -7881,6 +7900,9 @@ private:
     OutboardTilt m_sportTrim; // stroke from the lower stop, signed angle at the shaft
     OutboardTilt m_launchTilt; // there is one Bowrider to drive in every mode
     ScreenGate m_launchGate;
+    Lanyard m_lanyard; // of her stop switch
+    std::optional<glm::vec3> m_lanyardPace; // of the switch a tick ago
+    double m_lanyardTime = 0;
     OutboardCooling m_launchCooling;
     static constexpr float yachtPropSpeed = 32.f, cruiserPropSpeed = 114.f, outboardPropSpeed = 131.f;
     float propSpeed() const {
@@ -7917,7 +7939,38 @@ private:
                         m_sportLamps);
     }
 
+    // Nobody sees the lanyard swing from further away than the finest level reaches. There it hangs as built.
+    bool lanyardInSight() {
+        if (m_launchGear.lanyard.lod == 0) return true;
+        m_lanyard = {};
+        m_lanyardPace.reset();
+        return false;
+    }
+    // The lanyard of the stop switch swings with the deck it hangs from.
+    void swingLanyard(const quench::BoatDynamics::Motion& body) {
+        if (!lanyardInSight()) return;
+        const auto axes = glm::mat3_cast(body.rotation);
+        const auto pace = body.velocity + glm::cross(body.angular, axes * (Lanyard::bowrider.eye - glm::vec3(0, kHullCentre, 0)));
+        const auto gain = (pace - m_lanyardPace.value_or(pace)) / kTick;
+        m_lanyardPace = pace;
+        const auto wind = m_weather.windAt(body.position + glm::vec3(0, 1, 0)) - pace;
+        const auto local = glm::transpose(axes);
+        m_lanyard.step(Lanyard::bowrider, local * (glm::vec3(0, -Lanyard::gravity, 0) - gain), local * wind, kTick);
+        m_lanyardTime = sectionTime;
+    }
+    // Where no physics moves her, at a mooring or on the chart, it hangs plumb while she rolls.
+    void hangLanyard(const VesselMotion& ship) {
+        const float dt = float(std::clamp(sectionTime - m_lanyardTime, 0., .1));
+        m_lanyardTime = sectionTime;
+        m_lanyardPace.reset();
+        if (!lanyardInSight()) return;
+        const auto local = glm::transpose(glm::mat3(ship.m_boat.transform));
+        const auto wind = m_weather.windAt(glm::vec3(ship.m_boat.transform[3]) + glm::vec3(0, 1, 0));
+        m_lanyard.step(Lanyard::bowrider, local * glm::vec3(0, -Lanyard::gravity, 0), local * wind, dt);
+    }
+
     void driveBowrider(const VesselMotion& ship) {
+        if (&ship != this || !m_sail || m_strategy) hangLanyard(ship);
         const auto hull = ship.m_boat.transform;
         const float distance = glm::distance(camera.eye(), glm::vec3(hull[3]));
         const float up = m_launchTilt.angle;
@@ -7929,7 +7982,8 @@ private:
             .dials = {.throttle = ship.m_throttle,
                       .knots = std::abs(ship.m_boatSpeed) * 1.9438445f,
                       .revs = ship.m_sail ? ship.m_revs.crank[0] : 0.f,
-                      .trim = up / OutboardTilt::rivaro.limit}};
+                      .trim = up / OutboardTilt::rivaro.limit},
+            .lanyard = m_lanyard};
         const auto leg = m_launchGear.pose(*m_scene, hull, distance, &controls);
         for (const auto* part : m_launchGear.members()) m_wetFinishes.pour(*m_scene, *part, coatOf(kBowriderRoute));
         // Her display wakes for whoever takes the helm. On the parked launches, which share its material, it stays dark.
@@ -12092,6 +12146,8 @@ private:
     // A script put the boat somewhere else: the body goes there, at rest.
     void moveHull() {
         m_deckCamera = {};
+        m_lanyard = {};
+        m_lanyardPace.reset();
         m_flood = 0.f;
         m_trailTime = -1.0;
         if (!m_sail) {
@@ -12168,14 +12224,17 @@ private:
         };
         const float buoyancy = floodBuoyancy();
         m_trimLoads = {};
-        if (const auto mount = riderMount(); (m_craft || mount) && !capsized()) {
-            using D = quench::BoatDynamics;
-            const auto v3 = [](auto v) { return glm::vec3(float(v.GetX()), float(v.GetY()), float(v.GetZ())); };
+        const auto v3 = [](auto v) { return glm::vec3(float(v.GetX()), float(v.GetY()), float(v.GetZ())); };
+        const auto motion = [&] {
             const auto q = m_from.rotation;
-            const D::Motion body{v3(m_from.position),
-                                 {q.GetW(), q.GetX(), q.GetY(), q.GetZ()},
-                                 v3(velocity),
-                                 v3(bodies.GetAngularVelocity(m_hull))};
+            return quench::BoatDynamics::Motion{v3(m_from.position),
+                                                {q.GetW(), q.GetX(), q.GetY(), q.GetZ()},
+                                                v3(velocity),
+                                                v3(bodies.GetAngularVelocity(m_hull))};
+        };
+        if (!m_craft && m_model == Vessel::Bowrider && !m_strategy) swingLanyard(motion());
+        if (const auto mount = riderMount(); (m_craft || mount) && !capsized()) {
+            const auto body = motion();
             if (mount) m_deckCamera.step(*mount, body, kHullCentre, kTick);
             if (m_craft) {
                 const float heel = -std::asin(std::clamp((body.rotation * glm::vec3(1, 0, 0)).y, -1.f, 1.f));
@@ -12784,6 +12843,7 @@ private:
     std::array<assets::AssetRef<TextureAsset>, 2> m_teakRelief; // the planks and the swim step
     // The Bowrider's cockpit: printed trim and its relief, the instruments, the wheel's leather and its relief.
     std::array<assets::AssetRef<TextureAsset>, 5> m_loungeMaps;
+    std::array<assets::AssetRef<TextureAsset>, 2> m_braid; // the cover of a cord, colour and relief
     assets::AssetRef<TextureAsset> m_registrations, m_gelcoat, m_embossing, m_console, m_outboardArt, m_rivaroArt;
     std::vector<assets::AssetRef<TextureAsset>> m_maps;
     std::array<assets::AssetRef<TextureAsset>, 3> m_poleMaps, m_plasterMaps, m_pavingMaps, m_rockMaps;

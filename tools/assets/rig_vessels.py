@@ -3,6 +3,7 @@
 import json
 import math
 import struct
+from pathlib import Path
 
 # Foot, head in the catalog's Y-up frame. The luff is the hinge line.
 LUFFS = {
@@ -139,6 +140,52 @@ def bind_gate(blob, member, index, lod):
     return skin(blob, member, bones, [identity] * len(bones), carrier=lambda i, p, uv: names.index(parts[i]))
 
 
+def bind_lanyard(blob, member, index, lod):
+    """Hang the lanyard of a stop switch on its joints: upper ferrule, coil, lower ferrule and snap hook.
+
+    Saltwind builds it plumb, so the height of a vertex tells its joints. src/sections/Lanyard.h swings them.
+    """
+    table = index["lanyard"]
+    x, y, z = table["eye"]
+    drops, spans = table["drops"], table["spans"]
+    if len(drops) != spans + 3:
+        raise ValueError(f"{member}: invalid joints of the lanyard")
+    # The game swings the same joints. Its header repeats the table.
+    header = (Path(__file__).parents[2]/"src/sections/Lanyard.h").read_text()
+    for v in [x, z, y, *drops, table["neck"], table["solid"], table["radius"], table["hook"], *table["mass"].values()]:
+        if f"{v:.6f}".strip("0") + "f" not in header:
+            raise ValueError(f"{member}: src/sections/Lanyard.h lacks {v} of Saltwind's table")
+    coil, foot = drops[:spans+1], drops[spans+1]
+    parts = [index["materials"][p["material"]]["name"] for p in index["meshes"][member] if p["lods"][lod] is not None]
+    if parts[0] != "Cruiser / Cordage" or len(parts) != (3, 2, 1, 1)[lod]:
+        raise ValueError(f"{member} LOD {lod}: invalid parts {parts}")
+    used = set()
+
+    def carrier(i, p, uv):
+        # The catalog's Y-up frame: height is Y and the bow is -Z.
+        down = z - p[1]
+        if math.hypot(p[0]-x, p[2]+y) > .02 or not -.01 < down < foot + table["hook"] + .002:
+            raise ValueError(f"{member} LOD {lod}: a vertex lies off the hanging cord")
+        if parts[i] != "Cruiser / Cordage" and down > foot - .004:
+            pair = (spans + 1, spans + 1), 0.
+        elif down <= coil[0]:
+            pair = (0, 0), 0.
+        elif down >= coil[-1]:
+            pair = (spans, spans), 0.
+        else:
+            k = max(k for k in range(spans) if coil[k] <= down)
+            pair = (k, k + 1), (down - coil[k]) / (coil[k+1] - coil[k])
+        used.update(pair[0])
+        return pair
+
+    names = ["Upper"] + [f"Coil{i}" for i in range(1, spans)] + ["Lower", "Hook"]
+    identity = [float(i % 5 == 0) for i in range(16)]
+    blob = skin(blob, member, [dict(name=n) for n in names], [identity] * len(names), carrier=carrier)
+    if not used >= {0, spans} or (lod < 2) != (spans + 1 in used):
+        raise ValueError(f"{member} LOD {lod}: only joints {sorted(used)} carry something")
+    return blob
+
+
 def hinge(name, spec, shift):
     """Align the local Z of a joint with its Blender control axis."""
     x, y, z = spec["pivot"]
@@ -248,7 +295,10 @@ def skin(blob, member, bones, inverses, assignments=None, *, harness=False, lash
                 side, t = lashings[v]
                 joints, blend = (0, int(side), 0, 0), (1. - t, t, 0., 0.)
             elif carrier is not None:
-                joints, blend = (carrier(i, p, (u, t)), 0, 0, 0), (1., 0., 0., 0.)
+                joint = carrier(i, p, (u, t))
+                # One joint, or two and the share of the second.
+                pair, f = joint if isinstance(joint, tuple) else ((joint, 0), 0.)
+                joints, blend = (*pair, 0, 0), (1. - f, f, 0., 0.)
             elif assignments is None:
                 joints, blend = weights(*p, *LUFFS[member])
             else:

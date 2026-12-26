@@ -1009,6 +1009,14 @@ One recording for each way follows the latches, the hinges, the buffers and the 
 one takes over from where the pane is. Check it with `water_gate`, `water_gate_touch`, `water_gate_fleet`,
 `water_gate_sound` and `screen_gate`.
 
+The red coiled lanyard of her stop switch hangs from its clip under the throttle and moves with the deck: aft when she
+gathers way, aside in a turn, up and down over a chop, and it comes to rest at the berth. `src/sections/Lanyard.h` swings it.
+Its lengths are those of a [Mercury lanyard](https://vxb.com/products/replace-mercury-marine-kill-switch-lanyard-with-a). The
+weights, the spring, the friction and the air behind the windscreen are estimates. The
+[manual](https://www.manualslib.com/manual/1099342/Mercury-150.html?page=18) wants its hook on the driver while the engine
+runs. Nobody sits at the helm in the game, so it always hangs free. That is a simplification, and it does not stop the engine.
+Check it with `lanyard` and `water_lanyard`.
+
 Her lamps follow the rules of the road. Under way the side lamps burn with the white light on its staff, each side lamp in its own
 sector. At her berth only the white light and the lamps under water do. The docking lights come on below about 5 knots and go out
 above 6, the lamps under water with them. Check them with `ctest --preset release -R water_lamps_bowrider --output-on-failure`.

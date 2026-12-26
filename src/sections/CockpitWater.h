@@ -18,7 +18,7 @@ struct Cut {
 // Saltwind member origins in the cooked Y-up coordinate system.
 inline constexpr glm::vec3 jetOrigin{0, .34f, 0}, thunderOrigin{0, .58f, 0}, sloopOrigin{0, 1.52f, -.3221f};
 
-inline constexpr glm::vec3 launchOrigin{0, .385f, -.02385f};
+inline constexpr glm::vec3 launchOrigin{0, .385f, -.019442f};
 inline constexpr glm::vec3 sportOrigin{0, 1.04f, -.22755146f};
 inline constexpr glm::vec3 anglerOrigin{0, .914f, -.44970226f}, wingOrigin{0, .731f, -4.807f};
 

@@ -84,6 +84,9 @@ The [Bowrider trim sheets](https://github.com/m-brtn/saltmarsh/blob/main/Detail/
 `marine_lounge_dials.png` (2048 × 1024 sRGB). They carry her deck covering, quilting, side panels, seams, dials, display,
 radio and switch legends. All of it is original Saltwind work under the same terms.
 
+The [braid](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/braid.py) of her stop switch lanyard is
+`marine_braid_a.png` (512 × 512 sRGB, undyed) with its relief `marine_braid_n.png` (linear RGB). The same terms apply.
+
 Angler, Sport Cruiser and Motor Yacht 40 share [Saltwind's bridge sheet](https://github.com/m-brtn/saltmarsh/blob/bf2224250834dcb4582e152c8ed3128bc441fb99/Library/bridge_faces.py)
 in `marine_bridge.png` (4096 × 4096, sRGB). The upper half carries
 ten instrument faces and two masks. The lower half carries the [control
