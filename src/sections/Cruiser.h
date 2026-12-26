@@ -78,7 +78,7 @@ struct Cruiser {
         return {};
     }
 
-    void shine(Scene& scene, const glm::mat4& model, V eye, bool lit) const {
+    void shine(Scene& scene, const glm::mat4& model, V eye, bool lit, bool sides) const {
         for (const auto& glare : glares) {
             const V centre(model * glm::vec4(glare.at, 1));
             const float away = glm::distance(eye, centre);
@@ -89,7 +89,8 @@ struct Cruiser {
             // Close by the window speaks for itself. The plates above and below shade the rest.
             const float share = glm::smoothstep(-3.f, .5f, arc) * glm::smoothstep(2.5f, 10.f, away) *
                                 (1 - glm::smoothstep(.6f, .9f, std::abs(local.y)));
-            const bool on = lit && share > .004f;
+            const bool side = &glare < &glares[2];
+            const bool on = lit && (sides || !side) && share > .004f;
             scene.setVisible(glare.disc, on);
             if (!on) continue;
             // Its angle shrinks with the root of the distance: the colour stays plain across an anchorage.
@@ -178,7 +179,7 @@ struct Cruiser {
     }
 
     void pose(Scene& scene, const glm::mat4& model, const RoofPanel::Pose& roof, V eye, float angle, bool inside,
-              bool lit) {
+              bool lit, bool sides) {
         // Load the fine running surface only close to the skin. Use distance
         // to the keel segment so neither end switches levels prematurely.
         const V axis(model[2]);
@@ -208,7 +209,7 @@ struct Cruiser {
         scanner.poseCut(scene, spin, rig.lod);
         strips.poseCut(scene, model, lit ? rig.lod : -1);
         for (auto& lens : lenses) lens.poseCut(scene, model, glazing.lod);
-        shine(scene, model, eye, lit);
+        shine(scene, model, eye, lit, sides);
     }
 
     // The water on her. sea: InstanceDesc::custom of the painted finishes, whose shader also needs the sea's colour.

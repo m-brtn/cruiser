@@ -994,12 +994,14 @@ to carve a tight circle. The rider leans in and the hull sheds speed through
 the turn. Straighten the bars to accelerate again.
 The rider is included in the loaded mass without a
 character mesh. Both jet pumps keep spinning forward in reverse.
-The running lights on Bluefin, Mistral and Moana follow the hull, with
-warm cockpit lamps and a pair of underwater lights at the stern. Spark
-retains the daytime fittings on the reference craft. The Sport Cruiser
-carries red and green lights on the wings of its hardtop, a masthead light
-and a stern light. Each shows over its own arc, so from astern only the white
-stern light is in sight.
+The lamps of all boats follow the rules of the road (`src/sections/BoatLamps.h`). The lenses of the models glow and
+the light stands in them. Under way the side lamps burn, each in its own sector, at a berth only the white ones do.
+Lamps under water go out above about 6 knots. The speeds are estimates. Under sail Mistral shows her masthead lamp
+aft only and Moana a sternlight. Under power Mistral's shows all round and Moana's ahead. Spark has no lamps in its model.
+
+Simplified: the motor yacht shows one all-round white light in place of a masthead light and a sternlight, and Thunder
+has no masthead light in its model. Moana's masthead lamp also serves as the anchor light. Check the lamps with
+`ctest --preset release -R 'boat_lamps|water_lamps' --output-on-failure`.
 
 On **Spark 90** (Skipper), press or tap **V** once for the rider's view over
 the bars, twice for the overview and again to return to chase view.

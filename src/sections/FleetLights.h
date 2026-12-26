@@ -1,45 +1,41 @@
 #pragma once
+#include "BoatLamps.h"
 #include "FleetBoat.h"
 
 namespace demo {
-// Light emitters at the centres of the Saltwind fixtures, in waterline
-// coordinates. Only the small radiant core uses the scene's shared bulb.
+// The light that the lamps of the fleet throw, in waterline coordinates. The lenses of the Saltwind models glow
+// themselves (BoatLamps.h), these stand in them.
 class FleetLights {
     using V = glm::vec3;
     using Scene = quench::render::Scene;
     using Light = quench::render::LightDesc;
-    enum Sector { Full, Port, Starboard, Aft, Steaming };
     struct Fixture {
         Light local;
         quench::render::LightId light;
-        quench::render::InstanceId emitter;
-        quench::render::MaterialId glass;
-        float radius;
-        Sector sector;
+        boatlamps::Circuit circuit;
     };
     std::vector<Fixture> lamps;
     quench::render::LightId dialWash{};
 
 public:
-    void load(Scene& scene, quench::render::MeshId bulb, FleetBoat::Type type) {
+    // The Spark has no lamps in her model.
+    void load(Scene& scene, FleetBoat::Type type) {
         using quench::render::LightType;
-        if (type == FleetBoat::Spark) return;
-        auto fit = [&](Light source, float r, Sector sector = Full) {
+        if (type == FleetBoat::Spark || type == FleetBoat::None) return;
+        auto fit = [&](Light source, boatlamps::Circuit circuit) {
             source.castsShadows = false;
             source.direction = glm::normalize(source.direction);
-            auto glass = scene.addMaterial({.baseColor = {0, 0, 0, 1},
-                                            .emissive = source.color * (sector == Full ? 8.f : 15.f),
-                                            .name = "deck lamp"});
-            auto emitter =
-                scene.addInstance({.mesh = bulb, .material = glass, .visible = false, .castsShadows = false});
-            lamps.push_back({source, scene.addLight({.intensity = 0.f}), emitter, glass, r, sector});
+            lamps.push_back({source, scene.addLight({.intensity = 0.f}), circuit});
         };
+        const bool harbour = type == FleetBoat::Angler || type == FleetBoat::Pilot;
         const bool thunder = type == FleetBoat::Thunder;
         bool jet = type == FleetBoat::Jet, cat = type == FleetBoat::Tiki;
         if (jet) dialWash = scene.addLight({.intensity = 0.f});
         constexpr V warm(1, .755f, .5f), white(.93f, .97f, 1);
         for (float side : {-1.f, 1.f}) {
-            const V pos = thunder ? V(1.206f * side, .923f, 3.32f)
+            const V pos = type == FleetBoat::Angler  ? V(1.132f * side, 2.553f, -.466f)
+                          : type == FleetBoat::Pilot ? V(1.207f * side, 4.55f, .83f)
+                          : thunder ? V(1.206f * side, .923f, 3.32f)
                           : jet   ? V(.047f * side, .805f, -2.81f)
                           : cat   ? V(2.046f * side, .993f, -2.709f)
                                   : V(.065f * side, .888f, -3.035f);
@@ -51,7 +47,8 @@ public:
                  .range = .43f,
                  .innerAngle = .5f,
                  .outerAngle = 1.04f},
-                .018f, side < 0 ? Port : Starboard);
+                boatlamps::Side);
+            if (harbour) continue;
             const V transom = thunder ? V(.355f * side, -.082f, 5.889f)
                               : jet   ? V(.484f * side, -.10f, 2.281f)
                               : cat   ? V(1.805f * side, -.083f, 2.672f)
@@ -69,7 +66,7 @@ public:
                  .outerAngle = 1.21f,
                  .castsShadows = false,
                  .sourceRadius = .23f},
-                .022f);
+                boatlamps::Underwater);
             if (jet)
                 fit({.type = LightType::Spot,
                      .color = warm,
@@ -81,10 +78,15 @@ public:
                      .outerAngle = 1.36f,
                      .castsShadows = false,
                      .sourceRadius = .085f},
-                    .015f);
+                    boatlamps::Cabin);
+        }
+        if (harbour) {
+            const V at = type == FleetBoat::Angler ? V(0, 2.986f, -.44f) : V(0, 5.02f, .83f);
+            fit({.color = white, .intensity = .33f, .position = at, .range = 1.55f}, boatlamps::White);
+            return;
         }
         if (thunder) {
-            fit({.color = white, .intensity = .25f, .position = {0, .802f, 6.505f}, .range = 1.2f}, .037f, Aft);
+            fit({.color = white, .intensity = .25f, .position = {0, .802f, 6.505f}, .range = 1.2f}, boatlamps::White);
             return;
         }
         fit({.color = white,
@@ -93,8 +95,8 @@ public:
                          : cat ? V(0, 8.6f, -.46f)
                                : V(0, 8.678f, -.5f),
              .range = 1.55f},
-            .042f, jet ? Full : Steaming);
-        if (cat) fit({.color = white, .intensity = .23f, .position = {0, 1.091f, 2.394f}, .range = .92f}, .026f, Aft);
+            jet ? boatlamps::White : boatlamps::Mast);
+        if (cat) fit({.color = white, .intensity = .23f, .position = {0, 1.091f, 2.394f}, .range = .92f}, boatlamps::White);
         if (!jet)
             fit({.type = LightType::Spot,
                  .color = warm,
@@ -106,17 +108,17 @@ public:
                  .outerAngle = 1.27f,
                  .castsShadows = false,
                  .sourceRadius = .16f},
-                cat ? .024f : .016f);
+                boatlamps::Cabin);
     }
 
-    void update(Scene& scene, const FleetBoat& boat, const glm::mat4& pose, V eye, bool on) const {
+    void update(Scene& scene, const FleetBoat& boat, const glm::mat4& pose, const boatlamps::Switches& switches) const {
         const auto rotation = glm::mat3(pose);
         // A shielded strip under the dash hood lights the real hands,
         // legends and throttle. No exposed bulb in the driver's sightline.
         if (dialWash)
             scene.setLight(dialWash, {.type = quench::render::LightType::Spot,
                                       .color = {1.f, .87f, .71f},
-                                      .intensity = on && boat.lod >= 0 && boat.lod < 2 ? .25f : 0.f,
+                                      .intensity = switches.on && boat.lod >= 0 && boat.lod < 2 ? .25f : 0.f,
                                       .position = V(pose * glm::vec4(.583f, 1.194f, -.158f, 1)),
                                       .direction = rotation * V(0, -.8f, -.6f),
                                       .range = .62f,
@@ -124,45 +126,20 @@ public:
                                       .outerAngle = 1.16f,
                                       .castsShadows = false,
                                       .sourceRadius = .09f});
-        auto localEye = glm::transpose(rotation) * (eye - V(pose[3]));
-        // Measure the bearing from the keel so that both sidelights are
-        // visible dead ahead, even at the ends of a wide crossbeam.
-        float angle = glm::degrees(std::atan2(localEye.x, -localEye.z));
-        const bool aft = std::abs(angle) > 112.5f;
-        const bool motor = std::abs(boat.dynamics.drives.front().rpm) > .015f;
         for (auto& lamp : lamps) {
             auto d = lamp.local;
             d.position = V(pose * glm::vec4(d.position, 1));
             d.direction = rotation * d.direction;
-            bool visible = on && boat.lod >= 0;
-            if (lamp.sector == Steaming) {
-                // Sloop uses the aft sector of its mast lantern under sail.
-                if (boat.type == FleetBoat::Sloop)
-                    visible &= motor || aft;
-                else
-                    visible &= motor && !aft;
-            }
-            if (lamp.sector == Port) visible &= !aft && angle <= .5f;
-            if (lamp.sector == Starboard) visible &= !aft && angle >= -.5f;
-            if (lamp.sector == Aft) visible &= aft;
-            // Do not turn the actual light spilling on deck on/off with the camera.
-            if (!on || boat.lod < 0 || (lamp.sector == Steaming && !motor && boat.type == FleetBoat::Tiki))
-                d.intensity = 0;
+            // What falls on the deck does not depend on where the camera stands, the lens alone has a sector.
+            if (boat.lod < 0 || !switches.burns(lamp.circuit)) d.intensity = 0;
             scene.setLight(lamp.light, d);
-            if (visible)
-                scene.setTransform(lamp.emitter, glm::scale(glm::translate(glm::mat4(1), d.position), V(lamp.radius)));
-            scene.setVisible(lamp.emitter, visible);
         }
     }
 
     void unload(Scene& scene) {
         if (dialWash) scene.removeLight(dialWash);
         dialWash = {};
-        for (auto& lamp : lamps) {
-            scene.removeInstance(lamp.emitter);
-            scene.removeLight(lamp.light);
-            scene.removeMaterial(lamp.glass);
-        }
+        for (auto& lamp : lamps) scene.removeLight(lamp.light);
         lamps.clear();
     }
 };

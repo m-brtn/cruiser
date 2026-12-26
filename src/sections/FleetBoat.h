@@ -1,6 +1,7 @@
 #pragma once
 
 #include "BiminiTop.h"
+#include "BoatLamps.h"
 #include "BoatWater.h"
 #include "CockpitWater.h"
 #include "OutboardCooling.h"
@@ -762,11 +763,24 @@ struct FleetBoat {
         return true;
     }
 
-    // The water on everything of the level on show (BoatWater.h).
-    void drench(Assets& assets, const boatwater::Coat& coat) {
+    boatlamps::Switches lamps;
+    boatlamps::Rig lampRig() const {
+        return type == Thunder ? boatlamps::Rig::Sternlight
+               : type == Sloop ? boatlamps::Rig::Sloop
+               : type == Tiki  ? boatlamps::Rig::Ketch
+                               : boatlamps::Rig::Motor;
+    }
+    void switchLamps(bool lit, bool manned, float speed) {
+        const bool motor = !rigged() || (!dynamics.drives.empty() && std::abs(dynamics.drives.front().rpm) > .015f);
+        lamps.update(lampRig(), {.lit = lit, .manned = manned, .motor = motor, .speed = speed});
+    }
+
+    // The water on everything of the level on show (BoatWater.h), and the switches of her lenses (BoatLamps.h).
+    void drench(Assets& assets, const boatwater::Coat& coat, const M& hull) {
         if (harbourHull() || lod < 0) return;
+        const auto custom = boatlamps::custom(coat.custom(), lamps, boatlamps::turn(hull));
         for (const auto id : models[lod])
-            if (id) assets.setInstanceColor(id, glm::vec4(1), coat.custom());
+            if (id) assets.setInstanceColor(id, glm::vec4(1), custom);
     }
 
     void place(Assets& assets, M hull, float distance, float dt, bool cut, Rider rider) {

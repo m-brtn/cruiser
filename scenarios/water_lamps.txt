@@ -1,0 +1,166 @@
+# The lamps of the whole fleet by the rules of the road (src/sections/BoatLamps.h). boat_lamps is the sum of the circuits:
+# 1 side lamps, 2 under water, 4 docking, 8 cabin, 16 white, 32 the white lamp on a mast, 64 a sternlight, 128 and 256 the
+# sectors of the lamp on a mast. By day nothing burns. At rest under way everything does. At speed the docking lights and
+# the lamps under water are out. Look at the captures: the lenses glow, nothing hangs beside them.
+section water
+windows off
+set clouds off
+set dither 0
+until assets_loading == 0 60
+set cruise jet
+wait .5
+until assets_loading == 0 60
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set time_of_day 14
+wait .4
+expect boat_lamps == 0
+set time_of_day 21
+wait .5
+expect boat_lamps == 63
+capture jet_slow.png
+down W
+until boat_speed > 3.2 25
+wait .1
+expect boat_lamps == 57
+up W
+until boat_speed < 1 30
+set cruise angler
+wait .5
+until assets_loading == 0 60
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set time_of_day 14
+wait .4
+expect boat_lamps == 0
+set time_of_day 21
+wait .5
+expect boat_lamps == 63
+capture angler_slow.png
+down W
+until boat_speed > 3.2 25
+wait .1
+expect boat_lamps == 57
+up W
+until boat_speed < 1 30
+set cruise pilot
+wait .5
+until assets_loading == 0 60
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set time_of_day 14
+wait .4
+expect boat_lamps == 0
+set time_of_day 21
+wait .5
+expect boat_lamps == 63
+capture pilot_slow.png
+down W
+until boat_speed > 3.2 25
+wait .1
+expect boat_lamps == 57
+up W
+until boat_speed < 1 30
+set cruise thunder
+wait .5
+until assets_loading == 0 60
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set time_of_day 14
+wait .4
+expect boat_lamps == 0
+set time_of_day 21
+wait .5
+expect boat_lamps == 127
+capture thunder_slow.png
+down W
+until boat_speed > 3.2 25
+wait .1
+expect boat_lamps == 121
+up W
+until boat_speed < 1 30
+set cruise day
+wait .5
+until assets_loading == 0 60
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set time_of_day 14
+# This cruise begins under way.
+set throttle 0
+until boat_speed < 1 40
+wait .4
+expect boat_lamps == 0
+set time_of_day 21
+wait .5
+expect boat_lamps == 63
+capture day_slow.png
+set throttle 1
+until boat_speed > 3.2 25
+wait .1
+expect boat_lamps == 57
+set throttle 0
+until boat_speed < 1 30
+set cruise sloop
+wait .5
+until assets_loading == 0 60
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set time_of_day 14
+wait .4
+expect boat_lamps == 0
+set time_of_day 21
+wait .5
+# Under sail the masthead lamp of the Sloop shows aft only.
+expect boat_lamps == 191
+down W
+wait 1.5
+# Under power: the Sloop's masthead lamp shows all round, the Tiki's ahead and her sternlight aft.
+expect boat_lamps == 63
+capture sloop_power.png
+up W
+until boat_speed < 1 30
+set cruise tiki
+wait .5
+until assets_loading == 0 60
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set time_of_day 14
+wait .4
+expect boat_lamps == 0
+set time_of_day 21
+wait .5
+# Under sail the Tiki has no masthead light.
+expect boat_lamps == 95
+down W
+wait 1.5
+# Under power: the Sloop's masthead lamp shows all round, the Tiki's ahead and her sternlight aft.
+expect boat_lamps == 383
+capture tiki_power.png
+up W
+quit

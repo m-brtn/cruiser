@@ -427,6 +427,10 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(boat_water_tests PRIVATE src/sections)
     target_link_libraries(boat_water_tests PRIVATE quench_render quench_glm)
     add_test(NAME boat_water COMMAND boat_water_tests)
+    add_executable(boat_lamps_tests tests/BoatLampsTests.cpp)
+    target_include_directories(boat_lamps_tests PRIVATE src/sections)
+    target_link_libraries(boat_lamps_tests PRIVATE quench_glm)
+    add_test(NAME boat_lamps COMMAND boat_lamps_tests)
     add_executable(last_light_tests tests/LastLightTests.cpp)
     target_include_directories(last_light_tests PRIVATE src/sections)
     target_link_libraries(last_light_tests PRIVATE quench_glm)
@@ -644,7 +648,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             water_hud water_controls water_pilot_rig water_transom water_shaftlines water_express
             water_instruments water_dials water_seats water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
             water_rig water_eelgrass water_turbo water_deflector water_slow_turn water_dry_prop water_astern water_heel water_roof
-            water_heel_bowrider water_lamps_bowrider water_drops
+            water_heel_bowrider water_lamps_bowrider water_lamps water_drops
             water_bimini water_bimini_fleet water_tilt water_tilt_shallows water_tilt_bowrider water_tilt_fleet
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
             water_gamepad water_trees water_groves water_distance water_coral_garden

@@ -38,10 +38,6 @@ struct Bowrider {
     static constexpr V sideLamp{.6293f, .8965f, -2.7655f}, docking{.7050f, .6381f, -2.4307f};
     static constexpr V staffLamp{-1.128f, 1.945f, 1.530f}, transomLamp{.700f, -.0108f, 2.682f};
 
-    static constexpr float lensGlow = 11.f; // radiance of a lit lens over its own colour
-    // The switches of the lamps, in the order in which sand.hlsl reads them.
-    enum Circuit { AllRound, Side, Docking, Transom };
-
     static constexpr V mirror(V p, float side) { return {side * p.x, p.y, p.z}; }
     static constexpr V lensColor(float side) { return side < 0 ? V(1, .015f, .01f) : V(.01f, 1, .44f); }
 

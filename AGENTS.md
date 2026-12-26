@@ -89,6 +89,9 @@ for new additions to existing materials as well.
 - The lens of the model glows, in its own colour. The light stands in the lens. Do not hang a glowing sphere beside it.
 - Lamps follow the rules of the road. Under way: side lamps and the white lights. At a berth: the all-round white light
   alone. Docking lights burn at manoeuvring speed only, lamps under water never under way at speed.
+- One system switches them on every boat: `src/sections/BoatLamps.h` and `shaders/BoatLamps.hlsli`. The colour of a lens
+  tells its circuit, so a new lens needs the hue of the others of its kind. Run boat_lamps, water_lamps and
+  water_lamps_bowrider.
 - Look at each lamp from close by at night, from ahead, abeam and astern, and at the change of levels.
 
 ## Water on the boats

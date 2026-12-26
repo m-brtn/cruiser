@@ -1,0 +1,101 @@
+#pragma once
+
+// When the lamps of a boat burn, and how her lenses learn of it (shaders/BoatLamps.hlsli). One system for every boat:
+// the lenses are parts of her Saltwind model and glow themselves, the lights that they throw stand in them.
+//
+// COLREGS as in 33 CFR 83: 21 the arcs, 23 under power, 25 under sail, 30 at anchor, 20b nothing that may be taken for
+// these lights.
+#include <glm/glm.hpp>
+#include <glm/gtc/constants.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+
+namespace demo::boatlamps {
+
+// MaterialDesc::params[1] of a lens: the code of its shader, its radiance, how far the side lamps stand from the keel.
+inline constexpr float lensCode = -12.f, lensGlow = 11.f;
+
+enum Circuit : std::uint32_t {
+    Side = 1,       // red to port, green to starboard, each in its own sector
+    Underwater = 2, // in the transom
+    Docking = 4,
+    Cabin = 8, // courtesy lamps and the light over a cockpit
+    White = 16,    // the white lamp within reach of the deck
+    Mast = 32,     // the white lamp on a sailing mast
+    WhiteAft = 64, // the low white lamp is a sternlight, 135 degrees
+    MastAft = 128, // the lamp on the mast shows aft only
+    MastAhead = 256, // the lamp on the mast shows ahead only, 225 degrees
+};
+
+// What a boat carries. A lamp under the wrong rule does no harm: a circuit without a lens lights nothing.
+enum class Rig {
+    Motor,      // side lamps and one all-round white light, a motor boat under 12 m
+    Sternlight, // the low white lamp is a sternlight
+    Sloop,      // one lamp at the masthead: all round under power, its aft sector under sail
+    Ketch,      // a sternlight, and a masthead lamp for power and for the anchor (the Tiki 26)
+};
+
+struct Motion {
+    bool lit = false;    // it is dark, and she is not flooded
+    bool manned = false; // under way, not at her berth
+    bool motor = true;   // the propeller turns
+    float speed = 0.f;   // m/s
+};
+
+struct Switches {
+    std::uint32_t on = 0;
+    bool slow = true;
+
+    // Docking lights are for the last metres: never while cruising, they outshine the side lamps. The lamps under water
+    // go out with them. The two speeds are estimates, and there are two so that a wave does not switch them.
+    void update(Rig rig, const Motion& m) {
+        slow = std::abs(m.speed) < (slow ? 2.9f : 2.3f);
+        on = 0;
+        if (!m.lit) return;
+        on = Cabin | White | Mast;
+        if (slow) on |= Underwater;
+        if (m.manned) {
+            on |= Side;
+            if (slow) on |= Docking;
+        }
+        // At a berth and at anchor a white light shows all round. On the Tiki that is the lamp on the mast.
+        if (rig == Rig::Sternlight || rig == Rig::Ketch) on |= WhiteAft;
+        if (!m.manned) return;
+        if (rig == Rig::Sloop && !m.motor) on |= MastAft;
+        if (rig == Rig::Ketch) {
+            if (m.motor)
+                on |= MastAhead;
+            else
+                on &= ~std::uint32_t(Mast);
+        }
+    }
+
+    bool burns(std::uint32_t circuit) const { return (on & circuit) != 0; }
+};
+
+// The heading as a fraction of a turn, for the sectors.
+inline float turn(float yaw) {
+    const float turns = yaw / glm::two_pi<float>();
+    return std::min(turns - std::floor(turns), .9999f);
+}
+// From the matrix of a hull whose bow is -Z.
+inline float turn(const glm::mat4& hull) { return turn(std::atan2(hull[2].x, hull[2].z)); }
+
+// InstanceDesc::custom of a lens: x and w. y and z belong to the water on the boat.
+inline glm::vec4 custom(glm::vec4 water, const Switches& lamps, float turns) {
+    water.x = turns;
+    water.w = float(lamps.on);
+    return water;
+}
+
+// The painted harbour boats have one free channel, w: -1, 0 or 1 for the light on them, and their registration in the
+// fraction. At night the switches ride on top of the 1: three bits, then the heading in 256 steps.
+inline float harbour(const Switches& lamps, float turns) {
+    const unsigned bits =
+        (lamps.burns(Side) ? 1u : 0u) + (lamps.burns(Underwater) ? 2u : 0u) + (lamps.burns(White) ? 4u : 0u);
+    return float(1u + 2u * (bits + 8u * (unsigned(turns * 256.f) & 255u)));
+}
+
+} // namespace demo::boatlamps
