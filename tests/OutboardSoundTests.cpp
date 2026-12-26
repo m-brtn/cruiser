@@ -34,12 +34,12 @@ void listen(unsigned count, int fps) {
     const auto mounts = std::span(drives).first(count);
     const double dt = 1. / fps;
     std::vector<float> samples;
-    const auto step = [&](int direction, int frames, float lever = 0.f) {
+    const auto step = [&](int direction, int frames, float lever = 0.f, float speed = 0.f) {
         samples.clear();
         for (int i = 0; i < frames; ++i) {
             tilt.press(direction);
             tilt.advance(float(dt), limit, lever);
-            sound.update(mix, tilt, mounts, float(dt), limit);
+            sound.update(mix, tilt, mounts, float(dt), limit, speed);
             files.update();
             mix.update();
             mix.mixOffline(dt, &samples);
@@ -90,6 +90,42 @@ void listen(unsigned count, int fps) {
     mix.update();
     mix.mixOffline(.2);
     check(mix.stats().voices == 0, "no voices follow a change of boat");
+
+    // At the surface, even a boat coasting in neutral can be moving ahead or astern.
+    for (int way : {1, -1}) {
+        tilt.place(glm::radians(35.f));
+        for (auto& d : mounts) d.wet = .5f;
+        const auto played = mix.stats().played;
+        const float speed = way > 0 ? 2.f : -2.f;
+        check(step(way, fps / 2, 0.f, speed) > .001f, "pump audible under way");
+        check(mix.stats().played - played == 2 * count, "only pickup and loop under way");
+        step(way, fps / 4);
+        check(mix.stats().voices == count, "slowing down does not replay a missed splash");
+        step(-way, fps * 3 / 4, 0.f, .5f);
+        check(mix.stats().voices == 2 * count, "fresh crossing at very low speed splashes on each drive");
+        step(-way, fps / 6, 0.f, speed);
+        check(mix.stats().voices == count, "making way fades only the splash");
+        step(0, fps / 2);
+    }
+
+    // Subtract the same pump stroke from each mix to measure only the splash.
+    const auto crossing = [&](float speed) {
+        tilt.place(glm::radians(35.f));
+        step(1, fps / 4, 0.f, speed);
+        const auto stroke = samples;
+        step(0, fps / 2);
+        return stroke;
+    };
+    const auto pump = crossing(2.f), full = crossing(0.f), slow = crossing(.5f), middle = crossing(-1.25f);
+    check(full == slow && full != pump, "full splash through half a metre per second");
+    if (pump.size() != full.size() || pump.size() != middle.size()) {
+        check(false, "equal crossing windows");
+        return;
+    }
+    float error = 0;
+    for (std::size_t i = 0; i < pump.size(); ++i)
+        error = std::max(error, std::abs(middle[i] - .5f * (pump[i] + full[i])));
+    check(error < .0001f, "half splash at the middle of the speed fade");
 
     tilt.place(glm::radians(26.f));
     step(0, fps, .8f);

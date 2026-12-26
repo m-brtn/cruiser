@@ -5189,7 +5189,7 @@ public:
                              driveHub(*this, Vessel::Bowrider, i)[3],
                              engineTilt().moving() ? driveImmersion(*this, Vessel::Bowrider, i) : 0.f};
             }
-            m_tiltSound.update(mix, engineTilt(), std::span(drives).first(count), dt, tiltLimit());
+            m_tiltSound.update(mix, engineTilt(), std::span(drives).first(count), dt, tiltLimit(), m_boatSpeed);
         } else if (hasSternDrives() && (m_strategy || atHelm) && !capsized()) {
             // Approximate both inboard pumps with the slow hydraulic recording. The drive stays submerged.
             std::array<OutboardSound::Drive, 2> drives;
@@ -5197,7 +5197,7 @@ public:
                 const auto pin = TwinDrive::sternPivot * glm::vec3(i ? 1.f : -1.f, 1, 1);
                 drives[i] = {m_boat.transform * glm::vec4(pin, 1), driveHub(*this, Vessel::Cruiser, i)[3], 1.f};
             }
-            m_tiltSound.update(mix, m_sportTrim, drives, dt, TwinDrive::stroke);
+            m_tiltSound.update(mix, m_sportTrim, drives, dt, TwinDrive::stroke, m_boatSpeed);
         } else {
             m_tiltSound.silence(mix);
         }

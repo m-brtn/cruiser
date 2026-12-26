@@ -25,7 +25,7 @@ struct OutboardSound {
         float wet; // wetted part of the propeller, as for the engine's load
     };
 
-    void update(Mix& mix, const OutboardTilt& tilt, std::span<const Drive> drives, float dt, float limit) {
+    void update(Mix& mix, const OutboardTilt& tilt, std::span<const Drive> drives, float dt, float limit, float speed) {
         if (count != drives.size()) {
             silence(mix);
             count = drives.size();
@@ -36,6 +36,8 @@ struct OutboardSound {
         const bool triple = count == 3;
         const bool atStop = direction > 0 ? tilt.angle >= limit : tilt.angle <= 0.f;
         const float gain = .48f / std::sqrt(float(count));
+        // Fade the crossing as flow along the hull builds. Speeds in m/s are estimates for the mix.
+        const float splashGain = gain * (way > 0 ? .77f : .63f) * (1.f - glm::smoothstep(.5f, 2.f, std::abs(speed)));
         if (way && way != direction) elapsed = 0;
 
         for (std::size_t i = 0; i < count; ++i) {
@@ -87,20 +89,32 @@ struct OutboardSound {
                 if (!v.straining) hum(mix, v, how, tilt.fastShare());
                 // A wave can wash over the same blade many times. One crossing per continuous stroke.
                 const float progress = up ? 1.f - d.wet : d.wet;
-                if (!v.crossed && progress > .001f && progress < .999f) {
+                const bool crossing = progress > .001f && progress < .999f;
+                if (!v.crossed && crossing && splashGain > 0.f) {
                     auto splash = how;
                     splash.emitter.position = d.hub;
-                    splash.volume *= up ? .77f : .63f;
+                    splash.volume = splashGain;
+                    v.splashGain = splashGain;
                     splash.pitch = 1.f + .035f * side;
                     splash.fadeIn = .014f;
                     // If the player stopped in the water, resume in the wet part before the draining tail.
                     v.splash = playFrom(mix, water[up], splash, progress * (up ? 1.84f : 1.66f));
-                    v.crossed = true;
                 }
+                // Consume a silent crossing too, so slowing down never plays a late splash.
+                if (crossing) v.crossed = true;
             }
             for (const auto h : {v.start, v.loop[0], v.loop[1], v.tail})
                 if (mix.alive(h)) mix.setPosition(h, d.pump);
-            if (mix.alive(v.splash)) mix.setPosition(v.splash, d.hub);
+            if (splashGain <= 0.f) {
+                fade(mix, v.splash);
+            } else if (mix.alive(v.splash)) {
+                // A fading tail stays quiet if the boat slows down again.
+                if (splashGain < v.splashGain) {
+                    v.splashGain = splashGain;
+                    mix.setVolume(v.splash, splashGain);
+                }
+                mix.setPosition(v.splash, d.hub);
+            }
         }
         direction = way;
         if (way) elapsed += dt;
@@ -127,7 +141,7 @@ private:
 
     struct Voice {
         Handle start, loop[2], tail, splash;
-        float duration = .38f;
+        float duration = .38f, splashGain = 0.f;
         bool straining = false, crossed = false;
 
         void stopPump(Mix& mix) {

@@ -890,10 +890,13 @@ The electric pump starts at the speed for the current angle. Its whine rises as 
 Release the switch halfway up and it winds down. At either end it strains briefly. Thrust can push a leg down
 without running the pump. The lift still works after the engine has stopped for lack of cooling water.
 
-Each motor has a pump at the ram and a separate splash at the propeller. On **Angler** the three pumps differ
-slightly in pitch. The middle propeller sits deeper and comes clear last on level water. The pitch differences
-and splash timing within a crossing are estimates. As a simplification, a wave washing over the same blade
-does not repeat the splash during a continuous stroke. [Sound sources](assets_src/sounds/CREDITS.md#outboard-tilt).
+Each motor has a pump at the ram. At rest the propeller splashes as it enters or leaves the water.
+The pump remains audible under way. The tilt splash keeps its full level through 0.5 m/s, then fades to
+silence at 2 m/s ahead or astern as flow along the hull builds. These speeds are estimates for the mix.
+A crossing under way stays silent when the boat slows.
+On **Angler** the three pumps differ slightly in pitch. The middle propeller sits deeper and comes clear last
+on level water. The pitch differences and splash timing within a crossing are estimates. A wave washing over
+the same blade does not repeat the splash during a continuous stroke. [Sound sources](assets_src/sounds/CREDITS.md#outboard-tilt).
 
 The rules follow the manuals: the trim range and the way back to it above 2000 rpm those of Mariner and Mercury, slow running
 beyond it those of Mercury and Suzuki, the alarm and the 20 seconds those of Honda. The angles of the brackets come from Yamaha's

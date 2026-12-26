@@ -250,6 +250,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   the matching Saltwind clips in `assets_src/sounds/outboard-tilt`, their credits, the engine positions and the
   pickup and relief timings in `OutboardSound.h`. Share the speed change with `OutboardTilt` and the immersion
   with `driveImmersion`. The middle engine of Angler sits deeper than the other two.
+- Keep the tilt splash audible at rest and at very low speed, then fade it as hull flow builds ahead or astern.
+  Keep the pump audible. Check that slowing down mid-stroke never replays a crossing.
 - Run `outboard_sound` and `water_tilt_sound`. Listen through a release, a reversal at the surface and both stops.
   Check for silence on pause and after changing boats. The cooling water alarm is still visual only.
 
