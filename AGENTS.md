@@ -168,7 +168,9 @@ for new additions to existing materials as well.
 - The manuals want the gate secured under way. Show it in the HUD and do not enforce it: nothing on a real boat does.
 - Look at it closed, half way and open from the bow, from the cockpit, through both helm views, under power, wet and at
   night. The parked boats that share the model stay closed.
-- Run screen_gate, water_gate, water_gate_touch and water_gate_fleet.
+- The sound is one recording for each way, cut to the four seconds and the marks of the motion (`ScreenGateSound.h`, Saltwind's
+  `Library/sounds/bowrider-gate`). When the motion changes, cut the recordings again: `screen_gate` compares the clicks.
+- Run screen_gate, water_gate, water_gate_touch, water_gate_fleet and water_gate_sound.
 
 ## Behaviour of real equipment
 

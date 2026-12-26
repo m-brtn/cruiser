@@ -981,7 +981,9 @@ screen it is **GATE**. Two latches turn a quarter, the pane swings forward over 
 snaps into its catch. It takes four seconds each way, and another press turns it round. She keeps it as you left it when you take
 another boat. The owner's manuals of such boats ask for a [secured windscreen under way](https://www.manualslib.com/manual/3903274/Yamaha-Ar190.html?page=68).
 The game leaves that to you, but the line over the speed turns amber. The times and the last angle of 179 degrees are estimates.
-There is no sound yet. Check it with `water_gate`, `water_gate_touch`, `water_gate_fleet` and `screen_gate`.
+One recording for each way follows the latches, the hinges, the buffers and the catch. After a change of mind the other
+one takes over from where the pane is. Check it with `water_gate`, `water_gate_touch`, `water_gate_fleet`,
+`water_gate_sound` and `screen_gate`.
 
 Her lamps follow the rules of the road. Under way the side lamps burn with the white light on its staff, each side lamp in its own
 sector. At her berth only the white light and the lamps under water do. The docking lights come on below about 5 knots and go out

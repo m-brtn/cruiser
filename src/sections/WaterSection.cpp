@@ -69,6 +69,7 @@
 #include "QuayCafe.h"
 #include "RoofPanel.h"
 #include "ScreenGate.h"
+#include "ScreenGateSound.h"
 #include "ShoreShadows.h"
 #include "SpitChart.h"
 #include "SpitWeather.h"
@@ -4829,12 +4830,14 @@ public:
     RoofPanel m_roof;
     RoofSound m_roofSound;
     BiminiSound m_topSound;
+    ScreenGateSound m_gateSound;
     OutboardSound m_tiltSound;
     rescue::Radio m_radio;
     void stopAudio(audio::AudioSystem& mix) {
         m_audio.stop(mix);
         m_roofSound.silence(mix);
         m_topSound.silence(mix);
+        m_gateSound.silence(mix);
         m_tiltSound.silence(mix);
         m_radio.stop(mix);
     }
@@ -4968,6 +4971,7 @@ public:
             m_audio.stop(mix);
             m_roofSound.silence(mix);
             m_topSound.silence(mix);
+            m_gateSound.silence(mix);
             m_tiltSound.silence(mix);
             return;
         }
@@ -5183,6 +5187,11 @@ public:
             m_topSound.update(mix, m_craft.bimini, m_boat.transform);
         else
             m_topSound.silence(mix);
+        const auto& launch = vessel(Vessel::Bowrider);
+        if ((m_strategy || (!m_craft && m_model == Vessel::Bowrider)) && !m_car && !flying() && !launch.capsized())
+            m_gateSound.update(mix, m_launchGate, launch.m_boat.transform);
+        else
+            m_gateSound.silence(mix);
     }
 
     bool m_startInGear = false;

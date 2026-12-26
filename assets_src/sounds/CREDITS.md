@@ -7,6 +7,13 @@
 in Saltwind. They were edited for Cruiser: Saltbay from CC0 recordings of a stage curtain, fabric and fasteners, one for
 each way, as long as the motion of the top.
 
+## Bowrider's windscreen gate
+
+`bowrider-gate/Open.wav` and `bowrider-gate/Close.wav` come from the collection
+[Bowrider windscreen gate](https://github.com/m-brtn/saltmarsh/tree/b301be3/Library/sounds/bowrider-gate) in Saltwind.
+They were generated with OpenAI Sound for Cruiser: Saltbay. The latches, hinges and rubber were edited and mixed to follow
+Saltwind's `Library/gate_motion.py`, one recording for each way.
+
 ## Outboard tilt
 
 The 18 mono WAVs in `outboard-tilt/` come from the [Saltwind outboard tilt collection](https://github.com/m-brtn/saltmarsh/tree/4bf12876b268261456b1ff9336bc06b0735712a8/Library/sounds/outboard-tilt).

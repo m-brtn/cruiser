@@ -267,7 +267,7 @@ void sound(const char* recordings, const char* folder) {
     BiminiSound voice;
     voice.load(mix);
     for (int i = 0; i < 1000 && !files.idle(); ++i) files.update();
-    for (const auto& pass : {voice.unfold, voice.fold}) {
+    for (const auto& pass : {voice.opens, voice.closes}) {
         check(pass && pass->data(), "a recording for each way");
         if (!pass || !pass->data()) return;
         const auto length = float(pass->data()->duration());

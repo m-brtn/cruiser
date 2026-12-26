@@ -1,7 +1,15 @@
-#include "ScreenGate.h"
+#include "ScreenGateSound.h"
 
+#include <quench/audio/Analysis.h>
+#include <quench/core/FileSystem.h>
+#include <quench/core/Jobs.h>
+
+#include <array>
+#include <cmath>
 #include <iostream>
+#include <span>
 #include <string_view>
+#include <vector>
 
 namespace {
 using demo::ScreenGate;
@@ -89,12 +97,87 @@ void runs() {
     gate.place(2);
     check(gate.open && gate.share == 1 && !gate.moving(), "placed open", gate.share);
 }
+
+struct Take {
+    std::vector<float> samples; // interleaved
+    float peak(double from, double to) const {
+        const auto part =
+            std::span(samples).subspan(std::size_t(from * 48000) * 2, std::size_t((to - from) * 48000) * 2);
+        const auto levels = quench::audio::measureLevels(part, 2);
+        return std::max(levels.peak[0], levels.peak[1]);
+    }
+    // When the loudest hundredth of a second near a moment begins.
+    double click(double near) const {
+        double at = near - .1;
+        for (double t = at; t < near + .1; t += .01)
+            if (peak(t, t + .01) > peak(at, at + .01)) at = t;
+        return at;
+    }
+};
+
+// Opens and closes the gate past the driver's ears, then changes its mind on the way.
+void sound(const char* recordings) {
+    quench::fs::setBackend(quench::fs::makeStdBackend(recordings, {}));
+    quench::JobSystem jobs({.workerThreads = 0});
+    quench::assets::AssetManager files(jobs);
+    quench::audio::AudioSystem mix(jobs, &files);
+    mix.setOffline(true);
+    mix.setListener({.position = {.602f, 1.62f, .40f}});
+    ScreenGate gate;
+    demo::ScreenGateSound voice;
+    voice.load(mix);
+    for (int i = 0; i < 1000 && !files.idle(); ++i) files.update();
+    for (const auto& pass : {voice.opens, voice.closes}) {
+        check(pass && pass->data(), "a recording for each way");
+        if (!pass || !pass->data()) return;
+        const auto length = float(pass->data()->duration());
+        check(length >= ScreenGate::time && length < ScreenGate::time + .3f, "it is cut to the motion", length);
+    }
+    constexpr double out = 1, back = 7, again = 13, turn = 15;
+    Take take;
+    double end = 0;
+    for (int frame = 0; frame < 60 * 19; ++frame) {
+        if (frame == int(60 * out) || frame == int(60 * again)) gate.open = true;
+        if (frame == int(60 * back) || frame == int(60 * turn)) gate.open = false;
+        const bool moved = gate.moving();
+        gate.advance(1 / 60.f);
+        if (moved && !gate.moving()) end = (frame + 1) / 60.; // a step ends with its frame
+        voice.update(mix, gate, glm::mat4(1));
+        mix.update();
+        mix.mixOffline(1 / 60., &take.samples);
+        if (frame == 1) check(mix.stats().voices == 0, "a gate at rest is silent", mix.stats().voices);
+    }
+    check(end > turn + 1.5 && gate.share == 0, "closed after all", end);
+    // The latches, the buffers and the catch on the way out. The gasket and the latches on the way back.
+    std::cout << "clicks off the motion, ms:";
+    const auto lands = [&](double at, const char* what) {
+        const double off = take.click(at) - at;
+        std::cout << ' ' << std::lround(1000 * off);
+        check(std::abs(off) < .035, what, off);
+    };
+    using G = ScreenGate;
+    for (const float share : {G::low.to, G::high.to, G::swing.to, 1.f})
+        lands(out + share * G::time, "a click of the opening");
+    for (const float share : {G::swing.from, G::high.from, 0.f})
+        lands(back + (1 - share) * G::time, "a click of the closing");
+    lands(end, "the last latch after a change of mind");
+    std::cout << "; peak " << take.peak(0, 19) << '\n';
+    check(take.peak(0, out - .05) < 1e-5f, "silence before", take.peak(0, out - .05));
+    for (const auto& [from, to] : {std::pair(out, back), std::pair(back, again), std::pair(end - G::time, 19.)})
+        check(take.peak(from + G::time + .25, to - .05) < 1e-4f, "it stops with the motion",
+              take.peak(from + G::time + .25, to - .05));
+    check(take.peak(0, 19) > .1f && take.peak(0, 19) < .8f, "plain and clean", take.peak(0, 19));
+}
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     repeatsSaltwind();
     keepsOrder();
     runs();
+    if (argc > 1)
+        sound(argv[1]);
+    else
+        check(false, "needs the folder of the recordings: assets_src");
     if (failures) return 1;
     std::cout << "screen gate: passed\n";
 }
