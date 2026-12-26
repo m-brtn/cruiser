@@ -17,6 +17,7 @@ set boat_yaw 0
 camera -29 25 6 -102 .4 -1394
 wait 1.6
 expect idle_outlets == 2
+expect water_wakes >= 2
 expect prop_jet == 0
 capture cruiser.png
 camera 6 -5 4.05 -102 -.54 -1392.77
@@ -36,6 +37,8 @@ camera -45 15 3.4 -60 .39 -1396.20
 wait 1.6
 expect engines_running == 1
 expect idle_outlets == 1
+expect water_wakes >= 1
+expect water_wake_map == 1
 expect prop_phase > .2
 expect prop_jet == 0
 capture bowrider.png
@@ -79,10 +82,27 @@ set boat_yaw 0
 camera -24 22 4.1 -24 .32 -1394.95
 wait 1.6
 expect idle_outlets == 3
+expect water_wakes >= 3
 expect wash_centre == 0
 expect prop_jet == 0
 expect drive_force == 0
 capture angler.png
+# Check the water at the same lens after prolonged circulation, shutdown and restart.
+wait 8
+capture settled.png
+tap I
+wait .25
+expect idle_outlets == 0
+expect water_wake_map == 1
+wait .9
+capture resting.png
+tap I
+wait .08
+capture pickup.png
+wait .85
+expect idle_outlets == 3
+expect water_wakes >= 3
+capture running.png
 camera 7 -10 2.45 -24 -.41 -1394.95
 wait .45
 capture angler_hubs.png
@@ -101,6 +121,7 @@ set boat_yaw 0
 camera 27 19 3.5 12 .22 -1397.3
 wait 1.6
 expect idle_outlets == 1
+expect water_wakes >= 1
 expect reverse_bucket > .45
 expect boat_speed < .3
 capture jet.png
@@ -124,6 +145,7 @@ set boat_yaw 0
 camera -29 18 2.4 48 .22 -1398.57
 wait 1.6
 expect idle_outlets == 1
+expect water_wakes >= 1
 expect drive_force == 0
 expect spark_rpm > 1250
 capture spark.png

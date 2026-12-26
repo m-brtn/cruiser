@@ -809,7 +809,9 @@ when you hand back the helm. A shared switch, immediate starting and the automat
 cut-out with the key still on are simplifications.
 
 In neutral, look just astern of the lower units on **Bowrider**, **Angler** and **Sport Cruiser**. Bubbles
-rise from each submerged outlet. The propellers can turn slowly in the moving water without driving the boat.
+rise from each submerged outlet. Small ripples build up around each leg. Only the stronger pulses
+leave a trace of froth, and the water settles after shutdown. The propellers can turn slowly in the
+moving water without driving the boat.
 The fraction of the exhaust leaving below water, the amount of foam and the rate of free rotation are estimates.
 **Jet 190** and **Spark 90** stir the surface with water diverted at the gate. The neutral flow on Spark is a
 visual approximation with no extra steering force. The normal powered wake takes over as the throttle opens.

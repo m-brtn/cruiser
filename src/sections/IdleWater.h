@@ -7,8 +7,8 @@
 
 namespace demo {
 
-// Circulation in neutral. Pulse the actual water surface without adding whitewater. The wake solver
-// carries ripples away when the engine stops or the leg lifts. Only a submerged eye sees air bubbles.
+// Circulation in neutral. The wake solver carries the displaced water and a trace of froth
+// away when the engine stops or the leg lifts. Only a submerged eye sees individual bubbles.
 struct IdleWater {
     using Scene = quench::render::Scene;
     using V = glm::vec3;
@@ -53,7 +53,9 @@ struct IdleWater {
             return;
         }
         ++count;
-        if (!s.wake) s.wake = scene.addWake({.halfLength = .55f, .halfWidth = .30f, .draft = 0, .foam = 0});
+        // The small volume displaced by a burst rises on the aft side and falls back
+        // towards the leg. Use a balanced source in the wave map so no water accumulates.
+        if (!s.wake) s.wake = scene.addWake({.halfLength = .32f, .halfWidth = .31f, .draft = .058f});
         // Estimate the time for the first bubbles to reach the surface. The two sides of the
         // rising column arrive in uneven pulses, leaving a short, moving crest between them.
         s.rise += (target - s.rise) * (1.f - std::exp(-dt / (out.jet ? .19f : .32f)));
@@ -63,16 +65,21 @@ struct IdleWater {
         const glm::vec2 along(out.axis.x, out.axis.z);
         const glm::vec2 side(-along.y, along.x);
         const glm::vec2 hub(out.at.x, out.at.z);
-        const float radius = out.jet ? .143f : .11f;
-        const float power = strength * (out.jet ? .46f : .54f);
+        const float radius = out.jet ? .155f : .122f;
+        const float power = strength * (out.jet ? .56f : .73f);
         const auto drift = glm::vec2(current.x, current.z) * .15f;
         const auto centre = hub + drift + .043f * std::sin(3.2f * t) * side;
         const auto spread = (out.jet ? .14f : .055f) * side;
-        const auto axis = glm::normalize(along + side * (.25f * std::sin(4.1f * t)));
+        const auto axis = along + side * (.25f * std::sin(4.1f * t));
         const float other = .48f - .22f * std::sin(7.1f * t) + .16f * std::cos(15.8f * t);
-        scene.setWakeWithLoads(s.wake, out.at, -along, 0, 0, {},
+        // Only the stronger pulses break through. Feed the wake's advected foam field sparingly
+        // so the surface carries each trace away from the rising water. No visible underwater jet.
+        const float burst = glm::smoothstep(.45f, .98f, beat);
+        const float flow = strength * (.07f + .44f * burst + .08f * other);
+        const float froth = (out.jet ? .038f : .054f) * glm::smoothstep(.59f, .96f, std::max(beat, other));
+        scene.setWakeWithLoads(s.wake, {centre.x, out.at.y, centre.y}, axis, flow, 0, {},
                                {.port = centre - spread, .starboard = centre + spread, .direction = axis,
-                                .thrust = {power * beat, power * other}, .radius = radius, .foam = 0});
+                                .thrust = {power * beat, power * other}, .radius = radius, .foam = froth});
 
         // At the submerged lens, resolve individual bubbles rising from the end of the shaft.
         s.bubbles += dt * density * strength * (out.jet ? 390.f : 320.f) * beat;
