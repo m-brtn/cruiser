@@ -30,7 +30,7 @@ struct Bowrider {
     // The helm. The axis of the wheel and that of the dials point at the driver.
     static constexpr V hub{.612f, .806f, -.524f}, wheelAxis{0, .4538f, .8911f};
     static constexpr V throttle{1.01486f, .705f, -.43f};
-    static constexpr V knots{.664f, .9314f, -.77594f}, revs{.548f, .9314f, -.77594f}, trim{.762f, .89145f, -.75314f};
+    static constexpr V knots{.698f, .9314f, -.77594f}, revs{.566f, .9314f, -.77594f}, trim{.800f, .89145f, -.75314f};
     static constexpr V dialAxis{0, .49559f, .86856f};
     static constexpr float topSpeed = 50.f, topRevs = 7000.f; // ends of the two scales (knots, 1/min)
 
