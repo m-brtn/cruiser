@@ -28,7 +28,14 @@ class Director {
         std::array<float, 9> first, last;
         bool bearing;
     };
+    // A camera bolted to the boat: its place in her frame, the way it looks and its lens, from the first to the last key.
+    struct Mount {
+        double clock;
+        float duration;
+        std::array<float, 6> first, last;
+    };
     std::optional<Move> m_move;
+    std::optional<Mount> m_mount;
     std::vector<Cue> m_cues;
     double m_cueStart = 0;
     bool m_duo = false, m_airCam = false, m_lock = false;
@@ -60,6 +67,24 @@ class Director {
         view.up = glm::vec3(glm::rotate(glm::mat4(1), glm::radians(key[8]), axis) * glm::vec4(0, 1, 0, 0));
     }
 
+    void ride(OrbitCamera& view, double time, const glm::mat4& boat) const {
+        const Mount& mount = *m_mount;
+        float t = std::clamp(float(time - mount.clock) / mount.duration, 0.f, 1.f);
+        t = t * t * (3.f - 2.f * t);
+        std::array<float, 6> key{};
+        for (size_t i = 0; i < key.size(); ++i) key[i] = glm::mix(mount.first[i], mount.last[i], t);
+        const float yaw = glm::radians(key[3]), pitch = glm::radians(key[4]);
+        // The orbit camera looks from its eye along minus this direction.
+        const glm::vec3 back(std::sin(yaw) * std::cos(pitch), -std::sin(pitch), std::cos(yaw) * std::cos(pitch));
+        const auto away = glm::normalize(glm::mat3(boat) * back);
+        view.yaw = std::atan2(away.x, away.z);
+        view.pitch = std::asin(glm::clamp(away.y, -1.f, 1.f));
+        view.distance = 1.5f;
+        view.target = glm::vec3(boat * glm::vec4(key[0], key[1], key[2], 1)) - view.distance * away;
+        view.up = glm::normalize(glm::vec3(boat[1]));
+        view.fovY = glm::radians(key[5]);
+    }
+
 public:
     bool duo() const { return m_duo; }
 
@@ -77,7 +102,8 @@ public:
             }
             return true;
         }
-        if (name != "cue" && name != "duo" && name != "track" && name != "bearing") return std::nullopt;
+        if (name != "cue" && name != "duo" && name != "track" && name != "bearing" && name != "deck")
+            return std::nullopt;
         std::string line(value);
         std::replace(line.begin(), line.end(), ',', ' ');
         std::istringstream input(line);
@@ -90,6 +116,23 @@ public:
             s.m_plane.yaw = glm::radians(yaw);
             s.m_plane.alignFloats();
             m_duo = true;
+        } else if (name == "deck") {
+            Mount mount{.duration = 1.f};
+            std::vector<float> keys;
+            for (float v; input >> v;) keys.push_back(v);
+            if (!input.eof() || (keys.size() != 6 && keys.size() != 13)) return false;
+            if (keys.size() == 13) {
+                mount.duration = keys.front();
+                keys.erase(keys.begin());
+            }
+            std::copy_n(keys.begin(), 6, mount.first.begin());
+            std::copy_n(keys.end() - 6, 6, mount.last.begin());
+            const auto sound = [](const auto& key) { return key[5] > 0 && key[5] < 180 && std::abs(key[4]) < 90; };
+            if (mount.duration <= 0 || !sound(mount.first) || !sound(mount.last)) return false;
+            mount.clock = s.sectionTime;
+            m_mount = mount;
+            if (s.m_riderView) s.riderView(0);
+            s.cameraCut = true;
         } else if (name == "cue") {
             std::vector<Cue> cues;
             while (!(input >> std::ws).eof()) {
@@ -113,6 +156,7 @@ public:
             move.clock = s.sectionTime;
             move.bearing = name == "bearing";
             m_move = move;
+            m_mount.reset();
             if (s.m_riderView) s.riderView(0);
             s.cameraCut = true;
         }
@@ -144,7 +188,9 @@ public:
         const auto& boat = s.m_boat;
         const bool air = s.flying() || m_airCam;
         if (!s.m_riderView) {
-            if (air)
+            if (m_mount)
+                ride(camera, s.sectionTime, boat.transform);
+            else if (air)
                 aim(camera, s.sectionTime, plane.pos, plane.altitude, plane.yaw + glm::radians(180.f));
             else
                 aim(camera, s.sectionTime, m_lock ? m_origin : boat.position, boat.height,

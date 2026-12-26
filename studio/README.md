@@ -52,6 +52,7 @@ Each recorded frame advances five physics steps at 120 Hz. Slow rendering change
 | --- | --- |
 | `set track` | Duration followed by two comma-separated camera keys. Each key contains yaw, pitch, distance, target height, longitudinal offset, lateral offset, vertical field of view, height follow and roll. The camera follows the subject's heading. |
 | `set bearing` | Same keys with a world-relative heading. |
+| `set deck` | A camera fixed to the boat: metres to starboard, up and aft, then yaw, pitch and vertical field of view. Two such keys after a duration move it from one to the other. It heels and pitches with her. |
 | `set lock 1` | Anchor the camera path to the current boat position and yaw. Release with `set lock 0`. |
 | `set cue 0,1,1,1.76,1,-1` | Timed triples of seconds, power and helm. This example holds full power and changes from right to left at 1.76 seconds. |
 | `set rider_view 1` | Use the helm camera. The next track or bearing returns to the exterior camera. |
