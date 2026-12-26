@@ -1,0 +1,56 @@
+# The Angler with her engines half up, as in the shallows: a gentle trigger creeps and leaves them there, a full one makes the
+# propellers push them back to the trim range, and at 38 degrees only the centre engine still has cooling water. Flat
+# water without wind.
+section water
+windows off
+set quality medium
+set clouds off
+set cruise angler
+until outboard_ready == 1 12
+set sea calm
+set wind 0
+set swell 0
+set time_of_day 14
+set boat_x -60
+set boat_z -1400
+set boat_yaw 0
+set follow 1
+camera 24 12 11
+gamepad attach
+set engine_tilt 28
+gamepad axis righttrigger .33
+wait 8
+expect engine_tilt == 28
+expect engines_running == 3
+expect engine_heat == 0
+expect engine_rpm > 1500
+expect engine_rpm < 2000
+expect boat_speed > .4
+expect boat_speed < 4
+capture creep.png
+gamepad axis righttrigger 1
+until engine_tilt == 20 4
+wait 2
+expect engine_tilt == 20
+expect engine_rpm > 2500
+gamepad axis righttrigger 0
+wait 1
+# The outer two run hot and stop. The centre one runs on for as long as the driver likes.
+set engine_tilt 38
+until engines_hot > 0 18
+expect engines_hot == 2
+expect engines_running == 3
+capture two_hot.png
+until engines_hot == 0 22
+wait .3
+expect engines_running == 1
+expect engine_heat == 0
+wait 3
+expect engines_running == 1
+capture one_running.png
+# Lowered, they start again.
+set engine_tilt 10
+wait .5
+expect engines_running == 3
+capture three.png
+quit

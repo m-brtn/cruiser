@@ -1,5 +1,5 @@
-# The Bowrider's single outboard: trim under way, tilt to the stop, no thrust and no wash with the propeller out of the
-# water, and thrust again on the way down. Flat water without wind.
+# The Bowrider's single outboard: trim under way, tilt to the stop with the lever at rest, an engine that runs hot and stops
+# with its intake in the air, and the lever that brings it down again. Flat water without wind.
 section water
 windows off
 set helm 1
@@ -42,23 +42,29 @@ expect d_boat_pitch > .3
 expect boat_speed > 6
 expect prop_foam > 0
 capture trim.png
-# To the stop with the lever still ahead: she loses her way.
+# Under power the switch does not take the engine beyond the trim range.
+tap E
+wait .1
+tap E
+wait 2.5
+expect engine_tilt == 20
+expect engine_tilting == 0
+expect boat_speed > 6
+# With the lever at rest it goes on to the stop. The engine idles there until it has been too long without cooling water.
+up W
+wait 1
 tap E
 wait .1
 tap E
 until engine_tilt > 61.9 8
 until engine_tilting == 0 2
-expect engines_running == 0
-until boat_speed < 1 25
-down D
-wait 1
-expect boat_throttle > .9
-expect prop_ribbon == 0
-expect prop_foam == 0
+expect engines_running == 1
+expect engine_rpm > 700
+expect engine_rpm < 2000
 expect prop_jet == 0
-expect wash_port == 0
 capture up.png
-up D
+until engines_hot == 1 20
+capture hot.png
 tap V
 wait .4
 expect rider_view == 1
@@ -67,12 +73,31 @@ tap V
 wait .4
 capture overview_up.png
 tap C
+until engines_running == 0 25
+expect engines_hot == 0
+expect prop_ribbon == 0
+expect prop_foam == 0
+expect wash_port == 0
+until boat_speed < 1 25
+capture off.png
+# The lever does nothing with the propeller in the air. Lowered into the water the engine starts again, and the thrust
+# brings it down to the trim range.
+down W
+wait 2
+expect engine_tilt > 61.9
+expect engines_running == 0
+down Q
+until engine_tilt < 30 6
+up Q
+until engine_tilt == 20 5
 wait .3
+expect engines_running == 1
+expect engine_tilting == 0
+wait 2
+expect boat_speed > 1
 tap Q
 wait .1
 tap Q
-until engine_tilt < 30 6
-expect engines_running == 1
 until engine_tilt == 0 8
 wait 2
 expect boat_speed > 2

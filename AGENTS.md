@@ -136,6 +136,16 @@ for new additions to existing materials as well.
   No dark webbing along the edges.
 - Run bimini_top, water_bimini, water_bimini_touch and water_bimini_fleet.
 
+## Behaviour of real equipment
+
+- How an engine, a drive, a sail or an instrument behaves comes from the manufacturers' manuals, as its shape does: its
+  limits, cut-outs, alarms and what it does by itself. Read them before writing the rule. Link the pages in the devlog.
+- Do not invent a limit to suit the game. The outboards once switched off at 40° of tilt, which no manual describes.
+- Where the game has to simplify, say so to the maintainer at once, and mark it as a simplification or an estimate in
+  the code and in README.md.
+- A change of behaviour goes to the boats that have the function already. A new mechanism for another boat is a task of
+  its own. Ask first.
+
 ## Outboard tilt
 
 - The outboards of Angler and Bowrider trim and tilt. Their motion is one file that the generators, the
@@ -152,13 +162,17 @@ for new additions to existing materials as well.
   the engines through the whole range with the wheel amidships and hard over and lists every contact with the hull and
   between the engines.
 - Export with `tools/assets/import_vessels.py`. `rig_vessels.py` binds the brackets and the sleeves to their joints.
-- Power falls with the angle: full to 20°, a fifth at 25°, and from 40° the engines are off. Thrust, the jet, the
-  foam and the spray also end as soon as a propeller is out of the water, whatever the angle.
+- No angle switches an engine off. Up to 20° it gives full power, beyond that it runs slowly (a fifth from 25°). A lever
+  held ahead or astern stops the way up at 20°, and the thrust of a propeller in the water brings raised engines back
+  down to it, as on a Mercury. With the propellers in the air the lever does nothing.
+- An intake in the air means no cooling water: the alarm after 15 seconds, and 20 seconds later the engine stops, as on a
+  Honda (`OutboardCooling.h`). It starts again in the water. Each engine of Angler has its own state.
+- Thrust, the jet, the foam and the spray end as soon as a propeller is out of the water, whatever the angle.
 - Look at both boats from astern, from the side and from the cockpit, on the way up and down, with the wheel hard over,
   and at a mooring. The engines stay as they were left when the player changes boats.
-- Run outboard_tilt, water_tilt, water_tilt_bowrider, water_tilt_fleet and water_tilt_touch, then water_outboard and
-  water_planing for the engines left down.
-- The motion has no sound yet.
+- Run outboard_tilt, water_tilt, water_tilt_shallows, water_tilt_bowrider, water_tilt_fleet and water_tilt_touch, then
+  water_outboard and water_planing for the engines left down.
+- The motion and the alarm have no sound yet.
 
 ## Multi-engine helms
 

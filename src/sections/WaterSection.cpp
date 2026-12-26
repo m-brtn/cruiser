@@ -3978,10 +3978,29 @@ public:
     OutboardTilt& engineTilt() { return m_craft ? m_craft.tilt : m_launchTilt; }
     const OutboardTilt& engineTilt() const { return m_craft ? m_craft.tilt : m_launchTilt; }
     float tiltLimit() const { return (m_craft ? OutboardTilt::angler : OutboardTilt::rivaro).limit; }
+    // The most that the outboards of the boat at hand give, however far the lever is pushed.
+    float outboardPower() const {
+        if (!hasOutboards()) return 1.f;
+        if (!m_craft) return launchPower();
+        float most = 0.f;
+        for (std::size_t i = 0; i < m_craft.cooling.size(); ++i) most = std::max(most, m_craft.outboardPower(i));
+        return most;
+    }
+    TiltReadout tiltReadout() const {
+        const auto engines = m_craft ? std::span<const OutboardCooling>(m_craft.cooling)
+                                     : std::span<const OutboardCooling>(&m_launchCooling, 1);
+        const auto stopped = std::ranges::count_if(engines, &OutboardCooling::stopped);
+        return {&engineTilt(), tiltLimit(), int(engines.size()), int(engines.size() - stopped),
+                std::ranges::any_of(engines, &OutboardCooling::hot)};
+    }
+    float launchPower() const {
+        return m_launchCooling.stopped ? 0.f : OutboardTilt::power(m_launchTilt.angle, m_launchCooling.hot());
+    }
     // What the lever asks of the engines after the tilt has had its say.
-    float engineDemand() const { return m_throttle * (hasOutboards() ? OutboardTilt::power(engineTilt().angle) : 1.f); }
+    float engineDemand() const { return glm::clamp(m_throttle, -outboardPower(), outboardPower()); }
     float engineDemand(const VesselMotion& ship, Vessel id) const {
-        return ship.m_throttle * (id == Vessel::Bowrider && !m_craft ? OutboardTilt::power(m_launchTilt.angle) : 1.f);
+        const float most = id == Vessel::Bowrider && !m_craft ? launchPower() : 1.f;
+        return glm::clamp(ship.m_throttle, -most, most);
     }
     int riderViews() const {
         if (!m_helm || m_strategy || flying() || m_car || showingDispatch()) return 0;
@@ -4205,7 +4224,7 @@ public:
             auto display = instruments(252, 112);
             helmDisplay(display, m_boatSpeed, m_boat.yaw, roll, m_rudder, engineDemand(), capsized(), m_craft,
                         hasRoofPanel() ? &m_roof : nullptr, 
-                        hasTilt() ? TiltReadout{&engineTilt(), tiltLimit(), bool(m_craft)} : TiltReadout{}, mobile,
+                        hasTilt() ? tiltReadout() : TiltReadout{}, mobile,
                         m_detailHud);
             reserved[used++] = {display.at(-126, -70), display.at(126, 5)};
         }
@@ -4761,17 +4780,46 @@ public:
         return e;
     }
 
+    // The grilles of the cooling water are in the sides of the gearcase, above and ahead of the propeller. Their place is an
+    // estimate. In the trim range the way of the boat feeds them, also on the plane.
+    bool intakeSubmerged(const VesselMotion& ship, Vessel id, unsigned i) const {
+        if ((m_craft ? m_craft.tilt : m_launchTilt).angle <= OutboardTilt::trimRange) return true;
+        const glm::vec3 p(driveHub(ship, id, i) * glm::vec4(0, .10f, -.30f, 1));
+        return m_desc.level + waterAt({p.x, p.z}) > p.y;
+    }
+
+    // The lever as the tilt feels it. Only the thrust of a propeller in the water pushes a raised engine down.
+    float tiltLever(const VesselMotion& ship, Vessel id) const {
+        if ((m_craft ? m_craft.tilt : m_launchTilt).angle <= OutboardTilt::trimRange) return ship.m_throttle;
+        for (unsigned i = 0; i < engineCount(id); ++i)
+            if (!(m_craft ? m_craft.cooling[i] : m_launchCooling).stopped && driveImmersion(ship, id, i) > .5f)
+                return ship.m_throttle;
+        return 0.f;
+    }
+
     void turnEngines(float dt) {
+        // Whoever leaves a boat switches her engines off.
+        const bool ashore = m_car || flying();
+        if (!m_strategy && (m_craft || m_model != Vessel::Bowrider || ashore)) m_launchCooling.leave();
+        if (!m_strategy && ashore)
+            for (auto& engine : m_craft.cooling) engine.leave();
+        for (auto& dock : m_parked)
+            for (auto& engine : dock.model.cooling) engine.leave();
         for (const auto id : {Vessel::Bowrider, Vessel::Cruiser, Vessel::Yacht}) {
             if (!m_strategy && id != m_model) continue;
             auto& ship = id == m_model ? static_cast<VesselMotion&>(*this) : m_berths[int(id)];
             std::array<EngineRevs::Engine, EngineRevs::most> engines;
             unsigned count = 0;
-            // Lifted out of the shallows the engines are switched off: their water intakes would run dry.
-            const bool lifted = threeOutboards(id) ? OutboardTilt::off(m_craft.tilt.angle)
-                                                   : id == Vessel::Bowrider && !m_craft && OutboardTilt::off(m_launchTilt.angle);
-            if (!ship.capsized() && !lifted && (m_strategy || (!m_car && !flying())))
-                for (; count < engineCount(id); ++count) engines[count] = engineDemand(ship, id, count);
+            if (!ship.capsized() && (m_strategy || (!m_car && !flying())))
+                for (; count < engineCount(id); ++count) {
+                    // Raised so far that its intake is in the air, an outboard runs hot and stops in the end.
+                    auto* cooling = threeOutboards(id)                    ? &m_craft.cooling[count]
+                                    : id == Vessel::Bowrider && !m_craft ? &m_launchCooling
+                                                                         : nullptr;
+                    if (cooling) cooling->update(intakeSubmerged(ship, id, count), dt);
+                    engines[count] = engineDemand(ship, id, count);
+                    if (cooling && cooling->stopped) engines[count].nominal = engines[count].load = 0.f, engines[count].idle = 1.f;
+                }
             ship.m_revs.seed = 1u + unsigned(id) + 4u * unsigned(id == Vessel::Bowrider && m_craft ? m_craft.type : 0);
             const float trim = std::asin(glm::clamp(-ship.m_boat.transform[2].y, -1.f, 1.f));
             ship.m_revs.update(std::span(engines).first(count), trim, dt);
@@ -4787,11 +4835,13 @@ public:
         }
         const auto touch = m_roof.advance(dt);
         m_craft.bimini.advance(dt);
-        m_craft.tilt.advance(dt, OutboardTilt::angler.limit);
+        m_craft.tilt.advance(dt, OutboardTilt::angler.limit, threeOutboards(m_model) ? tiltLever(*this, m_model) : 0.f);
         // Whoever steers by the chart lets the engine down first.
         if (m_strategy && m_launchTilt.angle > 0 && !(m_strategy->driving() && m_strategy->selected == Vessel::Bowrider))
             m_launchTilt.run = -1;
-        m_launchTilt.advance(dt, OutboardTilt::rivaro.limit);
+        const bool launched = m_strategy || (!m_craft && m_model == Vessel::Bowrider);
+        m_launchTilt.advance(dt, OutboardTilt::rivaro.limit,
+                             launched ? tiltLever(vessel(Vessel::Bowrider), Vessel::Bowrider) : 0.f);
         // A top left on its way finishes at the mooring. So do engines on their way to a stop.
         for (auto& dock : m_parked) {
             dock.model.bimini.advance(dt);
@@ -4904,7 +4954,7 @@ public:
                                     : sport            ? .64f + .12f * load
                                                        : .57f;
             for (unsigned i = 0; i < audioBoat.engines.size(); ++i) {
-                if (i >= count || (m_craft.rigged() && load < .015f)) {
+                if (i >= count || (m_craft.rigged() && load < .015f) || ship.m_revs.crank[i] <= 0.f) {
                     audioBoat.engines[i].stop(mix);
                     continue;
                 }
@@ -5804,7 +5854,12 @@ public:
         if (name == "bimini") return m_craft.bimini.share;
         if (name == "engine_tilt") return engineTilt().degrees();
         if (name == "engine_tilting") return engineTilt().moving();
-        if (name == "engines_running") return double(m_revs.count());
+        if (name == "engines_running")
+            return double(std::ranges::count_if(m_revs.crank, [](float rpm) { return rpm > 0.f; }));
+        if (name == "engines_hot") return m_craft ? double(std::ranges::count_if(m_craft.cooling, &OutboardCooling::hot))
+                                                  : double(m_launchCooling.hot());
+        if (name == "engine_heat") return m_craft ? m_craft.cooling[1].heat : m_launchCooling.heat;
+        if (name == "engine_rpm") return m_revs.crank[m_craft ? 1 : 0];
         if (name == "bimini_moving") return m_craft.bimini.moving();
         if (name == "sail_force") return glm::length(m_craft.loads.air);
         if (name == "drive_force") return glm::length(m_craft.loads.propulsion);
@@ -6742,6 +6797,7 @@ public:
         m_tenders.clear();
         m_launchGear = {};
         m_launchTilt = {};
+        m_launchCooling = {};
         m_yardLaunches.clear();
         m_balconies.clear();
         m_locker = {};
@@ -7192,9 +7248,8 @@ private:
             m_wheelhouse = m_scans->loadTexture("materials/marine/marine_wheelhouse.ktx2");
         if (!angler && m_wheelhouse.ready()) display.trim(*m_scene, m_wheelhouse->texture(), m_embossing->texture());
         if (!dressBridge(display)) return false;
-        // The batteries keep the displays on when the engines are switched off for the tilt.
-        const bool lifted = angler && OutboardTilt::off(m_craft.tilt.angle);
-        if (!occupied || ship.capsized() || ship.m_revs.count() != (lifted ? 0u : angler ? 3u : 2u)) return false;
+        // The batteries keep the displays on when the engines have stopped.
+        if (!occupied || ship.capsized() || ship.m_revs.count() != (angler ? 3u : 2u)) return false;
         const auto at = ship.m_boat.position;
         BridgeDisplay::Contacts targets;
         for (const auto& buoy : m_buoys) targets.add(buoy.position);
@@ -7519,6 +7574,7 @@ private:
     };
     std::vector<YardLaunch> m_yardLaunches;
     OutboardTilt m_launchTilt; // there is one Bowrider to drive in every mode
+    OutboardCooling m_launchCooling;
     static constexpr float yachtPropSpeed = 32.f, cruiserPropSpeed = 114.f, outboardPropSpeed = 131.f;
     float propSpeed() const {
         return isYacht() ? yachtPropSpeed : m_cruiser ? cruiserPropSpeed : outboardPropSpeed;
@@ -11801,8 +11857,8 @@ private:
         // Release all water loads when the hull clears a crest.
         const float grip = glm::clamp(m_buoyancy.submerged(m_hull) / (0.25f - 0.19f * loads.support), 0.f, 1.f);
         const float up = outboard ? m_launchTilt.angle : 0.f;
-        float push = m_throttle * hullSpec().thrust * std::cos(angle) * grip;
-        if (up > 0) push *= OutboardTilt::power(up) * driveImmersion(*this, m_model, 0);
+        float push = engineDemand() * hullSpec().thrust * std::cos(angle) * grip;
+        if (up > 0) push *= driveImmersion(*this, m_model, 0);
         bodies.AddForce(m_hull, -starboard * (across * hullSpec().mass * 3.f * grip));
         if (isYacht()) {
             bodies.AddForce(m_hull, ahead * push);

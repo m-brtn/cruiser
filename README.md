@@ -810,15 +810,27 @@ ends that. The whole way takes about ten seconds: slowly over the first 20 degre
 
 - **Up to 20°** is trim. The engines give full power. In calm water the bow rises a little with each step and the boat
   loses some speed at the end of the range.
-- **From 20° to 40°** is for shallow water. The power falls to about a fifth and the wheel turns the engines less and less.
-- **Above 40°** the engines are switched off. The displays stay on.
+- **Above 20°** is for shallow water and for the mooring. The engines run slowly, with about a fifth of the power at most,
+  and the wheel turns them less and less.
+- **A lever held ahead or astern** for about a second makes the propellers push raised engines back to 20°, and under power they
+  do not go beyond it. Short pushes and a gentle trigger creep on without lowering them. With the propellers in the air
+  the lever does nothing.
+
+No angle switches the engines off. Their cooling water comes in at the gearcase, and with that in the air they run hot. After
+15 seconds **No cooling water** lights up, and 20 seconds later the engine stops. On Angler the outer two lose their water at
+about 34° and the centre one at 44°, so in between only the centre one keeps running. Lower a stopped engine and it starts
+again in the water. Whoever leaves the boat switches the engines off. Boats at a mooring keep them as high as you left them.
 
 A propeller that has left the water gives no thrust, and its jet, foam and spray are gone. Angler stops at 64° and
-Bowrider at 62°, where the cowls come close to the hulls. Boats at a mooring keep their engines as you left them.
-The angles come from Yamaha's owner's manuals and the shapes of the two hulls. The speeds and the power on the way up are
-estimates. The motion has no sound yet.
+Bowrider at 62°, where the cowls come close to the hulls.
 
-Check it with `water_tilt`, `water_tilt_bowrider`, `water_tilt_fleet`, `water_tilt_touch` and `outboard_tilt`.
+The rules follow the manuals: the trim range and the way back to it above 2000 rpm those of Mariner and Mercury, slow running
+beyond it those of Mercury and Suzuki, the alarm and the 20 seconds those of Honda. The angles of the brackets come from Yamaha's
+and from the shapes of the two hulls. Estimates are the speeds of the motion, the fifth of the power, the push of the lever that
+counts as more than 2000 rpm, the 15 seconds until the alarm and the place of the intakes. An engine that starts by itself in the
+water is a simplification, the game has no ignition key. The motion and the alarm have no sound yet.
+
+Check it with `water_tilt`, `water_tilt_shallows`, `water_tilt_bowrider`, `water_tilt_fleet`, `water_tilt_touch` and `outboard_tilt`.
 
 ### Trim and heel under way
 

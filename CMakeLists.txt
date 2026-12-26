@@ -639,7 +639,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             water_instruments water_dials water_seats water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
             water_rig water_eelgrass water_turbo water_deflector water_slow_turn water_dry_prop water_astern water_heel water_roof
             water_heel_bowrider water_lamps_bowrider
-            water_bimini water_bimini_fleet water_tilt water_tilt_bowrider water_tilt_fleet
+            water_bimini water_bimini_fleet water_tilt water_tilt_shallows water_tilt_bowrider water_tilt_fleet
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
             water_gamepad water_trees water_groves water_distance water_coral_garden
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle

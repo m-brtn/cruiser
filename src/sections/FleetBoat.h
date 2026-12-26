@@ -2,6 +2,7 @@
 
 #include "BiminiTop.h"
 #include "CockpitWater.h"
+#include "OutboardCooling.h"
 #include "OutboardTilt.h"
 #include "SailPrint.h"
 #include "SailRig.h"
@@ -101,6 +102,7 @@ struct FleetBoat {
     V jetPanel{}; // Lever, speed hand and drive hand angles from the authored rest pose.
     BiminiTop bimini; // The Jet 190's folding top, furled when she is launched.
     OutboardTilt tilt; // Power trim and tilt of the Angler's three engines, which move together.
+    std::array<OutboardCooling, 3> cooling; // Each has its own pump: the outer two come out of the water first.
     float airTime = 0.f;
 
     // Saltwind nozzle pivots relative to the design waterline.
@@ -397,6 +399,11 @@ struct FleetBoat {
         }
     }
 
+    // The most that one of the Angler's engines gives at the tilt and the temperature it has.
+    float outboardPower(std::size_t i) const {
+        return cooling[i].stopped ? 0.f : OutboardTilt::power(tilt.angle, cooling[i].hot());
+    }
+
     // How far the hull has come onto the plane, as BoatDynamics takes it: 0 afloat, 1 planing.
     float onPlane(float speed) const {
         const float planing = dynamics.hulls.front().planingSpeed;
@@ -470,7 +477,9 @@ struct FleetBoat {
             const float angle = control.helm * drive.helm;
             for (size_t i = 0; i < outboards.size(); ++i) {
                 const auto swivel = outboardPose(outboards[i], angle, tilt.angle);
-                dynamics.drives[i].command *= OutboardTilt::power(tilt.angle);
+                auto& command = dynamics.drives[i].command;
+                const float most = outboardPower(i);
+                command = std::clamp(command, -most, most);
                 dynamics.drives[i].outlet = V(swivel * glm::vec4(anglerOutlet(outboards[i]), 1));
                 dynamics.foils[1 + i].centre = V(swivel * glm::vec4(anglerFoil(outboards[i]), 1));
             }

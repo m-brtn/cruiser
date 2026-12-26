@@ -57,7 +57,8 @@ struct OutboardTilt {
                                   {.260f, .190f}};
     static constexpr float wing = .056f;                     // the Angler's outer engines stand this much higher
     static constexpr float trimRange = glm::radians(20.f);   // the engines run at full power up to here
-    static constexpr float shallows = glm::radians(40.f);    // and slowly up to here, then they are switched off
+    static constexpr float slow = .22f;                      // the most that the lever gets above it
+    static constexpr float ahead = .30f, patience = .8f;     // the lever that asks for more, and for how many seconds
     static constexpr float trimSpeed = glm::radians(4.5f), tiltSpeed = glm::radians(9.f); // rad/s
     static constexpr float gather = .18f;                    // s for the pump to come up to speed
     static constexpr float twice = .40f;                     // s between the presses that send the engines all the way
@@ -66,21 +67,30 @@ struct OutboardTilt {
 
     float angle = 0, rate = 0; // rad, rad/s
     int run = 0;               // 1 or -1 while the engines go to a stop by themselves
+    bool pushed = false;       // the propellers push harder than the tilt ram can hold
 
     bool moving() const { return rate != 0; }
     float degrees() const { return glm::degrees(angle); }
 
     void place(float at) {
         angle = std::max(0.f, at);
-        rate = 0;
+        rate = pressed = 0;
         run = held = last = asked = 0;
+        pushed = false;
     }
 
     // The switch on the lever for the frame to come: 1 up, -1 down, 0 let go.
     void press(int way) { asked = way; }
 
     // Two quick presses the same way run to the stop, as with Yamaha's TotalTilt. The next press takes over.
-    void advance(float dt, float limit) {
+    //
+    // Above about 2000 rpm a Mariner or Mercury does not go beyond the trim range, and the thrust brings one that is tilted
+    // further back to it. Here the lever stands for the revs: a short push only creeps through the shallows, a lasting one
+    // brings the engines down. The caller passes 0 while no propeller pushes, in the air or on an engine that has stopped.
+    // Nothing else than the switch lowers them any further.
+    void advance(float dt, float limit, float lever = 0) {
+        pressed = std::abs(lever) > ahead ? pressed + dt : 0.f;
+        pushed = pressed > patience;
         since += dt;
         if (const int now = std::exchange(asked, 0); now != held) {
             if (now != 0) {
@@ -90,29 +100,34 @@ struct OutboardTilt {
             }
             held = now;
         }
-        const int way = held != 0 ? held : run;
-        const bool stopped = way == 0 || (way > 0 ? angle >= limit : angle <= 0);
+        int way = held != 0 ? held : run;
+        const float top = pushed ? std::min(trimRange, limit) : limit;
+        const float bottom = pushed && angle > top && way >= 0 ? top : 0.f;
+        if (pushed && angle >= top) {
+            if (way > 0) run = 0;
+            way = angle > top ? -1 : std::min(way, 0);
+        }
+        const bool stopped = way == 0 || (way > 0 ? angle >= top : angle <= bottom);
         // Beyond the trim range only the long central ram lifts, and it does so faster.
         const float speed = glm::mix(trimSpeed, tiltSpeed, glm::smoothstep(trimRange - .02f, trimRange + .06f, angle));
         const float goal = stopped ? 0.f : float(way) * speed;
         rate += glm::clamp(goal - rate, -tiltSpeed * dt / gather, tiltSpeed * dt / gather);
-        angle += rate * dt;
-        if (angle <= 0 || angle >= limit) {
-            angle = glm::clamp(angle, 0.f, limit);
-            if (rate != 0 && (angle == 0) == (rate < 0)) rate = 0;
-            if (run != 0 && (run > 0) == (angle >= limit)) run = 0;
+        const float before = std::exchange(angle, angle + rate * dt);
+        if (const float ceiling = before <= top ? top : limit; angle <= bottom || angle >= ceiling) {
+            angle = glm::clamp(angle, bottom, ceiling);
+            if (rate != 0 && (angle == bottom) == (rate < 0)) rate = 0;
+            if (run != 0 && (run > 0) == (angle >= ceiling)) run = 0;
         }
         if (stopped && std::abs(rate) < 1e-5f) rate = 0;
     }
 
     // The helm centres the engines as they leave the trim range: tilted, they would swing into the well and each other.
     static float steering(float a) { return 1 - glm::smoothstep(trimRange, glm::radians(30.f), a); }
-    // Highest demand on the engine. Beyond the trim range the brackets no longer hold it, so it may only creep, and with
-    // the water intakes near the surface it has to stop.
-    static float power(float a) {
-        return a >= shallows ? 0.f : glm::mix(1.f, .22f, glm::smoothstep(trimRange, glm::radians(25.f), a));
+    // The most that an engine gives. Beyond the trim range the brackets no longer hold it sideways, and the manuals allow
+    // slow running only: up to 1500 rpm on a Suzuki DF200, up to 2000 on a Mercury. The same goes for one that runs hot.
+    static float power(float a, bool hot = false) {
+        return hot ? slow : glm::mix(1.f, slow, glm::smoothstep(trimRange, glm::radians(25.f), a));
     }
-    static bool off(float a) { return a >= shallows; }
 
     // Offset from the tilt tube after the engine has come up.
     static P turn(P p, float a) {
@@ -246,6 +261,7 @@ struct OutboardTilt {
 private:
     int asked = 0, held = 0, last = 0;
     float since = 1;
+    float pressed = 0; // s that the lever has asked for more than slow running
 };
 
 } // namespace demo

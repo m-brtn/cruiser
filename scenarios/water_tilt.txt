@@ -1,5 +1,5 @@
-# The Angler's power trim and tilt: the keys and the pad's shoulders, two quick presses, what is left of the thrust, the
-# steering and the wash on the way up, and engines that stay up at the mooring. Flat water without wind.
+# The Angler's power trim and tilt: the keys, two quick presses, slow running beyond the trim range, engines that run hot
+# and stop with their intakes in the air, and the lever that brings them down again. Flat water without wind.
 section water
 windows off
 set quality medium
@@ -40,7 +40,15 @@ wait .5
 expect d_engine_tilt == 0
 expect engines_running == 3
 capture tilted.png
-# Two quick presses go on to the stop by themselves. On the way the propellers leave the water and the engines stop.
+# Beyond the trim range a gentle push creeps through the shallows and leaves the engines where they are.
+set engine_tilt 24
+wait .5
+set throttle .2
+wait .1
+expect engine_rpm > 700
+expect engine_rpm < 2000
+set throttle 0
+# Two quick presses go on to the stop by themselves. No angle switches the engines off.
 tap E
 wait .1
 tap E
@@ -49,42 +57,62 @@ expect engine_tilting == 1
 until engine_tilt > 63.9 6
 wait .3
 expect engine_tilting == 0
-expect engines_running == 0
+expect engines_running == 3
+expect engine_heat > 0
 capture up.png
-# No thrust, no wash and no answer to the wheel, however hard the lever is pushed.
-down W
-down D
-wait 2
-expect boat_throttle > .9
-expect drive_force < 1
-expect boat_speed < .1
-expect drive_angle < .01
-expect prop_ribbon == 0
-expect prop_foam == 0
-expect wash_port == 0
-expect wash_centre == 0
-capture idle.png
-up D
-# The displays run on the batteries: three engines at zero.
+# Without cooling water they run hot, and twenty seconds after the alarm they stop. The displays run on the batteries.
+until engines_hot == 3 20
+expect engines_running == 3
+capture hot.png
 tap V
 wait .3
 expect rider_view == 1
 until console_live == 1 5
+expect angler_rpm_centre > 500
+capture eyes_hot.png
+until engines_running == 0 25
+expect engines_hot == 0
+wait .5
 expect angler_rpm_centre == 0
+expect prop_ribbon == 0
+expect prop_foam == 0
+expect wash_port == 0
+expect wash_centre == 0
 capture eyes_up.png
 tap V
 wait .3
 capture overview_up.png
 tap C
 wait .3
-# Down again with the lever ahead: she starts to pull as the propellers go under.
+capture off.png
+# The lever does nothing with the propellers in the air. Lowered into the water the engines start again.
+down W
+wait 2
+expect engine_tilt > 63.9
+expect boat_speed < .1
+expect engines_running == 0
+down Q
+until engine_tilt < 34 6
+up Q
+expect engines_running > 0
+# There the thrust brings them down to the trim range.
+until engine_tilt == 20 5
+wait .3
+expect engine_tilt == 20
+expect engine_tilting == 0
+expect engines_running == 3
+wait 1.5
+expect drive_force > 200
+expect boat_speed > 1
+capture ahead.png
+# Under power the switch does not lift them beyond it. Only the driver lowers them further.
+down E
+wait 1
+up E
+expect engine_tilt == 20
 tap Q
 wait .1
 tap Q
-until engine_tilt < 30 6
-expect engines_running == 3
-wait .8
-expect drive_force > 200
 until engine_tilt == 0 6
 wait 1.5
 expect boat_speed > 2
@@ -96,6 +124,8 @@ wait .5
 expect prop_port > 5
 expect prop_centre > 5
 capture jets.png
+up W
+wait .5
 tap E
 wait .1
 tap E
@@ -107,7 +137,6 @@ capture jets_gone.png
 camera 24 12 11
 wait .3
 capture coasting.png
-up W
 # A relaunch puts the engines down.
 tap R
 wait .5

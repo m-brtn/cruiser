@@ -1,9 +1,11 @@
+#include "OutboardCooling.h"
 #include "OutboardTilt.h"
 
 #include <iostream>
 #include <string_view>
 
 namespace {
+using demo::OutboardCooling;
 using demo::OutboardTilt;
 using V = glm::vec3;
 
@@ -126,13 +128,84 @@ void motion() {
 
     check(OutboardTilt::steering(OutboardTilt::trimRange) == 1 && OutboardTilt::steering(glm::radians(30.f)) == 0,
           "centred beyond the trim range");
-    check(OutboardTilt::power(OutboardTilt::trimRange) == 1 && OutboardTilt::power(OutboardTilt::shallows) == 0,
-          "power by the tilt");
+    check(OutboardTilt::power(OutboardTilt::trimRange) == 1, "full power in the trim range");
+    for (const float a : {25.f, 40.f, 64.f})
+        check(OutboardTilt::power(glm::radians(a)) == OutboardTilt::slow, "slow running at any angle above it", a);
+    check(OutboardTilt::power(0, true) == OutboardTilt::slow, "a hot engine is held down");
+}
+
+// The lever and the tilt: above about 2000 rpm no outboard goes or stays beyond the trim range.
+void thrust() {
+    const float limit = OutboardTilt::angler.limit, top = OutboardTilt::trimRange;
+    const auto run = [&](OutboardTilt& t, float seconds, float lever, int way = 0) {
+        for (float s = 0; s < seconds; s += 1 / 60.f) {
+            t.press(way);
+            t.advance(1 / 60.f, limit, lever);
+        }
+    };
+    OutboardTilt t;
+    run(t, 10, 1, 1);
+    check(t.angle == top && !t.moving(), "the switch goes to the end of the trim range under power", t.degrees());
+    run(t, 1, 0);
+    run(t, 10, .25f, 1);
+    check(t.angle == limit, "and to the stop while she creeps", t.degrees());
+    run(t, 5, .25f);
+    check(t.angle == limit, "where a gentle push leaves it", t.degrees());
+    for (int i = 0; i < 5; ++i) run(t, .6f, 1), run(t, .3f, 0);
+    check(t.angle == limit, "as do short ones", t.degrees());
+    run(t, 1.5f, 1, 1);
+    check(t.angle < limit && t.moving(), "a lasting one wins against the switch", t.degrees());
+    run(t, 10, -1);
+    check(t.angle == top && !t.moving(), "and brings the engine back to the trim range, astern too", t.degrees());
+    run(t, 10, 1, -1);
+    check(t.angle == 0, "the switch takes it down from there", t.degrees());
+    // The way down goes on past the trim range if the driver has asked for that.
+    t.place(limit);
+    run(t, 10, 1, -1);
+    check(t.angle == 0, "all the way at full power", t.degrees());
+    // A run to the stop ends at the trim range for good.
+    t.place(glm::radians(5.f));
+    t.run = 1;
+    run(t, 10, 1);
+    run(t, 2, 0);
+    check(t.angle == top && t.run == 0, "a run to the stop under power", t.degrees());
+}
+
+void cooling() {
+    const auto after = [](OutboardCooling& c, bool wet, float seconds) {
+        for (float s = 0; s < seconds; s += 1 / 60.f) c.update(wet, 1 / 60.f);
+    };
+    OutboardCooling c;
+    after(c, true, 60);
+    check(!c.hot() && !c.stopped && c.heat == 0, "cool in the water");
+    after(c, false, OutboardCooling::dry - 1);
+    check(!c.hot() && !c.stopped, "no alarm at once");
+    after(c, false, 2);
+    check(c.hot() && !c.stopped, "the alarm");
+    after(c, false, OutboardCooling::grace - 3);
+    check(c.hot() && !c.stopped, "twenty seconds to lower the engine");
+    after(c, true, 5);
+    check(!c.hot() && !c.stopped, "back in the water it recovers", c.heat);
+    after(c, false, OutboardCooling::dry + OutboardCooling::grace + 1);
+    check(c.stopped && !c.hot(), "it stops");
+    after(c, false, 60);
+    check(c.stopped, "and stays off in the air");
+    after(c, true, .1f);
+    check(!c.stopped, "until its intake is under water");
+    // A chop that wets the intake for a third of the time.
+    c = {};
+    for (int i = 0; i < 60; ++i) after(c, false, 2), after(c, true, 1.1f);
+    check(!c.hot() && !c.stopped, "waves are enough", c.heat);
+    c.leave();
+    c.update(false, 1 / 60.f);
+    check(c.stopped, "left at a mooring");
 }
 } // namespace
 
 int main() {
     positions();
     motion();
+    thrust();
+    cooling();
     return failures ? 1 : 0;
 }

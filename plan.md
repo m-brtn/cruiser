@@ -14,7 +14,8 @@ of new and updated models and how to check it in the game.
 
 - [ ] **Give the outboards' tilt its sound.** The engines of Angler and Bowrider rise and lower without one.
   The electric pump of the hydraulics runs as long as they move, strains a little at the stops, and the note of the
-  exhaust changes as it comes out of the water. Use recordings, as for the folding top. Synthesised sound was rejected there.
+  exhaust changes as it comes out of the water. The alarm for missing cooling water needs its buzzer. Use recordings, as for
+  the folding top. Synthesised sound was rejected there.
 
   [How the tilt works](README.md#raise-the-outboards) · [Its motion](src/sections/OutboardTilt.h) · [The top's sound](src/sections/BiminiSound.h)
 
