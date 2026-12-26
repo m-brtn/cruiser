@@ -37,6 +37,7 @@ class HarbourMenu {
     static constexpr Berth archipelago[]{
         {CruiserMenu::jet, "Jet 190", "Bluefin · Waterjet"},
         {CruiserMenu::angler, "Angler", "Triple outboards"},
+        {5, "Bowrider", "Single outboard"},
         {0, "Sport Cruiser", "Twin sterndrives"},
         {7, "Cay 172", "Floatplane"},
     };
@@ -182,7 +183,7 @@ class HarbourMenu {
 
 public:
     bool open = false;
-    // The archipelago has four craft at anchor instead of the town's eleven.
+    // The archipelago has five craft at anchor instead of the town's eleven.
     void showIsles() {
         fleet = archipelago;
         count = int(std::size(archipelago));

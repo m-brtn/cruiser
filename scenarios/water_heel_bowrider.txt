@@ -1,0 +1,39 @@
+# The Bowrider lies over into a turn for as long as it lasts. She stayed flat before. The heel follows the turn, about 34
+# degrees per g, so it eases as the hard turn takes her speed off.
+section water
+windows off
+set clouds off
+set cruise bowrider
+set dither 0
+wait .5
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+wait .5
+down W
+until boat_speed > 8.5 25
+expect boat_roll > -1
+expect boat_roll < 1
+down D
+wait 1.5
+# To starboard the starboard side goes down, a negative roll.
+expect boat_roll < -12
+expect boat_roll > -21
+capture heel_in.png
+wait 3
+expect boat_roll < -6
+expect boat_roll > -13
+capture heel_held.png
+up D
+down A
+wait 3
+expect boat_roll > 6
+expect boat_roll < 18
+up A
+wait 4
+expect boat_roll > -1.5
+expect boat_roll < 1.5
+quit

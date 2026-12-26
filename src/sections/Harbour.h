@@ -31,20 +31,22 @@ inline constexpr std::array home{
     Berth{CruiserMenu::thunder, {66, -281}, 17, {1.33f, 7.05f}},
 };
 
-// The short fleet of the archipelago: four craft at anchor in its home waters.
+// The short fleet of the archipelago: five craft at anchor in its home waters.
 // The Cay points north-west, 50 m clear of the canopies on both sides of its takeoff run.
 inline constexpr std::array isles{
     Berth{0, {-4, 2}, 10, {1.88f, 6.7f}},
     Berth{CruiserMenu::jet, {-20, -12}, 18, {1.16f, 2.77f}},
+    Berth{5, {-1, -21}, 12, {1.3f, 3.3f}},
     Berth{CruiserMenu::angler, {-16, 16}, 6, {1.32f, 4.45f}},
     Berth{7, {-43, 1}, 15, {1.37f, 2.45f}},
 };
 
-// Beside the great bay the same four lie just inside its mouth instead, off the eastern headland and some 200 m from
+// Beside the great bay the same five lie just inside its mouth instead, off the eastern headland and some 200 m from
 // the woods. Each points up the bay with more than 1.8 km of open water ahead.
 inline constexpr std::array greatBay{
     Berth{0, {2339, -2329}, 20, {1.88f, 6.7f}},
     Berth{CruiserMenu::jet, {2323, -2343}, 24, {1.16f, 2.77f}},
+    Berth{5, {2341, -2352}, 22, {1.3f, 3.3f}},
     Berth{CruiserMenu::angler, {2327, -2315}, 16, {1.32f, 4.45f}},
     Berth{7, {2300, -2330}, 15, {1.37f, 2.45f}},
 };

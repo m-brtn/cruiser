@@ -96,6 +96,13 @@ struct BoatModule {
         }
     }
 
+    // What a material's shader reads from its instances, on every level.
+    void set(Scene& scene, quench::render::MaterialId material, glm::vec4 custom) {
+        for (const auto& cut : cuts)
+            for (const auto& part : cut)
+                if (part.surface == material) scene.setInstanceColor(part.instance, glm::vec4(1), custom);
+    }
+
     void hide(Scene& scene) {
         if (lod < 0) return;
         for (auto part : cuts[lod]) scene.setVisible(part.instance, false);

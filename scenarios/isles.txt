@@ -1,4 +1,4 @@
-# The website's cruise: four craft at anchor in the archipelago, no town.
+# The website's cruise: five craft at anchor in the archipelago, no town.
 section isles
 windows off
 until craft_lod == 0 20
@@ -32,6 +32,21 @@ set cruise angler
 wait 1.5
 expect fleet_route == 14
 capture angler.png
+set cruise bowrider
+wait 1.5
+expect fleet_route == 5
+capture bowrider.png
+tap V
+wait .3
+expect rider_view == 1
+capture bowrider_eyes.png
+tap C
+wait .3
+down W
+wait 6
+expect boat_speed > 5
+up W
+capture bowrider_speed.png
 set cruise day
 wait 1.5
 expect fleet_route == 0

@@ -1206,7 +1206,7 @@ constexpr const char* kHelp =
     "  --yacht                 start on the 40 m motor yacht\n"
     "  --helm                  start in the home lagoon at the cruiser's helm: the whole fleet, the town and the rescues\n"
     "  --fps                   start with the F3 readout, including FPS during live play\n"
-    "  --isles                 the great bay and the archipelago with the Jet 190, Angler, Sport Cruiser or Cay 172\n"
+    "  --isles                 the great bay and the archipelago with the Jet 190, Angler, Bowrider, Sport Cruiser or Cay 172\n"
     "                          (Start in the main menu goes here)\n"
     "  --menu                  open the main menu, also in a scripted run (without options the game opens it)\n"
     "  --section water         open the scene controls instead of driving immediately\n"

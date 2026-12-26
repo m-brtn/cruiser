@@ -1,0 +1,49 @@
+# The Bowrider's lamps by the rules of the road. Alongside: the all-round white light and the lamps under water. Under way
+# at manoeuvring speed the side lamps and the docking lights join them. At speed the docking lights and the lamps under
+# water are out.
+section water
+windows off
+set clouds off
+until assets_loading == 0 60
+set cruise bowrider
+set dither 0
+wait .5
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set time_of_day 14
+wait .5
+expect launch_lamps == 0
+expect launch_side_lamps == 0
+expect launch_docking_lamps == 0
+expect launch_transom_lamps == 0
+set time_of_day 21
+wait 1
+expect launch_lamps == 1
+expect launch_side_lamps == 1
+expect launch_docking_lamps == 1
+expect launch_transom_lamps == 1
+capture lamps_slow.png
+down W
+until boat_speed > 4 20
+expect launch_side_lamps == 1
+expect launch_docking_lamps == 0
+expect launch_transom_lamps == 0
+wait 2
+capture lamps_under_way.png
+up W
+until boat_speed < 2 30
+wait .2
+expect launch_docking_lamps == 1
+expect launch_transom_lamps == 1
+# Left at her berth in the fleet's harbour.
+set cruise jet
+wait .6
+set time_of_day 21
+wait 1
+expect launch_side_lamps == 0
+expect launch_docking_lamps == 0
+quit

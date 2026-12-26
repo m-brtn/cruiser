@@ -1581,6 +1581,26 @@ QuenchSurface skipperLCD(QuenchSurfaceInput i) {
 QuenchSurface sand(QuenchSurfaceInput i) {
 #if !defined(CRUISER_COAST)
     if (quenchMaterial.params[1].x == -11.0) return quenchStandardSurface(i);
+    if (quenchMaterial.params[1].x == -12.0) {
+        // The lenses of the Bowrider's lamps. Each glows in the colour that Saltwind gave it, and that colour tells which
+        // switch it belongs to: x the all-round lamp and the cockpit, y the side lamps, z docking, w the transom.
+        QuenchSurface lens = quenchStandardSurface(i);
+        const float3 tint = i.color.rgb;
+        float lit = tint.b > .96 ? i.custom.z : tint.b > .85 ? i.custom.w : tint.r > .97 ? i.custom.x : i.custom.y;
+        if (tint.b < .85 && tint.r < .97 && lit > 0.0) {
+            // A side lamp shows from right ahead to 22.5 degrees abaft her beam, on its own side only (COLREGS 21b). The
+            // fraction of the switch is the boat's heading, a full turn to one. The bearing is taken from the keel, .63 m
+            // from either lamp, so that both show dead ahead.
+            float s, c;
+            sincos(6.2831853*frac(lit), s, c);
+            const float2 to = quenchFrame.cameraPos.xz - i.world.xz;
+            const float across = dot(to, float2(c, -s)) * (tint.r > .5 ? -1.0 : 1.0) + .63;
+            const float bearing = degrees(atan2(across, dot(to, float2(-s, -c))));
+            lit = smoothstep(-2.0, .5, bearing) * (1.0 - smoothstep(112.5, 115.0, bearing));
+        }
+        lens.emissive = quenchMaterial.params[1].y * lit * tint;
+        return lens;
+    }
     if (quenchMaterial.params[1].x == -10.0) return skipperLCD(i);
 #endif
 #if !QUENCH_SURFACE_HIT && defined(CRUISER_CAY)

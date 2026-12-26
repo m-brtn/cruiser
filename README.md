@@ -358,7 +358,7 @@ cmake --build --preset release
 ./build/release/cruiser
 ```
 
-The game opens on its [main menu](#main-menu). **Start** leads to the [great bay](#great-bay) with four craft. The whole fleet, Last Light and Strategy are in the
+The game opens on its [main menu](#main-menu). **Start** leads to the [great bay](#great-bay) with five craft. The whole fleet, Last Light and Strategy are in the
 home lagoon: choose **Home lagoon** in the pause menu, or start with `--helm`. **Great bay** in its menu leads back.
 Each choice starts the game again. On an iPhone the game starts in the home lagoon.
 
@@ -512,9 +512,9 @@ changes the distance in metres). `set spit_bounce 1` enables the screen-space pa
 The game starts here (`build/release/cruiser`, or `--isles` with other options). A high island lies north of the archipelago, a horseshoe of 9 by
 7 km with its summit at 759 m. It holds a bay up to 5 km wide that opens towards the home waters through a mouth of
 3.3 km. The bed falls from the beaches to 30 m in the middle and 65 m at the mouth. The island is empty. A lighthouse
-stands on the western point of the mouth, and buoys mark the way in with green to port and red to starboard. All four
+stands on the western point of the mouth, and buoys mark the way in with green to port and red to starboard. All five
 craft start just inside the mouth, off its eastern headland and some 200 m from the woods. Take the Cay 172 for the
-mountains and the Jet 190 for the beaches.
+mountains and the Jet 190 or the Bowrider for the beaches.
 
 Saltwind works out the relief as rivers do and decides where each of the 1.84 million plants stands, by height, slope,
 wind and moisture. The guide of its Highland pack (`Library/packs/highland/README.md`) names the species and their
@@ -879,6 +879,13 @@ Check it with `ctest --preset release -R water_slow_turn --output-on-failure`.
 Angler lies over into a turn and stays there until the wheel comes back: about 15 degrees with the wheel
 hard over at full speed, 7 with a third of it, 3 at 10 knots. Check it with
 `ctest --preset release -R water_heel --output-on-failure`.
+
+Bowrider leans by the same rule: about 18 degrees as a hard turn begins at full speed, 8 once it has slowed her down, 5 with a third
+of the wheel. Check it with `ctest --preset release -R water_heel_bowrider --output-on-failure`.
+
+Her lamps follow the rules of the road. Under way the side lamps burn with the white light on its staff, each side lamp in its own
+sector. At her berth only the white light and the lamps under water do. The docking lights come on below about 5 knots and go out
+above 6, the lamps under water with them. Check them with `ctest --preset release -R water_lamps_bowrider --output-on-failure`.
 
 Going astern on Jet 190 and Thunder the stern follows the wheel, as in a car: their reverse buckets
 turn with the nozzles. On Spark 90 the bow follows the bars instead, as on a Sea-Doo.
@@ -1492,7 +1499,7 @@ to check all packed models against the original cook and bindings.
 ### The website's demo
 
 `CRUISER_ISLES` builds a smaller version for the browser: the great bay and the
-archipelago, with the Jet 190, Angler, Sport Cruiser and Cay 172. It ships only
+archipelago, with the Jet 190, Angler, Bowrider, Sport Cruiser and Cay 172. It ships only
 their models and the islands' plants, at every authored level except the
 closest trees, with textures of up to 1024 pixels a side. Build `host-tools` first. The build needs Emscripten.
 
@@ -1508,7 +1515,7 @@ unpacks itself, cut into parts of 80 MiB. `web/shell.html` is the page with the 
 fills in the script that counts the download and the shaders.
 The frame rate stops at 60, clouds are a layer and a Retina window starts at a
 reduced scale. Players can change all of it under Graphics.
-`scenarios/isles.txt` checks the four craft and the menus, `isles_flight.txt`
+`scenarios/isles.txt` checks the five craft and the menus, `isles_flight.txt`
 the takeoff. Run them with `web_check.mjs` from the Quench checkout, which
 starts headless Chrome.
 

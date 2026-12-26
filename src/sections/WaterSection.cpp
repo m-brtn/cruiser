@@ -887,7 +887,7 @@ public:
     std::string_view about() const override {
         if (m_spit) return "Four exposed crests of one shallow bank. Drag to orbit, scroll to zoom, M for chart, C for next view, R for overview, F for weather, T for time.";
         if (m_strategy) return "Select a boat or plane, then right-click to sail or orbit. L lands the plane.";
-        if (m_isles) return "Four craft among the keys. B opens the fleet, V changes the view, C returns to chase.";
+        if (m_isles) return "Five craft among the keys. B opens the fleet, V changes the view, C returns to chase.";
         return "A sea whose waves follow the wind: the colour of the water is its depth and what lies under it, the "
                "sky and the sun reflect in it, foam marks where crests break. The boat and the buoys ride the same "
                "waves, asked on the CPU; the waves fade over the shallows and wash up the beach. Under way the boat "
@@ -901,7 +901,8 @@ public:
     }
 
     auto makeLamp(Scene& s, MeshId bulb) {
-        return [this, &s, bulb](LightDesc desc, MaterialId glow, float radius, bool onBoat, bool cruiserOnly = false) {
+        return [this, &s, bulb](LightDesc desc, MaterialId glow, float radius, bool onBoat, bool cruiserOnly = false,
+                                int circuit = Bowrider::AllRound) {
             desc.castsShadows = false;
             LightDesc off = desc;
             off.intensity = 0.0f;
@@ -917,7 +918,8 @@ public:
                                .desc = desc,
                                .radius = radius,
                                .onBoat = onBoat,
-                               .cruiserOnly = cruiserOnly});
+                               .cruiserOnly = cruiserOnly,
+                               .circuit = circuit});
         };
     }
 
@@ -1306,7 +1308,7 @@ public:
                  .ride = 0.0f});
 
         if (auto r = buildFleet(s, c.sand, c.bridge, c.inlay, skyline); !r) return r;
-        // Shore fixtures and the lights of the selected player boat.
+        // Shore fixtures. The boats bring lamps of their own.
         const auto warmGlow = lantern(s);
         const auto lamp = makeLamp(s, *bulb);
         // Lead into the three navigable spans from either direction. Reuse
@@ -1397,7 +1399,6 @@ public:
                   .outerAngle = 0.99f},
                  warmGlow, 0.086f, false);
         }
-        lightLaunch(s, lamp);
         m_manager->update();
         groupPalms();
         m_sun = s.addLight({.type = LightType::Directional});
@@ -1412,50 +1413,50 @@ public:
         return {};
     }
 
-    // The lamps of the Bowrider: a radiant core in each lens and the light it throws.
-    void lightLaunch(Scene& s, const auto& lamp) {
-        const auto core = [&](glm::vec3 emissive) {
-            return s.addMaterial({.baseColor = {0, 0, 0, 1}, .emissive = emissive, .name = "bowrider lamp"});
+    // The light that the Bowrider's lamps throw. The lenses of the model glow themselves. The lamps come with the boat,
+    // so that she has them in every level.
+    void lightBowrider(Scene& s) {
+        const auto lamp = [throwLight = makeLamp(s, {})](Bowrider::Circuit circuit, const LightDesc& light) {
+            throwLight(light, {}, 0.f, true, false, circuit);
         };
         // The all-round lamp on its staff.
-        lamp({.type = LightType::Point,
-              .color = {1.f, .94f, .84f},
-              .intensity = .40f,
-              .position = Bowrider::staffLamp,
-              .range = 7.f},
-             core({8.f, 7.4f, 6.4f}), .0225f, true);
-        const auto beam = core({9.f, 9.6f, 10.6f}), sea = core({1.2f, 8.6f, 9.6f});
+        lamp(Bowrider::AllRound, {.type = LightType::Point,
+                                  .color = {1.f, .94f, .84f},
+                                  .intensity = .40f,
+                                  .position = Bowrider::staffLamp,
+                                  .range = 7.f});
         for (const float side : {-1.f, 1.f}) {
             const auto at = [&](glm::vec3 p) { return Bowrider::mirror(p, side); };
             // The docking lights look ahead along the bow, each a little to its own side.
-            lamp({.type = LightType::Spot,
+            lamp(Bowrider::Docking,
+                 {.type = LightType::Spot,
                   .color = {.95f, .97f, 1.f},
                   .intensity = 42.f,
-                  .position = at(Bowrider::docking + glm::vec3(.034f, .006f, -.030f)),
+                  .position = at(Bowrider::docking + glm::vec3(.009f, .002f, -.008f)),
                   .direction = glm::normalize(at({.13f, -.10f, -1.f})),
                   .range = 45.f,
                   .innerAngle = .05f,
-                  .outerAngle = .50f},
-                 beam, .0125f, true);
-            lamp({.type = LightType::Spot,
+                  .outerAngle = .50f,
+                  .sourceRadius = .30f});
+            lamp(Bowrider::Side,
+                 {.type = LightType::Spot,
                   .color = Bowrider::lensColor(side),
                   .intensity = .04f,
                   .position = at(Bowrider::sideLamp + glm::vec3(.026f, .001f, -.024f)),
                   .direction = glm::normalize(at({.8315f, -.06f, -.5556f})),
                   .range = .50f,
                   .innerAngle = .5f,
-                  .outerAngle = 1.04f},
-                 core(Bowrider::lensColor(side) * 15.f), .0155f, true);
+                  .outerAngle = 1.04f});
             // A pair in the transom at the waterline, on either side of the engine.
-            lamp({.type = LightType::Spot,
+            lamp(Bowrider::Transom,
+                 {.type = LightType::Spot,
                   .color = {.30f, .88f, 1.f},
                   .intensity = 5.f,
-                  .position = at(Bowrider::transomLamp + glm::vec3(0, 0, .034f)),
+                  .position = at(Bowrider::transomLamp + glm::vec3(0, 0, .012f)),
                   .direction = glm::normalize(at({.10f, -.30f, .95f})),
                   .range = 3.6f,
                   .innerAngle = .46f,
-                  .outerAngle = 1.15f},
-                 sea, .021f, true);
+                  .outerAngle = 1.15f});
         }
     }
 
@@ -1543,6 +1544,12 @@ public:
         m_launchPaint = gelcoat.material;
         m_launchSteel = steel.material;
         const auto pointer = BoatModule::Finish{"Cruiser / Pointer", s.addMaterial(loungePointers(false))};
+        const auto lens = coat({.surface = c.sand,
+                                .roughness = .18f,
+                                .metallic = .18f,
+                                .params = {glm::vec4(0), glm::vec4(-12, Bowrider::lensGlow, 0, 0)}},
+                               "Cruiser / Lens");
+        m_launchLenses = lens.material;
         m_launchDials = dials.material;
         m_launchPointers = pointer.material;
         if (auto r = m_launchGear.hull.load(
@@ -1552,7 +1559,7 @@ public:
                        .textures = {m_cruiserMaps[1]->texture(), TextureId{}, m_embossing->texture()}},
                       "Cruiser / Vinyl"),
                  coat({.roughness = .36f, .metallic = .44f}, "Cruiser / Drive"),
-                 coat({.roughness = .18f, .metallic = .18f}, "Cruiser / Lens"),
+                 lens,
                  pointer,
                  coat({.roughness = .17f, .metallic = .32f}, "Cruiser / Enamel"),
                  coat({.baseColor = {1, 1, 1, .56f}, .roughness = .08f, .metallic = .23f, .blend = BlendMode::AlphaBlend},
@@ -1577,6 +1584,7 @@ public:
              {&m_launchGear.prop, "bowrider-prop"}}};
         for (const auto& [module, name] : engine)
             if (auto r = module->load(s, name, Bowrider::driveOrigin, {rivaro}); !r) return r;
+        lightBowrider(s);
         m_boat = bowrider(kMooring, kMooredYaw);
         return {};
     }
@@ -6050,6 +6058,9 @@ public:
         if (name == "lamps") return m_lampsOn ? 1.0 : 0.0;
         if (name == "sport_lamps") return m_sportLit;
         if (name == "launch_lamps") return m_launchLit;
+        if (name == "launch_side_lamps") return m_launchLamps[Bowrider::Side];
+        if (name == "launch_docking_lamps") return m_launchLamps[Bowrider::Docking];
+        if (name == "launch_transom_lamps") return m_launchLamps[Bowrider::Transom];
         if (name == "water_lights") return double(m_stats.waterLights);
         if (name == "water_bed_instances") return double(m_stats.waterBedInstances);
         if (name == "water_bed_layers") return double(m_stats.waterBedLayers);
@@ -6553,8 +6564,11 @@ public:
             else
                 return false;
         } else if (m_isles && (name == "cruise" || name == "model" || name == "storm")) {
-            constexpr std::array<std::pair<std::string_view, int>, 4> crafts{
-                {{"jet", CruiserMenu::jet}, {"angler", CruiserMenu::angler}, {"day", 0}, {"cay172", CruiserMenu::cay}}};
+            constexpr std::array<std::pair<std::string_view, int>, 5> crafts{{{"jet", CruiserMenu::jet},
+                                                                                  {"angler", CruiserMenu::angler},
+                                                                                  {"bowrider", kBowriderRoute},
+                                                                                  {"day", 0},
+                                                                                  {"cay172", CruiserMenu::cay}}};
             const auto it = std::ranges::find(crafts, value, &std::pair<std::string_view, int>::first);
             if (name != "cruise" || it == crafts.end()) return false;
             takeHelm(it->second);
@@ -7451,7 +7465,7 @@ private:
         }
     }
 
-    MaterialId m_launchPaint{}, m_launchSteel{}, m_launchDials{}, m_launchPointers{};
+    MaterialId m_launchPaint{}, m_launchSteel{}, m_launchDials{}, m_launchPointers{}, m_launchLenses{};
     struct LaunchGear {
         BoatModule hull, wheel, mount, tilt, hose, drive, prop;
 
@@ -7574,6 +7588,7 @@ private:
         float radius = 0.1f;
         bool onBoat = false;
         bool cruiserOnly = false;
+        int circuit = 0; // Bowrider: the switch it hangs on
     };
 
     static constexpr glm::vec3 kPierFoot{14.0f, 0.9f, -111.0f};
@@ -9948,10 +9963,7 @@ private:
     }
 
     void showLaunch(bool visible) {
-        visible &= !m_isles;
-        if (!visible) {
-            m_launchGear.hide(*m_scene);
-        }
+        if (!visible) m_launchGear.hide(*m_scene);
     }
 
     void leaveCraft() {
@@ -10037,7 +10049,7 @@ private:
                       cruise == 6   ? Vessel::Yacht
                       : cruise == 5 ? Vessel::Bowrider
                                     : Vessel::Cruiser,
-                      cruise == 0 || cruise == 6);
+                      cruise == 0 || cruise == 6 || (m_isles && cruise == kBowriderRoute));
         if (cruise == CruiserMenu::fastback) {
             setSail(false);
             startDrive();
@@ -10134,7 +10146,7 @@ private:
         camera.yaw = glm::radians(morning ? -112.f : -148.f);
         if (morning) camera.fovY = glm::radians(40.f);
         if (berth) {
-            const auto& start = home(vessel == Vessel::Yacht ? 6 : 0);
+            const auto& start = home(vessel == Vessel::Yacht ? 6 : vessel == Vessel::Bowrider ? kBowriderRoute : 0);
             launch(start.at, start.yaw, vessel);
         } else if (saltbay) {
             m_azimuth = 32.f;
@@ -10795,7 +10807,7 @@ private:
             d.position = glm::vec3(pose * glm::vec4(l.desc.position, 1.0f));
             d.direction = glm::mat3(pose) * l.desc.direction;
         }
-        const bool lit = l.onBoat ? (l.cruiserOnly ? m_sportLit : m_launchLit) : m_lampsOn;
+        const bool lit = l.onBoat ? (l.cruiserOnly ? m_sportLit : m_launchLamps[l.circuit] > 0.f) : m_lampsOn;
         if (!lit) d.intensity = 0.0f;
         m_scene->setLight(l.light, d);
         if (l.bulb) {
@@ -10903,7 +10915,6 @@ private:
     // when a hull floods. The remaining boats keep their own lights.
     void updateRunningLights(bool reset = false) {
         const auto lit = [this](Vessel model) {
-            if (m_isles && model != Vessel::Cruiser) return false;
             const bool present = m_strategy || m_harbour || (!m_craft && !flying() && m_model == model);
             return m_lampsOn && present && !vessel(model).capsized();
         };
@@ -10921,6 +10932,30 @@ private:
                 m_scene->setMaterial(m_launchPointers, loungePointers(launch));
             }
         }
+        const auto lamps = launch ? launchCircuits() : glm::vec4(0);
+        // The side lamps show in their sectors, so that the shader needs her heading: the fraction of their switch.
+        const float turns = vessel(Vessel::Bowrider).m_boat.yaw / glm::two_pi<float>();
+        const float heading = lamps[Bowrider::Side] * std::min(turns - std::floor(turns), .9999f);
+        if (reset || lamps != m_launchLamps || heading != m_launchHeading) {
+            m_launchLamps = lamps;
+            m_launchHeading = heading;
+            m_launchGear.hull.set(*m_scene, m_launchLenses, lamps + glm::vec4(0, heading, 0, 0));
+        }
+    }
+
+    // Which of the Bowrider's lamps burn, in the order of Bowrider::Circuit. Under way a motor boat under 12 m shows
+    // her side lamps and one all-round white light, at her berth the white light alone (COLREGS 23d and 30b). Docking
+    // lights are for the last metres: never while cruising, they outshine the side lamps. The lamps under water go
+    // out with them, nothing else may be taken for the lights of the rules (20b).
+    glm::vec4 launchCircuits() {
+        const auto& boat = vessel(Vessel::Bowrider);
+        const float speed = std::abs(boat.m_boatSpeed);
+        // Two thresholds each, so that a wave does not switch them.
+        m_launchSlow = speed < (m_launchSlow ? 2.9f : 2.3f);
+        const bool manned = m_strategy ? m_strategy->driving() && m_strategy->selected == Vessel::Bowrider
+                                       : !m_craft && !flying() && m_model == Vessel::Bowrider;
+        m_launchUnderway = manned || (m_strategy && speed > (m_launchUnderway ? .3f : .8f));
+        return {1.f, m_launchUnderway, m_launchUnderway && m_launchSlow, m_launchSlow};
     }
 
     // The share of the waves left at a place, as the renderer has it over the water's bed, and the water's height
@@ -11821,9 +11856,20 @@ private:
             const auto h = kLaunch.half;
             const float pitch = (h.y * h.y + h.z * h.z) / 3.f, roll = (h.x * h.x + h.y * h.y) / 3.f;
             const auto rate = m_waveRate;
+            // She lies into a turn for as long as it lasts, 34 degrees of heel per g like the Angler and the Sport
+            // Cruiser, and no further than her vee allows. On a straight course the waves alone roll her.
+            const auto upright = m_from.rotation * JPH::Vec3::sAxisY();
+            const float heel = std::atan2(upright.Dot(starboard), upright.GetY());
+            constexpr float maxBank = 0.30f;
+            const float bank = glm::clamp(-along * spin.GetY() * 0.060f, -maxBank, maxBank);
+            const float turning = glm::smoothstep(0.f, 4.f, std::abs(along)) * glm::smoothstep(0.f, .06f, std::abs(bank));
+            // The turn also has to hold her against the righting moment of her buoyancy.
+            const float draft = kLaunch.draft();
+            const float righting = 9.81f * (h.x * h.x / (3.f * draft) - (h.y - .5f * draft)) / roll;
+            const float lean = turning * (24.f * (bank - heel) + righting * bank - 3.f * spin.Dot(ahead));
             bodies.AddForce(m_hull, JPH::Vec3(0, mass * 7.2f * (rate.x - heave), 0));
-            bodies.AddTorque(m_hull, mass * (starboard * (pitch * 7.f * (rate.y - spin.Dot(starboard))) -
-                                             ahead * (roll * 5.2f * (rate.z + spin.Dot(ahead)))));
+            bodies.AddTorque(m_hull, mass * (starboard * (pitch * 7.f * (rate.y - spin.Dot(starboard))) +
+                                             ahead * (roll * (lean - 5.2f * (rate.z + spin.Dot(ahead))))));
         }
         // The rudder turns the boat by the water that flows past it.
         const float helm = outboard ? std::sin(angle) / std::sin(Bowrider::lock) : m_rudder;
@@ -12627,6 +12673,9 @@ private:
     bool m_night = false;
     bool m_lampsOn = false;
     bool m_sportLit = false, m_launchLit = false;
+    bool m_launchSlow = true, m_launchUnderway = false;
+    glm::vec4 m_launchLamps{0};
+    float m_launchHeading = 0.f;
     std::array<bool, Count> m_pressedPads{};
     std::shared_ptr<CruiserMenu> m_menu;
     std::optional<strategy::Controls> m_strategy;
@@ -12674,7 +12723,7 @@ private:
     // or later).
     int m_stillFrames = 0;
     const bool m_spit;
-    // Free cruise in the archipelago of the strategy chart: four craft, no town.
+    // Free cruise in the archipelago of the strategy chart: five craft, no town.
     const bool m_isles;
     strategy::Archipelago m_islesSea;
     unsigned m_spitCamera = 0;

@@ -34,8 +34,8 @@ if(QUENCH_HEADLESS)
     return()
 endif()
 
-# The game for the website: the great bay and the archipelago, four craft and only the assets they use.
-option(CRUISER_ISLES "Build the great bay and the archipelago with four craft, without the town" OFF)
+# The game for the website: the great bay and the archipelago, five craft and only the assets they use.
+option(CRUISER_ISLES "Build the great bay and the archipelago with five craft, without the town" OFF)
 
 include(assets_src/vessels/models.cmake)
 set(finish_colors
@@ -82,7 +82,7 @@ set(profile "${CMAKE_CURRENT_SOURCE_DIR}/assets_src/materials/marine/bindings.tx
 set(cook_options)
 if(CRUISER_ISLES)
     list(FILTER cruiser_vessels INCLUDE REGEX "^vessels/(jet-190|angler|sport-cruiser|bowrider)-")
-    # Bowrider and yacht finishes stay: the Sport Cruiser and the helms share them.
+    # The yacht finishes stay: the Sport Cruiser and the helms share them.
     set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail)|great-bay-(plants|relief)")
     list(FILTER finish_colors EXCLUDE REGEX "${unused}")
     list(FILTER finish_data EXCLUDE REGEX "${unused}")
@@ -638,6 +638,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             water_hud water_controls water_pilot_rig water_transom water_shaftlines water_express
             water_instruments water_dials water_seats water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
             water_rig water_eelgrass water_turbo water_deflector water_slow_turn water_dry_prop water_astern water_heel water_roof
+            water_heel_bowrider water_lamps_bowrider
             water_bimini water_bimini_fleet water_tilt water_tilt_bowrider water_tilt_fleet
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
             water_gamepad water_trees water_groves water_distance water_coral_garden

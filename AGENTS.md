@@ -77,6 +77,20 @@ for new additions to existing materials as well.
   with references from matching angles. Link the sources in the devlog
   and identify any details that remain estimates.
 
+## Lettering
+
+- Every name, number, scale and label on a model is set in a real typeface, never drawn by hand from strokes or a grid.
+  Saltwind's `AGENTS.md` has the rules for it and for registrations.
+- After importing a model, read each text on it from half a metre on both sides.
+
+## Lamps
+
+- A boat brings her own lamps: they are built with her model, never by a level.
+- The lens of the model glows, in its own colour. The light stands in the lens. Do not hang a glowing sphere beside it.
+- Lamps follow the rules of the road. Under way: side lamps and the white lights. At a berth: the all-round white light
+  alone. Docking lights burn at manoeuvring speed only, lamps under water never under way at speed.
+- Look at each lamp from close by at night, from ahead, abeam and astern, and at the change of levels.
+
 ## Onboard cameras
 
 - Every boat has the same two onboard views in Free cruise. From chase, V
