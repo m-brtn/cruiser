@@ -30,6 +30,12 @@ struct Flora {
                 if (name.starts_with(kin)) return true;
             return false;
         }
+        // A trunk with roots that run out over the ground. On a slope they follow it (BayStands.cpp).
+        bool rooted() const {
+            for (const char* kin : {"canopy-tree", "mahogany", "gumbo-limbo", "white-cedar", "kapok", "snag", "sea-grape-2", "thorn-acacia-1"})
+                if (name.starts_with(kin)) return true;
+            return false;
+        }
         // How deep its foot stands in the ground (m).
         float sunk(float size) const { return rock() ? (name.starts_with("rock-boulder") ? .24f : .14f) * height * size : .04f; }
     };

@@ -21,6 +21,56 @@ float exchange(float share, float distance, float limit, float dt) {
     if (share < 0 || dt <= 0) return fine ? 1.f : 0.f;
     return glm::clamp(share + (fine ? dt : -dt) / .35f, 0.f, 1.f);
 }
+
+struct Cut {
+    std::vector<Vertex> vertices;
+    std::vector<std::uint32_t> indices;
+};
+// The triangles that begin below a height, or the others.
+Cut cut(std::span<const Vertex> vertices, std::span<const std::uint32_t> indices, float height, bool below) {
+    Cut piece;
+    std::vector<std::uint32_t> number(vertices.size(), ~0u);
+    for (std::size_t k = 0; k + 2 < indices.size(); k += 3) {
+        const auto t = indices.subspan(k, 3);
+        const float low = std::min({vertices[t[0]].position.y, vertices[t[1]].position.y, vertices[t[2]].position.y});
+        if ((low < height) != below) continue;
+        for (const auto i : t) {
+            if (number[i] == ~0u) {
+                number[i] = std::uint32_t(piece.vertices.size());
+                piece.vertices.push_back(vertices[i]);
+            }
+            piece.indices.push_back(number[i]);
+        }
+    }
+    return piece;
+}
+
+// The plane through the ground under roots that run so far (m): its height in the middle and its slope.
+struct Bed {
+    float height;
+    glm::vec2 slope;
+};
+Bed bedUnder(const Survey& survey, glm::vec2 at, float run) {
+    constexpr int around = 8;
+    const float radius = std::max(.7f * run, .5f);
+    std::array<float, around> heights;
+    std::array<glm::vec2, around> ways;
+    float mean = 0;
+    glm::vec2 slope(0);
+    for (int k = 0; k < around; ++k) {
+        const float a = float(k) * 6.2831853f / float(around);
+        ways[std::size_t(k)] = radius * glm::vec2(std::cos(a), std::sin(a));
+        const float h = heights[std::size_t(k)] = survey.ground(at + ways[std::size_t(k)]);
+        mean += h / float(around);
+        slope += h * ways[std::size_t(k)] * 2.f / (float(around) * radius * radius);
+    }
+    if (const float steep = glm::length(slope); steep > 1.2f) slope *= 1.2f / steep;
+    // Where the ground dips below the plane the whole foot goes deeper, the most under long roots.
+    float dip = 0;
+    for (std::size_t k = 0; k < around; ++k) dip = std::max(dip, mean + glm::dot(slope, ways[k]) - heights[k]);
+    const float share = glm::clamp(.3f * run, .5f, 1.f);
+    return {std::min(mean, survey.ground(at)) - share * std::min(dip, std::max(.4f, .3f * run)), slope};
+}
 } // namespace
 
 Stands::Stands(Scene& scene, std::shared_ptr<const Survey> survey, std::shared_ptr<const Flora> flora)
@@ -69,7 +119,7 @@ Result<void> Stands::init(SurfaceId plants, TextureId growth, const Texture& tex
                 return Error{"Unexpected model " + mat.name + " in " + path};
             const bool leaf = mat.name.ends_with("/crown");
             auto& kind = m_kinds[found->second];
-            auto& part = kind.parts[std::size_t(level)][leaf];
+            auto& parts = kind.parts[std::size_t(level)];
             std::vector<Vertex> vertices;
             vertices.reserve(mesh.vertices.size());
             for (const auto& v : mesh.vertices) vertices.push_back({v.position, v.normal, v.uv, v.color, v.tangent});
@@ -82,10 +132,53 @@ Result<void> Stands::init(SurfaceId plants, TextureId growth, const Texture& tex
                     m_solids[found->second].measureStone(std::move(shape), {faces.begin(), faces.end()});
                 }
             }
-            const auto id =
-                m_scene.addMesh({vertices, std::span(mesh.indices).subspan(lod.firstIndex, lod.indexCount), mat.name});
-            if (!id) return Error{id.error()};
-            part.mesh = *id;
+            const auto indices = std::span(mesh.indices).subspan(lod.firstIndex, lod.indexCount);
+            const auto add = [&](int piece, std::span<const Vertex> points, std::span<const std::uint32_t> corners) -> Result<void> {
+                if (corners.empty()) return {};
+                const auto id = m_scene.addMesh({points, corners, mat.name});
+                if (!id) return Error{id.error()};
+                parts[std::size_t(piece)].mesh = *id;
+                return {};
+            };
+            const bool rooted = !leaf && m_flora->models[found->second].rooted();
+            if (rooted) {
+                if (kind.high <= 0) {
+                    std::vector<float> trunk;
+                    for (const auto& v : vertices) {
+                        const float away = glm::length(glm::vec2(v.position.x, v.position.z));
+                        if (v.position.y > .5f && v.position.y < 1.2f) trunk.push_back(away);
+                        if (std::abs(v.position.y) < .12f) kind.run = std::max(kind.run, away);
+                    }
+                    if (trunk.empty()) return Error{"No trunk in " + mat.name};
+                    std::ranges::nth_element(trunk, trunk.begin() + std::ptrdiff_t(trunk.size() / 2));
+                    kind.girth = trunk[trunk.size() / 2];
+                    // Over a shorter way the uphill side of a trunk would fold on a steep slope.
+                    kind.low = .25f;
+                    kind.high = kind.low + std::max(.6f, 2.6f * kind.girth);
+                }
+                const auto stem = cut(vertices, indices, kind.high, false);
+                // How much of the slope the bark follows at each height (canopy.hlsl).
+                const float skirt = m_flora->models[found->second].skirt, way = kind.high - kind.low;
+                for (auto& v : vertices) {
+                    const float t = glm::clamp((v.position.y - kind.low) / way, 0.f, 1.f);
+                    v.color.a = 3.f - (1.f - skirt) * t * t * (3.f - 2.f * t);
+                    v.tangent.w = (v.tangent.w < 0 ? -1.f : 1.f) * (1.f + (1.f - skirt) * 6.f * t * (1.f - t) / way);
+                }
+                const auto foot = cut(vertices, indices, kind.high, true);
+                // Rays meet meshes as the instance places them, without what the shader does to the foot. For them
+                // there is a core just under its bark that lies on the slope as a whole.
+                auto core = cut(vertices, indices, kind.high + .3f * kind.girth, true);
+                for (auto& v : core.vertices) {
+                    // Higher up the bark leaves the slope and the core has to keep further inside.
+                    const float t = glm::clamp((v.position.y - kind.low) / way, 0.f, 1.f);
+                    v.position -= (glm::clamp(.12f * kind.girth, .02f, .10f) + .30f * kind.girth * t) * v.normal;
+                }
+                if (auto r = add(Stem, stem.vertices, stem.indices); !r) return r;
+                if (auto r = add(Foot, foot.vertices, foot.indices); !r) return r;
+                if (auto r = add(Core, core.vertices, core.indices); !r) return r;
+            } else if (auto r = add(leaf ? Crown : Stem, vertices, indices); !r) {
+                return r;
+            }
             MaterialDesc finish{
                 .surface = plants,
                 .baseColor = mat.baseColor,
@@ -104,14 +197,19 @@ Result<void> Stands::init(SurfaceId plants, TextureId growth, const Texture& tex
             // The light of the open sky (BaySky.hlsli). Bark in a closed wood gets less of it.
             finish.params[2].w = !leaf && !mat.baseColorTexture.empty() && !kind.still ? 2.f : 1.f;
             finish.params[3].x = -1.f;
-            part.finer = m_scene.addMaterial(finish);
+            const auto finer = m_scene.addMaterial(finish);
             finish.params[3].x = 1.f;
-            part.coarser = m_scene.addMaterial(finish);
+            const auto coarser = m_scene.addMaterial(finish);
+            for (const int piece : {Stem, Crown, Foot, Core})
+                if ((piece == Crown) == leaf) {
+                    parts[std::size_t(piece)].finer = finer;
+                    parts[std::size_t(piece)].coarser = coarser;
+                }
         }
     }
     for (std::size_t k = 0; k < m_kinds.size(); ++k)
         for (const auto& level : m_kinds[k].parts)
-            if (!level[0].mesh && !level[1].mesh) return Error{"No near model of " + m_flora->models[k].name};
+            if (!level[Stem].mesh && !level[Crown].mesh) return Error{"No near model of " + m_flora->models[k].name};
     for (std::size_t k = 0; k < m_kinds.size(); ++k)
         if (!m_kinds[k].still)
             m_solids[k].measureTree(shapes[k][0], shapes[k][1], m_kinds[k].wind == weather::TreeKind::Mangrove);
@@ -157,6 +255,12 @@ void Stands::raise(int x, int z) {
         near.open = 1.f - .70f * glm::smoothstep(.35f, .85f, m_survey->plantsAt(plant.at).x);
         near.kind = plant.model;
         near.slope = stance.slope;
+        if (const auto& kind = m_kinds[plant.model]; kind.high > 0) {
+            const auto bed = bedUnder(*m_survey, plant.at, kind.run * plant.wide);
+            near.middle.y += bed.height - model.sunk(plant.size) - stance.foot.y;
+            near.slope = model.skirt * bed.slope;
+            near.ground = bed.slope;
+        }
         stand.plants.push_back(near);
         low = glm::min(low, near.middle - 1.7f * near.half);
         high = glm::max(high, near.middle + 1.7f * near.half);
@@ -204,19 +308,20 @@ void Stands::show(Near& plant, int level, float cover, bool finer, glm::vec4 mot
     const bool changed = plant.cover[std::size_t(level)] != side || plant.last[std::size_t(level)] != motion;
     plant.cover[std::size_t(level)] = side;
     plant.last[std::size_t(level)] = motion;
-    for (std::size_t k = 0; k < 2; ++k) {
+    for (std::size_t k = 0; k < pieces; ++k) {
         const auto& part = parts[k];
         if (!part.mesh) continue;
         const bool landmark = m_flora->models[plant.kind].landmark();
-        const glm::vec4 colour(k ? plant.tint : m_kinds[plant.kind].still ? stoneTint : glm::vec3(1), side);
+        const glm::vec4 colour(k == Crown ? plant.tint : m_kinds[plant.kind].still ? stoneTint : glm::vec3(1), side);
         const auto material = finer ? part.finer : part.coarser;
         if (!shown[k]) {
             const float drop = m_flora->models[plant.kind].centre * plant.scale.y;
             auto pose = glm::translate(glm::mat4(1), plant.middle + glm::vec3(0, view.level - drop, 0));
             // Stems stay upright. What lies on a slope shears with it.
             glm::mat4 lie(1);
-            lie[0][1] = plant.slope.x;
-            lie[2][1] = plant.slope.y;
+            const auto slope = k == Foot || k == Core ? plant.ground : plant.slope;
+            lie[0][1] = slope.x;
+            lie[2][1] = slope.y;
             pose = glm::scale(glm::rotate(pose * lie, plant.yaw, glm::vec3(0, 1, 0)), plant.scale);
             // The sea breaks around a stack.
             shown[k] = m_scene.addInstance({.mesh = part.mesh,
@@ -224,7 +329,9 @@ void Stands::show(Near& plant, int level, float cover, bool finer, glm::vec4 mot
                                             .transform = pose,
                                             .color = colour,
                                             .custom = motion,
-                                            .waterBed = landmark && !k});
+                                            .castsShadows = k != Core,
+                                            .waterBed = landmark && k == Stem,
+                                            .rayTraced = k != Foot});
         } else if (changed) {
             m_scene.setInstanceMaterial(shown[k], material);
             m_scene.setInstanceColor(shown[k], colour, motion);

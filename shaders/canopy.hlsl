@@ -13,7 +13,22 @@
 #include "quench/Wind.hlsli"
 #include "TreeSway.hlsli"
 
+// The foot of a tree in the great bay lies on its slope and the trunk over it stands upright. The instance shears the
+// whole foot with the slope. Its vertices say how much of that they keep: 2 + the share in color.a, 1 + what a metre of
+// height takes from it in tangent.w beside the sign (sections/BayStands.cpp).
+void canopyFoot(inout QuenchVertexIn v, InstanceData instance) {
+    const float rise = max(instance.model[1][1], 1e-3), less = v.color.a - 3.0;
+    const float2 slope = float2(instance.model[1][0], instance.model[1][2]) / rise;
+    const float lift = dot(slope, v.position.xz);
+    const float stretch = max(0.25, 1.0 - lift * (abs(v.tangent.w) - 1.0));
+    v.position.y += less * lift;
+    v.normal = normalize(float3(v.normal.x, 0.0, v.normal.z) + v.normal.y / stretch * float3(-less * slope.x, 1.0, -less * slope.y));
+    v.tangent.y = stretch * v.tangent.y + less * dot(slope, v.tangent.xz);
+    v.color.a = 1.0;
+}
+
 void canopyWind(inout QuenchVertexIn v, InstanceData instance) {
+    [branch] if (v.color.a > 1.5) canopyFoot(v, instance);
     if (quenchFrame.windSpeed.x <= 0.0 || instance.custom.w == -0.125) return;
     // The woodland fringe reuses a buried broadleaf crown as low scrub.
     // Its stiffness is not a pre-filtered stem angle.

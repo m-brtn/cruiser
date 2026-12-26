@@ -35,8 +35,12 @@ private:
         quench::render::MeshId mesh{};
         MaterialId finer{}, coarser{}; // which side of a change between two levels it is on
     };
+    // The foot is the lower end of a rooted stem, the core what rays meet in its place.
+    enum Piece { Stem, Crown, Foot, Core, pieces };
     struct Kind {
-        std::array<std::array<Part, 2>, levels> parts; // stem, crown
+        std::array<std::array<Part, pieces>, levels> parts;
+        // Of a rooted trunk: its radius, how far its roots run and between which heights the slope leaves it. At size 1.
+        float girth = 0, run = 0, low = 0, high = 0;
         quench::weather::TreeKind wind = quench::weather::TreeKind::Broadleaf;
         bool still = false; // a rock
     };
@@ -44,13 +48,14 @@ private:
         glm::vec3 middle{}; // of the crown, over the water's level
         glm::vec3 tint{};
         float open = 1;    // the share of the sky that the wood around leaves its stem
-        glm::vec2 slope{}; // that its foot follows
+        glm::vec2 slope{}; // that it leans with
+        glm::vec2 ground{}; // that its roots follow
         glm::vec3 scale{1};
         float half = 0, height = 0, yaw = 0, lot = 0;
         float fine = -1, medium = -1; // shares of level 1, and of levels 1 and 2 together
         quench::weather::TreeWind sway{};
         unsigned kind = 0;
-        std::array<std::array<InstanceId, 2>, levels> shown{};
+        std::array<std::array<InstanceId, pieces>, levels> shown{};
         std::array<glm::vec4, levels> last{};
         std::array<float, levels> cover{};
     };

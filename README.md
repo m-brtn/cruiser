@@ -523,7 +523,8 @@ sources and says what is an estimate. In the game
 - `GreatBay` draws the ground from the survey in tiles as fine as the view needs,
 - `BayWoods` shows every plant as a picture of its model, broadleaf crowns each with a width and boughs of its own.
   `BayStands` puts the models in place of the pictures near
-  the eye, out to 28 to 177 m by size and by chance unless the menu asks for more,
+  the eye, out to 28 to 177 m by size and by chance unless the menu asks for more. The roots of a large tree follow the slope
+  under them, its trunk stands upright,
 - `BayGrass` lays hill grass and the dune meadow around the eye, ferns and seedlings under closed crowns.
 
 **Pause → Graphics → Tree distance** sets how far off a tree is still a model: around 120, 240, 360, 480 or 720 m or
