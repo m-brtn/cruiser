@@ -67,6 +67,12 @@ for new additions to existing materials as well.
 - For vegetation, follow the catalog import and verification steps in README.md.
   Verify both close and distant views. Preserve unrelated catalog edits.
 
+## Sound approval
+
+Let the maintainer listen to each new or revised sound in chat first. Keep previews
+outside the Saltwind catalog and the game until the maintainer explicitly approves
+that version. Only then add it to the catalog.
+
 ## Modeling references
 
 - Before creating or modifying any model, always consult relevant guides
