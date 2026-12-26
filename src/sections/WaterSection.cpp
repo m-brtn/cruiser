@@ -11844,7 +11844,7 @@ private:
         const bool jet = m_craft.type == FleetBoat::Jet || m_craft.type == FleetBoat::Spark;
         const float amount = (1.f - glm::smoothstep(.6f, 3.2f, std::abs(m_boatSpeed))) *
                              (1.f - glm::smoothstep(24.f, 46.f, away));
-        if (!m_sail || m_keyOff || !amount || flying() || m_car || (!hasOutboards() && !hasSternDrives() && !jet)) {
+        if (!m_sail || !amount || flying() || m_car || (!hasOutboards() && !hasSternDrives() && !jet)) {
             m_idleWater.clear(*m_scene);
             return;
         }
@@ -11870,7 +11870,7 @@ private:
                 out.wet = glm::smoothstep(0.f, .075f, washLevel(out.at) - out.at.y);
                 out.load = m_craft ? std::abs(m_craft.dynamics.drives[i].rpm) : std::abs(engineDemand());
             }
-            if (m_revs.crank[jet ? 0 : i] <= 0.f) out.wet = 0;
+            out.running = !m_keyOff && m_revs.crank[jet ? 0 : i] > 0.f;
             m_idleWater.update(*m_scene, i, out, float(sectionTime), m_sprayDt, amount, m_bubbles, density,
                                m_washCurrent);
         }

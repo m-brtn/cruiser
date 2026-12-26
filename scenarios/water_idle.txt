@@ -94,7 +94,12 @@ tap I
 wait .25
 expect idle_outlets == 0
 expect water_wake_map == 1
+# The last bubbles fade even though all engines have stopped. The waves travel on.
+expect water_wakes == 3
+capture fading.png
 wait .9
+expect water_wakes == 0
+expect water_wake_map == 1
 capture resting.png
 tap I
 wait .08

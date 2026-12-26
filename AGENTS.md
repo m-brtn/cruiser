@@ -231,9 +231,12 @@ for new additions to existing materials as well.
   of a new engine against its manual. On a jet use the intake and the nozzle instead. Neutral circulation and
   free propeller rotation must never feed the throttle or the thrust streams.
 - At idle the water itself should move a little. Feed short, uneven pulses into the wake solver at
-  the wet outlets and let their ripples spread. Ramp up when the engine starts. Keep froth faint and
-  confined to the stronger pulses. Avoid a painted patch that appears and disappears with the key.
-  Compare a stopped engine, startup, a long idle and shutdown in calm water at the same camera angle.
+  the wet outlets and let their ripples spread. Leave a short, translucent trail of bubbles from
+  each hub to the surface. Quench can show four submerged columns, so use one per drive.
+  Ramp up when the engine starts. Keep froth faint and confined to the stronger pulses. At shutdown,
+  stop adding bubbles and let the last ones fade. Compare a stopped engine, startup, a long idle and
+  shutdown in calm water at the same camera angle. Check that the trails stay separate and that
+  no solid patch appears or disappears with the key.
 - Size per-drive state and effect sources for the full bank before adding a boat with more engines.
   In particular check `EngineRevs::most`, `OutboardSound` voices, `IdleWater::sources`, propeller phases,
   cooling, wash streams, tachometers and positional sound emitters. Test all engines at once and one dry
