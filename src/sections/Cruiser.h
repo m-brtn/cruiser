@@ -5,9 +5,8 @@
 #include "BoatModule.h"
 #include "BoatWater.h"
 #include "HelmStation.h"
+#include "LampGlares.h"
 #include "RoofPanel.h"
-
-#include <quench/render/MeshBuilder.h>
 
 #include <cmath>
 
@@ -36,72 +35,7 @@ struct Cruiser {
     Material paint, teak;
     bool within = false; // the eye is in the cabin
 
-    // From afar the eye sees the glare of a lamp, not its window: a soft disc over it, within the lamp's arc.
-    struct Glare {
-        V at, light;
-        float from, to; // degrees from dead ahead, clockwise
-        BoatModule::Instance disc{};
-    };
-    std::array<Glare, 4> glares{{{sidelight(-1), {7, .105f, .07f}, -112.5f, 0},
-                                 {sidelight(1), {.07f, 7, 3.08f}, 0, 112.5f},
-                                 {masthead, {2.91f, 3, 2.73f}, -112.5f, 112.5f},
-                                 {sternLight, {2.91f, 3, 2.73f}, 112.5f, 247.5f}}};
-
-    quench::Result<void> loadGlares(Scene& scene) {
-        // Radius and share of the light: a small core, then a skirt that fades to nothing.
-        constexpr std::array<glm::vec2, 7> profile{
-            {{0, 1}, {.1f, .42f}, {.2f, .13f}, {.32f, .045f}, {.48f, .015f}, {.7f, .004f}, {1, 0}}};
-        constexpr std::uint32_t sides = 16;
-        quench::render::MeshData data;
-        for (std::uint32_t ring = 0; ring < profile.size(); ++ring)
-            for (std::uint32_t i = 0; i < sides; ++i) {
-                const float turn = 6.2831853f * float(i) / sides, r = profile[ring].x;
-                data.vertices.push_back(
-                    {{r * std::cos(turn), r * std::sin(turn), 0}, {0, 0, 1}, {}, {0, 0, 0, profile[ring].y}});
-                if (!ring) continue;
-                const std::uint32_t a = ring * sides + i, b = ring * sides + (i + 1) % sides;
-                data.indices.insert(data.indices.end(), {a, b, a - sides});
-                if (ring > 1) data.indices.insert(data.indices.end(), {b, b - sides, a - sides});
-            }
-        // No face uses this point. Blended surfaces go by their centres, and it moves the disc's 2.4 m towards the eye:
-        // the glare is drawn over the side window, except from nearly ahead, where the cabin's side cuts it.
-        data.vertices.push_back({{0, 0, 4.8f}, {0, 0, 1}, {}, {}});
-        const auto mesh = addMesh(scene, data);
-        if (!mesh) return quench::Error{mesh.error()};
-        for (auto& glare : glares) {
-            const auto light = scene.addMaterial({.emissive = glare.light,
-                                                  .roughness = 1,
-                                                  .blend = quench::render::BlendMode::AlphaBlend,
-                                                  .name = "lamp glare"});
-            glare.disc = scene.addInstance({.mesh = *mesh, .material = light, .visible = false, .castsShadows = false});
-        }
-        return {};
-    }
-
-    void shine(Scene& scene, const glm::mat4& model, V eye, bool lit, bool sides) const {
-        for (const auto& glare : glares) {
-            const V centre(model * glm::vec4(glare.at, 1));
-            const float away = glm::distance(eye, centre);
-            const V z = (eye - centre) / away, local = glm::transpose(glm::mat3(model)) * z;
-            float bearing = glm::degrees(std::atan2(local.x, -local.z));
-            if (bearing < glare.from - 60) bearing += 360;
-            const float arc = std::min(bearing - glare.from, glare.to - bearing);
-            // Close by the window speaks for itself. The plates above and below shade the rest.
-            const float share = glm::smoothstep(-3.f, .5f, arc) * glm::smoothstep(2.5f, 10.f, away) *
-                                (1 - glm::smoothstep(.6f, .9f, std::abs(local.y)));
-            const bool side = &glare < &glares[2];
-            const bool on = lit && (sides || !side) && share > .004f;
-            scene.setVisible(glare.disc, on);
-            if (!on) continue;
-            // Its angle shrinks with the root of the distance: the colour stays plain across an anchorage.
-            const float size = .16f * std::sqrt(away / 12);
-            const V x = glm::normalize(glm::cross(V(0, 1, 0), z)) * size, y = glm::cross(z, x);
-            // It floats in front of the lamp, clear of the surface that carries it.
-            scene.setTransform(glare.disc, glm::mat4(glm::vec4(x, 0), glm::vec4(y, 0), glm::vec4(z, 0),
-                                                     glm::vec4(centre + z * (.06f + 1.2f * size), 1)));
-            scene.setInstanceColor(glare.disc, {1, 1, 1, share});
-        }
-    }
+    LampGlares glares;
 
     quench::Result<void> load(Scene& scene, Material enamel, Material mouldings, Material bonded, Material smoked,
                               Material pane, Material shade, Material fittings, Material steel, Material alloy,
@@ -165,7 +99,13 @@ struct Cruiser {
                                 {"Cruiser / Fittings", fittings, false}});
             !r)
             return r;
-        return loadGlares(scene);
+        // Her narrow windows hardly show from the next berth, so her glare begins close by.
+        glares.from = 2.5f;
+        glares.whole = 10.f;
+        return glares.load(scene, {{sidelight(-1), boatlamps::Side, -1},
+                                   {sidelight(1), boatlamps::Side, 1},
+                                   {masthead, boatlamps::White, 0, {-112.5f, 112.5f}},
+                                   {sternLight, boatlamps::White, 0, {112.5f, 247.5f}}});
     }
 
     void hide(Scene& scene) {
@@ -182,11 +122,11 @@ struct Cruiser {
         strips.hide(scene);
         wash.hide(scene);
         for (auto& lens : lenses) lens.hide(scene);
-        for (const auto& glare : glares) scene.setVisible(glare.disc, false);
+        glares.hide(scene);
     }
 
     void pose(Scene& scene, const glm::mat4& model, const RoofPanel::Pose& roof, V eye, float angle, bool inside,
-              bool lit, bool sides) {
+              bool lit, const boatlamps::Switches& switches) {
         // Load the fine running surface only close to the skin. Use distance
         // to the keel segment so neither end switches levels prematurely.
         const V axis(model[2]);
@@ -217,7 +157,7 @@ struct Cruiser {
         scanner.poseCut(scene, spin, rig.lod);
         strips.poseCut(scene, model, lit ? rig.lod : -1);
         for (auto& lens : lenses) lens.poseCut(scene, model, glazing.lod);
-        shine(scene, model, eye, lit, sides);
+        glares.shine(scene, model, eye, lit ? switches : boatlamps::Switches{});
     }
 
     // The water on her. sea: InstanceDesc::custom of the painted finishes, whose shader also needs the sea's colour.

@@ -92,6 +92,8 @@ for new additions to existing materials as well.
 - One system switches them on every boat: `src/sections/BoatLamps.h` and `shaders/BoatLamps.hlsli`. The colour of a lens
   tells its circuit, so a new lens needs the hue of the others of its kind. Run boat_lamps, water_lamps and
   water_lamps_bowrider.
+- From afar a lens is smaller than a pixel. `src/sections/LampGlares.h` stands for it, from 20 m on. A boat with lamps needs
+  their places there. Look at her from 170 m too, from ahead, abeam and astern.
 - Look at each lamp from close by at night, from ahead, abeam and astern, and at the change of levels.
 
 ## Water on the boats

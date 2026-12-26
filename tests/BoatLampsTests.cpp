@@ -49,6 +49,23 @@ int main() {
     const auto anchored = at(Rig::Yacht, {.lit = true});
     check(anchored.burns(White) && !anchored.burns(MastAhead) && !anchored.burns(WhiteAft), "which burns alone at anchor");
 
+    // The glare that stands for a lamp from afar keeps to her sector.
+    const auto shows = [](const Switches& s, Circuit circuit, float bearing, float side = 0) {
+        return sector(s, circuit, side).shows(bearing) > .5f;
+    };
+    const auto launch = at(Rig::Motor, {.lit = true, .manned = true});
+    check(shows(launch, Side, -45, -1) && !shows(launch, Side, 45, -1) && !shows(launch, Side, -130, -1), "red to port");
+    check(shows(launch, Side, 45, 1) && !shows(launch, Side, -45, 1) && !shows(launch, Side, 130, 1), "green to starboard");
+    check(shows(launch, Side, 0, -1) && shows(launch, Side, 0, 1), "both from right ahead");
+    for (const float bearing : {-180.f, -90.f, 0.f, 90.f, 180.f}) {
+        const bool astern = std::abs(bearing) > 112.5f;
+        check(shows(launch, White, bearing), "the white light of a launch all round");
+        check(shows(at(Rig::Sloop, sailing), Mast, bearing) == astern, "the Sloop's under sail aft");
+        check(shows(at(Rig::Ketch, {.lit = true, .manned = true}), Mast, bearing) == !astern, "the Tiki's masthead ahead");
+        check(shows(at(Rig::Ketch, sailing), White, bearing) == astern, "her sternlight");
+        check(!shows(at(Rig::Motor, {}), White, bearing), "nothing by day");
+    }
+
     // A wave does not switch the docking lights.
     Switches lamps;
     lamps.update(Rig::Motor, {.lit = true, .manned = true, .speed = 2.6f});

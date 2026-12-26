@@ -1611,6 +1611,11 @@ public:
         for (const auto& [module, name] : engine)
             if (auto r = module->load(s, name, Bowrider::driveOrigin, {rivaro}); !r) return r;
         lightBowrider(s);
+        if (auto r = m_launchGlares.load(s, {{Bowrider::staffLamp},
+                                             {Bowrider::mirror(Bowrider::sideLamp, -1), boatlamps::Side, -1},
+                                             {Bowrider::sideLamp, boatlamps::Side, 1}});
+            !r)
+            return r;
         m_boat = bowrider(kMooring, kMooredYaw);
         return {};
     }
@@ -7449,7 +7454,7 @@ private:
             if (a.type != HarbourBoat::Yacht && !controlled && m_harbour && a.route >= CruiserMenu::jet) {
                 auto& dock = parked(a.route);
                 dock.model.lod = 0;
-                dock.lights.update(*m_scene, dock.model, a.boat.transform, a.lamps);
+                dock.lights.update(*m_scene, dock.model, a.boat.transform, a.lamps, eye);
             }
             const glm::vec4 identity = coat.custom(sea, lampMode + (a.registration - 860) / 32.f);
             const glm::vec4 plain = coat.custom(sea, lampMode);
@@ -7711,7 +7716,7 @@ private:
         m_express.backlight(*m_scene, model);
         if (m_express.deck(m_planks, model)) m_scene->setMaterial(m_teakFinish, m_planks);
         m_sportRig.pose(*m_scene, model, m_roof.pose(), eye, radarAngle(), inside, m_sportLit,
-                        m_sportLamps.burns(boatlamps::Side));
+                        m_sportLamps);
     }
 
     void driveBowrider(const VesselMotion& ship) {
@@ -9627,7 +9632,7 @@ private:
             half[i] = b.half;
             auto& dock = m_parked[b.route - CruiserMenu::jet];
             dock.model.load(*m_scans, craftType(b.route));
-            dock.lights.load(*m_scene, dock.model.type);
+            if (auto r = dock.lights.load(*m_scene, dock.model.type); !r) log::error("lamps", "{}", r.error());
             moor(b, false);
         }
         m_operationMessage = 0;
@@ -9717,7 +9722,7 @@ private:
             if (b.route == aboard() || b.route < CruiserMenu::jet) continue;
             auto& dock = m_parked[b.route - CruiserMenu::jet];
             dock.model.load(*m_scans, craftType(b.route));
-            dock.lights.load(*m_scene, dock.model.type);
+            if (auto r = dock.lights.load(*m_scene, dock.model.type); !r) log::error("lamps", "{}", r.error());
         }
         if (!flying()) {
             parkAircraft();
@@ -9867,7 +9872,7 @@ private:
                          {m_displaySurface, 0, 0, false, m_sailSurface, m_bulkheadSurface, m_lampsOn});
         dock.model.switchLamps(m_lampsOn, false, 0.f);
         dock.model.drench(*m_scans, coatOf(b.route), f.transform);
-        dock.lights.update(*m_scene, dock.model, f.transform, dock.model.lamps);
+        dock.lights.update(*m_scene, dock.model, f.transform, dock.model.lamps, eye);
     }
 
     void floatHarbour() {
@@ -10179,7 +10184,7 @@ private:
         setView(View::Lagoon);
         selectBoat(Vessel::Bowrider);
         m_craft.load(*m_scans, craftType(cruise));
-        m_craftLights.load(*m_scene, m_craft.type);
+        if (auto r = m_craftLights.load(*m_scene, m_craft.type); !r) log::error("lamps", "{}", r.error());
         prepareCraft();
         showLaunch(false);
         const auto& berth = home(cruise);
@@ -11067,7 +11072,7 @@ private:
     }
     void lightCraft() {
         m_craft.switchLamps(m_lampsOn && !capsized(), true, m_boatSpeed);
-        m_craftLights.update(*m_scene, m_craft, m_boat.transform, m_craft.lamps);
+        m_craftLights.update(*m_scene, m_craft, m_boat.transform, m_craft.lamps, camera.eye());
     }
 
     void setLamps(bool on) {
@@ -11113,6 +11118,7 @@ private:
             m_launchLensState = lenses;
             m_launchGear.hull.set(*m_scene, m_launchLenses, lenses);
         }
+        m_launchGlares.shine(*m_scene, vessel(Vessel::Bowrider).m_boat.transform, camera.eye(), m_launchLamps);
     }
 
     // Which lamps of the Sport Cruiser and the Bowrider burn. In Strategy a boat without a driver is under way as soon
@@ -12323,6 +12329,7 @@ private:
     SurfaceId m_sailSurface{};
     SurfaceId m_bulkheadSurface{};
     FleetLights m_craftLights;
+    LampGlares m_launchGlares;
     FleetBoat m_craft;
     Hull m_craftHull{};
     std::vector<WakeId> m_craftWakes;

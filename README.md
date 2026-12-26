@@ -997,7 +997,9 @@ character mesh. Both jet pumps keep spinning forward in reverse.
 The lamps of all boats follow the rules of the road (`src/sections/BoatLamps.h`). The lenses of the models glow and
 the light stands in them. Under way the side lamps burn, each in its own sector, at a berth only the white ones do.
 Lamps under water go out above about 6 knots. The speeds are estimates. Under sail Mistral shows her masthead lamp
-aft only and Moana a sternlight. Under power Mistral's shows all round and Moana's ahead. Spark has no lamps in its model.
+aft only and Moana a sternlight. Under power Mistral's shows all round and Moana's ahead. Spark has no lamps.
+From afar a lens is smaller than a pixel. A soft glare over it (`src/sections/LampGlares.h`) stands for it from 20 to 60 m on,
+within the lamp's sector. Its size and brightness are estimates. Thunder and the yacht do not have it.
 
 The motor yacht shows a masthead light and a sternlight under way and the all-round light on its mast at anchor.
 

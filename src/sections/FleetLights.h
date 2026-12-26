@@ -1,6 +1,7 @@
 #pragma once
 #include "BoatLamps.h"
 #include "FleetBoat.h"
+#include "LampGlares.h"
 
 namespace demo {
 // The light that the lamps of the fleet throw, in waterline coordinates. The lenses of the Saltwind models glow
@@ -16,12 +17,27 @@ class FleetLights {
     };
     std::vector<Fixture> lamps;
     quench::render::LightId dialWash{};
+    LampGlares glares;
 
 public:
-    // The Spark has no lamps in her model.
-    void load(Scene& scene, FleetBoat::Type type) {
+    quench::Result<void> load(Scene& scene, FleetBoat::Type type) {
+        // The Spark has no lamps in her model.
+        if (type == FleetBoat::Spark || type == FleetBoat::None) return {};
+        fitLights(scene, type);
+        // Thunder has none of this glare yet: her lamps wait for work on her model.
+        if (type == FleetBoat::Thunder) return {};
+        std::vector<LampGlares::Glare> far;
+        for (const auto& lamp : lamps) {
+            const auto& at = lamp.local.position;
+            if (lamp.circuit == boatlamps::Side) far.push_back({at, lamp.circuit, at.x < 0 ? -1.f : 1.f});
+            if (lamp.circuit == boatlamps::White || lamp.circuit == boatlamps::Mast) far.push_back({at, lamp.circuit});
+        }
+        return glares.load(scene, std::move(far));
+    }
+
+private:
+    void fitLights(Scene& scene, FleetBoat::Type type) {
         using quench::render::LightType;
-        if (type == FleetBoat::Spark || type == FleetBoat::None) return;
         auto fit = [&](Light source, boatlamps::Circuit circuit) {
             source.castsShadows = false;
             source.direction = glm::normalize(source.direction);
@@ -111,7 +127,10 @@ public:
                 boatlamps::Cabin);
     }
 
-    void update(Scene& scene, const FleetBoat& boat, const glm::mat4& pose, const boatlamps::Switches& switches) const {
+public:
+    void update(Scene& scene, const FleetBoat& boat, const glm::mat4& pose, const boatlamps::Switches& switches,
+                V eye) const {
+        glares.shine(scene, pose, eye, boat.lod < 0 ? boatlamps::Switches{} : switches);
         const auto rotation = glm::mat3(pose);
         // A shielded strip under the dash hood lights the real hands,
         // legends and throttle. No exposed bulb in the driver's sightline.
@@ -141,6 +160,7 @@ public:
         dialWash = {};
         for (auto& lamp : lamps) scene.removeLight(lamp.light);
         lamps.clear();
+        glares.unload(scene);
     }
 };
 } // namespace demo

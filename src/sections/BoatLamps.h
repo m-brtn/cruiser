@@ -81,6 +81,25 @@ struct Switches {
     bool burns(std::uint32_t circuit) const { return (on & circuit) != 0; }
 };
 
+// Degrees from right ahead, clockwise, between which a lamp shows (COLREGS 21).
+struct Sector {
+    float from = 0, to = 0;
+    bool dark() const { return from == to; }
+    float shows(float bearing) const {
+        if (dark()) return 0;
+        if (bearing < from - 60) bearing += 360;
+        return glm::smoothstep(-3.f, .5f, std::min(bearing - from, to - bearing));
+    }
+};
+// side: -1 port, 1 starboard. Only the side lamps ask for it. The lenses have the same rule in shaders/BoatLamps.hlsli.
+inline Sector sector(const Switches& lamps, Circuit circuit, float side = 0) {
+    if (!lamps.burns(circuit)) return {};
+    if (circuit == Side) return side < 0 ? Sector{-112.5f, 0} : Sector{0, 112.5f};
+    if (lamps.burns(circuit == Mast ? MastAft : WhiteAft)) return {112.5f, 247.5f};
+    if (circuit == Mast && lamps.burns(MastAhead)) return {-112.5f, 112.5f};
+    return {-360, 360};
+}
+
 // The heading as a fraction of a turn, for the sectors.
 inline float turn(float yaw) {
     const float turns = yaw / glm::two_pi<float>();
