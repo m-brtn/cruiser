@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG e10388228bb7af9450111ced7955416e4c88ac3e)
+    GIT_TAG f3942806829154dfc5a7495f9f36bade0cf5ee0b)
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -655,8 +655,8 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/tern_spit.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/tern_spit)
     set_tests_properties(tern_spit PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
-    foreach(view water water_fleet water_outboard water_drives water_triple water_planing water_capsize water_craft water_materials
-            water_hud water_controls water_pilot_rig water_transom water_shaftlines water_express
+    foreach(view water water_fleet water_outboard water_drives water_triple water_planing water_wash water_capsize water_craft
+            water_materials water_hud water_controls water_pilot_rig water_transom water_shaftlines water_express
             water_instruments water_dials water_seats water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
             water_rig water_eelgrass water_turbo water_deflector water_slow_turn water_dry_prop water_astern water_heel water_roof
             water_heel_bowrider water_lamps_bowrider water_lamps water_drops

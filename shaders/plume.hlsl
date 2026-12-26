@@ -26,7 +26,7 @@ struct PlumeStream { // WashPlume::Stream
                      // flies before it strikes the surface, the least cells on a local radius: those of a pattern drawn
                      // out along the stream, how much lower than thick its foam stands over the water
     float4 band;     // x: how much finer the pattern is across, y: how much its breadth swells and shrinks along the
-                     // way, zw: unused
+                     // way, z: share spread into a surface sheet behind a dry transom, w: unused
 };
 
 struct PlumeVaryings {
@@ -210,8 +210,10 @@ bool plumeSpan(Plume P, float3 e, float3 d, bool dry, float near, float far, out
         span = float2(max(span.x, min(ends.x, ends.y)), min(span.y, max(ends.x, ends.y)));
     }
     const float fall = dot(d, P.zenith);
-    if (dry && fall < -0.02) {
-        // Down to the top of the foam.
+    // The top of the foam bounds only the part in the sea. Upstream of the
+    // strike the full jet can stand clear of the water, right up to the lip.
+    const float first = e.x + min(d.x * span.x, d.x * span.y);
+    if (dry && fall < -0.02 && (P.s.more.y <= 0.0 || first > P.s.more.y)) {
         const float t = saturate((e.x + d.x * span.x) / len);
         const float R = plumeRadius(t * len, r0, opening, limit);
         const float top =
@@ -279,7 +281,11 @@ PlumeSpot plumeAt(Plume P, float3 p) {
     // cell would be gone within a frame or two, the cells are fibres along the stream instead. For a lens in the water
     // the pattern slides near the outlet, at a rate that the eye can follow.
     const float2 lag = plumeLag(P, x, R);
-    const float round = lag.y + kRate * R * plumeSlow(P, x), cells = sqrt(round * round + P.s.more.z * P.s.more.z);
+    const float round = lag.y + kRate * R * plumeSlow(P, x);
+    // Through the water, shear still stretches the first few eddies downstream.
+    const float shear = 1.0 - smoothstep(0.0, 20.0, x * P.perMouth);
+    const float stretch = P.s.more.z > 0.0 ? P.s.more.z + 0.75 * shear : 7.8 * shear;
+    const float cells = sqrt(round * round + stretch * stretch);
     const float n = floor(log2(cells)), one = exp2(-n), drawn = round / cells;
     const float grown = cells * one; // 1..2
     const float phase = P.s.clock.x - (kRate * x * (P.s.clock.y + x * (P.s.clock.z + x * P.s.clock.w)) + lag.x) / kCell;
@@ -303,19 +309,27 @@ PlumeSpot plumeAt(Plume P, float3 p) {
     // Billows push the edge out and in. A thinning stream breaks into separate clouds, and its head is round. Behind a
     // rotor it grows out of the disc from the hub. A nozzle hides where it begins.
     const float solid = saturate(air * 1.4), head = saturate(5.0 * t - 4.0);
-    const float unborn = P.s.look.y != 0.0 ? saturate(0.7 - p.x * P.perMouth) : 0.0;
-    o.body = float4(air, lerp(0.55, 0.16, solid) + 0.10 * saturate(x * P.perMouth / 12.0),
+    // A lens below the sea first sees a jet where it hits. Entrained air builds over
+    // the first few radii there, so the cross section at the strike has no flat cap.
+    const float entry = P.s.more.z == 0.0 ? 1.0 - smoothstep(0.0, 2.8, p.x * P.perMouth) : 0.0;
+    const float unborn = P.s.look.y != 0.0 ? saturate(0.7 - p.x * P.perMouth) : entry;
+    o.body = float4(air, lerp(0.55, 0.28, solid) + 0.10 * saturate(x * P.perMouth / 12.0),
                     lerp(0.30, 0.80, solid) - 1.1 * head * head - 0.7 * unborn * unborn,
                     lerp(0.35, 1.0, saturate(x * P.perMouth / 3.0)));
     // It sinks back into the sea as it runs out.
     o.flat = (P.s.more.w - 1.0) * flies.y + 9.0 * flies.y * smoothstep(0.30, 0.95, t);
-    // Water that flies is a smooth rope at the nozzle and torn on its way.
-    const float worn = saturate(x * P.perMouth / 9.0);
-    o.body = lerp(o.body, float4(air, 0.10 + 0.24 * worn, lerp(0.92, 0.72, worn), lerp(0.12, 1.1, worn)), flies.x);
+    // At the lip the whole bore carries water. Let the edge erode and the
+    // noise deform its outline only after the stream has left the nozzle.
+    const float worn = saturate(x * P.perMouth / 16.0);
+    const float loose = smoothstep(0.0, 3.5, x * P.perMouth);
+    const float3 jet = float3(0.10 + 0.24 * worn, lerp(0.92, 0.72, worn), lerp(0.12, 1.1, worn));
+    o.body = lerp(o.body, float4(air, lerp(float3(0.025, 1.0, 0.0), jet, loose)), flies.x);
+    o.body.x *= 1.0 - entry;
     // It comes in puffs of a metre or two. They show how fast it goes.
     [branch] if (P.s.band.y > 0.0) {
         const float puff = plumeNoise(float3(0.25 * phase, 0.37, 0.71)).y;
-        o.body.z += P.s.band.y * (smoothstep(0.15, 0.75, puff) - 0.6) * saturate(x * P.perMouth / 4.0);
+        o.body.z += P.s.band.y * (smoothstep(0.15, 0.75, puff) - 0.6) * saturate(x * P.perMouth / 4.0) *
+                    lerp(1.0, loose, flies.x);
     }
     return o;
 }
@@ -418,8 +432,14 @@ struct PlumeSum {
     float4 edge;    // where the ray enters it: outside and inside (m along the ray), the field at both
 };
 
-static const float kMilk = 3.6;  // optical depth of a local radius of full density
 static const float kRest = 0.05; // what is left behind less than this share is not looked for
+
+// Estimated optical depth of one local radius. Bubbles spread as the stream entrains water.
+// The sheet at the surface carries fewer bubbles than the round core.
+float plumeOpticalDepth(Plume P, float radius, bool dry) {
+    const float dilution = P.s.along.w / radius;
+    return dry ? lerp(1.55, 0.52 + 0.96 * dilution, P.s.band.z) : 0.42 * sqrt(dilution);
+}
 
 PlumeSum plumeNothing() {
     PlumeSum sum;
@@ -446,7 +466,7 @@ void plumeMarch(Plume P, float3 e, float3 d, float2 span, int segments, float di
         const float mid = s + 1.5 * stride;
         const PlumeSpot spot = plumeAt(P, e + d * mid);
         const PlumeWay way = plumeAlong(P, spot, d);
-        const float milk = kMilk * spot.body.x / spot.radius;
+        const float milk = plumeOpticalDepth(P, spot.radius, dry) * spot.body.x / spot.radius;
         for (int i = 0; i < 3 && sum.through > kRest; ++i) {
             const float at = s + (float(i) + dither) * stride;
             const PlumeSpot h = plumeMove(spot, way, at - mid);
@@ -458,8 +478,8 @@ void plumeMarch(Plume P, float3 e, float3 d, float2 span, int segments, float di
                     edge = float4(last, at, before, g.x);
                 }
                 const float part = abs(rise) > 1e-3 ? (plumeRamp(g.x) - plumeRamp(before)) / rise : saturate(g.x);
-                float sigma = milk * (0.65 + 0.9 * saturate(g.y + 0.5));
-                if (dry && h.look.z > 0.0) sigma *= P.s.more.w;
+                float sigma = milk * (0.30 + 1.35 * saturate(g.y + 0.5));
+                if (dry && h.look.z > 0.0) sigma *= sqrt(P.s.more.w);
                 const float w = sum.through * (1.0 - exp(-sigma * part * step));
                 // Where in this step most of it is: after the crossing on the way in.
                 const float enter = before < 0.0 ? before / min(-rise, -1e-4) : 0.0;
@@ -568,7 +588,7 @@ struct PlumeSeen {
     float bare; // 1: out of the water
     float lies; // 1: it does not fly, it lies on the water
     float fine; // 0..1: how well a pixel resolves the lace of its foam
-    float spent; // 1: near its end, where the sea's own foam takes over
+    float spent; // 1: the surface has closed over the stream
 };
 
 // Light what was met once: a dense cloud at its surface, a thin one where most of it is seen.
@@ -597,7 +617,11 @@ PlumeSeen plumeShade(Plume P, PlumeSum sum, float2 pixel, float3 lens, float3 vi
     o.lies = dry ? plumeFlight(P, p.x, R).y : 0.0;
     // The level is known at four knots only. Between them a chop lays foam bare that seems to lie deeper.
     o.bare = dry ? smoothstep(-0.3 - 0.6 * o.lies, 0.02 - 0.27 * o.lies, over) : 0.0;
-    o.spent = dry ? smoothstep(0.25, 0.60, p.x * P.perLength) : 0.0;
+    // At speed the surface closes over each parcel well before its bubbles
+    // disappear. A longer track must not keep the white core above the crest.
+    const float age = p.x * (P.s.clock.y + p.x * (P.s.clock.z + p.x * P.s.clock.w));
+    o.spent = dry ? max(smoothstep(0.25, 0.60, p.x * P.perLength),
+                        P.s.band.z * smoothstep(0.12, 0.38, age)) : 0.0;
     const float clear = dry ? plumeClear(over) : 1.0;
 
     const float3 L = quenchFrame.sunDir.xyz;
@@ -605,7 +629,11 @@ PlumeSeen plumeShade(Plume P, PlumeSum sum, float2 pixel, float3 lens, float3 vi
     const float3 key = normalize(sun * 0.75 + P.zenith * 0.25);
     const PlumeSpot beyond = plumeMove(here, plumeAlong(P, here, key), 0.22 * R);
     const float crowd = 0.42 * saturate(plumeField(P, beyond, dry).x);
-    const float3 facing = plumeNormal(P, here, dry);
+    // Fine corrugations bend the light before the free surface starts to
+    // break up. They must not move the jet away from the circular lip.
+    PlumeSpot skin = here;
+    if (P.s.more.y > 0.0) skin.body.w = max(skin.body.w, 0.13);
+    const float3 facing = plumeNormal(P, skin, dry);
     // Fine grain on the billows, where a pixel resolves it: how high it stands, and how it slopes toward the light.
     const float pixels = R * quenchFrame.screen.y / max(o.far, 0.05), fine = saturate((pixels - 14.0) / 26.0);
     float height = 0.5, slope = 0.0, web = 0.5;
@@ -622,7 +650,8 @@ PlumeSeen plumeShade(Plume P, PlumeSum sum, float2 pixel, float3 lens, float3 vi
     const float grain = (height - 0.5) * fine * clear;
 
     // The rest of the way out through the mean stream, or up to the surface that cuts it off.
-    const float sigma = kMilk * sum.air * share, outer = 0.8 - rho2, top = dry ? max(-over / R, 0.0) : 4.0;
+    const float sigma = plumeOpticalDepth(P, R, dry) * sum.air * share;
+    const float outer = 0.8 - rho2, top = dry ? max(-over / R, 0.0) : 4.0;
     const float lb = dot(here.look.xy, sun.yz), la = max(dot(sun.yz, sun.yz), 0.05);
     const float zb = dot(here.look.xy, P.zenith.yz), za = max(dot(P.zenith.yz, P.zenith.yz), 0.05);
     const float outSun = min(max((-lb + sqrt(max(lb * lb + la * outer, 0.0))) / la - 0.4, 0.0), top);
@@ -672,21 +701,42 @@ PlumeSeen plumeShade(Plume P, PlumeSum sum, float2 pixel, float3 lens, float3 vi
     const float left = lerp(0.5, 1.0, saturate(2.6 * here.body.x - 0.5 - 0.035 * p.x * P.perMouth));
     // Where a pixel does not resolve it, or looks along its fibres, it is one tone.
     const float holes = 1.3 * clear;
-    o.fine = fine * (1.0 - here.fibre * smoothstep(0.55, 0.9, abs(d.x)));
+    o.fine = fine * (1.0 - 0.65 * here.fibre * smoothstep(0.55, 0.9, abs(d.x)));
     const float laced = lerp(smoothstep(0.3, 0.7, torn * left),
                              smoothstep(0.3, 0.7, torn * left * (1.0 + 2.0 * holes) - holes * (web + 0.5)), o.fine);
     o.within = saturate(torn);
-    o.covered = saturate(lerp(torn, laced, o.bare)) * lerp(0.45, 1.0, clear);
+    o.covered = saturate(lerp(torn, laced, o.bare * 0.62)) * lerp(0.45, 1.0, clear);
 
-    [branch] if (P.s.more.y > 0.0 && p.x < 7.0 * P.s.along.w) {
+    // At impact the clear core survives for a few radii inside the torn white fringe.
+    const float fall = P.s.more.y + 3.0 * P.s.along.w;
+    [branch] if (P.s.more.y > 0.0 && p.x < fall) {
         // Glassy at the nozzle, white where the air has torn it.
-        const float3 N = mul(facing, frame), mirrored = reflect(view, N);
+        const float3 axis = normalize(float3(1.0, here.slope));
+        const float3 rippleAt = float3(0.125 * P.s.clock.x - 0.16 * p.x * P.perMouth, 0.93 * here.look.xy);
+        const float2 ripple = (plumeNoise(plumeAslant(rippleAt)) - 0.5) * saturate(pixels / 13.0);
+        const float3 crossSlope = float3(facing.x - dot(facing.yz, here.lean), facing.yz);
+        const float3 side = cross(axis, crossSlope);
+        float3 normal = normalize(crossSlope + 0.27 * ripple.x * axis + 0.59 * ripple.y * side);
+        if (dot(normal, d) > 0.0) normal = -normal;
+        const float3 N = mul(normal, frame), mirrored = reflect(view, N);
         const float fresnel = 0.02 + 0.98 * pow(1.0 - saturate(-dot(view, N)), 5.0);
         const float3 mirror = quenchSkyReflection(quenchSkyCube, quenchSkyCubeSampler, mirrored, 0.12);
-        const float3 through = light.sky * float3(0.30, 0.47, 0.50) + light.sun * float3(0.16, 0.27, 0.28);
+        // Approximate the clear part as a cylinder. Refract at both sides so
+        // each ripple sees a different strip of the sky or the sea beyond it.
+        const float3 inside = refract(d, normal, 0.75);
+        const float3 across = inside - axis * dot(inside, axis);
+        const float3 exit = normal - across * (2.0 * dot(normal, across) / max(dot(across, across), 1e-4));
+        const float3 beyondJet = refract(inside, -exit, 1.333);
+        const float3 sea = (light.sun + light.sky) * (light.body * 0.78 + 0.026) + light.sky * 0.06;
+        const float3 outside = dot(beyondJet, beyondJet) > 0.0 ? mul(beyondJet, frame) : float3(0, -1, 0);
+        const float3 sky = quenchSkyReflection(quenchSkyCube, quenchSkyCubeSampler, outside, 0.26);
+        const float3 through = lerp(sea, sky, 0.63 * smoothstep(-0.34, 0.50, outside.y));
         const float3 glint = light.sun * (6.0 * pow(saturate(dot(mirrored, L)), 60.0));
-        const float white = saturate(0.3 + p.x / (5.0 * P.s.along.w) + 1.1 * (web - 0.5));
+        const float run = saturate(p.x / fall);
+        const float tornRim = saturate(0.76 * rho2 + 1.6 * (web - 0.45));
+        const float white = smoothstep(0.08, 1.0, run + 2.9 * run * (1.0 - run) * (tornRim - 0.45));
         o.colour = lerp(lerp(through, mirror, fresnel) + glint, o.colour, white);
+        o.covered *= lerp(0.60 + 0.40 * fresnel, 1.0, white);
     }
     return o;
 }
@@ -707,15 +757,15 @@ float4 plumeTrails(Plume P, float3 e, float3 d, float near) {
             const float s = (-B + (k ? root : -root)) / A, x = e.x + d.x * s;
             if (s < near || x < 0.0 || x > reach) continue;
             const float2 at = q + m * s;
-            const float2 stir = plumeNoise(float3(x / (9.0 * r0) - P.s.clock.x / 32.0, at / (9.0 * r0))) - 0.5;
+            const float2 stir = plumeNoise(float3(x / (5.0 * r0) - P.s.clock.x / 32.0, at / (5.0 * r0))) - 0.5;
             const float blade = 3.0 / tau * (atan2(at.y, at.x) - sign(P.s.look.y) * x * tau / turn - P.s.look.w);
             // From the nearest spiral, across it.
-            const float off = abs(frac(blade + 0.5 + stir.y * 0.9 * x / reach) - 0.5) * 0.92 * r0;
-            const float thick = r0 * (0.014 + 0.030 * x / reach) * (0.7 + 1.3 * stir.x), wide = max(thick, pixel * s);
-            // They tear on their way.
-            const float whole = saturate(1.0 + (2.4 * stir.x + 0.6) * x / reach - 1.1 * x / reach);
+            const float off = abs(frac(blade + 0.5 + stir.y * (0.08 + 1.2 * x / reach)) - 0.5) * 0.92 * r0;
+            const float thick = r0 * (0.010 + 0.018 * x / reach) * (0.9 + stir.x), wide = max(thick, pixel * s);
+            // Only part of a tip vortex holds enough air to catch the light.
+            const float whole = smoothstep(-0.15, 0.21, stir.x + 0.11 - 0.29 * x / reach);
             const float aside = max(miss, 0.0);
-            o[k] = 0.8 * whole * thick / wide * exp(-(off * off + aside * aside) / (wide * wide)) *
+            o[k] = 0.51 * whole * thick / wide * exp(-(off * off + aside * aside) / (wide * wide)) *
                    smoothstep(reach, 0.3 * reach, x) * P.s.look.z;
             o[k + 2] = s;
         }
@@ -825,6 +875,20 @@ PlumeDry plumeDry(float2 pixel, float3 lens, float3 view, PlumeSum sum) {
     Plume P = plumeOf(plumeStreams[sum.stream]);
     P.froth = sum.froth;
     PlumeSeen seen = plumeShade(P, sum, pixel, lens, view, true, light);
+    // Let the last filaments die into the dispersed bubbles already in the wake map.
+    // Keep the full optical path to the bed through the opening gaps.
+    const float tail = P.s.band.z * smoothstep(0.32, 0.92, seen.spent);
+    const float left = lerp(1.0, 0.80 * smoothstep(0.025, 0.61, seen.covered), tail);
+    seen.covered *= left;
+    seen.within *= left;
+
+    // Sink thin strands under the wave before evaluating the path to the
+    // bed. Looking along a submerged strand, its gaps show water again.
+    const float afloat = smoothstep(0.34, 0.89, seen.covered) * (1.0 - seen.spent);
+    const float sink = (1.0 - afloat) * seen.lies * max(seen.over + 0.22, 0.0);
+    const float along = min(sink / max(-view.y, 0.1), 2.0);
+    seen.far += along;
+    seen.over += along * view.y;
 
     // The sea bends and absorbs what this draw leaves at the stream's depth. What shows through the stream's thin
     // parts lies deeper: give it the water that is missing between.
@@ -834,25 +898,15 @@ PlumeDry plumeDry(float2 pixel, float3 lens, float3 view, PlumeSum sum) {
     const float3 falls = light.sun * saturate(quenchFrame.sunDir.y) + light.sky;
     const float share = min(kept.r, min(kept.g, kept.b));
     float3 depths = falls * (light.body * (1.0 - kept) + float3(0.42, 0.38, 0.30) * (kept - share));
-    // Between the lumps that stand out of the water it is full of fine bubbles.
-    depths = lerp(depths, falls * lerp(float3(0.44, 0.63, 0.63), float3(0.64, 0.79, 0.80), seen.lies),
-                  0.9 * seen.bare * lerp(seen.within, 1.0, seen.lies));
+    // In the gaps between strands a little scattered light comes from the finer bubbles.
+    // Let their contribution die with the stream, including where the eye looks along it.
+    depths = lerp(depths, falls * float3(0.33, 0.59, 0.63), 0.38 * seen.bare * seen.within);
     // A lens low over the water looks past the lumps through their holes, not down into the stream.
     const float past = smoothstep(0.5, 1.2, seen.over / max(-view.y, 0.01));
     depths = lerp(depths, seen.colour, past);
     const float clear = 1.0 - seen.covered;
     PlumeDry o;
-    // Foam that lies on the water hides it. Where it is thin the sea belongs over it, so it goes under the surface,
-    // which a hull has drawn down there.
-    const float over = seen.over + 0.4;
-    if (over > 0.0 && seen.covered < 0.5 * max(seen.fine, seen.spent))
-        seen.far += min(over / max(-view.y, 0.1), 2.0);
-    else if (view.y < 0.0)
-        // It floats: the ripples do not cut its lumps off.
-        seen.far -= min(max(0.08 - seen.over, 0.0) * seen.lies * smoothstep(-0.6, -0.2, seen.over) /
-                            max(-view.y, 0.12), 1.0);
-    // Between the lumps of what lies on the sea its own foam shows.
-    const bool open = seen.within < 0.01 || seen.covered < 0.5 * max(max(past, seen.spent), seen.fine * seen.lies);
+    const bool open = seen.within < 0.01 || seen.covered < max(0.03, 0.35 * max(past, seen.spent * (1.0 - tail)));
     o.colour = open ? 0.0 : float4(seen.colour * seen.covered + depths * clear, 1.0 - clear * share);
     o.depth = quenchFrame.cameraFwd.w / (seen.far * dot(view, quenchFrame.cameraFwd.xyz));
     return o;

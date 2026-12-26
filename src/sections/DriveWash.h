@@ -76,7 +76,7 @@ struct DriveWash {
         if (length > .0001f) axis /= length;
         else axis = xz(port.axis);
         const bool pump = drives.front().type == quench::BoatDynamics::Propulsion::Waterjet;
-        // A pump's water is all froth. A small outboard blows its exhaust out through the hub.
+        // A pump entrains air where it strikes the sea. A small outboard blows its exhaust through the hub.
         const float foam = pump ? 2.6f : radius < .3f ? 4.f : 1.f;
         result.surface = {.port = xz(port.hub),
                           .starboard = xz(starboard.hub),

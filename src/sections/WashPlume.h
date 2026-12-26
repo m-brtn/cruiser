@@ -36,6 +36,7 @@ public:
         float landed = 0.f;   // m: how wide it has become by then
         float sea = 0.f;      // height of the surface where it meets the water
         V3 gather{};          // m: how far the water around it, as it closes behind a hull, carries it in all
+        float mixing = 0.f;   // 1/s: loss of excess speed to the passing water after entry
     };
     // How a kind of stream develops.
     struct Shape {
@@ -304,7 +305,7 @@ public:
         V4 level{};  // height of the water's surface at the knots
         V4 look{};   // closing length, swirl, tip vortices, the rotor's angle
         V4 more{};   // settling length, how far the water flies first, the least cells on a local radius, flatness
-        V4 band{1, 0, 0, 0}; // how much finer the pattern is across, how much its breadth varies, unused
+        V4 band{1, 0, 0, 0}; // crosswise detail, breadth variation, share in a surface sheet, unused
     };
     const Stream& stream() const { return m_stream; }
     bool dry() const { return m_dry; } // seen from the air: PlumePass draws it
@@ -373,8 +374,12 @@ public:
         const auto [o, drift, known] = outlet(age);
         const float flown = std::min(age, o.flight), in = age - flown;
         const V3 fall(0, -9.81f, 0);
-        Water w{o.mouth + o.velocity * flown + fall * (.5f * flown * flown), o.velocity + fall * flown,
-                known ? o.strength : 0.f, o.sea, age >= o.flight, o.gather * (1.f - std::exp(-age / .24f))};
+        Water w{o.mouth + o.velocity * flown + fall * (.5f * flown * flown),
+                o.velocity + fall * flown,
+                known ? o.strength : 0.f,
+                o.sea,
+                age >= o.flight,
+                o.gather * (1.f - std::exp(-age / .28f))};
         if (in <= 0.f) return w;
         // The surface takes most of the fall out of it, a jet that meets it at a low angle skims along it. Then the
         // water that it takes along slows it.
@@ -386,8 +391,13 @@ public:
         w.at.y += .2f * o.landed * struck * (1.f - dives) * glm::smoothstep(0.f, .08f, in) * std::exp(-in);
         const float speed = std::max(glm::length(v), 1e-3f);
         const V3 rise(0, in > .25f ? .22f : 0.f, 0);
-        w.at += v * (travel(o, speed, in) / speed) + (m_drift - drift) * (in / age) + rise * (in - .25f);
-        w.velocity = v / std::sqrt(1.f + 2.f * speed * in / core(o)) + rise + m_current;
+        // While planing, the surrounding flow quickly strips momentum from the jet. The
+        // bubbles outlast the impulse. Integrate the decaying speed from this parcel's
+        // own release, leaving the current free to carry it for the rest of its life.
+        const float left = std::exp(-o.mixing * in);
+        const float driven = o.mixing > .001f ? (1.f - left) / o.mixing : in;
+        w.at += v * (travel(o, speed, driven) / speed) + (m_drift - drift) * (in / age) + rise * (in - .25f);
+        w.velocity = v * (left / std::sqrt(1.f + 2.f * speed * driven / core(o))) + rise + m_current;
         return w;
     }
     // How fast the water of these ages left, through the sea (m/s) and as a share of its way along the stream. Water
@@ -418,7 +428,7 @@ private:
     static constexpr float kRate = 11.f;     // 1/s: how fast the pattern leaves the outlet, in local radii
     static constexpr float kCell = .85f;     // a billow at the outlet, in local radii
     static constexpr float kShutter = .022f; // s: how long a fibre takes to pass a point, at least
-    static constexpr float kStrands = 2.4f, kBandFlat = 5.f; // of a band: finer across, lower over the water
+    static constexpr float kStrands = 3.f, kBandFlat = 4.f; // of a band: finer across, lower over the water
     static constexpr int kPeriod = 512; // cells after which the pattern's phase wraps: whole tiles of every octave
     static constexpr int kPatches = 6;
     // The drawn stream of one frame, as the shader has it.
@@ -483,15 +493,16 @@ private:
             const Water w = water(age[k]);
             at[k] = shown(w, band, level);
             // The band comes up on its first metre or two.
-            air[k] = w.strength * (1.f - band * (1.f - glm::smoothstep(0.f, .09f, age[k])));
+            air[k] = w.strength * (1.f - band * (1.f - glm::smoothstep(0.f, .052f, age[k])));
         };
         int points = 0;
         float far = 0.f, before = 0.f;
         // A lens in the water sees a jet from where it strikes the surface.
         const float strikes = entry(), first = dry ? 0.f : strikes;
-        // Seen from the air its lumps sink back within a boat's length or so. The foam that the sea's own shader draws
-        // goes on from there.
-        const float seen = dry ? shape.stands : 1.f, life = shape.life * seen, reach = shape.reach * seen;
+        // The airborne view follows the band through the first bend. It sinks
+        // into the longer lived bubbles carried on the wake map.
+        const float seen = dry ? glm::mix(shape.stands, 1.f, band) : 1.f;
+        const float life = shape.life * seen, reach = shape.reach * (seen + .58f * band);
         for (int k = 0; k < kPoints; ++k) {
             const float f = float(k) / float(kPoints - 1);
             age[k] = first + life * f * std::sqrt(f);
@@ -627,7 +638,7 @@ private:
             .look = {limit, swirl, shape.tips, shape.phase},
             .more = {settle, flies > 0.f ? glm::dot(afloat(water(strikes), level) - at[0], dir) : 0.f, drawn,
                      glm::mix(shape.flat, kBandFlat, band)},
-            .band = dry ? V4(glm::mix(shape.fine, kStrands, band), .18f, 0, 0) : V4(1, 0, 0, 0)};
+            .band = dry ? V4(glm::mix(shape.fine, kStrands, band), .30f, band, 0) : V4(1, 0, 0, 0)};
         for (int i = 0; i < 4; ++i) {
             const float t = float(i * i) / 9.f;
             out.stream.level[i] =
@@ -745,10 +756,10 @@ private:
     // The sea takes a jet that has flown sooner.
     static float splashed(const Outlet& o) { return 1.f + .6f * glm::smoothstep(0.f, .2f, o.flight); }
     static Outlet blend(const Outlet& a, const Outlet& b, float f) {
-        return {glm::mix(a.mouth, b.mouth, f),   glm::mix(a.velocity, b.velocity, f),
-                glm::mix(a.radius, b.radius, f), glm::mix(a.strength, b.strength, f),
-                glm::mix(a.flight, b.flight, f), glm::mix(a.landed, b.landed, f),
-                glm::mix(a.sea, b.sea, f),       glm::mix(a.gather, b.gather, f)};
+        return {
+            glm::mix(a.mouth, b.mouth, f),       glm::mix(a.velocity, b.velocity, f), glm::mix(a.radius, b.radius, f),
+            glm::mix(a.strength, b.strength, f), glm::mix(a.flight, b.flight, f),     glm::mix(a.landed, b.landed, f),
+            glm::mix(a.sea, b.sea, f),           glm::mix(a.gather, b.gather, f),     glm::mix(a.mixing, b.mixing, f)};
     }
     void push(const Outlet& o) {
         m_trail[std::size_t(m_next)] = {o, m_drift, true};

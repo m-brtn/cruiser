@@ -1,0 +1,148 @@
+# A planing run, the water left in a turn, and the transition between the two sides of the surface.
+section water
+windows off
+set cruise angler
+set manual_graphics 1
+set quality medium
+set clouds off
+set helm_hud off
+set sea calm
+set wind 2.4
+set swell .05
+set time_of_day 14
+set boat_x -60
+set boat_z -1400
+set boat_yaw 0
+set follow 1
+camera 5 16 17
+wait .6
+expect prop_ribbon == 0
+expect crest_spray == 0
+down W
+until boat_speed > 13 14
+wait .8
+expect water_wake_map == 1
+expect wash_port > 0
+expect wash_starboard > 0
+expect wash_centre > 0
+expect prop_ribbon > 5
+expect prop_foam > 0
+expect crest_spray > 0
+capture angler.png
+camera 175 36 34
+wait .2
+capture shoulders.png
+camera 13 -13 10
+wait .18
+expect prop_port > 0
+expect prop_starboard > 0
+expect prop_centre > 0
+expect prop_foam == 0
+expect crest_spray == 0
+capture submerged.png
+camera 9 37 26
+down D
+wait 1.6
+expect drive_angle > 5
+expect prop_foam > 0
+expect crest_spray > 0
+capture turn.png
+up D
+# Change the helm under power. The old bend stays in the water.
+camera 174 60 41
+down A
+wait 1.65
+expect drive_angle < -5
+expect prop_ribbon > 5
+expect water_wake_map == 1
+capture counterturn.png
+up A
+up W
+# A cut stops feeding the streams before the last parcels disappear.
+wait .5
+expect prop_ribbon > 0
+expect water_wake_map == 1
+capture slowing.png
+wait 2.3
+expect prop_ribbon == 0
+expect water_wake_map == 1
+capture coast.png
+
+# The direct stream and the splash where it meets the water belong to one nozzle.
+set cruise jet
+set sea calm
+set wind 2.4
+set swell .05
+set boat_x -60
+set boat_z -1400
+set boat_yaw 0
+set follow 1
+camera 12 13 11
+wait .55
+expect prop_ribbon == 0
+expect crest_spray == 0
+down W
+until boat_speed > 14 14
+wait .8
+expect reverse_bucket == 0
+expect prop_ribbon > 5
+expect prop_foam > 0
+expect crest_spray > 0
+capture jet.png
+camera 23 7 8.6
+wait .25
+capture impact.png
+camera 8 -12 10
+wait .2
+expect prop_jet > 0
+expect prop_foam == 0
+expect crest_spray == 0
+capture bubbles.png
+camera 170 29 24
+wait .3
+expect prop_foam > 0
+expect crest_spray > 0
+capture spread.png
+set wakes 0
+wait .2
+expect prop_ribbon == 0
+expect prop_foam == 0
+expect crest_spray == 0
+expect water_wake_map == 0
+set wakes 1
+wait .6
+expect prop_ribbon > 0
+expect crest_spray > 0
+expect water_wake_map == 1
+up W
+
+# The smaller grid still carries both sides of a single outboard's wake.
+set cruise bowrider
+set quality low
+set sea calm
+set wind 1.4
+set swell .025
+set boat_x -90
+set boat_z -1350
+set boat_yaw 0
+set follow 1
+camera 175 32 22
+wait .6
+expect crest_spray == 0
+down W
+until boat_speed > 8 18
+wait 2
+expect water_wake_map == 1
+expect wake_port > 0
+expect wake_starboard > 0
+expect prop_ribbon > 0
+expect crest_spray > 0
+capture single.png
+camera 9 -14 8
+wait .2
+expect prop_port > 0
+expect prop_starboard == 0
+expect crest_spray == 0
+capture single_hub.png
+up W
+quit

@@ -42,6 +42,8 @@ public:
         V3 edge{}, side{}; // its middle, from there to one end
         V3 velocity{};     // over the ground
         float dry = 0.f;   // 0..1: how far the sea has left it
+        float depth = 0.f; // m from the undisturbed surface to the edge
+        glm::vec2 loads{}; // contact of the port and starboard chines
     };
 
     quench::Result<void> create(quench::gpu::Device& device, quench::render::Scene& scene, quench::JobSystem& jobs,
@@ -78,6 +80,9 @@ public:
         m_live = {};
         m_seen = 0;
         m_sterns = {};
+        m_trail = {};
+        m_tip = 0;
+        m_shed = 0.f;
     }
 
     // Holds until the next call.
@@ -87,6 +92,18 @@ public:
 
     void begin(const Frame& frame) {
         m_frame = frame;
+        if (frame.dt > 0.f) {
+            // The crest will rise in the water we just crossed. Retain the course of
+            // the sheet leaving each transom, including while the lens is submerged.
+            // Keep at least half a second of history even at high frame rates.
+            const float span = m_trail[m_tip].dt;
+            if (span > 0.f && span < 1.f / 240.f)
+                m_trail[m_tip] = {m_sterns, span + frame.dt};
+            else {
+                m_tip = (m_tip + 1) % m_trail.size();
+                m_trail[m_tip] = {m_sterns, frame.dt};
+            }
+        }
         for (auto& d : m_drives) d.fed = false;
     }
 
@@ -127,8 +144,13 @@ public:
         }
         const float far = n.speed * o.flight;
         o.landed = n.radius + kTear * far / (1.f + far / (kTorn * n.radius));
+        // A free jet keeps its speed in flight. Estimate the run over which it
+        // mixes with the sea from its width on entry.
+        const float advance = std::max(0.f, -glm::dot(carry - m_frame.current, n.axis));
+        const float planing = glm::smoothstep(3.f, 10.f, advance);
+        o.mixing = planing * advance / std::max(3.f, 12.f * o.landed);
         d.now.follow(o, m_frame.current, m_frame.dt);
-        d.shape = {.opening = .165f, .flat = 2.3f, .tear = kTear, .fine = 1.5f};
+        d.shape = {.opening = .18f, .flat = 2.3f, .tear = kTear, .fine = 2.1f, .stands = .62f + .30f * planing};
     }
 
     template <class Level>
@@ -152,7 +174,9 @@ public:
                       .radius = .175f * r.size,
                       .strength = air,
                       .sea = level(r.hub),
-                      .gather = r.gather * r.plane},
+                      .gather = r.gather * r.plane,
+                      // Estimate one e-fold of entrainment over fourteen propeller diameters.
+                      .mixing = r.plane * advance / (14.f * .36f * r.size)},
                      m_frame.current, m_frame.dt);
         // Faster than this a spiral is a blur: let it crawl along the stream instead.
         d.spin = std::remainder(d.spin + r.hand * std::min(std::abs(r.rate), 11.f) * m_frame.dt,
@@ -168,8 +192,10 @@ public:
                    .phase = d.spin,
                    .stands = glm::mix(.62f, 1.f, slow),
                    .band = r.plane,
-                   .breadth = .43f * r.size,
-                   .spread = .5f * root};
+                   // Estimated spread of the sheet at the surface. Keep the three roots distinct
+                   // until the converging water has had time to gather them into the hollow.
+                   .breadth = .222f * r.size,
+                   .spread = .41f * root};
     }
 
     // Draws the streams. Those of drives that stand still live on until their water is quiet.
@@ -247,7 +273,7 @@ public:
                 .lifetime = {.16f, .42f},
                 .speed = {.05f, .75f},
                 .spread = 3.14f,
-                .size = {.0025f * scale, .017f * scale},
+                .size = {.0025f * scale, .022f * scale},
                 .gravity = {0, -9.81f, 0},
                 .drag = .7f,
                 .color = {.88f, .95f, .97f},
@@ -262,6 +288,22 @@ public:
                 .softness = .02f,
                 .minPixels = 1.4f,
                 .lit = true};
+    }
+
+    // At the meeting of the returning waves the spray breaks up in flecks of foam.
+    // These are larger and shorter lived than the drops at a screw.
+    static quench::particles::ParticleDesc crestDesc() {
+        auto d = dropDesc(1.f);
+        d.maxParticles = 1536;
+        d.seed = 749;
+        d.size = {.003f, .023f};
+        d.lifetime = {.12f, .32f};
+        d.stretch = .004f;
+        d.softness = .032f;
+        d.brightnessVariation = .30f;
+        d.opacity = .96f;
+        d.color = {.96f, .99f, 1.f};
+        return d;
     }
 
     // Bubbles that stray from the streams near a lens in the water.
@@ -288,6 +330,50 @@ public:
         }
     }
 
+    template <class Random, class Level>
+    void crests(quench::render::Scene& scene, quench::render::ParticleSystemId system, Random& random, float density,
+                Level&& level) {
+        const auto& f = m_frame;
+        if (f.dt <= 0.f || density <= 0.f || f.amount <= 0.f) return;
+        for (std::size_t i = 0; i < m_sterns.size(); ++i) {
+            // Estimate the travel of a lip in Quench's wake map. The release lies 87% of
+            // the way down the hollow. The two sides then run in at about 4.2 m/s.
+            const float wide = glm::length(m_sterns[i].side);
+            if (wide <= 0.f) continue;
+            const float delay = .97f * wide / 4.2f;
+            const Stern s = released(i, delay);
+            const float speed = glm::length(s.velocity);
+            if (s.dry <= 0.f || speed < 1.f || s.depth <= 0.f) continue;
+            // A harder hit on one side throws spray towards the other. The
+            // weaker side limits the height of the burst when a chine lifts.
+            const float lean = .21f * (s.loads.x - s.loads.y);
+            const V3 at = s.edge - s.velocity * (.87f * 1.5f * std::sqrt(2.f * s.depth / kFall)) + f.current * delay +
+                          s.side * lean;
+            const float meet = glm::smoothstep(0.f, .48f, std::min(s.loads.x, s.loads.y));
+            const float force = s.dry * glm::smoothstep(.03f, .24f, s.depth) * meet;
+            const float reach = 1.f - glm::smoothstep(24.f, 52.f, glm::distance(at, f.medium.eye));
+            if (force * reach <= 0.f) continue;
+            const float rate = 5800.f * force * reach * density * f.amount * f.dt;
+            const float sea = level(at);
+            const float rise = std::min(.43f, 1.30f * s.depth) * meet;
+            const float launch = std::sqrt(2.f * kFall * s.depth);
+            constexpr int flecks = 10;
+            for (m_shed += rate; m_shed >= 1.f; m_shed -= flecks) {
+                const float u = random.uniform(-1.f, 1.f), wing = u * u;
+                const V3 origin = at + s.side * (.35f * u) + s.velocity * random.uniform(-.05f, .057f);
+                const float top = sea + rise * (1.f - .52f * wing);
+                std::array<V3, flecks> points;
+                for (auto& b : points) {
+                    b = ball(random) * (.10f * wide);
+                    b += V3(origin.x, top, origin.z);
+                }
+                const float throwSpeed = launch * random.uniform(.67f, 1.83f);
+                const V3 toss = s.side * ((1.24f * u + lean) / wide) + V3(0, 1.f - .53f * wing, 0);
+                scene.emitParticles(system, points, f.current + .46f * s.velocity + toss * throwSpeed);
+            }
+        }
+    }
+
     // Drops for a lens in the air: what tears off a jet, and what flies where a stream breaks the surface.
     template <class Random, class Level>
     void drops(quench::render::Scene& scene, quench::render::ParticleSystemId system, Random& random, float density,
@@ -301,7 +387,7 @@ public:
             const float speed = glm::length(s.velocity), wide = glm::length(s.side);
             if (s.dry <= 0.f || speed < 1.f || wide <= 0.f) continue;
             const V3 ahead = s.velocity / speed;
-            for (m_carry += 760.f * wide * s.dry * rate; m_carry >= 1.f; m_carry -= kBatch) {
+            for (m_carry += 430.f * wide * s.dry * rate; m_carry >= 1.f; m_carry -= kBatch) {
                 const float u = random.uniform(-1.f, 1.f), aft = random.uniform(0.f, 1.6f);
                 const float thread = random.uniform(.05f, .26f);
                 std::array<V3, kBatch> at;
@@ -323,8 +409,9 @@ public:
             if (d.now.live() && fall > 0.f) {
                 const auto lip = d.now.water(0.f);
                 for (m_carry += 900.f * rate * lip.strength; m_carry >= 1.f; m_carry -= kBatch) {
-                    const float age = fall * std::sqrt(random.uniform(0.f, 1.f));
-                    const auto w = d.now.water(.98f * age);
+                    // The fringe travels with the core. At impact it sheds a fan of slower drops.
+                    const float age = fall * std::sqrt(random.uniform(0.f, 2.f));
+                    const auto w = d.now.water(std::min(age, fall));
                     if (w.strength <= 0.f) continue;
                     const float width = d.now.radius(glm::distance(w.at, lip.at));
                     std::array<V3, kBatch> at;
@@ -332,7 +419,12 @@ public:
                         b = w.at + ball(random) * (1.4f * width);
                         b.y = std::max(b.y, level(b) + .01f);
                     }
-                    scene.emitParticles(system, at, .94f * w.velocity + ball(random) * .6f);
+                    V3 v = .94f * w.velocity + ball(random) * .6f;
+                    if (age >= fall) {
+                        v = glm::mix(f.current, w.velocity, .28f) + ball(random) * 2.2f;
+                        v.y = random.uniform(.8f, 2.8f);
+                    }
+                    scene.emitParticles(system, at, v);
                 }
             }
             if (!d.now.live()) continue;
@@ -361,11 +453,34 @@ public:
 
 private:
     static constexpr float kFall = 9.81f, kFlight = .6f; // m/s2, s: the longest flight
-    // Water that leaves a pump under pressure comes apart as soon as it is free: a white body of strands and drops,
-    // several times as wide as the bore. The tangent at which it opens, and the bores after which it does so half as
-    // much.
-    static constexpr float kTear = .24f, kTorn = 85.f;
+    // Estimated opening tangent of the free jet and the nozzle radii over which it halves.
+    // Most of the spreading happens in water, after impact.
+    static constexpr float kTear = .105f, kTorn = 85.f;
     static constexpr int kBatch = 6, kSterns = 3;
+    struct Section {
+        std::array<Stern, kSterns> sterns{};
+        float dt = 0.f;
+    };
+
+    Stern released(std::size_t i, float ago) const {
+        std::size_t j = m_tip;
+        for (std::size_t k = 1; k < m_trail.size(); ++k) {
+            const auto& here = m_trail[j];
+            j = (j + m_trail.size() - 1) % m_trail.size();
+            if (m_trail[j].dt <= 0.f) break;
+            if (ago <= here.dt) {
+                const auto& a = here.sterns[i];
+                const auto& b = m_trail[j].sterns[i];
+                // On the first frame after enabling wakes there can be an empty sample.
+                if (glm::dot(a.side, a.side) == 0.f || glm::dot(b.side, b.side) == 0.f) return {};
+                const float t = ago / here.dt;
+                return {glm::mix(a.edge, b.edge, t), glm::mix(a.side, b.side, t),   glm::mix(a.velocity, b.velocity, t),
+                        glm::mix(a.dry, b.dry, t),   glm::mix(a.depth, b.depth, t), glm::mix(a.loads, b.loads, t)};
+            }
+            ago -= here.dt;
+        }
+        return {};
+    }
     struct Drive {
         WashPlume now, before;
         V3 mouth{}, axis{}, carry{};
@@ -401,6 +516,9 @@ private:
 
     std::array<Drive, kDrives> m_drives;
     std::array<Stern, kSterns> m_sterns{};
+    std::array<Section, 128> m_trail{};
+    std::size_t m_tip = 0;
+    float m_shed = 0.f;
     PlumePass m_pass;
     Frame m_frame;
     std::array<int, kDrives> m_live{};

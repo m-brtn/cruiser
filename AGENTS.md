@@ -238,6 +238,18 @@ for new additions to existing materials as well.
   Run `planing_trim`, `water_planing`, `water_drives` and the applicable tilt, helm and touch scenarios.
   For Sport Cruiser include `water_express` and `water_roof_touch`.
 
+## Stern waves and wash
+
+- On a new or updated planing hull, locate the lower edge where the water leaves the running bottom in
+  every exported level. Use that point in `FleetBoat::transomEdge`. On Jet 190 it is the aft edge of the
+  ride plate. Check water contact at both sides in a turn and at the intake from below.
+- In `DriveWash`, `WashPlume` and `WashStreams`, follow the moving nozzle centre, its bore and direction
+  or each immersed propeller hub and its axis. Look along the stream at both steering stops. The jet fills
+  the opening and meets the water downstream. A dry propeller stops adding wash.
+- Compare photographs and moving views from astern, abeam and overhead. Watch the crests spread and cross,
+  the pattern from hull impacts and the bubbles left on the old course after a turn and a throttle cut.
+  Run `drive_wash`, `water_wash`, `water_transom`, `water_drives` and `water_planing`.
+
 ## Ignition and water at idle
 
 - At a boat helm I, the left stick button and the touch switch operate the whole bank. Keep Thunder out of this

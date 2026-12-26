@@ -384,6 +384,37 @@ bool triple() {
     return true;
 }
 
+bool singleJetMount(const std::filesystem::path& dir, int level) {
+    const auto suffix = "-lod" + std::to_string(level) + ".qmodel";
+    const auto hull = read(dir / ("jet-190-hull" + suffix));
+    const auto nozzle = read(dir / ("jet-190-nozzle" + suffix));
+    if (!hull || !nozzle) return false;
+    FleetBoat boat;
+    boat.type = FleetBoat::Jet;
+    const V edge = boat.transomEdge({{0, -.1f, 0}, 5.35f, 2.18f, .34f});
+    bool onPlate = false;
+    for (const auto& m : hull->meshes)
+        for (const auto& v : m.vertices)
+            if (glm::distance(v.position - cockpit::jetOrigin, edge) < .00015f) onPlate = true;
+    if (!onPlate) return false;
+
+    // At the last section of the steering nozzle, check the inner lip all the way around.
+    const V mouth = FleetBoat::singleJet + FleetBoat::singleScale * FleetBoat::throat;
+    V sum(0);
+    int n = 0;
+    for (const auto& m : nozzle->meshes)
+        for (const auto& v : m.vertices) {
+            const V delta = v.position - cockpit::jetOrigin - mouth;
+            if (std::abs(delta.z) > .00015f) continue;
+            const float gap = glm::length(glm::vec2(delta)) - FleetBoat::singleBore;
+            if (gap < -.00015f) return false;
+            if (gap > .00015f) continue;
+            sum += delta;
+            ++n;
+        }
+    return n >= 12 && glm::length(sum) < .00015f * n;
+}
+
 bool reversingGear(const std::filesystem::path& dir, int level) {
     FleetBoat boat;
     boat.type = FleetBoat::Thunder;
@@ -590,6 +621,15 @@ bool streams() {
     const auto risen = [](const V&) { return .5f; };
     if (s.afloat(flies, risen) != flies.at || !close(s.afloat(floats, risen), floats.at + V(0, .5f, 0), 1e-4f))
         return false;
+    // At speed the jet must still land in the same place. Mixing with the
+    // surrounding water slows only the part that has passed the strike.
+    s.clear();
+    for (int k = 0; k < 90; ++k)
+        s.follow({.velocity = V(0, 0, 14), .strength = 1.f, .flight = .2f, .mixing = 4.5f}, still, 1.f / 60.f);
+    const auto wet = s.water(.4f);
+    if (!close(s.water(.15f).velocity, flies.velocity, 1e-4f) || !close(s.water(.2f).at, lands.at, 1e-4f) ||
+        wet.at.z <= lands.at.z || wet.at.z >= floats.at.z || wet.velocity.z >= .6f * floats.velocity.z)
+        return false;
     // The water that closes behind a hull carries the bands of its screws in. Seen from the water they stay streams.
     s.clear();
     for (int k = 0; k < 120; ++k)
@@ -597,6 +637,35 @@ bool streams() {
     if (s.water(.02f).gathered.x > .1f || std::abs(s.water(1.2f).gathered.x - .6f) > .01f ||
         s.water(1.2f).at.x != 0.f || s.shown(s.water(1.2f), risen).x != 0.f)
         return false;
+    // At 16 m/s on a 40 m turn the screw has already left the tangent by over 3 m
+    // after a second. Its bubbles stay on the arc while the excess velocity dies.
+    const V tide(.6f, 0, .1f);
+    const auto hub = [](float angle) { return V(40.f * (1.f - std::cos(angle)), -.3f, -40.f * std::sin(angle)); };
+    for (const int rate : {30, 60, 120}) {
+        s.clear();
+        for (int k = -2 * rate; k <= 0; ++k) {
+            const float a = .4f * float(k) / float(rate);
+            s.follow({.mouth = hub(a),
+                      .velocity = tide + 6.f * V(-std::sin(a), 0, std::cos(a)),
+                      .radius = .18f,
+                      .strength = 1.f,
+                      .mixing = 3.2f},
+                     tide, 1.f / float(rate));
+        }
+        const auto fresh = s.water(.05f), trail = s.water(1.f);
+        if (fresh.velocity.z < 4.f || trail.strength < .99f || trail.at.x < 3.f ||
+            glm::distance(trail.at, hub(-.4f) + tide) > 1.65f ||
+            glm::length(glm::vec2(trail.velocity.x - tide.x, trail.velocity.z - tide.z)) > .2f)
+            return false;
+        // Move the idle drive across the old track. Only the tide and buoyancy
+        // should carry the same parcel any appreciable distance now.
+        for (int k = 1; k <= rate / 2; ++k)
+            s.starve(V(6.f, -.3f, -6.f) * (2.f * float(k) / float(rate)), tide, 1.f / float(rate));
+        const auto remnant = s.water(1.5f);
+        if (s.water(.2f).strength > 0.f || remnant.strength < .99f ||
+            !close(remnant.at, trail.at + .5f * tide + V(0, .11f, 0), .06f))
+            return false;
+    }
     // The strip of billows repeats without a seam, across the slices too.
     quench::JobSystem jobs;
     const auto pixels = WashPlume::noise(jobs);
@@ -689,6 +758,10 @@ int main(int argc, char** argv) {
         return 1;
     }
     for (int i = 0; i < 4; ++i) {
+        if (!singleJetMount(argv[1], i)) {
+            std::cerr << "Jet 190 ride plate or nozzle LOD " << i << " failed\n";
+            return 1;
+        }
         if (!reversingGear(argv[1], i)) {
             std::cerr << "Thunder nozzle or reverser LOD " << i << " failed\n";
             return 1;

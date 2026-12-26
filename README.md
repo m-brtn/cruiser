@@ -1,6 +1,6 @@
 # Cruiser: Saltbay
 
-Cruiser: Saltbay is a coastal boating game built on [Quench 0.41.1](https://github.com/m-brtn/Quench/releases/tag/v0.41.1).
+Cruiser: Saltbay is a coastal boating game built on [Quench 0.42.0](https://github.com/m-brtn/Quench/releases/tag/v0.42.0).
 Cruise a [great bay](#great-bay) under wooded mountains, fly the Cay 172 over the ridges or direct the fleet from the chart.
 
 [Try the WebGPU boating demo](https://m-brtn.github.io/Quench/?--helm) ·
@@ -798,6 +798,30 @@ stream. The surface wake shares the middle shaft between the port and
 starboard trails, weighted by the load on each drive. Briefly lifting one
 propeller clear of a wave leaves the other two working. On Jet 190 and
 Spark 90 the nozzle and reverse bucket determine the wash direction.
+
+On the plane, look aft over Angler's motors. Three streams leave the hubs and gradually
+join. Just beyond them, the two sides of the hollow meet in a burst of spray. The crests
+cross and run out towards the waves from the corners of the stern. Watch for reflections
+between the strands of foam. In a chop each side of the hull leaves a fan where it strikes
+the water. Turn hard and let go of the throttle. The crests keep spreading. Each patch of
+bubbles loses most of the speed the propeller gave it and stays in the water the boat
+crossed. Look for the pale arc that remains after the white strands have broken up.
+
+On Jet 190 look under the stern platform at speed. The pump draws through a grate under
+the hull. Water leaves the back edge of the ride plate and a hollow opens behind it.
+The steering nozzle can be in the air while the intake stays submerged. The jet fills
+the bore, breaks up in flight and throws a fan of drops when it strikes the surface.
+The clear part approximates refraction through a rippled cylinder.
+[The wash scenario](scenarios/water_wash.txt) follows Angler, Jet 190 and Bowrider above
+and below the water.
+
+The wake map estimates the speed of the closing water at up to 4.2 m/s. Free waves travel at
+1.6 m/s. The spray follows the recent course of the transom, with a delay for the two sides
+to meet. Crest heights, the flight and spread of the streams, the light scattered by bubbles
+and the size and speed of the drops are visual estimates. So is the mixing rate. On the
+plane, each time the boat advances fourteen propeller diameters, mixing alone takes about
+two thirds off the excess speed of an earlier parcel. A free jet starts mixing on entry.
+The boat still rides on the sea that Quench calculates for buoyancy.
 
 ### Stop and start the engines
 

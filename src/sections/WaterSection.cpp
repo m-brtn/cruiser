@@ -1737,6 +1737,9 @@ public:
         auto foam = s.addParticles(frothDesc());
         if (!foam) return Error{foam.error()};
         m_froth = *foam;
+        auto crestSpray = s.addParticles(WashStreams::crestDesc());
+        if (!crestSpray) return Error{crestSpray.error()};
+        m_crestSpray = *crestSpray;
         auto bubbles = s.addParticles(WashStreams::bubbleDesc());
         if (!bubbles) return Error{bubbles.error()};
         m_bubbles = *bubbles;
@@ -6470,6 +6473,7 @@ public:
         }
         if (name == "prop_bubbles") return m_scene ? double(m_scene->particlesAlive(m_bubbles)) : 0.0;
         if (name == "prop_foam") return m_scene ? double(m_scene->particlesAlive(m_froth)) : 0.0;
+        if (name == "crest_spray") return m_scene ? double(m_scene->particlesAlive(m_crestSpray)) : 0.0;
         if (name == "spray") return m_scene ? double(bowSpray().drops(*m_scene)) : 0.0;
         return std::nullopt;
     }
@@ -9114,7 +9118,7 @@ private:
         resetPropWash();
         showLaunch(next == Vessel::Bowrider);
         if (!on) hideCruiserModules();
-        for (auto id : {m_froth, m_bubbles}) m_scene->setParticlesVisible(id, false);
+        for (auto id : {m_froth, m_crestSpray, m_bubbles}) m_scene->setParticlesVisible(id, false);
         for (auto wake : {m_wake, m_cruiserWake, m_yachtWake}) m_scene->setWake(wake, {}, {0, -1}, 0);
         m_helm = atHelm;
         m_follow = wasFollowing;
@@ -11573,8 +11577,12 @@ private:
         const float held = transom.depth > 0.f ? m_scene->wakeHollow(transom.edge) / transom.depth : 0.f;
         const float dry = glm::clamp(held, 0.f, 1.f);
         if (index == 0) m_transomDry = dry;
-        m_wash.stern(index, {.edge = p, .side = glm::vec3(hull[0]) * halfWidth, .velocity = ahead * m_boatSpeed,
-                             .dry = dry});
+        m_wash.stern(index, {.edge = p,
+                             .side = glm::vec3(hull[0]) * halfWidth,
+                             .velocity = ahead * m_boatSpeed,
+                             .dry = dry,
+                             .depth = transom.depth,
+                             .loads = m_wakeLoads});
     }
     float m_transomDry = 0.f; // 0..1: how far the sea has left the first hull's transom
     // Behind a dry transom the screws' water runs astern on the bottom of a hollow instead of boiling up.
@@ -11763,6 +11771,11 @@ private:
             const float radius = ski ? .19f : m_craft.rigged() ? .23f : .38f;
             m_craftWash = DriveWash::measure(body, m_craft.dynamics.drives, m_craft.control.helm,
                                              touching ? 1.f / full : 0.f, radius, m_craft.tilt.angle);
+            // Once the pump throws a free jet, its moving volume supplies much of the white water.
+            // Estimate only the residual foam to leave in the surface map after it lands.
+            if (!m_craft.dynamics.drives.empty() &&
+                m_craft.dynamics.drives.front().type == BoatDynamics::Propulsion::Waterjet)
+                m_craftWash.surface.foam *= 1.f - .58f * glm::smoothstep(3.f, 10.f, wakeSpeed);
             for (size_t i = 0; i < m_craftWakes.size(); ++i) {
                 const auto& h = m_craft.dynamics.hulls[i];
                 glm::vec3 centre(pose * glm::vec4(h.centre + glm::vec3(0, kHullCentre, 0), 1));
@@ -11772,9 +11785,8 @@ private:
                 wash.lift = std::min(wash.lift, boilLift());
                 if (i != 0) wash.thrust = {};
                 m_scene->setWakeWithLoads(m_craftWakes[i], centre, heading, wakeSpeed, bowContact, m_wakeLoads, wash);
-                const float stern = m_craft.transom > 0.f ? m_craft.transom : .5f * h.length;
-                setTransom(int(i), m_craftWakes[i], h.centre + glm::vec3(0, kHullCentre - h.draft, stern),
-                           .5f * h.beam, touching && h.planingSpeed > 0.f);
+                setTransom(int(i), m_craftWakes[i], m_craft.transomEdge(h), .5f * h.beam,
+                           touching && h.planingSpeed > 0.f);
             }
             return;
         }
@@ -11852,7 +11864,7 @@ private:
 
     void resetPropWash() {
         m_idleWater.clear(*m_scene);
-        for (auto id : {m_froth, m_bubbles}) m_scene->restartParticles(id);
+        for (auto id : {m_froth, m_crestSpray, m_bubbles}) m_scene->restartParticles(id);
         m_wash.clear(*m_scene);
     }
 
@@ -11912,7 +11924,7 @@ private:
                       .hand = hand,
                       .vent = 1.f - glm::smoothstep(.52f, 1.24f, depth),
                       .plane = isYacht() ? 0.f : m_transomDry,
-                      .gather = side * (-.66f * off)},
+                      .gather = side * (-.49f * off)},
                      [this](glm::vec3 p) { return washLevel(p); });
     }
 
@@ -11989,7 +12001,7 @@ private:
             resetPropWash();
         else if (submerged != m_lensWet)
             // Particles composite after the water pass. Never draw the air layer through the interface.
-            for (auto id : {m_froth, m_bubbles}) m_scene->restartParticles(id);
+            for (auto id : {m_froth, m_crestSpray, m_bubbles}) m_scene->restartParticles(id);
         if (submerged && !m_lensWet && stormSky()) m_scene->restartParticles(m_mist);
         m_lensWet = submerged;
         m_washEnabled = active;
@@ -11998,6 +12010,7 @@ private:
         else if (!m_craft.rigged())
             bowSpray().finishFrame(*m_scene, submerged);
         m_scene->setParticlesVisible(m_froth, active && !submerged);
+        m_scene->setParticlesVisible(m_crestSpray, active && !submerged);
         m_scene->setParticlesVisible(m_bubbles, active && submerged);
         if (!active) return;
         const float away = glm::distance(eye, glm::vec3(m_boat.transform[3]));
@@ -12010,8 +12023,10 @@ private:
         m_wash.finish(*m_scene, level);
         if (submerged)
             m_wash.bubbles(*m_scene, m_bubbles, m_sprayRandom, density, level);
-        else
+        else {
             m_wash.drops(*m_scene, m_froth, m_sprayRandom, density, level);
+            m_wash.crests(*m_scene, m_crestSpray, m_sprayRandom, density, level);
+        }
     }
 
     // ---- the boat under way
@@ -13169,7 +13184,7 @@ private:
     bool m_shores = true;
     // The boat's wake and spray, and the boat under way (a body, an engine, a rudder).
     WakeId m_wake, m_yachtWake;
-    ParticleSystemId m_froth, m_bubbles;
+    ParticleSystemId m_froth, m_crestSpray, m_bubbles;
     glm::mat4 m_propPose{1.f};
     Random m_sprayRandom{5749};
     float m_sprayDt = 0.f;
