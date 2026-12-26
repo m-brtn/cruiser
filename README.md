@@ -861,6 +861,30 @@ starts, turns or reverses. On the sport cruiser, look through the water
 at the rear rotors. Their streams widen as they rise and throw a few drops
 where they break the surface.
 
+### Water on the boats
+
+Take any boat out at speed and look along her side when you stop. Spray leaves drops on the paint, the steel and the
+glass, darkens teak and canvas, and dries off in about four minutes. Slow running in a calm hardly wets her, a rough
+sea does it within seconds. Rain wets every boat from above, also at her berth, but not under a roof or behind glass.
+
+One system serves the whole fleet. [`BoatWater.h`](src/sections/BoatWater.h) holds how wet a boat is and tells from
+the names of Saltwind's finishes what water does on each: drops on polished ones, flatter drops on vinyl and plastic, a
+darker tone on teak and cloth, nothing on dials and in cabins. [`BoatWater.hlsli`](shaders/BoatWater.hlsli) draws it. The drops
+sit on the surface itself, in metres and in the frame of the boat. They stay round over an edge, have the same size on every boat
+and at every level of detail, and stay in place when she heels. The largest are 9 mm across on a level deck and about 4 mm on
+the side of a hull, where heavier ones would run off.
+
+These are simplifications and estimates:
+
+- Drops stand, shrink and give way to new ones. They do not run, merge or follow the wind. The wipers do not touch them.
+- The angles at which a drop meets gelcoat, the drying time, how far the spray flies and the speeds at which it starts
+  are estimates. The devlog of [26 December](devlog/2026-12-26.md#water-on-every-boat) has the sources.
+- A drop on glass shows a bright and a dark half in place of a true picture of the view behind it. Drops smaller than a pixel
+  turn into a faint haze.
+- Ray-traced reflections show the boats dry.
+
+In scenarios `boat_wet` sets and reads the water of the current boat from 0 to 1, `boat_drops` reads the clock of her drops.
+
 ### Jet propulsion and sailing
 
 Choose a craft from [Fleet](#harbour-fleet) to start in the bay. For an open-water

@@ -1,0 +1,120 @@
+#pragma once
+
+#include <quench/render/Scene.h>
+
+#include <glm/common.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <string_view>
+#include <vector>
+
+// Water on the boats: what lands on them, how long it stays, and what it does on each finish. shaders/BoatWater.hlsli
+// draws it. Everything on board goes through here, a new boat needs no code of her own.
+namespace demo::boatwater {
+
+using quench::render::MaterialDesc;
+using quench::render::SurfaceId;
+
+enum Kind { Dry, Beads, Film, Soaks }; // WATER_* in the shader
+
+// Saltwind names its finishes. What lies behind glass or works under water stays as it is.
+inline Kind kind(std::string_view name) {
+    const auto any = [&](auto... words) { return ((name.find(words) != std::string_view::npos) || ...); };
+    if (name.starts_with("Helm / ")) return Dry;
+    if (any("instruments", "dials", "legends", "Graphics", "Pointer", "Lens", "lens", "Propeller", "Lining", "Light",
+            "Radar", "Joinery", "cabin"))
+        return Dry;
+    if (any("eak", "anvas", "Cordage", "polyester", "sheet", "Mainsail", "/ Jib", "Cedar", "Treads", "timber", "Fabric",
+            "fabric"))
+        return any("Varnished") ? Beads : Soaks;
+    if (any("inyl", "tread", "polymer", "keys", "trim", "/ Drive", "/ Fittings", "/ Helm", "grip", "Saddle", "cockpit",
+            "upholstery"))
+        return Film;
+    return Beads;
+}
+
+// Where a model has her middle and her waterline, for the reach of the spray. Metres.
+struct Hull {
+    float half = 0.f;      // half her length
+    float waterline = 0.f; // y in the frame of the model
+    float middle = 0.f;    // z there
+};
+
+inline constexpr Hull bowrider{3.2f}, sport{4.6f}, angler{4.4f}, pilot{4.65f}, yacht{20.f};
+
+// The models under vessels/ by the boat they belong to. Their origin is where FleetBoat::origin puts it.
+inline Hull hull(std::string_view path) {
+    const auto of = [&](std::string_view boat) { return path.find(boat) != std::string_view::npos; };
+    if (of("jet-190")) return {2.9f, .34f};
+    if (of("spark")) return {1.45f, .24f};
+    if (of("sloop-22")) return {3.35f, 1.52f, -.3221f};
+    if (of("tiki")) return {3.95f, .40f};
+    if (of("thunder")) return {6.4f, .58f};
+    if (of("angler")) return angler;
+    if (of("pilot-boat")) return pilot;
+    if (of("motor-yacht")) return yacht;
+    if (of("bowrider")) return bowrider;
+    return sport;
+}
+
+// What the shader has to know of the boat. y belongs to the light in a cabin (BridgeDisplay::deck).
+inline glm::vec4 reach(const Hull& boat) { return {boat.half, 0, boat.middle, boat.waterline}; }
+inline void reach(MaterialDesc& m, const Hull& boat) {
+    const float shut = m.params[2].y;
+    m.params[2] = reach(boat);
+    m.params[2].y = shut;
+}
+
+// Gives a finish its water. One with a surface shader of its own calls BoatWater.hlsli itself.
+inline void finish(MaterialDesc& m, SurfaceId surface, const Hull& boat, std::string_view name) {
+    if (!surface || m.surface != SurfaceId{} || m.alphaCutoff > 0.f) return;
+    const Kind what = kind(name);
+    if (what == Dry) return;
+    m.surface = surface;
+    m.params[1].x = float(what);
+    reach(m, boat);
+}
+inline void finish(MaterialDesc& m, SurfaceId surface, const Hull& boat) { finish(m, surface, boat, m.name); }
+
+// The colour of the sea in one number, six bits to a channel: exact also after the interpolation across a triangle.
+inline float packed(glm::vec3 tint) {
+    const auto bits = [](float v) { return std::round(63.f * std::sqrt(std::clamp(v, 0.f, 1.f))); };
+    return bits(tint.r) * 4096.f + bits(tint.g) * 64.f + bits(tint.b);
+}
+
+// The water on one boat.
+struct Coat {
+    float wet = 0.f;   // 0 dry, 1 streaming
+    float clock = 0.f; // runs while water lands: the age of the drops
+
+    // speed in m/s, sea: the significant height of the waves in metres, rain: 0 to 1.
+    void update(float dt, float speed, float sea, float rain) {
+        const float run = glm::smoothstep(1.5f, 13.f, std::abs(speed));
+        const float thrown = run * (.42f + .58f * std::clamp(sea / .8f, 0.f, 1.f));
+        // Spray wets a hull within seconds. In a sea breeze she takes some four minutes to dry.
+        const float pace = thrown > wet ? 3.5f : 95.f;
+        wet += (thrown - wet) * (1.f - std::exp(-dt / pace));
+        if (thrown <= 0.f && wet < 1e-3f) wet = 0.f;
+        clock += dt * (thrown / 2.6f + rain / 7.f);
+    }
+
+    // For InstanceDesc::custom of the finishes: y and z.
+    glm::vec4 custom(float x = 0.f, float w = 0.f) const { return {x, wet, clock, w}; }
+};
+
+// The finishes of a scene that read the water from their instances.
+struct Finishes {
+    std::vector<quench::render::MaterialId> ids;
+
+    void add(quench::render::MaterialId id) { ids.push_back(id); }
+    // part: a BoatModule.
+    void pour(quench::render::Scene& scene, const auto& part, const Coat& coat) const {
+        if (part.lod < 0) return;
+        for (const auto& cut : part.cuts[part.lod])
+            if (std::find(ids.begin(), ids.end(), cut.surface) != ids.end())
+                scene.setInstanceColor(cut.instance, glm::vec4(1), coat.custom());
+    }
+};
+
+} // namespace demo::boatwater

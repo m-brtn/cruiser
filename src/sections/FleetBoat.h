@@ -1,6 +1,7 @@
 #pragma once
 
 #include "BiminiTop.h"
+#include "BoatWater.h"
 #include "CockpitWater.h"
 #include "OutboardCooling.h"
 #include "OutboardTilt.h"
@@ -686,14 +687,15 @@ struct FleetBoat {
         const glm::vec4 rotation(std::cos(compass), std::sin(compass), std::cos(windFrom), -std::sin(windFrom));
         const float readout = rider.capsized ? -1.f : std::clamp(std::round(windKnots), 0.f, 99.f);
         const float lamp = rider.capsized ? 0.f : rider.lamps ? .29f : .042f;
-        assets.scene().setMaterial(parts[BulkheadPrint::part].material,
-                                   {.surface = rider.bulkhead,
-                                    .roughness = BulkheadPrint::roughness,
-                                    .metallic = BulkheadPrint::metallic,
-                                    .doubleSided = true,
-                                    .textures = {maps[BulkheadPrint::map]->texture()},
-                                    .params = {rotation, glm::vec4(readout, lamp, 0, 0)},
-                                    .name = "Mistral paint and instruments"});
+        assets.scene().setMaterial(
+            parts[BulkheadPrint::part].material,
+            {.surface = rider.bulkhead,
+             .roughness = BulkheadPrint::roughness,
+             .metallic = BulkheadPrint::metallic,
+             .doubleSided = true,
+             .textures = {maps[BulkheadPrint::map]->texture()},
+             .params = {rotation, glm::vec4(readout, lamp, 0, 0), boatwater::reach(boatwater::hull("sloop-22"))},
+             .name = "Mistral paint and instruments"});
         bulkheadLive = !rider.capsized;
     }
 
@@ -758,6 +760,13 @@ struct FleetBoat {
                 if (id) assets.setVisible(id, false);
         current = next;
         return true;
+    }
+
+    // The water on everything of the level on show (BoatWater.h).
+    void drench(Assets& assets, const boatwater::Coat& coat) {
+        if (harbourHull() || lod < 0) return;
+        for (const auto id : models[lod])
+            if (id) assets.setInstanceColor(id, glm::vec4(1), coat.custom());
     }
 
     void place(Assets& assets, M hull, float distance, float dt, bool cut, Rider rider) {

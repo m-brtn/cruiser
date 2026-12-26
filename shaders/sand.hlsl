@@ -9,6 +9,10 @@
 #define QUENCH_SURFACE_ENVIRONMENT deckEnvironment
 #endif
 #define QUENCH_SURFACE_SUN_FILTER lagoonShadow
+#if !defined(CRUISER_COAST) && !defined(CRUISER_CAY)
+#define CRUISER_BOATS 1
+#define QUENCH_SURFACE_LOCAL
+#endif
 #include "quench/Surface.hlsli"
 
 #if defined(QUENCH_STAGE_FRAGMENT)
@@ -137,6 +141,9 @@ float stoneNoise(float3 p) {
 }
 
 #include "SurfaceRelief.hlsli"
+#if defined(CRUISER_BOATS)
+#include "BoatWater.hlsli"
+#endif
 
 // Read the same patch of the scan for colour, crevices, gloss and slope.
 // The scan is OpenGL (+V up), but row zero in the cooked image is at the top.
@@ -1030,19 +1037,6 @@ QuenchSurface lightStation(QuenchSurface s, QuenchSurfaceInput i, float material
     return relief(s,i.world,0.0032*grain+0.0039*chips-0.007*flake-0.014*seam);
 }
 
-// A bead is a small convex lens in the clear coat. The coordinates are in the
-// hull's frame, so neither the salt traces nor the beads slide as the hull heels.
-float2 sprayBead(float2 p, float coverage, float pixel) {
-    const float2 cell = floor(p);
-    const float seed = hash12(cell+11.7);
-    float2 d = frac(p)-0.5-0.54*(float2(hash12(cell),hash12(cell+8.37))-0.5);
-    d.y *= 0.78+0.38*hash12(cell+51.31);
-    const float r = 0.054+0.094*seed;
-    const float q = length(d)/r;
-    const float show = (1.0-smoothstep(0.52,1.9,pixel/r))*smoothstep(0.0,0.12,coverage-hash12(cell+27.1));
-    return show*float2(r*max(0.0,1.0-q*q),1.0-smoothstep(0.64,1.12,q));
-}
-
 // Invert the paint projections in Cruiser.h for details measured in metres.
 // The signed UVs still address the bands, hatch script and registration.
 float2 enamelMetres(float2 uv) {
@@ -1054,14 +1048,15 @@ float2 enamelMetres(float2 uv) {
     return float2((uv.x-0.125)/0.012,y);
 }
 
-QuenchSurface marineFinish(QuenchSurface s, QuenchSurfaceInput i, bool teak, float height) {
+#if defined(CRUISER_BOATS)
+QuenchSurface marineFinish(QuenchSurface s, QuenchSurfaceInput i, bool teak, float height, float2 state) {
     const bool enamel = !teak && quenchMaterial.params[1].z > 0.5;
     const bool landing = teak && quenchMaterial.params[1].z > 1.5;
     // Narrow mouldings are polished flat. The skin's faint waviness would break up their highlights.
     const bool moulded = enamel && quenchMaterial.params[1].y > 0.5;
     const float2 p = enamel ? enamelMetres(i.uv) : landing ? i.uv*float2(3.6,.94) : i.uv;
     const float pixel = max(length(ddx(p)),length(ddy(p)));
-    const float wet = saturate(i.color.a);
+    const float wet = sprayReach(i.local,i.localNormal,quenchMaterial.params[2],state.x);
     s.opacity = 1.0;
     const float stain = valueNoise(p*float2(6.7,3.8));
     const float water = saturate(wet*(0.78+0.41*stain)+0.29*(1.0-smoothstep(0.15,0.8,height)));
@@ -1097,12 +1092,12 @@ QuenchSurface marineFinish(QuenchSurface s, QuenchSurfaceInput i, bool teak, flo
         s.albedo *= (1.0+0.046*scuff-0.064*water);
         s.roughness = lerp(0.21,0.116,water)+0.064*scuff+0.046*(stain-0.5);
     }
-    // Beads of 1.5 to 4 mm and finer ones of 0.7 to 2 mm in radius.
-    const float2 drops = (moulded ? 0.0 : sprayBead(p*36.0,water*0.68,pixel*36.0))
-                       + 0.51*sprayBead(p*82.0+27.1,water*0.51,pixel*82.0);
-    s.roughness = lerp(s.roughness,0.053,saturate(drops.y));
-    return relief(s,i.world,0.0118*drops.x+grain);
+    s = relief(s,i.world,grain);
+    // The planks have their film above. Drops stand on the enamel only.
+    if (!teak) boatWater(s,i,WATER_BEADS,quenchMaterial.params[2],state);
+    return s;
 }
+#endif
 
 // The same gravel bed crosses the swash line. Use the island's aggregate
 // slopes and pigment at two sizes, without the road tile's fracture channel.
@@ -1580,7 +1575,20 @@ QuenchSurface skipperLCD(QuenchSurfaceInput i) {
 
 QuenchSurface sand(QuenchSurfaceInput i) {
 #if !defined(CRUISER_COAST)
-    if (quenchMaterial.params[1].x == -11.0) return quenchStandardSurface(i);
+#if defined(CRUISER_BOATS)
+    // What the finishes of the boats have in common (BoatWater.h): x the sea's colour, y and z the water on them.
+    const float2 state = i.custom.yz;
+    // The limestone of the reef (-5) keeps its own tint there.
+    const float code = quenchMaterial.params[1].x;
+    if (code < -1.5 && code > -7.5 && code != -5.0) i.custom.rgb = packedSea(i.custom.x);
+#endif
+    if (quenchMaterial.params[1].x == -11.0) {
+        QuenchSurface s = quenchStandardSurface(i);
+#if defined(CRUISER_BOATS)
+        boatWater(s,i,WATER_BEADS,quenchMaterial.params[2],state);
+#endif
+        return s;
+    }
     if (quenchMaterial.params[1].x == -12.0) {
         // The lenses of the Bowrider's lamps. Each glows in the colour that Saltwind gave it, and that colour tells which
         // switch it belongs to: x the all-round lamp and the cockpit, y the side lamps, z docking, w the transom.
@@ -1652,12 +1660,21 @@ QuenchSurface sand(QuenchSurfaceInput i) {
     }
     if (quenchMaterial.params[1].x < -7.5) {
         // Smoked laminate over a dark cabin. Its clear layer mirrors the sea and the sky.
+#if defined(CRUISER_BOATS)
+        boatWater(s,i,WATER_BEADS,quenchMaterial.params[2],state);
+#endif
         return s;
     }
     if (quenchMaterial.params[1].x < -6.5) {
         // A glance out of the wheelhouse should see the bay through the
         // laminate. The outdoor reflection includes the hull behind the eye.
-        if (i.custom.w < -.5) return cruiserGlass(s,i,false);
+        if (i.custom.w < -.5) {
+            s = cruiserGlass(s,i,false);
+#if defined(CRUISER_BOATS)
+            glassWater(s,i,quenchMaterial.params[2],state);
+#endif
+            return s;
+        }
         // A laminated pane picks up more of the horizon at grazing angles.
         // Leave the interior light to the fittings behind the glass.
         const float cosine = saturate(abs(dot(i.view,s.normal)));
@@ -1668,6 +1685,9 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         s.albedo *= 0.30*(1.0-0.75*seal);
         s.coat *= 1.0-seal;
         s.emissive = i.custom.w*float3(0.095,0.043,0.016)*(1.0-grazing);
+#if defined(CRUISER_BOATS)
+        glassWater(s,i,quenchMaterial.params[2],state);
+#endif
         return s;
     }
     if (quenchMaterial.params[1].x < -5.5) {
@@ -1904,6 +1924,10 @@ QuenchSurface sand(QuenchSurfaceInput i) {
             s.albedo *= 0.23+0.24*wave;
             s.emissive = night*float3(0.016,0.27,0.33)*(0.32+wave);
         }
+#if defined(CRUISER_BOATS)
+        const float kind = finish < 3.5 ? WATER_BEADS : (finish > 3.5 && finish < 4.5) || (finish > 5.5 && finish < 6.5) ? WATER_SOAKS : 0.0;
+        boatWater(s,i,kind,quenchMaterial.params[2],state);
+#endif
         return s;
     }
     if (quenchMaterial.params[1].x < -4.5) return tidalRock(s,i);
@@ -1919,13 +1943,17 @@ QuenchSurface sand(QuenchSurfaceInput i) {
             s.coat = 0.0;
             return ceramicPrint(s,i);
         }
-        return ceramicPrint(cruiserGlass(s,i,false),i);
+        s = ceramicPrint(cruiserGlass(s,i,false),i);
+#if defined(CRUISER_BOATS)
+        glassWater(s,i,quenchMaterial.params[2],state);
+#endif
+        return s;
     }
     if (quenchMaterial.params[1].x < -0.5) {
         const float3 colour = sqrt(max(i.custom.rgb,0.0));
         const float height = i.world.y - i.custom.w;
         if (quenchMaterial.params[1].x < -1.5)
-            s = marineFinish(s,i,quenchMaterial.params[1].x < -2.5,height);
+            s = marineFinish(s,i,quenchMaterial.params[1].x < -2.5,height,state);
         if (quenchMaterial.params[1].x == -2.0) {
             const float pixel = max(length(ddx(i.world)),length(ddy(i.world)));
             if (sportHull) {

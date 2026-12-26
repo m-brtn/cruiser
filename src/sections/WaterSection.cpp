@@ -16,6 +16,7 @@
 
 #include "../Slices.h"
 #include "BiminiSound.h"
+#include "BoatWater.h"
 #include "BoatYard.h"
 #include "Bowrider.h"
 #include "BridgeDisplay.h"
@@ -923,18 +924,20 @@ public:
         };
     }
 
-    static auto marineFinish(SurfaceId surface) {
-        return [surface](std::string_view path, MaterialDesc& material) {
+    static auto marineFinish(SurfaceId surface, SurfaceId wet) {
+        return [surface, wet](std::string_view path, MaterialDesc& material) {
             if (surface && path.starts_with("vessels/jet-190-hull-") &&
                 (material.name == "Cruiser / Bluefin" || material.name == "Cruiser / Gelcoat")) {
                 material.surface = surface;
                 material.params[1].x = -11.f;
+                boatwater::reach(material, boatwater::hull(path));
             }
             const std::string_view name = material.name;
             if (!path.starts_with("saltmarsh/"))
                 gloss::finish(material);
             else if (name.ends_with("float glass") || name.ends_with("shadowed window"))
                 material = gloss::glass(std::move(material));
+            if (path.starts_with("vessels/")) boatwater::finish(material, wet, boatwater::hull(path));
         };
     }
 
@@ -983,7 +986,7 @@ public:
         // Keep Saltwind's resolved textures and PBR values, including on a
         // hot reload. The local environment supplies the missing sea below
         // the horizon before the water pass has run.
-        scanSettings.configureMaterial = marineFinish(c.sand);
+        scanSettings.configureMaterial = marineFinish(c.sand, c.hull);
         textures::configure(scanSettings, m_menu->textures(), c.app.mobile());
 #if CRUISER_CLUSTER_LOD
         m_clusterPilot = c.clusterLod;
@@ -1523,26 +1526,33 @@ public:
 
     Result<void> buildBowrider(Context& c, Scene& s) {
         // Saltwind's finishes by name. Her deck and hull are one coat with the sea's image under the waterline's bulge.
-        const auto coat = [&](MaterialDesc desc, std::string_view name) {
+        const auto coat = [&](MaterialDesc desc, std::string_view name,
+                              const boatwater::Hull& boat = boatwater::bowrider) {
             desc.doubleSided = true;
             desc.name = name;
             gloss::finish(desc);
-            return BoatModule::Finish{name, s.addMaterial(desc), desc.blend == BlendMode::Opaque};
+            boatwater::reach(desc, boat);
+            boatwater::finish(desc, c.hull, boat);
+            const auto id = s.addMaterial(desc);
+            if (boatwater::kind(name) != boatwater::Dry) m_wetFinishes.add(id);
+            return BoatModule::Finish{name, id, desc.blend == BlendMode::Opaque};
         };
-        const auto gelcoat = coat({.surface = c.sand,
-                                   .roughness = .21f,
-                                   .metallic = .13f,
-                                   .textures = {m_gelcoat->texture()},
-                                   .params = {glm::vec4(0), glm::vec4(-11, 0, 0, 0)}},
-                                  "Cruiser / Gelcoat");
-        const auto steel = coat({.roughness = .18f, .metallic = .85f}, "Cruiser / Stainless");
+        const MaterialDesc skin{.surface = c.sand,
+                                .roughness = .21f,
+                                .metallic = .13f,
+                                .textures = {m_gelcoat->texture()},
+                                .params = {glm::vec4(0), glm::vec4(-11, 0, 0, 0)}};
+        const MaterialDesc bright{.roughness = .18f, .metallic = .85f};
+        const auto gelcoat = coat(skin, "Cruiser / Gelcoat");
+        const auto steel = coat(bright, "Cruiser / Stainless");
         const auto trim = coat(
             {.roughness = .62f, .textures = {m_loungeMaps[0]->texture(), TextureId{}, m_loungeMaps[1]->texture()}},
             "Cruiser / Lounge trim");
         const auto helm = coat({.roughness = .26f, .metallic = .52f}, "Cruiser / Helm");
         const auto dials = BoatModule::Finish{"Cruiser / Lounge dials", s.addMaterial(loungeDials(false))};
-        m_launchPaint = gelcoat.material;
-        m_launchSteel = steel.material;
+        // The deck and the fittings of the Pilot have the same finishes, at her own size.
+        m_pilotCoat = coat(skin, "Cruiser / Gelcoat", boatwater::pilot).material;
+        m_pilotSteel = coat(bright, "Cruiser / Stainless", boatwater::pilot).material;
         const auto pointer = BoatModule::Finish{"Cruiser / Pointer", s.addMaterial(loungePointers(false))};
         const auto lens = coat({.surface = c.sand,
                                 .roughness = .18f,
@@ -1589,6 +1599,15 @@ public:
         return {};
     }
 
+    // A finish of the engine's own with the water on it.
+    MaterialId wetFinish(Scene& s, SurfaceId hull, MaterialDesc desc, const boatwater::Hull& boat,
+                         std::string_view name = {}) {
+        boatwater::finish(desc, hull, boat, name.empty() ? std::string_view(desc.name) : name);
+        const auto id = s.addMaterial(desc);
+        m_wetFinishes.add(id);
+        return id;
+    }
+
     Result<void> buildCruiser(Context& c, Scene& s, MeshId bulb, TextureId skyline) {
         m_lampCore = bulb;
         auto enamel =
@@ -1600,19 +1619,23 @@ public:
                             .params = {glm::vec4(0), glm::vec4(-2, 0, 1, 0)},
                             .name = "marine enamel",
                             .waterLight = true});
+        boatwater::reach(enamel, boatwater::sport);
         m_lidPaint = s.addMaterial(enamel);
         enamel.params[1].y = 1;
         enamel.name = "lacquered mouldings";
         const auto mouldings = s.addMaterial(enamel);
-        const auto bonded = s.addMaterial(gloss::glass({.surface = c.sand,
-                                                        .roughness = 0.072f,
-                                                        .metallic = 0.39f,
-                                                        .doubleSided = true,
-                                                        .params = {glm::vec4(0), glm::vec4(-8, 0, 0, 0)},
-                                                        .name = "bonded cabin glass",
-                                                        .waterLight = true}));
-        const auto smoke = s.addMaterial(gloss::glass(
-            {.roughness = 0.082f, .metallic = 0.54f, .doubleSided = true, .name = "smoked glass"}));
+        const auto bonded = s.addMaterial(
+            gloss::glass({.surface = c.sand,
+                          .roughness = 0.072f,
+                          .metallic = 0.39f,
+                          .doubleSided = true,
+                          .params = {glm::vec4(0), glm::vec4(-8, 0, 0, 0), boatwater::reach(boatwater::sport)},
+                          .name = "bonded cabin glass",
+                          .waterLight = true}));
+        m_wetFinishes.add(bonded);
+        const auto wet = [&](MaterialDesc desc) { return wetFinish(s, c.hull, std::move(desc), boatwater::sport); };
+        const auto smoke =
+            wet(gloss::glass({.roughness = 0.082f, .metallic = 0.54f, .doubleSided = true, .name = "smoked glass"}));
         auto pane = gloss::glass({.surface = c.sand,
                                   .baseColor = {1, 1, 1, 0.645f},
                                   .roughness = 0.072f,
@@ -1620,7 +1643,7 @@ public:
                                   .blend = BlendMode::AlphaBlend,
                                   .doubleSided = true,
                                   .textures = {TextureId{}, TextureId{}, TextureId{}, skyline},
-                                  .params = {glm::vec4(0), glm::vec4(-4, 0, 0, 0)},
+                                  .params = {glm::vec4(0), glm::vec4(-4, 0, 0, 0), boatwater::reach(boatwater::sport)},
                                   .name = "panoramic screen"});
         const auto windshield = s.addMaterial(pane);
         // The sliding roof: the same glass, dyed through. What the sun and the sky send in is dimmed with it.
@@ -1628,19 +1651,19 @@ public:
         pane.params[1].y = 1;
         pane.name = "privacy roof glass";
         const auto shade = s.addMaterial(pane);
-        const auto frame = s.addMaterial({.roughness = 0.49f, .doubleSided = true, .name = "cockpit"});
-        const auto steel = s.addMaterial({.roughness = 1.f,
-                                          .metallic = 1.f,
-                                          .doubleSided = true,
-                                          .textures = {TextureId{}, m_cruiserMaps[3]->texture()},
-                                          .name = "polished stainless"});
-        const auto alloy =
-            s.addMaterial({.roughness = .34f, .metallic = .82f, .doubleSided = true, .name = "satin alloy rails"});
-        m_landingTeak = s.addMaterial({.surface = c.sand,
-                                        .roughness = .38f,
-                                        .textures = {m_swimSheet->texture(), TextureId{}, m_teakRelief[1]->texture()},
-                                        .params = {glm::vec4(0), glm::vec4(-3, 0, 2, 0)},
-                                        .name = "swim step teak"});
+        const auto frame = wet({.roughness = 0.49f, .doubleSided = true, .name = "cockpit"});
+        const auto steel = wet({.roughness = 1.f,
+                                .metallic = 1.f,
+                                .doubleSided = true,
+                                .textures = {TextureId{}, m_cruiserMaps[3]->texture()},
+                                .name = "polished stainless"});
+        const auto alloy = wet({.roughness = .34f, .metallic = .82f, .doubleSided = true, .name = "satin alloy rails"});
+        m_landingTeak =
+            s.addMaterial({.surface = c.sand,
+                           .roughness = .38f,
+                           .textures = {m_swimSheet->texture(), TextureId{}, m_teakRelief[1]->texture()},
+                           .params = {glm::vec4(0), glm::vec4(-3, 0, 2, 0), boatwater::reach(boatwater::sport)},
+                           .name = "swim step teak"});
         if (auto r = m_locker.load(s, "sport-cruiser-aft", HelmStation::express.origin,
                                    {{"Locker / Lid", m_lidPaint},
                                     {"Locker / Fascia", frame},
@@ -1651,13 +1674,13 @@ public:
         m_planks = {.surface = c.sand,
                     .roughness = 0.38f,
                     .textures = {m_cruiserMaps[0]->texture(), TextureId{}, m_teakRelief[0]->texture()},
-                    .params = {glm::vec4(0), glm::vec4(-3, 0, 1, 0)},
+                    .params = {glm::vec4(0), glm::vec4(-3, 0, 1, 0), boatwater::reach(boatwater::sport)},
                     .name = "satin teak"};
         m_teakFinish = s.addMaterial(m_planks);
         for (std::size_t index = 0; index < m_cruiserLenses.size(); ++index)
             m_cruiserLenses[index] = s.addMaterial(navigationLens(index, m_lampsOn));
         if (auto r = m_sportRig.load(s, m_lidPaint, mouldings, bonded, smoke, windshield, shade, frame, steel, alloy,
-                                     s.addMaterial(upholstery()), m_teakFinish, m_cruiserLenses);
+                                     wet(upholstery()), m_teakFinish, m_cruiserLenses);
             !r)
             return r;
         m_express.build(s, c.bridge, c.inlay, true);
@@ -3582,7 +3605,7 @@ public:
         m_manager = std::make_unique<assets::AssetManager>(c.app.jobs(), c.app.assets().settings());
         SceneAssetsSettings scanSettings;
         // The craft share the finishes of the town's harbour.
-        if (m_isles) scanSettings.configureMaterial = marineFinish(c.sand);
+        if (m_isles) scanSettings.configureMaterial = marineFinish(c.sand, c.hull);
         textures::configure(scanSettings, m_menu->textures(), c.app.mobile());
         m_scans.emplace(s, *m_manager, scanSettings);
         loadMarineFinishes();
@@ -4659,6 +4682,7 @@ public:
         } else
             m_radio.stop(c.app.audio());
         vesselSpray();
+        wetBoats(float(frameDt));
         updateReefDetail();
         if (!openSea()) updateStands();
 #if CRUISER_SIM_LOD
@@ -5936,9 +5960,9 @@ public:
             if (name == "console_hdg") return m_anglerBridge.panel.params[0].x;
             if (name == "console_depth") return m_anglerBridge.panel.params[0].z;
         }
-        if (name == "console_live") return m_anglerBridge.live || m_yachtPaint.params[2].w < 0.f;
-        if (name == "console_knots") return m_yachtPaint.params[2].x * .1;
-        if (name == "console_hdg") return m_yachtPaint.params[2].y;
+        if (name == "console_live") return m_anglerBridge.live || m_consoleReadings.w < 0.f;
+        if (name == "console_knots") return m_consoleReadings.x * .1;
+        if (name == "console_hdg") return m_consoleReadings.y;
         if (name == "console_card" || name == "console_gear") {
             for (const auto& a : m_fleet) {
                 if (a.route != aboard() || a.stations.empty()) continue;
@@ -5949,7 +5973,7 @@ public:
             }
             return -999;
         }
-        if (name == "console_depth") return m_yachtPaint.params[2].z * .1;
+        if (name == "console_depth") return m_consoleReadings.z * .1;
         if (name == "marine_ready")
             return m_gelcoat.ready() && m_embossing.ready() && m_registrations.ready() &&
                    std::ranges::all_of(m_loungeMaps, [](const auto& map) { return map.ready(); }) &&
@@ -6132,6 +6156,8 @@ public:
         if (name == "helm") return m_helm || manualStrategy();
         if (name == "camera_lift") return double(glm::degrees(std::max(0.f, camera.clearancePitch - camera.pitch)));
         if (name == "boat_speed") return double(m_boatSpeed);
+        if (name == "boat_wet") return double(coatOf(aboard()).wet);
+        if (name == "boat_drops") return double(coatOf(aboard()).clock);
         if (name == "turn_radius" && m_sail) {
             // Water-relative radius once the sideslip has settled.
             const auto& bodies = m_world->bodies();
@@ -6555,6 +6581,8 @@ public:
         } else if (name == "boat_z" && number) {
             m_boat.position.y = *number;
             moveHull();
+        } else if (name == "boat_wet" && number && c.app.scripted()) {
+            m_coats[std::size_t(aboard())].wet = glm::clamp(*number, 0.f, 1.f);
         } else if (name == "boat_yaw" && number) {
             m_boat.yaw = glm::radians(*number);
             moveHull();
@@ -6996,12 +7024,21 @@ private:
     std::vector<Anchorage> m_fleet;
     MaterialDesc m_yachtPaint{}, m_planks{}, m_upperTeak{};
     MaterialId m_teakFinish{}, m_upperFinish{};
-    MaterialId m_yachtFinish{}, m_anglerFinish{};
+    MaterialId m_yachtFinish{}, m_anglerFinish{}, m_pilotFinish{};
+    glm::vec4
+        m_consoleReadings{}; // of the Pilot under way: knots and metres times ten, w below zero while she is steered
     MaterialDesc anglerPaint() const {
         auto paint = m_yachtPaint;
         paint.textures[2] = m_anglerWrap->texture();
         paint.params[1].z = -1.f;
+        boatwater::reach(paint, boatwater::angler);
         paint.name = "Angler / Cove";
+        return paint;
+    }
+    MaterialDesc pilotPaint() const {
+        auto paint = m_yachtPaint;
+        boatwater::reach(paint, boatwater::pilot);
+        paint.name = "Pilot / Paint";
         return paint;
     }
     BridgeDisplay m_bridge, m_express, m_anglerBridge;
@@ -7023,30 +7060,33 @@ private:
     Result<void> buildFleet(Scene& scene, SurfaceId surface, SurfaceId bridge, SurfaceId inlay, TextureId skyline) {
         const auto numbers = m_strategy ? m_registrations->texture() : m_console->texture();
         // The shader gives the coat to gelcoat and window bands only: the mesh carries every finish of a yacht.
-        m_yachtPaint = gloss::lacquer({.surface = surface,
-                                       .roughness = 0.32f,
-                                       .doubleSided = true,
-                                       .textures = {m_gelcoat->texture(), numbers, m_cruiserMaps[0]->texture()},
-                                       .params = {glm::vec4(0), glm::vec4(-6, m_strategy ? 0.f : 1.f, 0, 0)},
-                                       .name = "harbour boats"});
+        m_yachtPaint = gloss::lacquer(
+            {.surface = surface,
+             .roughness = 0.32f,
+             .doubleSided = true,
+             .textures = {m_gelcoat->texture(), numbers, m_cruiserMaps[0]->texture()},
+             .params = {glm::vec4(0), glm::vec4(-6, m_strategy ? 0.f : 1.f, 0, 0), boatwater::reach(boatwater::yacht)},
+             .name = "harbour boats"});
         const auto paint = scene.addMaterial(m_yachtPaint);
         m_yachtFinish = scene.addMaterial(m_yachtPaint);
         if (!m_strategy) {
             m_anglerFinish = scene.addMaterial(anglerPaint());
+            m_pilotFinish = scene.addMaterial(pilotPaint());
             m_anglerBridge.buildPanel(scene, bridge, "Angler displays");
         }
         m_upperTeak = m_yachtPaint;
         m_upperTeak.name = "flybridge teak";
         m_upperFinish = scene.addMaterial(m_upperTeak);
-        const auto glazing = scene.addMaterial(gloss::glass({.surface = surface,
-                                                             .baseColor = {1, 1, 1, 0.32f},
-                                                             .roughness = 0.075f,
-                                                             .metallic = 0.23f,
-                                                             .blend = BlendMode::AlphaBlend,
-                                                             .doubleSided = true,
-                                                             .textures = {TextureId{}, TextureId{}, TextureId{}, skyline},
-                                                             .params = {glm::vec4(0), glm::vec4(-7, 0, 0, 0)},
-                                                             .name = "marine glazing"}));
+        const auto glazing = scene.addMaterial(
+            gloss::glass({.surface = surface,
+                          .baseColor = {1, 1, 1, 0.32f},
+                          .roughness = 0.075f,
+                          .metallic = 0.23f,
+                          .blend = BlendMode::AlphaBlend,
+                          .doubleSided = true,
+                          .textures = {TextureId{}, TextureId{}, TextureId{}, skyline},
+                          .params = {glm::vec4(0), glm::vec4(-7, 0, 0, 0), boatwater::reach(boatwater::yacht)},
+                          .name = "marine glazing"}));
         // The helms of the Angler and the Sport Cruiser share the yacht's finishes.
         if (m_isles) m_bridge.build(scene, bridge, inlay);
         for (auto kind : {HarbourBoat::Pilot, HarbourBoat::Angler, HarbourBoat::Yacht}) {
@@ -7089,7 +7129,9 @@ private:
                             .type = kind,
                             .route = route, .original = at, .originalYaw = glm::radians(yaw),
                             .registration = registration};
-                if (part) a.boat.instance = scene.addInstance({.mesh = part, .material = m_yachtFinish});
+                if (part)
+                    a.boat.instance = scene.addInstance(
+                        {.mesh = part, .material = kind == HarbourBoat::Pilot ? m_pilotFinish : m_yachtFinish});
                 if (panes)
                     a.boat.fittings[0] = scene.addInstance({.mesh = panes, .material = glazing, .castsShadows = false});
                 for (auto centre : model.helmStations) {
@@ -7177,7 +7219,7 @@ private:
                     gear.rudder.instanceOf(scene, firstPilot->rudder);
                 } else {
                     constexpr glm::vec3 origin{0, -1.309f, 0};
-                    const BoatModule::Finish steel{"Cruiser / Stainless", m_launchSteel};
+                    const BoatModule::Finish steel{"Cruiser / Stainless", m_pilotSteel};
                     // Protected trim stays dry. The outdoor gelcoat and transom still take spray.
                     const auto lining = scene.addMaterial(
                         {.roughness = .36f, .doubleSided = true, .name = "Pilot / satin cabin lining"});
@@ -7187,7 +7229,7 @@ private:
                                                          .name = "Pilot / oiled timber"});
                     if (auto r = gear.deck.load(scene, "pilot-boat-deck", origin,
                                                 {steel,
-                                                 {"Cruiser / Enamel", m_launchPaint},
+                                                 {"Cruiser / Enamel", m_pilotCoat},
                                                  {"Cruiser / Teak", sole},
                                                  {"Pilot / Lining", lining},
                                                  {"Helm / Wheelhouse", m_bridge.seat}});
@@ -7315,6 +7357,8 @@ private:
                     gear.helm = m_craft.control.helm * m_craft.dynamics.foils.front().helm;
                 }
                 gear.pose(*m_scene, pose, range);
+                for (const auto* part : {&gear.deck, &gear.prop, &gear.rudder})
+                    m_wetFinishes.pour(*m_scene, *part, coatOf(a.route));
                 if (range < 10.f && !m_wheelhouse)
                     m_wheelhouse = m_scans->loadTexture("materials/marine/marine_wheelhouse.ktx2");
                 if (m_wheelhouse.ready()) m_bridge.trim(*m_scene, m_wheelhouse->texture(), m_embossing->texture());
@@ -7361,7 +7405,10 @@ private:
             const float lightMode = dark ? -1.f : night ? 1.f : (caustics ? 0.f : -1.f);
             // The five fractional bits carry the registration offset for
             // the hull and the instrument console, including negative light modes.
-            const glm::vec4 identity(tint, lightMode + (a.registration - 860) / 32.f);
+            const auto& coat = coatOf(a.route);
+            const float sea = boatwater::packed(tint);
+            const glm::vec4 identity = coat.custom(sea, lightMode + (a.registration - 860) / 32.f);
+            const glm::vec4 plain = coat.custom(sea, lightMode);
             if (a.type == HarbourBoat::Angler) {
                 const bool live = controlled && m_craft.type == FleetBoat::Angler;
                 const float angle = live ? m_craft.control.helm * m_craft.dynamics.drives.front().helm : 0.f;
@@ -7375,7 +7422,7 @@ private:
                 const bool powered = powerBridge(m_anglerBridge, ship, live, helmRange);
                 m_anglerBridge.live |= powered;
                 const int state = WorkHelm::gear(live ? ship.m_throttle : 0.f) + 1 + (powered ? 4 : 0) + (night ? 8 : 0);
-                const glm::vec4 glass(tint, controlled && m_riderView ? -1.f : 0.f);
+                const glm::vec4 glass = coat.custom(sea, controlled && m_riderView ? -1.f : 0.f);
                 a.angler->pose(*m_scene, pose, a.rotorLod, identity, glass, m_anglerBridge.material, state);
                 if (a.rotorLod >= 0) {
                     const auto& level = a.drives[a.rotorLod];
@@ -7384,6 +7431,7 @@ private:
                         m_scans->setTransform(id, body, changed || cameraCut);
                         if (changed) m_scans->setVisible(id, true);
                     }
+                    for (const auto id : level) m_scans->setInstanceColor(id, glm::vec4(1), coat.custom());
                     const bool cut = changed || cameraCut;
                     if (cut || a.lastDriveAngle != angle || a.lastTilt != tilt)
                         m_scans->setJointPalette(level[Anchorage::harness], 0, FleetBoat::riggingPose(angle, tilt), cut);
@@ -7410,7 +7458,9 @@ private:
             const bool inside = controlled && !m_strategy && m_riderView && big;
             if (a.boat.fittings[0])
                 m_scene->setInstanceColor(a.boat.fittings[0], glm::vec4(1),
-                                          glm::vec4(tint, inside ? -1.f : night && big ? 1.f : 0.f));
+                                          coat.custom(sea, inside         ? -1.f
+                                                           : night && big ? 1.f
+                                                                          : 0.f));
             if (!big) {
                 const float sos = m_rescue && a.route == CruiserMenu::pilot ? m_rescue->flash() : 0.f;
                 m_scene->setLight(a.lamp, {.type = LightType::Point,
@@ -7427,7 +7477,7 @@ private:
                 m_bridge.live |= powered;
                 a.helm->pose(*m_scene, pose, distance, controlled ? ship.m_rudder : 0.f,
                              controlled ? ship.m_throttle : 0.f, powered, night);
-                m_scene->setInstanceColor(a.boat.fittings[2], glm::vec4(1), glm::vec4(tint, lightMode));
+                m_scene->setInstanceColor(a.boat.fittings[2], glm::vec4(1), plain);
                 const float aftDistance = glm::distance(eye, world({0, 4, 12}));
                 // Separate thresholds avoid toggling on a swell at the boundary.
                 const bool nearTrim = aftDistance < (a.detailed ? 64.f : 54.f);
@@ -7439,25 +7489,24 @@ private:
                 if (aftDistance < 165.f) {
                     rails.pose(*m_scene, pose, aftDistance * 1.65f);
                     for (const auto& cut : rails.cuts[rails.lod])
-                        if (cut.surface == m_yachtFinish)
-                            m_scene->setInstanceColor(cut.instance, glm::vec4(1), glm::vec4(tint, lightMode));
+                        if (cut.surface == m_yachtFinish) m_scene->setInstanceColor(cut.instance, glm::vec4(1), plain);
                 } else {
                     rails.hide(*m_scene);
                 }
                 auto& steps = a.shafts->steps;
                 steps.pose(*m_scene, pose, aftDistance * 1.65f);
                 for (const auto& cut : steps.cuts[steps.lod])
-                    m_scene->setInstanceColor(cut.instance, glm::vec4(1), glm::vec4(tint, lightMode));
+                    m_scene->setInstanceColor(cut.instance, glm::vec4(1), plain);
                 auto& frame = a.shafts->terrace;
                 frame.pose(*m_scene, pose, aftDistance * 2.8f);
                 for (const auto& cut : frame.cuts[frame.lod])
-                    m_scene->setInstanceColor(cut.instance, glm::vec4(1), glm::vec4(tint, lightMode));
+                    m_scene->setInstanceColor(cut.instance, glm::vec4(1), plain);
                 auto& weave = a.shafts->weave;
                 if (nearTrim) {
                     weave.pose(*m_scene, pose, aftDistance * 2.8f);
                     for (const auto& cut : weave.cuts[weave.lod])
-                        m_scene->setInstanceColor(cut.instance, glm::vec4(1), glm::vec4(tint, lightMode));
-                    m_scene->setInstanceColor(a.boat.fittings[1], glm::vec4(1), glm::vec4(tint, lightMode));
+                        m_scene->setInstanceColor(cut.instance, glm::vec4(1), plain);
+                    m_scene->setInstanceColor(a.boat.fittings[1], glm::vec4(1), plain);
                 } else
                     weave.hide(*m_scene);
                 // Each cone fits one shadow map. Keep distant boats out of the caster lists.
@@ -7511,16 +7560,18 @@ private:
             deckShadows && (settings.water == Water::High || settings.water == Water::Medium) ? 4 : 0;
         settings.localShadowMapSize = settings.water == Water::High ? 512u : 256u;
         if (m_bridge.deck(m_upperTeak, m_boat.transform)) m_scene->setMaterial(m_upperFinish, m_upperTeak);
-        const bool updateWater = slopes != m_yachtPaint.waterLight;
-        if (updateWater || m_yachtPaint.params[2] != console) {
-            m_yachtPaint.params[2] = console;
+        m_consoleReadings = console;
+        if (slopes != m_yachtPaint.waterLight) {
             m_yachtPaint.waterLight = slopes;
-            if (updateWater && !m_strategy) m_scene->setMaterial(m_anglerFinish, anglerPaint());
+            if (!m_strategy) {
+                m_scene->setMaterial(m_anglerFinish, anglerPaint());
+                m_scene->setMaterial(m_pilotFinish, pilotPaint());
+            }
             m_scene->setMaterial(m_yachtFinish, m_yachtPaint);
         }
     }
 
-    MaterialId m_launchPaint{}, m_launchSteel{}, m_launchDials{}, m_launchPointers{}, m_launchLenses{};
+    MaterialId m_pilotCoat{}, m_pilotSteel{}, m_launchDials{}, m_launchPointers{}, m_launchLenses{};
     struct LaunchGear {
         BoatModule hull, wheel, mount, tilt, hose, drive, prop;
 
@@ -7622,6 +7673,7 @@ private:
                       .revs = ship.m_sail ? ship.m_revs.crank[0] : 0.f,
                       .trim = up / OutboardTilt::rivaro.limit}};
         const auto leg = m_launchGear.pose(*m_scene, hull, distance, &controls);
+        for (const auto* part : m_launchGear.members()) m_wetFinishes.pour(*m_scene, *part, coatOf(kBowriderRoute));
         if (&ship == this) {
             m_propPose = glm::translate(leg, Bowrider::shaft);
             m_shaftOffset = glm::dot(m_propPose[3] - hull * glm::vec4(Bowrider::swivel, 1), hull[0]);
@@ -9759,6 +9811,7 @@ private:
         }
         dock.model.place(*m_scans, f.transform, glm::distance(eye, glm::vec3(f.transform[3])), 0, cameraCut,
                          {m_displaySurface, 0, 0, false, m_sailSurface, m_bulkheadSurface, m_lampsOn});
+        dock.model.drench(*m_scans, coatOf(b.route));
         dock.lights.update(*m_scene, dock.model, f.transform, eye, m_lampsOn);
     }
 
@@ -11090,6 +11143,23 @@ private:
     }
 
     float radarAngle() const { return float(std::fmod(sectionTime, 2.5) / 2.5 * glm::two_pi<double>()); }
+    // The water on the boats. Only the one under way throws spray, the others dry at their moorings. Rain falls on all.
+    boatwater::Finishes m_wetFinishes;
+    std::array<boatwater::Coat, CruiserMenu::routeCount> m_coats;
+    boatwater::Coat m_ashore; // the launches without a route
+    const boatwater::Coat& coatOf(int route) const {
+        return route >= 0 && route < int(m_coats.size()) ? m_coats[std::size_t(route)] : m_ashore;
+    }
+    void wetBoats(float dt) {
+        const float rain = stormSky() ? 1.f : float(settings.rain) / float(Rain::High);
+        const float sea = m_waves.significantHeight();
+        for (int route = 0; route < int(m_coats.size()); ++route) {
+            const bool sailing = route == aboard() && !flying() && settings.water != Water::Off;
+            m_coats[std::size_t(route)].update(dt, sailing ? m_boatSpeed : 0.f, sea, rain);
+        }
+        m_ashore.update(dt, 0.f, sea, rain);
+    }
+
     void shadeBoats() {
         // The hull picks up the colour of the current water. Keep the wash on the
         // lower strakes as the boat heaves, including on the physics-driven ride.
@@ -11099,27 +11169,31 @@ private:
         if (m_island) m_scene->setInstanceColor(m_island, glm::vec4(1), glm::vec4(light, 0, 0, 0));
         if (m_strategy || m_harbour || m_cruiser) {
             const auto& sport = vessel(Vessel::Cruiser);
-            // Reserve the opaque finishes' vertex alpha for spray exposure.
-            const float wet = light * (stormSky() || settings.rain != Rain::Off
-                                           ? 1.f
-                                           : 0.19f + 0.57f * glm::smoothstep(1.f, 9.f, std::abs(sport.m_boatSpeed)));
+            const auto& coat = coatOf(0);
+            const auto sea = coat.custom(boatwater::packed(light * tint), m_desc.level + sport.m_boat.height);
             if (m_locker.lod >= 0)
                 for (auto part : m_locker.cuts[m_locker.lod])
                     if (part.surface == m_lidPaint || part.surface == m_landingTeak)
-                        m_scene->setInstanceColor(part.instance, {1, 1, 1, wet},
-                                                  glm::vec4(light * tint, m_desc.level + sport.m_boat.height));
-            m_sportRig.spray(*m_scene, wet, glm::vec4(light * tint, m_desc.level + sport.m_boat.height));
+                        m_scene->setInstanceColor(part.instance, glm::vec4(1), sea);
+            m_wetFinishes.pour(*m_scene, m_locker, coat);
+            m_sportRig.spray(*m_scene, m_wetFinishes, coat, sea);
         }
         floatFleet(light * tint);
-        for (auto& stand : m_yardLaunches)
-            stand.gear.pose(*m_scene, stand.transform, glm::distance(camera.eye(), glm::vec3(stand.transform[3])));
+        // Launches without a route take rain only.
+        const auto rained = [&](LaunchGear& gear, const glm::mat4& at) {
+            const float range = glm::distance(camera.eye(), glm::vec3(at[3]));
+            gear.pose(*m_scene, at, range);
+            if (m_ashore.clock <= 0.f || range > 24.f) return;
+            for (const auto* member : gear.members()) m_wetFinishes.pour(*m_scene, *member, m_ashore);
+        };
+        for (auto& stand : m_yardLaunches) rained(stand.gear, stand.transform);
         for (std::size_t berth = 0; berth < m_tenders.size(); ++berth) {
             auto& tender = m_tenders[berth];
 #if CRUISER_SIM_LOD
             if (!sampleMoored(tender)) continue;
 #endif
             place(tender);
-            tender.gear.pose(*m_scene, tender.transform, glm::distance(camera.eye(), glm::vec3(tender.transform[3])));
+            rained(tender.gear, tender.transform);
         }
         if (m_lampsOn) {
             updateRunningLights();
@@ -11334,6 +11408,7 @@ private:
             m_craft.place(*m_scans, pose, detailDistance, jumped ? 0.f : float(passed),
                           jumped || cameraCut, {m_displaySurface, m_throttle, m_boatSpeed, capsized(), m_sailSurface,
                                                 m_bulkheadSurface, m_lampsOn, m_revs.ratio(0)});
+            m_craft.drench(*m_scans, coatOf(aboard()));
             m_craftLights.update(*m_scene, m_craft, pose, camera.eye(), m_lampsOn && !capsized());
             const auto body = glm::translate(pose, glm::vec3(0, kHullCentre, 0));
             m_propPose = glm::translate(body, m_craft.dynamics.drives.front().outlet);

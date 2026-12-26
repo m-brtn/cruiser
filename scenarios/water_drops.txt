@@ -1,0 +1,185 @@
+# Water on every boat (src/sections/BoatWater.h): dry at first, wet from her own spray, and drying at rest. Then each boat
+# wet from close by, and rain on a moored one. Look at the captures: round drops of one size on every hull, also over
+# rounded edges, none behind glass or under a roof, nothing on the teak but a darker tone.
+section water
+windows off
+set dither 0
+until assets_loading == 0 60
+set cruise bowrider
+set sky trades
+set time_of_day 15
+set sea calm
+set wind 2
+set swell 0.02
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 35
+set helm_hud 0
+wait 1
+expect boat_wet == 0
+expect boat_drops == 0
+down W
+until boat_wet > .25 25
+expect boat_drops > 0
+up W
+# Another boat is dry, the first keeps her water.
+set cruise jet
+wait .3
+expect boat_wet == 0
+set cruise bowrider
+wait .3
+expect boat_wet > .2
+until boat_speed < 1 25
+set boat_wet .6
+wait 6
+expect boat_wet < .6
+expect boat_wet > .4
+set wind 1
+set cruise bowrider
+until assets_loading == 0 30
+set boat_x 150
+set boat_z -420
+set boat_yaw 35
+wait .4
+set drone 150.458,1.150,-422.396,205.26,-26.39,32
+wait .4
+set boat_wet .85
+wait .1
+expect boat_wet > .8
+capture bowrider.png
+set drone off
+set cruise jet
+until assets_loading == 0 30
+set boat_x 150
+set boat_z -420
+set boat_yaw 35
+wait .4
+set drone 150.450,1.100,-422.146,205.26,-23.47,32
+wait .4
+set boat_wet .85
+wait .1
+expect boat_wet > .8
+capture jet.png
+set drone off
+set cruise day
+until assets_loading == 0 30
+set boat_x 150
+set boat_z -420
+set boat_yaw 35
+wait .4
+set drone 150.868,1.800,-424.514,216.57,-14.76,32
+wait .4
+set boat_wet .85
+wait .1
+expect boat_wet > .8
+capture day.png
+set drone off
+set cruise angler
+until assets_loading == 0 30
+set boat_x 150
+set boat_z -420
+set boat_yaw 35
+wait .4
+set drone 150.147,1.300,-423.277,205.95,-25.90,32
+wait .4
+set boat_wet .85
+wait .1
+expect boat_wet > .8
+capture angler.png
+set drone off
+set cruise pilot
+until assets_loading == 0 30
+set boat_x 150
+set boat_z -420
+set boat_yaw 35
+wait .4
+set drone 150.507,1.400,-423.285,208.43,-24.09,32
+wait .4
+set boat_wet .85
+wait .1
+expect boat_wet > .8
+capture pilot.png
+set drone off
+set cruise sloop
+until assets_loading == 0 30
+set boat_x 150
+set boat_z -420
+set boat_yaw 35
+wait .4
+set drone 150.295,1.900,-422.892,207.45,-34.75,32
+wait .4
+set boat_wet .85
+wait .1
+expect boat_wet > .8
+capture sloop.png
+set drone off
+set cruise tiki
+until assets_loading == 0 30
+set boat_x 150
+set boat_z -420
+set boat_yaw 35
+wait .4
+set drone 151.294,1.600,-424.080,210.56,-26.41,32
+wait .4
+set boat_wet .85
+wait .1
+expect boat_wet > .8
+capture tiki.png
+set drone off
+set cruise spark
+until assets_loading == 0 30
+set boat_x 150
+set boat_z -420
+set boat_yaw 35
+wait .4
+set drone 150.303,0.950,-421.311,202.26,-25.67,32
+wait .4
+set boat_wet .85
+wait .1
+expect boat_wet > .8
+capture spark.png
+set drone off
+set cruise thunder
+until assets_loading == 0 30
+set boat_x 150
+set boat_z -420
+set boat_yaw 35
+wait .4
+set drone 149.328,1.700,-425.145,210.22,-26.05,32
+wait .4
+set boat_wet .85
+wait .1
+expect boat_wet > .8
+capture thunder.png
+set drone off
+set cruise yacht
+until assets_loading == 0 30
+set boat_x 150
+set boat_z -420
+set boat_yaw 35
+wait .4
+set drone 146.688,2.600,-433.795,211.50,-15.59,32
+wait .4
+set boat_wet .85
+wait .1
+expect boat_wet > .8
+capture yacht.png
+set drone off
+# Rain needs no spray. The clock runs and the drops come and go.
+set cruise bowrider
+set sky rain
+set boat_x 150
+set boat_z -420
+set boat_yaw 35
+set boat_wet 0
+wait .5
+set drone 150.458,1.150,-422.396,205.26,-26.39,34
+wait 8
+expect boat_wet == 0
+expect boat_drops > 1
+capture rain.png
+set drone off
+set rider_view 1
+wait .6
+capture rain_helm.png
+quit

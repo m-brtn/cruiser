@@ -78,24 +78,10 @@ its own [matching tachometer and sound source](AGENTS.md#multi-engine-helms).
 
 ### Later
 
-- [ ] **Make water drops a system of the game.** Today the paint shader draws them as a pattern on the texture
-  coordinates of the model, so a rounded edge can stretch a drop into a stroke.
-  The game should place the drops on the surface itself, in metres, and add them from spray and rain.
-  Do this before the drops for the whole fleet and the rain on glass and hulls below. Both should build on this system.
-  Check that drops stay round on edges, have the same size on every boat and at every detail level
-  and stay in place when the boat heels.
-
-  [The `sprayBead` shader](shaders/sand.hlsl#L1033-L1106) · [Wetness of the Sport Cruiser](src/sections/Cruiser.h#L213-L222) · [Drops as strokes](devlog/2026-12-23.md#sport-cruiser-rebuilt-deckhouse-and-a-steering-display)
-
-- [ ] **Add water drops to every boat.** Start only after the work on all the models is finished.
-  Today only the Sport Cruiser has drops. Use it as the example for [the rest of the fleet](README.md#harbour-fleet).
-  On each boat check the size of the drops up close and that they stay in place when the boat heels.
-
-  [The `sprayBead` shader](shaders/sand.hlsl#L1033-L1106) · [Drop size on the deck and cushions](devlog/2026-12-22.md#boats-glass-and-water) · [Boat models](assets_src/vessels/CREDITS.md)
-
 - [ ] **Improve the weather system and get the wipers working alongside it.**
   - [ ] **Rain on glass and hulls.** On glass the drops merge and run down in rivulets.
-    A wet hull shows runs and highlights. The effects follow the intensity of the rain.
+    A wet hull shows runs and highlights. The effects follow the intensity of the rain. Build on
+    [the drops of the fleet](README.md#water-on-the-boats): standing drops from rain are there, on glass too.
   - [ ] **Wipers.** Keep the movement of the blades in step with the clearing of the glass. From the wheelhouse
     the player should see the blades sweep the water away in an arc and drops gather there again between strokes.
 

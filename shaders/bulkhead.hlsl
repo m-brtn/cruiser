@@ -1,9 +1,12 @@
 // Saltwind's Mistral sheet is drawn on a 2048-square chart and stored
 // at 4096 x 2048. Rotate in chart space, before normalizing for sampling.
 #define QUENCH_SOLID_SURFACE 1
+#define QUENCH_SURFACE_LOCAL
 #include "quench/Surface.hlsli"
 
 #if defined(QUENCH_STAGE_FRAGMENT)
+#include "BoatWater.hlsli"
+
 float2 dialRotate(float2 p, float2 cs) {
     return float2(cs.x*p.x-cs.y*p.y, cs.y*p.x+cs.x*p.y);
 }
@@ -18,7 +21,10 @@ QuenchSurface bulkhead(QuenchSurfaceInput i) {
     // The paint is shared with the transom, hull lettering and motor.
     // Derivatives must be evaluated before branching on the glass rim.
     const float2 dx = ddx(i.uv), dy = ddy(i.uv);
-    [branch] if (r > 151.0) return s;
+    [branch] if (r > 151.0) {
+        boatWater(s,i,WATER_BEADS,quenchMaterial.params[2],i.custom.yz);
+        return s;
+    }
     const float4 rotation = quenchMaterial.params[0];
     const float2 mask = float2(1830,1858);
     const float3 vermilion = float3(.97,.138,.034);

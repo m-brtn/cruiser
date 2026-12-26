@@ -3,6 +3,7 @@
 // Sport Cruiser. All geometry, including the running surface and scanner,
 // comes from the same Saltwind assembly as the bridge and transom locker.
 #include "BoatModule.h"
+#include "BoatWater.h"
 #include "HelmStation.h"
 #include "RoofPanel.h"
 
@@ -33,6 +34,7 @@ struct Cruiser {
     BoatModule panel, cars; // the arms that move with the roof's pane, and the carriages that lift it
     std::array<BoatModule, 2> lenses;
     Material paint, teak;
+    bool within = false; // the eye is in the cabin
 
     // From afar the eye sees the glare of a lamp, not its window: a soft disc over it, within the lamp's arc.
     struct Glare {
@@ -201,23 +203,29 @@ struct Cruiser {
         cars.poseCut(scene, model * roof.cars, glazing.lod);
         for (auto& pane : panes) {
             pane.poseCut(scene, &pane == &panes[roofPane] ? slid : model, glazing.lod);
-            for (auto part : pane.cuts[pane.lod])
-                scene.setInstanceColor(part.instance, glm::vec4(1), glm::vec4(0, 0, 0, inside ? -1.f : 0.f));
         }
+        within = inside; // the glass reads it in spray()
         scanner.poseCut(scene, spin, rig.lod);
         strips.poseCut(scene, model, lit ? rig.lod : -1);
         for (auto& lens : lenses) lens.poseCut(scene, model, glazing.lod);
         shine(scene, model, eye, lit);
     }
 
-    void spray(Scene& scene, float wet, glm::vec4 water) const {
+    // The water on her. sea: InstanceDesc::custom of the painted finishes, whose shader also needs the sea's colour.
+    void spray(Scene& scene, const boatwater::Finishes& finishes, const boatwater::Coat& coat, glm::vec4 sea) const {
         if (shell.lod < 0 || trim.lod < 0) return;
-        for (auto part : shell.cuts[shell.lod]) scene.setInstanceColor(part.instance, {1, 1, 1, wet}, water);
+        for (const auto* part : {&trim, &glazing, &rig, &guard, &pads, &panel, &cars})
+            finishes.pour(scene, *part, coat);
+        for (auto part : shell.cuts[shell.lod]) scene.setInstanceColor(part.instance, glm::vec4(1), sea);
         for (auto part : trim.cuts[trim.lod])
-            if (part.surface == teak) scene.setInstanceColor(part.instance, {1, 1, 1, wet}, water);
+            if (part.surface == teak) scene.setInstanceColor(part.instance, glm::vec4(1), sea);
         if (glazing.lod < 0) return;
         for (auto part : glazing.cuts[glazing.lod])
-            if (part.surface == paint) scene.setInstanceColor(part.instance, {1, 1, 1, wet}, water);
+            if (part.surface == paint) scene.setInstanceColor(part.instance, glm::vec4(1), sea);
+        for (const auto& pane : panes)
+            if (pane.lod >= 0)
+                for (auto part : pane.cuts[pane.lod])
+                    scene.setInstanceColor(part.instance, glm::vec4(1), coat.custom(0.f, within ? -1.f : 0.f));
     }
 };
 } // namespace demo

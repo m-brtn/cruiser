@@ -72,6 +72,7 @@ struct Context {
     quench::render::SurfaceId garden;
     quench::render::SurfaceId sailcloth;
     quench::render::SurfaceId bulkhead;
+    quench::render::SurfaceId hull;  // the finishes of the boats with the water on them (shaders/hull.hlsl)
     quench::render::SurfaceId plume; // aerated streams of the drives (shaders/plume.hlsl)
     quench::render::SurfaceId bay;   // the ground of the island around the great bay (shaders/bay.hlsl)
     quench::render::SurfaceId woods; // its far plants, pictures that turn to the eye (shaders/baywood.hlsl)

@@ -91,6 +91,21 @@ for new additions to existing materials as well.
   alone. Docking lights burn at manoeuvring speed only, lamps under water never under way at speed.
 - Look at each lamp from close by at night, from ahead, abeam and astern, and at the change of levels.
 
+## Water on the boats
+
+- Drops, wet teak and damp vinyl come from one place: `src/sections/BoatWater.h` and `shaders/BoatWater.hlsli`. Never draw drops
+  on texture coordinates and never give a boat drops of her own.
+- A new or updated boat needs:
+  - finishes with names that `boatwater::kind` sorts correctly. Add the new names to the unit test `boat_water`;
+  - her half length, middle and waterline in `boatwater::hull`, in metres in the frame of the model;
+  - her materials passed through `boatwater::finish`, and her state through `FleetBoat::drench` or `Finishes::pour`;
+  - for a surface shader of her own: `QUENCH_SURFACE_LOCAL` and a call of `boatWater`, or `glassWater` for a pane.
+- `InstanceDesc::custom` of a boat's finishes and `MaterialDesc::params[2]` belong to the water. Keep readings of instruments
+  out of a material that the hull shares.
+- Look at her wet from half a metre: on the side, over a rounded edge, on steel, on glass from both sides, on teak and cushions.
+  Then in rain, under her roof, at night and heeled. The dials stay dry.
+- Run boat_water and water_drops.
+
 ## Onboard cameras
 
 - Every boat has the same two onboard views in Free cruise. From chase, V
