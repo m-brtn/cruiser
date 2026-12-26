@@ -1,0 +1,26 @@
+# The switch is a tap. Holding it does not cycle the key and both trim pads still work.
+section water
+windows off
+set helm 1
+set cruise angler
+set quality medium
+set clouds off
+set wind 0
+set swell 0
+wait .25
+expect mobile == 1
+expect engines_running == 3
+touch @helm_ignition 1 0 42
+wait .5
+expect ignition == 0
+expect engines_running == 0
+capture stopped.png
+touch @helm_raise 2 0 40
+wait .6
+expect engine_tilt > .5
+expect engines_running == 0
+touch @helm_ignition
+wait .25
+expect engines_running == 3
+capture started.png
+quit

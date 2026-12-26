@@ -14,7 +14,7 @@ namespace demo {
 //   mooring is switched off.
 //
 // How soon a dry engine is too hot and how soon it recovers are estimates. That a stopped engine starts again as soon as
-// the intake is under water is a simplification: the game has no ignition key.
+// the intake is under water with the key still on is a simplification. A manual stop takes priority in WaterSection.
 struct OutboardCooling {
     static constexpr float dry = 15.f;   // s without water until the alarm
     static constexpr float grace = 20.f; // s from the alarm until the engine stops

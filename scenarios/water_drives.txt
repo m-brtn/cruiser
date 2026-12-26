@@ -15,7 +15,10 @@ set throttle 0
 camera 4 -19 11
 wait 0.25
 expect prop_jet == 0
-expect prop_phase == 0
+# Freewheeling on the circulating water does not produce a thrust jet.
+expect prop_phase > 0
+expect prop_phase < .5
+expect idle_outlets == 2
 until cruiser_maps == 5 3
 expect cruiser_maps == 5
 capture idle.png

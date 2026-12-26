@@ -15,6 +15,10 @@ struct TwinDrive {
     using Scene = BoatModule::Scene;
     using V = glm::vec3;
     static constexpr V up{0, 1, 0}, across{1, 0, 0}, aft{0, 0, 1};
+    // Running trim only. The catalogue legs are posed at zero. Estimate the bottom stop
+    // for this transom from Volvo Penta's D4 range and use the slow pump rate for both legs.
+    static constexpr float trimIn = glm::radians(-5.f), trimOut = glm::radians(6.f);
+    static constexpr float stroke = trimOut - trimIn;
     static constexpr float lock = 0.43f;
     static constexpr float rotorSpacing = 0.164f;
     static constexpr float shaftPitch = 0.135f;
@@ -45,15 +49,17 @@ struct TwinDrive {
         return {};
     }
 
-    static glm::mat4 hub(const glm::mat4& hull, bool shafts, float side, float helm) {
+    static glm::mat4 hub(const glm::mat4& hull, bool shafts, float side, float helm, float trim) {
         const V mirror(side, 1, 1);
         if (shafts) return glm::rotate(glm::translate(hull, yachtHub * mirror), shaftPitch, across);
-        return glm::translate(glm::rotate(glm::translate(hull, sternPivot * mirror), lock * helm, up), screw);
+        const auto bracket = glm::rotate(glm::translate(hull, sternPivot * mirror), -trim, across);
+        return glm::translate(glm::rotate(bracket, lock * helm, up), screw);
     }
 
     // The full installation changes detail together. Use the actual stern
     // distance, so a close pass at the bow does not load the fine propellers.
-    void update(Scene& scene, const glm::mat4& hull, glm::vec3 eye, bool present, float helm, float phase) {
+    void update(Scene& scene, const glm::mat4& hull, glm::vec3 eye, bool present, float helm, glm::vec2 phase,
+                float trim) {
         const float range = glm::distance(eye, V(hull * glm::vec4(0, screw.y, sternPivot.z + screw.z, 1)));
         if (!present || range >= (shield.lod < 0 ? 93.f : 100.f)) {
             if (shield.lod >= 0) {
@@ -67,14 +73,15 @@ struct TwinDrive {
             return;
         }
         angle = lock * helm;
-        spin = phase;
+        spin = phase.x;
         shield.pose(scene, hull, range * 5.f);
         for (int j = 0; j < 2; ++j) {
             const float s = j ? 1.f : -1.f;
             const V pivot = sternPivot * V(s, 1, 1);
-            const auto leg = HelmStation::hinge(hull, pivot, angle, up);
-            const auto fore = HelmStation::hinge(leg, pivot + screw, s * spin, aft);
-            const auto rear = HelmStation::hinge(leg, pivot + screw + rotorSpacing * aft, -s * spin, aft);
+            const auto bracket = HelmStation::hinge(hull, pivot, -trim, across);
+            const auto leg = HelmStation::hinge(bracket, pivot, angle, up);
+            const auto fore = HelmStation::hinge(leg, pivot + screw, s * phase[j], aft);
+            const auto rear = HelmStation::hinge(leg, pivot + screw + rotorSpacing * aft, -s * phase[j], aft);
             auto& unit = units[j];
             unit.leg.poseCut(scene, leg, shield.lod);
             unit.fore.poseCut(scene, fore, shield.lod);

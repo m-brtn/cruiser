@@ -423,6 +423,9 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(outboard_tilt_tests PRIVATE src/sections)
     target_link_libraries(outboard_tilt_tests PRIVATE quench_glm)
     add_test(NAME outboard_tilt COMMAND outboard_tilt_tests)
+    add_executable(planing_trim_tests tests/PlaningTrimTests.cpp)
+    target_include_directories(planing_trim_tests PRIVATE src/sections)
+    add_test(NAME planing_trim COMMAND planing_trim_tests)
     add_executable(outboard_sound_tests tests/OutboardSoundTests.cpp)
     target_include_directories(outboard_sound_tests PRIVATE src/sections)
     target_link_libraries(outboard_sound_tests PRIVATE quench_audio quench_glm)
@@ -476,7 +479,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_fly_touch)
     set_tests_properties(strategy_fly_touch PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     foreach(touch last_light_chart_touch last_light_touch last_light_survey_touch water_helm_touch water_roof_touch
-            water_bimini_touch water_tilt_touch)
+            water_bimini_touch water_tilt_touch water_ignition_touch)
         add_test(NAME ${touch} COMMAND cruiser --mobile --window 844x390 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${touch}.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${touch})
@@ -654,6 +657,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             water_rig water_eelgrass water_turbo water_deflector water_slow_turn water_dry_prop water_astern water_heel water_roof
             water_heel_bowrider water_lamps_bowrider water_lamps water_drops
             water_bimini water_bimini_fleet water_tilt water_tilt_shallows water_tilt_bowrider water_tilt_fleet water_tilt_sound
+            water_ignition water_idle water_trim
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
             water_gamepad water_trees water_groves water_distance water_coral_garden
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle

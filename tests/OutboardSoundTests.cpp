@@ -39,7 +39,7 @@ void listen(unsigned count, int fps) {
         for (int i = 0; i < frames; ++i) {
             tilt.press(direction);
             tilt.advance(float(dt), limit, lever);
-            sound.update(mix, tilt, mounts, float(dt));
+            sound.update(mix, tilt, mounts, float(dt), limit);
             files.update();
             mix.update();
             mix.mixOffline(dt, &samples);

@@ -16,6 +16,17 @@ wait .3
 expect mobile == 1
 expect roof_hatch == 0
 capture shut.png
+# The trim row has to fit between the roof and the wheel.
+touch @helm_lower 2 0 55
+wait .8
+expect engine_tilt < -1
+expect roof_hatch == 0
+expect ignition == 1
+touch @helm_raise 2 0 88
+wait 1.1
+expect engine_tilt > .5
+expect roof_hatch == 0
+capture trim.png
 touch @helm_roof
 wait .3
 expect roof_raised > .3

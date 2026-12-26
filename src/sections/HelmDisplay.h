@@ -13,6 +13,7 @@ struct TiltReadout {
     float limit = 0;
     int engines = 1, running = 1;
     bool hot = false; // one of them has no cooling water
+    float lower = 0; // signed angle at the lower stop
 };
 
 inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float roll, float helm, float throttle,
@@ -70,7 +71,12 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
                 std::format("{}{}", state, mobile ? "" : top.open ? "     G  Fold" : "     G  Unfold"));
     }
     // The tilt of the outboards stays on show for as long as they are not all the way down.
-    if (const auto* tilt = trim.tilt; tilt && (tilt->moving() || tilt->angle > 0 || std::abs(speed) < 2.5f)) {
+    if (const auto* tilt = trim.tilt; tilt && trim.lower < 0.f) {
+        const bool showingRoof = roof && (roof->moving() || std::abs(speed) < 2.5f);
+        d.label(0, extra - (showingRoof ? 22 : 0), 15, paper,
+                std::format("Drive trim {:+.1f}°{}", glm::degrees(tilt->angle + trim.lower),
+                            mobile ? "" : "     Q  In     E  Out"));
+    } else if (tilt && (tilt->moving() || tilt->angle > 0 || std::abs(speed) < 2.5f)) {
         const float limit = tilt->pushed ? OutboardTilt::trimRange : trim.limit; // under power it stops there
         const auto engines = trim.engines > 1 ? "Engines" : "Engine";
         const auto raised = [&](std::string_view state) {

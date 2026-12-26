@@ -1,0 +1,129 @@
+# The same throttle, calm water and a change of running trim in each installation.
+section water
+windows off
+set helm 1
+set quality medium
+set clouds off
+set dither 0
+until fleet_ready == 1 15
+set sea calm
+set wind 0
+set swell 0
+set time_of_day 14
+set follow 0
+set boat_x -102
+set boat_z -1400
+set boat_yaw 0
+camera 86 -6 1.79 -101.126 -.447 -1392.7
+wait .6
+expect engine_tilt == 0
+tap I
+gamepad attach
+gamepad button leftshoulder down
+wait 1.6
+gamepad button leftshoulder up
+gamepad detach
+expect engine_tilt < -4.99
+expect engine_tilting == 0
+expect engines_running == 0
+expect trim_lift == 0
+expect trim_drag == 0
+capture legs_in.png
+down E
+wait 2.8
+up E
+expect engine_tilt > 5.99
+expect engine_tilt < 6.01
+expect engines_running == 0
+capture legs_out.png
+tap B
+click @fleet_angler
+until fleet_transfer == 0 5
+expect engine_tilt == 0
+tap B
+click @fleet_cruiser
+until fleet_transfer == 0 5
+expect engine_tilt > 5.99
+expect ignition == 0
+tap I
+set boat_x -102
+set boat_z -1400
+set boat_yaw 0
+set follow 1
+camera 90 2 15
+set engine_tilt -5
+down W
+wait 12
+expect boat_speed > 12
+expect trim_lift < -50
+mark boat_pitch
+capture cruiser_in.png
+down E
+wait 3
+up E
+wait 3
+expect engine_tilt > 5.99
+expect d_boat_pitch > .25
+expect trim_lift > 50
+expect trim_drag > 1
+expect boat_speed > 12
+capture cruiser_out.png
+up W
+tap I
+wait .35
+expect trim_drag == 0
+expect trim_lift == 0
+
+set cruise bowrider
+until rivaro_ready == 1 12
+set sea calm
+set wind 0
+set swell 0
+set boat_x -60
+set boat_z -1400
+set boat_yaw 0
+set follow 1
+camera 90 2 9
+down W
+wait 15
+expect boat_speed > 8
+expect trim_lift == 0
+expect trim_drag == 0
+mark boat_pitch
+mark boat_speed
+capture bowrider_down.png
+set engine_tilt 16
+wait 6
+expect d_boat_pitch > .3
+expect d_boat_speed < -.05
+expect trim_lift > 50
+expect trim_drag > 1
+capture bowrider_up.png
+up W
+
+set cruise angler
+until outboard_ready == 1 12
+set sea calm
+set wind 0
+set swell 0
+set boat_x -40
+set boat_z -1400
+set boat_yaw 0
+set follow 1
+camera 90 2 12
+down W
+wait 14
+expect boat_speed > 10
+expect trim_lift == 0
+expect trim_drag == 0
+mark boat_pitch
+mark boat_speed
+capture angler_down.png
+set engine_tilt 16
+wait 6
+expect d_boat_pitch > .1
+expect trim_lift > 50
+expect boat_speed > 10
+capture angler_up.png
+up W
+quit

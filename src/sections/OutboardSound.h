@@ -25,7 +25,7 @@ struct OutboardSound {
         float wet; // wetted part of the propeller, as for the engine's load
     };
 
-    void update(Mix& mix, const OutboardTilt& tilt, std::span<const Drive> drives, float dt) {
+    void update(Mix& mix, const OutboardTilt& tilt, std::span<const Drive> drives, float dt, float limit) {
         if (count != drives.size()) {
             silence(mix);
             count = drives.size();
@@ -34,7 +34,6 @@ struct OutboardSound {
         const int way = tilt.pumpDirection();
         const bool fast = tilt.angle >= OutboardTilt::trimRange;
         const bool triple = count == 3;
-        const float limit = (triple ? OutboardTilt::angler : OutboardTilt::rivaro).limit;
         const bool atStop = direction > 0 ? tilt.angle >= limit : tilt.angle <= 0.f;
         const float gain = .48f / std::sqrt(float(count));
         if (way && way != direction) elapsed = 0;
@@ -46,8 +45,8 @@ struct OutboardSound {
                 if (mix.alive(v.tail)) mix.setPosition(v.tail, d.pump);
                 continue;
             }
-            // Slightly different motors on the Angler, as in the journal's listening test.
-            const float side = triple ? float(i) - 1.f : 0.f;
+            // Separate the voices of a pair or a triple by a few cents.
+            const float side = float(i) - .5f * float(count - 1);
             const float pitch = side < 0 ? .9948f : side > 0 ? 1.0037f : 1.f;
             Params how{.bus = mix.bus("effects"),
                        .volume = gain,
@@ -76,12 +75,13 @@ struct OutboardSound {
             if (way) {
                 const bool up = way > 0;
                 // The relief is inside the sample. Place it at the mechanical stop, never at the 20° power limit.
-                const float lead = (up ? .237f : .276f) / (triple ? 1.037f : 1.f) / pitch;
+                const bool fastEnd = up && limit > OutboardTilt::trimRange;
+                const float lead = (fastEnd ? .237f : .276f) / (triple ? 1.037f : 1.f) / pitch;
                 const float left = (up ? limit - tilt.angle : tilt.angle) / std::abs(tilt.rate);
                 if (!v.straining && left <= lead) {
                     v.stopPump(mix);
                     how.fadeIn = .019f;
-                    v.tail = playFrom(mix, end[up], how, lead - left);
+                    v.tail = playFrom(mix, end[fastEnd], how, lead - left);
                     v.straining = true;
                 }
                 if (!v.straining) hum(mix, v, how, tilt.fastShare());

@@ -1,0 +1,142 @@
+# The idle water is local, independent of drive load. Inspect each outlet from above and the free screws from below.
+section water
+windows off
+set helm 1
+set quality medium
+set clouds off
+set dither 0
+until fleet_ready == 1 15
+set sea calm
+set wind 1.5
+set swell .025
+set time_of_day 14
+set follow 0
+set boat_x -102
+set boat_z -1400
+set boat_yaw 0
+camera -29 25 6 -102 .4 -1394
+wait 1.6
+expect idle_outlets == 2
+expect prop_jet == 0
+capture cruiser.png
+camera 6 -5 4.05 -102 -.54 -1392.77
+wait .45
+capture cruiser_hubs.png
+set cruise bowrider
+until rivaro_ready == 1 12
+set sea calm
+set wind 1.5
+set swell .025
+set time_of_day 14
+set follow 0
+set boat_x -60
+set boat_z -1400
+set boat_yaw 0
+camera -45 15 3.4 -60 .39 -1396.20
+wait 1.6
+expect engines_running == 1
+expect idle_outlets == 1
+expect prop_phase > .2
+expect prop_jet == 0
+capture bowrider.png
+camera -34 -8 1.5 -60 -.44 -1396.18
+wait .45
+expect prop_bubbles > 0
+capture bow_hub.png
+tap I
+wait .15
+expect idle_outlets == 0
+expect engines_running == 0
+until prop_bubbles == 0 3
+capture quiet.png
+tap I
+wait .4
+expect idle_outlets == 1
+expect prop_bubbles > 0
+set engine_tilt 62
+wait .1
+expect idle_outlets == 0
+mark prop_phase
+wait .25
+expect d_prop_phase == 0
+set engine_tilt 0
+wait .15
+expect idle_outlets == 1
+down W
+wait .45
+expect idle_outlets == 0
+up W
+set cruise angler
+until outboard_ready == 1 12
+set sea calm
+set wind 1.5
+set swell .025
+set time_of_day 14
+set follow 0
+set boat_x -24
+set boat_z -1400
+set boat_yaw 0
+camera -24 22 4.1 -24 .32 -1394.95
+wait 1.6
+expect idle_outlets == 3
+expect wash_centre == 0
+expect prop_jet == 0
+expect drive_force == 0
+capture angler.png
+camera 7 -10 2.45 -24 -.41 -1394.95
+wait .45
+capture angler_hubs.png
+set engine_tilt 64
+wait .3
+expect idle_outlets == 0
+set cruise jet
+set sea calm
+set wind 1.5
+set swell .025
+set time_of_day 14
+set follow 0
+set boat_x 12
+set boat_z -1400
+set boat_yaw 0
+camera 27 19 3.5 12 .22 -1397.3
+wait 1.6
+expect idle_outlets == 1
+expect reverse_bucket > .45
+expect boat_speed < .3
+capture jet.png
+tap I
+wait .3
+expect drive_force == 0
+expect idle_outlets == 0
+expect engines_running == 0
+tap I
+wait .45
+expect idle_outlets == 1
+set cruise spark
+set sea calm
+set wind 1.5
+set swell .025
+set time_of_day 14
+set follow 0
+set boat_x 48
+set boat_z -1400
+set boat_yaw 0
+camera -29 18 2.4 48 .22 -1398.57
+wait 1.6
+expect idle_outlets == 1
+expect drive_force == 0
+expect spark_rpm > 1250
+capture spark.png
+tap I
+wait .35
+expect spark_rpm == 0
+expect idle_outlets == 0
+down W
+wait .3
+expect drive_force == 0
+up W
+tap I
+wait .4
+expect spark_rpm > 1250
+expect idle_outlets == 1
+quit

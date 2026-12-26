@@ -19,7 +19,10 @@ camera 6 -4 4.05 -60 -.496 -512.77
 wait .65
 expect express_drive_lod == 0
 expect express_steer == 0
-expect express_spin == 0
+# Slow circulation in neutral turns the wet screws without a thrust stream.
+expect express_spin > 0
+expect express_spin < 1
+expect prop_jet == 0
 capture idle.png
 down D
 wait .98

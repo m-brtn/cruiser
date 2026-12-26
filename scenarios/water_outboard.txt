@@ -1,4 +1,4 @@
-# A stationary propeller, acceleration, crossing the surface, a turn and reverse.
+# An idling outboard, acceleration, crossing the surface, a turn and reverse.
 section water
 windows off
 set quality medium
@@ -65,7 +65,9 @@ expect prop_foam == 0
 # The milky water outlives the throttle by two seconds. Its last bubbles take a little longer to rise and fade.
 expect prop_jet > 0
 wait 2.6
-expect prop_bubbles == 0
+# Only the small bubbles from the running engine remain after the thrust stream dies.
+expect idle_outlets == 1
+expect prop_bubbles > 0
 expect prop_jet == 0
 set throttle -0.4
 wait 0.5

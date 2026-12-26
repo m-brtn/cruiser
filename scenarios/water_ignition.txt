@@ -1,0 +1,80 @@
+# Ignition cuts torque and engine voices but leaves the helm, batteries and trim switch available.
+section water
+windows off
+set helm 1
+set quality medium
+set clouds off
+set wind 0
+set swell 0
+until fleet_ready == 1 15
+expect engines_running == 2
+tap I
+wait .35
+expect ignition == 0
+expect engines_running == 0
+expect sport_rpm == 0
+expect idle_outlets == 0
+capture sport_off.png
+down W
+wait .4
+tap I
+expect ignition == 0
+expect boat_throttle == 0
+up W
+gamepad attach
+gamepad button leftstick tap
+wait .4
+expect ignition == 1
+expect engines_running == 2
+expect sport_rpm > 600
+gamepad detach
+tap B
+click @fleet_angler
+until fleet_transfer == 0 5
+expect engines_running == 3
+down W
+wait .45
+expect drive_force > 0
+tap I
+wait .35
+expect engines_running == 0
+expect drive_force == 0
+expect angler_rpm_centre == 0
+up W
+tap B
+click @fleet_bowrider
+until fleet_transfer == 0 5
+expect engines_running == 1
+tap I
+wait .35
+expect audio_voices == 2
+down E
+wait .6
+expect engine_tilt > 1
+expect audio_voices > 2
+up E
+set engine_tilt 62
+wait .4
+tap I
+expect ignition == 0
+capture dry.png
+set engine_tilt 0
+wait .2
+expect engines_running == 0
+tap I
+wait .4
+expect engines_running == 1
+expect audio_voices == 3
+tap B
+click @fleet_angler
+until fleet_transfer == 0 5
+expect ignition == 0
+expect engines_running == 0
+tap I
+wait .35
+expect engines_running == 3
+expect angler_rpm_centre > 700
+expect audio_voices == 5
+expect audio_failed == 0
+expect audio_clipped == 0
+quit

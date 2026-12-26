@@ -6,6 +6,7 @@
 #include "CockpitWater.h"
 #include "OutboardCooling.h"
 #include "OutboardTilt.h"
+#include "PlaningTrim.h"
 #include "SailPrint.h"
 #include "SailRig.h"
 
@@ -165,6 +166,7 @@ struct FleetBoat {
     // Dashboard and engine audio share the same idle and full-load limits.
     static constexpr float sternThrottle = .8f; // demand of a propeller at full astern
     static constexpr float harbourIdle = 760.f, anglerRated = 5900.f;
+    static constexpr float jetIdle = .16f;
     static constexpr std::array outboards{-.625f, 0.f, .625f};
     // The XL units are centred on the leg. The XXL uses the common Angler origin.
     // State is 100 mm above the model datum. The drive outlets and foils use
@@ -332,7 +334,7 @@ struct FleetBoat {
                                 .helm = .39f,
                                 .diameter = .155f,
                                 .jetSpeed = 21.f,
-                                .idle = .16f, // 1300 rpm: it steers with the throttle released while the boat has way
+                                .idle = jetIdle, // 1300 rpm: it steers with the throttle released while the boat has way
                                 .gateSteers = true});
             skeg = .02f;
             b.foils.push_back({{0, -.36f, 2.2f}, skeg});
@@ -412,23 +414,32 @@ struct FleetBoat {
         return planing > 0.f ? glm::smoothstep(.35f, 1.f, speed / planing) : 0.f;
     }
 
-    // BoatDynamics pushes along the hull. Tilted up, the shafts send the water aft and up: they push the stern down, which
-    // raises the bow, and ahead by so much less.
-    void tiltThrust(const Dynamics::Motion& body) {
-        if (type != Angler || tilt.angle <= 0) return;
-        const float angle = control.helm * dynamics.drives.front().helm;
+    // BoatDynamics already steers each immersed drive and reports the longitudinal part of its
+    // load. Rotate that part about the tilt tube, leaving transverse thrust along the tube unchanged.
+    PlaningTrim tiltThrust(const Dynamics::Motion& body, V ahead, float speed) {
+        if (type != Angler || tilt.angle <= 0) return {};
         const float up = std::sin(tilt.angle), level = 1 - std::cos(tilt.angle);
+        float moment = 0;
         for (const auto& d : dynamics.drives) {
-            const V change = d.load * V(std::sin(angle) * level, -up, std::cos(angle) * level);
-            const V force = body.rotation * change;
+            const V force = body.rotation * (d.load * V(0, -up, level));
             loads.force += force;
             loads.propulsion += force;
             loads.torque += glm::cross(body.rotation * d.outlet, force);
+            moment += d.load * up * d.outlet.z;
         }
+        const auto& hull = dynamics.hulls.front();
+        const float weight = dynamics.mass * 9.81f;
+        const float contact = std::clamp((loads.force.y - loads.propulsion.y) / weight, 0.f, 1.f);
+        const auto trim = PlaningTrim::estimate(speed, .52f * onPlane(speed) * contact, weight, hull.length,
+                                                hull.beam, hull.draft, moment);
+        loads.force += V(0, trim.lift, 0) - ahead * trim.drag;
+        loads.torque += V(-ahead.z, 0, ahead.x) * (weight * trim.arm);
+        return trim;
     }
 
     // heel: radians, starboard side down.
-    void setControls(float dt, float throttle, float rudder, float speed, float yawRate, float heel = 0.f) {
+    void setControls(float dt, float throttle, float rudder, float speed, float yawRate, float heel = 0.f,
+                     bool ignition = true) {
         control.helm = rudder;
         // One in/out control pays out each sheet in proportion to its
         // usable travel. The aerodynamic solver sees the same stop as the rig.
@@ -445,6 +456,7 @@ struct FleetBoat {
         if (skeg > 0.f) dynamics.foils.front().area = skeg * (1.f - onPlane(speed)) * glm::smoothstep(-.8f, 0.f, speed);
         auto& drive = dynamics.drives.front();
         if (type == Jet) {
+            drive.idle = ignition ? jetIdle : 0.f;
             const auto swivel = nozzlePose(singleJet, control.helm * drive.helm);
             drive.outlet = V(swivel * glm::vec4(jetOutlet(singleJet, singleScale), 1));
             // On plane the outside chine takes more of the load. Shift the
@@ -482,8 +494,8 @@ struct FleetBoat {
                 auto& command = dynamics.drives[i].command;
                 const float most = outboardPower(i);
                 command = std::clamp(command, -most, most);
-                dynamics.drives[i].outlet = V(swivel * glm::vec4(anglerOutlet(outboards[i]), 1));
-                dynamics.foils[1 + i].centre = V(swivel * glm::vec4(anglerFoil(outboards[i]), 1));
+                dynamics.drives[i].outlet = V(swivel * glm::vec4(anglerHub(outboards[i]), 1)) - V(0, hullCentre, 0);
+                dynamics.foils[1 + i].centre = V(swivel * glm::vec4(anglerFoil(outboards[i]) + V(0, hullCentre, 0), 1)) - V(0, hullCentre, 0);
             }
             // In a turn the hull slides outwards, and the outer half of its vee bottom takes more of the load. That
             // follows the turn, not the wheel, and builds up with it: about 34 degrees of heel per g, as in Sadati et
@@ -852,7 +864,7 @@ struct FleetBoat {
             draw(ReversePiston, linkage.piston);
             // The rotor stays on the pump shaft while the ball turns.
             // Stay below half a blade pitch per frame to avoid reversal.
-            const float shaft = rider.capsized ? drive.rpm : std::max(drive.rpm, drive.idle);
+            const float shaft = rider.capsized || rider.revs == 0 ? 0.f : std::max(drive.rpm, drive.idle);
             spin = std::remainder(spin + .94f * std::tanh(shaft * 185.f * dt / .94f), glm::two_pi<float>());
             draw(Propeller, rotate(hull, singleJet, {0, 0, 1}, spin));
             draw(Wheel, rotate(hull, jetHub, {0, .382683f, .92388f}, -helm * 2.f));
