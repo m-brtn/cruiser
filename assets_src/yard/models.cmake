@@ -660,6 +660,26 @@ set(yard_models
     yard/yard-waybills-cases-4-lod1.glb
     yard/yard-waybills-cases-4-lod2.glb
     yard/yard-waybills-cases-4-lod3.glb
+    yard/yard-waybills-cases-5-lod0.glb
+    yard/yard-waybills-cases-5-lod1.glb
+    yard/yard-waybills-cases-5-lod2.glb
+    yard/yard-waybills-cases-5-lod3.glb
+    yard/yard-waybills-cases-6-lod0.glb
+    yard/yard-waybills-cases-6-lod1.glb
+    yard/yard-waybills-cases-6-lod2.glb
+    yard/yard-waybills-cases-6-lod3.glb
+    yard/yard-waybills-cases-7-lod0.glb
+    yard/yard-waybills-cases-7-lod1.glb
+    yard/yard-waybills-cases-7-lod2.glb
+    yard/yard-waybills-cases-7-lod3.glb
+    yard/yard-waybills-cases-8-lod0.glb
+    yard/yard-waybills-cases-8-lod1.glb
+    yard/yard-waybills-cases-8-lod2.glb
+    yard/yard-waybills-cases-8-lod3.glb
+    yard/yard-waybills-cases-9-lod0.glb
+    yard/yard-waybills-cases-9-lod1.glb
+    yard/yard-waybills-cases-9-lod2.glb
+    yard/yard-waybills-cases-9-lod3.glb
     yard/yard-waybills-supplies-1-lod0.glb
     yard/yard-waybills-supplies-1-lod1.glb
     yard/yard-waybills-supplies-1-lod2.glb
@@ -676,6 +696,18 @@ set(yard_models
     yard/yard-waybills-supplies-4-lod1.glb
     yard/yard-waybills-supplies-4-lod2.glb
     yard/yard-waybills-supplies-4-lod3.glb
+    yard/yard-waybills-supplies-5-lod0.glb
+    yard/yard-waybills-supplies-5-lod1.glb
+    yard/yard-waybills-supplies-5-lod2.glb
+    yard/yard-waybills-supplies-5-lod3.glb
+    yard/yard-waybills-supplies-6-lod0.glb
+    yard/yard-waybills-supplies-6-lod1.glb
+    yard/yard-waybills-supplies-6-lod2.glb
+    yard/yard-waybills-supplies-6-lod3.glb
+    yard/yard-waybills-supplies-7-lod0.glb
+    yard/yard-waybills-supplies-7-lod1.glb
+    yard/yard-waybills-supplies-7-lod2.glb
+    yard/yard-waybills-supplies-7-lod3.glb
     yard/yard-weld-blue-lod0.glb
     yard/yard-weld-blue-lod1.glb
     yard/yard-weld-blue-lod2.glb
