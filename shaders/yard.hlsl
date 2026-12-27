@@ -405,15 +405,23 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
     if (kind >= 30. && kind <= 32.) return yardWalk(s,i,kind);
     if ((kind == 7. || kind == 13. || kind==21. || kind==22.) && i.normal.y>.84)
         return yardSlab(s,i,kind==13. || ((kind==21. || kind==22.) && i.color.b<i.color.r*.25));
-    if (kind == 7. || kind == 8.) {
+    if (kind == 7. || kind == 8. || kind == 35.) {
         float2 at = p.xz - float2(-2310,-2750);
         float rough = valueNoise(at*.41);
         float fine = valueNoise(at*3.1);
+        if (kind == 35.) {
+            // The sawn stock survives only in the open pores. Keep the
+            // smooth grain normal on the footway, even in grazing light.
+            float pore = saturate((s.roughness - .515) * 6.5);
+            float fibre = s.albedo.g / max(.035, i.color.g) - .788;
+            s.albedo *= clamp(1.02 + .54*fibre - .28*pore + .10*(fine-.5), .65, 1.16);
+            s.roughness = .665 + .13*pore + .085*(rough-.5);
+        }
         s.albedo *= .82 + .17*rough + .11*fine;
         float damp = 1.-smoothstep(.04,.77,p.y+fine*.21);
         s.albedo *= lerp(1.,.38,damp);
         s.roughness *= 1.-.38*damp;
-        if (kind==8. && i.normal.y>.84) {
+        if (kind==35. && i.normal.y>.84) {
             float3 deck = yardRelative(p);
             float foot = max(shoeContact(deck,innerFuel),shoeContact(deck,outerFuel));
             s.occlusion *= 1.-.76*foot;

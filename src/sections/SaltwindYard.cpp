@@ -56,7 +56,7 @@ void Yard::finish(MaterialDesc& m, SurfaceId surface, TextureId aggregate) const
         "Timber",         "Asphalt",    "Paint",       "Enamel",      "Zinc",         "Deck paint", "Stripe",
         "Sign paint",     "Work light", "Spiral duct", "Plinth",      "Wall panel",   "Opal",       "Joinery floor",
         "Assembly floor", "Pump towel", "Shop cotton", "Floor plate", "Weld screen",  "Shelf top",  "Roll stock",
-        "Refractor",      "Footway",    "Gutter",      "Verge",       "Fuel display", "Fuel signs"};
+        "Refractor",      "Footway",    "Gutter",      "Verge",       "Fuel display", "Fuel signs", "Pier boards"};
     for (std::size_t k = 0; k < names.size(); ++k)
         if (std::string_view(m.name).substr(7) == names[k]) m.params[0].x = float(k + 1);
     if (m.name == "Yard / Asphalt") m.textures[2] = aggregate;

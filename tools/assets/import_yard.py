@@ -8,6 +8,13 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+MARINE = ROOT / "assets_src/materials/marine"
+# Keep fleet and pier on one texture chain. Match the bytes, since a
+# similarly named map in a different catalog revision may differ.
+TIMBER = {
+    hashlib.sha256(path.read_bytes()).digest(): "../materials/marine/" + path.name
+    for path in (MARINE / "marine_timber_a.png", MARINE / "marine_timber_n.png")
+}
 
 
 def share_maps(glb, publish):
@@ -25,9 +32,11 @@ def share_maps(glb, publish):
         at = entry["byteOffset"]
         data = body[at : at + entry["byteLength"]]
         suffix = {"image/png": "png", "image/jpeg": "jpg"}[image["mimeType"]]
-        image["uri"] = f"{hashlib.sha256(data).hexdigest()[:20]}.{suffix}"
+        digest = hashlib.sha256(data).digest()
+        image["uri"] = TIMBER.get(digest, f"{digest.hex()[:20]}.{suffix}")
         images[slot] = image["uri"]
-        publish(image["uri"], data)
+        if digest not in TIMBER:
+            publish(image["uri"], data)
 
     remap, packed, binary = {}, [], bytearray()
     for i, entry in enumerate(views):

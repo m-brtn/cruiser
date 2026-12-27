@@ -231,3 +231,7 @@ vessels/tiki-rudder-starboard-lod0.qmodel "Tiki / Cedar" materials/marine/cedar_
 vessels/tiki-rudder-starboard-lod1.qmodel "Tiki / Cedar" materials/marine/cedar_a.ktx2 -
 vessels/tiki-rudder-starboard-lod2.qmodel "Tiki / Cedar" materials/marine/cedar_a.ktx2 -
 vessels/tiki-rudder-starboard-lod3.qmodel "Tiki / Cedar" materials/marine/cedar_a.ktx2 -
+yard/yard-pier-lod0.qmodel "Yard / Pier boards" materials/marine/marine_timber_a.ktx2 materials/marine/marine_timber_n.ktx2
+yard/yard-pier-lod1.qmodel "Yard / Pier boards" materials/marine/marine_timber_a.ktx2 materials/marine/marine_timber_n.ktx2
+yard/yard-pier-lod2.qmodel "Yard / Pier boards" materials/marine/marine_timber_a.ktx2 materials/marine/marine_timber_n.ktx2
+yard/yard-pier-lod3.qmodel "Yard / Pier boards" materials/marine/marine_timber_a.ktx2 materials/marine/marine_timber_n.ktx2

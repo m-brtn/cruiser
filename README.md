@@ -635,6 +635,10 @@ The [asset list](assets_src/yard/CREDITS.md) and [site plan](assets_src/yard/yar
 ship with the game. With Saltwind alongside the checkout, verify the exported
 yard with `python3 -B tools/assets/import_yard.py ../saltmarsh/Library --check`.
 The site and its [terrain](#great-bay) use the same coordinates.
+The pier boards share the fleet's uncut timber maps. At the two nearest
+levels each board has its own cut and local weathering. From farther
+away the surface keeps the grain across the pier. The piles retain
+their rough sawn finish.
 Run `ctest --preset release -R '^(isles_yard|berth_clearance)'` for the short checks.
 The [fuel pier run](scenarios/isles_yard_fuel.txt) checks both berths,
 the mounting on the boards by day and the light at the outer register at night.
