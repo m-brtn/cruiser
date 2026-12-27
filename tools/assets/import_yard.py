@@ -1,0 +1,106 @@
+"""Export the published Saltwind yard plan and each named asset at all four levels."""
+
+import argparse
+import hashlib
+import json
+import struct
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def share_maps(glb, publish):
+    """Keep the original image bytes once across all members and distances."""
+    (length,) = struct.unpack_from("<I", glb, 12)
+    model = json.loads(glb[20 : 20 + length])
+    if not model.get("images"):
+        return glb
+    body = memoryview(glb)[28 + length :]
+    views = model["bufferViews"]
+    images = {}
+    for image in model["images"]:
+        slot = image.pop("bufferView")
+        entry = views[slot]
+        at = entry["byteOffset"]
+        data = body[at : at + entry["byteLength"]]
+        suffix = {"image/png": "png", "image/jpeg": "jpg"}[image["mimeType"]]
+        image["uri"] = f"{hashlib.sha256(data).hexdigest()[:20]}.{suffix}"
+        images[slot] = image["uri"]
+        publish(image["uri"], data)
+
+    remap, packed, binary = {}, [], bytearray()
+    for i, entry in enumerate(views):
+        if i in images:
+            continue
+        remap[i] = len(packed)
+        packed.append(dict(entry, byteOffset=len(binary)))
+        at = entry["byteOffset"]
+        binary.extend(body[at : at + entry["byteLength"]])
+        binary.extend(bytes(-len(binary) % 4))
+    for acc in model["accessors"]:
+        acc["bufferView"] = remap[acc["bufferView"]]
+    model["bufferViews"] = packed
+    model["buffers"][0]["byteLength"] = len(binary)
+    doc = json.dumps(model, separators=(",", ":"), ensure_ascii=False).encode()
+    doc += b" " * (-len(doc) % 4)
+    header = struct.pack("<4sIII4s", b"glTF", 2, 28 + len(doc) + len(binary), len(doc), b"JSON")
+    return header + doc + struct.pack("<I4s", len(binary), b"BIN\0") + binary
+
+
+def openings(layout):
+    """Keep the shader's portal planes in register with the published buildings."""
+    header = ["// From the workshop records in Saltwind's yard.txt. Metres from the quay."]
+    rooms = [line.split()[1:] for line in layout.decode().splitlines() if line.startswith("workshop ")]
+    if len(rooms) != 3:
+        raise ValueError("Expected the joinery, assembly and outfitting sheds")
+    for label, row in zip(("joinery", "assembly", "outfitting"), rooms):
+        x, eave, z, width, depth, opening, lintel, rise, base = map(float, row)
+        if not (0 < opening < width and base <= lintel <= eave and depth > 0 and rise > 0):
+            raise ValueError(f"Bad opening in {label}")
+        values = (z, base, -x, width * .5, depth, eave - base, rise, opening * .5, lintel - base)
+        numbers = ", ".join(str(round(v, 5)) for v in values)
+        header.append(f"static const YardRoom {label} = {{ {numbers} }};")
+    return ("\n".join(header) + "\n").encode()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("library", nargs="?", type=Path, default=ROOT.parent / "saltmarsh/Library")
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    library = args.library.resolve()
+    sys.path.insert(0, str(library))
+    import serve
+
+    dest = ROOT / "assets_src/yard"
+    if not args.check:
+        dest.mkdir(exist_ok=True)
+
+    def publish(name, data):
+        file = dest / name
+        if file.exists() and file.read_bytes() == data:
+            return
+        if args.check:
+            raise SystemExit(f"{name} differs from Saltwind. Refresh with tools/assets/import_yard.py")
+        file.write_bytes(data)
+
+    layout = (library / "packs/saltwind-yard/yard.txt").read_bytes()
+    publish("yard.txt", layout)
+    publish("openings.hlsli", openings(layout))
+    keys = sorted({row.split()[1] for row in layout.decode().splitlines() if row.startswith(("part ", "rig ", "eye "))})
+    paths = []
+    for key in keys:
+        for lod in range(4):
+            if not serve.items[key]["triangles"][lod]:
+                raise ValueError(f"{key} has no level {lod}")
+            file = f"{key}-lod{lod}.glb"
+            publish(file, share_maps(serve.glb(key, lod), publish))
+            paths.append("    yard/" + file)
+    manifest = "# From tools/assets/import_yard.py\nset(yard_models\n" + "\n".join(paths) + ")\n"
+    publish("models.cmake", manifest.encode())
+    print(f"{len(paths)} levels of {len(keys)} models {'verified' if args.check else 'exported'}")
+
+
+if __name__ == "__main__":
+    main()

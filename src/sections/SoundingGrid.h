@@ -30,6 +30,22 @@ public:
         }
         centre = next;
     }
+    // Coverage of a fixed chart feature in the current window, independent
+    // of depth. A pier is at least one cell wide, split between neighbours
+    // when it falls across a boundary. Clip before visiting any cells.
+    void footprint(GridPoint at, GridPoint half, const auto& ink) const {
+        const auto middle = (at - GridPoint(centre * step)) / float(step) + GridPoint(Width / 2, Height / 2);
+        const auto extent = glm::max(half / float(step), GridPoint(.5f));
+        const auto lo = middle - extent, hi = middle + extent;
+        const auto first = glm::max(glm::ivec2(glm::floor(lo + .5f)), glm::ivec2(0));
+        const auto end = glm::min(glm::ivec2(glm::ceil(hi + .5f)), glm::ivec2(Width, Height));
+        for (int z = first.y; z < end.y; ++z)
+            for (int x = first.x; x < end.x; ++x) {
+                const GridPoint cellAt(x, z);
+                const auto cover = glm::min(hi, cellAt + .5f) - glm::max(lo, cellAt - .5f);
+                ink(x, z, cover.x * cover.y);
+            }
+    }
     float elevation(GridPoint at) const {
         const glm::ivec2 pos(glm::round(at / float(step)));
         return bed[cell(pos.x, pos.y)];

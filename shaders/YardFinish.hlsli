@@ -1,0 +1,374 @@
+// Break up repeats in a large, unmarked finish. Three translated copies of
+// the same Saltwind scan meet on a triangular lattice. Keep their grain
+// direction, their scale and the derivatives of the continuous surface.
+float2 yardOffset(float2 node) {
+    float3 h=frac(node.xyx*float3(.1031,.1030,.0973));
+    h+=dot(h,h.yzx+33.33);
+    return frac((h.xx+h.yz)*h.zy);
+}
+
+QuenchSurface yardStock(QuenchSurfaceInput i, float kind) {
+    // All three sampled channels belong to one physical patch. Labels,
+    // ropes, wires and the texture coordinates of instruments are exact.
+    [branch] if (kind==27.) {
+        // UVs retain shelf space across separate planks. The red plane
+        // covers the small shelves. Green stores the wider roll racks.
+        bool fabric=i.uv.y>8.;
+        float row=fabric ? floor((i.uv.y-10.)*.25) : floor(.5*i.uv.y+.5);
+        float tile=3.*i.custom.y+row;
+        float2 offset=float2(tile-4.*floor(.25*tile),floor(.25*tile));
+        float2 localBoard=(i.uv.yx-float2(fabric ? 12.+4.*row : 2.*row,0.))*.61;
+        float2 rate=fabric ? float2(.25,.5)/1.85 : .25/float2(.96,.48);
+        float2 centre=fabric ? float2(.25,.5)*(float2(row,i.custom.y)+.5) : .25*(offset+.5);
+        float2 uv=centre+rate*localBoard;
+        float2 visibility=quenchTexture1.SampleGrad(quenchSampler1,uv,rate*.61*ddx(i.uv.yx),rate*.61*ddy(i.uv.yx)).rg;
+        float clear=fabric ? visibility.g : visibility.r;
+        float plank=floor((localBoard.y+(fabric ? .8375 : .2196))*(fabric ? 8./1.675 : 3./.4392));
+        float2 oak=localBoard.yx/float2(.637,.817)+yardOffset(centre*67.+plank);
+        // Keep the growth direction. Alternate two sections of the same
+        // scan along the board to break up the repeating knots.
+        float blend=smoothstep(.15,.83,.5+.5*sin(3.83*localBoard.x+plank));
+        float2 alt=oak+float2(.239,.081);
+        float2 dx=ddx(i.uv)*float2(.61/.637,.61/.817);
+        float2 dy=ddy(i.uv)*float2(.61/.637,.61/.817);
+        float3 grain=lerp(quenchTexture0.SampleGrad(quenchSampler0,oak,dx,dy).rgb,
+                          quenchTexture0.SampleGrad(quenchSampler0,alt,dx,dy).rgb,blend);
+        float3 relief=lerp(quenchTexture2.SampleGrad(quenchSampler2,oak,dx,dy).rgb,
+                           quenchTexture2.SampleGrad(quenchSampler2,alt,dx,dy).rgb,blend);
+        QuenchSurface board=(QuenchSurface)0;
+        board.albedo=grain*quenchMaterial.baseColor.rgb*i.color.rgb*(.34+1.54*clear);
+        board.occlusion=saturate(.07+1.15*clear);
+        board.normal=quenchNormalFromMap(i,relief);
+        board.roughness=clamp(.897-.78*grain.r,.58,.96);
+        board.opacity=1.;
+        board.anisotropyDirection=i.tangent.xyz;
+        board.backlightTint=1.;
+        return board;
+    }
+    const bool coating = kind == 5. || kind == 6. || kind == 7. ||
+                         (kind >= 10. && kind <= 14.) || (kind >= 17. && kind <= 19.) || kind==21. || kind==22.;
+    const bool rolled = kind == 0. && quenchMaterial.params[0].z == 1.;
+    const bool floorPlate = kind==25.;
+    [branch] if (!coating && !rolled && !floorPlate) return quenchStandardSurface(i);
+
+    // Resolve the patchy scale between the studs even at boot height.
+    float2 source=floorPlate ? .507*i.uv : i.uv;
+    float2 dx=ddx(source), dy=ddy(source);
+    float2 grid=float2(source.x-.57735027*source.y,1.15470054*source.y)*1.76;
+    float2 cell=floor(grid);
+    float2 f=grid-cell;
+    float stepToNeighbour=f.x+f.y>1. ? -1. : 1.;
+    if (stepToNeighbour<0.) { cell+=1.; f=1.-f; }
+    float3 weight=max(0.,float3(1.-f.x-f.y,f));
+    // First derivatives vanish at the perimeter of each patch.
+    weight*=weight;
+    weight/=dot(weight,float3(1.,1.,1.));
+    float2 uv0=source+yardOffset(cell);
+    float2 uv1=source+yardOffset(cell+float2(stepToNeighbour,0.));
+    float2 uv2=source+yardOffset(cell+float2(0.,stepToNeighbour));
+    float3 albedo=weight.x*quenchTexture0.SampleGrad(quenchSampler0,uv0,dx,dy).rgb
+                 +weight.y*quenchTexture0.SampleGrad(quenchSampler0,uv1,dx,dy).rgb
+                 +weight.z*quenchTexture0.SampleGrad(quenchSampler0,uv2,dx,dy).rgb;
+    float3 n;
+    float2 mr=1.;
+    float cavity=1.;
+    // The mill repeats every 26 mm. Sample the relief and polished
+    // crowns together, independently of the broad marks in the metal.
+    [branch] if (floorPlate) {
+        float3 mill=quenchTexture1.Sample(quenchSampler1,i.uv).rgb;
+        n=quenchTexture2.Sample(quenchSampler2,i.uv).rgb;
+        mr=mill.gb;
+        // A compressed block of the scan is about three millimetres.
+        // Pull the deepest scratches up out of black. Varying polish
+        // changes the highlight more than the colour on a worn crown.
+        float bare=smoothstep(.43,.91,mr.y);
+        float oxide=saturate(1.37-2.67*albedo.b);
+        mr.x=mr.x*.67+.231+.103*oxide;
+        mr.y*=1.-.49*oxide;
+        cavity=mill.r;
+        albedo=lerp(albedo,float3(.421,.407,.389),.13+.14*bare);
+        albedo*=lerp(.90,1.19,bare)*lerp(.61,1.,cavity);
+    } else {
+        n=weight.x*quenchTexture2.SampleGrad(quenchSampler2,uv0,dx,dy).rgb
+         +weight.y*quenchTexture2.SampleGrad(quenchSampler2,uv1,dx,dy).rgb
+         +weight.z*quenchTexture2.SampleGrad(quenchSampler2,uv2,dx,dy).rgb;
+    }
+    [branch] if (rolled && quenchHasTexture(1))
+        mr=weight.x*quenchTexture1.SampleGrad(quenchSampler1,uv0,dx,dy).gb
+          +weight.y*quenchTexture1.SampleGrad(quenchSampler1,uv1,dx,dy).gb
+          +weight.z*quenchTexture1.SampleGrad(quenchSampler1,uv2,dx,dy).gb;
+    QuenchSurface s=(QuenchSurface)0;
+    s.albedo=albedo*quenchMaterial.baseColor.rgb*i.color.rgb;
+    s.opacity=1.;
+    s.roughness=quenchMaterial.surface.x*mr.x;
+    s.metallic=quenchMaterial.surface.y*mr.y;
+    s.normal=quenchNormalFromMap(i,n);
+    s.anisotropyDirection=i.tangent.xyz;
+    s.occlusion=cavity;
+    s.backlightTint=1.;
+    return s;
+}
+
+YardRoom roomAt(float index) {
+    if (index<.2) return joinery;
+    if (index>.32) return outfitting;
+    return assembly;
+}
+
+float yardSun(QuenchSurfaceInput i,float outside) {
+    [branch] if (i.custom.w<=0. || i.custom.w>.26 || outside<=0.) return outside;
+    YardRoom room=roomAt(i.custom.w);
+    float3 p=roomPoint(i.world,room);
+    return inWorkshop(p,room) ? outside*roomSun(p,room) : outside;
+}
+
+float3 yardRays(QuenchSurfaceInput i,float3 outside) {
+    return outside*yardSun(i,1.);
+}
+
+float4 yardEnvironment(QuenchSurfaceInput i,QuenchSurface s,float3 R,float roughness,
+                       float3 sun,inout float3 ambient) {
+    [branch] if (i.custom.w<=0. || i.custom.w>.26) return 0.;
+    YardRoom room=roomAt(i.custom.w);
+    float3 p=roomPoint(i.world,room);
+    [branch] if (!inWorkshop(p,room)) return 0.;
+    return workshopLight(p,room,s.normal,R,roughness,sun,ambient);
+}
+
+// The same survey gives both the cladding and the concrete their damp line.
+// Dimensions in metres. Only evaluate the close contact details near a wall.
+float toeDistance(float2 p,YardRoom room) {
+    float2 q=p-float2(room.x,room.z);
+    float span=abs(q.y);
+    float side=span-room.halfWidth;
+    float back=-q.x-room.depth;
+    float frontGap=span-room.opening;
+    float rearGap=span-4.355;
+    float front=abs(q.x-.15);
+    float end=abs(back-.249);
+    float longSide=abs(side-.126);
+    // Stop at the personnel doors. Their thresholds are set back from the flashing.
+    float kiosk=abs(span-.5*(room.halfWidth+room.opening));
+    front+=.086*(1.-smoothstep(.495,.599,kiosk));
+    end+=.104*(1.-smoothstep(.495,.599,abs(q.y-room.halfWidth+3.)));
+    longSide+=.09*(1.-smoothstep(.495,.599,abs(q.x+.5625*room.depth)));
+    float a=max(max(-frontGap,side),front);
+    float b=max(max(-rearGap,side),end);
+    float c=max(max(q.x,back),longSide);
+    // The white door post and the L guard stand separately, fore and aft.
+    float2 post=abs(float2(q.x-.123,frontGap-.048))-float2(.239,.19);
+    float2 guard=abs(float2(q.x-.419,frontGap+.154))-.08;
+    float2 rearGuard=abs(float2(back-.419,rearGap+.154))-.08;
+    float tower=max(post.x,post.y);
+    return min(min(max(guard.x,guard.y),max(rearGuard.x,rearGuard.y)),min(tower,min(a,min(b,c))));
+}
+
+float sillDistance(float2 p,YardRoom room) {
+    float2 q=p-float2(room.x,room.z);
+    float front=max(abs(q.x+.005),abs(q.y)-room.opening+.35);
+    float rear=max(abs(q.x+room.depth-.005),abs(q.y)-4.);
+    return min(front,rear);
+}
+
+// The depth of shade under the hood and the length of the runoff vary along each edge.
+// Signed distances are positive outside a frame. Gravity sets the direction of the streaks.
+float underEdge(float2 q, float2 halfExtent,float grain) {
+    float2 e=abs(q)-halfExtent;
+    float gap=max(e.x,e.y);
+    float edge=exp2(-max(0.,gap)*17.)*.52;
+    float h=-q.y-halfExtent.y;
+    float wash=saturate(.67+grain*.56)*exp2(-max(0.,h)*(2.1-grain*1.35));
+    wash*=smoothstep(-.037,.018,h)*(1.-smoothstep(-.041,.051,e.x));
+    return max(edge,.67*wash);
+}
+
+QuenchSurface sheetExposure(QuenchSurface s,QuenchSurfaceInput i,float kind) {
+    YardRoom room=roomAt(i.custom.w);
+    float3 q=roomPoint(i.world,room);
+    float h=q.y;
+    float span=abs(q.z);
+    float left=room.halfWidth-span;
+    float back=room.depth+q.x;
+    bool side=left<min(-q.x,back);
+    bool rear=back<-q.x;
+    float edge=side ? left : min(-q.x,back);
+    // Only the outside liners carry rain tracks. Keep the corrugation on both faces.
+    if (edge>.023) return s;
+    float along=side ? q.x : q.z;
+    float pitch=room.depth*.125;
+    float bay=floor(-q.x/pitch);
+    float centre=q.x+(bay+.5)*pitch;
+    float cornice=side ? room.eave : room.eave+room.rise*left/room.halfWidth;
+    float2 loc=float2(side?i.world.x+2310.:i.world.z+2750.,h);
+    float2 p=float2(along+(side ? 91. : 17.),h);
+    float pixel=length(fwidth(i.world));
+    float fine=1.-smoothstep(.009,.058,pixel);
+    float moss=valueNoise(p*float2(1.46,2.52));
+    float rain=valueNoise(loc*float2(8.7,1.42)+moss*.52)-.5;
+    float rivulet=(valueNoise(loc*float2(52.4,2.8)+.82*rain)-.5)*fine;
+    float tone=dot(s.albedo/max(.004,i.color.rgb),float3(.213,.715,.072));
+    float grain=clamp(1.34*rain+1.55*rivulet+.56*(moss-.5)+.47*(tone-.4),-1.,1.);
+    float3 warm=float3(.94,.854,.734);
+    if (kind==18.) {
+        // Formed concrete, a thin damp band above the sealant and a protected arris.
+        float stain=valueNoise(loc*float2(.71,2.7)+float2(53.8,14.4));
+        float grunge=saturate(.045+.36*moss+.35*stain+.157*grain+.15*(tone-.44));
+        float bottom=h-.008-.044*grunge*grunge-.012*rivulet-.026*fine*(tone-.44);
+        float damp=1.-smoothstep(-.005,.014,bottom);
+        float film=exp2(-max(0.,bottom)*18.)*(.44+.43*moss);
+        float hem=exp2(-abs(h-.148)*54.);
+        s.albedo=i.color.rgb*(.226+.175*tone+.04*rain+.051*moss);
+        s.albedo*=lerp(float3(1.,.992,.963),warm,film)*max(.15,1.-.28*hem-.32*damp-.28*film);
+        s.occlusion*=1.-.53*hem-.55*exp2(-max(.0,h-.008)*59.);
+        s.roughness=clamp(.895-.17*film+.075*grain,.57,.97);
+        return relief(s,i.world,.00066*grunge-.00061*damp);
+    }
+    float panel=abs(span-.5*(room.halfWidth+room.opening));
+    float strip=side ? abs(centre) : panel;
+    float frame=side ? .5*pitch-.535 : .5*(room.halfWidth-room.opening)-1.;
+    if (kind==19.) {
+        // Lower painted steel. Splash from the slab fades above the first line of screws.
+        float header=rear && !side ? 2.42 : 2.68;
+        float offset=h-.216;
+        float hem=exp2(-abs(header-h)*22.);
+        float dirt=saturate(.41+.37*rain+.45*moss+.14*rivulet);
+        float damp=exp2(-max(0.,offset-.012*grain)*(7.8-4.2*dirt))*dirt;
+        float dark=side && (bay==2. || bay==6.) ?
+            underEdge(float2(centre,h-1.87),float2(1.,.56),grain) : 0.;
+        float corner=side ? abs(abs(centre)-pitch*.5)-.082 :
+            min(abs(left)-.23,abs(span-(rear?4.355:room.opening))-.135);
+        float lip=exp2(-max(0.,corner)*10.);
+        float age=.794+.128*moss+.054*grain;
+        s.albedo=min(.93,.354*i.color.rgb+s.albedo*float3(1.25,1.09,1.18))*age;
+        s.albedo*=lerp(1.,warm,damp)*(1.-.45*damp-.13*hem)*(1.-.47*dark)*(1.-.21*lip);
+        s.occlusion*=(1.-.3*lip)*(1.-.4*exp2(-max(.0,offset)*39.))*(1.-.65*dark);
+        s.roughness=clamp(s.roughness-.11*damp+.058*grain,.38,.91);
+        return s;
+    }
+    // Light sheeting. Tie the marks under the vents, window rails and barge to their actual sizes.
+    float mark=0.;
+    if (side) {
+        mark=underEdge(float2(strip,h-room.eave+2.58),float2(frame,1.12),grain);
+        mark=max(mark,.5*exp2(-max(0.,pitch*.5-strip-.076)*16.));
+    } else if (rear) {
+        float inlet=i.custom.w<.2 ? 5.18 : i.custom.w<.32 ? 7. : 5.14;
+        mark=max(underEdge(float2(span-inlet,h-room.eave+2.295),float2(1.055,.78),grain),
+                 underEdge(float2(span-10.13,h-room.eave+2.42),float2(1.055,.78),grain));
+    } else {
+        mark=underEdge(float2(strip,h-4.62),float2(frame,.97),grain);
+        float2 box=q.z<0. ? float2(1.31,.715) : float2(1.405,1.27);
+        mark=max(mark,underEdge(float2(panel,h-room.eave+3.11),box,grain));
+    }
+    float roof=exp2(-max(.0,cornice-h)*(2.7-1.45*grain))*saturate(.68+.56*grain);
+    float drip=saturate(.24*roof+.57*mark);
+    s.albedo*=float3(.96,.961,.956)*(.993+.087*grain-.045*rain);
+    s.albedo*=1.-float3(.888,.943,1.)*drip;
+    s.occlusion*=1.-.37*mark-.25*roof;
+    return s;
+}
+
+// Slot 3 on the slab finishes shares the crushed stone in RoadMix.
+// Coordinate this field across panels, saw cuts and stencilled areas.
+float4 yardStone(float2 uv) {
+    return quenchTexture3.SampleGrad(quenchSampler3,frac(uv),ddx(uv),ddy(uv));
+}
+
+QuenchSurface yardSlab(QuenchSurface s, QuenchSurfaceInput i, bool paint) {
+    float2 p=i.world.xz-float2(-2310,-2750);
+    float pixel=length(fwidth(p));
+    float near=1.-smoothstep(.032,.16,pixel);
+    float wash=valueNoise(p*.139)-.5;
+    float pour=valueNoise(p*float2(.65,.923)+wash*.45)-.5;
+    float drag=valueNoise(p*float2(7.5,1.42)+pour*.59)-.5;
+    float4 grains=yardStone(p*1.72);
+    float4 coarse=yardStone(float2(.613*p.x-.257*p.y,.257*p.x+.613*p.y));
+    float gravel=grains.b-.44, chips=coarse.b-.44;
+    float2 panel=floor((p.yx+float2(84.,0.))/float2(8.,9.));
+    float2 fracture=(p.yx+.36*float2(pour,wash)+drag*.018)/7.27;
+    float crack=quenchTexture3.SampleGrad(quenchSampler3,frac(fracture+yardOffset(panel)),
+                                          ddx(fracture),ddy(fracture)).a;
+    // The hoist crosses the sill on a 5.79 m track. Scuffing and
+    // polished strips build up gradually on the concrete and its paint.
+    float straight=abs(abs(p.y-8.+.11*sin(p.x*.19))-2.895);
+    float arc=abs(abs(length(p+float2(31.,-22.))-14.1)-2.895);
+    float track=(1.-smoothstep(.06,.43,straight+.05*drag))*smoothstep(-52.,-27.,p.x);
+    track+= (1.-smoothstep(.04,.39,arc+.064*drag))*smoothstep(-34.,-25.,p.x)*smoothstep(3.,11.,p.y);
+    track*=saturate(.55+.51*drag+.65*pour+.39*chips);
+    // Dry, steel-trowelled shop floor. The door line separates it
+    // from the exposed broom finish on the approach.
+    bool inside=quenchMaterial.params[0].x==21. || quenchMaterial.params[0].x==22.;
+    float polish=1.,edge=2.;
+    [branch] if (!inside) {
+        float sill=min(sillDistance(p,assembly),min(sillDistance(p,joinery),sillDistance(p,outfitting)));
+        polish=.84*(1.-smoothstep(.06,.68,sill+.16*pour+.065*drag));
+        edge=min(toeDistance(p,assembly),min(toeDistance(p,joinery),toeDistance(p,outfitting)));
+    }
+    float split=crack*near*smoothstep(-.12,.34,wash+.78*pour+.16*drag)*(1.-polish);
+    float3 scan=s.albedo/max(.004,i.color.rgb);
+    float grit=dot(scan,float3(.21,.72,.07))-.44;
+    float quartz=smoothstep(.22,.51,gravel-.19*chips)*near;
+    float mixGrey=.305+.058*wash+.057*pour+.024*drag+
+                   lerp(.318,.136,polish)*grit+.146*gravel+.073*chips+.064*quartz;
+    float3 cement=lerp(float3(1.052,1.043,.938),float3(.911,.976,1.029),polish);
+    float3 tint=paint ? (.72+.29*polish) : i.color.rgb;
+    float3 colour=cement*tint*max(.058,mixGrey);
+    float cover=0.;
+    if (paint) {
+        float wear=.57*gravel+.3*drag+.5*chips+.42*pour-.25*grit+.13*wash+.28*track;
+        cover=1.-smoothstep(.16,.39,wear);
+        if (inside) {
+            // Flecks of paint are left in deep pores after the wheel
+            // paths have worn through the surface of an aisle marking.
+            cover*=.93-.88*smoothstep(.22,.38,.77*grit+.29*pour+.27*wash+.11*drag+.34*chips);
+        }
+        colour=lerp(colour,i.color.rgb*(.54+.34*grit+.15*gravel+.086*drag),cover);
+    }
+    s.albedo=max(0.,colour)*(1.-.57*split)*(1.-.28*track);
+    s.roughness=saturate(.806-.415*polish-.103*track+.084*gravel+.159*pour+.119*wash);
+    s.roughness=lerp(s.roughness,.64+.14*gravel,cover);
+    // Keep fine aggregate at arm's length. A power float closes the
+    // exposed pores and leaves broad changes of gloss across passes.
+    s.normal=normalize(lerp(i.normal,s.normal,.78-.5*polish));
+    float2 slope=(.49*(grains.rg-.5)+.27*(coarse.rg-.5))*(1.-.62*polish);
+    aggregateNormal(s,slope,float3(1,0,0),float3(0,0,1));
+    s.occlusion*=1.-.51*split;
+    [branch] if (inside) {
+        YardRoom room=roomAt(i.custom.w);
+        float3 local=roomPoint(i.world,room);
+        float2 at=float2(.5-.5*local.z/room.halfWidth,-local.x/room.depth);
+        float4 visibility=quenchTexture1.SampleGrad(quenchSampler1,clamp(at,.003,.997),ddx(at),ddy(at));
+        // The roughness channel follows the actual jobs and trolley
+        // routes. Break the edges up in the same grain as the slab.
+        float residue=1.-visibility.g;
+        float pitting=near*(.42*grit+.14*gravel+.21*chips)+.13*pour+.075*drag;
+        float smudge=saturate(residue*(1.38+1.6*pitting)-.043);
+        float film=smoothstep(.21,.49,residue-pitting*saturate(4.*residue));
+        float faded=smoothstep(.21,.38,.46*wash+.4*pour+.27*grit);
+        s.albedo*=1.+.117*faded-float3(.51,.55,.57)*smudge-float3(.23,.27,.31)*film;
+        s.roughness=clamp(s.roughness+.132-.233*smudge-.071*film+.12*pitting,.21,.9);
+        chips+=.22*film;
+        // The soft penumbrae of all installed fixtures, the daylight
+        // apertures and the local cosine hemisphere are separate. A
+        // moving patch of direct sun is already shadowed by the sun map.
+        float through=roomSun(local,room)*saturate(quenchFrame.sunDir.w*quenchFrame.sunDir.y);
+        float lamps=lerp(.39+.61*visibility.r,1.,through);
+        float indirect=.30+.70*visibility.b;
+        // A wall that blocks the direct light still returns a little fill.
+        // Do not count the hemisphere twice in a contact shadow.
+        s.albedo*=lamps*(.43+.57*visibility.a);
+        s.occlusion*=saturate(indirect/lamps);
+    } else if (edge<1.1) {
+        float d=max(.0,edge);
+        float mud=saturate(.49+.76*pour+.46*chips+.39*wash+.47*drag);
+        float dirty=.035+.17*mud*mud+.027*gravel+.045*chips+.015*drag;
+        float tide=(1.-smoothstep(.002,.032,d-dirty))*near;
+        float fan=exp2(-d*(3.92-1.42*mud))*mud;
+        float lip=exp2(-d*43.);
+        float dark=saturate(.27*tide+.37*fan+.41*lip);
+        s.albedo*=1.-float3(.88,.96,1.)*dark;
+        s.roughness=clamp(s.roughness+.064*fan-.137*tide,.38,.96);
+        s.occlusion*=1.-.52*lip-.32*exp2(-d*6.28);
+        chips+=.67*tide;
+    }
+    return relief(s,i.world,.00082*chips+.00033*gravel+.00034*cover-.0036*split);
+}

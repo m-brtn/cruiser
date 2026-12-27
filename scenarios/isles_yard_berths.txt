@@ -1,0 +1,144 @@
+# A free place is available on either inner face. The outer line of
+# moored boats, the pier ends and the brow are unavailable.
+section isles
+windows off
+set cruise day
+set quality medium
+set clouds off
+set sea calm
+set wind 0
+set swell 0
+until assets_loading == 0 60
+set boat_yaw -90
+set boat_z -2794.55
+set boat_x -2299
+wait .3
+until bay_ready == 1 60
+expect yard_can_moor == 0
+set boat_x -2231
+expect yard_can_moor == 0
+set boat_x -2267
+set boat_yaw 0
+expect yard_can_moor == 0
+set boat_yaw -90
+wait .2
+expect yard_can_moor == 1
+gamepad attach
+wait .1
+gamepad button a tap
+wait .2
+expect yard_moored == 1
+gamepad detach
+capture north.png
+tap B
+click @fleet_jet
+until fleet_transfer == 0 7
+expect fleet_route == 9
+expect yard_moored == 0
+set boat_yaw 90
+set boat_x -2267
+set boat_z -2791
+wait .2
+expect yard_can_moor == 0
+set boat_x -2255.6
+set boat_z -2795.45
+wait .2
+expect yard_can_moor == 0
+# Opposite the cruiser the pier separates the boats. A circle around
+# the anchorage used to prevent the Jet tying up on this free face.
+set boat_x -2267
+set boat_z -2802.56
+wait .25
+expect yard_can_moor == 1
+tap K
+wait .35
+expect yard_moored == 1
+set drone -2267,23,-2798.80,270,-89,46
+wait .3
+until bay_ready == 1 60
+expect yard_lines == 18
+capture across-pier.png
+set drone off
+tap K
+expect yard_moored == 0
+set boat_x -2247
+set boat_z -2795.45
+wait .2
+expect yard_can_moor == 1
+tap K
+wait .25
+expect yard_moored == 1
+set drone -2257,27,-2793,270,-83,51
+wait .24
+until bay_ready == 1 60
+capture two-boats.png
+set drone off
+
+# Fill the opposite side. Check from the helm and across the full
+# yard, including the angle where the renderer used to run out of lights.
+tap B
+click @fleet_angler
+until fleet_transfer == 0 7
+expect fleet_route == 14
+set boat_yaw 90
+set boat_x -2253
+set boat_z -2704.84
+wait .35
+expect yard_can_moor == 1
+tap K
+wait .35
+expect yard_moored == 1
+tap B
+click @fleet_bowrider
+until fleet_transfer == 0 7
+expect fleet_route == 5
+set boat_yaw -90
+set boat_x -2285
+set boat_z -2704.66
+wait .35
+expect yard_can_moor == 1
+tap K
+wait .35
+expect yard_moored == 1
+set time_of_day 21.3
+tap V
+wait .45
+until bay_ready == 1 60
+expect yard_lines == 24
+expect bow_chart_echoes == 7
+capture contacts.png
+tap C
+set drone -2458.6784,71.6425,-2777.4443,100.4584,-23.4691,49
+wait .4
+until bay_ready == 1 60
+expect yard_lit == 1
+expect yard_glints == 1
+expect yard_pools <= 35
+expect lights < 64
+capture full.png
+set drone off
+tap B
+click @fleet_cruiser
+until fleet_transfer == 0 7
+expect fleet_route == 0
+expect yard_moored == 1
+wait .35
+until bay_ready == 1 60
+expect yard_lines == 24
+expect boat_lamps == 58
+tap K
+expect yard_moored == 0
+set boat_x -2235
+set boat_z -2803.6
+wait .2
+expect yard_can_moor == 0
+set boat_x -2295
+wait .2
+expect yard_can_moor == 1
+tap K
+expect yard_moored == 1
+tap R
+wait .25
+expect yard_moored == 0
+expect boat_x > 2000
+quit

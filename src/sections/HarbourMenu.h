@@ -45,7 +45,9 @@ class HarbourMenu {
     int count = int(std::size(harbour));
     int focus = 0;
     int index(int route) const {
-        if (route >= 0 && route <= 4) return 0;
+        // The Sport Cruiser also represents the weather presets. Her row
+        // moves when the great bay puts the Jet 190 first.
+        if (route >= 0 && route <= 4) route = 0;
         for (int i = 0; i < count; ++i)
             if (route == fleet[i].route) return i;
         return -1;

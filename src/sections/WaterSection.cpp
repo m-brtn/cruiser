@@ -31,6 +31,9 @@
 #if CRUISER_PAGES
 #include "CoastPages.h"
 #endif
+#include "BayGrass.h"
+#include "BayStands.h"
+#include "BayWoods.h"
 #include "CoralGarden.h"
 #include "Cruiser.h"
 #include "CruiserMenu.h"
@@ -38,21 +41,18 @@
 #include "Demo.h"
 #include "DriveWash.h"
 #include "EelgrassStream.h"
+#include "EngineMenu.h"
 #include "EngineRevs.h"
 #include "FastbackModel.h"
 #include "Flamingo.h"
 #include "FleetBoat.h"
 #include "FleetLights.h"
 #include "Gloss.h"
-#include "BayGrass.h"
-#include "BayStands.h"
-#include "BayWoods.h"
 #include "GreatBay.h"
 #include "Harbour.h"
 #include "HarbourBoat.h"
 #include "HarbourMenu.h"
 #include "Hardwood.h"
-#include "EngineMenu.h"
 #include "HelmDisplay.h"
 #include "IdleWater.h"
 #include "KeeperHouse.h"
@@ -64,11 +64,12 @@
 #include "LastLightRadio.h"
 #include "LastLightSignal.h"
 #include "LightStation.h"
-#include "OutboardSound.h"
 #include "OutKeys.h"
+#include "OutboardSound.h"
 #include "Pier.h"
 #include "QuayCafe.h"
 #include "RoofPanel.h"
+#include "SaltwindYard.h"
 #include "ScreenGate.h"
 #include "ScreenGateSound.h"
 #include "ShoreShadows.h"
@@ -934,8 +935,9 @@ public:
         };
     }
 
-    static auto marineFinish(SurfaceId surface, SurfaceId wet) {
-        return [surface, wet](std::string_view path, MaterialDesc& material) {
+    auto marineFinish(SurfaceId surface, SurfaceId wet, SurfaceId yard = {}, TextureId aggregate = {}) const {
+        return [this, surface, wet, yard, aggregate](std::string_view path, MaterialDesc& material) {
+            if (path.starts_with("yard/")) return m_yard.finish(material, yard, aggregate);
             if (surface && path.starts_with("vessels/jet-190-hull-") &&
                 (material.name == "Cruiser / Bluefin" || material.name == "Cruiser / Gelcoat")) {
                 material.surface = surface;
@@ -1657,9 +1659,11 @@ public:
         return id;
     }
 
-    Result<void> buildCruiser(Context& c, Scene& s, MeshId bulb, TextureId skyline) {
+    // Each sister shares the shell and the Saltwind registration sheet.
+    // Only the three tabular digits differ. Keep the water channels free.
+    MaterialDesc cruiserEnamel(SurfaceId surface, int number) const {
         auto enamel =
-            gloss::lacquer({.surface = c.sand,
+            gloss::lacquer({.surface = surface,
                             .roughness = 0.17f,
                             .metallic = 0.32f,
                             .doubleSided = true,
@@ -1668,6 +1672,12 @@ public:
                             .name = "marine enamel",
                             .waterLight = true});
         boatwater::reach(enamel, boatwater::sport);
+        enamel.params[1].w = float(number); // params[3] holds Quench's water-light map.
+        return enamel;
+    }
+
+    Result<void> buildCruiser(Context& c, Scene& s, MeshId bulb, TextureId skyline) {
+        auto enamel = cruiserEnamel(c.sand, 871);
         m_lidPaint = s.addMaterial(enamel);
         enamel.params[1].y = 1;
         enamel.name = "lacquered mouldings";
@@ -1728,8 +1738,12 @@ public:
         for (std::size_t index = 0; index < m_cruiserLenses.size(); ++index)
             m_cruiserLenses[index] = s.addMaterial(navigationLens(index, m_lampsOn));
         m_washLens = s.addMaterial(washLens(m_lampsOn));
+        const auto white = s.addMaterial({.surface = c.sand,
+                                          .roughness = .18f,
+                                          .params = {glm::vec4(0), glm::vec4(boatlamps::lensCode, 13.6f, 0, 3.f)},
+                                          .name = "masthead and stern lamps"});
         if (auto r = m_sportRig.load(s, m_lidPaint, mouldings, bonded, smoke, windshield, shade, frame, steel, alloy,
-                                     wet(upholstery()), m_teakFinish, m_cruiserLenses, m_washLens);
+                                     wet(upholstery()), m_teakFinish, m_cruiserLenses, m_washLens, white);
             !r)
             return r;
         m_express.build(s, c.bridge, c.inlay, true);
@@ -1761,18 +1775,18 @@ public:
         lamp({.type = LightType::Point,
               .color = {0.91f, 0.97f, 1.0f},
               .intensity = 0.45f,
-              .position = Cruiser::masthead + glm::vec3(0, 0, -0.075f),
+              .position = Cruiser::masthead,
               .range = 2.5f},
-             {}, 0.f, true, true);
+             {}, 0.f, true, true, boatlamps::Mast);
         lamp({.type = LightType::Spot,
               .color = {0.91f, 0.97f, 1.0f},
               .intensity = 0.62f,
-              .position = Cruiser::sternLight + glm::vec3(0, 0, 0.05f),
+              .position = Cruiser::sternLight,
               .direction = glm::normalize(glm::vec3(0, -0.52f, 1.f)),
               .range = 3.4f,
               .innerAngle = 0.55f,
               .outerAngle = 1.28f},
-             {}, 0.f, true, true);
+             {}, 0.f, true, true, boatlamps::WhiteAft);
         lamp({.type = LightType::Spot, .color = {1, .775f, .56f}, .intensity = 7.f,
               .position = {0, 2.50f, 1.328f}, .direction = {0, -1, 0},
               .range = 3.1f, .innerAngle = .62f, .outerAngle = 1.24f,
@@ -3102,20 +3116,17 @@ public:
         return {};
     }
 
-    Result<void> loadKeyMaterials(Context& c, Scene& s) {
+    Result<void> loadKeyMaterials(Context& c, Scene& s, TextureId aggregate) {
         const auto turf = island::sward(s);
         Slices::breathe();
-        const auto aggregate = roadMix(s);
         if (!turf) return Error{turf.error()};
-        if (!aggregate) return Error{aggregate.error()};
-        Slices::breathe();
         m_mobileTrees = c.app.mobile();
         if (auto r = loadGroves(s, c.canopy); !r) return r;
         Slices::breathe();
         if (auto r = loadUndergrowth(c, s); !r) return r;
         m_beachSand = s.addMaterial({.surface = c.cay ? c.cay : c.shore,
                                          .roughness = .93f,
-                                         .textures = {TextureId{}, *turf, *aggregate},
+                                         .textures = {TextureId{}, *turf, aggregate},
                                          .params = {glm::vec4(0), glm::vec4(0), glm::vec4(m_spit ? 1.f : 0.f, 0, 1, 1)},
                                          .name = "cay beaches"});
         m_limestone = s.addMaterial({.surface = c.cay, .roughness = .9f,
@@ -3123,8 +3134,8 @@ public:
         return {};
     }
 
-    Result<void> buildStrategyKeys(Context& c, Scene& s) {
-        if (auto r = loadKeyMaterials(c, s); !r) return r;
+    Result<void> buildStrategyKeys(Context& c, Scene& s, TextureId aggregate) {
+        if (auto r = loadKeyMaterials(c, s, aggregate); !r) return r;
         Slices::breathe();
         // Preserve the original home grove coordinates independently of the nursery.
         if (auto r = buildStrand(c, s); !r) return r;
@@ -3458,7 +3469,10 @@ public:
         SceneAssetsSettings scanSettings;
         textures::configure(scanSettings, m_menu->textures(), c.app.mobile());
         m_scans.emplace(s, *m_manager, scanSettings);
-        if (auto r = loadKeyMaterials(c, s); !r) return r;
+        const auto aggregate = roadMix(s);
+        if (!aggregate) return Error{aggregate.error()};
+        Slices::breathe();
+        if (auto r = loadKeyMaterials(c, s, *aggregate); !r) return r;
         if (auto r = loadReefModels(s, c.sand); !r) return r;
         if (auto r = loadStrandPlants(c, s, nullptr); !r) return r;
         auto model = strategy::strandModel("tern-spit", 0);
@@ -3643,6 +3657,9 @@ public:
         channelCells = archipelago().half ? 2 * sectorCells : 320;
         const glm::vec2 origin(-channelCells * channelStep * .5f);
         if (m_isles) m_survey = bay::Survey::load();
+        if (m_survey) {
+            if (auto result = m_yard.load(s); !result) return result;
+        }
         Slices::breathe();
         if (m_survey) m_moorings.assign(homes().begin(), homes().end());
         m_channel = channelGrid(origin, channelCells);
@@ -3656,13 +3673,16 @@ public:
         Slices::breathe();
         m_manager = std::make_unique<assets::AssetManager>(c.app.jobs(), c.app.assets().settings());
         SceneAssetsSettings scanSettings;
-        // The craft share the finishes of the town's harbour.
-        if (m_isles) scanSettings.configureMaterial = marineFinish(c.sand, c.hull);
+        // The keys and the yard share the town's crushed stone and fracture map.
+        const auto aggregate = roadMix(s);
+        if (!aggregate) return Error{aggregate.error()};
+        Slices::breathe();
+        if (m_isles) scanSettings.configureMaterial = marineFinish(c.sand, c.hull, c.yard, *aggregate);
         textures::configure(scanSettings, m_menu->textures(), c.app.mobile());
         m_scans.emplace(s, *m_manager, scanSettings);
         loadMarineFinishes();
         Slices::breathe();
-        if (auto r = buildStrategyKeys(c, s); !r) return r;
+        if (auto r = buildStrategyKeys(c, s, *aggregate); !r) return r;
         Slices::breathe();
         if (auto r = buildHorizon(c, s); !r) return r;
         Slices::breathe();
@@ -3697,6 +3717,7 @@ public:
         dayConditions(false);
         if (m_isles) {
             if (auto r = raiseBay(c, s); !r) return r;
+            if (auto r = buildYardFleet(s, c.sand); !r) return r;
             m_harbourMenu.showIsles();
             showLaunch(false);
             m_weather.setTime(kWeatherStart);
@@ -3874,6 +3895,7 @@ public:
 
     // The plants of the great bay: models near the eye, pictures beyond.
     void growBay(Context& c, float dt) {
+        if (m_survey) m_yard.update(*m_scans, camera.eye(), camera.target, m_desc.level, m_lampsOn, m_weather, dt);
         if (m_bayStands) m_bayStands->update(bayView(c), m_weather, dt);
         if (m_bayWoods)
             m_bayWoods->update(bayView(c), c.renderer.effects().sunShadows == render::SunShadows::RayTraced,
@@ -4036,6 +4058,7 @@ public:
         Hatch,
         ScreenPad,
         Ignition,
+        MoorPad,
         Count
     };
     // The big cruiser's sliding roof answers to whoever stands at its wheel.
@@ -4107,16 +4130,17 @@ public:
     struct HelmPads {
         std::array<glm::vec2, Count> centres;
         float radius;
-        bool aircraft, rig, rider, thunder, cover, screen, tilt, ignition;
+        bool aircraft, rig, rider, thunder, cover, screen, tilt, ignition, lines;
         bool used(int i) const {
             return i < NoseUp || (aircraft && i < Canvas) || (rig && i >= Canvas && i <= SheetOut) ||
-                   (rider && i == ViewPad) || (thunder && i == Turbo) || (cover && i == Hatch) || (screen && i == ScreenPad) ||
-                   (tilt && (i == SheetIn || i == SheetOut)) || (ignition && i == Ignition);
+                   (rider && i == ViewPad) || (thunder && i == Turbo) || (cover && i == Hatch) ||
+                   (screen && i == ScreenPad) || (tilt && (i == SheetIn || i == SheetOut)) ||
+                   (ignition && i == Ignition) || (lines && i == MoorPad);
         }
         explicit HelmPads(app::WindowRect area, bool flight, const FleetBoat& craft, bool onboard, bool rescue,
-                          bool overhead, bool both, bool outboards, bool key)
+                          bool overhead, bool both, bool outboards, bool key, bool tie)
             : aircraft(flight), rig(craft.rigged()), rider(onboard), thunder(craft.type == FleetBoat::Thunder),
-              cover(overhead), screen(both), tilt(outboards), ignition(key) {
+              cover(overhead), screen(both), tilt(outboards), ignition(key), lines(tie) {
             radius = hud::padRadius(glm::vec2(area.width, area.height));
             const float edge = radius + 14, x = float(area.x) + edge, right = float(area.x + area.width) - edge;
             const float y = float(area.y + area.height) - edge, top = float(area.y) + 0.87f * edge;
@@ -4126,6 +4150,7 @@ public:
             centres[Chase] = {right, top};
             centres[Pause] = {x, top};
             if (!aircraft) {
+                centres[MoorPad] = {right - gap, y};
                 centres[Ignition] = {right - gap, top};
                 if (thunder) centres[Turbo] = {right, y - 2 * gap};
                 if (cover) centres[Hatch] = {x, y - (tilt ? 2 : 1) * gap};
@@ -4161,8 +4186,9 @@ public:
         }
     };
     HelmPads helmPads(const app::App& app) const {
-        return HelmPads(app.safeArea(), flying(), m_craft, riderViews() > 0, m_rescue.has_value(),
-                        hasHatch(), hasFoldingTop() && hasScreenGate(), hasTilt(), atIgnition());
+        return HelmPads(app.safeArea(), flying(), m_craft, riderViews() > 0, m_rescue.has_value(), hasHatch(),
+                        hasFoldingTop() && hasScreenGate(), hasTilt(), atIgnition(),
+                        madeFast() || berthAlongside().has_value());
     }
     EngineMenu m_engineMenu;
     bool showEngineMenu() const {
@@ -4258,6 +4284,12 @@ public:
         const float right = area.x + area.width - margin, bottom = area.y + area.height - margin;
         const bool panel = showEngineMenu();
         const bool expanded = panel && m_engineMenu.open;
+        if (pads.lines && !mobile && !expanded) {
+            const bool pad = c.app.input().gamepadConnected();
+            hud::text(overlay, font, {centreX, pads.centres[Pause].y + 27 * u}, 16.f * u, hud::paper,
+                      madeFast() ? (pad ? "K / A   Cast off" : "K   Cast off")
+                                 : (pad ? "K / A   Make fast" : "K   Make fast"));
+        }
         if (atIgnition() && !expanded && (m_keyOff || (!mobile && !m_riderView && !m_rescue && std::abs(m_boatSpeed) < 1.f))) {
             const bool many = engineCount(m_model) > 1;
             const auto hint = !m_keyOff ? (many ? "I   Stop engines" : "I   Stop engine")
@@ -4325,8 +4357,15 @@ public:
             const float x = mobile || overhead ? centreX : right - rightOffset * scale;
             float y = overhead ? area.y + hud::horizonY(m_strategy && m_strategy->mission) * scale : bottom;
             if (stack) {
-                const auto row = pads.aircraft ? Flaps : pads.rig ? Canvas : pads.thunder ? Turbo : Ahead;
-                y = pads.centres[row].y - pads.radius - 10.f;
+                // On an outboard boat the tilt pads move POV one row up.
+                // Follow the highest fitted control on either side, including
+                // the separate gate switch on the Jet 190.
+                y = pads.centres[pads.aircraft ? Flaps : Ahead].y;
+                if (!pads.aircraft) {
+                    for (auto pad : {ViewPad, Hatch, ScreenPad, Canvas, Turbo})
+                        if (pads.used(pad)) y = std::min(y, pads.centres[pad].y);
+                }
+                y -= pads.radius + 10.f;
             }
             return hud::Readout{overlay, font, {x, y}, scale};
         };
@@ -4383,7 +4422,9 @@ public:
                 hud::text(overlay, font, p, size * fit, tint, text);
             };
             const bool pedal = i == RudderLeft || i == RudderRight;
-            if (i == Ignition) {
+            if (i == MoorPad) {
+                label(madeFast() ? "CAST" : "TIE");
+            } else if (i == Ignition) {
                 label(m_keyOff ? "START" : "STOP");
             } else if (i == Turbo) {
                 label("TURBO");
@@ -4772,7 +4813,10 @@ public:
         m_director.frame(*this, c.app.frame());
 #endif
         if (m_drone) camera = *m_drone;
-        if (m_survey) openToShade(m_freeze || cameraCut ? 1.f : 1.f - std::exp(-float(std::min(frameDt, .1)) / .7f));
+        if (m_survey) {
+            openToShade(m_freeze || cameraCut ? 1.f : 1.f - std::exp(-float(std::min(frameDt, .1)) / .7f));
+            meterView(); // The final eye after switching craft, drone or seat.
+        }
         if (m_bay) m_bay->update(bayView(c));
         if (m_baySward) m_baySward->update(bayView(c));
         growBay(c, m_freeze || cameraCut ? 0.f : float(std::min(frameDt, .1)));
@@ -5347,7 +5391,14 @@ public:
             const float dt = float(std::min(frameDt, 0.1));
             if (active && atIgnition() && !ImGui::GetIO().WantTextInput)
                 ignition(input.keyPressed(SDL_SCANCODE_I) || press(Button::LeftStick) || m_pressedPads[Ignition], thrust);
-            setHelmInput(thrust, turn, dt);
+            if (active && !ImGui::GetIO().WantTextInput &&
+                (input.keyPressed(SDL_SCANCODE_K) || press(Button::South) || m_pressedPads[MoorPad]))
+                toggleMooring();
+            // Gameplay aid while tied up. Leave the ignition and idle wash alone.
+            if (madeFast())
+                m_throttle = m_rudder = 0.f;
+            else
+                setHelmInput(thrust, turn, dt);
             // On a rescue the pad's button works the receiver and the searchlight.
             if (hasHatch() && active && !capsized() && !ImGui::GetIO().WantTextInput &&
                 (input.keyPressed(SDL_SCANCODE_G) || (!m_rescue && press(Button::West)) || m_pressedPads[Hatch])) {
@@ -5392,6 +5443,17 @@ public:
         }
     }
 
+    void meterView() {
+        const float room = m_survey ? m_yard.shelter(camera.eye(), m_desc.level) : 0.f;
+        const float daylight = m_night ? 0.f : glm::smoothstep(-7.f, 9.f, m_elevation);
+        const float outside = m_night || settings.stormSky ? 0.f : .5f;
+        // Let details in the shed set the exposure even when the sea fills much of the doorway.
+        // At night the work lights supply the contrast. Leave the darkness outside the doors intact.
+        const float inside = glm::mix(.19f, settings.stormSky ? .49f : .84f, daylight);
+        settings.eyeAdaptation = m_eyeAdaptation.value_or(glm::mix(outside, inside, room));
+        settings.eyeHighlightWeight = m_eyeHighlights.value_or(1.f - .83f * daylight * room);
+    }
+
     void applyConditions() {
         settings.clouds = m_clouds ? Clouds::Volumetric : Clouds::Off;
         if ((m_helm || m_strategy) && !m_manualGraphics) {
@@ -5408,7 +5470,7 @@ public:
         settings.stormSky = stormSky();
         // The palette lights the storm bank itself.
         settings.cloudAdaptation = settings.stormSky ? .12f : .35f;
-        settings.eyeAdaptation = m_night || settings.stormSky ? 0.f : m_eyeAdaptation;
+        meterView();
         // The sun dazzles the lens: one small pass, skipped while it is out of the picture.
         settings.sunGlare = m_sunGlare;
         settings.marineClouds = marineSky();
@@ -5753,6 +5815,7 @@ public:
         if (m_helm && name.starts_with("helm_")) {
             const auto pads = helmPads(c.app);
             if (name == "helm_view" && pads.used(ViewPad)) return pads.centres[ViewPad];
+            if (name == "helm_moor" && pads.lines) return pads.centres[MoorPad];
             if (name == "helm_ignition" && pads.used(Ignition)) return pads.centres[Ignition];
             if (name == "helm_in" && pads.rig) return pads.centres[SheetIn];
             if (name == "helm_out" && pads.rig) return pads.centres[SheetOut];
@@ -5856,9 +5919,41 @@ public:
         }
         if (name == "strand_height" && openSea()) return openSeaFloor(strategy::keys[strategy::strandIndex].centre);
         if (name == "bay_ready")
-            return m_bay && m_bay->settled() && (!m_bayWoods || m_bayWoods->settled()) && (!m_baySward || m_baySward->settled());
+            return m_bay && m_yard.settled() && m_bay->settled() && (!m_bayWoods || m_bayWoods->settled()) &&
+                   (!m_baySward || m_baySward->settled());
         if (name == "bay_grass") return m_baySward ? m_baySward->standing() : 0;
         if (name == "bay_plants") return m_bayWoods ? m_bayWoods->drawn() : 0;
+        if (name == "yard_clearance") return m_yard.closest;
+        if (name == "yard_lines") return m_yard.lines;
+        if (name == "yard_moored") return madeFast();
+        if (name == "yard_can_moor") return berthAlongside().has_value();
+        if (name == "yard_min_depth") {
+            // Both sides of the piers, the full approach and turning pool, at metre spacing.
+            float least = 1e6f;
+            for (int v = 7; v <= 160; ++v)
+                for (int u = -62; u <= 62; ++u) {
+                    if (v < 34 && std::abs(u) < 34) continue;                // launch ways
+                    if (v <= 85 && std::abs(std::abs(u) - 49) < 3) continue; // piles
+                    least = std::min(least, m_desc.level - bottomAt(bay::Yard::quay + glm::vec2(v, u)));
+                }
+            return least;
+        }
+        if (name == "yard_visible") return m_yard.visible;
+        if (name == "yard_lit") return m_yard.lit;
+        if (name == "yard_glints") return m_yard.glints;
+        if (name == "yard_pools") return m_yard.pools;
+        if (name == "yard_worklights") return m_yard.workLights;
+        if (name == "eye_adaptation") return settings.eyeAdaptation;
+        if (name == "eye_highlight_weight") return settings.eyeHighlightWeight;
+        if (name == "yard_grouped") return m_yard.grouped();
+        if (name == "yard_floodlights") return m_yard.floodlights;
+        if (name == "yard_hulls") return m_yard.hulls;
+        if (name == "yard_boats") return m_yard.boats.size();
+        if (name == "yard_wind_x") return m_yard.breeze.x;
+        if (name == "yard_wind_z") return m_yard.breeze.y;
+        if (name == "yard_flag_x") return m_yard.fly.x;
+        if (name == "yard_flag_z") return m_yard.fly.y;
+        if (name == "yard_depth") return m_desc.level - bottomAt(m_boat.position);
         if (name == "bay_bodies") return m_bayBodies ? m_bayBodies->count() : 0;
         if (name == "bay_models") return m_bayStands ? m_bayStands->standing() : 0;
         if (name == "bay_tiles") return m_bay ? m_bay->tiles() : 0;
@@ -6413,6 +6508,8 @@ public:
         if (name == "express_live") return m_express.live;
         if (name == "express_spill") return m_express.spill;
         if (name == "express_depth") return m_express.panel.params[0].z;
+        if (name == "express_echoes") return m_express.echoes;
+        if (name == "angler_echoes") return m_anglerBridge.echoes;
         if (name == "express_knots") return m_express.panel.params[0].y;
         if (name == "express_rpm") return BridgeDisplay::figure(m_express.panel.params[1].z);
         if (name == "express_lod") return m_sportHelm.station.lod;
@@ -6553,6 +6650,10 @@ public:
         }
         if (name == "eye_adaptation" && number && *number >= 0.f && *number <= 1.f) {
             m_eyeAdaptation = *number;
+            return true;
+        }
+        if (name == "eye_highlight_weight" && number && *number >= 0.f && *number <= 1.f) {
+            m_eyeHighlights = *number;
             return true;
         }
         if (name == "shade_exposure" && number && *number >= 1.f && *number <= 6.f) {
@@ -7140,6 +7241,8 @@ public:
         m_road = {};
         m_world.reset();
         m_bayBodies.reset();
+        m_yard = {};
+        m_yardSport.clear();
         m_planeStruck = false;
         m_palmWind.clear();
         m_canopyMotion = {};
@@ -7269,12 +7372,15 @@ private:
         float lastDriveAngle = 0.f, lastTilt = 0.f;
         std::optional<PilotGear> pilot;
         std::optional<AnglerGear> angler;
+        std::optional<FleetLights> berthLights;
         std::vector<WorkHelm> stations;
         std::optional<HelmStation> helm;
         int route = -1;
         glm::vec2 original{};
         float originalYaw = 0;
         int registration = 0;
+        float rise = 0; // load waterline above mean sea level on a stand or in slings
+        bool indoor = false;
         bool detailed = false;
         boatlamps::Switches lamps;
         LightId lamp{}, secondLamp{}, stern{}, terrace{}, spa{}, salon{}, bar{};
@@ -7447,6 +7553,16 @@ private:
             } else if (m_isles) {
                 const auto& b = home(CruiserMenu::angler);
                 anchor(b.at, b.yaw, 875, b.route);
+                for (const auto& boat : m_yard.boats) {
+                    if (boat.sport) continue;
+                    anchor(boat.at, glm::degrees(boat.yaw), boat.registration);
+                    m_fleet.back().rise = boat.rise;
+                    m_fleet.back().indoor = boat.indoor;
+                    if (boat.rise == 0) {
+                        auto& lights = m_fleet.back().berthLights.emplace();
+                        if (auto result = lights.load(scene, FleetBoat::Angler); !result) return result;
+                    }
+                }
             } else if (kind == HarbourBoat::Angler) {
                 anchor({52, -188}, 134, 875, CruiserMenu::angler);
                 anchor({-167, -321}, -51, 876);
@@ -7566,7 +7682,7 @@ private:
         BridgeDisplay::Contacts targets;
         for (const auto& buoy : m_buoys) targets.add(buoy.position);
         for (const auto& shipAtAnchor : m_fleet) {
-            if (own >= 0 && shipAtAnchor.route == own) continue;
+            if (shipAtAnchor.rise > 0 || (own >= 0 && shipAtAnchor.route == own)) continue;
             if (m_harbour && shipAtAnchor.route >= 0)
                 targets.add(mooringOf(shipAtAnchor.route).at);
             else
@@ -7577,7 +7693,11 @@ private:
                 if (b.route != aboard() && b.route != 6 && b.route != 7 &&
                     b.route != CruiserMenu::pilot && b.route != CruiserMenu::angler)
                     targets.add(b.at);
-        if (!display.chart(*m_scene, at, m_desc.level, [this](glm::vec2 p) { return bottomAt(p); }, targets, sectionTime))
+        for (const auto& shipAtPier : m_yardSport)
+            if (shipAtPier.rise == 0) targets.add(shipAtPier.boat.position);
+        if (!display.chart(
+                *m_scene, at, m_desc.level, [this](glm::vec2 p) { return bottomAt(p); }, targets, m_yard.wharves,
+                sectionTime))
             return false;
         const auto wind = m_weather.windAt(glm::vec3(ship.m_boat.transform * glm::vec4(0, 10, 0, 1)));
         const float dimmer = m_night ? 1.f : glm::smoothstep(-2.f, 8.f, -m_elevation);
@@ -7597,6 +7717,7 @@ private:
         glm::vec4 console{};
         m_bridge.live = false;
         m_anglerBridge.live = false;
+        m_yard.hulls = 0;
         for (auto& a : m_fleet) {
             const auto& ship = m_strategy ? vessel(Vessel::Yacht) : static_cast<const VesselMotion&>(*this);
             const bool controlled =
@@ -7606,7 +7727,10 @@ private:
                 a.boat.position = b.at;
                 a.boat.yaw = glm::radians(b.yaw);
             }
-            if (controlled) {
+            if (a.rise > 0) {
+                a.boat.transform =
+                    placed({a.original.x, m_desc.level + a.rise, a.original.y}, glm::vec3(1), a.originalYaw);
+            } else if (controlled) {
                 a.boat.transform = ship.m_boat.transform;
                 if (a.boat.instance) m_scene->setTransform(a.boat.instance, ship.m_boat.transform);
                 for (auto part : a.boat.fittings)
@@ -7671,7 +7795,7 @@ private:
             }
             if (caustics && glm::distance(eye, world(glm::vec3(0))) < 105.f) slopes = true;
             // The final channel selects lamp light, daylight caustics or diffuse bounce alone.
-            const bool dark = a.route == CruiserMenu::pilot && m_rescue && m_rescue->blackout();
+            const bool dark = a.rise > 0 || (a.route == CruiserMenu::pilot && m_rescue && m_rescue->blackout());
             const float lightMode = dark ? -1.f : night ? 1.f : (caustics ? 0.f : -1.f);
             // The five fractional bits carry the registration offset for
             // the hull and the instrument console, including negative light modes.
@@ -7680,14 +7804,15 @@ private:
             // Under way her side lamps burn, at her berth the white one alone.
             a.lamps.update(big ? boatlamps::Rig::Yacht : boatlamps::Rig::Motor,
                            {.lit = night && !dark && !(controlled && ship.capsized()),
-                            .manned = controlled,
+                            .manned = controlled && !madeFast(),
                             .speed = controlled ? ship.m_boatSpeed : 0.f});
             const float lampMode =
                 lightMode > 0.f ? boatlamps::harbour(a.lamps, boatlamps::turn(a.boat.transform)) : lightMode;
+            const float pool = boatPool(pose[3]);
             if (a.type != HarbourBoat::Yacht && !controlled && m_harbour && a.route >= CruiserMenu::jet) {
                 auto& dock = parked(a.route);
                 dock.model.lod = 0;
-                dock.lights.update(*m_scene, dock.model, a.boat.transform, a.lamps, eye);
+                dock.lights.update(*m_scene, dock.model, a.boat.transform, a.lamps, eye, pool);
             }
             const glm::vec4 identity = coat.custom(sea, lampMode + (a.registration - 860) / 32.f);
             const glm::vec4 plain = coat.custom(sea, lampMode);
@@ -7699,13 +7824,22 @@ private:
                                    : m_harbour && a.route == CruiserMenu::angler ? parked(a.route).model.tilt.angle
                                                                                  : 0.f;
                 const float range = glm::distance(eye, world(FleetBoat::anglerHub(0)));
-                const bool changed = FleetBoat::selectLevel(*m_scans, a.drives, range, a.rotorLod);
+                const bool resident = m_survey && a.route < 0;
+                const bool show = !resident || (a.indoor ? m_yard.interior()
+                                                          : bay::Yard::hullVisible(false, eye, pose[3], a.rotorLod >= 0));
+                if (!show && a.rotorLod >= 0) {
+                    for (auto id : a.drives[a.rotorLod]) m_scans->setVisible(id, false);
+                    a.rotorLod = -1;
+                }
+                const bool changed = show && FleetBoat::selectLevel(*m_scans, a.drives, range, a.rotorLod);
+                if (resident && a.rotorLod >= 0) ++m_yard.hulls;
                 const float helmRange = glm::distance(eye, world(a.stations.front().centre));
                 const bool powered = powerBridge(m_anglerBridge, ship, live, helmRange);
                 m_anglerBridge.live |= powered;
                 const int state = WorkHelm::gear(live ? ship.m_throttle : 0.f) + 1 + (powered ? 4 : 0) + (night ? 8 : 0);
                 const glm::vec4 glass = coat.custom(sea, controlled && m_riderView ? -1.f : 0.f);
                 a.angler->pose(*m_scene, pose, a.rotorLod, identity, glass, m_anglerBridge.material, state);
+                if (a.berthLights) a.berthLights->update(*m_scene, a.rotorLod, pose, a.lamps, eye, pool);
                 if (a.rotorLod >= 0) {
                     const auto& level = a.drives[a.rotorLod];
                     const auto body = glm::translate(pose, FleetBoat::anglerBody);
@@ -7747,7 +7881,7 @@ private:
                 const float sos = m_rescue && a.route == CruiserMenu::pilot ? m_rescue->flash() : 0.f;
                 m_scene->setLight(a.lamp, {.type = LightType::Point,
                                            .color = {1, .62f - .43f * sos, .31f - .29f * sos},
-                                           .intensity = (night && !dark ? 2.6f : 0.f) + 115.f * sos,
+                                           .intensity = (night && !dark ? 2.6f * pool : 0.f) + 115.f * sos,
                                            .position = world(HarbourBoat::deckLamp(a.type)),
                                            .range = 4.7f + 6.f * sos,
                                            .castsShadows = false});
@@ -7846,9 +7980,10 @@ private:
             }
         }
         m_bridge.backlight(*m_scene, m_boat.transform);
-        settings.localShadowMapsOnly = deckShadows;
+        const bool shadows = deckShadows || (m_survey && m_yard.workShadows);
+        settings.localShadowMapsOnly = shadows;
         settings.localLightShadows =
-            deckShadows && (settings.water == Water::High || settings.water == Water::Medium) ? 4 : 0;
+            shadows && (settings.water == Water::High || settings.water == Water::Medium) ? 4 : 0;
         settings.localShadowMapSize = settings.water == Water::High ? 512u : 256u;
         if (m_bridge.deck(m_upperTeak, m_boat.transform)) m_scene->setMaterial(m_upperFinish, m_upperTeak);
         m_consoleReadings = console;
@@ -7943,6 +8078,113 @@ private:
         m_express.live = false;
         m_express.backlight(*m_scene, m_boat.transform);
         if (m_express.deck(m_planks, m_boat.transform)) m_scene->setMaterial(m_teakFinish, m_planks);
+    }
+
+    struct YardSport {
+        Floater boat;
+        float rise = 0;
+        bool indoor = false;
+        Cruiser hull;
+        TwinDrive drives;
+        HelmStation helm;
+        BoatModule locker;
+        boatlamps::Switches lamps;
+    };
+    std::vector<YardSport> m_yardSport;
+
+    Result<void> buildYardFleet(Scene& scene, SurfaceId surface) {
+        if (m_yard.boats.empty()) return {};
+        const std::array sides{scene.addMaterial(navigationLens(0, false)),
+                               scene.addMaterial(navigationLens(1, false))};
+        const auto unlit = scene.addMaterial(washLens(false));
+        for (const auto& b : m_yard.boats) {
+            if (!b.sport) continue;
+            auto& ship = m_yardSport.emplace_back();
+            ship.boat = {.position = b.at, .yaw = b.yaw, .halfLength = 4.5f, .halfWidth = 1.34f, .ride = .02f};
+            ship.rise = b.rise;
+            ship.indoor = b.indoor;
+            ship.helm.instanceOf(scene, m_sportHelm);
+            ship.locker.instanceOf(scene, m_locker);
+            ship.drives.instanceOf(scene, m_sternDrives);
+            const auto enamel = scene.addMaterial(cruiserEnamel(surface, b.registration));
+            if (auto r = ship.hull.instanceOf(scene, m_sportRig, m_lidPaint, enamel, m_cruiserLenses, sides, m_washLens,
+                                              unlit);
+                !r)
+                return r;
+        }
+        return {};
+    }
+
+    void yardLines() {
+        // Every fairlead is within 110 m of the quay origin and no
+        // warp can resolve beyond 120 m. Release any outstanding cuts.
+        if (glm::distance(camera.eye(), glm::vec3(bay::Yard::quay.x, m_desc.level, bay::Yard::quay.y)) > 240.f) {
+            m_yard.rig(*m_scans, camera.eye());
+            return;
+        }
+        for (const auto& a : m_fleet)
+            if (a.route < 0 && a.type == HarbourBoat::Angler && a.rise == 0)
+                m_yard.tie(bay::Yard::Hull::Angler, a.boat.transform, a.original, m_desc.level);
+        for (const auto& ship : m_yardSport)
+            if (ship.rise == 0)
+                m_yard.tie(bay::Yard::Hull::Sport, ship.boat.transform, ship.boat.position, m_desc.level);
+        if (m_harbour) {
+            for (const auto& berth : m_madeFast) {
+                if (!berth) continue;
+                if (berth->route == aboard()) {
+                    m_yard.tie(yardHull(berth->route), m_boat.transform, berth->at, m_desc.level);
+                } else {
+                    Floater f;
+                    f.position = berth->at;
+                    f.yaw = glm::radians(berth->yaw);
+                    f.halfLength = berth->half.y;
+                    f.halfWidth = berth->half.x;
+                    place(f);
+                    m_yard.tie(yardHull(berth->route), f.transform, berth->at, m_desc.level);
+                }
+            }
+        }
+        m_yard.rig(*m_scans, camera.eye());
+    }
+
+    void floatYardFleet(glm::vec3 tint) {
+        for (auto& ship : m_yardSport) {
+            auto& boat = ship.boat;
+            if (ship.rise > 0)
+                boat.transform =
+                    placed({boat.position.x, m_desc.level + ship.rise, boat.position.y}, glm::vec3(1), boat.yaw);
+            else
+#if CRUISER_SIM_LOD
+                if (sampleMoored(boat))
+#endif
+                place(boat);
+            const auto pose = boat.transform;
+            const auto eye = camera.eye();
+            const auto range = glm::distance(eye, glm::vec3(pose[3]));
+            const bool lit = m_lampsOn && ship.rise == 0;
+            ship.lamps.update(boatlamps::Rig::Motor, {.lit = lit, .motor = false});
+            ship.drives.update(*m_scene, pose, eye, true, 0, glm::vec2(0), 0);
+            if (range > (ship.helm.station.lod >= 0 ? 250.f : 225.f))
+                ship.helm.hide(*m_scene);
+            else
+                ship.helm.pose(*m_scene, pose, range, 0, 0, false, lit, true);
+            if (ship.indoor ? !m_yard.interior() : !bay::Yard::hullVisible(true, eye, pose[3], ship.hull.shell.lod >= 0)) {
+                if (ship.hull.shell.lod >= 0) {
+                    ship.hull.hide(*m_scene);
+                    ship.locker.hide(*m_scene);
+                }
+                ship.hull.glares.shine(*m_scene, pose, eye, boatlamps::cruiserWhite(ship.lamps));
+                continue;
+            }
+            ++m_yard.hulls;
+            ship.hull.pose(*m_scene, pose, RoofPanel{}.pose(), eye, 0, false, lit, ship.lamps);
+            ship.locker.pose(*m_scene, pose, range);
+            const auto sea = m_ashore.custom(boatwater::packed(tint), ship.rise > 0 ? -10.f : pose[3].y);
+            ship.hull.spray(*m_scene, m_wetFinishes, m_ashore, sea);
+            m_wetFinishes.pour(*m_scene, ship.locker, m_ashore);
+            ship.locker.set(*m_scene, m_lidPaint, sea);
+            ship.locker.set(*m_scene, m_landingTeak, sea);
+        }
     }
 
     void poseCruiser(const VesselMotion& ship) {
@@ -9690,7 +9932,7 @@ private:
     // rest: the height at which the ground or the water carries it.
     void strikeBay(CayFlight& f, const CayFlight& before, float rest, float dt) {
         if (!f.grounded) {
-            m_planeStruck = m_bayBodies && m_bayBodies->strikes(f.pose(0));
+            m_planeStruck = m_bayBodies && m_bayBodies->strikes(f.pose(0), m_yard);
             if (!m_planeStruck) return;
             f.pos = before.pos;
             f.stop(before.altitude);
@@ -9861,6 +10103,60 @@ private:
     std::array<bool, CruiserMenu::routeCount> m_parkedOff{};
     ParkedCraft& parked(int route) { return m_parked[route - CruiserMenu::jet]; }
     std::vector<harbour::Berth> m_moorings;
+    std::array<std::optional<harbour::Berth>, CruiserMenu::routeCount> m_madeFast{};
+    static bay::Yard::Hull yardHull(int route) {
+        using Kind = bay::Yard::Hull;
+        return route == 0                     ? Kind::Sport
+               : route == CruiserMenu::angler ? Kind::Angler
+               : route == CruiserMenu::jet    ? Kind::Jet
+                                              : Kind::Bowrider;
+    }
+    bool madeFast() const { return m_survey && m_harbour && m_sail && m_madeFast[aboard()].has_value(); }
+
+    std::optional<harbour::Berth> berthAlongside() const {
+        if (!m_survey || !m_harbour || !m_sail || flying() || madeFast() || capsized()) return {};
+        auto berth = home(aboard());
+        // The sport cruiser's sheer and step overhang her hydrostatic box.
+        const auto envelope = bay::Yard::envelope(yardHull(berth.route));
+        const auto target = m_yard.alongside(m_boat.position, m_boat.yaw, envelope);
+        if (!target) return {};
+        const auto speed = m_world->bodies().GetLinearVelocity(m_hull);
+        if (std::hypot(speed.GetX(), speed.GetZ()) > .95f) return {};
+        berth.at = *target;
+        berth.yaw = std::copysign(90.f, std::sin(m_boat.yaw));
+        berth.alongside = envelope;
+        if (!harbour::clearToMoor(berth, homes(), m_moorings)) return {};
+        return berth;
+    }
+
+    void toggleMooring() {
+        if (madeFast())
+            m_madeFast[aboard()].reset();
+        else if (auto b = berthAlongside())
+            m_madeFast[aboard()] = *b;
+        else
+            return;
+        setLamps(m_lampsOn);
+    }
+
+    // Gameplay approximation of breast lines and springs. Oppose surge, sway and
+    // yaw with a damped spring at the hull. Waves still drive heave, pitch and roll.
+    void tendLines() {
+        auto& bodies = m_world->bodies();
+        const auto& target = *m_madeFast[aboard()];
+        const auto p = bodies.GetCenterOfMassPosition(m_hull);
+        const auto bow = bodies.GetRotation(m_hull) * JPH::Vec3(0, 0, -1);
+        const auto& hull = hullSpec();
+        const auto v = bodies.GetLinearVelocity(m_hull);
+        const auto d = target.at - glm::vec2(p.GetX(), p.GetZ());
+        const float yaw = std::atan2(-bow.GetX(), -bow.GetZ());
+        const float angle = std::remainder(glm::radians(target.yaw) - yaw, glm::two_pi<float>());
+        const float inertia = hull.mass * (hull.half.x * hull.half.x + hull.half.z * hull.half.z) / 3.f;
+        bodies.AddForce(m_hull, hull.mass * JPH::Vec3(2.25f * d.x - 3.f * v.GetX(), 0, 2.25f * d.y - 3.f * v.GetZ()));
+        bodies.AddTorque(m_hull,
+                         JPH::Vec3(0, inertia * (4.f * angle - 3.f * bodies.GetAngularVelocity(m_hull).GetY()), 0));
+    }
+
     std::span<const harbour::Berth> homes() const {
         if (m_survey) return harbour::greatBay;
         if (m_isles) return harbour::isles;
@@ -9880,6 +10176,7 @@ private:
     int aboard() const { return home(m_cruiseIndex).route; }
 
     void clearMooringBodies() {
+        m_yard.clearVisitors();
         for (auto id : m_mooredBodies) {
             m_world->bodies().RemoveBody(id);
             m_world->bodies().DestroyBody(id);
@@ -9889,7 +10186,9 @@ private:
     }
 
     void moor(const harbour::Berth& b, bool drifting) {
-        const JPH::BodyCreationSettings moored(new JPH::BoxShape(JPH::Vec3(b.half.x, .68f, b.half.y)),
+        const auto half = b.solid();
+        if (b.alongside.x > 0) m_yard.visitor(b.at, glm::radians(b.yaw), half);
+        const JPH::BodyCreationSettings moored(new JPH::BoxShape(JPH::Vec3(half.x, .68f, half.y)),
                                                JPH::RVec3(b.at.x, m_desc.level, b.at.y),
                                                JPH::Quat::sRotation(JPH::Vec3::sAxisY(), glm::radians(b.yaw)),
                                                drifting ? JPH::EMotionType::Kinematic : JPH::EMotionType::Static,
@@ -9985,6 +10284,7 @@ private:
 
     void openHarbour() {
         m_harbour = true;
+        m_madeFast = {};
         m_boarded = false;
         m_moorings.assign(homes().begin(), homes().end());
         if (m_rescue) {
@@ -10065,11 +10365,19 @@ private:
         auto& berth = mooringOf(old);
         berth.at = plane ? m_plane.pos : m_boat.position;
         berth.yaw = plane ? glm::degrees(m_plane.yaw) - 180.f : glm::degrees(m_boat.yaw);
+        // A captain can change boats right after casting off. Keep the
+        // same clearance near the piers, even with no lines attached.
+        berth.alongside = m_survey && !plane && glm::distance(berth.at, bay::Yard::quay) < 120.f
+                              ? bay::Yard::envelope(yardHull(old))
+                              : glm::vec2(0);
+        if (madeFast()) berth = *m_madeFast[old];
         const float draft = old == 6 ? 1.65f : old == CruiserMenu::sloop ? 1.1f
                             : old == CruiserMenu::thunder ? .58f : .45f;
         if (reset || capsized() || (plane && (!m_plane.afloat || m_plane.grounded)) ||
-            m_desc.level - bottomAt(berth.at) < draft || !harbour::clearToMoor(berth, homes(), m_moorings))
+            m_desc.level - bottomAt(berth.at) < draft || !harbour::clearToMoor(berth, homes(), m_moorings)) {
             berth = home(old);
+            m_madeFast[old].reset();
+        }
         // Detach the controls without leaving the water section, changing
         // weather, resetting the clock or destroying any of the moored models.
         m_helm = false;
@@ -10163,7 +10471,7 @@ private:
                          {m_displaySurface, 0, 0, false, m_sailSurface, m_bulkheadSurface, m_lampsOn});
         dock.model.switchLamps(m_lampsOn, false, 0.f);
         dock.model.drench(*m_scans, coatOf(b.route), f.transform);
-        dock.lights.update(*m_scene, dock.model, f.transform, dock.model.lamps, eye);
+        dock.lights.update(*m_scene, dock.model, f.transform, dock.model.lamps, eye, boatPool(f.transform[3]));
     }
 
     void floatHarbour() {
@@ -10483,6 +10791,7 @@ private:
     void takeHelm(int cruise, int call = -1) {
         m_keyOff = false;
         m_parkedOff = {};
+        m_madeFast = {};
         m_sportTrim.place(-TwinDrive::trimIn);
         m_otherPhases = {};
         if (!m_helm && m_menu->startWithRayShadows()) settings.sunShadows = render::SunShadows::RayTraced;
@@ -11257,6 +11566,8 @@ private:
             if (id) m_scene->setTransform(id, transform);
     }
 
+    float boatPool(glm::vec3 at) const { return m_survey ? boatlamps::pool(glm::distance(camera.eye(), at)) : 1.f; }
+
     void placeLamp(const Lamp& l) {
         LightDesc d = l.desc;
         if (l.onBoat) {
@@ -11264,8 +11575,13 @@ private:
             d.position = glm::vec3(pose * glm::vec4(l.desc.position, 1.0f));
             d.direction = glm::mat3(pose) * l.desc.direction;
         }
-        const bool lit = l.onBoat ? (l.cruiserOnly ? m_sportLamps : m_launchLamps).burns(l.circuit) : m_lampsOn;
-        if (!lit) d.intensity = 0.0f;
+        const auto bank = l.cruiserOnly ? m_sportLamps : m_launchLamps;
+        const auto lamps = l.cruiserOnly && l.circuit == boatlamps::WhiteAft ? boatlamps::cruiserWhite(bank) : bank;
+        const bool lit = l.onBoat ? lamps.burns(l.circuit) : m_lampsOn;
+        if (!lit)
+            d.intensity = 0.0f;
+        else if (l.onBoat)
+            d.intensity *= boatPool(d.position);
         m_scene->setLight(l.light, d);
         if (l.bulb) {
             m_scene->setTransform(l.bulb, placed(d.position, glm::vec3(l.radius)));
@@ -11359,8 +11675,9 @@ private:
         m_elevation = elevation;
     }
     void lightCraft() {
-        m_craft.switchLamps(m_lampsOn && !capsized(), true, m_boatSpeed);
-        m_craftLights.update(*m_scene, m_craft, m_boat.transform, m_craft.lamps, camera.eye());
+        m_craft.switchLamps(m_lampsOn && !capsized(), !madeFast(), m_boatSpeed);
+        m_craftLights.update(*m_scene, m_craft, m_boat.transform, m_craft.lamps, camera.eye(),
+                             boatPool(m_boat.transform[3]));
     }
 
     void setLamps(bool on) {
@@ -11415,14 +11732,17 @@ private:
         const float speed = vessel(model).m_boatSpeed;
         const bool manned = m_strategy ? m_strategy->driving() && m_strategy->selected == model
                                        : !m_craft && !flying() && m_model == model;
-        underway = manned || (m_strategy && std::abs(speed) > (underway ? .3f : .8f));
+        underway = (manned && !madeFast()) || (m_strategy && std::abs(speed) > (underway ? .3f : .8f));
         lamps.update(boatlamps::Rig::Motor, {.lit = lit, .manned = underway, .speed = speed});
     }
 
     // The share of the waves left at a place, as the renderer has it over the water's bed, and the water's height
     // there over its level.
     // What the island's bed leaves of each cascade's waves at a place: as the renderer draws them there.
-    float bottomAt(glm::vec2 p) const { return openSea() ? openSeaFloor(p) : seaFloor(p); }
+    float bottomAt(glm::vec2 p) const {
+        const float bed = openSea() ? openSeaFloor(p) : seaFloor(p);
+        return m_survey ? m_yard.sounding(p, bed, m_desc.level) : bed;
+    }
     water::BandShares shoalsAt(glm::vec2 p) const {
         return m_shores ? m_waves.shoals(m_desc.level - bottomAt(p)) : m_waves.shoals(1e6f);
     }
@@ -11531,6 +11851,10 @@ private:
             m_sportRig.spray(*m_scene, m_wetFinishes, coat, sea);
         }
         floatFleet(light * tint);
+        if (m_survey) {
+            floatYardFleet(light * tint);
+            yardLines();
+        }
         // Launches without a route take rain only.
         const auto rained = [&](LaunchGear& gear, const glm::mat4& at) {
             const float range = glm::distance(camera.eye(), glm::vec3(at[3]));
@@ -12114,6 +12438,7 @@ private:
         if (on) {
             const bool createWorld = !m_world;
             if (createWorld) m_world = std::make_unique<PhysicsWorld>(m_jobs);
+            if (createWorld && m_survey) m_yard.build(*m_world, m_desc.level);
             if (createWorld && !openSea()) {
                 // The pier, one block down into the bed: the boat does not pass through it.
                 const JPH::BodyCreationSettings pier(
@@ -12128,6 +12453,7 @@ private:
                 JPH::RVec3(m_boat.position.x, m_desc.level + m_boat.height + kHullCentre, m_boat.position.y),
                 launchRotation(), JPH::EMotionType::Dynamic, PhysicsLayers::kMoving);
             hull.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
+            m_yard.closest = 1.f;
             hull.mMassPropertiesOverride.mMass = hullSpec().mass;
             // The water's own drag is quadratic and leaves a slow bobbing for long: some damping calms it.
             hull.mLinearDamping = hullDamping();
@@ -12165,6 +12491,8 @@ private:
 
     // A script put the boat somewhere else: the body goes there, at rest.
     void moveHull() {
+        m_yard.closest = 1.f;
+        if (madeFast()) m_madeFast[aboard()].reset();
         m_deckCamera = {};
         m_lanyard = {};
         m_lanyardPace.reset();
@@ -12301,6 +12629,7 @@ private:
             if (showingDispatch()) continue;
             if (m_rescue) moveCasualty();
             eachVessel([&] { applyHullForces(); });
+            if (madeFast()) tendLines();
             m_world->step(kTick);
             if (m_rescue) tickRescue();
         }
@@ -12451,6 +12780,9 @@ private:
     }
 
     void groundHull(JPH::Vec3 bow) {
+        if (m_survey && m_harbour && std::abs(m_boat.position.x - bay::Yard::quay.x) < 100.f &&
+            std::abs(m_boat.position.y - bay::Yard::quay.y) < 66.f)
+            m_yard.fenders(*m_world, m_hull, yardHull(aboard()), hullSpec().mass);
         auto& bodies = m_world->bodies();
         const auto at = m_from.position;
         const auto v = bodies.GetLinearVelocity(m_hull);
@@ -12685,6 +13017,7 @@ private:
     std::array<assets::AssetRef<TextureAsset>, 2> m_bayPictures;
     std::optional<bay::Woods> m_bayWoods;
     std::optional<bay::Stands> m_bayStands;
+    bay::Yard m_yard;
     std::optional<bay::Bodies> m_bayBodies;
     // An aircraft that has struck a tree or a stone comes down where it was last clear of it.
     bool m_planeStruck = false;
@@ -13232,7 +13565,7 @@ private:
     float m_azimuth = 105.0f;
     bool m_clouds = true;
     float m_sunGlare = 1.f; // RenderSettings::sunGlare, scenario setting sun_glare
-    float m_eyeAdaptation = .5f; // RenderSettings::eyeAdaptation by day, scenario setting eye_adaptation
+    std::optional<float> m_eyeAdaptation, m_eyeHighlights; // Fixed scenario overrides for visual comparisons.
     float m_shade = 0.f;         // the eye under closed crowns, 0 to 1 (openToShade)
     float m_shadeExposure = 3.0f; // the exposure there by day, scenario setting shade_exposure
     bool m_hullRays = true;  // traced reflections on hulls and glass where the device can, scenario setting hull_rays

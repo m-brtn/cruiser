@@ -1,0 +1,4 @@
+// From the workshop records in Saltwind's yard.txt. Metres from the quay.
+static const YardRoom joinery = { -28.0, 1.65, 53.0, 16.0, 48.0, 10.6, 3.8, 7.0, 2.6 };
+static const YardRoom assembly = { -34.0, 1.65, 8.0, 21.0, 45.0, 14.2, 4.7, 10.5, 12.2 };
+static const YardRoom outfitting = { -30.0, 1.65, -40.0, 15.0, 43.0, 11.3, 3.7, 6.5, 0.0 };

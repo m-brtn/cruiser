@@ -1,0 +1,63 @@
+# Two moving samples with Sport Cruiser, with or without the yard.
+# At night, run through the change from the far group to local models.
+# By day, load the harbour, enter the basin and swing round to port.
+section isles
+windows off
+set cruise day
+set helm_hud 0
+set manual_graphics on
+set quality high
+set scale 1
+set aa taa
+set cascades 3
+set shadow_size 4096
+set clouds on
+set reflections on
+set dither 0
+set sea calm
+set wind 0
+set swell 0
+set time_of_day 22
+until assets_loading == 0 60
+expect fleet_route == 0
+set boat_x -1636
+set boat_z -2688.3
+set boat_yaw 85.446
+wait .5
+until bay_ready == 1 60
+until assets_loading == 0 60
+down W
+until boat_x < -1710 16
+expect boat_speed > 10
+capture yard_run.png
+perf_begin yard_run
+until boat_x < -1930 22
+perf_end
+up W
+expect boat_speed > 12
+expect boat_z > -2720
+expect boat_z < -2700
+
+set time_of_day 8.6
+set boat_x -2198
+set boat_z -2739.9
+set boat_yaw 90
+wait .65
+until bay_ready == 1 60
+until assets_loading == 0 60
+down W
+wait 4.5
+capture yard_turn.png
+perf_begin yard_turn
+wait 1.25
+down A
+wait 3.12
+up W
+wait 7.45
+up A
+perf_end
+expect boat_x < -2250
+expect boat_x > -2285
+expect boat_z > -2725
+expect boat_z < -2701
+quit

@@ -1,0 +1,27 @@
+# The mooring pad appears only alongside. Holding it does not cast off.
+section isles
+windows off
+set cruise angler
+set quality medium
+set clouds off
+set sea calm
+set wind 0
+set swell 0
+set time_of_day 16
+until assets_loading == 0 60
+expect mobile == 1
+set boat_x -2254
+set boat_z -2704.84
+set boat_yaw -90
+wait .45
+until bay_ready == 1 60
+expect yard_can_moor == 1
+capture make-fast.png
+touch @helm_moor 1 0 42
+wait .5
+expect yard_moored == 1
+capture cast-off.png
+touch @helm_moor 1 0 3
+wait .2
+expect yard_moored == 0
+quit

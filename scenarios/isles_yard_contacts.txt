@@ -1,0 +1,54 @@
+# The Sport Cruiser hits each inner rubbing face bow on, then the end
+# of the south pier. The stem projects well past the buoyancy box.
+section isles
+windows off
+set cruise day
+set quality medium
+set clouds off
+set sea calm
+set wind 0
+set swell 0
+set time_of_day 10
+until assets_loading == 0 60
+set boat_x -2250
+set boat_z -2750
+set boat_yaw 0
+wait .5
+until bay_ready == 1 60
+down W
+wait 6.7
+up W
+expect boat_z > -2790
+expect boat_z < -2789
+expect boat_speed < .3
+expect boat_speed > -.3
+expect yard_can_moor == 0
+capture north.png
+wait 1
+set boat_x -2250
+set boat_z -2750
+set boat_yaw 180
+wait .5
+down W
+wait 6.7
+up W
+expect boat_z > -2711
+expect boat_z < -2710
+expect boat_speed < .3
+expect boat_speed > -.3
+expect yard_can_moor == 0
+capture south.png
+wait 1
+set boat_x -2198
+set boat_z -2701
+set boat_yaw 90
+wait .5
+down W
+wait 5.2
+up W
+expect boat_x < -2217
+expect boat_x > -2219
+expect boat_speed < .4
+expect boat_speed > -.4
+capture end.png
+quit

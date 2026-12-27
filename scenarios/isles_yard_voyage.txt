@@ -1,0 +1,183 @@
+# Optional sea trial, around six minutes of sailing at the 120 Hz game clock.
+# Leave the default anchorage under power. No pose edits or velocity commands.
+section isles
+windows off
+set helm_hud 0
+set cruise day
+set quality medium
+set scale 1
+set aa taa
+set clouds off
+set sea calm
+set wind 0
+set swell 0
+set time_of_day 8.6
+until assets_loading == 0 60
+expect fleet_route == 0
+expect boat_x > 2338
+expect boat_z < -2328
+expect boat_yaw < 21
+wait .2
+until bay_ready == 1 60
+capture start.png
+
+# Clear the other boats and the floatplane before turning to port.
+down W
+wait 4.3
+expect boat_x > 2327
+expect boat_z < -2351
+expect boat_yaw < 21
+capture clear.png
+down A
+wait 2.85
+up A
+expect boat_x > 2307
+expect boat_z < -2372
+expect boat_yaw > 77
+capture rounding.png
+wait 2.45
+expect boat_yaw > 85.4
+expect boat_yaw < 85.5
+wait 4.3
+expect boat_speed > 13
+capture outbound.png
+
+# Cross the bay. Check the course and soundings at half-kilometre intervals.
+until boat_x < 2000 60
+expect boat_z < -2398
+expect yard_depth > 4
+until boat_x < 1500 60
+expect boat_z < -2436
+expect yard_depth > 4
+until boat_x < 1000 60
+expect boat_z < -2476
+expect yard_depth > 4
+until boat_x < 500 60
+expect boat_z < -2516
+expect yard_depth > 4
+until boat_x < 0 60
+expect boat_z < -2556
+expect yard_depth > 4
+capture mid-bay.png
+until boat_x < -500 60
+expect boat_z < -2595
+expect yard_depth > 4
+until boat_x < -1000 60
+expect boat_z < -2634
+expect yard_depth > 4
+until boat_x < -1500 60
+expect boat_z < -2673
+expect yard_depth > 4
+until boat_x < -1800 60
+expect boat_z < -2697
+expect yard_depth > 4
+capture west-shore.png
+
+# Come off the plane well outside. Keep under 5 knots on the approach.
+until boat_x < -2136 60
+up W
+expect boat_z < -2724
+until boat_speed < 2.32 22
+expect boat_x > -2225
+expect boat_z < -2726
+expect yard_min_depth > 4.5
+gamepad attach
+gamepad axis righttrigger .223
+until boat_x < -2220 70
+expect boat_z < -2733
+expect boat_speed < 2.55
+expect yard_depth > 4.5
+capture entrance.png
+until boat_x < -2256 35
+expect boat_z < -2736
+expect boat_speed < 2.55
+expect yard_depth > 4.5
+capture inside.png
+
+# A port turn in the basin. Straighten up and check the last way astern.
+gamepad axis leftx -.781
+until boat_yaw > 100 12
+expect boat_x < -2255
+expect boat_z < -2730
+expect yard_depth > 4.5
+until boat_yaw > 116 12
+expect boat_x < -2255
+expect boat_z < -2730
+expect yard_depth > 4.5
+until boat_yaw > 132 18
+expect boat_x < -2265
+expect boat_z < -2732
+expect boat_speed < 2.55
+expect yard_depth > 4.5
+capture turning.png
+until boat_yaw > 148 12
+expect boat_x < -2255
+expect boat_z < -2721
+expect yard_depth > 4.5
+until boat_yaw > 164 12
+expect boat_x < -2255
+expect boat_z < -2721
+expect yard_depth > 4.5
+until boat_yaw < -179 18
+expect boat_x > -2278
+expect boat_z < -2721
+expect yard_depth > 4.5
+capture across.png
+until boat_yaw > -166 12
+expect boat_x < -2255
+expect boat_z < -2709
+expect yard_depth > 4.5
+until boat_yaw > -150 12
+expect boat_x < -2255
+expect boat_z < -2709
+expect yard_depth > 4.5
+until boat_yaw > -135 18
+expect boat_x < -2267
+expect boat_z < -2710
+expect boat_speed > 1.8
+expect yard_depth > 4.5
+until boat_yaw > -120 12
+expect boat_x < -2255
+expect boat_z < -2705
+expect yard_depth > 4.5
+until boat_yaw > -106 12
+expect boat_x < -2255
+expect boat_z < -2705
+expect yard_depth > 4.5
+until boat_yaw > -92.4 18
+expect boat_x < -2255
+expect boat_z < -2705
+expect yard_depth > 4.5
+gamepad axis leftx 0
+gamepad axis righttrigger 0
+wait 1.3
+down S
+wait .80
+up S
+wait 1.3
+expect boat_x < -2252
+expect boat_x > -2261
+expect boat_z < -2705.4
+expect boat_z > -2707
+expect boat_yaw > -92
+expect boat_yaw < -89
+expect boat_speed > -.14
+expect boat_speed < .14
+expect yard_clearance > .04
+expect yard_can_moor == 1
+capture alongside.png
+tap K
+wait 5
+expect yard_moored == 1
+expect yard_lines == 15
+expect boat_x < -2252
+expect boat_z > -2705.65
+expect boat_z < -2705.3
+expect boat_yaw > -91
+expect boat_yaw < -89
+expect boat_speed < .05
+expect boat_speed > -.05
+expect yard_clearance > .04
+capture secured.png
+gamepad detach
+quit

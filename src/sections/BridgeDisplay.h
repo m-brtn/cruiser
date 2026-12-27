@@ -229,7 +229,7 @@ struct BridgeDisplay {
     }
 
     bool chart(quench::render::Scene& scene, V position, float level, const auto& floor, const Contacts& targets,
-               double time) {
+               const auto& wharves, double time) {
         if (failed) return false;
         const V next = glm::round(position / interval) * interval;
         const bool recenter = !uploads || glm::any(glm::greaterThan(glm::abs(position - centre), V(interval * .75f)));
@@ -251,6 +251,13 @@ struct BridgeDisplay {
                     pixels[k] = std::uint8_t(glm::clamp(std::round(dm), 0.f, 255.f));
                     pixels[k + 3] = 255;
                 }
+            // Keep the fixed berthing structures in blue so the chart and
+            // radar can see the pier heads without changing any sounding.
+            for (const auto& wharf : wharves)
+                grid.footprint(wharf.at, wharf.half, [&](int x, int y, float cover) {
+                    auto& ink = pixels[4 * (y * width + x) + 2];
+                    ink = std::max(ink, std::uint8_t(std::round(255.f * cover)));
+                });
             // Depth and contact reflectivity share one small dynamic texture.
             // Sub-texel falloff avoids jumping six metres per radar contact.
             for (int j = 0; j < targets.count; ++j) {

@@ -24,6 +24,9 @@ Switches at(Rig rig, Motion motion) {
 } // namespace
 
 int main() {
+    check(pool(170) == 1 && pool(200) == 1, "full deck light in a berth and on the close approach");
+    check(pool(250) > pool(310) && pool(310) == .5f && pool(310) > pool(370), "deck lighting fades offshore");
+    check(pool(420) == 0 && pool(4500) == 0, "distant glints need no deck lights");
     for (const Rig rig : {Rig::Motor, Rig::Sternlight, Rig::Sloop, Rig::Ketch}) {
         check(at(rig, {.lit = false, .manned = true}).on == 0, "nothing burns by day");
         const auto berth = at(rig, {.lit = true});
@@ -59,6 +62,12 @@ int main() {
     check(shows(launch, Side, 0, -1) && shows(launch, Side, 0, 1), "both from right ahead");
     for (const float bearing : {-180.f, -90.f, 0.f, 90.f, 180.f}) {
         const bool astern = std::abs(bearing) > 112.5f;
+        const auto running = cruiserWhite(launch);
+        check(shows(running, Mast, bearing) == !astern, "Sport Cruiser shows the upper white forward");
+        check(shows(running, White, bearing) == astern, "Sport Cruiser shows the low white aft");
+        const auto fast = cruiserWhite(at(Rig::Motor, {.lit = true}));
+        check(shows(fast, Mast, bearing) && !shows(fast, White, bearing), "only her upper white when made fast");
+        check(!cruiserWhite(at(Rig::Motor, {})).on, "both fittings dark by day");
         check(shows(launch, White, bearing), "the white light of a launch all round");
         check(shows(at(Rig::Sloop, sailing), Mast, bearing) == astern, "the Sloop's under sail aft");
         check(shows(at(Rig::Ketch, {.lit = true, .manned = true}), Mast, bearing) == !astern, "the Tiki's masthead ahead");
@@ -83,10 +92,16 @@ int main() {
     // The harbour boats read the switches back exactly, with the registration in the fraction.
     for (const float turns : {0.f, .37f, .9999f}) {
         const auto manned = at(Rig::Motor, {.lit = true, .manned = true});
-        const float w = harbour(manned, turns) + 17.f / 32.f;
-        const unsigned packed = unsigned(w) >> 1;
+        const float mode = harbour(manned, turns);
+        const unsigned packed = unsigned(mode) >> 1;
         check((packed & 7u) == 7u && (packed >> 3) == unsigned(turns * 256.f), "the packed switches");
-        check(unsigned(w) & 1u && std::round(32.f * (w - std::floor(w))) == 17.f, "the light and the registration");
+        // Anglers 883 to 885 use the same fractional field on the hard and afloat.
+        for (const int number : {875, 876, 877, 883, 884, 885})
+            for (float light : {-1.f, 0.f, mode}) {
+                const float w = light + (number - 860) / 32.f;
+                const auto code = std::round(32.f * (w - std::floor(w)));
+                check(std::floor(w + 1.f / 64.f) == light && code == number - 860, "the light and the registration");
+            }
     }
     return failures;
 }

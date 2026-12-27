@@ -1,0 +1,92 @@
+# Move out along the centre of the assembly aisle. Check the metering in the
+# room, in the door, outside, by the other sheds and above the roof.
+section isles
+windows off
+set cruise day
+set helm_hud 0
+set quality medium
+set scale 1
+set aa taa
+set sky clear
+set clouds off
+set wind 0
+set swell 0
+set time_of_day 8.67
+set drone -2381.824,7.826,-2743.526,93.683,-4.306,51
+wait .25
+until assets_loading == 0 90
+until bay_ready == 1 90
+until textures_coarse == 0 30
+until textures_changing == 0 30
+wait .16
+expect yard_boats == 9
+expect yard_hulls == 9
+expect yard_worklights > 12
+expect yard_pools <= 35
+expect eye_adaptation > .77
+expect eye_highlight_weight < .24
+capture assembly.png
+
+# A half-frame of daylight. Only the contribution of the highlights changes
+# in the reference at the end of this run.
+set drone -2363.19,3.4,-2743.26,92.819,3.261,57
+wait .24
+until assets_loading == 0 90
+wait .26
+expect eye_highlight_weight < .24
+capture opening.png
+set drone -2356,3.4,-2743.26,92.819,3.261,57
+wait .1
+set drone -2351,3.4,-2743.26,92.819,3.261,57
+wait .1
+expect eye_highlight_weight > .4
+expect eye_highlight_weight < .8
+set drone -2346,3.4,-2743.26,92.819,3.261,57
+wait .1
+set drone -2342,3.4,-2743.26,92.819,3.261,57
+wait .32
+expect eye_highlight_weight == 1
+expect eye_adaptation == .5
+capture outside.png
+set drone -2342.521,2.503,-2732.282,240.536,-8.679,56
+wait .25
+until assets_loading == 0 90
+until textures_changing == 0 20
+capture sill.png
+
+# Joinery is open a little. Outfitting has its shutter down.
+set drone -2362,3.4,-2697,90,0,57
+wait .14
+expect eye_adaptation > .77
+set drone -2362,3.4,-2790,90,0,57
+wait .12
+expect eye_adaptation == .5
+set drone -2372,22,-2742,90,-34,57
+wait .16
+expect eye_adaptation == .5
+expect eye_highlight_weight == 1
+set drone -2363.19,3.4,-2743.26,92.819,3.261,57
+set eye_highlight_weight 1
+wait .24
+until assets_loading == 0 90
+wait .26
+expect eye_adaptation > .77
+expect eye_highlight_weight == 1
+capture unweighted.png
+
+set time_of_day 21.75
+set drone -2381.824,7.826,-2743.526,93.683,-4.306,51
+wait .26
+until assets_loading == 0 90
+wait .27
+expect yard_worklights > 12
+expect yard_lit == 1
+expect yard_pools <= 35
+expect eye_adaptation > .09
+expect eye_adaptation < .32
+capture night-shift.png
+set drone -2322,5,-2743,270,5,60
+wait .25
+expect eye_adaptation == 0
+capture night-doors.png
+quit

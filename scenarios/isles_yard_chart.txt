@@ -1,0 +1,61 @@
+# The piers occupy the chart's blue channel only. Four residents are
+# afloat. The boats on stands should never enter the contact list.
+section isles
+windows off
+set cruise day
+set helm_hud 0
+set quality medium
+set clouds off
+set time_of_day 21.3
+set sea calm
+set wind 0
+set swell 0
+until assets_loading == 0 60
+set boat_x -2198
+set boat_z -2750
+set boat_yaw 90
+set rider_view 1
+wait .6
+until bay_ready == 1 60
+until express_live == 1 5
+expect express_echoes == 4
+expect express_depth > 4
+capture harbour.png
+
+# Cross a grid scroll and view the open space from the other end.
+set boat_x -2274
+set boat_z -2722
+set boat_yaw -172
+wait .55
+expect express_echoes == 4
+expect express_depth > 4
+capture turning.png
+
+# Reset each player boat before changing helms to leave the trial area clear.
+tap R
+wait .3
+set cruise angler
+set time_of_day 11
+set boat_x -2209
+set boat_z -2746
+set boat_yaw 90
+set rider_view 1
+wait .55
+until bay_ready == 1 60
+until angler_charts > 0 5
+expect angler_echoes == 4
+capture angler.png
+tap R
+wait .3
+set cruise bowrider
+set boat_x -2225
+set boat_z -2753
+set boat_yaw 90
+set rider_view 1
+wait .55
+until bay_ready == 1 60
+until bow_chart_live == 1 5
+expect bow_chart_echoes == 4
+expect bow_chart_depth > 4
+capture bowrider.png
+quit

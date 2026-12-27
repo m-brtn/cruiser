@@ -1,0 +1,87 @@
+# The Sport Cruiser comes from the bay. One initial placement, then all the way
+# in, round to port, astern to check the way and make fast on the south pier.
+section isles
+windows off
+set cruise day
+set quality medium
+set clouds off
+set sea calm
+set wind 0
+set swell 0
+set time_of_day 10
+until assets_loading == 0 60
+set boat_x -2198
+set boat_z -2739.9
+set boat_yaw 90
+wait .5
+until bay_ready == 1 60
+expect fleet_route == 0
+expect yard_depth > 4
+expect yard_min_depth > 4
+tap K
+expect yard_moored == 0
+capture approach.png
+
+down W
+wait 5.75
+expect boat_x < -2237
+expect boat_speed > 10
+expect yard_depth > 4
+down A
+wait 3.12
+up W
+expect boat_yaw > 140
+expect boat_yaw < 160
+capture turn.png
+wait 5
+expect boat_yaw < -110
+expect yard_depth > 4
+expect yard_can_moor == 0
+wait 2.45
+up A
+wait 1
+expect yard_can_moor == 0
+down S
+wait .58
+up S
+wait 1.5
+expect boat_x < -2264
+expect boat_x > -2270
+expect boat_z < -2705
+expect boat_z > -2707
+expect boat_yaw > -103
+expect boat_yaw < -84
+expect boat_speed < .3
+expect yard_depth > 4
+expect yard_can_moor == 1
+capture alongside.png
+tap K
+wait 4
+expect yard_moored == 1
+expect yard_lines == 15
+expect boat_yaw > -91
+expect boat_yaw < -89
+expect boat_z < -2705.3
+expect boat_z > -2705.6
+capture secured.png
+set time_of_day 21
+set wind 7
+set swell .25
+down W
+wait 3
+up W
+expect yard_moored == 1
+expect boat_speed < .3
+expect boat_z < -2705.1
+expect boat_z > -2705.8
+expect boat_lamps == 58
+capture after-dark.png
+tap K
+expect yard_moored == 0
+down W
+wait 2.5
+up W
+expect boat_x > -2261
+expect boat_speed > 3
+expect boat_lamps == 57
+quit

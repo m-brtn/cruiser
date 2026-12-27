@@ -44,6 +44,34 @@ bool scroll() {
     }
     return true;
 }
+bool berths() {
+    demo::SoundingGrid<128, 80, 6> grid;
+    for (const glm::vec2 centre : {glm::vec2(-2232, -2736), glm::vec2(-2304, -2808)}) {
+        grid.survey(centre, seabed);
+        for (float z : {-2701.f, -2799.f}) {
+            float sum = 0, middle = 0;
+            bool valid = true;
+            const glm::vec2 pier(-2267.845f, z);
+            grid.footprint(pier, {42.155f, 2.1f}, [&](int x, int y, float cover) {
+                const auto point = centre + glm::vec2(x - 64, y - 40) * 6.f;
+                const auto offset = glm::abs(point - pier);
+                valid &= x >= 0 && x < 128 && y >= 0 && y < 80 && cover >= 0 && cover <= 1;
+                valid &= offset.x < 45.16f && offset.y <= 6.f;
+                valid &= grid.elevation(point) == seabed(point);
+                sum += cover;
+                if (offset.x < 3.f) middle += cover;
+            });
+            if (!valid || std::abs(sum - 84.31f / 6.f) > .001f || std::abs(middle - 1.f) > .001f) return false;
+        }
+    }
+    grid.survey({0, 0}, seabed);
+    int visits = 0;
+    grid.footprint({-2267.845f, -2701}, {42.155f, 2.1f}, [&](int, int, float) { ++visits; });
+    if (visits) return false;
+    grid.footprint({-384, -240}, {3, 3},
+                   [&](int x, int y, float cover) { visits += x == 0 && y == 0 && cover == 1 ? 1 : 100; });
+    return visits == 1;
+}
 } // namespace
 
-int main() { return scroll<96, 96, 4>() && scroll<128, 80, 6>() ? 0 : 1; }
+int main() { return scroll<96, 96, 4>() && scroll<128, 80, 6>() && berths() ? 0 : 1; }

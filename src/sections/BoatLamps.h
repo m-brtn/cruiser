@@ -81,6 +81,21 @@ struct Switches {
     bool burns(std::uint32_t circuit) const { return (on & circuit) != 0; }
 };
 
+// Sport Cruiser has two white running lights on one mesh. At a berth
+// her upper fitting alone shows all round. The sector bits are for that
+// pair and its glare only. Leave the other circuits on the common bank.
+inline Switches cruiserWhite(Switches lights) {
+    if (lights.burns(Side))
+        lights.on |= MastAhead | WhiteAft;
+    else
+        lights.on &= ~std::uint32_t(White);
+    return lights;
+}
+
+// Visual estimate in the great bay. Return distant deck lighting slots
+// to nearby craft and the waterfront. The lens, glare and switches stay on.
+inline float pool(float metres) { return 1.f - glm::smoothstep(200.f, 420.f, metres); }
+
 // Degrees from right ahead, clockwise, between which a lamp shows (COLREGS 21).
 struct Sector {
     float from = 0, to = 0;

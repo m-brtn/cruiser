@@ -22,6 +22,16 @@ float lampBearing(float3 world, float turns, float side, float inset) {
     return degrees(atan2(dot(to, float2(c, -s)) + side*inset, dot(to, float2(-s, -c))));
 }
 
+// A paired fitting identifies its two lenses in the frame of the
+// hull so the sectors stay with them when the boat heels or heaves.
+float whiteLens(bool mast, float3 world, uint on, float turns) {
+    if (!(on & (mast ? LAMP_MAST : LAMP_WHITE))) return 0.0;
+    const bool aft = (on & (mast ? LAMP_MAST_AFT : LAMP_WHITE_AFT)) != 0u, ahead = mast && (on & LAMP_MAST_AHEAD) != 0u;
+    if (!aft && !ahead) return 1.0;
+    const float astern = smoothstep(111.5, 113.5, abs(lampBearing(world, turns, 0.0, 0.0)));
+    return aft ? astern : 1.0 - astern;
+}
+
 // The share of its full brightness with which the lens shows here (COLREGS 21).
 float lampShows(float3 tint, float3 world, uint on, float turns, float inset) {
     if (tint.r < .3 && tint.b > .8*tint.g) return (on & LAMP_UNDERWATER) ? 1.0 : 0.0;
@@ -35,11 +45,7 @@ float lampShows(float3 tint, float3 world, uint on, float turns, float inset) {
     if (tint.b > .96) return (on & LAMP_DOCKING) ? 1.0 : 0.0;
     // A white lamp five metres over the sea is the one on a sailing mast.
     const bool mast = world.y > 5.0;
-    if (!(on & (mast ? LAMP_MAST : LAMP_WHITE))) return 0.0;
-    const bool aft = (on & (mast ? LAMP_MAST_AFT : LAMP_WHITE_AFT)) != 0u, ahead = mast && (on & LAMP_MAST_AHEAD) != 0u;
-    if (!aft && !ahead) return 1.0;
-    const float astern = smoothstep(111.5, 113.5, abs(lampBearing(world, turns, 0.0, 0.0)));
-    return aft ? astern : 1.0 - astern;
+    return whiteLens(mast, world, on, turns);
 }
 
 // A lit lens has the hue of its tint. Some of the models have it darker than others. The red and the green are held back:

@@ -1,0 +1,87 @@
+# Fixed and moving parts of Saltwind. The game samples the local weather at
+# each flag, including gusts, so allow its direction to differ from sea wind.
+section isles
+windows off
+set cruise day
+set helm_hud 0
+set clouds off
+set time_of_day 10
+set wind_from 270
+set wind 9
+set boat_x -2162
+set boat_z -2744
+set boat_yaw 90
+set drone -2115,108,-2614,303,-23,41
+wait .25
+until assets_loading == 0 60
+until bay_ready == 1 60
+expect yard_visible > 30
+expect yard_boats == 9
+expect yard_lit == 0
+expect yard_min_depth > 4.5
+wait .45
+capture overview.png
+set drone -2314,14.4,-2679,180,4,43
+wait .25
+until bay_ready == 1 60
+expect yard_wind_x > 2
+expect yard_flag_x > .79
+capture westerly.png
+set wind_from 90
+# The fly takes time to slew. Keep the last heading in a lull.
+wait .12
+expect yard_flag_x > .5
+wait .38
+expect yard_wind_x < -2
+expect yard_flag_x < -.79
+wait .3
+expect yard_flag_x < -.99
+capture easterly.png
+set wind 0
+wait .35
+expect yard_wind_x == 0
+expect yard_wind_z == 0
+expect yard_flag_x < -.99
+capture lull.png
+set wind_from 180
+set wind 9
+set drone -2303,3.8,-2799,273,7,49
+wait .33
+until bay_ready == 1 60
+expect yard_wind_z < -2
+expect yard_flag_z < -.79
+capture fitting.png
+set drone -2267,6,-2758,273,4,52
+wait .25
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .2
+expect yard_visible > 65
+expect yard_lines == 12
+capture basin.png
+set time_of_day 22
+wait .8
+expect yard_lit == 1
+capture night.png
+set drone -2127,84,-2884,238,-18,45
+wait .4
+until bay_ready == 1 60
+capture dark-overview.png
+set drone -1470,65,-2725,270,-3,27
+wait .35
+until bay_ready == 1 60
+expect yard_lines == 0
+capture distant.png
+# Look across from the north berth. The bow line on the other
+# side of the basin used to change detail before the spring.
+set drone -2239,6,-2795,143,-4.5,50
+wait .35
+until bay_ready == 1 60
+expect yard_lines == 12
+set time_of_day 11
+set drone -2301,2,-2784,274,4,54
+wait .4
+until bay_ready == 1 60
+expect yard_lit == 0
+capture back.png
+quit

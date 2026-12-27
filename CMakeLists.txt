@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 158ce592d275e6354db9d027920d53c4b3a3724a)
+    GIT_TAG 0a563762c1ecc54976a66e92251d605b0565d70d)
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -38,6 +38,7 @@ endif()
 option(CRUISER_ISLES "Build the great bay and the archipelago with five craft, without the town" OFF)
 
 include(assets_src/vessels/models.cmake)
+include(assets_src/yard/models.cmake)
 set(finish_colors
              strand/great-bay-plants.png
              materials/rock_face_03_diff_4k.jpg
@@ -75,7 +76,7 @@ set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm
                   materials/wood_mr.jpg materials/wood_normal.jpg
                   materials/foliage_normal.jpg
                   strand/great-bay-ground.png strand/great-bay-relief.png)
-set(finish_files vessels/CREDITS.md strand/placement.txt strand/tern-spit.txt strand/CREDITS.md
+set(finish_files yard/yard.txt yard/CREDITS.md vessels/CREDITS.md strand/placement.txt strand/tern-spit.txt strand/CREDITS.md
           strand/lagoon-garden.txt strand/tern-garden.txt strand/trial-ledge.txt strand/great-bay.survey
           strand/great-bay.plants
           aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md vegetation/CREDITS.md
@@ -88,7 +89,7 @@ if(CRUISER_ISLES)
     set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail)|great-bay-(plants|relief)")
     list(FILTER finish_colors EXCLUDE REGEX "${unused}")
     list(FILTER finish_data EXCLUDE REGEX "${unused}")
-    list(FILTER finish_files EXCLUDE REGEX "saltmarsh/|-garden|tern-spit|trial-ledge")
+    list(FILTER finish_files EXCLUDE REGEX "-garden|tern-spit|trial-ledge")
     # Keep the slots of the packed models, the tool rejects any others.
     file(STRINGS "${profile}" slots REGEX "^vessels/(jet-190|angler|sport-cruiser|bowrider)-")
     list(JOIN slots "\n" slot_lines)
@@ -109,7 +110,7 @@ if(CRUISER_ISLES)
     set(bay_pictures cruiser_bay_pictures)
 endif()
 set(cruiser_models
-    ${cruiser_vessels} strand/strand-key-lod0.glb strand/strand-branch-lod0.glb strand/tern-spit-lod0.glb
+    ${yard_models} ${cruiser_vessels} strand/strand-key-lod0.glb strand/strand-branch-lod0.glb strand/tern-spit-lod0.glb
     strand/corals.glb strand/reef-lagoon.glb strand/reef-lip.glb
     strand/strand-grass-lod0.glb strand/strand-grass-lod1.glb
     strand/strand-grass-lod2.glb strand/strand-grass-lod3.glb
@@ -194,7 +195,7 @@ quench_add_game(cruiser
     COOKED_ASSETS cruiser_shared cruiser_finishes ${bay_pictures} cruiser_sounds cruiser_licences
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/Slices.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
-            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
+            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/SaltwindYard.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
             src/sections/WaterSection.cpp src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
             src/sections/LastLightChart.cpp
             src/sections/SpitChart.cpp
@@ -365,6 +366,9 @@ quench_add_shaders(cruiser NAME demo_bay SOURCE shaders/bay.hlsl
 quench_add_shaders(cruiser NAME demo_baywood SOURCE shaders/baywood.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment
             surface_shadow_vs:vertex surface_shadow_fs:fragment)
+quench_add_shaders(cruiser NAME demo_yard SOURCE shaders/yard.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment
+            surface_local_shadows_fs:fragment surface_shadow_vs:vertex)
 quench_add_shaders(cruiser NAME demo_baygrass SOURCE shaders/baygrass.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment
             surface_shadow_vs:vertex)
@@ -456,6 +460,10 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(sounding_grid_tests PRIVATE src/sections)
     target_link_libraries(sounding_grid_tests PRIVATE quench_glm)
     add_test(NAME sounding_grid COMMAND sounding_grid_tests)
+    add_executable(berth_tests tests/BerthTests.cpp)
+    target_include_directories(berth_tests PRIVATE src/sections)
+    target_link_libraries(berth_tests PRIVATE quench_glm)
+    add_test(NAME berth_clearance COMMAND berth_tests)
     add_executable(shore_shadow_tests tests/ShoreShadowTests.cpp)
     target_include_directories(shore_shadow_tests PRIVATE src/sections)
     target_link_libraries(shore_shadow_tests PRIVATE quench_glm)
@@ -535,10 +543,12 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         set_tests_properties(${view} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
     # Keep narrow screens covered as the touch controls and the instrument cluster evolve.
-    foreach(view water_hud water_engine_menu_touch last_light_touch strategy_lifeline_touch strategy_flight_hud)
+    foreach(view water_hud water_engine_menu_touch isles_yard_touch last_light_touch strategy_lifeline_touch strategy_flight_hud)
         set(portrait_mode)
         if(view MATCHES "^strategy_")
             set(portrait_mode --strategy)
+        elseif(view MATCHES "^isles_")
+            set(portrait_mode --isles)
         endif()
         add_test(NAME ${view}_portrait COMMAND cruiser --mobile ${portrait_mode} --window 390x844 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
@@ -657,6 +667,19 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_angler.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_angler)
     set_tests_properties(water_angler PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    foreach(view isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
+                 isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall)
+        set(yard_window --frame-size 960x540)
+        if(view STREQUAL isles_yard_touch)
+            set(yard_window --mobile --window 844x390)
+        elseif(view STREQUAL isles_yard_horizon)
+            set(yard_window --frame-size 1440x810)
+        endif()
+        add_test(NAME ${view} COMMAND cruiser --isles ${yard_window} --offscreen --no-settings --no-audio
+            --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${view}.txt
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})
+        set_tests_properties(${view} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    endforeach()
     add_test(NAME tern_spit COMMAND cruiser --section spit --frame-size 960x540 --offscreen --no-settings --no-audio
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/tern_spit.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/tern_spit)

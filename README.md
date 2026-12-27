@@ -1,6 +1,6 @@
 # Cruiser: Saltbay
 
-Cruiser: Saltbay is a coastal boating game built on [Quench 0.43.0](https://github.com/m-brtn/Quench/releases/tag/v0.43.0).
+Cruiser: Saltbay is a coastal boating game built on [Quench 0.44.0](https://github.com/m-brtn/Quench/releases/tag/v0.44.0).
 Cruise a [great bay](#great-bay) under wooded mountains, fly the Cay 172 over the ridges or direct the fleet from the chart.
 
 [Try the WebGPU boating demo](https://m-brtn.github.io/Quench/?--helm) ·
@@ -511,12 +511,12 @@ changes the distance in metres). `set spit_bounce 1` enables the screen-space pa
 
 The game starts here (`build/release/cruiser`, or `--isles` with other options). A high island lies north of the archipelago, a horseshoe of 9 by
 7 km with its summit at 759 m. It holds a bay up to 5 km wide that opens towards the home waters through a mouth of
-3.3 km. The bed falls from the beaches to 30 m in the middle and 65 m at the mouth. The island is empty. A lighthouse
+3.3 km. The bed falls from the beaches to 30 m in the middle and 65 m at the mouth. [Saltwind yard](#saltwind-yard) lies on the west shore. A lighthouse
 stands on the western point of the mouth, and buoys mark the way in with green to port and red to starboard. All five
 craft start just inside the mouth, off its eastern headland and some 200 m from the woods. Take the Cay 172 for the
 mountains and the Jet 190 or the Bowrider for the beaches.
 
-Saltwind works out the relief as rivers do and decides where each of the 1.84 million plants stands, by height, slope,
+Saltwind works out the relief as rivers do and decides where each of the 1.85 million plants and stones stands, by height, slope,
 wind and moisture. The guide of its Highland pack (`Library/packs/highland/README.md`) names the species and their
 sources and says what is an estimate. In the game
 
@@ -551,6 +551,105 @@ python3 -B tools/assets/import_highland.py ../saltmarsh/Library
 x,z,altitude,heading[,speed[,bank]]` the plane (bank in degrees, positive to the right). Wait with `until bay_ready == 1 30`. `set bay_models 0` leaves only the
 pictures, for a comparison.
 
+#### Saltwind yard
+
+From the starting anchorage, clear the other boats and the floatplane first.
+Head west across the bay on about 275° for 4.7 km. Look for three sheds and
+a red-roofed loft up the coast from the western light. The quay faces east
+at X −2310, Z −2750. The gates at the back open onto a short service road.
+The coastal street and the town remain unbuilt.
+
+Slow down before the pier heads. Both inside faces are free. The piers
+are 84 m long and there is 93.8 m between them. The four boats outside
+are Angler 28s and Sport Cruisers. Keep clear of the launch ramp and
+the hoist well at the quay. In the trial, a Sport Cruiser entered at
+about four knots, turned to port and came alongside the south pier
+facing back out to sea.
+
+Approach parallel, take the way off and press **K**, **A** on the
+gamepad or **TIE** on the touch screen. Three lines go to the bitts.
+Press the same button again (**CAST** on touch) to leave. Changing
+boats leaves the lines on. **R** returns the selected boat to her
+original anchorage.
+
+The measured approach, turning pool and berth lanes have at least
+4.65 m of water at rest. The sample grid stops short of the piles,
+slipway and hoist. The sounder sees the top of the ramp. Depth is
+measured from the water surface, before subtracting draft.
+
+At the helm, the local chart distinguishes the quay, both piers and
+the hoist rails from the depth shading. The four boats afloat show
+as contacts. The chart widens narrow structures to one cell (6 m
+at this scale). The chart symbols leave the collision widths and
+the depth sounder unchanged.
+
+The mooring prompt uses game tolerances. The centre of the boat must
+be within 1.85 m of the intended position across the berth, heading
+within about 14° of the pier, moving below 0.95 m/s. The boat must fit
+between the ends and clear other boats. A damped spring resists surge,
+sway and yaw while leaving the boat free to roll, pitch and heave.
+For ease of play the controls stay in neutral with the helm amidships
+until you cast off. An engine left running continues to idle.
+Each eye bears on a post. The span to the moving cleat can bend over
+the board edge and the D section. The bend is a visual approximation.
+The line does not apply an extra force where it meets the timber.
+Line stretch, fender compression and drive clearance with the helm
+or trim off centre are approximations. A visiting boat at the piers
+reserves its full length and beam, with an estimated half metre on
+each side and one metre at each end. Boats can lie opposite each
+other on either side of the same pier. The cranes are parked and
+the two boats on stands stay ashore.
+
+Each flag follows the local wind at its halyard. The two hoist rings
+hold the cloth as the fly falls into folds in a lull. The amount of
+lift, the folds and the time to swing round are visual estimates.
+
+At night, selected
+windows, the quay, the pier edges and the masts give a fix from the
+water. Close lights fade as their pools shrink on screen. The far view
+keeps 183 luminous points in a single draw, at the same positions as
+the fittings. Terrain and fog can hide them. The sea horizon depends
+on both the height of the eye and that of each lamp. The response to
+distance is a visual estimate and excludes atmospheric refraction.
+Up to 35 of the yard's 61 lamps cast light on surfaces at once, leaving
+at least 29 light slots for the rest of the scene. The extra lighting
+that a boat casts on nearby surfaces fades between 200 and 420 m in
+the great bay. Those distances are estimates. The luminous lenses
+and their distant glints use independent ranges.
+The white light at a berth follows the game's mooring convention.
+
+Behind the sheds the survey found about 67.6 ha of connected low ground
+with a smoothed slope below 5%. An 18 m strip fits round the foothills
+for about 3,435 m with room to link up to the service lane. This is a terrain
+study. Drainage, creeks, trees, ground work and flood levels still have
+to be considered when laying out the town.
+
+The [asset list](assets_src/yard/CREDITS.md) and [site plan](assets_src/yard/yard.txt)
+ship with the game. With Saltwind alongside the checkout, verify the exported
+yard with `python3 -B tools/assets/import_yard.py ../saltmarsh/Library --check`.
+The site and its [terrain](#great-bay) use the same coordinates.
+Run `ctest --preset release -R '^(isles_yard|berth_clearance)'` for the short checks.
+The [full crossing](scenarios/isles_yard_voyage.txt) starts from the normal
+anchorage and uses the helm all the way to the south berth. The
+[night approach](scenarios/isles_yard_night.txt) starts 28 m outside the
+pier heads, turns to starboard and ties up at the north pier in a light
+swell. It also checks the lights when casting off. For the
+[night visibility study](scenarios/isles_yard_horizon.txt), compare the
+same bearing from the water and from a height of 140 m. At 23.2 km
+the lamps should be visible only in the higher view. Compare the views
+below and above the ridge, then in mist and clear air.
+
+```sh
+build/release/cruiser --isles --offscreen --frame-size 1440x810 --no-settings --no-audio \
+    --user-dir build/yard-lights --script scenarios/isles_yard_horizon.txt
+```
+
+With Pillow installed, run `python3 tools/check_yard_lights.py build/yard-lights`.
+The same tool can read `build/release/checks/isles_yard_horizon` after
+CTest. It compares the contrast at the centre of the frame to both
+sides of the sight line. Look at the images as well, especially the
+faint masthead near 20 km.
+
 ### Controller
 
 Free cruise and Last Light use the first connected SDL gamepad. The prompts
@@ -561,6 +660,7 @@ menus, **A** to confirm and **B** to go back.
 | Where | Controls |
 | --- | --- |
 | At the helm | **RT** ahead, **LT** astern, left stick to steer. Release both triggers to coast. |
+| Saltwind yard | **A** makes fast at a free berth or casts off. |
 | Ignition | Press the left stick to stop or start the engines. Release both triggers before starting. |
 | Camera | **Y** cycles views. Look around with the right stick. Press it to restore the chase camera. D-pad up and down zoom in chase view. |
 | Free cruise | **B** opens Fleet in the home bay. **Back / View** opens Last Light. |
@@ -1657,7 +1757,7 @@ to check all packed models against the original cook and bindings.
 
 `CRUISER_ISLES` builds a smaller version for the browser: the great bay and the
 archipelago, with the Jet 190, Angler, Bowrider, Sport Cruiser and Cay 172. It ships only
-their models and the islands' plants, at every authored level except the
+the fleet, the yard and the islands' plants, at every authored level except the
 closest trees, with textures of up to 1024 pixels a side. Build `host-tools` first. The build needs Emscripten.
 
 ```sh
@@ -1687,7 +1787,24 @@ python3 tools/bench_fleet.py --before build/reference/cruiser --after build/rele
     --out build/fleet-comparison --rounds 2 --size 1440x810 --frames
 ```
 
-The benchmark runs the same [sixteen views](scenarios/bench) in both orders
+For the great bay, add `--routes yard` to the command. The
+[yard route](scenarios/bench/yard.txt) covers fourteen views, including
+the far shore by night, the flight over the hoist, the piers in both
+lights, the shops, a tree-lined lane and a control looking away from
+the yard. It waits for the texture changes to finish and records the
+resident texture memory of the entire scene. The last view repeats the
+first from the same eye to check what stays resident on return. It also
+works against a build of the great bay before the yard existed.
+With `--routes yard approach`, a second
+[route](scenarios/bench/approach.txt) measures Sport Cruiser crossing
+the distance where the buildings load at night and turning between
+the piers during the day. Wait for other game runs to finish before measuring.
+Check thermal status in `samples.csv` and compare the median and the
+99th percentile as well as draw counts, shadow triangles and lights.
+For ray-capable builds, compare the instance count and memory used by
+ray tracing at the end of each region too.
+
+By default the benchmark runs the same [sixteen views](scenarios/bench) in both orders
 on Metal. It sets the render scale to 100%, keeps TAA, clouds and water
 reflections on and checks the actual resolution, AA, water level and shadow
 map size recorded for each sample. High uses High water and 4096 shadows.
@@ -1708,7 +1825,7 @@ Add `--routes bridge underway` when both builds support the two steering
 stations. The script can set and verify the mode on each marine route with
 `--before-indirect` and `--after-indirect`. Omit either flag for historical
 builds. The HTML and CSV files include the measured mode for both builds.
-The separate coastal route keeps its original graphics settings.
+The coast, yard and approach routes keep their original lighting settings.
 
 For a single-build comparison of Sky, Screen and Hybrid, run
 

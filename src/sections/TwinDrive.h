@@ -49,6 +49,15 @@ struct TwinDrive {
         return {};
     }
 
+    void instanceOf(Scene& scene, const TwinDrive& first) {
+        shield.instanceOf(scene, first.shield);
+        for (std::size_t i = 0; i < units.size(); ++i) {
+            units[i].leg.instanceOf(scene, first.units[i].leg);
+            units[i].fore.instanceOf(scene, first.units[i].fore);
+            units[i].rear.instanceOf(scene, first.units[i].rear);
+        }
+    }
+
     static glm::mat4 hub(const glm::mat4& hull, bool shafts, float side, float helm, float trim) {
         const V mirror(side, 1, 1);
         if (shafts) return glm::rotate(glm::translate(hull, yachtHub * mirror), shaftPitch, across);

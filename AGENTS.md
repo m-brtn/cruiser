@@ -85,6 +85,14 @@ that version. Only then add it to the catalog.
 
 ## Lettering
 
+- Put lettering on models in textures. Never build letters, numbers, dial scales,
+  printed marks or logos from geometry. This includes paper labels, signs, tool
+  stamps and small markings. Model the sheet, folds, plate or casting itself.
+  Bake any visible stamping or embossing into its normal and roughness maps.
+- Share the print across copies, keep the full mip chain and check that the text
+  stays upright and legible nearby without shimmering or bleeding at a distance.
+- Consider SDF or MSDF for signs viewed at widely different scales. Use a shared
+  font atlas for dynamic text and the interface.
 - Every name, number, scale and label on a model is set in a real typeface, never drawn by hand from strokes or a grid.
   Saltwind's `AGENTS.md` has the rules for it and for registrations.
 - After importing a model, read each text on it from half a metre on both sides.
@@ -331,6 +339,26 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   and starboard readings at idle and under power, then switch to Pilot
   and check that the extra voices stop. The scenarios are
   `water_instruments`, `water_audio` and `water_triple`.
+
+## Saltwind yard
+
+- Keep the quay, slip, pier faces, bitts and contact bodies together in
+  Saltwind's site plan. Check the installed export with
+  `python3 -B tools/assets/import_yard.py ../saltmarsh/Library --check`.
+  Match the far waterfront to the near models. Keep the distant points
+  at the lamps and the flags on their halyards through each level change.
+- A new visitor to the great bay needs a route in `WaterSection::yardHull`.
+  Measure her full beam, overhangs, drives and cleats in the frame used by
+  `SaltwindYard.cpp`. Check the rubbing faces on both sides, an approach to
+  the pier head, all three lines and the space to cast off. Switch boats
+  and check that occupied berths stay occupied. Keep boats on stands off
+  the local chart.
+- Run `ctest --preset release -R '^(isles_yard|berth_clearance)'` and check the
+  [day crossing and night approach](README.md#saltwind-yard) under power.
+  Inspect the waterline, depth, fenders and signs from the helm and from
+  the air. Compare the lights across open water, behind the ridge and
+  in mist with `tools/check_yard_lights.py`. Measure the `yard` and
+  `approach` routes in `tools/bench_fleet.py` after changing the scene.
 
 ## Coastal planting
 

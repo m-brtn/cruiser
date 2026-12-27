@@ -1,0 +1,220 @@
+# Points of contact outside the normal route to a free berth.
+# Use Sport Cruiser. Her stern drives overhang the swim step.
+section isles
+windows off
+set cruise day
+set helm_hud 0
+set quality low
+set scale .56
+set aa none
+set time_of_day 8.35
+set wind 0
+set swell 0
+set sea calm
+set clouds off
+until assets_loading == 0 60
+
+# Back straight into the south pier head.
+set boat_x -2207
+set boat_z -2701
+set boat_yaw -90
+wait .45
+until bay_ready == 1 60
+down S
+wait 6.6
+up S
+expect boat_x > -2218.2
+expect boat_x < -2217.5
+expect boat_speed > -.3
+expect boat_speed < .3
+expect yard_clearance > -.18
+expect yard_can_moor == 0
+capture astern.png
+wait .6
+
+# The mobile hoist occupies the well. Do not pass beneath its gear.
+set boat_x -2265
+set boat_z -2742
+set boat_yaw 90
+wait .45
+until bay_ready == 1 60
+down W
+wait 6.5
+up W
+expect boat_x > -2288.5
+expect boat_x < -2287.5
+expect boat_speed > -.3
+expect boat_speed < .3
+expect yard_depth > 4
+expect yard_clearance > -.18
+capture hoist.png
+wait .6
+
+# The depth sounder and keel should both find the slipway.
+set boat_x -2265
+set boat_z -2770
+set boat_yaw 90
+wait .45
+until bay_ready == 1 60
+expect yard_depth > 4
+down W
+until boat_x < -2281 7
+expect yard_depth > 1.8
+expect yard_depth < 2.2
+wait 4.5
+up W
+wait .6
+expect boat_x > -2305
+expect boat_x < -2291
+expect yard_depth < .9
+expect yard_can_moor == 0
+capture slip.png
+
+# Come across both breasted boats from outside. The stem must stop
+# at the boat, before reaching the piles behind her.
+set boat_x -2250
+set boat_z -2833
+set boat_yaw 180
+wait .45
+until bay_ready == 1 60
+down W
+wait 6.5
+up W
+expect boat_z > -2813.5
+expect boat_z < -2812.8
+expect yard_clearance > -.18
+expect yard_can_moor == 0
+capture cruiser.png
+wait .6
+set boat_x -2288
+set boat_z -2667
+set boat_yaw 0
+wait .45
+until bay_ready == 1 60
+down W
+wait 6.5
+up W
+expect boat_z > -2688.6
+expect boat_z < -2688
+expect yard_clearance > -.18
+capture angler.png
+wait .6
+
+# Bare seawall beside the ramp.
+set boat_x -2265
+set boat_z -2779
+set boat_yaw 90
+wait .45
+until bay_ready == 1 60
+down W
+wait 7
+up W
+expect boat_x > -2302.6
+expect boat_x < -2302
+expect yard_depth > 4.5
+expect yard_clearance > -.18
+capture wall.png
+
+# Nearby pools of light, a single batch of static buildings across
+# the bay, then just glints. Only indoor work lights run by day.
+expect yard_grouped == 0
+expect yard_pools <= 35
+expect yard_glints == 0
+expect yard_floodlights == 0
+set time_of_day 22
+wait .6
+until bay_ready == 1 60
+expect yard_floodlights == 1
+expect yard_glints == 1
+expect yard_pools > 16
+expect yard_pools <= 35
+# Keep a share of the light budget for the fleet. Looking back
+# from above the gate used to fill the whole local light buffer.
+set drone -2440,20,-2750,90,-6.49,68
+wait .35
+until bay_ready == 1 60
+expect yard_glints == 1
+expect yard_pools <= 35
+expect lights < 64
+capture hillside.png
+set drone -2190,3,-2750,270,1.35,68
+wait .35
+until bay_ready == 1 60
+expect yard_glints == 1
+expect yard_pools <= 35
+expect lights < 64
+capture approach.png
+set drone -1470,65,-2725,270,-3,40
+wait .3
+until bay_ready == 1 60
+expect yard_grouped == 1
+expect yard_glints == 1
+expect yard_pools > 0
+expect yard_pools < 9
+expect yard_hulls == 6
+expect yard_floodlights > 0
+expect yard_floodlights < .3
+expect yard_lit == 1
+set drone -1210,75,-2725,270,-3,45
+wait .3
+until bay_ready == 1 60
+expect yard_floodlights == 0
+expect yard_pools == 0
+expect yard_lit == 1
+expect yard_glints == 1
+set drone 2240,2.7,-2368,274.8,0,40
+wait .25
+until bay_ready == 1 60
+expect yard_grouped == 1
+expect yard_glints == 1
+expect yard_visible == 2
+expect yard_hulls == 0
+expect yard_pools == 0
+capture across.png
+
+# Cross the hand-off in both directions. The lamps do not double
+# during the overlap. Hold the current version in the dead band.
+set drone -1770,8,-2750,270,0,40
+wait .12
+until bay_ready == 1 60
+expect yard_grouped == 1
+set drone -1820,8,-2750,270,0,40
+wait .12
+until bay_ready == 1 60
+expect yard_grouped == 0
+expect yard_glints == 1
+set drone -1770,8,-2750,270,0,40
+wait .12
+until bay_ready == 1 60
+expect yard_grouped == 0
+expect yard_visible > 10
+expect yard_hulls == 9
+set drone -1720,8,-2750,270,0,40
+wait .12
+until bay_ready == 1 60
+expect yard_grouped == 1
+expect yard_glints == 1
+set time_of_day 11
+wait .4
+expect yard_pools == 0
+expect yard_glints == 0
+expect yard_lit == 0
+
+# Cross the roof once in the clear and once too low.
+set cruise cay172
+set drone -2260,44,-2631,316,-4,45
+wait .24
+until assets_loading == 0 60
+until bay_ready == 1 60
+set plane_at -2292,-2742,46,270,40
+wait 1.7
+expect plane_grounded == 0
+capture over.png
+set drone -2270,27,-2690,305,-12,44
+wait .24
+until bay_ready == 1 60
+set plane_at -2324,-2742,9,270,40
+until plane_grounded == 1 2
+expect plane_altitude > 6
+capture hangar.png
+quit

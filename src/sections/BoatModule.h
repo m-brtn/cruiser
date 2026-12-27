@@ -84,9 +84,11 @@ struct BoatModule {
 
     // A second hull shares uploaded vertex/index buffers, with its own
     // transform, LOD, shadow participation and electronics state.
-    void instanceOf(Scene& scene, const BoatModule& original) {
+    void instanceOf(Scene& scene, const BoatModule& original, quench::render::MaterialId replace = {},
+                    quench::render::MaterialId with = {}) {
         for (size_t level = 0; level < cuts.size(); ++level) {
             for (auto part : original.cuts[level]) {
+                if (replace && part.surface == replace) part.surface = with;
                 part.instance = scene.addInstance({.mesh = part.mesh,
                                                     .material = part.surface,
                                                     .visible = false,

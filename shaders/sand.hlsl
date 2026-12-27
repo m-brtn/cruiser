@@ -11,6 +11,7 @@
 #define QUENCH_SURFACE_SUN_FILTER lagoonShadow
 #if !defined(CRUISER_COAST) && !defined(CRUISER_CAY)
 #define CRUISER_BOATS 1
+#define QUENCH_SURFACE_TRACED_SUN deckRays
 #define QUENCH_SURFACE_LOCAL
 #endif
 #include "quench/Surface.hlsli"
@@ -19,6 +20,12 @@
 #include "IslandShade.hlsli"
 #include "HelmPanel.hlsli"
 #if !QUENCH_SURFACE_HIT
+#if defined(CRUISER_BOATS)
+#include "WorkshopLight.hlsli"
+float3 deckRays(QuenchSurfaceInput i,float3 outside) {
+    return onStands(i.world) ? outside*roomSun(roomPoint(i.world,assembly),assembly) : outside;
+}
+#endif
 #if !defined(CRUISER_COAST)
 #include "CabinLight.hlsli"
 // Opaque reflections run before the ocean. Intersect the reflected view
@@ -62,6 +69,10 @@ float4 seaBelowHull(QuenchSurfaceInput i, float3 R, float roughness, float3 sunl
 // also be present on sister ships, swim steps and exterior furniture.
 float4 deckEnvironment(QuenchSurfaceInput i, QuenchSurface s, float3 R, float roughness,
                        float3 sunlight, inout float3 ambient) {
+#if defined(CRUISER_BOATS)
+    [branch] if (onStands(i.world))
+        return workshopLight(roomPoint(i.world,assembly),assembly,s.normal,R,roughness,sunlight,ambient);
+#endif
     const float4 deck = quenchMaterial.params[1];
     [branch] if (deck.x == -11.) return seaBelowHull(i,R,roughness,sunlight);
     [branch] if ((deck.x != -6. && deck.x != -3.) || !quenchHasTexture(3)) return 0.;
@@ -95,6 +106,10 @@ float4 deckEnvironment(QuenchSurfaceInput i, QuenchSurface s, float3 R, float ro
 // obstruction at the waterline so a wide filter cannot pick up the bed itself.
 // Mix the sun's refracted path with the sky directly overhead under a hull.
 float lagoonShadow(QuenchSurfaceInput i, float visibility) {
+#if defined(CRUISER_BOATS)
+    [branch] if (onStands(i.world))
+        return visibility*roomSun(roomPoint(i.world,assembly),assembly);
+#endif
     const float depth = quenchMaterial.params[0].w - i.world.y;
     const float range = distance(quenchFrame.cameraPos.xyz, i.world);
     [branch] if (i.custom.x <= 0.0 || quenchMaterial.params[0].z <= 0.0 || depth < 0.08 || depth > 9.0 ||
@@ -462,20 +477,7 @@ QuenchSurface apartment(QuenchSurface s, QuenchSurfaceInput i) {
     return s;
 }
 
-// The same crushed rock shows through the binder and exposed concrete.
-// Use the continuous derivatives before wrapping the tile. The crack field
-// in alpha spans several metres instead of repeating at the grain scale.
-float4 roadSample(float2 uv) {
-    return quenchTexture2.SampleGrad(quenchSampler2,frac(uv),ddx(uv),ddy(uv));
-}
-void aggregateNormal(inout QuenchSurface s, float2 slope, float3 axis, float3 across) {
-    const float3 bump = axis*slope.x + across*slope.y;
-    s.normal = normalize(s.normal+bump-s.normal*dot(s.normal,bump));
-}
-float fractureDepth(float2 p, float wash, float grit) {
-    const float2 bend = float2(valueNoise(p*0.49),valueNoise(p.yx*0.6+33.4));
-    return roadSample((p+0.48*bend+0.046*wash+0.011*grit)/8.71).a;
-}
+#include "RoadMix.hlsli"
 
 // uv.x measures metres out from the asphalt. uv.y is the signed offset
 // from the spine. Only the spine has painted shoulders and a double line.
@@ -484,11 +486,9 @@ void pavingFinish(inout QuenchSurface s, float2 p, float2 uv, float w, float was
     const float edge = -uv.x;
     const float lane = abs(uv.y);
     const float main = (1.0-smoothstep(4.0,4.38,lane))*smoothstep(-71.0,-70.0,p.y);
-    const float4 rock = roadSample(p*0.83);
-    const float4 coarse = roadSample(float2(0.351*p.x+0.252*p.y,0.351*p.y-0.252*p.x));
-    const float gravel = rock.b-0.44;
-    const float stone = 0.21*grit+0.97*gravel+0.48*(coarse.b-0.44);
-    const float bloom = valueNoise(p*0.23+wash*0.09)-0.5;
+    float gravel, stone, bloom;
+    float2 slope;
+    crushedStone(p,grit,wash,gravel,stone,bloom,slope);
     const float rut = lerp(abs(edge-1.6),abs(lane-2.06),main);
     const float tire = 1.0-smoothstep(0.05,0.46,abs(rut-0.79)+0.13*wash);
     // Sawn service trenches with bitumen along the ragged joins.
@@ -532,8 +532,6 @@ void pavingFinish(inout QuenchSurface s, float2 p, float2 uv, float w, float was
     s.albedo = s.albedo*(1.0-0.23*tarPit)+float3(0.135,0.113,0.081)*quartz;
     s.roughness = 0.82-0.14*tire-0.08*patch+0.08*seal+0.19*stone-0.21*quartz;
     height += 0.0021*stone-0.002*seal-0.011*loose;
-    const float2 big = coarse.rg-0.5;
-    const float2 slope = 1.57*(rock.rg-0.5)+0.91*float2(0.81*big.x-0.585*big.y,0.585*big.x+0.81*big.y);
 
     // Worn thermoplastic, broken up most strongly in the wheel paths.
     const float aa = clamp(0.36*w,0.003,0.10);
@@ -1355,6 +1353,9 @@ float3 lampWash(QuenchSurfaceInput i, float2 outward, float level) {
 // The glow of the lit water on the lowest metres of a hull. The sun's net over it is the engine's
 // (MaterialDesc::waterLight); the underwater lamps throw theirs by the same map.
 float3 seaReturn(QuenchSurfaceInput i, float3 n, float pixel, bool fleet) {
+#if defined(CRUISER_BOATS) && !QUENCH_SURFACE_HIT
+    [branch] if (onStands(i.world)) return 0.;
+#endif
     const float4 map = quenchMaterial.params[3];
     const float h = i.world.y - map.w;
     const float3 L = quenchFrame.sunDir.xyz;
@@ -1399,12 +1400,27 @@ float registrationMark(float2 p, int number, float pixel) {
     return ink*sandShows(0.143,pixel);
 }
 
-// Exterior UVs are in local metres. The sign of V identifies the side.
-float3 sternMark(float3 albedo, float2 uv, float pixel, int number, float2 center, float scale) {
-    float2 mark=float2(-(uv.x-center.x)*sign(uv.y),abs(uv.y)-8.0-center.y)/scale;
+float3 hullMark(float3 albedo, float2 mark, float pixel, int number, float scale) {
+    mark /= scale;
     [branch] if(abs(mark.x)<0.89 && abs(mark.y)<0.16 && pixel<0.115*scale)
         albedo=lerp(albedo,float3(0.009,0.028,0.042),registrationMark(mark,number,pixel/scale));
     return albedo;
+}
+
+// Exterior UVs are in local metres. The sign of V identifies the side.
+float3 sternMark(float3 albedo, float2 uv, float pixel, int number, float2 center, float scale) {
+    float2 mark=float2(-(uv.x-center.x)*sign(uv.y),abs(uv.y)-8.0-center.y);
+    return hullMark(albedo,mark,pixel,number,scale);
+}
+
+// On the yard boats the figures sit just under the bow rail.
+// Undo the stretch and half the skew at the measured stations on
+// each shell, as on Bowrider. The marks read upright from the pier.
+float3 yardMark(float3 albedo, float2 uv, float pixel, int number, bool sport) {
+    float2 d=float2(uv.x,abs(uv.y)-8.) - (sport ? float2(-4.25,.664) : float2(-2.28,.858));
+    d.x = -(d.x + (sport ? .01 : .04)*d.y)*sign(uv.y);
+    d *= sport ? float2(1.07,1.26) : float2(1.04,1.04);
+    return hullMark(albedo,d,pixel,number,sport ? .54 : .50);
 }
 
 QuenchSurface pilotPaint(QuenchSurface s, float2 uv, float pixel, int serial) {
@@ -1592,7 +1608,18 @@ QuenchSurface sand(QuenchSurfaceInput i) {
     }
     if (quenchMaterial.params[1].x == -12.0) {
         QuenchSurface lens = quenchStandardSurface(i);
-        const float shows = lampShows(i.color.rgb, i.world, uint(i.custom.w + .5), i.custom.x, quenchMaterial.params[1].z);
+        const uint on = uint(i.custom.w + .5);
+#if defined(CRUISER_BOATS)
+        // The two white windows on Sport Cruiser share a material. The
+        // fourth parameter puts their dividing plane in waterline space.
+        const float split = quenchMaterial.params[1].w;
+        if (split > 0.) {
+            const float light = whiteLens(i.local.y > split, i.world, on, i.custom.x);
+            lens.emissive = quenchMaterial.params[1].y * light * float3(.97,1.,.91);
+            return lens;
+        }
+#endif
+        const float shows = lampShows(i.color.rgb, i.world, on, i.custom.x, quenchMaterial.params[1].z);
         lens.emissive = quenchMaterial.params[1].y * shows * lampColor(i.color.rgb);
         return lens;
     }
@@ -1737,6 +1764,8 @@ QuenchSurface sand(QuenchSurfaceInput i) {
                 s.emissive += night*float3(1,0.59,0.28)*s.albedo*(0.62/(1.0+2.7*dy*dy+dz*dz));
             } else if (i.color.a<0.03) {
                 [branch] if (i.color.a>0.008) s=pilotPaint(s,i.uv,pixel,serial);
+                else if (serial>=23 && serial<=28)
+                    s.albedo=yardMark(s.albedo,i.uv,pixel,860+serial,false);
                 else if (serial>=15 && serial<=17)
                     s.albedo=sternMark(s.albedo,i.uv,pixel,860+serial,float2(3.23,0.595),0.50);
                 else if (serial==18 || serial==19)
@@ -1955,7 +1984,11 @@ QuenchSurface sand(QuenchSurfaceInput i) {
             if (sportHull) {
                 if (i.uv.x < 0.25 && i.uv.y > 0.105 && i.uv.y < 0.895) {
                     const float2 panel = enamelMetres(i.uv);
-                    s.albedo=sternMark(s.albedo,float2(panel.x,quarterSide*(8.0+panel.y)),pixel,871,float2(5.14,0.65),0.60);
+                    const int registration = int(quenchMaterial.params[1].w);
+                    const float2 uv = float2(panel.x,quarterSide*(8.0+panel.y));
+                    s.albedo = registration >= 880 && registration <= 891
+                        ? yardMark(s.albedo,uv,pixel,registration,true)
+                        : sternMark(s.albedo,uv,pixel,registration,float2(5.14,.65),.60);
                 }
             } else {
                 // Tender instances share the launch mesh and material. Recover

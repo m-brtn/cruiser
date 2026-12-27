@@ -1,0 +1,117 @@
+# A second Sport Cruiser trial, beginning at rest 28 m outside the
+# pier heads. Wind from the south and a small swell from the east.
+section isles
+windows off
+set helm_hud 0
+set cruise day
+set quality high
+set scale 1
+set aa taa
+set shadow_size 2048
+set cascades 3
+set clouds on
+set sea calm
+set wind_from 196
+set wind 3.2
+set swell .18
+set swell_period 7
+set swell_from 115
+set time_of_day 21.3
+until assets_loading == 0 60
+set boat_x -2198
+set boat_z -2766.52
+set boat_yaw 94.554
+wait .36
+until bay_ready == 1 60
+expect wind > 3.1
+expect swell > .16
+expect yard_glints == 1
+capture gate.png
+
+# Come in just under four knots. Check the contacts from the helm.
+down W
+wait .5
+up W
+gamepad attach
+gamepad axis righttrigger .223
+until boat_x < -2220 25
+expect boat_speed < 2.4
+expect yard_depth > 4
+capture between.png
+tap V
+until boat_x < -2241 25
+expect express_live == 1
+expect express_echoes == 4
+expect yard_depth > 4
+capture coming.png
+tap C
+# Turn before reaching the foot of the launch ramp.
+until boat_x < -2248 25
+expect boat_speed < 2.4
+expect yard_depth > 4
+
+# Starboard this time. Keep the drives clear of the slip and the piles.
+gamepad axis leftx .781
+until boat_yaw < 48 16
+capture reach.png
+set drone -2210,26,-2690,313,-17,40
+until boat_yaw < 14 16
+expect yard_clearance > .05
+expect yard_depth > 4
+capture stage.png
+set drone off
+# At the closest pass to the foot of the ramp (X -2278), the hull
+# projects about four metres towards it. Keep over six metres clear.
+until boat_yaw < -15 12
+expect boat_x > -2268
+expect yard_depth > 4.65
+until boat_yaw < -45 16
+expect yard_depth > 4
+capture line-up.png
+until boat_yaw < -87.6 16
+gamepad axis leftx 0
+gamepad axis righttrigger 0
+wait 1.3
+down S
+wait .8
+up S
+wait 1.3
+expect yard_depth > 4
+expect yard_can_moor == 1
+capture alongside.png
+tap K
+wait 5
+expect yard_moored == 1
+expect yard_lines == 15
+expect boat_lamps == 58
+expect boat_speed < .25
+expect boat_speed > -.25
+expect boat_x > -2250
+expect boat_x < -2247
+expect boat_z < -2794
+expect boat_z > -2795
+expect boat_yaw < -88
+expect boat_yaw > -92
+expect yard_clearance > .05
+capture moored.png
+gamepad detach
+set drone -2235,4.2,-2784,306,-7.7,44
+wait .45
+capture home.png
+set drone -2197,32,-2784,255,-21,45
+wait .42
+capture plan.png
+set drone off
+
+# At cast-off the helmsman has the docking lights until speed builds.
+tap K
+expect yard_moored == 0
+expect boat_lamps == 63
+down W
+wait 4
+up W
+expect boat_x > -2241
+expect boat_speed > 3
+expect boat_lamps == 57
+capture off.png
+quit

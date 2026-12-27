@@ -1,0 +1,218 @@
+# Measured by tools/bench_fleet.py --routes yard. The old coast and the
+# yard use the same positions and camera angles. Render the boat, wind,
+# clouds and water normally, after each camera move has finished loading.
+section isles
+windows off
+set cruise day
+set helm_hud 0
+set manual_graphics on
+set quality high
+set scale 1
+set aa taa
+set cascades 3
+set shadow_size 4096
+set clouds on
+set reflections on
+set dither 0
+set wind_from 141
+set wind 5
+set swell .15
+until assets_loading == 0 60
+
+# From the far side of the bay. The yard is just the exterior and its lights.
+set time_of_day 22
+set drone 2310,4,-2360,274.813,0.037,43
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .72
+until textures_coarse == 0 15
+until textures_changing == 0 15
+expect texture_mib > 0
+capture yard_outer.png
+perf_begin yard_outer
+wait 3.5
+perf_end
+
+set time_of_day 22
+set drone -1260,5,-2641,275.860,0.107,43
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .72
+until textures_coarse == 0 15
+until textures_changing == 0 15
+expect texture_mib > 0
+capture yard_shore.png
+perf_begin yard_shore
+wait 3.5
+perf_end
+
+# On the individual models, with only the larger pools of light.
+set time_of_day 22
+set drone -1875,4,-2705,275.749,0.383,43
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .72
+until textures_coarse == 0 15
+until textures_changing == 0 15
+expect texture_mib > 0
+capture yard_inbound.png
+perf_begin yard_inbound
+wait 3.5
+perf_end
+
+# In flight, facing inland.
+set time_of_day 8.35
+set drone -2100,97,-2639,297.588,-19.966,43
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .72
+until textures_coarse == 0 15
+until textures_changing == 0 15
+expect texture_mib > 0
+capture yard_air.png
+perf_begin yard_air
+wait 3.5
+perf_end
+
+# The same two views by day and at night.
+set time_of_day 8.35
+set drone -2241,2.7,-2741,273.532,2.329,47
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .72
+until textures_coarse == 0 15
+until textures_changing == 0 15
+expect texture_mib > 0
+capture yard_halls.png
+perf_begin yard_halls
+wait 3.5
+perf_end
+
+set time_of_day 22
+wait .8
+until textures_coarse == 0 15
+until textures_changing == 0 15
+expect texture_mib > 0
+capture yard_night.png
+perf_begin yard_night
+wait 3.5
+perf_end
+
+set time_of_day 22
+set drone -2248,4,-2707,266.730,-0.817,44
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .72
+until textures_coarse == 0 15
+until textures_changing == 0 15
+expect texture_mib > 0
+capture yard_alongside.png
+perf_begin yard_alongside
+wait 3.5
+perf_end
+
+set time_of_day 8.35
+wait .8
+until textures_coarse == 0 15
+until textures_changing == 0 15
+expect texture_mib > 0
+capture yard_day.png
+perf_begin yard_day
+wait 3.5
+perf_end
+
+# Close to the shop equipment and the lift.
+set time_of_day 8.35
+set drone -2279,9,-2767,264.685,-6.604,45
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .72
+until textures_coarse == 0 15
+until textures_changing == 0 15
+expect texture_mib > 0
+capture yard_ramp.png
+perf_begin yard_ramp
+wait 3.5
+perf_end
+
+set time_of_day 8.35
+set drone -2316,3,-2713,311.186,0.000,52
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .72
+until textures_coarse == 0 15
+until textures_changing == 0 15
+expect texture_mib > 0
+capture yard_drums.png
+perf_begin yard_drums
+wait 3.5
+perf_end
+
+set time_of_day 8.35
+set drone -2289,3,-2815,273.468,5.185,47
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .72
+until textures_coarse == 0 15
+until textures_changing == 0 15
+expect texture_mib > 0
+capture yard_office.png
+perf_begin yard_office
+wait 3.5
+perf_end
+
+# Inside the trees at the edge of the service road.
+set time_of_day 8.35
+set drone -2441,2.7,-2816,240.642,1.794,62
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .72
+until textures_coarse == 0 15
+until textures_changing == 0 15
+expect texture_mib > 0
+capture yard_grove.png
+perf_begin yard_grove
+wait 3.5
+perf_end
+
+# Control, looking away from the yard.
+set time_of_day 8.35
+set drone 1060,40,-250,7.595,-7.529,52
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .72
+until textures_coarse == 0 15
+until textures_changing == 0 15
+expect texture_mib > 0
+capture yard_away.png
+perf_begin yard_away
+wait 3.5
+perf_end
+
+# Give the yard time to release its local models. Compare the original eye
+# and lighting again after visiting the pier and all three sheds.
+set time_of_day 22
+set drone 2310,4,-2360,274.813,0.037,43
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait 2.4
+until textures_coarse == 0 15
+until textures_changing == 0 15
+expect texture_mib > 0
+capture yard_return.png
+perf_begin yard_return
+wait 3.5
+perf_end
+quit

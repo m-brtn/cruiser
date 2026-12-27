@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Berth.h"
 #include "CruiserMenu.h"
 #include "Demo.h"
 
@@ -9,14 +10,6 @@
 #include <span>
 
 namespace demo::harbour {
-// All bearings here use the boat convention (-Z forward). The Cay model
-// faces +Z. Aim it between the outer keys, clear for a 700 m takeoff run.
-struct Berth {
-    int route;
-    glm::vec2 at;
-    float yaw;      // degrees
-    glm::vec2 half; // beam and length at the waterline
-};
 inline constexpr std::array home{
     Berth{0, {6, -163}, 4, {1.88f, 6.7f}},
     Berth{5, {-32, -162}, -19, {1.3f, 3.3f}},
@@ -55,16 +48,6 @@ inline constexpr int index(int route, std::span<const Berth> berths = home) {
     for (int i = 0; i < int(berths.size()); ++i)
         if (berths[i].route == route) return i;
     return 0; // dawn, storm, night and Saltwind all use the sport cruiser
-}
-
-// Reserve both the last mooring and the reset berth. Use the full footprint
-// (including wings and overhangs) even when physics only sees the waterline.
-inline bool clearToMoor(const Berth& boat, std::span<const Berth> homes, std::span<const Berth> moorings) {
-    const auto radius = [](const Berth& b) { return b.route == 7 ? 7.8f : glm::length(b.half) + 1.5f; };
-    const auto overlaps = [&](const Berth& other) {
-        return other.route != boat.route && glm::distance(boat.at, other.at) < radius(boat) + radius(other);
-    };
-    return std::ranges::none_of(homes, overlaps) && std::ranges::none_of(moorings, overlaps);
 }
 
 // Lift away from the deck before crossing the pier. Interpolate the orbit

@@ -93,12 +93,14 @@ float3 localChart(float2 q, float2 dx, float2 dy, float aa, float heading) {
     // 300 metres either side of the boat. +Z points south, as do the
     // image rows. Interpolate depths before colouring the shoreline.
     float2 scale = (300.0/308.0)*map.zw;
-    float2 echo = quenchTexture1.SampleGrad(quenchSampler1,map.xy+q*scale,dx*scale,dy*scale).rg;
+    float3 echo = quenchTexture1.SampleGrad(quenchSampler1,map.xy+q*scale,dx*scale,dy*scale).rgb;
     float depth = echo.r*25.5 - 2;
     float3 c = lerp(float3(.16,.57,.49),float3(.014,.071,.149),smoothstep(1.7,7.0,depth));
     c = lerp(c,float3(.65,.55,.39),1.0-smoothstep(-.25,.25,depth));
     float contour = min(abs(depth-2),min(abs(depth-5),abs(depth-10)));
     c *= 1.0 - .28 * lineAA(contour,.10,.018*aa);
+    // The light fill traces the quay and the piers at the six-metre chart scale.
+    c = lerp(c,float3(.87,.78,.58),smoothstep(.08,.58,echo.b));
     c = lerp(c,float3(.98,.47,.03),smoothstep(.17,.57,echo.g));
     float range = length(q);
     c = lerp(c,ice,.32*lineAA(range-154,1.6,aa));
@@ -115,12 +117,12 @@ float3 localChart(float2 q, float2 dx, float2 dy, float aa, float heading) {
 float3 radar(float3 grid, float2 q, float2 dx, float2 dy, float aa, float angle, float hdg) {
     float4 map = quenchMaterial.params[3];
     float2 scale = (150.0 / 168.0)*map.zw;
-    float2 signal = quenchTexture1.SampleGrad(quenchSampler1,map.xy+q*scale,dx*scale,dy*scale).rg;
+    float3 signal = quenchTexture1.SampleGrad(quenchSampler1,map.xy+q*scale,dx*scale,dy*scale).rgb;
     float r = length(q);
     float phase = frac((angle - atan2(q.x,-q.y+.00001))/6.2831853);
     float afterglow = exp2(-4.3*phase);
     float land = 1.0-smoothstep(.062,.091,signal.x);
-    float strength = max(.81*land, smoothstep(.055,.65,signal.y));
+    float strength = max(.81*max(land, signal.b), smoothstep(.055,.65,signal.y));
     float3 returnColor = lerp(float3(.025,.69,.32),float3(1,.54,.04),saturate(signal.y*3));
     float3 c = grid + returnColor*strength*(.46+.76*afterglow);
     c += float3(.02,.31,.14)*(exp2(-24*phase)+.12*afterglow);

@@ -1,0 +1,388 @@
+// Paint, pressed roofing, wharf timbers and night work at Saltwind.
+// A flag is rigged at its left edge. The whole instance yaws to the
+// local Weather::windAt vector. Here the folds travel towards the fly.
+#define QUENCH_SURFACE_SUN_FILTER yardSun
+#define QUENCH_SURFACE_TRACED_SUN yardRays
+#define QUENCH_SURFACE_ENVIRONMENT yardEnvironment
+#include "quench/Surface.hlsli"
+
+#if defined(QUENCH_STAGE_VERTEX)
+// These cards represent the image of the sources in the eye. They have
+// no light volume, cast no shadows and pass through the usual depth and
+// atmospheric tests. The four corners of each lens share its true centre.
+void shoreLight(inout QuenchVertexIn v, InstanceData instance) {
+    float3 centre = v.position - float3(.125*v.uv,0);
+    float3 world = mul(instance.model,float4(centre,1)).xyz;
+    float3 eye = quenchFrame.cameraPos.xyz;
+    float dist = max(1., length(eye-world));
+    float3 ray = mul((eye-world)/dist, (float3x3)instance.model);
+    float3 right = normalize(float3(ray.z,0,-ray.x) + float3(1.e-5,0,0));
+    float3 up = cross(ray,right);
+    float2 heights = max(0., float2(eye.y,world.y)-instance.custom.y);
+    // Tangents to sea level on a sphere of radius 6371 km. No refraction.
+    float horizon = 3570.*(sqrt(heights.x)+sqrt(heights.y));
+    float haze = .15*smoothstep(24.,78.,dist) + .85*smoothstep(125.,530.,dist);
+    float show = haze*(1.-smoothstep(.88*horizon,max(horizon,1.),dist));
+    // Estimated output with the inverse-square falloff compressed for a
+    // dark-adapted eye. Quench applies extinction by mist and sea haze.
+    float gain = 1./sqrt(1.+dist*dist/3220000.);
+    float pixel = 2.*quenchFrame.screen.w / max(.1,length(quenchFrame.viewProjStable[1].xyz));
+    float radius = .084 + dist * max(.00215, 3.40*pixel);
+    v.position = centre + .19*ray + radius*(right*v.uv.x + up*v.uv.y);
+    v.normal = ray;
+    v.color.a = show*gain;
+}
+
+void yardFly(inout QuenchVertexIn v, InstanceData instance) {
+    if (instance.custom.w < -.5) {
+        // Each end stays on its fitting. Carry the strand normals and the
+        // tangent of the yarn with the two reaches of the supported line.
+        // The four-metre catalog span is centred on its length. The eye
+        // is at +2 and the cleat at -2. Match WarpGuide::bend.
+        float t = saturate((2.-v.position.z)*.25);
+        float2 h = instance.custom.xy*float2(t,1.-t);
+        float bridge = instance.custom.z*t-1.-instance.custom.w;
+        float slope = bridge < min(h.x,h.y) ? -.25*instance.custom.z :
+                       .25*(h.x<h.y ? -instance.custom.x : instance.custom.y);
+        v.position.y += min(min(h.x,h.y),bridge);
+        v.normal.z -= slope*v.normal.y;
+        v.normal = normalize(v.normal);
+        v.tangent.y += slope*v.tangent.z;
+        v.tangent.xyz = normalize(v.tangent.xyz);
+        return;
+    }
+    if (instance.custom.w < .5) return;
+    if (instance.custom.w > 1.5) {
+        shoreLight(v,instance);
+        return;
+    }
+    float u = saturate((v.position.x + 1.8) / 3.6);
+    float h = v.position.y / 2.1;
+    // Estimated opening in light air through a gentle breeze. Fold the
+    // hanging cloth about the upper cringle. Keeping the radius of every
+    // point preserves the diagonal length to the lowest free corner.
+    float pull = smoothstep(.55, 4.65, instance.custom.y);
+    float3 du = float3(3.6,0,0), dh = float3(0,2.1,0);
+    if (pull < 1.) {
+        float2 offset = float2(3.6*u,2.1*(1.-h));
+        float a = atan2(offset.x,max(1.e-5,offset.y));
+        float open = lerp(.105,1.,pull);
+        float fold = .102*sqrt(max(0.,1.-open*open));
+        float theta = a*open, phi = fold*sin(9.6*a);
+        float3 r = float3(sin(theta)*cos(phi),-cos(theta)*cos(phi),sin(phi));
+        // Tangent as the material turns away from the fixed hoist.
+        float3 t = open*float3(cos(theta)*cos(phi),sin(theta)*cos(phi),0.) +
+                   9.6*fold*cos(9.6*a)*float3(-sin(theta)*sin(phi),cos(theta)*sin(phi),cos(phi));
+        v.position = float3(-1.8,2.1,0) + length(offset)*r;
+        du = 3.6*(sin(a)*r + cos(a)*t);
+        dh = 2.1*(sin(a)*t - cos(a)*r);
+    }
+
+    // As the cloth opens, pay for travelling folds out of the flat span.
+    // The hem moves little at the pole. Keep wave phase through gusts.
+    float p = quenchFrame.cameraPos.w * 7.6 + instance.custom.z;
+    float a = u*10.4 - p + .8*h;
+    float b = u*17. - p*1.35 - h*1.7;
+    float d = a*.86 - h;
+    float fly = .236*pull;
+    float wave = fly*(sin(a) + .43*sin(b));
+    float x = -.24545*pull*pull, y = -.19142*pull;
+    v.position += u*float3(x, y + fly*.31*sin(d), wave);
+    du += float3(x, y + fly*.31*(sin(d)+u*8.944*cos(d)),
+                 wave + u*fly*(10.4*cos(a)+7.31*cos(b)));
+    dh += float3(0, -u*fly*.09672*cos(d), u*fly*(.8*cos(a)-.731*cos(b)));
+    v.normal = normalize(cross(du,dh));
+}
+#endif
+
+#if defined(QUENCH_STAGE_FRAGMENT)
+#include "RoadMix.hlsli"
+#include "SurfaceRelief.hlsli"
+#include "WorkshopLight.hlsli"
+#include "YardFinish.hlsli"
+
+// The bars are part of the crowned surface in the catalog. Both UV
+// coordinates measure distance in metres to a painted edge. Bare pavement
+// has two negative coordinates. Sample across the join in world space.
+QuenchSurface yardPaving(QuenchSurface s, QuenchSurfaceInput i) {
+    const float2 p = i.world.xz - float2(-2310,-2750);
+    const float w = length(fwidth(p));
+    const float fine = 1.-smoothstep(.017,.062,w);
+    const float wash = valueNoise(p*float2(2.6,.55))-.5;
+    const float stain = valueNoise(p*.68)-.5;
+    const float grit = (valueNoise(p*37.)-.5)*fine;
+    float gravel, stone, bloom;
+    float2 slope;
+    crushedStone(p,grit,wash,gravel,stone,bloom,slope);
+    const float centre = p.x+100.5;
+    const float edge = min(centre+4.396,15.4-centre);
+    const float rut = abs(abs(centre)-2.08);
+    const float track = 1.-smoothstep(.09,.49,abs(rut-.79)+.14*wash+.13*stain);
+    const float close = 1.-smoothstep(.076,.27,w);
+    const float rough = smoothstep(-.33,.21,.76*stain+.54*wash+.3*gravel+.16*grit);
+    const float sand = smoothstep(-.15,.42,bloom+.23*wash-.21*grit);
+    const float damage = rough*(1.-smoothstep(.03,1.04,edge));
+    // Cutbacks around two reinstated service trenches. The yard's old lane
+    // has a sealed edge against the concrete lip, and swept wheel paths.
+    float2 a=abs(p-float2(-99.46,-34.16))-float2(3.12,.51);
+    float2 b=abs(p-float2(-95.26,36.69))-float2(.73,1.48);
+    const float cut=min(max(a.x,a.y),max(b.x,b.y))+.033*grit+.035*wash;
+    const float seam = edge-.276+.017*grit+.022*stain+damage*(.068*grit+.061*wash+.03*stone);
+    const float gutter = 1.-smoothstep(-.01,.01+w*.42,seam);
+    const float caulk = (1.-smoothstep(.005,.031+w,min(abs(cut),abs(seam))))*close;
+    const float fill = 1.-smoothstep(-.01,.016+w,cut);
+    const float large = fractureDepth(p,wash,grit);
+    const float small = fractureDepth(p.yx*1.65+3.46,stain,grit);
+    const float block = smoothstep(-.17,.23,stain+.39*bloom+.18*wash);
+    const float split = saturate(max(large*(.24+.88*block+.33*damage),
+        small*(.12+.43*rough+.63*damage))*(1.-.95*fill)*close);
+    // Fine, high-contrast cut faces and pits in the binder. Filter the
+    // stone and marking together under the same screen footprint.
+    const float quartz = smoothstep(.20,.51,gravel+.12*wash)*fine;
+    const float pit = 1.-smoothstep(-.31,-.17,gravel+.16*grit);
+    const float toe = exp(-max(0.,edge)*9.);
+    const float dust = (.31+.39*rough)*(1.-smoothstep(.04,.77,edge));
+    const float level = max(.26,1.+.42*bloom+.22*stain+.17*wash+.94*stone-.14*track-.24*fill);
+    float3 tar = float3(.076,.075,.074)*lerp(float3(.92,.93,.97),float3(1.17,1.09,.97),sand);
+    tar = tar*level*(1.-.25*pit)+float3(.125,.108,.086)*quartz;
+    tar = lerp(tar,float3(.232,.211,.183)*(.86+.5*wash+.49*stone+.34*stain),gutter);
+    tar = lerp(tar,float3(.175,.127,.089)*(.81+.59*stone),dust);
+    const float chip = .014*grit-.010*gravel+.008*wash;
+    const float margin = min(i.uv.x,i.uv.y);
+    const float aa = clamp(.24*w,.001,.012);
+    const float inside = smoothstep(-aa,aa,margin+chip-.003);
+    const float flake = smoothstep(.16,.54,.67*grit-.83*stone+.44*wash+.22*track+.19*rough);
+    const float life = saturate(.95+.22*stain+.43*stone+.22*wash-.18*track-.093*rough-.91*flake);
+    const float coverage = inside*life;
+    const float paint = coverage*(1.-.42*split);
+    s.albedo = lerp(tar,i.color.rgb*(.82+.31*stone+.13*wash+.11*grit),paint);
+    s.albedo *= (1.-.7*split)*(1.-.54*caulk)*(1.-.56*toe);
+    s.roughness = lerp(.81-.15*track-.09*fill+.09*caulk+.18*stone-.16*quartz,.63+.17*stone,paint);
+    s.occlusion *= (1.-.66*toe)*(1.-.55*split);
+    s.normal=i.normal;
+    aggregateNormal(s,slope*(1.-.22*track+.28*damage-.34*gutter-.37*paint),float3(1,0,0),float3(0,0,1));
+    // Approximate height of the remaining binder, thermoplastic and fines.
+    return relief(s,i.world,.0019*stone+.0021*paint-.006*split-.003*caulk);
+}
+
+QuenchSurface saltwindYard(QuenchSurfaceInput i) {
+    float kind = quenchMaterial.params[0].x;
+    QuenchSurface s = yardStock(i,kind);
+    if (i.custom.w > 1.5) {
+        // A small core with a softer skirt. Most of the light lands in a
+        // pixel even at low resolution, without covering the dark gaps.
+        float d2 = dot(i.uv, i.uv);
+        s.opacity = i.color.a * (.21*exp2(-37.*d2) + .023*exp2(-6.*d2));
+        s.albedo = 0.;
+        s.emissive = i.color.rgb*9.5;
+        return s;
+    }
+    if (kind == 15.) {
+        // The opaque sign plate carries coverage in RGB and distance in
+        // the unused alpha. Use the filtered colour at a distance. Only
+        // sharpen the edge when a texel covers several screen pixels.
+        float2 footprint = fwidth(i.uv) * quenchMaterial.params[0].zw;
+        float useField = 1.-smoothstep(.42,1.05,max(footprint.x,footprint.y));
+        float paper = saturate(.5+(s.opacity-.5)/max(.002,fwidth(s.opacity)));
+        // The teal sail and the navy type share a plate. Select the ink
+        // by chroma, keeping a single sample for light and dark signs.
+        float teal = step(.12,s.albedo.g-s.albedo.r);
+        float3 ink = lerp(quenchMaterial.params[1].rgb,quenchMaterial.params[2].rgb,teal);
+        // Correct coverage only in the edge texels. Keep the chalking
+        // and runoff baked into the colour at full magnification.
+        float3 colour = sqrt(max(0., s.albedo));
+        float3 span = (1.-sqrt(ink))*sqrt(i.color.rgb);
+        colour += (paper-s.opacity)*span*useField;
+        s.albedo = saturate(colour)*saturate(colour);
+        s.opacity = 1.;
+    }
+    // Restore normalTexture.scale in the tangent plane without sampling
+    // the map twice. The macroscopic folds of the cladding follow below.
+    float strength = quenchMaterial.params[0].y;
+    float3 detail = s.normal - i.normal*dot(s.normal, i.normal);
+    s.normal = normalize(s.normal+(strength-1.)*detail);
+    [branch] if (kind==28.) {
+        // Sailcloth luminance covers two metres. The shared yarn relief
+        // covers only 21 cm. Keep the two pitches independent.
+        float2 grain=i.uv*(2./.21);
+        s.normal=quenchNormalFromMap(i,quenchTexture2.Sample(quenchSampler2,grain).rgb);
+        s.normal=normalize(lerp(i.normal,s.normal,strength));
+        return s;
+    }
+    [branch] if (kind==26.) {
+        // The large chart is two full curtains. The reinforcement under
+        // the coloured laminate has a much finer, shallow basket weave.
+        // Fade before individual yarns drop below the pixel footprint.
+        float2 p=float2(i.uv.x,frac(i.uv.y*2.))*float2(14.3048,4.856)-.142;
+        float hem=min(min(p.x+.019,14.0398-p.x),min(p.y,4.572-p.y));
+        float distance=min(abs(hem-.048),min(abs(p.y-1.511),abs(p.y-3.033)));
+        float2 weave=p/float2(.00169,.00185);
+        // Slight wandering of the scrim where the stock has stretched.
+        weave+=s.normal.zy*.71+s.roughness*1.41;
+        float2 width=fwidth(weave);
+        float resolve=1.-smoothstep(.18,.5,max(width.x,width.y));
+        float filter=max(.0004,.68*fwidth(distance));
+        float fringe=1.-smoothstep(.0012-filter,.0012+filter,abs(distance-.011));
+        float pressed=1.-smoothstep(.011-filter,.011+filter,distance);
+        float contact=(1.-smoothstep(.003,.019,filter));
+        s.albedo*=1.-contact*(.286*fringe+.127*pressed);
+        s.roughness+=contact*(.041*fringe-.068*pressed);
+        [branch] if (resolve>0.) {
+            float2 xy=frac(weave)*6.2831853;
+            float2 w=sin(xy);
+            float2 turn=cos(xy);
+            float2 slope=w*(.057+.024*turn.yx)*resolve;
+            float3 woven=quenchNormalFromMap(i,float3(.5+.5*slope,1.));
+            s.normal=normalize(s.normal+woven-i.normal);
+            float rib=turn.x+turn.y-.46*turn.x*turn.y;
+            s.albedo*=1.+.029*rib*resolve;
+            s.roughness=clamp(s.roughness+.019*rib*resolve,.24,.89);
+        }
+        return s;
+    }
+    [branch] if (kind==25.) {
+        // Traffic turns out of the stair opening and follows the aisle.
+        // Leave mill scale under the kick rail and along the far wall.
+        YardRoom room=roomAt(i.custom.w);
+        float3 p=roomPoint(i.world,room);
+        float2 at=float2(-p.z,p.x+room.depth);
+        float variation=clamp(s.albedo.g*3.-.43,-.41,.4);
+        float throat=length(float2(at.x-10.367,min(0.,at.y-3.84)));
+        float walk=length(float2(max(0.,at.x-10.01),at.y-3.27));
+        float distance=p.y>4. ? min(throat,walk) :
+            length(float2(max(0.,abs(at.x-9.662)-.693),max(0.,at.y-10.53)));
+        float pass=1.-smoothstep(.087,.96,distance+.17*variation);
+        float toe=p.y>4. ? min(min(at.y-.195,13.139-abs(at.x)),length(float2(
+            max(0.,.49-abs(at.x-10.367)),at.y-6.026))) :
+            min(1.195-abs(at.x-9.662),11.339-at.y);
+        float dust=1.-smoothstep(.03,.46,toe+.11*variation);
+        float covered=1.-smoothstep(.02,.197,toe);
+        s.albedo*=lerp(float3(.82,.83,.827),float3(1.12,1.15,1.16),pass);
+        s.albedo*=lerp(float3(1.,1.,1.),float3(.78,.608,.481),dust)*(1.-.49*covered);
+        s.roughness=clamp(s.roughness+.141*dust-.071*pass-.076*variation,.25,.93);
+        s.metallic=saturate(s.metallic+.112*pass-.33*dust);
+        s.occlusion*=1.-.39*covered;
+        [branch] if (p.y>4.) {
+            // The alpha plane contains both stores decks. Each pair of
+            // strips overlaps by half a metre at the centre of the aisle.
+            float right=step(0.,at.x);
+            float band=(i.custom.w<.2?0.:2.)+right;
+            float2 uv=float2(.5+(at.x-(right-.5)*13.25)/13.75,.25*(band+at.y/6.5));
+            float2 rate=1./float2(13.75,26.);
+            float clear=quenchTexture1.SampleGrad(quenchSampler1,uv,rate*ddx(at),rate*ddy(at)).a;
+            s.albedo*=.32+.68*clear;
+            s.occlusion*=saturate(.07+1.17*clear);
+            s.roughness=lerp(.75,s.roughness,clear);
+        }
+        return s;
+    }
+    [branch] if (kind==23. || kind==24.) {
+        // A stock wiper and a wiper carrying pump parts share the same
+        // weave. Only the latter receives their baked local visibility.
+        float clear=kind==23. ? s.opacity : 1.;
+        float oil=1.-smoothstep(.07,.38,dot(s.albedo,float3(.21,.72,.07)));
+        s.albedo*=.19+.81*clear;
+        s.occlusion*=saturate(.06+1.25*clear);
+        s.roughness=lerp(.91,.55,oil);
+        s.opacity=1.;
+        return s;
+    }
+    float3 p = i.world;
+    float night = i.custom.x;
+    // The production hall and stock room also run a day shift.
+    if (kind == 16.) {
+        // Keep the optical face separate from the pool of light. The four
+        // trays have satin reflectors and recessed lens cups. Integrate each
+        // row to its mean radiance before the cells can alias in motion.
+        float2 footprint = fwidth(i.uv);
+        float power = 2.4;
+        if (i.uv.x >= 2.) {
+            float2 uv = i.uv - float2(2.,0.);
+            float2 tray = abs(uv - float2(12.,8.));
+            float2 edge = min(tray, float2(12.,8.) - tray);
+            float2 cell = frac(uv) - .5;
+            float radius = length(cell);
+            float filter = max(footprint.x,footprint.y);
+            float lens = 1.-smoothstep(.143-.42*filter,.193+.42*filter,radius);
+            float bezel = 1.-smoothstep(.27-.33*filter,.38+.33*filter,radius);
+            float spread = saturate(1. - 2.75*radius);
+            float light = .23 + .66*bezel + .7*spread + 12.8*lens;
+            float gap = smoothstep(.032-.5*filter,.115+.5*filter,min(edge.x,edge.y));
+            power = lerp(light,1.56,smoothstep(.15,.55,filter));
+            power *= lerp(.13 + .87*gap,.956,smoothstep(.28,1.29,filter));
+            // Compensate for coverage loss as an entire module approaches
+            // a few pixels. Do not flare the panel in a glancing close-up.
+            power += 8.6*smoothstep(.41,1.61,min(footprint.x,footprint.y));
+            s.albedo *= .40;
+        }
+        s.emissive += i.color.b<.62 ? 17.*float3(1.,.73,.46) : power*float3(.921,.969,1.);
+    }
+    if (kind > 0. && kind < 5.) {
+        float3 lamp = kind == 1. ? float3(1.22,.93,.61) :
+                      kind == 2. ? float3(1.61,.71,.22) :
+                      kind == 3. ? float3(11.,8.1,5.3) : float3(16.,.48,.08);
+        // Warm blocks of working light behind the alternating dark panes.
+        // Leave the blinds and steel glazing bars opaque against the glass.
+        if (kind < 3.) {
+            float across = abs(s.normal.z)>.65 ? p.x : p.z;
+            float pane = valueNoise(float2(floor(across*.82),floor(p.y*.54)));
+            float ceiling = .65 + .35 * smoothstep(.1,.93,frac(p.y*.48));
+            lamp *= (.44 + .35*pane) * ceiling;
+        }
+        s.emissive += night * lamp;
+    }
+    // Keep the colours of the works through the weathered enamel and
+    // zinc maps. The catalog far batch has the same mean reflectance.
+    if (kind == 5. || kind == 6. || kind == 10. || kind == 11. || kind == 14.) {
+        s.albedo = min(.94, .18*i.color.rgb + s.albedo*float3(1.70,1.93,2.36));
+    }
+    if (kind == 12. || kind == 17.) {
+        s.albedo = min(.92, .23*i.color.rgb + s.albedo*float3(3.02,3.27,3.78));
+    }
+    if (kind == 17.) {
+        // A rolled lock seam. The axial pitch is an estimate.
+        float phase=i.uv.y/.137-.5*i.uv.x;
+        float amount=1.-smoothstep(.059,.54,fwidth(phase));
+        float fold=amount*(1.-smoothstep(.009,.049,abs(frac(phase)-.5)));
+        s.albedo*=1.-.26*fold;
+        s=relief(s,i.world,.0027*fold);
+    }
+    if (kind == 20.) {
+        float top=saturate(-i.normal.y);
+        float3 sun=quenchFrame.sunColor.rgb*(saturate(quenchFrame.sunDir.y)*quenchFrame.sunDir.w/QUENCH_PI);
+        float dust=.92+.116*valueNoise(p.xz*.87)+.04*valueNoise(p.xy*8.6);
+        s.emissive+=(quenchFrame.skyAmbient.rgb+sun*(.23+.46*top))*dust*(1.12+.32*top);
+    }
+    if (kind == 5. || kind == 6.) {
+        bool roof = kind == 6.;
+        float3 along = roof || abs(i.normal.z)>.65 ? float3(1,0,0) : float3(0,0,1);
+        float q = dot(p,along) * (roof ? 1.64 : 3.32);
+        float show = 1. - smoothstep(.18,.56,fwidth(q));
+        float a = frac(q);
+        float fold = smoothstep(.33,.446,a) * (1.-smoothstep(.555,.671,a));
+        float lip = smoothstep(.18,.426,a)*(1.-smoothstep(.426,.5,a)) -
+                    smoothstep(.5,.574,a)*(1.-smoothstep(.574,.82,a));
+        s.normal = normalize(s.normal + along * lip * show * .38);
+        float marks = valueNoise(float2(dot(p,along)*2.1, roof ? p.z*.19 : p.y*.16));
+        s.albedo *= (1.-.17*show*fold)*(.85+.2*marks);
+    }
+    if ((kind==5. || kind==18. || kind==19.) && i.custom.w>0. && i.custom.w<=.375)
+        return sheetExposure(s,i,kind);
+    if (kind == 9.) return yardPaving(s,i);
+    if ((kind == 7. || kind == 13. || kind==21. || kind==22.) && i.normal.y>.84)
+        return yardSlab(s,i,kind==13. || ((kind==21. || kind==22.) && i.color.b<i.color.r*.25));
+    if (kind == 7. || kind == 8.) {
+        float2 at = p.xz - float2(-2310,-2750);
+        float rough = valueNoise(at*.41);
+        float fine = valueNoise(at*3.1);
+        s.albedo *= .82 + .17*rough + .11*fine;
+        float damp = 1.-smoothstep(.04,.77,p.y+fine*.21);
+        s.albedo *= lerp(1.,.38,damp);
+        s.roughness *= 1.-.38*damp;
+    }
+    return s;
+}
+#endif
+#define QUENCH_SURFACE_VERTEX yardFly
+#define QUENCH_SURFACE saltwindYard
+#include "quench/SurfaceEntries.hlsli"

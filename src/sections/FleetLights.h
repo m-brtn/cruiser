@@ -128,16 +128,21 @@ private:
     }
 
 public:
-    void update(Scene& scene, const FleetBoat& boat, const glm::mat4& pose, const boatlamps::Switches& switches,
-                V eye) const {
-        glares.shine(scene, pose, eye, boat.lod < 0 ? boatlamps::Switches{} : switches);
+    void update(Scene& scene, const FleetBoat& boat, const glm::mat4& pose, const boatlamps::Switches& switches, V eye,
+                float pool) const {
+        update(scene, boat.lod, pose, switches, eye, pool);
+    }
+
+    void update(Scene& scene, int lod, const glm::mat4& pose, const boatlamps::Switches& switches, V eye,
+                float pool) const {
+        glares.shine(scene, pose, eye, lod < 0 && pool > 0 ? boatlamps::Switches{} : switches);
         const auto rotation = glm::mat3(pose);
         // A shielded strip under the dash hood lights the real hands,
         // legends and throttle. No exposed bulb in the driver's sightline.
         if (dialWash)
             scene.setLight(dialWash, {.type = quench::render::LightType::Spot,
                                       .color = {1.f, .87f, .71f},
-                                      .intensity = switches.on && boat.lod >= 0 && boat.lod < 2 ? .25f : 0.f,
+                                      .intensity = switches.on && lod >= 0 && lod < 2 ? .25f * pool : 0.f,
                                       .position = V(pose * glm::vec4(.583f, 1.194f, -.158f, 1)),
                                       .direction = rotation * V(0, -.8f, -.6f),
                                       .range = .62f,
@@ -150,7 +155,7 @@ public:
             d.position = V(pose * glm::vec4(d.position, 1));
             d.direction = rotation * d.direction;
             // What falls on the deck does not depend on where the camera stands, the lens alone has a sector.
-            if (boat.lod < 0 || !switches.burns(lamp.circuit)) d.intensity = 0;
+            d.intensity *= lod >= 0 && switches.burns(lamp.circuit) ? pool : 0.f;
             scene.setLight(lamp.light, d);
         }
     }

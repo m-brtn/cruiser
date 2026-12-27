@@ -11,8 +11,10 @@ import subprocess
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scenarios" / "bench"
 ROUTES = ("quay", "coast", "underway", "fleet")
-METRICS = ("p50", "p95", "cpu_p50", "gpu_game", "gpu_shadows", "gpu_water", "prepass", "gather",
-           "probes", "sun_triangles", "peak_MiB", "bay_ms")
+BAY_ROUTES = ("yard", "approach")
+METRICS = ("p50", "p95", "p99", "cpu_p50", "cpu_p99", "gpu_game", "gpu_shadows", "gpu_water",
+           "prepass", "gather", "probes", "sun_triangles", "peak_MiB", "bay_ms", "draws", "shadow_draws", "lights",
+           "ray_instances", "ray_MiB", "texture_MiB")
 QUALITY = {"standard": (2, 2048), "high": (3, 4096)}
 MODES = ("sky", "screen", "hybrid")
 
@@ -55,10 +57,13 @@ def run(exe, folder, scenario, size, quality, fixed=False, indirect=None):
         # Performance regions advance at wall time, so later positions depend on throughput.
         # Replace them with their full, fixed-clock duration before checking the images.
         text = re.sub(r"^perf_(?:begin \w+|end)\n", "", text, flags=re.M)
+    isles = scenario.stem in BAY_ROUTES
     scenario = folder / ("fixed.txt" if fixed else "route.txt")
     scenario.write_text(text)
     cmd = ["/usr/bin/time", "-lp", exe, "--offscreen", "--gpu-backend", "metal", "--window", size,
            "--no-audio", "--no-settings", "--user-dir", folder, "--script", scenario]
+    if isles:
+        cmd.append("--isles")
     print(folder.name, flush=True)
     with (folder / "log").open("w") as log:
         subprocess.run(cmd, stdout=log, stderr=subprocess.STDOUT, check=True)
@@ -76,8 +81,19 @@ def samples(log, route, size, quality, requested=None):
     if "FAIL line" in text or "0 failed" not in text:
         raise ValueError(f"Incomplete or failed run in {log}")
     peak = number(text, r"(\d+)\s+peak memory footprint") / 2**20
-    ready = number(text, r"section water ready in ([\d.]+) ms")
-    for name in re.findall(r"^perf_begin (\w+)$", (SCRIPTS / f"{route}.txt").read_text(), re.M):
+    section = "isles" if route in BAY_ROUTES else "water"
+    ready = number(text, rf"section {section} ready in ([\d.]+) ms")
+    script = log.with_name("route.txt")
+    if not script.exists():
+        script = SCRIPTS / f"{route}.txt"
+    source = script.read_text()
+    scenes = re.findall(r"^perf_begin (\w+)$", source, re.M)
+    # Each fixed eye records its resident textures just before capture. Keep
+    # streaming out of those timings and measure it separately under power.
+    textures = re.findall(r"texture_mib > 0 \(actual ([\d.]+)\)", text)
+    if "expect texture_mib > 0" in source and len(textures) != len(scenes):
+        raise ValueError(f"Expected a resident texture reading for each scene in {log}")
+    for i, name in enumerate(scenes):
         prefix = f" perf: {name}: "
         lines = [line.split(prefix)[1] for line in text.splitlines() if prefix in line]
         timing = next(line for line in lines if "frame ms avg" in line)
@@ -88,15 +104,23 @@ def samples(log, route, size, quality, requested=None):
         gpu = next(line for line in lines if "GPU busy ms" in line).split(";")[0]
         passes = dict(re.findall(r"(\w+) ([\d.]+)\b", gpu))
         mode = next((f.split("=", 1)[1] for f in timing.split() if f.startswith("indirect=")), "unknown")
-        if requested and route != "coast":
+        if requested and route not in ("coast", *BAY_ROUTES):
             check_indirect(log, name, timing, requested)
         if "thermal nominal;" not in timing:
             print(f"Warning, check thermal status for {name} in {log}")
+        # Older reference builds can lack individual counters. Leave those
+        # cells empty rather than reporting a zero cost on that build.
+        counters = {k: float(v) for k, v in re.findall(r"\b(\w+)=(\d+(?:\.\d+)?)\b", timing)}
         yield dict(scene=name, render=size, water=water, shadow_size=shadows, indirect=mode,
                    frames=int(number(timing, r"(\d+) frames;")),
                    p50=number(timing, r"frame ms avg .*?p50 ([\d.]+)"),
                    p95=number(timing, r"frame ms avg .*?p95 ([\d.]+)"),
+                   p99=number(timing, r"frame ms avg .*?p99 ([\d.]+)"),
                    cpu_p50=number(timing, r"cpu ms avg .*?p50 ([\d.]+)"),
+                   cpu_p99=number(timing, r"cpu ms avg .*?p99 ([\d.]+)"),
+                   draws=counters.get("draws"), shadow_draws=counters.get("shadow_draws"), lights=counters.get("lights"),
+                   ray_instances=counters.get("ray_instances"), ray_MiB=counters.get("ray_mb"),
+                   texture_MiB=float(textures[i]) if textures else None,
                    gpu_game=number(gpu, r"\bgame ([\d.]+)"),
                    gpu_shadows=number(gpu, r"\bshadows ([\d.]+)"),
                    gpu_water=number(gpu, r"\bwater ([\d.]+)"),
@@ -132,7 +156,8 @@ def report(out, rounds, size, quality, routes, modes):
                 raise ValueError(f"Inconsistent lighting for {label} {name} across runs")
             pair[f"{label}_indirect"] = runs[0]["indirect"]
             for metric in METRICS:
-                pair[f"{label}_{metric}"] = median(r[metric] for r in runs)
+                values = [r[metric] for r in runs]
+                pair[f"{label}_{metric}"] = median(values) if None not in values else None
         a, b = pair["before_p50"], pair["after_p50"]
         pair["change_percent"] = round(100 * (b / a - 1), 2)
         print(f'{name:10} {a:7.2f} {b:8.2f} {pair["change_percent"]:+9.1f}% '
@@ -146,7 +171,8 @@ def check_images(out, routes):
     from PIL import Image, ImageChops
     rows = []
     for route in routes:
-        source = (SCRIPTS / f"{route}.txt").read_text()
+        script = out / f"before_1_{route}" / "route.txt"
+        source = (script if script.exists() else SCRIPTS / f"{route}.txt").read_text()
         for name, scene in re.findall(r"^capture (\S+)\nperf_begin (\w+)$", source, re.M):
             images = [Image.open(out / f"{label}_fixed_{route}" / name).convert("RGB")
                       for label in ("before", "after")]
@@ -190,8 +216,8 @@ def main():
     parser.add_argument("--rounds", type=int, default=2)
     parser.add_argument("--frames", action="store_true", help="Also compare matched fixed-clock frames with Pillow")
     parser.add_argument("--summarize", action="store_true", help="Read existing logs only")
-    parser.add_argument("--routes", nargs="+", choices=(*ROUTES, "bridge"), default=ROUTES,
-                        help="Use bridge only when both builds have the live helms and matching views")
+    parser.add_argument("--routes", nargs="+", choices=(*ROUTES, "bridge", *BAY_ROUTES), default=ROUTES,
+                        help="Yard and approach need the great bay. Bridge requires live helms and matching views in both builds.")
     args = parser.parse_args()
     modes = dict(before=args.before_indirect, after=args.after_indirect)
     if len(set(args.routes)) != len(args.routes):

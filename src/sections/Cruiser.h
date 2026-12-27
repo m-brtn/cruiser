@@ -32,14 +32,15 @@ struct Cruiser {
     std::array<BoatModule, 5> panes;
     BoatModule panel, cars; // the arms that move with the roof's pane, and the carriages that lift it
     std::array<BoatModule, 2> lenses;
-    Material paint, teak;
+    Material paint, teak, running;
     bool within = false; // the eye is in the cabin
 
     LampGlares glares;
 
     quench::Result<void> load(Scene& scene, Material enamel, Material mouldings, Material bonded, Material smoked,
                               Material pane, Material shade, Material fittings, Material steel, Material alloy,
-                              Material vinyl, Material planks, std::array<Material, 2> lamps, Material underwater) {
+                              Material vinyl, Material planks, std::array<Material, 2> lamps, Material underwater,
+                              Material white) {
         constexpr V origin = HelmStation::express.origin;
         paint = mouldings;
         teak = planks;
@@ -83,7 +84,7 @@ struct Cruiser {
         const auto array = scene.addMaterial({.roughness = .28f, .name = "radar scanner"});
         if (auto r = scanner.load(scene, "sport-cruiser-array", origin, {{"Cruiser / Radar", array}}); !r) return r;
         const auto lighting = scene.addMaterial({.emissive = V(3.6f, 2.85f, 2.04f), .name = "deck lights"});
-        const auto white = scene.addMaterial({.emissive = V(13.2f, 13.6f, 12.4f), .name = "masthead and stern lamps"});
+        running = white;
         if (auto r = strips.load(scene, "sport-cruiser-light", origin,
                                  {{"Cruiser / Light", lighting, false}, {"Cruiser / Lens", white, false}});
             !r)
@@ -104,8 +105,25 @@ struct Cruiser {
         glares.whole = 10.f;
         return glares.load(scene, {{sidelight(-1), boatlamps::Side, -1},
                                    {sidelight(1), boatlamps::Side, 1},
-                                   {masthead, boatlamps::White, 0, {-112.5f, 112.5f}},
-                                   {sternLight, boatlamps::White, 0, {112.5f, 247.5f}}});
+                                   {masthead, boatlamps::Mast},
+                                   {sternLight, boatlamps::White}});
+    }
+
+    // Unmanned sisters share the meshes, with independent switches and no helm input.
+    quench::Result<void> instanceOf(Scene& scene, const Cruiser& first, Material original, Material enamel,
+                                    std::array<Material, 2> sides, std::array<Material, 2> dark, Material water,
+                                    Material unlit) {
+        paint = first.paint;
+        teak = first.teak;
+        running = first.running;
+        shell.instanceOf(scene, first.shell, original, enamel);
+        for (auto part : {&Cruiser::trim, &Cruiser::glazing, &Cruiser::rig, &Cruiser::guard, &Cruiser::pads,
+                          &Cruiser::scanner, &Cruiser::strips, &Cruiser::panel, &Cruiser::cars})
+            (this->*part).instanceOf(scene, first.*part);
+        for (std::size_t i = 0; i < panes.size(); ++i) panes[i].instanceOf(scene, first.panes[i]);
+        for (std::size_t i = 0; i < lenses.size(); ++i) lenses[i].instanceOf(scene, first.lenses[i], sides[i], dark[i]);
+        wash.instanceOf(scene, first.wash, water, unlit);
+        return glares.load(scene, {{masthead, boatlamps::Mast}});
     }
 
     void hide(Scene& scene) {
@@ -157,7 +175,13 @@ struct Cruiser {
         scanner.poseCut(scene, spin, rig.lod);
         strips.poseCut(scene, model, lit ? rig.lod : -1);
         for (auto& lens : lenses) lens.poseCut(scene, model, glazing.lod);
-        glares.shine(scene, model, eye, lit ? switches : boatlamps::Switches{});
+        const auto lights = boatlamps::cruiserWhite(lit ? switches : boatlamps::Switches{});
+        if (strips.lod >= 0)
+            for (const auto& face : strips.cuts[strips.lod])
+                if (face.surface == running)
+                    scene.setInstanceColor(face.instance, glm::vec4(1),
+                                           boatlamps::custom({}, lights, boatlamps::turn(model)));
+        glares.shine(scene, model, eye, lights);
     }
 
     // The water on her. sea: InstanceDesc::custom of the painted finishes, whose shader also needs the sea's colour.

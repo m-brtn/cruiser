@@ -1,0 +1,130 @@
+# Inspect the actual frames as well. yard_glints records the presence
+# of the optical model. The shader computes the horizon for each lamp.
+# Take the line out of the bay at 120 degrees from the quay.
+section isles
+windows off
+set cruise day
+set helm_hud 0
+set quality high
+set scale 1
+set aa taa
+set cascades 3
+set shadow_size 2048
+set sky clear
+set clouds off
+set time_of_day 22
+set wind_from 141
+set wind 5
+set swell .15
+until assets_loading == 0 60
+
+# At sea. The low lamps go first, then the red masthead.
+set drone 2193.33,2.7,-150.00,299.934,0.047,40
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .35
+expect yard_glints == 1
+expect yard_pools == 0
+expect yard_grouped == 1
+expect yard_hulls == 0
+capture sea_5200.png
+set drone 6523.46,2.7,2350.00,299.966,0.024,40
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .35
+expect yard_glints == 1
+expect yard_pools == 0
+expect yard_grouped == 1
+expect yard_hulls == 0
+capture sea_10200.png
+set drone 11719.61,2.7,5350.00,299.979,0.015,40
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .35
+expect yard_glints == 1
+expect yard_pools == 0
+expect yard_grouped == 1
+expect yard_hulls == 0
+capture sea_16200.png
+set drone 15010.51,2.7,7250.00,299.983,0.012,40
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .35
+expect yard_glints == 1
+expect yard_pools == 0
+expect yard_grouped == 0
+expect yard_hulls == 0
+capture sea_20000.png
+set drone 17781.79,2.7,8850.00,299.985,0.011,40
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .35
+expect yard_glints == 1
+expect yard_pools == 0
+expect yard_grouped == 0
+expect yard_hulls == 0
+capture sea_23200.png
+
+# At the same range, rise above the horizon. Only the optics are left.
+set drone 17781.79,140,8850.00,299.985,-0.328,40
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .35
+expect yard_glints == 1
+expect yard_pools == 0
+expect yard_grouped == 0
+expect yard_hulls == 0
+capture flight_23200.png
+expect yard_visible == 1
+
+# Both cameras clear the surrounding treetops. A 207 m ridge still
+# crosses the line to the yard from the lower camera.
+set drone -3540,222,-2140,63.622,-8.900,43
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait 0.35
+capture blocked.png
+set drone -3540,377,-2140,63.622,-15.082,43
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait 0.35
+capture crest.png
+
+# Identical view of the entrance in mist and clear air.
+set sky mist
+set time_of_day 22
+wait 1.4
+expect yard_glints == 1
+set drone -1370,3,-2690,273.621,0.060,42
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait 0.22
+capture mist.png
+set sky clear
+set time_of_day 22
+wait .5
+set drone -1370,3,-2690,273.621,0.060,42
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait 0.22
+capture fog-gone.png
+set time_of_day 12
+wait .5
+expect yard_glints == 0
+set drone -1370,3,-2690,273.621,0.060,42
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait 0.22
+capture day.png
+quit

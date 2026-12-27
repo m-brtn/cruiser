@@ -31,6 +31,7 @@
 #include <demo_sailcloth_shaders.h>
 #include <demo_sand_shaders.h>
 #include <demo_shore_shaders.h>
+#include <demo_yard_shaders.h>
 
 #include <glm/trigonometric.hpp>
 #include <imgui.h>
@@ -209,6 +210,17 @@ Result<void> DemoGame::init(App& app) {
     });
     if (!woodShade) return Error{woodShade.error()};
     Slices::breathe();
+    const auto yard = m_renderer->addSurface({
+        .vertexShader = shaders::demo_yard.find("surface_vs"),
+        .fragmentShader = shaders::demo_yard.find("surface_fs"),
+        .basicFragmentShader = shaders::demo_yard.find("surface_basic_fs"),
+        .localShadowFragmentShader = shaders::demo_yard.find("surface_local_shadows_fs"),
+        .shadowVertexShader = shaders::demo_yard.find("surface_shadow_vs"),
+        .gbufferShader = shaders::demo_yard.find("surface_gbuffer_fs"),
+        .name = "Saltwind yard",
+    });
+    if (!yard) return Error{yard.error()};
+    Slices::breathe();
     const auto hillGrass = m_renderer->addSurface({
         .vertexShader = shaders::demo_baygrass.find("surface_vs"),
         .fragmentShader = shaders::demo_baygrass.find("surface_fs"),
@@ -235,9 +247,9 @@ Result<void> DemoGame::init(App& app) {
         .name = "Cay 172 propeller exposure",
     });
     if (!surface) return Error{surface.error()};
-    m_context.emplace(Context{app,  *m_renderer, checker, plants, canopy,     shore,     sand,  breaker,
-                              wash, *surface,    bridge,  inlay,  cay,        garden,    cloth, bulkhead,
-                              hull, plume,       bay,     *woods, *woodShade, *hillGrass});
+    m_context.emplace(Context{app,  *m_renderer, checker, plants, canopy,     shore,      sand,  breaker,
+                              wash, *surface,    bridge,  inlay,  cay,        garden,     cloth, bulkhead,
+                              hull, plume,       bay,     *woods, *woodShade, *hillGrass, *yard});
     m_context->cruiserMenu = std::move(m_graphics);
     m_context->strategyWidth = m_flags.strategyWidth;
     m_context->detailHud = m_flags.fps;

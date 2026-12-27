@@ -90,7 +90,7 @@ select{display:none;color:var(--text);background:var(--base);font:600 19px/1.3 s
   </div>
   <div class="keys"><span id="photo"></span><span><a id="openOld" target="_blank">Original PNG</a>　<a id="openNew" target="_blank">New PNG</a></span></div>
   <table><thead><tr><th>Per scene</th><th>Before</th><th>After</th><th>Change</th></tr></thead><tbody id="metrics"></tbody></table>
-  <p class="notes">Lower times are better. The 95th percentile shows the slower end of each run. Bay setup measures scene preparation. It excludes later streaming. Peak memory covers the whole route. Image comparisons use separate fixed-clock captures. Lighting, materials and rig motion can change the pixels.</p>
+  <p class="notes">Lower times are better. The 95th and 99th percentiles show the slow end of each run. Offscreen times exclude display pacing. Bay setup measures scene preparation and excludes later streaming. Peak memory covers the whole route. Resident textures cover the entire scene at each fixed yard view, just before timing begins. Ray memory and scene counts are sampled at the end of each region. Image comparisons use separate fixed-clock captures.</p>
 </section>
 <aside>
   <div class="row"><small id="profile"></small><small>p50 ms 　Δ</small></div>
@@ -105,8 +105,18 @@ const names = {quay:"Marina", offshore:"Open water", storm:"Squall", garden:"Sal
   flowers:"Shoreline", trees:"Canopy", high:"Over the bay", departure:"Acceleration", turn:"Full lock",
   spray:"Waterjet spray", deck:"Cruiser deck", jet:"Jet 190", sloop:"Sloop 22", tiki:"Tiki 26", anchorage:"Fleet",
   lookout:"Cruiser · forward view", seats:"Cruiser · lounge", express:"Cruiser · helm", skipper:"Motor Yacht · helm",
-  pilot:"Motor Yacht · night", jethelm:"Jet 190 · console", companionway:"Mistral · cockpit"};
-const measures = [["p50","Frame p50","ms"],["p95","Frame p95","ms"],["cpu_p50","CPU p50","ms"],
+  pilot:"Motor Yacht · night", jethelm:"Jet 190 · console", companionway:"Mistral · cockpit",
+  yard_run:"Run in at night", yard_turn:"Port turn in the basin",
+  yard_outer:"Across the bay", yard_shore:"Night · 1,050 m", yard_inbound:"Night · 435 m",
+  yard_air:"Over Saltwind", yard_halls:"Basin · day", yard_night:"Basin · night",
+  yard_alongside:"South pier · night", yard_day:"South pier · day", yard_ramp:"Launch ramp",
+  yard_drums:"Tool trolley", yard_office:"Repair loft", yard_grove:"Rear of the yard", yard_away:"Looking out to sea",
+  yard_return:"Across the bay · return"};
+const measures = [["p50","Frame p50","ms"],["p95","Frame p95","ms"],["p99","Frame p99","ms"],
+  ["cpu_p50","CPU p50","ms"],["cpu_p99","CPU p99","ms"],["gpu_game","GPU game","ms"],
+  ["draws","Draws",""],["shadow_draws","Shadow draws",""],["lights","Lights",""],
+  ["ray_instances","Ray instances",""],["ray_MiB","Ray memory","MiB"],
+  ["texture_MiB","Resident textures","MiB"],
   ["gpu_shadows","GPU shadows","ms"],["gpu_water","GPU water","ms"],["prepass","GPU prepass","ms"],
   ["gather","GPU screen bounce","ms"],["probes","GPU probes","ms"],["sun_triangles","Shadow triangles","M",1e6],
   ["peak_MiB","Peak memory","MiB"],["bay_ms","Bay setup","ms"]];
@@ -125,7 +135,7 @@ $("old").onload=()=>{
   $("spec").textContent=data.device+"　 /　Metal　 /　"+img.naturalWidth+" × "+img.naturalHeight;
 };
 $("profile").textContent=data.quality+" · Scenes";
-$("method").textContent = data.quality+" water · "+data.shadows+" shadows · TAA · Offscreen · "+data.rounds+" runs per build · Alternating order · Median across runs";
+$("method").textContent = (data.quality==="Standard"?"Medium":data.quality)+" water · "+data.shadows+" shadows · TAA · Offscreen · "+data.rounds+" runs per build · Alternating order · Median across runs";
 function display(s,i){
   $("name").textContent=names[s.scene] || s.scene;
   $("scene").selectedIndex=i;
@@ -140,9 +150,10 @@ function display(s,i){
     light.insertCell().textContent=v;
   }
   for(const [key,title,unit,k=1] of measures){
+    if(s["before_"+key]==null || s["after_"+key]==null)continue;
     if(!s["before_"+key] && !s["after_"+key])continue;
     const row=$("metrics").insertRow(), a=s["before_"+key]/k, b=s["after_"+key]/k;
-    const fmt=n=>n.toFixed(unit==="MiB"?0:2)+" "+unit;
+    const fmt=n=>n.toFixed(key==="texture_MiB"?1:!unit || unit==="MiB"?0:2)+" "+unit;
     for(const v of [title,fmt(a),fmt(b)])row.insertCell().textContent=v;
     const delta=row.insertCell();
     if(a>0){
