@@ -197,7 +197,8 @@ Result<void> Yard::load(Scene& scene) {
                                      name.starts_with("yard-dispenser") || name == "yard-ring-post" ||
                                      name == "yard-bollard" || name == "yard-quay-tyre";
                 const bool fuelStore = name.starts_with("yard-tank-") || name == "yard-fuel-pad";
-                const bool crane = name == "yard-jib" || name == "yard-lift" || name == "flood";
+                const bool crane =
+                    name == "yard-forklift" || name == "yard-jib" || name == "yard-lift" || name == "flood";
                 const bool handTool = name.starts_with("leaf-") || name.starts_with("yard-waybills-") ||
                                       name.starts_with("yard-combination-") || name == "yard-ball-pein" ||
                                       name == "yard-vise" || name.starts_with("yard-air-") || name == "yard-debris" ||
@@ -218,8 +219,9 @@ Result<void> Yard::load(Scene& scene) {
                                     name == "yard-freight-skid" || name == "yard-folding-case" ||
                                     name == "yard-braced-case";
                 const bool tools = stores || name.starts_with("yard-stands") || name == "yard-skip" ||
-                                   name == "yard-scrap-pile" || name == "yard-cribbing" || name == "yard-cases" ||
-                                   name == "yard-supplies" || name == "yard-rack";
+                                   name == "yard-scrap-pile" || name == "yard-cribbing" ||
+                                   name.starts_with("yard-cases") || name.starts_with("yard-supplies") ||
+                                   name == "yard-rack";
                 glm::vec3 size{};
                 float pitch = 0;
                 line >> size.x >> size.y >> size.z >> pitch;

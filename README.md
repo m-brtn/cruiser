@@ -580,6 +580,11 @@ mount. Only the overhead version is installed here.
 On the picking shelves Saltwind's Offshore 115 kits share space with
 instruments, chartplotters and two types of multi-fit filters. The
 wide scanner cases and long VHF cartons sit on pallets in the high racks.
+On the apron outside joinery a pneumatic forklift faces the last skid
+in the receiving lane. Its forks are down. Follow the routing numbers
+from the apron to joinery and assembly. Both ends of a shipping case
+carry the same number. The truck, the loads and the instruments on
+the dash are static.
 
 You can tie up and cast off in either direction. The equipment is scenery
 for now. The nozzles stay in their boots, the meters read zero and the

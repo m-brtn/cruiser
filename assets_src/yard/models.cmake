@@ -200,6 +200,10 @@ set(yard_models
     yard/yard-cases-lod1.glb
     yard/yard-cases-lod2.glb
     yard/yard-cases-lod3.glb
+    yard/yard-cases-covered-lod0.glb
+    yard/yard-cases-covered-lod1.glb
+    yard/yard-cases-covered-lod2.glb
+    yard/yard-cases-covered-lod3.glb
     yard/yard-cleanout-lod0.glb
     yard/yard-cleanout-lod1.glb
     yard/yard-cleanout-lod2.glb
@@ -324,6 +328,10 @@ set(yard_models
     yard/yard-folding-case-lod1.glb
     yard/yard-folding-case-lod2.glb
     yard/yard-folding-case-lod3.glb
+    yard/yard-forklift-lod0.glb
+    yard/yard-forklift-lod1.glb
+    yard/yard-forklift-lod2.glb
+    yard/yard-forklift-lod3.glb
     yard/yard-freight-skid-lod0.glb
     yard/yard-freight-skid-lod1.glb
     yard/yard-freight-skid-lod2.glb
@@ -588,6 +596,10 @@ set(yard_models
     yard/yard-supplies-lod1.glb
     yard/yard-supplies-lod2.glb
     yard/yard-supplies-lod3.glb
+    yard/yard-supplies-covered-lod0.glb
+    yard/yard-supplies-covered-lod1.glb
+    yard/yard-supplies-covered-lod2.glb
+    yard/yard-supplies-covered-lod3.glb
     yard/yard-tank-diesel-lod0.glb
     yard/yard-tank-diesel-lod1.glb
     yard/yard-tank-diesel-lod2.glb
