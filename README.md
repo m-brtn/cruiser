@@ -641,6 +641,10 @@ the mounting on the boards by day and the light at the outer register at night.
 At low wave quality just the nearest canopy casts a local shadow.
 At medium and high quality both dispensers can use the existing pool of
 four shadow maps. They give those maps back as the boat leaves.
+With Pillow installed, run
+`python3 tools/check_yard_fuel.py build/release/checks/isles_yard_fuel`
+after the fuel run. It checks the shaded seal, the pool of light on
+the boards and the shadows of the meter hood and nozzle holder.
 The [workshop run](scenarios/isles_yard_hall.txt) checks the light across the doors.
 The [full crossing](scenarios/isles_yard_voyage.txt) starts from the normal
 anchorage and uses the helm all the way to the south berth. The
