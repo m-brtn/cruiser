@@ -57,6 +57,9 @@ float trodden(float2 p, float pits, float grain) {
     return 0.58 * valueNoise(p * 2.1 + 5.3) * pits + 0.30 * valueNoise(p * 5.7) * pits + 0.12 * valueNoise(p * 23.0 + 1.7) * grain;
 }
 
+// How much of the ground at the pixel is grass, litter and bushes (bayInRain).
+static float bayBlades = 0.0;
+
 QuenchSurface bay(QuenchSurfaceInput i) {
     const float2 xz = i.world.xz;
     const float h = i.world.y - quenchMaterial.params[0].w;
@@ -290,6 +293,7 @@ QuenchSurface bay(QuenchSurfaceInput i) {
         s.roughness = lerp(0.95, 0.86, rock);
     }
 
+    bayBlades = (1.0 - rock) * (1.0 - sandy);
     s.albedo = max(ground, 0.004);
     s.normal = n;
     s.occlusion *= quenchBakedShade(shape.z, i.world);
@@ -299,8 +303,21 @@ QuenchSurface bay(QuenchSurfaceInput i) {
     s.albedo *= 1.0 - 0.14 * sward;
     return tilt(s, float3(bump.x, 0.0, bump.y) + wallBump * (1.0 - sandy));
 }
+
+// Rain darkens a meadow and the floor of the woods. They are blades and leaves, not a wet plate: with the gloss of one the
+// dry hills mirrored the pale sky along the ground and stood between the woods as if under snow.
+QuenchSurface bayInRain(QuenchSurfaceInput i) {
+    QuenchSurface s = bay(i);
+#if !QUENCH_SURFACE_HIT
+    const float dry = s.roughness;
+    quenchApplyRain(s, i);
+    s.roughness = lerp(s.roughness, max(s.roughness, 0.94 * dry), bayBlades);
+#endif
+    return s;
+}
 #endif
 
 #define QUENCH_SOLID_SURFACE 1
-#define QUENCH_SURFACE bay
+#define QUENCH_SURFACE_NO_RAIN
+#define QUENCH_SURFACE bayInRain
 #include "quench/SurfaceEntries.hlsli"

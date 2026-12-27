@@ -156,7 +156,8 @@ Result<void> Woods::init(SurfaceId pictures, SurfaceId shade, const Maps& maps) 
                                    .shadows = ShadowMode::None,
                                    .textures = {maps.colour, maps.facing, maps.growth},
                                    .params = {glm::vec4(0, place.y, place.z, place.w)},
-                                   .name = "shadows of the far woods"});
+                                   .name = "shadows of the far woods",
+                                   .onSurface = true}); // clouds and mist cover them with the ground
     const Flora& f = *m_flora;
     for (auto& layer : m_cells) layer.assign(std::size_t(cells) * cells, {});
     for (int z = 0; z < f.squares; ++z)

@@ -217,7 +217,7 @@ change unnoticed from the water, from the car and from the plane.
 | Fly | [Flying the Cay 172](README.md#fly-the-cay-172) · [Model](assets_src/aircraft/CREDITS.md) | [Flight](scenarios/strategy_fly.txt) · [Cabin](scenarios/cay172_cabin.txt) |
 | Fastback GT | [Driving the car](README.md#drive-the-fastback-gt) · [Model](assets_src/vehicles/CREDITS.md) | [Drive](scenarios/water_fastback.txt) |
 | Rescue missions | [Last Light](README.md#last-light) · [Lifeline](README.md#lifeline) | [Last Light](tests/LastLightTests.cpp) · [Lifeline](tests/LifelineTests.cpp) |
-| Water and weather | [Reflections and graphics](README.md#views-and-graphics) · [Foam and spray](devlog/2026-12-23.md#the-spray-at-the-bow) | [View from the air](scenarios/water_aerial.txt) · [Weather](scenarios/strategy_weather.txt) |
+| Water and weather | [Reflections and graphics](README.md#views-and-graphics) · [Foam and spray](devlog/2026-12-23.md#the-spray-at-the-bow) · [Clouds](AGENTS.md#clouds-and-weather) | [View from the air](scenarios/water_aerial.txt) · [Weather](scenarios/strategy_weather.txt) · [Clouds](scenarios/isles_clouds.txt) |
 | Islands and vegetation | [Tern Spit](README.md#tern-spit) · [Seabed relief](README.md#seabed-design-rules) · [Planting](AGENTS.md#coastal-planting) | [Strand Key](scenarios/strategy_strand.txt) · [Groves](scenarios/water_groves.txt) |
 | Large charts | [Scale and island streaming](README.md#large-chart-experiments) | [Crossing between areas](scenarios/strategy_crossing.txt) · [Horizon](scenarios/strategy_horizon.txt) |
 

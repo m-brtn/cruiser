@@ -983,7 +983,7 @@ QuenchSurface lightStation(QuenchSurface s, QuenchSurfaceInput i, float material
         s.albedo = float3(0,0,0);
         s.emissive = float3(1.0,0.83,0.59);
         s.opacity = (0.142 + 0.08*haze) * pow(chord,2.3) * exp(-0.026*reach) *
-                    (1.0-smoothstep(78.0,142.0,reach));
+                    (1.0-smoothstep(78.0,142.0,reach)) * quenchClearance(i, quenchMaterial.emissive.w);
         return s;
     }
     if (material > 5.5) {

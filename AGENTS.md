@@ -420,3 +420,36 @@ broadleaf trees and coconut palms in Saltwind (`Library/hardwood.py`,
   sun and in motion while its levels change. Measure the frame on the island
   first (`--isles`: a valley from the air, in flight, under the trees). It is
   the main scene of the game.
+
+## Clouds and weather
+
+These rules come from the maintainer's reviews. Shapes and light of the clouds belong to Quench
+([weather guide](https://github.com/m-brtn/Quench/blob/main/docs/weather.md#clouds)). The game chooses the weather, lights
+the scene under and above it, and draws what stands in the vapour.
+
+- A cloud is vapour: soft lobes in one whole mass, edges that thin out into the colour behind them, a loose base from
+  every height, pale shade. Rejected so far: a round cap over a mirror-flat base, dark lumps like stones, a mass of small
+  noises and particles, prickly little balls on a storm from above, a liquid upper tier, flying styrofoam, and towers
+  like mountains under snow.
+- Judge every frame beside a photograph of the same sky from the same place, and beside current games. The softness of the
+  clouds in the [official pictures of GTA VI](https://www.rockstargames.com/VI/media/screenshots) is the yardstick. Link such
+  pictures, never copy them. Show the maintainer only what stands beside a photograph.
+- Nothing of the island may show through a thick cloud. Blended marks that lie on the ground or on the water, such as
+  baked shade, foam and prints, set `MaterialDesc::onSurface`. Without it they are drawn over the clouds, as a
+  pale outline of the land.
+- Blended materials and particles take the fog and the clouds before them by themselves. A pass of the game's own takes
+  the haze by `fogAt`, as in `shaders/plume.hlsl`. Make smoke or light that can stand in or behind a cloud a blended
+  material or particles: in an opaque pass the clouds are not there yet. Lit air that meets the land fades out by
+  `quenchClearance` (`shaders/sand.hlsl`), with `MaterialDesc::softness` set on its material.
+- Over every weather there is a sun and a blue sky, and a sunset or a moon at their hours. `aboveWeather()` says how far the
+  camera has come out of it, and `lightOf()` gives the light at both ends. A new preset in `kSkies` needs its
+  own distances over `cloudBase` in `aboveWeather()` when its clouds do not end some 500 m over it. `cloudTop` shapes the
+  clouds and does not move the light.
+- Rain darkens a meadow without making a mirror of it. A ground of blades and leaves keeps its roughness (`bayInRain`), or
+  dry hills stand there as if under snow.
+- Look at a change from the sea, at the height of the base, on the way into a cloud and out of it, from above and straight
+  down. Do so in every weather, by day, at sunset, in dusk and by moonlight, then in flight and on a change of weather
+  from the menu. Compare a fair sky with the released game too: a rule made for storms must not touch it.
+- `isles_clouds` takes these skies and checks the light above them. Run it with `water_aerial` and `strategy_weather`.
+  Measure the engine's `clouds` range before and after, from the sea, among the clouds and above a storm. Look at the
+  longest frame on a change of weather as well.
