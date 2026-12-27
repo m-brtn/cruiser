@@ -120,6 +120,9 @@ YardRoom roomAt(float index) {
 }
 
 float yardSun(QuenchSurfaceInput i,float outside) {
+    // The glazing sits inboard of the cladding. Its outer face still
+    // sees the sun. The head and bars cast ordinary directional shadows.
+    if (quenchMaterial.params[0].x==36. && i.front) return outside;
     [branch] if (i.custom.w<=0. || i.custom.w>.26 || outside<=0.) return outside;
     YardRoom room=roomAt(i.custom.w);
     float3 p=roomPoint(i.world,room);
@@ -132,6 +135,7 @@ float3 yardRays(QuenchSurfaceInput i,float3 outside) {
 
 float4 yardEnvironment(QuenchSurfaceInput i,QuenchSurface s,float3 R,float roughness,
                        float3 sun,inout float3 ambient) {
+    if (quenchMaterial.params[0].x==36. && i.front) return 0.;
     [branch] if (i.custom.w<=0. || i.custom.w>.26) return 0.;
     YardRoom room=roomAt(i.custom.w);
     float3 p=roomPoint(i.world,room);

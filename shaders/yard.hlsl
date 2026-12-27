@@ -178,6 +178,25 @@ QuenchSurface yardPaving(QuenchSurface s, QuenchSurfaceInput i) {
 QuenchSurface saltwindYard(QuenchSurfaceInput i) {
     float kind = quenchMaterial.params[0].x;
     QuenchSurface s = yardStock(i,kind);
+    [branch] if (kind == 36.) {
+        // The two faces share one sheet. The lower seal retains a little
+        // salt after drying. Use the actual pane UVs, even on a tilted sash.
+        float2 rim = min(i.uv,1. - i.uv);
+        float along = dot(i.world.xz,float2(.91,1.13));
+        float trace = valueNoise(float2(along*19.,i.world.y*5.));
+        float seal = (1.-smoothstep(.004,.033,min(rim.x,rim.y))) * (.26+.74*trace);
+        float deposit = max(seal,(1.-smoothstep(.003,.060*trace+.02,i.uv.y)) * trace);
+        float incidence = saturate(abs(dot(i.view,i.normal)));
+        float grazing = pow(1.-incidence,4.);
+        s.opacity = lerp(s.opacity+.15*deposit,.92,grazing);
+        s.roughness += .22*deposit;
+        s.albedo = lerp(s.albedo, float3(.25,.25,.23), .39*deposit);
+        // The sky and workshop supply their own reflection and light.
+        s.coat = 1.;
+        s.coatRoughness = s.roughness;
+        s.coatReflectance = .074;
+        return s;
+    }
     if (i.custom.w > 1.5) {
         // A small core with a softer skirt. Most of the light lands in a
         // pixel even at low resolution, without covering the dark gaps.

@@ -27,6 +27,14 @@ bool onStands(float3 world) {
     return p.y<assembly.lintel && inWorkshop(p,assembly);
 }
 
+// A pair of through lights between the portal jambs and corner posts.
+// The frame and any lowered shades occlude the beam in the shadow pass.
+float workWindow(float2 yz,float unit,YardRoom room) {
+    return min(.893*unit-abs(yz.x-4.62*unit),
+               min(abs(yz.y)-(room.opening+1.07)*unit,
+                   (room.halfWidth-1.07)*unit-abs(yz.y)));
+}
+
 float roomSun(float3 p,YardRoom room) {
     // At low sun the door admits a moving wedge of direct light. The
     // normal directional shadow pass still resolves equipment.
@@ -35,7 +43,8 @@ float roomSun(float3 p,YardRoom room) {
     float2 at=p.yz*d.x-p.x*d.yz;
     float clearance=min(room.lintel*d.x-at.x,room.opening*d.x-abs(at.y));
     float cone=.00465*max(.3,-p.x);
-    return d.x>0. ? smoothstep(-cone,cone,clearance) : 0.;
+    float pane=.69*smoothstep(-cone,cone,workWindow(at,d.x,room));
+    return d.x>0. ? max(pane,smoothstep(-cone,cone,clearance)) : 0.;
 }
 
 float4 workshopLight(float3 p,YardRoom room,float3 n,float3 R,float roughness,
@@ -96,7 +105,8 @@ float4 workshopLight(float3 p,YardRoom room,float3 n,float3 R,float roughness,
     float3 q=p+R*hit;
     float blur=.065+.67*roughness*roughness*hit;
     float edgeDoor=min(min(q.y,room.lintel-q.y),room.opening-abs(q.z));
-    float throughDoor=R.x>0. ? smoothstep(-blur,blur,edgeDoor)*smoothstep(-blur,.0,q.x) : 0.;
+    float front=max(smoothstep(-blur,blur,edgeDoor),.72*smoothstep(-blur,blur,workWindow(q.yz,1.,room)));
+    float throughDoor=R.x>0. ? front*smoothstep(-blur,.0,q.x) : 0.;
     float3 exterior=lerp(ground+.18*direct,sky*1.78,smoothstep(-.1,.14,R.y));
     // Reflect the surface at the end of the ray. A steel roof is much
     // darker than a lit concrete floor behind the camera.

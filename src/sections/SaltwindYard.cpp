@@ -41,6 +41,14 @@ void Yard::finish(MaterialDesc& m, SurfaceId surface, TextureId aggregate) const
     // The pinned cooker carries the image, but omits glTF's normalTexture.scale.
     const auto normal = relief.find(m.name);
     m.params[0].y = normal == relief.end() ? 1.f : normal->second;
+    if (m.name == "Yard / Shop glass") {
+        // One two-sided sheet in each rebate. The frame, blind and
+        // transom backing still block the sun.
+        m.blend = BlendMode::AlphaBlend;
+        m.shadows = ShadowMode::None;
+        m.params[0].x = 36.f;
+        return;
+    }
     if (m.name == "Yard / Glare" || m.name == "Yard / Switch window") {
         m.blend = BlendMode::AlphaBlend;
         m.shadows = ShadowMode::None;
