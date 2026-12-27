@@ -651,6 +651,9 @@ With Pillow installed, run
 `python3 tools/check_yard_fuel.py build/release/checks/isles_yard_fuel`
 after the fuel run. It checks the shaded seal, the pool of light on
 the boards and the shadows of the meter hood and nozzle holder.
+The night check compares the boards on both sides of the mounting
+rail with boards outside the beam in the same frame. This keeps the
+test sensitive to a blocked lamp as the timber darkens.
 The [workshop run](scenarios/isles_yard_hall.txt) checks the light across the doors.
 The [full crossing](scenarios/isles_yard_voyage.txt) starts from the normal
 anchorage and uses the helm all the way to the south berth. The

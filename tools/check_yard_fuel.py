@@ -33,15 +33,20 @@ def check(folder):
     if back - end < 50 or min(lip, plank) - seat < 40:
         raise SystemExit("Check the sunny side of the door and the shadow under the cabinet.")
 
-    # A lit display alone can hide a blocked light. Compare two patches
-    # of timber, then look for the shadows of the meter hood and boot.
-    meter, brow, door, boot, near, far = samples(
+    # A lit display alone can hide a blocked light. Sample the boards
+    # on both sides of the mounting rail and two patches beyond the beam.
+    meter, brow, door, boot, near, far, side, middle = samples(
         folder / "register.png", (507, 233, 35, 13), (511, 216, 25, 11),
-        (539, 325, 15, 16), (508, 407, 13, 9), (536, 504, 39, 13), (631, 233, 35, 16))
+        (539, 325, 15, 16), (508, 407, 13, 9), (536, 504, 39, 13), (631, 233, 35, 16),
+        (612, 433, 34, 11), (671, 279, 38, 16))
     print(f"Night   LCD {meter:.1f}  hood {brow:.1f}  door {door:.1f}  under boot {boot:.1f}"
-          f"  deck near {near:.1f}  far {far:.1f}")
-    if meter < 155 or near - far < 30 or door < 110:
-        raise SystemExit("Check the display and the beam from the diffuser to the door and boards.")
+          f"  deck near {near:.1f}  far {far:.1f}  side {side:.1f}  middle {middle:.1f}")
+    if meter < 155 or door < 110:
+        raise SystemExit("Check the display and the beam from the diffuser to the door.")
+    # Dark timber reduces the absolute luma difference. Check contrast
+    # within this exposure and keep a floor for a nearly black deck.
+    if near < 3.5 * far or side < 2 * middle or min(near, side) < 25:
+        raise SystemExit("Check the pool of light on both sides of the mounting rail.")
     if brow > 34 or door - boot < 43:
         raise SystemExit("Check that the meter hood and nozzle holder cast shadows under the canopy.")
 
