@@ -1,0 +1,87 @@
+# The clouds of every weather around the great bay: from the sea, at the height of their base, from above and from
+# within. The pictures are what this run is for. Look at them beside photographs (AGENTS.md, "Clouds and weather").
+section isles
+windows off
+set helm_hud 0
+until assets_loading == 0 60
+set cruise cay172
+set time_of_day 10
+set helm_graphics 32222101d
+
+# At sea.
+set sky fair
+set drone 300,3,-2300,300,8,60
+until bay_ready == 1 60
+wait 1.2
+expect above_weather == 0
+expect clouds_over_scene == 0
+capture sea_fair.png
+set sky cloudy
+set drone 300,3,-2300,50,12,60
+wait 1
+capture sea_cloudy.png
+set sky trades
+wait 1
+capture sea_trades.png
+set time_of_day 17.7
+set drone 300,3,-2300,270,8,60
+wait 1
+capture sea_trades_evening.png
+set time_of_day 18.1
+wait .6
+capture sea_trades_dusk.png
+
+# At the height of the base there is no straight cut under a cloud, near or far.
+set time_of_day 10
+set drone 300,920,-2300,50,2,60
+wait 1
+capture base_trades.png
+
+# From above. A mark on the ground or the sea never shows through a cloud, and no cloud is a cap or a ball.
+set drone 300,3600,-2300,240,-14,60
+wait 1
+expect clouds_over_scene == 1
+capture above_trades.png
+set drone -900,4200,-1500,0,-88,60
+wait 1
+capture down_trades.png
+
+# Over a closed deck and over a storm shines the sun, by day, at sunset and by moonlight.
+set sky overcast
+set drone 300,3,-2300,240,4,60
+wait 1
+expect above_weather == 0
+expect cloud_cover > .9
+set drone 300,3600,-2300,240,-6,60
+wait 1
+expect above_weather == 1
+expect cloud_cover < .05
+capture above_overcast.png
+set sky storm
+set drone 300,3,-2300,240,4,60
+wait 1
+expect above_weather == 0
+expect cloud_cover > .8
+expect sky_blue < .3
+capture sea_storm.png
+set drone 300,4600,-2300,250,-8,60
+wait 1
+expect above_weather == 1
+expect clouds_over_scene == 1
+capture above_storm.png
+set time_of_day 18.05
+wait 1
+capture above_storm_sunset.png
+set sky tempest
+set time_of_day 23
+wait 1
+expect night == 1
+capture above_storm_moon.png
+
+# Inside a storm's bank nothing of the island shows, neither its shade nor its foam.
+set time_of_day 10
+set sky storm
+set drone 300,1150,-2300,240,-40,60
+wait 1
+capture within_storm.png
+quit

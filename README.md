@@ -1,6 +1,6 @@
 # Cruiser: Saltbay
 
-Cruiser: Saltbay is a coastal boating game built on [Quench 0.44.0](https://github.com/m-brtn/Quench/releases/tag/v0.44.0).
+Cruiser: Saltbay is a coastal boating game built on [Quench](https://github.com/m-brtn/Quench), a commit after [0.44.0](https://github.com/m-brtn/Quench/releases/tag/v0.44.0).
 Cruise a [great bay](#great-bay) under wooded mountains, fly the Cay 172 over the ridges or direct the fleet from the chart.
 
 [Try the WebGPU boating demo](https://m-brtn.github.io/Quench/?--helm) ·
@@ -105,6 +105,10 @@ The wave spectrum and the water used for navigation stay independent of these li
 The tactical camera sees through the cloud layer and distant curtains of rain or snow.
 Drive and Fly restore the full cloud view. Rain, snow, wet surfaces and lightning
 still follow the selected weather in each view.
+
+Every weather has a top. A plane that climbs through the clouds comes out into the sun, with a blue sky, a sunset or
+the moon over them. With **Graphics → Clouds → Volumetric** a storm lies there as a closed white bank with a few towers
+standing out of it, with **Layer** as a flat sheet.
 
 With Quench's `WaterCurrent` API, **Esc → Current** sets speed (0–3 m/s), direction of flow
 (0° north, 90° east) and turbulence independently of the wind. The default is 0.5 m/s north

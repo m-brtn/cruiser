@@ -268,7 +268,7 @@ struct SkyPreset {
 constexpr std::array<SkyPreset, 10> kSkies{{
     {"Fair", "fair", 0.09f, wx::CloudType::Cumulus, 0.15f, 0.0f, 0.0f, 15.0f, 0.0f, 0.0f},
     {"Clear", "clear", 0.0f, wx::CloudType::Cumulus, 0.15f, 0.0f, 0.3f, 15.0f, 0.0f, 0.0f},
-    {"Cloudy", "cloudy", 0.45f, wx::CloudType::Towering, 0.3f, 0.0f, 0.2f, 15.0f, 0.2f, 0.0f},
+    {"Cloudy", "cloudy", 0.45f, wx::CloudType::Towering, 0.3f, 0.0f, 0.12f, 15.0f, 0.2f, 0.0f},
     {"Overcast", "overcast", 1.0f, wx::CloudType::Stratus, 0.1f, 0.0f, 0.0f, 15.0f, 0.2f, 0.0f},
     {"Rain", "rain", 1.0f, wx::CloudType::Stratus, 0.1f, 1.0f, 0.0f, 15.0f, 0.4f, 0.0f},
     {"Thunderstorm", "storm", 0.9f, wx::CloudType::Cumulonimbus, 0.2f, 1.0f, 0.0f, 15.0f, 0.7f, 0.12f, 680.f},
@@ -2856,7 +2856,9 @@ public:
                                              .blend = clear ? BlendMode::AlphaBlend : BlendMode::Opaque,
                                              .shadows = clear ? ShadowMode::None : ShadowMode::Auto,
                                              .params = {glm::vec4(0), glm::vec4(code, 0, 0, 0)},
-                                             .name = name});
+                                             .name = name,
+                                             // The lit air ends softly where the beam meets the land.
+                                             .softness = code == 7 ? 4.f : 0.f});
         const auto instance = s.addInstance({.mesh = *id,
                                              .material = material,
                                              .transform = placed(base),
@@ -3649,7 +3651,7 @@ public:
             if (!quad) return Error{quad.error()};
             m_foamMesh = *quad;
             m_foamMaterial = s.addMaterial({.surface = c.propWash, .blend = BlendMode::AlphaBlend,
-                                             .name = "drifting wake foam"});
+                                             .name = "drifting wake foam", .onSurface = true});
         }
         if (m_strategy) m_strategy->setFont(m_menu->hudFont());
         archipelago() = strategy::Archipelago(c.strategyWidth);
@@ -4817,6 +4819,7 @@ public:
             openToShade(m_freeze || cameraCut ? 1.f : 1.f - std::exp(-float(std::min(frameDt, .1)) / .7f));
             meterView(); // The final eye after switching craft, drone or seat.
         }
+        if (cameraCut) applyConditions(); // the light goes by the height of the new eye
         if (m_bay) m_bay->update(bayView(c));
         if (m_baySward) m_baySward->update(bayView(c));
         growBay(c, m_freeze || cameraCut ? 0.f : float(std::min(frameDt, .1)));
@@ -5443,10 +5446,13 @@ public:
         }
     }
 
+    // 1 under a storm's clouds, 0 over them and in any other weather.
+    float inStorm() const { return settings.stormSky ? 1.f - aboveWeather() : 0.f; }
+
     void meterView() {
         const float room = m_survey ? m_yard.shelter(camera.eye(), m_desc.level) : 0.f;
         const float daylight = m_night ? 0.f : glm::smoothstep(-7.f, 9.f, m_elevation);
-        const float outside = m_night || settings.stormSky ? 0.f : .5f;
+        const float outside = m_night ? 0.f : .5f * (1.f - inStorm());
         // Let details in the shed set the exposure even when the sea fills much of the doorway.
         // At night the work lights supply the contrast. Leave the darkness outside the doors intact.
         const float inside = glm::mix(.19f, settings.stormSky ? .49f : .84f, daylight);
@@ -5468,8 +5474,8 @@ public:
                                         ? AmbientOcclusion::ScreenSpace
                                         : AmbientOcclusion::None;
         settings.stormSky = stormSky();
-        // The palette lights the storm bank itself.
-        settings.cloudAdaptation = settings.stormSky ? .12f : .35f;
+        // The palette lights the storm bank itself. Over its base the clouds have their own light (applySun).
+        settings.cloudAdaptation = glm::mix(.35f, .12f, inStorm());
         meterView();
         // The sun dazzles the lens: one small pass, skipped while it is out of the picture.
         settings.sunGlare = m_sunGlare;
@@ -5498,8 +5504,10 @@ public:
         // The clouds build up over the frames at twice the march's size, so half the pixels each way fill the screen.
         settings.cloudResolution = stormSky() && low ? 0.36f : high && settings.marineClouds ? 0.56f : 0.5f;
         settings.cloudSteps = stormSky() && !high ? (low ? 32 : 52) : 64;
-        // The custom bank has visible gaps even when the precipitation map is fully closed.
-        settings.cloudShadows = !(settings.stormSky && settings.clouds == Clouds::Volumetric);
+        // The custom bank has visible gaps even when the precipitation map is fully closed. Among the clouds and over them
+        // the sun is back, and what lies deeper has their shade: from where the camera is so far in the clouds that it
+        // sees nothing of the change.
+        settings.cloudShadows = !(inStorm() > .9f && settings.clouds == Clouds::Volumetric);
         // Glass and lacquer show the clouds in it: under half a degree to a texel.
         settings.skyCubeSize = low ? 64 : 256;
         // Clouds redraw all six faces on camera cuts and changes of sky mode.
@@ -6022,6 +6030,11 @@ public:
         if (name == "haze_density") return m_scene->environment().hazeDensity;
         if (name == "fog_falloff") return m_scene->environment().fogFalloff;
         if (name == "sky_blue") return m_scene->environment().skyZenith.b;
+        // How far the camera has come out of the weather, what of it is still over the camera, and whether the clouds
+        // stand in front of the scene.
+        if (name == "above_weather") return aboveWeather();
+        if (name == "cloud_cover") return m_stats.cloudCover;
+        if (name == "clouds_over_scene") return m_stats.cloudsOverScene;
         if (name == "wind_error") {
             const auto v = m_weather.meanWindAt({0, 10, 0});
             return double(glm::length(glm::vec2(v.x, v.z) - m_desc.sea.windDirection * m_desc.sea.windSpeed));
@@ -8355,7 +8368,8 @@ private:
     }
     static constexpr float kTick = 1.0f / 120.0f;
 
-    bool stormSky() const { return kSkies[std::size_t(m_sky)].type == wx::CloudType::Cumulonimbus; }
+    static bool stormy(const SkyPreset& sky) { return sky.type == wx::CloudType::Cumulonimbus; }
+    bool stormSky() const { return stormy(kSkies[std::size_t(m_sky)]); }
     bool marineSky() const { return m_sky == skyIndex("trades") || m_sky == skyIndex("mist"); }
 
     struct ReefRock {
@@ -11055,9 +11069,15 @@ private:
         for (auto& grove : m_groves) grove.next = -1;
     }
 
-    float coastalGrade() const {
-        if (m_night || stormSky() || m_sky == skyIndex("mist")) return 0.f;
-        const auto id = kLooks[std::size_t(m_sea.look)].id;
+    // The look of the sea that goes with a sky. The light over a storm is that of the weather before it (lightOf), and so
+    // is the look, not the storm's own.
+    int lookUnder(const SkyPreset& sky) const {
+        return stormSky() && !stormy(sky) && m_beforeStorm ? int(m_beforeStorm->look) : int(m_sea.look);
+    }
+
+    float coastalGrade(const SkyPreset& sky) const {
+        if (m_night || stormy(sky) || sky.id == "mist") return 0.f;
+        const auto id = kLooks[std::size_t(lookUnder(sky))].id;
         if (id != "reef" && id != "strait" && !coastalView() && !m_cruiser) return 0.f;
         return m_grade * glm::smoothstep(3.f, 19.f, m_elevation);
     }
@@ -11066,7 +11086,8 @@ private:
         const auto& look = kLooks[std::size_t(m_sea.look)];
         // Keep the colour of the volume consistent with the hull bounce.
         // Leave the dedicated clear, silty and underwater looks alone.
-        const float amount = coastalGrade() * (look.id == "reef" ? 0.85f : (look.id == "strait" ? 0.69f : 0.f));
+        const float grade = look.id == "reef" ? 0.85f : (look.id == "strait" ? 0.69f : 0.f);
+        const float amount = coastalGrade(kSkies[std::size_t(m_sky)]) * grade;
         desc.look.absorption = glm::mix(look.absorption, glm::vec3(0.245f, 0.093f, 0.104f), amount) * m_sea.murk;
         desc.look.scattering = glm::mix(look.scattering, glm::vec3(0.025f, 0.055f, 0.043f), amount) * m_sea.murk;
         // The great bay is deep and open to the ocean: clear blue water that turns turquoise over the sand. The home
@@ -11145,7 +11166,8 @@ private:
 
     // By day the sun. At night the scene's sun is the moon, where the sun's sliders point (not lower than 8 degrees),
     // over the palette of a sun far under the horizon.
-    Daylight palette(bool night, glm::vec3 towardSun) const {
+    Daylight palette(const SkyPreset& sky, bool night, glm::vec3 towardSun) const {
+        const bool storm = stormy(sky), mist = sky.id == "mist";
         Daylight day = daylightFor(night ? skyDirection(-18.0f, m_azimuth) : towardSun);
         Environment& e = day.environment;
         if (night) {
@@ -11163,7 +11185,7 @@ private:
         e.fogFalloff = 0.0015f;
         e.fogMaxAmount = 0.75f;
         e.fogSunScatter = 0.5f;
-        if (kLooks[std::size_t(m_sea.look)].id == "strait" && !night) {
+        if (kLooks[std::size_t(lookUnder(sky))].id == "strait" && !night) {
             e.skyHorizon = {0.45f, 0.68f, 0.95f};
             e.skyZenith = {0.041f, 0.165f, 0.334f};
             e.atmosphere = 0.085f;
@@ -11175,9 +11197,9 @@ private:
         }
         // Use the island sky for the free flight over the reef, with the
         // same warm horizon as the boats when the sun is low.
-        const bool reefFlight = flying() && !openSea() && !night && m_sky == skyIndex("trades");
+        const bool reefFlight = flying() && !openSea() && !night && sky.id == "trades";
         const bool coast = coastalView() || m_rescue.has_value() || reefFlight;
-        if (coast && night && !stormSky()) {
+        if (coast && night && !storm) {
             e.skyHorizon = {0.037f, 0.071f, 0.137f};
             e.skyZenith = {0.006f, 0.016f, 0.049f};
             e.fogColor = {0.055f, 0.085f, 0.141f};
@@ -11235,7 +11257,7 @@ private:
             e.sunDisc = glm::mix(e.sunDisc, glm::vec3(26.f, 15.f, 6.5f), gold);
             e.sunAngularRadius = glm::mix(e.sunAngularRadius, glm::radians(0.62f), std::max(gold, dusk));
         }
-        if (!coast && !night && !stormSky()) {
+        if (!coast && !night && !storm) {
             // Quench lets the disc grow to five degrees across at the horizon. Over the open sea too, a low sun
             // is small and hot, and the lens makes the glow around it.
             const float low = 1.f - glm::smoothstep(7.f, 19.f, m_elevation);
@@ -11243,7 +11265,7 @@ private:
                 glm::mix(e.sunDisc, glm::vec3(26.f, 15.f, 6.5f), low * glm::smoothstep(-1.5f, 4.f, m_elevation));
             e.sunAngularRadius = glm::mix(e.sunAngularRadius, glm::radians(0.62f), low);
         }
-        if (m_sky == skyIndex("mist")) {
+        if (mist) {
             // The layer thins above the treetops. Keep a cooler fill in the
             // shadows while the low sun colours the mist along its bearing.
             e.fogDensity = 0.013f;
@@ -11267,7 +11289,7 @@ private:
                 e.sunGlow *= 1.f - 0.6f * high;
             }
         }
-        if (stormSky() && !night) {
+        if (storm && !night) {
             // A thick overcast replaces most direct sun with diffuse skylight. Keep a weak key
             // for waves and hulls, with a bright horizon below a much darker cloud base.
             const float light = .085f + .915f * glm::smoothstep(-8.f, 21.f, m_elevation);
@@ -11288,7 +11310,7 @@ private:
             e.atmosphere = .016f;
             e.whiteBalance = glm::vec2(1.f);
         }
-        if (stormSky() && night) {
+        if (storm && night) {
             day.sunColor = {0.56f, 0.76f, 1.04f};
             e.atmosphere = 0.0f;
             e.skyZenith = {0.009f, 0.014f, 0.024f};
@@ -11306,35 +11328,33 @@ private:
             // At a high viewpoint the last water pixels also see below the sky dome.
             e.skyGround = glm::mix(e.fogColor, e.groundAmbient, 0.5f);
         }
-        const float grade = night ? 0.f : coastalGrade();
+        const float grade = night ? 0.f : coastalGrade(sky);
         if (grade > 0.f) {
             e.saturation = 1.f - 0.135f * grade;
             e.whiteBalance *= glm::mix(glm::vec2(1.f), glm::vec2(1.09f, 0.90f), grade);
             e.shadowGain = glm::mix(glm::vec3(1.f), glm::vec3(0.89f, 0.98f, 1.13f), grade);
             e.exposure *= 1.f + 0.16f * grade;
-            e.skyZenith *= glm::mix(glm::vec3(1.f), glm::vec3(0.82f, 0.93f, 1.1f), grade);
+            e.skyZenith *= glm::mix(glm::vec3(1.f), glm::vec3(0.5f, 0.76f, 1.05f), grade);
             e.skyHorizon = glm::mix(e.skyHorizon, glm::vec3(1.18f, 1.18f, 1.21f), grade * 0.38f);
             e.fogColor = glm::mix(e.fogColor, glm::vec3(0.93f, 0.89f, 0.79f), grade * 0.42f);
             e.fogDensity = glm::mix(e.fogDensity, 0.00155f, grade);
         }
         // Above the spray layer, keep the short downward path legible while
         // long sightlines still disappear in rain. Sea mist has its own shallow layer.
-        if (!tacticalView() && m_sky != skyIndex("mist")) {
-            const auto& sky = kSkies[std::size_t(m_sky)];
+        if (!tacticalView() && !mist) {
             // In Free Cruise the city is over a kilometre across the channel.
             // Keep the sea-level extinction, but let the upper floors clear
             // the spray. The thicker moonlit bank has a shorter scale height.
             if (!openSea()) {
-                e.fogFalloff = stormSky() ? (night ? .079f : .058f)
-                                          : glm::mix(.029f, .021f, sky.precipitation);
+                e.fogFalloff = storm ? (night ? .079f : .058f) : glm::mix(.029f, .021f, sky.precipitation);
             }
             const float altitude = camera.eye().y - m_desc.level;
             const float flight = glm::smoothstep(12.f, 72.f, altitude);
             const float rain = sky.precipitation * (sky.temperature <= 0.f ? .00165f : .00115f);
             const float haze = (night ? .00048f : .00016f) + .00077f * sky.coverage + rain;
-            const float density = stormSky() ? (night ? .0036f : .0032f) : haze;
+            const float density = storm ? (night ? .0036f : .0032f) : haze;
             e.fogDensity = glm::mix(e.fogDensity, density, flight);
-            e.fogFalloff = glm::mix(e.fogFalloff, stormSky() ? .017f : .009f, flight);
+            e.fogFalloff = glm::mix(e.fogFalloff, storm ? .017f : .009f, flight);
             if (reefFlight) {
                 // A long view across the channel still passes through moist air
                 // above the spray. Use the current sky's extinction and colour.
@@ -11342,11 +11362,11 @@ private:
                 e.fogDensity *= 1.f + .2f * above;
                 e.fogFalloff = glm::mix(e.fogFalloff, .0055f, above);
             }
-            if (night && !stormSky()) {
+            if (night && !storm) {
                 // Retain diffuse skylight on unlit islands, even outside the coastal camera presets.
                 e.skyAmbient = glm::mix(e.skyAmbient, glm::max(e.skyAmbient, glm::vec3(.060f, .092f, .15f)), flight);
                 e.fogColor = glm::mix(e.fogColor, glm::max(e.fogColor, glm::vec3(.032f, .05f, .09f)), flight);
-            } else if (!night && !stormSky()) {
+            } else if (!night && !storm) {
                 // White roofs and a solid stratus deck otherwise clip together in the aerial view.
                 const float cover = glm::smoothstep(.6f, 1.f, sky.coverage);
                 e.exposure *= 1.f - flight * cover * (sky.temperature <= 0.f ? .34f : .14f);
@@ -11363,49 +11383,68 @@ private:
 
     // Keep the stars and the lunar disc in sync with the current daylight palette.
     template <class Env>
-    void nightSky(Env& sky) const {
+    void nightSky(Env& e, const SkyPreset& sky) const {
         if constexpr (requires {
-                          sky.moonDisc;
-                          sky.starIntensity;
+                          e.moonDisc;
+                          e.starIntensity;
                       }) {
-            sky.moonDisc = m_night;
+            e.moonDisc = m_night;
             const float dusk = (m_minute >= 0 || m_rescue) ? glm::smoothstep(3.f, 9.f, -m_elevation) : 0.f;
-            sky.starIntensity = (stormSky() ? 0.14f : 1.f) * (m_night ? 1.f : dusk);
+            e.starIntensity = (stormy(sky) ? 0.14f : 1.f) * (m_night ? 1.f : dusk);
         }
     }
 
     // How far the sky over the sea has gone over to its sunset colours: 0 by day, 1 with the sun just over the horizon and
     // below it. Storms have a light of their own, and the mist keeps its low golden sun to the last.
-    float sunset() const {
-        if (m_night || stormSky()) return 0.f;
-        return 1.f - (m_sky == skyIndex("mist") ? glm::smoothstep(0.f, 4.f, m_elevation)
-                                                : glm::smoothstep(3.f, 10.5f, m_elevation));
+    float sunset(const SkyPreset& sky) const {
+        if (m_night || stormy(sky)) return 0.f;
+        return 1.f - (sky.id == "mist" ? glm::smoothstep(0.f, 4.f, m_elevation) : glm::smoothstep(3.f, 10.5f, m_elevation));
     }
 
     // The moist air over a warm sea: on both sides of the horizon a glowing band, golden under a low sun, in place of
     // a hard line. It belongs to fair weather; a closing cover greys it, storms and sea mist have their own air.
-    void seaAir(Environment& e, const glm::vec3& sun) const {
-        if (stormSky() && m_bay && !m_night) {
-            // A hill in the rain is never brighter than the cloud behind it, and its top stands above the spray.
-            e.fogDensity *= .36f;
+    // `out`: how far the camera is over the clouds (lightOf); what is grey under them is clean there.
+    void seaAir(Environment& e, const glm::vec3& sun, const SkyPreset& sky, float out) const {
+        const bool storm = stormy(sky);
+        if (storm && m_bay) {
+            // A hill in the rain is never brighter than the cloud behind it, and its top stands above the spray. By night
+            // too: with the horizon's glow in front of it the whole island was one pale cut-out before the dark bank.
+            // Where the clock runs it goes over in the twilight.
+            const float dark = m_night                       ? 1.f
+                               : m_minute >= 0 || m_rescue ? glm::smoothstep(0.f, 9.f, -m_elevation)
+                                                           : 0.f;
+            e.fogDensity *= glm::mix(.25f, .12f, dark);
             e.fogFalloff = std::max(e.fogFalloff, .009f);
-            e.fogColor *= .62f;
+            e.fogColor *= glm::mix(.62f, .45f, dark);
         }
-        if (stormSky() || m_sky == skyIndex("mist")) return;
-        const auto& sky = kSkies[std::size_t(m_sky)];
-        const float cover = glm::smoothstep(.45f, .95f, sky.coverage);
+        if (storm) return;
+        // The bank of sea mist is a few metres deep. The air over it is as moist as on any other morning, or the hills
+        // that rise out of it stand there harder and darker than in clear weather.
+        const bool bank = sky.id == "mist";
+        const float cover = glm::smoothstep(.45f, .95f, sky.coverage) * (1.f - out);
+        const float wet = sky.precipitation * (1.f - out);
         const float height = std::sin(glm::radians(std::max(m_elevation, 0.f)));
         // Nearly white by day, a little brighter than a white wall in the sun; a low sun gilds it by its own colour.
         // Around sunset the glow over the horizon does (Environment::twilight), on the sun's side alone.
-        const float set = sunset();
+        const float set = sunset(sky);
         const glm::vec3 bright = sun * ((.25f + .23f * height) * (1.f - .88f * set)) * glm::vec3(.98f, 1.03f, .91f) +
                                  glm::mix(e.skyAmbient * .30f, e.skyHorizon * .68f, set);
         const glm::vec3 grey = e.skyAmbient * glm::vec3(1.42f, 1.36f, 1.30f);
         e.hazeColor = m_night ? glm::max(e.fogColor, e.skyHorizon) * .8f : glm::mix(bright, grey, cover);
         e.hazeHeight = 950.f;
-        e.hazeDensity = (m_night ? 2.4e-5f : glm::mix(5.4e-5f, 5.4e-5f, cover)) * (1.f + 1.5f * sky.precipitation);
+        e.hazeDensity = (m_night ? 2.4e-5f : 5.4e-5f) * (1.f + 1.5f * wet);
         // A sun that has set shines through it no more; what is left comes from the whole sky.
         e.hazeForward = .30f * (1.f - cover) * (1.f - set * glm::smoothstep(-1.f, 5.f, -m_elevation));
+        if (bank) {
+            // Vapour that has risen from the bank, as deep as the lower hills, in the colours of the bank and of the
+            // morning over it.
+            if (!m_night) e.hazeColor = glm::mix(e.fogColor, e.skyHorizon, .4f);
+            e.hazeForward = .08f;
+            e.hazeHeight = 150.f;
+            e.hazeDensity = m_night ? 1.2e-4f : 2.2e-4f;
+            if (m_clearAir) e.fogDensity = e.hazeDensity = 0.f;
+            return;
+        }
         // It takes over from the shallow blue fog of a camera high above the spray.
         const float high = glm::smoothstep(20.f, 120.f, camera.eye().y - m_desc.level);
         e.fogDensity *= glm::mix(.78f, .30f, high);
@@ -11417,7 +11456,7 @@ private:
             // A forested ridge 5 km away keeps about four fifths of its own colour, as in photographs of the Virgin
             // Islands on a clear day. Under a closed cover and in rain it keeps less.
             // The layer is as deep as the island is high: a plane has as much blue air before a far ridge as a boat.
-            e.fogDensity = glm::mix(7.6e-5f, 2.1e-4f, cover) + 2.6e-4f * sky.precipitation;
+            e.fogDensity = glm::mix(7.6e-5f, 2.1e-4f, cover) + 2.6e-4f * wet;
             e.fogFalloff = .0015f;
             // What it adds is blue, under a low sun too: far ridges in photographs gain .37 : .56 : 1 of red, green
             // and blue. Clouds turn it grey, the sunset takes it over.
@@ -11428,21 +11467,15 @@ private:
         if (m_clearAir) e.fogDensity = e.hazeDensity = 0.f;
     }
 
-    void applySun() {
-        const auto towardSun = skyDirection(m_night ? std::max(m_elevation, 8.f) : m_elevation, m_azimuth);
-#if CRUISER_VISIBILITY
-        // Conservative until the frame's final camera pose is known.
-        settings.shadowCasterPadding = towardSun.y >= 0.f ? deepShadowMargin : 23.f;
-#endif
-#if CRUISER_SIM_LOD
-        m_shadowRay = -towardSun / std::max(towardSun.y, 0.01f);
-#endif
-        auto day = palette(m_night, towardSun);
+    // The light of a weather at the camera. `out`: how far the camera is over its clouds, where the last of the sun is seen
+    // whatever the cover.
+    Daylight lightOf(const SkyPreset& sky, glm::vec3 towardSun, float out) const {
+        auto day = palette(sky, m_night, towardSun);
         auto& e = day.environment;
         // Let the sky and indirect light pass through twilight before changing the shadow direction.
         if ((m_minute >= 0 || m_rescue) && !m_night && m_elevation < 0.f) {
             const float t = glm::smoothstep(0.f, 9.f, -m_elevation);
-            const auto moon = palette(true, towardSun).environment;
+            const auto moon = palette(sky, true, towardSun).environment;
             const auto blend = [&](auto member) { e.*member = glm::mix(e.*member, moon.*member, t); };
             blend(&Environment::skyHorizon);
             blend(&Environment::skyGround);
@@ -11465,7 +11498,7 @@ private:
         }
         // Around sunset the gradient holds the blue of the sky alone, and Quench adds the light that stays over the
         // horizon under the sun: orange, gold above it, a rose band on the far side.
-        if (const float set = sunset(); set > 0.f) {
+        if (const float set = sunset(sky); set > 0.f) {
             const float down = glm::smoothstep(0.f, 9.f, -m_elevation);
             // The band over the horizon outlasts the colours above it, until the night's own palette takes over.
             const float left = glm::mix(.17f, .97f, glm::smoothstep(-6.5f, 1.5f, m_elevation)) *
@@ -11479,7 +11512,7 @@ private:
             toward(e.skyAmbient, {.108f, .122f, .172f}, {.067f, .104f, .181f});
             e.twilight = glm::mix(glm::vec3(1.26f, 1.05f, .92f), glm::vec3(1.18f, .80f, .56f),
                                   glm::smoothstep(1.f, 5.f, -m_elevation)) *
-                         (set * left * (1.f - glm::smoothstep(.45f, .95f, kSkies[std::size_t(m_sky)].coverage)));
+                         (set * left * (1.f - glm::smoothstep(.45f, .95f, sky.coverage) * (1.f - out)));
             e.sunGlow = glm::mix(e.sunGlow, glm::vec3(1.7f, .74f, .24f) * glm::smoothstep(-4.f, 1.f, m_elevation), set);
             e.atmosphere *= 1.f - set;
         }
@@ -11493,10 +11526,80 @@ private:
             const float lowSun = 1.f - glm::smoothstep(18.f, 36.f, m_elevation);
             e.atmosphere *= 1.f - high * overhead * lowSun;
         }
-        seaAir(e, day.sunColor);
+        // The higher the camera, the less air there is left over it to glow. The sky turns a deep blue, before which the
+        // clouds stand white, and its pale band sinks to the horizon.
+        if (!m_night && !tacticalView()) {
+            const float over = std::max(camera.eye().y - m_desc.level - 300.f, 0.f);
+            const float air = std::exp(-over / 8000.f), day = 1.f - .5f * sunset(sky);
+            e.skyZenith *= glm::mix(glm::vec3(1), glm::pow(glm::vec3(air), glm::vec3(1.35f, 1.05f, .70f)), day);
+            e.skyHorizon *= glm::mix(glm::vec3(1), glm::pow(glm::vec3(air), glm::vec3(.85f, .25f, .10f)), day);
+        }
+        seaAir(e, day.sunColor, sky, out);
+        nightSky(e, sky);
+        return day;
+    }
+
+    // A storm takes the sun and the blue of the sky from those who are under it, a deck the sunset, and sea mist lays its
+    // milk over the sky of those who are in it. All of them have a top. How far the camera has come out of them: 0 down
+    // there, 1 in the clear.
+    float aboveWeather() const {
+        if (tacticalView() || m_spit) return 0.f;
+        const auto& sky = kSkies[std::size_t(m_sky)];
+        const float eye = camera.eye().y - m_desc.level;
+        if (sky.id == "mist") return glm::smoothstep(60.f, 600.f, eye);
+        // By day it only gets lighter on the way up through a storm: Quench darkens what lies deep in the cloud. The flat
+        // layer has no such way: it is a sheet 400 m over the base.
+        if (stormy(sky))
+            return settings.clouds == Clouds::Volumetric
+                       ? glm::smoothstep(sky.cloudBase, sky.cloudBase + 1800.f, eye)
+                       : glm::smoothstep(sky.cloudBase + 350.f, sky.cloudBase + 700.f, eye);
+        return glm::smoothstep(sky.cloudBase + 500.f, sky.cloudBase + 1200.f, eye);
+    }
+
+    // From one light to another, by all that a palette sets.
+    static Daylight between(Daylight a, const Daylight& b, float t) {
+        const auto blend = [&](auto... value) {
+            ((a.environment.*value = glm::mix(a.environment.*value, b.environment.*value, t)), ...);
+        };
+        using E = Environment;
+        blend(&E::skyZenith, &E::skyHorizon, &E::skyGround, &E::sunGlow, &E::atmosphere, &E::sunDisc,
+              &E::sunAngularRadius, &E::skyAmbient, &E::groundAmbient, &E::twilight, &E::starIntensity);
+        blend(&E::fogDensity, &E::fogFalloff, &E::fogMaxAmount, &E::fogSunScatter, &E::fogColor);
+        blend(&E::hazeDensity, &E::hazeHeight, &E::hazeForward, &E::hazeColor);
+        blend(&E::exposure, &E::whiteBalance, &E::shadowGain, &E::saturation);
+        a.sunColor = glm::mix(a.sunColor, b.sunColor, t);
+        return a;
+    }
+
+    void applySun() {
+        const auto towardSun = skyDirection(m_night ? std::max(m_elevation, 8.f) : m_elevation, m_azimuth);
+#if CRUISER_VISIBILITY
+        // Conservative until the frame's final camera pose is known.
+        settings.shadowCasterPadding = towardSun.y >= 0.f ? deepShadowMargin : 23.f;
+#endif
+#if CRUISER_SIM_LOD
+        m_shadowRay = -towardSun / std::max(towardSun.y, 0.01f);
+#endif
+        const auto& sky = kSkies[std::size_t(m_sky)];
+        const float out = aboveWeather();
+        const bool own = stormy(sky) || sky.id == "mist";
+        auto day = lightOf(sky, towardSun, own ? 0.f : out);
+        // Over a storm shines the sun of any other closed deck, over the mist that of a fair morning.
+        const Environment below = day.environment;
+        if (own && out > 0.f)
+            day = between(day, lightOf(kSkies[std::size_t(skyIndex(stormy(sky) ? "overcast" : "fair"))], towardSun, 1.f),
+                          out);
+        auto& e = day.environment;
+        if (sky.id == "mist") {
+            // The bank stays on the water, whoever looks down on it.
+            e.fogDensity = below.fogDensity;
+            e.fogFalloff = below.fogFalloff;
+            e.fogMaxAmount = below.fogMaxAmount;
+            e.fogSunScatter = below.fogSunScatter;
+            e.fogColor = below.fogColor;
+        }
         if (tacticalView()) { e.fogMaxAmount = std::min(e.fogMaxAmount, .14f); }
         if (m_spit) m_spitWeather.lighting(e, day.sunColor, m_weather, camera.eye(), m_elevation, m_night);
-        nightSky(e);
         m_scene->setEnvironment(e);
         m_scene->setLight(
             m_sun,

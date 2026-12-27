@@ -921,6 +921,9 @@ PlumeDry plumeDry(float2 pixel, float3 lens, float3 view, PlumeSum sum) {
     PlumeDry o;
     const bool open = seen.within < 0.01 || seen.covered < max(0.03, 0.35 * max(past, seen.spent * (1.0 - tail)));
     o.colour = open ? 0.0 : float4(seen.colour * seen.covered + depths * clear, 1.0 - clear * share);
+    // As much mist and haze before it as before the water beside it (which fogs itself where this lies under it).
+    const float4 fog = fogAt(lens + view * seen.far, lens);
+    o.colour.rgb = lerp(o.colour.rgb, fog.rgb * o.colour.a, fog.a);
     o.depth = quenchFrame.cameraFwd.w / (seen.far * dot(view, quenchFrame.cameraFwd.xyz));
     return o;
 }
