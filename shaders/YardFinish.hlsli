@@ -50,7 +50,7 @@ QuenchSurface yardStock(QuenchSurfaceInput i, float kind) {
     }
     const bool coating = kind == 5. || kind == 6. || kind == 7. ||
                          (kind >= 10. && kind <= 14.) || (kind >= 17. && kind <= 19.) || kind==21. || kind==22. ||
-                         (kind>=30. && kind<=32.);
+                         kind==31.; // The footway and bank already have a unique site map.
     const bool rolled = kind == 0. && quenchMaterial.params[0].z == 1.;
     const bool floorPlate = kind==25.;
     [branch] if (!coating && !rolled && !floorPlate) return quenchStandardSurface(i);
@@ -287,51 +287,67 @@ QuenchSurface yardWalk(QuenchSurface s, QuenchSurfaceInput i, float kind) {
     float mark=valueNoise(q*float2(2.62,3.8)+ground*.64)-.5;
     float band=valueNoise(q*float2(8.7,12.3)+mark*.8)-.5;
     float2 st=q+float2(ground,mark)*.071;
-    float4 fine=yardStone(st*1.21);
+    float4 fine=yardStone(st*1.723);
     float4 coarse=yardStone(float2(.467*st.x-.211*st.y,.467*st.y+.211*st.x));
     float stone=fine.b-.44,chip=coarse.b-.44;
+    float shoulder=smoothstep(.0,.32,-107.335-p.y+.053*mark+.037*band);
     float aggregate=stone+.46*chip;
     float peaks=smoothstep(.22,.48,aggregate+.11*band);
     float pits=1.-smoothstep(-.42,-.22,aggregate+mark*.23+ground*.15);
     float speck=valueNoise(st*13.4)-.5;
-    s.normal=normalize(lerp(i.normal,s.normal,turf ? .87 : .32));
+    // The survey spans the width of the concrete and continues onto
+    // the bank. Use it as pigment on both, never as a lit photograph.
     float3 scan=s.albedo/max(.004,i.color.rgb);
     float sand=dot(scan,float3(.21,.72,.07));
-    float3 silt=float3(.121,.090,.068)*(.72+.5*ground+.38*mark+.33*band+.82*aggregate);
-    float scour=1.-smoothstep(-.28,.08,ground+.59*mark+.34*band+.17*speck+.18*aggregate);
+    float lichen=1.-smoothstep(-.28,.08,ground+.59*mark+.34*band+.17*speck+.18*aggregate);
+    float soot=1.-smoothstep(-.34,-.03,.86*stone+.61*chip+.30*speck);
+    float polish=smoothstep(.22,.37,stone+.18*chip-.31*mark);
+    float3 fineTint=float3(.133,.098,.067)*max(.23,.99+.33*ground+.38*mark+.31*band+.72*aggregate);
     [branch] if (turf) {
-        float lush=1.-smoothstep(-.57,.14,.56*mark+ground+.37*band+.14*aggregate);
-        float3 earthy=lerp(float3(.138,.106,.066),float3(.062,.077,.029),lush);
-        float loam=saturate(sand*2.7+.36);
-        s.albedo=max(.003,earthy*i.color.rgb*(.99+.46*mark+.293*band+.76*aggregate+.14*peaks)*loam);
-        s.roughness=saturate(.91-.16*scour+.095*mark);
-        return relief(s,i.world,.006*chip+.014*sand+.006*stone+.005*mark);
+        float grit=clamp(.949+.167*mark+.156*band+.54*aggregate+.073*peaks,.42,1.42);
+        // Keep the sand continuous across the last visible concrete
+        // edge. On the high side it grades into the dry island grass.
+        float dry=smoothstep(.65,1.5,-p.y-107.33+.18*mark+.05*chip+.11*ground);
+        float3 native=float3(.251,.174,.086)*(.834+.264*ground+.34*mark+.38*chip+.27*stone);
+        s.albedo=max(.003,lerp(s.albedo,native,.89*dry)*grit);
+        s.albedo*=lerp(float3(.659,.64,.692),float3(.856,.89,.954),shoulder);
+        s.roughness=clamp(.94-.16*lichen+.095*mark,.64,.98);
+        return relief(s,i.world,.002*chip+.005*sand+.002*stone+.002*mark);
     }
-    float grey=.328+.074*ground+.071*mark+.047*band+.176*(sand-.44)
-              +.109*aggregate+.032*peaks-.079*pits;
-    float cracks=yardStone((q+float2(mark*.081,ground*.42))/5.132).a;
-    float split=cracks*smoothstep(-.085,.27,ground+.72*mark+.14*speck);
+    // Hairlines in the slab run from its own edges. Rotate their
+    // field independently of the wider cuts in the wearing course.
+    float2 fracture=float2(.756*q.x-.655*q.y,.655*q.x+.756*q.y);
+    float cracks=yardStone((fracture+float2(mark*.053,ground*.284))/6.714).a;
+    float split=cracks*smoothstep(-.046,.23,ground+.45*mark+.11*speck);
     float dirt;
     if(gutter) {
-        // Thin grime on the sloping kerb, caught in the fillet where
-        // road grit collects beneath the rounded toe.
+        // Accumulation at the kerb's foot tapers across the pan.
         float d=p.y+104.896;
         float bed=(1.-smoothstep(.056,.319,d+.063*mark+.048*band))*smoothstep(-.094,-.02,d);
-        dirt=(.086+.219*scour)+bed*(.35+.44*scour);
-        grey*=.914+.05*scour;
+        dirt=(.086+.219*lichen)+bed*(.35+.44*lichen);
+        float cast=.308+.067*ground+.061*mark+.029*band+.085*(sand-.44);
+        s.albedo=i.color.rgb*max(.04,cast)*float3(.986,1.,1.046);
+        s.normal=normalize(lerp(i.normal,s.normal,.183));
         split*=.34;
     } else {
-        // Saltwind's blue tint tracks the reach of sand from the two
-        // soil margins, including the bell mouth at a crossing.
-        float edge=saturate(3.54*(1.-1.17*i.color.b/max(.02,i.color.r)));
-        float lap=edge-.25+.51*ground+.42*mark+.27*band+.24*chip+.19*speck;
-        dirt=smoothstep(.066,.52,lap)*saturate(edge*3.35);
+        // The tint tapers from the bank. Avoid darkening the cast
+        // joint on the street side with the same earth colour.
+        float edge=saturate(6.6*(1.-1.174*i.color.b/max(.02,i.color.r)));
+        float lap=edge-.38+.52*ground+.36*mark+.19*band+.21*chip+.17*speck;
+        dirt=smoothstep(.06,.57,lap)*saturate(edge*1.52);
+        s.albedo*=float3(.99,.967,.937)*(.939+.074*mark+.053*band);
     }
-    float3 cement=i.color.rgb*max(.048,grey)*float3(.98,1.,1.048);
-    s.albedo=max(float3(.004,.004,.004),lerp(cement,silt,saturate(.88*dirt))*(1.-.56*split));
-    s.roughness=clamp(.737+.102*band+.13*ground+.128*chip+.11*dirt-.156*peaks,.44,.98);
-    s.occlusion*=1.-.38*split;
-    return relief(s,i.world,.00082*aggregate+.0004*sand-.0013*pits-.0042*split+.0011*dirt);
+    float pepper=smoothstep(.266,.429,chip-.74*stone+.13*band+.27*mark);
+    float rake=max(.38,1.+.247*aggregate+.037*peaks-.105*pits-.061*soot-.147*pepper);
+    // Faint broom grooves catch light across each walking surface.
+    float sweepPhase=827.*(q.x+.0017*mark+.017*ground+.004*chip);
+    float comb=gutter ? 0. : sin(sweepPhase)*(1.-smoothstep(.48,2.52,fwidth(sweepPhase)));
+    rake+=.019*comb;
+    s.albedo=max(.003,lerp(s.albedo,fineTint,saturate(.49*dirt))*rake*(1.-.76*split)
+                    +float3(.023,.021,.018)*polish);
+    s.roughness=clamp(.736+.102*band+.12*ground+.131*chip+.112*dirt-.17*polish,.449,.96);
+    s.occlusion*=1.-.41*split-.13*pits;
+    return relief(s,i.world,.00053*aggregate+.0004*sand-.00097*pits-.0027*split+.0008*dirt-.00074*pepper+.000069*comb);
 }
 
 QuenchSurface yardSlab(QuenchSurface s, QuenchSurfaceInput i, bool paint) {

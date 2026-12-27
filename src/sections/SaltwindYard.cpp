@@ -50,29 +50,34 @@ void Yard::finish(MaterialDesc& m, SurfaceId surface, TextureId aggregate) const
     // the front of the lens would cover the whole beam. Keep the casing,
     // bezel, yoke and stand as ordinary shadow casters.
     if (m.name == "Yard / Work light" || m.name == "Yard / Refractor") m.shadows = ShadowMode::None;
-    constexpr std::array names{"Workshop", "Loft",    "Bulkhead", "Beacon", "Sheet", "Roof",       "Concrete",
-                               "Timber",   "Asphalt", "Paint",    "Enamel", "Zinc",  "Deck paint", "Stripe","Sign paint","Work light",
-                               "Spiral duct","Plinth","Wall panel","Opal","Joinery floor","Assembly floor","Pump towel","Shop cotton","Floor plate","Weld screen","Shelf top","Roll stock","Refractor","Footway","Gutter","Verge"};
+    constexpr std::array names{
+        "Workshop",       "Loft",       "Bulkhead",    "Beacon",      "Sheet",       "Roof",       "Concrete",
+        "Timber",         "Asphalt",    "Paint",       "Enamel",      "Zinc",        "Deck paint", "Stripe",
+        "Sign paint",     "Work light", "Spiral duct", "Plinth",      "Wall panel",  "Opal",       "Joinery floor",
+        "Assembly floor", "Pump towel", "Shop cotton", "Floor plate", "Weld screen", "Shelf top",  "Roll stock",
+        "Refractor",      "Footway",    "Gutter",      "Verge",       "Fuel display"};
     for (std::size_t k = 0; k < names.size(); ++k)
         if (std::string_view(m.name).substr(7) == names[k]) m.params[0].x = float(k + 1);
     if (m.name == "Yard / Asphalt") m.textures[2] = aggregate;
     // The aggregate is common to the open apron and the shop floors.
     // Slot 1 carries the static visibility field on each interior slab.
-    if (m.name=="Yard / Footway" || m.name=="Yard / Gutter" || m.name=="Yard / Verge" ||
-        m.name=="Yard / Concrete" || m.name=="Yard / Deck paint" ||
-        m.name=="Yard / Joinery floor" || m.name=="Yard / Assembly floor") m.textures[3]=aggregate;
+    if (m.name == "Yard / Footway" || m.name == "Yard / Gutter" || m.name == "Yard / Verge" ||
+        m.name == "Yard / Concrete" || m.name == "Yard / Deck paint" || m.name == "Yard / Joinery floor" ||
+        m.name == "Yard / Assembly floor")
+        m.textures[3] = aggregate;
     if (m.name == "Yard / Sign paint") {
         m.params[0].z = signSize.x;
         m.params[0].w = signSize.y;
         m.params[1] = glm::vec4(inks[0], 0);
         m.params[2] = glm::vec4(inks[1], 0);
     } else {
-        constexpr std::array<std::string_view,7> rolled{
-            "Powder","Oxide","Satin","Worn","Gunmetal","Galvanised","Casting"};
-        if (std::ranges::find(rolled,std::string_view(m.name).substr(7))!=rolled.end())
-            m.params[0].z=1.f;
+        constexpr std::array<std::string_view, 7> rolled{"Powder",   "Oxide",      "Satin",  "Worn",
+                                                         "Gunmetal", "Galvanised", "Casting"};
+        if (std::ranges::find(rolled, std::string_view(m.name).substr(7)) != rolled.end()) m.params[0].z = 1.f;
     }
-    if (m.name == "Yard / Concrete" || m.name == "Yard / Asphalt" || m.name == "Yard / Footway" || m.name == "Yard / Gutter" || m.name == "Yard / Deck paint") m.puddles = 1.f;
+    if (m.name == "Yard / Concrete" || m.name == "Yard / Asphalt" || m.name == "Yard / Footway" ||
+        m.name == "Yard / Gutter" || m.name == "Yard / Deck paint")
+        m.puddles = 1.f;
 }
 
 Result<void> Yard::load(Scene& scene) {
@@ -127,15 +132,18 @@ Result<void> Yard::load(Scene& scene) {
         line >> x >> y >> z;
         const glm::vec3 at{quay.x + z, y, quay.y - x};
         if (kind == "verge") {
-            auto& plant=verge.emplace_back();
-            if (name=="strand-grass") plant.type=Planting::Type::Meadow;
-            else if (name=="strand-daisies") plant.type=Planting::Type::Daisies;
-            else if (name!="hill-grass-1") return Error{"Unknown Saltwind verge model: "+name};
-            float angle=0;
+            auto& plant = verge.emplace_back();
+            if (name == "strand-grass")
+                plant.type = Planting::Type::Meadow;
+            else if (name == "strand-daisies")
+                plant.type = Planting::Type::Daisies;
+            else if (name != "hill-grass-1")
+                return Error{"Unknown Saltwind verge model: " + name};
+            float angle = 0;
             line >> angle >> plant.scale >> plant.tint.x >> plant.tint.y >> plant.tint.z;
-            if (!line || plant.scale<=0) return Error{"Invalid Saltwind verge placement"};
-            plant.foot=at;
-            plant.yaw=glm::radians(angle+90.f);
+            if (!line || plant.scale <= 0) return Error{"Invalid Saltwind verge placement"};
+            plant.foot = at;
+            plant.yaw = glm::radians(angle + 90.f);
             continue;
         }
         if (kind == "part" || kind == "boat") {
@@ -148,7 +156,8 @@ Result<void> Yard::load(Scene& scene) {
                 bool indoor = false;
                 line >> registration >> indoor;
                 if (!line || registration < 880 || registration >= 892 || (indoor && y <= 0) ||
-                    std::ranges::any_of(boats, [registration](const auto& b) { return b.registration == registration; }))
+                    std::ranges::any_of(
+                        boats, [registration](const auto& b) { return b.registration == registration; }))
                     return Error{"Invalid Saltwind registration or indoor berth"};
                 boats.push_back({name == "sport-cruiser", {at.x, at.z}, y, yaw, registration, indoor});
                 // The hall already has a solid body. Its overhead loads
@@ -166,28 +175,37 @@ Result<void> Yard::load(Scene& scene) {
                         {at + aft * 7.30f - glm::vec3(0, .39f, 0), {.43f, .66f, 1.08f}, 0, glm::radians(angle)});
             } else {
                 const bool small = !name.starts_with("yard-") && name != "saltwind-yard";
-                const bool utility = name.starts_with("yard-utility-") || name == "yard-overhead" || name.starts_with("yard-lamp");
-                const bool entrance = name == "yard-hose-mount" || name == "yard-entry" || name == "yard-guard" || name.starts_with("yard-jamb-");
+                const bool utility =
+                    name.starts_with("yard-utility-") || name == "yard-overhead" || name.starts_with("yard-lamp");
+                const bool entrance = name == "yard-hose-mount" || name == "yard-entry" || name == "yard-guard" ||
+                                      name.starts_with("yard-jamb-");
                 const bool buildingDetail = name.starts_with("yard-duct-") || name == "yard-extract" ||
-                                  name.starts_with("yard-apron-") || name == "yard-delivery" ||
-                                  name=="yard-stairs" || name=="yard-mezzanine" || name.starts_with("yard-weld-");
+                                            name.starts_with("yard-apron-") || name == "yard-delivery" ||
+                                            name == "yard-stairs" || name == "yard-mezzanine" ||
+                                            name.starts_with("yard-weld-");
                 const bool pierSet = name == "yard-shore-power" || name == "yard-pier-set" ||
+                                     name == "yard-fuel-lines" || name == "yard-dispenser" ||
                                      name == "yard-ring-post" || name == "yard-bollard" || name == "yard-quay-tyre";
+                const bool fuelStore = name.starts_with("yard-tank-") || name == "yard-fuel-pad";
                 const bool crane = name == "yard-jib" || name == "yard-lift" || name == "flood";
                 const bool handTool = name.starts_with("leaf-") || name.starts_with("yard-waybills-") ||
                                       name.starts_with("yard-combination-") || name == "yard-ball-pein" ||
-                                      name == "yard-vise" || name.starts_with("yard-air-") || name == "yard-debris" || name.starts_with("yard-parts-") || name=="yard-spare" || name=="yard-motor";
-                const bool bench = name == "yard-tools" || name == "yard-stock" || name == "yard-skid" ||
-                                   name.starts_with("yard-drum") || name == "yard-cabinet" || name=="yard-cart" || name=="yard-pump-cart" ||
-                                   name=="yard-drainer" || name=="yard-picks" || name=="yard-pallet-row" || name=="yard-extraction-table" ||
-                                   name == "yard-bridge-hoist" || name == "yard-air" ||
-                                   name.starts_with("yard-cylinder-") || name.starts_with("yard-stage") ||
-                                   name.starts_with("yard-stillage") || name.starts_with("yard-sling-") || name=="yard-inspector";
+                                      name == "yard-vise" || name.starts_with("yard-air-") || name == "yard-debris" ||
+                                      name.starts_with("yard-parts-") || name == "yard-spare" || name == "yard-motor";
+                const bool bench =
+                    name == "yard-tools" || name == "yard-stock" || name == "yard-skid" ||
+                    name.starts_with("yard-drum") || name == "yard-cabinet" || name == "yard-cart" ||
+                    name == "yard-pump-cart" || name == "yard-drainer" || name == "yard-picks" ||
+                    name == "yard-pallet-row" || name == "yard-extraction-table" || name == "yard-bridge-hoist" ||
+                    name == "yard-air" || name.starts_with("yard-cylinder-") || name.starts_with("yard-stage") ||
+                    name.starts_with("yard-stillage") || name.starts_with("yard-sling-") || name == "yard-inspector";
                 const bool stores = name == "yard-pull-cover" || name == "yard-storm-cover" ||
-                                    name == "yard-cleanout" || name == "yard-valve-cover" || name == "yard-lathe" || name == "yard-drill" || name == "yard-machine-bench" ||
-                                    name.starts_with("yard-roll-") || name=="yard-block" || name=="yard-trolley" ||
-                                    name=="yard-bench-rail" || name=="yard-block-skid" || name=="yard-timber" ||
-                                    name=="yard-freight-skid" || name=="yard-folding-case" || name=="yard-braced-case";
+                                    name == "yard-cleanout" || name == "yard-valve-cover" || name == "yard-lathe" ||
+                                    name == "yard-drill" || name == "yard-machine-bench" ||
+                                    name.starts_with("yard-roll-") || name == "yard-block" || name == "yard-trolley" ||
+                                    name == "yard-bench-rail" || name == "yard-block-skid" || name == "yard-timber" ||
+                                    name == "yard-freight-skid" || name == "yard-folding-case" ||
+                                    name == "yard-braced-case";
                 const bool tools = stores || name.starts_with("yard-stands") || name == "yard-skip" ||
                                    name == "yard-scrap-pile" || name == "yard-cribbing" || name == "yard-cases" ||
                                    name == "yard-supplies" || name == "yard-rack";
@@ -201,38 +219,41 @@ Result<void> Yard::load(Scene& scene) {
                 }
                 // The handles on a toolbox subtend much less than the
                 // sheeting on a shop. Keep all four cuts of both.
-                const float detail = handTool                                     ? .14f
-                                     : buildingDetail                             ? .25f
-                                     : pierSet                                    ? .29f
-                                     : crane                                      ? .45f
-                                     : bench                                      ? .28f
-                                     : entrance                                   ? .39f
-                                     : small                                      ? .37f
-                                     : stores ? .27f : tools                                      ? .52f
-                                     : name == "yard-fence"                       ? .48f
+                const float detail = handTool                         ? .14f
+                                     : buildingDetail                 ? .25f
+                                     : pierSet                        ? .29f
+                                     : crane || fuelStore             ? .45f
+                                     : bench                          ? .28f
+                                     : entrance                       ? .39f
+                                     : small                          ? .37f
+                                     : stores                         ? .27f
+                                     : tools                          ? .52f
+                                     : name == "yard-fence"           ? .48f
                                      : utility || name == "yard-mast" ? .65f
-                                                                                  : 1.f;
+                                                                      : 1.f;
                 // Each glint fades individually at the apparent horizon.
                 const bool optics = name == "yard-glow";
-                const float reach = buildingDetail || name.starts_with("yard-stands") || name.starts_with("yard-sling-") ||
-                                            name == "yard-bridge-hoist" ? 675.f
-                                    : pierSet                                    ? 405.f
-                                    : optics                                     ? 120000.f
-                                    : crane                                      ? 5300.f
-                                    : handTool                                   ? 64.f
-                                    : entrance                                   ? 395.f
-                                    : small                                      ? 95.f
+                const float reach = buildingDetail || name.starts_with("yard-stands") ||
+                                            name.starts_with("yard-sling-") || name == "yard-bridge-hoist"
+                                        ? 675.f
+                                    : pierSet                                       ? 405.f
+                                    : optics                                        ? 120000.f
+                                    : crane || fuelStore                            ? 5300.f
+                                    : handTool                                      ? 64.f
+                                    : entrance                                      ? 395.f
+                                    : small                                         ? 95.f
                                     : (stores || name.starts_with("yard-stillage")) ? 175.f
-                                    : tools || bench                             ? 405.f
-                                    : name == "yard-fence"                       ? 650.f
-                                    : utility || name == "yard-flag" ? 900.f
-                                                                                 : 5300.f;
+                                    : tools || bench                                ? 405.f
+                                    : name == "yard-fence"                          ? 650.f
+                                    : utility || name == "yard-flag"                ? 900.f
+                                                                                    : 5300.f;
                 parts.push_back(
                     {name, at, yaw, size * .5f, detail, reach, name == "yard-flag", optics, glm::radians(pitch)});
                 if (name == "yard-picks" || name == "yard-roll-rack") {
                     const int layouts = name == "yard-picks" ? 5 : 2;
                     auto& shelf = parts.back().shelf;
-                    if (!(line >> shelf) || shelf < 0 || shelf >= layouts) return Error{"Invalid Saltwind shelf layout"};
+                    if (!(line >> shelf) || shelf < 0 || shelf >= layouts)
+                        return Error{"Invalid Saltwind shelf layout"};
                 }
             }
         } else if (kind == "body" || kind == "pier") {
@@ -246,12 +267,12 @@ Result<void> Yard::load(Scene& scene) {
                 wharves.push_back({{at.x, at.z}, {d * .5f, w * .5f}}); // solids through mean water on the chart
             if (kind == "pier") piers.push_back({at.z, w * .5f, d});
         } else if (kind == "workshop") {
-            if (shops.size()==3) return Error{"Too many Saltwind workshop volumes"};
+            if (shops.size() == 3) return Error{"Too many Saltwind workshop volumes"};
             auto& shop = shops.emplace_back();
             shop.door = at;
             line >> shop.width >> shop.depth >> shop.opening >> shop.lintel >> shop.rise >> shop.base;
-            if (!line || shop.opening <= 0 || shop.opening > shop.width || shop.lintel < shop.base ||
-                shop.rise <= 0 || shop.lintel > shop.door.y || shop.depth <= 0)
+            if (!line || shop.opening <= 0 || shop.opening > shop.width || shop.lintel < shop.base || shop.rise <= 0 ||
+                shop.lintel > shop.door.y || shop.depth <= 0)
                 return Error{"Invalid Saltwind workshop"};
         } else if (kind == "lamp" || kind == "work") {
             const bool work = kind == "work";
@@ -264,12 +285,13 @@ Result<void> Yard::load(Scene& scene) {
             const bool spot = glm::dot(beam, beam) > 0.f;
             if (cutoff <= 0 || range <= 0 || power <= 0) return Error{"Invalid Saltwind light"};
             poolReach = std::max(poolReach, glm::length(glm::vec3(x, y, z)) + cutoff);
-            if (work) shopReach = std::max(shopReach, glm::length(glm::vec3(x,y,z))+cutoff);
+            if (work) shopReach = std::max(shopReach, glm::length(glm::vec3(x, y, z)) + cutoff);
             const bool portable = work && warm;
-            const auto colour = work ? (warm ? glm::vec3(1.f,.73f,.46f) : glm::vec3(.865f,.946f,1.f))
-                                     : warm ? glm::vec3(1.f, .62f, .32f) : glm::vec3(.69f, .86f, 1.f);
-            bool key=false;
-            float inner=.56f, outer=1.28f;
+            const auto colour = work   ? (warm ? glm::vec3(1.f, .73f, .46f) : glm::vec3(.865f, .946f, 1.f))
+                                : warm ? glm::vec3(1.f, .62f, .32f)
+                                       : glm::vec3(.69f, .86f, 1.f);
+            bool key = false;
+            float inner = .56f, outer = 1.28f;
             if (work && (!(line >> key >> inner >> outer) || inner <= 0.f || outer <= inner || outer >= 1.57f))
                 return Error{"Invalid Saltwind work light cone"};
             // Fixtures follow their building in the site plan. The sheds
@@ -289,12 +311,19 @@ Result<void> Yard::load(Scene& scene) {
                               .innerAngle = inner,
                               .outerAngle = outer,
                               .castsShadows = key,
-                              .sourceRadius = portable ? .042f : work ? .23f : .11f,
-                              .highlightRange = portable ? 18.f : key ? 34.f : 0.f,
-                              .highlightRadiance = colour * (portable ? 69.f : work ? 22.f : 8.f)},
+                              .sourceRadius = portable ? .042f
+                                              : work   ? .23f
+                                                       : .11f,
+                              .highlightRange = portable ? 18.f
+                                                : key    ? 34.f
+                                                         : 0.f,
+                              .highlightRadiance = colour * (portable ? 69.f
+                                                             : work   ? 22.f
+                                                                      : 8.f)},
                              cutoff,
                              std::sqrt(std::sqrt(power)),
-                             face, work ? shops.size() : 0});
+                             face,
+                             work ? shops.size() : 0});
         } else
             return Error{"Unknown Saltwind plan entry: " + row};
         if (!line) return Error{"Malformed Saltwind plan entry: " + row};
@@ -302,12 +331,12 @@ Result<void> Yard::load(Scene& scene) {
     if (frontage.name.empty()) return Error{"Missing Saltwind waterfront"};
     // Test pivots just once. The shader clips the actual faces, keeping
     // light outside the doors and on the outer skin of the building.
-    for (auto& part:parts) {
-        if (part.flag || part.optics || part.name=="saltwind-yard") continue;
-        for (std::size_t j=0;j<shops.size();++j) {
-            const auto& shop=shops[j];
-            const auto p=part.at-shop.door;
-            if (p.x<=0.f && p.x>=-shop.depth && std::abs(p.z)<=.5f*shop.width) part.shop=j+1;
+    for (auto& part : parts) {
+        if (part.flag || part.optics || part.name == "saltwind-yard") continue;
+        for (std::size_t j = 0; j < shops.size(); ++j) {
+            const auto& shop = shops[j];
+            const auto p = part.at - shop.door;
+            if (p.x <= 0.f && p.x >= -shop.depth && std::abs(p.z) <= .5f * shop.width) part.shop = j + 1;
         }
     }
     if (bitts.rope.empty() || bitts.eye.empty() || piers.empty() || guide.radius <= 0)
@@ -386,8 +415,8 @@ float Yard::Workshop::inSight(glm::vec3 eye, glm::vec3 lamp) const {
     const auto fraction = p.x / std::max(.01f, eye.x - lamp.x);
     const float sideways = std::abs(glm::mix(eye.z, lamp.z, fraction) - door.z) - .5f * opening;
     const float above = glm::mix(eye.y, 3.1f, fraction) - lintel;
-    const float through = 1.f - glm::smoothstep(0.f, 2.f+7.f*fraction, std::max(sideways, above));
-    const auto near = 1.f-glm::smoothstep(0.f,2.f,std::max(std::abs(p.z)-.5f*width,p.y-3.f));
+    const float through = 1.f - glm::smoothstep(0.f, 2.f + 7.f * fraction, std::max(sideways, above));
+    const auto near = 1.f - glm::smoothstep(0.f, 2.f, std::max(std::abs(p.z) - .5f * width, p.y - 3.f));
     return glm::mix(near, through, glm::smoothstep(0.f, 3.f, p.x));
 }
 
@@ -418,8 +447,8 @@ void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float le
             const auto delta = lamp.desc.position - waterEye;
             const auto distance = glm::length(delta);
             lamp.target = night || lamp.shop ? 1.f - glm::smoothstep(.50f * lamp.cutoff, lamp.cutoff, distance) : 0.f;
-            if (lamp.shop && lamp.target>0.f)
-                lamp.target *= shops[lamp.shop-1].inSight(waterEye,lamp.desc.position);
+            if (lamp.shop && lamp.target > 0.f)
+                lamp.target *= shops[lamp.shop - 1].inSight(waterEye, lamp.desc.position);
             if (lamp.target == 0.f) continue;
             const auto ahead = glm::dot(delta, forward) + lamp.desc.range;
             const auto inView = glm::smoothstep(0.f, std::max(1.f, .50f * distance), ahead);
@@ -441,8 +470,10 @@ void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float le
         for (auto& lamp : lamps) {
             float gain = lamp.target;
             if (threshold > 0) gain *= glm::smoothstep(threshold, 1.4f * threshold, lamp.weight);
-            if (lamp.shop) workLights += gain > 0;
-            else floodlights = std::max(gain, floodlights);
+            if (lamp.shop)
+                workLights += gain > 0;
+            else
+                floodlights = std::max(gain, floodlights);
             if (lamp.shop && lamp.desc.castsShadows && gain > 0 &&
                 glm::distance(eye, lamp.desc.position) < (shadowed ? 66.f : 57.f))
                 workShadows = true;
@@ -507,7 +538,7 @@ void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float le
         } else if (part.shop) {
             // The common floor plan supplies the dimensions in the shader.
             // One mesh serves several distinct sets of stock on the shelves.
-            custom={custom.x,float(part.shelf),0.f,.125f*float(part.shop)};
+            custom = {custom.x, float(part.shelf), 0.f, .125f * float(part.shop)};
         }
         auto pose = glm::rotate(glm::translate(glm::mat4(1), at), angle, glm::vec3(0, 1, 0));
         if (part.pitch != 0.f) pose = glm::rotate(pose, part.pitch, glm::vec3(1, 0, 0));

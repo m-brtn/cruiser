@@ -236,6 +236,10 @@ set(yard_models
     yard/yard-delivery-lod1.glb
     yard/yard-delivery-lod2.glb
     yard/yard-delivery-lod3.glb
+    yard/yard-dispenser-lod0.glb
+    yard/yard-dispenser-lod1.glb
+    yard/yard-dispenser-lod2.glb
+    yard/yard-dispenser-lod3.glb
     yard/yard-drainer-lod0.glb
     yard/yard-drainer-lod1.glb
     yard/yard-drainer-lod2.glb
@@ -300,6 +304,14 @@ set(yard_models
     yard/yard-freight-skid-lod1.glb
     yard/yard-freight-skid-lod2.glb
     yard/yard-freight-skid-lod3.glb
+    yard/yard-fuel-lines-lod0.glb
+    yard/yard-fuel-lines-lod1.glb
+    yard/yard-fuel-lines-lod2.glb
+    yard/yard-fuel-lines-lod3.glb
+    yard/yard-fuel-pad-lod0.glb
+    yard/yard-fuel-pad-lod1.glb
+    yard/yard-fuel-pad-lod2.glb
+    yard/yard-fuel-pad-lod3.glb
     yard/yard-gatehouse-lod0.glb
     yard/yard-gatehouse-lod1.glb
     yard/yard-gatehouse-lod2.glb
@@ -544,6 +556,14 @@ set(yard_models
     yard/yard-supplies-lod1.glb
     yard/yard-supplies-lod2.glb
     yard/yard-supplies-lod3.glb
+    yard/yard-tank-diesel-lod0.glb
+    yard/yard-tank-diesel-lod1.glb
+    yard/yard-tank-diesel-lod2.glb
+    yard/yard-tank-diesel-lod3.glb
+    yard/yard-tank-marine-lod0.glb
+    yard/yard-tank-marine-lod1.glb
+    yard/yard-tank-marine-lod2.glb
+    yard/yard-tank-marine-lod3.glb
     yard/yard-timber-lod0.glb
     yard/yard-timber-lod1.glb
     yard/yard-timber-lod2.glb

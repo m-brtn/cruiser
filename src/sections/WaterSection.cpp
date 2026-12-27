@@ -3125,10 +3125,10 @@ public:
         Slices::breathe();
         if (auto r = loadUndergrowth(c, s); !r) return r;
         m_beachSand = s.addMaterial({.surface = c.cay ? c.cay : c.shore,
-                                         .roughness = .93f,
-                                         .textures = {TextureId{}, *turf, aggregate},
-                                         .params = {glm::vec4(0), glm::vec4(0), glm::vec4(m_spit ? 1.f : 0.f, 0, 1, 1)},
-                                         .name = "cay beaches"});
+                                     .roughness = .93f,
+                                     .textures = {TextureId{}, *turf, aggregate},
+                                     .params = {glm::vec4(0), glm::vec4(0), glm::vec4(m_spit ? 1.f : 0.f, 0, 1, 1)},
+                                     .name = "cay beaches"});
         m_limestone = s.addMaterial({.surface = c.cay, .roughness = .9f,
                                      .params = {glm::vec4(0), glm::vec4(0), glm::vec4(0, 0, 3, 1)}, .name = "limestone"});
         return {};
@@ -7825,8 +7825,9 @@ private:
                                                                                  : 0.f;
                 const float range = glm::distance(eye, world(FleetBoat::anglerHub(0)));
                 const bool resident = m_survey && a.route < 0;
-                const bool show = !resident || (a.indoor ? m_yard.interior()
-                                                          : bay::Yard::hullVisible(false, eye, pose[3], a.rotorLod >= 0));
+                const bool show =
+                    !resident ||
+                    (a.indoor ? m_yard.interior() : bay::Yard::hullVisible(false, eye, pose[3], a.rotorLod >= 0));
                 if (!show && a.rotorLod >= 0) {
                     for (auto id : a.drives[a.rotorLod]) m_scans->setVisible(id, false);
                     a.rotorLod = -1;
@@ -8168,7 +8169,8 @@ private:
                 ship.helm.hide(*m_scene);
             else
                 ship.helm.pose(*m_scene, pose, range, 0, 0, false, lit, true);
-            if (ship.indoor ? !m_yard.interior() : !bay::Yard::hullVisible(true, eye, pose[3], ship.hull.shell.lod >= 0)) {
+            if (ship.indoor ? !m_yard.interior()
+                            : !bay::Yard::hullVisible(true, eye, pose[3], ship.hull.shell.lod >= 0)) {
                 if (ship.hull.shell.lod >= 0) {
                     ship.hull.hide(*m_scene);
                     ship.locker.hide(*m_scene);

@@ -91,13 +91,13 @@ void Sward::clear() {
             if (patch.id) m_scene.removeInstance(patch.id);
             patch = {};
         }
-    for(auto& patch:m_verge)
-        if(patch.id){
+    for (auto& patch : m_verge)
+        if (patch.id) {
             m_scene.removeInstance(patch.id);
-            patch.id={};
-            patch.level=4;
+            patch.id = {};
+            patch.level = 4;
         }
-    m_vergeVisible=false;
+    m_vergeVisible = false;
     m_standing = 0;
 }
 
@@ -149,15 +149,15 @@ Result<void> Sward::init(SurfaceId grass, const std::array<Levels, 2>& dunes, co
         kind.height = .32f;
         kind.dune = true;
     }
-    for(const auto& plant:yard.verge){
-        auto& patch=m_verge.emplace_back();
-        using Type=Yard::Planting::Type;
-        patch.kind=plant.type==Type::Meadow ? dunesFrom : plant.type==Type::Daisies ? dunesFrom+1 : 0;
-        patch.foot=plant.foot;
-        patch.yaw=plant.yaw;
-        patch.size=plant.scale;
-        patch.tint=plant.tint;
-        patch.jitter=glm::sqrt(plant.scale)*(.93f+.10f*std::sin(patch.yaw));
+    for (const auto& plant : yard.verge) {
+        auto& patch = m_verge.emplace_back();
+        using Type = Yard::Planting::Type;
+        patch.kind = plant.type == Type::Meadow ? dunesFrom : plant.type == Type::Daisies ? dunesFrom + 1 : 0;
+        patch.foot = plant.foot;
+        patch.yaw = plant.yaw;
+        patch.size = plant.scale;
+        patch.tint = plant.tint;
+        patch.jitter = glm::sqrt(plant.scale) * (.93f + .10f * std::sin(patch.yaw));
     }
     return {};
 }
@@ -286,11 +286,12 @@ void Sward::update(const View& view) {
         m_settled = true;
         return;
     }
-    const auto at=Yard::local(eye);
-    const bool nearVerge=std::abs(at.x)<84.f+m_layers[0].reach && std::abs(at.y+107.f)<4.f+m_layers[0].reach;
-    if(nearVerge || m_vergeVisible)
-        for(auto& patch:m_verge)updatePatch(patch,view,!m_vergeVisible);
-    m_vergeVisible=nearVerge;
+    const auto at = Yard::local(eye);
+    const bool nearVerge =
+        std::abs(at.x) < 84.f + m_layers[0].reach && std::abs(at.y + 107.f) < 4.f + m_layers[0].reach;
+    if (nearVerge || m_vergeVisible)
+        for (auto& patch : m_verge) updatePatch(patch, view, !m_vergeVisible);
+    m_vergeVisible = nearVerge;
     // A quarter of the rows a frame. After a jump of the camera all of them.
     const bool jump = glm::distance(m_eye, view.eye) > 8.f;
     m_eye = view.eye;
@@ -309,7 +310,7 @@ void Sward::update(const View& view) {
                     seed(patch, square, layer, l == 1);
                 }
                 if (patch.kind < 0) continue;
-                updatePatch(patch,view,jump);
+                updatePatch(patch, view, jump);
             }
     }
     m_row = (m_row + 1) % turns;

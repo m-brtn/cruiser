@@ -566,6 +566,12 @@ the hoist well at the quay. In the trial, a Sport Cruiser entered at
 about four knots, turned to port and came alongside the south pier
 facing back out to sea.
 
+Look for two illuminated fuel signs on the **inside of the south pier**,
+about 33 and 57 m from the quay. Both stations face the basin. The two
+horizontal tanks stand on the apron behind them. You can tie up at
+either pump and cast off in either direction. The hoses stay in their
+holders. Fuel transfer and consumption are future work.
+
 Approach parallel, take the way off and press **K**, **A** on the
 gamepad or **TIE** on the touch screen. Three lines go to the bitts.
 Press the same button again (**CAST** on touch) to leave. Changing
@@ -598,20 +604,19 @@ or trim off centre are approximations. A visiting boat at the piers
 reserves its full length and beam, with an estimated half metre on
 each side and one metre at each end. Boats can lie opposite each
 other on either side of the same pier. The cranes are parked and
-the two boats on stands stay ashore.
+the boats on stands and slings stay ashore.
 
 Each flag follows the local wind at its halyard. The two hoist rings
 hold the cloth as the fly falls into folds in a lull. The amount of
 lift, the folds and the time to swing round are visual estimates.
 
-At night, selected
-windows, the quay, the pier edges and the masts give a fix from the
+At night, selected windows, the quay, the pier edges and the masts give a fix from the
 water. Close lights fade as their pools shrink on screen. The far view
-keeps 183 luminous points in a single draw, at the same positions as
+keeps 211 luminous points in a single draw, at the same positions as
 the fittings. Terrain and fog can hide them. The sea horizon depends
 on both the height of the eye and that of each lamp. The response to
 distance is a visual estimate and excludes atmospheric refraction.
-Up to 35 of the yard's 61 lamps cast light on surfaces at once, leaving
+Up to 35 of the yard's 117 lamps cast light on surfaces at once, leaving
 at least 29 light slots for the rest of the scene. The extra lighting
 that a boat casts on nearby surfaces fades between 200 and 420 m in
 the great bay. Those distances are estimates. The luminous lenses
@@ -629,6 +634,8 @@ ship with the game. With Saltwind alongside the checkout, verify the exported
 yard with `python3 -B tools/assets/import_yard.py ../saltmarsh/Library --check`.
 The site and its [terrain](#great-bay) use the same coordinates.
 Run `ctest --preset release -R '^(isles_yard|berth_clearance)'` for the short checks.
+The [fuel pier run](scenarios/isles_yard_fuel.txt) visits both pumps by day and at night.
+The [workshop run](scenarios/isles_yard_hall.txt) checks the light across the doors.
 The [full crossing](scenarios/isles_yard_voyage.txt) starts from the normal
 anchorage and uses the helm all the way to the south berth. The
 [night approach](scenarios/isles_yard_night.txt) starts 28 m outside the

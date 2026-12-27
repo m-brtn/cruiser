@@ -1,0 +1,79 @@
+# Two usable positions on the inside of the south pier. The cabinets
+# are scenery. Coming alongside and casting off use the ordinary lines.
+section isles
+windows off
+set cruise day
+set helm_hud 0
+set quality medium
+set sky clear
+set clouds off
+set wind 0
+set sea calm
+set swell 0
+set time_of_day 8.67
+until assets_loading == 0 60
+set boat_yaw 90
+set boat_z -2705.45
+set boat_x -2277.18
+wait .4
+until bay_ready == 1 60
+expect fleet_route == 0
+expect yard_depth > 4
+expect yard_can_moor == 1
+tap K
+wait 2
+expect yard_moored == 1
+expect yard_lines == 15
+expect boat_x > -2277.5
+expect boat_x < -2276.8
+set drone -2268.24,7.44,-2708.89,234.05,-28.3,44
+wait .4
+until bay_ready == 1 60
+capture inboard.png
+set drone -2311.32,5.45,-2677.98,236.3,-10.9,44
+wait .4
+until bay_ready == 1 60
+capture storage.png
+set drone off
+tap K
+expect yard_moored == 0
+down S
+wait 2.7
+up S
+expect boat_x > -2275
+expect boat_speed < -1
+expect yard_depth > 4
+
+# The other delivery position is usable by a smaller boat in darkness.
+tap B
+click @fleet_angler
+until fleet_transfer == 0 7
+expect fleet_route == 14
+set time_of_day 21
+set boat_yaw -90
+set boat_z -2704.84
+set boat_x -2253.34
+wait .4
+until bay_ready == 1 60
+expect yard_can_moor == 1
+tap K
+wait 2
+expect yard_moored == 1
+expect yard_depth > 4
+expect yard_lit == 1
+expect boat_x > -2253.65
+expect boat_x < -2253.04
+set drone -2259.80,5.1,-2707.36,122.34,-22,46
+wait .4
+until bay_ready == 1 60
+capture outboard.png
+set drone off
+tap K
+expect yard_moored == 0
+down W
+wait 2.5
+up W
+expect boat_x > -2250
+expect boat_speed > 3
+expect yard_depth > 4
+quit

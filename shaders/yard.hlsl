@@ -289,6 +289,13 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
     }
     float3 p = i.world;
     float night = i.custom.x;
+    // A light behind the translucent panels on the fuel pier. Keep dark
+    // lettering legible in the glow. The opaque tank labels and warning
+    // plates share the same atlas but receive ordinary incident light.
+    [branch] if (kind == 33.) {
+        s.emissive += night * s.albedo * (s.albedo + .17) * float3(1.37,1.28,1.08);
+        return s;
+    }
     // The production hall and stock room also run a day shift.
     if (kind == 16.) {
         // Keep the optical face separate from the pool of light. The four
