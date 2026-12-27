@@ -70,13 +70,6 @@ def publish():
                         assigned.add(slot)
         if assigned != set(assignment):
             raise ValueError(f'Unmatched Saltwind material for {key}')
-    # Keep the dock and the boats on the same pair of GPU textures.
-    # The yard GLBs still carry the original UVs, tint and relief scale.
-    for lod in range(4):
-        pier = Path('yard') / f'yard-pier-lod{lod}.glb'
-        if 'Yard / Pier boards' not in slots(ASSETS / pier):
-            raise ValueError(f'Missing deck finish in {pier}')
-        bindings.append(f'{pier.with_suffix(".qmodel").as_posix()} "Yard / Pier boards" {maps["timber"]}')
     (OUTPUT / 'bindings.txt').write_text('\n'.join(sorted(bindings)) + '\n')
     print(len(bindings), 'assignments,', len(maps), 'shared materials')
 

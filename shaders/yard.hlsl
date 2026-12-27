@@ -410,12 +410,8 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
         float rough = valueNoise(at*.41);
         float fine = valueNoise(at*3.1);
         if (kind == 35.) {
-            // The sawn stock survives only in the open pores. Keep the
-            // smooth grain normal on the footway, even in grazing light.
-            float pore = saturate((s.roughness - .515) * 6.5);
-            float fibre = s.albedo.g / max(.035, i.color.g) - .788;
-            s.albedo *= clamp(1.02 + .54*fibre - .28*pore + .10*(fine-.5), .65, 1.16);
-            s.roughness = .665 + .13*pore + .085*(rough-.5);
+            // Keep the scan's colour and shallow grain between the joints.
+            s.roughness = clamp(.57 + .23*s.roughness + .06*(rough - .5), .58, .81);
         }
         s.albedo *= .82 + .17*rough + .11*fine;
         float damp = 1.-smoothstep(.04,.77,p.y+fine*.21);

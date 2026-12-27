@@ -38,9 +38,8 @@ metallic map are original Saltwind artwork. The
 identify the equipment references and estimated details.
 
 Run `python3 -B tools/assets/import_yard.py ../saltmarsh/Library` after
-publishing. The GLBs use shared maps in this folder and the uncut
-[marine timber](../materials/CREDITS.md) from Saltwind for the pier boards.
-The planks share the fleet's colour and tangent normal maps at all four
-levels. Run `python3 -B tools/assets/import_finishes.py ../saltmarsh/Library`
-after a change to the material slots. Pass `--check` to the yard importer
-to compare all placements, four levels and maps against the catalog.
+publishing. The GLBs share the maps in this folder. All four levels of
+the pier use Tidewood colour, tangent normal and roughness maps. The
+walking surface uses a clear cut and shallow relief. Pass `--check` to the
+yard importer to compare all placements, four levels and maps against the
+catalog.

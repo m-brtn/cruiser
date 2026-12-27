@@ -91,7 +91,7 @@ if(CRUISER_ISLES)
     list(FILTER finish_data EXCLUDE REGEX "${unused}")
     list(FILTER finish_files EXCLUDE REGEX "-garden|tern-spit|trial-ledge")
     # Keep the slots of the packed models, the tool rejects any others.
-    file(STRINGS "${profile}" slots REGEX "^(vessels/(jet-190|angler|sport-cruiser|bowrider)-|yard/yard-pier-lod)")
+    file(STRINGS "${profile}" slots REGEX "^vessels/(jet-190|angler|sport-cruiser|bowrider)-")
     list(JOIN slots "\n" slot_lines)
     set(profile "${CMAKE_CURRENT_BINARY_DIR}/bindings.txt")
     file(CONFIGURE OUTPUT "${profile}" CONTENT "@slot_lines@\n" @ONLY)

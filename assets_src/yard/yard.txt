@@ -1882,4 +1882,4 @@ relief 0.57 Yard / Parts bin
 relief 0.86 Yard / Deck paint
 relief 0.18 Yard / Brushed sheet
 relief 0.09 Yard / Fuel casing
-relief 0.82 Yard / Pier boards
+relief 0.385 Yard / Pier boards
