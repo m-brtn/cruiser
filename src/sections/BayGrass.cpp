@@ -91,10 +91,17 @@ void Sward::clear() {
             if (patch.id) m_scene.removeInstance(patch.id);
             patch = {};
         }
+    for(auto& patch:m_verge)
+        if(patch.id){
+            m_scene.removeInstance(patch.id);
+            patch.id={};
+            patch.level=4;
+        }
+    m_vergeVisible=false;
     m_standing = 0;
 }
 
-Result<void> Sward::init(SurfaceId grass, const std::array<Levels, 2>& dunes) {
+Result<void> Sward::init(SurfaceId grass, const std::array<Levels, 2>& dunes, const Yard& yard) {
     m_kinds.resize(dunesFrom + dunes.size());
     auto file = fs::readAsset("vegetation/highland.qmodel");
     if (!file) return Error{"vegetation/highland.qmodel is missing"};
@@ -141,6 +148,16 @@ Result<void> Sward::init(SurfaceId grass, const std::array<Levels, 2>& dunes) {
         kind.limits = k ? std::array{8.f, 16.f, 36.f, m_layers[1].reach} : std::array{5.f, 11.f, 27.f, .92f * m_layers[1].reach};
         kind.height = .32f;
         kind.dune = true;
+    }
+    for(const auto& plant:yard.verge){
+        auto& patch=m_verge.emplace_back();
+        using Type=Yard::Planting::Type;
+        patch.kind=plant.type==Type::Meadow ? dunesFrom : plant.type==Type::Daisies ? dunesFrom+1 : 0;
+        patch.foot=plant.foot;
+        patch.yaw=plant.yaw;
+        patch.size=plant.scale;
+        patch.tint=plant.tint;
+        patch.jitter=glm::sqrt(plant.scale)*(.93f+.10f*std::sin(patch.yaw));
     }
     return {};
 }
@@ -248,6 +265,18 @@ void Sward::show(Patch& patch, int level, const View& view) {
                                     .color = glm::vec4(patch.tint, 1), .custom = custom, .castsShadows = level < 2});
 }
 
+void Sward::updatePatch(Patch& patch, const View& view, bool jump) {
+    const auto& kind = m_kinds[std::size_t(patch.kind)];
+    const float distance = glm::distance(view.eye, patch.foot + glm::vec3(0, view.level, 0)) / patch.jitter;
+    int level = jump ? 0 : patch.level;
+    while (level < 4 && distance > kind.limits[std::size_t(level)] * (jump ? 1.f : 1.05f)) ++level;
+    while (level > 0 && distance < kind.limits[std::size_t(level) - 1] * (jump ? 1.f : .95f)) --level;
+    if (level == patch.level && bool(patch.id) == (level < 4)) return;
+    m_standing -= patch.id ? 1 : 0;
+    show(patch, level, view);
+    m_standing += patch.id ? 1 : 0;
+}
+
 void Sward::update(const View& view) {
     const glm::vec2 eye(view.eye.x, view.eye.z);
     const float above = view.eye.y - view.level - std::max(m_survey->height(eye), 0.f);
@@ -257,6 +286,11 @@ void Sward::update(const View& view) {
         m_settled = true;
         return;
     }
+    const auto at=Yard::local(eye);
+    const bool nearVerge=std::abs(at.x)<84.f+m_layers[0].reach && std::abs(at.y+107.f)<4.f+m_layers[0].reach;
+    if(nearVerge || m_vergeVisible)
+        for(auto& patch:m_verge)updatePatch(patch,view,!m_vergeVisible);
+    m_vergeVisible=nearVerge;
     // A quarter of the rows a frame. After a jump of the camera all of them.
     const bool jump = glm::distance(m_eye, view.eye) > 8.f;
     m_eye = view.eye;
@@ -275,15 +309,7 @@ void Sward::update(const View& view) {
                     seed(patch, square, layer, l == 1);
                 }
                 if (patch.kind < 0) continue;
-                const auto& kind = m_kinds[std::size_t(patch.kind)];
-                const float distance = glm::distance(view.eye, patch.foot + glm::vec3(0, view.level, 0)) / patch.jitter;
-                int level = jump ? 0 : patch.level;
-                while (level < 4 && distance > kind.limits[std::size_t(level)] * (jump ? 1.f : 1.05f)) ++level;
-                while (level > 0 && distance < kind.limits[std::size_t(level) - 1] * (jump ? 1.f : .95f)) --level;
-                if (level == patch.level && bool(patch.id) == (level < 4)) continue;
-                m_standing -= patch.id ? 1 : 0;
-                show(patch, level, view);
-                m_standing += patch.id ? 1 : 0;
+                updatePatch(patch,view,jump);
             }
     }
     m_row = (m_row + 1) % turns;

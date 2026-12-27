@@ -101,68 +101,68 @@ void yardFly(inout QuenchVertexIn v, InstanceData instance) {
 #include "WorkshopLight.hlsli"
 #include "YardFinish.hlsli"
 
-// The bars are part of the crowned surface in the catalog. Both UV
-// coordinates measure distance in metres to a painted edge. Bare pavement
-// has two negative coordinates. Sample across the join in world space.
+// The whole wearing course is laid out in the catalog. It runs under
+// the markings and across the crown, continuously through every repair.
 QuenchSurface yardPaving(QuenchSurface s, QuenchSurfaceInput i) {
     const float2 p = i.world.xz - float2(-2310,-2750);
-    const float w = length(fwidth(p));
-    const float fine = 1.-smoothstep(.017,.062,w);
+    const float2 dx = ddx(p), dy = ddy(p);
+    // Area divided by the long axis estimates the width across a pixel.
+    // Looking along the street its length alone can span several metres.
+    const float span = max(length(dx),length(dy));
+    const float width = abs(dx.x*dy.y-dx.y*dy.x)/max(.0001,span);
+    const float w = max(width,span*.25);
+    const float centre = p.x+100.5;
+    const float edge = min(centre+3.931,15.4-centre);
+    const float lane = s.albedo.r / max(.01,i.color.r);
     const float wash = valueNoise(p*float2(2.6,.55))-.5;
     const float stain = valueNoise(p*.68)-.5;
-    const float grit = (valueNoise(p*37.)-.5)*fine;
+
+    // Filter pits, crushed rock and patches of exposed aggregate at
+    // different scales. Only the finest features use an explicit fade.
+    // Disturb the small aggregate phases continuously. Keep the
+    // derivatives in that frame to retain stable mips in motion.
+    float2 feed=p+float2(.287*wash+.72*stain,.58*stain-.051*wash);
+    float2 crossGrain = float2(.89*feed.x+.456*feed.y,.89*feed.y-.456*feed.x);
+    const float4 rake = roadSample(crossGrain/7.14);
+    const float grit = rake.b-.44;
+    const float attrition = saturate(.52+.64*stain+1.6*(lane-.46)+.45*wash);
     float gravel, stone, bloom;
     float2 slope;
-    crushedStone(p,grit,wash,gravel,stone,bloom,slope);
-    const float centre = p.x+100.5;
-    const float edge = min(centre+4.396,15.4-centre);
+    crushedStone(feed,grit,wash,gravel,stone,bloom,slope);
     const float rut = abs(abs(centre)-2.08);
     const float track = 1.-smoothstep(.09,.49,abs(rut-.79)+.14*wash+.13*stain);
-    const float close = 1.-smoothstep(.076,.27,w);
     const float rough = smoothstep(-.33,.21,.76*stain+.54*wash+.3*gravel+.16*grit);
-    const float sand = smoothstep(-.15,.42,bloom+.23*wash-.21*grit);
     const float damage = rough*(1.-smoothstep(.03,1.04,edge));
-    // Cutbacks around two reinstated service trenches. The yard's old lane
-    // has a sealed edge against the concrete lip, and swept wheel paths.
-    float2 a=abs(p-float2(-99.46,-34.16))-float2(3.12,.51);
-    float2 b=abs(p-float2(-95.26,36.69))-float2(.73,1.48);
-    const float cut=min(max(a.x,a.y),max(b.x,b.y))+.033*grit+.035*wash;
-    const float seam = edge-.276+.017*grit+.022*stain+damage*(.068*grit+.061*wash+.03*stone);
-    const float gutter = 1.-smoothstep(-.01,.01+w*.42,seam);
-    const float caulk = (1.-smoothstep(.005,.031+w,min(abs(cut),abs(seam))))*close;
-    const float fill = 1.-smoothstep(-.01,.016+w,cut);
-    const float large = fractureDepth(p,wash,grit);
-    const float small = fractureDepth(p.yx*1.65+3.46,stain,grit);
+    const float seam = edge+.013*grit+.009*stain+damage*(.033*grit+.041*wash+.026*stone);
+    const float aa = min(.16,.5*fwidth(seam));
+    const float caulk = (1.-smoothstep(.006,.026+aa,abs(seam)))*.023/(.023+aa);
+    const float2 frost=p+float2(.88*stain,.53*valueNoise(p*.374+1.57));
+    const float large = fractureDepth(frost,wash,grit);
+    const float small = fractureDepth(float2(.821*frost.x+.57*frost.y,.57*frost.x-.821*frost.y)*1.48+3.46,stain,grit);
     const float block = smoothstep(-.17,.23,stain+.39*bloom+.18*wash);
-    const float split = saturate(max(large*(.24+.88*block+.33*damage),
-        small*(.12+.43*rough+.63*damage))*(1.-.95*fill)*close);
-    // Fine, high-contrast cut faces and pits in the binder. Filter the
-    // stone and marking together under the same screen footprint.
-    const float quartz = smoothstep(.20,.51,gravel+.12*wash)*fine;
+    // The alpha mips already carry subpixel coverage. Do not mask out
+    // a lengthwise crack when only the depth axis becomes subpixel.
+    const float split = saturate(max(large*(.24+.84*block+.33*damage),
+        small*(.12+.40*rough+.63*damage))*smoothstep(.23,.492,lane));
+    const float quartz = smoothstep(.20,.51,gravel+.12*wash)*(1.-smoothstep(.017,.062,w));
     const float pit = 1.-smoothstep(-.31,-.17,gravel+.16*grit);
-    const float toe = exp(-max(0.,edge)*9.);
-    const float dust = (.31+.39*rough)*(1.-smoothstep(.04,.77,edge));
-    const float level = max(.26,1.+.42*bloom+.22*stain+.17*wash+.94*stone-.14*track-.24*fill);
-    float3 tar = float3(.076,.075,.074)*lerp(float3(.92,.93,.97),float3(1.17,1.09,.97),sand);
-    tar = tar*level*(1.-.25*pit)+float3(.125,.108,.086)*quartz;
-    tar = lerp(tar,float3(.232,.211,.183)*(.86+.5*wash+.49*stone+.34*stain),gutter);
-    tar = lerp(tar,float3(.175,.127,.089)*(.81+.59*stone),dust);
-    const float chip = .014*grit-.010*gravel+.008*wash;
-    const float margin = min(i.uv.x,i.uv.y);
-    const float aa = clamp(.24*w,.001,.012);
-    const float inside = smoothstep(-aa,aa,margin+chip-.003);
-    const float flake = smoothstep(.16,.54,.67*grit-.83*stone+.44*wash+.22*track+.19*rough);
-    const float life = saturate(.95+.22*stain+.43*stone+.22*wash-.18*track-.093*rough-.91*flake);
-    const float coverage = inside*life;
-    const float paint = coverage*(1.-.42*split);
-    s.albedo = lerp(tar,i.color.rgb*(.82+.31*stone+.13*wash+.11*grit),paint);
+    const float toe = exp(-max(0.,edge)*23.);
+    const float dust = (.19+.42*rough)*(1.-smoothstep(.04,.47,edge));
+    const float fleck = max(.23,.99+.051*bloom+.047*stain+.029*wash
+                          +(.946+.374*attrition)*stone+(.088+.16*damage)*grit-.079*track);
+    const float binder = max(.048,lane*(1.-.25*pit));
+    float3 tar = float3(.172,.159,.140)*binder*fleck+float3(.101,.089,.073)*quartz;
+    tar = lerp(tar,float3(.175,.127,.089)*(.81+.59*stone+.36*grit),dust);
+    const float flake = smoothstep(.21,.578,.61*grit-.88*stone+.232*wash+.17*track+.21*rough+.13*(attrition-.5));
+    const float life = saturate(.711+.42*lane+.39*stone+.129*wash-.164*track-.058*rough-.98*flake);
+    const float paint = step(.5,i.color.r)*life*(1.-.42*split);
+    s.albedo = lerp(tar,i.color.rgb*(.43+.414*lane+.31*stone+.13*wash+.11*grit),paint);
     s.albedo *= (1.-.7*split)*(1.-.54*caulk)*(1.-.56*toe);
-    s.roughness = lerp(.81-.15*track-.09*fill+.09*caulk+.18*stone-.16*quartz,.63+.17*stone,paint);
+    s.roughness = clamp(lerp(.666+.219*lane-.106*track+.09*caulk+.143*stone-.136*quartz,.63+.17*stone,paint),.43,.97);
     s.occlusion *= (1.-.66*toe)*(1.-.55*split);
     s.normal=i.normal;
-    aggregateNormal(s,slope*(1.-.22*track+.28*damage-.34*gutter-.37*paint),float3(1,0,0),float3(0,0,1));
-    // Approximate height of the remaining binder, thermoplastic and fines.
-    return relief(s,i.world,.0019*stone+.0021*paint-.006*split-.003*caulk);
+    aggregateNormal(s,slope*(.94-.22*track+.22*attrition+.28*damage-.37*paint),float3(1,0,0),float3(0,0,1));
+    return relief(s,i.world,.00115*stone+.00076*grit+.0021*paint+.006*lane-.006*split-.003*caulk);
 }
 
 QuenchSurface saltwindYard(QuenchSurfaceInput i) {
@@ -317,6 +317,17 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
         }
         s.emissive += i.color.b<.62 ? 17.*float3(1.,.73,.46) : power*float3(.921,.969,1.);
     }
+    [branch] if (kind == 29.) {
+        // Pressed glass, with narrow ribs around the bell. Remove the
+        // unresolved modulation before it can sparkle during a pass.
+        float width = fwidth(i.uv.x) * 112.;
+        float rib = cos(703.71675 * i.uv.x) * (1.-smoothstep(.15,.55,width));
+        float facet = .93 + .07 * rib;
+        s.albedo *= facet;
+        s.roughness = .245 + .058 * rib;
+        float3 lamp = i.color.b > i.color.r ? float3(7.6,9.3,11.) : float3(11.,8.1,5.3);
+        s.emissive += night * lamp * facet * (1. - .31 * i.uv.y);
+    }
     if (kind > 0. && kind < 5.) {
         float3 lamp = kind == 1. ? float3(1.22,.93,.61) :
                       kind == 2. ? float3(1.61,.71,.22) :
@@ -369,6 +380,7 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
     if ((kind==5. || kind==18. || kind==19.) && i.custom.w>0. && i.custom.w<=.375)
         return sheetExposure(s,i,kind);
     if (kind == 9.) return yardPaving(s,i);
+    if (kind >= 30. && kind <= 32.) return yardWalk(s,i,kind);
     if ((kind == 7. || kind == 13. || kind==21. || kind==22.) && i.normal.y>.84)
         return yardSlab(s,i,kind==13. || ((kind==21. || kind==22.) && i.color.b<i.color.r*.25));
     if (kind == 7. || kind == 8.) {

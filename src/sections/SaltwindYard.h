@@ -63,6 +63,15 @@ public:
         bool indoor;
     };
     std::vector<Boat> boats;
+    // The survey places the mown strip and the rough shoulder at their
+    // finished grade. Sward owns the existing island models and wind.
+    struct Planting {
+        enum class Type { Grass, Meadow, Daisies };
+        Type type{};
+        glm::vec3 foot{}, tint{};
+        float yaw{}, scale{};
+    };
+    std::vector<Planting> verge;
     struct Wharf {
         glm::vec2 at, half;
     };

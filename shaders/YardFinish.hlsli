@@ -12,18 +12,21 @@ QuenchSurface yardStock(QuenchSurfaceInput i, float kind) {
     // ropes, wires and the texture coordinates of instruments are exact.
     [branch] if (kind==27.) {
         // UVs retain shelf space across separate planks. The red plane
-        // covers the small shelves. Green stores the wider roll racks.
-        bool fabric=i.uv.y>8.;
+        // covers the small shelves, green the roll racks and blue the
+        // machine bench. All three are read with the same sampler.
+        bool table=i.uv.y>29.;
+        bool fabric=i.uv.y>8. && !table;
         float row=fabric ? floor((i.uv.y-10.)*.25) : floor(.5*i.uv.y+.5);
         float tile=3.*i.custom.y+row;
         float2 offset=float2(tile-4.*floor(.25*tile),floor(.25*tile));
-        float2 localBoard=(i.uv.yx-float2(fabric ? 12.+4.*row : 2.*row,0.))*.61;
+        float2 localBoard=(i.uv.yx-float2(table ? 32. : fabric ? 12.+4.*row : 2.*row,0.))*.61;
         float2 rate=fabric ? float2(.25,.5)/1.85 : .25/float2(.96,.48);
         float2 centre=fabric ? float2(.25,.5)*(float2(row,i.custom.y)+.5) : .25*(offset+.5);
+        if(table){rate=1./float2(2.05,1.025);centre=.5;}
         float2 uv=centre+rate*localBoard;
-        float2 visibility=quenchTexture1.SampleGrad(quenchSampler1,uv,rate*.61*ddx(i.uv.yx),rate*.61*ddy(i.uv.yx)).rg;
-        float clear=fabric ? visibility.g : visibility.r;
-        float plank=floor((localBoard.y+(fabric ? .8375 : .2196))*(fabric ? 8./1.675 : 3./.4392));
+        float3 visibility=quenchTexture1.SampleGrad(quenchSampler1,uv,rate*.61*ddx(i.uv.yx),rate*.61*ddy(i.uv.yx)).rgb;
+        float clear=table ? visibility.b : fabric ? visibility.g : visibility.r;
+        float plank=floor(table ? (localBoard.y+.375)*4./.75 : (localBoard.y+(fabric ? .8375 : .2196))*(fabric ? 8./1.675 : 3./.4392));
         float2 oak=localBoard.yx/float2(.637,.817)+yardOffset(centre*67.+plank);
         // Keep the growth direction. Alternate two sections of the same
         // scan along the board to break up the repeating knots.
@@ -46,7 +49,8 @@ QuenchSurface yardStock(QuenchSurfaceInput i, float kind) {
         return board;
     }
     const bool coating = kind == 5. || kind == 6. || kind == 7. ||
-                         (kind >= 10. && kind <= 14.) || (kind >= 17. && kind <= 19.) || kind==21. || kind==22.;
+                         (kind >= 10. && kind <= 14.) || (kind >= 17. && kind <= 19.) || kind==21. || kind==22. ||
+                         (kind>=30. && kind<=32.);
     const bool rolled = kind == 0. && quenchMaterial.params[0].z == 1.;
     const bool floorPlate = kind==25.;
     [branch] if (!coating && !rolled && !floorPlate) return quenchStandardSurface(i);
@@ -271,6 +275,63 @@ QuenchSurface sheetExposure(QuenchSurface s,QuenchSurfaceInput i,float kind) {
 // Coordinate this field across panels, saw cuts and stencilled areas.
 float4 yardStone(float2 uv) {
     return quenchTexture3.SampleGrad(quenchSampler3,frac(uv),ddx(uv),ddy(uv));
+}
+
+// The front and the rounded lip are one pour. Use the same response
+// on every normal, including the near-vertical faces beside a drain.
+QuenchSurface yardWalk(QuenchSurface s, QuenchSurfaceInput i, float kind) {
+    const bool gutter=kind==31., turf=kind==32.;
+    float2 p=float2(-2750.-i.world.z,i.world.x+2310.);
+    float2 q=float2(p.x,p.y-.81*i.world.y);
+    float ground=valueNoise(q*.84)-.5;
+    float mark=valueNoise(q*float2(2.62,3.8)+ground*.64)-.5;
+    float band=valueNoise(q*float2(8.7,12.3)+mark*.8)-.5;
+    float2 st=q+float2(ground,mark)*.071;
+    float4 fine=yardStone(st*1.21);
+    float4 coarse=yardStone(float2(.467*st.x-.211*st.y,.467*st.y+.211*st.x));
+    float stone=fine.b-.44,chip=coarse.b-.44;
+    float aggregate=stone+.46*chip;
+    float peaks=smoothstep(.22,.48,aggregate+.11*band);
+    float pits=1.-smoothstep(-.42,-.22,aggregate+mark*.23+ground*.15);
+    float speck=valueNoise(st*13.4)-.5;
+    s.normal=normalize(lerp(i.normal,s.normal,turf ? .87 : .32));
+    float3 scan=s.albedo/max(.004,i.color.rgb);
+    float sand=dot(scan,float3(.21,.72,.07));
+    float3 silt=float3(.121,.090,.068)*(.72+.5*ground+.38*mark+.33*band+.82*aggregate);
+    float scour=1.-smoothstep(-.28,.08,ground+.59*mark+.34*band+.17*speck+.18*aggregate);
+    [branch] if (turf) {
+        float lush=1.-smoothstep(-.57,.14,.56*mark+ground+.37*band+.14*aggregate);
+        float3 earthy=lerp(float3(.138,.106,.066),float3(.062,.077,.029),lush);
+        float loam=saturate(sand*2.7+.36);
+        s.albedo=max(.003,earthy*i.color.rgb*(.99+.46*mark+.293*band+.76*aggregate+.14*peaks)*loam);
+        s.roughness=saturate(.91-.16*scour+.095*mark);
+        return relief(s,i.world,.006*chip+.014*sand+.006*stone+.005*mark);
+    }
+    float grey=.328+.074*ground+.071*mark+.047*band+.176*(sand-.44)
+              +.109*aggregate+.032*peaks-.079*pits;
+    float cracks=yardStone((q+float2(mark*.081,ground*.42))/5.132).a;
+    float split=cracks*smoothstep(-.085,.27,ground+.72*mark+.14*speck);
+    float dirt;
+    if(gutter) {
+        // Thin grime on the sloping kerb, caught in the fillet where
+        // road grit collects beneath the rounded toe.
+        float d=p.y+104.896;
+        float bed=(1.-smoothstep(.056,.319,d+.063*mark+.048*band))*smoothstep(-.094,-.02,d);
+        dirt=(.086+.219*scour)+bed*(.35+.44*scour);
+        grey*=.914+.05*scour;
+        split*=.34;
+    } else {
+        // Saltwind's blue tint tracks the reach of sand from the two
+        // soil margins, including the bell mouth at a crossing.
+        float edge=saturate(3.54*(1.-1.17*i.color.b/max(.02,i.color.r)));
+        float lap=edge-.25+.51*ground+.42*mark+.27*band+.24*chip+.19*speck;
+        dirt=smoothstep(.066,.52,lap)*saturate(edge*3.35);
+    }
+    float3 cement=i.color.rgb*max(.048,grey)*float3(.98,1.,1.048);
+    s.albedo=max(float3(.004,.004,.004),lerp(cement,silt,saturate(.88*dirt))*(1.-.56*split));
+    s.roughness=clamp(.737+.102*band+.13*ground+.128*chip+.11*dirt-.156*peaks,.44,.98);
+    s.occlusion*=1.-.38*split;
+    return relief(s,i.world,.00082*aggregate+.0004*sand-.0013*pits-.0042*split+.0011*dirt);
 }
 
 QuenchSurface yardSlab(QuenchSurface s, QuenchSurfaceInput i, bool paint) {

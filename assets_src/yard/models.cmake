@@ -40,6 +40,18 @@ set(yard_models
     yard/ladder-lod1.glb
     yard/ladder-lod2.glb
     yard/ladder-lod3.glb
+    yard/leaf-1-lod0.glb
+    yard/leaf-1-lod1.glb
+    yard/leaf-1-lod2.glb
+    yard/leaf-1-lod3.glb
+    yard/leaf-2-lod0.glb
+    yard/leaf-2-lod1.glb
+    yard/leaf-2-lod2.glb
+    yard/leaf-2-lod3.glb
+    yard/leaf-3-lod0.glb
+    yard/leaf-3-lod1.glb
+    yard/leaf-3-lod2.glb
+    yard/leaf-3-lod3.glb
     yard/line-lod0.glb
     yard/line-lod1.glb
     yard/line-lod2.glb
@@ -168,6 +180,10 @@ set(yard_models
     yard/yard-cases-lod1.glb
     yard/yard-cases-lod2.glb
     yard/yard-cases-lod3.glb
+    yard/yard-cleanout-lod0.glb
+    yard/yard-cleanout-lod1.glb
+    yard/yard-cleanout-lod2.glb
+    yard/yard-cleanout-lod3.glb
     yard/yard-combination-13-lod0.glb
     yard/yard-combination-13-lod1.glb
     yard/yard-combination-13-lod2.glb
@@ -224,6 +240,10 @@ set(yard_models
     yard/yard-drainer-lod1.glb
     yard/yard-drainer-lod2.glb
     yard/yard-drainer-lod3.glb
+    yard/yard-drill-lod0.glb
+    yard/yard-drill-lod1.glb
+    yard/yard-drill-lod2.glb
+    yard/yard-drill-lod3.glb
     yard/yard-drive-lod0.glb
     yard/yard-drive-lod1.glb
     yard/yard-drive-lod2.glb
@@ -316,6 +336,14 @@ set(yard_models
     yard/yard-lamp-lod1.glb
     yard/yard-lamp-lod2.glb
     yard/yard-lamp-lod3.glb
+    yard/yard-lamp-warm-lod0.glb
+    yard/yard-lamp-warm-lod1.glb
+    yard/yard-lamp-warm-lod2.glb
+    yard/yard-lamp-warm-lod3.glb
+    yard/yard-lathe-lod0.glb
+    yard/yard-lathe-lod1.glb
+    yard/yard-lathe-lod2.glb
+    yard/yard-lathe-lod3.glb
     yard/yard-lift-lod0.glb
     yard/yard-lift-lod1.glb
     yard/yard-lift-lod2.glb
@@ -328,6 +356,10 @@ set(yard_models
     yard/yard-loft-lod1.glb
     yard/yard-loft-lod2.glb
     yard/yard-loft-lod3.glb
+    yard/yard-machine-bench-lod0.glb
+    yard/yard-machine-bench-lod1.glb
+    yard/yard-machine-bench-lod2.glb
+    yard/yard-machine-bench-lod3.glb
     yard/yard-mast-lod0.glb
     yard/yard-mast-lod1.glb
     yard/yard-mast-lod2.glb
@@ -340,6 +372,10 @@ set(yard_models
     yard/yard-motor-lod1.glb
     yard/yard-motor-lod2.glb
     yard/yard-motor-lod3.glb
+    yard/yard-overhead-lod0.glb
+    yard/yard-overhead-lod1.glb
+    yard/yard-overhead-lod2.glb
+    yard/yard-overhead-lod3.glb
     yard/yard-pallet-lod0.glb
     yard/yard-pallet-lod1.glb
     yard/yard-pallet-lod2.glb
@@ -392,6 +428,10 @@ set(yard_models
     yard/yard-pier-set-lod1.glb
     yard/yard-pier-set-lod2.glb
     yard/yard-pier-set-lod3.glb
+    yard/yard-pull-cover-lod0.glb
+    yard/yard-pull-cover-lod1.glb
+    yard/yard-pull-cover-lod2.glb
+    yard/yard-pull-cover-lod3.glb
     yard/yard-pump-cart-lod0.glb
     yard/yard-pump-cart-lod1.glb
     yard/yard-pump-cart-lod2.glb
@@ -496,6 +536,10 @@ set(yard_models
     yard/yard-stock-lod1.glb
     yard/yard-stock-lod2.glb
     yard/yard-stock-lod3.glb
+    yard/yard-storm-cover-lod0.glb
+    yard/yard-storm-cover-lod1.glb
+    yard/yard-storm-cover-lod2.glb
+    yard/yard-storm-cover-lod3.glb
     yard/yard-supplies-lod0.glb
     yard/yard-supplies-lod1.glb
     yard/yard-supplies-lod2.glb
@@ -512,6 +556,34 @@ set(yard_models
     yard/yard-trolley-lod1.glb
     yard/yard-trolley-lod2.glb
     yard/yard-trolley-lod3.glb
+    yard/yard-utility-east-lod0.glb
+    yard/yard-utility-east-lod1.glb
+    yard/yard-utility-east-lod2.glb
+    yard/yard-utility-east-lod3.glb
+    yard/yard-utility-riser-lod0.glb
+    yard/yard-utility-riser-lod1.glb
+    yard/yard-utility-riser-lod2.glb
+    yard/yard-utility-riser-lod3.glb
+    yard/yard-utility-stay-east-lod0.glb
+    yard/yard-utility-stay-east-lod1.glb
+    yard/yard-utility-stay-east-lod2.glb
+    yard/yard-utility-stay-east-lod3.glb
+    yard/yard-utility-stay-west-lod0.glb
+    yard/yard-utility-stay-west-lod1.glb
+    yard/yard-utility-stay-west-lod2.glb
+    yard/yard-utility-stay-west-lod3.glb
+    yard/yard-utility-tank-lod0.glb
+    yard/yard-utility-tank-lod1.glb
+    yard/yard-utility-tank-lod2.glb
+    yard/yard-utility-tank-lod3.glb
+    yard/yard-utility-west-lod0.glb
+    yard/yard-utility-west-lod1.glb
+    yard/yard-utility-west-lod2.glb
+    yard/yard-utility-west-lod3.glb
+    yard/yard-valve-cover-lod0.glb
+    yard/yard-valve-cover-lod1.glb
+    yard/yard-valve-cover-lod2.glb
+    yard/yard-valve-cover-lod3.glb
     yard/yard-vise-lod0.glb
     yard/yard-vise-lod1.glb
     yard/yard-vise-lod2.glb

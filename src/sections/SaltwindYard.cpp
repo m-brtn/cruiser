@@ -49,16 +49,17 @@ void Yard::finish(MaterialDesc& m, SurfaceId surface, TextureId aggregate) const
     // The emitters sit inside the diffusers. An opaque depth pass through
     // the front of the lens would cover the whole beam. Keep the casing,
     // bezel, yoke and stand as ordinary shadow casters.
-    if (m.name == "Yard / Work light") m.shadows = ShadowMode::None;
+    if (m.name == "Yard / Work light" || m.name == "Yard / Refractor") m.shadows = ShadowMode::None;
     constexpr std::array names{"Workshop", "Loft",    "Bulkhead", "Beacon", "Sheet", "Roof",       "Concrete",
                                "Timber",   "Asphalt", "Paint",    "Enamel", "Zinc",  "Deck paint", "Stripe","Sign paint","Work light",
-                               "Spiral duct","Plinth","Wall panel","Opal","Joinery floor","Assembly floor","Pump towel","Shop cotton","Floor plate","Weld screen","Shelf top","Roll stock"};
+                               "Spiral duct","Plinth","Wall panel","Opal","Joinery floor","Assembly floor","Pump towel","Shop cotton","Floor plate","Weld screen","Shelf top","Roll stock","Refractor","Footway","Gutter","Verge"};
     for (std::size_t k = 0; k < names.size(); ++k)
         if (std::string_view(m.name).substr(7) == names[k]) m.params[0].x = float(k + 1);
     if (m.name == "Yard / Asphalt") m.textures[2] = aggregate;
     // The aggregate is common to the open apron and the shop floors.
     // Slot 1 carries the static visibility field on each interior slab.
-    if (m.name=="Yard / Concrete" || m.name=="Yard / Deck paint" ||
+    if (m.name=="Yard / Footway" || m.name=="Yard / Gutter" || m.name=="Yard / Verge" ||
+        m.name=="Yard / Concrete" || m.name=="Yard / Deck paint" ||
         m.name=="Yard / Joinery floor" || m.name=="Yard / Assembly floor") m.textures[3]=aggregate;
     if (m.name == "Yard / Sign paint") {
         m.params[0].z = signSize.x;
@@ -71,7 +72,7 @@ void Yard::finish(MaterialDesc& m, SurfaceId surface, TextureId aggregate) const
         if (std::ranges::find(rolled,std::string_view(m.name).substr(7))!=rolled.end())
             m.params[0].z=1.f;
     }
-    if (m.name == "Yard / Concrete" || m.name == "Yard / Asphalt" || m.name == "Yard / Deck paint") m.puddles = 1.f;
+    if (m.name == "Yard / Concrete" || m.name == "Yard / Asphalt" || m.name == "Yard / Footway" || m.name == "Yard / Gutter" || m.name == "Yard / Deck paint") m.puddles = 1.f;
 }
 
 Result<void> Yard::load(Scene& scene) {
@@ -122,9 +123,21 @@ Result<void> Yard::load(Scene& scene) {
             if (guide.radius <= 0 || guide.sag < 0) return Error{"Invalid Saltwind line support"};
             continue;
         }
-        if (kind == "part" || kind == "boat") line >> name;
+        if (kind == "part" || kind == "boat" || kind == "verge") line >> name;
         line >> x >> y >> z;
         const glm::vec3 at{quay.x + z, y, quay.y - x};
+        if (kind == "verge") {
+            auto& plant=verge.emplace_back();
+            if (name=="strand-grass") plant.type=Planting::Type::Meadow;
+            else if (name=="strand-daisies") plant.type=Planting::Type::Daisies;
+            else if (name!="hill-grass-1") return Error{"Unknown Saltwind verge model: "+name};
+            float angle=0;
+            line >> angle >> plant.scale >> plant.tint.x >> plant.tint.y >> plant.tint.z;
+            if (!line || plant.scale<=0) return Error{"Invalid Saltwind verge placement"};
+            plant.foot=at;
+            plant.yaw=glm::radians(angle+90.f);
+            continue;
+        }
         if (kind == "part" || kind == "boat") {
             float angle = 0;
             line >> angle;
@@ -153,6 +166,7 @@ Result<void> Yard::load(Scene& scene) {
                         {at + aft * 7.30f - glm::vec3(0, .39f, 0), {.43f, .66f, 1.08f}, 0, glm::radians(angle)});
             } else {
                 const bool small = !name.starts_with("yard-") && name != "saltwind-yard";
+                const bool utility = name.starts_with("yard-utility-") || name == "yard-overhead" || name.starts_with("yard-lamp");
                 const bool entrance = name == "yard-hose-mount" || name == "yard-entry" || name == "yard-guard" || name.starts_with("yard-jamb-");
                 const bool buildingDetail = name.starts_with("yard-duct-") || name == "yard-extract" ||
                                   name.starts_with("yard-apron-") || name == "yard-delivery" ||
@@ -160,7 +174,7 @@ Result<void> Yard::load(Scene& scene) {
                 const bool pierSet = name == "yard-shore-power" || name == "yard-pier-set" ||
                                      name == "yard-ring-post" || name == "yard-bollard" || name == "yard-quay-tyre";
                 const bool crane = name == "yard-jib" || name == "yard-lift" || name == "flood";
-                const bool handTool = name.starts_with("yard-waybills-") ||
+                const bool handTool = name.starts_with("leaf-") || name.starts_with("yard-waybills-") ||
                                       name.starts_with("yard-combination-") || name == "yard-ball-pein" ||
                                       name == "yard-vise" || name.starts_with("yard-air-") || name == "yard-debris" || name.starts_with("yard-parts-") || name=="yard-spare" || name=="yard-motor";
                 const bool bench = name == "yard-tools" || name == "yard-stock" || name == "yard-skid" ||
@@ -169,7 +183,9 @@ Result<void> Yard::load(Scene& scene) {
                                    name == "yard-bridge-hoist" || name == "yard-air" ||
                                    name.starts_with("yard-cylinder-") || name.starts_with("yard-stage") ||
                                    name.starts_with("yard-stillage") || name.starts_with("yard-sling-") || name=="yard-inspector";
-                const bool stores = name.starts_with("yard-roll-") || name=="yard-block" || name=="yard-trolley" ||
+                const bool stores = name == "yard-pull-cover" || name == "yard-storm-cover" ||
+                                    name == "yard-cleanout" || name == "yard-valve-cover" || name == "yard-lathe" || name == "yard-drill" || name == "yard-machine-bench" ||
+                                    name.starts_with("yard-roll-") || name=="yard-block" || name=="yard-trolley" ||
                                     name=="yard-bench-rail" || name=="yard-block-skid" || name=="yard-timber" ||
                                     name=="yard-freight-skid" || name=="yard-folding-case" || name=="yard-braced-case";
                 const bool tools = stores || name.starts_with("yard-stands") || name == "yard-skip" ||
@@ -194,7 +210,7 @@ Result<void> Yard::load(Scene& scene) {
                                      : small                                      ? .37f
                                      : stores ? .27f : tools                                      ? .52f
                                      : name == "yard-fence"                       ? .48f
-                                     : name == "yard-lamp" || name == "yard-mast" ? .65f
+                                     : utility || name == "yard-mast" ? .65f
                                                                                   : 1.f;
                 // Each glint fades individually at the apparent horizon.
                 const bool optics = name == "yard-glow";
@@ -209,7 +225,7 @@ Result<void> Yard::load(Scene& scene) {
                                     : (stores || name.starts_with("yard-stillage")) ? 175.f
                                     : tools || bench                             ? 405.f
                                     : name == "yard-fence"                       ? 650.f
-                                    : name == "yard-lamp" || name == "yard-flag" ? 900.f
+                                    : utility || name == "yard-flag" ? 900.f
                                                                                  : 5300.f;
                 parts.push_back(
                     {name, at, yaw, size * .5f, detail, reach, name == "yard-flag", optics, glm::radians(pitch)});

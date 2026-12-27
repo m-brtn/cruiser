@@ -3820,7 +3820,7 @@ public:
                 dunes[kind][level] = {m_strandLevels[kind][level].mesh, m_strandLevels[kind][level].material};
         m_baySward.emplace(s, m_survey, *flora);
         Slices::breathe();
-        if (auto r = m_baySward->init(c.hillGrass, dunes); !r) return r;
+        if (auto r = m_baySward->init(c.hillGrass, dunes, m_yard); !r) return r;
         Slices::breathe();
         return markBay(c, s);
     }
