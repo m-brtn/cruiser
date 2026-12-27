@@ -96,6 +96,9 @@ that version. Only then add it to the catalog.
 - Every name, number, scale and label on a model is set in a real typeface, never drawn by hand from strokes or a grid.
   Saltwind's `AGENTS.md` has the rules for it and for registrations.
 - After importing a model, read each text on it from half a metre on both sides.
+- Check the last letter, ascenders and descenders against nearby stripes, curves, folds,
+  fasteners and label borders. Keep daylight between ink and decoration on the mapped faces,
+  both square on and at an angle. Recheck the smaller mips and every size of packaging.
 
 ## Lamps
 
