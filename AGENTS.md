@@ -99,6 +99,8 @@ that version. Only then add it to the catalog.
 - Check the last letter, ascenders and descenders against nearby stripes, curves, folds,
   fasteners and label borders. Keep daylight between ink and decoration on the mapped faces,
   both square on and at an angle. Recheck the smaller mips and every size of packaging.
+- Inspect the gap between each pair of stacked lines at the same time. Allow room above the tall
+  digits of a model number and below the wordmark. Check the remaining gap to the stripe below.
 
 ## Lamps
 

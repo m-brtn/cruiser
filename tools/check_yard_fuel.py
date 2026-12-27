@@ -24,29 +24,32 @@ def samples(path, *regions):
 
 
 def check(folder):
-    # The end with the switch faces away from the sun. The rear door
-    # faces the sun. The seal sits in shadow under the folded lip.
-    end, back = samples(folder / "cabinet.png", (392, 373, 38, 38), (493, 339, 40, 22))
-    lip, seat, plank = samples(folder / "mounting.png",
-                               (459, 378, 36, 9), (451, 358, 37, 5), (461, 420, 39, 12))
-    print(f"Day     end {end:.1f}  rear {back:.1f}  lip {lip:.1f}  seal {seat:.1f}  plank {plank:.1f}")
-    if back - end < 50 or min(lip, plank) - seat < 40:
-        raise SystemExit("Check the sunny side of the door and the shadow under the cabinet.")
+    # The shaded end with the switch and the sunlit return share the
+    # same finish. Read the contact line under the flange against the wood.
+    end, back, notice = samples(folder / "cabinet.png", (420, 240, 23, 39),
+                                (535, 276, 43, 29), (540, 319, 35, 38))
+    seat, plank, sun = samples(folder / "mounting.png",
+                              (431, 380, 27, 5), (460, 424, 33, 12), (693, 320, 49, 22))
+    print(f"Day     end {end:.1f}  rear {back:.1f}  notice {notice:.1f}  seal {seat:.1f}"
+          f"  wood {plank:.1f}  sun {sun:.1f}")
+    if back - end < 17 or notice - back < 50 or min(plank, sun) - seat < 25:
+        raise SystemExit("Check the sunlit return and notice, then the shadow at the foot of the F2.")
 
-    # Each glazed sale panel has three apertures. Check the middle
-    # row on both sides. A lit LCD alone can hide a blocked light.
-    gas, diesel, cheek, door, boot, near, far, side, middle = samples(
-        folder / "register.png", (509, 192, 37, 11), (575, 173, 32, 12),
-        (455, 177, 23, 14), (507, 298, 23, 29), (437, 378, 23, 21),
-        (544, 471, 21, 14), (632, 233, 35, 16), (619, 387, 38, 12), (683, 293, 33, 12))
-    print(f"Night   gas {gas:.1f}  diesel {diesel:.1f}  end {cheek:.1f}  door {door:.1f}  boot {boot:.1f}"
-          f"  deck near {near:.1f}  far {far:.1f}  side {side:.1f}  middle {middle:.1f}")
-    if min(gas, diesel) < 155 or door < 110:
-        raise SystemExit("Check both displays and the beam from the diffuser to the door.")
-    if min(near, side) < 24 or near < 1.8 * far or side < 1.6 * middle:
-        raise SystemExit("Check the pool of light on both sides of the mounting rail.")
-    if cheek > 34 or door - boot < 60:
-        raise SystemExit("Check the shadow on the side of the cabinet and the nozzle holder.")
+    # Read the middle aperture on both meters. Check the lit amber grip
+    # separately from the backlit label and the shadow in the nozzle boot.
+    gas, diesel, cheek, grade, boot, grip, near, far, side, middle = samples(
+        folder / "register.png", (489, 187, 24, 7), (550, 173, 23, 8),
+        (435, 239, 14, 24), (469, 263, 27, 17), (549, 281, 13, 19), (506, 313, 14, 14),
+        (548, 452, 25, 16), (633, 262, 33, 13), (603, 403, 26, 13), (687, 293, 33, 12))
+    print(f"Night   gas {gas:.1f}  diesel {diesel:.1f}  end {cheek:.1f}  grade {grade:.1f}"
+          f"  grip {grip:.1f}  boot {boot:.1f}  deck near {near:.1f}  far {far:.1f}"
+          f"  side {side:.1f}  middle {middle:.1f}")
+    if min(gas, diesel) < 150 or grade < 120:
+        raise SystemExit("Check both displays and the grade panel below the Fenrow plate.")
+    if min(near, side) < 20 or near < 1.4 * far or side < 1.3 * middle:
+        raise SystemExit("Check the pool of light beside the cabinet and along the berth.")
+    if cheek > 34 or grip - boot < 30:
+        raise SystemExit("Check the light on the nozzle and the shadow on the side of the cabinet.")
 
     # At the head of the pier, both blue lenses and the warm register
     # fit in one exposure. Inspect the spill on the planks independently.
@@ -55,16 +58,20 @@ def check(folder):
     if frame.size != (960, 540):
         frame = frame.resize((960, 540), Image.Resampling.BOX)
     for name, lens, deck in (
-        ("Inner", (201, 131, 221, 141), (175, 183, 200, 195)),
-        ("Outer", (730, 320, 808, 360), (656, 451, 696, 471)),
+        ("Inner", (198, 134, 213, 140), (175, 183, 200, 195)),
+        ("Outer", (730, 343, 756, 350), (656, 451, 696, 471)),
     ):
         r, g, b = ImageStat.Stat(frame.crop(lens)).mean
         dr, dg, db = ImageStat.Stat(frame.crop(deck)).mean
         print(f"{name}   diffuser {r:.0f} {g:.0f} {b:.0f}  deck {dr:.0f} {dg:.0f} {db:.0f}")
         if b < 120 or b - r < 43 or g - r < 28 or db - dr < 10 or db < dg + 4:
             raise SystemExit(f"Check the {name.lower()} service post and its blue pool.")
-    r, g, b = ImageStat.Stat(frame.crop((328, 149, 353, 186))).mean
-    if r < 75 or r - b < 13:
+    # The lamp itself is under a pixel tall here. Read the underside of
+    # the hood and its spill on the bare deck, clear of the yellow label.
+    r, g, b = ImageStat.Stat(frame.crop((344, 145, 363, 150))).mean
+    dr, dg, db = ImageStat.Stat(frame.crop((351, 279, 379, 290))).mean
+    print(f"Centre  hood {r:.0f} {g:.0f} {b:.0f}  deck {dr:.0f} {dg:.0f} {db:.0f}")
+    if r < 45 or r - b < 9 or dr < 16 or dr - db < 7 or dg < db:
         raise SystemExit("Check the warm light between the shore connections.")
 
 

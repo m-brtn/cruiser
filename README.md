@@ -567,12 +567,19 @@ about four knots, turned to port and came alongside the south pier
 facing back out to sea.
 
 Look for **one dual dispenser between two blue lights** on the inside of
-the south pier, about 33 m from the quay. Marine 90 gasoline has a yellow
+the south pier, about 33 m from the quay. Fenrow makes the F2 and
+Starling supplies the fuels. Marine 90 gasoline has a yellow
 nozzle and diesel a green one. Each blue light marks a shore power post
 with covered outlets facing the basin and a water tap on the side. The
 posts stand one pile bay either side of the dispenser. The two tanks
-remain on the apron. From water level you can see the mounting clamps
-and the pipes between the timbers.
+remain on the apron. The overhead version of the F2 stands on four
+studs. The sump, clamping rails and pipe runs are visible from the
+water. The low-hose version in Saltwind's catalog shares the same
+mount. Only the overhead version is installed here.
+
+On the picking shelves Saltwind's Offshore 115 kits share space with
+instruments, chartplotters and two types of multi-fit filters. The
+wide scanner cases and long VHF cartons sit on pallets in the high racks.
 
 You can tie up and cast off in either direction. The equipment is scenery
 for now. The nozzles stay in their boots, the meters read zero and the
@@ -645,7 +652,7 @@ nearest views keep each of the 420 boards and its eased edges or seams.
 At foot level the flush fixings follow four rows over the stringers.
 At a distance the grain still runs across the pier. The piles show the
 full relief of the sawn wood. On the dispenser a single task light
-picks out the rolled corners and the light satin finish of the side panels.
+picks out the rolled corners and the satin finish on the dark side panels.
 Run `ctest --preset release -R '^(isles_yard|berth_clearance)'` for the short checks.
 The [fuel pier run](scenarios/isles_yard_fuel.txt) brings Sport Cruiser
 and Angler 28 to the same point in opposite directions. It checks the

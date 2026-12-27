@@ -185,14 +185,16 @@ Result<void> Yard::load(Scene& scene) {
                                             name == "yard-stairs" || name == "yard-mezzanine" ||
                                             name.starts_with("yard-weld-");
                 const bool pierSet = name == "yard-shore-power" || name == "yard-shore-service" ||
-                                     name == "yard-pier-set" || name == "yard-fuel-lines" || name == "yard-dispenser" ||
-                                     name == "yard-ring-post" || name == "yard-bollard" || name == "yard-quay-tyre";
+                                     name == "yard-pier-set" || name == "yard-fuel-lines" ||
+                                     name.starts_with("yard-dispenser") || name == "yard-ring-post" ||
+                                     name == "yard-bollard" || name == "yard-quay-tyre";
                 const bool fuelStore = name.starts_with("yard-tank-") || name == "yard-fuel-pad";
                 const bool crane = name == "yard-jib" || name == "yard-lift" || name == "flood";
                 const bool handTool = name.starts_with("leaf-") || name.starts_with("yard-waybills-") ||
                                       name.starts_with("yard-combination-") || name == "yard-ball-pein" ||
                                       name == "yard-vise" || name.starts_with("yard-air-") || name == "yard-debris" ||
-                                      name.starts_with("yard-parts-") || name == "yard-spare" || name == "yard-motor";
+                                      name.starts_with("yard-parts-") || name.starts_with("yard-box-") ||
+                                      name == "yard-spare" || name == "yard-motor";
                 const bool bench =
                     name == "yard-tools" || name == "yard-stock" || name == "yard-skid" ||
                     name.starts_with("yard-drum") || name == "yard-cabinet" || name == "yard-cart" ||
@@ -381,7 +383,8 @@ bool Yard::stream(SceneAssets& assets, Part& part, const glm::mat4& pose, float 
             part.next = assets.addModel(source, pose, false);
             // The posts and cabinet still cast long shadows across the pier in the
             // two simplified cuts. Small loose fittings can stop earlier.
-            const bool service = part.name == "yard-dispenser" || part.name == "yard-shore-service";
+            const bool service = part.name == "yard-dispenser" || part.name == "yard-dispenser-high" ||
+                                 part.name == "yard-shore-service";
             if (part.optics || (part.detail < .7f && want >= 2 && !service)) assets.setCastsShadows(part.next, false);
             part.loading = want;
         }

@@ -160,6 +160,26 @@ set(yard_models
     yard/yard-bollard-lod1.glb
     yard/yard-bollard-lod2.glb
     yard/yard-bollard-lod3.glb
+    yard/yard-box-gauge-lod0.glb
+    yard/yard-box-gauge-lod1.glb
+    yard/yard-box-gauge-lod2.glb
+    yard/yard-box-gauge-lod3.glb
+    yard/yard-box-kit-lod0.glb
+    yard/yard-box-kit-lod1.glb
+    yard/yard-box-kit-lod2.glb
+    yard/yard-box-kit-lod3.glb
+    yard/yard-box-pilot-lod0.glb
+    yard/yard-box-pilot-lod1.glb
+    yard/yard-box-pilot-lod2.glb
+    yard/yard-box-pilot-lod3.glb
+    yard/yard-box-plotter-lod0.glb
+    yard/yard-box-plotter-lod1.glb
+    yard/yard-box-plotter-lod2.glb
+    yard/yard-box-plotter-lod3.glb
+    yard/yard-box-radar-lod0.glb
+    yard/yard-box-radar-lod1.glb
+    yard/yard-box-radar-lod2.glb
+    yard/yard-box-radar-lod3.glb
     yard/yard-braced-case-lod0.glb
     yard/yard-braced-case-lod1.glb
     yard/yard-braced-case-lod2.glb
@@ -236,10 +256,14 @@ set(yard_models
     yard/yard-delivery-lod1.glb
     yard/yard-delivery-lod2.glb
     yard/yard-delivery-lod3.glb
-    yard/yard-dispenser-lod0.glb
-    yard/yard-dispenser-lod1.glb
-    yard/yard-dispenser-lod2.glb
-    yard/yard-dispenser-lod3.glb
+    yard/yard-dispenser-high-lod0.glb
+    yard/yard-dispenser-high-lod1.glb
+    yard/yard-dispenser-high-lod2.glb
+    yard/yard-dispenser-high-lod3.glb
+    yard/yard-dispenser-mount-lod0.glb
+    yard/yard-dispenser-mount-lod1.glb
+    yard/yard-dispenser-mount-lod2.glb
+    yard/yard-dispenser-mount-lod3.glb
     yard/yard-drainer-lod0.glb
     yard/yard-drainer-lod1.glb
     yard/yard-drainer-lod2.glb
@@ -404,6 +428,10 @@ set(yard_models
     yard/yard-parts-boxes-belts-lod1.glb
     yard/yard-parts-boxes-belts-lod2.glb
     yard/yard-parts-boxes-belts-lod3.glb
+    yard/yard-parts-boxes-elements-lod0.glb
+    yard/yard-parts-boxes-elements-lod1.glb
+    yard/yard-parts-boxes-elements-lod2.glb
+    yard/yard-parts-boxes-elements-lod3.glb
     yard/yard-parts-boxes-filters-lod0.glb
     yard/yard-parts-boxes-filters-lod1.glb
     yard/yard-parts-boxes-filters-lod2.glb

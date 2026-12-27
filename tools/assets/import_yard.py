@@ -55,23 +55,25 @@ def openings(layout):
     rooms = [line.split()[1:] for line in lines if line.startswith("workshop ")]
     if len(rooms) != 3:
         raise ValueError("Expected the joinery, assembly and outfitting sheds")
-    for label, row in zip(("joinery", "assembly", "outfitting"), rooms):
+    for label, row in zip(("joinery", "assembly", "outfitting"), rooms, strict=True):
         x, eave, z, width, depth, opening, lintel, rise, base = map(float, row)
         if not (0 < opening < width and base <= lintel <= eave and depth > 0 and rise > 0):
             raise ValueError(f"Bad opening in {label}")
         values = (z, base, -x, width * .5, depth, eave - base, rise, opening * .5, lintel - base)
         numbers = ", ".join(str(round(v, 5)) for v in values)
         header.append(f"static const YardRoom {label} = {{ {numbers} }};")
-    # Use the seal under the mounting plate. The model pivot sits much lower
-    # in the catch pan and its bounds take in the hose and the two clamps.
-    pumps = [row.split() for row in lines if row.startswith("part yard-dispenser ")]
+    # The seal belongs to the cabinet. The sump is a separate fitting.
+    pumps = [row.split() for row in lines if row.startswith(("part yard-dispenser ", "part yard-dispenser-high "))]
+    mounts = [row.split() for row in lines if row.startswith("part yard-dispenser-mount ")]
     posts = [row.split() for row in lines if row.startswith("part yard-shore-service ")]
-    if len(pumps) != 1 or len(posts) != 2:
-        raise ValueError("Expected one dual dispenser and two shore service posts")
+    if len(pumps) != 1 or len(mounts) != 1 or len(posts) != 2:
+        raise ValueError("Expected one dual dispenser, its sump and two shore service posts")
+    if pumps[0][5] != mounts[0][5]:
+        raise ValueError("The fuel frame and its sump must face the same berth")
     posts.sort(key=lambda part: float(part[12]))
     if not float(posts[0][12]) < float(pumps[0][12]) < float(posts[1][12]):
         raise ValueError("The fuel point must sit between the two shore connections")
-    for label, part in zip(("fuelSeat", "innerService", "outerService"), pumps + posts):
+    for label, part in zip(("fuelSeat", "innerService", "outerService"), pumps + posts, strict=True):
         x, y, z, width, depth, radius = map(float, part[10:])
         if float(part[5]) != 90 or float(part[9]) or not 0 < 2 * radius < min(width, depth):
             raise ValueError(f"Bad mounting plane at {label}")

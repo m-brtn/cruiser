@@ -353,8 +353,14 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
     if (kind > 0. && kind < 5.) {
         float3 lamp = kind == 1. ? float3(1.22,.93,.61) :
                       kind == 2. ? float3(1.61,.71,.22) :
-                      kind == 3. ? (i.color.b > i.color.r * 1.5 ? float3(.14,1.69,5.2) : float3(11.,8.1,5.3))
-                                 : float3(16.,.48,.08);
+                      kind == 3. ? float3(11.,8.1,5.3) : float3(16.,.48,.08);
+        if (kind == 3. && i.color.b > i.color.r * 1.5) {
+            // The marine post has a clear blue core and four paler opal
+            // ribs. Carry the light on the ribs through oblique views and
+            // use their mean output on the single distant diffuser.
+            float clear = 1. - smoothstep(.45,.58,i.color.r / max(.001,i.color.b));
+            lamp = lerp(float3(.038,.43,1.29), float3(.135,1.63,4.95), clear);
+        }
         // Warm blocks of working light behind the alternating dark panes.
         // Leave the blinds and steel glazing bars opaque against the glass.
         if (kind < 3.) {

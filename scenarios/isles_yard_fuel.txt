@@ -44,6 +44,11 @@ set drone -2278.70,1.545,-2701.368,65.678,-14.616,30.5
 wait .4
 until bay_ready == 1 60
 capture mounting.png
+# Look up between the bearers. The pipes enter the sump from the quay.
+set drone -2278.24,0.35,-2701.628,85.523,23.031,38
+wait .4
+until bay_ready == 1 60
+capture underside.png
 set drone -2311.32,5.45,-2677.98,236.3,-10.9,44
 wait .4
 until bay_ready == 1 60
