@@ -566,13 +566,18 @@ the hoist well at the quay. In the trial, a Sport Cruiser entered at
 about four knots, turned to port and came alongside the south pier
 facing back out to sea.
 
-Look for two illuminated fuel signs on the **inside of the south pier**,
-about 33 and 57 m from the quay. Both stations face the basin. The two
-horizontal tanks stand on the apron behind them. You can tie up at
-either pump and cast off in either direction. From water level you can see
-the clamps under the rubbing strip and the pipes between the timbers.
-The cabinet fittings, light output and spread are visual estimates.
-The hoses stay in their holders. Fuel transfer and consumption are future work.
+Look for **one dual dispenser between two blue lights** on the inside of
+the south pier, about 33 m from the quay. Marine 90 gasoline has a yellow
+nozzle and diesel a green one. Each blue light marks a shore power post
+with covered outlets facing the basin and a water tap on the side. The
+posts stand one pile bay either side of the dispenser. The two tanks
+remain on the apron. From water level you can see the mounting clamps
+and the pipes between the timbers.
+
+You can tie up and cast off in either direction. The equipment is scenery
+for now. The nozzles stay in their boots, the meters read zero and the
+power and water connections stay closed. Fittings, spacing, light output
+and spread are visual estimates.
 
 Approach parallel, take the way off and press **K**, **A** on the
 gamepad or **TIE** on the touch screen. Three lines go to the bitts.
@@ -614,11 +619,11 @@ lift, the folds and the time to swing round are visual estimates.
 
 At night, selected windows, the quay, the pier edges and the masts give a fix from the
 water. Close lights fade as their pools shrink on screen. The far view
-keeps 211 luminous points in a single draw, at the same positions as
+keeps 206 luminous points in a single draw, at the same positions as
 the fittings. Terrain and fog can hide them. The sea horizon depends
 on both the height of the eye and that of each lamp. The response to
 distance is a visual estimate and excludes atmospheric refraction.
-Up to 35 of the yard's 117 lamps cast light on surfaces at once, leaving
+Up to 35 of the yard's 112 lamps cast light on surfaces at once, leaving
 at least 29 light slots for the rest of the scene. The extra lighting
 that a boat casts on nearby surfaces fades between 200 and 420 m in
 the great bay. Those distances are estimates. The luminous lenses
@@ -639,18 +644,18 @@ The pier boards use clear sections of Saltwind's Tidewood scan. The two
 nearest views keep each of the 420 boards and its eased edges or seams.
 At foot level the flush fixings follow four rows over the stringers.
 At a distance the grain still runs across the pier. The piles show the
-full relief of the sawn wood. On the fuel dispensers the task lights
-pick out the rolled corners and the light satin finish of the side panels.
+full relief of the sawn wood. On the dispenser a single task light
+picks out the rolled corners and the light satin finish of the side panels.
 Run `ctest --preset release -R '^(isles_yard|berth_clearance)'` for the short checks.
-The [fuel pier run](scenarios/isles_yard_fuel.txt) checks both berths,
-the mounting on the boards by day and the light at the outer register at night.
-At low wave quality just the nearest canopy casts a local shadow.
-At medium and high quality both dispensers can use the existing pool of
-four shadow maps. They give those maps back as the boat leaves.
+The [fuel pier run](scenarios/isles_yard_fuel.txt) brings Sport Cruiser
+and Angler 28 to the same point in opposite directions. It checks the
+mounting by day, both blue pools and the light on the registers at night.
+The hood light uses a single local shadow layer when close, including at
+low wave quality. The post diffusers use ordinary point lights.
 With Pillow installed, run
 `python3 tools/check_yard_fuel.py build/release/checks/isles_yard_fuel`
 after the fuel run. It checks the shaded seal, the pool of light on
-the boards and the shadows of the meter hood and nozzle holder.
+the boards, the shaded nozzle holder and both illuminated counters.
 The night check compares the boards on both sides of the mounting
 rail with boards outside the beam in the same frame. This keeps the
 test sensitive to a blocked lamp as the timber darkens.

@@ -1,5 +1,5 @@
-# Two usable positions on the inside of the south pier. The cabinets
-# are scenery. Coming alongside and casting off use the ordinary lines.
+# One dual dispenser between two electric and water posts on the south
+# pier. Both boats use the same delivery point and the ordinary lines.
 section isles
 windows off
 set cruise day
@@ -32,7 +32,7 @@ wait .4
 until bay_ready == 1 60
 capture inboard.png
 # The rear notice, switch and deck anchors share the changing daylight.
-set drone -2280.31,1.92,-2700.318,61.634,4.981,30.6
+set drone -2280.31,1.92,-2700.318,60.581,-0.702,29.5
 wait .4
 until bay_ready == 1 60
 until textures_coarse == 0 30
@@ -58,7 +58,29 @@ expect boat_x > -2275
 expect boat_speed < -1
 expect yard_depth > 4
 
-# The other delivery position is usable by a smaller boat in darkness.
+# Clear the berth, then look down the line of services by day and
+# night. Keep the two pools blue and the single task light warm.
+set boat_x -2247.38
+set drone -2285.71,3.78,-2706.023,123.69,-16.619,37
+wait .4
+until bay_ready == 1 60
+expect yard_lit == 0
+capture services.png
+set time_of_day 21
+wait .9
+until bay_ready == 1 60
+expect yard_lit == 1
+expect yard_pools <= 35
+expect local_shadow_lights == 1
+expect local_shadow_layers == 1
+capture service_night.png
+set drone -2284.41,2.25,-2704.33,148.47,-14.32,34
+wait .4
+until bay_ready == 1 60
+capture shore_power.png
+set drone off
+
+# A smaller boat approaches the same dispenser the other way round.
 tap B
 click @fleet_angler
 until fleet_transfer == 0 7
@@ -66,7 +88,7 @@ expect fleet_route == 14
 set time_of_day 21
 set boat_yaw -90
 set boat_z -2704.84
-set boat_x -2253.34
+set boat_x -2277.18
 wait .4
 until bay_ready == 1 60
 expect yard_can_moor == 1
@@ -75,23 +97,23 @@ wait 2
 expect yard_moored == 1
 expect yard_depth > 4
 expect yard_lit == 1
-expect boat_x > -2253.65
-expect boat_x < -2253.04
-set drone -2259.80,5.1,-2707.36,122.34,-22,46
+expect boat_x > -2277.50
+expect boat_x < -2276.88
+set drone -2283.64,5.1,-2707.36,122.34,-22,46
 wait .4
 until bay_ready == 1 60
-# Both spots are close. On low waves only the nearest can use a map.
+# One shadow map in both profiles. The blue diffusers are point lights.
 expect water == 2
-expect local_shadow_lights == 2
-expect local_shadow_layers == 2
+expect local_shadow_lights == 1
+expect local_shadow_layers == 1
 capture outboard.png
 set quality low
 wait .5
 expect water == 1
 expect local_shadow_lights == 1
 expect local_shadow_layers == 1
-# Look across the outer register from just inside the moored boat.
-set drone -2251.73,2.94,-2703.71,221.186,-18.961,57
+# Look across both registers from just inside the moored boat.
+set drone -2275.57,2.94,-2703.71,221.186,-24.76,51
 wait .4
 until bay_ready == 1 60
 until textures_coarse == 0 30
@@ -99,8 +121,7 @@ until textures_changing == 0 30
 wait .2
 expect yard_lit == 1
 expect yard_moored == 1
-# The outer canopy lights its own register. The inner lamp is
-# beyond the distance at which its small pool needs a shadow map.
+# The task light stays active as the camera steps aboard.
 expect local_shadow_lights == 1
 expect local_shadow_layers == 1
 capture register.png
@@ -111,7 +132,7 @@ expect yard_moored == 0
 down W
 wait 2.5
 up W
-expect boat_x > -2250
+expect boat_x > -2274
 expect boat_speed > 3
 expect yard_depth > 4
 quit

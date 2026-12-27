@@ -7984,7 +7984,7 @@ private:
         const bool atPump = m_survey && m_yard.dispenserShadows;
         const bool shadows = deckShadows || atPump || (m_survey && m_yard.workShadows);
         settings.localShadowMapsOnly = shadows;
-        // Even at the phone's low wave setting the canopy needs to cast
+        // Even at the phone's low wave setting the dispenser hood must cast
         // onto the fittings below it. A single spot takes one layer.
         const bool detailed = settings.water == Water::High || settings.water == Water::Medium;
         settings.localLightShadows = shadows && detailed ? 4 : atPump && settings.water == Water::Low ? 1 : 0;

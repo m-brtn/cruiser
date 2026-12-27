@@ -41,7 +41,7 @@ void Yard::finish(MaterialDesc& m, SurfaceId surface, TextureId aggregate) const
     // The pinned cooker carries the image, but omits glTF's normalTexture.scale.
     const auto normal = relief.find(m.name);
     m.params[0].y = normal == relief.end() ? 1.f : normal->second;
-    if (m.name == "Yard / Glare") {
+    if (m.name == "Yard / Glare" || m.name == "Yard / Switch window") {
         m.blend = BlendMode::AlphaBlend;
         m.shadows = ShadowMode::None;
         return;
@@ -184,8 +184,8 @@ Result<void> Yard::load(Scene& scene) {
                                             name.starts_with("yard-apron-") || name == "yard-delivery" ||
                                             name == "yard-stairs" || name == "yard-mezzanine" ||
                                             name.starts_with("yard-weld-");
-                const bool pierSet = name == "yard-shore-power" || name == "yard-pier-set" ||
-                                     name == "yard-fuel-lines" || name == "yard-dispenser" ||
+                const bool pierSet = name == "yard-shore-power" || name == "yard-shore-service" ||
+                                     name == "yard-pier-set" || name == "yard-fuel-lines" || name == "yard-dispenser" ||
                                      name == "yard-ring-post" || name == "yard-bollard" || name == "yard-quay-tyre";
                 const bool fuelStore = name.starts_with("yard-tank-") || name == "yard-fuel-pad";
                 const bool crane = name == "yard-jib" || name == "yard-lift" || name == "flood";
@@ -279,22 +279,26 @@ Result<void> Yard::load(Scene& scene) {
             const bool work = kind == "work";
             if (work && shops.empty()) return Error{"Unplaced Saltwind work light"};
             float power = 0, range = 0, cutoff = 0;
-            int warm = 0;
+            // Saltwind lamp tones are cool white, warm white and marina blue.
+            int tone = 0;
             glm::vec3 beam{};
-            line >> power >> range >> warm >> cutoff >> beam.z >> beam.y >> beam.x;
+            line >> power >> range >> tone >> cutoff >> beam.z >> beam.y >> beam.x;
             beam.z = -beam.z;
             const bool spot = glm::dot(beam, beam) > 0.f;
-            if (cutoff <= 0 || range <= 0 || power <= 0) return Error{"Invalid Saltwind light"};
+            if (!line || tone < 0 || tone > (work ? 1 : 2) || cutoff <= 0 || range <= 0 || power <= 0)
+                return Error{"Invalid Saltwind light"};
             poolReach = std::max(poolReach, glm::length(glm::vec3(x, y, z)) + cutoff);
             if (work) shopReach = std::max(shopReach, glm::length(glm::vec3(x, y, z)) + cutoff);
+            const bool warm = tone == 1;
             const bool portable = work && warm;
-            const auto colour = work   ? (warm ? glm::vec3(1.f, .73f, .46f) : glm::vec3(.865f, .946f, 1.f))
-                                : warm ? glm::vec3(1.f, .62f, .32f)
-                                       : glm::vec3(.69f, .86f, 1.f);
+            const auto colour = work        ? (warm ? glm::vec3(1.f, .73f, .46f) : glm::vec3(.865f, .946f, 1.f))
+                                : tone == 2 ? glm::vec3(.051f, .445f, 1.f)
+                                : warm      ? glm::vec3(1.f, .62f, .32f)
+                                            : glm::vec3(.69f, .86f, 1.f);
             bool key = false;
             float inner = .56f, outer = 1.28f;
-            // The task lights over the two fuel registers have a cone and
-            // shadows too, but follow the outdoor clock, not the shop shift.
+            // The task light shared by the fuel registers has a cone
+            // and casts shadows on the outdoor lighting schedule.
             if (!line.eof()) line >> std::ws;
             if ((work || !line.eof()) &&
                 (!(line >> key >> inner >> outer) || !spot || inner <= 0.f || outer <= inner || outer >= 1.57f))
@@ -375,10 +379,10 @@ bool Yard::stream(SceneAssets& assets, Part& part, const glm::mat4& pose, float 
         if (part.loading < 0) {
             auto source = assets.loadModel(std::format("yard/{}-lod{}.qmodel", part.name, want));
             part.next = assets.addModel(source, pose, false);
-            // The cabinet still casts a long shadow across the pier in the
+            // The posts and cabinet still cast long shadows across the pier in the
             // two simplified cuts. Small loose fittings can stop earlier.
-            if (part.optics || (part.detail < .7f && want >= 2 && part.name != "yard-dispenser"))
-                assets.setCastsShadows(part.next, false);
+            const bool service = part.name == "yard-dispenser" || part.name == "yard-shore-service";
+            if (part.optics || (part.detail < .7f && want >= 2 && !service)) assets.setCastsShadows(part.next, false);
             part.loading = want;
         }
         if (assets.model(part.next).ready()) {

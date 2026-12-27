@@ -29,12 +29,13 @@ of the Offshore 115 from the Angler pack. The rack decking reuses the
 same rough wood scan and normal map as the pier boards, with Crosscut
 on the end grain. See the [catalog construction notes](https://github.com/m-brtn/saltmarsh/blob/main/devlog/2026-12-27.md#saltwind-yard).
 
-The marine dispensers, brackets, pipework and storage tanks come from
-Saltwind's `yard-dispenser`, `yard-fuel-lines`, `yard-fuel-pad`,
-`yard-tank-marine` and `yard-tank-diesel`. The sixteen printed surfaces,
+The marine dispenser, brackets, pipework, storage tanks and two shore
+service posts come from Saltwind's `yard-dispenser`, `yard-fuel-lines`,
+`yard-fuel-pad`, `yard-tank-marine`, `yard-tank-diesel` and
+`yard-shore-service`. The sixteen printed surfaces,
 their normal map and their combined ambient visibility, roughness and
 metallic map are original Saltwind artwork. The
-[mounting and finish notes](https://github.com/m-brtn/saltmarsh/blob/main/devlog/2026-12-27.md#cabinet-light-and-mounting)
+[south pier notes](https://github.com/m-brtn/saltmarsh/blob/main/devlog/2026-12-27.md#power-water-and-a-dual-dispenser)
 identify the equipment references and estimated details.
 
 Run `python3 -B tools/assets/import_yard.py ../saltmarsh/Library` after

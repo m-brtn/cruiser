@@ -101,7 +101,7 @@ void yardFly(inout QuenchVertexIn v, InstanceData instance) {
 #include "WorkshopLight.hlsli"
 #include "YardFinish.hlsli"
 
-// Sky blocked by the fuel cabinet at its seal. Let the moving sun cast
+// Sky blocked by the cabinet and service post seals. Let the moving sun cast
 // the longer shadow. The footprint comes from the same pressings as the
 // mesh and stays fixed on the boards through detail changes.
 float shoeContact(float3 p, YardSeat shoe) {
@@ -353,7 +353,8 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
     if (kind > 0. && kind < 5.) {
         float3 lamp = kind == 1. ? float3(1.22,.93,.61) :
                       kind == 2. ? float3(1.61,.71,.22) :
-                      kind == 3. ? float3(11.,8.1,5.3) : float3(16.,.48,.08);
+                      kind == 3. ? (i.color.b > i.color.r * 1.5 ? float3(.14,1.69,5.2) : float3(11.,8.1,5.3))
+                                 : float3(16.,.48,.08);
         // Warm blocks of working light behind the alternating dark panes.
         // Leave the blinds and steel glazing bars opaque against the glass.
         if (kind < 3.) {
@@ -419,7 +420,8 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
         s.roughness *= 1.-.38*damp;
         if (kind==35. && i.normal.y>.84) {
             float3 deck = yardRelative(p);
-            float foot = max(shoeContact(deck,innerFuel),shoeContact(deck,outerFuel));
+            float foot = max(shoeContact(deck,fuelSeat),
+                             max(shoeContact(deck,innerService),shoeContact(deck,outerService)));
             s.occlusion *= 1.-.76*foot;
             s.albedo *= 1.-.17*foot;
         }

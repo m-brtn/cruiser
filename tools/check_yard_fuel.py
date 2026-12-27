@@ -1,10 +1,10 @@
-"""Check the daylight footing and the canopy beam in isles_yard_fuel captures."""
+"""Check the footing, dual registers and blue service lights in isles_yard_fuel captures."""
 
 import argparse
 from pathlib import Path
 from statistics import median
 
-from PIL import Image
+from PIL import Image, ImageStat
 
 
 def samples(path, *regions):
@@ -33,22 +33,39 @@ def check(folder):
     if back - end < 50 or min(lip, plank) - seat < 40:
         raise SystemExit("Check the sunny side of the door and the shadow under the cabinet.")
 
-    # A lit display alone can hide a blocked light. Sample the boards
-    # on both sides of the mounting rail and two patches beyond the beam.
-    meter, brow, door, boot, near, far, side, middle = samples(
-        folder / "register.png", (507, 233, 35, 13), (511, 216, 25, 11),
-        (539, 325, 15, 16), (508, 407, 13, 9), (536, 504, 39, 13), (631, 233, 35, 16),
-        (612, 433, 34, 11), (671, 279, 38, 16))
-    print(f"Night   LCD {meter:.1f}  hood {brow:.1f}  door {door:.1f}  under boot {boot:.1f}"
+    # Each glazed sale panel has three apertures. Check the middle
+    # row on both sides. A lit LCD alone can hide a blocked light.
+    gas, diesel, cheek, door, boot, near, far, side, middle = samples(
+        folder / "register.png", (509, 192, 37, 11), (575, 173, 32, 12),
+        (455, 177, 23, 14), (507, 298, 23, 29), (437, 378, 23, 21),
+        (544, 471, 21, 14), (632, 233, 35, 16), (619, 387, 38, 12), (683, 293, 33, 12))
+    print(f"Night   gas {gas:.1f}  diesel {diesel:.1f}  end {cheek:.1f}  door {door:.1f}  boot {boot:.1f}"
           f"  deck near {near:.1f}  far {far:.1f}  side {side:.1f}  middle {middle:.1f}")
-    if meter < 155 or door < 110:
-        raise SystemExit("Check the display and the beam from the diffuser to the door.")
-    # Dark timber reduces the absolute luma difference. Check contrast
-    # within this exposure and keep a floor for a nearly black deck.
-    if near < 3.5 * far or side < 2 * middle or min(near, side) < 25:
+    if min(gas, diesel) < 155 or door < 110:
+        raise SystemExit("Check both displays and the beam from the diffuser to the door.")
+    if min(near, side) < 24 or near < 1.8 * far or side < 1.6 * middle:
         raise SystemExit("Check the pool of light on both sides of the mounting rail.")
-    if brow > 34 or door - boot < 43:
-        raise SystemExit("Check that the meter hood and nozzle holder cast shadows under the canopy.")
+    if cheek > 34 or door - boot < 60:
+        raise SystemExit("Check the shadow on the side of the cabinet and the nozzle holder.")
+
+    # At the head of the pier, both blue lenses and the warm register
+    # fit in one exposure. Inspect the spill on the planks independently.
+    with Image.open(folder / "service_night.png") as source:
+        frame = source.convert("RGB")
+    if frame.size != (960, 540):
+        frame = frame.resize((960, 540), Image.Resampling.BOX)
+    for name, lens, deck in (
+        ("Inner", (201, 131, 221, 141), (175, 183, 200, 195)),
+        ("Outer", (730, 320, 808, 360), (656, 451, 696, 471)),
+    ):
+        r, g, b = ImageStat.Stat(frame.crop(lens)).mean
+        dr, dg, db = ImageStat.Stat(frame.crop(deck)).mean
+        print(f"{name}   diffuser {r:.0f} {g:.0f} {b:.0f}  deck {dr:.0f} {dg:.0f} {db:.0f}")
+        if b < 120 or b - r < 43 or g - r < 28 or db - dr < 10 or db < dg + 4:
+            raise SystemExit(f"Check the {name.lower()} service post and its blue pool.")
+    r, g, b = ImageStat.Stat(frame.crop((328, 149, 353, 186))).mean
+    if r < 75 or r - b < 13:
+        raise SystemExit("Check the warm light between the shore connections.")
 
 
 if __name__ == "__main__":

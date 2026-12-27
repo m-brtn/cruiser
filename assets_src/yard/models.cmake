@@ -492,6 +492,10 @@ set(yard_models
     yard/yard-shore-power-lod1.glb
     yard/yard-shore-power-lod2.glb
     yard/yard-shore-power-lod3.glb
+    yard/yard-shore-service-lod0.glb
+    yard/yard-shore-service-lod1.glb
+    yard/yard-shore-service-lod2.glb
+    yard/yard-shore-service-lod3.glb
     yard/yard-skid-lod0.glb
     yard/yard-skid-lod1.glb
     yard/yard-skid-lod2.glb

@@ -65,11 +65,15 @@ def openings(layout):
     # Use the seal under the mounting plate. The model pivot sits much lower
     # in the catch pan and its bounds take in the hose and the two clamps.
     pumps = [row.split() for row in lines if row.startswith("part yard-dispenser ")]
-    if len(pumps) != 2:
-        raise ValueError("Expected the two fuel berths")
-    for label, pump in zip(("innerFuel", "outerFuel"), pumps):
-        x, y, z, width, depth, radius = map(float, pump[10:])
-        if float(pump[5]) != 90 or float(pump[9]) or not 0 < 2 * radius < min(width, depth):
+    posts = [row.split() for row in lines if row.startswith("part yard-shore-service ")]
+    if len(pumps) != 1 or len(posts) != 2:
+        raise ValueError("Expected one dual dispenser and two shore service posts")
+    posts.sort(key=lambda part: float(part[12]))
+    if not float(posts[0][12]) < float(pumps[0][12]) < float(posts[1][12]):
+        raise ValueError("The fuel point must sit between the two shore connections")
+    for label, part in zip(("fuelSeat", "innerService", "outerService"), pumps + posts):
+        x, y, z, width, depth, radius = map(float, part[10:])
+        if float(part[5]) != 90 or float(part[9]) or not 0 < 2 * radius < min(width, depth):
             raise ValueError(f"Bad mounting plane at {label}")
         values = (z, y, -x, width * .5, depth * .5, radius)
         numbers = ", ".join(str(round(v, 5)) for v in values)
