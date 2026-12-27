@@ -101,6 +101,16 @@ void yardFly(inout QuenchVertexIn v, InstanceData instance) {
 #include "WorkshopLight.hlsli"
 #include "YardFinish.hlsli"
 
+// Sky blocked by the fuel cabinet at its seal. Let the moving sun cast
+// the longer shadow. The footprint comes from the same pressings as the
+// mesh and stays fixed on the boards through detail changes.
+float shoeContact(float3 p, YardSeat shoe) {
+    float2 q = abs(p.xz - float2(shoe.x,shoe.z)) - float2(shoe.halfWidth,shoe.halfDepth) + shoe.radius;
+    float d = max(0., length(max(q,0.)) + min(max(q.x,q.y),0.) - shoe.radius);
+    float gap = abs(p.y-shoe.y);
+    return (1.-smoothstep(.012,.05,gap)) * (.67*(1.-smoothstep(0.,.042,d)) + .33*(1.-smoothstep(0.,.21,d)));
+}
+
 // The whole wearing course is laid out in the catalog. It runs under
 // the markings and across the crown, continuously through every repair.
 QuenchSurface yardPaving(QuenchSurface s, QuenchSurfaceInput i) {
@@ -289,11 +299,16 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
     }
     float3 p = i.world;
     float night = i.custom.x;
-    // A light behind the translucent panels on the fuel pier. Keep dark
-    // lettering legible in the glow. The opaque tank labels and warning
-    // plates share the same atlas but receive ordinary incident light.
-    [branch] if (kind == 33.) {
-        s.emissive += night * s.albedo * (s.albedo + .17) * float3(1.37,1.28,1.08);
+    // The print is on the rolled surface itself. Saltwind traces the
+    // cabinet, boots, rain lips and hose against each receiving plane.
+    // The red channel is their visibility to the sky. A backlit pane
+    // still receives the sun and its shadows like any other material.
+    [branch] if (kind == 33. || kind == 34.) {
+        float open = quenchTexture1.Sample(quenchSampler1,i.uv).r;
+        s.occlusion = open;
+        s.albedo *= .78 + .22 * open;
+        if (kind == 33.)
+            s.emissive += night * s.albedo * (s.albedo + .19) * float3(1.17,1.13,1.01);
         return s;
     }
     // The production hall and stock room also run a day shift.
@@ -398,6 +413,12 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
         float damp = 1.-smoothstep(.04,.77,p.y+fine*.21);
         s.albedo *= lerp(1.,.38,damp);
         s.roughness *= 1.-.38*damp;
+        if (kind==8. && i.normal.y>.84) {
+            float3 deck = yardRelative(p);
+            float foot = max(shoeContact(deck,innerFuel),shoeContact(deck,outerFuel));
+            s.occlusion *= 1.-.76*foot;
+            s.albedo *= 1.-.17*foot;
+        }
     }
     return s;
 }

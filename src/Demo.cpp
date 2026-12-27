@@ -935,6 +935,8 @@ std::optional<double> DemoGame::scenarioValue(std::string_view name) const {
     if (name == "light_tile_refs") return double(s.lightTileRefs);
     if (name == "area_lights") return double(s.areaLights);
     if (name == "local_shadow_changes") return double(s.localShadowChanges);
+    if (name == "local_shadow_lights") return double(s.localShadowLights);
+    if (name == "local_shadow_layers") return double(s.localShadowMaps);
     if (name == "skinned_instances") return double(s.skinnedInstances);
     if (name == "skinned_vertices") return double(s.skinnedVertices);
     if (name == "render_w") return double(s.renderWidth);

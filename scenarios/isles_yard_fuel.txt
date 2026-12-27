@@ -4,6 +4,7 @@ section isles
 windows off
 set cruise day
 set helm_hud 0
+set manual_graphics on
 set quality medium
 set sky clear
 set clouds off
@@ -30,6 +31,19 @@ set drone -2268.24,7.44,-2708.89,234.05,-28.3,44
 wait .4
 until bay_ready == 1 60
 capture inboard.png
+# The rear notice, switch and deck anchors share the changing daylight.
+set drone -2280.31,1.92,-2700.318,61.634,4.981,30.6
+wait .4
+until bay_ready == 1 60
+until textures_coarse == 0 30
+until textures_changing == 0 30
+wait .2
+expect local_shadow_layers == 0
+capture cabinet.png
+set drone -2278.70,1.545,-2701.368,65.678,-14.616,30.5
+wait .4
+until bay_ready == 1 60
+capture mounting.png
 set drone -2311.32,5.45,-2677.98,236.3,-10.9,44
 wait .4
 until bay_ready == 1 60
@@ -66,7 +80,31 @@ expect boat_x < -2253.04
 set drone -2259.80,5.1,-2707.36,122.34,-22,46
 wait .4
 until bay_ready == 1 60
+# Both spots are close. On low waves only the nearest can use a map.
+expect water == 2
+expect local_shadow_lights == 2
+expect local_shadow_layers == 2
 capture outboard.png
+set quality low
+wait .5
+expect water == 1
+expect local_shadow_lights == 1
+expect local_shadow_layers == 1
+# Look across the outer register from just inside the moored boat.
+set drone -2251.73,2.94,-2703.71,221.186,-18.961,57
+wait .4
+until bay_ready == 1 60
+until textures_coarse == 0 30
+until textures_changing == 0 30
+wait .2
+expect yard_lit == 1
+expect yard_moored == 1
+# The outer canopy lights its own register. The inner lamp is
+# beyond the distance at which its small pool needs a shadow map.
+expect local_shadow_lights == 1
+expect local_shadow_layers == 1
+capture register.png
+set manual_graphics off
 set drone off
 tap K
 expect yard_moored == 0

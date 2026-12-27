@@ -49,13 +49,14 @@ void Yard::finish(MaterialDesc& m, SurfaceId surface, TextureId aggregate) const
     // The emitters sit inside the diffusers. An opaque depth pass through
     // the front of the lens would cover the whole beam. Keep the casing,
     // bezel, yoke and stand as ordinary shadow casters.
-    if (m.name == "Yard / Work light" || m.name == "Yard / Refractor") m.shadows = ShadowMode::None;
+    if (m.name == "Yard / Work light" || m.name == "Yard / Refractor" || m.name == "Yard / Bulkhead")
+        m.shadows = ShadowMode::None;
     constexpr std::array names{
-        "Workshop",       "Loft",       "Bulkhead",    "Beacon",      "Sheet",       "Roof",       "Concrete",
-        "Timber",         "Asphalt",    "Paint",       "Enamel",      "Zinc",        "Deck paint", "Stripe",
-        "Sign paint",     "Work light", "Spiral duct", "Plinth",      "Wall panel",  "Opal",       "Joinery floor",
-        "Assembly floor", "Pump towel", "Shop cotton", "Floor plate", "Weld screen", "Shelf top",  "Roll stock",
-        "Refractor",      "Footway",    "Gutter",      "Verge",       "Fuel display"};
+        "Workshop",       "Loft",       "Bulkhead",    "Beacon",      "Sheet",        "Roof",       "Concrete",
+        "Timber",         "Asphalt",    "Paint",       "Enamel",      "Zinc",         "Deck paint", "Stripe",
+        "Sign paint",     "Work light", "Spiral duct", "Plinth",      "Wall panel",   "Opal",       "Joinery floor",
+        "Assembly floor", "Pump towel", "Shop cotton", "Floor plate", "Weld screen",  "Shelf top",  "Roll stock",
+        "Refractor",      "Footway",    "Gutter",      "Verge",       "Fuel display", "Fuel signs"};
     for (std::size_t k = 0; k < names.size(); ++k)
         if (std::string_view(m.name).substr(7) == names[k]) m.params[0].x = float(k + 1);
     if (m.name == "Yard / Asphalt") m.textures[2] = aggregate;
@@ -292,8 +293,12 @@ Result<void> Yard::load(Scene& scene) {
                                        : glm::vec3(.69f, .86f, 1.f);
             bool key = false;
             float inner = .56f, outer = 1.28f;
-            if (work && (!(line >> key >> inner >> outer) || inner <= 0.f || outer <= inner || outer >= 1.57f))
-                return Error{"Invalid Saltwind work light cone"};
+            // The task lights over the two fuel registers have a cone and
+            // shadows too, but follow the outdoor clock, not the shop shift.
+            if (!line.eof()) line >> std::ws;
+            if ((work || !line.eof()) &&
+                (!(line >> key >> inner >> outer) || !spot || inner <= 0.f || outer <= inner || outer >= 1.57f))
+                return Error{"Invalid Saltwind light cone"};
             // Fixtures follow their building in the site plan. The sheds
             // open east, except for the lamps outside the rear shutters.
             float face = 0;
@@ -313,6 +318,7 @@ Result<void> Yard::load(Scene& scene) {
                               .castsShadows = key,
                               .sourceRadius = portable ? .042f
                                               : work   ? .23f
+                                              : key    ? .05f
                                                        : .11f,
                               .highlightRange = portable ? 18.f
                                                 : key    ? 34.f
@@ -369,7 +375,10 @@ bool Yard::stream(SceneAssets& assets, Part& part, const glm::mat4& pose, float 
         if (part.loading < 0) {
             auto source = assets.loadModel(std::format("yard/{}-lod{}.qmodel", part.name, want));
             part.next = assets.addModel(source, pose, false);
-            if (part.optics || (part.detail < .7f && want >= 2)) assets.setCastsShadows(part.next, false);
+            // The cabinet still casts a long shadow across the pier in the
+            // two simplified cuts. Small loose fittings can stop earlier.
+            if (part.optics || (part.detail < .7f && want >= 2 && part.name != "yard-dispenser"))
+                assets.setCastsShadows(part.next, false);
             part.loading = want;
         }
         if (assets.model(part.next).ready()) {
@@ -429,8 +438,7 @@ void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float le
     // pool are separate from visibility of the source on the horizon.
     const bool wasShading = pools > 0;
     pools = workLights = 0;
-    const bool shadowed = workShadows;
-    workShadows = false;
+    workShadows = dispenserShadows = false;
     floodlights = 0.f;
     if (wasShading || toQuay < (night ? poolReach : shopReach)) {
         // Keep 29 of Quench's 64 local slots free for the boats, channel
@@ -474,13 +482,22 @@ void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float le
                 workLights += gain > 0;
             else
                 floodlights = std::max(gain, floodlights);
-            if (lamp.shop && lamp.desc.castsShadows && gain > 0 &&
-                glm::distance(eye, lamp.desc.position) < (shadowed ? 66.f : 57.f))
-                workShadows = true;
+            bool shadow = false;
+            if (lamp.desc.castsShadows && gain > 0) {
+                // A register's pool is only a few metres across.
+                const float reach = lamp.shop ? 57.f : lamp.desc.range * 4.f;
+                shadow = glm::distance(waterEye, lamp.desc.position) < reach * (lamp.shadow ? 1.16f : 1.f);
+                if (lamp.shop)
+                    workShadows |= shadow;
+                else
+                    dispenserShadows |= shadow;
+            }
             if (gain > 0) ++pools;
-            if (gain == lamp.gain) continue;
+            if (gain == lamp.gain && shadow == lamp.shadow) continue;
             lamp.gain = gain;
+            lamp.shadow = shadow;
             auto desc = lamp.desc;
+            desc.castsShadows = shadow;
             desc.position.y += level;
             desc.intensity *= gain;
             assets.scene().setLight(lamp.id, desc);

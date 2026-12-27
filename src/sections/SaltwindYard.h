@@ -84,7 +84,7 @@ public:
     bool interior() const { return localModels && !grouped(); }
     float shelter(glm::vec3 eye, float level) const;
     int pools = 0, workLights = 0;
-    bool workShadows = false;
+    bool workShadows = false, dispenserShadows = false;
     float floodlights = 0.f;
 
 private:
@@ -113,6 +113,7 @@ private:
         float cutoff, fill, face;
         std::size_t shop = 0;
         float gain = 0, target = 0, weight = 0;
+        bool shadow = false;
     };
     struct Workshop {
         glm::vec3 door;

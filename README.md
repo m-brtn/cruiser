@@ -569,8 +569,10 @@ facing back out to sea.
 Look for two illuminated fuel signs on the **inside of the south pier**,
 about 33 and 57 m from the quay. Both stations face the basin. The two
 horizontal tanks stand on the apron behind them. You can tie up at
-either pump and cast off in either direction. The hoses stay in their
-holders. Fuel transfer and consumption are future work.
+either pump and cast off in either direction. From water level you can see
+the clamps under the rubbing strip and the pipes between the timbers.
+The cabinet fittings, light output and spread are visual estimates.
+The hoses stay in their holders. Fuel transfer and consumption are future work.
 
 Approach parallel, take the way off and press **K**, **A** on the
 gamepad or **TIE** on the touch screen. Three lines go to the bitts.
@@ -634,7 +636,11 @@ ship with the game. With Saltwind alongside the checkout, verify the exported
 yard with `python3 -B tools/assets/import_yard.py ../saltmarsh/Library --check`.
 The site and its [terrain](#great-bay) use the same coordinates.
 Run `ctest --preset release -R '^(isles_yard|berth_clearance)'` for the short checks.
-The [fuel pier run](scenarios/isles_yard_fuel.txt) visits both pumps by day and at night.
+The [fuel pier run](scenarios/isles_yard_fuel.txt) checks both berths,
+the mounting on the boards by day and the light at the outer register at night.
+At low wave quality just the nearest canopy casts a local shadow.
+At medium and high quality both dispensers can use the existing pool of
+four shadow maps. They give those maps back as the boat leaves.
 The [workshop run](scenarios/isles_yard_hall.txt) checks the light across the doors.
 The [full crossing](scenarios/isles_yard_voyage.txt) starts from the normal
 anchorage and uses the helm all the way to the south berth. The

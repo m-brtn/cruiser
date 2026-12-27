@@ -1763,12 +1763,12 @@ part yard-guard -74.098 1.815 -6.301 0 0.263 1.06 0.263 0
 part yard-guard -76.902 1.815 -12.999 0 0.263 1.06 0.263 0
 part yard-guard -74.098 1.815 -12.999 0 0.263 1.06 0.263 0
 part yard-fuel-lines -48.075 0.711 28.4278 0 0.35 0.749763 56.8645 0
-part yard-dispenser -47.8814 1.01 32.8286 90 1.34896 2.235 0.747143 0
-lamp -47.836 2.988 32.82 5.1 4.35 1 128 0.57 -1 0
-body -47.992 2.128 32.82 0.54 2.236 0.77 0
-part yard-dispenser -47.8814 1.01 56.6686 90 1.34896 2.235 0.747143 0
-lamp -47.836 2.988 56.66 5.1 4.35 1 128 0.57 -1 0
-body -47.992 2.128 56.66 0.54 2.236 0.77 0
+part yard-dispenser -47.7353 0.467 32.8286 90 1.34896 2.856 1.07541 0 -47.917 1.01 32.82 0.926 0.673 0.038
+lamp -47.512 3.052 32.82 4.2 4.35 1 128 0.24 -1 0 1 0.39 0.94
+body -47.917 2.1665 32.82 0.56 2.313 0.8 0
+part yard-dispenser -47.7353 0.467 56.6686 90 1.34896 2.856 1.07541 0 -47.917 1.01 56.66 0.926 0.673 0.038
+lamp -47.512 3.052 56.66 4.2 4.35 1 128 0.24 -1 0 1 0.39 0.94
+body -47.917 2.1665 56.66 0.56 2.313 0.8 0
 body -10.895 -0.85 10.5 1.32 5.2 21 0
 body -5.105 -0.85 10.5 1.32 5.2 21 0
 body 20 -0.585 16 9.2 0.46 32.249 7.12502
@@ -1870,6 +1870,8 @@ relief 1 Yard / Selvedge
 relief 1 Yard / Paperboard
 relief 0.85 Yard / Carton print
 relief 0.62 Yard / Machine plate
+relief 0.46 Yard / Fuel signs
+relief 0.46 Yard / Fuel display
 relief 1.06 Yard / Tool panel
 relief 0.87 Yard / Leadscrew
 relief 1.18 Yard / Shop cotton
@@ -1878,3 +1880,5 @@ relief 1 Yard / Weld screen
 relief 0.43 Yard / Hose jacket
 relief 0.57 Yard / Parts bin
 relief 0.86 Yard / Deck paint
+relief 0.18 Yard / Brushed sheet
+relief 0.09 Yard / Fuel casing

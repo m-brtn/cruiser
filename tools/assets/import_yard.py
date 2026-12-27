@@ -49,9 +49,10 @@ def share_maps(glb, publish):
 
 
 def openings(layout):
-    """Keep the shader's portal planes in register with the published buildings."""
-    header = ["// From the workshop records in Saltwind's yard.txt. Metres from the quay."]
-    rooms = [line.split()[1:] for line in layout.decode().splitlines() if line.startswith("workshop ")]
+    """Keep shelter and contact lighting registered to the published geometry."""
+    header = ["// Workshop openings and fuel mountings from Saltwind's yard.txt. Metres from the quay."]
+    lines = layout.decode().splitlines()
+    rooms = [line.split()[1:] for line in lines if line.startswith("workshop ")]
     if len(rooms) != 3:
         raise ValueError("Expected the joinery, assembly and outfitting sheds")
     for label, row in zip(("joinery", "assembly", "outfitting"), rooms):
@@ -61,6 +62,18 @@ def openings(layout):
         values = (z, base, -x, width * .5, depth, eave - base, rise, opening * .5, lintel - base)
         numbers = ", ".join(str(round(v, 5)) for v in values)
         header.append(f"static const YardRoom {label} = {{ {numbers} }};")
+    # Use the seal under the mounting plate. The model pivot sits much lower
+    # in the catch pan and its bounds take in the hose and the two clamps.
+    pumps = [row.split() for row in lines if row.startswith("part yard-dispenser ")]
+    if len(pumps) != 2:
+        raise ValueError("Expected the two fuel berths")
+    for label, pump in zip(("innerFuel", "outerFuel"), pumps):
+        x, y, z, width, depth, radius = map(float, pump[10:])
+        if float(pump[5]) != 90 or float(pump[9]) or not 0 < 2 * radius < min(width, depth):
+            raise ValueError(f"Bad mounting plane at {label}")
+        values = (z, y, -x, width * .5, depth * .5, radius)
+        numbers = ", ".join(str(round(v, 5)) for v in values)
+        header.append(f"static const YardSeat {label} = {{ {numbers} }};")
     return ("\n".join(header) + "\n").encode()
 
 

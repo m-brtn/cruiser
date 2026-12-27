@@ -4,6 +4,9 @@
 struct YardRoom {
     float x, y, z, halfWidth, depth, eave, rise, opening, lintel;
 };
+struct YardSeat {
+    float x, y, z, halfWidth, halfDepth, radius;
+};
 #include "../assets_src/yard/openings.hlsli"
 
 float3 yardRelative(float3 world) { return world - float3(-2310.,0.,-2750.); }

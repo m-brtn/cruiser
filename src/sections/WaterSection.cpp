@@ -7981,10 +7981,13 @@ private:
             }
         }
         m_bridge.backlight(*m_scene, m_boat.transform);
-        const bool shadows = deckShadows || (m_survey && m_yard.workShadows);
+        const bool atPump = m_survey && m_yard.dispenserShadows;
+        const bool shadows = deckShadows || atPump || (m_survey && m_yard.workShadows);
         settings.localShadowMapsOnly = shadows;
-        settings.localLightShadows =
-            shadows && (settings.water == Water::High || settings.water == Water::Medium) ? 4 : 0;
+        // Even at the phone's low wave setting the canopy needs to cast
+        // onto the fittings below it. A single spot takes one layer.
+        const bool detailed = settings.water == Water::High || settings.water == Water::Medium;
+        settings.localLightShadows = shadows && detailed ? 4 : atPump && settings.water == Water::Low ? 1 : 0;
         settings.localShadowMapSize = settings.water == Water::High ? 512u : 256u;
         if (m_bridge.deck(m_upperTeak, m_boat.transform)) m_scene->setMaterial(m_upperFinish, m_upperTeak);
         m_consoleReadings = console;
