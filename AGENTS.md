@@ -101,6 +101,9 @@ that version. Only then add it to the catalog.
   both square on and at an angle. Recheck the smaller mips and every size of packaging.
 - Inspect the gap between each pair of stacked lines at the same time. Allow room above the tall
   digits of a model number and below the wordmark. Check the remaining gap to the stripe below.
+- Use one fixed typeface, weight, size, spacing and baseline for the same line across a series.
+  Centre shorter names with the remaining space. Never resize each name to fill its panel.
+  Compare MARINE 90 and DIESEL side by side on tanks, dispensers and catalog photographs.
 
 ## Lamps
 
