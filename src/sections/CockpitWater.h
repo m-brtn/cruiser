@@ -2,6 +2,7 @@
 
 #include <glm/vec3.hpp>
 
+#include <algorithm>
 #include <array>
 
 namespace demo::cockpit {
@@ -13,6 +14,8 @@ namespace demo::cockpit {
 struct Cut {
     float bottom, top, bow, stern; // metres relative to the design waterline, +Z aft
     std::array<float, 5> widths;
+    std::array<float, 5> keel{}; // half widths at the bottom, over `vee` metres the sides open from there to `widths`
+    float vee = 0.f;             // 0: upright sides
 };
 
 // Saltwind member origins in the cooked Y-up coordinate system.
@@ -32,36 +35,17 @@ inline constexpr Cut angler{.12f, .80f, -3.41f, 3.77f, {.078f, .90f, 1.17f, 1.19
 inline constexpr Cut jet{.15f, .75f, -2.16f, 1.04f, {.23f, .83f, 1.01f, 1.03f, .96f}};
 inline constexpr Cut thunder{.12f, .68f, -4.87f, 5.81f, {.15f, .87f, 1.12f, 1.16f, 1.10f}};
 // Squall 33 has soles under the waterline, in the cabin down to -.44 m, and a vee that is narrower down there than her
-// cabin is higher up. No single box fits both. So her cut follows the sea: at each of the five stations it is as wide
-// as her skin at the height at which the sea stands there. Measured on all four levels of the model, less 20 mm or
-// more. From the waterline up her tube closes the box. It rises above the crest of the tube: a sea that stands over it
-// ends on the crown of the tube and not in the cockpit.
-inline constexpr float squallCrest = .54f; // up to here her skin closes the box all round
-inline constexpr Cut squall{-.47f, .85f, -3.60f, 3.20f, {.73f, 1.f, .99f, .99f, .99f}};
-struct SquallSkin {
-    float height;
-    std::array<float, 5> widths;
-};
-inline constexpr std::array<SquallSkin, 7> squallSkin{{{-.47f, {.05f, .10f, .11f, .09f, .07f}},
-                                                       {-.40f, {.145f, .24f, .27f, .25f, .24f}},
-                                                       {-.30f, {.28f, .455f, .505f, .485f, .485f}},
-                                                       {-.20f, {.425f, .665f, .735f, .73f, .735f}},
-                                                       {-.10f, {.57f, .87f, .98f, .98f, .98f}},
-                                                       {.00f, {.73f, 1.f, .99f, .99f, .99f}},
-                                                       {.05f, {.775f, 1.f, .99f, .99f, .99f}}}};
-// The wake that she draws along her sides is not in the height the game knows. So much lower the sea may stand.
-inline constexpr float squallTrough = .08f;
-inline float squallWidth(int station, float sea) {
-    if (sea <= squallSkin.front().height) return squallSkin.front().widths[station];
-    for (std::size_t i = 1; i < squallSkin.size(); ++i) {
-        const auto &low = squallSkin[i - 1], &high = squallSkin[i];
-        if (sea > high.height) continue;
-        const float t = (sea - low.height) / (high.height - low.height);
-        return low.widths[station] + t * (high.widths[station] - low.widths[station]);
-    }
-    return squallSkin.back().widths[station];
+// cabin is higher up. So her cut has a vee of its own: narrow at the keel, over the deck wider than the aisles beside
+// the bar, and from .25 m up as wide as her tubes. The wash that she draws up along her sides ends on the tube and not
+// on the deck. Fitted to the skin of all four levels of the model, less 20 mm. It rises above the crest of the tube.
+inline constexpr Cut squall{
+    -.47f, .85f, -3.60f, 3.20f, {.929f, 1.35f, 1.404f, 1.399f, 1.404f}, {.055f, .102f, .12f, .099f, .06f}, .72f};
+// Half width of a cut at a station and a height.
+inline float halfWidth(const Cut& cut, int station, float height) {
+    if (cut.vee <= 0) return cut.widths[station];
+    const float up = std::clamp((height - cut.bottom) / cut.vee, 0.f, 1.f);
+    return cut.keel[station] + up * (cut.widths[station] - cut.keel[station]);
 }
-inline constexpr float squallStation(int k) { return squall.bow + .25f * float(k) * (squall.stern - squall.bow); }
 
 // For an eye in her wheelhouse or in the cabin. The sea is out of sight there as far as the tubes, so the box is wider
 // than the cabin at every height, and no wave between two stations comes in at a corner. It reaches up to her roof: no

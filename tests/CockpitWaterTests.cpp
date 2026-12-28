@@ -7,8 +7,8 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
-#include <map>
 #include <iostream>
+#include <map>
 
 namespace {
 using namespace demo;
@@ -168,10 +168,10 @@ bool navigationOptics(const auto& mesh) {
 // Merge the duplicate corners at hard edges and UV breaks to find its
 // open boundary. Every such edge must have a matching cap in the deck.
 bool anglerJoints(const std::filesystem::path& dir) {
-    using Point = std::array<int,3>;
-    using Edge = std::pair<Point,Point>;
+    using Point = std::array<int, 3>;
+    using Edge = std::pair<Point, Point>;
     for (int lod = 0; lod < 4; ++lod) {
-        std::map<Edge,int> hull, deck;
+        std::map<Edge, int> hull, deck;
         bool optics = false;
         auto inspect = [&](const char* name, auto& edges) -> bool {
             const auto file = dir / ("angler-" + std::string(name) + "-lod" + std::to_string(lod) + ".qmodel");
@@ -191,55 +191,66 @@ bool anglerJoints(const std::filesystem::path& dir) {
                 };
                 for (size_t t = 0; t + 2 < m.indices.size(); t += 3)
                     for (int k = 0; k < 3; ++k) {
-                        auto a = point(t+k), b = point(t+(k+1)%3);
-                        if (b < a) std::swap(a,b);
-                        if (a != b) ++edges[{a,b}];
+                        auto a = point(t + k), b = point(t + (k + 1) % 3);
+                        if (b < a) std::swap(a, b);
+                        if (a != b) ++edges[{a, b}];
                     }
             }
             return true;
         };
         if (!inspect("hull", hull) || !optics || !inspect("deck", deck)) return false;
         int contacts = 0, missing = 0;
-        for (auto& [edge,num] : hull) {
+        for (auto& [edge, num] : hull) {
             if (num == 2) continue;
-            const auto [a,b] = edge;
+            const auto [a, b] = edge;
             // Along the sheer, and down the cut in the transom to the sill of the engine well.
-            const bool well = std::min(a[2],b[2]) >= 42000;
-            if (num == 1 && deck.contains(edge) && std::min(a[1],b[1]) >= (well ? 4050 : 6200)) {
+            const bool well = std::min(a[2], b[2]) >= 42000;
+            if (num == 1 && deck.contains(edge) && std::min(a[1], b[1]) >= (well ? 4050 : 6200)) {
                 ++contacts;
                 continue;
             }
             if (missing++ < 5)
-                std::cerr << "Hull joint " << num << " at " << a[0] << " " << a[1] << " " << a[2]
-                          << " to " << b[0] << " " << b[1] << " " << b[2] << '\n';
+                std::cerr << "Hull joint " << num << " at " << a[0] << " " << a[1] << " " << a[2] << " to " << b[0]
+                          << " " << b[1] << " " << b[2] << '\n';
         }
         std::cout << "Angler L" << lod << " shared cap edges " << contacts << ", unmatched " << missing << '\n';
         if (missing || contacts < 46) return false;
     }
     return true;
 }
-// Her soles lie under the waterline: no sea may stand on any of them. At every height of the sea the cut has to keep inside
-// her skin, or a hole would show beside her vee.
+// Her soles lie under the waterline: no sea may stand on any of them. At every height the cut has to keep inside her
+// skin, or a hole would show beside her vee.
 bool squallSoles(const std::filesystem::path& dir) {
-    for (float sea = -.44f; sea < squallCrest; sea += .035f) {
+    const float widest = Rib::tubes.back().centre.y + FleetBoat::hullCentre;
+    for (float height = -.44f; height < widest; height += .035f) {
         Cut slice = squall;
-        slice.bottom = sea - .005f;
-        slice.top = sea + .005f;
-        for (int k = 0; k < 5; ++k) slice.widths[k] = squallWidth(k, sea);
+        slice.vee = 0;
+        slice.bottom = height - .005f;
+        slice.top = height + .005f;
+        for (int k = 0; k < 5; ++k) slice.widths[k] = halfWidth(squall, k, height + .005f);
         if (!checkModel(dir, "squall-33-hull", slice, squallOrigin)) return false;
     }
-    // Over the crest the edge of the cockpit's box stands on the tube, between its inner side and its crown.
+    const auto across = [](const Cut& cut, float z, float height) {
+        const float u = 4.f * (z - cut.bow) / (cut.stern - cut.bow);
+        const int k = std::clamp(int(u), 0, 3);
+        return glm::mix(halfWidth(cut, k, height), halfWidth(cut, k + 1, height), u - k);
+    };
+    // From the widest place of the tube upward the edge stands on its outer side: over its crown and short of its beam.
     for (const auto& tube : Rib::tubes) {
         const float z = tube.centre.z;
-        if (z < squallStation(1) || z > squall.stern) continue; // ahead of that the deck closes the box
-        const float u = 4.f * (z - squall.bow) / (squall.stern - squall.bow);
-        const int k = std::min(int(u), 3);
-        const float width = glm::mix(squall.widths[k], squall.widths[k + 1], u - k);
-        if (width > tube.centre.x || width < tube.centre.x - Rib::tubeRadius) {
+        if (z < -1.9f || z > squall.stern) continue; // ahead of that the deck closes the box
+        const float width = across(squall, z, widest);
+        if (width < tube.centre.x || width > tube.centre.x + Rib::tubeRadius) {
             std::cerr << "Squall 33 cut beside her tube at " << z << '\n';
             return false;
         }
     }
+    // The aisles between the bar and the tubes, whose inner side meets the deck at .87 m.
+    for (float z = .3f; z < squall.stern; z += .1f)
+        if (across(squall, z, -.02f) < .89f) {
+            std::cerr << "Squall 33 aisle outside the cut at " << z << '\n';
+            return false;
+        }
     // Both cuts end over the crest, the one for an eye in the wheelhouse at its roof.
     const float crest = Rib::tubes.back().centre.y + FleetBoat::hullCentre + Rib::tubeRadius;
     if (squall.top < crest + .2f || squallCabin.top < 1.9f) return false;
@@ -290,11 +301,10 @@ int main(int argc, char** argv) {
     const bool pass = checkModel(argv[1], "bowrider-hull", launch, launchOrigin) &&
                       checkModel(argv[1], "sport-cruiser-shell", sport, sportOrigin, "sport-cruiser") &&
                       legacy("Pilot", pilot, HarbourBoat(HarbourBoat::Pilot).mesh) && anglerJoints(argv[1]) &&
-                      checkModel(argv[1], "angler-hull", angler, anglerOrigin) &&
-                      jetWalkway() && checkModel(argv[1], "jet-190-hull", jet, jetOrigin) &&
+                      checkModel(argv[1], "angler-hull", angler, anglerOrigin) && jetWalkway() &&
+                      checkModel(argv[1], "jet-190-hull", jet, jetOrigin) &&
                       checkModel(argv[1], "sloop-22", sloop, sloopOrigin) &&
-                      checkModel(argv[1], "thunder-hull", thunder, thunderOrigin) &&
-                      squallSoles(argv[1]);
+                      checkModel(argv[1], "thunder-hull", thunder, thunderOrigin) && squallSoles(argv[1]);
     if (!pass) return 1;
     std::cout << checks << " port and starboard clearance checks\n";
 }

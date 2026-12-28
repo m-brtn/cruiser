@@ -12443,7 +12443,9 @@ private:
                 desc.dryHull = {.transform = glm::translate(m_boat.transform, offset),
                                 .halfLength = .5f * (cut.stern - cut.bow),
                                 .halfHeight = .5f * (cut.top - cut.bottom),
-                                .halfWidths = cut.widths};
+                                .halfWidths = cut.widths,
+                                .keelWidths = cut.keel,
+                                .veeHeight = cut.vee};
             };
             switch (m_craft.type) {
             case FleetBoat::Thunder: return apply(cockpit::thunder);
@@ -12453,17 +12455,7 @@ private:
             case FleetBoat::Sloop: return apply(cockpit::sloop);
             case FleetBoat::Squall: {
                 const glm::vec3 eye(glm::inverse(m_boat.transform) * glm::vec4(camera.eye(), 1));
-                if (cockpit::inSquall(eye)) return apply(cockpit::squallCabin);
-                auto cut = cockpit::squall;
-                for (int k = 0; k < 5; ++k) {
-                    float sea = 1.f; // the lowest across her, over the design waterline
-                    for (const float x : {-.7f, 0.f, .7f}) {
-                        const glm::vec3 p(m_boat.transform * glm::vec4(x, 0, cockpit::squallStation(k), 1));
-                        sea = std::min(sea, m_desc.level + waterAt({p.x, p.z}) - p.y);
-                    }
-                    cut.widths[k] = cockpit::squallWidth(k, sea - cockpit::squallTrough);
-                }
-                return apply(cut);
+                return apply(cockpit::inSquall(eye) ? cockpit::squallCabin : cockpit::squall);
             }
             case FleetBoat::None: return apply(m_cruiser ? cockpit::sport : cockpit::launch);
             case FleetBoat::Tiki:

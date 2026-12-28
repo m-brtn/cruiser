@@ -364,11 +364,13 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 
 ## Gear that moves with the boat
 
-- **Soles under the waterline** need a dry cut in `CockpitWater.h`, checked against the model by `cockpit_clearance`. No box
-  fits a vee, so the cut of Squall 33 follows the sea: at each station it is as wide as her skin where the sea stands
-  (`squallSkin`). For an eye inside her it is wider than the cabin all round. After a change to her hull or her cabin measure
+- **Soles under the waterline** need a dry cut in `CockpitWater.h`, checked against the model by `cockpit_clearance`. The cut
+  of Squall 33 has a vee of its own (`Cut::keel`, `Cut::vee`): narrow at the keel, over the deck wider than the aisles, higher
+  up as wide as her tubes. Never fit it to the height of the sea: the waves of a wake exist on the graphics card alone. For an
+  eye inside her it is wider than the cabin all round. After a change to her hull or her cabin measure
   both again. Look at the soles and the low corners from every onboard view and, from close astern, through the open
-  wheelhouse into the cabin, at rest and in a sea. Look at the forefoot from abeam on the plane: no hole beside the vee.
+  wheelhouse into the cabin, at rest and in a sea, and at the aisles beside the bar from above while she speeds up. Look at
+  the forefoot from abeam on the plane: no hole beside the vee.
 - **The net of light from the waves** (`MaterialDesc::waterLight`) stays outside. The probes of the screen are too coarse for
   thin walls and let it onto a ceiling. The finishes of a closed cabin go into `gloss::indoors`, so give them names of their own.
 - What depends on the eye is fitted after the camera has moved with the boat (`refitDryHull`). A scenario runs at small, even
