@@ -398,7 +398,7 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   The squares then turn to reveal the scene. The first run without the Metal toolchain can spend a minute
   compiling shaders. The driver caches them for later runs.
 - **Select Boat** opens the [real-time studio](src/BoatShow.cpp). Use Left and Right or the two arrows to browse
-  Sport Cruiser, Cay 172, Jet 190, Bowrider, Squall 33 and Pilot. **Back**, Escape or **B** keeps the displayed craft.
+  Sport Cruiser, Cay 172, Jet 190, Bowrider, Squall 33, Pilot and Angler. **Back**, Escape or **B** keeps the displayed craft.
   Both pickers keep **Start** at the top left and **Back** at the bottom left. The other main menu entries
   return when you leave the picker. The maker's mark, where known,
   sits above the model name in the preview. The lower right shows dimensions and propulsion.
@@ -407,7 +407,12 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   the wave slope. The boats show their night lights at berth. Jet 190, Bowrider, Squall 33 and Sport Cruiser
   light the water through their transom lenses. Pilot shows the white anchor light.
   In Free cruise, **B** opens this fleet and **F** cycles through it. Each change starts the new craft at the
-  chosen point, or at the default point for the scene. The other five stay out of the water.
+  chosen point, or at the default point for the scene. The other six stay out of the water.
+- **Customize** in Select Boat moves the camera to a steady three-quarter view. Click or tap a swatch,
+  or use Left and Right on the keyboard or D-pad. The selected finish appears above the swatches.
+  Wide desktop windows show larger samples of the artwork. **Back**, Escape or **B** returns to the flyby.
+  **Start** takes the displayed finish to sea. Each craft keeps its own choice for the session, including
+  when you change helms in Free cruise. A fresh launch restores the factory colours.
 - **Select Scene** offers **Great Bay** in the open bay, **Archipelago** by the small keys on the same map,
   and **City** in the home lagoon. Use the same arrows as in Select Boat, the Left and Right keys or the D-pad
   to cycle through the [maps](src/MenuChart.cpp). Hovering leaves the map, zoom and marker in place.

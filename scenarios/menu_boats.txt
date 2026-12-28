@@ -10,7 +10,7 @@ expect show_lamps == 26
 capture jet.png
 mouse @next
 wait .25
-expect menu_focus == 3
+expect menu_focus == 4
 capture hover.png
 mouse 465 355
 wait .35
@@ -30,21 +30,27 @@ wait .05
 until show_time >= .4 60
 expect menu_boat == 4
 expect show_lamps == 26
+capture squall_opening.png
+until show_time >= 4.9 30
 capture screws.png
-until show_time >= 7 30
+until show_time >= 11.5 30
 capture bow.png
-until show_time >= 12 30
+until show_time >= 16.5 30
 capture helm.png
-until show_time >= 15.5 30
+until show_time >= 20 30
 capture cabin.png
-until show_time >= 17.45 30
+until show_time >= 21.95 30
 capture squall_stern.png
-until show_time >= 19.5 30
+until show_time >= 24 30
 capture squall.png
 tap RIGHT
 until show_ready == 1 60
 expect show_lamps == 16
 capture pilot.png
+tap RIGHT
+until show_ready == 1 60
+expect menu_boat == 6
+capture angler.png
 tap RIGHT
 until show_ready == 1 60
 expect menu_boat == 0
@@ -56,6 +62,7 @@ tap RIGHT
 until show_ready == 1 60
 expect show_lamps == 0
 capture cay.png
+tap LEFT
 tap LEFT
 click @prev
 wait .05
@@ -69,7 +76,7 @@ capture water.png
 click @boat
 wait .1
 expect menu_page == 1
-# The old Select Scene row is empty on this page.
+# Below Customize the old Select Scene row is empty.
 click 100 130
 wait .1
 expect menu_page == 1

@@ -945,6 +945,19 @@ public:
         };
     }
 
+    void applyLivery(MaterialDesc& finish, ShowModel model) const {
+        if (model == ShowModel::Count || !m_liveries[int(model)]) return;
+        const auto texture = m_liveries[int(model)]->texture();
+        if (model == ShowModel::Sport || model == ShowModel::Cay) {
+            finish.textures[0] = texture;
+            return;
+        }
+        // Keep slot 3 for caustics. Pilot has a dedicated paint material with
+        // registration art in 1. The other hulls have no metallic-roughness map.
+        finish.textures[model == ShowModel::Pilot ? 2 : 1] = texture;
+        finish.params[0].x = livery::code(model);
+    }
+
     auto marineFinish(SurfaceId surface, SurfaceId wet, SurfaceId yard = {}, SurfaceId yardRig = {},
                       TextureId aggregate = {}) const {
         return [this, surface, wet, yard, yardRig, aggregate](std::string_view path, MaterialDesc& material) {
@@ -994,6 +1007,7 @@ public:
                 if (path.find("-screen-") != path.npos) material.params[1].y = 1.f;
             }
             if (path.starts_with("vessels/")) boatwater::finish(material, wet, boatwater::hull(path));
+            if (solo()) applyLivery(material, livery::finish(path, name));
         };
     }
 
@@ -1531,6 +1545,12 @@ public:
     // Named maps reference the same KTX2 paths used by the Saltwind
     // profile on the independently animated boats, including parked copies.
     void loadMarineFinishes() {
+        if (solo()) {
+            for (std::size_t i = 0; i < m_liveries.size(); ++i) {
+                const auto sheet = livery::finishes[i][m_menu->paint.index[i]].sheet;
+                if (!sheet.empty()) m_liveries[i] = m_scans->loadTexture(sheet);
+            }
+        }
         m_registrations = m_scans->loadTexture("materials/registrations.ktx2");
         if (!m_strategy) m_anglerWrap = m_scans->loadTexture("materials/marine/marine_angler.ktx2");
         m_swimSheet = m_scans->loadTexture("materials/marine/marine_step_a.ktx2");
@@ -1598,7 +1618,9 @@ public:
                                 .textures = {m_gelcoat->texture()},
                                 .params = {glm::vec4(0), glm::vec4(-11, 0, 0, 0)}};
         const MaterialDesc bright{.roughness = .18f, .metallic = .85f};
-        const auto gelcoat = coat(skin, "Cruiser / Gelcoat");
+        auto sides = skin;
+        applyLivery(sides, ShowModel::Bowrider);
+        const auto gelcoat = coat(sides, "Cruiser / Gelcoat");
         const auto steel = coat(bright, "Cruiser / Stainless");
         const auto trim = coat(
             {.roughness = .62f, .textures = {m_loungeMaps[0]->texture(), TextureId{}, m_loungeMaps[1]->texture()}},
@@ -1687,8 +1709,10 @@ public:
     // Each sister shares the shell and the Saltwind registration sheet.
     // Only the three tabular digits differ. Keep the water channels free.
     MaterialDesc cruiserEnamel(SurfaceId surface, int number, bool mouldings = false) const {
-        return sportEnamel(surface, m_cruiserMaps[4]->texture(), m_registrations->texture(), m_gelcoat->texture(),
-                           number, mouldings);
+        auto enamel = sportEnamel(surface, m_cruiserMaps[4]->texture(), m_registrations->texture(),
+                                  m_gelcoat->texture(), number, mouldings);
+        if (number == 871) applyLivery(enamel, ShowModel::Sport);
+        return enamel;
     }
 
     Result<void> buildCruiser(Context& c, Scene& s, MeshId bulb, TextureId skyline) {
@@ -6308,7 +6332,8 @@ public:
         if (name == "fleet_ready") {
             if (!m_harbour || ((!solo() || flying()) && !m_planeReady) || (m_craft && m_craft.lod < 0)) return 0;
             for (const auto& a : m_fleet)
-                if (a.type == HarbourBoat::Angler && a.rotorLod < 0) return 0;
+                if (a.type == HarbourBoat::Angler && a.rotorLod < 0 &&
+                    !(solo() && a.route == CruiserMenu::angler && aboard() != a.route)) return 0;
             for (const auto& dock : m_parked)
                 if (dock.model && dock.model.lod < 0) return 0;
             return 1;
@@ -7511,6 +7536,7 @@ public:
         m_swimSheet = {};
         m_teakRelief = {};
         m_cruiserMaps = {};
+        m_liveries = {};
         m_registrations = {};
         m_gelcoat = {};
         m_console = {};
@@ -7647,12 +7673,13 @@ private:
     std::vector<Anchorage> m_fleet;
     MaterialDesc m_yachtPaint{}, m_planks{}, m_upperTeak{};
     MaterialId m_teakFinish{}, m_upperFinish{};
-    MaterialId m_yachtFinish{}, m_anglerFinish{}, m_pilotFinish{};
+    MaterialId m_yachtFinish{}, m_anglerFinish{}, m_playerAngler{}, m_pilotFinish{};
     glm::vec4
         m_consoleReadings{}; // of the Pilot under way: knots and metres times ten, w below zero while she is steered
-    MaterialDesc anglerPaint() const {
+    MaterialDesc anglerPaint(bool player = false) const {
         auto paint = m_yachtPaint;
-        paint.textures[2] = m_anglerWrap->texture();
+        const auto& wrap = m_liveries[int(ShowModel::Angler)];
+        paint.textures[2] = player && wrap ? wrap->texture() : m_anglerWrap->texture();
         paint.params[1].z = -1.f;
         boatwater::reach(paint, boatwater::angler);
         paint.name = "Angler / Cove";
@@ -7662,6 +7689,7 @@ private:
         auto paint = m_yachtPaint;
         boatwater::reach(paint, boatwater::pilot);
         paint.name = "Pilot / Paint";
+        applyLivery(paint, ShowModel::Pilot);
         return paint;
     }
     BridgeDisplay m_bridge, m_express, m_anglerBridge, m_launchPlotter, m_squallPanel;
@@ -7701,6 +7729,7 @@ private:
                                          .name = "yacht running lights"});
         if (!m_strategy) {
             m_anglerFinish = scene.addMaterial(anglerPaint());
+            m_playerAngler = scene.addMaterial(anglerPaint(true));
             m_pilotFinish = scene.addMaterial(pilotPaint());
             m_anglerBridge.buildPanel(scene, bridge, "Angler displays");
         }
@@ -7754,7 +7783,8 @@ private:
             }
             const auto anchor = [&](glm::vec2 at, float yaw, int registration, int route = -1) {
                 // Keep the installed yard boats. Do not populate the open-water anchorages on a solo start.
-                if (solo() && !(m_isles && route < 0) && route != CruiserMenu::pilot) return;
+                if (solo() && !(m_isles && route < 0) && route != CruiserMenu::pilot && route != CruiserMenu::angler)
+                    return;
                 Anchorage a{.boat = {.position = at,
                                      .yaw = glm::radians(yaw),
                                      .halfLength = model.half * 0.79f,
@@ -7891,16 +7921,19 @@ private:
             if (a.type == HarbourBoat::Angler) {
                 auto& gear = a.angler.emplace();
                 if (firstAngler) {
-                    gear.hull.instanceOf(scene, firstAngler->hull);
+                    // The selectable hull comes first. Keep the yard in its factory colours.
+                    gear.hull.instanceOf(scene, firstAngler->hull, m_playerAngler, m_anglerFinish);
                     gear.windscreen.instanceOf(scene, firstAngler->windscreen);
                     gear.station.instanceOf(scene, firstAngler->station);
                 } else {
                     constexpr auto origin = FleetBoat::anglerBody;
-                    if (auto r = gear.hull.load(scene, "angler-hull", origin,
-                                                {{"Angler / Cove", m_anglerFinish}, {"Cruiser / Lens", paint, false, .6875f}});
+                    if (auto r = gear.hull.load(
+                            scene, "angler-hull", origin,
+                            {{"Angler / Cove", m_playerAngler}, {"Cruiser / Lens", paint, false, .6875f}});
                         !r)
                         return r;
-                    if (auto r = gear.windscreen.load(scene, "angler", origin, {{"Cruiser / Glazing", glazing, false}}); !r)
+                    if (auto r = gear.windscreen.load(scene, "angler", origin, {{"Cruiser / Glazing", glazing, false}});
+                        !r)
                         return r;
                     if (auto r = gear.station.load(scene, "angler-station", origin,
                                                    {{"Helm / Graphics", m_anglerBridge.material, false},
@@ -8007,7 +8040,19 @@ private:
             const auto& ship = m_strategy ? vessel(Vessel::Yacht) : static_cast<const VesselMotion&>(*this);
             const bool controlled =
                 (m_harbour || m_craft.harbourHull()) ? a.route == aboard() : a.route == 6 && (m_strategy || isYacht());
-            // Pilot shares the resident launch renderer with rescue. Hide the hull and the two helms together.
+            // Pilot and Angler are resident. Hide the entire installation when changing helms.
+            if (solo() && a.route == CruiserMenu::angler && !controlled) {
+                if (a.rotorLod >= 0) {
+                    for (auto id : a.drives[a.rotorLod]) m_scans->setVisible(id, false);
+                    a.rotorLod = -1;
+                }
+                for (auto part : {&a.angler->hull, &a.angler->windscreen, &a.angler->station}) part->hide(*m_scene);
+                for (auto& station : a.stations)
+                    for (auto part : {&station.wheel, &station.lever, &station.selector, &station.compass})
+                        part->hide(*m_scene);
+                m_scene->setLight(a.lamp, {.intensity = 0.f});
+                continue;
+            }
             if (m_menu->menuFleet && a.route == CruiserMenu::pilot) {
                 const bool present = controlled || !solo();
                 m_scene->setVisible(a.boat.instance, present);
@@ -8302,6 +8347,7 @@ private:
             m_yachtPaint.waterLight = slopes;
             if (!m_strategy) {
                 m_scene->setMaterial(m_anglerFinish, anglerPaint());
+                m_scene->setMaterial(m_playerAngler, anglerPaint(true));
                 m_scene->setMaterial(m_pilotFinish, pilotPaint());
             }
             m_scene->setMaterial(m_yachtFinish, m_yachtPaint);
@@ -13786,6 +13832,7 @@ private:
 #endif
     int m_houseLod = -1; // automatic, or a fixed level for a capture
     int m_requestedHouseLod = -1;
+    std::array<assets::AssetRef<TextureAsset>, int(ShowModel::Count)> m_liveries;
     std::array<assets::AssetRef<TextureAsset>, 5> m_cruiserMaps;
     std::array<assets::AssetRef<TextureAsset>, 2> m_teakRelief; // the planks and the swim step
     // The Bowrider's cockpit: printed trim and its relief, the instruments, the wheel's leather and its relief.

@@ -27,7 +27,9 @@ struct Shot {
     float duration, lens;
     V eye, end, target, to;
 };
+constexpr Shot opening{4.5f, 35, {8.4, -6.7, 2.1}, {11, -4.4, 3.8}, {0, 4.7, .9}, {0, 5, .95}};
 constexpr Shot squall[]{
+    opening,
     {.9f, 42, {1.8, 11.85, -.74}, {1.5, 12.02, -.66}, {.16, 10, -.4}, {.16, 10, -.4}},
     {.9f, 45, {-.32, 12.55, 1.72}, {.05, 12.60, 1.72}, {0, 10, .92}, {0, 10, .92}},
     {.9f, 38, {3.25, 2.55, 1.18}, {3.2, 3.05, 1.18}, {1, 4.45, 1.18}, {1, 4.9, 1.18}},
@@ -52,7 +54,7 @@ constexpr Shot jet[]{
 
 // Exterior tracks in a ten-metre frame, scaled with the subject.
 constexpr Shot exterior[]{
-    {4.5f, 35, {8.4, -6.7, 2.1}, {11, -4.4, 3.8}, {0, 4.7, .9}, {0, 5, .95}},
+    opening,
     {3.5f, 37, {5.4, .2, .6}, {5.6, 4.7, 1.9}, {.6, 2.6, .93}, {.6, 7.3, 1.1}},
     {4.5f, 34, {-6.1, 17, 3.2}, {-10, 14.7, 4.2}, {0, 5.4, .9}, {0, 5.5, .9}},
     {4, 33, {-12, 4, 1.9}, {-11, .3, 1.5}, {0, 5, .85}, {0, 4.7, .85}},
@@ -141,7 +143,9 @@ struct BoatShow::Studio {
         switch (showBoats[index].model) {
         case ShowModel::Sport: cockpit::apply(pool, hull, cockpit::sport); break;
         case ShowModel::Bowrider: cockpit::apply(pool, hull, cockpit::launch); break;
+        case ShowModel::Angler: cockpit::apply(pool, hull, cockpit::angler); break;
         case ShowModel::Pilot: cockpit::apply(pool, hull, cockpit::pilot); break;
+        case ShowModel::Count: break;
         case ShowModel::Jet: cockpit::apply(pool, hull, cockpit::jet); break;
         case ShowModel::Squall:
             cockpit::apply(pool, hull,
@@ -153,7 +157,11 @@ struct BoatShow::Studio {
         scene.setWater(pool);
     }
 
-    void add(std::string_view path, M rest) { parts.push_back({models.addModel(models.loadModel(path), rest), rest}); }
+    ModelInstanceId add(std::string_view path, M rest) {
+        auto id = models.addModel(models.loadModel(path), rest);
+        parts.push_back({id, rest});
+        return id;
+    }
     // Neutral poses, with the same catalogue origins as the fittings in Free cruise.
     void assemble(ShowModel model) {
         const auto group = [&](V origin, std::initializer_list<const char*> names) {
@@ -161,6 +169,7 @@ struct BoatShow::Studio {
                 add(std::format("vessels/{}-lod0.qmodel", name), glm::translate(M(1), origin));
         };
         switch (model) {
+        case ShowModel::Count: break;
         case ShowModel::Jet: boat.load(models, FleetBoat::Jet); break;
         case ShowModel::Squall: boat.load(models, FleetBoat::Squall); break;
         case ShowModel::Cay:
@@ -212,6 +221,24 @@ struct BoatShow::Studio {
             group(Bowrider::driveOrigin,
                   {"bowrider-mount", "bowrider-tilt", "bowrider-drive", "bowrider-prop", "bowrider-harness"});
             break;
+        case ShowModel::Angler: {
+            fixtures.fitLights(scene, FleetBoat::Angler);
+            group(FleetBoat::anglerBody, {"angler", "angler-hull", "angler-station", "angler-compass", "angler-remote",
+                                          "angler-selector", "angler-wheel"});
+            const M body = glm::translate(M(1), FleetBoat::anglerBody);
+            models.setJointPalette(add("vessels/angler-deck-lod0.qmodel", body), 0,
+                                   Whips(Whips::angler).pose(cockpit::anglerOrigin), true);
+            models.setJointPalette(add("vessels/angler-harness-lod0.qmodel", body), 0, FleetBoat::riggingPose(0, 0),
+                                   true);
+            models.setJointPalette(add("vessels/angler-tilt-lod0.qmodel", body), 0, FleetBoat::gearPose(0), true);
+            for (float x : FleetBoat::outboards) {
+                const auto swivel = FleetBoat::outboardPose(x, 0);
+                add(x == 0 ? "vessels/angler-centre-lod0.qmodel" : "vessels/angler-drive-lod0.qmodel",
+                    glm::translate(swivel, FleetBoat::anglerOrigin(x)));
+                add("vessels/angler-prop-lod0.qmodel", FleetBoat::anglerRotor(swivel, x, 0));
+            }
+            break;
+        }
         case ShowModel::Pilot:
             fixtures.fitLights(scene, FleetBoat::Pilot);
             group({0, -1.309f, 0},
@@ -226,7 +253,8 @@ struct BoatShow::Studio {
     }
     std::array<render::LightId, 12> lights{};
     int index = -1, shot = -1;
-    float elapsed = 0, waterTime = 0;
+    float elapsed = 0, waterTime = 0, blend = 0;
+    int choice = 0;
     bool complete = false, error = false;
 
     // A few legacy modules receive their full-resolution sheets at runtime.
@@ -258,7 +286,7 @@ struct BoatShow::Studio {
             } else if (name == "Cruiser / Stainless") {
                 material.textures[1] = sheet("materials/cruiser_stainless_mr.ktx2");
             }
-        } else if (path.starts_with("vessels/pilot-boat-")) {
+        } else if (path.starts_with("vessels/pilot-boat-") || path.starts_with("vessels/angler-")) {
             if (name == "Helm / Graphics") {
                 material.textures[0] = sheet("materials/marine/marine_bridge.ktx2");
                 material.textures[2] = sheet("materials/marine/marine_bridge_n.ktx2");
@@ -267,6 +295,21 @@ struct BoatShow::Studio {
             } else if (path.starts_with("vessels/pilot-boat-deck-")) {
                 if (name == "Cruiser / Enamel") material.textures[0] = sheet("materials/marine/marine_coat_a.ktx2");
                 if (name == "Cruiser / Teak") material.textures[0] = sheet("materials/marine/marine_timber_a.ktx2");
+            }
+        }
+        const auto paint = livery::finish(path, name);
+        if (paint != ShowModel::Count) {
+            material.params[0].x = -livery::code(paint);
+            const auto& variants = livery::finishes[int(paint)];
+            material.textures[3] = sheet(variants[1].sheet);
+            if (paint == ShowModel::Jet) material.textures[1] = sheet(variants[2].sheet);
+            if (paint == ShowModel::Angler || name == "Cruiser / Work paint") {
+                material.textures[1] = sheet("materials/registrations.ktx2");
+                material.params[0].y = paint == ShowModel::Angler ? 875.f : 867.f;
+            }
+            if (paint != ShowModel::Sport) {
+                material.surface = marine;
+                material.params[1].x = -13.f;
             }
         }
     }
@@ -289,14 +332,15 @@ struct BoatShow::Studio {
         const bool rib = boat.type == FleetBoat::Squall;
         const float k = showBoats[index].scale;
         const bool rising = rib && i == 5;
-        const float hall = !rib ? 1.f : i < 5 ? .16f : i == 12 ? 1.f - ramp(t, 1.45f, 2.52f) : 1.f;
+        const float hall = !rib || i < 0 ? 1.f : i < 5 ? .16f : i == 12 ? 1.f - ramp(t, 1.45f, 2.52f) : 1.f;
         const auto power = [&](float start, float stop) {
-            return rising ? std::pow(ramp(t, start, stop), 2.2f) : hall;
+            return glm::mix(rising ? std::pow(ramp(t, start, stop), 2.2f) : hall, 1.f, ramp(blend, 0, 1));
         };
         // Lift the softboxes clear of the expanded field of view on wide shots.
         // Preserve the irradiance on deck as their distance changes.
-        const bool exteriorView = !boat || (rib ? i == 5 || i == 12 : i == 0 || i == 4);
-        const float lift = (exteriorView ? 1.65f : 1.f) * std::clamp(1.78f / aspect, 1.f, 3.6f);
+        const bool exteriorView = !boat || (rib ? i < 0 || i == 5 || i == 12 : i == 0 || i == 4);
+        const float lift =
+            (exteriorView ? 1.65f : 1.f + .65f * ramp(blend, 0, 1)) * std::clamp(1.78f / aspect, 1.f, 3.6f);
         for (int j = 0; j < 6; ++j) {
             const float delay = .15f * (5 - j);
             light(j, {.type = LightType::Rect,
@@ -324,12 +368,13 @@ struct BoatShow::Studio {
         spot(7, {6.8, 2.9, 1}, {0, .5, .5}, {1, .96, .90}, flank, .6f);
         spot(8, {0, 3.4, 9.6}, {0, .6, 4}, {.9, .95, 1}, power(0, 1.3f) * (rib && i == 11 ? 86.f : 30.f), .7f);
         spot(9, {0, 3, -10.8}, {0, .6, -4.5}, {1, .97, .93}, 46 * power(.8f, 2.5f), .7f);
-        if (rib && i < 5) {
+        if (rib && i >= 0 && i < 5) {
             // Moving strip of light in the five detail shots.
             constexpr V from[]{{2.4, .8, 7}, {-1, 2.9, 5.7}, {3.5, 1.8, -.2}, {-1.6, 2.3, -4}, {-2.2, 3.1, -3.6}};
             constexpr V end[]{{-1, .6, 7}, {1.2, 2.9, 5.7}, {3.5, 1.8, 3.4}, {1.4, 2.3, -4.3}, {1.8, 3.1, -3.6}};
-            const auto p = squall[i].target;
-            spot(10, glm::mix(from[i], end[i], u), {p.x, p.z, p.y - 5.2f}, {.92, .96, 1}, 13.f, .15f);
+            const auto p = squall[i + 1].target;
+            spot(10, glm::mix(from[i], end[i], u), {p.x, p.z, p.y - 5.2f}, {.92, .96, 1},
+                 13.f * (1 - ramp(blend, 0, 1)), .15f);
         } else {
             spot(10, {0, 1.92, .4}, {0, 0, 0}, {1, .96, .9}, rib && i >= 7 && i <= 10 ? 1.1f : 0.f, .4f);
         }
@@ -395,7 +440,9 @@ bool BoatShow::failed() const { return m->error; }
 float BoatShow::time() const { return m->elapsed; }
 unsigned BoatShow::litCircuits() const { return m->fixtures.litCircuits(m->boat.lamps); }
 
-void BoatShow::update(int index, float dt) {
+float BoatShow::overview() const { return ramp(m->blend, 0, 1); }
+void BoatShow::update(int index, float dt, bool customize, int paint) {
+    m->choice = paint;
     if (index != m->index) {
         m->fixtures.unload(m->scene);
         if (m->boat) m->boat.unload(m->models);
@@ -413,7 +460,7 @@ void BoatShow::update(int index, float dt) {
             }
         }
         m->shot = -1;
-        m->elapsed = 0;
+        m->elapsed = m->blend = 0;
         m->complete = m->error = false;
     }
     m->manager.update();
@@ -423,7 +470,11 @@ void BoatShow::update(int index, float dt) {
         m->complete = !m->error;
     }
     m->waterTime += dt;
-    if (m->complete) m->elapsed += dt;
+    if (m->complete) {
+        // Hold the current cut during a reversible camera move. Water keeps running.
+        m->blend = std::clamp(m->blend + (customize ? dt : -dt) / .78f, 0.f, 1.f);
+        if (m->blend == 0) m->elapsed += dt;
+    }
 }
 
 void BoatShow::render(app::Frame& frame) {
@@ -434,7 +485,7 @@ void BoatShow::render(app::Frame& frame) {
         const float aspect = float(frame.width) / float(frame.height);
         const float t = m->waterTime;
         const V eye(.20f * std::sin(.13f * t), .90f, 4.5f);
-        const auto view = glm::lookAt(eye, V(0, -.38f, 0), V(0, 1, 0));
+        const auto view = glm::lookAt(eye, V(0, -1.02f, 0), V(0, 1, 0));
         auto strip = [&](int n, V from, float power, float radius) {
             m->light(n, {.type = LightType::Spot,
                          .color = V(1),
@@ -464,23 +515,25 @@ void BoatShow::render(app::Frame& frame) {
     float duration = 0;
     for (const auto& shot : shots) duration += shot.duration;
     float t = std::fmod(m->elapsed, duration);
-    int i = 0;
-    while (t >= shots[i].duration) {
-        t -= shots[i].duration;
-        if (++i == int(shots.size())) i = 0;
+    int track = 0;
+    while (t >= shots[track].duration) {
+        t -= shots[track].duration;
+        if (++track == int(shots.size())) track = 0;
     }
-    const Shot& s = shots[i];
-    const bool cut = i != m->shot;
-    m->shot = i;
+    const Shot& s = shots[track];
+    const bool cut = track != m->shot;
+    m->shot = track;
+    // Keep the detail cue numbers of the original Squall reel after its new exterior pass.
+    const int i = rib ? track - 1 : track;
     const float u = t / s.duration;
     const float aspect = float(frame.width) / float(frame.height);
     m->illuminate(i, t, u, aspect);
     const M pose = m->afloat();
+    auto custom = boatlamps::custom({}, m->boat.lamps, boatlamps::turn(pose));
+    custom.w += m->choice * livery::studioFlag;
     for (const auto& part : m->parts) {
         m->models.setTransform(part.id, pose * part.rest, cut);
-        if (m->boat.lamps.on)
-            m->models.setInstanceColor(part.id, glm::vec4(1),
-                                       boatlamps::custom({}, m->boat.lamps, boatlamps::turn(pose)));
+        m->models.setInstanceColor(part.id, glm::vec4(1), custom);
     }
     const M hull = glm::translate(pose, V(0, 0, rib ? Rib::aft : 0.f));
     const float spin = rib && (i == 0 || i == 11) ? t * (i == 0 ? 2.2f : 1.5f) : 0;
@@ -493,7 +546,9 @@ void BoatShow::render(app::Frame& frame) {
                        .lamps = true,
                        .revs = 0,
                        .screws = {-spin, spin}});
-        m->boat.drench(m->models, {}, hull);
+        if (m->boat.lod >= 0)
+            for (auto id : m->boat.models[m->boat.lod])
+                if (id) m->models.setInstanceColor(id, glm::vec4(1), custom);
     }
     if (rib && i == 10) {
         // Saltwind squall_doors.swing(.98), in world coordinates, for the cabin pass.
@@ -511,12 +566,16 @@ void BoatShow::render(app::Frame& frame) {
         eye += 4.f * u * (1 - u) * V(.15f, 0, .2f);
         target += 4.f * u * (1 - u) * V(-.005f, 0, .05f);
     }
-    const bool wide = !m->boat ? i != 1 : rib ? i == 5 || i == 12 : i == 0 || i == 4;
+    const bool wide = !m->boat ? i != 1 : rib ? i < 0 || i == 5 || i == 12 : i == 0 || i == 4;
     const bool pilot = showBoats[m->index].model == ShowModel::Pilot;
     // Look past the name and keep the stern lights clear of the specifications.
     const bool astern = (!m->boat && i == 2) || (m->boat && !rib && i == 4);
-    const float margin = !wide ? 1.f : astern ? 1.28f : pilot ? 1.24f : 1.11f;
-    const float fov = 2 * std::atan(18.f * margin / (s.lens * std::clamp(aspect, .54f, 16.f / 9.f)));
+    float margin = !wide ? 1.f : astern ? 1.28f : pilot ? 1.24f : 1.11f;
+    if (track == 0 && (!m->boat || rib)) {
+        const auto model = showBoats[m->index].model;
+        margin = pilot ? 1.12f : model == ShowModel::Cay ? 1.01f : model == ShowModel::Bowrider ? .91f : .95f;
+    }
+    float fov = 2 * std::atan(18.f * margin / (s.lens * std::clamp(aspect, .54f, 16.f / 9.f)));
     if (wide && !astern) target.y += (aspect > 1.1f ? .043f : .025f) * glm::distance(eye, target);
     if (aspect > 1.1f) {
         // Leave room for the maker and name at the upper left.
@@ -526,6 +585,26 @@ void BoatShow::render(app::Frame& frame) {
     }
     M view = glm::lookAt(eye, target, V(0, 1, 0));
     if ((rib && i >= 7 && i <= 10) || (m->boat && !rib && i == 2)) view *= glm::inverse(pose);
+    if (m->blend > 0) {
+        // Orbit along the shorter arc so a move from astern never cuts across the hull.
+        const float k = showBoats[m->index].scale, mix = overview();
+        const bool plane = showBoats[m->index].model == ShowModel::Cay;
+        const M from = glm::inverse(view);
+        const V axis(from[2]);
+        const float yaw = std::atan2(axis.x, -axis.z);
+        const float angle = yaw + mix * std::remainder((plane ? .93f : 1.09f) - yaw, glm::two_pi<float>());
+        const float pitch = glm::mix(std::asin(std::clamp(axis.y, -1.f, 1.f)), plane ? .21f : .25f, mix);
+        const V direction(std::sin(angle) * std::cos(pitch), std::sin(pitch), -std::cos(angle) * std::cos(pitch));
+        const float distance = glm::distance(eye, target);
+        const float lens = 2 * std::atan(.52f / std::clamp(aspect, .54f, 1.78f));
+        const bool tower = m->boat.type == FleetBoat::Jet;
+        const float radius = k * (pilot ? 15.6f : plane ? 12.6f : tower ? 13.9f : 13.5f);
+        const V centre = k * V(0, pilot ? 1.65f : plane || tower ? 1.36f : 1.05f, 0);
+        target = glm::mix(V(from[3]) - distance * axis, centre, mix);
+        eye = target + direction * glm::mix(distance, radius, mix);
+        view = glm::lookAt(eye, target, V(0, 1, 0));
+        fov = glm::mix(fov, lens, mix);
+    }
     const V camera(glm::inverse(view)[3]);
     m->waterline(hull, camera);
     m->fixtures.update(m->scene, 0, hull, m->boat.lamps, camera, 1.f);

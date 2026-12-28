@@ -1,5 +1,7 @@
 #pragma once
 
+#include "sections/Livery.h"
+
 #include <quench/app/App.h>
 
 #include <memory>
@@ -7,7 +9,6 @@
 
 namespace demo {
 
-enum class ShowModel { Sport, Cay, Jet, Bowrider, Squall, Pilot };
 struct ShowBoat {
     ShowModel model;
     const char *route, *name, *kind, *length, *beam, *drive;
@@ -22,6 +23,7 @@ inline constexpr ShowBoat showBoats[]{
     {ShowModel::Squall, "squall", "Squall 33", "Cabin RIB", "10.29 m", "2.90 m", "2 × 400 hp", 1.f},
     {ShowModel::Pilot, "pilot", "Pilot", "Pilot launch", "9.30 m", "3.11 m", "Single shaft", 1.f},
 #endif
+    {ShowModel::Angler, "angler", "Angler", "Centre console", "9.53 m", "2.78 m", "Triple outboards", 1.f},
 };
 
 class BoatShow {
@@ -30,7 +32,8 @@ public:
     ~BoatShow();
     quench::Result<void> init(quench::app::App& app);
     static constexpr int empty = -1;
-    void update(int boat, float dt);
+    void update(int boat, float dt, bool customize, int paint);
+    float overview() const;
     void render(quench::app::Frame& frame);
     bool ready() const;
     float time() const;

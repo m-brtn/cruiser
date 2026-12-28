@@ -138,18 +138,25 @@ Result<void> MainMenu::init(App& app) {
         device.createTexture({.format = gpu::TextureFormat::Rgba8Unorm, .width = 1, .height = 1, .name = "blank"});
     if (!blank) return Error{blank.error()};
     m_blank = std::move(*blank);
-    auto file = fs::readAsset("menu/makers.ktx2");
-    if (!file) return Error{file.error()};
-    auto prepared = assets::prepareTexture(*file, {});
-    if (!prepared) return Error{prepared.error()};
-    const auto& marks = prepared->image;
-    auto atlas = device.createTexture(
-        {.width = marks.width, .height = marks.height, .mipLevels = marks.mipLevels, .name = "Boat makers"});
-    if (!atlas) return Error{atlas.error()};
-    m_makers = std::move(*atlas);
-    for (unsigned i = 0; i < marks.mipLevels; ++i)
-        if (auto result = device.upload({.texture = m_makers, .mipLevel = i}, std::as_bytes(marks.level(i))); !result)
-            return result;
+    const auto loadAtlas = [&](const char* path, gpu::Texture& atlas) -> Result<void> {
+        auto file = fs::readAsset(path);
+        if (!file) return Error{file.error()};
+        auto prepared = assets::prepareTexture(*file, {});
+        if (!prepared) return Error{prepared.error()};
+        const auto& image = prepared->image;
+        auto created = device.createTexture(
+            {.width = image.width, .height = image.height, .mipLevels = image.mipLevels, .name = path});
+        if (!created) return Error{created.error()};
+        atlas = std::move(*created);
+        for (unsigned i = 0; i < image.mipLevels; ++i)
+            if (auto result = device.upload({.texture = atlas, .mipLevel = i}, std::as_bytes(image.level(i))); !result)
+                return result;
+        return {};
+    };
+    if (auto result = loadAtlas("menu/makers.ktx2", m_makers); !result) return result;
+    if (!app.mobile()) {
+        if (auto result = loadAtlas("menu/swatches.ktx2", m_swatches); !result) return result;
+    }
     m_chart.prepare(app, sceneCount);
     m_show = std::make_unique<BoatShow>(app);
     // Keep input live while the studio pipelines compile on a cold launch.
@@ -230,11 +237,19 @@ void MainMenu::layout(const App& app) {
     const float stage = tall ? x : x + width + 48 * u;
     m_titleSize = tall ? std::min(.096f * w, 46 * u) : std::clamp(.065f * (w - stage - x), 36 * u, 62 * u);
     if (m_page != Page::Home) {
+        if (m_page == Page::Boats) m_cards[kCustomizeRow] = m_cards[SelectBoat];
         m_cards[kBackRow] = back;
         m_title = corner + Point(stage, inset);
-        if (tall) m_title.y = m_cards[Start].max.y + 16 * u;
+        if (tall) m_title.y = m_cards[m_page == Page::Boats ? kCustomizeRow : Start].max.y + 16 * u;
         for (int i = 0; i < 2; ++i)
             m_arrows[i] = Rect::at(corner + Point(w - x - (i == 0 ? 164 : 46) * u, inset), Point(46) * u);
+        if (m_page == Page::Customize) {
+            const float bottom = tall ? back.min.y - 14 * u : back.max.y;
+            const bool largeTiles = !app.mobile() && w >= 1100 && h >= 650 && !tall;
+            const float tile = largeTiles ? 128 * u : std::max(height, 48 * u);
+            for (int i = 0; i < livery::count(showBoats[m_boat].model); ++i)
+                m_arrows[i] = Rect::at({m_title.x + i * (tile + 12 * u), bottom - tile}, Point(tile));
+        }
         Point end = corner + Point(w - x, h - inset);
         if (end.x - 224 * u < back.max.x + 10 * u) end.y = back.min.y - 10 * u;
         m_specs = {end - Point(224, 102) * u, end};
@@ -285,9 +300,13 @@ bool MainMenu::showingChart() const { return m_page == Page::Scenes && leaving()
 int MainMenu::optionCount() const { return m_section == Graphics ? m_graphics->optionCount() : ControlCount; }
 int MainMenu::items() const { return m_settings ? optionCount() + Sections : pageItems(); }
 
-int MainMenu::pageItems() const { return navItems() + (m_page == Page::Home ? 0 : 2); }
+int MainMenu::pageItems() const {
+    if (m_page == Page::Customize) return navItems() + livery::count(showBoats[m_boat].model);
+    return navItems() + (m_page == Page::Home ? 0 : 2);
+}
 
 int MainMenu::navItems() const {
+    if (m_page == Page::Boats) return kCustomizeRow + 1;
     if (m_page != Page::Home) return kBackRow + 1;
     return m_canQuit ? Cards : Quit;
 }
@@ -297,6 +316,8 @@ Rect MainMenu::item(int i) const {
 }
 
 int MainMenu::beside(int from, glm::ivec2 way) const {
+    if (m_page == Page::Boats && ((from == Start && way.y > 0) || (from == kBackRow && way.y < 0)))
+        return kCustomizeRow;
     if (m_page != Page::Home && way.y) return way.y < 0 ? Start : kBackRow;
     if (m_settings && m_single) {
         const int count = optionCount();
@@ -344,6 +365,10 @@ void MainMenu::act(App& app, int i, int part, int way) {
         if (m_page != Page::Home && i >= navItems()) {
             m_arrowPress[i - navItems()].tap();
             cue(app, Cue::Select);
+            if (m_page == Page::Customize) {
+                m_graphics->paint[showBoats[m_boat].model] = i - navItems();
+                return;
+            }
             const bool boats = m_page == Page::Boats;
             const int n = boats ? int(std::size(showBoats)) : sceneCount;
             int& current = boats ? m_boat : m_preview;
@@ -351,7 +376,13 @@ void MainMenu::act(App& app, int i, int part, int way) {
             return;
         }
         m_hover = -1;
-        if (m_page == Page::Boats) {
+        if ((m_page == Page::Boats && i == kCustomizeRow) || (m_page == Page::Customize && i == kBackRow)) {
+            cue(app, Cue::Select);
+            m_page = m_page == Page::Boats ? Page::Customize : Page::Boats;
+            m_focus = m_page == Page::Customize ? kBackRow : kCustomizeRow;
+            return;
+        }
+        if (m_page == Page::Boats || m_page == Page::Customize) {
             m_page = Page::Home;
             if (i == kBackRow) {
                 cue(app, Cue::Select);
@@ -536,8 +567,19 @@ void MainMenu::choose(App& app) {
     };
     if (!m_settings && m_page == Page::Home && in.keyPressed(SDL_SCANCODE_F2)) return act(app, Settings, -1, 0);
     if (m_page != Page::Home) {
-        if (pressed({SDL_SCANCODE_LEFT}, Pad::DpadLeft)) return act(app, navItems(), -1, 0);
-        if (pressed({SDL_SCANCODE_RIGHT}, Pad::DpadRight)) return act(app, navItems() + 1, -1, 0);
+        const bool left = pressed({SDL_SCANCODE_LEFT}, Pad::DpadLeft);
+        if (left || pressed({SDL_SCANCODE_RIGHT}, Pad::DpadRight)) {
+            int target = left ? 0 : 1;
+            if (m_page == Page::Customize) {
+                const auto model = showBoats[m_boat].model;
+                const int n = livery::count(model);
+                target = (m_graphics->paint[model] + n + (left ? -1 : 1)) % n;
+                m_keys = true;
+                m_hover = -1;
+                focus = navItems() + target;
+            }
+            return act(app, navItems() + target, -1, 0);
+        }
     }
     if (pressed({SDL_SCANCODE_RIGHT}, Pad::DpadRight)) move(beside(focus, {1, 0}));
     if (pressed({SDL_SCANCODE_LEFT}, Pad::DpadLeft)) move(beside(focus, {-1, 0}));
@@ -674,11 +716,11 @@ void MainMenu::update(App& app, double frameDt) {
             for (auto& spring : m_press) spring = {};
             m_press[m_focus].tap();
         }
-        for (int j = 0; j < 2; ++j) {
+        for (int j = 0; j < livery::capacity; ++j) {
             const int i = navItems() + j;
             const bool lit = !(m_page == Page::Scenes && m_chart.usingPad()) &&
                              (m_hover == i || m_held == i || (m_keys && m_focus == i));
-            if (m_page != Page::Home) {
+            if (i < pageItems()) {
                 towards(m_arrowLit[j], lit ? 1.f : 0.f, 24);
                 m_arrowPress[j].press(m_held == i, dt);
             } else {
@@ -690,7 +732,11 @@ void MainMenu::update(App& app, double frameDt) {
             if (m_slices.run(.006)) break;
             compileOnWorkers(app.device(), nullptr);
         }
-        if (m_show) m_show->update(m_page == Page::Boats ? m_boat : BoatShow::empty, dt);
+        if (m_show) {
+            const bool customize = m_page == Page::Customize;
+            m_show->update(m_page == Page::Boats || customize ? m_boat : BoatShow::empty, dt, customize,
+                           m_graphics->paint[showBoats[m_boat].model]);
+        }
         break;
     }
     case State::Leave:
@@ -814,7 +860,8 @@ void MainMenu::drawTitle(Canvas& c, Point top, std::string_view text) const {
 
 void MainMenu::drawMenu(Canvas& c) const {
     const float u = m_unit;
-    const bool boats = m_page == Page::Boats;
+    const bool customize = m_page == Page::Customize;
+    const bool boats = m_page == Page::Boats || customize;
     if (showingChart()) m_chart.draw(c, m_font, showBoats[m_boat].name, m_glass, m_keys && m_focus == Start);
     const auto& boat = showBoats[m_boat];
     const bool plane = boat.model == ShowModel::Cay;
@@ -838,7 +885,9 @@ void MainMenu::drawMenu(Canvas& c) const {
                 : buttonTint(m_cardLit[i]);
         m_glass.rect(c, Rect::around(r.center(), r.size() * push), tint, cardRadius * u);
         const auto scale = c.transform(r.center(), 0, push, 1);
-        const char* label = m_page != Page::Home && i == kBackRow ? "Back" : labels[i];
+        const char* label = m_page != Page::Home && i == kBackRow         ? "Back"
+                            : m_page == Page::Boats && i == kCustomizeRow ? "Customize"
+                                                                          : labels[i];
         c.text({r.min.x + 16 * u, r.center().y}, type(15 * u, start && lit > .42f ? rgb(0x090909) : kWhite), label,
                {0, .5f});
     }
@@ -852,17 +901,41 @@ void MainMenu::drawMenu(Canvas& c) const {
     const int count = boats ? int(std::size(showBoats)) : sceneCount;
     const int current = boats ? m_boat : m_preview;
     const Point mid = .5f * (m_arrows[0].center() + m_arrows[1].center());
-    c.text(mid, caption(14 * u, .85f), std::format("{:02} / {:02}", current + 1, count), {.5f, .5f});
-    for (int i = 0; i < 2; ++i) {
-        const auto r = m_arrows[i];
-        const float push = m_arrowPress[i].value;
-        const float lit = std::max(m_arrowLit[i], std::clamp(push, 0.f, 1.f));
-        m_glass.rect(c, r, faded(kWhite, .13f + .08f * push), 13 * u, lit);
-        const float way = i == 0 ? -1.f : 1.f;
-        const auto at = r.center();
-        const float width = (21 - 3 * push) * u;
-        arrowIcon(c, at + Point(0, u), width, rgb(0, .45f), way);
-        arrowIcon(c, at, width, kWhite, way);
+    if (customize) {
+        const auto& paint = livery::finishes[int(boat.model)];
+        const int chosen = m_graphics->paint[boat.model];
+        const bool largeTiles = m_swatches && m_arrows[0].size().x > 100 * u;
+        c.text(m_arrows[0].min - Point(0, 13 * u), caption((largeTiles ? 24 : 20) * u), paint[chosen].name, {0, 1});
+        for (int i = 0; i < livery::count(boat.model); ++i) {
+            const Rect r = m_arrows[i];
+            const float push = m_arrowPress[i].value, lit = m_arrowLit[i];
+            const auto scale = c.transform(r.center(), 0, 1 - .09f * push, 1);
+            const auto tile = r.grown(-4 * u);
+            const float radius = (largeTiles ? 16 : 9) * u;
+            if (largeTiles) {
+                // Two rows per set, in ShowModel order. The spare last cell is Jet's third sheet.
+                const int cell = i == 2 ? 15 : i * 8 + int(boat.model);
+                const Point uv = Point(cell % 4, cell / 4) * .25f;
+                c.image(app::imguiTexture(m_swatches), tile, kWhite, uv + Point(.001f), uv + Point(.249f));
+            } else
+                c.rect(tile, rgb(paint[i].color), radius);
+            c.frame(tile, faded(kWhite, .32f + .44f * lit), u, radius);
+            if (chosen == i || lit > .01f)
+                c.frame(r, faded(kWhite, chosen == i ? 1.f : .58f * lit), 2 * u, radius + 4 * u);
+        }
+    } else {
+        c.text(mid, caption(14 * u, .85f), std::format("{:02} / {:02}", current + 1, count), {.5f, .5f});
+        for (int i = 0; i < 2; ++i) {
+            const auto r = m_arrows[i];
+            const float push = m_arrowPress[i].value;
+            const float lit = std::max(m_arrowLit[i], std::clamp(push, 0.f, 1.f));
+            m_glass.rect(c, r, faded(kWhite, .13f + .08f * push), 13 * u, lit);
+            const float way = i == 0 ? -1.f : 1.f;
+            const auto at = r.center();
+            const float width = (21 - 3 * push) * u;
+            arrowIcon(c, at + Point(0, u), width, rgb(0, .45f), way);
+            arrowIcon(c, at, width, kWhite, way);
+        }
     }
     if (!boats) {
         drawTitle(c, m_title, scenes[m_preview]);
@@ -871,7 +944,7 @@ void MainMenu::drawMenu(Canvas& c) const {
     const bool bluefin = boat.model == ShowModel::Bowrider || boat.model == ShowModel::Jet;
     // The pilot launch has no identified builder in the catalogue.
     const float mark = std::clamp(.5f * m_titleSize, 19 * u, 31 * u);
-    const bool maker = boat.model != ShowModel::Pilot;
+    const bool maker = boat.model != ShowModel::Pilot && boat.model != ShowModel::Angler;
     if (maker) {
         const float width = mark * (bluefin || plane ? 3.68f : 6.54f);
         logo(bluefin ? 2 : plane ? 1 : 0, m_title + Point(-width / 32, mark * .5f), width);
@@ -879,6 +952,7 @@ void MainMenu::drawMenu(Canvas& c) const {
     const Point title = m_title + Point(0, maker ? mark + .12f * m_titleSize : 0);
     drawTitle(c, title, boat.name);
     c.text(title + Point(0, 1.12f * m_titleSize + 15 * u), caption(16 * u, .83f), boat.kind, {0, .5f});
+    if (customize) return;
     const char* keys[]{"Length", plane ? "Span" : "Beam", plane ? "Propulsion" : "Drive"};
     const char* values[]{boat.length, boat.beam, boat.drive};
     m_glass.rect(c, m_specs, rgb(0x181818, .23f), 9 * u);
@@ -1149,7 +1223,9 @@ std::optional<double> MainMenu::scenarioValue(std::string_view name) const {
     if (name == "menu_page") return double(m_page);
     if (name == "menu_boat") return m_boat;
     if (name == "menu_scene") return m_scene;
-    if (name == "show_ready") return m_page == Page::Boats && showingStudio();
+    if (name == "show_ready") return (m_page == Page::Boats || m_page == Page::Customize) && showingStudio();
+    if (name == "show_overview") return m_show ? m_show->overview() : 0;
+    if (name == "menu_alternate") return m_graphics->paint[showBoats[m_boat].model];
     if (name == "show_lamps") return m_show ? m_show->litCircuits() : 0;
     if (name == "show_time") return m_show ? m_show->time() : 0;
     if (name == "menu_highlight") return m_focus < navItems() ? m_cardLit[m_focus] : 0.f;
@@ -1181,6 +1257,11 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
     if (name == "zoom_in") return m_chart.control(MenuChart::ZoomIn);
     if (name == "start") return m_cards[Start].center();
     if (name == "boat") return m_cards[SelectBoat].center();
+    if (name == "customize" && m_page == Page::Boats) return m_cards[kCustomizeRow].center();
+    if (name == "sakura" && m_page == Page::Customize && showBoats[m_boat].model == ShowModel::Jet)
+        return m_arrows[2].center();
+    if (name == "original" && m_page == Page::Customize) return m_arrows[0].center();
+    if (name == "alternate" && m_page == Page::Customize) return m_arrows[1].center();
     if (name == "prev") return m_arrows[0].center();
     if (name == "next") return m_arrows[1].center();
     if (name == "scene") return m_cards[SelectScene].center();

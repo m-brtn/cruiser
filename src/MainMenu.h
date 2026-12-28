@@ -42,7 +42,7 @@ private:
     enum Card { Start, SelectBoat, SelectScene, Settings, Quit, Cards };
     enum Section { Graphics, Controls, Back, Sections };
     enum Control { MapPan, MapZoom, InvertWheel, HoverAudio, ControlCount };
-    enum class Page { Home, Boats, Scenes };
+    enum class Page { Home, Boats, Scenes, Customize };
     // The page goes, the game loads behind the pill, the pill goes, the squares turn, the game plays.
     enum class State { Page, Leave, Load, Settle, Turn, Game };
     static constexpr int kOptions = 12, kParts = 6;
@@ -74,6 +74,7 @@ private:
 
     int optionCount() const;
     int navItems() const;
+    static constexpr int kCustomizeRow = SelectScene;
     static constexpr int kBackRow = SelectBoat;
     int pageItems() const;                                 // still drawn while the graphics page fades in
     int items() const;                                     // cards on the page in front, on the settings page also Back
@@ -103,13 +104,13 @@ private:
     Page m_page = Page::Home;
     int m_boat = 0, m_scene = 0, m_preview = 0;
     float m_unit = 1, m_titleSize = 0;
-    MenuSpring m_press[Cards], m_arrowPress[2];
+    MenuSpring m_press[Cards], m_arrowPress[livery::capacity];
     std::array<float, Cards> m_cardLit{1};
     quench::audio::SoundHandle m_mouseCue{};
     float m_mouseCooldown = 0;
     glm::vec2 m_title{};
     quench::ui::Rect m_specs{};
-    float m_arrowLit[2]{};
+    float m_arrowLit[livery::capacity]{};
     MenuGlass m_glass;
     std::shared_ptr<class CruiserMenu> m_graphics; // the game's own graphics options
     bool m_always = false;
@@ -126,7 +127,8 @@ private:
     quench::gpu::GraphicsPipeline m_pipeline;
     quench::gpu::TextureFormat m_format{};
     quench::gpu::Sampler m_sampler;
-    quench::gpu::Texture m_blank, m_makers, m_behind; // sharp picture under menu glass or the turning squares
+    quench::gpu::Texture m_blank, m_makers, m_swatches,
+        m_behind; // sharp picture under menu glass or the turning squares
     glm::uvec2 m_pixels{0};
 
     quench::ui::FontId m_font = 0;
@@ -135,7 +137,7 @@ private:
     glm::vec2 m_window{0};
     bool m_rows = false; // an option's name and values in one line
     std::array<quench::ui::Rect, Cards> m_cards{};
-    std::array<quench::ui::Rect, 2> m_arrows{};
+    std::array<quench::ui::Rect, livery::capacity> m_arrows{};
     quench::ui::Rect m_pill;
     Section m_section = Graphics;
     std::array<quench::ui::Rect, Sections> m_tabs{};

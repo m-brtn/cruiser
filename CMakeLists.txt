@@ -50,6 +50,10 @@ set(finish_colors
              materials/rock_face_03_diff_4k.jpg
              materials/plaster_color.jpg materials/limestone_color.jpg
              materials/wood_color.jpg materials/foliage_color.jpg
+             materials/liveries/angler-sunset.png materials/liveries/jet-sakura.png
+             materials/liveries/sport-polar.png materials/liveries/cay-sky.png
+             materials/liveries/jet-royal.png materials/liveries/bowrider-obsidian.png
+             materials/liveries/squall-sandstone.png materials/liveries/pilot-carbon.png
              materials/cruiser_enamel_a.png materials/marine/marine_console.png materials/marine/marine_bridge.png
              materials/marine/helm_express_day.png materials/marine/helm_express_night.png
              materials/marine/helm_yacht_day.png materials/marine/helm_yacht_night.png
@@ -185,7 +189,7 @@ quench_cook_assets(cruiser_sounds SOURCE_DIR assets_src SOUNDS ${cruiser_recordi
 # The website has its own cover and never enters the studio.
 set(menu_assets)
 if(NOT EMSCRIPTEN)
-    quench_cook_assets(cruiser_stage SOURCE_DIR assets_src MODELS menu/cyclorama.glb TEXTURES menu/makers.png FILES menu/CREDITS.md)
+    quench_cook_assets(cruiser_stage SOURCE_DIR assets_src MODELS menu/cyclorama.glb TEXTURES menu/makers.png menu/swatches.png FILES menu/CREDITS.md)
     list(APPEND menu_assets cruiser_stage)
     set(CRUISER_MENU_LIBRARY "" CACHE PATH "Optional Saltwind Library for local menu audio")
     if(CRUISER_MENU_LIBRARY)
@@ -568,7 +572,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         set_tests_properties(${touch} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
     # The main menu, which scripted runs skip without --menu.
-    set(menu_tests menu menu_quit menu_touch menu_settings menu_boats menu_archipelago menu_map)
+    set(menu_tests menu menu_quit menu_touch menu_settings menu_boats menu_customize menu_archipelago menu_map)
     if(CRUISER_MENU_LIBRARY)
         list(APPEND menu_tests menu_audio)
     endif()
