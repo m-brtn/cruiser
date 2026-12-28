@@ -35,21 +35,24 @@ def check(folder):
     if back - end < 17 or notice - back < 50 or min(plank, sun) - seat < 25:
         raise SystemExit("Check the sunlit return and notice, then the shadow at the foot of the F2.")
 
-    # Read the middle aperture on both meters. Check the lit amber grip
-    # separately from the backlit label and the shadow in the nozzle boot.
-    gas, diesel, cheek, grade, boot, grip, near, far, side, middle = samples(
+    # The cast shadow crosses the amber handle. A median straddling its
+    # edge flips between light and shade when the resolution changes.
+    # Sample the lit shoulder and the shaded return separately.
+    gas, diesel, cheek, grade, boot, grip, shade, near, far, side, middle = samples(
         folder / "register.png", (489, 187, 24, 7), (550, 173, 23, 8),
-        (435, 239, 14, 24), (469, 263, 27, 17), (549, 281, 13, 19), (506, 313, 14, 14),
+        (435, 239, 14, 24), (469, 263, 27, 17), (549, 281, 13, 19),
+        (514, 309, 9, 10), (505, 315, 6, 9),
         (548, 452, 25, 16), (633, 262, 33, 13), (603, 403, 26, 13), (687, 293, 33, 12))
     print(f"Night   gas {gas:.1f}  diesel {diesel:.1f}  end {cheek:.1f}  grade {grade:.1f}"
-          f"  grip {grip:.1f}  boot {boot:.1f}  deck near {near:.1f}  far {far:.1f}"
+          f"  grip {grip:.1f}  shade {shade:.1f}  boot {boot:.1f}"
+          f"  deck near {near:.1f}  far {far:.1f}"
           f"  side {side:.1f}  middle {middle:.1f}")
     if min(gas, diesel) < 150 or grade < 120:
         raise SystemExit("Check both displays and the grade panel below the Fenrow plate.")
     if min(near, side) < 20 or near < 1.4 * far or side < 1.3 * middle:
         raise SystemExit("Check the pool of light beside the cabinet and along the berth.")
-    if cheek > 34 or grip - boot < 30:
-        raise SystemExit("Check the light on the nozzle and the shadow on the side of the cabinet.")
+    if cheek > 34 or grip - max(boot, shade) < 30:
+        raise SystemExit("Check the shadow across the amber handle, inside the boot and on the cabinet.")
 
     # At the head of the pier, both blue lenses and the warm register
     # fit in one exposure. Inspect the spill on the planks independently.

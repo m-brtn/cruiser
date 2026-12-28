@@ -743,6 +743,9 @@ With Pillow installed, run
 `python3 tools/check_yard_fuel.py build/release/checks/isles_yard_fuel`
 after the fuel run. It checks the shaded seal, the pool of light on
 the boards, the shaded nozzle holder and both illuminated counters.
+On the amber handle, it samples the upper shoulder and the shaded side
+independently so the median stays clear of the shadow edge at different
+resolutions.
 The night check compares the boards on both sides of the mounting
 rail with boards outside the beam in the same frame. This keeps the
 test sensitive to a blocked lamp as the timber darkens.
