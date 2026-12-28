@@ -217,10 +217,12 @@ void MainMenu::layout(const App& app) {
     const float width = (tall ? 158 : 184) * u;
     const float height = std::max(40 * u, app.mobile() ? 44.f : 0.f);
     const float x = tall ? inset : std::min(w * .028f, 36 * u);
-    const float stride = height + 10 * u;
+    const float rowGap = 10 * u;
+    const float stride = height + rowGap;
     const int last = m_canQuit ? Quit : Settings;
     for (int i = 0; i <= last; ++i) {
-        const float y = i < Settings ? inset + stride * i : h - inset - height - stride * (last - i);
+        float y = i < Settings ? inset + stride * i : h - inset - height - stride * (last - i);
+        if (i > Start && i < Settings) y += rowGap;
         m_cards[i] = Rect::at(corner + Point(x, y), Point(width, height));
     }
     const Rect back = m_cards[last];
@@ -251,7 +253,8 @@ void MainMenu::layout(const App& app) {
         m_heading = corner + Point(x, inset + height + 2 * between);
     } else {
         const float tabWidth = tall ? 114 * u : width;
-        for (int i : {Graphics, Controls}) m_tabs[i] = Rect::at(m_cards[i].min, {tabWidth, height});
+        for (int i : {Graphics, Controls})
+            m_tabs[i] = Rect::at(corner + Point(x, inset + stride * i), {tabWidth, height});
         m_tabs[Back].max.x = m_tabs[Back].min.x + tabWidth;
         m_heading = {tall ? m_tabs[0].max.x + 14 * u : corner.x + stage, corner.y + inset};
     }
