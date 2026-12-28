@@ -186,12 +186,14 @@ float MainMenu::leaving() const {
 }
 float MainMenu::home() const { return smooth(1 - 2 * m_over) * smooth(1 - 2 * leaving()); }
 float MainMenu::settings() const { return smooth(2 * m_over - 1) * smooth(1 - 2 * leaving()); }
-float MainMenu::loading() const {
-    const float out = m_state < State::Settle    ? 1.f
-                      : m_state == State::Settle ? 1 - smooth(m_since / (.85 * kSettle))
-                                                 : 0.f;
-    return smooth(2 * leaving() - 1) * out;
+float MainMenu::pillScale() const {
+    if (m_state < State::Settle) return 1.f;
+    if (m_state > State::Settle) return 0.f;
+    // Hold 100%, spring outward, then snap shut with a short black beat before the turn.
+    const float t = float(std::clamp((m_since - .105) / .195, 0., 1.));
+    return 1.f - t * t * (2.5f * t - 1.5f);
 }
+float MainMenu::loading() const { return smooth(2 * leaving() - 1) * smooth(pillScale() * 1.7f); }
 void MainMenu::go(State state) {
     m_state = state;
     m_since = 0;
@@ -305,6 +307,7 @@ void MainMenu::act(App& app, int i, int part, int way) {
     if (!m_settings) {
         m_held = -1;
         if (m_page == Page::Boats && i >= navItems()) {
+            m_arrowPress[i - navItems()].tap();
             cue(app, Cue::Move);
             const int n = int(std::size(showBoats));
             m_boat = (m_boat + n + (i == navItems() ? -1 : 1)) % n;
@@ -356,6 +359,10 @@ void MainMenu::act(App& app, int i, int part, int way) {
             m_focus = m_scene;
             return;
         }
+        // A direct click can skip several rows. Confirm Start before the menu fades.
+        m_highlight = {float(Start)};
+        m_highlightAlpha = 1;
+        m_press[Start].tap();
         if (!m_changed) m_graphics->init(app);
         m_graphics->menuFleet = true;
         m_graphics->archipelagoStart = m_scene == 1;
@@ -566,26 +573,29 @@ void MainMenu::update(App& app, double frameDt) {
         const auto page = m_page;
         choose(app);
         if (page != m_page) layout(app);
-        for (int i = 0; i < Cards; ++i) {
-            const float lit = m_focus == i && i < navItems() ? 1.f : 0.f;
-            if (page != m_page)
-                m_cardLit[i] = lit;
-            else
-                towards(m_cardLit[i], lit, 19);
+        if (m_page == Page::Scenes) {
+            m_chart.update(app, previewScene(), m_boat, m_unit, {m_cards[0].min, m_cards[sceneCount].max}, dt);
+            if (m_chart.confirmed) {
+                act(app, previewScene(), -1, 0);
+                layout(app);
+            }
+        }
+        // Keep input on the original rectangles. Only the artwork moves.
+        if (page != m_page) {
+            m_highlight = {float(m_focus)};
+            m_highlightAlpha = 1;
+            for (auto& spring : m_press) spring = {};
+            m_press[m_focus].tap();
         }
         for (int j = 0; j < 2; ++j) {
             const int i = navItems() + j;
             const bool lit = m_hover == i || m_held == i || (m_keys && m_focus == i);
-            if (m_page == Page::Boats)
+            if (m_page == Page::Boats) {
                 towards(m_arrowLit[j], lit ? 1.f : 0.f, 24);
-            else
+                m_arrowPress[j].press(m_held == i, dt);
+            } else {
                 m_arrowLit[j] = 0;
-        }
-        if (m_page == Page::Scenes) {
-            m_chart.update(app, previewScene(), m_boat, m_unit, {m_cards[0].min, m_cards[sceneCount].max});
-            if (m_chart.confirmed) {
-                act(app, previewScene(), -1, 0);
-                layout(app);
+                m_arrowPress[j] = {};
             }
         }
         if (m_slices.running()) {
@@ -647,6 +657,12 @@ void MainMenu::update(App& app, double frameDt) {
         break;
     case State::Game: break;
     }
+    if (m_state == State::Page || m_state == State::Leave) {
+        const bool onRow = m_focus < navItems();
+        if (onRow) m_highlight.follow(float(m_focus), dt);
+        towards(m_highlightAlpha, onRow ? 1.f : 0.f, 30);
+        for (int i = 0; i < Cards; ++i) m_press[i].press(!m_settings && m_held == i && i < navItems(), dt);
+    }
 }
 
 void MainMenu::ui(App& app) {
@@ -687,7 +703,7 @@ void MainMenu::ui(App& app) {
         drawOptions(c);
     }
     if (const float seen = loading(); seen > 0) {
-        const auto fade = c.transform(.5f * m_window, 0, 1.f, seen);
+        const auto fade = c.transform(m_pill.center(), 0, pillScale(), seen);
         drawPill(c);
     }
 }
@@ -716,16 +732,37 @@ void MainMenu::drawMenu(Canvas& c) const {
     };
     constexpr const char* labels[]{"Select Boat", "Select Scene", "Start", "Quit"};
     constexpr const char* scenes[]{"Great Bay", "Archipelago", "City"};
-    for (int i = 0; i < navItems(); ++i) {
-        const Rect r = m_cards[i];
-        const float light = smooth(m_cardLit[i]);
-        const auto base = m_page == Page::Scenes ? rgb(0x0d0e10, .58f) : rgb(0x303235, .62f);
-        const auto fill = glm::mix(base, faded(kWhite, .98f), light);
-        m_glass.rect(c, r, fill, cardRadius * u);
+    const float row = std::clamp(m_highlight.value, -.05f, float(navItems() - 1) + .05f);
+    const auto proximity = [&](int i) { return smooth(1 - std::abs(row - float(i))); };
+    const auto size = [&](int i) { return 1.f - .065f * m_press[i].value; };
+    const auto text = [&](int i, Color ink) {
         const char* label = m_page == Page::Scenes     ? (i == sceneCount ? "Back" : scenes[i])
                             : boats && i == SelectBoat ? "Back"
                                                        : labels[i];
-        c.text({r.min.x + 16 * u, r.center().y}, type(15 * u, light > .48f ? black : kWhite), label, {0, .5f});
+        const Rect r = m_cards[i];
+        const float inset = (16 + 5 * proximity(i) * m_highlightAlpha) * u;
+        const auto scale = c.transform(r.center(), 0, size(i), 1);
+        c.text({r.min.x + inset, r.center().y}, type(15 * u, ink), label, {0, .5f});
+    };
+    const auto base = m_page == Page::Scenes ? rgb(0x0d0e10, .58f) : rgb(0x303235, .62f);
+    for (int i = 0; i < navItems(); ++i) {
+        const Rect r = m_cards[i];
+        m_glass.rect(c, Rect::around(r.center(), r.size() * size(i)), base, cardRadius * u);
+        if (std::abs(row - float(i)) > .1f || m_highlightAlpha < .995f) text(i, kWhite);
+    }
+    // One white strip travels between rows. Reverse the ink precisely at its moving edge.
+    if (m_highlightAlpha > .005f) {
+        const float stretch = std::min(std::abs(m_highlight.speed) * .007f, .12f);
+        const int nearest = std::clamp(int(std::round(row)), 0, navItems() - 1);
+        const auto centre = m_cards[0].center() + Point(0, row * (m_cards[1].min.y - m_cards[0].min.y));
+        const auto extent = m_cards[0].size() * size(nearest) * Point(1.f - .18f * stretch, 1.f + stretch);
+        const auto mark = Rect::around(centre, extent);
+        c.rect(mark, faded(kWhite, m_highlightAlpha), cardRadius * u);
+        c.list()->PushClipRect({mark.min.x, mark.min.y}, {mark.max.x, mark.max.y}, true);
+        for (int i = 0; i < navItems(); ++i)
+            if (m_cards[i].max.y >= mark.min.y && m_cards[i].min.y <= mark.max.y)
+                text(i, faded(black, m_highlightAlpha));
+        c.list()->PopClipRect();
     }
     if (!boats) return;
     const bool bluefin = boat.model == ShowModel::Bowrider || boat.model == ShowModel::Jet;
@@ -749,10 +786,14 @@ void MainMenu::drawMenu(Canvas& c) const {
     c.text(mid, caption(14 * u, .85f), std::format("{:02} / {:02}", m_boat + 1, count), {.5f, .5f});
     for (int i = 0; i < 2; ++i) {
         const auto r = m_arrows[i];
-        m_glass.rect(c, r, faded(kWhite, .13f), 13 * u, m_arrowLit[i]);
+        const float push = m_arrowPress[i].value;
+        const float lit = std::max(m_arrowLit[i], std::clamp(push, 0.f, 1.f));
+        m_glass.rect(c, r, faded(kWhite, .13f + .08f * push), 13 * u, lit);
         const float way = i == 0 ? -1.f : 1.f;
-        arrowIcon(c, r.center() + Point(0, u), 21 * u, rgb(0, .45f), way);
-        arrowIcon(c, r.center(), 21 * u, kWhite, way);
+        const auto at = r.center() + Point(way * (2 * m_arrowLit[i] + 4 * push) * u, 0);
+        const float width = (21 - 3 * push) * u;
+        arrowIcon(c, at + Point(0, u), width, rgb(0, .45f), way);
+        arrowIcon(c, at, width, kWhite, way);
     }
     const char* keys[]{"Length", plane ? "Span" : "Beam", plane ? "Propulsion" : "Drive"};
     const char* values[]{boat.length, boat.beam, boat.drive};
@@ -877,10 +918,18 @@ void MainMenu::drawOption(Canvas& c, int i) {
 
 void MainMenu::drawPill(Canvas& c) const {
     const float side = .5f * m_pill.size().y, y = m_pill.center().y;
-    const ui::TextStyle text = type(1.05f * m_size.text, kInk);
-    // Only a first start spends long on the shaders. It says so.
-    c.text({m_pill.min.x + side, y}, text, m_compiling > 1 ? "Compiling shaders" : "Loading", {0.f, .5f});
-    c.text({m_pill.max.x - side, y}, text, std::format("{}%", int(m_shown * 100.f + .001f)), {1.f, .5f});
+    const auto percent = std::format("{}%", int(m_shown * 100.f + .001f));
+    // Clip in window space, after accounting for the spring on the text vertices.
+    const float split = m_pill.center().x + (m_shown - .5f) * m_pill.size().x * pillScale();
+    const auto label = [&](float left, float right, Color color) {
+        c.list()->PushClipRect({left, 0}, {right, m_window.y}, true);
+        const auto text = type(1.05f * m_size.text, color);
+        c.text({m_pill.min.x + side, y}, text, m_compiling > 1 ? "Compiling shaders" : "Loading", {0.f, .5f});
+        c.text({m_pill.max.x - side, y}, text, percent, {1.f, .5f});
+        c.list()->PopClipRect();
+    };
+    label(0, split, rgb(0x000000));
+    label(split, m_window.x, kWhite);
 }
 
 void MainMenu::render(App& app, app::Frame& frame) {
@@ -921,6 +970,8 @@ void MainMenu::renderPage(app::Frame& frame) {
     PageUniforms p{};
     p.screen = {float(m_pixels.x), float(m_pixels.y), 0, frame.output.hdr() ? frame.output.paperWhite : 0.f};
     p.pill = placed(m_pill);
+    p.pill.z *= pillScale();
+    p.pill.w *= pillScale();
     p.seen = {m_over, 0, loading(), m_shown};
     // Whole squares from the middle, a whole number of pixels each.
     p.turn = {std::max(8.f, std::round(kSquare * m_waveUnit * scale.y)), m_state == State::Turn ? float(m_since) : 0.f,
@@ -973,7 +1024,10 @@ std::optional<double> MainMenu::scenarioValue(std::string_view name) const {
     if (name == "menu_boat") return m_boat;
     if (name == "menu_scene") return m_scene;
     if (name == "show_ready") return m_show && m_show->ready();
+    if (name == "show_lamps") return m_show ? m_show->litCircuits() : 0;
     if (name == "show_time") return m_show ? m_show->time() : 0;
+    if (name == "menu_highlight") return m_highlight.value;
+    if (name == "menu_press") return m_focus < navItems() ? m_press[m_focus].value : 0.f;
     if (name == "menu_focus") return m_settings ? m_option : m_focus;
     if (name == "menu_settings") return double(m_settings);
     if (name == "loading_progress") return m_shown;

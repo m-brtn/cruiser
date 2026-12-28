@@ -41,14 +41,15 @@ public:
         return glares.load(scene, std::move(far));
     }
 
-private:
+    // Close views need only the fixtures, without the distant glints.
+    void add(Scene& scene, Light source, boatlamps::Circuit circuit) {
+        source.castsShadows = false;
+        source.direction = glm::normalize(source.direction);
+        lamps.push_back({source, scene.addLight({.intensity = 0.f}), circuit});
+    }
     void fitLights(Scene& scene, FleetBoat::Type type) {
         using quench::render::LightType;
-        auto fit = [&](Light source, boatlamps::Circuit circuit) {
-            source.castsShadows = false;
-            source.direction = glm::normalize(source.direction);
-            lamps.push_back({source, scene.addLight({.intensity = 0.f}), circuit});
-        };
+        auto fit = [&](Light source, boatlamps::Circuit circuit) { add(scene, source, circuit); };
         const bool harbour = type == FleetBoat::Angler || type == FleetBoat::Pilot;
         const bool squall = type == FleetBoat::Squall;
         const bool thunder = type == FleetBoat::Thunder;
@@ -270,6 +271,13 @@ public:
                                      glm::vec4(back, back + .05f, 4.f, 0)};
         }
         return {};
+    }
+
+    // Only count circuits with a fixture on this particular hull.
+    std::uint32_t litCircuits(const boatlamps::Switches& switches) const {
+        std::uint32_t fitted = 0;
+        for (const auto& lamp : lamps) fitted |= lamp.circuit;
+        return switches.on & fitted;
     }
 
     void unload(Scene& scene) {

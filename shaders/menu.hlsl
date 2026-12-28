@@ -105,10 +105,9 @@ float4 menu_fs(FullscreenOut vin) : SV_Target0 {
     if (seen.z > 0) {
         const float2 at = px - pill.xy;
         const float round_ = pill.w, whole = cover(box(at, pill.zw, round_));
-        // What is full has a round end, too, and lies within the pill.
-        const float right = 2 * pill.z * seen.w - pill.z, reach = 2 * pill.z;
-        const float full = cover(box(at - float2(right - reach, 0), float2(reach, pill.w), round_));
-        c = lerp(c, lerp(hex(0xe6f7f1), hex(0x8af6d6), min(whole, full)), seen.z * whole);
+        const float right = 2 * pill.z * seen.w - pill.z;
+        const float fill = saturate(right - at.x + .5);
+        c = lerp(c, float3(1,1,1), lerp(.16, .82, fill) * seen.z * whole);
     }
     return float4(shown(c), 1);
 }

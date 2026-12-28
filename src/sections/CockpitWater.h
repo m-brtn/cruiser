@@ -1,6 +1,8 @@
 #pragma once
 
-#include <glm/vec3.hpp>
+#include <glm/gtc/matrix_transform.hpp>
+
+#include <algorithm>
 
 #include <array>
 
@@ -75,4 +77,28 @@ inline bool inSquall(glm::vec3 p) {
 }
 inline constexpr Cut sloop{.20f, .55f, -2.61f, 3.01f, {.10f, .66f, .92f, .85f, .60f}};
 
+template <class Desc>
+void apply(Desc& desc, const glm::mat4& hull, const Cut& cut) {
+    const glm::vec3 offset(0, .5f * (cut.bottom + cut.top), .5f * (cut.bow + cut.stern));
+    desc.dryHull = {.transform = glm::translate(hull, offset),
+                    .halfLength = .5f * (cut.stern - cut.bow),
+                    .halfHeight = .5f * (cut.top - cut.bottom),
+                    .halfWidths = cut.widths};
+}
+
+// The eye is in the boat's frame. Sample wave height in world coordinates.
+template <class Height>
+Cut fitSquall(const glm::mat4& hull, glm::vec3 eye, Height height) {
+    if (inSquall(eye)) return squallCabin;
+    auto cut = squall;
+    for (int k = 0; k < 5; ++k) {
+        float sea = 1.f;
+        for (const float x : {-.7f, 0.f, .7f}) {
+            const glm::vec3 p(hull * glm::vec4(x, 0, squallStation(k), 1));
+            sea = std::min(sea, height({p.x, p.z}) - p.y);
+        }
+        cut.widths[k] = squallWidth(k, sea - squallTrough);
+    }
+    return cut;
+}
 } // namespace demo::cockpit

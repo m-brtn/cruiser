@@ -1,9 +1,12 @@
 #include "BoatShow.h"
 
-#include "sections/FleetBoat.h"
+#include "sections/BerthLights.h"
+#include "sections/FleetLights.h"
 #include "sections/Gloss.h"
 
+#include <demo_sand_shaders.h>
 #include <quench/render/Renderer.h>
+#include <quench/water/Water.h>
 
 #include <cmath>
 #include <format>
@@ -41,7 +44,7 @@ constexpr Shot jet[]{
     {3.6f, 42, {3.5, -4.4, 1.45}, {5.4, -2.8, 1.95}, {0, 2.6, .65}, {0, 2.65, .65}},
     {2.4f, 38, {2.7, .45, .5}, {2.9, 3.3, .7}, {.6, 2, .48}, {.6, 4.4, .59}},
     {3, 25, {-.26, 5.4, 1.95}, {.16, 4.3, 1.6}, {.27, 2.8, .86}, {.58, 2.72, .92}},
-    {2.5f, 35, {1.3, 7.6, .02}, {-.4, 7.95, -.1}, {0, 5.46, .06}, {0, 5.46, .04}},
+    {2.5f, 35, {1.55, 8.25, 1.02}, {-.55, 8.05, 1.34}, {0, 5.46, .11}, {0, 5.46, .06}},
     {4, 42, {-5.6, 8.5, 2.6}, {-7.8, 5.1, 2.1}, {0, 3, .65}, {0, 2.92, .68}},
 };
 
@@ -58,10 +61,29 @@ float ramp(float t, float a, float b) {
     return u * u * u * (10.f + u * (6.f * u - 15.f));
 }
 
-void finish(std::string_view path, MaterialDesc& material) {
+void finish(std::string_view path, MaterialDesc& material, SurfaceId lens) {
     if (path.starts_with("menu/")) {
-        if (material.name == "Floor") material.baseColor *= glm::vec4(2.4f, 2.4f, 2.4f, 1);
-        material.roughness = material.name == "Floor" ? .27f : .8f;
+        if (material.name == "Floor") material.baseColor *= glm::vec4(.38f, .38f, .38f, 1);
+        material.roughness = material.name == "Floor" ? .72f : .8f;
+        return;
+    }
+    const bool sport = path.starts_with("vessels/sport-cruiser-");
+    if (sport && material.name == "Cruiser / Light") material.emissive = V(3.6f, 2.85f, 2.04f);
+    if (material.name == "Cruiser / Lens" && path.starts_with("vessels/") &&
+        !path.starts_with("vessels/squall-33-lever")) {
+        if (path.starts_with("vessels/sport-cruiser-wash-")) {
+            material.emissive = V(1.8f, 9.4f, 11.f);
+        } else if (path.starts_with("vessels/sport-cruiser-light-")) {
+            material.surface = lens;
+            material.params[1] = {boatlamps::lensCode, 13.6f, 0, 3.f};
+        } else if (!sport) {
+            const float inset = path.starts_with("vessels/bowrider") ? .63f
+                                : path.starts_with("vessels/squall") ? .91f
+                                : path.starts_with("vessels/pilot")  ? 1.21f
+                                                                     : .065f;
+            material.surface = lens;
+            material.params[1] = {boatlamps::lensCode, boatlamps::lensGlow, inset, 0};
+        }
         return;
     }
     gloss::finish(material);
@@ -79,66 +101,125 @@ struct BoatShow::Studio {
     assets::AssetManager manager;
     render::SceneAssets models;
     FleetBoat boat;
-    std::vector<ModelInstanceId> parts;
+    struct Part {
+        ModelInstanceId id;
+        M rest;
+    };
+    std::vector<Part> parts;
+    FleetLights fixtures;
+    render::SurfaceId lens{};
+    water::WaterDesc pool;
+    water::Waves waves;
+    water::Surface surface;
+
+    // Studio approximation of an anchored craft. Fit the long waves under the waterplane.
+    // The short ripples change the reflections without shaking the model or camera.
+    M afloat() {
+        surface.evaluate(waves, elapsed);
+        const float k = showBoats[index].scale;
+        float height = 0, across = 0, along = 0;
+        for (int j = -2; j <= 2; ++j) {
+            for (int i = -1; i <= 1; ++i) {
+                const float h = surface.height({i * k, j * 2.f * k});
+                height += h;
+                across += i * h;
+                along += j * h;
+            }
+        }
+        // Least squares on the symmetric grid. Allow a little less roll than the water slope.
+        const float roll = .68f * std::atan(across / (10 * k));
+        const float pitch = -std::atan(along / (60 * k));
+        const M origin = glm::translate(M(1), V(0, height / 15, 0));
+        return glm::rotate(glm::rotate(origin, pitch, V(1, 0, 0)), roll, V(0, 0, 1));
+    }
+
+    void waterline(const M& hull, V eye) {
+        pool.dryHull = {};
+        switch (showBoats[index].model) {
+        case ShowModel::Sport: cockpit::apply(pool, hull, cockpit::sport); break;
+        case ShowModel::Bowrider: cockpit::apply(pool, hull, cockpit::launch); break;
+        case ShowModel::Pilot: cockpit::apply(pool, hull, cockpit::pilot); break;
+        case ShowModel::Jet: cockpit::apply(pool, hull, cockpit::jet); break;
+        case ShowModel::Squall:
+            cockpit::apply(pool, hull,
+                           cockpit::fitSquall(hull, V(glm::inverse(hull) * glm::vec4(eye, 1)),
+                                              [&](glm::vec2 p) { return surface.height(p); }));
+            break;
+        case ShowModel::Cay: break;
+        }
+        scene.setWater(pool);
+    }
+
+    void add(std::string_view path, M rest) { parts.push_back({models.addModel(models.loadModel(path), rest), rest}); }
     // Neutral poses, with the same catalogue origins as the fittings in Free cruise.
     void assemble(ShowModel model) {
         const auto group = [&](V origin, std::initializer_list<const char*> names) {
-            for (const char* name : names) {
-                auto source = models.loadModel(std::format("vessels/{}-lod0.qmodel", name));
-                parts.push_back(models.addModel(source, glm::translate(M(1), origin)));
-            }
+            for (const char* name : names)
+                add(std::format("vessels/{}-lod0.qmodel", name), glm::translate(M(1), origin));
         };
         switch (model) {
         case ShowModel::Jet: boat.load(models, FleetBoat::Jet); break;
         case ShowModel::Squall: boat.load(models, FleetBoat::Squall); break;
         case ShowModel::Cay:
-            parts.push_back(models.addModel(models.loadModel("aircraft/Cay172Flight.qmodel"),
-                                            glm::rotate(M(1), glm::pi<float>(), V(0, 1, 0))));
+            add("aircraft/Cay172Flight.qmodel", glm::rotate(M(1), glm::pi<float>(), V(0, 1, 0)));
             break;
         case ShowModel::Sport:
-            group({0, -1.04f, .22755146f}, {"sport-cruiser",
-                                            "sport-cruiser-aft",
-                                            "sport-cruiser-array",
-                                            "sport-cruiser-glazing",
-                                            "sport-cruiser-guard",
-                                            "sport-cruiser-levers",
-                                            "sport-cruiser-light",
-                                            "sport-cruiser-port-aft",
-                                            "sport-cruiser-port-fore",
-                                            "sport-cruiser-port-leg",
-                                            "sport-cruiser-port-lens",
-                                            "sport-cruiser-port-pane",
-                                            "sport-cruiser-port-screen",
-                                            "sport-cruiser-rig",
-                                            "sport-cruiser-roof-cars",
-                                            "sport-cruiser-roof-frame",
-                                            "sport-cruiser-roof-pane",
-                                            "sport-cruiser-seating",
-                                            "sport-cruiser-shell",
-                                            "sport-cruiser-shield",
-                                            "sport-cruiser-station",
-                                            "sport-cruiser-stbd-aft",
-                                            "sport-cruiser-stbd-fore",
-                                            "sport-cruiser-stbd-leg",
-                                            "sport-cruiser-stbd-lens",
-                                            "sport-cruiser-stbd-pane",
-                                            "sport-cruiser-stbd-screen",
-                                            "sport-cruiser-sundeck",
-                                            "sport-cruiser-wash",
-                                            "sport-cruiser-wheel"});
+            fixtures.add(scene, berth::sportMast(), boatlamps::Mast);
+            fixtures.add(scene, berth::sportRoof(), boatlamps::Cabin);
+            for (float side : {-1.f, 1.f}) {
+                fixtures.add(scene, berth::sportSteps(side), boatlamps::Cabin);
+                fixtures.add(scene, berth::sportCockpit(side), boatlamps::Cabin);
+                fixtures.add(scene, berth::sportWash(side), boatlamps::Underwater);
+            }
+            group(-cockpit::sportOrigin, {"sport-cruiser",
+                                          "sport-cruiser-aft",
+                                          "sport-cruiser-array",
+                                          "sport-cruiser-glazing",
+                                          "sport-cruiser-guard",
+                                          "sport-cruiser-levers",
+                                          "sport-cruiser-light",
+                                          "sport-cruiser-port-aft",
+                                          "sport-cruiser-port-fore",
+                                          "sport-cruiser-port-leg",
+                                          "sport-cruiser-port-lens",
+                                          "sport-cruiser-port-pane",
+                                          "sport-cruiser-port-screen",
+                                          "sport-cruiser-rig",
+                                          "sport-cruiser-roof-cars",
+                                          "sport-cruiser-roof-frame",
+                                          "sport-cruiser-roof-pane",
+                                          "sport-cruiser-seating",
+                                          "sport-cruiser-shell",
+                                          "sport-cruiser-shield",
+                                          "sport-cruiser-station",
+                                          "sport-cruiser-stbd-aft",
+                                          "sport-cruiser-stbd-fore",
+                                          "sport-cruiser-stbd-leg",
+                                          "sport-cruiser-stbd-lens",
+                                          "sport-cruiser-stbd-pane",
+                                          "sport-cruiser-stbd-screen",
+                                          "sport-cruiser-sundeck",
+                                          "sport-cruiser-wash",
+                                          "sport-cruiser-wheel"});
             break;
         case ShowModel::Bowrider:
-            group({0, -.385f, .019442f}, {"bowrider-hull", "bowrider-wheel", "bowrider-gate", "bowrider-lanyard"});
-            group({0, -.737f, 3.375716f},
+            fixtures.add(scene, berth::bowStaff(), boatlamps::White);
+            for (float side : {-1.f, 1.f}) fixtures.add(scene, berth::bowWash(side), boatlamps::Underwater);
+            group(Bowrider::hullOrigin, {"bowrider-hull", "bowrider-wheel", "bowrider-gate", "bowrider-lanyard"});
+            group(Bowrider::driveOrigin,
                   {"bowrider-mount", "bowrider-tilt", "bowrider-drive", "bowrider-prop", "bowrider-harness"});
             break;
         case ShowModel::Pilot:
+            fixtures.fitLights(scene, FleetBoat::Pilot);
             group({0, -1.309f, 0},
                   {"pilot-boat", "pilot-boat-compass", "pilot-boat-deck", "pilot-boat-prop", "pilot-boat-remote",
                    "pilot-boat-rudder", "pilot-boat-selector", "pilot-boat-upper-compass", "pilot-boat-upper-remote",
                    "pilot-boat-upper-selector", "pilot-boat-upper-wheel", "pilot-boat-wheel"});
             break;
         }
+        if (boat) fixtures.fitLights(scene, boat.type);
+        boat.switchLamps(model != ShowModel::Cay, false);
+        if (model == ShowModel::Sport) boat.lamps = boatlamps::cruiserWhite(boat.lamps);
     }
     std::array<render::LightId, 12> lights{};
     int index = -1, shot = -1;
@@ -146,7 +227,10 @@ struct BoatShow::Studio {
     bool complete = false, error = false;
 
     explicit Studio(app::App& app)
-        : scene(app.device()), manager(app.jobs()), models(scene, manager, {.configureMaterial = finish}) {}
+        : scene(app.device()), manager(app.jobs()),
+          models(scene, manager, {.configureMaterial = [this](std::string_view path, MaterialDesc& material) {
+                     finish(path, material, lens);
+                 }}) {}
 
     // Quench draws its rectangular emitters. Keep the six overhead boxes and use spots
     // for the side strips in view. Brightness is an estimate in the real-time renderer.
@@ -213,6 +297,9 @@ BoatShow::~BoatShow() = default;
 Result<void> BoatShow::init(app::App& app) {
     render::RenderSettings settings;
     settings.sky = false;
+    settings.water = render::Water::Medium;
+    settings.waterWakes = settings.waterCaustics = false;
+    settings.waterReflections = true;
     settings.shadowCascades = 0;
     settings.localLightShadows = app.mobile() ? 1 : 4;
     settings.localShadowMapSize = app.mobile() ? 256 : 512;
@@ -230,6 +317,29 @@ Result<void> BoatShow::init(app::App& app) {
                              .sunDisc = V(0),
                              .skyAmbient = {.09, .108, .13},
                              .groundAmbient = V(.095f)});
+    const auto& pack = shaders::demo_sand;
+    auto lens = m->renderer->addSurface({.vertexShader = pack.find("surface_vs"),
+                                         .fragmentShader = pack.find("surface_fs"),
+                                         .basicFragmentShader = pack.find("surface_basic_fs"),
+                                         .localShadowFragmentShader = pack.find("surface_local_shadows_fs"),
+                                         .gbufferShader = pack.find("surface_gbuffer_fs"),
+                                         .name = "studio lamp lenses"});
+    if (!lens) return Error{lens.error()};
+    m->lens = *lens;
+    auto& pool = m->pool;
+    pool.sea.windSpeed = 1.65f;
+    pool.sea.windDirection = {.86f, .51f};
+    pool.sea.fetch = 1200;
+    pool.sea.swellHeight = .065f;
+    pool.sea.swellPeriod = 3.8f;
+    pool.sea.swellDirection = {-.65f, .76f};
+    pool.sea.choppiness = .4f;
+    pool.sea.amplitude = .72f;
+    pool.look.absorption = V(.095f);
+    pool.look.scattering = V(.012f);
+    pool.look.foam = pool.look.whitecaps = 0;
+    m->scene.setWater(pool);
+    m->waves = water::Waves(pool.sea, {.cascades = 2, .resolution = 64});
     // The long tracks for Sport Cruiser need more room behind the camera. Keep the floor at its original height.
     m->models.addModel(m->models.loadModel("menu/cyclorama.qmodel"), glm::scale(M(1), V(1.7f, 1, 1.7f)));
     return {};
@@ -238,11 +348,13 @@ Result<void> BoatShow::init(app::App& app) {
 bool BoatShow::ready() const { return m->complete; }
 bool BoatShow::failed() const { return m->error; }
 float BoatShow::time() const { return m->elapsed; }
+unsigned BoatShow::litCircuits() const { return m->fixtures.litCircuits(m->boat.lamps); }
 
 void BoatShow::update(int index, float dt) {
     if (index != m->index) {
+        m->fixtures.unload(m->scene);
         if (m->boat) m->boat.unload(m->models);
-        for (auto part : m->parts) m->models.removeModel(part);
+        for (const auto& part : m->parts) m->models.removeModel(part.id);
         m->parts.clear();
         m->index = index;
         m->assemble(showBoats[index].model);
@@ -264,14 +376,13 @@ void BoatShow::render(app::Frame& frame) {
     const auto shots = rib       ? std::span<const Shot>(squall)
                        : m->boat ? std::span<const Shot>(jet)
                                  : std::span<const Shot>(exterior);
-    float t = m->elapsed;
+    float duration = 0;
+    for (const auto& shot : shots) duration += shot.duration;
+    float t = std::fmod(m->elapsed, duration);
     int i = 0;
     while (t >= shots[i].duration) {
         t -= shots[i].duration;
-        if (++i == int(shots.size())) {
-            i = 0;
-            m->elapsed = t;
-        }
+        if (++i == int(shots.size())) i = 0;
     }
     const Shot& s = shots[i];
     const bool cut = i != m->shot;
@@ -279,18 +390,32 @@ void BoatShow::render(app::Frame& frame) {
     const float u = t / s.duration;
     const float aspect = float(frame.width) / float(frame.height);
     m->illuminate(i, t, u, aspect);
-    const M hull = glm::translate(M(1), V(0, 0, rib ? Rib::aft : 0.f));
+    const M pose = m->afloat();
+    for (const auto& part : m->parts) {
+        m->models.setTransform(part.id, pose * part.rest, cut);
+        if (m->boat.lamps.on)
+            m->models.setInstanceColor(part.id, glm::vec4(1),
+                                       boatlamps::custom({}, m->boat.lamps, boatlamps::turn(pose)));
+    }
+    const M hull = glm::translate(pose, V(0, 0, rib ? Rib::aft : 0.f));
     const float spin = rib && (i == 0 || i == 11) ? t * (i == 0 ? 2.2f : 1.5f) : 0;
-    if (m->boat)
-        m->boat.place(
-            m->models, hull, 0, 0, cut,
-            {.surface = {}, .throttle = 0, .speed = 0, .capsized = false, .revs = 0, .screws = {-spin, spin}});
+    if (m->boat) {
+        m->boat.place(m->models, hull, 0, 0, cut,
+                      {.surface = {},
+                       .throttle = 0,
+                       .speed = 0,
+                       .capsized = false,
+                       .lamps = true,
+                       .revs = 0,
+                       .screws = {-spin, spin}});
+        m->boat.drench(m->models, {}, hull);
+    }
     if (rib && i == 10) {
         // Saltwind squall_doors.swing(.98), in world coordinates, for the cabin pass.
         const V axis(0, .894427f, .447213f), pin(-.3822f, .00313f, -2.836261f);
         const M open = glm::rotate(glm::translate(M(1), pin), 1.4709635f, axis);
         m->models.setTransform(m->boat.models[0][FleetBoat::Gear + int(Rib::Door)],
-                               glm::translate(open, -pin - Rib::packOrigin), cut);
+                               pose * glm::translate(open, -pin - Rib::packOrigin), cut);
     }
     const auto world = [&](V p) {
         if (m->boat) return V(p.x, p.z, p.y - (rib ? 5.2f : 2.9f));
@@ -303,17 +428,23 @@ void BoatShow::render(app::Frame& frame) {
     }
     const bool wide = !m->boat ? i != 1 : rib ? i == 5 || i == 12 : i == 0 || i == 4;
     const bool pilot = showBoats[m->index].model == ShowModel::Pilot;
-    const float margin = !wide ? 1.f : pilot ? 1.24f : 1.11f;
+    // Look past the name and keep the stern lights clear of the specifications.
+    const bool astern = (!m->boat && i == 2) || (m->boat && !rib && i == 4);
+    const float margin = !wide ? 1.f : astern ? 1.28f : pilot ? 1.24f : 1.11f;
     const float fov = 2 * std::atan(18.f * margin / (s.lens * std::clamp(aspect, .54f, 16.f / 9.f)));
-    if (wide) target.y += (aspect > 1.1f ? .043f : .025f) * glm::distance(eye, target);
+    if (wide && !astern) target.y += (aspect > 1.1f ? .043f : .025f) * glm::distance(eye, target);
     if (aspect > 1.1f) {
         // Leave room for the maker and name at the upper left.
         const V right = glm::normalize(glm::cross(target - eye, V(0, 1, 0)));
-        target -= right * ((wide ? .22f : .10f) * glm::distance(eye, target) * std::tan(fov * .5f) * aspect);
+        const float shift = astern ? -.045f : wide ? .22f : .10f;
+        target -= right * (shift * glm::distance(eye, target) * std::tan(fov * .5f) * aspect);
     }
-    m->renderer->render(
-        m->scene,
-        {.view = glm::lookAt(eye, target, V(0, 1, 0)), .fovY = fov, .nearPlane = .01f, .cut = cut, .time = m->elapsed},
-        frame.commands, frame.target, frame.output);
+    M view = glm::lookAt(eye, target, V(0, 1, 0));
+    if ((rib && i >= 7 && i <= 10) || (m->boat && !rib && i == 2)) view *= glm::inverse(pose);
+    const V camera(glm::inverse(view)[3]);
+    m->waterline(hull, camera);
+    m->fixtures.update(m->scene, 0, hull, m->boat.lamps, camera, 1.f);
+    m->renderer->render(m->scene, {.view = view, .fovY = fov, .nearPlane = .01f, .cut = cut, .time = m->elapsed},
+                        frame.commands, frame.target, frame.output);
 }
 } // namespace demo

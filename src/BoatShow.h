@@ -33,6 +33,7 @@ public:
     void render(quench::app::Frame& frame);
     bool ready() const;
     float time() const;
+    unsigned litCircuits() const;
     bool failed() const;
 
 private:
