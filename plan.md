@@ -209,19 +209,9 @@ drives on the speedboat when sizing per-engine state and effects.
 
   [Fleet](README.md#harbour-fleet) · [Boat models](assets_src/vessels/CREDITS.md) · [Rules for models](AGENTS.md#model-sourcing)
 
-- [ ] **Replace the eelgrass built in code with Saltwind models.** Today the game bends every blade in the home lagoon
-  as its own ribbon. Three beds near the camera took 41 MiB of mesh memory, before their copy for ray tracing.
-  A trial with copies of 12 tufts of the same blades freed about 100 MiB with rays on, at the same frame time.
-  Build several different tufts in Saltwind with all their detail levels, then place them as instances in the same beds.
-  Vary the tufts, their angle, size and tint so that no pattern shows, and keep them leaning with the current.
-  Check that the roots sit on the sand, that levels change unnoticed as the camera swims in
-  and that memory and frame time by the beds are lower than before.
-
-  [How a blade is built](src/sections/Reef.h#L11-L48) · [Loading the beds by distance](src/sections/EelgrassStream.h) · [Eelgrass views](scenarios/water_eelgrass.txt) · [Rules for models](AGENTS.md#model-sourcing)
-
-- [ ] **Plant the eelgrass in the archipelago.** Do this after the Saltwind tufts above have replaced the grass of
-  the home lagoon. The free cruise among the keys has no underwater grass today. Use the same models there.
-  Model them with care for this level: study photographs of real eelgrass meadows first and compare the result with them
+- [ ] **Plant the remaining keys of the archipelago.** The home lagoon and Saltwind yard now share
+  [four Saltwind tufts](assets_src/strand/CREDITS.md). Keep the same [streaming and motion](src/sections/EelgrassStream.h)
+  on the other keys. Compare photographs of real seagrass meadows with the result
   side by side. Plant meadows of different shape and density on the sheltered sand, thinning towards their edges,
   with bare sand, reef and boat channels left clear.
   Check the meadows from under the water, from the helm through clear water and from the plane.

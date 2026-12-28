@@ -13,6 +13,36 @@
 #include "TreeSway.hlsli"
 
 void plantSway(inout QuenchVertexIn v, InstanceData instance) {
+    // Submerged runners. A long surge crosses several tufts together.
+    // The local X axis follows the current. UV.y is distance along each
+    // blade, so even a curled tip can move while the foot stays fixed.
+    if (instance.custom.w == -0.625) {
+        const float t = quenchFrame.windTime.x;
+        const float u = saturate(v.uv.y);
+        const float2 root = mul(instance.model, float4(0,0,0,1)).xz;
+        // A slow surge travels through the bed. The shorter returning
+        // wave reaches the middle of a blade well before the curled tip.
+        const float2 p = v.position.xz;
+        const float eddy = sin(dot(root, float2(2.74, 3.13)));
+        const float wave = dot(root, float2(.94, -.69)) - 1.94*t + .63*eddy;
+        const float leaf = dot(p, float2(3.2, -2.7));
+        const float strength = .82 + .18*sin(.77*t + dot(root, float2(.51, .84)));
+        const float surge = wave + 1.42*u + .52*leaf;
+        const float roll = 4.82*u - 2.67*t + dot(root, float2(-1.07, .83)) + leaf;
+        const float2 drift = float2(.065*sin(surge) + .032*sin(roll),
+                                    .033*cos(roll + .57*eddy) + .018*cos(surge));
+        // Height favours the longer leaves without freezing a downward
+        // pointing tip. Shorten the vertical chord as the leaf bends.
+        const float weight = strength * u * (.48 + .52*saturate(v.position.y * 6.4));
+        const float2 offset = weight * drift;
+        v.position.xz += offset;
+        v.position.y -= min(.25*v.position.y, dot(offset,offset) / max(.09, 2*v.position.y));
+        const float2 slope = float2(.0923*cos(surge) + .1542*cos(roll),
+                                    -.1591*sin(roll + .57*eddy) - .0256*sin(surge));
+        v.normal.y -= dot(v.normal.xz, drift + u*slope) * (4.4*strength);
+        v.normal = normalize(v.normal);
+        return;
+    }
     // Potted plants use custom.rgb for corolla colour.
     if (instance.custom.w == -0.25) {
         quenchWindSwayAbout(v.position, v.normal, instance, float3(0,0,0), 0.47, 5.2, 0.0);
@@ -61,6 +91,11 @@ QuenchSurface foliage(QuenchSurfaceInput i) {
     const float strand = quenchMaterial.params[3].y;
     if (strand > 0.5) i.normal.y = abs(i.normal.y);
     QuenchSurface s = quenchStandardSurface(i);
+    if (i.custom.w == -0.625) {
+        s.normal = normalize(float3(s.normal.x,abs(s.normal.y)+0.48,s.normal.z));
+        s.emissive += 0.32 * quenchFrame.skyAmbient.rgb * s.albedo;
+        return s;
+    }
     if (strand > 0.5) {
         s.backlightTint = float3(1.38,1.19,0.82);
         if (strand < 1.5) {

@@ -43,7 +43,7 @@
 #include "DeckCamera.h"
 #include "Demo.h"
 #include "DriveWash.h"
-#include "EelgrassStream.h"
+#include "YardSeabed.h"
 #include "EngineMenu.h"
 #include "EngineRevs.h"
 #include "FastbackModel.h"
@@ -1102,7 +1102,7 @@ public:
         auto bed = groundMesh(bluffs);
         const auto ground = coastalSurface(s, bed, "lagoon floor");
         if (!ground) return Error{ground.error()};
-        if (auto result = plantReef(s, c.sand, bed); !result) return result;
+        if (auto result = plantReef(s, c.sand, c.plants, bed); !result) return result;
         bed = {};
         Pier wharfModel;
         wharfModel.mainPier();
@@ -3740,7 +3740,7 @@ public:
             ship.m_cruiser = id == Vessel::Cruiser;
             ship.m_boat.ride = .02f;
         }
-        if (auto r = plantReef(s, c.sand, bed); !r) return r;
+        if (auto r = plantReef(s, c.sand, c.plants, bed); !r) return r;
         Slices::breathe();
         const auto bulb = addMesh(s, sphereMesh(1.0f, 10, 16));
         if (!bulb) return Error{bulb.error()};
@@ -6545,11 +6545,7 @@ public:
                           m_eelgrass.visible);
         if (name == "grass_visible") return m_eelgrass.visible;
         if (name == "grass_tufts") return m_eelgrass.tufts;
-        if (name == "grass_resident") return m_eelgrass.resident;
         if (name == "grass_mb") return double(m_eelgrass.bytes) / 1048576.;
-        if (name == "grass_misses") return m_eelgrass.misses;
-        if (name == "grass_pending") return m_eelgrass.pending;
-        if (name == "grass_failures") return m_eelgrass.failures;
         if (name == "town_batches") return double(m_district.size());
         if (name == "inland_buildings") return double(m_blocks);
         if (name == "beacon_x") return m_beaconAxis.x;
@@ -6888,10 +6884,6 @@ public:
         if (name == "texture_fit" && flag) {
             m_coarseTime = 0;
             return textures::setFit(*m_scans, *flag);
-        }
-        if (name == "grass_copies" && flag) {
-            m_eelgrass.setCopies(*m_scene, *flag);
-            return true;
         }
         // The choices of the graphics page as its file keeps them.
         if (name == "helm_graphics" && m_menu && (m_helm || m_strategy)) {
@@ -8831,35 +8823,33 @@ private:
         });
     }
 
-    Result<void> plantReef(Scene& scene, SurfaceId shore, const MeshData& bed) {
+    Result<void> plantReef(Scene& scene, SurfaceId shore, SurfaceId plants, const MeshData& bed) {
         island::Reef reef;
         reef.grow(bed);
         if (!openSea()) lagoonLedges(reef);
         m_colonies = reef.colonies;
         if (auto r = loadReefModels(scene, shore); !r) return r;
+        if (!openSea() || m_survey) {
+            if (auto r = m_eelgrass.load(scene, plants); !r) return r;
+            if (m_survey) bay::plantYardBed(*m_survey, reef, m_eelgrass);
+        }
         m_reefRocks.reserve(reef.sites.size());
         for (const auto& r : reef.sites) {
             // Sink the lowest bedding plane into the local support triangle.
             const auto foot = r.root - .18f * r.height * r.normal;
             const auto slope = glm::mat4_cast(glm::quat(island::up, r.normal));
             const auto pose = glm::translate(glm::mat4(1), foot) * slope *
-                              placed({}, {r.radius, r.height, r.radius}, r.yaw);
+                              placed({}, {r.radius, r.height, r.radius * r.aspect}, r.yaw);
             m_reefRocks.push_back({pose, {r.tint, 1}, r.radius, r.variant});
         }
         if (openSea()) return {};
         m_corals.settle(
             *m_jobs, {-520, -470}, {640, 700}, -1.3f, [](glm::vec2 p) { return reefCover(p, groundAt(p)); },
             [](glm::vec2 p) { return strandHeight(p); });
-        // Short draws around the swimming spots. Each shoot is seated on
-        // the drawn triangle, including the finer grid inside the spit.
-        const auto grass = scene.addMaterial({.surface = shore,
-                                              .roughness = 0.74f,
-                                              .doubleSided = true,
-                                              .params = {glm::vec4(0), glm::vec4(-9, 0, 0, 0)},
-                                              .name = "eelgrass"});
+        // Keep the lagoon's sand channels and exclusions around the ledges.
         Random rng{0x5eaf12u};
         for (glm::vec2 centre : kBeds) {
-            std::vector<island::Shoot> blades;
+            std::vector<island::EelgrassStream::Root> roots;
             std::vector<glm::vec3> stones;
             for (const auto& site : reef.sites) {
                 const auto p = glm::vec2(site.root.x, site.root.z);
@@ -8871,24 +8861,17 @@ private:
                     return glm::dot(d, d) < stone.z * stone.z;
                 });
             };
-            for (int j = 0; j < 5000; ++j) {
-                const auto runner = centre + glm::vec2(rng.uniform(-8.f, 8.f), rng.uniform(-8.f, 8.f));
-                const float cover = bedCover(runner);
-                if (rng.uniform() >= cover || blocked(runner)) continue;
-                // Short turf colonises crevices. Only sheltered sand carries tall leaves.
-                const float reach = 1.f - .43f * groundAt(runner).rock;
-                const float length = rng.uniform(.41f, .96f) * (.54f + .46f * cover) * reach;
-                for (int shoot = 0; shoot < 4; ++shoot) {
-                    const auto p = runner + glm::vec2(rng.uniform(-0.2f, 0.2f), rng.uniform(-0.105f, 0.105f));
-                    const float h = strandHeight(p);
-                    if (h > -0.78f || h < -7.5f || blocked(p)) continue;
-                    const float size = length * rng.uniform(0.58f, 1.f);
-                    blades.push_back(island::Shoot::place(rng, {p.x, h - 0.022f, p.y}, std::min(size, -h - 0.37f)));
-                }
+            for (int j = 0; j < 810; ++j) {
+                const auto p = centre + glm::vec2(rng.uniform(-8.f, 8.f), rng.uniform(-8.f, 8.f));
+                const float cover = bedCover(p);
+                if (rng.uniform() >= cover || blocked(p)) continue;
+                const float h = strandHeight(p);
+                if (h > -.78f || h < -7.5f) continue;
+                const float reach = (1.f - .39f * groundAt(p).rock) * (.68f + .32f * cover);
+                roots.push_back({p, std::min(rng.uniform(.96f, 1.59f) * reach, (-h - .37f) / .58f)});
             }
-            m_eelgrass.add(centre, std::move(blades), grass);
+            m_eelgrass.add(centre, roots, [](glm::vec2 p) { return strandHeight(p); }, rng);
         }
-        m_eelgrass.height = [](glm::vec2 p) { return strandHeight(p); };
         return {};
     }
 
@@ -8918,7 +8901,7 @@ private:
             m_corals.update(*m_scene, eye, range / 170.f);
             m_corals.follow(*m_scene, eye, range / 170.f);
         }
-        m_eelgrass.update(*m_jobs, *m_scene, eye, range);
+        m_eelgrass.update(*m_scene, eye, range);
     }
 
     // Grey boulders on the exposed shores.

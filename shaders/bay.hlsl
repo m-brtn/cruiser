@@ -142,9 +142,33 @@ QuenchSurface bay(QuenchSurfaceInput i) {
             const float ripple = sin(phase) * shows(0.29, w) * patches;
             const float rough = 0.83 + 0.19 * small + 0.34 * fineGrain + 0.10 * ripple + 0.14 * clumps;
             const float3 mud = lerp(fines, grit, patches) * rough * (1.0 - 0.31 * shelf);
-            bed = lerp(bed, mud, basin);
-            bedSlope += basin * (float2(0.089, -0.032) * ripple +
-                (0.028 + 0.034 * fans) * shows(1.1, w) * float2(nearby.x.z, nearby.y.z));
+            // The dark runners remain visible long after the individual
+            // blades disappear. Exposed bars wind through the meadow.
+            const float shelter = smoothstep(0.20, 0.55, soil.w + 0.42*clumps + 0.17*(mid-0.5));
+            const float3 barsAndSilt = lerp(mud, foot * 1.38, 0.73 * fans);
+            bed = lerp(bed, lerp(barsAndSilt, grass, 0.82 * shelter), basin);
+            // Strong derivatives of the packed reef noise read as rows
+            // of identical chips. Keep only a low layer of grain in silt.
+            const float2 gritSlope = .0032 * shows(.12, w) * float2(nearby.x.z, nearby.y.z);
+            bedSlope = lerp(bedSlope, gritSlope + float2(.048, -.017) * ripple, basin);
+        }
+        // The channel opens onto a shallow, undredged shelf to the north.
+        // The coverage comes from the same survey as the meadow roots.
+        const float shelfEdge = smoothstep(82., 94., -dock.y) * (1.-smoothstep(149., 168., -dock.y))
+                              * smoothstep(-6., 6., dock.x) * (1.-smoothstep(61., 83., dock.x));
+        [branch] if (shelfEdge > 0.) {
+            // Break the eight-metre grid at the edges of the meadow, where
+            // the water is clear enough to see the gaps between runners.
+            const float2 curl = float2(valueNoise(dock*.091), valueNoise(.16*dock.yx + 71.3)) - .5;
+            const float2 shift = 7.6*curl + 2.8*(far.xy-.5);
+            const float cover = quenchTexture1.SampleLevel(quenchSampler1, bayUV(xz + shift), 0).w;
+            const float fringe = .52*(small-.5) + .27*(far.x-.5) + .25*(near.w-.5);
+            const float runners = smoothstep(.16,.66,cover + fringe) * smoothstep(.39,1.02,depth);
+            const float3 sand = lerp(foot * 1.36, float3(.63,.53,.39), smoothstep(.35,1.15,depth))
+                              * (.98 + .23*(small-.5) + .16*(near.z-.5));
+            const float3 turfBed = lerp(grass, float3(.184,.169,.103), .23+.49*(small-.5));
+            bed = lerp(bed, lerp(sand, turfBed, .94*runners), shelfEdge);
+            bedSlope = lerp(bedSlope, .0031*shows(.12,w)*float2(nearby.x.z, nearby.y.z), shelfEdge);
         }
         s.albedo = bed;
         s.normal = n;

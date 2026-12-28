@@ -126,6 +126,10 @@ set(cruiser_models
     strand/strand-grass-lod2.glb strand/strand-grass-lod3.glb
     strand/strand-daisies-lod0.glb strand/strand-daisies-lod1.glb
     strand/strand-daisies-lod2.glb strand/strand-daisies-lod3.glb
+    strand/eelgrass-1-lod0.glb strand/eelgrass-1-lod1.glb strand/eelgrass-1-lod2.glb strand/eelgrass-1-lod3.glb
+    strand/eelgrass-2-lod0.glb strand/eelgrass-2-lod1.glb strand/eelgrass-2-lod2.glb strand/eelgrass-2-lod3.glb
+    strand/eelgrass-3-lod0.glb strand/eelgrass-3-lod1.glb strand/eelgrass-3-lod2.glb strand/eelgrass-3-lod3.glb
+    strand/eelgrass-4-lod0.glb strand/eelgrass-4-lod1.glb strand/eelgrass-4-lod2.glb strand/eelgrass-4-lod3.glb
     strand/reef-cleft-lod0.glb strand/reef-cleft-lod1.glb strand/reef-cleft-lod2.glb strand/reef-cleft-lod3.glb
     strand/reef-scarp-lod0.glb strand/reef-scarp-lod1.glb strand/reef-scarp-lod2.glb strand/reef-scarp-lod3.glb
     strand/reef-spur-lod0.glb strand/reef-spur-lod1.glb strand/reef-spur-lod2.glb strand/reef-spur-lod3.glb
@@ -719,7 +723,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     set_tests_properties(water_angler PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     foreach(view isles_squall isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
                  isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
-                 isles_yard_shadows isles_yard_apron isles_clouds isles_showers)
+                 isles_yard_shadows isles_yard_apron isles_yard_bed isles_clouds isles_showers)
         set(yard_window --frame-size 960x540)
         if(view STREQUAL isles_yard_touch)
             set(yard_window --mobile --window 844x390)

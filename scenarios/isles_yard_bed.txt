@@ -1,0 +1,63 @@
+# Clear water at the fixed marina, the north shoulder and the swept lane.
+section isles
+windows off
+set cruise day
+set helm_hud 0
+set sky clear
+set clouds off
+set wind 1.7
+set swell .085
+set time_of_day 9.25
+until assets_loading == 0 60
+set boat_x -2247.38
+set boat_z -2705.45
+set boat_yaw 90
+set drone -2262,28,-2682,276,-73,50
+wait .35
+until bay_ready == 1 60
+expect yard_min_depth > 4.5
+capture fingers.png
+set drone -2272,-3.7,-2679,334,-13,62
+wait .3
+until bay_ready == 1 60
+expect grass_visible >= 3
+expect grass_tufts > 100
+expect grass_mb < 2
+capture runners.png
+wait 1.2
+capture surge.png
+# Keep the same pile and sand gaps in both shots. Only the leaves
+# and underwater light should move.
+set drone -2271.2,-1.47,-2678,218,-76,62
+wait .35
+until bay_ready == 1 60
+expect grass_tufts > 1000
+capture blades.png
+wait .64
+capture curl.png
+set drone -2276,-1.13,-2839,314,-15,56
+wait .3
+until bay_ready == 1 60
+expect grass_tufts > 100
+capture shoulder.png
+# Follow the sand out to the deeper, submerged stones on both banks.
+set drone -2215,-2.93,-2845,300,-17,60
+wait .35
+until bay_ready == 1 60
+capture north_rocks.png
+set drone -2247,-3.1,-2648,269,-18,56
+wait .35
+until bay_ready == 1 60
+capture south_rocks.png
+# Check the meadow after the leaves disappear. No boulders on the flat.
+set drone -2208,75,-2843,267,-49,48
+wait .35
+until bay_ready == 1 60
+expect grass_tufts == 0
+capture north_beach.png
+set drone -2164,142,-2741,268,-53,51
+wait .35
+until bay_ready == 1 60
+expect grass_tufts == 0
+capture basin.png
+quit

@@ -1666,12 +1666,6 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         s.coatRoughness = quenchMaterial.coat.y;
         s.coatReflectance = quenchMaterial.coat.z;
     } else s = quenchStandardSurface(i);
-    if (quenchMaterial.params[1].x < -8.5) {
-        // Thin leaves transmit skylight through either face.
-        s.normal = normalize(float3(s.normal.x,abs(s.normal.y)+0.48,s.normal.z));
-        s.emissive += 0.32 * quenchFrame.skyAmbient.rgb * s.albedo;
-        return s;
-    }
     if (quenchMaterial.params[1].x < -7.5) {
         // Smoked laminate over a dark cabin. Its clear layer mirrors the sea and the sky.
 #if defined(CRUISER_BOATS)

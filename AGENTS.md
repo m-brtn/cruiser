@@ -417,7 +417,16 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   the pier head, all three lines and the space to cast off. Switch boats
   and check that occupied berths stay occupied. Keep boats on stands off
   the local chart.
-- Run `ctest --preset release -R '^(isles_yard|berth_clearance)'` and check the
+- Compare the seabed with the planted shallows by town in Free cruise. Look under the
+  pier and across the waterline in the game. Catalog renders omit the water and the
+  shader that gives the piles wet concrete, shell and algae. Check both sides in sun and shade.
+  Use the four Saltwind `eelgrass-*` forms at all four levels. Watch a fixed view
+  from above and one at leaf height. Check that the middle bends before the tip
+  and the roots stay on the bed. Swim away and back to check coverage.
+  Keep large rocks on the submerged slopes and the sandy flat open.
+  After changing the survey run Saltwind's `Library/yard_survey.py` and check the
+  main basin, small slips and fuel approach separately. Verify rock contacts in `isles_bodies`.
+- Run `ctest --preset release -R '^(isles_yard|isles_yard_bed|water_eelgrass|berth_clearance)$'` and check the
   [day crossing and night approach](README.md#saltwind-yard) under power.
   Inspect the waterline, depth, fenders and signs from the helm and from
   the air. Compare the lights across open water, behind the ridge and

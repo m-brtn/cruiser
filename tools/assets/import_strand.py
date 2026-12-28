@@ -50,7 +50,8 @@ files = {'placement.txt': (args.library/'packs/strand/placement.txt').read_bytes
          'tern-spit.txt': (args.library/'packs/tern-spit/planting.txt').read_bytes(),
          'tern-spit-lod0.glb': glb('tern-spit', 0)}
 for key in ['strand-key', 'strand-grass', 'strand-daisies', 'strand-branch',
-            'reef-cleft', 'reef-scarp', 'reef-spur']:
+            'reef-cleft', 'reef-scarp', 'reef-spur',
+            'eelgrass-1', 'eelgrass-2', 'eelgrass-3', 'eelgrass-4']:
     for level in range(1 if key in ("strand-key", "strand-branch") else 4):
         files[f'{key}-lod{level}.glb'] = glb(key, level)
 for name, data in files.items():

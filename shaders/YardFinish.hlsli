@@ -550,6 +550,33 @@ QuenchSurface yardPontoon(QuenchSurface s, QuenchSurfaceInput i) {
         grit*=1.-.135*bleed-.199*contact;
     }
     float3 body=i.color.rgb*float3(1.038,1.008,.946)*max(.062,grit);
+    // Below the cap the piles have no drying face. Keep the concrete
+    // scan, with a broken belt of shell and darker growth down the shaft.
+    // Use a continuous projection around the octagon for the growth.
+    if (!top && q.y < .28) {
+        float2 wall=float2(q.x+.73*q.z,q.y);
+        float4 pores=yardStone(wall*2.83);
+        float bio=valueNoise(wall*float2(6.7,3.8)+.39*curl)-.5;
+        float speck=pores.b-.44;
+        float mark=q.y+.075*bio+.042*edge+.031*speck;
+        float dampFace=1.-smoothstep(.028,.275,mark);
+        float water=1.-smoothstep(-.32,.08,mark);
+        float crustBand=1.-smoothstep(.06,.68,abs(mark+.17+.28*bio));
+        float colonies=smoothstep(.02,.31,.71*patch+bio+.43*chips+.48*speck);
+        float shell=smoothstep(.11,.34,speck+.39*pebbles+.14*patch)*fine;
+        float film=saturate(.23+.94*bio+.66*curl+.74*speck+.47*chips);
+        float3 concrete=max(.025,s.albedo)*float3(1.35,1.32,1.26);
+        float3 cast=lerp(body,concrete,.70);
+        cast*=saturate(.85+.28*grain+.39*pebbles+.28*mottle);
+        float3 patina=lerp(float3(.060,.071,.032),float3(.136,.082,.043),colonies);
+        cast=lerp(cast,patina*(.84+.63*speck+.44*patch),film*(.29+.54*water));
+        float scale=colonies*(.13+.59*crustBand+.18*water);
+        cast=lerp(cast,float3(.31,.28,.21),scale*(.15+.85*shell));
+        s.albedo=lerp(body,cast,dampFace);
+        s.roughness=clamp(.79-.21*dampFace+.18*film+.14*shell,.46,.94);
+        aggregateNormal(s,dampFace*(.36*(a.rg-.5)+.22*(b.rg-.5)+.31*scale*(pores.rg-.5)),axis,across);
+        return relief(s,i.world,dampFace*fine*(.00068*pebbles+.00061*chips+.0024*shell*scale));
+    }
     float bloom=saturate(salt*(.45+.49*edge+.17*mottle+.29*grain+.41*patch));
     // Pale, feathered salt dries beyond the darker outline of a shoe.
     // Avoid a uniform white peppering in the shadow of the hardware.

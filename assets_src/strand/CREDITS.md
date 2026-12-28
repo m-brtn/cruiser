@@ -53,3 +53,9 @@ The packed colour and OpenGL normal maps are 1K reductions of
 [Rock Face 03](https://polyhaven.com/a/rock_face_03) by Dario Barresi and
 Rico Cilliers (CC0). Cruiser shares the original scans with the shore.
 See [material credits](../materials/CREDITS.md).
+
+Turtle grass is an original Saltwind model for Cruiser: Saltbay. The four
+runner sections eelgrass-1 through eelgrass-4 and all their detail levels
+come from Library/packs/eelgrass and Library/blender/Seagrass.blend.
+Library/eelgrass.py builds the leaves with vertex colour and a length
+coordinate for water motion. No photographs are included.

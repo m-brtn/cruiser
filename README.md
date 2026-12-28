@@ -212,7 +212,7 @@ The home lagoon also uses Dune meadow and Beach daisies on the two natural
 banks. Both modes share the four Saltwind levels for Cleft limestone,
 Undercut reef ledge and Limestone spur. Rock Face 03 supplies the colour,
 normal and packed surface maps. Small flakes disappear before the larger
-ledges as the projected area shrinks. The lagoon has additional eelgrass
+ledges as the projected area shrinks. The lagoon has additional turtle grass
 beds between outcrops and broken stretches of gravel on the exposed bottom.
 Run `scenarios/water_lagoon.txt` for views from below the surface, from
 above the reef and from the sand out to the full spit.
@@ -674,12 +674,28 @@ boats leaves the lines on. **R** returns the selected boat to her
 original anchorage.
 
 The shallowest Saltwind survey sample in the main basin and approaches
-is 4.73 m at rest. On the separate grid at the small berths and their
-fairway it is 3.81 m. The grids stop short of the piles, slipway and
+is 4.81 m at rest. On the separate grid at the small berths and their
+fairway it is 4.09 m. The outer fuel berth and its approach have at least
+2.17 m on the survey grid. The grids stop short of the piles, slipway and
 hoist. The sounder sees the top of the ramp. Depth is measured from the
 water surface before subtracting draft. The local patches of silt and
 scour are part of the survey and bottom material. Sediment stays in
 place when a boat passes.
+
+The home lagoon and the yard share the four Saltwind turtle grass
+models and their four levels. On the yard's shoulders and between
+the piles, patches of grass break around limestone and sand channels.
+Short runners fill gaps below the canopy. A vertex shader moves the bend
+along each leaf, with a delay between the middle and tip. The surge
+is an estimate for appearance and does not simulate changes in current
+from passing boats. The larger rocks belong to the collision survey.
+Small fragments of the bed are visual detail.
+On the north beach the meadow edges are part of the survey. Look for
+the gaps between the grass banks from above. The large rocks are on
+the submerged slopes in 4.21 to 5.90 m of water on the survey grid. The small
+pier piles carry the cast concrete finish below the waterline with a band
+of growth around the wet edge.
+Run `isles_yard_bed` for the underwater views and the whole basin.
 
 At the helm, the local chart distinguishes the quay, both piers and
 the hoist rails from the depth shading. The four boats afloat show

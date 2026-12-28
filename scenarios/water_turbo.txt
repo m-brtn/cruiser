@@ -24,7 +24,7 @@ until turbo > .95 5
 until boat_speed > 42 8
 expect turbo_view > .8
 until grass_visible >= 1 4
-expect grass_failures == 0
+expect grass_tufts > 0
 capture boost.png
 until boat_x < -376 8
 expect grass_visible == 0
