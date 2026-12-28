@@ -1,6 +1,7 @@
 #pragma once
 
 // The ground tackle of the Squall 33: a windlass, 8 mm chain and a plough that stows in a chute through the stem.
+#include "GroundTackle.h"
 #include "Rib.h"
 
 #include <glm/gtc/quaternion.hpp>
@@ -13,12 +14,13 @@
 
 namespace demo {
 
-// The anchor slides down its chute over two rollers, tips over the lip of its mouth and hangs from its shackle. From there on the
-// chain is a line of weights in the water that sinks, lies down on the bed and lifts again. What holds the boat is the
-// closed form of a chain that hangs between the lip and the bed, so the pull does not depend on how well the weights
-// have settled. Places of the gear are Saltwind's (tables `anchor` of Library/packs/squall-33, squall_deck.py). There s
-// counts metres aft of the collar's nose, h the height over the design water plane. Speeds of the windlass, weights and the
-// holding power are estimates for a 1000 W windlass and a 11 kg plough in sand.
+// The anchor slides down its chute over two rollers, tips over the lip of its mouth and falls. In the chute it follows a rail
+// at a speed that its weight gives it. From the lip on it is a solid body on a chain, see GroundTackle.h, and the pull of
+// that chain holds the boat. Places of the gear are Saltwind's (tables `anchor` of Library/packs/squall-33, squall_deck.py).
+// There s counts metres aft of the collar's nose, h the height over the design water plane.
+// The windlass behaves like a Maxwell BH8 with its automatic free fall (owner's manual, 4.3 to 4.6): a pulse of the motor
+// starts the anchor, then it falls by its weight, the clutch keeps the chain from running away, and hauling in engages the
+// motor again. Pace, brake and pull are estimates for 1000 W.
 struct AnchorGear {
     using V = glm::vec3;
     using P = glm::vec2;
@@ -31,10 +33,10 @@ struct AnchorGear {
     static constexpr float gypsy = .047f;      // m, from the shaft to the chain on the wheel
     static constexpr V shaft = Rib::at(-.0555f, 3.892f, .411f);
     static constexpr float gravity = 9.81f;
-    static constexpr float line = 1.4f, sunk = .87f, heavy = 11.f; // kg/m of chain, share of the weight in water, kg
-    static constexpr float veer = .5f, heave = .35f, ease = .2f;   // m/s out, in, and in the chute
-    static constexpr float stall = 5000.f;                         // N that stops the windlass
-    static constexpr float grip = 3200.f;                          // N the plough holds with its shank on the ground
+    static constexpr float line = float(GroundTackle::line), sunk = float(GroundTackle::sunk), heavy = float(GroundTackle::mass);
+    static constexpr float heave = .35f, ease = .2f; // m/s in, and in the chute
+    static constexpr float fall = 1.6f, lay = .7f;   // m/s at which the clutch starts to hold the chain, before and after the bed
+    static constexpr float stall = 5000.f;           // N that stops the windlass
     static constexpr float locker = 45.f;                          // m of chain
     static constexpr float scope = 4.f, deepest = 11.f;            // chain to height, m of water
     static constexpr float slowEnough = 1.3f;                      // m/s through the water to let go
@@ -153,31 +155,21 @@ struct AnchorGear {
     float rate = 0;    // m/s
     bool set = false;  // the anchor is on the ground
     float laid = 0;    // 0 hanging, 1 lying
-    float dug = 0;     // 0 on its side on the sand, 1 upright with the plough under it
+    float dug = 0;     // share of the anchor in the sand
     float let = 0;     // m of chain to lay out here
-    float heading = 0; // of the anchor, as the yaw of a boat
     float pull = 0;    // N along the chain at the roller
-
-    static constexpr float space = .3f; // m between two weights
-    struct Weight {
-        V at, was;
-    };
-    std::vector<Weight> weights; // from the shackle up, relative to `base`
-    V base{0}, top{0}; // and the end of the chain at the roller
-    V up{0, 1, 0};     // the way the chain leaves the anchor
-    std::vector<float> bed;
-    unsigned tick = 0;
+    GroundTackle tackle;
 
     static bool shallow(float depth) { return depth > .5f && depth <= deepest; }
     bool stowed() const { return out <= 0; }
     bool moving() const { return std::abs(rate) > .01f; }
+    bool afloat() const { return !tackle.nodes.empty(); }
     // The chain that hangs or lies outside the boat.
     float paid() const { return std::max(0.f, out - chute().length); }
     float turn() const { return out / gypsy; } // of the wheel, rad, from starboard forward
+    V place() const { return tackle.place(); } // of the shackle in the world
 
-    void stow() {
-        *this = {};
-    }
+    void stow() { *this = {}; }
 
     struct Body {
         V position{0}; // the origin of the hull's frame in the world
@@ -194,85 +186,53 @@ struct AnchorGear {
     static P leaving(float a) { return round(lip, bend, a); }
     static float lead(V d) { return glm::clamp(std::atan2(-d.y, std::max(.02f, -d.z)), .05f, 1.9f); }
 
-    // Chain between a lip `h` over the bed and an anchor `x` away: horizontal pull at the lip and the pull upwards on
-    // the anchor (N).
-    static P catenary(float length, float x, float h, float w) {
-        h = std::max(h, .05f);
-        const float reach = std::sqrt(std::max(0.f, length * length - h * h));
-        if (x <= length - h) return {0, 0};
-        // Part of it on the bed: x = length - s + a acosh(1 + h / a), with s of it lifted.
-        const auto span = [&](float a) { return length - std::sqrt(h * h + 2 * h * a) + a * std::acosh(1 + h / a); };
-        const float lifted = std::max(1e-4f, (length * length - h * h) / (2 * h));
-        float low = 1e-5f, high = lifted;
-        if (x <= span(lifted)) {
-            for (int i = 0; i < 32; ++i) (span(.5f * (low + high)) < x ? low : high) = .5f * (low + high);
-            return {.5f * (low + high) * w, 0};
-        }
-        // All of it off the ground. The last of the sag goes as the pull grows without end: a stiff spring ends that.
-        const float limit = .9985f * reach, near = std::min(x, limit);
-        low = lifted, high = 1e5f;
-        const auto chord = [&](float a) { return 2 * a * std::sinh(std::min(near / (2 * a), 20.f)); };
-        for (int i = 0; i < 40; ++i) {
-            const float a = std::sqrt(low * high);
-            (chord(a) > reach ? low : high) = a;
-        }
-        const float a = std::sqrt(low * high), mid = near / 2 - a * std::asinh(h / (2 * a * std::sinh(near / (2 * a))));
-        const float pull = a * w + 30000.f * std::max(0.f, x - limit);
-        return {pull, std::max(0.f, -std::sinh(mid / a)) * pull};
+    // The stem as a wedge, from sections of the model: how deep a place is inside it, and the shortest way out.
+    static float stem(V p, V& way) {
+        const float s = p.z + 5.2f + RibFrame::aft, h = p.y;
+        if (h > .27f || h < -.5f) return 0;
+        const float deep = (s - (.95f - 1.6f * h + 1.4f * std::abs(p.x))) / 2.35f;
+        if (deep <= 0 || deep > .3f) return 0;
+        way = V(p.x < 0 ? -1.4f : 1.4f, -1.6f, -1.f) / 2.35f;
+        return deep;
     }
 
     // One tick. water: the height of the sea at the bow, floor(xz): the height of the bed. Returns the pull on the boat.
     template <class Floor> Load step(float dt, const Body& boat, float water, V current, const Floor& floor) {
         const auto& c = chute();
         const V mouth = boat.place(on(lip));
-        const float ground = floor(P(mouth.x, mouth.z)), height = mouth.y - ground;
-        wind(dt, height, boat);
-        if (out <= c.length) {
-            weights.clear();
-            bed.clear();
-            up = {0, 1, 0};
-            set = false;
-            laid = dug = let = 0;
-            heading = yaw(boat.rotation);
+        const float height = mouth.y - floor(P(mouth.x, mouth.z));
+        if (!afloat()) {
+            slide(dt);
             pull = out > 0 ? heavy * gravity : 0;
-            return {};
+            if (out <= c.length) return {};
+            letGo(boat);
         }
-        if (weights.empty()) {
-            base = mouth;
-            const V at = boat.place(on(leaving(1.57f))) - base;
-            weights = {{at, at - boat.velocity * dt / float(parts)}};
-        }
-        const float length = paid();
-        // Add and drop weights at the roller.
-        const V exit = boat.place(exitPoint(boat)) - base;
-        while (float(weights.size()) * space < length) {
-            const V at = glm::mix(weights.back().at, exit, .98f);
-            weights.push_back({at, at - (weights.back().at - weights.back().was)});
-        }
-        while (weights.size() > 1 && float(weights.size() - 1) * space > length) weights.pop_back();
-        top = exit;
-        // The bed under a few of them at a time: they move by centimetres between two looks.
-        const std::size_t known = std::min(bed.size(), weights.size());
-        bed.resize(weights.size());
-        ++tick;
-        for (std::size_t i = 0; i < weights.size(); ++i) {
-            if (i < known && i && (i + tick) % 8) continue;
-            const V p = weights[i].at + base;
-            bed[i] = floor(P(p.x, p.z)) - base.y;
-        }
-        hang(dt, exit, length, water - base.y, current);
-        // Close under the bow the anchor goes with the boat: no more dancing on its last links.
-        if (const float near = 1 - glm::smoothstep(.12f, .6f, length); near > 0 && !set) {
-            auto& w = weights[0];
-            const V step = glm::mix(w.at - w.was, boat.velocity * dt / float(parts), near);
-            w.at = glm::mix(w.at, exit - V(0, length, 0), near);
-            w.was = w.at - step;
-        }
-        // The first links chatter. The anchor under them is too heavy for that.
-        const V upwards = (weights.size() > 1 ? weights[1].at : top) - weights[0].at;
-        const float taut = glm::length(upwards);
-        if (taut > .01f) up = glm::normalize(glm::mix(up, upwards / taut, 1 - std::exp(-7 * dt)));
-        return hold(dt, boat, mouth, length, height, current);
+        tend(dt, height, boat);
+        const auto ends = exits(boat);
+        GroundTackle::Around around{ends.exit, ends.fair, boat.velocity, water, current, paid() < 4};
+        wheelhouse.out = paid();
+        wheelhouse.rate = rate;
+        tackle.step(dt, wheelhouse, around, [&](double x, double z) { return floor(P(float(x), float(z))); },
+                    [&](const GroundTackle::V& p, GroundTackle::V& way) {
+                        V to;
+                        const float deep = stem(glm::conjugate(boat.rotation) * (V(p) - boat.position), to);
+                        if (deep > 0) way = boat.rotation * to;
+                        return double(deep);
+                    });
+        out = c.length + float(wheelhouse.out);
+        rate = float(wheelhouse.rate);
+        home(dt, boat);
+        // The bed takes hold and lets go for good, not with every wave.
+        const float still = float(glm::length(tackle.v));
+        touch = glm::clamp(touch + (tackle.buried > 0 ? 6 * dt : -2 * dt), 0.f, 1.f);
+        if (touch >= 1) set = true;
+        if (touch <= 0) set = false, let = 0;
+        laid += ((set && still < .25f ? 1.f : 0.f) - laid) * std::min(1.f, 4 * dt);
+        dug = float(tackle.buried);
+        pull += (float(tackle.pull) - pull) * std::min(1.f, 12 * dt);
+        const Load load{V(tackle.tug), mouth};
+        if (out <= c.length) board(boat);
+        return load;
     }
 
     // ---- drawing
@@ -291,7 +251,7 @@ struct AnchorGear {
         int home = count;
         for (int k = 0; k < count; ++k) {
             const float from = first + pitch * float(k), way = out - from;
-            to[k].at = way > deck.end ? afloat(from, deck.exit) : V(hull * glm::vec4(deck.at(way), 1));
+            to[k].at = way > deck.end && afloat() ? V(tackle.along(from)) : V(hull * glm::vec4(deck.at(way), 1));
             if (way < 0 && home == count) home = k;
         }
         if (count < 2) return;
@@ -315,24 +275,18 @@ struct AnchorGear {
 
     // The anchor in the world.
     M anchor(const M& hull) const {
-        const auto& c = chute();
-        const M there = hull * guidedPose(out);
-        if (out <= c.length || weights.empty()) return there;
-        // On its side it lies on the edge of the plough.
-        const V eye = weights[0].at + base + V(0, .05f * laid * (1 - dug), 0);
-        // Plumb under its chain, or on its side in the sand with the shackle towards the boat.
-        const V plumb = glm::normalize(glm::mix(up, V(0, 1, 0), laid) + V(0, .02f, 0));
-        const Q level = glm::angleAxis(heading, V(0, 1, 0));
-        const Q hung = Q(V(0, 1, 0), plumb) * level * glm::angleAxis(-hanging(), V(1, 0, 0));
-        const float tipped = 1 - glm::smoothstep(0.f, 1.f, dug);
-        const Q lying = level * glm::angleAxis(1.25f * tipped, V(0, 0, 1)) * glm::angleAxis(-.10f, V(1, 0, 0));
-        const Q rest = glm::slerp(hung, lying, glm::smoothstep(0.f, 1.f, laid));
-        const Q home = glm::quat_cast(glm::mat3(there));
-        const float near = 1 - glm::smoothstep(.02f, .5f, paid());
-        const V stowedEye = V(there * glm::vec4(on(shank[0]), 1));
-        const V at = glm::mix(eye, stowedEye, 1 - glm::smoothstep(0.f, .06f, paid()));
-        return glm::translate(M(1), at) * glm::mat4_cast(glm::slerp(rest, home, near)) *
-               glm::translate(M(1), -on(shank[0]));
+        const M there = hull * guidedPose(std::min(out, chute().length));
+        if (!afloat()) {
+            if (left <= 0) return there;
+            // What is left of the place where the lip caught it.
+            const float share = glm::smoothstep(0.f, 1.f, left);
+            const V c = on(weight);
+            return glm::translate(M(1), V(there * glm::vec4(c, 1)) + glm::mat3(hull) * (offset * share)) *
+                   glm::mat4_cast(glm::quat_cast(glm::mat3(there)) * glm::slerp(Q(1, 0, 0, 0), twist, share)) *
+                   glm::translate(M(1), -c);
+        }
+        return glm::translate(M(1), V(tackle.base + tackle.at)) * glm::mat4_cast(Q(tackle.turn)) *
+               glm::translate(M(1), -on(weight));
     }
     // The wheel of the windlass in the hull's frame.
     M wheel() const { return Rib::turn(shaft, V(0, 1, 0), turn()); }
@@ -343,7 +297,11 @@ struct AnchorGear {
     }
 
 private:
-    static constexpr int parts = 6;
+    GroundTackle::Wheel wheelhouse; // the wheel, as the chain sees it
+    float touch = 0;                // 0..1, how surely it is on the bed
+    V offset{0};                    // of the anchor when the lip caught it, from the way through the chute
+    Q twist{1, 0, 0, 0};
+    float left = 0; // share of both that is still there
 
     template <std::size_t N> static float length(const std::array<V, N>& p) {
         float l = 0;
@@ -351,132 +309,173 @@ private:
         return l;
     }
 
-    // The windlass. It lays the chain out as she falls back and does not bury the anchor under a heap of it.
-    void wind(float dt, float height, const Body& boat) {
-        const auto& c = chute();
-        float goal = 0;
-        if (down) {
-            goal = out < c.length + .1f ? ease : veer;
-            if (set) {
-                const V d = boat.place(on(lip)) - base - weights[0].at;
-                const float span = glm::length(d);
-                // Enough for the depth where it fell, and more only where she has swung over much deeper water.
-                let = std::max(let, (let == 0 ? scope : .75f * scope) * height);
-                if (paid() >= std::min({let, 1.12f * span + 1.5f, locker})) goal = 0;
-            } else if (paid() >= locker)
-                goal = 0;
-        } else if (out > 0) {
-            goal = out < c.length + .12f ? -ease : -heave * glm::clamp(1.2f - 1.2f * pull / stall, 0.f, 1.f);
-        }
-        rate += glm::clamp(goal - rate, -1.6f * dt, 1.6f * dt);
-        out += rate * dt;
-        if (out <= 0) {
-            out = 0;
-            rate = 0;
-        }
-    }
-
-    // The chain a little way down, which tells its lead better than the weight at the roller.
-    V below() const {
-        const std::size_t n = weights.size();
-        if (n < 2) return weights[0].at + base;
-        return base + glm::mix(weights[n - 2].at, weights[n - 1].at,
-                               glm::clamp((paid() - float(n - 1) * space) / space, 0.f, 1.f));
-    }
-
-    V exitPoint(const Body& boat) const {
-        if (weights.empty()) return on(leaving(1.57f));
-        const V to = glm::conjugate(boat.rotation) * (below() - boat.place(on(lip)));
-        return on(leaving(lead(to)));
-    }
-
-    // Weights on a line that does not stretch: Verlet steps, then the lengths from the roller down and back up.
-    void hang(float dt, V exit, float length, float water, V current) {
-        const float h = dt / float(parts), chain = 1 / (line * space), iron = set ? 0.f : 1 / heavy;
-        const std::size_t n = weights.size();
-        const float last = std::max(.001f, length - float(n - 1) * space);
-        const auto tie = [&](V& a, float wa, V& b, float wb, float l) {
-            const V d = b - a;
-            const float now = glm::length(d);
-            // A chain only pulls.
-            if (now <= l || wa + wb == 0) return;
-            const V push = d * ((now - l) / (now * (wa + wb)));
-            a += wa * push;
-            b -= wb * push;
+    // The plates of the anchor about its centre of mass, from the model: each half of the plough in five pieces, its ballasted
+    // point, and the flat bar of the shank with its sides and its edges.
+    static std::vector<GroundTackle::Plate> plates() {
+        std::vector<GroundTackle::Plate> to;
+        const V centre = on(weight);
+        const auto add = [&](V a, V b, V c) {
+            const V n = glm::cross(b - a, c - a);
+            const float l = glm::length(n);
+            to.push_back({(a + b + c) / 3.f - centre, n / l, .5f * l});
         };
-        for (int part = 0; part < parts; ++part) {
-            for (std::size_t i = set ? 1 : 0; i < n; ++i) {
-                auto& w = weights[i];
-                V v = (w.at - w.was) / h;
-                const bool wet = w.at.y < water;
-                const V flow = wet ? current : V(0);
-                const V through = v - flow;
-                v = flow + through / (1 + h * (wet ? 8.8f : .02f) * glm::length(through));
-                v.y -= gravity * (wet ? sunk : 1.f) * h;
-                w.was = w.at;
-                w.at += v * h;
-            }
-            const auto weigh = [&](std::size_t i) { return i ? chain : iron; };
-            V fixed = exit;
-            tie(weights[n - 1].at, weigh(n - 1), fixed, 0, last);
-            for (std::size_t i = n - 1; i-- > 0;) tie(weights[i].at, weigh(i), weights[i + 1].at, weigh(i + 1), space);
-            for (std::size_t i = 0; i + 1 < n; ++i) tie(weights[i].at, weigh(i), weights[i + 1].at, weigh(i + 1), space);
-            tie(weights[n - 1].at, weigh(n - 1), fixed, 0, last);
-            for (std::size_t i = set ? 1 : 0; i < n; ++i) {
-                auto& w = weights[i];
-                const float sink = bed[i] + (i ? .008f : .07f) - w.at.y;
-                if (sink <= 0) continue;
-                w.at.y += sink;
-                const P slip(w.at.x - w.was.x, w.at.z - w.was.z);
-                const float far = glm::length(slip), keep = far > 0 ? std::max(0.f, 1 - (.9f * sink + 2e-5f) / far) : 0;
-                w.at.x = w.was.x + slip.x * keep;
-                w.at.z = w.was.z + slip.y * keep;
-                w.was.y = w.at.y;
-                if (i == 0 && down) set = true;
-            }
+        for (float side : {-1.f, 1.f}) {
+            const V tip = on({.627f, .160f}), ridge = on({.352f, .231f}), middle = .5f * (tip + ridge);
+            const V wing = on({.360f, .173f}, side * .1155f), edge = .5f * (tip + wing), heel = on({.285f, .198f}, side * .097f);
+            add(tip, middle, edge);
+            add(middle, ridge, edge);
+            add(ridge, wing, edge);
+            add(ridge, heel, wing);
         }
+        float before = 0;
+        for (int i = 1; i <= 6; ++i) {
+            float all = 0;
+            for (std::size_t k = 1; k < shank.size(); ++k) all += glm::distance(shank[k - 1], shank[k]);
+            const float now = all * float(i) / 6;
+            const P a = middle(before), b = middle(now), t = glm::normalize(b - a);
+            const float l = glm::distance(a, b);
+            to.push_back({on(.5f * (a + b)) - centre, V(1, 0, 0), .035f * l});
+            to.push_back({on(.5f * (a + b)) - centre, on({-t.y, t.x}) - on({0, 0}), .016f * l});
+            before = now;
+        }
+        return to;
     }
 
-    Load hold(float dt, const Body& boat, V mouth, float length, float height, V current) {
-        const float w = line * sunk * gravity;
-        auto& anchor = weights[0];
+    // In the chute. The motor starts the anchor, its weight takes it over the lip.
+    void slide(float dt) {
+        const auto& c = chute();
+        if (left > 0) left = std::max(0.f, left - (std::abs(rate) / .10f) * dt);
+        if (!down && out <= 0) {
+            rate = 0;
+            return;
+        }
+        if (down) {
+            const auto high = [&](float d) { return (guidedPose(d) * glm::vec4(on(weight), 1)).y; };
+            const float d = glm::clamp(out, .002f, c.length - .002f);
+            const float drop = (high(d - .002f) - high(d + .002f)) / .004f;
+            const float heft = heavy + float(GroundTackle::Wheel::heft);
+            rate += (heavy * gravity * drop - 25 - 120 * std::max(0.f, rate - .5f * fall)) / heft * dt;
+            rate = std::max(rate, 0.f);
+            if (rate < ease) rate = std::min(ease, rate + 1.6f * dt);
+        } else
+            rate += glm::clamp(-ease - rate, -1.6f * dt, 1.6f * dt);
+        out += rate * dt;
+        if (out <= 0) out = rate = left = 0;
+    }
+
+    // Over the lip: from here on it is a body of its own, with the speed it has.
+    void letGo(const Body& boat) {
+        const auto& c = chute();
+        const M last = guidedPose(c.length), before = guidedPose(c.length - .004f);
+        const glm::vec4 middle(on(weight), 1);
+        const Q q = glm::quat_cast(glm::mat3(last)), was = glm::quat_cast(glm::mat3(before));
+        Q turned = q * glm::conjugate(was);
+        if (turned.w < 0) turned = -turned;
+        const V spin = 2.f * V(turned.x, turned.y, turned.z) * (rate / .004f);
+        const V speed = V(last * middle - before * middle) * (rate / .004f);
+        const float share = glm::smoothstep(0.f, 1.f, left);
+        const V at = V(last * middle) + offset * share;
+        tackle = {};
+        tackle.plates = plates();
+        tackle.shackle = on(shank[0]) - on(weight);
+        tackle.drop(boat.place(at), boat.place(on(lip)), boat.rotation * q * glm::slerp(Q(1, 0, 0, 0), twist, share),
+                    boat.velocity + boat.rotation * speed, boat.rotation * spin);
+        set = false;
+        laid = dug = let = touch = left = 0;
+    }
+
+    // Back on the lip. It goes on into the chute from the way it hangs.
+    void board(const Body& boat) {
+        const M there = guidedPose(chute().length);
+        const Q q = boat.rotation * glm::quat_cast(glm::mat3(there));
+        offset = glm::conjugate(boat.rotation) * (V(tackle.base + tackle.at) - boat.place(V(there * glm::vec4(on(weight), 1))));
+        twist = glm::conjugate(q) * Q(tackle.turn);
+        if (twist.w < 0) twist = -twist;
+        left = 1;
+        out = chute().length;
+        tackle = {};
+        set = false;
+        laid = dug = let = touch = 0;
+    }
+
+    // Close under the lip the shank comes between the cheeks of the chute, and they turn it into line. Simplified as a
+    // couple that grows as the shackle comes near.
+    void home(float dt, const Body& boat) {
+        const float near = 1 - glm::smoothstep(.05f, .7f, paid());
+        if (near <= 0 || set) return;
+        const Q wish = boat.rotation * glm::quat_cast(glm::mat3(guidedPose(chute().length)));
+        Q d = wish * glm::conjugate(Q(tackle.turn));
+        if (d.w < 0) d = -d;
+        const V away = 2.f * V(d.x, d.y, d.z);
+        const V up(0, 1, 0);
+        const float share = near * near;
+        // About the chain first, about the other axes only at the lip.
+        const V couple = up * away.y * 14.f * near + (away - up * away.y) * 60.f * share * share;
+        tackle.spin += GroundTackle::V(couple * dt);
+        tackle.spin *= std::exp(-double(5 * share * dt));
+        const V drift = V(tackle.v) - boat.velocity;
+        tackle.v -= GroundTackle::V(V(drift.x, 0, drift.z) * (1 - std::exp(-4 * share * dt)));
+    }
+
+    // The crew at the switch and the clutch.
+    void tend(float dt, float height, const Body& boat) {
+        auto& w = wheelhouse;
+        w.runs = false;
+        const auto drive = [&](float goal, float most) { rate += glm::clamp(goal - rate, -most * dt, most * dt); };
+        if (!down) {
+            // The clutch takes a running chain up before the motor turns.
+            if (rate > 0) return drive(0, 5);
+            const float slow = paid() < .35f ? ease : heave;
+            return drive(-slow * glm::clamp(1.2f - 1.2f * pull / stall, 0.f, 1.f), 1.6f);
+        }
+        const float chain = line * sunk * gravity * height; // N of the chain that hangs down to the bed
         if (!set) {
-            laid = std::max(0.f, laid - 2 * dt);
-            if (laid == 0) dug = 0;
-            let = 0;
-            const float turnTo = yaw(boat.rotation);
-            heading += std::remainder(turnTo - heading, glm::two_pi<float>()) * std::min(1.f, 1.2f * dt);
-            pull = (heavy + line * length) * sunk * gravity;
-            return {V(0, -pull, 0), mouth};
+            if (paid() >= locker) return drive(0, 5);
+            w.runs = true;
+            w.brake = 14;
+            w.gentle = fall;
+            // Free fall starts with a push.
+            if (rate < 0) rate = 0;
+            return;
         }
-        laid = std::min(1.f, laid + 1.6f * dt);
-        const V away = anchor.at + base - mouth;
-        const P flat(away.x, away.z);
-        const float x = glm::length(flat);
-        const P to = x > .05f ? flat / x : P(0);
-        const P f = catenary(length, x, height - .07f, w);
-        // Steady the boat as the chain comes tight. It cannot push.
-        const float opening = -glm::dot(P(boat.velocity.x - current.x, boat.velocity.z - current.z), to);
-        const float h = std::max(0.f, f.x + 1500.f * opening * std::min(1.f, f.x / 400.f));
-        const float drop = std::min(length, std::sqrt(std::max(0.f, height * height + 2 * height * f.x / w)));
-        const float v = w * drop + f.y;
-        pull = std::hypot(h, v);
-        if (f.x > 60 && x > .3f) {
-            const float turnTo = std::atan2(-to.x, -to.y);
-            heading += std::remainder(turnTo - heading, glm::two_pi<float>()) * std::min(1.f, .8f * dt);
+        // Enough for the depth where it fell, and more only where she has swung over much deeper water.
+        let = std::max(let, (let == 0 ? scope : .75f * scope) * height);
+        const float span = glm::distance(boat.place(on(lip)), place());
+        const float most = std::min(let, locker);
+        if (paid() >= most) return drive(0, 5);
+        if (paid() < std::min(most, 1.12f * span + 1.5f)) {
+            // Slack to lie down on the bed. In shallow water the chain is too light to run by itself.
+            if (chain > 30) {
+                w.runs = true;
+                w.brake = 10;
+                w.gentle = rate > 1.05f * lay ? .5 * lay : lay;
+                return;
+            }
+            return drive(.6f * lay, 3);
         }
-        // The plough holds while the chain pulls along the ground. Lifted, it breaks out and comes home.
-        const float steep = std::atan2(f.y, std::max(1.f, f.x));
-        const float holds = grip * (1 - glm::smoothstep(.10f, .9f, steep));
-        dug = std::min(1.f, dug + dt * std::min(f.x, holds) / 900.f);
-        if (f.x > holds) {
-            const V back = V(-to.x, 0, -to.y) * std::min(2.f, (f.x - holds) / 2500.f) * dt;
-            anchor.at += back;
-            anchor.at.y = bed[0] + .07f;
-        }
-        anchor.was = anchor.at;
-        if (f.y > (1.5f + 8 * dug) * heavy * gravity || (!down && length < height + .15f)) set = false;
-        return {V(to.x * h, -v, to.y * h), mouth};
+        // The rest goes out as she falls back: the clutch is just tight enough for the chain's own weight.
+        w.runs = rate > .01f || pull > 1.25f * chain + 45;
+        w.brake = chain + 25;
+        w.gentle = .5 * lay;
+        if (!w.runs) drive(0, 5);
+    }
+
+    struct Ends {
+        GroundTackle::V exit, fair;
+    };
+    // The chain leaves the lip towards the first metres of it.
+    float aim(const Body& boat) const {
+        return lead(glm::conjugate(boat.rotation) * (below() - boat.place(on(lip))));
+    }
+    Ends exits(const Body& boat) const {
+        const float a = aim(boat);
+        const P e = leaving(a), back = float(GroundTackle::lead) * P(std::cos(a), std::sin(a));
+        return {boat.place(on(e)), boat.place(on(e + back))};
+    }
+    // The chain a little way down tells its lead better than the first links.
+    V below() const {
+        if (paid() < .3f) return place();
+        return V(tackle.along(paid() - .3f));
     }
 
     // The path of the chain on deck in the hull's frame, by metres of chain from the shackle's rest, forward positive.
@@ -509,8 +508,8 @@ private:
         Route r;
         const auto add = [&](V p) { r.fore[r.count++] = p; };
         add(run[0]);
-        if (out <= c.length) {
-            const V eye = guidedPose(out) * glm::vec4(on(shank[0]), 1);
+        if (!afloat()) {
+            const V eye = glm::inverse(hull) * anchor(hull) * glm::vec4(on(shank[0]), 1);
             const float s = eye.z - on(P(0, 0)).z;
             if (s < .62f) add(on({.640f, .4315f}));
             if (s < .57f) add(on({.593f, .4220f}));
@@ -520,7 +519,7 @@ private:
         } else {
             add(on({.640f, .4315f}));
             add(on({.593f, .4220f}));
-            const V to = weights.empty() ? V(0, -1, 0)
+            const V to = !afloat() ? V(0, -1, 0)
                                          : V(glm::inverse(hull) * glm::vec4(below(), 1)) - on(lip);
             for (float a : {.55f, .75f}) add(on(round(roller, wrap, a)));
             add(on(round(guide, bend, .87f)));
@@ -533,14 +532,6 @@ private:
         r.stretch = r.end > 1e-4f ? l / r.end : 1.f;
         r.exit = hull * glm::vec4(r.fore[r.count - 1], 1);
         return r;
-    }
-    // A place of the chain outside, by metres of chain from the shackle.
-    V afloat(float way, V exit) const {
-        const std::size_t n = weights.size();
-        const std::size_t i = std::min(std::size_t(way / space), n - 1);
-        const float from = float(i) * space;
-        if (i + 1 < n) return base + glm::mix(weights[i].at, weights[i + 1].at, (way - from) / space);
-        return glm::mix(weights[i].at + base, exit, glm::clamp((way - from) / std::max(.001f, paid() - from), 0.f, 1.f));
     }
 };
 
