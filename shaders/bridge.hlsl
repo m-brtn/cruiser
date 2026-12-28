@@ -89,12 +89,19 @@ float reading(float2 p, float2 dx, float2 dy, float advance, float value, int di
 
 #endif
 
+// Depths and contacts of the chart's map. A ray hit has no copy of it once the scene has used up the hit textures:
+// deep water without a contact then, where the white of a missing texture would be a contact all over.
+float3 chartEcho(float2 uv, float2 dx, float2 dy) {
+    [branch] if (!quenchHasTexture(1)) return float3(1,0,0);
+    return quenchTexture1.SampleGrad(quenchSampler1,uv,dx,dy).rgb;
+}
+
 float3 localChart(float2 q, float2 dx, float2 dy, float aa, float heading) {
     float4 map = quenchMaterial.params[3];
     // 300 metres either side of the boat. +Z points south, as do the
     // image rows. Interpolate depths before colouring the shoreline.
     float2 scale = (300.0/308.0)*map.zw;
-    float3 echo = quenchTexture1.SampleGrad(quenchSampler1,map.xy+q*scale,dx*scale,dy*scale).rgb;
+    float3 echo = chartEcho(map.xy+q*scale,dx*scale,dy*scale);
     float depth = echo.r*25.5 - 2;
     float3 c = lerp(float3(.16,.57,.49),float3(.014,.071,.149),smoothstep(1.7,7.0,depth));
     c = lerp(c,float3(.65,.55,.39),1.0-smoothstep(-.25,.25,depth));
@@ -118,7 +125,7 @@ float3 localChart(float2 q, float2 dx, float2 dy, float aa, float heading) {
 float3 radar(float3 grid, float2 q, float2 dx, float2 dy, float aa, float angle, float hdg) {
     float4 map = quenchMaterial.params[3];
     float2 scale = (150.0 / 168.0)*map.zw;
-    float3 signal = quenchTexture1.SampleGrad(quenchSampler1,map.xy+q*scale,dx*scale,dy*scale).rgb;
+    float3 signal = chartEcho(map.xy+q*scale,dx*scale,dy*scale);
     float r = length(q);
     float phase = frac((angle - atan2(q.x,-q.y+.00001))/6.2831853);
     float afterglow = exp2(-4.3*phase);
