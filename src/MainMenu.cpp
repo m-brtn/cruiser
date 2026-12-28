@@ -241,25 +241,28 @@ void MainMenu::layout(const App& app) {
 
     m_pill = Rect::around(.5f * m_window, {size(268, 22, 440), size(52, 4.6f, 88)});
 
-    // The options: a grid of three columns, or lines on a phone held upright.
-    m_back = m_cards[0];
-    const Rect page{m_back.min, corner + Point(w - x, h - inset)};
-    const int count = m_graphics->optionCount(), columns = m_window.x < 600 ? 1 : tall ? 2 : 3;
+    // Keep the settings sections in the same column as the main menu.
+    const float tabWidth = tall ? 114 * u : width;
+    for (int i = 0; i < Sections; ++i) m_tabs[i] = Rect::at(m_cards[i].min, {tabWidth, height});
+    m_heading = {m_tabs[0].max.x + (tall ? 14 : 48) * u, m_tabs[0].center().y};
+    const Rect page{{m_heading.x, m_tabs[0].max.y + gap}, corner + Point(w - x, h - inset)};
+    const int count = optionCount();
+    const int columns = tall ? (w < 640 ? 1 : 2) : m_section == Graphics ? 3 : 2;
     const int lines = (count + columns - 1) / columns;
-    const float top = m_back.max.y + gap, between = columns == 1 ? 8.f : gap;
+    const float between = tall ? 6 * u : gap;
     const Point cell((page.size().x - between * float(columns - 1)) / float(columns),
-                     std::min((page.max.y - top - between * float(lines - 1)) / float(lines), 12.f * m_size.text));
-    m_rows = cell.y < 5.6f * m_size.text;
+                     std::min((page.size().y - between * float(lines - 1)) / float(lines), 8.f * m_size.text));
+    m_rows = cell.y < 5.6f * m_size.text && cell.x > 294;
     for (int i = 0; i < count; ++i)
         m_options[std::size_t(i)].card = Rect::at(
-            {page.min.x + float(i % columns) * (cell.x + between), top + float(i / columns) * (cell.y + between)},
-            cell);
+            page.min + Point(float(i % columns) * (cell.x + between), float(i / columns) * (cell.y + between)), cell);
 }
 
 bool MainMenu::showingStudio() const { return m_page != Page::Scenes && leaving() < .5f && m_show && m_show->ready(); }
 bool MainMenu::showingChart() const { return m_page == Page::Scenes && m_chart.ready(m_preview); }
 
-int MainMenu::items() const { return m_settings ? m_graphics->optionCount() + 1 : pageItems(); }
+int MainMenu::optionCount() const { return m_section == Graphics ? m_graphics->optionCount() : ControlCount; }
+int MainMenu::items() const { return m_settings ? optionCount() + Sections : pageItems(); }
 
 int MainMenu::pageItems() const { return navItems() + (m_page == Page::Home ? 0 : 2); }
 
@@ -270,11 +273,13 @@ int MainMenu::navItems() const {
 }
 Rect MainMenu::item(int i) const {
     if (!m_settings) return i < navItems() ? m_cards[i] : m_arrows[i - navItems()];
-    return i == m_graphics->optionCount() ? m_back : m_options[std::size_t(i)].card;
+    return i >= optionCount() ? m_tabs[i - optionCount()] : m_options[std::size_t(i)].card;
 }
 
 int MainMenu::beside(int from, glm::ivec2 way) const {
     const Rect here = item(from);
+    if (m_settings && way.x < 0 && here.min.x == m_heading.x) return optionCount() + m_section;
+    if (m_settings && way.x > 0 && from >= optionCount()) return 0;
     const Point to(way);
     int best = -1;
     float least = 1e9f;
@@ -295,6 +300,7 @@ int MainMenu::beside(int from, glm::ivec2 way) const {
 
 void MainMenu::show(bool settings) {
     m_settings = settings;
+    if (settings) m_option = 0;
     m_hover = m_held = -1;
 }
 
@@ -359,6 +365,7 @@ void MainMenu::act(App& app, int i, int part, int way) {
         m_press[Start].tap();
         if (!m_changed) m_graphics->init(app);
         m_graphics->menuFleet = true;
+        if (!m_graphics->departure) m_graphics->departure = MenuChart::starts[m_scene];
         m_graphics->archipelagoStart = m_scene == 1;
         m_flags.section = m_isles ? "isles" : "water";
         m_flags.helm = m_flags.noSettings = true;
@@ -369,12 +376,34 @@ void MainMenu::act(App& app, int i, int part, int way) {
         go(State::Leave);
         return;
     }
-    if (i == m_graphics->optionCount()) {
+    if (i >= optionCount()) {
+        const auto section = Section(i - optionCount());
         cue(app, Cue::Select);
-        return show(false);
+        if (section == Back) return show(false);
+        if (section != m_section) {
+            m_section = section;
+            m_options = {};
+            layout(app);
+        }
+        m_hover = m_held = -1;
+        m_option = m_keys ? 0 : optionCount() + section;
+        return;
     }
     const Option& option = m_options[std::size_t(i)];
-    if (m_graphics->optionOff(i) || (way == 0 && part < 0)) return;
+    if (way == 0 && part < 0) return;
+    if (m_section == Controls) {
+        const int count = i == InvertWheel ? 2 : 3;
+        const int delta = way != 0 ? way : part == 0 ? -1 : 1;
+        int& choice = m_controls[i];
+        choice = way || option.steps ? (choice + count + delta) % count : part;
+        constexpr float rates[]{.6f, 1.f, 1.6f};
+        m_chart.panRate = rates[m_controls[MapPan]];
+        m_chart.zoomRate = rates[m_controls[MapZoom]];
+        m_chart.reverseWheel = m_controls[InvertWheel] != 0;
+        cue(app, Cue::Move, .26f);
+        return;
+    }
+    if (m_graphics->optionOff(i)) return;
     if (way != 0)
         m_graphics->step(app, i, way);
     else if (option.steps)
@@ -390,9 +419,9 @@ void MainMenu::choose(App& app) {
     const auto select = [&](int to) {
         if (to < 0 || to == focus) return;
         focus = to;
-        if (m_keys) {
+        if (m_keys || m_controls[HoverAudio] == 2) {
             cue(app, Cue::Move);
-        } else if (m_mouseCooldown <= 0) {
+        } else if (m_controls[HoverAudio] && m_mouseCooldown <= 0) {
             m_mouseCue = cue(app, Cue::Move, .09f);
             m_mouseCooldown = .085f;
         }
@@ -409,7 +438,7 @@ void MainMenu::choose(App& app) {
         return -1;
     };
     const auto partUnder = [&](Point p) {
-        if (!m_settings || m_held < 0 || m_held >= m_graphics->optionCount()) return -1;
+        if (!m_settings || m_held < 0 || m_held >= optionCount()) return -1;
         const Option& option = m_options[std::size_t(m_held)];
         for (int i = 0; i < option.count; ++i)
             if (option.parts[std::size_t(i)].contains(p)) return i;
@@ -465,10 +494,11 @@ void MainMenu::choose(App& app) {
     const bool shift = in.keyDown(SDL_SCANCODE_LSHIFT) || in.keyDown(SDL_SCANCODE_RSHIFT);
     if (in.keyPressed(SDL_SCANCODE_TAB)) move((focus + items() + (shift ? -1 : 1)) % items());
     if (pressed({SDL_SCANCODE_ESCAPE}, Pad::East)) {
-        if (m_settings) return act(app, items() - 1, -1, 0);
+        if (m_settings) return act(app, optionCount() + Back, -1, 0);
         if (m_page != Page::Home) return act(app, backRow(), -1, 0);
         if (m_canQuit && in.keyPressed(SDL_SCANCODE_ESCAPE)) return app.quit(0);
     }
+    if (m_page == Page::Scenes && in.gamepadPressed(Pad::South)) return;
     const bool back = in.gamepadPressed(Pad::West);
     if (back || pressed({SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER, SDL_SCANCODE_SPACE}, Pad::South)) {
         m_keys = true;
@@ -558,9 +588,9 @@ void MainMenu::update(App& app, double frameDt) {
 
     layout(app);
     const auto towards = [&](float& v, float to, float rate) { v += (to - v) * (1 - std::exp(-rate * dt)); };
-    const int count = m_graphics->optionCount();
+    const int count = optionCount();
     for (int i = 0; i < count; ++i) towards(m_options[std::size_t(i)].lit, m_settings && m_option == i ? 1.f : 0.f, 14);
-    towards(m_backLit, m_settings && m_option == count ? 1.f : 0.f, 14);
+    for (int i = 0; i < Sections; ++i) towards(m_tabLit[i], m_settings && m_option == count + i ? 1.f : 0.f, 22);
     m_over = std::clamp(m_over + (m_settings ? dt : -dt) / kOver, 0.f, 1.f);
 
     switch (m_state) {
@@ -570,6 +600,7 @@ void MainMenu::update(App& app, double frameDt) {
         if (page != m_page) layout(app);
         if (m_page == Page::Scenes) {
             m_chart.update(app, m_preview, m_boat, m_unit, m_cards[0], {m_arrows[0].min, m_arrows[1].max}, dt);
+            if (m_chart.clicked) cue(app, Cue::Move, .26f);
             if (m_chart.confirmed) {
                 act(app, backRow(), -1, 0);
                 layout(app);
@@ -584,7 +615,8 @@ void MainMenu::update(App& app, double frameDt) {
         }
         for (int j = 0; j < 2; ++j) {
             const int i = navItems() + j;
-            const bool lit = m_hover == i || m_held == i || (m_keys && m_focus == i);
+            const bool lit = !(m_page == Page::Scenes && m_chart.usingPad()) &&
+                             (m_hover == i || m_held == i || (m_keys && m_focus == i));
             if (m_page != Page::Home) {
                 towards(m_arrowLit[j], lit ? 1.f : 0.f, 24);
                 m_arrowPress[j].press(m_held == i, dt);
@@ -726,10 +758,16 @@ void MainMenu::drawMenu(Canvas& c) const {
     for (int i = 0; i < navItems(); ++i) {
         const Rect r = m_cards[i];
         const float push = 1.f - .065f * m_press[i].value;
-        m_glass.rect(c, Rect::around(r.center(), r.size() * push), buttonTint(m_cardLit[i]), cardRadius * u);
+        const bool start = i == Start && m_page != Page::Scenes;
+        const bool accent = start || i == Quit;
+        const float lit = smooth(m_cardLit[i]);
+        const auto tint = accent ? glm::mix(buttonTint(0), start ? rgb(0x8af6d6, .96f) : rgb(0xff2878, .96f), lit)
+                                 : buttonTint(m_cardLit[i]);
+        m_glass.rect(c, Rect::around(r.center(), r.size() * push), tint, cardRadius * u);
         const auto scale = c.transform(r.center(), 0, push, 1);
         const char* label = m_page != Page::Home && i == backRow() ? "Back" : labels[i];
-        c.text({r.min.x + 16 * u, r.center().y}, type(15 * u, kWhite), label, {0, .5f});
+        c.text({r.min.x + 16 * u, r.center().y},
+               type(15 * u, accent && lit > (start ? .42f : .7f) ? rgb(0x090909) : kWhite), label, {0, .5f});
     }
 
     if (m_page == Page::Home) return;
@@ -782,30 +820,42 @@ void MainMenu::drawMenu(Canvas& c) const {
 }
 
 void MainMenu::drawOptions(Canvas& c) {
-    const float u = m_unit, y = m_back.center().y;
-    const bool tall = m_window.y > m_window.x;
-    m_glass.rect(c, m_back, buttonTint(m_backLit), cardRadius * u);
-    c.text({m_back.min.x + 16 * u, y}, type(15 * u, kWhite), "Back", {0, .5f});
-    c.text({m_back.max.x + (tall ? 18 : 48) * u, y}, type((tall ? 25 : 38) * u, kWhite), "Settings", {0, .5f});
-    const int count = m_graphics->optionCount();
+    const float u = m_unit;
+    constexpr const char* names[]{"Back", "Graphics", "Controls"};
+    for (int i = 0; i < Sections; ++i) {
+        const auto r = m_tabs[i];
+        const auto tint = i == m_section ? glm::mix(rgb(0x686868, .82f), rgb(0x848484, .86f), smooth(m_tabLit[i]))
+                                         : buttonTint(m_tabLit[i]);
+        m_glass.rect(c, r, tint, cardRadius * u);
+        c.text({r.min.x + 16 * u, r.center().y}, type(15 * u, kWhite), names[i], {0, .5f});
+    }
+    c.text(m_heading, type((m_window.y > m_window.x ? 25 : 38) * u, kWhite), names[m_section], {0, .5f});
+    const int count = optionCount();
     for (int i = 0; i < count; ++i) drawOption(c, i);
 }
 
 void MainMenu::drawOption(Canvas& c, int i) {
     Option& option = m_options[std::size_t(i)];
     const Rect& r = option.card;
-    const float round = std::min(.75f * m_size.round, .3f * r.size().y), text = m_size.text;
+    const float round = std::min(.75f * m_size.round, .3f * r.size().y);
+    const float text = std::min(m_size.text, m_rows ? .42f * r.size().y : .255f * r.size().y);
     m_glass.rect(c, r, buttonTint(option.lit), round);
 
     const auto& graphics = *m_graphics;
-    const auto choices = graphics.choices(i);
-    const int chosen = graphics.chosen(i);
+    constexpr const char* controls[]{"Map pan speed", "Map zoom speed", "Reverse mouse wheel", "Hover sound"};
+    constexpr const char* values[][3]{
+        {"Slow", "Normal", "Fast"}, {"Slow", "Normal", "Fast"}, {"Off", "On"}, {"Off", "Quiet", "Full"}};
+    const bool input = m_section == Controls;
+    const auto choices = input ? CruiserMenu::Choices{{0, 1, 2}, i == InvertWheel ? 2 : 3} : graphics.choices(i);
+    const int chosen = input ? m_controls[i] : graphics.chosen(i);
+    const auto valueName = [&](int v) { return input ? values[i][v] : CruiserMenu::optionValue(i, v); };
     const float side = m_rows ? .32f * r.size().y : std::min(1.1f * text, .16f * r.size().y);
-    const float high = std::min(2.3f * text, m_rows ? .72f * r.size().y : .44f * r.size().y);
+    const float high = std::min(2.3f * text, m_rows ? .72f * r.size().y : .40f * r.size().y);
     const ui::TextStyle name = type(text, kWhite);
-    const Point nameSize = c.text(m_rows ? Point(r.min.x + side, r.center().y)
-                                         : Point(r.min.x + side + .15f * text, r.min.y + side + .6f * text),
-                                  name, CruiserMenu::optionName(i), {0.f, .5f});
+    const float top = r.min.y + std::min(side, .115f * r.size().y) + .6f * text;
+    const Point nameSize =
+        c.text(m_rows ? Point(r.min.x + side, r.center().y) : Point(r.min.x + side + .15f * text, top), name,
+               input ? controls[i] : CruiserMenu::optionName(i), {0.f, .5f});
     Rect control{{r.min.x + side, r.max.y - side - high}, r.max - Point(side)};
     if (m_rows) {
         const float edge = .5f * (r.size().y - high);
@@ -814,7 +864,7 @@ void MainMenu::drawOption(Canvas& c, int i) {
                  r.max - Point(edge)};
     }
     const float curve = .5f * high, radius = .24f * high;
-    if (const char* off = graphics.optionOff(i)) {
+    if (const char* off = input ? nullptr : graphics.optionOff(i)) {
         option.count = 0;
         c.rect(control, rgb(0, .2f), radius);
         c.text(control.center(), type(.93f * text, faded(kGray, .8f)), off, {.5f, .5f});
@@ -827,9 +877,9 @@ void MainMenu::drawOption(Canvas& c, int i) {
     float all = 0;
     const ui::TextStyle value = type(.93f * text, kWhite);
     for (int n = 0; n < choices.count; ++n)
-        all += widths[std::size_t(n)] = c.measure(value, CruiserMenu::optionValue(i, choices.values[std::size_t(n)])).x;
+        all += widths[std::size_t(n)] = c.measure(value, valueName(choices.values[std::size_t(n)])).x;
     const float rest = control.size().x - all;
-    option.steps = m_rows || rest < 1.1f * text * float(choices.count);
+    option.steps = m_rows || r.size().y < 5.6f * m_size.text || rest < 1.1f * text * float(choices.count);
     if (option.steps) {
         option.count = 2;
         option.parts[0] = Rect{control.min, {control.center().x, control.max.y}};
@@ -840,8 +890,8 @@ void MainMenu::drawOption(Canvas& c, int i) {
         // A long value between arrows that stand close is written smaller.
         ui::TextStyle fitted = value;
         const float room = control.size().x - 2 * curve - 1.3f * text;
-        fitted.size *= std::min(1.f, room / c.measure(value, CruiserMenu::optionValue(i, chosen)).x);
-        c.text(control.center(), fitted, CruiserMenu::optionValue(i, chosen), {.5f, .5f});
+        fitted.size *= std::min(1.f, room / c.measure(value, valueName(chosen)).x);
+        c.text(control.center(), fitted, valueName(chosen), {.5f, .5f});
         return;
     }
     option.count = choices.count;
@@ -855,8 +905,7 @@ void MainMenu::drawOption(Canvas& c, int i) {
     }
     if (selected < 0) { // the preset once an option below it differs from all three
         option.from = option.to = 0;
-        c.text({r.max.x - side - .15f * text, r.min.y + side + .6f * text}, type(.93f * text, kGray), "Custom",
-               {1.f, .5f});
+        c.text({r.max.x - side - .15f * text, top}, type(.93f * text, kGray), "Custom", {1.f, .5f});
     } else {
         const Rect& to = option.parts[std::size_t(selected)];
         const float from = to.min.x - control.min.x, until = to.max.x - control.min.x;
@@ -877,7 +926,7 @@ void MainMenu::drawOption(Canvas& c, int i) {
                                                       0.f, 1.f);
         ui::TextStyle style = value;
         style.color = glm::mix(kWhite, rgb(0), smooth(1.6 * under - .3));
-        c.text(part.center(), style, CruiserMenu::optionValue(i, choices.values[std::size_t(n)]), {.5f, .5f});
+        c.text(part.center(), style, valueName(choices.values[std::size_t(n)]), {.5f, .5f});
     }
 }
 
@@ -959,7 +1008,7 @@ void MainMenu::renderPage(app::Frame& frame) {
         p.chart = placed(Rect::around(.5f * (m_arrows[0].center() + m_arrows[1].center()), Point(540, 334) * m_unit));
     } else if (showingChart()) {
         p.chart = m_chart.bounds();
-        p.pill.y = (m_chart.control(3).y + 22 * m_unit) * scale.y;
+        p.pill.y = (m_title.y + 52 * m_unit) * scale.y;
         p.seen.y = m_chart.chart ? 2.f : 1.f;
         p.turn.z = 1.f / float(m_chart.texture().desc().width);
         p.turn.w = m_chart.cell();
@@ -996,6 +1045,9 @@ std::optional<double> MainMenu::scenarioValue(std::string_view name) const {
     if (name == "map_scene") return m_page == Page::Scenes ? m_preview : -1;
     if (name == "map_ready") return showingChart();
     if (name == "map_chart") return m_chart.chart;
+    if (name == "map_centred") return showingChart() && m_chart.centreError() < .5f;
+    if (name == "map_clear") return showingChart() && m_chart.validStart();
+    if (name == "map_pad") return m_chart.usingPad();
     if (name == "map_zoom") return m_chart.magnification();
     if (name == "menu_page") return double(m_page);
     if (name == "menu_boat") return m_boat;
@@ -1006,13 +1058,15 @@ std::optional<double> MainMenu::scenarioValue(std::string_view name) const {
     if (name == "menu_highlight") return m_focus < navItems() ? m_cardLit[m_focus] : 0.f;
     if (name == "menu_press") return m_focus < navItems() ? m_press[m_focus].value : 0.f;
     if (name == "menu_focus") return m_settings ? m_option : m_focus;
+    if (name == "menu_controls") return m_settings && m_section == Controls;
     if (name == "menu_settings") return double(m_settings);
     if (name == "loading_progress") return m_shown;
     if (name == "loading_screen") return m_state == State::Game ? 0 : loading(); // how much of it stands there
     if (name.starts_with("option_") && m_graphics) { // the value chosen in a row, in the order of CruiserMenu
         const int row = name.size() == 8 ? name[7] - 'a' : -1;
-        return row >= 0 && row < m_graphics->optionCount() ? std::optional<double>(m_graphics->chosen(row))
-                                                           : std::nullopt;
+        return row >= 0 && row < optionCount()
+                   ? std::optional<double>(m_section == Controls ? m_controls[row] : m_graphics->chosen(row))
+                   : std::nullopt;
     }
     if (name == "pause_menu" && m_made) return m_game->scenarioValue(name); // also while the page hides it
     return m_state == State::Game ? m_game->scenarioValue(name) : std::nullopt;
@@ -1028,10 +1082,9 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
     if (showingChart() && name == "map_confirm") {
         if (m_chart.departure(m_preview)) return m_chart.confirmation().center();
     }
-    if (name == "relief") return m_chart.control(0);
-    if (name == "chart") return m_chart.control(1);
-    if (name == "zoom_out") return m_chart.control(2);
-    if (name == "zoom_in") return m_chart.control(3);
+    if (name == "map_view") return m_chart.control(MenuChart::View);
+    if (name == "zoom_out") return m_chart.control(MenuChart::ZoomOut);
+    if (name == "zoom_in") return m_chart.control(MenuChart::ZoomIn);
     if (name == "start") return m_cards[Start].center();
     if (name == "boat") return m_cards[SelectBoat].center();
     if (name == "prev") return m_arrows[0].center();
@@ -1039,11 +1092,13 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
     if (name == "scene") return m_cards[SelectScene].center();
     if (name == "settings") return m_cards[Settings].center();
     if (name == "quit" && m_canQuit) return m_cards[Quit].center();
-    if (name == "back") return m_settings ? m_back.center() : m_cards[backRow()].center();
+    if (name == "graphics") return m_tabs[Graphics].center();
+    if (name == "controls") return m_tabs[Controls].center();
+    if (name == "back") return m_settings ? m_tabs[Back].center() : m_cards[backRow()].center();
     // option_b2: the third thing to press on the second option's card.
     if (name.starts_with("option_") && name.size() == 9) {
         const int row = name[7] - 'a', part = name[8] - '0';
-        if (row >= 0 && row < m_graphics->optionCount() && part >= 0 && part < m_options[std::size_t(row)].count)
+        if (row >= 0 && row < optionCount() && part >= 0 && part < m_options[std::size_t(row)].count)
             return m_options[std::size_t(row)].parts[std::size_t(part)].center();
     }
     return std::nullopt;

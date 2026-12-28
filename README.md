@@ -388,13 +388,13 @@ a fixed capture resolution. **F3** toggles the readout during play.
 
 The arrow keys, Tab or the D-pad move focus. Enter, Space or **A** choose. The same controls take a
 click or a tap. Focus brightens the button background while the label and icons stay still.
-A press briefly compresses the button. The hit areas stay in place.
+Focus turns **Start** mint and **Quit** pink. A press briefly compresses the button. The hit areas stay in place.
 **Start** is first and has focus when the menu opens. **Settings** and **Quit** sit at the bottom left.
 Escape quits from the first page. Phones leave **Quit** to the system.
-The first page and its graphics options look out across the empty studio water. A craft appears when you
+The first page and Settings look out across the empty studio water. A craft appears when you
 open **Select Boat**. The map fills the screen in **Select Scene**.
 
-- **Start** loads the chosen scene behind a translucent grey progress bar. At 100% the bar springs shut.
+- **Start** loads the chosen scene behind a solid mint progress bar on a graphite track. At 100% the bar springs shut.
   The squares then turn to reveal the scene. The first run without the Metal toolchain can spend a minute
   compiling shaders. The driver caches them for later runs.
 - **Select Boat** opens the [real-time studio](src/BoatShow.cpp). Use Left and Right or the two arrows to browse
@@ -407,18 +407,24 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   the wave slope. The boats show their night lights at berth. Jet 190, Bowrider, Squall 33 and Sport Cruiser
   light the water through their transom lenses. Pilot shows the white anchor light.
   In Free cruise, **B** opens this fleet and **F** cycles through it. Each change starts the new craft at the
-  chosen point, or at its usual starting berth if no point was chosen. The other five stay out of the water.
-- **Select Scene** offers **Great Bay** at the mouth of the bay, **Archipelago** by the small keys on the same map,
+  chosen point, or at the default point for the scene. The other five stay out of the water.
+- **Select Scene** offers **Great Bay** in the open bay, **Archipelago** by the small keys on the same map,
   and **City** in the home lagoon. Use the same arrows as in Select Boat, the Left and Right keys or the D-pad
   to cycle through the [maps](src/MenuChart.cpp). Hovering leaves the map, zoom and marker in place.
-  **Back**, Escape or **B** keeps the displayed scene. A new scene starts at the default berth unless you confirm
-  a point on the water.
-  Switch between **Relief** and **Chart**, drag to pan, and use the wheel or the zoom buttons to change scale.
+  The map opens with the departure in the centre. The arrow in the white disc shows the heading.
+  **Back**, Escape or **B** keeps the displayed scene. Each scene has a default point on open water.
+  Drag to pan. Use the wheel or the plus and minus on the right to zoom. The layers button below
+  them switches between **Relief** and **Chart**.
   Click or tap open water, then **Use this point** to keep the marker. **Back** discards an unconfirmed marker.
+  On a controller the tools give way to a guide along the bottom. Pan with the left stick and zoom with
+  **L2/R2** or **LT/RT**. Triangle or **Y** changes the view. Cross or **A** puts the marker under the crosshair.
+  Press it again on the marker to confirm.
   The preview checks for two metres of surveyed water up to 18 metres either side of the centre and leaves a buffer
   around the pier, bridge, yard, rocks and buoys. These margins are estimates for the entire fleet. The floatplane
   still needs a clear takeoff run in the chosen direction.
-- **Settings** opens the same graphics options as **F2** on the first page and the graphics controls in pause.
+- **Settings** or **F2** opens the settings page. Select a section on the left and change its values on the right.
+  **Graphics** shares the pause menu's options. **Controls** sets map pan speed on the left stick, trigger and wheel
+  zoom speed, wheel direction and the mouse hover sound for this session.
   Enter or **A** advances a value, Shift and Enter or **X** goes back. **Back**, Escape or **B** returns to the first page.
 
 Starting with an option that names a scene, such as `--jet` or `--strategy`, skips the menu. So do scripted runs and
@@ -428,8 +434,8 @@ For a local build with the [Saltwind menu recordings](assets_src/menu/CREDITS.md
 `cmake --preset release -DCRUISER_MENU_LIBRARY="$PWD/../saltmarsh/Library"` and rebuild. Leave the path empty
 to build without those recordings. They are separate from the model exports.
 Moving the focus with keys or a controller plays the low pop from Select Positive 03. The mouse plays
-its opening quietly, at most once every 85 ms. Changing boats or scenes, opening a page, confirming
-a point and going back play the full Select Positive 03. Only **Start** plays Confirm Light.
+its opening quietly by default, at most once every 85 ms. Map tools sound once per press, including a held trigger.
+Changing boats or scenes, opening a page, confirming a point and going back play the full Select Positive 03. Only **Start** plays Confirm Light.
 
 [menu.hlsl](shaders/menu.hlsl) draws the background, progress bar and transition.
 In the studio and on the map, [MenuGlass](src/MenuGlass.cpp) blurs a copy of the current frame once for all

@@ -31,6 +31,10 @@ of new and updated models and how to check it in the game.
     a full-screen map in Select Scene. Change maps with the arrows and keep the view steady on hover.
   - [x] **Group Settings and Quit at the bottom left.** Open graphics over the water. Light the focused button
     in place and shorten the mouse cue. Keep keyboard and gamepad cues at their usual volume.
+  - [x] **Centre the departure.** Use a clear starting point in each scene. Put the zoom and layer buttons on the
+    right and give controllers a guide below the map.
+  - [x] **Keep settings navigation on the left.** Put Graphics and Controls in the main area. Use mint for Start
+    and loading and pink for Quit.
   - [ ] **Try it on a phone, with a real gamepad and on an HDR display.** Nobody has.
 
   [How it works](README.md#main-menu) · [Studio checks](devlog/2026-12-28.md#the-menu-studio)

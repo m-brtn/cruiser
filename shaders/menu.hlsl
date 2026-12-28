@@ -116,7 +116,8 @@ float4 menu_fs(FullscreenOut vin) : SV_Target0 {
         const float round_ = pill.w, whole = cover(box(at, pill.zw, round_));
         const float right = 2 * pill.z * seen.w - pill.z;
         const float fill = saturate(right - at.x + .5);
-        c = lerp(c, float3(1,1,1), lerp(.16, .82, fill) * seen.z * whole);
+        // Only the antialiased boundary mixes with the background.
+        c = lerp(c, lerp(hex(0x303030), hex(0x8af6d6), fill), whole);
     }
     return float4(shown(c), 1);
 }

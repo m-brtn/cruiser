@@ -2,6 +2,7 @@
 
 #include "MenuMotion.h"
 
+#include <glm/geometric.hpp>
 #include <quench/app/App.h>
 #include <quench/core/Jobs.h>
 #include <quench/ui/Canvas.h>
@@ -38,8 +39,11 @@ class MenuChart {
     Point centre{}, window{}, berth{}, confirmAt{};
     float scale = 1, zoom = 1, u = 1, yaw = 0;
     int held = -1, hovered = -1;
-    std::array<Rect, 4> buttons{};
-    std::array<MenuSpring, 4> presses{};
+    bool pad = false, sony = false, triggerHeld = false;
+    float titleBottom = 0;
+    void pick(Point at);
+    std::array<Rect, 3> buttons{};
+    std::array<MenuSpring, 3> presses{};
     bool dragging = false, moved = false, rejected = false;
     Point pressedAt{}, rejectedAt{};
     std::array<std::optional<Point>, 3> picks{};
@@ -49,7 +53,15 @@ class MenuChart {
     void fit();
 
 public:
-    bool chart = false;
+    // Shared by the map and Start, including a direct launch without opening the chart.
+    static constexpr std::array starts{Point(0, -3300), Point(12, 16), Point(-260, -370)};
+    enum Tool { ZoomIn, ZoomOut, View };
+    bool chart = false, clicked = false;
+    float panRate = 1, zoomRate = 1;
+    bool reverseWheel = false;
+    float centreError() const { return glm::length(project(berth) - .5f * window); }
+    bool validStart() const { return area >= 0 && clear(berth); }
+    bool usingPad() const { return pad; }
     void edit(int scene, std::optional<Point> position);
     std::optional<Point> departure(int scene) const { return picks[scene]; }
     Point location(Point p) const { return project(p); }

@@ -25,7 +25,7 @@ expect menu_page == 0
 touch @scene
 wait .1
 until map_ready == 1 60
-touch @chart
+touch @map_view
 wait .1
 expect map_chart == 1
 touch @zoom_in
@@ -39,7 +39,9 @@ wait .1
 until map_ready == 1 60
 expect map_scene == 1
 expect map_picked == 0
-touch 195 370
+expect map_centred == 1
+expect map_clear == 1
+touch 195 422
 wait .1
 expect map_picked == 1
 capture map.png
@@ -51,6 +53,13 @@ touch @settings
 wait .6
 expect menu_settings == 1
 capture settings.png
+touch @controls
+wait .25
+expect menu_controls == 1
+capture controls.png
+touch @graphics
+wait .25
+expect menu_controls == 0
 # Render scale: 90 % at first, the arrow on the right goes to 100 %, the next one round to 50 %.
 expect option_b == 2
 touch @option_b1

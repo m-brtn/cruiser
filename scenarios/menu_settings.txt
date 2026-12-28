@@ -18,6 +18,20 @@ expect menu_settings == 1
 expect menu_state == 0
 until menu_water == 1 60
 expect show_lamps == 0
+click @controls
+wait .25
+expect menu_controls == 1
+expect option_d == 1
+click @option_d0
+wait .25
+expect option_d == 0
+capture controls.png
+tap LEFT
+tap LEFT
+tap UP
+tap RETURN
+wait .2
+expect menu_controls == 0
 expect option_b == 3
 expect option_d == 1
 click @option_d2

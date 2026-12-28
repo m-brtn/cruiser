@@ -40,6 +40,8 @@ public:
 
 private:
     enum Card { Start, SelectBoat, SelectScene, Settings, Quit, Cards };
+    enum Section { Back, Graphics, Controls, Sections };
+    enum Control { MapPan, MapZoom, InvertWheel, HoverAudio, ControlCount };
     enum class Page { Home, Boats, Scenes };
     // The page goes, the game loads behind the pill, the pill goes, the squares turn, the game plays.
     enum class State { Page, Leave, Load, Settle, Turn, Game };
@@ -50,7 +52,7 @@ private:
         std::array<quench::ui::Rect, kParts> parts{};
         int count = 0;
         bool steps = false;
-        float from = 0, to = 0; // the dark part under the chosen value, on its way from the last one
+        float from = 0, to = 0; // the highlight under the chosen value, on its way from the last one
         float lit = 0;
     };
     // Sizes in window points. They follow the window as the journal's do.
@@ -69,6 +71,7 @@ private:
     void renderPage(quench::app::Frame& frame);
     void renderBehind(quench::app::App& app, quench::gpu::CommandBuffer& commands);
 
+    int optionCount() const;
     int navItems() const;
     int backRow() const { return m_page == Page::Boats ? SelectBoat : 0; }
     int pageItems() const;                                 // still drawn while the graphics page fades in
@@ -131,8 +134,12 @@ private:
     bool m_rows = false; // an option's name and values in one line
     std::array<quench::ui::Rect, Cards> m_cards{};
     std::array<quench::ui::Rect, 2> m_arrows{};
-    quench::ui::Rect m_pill, m_back;
-    float m_backLit = 0;
+    quench::ui::Rect m_pill;
+    Section m_section = Graphics;
+    std::array<quench::ui::Rect, Sections> m_tabs{};
+    std::array<float, Sections> m_tabLit{};
+    glm::vec2 m_heading{};
+    std::array<int, ControlCount> m_controls{1, 1, 0, 1};
     std::array<Option, kOptions> m_options{};
 
     bool m_settings = false; // which page is in front

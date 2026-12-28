@@ -88,7 +88,10 @@ expect fleet_menu == 0
 expect assets_loading == 0
 expect fleet_anchors == 0
 expect fleet_route == 9
-expect boat_x > 2000
+expect departure_x > -2
+expect departure_x < 2
+expect departure_z > -3302
+expect departure_z < -3298
 capture game.png
 tap ESCAPE
 wait .3

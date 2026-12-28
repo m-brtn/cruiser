@@ -26,7 +26,7 @@ void MenuChart::edit(int scene, std::optional<Point> position) {
     held = hovered = -1;
     picks = {};
     picks[scene] = position;
-    confirmed = rejected = dragging = false;
+    confirmed = rejected = dragging = triggerHeld = pad = false;
 }
 
 bool MenuChart::clear(Point at) const {
@@ -93,7 +93,31 @@ void MenuChart::fit() {
 MenuChart::Rect MenuChart::confirmation() const { return Rect::around(confirmAt, Point(174, 44) * u); }
 
 void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu, Rect arrows, float dt) {
-    confirmed = false;
+    clicked = confirmed = false;
+    const auto& in = app.input();
+    using Axis = app::GamepadAxis;
+    using Button = app::GamepadButton;
+    const Point stick(in.gamepadAxis(Axis::LeftX), in.gamepadAxis(Axis::LeftY));
+    const float trigger = in.gamepadAxis(Axis::RightTrigger) - in.gamepadAxis(Axis::LeftTrigger);
+    const bool zooming = std::abs(trigger) > .08f;
+    const bool moving = glm::length(stick) > .12f;
+    const bool toggle = in.gamepadPressed(Button::North);
+    const bool accept = in.gamepadPressed(Button::South);
+    if (!in.gamepadConnected() || !in.fingers().empty() || in.mouseDelta() != Point(0) ||
+        in.mousePressed(app::MouseButton::Left) || in.wheel().y != 0)
+        pad = false;
+    if (zooming || moving || toggle || accept || in.gamepadPressed(Button::DpadLeft) ||
+        in.gamepadPressed(Button::DpadRight)) {
+        if (!pad) {
+            const auto id = in.gamepadName();
+            sony = id.find("DualSense") != std::string::npos || id.find("PS") != std::string::npos ||
+                   id.find("DualShock") != std::string::npos || id.find("PlayStation") != std::string::npos ||
+                   id == "Wireless Controller";
+            held = hovered = -1;
+            dragging = false;
+        }
+        pad = true;
+    }
     Layer& layer = layers[scene];
     if (!layer.texture) {
         if (!app.jobs().workerCount()) app.jobs().wait(layer.job);
@@ -125,33 +149,28 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu
     if (scene == 1) berths = harbour::menuKeys;
 #endif
     const auto& start = berths[harbour::index(CruiserMenu::menuRoutes[boat], berths)];
-    const auto point = picks[scene].value_or(start.at);
-    if (area != scene || size != window || berth != point) {
+    const auto point = picks[scene].value_or(starts[scene]);
+    const bool opening = area != scene;
+    if (opening || size != window || berth != point) {
         area = scene;
         window = size;
         berth = point;
         yaw = glm::radians(start.yaw);
         zoom = 1;
         const float span = area == 0 ? 8100 : area == 1 ? 910 : 1150;
-        scale = std::max(std::max(size.x, size.y) / (g.cell * (g.side - 1)), std::max(size.x, 1.52f * size.y) / span);
-        centre = area == 0 ? Point(-390, -3390) : area == 1 ? Point(-95, 0) : Point(-135, -170);
-        if (tall || picks[scene])
-            centre = berth + Point(0, .06f * size.y / scale);
-        else
-            centre.x = std::max(centre.x, berth.x - .39f * size.x / scale);
-        fit();
+        centre = berth;
+        // Fit the nearer survey edges without shifting a departure near the coast off centre.
+        const Point room = glm::min(centre - g.origin, g.origin + (g.side - 1) * g.cell - centre);
+        scale = std::max({std::max(size.x, 1.52f * size.y) / span, .5f * size.x / room.x, .5f * size.y / room.y});
         held = -1;
         rejected = dragging = false;
     }
-    // Place the survey controls below the scene selector, clear of the title in portrait.
-    const Point top(arrows.max.x - 240 * u, arrows.max.y + (tall ? 75 : 10) * u);
-    const Point zoomAt = top + Point(156 * u, 0);
-    for (int i = 0; i < 2; ++i) {
-        buttons[i] = Rect::at(top + Point(i * 72, 0) * u, Point(72, 42) * u);
-        buttons[i + 2] = Rect::at(zoomAt + Point(i * 42, 0) * u, Point(42) * u);
-    }
+    titleBottom = arrows.max.y + (tall ? 82 : 16) * u;
+    const float side = std::max(46 * u, app.mobile() ? 44.f : 0.f);
+    const float mid = std::max(.5f * size.y, titleBottom + 1.55f * side);
+    for (int i = 0; i < int(buttons.size()); ++i)
+        buttons[i] = Rect::at({arrows.max.x - side, mid + (i - 1.5f) * side + (i == View ? 10 * u : 0)}, Point(side));
     confirmAt = {safe.x + safe.width * .5f, safe.y + safe.height - 46 * u};
-    const auto& in = app.input();
     const auto magnify = [&](Point p, float factor) {
         const Point fixed = world(p);
         const float next = std::clamp(zoom * factor, 1.f, 12.f);
@@ -160,11 +179,33 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu
         centre += fixed - world(p);
         fit();
     };
-    if (in.wheel().y != 0) magnify(in.mousePosition(), std::exp(.15f * in.wheel().y));
+    if (toggle) {
+        chart = !chart;
+        clicked = true;
+    }
+    if (zooming) {
+        magnify(.5f * window, std::exp(1.7f * zoomRate * trigger * dt));
+        if (!triggerHeld) clicked = true;
+    }
+    triggerHeld = zooming;
+    if (moving) {
+        centre += stick * (dt * panRate * .54f * window.y / scale);
+        fit();
+        rejected = false;
+    }
+    if (accept && !opening) {
+        if (glm::distance(centre, berth) * scale < 3 * u && clear(berth)) {
+            picks[area] = berth;
+            confirmed = true;
+        } else
+            pick(centre);
+    }
+    if (in.wheel().y != 0)
+        magnify(in.mousePosition(), std::exp((reverseWheel ? -.15f : .15f) * zoomRate * in.wheel().y));
     hovered = -1;
     const auto handle = [&](Point p, Point delta, bool pressed, bool released) {
         int over = -1;
-        for (int i = 0; i < 4; ++i)
+        for (int i = 0; i < int(buttons.size()); ++i)
             if (buttons[i].contains(p)) over = i;
         if (in.fingers().empty() && !dragging) hovered = over;
         if (pressed) {
@@ -184,32 +225,40 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu
                 const Point at = world(p);
                 if (picks[scene] && confirmation().contains(p) && confirmation().contains(pressedAt))
                     confirmed = true;
-                else if (clear(at)) {
-                    berth = at;
-                    picks[scene] = at;
-                } else {
-                    rejected = true;
-                    rejectedAt = at;
-                }
+                else
+                    pick(at);
             }
             if (over == held && held >= 0) {
                 presses[held].tap();
-                if (held < 2)
-                    chart = held == 1;
+                clicked = true;
+                if (held == View)
+                    chart = !chart;
                 else
-                    magnify(project(berth), held == 2 ? .625f : 1.6f);
+                    magnify(.5f * window, held == ZoomOut ? .625f : 1.6f);
             }
             held = -1;
             dragging = false;
         }
     };
+    if (pad) return;
     if (!in.fingers().empty()) {
         const auto& f = in.fingers().front();
         handle(f.position, f.delta, f.pressed, f.released);
     } else if (!in.mouseFromTouch())
         handle(in.mousePosition(), in.mouseDelta(), in.mousePressed(app::MouseButton::Left),
                in.mouseReleased(app::MouseButton::Left));
-    for (int i = 0; i < 4; ++i) presses[i].press(i == held, dt);
+    for (int i = 0; i < int(buttons.size()); ++i) presses[i].press(i == held, dt);
+}
+
+void MenuChart::pick(Point at) {
+    rejected = !clear(at);
+    if (rejected)
+        rejectedAt = at;
+    else {
+        berth = at;
+        picks[area] = at;
+        clicked = true;
+    }
 }
 
 void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, const MenuGlass& glass) const {
@@ -229,7 +278,8 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
             const Point index = glm::round(world(p) / step);
             const Point offset = glm::fract(index * Point(.38197f, .61803f) + Point(index.y, index.x) * .31f);
             const Point q = p + (.24f + .52f * offset) * stride;
-            if (glm::distance(marker, q) < 90 * u || q.y < buttons[3].max.y + 16 * u || q.y > window.y - 55 * u)
+            if (glm::distance(marker, q) < 90 * u || q.y < titleBottom || q.y > window.y - 72 * u ||
+                (!pad && Rect{buttons[0].min, buttons[View].max}.grown(18 * u).contains(q)))
                 continue;
             const float h = grid.height(world(q));
             if (std::abs(h) < 1.f || (area != 0 && h > 0 && !chart)) continue;
@@ -255,54 +305,103 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         c.circle(light, 3 * u, rgb(0xffdf95));
         label(light - Point(0, 25 * u), "Lighthouse", rgb(0xffdf95));
     }
-    c.circle(marker, 25 * u, rgb(0xffffff, .14f));
-    c.ring(marker, 25 * u, rgb(0xffffff, .37f), u);
-    const Point fwd(-std::sin(yaw), -std::cos(yaw)), port(fwd.y, -fwd.x);
-    for (float k : {1.23f, 1.f}) {
-        const auto v = fwd * (u * k), w = port * (u * k);
-        c.polygon(std::array{marker + 16.f * v, marker - 10.f * v + 9.f * w, marker - 10.f * v - 9.f * w},
-                  k > 1 ? ink : white);
+    // A broad, notched navigation arrow points along the actual departure heading.
+    c.circle(marker + Point(0, 1.5f * u), 18 * u, rgb(0, .35f));
+    c.circle(marker, 16 * u, rgb(0xffffff));
+    const Point fwd = Point(-std::sin(yaw), -std::cos(yaw)) * u, right(-fwd.y, fwd.x);
+    c.polygon(std::array{marker + 10.f * fwd, marker - 7.f * fwd + 8.5f * right, marker - 3.5f * fwd,
+                         marker - 7.f * fwd - 8.5f * right},
+              rgb(0x111111));
+    label(marker + Point(0, 35 * u), name, rgb(0xffffff));
+    if (pad && glm::distance(marker, .5f * window) > 3 * u) {
+        const Point middle = .5f * window;
+        for (auto v : {Point(10, 0) * u, Point(0, 10) * u}) {
+            c.line(middle - v, middle + v, rgb(0, .65f), 4 * u);
+            c.line(middle - v, middle + v, white, 2 * u);
+        }
     }
-    label(marker + Point(0, 45 * u), name, white);
     if (rejected) {
         const Point p = project(rejectedAt);
         glass.rect(c, Rect::around(p, Point(24 * u)), background, 12 * u);
         for (float x : {-5.f, 5.f}) c.line(p - Point(x, 5) * u, p + Point(x, 5) * u, white, 2 * u);
     }
-    if (picks[area]) {
-        glass.rect(c, confirmation(), rgb(0xffffff, .94f), 11 * u);
-        c.text(confirmation().center(), type(16, rgb(0)), "Use this point", {.5f, .5f});
-    }
-    if (!picks[area] || rejected) {
-        const auto hint = rejected ? "Choose deeper, open water" : "Pick a starting point on the water";
-        const auto style = type(14, rgb(0xffffff));
-        const auto pos = confirmation().center() + Point(0, picks[area] ? -46 * u : 0);
-        glass.rect(c, Rect::around(pos, c.measure(style, hint) + Point(26, 16) * u), background, 10 * u);
-        c.text(pos, style, hint, {.5f, .5f});
-    }
-    glass.rect(c, {buttons[0].min, buttons[1].max}, background, 10 * u);
-    for (int i = 0; i < 4; ++i) {
-        const bool active = int(chart) == i;
-        const float push = presses[i].value;
-        const auto r = Rect::around(buttons[i].center(), buttons[i].size() * (1.f - .10f * push));
-        const bool lit = held == i || hovered == i;
-        if (i < 2 && (active || lit)) c.rect(r.grown(-3 * u), rgb(0xffffff, active ? .94f : .16f), 7 * u);
-        if (i >= 2) glass.rect(c, r, rgb(0xffffff, .16f + .10f * push), 10 * u, lit ? 1.f : push);
-        const auto squeeze = c.transform(r.center(), 0, 1.f - .14f * push, 1);
-        if (i < 2)
-            c.text(r.center(), type(14, active ? rgb(0) : rgb(0xffffff)), i ? "Chart" : "Relief", {.5f, .5f});
-        else {
-            for (Point v : {Point(7 * u, 0), Point(0, 7 * u)}) {
-                c.line(r.center() - v, r.center() + v, rgb(0, .35f), 3.5f * u);
-                c.line(r.center() - v, r.center() + v, white, 2 * u);
-                if (i == 2) break;
+    if (pad) {
+        const bool atMarker = glm::distance(marker, .5f * window) < 3 * u;
+        const auto action = atMarker ? "Use this point" : "Pick a point";
+        const char* keys[]{"LS", sony ? "L2 / R2" : "LT / RT", "Y", "A"};
+        const char* actions[]{"Pan", "Zoom", "View", action};
+        const bool narrow = window.x < 610 * u;
+        const float gap = 18 * u;
+        const auto keyStyle = type(13, rgb(0x121212)), caption = type(15, white);
+        float widths[4]{}, total = 0;
+        for (int i = 0; i < 4; ++i) {
+            widths[i] = std::max(23 * u, c.measure(keyStyle, keys[i]).x + 12 * u);
+            total += widths[i] + 8 * u + c.measure(caption, actions[i]).x;
+        }
+        const float width = narrow ? 312 * u : total + 5 * gap;
+        const float high = (narrow ? 82 : 48) * u;
+        const Point mid = confirmAt - Point(0, narrow ? 18 * u : 0);
+        const auto bar = Rect::around(mid, {width, high});
+        glass.rect(c, bar, rgb(0, .68f), 12 * u);
+        Point pen(bar.min.x + gap, mid.y - (narrow ? 17 * u : 0));
+        for (int i = 0; i < 4; ++i) {
+            if (narrow) pen = {bar.min.x + gap + (i % 2) * 120 * u, mid.y + (i < 2 ? -17 : 17) * u};
+            const auto key = Rect::around(pen + Point(widths[i] * .5f, 0), {widths[i], 23 * u});
+            c.rect(key, white, 6 * u);
+            if (sony && i >= 2) {
+                const auto p = key.center();
+                if (i == 2)
+                    c.polyline(std::array{p + Point(0, -6) * u, p + Point(6, 5) * u, p + Point(-6, 5) * u}, rgb(0),
+                               1.7f * u, true);
+                else
+                    for (float dx : {-5.f, 5.f}) c.line(p - Point(dx, 5) * u, p + Point(dx, 5) * u, rgb(0), 1.7f * u);
+            } else
+                c.text(key.center(), keyStyle, keys[i], {.5f, .5f});
+            pen.x += widths[i] + 8 * u;
+            pen.x += c.text(pen, caption, actions[i], {0, .5f}).x + gap;
+        }
+        if (rejected) label({mid.x, bar.min.y - 22 * u}, "Choose deeper, open water", white);
+    } else {
+        if (picks[area]) {
+            glass.rect(c, confirmation(), rgb(0xffffff, .94f), 11 * u);
+            c.text(confirmation().center(), type(16, rgb(0)), "Use this point", {.5f, .5f});
+        }
+        if (!picks[area] || rejected) {
+            const auto hint = rejected ? "Choose deeper, open water" : "Pick a starting point on the water";
+            const auto pos = confirmation().center() + Point(0, picks[area] ? -46 * u : 0);
+            label(pos, hint, white);
+        }
+        const auto tint = rgb(0x121212, .69f);
+        glass.rect(c, {buttons[ZoomIn].min, buttons[ZoomOut].max}, tint, 12 * u);
+        glass.rect(c, buttons[View], tint, 12 * u);
+        const auto seam = buttons[ZoomIn].max - Point(.5f * buttons[0].size().x, 0);
+        c.line(seam - Point(12 * u, 0), seam + Point(12 * u, 0), rgb(0xffffff, .2f), u);
+        for (int i = 0; i < int(buttons.size()); ++i) {
+            const auto& r = buttons[i];
+            const auto at = r.center();
+            const float push = presses[i].value;
+            if (i == hovered || i == held) c.rect(r.grown(-3 * u), rgb(0xffffff, .14f + .10f * push), 9 * u);
+            const auto squeeze = c.transform(at, 0, 1.f - .14f * push, 1);
+            if (i == View) {
+                const Point dx(10 * u, 0), dy(0, 5 * u);
+                const auto top = at - .78f * dy;
+                c.polyline(std::array{top - dx, top - dy, top + dx, top + dy}, white, 1.8f * u, true);
+                for (int layer = 1; layer <= 2; ++layer) {
+                    const auto p = top + float(layer) * dy;
+                    c.polyline(std::array{p - dx, p + dy, p + dx}, white, 1.8f * u, false);
+                }
+            } else {
+                c.line(at - Point(8 * u, 0), at + Point(8 * u, 0), white, 2 * u);
+                if (i == ZoomIn) c.line(at - Point(0, 8 * u), at + Point(0, 8 * u), white, 2 * u);
             }
         }
+        if (hovered == View)
+            label(buttons[View].center() - Point(90 * u, 0), chart ? "Show relief" : "Show chart", white);
     }
     if (window.x > window.y) {
         const float metres = std::pow(10.f, std::floor(std::log10(170 * u / scale)));
         const float length = metres * (metres * scale < 34 * u ? 5 : metres * scale < 73 * u ? 2 : 1);
-        const Point end(buttons[3].max.x, window.y - 32 * u);
+        const Point end(buttons[View].max.x, window.y - (pad ? 85 : 32) * u);
         const Point begin = end - Point(length * scale, 0);
         const Point rise(0, 6 * u);
         c.polyline(std::array{begin - rise, begin, end, end - rise}, white, 2 * u, false);
