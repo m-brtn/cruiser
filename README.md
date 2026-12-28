@@ -444,6 +444,7 @@ Changing boats or scenes, opening a page and going back play the full Select Pos
 In the studio and on the map, [MenuGlass](src/MenuGlass.cpp) blurs a copy of the current frame once for all
 the controls. The menu, map tools, controller guide and specifications let the filtered scene show through.
 The fill and thin outline pick up the local colours of the map and the studio.
+The rounded edges bend the blurred image and catch light at opposing corners. The labels stay sharp.
 The arrows show their backgrounds on hover, press or keyboard focus. Loading uses its own opaque colours.
 [MainMenu.cpp](src/MainMenu.cpp) has the layout, the texts, the buttons and the states. [Slices.h](src/Slices.h) runs the
 loading in short steps between frames, while the pipelines compile on a worker (`gpu::Device::setCompileRunner`). A new

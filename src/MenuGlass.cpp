@@ -2,10 +2,12 @@
 
 #include <demo_menu_shaders.h>
 #include <glm/common.hpp>
+#include <glm/geometric.hpp>
 #include <imgui.h>
 #include <quench/gpu/CommandBuffer.h>
 #include <quench/gpu/Device.h>
 
+#include <algorithm>
 #include <utility>
 
 namespace demo {
@@ -66,28 +68,46 @@ static ImVec2 im(glm::vec2 p) { return {p.x, p.y}; }
 
 void MenuGlass::rect(ui::Canvas& c, ui::Rect r, ui::Color tint, float radius, float opacity) const {
     if (opacity < .004f) return;
-    // Keep a trace of the original contours and wavelets in the filtered image.
-    constexpr int blurAlpha = 230;
-    if (blurred)
-        c.list()->AddImageRounded(ImTextureRef(ImTextureID(app::imguiTexture(blurred))), im(r.min), im(r.max),
-                                  im(r.min / window), im(r.max / window),
-                                  IM_COL32(255, 255, 255, int(blurAlpha * opacity)), radius);
     tint.a *= opacity;
-    c.rect(r, tint, radius);
-    if (!blurred) return;
-    // The line atlas uses UVs for antialiasing. Use geometric antialiasing so the
-    // stroke can sample the colour directly beneath each point along the rim.
+    if (!blurred) return c.rect(r, tint, radius);
+
     auto& list = *c.list();
+    const ImTextureRef image(ImTextureID(app::imguiTexture(blurred)));
+    list.AddImageRounded(image, im(r.min), im(r.max), im(r.min / window), im(r.max / window),
+                         IM_COL32(255, 255, 255, int(230 * opacity)), radius);
+
+    // Keep the centre flat. A strip just inside the edge bends the view along the
+    // normal of the rounded rectangle. Both strokes reuse the existing images.
     const auto flags = list.Flags;
     list.Flags &= ~ImDrawListFlags_AntiAliasedLinesUseTex;
-    list.PushTexture(ImTextureRef(ImTextureID(app::imguiTexture(scratch))));
-    const int first = list.VtxBuffer.Size;
-    c.frame(r, ui::rgb(0xffffff, .30f * opacity), 1.f, radius);
-    for (int i = first; i < list.VtxBuffer.Size; ++i) {
-        auto& v = list.VtxBuffer[i];
-        v.uv = {v.pos.x / window.x, v.pos.y / window.y};
-    }
-    list.PopTexture();
+    radius = std::min({radius, .5f * r.size().x, .5f * r.size().y});
+    const float width = std::max(1.f, .5f * radius);
+    const auto stroke = [&](ImTextureRef texture, bool outline) {
+        const float inset = outline ? 0.f : width * .5f;
+        list.PushTexture(texture);
+        const int first = list.VtxBuffer.Size;
+        c.frame(r.grown(-inset), ui::rgb(0xffffff, opacity), outline ? 1.f : width, radius - inset);
+        for (int i = first; i < list.VtxBuffer.Size; ++i) {
+            auto& v = list.VtxBuffer[i];
+            const glm::vec2 p(v.pos.x, v.pos.y);
+            const auto delta = p - glm::clamp(p, r.min + radius, r.max - radius);
+            const float distance = glm::length(delta);
+            const auto normal = delta / std::max(distance, .001f);
+            const float edge = glm::clamp((distance - radius + width) / width, 0.f, 1.f);
+            v.uv = im(glm::clamp((p + normal * (outline ? 0.f : radius * edge)) / window, 0.f, 1.f));
+
+            // Soft highlights from the upper left and the opposite corner.
+            const float light = glm::dot(normal, glm::vec2(-.6f, -.8f));
+            const float shine = light * light * light * light;
+            const float strength = outline ? .19f + (.33f + .12f * light) * shine : .83f * edge;
+            const auto alpha = ImU32((v.col >> IM_COL32_A_SHIFT) * strength);
+            v.col = (v.col & ~IM_COL32_A_MASK) | (alpha << IM_COL32_A_SHIFT);
+        }
+        list.PopTexture();
+    };
+    if (radius > 2.f) stroke(image, false);
+    c.rect(r, tint, radius);
+    stroke(ImTextureRef(ImTextureID(app::imguiTexture(scratch))), true);
     list.Flags = flags;
 }
 
