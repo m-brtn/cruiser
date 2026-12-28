@@ -50,6 +50,7 @@ public:
         float rain = 0;          // under its core, 0..1
         float reach = .55f;      // the share of its radius the rain reaches
         float age = 0, life = 0; // s, age beyond life: it rests
+        std::uint32_t shape = 0; // of its cloud
 
         bool alive() const { return age < life; }
         // How much of its cloud stands over a point, and how much of its rain falls there. The engine frays both.
@@ -146,7 +147,8 @@ public:
                 .coverage = s.cover,
                 .precipitation = s.rain,
                 .reach = s.reach,
-                .drifts = true};
+                .drifts = true,
+                .shape = s.shape};
     }
 
 private:
@@ -225,7 +227,7 @@ private:
         const float age = float(own - double(cycle) * period);
         const Track t = track(slot, cycle);
         const Track next = track(slot, cycle + 1);
-        Shower s{.age = age, .life = t.life};
+        Shower s{.age = age, .life = t.life, .shape = 1 + std::uint32_t(cycle & 63)};
         if (t.life > 0 && age < t.life) {
             const float u = age / t.life;
             s.at = t.half + m_drift * (age - .5f * t.life);

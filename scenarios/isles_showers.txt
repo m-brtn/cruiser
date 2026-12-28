@@ -45,7 +45,7 @@ expect shower_wind > 1.3
 capture inside.png
 
 # After it: the rain has drifted off, she is still wet, and dries in the wind.
-set weather_ahead 200
+set weather_ahead 300
 wait .3
 expect boat_rain == 0
 expect shower_wind < 1.1

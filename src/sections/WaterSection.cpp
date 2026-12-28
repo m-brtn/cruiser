@@ -5435,11 +5435,14 @@ public:
 
     bool tacticalView() const { return m_strategy && !manualStrategy(); }
 
+    // Quench draws the clouds as one sheet where the device has no room for their volumes.
+    bool flatClouds() const { return m_stats.clouds == render::Clouds::Layer; }
+
     template <class Settings>
     void weatherVisibility(Settings& view, bool snow) const {
         // The storm bank draws its own curtains. In chart view keep clouds in reflections
         // and lighting, leaving the sightline to vessels clear even above cloud base.
-        view.rainShafts = !tacticalView() && !(view.stormSky && marchedClouds(view.clouds));
+        view.rainShafts = !tacticalView() && !(view.stormSky && marchedClouds(view.clouds) && !flatClouds());
         if constexpr (requires {
                           view.cloudsOverScene;
                           view.rainShaftDensity;
@@ -5599,7 +5602,7 @@ public:
         // The custom bank has visible gaps even when the precipitation map is fully closed. Among the clouds and over them
         // the sun is back, and what lies deeper has their shade: from where the camera is so far in the clouds that it
         // sees nothing of the change.
-        settings.cloudShadows = !(inStorm() > .9f && marchedClouds(settings.clouds));
+        settings.cloudShadows = !(inStorm() > .9f && marchedClouds(settings.clouds) && !flatClouds());
         // Glass and lacquer show the clouds in it: under half a degree to a texel.
         settings.skyCubeSize = low ? 64 : 256;
         // Clouds redraw all six faces on camera cuts and changes of sky mode.
@@ -11691,7 +11694,7 @@ private:
         // By day it only gets lighter on the way up through a storm: Quench darkens what lies deep in the cloud. The flat
         // layer has no such way: it is a sheet 400 m over the base.
         if (stormy(sky))
-            return marchedClouds(settings.clouds)
+            return marchedClouds(settings.clouds) && !flatClouds()
                        ? glm::smoothstep(sky.cloudBase, sky.cloudBase + 1800.f, eye)
                        : glm::smoothstep(sky.cloudBase + 350.f, sky.cloudBase + 700.f, eye);
         return glm::smoothstep(sky.cloudBase + 500.f, sky.cloudBase + 1200.f, eye);
