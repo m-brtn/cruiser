@@ -406,7 +406,11 @@ public:
         s.shadowRays = 1;
         s.water = quench::render::Water(1 + quality[Waves]);
         s.shadowMapSize = 1024u << quality[Shadows];
-        s.clouds = quench::render::Clouds(quality[Sky]);
+        // "Layer" is the cheap one of the two that have bodies. Quench draws its flat sheet by itself where a device has
+        // no 3D textures for them.
+        constexpr quench::render::Clouds skies[]{quench::render::Clouds::Off, quench::render::Clouds::Relief,
+                                                 quench::render::Clouds::Volumetric};
+        s.clouds = skies[quality[Sky]];
         s.waterReflections = quality[Mirrors] != 0;
         constexpr Indirect lights[]{Indirect::Sky, Indirect::ScreenSpace, Indirect::Hybrid, Indirect::Gather};
         s.indirectLight = lights[indirect];

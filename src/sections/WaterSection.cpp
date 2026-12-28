@@ -5439,7 +5439,7 @@ public:
     void weatherVisibility(Settings& view, bool snow) const {
         // The storm bank draws its own curtains. In chart view keep clouds in reflections
         // and lighting, leaving the sightline to vessels clear even above cloud base.
-        view.rainShafts = !tacticalView() && !(view.stormSky && view.clouds == Clouds::Volumetric);
+        view.rainShafts = !tacticalView() && !(view.stormSky && marchedClouds(view.clouds));
         if constexpr (requires {
                           view.cloudsOverScene;
                           view.rainShaftDensity;
@@ -5599,7 +5599,7 @@ public:
         // The custom bank has visible gaps even when the precipitation map is fully closed. Among the clouds and over them
         // the sun is back, and what lies deeper has their shade: from where the camera is so far in the clouds that it
         // sees nothing of the change.
-        settings.cloudShadows = !(inStorm() > .9f && settings.clouds == Clouds::Volumetric);
+        settings.cloudShadows = !(inStorm() > .9f && marchedClouds(settings.clouds));
         // Glass and lacquer show the clouds in it: under half a degree to a texel.
         settings.skyCubeSize = low ? 64 : 256;
         // Clouds redraw all six faces on camera cuts and changes of sky mode.
@@ -6700,8 +6700,8 @@ public:
         if (name == "express_spin") return m_sternDrives.spin;
         if (name == "locker_lod") return m_locker.lod;
         if (name == "cruiser") return m_cruiser ? 1.0 : 0.0;
-        if (name == "marine_clouds") return settings.marineClouds && m_stats.clouds == Clouds::Volumetric ? 1.0 : 0.0;
-        if (name == "storm_sky") return settings.stormSky && m_stats.clouds == Clouds::Volumetric ? 1.0 : 0.0;
+        if (name == "marine_clouds") return settings.marineClouds && marchedClouds(m_stats.clouds) ? 1.0 : 0.0;
+        if (name == "storm_sky") return settings.stormSky && marchedClouds(m_stats.clouds) ? 1.0 : 0.0;
         if (name == "sea_mist") return m_sky == skyIndex("mist") ? 1.0 : 0.0;
         if (name == "bow_sheets") return double(bowSpray().sheets());
         if (name == "prop_jet") return double(m_wash.live(0) + m_wash.live(1) + m_wash.live(2));
@@ -11689,7 +11689,7 @@ private:
         // By day it only gets lighter on the way up through a storm: Quench darkens what lies deep in the cloud. The flat
         // layer has no such way: it is a sheet 400 m over the base.
         if (stormy(sky))
-            return settings.clouds == Clouds::Volumetric
+            return marchedClouds(settings.clouds)
                        ? glm::smoothstep(sky.cloudBase, sky.cloudBase + 1800.f, eye)
                        : glm::smoothstep(sky.cloudBase + 350.f, sky.cloudBase + 700.f, eye);
         return glm::smoothstep(sky.cloudBase + 500.f, sky.cloudBase + 1200.f, eye);
