@@ -943,6 +943,9 @@ front of it and two Saltwind 400 outboards. She reaches about 56 knots with the 
   stops at about four times the depth. The plough lies on its side until the pull of the boat digs it in. She lies to the
   chain with one white light all round, and the engines give a gentle push at most. The gear works in up to 11 m of water
   and at walking pace. It drags in a hard pull, and hauling in stops when the pull is too much for the windlass.
+  Listen at the bow as the windlass takes up slack, lifts the plough and seats it on the roller.
+  The [recordings](assets_src/sounds/CREDITS.md#squall-33-windlass-and-chain) keep their original pitch.
+  Longer runs repeat the middle of each recording. The sound follows the wheel through a reversal.
 - **E** and **Q** trim and tilt both engines, from 6° under to 64°.
 - The four displays at the helm are live: the chart, the revs of either engine, speed, depth, heading and the clock. The
   counter overhead shows the chain that is out.
@@ -956,7 +959,8 @@ and the way her bow climbs and comes down again at speed. The sources of her sha
 0.35 m/s in, 5 kN), the hold of the anchor (3.2 kN with the chain along the bed), the stiffness of the aerials and the
 brightness of the lamps.
 
-Check her with `water_squall`, `water_squall_touch`, `water_hatch_sound`, `water_anchor`, `rib`, `whips` and `anchor_gear`.
+Check her with `water_squall`, `water_squall_touch`, `water_hatch_sound`, `water_anchor`, `water_anchor_sound`,
+`windlass_sound`, `rib`, `whips` and `anchor_gear`.
 
 ### Views and graphics
 

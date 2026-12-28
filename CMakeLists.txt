@@ -468,6 +468,11 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(anchor_gear_tests PRIVATE src/sections)
     target_link_libraries(anchor_gear_tests PRIVATE quench_glm)
     add_test(NAME anchor_gear COMMAND anchor_gear_tests)
+
+    add_executable(windlass_sound_tests tests/WindlassSoundTests.cpp)
+    target_include_directories(windlass_sound_tests PRIVATE src/sections)
+    target_link_libraries(windlass_sound_tests PRIVATE quench_audio quench_glm)
+    add_test(NAME windlass_sound COMMAND windlass_sound_tests "${CMAKE_CURRENT_SOURCE_DIR}/assets_src")
     add_executable(boat_lamps_tests tests/BoatLampsTests.cpp)
     target_include_directories(boat_lamps_tests PRIVATE src/sections)
     target_link_libraries(boat_lamps_tests PRIVATE quench_glm)
@@ -714,7 +719,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             water_bimini water_bimini_fleet water_gate water_gate_fleet water_gate_sound water_jet_gate water_jet_gate_sound
             water_lanyard
             water_tilt water_tilt_shallows water_tilt_bowrider water_tilt_fleet water_tilt_sound
-            water_ignition water_idle water_trim water_engine_menu water_anchor water_squall water_hatch_sound
+            water_ignition water_idle water_trim water_engine_menu water_anchor water_anchor_sound water_squall water_hatch_sound
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
             water_gamepad water_trees water_groves water_distance water_coral_garden
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle

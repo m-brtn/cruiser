@@ -367,6 +367,9 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - **The anchor** is `AnchorGear.h`, without a dependency on the renderer: the chute, the windlass, the chain as a line of
   weights and the hold of the plough. The game lays runs of 20 links along that line, each link on a joint
   (`bind_rode`). Its places repeat the table `anchor` of the pack. Run `anchor_gear` and `water_anchor`.
+  Play the approved Saltwind windlass recordings at the shaft at their recorded speed. Keep the middle of
+  each run separate from the stop and time the last contact from the length left in the chute. After a
+  change to the gear, check `WindlassSound.h` against the motion and run `windlass_sound` and `water_anchor_sound`.
 
 ## Multi-engine helms
 
