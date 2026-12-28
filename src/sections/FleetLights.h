@@ -156,6 +156,31 @@ private:
                  .castsShadows = false,
                  .sourceRadius = .06f},
                 boatlamps::Cabin);
+            // The two downlights over the seats. They look a little aft, for the same reason.
+            for (const float side : {-1.f, 1.f})
+                fit({.type = LightType::Spot,
+                     .color = warm,
+                     .intensity = 1.1f,
+                     .position = {side * .555f, 1.95f, -.901f},
+                     .direction = {-side * .10f, -.97f, .22f},
+                     .range = 2.6f,
+                     .innerAngle = .5f,
+                     .outerAngle = 1.f,
+                     .castsShadows = false,
+                     .sourceRadius = .03f},
+                    boatlamps::Cabin);
+            // The dome lamp of the cabin in the bow.
+            fit({.type = LightType::Spot,
+                 .color = warm,
+                 .intensity = .6f,
+                 .position = {-.02f, 1.17f, -2.695f},
+                 .direction = {0, -1, -.27f},
+                 .range = 2.2f,
+                 .innerAngle = .7f,
+                 .outerAngle = 1.35f,
+                 .castsShadows = false,
+                 .sourceRadius = .05f},
+                boatlamps::Cabin);
             return;
         }
         if (harbour) {

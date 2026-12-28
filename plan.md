@@ -104,6 +104,13 @@ drives on the speedboat when sizing per-engine state and effects.
 
   [Engine speeds](src/sections/EngineRevs.h) · [Ignition](scenarios/water_ignition.txt) · [Three engines](scenarios/water_triple.txt)
 
+- [ ] **Switches for the lamps.** At night every lamp of a boat burns by itself, the docking lights at any speed too.
+  Give the crew their own switches: navigation lights, docking lights, lamps under water and the light in the cabin. Navigation
+  lights keep to the rules of the road. Put them into the panel at the helm and on the gamepad and the touch screen, and keep a
+  setting through a change of boat. The searchlight of Squall 33 already has such a switch.
+
+  [Rules today](src/sections/BoatLamps.h) · [Lamps](AGENTS.md#lamps) · [Checks](scenarios/water_lamps.txt)
+
 - [ ] **Beach and lift ranges for Sport Cruiser's stern drives.** Today the legs stop at +6°, the end of the running
   range. [Volvo Penta's D4 manual](https://www.manualslib.com/manual/945581/Volvo-Penta-D4.html?page=60) has two more.
   - [ ] Check in Saltwind how far the legs can come up before they meet the transom, the swim platform and each other, with

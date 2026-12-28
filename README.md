@@ -960,8 +960,10 @@ front of it and two Saltwind 400 outboards. She reaches about 56 knots with the 
 - **E** and **Q** trim and tilt both engines, from 6° under to 64°. The displays and the line on screen read [0 to 25](#raise-the-outboards).
 - The four displays at the helm are live: the chart, the revs of either engine, speed, depth, heading and the clock. The
   counter overhead shows the chain that is out.
-- The aerials whip and the lead of the radio swings as the boat moves. The aerials of Angler and Sport Cruiser move in the
+- The aerials whip and the short lead of the radio sways a little as the boat moves. The aerials of Angler and Sport Cruiser move in the
   same way.
+- At night two downlights over the seats and a dome lamp in the forward cabin light her inside. They burn with her other lamps,
+  at rest and under way.
 - The wipers stay parked, and the front door stays shut.
 
 Her tube carries her only when she sits deep or leans on it. `BoatDynamics` has no such part, so `FleetBoat` adds its lift
@@ -1332,8 +1334,8 @@ runs. Nobody sits at the helm in the game, so it always hangs free. That is a si
 Check it with `lanyard` and `water_lanyard`.
 
 Her lamps follow the rules of the road. Under way the side lamps burn with the white light on its staff, each side lamp in its own
-sector. At her berth only the white light and the lamps under water do. The docking lights come on below about 5 knots and go out
-above 6, the lamps under water with them. Check them with `ctest --preset release -R water_lamps_bowrider --output-on-failure`.
+sector. At her berth only the white light and the lamps under water do. The docking lights burn under way at every speed, the lamps under
+water too. Check them with `ctest --preset release -R water_lamps_bowrider --output-on-failure`.
 
 Going astern on Jet 190 and Thunder the stern follows the wheel, as in a car: their reverse buckets
 turn with the nozzles. On Spark 90 the bow follows the bars instead, as on a Sea-Doo.
@@ -1415,7 +1417,8 @@ The rider is included in the loaded mass without a
 character mesh. Both jet pumps keep spinning forward in reverse.
 The lamps of all boats follow the rules of the road (`src/sections/BoatLamps.h`). The lenses of the models glow and
 the light stands in them. Under way the side lamps burn, each in its own sector, at a berth only the white ones do.
-Lamps under water go out above about 6 knots. The speeds are estimates. Under sail Mistral shows her masthead lamp
+The docking lights burn under way at every speed, the lamps under water and in the cabin at a berth as well. A real crew puts
+the docking lights out for a passage, because they outshine the side lamps. Under sail Mistral shows her masthead lamp
 aft only and Moana a sternlight. Under power Mistral's shows all round and Moana's ahead. Spark has no lamps.
 From afar a lens is smaller than a pixel. A soft glare over it (`src/sections/LampGlares.h`) stands for it from 20 to 60 m on,
 within the lamp's sector. Its size and brightness are estimates. Thunder and the yacht do not have it.

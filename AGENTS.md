@@ -110,7 +110,8 @@ that version. Only then add it to the catalog.
 - A boat brings her own lamps: they are built with her model, never by a level.
 - The lens of the model glows, in its own colour. The light stands in the lens. Do not hang a glowing sphere beside it.
 - Lamps follow the rules of the road. Under way: side lamps and the white lights. At a berth: the all-round white light
-  alone. Docking lights burn at manoeuvring speed only, lamps under water never under way at speed.
+  of them. At night the lamps under water and in the cabin burn at a berth and under way, the docking lights under way, at every
+  speed. The maintainer wants them so until there are switches for them.
 - One system switches them on every boat: `src/sections/BoatLamps.h` and `shaders/BoatLamps.hlsli`. The colour of a lens
   tells its circuit, so a new lens needs the hue of the others of its kind. Run boat_lamps, water_lamps and
   water_lamps_bowrider.
@@ -118,7 +119,7 @@ that version. Only then add it to the catalog.
   their places there. Look at her from 170 m too, from ahead, abeam and astern.
 - Look at each lamp from close by at night, from ahead, abeam and astern, and at the change of levels.
 - Every face of a lens needs the hue of its circuit, also the diodes and the reflector that only the first level shows. A
-  floodlight with yellowish diodes burned with the white light at speed.
+  floodlight with yellowish diodes burned with the white light.
 - A boat at anchor shows what a boat at a berth shows (`Motion::manned` is false).
 
 ## Water on the boats

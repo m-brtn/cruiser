@@ -44,27 +44,20 @@ struct Motion {
     bool lit = false;    // it is dark, and she is not flooded
     bool manned = false; // under way, not at her berth
     bool motor = true;   // the propeller turns
-    float speed = 0.f;   // m/s
 };
 
 struct Switches {
     std::uint32_t on = 0;
-    bool slow = true;
     bool search = false; // the crew's switch
     bool power = false;  // someone stands at her helm and her batteries are dry
 
-    // Docking lights are for the last metres: never while cruising, they outshine the side lamps. The lamps under water
-    // go out with them. The two speeds are estimates, and there are two so that a wave does not switch them.
+    // The docking lights and the lamps under water burn at every speed, as the maintainer wants them. On the water they
+    // are for the last metres and go out for a passage: they outshine the side lamps. That needs switches at the helm.
     void update(Rig rig, const Motion& m) {
-        slow = std::abs(m.speed) < (slow ? 2.9f : 2.3f);
         on = search ? Search : 0;
         if (!m.lit) return;
-        on |= Cabin | White | Mast;
-        if (slow) on |= Underwater;
-        if (m.manned) {
-            on |= Side;
-            if (slow) on |= Docking;
-        }
+        on |= Cabin | White | Mast | Underwater;
+        if (m.manned) on |= Side | Docking;
         // At a berth and at anchor a white light shows all round. On the Tiki that is the lamp on the mast.
         if (rig == Rig::Sternlight || rig == Rig::Ketch) on |= WhiteAft;
         if (!m.manned) return;

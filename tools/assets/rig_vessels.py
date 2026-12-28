@@ -209,14 +209,15 @@ def bind_lanyard(blob, member, index, lod):
 def bind_cord(blob, member, index, lod):
     """Hang the coiled lead of the Squall 33's radio on the joints of its table.
 
-    Saltwind builds it at rest between three pins: microphone, hook and radio. A vertex follows the two joints beside the
-    nearest place of the line through them. src/sections/RadioCord.h swings them.
+    Saltwind builds it at rest between the boots at the microphone and at the radio. A vertex follows the two joints beside
+    the nearest place of the line through them. src/sections/RadioCord.h swings them.
     """
     table = index["radio_cord"]
     # The catalog's Y-up frame: height is Y and the bow is -Z.
     line = [(x, z, -y) for x, y, z in table["joints"]]
     header = (Path(__file__).parents[2]/"src/sections/RadioCord.h").read_text()
-    for v in [c for p in line for c in p] + [table["solid"], table["rate"], table["mass"], table["radius"]]:
+    ways = [(x, z, -y) for x, y, z in table["ways"]]
+    for v in [c for p in line + ways for c in p] + [table[k] for k in ("solid", "rate", "bend", "mass", "radius")]:
         if f"{abs(v):.6f}".strip("0") + "f" not in header:
             raise ValueError(f"{member}: src/sections/RadioCord.h lacks {v} of Saltwind's table")
     spans = len(line) - 1

@@ -8125,8 +8125,7 @@ private:
             // Under way her side lamps burn, at her berth the white one alone.
             a.lamps.update(big ? boatlamps::Rig::Yacht : boatlamps::Rig::Motor,
                            {.lit = night && !dark && !(controlled && ship.capsized()),
-                            .manned = controlled && !madeFast(),
-                            .speed = controlled ? ship.m_boatSpeed : 0.f});
+                            .manned = controlled && !madeFast()});
             const float lampMode =
                 lightMode > 0.f ? boatlamps::harbour(a.lamps, boatlamps::turn(a.boat.transform)) : lightMode;
             const float pool = boatPool(pose[3]);
@@ -10902,7 +10901,7 @@ private:
         if (dock.model.aerials) bendAerials(*dock.model.aerials, f.transform, false);
         dock.model.place(*m_scans, f.transform, glm::distance(eye, glm::vec3(f.transform[3])), 0, cameraCut,
                          {m_displaySurface, 0, 0, false, m_sailSurface, m_bulkheadSurface, m_lampsOn});
-        dock.model.switchLamps(m_lampsOn, false, 0.f);
+        dock.model.switchLamps(m_lampsOn, false);
         dock.model.drench(*m_scans, coatOf(b.route), f.transform);
         dock.lights.update(*m_scene, dock.model, f.transform, dock.model.lamps, eye, boatPool(f.transform[3]));
     }
@@ -12205,7 +12204,7 @@ private:
         m_craft.lamps.search = m_craft.lamps.search && !capsized();
         // At anchor the white light that shows all round burns alone, as at a berth.
         const bool moored = madeFast() || m_craft.anchor.set;
-        m_craft.switchLamps(m_lampsOn && !capsized(), !moored, m_boatSpeed);
+        m_craft.switchLamps(m_lampsOn && !capsized(), !moored);
         const float haze = glm::smoothstep(.0001f, .0032f, m_scene->environment().fogDensity);
         m_searchCone = m_craftLights.beam(m_boat.transform, m_craft.lamps, haze, m_desc.level);
         m_craftLights.update(*m_scene, m_craft, m_boat.transform, m_craft.lamps, camera.eye(),
@@ -12265,7 +12264,7 @@ private:
         const bool manned = m_strategy ? m_strategy->driving() && m_strategy->selected == model
                                        : !m_craft && !flying() && m_model == model;
         underway = (manned && !madeFast()) || (m_strategy && std::abs(speed) > (underway ? .3f : .8f));
-        lamps.update(boatlamps::Rig::Motor, {.lit = lit, .manned = underway, .speed = speed});
+        lamps.update(boatlamps::Rig::Motor, {.lit = lit, .manned = underway});
     }
 
     // The share of the waves left at a place, as the renderer has it over the water's bed, and the water's height

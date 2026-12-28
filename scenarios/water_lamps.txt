@@ -1,7 +1,7 @@
 # The lamps of the whole fleet by the rules of the road (src/sections/BoatLamps.h). boat_lamps is the sum of the circuits:
 # 1 side lamps, 2 under water, 4 docking, 8 cabin, 16 white, 32 the white lamp on a mast, 64 a sternlight, 128 and 256 the
-# sectors of the lamp on a mast. By day nothing burns. At rest under way everything does. At speed the docking lights and
-# the lamps under water are out. Look at the captures: the lenses glow, nothing hangs beside them.
+# sectors of the lamp on a mast. By day nothing burns. Under way everything does, at rest and at speed.
+# Look at the captures: the lenses glow, nothing hangs beside them.
 section water
 windows off
 set clouds off
@@ -26,7 +26,7 @@ capture jet_slow.png
 down W
 until boat_speed > 3.2 25
 wait .1
-expect boat_lamps == 57
+expect boat_lamps == 63
 up W
 until boat_speed < 1 30
 set cruise angler
@@ -48,7 +48,7 @@ capture angler_slow.png
 down W
 until boat_speed > 3.2 25
 wait .1
-expect boat_lamps == 57
+expect boat_lamps == 63
 up W
 until boat_speed < 1 30
 set cruise pilot
@@ -70,7 +70,7 @@ capture pilot_slow.png
 down W
 until boat_speed > 3.2 25
 wait .1
-expect boat_lamps == 57
+expect boat_lamps == 63
 up W
 until boat_speed < 1 30
 set cruise squall
@@ -92,7 +92,7 @@ capture squall_slow.png
 down W
 until boat_speed > 3.2 25
 wait .1
-expect boat_lamps == 57
+expect boat_lamps == 63
 up W
 until boat_speed < 1 30
 # The yacht has a masthead light and a sternlight, her anchor light is out under way.
@@ -115,7 +115,7 @@ capture yacht_slow.png
 down W
 until boat_speed > 3.2 25
 wait .1
-expect boat_lamps == 361
+expect boat_lamps == 367
 up W
 set cruise thunder
 wait .5
@@ -136,7 +136,7 @@ capture thunder_slow.png
 down W
 until boat_speed > 3.2 25
 wait .1
-expect boat_lamps == 121
+expect boat_lamps == 127
 up W
 until boat_speed < 1 30
 set cruise day
@@ -161,7 +161,7 @@ capture day_slow.png
 set throttle 1
 until boat_speed > 3.2 25
 wait .1
-expect boat_lamps == 57
+expect boat_lamps == 63
 set throttle 0
 until boat_speed < 1 30
 set cruise sloop

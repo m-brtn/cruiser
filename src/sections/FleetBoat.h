@@ -928,9 +928,9 @@ struct FleetBoat {
                : type == Tiki  ? boatlamps::Rig::Ketch
                                : boatlamps::Rig::Motor;
     }
-    void switchLamps(bool lit, bool manned, float speed) {
+    void switchLamps(bool lit, bool manned) {
         const bool motor = !rigged() || (!dynamics.drives.empty() && std::abs(dynamics.drives.front().rpm) > .015f);
-        lamps.update(lampRig(), {.lit = lit, .manned = manned, .motor = motor, .speed = speed});
+        lamps.update(lampRig(), {.lit = lit, .manned = manned, .motor = motor});
     }
 
     // The water on everything of the level on show (BoatWater.h), and the switches of her lenses (BoatLamps.h).
@@ -1039,8 +1039,8 @@ struct FleetBoat {
             return;
         }
         const auto axes = glm::mat3_cast(body.rotation);
-        const V hook = RadioCord::home[RadioCord::hook] - V(0, hullCentre, Rib::aft);
-        const V pace = body.velocity + glm::cross(body.angular, axes * hook);
+        const V middle = RadioCord::home[RadioCord::joints / 2] - V(0, hullCentre, Rib::aft);
+        const V pace = body.velocity + glm::cross(body.angular, axes * middle);
         const V gain = (pace - cordPace.value_or(pace)) / dt;
         cordPace = pace;
         cord.step(glm::transpose(axes) * (V(0, -RadioCord::gravity, 0) - gain), dt);

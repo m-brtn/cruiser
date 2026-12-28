@@ -196,40 +196,45 @@ void hatchSound(const char* recordings) {
     check(mix.stats().voices == 0, "silence stops both directions during a turn");
 }
 
-// The cord lies still at rest, swings when the boat rolls and comes to rest again. It never leaves its pins.
+// The cord hangs still at rest, sways a little when the boat moves and comes to rest again. It never leaves its boots and
+// hardly stretches.
 void cordSwings() {
     constexpr float dt = 1.f / 120;
     constexpr V down{0, -RadioCord::gravity, 0};
     RadioCord cord;
     for (int i = 0; i < 120 * 20; ++i) cord.step(down, dt);
-    check(cord.swing() < .004f, "drifts at rest", cord.swing() * 1000);
-    float most = 0;
+    check(cord.swing() < .001f, "drifts at rest", cord.swing() * 1000);
+    float most = 0, longest = 0;
     for (int i = 0; i < 120 * 12; ++i) {
         const float roll = .16f * std::sin(glm::two_pi<float>() * float(i) * dt / 2.6f);
         cord.step(RadioCord::gravity * V(std::sin(roll), -std::cos(roll), 0), dt);
         most = std::max(most, cord.swing());
+        longest = std::max(longest, cord.stretch());
         for (int j = 0; j < RadioCord::joints; ++j) {
             if (RadioCord::held(j)) check(cord.at[j] == RadioCord::home[j], "a held joint moved");
             check(std::isfinite(cord.at[j].x) && cord.at[j].y <= RadioCord::ceiling(cord.at[j]) + 1e-4f, "through the console");
         }
     }
-    check(most > .005f && most < .05f, "swing when she rolls", most * 1000);
+    check(most > .0008f && most < .005f, "sway when she rolls", most * 1000);
     // Running into a short sea: half a gravity up and down, a third of it fore and aft, one and a half times a second.
     float rough = 0;
     for (int i = 0; i < 120 * 8; ++i) {
         const float beat = std::sin(glm::two_pi<float>() * 1.5f * float(i) * dt);
         cord.step(RadioCord::gravity * V(.2f * beat, -1 + .5f * beat, .3f * beat), dt);
         rough = std::max(rough, cord.swing());
+        longest = std::max(longest, cord.stretch());
     }
-    check(rough > .015f && rough < .16f, "swing in a head sea", rough * 1000);
-    for (int i = 0; i < 120 * 15; ++i) cord.step(down, dt);
-    check(cord.swing() < .005f, "does not settle", cord.swing() * 1000);
+    check(rough > .008f && rough < .025f, "sway in a head sea", rough * 1000);
+    check(longest < 1.02f, "stretches", longest);
+    for (int i = 0; i < 120 * 3 / 2; ++i) cord.step(down, dt);
+    check(cord.swing() < .001f, "does not settle", cord.swing() * 1000);
     // A slam, and a script that throws the boat across the bay.
     for (int i = 0; i < 6; ++i) cord.step({0, -60, 20}, dt);
     cord.step({4e4f, 2e4f, 0}, dt);
     for (int i = 0; i < 120 * 20; ++i) cord.step(down, dt);
-    check(cord.swing() < .006f, "after a slam", cord.swing() * 1000);
-    std::printf("cord swings %.0f mm at nine degrees of roll, %.0f mm in a head sea\n", 1000 * most, 1000 * rough);
+    check(cord.swing() < .001f, "after a slam", cord.swing() * 1000);
+    std::printf("cord sways %.1f mm at nine degrees of roll, %.1f mm in a head sea, stretched by %.1f%% at most\n", 1000 * most,
+                1000 * rough, 100 * (longest - 1));
 }
 
 // The most that the engines turn: half at rest, all of it near her top speed.

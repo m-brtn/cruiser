@@ -1,6 +1,5 @@
 # The Bowrider's lamps by the rules of the road. Alongside: the all-round white light and the lamps under water. Under way
-# at manoeuvring speed the side lamps and the docking lights join them. At speed the docking lights and the lamps under
-# water are out.
+# the side lamps and the docking lights join them, at every speed.
 section water
 windows off
 set clouds off
@@ -30,8 +29,8 @@ capture lamps_slow.png
 down W
 until boat_speed > 4 20
 expect launch_side_lamps == 1
-expect launch_docking_lamps == 0
-expect launch_transom_lamps == 0
+expect launch_docking_lamps == 1
+expect launch_transom_lamps == 1
 wait 2
 capture lamps_under_way.png
 up W

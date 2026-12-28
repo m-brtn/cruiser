@@ -16,8 +16,6 @@ void check(bool ok, std::string_view what) {
 }
 Switches at(Rig rig, Motion motion) {
     Switches lamps;
-    // Twice, so that the threshold of the speed has settled.
-    lamps.update(rig, motion);
     lamps.update(rig, motion);
     return lamps;
 }
@@ -33,20 +31,19 @@ int main() {
         check(!berth.burns(Side) && !berth.burns(Docking), "no side lamps and no docking lights at a berth");
         check(berth.burns(White) && berth.burns(Mast), "a white light at a berth");
         check(!berth.burns(MastAft) && !berth.burns(MastAhead), "the lamp on the mast shows all round at a berth");
-        const auto slow = at(rig, {.lit = true, .manned = true, .speed = 1.f});
-        check(slow.burns(Side) && slow.burns(Docking) && slow.burns(Underwater), "all circuits at manoeuvring speed");
-        const auto fast = at(rig, {.lit = true, .manned = true, .speed = -8.f});
-        check(fast.burns(Side) && !fast.burns(Docking) && !fast.burns(Underwater),
-              "neither docking lights nor lamps under water at speed");
+        check(berth.burns(Cabin) && berth.burns(Underwater), "the cabin and the lamps under water burn at a berth too");
+        const auto way = at(rig, {.lit = true, .manned = true});
+        check(way.burns(Side) && way.burns(Docking) && way.burns(Underwater) && way.burns(Cabin),
+              "everything under way");
     }
-    const Motion sailing{.lit = true, .manned = true, .motor = false, .speed = 4.f};
+    const Motion sailing{.lit = true, .manned = true, .motor = false};
     check(at(Rig::Sloop, sailing).burns(MastAft), "the Sloop under sail shows her masthead lamp aft only");
     check(!at(Rig::Sloop, {.lit = true, .manned = true}).burns(MastAft), "and all round under power");
     check(!at(Rig::Ketch, sailing).burns(Mast), "the Tiki under sail has no masthead light");
     check(at(Rig::Ketch, sailing).burns(WhiteAft), "but a sternlight");
     check(at(Rig::Ketch, {.lit = true, .manned = true}).burns(MastAhead), "under power it shows ahead");
 
-    const auto yacht = at(Rig::Yacht, {.lit = true, .manned = true, .speed = 6.f});
+    const auto yacht = at(Rig::Yacht, {.lit = true, .manned = true});
     check(yacht.burns(MastAhead) && yacht.burns(WhiteAft) && yacht.burns(Side), "the yacht under way");
     check(!yacht.burns(White), "without her anchor light");
     const auto anchored = at(Rig::Yacht, {.lit = true});
@@ -55,11 +52,11 @@ int main() {
     // The searchlight of the Squall has a switch of its own, by day too, and her displays follow the batteries.
     Switches bridge;
     bridge.search = bridge.power = true;
-    bridge.update(Rig::Motor, {.manned = true, .speed = 20.f});
-    check(bridge.on == Search, "the searchlight burns by day and at speed, and nothing else");
+    bridge.update(Rig::Motor, {.manned = true});
+    check(bridge.on == Search, "the searchlight burns by day, and nothing else");
     check((unsigned(custom({}, bridge, 0).w + .5f) & Power) != 0, "the displays have power");
     bridge.search = bridge.power = false;
-    bridge.update(Rig::Motor, {.lit = true, .manned = true, .speed = 20.f});
+    bridge.update(Rig::Motor, {.lit = true, .manned = true});
     check(!bridge.burns(Search) && bridge.burns(Side), "put out, it leaves the other lamps alone");
     check((unsigned(custom({}, bridge, 0).w + .5f) & Power) == 0, "no power, no displays");
 
@@ -85,14 +82,6 @@ int main() {
         check(shows(at(Rig::Ketch, sailing), White, bearing) == astern, "her sternlight");
         check(!shows(at(Rig::Motor, {}), White, bearing), "nothing by day");
     }
-
-    // A wave does not switch the docking lights.
-    Switches lamps;
-    lamps.update(Rig::Motor, {.lit = true, .manned = true, .speed = 2.6f});
-    check(lamps.burns(Docking), "on until 2.9 m/s");
-    lamps.update(Rig::Motor, {.lit = true, .manned = true, .speed = 3.f});
-    lamps.update(Rig::Motor, {.lit = true, .manned = true, .speed = 2.6f});
-    check(!lamps.burns(Docking), "off until 2.3 m/s");
 
     // The heading from the yaw and from the matrix agree: the bow is -Z.
     for (const float yaw : {.1f, 1.4f, 3.f, 4.5f, 6.2f}) {
