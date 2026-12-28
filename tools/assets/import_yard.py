@@ -107,7 +107,10 @@ def main():
     layout = (library / "packs/saltwind-yard/yard.txt").read_bytes()
     publish("yard.txt", layout)
     publish("openings.hlsli", openings(layout))
-    keys = sorted({row.split()[1] for row in layout.decode().splitlines() if row.startswith(("part ", "rig ", "eye "))})
+    installed = {row.split()[1] for row in layout.decode().splitlines() if row.startswith(("part ", "rig ", "eye "))}
+    # Keep both F2 exports in sync for the side-by-side photographs. Only
+    # the cabinet fitted to the pier belongs in the runtime model list.
+    keys = sorted(installed | {"yard-dispenser", "yard-dispenser-high"})
     paths = []
     for key in keys:
         for lod in range(4):
@@ -115,10 +118,12 @@ def main():
                 raise ValueError(f"{key} has no level {lod}")
             file = f"{key}-lod{lod}.glb"
             publish(file, share_maps(serve.glb(key, lod), publish))
-            paths.append("    yard/" + file)
+            if key in installed:
+                paths.append("    yard/" + file)
     manifest = "# From tools/assets/import_yard.py\nset(yard_models\n" + "\n".join(paths) + ")\n"
     publish("models.cmake", manifest.encode())
-    print(f"{len(paths)} levels of {len(keys)} models {'verified' if args.check else 'exported'}")
+    print(f"{4 * len(keys)} levels of {len(keys)} models {'verified' if args.check else 'exported'}, "
+          f"{len(installed)} models in the game")
 
 
 if __name__ == "__main__":

@@ -43,6 +43,10 @@ metallic map are original Saltwind artwork. The
 and [pedestal notes](https://github.com/m-brtn/saltmarsh/blob/main/devlog/2026-12-27.md#water-and-shore-power-by-the-drawing)
 identify the equipment references and estimated details.
 
+The four levels of `yard-dispenser` are the low-hose F2 from the same
+pack. They use the overhead F2's finishes. Keep them here for comparison
+photographs. Only the installed cabinet appears in `models.cmake`.
+
 Run `python3 -B tools/assets/import_yard.py ../saltmarsh/Library` after
 publishing. The GLBs share the maps in this folder. All four levels of
 the pier use Tidewood colour, tangent normal and roughness maps. The

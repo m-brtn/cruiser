@@ -76,8 +76,11 @@ wait .9
 until bay_ready == 1 60
 expect yard_lit == 1
 expect yard_pools <= 35
-expect local_shadow_lights == 1
-expect local_shadow_layers == 1
+# From here the first downlight on the new gangway is also within reach.
+# Both spotlights take one layer each. The two blue point lights take none.
+expect yard_shadow_pools == 2
+expect local_shadow_lights == 2
+expect local_shadow_layers == 2
 capture service_night.png
 set drone -2284.41,2.25,-2704.33,148.47,-14.32,34
 wait .4
@@ -107,14 +110,17 @@ expect boat_x < -2276.88
 set drone -2283.64,5.1,-2707.36,122.34,-22,46
 wait .4
 until bay_ready == 1 60
-# One shadow map in both profiles. The blue diffusers are point lights.
+# Medium still covers the gangway and the dispenser from the outboard.
 expect water == 2
-expect local_shadow_lights == 1
-expect local_shadow_layers == 1
+expect yard_shadow_pools == 2
+expect local_shadow_lights == 2
+expect local_shadow_layers == 2
 capture outboard.png
 set quality low
 wait .5
+# Low gives its single layer to the task light above the meters.
 expect water == 1
+expect yard_shadow_pools == 1
 expect local_shadow_lights == 1
 expect local_shadow_layers == 1
 # Look across both registers from just inside the moored boat.
@@ -127,6 +133,7 @@ wait .2
 expect yard_lit == 1
 expect yard_moored == 1
 # The task light stays active as the camera steps aboard.
+expect yard_shadow_pools == 1
 expect local_shadow_lights == 1
 expect local_shadow_layers == 1
 capture register.png

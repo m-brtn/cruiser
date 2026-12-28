@@ -617,6 +617,17 @@ the hoist well at the quay. In the trial, a Sport Cruiser entered at
 about four knots, turned to port and came alongside the south pier
 facing back out to sea.
 
+Behind crane 02 a short brick path leads from the apron into the old
+repair yard. The loft stands on its earlier plot, with oars out for
+varnish and a dock cart by the fence. From the veranda look back along
+the worn wheel tracks on either side of the hoist. The road gates and
+the raised barrier stay open. The booth looks out over the two approaches.
+
+Both pier heads widen outwards into concrete landings. Outside the south
+pier a ramp and steps lead to the deck, then a gangway runs down to three
+small slips with 3.62 m clear between rub rails. These lower floats are
+fixed scenery. The existing tie-up points remain on the main piers.
+
 Look for **one dual dispenser between two blue lights** on the inside of
 the south pier, about 33 m from the quay. Fenrow makes the F2 and
 Starling supplies the fuels. Marine 90 gasoline has a yellow
@@ -648,10 +659,13 @@ Press the same button again (**CAST** on touch) to leave. Changing
 boats leaves the lines on. **R** returns the selected boat to her
 original anchorage.
 
-The measured approach, turning pool and berth lanes have at least
-4.65 m of water at rest. The sample grid stops short of the piles,
-slipway and hoist. The sounder sees the top of the ramp. Depth is
-measured from the water surface, before subtracting draft.
+The shallowest Saltwind survey sample in the main basin and approaches
+is 4.73 m at rest. On the separate grid at the small berths and their
+fairway it is 3.81 m. The grids stop short of the piles, slipway and
+hoist. The sounder sees the top of the ramp. Depth is measured from the
+water surface before subtracting draft. The local patches of silt and
+scour are part of the survey and bottom material. Sediment stays in
+place when a boat passes.
 
 At the helm, the local chart distinguishes the quay, both piers and
 the hoist rails from the depth shading. The four boats afloat show
