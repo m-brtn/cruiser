@@ -26,8 +26,35 @@ float4 hullEnvironment(QuenchSurfaceInput i,QuenchSurface s,float3 R,float rough
     return workshopLight(roomPoint(i.world,assembly),assembly,s.normal,R,roughness,sun,ambient);
 }
 
+// The ceramic print around the windscreen of Squall 33 ends in two staggered rows of dots. As on ceramicPrint() in
+// sand.hlsl U runs in metres from its clean edge into the clear glass, V along that edge.
+void dottedPrint(inout QuenchSurface s, QuenchSurfaceInput i) {
+    static const float pitch = .0037;
+#if QUENCH_SURFACE_HIT
+    const float pixel = .004;
+#else
+    const float pixel = max(fwidth(i.uv.x),fwidth(i.uv.y));
+#endif
+    if (i.uv.x > min(.0050+.5*pixel,.0195)) return;
+    // From afar the dots cover as much as a band 1.8 mm wide.
+    const float2 span = i.uv.x + float2(-.5,.5)*max(pixel,.0002);
+    float cover = (min(span.y,.0018)-min(span.x,.0018))/(span.y-span.x);
+    const float near = 1.0-smoothstep(.32,.80,pixel/pitch);
+    [branch] if (near > 0.0) {
+        const float2 along = i.uv.y/pitch + float2(0,.5);
+        const float2 off = (along-round(along))*pitch;
+        const float2 gap = float2(length(float2(i.uv.x-.0017,off.x))-.00125,length(float2(i.uv.x-.0040,off.y))-.00075);
+        const float dots = 1.0-smoothstep(-.5*pixel,.5*pixel,min(i.uv.x,min(gap.x,gap.y)));
+        cover = lerp(cover,dots,near);
+    }
+    const float whole = lerp(s.opacity,1.0,cover);
+    s.albedo = (s.albedo*s.opacity*(1.0-cover)+float3(.0024,.0027,.0033)*cover)/max(whole,.001);
+    s.opacity = whole;
+}
+
 QuenchSurface hull(QuenchSurfaceInput i) {
     QuenchSurface s = quenchStandardSurface(i);
+    if (quenchMaterial.params[1].x == WATER_PANE && quenchMaterial.params[1].y > .5) dottedPrint(s,i);
     if (quenchMaterial.params[1].x == WATER_PANE) glassWater(s,i,quenchMaterial.params[2],i.custom.yz);
     else boatWater(s,i,quenchMaterial.params[1].x,quenchMaterial.params[2],i.custom.yz);
     return s;

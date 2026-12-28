@@ -9,6 +9,7 @@ cbuffer Search : QUENCH_UNIFORM(1) {
     float4 lamp;   // world position, tangent of the outer half angle
     float4 axis;   // unit direction, axial range in metres
     float4 power;  // linear tint times gain, sea level
+    float4 air;    // halvings per metre of the light's way, softness at the lamp in square metres
 }
 Texture2D<float> depthTex : QUENCH_TEXTURE(0);
 SamplerState pointClamp : QUENCH_SAMPLER(0);
@@ -26,9 +27,9 @@ float beamAir(float3 eye, float3 ray, float h, float d, float3 lateral, float3 s
         const float x = h+t*d;
         const float3 r = lateral+t*slope;
         const float radial = saturate(1.0-dot(r,r)/max(.001,k*x*x));
-        const float air = smoothstep(0.0,.48,eye.y+ray.y*t-power.w);
+        const float dry = smoothstep(0.0,.48,eye.y+ray.y*t-power.w);
         const float fade = smoothstep(.45,2.4,x)*(1.0-smoothstep(.55,1.0,x/axis.w));
-        sum += u*air*fade*radial*radial*exp2(-.022*(x+t))/(38.0+x*x);
+        sum += u*dry*fade*radial*radial*exp2(-air.x*(x+t))/(air.y+x*x);
     }
     return sum*(end-start)*.125;
 }

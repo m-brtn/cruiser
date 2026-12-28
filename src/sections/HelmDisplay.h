@@ -82,6 +82,17 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
                 std::format("Windscreen gate {}{}", state,
                             mobile ? std::string() : std::format("     {}  {}", over ? 'H' : 'G', gate->open ? "Close" : "Open")));
     }
+    // The hatch in the wheelhouse roof of the Squall, and the switch of her searchlight.
+    const auto& lid = craft.hatch;
+    const bool showingLid = craft.type == FleetBoat::Squall && (lid.moving() || std::abs(speed) < 2.5f);
+    if (showingLid) {
+        const auto state = lid.moving() ? (lid.open ? "Hatch opening" : "Hatch closing") : lid.open ? "Hatch open" : "Hatch closed";
+        d.label(0, extra, 15, paper,
+                std::format("{}{}", state, mobile ? "" : lid.open ? "     G  Close" : "     G  Open"));
+    }
+    if (craft.type == FleetBoat::Squall && !mobile && (std::abs(speed) < 2.5f || craft.lamps.search))
+        d.label(0, extra - (showingLid ? 44 : 22), 15, paper,
+                craft.lamps.search ? "Searchlight on     L  Off" : "Searchlight off     L  On");
     // The tilt of the outboards stays on show for as long as they are not all the way down.
     if (const auto* tilt = trim.tilt; tilt && trim.lower < 0.f) {
         const bool showingRoof = roof && (roof->moving() || std::abs(speed) < 2.5f);
@@ -100,7 +111,7 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
                            : trim.running == 0                      ? raised("off")
                            : trim.running < trim.engines            ? raised(std::format("{} running", trim.running))
                                                                     : raised("slow only");
-        d.label(0, extra - (showingGate ? 22 : 0), 15,
+        d.label(0, extra - (showingGate || showingLid ? 22 : 0), 15,
                 trim.hot ? danger : tilt->angle > OutboardTilt::trimRange ? warm : paper,
                 std::format("{}{}{}", state, mobile || tilt->angle <= 0 ? "" : "     Q  Lower",
                             mobile || tilt->angle >= limit ? "" : "     E  Raise"));

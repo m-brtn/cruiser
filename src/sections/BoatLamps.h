@@ -27,6 +27,8 @@ enum Circuit : std::uint32_t {
     WhiteAft = 64, // the low white lamp is a sternlight, 135 degrees
     MastAft = 128, // the lamp on the mast shows aft only
     MastAhead = 256, // the lamp on the mast shows ahead only, 225 degrees
+    Search = 512,    // a searchlight, which her crew switches at any speed and hour
+    Power = 1024,    // no lamp: her displays are on (shaders/SquallDisplay.hlsli)
 };
 
 // What a boat carries. A lamp under the wrong rule does no harm: a circuit without a lens lights nothing.
@@ -48,14 +50,16 @@ struct Motion {
 struct Switches {
     std::uint32_t on = 0;
     bool slow = true;
+    bool search = false; // the crew's switch
+    bool power = false;  // someone stands at her helm and her batteries are dry
 
     // Docking lights are for the last metres: never while cruising, they outshine the side lamps. The lamps under water
     // go out with them. The two speeds are estimates, and there are two so that a wave does not switch them.
     void update(Rig rig, const Motion& m) {
         slow = std::abs(m.speed) < (slow ? 2.9f : 2.3f);
-        on = 0;
+        on = search ? Search : 0;
         if (!m.lit) return;
-        on = Cabin | White | Mast;
+        on |= Cabin | White | Mast;
         if (slow) on |= Underwater;
         if (m.manned) {
             on |= Side;
@@ -112,6 +116,7 @@ inline Sector sector(const Switches& lamps, Circuit circuit, float side = 0) {
     if (circuit == Side) return side < 0 ? Sector{-112.5f, 0} : Sector{0, 112.5f};
     if (lamps.burns(circuit == Mast ? MastAft : WhiteAft)) return {112.5f, 247.5f};
     if (circuit == Mast && lamps.burns(MastAhead)) return {-112.5f, 112.5f};
+    if (circuit == Search) return {-9, 9}; // an estimate: the beam and the rim of its glass
     return {-360, 360};
 }
 
@@ -126,7 +131,7 @@ inline float turn(const glm::mat4& hull) { return turn(std::atan2(hull[2].x, hul
 // InstanceDesc::custom of a lens: x and w. y and z belong to the water on the boat.
 inline glm::vec4 custom(glm::vec4 water, const Switches& lamps, float turns) {
     water.x = turns;
-    water.w = float(lamps.on);
+    water.w = float(lamps.on | (lamps.power ? Power : 0));
     return water;
 }
 

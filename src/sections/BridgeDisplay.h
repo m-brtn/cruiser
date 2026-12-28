@@ -216,6 +216,7 @@ struct BridgeDisplay {
     // Open consoles share the helm finishes but need their own chart and power state.
     // page names a layout of its own to the shader before the first reading arrives.
     void buildPanel(quench::render::Scene& scene, quench::render::SurfaceId shader, const char* name, float page = 0.f) {
+        layout = page;
         panel = {.surface = shader,
                  .roughness = .29f,
                  .doubleSided = true,
@@ -299,7 +300,13 @@ struct BridgeDisplay {
     static float figure(float tachometer) { return 10.f * std::floor(tachometer); }
 
     // In params[1].w, which holds a tachometer on the bridges with two engines.
-    static constexpr float triplePage = -1.f, plotterPage = -2.f;
+    static constexpr float triplePage = -1.f, plotterPage = -2.f, squallPage = -3.f;
+    // What only the displays of Squall 33 show: the share of the way her engines are tilted, the hours of the day, and
+    // the metres of anchor chain that are out.
+    struct Aboard {
+        float tilt = 0, hours = 12, chain = 0;
+    } aboard;
+    float layout = 0;
 
     void update(quench::render::Scene& scene, const glm::mat4& pose, float heading, float speed, float depth,
                 float rudder, const EngineRevs& revs, V wind, float dimmer, float sweep) {
@@ -309,6 +316,10 @@ struct BridgeDisplay {
         if (revs.count() == 1) {
             // The Bowrider's dials show her engine. Her display has the chart, the depth and the heading.
             panel.params[1] = {revs.figure[0], 0.f, 0.f, plotterPage};
+        } else if (layout == squallPage) {
+            panel.params[1] = {tachometer(revs, 0), tachometer(revs, 1), aboard.tilt, squallPage};
+            panel.params[2] = {aboard.hours, aboard.chain, dimmer, sweep};
+            return show(scene);
         } else if (revs.count() == 3) {
             // Angler uses the auxiliary channels for three independent engines.
             panel.params[1] = {revs.figure[0], revs.figure[1], revs.figure[2], triplePage};

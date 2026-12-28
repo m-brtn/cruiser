@@ -143,48 +143,21 @@ def bind_gate(blob, member, index, lod):
     return skin(blob, member, bones, [identity] * len(bones), carrier=lambda i, p, uv: names.index(parts[i]))
 
 
-def sort_lamps(blob, member):
-    """Give the lamps of the Squall's roof the colours that shaders/BoatLamps.hlsli sorts its switches by.
-
-    Saltwind made the lamp under the roof, the two floodlights over the cockpit and the staff light of one white, and
-    only the last is a navigation light. The first goes with the cabin's lamps, the floodlights with the docking lights.
-    """
+def lead_with(blob, label):
+    """Put the finish `label` first in the list of materials. The cooker orders the parts of a model by it, rigid ones
+    first, and the game finds the displays of the Squall there."""
     size = struct.unpack_from("<I", blob, 12)[0]
     doc = json.loads(blob[20:20+size])
-    data = bytearray(blob)
-    start = 28 + size
-    kinds = {5126: ("f", 1.), 5123: ("H", 65535.), 5121: ("B", 255.)}
-
-    def at(index):
-        a = doc["accessors"][index]
-        view = doc["bufferViews"][a["bufferView"]]
-        code, one = kinds[a["componentType"]]
-        code = "<" + {"VEC3": 3, "VEC4": 4}[a["type"]] * code
-        step = view.get("byteStride") or struct.calcsize(code)
-        first = start + view.get("byteOffset", 0) + a.get("byteOffset", 0)
-        return [first + i * step for i in range(a["count"])], code, one
-
-    found = set()
+    where, = (i for i, slot in enumerate(doc["materials"]) if slot["name"] == label)
+    doc["materials"].insert(0, doc["materials"].pop(where))
     for mesh in doc["meshes"]:
         for part in mesh["primitives"]:
-            if doc["materials"][part["material"]]["name"] != "Cruiser / Lens":
-                continue
-            points, form, _ = at(part["attributes"]["POSITION"])
-            tints, code, one = at(part["attributes"]["COLOR_0"])
-            for p, c in zip(points, tints):
-                x, y, z = struct.unpack_from(form, blob, p)
-                tint = struct.unpack_from(code, blob, c)
-                if min(tint[:3]) < .4 * one or not 1.9 < y < 2.05:
-                    continue
-                lamp = "flood" if abs(x) > .4 and z > 1.3 else "roof" if abs(x) < .2 and .8 < z < 1.2 else None
-                if lamp is None:
-                    raise ValueError(f"{member}: a white lens at {x:.3f}, {y:.3f}, {z:.3f}")
-                found.add(lamp)
-                new = (.86, .90, 1.) if lamp == "flood" else (1., .77, .50)
-                struct.pack_into(code, data, c, *[v * one if one == 1. else round(v * one) for v in new], *tint[3:])
-    if found != {"flood", "roof"}:
-        raise ValueError(f"{member}: only the lamps {sorted(found)}")
-    return bytes(data)
+            old = part["material"]
+            part["material"] = 0 if old == where else old + (old < where)
+    text = json.dumps(doc, separators=(",", ":")).encode()
+    text += b" " * (-len(text) % 4)
+    rest = blob[20+size:]
+    return struct.pack("<4sIIII", b"glTF", 2, 20 + len(text) + len(rest), len(text), 0x4E4F534A) + text + rest
 
 
 def bind_lanyard(blob, member, index, lod):

@@ -958,10 +958,25 @@ public:
                 material.params[1] = {boatlamps::lensCode, boatlamps::lensGlow, inset, 0};
                 return;
             }
+            const bool squall = path.starts_with("vessels/squall-33-");
+            if (name == "Cruiser / Squall display" && m_panelSurface) {
+                // Dark until someone takes her helm (runSquallDisplays).
+                material.surface = m_panelSurface;
+                material.params[1].w = BridgeDisplay::squallPage;
+                material.wetness = material.snow = 0.f;
+                return;
+            }
+            const bool screen = squall && name == "Cruiser / Screen";
             if (!path.starts_with("saltmarsh/"))
                 gloss::finish(material);
             else if (name.ends_with("float glass") || name.ends_with("shadowed window"))
                 material = gloss::glass(std::move(material));
+            if (screen) {
+                // The lid of the hatch is smoked, the door less so. The windscreen has a dotted print (hull.hlsl).
+                if (path.find("-hatch") != path.npos) material.baseColor.a = .90f;
+                if (path.find("-door") != path.npos) material.baseColor.a = .60f;
+                if (path.find("-screen-") != path.npos) material.params[1].y = 1.f;
+            }
             if (path.starts_with("vessels/")) boatwater::finish(material, wet, boatwater::hull(path));
         };
     }
@@ -981,6 +996,7 @@ public:
         m_displaySurface = c.sand;
         m_sailSurface = c.sailcloth;
         m_bulkheadSurface = c.bulkhead;
+        m_panelSurface = c.bridge;
 #if CRUISER_COMPACT_VERTICES
         m_scene.emplace(c.app.device(), true);
 #else
@@ -3977,7 +3993,10 @@ public:
             const bool chase = m_helm && m_follow && m_craft.type == FleetBoat::Thunder &&
                                !m_transfer.active() && !capsized();
             m_turboBlur.draw(*device, context, chase ? m_boostView : 0.f);
-            if (m_signal.searching()) m_beamMist.draw(*device, context, m_signal.cone);
+            if (m_signal.searching())
+                m_beamMist.draw(*device, context, m_signal.cone);
+            else if (m_searchCone)
+                m_beamMist.draw(*device, context, *m_searchCone);
         });
         m_menu->strategy = m_strategy.has_value();
         m_menu->isles = m_isles;
@@ -4069,6 +4088,7 @@ public:
         ScreenPad,
         Ignition,
         MoorPad,
+        LampPad,
         Count
     };
     // The big cruiser's sliding roof answers to whoever stands at its wheel.
@@ -4087,7 +4107,11 @@ public:
     }
     const ScreenGate& screenGate() const { return m_craft.type == FleetBoat::Jet ? m_craft.gate : m_launchGate; }
     ScreenGate& screenGate() { return m_craft.type == FleetBoat::Jet ? m_craft.gate : m_launchGate; }
-    bool hasHatch() const { return hasRoofPanel() || hasFoldingTop() || hasScreenGate(); }
+    // The Squall 33 has a hatch in her wheelhouse roof and a searchlight on it.
+    bool hasWheelhouse() const {
+        return m_craft.type == FleetBoat::Squall && !m_car && !flying() && !atFinder() && (!m_strategy || manualStrategy());
+    }
+    bool hasHatch() const { return hasRoofPanel() || hasFoldingTop() || hasScreenGate() || hasWheelhouse(); }
     // The boats whose outboards tilt: the Angler, the Squall 33 and the Bowrider.
     bool hasOutboards() const { return m_craft ? m_craft.outboardCount() > 0 : m_model == Vessel::Bowrider; }
     bool hasSternDrives() const { return !m_craft && m_model == Vessel::Cruiser; }
@@ -4144,17 +4168,17 @@ public:
     struct HelmPads {
         std::array<glm::vec2, Count> centres;
         float radius;
-        bool aircraft, rig, rider, thunder, cover, screen, tilt, ignition, lines;
+        bool aircraft, rig, rider, thunder, cover, screen, tilt, ignition, lines, search;
         bool used(int i) const {
             return i < NoseUp || (aircraft && i < Canvas) || (rig && i >= Canvas && i <= SheetOut) ||
                    (rider && i == ViewPad) || (thunder && i == Turbo) || (cover && i == Hatch) ||
                    (screen && i == ScreenPad) || (tilt && (i == SheetIn || i == SheetOut)) ||
-                   (ignition && i == Ignition) || (lines && i == MoorPad);
+                   (ignition && i == Ignition) || (lines && i == MoorPad) || (search && i == LampPad);
         }
         explicit HelmPads(app::WindowRect area, bool flight, const FleetBoat& craft, bool onboard, bool rescue,
-                          bool overhead, bool both, bool outboards, bool key, bool tie)
+                          bool overhead, bool both, bool outboards, bool key, bool tie, bool beam)
             : aircraft(flight), rig(craft.rigged()), rider(onboard), thunder(craft.type == FleetBoat::Thunder),
-              cover(overhead), screen(both), tilt(outboards), ignition(key), lines(tie) {
+              cover(overhead), screen(both), tilt(outboards), ignition(key), lines(tie), search(beam) {
             radius = hud::padRadius(glm::vec2(area.width, area.height));
             const float edge = radius + 14, x = float(area.x) + edge, right = float(area.x + area.width) - edge;
             const float y = float(area.y + area.height) - edge, top = float(area.y) + 0.87f * edge;
@@ -4169,6 +4193,7 @@ public:
                 if (thunder) centres[Turbo] = {right, y - 2 * gap};
                 if (cover) centres[Hatch] = {x, y - (tilt ? 2 : 1) * gap};
                 if (screen) centres[ScreenPad] = {x, y - 2 * gap};
+                if (search) centres[LampPad] = {x + gap, y - 2 * gap};
                 // Rigged boats use the left pads above the rudder to ease the sheets, the Angler to tilt her engines.
                 if (rider)
                     centres[ViewPad] = rescue || rig || tilt ? glm::vec2(right, y - 2 * gap) : glm::vec2(x + gap, y - gap);
@@ -4202,7 +4227,7 @@ public:
     HelmPads helmPads(const app::App& app) const {
         return HelmPads(app.safeArea(), flying(), m_craft, riderViews() > 0, m_rescue.has_value(), hasHatch(),
                         hasFoldingTop() && hasScreenGate(), hasTilt(), atIgnition(),
-                        madeFast() || berthAlongside().has_value());
+                        madeFast() || berthAlongside().has_value(), hasWheelhouse() && !m_rescue);
     }
     EngineMenu m_engineMenu;
     bool showEngineMenu() const {
@@ -4376,7 +4401,7 @@ public:
                 // the separate gate switch on the Jet 190.
                 y = pads.centres[pads.aircraft ? Flaps : Ahead].y;
                 if (!pads.aircraft) {
-                    for (auto pad : {ViewPad, Hatch, ScreenPad, Canvas, Turbo})
+                    for (auto pad : {ViewPad, Hatch, ScreenPad, LampPad, Canvas, Turbo})
                         if (pads.used(pad)) y = std::min(y, pads.centres[pad].y);
                 }
                 y -= pads.radius + 10.f;
@@ -4443,7 +4468,9 @@ public:
             } else if (i == Turbo) {
                 label("TURBO");
             } else if (i == Hatch) {
-                label(m_craft ? "TOP" : hasScreenGate() ? "GATE" : "ROOF");
+                label(hasWheelhouse() ? "HATCH" : m_craft ? "TOP" : hasScreenGate() ? "GATE" : "ROOF");
+            } else if (i == LampPad) {
+                label("LIGHT");
             } else if (i == ScreenPad) {
                 label("GATE");
             } else if (pads.tilt && i >= SheetIn) {
@@ -5437,9 +5464,15 @@ public:
             // On a rescue the pad's button works the receiver and the searchlight.
             if (hasHatch() && active && !capsized() && !ImGui::GetIO().WantTextInput &&
                 (input.keyPressed(SDL_SCANCODE_G) || (!m_rescue && press(Button::West)) || m_pressedPads[Hatch])) {
-                auto& open = m_craft ? m_craft.bimini.open : hasScreenGate() ? m_launchGate.open : m_roof.open;
+                auto& open = hasWheelhouse()   ? m_craft.hatch.open
+                             : m_craft         ? m_craft.bimini.open
+                             : hasScreenGate() ? m_launchGate.open
+                                               : m_roof.open;
                 open = !open;
             }
+            if (hasWheelhouse() && !m_rescue && active && !capsized() && !ImGui::GetIO().WantTextInput &&
+                (input.keyPressed(SDL_SCANCODE_L) || press(Button::DpadRight) || m_pressedPads[LampPad]))
+                m_craft.lamps.search = !m_craft.lamps.search;
             // On the Jet 190 that is the top, so her gate has H and the right bumper, which no trim needs there.
             if (hasFoldingTop() && hasScreenGate() && active && !capsized() && !ImGui::GetIO().WantTextInput &&
                 (input.keyPressed(SDL_SCANCODE_H) || (!m_rescue && press(Button::RightShoulder)) || m_pressedPads[ScreenPad]))
@@ -5682,6 +5715,8 @@ public:
                 ImGui::TextWrapped("V cycles chase, seated and tucked rider views.");
             if (m_helm && m_craft.type == FleetBoat::Jet)
                 ImGui::TextWrapped("V switches between chase and deck views. G folds or unfolds the top.");
+            if (m_helm && hasWheelhouse())
+                ImGui::TextWrapped("V switches between chase and wheelhouse views. G slides the roof hatch, L is the searchlight.");
             if (m_helm && hasScreenGate())
                 ImGui::TextWrapped("%s opens or closes the walk-through gate in the windscreen.", hasFoldingTop() ? "H" : "G");
             if (ImGui::Button("Storm at sea")) storm(false);
@@ -5953,6 +5988,7 @@ public:
             if (name == "helm_turbo" && pads.thunder) return pads.centres[Turbo];
             if (name == "helm_roof" && pads.used(Hatch)) return pads.centres[Hatch];
             if (name == "helm_gate" && pads.used(ScreenPad)) return pads.centres[ScreenPad];
+            if (name == "helm_searchlight" && pads.used(LampPad)) return pads.centres[LampPad];
         }
         if (m_rescue) {
             if (name == "rescue_signal" && m_rescue->canUseReceiver()) return rescue::button(c.app, name);
@@ -6318,6 +6354,8 @@ public:
         if (name == "roof_raised") return m_roof.raised;
         if (name == "roof_motor") return m_roof.motor;
         if (name == "bimini") return m_craft.bimini.share;
+        if (name == "lid") return m_craft.hatch.share;
+        if (name == "searchlight") return m_craft.lamps.burns(boatlamps::Search);
         // The Jet 190's at her helm, the Bowrider's everywhere else.
         if (name == "gate") return screenGate().share;
         if (name == "gate_deg") return glm::degrees(ScreenGate::angles(screenGate().share).x);
@@ -6702,6 +6740,12 @@ public:
             }
             return -1;
         }
+        if (name == "squall_displays") return m_squallPanel.live;
+        if (name == "squall_knots") return m_squallPanel.panel.params[0].y;
+        if (name == "squall_depth") return m_squallPanel.panel.params[0].z;
+        if (name == "squall_heading") return m_squallPanel.panel.params[0].x;
+        if (name == "squall_rpm_port") return BridgeDisplay::figure(m_squallPanel.panel.params[1].x);
+        if (name == "squall_rpm_stbd") return BridgeDisplay::figure(m_squallPanel.panel.params[1].y);
         if (name == "bow_chart_live") return m_launchPlotter.live;
         if (name == "bow_charts") return m_launchPlotter.uploads;
         if (name == "bow_chart_echoes") return m_launchPlotter.echoes;
@@ -6905,6 +6949,12 @@ public:
             m_craft.bimini.open = *flag;
         } else if (name == "bimini_placed" && number) {
             m_craft.bimini.place(*number);
+        } else if (name == "lid" && flag) {
+            m_craft.hatch.open = *flag;
+        } else if (name == "lid_placed" && number) {
+            m_craft.hatch.place(*number);
+        } else if (name == "searchlight" && flag) {
+            m_craft.lamps.search = *flag;
         } else if (name == "gate" && flag) {
             screenGate().open = *flag;
         } else if (name == "gate_placed" && number) {
@@ -7451,6 +7501,8 @@ public:
         m_bridge = {};
         m_anglerBridge = {};
         m_launchPlotter = {};
+        m_squallPanel = {};
+        m_squallFaces = {};
         m_outboardArt = {};
         m_rivaroArt = {};
         m_embossing = {};
@@ -7593,7 +7645,9 @@ private:
         paint.name = "Pilot / Paint";
         return paint;
     }
-    BridgeDisplay m_bridge, m_express, m_anglerBridge, m_launchPlotter;
+    BridgeDisplay m_bridge, m_express, m_anglerBridge, m_launchPlotter, m_squallPanel;
+    assets::AssetRef<TextureAsset> m_squallFaces; // the sheet of the Squall's displays and dials
+    SurfaceId m_panelSurface{};
 
     void loadBridge() {
         if (m_bridgeAtlas) return;
@@ -7892,6 +7946,22 @@ private:
                        m_desc.level + waterAt(at) - bottomAt(at), ship.m_rudder, ship.m_revs,
                        {wind.x, wind.z}, dimmer, radarAngle());
         return true;
+    }
+
+    // The displays of the Squall at hand. The importer puts them first in her hull, and every level of detail has a
+    // material of its own. Her sisters in their berths share these materials and stay dark (boatlamps::Power).
+    void runSquallDisplays() {
+        auto& panel = m_squallPanel;
+        panel.live = false;
+        if (m_craft.type != FleetBoat::Squall || m_craft.lod < 0 || !m_craft.lamps.power || !m_panelSurface) return;
+        if (!panel.material) panel.buildPanel(*m_scene, m_panelSurface, "squall displays", BridgeDisplay::squallPage);
+        if (!m_squallFaces) m_squallFaces = m_scans->loadTexture("materials/marine/marine_squall_faces_a.ktx2");
+        const auto& hull = m_scans->model(m_craft.models[m_craft.lod][FleetBoat::Body]);
+        if (!m_squallFaces.ready() || !hull.ready() || hull->parts().empty()) return;
+        panel.material = hull->parts()[0].material;
+        panel.sheet(*m_scene, m_squallFaces->texture());
+        panel.aboard = {.tilt = m_craft.tilt.angle / Rib::limit, .hours = float(timeOfDay()) / 60.f};
+        panel.live = plot(panel, *this, 2, -1);
     }
 
     void floatFleet(glm::vec3 tint) {
@@ -10396,6 +10466,7 @@ private:
     std::optional<rescue::Mission> m_rescue;
     rescue::Signal m_signal;
     rescue::SearchBeam m_beamMist;
+    std::optional<rescue::LightCone> m_searchCone; // of the boat at hand
     rescue::Sounder m_sounder;
     rescue::VoyageChart m_logbook;
     JPH::BodyID m_distressHull;
@@ -12002,7 +12073,11 @@ private:
         m_elevation = elevation;
     }
     void lightCraft() {
+        m_craft.lamps.power = !capsized();
+        m_craft.lamps.search = m_craft.lamps.search && !capsized();
         m_craft.switchLamps(m_lampsOn && !capsized(), !madeFast(), m_boatSpeed);
+        const float haze = glm::smoothstep(.0001f, .0032f, m_scene->environment().fogDensity);
+        m_searchCone = m_craftLights.beam(m_boat.transform, m_craft.lamps, haze, m_desc.level);
         m_craftLights.update(*m_scene, m_craft, m_boat.transform, m_craft.lamps, camera.eye(),
                              boatPool(m_boat.transform[3]));
     }
@@ -12437,6 +12512,7 @@ private:
                                                 m_bulkheadSurface, m_lampsOn, m_keyOff ? 0.f : m_revs.ratio(0),
                                                 {m_propPhase, m_otherPhases[0]}});
             lightCraft();
+            runSquallDisplays();
             m_craft.drench(*m_scans, coatOf(aboard()), pose);
             const auto body = glm::translate(pose, glm::vec3(0, kHullCentre, 0));
             m_propPose = glm::translate(body, m_craft.dynamics.drives.front().outlet);
