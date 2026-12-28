@@ -126,6 +126,9 @@ that version. Only then add it to the catalog.
 - Every face of a lens needs the hue of its circuit, also the diodes and the reflector that only the first level shows. A
   floodlight with yellowish diodes burned with the white light.
 - A boat at anchor shows what a boat at a berth shows (`Motion::manned` is false).
+- In Select Boat, use the same night circuits and light positions as at a berth. Fit the lights and the dry
+  hull to the moving pose in `BoatShow.cpp`. Run `menu_boats`, check `show_lamps` against the fitted circuits,
+  then inspect the waterline, the stern lights and the cabin as the camera passes through.
 
 ## Water on the boats
 
@@ -275,7 +278,11 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - Export with `tools/assets/import_vessels.py`. `rig_vessels.py` binds the brackets and the sleeves to their joints.
 - No angle switches an engine off. Up to 20° it gives full power, beyond that it runs slowly (a fifth from 25°). A lever
   held ahead or astern stops the way up at 20°, and the thrust of a propeller in the water brings raised engines back
-  down to it, as on a Mercury. With the propellers in the air the lever does nothing.
+  down to it, as on a Mercury.
+- Above the trim range a running outboard with its propeller completely clear stays at idle in both directions.
+  This is a game simplification. Check immersion per propeller, preserve the lever input through lowering and keep
+  the raised idle and the transition at the surface. In running trim keep the rise in revs on a wave.
+  Run `water_raised_throttle`, `water_bowrider_sound` and `water_dry_prop`.
 - An intake in the air means no cooling water: the alarm after 15 seconds, and 20 seconds later the engine stops, as on a
   Honda (`OutboardCooling.h`). It starts again in the water. Each engine of Angler has its own state.
 - Thrust, the jet, the foam and the spray end as soon as a propeller is out of the water, whatever the angle.
@@ -355,6 +362,13 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   Expose tilt or running trim through `hasTilt` and `tiltReadout` only when fitted. Keep the signed
   angle, stops and warnings in sync with the drive. Check the folded and open panel at the helm
   and in chase view with `water_engine_menu`, `water_engine_menu_touch` and `water_engine_menu_touch_portrait`.
+- Bowrider's 200 hp inline four uses one spatial generator in `BowriderSound.h`. Keep the approved
+  Saltwind starter, idle and shutdown at recorded speed. Use the tachometer crank, load and propeller
+  immersion for the running sound. The other boats sharing her slot use their own voices.
+  Verify the export with `python3 -B tools/assets/import_bowrider_sound.py ../saltmarsh/Library --check`.
+  Run `bowrider_sound`, `water_bowrider_sound`, `water_audio` and `strategy_audio`. Listen from the
+  [helm](README.md#listen-to-bowrider) and at the transom through a lift. Check that boarding and
+  resuming skip the starter. On shutdown the crank stops at once and the last sound lasts 773 ms.
 - Use the running crank and the actual submerged outlet for each boil in `IdleWater.h`. Check the exhaust path
   of a new engine against its manual. On a jet use the intake and the nozzle instead. Neutral circulation and
   free propeller rotation must never feed the throttle or the thrust streams.
@@ -368,8 +382,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - Size per-drive state and effect sources for the full bank before adding a boat with more engines.
   In particular check `EngineRevs::most`, `OutboardSound` voices, `IdleWater::sources`, propeller phases,
   cooling, wash streams, tachometers and positional sound emitters. Test all engines at once and one dry
-  drive among wet ones. Check each hub separately with the others still running. With the key off check for zero torque, RPM,
-  new bubbles and engine voices. Foam already in the water can drift away. Check a restart in neutral,
+  drive among wet ones. Check each hub separately with the others still running. With the key off check for zero torque, RPM
+  and new bubbles, then silence after any shutdown clip. Foam already in the water can drift away. Check a restart in neutral,
   an attempted start in gear and a return from another helm.
 - Run `water_idle`, `water_ignition`, `water_ignition_touch` and `water_drives`. Inspect the water from above
   and below, the lifted legs, the dead engines, the gauges, a restart and the change to the powered wake.

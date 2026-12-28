@@ -4,6 +4,8 @@
 #include "CruiserMenu.h"
 #include "Demo.h"
 
+#include <glm/gtc/constants.hpp>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -47,6 +49,17 @@ inline constexpr std::array greatBay{
     Berth{CruiserMenu::squall, {2362, -2334}, 22, {1.43f, 5.94f}},
 #endif
 };
+
+// The two departure points share one sea. Angler stays at anchor for the yard.
+#if !CRUISER_ISLES_ONLY
+inline constexpr std::array menuBay{
+    greatBay[0], greatBay[1], greatBay[2], greatBay[3], greatBay[4], greatBay[5],
+    Berth{CruiserMenu::pilot, {2358, -2312}, 20, home[8].half}};
+inline constexpr std::array menuKeys{
+    isles[0], isles[1], isles[2], isles[3], isles[4],
+    Berth{CruiserMenu::squall, {18, -6}, 18, greatBay[5].half},
+    Berth{CruiserMenu::pilot, {12, 16}, 12, home[8].half}};
+#endif
 
 inline constexpr int index(int route, std::span<const Berth> berths = home) {
     for (int i = 0; i < int(berths.size()); ++i)

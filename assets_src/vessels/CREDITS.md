@@ -244,6 +244,8 @@ lights. Each pane is a member of its own, because blended glass sorts by
 instance. The roof's glass and its arms move as one. The carriages are a member of
 their own: their pins lift the glass out of its opening before it slides.
 
+The game includes all four exported levels of the [Saltwind Pilot hull](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/pilot-boat)
+and displays the finest one for the studio shots.
 Pilot's upper and lower controls, passage, mortise lock and shaft bearing
 come from the same workshop. Motor Yacht uses its fitted boarding stairs
 and hooded lights, with independent shafts, bearings and rudders.

@@ -15,6 +15,7 @@ struct TiltReadout {
     int engines = 1, running = 1;
     bool hot = false; // one of them has no cooling water
     float lower = 0; // signed angle at the lower stop
+    bool idleOnly = false; // all running outboards have their propellers clear
     float gauge() const { return OutboardTilt::gauge(tilt->angle, limit); } // of the outboards
 };
 
@@ -128,7 +129,7 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
                            : tilt->angle <= OutboardTilt::trimRange ? std::format("Trim {:.1f}", trim.gauge())
                            : trim.running == 0                      ? raised("off")
                            : trim.running < trim.engines            ? raised(std::format("{} running", trim.running))
-                                                                    : raised("slow only");
+                                                                    : raised(trim.idleOnly ? "idle only" : "slow only");
         d.label(0, extra - (showingGate || showingLid ? 22 : 0), 15,
                 trim.hot ? danger : tilt->angle > OutboardTilt::trimRange ? warm : paper,
                 std::format("{}{}{}", state, mobile || tilt->angle <= 0 ? "" : "     Q  Lower",

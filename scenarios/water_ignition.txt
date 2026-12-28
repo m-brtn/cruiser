@@ -47,6 +47,10 @@ until fleet_transfer == 0 5
 expect engines_running == 1
 tap I
 wait .35
+# The crank stops immediately. The 773 ms Rivaro shutdown finishes at the transom.
+expect engines_running == 0
+expect audio_voices == 3
+wait .6
 expect audio_voices == 2
 down E
 wait .6

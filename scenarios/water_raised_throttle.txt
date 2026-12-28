@@ -1,0 +1,119 @@
+# A raised outboard idles while its propeller is completely clear. Keep the lever held as each drive returns.
+section water
+windows off
+set helm 1
+set quality medium
+set clouds off
+set cruise angler
+until outboard_ready == 1 15
+set sea calm
+set wind 0
+set swell 0
+set boat_x -60
+set boat_z -1400
+set boat_yaw 0
+set rider_view 1
+until console_live == 1 10
+wait .6
+set engine_tilt 64
+wait .4
+down S
+wait 1.2
+expect boat_throttle < -.9
+expect engine_tilt == 64
+expect prop_wet == 0
+expect engines_running == 3
+expect angler_rpm_port > 740
+expect angler_rpm_port < 790
+expect angler_rpm_centre > 740
+expect angler_rpm_centre < 790
+expect angler_rpm_starboard > 740
+expect angler_rpm_starboard < 790
+expect drive_force == 0
+expect wash_port == 0
+expect wash_centre == 0
+expect wash_starboard == 0
+up S
+down W
+wait 1.2
+expect boat_throttle > .9
+expect engine_tilt == 64
+expect engines_running == 3
+expect engine_heat > 0
+expect angler_rpm_port < 790
+expect angler_rpm_centre < 790
+expect angler_rpm_starboard < 790
+expect drive_force == 0
+expect wash_port == 0
+expect wash_centre == 0
+expect wash_starboard == 0
+# The deeper centre propeller touches first. The two outside engines still idle.
+set engine_tilt 42
+wait 1.2
+expect prop_wet == 0
+expect angler_rpm_port < 790
+expect angler_rpm_centre > 1200
+expect angler_rpm_starboard < 790
+capture centre.png
+set engine_tilt 0
+wait 1.5
+expect prop_wet > .5
+expect angler_rpm_port > 1500
+expect angler_rpm_centre > 1500
+expect angler_rpm_starboard > 1500
+expect drive_force > 200
+expect wash_port > .1
+expect wash_centre > .1
+expect wash_starboard > .1
+up W
+
+# The twins idle at 650 rpm. Lower them with the astern command still held.
+set cruise squall
+until outboard_ready == 1 15
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 90
+set rider_view 1
+until squall_displays == 1 15
+wait .6
+set engine_tilt 70.2
+wait .4
+down W
+wait 1.2
+expect boat_throttle > .9
+expect engine_tilt > 70
+expect prop_wet == 0
+expect engines_running == 2
+expect squall_rpm_port > 630
+expect squall_rpm_port < 680
+expect squall_rpm_stbd > 630
+expect squall_rpm_stbd < 680
+expect drive_force == 0
+expect wash_port == 0
+expect wash_starboard == 0
+up W
+down S
+wait 1.2
+expect boat_throttle < -.9
+expect engine_tilt > 70
+expect engines_running == 2
+expect engine_heat > 0
+expect squall_rpm_port < 680
+expect squall_rpm_stbd < 680
+expect drive_force == 0
+expect wash_port == 0
+expect wash_starboard == 0
+capture twins.png
+set engine_tilt 0
+wait 1.5
+expect prop_wet > .5
+expect squall_rpm_port > 1000
+expect squall_rpm_stbd > 1000
+expect drive_force > 200
+expect boat_speed < 0
+expect wash_aft < -.9
+up S
+quit

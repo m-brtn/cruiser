@@ -21,11 +21,26 @@ of new and updated models and how to check it in the game.
 
   [How the tilt works](README.md#raise-the-outboards) · [Its motion](src/sections/OutboardTilt.h) · [Its sound](src/sections/OutboardSound.h)
 
-- [ ] **Finish the main menu.** Start, Settings and Quit are cards, and the way into the game works.
-  - [ ] **Decide what other cards it needs.** The modes, the fleet or the last cruise.
+- [ ] **Finish the main menu.** Try the black menu and the live studio in the game.
+  - [x] **Choose a craft and a departure.** Keep Start above Select Boat and Select Scene.
+  - [x] **Choose the departure.** Pick open water on the relief map or chart and start in one craft.
+    Keep the yard and its boats in place.
+  - [x] **Float the craft in the studio.** Use the night lights at berth, animate the selection and close
+    the progress bar before the squares turn.
+  - [x] **Share the studio water and navigation.** Keep the water empty outside Select Boat and show
+    a full-screen map in Select Scene. Change maps with the arrows and keep the view steady on hover.
+  - [x] **Group Settings and Quit at the bottom left.** Open graphics over the water. Light the focused button
+    in place and shorten the mouse cue. Keep keyboard and gamepad cues at their usual volume.
+  - [x] **Centre the departure.** Use a clear starting point in each scene. Put the zoom and layer buttons on the
+    right and give controllers a guide below the map.
+  - [x] **Keep settings navigation on the left.** Put Graphics and Controls in the main area. Use mint for Start
+    and loading and pink for Quit.
+  - [x] **Start from the map.** Pick open water and launch in one step from the left column. Back keeps the marker.
+  - [x] **Choose a finish in the studio.** Include Angler, move to a steady view in Customize and carry each
+    craft's paint into Free cruise. Show texture samples in wide windows.
   - [ ] **Try it on a phone, with a real gamepad and on an HDR display.** Nobody has.
 
-  [How it works](README.md#main-menu) · [What was checked](devlog/2026-12-25.md)
+  [How it works](README.md#main-menu) · [Studio checks](devlog/2026-12-28.md#the-menu-studio)
 
 - [ ] **Finish the comparison of textures by distance.** The large test on Quench's side is done.
   - [ ] **Compare whole and fitted maps** (`set texture_fit off|on`) at the helm of every boat and aircraft that has
@@ -90,17 +105,20 @@ drives on the speedboat when sizing per-engine state and effects.
   from the moving lid. Check both directions, a pause and a reversal with [water_hatch_sound](scenarios/water_hatch_sound.txt).
 - [x] **Sounds for Squall 33's windlass and chain.** Play the [approved recordings](assets_src/sounds/CREDITS.md#squall-33-windlass-and-chain)
   at the bow. Check the drive, chain and stops with `windlass_sound` and [water_anchor_sound](scenarios/water_anchor_sound.txt).
-- [ ] **Integrate the approved Saltwind outboard sounds.** Start with Bowrider's single 200 hp I4.
-  - [ ] Play Start once when the starter engages, loop Idle seamlessly until the throttle opens or the
-    engine stops, and play Stop once on shutdown. Keep the existing starting conditions. Use the approved
-    Raised and Lowered clips as the exhaust crosses the surface. Keep the same starter in both positions.
-  - [ ] **Rework the running sound across the full rev range.** Drive `EngineSynth` from the same crank
-    speed as the tachometer, with load controlled separately. Let the throttle take effect as soon as the
-    engine catches. Listen from idle through acceleration and steady running to 5500 rpm, then cut the
-    throttle and return to 760 rpm. Check for jumps in pitch or volume and overlapping engine sounds.
-  - [ ] Review Bowrider by ear before moving on to the 115 hp I4, 200 hp V6 and 400 hp V8, one at a time.
-    Match each installation to its cylinder count and give each motor its own spatial sound source.
+- [ ] **Integrate the approved Saltwind outboard sounds.**
+  - [x] Bowrider's single 200 hp I4 uses the [approved clips and RPM bench](assets_src/sounds/CREDITS.md#bowrider-200-hp-inline-four).
+    Play Start and Stop once each. Keep the same starter and the existing starting conditions.
+    Blend the Raised and Lowered takes as the outlet crosses the surface. Loop each Idle at its own length.
+  - [x] The [Bowrider generator](src/sections/BowriderSound.h) follows the tachometer crank, load and propeller
+    shaft separately from the catch onward. Check 760 to 5500 rpm, the return to idle, the hull response
+    and the handoffs with `bowrider_sound` and [water_bowrider_sound](scenarios/water_bowrider_sound.txt).
+    [Record a run from the helm](README.md#listen-to-bowrider) at the speeds the boat makes in calm water.
+  - [x] Review Bowrider by ear. Keep the raised idle and the transition through the surface.
+    With a raised propeller fully clear, keep its engine at idle in either gear.
+  - [ ] Integrate Angler's three 115 hp I4s, then Squall 33's two 400 hp V8s.
+    Check the cylinder count and idle speed against each bench. Give each motor its own spatial sound source.
     Preview any revised clips and get approval before adding them to Saltwind.
+  - Keep the approved 200 hp V6 clips and RPM bench in Saltwind for a future boat.
 
   [Engine speeds](src/sections/EngineRevs.h) · [Ignition](scenarios/water_ignition.txt) · [Three engines](scenarios/water_triple.txt)
 

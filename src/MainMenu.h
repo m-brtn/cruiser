@@ -1,9 +1,14 @@
 #pragma once
 
+#include "BoatShow.h"
 #include "DemoGame.h"
+#include "MenuChart.h"
+#include "MenuGlass.h"
+#include "MenuMotion.h"
 #include "Slices.h"
 
 #include <quench/app/App.h>
+#include <quench/audio/AudioSystem.h>
 #include <quench/gpu/Resources.h>
 #include <quench/ui/Canvas.h>
 
@@ -15,9 +20,7 @@
 
 namespace demo {
 
-// The first thing a player sees: a white page with cards like those of the development journal. Start is one of them,
-// Settings, which opens the graphics options on a second page, and Quit. After Start the page is empty but for a mint
-// pill that fills while the game is made in slices behind it. Then the white turns over in squares and shows the game.
+// Select a craft in the live studio and a departure point before building the level.
 // Scripted runs and captures go straight to the game, unless --menu asks for the page.
 class MainMenu final : public quench::app::Game {
 public:
@@ -36,7 +39,10 @@ public:
     std::string perfDetails(quench::app::App& app) override;
 
 private:
-    enum Card { Start, Settings, Quit, Cards };
+    enum Card { Start, SelectBoat, SelectScene, Settings, Quit, Cards };
+    enum Section { Graphics, Controls, Back, Sections };
+    enum Control { MapPan, MapZoom, InvertWheel, HoverAudio, ControlCount };
+    enum class Page { Home, Boats, Scenes, Customize };
     // The page goes, the game loads behind the pill, the pill goes, the squares turn, the game plays.
     enum class State { Page, Leave, Load, Settle, Turn, Game };
     static constexpr int kOptions = 12, kParts = 6;
@@ -44,14 +50,15 @@ private:
     struct Option {
         quench::ui::Rect card;
         std::array<quench::ui::Rect, kParts> parts{};
+        std::array<float, kParts> hover{};
         int count = 0;
         bool steps = false;
-        float from = 0, to = 0; // the dark part under the chosen value, on its way from the last one
+        float from = 0, to = 0; // the highlight under the chosen value, on its way from the last one
         float lit = 0;
     };
     // Sizes in window points. They follow the window as the journal's do.
     struct Sizes {
-        float pad = 0, gap = 0, round = 0, inset = 0, title = 0, text = 0, small = 0, lift = 0;
+        float gap = 0, round = 0, text = 0;
     };
 
     quench::Result<void> makePage(quench::gpu::Device& device, quench::gpu::TextureFormat format);
@@ -61,36 +68,55 @@ private:
     void act(quench::app::App& app, int item, int part, int way);
     void show(bool settings);
     void load(quench::app::App& app); // the work in slices
+    bool prepareBehind(quench::app::App& app, glm::uvec2 size);
+    void renderPage(quench::app::Frame& frame);
     void renderBehind(quench::app::App& app, quench::gpu::CommandBuffer& commands);
 
+    int optionCount() const;
+    int navItems() const;
+    static constexpr int kCustomizeRow = SelectScene;
+    static constexpr int kBackRow = SelectBoat;
+    int pageItems() const;                                 // still drawn while the graphics page fades in
     int items() const;                                     // cards on the page in front, on the settings page also Back
     quench::ui::Rect item(int i) const;                    // where they can be pressed
     int beside(int from, glm::ivec2 way) const;            // the next one in a direction, -1: none
-    quench::ui::Rect card(int i) const;                    // where a card of the first page is now
-    float entered(int i) const;                            // 0 to 1 while the first page opens
     float leaving() const;                                 // 0 to 1 after Start
     float home() const;                                    // how much of the first page shows, 0..1
     float settings() const;                                // and of the settings page
+    float pillScale() const;                               // centre scale during the loading transition
     float loading() const;                                 // and of the pill
     bool live() const { return m_state >= State::Settle; } // the game runs
 
     quench::ui::TextStyle type(float size, const quench::ui::Color& color) const;
-    void ring(quench::ui::Canvas& canvas, const quench::ui::Rect& r, float round) const;
-    void drawStart(quench::ui::Canvas& canvas) const;
-    void drawSettings(quench::ui::Canvas& canvas) const;
-    void drawQuit(quench::ui::Canvas& canvas) const;
+    void drawTitle(quench::ui::Canvas& canvas, glm::vec2 top, std::string_view text) const;
+    void drawMenu(quench::ui::Canvas& canvas) const;
     void drawOptions(quench::ui::Canvas& canvas);
     void drawOption(quench::ui::Canvas& canvas, int i);
     void drawPill(quench::ui::Canvas& canvas) const;
 
-    bool m_isles = false; // Start opens the great bay. Before m_game, which takes the flags that say so
-    DemoGame m_game;
+    bool m_isles = true;
+    DemoFlags m_flags;
+    std::optional<DemoGame> m_game;
+    std::unique_ptr<BoatShow> m_show;
+    MenuChart m_chart;
+    bool showingStudio() const;
+    bool showingChart() const;
+    Page m_page = Page::Home;
+    int m_boat = 0, m_scene = 0, m_preview = 0;
+    float m_unit = 1, m_titleSize = 0;
+    MenuSpring m_press[Cards], m_arrowPress[livery::capacity];
+    std::array<float, Cards> m_cardLit{1};
+    quench::audio::SoundHandle m_mouseCue{};
+    float m_mouseCooldown = 0;
+    glm::vec2 m_title{};
+    quench::ui::Rect m_specs{};
+    float m_arrowLit[livery::capacity]{};
+    MenuGlass m_glass;
     std::shared_ptr<class CruiserMenu> m_graphics; // the game's own graphics options
     bool m_always = false;
     bool m_canQuit = true; // a phone's app is left with the system's gesture
     bool m_made = false;   // the game's init has returned
     State m_state = State::Page;
-    double m_time = 0;  // since the page opened
     double m_since = 0; // since the state began
     std::string m_error;
 
@@ -101,7 +127,8 @@ private:
     quench::gpu::GraphicsPipeline m_pipeline;
     quench::gpu::TextureFormat m_format{};
     quench::gpu::Sampler m_sampler;
-    quench::gpu::Texture m_blank, m_behind; // the game's picture while the squares turn
+    quench::gpu::Texture m_blank, m_makers, m_swatches,
+        m_behind; // sharp picture under menu glass or the turning squares
     glm::uvec2 m_pixels{0};
 
     quench::ui::FontId m_font = 0;
@@ -110,11 +137,18 @@ private:
     glm::vec2 m_window{0};
     bool m_rows = false; // an option's name and values in one line
     std::array<quench::ui::Rect, Cards> m_cards{};
-    std::array<float, Cards> m_lit{};
-    glm::vec2 m_chart{0}, m_radar{0};           // the chart's top right corner and the radar's middle
-    float m_chartUnit = 1.f, m_radarUnit = 1.f; // window points per unit of their drawings
-    quench::ui::Rect m_pill, m_back;
-    float m_backLit = 0;
+    std::array<quench::ui::Rect, livery::capacity> m_arrows{};
+    quench::ui::Rect m_pill;
+    Section m_section = Graphics;
+    std::array<quench::ui::Rect, Sections> m_tabs{};
+    std::array<float, Sections> m_tabLit{};
+    glm::vec2 m_heading{};
+    bool m_single = false;
+    quench::ui::Rect m_list{};
+    float m_scroll = 0, m_scrollMax = 0;
+    float m_dragY = 0, m_dragScroll = 0;
+    bool m_dragList = false;
+    std::array<int, ControlCount> m_controls{1, 1, 0, 1};
     std::array<Option, kOptions> m_options{};
 
     bool m_settings = false; // which page is in front

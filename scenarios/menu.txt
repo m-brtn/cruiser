@@ -1,36 +1,48 @@
-# The main menu with the keyboard: the page waits, the keys go between Start, Settings and Quit, the pill takes the
-# page's place, the game loads behind it without hearing the player, and the squares end in it.
+# Choose a departure with the keyboard. Loading must swallow pause keys.
 expect main_menu == 1
 wait 1.2
 expect menu_state == 0
 expect loading_screen == 0
 expect menu_focus == 0
+until menu_water == 1 60
+expect show_ready == 0
+expect show_lamps == 0
 capture page.png
-# The cards are drawn anew in every frame: about .2 ms on an M4 Pro, some 80 times that when the shader copied a table.
 perf_begin page
 wait .5
 perf_end
 expect perf_gpu_p50 < 4
-tap RIGHT
-wait .1
+tap DOWN
+wait .035
+expect menu_highlight > 0
+expect menu_highlight < 1
+capture moving.png
+wait .065
 expect menu_focus == 1
-tap DOWN
-wait .1
-expect menu_focus == 2
-tap DOWN
-wait .1
-expect menu_focus == 2
-capture focus.png
-tap LEFT
-wait .1
-expect menu_focus == 0
 tap TAB
 wait .1
-expect menu_focus == 1
+expect menu_focus == 2
+tap DOWN
+wait .1
+expect menu_focus == 3
+capture focus.png
+tap DOWN
+wait .1
+expect menu_focus == 4
+tap UP
+wait .1
+expect menu_focus == 3
+tap UP
+wait .1
+expect menu_focus == 2
+tap UP
 tap UP
 wait .1
 expect menu_focus == 0
 tap RETURN
+wait .035
+expect menu_press > .4
+capture pressed.png
 until loading_progress >= .3 600
 expect main_menu == 1
 expect menu_state == 2
@@ -47,6 +59,8 @@ wait .05
 expect pause_menu == 0
 # Loaded: the loading screen goes and the game updates in every frame.
 until menu_state >= 3 600
+expect loading_progress == 1
+capture full.png
 tap ESCAPE
 wait .05
 expect menu_state == 3
@@ -55,6 +69,12 @@ tap P
 wait .05
 expect menu_state == 3
 expect pause_menu == 0
+until loading_screen < .9 1
+expect menu_state == 3
+capture spring.png
+until loading_screen == 0 1
+expect menu_state == 3
+capture clear.png
 until menu_state >= 4 2
 # From here on the player sees the game and it hears them.
 wait .5
@@ -66,6 +86,12 @@ wait .8
 expect pause_menu == 0
 expect fleet_menu == 0
 expect assets_loading == 0
+expect fleet_anchors == 0
+expect fleet_route == 9
+expect departure_x > -2
+expect departure_x < 2
+expect departure_z > -3302
+expect departure_z < -3298
 capture game.png
 tap ESCAPE
 wait .3

@@ -1,0 +1,56 @@
+# A listening run for --audio-capture. Stop the running motor once before restarting at the wheel.
+section water
+windows off
+set quality medium
+set clouds off
+set helm 1
+set cruise bowrider
+until rivaro_ready == 1 15
+set sea calm
+set wind 0
+set swell 0
+set boat_x -60
+set boat_z -1400
+set boat_yaw 0
+set follow 1
+set rider_view 1
+wait .70
+expect rider_view == 1
+expect engines_running == 1
+tap I
+wait 1.65
+expect ignition == 0
+expect engine_rpm == 0
+tap I
+wait 1.35
+expect ignition == 1
+audio_measure 1.30
+wait 4.65
+expect engine_rpm > 730
+expect engine_rpm < 790
+audio_measure 1.3
+down W
+wait 2
+expect engine_rpm > 2000
+wait 4
+expect engine_rpm > 3000
+wait 6
+expect boat_throttle > .98
+expect boat_speed > 8
+expect engine_rpm > 4400
+audio_measure 1.5 120 200
+wait 3
+expect engine_rpm > 4400
+up W
+wait 4
+expect engine_rpm > 730
+expect engine_rpm < 790
+audio_measure 1.5
+tap I
+wait 1.65
+expect ignition == 0
+expect engines_running == 0
+expect engine_rpm == 0
+expect audio_clipped == 0
+expect audio_failed == 0
+quit

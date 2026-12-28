@@ -374,9 +374,9 @@ and build `cmake --build --preset release --target cruiser`. The setting persist
 with the executable again. The default build still includes assets. To force a fresh cook of all groups, change
 `QUENCH_COOK_GENERATION` to a new value at configure time and run the default build.
 
-The game opens on its [main menu](#main-menu). **Start** leads to the [great bay](#great-bay) with six craft. The whole fleet, Last Light and Strategy are in the
-home lagoon: choose **Home lagoon** in the pause menu, or start with `--helm`. **Great bay** in its menu leads back.
-Each choice starts the game again. On an iPhone the game starts in the home lagoon.
+The game opens on its [main menu](#main-menu). **Start** takes the Jet 190 to the [great bay](#great-bay) by default
+on desktop. Use **Select Boat** and **Select Scene** to change the departure. The complete home lagoon fleet remains
+available with `--helm`.
 
 To open directly in the Jet 190 with audio and the live readout, run
 `./build/release/cruiser --jet --fps --window 1440x810`. The window dimensions
@@ -386,20 +386,73 @@ a fixed capture resolution. **F3** toggles the readout during play.
 
 ### Main menu
 
-A white page with cards in the style of the development journal: **Start**, **Settings** and **Quit**. The arrow keys, Tab
-or the D-pad choose, Enter, Space or **A** confirm, Escape quits. After **Start** the page is empty but for a mint pill
-that fills while the game loads. Then the white turns over in squares into the game. The first start after a build without
-the Metal toolchain compiles the shaders and can take a minute. The pill then says so. macOS keeps them for the next
-starts.
+The arrow keys, Tab or the D-pad move focus. Enter, Space or **A** choose. The same controls take a
+click or a tap. Focus brightens the button background while the label and icons stay still.
+Focus turns **Start** mint and **Quit** pink. A press briefly compresses the button. The hit areas stay in place.
+**Start** is first and has focus when the menu opens. **Settings** and **Quit** sit at the bottom left.
+Escape quits from the first page. Phones leave **Quit** to the system.
+The first page and Settings look out across the empty studio water. A craft appears when you
+open **Select Boat**. The map fills the screen in **Select Scene**.
 
-**Settings** opens a page with the options of **Graphics** in the pause menu, a card for each. They are saved in the same
-files, and the game starts with them. A click chooses a value. Enter or **A** goes on to the next one, Shift and Enter or
-**X** back to the last. Escape or **B** returns to the first page.
+- **Start** loads the chosen scene behind a mint glass progress bar on a graphite track. At 100% the bar springs shut.
+  The squares then turn to reveal the scene. The first run without the Metal toolchain can spend a minute
+  compiling shaders. The driver caches them for later runs.
+- **Select Boat** opens the [real-time studio](src/BoatShow.cpp). Use Left and Right or the two arrows to browse
+  Sport Cruiser, Cay 172, Jet 190, Bowrider, Squall 33, Pilot and Angler. **Back**, Escape or **B** keeps the displayed craft.
+  Both pickers keep **Start** at the top left and **Back** at the bottom left. The other main menu entries
+  return when you leave the picker. The maker's mark, where known,
+  sits above the model name in the preview. The lower right shows dimensions and propulsion.
+  In the studio each craft floats on a clear, gently rippled surface. The motion is an approximation.
+  Fifteen samples of the rendered waves give the height and slope under the hull, with less roll than
+  the wave slope. The boats show their night lights at berth. Jet 190, Bowrider, Squall 33 and Sport Cruiser
+  light the water through their transom lenses. Pilot shows the white anchor light.
+  In Free cruise, **B** opens this fleet and **F** cycles through it. Each change starts the new craft at the
+  chosen point, or at the default point for the scene. The other six stay out of the water.
+- **Customize** in Select Boat moves the camera to a steady three-quarter view. Click or tap a swatch,
+  or use Left and Right on the keyboard or D-pad. The selected finish appears above the swatches.
+  Wide desktop windows show larger samples of the artwork. **Back**, Escape or **B** returns to the flyby.
+  **Start** takes the displayed finish to sea. Each craft keeps its own choice for the session, including
+  when you change helms in Free cruise. A fresh launch restores the factory colours.
+- **Select Scene** offers **Great Bay** in the open bay, **Archipelago** by the small keys on the same map,
+  and **City** in the home lagoon. Use the same arrows as in Select Boat, the Left and Right keys or the D-pad
+  to cycle through the [maps](src/MenuChart.cpp). Hovering leaves the map, zoom and marker in place.
+  The map opens with the departure in the centre. The arrow in the white disc shows the heading.
+  **Back**, Escape or **B** keeps the displayed scene. Each scene has a default point on open water.
+  Drag to pan. Use the wheel or the plus and minus on the right to zoom. The layers button below
+  them switches between **Relief** and **Chart**.
+  Click or tap open water to move the marker. **Start** launches directly at the marker.
+  **Back** keeps the scene and point while you choose a craft or change settings.
+  On a controller the tools give way to a guide along the bottom. Pan with the left stick and zoom with
+  **L2/R2** or **LT/RT**. Triangle or **Y** changes the view. Cross or **A** puts the marker under the crosshair.
+  Press the controller Start button or move up to **Start** and press Cross or **A** to launch.
+  The preview checks for two metres of surveyed water up to 18 metres either side of the centre and leaves a buffer
+  around the pier, bridge, yard, rocks and buoys. These margins are estimates for the entire fleet. The floatplane
+  still needs a clear takeoff run in the chosen direction.
+- **Settings** or **F2** opens the settings page. On desktop, select a section on the left and change its values on the right.
+  On mobile, select a section at the top and swipe through the single list below. **Back** stays at the bottom left.
+  Point at a value or an arrow to highlight it. Click to apply the change.
+  **Graphics** shares the pause menu's options. **Controls** sets map pan speed on the left stick, trigger and wheel
+  zoom speed, wheel direction and the mouse hover sound for this session.
+  Enter or **A** advances a value, Shift and Enter or **X** goes back. **Back**, Escape or **B** returns to the first page.
 
 Starting with an option that names a scene, such as `--jet` or `--strategy`, skips the menu. So do scripted runs and
-captures, unless `--menu` asks for it. The phone's menu has no **Quit**. The website's demo keeps its own cover.
+captures, unless `--menu` asks for it. The website keeps its own cover.
 
-[menu.hlsl](shaders/menu.hlsl) draws the page, the chart and the radar on its cards, the pill and the squares.
+For a local build with the [Saltwind menu recordings](assets_src/menu/CREDITS.md), configure with
+`cmake --preset release -DCRUISER_MENU_LIBRARY="$PWD/../saltmarsh/Library"` and rebuild. Leave the path empty
+to build without those recordings. They are separate from the model exports.
+Moving the focus with keys or a controller plays the low pop from Select Positive 03. The mouse plays
+its opening quietly by default, at most once every 85 ms. Map tools sound once per press, including a held trigger.
+Home buttons play the full Select Positive 03. Inside Select Boat, Customize, Select Scene and Settings,
+buttons and selectors play Pop from Close 14. This includes **Back** and clicks on the map.
+**Start** uses the sound of the page where you press it.
+
+[menu.hlsl](shaders/menu.hlsl) draws the background, progress bar and transition.
+In the studio and on the map, [MenuGlass](src/MenuGlass.cpp) blurs a copy of the current frame once for all
+the controls. The menu, map tools, controller guide and specifications let the filtered scene show through.
+The fill and thin outline pick up the local colours of the map and the studio.
+The rounded edges bend the blurred image and catch light at opposing corners. The labels stay sharp.
+The arrows show their backgrounds on hover, press or keyboard focus. During loading the capsule bends the mint boundary and catches light along its rim.
 [MainMenu.cpp](src/MainMenu.cpp) has the layout, the texts, the buttons and the states. [Slices.h](src/Slices.h) runs the
 loading in short steps between frames, while the pipelines compile on a worker (`gpu::Device::setCompileRunner`). A new
 graphics option goes into [CruiserMenu.h](src/sections/CruiserMenu.h) (`optionNames`, `optionValues`, `choices`, `chosen`
@@ -1225,9 +1278,12 @@ range and **25** the upper stop. Above 10 the line says **Trailer**. The scale h
   step and the boat loses some speed at the end of the range.
 - **Above 20°** is for shallow water and for the mooring. The engines run slowly, with about a fifth of the power at most,
   and the wheel turns them less and less.
-- **A lever held ahead or astern** for about a second makes the propellers push raised engines back to 20°, and under power they
-  do not go beyond it. Short pushes and a gentle trigger creep on without lowering them. With the propellers in the air
-  the lever does nothing.
+- **A lever held ahead or astern** for about a second makes the propellers in the water push raised engines back to 20°.
+  Under power they do not go beyond it. Short pushes and a gentle trigger creep on without lowering them.
+- **With a raised propeller completely clear of the water**, its engine stays at idle even at full lever travel in either
+  direction. This is a game simplification. The helm shows **Idle only** when all the propellers are clear.
+  Each engine responds again as its own propeller enters the water, even if you keep holding the lever.
+  In the trim range a wave can still uncover a propeller and let the engine race.
 
 No angle switches the engines off. Their cooling water comes in at the gearcase, and with that in the air they run hot. After
 15 seconds **No cooling water** lights up, and 20 seconds later the engine stops. On Angler the outer two lose their water at
@@ -1256,7 +1312,8 @@ counts as more than 2000 rpm, the 15 seconds until the alarm and the place of th
 water with the key still on is a simplification. The cooling water alarm is visual only.
 
 Check it with `water_tilt`, `water_tilt_shallows`, `water_tilt_bowrider`, `water_tilt_fleet`, `water_tilt_touch` and `outboard_tilt`.
-The sound checks are `outboard_sound` and `water_tilt_sound`.
+Check throttle response with `water_raised_throttle` and `water_dry_prop`. The sound checks are `outboard_sound`,
+`water_tilt_sound` and `water_bowrider_sound`.
 
 ### Trim and heel under way
 
@@ -1589,9 +1646,9 @@ Sport Cruiser uses `WaterFlow::Texture::Rolling` for short overlapping ripples.
 Most bubble sounds follow individual wave entries, with sparse bubbles in steady flow.
 The bow layer recedes as speed rises. `exhaustPresence` adds a second firing harmonic
 under load and `lowPassHz` softens the combined drive and stern wash.
-Each boat samples immersion at the propeller hubs. To estimate slip the audio model compares
+Each boat samples immersion at the propeller hubs. To estimate slip, `EngineSynth` compares
 signed speed along each shaft with its theoretical advance. The assumed pitches in metres
-per turn are 0.62 for Bowrider, 0.70 for Sport Cruiser and 2.85 for the yacht.
+per turn are 0.70 for Sport Cruiser and 2.85 for the yacht.
 A submerged exhaust pulse fades under load. The bow voices trigger a damped hull impact
 on wave entry. None of these settings changes thrust.
 
@@ -1603,6 +1660,32 @@ for model in sport bowrider yacht cay172; do
         --script "$PWD/scenarios/${model}_sound.txt" --user-dir "$PWD/build/checks/${model}_sound" \
         --audio-capture "$PWD/build/${model}.wav"
 done
+```
+
+#### Listen to Bowrider
+
+Run `./build/release/cruiser --bowrider` and press **V** once to sit at the wheel.
+The motor is already running. Press **I** to stop it, wait a second, then press **I**
+again in neutral with the intake in the water. Hold **W** to accelerate and release it
+to hear the propeller slow. At idle, **E** raises the motor and **Q** lowers it.
+Listen for the exhaust as the hub crosses the surface.
+
+The [200 hp inline four](assets_src/sounds/CREDITS.md#bowrider-200-hp-inline-four)
+uses one positional source in Free cruise and Strategy. The starter, idle and shutdown
+play at their recorded speed. Once the engine catches, the same crank that drives the
+tachometer sets the firing rate. Load brings out the intake under the cowl. The
+three-bladed propeller follows shaft speed and immersion. The motor mounts and the
+propeller excite four fixed hull resonances. Their frequencies, gains and the short
+response times between game updates are listening estimates.
+
+The [helm run](scenarios/bowrider_helm.txt) records the whole mix in calm water, including
+the initial shutdown. The existing speed and load curve can keep the engine below its
+5500 rpm rating even at full throttle.
+
+```sh
+./build/release/cruiser --frame-size 480x270 --offscreen --no-settings \
+    --script "$PWD/scenarios/bowrider_helm.txt" --user-dir "$PWD/build/checks/bowrider_helm" \
+    --audio-capture "$PWD/build/bowrider_helm.wav"
 ```
 
 ### Fly the Cay 172

@@ -82,6 +82,11 @@ until rivaro_ready == 1 12
 wait .2
 expect motor_trim == 1
 capture bowrider.png
+set engine_tilt 62
+wait .3
+expect engines_running == 1
+expect prop_wet == 0
+capture idle_only.png
 set cruise jet
 wait .3
 expect motor_menu == 1

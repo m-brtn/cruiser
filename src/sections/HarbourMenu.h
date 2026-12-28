@@ -200,6 +200,16 @@ class HarbourMenu {
 public:
     bool open = false;
     // The archipelago has a short fleet at anchor instead of the town's twelve.
+    void showMenuFleet() {
+        static constexpr auto selected = [] {
+            std::array<Berth, CruiserMenu::menuRoutes.size()> boats{};
+            for (std::size_t i = 0; i < boats.size(); ++i)
+                boats[i] = *std::ranges::find(harbour, CruiserMenu::menuRoutes[i], &Berth::route);
+            return boats;
+        }();
+        fleet = selected;
+        count = int(fleet.size());
+    }
     void showIsles() {
         fleet = archipelago;
         count = int(std::size(archipelago));

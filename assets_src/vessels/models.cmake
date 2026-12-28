@@ -460,6 +460,10 @@ set(cruiser_vessels
     vessels/bowrider-harness-lod1.glb
     vessels/bowrider-harness-lod2.glb
     vessels/bowrider-harness-lod3.glb
+    vessels/pilot-boat-lod0.glb
+    vessels/pilot-boat-lod1.glb
+    vessels/pilot-boat-lod2.glb
+    vessels/pilot-boat-lod3.glb
     vessels/pilot-boat-compass-lod0.glb
     vessels/pilot-boat-compass-lod1.glb
     vessels/pilot-boat-compass-lod2.glb
