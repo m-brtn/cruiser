@@ -496,13 +496,16 @@ QuenchSurface yardPontoon(QuenchSurface s, QuenchSurfaceInput i) {
     // A steel mould leaves fine pores on the risers. Keep the aggregate
     // exposed on the walked surface and subdued on the formed face.
     float grit=.248+.088*mottle+.037*curl+.064*grain+.029*pebbles+.032*chips+.009*freckle;
-    float finish=top ? .61 : .21;
+    float finish=top ? .57 : .36;
     if (!top) {
         float pour=valueNoise(p*float2(1.37,19.)+.017*curl)-.5;
-        float run=valueNoise(p*float2(9.7,.98)+.05*curl)-.5;
-        float bleed=smoothstep(.07,.34,run+.23*curl+.33*mottle);
-        grit=.283+.079*mottle+.023*curl+.038*grain+.013*pebbles+.031*pour-.009*freckle;
-        grit*=1.-.153*bleed;
+        float run=valueNoise(p*float2(5.21,2.1)+float2(.54*pebbles+.14*curl,.55*chips))-.5;
+        float bleed=smoothstep(.04,.44,run+.42*curl+.31*mottle+.58*pebbles+.4*chips);
+        float joints=valueNoise(p*float2(.713,3.54))-.5;
+        float contact=1.-smoothstep(.027,.37,q.y+.147*curl+.102*pebbles);
+        grit=.269+.093*mottle+.056*curl+.062*grain+.029*pebbles+.032*pour-.011*freckle;
+        grit+=.036*joints+.038*chips;
+        grit*=1.-.135*bleed-.199*contact;
     }
     float3 body=i.color.rgb*float3(1.038,1.008,.946)*max(.062,grit);
     float bloom=saturate(salt*(.45+.49*edge+.17*mottle+.29*grain+.41*patch));
@@ -630,14 +633,19 @@ QuenchSurface yardRampLantern(QuenchSurface s,QuenchSurfaceInput i) {
 
 QuenchSurface yardEdgePaint(QuenchSurface s, QuenchSurfaceInput i) {
     float3 q=yardRelative(i.world);
-    float2 p=q.xz;
-    float tide=1.-smoothstep(.035,.693,q.y);
-    float film=dot(s.albedo/max(.001,i.color.rgb),float3(.2,.72,.08));
-    float scrub=valueNoise(p*float2(2.58,16.3));
-    float turn=valueNoise(p*2.17);
-    float worn=smoothstep(.535,.742,.49*scrub+.62*film+.128*turn+.084*tide);
-    float3 pigment=i.color.rgb*(.74+.22*turn+.289*film);
-    s.albedo=lerp(pigment,float3(.219,.203,.165),worn)*(1.-.46*tide);
-    s.roughness=.672+.15*worn-.21*tide;
+    // The albedo sheet contains all four runs of the roller. Its neutral
+    // concrete and ochre film filter together, even across a drain slot.
+    float3 swatch=s.albedo/max(.004,i.color.rgb);
+    float film=saturate((swatch.r-swatch.b)*1.24);
+    s.albedo=(.431+.25*(swatch.b-.2))*i.color.rgb;
+    s=yardPontoon(s,i);
+    float tide=1.-smoothstep(.04,.71,q.y);
+    float salt=valueNoise(q.xz*float2(2.77,14.4))-.5;
+    float clean=1.-.27*tide+.13*salt;
+    // Transfer only the pigment difference, retaining the same relief
+    // inside the lifted paint, at its edge and on the bare cement.
+    float3 colour=swatch*float3(.952,.91,.856)*(.951+.084*salt);
+    s.albedo=lerp(s.albedo,colour*clean*saturate(i.color.g*1.41),saturate(1.03*film));
+    s.roughness=lerp(s.roughness,.665-.186*tide+.11*salt,film);
     return s;
 }

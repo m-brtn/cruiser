@@ -82,7 +82,8 @@ void Yard::finish(MaterialDesc& m, SurfaceId surface, TextureId aggregate) const
     // Slot 1 carries the static visibility field on each interior slab.
     if (m.name == "Yard / Footway" || m.name == "Yard / Gutter" || m.name == "Yard / Verge" ||
         m.name == "Yard / Concrete" || m.name == "Yard / Deck paint" || m.name == "Yard / Joinery floor" ||
-        m.name == "Yard / Assembly floor" || m.name == "Yard / Harbour concrete" || m.name == "Yard / Launch slab")
+        m.name == "Yard / Assembly floor" || m.name == "Yard / Harbour concrete" || m.name == "Yard / Launch slab" ||
+        m.name == "Yard / Slip paint")
         m.textures[3] = aggregate;
     if (m.name == "Yard / Sign paint") {
         m.params[0].z = signSize.x;
