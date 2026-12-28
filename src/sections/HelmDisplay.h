@@ -17,9 +17,12 @@ struct TiltReadout {
     float lower = 0; // signed angle at the lower stop
 };
 
+// What keeps the anchor of the Squall on board.
+enum class AnchorNote { None, Fast, Deep };
+
 inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float roll, float helm, float throttle,
                         bool capsized, const FleetBoat& craft, const RoofPanel* roof,
-                        const ScreenGate* gate, const TiltReadout& trim, bool mobile, bool detail) {
+                        const ScreenGate* gate, const TiltReadout& trim, AnchorNote anchorNote, bool mobile, bool detail) {
     using namespace hud;
     if (capsized) {
         d.label(0, -20, 17, danger, "Capsized   /   Drive off");
@@ -93,6 +96,20 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
     if (craft.type == FleetBoat::Squall && !mobile && (std::abs(speed) < 2.5f || craft.lamps.search))
         d.label(0, extra - (showingLid ? 44 : 22), 15, paper,
                 craft.lamps.search ? "Searchlight on     L  Off" : "Searchlight off     L  On");
+    // Her anchor, for as long as she lies to it or could.
+    const auto& gear = craft.anchor;
+    const bool lyingTo = !gear.stowed() || gear.down;
+    if (craft.type == FleetBoat::Squall && (lyingTo || std::abs(speed) < 2.5f)) {
+        const auto state = !lyingTo && anchorNote == AnchorNote::Fast ? std::string("Slow down to anchor")
+                           : !lyingTo && anchorNote == AnchorNote::Deep ? std::string("No anchoring at this depth")
+                           : !lyingTo                                   ? std::string("Anchor stowed")
+                           : !gear.down                                 ? std::format("Anchor coming home {:.0f} m", gear.paid())
+                           : gear.set && !gear.moving()                 ? std::format("At anchor, {:.0f} m of chain", gear.paid())
+                                                                        : std::format("Anchor going down {:.0f} m", gear.paid());
+        const bool ready = lyingTo || anchorNote == AnchorNote::None;
+        d.label(0, extra - (mobile ? 22 : 44) - (showingLid ? 22 : 0), 15, paper,
+                std::format("{}{}", state, mobile || !ready ? "" : gear.down ? "     X  Haul in" : "     X  Let go"));
+    }
     // The tilt of the outboards stays on show for as long as they are not all the way down.
     if (const auto* tilt = trim.tilt; tilt && trim.lower < 0.f) {
         const bool showingRoof = roof && (roof->moving() || std::abs(speed) < 2.5f);

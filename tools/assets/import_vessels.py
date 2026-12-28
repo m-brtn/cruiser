@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 from copy import deepcopy
 
-from rig_vessels import LUFFS, bind_bimini, bind_cord, bind_gate, bind_harness, bind_helm, bind_lanyard, bind_lashings, bind_sail, bind_tilt, bind_whips, lead_with
+from rig_vessels import LUFFS, bind_bimini, bind_cord, bind_gate, bind_harness, bind_helm, bind_lanyard, bind_lashings, bind_rode, bind_sail, bind_tilt, bind_whips, lead_with
 
 ROOT = Path(__file__).resolve().parents[2]
 DEST = ROOT / "assets_src/vessels"
@@ -130,7 +130,7 @@ for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "s
             # angler-drive in place of the joined outboards. All three
             # propellers instance the centre rotor on their own drives.
             if member in ("angler-outboards", "angler-wing-props",
-                          "motor-yacht", "bowrider", "pilot-boat"):
+                          "motor-yacht", "bowrider", "pilot-boat", "squall-33-links"):
                 # All additional assemblies use the catalogue's independent cuts.
                 continue
             record["members"] = [member]
@@ -153,6 +153,8 @@ for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "s
                     blob = lead_with(bind_whips(blob, member), "Cruiser / Squall display")
                 elif member == "squall-33-radio-cord":
                     blob = bind_cord(blob, member, base[1], lod)
+                elif member == "squall-33-rode":
+                    blob = bind_rode(blob, member, lod)
                 elif member in ("angler-tilt", "bowrider-tilt"):
                     blob = bind_tilt(blob, member, lod)
                 elif member == "jet-190-bimini-top":

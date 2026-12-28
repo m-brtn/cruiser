@@ -244,6 +244,57 @@ def bind_cord(blob, member, index, lod):
     return blob
 
 
+RODE = 20           # links of a piece of the Squall's anchor chain
+RODE_PITCH = .024   # m
+
+
+def bind_rode(blob, member, lod):
+    """Give every link of the spare anchor chain a joint of its own, the foremost first.
+
+    src/sections/AnchorGear.h lays the links along the chain that is out. The far levels are one bar from the first link
+    to the last.
+    """
+    size, = struct.unpack_from("<I", blob, 12)
+    doc, data = json.loads(blob[20:20+size]), blob[28+size:]
+
+    def rows(index, form):
+        a = doc["accessors"][index]
+        view = doc["bufferViews"][a["bufferView"]]
+        at, step = view.get("byteOffset", 0) + a.get("byteOffset", 0), view.get("byteStride", struct.calcsize(form))
+        return [struct.unpack_from(form, data, at + i*step) for i in range(a["count"])]
+
+    node, = (n for n in doc["nodes"] if n["name"] == member)
+    root = {}
+
+    def find(p):
+        while root.setdefault(p, p) != p:
+            root[p] = p = root[root[p]]
+        return p
+
+    for prim in doc["meshes"][node["mesh"]]["primitives"]:
+        points = rows(prim["attributes"]["POSITION"], "<3f")
+        corners = [i for i, in rows(prim["indices"], {5123: "<H", 5125: "<I"}[
+            doc["accessors"][prim["indices"]]["componentType"]])]
+        for a, b, c in zip(*[iter(corners)]*3):
+            root[find(points[a])] = root[find(points[b])] = find(points[c])
+    links = {}
+    for p in root:
+        links.setdefault(find(p), []).append(p)
+    # Bow is -Z. The middle of a link is the middle of its extent.
+    middle = {r: (min(z for *_, z in q) + max(z for *_, z in q)) / 2 for r, q in links.items()}
+    order = sorted(links, key=middle.get)
+    identity = [float(i % 5 == 0) for i in range(16)]
+    bones = [dict(name=f"Link{i}") for i in range(RODE)], [identity] * RODE
+    if lod >= 2:
+        first, last = min(z for *_, z in root), max(z for *_, z in root)
+        return skin(blob, member, *bones, carrier=lambda i, p, uv: ((0, RODE-1), (p[2]-first) / (last-first)))
+    gaps = [middle[b] - middle[a] for a, b in zip(order, order[1:])]
+    if len(order) != RODE or any(abs(g - RODE_PITCH) > 5e-4 for g in gaps):
+        raise ValueError(f"{member} LOD {lod}: {len(order)} links with gaps {gaps}")
+    joint = {r: k for k, r in enumerate(order)}
+    return skin(blob, member, *bones, carrier=lambda i, p, uv: joint[find(p)])
+
+
 WHIPS = {"angler-deck": "angler", "sport-cruiser-rig": "sport", "squall-33-hull": "squall"}
 WHIP_JOINTS = 7
 

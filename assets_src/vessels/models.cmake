@@ -609,10 +609,6 @@ set(cruiser_vessels
     vessels/squall-33-chain-lod1.glb
     vessels/squall-33-chain-lod2.glb
     vessels/squall-33-chain-lod3.glb
-    vessels/squall-33-links-lod0.glb
-    vessels/squall-33-links-lod1.glb
-    vessels/squall-33-links-lod2.glb
-    vessels/squall-33-links-lod3.glb
     vessels/squall-33-rode-lod0.glb
     vessels/squall-33-rode-lod1.glb
     vessels/squall-33-rode-lod2.glb

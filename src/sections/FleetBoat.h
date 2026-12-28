@@ -1,5 +1,6 @@
 #pragma once
 
+#include "AnchorGear.h"
 #include "BiminiTop.h"
 #include "BoatLamps.h"
 #include "BoatWater.h"
@@ -24,6 +25,7 @@
 #include <cmath>
 #include <format>
 #include <optional>
+#include <vector>
 
 namespace demo {
 
@@ -116,6 +118,10 @@ struct FleetBoat {
     RoofHatch hatch;   // The Squall's, closed when she is launched.
     RadioCord cord;    // The lead of her radio, which swings with the boat.
     std::optional<V> cordPace; // of its hook at the last tick
+    AnchorGear anchor;  // The Squall's, stowed when she is launched.
+    // Pieces of her chain by level of detail, as many as were ever out.
+    std::array<std::vector<Id>, 3> rode;
+    std::vector<AnchorGear::Link> links;
     std::optional<Whips> aerials; // the Squall's; the anchorage holds the Angler's
     std::array<float, 2> awash{}; // How deep her collar lies in the water, port and starboard, 0 to 1.
     std::array<OutboardCooling, 3> cooling; // Each has its own pump: the outer two come out of the water first.
@@ -772,6 +778,8 @@ struct FleetBoat {
         for (auto& level : models)
             for (auto id : level)
                 if (id) assets.removeModel(id);
+        for (auto& level : rode)
+            for (auto id : level) assets.removeModel(id);
         *this = {};
     }
 
@@ -951,8 +959,18 @@ struct FleetBoat {
                            : i == Rib::Lid                                 ? lid[0]
                            : i == Rib::LidBar                              ? lid[1]
                                                                            : M(1);
-            draw(Gear + i, pose);
+            if (i == Rib::Windlass) {
+                draw(Gear + i, anchor.wheel());
+            } else if (i == Rib::Anchor && !anchor.stowed()) {
+                const auto id = models[lod][Gear + i];
+                assets.setTransform(id, glm::translate(anchor.anchor(hull), -Rib::origin), cut);
+                assets.setVisible(id, true);
+            } else {
+                draw(Gear + i, pose);
+            }
         }
+        // The chain between the wheel and the anchor at rest gives way to single links.
+        if (const auto id = models[lod][int(Gear) + int(Rib::Chain)]) assets.setVisible(id, anchor.stowed());
         bend(Rib::Cord, cord.pose(), Rib::packOrigin);
         if (aerials) assets.setJointPalette(models[lod][Body], 0, aerials->pose(Rib::packOrigin), cut);
         for (int i = 0; i < 2; ++i) {
@@ -969,6 +987,40 @@ struct FleetBoat {
             part(Rib::Leg, leg);
             part(Rib::Screw, Rib::screw(leg, i, rider.screws[i]));
             bend(Rib::Member(Rib::PortHarness + i), Rib::hosePose(i, tilt.angle, steer), Rib::origin);
+        }
+    }
+
+    // The chain that is out, twenty links a piece.
+    void layChain(Assets& assets, const M& hull, V eye, const boatwater::Coat& coat, bool cut) {
+        if (type != Squall) return;
+        anchor.links(hull, links);
+        const std::size_t pieces = (links.size() + AnchorGear::piece - 1) / AnchorGear::piece;
+        for (std::size_t k = 0; k < std::max(pieces, rode[0].size()); ++k) {
+            int level = -1;
+            V at(0);
+            if (k < pieces) {
+                at = links[std::min(links.size() - 1, k * AnchorGear::piece + AnchorGear::piece / 2)].at;
+                const float far = glm::distance(at, eye);
+                level = far < 5.f ? 0 : far < 22.f ? 1 : 2;
+            }
+            for (int i = 0; i < 3; ++i) {
+                if (k >= rode[i].size()) {
+                    const auto model = assets.loadModel(std::format("vessels/squall-33-rode-lod{}.qmodel", i), 1.f);
+                    rode[i].push_back(assets.addModel(model, M(1), false));
+                }
+                const auto id = rode[i][k];
+                assets.setVisible(id, i == level);
+                if (i != level) continue;
+                std::array<M, AnchorGear::piece> joints;
+                for (int j = 0; j < AnchorGear::piece; ++j) {
+                    const auto& link = links[std::min(links.size() - 1, k * AnchorGear::piece + j)];
+                    const V rest = AnchorGear::spare + V(0, 0, AnchorGear::pitch * float(j)) + Rib::packOrigin;
+                    joints[j] = glm::translate(glm::translate(M(1), link.at - at) * M(link.turn), -rest);
+                }
+                assets.setTransform(id, glm::translate(M(1), at), cut);
+                assets.setJointPalette(id, 0, joints, cut);
+                assets.setInstanceColor(id, glm::vec4(1), coat.custom());
+            }
         }
     }
 
