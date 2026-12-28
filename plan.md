@@ -90,14 +90,14 @@ drives on the speedboat when sizing per-engine state and effects.
   from the moving lid. Check both directions, a pause and a reversal with [water_hatch_sound](scenarios/water_hatch_sound.txt).
 - [x] **Sounds for Squall 33's windlass and chain.** Play the [approved recordings](assets_src/sounds/CREDITS.md#squall-33-windlass-and-chain)
   at the bow. Check the drive, chain and stops with `windlass_sound` and [water_anchor_sound](scenarios/water_anchor_sound.txt).
-- [ ] **Integrate the approved Saltwind outboard sounds.** Start with Bowrider's single 200 hp I4.
-  - [ ] Play Start once when the starter engages, loop Idle seamlessly until the throttle opens or the
-    engine stops, and play Stop once on shutdown. Keep the existing starting conditions. Use the approved
-    Raised and Lowered clips as the exhaust crosses the surface. Keep the same starter in both positions.
-  - [ ] **Rework the running sound across the full rev range.** Drive `EngineSynth` from the same crank
-    speed as the tachometer, with load controlled separately. Let the throttle take effect as soon as the
-    engine catches. Listen from idle through acceleration and steady running to 5500 rpm, then cut the
-    throttle and return to 760 rpm. Check for jumps in pitch or volume and overlapping engine sounds.
+- [ ] **Integrate the approved Saltwind outboard sounds.**
+  - [x] Bowrider's single 200 hp I4 uses the [approved clips and RPM bench](assets_src/sounds/CREDITS.md#bowrider-200-hp-inline-four).
+    Play Start and Stop once each. Keep the same starter and the existing starting conditions.
+    Blend the Raised and Lowered takes as the outlet crosses the surface. Loop each Idle at its own length.
+  - [x] The [Bowrider generator](src/sections/BowriderSound.h) follows the tachometer crank, load and propeller
+    shaft separately from the catch onward. Check 760 to 5500 rpm, the return to idle, the hull response
+    and the handoffs with `bowrider_sound` and [water_bowrider_sound](scenarios/water_bowrider_sound.txt).
+    [Record a run from the helm](README.md#listen-to-bowrider) at the speeds the boat makes in calm water.
   - [ ] Review Bowrider by ear before moving on to the 115 hp I4, 200 hp V6 and 400 hp V8, one at a time.
     Match each installation to its cylinder count and give each motor its own spatial sound source.
     Preview any revised clips and get approval before adding them to Saltwind.

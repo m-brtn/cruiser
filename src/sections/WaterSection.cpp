@@ -19,6 +19,7 @@
 #include "BoatWater.h"
 #include "BoatYard.h"
 #include "Bowrider.h"
+#include "BowriderSound.h"
 #include "BridgeDisplay.h"
 #include "CayInstruments.h"
 #include "CayRig.h"
@@ -5066,6 +5067,7 @@ public:
     }
 
     VehicleAudio m_audio;
+    BowriderSound m_rivaroSound;
     RoofPanel m_roof;
     RoofSound m_roofSound;
     RoofHatchSound m_hatchSound;
@@ -5077,6 +5079,7 @@ public:
     rescue::Radio m_radio;
     void stopAudio(audio::AudioSystem& mix) {
         m_audio.stop(mix);
+        m_rivaroSound.silence(mix);
         m_roofSound.silence(mix);
         m_hatchSound.silence(mix);
         m_windlassSound.silence(mix);
@@ -5223,6 +5226,7 @@ public:
     void updateVehicleAudio(audio::AudioSystem& mix, float dt) {
         if (m_freeFlight || m_freeze || (m_strategy && m_strategy->paused)) {
             m_audio.stop(mix);
+            m_rivaroSound.silence(mix);
             m_roofSound.silence(mix);
             m_hatchSound.silence(mix);
             m_windlassSound.pause(mix);
@@ -5301,7 +5305,9 @@ public:
 
         const auto updateBoat = [&](Vessel id, VehicleAudio::Boat& audioBoat) {
             const auto& ship = m_strategy ? vessel(id) : static_cast<const VesselMotion&>(*this);
-            if (ship.capsized() || (!m_strategy && (!atHelm || m_model != id))) {
+            const bool silent = ship.capsized() || (!m_strategy && (!atHelm || m_model != id));
+            if (id == Vessel::Bowrider && (silent || m_craft)) m_rivaroSound.silence(mix);
+            if (silent) {
                 audioBoat.stop(mix);
                 return;
             }
@@ -5357,8 +5363,9 @@ public:
                                     : launch           ? .72f
                                     : sport            ? .64f + .12f * load
                                                        : .57f;
+            const bool rivaro = launch && !m_craft;
             for (unsigned i = 0; i < audioBoat.engines.size(); ++i) {
-                if (i >= count || (m_craft.rigged() && load < .015f) || ship.m_revs.crank[i] <= 0.f) {
+                if (i >= count || (m_craft.rigged() && load < .015f) || (!rivaro && ship.m_revs.crank[i] <= 0.f)) {
                     audioBoat.engines[i].stop(mix);
                     continue;
                 }
@@ -5373,6 +5380,17 @@ public:
                                          .propRpm = demand * shaftMax,
                                          .waterSpeed = -glm::dot(velocity, glm::vec3(hub[2])),
                                          .propImmersion = driveImmersion(ship, id, i)};
+                if (rivaro) {
+                    // This slot also carries the fleet boats. Retire the previous motor and keep
+                    // the Rivaro emitter alive at zero crank until its stop clip finishes.
+                    audioBoat.engines[i].stop(mix);
+                    input.propRpm *= ship.m_revs.ratio(i);
+                    const float distance = glm::distance(eye, at);
+                    m_rivaroSound.update(mix, input, {.position = at, .velocity = velocity, .minDistance = 11.f,
+                                                     .maxDistance = 650.f, .rolloff = .75f, .doppler = aboard ? 0.f : 1.f},
+                                         motorGain * (1.f - glm::smoothstep(320.f, 600.f, distance)), distance);
+                    continue;
+                }
                 auto profile = VehicleAudio::profile(kind, i, shaftMax);
                 if (m_craft) {
                     const auto& d = m_craft.dynamics.drives[i];

@@ -7,6 +7,21 @@
 in Saltwind. They were edited for Cruiser: Saltbay from CC0 recordings of a stage curtain, fabric and fasteners, one for
 each way, as long as the motion of the top.
 
+## Bowrider 200 hp inline four
+
+The [raised](https://github.com/m-brtn/saltmarsh/tree/dd86a5481a731556fb9e2365a923d00e6527c24e/Library/sounds/outboard-raised)
+and [lowered](https://github.com/m-brtn/saltmarsh/tree/dd86a5481a731556fb9e2365a923d00e6527c24e/Library/sounds/outboard-lowered)
+Saltwind collections each supply `200-Start.wav`, `200-Idle.wav` and `200-Stop.wav` unchanged at 48 kHz mono PCM16.
+These original effects were made for Cruiser: Saltbay with OpenAI Sound and models of the starter, engine pulses
+and vibration. The Yamaha F200 XCA guided the sound. The clips contain no audio from reference videos.
+
+The [Saltwind RPM bench](https://github.com/m-brtn/saltmarsh/tree/dd86a5481a731556fb9e2365a923d00e6527c24e/Library/rpm)
+supplies `Outboard.h` and `Bowrider.h` for the running motor, propeller and hull. The game places the code in
+`demo::saltwind` and uses the standard C++ float overloads of `std::sqrt` and `std::abs` for portability.
+The voice reads the floats decoded by Quench, which applies Saltwind's PCM16 scale of 1/32768.
+Run `python3 -B tools/assets/import_bowrider_sound.py ../saltmarsh/Library --check` from the game root to verify
+the clips and headers. Omit `--check` to refresh them.
+
 ## Windscreen gates of the Bowrider and the Jet 190
 
 `bowrider-gate/Open.wav` and `bowrider-gate/Close.wav` come from the collection

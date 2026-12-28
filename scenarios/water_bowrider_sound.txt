@@ -1,0 +1,137 @@
+# Bowrider has two water sources and one motor. Listen near the transom before moving to the helm.
+section water
+windows off
+set helm 1
+set quality low
+set clouds off
+set cruise bowrider
+until rivaro_ready == 1 12
+set sea calm
+set wind 0
+set swell 0
+set boat_x -60
+set boat_z -1400
+set boat_yaw 0
+set follow 0
+camera -45 11 3.4 -60 .65 -1396.20
+wait .9
+expect prop_wet > .9
+expect engines_running == 1
+expect engine_rpm > 740
+expect engine_rpm < 780
+expect audio_voices == 3
+audio_measure .5 60 90
+expect audio_rms > .01
+expect audio_freq > 66
+expect audio_freq < 83
+mark audio_rms
+capture idle.png
+# With the propeller above water the engine keeps running. The raised idle has a strong peak near 150 Hz.
+set engine_tilt 62
+wait 1
+expect prop_wet < .01
+expect engines_running == 1
+expect idle_outlets == 0
+expect audio_voices == 3
+audio_measure .6 125 170
+expect audio_freq > 135
+expect audio_freq < 157
+expect d_audio_rms > .01
+capture lifted.png
+# The key cuts torque immediately. Leave room for the 773 ms shutdown.
+tap I
+wait .2
+expect ignition == 0
+expect engine_rpm == 0
+expect audio_voices == 3
+wait .75
+expect audio_voices == 2
+tap I
+wait .2
+expect ignition == 0
+expect audio_voices == 2
+set engine_tilt 0
+wait .2
+down W
+wait .15
+tap I
+wait .2
+expect ignition == 0
+expect audio_voices == 2
+up W
+wait .1
+# Give the starter its first 395 ms. Stay in neutral through the flare and one idle wrap.
+tap I
+wait .32
+expect ignition == 1
+expect audio_voices == 3
+audio_measure .25 425 550
+expect audio_freq > 450
+expect audio_freq < 520
+wait .45
+audio_measure .25
+expect d_audio_rms > .015
+wait 6.9
+expect engine_rpm > 740
+expect engine_rpm < 780
+expect idle_outlets == 1
+expect audio_voices == 3
+audio_measure .5
+expect audio_rms > .01
+# Resuming at idle must not replay the flare.
+mark audio_rms
+set freeze 1
+wait .35
+expect audio_voices == 0
+audio_measure .15
+expect audio_peak < .001
+set freeze 0
+wait .8
+expect audio_voices == 3
+audio_measure .25
+expect audio_rms > .01
+expect d_audio_rms < .015
+# Restart and ask for thrust while the starter is turning. Do not wait for the full start clip.
+tap I
+wait 1
+expect audio_voices == 2
+tap V
+wait .3
+expect rider_view == 1
+tap I
+wait .15
+down W
+wait 1.1
+expect engine_rpm > 2400
+expect audio_voices == 3
+audio_measure .4
+expect audio_rms > .02
+wait 17
+expect boat_speed > 9
+expect engine_rpm > 4600
+expect engine_rpm < 5700
+expect audio_voices == 3
+audio_measure .8 145 200
+expect audio_freq > 150
+expect audio_freq < 195
+expect audio_peak < 1
+capture underway.png
+up W
+wait 2
+expect engine_rpm > 740
+expect engine_rpm < 780
+expect audio_voices == 3
+tap I
+wait .95
+expect audio_voices == 2
+# Pilot shares the same helm slot. Changing boats during the starter must leave only Pilot audible.
+tap I
+wait .2
+set cruise pilot
+wait .65
+expect audio_voices == 3
+expect audio_stolen == 0
+expect audio_failed == 0
+expect audio_rejected == 0
+expect audio_clipped == 0
+quit

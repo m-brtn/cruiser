@@ -1561,9 +1561,9 @@ Sport Cruiser uses `WaterFlow::Texture::Rolling` for short overlapping ripples.
 Most bubble sounds follow individual wave entries, with sparse bubbles in steady flow.
 The bow layer recedes as speed rises. `exhaustPresence` adds a second firing harmonic
 under load and `lowPassHz` softens the combined drive and stern wash.
-Each boat samples immersion at the propeller hubs. To estimate slip the audio model compares
+Each boat samples immersion at the propeller hubs. To estimate slip, `EngineSynth` compares
 signed speed along each shaft with its theoretical advance. The assumed pitches in metres
-per turn are 0.62 for Bowrider, 0.70 for Sport Cruiser and 2.85 for the yacht.
+per turn are 0.70 for Sport Cruiser and 2.85 for the yacht.
 A submerged exhaust pulse fades under load. The bow voices trigger a damped hull impact
 on wave entry. None of these settings changes thrust.
 
@@ -1575,6 +1575,32 @@ for model in sport bowrider yacht cay172; do
         --script "$PWD/scenarios/${model}_sound.txt" --user-dir "$PWD/build/checks/${model}_sound" \
         --audio-capture "$PWD/build/${model}.wav"
 done
+```
+
+#### Listen to Bowrider
+
+Run `./build/release/cruiser --bowrider` and press **V** once to sit at the wheel.
+The motor is already running. Press **I** to stop it, wait a second, then press **I**
+again in neutral with the intake in the water. Hold **W** to accelerate and release it
+to hear the propeller slow. At idle, **E** raises the motor and **Q** lowers it.
+Listen for the exhaust as the hub crosses the surface.
+
+The [200 hp inline four](assets_src/sounds/CREDITS.md#bowrider-200-hp-inline-four)
+uses one positional source in Free cruise and Strategy. The starter, idle and shutdown
+play at their recorded speed. Once the engine catches, the same crank that drives the
+tachometer sets the firing rate. Load brings out the intake under the cowl. The
+three-bladed propeller follows shaft speed and immersion. The motor mounts and the
+propeller excite four fixed hull resonances. Their frequencies, gains and the short
+response times between game updates are listening estimates.
+
+The [helm run](scenarios/bowrider_helm.txt) records the whole mix in calm water, including
+the initial shutdown. The existing speed and load curve can keep the engine below its
+5500 rpm rating even at full throttle.
+
+```sh
+./build/release/cruiser --frame-size 480x270 --offscreen --no-settings \
+    --script "$PWD/scenarios/bowrider_helm.txt" --user-dir "$PWD/build/checks/bowrider_helm" \
+    --audio-capture "$PWD/build/bowrider_helm.wav"
 ```
 
 ### Fly the Cay 172
