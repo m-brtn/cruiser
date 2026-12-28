@@ -1,4 +1,5 @@
 #include "MenuChart.h"
+#include "MenuGlass.h"
 #include "sections/GreatBay.h"
 #include "sections/Harbour.h"
 
@@ -145,7 +146,7 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu
         rejected = dragging = false;
     }
     const Point top(float(safe.x) + (tall ? .5f * safe.width - 118 * u : safe.width - 274 * u),
-                    safe.y + (tall ? 78 : 39) * u);
+                    safe.y + (tall ? 20 : 39) * u);
     for (int i = 0; i < 4; i++)
         buttons[i] = Rect::at(top + Point(i < 2 ? i * 72 : 156 + 42 * (i - 2), 0) * u, Point(i < 2 ? 72 : 42, 42) * u);
     const auto& in = app.input();
@@ -158,10 +159,12 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu
         fit();
     };
     if (in.wheel().y != 0) magnify(in.mousePosition(), std::exp(.15f * in.wheel().y));
+    hovered = -1;
     const auto handle = [&](Point p, Point delta, bool pressed, bool released) {
         int over = -1;
         for (int i = 0; i < 4; ++i)
             if (buttons[i].contains(p)) over = i;
+        if (in.fingers().empty() && !dragging) hovered = over;
         if (pressed) {
             held = over;
             moved = rejected = false;
@@ -205,7 +208,7 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu
                in.mouseReleased(app::MouseButton::Left));
 }
 
-void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name) const {
+void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, const MenuGlass& glass) const {
     const auto& grid = *layers[area].grid;
     const auto ink = rgb(0x0d2833, .94f), white = rgb(0xf5ffff), mint = rgb(0x83f1d7);
     const auto type = [&](float size, ui::Color color) {
@@ -230,9 +233,10 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name) cons
             c.text(q, style, h > 0 ? std::format("+{:.0f}", h) : std::format("{:.1f}", -h), {.5f, .5f});
         }
     }
+    const auto background = rgb(0x080808, .51f);
     const auto label = [&](Point p, std::string_view text, ui::Color color) {
         const auto style = type(13, color);
-        c.rect(Rect::around(p, c.measure(style, text) + Point(20, 12) * u), ink, 7 * u);
+        glass.rect(c, Rect::around(p, c.measure(style, text) + Point(20, 12) * u), background, 7 * u);
         c.text(p, style, text, {.5f, .5f});
     };
     if (area == 0) {
@@ -254,33 +258,35 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name) cons
         c.polygon(std::array{marker + 16.f * v, marker - 10.f * v + 9.f * w, marker - 10.f * v - 9.f * w},
                   k > 1 ? ink : white);
     }
-    const auto background = rgb(0x080808, .84f);
     label(marker + Point(0, 45 * u), name, white);
     if (rejected) {
         const Point p = project(rejectedAt);
-        c.circle(p, 12 * u, background);
+        glass.rect(c, Rect::around(p, Point(24 * u)), background, 12 * u);
         for (float x : {-5.f, 5.f}) c.line(p - Point(x, 5) * u, p + Point(x, 5) * u, white, 2 * u);
     }
     if (picks[area]) {
-        c.rect(confirmation(), rgb(0xffffff), 11 * u);
+        glass.rect(c, confirmation(), rgb(0xffffff, .94f), 11 * u);
         c.text(confirmation().center(), type(16, rgb(0)), "Use this point", {.5f, .5f});
     }
     if (!picks[area] || rejected) {
         const auto hint = rejected ? "Choose deeper, open water" : "Pick a starting point on the water";
         const auto style = type(14, rgb(0xffffff));
         const auto pos = confirmation().center() + Point(0, picks[area] ? (window.y > window.x ? 46 : -46) * u : 0);
-        c.rect(Rect::around(pos, c.measure(style, hint) + Point(26, 16) * u), background, 10 * u);
+        glass.rect(c, Rect::around(pos, c.measure(style, hint) + Point(26, 16) * u), background, 10 * u);
         c.text(pos, style, hint, {.5f, .5f});
     }
-    for (int i : {0, 2}) c.rect({buttons[i].min, buttons[i + 1].max}, background, 12 * u);
+    glass.rect(c, {buttons[0].min, buttons[1].max}, background, 10 * u);
     for (int i = 0; i < 4; ++i) {
         const bool active = int(chart) == i;
         const auto& r = buttons[i];
-        if (active || held == i) c.rect(r.grown(-3 * u), active ? rgb(0xffffff) : rgb(0xffffff, .2f), 9 * u);
+        const bool lit = held == i || hovered == i;
+        if (i < 2 && (active || lit)) c.rect(r.grown(-3 * u), rgb(0xffffff, active ? .94f : .16f), 7 * u);
+        if (i >= 2 && lit) glass.rect(c, r, rgb(0xffffff, .16f), 10 * u);
         if (i < 2)
             c.text(r.center(), type(14, active ? rgb(0) : rgb(0xffffff)), i ? "Chart" : "Relief", {.5f, .5f});
         else {
             for (Point v : {Point(7 * u, 0), Point(0, 7 * u)}) {
+                c.line(r.center() - v, r.center() + v, rgb(0, .35f), 3.5f * u);
                 c.line(r.center() - v, r.center() + v, white, 2 * u);
                 if (i == 2) break;
             }

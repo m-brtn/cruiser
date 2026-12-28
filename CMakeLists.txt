@@ -221,7 +221,7 @@ quench_add_game(cruiser
     ASSETS assets
     ORIENTATIONS all
     COOKED_ASSETS cruiser_shared cruiser_finishes ${bay_pictures} cruiser_sounds cruiser_licences ${menu_assets}
-    SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/BoatShow.cpp src/MenuChart.cpp src/Slices.cpp
+    SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/BoatShow.cpp src/MenuChart.cpp src/MenuGlass.cpp src/Slices.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
             src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/SaltwindYard.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
             src/sections/WaterSection.cpp src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
@@ -374,7 +374,7 @@ endif()
 quench_add_shaders(cruiser NAME demo_turbo SOURCE shaders/turbo.hlsl
     ENTRIES fullscreen_vs:vertex turbo_fs:fragment)
 quench_add_shaders(cruiser NAME demo_menu SOURCE shaders/menu.hlsl
-    ENTRIES fullscreen_vs:vertex menu_fs:fragment)
+    ENTRIES fullscreen_vs:vertex menu_fs:fragment blur_fs:fragment)
 quench_add_shaders(cruiser NAME demo_search SOURCE shaders/search.hlsl
     ENTRIES fullscreen_vs:vertex search_fs:fragment)
 quench_add_shaders(cruiser NAME demo_checker SOURCE shaders/checker.hlsl

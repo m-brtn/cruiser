@@ -218,22 +218,18 @@ void MainMenu::layout(const App& app) {
     const Point corner(safe.x, safe.y);
     const float u = m_unit = std::min(
         {w / (tall ? 360.f : 760.f), h / (tall ? 640.f : 420.f), std::max(.85f, std::min(w / 1280.f, h / 720.f))});
-    const bool compact = tall || w < 1050 * u;
+    const float inset = tall ? 20 * u : std::min(h / 15, 48 * u);
     const float x = tall ? .5f * w - 136 * u : std::min(w / 24, 54 * u);
-    const float inset = std::min(h / 15, 48 * u);
-    m_logo = corner + (tall ? Point(.5f * w - 95 * u, 24 * u) : Point(x + 17 * u, inset + 6 * u));
-    const float y = tall ? (m_page == Page::Home ? .5f * h - 101 * u : h - 230 * u) : inset + 84 * u;
+    const float y = tall && m_page == Page::Scenes ? h - 230 * u : .5f * (h - (54 * pageItems() - 6) * u);
     for (int i = 0; i < Cards; ++i) m_cards[i] = Rect::at(corner + Point(x, y + 54 * u * i), Point(272, 48) * u);
     if (m_page == Page::Boats) {
-        const float left = tall ? 24 * u : x + 315 * u;
-        m_title = corner + Point(left, tall ? 96 * u : inset);
-        const float right = w - (tall ? 18 * u : x);
-        const float width = compact ? 48 * u : 168 * u;
+        const float left = tall ? inset : x;
+        m_title = corner + Point(left, tall ? 88 * u : inset);
+        m_cards[0] = Rect::at(corner + Point(left, tall ? inset : inset + 128 * u), Point(135, 46) * u);
         for (int i = 1; i <= 2; ++i)
-            m_cards[i] =
-                Rect::at(corner + Point(right - (i == 1 ? 2 * width + 76 * u : width), m_title.y - corner.y - 6 * u),
-                         Point(width, 48 * u));
-        if (tall) m_cards[0] = Rect::at(corner + Point(x, h - 78 * u), Point(272, 48) * u);
+            m_cards[i] = Rect::at(corner + Point(w - left - (i == 1 ? 156 : 46) * u, inset), Point(46) * u);
+        const Point end = corner + Point(w - left, h - inset);
+        m_specs = {end - Point(224, 102) * u, end};
     }
 
     m_pill = Rect::around(.5f * m_window, {size(268, 22, 440), size(52, 4.6f, 88)});
@@ -296,7 +292,8 @@ void MainMenu::show(bool settings) {
 // `part`: what was pressed on an option's card (-1: the card itself). `way`: the keys go on or back.
 void MainMenu::act(App& app, int i, int part, int way) {
     if (!m_settings) {
-        m_hover = m_held = -1;
+        m_held = -1;
+        if (m_page != Page::Boats || i == 0) m_hover = -1;
         if (m_page == Page::Boats) {
             if (i == 0) {
                 cue(app, Cue::Back);
@@ -469,20 +466,25 @@ void MainMenu::choose(App& app) {
     }
 }
 
-void MainMenu::renderBehind(App& app, gpu::CommandBuffer& commands) {
+bool MainMenu::prepareBehind(App& app) {
     if (!m_behind || m_behind.desc().width != m_pixels.x || m_behind.desc().height != m_pixels.y ||
         m_behind.desc().format != app.swapchainFormat()) {
         auto made = app.device().createTexture({.format = app.swapchainFormat(),
                                                 .usage = gpu::TextureUsage::Sampled | gpu::TextureUsage::ColorTarget,
                                                 .width = m_pixels.x,
                                                 .height = m_pixels.y,
-                                                .name = "game behind the squares"});
+                                                .name = "menu backdrop"});
         if (!made) {
-            log::error("cruiser", "loading screen: {}", made.error());
-            return;
+            log::error("cruiser", "menu backdrop: {}", made.error());
+            return false;
         }
         m_behind = std::move(*made);
     }
+    return true;
+}
+
+void MainMenu::renderBehind(App& app, gpu::CommandBuffer& commands) {
+    if (!prepareBehind(app)) return;
     app::Frame frame{commands, m_behind, app.swapchainFormat(), m_pixels.x, m_pixels.y, app.output()};
     m_game->render(app, frame);
 }
@@ -549,6 +551,13 @@ void MainMenu::update(App& app, double frameDt) {
         const auto page = m_page;
         choose(app);
         if (page != m_page) layout(app);
+        for (int i : {1, 2}) {
+            const bool lit = m_hover == i || m_held == i || (m_keys && m_focus == i);
+            if (m_page == Page::Boats)
+                towards(m_arrowLit[i - 1], lit ? 1.f : 0.f, 24);
+            else
+                m_arrowLit[i - 1] = 0;
+        }
         if (m_page == Page::Scenes) {
             m_chart.update(app, previewScene(), m_boat, m_unit, {m_cards[0].min, m_cards[sceneCount].max});
             if (m_chart.confirmed) {
@@ -638,6 +647,16 @@ void MainMenu::ui(App& app) {
     Canvas c = Canvas::screen(app);
     if (const float seen = home(); seen > 0) {
         const auto fade = c.transform(.5f * m_window, 0, 1.f, seen);
+        // ImGui records texture IDs here. The GPU fills the images before it draws the UI.
+        if (showingChart() || (m_page == Page::Boats && m_show && m_show->ready())) {
+            if (auto result = m_glass.prepare(app.device(), m_window, m_unit); !result) {
+                log::error("cruiser", "menu glass: {}", result.error());
+                m_glass.clear();
+            }
+        } else {
+            m_glass.clear();
+            m_behind = {};
+        }
         drawMenu(c);
     }
     if (const float seen = settings(); seen > 0) {
@@ -664,43 +683,21 @@ void MainMenu::drawMenu(Canvas& c) const {
     const float u = m_unit;
     const bool boats = m_page == Page::Boats;
     const auto black = rgb(0);
-    if (showingChart()) m_chart.draw(c, m_font, showBoats[m_boat].name);
-    if (boats || showingChart()) {
-        const auto shade = [&](Point a, Point b, int tl, int tr, int br, int bl) {
-            c.list()->AddRectFilledMultiColor({a.x, a.y}, {b.x, b.y}, IM_COL32(0, 0, 0, tl), IM_COL32(0, 0, 0, tr),
-                                              IM_COL32(0, 0, 0, br), IM_COL32(0, 0, 0, bl));
-        };
-        if (!boats) {
-            if (m_window.y > m_window.x) shade({}, {m_window.x, 180 * u}, 200, 200, 0, 0);
-        } else if (m_window.y > m_window.x) {
-            shade({}, {m_window.x, .34f * m_window.y}, 255, 255, 190, 190);
-            shade({0, .34f * m_window.y}, {m_window.x, .44f * m_window.y}, 190, 190, 0, 0);
-        } else {
-            shade({}, {m_window.x, m_title.y + 180 * u}, 238, 238, 0, 0);
-        }
-        if (m_window.x >= m_window.y) {
-            const float edge = m_cards[0].max.x;
-            shade({}, {edge, m_window.y}, 228, 143, 143, 228);
-            shade({edge, 0}, {edge + 185 * u, m_window.y}, 143, 0, 0, 143);
-        } else
-            shade({0, .56f * m_window.y}, m_window, 0, 0, 255, 255);
-    }
+    if (showingChart()) m_chart.draw(c, m_font, showBoats[m_boat].name, m_glass);
     const auto& boat = showBoats[m_boat];
     const bool plane = boat.model == ShowModel::Cay;
     const auto logo = [&](int row, Point at, float width) {
         const Point size(width * u, width * u * 320 / 1024);
-        c.image(app::imguiTexture(m_makers), Rect::at(at - Point(0, .5f * size.y), size), kWhite, {0, row * .25f},
-                {1, (row + 1) * .25f});
+        c.image(app::imguiTexture(m_makers), Rect::at(at - Point(0, .5f * size.y), size), kWhite, {0, row / 3.f},
+                {1, (row + 1) / 3.f});
     };
-    logo(3, m_logo + Point(0, 18 * u), 190);
     constexpr const char* labels[]{"Select Boat", "Select Scene", "Start", "Quit"};
     constexpr const char* scenes[]{"Great Bay", "Archipelago", "City"};
     for (int i = 0; i < (boats ? 1 : pageItems()); ++i) {
         const Rect r = m_cards[i];
         const bool active = m_focus == i;
-        const Point skew(13 * u, 0);
-        c.polygon(std::array{r.min + skew, Point(r.max.x, r.min.y), r.max - skew, Point(r.min.x, r.max.y)},
-                  active ? kWhite : rgb(0x3e4144, .55f));
+        const auto fill = active ? faded(kWhite, .96f) : showingChart() ? rgb(0x080808, .55f) : rgb(0x3e4144, .55f);
+        m_glass.strip(c, r, fill, 13 * u);
         const char* label = m_page == Page::Home ? labels[i] : boats || i == sceneCount ? "Back" : scenes[i];
         c.text(r.center(), type(16 * u, active ? black : kWhite), label, {.5f, .5f});
     }
@@ -709,33 +706,31 @@ void MainMenu::drawMenu(Canvas& c) const {
     // The pilot launch has no identified builder in the catalogue.
     if (boat.model != ShowModel::Pilot)
         logo(bluefin ? 2 : plane ? 1 : 0, m_title + Point(-5, 15) * u, bluefin ? 119 : plane ? 110 : 172);
-    c.text(m_title + Point(0, 59) * u, type(34 * u, kWhite), boat.name, {0, .5f});
-    c.text(m_title + Point(0, 91) * u, type(15 * u, faded(kWhite, .74f)), boat.kind, {0, .5f});
+    const auto caption = [&](float pt, float opacity = 1.f) {
+        auto style = type(pt * u, faded(kWhite, opacity));
+        style.shadow = {0, 1.5f * u};
+        return style;
+    };
+    const float title = boat.model == ShowModel::Pilot ? 18 : 59;
+    c.text(m_title + Point(0, title) * u, caption(32), boat.name, {0, .5f});
+    c.text(m_title + Point(0, title + 30) * u, caption(15, .81f), boat.kind, {0, .5f});
     const int count = int(std::size(showBoats));
     const Point mid = .5f * (m_cards[1].center() + m_cards[2].center());
-    c.text(mid, type(14 * u, faded(kWhite, .78f)), std::format("{:02} / {:02}", m_boat + 1, count), {.5f, .5f});
+    c.text(mid, caption(14, .85f), std::format("{:02} / {:02}", m_boat + 1, count), {.5f, .5f});
     for (int i = 1; i <= 2; ++i) {
         const auto r = m_cards[i];
+        m_glass.rect(c, r, faded(kWhite, .13f), 11 * u, m_arrowLit[i - 1]);
         const float way = i == 1 ? -1.f : 1.f;
-        const Point p = r.center() + Point(way * (.5f * r.size().x - 23 * u), 0);
-        const bool active = m_focus == i;
-        c.circle(p, 21 * u, active ? kWhite : faded(kWhite, .17f));
-        arrowIcon(c, p, 21 * u, active ? black : kWhite, way);
-        if (r.size().x > 80 * u)
-            c.text(p - Point(way * 34 * u, 0), type(15 * u, kWhite),
-                   showBoats[(m_boat + count + (i == 1 ? -1 : 1)) % count].name, {i == 1 ? 0.f : 1.f, .5f});
+        arrowIcon(c, r.center() + Point(0, u), 21 * u, rgb(0, .45f), way);
+        arrowIcon(c, r.center(), 21 * u, kWhite, way);
     }
     const char* keys[]{"Length", plane ? "Span" : "Beam", plane ? "Propulsion" : "Drive"};
     const char* values[]{boat.length, boat.beam, boat.drive};
-    const bool tall = m_window.y > m_window.x;
-    const float start = tall ? m_cards[0].center().x - 155 * u : m_title.x;
-    const float end = tall ? start + 310 * u : m_cards[2].max.x;
-    const float base = tall ? m_cards[0].min.y - 90 * u : m_window.y - 110 * u;
-    c.rect({{start - 16 * u, base}, {end + 8 * u, base + 78 * u}}, rgb(0x171717, .8f), 14 * u);
+    m_glass.rect(c, m_specs, rgb(0x121212, .55f), 9 * u);
     for (int i = 0; i < 3; i++) {
-        const float x = start + (end - start) * (i == 0 ? 0 : i == 1 ? .28f : .56f);
-        c.text({x, base + 23 * u}, type(12 * u, faded(kWhite, .7f)), keys[i], {0, .5f});
-        c.text({x, base + 52 * u}, type((tall ? 14 : 18) * u, kWhite), values[i], {0, .5f});
+        const float y = m_specs.min.y + (24 + 27 * i) * u;
+        c.text({m_specs.min.x + 16 * u, y}, type(13 * u, faded(kWhite, .72f)), keys[i], {0, .5f});
+        c.text({m_specs.max.x - 16 * u, y}, type(15 * u, kWhite), values[i], {1, .5f});
     }
     if (!m_show || m_show->failed())
         c.text({m_title.x, .5f * m_window.y}, type(18 * u, kWhite), "Preview unavailable", {.5f, .5f});
@@ -863,7 +858,6 @@ void MainMenu::render(App& app, app::Frame& frame) {
         m_game->render(app, frame);
         return;
     }
-    if (m_page == Page::Boats && m_show && m_show->ready()) return m_show->render(frame);
     m_pixels = {frame.width, frame.height};
     if (frame.format != m_format) {
         if (Result<void> made = makePage(app.device(), frame.format); !made) {
@@ -872,7 +866,26 @@ void MainMenu::render(App& app, app::Frame& frame) {
         }
     }
     if (live()) renderBehind(app, frame.commands);
+    const bool studio = m_page == Page::Boats && m_show && m_show->ready();
+    if ((studio || showingChart()) && prepareBehind(app)) {
+        // Swapchain textures are not always sampleable. Keep a sharp source for both passes.
+        app::Frame backdrop{frame.commands, m_behind, frame.format, frame.width, frame.height, frame.output};
+        if (studio)
+            m_show->render(backdrop);
+        else
+            renderPage(backdrop);
+        m_glass.filter(frame, m_behind, m_sampler);
+        if (studio)
+            renderPage(frame);
+        else
+            frame.commands.blit({.source = {.texture = m_behind},
+                                 .destination = {.texture = frame.target},
+                                 .filter = gpu::Filter::Nearest});
+    } else
+        renderPage(frame);
+}
 
+void MainMenu::renderPage(app::Frame& frame) {
     const Point scale = Point(m_pixels) / glm::max(m_window, Point(1));
     const auto placed = [&](const Rect& r) { return glm::vec4(r.center() * scale, r.size() * .5f * scale); };
     PageUniforms p{};
@@ -883,7 +896,13 @@ void MainMenu::render(App& app, app::Frame& frame) {
     p.turn = {std::max(8.f, std::round(kSquare * m_waveUnit * scale.y)), m_state == State::Turn ? float(m_since) : 0.f,
               0, 0};
 
-    if (showingChart()) {
+    const bool studio = m_page == Page::Boats && m_behind;
+    if (studio) {
+        // Feather the studio light near the lettering, even when a white roof crosses the frame.
+        p.seen.y = -1;
+        p.pill = placed(Rect::around(m_title + Point(68, 34) * m_unit, Point(680, 435) * m_unit));
+        p.chart = placed(Rect::around(.5f * (m_cards[1].center() + m_cards[2].center()), Point(540, 334) * m_unit));
+    } else if (showingChart()) {
         p.chart = m_chart.bounds();
         p.seen.y = m_chart.chart ? 2.f : 1.f;
         p.turn.z = 1.f / float(m_chart.texture().desc().width);
@@ -895,9 +914,9 @@ void MainMenu::render(App& app, app::Frame& frame) {
     if (!pass) return;
     pass.bindPipeline(m_pipeline);
     pass.bindSampler(ShaderStage::Fragment, 0,
-                     {showingChart()                       ? m_chart.texture()
-                      : m_state == State::Turn && m_behind ? m_behind
-                                                           : m_blank,
+                     {showingChart()                                   ? m_chart.texture()
+                      : (studio || m_state == State::Turn) && m_behind ? m_behind
+                                                                       : m_blank,
                       m_sampler});
     pass.pushUniforms(ShaderStage::Fragment, 0, p);
     pass.draw(3);

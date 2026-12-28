@@ -6,6 +6,14 @@ expect menu_page == 1
 until show_ready == 1 60
 expect menu_boat == 2
 capture jet.png
+mouse @next
+wait .25
+expect menu_focus == 2
+capture hover.png
+mouse 465 355
+wait .35
+expect menu_boat == 2
+capture clear.png
 tap RIGHT
 until show_ready == 1 60
 expect menu_boat == 3

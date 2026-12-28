@@ -3,6 +3,7 @@
 #include "BoatShow.h"
 #include "DemoGame.h"
 #include "MenuChart.h"
+#include "MenuGlass.h"
 #include "Slices.h"
 
 #include <quench/app/App.h>
@@ -62,6 +63,8 @@ private:
     void act(quench::app::App& app, int item, int part, int way);
     void show(bool settings);
     void load(quench::app::App& app); // the work in slices
+    bool prepareBehind(quench::app::App& app);
+    void renderPage(quench::app::Frame& frame);
     void renderBehind(quench::app::App& app, quench::gpu::CommandBuffer& commands);
 
     int pageItems() const;                                 // still drawn while the graphics page fades in
@@ -91,7 +94,10 @@ private:
     Page m_page = Page::Home;
     int m_boat = 0, m_scene = 0;
     float m_unit = 1;
-    glm::vec2 m_logo{}, m_title{};
+    glm::vec2 m_title{};
+    quench::ui::Rect m_specs{};
+    float m_arrowLit[2]{};
+    MenuGlass m_glass;
     std::shared_ptr<class CruiserMenu> m_graphics; // the game's own graphics options
     bool m_always = false;
     bool m_canQuit = true; // a phone's app is left with the system's gesture
@@ -107,7 +113,7 @@ private:
     quench::gpu::GraphicsPipeline m_pipeline;
     quench::gpu::TextureFormat m_format{};
     quench::gpu::Sampler m_sampler;
-    quench::gpu::Texture m_blank, m_makers, m_behind; // the game's picture while the squares turn
+    quench::gpu::Texture m_blank, m_makers, m_behind; // sharp picture under menu glass or the turning squares
     glm::uvec2 m_pixels{0};
 
     quench::ui::FontId m_font = 0;

@@ -35,7 +35,7 @@ class MenuChart {
     int area = -1;
     Point centre{}, window{}, berth{};
     float scale = 1, zoom = 1, u = 1, yaw = 0;
-    int held = -1;
+    int held = -1, hovered = -1;
     std::array<Rect, 4> buttons{};
     bool dragging = false, moved = false, rejected = false;
     Point pressedAt{}, rejectedAt{};
@@ -55,7 +55,8 @@ public:
     bool confirmed = false;
     void prepare(quench::app::App& app, int count);
     void update(quench::app::App& app, int scene, int boat, float unit, Rect menu);
-    void draw(quench::ui::Canvas& c, quench::ui::FontId font, std::string_view name) const;
+    void draw(quench::ui::Canvas& c, quench::ui::FontId font, std::string_view name,
+              const class MenuGlass& glass) const;
     bool ready(int scene) const { return area == scene && area >= 0 && bool(layers[area].texture); }
     glm::vec4 bounds() const;
     float cell() const { return layers[area].grid->cell; }

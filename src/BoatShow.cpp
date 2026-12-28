@@ -305,11 +305,11 @@ void BoatShow::render(app::Frame& frame) {
     const bool pilot = showBoats[m->index].model == ShowModel::Pilot;
     const float margin = !wide ? 1.f : pilot ? 1.24f : 1.11f;
     const float fov = 2 * std::atan(18.f * margin / (s.lens * std::clamp(aspect, .54f, 16.f / 9.f)));
-    if (wide) target.y += .065f * glm::distance(eye, target);
+    if (wide) target.y += .025f * glm::distance(eye, target);
     if (aspect > 1.1f) {
-        // Leave the left of the wide frame to the specifications.
+        // Leave room for the maker and name at the upper left.
         const V right = glm::normalize(glm::cross(target - eye, V(0, 1, 0)));
-        target -= right * ((wide ? .25f : .16f) * glm::distance(eye, target) * std::tan(fov * .5f) * aspect);
+        target -= right * ((wide ? .08f : .04f) * glm::distance(eye, target) * std::tan(fov * .5f) * aspect);
     }
     m->renderer->render(
         m->scene,

@@ -93,6 +93,12 @@ float3 survey(float2 uv) {
 
 float4 menu_fs(FullscreenOut vin) : SV_Target0 {
     const float2 px = vin.uv * screen.xy;
+    if (seen.y < 0) {
+        // In the studio these are the two soft falloffs around the title and arrows.
+        float2 a = (px - pill.xy) / pill.zw, b = (px - chart.xy) / chart.zw;
+        float gain = 1 - .66 * exp2(-3 * min(dot(a, a), dot(b, b)));
+        return float4(game.SampleLevel(linearClamp, vin.uv, 0).rgb * shade(gain), 1);
+    }
     if (seen.y > .5) return float4(shown(survey(chart.xy+vin.uv*chart.zw)),1);
     if (turn.y > 0) return float4(wave(px, sprung(px, turn.y)), 1);
     float3 c = seen.xxx;
@@ -105,5 +111,35 @@ float4 menu_fs(FullscreenOut vin) : SV_Target0 {
         c = lerp(c, lerp(hex(0xe6f7f1), hex(0x8af6d6), min(whole, full)), seen.z * whole);
     }
     return float4(shown(c), 1);
+}
+#endif
+
+#if defined(QUENCH_ENTRY_blur_fs)
+cbuffer Blur : QUENCH_UNIFORM(0) {
+    float2 stride;
+    float reduce, paperWhite;
+}
+Texture2D<float4> backdrop : QUENCH_TEXTURE(0);
+SamplerState edge : QUENCH_SAMPLER(0);
+
+float3 tap(float2 uv) { return backdrop.SampleLevel(edge, uv, 0).rgb; }
+float3 pairAt(float2 uv, float k) { return tap(uv - stride * k) + tap(uv + stride * k); }
+
+float4 blur_fs(FullscreenOut vin) : SV_Target0 {
+    float2 uv = vin.uv;
+    if (reduce > 0) {
+        float3 c = 0;
+        [unroll] for (int y = 0; y < 4; ++y)
+            [unroll] for (int x = 0; x < 4; ++x)
+                c += tap(uv + (float2(x, y) - 1.5) * stride * .25);
+        c /= 16;
+        // The UI compositor interprets images as SDR, including on an HDR display.
+        if (paperWhite > 0) c = pow(saturate(c / paperWhite), 1.0 / 2.2);
+        return float4(c, 1);
+    }
+    // Gaussian, sigma 3.5 texels. Each linear sample combines two adjacent weights.
+    float3 c = tap(uv) * .114282 + pairAt(uv, 1.46943) * .206778 + pairAt(uv, 3.42905) * .138626
+        + pairAt(uv, 5.38960) * .067485 + pairAt(uv, 7.35155) * .023851 + pairAt(uv, 9.31529) * .006118;
+    return float4(c, 1);
 }
 #endif

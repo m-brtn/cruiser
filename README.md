@@ -391,6 +391,7 @@ click or a tap. Escape quits from the first page. Phones leave **Quit** to the s
 
 - **Select Boat** opens the [real-time studio](src/BoatShow.cpp). Use Left and Right or the two arrows to browse
   Sport Cruiser, Cay 172, Jet 190, Bowrider, Squall 33 and Pilot. **Back**, Escape or **B** keeps the displayed craft.
+  The maker and model appear at the upper left. The lower right shows dimensions and propulsion.
   In Free cruise, **B** opens this fleet and **F** cycles through it. Each change starts the new craft at the
   chosen point, or at its usual starting berth if no point was chosen. The other five stay out of the water.
 - **Select Scene** offers **Great Bay** at the mouth of the bay, **Archipelago** by the small keys on the same map,
@@ -415,6 +416,9 @@ For a local build with the [Saltwind menu recordings](assets_src/menu/CREDITS.md
 to build without those recordings. They are separate from the model exports.
 
 [menu.hlsl](shaders/menu.hlsl) draws the background, progress bar and transition.
+In the studio and on the map, [MenuGlass](src/MenuGlass.cpp) blurs a copy of the current frame once for all
+the controls. Only panels and button backgrounds sample it. The arrows and zoom icons show their backgrounds
+on hover or press, and the arrows also show keyboard focus.
 [MainMenu.cpp](src/MainMenu.cpp) has the layout, the texts, the buttons and the states. [Slices.h](src/Slices.h) runs the
 loading in short steps between frames, while the pipelines compile on a worker (`gpu::Device::setCompileRunner`). A new
 graphics option goes into [CruiserMenu.h](src/sections/CruiserMenu.h) (`optionNames`, `optionValues`, `choices`, `chosen`
