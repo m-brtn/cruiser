@@ -178,6 +178,18 @@ QuenchSurface yardPaving(QuenchSurface s, QuenchSurfaceInput i) {
 QuenchSurface saltwindYard(QuenchSurfaceInput i) {
     float kind = quenchMaterial.params[0].x;
     QuenchSurface s = yardStock(i,kind);
+    [branch] if (kind == 43.) {
+        // A ray to the yard crosses the flutes on the far side as well.
+        // Spread the transmitted colour across the prism field. The tube
+        // and the leads occlude this return before the outer pass.
+        float angle=i.uv.x*96.;
+        float glint=(1.-smoothstep(.07,.61,fwidth(angle)))*cos(angle*6.2831853);
+        float scatter=.92+.077*glint+.058*valueNoise(i.uv*float2(96.,21.));
+        s.albedo=i.color.rgb*float3(.94,.89,.103)*scatter;
+        s.opacity=.966;
+        s.roughness=.396;
+        return s;
+    }
     [branch] if (kind == 38.) {
         // The amber moulding over the stopped truck has a clear belt between
         // two prism fields. Let the actual tube show through at the centre.
@@ -189,21 +201,26 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
         float collar=1.-smoothstep(.032,.036,y);
         float frequency=i.uv.x*96.;
         float resolved=1.-smoothstep(.16,.66,fwidth(frequency));
-        float grooved=resolved*(1.-crown)*(1.-belt);
+        float grooved=resolved*(1.-crown)*(1.-.68*belt);
+        float returnFace=smoothstep(.35,.8,i.normal.y)*(1.-crown);
         float ridge=cos(6.2831853*frequency);
         float fleck=valueNoise(i.uv*float2(128.,347.))-.5;
         float seat=1.-smoothstep(.021,.034+.002*fleck,y);
         float edge=pow(1.-saturate(through),2.6);
         float3 across=cross(i.normal,float3(0,1,0));
-        s.normal=normalize(i.normal+across*(grooved*.226*sin(6.2831853*frequency)));
-        // Back-face culling omits the far side of the amber dome.
-        // Approximate both traversals in the ribbed fields. The tube
-        // sits immediately behind the viewing band and below the crown.
-        float transmission=.414+.307*belt+.186*crown-.047*collar-.081*grooved*ridge-.144*seat;
-        s.opacity=lerp(1.-transmission*transmission,.956,edge);
-        s.albedo=i.color.rgb*float3(1.,.53,.18)*(1.-.33*seat+.106*grooved*ridge+.066*fleck);
-        s.roughness=clamp(.115+.086*collar+.039*fleck+.16*seat,.082,.41);
-        s.coat=.38;
+        s.normal=normalize(i.normal+across*(grooved*(.275+.19*returnFace)*sin(6.2831853*frequency)));
+        // One traversal between the visible cartridge and the eye.
+        float transmission=.21+.169*belt+.135*crown-.036*collar-.078*grooved*ridge-.118*seat;
+        s.opacity=lerp(1.-transmission,.952,edge);
+        s.albedo=i.color.rgb*float3(.96,.684,.113)*(1.-.33*seat+.138*grooved*ridge+.043*fleck);
+        // Amber return from the moulded steps. Use incident daylight only,
+        // so the parked truck never supplies a pool of light.
+        float3 incident=quenchFrame.skyAmbient.rgb+.24*quenchFrame.sunColor.rgb*
+            (saturate(quenchFrame.sunDir.y)*quenchFrame.sunDir.w/QUENCH_PI);
+        float wrap=(1.-seat)*(.136+.114*grooved*ridge+.161*returnFace+.096*belt);
+        s.emissive=incident*float3(.82,.152,.003)*wrap;
+        s.roughness=clamp(.205+.05*collar+.027*fleck+.11*seat+.102*returnFace,.14,.42);
+        s.coat=.18;
         s.coatRoughness=.081+.12*seat;
         s.coatReflectance=.040;
         return s;
@@ -459,6 +476,10 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
         return sheetExposure(s,i,kind);
     if (kind == 9.) return yardPaving(s,i);
     if (kind == 37.) return yardPontoon(s,i);
+    if (kind == 39.) return yardRubTimber(s,i);
+    if (kind == 40.) return yardLaunching(s,i);
+    if (kind == 41.) return yardRampLantern(s,i);
+    if (kind == 42.) return yardEdgePaint(s,i);
     if (kind >= 30. && kind <= 32.) return yardWalk(s,i,kind);
     if ((kind == 7. || kind == 13. || kind==21. || kind==22.) && i.normal.y>.84)
         return yardSlab(s,i,kind==13. || ((kind==21. || kind==22.) && i.color.b<i.color.r*.25));

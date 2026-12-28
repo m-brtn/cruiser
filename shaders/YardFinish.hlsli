@@ -488,7 +488,7 @@ QuenchSurface yardPontoon(QuenchSurface s, QuenchSurfaceInput i) {
     // Keep chalk near ironwork. The white spots leave space between
     // each other and show the colour of the underlying pour.
     float crust=saturate(-local*33.);
-    float salt=smoothstep(.022,.048,-local+crust*(.112*edge+.031*shore));
+    float salt=smoothstep(.036,.073,-local+crust*(.061*edge+.055*patch+.033*curl));
     float wash=1.-smoothstep(.025,.386,q.y+.108*curl+.065*chips+.14*mottle);
     float tide=1.-smoothstep(-.109,.064,q.y+.055*edge+.092*mottle);
     float wet=max(.92*wash,.41*damp+.59*stain);
@@ -499,15 +499,145 @@ QuenchSurface yardPontoon(QuenchSurface s, QuenchSurfaceInput i) {
     float finish=top ? .61 : .21;
     if (!top) {
         float pour=valueNoise(p*float2(1.37,19.)+.017*curl)-.5;
-        grit=.289+.078*mottle+.023*curl+.021*grain+.015*pebbles+.029*pour-.014*freckle;
+        float run=valueNoise(p*float2(9.7,.98)+.05*curl)-.5;
+        float bleed=smoothstep(.07,.34,run+.23*curl+.33*mottle);
+        grit=.283+.079*mottle+.023*curl+.038*grain+.013*pebbles+.031*pour-.009*freckle;
+        grit*=1.-.153*bleed;
     }
     float3 body=i.color.rgb*float3(1.038,1.008,.946)*max(.062,grit);
-    float bloom=saturate(salt*(.41+1.11*edge+.16*mottle+.47*grain+.27*patch));
-    body=lerp(body,float3(.52,.505,.439),.86*bloom);
+    float bloom=saturate(salt*(.45+.49*edge+.17*mottle+.29*grain+.41*patch));
+    // Pale, feathered salt dries beyond the darker outline of a shoe.
+    // Avoid a uniform white peppering in the shadow of the hardware.
+    float rust=top ? smoothstep(.024,.068,-local) : 0.;
+    body*=1.-rust*float3(.136,.214,.279);
+    body=lerp(body,float3(.355,.321,.274),.57*bloom);
     float3 dank=lerp(float3(.663,.638,.592),float3(.413,.454,.287),tide);
     s.albedo=max(0.,body*lerp(1.,dank,wet)*(1.-.103*dryingEdge));
     s.roughness=clamp(.827+.071*mottle+.081*chips+.05*pebbles-.202*wet+.079*tide,.38,.96);
     s.normal=normalize(lerp(i.normal,s.normal,(.317-.127*wet)*finish));
     aggregateNormal(s,finish*(.157*(a.rg-.5)+.113*(b.rg-.5))*(1.-.41*wet),axis,across);
     return relief(s,i.world,finish*(.00019*pebbles+.00023*chips+.00017*bloom));
+}
+
+// The grooves and their softened arrises belong to the Saltwind casting.
+// Use the lane in metres for water that tyres bring back up the slope.
+// Only the long stains survive the last two levels where the channels
+// fall below a pixel. Do not draw another set of slots over the mesh.
+QuenchSurface yardLaunching(QuenchSurface s, QuenchSurfaceInput i) {
+    float3 q=yardRelative(i.world);
+    float2 p=float2(-q.z-20.,q.x);
+    float footprint=max(.0006,length(fwidth(p)));
+    float fade=1.-smoothstep(.012,.148,footprint);
+    float2 washed=p*float2(.58,.41);
+    float a=valueNoise(washed)-.5;
+    float b=valueNoise(2.84*p+a*.921)-.5;
+    float4 rock=yardStone(.652*p+.163*a);
+    float sediment=rock.b-.44;
+    float grit=dot(s.albedo/max(.004,i.color.rgb),float3(.21,.72,.07))-.44;
+    float scatter=.082*grit+.107*b+.181*sediment;
+    float exposure=smoothstep(-.12,.37,q.y+scatter);
+    float water=1.-smoothstep(.184,.96,q.y+.12*a+.17*b+.08*grit);
+    float rim=1.-smoothstep(.04,.44,abs(q.y-.133+scatter+.094*a));
+    float face=smoothstep(.42,.91,i.normal.y);
+    // Each trailer can pull slightly off centre as the water shallows.
+    float lane=abs(p.x)-2.1;
+    float left=p.x<0.?-1.:1.;
+    float drift=.093*sin(p.y*.54+left*2.1)+.057*sin(.175*p.y-1.6*left);
+    float track=abs(abs(lane-drift)-.91+.036*b+.042*sediment);
+    float polish=1.-smoothstep(.074,.41,track);
+    float contact=1.-smoothstep(.016,.118+.13*footprint,track);
+    float tyre=(.161*polish+.174*contact)*(.91+.451*a+.38*b)*smoothstep(-2.,.96,q.y);
+    // The tongue holds water after each launch. A wheel wandering to
+    // either side leaves the dry central crown and a broken parallel trail.
+    float rut=valueNoise(p*float2(7.87,1.56)+float2(2.6*drift,.11*b))-.5;
+    float hollow=1.-smoothstep(.049,.46,abs(lane+.189*left-.084*drift)+.16*scatter);
+    float path=smoothstep(.023,.367,.73*rut+.49*b+.27*sediment+.41*a+.14*contact);
+    float boot=saturate(.49*hollow+.74*polish+.164*contact);
+    float wheelWater=abs(lane-.684*drift)+.24*a+.27*b+.43*sediment;
+    float returnFlow=(1.-smoothstep(.61,1.64,wheelWater))*(1.-smoothstep(.61,1.78,q.y+.44*a+.272*b));
+    float rinse=saturate(water+.36*returnFlow+.2*polish*returnFlow+.34*path*boot);
+    float channel=1.-smoothstep(.03,.46,abs(abs(lane)-2.1)+scatter);
+    float3 dry=i.color.rgb*(.274+.105*a+.081*b+.087*grit+.072*sediment);
+    dry*=1.-.317*path*boot;
+    dry=lerp(dry,dry*float3(.733,.708,.642),
+             smoothstep(.11,.35,.216*boot+.21*path+.121*b+.18*sediment+.28*a));
+    dry*=float3(1.026,1.011,.976)*(1.-tyre-.187*channel);
+    float3 film=lerp(float3(.571,.645,.47),float3(.618,.611,.588),exposure);
+    dry*=lerp(1.,film,rinse);
+    dry*=lerp(1.,float3(.57,.631,.517),rim*(.7+.36*b));
+    // The thin line where pours meet ends at a saw-cut, not at every
+    // trough. Keep the aggregate in the cleaned strip beside the seam.
+    float split=abs(frac(.25*(p.y+.024*scatter)+.5)-.5)*4.;
+    float construction=(1.-smoothstep(.003,.011+footprint,split))*min(1.,.016/footprint);
+    float scuff=(1.-smoothstep(.026,.12,split+.081*b+.124*sediment))*fade;
+    s.albedo=max(0.,dry*(1.-.44*construction-.112*scuff)*lerp(.72,1.,face));
+    s.normal=normalize(lerp(i.normal,s.normal,.31));
+    aggregateNormal(s,(rock.rg-.5)*.064*fade,float3(0,0,-1),float3(1,0,0));
+    s.roughness=clamp(.809-.273*rinse-.079*polish+.12*sediment+.056*a,.38,.926);
+    return s;
+}
+
+// Long-grained rub timber is dressed where a hull might touch it.
+// On the top edge the bleached band is wider than on the damp heel.
+QuenchSurface yardRubTimber(QuenchSurface s, QuenchSurfaceInput i) {
+    float2 grain=i.uv;
+    float dye=valueNoise(grain*float2(12.,2.52));
+    float top=smoothstep(.04,.89,i.normal.y);
+    float damp=1.-smoothstep(.04,.81,i.world.y+.179*dye);
+    float3 base=i.color.rgb*float3(.233,.22,.19)*(.842+.288*dye);
+    float3 hue=lerp(base,s.albedo,.52);
+    float bright=saturate(dot(hue,float3(.21,.72,.07))*1.59);
+    s.albedo=lerp(hue,float3(.265,.213,.16),.094*top+.084*bright)*(1.-.55*damp);
+    s.roughness=clamp(.73+.073*dye-.186*damp-.064*top,.46,.86);
+    s.normal=normalize(lerp(i.normal,s.normal,.72));
+    return s;
+}
+
+// A powder-coated lantern in the splash zone has salt at the lower
+// joints and rain stains from the retaining bolts, not speckles over
+// every face. The mounting and inspection cover have their own metals.
+QuenchSurface yardRampLantern(QuenchSurface s,QuenchSurfaceInput i) {
+    float3 q=yardRelative(i.world);
+    float h=q.y-1.65;
+    float along=q.z-.78*q.x;
+    float2 drip=float2(along,h);
+    float slow=valueNoise(drip*4.76);
+    float run=valueNoise(drip*float2(49.,4.7)+.251*slow);
+    float3 scan=s.albedo/max(.001,i.color.rgb);
+    float mottling=saturate(dot(scan,float3(.205,.711,.084)));
+    float floorMark=1.-smoothstep(.065,.236,h+.069*run+.042*slow);
+    float cap=smoothstep(1.096,1.154,h);
+    float ledge=max(i.normal.y,0.);
+    float edge=max(1.-smoothstep(.002,.016,abs(h-1.129)),
+                   1.-smoothstep(.002,.015,abs(h-.125)));
+    float oxidized=(.045+.135*floorMark+.102*cap+.127*ledge)*(.29+.27*run+.89*mottling);
+    float scratch=smoothstep(.14,.86,edge)*smoothstep(.446,.633,.52*mottling+.29*run+.28*slow);
+    float corners=(1.-max(abs(i.normal.x),abs(i.normal.z)))*saturate(1.-abs(i.normal.y));
+    float capDust=valueNoise(q.xz*32.)-.5;
+    float deposit=smoothstep(.072,.32,.24*floorMark+.17*step(.6,ledge)+.23*corners
+                                      +.33*(slow-.5)+.31*(run-.5)+.24*capDust);
+    float rain=smoothstep(.414,.781,run+.254*slow+.14*capDust);
+    float seam=max(1.-smoothstep(.0,.072,abs(h-.84)),1.-smoothstep(.001,.061,abs(h-.1)));
+    float streak=saturate((1.-ledge)*seam*rain);
+    float3 paint=i.color.rgb*(.703+.252*run+.346*slow+.254*mottling);
+    s.albedo=lerp(paint,float3(.187,.187,.178),oxidized+.28*scratch);
+    s.albedo*=1.-.26*streak;
+    s.albedo=lerp(s.albedo,float3(.213,.184,.146),deposit*(.34*floorMark+.118*cap+.26*corners));
+    s.metallic=lerp(.105,.57,scratch);
+    s.roughness=saturate(.431+.219*oxidized+.16*slow+.132*floorMark+.164*deposit);
+    return s;
+}
+
+QuenchSurface yardEdgePaint(QuenchSurface s, QuenchSurfaceInput i) {
+    float3 q=yardRelative(i.world);
+    float2 p=q.xz;
+    float tide=1.-smoothstep(.035,.693,q.y);
+    float film=dot(s.albedo/max(.001,i.color.rgb),float3(.2,.72,.08));
+    float scrub=valueNoise(p*float2(2.58,16.3));
+    float turn=valueNoise(p*2.17);
+    float worn=smoothstep(.535,.742,.49*scrub+.62*film+.128*turn+.084*tide);
+    float3 pigment=i.color.rgb*(.74+.22*turn+.289*film);
+    s.albedo=lerp(pigment,float3(.219,.203,.165),worn)*(1.-.46*tide);
+    s.roughness=.672+.15*worn-.21*tide;
+    return s;
 }

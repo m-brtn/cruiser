@@ -42,13 +42,11 @@ void Yard::finish(MaterialDesc& m, SurfaceId surface, TextureId aggregate) const
     // The pinned cooker carries the image, but omits glTF's normalTexture.scale.
     const auto normal = relief.find(m.name);
     m.params[0].y = normal == relief.end() ? 1.f : normal->second;
-    if (m.name == "Yard / Amber lens") {
-        // Only the outside of the moulding is drawn. The mount, lamp
-        // and its leads remain solid in the colour and depth passes.
+    if (m.name == "Yard / Amber lens" || m.name == "Yard / Inner prism") {
+        // The moulding has opposite faces separated by the actual lamp.
+        // Leave the cartridge and mount in the solid pass.
         m.blend = BlendMode::AlphaBlend;
         m.shadows = ShadowMode::None;
-        m.params[0].x = 38.f;
-        return;
     }
     if (m.name == "Yard / Shop glass") {
         // One two-sided sheet in each rebate. The frame, blind and
@@ -69,13 +67,14 @@ void Yard::finish(MaterialDesc& m, SurfaceId surface, TextureId aggregate) const
     if (m.name == "Yard / Work light" || m.name == "Yard / Refractor" || m.name == "Yard / Bulkhead")
         m.shadows = ShadowMode::None;
     constexpr std::array names{
-        "Workshop",        "Loft",        "Bulkhead",      "Beacon",         "Sheet",       "Roof",
-        "Concrete",        "Timber",      "Asphalt",       "Paint",          "Enamel",      "Zinc",
-        "Deck paint",      "Stripe",      "Sign paint",    "Work light",     "Spiral duct", "Plinth",
-        "Wall panel",      "Opal",        "Joinery floor", "Assembly floor", "Pump towel",  "Shop cotton",
-        "Floor plate",     "Weld screen", "Shelf top",     "Roll stock",     "Refractor",   "Footway",
-        "Gutter",          "Verge",       "Fuel display",  "Fuel signs",     "Pier boards", "Shop glass",
-        "Harbour concrete"};
+        "Workshop",         "Loft",        "Bulkhead",       "Beacon",         "Sheet",        "Roof",
+        "Concrete",         "Timber",      "Asphalt",        "Paint",          "Enamel",       "Zinc",
+        "Deck paint",       "Stripe",      "Sign paint",     "Work light",     "Spiral duct",  "Plinth",
+        "Wall panel",       "Opal",        "Joinery floor",  "Assembly floor", "Pump towel",   "Shop cotton",
+        "Floor plate",      "Weld screen", "Shelf top",      "Roll stock",     "Refractor",    "Footway",
+        "Gutter",           "Verge",       "Fuel display",   "Fuel signs",     "Pier boards",  "Shop glass",
+        "Harbour concrete", "Amber lens",  "Rubbing timber", "Launch slab",    "Ramp lantern", "Slip paint",
+        "Inner prism"};
     for (std::size_t k = 0; k < names.size(); ++k)
         if (std::string_view(m.name).substr(7) == names[k]) m.params[0].x = float(k + 1);
     if (m.name == "Yard / Asphalt") m.textures[2] = aggregate;
@@ -83,7 +82,7 @@ void Yard::finish(MaterialDesc& m, SurfaceId surface, TextureId aggregate) const
     // Slot 1 carries the static visibility field on each interior slab.
     if (m.name == "Yard / Footway" || m.name == "Yard / Gutter" || m.name == "Yard / Verge" ||
         m.name == "Yard / Concrete" || m.name == "Yard / Deck paint" || m.name == "Yard / Joinery floor" ||
-        m.name == "Yard / Assembly floor" || m.name == "Yard / Harbour concrete")
+        m.name == "Yard / Assembly floor" || m.name == "Yard / Harbour concrete" || m.name == "Yard / Launch slab")
         m.textures[3] = aggregate;
     if (m.name == "Yard / Sign paint") {
         m.params[0].z = signSize.x;

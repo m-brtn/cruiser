@@ -1810,12 +1810,12 @@ body -47.606 1.605 26.815 0.313 1.19 0.475 0
 part yard-shore-service -47.6021 1.01 38.7286 90 0.48525 1.19 0.31825 0 -47.63 1.01 38.78 0.3825 0.2625 0.063
 lamp -47.63 2.107 38.78 3.14 4.7 2 104 0 0 0
 body -47.606 1.605 38.735 0.313 1.19 0.475 0
-part yard-hoist-way -10.895 -4.83 10.5587 0 1.772 6.816 21.1094 0
+part yard-hoist-way -10.895 -4.83 10.559 0 1.772 6.816 21.1089 0
 part yard-ramp-kerb 15.64 -4.955 16 0 0.42 6.84447 31.904 0
 body -10.895 -0.85 10.5 1.32 5.2 21 0
 body -10.895 0.702 10.5 1.55 1.991 21 0
 body 15.64 -0.24 16 0.34 0.27 32.249 7.12502
-part yard-hoist-way -5.105 -4.83 10.5587 0 1.772 6.816 21.1094 0
+part yard-hoist-way -5.105 -4.83 10.559 0 1.772 6.816 21.1089 0
 part yard-ramp-kerb 24.36 -4.955 16 0 0.42 6.84447 31.904 0
 body -5.105 -0.85 10.5 1.32 5.2 21 0
 body -5.105 0.702 10.5 1.55 1.991 21 0
@@ -1868,7 +1868,7 @@ boat sport-cruiser 53.63 0 61 180 882 0
 boat sport-cruiser -12.836 3.9892 -45.29 180 886 1
 boat angler -4.034 3.5092 -59.55 0 887 1
 boat angler 2.29 2.84 -46.825 189 888 1
-part saltwind-yard 0 -5.925 -37.985 0 168.57 8.726 140.03 0
+part saltwind-yard 0 -5.925 -37.985 0 168.57 8.727 140.03 0
 lamp 15.09 2.64 -0.29 11 8 1 136 0 0 0
 lamp 24.91 2.64 -0.29 11 8 1 136 0 0 0
 part yard-waterfront 0 -10.99 -12.8425 0 168.29 36.94 194.015 0
@@ -1938,4 +1938,8 @@ relief 0.86 Yard / Deck paint
 relief 0.18 Yard / Brushed sheet
 relief 0.09 Yard / Fuel casing
 relief 0.385 Yard / Pier boards
-relief 0.48 Yard / Harbour concrete
+relief 0.28 Yard / Harbour concrete
+relief 0.37 Yard / Launch slab
+relief 0.43 Yard / Rubbing timber
+relief 0.45 Yard / Slip paint
+relief 0.39 Yard / Ramp lantern
