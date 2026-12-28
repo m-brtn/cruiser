@@ -57,15 +57,11 @@ constexpr int sceneCount = 3;
 constexpr float cardRadius = 12.f;
 
 enum class Cue { Move, Select, Pop };
-audio::SoundHandle cue([[maybe_unused]] App& app, [[maybe_unused]] Cue sound, [[maybe_unused]] float volume = .5f) {
-#if CRUISER_MENU_AUDIO
+audio::SoundHandle cue(App& app, Cue sound, float volume = .5f) {
     constexpr const char* clips[]{"sounds/menu-buttons/Select-Positive-03-Low.wav",
                                   "sounds/menu-buttons/Select-Positive-03.wav",
                                   "sounds/menu-buttons/Close-14-Pop-01.wav"};
     return app.audio().play(clips[int(sound)], {.volume = volume});
-#else
-    return {};
-#endif
 }
 
 float smooth(double t) {
@@ -124,9 +120,7 @@ Result<void> MainMenu::init(App& app) {
     m_graphics = std::make_shared<CruiserMenu>();
     m_graphics->isles = m_graphics->woods = m_isles; // the great bay has the trees whose distance can be chosen
     m_graphics->init(app);
-#if CRUISER_MENU_AUDIO
     app.audio().playMusic("sounds/still-current/Still-Current-Extended-Loop.wav", {.crossfade = .45f, .volume = .26f});
-#endif
 
     gpu::Device& device = app.device();
     if (Result<void> made = makePage(device, app.swapchainFormat()); !made) return made;
@@ -434,9 +428,7 @@ void MainMenu::act(App& app, int i, int part, int way) {
         m_flags.section = m_isles ? "isles" : "water";
         m_flags.helm = m_flags.noSettings = true;
         m_flags.cruise = !m_isles && m_boat == 0 ? "" : showBoats[m_boat].route;
-#if CRUISER_MENU_AUDIO
         app.audio().stopMusic(.35f);
-#endif
         go(State::Leave);
         return;
     }

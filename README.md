@@ -438,9 +438,10 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
 Starting with an option that names a scene, such as `--jet` or `--strategy`, skips the menu. So do scripted runs and
 captures, unless `--menu` asks for it. The website keeps its own cover.
 
-For a local build with the [Saltwind menu recordings](assets_src/menu/CREDITS.md), configure with
-`cmake --preset release -DCRUISER_MENU_LIBRARY="$PWD/../saltmarsh/Library"` and rebuild. Leave the path empty
-to build without those recordings. They are separate from the model exports.
+Native builds include [Still Current and the three menu sounds](assets_src/sounds/CREDITS.md#main-menu)
+from Git LFS. The music starts on Home and fades out over 350 ms when you start a game.
+The browser build skips these files.
+
 Moving the focus with keys or a controller plays the low pop from Select Positive 03. The mouse plays
 its opening quietly by default, at most once every 85 ms. Map tools sound once per press, including a held trigger.
 Home buttons play the full Select Positive 03. Inside Select Boat, Customize, Select Scene and Settings,

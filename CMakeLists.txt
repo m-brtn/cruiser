@@ -189,6 +189,10 @@ set_target_properties(cruiser_shared PROPERTIES QUENCH_COOK_OUTPUT_DIR "${bundle
 # Recordings from Saltwind's Library/sounds, by collection.
 file(GLOB cruiser_recordings CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/assets_src"
     "${CMAKE_CURRENT_SOURCE_DIR}/assets_src/sounds/*/*.wav")
+if(EMSCRIPTEN)
+    # The website has its own cover and never enters the main menu.
+    list(FILTER cruiser_recordings EXCLUDE REGEX "^sounds/(menu-buttons|still-current)/")
+endif()
 if(CRUISER_ISLES)
     # The website's five craft include Angler and Bowrider. Squall 33 carries the V8s.
     list(FILTER cruiser_recordings EXCLUDE REGEX "^sounds/outboard-(lowered|raised)/400-V8-")
@@ -199,14 +203,6 @@ set(menu_assets)
 if(NOT EMSCRIPTEN)
     quench_cook_assets(cruiser_stage SOURCE_DIR assets_src MODELS menu/cyclorama.glb TEXTURES menu/makers.png menu/swatches.png FILES menu/CREDITS.md)
     list(APPEND menu_assets cruiser_stage)
-    set(CRUISER_MENU_LIBRARY "" CACHE PATH "Optional Saltwind Library for local menu audio")
-    if(CRUISER_MENU_LIBRARY)
-        quench_cook_assets(cruiser_menu_audio SOURCE_DIR "${CRUISER_MENU_LIBRARY}" FILES
-            sounds/menu-buttons/Select-Positive-03-Low.wav sounds/menu-buttons/Select-Positive-03.wav
-            sounds/menu-buttons/Close-14-Pop-01.wav sounds/still-current/Still-Current-Extended-Loop.wav)
-        list(APPEND menu_assets cruiser_menu_audio)
-        set_property(SOURCE src/MainMenu.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_MENU_AUDIO=1)
-    endif()
 endif()
 # The licences the About panel shows, copied into the demo's assets.
 quench_cook_assets(cruiser_licences SOURCE_DIR ${quench_SOURCE_DIR} FILES LICENSE THIRD_PARTY_LICENSES)
@@ -586,10 +582,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         set_tests_properties(${touch} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
     # The main menu, which scripted runs skip without --menu.
-    set(menu_tests menu menu_quit menu_touch menu_settings menu_boats menu_customize menu_archipelago menu_map)
-    if(CRUISER_MENU_LIBRARY)
-        list(APPEND menu_tests menu_audio)
-    endif()
+    set(menu_tests menu menu_quit menu_touch menu_settings menu_boats menu_customize menu_archipelago menu_map menu_audio)
     foreach(menu IN LISTS menu_tests)
         set(menu_window --window 960x540)
         if(menu STREQUAL "menu_touch")

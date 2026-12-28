@@ -1,5 +1,17 @@
 # Sounds
 
+## Main menu
+
+The four WAVs come unchanged from Saltwind's `Library/sounds` at revision
+`40cdb3474821bea2516ff370de4289059347059a`.
+
+- `still-current/Still-Current-Extended-Loop.wav` is the extended edit of
+  [Still Current](https://suno.com/song/a585553c-6485-4ffa-a39f-68fce9eb7cb3),
+  generated with Suno for Cruiser: Saltbay. It joins sections of take 5B.
+- The three `menu-buttons` clips are © Epidemic Sound. `Select-Positive-03.wav`
+  plays on Home. `Select-Positive-03-Low.wav` is its opening pop.
+  `Close-14-Pop-01.wav` uses the 102–182 ms interval of Close 14.
+
 ## Jet 190's folding top
 
 `jet-190-top/Unfold-Soft.wav` and `jet-190-top/Fold-Soft.wav` come from the collection
