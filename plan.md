@@ -229,6 +229,22 @@ drives on the speedboat when sizing per-engine state and effects.
 
   [Archipelago views](scenarios/isles.txt) · [Seabed design rules](README.md#seabed-design-rules) · [The website's demo](README.md#the-websites-demo) · [Modeling references](AGENTS.md#modeling-references)
 
+- [ ] **Add an upscaler for every graphics card.** Before DLSS. Below 100 % render scale only the Mac rebuilds the picture
+  from several frames (MetalFX). On Windows it is stretched, so the game starts at 100 % there and draws more pixels than
+  the Mac does in a large window. The work is in Quench, on the base of AMD's FSR 2.2: its source is under the MIT licence,
+  while the newer FSR SDK comes under terms for binaries only.
+  - [ ] **Measure first.** Frame time on the rented Windows machine at 100 % and 75 %, at the helm, on the beach, in the
+    wood and from the air. If it hardly changes, the processor is the limit and this task can wait.
+  - [ ] **Fill the place of the temporal upscaler.** The renderer already prepares the jittered frame, depth, motion and
+    exposure for MetalFX. Run it on Direct3D 12 and Vulkan, and on Metal for a comparison with MetalFX.
+  - [ ] **Look at it in motion.** Rigging, palms, spray, rain, the horizon and the instruments at the helm, at every render
+    scale, beside the engine's own anti-aliasing at 100 %. Blended water and spray leave no motion of their own, so look for
+    trails behind them.
+  - [ ] **Set the default.** A large window on Windows starts at about as many pixels as a 1080p frame, as on the Mac.
+    Keep the choice that a player saved.
+
+  [Upscaling in Quench](https://github.com/m-brtn/Quench/blob/main/docs/render.md#upscaling) · [FSR 2.2](https://github.com/GPUOpen-Effects/FidelityFX-FSR2) · [Play on Windows](README.md#play-on-windows)
+
 - [ ] **Add DLSS on Windows.** Starts once the maintainer has a PC with an RTX card, since none of it can be checked
   without one. The work is mostly in Quench, which has the places for the first two: on the Mac MetalFX fills them.
   - [ ] **Super Resolution.** In the place of the temporal upscaler. Compare it with the engine's own anti-aliasing at
@@ -243,7 +259,7 @@ drives on the speedboat when sizing per-engine state and effects.
   Settle two things first. The DLSS libraries are under NVIDIA's own licence, while Quench takes permissive ones only:
   they would have to be an option of the build, stay out of both repositories and be named in the credits. And DLSS works
   on the resources of Direct3D 12 or Vulkan themselves, so choose between extending SDL's drivers, as for the ray queries,
-  and the native backends of Quench's stage 15. Every other computer keeps today's upscaling.
+  and the native backends of Quench's stage 15. Every other computer uses the upscaler above.
 
   [Ray queries on Windows](https://github.com/m-brtn/Quench/blob/main/docs/windows-ray-queries.md) · [Stage 15 of Quench](https://github.com/m-brtn/Quench/blob/main/docs/roadmap.md) · [Play on Windows](README.md#play-on-windows) · [NVIDIA's guides](https://github.com/NVIDIA-RTX/Streamline/tree/main/docs) · [DLSS licence](https://github.com/NVIDIA/DLSS/blob/main/LICENSE.txt)
 
