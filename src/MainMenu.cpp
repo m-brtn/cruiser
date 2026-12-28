@@ -56,12 +56,12 @@ constexpr int sceneCount = 3;
 #endif
 constexpr float cardRadius = 12.f;
 
-enum class Cue { Move, Select, Start };
+enum class Cue { Move, Select, Pop };
 audio::SoundHandle cue([[maybe_unused]] App& app, [[maybe_unused]] Cue sound, [[maybe_unused]] float volume = .5f) {
 #if CRUISER_MENU_AUDIO
     constexpr const char* clips[]{"sounds/menu-buttons/Select-Positive-03-Low.wav",
                                   "sounds/menu-buttons/Select-Positive-03.wav",
-                                  "sounds/menu-buttons/Confirm-Light.wav"};
+                                  "sounds/menu-buttons/Close-14-Pop-01.wav"};
     return app.audio().play(clips[int(sound)], {.volume = volume});
 #else
     return {};
@@ -360,11 +360,16 @@ void MainMenu::show(bool settings) {
 
 // `part`: what was pressed on an option's card (-1: the card itself). `way`: the keys go on or back.
 void MainMenu::act(App& app, int i, int part, int way) {
+    if (m_settings && i < optionCount()) {
+        if (way == 0 && part < 0) return;
+        if (m_section == Graphics && m_graphics->optionOff(i)) return;
+    }
+    // Choose the sound on the page receiving the press, before navigating away.
+    cue(app, !m_settings && m_page == Page::Home ? Cue::Select : Cue::Pop);
     if (!m_settings) {
         m_held = -1;
         if (m_page != Page::Home && i >= navItems()) {
             m_arrowPress[i - navItems()].tap();
-            cue(app, Cue::Select);
             if (m_page == Page::Customize) {
                 m_graphics->paint[showBoats[m_boat].model] = i - navItems();
                 return;
@@ -377,7 +382,6 @@ void MainMenu::act(App& app, int i, int part, int way) {
         }
         m_hover = -1;
         if ((m_page == Page::Boats && i == kCustomizeRow) || (m_page == Page::Customize && i == kBackRow)) {
-            cue(app, Cue::Select);
             m_page = m_page == Page::Boats ? Page::Customize : Page::Boats;
             m_focus = m_page == Page::Customize ? kBackRow : kCustomizeRow;
             return;
@@ -385,7 +389,6 @@ void MainMenu::act(App& app, int i, int part, int way) {
         if (m_page == Page::Boats || m_page == Page::Customize) {
             m_page = Page::Home;
             if (i == kBackRow) {
-                cue(app, Cue::Select);
                 m_focus = SelectBoat;
                 return;
             }
@@ -397,13 +400,11 @@ void MainMenu::act(App& app, int i, int part, int way) {
             m_isles = m_scene != 2;
             m_graphics->isles = m_graphics->woods = m_isles;
             if (i == kBackRow) {
-                cue(app, Cue::Select);
                 m_page = Page::Home;
                 m_focus = SelectScene;
                 return;
             }
         }
-        cue(app, i == Start ? Cue::Start : Cue::Select);
         if (i == Quit) return app.quit(0);
         if (i == Settings) {
             if (!m_changed) m_graphics->init(app);
@@ -441,7 +442,6 @@ void MainMenu::act(App& app, int i, int part, int way) {
     }
     if (i >= optionCount()) {
         const auto section = Section(i - optionCount());
-        cue(app, Cue::Select);
         if (section == Back) return show(false);
         if (section != m_section) {
             m_section = section;
@@ -454,7 +454,6 @@ void MainMenu::act(App& app, int i, int part, int way) {
         return;
     }
     const Option& option = m_options[std::size_t(i)];
-    if (way == 0 && part < 0) return;
     if (m_section == Controls) {
         const int count = i == InvertWheel ? 2 : 3;
         const int delta = way != 0 ? way : part == 0 ? -1 : 1;
@@ -464,10 +463,8 @@ void MainMenu::act(App& app, int i, int part, int way) {
         m_chart.panRate = rates[m_controls[MapPan]];
         m_chart.zoomRate = rates[m_controls[MapZoom]];
         m_chart.reverseWheel = m_controls[InvertWheel] != 0;
-        cue(app, Cue::Move, .26f);
         return;
     }
-    if (m_graphics->optionOff(i)) return;
     if (way != 0)
         m_graphics->step(app, i, way);
     else if (option.steps)
@@ -707,7 +704,7 @@ void MainMenu::update(App& app, double frameDt) {
         if (m_page == Page::Scenes && m_state == State::Page) {
             m_chart.update(app, m_preview, m_boat, m_unit, m_cards[Start], m_cards[kBackRow],
                            {m_arrows[0].min, m_arrows[1].max}, dt);
-            if (m_chart.clicked) cue(app, Cue::Move, .26f);
+            if (m_chart.clicked) cue(app, Cue::Pop);
         }
         // Keep input on the original rectangles. Only the artwork moves.
         if (page != m_page) {

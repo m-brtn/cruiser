@@ -241,13 +241,13 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect star
 }
 
 void MenuChart::pick(Point at) {
+    clicked = true;
     rejected = !clear(at);
     if (rejected)
         rejectedAt = at;
     else {
         berth = at;
         picks[area] = at;
-        clicked = true;
     }
 }
 

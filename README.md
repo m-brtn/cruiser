@@ -443,7 +443,9 @@ For a local build with the [Saltwind menu recordings](assets_src/menu/CREDITS.md
 to build without those recordings. They are separate from the model exports.
 Moving the focus with keys or a controller plays the low pop from Select Positive 03. The mouse plays
 its opening quietly by default, at most once every 85 ms. Map tools sound once per press, including a held trigger.
-Changing boats or scenes, opening a page and going back play the full Select Positive 03. Only **Start** plays Confirm Light.
+Home buttons play the full Select Positive 03. Inside Select Boat, Customize, Select Scene and Settings,
+buttons and selectors play Pop from Close 14. This includes **Back** and clicks on the map.
+**Start** uses the sound of the page where you press it.
 
 [menu.hlsl](shaders/menu.hlsl) draws the background, progress bar and transition.
 In the studio and on the map, [MenuGlass](src/MenuGlass.cpp) blurs a copy of the current frame once for all
