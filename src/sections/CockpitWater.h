@@ -31,6 +31,9 @@ inline constexpr Cut angler{.12f, .80f, -3.41f, 3.77f, {.078f, .90f, 1.17f, 1.19
 // bench so the cut reaches the cockpit sill without clipping the open stern.
 inline constexpr Cut jet{.15f, .75f, -2.16f, 1.04f, {.23f, .83f, 1.01f, 1.03f, .96f}};
 inline constexpr Cut thunder{.12f, .68f, -4.87f, 5.81f, {.15f, .87f, 1.12f, 1.16f, 1.10f}};
+// Her soles lie at the waterline and under it: the cockpit drains through the transom. The skin leaves the box some 20 mm at
+// the after end. Forward the hull narrows, so the forward cabin is out of it.
+inline constexpr Cut squall{-.10f, .70f, -2.35f, 3.20f, {.70f, .84f, .85f, .85f, .85f}};
 inline constexpr Cut sloop{.20f, .55f, -2.61f, 3.01f, {.10f, .66f, .92f, .85f, .60f}};
 
 } // namespace demo::cockpit

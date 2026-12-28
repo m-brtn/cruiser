@@ -33,6 +33,7 @@ class HarbourMenu {
         {CruiserMenu::pilot, "Pilot", "Flybridge launch"},
         {CruiserMenu::angler, "Angler", "Triple outboards"},
         {CruiserMenu::thunder, "Thunder", "Offshore · Turbo"},
+        {CruiserMenu::squall, "Squall 33", "Saltwind · Twin outboards"},
     };
     static constexpr Berth archipelago[]{
         {CruiserMenu::jet, "Jet 190", "Bluefin · Waterjet"},
@@ -156,6 +157,16 @@ class HarbourMenu {
             line(-20, 10, 4, 10);
             return;
         }
+        if (route == CruiserMenu::squall) {
+            // The collar rises to the bow, the house stands on the middle with its after end open.
+            canvas.rect(Rect::at(p(-25, -4), V(4, 11) * u), upper, 1.5f * u);
+            canvas.polygon(std::array{p(-20, 6), p(18, 6), p(12, 11), p(-17, 11)}, upper);
+            canvas.polyline(std::array{p(-20, 4), p(8, 3), p(17, 1), p(23, -2)}, hull, 5 * u, false);
+            canvas.polyline(std::array{p(-9, -11), p(2, -11), p(8, 0)}, hull, 2.4f * u, false);
+            line(-8, -11, -10, 0);
+            line(-3, -11, -3, 0);
+            return;
+        }
         if (route == CruiserMenu::angler) {
             // Keep the space between the console and hardtop open.
             canvas.polygon(std::array{p(-17, 3), p(23, 0), p(14, 10), p(-14, 10)}, hull);
@@ -185,7 +196,7 @@ class HarbourMenu {
 
 public:
     bool open = false;
-    // The archipelago has five craft at anchor instead of the town's eleven.
+    // The archipelago has five craft at anchor instead of the town's twelve.
     void showIsles() {
         fleet = archipelago;
         count = int(std::size(archipelago));

@@ -55,6 +55,9 @@ set(finish_colors
              materials/marine/marine_saddle.png
              materials/marine/marine_lounge_a.png materials/marine/marine_lounge_dials.png
              materials/marine/marine_braid_a.png
+             materials/marine/marine_squall_collar_a.png materials/marine/marine_squall_faces_a.png
+             materials/marine/marine_squall_marks_a.png materials/marine/marine_squall_trim_a.png
+             materials/marine/marine_saltwind400_a.png
              materials/marine/marine_timber_a.png materials/marine/marine_vinyl_a.png materials/marine/marine_scales.png
              materials/marine/marine_coat_a.png materials/marine/marine_grip_a.png materials/marine/marine_deck_a.png materials/marine/cedar_a.png
              materials/marine/sloop_main.png materials/marine/sloop_jib.png materials/marine/mistral.png
@@ -65,6 +68,7 @@ set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm
                   materials/marine/marine_bluefin_n.png materials/marine/marine_canvas_n.png
                   materials/marine/marine_bridge_n.png materials/marine/marine_lounge_n.png
                   materials/marine/marine_braid_n.png
+                  materials/marine/marine_squall_collar_n.png materials/marine/marine_squall_trim_n.png
                   materials/marine/marine_deck_n.png materials/marine/marine_vinyl_n.png
                   materials/marine/marine_timber_n.png materials/marine/marine_step_n.png
                   materials/marine/marine_grip_n.png
@@ -86,7 +90,7 @@ set(cook_options)
 if(CRUISER_ISLES)
     list(FILTER cruiser_vessels INCLUDE REGEX "^vessels/(jet-190|angler|sport-cruiser|bowrider)-")
     # The yacht finishes stay: the Sport Cruiser and the helms share them.
-    set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail)|great-bay-(plants|relief)")
+    set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail|marine_squall|marine_saltwind400)|great-bay-(plants|relief)")
     list(FILTER finish_colors EXCLUDE REGEX "${unused}")
     list(FILTER finish_data EXCLUDE REGEX "${unused}")
     list(FILTER finish_files EXCLUDE REGEX "-garden|tern-spit|trial-ledge")
@@ -203,7 +207,7 @@ quench_add_game(cruiser
 target_link_libraries(cruiser PRIVATE quench_render quench_physics quench_ui quench_meshoptimizer)
 set(CRUISER_START "" CACHE STRING "Cruise to open in a no-argument demo build")
 if(CRUISER_START)
-    if(NOT CRUISER_START MATCHES "^(rescue|angler|pilot|saltbay|saltmarsh|bowrider|yacht|jet|spark|sloop|tiki|thunder|cay172|fastback)$")
+    if(NOT CRUISER_START MATCHES "^(rescue|angler|pilot|saltbay|saltmarsh|bowrider|yacht|jet|spark|sloop|tiki|thunder|squall|cay172|fastback)$")
         message(FATAL_ERROR "Unknown CRUISER_START cruise: ${CRUISER_START}")
     endif()
     set_property(SOURCE src/Demo.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_START="${CRUISER_START}")
@@ -433,6 +437,10 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(lanyard_tests PRIVATE src/sections)
     target_link_libraries(lanyard_tests PRIVATE quench_glm)
     add_test(NAME lanyard COMMAND lanyard_tests)
+    add_executable(rib_tests tests/RibTests.cpp)
+    target_include_directories(rib_tests PRIVATE src/sections)
+    target_link_libraries(rib_tests PRIVATE quench_glm)
+    add_test(NAME rib COMMAND rib_tests)
     add_executable(outboard_tilt_tests tests/OutboardTiltTests.cpp)
     target_include_directories(outboard_tilt_tests PRIVATE src/sections)
     target_link_libraries(outboard_tilt_tests PRIVATE quench_glm)

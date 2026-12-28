@@ -34,6 +34,7 @@ float whiteLens(bool mast, float3 world, uint on, float turns) {
 
 // The share of its full brightness with which the lens shows here (COLREGS 21).
 float lampShows(float3 tint, float3 world, uint on, float turns, float inset) {
+    if (max(tint.r, tint.g) < .04) return 0.0; // smoked glass without a lamp
     if (tint.r < .3 && tint.b > .8*tint.g) return (on & LAMP_UNDERWATER) ? 1.0 : 0.0;
     if (tint.r < .3 || tint.g < .2) {
         if (!(on & LAMP_SIDE)) return 0.0;

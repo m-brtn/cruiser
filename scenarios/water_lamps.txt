@@ -73,6 +73,28 @@ wait .1
 expect boat_lamps == 57
 up W
 until boat_speed < 1 30
+set cruise squall
+wait .5
+until assets_loading == 0 60
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set time_of_day 14
+wait .4
+expect boat_lamps == 0
+set time_of_day 21
+wait .5
+expect boat_lamps == 63
+capture squall_slow.png
+down W
+until boat_speed > 3.2 25
+wait .1
+expect boat_lamps == 57
+up W
+until boat_speed < 1 30
 # The yacht has a masthead light and a sternlight, her anchor light is out under way.
 set cruise yacht
 wait .5

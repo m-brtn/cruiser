@@ -1214,6 +1214,7 @@ constexpr const char* kHelp =
     "  --spark                 drive the two-seat Spark 90 watercraft\n"
     "  --rescue                Last Light, rescue calls by air and sea from Saltwind harbour\n"
     "  --angler, --pilot       take the Angler or the Pilot from its berth in the bay\n"
+    "  --squall                take the Squall 33, the inflatable with twin outboards, from her berth in the bay\n"
     "  --thunder               drive Thunder offshore (hold Shift with throttle for turbo)\n"
     "  --jet, --sloop, --tiki   Jet 190, Sloop 22 or Tiki 26. G toggles sails, Q/E trim sheets, W/S motor\n"
     "  --fastback              drive the Fastback GT in town\n"
@@ -1285,7 +1286,7 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
             flags.noSettings = true;
         } else if (a == "--saltbay" || a == "--saltmarsh" || a == "--bowrider" || a == "--yacht" || a == "--cay172" ||
                    a == "--fastback" || a == "--jet" || a == "--sloop" || a == "--tiki" || a == "--spark" || a == "--thunder" ||
-                   a == "--angler" || a == "--pilot" || a == "--rescue") {
+                   a == "--angler" || a == "--pilot" || a == "--squall" || a == "--rescue") {
             flags.helm = true;
             flags.cruise = a.substr(2);
 #if CRUISER_CLUSTER_LOD

@@ -44,6 +44,7 @@ private:
             lamps.push_back({source, scene.addLight({.intensity = 0.f}), circuit});
         };
         const bool harbour = type == FleetBoat::Angler || type == FleetBoat::Pilot;
+        const bool squall = type == FleetBoat::Squall;
         const bool thunder = type == FleetBoat::Thunder;
         bool jet = type == FleetBoat::Jet, cat = type == FleetBoat::Tiki;
         if (jet) dialWash = scene.addLight({.intensity = 0.f});
@@ -52,6 +53,7 @@ private:
             const V pos = type == FleetBoat::Angler  ? V(1.132f * side, 2.553f, -.466f)
                           : type == FleetBoat::Pilot ? V(1.207f * side, 4.55f, .83f)
                           : thunder ? V(1.206f * side, .923f, 3.32f)
+                          : squall  ? V(.896f * side, 1.868f, -1.229f)
                           : jet   ? V(.047f * side, .805f, -2.81f)
                           : cat   ? V(2.046f * side, .993f, -2.709f)
                                   : V(.065f * side, .888f, -3.035f);
@@ -66,6 +68,7 @@ private:
                 boatlamps::Side);
             if (harbour) continue;
             const V transom = thunder ? V(.355f * side, -.082f, 5.889f)
+                              : squall ? V(.50f * side, -.165f, 3.51f)
                               : jet   ? V(.484f * side, -.10f, 2.281f)
                               : cat   ? V(1.805f * side, -.083f, 2.672f)
                                       : V(.277f * side, -.046f, 3.287f);
@@ -95,6 +98,59 @@ private:
                      .castsShadows = false,
                      .sourceRadius = .085f},
                     boatlamps::Cabin);
+            if (squall) {
+                // The floodlights under the after edge of the roof, for work on the deck and at the engines.
+                fit({.type = LightType::Spot,
+                     .color = white,
+                     .intensity = 9.f,
+                     .position = {side * .60f, 1.93f, .76f},
+                     .direction = {side * .12f, -.80f, .58f},
+                     .range = 6.5f,
+                     .innerAngle = .5f,
+                     .outerAngle = 1.2f,
+                     .castsShadows = false,
+                     .sourceRadius = .05f},
+                    boatlamps::Docking);
+                // And a step light low on either side of the cockpit.
+                fit({.type = LightType::Spot,
+                     .color = warm,
+                     .intensity = .35f,
+                     .position = {side * .87f, .035f, .175f},
+                     .direction = {-side * .9f, -.42f, 0},
+                     .range = 1.5f,
+                     .innerAngle = .5f,
+                     .outerAngle = 1.3f,
+                     .castsShadows = false,
+                     .sourceRadius = .03f},
+                    boatlamps::Cabin);
+            }
+        }
+        if (squall) {
+            fit({.color = white, .intensity = .33f, .position = {0, 2.594f, .432f}, .range = 1.55f}, boatlamps::White);
+            // The searchlight on the roof, and the lamp under it.
+            fit({.type = LightType::Spot,
+                 .color = white,
+                 .intensity = 260.f,
+                 .position = {0, 2.072f, -1.95f},
+                 .direction = {0, -.10f, -1},
+                 .range = 60.f,
+                 .innerAngle = .05f,
+                 .outerAngle = .16f,
+                 .castsShadows = false,
+                 .sourceRadius = .06f},
+                boatlamps::Docking);
+            fit({.type = LightType::Spot,
+                 .color = warm,
+                 .intensity = 1.1f,
+                 .position = {0, 1.95f, .245f},
+                 .direction = {0, -1, 0},
+                 .range = 2.6f,
+                 .innerAngle = .7f,
+                 .outerAngle = 1.4f,
+                 .castsShadows = false,
+                 .sourceRadius = .06f},
+                boatlamps::Cabin);
+            return;
         }
         if (harbour) {
             const V at = type == FleetBoat::Angler ? V(0, 2.986f, -.44f) : V(0, 5.02f, .83f);
