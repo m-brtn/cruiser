@@ -5505,11 +5505,14 @@ public:
 
     bool tacticalView() const { return m_strategy && !manualStrategy(); }
 
+    // Quench draws the clouds as one sheet where the device has no room for their volumes.
+    bool flatClouds() const { return m_stats.clouds == render::Clouds::Layer; }
+
     template <class Settings>
     void weatherVisibility(Settings& view, bool snow) const {
         // The storm bank draws its own curtains. In chart view keep clouds in reflections
         // and lighting, leaving the sightline to vessels clear even above cloud base.
-        view.rainShafts = !tacticalView() && !(view.stormSky && view.clouds == Clouds::Volumetric);
+        view.rainShafts = !tacticalView() && !(view.stormSky && marchedClouds(view.clouds) && !flatClouds());
         if constexpr (requires {
                           view.cloudsOverScene;
                           view.rainShaftDensity;
@@ -5669,7 +5672,7 @@ public:
         // The custom bank has visible gaps even when the precipitation map is fully closed. Among the clouds and over them
         // the sun is back, and what lies deeper has their shade: from where the camera is so far in the clouds that it
         // sees nothing of the change.
-        settings.cloudShadows = !(inStorm() > .9f && settings.clouds == Clouds::Volumetric);
+        settings.cloudShadows = !(inStorm() > .9f && marchedClouds(settings.clouds) && !flatClouds());
         // Glass and lacquer show the clouds in it: under half a degree to a texel.
         settings.skyCubeSize = low ? 64 : 256;
         // Clouds redraw all six faces on camera cuts and changes of sky mode.
@@ -6205,6 +6208,7 @@ public:
         if (name == "above_weather") return aboveWeather();
         if (name == "cloud_cover") return m_stats.cloudCover;
         if (name == "clouds_over_scene") return m_stats.cloudsOverScene;
+        if (name == "clouds_in_relief") return m_stats.clouds == render::Clouds::Relief;
         if (name == "wind_error") {
             const auto v = m_weather.meanWindAt({0, 10, 0});
             return double(glm::length(glm::vec2(v.x, v.z) - m_desc.sea.windDirection * m_desc.sea.windSpeed));
@@ -6687,7 +6691,7 @@ public:
         if (name == "showers") return m_showering ? m_passing.alive() : 0;
         if (name == "shower_clouded") {
             const auto* near = m_showering ? m_passing.nearest(m_boat.position) : nullptr;
-            return near ? double(m_passing.clouded(near->at, m_weather.airOffset())) : 0.0;
+            return near ? double(m_passing.clouded(*near, m_weather.airOffset())) : 0.0;
         }
         if (name == "shower_often") return int(m_showers);
         if (name == "shower_wind") return double(m_showering ? m_passing.freshens(m_boat.position) : 1.f);
@@ -6790,8 +6794,8 @@ public:
         if (name == "express_spin") return m_sternDrives.spin;
         if (name == "locker_lod") return m_locker.lod;
         if (name == "cruiser") return m_cruiser ? 1.0 : 0.0;
-        if (name == "marine_clouds") return settings.marineClouds && m_stats.clouds == Clouds::Volumetric ? 1.0 : 0.0;
-        if (name == "storm_sky") return settings.stormSky && m_stats.clouds == Clouds::Volumetric ? 1.0 : 0.0;
+        if (name == "marine_clouds") return settings.marineClouds && marchedClouds(m_stats.clouds) ? 1.0 : 0.0;
+        if (name == "storm_sky") return settings.stormSky && marchedClouds(m_stats.clouds) ? 1.0 : 0.0;
         if (name == "sea_mist") return m_sky == skyIndex("mist") ? 1.0 : 0.0;
         if (name == "bow_sheets") return double(bowSpray().sheets());
         if (name == "prop_jet") return double(m_wash.live(0) + m_wash.live(1) + m_wash.live(2));
@@ -7007,9 +7011,11 @@ public:
             passShowers();
             // It needs a street of clouds over the place, so the weather goes on until one has come. The hour stays.
             const auto air = m_weather.settings().wind;
+            const BayShowers::Shower grown{
+                .at = {v[0], v[1]}, .radius = BayShowers::largest, .reach = BayShowers::widest};
             double later = m_weather.time();
             for (auto gone = m_weather.airOffset();
-                 m_passing.clouded({v[0], v[1]}, gone) < .97f && later < m_weather.time() + 14400.;
+                 m_passing.clouded(grown, gone) < .97f && later < m_weather.time() + 14400.;
                  gone = air.direction * float(air.speed * later))
                 later += 30.;
             if (later != m_weather.time()) m_weather.setTime(later);
@@ -11924,7 +11930,7 @@ private:
         // By day it only gets lighter on the way up through a storm: Quench darkens what lies deep in the cloud. The flat
         // layer has no such way: it is a sheet 400 m over the base.
         if (stormy(sky))
-            return settings.clouds == Clouds::Volumetric
+            return marchedClouds(settings.clouds) && !flatClouds()
                        ? glm::smoothstep(sky.cloudBase, sky.cloudBase + 1800.f, eye)
                        : glm::smoothstep(sky.cloudBase + 350.f, sky.cloudBase + 700.f, eye);
         return glm::smoothstep(sky.cloudBase + 500.f, sky.cloudBase + 1200.f, eye);

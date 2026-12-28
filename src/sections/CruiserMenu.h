@@ -349,7 +349,7 @@ public:
         font = quench::ui::addFont("cruiser", {"fonts/Manrope-Bold.ttf"});
         quality = app.mobile() ? Profile{2, 0, 1, 2, 1} : Profile{3, 1, 1, 2, 1};
         if (isles) {
-            // The website's visitors bring any graphics chip. The layer of clouds saves a third of the frame, and a
+            // The website's visitors bring any graphics chip. The flat sheet of clouds saves a third of the frame, and a
             // Retina window starts at about 1600 x 1000 pixels. The menu still offers the rest.
             quality[Sky] = 1;
             const double pixels = double(app.pixelWidth()) * double(app.pixelHeight());
@@ -410,7 +410,15 @@ public:
         s.shadowRays = 1;
         s.water = quench::render::Water(1 + quality[Waves]);
         s.shadowMapSize = 1024u << quality[Shadows];
-        s.clouds = quench::render::Clouds(quality[Sky]);
+        // "Layer" is the cheaper one of the two that have bodies. The website keeps the flat sheet for it, for its visitors
+        // bring any graphics chip. Quench draws that sheet by itself where a device has no 3D textures for the others.
+#if defined(__EMSCRIPTEN__)
+        constexpr auto layer = quench::render::Clouds::Layer;
+#else
+        constexpr auto layer = quench::render::Clouds::Relief;
+#endif
+        constexpr quench::render::Clouds skies[]{quench::render::Clouds::Off, layer, quench::render::Clouds::Volumetric};
+        s.clouds = skies[quality[Sky]];
         s.waterReflections = quality[Mirrors] != 0;
         constexpr Indirect lights[]{Indirect::Sky, Indirect::ScreenSpace, Indirect::Hybrid, Indirect::Gather};
         s.indirectLight = lights[indirect];

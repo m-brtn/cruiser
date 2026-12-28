@@ -31,7 +31,9 @@ public:
     static constexpr double period = 1260;                 // s
     static constexpr float shortest = 660, longest = 1020; // s, a shower's life
     static constexpr float smallest = 2800,
-                           largest = 3900; // m, its cell: a cloud of some 70 % of that, rain within half
+                           largest = 3900; // m, its cell: a cloud of some 70 % of that
+    // The share of its radius that the rain of a grown shower reaches.
+    static constexpr float widest = .85f;
     // The gusts at the edge of the rain over the wind around it.
     static constexpr float freshest = .45f;
     // Often: every slot raises one each period. Rare: they take turns, so one shower stands in the sky at a time and
@@ -46,7 +48,9 @@ public:
         float radius = 1;        // m
         float cover = 0;         // of the cloud, 0..1
         float rain = 0;          // under its core, 0..1
+        float reach = .55f;      // the share of its radius the rain reaches
         float age = 0, life = 0; // s, age beyond life: it rests
+        std::uint32_t shape = 0; // of its cloud
 
         bool alive() const { return age < life; }
         // How much of its cloud stands over a point, and how much of its rain falls there. The engine frays both.
@@ -101,7 +105,7 @@ public:
         for (const auto& s : m_showers) {
             if (s.rain <= 0) continue;
             const float away = glm::distance(p, s.at + m_way * (.18f * s.radius)) / s.radius;
-            most = std::max(most, s.rain * (1 - glm::smoothstep(.4f, .8f, away)));
+            most = std::max(most, s.rain * (1 - glm::smoothstep(s.reach - .15f, s.reach + .3f, away)));
         }
         return 1 + freshest * most;
     }
@@ -109,21 +113,23 @@ public:
     // After a leap of the weather, which takes its streets along: the showers look for their places again.
     void forget() { m_known = {}; }
 
-    // The share of a shower's rain that would have a cloud over it at a place, with the air there (Weather::airOffset).
-    float clouded(glm::vec2 at, glm::vec2 air) const {
+    // The share of a shower's rain that has a cloud over it, with the air there (Weather::airOffset).
+    float clouded(const Shower& s, glm::vec2 air) const {
         if (!m_streets) return 1;
         float under = 0, all = 0;
         for (int y = -5; y <= 5; ++y)
             for (int x = -5; x <= 5; ++x) {
-                const glm::vec2 off = glm::vec2(float(x), float(y)) * .11f;
-                const float falls = 1 - glm::smoothstep(.1f, .55f, glm::length(off));
+                const glm::vec2 off = glm::vec2(float(x), float(y)) * (.2f * s.reach);
+                const float falls = 1 - glm::smoothstep(s.reach - .45f, s.reach, glm::length(off));
                 all += falls;
-                if (falls > 0) under += falls * cloudstreets::cover(at + off * largest - air, m_way);
+                if (falls > 0) under += falls * cloudstreets::cover(s.at + off * s.radius - air, m_way);
             }
         return under / all;
     }
 
-    // For checks: moves the showers in time until the first one is `age` seconds old, and puts it over a point.
+    static constexpr float putLife = 900; // s
+    // For checks: moves the showers in time until the first one is `age` of its `putLife` seconds old, and puts it
+    // over a point.
     void bring(glm::vec2 over, float age, double time) {
         const double cycle = std::floor((time + m_ahead) / period);
         m_ahead = cycle * period + age - time;
@@ -140,7 +146,9 @@ public:
                 .type = quench::weather::CloudType::Towering,
                 .coverage = s.cover,
                 .precipitation = s.rain,
-                .drifts = true};
+                .reach = s.reach,
+                .drifts = true,
+                .shape = s.shape};
     }
 
 private:
@@ -173,6 +181,7 @@ private:
                 .rain = between(2, .72f, 1.f)};
         if (m_brought.set && slot == 0 && cycle == m_brought.cycle) {
             t.rain = 1;
+            t.life = putLife; // so that an age stands for the same stage every time
             t.half = m_brought.over + m_drift * (.5f * t.life - m_brought.age);
             return t;
         }
@@ -218,7 +227,7 @@ private:
         const float age = float(own - double(cycle) * period);
         const Track t = track(slot, cycle);
         const Track next = track(slot, cycle + 1);
-        Shower s{.age = age, .life = t.life};
+        Shower s{.age = age, .life = t.life, .shape = 1 + std::uint32_t(cycle & 63)};
         if (t.life > 0 && age < t.life) {
             const float u = age / t.life;
             s.at = t.half + m_drift * (age - .5f * t.life);
@@ -227,7 +236,11 @@ private:
             const float grown = 1 - std::min({u / .3f, (1 - u) / .2f, 1.f});
             s.radius = glm::mix(t.radius, 1.f, grown * grown);
             s.cover = glm::smoothstep(.02f, .27f, u) * (1 - glm::smoothstep(.82f, .99f, u));
-            s.rain = t.rain * glm::smoothstep(.2f, .36f, u) * (1 - glm::smoothstep(.68f, .86f, u));
+            // It starts under the core. The air that sinks with it spreads through the cloud, so an old shower rains
+            // from most of its base, but lighter.
+            s.rain = t.rain * glm::smoothstep(.2f, .36f, u) * (1 - .5f * glm::smoothstep(.55f, .75f, u)) *
+                     (1 - glm::smoothstep(.76f, .9f, u));
+            s.reach = glm::mix(.5f, widest, glm::smoothstep(.24f, .5f, u));
             return s;
         }
         const auto from = t.half + m_drift * (.5f * t.life), to = next.half - m_drift * (.5f * next.life);

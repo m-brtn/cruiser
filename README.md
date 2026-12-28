@@ -108,7 +108,8 @@ still follow the selected weather in each view.
 
 Every weather has a top. A plane that climbs through the clouds comes out into the sun, with a blue sky, a sunset or
 the moon over them. With **Graphics → Clouds → Volumetric** a storm lies there as a closed white bank with a few towers
-standing out of it, with **Layer** as a flat sheet.
+standing out of it. **Layer** shows the same clouds with less detail for about two thirds of the price. On the
+website, and where a device cannot hold their shapes in memory, that level is a flat sheet, which costs next to nothing.
 
 On the great bay single [showers](#passing-showers) drift by in **Fair**, **Cloudy** and **Trade winds**.
 
@@ -559,7 +560,8 @@ pictures, for a comparison.
 
 #### Passing showers
 
-In Fair, Cloudy and Trade winds a curtain of rain stands over the sea under a cloud of its own, with sun around it. It drifts with the
+In Fair, Cloudy and Trade winds a wide, soft curtain of rain stands over the sea under a towering cloud of its own, with sun around it.
+The cloud grows first, then the rain falls out of nearly all of its dark base, thins out and ends, and at last the cloud frays away. It drifts with the
 air at the height of its base, across the bay, past its mouth or far out. Go round it, fly round it, or go through:
 the light turns grey, the wind freshens, the horizon is lost, rain falls on the water and the boat, and a few minutes later all of it ends on the
 far side. With the sun behind you a rainbow stands in the curtain. The boat stays wet at first and dries within some six minutes. The weathers that
@@ -570,8 +572,8 @@ Counted over two days of game time:
 
 | `usual` | Rain in sight | A boat that stays in one place |
 | --- | --- | --- |
-| `Rare` (the game) | One shower at a time, for 40% of the time. One an hour crosses the bay. | Rain two times in three hours, for three to four minutes |
-| `Often` | One or two at nearly any time, three for moments | Rain twice an hour, for three to four minutes |
+| `Rare` (the game) | One shower at a time, for 40% of the time. One an hour crosses the bay. | Rain about once an hour, for some four minutes and six at most |
+| `Often` | One or two at nearly any time | Rain three to four times an hour, for some four minutes and ten at most |
 | `Never` | None | None |
 
 `BayShowers::inMenu` adds a row for it to the pause menu, which is off for now. The choice is not saved. The showers follow from the time of the
@@ -583,13 +585,13 @@ lines its clouds up in streets and leaves no cloud in the gaps between them, so 
 
 These are estimates and simplifications:
 
-- A cloud is 4 to 5.5 km across and the rain under it 3 to 4 km, at the small end of the 3 to 20 km that radar shows for showers in the trade winds.
-  How often they come is chosen for the game.
+- A cloud is 4 to 5.5 km across. The rain is nearly as wide as its dark base, thins out over the outer part and never falls from a gap.
+  That is at the small end of the 3 to 20 km that radar shows for showers in the trade winds. How often they come is chosen for the game.
+- Every shower gets its tower placed over it (`weather::Cell::shape`). Left to the chances of the cloud field, now and then only scraps hung over the rain.
+- The rainbow shines on through most of the shade of its own cloud. In nature shaded drops send no bow back, and the arc would seem cut by the cloud.
 - The wind rises by up to 45% at the edge of the rain and gusts more. The cool air under a real shower does this too, but the amount is an estimate, and the direction
   stays. The waves do not grow, the time is too short for them.
 - The grey light inside is mixed from that of the Rain weather, by the rain at the camera.
-- The curtain ends at the base of the cloud layer, some 150 m under the lowest clouds. Seen from that height, 760 m in the trade winds, a gap shows
-  between its flat top and the cloud.
 - There is no sound of rain. The game has none in any weather.
 
 What the frames are compared with: a shower [from a ship](https://www.divediscover.whoi.edu/archives/expedition3/daily/ss000331/7.html) and
@@ -1917,7 +1919,7 @@ python3 <quench>/tools/package_web.py --build build/web --name cruiser --out dis
 holds the files of the page. The large ones are gzip data that the page
 unpacks itself, cut into parts of 80 MiB. `web/shell.html` is the page with the loading screen. Quench
 fills in the script that counts the download and the shaders.
-The frame rate stops at 60, clouds are a layer and a Retina window starts at a
+The frame rate stops at 60, clouds are a flat sheet and a Retina window starts at a
 reduced scale. Players can change all of it under Graphics.
 `scenarios/isles.txt` checks the five craft and the menus, `isles_flight.txt`
 the takeoff. Run them with `web_check.mjs` from the Quench checkout, which
