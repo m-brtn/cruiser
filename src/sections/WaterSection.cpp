@@ -979,6 +979,9 @@ public:
                 gloss::finish(material);
             else if (name.ends_with("float glass") || name.ends_with("shadowed window"))
                 material = gloss::glass(std::move(material));
+            // What stands in the wheelhouse and the cabin of Squall 33 does without the net of light from the waves: the probes
+            // of the screen are too coarse for her thin walls and left it on the ceiling.
+            if (squall && gloss::indoors(name)) material.waterLight = false;
             if (screen) {
                 // The lid of the hatch is smoked, the door less so. The windscreen has a dotted print (hull.hlsl).
                 if (path.find("-hatch") != path.npos) material.baseColor.a = .90f;
@@ -12450,7 +12453,17 @@ private:
             case FleetBoat::Sloop: return apply(cockpit::sloop);
             case FleetBoat::Squall: {
                 const glm::vec3 eye(glm::inverse(m_boat.transform) * glm::vec4(camera.eye(), 1));
-                return apply(cockpit::inSquall(eye) ? cockpit::squallCabin : cockpit::squall);
+                if (cockpit::inSquall(eye)) return apply(cockpit::squallCabin);
+                auto cut = cockpit::squall;
+                for (int k = 0; k < 5; ++k) {
+                    float sea = 1.f; // the lowest across her, over the design waterline
+                    for (const float x : {-.7f, 0.f, .7f}) {
+                        const glm::vec3 p(m_boat.transform * glm::vec4(x, 0, cockpit::squallStation(k), 1));
+                        sea = std::min(sea, m_desc.level + waterAt({p.x, p.z}) - p.y);
+                    }
+                    cut.widths[k] = cockpit::squallWidth(k, sea - cockpit::squallTrough);
+                }
+                return apply(cut);
             }
             case FleetBoat::None: return apply(m_cruiser ? cockpit::sport : cockpit::launch);
             case FleetBoat::Tiki:

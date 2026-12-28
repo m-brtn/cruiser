@@ -218,18 +218,20 @@ bool anglerJoints(const std::filesystem::path& dir) {
     }
     return true;
 }
-// Her soles lie under the waterline: seen from her wheelhouse, no sea may stand on any of them. And the wider cut keeps
-// inside the skin where the sea stands at rest.
+// Her soles lie under the waterline: no sea may stand on any of them. At every height of the sea the cut has to keep inside
+// her skin, or a hole would show beside her vee.
 bool squallSoles(const std::filesystem::path& dir) {
-    Cut afloat = squallCabin, cockpit = squall;
-    afloat.bottom = -.02f;
-    afloat.top = cockpit.top = squallCrest;
-    if (!checkModel(dir, "squall-33-hull", afloat, squallOrigin) || !checkModel(dir, "squall-33-hull", cockpit, squallOrigin))
-        return false;
+    for (float sea = -.44f; sea < squallCrest; sea += .035f) {
+        Cut slice = squall;
+        slice.bottom = sea - .005f;
+        slice.top = sea + .005f;
+        for (int k = 0; k < 5; ++k) slice.widths[k] = squallWidth(k, sea);
+        if (!checkModel(dir, "squall-33-hull", slice, squallOrigin)) return false;
+    }
     // Over the crest the edge of the cockpit's box stands on the tube, between its inner side and its crown.
     for (const auto& tube : Rib::tubes) {
         const float z = tube.centre.z;
-        if (z < squall.bow || z > squall.stern) continue;
+        if (z < squallStation(1) || z > squall.stern) continue; // ahead of that the deck closes the box
         const float u = 4.f * (z - squall.bow) / (squall.stern - squall.bow);
         const int k = std::min(int(u), 3);
         const float width = glm::mix(squall.widths[k], squall.widths[k + 1], u - k);
@@ -245,6 +247,20 @@ bool squallSoles(const std::filesystem::path& dir) {
     const std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>{in}, {});
     const auto model = quench::assets::readModel(bytes);
     if (!model) return false;
+    // From inside the box ends behind the walls of the wheelhouse and the cabin, up to the height of a man's chest.
+    for (const auto& m : model->meshes) {
+        if (model->materials.at(m.material).name != "Cruiser / Squall cabin") continue;
+        for (const auto& vertex : m.vertices) {
+            const auto p = vertex.position - squallOrigin;
+            if (p.y > 1.1f || p.y < squallCabin.bottom || p.z > .5f) continue;
+            const float u = 4.f * (p.z - squallCabin.bow) / (squallCabin.stern - squallCabin.bow);
+            const int k = std::clamp(int(u), 0, 3);
+            if (u < 0 || std::abs(p.x) > glm::mix(squallCabin.widths[k], squallCabin.widths[k + 1], u - k) - .015f) {
+                std::cerr << "Squall 33 wall outside the cut at " << p.x << ", " << p.y << ", " << p.z << '\n';
+                return false;
+            }
+        }
+    }
     int soles = 0;
     for (const auto& m : model->meshes) {
         if (model->materials.at(m.material).name != "Cruiser / Squall trim") continue;

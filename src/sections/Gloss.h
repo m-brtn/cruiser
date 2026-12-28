@@ -60,4 +60,12 @@ inline void finish(MaterialDesc& m) {
         m.waterLight = true;
 }
 
+// The finishes of Squall 33 that stand in her wheelhouse and her cabin. The upholstery is on the sofa in the cockpit too,
+// which lies in the shade of the tubes.
+inline bool indoors(std::string_view name) {
+    for (const std::string_view word : {"Squall cabin", "Squall dials", "Squall grip", "Squall covers", "/ Helm", "/ Vinyl"})
+        if (name.find(word) != std::string_view::npos) return true;
+    return false;
+}
+
 } // namespace demo::gloss
