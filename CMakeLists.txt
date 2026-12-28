@@ -439,8 +439,8 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     add_test(NAME lanyard COMMAND lanyard_tests)
     add_executable(rib_tests tests/RibTests.cpp)
     target_include_directories(rib_tests PRIVATE src/sections)
-    target_link_libraries(rib_tests PRIVATE quench_glm)
-    add_test(NAME rib COMMAND rib_tests)
+    target_link_libraries(rib_tests PRIVATE quench_audio quench_glm)
+    add_test(NAME rib COMMAND rib_tests "${CMAKE_CURRENT_SOURCE_DIR}/assets_src")
     add_executable(whip_tests tests/WhipTests.cpp)
     target_include_directories(whip_tests PRIVATE src/sections)
     target_link_libraries(whip_tests PRIVATE quench_glm)
@@ -714,7 +714,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             water_bimini water_bimini_fleet water_gate water_gate_fleet water_gate_sound water_jet_gate water_jet_gate_sound
             water_lanyard
             water_tilt water_tilt_shallows water_tilt_bowrider water_tilt_fleet water_tilt_sound
-            water_ignition water_idle water_trim water_engine_menu water_anchor water_squall
+            water_ignition water_idle water_trim water_engine_menu water_anchor water_squall water_hatch_sound
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
             water_gamepad water_trees water_groves water_distance water_coral_garden
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle

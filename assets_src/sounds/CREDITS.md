@@ -14,6 +14,13 @@ each way, as long as the motion of the top.
 Both recordings use OpenAI Sound effects edited for Cruiser: Saltbay. The latch stops, catch, buffers and gasket follow
 Saltwind's `Library/gate_motion.py`. Both boats share the motion and the recordings.
 
+## Squall 33 roof hatch
+
+`squall-33-hatch/Open.wav` and `squall-33-hatch/Close.wav` are the approved
+[Saltwind recordings](https://github.com/m-brtn/saltmarsh/tree/c5808c7f8366c7729a8244c427a7b5a003e6cb27/Library/sounds/squall-33-hatch).
+The bar, seal, sliding pins and panel impacts were generated with OpenAI Sound for Cruiser: Saltbay and edited to
+follow Saltwind's `Library/hatch_motion.py`. Each 3.2 s stroke has 0.2 s of decay.
+
 ## Outboard tilt
 
 The 18 mono WAVs in `outboard-tilt/` come from the [Saltwind outboard tilt collection](https://github.com/m-brtn/saltmarsh/tree/4bf12876b268261456b1ff9336bc06b0735712a8/Library/sounds/outboard-tilt).

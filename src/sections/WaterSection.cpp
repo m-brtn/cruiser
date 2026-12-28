@@ -69,6 +69,7 @@
 #include "OutboardSound.h"
 #include "Pier.h"
 #include "QuayCafe.h"
+#include "RoofHatchSound.h"
 #include "RoofPanel.h"
 #include "SaltwindYard.h"
 #include "ScreenGate.h"
@@ -4950,6 +4951,7 @@ public:
     VehicleAudio m_audio;
     RoofPanel m_roof;
     RoofSound m_roofSound;
+    RoofHatchSound m_hatchSound;
     BiminiSound m_topSound;
     ScreenGateSound m_gateSound;
     const ScreenGate* m_heardGate = nullptr;
@@ -4958,6 +4960,7 @@ public:
     void stopAudio(audio::AudioSystem& mix) {
         m_audio.stop(mix);
         m_roofSound.silence(mix);
+        m_hatchSound.silence(mix);
         m_topSound.silence(mix);
         m_gateSound.silence(mix);
         m_tiltSound.silence(mix);
@@ -5102,6 +5105,7 @@ public:
         if (m_freeze || (m_strategy && m_strategy->paused)) {
             m_audio.stop(mix);
             m_roofSound.silence(mix);
+            m_hatchSound.silence(mix);
             m_topSound.silence(mix);
             m_gateSound.silence(mix);
             m_tiltSound.silence(mix);
@@ -5110,6 +5114,7 @@ public:
         const auto touch = m_roof.advance(dt);
         m_craft.bimini.advance(dt);
         m_craft.gate.advance(dt);
+        const float previousLid = m_craft.hatch.share;
         m_craft.hatch.advance(dt);
         m_craft.tilt.advance(dt, m_craft.tiltLimit(), craftOutboards(m_model) ? tiltLever(*this, m_model) : 0.f);
         // Whoever steers by the chart lets the engine down first.
@@ -5325,6 +5330,10 @@ public:
             m_roofSound.update(mix, m_roof, touch, cruiser.m_boat.transform, std::abs(cruiser.m_throttle), dt);
         else
             m_roofSound.silence(mix);
+        if (hasWheelhouse() && !capsized())
+            m_hatchSound.update(mix, m_craft.hatch, previousLid, m_boat.transform);
+        else
+            m_hatchSound.silence(mix);
         if (m_craft.type == FleetBoat::Jet && !capsized())
             m_topSound.update(mix, m_craft.bimini, m_boat.transform);
         else

@@ -1,10 +1,15 @@
 // The Squall 33's moving gear: her two engines, their hoses, the hatch and the lead of her radio.
 #include "Rib.h"
+#include "RoofHatchSound.h"
+
+#include <quench/core/FileSystem.h>
+#include <quench/core/Jobs.h>
 
 #include <cmath>
 #include <cstdio>
 #include <iostream>
 #include <string_view>
+#include <vector>
 
 namespace {
 using demo::OutboardTilt;
@@ -117,6 +122,80 @@ void hatchRuns() {
     std::printf("hatch opens in %.2f s, %.0f mm aft\n", ticks / 120., 1000 * moved.z);
 }
 
+// Pause one second into opening, resume on the rails and close from the open stops.
+void hatchSound(const char* recordings) {
+    quench::fs::setBackend(quench::fs::makeStdBackend(recordings, {}));
+    quench::JobSystem jobs({.workerThreads = 0});
+    quench::assets::AssetManager files(jobs);
+    quench::audio::AudioSystem mix(jobs, &files);
+    mix.setOffline(true);
+    mix.setListener({.position = {0, 1.4f, -.8f}});
+    demo::RoofHatchSound sound;
+    sound.load(mix);
+    for (int i = 0; i < 1000 && !files.idle(); ++i) files.update();
+    for (const auto& clip : {sound.opens, sound.closes}) {
+        check(clip && clip->data(), "hatch recording loaded");
+        if (!clip || !clip->data()) return;
+        const auto& data = *clip->data();
+        check(data.format.channels == 1 && data.format.sampleRate == 48000, "mono hatch at 48 kHz");
+        check(std::abs(data.duration() - RoofHatch::time - .2) < .0001, "hatch stroke and decay");
+    }
+
+    RoofHatch hatch;
+    std::vector<float> samples;
+    const auto run = [&](int frames, bool paused = false) {
+        for (int i = 0; i < frames; ++i) {
+            if (paused) {
+                sound.silence(mix);
+            } else {
+                const float previous = hatch.share;
+                hatch.advance(1 / 60.f);
+                sound.update(mix, hatch, previous, M(1));
+            }
+            mix.update();
+            mix.mixOffline(1 / 60., &samples);
+        }
+    };
+    // The highest level in either channel over the first 40 ms of each contact.
+    const auto peak = [&](int ms) {
+        float level = 0;
+        const auto first = std::size_t(ms) * 48 * 2;
+        for (auto i = first; i < first + 40 * 48 * 2; ++i) level = std::max(level, std::abs(samples.at(i)));
+        return level;
+    };
+    hatch.open = true;
+    run(60);
+    run(30, true);
+    run(150);
+    check(peak(0) > .05f && peak(1300) == 0 && peak(1500) < .03f, "release only once across a pause");
+    constexpr int pause = 500, closing = 4000;
+    const float stop = peak(pause + 2470);
+    check(stop > .05f && peak(pause + 3140) > .05f, "open stop and catch after resuming", stop);
+    hatch.open = false;
+    run(240);
+    const float seat = peak(closing + 2320);
+    check(seat > stop && peak(closing + 3130) > .05f, "firmer landing and catch on closing", seat);
+    check(peak(7500) == 0 && mix.stats().voices == 0, "hatch silent at rest");
+
+    // Reverse halfway through the slide. The closing clip must end with the lid.
+    hatch.open = true;
+    run(96);
+    hatch.open = false;
+    run(6);
+    check(mix.stats().voices == 2, "both directions during the turn");
+    run(132);
+    check(hatch.share == 0 && mix.stats().voices == 0, "quiet after reversing");
+    const int back = 8000 + int(RoofHatch::gather * 1000);
+    check(peak(back + 2320) > .05f && peak(back + 3130) > .05f, "landing and lock after reversal");
+
+    hatch.open = true;
+    run(96);
+    hatch.open = false;
+    run(3);
+    run(9, true);
+    check(mix.stats().voices == 0, "silence stops both directions during a turn");
+}
+
 // The cord lies still at rest, swings when the boat rolls and comes to rest again. It never leaves its pins.
 void cordSwings() {
     constexpr float dt = 1.f / 120;
@@ -165,11 +244,12 @@ void propellerHoldsTheEngine() {
 }
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     standsAsBuilt();
     gearHolds();
     turnsTheRightWay();
     hatchRuns();
+    if (argc > 1) hatchSound(argv[1]);
     cordSwings();
     propellerHoldsTheEngine();
     if (failures) std::cerr << failures << " checks failed\n";

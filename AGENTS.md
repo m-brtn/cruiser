@@ -213,6 +213,14 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   No dark webbing along the edges.
 - Run bimini_top, water_bimini, water_bimini_touch and water_bimini_fleet.
 
+## Squall 33 roof hatch
+
+- Keep the lid and bar in `RoofHatch` in step with Saltwind's `Library/hatch_motion.py`. The two approved clips in
+  `squall-33-hatch` cover 3.2 s of motion and 0.2 s of decay. If the motion changes, retime both clips and get approval.
+- `RoofHatchSound` follows the moving lid. Listen for the open stops at 2.47 s, the firmer landing at 2.32 s on closing
+  and the final clicks. Reverse on the rails, pause and change boats. Resuming must not replay the release.
+  Run `rib`, `water_hatch_sound`, `water_squall` and `water_squall_touch`.
+
 ## Windscreen gates
 
 - A centre pane that opens needs in Saltwind: the pane as a member of its own with its frame, gasket, keepers and hinge

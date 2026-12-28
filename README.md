@@ -936,6 +936,8 @@ front of it and two Saltwind 400 outboards. She reaches about 56 knots with the 
 10°, and it takes her about half a minute.
 
 - **G** slides the roof hatch, on a gamepad **X**. The bar under the lid turns, the lid lifts to its vent and runs aft.
+  The sound follows the lid. Listen for a muted knock at the open stops and a firmer one when the lid seats on closing.
+  Press again partway through and the sound changes direction with the hatch.
 - **N** switches the searchlight on the roof, on a gamepad D-pad right. In haze its beam shows in the air.
 - **X** lets go the anchor and hauls it in, on a gamepad D-pad left. The windlass pays out the chain over the roller and
   stops at about four times the depth. The plough lies on its side until the pull of the boat digs it in. She lies to the
@@ -954,7 +956,7 @@ and the way her bow climbs and comes down again at speed. The sources of her sha
 0.35 m/s in, 5 kN), the hold of the anchor (3.2 kN with the chain along the bed), the stiffness of the aerials and the
 brightness of the lamps.
 
-Check her with `water_squall`, `water_anchor`, `rib`, `whips` and `anchor_gear`.
+Check her with `water_squall`, `water_squall_touch`, `water_hatch_sound`, `water_anchor`, `rib`, `whips` and `anchor_gear`.
 
 ### Views and graphics
 

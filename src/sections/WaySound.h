@@ -22,7 +22,7 @@ struct WaySound {
     };
 
     quench::assets::AssetRef<quench::audio::SoundAsset> opens, closes;
-    quench::audio::SoundHandle voice{};
+    quench::audio::SoundHandle voice{}, fading{};
     bool moving = false, open = false;
 
     void load(Mix& mix, const char* opening, const char* closing) {
@@ -31,7 +31,7 @@ struct WaySound {
         closes = mix.load(closing);
     }
 
-    void update(Mix& mix, const Way& now, const glm::vec3& position) {
+    void update(Mix& mix, const Way& now, const glm::vec3& position, float resumeAt = 0) {
         if (now.moving && (!moving || open != now.open)) {
             const bool turned = moving;
             quench::audio::PlayParams how{.bus = mix.bus("effects"),
@@ -45,11 +45,21 @@ struct WaySound {
                                                       .doppler = 0}};
             const auto& pass = now.open ? opens : closes;
             if (turned) {
-                mix.stop(voice, now.gather);
-                voice = {};
+                if (fading.valid()) mix.stop(fading);
+                fading = voice;
+                mix.stop(fading, now.gather);
                 const float done = now.open ? now.share : 1 - now.share;
-                if (const auto rest = soundFrom(pass->data(), done * now.time - now.gather))
-                    voice = mix.play(rest, how);
+                resumeAt = done * now.time - now.gather;
+            }
+            if (resumeAt > 0) {
+                // Rejoining a moving part after silence must not replay its release.
+                if (!turned) how.fadeIn = .01f;
+                voice = {};
+                if (!pass.ready()) {
+                    moving = false;
+                    return;
+                }
+                if (const auto rest = soundFrom(pass->data(), resumeAt)) voice = mix.play(rest, how);
             } else {
                 voice = mix.play(pass, how);
             }
@@ -57,11 +67,13 @@ struct WaySound {
         moving = now.moving;
         open = now.open;
         if (voice.valid() && mix.alive(voice)) mix.setPosition(voice, position);
+        if (fading.valid() && mix.alive(fading)) mix.setPosition(fading, position);
     }
 
     void silence(Mix& mix) {
         if (voice.valid()) mix.stop(voice, .08f);
-        voice = {};
+        if (fading.valid()) mix.stop(fading, .08f);
+        voice = fading = {};
         moving = false;
     }
 };
