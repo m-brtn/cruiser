@@ -104,6 +104,17 @@ drives on the speedboat when sizing per-engine state and effects.
 
   [Engine speeds](src/sections/EngineRevs.h) · [Ignition](scenarios/water_ignition.txt) · [Three engines](scenarios/water_triple.txt)
 
+- [ ] **Beach and lift ranges for Sport Cruiser's stern drives.** Today the legs stop at +6°, the end of the running
+  range. [Volvo Penta's D4 manual](https://www.manualslib.com/manual/945581/Volvo-Penta-D4.html?page=60) has two more.
+  - [ ] Check in Saltwind how far the legs can come up before they meet the transom, the swim platform and each other, with
+    the wheel amidships and hard over, at all four levels. Set the upper stop from that and from the manual.
+  - [ ] **Beach**, +6° to +30°: shallow water at 1500 rpm at most, with the intakes under water.
+  - [ ] **Lift**, above +30°: for the mooring. The engines do not start there, and it is not for use while they run.
+  - [ ] Show the ranges as Volvo's instrument does, with the signed angle: TRIM, BEACH with an orange lamp, then a red lamp.
+  - [ ] Carry the thrust, wash, pumps and cooling water through the new range. Extend `water_trim` and `water_express`.
+
+  [Trim today](README.md#trim-and-heel-under-way) · [The legs](src/sections/TwinDrive.h) · [Rules](AGENTS.md#propulsion-and-running-trim-on-a-new-boat)
+
 - [ ] **Rework the background wave splashes.** Listen to waves against the hull with the engine off,
   at idle and under way. Vary the timing and strength with wave contact so repeated splashes sound natural.
   Keep the steady rush of water past the hull and the separate outboard tilt splashes unchanged.

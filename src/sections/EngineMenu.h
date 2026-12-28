@@ -155,11 +155,14 @@ struct EngineMenu {
 
         divider(101);
         const bool stern = trim.lower < 0;
+        // A stern drive shows its angle from level, an outboard the scale of its gauge.
         const float angle = glm::degrees(trim.tilt->angle + trim.lower);
         label(at(16, 123), 19, ink, stern ? "Drive trim" : "Trim & tilt");
         label(at(216, 123), 20, trim.hot ? hud::danger : mint,
-              stern && std::abs(angle) >= .05f ? std::format("{:+.1f}°", angle)
-                                                  : std::format("{:.1f}°", std::abs(angle)), 1);
+              !stern                    ? std::format("{:.1f}", trim.gauge())
+              : std::abs(angle) >= .05f ? std::format("{:+.1f}°", angle)
+                                        : std::format("{:.1f}°", std::abs(angle)),
+              1);
         auto rocker = [&](Rect r, float sign, std::string_view text, std::string_view key) {
             const auto mid = r.center();
             const bool down = sign * trim.tilt->pumpDirection() > 0 || held == (sign < 0 ? Lower : Raise);

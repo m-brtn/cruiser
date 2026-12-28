@@ -90,6 +90,21 @@ float seconds(OutboardTilt& t, int way, float until) {
     return time;
 }
 
+// 0, 10 and 25 as Mercury's gauges are calibrated, whatever the stop of the hull.
+void gauge() {
+    for (const float limit : {OutboardTilt::angler.limit, OutboardTilt::rivaro.limit, glm::radians(70.2f)}) {
+        const auto at = [&](float a) { return OutboardTilt::gauge(a, limit); };
+        check(at(0) == 0 && at(-.01f) == 0, "the gauge right down", at(0));
+        check(std::abs(at(.5f * OutboardTilt::trimRange) - 5) < 1e-4f, "half the trim range",
+              at(.5f * OutboardTilt::trimRange));
+        check(std::abs(at(OutboardTilt::trimRange) - 10) < 1e-4f, "the end of the trim range",
+              at(OutboardTilt::trimRange));
+        check(std::abs(at(limit) - 25) < 1e-4f, "the upper stop", at(limit));
+        for (int i = 1; i <= 100; ++i)
+            check(at(limit * float(i) / 100) > at(limit * float(i - 1) / 100), "it only climbs", i);
+    }
+}
+
 void motion() {
     const float limit = OutboardTilt::angler.limit;
     OutboardTilt t;
@@ -204,6 +219,7 @@ void cooling() {
 
 int main() {
     positions();
+    gauge();
     motion();
     thrust();
     cooling();

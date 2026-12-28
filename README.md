@@ -957,7 +957,7 @@ front of it and two Saltwind 400 outboards. She reaches about 56 knots with the 
   Listen at the bow as the windlass takes up slack, lifts the plough and seats it on the roller.
   The [recordings](assets_src/sounds/CREDITS.md#squall-33-windlass-and-chain) keep their original pitch.
   Longer runs repeat the middle of each recording. The sound follows the wheel through the fall, the slack and a reversal.
-- **E** and **Q** trim and tilt both engines, from 6° under to 64°.
+- **E** and **Q** trim and tilt both engines, from 6° under to 64°. The displays and the line on screen read [0 to 25](#raise-the-outboards).
 - The four displays at the helm are live: the chart, the revs of either engine, speed, depth, heading and the clock. The
   counter overhead shows the chain that is out.
 - The aerials whip and the lead of the radio swings as the boat moves. The aerials of Angler and Sport Cruiser move in the
@@ -1165,8 +1165,11 @@ The three engines of **Angler**, the two of **Squall 33** and the single one of 
 Hold to move them and let go to stop anywhere. Press twice quickly and they run to the stop by themselves. Any press
 ends that. The whole way takes about ten seconds: slowly over the first 20 degrees, twice as fast above them.
 
-- **Up to 20°** is trim. The engines give full power. In calm water the bow rises a little with each step and the boat
-  loses some speed at the end of the range.
+The line on screen and the **Engines** panel read like a Mercury gauge. **0** is right down, **10** is the end of the trim
+range and **25** the upper stop. Above 10 the line says **Trailer**. The scale has no unit and is the same on all three boats.
+
+- **Up to 20°**, or 10 on the gauge, is trim. The engines give full power. In calm water the bow rises a little with each
+  step and the boat loses some speed at the end of the range.
 - **Above 20°** is for shallow water and for the mooring. The engines run slowly, with about a fifth of the power at most,
   and the wheel turns them less and less.
 - **A lever held ahead or astern** for about a second makes the propellers push raised engines back to 20°, and under power they
@@ -1205,9 +1208,11 @@ The sound checks are `outboard_sound` and `water_tilt_sound`.
 ### Trim and heel under way
 
 On **Sport Cruiser**, **E / Q**, **RB / LB** or **UP / DN** trim both stern drives out or in together.
-The display shows the angle from level. The boat starts at 0° and remembers the angle while moored.
-The running range is −5° to +6°. The lower stop for this transom and the rate of 4.5° per second are
-estimates. The pumps reuse the slow hydraulic recording. Beach and trailer positions are outside this model.
+The display shows the angle from level with its sign, as
+[Volvo Penta's instrument](https://www.manualslib.com/manual/945581/Volvo-Penta-D4.html?page=60) does. The boat starts at 0°
+and remembers the angle while moored. The running range is −5° to +6°. The lower stop for this transom and the rate of
+4.5° per second are estimates. The pumps reuse the slow hydraulic recording. Beach and trailer positions are outside this
+model.
 
 Try **Bowrider**, **Angler** and **Sport Cruiser** on calm water. Hold the throttle steady and trim out.
 The propeller shafts direct more force down at the stern and the bow rises. Trim in to bring the bow down.

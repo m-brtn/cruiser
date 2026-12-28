@@ -301,8 +301,11 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   couple the change of pitch to support, wetted area and drag through water. See `PlaningTrim.h` and the
   two paths in `WaterSection::drive` and `FleetBoat::tiltThrust`. Retain the hull's level-shaft calibration.
   Never add planing lift while stopped, backing or airborne. Mark estimates in the code and README.
-- Use E/Q, RB/LB and UP/DN for a powered trim switch. Display the signed angle for stern drives. Preserve
-  the setting at the mooring and keep roof, ignition and camera pads clear of the trim controls.
+- Use E/Q, RB/LB and UP/DN for a powered trim switch. Show each make as its own instrument does.
+  The stern drives of Sport Cruiser show the signed angle from level in degrees, as Volvo Penta's. Outboards read
+  `OutboardTilt::gauge`, the scale of Mercury's gauges: 0 right down, 10 at the end of the trim range, 25 at the upper
+  stop, on screen and on the displays at the helm. No degrees and nothing below zero.
+  Preserve the setting at the mooring and keep roof, ignition and camera pads clear of the trim controls.
 - Extend `water_trim` for each new trim installation. Compare identical throttle runs in calm water, from rest
   through the hump to steady planing. Check speed, pitch, lift and drag at different angles, the stops,
   neutral and restart. Inspect the legs and wash from the side, astern and below while steering.

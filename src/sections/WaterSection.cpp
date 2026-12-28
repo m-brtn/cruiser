@@ -8020,7 +8020,9 @@ private:
         if (!m_squallFaces.ready() || !hull.ready() || hull->parts().empty()) return;
         panel.material = hull->parts()[0].material;
         panel.sheet(*m_scene, m_squallFaces->texture());
-        panel.aboard = {.tilt = m_craft.tilt.angle / Rib::limit, .hours = float(timeOfDay()) / 60.f, .chain = m_craft.anchor.paid()};
+        panel.aboard = {.tilt = OutboardTilt::gauge(m_craft.tilt.angle, Rib::limit) / 25.f,
+                        .hours = float(timeOfDay()) / 60.f,
+                        .chain = m_craft.anchor.paid()};
         panel.live = plot(panel, *this, 2, -1);
     }
 

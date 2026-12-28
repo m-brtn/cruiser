@@ -2,7 +2,7 @@
 // a sheet of 4096 x 2048 with her dials. Saltwind's squall_faces.py draws it, and the places below are its pixels. What
 // stands there as a sample reading is wiped, and the true one written over it.
 //   params[0]  heading in degrees, knots, depth in metres, helm
-//   params[1]  both engines (BridgeDisplay::tachometer), the share of their tilt, the mark of this page (-3)
+//   params[1]  both engines (BridgeDisplay::tachometer), their trim gauge from 0 to 1, the mark of this page (-3)
 //   params[2]  hours of the day, metres of chain out, dimmer
 //   params[3]  the live chart (localChart)
 #ifndef CRUISER_SQUALL_DISPLAY

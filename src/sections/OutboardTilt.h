@@ -71,6 +71,12 @@ struct OutboardTilt {
 
     bool moving() const { return rate != 0; }
     float degrees() const { return glm::degrees(angle); }
+    // What the gauges show, on the scale of Mercury's SmartCraft: 0 with the leg right down, 10 at the end of the trim
+    // range and from there up to 25 at the upper stop, the trailer range. It has no unit and never goes below zero.
+    static float gauge(float a, float limit) {
+        return a <= trimRange ? 10.f * std::max(a, 0.f) / trimRange
+                              : glm::mix(10.f, 25.f, std::min((a - trimRange) / (limit - trimRange), 1.f));
+    }
     float fastShare() const { return glm::smoothstep(trimRange - .02f, trimRange + .06f, angle); }
 
     // The leg can coast after release, or be pushed down by thrust with the switch at rest.

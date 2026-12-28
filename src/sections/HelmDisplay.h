@@ -15,6 +15,7 @@ struct TiltReadout {
     int engines = 1, running = 1;
     bool hot = false; // one of them has no cooling water
     float lower = 0; // signed angle at the lower stop
+    float gauge() const { return OutboardTilt::gauge(tilt->angle, limit); } // of the outboards
 };
 
 // What keeps the anchor of the Squall on board.
@@ -120,11 +121,11 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
         const float limit = tilt->pushed ? OutboardTilt::trimRange : trim.limit; // under power it stops there
         const auto engines = trim.engines > 1 ? "Engines" : "Engine";
         const auto raised = [&](std::string_view state) {
-            return std::format("{} up {:.0f}°, {}", engines, tilt->degrees(), state);
+            return std::format("Trailer {:.1f}, {}", trim.gauge(), state);
         };
         const auto state = trim.hot                                 ? std::string("No cooling water")
                            : tilt->angle <= 0                       ? std::format("{} down", engines)
-                           : tilt->angle <= OutboardTilt::trimRange ? std::format("Trim {:.0f}°", tilt->degrees())
+                           : tilt->angle <= OutboardTilt::trimRange ? std::format("Trim {:.1f}", trim.gauge())
                            : trim.running == 0                      ? raised("off")
                            : trim.running < trim.engines            ? raised(std::format("{} running", trim.running))
                                                                     : raised("slow only");
