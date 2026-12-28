@@ -8,7 +8,7 @@ expect menu_boat == 5
 tap ESCAPE
 tap DOWN
 tap RETURN
-tap DOWN
+tap RIGHT
 tap RETURN
 expect menu_scene == 1
 tap DOWN

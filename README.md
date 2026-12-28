@@ -389,6 +389,8 @@ a fixed capture resolution. **F3** toggles the readout during play.
 The arrow keys, Tab or the D-pad move the white highlight. Enter, Space or **A** choose. The same controls take a
 click or a tap. The white highlight slides between rows and a press briefly compresses the button.
 The hit areas stay in place. Escape quits from the first page. Phones leave **Quit** to the system.
+The first page and its graphics options look out across the empty studio water. A craft appears when you
+open **Select Boat**. The map fills the screen in **Select Scene**.
 
 - **Select Boat** opens the [real-time studio](src/BoatShow.cpp). Use Left and Right or the two arrows to browse
   Sport Cruiser, Cay 172, Jet 190, Bowrider, Squall 33 and Pilot. **Back**, Escape or **B** keeps the displayed craft.
@@ -402,10 +404,12 @@ The hit areas stay in place. Escape quits from the first page. Phones leave **Qu
   In Free cruise, **B** opens this fleet and **F** cycles through it. Each change starts the new craft at the
   chosen point, or at its usual starting berth if no point was chosen. The other five stay out of the water.
 - **Select Scene** offers **Great Bay** at the mouth of the bay, **Archipelago** by the small keys on the same map,
-  and **City** in the home lagoon. Move the highlight to preview the [map](src/MenuChart.cpp) and starting berth.
-  On touch screens, tap another location once to preview it. Choose the highlighted location for its default berth.
+  and **City** in the home lagoon. Use the same arrows as in Select Boat, the Left and Right keys or the D-pad
+  to cycle through the [maps](src/MenuChart.cpp). Hovering leaves the map, zoom and marker in place.
+  **Back**, Escape or **B** keeps the displayed scene. A new scene starts at the default berth unless you confirm
+  a point on the water.
   Switch between **Relief** and **Chart**, drag to pan, and use the wheel or the zoom buttons to change scale.
-  Click or tap open water, then **Use this point** to keep the marker. **Back** cancels the edit.
+  Click or tap open water, then **Use this point** to keep the marker. **Back** discards an unconfirmed marker.
   The preview checks for two metres of surveyed water up to 18 metres either side of the centre and leaves a buffer
   around the pier, bridge, yard, rocks and buoys. These margins are estimates for the entire fleet. The floatplane
   still needs a clear takeoff run in the chosen direction.

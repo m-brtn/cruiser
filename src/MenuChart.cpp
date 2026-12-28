@@ -92,7 +92,7 @@ void MenuChart::fit() {
 
 MenuChart::Rect MenuChart::confirmation() const { return Rect::around(confirmAt, Point(174, 44) * u); }
 
-void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu, float dt) {
+void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu, Rect arrows, float dt) {
     confirmed = false;
     Layer& layer = layers[scene];
     if (!layer.texture) {
@@ -143,10 +143,9 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu
         held = -1;
         rejected = dragging = false;
     }
-    // Keep both control groups opposite the first row. Stack them on narrow screens.
-    const float right = float(safe.x + safe.width) - (menu.min.x - safe.x);
-    const Point top(right - (tall ? 144 : 240) * u, menu.min.y);
-    const Point zoomAt(right - 84 * u, top.y + (tall ? 48 * u : 0.f));
+    // Place the survey controls below the scene selector, clear of the title in portrait.
+    const Point top(arrows.max.x - 240 * u, arrows.max.y + (tall ? 75 : 10) * u);
+    const Point zoomAt = top + Point(156 * u, 0);
     for (int i = 0; i < 2; ++i) {
         buttons[i] = Rect::at(top + Point(i * 72, 0) * u, Point(72, 42) * u);
         buttons[i + 2] = Rect::at(zoomAt + Point(i * 42, 0) * u, Point(42) * u);
@@ -172,7 +171,7 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu
             held = over;
             moved = rejected = false;
             pressedAt = p;
-            dragging = over == -1 && !menu.contains(p);
+            dragging = over == -1 && !menu.contains(p) && !arrows.contains(p);
         } else if (dragging) {
             moved |= glm::distance(p, pressedAt) > 6 * u;
             if (moved) {
@@ -230,7 +229,8 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
             const Point index = glm::round(world(p) / step);
             const Point offset = glm::fract(index * Point(.38197f, .61803f) + Point(index.y, index.x) * .31f);
             const Point q = p + (.24f + .52f * offset) * stride;
-            if (glm::distance(marker, q) < 90 * u || q.y < 100 * u || q.y > window.y - 55 * u) continue;
+            if (glm::distance(marker, q) < 90 * u || q.y < buttons[3].max.y + 16 * u || q.y > window.y - 55 * u)
+                continue;
             const float h = grid.height(world(q));
             if (std::abs(h) < 1.f || (area != 0 && h > 0 && !chart)) continue;
             auto style = type(12, rgb(0xf5ffff, .86f));

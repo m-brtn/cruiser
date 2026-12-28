@@ -57,7 +57,7 @@ public:
     Rect confirmation() const;
     bool confirmed = false;
     void prepare(quench::app::App& app, int count);
-    void update(quench::app::App& app, int scene, int boat, float unit, Rect menu, float dt);
+    void update(quench::app::App& app, int scene, int boat, float unit, Rect menu, Rect arrows, float dt);
     void draw(quench::ui::Canvas& c, quench::ui::FontId font, std::string_view name,
               const class MenuGlass& glass) const;
     bool ready(int scene) const { return area == scene && area >= 0 && bool(layers[area].texture); }

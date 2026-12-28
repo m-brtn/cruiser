@@ -27,6 +27,8 @@ of new and updated models and how to check it in the game.
     Keep the yard and its boats in place.
   - [x] **Float the craft in the studio.** Use the night lights at berth, animate the selection and close
     the progress bar before the squares turn.
+  - [x] **Share the studio water and navigation.** Keep the water empty outside Select Boat and show
+    a full-screen map in Select Scene. Change maps with the arrows and keep the view steady on hover.
   - [ ] **Try it on a phone, with a real gamepad and on an HDR display.** Nobody has.
 
   [How it works](README.md#main-menu) · [Studio checks](devlog/2026-12-28.md#the-menu-studio)

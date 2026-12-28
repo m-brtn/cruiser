@@ -64,7 +64,7 @@ private:
     void act(quench::app::App& app, int item, int part, int way);
     void show(bool settings);
     void load(quench::app::App& app); // the work in slices
-    bool prepareBehind(quench::app::App& app);
+    bool prepareBehind(quench::app::App& app, glm::uvec2 size);
     void renderPage(quench::app::Frame& frame);
     void renderBehind(quench::app::App& app, quench::gpu::CommandBuffer& commands);
 
@@ -92,10 +92,10 @@ private:
     std::optional<DemoGame> m_game;
     std::unique_ptr<BoatShow> m_show;
     MenuChart m_chart;
-    int previewScene() const;
+    bool showingStudio() const;
     bool showingChart() const;
     Page m_page = Page::Home;
-    int m_boat = 0, m_scene = 0;
+    int m_boat = 0, m_scene = 0, m_preview = 0;
     float m_unit = 1, m_titleSize = 0;
     MenuSpring m_highlight, m_press[Cards], m_arrowPress[2];
     float m_highlightAlpha = 1;

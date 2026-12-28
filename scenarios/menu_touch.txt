@@ -37,10 +37,11 @@ expect map_zoom > 1
 touch 193 390 100 -90 24
 wait .1
 expect map_picked == 0
-touch @archipelago
+touch @next
 wait .1
 until map_ready == 1 60
-expect menu_focus == 1
+expect map_scene == 1
+expect map_picked == 0
 touch 195 370
 wait .1
 expect map_picked == 1

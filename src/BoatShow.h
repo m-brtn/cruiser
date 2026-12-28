@@ -29,6 +29,7 @@ public:
     explicit BoatShow(quench::app::App& app);
     ~BoatShow();
     quench::Result<void> init(quench::app::App& app);
+    static constexpr int empty = -1;
     void update(int boat, float dt);
     void render(quench::app::Frame& frame);
     bool ready() const;

@@ -3,6 +3,8 @@ click @scene
 wait .05
 expect menu_page == 2
 until map_ready == 1 60
+expect menu_water == 0
+expect map_scene == 0
 capture bay.png
 click @map_land
 wait .1
@@ -19,30 +21,60 @@ click @zoom_in
 wait .05
 expect map_zoom > 1
 capture nautical.png
+# Hovering either arrow or Back never changes the map, the point or the zoom.
+mouse @next
+wait .25
+expect map_scene == 0
+expect map_picked == 1
+expect map_zoom > 1
+capture hover.png
+mouse @prev
+wait .2
+mouse @back
+wait .2
+expect map_scene == 0
+expect map_picked == 1
+expect map_zoom > 1
 click @zoom_out
 wait .05
 expect map_zoom == 1
 click @relief
 wait .05
 expect map_chart == 0
-tap DOWN
+click @next
 wait .05
 until map_ready == 1 60
 click @map_water
 wait .1
 expect map_picked == 1
+expect map_scene == 1
 capture archipelago.png
-tap DOWN
+tap RIGHT
 wait .05
 until map_ready == 1 60
 click @map_water
 wait .1
 expect map_picked == 1
+expect map_scene == 2
 capture city.png
+tap RIGHT
+until map_ready == 1 60
+expect map_scene == 0
+expect map_picked == 1
+click @prev
+wait .1
+expect map_scene == 2
+gamepad attach
+wait .1
+gamepad button dpright tap
+wait .1
+expect map_scene == 0
 tap ESCAPE
 wait .05
 expect menu_scene == 0
 expect menu_page == 0
+until menu_water == 1 60
+expect show_lamps == 0
 expect map_custom == 0
 click @scene
 wait .1

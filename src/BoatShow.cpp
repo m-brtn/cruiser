@@ -115,7 +115,7 @@ struct BoatShow::Studio {
     // Studio approximation of an anchored craft. Fit the long waves under the waterplane.
     // The short ripples change the reflections without shaking the model or camera.
     M afloat() {
-        surface.evaluate(waves, elapsed);
+        surface.evaluate(waves, waterTime);
         const float k = showBoats[index].scale;
         float height = 0, across = 0, along = 0;
         for (int j = -2; j <= 2; ++j) {
@@ -223,7 +223,7 @@ struct BoatShow::Studio {
     }
     std::array<render::LightId, 12> lights{};
     int index = -1, shot = -1;
-    float elapsed = 0;
+    float elapsed = 0, waterTime = 0;
     bool complete = false, error = false;
 
     explicit Studio(app::App& app)
@@ -357,7 +357,16 @@ void BoatShow::update(int index, float dt) {
         for (const auto& part : m->parts) m->models.removeModel(part.id);
         m->parts.clear();
         m->index = index;
-        m->assemble(showBoats[index].model);
+        if (index >= 0) {
+            m->assemble(showBoats[index].model);
+        } else {
+            m->pool.dryHull = {};
+            m->scene.setWater(m->pool);
+            for (auto& id : m->lights) {
+                if (id) m->scene.removeLight(id);
+                id = {};
+            }
+        }
         m->shot = -1;
         m->elapsed = 0;
         m->complete = m->error = false;
@@ -368,10 +377,38 @@ void BoatShow::update(int index, float dt) {
         m->error = m->manager.stats().failed != 0;
         m->complete = !m->error;
     }
+    m->waterTime += dt;
     if (m->complete) m->elapsed += dt;
 }
 
 void BoatShow::render(app::Frame& frame) {
+    if (m->index < 0) {
+        // A low, empty view across the same studio pool. Keep the brightest reflection off the menu.
+        const bool cut = m->shot < 0;
+        m->shot = 0;
+        const float aspect = float(frame.width) / float(frame.height);
+        const float t = m->waterTime;
+        const V eye(.20f * std::sin(.13f * t), .90f, 4.5f);
+        const auto view = glm::lookAt(eye, V(0, -.10f, 0), V(0, 1, 0));
+        auto strip = [&](int n, V from, float power, float radius) {
+            m->light(n, {.type = LightType::Spot,
+                         .color = V(1),
+                         .intensity = power,
+                         .position = from,
+                         .direction = glm::normalize(V(0, 0, 1) - from),
+                         .range = 24.f,
+                         .innerAngle = .38f,
+                         .outerAngle = 1.15f,
+                         .castsShadows = false,
+                         .sourceRadius = radius});
+        };
+        const float span = std::min(aspect, 2.f);
+        strip(0, {1.14f * span, 2.65f, -7.5f}, 63.f, .95f);
+        strip(1, {-.9f * span, 1.5f, -10.5f}, 8.f, 1.1f);
+        m->renderer->render(m->scene, {.view = view, .fovY = .60f, .nearPlane = .01f, .cut = cut, .time = t},
+                            frame.commands, frame.target, frame.output);
+        return;
+    }
     const bool rib = m->boat.type == FleetBoat::Squall;
     const auto shots = rib       ? std::span<const Shot>(squall)
                        : m->boat ? std::span<const Shot>(jet)
@@ -444,7 +481,7 @@ void BoatShow::render(app::Frame& frame) {
     const V camera(glm::inverse(view)[3]);
     m->waterline(hull, camera);
     m->fixtures.update(m->scene, 0, hull, m->boat.lamps, camera, 1.f);
-    m->renderer->render(m->scene, {.view = view, .fovY = fov, .nearPlane = .01f, .cut = cut, .time = m->elapsed},
+    m->renderer->render(m->scene, {.view = view, .fovY = fov, .nearPlane = .01f, .cut = cut, .time = m->waterTime},
                         frame.commands, frame.target, frame.output);
 }
 } // namespace demo

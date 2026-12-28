@@ -93,13 +93,22 @@ float3 survey(float2 uv) {
 
 float4 menu_fs(FullscreenOut vin) : SV_Target0 {
     const float2 px = vin.uv * screen.xy;
+    if (seen.y < -1.5) {
+        float2 offset = vin.uv - float2(.56, .54);
+        float gain = (1 - .85 * dot(offset, offset)) * seen.x;
+        return float4(game.SampleLevel(linearClamp, vin.uv, 0).rgb * shade(gain), 1);
+    }
     if (seen.y < 0) {
         // In the studio these are the two soft falloffs around the title and arrows.
         float2 a = (px - pill.xy) / pill.zw, b = (px - chart.xy) / chart.zw;
         float gain = 1 - .66 * exp2(-3 * min(dot(a, a), dot(b, b)));
         return float4(game.SampleLevel(linearClamp, vin.uv, 0).rgb * shade(gain), 1);
     }
-    if (seen.y > .5) return float4(shown(survey(chart.xy+vin.uv*chart.zw)),1);
+    if (seen.y > .5) {
+        // Keep white names and controls legible over sunlit sand.
+        float gain = lerp(.46, 1, smoothstep(.42 * pill.y, 1.48 * pill.y, px.y));
+        return float4(shown(survey(chart.xy+vin.uv*chart.zw) * gain), 1);
+    }
     if (turn.y > 0) return float4(wave(px, sprung(px, turn.y)), 1);
     float3 c = seen.xxx;
     if (seen.z > 0) {

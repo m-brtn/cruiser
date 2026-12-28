@@ -4,6 +4,9 @@ wait 1.2
 expect menu_state == 0
 expect loading_screen == 0
 expect menu_focus == 0
+until menu_water == 1 60
+expect show_ready == 0
+expect show_lamps == 0
 capture page.png
 perf_begin page
 wait .5
