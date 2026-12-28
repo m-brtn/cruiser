@@ -103,7 +103,7 @@ int main() {
             const auto gone = drift * float(time);
             showers.at(time, gone);
             for (const auto& s : showers.all())
-                if (s.rain > .5f) least = std::min(least, showers.clouded(s.at, gone));
+                if (s.rain > .5f) least = std::min(least, showers.clouded(s, gone));
         }
         check(least > .6f, "most of the rain falls out of a cloud", least);
     }

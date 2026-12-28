@@ -6605,7 +6605,7 @@ public:
         if (name == "showers") return m_showering ? m_passing.alive() : 0;
         if (name == "shower_clouded") {
             const auto* near = m_showering ? m_passing.nearest(m_boat.position) : nullptr;
-            return near ? double(m_passing.clouded(near->at, m_weather.airOffset())) : 0.0;
+            return near ? double(m_passing.clouded(*near, m_weather.airOffset())) : 0.0;
         }
         if (name == "shower_often") return int(m_showers);
         if (name == "shower_wind") return double(m_showering ? m_passing.freshens(m_boat.position) : 1.f);
@@ -6909,9 +6909,11 @@ public:
             passShowers();
             // It needs a street of clouds over the place, so the weather goes on until one has come. The hour stays.
             const auto air = m_weather.settings().wind;
+            const BayShowers::Shower grown{
+                .at = {v[0], v[1]}, .radius = BayShowers::largest, .reach = BayShowers::widest};
             double later = m_weather.time();
             for (auto gone = m_weather.airOffset();
-                 m_passing.clouded({v[0], v[1]}, gone) < .97f && later < m_weather.time() + 14400.;
+                 m_passing.clouded(grown, gone) < .97f && later < m_weather.time() + 14400.;
                  gone = air.direction * float(air.speed * later))
                 later += 30.;
             if (later != m_weather.time()) m_weather.setTime(later);

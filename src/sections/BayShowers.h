@@ -112,21 +112,23 @@ public:
     // After a leap of the weather, which takes its streets along: the showers look for their places again.
     void forget() { m_known = {}; }
 
-    // The share of a shower's rain that would have a cloud over it at a place, with the air there (Weather::airOffset).
-    float clouded(glm::vec2 at, glm::vec2 air) const {
+    // The share of a shower's rain that has a cloud over it, with the air there (Weather::airOffset).
+    float clouded(const Shower& s, glm::vec2 air) const {
         if (!m_streets) return 1;
         float under = 0, all = 0;
         for (int y = -5; y <= 5; ++y)
             for (int x = -5; x <= 5; ++x) {
-                const glm::vec2 off = glm::vec2(float(x), float(y)) * (.2f * widest);
-                const float falls = 1 - glm::smoothstep(widest - .45f, widest, glm::length(off));
+                const glm::vec2 off = glm::vec2(float(x), float(y)) * (.2f * s.reach);
+                const float falls = 1 - glm::smoothstep(s.reach - .45f, s.reach, glm::length(off));
                 all += falls;
-                if (falls > 0) under += falls * cloudstreets::cover(at + off * largest - air, m_way);
+                if (falls > 0) under += falls * cloudstreets::cover(s.at + off * s.radius - air, m_way);
             }
         return under / all;
     }
 
-    // For checks: moves the showers in time until the first one is `age` seconds old, and puts it over a point.
+    static constexpr float putLife = 900; // s
+    // For checks: moves the showers in time until the first one is `age` of its `putLife` seconds old, and puts it
+    // over a point.
     void bring(glm::vec2 over, float age, double time) {
         const double cycle = std::floor((time + m_ahead) / period);
         m_ahead = cycle * period + age - time;
@@ -177,6 +179,7 @@ private:
                 .rain = between(2, .72f, 1.f)};
         if (m_brought.set && slot == 0 && cycle == m_brought.cycle) {
             t.rain = 1;
+            t.life = putLife; // so that an age stands for the same stage every time
             t.half = m_brought.over + m_drift * (.5f * t.life - m_brought.age);
             return t;
         }
