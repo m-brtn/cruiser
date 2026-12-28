@@ -172,8 +172,9 @@ drives on the speedboat when sizing per-engine state and effects.
   siding and dark frames with wide, divided glazing. Check the [full-view sections](https://www.clopaydoor.com/blog/post/blog/2024/04/25/choosing-full-view-doors-that-complement-your-building-s-exterior)
   against an office storefront, with real reveals, interior shade, entry lights and reflections.
   Survey the four existing house flags on the quay and reuse their wind response.
-  Check the pair flanking the loft at U = 57 m and U = 79 m first. Frame the entrance
-  without blocking the crane, the loft doors or the route beside the basin.
+  Check the pair at U = 57 m and U = 79 m on the north apron first. Frame the
+  entrance and keep the crane and the route beside the basin clear.
+  The old workshop and its forecourt are stored together in Saltwind for a future site.
   Give the flags outside the office tapered poles, halyards, fittings and seats in the paving.
   Study the [Aeolus elevation](https://zeusflagpoles.com/wp-content/uploads/2020/07/Aeolus-25I.pdf) and photographs of waterfront
   installations. Choose the flags, count and spacing with the building. Keep this independent

@@ -7,7 +7,6 @@ original surfaces and all four levels of detail.
 
 | Place | Catalog IDs |
 | --- | --- |
-| Loft and porch | `chair`, `dish`, `mounted`, `paper`, `porch-seat`, `potted` |
 | Shops and apron | `bucket`, `dustbin`, `hose`, `ladder`, `paint-table` |
 | Paint and bench | `brush`, `paint-tin`, `tin` |
 | Entrances and services | `lock`, `panel`, `porch-light`, `side-box`, `junction`, `flood` |
@@ -31,9 +30,10 @@ gives the packaging references. The rack decking reuses the
 same rough wood scan and normal map as the pier boards, with Crosscut
 on the end grain. See the [catalog construction notes](https://github.com/m-brtn/saltmarsh/blob/main/devlog/2026-12-27.md#saltwind-yard).
 
-The marine dispenser, brackets, pipework, storage tanks and two shore
+The marine dispenser, brackets, pipework, storage tanks and six shore
 service posts come from Saltwind's `yard-dispenser-high`,
-`yard-dispenser-mount`, `yard-fuel-lines`,
+`yard-float-service`, `yard-dispenser-mount`, `yard-dispenser-shelter`,
+`yard-fuel-lines`,
 `yard-fuel-pad`, `yard-tank-marine`, `yard-tank-diesel` and
 `yard-shore-service`. Fenrow makes the equipment and Starling supplies
 the fuel. Their wordmarks, the seventeen printed faces,
@@ -41,7 +41,9 @@ their normal map and their combined ambient visibility, roughness and
 metallic map are original Saltwind artwork. The
 [pier drawings](https://github.com/m-brtn/saltmarsh/blob/main/devlog/2026-12-27.md#one-frame-and-a-separate-pier-support)
 and [pedestal notes](https://github.com/m-brtn/saltmarsh/blob/main/devlog/2026-12-27.md#water-and-shore-power-by-the-drawing)
-identify the equipment references and estimated details.
+identify the equipment references and estimated details. See also the
+[outer berth](https://github.com/m-brtn/saltmarsh/blob/main/devlog/2026-12-28.md#the-outer-fuel-berth)
+for the visor, guard hoops, fixed supports and ladder layout.
 
 The four levels of `yard-dispenser` are the low-hose F2 from the same
 pack. They use the overhead F2's finishes. Keep them here for comparison

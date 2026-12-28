@@ -12,14 +12,6 @@ set(yard_models
     yard/buoy-lod1.glb
     yard/buoy-lod2.glb
     yard/buoy-lod3.glb
-    yard/chair-lod0.glb
-    yard/chair-lod1.glb
-    yard/chair-lod2.glb
-    yard/chair-lod3.glb
-    yard/dish-lod0.glb
-    yard/dish-lod1.glb
-    yard/dish-lod2.glb
-    yard/dish-lod3.glb
     yard/dustbin-lod0.glb
     yard/dustbin-lod1.glb
     yard/dustbin-lod2.glb
@@ -28,10 +20,6 @@ set(yard_models
     yard/flood-lod1.glb
     yard/flood-lod2.glb
     yard/flood-lod3.glb
-    yard/flowers-lod0.glb
-    yard/flowers-lod1.glb
-    yard/flowers-lod2.glb
-    yard/flowers-lod3.glb
     yard/hose-lod0.glb
     yard/hose-lod1.glb
     yard/hose-lod2.glb
@@ -64,10 +52,6 @@ set(yard_models
     yard/lock-lod1.glb
     yard/lock-lod2.glb
     yard/lock-lod3.glb
-    yard/mounted-lod0.glb
-    yard/mounted-lod1.glb
-    yard/mounted-lod2.glb
-    yard/mounted-lod3.glb
     yard/paint-table-lod0.glb
     yard/paint-table-lod1.glb
     yard/paint-table-lod2.glb
@@ -80,46 +64,10 @@ set(yard_models
     yard/panel-lod1.glb
     yard/panel-lod2.glb
     yard/panel-lod3.glb
-    yard/paper-lod0.glb
-    yard/paper-lod1.glb
-    yard/paper-lod2.glb
-    yard/paper-lod3.glb
-    yard/planted-1-lod0.glb
-    yard/planted-1-lod1.glb
-    yard/planted-1-lod2.glb
-    yard/planted-1-lod3.glb
-    yard/planted-2-lod0.glb
-    yard/planted-2-lod1.glb
-    yard/planted-2-lod2.glb
-    yard/planted-2-lod3.glb
-    yard/planted-3-lod0.glb
-    yard/planted-3-lod1.glb
-    yard/planted-3-lod2.glb
-    yard/planted-3-lod3.glb
-    yard/planted-4-lod0.glb
-    yard/planted-4-lod1.glb
-    yard/planted-4-lod2.glb
-    yard/planted-4-lod3.glb
-    yard/planted-5-lod0.glb
-    yard/planted-5-lod1.glb
-    yard/planted-5-lod2.glb
-    yard/planted-5-lod3.glb
-    yard/planted-6-lod0.glb
-    yard/planted-6-lod1.glb
-    yard/planted-6-lod2.glb
-    yard/planted-6-lod3.glb
     yard/porch-light-lod0.glb
     yard/porch-light-lod1.glb
     yard/porch-light-lod2.glb
     yard/porch-light-lod3.glb
-    yard/porch-seat-lod0.glb
-    yard/porch-seat-lod1.glb
-    yard/porch-seat-lod2.glb
-    yard/porch-seat-lod3.glb
-    yard/potted-lod0.glb
-    yard/potted-lod1.glb
-    yard/potted-lod2.glb
-    yard/potted-lod3.glb
     yard/saltwind-yard-lod0.glb
     yard/saltwind-yard-lod1.glb
     yard/saltwind-yard-lod2.glb
@@ -132,10 +80,6 @@ set(yard_models
     yard/tin-lod1.glb
     yard/tin-lod2.glb
     yard/tin-lod3.glb
-    yard/yard-aerial-lod0.glb
-    yard/yard-aerial-lod1.glb
-    yard/yard-aerial-lod2.glb
-    yard/yard-aerial-lod3.glb
     yard/yard-air-lod0.glb
     yard/yard-air-lod1.glb
     yard/yard-air-lod2.glb
@@ -300,10 +244,10 @@ set(yard_models
     yard/yard-dispenser-mount-lod1.glb
     yard/yard-dispenser-mount-lod2.glb
     yard/yard-dispenser-mount-lod3.glb
-    yard/yard-dock-cart-lod0.glb
-    yard/yard-dock-cart-lod1.glb
-    yard/yard-dock-cart-lod2.glb
-    yard/yard-dock-cart-lod3.glb
+    yard/yard-dispenser-shelter-lod0.glb
+    yard/yard-dispenser-shelter-lod1.glb
+    yard/yard-dispenser-shelter-lod2.glb
+    yard/yard-dispenser-shelter-lod3.glb
     yard/yard-dock-ladder-lod0.glb
     yard/yard-dock-ladder-lod1.glb
     yard/yard-dock-ladder-lod2.glb
@@ -376,6 +320,10 @@ set(yard_models
     yard/yard-float-finger-b-lod1.glb
     yard/yard-float-finger-b-lod2.glb
     yard/yard-float-finger-b-lod3.glb
+    yard/yard-float-service-lod0.glb
+    yard/yard-float-service-lod1.glb
+    yard/yard-float-service-lod2.glb
+    yard/yard-float-service-lod3.glb
     yard/yard-floating-walk-lod0.glb
     yard/yard-floating-walk-lod1.glb
     yard/yard-floating-walk-lod2.glb
@@ -472,14 +420,6 @@ set(yard_models
     yard/yard-line-lod1.glb
     yard/yard-line-lod2.glb
     yard/yard-line-lod3.glb
-    yard/yard-loft-lod0.glb
-    yard/yard-loft-lod1.glb
-    yard/yard-loft-lod2.glb
-    yard/yard-loft-lod3.glb
-    yard/yard-loft-court-lod0.glb
-    yard/yard-loft-court-lod1.glb
-    yard/yard-loft-court-lod2.glb
-    yard/yard-loft-court-lod3.glb
     yard/yard-machine-bench-lod0.glb
     yard/yard-machine-bench-lod1.glb
     yard/yard-machine-bench-lod2.glb
@@ -496,10 +436,6 @@ set(yard_models
     yard/yard-motor-lod1.glb
     yard/yard-motor-lod2.glb
     yard/yard-motor-lod3.glb
-    yard/yard-oar-rest-lod0.glb
-    yard/yard-oar-rest-lod1.glb
-    yard/yard-oar-rest-lod2.glb
-    yard/yard-oar-rest-lod3.glb
     yard/yard-overhead-lod0.glb
     yard/yard-overhead-lod1.glb
     yard/yard-overhead-lod2.glb
@@ -620,10 +556,6 @@ set(yard_models
     yard/yard-shop-3-lod1.glb
     yard/yard-shop-3-lod2.glb
     yard/yard-shop-3-lod3.glb
-    yard/yard-shore-power-lod0.glb
-    yard/yard-shore-power-lod1.glb
-    yard/yard-shore-power-lod2.glb
-    yard/yard-shore-power-lod3.glb
     yard/yard-shore-service-lod0.glb
     yard/yard-shore-service-lod1.glb
     yard/yard-shore-service-lod2.glb
@@ -636,10 +568,6 @@ set(yard_models
     yard/yard-skip-lod1.glb
     yard/yard-skip-lod2.glb
     yard/yard-skip-lod3.glb
-    yard/yard-slide-guide-lod0.glb
-    yard/yard-slide-guide-lod1.glb
-    yard/yard-slide-guide-lod2.glb
-    yard/yard-slide-guide-lod3.glb
     yard/yard-sling-angler-lod0.glb
     yard/yard-sling-angler-lod1.glb
     yard/yard-sling-angler-lod2.glb
