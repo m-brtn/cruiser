@@ -146,9 +146,14 @@ float4 blur_fs(FullscreenOut vin) : SV_Target0 {
         if (paperWhite > 0) c = pow(saturate(c / paperWhite), 1.0 / 2.2);
         return float4(c, 1);
     }
-    // Gaussian, sigma 3.5 texels. Each linear sample combines two adjacent weights.
-    float3 c = tap(uv) * .114282 + pairAt(uv, 1.46943) * .206778 + pairAt(uv, 3.42905) * .138626
-        + pairAt(uv, 5.38960) * .067485 + pairAt(uv, 7.35155) * .023851 + pairAt(uv, 9.31529) * .006118;
+    // Sigma 1.5 texels (six design points). Keep larger shapes visible through a 40-point button.
+    float3 c = tap(uv) * .26656 + pairAt(uv, 1.3392) * .32303 + pairAt(uv, 3.1743) * .04369;
+    if (stride.y > 0) {
+        // Roll off bright reflections once, after the vertical pass, to keep white labels legible.
+        float luma = dot(c, float3(.2126, .7152, .0722));
+        float peak = max(luma - .32, 0);
+        c *= min(1., (.32 + peak / (1 + 6 * peak)) / max(luma, .001));
+    }
     return float4(c, 1);
 }
 #endif

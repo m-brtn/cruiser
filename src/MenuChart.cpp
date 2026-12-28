@@ -265,7 +265,11 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
     const auto& grid = *layers[area].grid;
     const auto ink = rgb(0x0d2833, .94f), white = rgb(0xf5ffff), mint = rgb(0x83f1d7);
     const auto type = [&](float size, ui::Color color) {
-        return ui::TextStyle{.font = font, .size = size * u, .color = color};
+        return ui::TextStyle{.font = font,
+                             .size = size * u,
+                             .color = color,
+                             .shadow = {0, color.g > .6f ? u : 0.f},
+                             .shadowColor = rgb(0, .45f)};
     };
     const Point marker = project(berth);
     const float step = std::exp2(std::round(std::log2(156 * u / scale)));
@@ -288,7 +292,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
             c.text(q, style, h > 0 ? std::format("+{:.0f}", h) : std::format("{:.1f}", -h), {.5f, .5f});
         }
     }
-    const auto background = rgb(0x080808, .51f);
+    const auto background = rgb(0x161616, .22f);
     const auto label = [&](Point p, std::string_view text, ui::Color color) {
         const auto style = type(13, color);
         glass.rect(c, Rect::around(p, c.measure(style, text) + Point(20, 12) * u), background, 7 * u);
@@ -342,12 +346,12 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         const float high = (narrow ? 82 : 48) * u;
         const Point mid = confirmAt - Point(0, narrow ? 18 * u : 0);
         const auto bar = Rect::around(mid, {width, high});
-        glass.rect(c, bar, rgb(0, .68f), 12 * u);
+        glass.rect(c, bar, background, 12 * u);
         Point pen(bar.min.x + gap, mid.y - (narrow ? 17 * u : 0));
         for (int i = 0; i < 4; ++i) {
             if (narrow) pen = {bar.min.x + gap + (i % 2) * 120 * u, mid.y + (i < 2 ? -17 : 17) * u};
             const auto key = Rect::around(pen + Point(widths[i] * .5f, 0), {widths[i], 23 * u});
-            c.rect(key, white, 6 * u);
+            c.rect(key, rgb(0xffffff, .75f), 6 * u);
             if (sony && i >= 2) {
                 const auto p = key.center();
                 if (i == 2)
@@ -363,7 +367,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         if (rejected) label({mid.x, bar.min.y - 22 * u}, "Choose deeper, open water", white);
     } else {
         if (picks[area]) {
-            glass.rect(c, confirmation(), rgb(0xffffff, .94f), 11 * u);
+            glass.rect(c, confirmation(), rgb(0xffffff, .68f), 11 * u);
             c.text(confirmation().center(), type(16, rgb(0)), "Use this point", {.5f, .5f});
         }
         if (!picks[area] || rejected) {
@@ -371,9 +375,8 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
             const auto pos = confirmation().center() + Point(0, picks[area] ? -46 * u : 0);
             label(pos, hint, white);
         }
-        const auto tint = rgb(0x121212, .69f);
-        glass.rect(c, {buttons[ZoomIn].min, buttons[ZoomOut].max}, tint, 12 * u);
-        glass.rect(c, buttons[View], tint, 12 * u);
+        glass.rect(c, {buttons[ZoomIn].min, buttons[ZoomOut].max}, background, 12 * u);
+        glass.rect(c, buttons[View], background, 12 * u);
         const auto seam = buttons[ZoomIn].max - Point(.5f * buttons[0].size().x, 0);
         c.line(seam - Point(12 * u, 0), seam + Point(12 * u, 0), rgb(0xffffff, .2f), u);
         for (int i = 0; i < int(buttons.size()); ++i) {

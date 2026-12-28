@@ -439,8 +439,8 @@ Changing boats or scenes, opening a page, confirming a point and going back play
 
 [menu.hlsl](shaders/menu.hlsl) draws the background, progress bar and transition.
 In the studio and on the map, [MenuGlass](src/MenuGlass.cpp) blurs a copy of the current frame once for all
-the controls. Only panels and button backgrounds sample it. The arrows and zoom icons show their backgrounds
-on hover or press, and the arrows also show keyboard focus.
+the controls. The menu, map tools, controller guide and specifications let the filtered scene show through.
+The arrows show their backgrounds on hover, press or keyboard focus. Loading uses its own opaque colours.
 [MainMenu.cpp](src/MainMenu.cpp) has the layout, the texts, the buttons and the states. [Slices.h](src/Slices.h) runs the
 loading in short steps between frames, while the pipelines compile on a worker (`gpu::Device::setCompileRunner`). A new
 graphics option goes into [CruiserMenu.h](src/sections/CruiserMenu.h) (`optionNames`, `optionValues`, `choices`, `chosen`

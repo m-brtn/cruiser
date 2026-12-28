@@ -389,13 +389,13 @@ void BoatShow::render(app::Frame& frame) {
         const float aspect = float(frame.width) / float(frame.height);
         const float t = m->waterTime;
         const V eye(.20f * std::sin(.13f * t), .90f, 4.5f);
-        const auto view = glm::lookAt(eye, V(0, -.10f, 0), V(0, 1, 0));
+        const auto view = glm::lookAt(eye, V(0, -.38f, 0), V(0, 1, 0));
         auto strip = [&](int n, V from, float power, float radius) {
             m->light(n, {.type = LightType::Spot,
                          .color = V(1),
                          .intensity = power,
                          .position = from,
-                         .direction = glm::normalize(V(0, 0, 1) - from),
+                         .direction = glm::normalize(V(0, 0, n == 3 ? 3.5f : 1.f) - from),
                          .range = 24.f,
                          .innerAngle = .38f,
                          .outerAngle = 1.15f,
@@ -405,6 +405,9 @@ void BoatShow::render(app::Frame& frame) {
         const float span = std::min(aspect, 2.f);
         strip(0, {1.14f * span, 2.65f, -7.5f}, 63.f, .95f);
         strip(1, {-.9f * span, 1.5f, -10.5f}, 8.f, 1.1f);
+        // Dim reflections to the left give the frosted menu a moving background.
+        strip(2, {-3.05f * span, .75f, -9.5f}, 5.f, 1.15f);
+        strip(3, {-.88f * span, 1.25f, .9f}, 1.1f, .62f);
         m->renderer->render(m->scene, {.view = view, .fovY = .60f, .nearPlane = .01f, .cut = cut, .time = t},
                             frame.commands, frame.target, frame.output);
         return;

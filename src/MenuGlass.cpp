@@ -64,12 +64,15 @@ static ImVec2 im(glm::vec2 p) { return {p.x, p.y}; }
 
 void MenuGlass::rect(ui::Canvas& c, ui::Rect r, ui::Color tint, float radius, float opacity) const {
     if (opacity < .004f) return;
+    // Keep a trace of the original contours and wavelets in the filtered image.
+    constexpr int blurAlpha = 230;
     if (blurred)
         c.list()->AddImageRounded(ImTextureRef(ImTextureID(app::imguiTexture(blurred))), im(r.min), im(r.max),
-                                  im(r.min / window), im(r.max / window), IM_COL32(255, 255, 255, int(255 * opacity)),
-                                  radius);
+                                  im(r.min / window), im(r.max / window),
+                                  IM_COL32(255, 255, 255, int(blurAlpha * opacity)), radius);
     tint.a *= opacity;
     c.rect(r, tint, radius);
+    if (blurred) c.frame(r, ui::rgb(0xffffff, .095f * opacity), 1.f, radius);
 }
 
 } // namespace demo

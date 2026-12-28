@@ -74,7 +74,7 @@ float smooth(double t) {
 }
 Color faded(const Color& c, float alpha) { return {glm::vec3(c), c.a * alpha}; }
 
-Color buttonTint(float lit) { return glm::mix(rgb(0x303030, .78f), rgb(0x484848, .78f), smooth(lit)); }
+Color buttonTint(float lit) { return glm::mix(rgb(0x686868, .24f), rgb(0x888888, .32f), smooth(lit)); }
 
 // ---- icons, `s` high and wide around `at`
 void arrowIcon(Canvas& c, Point at, float s, const Color& ink, float way = 1.f) {
@@ -739,7 +739,11 @@ void MainMenu::ui(App& app) {
 
 // `size`: of the letters, as in the journal's styles. ImGui's is the height of the font's line.
 ui::TextStyle MainMenu::type(float size, const Color& color) const {
-    return {.font = m_font, .size = 1.366f * size, .color = color};
+    return {.font = m_font,
+            .size = 1.366f * size,
+            .color = color,
+            .shadow = {0, color.g > .6f && m_state == State::Page ? m_unit : 0.f},
+            .shadowColor = rgb(0, .45f)};
 }
 // Around what the keys and buttons choose.
 void MainMenu::drawMenu(Canvas& c) const {
@@ -761,7 +765,7 @@ void MainMenu::drawMenu(Canvas& c) const {
         const bool start = i == Start && m_page != Page::Scenes;
         const bool accent = start || i == Quit;
         const float lit = smooth(m_cardLit[i]);
-        const auto tint = accent ? glm::mix(buttonTint(0), start ? rgb(0x8af6d6, .96f) : rgb(0xff2878, .96f), lit)
+        const auto tint = accent ? glm::mix(buttonTint(0), start ? rgb(0x8af6d6, .72f) : rgb(0xff2878, .78f), lit)
                                  : buttonTint(m_cardLit[i]);
         m_glass.rect(c, Rect::around(r.center(), r.size() * push), tint, cardRadius * u);
         const auto scale = c.transform(r.center(), 0, push, 1);
@@ -809,7 +813,7 @@ void MainMenu::drawMenu(Canvas& c) const {
     c.text(m_title + Point(0, title + .62f * m_titleSize + 15 * u), caption(16 * u, .83f), boat.kind, {0, .5f});
     const char* keys[]{"Length", plane ? "Span" : "Beam", plane ? "Propulsion" : "Drive"};
     const char* values[]{boat.length, boat.beam, boat.drive};
-    m_glass.rect(c, m_specs, rgb(0x121212, .55f), 9 * u);
+    m_glass.rect(c, m_specs, rgb(0x181818, .23f), 9 * u);
     for (int i = 0; i < 3; i++) {
         const float y = m_specs.min.y + (24 + 27 * i) * u;
         c.text({m_specs.min.x + 16 * u, y}, type(13 * u, faded(kWhite, .72f)), keys[i], {0, .5f});
@@ -824,7 +828,7 @@ void MainMenu::drawOptions(Canvas& c) {
     constexpr const char* names[]{"Back", "Graphics", "Controls"};
     for (int i = 0; i < Sections; ++i) {
         const auto r = m_tabs[i];
-        const auto tint = i == m_section ? glm::mix(rgb(0x686868, .82f), rgb(0x848484, .86f), smooth(m_tabLit[i]))
+        const auto tint = i == m_section ? glm::mix(rgb(0xbcbcbc, .34f), rgb(0xd0d0d0, .41f), smooth(m_tabLit[i]))
                                          : buttonTint(m_tabLit[i]);
         m_glass.rect(c, r, tint, cardRadius * u);
         c.text({r.min.x + 16 * u, r.center().y}, type(15 * u, kWhite), names[i], {0, .5f});
@@ -870,7 +874,7 @@ void MainMenu::drawOption(Canvas& c, int i) {
         c.text(control.center(), type(.93f * text, faded(kGray, .8f)), off, {.5f, .5f});
         return;
     }
-    c.rect(control, rgb(0, .4f), radius);
+    c.rect(control, rgb(0, .27f), radius);
 
     // Show all values side by side where there is room.
     std::array<float, kParts> widths{};
@@ -915,7 +919,7 @@ void MainMenu::drawOption(Canvas& c, int i) {
         const float edge = .08f * high;
         c.rect(Rect{{control.min.x + option.from + edge, control.min.y + edge},
                     {control.min.x + option.to - edge, control.max.y - edge}},
-               kWhite, radius - edge);
+               faded(kWhite, .74f), radius - edge);
     }
     for (int n = 0; n < choices.count; ++n) {
         const Rect& part = option.parts[std::size_t(n)];
