@@ -147,4 +147,19 @@ up W
 expect boat_x > -2274
 expect boat_speed > 3
 expect yard_depth > 4
+
+# Across the water the dispenser can still reflect outside four cone lengths.
+# Keep a depth map there, even when the small pool is well behind the bow.
+set manual_graphics on
+set quality medium
+set time_of_day 22
+set drone -2248,4,-2707,266.730,-0.817,44
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .72
+expect yard_shadow_pools > 0
+expect yard_shadow_pools <= 4
+expect local_shadow_layers > 0
+expect local_shadow_layers <= 4
 quit

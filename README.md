@@ -729,12 +729,19 @@ Run `ctest --preset release -R '^(isles_yard|berth_clearance)'` for the short ch
 The [fuel pier run](scenarios/isles_yard_fuel.txt) brings Sport Cruiser
 and Angler 28 to the same point in opposite directions. It checks the
 mounting by day, both blue pools and the light on the registers at night.
+The last view looks back across the water. The dispenser's short cone
+can show in the water up to 34 m from the eye. Keep the lamp in the
+shadow selection over that distance.
 The 124 directional yard lamps share up to four local shadow maps. They
 are ranked by the pool of light visible from the boat, including light
 from behind the camera. The high and medium wave settings use maps of
 2048 and 1024 pixels per side. Low uses one 512-pixel map and Off uses
 none. The ten small diffusers use point lights. At every detail level
 the solid yard models still cast into the sun and lamp maps.
+These passes can use the positions of the rigid parts directly. The
+flags and mooring lines repeat the same bends used for the visible
+cloth and ropes. Check the moving shadows as the wind changes in
+[the yard run](scenarios/isles_yard.txt).
 Run `python3 tools/check_yard_shadows.py build/release/checks/isles_yard_shadows`
 with Pillow to measure the shadows of the cylinder cart, bin and tool
 cabinet by day, the lift truck under a mast at night and the light

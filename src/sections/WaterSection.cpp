@@ -936,9 +936,13 @@ public:
         };
     }
 
-    auto marineFinish(SurfaceId surface, SurfaceId wet, SurfaceId yard = {}, TextureId aggregate = {}) const {
-        return [this, surface, wet, yard, aggregate](std::string_view path, MaterialDesc& material) {
-            if (path.starts_with("yard/")) return m_yard.finish(material, yard, aggregate);
+    auto marineFinish(SurfaceId surface, SurfaceId wet, SurfaceId yard = {}, SurfaceId yardRig = {},
+                      TextureId aggregate = {}) const {
+        return [this, surface, wet, yard, yardRig, aggregate](std::string_view path, MaterialDesc& material) {
+            if (path.starts_with("yard/")) {
+                const bool moving = path.starts_with("yard/yard-flag-lod") || path.starts_with("yard/yard-line-lod");
+                return m_yard.finish(material, moving ? yardRig : yard, aggregate);
+            }
             if (surface && path.starts_with("vessels/jet-190-hull-") &&
                 (material.name == "Cruiser / Bluefin" || material.name == "Cruiser / Gelcoat")) {
                 material.surface = surface;
@@ -3699,7 +3703,7 @@ public:
         const auto aggregate = roadMix(s);
         if (!aggregate) return Error{aggregate.error()};
         Slices::breathe();
-        if (m_isles) scanSettings.configureMaterial = marineFinish(c.sand, c.hull, c.yard, *aggregate);
+        if (m_isles) scanSettings.configureMaterial = marineFinish(c.sand, c.hull, c.yard, c.yardRig, *aggregate);
         textures::configure(scanSettings, m_menu->textures(), c.app.mobile());
         m_scans.emplace(s, *m_manager, scanSettings);
         loadMarineFinishes();

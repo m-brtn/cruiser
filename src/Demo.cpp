@@ -210,16 +210,22 @@ Result<void> DemoGame::init(App& app) {
     });
     if (!woodShade) return Error{woodShade.error()};
     Slices::breathe();
-    const auto yard = m_renderer->addSurface({
+    render::SurfaceDesc yardDesc{
         .vertexShader = shaders::demo_yard.find("surface_vs"),
         .fragmentShader = shaders::demo_yard.find("surface_fs"),
         .basicFragmentShader = shaders::demo_yard.find("surface_basic_fs"),
         .localShadowFragmentShader = shaders::demo_yard.find("surface_local_shadows_fs"),
-        .shadowVertexShader = shaders::demo_yard.find("surface_shadow_vs"),
         .gbufferShader = shaders::demo_yard.find("surface_gbuffer_fs"),
         .name = "Saltwind yard",
-    });
+    };
+    const auto yard = m_renderer->addSurface(yardDesc);
     if (!yard) return Error{yard.error()};
+    Slices::breathe();
+    // Only the moving fabric and ropes need to repeat the wind or sag in a shadow pass.
+    yardDesc.shadowVertexShader = shaders::demo_yard.find("surface_shadow_vs");
+    yardDesc.name = "Saltwind flags and lines";
+    const auto yardRig = m_renderer->addSurface(yardDesc);
+    if (!yardRig) return Error{yardRig.error()};
     Slices::breathe();
     const auto hillGrass = m_renderer->addSurface({
         .vertexShader = shaders::demo_baygrass.find("surface_vs"),
@@ -249,7 +255,7 @@ Result<void> DemoGame::init(App& app) {
     if (!surface) return Error{surface.error()};
     m_context.emplace(Context{app,  *m_renderer, checker, plants, canopy,     shore,      sand,  breaker,
                               wash, *surface,    bridge,  inlay,  cay,        garden,     cloth, bulkhead,
-                              hull, plume,       bay,     *woods, *woodShade, *hillGrass, *yard});
+                              hull, plume,       bay,     *woods, *woodShade, *hillGrass, *yard, *yardRig});
     m_context->cruiserMenu = std::move(m_graphics);
     m_context->strategyWidth = m_flags.strategyWidth;
     m_context->detailHud = m_flags.fps;

@@ -557,7 +557,10 @@ void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float le
             const auto v = lamp.desc.position - waterEye;
             const float distance = glm::length(v);
             const float range = lamp.desc.range;
-            const float reach = lamp.key ? (lamp.shop ? 57.f : range * 4.f) : std::min(28.f, range + 8.f);
+            // The dispenser's short cone can still show in the water astern.
+            // Keep it eligible for a depth map while its highlight is in range.
+            const float reach = lamp.key ? (lamp.shop ? 57.f : std::max(range * 4.f, lamp.desc.highlightRange))
+                                         : std::min(28.f, range + 8.f);
             if (distance > reach * (lamp.shadow ? 1.12f : 1.f)) continue;
             const auto centre = v + lamp.desc.direction * (.44f * range);
             const float front = glm::smoothstep(-.44f * range, .14f * range, glm::dot(centre, forward));
