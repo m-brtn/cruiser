@@ -6,7 +6,6 @@
 #include <quench/gpu/CommandBuffer.h>
 #include <quench/gpu/Device.h>
 
-#include <array>
 #include <utility>
 
 namespace demo {
@@ -71,14 +70,6 @@ void MenuGlass::rect(ui::Canvas& c, ui::Rect r, ui::Color tint, float radius, fl
                                   radius);
     tint.a *= opacity;
     c.rect(r, tint, radius);
-}
-
-void MenuGlass::strip(ui::Canvas& c, ui::Rect r, ui::Color tint, float skew) const {
-    const glm::vec2 off(skew, 0), a = r.min + off, b(r.max.x, r.min.y), d(r.min.x, r.max.y), e = r.max - off;
-    if (blurred)
-        c.list()->AddImageQuad(ImTextureRef(ImTextureID(app::imguiTexture(blurred))), im(a), im(b), im(e), im(d),
-                               im(a / window), im(b / window), im(e / window), im(d / window));
-    c.polygon(std::array{a, b, e, d}, tint);
 }
 
 } // namespace demo

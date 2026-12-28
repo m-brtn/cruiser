@@ -88,11 +88,7 @@ void MenuChart::fit() {
     centre = glm::clamp(centre, lo, glm::max(lo, g.origin + (g.side - 1) * g.cell - half));
 }
 
-MenuChart::Rect MenuChart::confirmation() const {
-    const Point pos = window.y > window.x ? Point(window.x * .5f, buttons[0].max.y + 34 * u)
-                                          : Point(window.x * .5f, window.y - 46 * u);
-    return Rect::around(pos, Point(174, 44) * u);
-}
+MenuChart::Rect MenuChart::confirmation() const { return Rect::around(confirmAt, Point(174, 44) * u); }
 
 void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu) {
     confirmed = false;
@@ -145,10 +141,15 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu
         held = -1;
         rejected = dragging = false;
     }
-    const Point top(float(safe.x) + (tall ? .5f * safe.width - 118 * u : safe.width - 274 * u),
-                    safe.y + (tall ? 20 : 39) * u);
-    for (int i = 0; i < 4; i++)
-        buttons[i] = Rect::at(top + Point(i < 2 ? i * 72 : 156 + 42 * (i - 2), 0) * u, Point(i < 2 ? 72 : 42, 42) * u);
+    // Keep both control groups opposite the first row. Stack them on narrow screens.
+    const float right = float(safe.x + safe.width) - (menu.min.x - safe.x);
+    const Point top(right - (tall ? 144 : 240) * u, menu.min.y);
+    const Point zoomAt(right - 84 * u, top.y + (tall ? 48 * u : 0.f));
+    for (int i = 0; i < 2; ++i) {
+        buttons[i] = Rect::at(top + Point(i * 72, 0) * u, Point(72, 42) * u);
+        buttons[i + 2] = Rect::at(zoomAt + Point(i * 42, 0) * u, Point(42) * u);
+    }
+    confirmAt = {safe.x + safe.width * .5f, safe.y + safe.height - 46 * u};
     const auto& in = app.input();
     const auto magnify = [&](Point p, float factor) {
         const Point fixed = world(p);
@@ -271,7 +272,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
     if (!picks[area] || rejected) {
         const auto hint = rejected ? "Choose deeper, open water" : "Pick a starting point on the water";
         const auto style = type(14, rgb(0xffffff));
-        const auto pos = confirmation().center() + Point(0, picks[area] ? (window.y > window.x ? 46 : -46) * u : 0);
+        const auto pos = confirmation().center() + Point(0, picks[area] ? -46 * u : 0);
         glass.rect(c, Rect::around(pos, c.measure(style, hint) + Point(26, 16) * u), background, 10 * u);
         c.text(pos, style, hint, {.5f, .5f});
     }

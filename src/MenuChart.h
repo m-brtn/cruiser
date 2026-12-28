@@ -33,7 +33,7 @@ class MenuChart {
     };
     std::array<Layer, 3> layers;
     int area = -1;
-    Point centre{}, window{}, berth{};
+    Point centre{}, window{}, berth{}, confirmAt{};
     float scale = 1, zoom = 1, u = 1, yaw = 0;
     int held = -1, hovered = -1;
     std::array<Rect, 4> buttons{};

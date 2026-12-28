@@ -12,7 +12,6 @@ public:
     void clear();
     void filter(quench::app::Frame& frame, const quench::gpu::Texture& source, const quench::gpu::Sampler& sampler);
     void rect(quench::ui::Canvas& c, quench::ui::Rect r, quench::ui::Color tint, float radius, float opacity = 1) const;
-    void strip(quench::ui::Canvas& c, quench::ui::Rect r, quench::ui::Color tint, float skew) const;
 
 private:
     quench::gpu::GraphicsPipeline pipeline;

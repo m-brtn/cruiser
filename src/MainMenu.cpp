@@ -56,6 +56,8 @@ constexpr int sceneCount = 2;
 #else
 constexpr int sceneCount = 3;
 #endif
+constexpr float cardRadius = 12.f;
+
 enum class Cue { Move, Enter, Back };
 void cue([[maybe_unused]] App& app, [[maybe_unused]] Cue sound) {
 #if CRUISER_MENU_AUDIO
@@ -196,7 +198,12 @@ void MainMenu::go(State state) {
 }
 
 void MainMenu::layout(const App& app) {
+    const int oldCount = navItems();
     m_window = {float(app.windowWidth()), float(app.windowHeight())};
+    if (m_page == Page::Boats && oldCount != navItems()) {
+        m_focus = m_focus >= oldCount ? navItems() + m_focus - oldCount : 0;
+        m_hover = m_held = -1;
+    }
     const app::WindowRect safe = app.safeArea();
     const bool tall = m_window.y > m_window.x;
     m_waveUnit = std::max(.5f, std::min(m_window.y / (tall ? 780.f : 720.f), m_window.x / (tall ? 390.f : 1080.f)));
@@ -218,17 +225,19 @@ void MainMenu::layout(const App& app) {
     const Point corner(safe.x, safe.y);
     const float u = m_unit = std::min(
         {w / (tall ? 360.f : 760.f), h / (tall ? 640.f : 420.f), std::max(.85f, std::min(w / 1280.f, h / 720.f))});
-    const float inset = tall ? 20 * u : std::min(h / 15, 48 * u);
-    const float x = tall ? .5f * w - 136 * u : std::min(w / 24, 54 * u);
-    const float y = tall && m_page == Page::Scenes ? h - 230 * u : .5f * (h - (54 * pageItems() - 6) * u);
-    for (int i = 0; i < Cards; ++i) m_cards[i] = Rect::at(corner + Point(x, y + 54 * u * i), Point(272, 48) * u);
+    const float inset = tall ? 20 * u : std::min(h / 17, 36 * u);
+    const float width = (tall ? 158 : 184) * u;
+    const float height = std::max(40 * u, app.mobile() ? 44.f : 0.f);
+    const float x = tall ? inset : std::min(w * .028f, 36 * u);
+    for (int i = 0; i < Cards; ++i)
+        m_cards[i] = Rect::at(corner + Point(x, inset + (height + 5 * u) * i), Point(width, height));
     if (m_page == Page::Boats) {
-        const float left = tall ? inset : x;
-        m_title = corner + Point(left, tall ? 88 * u : inset);
-        m_cards[0] = Rect::at(corner + Point(left, tall ? inset : inset + 128 * u), Point(135, 46) * u);
-        for (int i = 1; i <= 2; ++i)
-            m_cards[i] = Rect::at(corner + Point(w - left - (i == 1 ? 156 : 46) * u, inset), Point(46) * u);
-        const Point end = corner + Point(w - left, h - inset);
+        const float stage = tall ? x : x + width + 48 * u;
+        m_title = corner + Point(stage, tall ? 88 * u : inset);
+        m_titleSize = tall ? std::min(.096f * w, 46 * u) : std::clamp(.065f * (w - stage - x), 36 * u, 62 * u);
+        for (int i = 0; i < 2; ++i)
+            m_arrows[i] = Rect::at(corner + Point(w - x - (i == 0 ? 164 : 46) * u, inset), Point(46) * u);
+        const Point end = corner + Point(w - x, h - inset);
         m_specs = {end - Point(224, 102) * u, end};
     }
 
@@ -254,13 +263,15 @@ bool MainMenu::showingChart() const { return m_page == Page::Scenes && m_chart.r
 
 int MainMenu::items() const { return m_settings ? m_graphics->optionCount() + 1 : pageItems(); }
 
-int MainMenu::pageItems() const {
-    if (m_page == Page::Boats) return 3;
+int MainMenu::pageItems() const { return navItems() + (m_page == Page::Boats ? 2 : 0); }
+
+int MainMenu::navItems() const {
+    if (m_page == Page::Boats && m_window.y > m_window.x) return 1;
     if (m_page == Page::Scenes) return sceneCount + 1;
     return m_canQuit ? Cards : Quit;
 }
 Rect MainMenu::item(int i) const {
-    if (!m_settings) return m_cards[std::size_t(i)];
+    if (!m_settings) return i < navItems() ? m_cards[i] : m_arrows[i - navItems()];
     return i == m_graphics->optionCount() ? m_back : m_options[std::size_t(i)].card;
 }
 
@@ -293,18 +304,21 @@ void MainMenu::show(bool settings) {
 void MainMenu::act(App& app, int i, int part, int way) {
     if (!m_settings) {
         m_held = -1;
-        if (m_page != Page::Boats || i == 0) m_hover = -1;
-        if (m_page == Page::Boats) {
-            if (i == 0) {
-                cue(app, Cue::Back);
-                m_page = Page::Home;
-                m_focus = SelectBoat;
-            } else {
-                cue(app, Cue::Move);
-                const int n = int(std::size(showBoats));
-                m_boat = (m_boat + n + (i == 1 ? -1 : 1)) % n;
-            }
+        if (m_page == Page::Boats && i >= navItems()) {
+            cue(app, Cue::Move);
+            const int n = int(std::size(showBoats));
+            m_boat = (m_boat + n + (i == navItems() ? -1 : 1)) % n;
             return;
+        }
+        m_hover = -1;
+        if (m_page == Page::Boats) {
+            // Back takes the first slot. The remaining rows work just as on the home page.
+            m_page = Page::Home;
+            if (i == SelectBoat) {
+                cue(app, Cue::Back);
+                m_focus = SelectBoat;
+                return;
+            }
         }
         if (m_page == Page::Scenes) {
             cue(app, i == sceneCount ? Cue::Back : Cue::Enter);
@@ -381,9 +395,10 @@ void MainMenu::choose(App& app) {
         for (int i = 0; i < items(); ++i) {
             const Rect r = item(i);
             if (!r.contains(p)) continue;
-            if (m_settings || (m_page == Page::Boats && i)) return i;
-            const float edge = 13 * m_unit * (r.max.y - p.y) / r.size().y;
-            if (p.x >= r.min.x + edge && p.x <= r.max.x - 13 * m_unit + edge) return i;
+            if (m_settings || i >= navItems()) return i;
+            const float radius = cardRadius * m_unit;
+            const Point inner = .5f * r.size() - Point(radius);
+            if (glm::length(glm::max(glm::abs(p - r.center()) - inner, Point(0))) <= radius) return i;
         }
         return -1;
     };
@@ -445,8 +460,8 @@ void MainMenu::choose(App& app) {
         return show(true);
     }
     if (m_page == Page::Boats) {
-        if (pressed({SDL_SCANCODE_LEFT}, Pad::DpadLeft)) return act(app, 1, -1, 0);
-        if (pressed({SDL_SCANCODE_RIGHT}, Pad::DpadRight)) return act(app, 2, -1, 0);
+        if (pressed({SDL_SCANCODE_LEFT}, Pad::DpadLeft)) return act(app, navItems(), -1, 0);
+        if (pressed({SDL_SCANCODE_RIGHT}, Pad::DpadRight)) return act(app, navItems() + 1, -1, 0);
     }
     if (pressed({SDL_SCANCODE_RIGHT}, Pad::DpadRight)) move(beside(focus, {1, 0}));
     if (pressed({SDL_SCANCODE_LEFT}, Pad::DpadLeft)) move(beside(focus, {-1, 0}));
@@ -551,12 +566,20 @@ void MainMenu::update(App& app, double frameDt) {
         const auto page = m_page;
         choose(app);
         if (page != m_page) layout(app);
-        for (int i : {1, 2}) {
+        for (int i = 0; i < Cards; ++i) {
+            const float lit = m_focus == i && i < navItems() ? 1.f : 0.f;
+            if (page != m_page)
+                m_cardLit[i] = lit;
+            else
+                towards(m_cardLit[i], lit, 19);
+        }
+        for (int j = 0; j < 2; ++j) {
+            const int i = navItems() + j;
             const bool lit = m_hover == i || m_held == i || (m_keys && m_focus == i);
             if (m_page == Page::Boats)
-                towards(m_arrowLit[i - 1], lit ? 1.f : 0.f, 24);
+                towards(m_arrowLit[j], lit ? 1.f : 0.f, 24);
             else
-                m_arrowLit[i - 1] = 0;
+                m_arrowLit[j] = 0;
         }
         if (m_page == Page::Scenes) {
             m_chart.update(app, previewScene(), m_boat, m_unit, {m_cards[0].min, m_cards[sceneCount].max});
@@ -687,40 +710,47 @@ void MainMenu::drawMenu(Canvas& c) const {
     const auto& boat = showBoats[m_boat];
     const bool plane = boat.model == ShowModel::Cay;
     const auto logo = [&](int row, Point at, float width) {
-        const Point size(width * u, width * u * 320 / 1024);
+        const Point size(width, width * 320 / 1024);
         c.image(app::imguiTexture(m_makers), Rect::at(at - Point(0, .5f * size.y), size), kWhite, {0, row / 3.f},
                 {1, (row + 1) / 3.f});
     };
     constexpr const char* labels[]{"Select Boat", "Select Scene", "Start", "Quit"};
     constexpr const char* scenes[]{"Great Bay", "Archipelago", "City"};
-    for (int i = 0; i < (boats ? 1 : pageItems()); ++i) {
+    for (int i = 0; i < navItems(); ++i) {
         const Rect r = m_cards[i];
-        const bool active = m_focus == i;
-        const auto fill = active ? faded(kWhite, .96f) : showingChart() ? rgb(0x080808, .55f) : rgb(0x3e4144, .55f);
-        m_glass.strip(c, r, fill, 13 * u);
-        const char* label = m_page == Page::Home ? labels[i] : boats || i == sceneCount ? "Back" : scenes[i];
-        c.text(r.center(), type(16 * u, active ? black : kWhite), label, {.5f, .5f});
+        const float light = smooth(m_cardLit[i]);
+        const auto base = m_page == Page::Scenes ? rgb(0x0d0e10, .58f) : rgb(0x303235, .62f);
+        const auto fill = glm::mix(base, faded(kWhite, .98f), light);
+        m_glass.rect(c, r, fill, cardRadius * u);
+        const char* label = m_page == Page::Scenes     ? (i == sceneCount ? "Back" : scenes[i])
+                            : boats && i == SelectBoat ? "Back"
+                                                       : labels[i];
+        c.text({r.min.x + 16 * u, r.center().y}, type(15 * u, light > .48f ? black : kWhite), label, {0, .5f});
     }
     if (!boats) return;
     const bool bluefin = boat.model == ShowModel::Bowrider || boat.model == ShowModel::Jet;
     // The pilot launch has no identified builder in the catalogue.
-    if (boat.model != ShowModel::Pilot)
-        logo(bluefin ? 2 : plane ? 1 : 0, m_title + Point(-5, 15) * u, bluefin ? 119 : plane ? 110 : 172);
+    const float mark = std::clamp(.5f * m_titleSize, 19 * u, 31 * u);
+    const bool maker = boat.model != ShowModel::Pilot;
+    if (maker) {
+        const float width = mark * (bluefin || plane ? 3.68f : 6.54f);
+        logo(bluefin ? 2 : plane ? 1 : 0, m_title + Point(-width / 32, mark * .5f), width);
+    }
     const auto caption = [&](float pt, float opacity = 1.f) {
-        auto style = type(pt * u, faded(kWhite, opacity));
+        auto style = type(pt, faded(kWhite, opacity));
         style.shadow = {0, 1.5f * u};
         return style;
     };
-    const float title = boat.model == ShowModel::Pilot ? 18 : 59;
-    c.text(m_title + Point(0, title) * u, caption(32), boat.name, {0, .5f});
-    c.text(m_title + Point(0, title + 30) * u, caption(15, .81f), boat.kind, {0, .5f});
+    const float title = (maker ? mark + .12f * m_titleSize : 0) + .5f * m_titleSize;
+    c.text(m_title + Point(0, title), caption(m_titleSize), boat.name, {0, .5f});
+    c.text(m_title + Point(0, title + .62f * m_titleSize + 15 * u), caption(16 * u, .83f), boat.kind, {0, .5f});
     const int count = int(std::size(showBoats));
-    const Point mid = .5f * (m_cards[1].center() + m_cards[2].center());
-    c.text(mid, caption(14, .85f), std::format("{:02} / {:02}", m_boat + 1, count), {.5f, .5f});
-    for (int i = 1; i <= 2; ++i) {
-        const auto r = m_cards[i];
-        m_glass.rect(c, r, faded(kWhite, .13f), 11 * u, m_arrowLit[i - 1]);
-        const float way = i == 1 ? -1.f : 1.f;
+    const Point mid = .5f * (m_arrows[0].center() + m_arrows[1].center());
+    c.text(mid, caption(14 * u, .85f), std::format("{:02} / {:02}", m_boat + 1, count), {.5f, .5f});
+    for (int i = 0; i < 2; ++i) {
+        const auto r = m_arrows[i];
+        m_glass.rect(c, r, faded(kWhite, .13f), 13 * u, m_arrowLit[i]);
+        const float way = i == 0 ? -1.f : 1.f;
         arrowIcon(c, r.center() + Point(0, u), 21 * u, rgb(0, .45f), way);
         arrowIcon(c, r.center(), 21 * u, kWhite, way);
     }
@@ -900,8 +930,8 @@ void MainMenu::renderPage(app::Frame& frame) {
     if (studio) {
         // Feather the studio light near the lettering, even when a white roof crosses the frame.
         p.seen.y = -1;
-        p.pill = placed(Rect::around(m_title + Point(68, 34) * m_unit, Point(680, 435) * m_unit));
-        p.chart = placed(Rect::around(.5f * (m_cards[1].center() + m_cards[2].center()), Point(540, 334) * m_unit));
+        p.pill = placed(Rect::around(m_title + Point(2.1f, 1.f) * m_titleSize, Point(12, 7) * m_titleSize));
+        p.chart = placed(Rect::around(.5f * (m_arrows[0].center() + m_arrows[1].center()), Point(540, 334) * m_unit));
     } else if (showingChart()) {
         p.chart = m_chart.bounds();
         p.seen.y = m_chart.chart ? 2.f : 1.f;
@@ -973,8 +1003,10 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
     if (name == "zoom_in") return m_chart.control(3);
     if (name == "start") return m_cards[Start].center();
     if (name == "boat" || name == "bay") return m_cards[0].center();
-    if (name == "scene" || name == "archipelago" || name == "prev") return m_cards[1].center();
-    if (name == "city" || name == "next") return m_cards[2].center();
+    if (name == "prev") return m_arrows[0].center();
+    if (name == "next") return m_arrows[1].center();
+    if (name == "scene" || name == "archipelago") return m_cards[1].center();
+    if (name == "city") return m_cards[2].center();
     if (name == "quit" && m_canQuit) return m_cards[Quit].center();
     if (name == "back") return m_settings ? m_back.center() : m_cards[m_page == Page::Boats ? 0 : sceneCount].center();
     // option_b2: the third thing to press on the second option's card.

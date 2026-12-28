@@ -67,6 +67,7 @@ private:
     void renderPage(quench::app::Frame& frame);
     void renderBehind(quench::app::App& app, quench::gpu::CommandBuffer& commands);
 
+    int navItems() const;
     int pageItems() const;                                 // still drawn while the graphics page fades in
     int items() const;                                     // cards on the page in front, on the settings page also Back
     quench::ui::Rect item(int i) const;                    // where they can be pressed
@@ -93,7 +94,8 @@ private:
     bool showingChart() const;
     Page m_page = Page::Home;
     int m_boat = 0, m_scene = 0;
-    float m_unit = 1;
+    float m_unit = 1, m_titleSize = 0;
+    float m_cardLit[Cards]{1};
     glm::vec2 m_title{};
     quench::ui::Rect m_specs{};
     float m_arrowLit[2]{};
@@ -122,6 +124,7 @@ private:
     glm::vec2 m_window{0};
     bool m_rows = false; // an option's name and values in one line
     std::array<quench::ui::Rect, Cards> m_cards{};
+    std::array<quench::ui::Rect, 2> m_arrows{};
     quench::ui::Rect m_pill, m_back;
     float m_backLit = 0;
     std::array<Option, kOptions> m_options{};

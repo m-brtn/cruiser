@@ -386,12 +386,14 @@ a fixed capture resolution. **F3** toggles the readout during play.
 
 ### Main menu
 
-The arrow keys, Tab or the D-pad move the white strip. Enter, Space or **A** choose. The same controls take a
+The arrow keys, Tab or the D-pad move the white highlight. Enter, Space or **A** choose. The same controls take a
 click or a tap. Escape quits from the first page. Phones leave **Quit** to the system.
 
 - **Select Boat** opens the [real-time studio](src/BoatShow.cpp). Use Left and Right or the two arrows to browse
   Sport Cruiser, Cay 172, Jet 190, Bowrider, Squall 33 and Pilot. **Back**, Escape or **B** keeps the displayed craft.
-  The maker and model appear at the upper left. The lower right shows dimensions and propulsion.
+  On a wide screen the left column stays in place. **Back** replaces **Select Boat**, so you can also go straight
+  to **Select Scene** or **Start**. In portrait orientation only **Back** remains. The maker's mark, where known,
+  sits above the model name in the preview. The lower right shows dimensions and propulsion.
   In Free cruise, **B** opens this fleet and **F** cycles through it. Each change starts the new craft at the
   chosen point, or at its usual starting berth if no point was chosen. The other five stay out of the water.
 - **Select Scene** offers **Great Bay** at the mouth of the bay, **Archipelago** by the small keys on the same map,

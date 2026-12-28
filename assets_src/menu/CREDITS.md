@@ -9,6 +9,7 @@ Optional local audio comes from Saltwind. Menu Buttons is © Epidemic Sound.
 Still Current is the extended Suno edit for Cruiser: Saltbay. See the collections'
 `sound.json` files for attribution and terms. The recordings are not included here.
 
-The white marks in `makers.png` use the [Saltwind, Bluefin and Cay Aircraft artwork](https://github.com/m-brtn/cruiser-site/tree/5451a1e/content/brands).
+The maker marks in `makers.png` use the [Saltwind, Bluefin and Cay Aircraft artwork](https://github.com/m-brtn/cruiser-site/tree/5451a1e/content/brands).
+The dark lettering is lighter against the studio. The accent colours come from the originals.
 Export them with `python3 tools/assets/import_menu_marks.py ../cruiser-site` and librsvg.
 Pilot has no maker listed in the catalogue. The studio shows her name and class alone.

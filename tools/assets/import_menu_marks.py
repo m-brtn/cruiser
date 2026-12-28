@@ -14,7 +14,9 @@ for i, name in enumerate(("saltwind", "cay-aircraft", "bluefin")):
     source = site / f"content/brands/{name}/{name}.svg"
     svg = source.read_text()
     svg = re.sub(r' (width|height)="[0-9]+"', '', svg, count=2)
-    svg = re.sub(r'#[0-9a-fA-F]{6}|currentColor', 'white', svg)
+    # Lift the dark inks for the black studio. Keep the original mint, gold and blue accents.
+    for ink, light in (("#101d22", "#f2fffc"), ("#073c42", "#b8eee9"), ("#102348", "#89caff")):
+        svg = svg.replace(ink, light)
     # Centre each mark within a strip. Leave room for filtering across lower mip levels.
     rows.append(svg.replace('<svg ', f'<svg x="32" y="{320*i+12}" width="960" height="296" ', 1))
 

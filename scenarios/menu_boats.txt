@@ -8,7 +8,7 @@ expect menu_boat == 2
 capture jet.png
 mouse @next
 wait .25
-expect menu_focus == 2
+expect menu_focus == 5
 capture hover.png
 mouse 465 355
 wait .35
@@ -46,6 +46,9 @@ expect menu_boat == 5
 click @back
 wait .05
 expect menu_page == 0
+click @boat
+wait .1
+expect menu_page == 1
 click @scene
 wait .05
 until map_ready == 1 60
