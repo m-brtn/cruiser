@@ -54,7 +54,7 @@ boats follow the drawings in Yamaha's owner's manuals for the
 [F250 and F300](https://cdn2.yamaha-motor.eu/prod/owner-manuals/Outboard%20Engines/6KA-28199-75-E0.pdf) and the
 [F175 and F200](https://www.pieces-yamaha.ca/thumbs/y/pdf/p6da2819971e.pdf).
 Saltwind revision `cc3b2fc15b4bfebb3a6c73da0321415e1a9a606e` supplies the
-Offshore V6 cowls, faired legs and gearcases at all four levels. The
+Offshore cowls, faired legs and gearcases at all four levels. The
 recessed aft intake rolls into the same surface as the shoulders and
 flush access door. The intake, cowl latch and double seal follow a
 user-supplied outboard reference. The swivel pin, end seals and lower
@@ -64,7 +64,9 @@ game's straight-ahead thrust curve peaks in useful power at 13 m/s,
 giving 3,550 N × 13 m/s = 46.15 kW per drive. Assuming 55% propeller
 efficiency gives about 114 metric horsepower at the shaft. The marking
 rounds this to the nearest five and does not change propulsion.
-The [wrap](../materials/CREDITS.md) and source vessels share the Saltwind terms.
+The [wrap](../materials/CREDITS.md) now shows 115 alone on the back of all three
+cowls. The [115 hp inline four](../sounds/CREDITS.md#angler-115-hp-inline-four-and-squall-33-400-hp-v8)
+supplies the sound of each drive. The wrap and source vessels share the Saltwind terms.
 
 Saltwind revision `58b1839a4fe666e94edac62520677d7570a44863` supplies the
 Angler centre console and hardtop. The export follows revision

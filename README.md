@@ -1636,7 +1636,8 @@ done
 
 #### Listen to Bowrider
 
-Run `./build/release/cruiser --bowrider` and press **V** once to sit at the wheel.
+Choose Bowrider in **Select Boat**, or run `./build/release/cruiser --isles --bowrider`
+to test her directly in the great bay. Press **V** once to sit at the wheel.
 The motor is already running. Press **I** to stop it, wait a second, then press **I**
 again in neutral with the intake in the water. Hold **W** to accelerate and release it
 to hear the propeller slow. At idle, **E** raises the motor and **Q** lowers it.
@@ -1651,14 +1652,29 @@ propeller excite four fixed hull resonances. Their frequencies, gains and the sh
 response times between game updates are listening estimates.
 
 The [helm run](scenarios/bowrider_helm.txt) records the whole mix in calm water, including
-the initial shutdown. The existing speed and load curve can keep the engine below its
-5500 rpm rating even at full throttle.
+the initial shutdown. The estimated full-throttle curve rises from 2850 rpm at rest
+to 5500 rpm at 9.275 m/s, the speed measured after 14 seconds in `water_planing`.
+This puts the engine in the middle of the [F200 operating range](https://www.pieces-yamaha.ca/thumbs/y/pdf/p6da2819971e.pdf#page=15).
+The needle and sound follow the same crank. Load and waves can change the reading.
 
 ```sh
 ./build/release/cruiser --frame-size 480x270 --offscreen --no-settings \
     --script "$PWD/scenarios/bowrider_helm.txt" --user-dir "$PWD/build/checks/bowrider_helm" \
     --audio-capture "$PWD/build/bowrider_helm.wav"
 ```
+
+#### Listen to Angler and Squall 33
+
+Use `--isles --angler` or `--isles --squall` for direct tests in the great bay.
+**I** operates the whole bank. Angler carries three 115 hp inline fours and Squall 33
+two 400 hp V8s. Each engine has a moving sound source, its own crank and propeller,
+and separate wet and exposed exhaust loops. The slight differences in starter timing
+and phase are estimates. Squall's instruments idle at 650 rpm. Her approved 700 rpm
+idle plays at its original speed. Under power the crank sets the firing frequency.
+
+The [bank run](scenarios/water_bank_sound.txt) captures both boats at the helm,
+then switches to Pilot during shutdown. The [raised throttle run](scenarios/water_raised_throttle.txt)
+checks each drive when only Angler's deeper centre propeller touches the water.
 
 ### Fly the Cay 172
 

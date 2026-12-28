@@ -138,12 +138,13 @@ audio_measure .4
 expect audio_rms > .02
 wait 17
 expect boat_speed > 9
-expect engine_rpm > 4600
-expect engine_rpm < 5700
+expect boat_throttle > .98
+expect engine_rpm > 5400
+expect engine_rpm < 5600
 expect audio_voices == 3
 audio_measure .8 145 200
-expect audio_freq > 150
-expect audio_freq < 195
+expect audio_freq > 180
+expect audio_freq < 187
 expect audio_peak < 1
 capture underway.png
 up W

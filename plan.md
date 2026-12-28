@@ -17,6 +17,7 @@ of new and updated models and how to check it in the game.
     the strain against a stop have different endings.
   - [x] Create and approve the Raised and Lowered sounds in Saltwind. All four outboards have Start, looping
     Idle and a short Stop with the exhaust above and below water, 24 clips in all.
+  - [x] Connect the [three installed profiles](#later) to Bowrider, Angler and Squall 33.
   - [ ] Source a recording of the cooling water alarm and play the buzzer when the warning comes on.
 
   [How the tilt works](README.md#raise-the-outboards) · [Its motion](src/sections/OutboardTilt.h) · [Its sound](src/sections/OutboardSound.h)
@@ -105,19 +106,21 @@ drives on the speedboat when sizing per-engine state and effects.
   from the moving lid. Check both directions, a pause and a reversal with [water_hatch_sound](scenarios/water_hatch_sound.txt).
 - [x] **Sounds for Squall 33's windlass and chain.** Play the [approved recordings](assets_src/sounds/CREDITS.md#squall-33-windlass-and-chain)
   at the bow. Check the drive, chain and stops with `windlass_sound` and [water_anchor_sound](scenarios/water_anchor_sound.txt).
-- [ ] **Integrate the approved Saltwind outboard sounds.**
+- [x] **Integrate the approved Saltwind outboard sounds.**
   - [x] Bowrider's single 200 hp I4 uses the [approved clips and RPM bench](assets_src/sounds/CREDITS.md#bowrider-200-hp-inline-four).
     Play Start and Stop once each. Keep the same starter and the existing starting conditions.
     Blend the Raised and Lowered takes as the outlet crosses the surface. Loop each Idle at its own length.
-  - [x] The [Bowrider generator](src/sections/BowriderSound.h) follows the tachometer crank, load and propeller
+  - [x] The [Bowrider generator](src/sections/OutboardMotorSound.h) follows the tachometer crank, load and propeller
     shaft separately from the catch onward. Check 760 to 5500 rpm, the return to idle, the hull response
     and the handoffs with `bowrider_sound` and [water_bowrider_sound](scenarios/water_bowrider_sound.txt).
     [Record a run from the helm](README.md#listen-to-bowrider) at the speeds the boat makes in calm water.
   - [x] Review Bowrider by ear. Keep the raised idle and the transition through the surface.
     With a raised propeller fully clear, keep its engine at idle in either gear.
-  - [ ] Integrate Angler's three 115 hp I4s, then Squall 33's two 400 hp V8s.
-    Check the cylinder count and idle speed against each bench. Give each motor its own spatial sound source.
-    Preview any revised clips and get approval before adding them to Saltwind.
+  - [x] Give Angler's three 115 hp I4s and Squall 33's two 400 hp V8s one spatial source per engine.
+    Check both banks at idle, on restart, under load and when leaving the helm in
+    [water_bank_sound](scenarios/water_bank_sound.txt). Keep Squall's approved 700 rpm idle at recorded speed.
+  - [x] Match Bowrider's 5500 rpm target to her measured planing speed in calm water. Check both the
+    crank and the firing frequency after 15 seconds at full throttle.
   - Keep the approved 200 hp V6 clips and RPM bench in Saltwind for a future boat.
 
   [Engine speeds](src/sections/EngineRevs.h) · [Ignition](scenarios/water_ignition.txt) · [Three engines](scenarios/water_triple.txt)

@@ -189,6 +189,10 @@ set_target_properties(cruiser_shared PROPERTIES QUENCH_COOK_OUTPUT_DIR "${bundle
 # Recordings from Saltwind's Library/sounds, by collection.
 file(GLOB cruiser_recordings CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/assets_src"
     "${CMAKE_CURRENT_SOURCE_DIR}/assets_src/sounds/*/*.wav")
+if(CRUISER_ISLES)
+    # The website's five craft include Angler and Bowrider. Squall 33 carries the V8s.
+    list(FILTER cruiser_recordings EXCLUDE REGEX "^sounds/outboard-(lowered|raised)/400-V8-")
+endif()
 quench_cook_assets(cruiser_sounds SOURCE_DIR assets_src SOUNDS ${cruiser_recordings})
 # The website has its own cover and never enters the studio.
 set(menu_assets)
@@ -639,7 +643,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_map.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_map)
     set_tests_properties(strategy_map PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
-    foreach(view strategy_audio water_audio water_bowrider_sound)
+    foreach(view strategy_audio water_audio water_bowrider_sound water_bank_sound)
         set(audio_mode)
         if(view STREQUAL "strategy_audio")
             set(audio_mode --strategy-km 16)

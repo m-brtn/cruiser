@@ -1,8 +1,10 @@
 #pragma once
 
-// One spatial source at the Rivaro. The game's crank drives the Saltwind voice directly.
+// One spatial source per outboard. The game's crank drives the Saltwind voice directly.
 // No bench throttle curve, timer or second engine sound runs alongside it.
+#include "saltwind/rpm/Angler.h"
 #include "saltwind/rpm/Bowrider.h"
+#include "saltwind/rpm/Saltwind.h"
 
 #include <quench/audio/EngineSynth.h>
 
@@ -15,19 +17,24 @@
 
 namespace demo {
 
-struct BowriderSound {
+struct Rivaro200 : saltwind::Rivaro { static constexpr auto file = "200"; };
+struct Angler115 : saltwind::Angler { static constexpr auto file = "115"; };
+struct Squall400 : saltwind::Saltwind { static constexpr auto file = "400-V8"; };
+
+template<class Profile>
+struct OutboardMotorSound {
     using Sound = std::shared_ptr<const quench::audio::SoundData>;
     using Clips = std::array<Sound, 6>; // Lowered, then Raised. Start, Idle, Stop in each.
     using Mix = quench::audio::AudioSystem;
     using Input = quench::audio::EngineInput;
-    using Motor = saltwind::Bowrider;
+    using Motor = saltwind::Outboard<Profile>;
 
     class Voice final : public quench::audio::Generator {
     public:
-        Voice(const Clips& clips, bool start, const Input& input)
+        Voice(const Clips& clips, bool start, const Input& input, unsigned index = 0)
             : Generator({1, Motor::rate}), m_clips(clips), m_wet(input.propImmersion) {
             const auto part = [&](unsigned i) {
-                return Motor::Clip{clips[i]->samples.data(), int(clips[i]->frames())};
+                return typename Motor::Clip{clips[i]->samples.data(), int(clips[i]->frames())};
             };
             m_motor.start = part(0);
             m_motor.idle = part(1);
@@ -36,10 +43,21 @@ struct BowriderSound {
             m_raised.start = part(3);
             m_raised.idle = part(4);
             m_raised.stop = part(5);
+            // Estimate small differences between starters on the same key. Keep each
+            // recording at its original speed and the cranks and wakes independent.
+            const int offset = index == 0 ? 0 : index == 1 ? 2071 : 4687;
+            m_delay = start ? offset : 0;
+            m_idle = m_motor.start.frames + offset % m_motor.idle.frames;
+            m_exposedIdle = m_raised.start.frames + offset % m_raised.idle.frames;
+            m_motor.seed += 336u * index;
+            m_motor.waterSeed += 977u * index;
+            m_motor.phase = .173 * index;
+            m_motor.shaft = .237 * index;
             if (!start) {
                 // Boarding an already running boat, resuming or coming into earshot.
-                m_motor.frame = m_motor.read = m_motor.start.frames;
-                m_raised.read = m_raised.start.frames;
+                m_motor.frame = m_motor.start.frames;
+                m_motor.read = m_idle;
+                m_raised.read = m_exposedIdle;
                 m_rpm = input.rpm;
                 m_load = input.load;
                 m_shaft = std::abs(input.propRpm);
@@ -61,6 +79,12 @@ struct BowriderSound {
             const float shaft = m_prop.load(std::memory_order_relaxed);
             const float wet = m_immersion.load(std::memory_order_relaxed);
             for (std::uint32_t i = 0; i < frames; ++i) {
+                if (m_delay > 0) {
+                    if (target <= 0) return i;
+                    --m_delay;
+                    out[i] = 0.f;
+                    continue;
+                }
                 if (m_motor.cut >= m_motor.stop.frames) return i;
                 const bool starter = m_motor.frame < Motor::catchFrame;
                 const bool stop = target <= 0 || m_motor.cut >= 0;
@@ -81,7 +105,13 @@ struct BowriderSound {
                 float motor = m_motor.next(m_rpm, m_load, stop);
                 // Keep the two clip cursors in real time. Only one starter, crank and
                 // propeller. A raised outlet exposes the exhaust at low revs.
-                if (m_motor.blend == 1) m_raised.read = m_raised.start.frames;
+                if (m_motor.blend == 1) {
+                    // The running oscillator has taken over. Return to this engine's
+                    // own loop phase on deceleration. next() already read one sample.
+                    m_motor.read = m_idle + 1;
+                    if (m_motor.read == m_motor.start.frames + m_motor.idle.frames) m_motor.read = m_motor.start.frames;
+                    m_raised.read = m_exposedIdle;
+                }
                 float exposed = m_raised.source();
                 // The same starter precedes both takes. Ease into the first exposed
                 // pulse over 10 ms if the outlet is near the surface at ignition.
@@ -101,7 +131,10 @@ struct BowriderSound {
                 const float prop = m_motor.propeller(m_shaft, m_load) * m_wet;
                 m_motor.bladeForce *= m_wet;
                 const float coast = cut < 0 ? 1.f : 1 - Motor::smooth(cut / 18000.f);
-                out[i] = motor + prop * coast + m_motor.hull(motor);
+                float hull = m_motor.hull(motor);
+                if constexpr (Motor::settleHull)
+                    hull *= Motor::smooth((m_motor.stop.frames - m_motor.cut) / 480.f);
+                out[i] = motor + prop * coast + hull;
             }
             // Only the catch and first hull pulses depend on elapsed frames.
             // The clip cursors and oscillators can run for the whole voyage.
@@ -116,10 +149,10 @@ struct BowriderSound {
         Motor m_motor{}, m_raised{};
         std::atomic<float> m_target{}, m_demand{}, m_prop{}, m_immersion{};
         float m_rpm = Motor::idleRpm, m_load = 0, m_shaft = 0, m_wet;
-        int m_cancel = 0;
+        int m_cancel = 0, m_delay = 0, m_idle = 0, m_exposedIdle = 0;
     };
 
-    void update(Mix& mix, const Input& input, const quench::audio::Emitter& emitter, float volume, float distance) {
+    void update(Mix& mix, const Input& input, const quench::audio::Emitter& emitter, float volume, float distance, unsigned index) {
         if (distance > 660.f || (!m_voice && distance >= 600.f)) {
             silence(mix);
             return;
@@ -128,7 +161,7 @@ struct BowriderSound {
             unsigned i = 0;
             for (const auto* position : {"lowered", "raised"})
                 for (const auto* event : {"Start", "Idle", "Stop"})
-                    m_assets[i++] = mix.load(std::string("sounds/outboard-") + position + "/200-" + event + ".wav");
+                    m_assets[i++] = mix.load(std::string("sounds/outboard-") + position + "/" + Profile::file + "-" + event + ".wav");
         }
         // Only a stopped crank observed on this boat can start the starter.
         // This includes automatic recovery after the cooling cut-out.
@@ -154,7 +187,7 @@ struct BowriderSound {
                     sound->frames() < 3600) return;
             }
             if (clips[2]->frames() != clips[5]->frames()) return;
-            m_voice = std::make_shared<Voice>(clips, m_start, input);
+            m_voice = std::make_shared<Voice>(clips, m_start, input, index);
             m_handle = mix.playGenerator(m_voice, {.bus = mix.bus("effects"), .volume = volume,
                                                    .fadeIn = m_start ? 0.f : .12f, .spatial = true, .emitter = emitter});
             if (m_handle.valid()) m_start = false;
@@ -178,5 +211,9 @@ private:
     quench::audio::SoundHandle m_handle{};
     bool m_start = false, m_off = false;
 };
+
+using BowriderSound = OutboardMotorSound<Rivaro200>;
+using AnglerSound = OutboardMotorSound<Angler115>;
+using SquallSound = OutboardMotorSound<Squall400>;
 
 } // namespace demo

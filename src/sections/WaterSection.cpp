@@ -21,7 +21,6 @@
 #include "BoatWater.h"
 #include "BoatYard.h"
 #include "Bowrider.h"
-#include "BowriderSound.h"
 #include "BridgeDisplay.h"
 #include "CayInstruments.h"
 #include "CayRig.h"
@@ -73,6 +72,7 @@
 #include "LastLightSignal.h"
 #include "LightStation.h"
 #include "OutKeys.h"
+#include "OutboardMotorSound.h"
 #include "OutboardSound.h"
 #include "Pier.h"
 #include "QuayCafe.h"
@@ -5051,6 +5051,15 @@ public:
 
     VehicleAudio m_audio;
     BowriderSound m_rivaroSound;
+    std::array<AnglerSound, FleetBoat::outboards.size()> m_anglerSounds;
+    std::array<SquallSound, Rib::sides.size()> m_squallSounds;
+
+    void silenceOutboards(audio::AudioSystem& mix) {
+        m_rivaroSound.silence(mix);
+        for (auto& engine : m_anglerSounds) engine.silence(mix);
+        for (auto& engine : m_squallSounds) engine.silence(mix);
+    }
+
     RoofPanel m_roof;
     RoofSound m_roofSound;
     RoofHatchSound m_hatchSound;
@@ -5062,7 +5071,7 @@ public:
     rescue::Radio m_radio;
     void stopAudio(audio::AudioSystem& mix) {
         m_audio.stop(mix);
-        m_rivaroSound.silence(mix);
+        silenceOutboards(mix);
         m_roofSound.silence(mix);
         m_hatchSound.silence(mix);
         m_windlassSound.silence(mix);
@@ -5106,20 +5115,24 @@ public:
         }
         return wetPropeller(id, driveHub(ship, id, i)[3]);
     }
+    float driveLoad(const VesselMotion& ship, unsigned i) const {
+        const float command = m_craft.dynamics.drives[i].command;
+        if (m_craft.type != FleetBoat::Squall) return std::abs(command);
+        // Squall's propellers limit how far the engines can turn at this speed.
+        const float most = Rib::revs(command < 0 ? -ship.m_boatSpeed : ship.m_boatSpeed);
+        return std::min(1.f, std::abs(command) / std::max(most, .05f));
+    }
     // The speed that the throttle and the load ask of one engine.
     EngineRevs::Engine engineDemand(const VesselMotion& ship, Vessel id, unsigned i) const {
-        const float load = std::abs(engineDemand(ship, id)), speed = std::abs(ship.m_boatSpeed);
+        const float lever = engineDemand(ship, id), load = std::abs(lever), speed = std::abs(ship.m_boatSpeed);
         EngineRevs::Engine e{.load = load, .immersion = driveImmersion(ship, id, i)};
         if (id == Vessel::Bowrider && m_craft) {
             const auto type = m_craft.type;
             const float turns = std::abs(m_craft.dynamics.drives[i].rpm);
+            e.load = driveLoad(ship, i);
             if (type == FleetBoat::Squall) {
-                // Her propellers hold the engines down: the drive's revs are a share of the rated ones, and the full
-                // lever is all that an engine can turn at this speed (Rib::revs).
-                const float most = std::max(Rib::revs(m_craft.dynamics.drives[i].command < 0 ? -ship.m_boatSpeed : ship.m_boatSpeed), .05f);
                 e.idle = Rib::idle;
                 e.rated = Rib::rated;
-                e.load = std::min(1.f, std::abs(m_craft.dynamics.drives[i].command) / most);
                 e.nominal = std::max(e.idle, e.rated * turns);
                 return e;
             }
@@ -5133,12 +5146,15 @@ public:
                       : type == FleetBoat::Angler  ? FleetBoat::anglerRated
                       : type == FleetBoat::Spark   ? 7900.f
                                                    : 7400.f;
-            e.load = std::abs(m_craft.dynamics.drives[i].command);
             e.nominal = glm::mix(e.idle, e.rated, turns);
         } else if (id == Vessel::Bowrider) {
             e.idle = 760.f;
             e.rated = 5500.f;
-            e.nominal = glm::mix(e.idle, glm::min(e.rated, 2850.f + 205.f * speed), load);
+            // Estimated full-throttle curve. At 14 s in calm water water_planing
+            // measures 9.275 m/s. Aim for the middle of the F200's 5000–6000 rpm range there.
+            constexpr float launchRpm = 2850.f, planingSpeed = 9.275f;
+            const float slope = lever > 0 ? (e.rated - launchRpm) / planingSpeed : 205.f;
+            e.nominal = glm::mix(e.idle, glm::min(e.rated, launchRpm + slope * speed), load);
         } else if (id == Vessel::Cruiser) {
             e.idle = VehicleAudio::sportRpm(0.f, 0.f);
             e.rated = 3500.f;
@@ -5209,7 +5225,7 @@ public:
     void updateVehicleAudio(audio::AudioSystem& mix, float dt) {
         if (m_freeFlight || m_freeze || (m_strategy && m_strategy->paused)) {
             m_audio.stop(mix);
-            m_rivaroSound.silence(mix);
+            silenceOutboards(mix);
             m_roofSound.silence(mix);
             m_hatchSound.silence(mix);
             m_windlassSound.pause(mix);
@@ -5289,7 +5305,14 @@ public:
         const auto updateBoat = [&](Vessel id, VehicleAudio::Boat& audioBoat) {
             const auto& ship = m_strategy ? vessel(id) : static_cast<const VesselMotion&>(*this);
             const bool silent = ship.capsized() || (!m_strategy && (!atHelm || m_model != id));
-            if (id == Vessel::Bowrider && (silent || m_craft)) m_rivaroSound.silence(mix);
+            // The launch slot is shared. Release the old bank even during a shutdown.
+            if (id == Vessel::Bowrider) {
+                if (silent || m_craft) m_rivaroSound.silence(mix);
+                if (silent || m_craft.type != FleetBoat::Angler)
+                    for (auto& engine : m_anglerSounds) engine.silence(mix);
+                if (silent || m_craft.type != FleetBoat::Squall)
+                    for (auto& engine : m_squallSounds) engine.silence(mix);
+            }
             if (silent) {
                 audioBoat.stop(mix);
                 return;
@@ -5346,9 +5369,9 @@ public:
                                     : launch           ? .72f
                                     : sport            ? .64f + .12f * load
                                                        : .57f;
-            const bool rivaro = launch && !m_craft;
+            const bool outboards = launch && (!m_craft || craftOutboards(id));
             for (unsigned i = 0; i < audioBoat.engines.size(); ++i) {
-                if (i >= count || (m_craft.rigged() && load < .015f) || (!rivaro && ship.m_revs.crank[i] <= 0.f)) {
+                if (i >= count || (m_craft.rigged() && load < .015f) || (!outboards && ship.m_revs.crank[i] <= 0.f)) {
                     audioBoat.engines[i].stop(mix);
                     continue;
                 }
@@ -5363,15 +5386,23 @@ public:
                                          .propRpm = demand * shaftMax,
                                          .waterSpeed = -glm::dot(velocity, glm::vec3(hub[2])),
                                          .propImmersion = driveImmersion(ship, id, i)};
-                if (rivaro) {
-                    // This slot also carries the fleet boats. Retire the previous motor and keep
-                    // the Rivaro emitter alive at zero crank until its stop clip finishes.
+                if (outboards) {
+                    // Let the recorded stop play at the hub even after the crank reaches zero.
                     audioBoat.engines[i].stop(mix);
-                    input.propRpm *= ship.m_revs.ratio(i);
                     const float distance = glm::distance(eye, at);
-                    m_rivaroSound.update(mix, input, {.position = at, .velocity = velocity, .minDistance = 11.f,
-                                                     .maxDistance = 650.f, .rolloff = .75f, .doppler = aboard ? 0.f : 1.f},
-                                         motorGain * (1.f - glm::smoothstep(320.f, 600.f, distance)), distance);
+                    const audio::Emitter emitter{.position = at, .velocity = velocity, .minDistance = 11.f,
+                                                 .maxDistance = 650.f, .rolloff = .75f, .doppler = aboard ? 0.f : 1.f};
+                    const float gain = motorGain * (1.f - glm::smoothstep(320.f, 600.f, distance));
+                    if (m_craft) {
+                        const auto& drive = m_craft.dynamics.drives[i];
+                        const bool twin = m_craft.type == FleetBoat::Squall;
+                        input.propRpm = drive.rpm * (twin ? Squall400::propRated : Angler115::propRated);
+                        input.load = driveLoad(ship, i);
+                    }
+                    input.propRpm *= ship.m_revs.ratio(i);
+                    if (!m_craft) m_rivaroSound.update(mix, input, emitter, gain, distance, i);
+                    else if (m_craft.type == FleetBoat::Angler) m_anglerSounds[i].update(mix, input, emitter, gain, distance, i);
+                    else m_squallSounds[i].update(mix, input, emitter, gain, distance, i);
                     continue;
                 }
                 auto profile = VehicleAudio::profile(kind, i, shaftMax);
@@ -5388,20 +5419,11 @@ public:
                     profile.washGain = aux ? .19f : .27f;
                     input.propRpm = d.rpm * profile.ratedPropRpm;
                     input.load = std::abs(d.command);
-                    if (m_craft.harbourHull()) {
-                        const bool shaft = m_craft.type == FleetBoat::Pilot;
+                    if (m_craft.type == FleetBoat::Pilot) {
                         profile.cylinders = 6;
-                        profile.ratedRpm = shaft ? 3200.f : FleetBoat::anglerRated;
-                        profile.ratedPropRpm = shaft ? 1340.f : 2875.f;
-                        profile.propPitch = shaft ? .62f : .45f;
-                        input.propRpm = d.rpm * profile.ratedPropRpm;
-                    }
-                    if (m_craft.type == FleetBoat::Squall) {
-                        profile.cylinders = 8;
-                        profile.blades = 4;
-                        profile.ratedRpm = Rib::rated;
-                        profile.ratedPropRpm = Rib::rated / 1.6f;
-                        profile.propPitch = .533f;
+                        profile.ratedRpm = 3200.f;
+                        profile.ratedPropRpm = 1340.f;
+                        profile.propPitch = .62f;
                         input.propRpm = d.rpm * profile.ratedPropRpm;
                     }
                     if (m_craft.type == FleetBoat::Thunder) {
