@@ -1,5 +1,5 @@
-# One dual dispenser between two electric and water posts on the south
-# pier. Both boats use the same delivery point and the ordinary lines.
+# Both boats still use the ordinary lines on the south pier. Beyond it
+# are the fuel finger and three neighbouring fingers with water and power.
 section isles
 windows off
 set cruise day
@@ -31,8 +31,10 @@ set drone -2268.24,7.44,-2708.89,234.05,-28.3,44
 wait .4
 until bay_ready == 1 60
 capture inboard.png
-# The rear notice, switch and deck anchors share the changing daylight.
-set drone -2280.31,1.92,-2700.318,60.581,-0.702,29.5
+# Turn with the cabinet. Keep the same grazing light across the switch,
+# rear notice and deck anchors after the half turn to face open water.
+set sun_azimuth 310.05
+set drone -2268.666,1.36,-2672.368,240.581,-0.702,29.5
 wait .4
 until bay_ready == 1 60
 until textures_coarse == 0 30
@@ -40,15 +42,17 @@ until textures_changing == 0 30
 wait .2
 expect local_shadow_layers == 0
 capture cabinet.png
-set drone -2278.70,1.545,-2701.368,65.678,-14.616,30.5
+set drone -2270.276,0.985,-2671.318,245.678,-14.616,30.5
 wait .4
 until bay_ready == 1 60
 capture mounting.png
-# Look up between the bearers. The pipes enter the sump from the quay.
-set drone -2278.24,0.35,-2701.628,85.523,23.031,38
+# The sump sits inside the float. Look across the covered channel
+# along the guard to see its two feet and the joint beside the cabinet.
+set drone -2272.776,1.97,-2669.511,10,-48,46
 wait .4
 until bay_ready == 1 60
-capture underside.png
+capture channel.png
+set time_of_day 8.67
 set drone -2311.32,5.45,-2677.98,236.3,-10.9,44
 wait .4
 until bay_ready == 1 60
@@ -63,10 +67,25 @@ expect boat_x > -2275
 expect boat_speed < -1
 expect yard_depth > 4
 
-# Clear the berth, then look down the line of services by day and
-# night. Keep the two pools blue and the single task light warm.
+# Look back from the quay side at the fixed landing and its three
+# ladders, with the fuel finger on the right.
 set boat_x -2247.38
-set drone -2285.71,3.78,-2706.023,123.69,-16.619,37
+set drone -2294.5,4.8,-2687.5,112.3,-13,45
+wait .4
+until bay_ready == 1 60
+expect yard_lit == 0
+capture landing.png
+
+# Look down the row from the water. Each of the three narrow fingers
+# beside the fuel float carries two power and water connections.
+set drone -2262.796,4.38,-2674.296,307,-20,39
+wait .4
+until bay_ready == 1 60
+expect yard_lit == 0
+capture fingers.png
+
+# Only the dispenser stays on the wider outer finger.
+set drone -2268.296,2.85,-2664.7,330,-14,39
 wait .4
 until bay_ready == 1 60
 expect yard_lit == 0
@@ -76,19 +95,31 @@ wait .9
 until bay_ready == 1 60
 expect yard_lit == 1
 expect yard_pools <= 35
-# From here the first downlight on the new gangway is also within reach.
-# Both spotlights take one layer each. The two blue point lights take none.
-expect yard_shadow_pools == 2
-expect local_shadow_lights == 2
-expect local_shadow_layers == 2
+# Only the work light over the dispenser has a cone this close to
+# the landing. The six blue point lights use no shadow maps.
+expect yard_shadow_pools == 1
+expect local_shadow_lights == 1
+expect local_shadow_layers == 1
 capture service_night.png
-set drone -2284.41,2.25,-2704.33,148.47,-14.32,34
+
+# Check all six pools, then the outlets and tap on the seaward
+# post of the finger next to the dispenser.
+set drone -2262.796,4.38,-2674.296,307,-20,39
+wait .4
+until bay_ready == 1 60
+expect yard_lit == 1
+expect yard_pools >= 7
+expect yard_pools <= 35
+expect yard_shadow_pools == 1
+expect local_shadow_layers == 1
+capture fingers_night.png
+set drone -2268.936,1.69,-2674.508,338.9,-14.32,34
 wait .4
 until bay_ready == 1 60
 capture shore_power.png
 set drone off
 
-# A smaller boat approaches the same dispenser the other way round.
+# A smaller boat approaches the same south pier berth the other way round.
 tap B
 click @fleet_angler
 until fleet_transfer == 0 7
@@ -107,14 +138,14 @@ expect yard_depth > 4
 expect yard_lit == 1
 expect boat_x > -2277.50
 expect boat_x < -2276.88
-set drone -2283.64,5.1,-2707.36,122.34,-22,46
+set drone -2265.336,4.54,-2665.326,302.34,-22,46
 wait .4
 until bay_ready == 1 60
-# Medium still covers the gangway and the dispenser from the outboard.
+# No lights should remain at the former pile guides on the tips.
 expect water == 2
-expect yard_shadow_pools == 2
-expect local_shadow_lights == 2
-expect local_shadow_layers == 2
+expect yard_shadow_pools == 1
+expect local_shadow_lights == 1
+expect local_shadow_layers == 1
 capture outboard.png
 set quality low
 wait .5
@@ -123,8 +154,8 @@ expect water == 1
 expect yard_shadow_pools == 1
 expect local_shadow_lights == 1
 expect local_shadow_layers == 1
-# Look across both registers from just inside the moored boat.
-set drone -2275.57,2.94,-2703.71,221.186,-24.76,51
+# Look across both registers from the water side of the finger.
+set drone -2273.406,2.38,-2668.976,41.186,-24.76,51
 wait .4
 until bay_ready == 1 60
 until textures_coarse == 0 30
@@ -132,7 +163,7 @@ until textures_changing == 0 30
 wait .2
 expect yard_lit == 1
 expect yard_moored == 1
-# The task light stays active as the camera steps aboard.
+# Keep the work light in the single slot as the camera moves closer.
 expect yard_shadow_pools == 1
 expect local_shadow_lights == 1
 expect local_shadow_layers == 1
@@ -153,13 +184,23 @@ expect yard_depth > 4
 set manual_graphics on
 set quality medium
 set time_of_day 22
-set drone -2248,4,-2707,266.730,-0.817,44
+set drone -2271.796,4,-2641.4,0,-3,44
 wait .15
 until bay_ready == 1 60
 until assets_loading == 0 60
 wait .72
-expect yard_shadow_pools > 0
-expect yard_shadow_pools <= 4
-expect local_shadow_layers > 0
-expect local_shadow_layers <= 4
+expect yard_shadow_pools == 1
+expect local_shadow_lights == 1
+expect local_shadow_layers == 1
+
+# The long timber pier on the north side once had six pedestals.
+# Check the full deck at night for stray lights at their old seats.
+set drone -2266,57,-2778.6,0,-70,45
+wait .4
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .4
+expect yard_lit == 1
+expect yard_pools <= 35
+capture north_pier.png
 quit

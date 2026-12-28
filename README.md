@@ -607,8 +607,8 @@ and the water on the boats go on for so many seconds. `showers`, `shower_distanc
 #### Saltwind yard
 
 From the starting anchorage, clear the other boats and the floatplane first.
-Head west across the bay on about 275° for 4.7 km. Look for three sheds and
-a red-roofed loft up the coast from the western light. The quay faces east
+Head west across the bay on about 275° for 4.7 km. Look for three sheds
+and the yellow cranes up the coast from the western light. The quay faces east
 at X −2310, Z −2750. The gates at the back open onto a short service road.
 The coastal street and the town remain unbuilt.
 
@@ -619,27 +619,30 @@ the hoist well at the quay. In the trial, a Sport Cruiser entered at
 about four knots, turned to port and came alongside the south pier
 facing back out to sea.
 
-Behind crane 02 a short brick path leads from the apron into the old
-repair yard. The loft stands on its earlier plot, with oars out for
-varnish and a dock cart by the fence. From the veranda look back along
-the worn wheel tracks on either side of the hoist. The road gates and
-the raised barrier stay open. The booth looks out over the two approaches.
+Behind crane 02 the concrete apron runs through to the sheds. The
+road gates and the raised barrier stay open. The booth looks out over
+the two approaches.
 
 Both pier heads widen outwards into concrete landings. Outside the south
 pier a ramp and steps lead to the deck, then a gangway runs down to three
-small slips with 3.62 m clear between rub rails. These lower floats are
-fixed scenery. The existing tie-up points remain on the main piers.
+small slips with 3.62 m clear between rub rails. The gangway seats on two
+anchored shoes. Concrete piles and caps support the slabs from below.
+Each slip has a ladder at its head. A fourth faces the shore, two more
+stand at the main pier heads and five on the quay. The existing tie-up
+points remain on the main piers.
 
-Look for **one dual dispenser between two blue lights** on the inside of
-the south pier, about 33 m from the quay. Fenrow makes the F2 and
-Starling supplies the fuels. Marine 90 gasoline has a yellow
-nozzle and diesel a green one. Each blue light marks a shore power post
-with covered outlets facing the basin and a water tap on the side. The
-posts stand one pile bay either side of the dispenser. The two tanks
-remain on the apron. The overhead version of the F2 stands on four
-studs. The sump, clamping rails and pipe runs are visible from the
-water. The low-hose version in Saltwind's catalog shares the same
-mount. Only the overhead version is installed here.
+Follow the gangway down to the four fingers. The leftmost one extends
+8.08 m from the landing. It widens outwards to 2.52 m and carries the
+only Fenrow F2. Both hoses face open water. Starling supplies Marine 90
+gasoline through the yellow nozzle and diesel through the green one.
+Two short steel hoops stand either side of the cabinet. A small visor
+sheds rain to the back. The channel under the centre cover carries the
+two lines to the sump. The tanks stand on the quay.
+
+Each of the three narrow fingers has a pair of blue-lit posts, one by
+each end of a parked boat. All six have shore power and a water tap.
+There are no posts on the wooden piers. The fuel and service fittings
+are scenery. The normal mooring controls still use the main piers.
 
 On the picking shelves Saltwind's Offshore 115 kits share space with
 instruments, chartplotters and two types of multi-fit filters. The
@@ -698,11 +701,11 @@ lift, the folds and the time to swing round are visual estimates.
 
 At night, selected windows, the quay, the pier edges and the masts give a fix from the
 water. Close lights fade as their pools shrink on screen. The far view
-keeps 207 luminous points in a single draw, at the same positions as
+keeps 193 luminous points in a single draw, at the same positions as
 the fittings. Terrain and fog can hide them. The sea horizon depends
 on both the height of the eye and that of each lamp. The response to
 distance is a visual estimate and excludes atmospheric refraction.
-Up to 35 of the yard's 134 lamps cast light on surfaces at once, leaving
+Up to 35 of the yard's 121 lamps cast light on surfaces at once, leaving
 at least 29 light slots for the rest of the scene. The extra lighting
 that a boat casts on nearby surfaces fades between 200 and 420 m in
 the great bay. Those distances are estimates. The luminous lenses
@@ -737,17 +740,17 @@ At a distance the grain still runs across the pier. The piles show the
 full relief of the sawn wood. On the dispenser a single task light
 picks out the rolled corners and the satin finish on the dark side panels.
 Run `ctest --preset release -R '^(isles_yard|berth_clearance)'` for the short checks.
-The [fuel pier run](scenarios/isles_yard_fuel.txt) brings Sport Cruiser
-and Angler 28 to the same point in opposite directions. It checks the
-mounting by day, both blue pools and the light on the registers at night.
-The last view looks back across the water. The dispenser's short cone
-can show in the water up to 34 m from the eye. Keep the lamp in the
-shadow selection over that distance.
-The 124 directional yard lamps share up to four local shadow maps. They
+The [fuel berth run](scenarios/isles_yard_fuel.txt) checks that Sport
+Cruiser and Angler 28 can still moor in opposite directions on the
+south pier. The cameras move to the outer finger to check the mount,
+all six blue pools and the light on the registers. The dispenser's short
+cone can show in the water up to 34 m from the eye. Keep the lamp in
+the shadow selection over that distance.
+The 113 directional yard lamps share up to four local shadow maps. They
 are ranked by the pool of light visible from the boat, including light
 from behind the camera. The high and medium wave settings use maps of
 2048 and 1024 pixels per side. Low uses one 512-pixel map and Off uses
-none. The ten small diffusers use point lights. At every detail level
+none. The eight small diffusers use point lights. At every detail level
 the solid yard models still cast into the sun and lamp maps.
 These passes can use the positions of the rigid parts directly. The
 flags and mooring lines repeat the same bends used for the visible
@@ -760,22 +763,17 @@ falling on the steps and the small-boat gangway from the handrails.
 With Pillow installed, run
 `python3 tools/check_yard_fuel.py build/release/checks/isles_yard_fuel`
 after the fuel run. It checks the shaded seal, the pool of light on
-the boards, the shaded nozzle holder and both illuminated counters.
+the concrete finger, the shaded nozzle holder and both illuminated counters.
 On the amber handle, it samples the upper shoulder and the shaded side
 independently so the median stays clear of the shadow edge at different
-resolutions.
-The night check compares the boards on both sides of the mounting
-rail with boards outside the beam in the same frame. This keeps the
-test sensitive to a blocked lamp as the timber darkens.
+resolutions. Check for two blue pools per
+narrow finger and only warm task lighting under the F2 visor.
 The [workshop run](scenarios/isles_yard_hall.txt) checks the light across the doors.
-The [repair loft run](scenarios/isles_yard_loft.txt) looks across the quay
-by day and after dark. In `plot.png`, check that the concrete stops at
-the gravel and that the brick walk widens to meet the steps. Look back
-from the porch in `steps.png`. Both ends of the walk should be clear, with
-the cart parked to one side of the opening between the low rails.
-Run `python3 tools/check_yard_loft.py build/release/checks/isles_yard_loft`
-with Pillow to compare the clay pavers, gravel and concrete on both sides
-of the walk and at the wider landing.
+The [north apron run](scenarios/isles_yard_apron.txt) crosses the former
+workshop site by crane 02. Look for an uninterrupted slab, sealed joints
+and clear sight lines by day and night. Run
+`python3 tools/check_yard_apron.py build/release/checks/isles_yard_apron`
+with Pillow to compare the surface across the former property line.
 The [full crossing](scenarios/isles_yard_voyage.txt) starts from the normal
 anchorage and uses the helm all the way to the south berth. The
 [night approach](scenarios/isles_yard_night.txt) starts 28 m outside the

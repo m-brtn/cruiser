@@ -66,20 +66,32 @@ def openings(layout):
     pumps = [row.split() for row in lines if row.startswith(("part yard-dispenser ", "part yard-dispenser-high "))]
     mounts = [row.split() for row in lines if row.startswith("part yard-dispenser-mount ")]
     posts = [row.split() for row in lines if row.startswith("part yard-shore-service ")]
-    if len(pumps) != 1 or len(mounts) != 1 or len(posts) != 2:
-        raise ValueError("Expected one dual dispenser, its sump and two shore service posts")
+    if len(pumps) != 1 or len(mounts) != 1 or len(posts) != 6:
+        raise ValueError("Expected one dual dispenser, its sump and six shore connections")
     if pumps[0][5] != mounts[0][5]:
         raise ValueError("The fuel frame and its sump must face the same berth")
-    posts.sort(key=lambda part: float(part[12]))
-    if not float(posts[0][12]) < float(pumps[0][12]) < float(posts[1][12]):
-        raise ValueError("The fuel point must sit between the two shore connections")
-    for label, part in zip(("fuelSeat", "innerService", "outerService"), pumps + posts, strict=True):
+    if any(row.startswith("part yard-shore-power ") for row in lines):
+        raise ValueError("The wooden piers should be clear of service posts")
+
+    def seat(part):
         x, y, z, width, depth, radius = map(float, part[10:])
-        if float(part[5]) != 90 or float(part[9]) or not 0 < 2 * radius < min(width, depth):
-            raise ValueError(f"Bad mounting plane at {label}")
+        if float(part[5]) != -90 or float(part[9]) or not 0 < 2 * radius < min(width, depth):
+            raise ValueError(f"Bad mounting plane at {part[1]}")
         values = (z, y, -x, width * .5, depth * .5, radius)
-        numbers = ", ".join(str(round(v, 5)) for v in values)
-        header.append(f"static const YardSeat {label} = {{ {numbers} }};")
+        return "{ " + ", ".join(str(round(v, 5)) for v in values) + " }"
+
+    # Check the bearings, not the model bounds which include taps and hinges.
+    fingers = sorted(float(row.split()[2]) for row in lines if row.startswith("part yard-float-finger"))
+    posts.sort(key=lambda part: (float(part[10]), float(part[12])))
+    for axis, near, far in zip(fingers, posts[::2], posts[1::2], strict=True):
+        if not (float(pumps[0][10]) < float(near[10]) < axis
+                and axis - float(near[10]) < 0.5 and near[10:12] == far[10:12]
+                and float(near[12]) < float(pumps[0][12]) < float(far[12])):
+            raise ValueError(f"Expected two service posts beside the slip at {axis}")
+    header.append(f"static const YardSeat fuelSeat = {seat(pumps[0])};")
+    header.append("static const YardSeat serviceSeats[] = {")
+    header.extend("    " + seat(post) + "," for post in posts)
+    header.append("};")
     return ("\n".join(header) + "\n").encode()
 
 

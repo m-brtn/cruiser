@@ -239,7 +239,7 @@ Result<void> Yard::load(Scene& scene) {
                                             name.starts_with("yard-apron-") || name == "yard-delivery" ||
                                             name == "yard-stairs" || name == "yard-mezzanine" ||
                                             name.starts_with("yard-weld-");
-                const bool pierSet = name == "yard-shore-power" || name == "yard-shore-service" ||
+                const bool pierSet = name == "yard-shore-service" ||
                                      name == "yard-pier-set" || name == "yard-fuel-lines" ||
                                      name.starts_with("yard-dispenser") || name == "yard-ring-post" ||
                                      name == "yard-bollard" || name == "yard-quay-tyre";

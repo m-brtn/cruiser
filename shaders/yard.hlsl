@@ -103,7 +103,7 @@ void yardFly(inout QuenchVertexIn v, InstanceData instance) {
 
 // Sky blocked by the cabinet and service post seals. Let the moving sun cast
 // the longer shadow. The footprint comes from the same pressings as the
-// mesh and stays fixed on the boards through detail changes.
+// mesh and stays fixed on the pontoon through detail changes.
 float shoeContact(float3 p, YardSeat shoe) {
     float2 q = abs(p.xz - float2(shoe.x,shoe.z)) - float2(shoe.halfWidth,shoe.halfDepth) + shoe.radius;
     float d = max(0., length(max(q,0.)) + min(max(q.x,q.y),0.) - shoe.radius);
@@ -478,7 +478,22 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
     if ((kind==5. || kind==18. || kind==19.) && i.custom.w>0. && i.custom.w<=.375)
         return sheetExposure(s,i,kind);
     if (kind == 9.) return yardPaving(s,i);
-    if (kind == 37.) return yardPontoon(s,i);
+    // Zinc lids in the channel, one gunmetal strip in the distance.
+    // The soft edge of the seal also reaches the concrete shoulders.
+    if (kind == 37.) s = yardPontoon(s,i);
+    if (kind == 37. || kind == 12. || kind == 0.) {
+        if (i.normal.y>.84 && abs(p.y-fuelSeat.y)<.05) {
+            float3 deck = yardRelative(p);
+            float foot = shoeContact(deck,fuelSeat);
+            if (kind == 37.) {
+                [unroll] for (int j = 0; j < 6; ++j)
+                    foot = max(foot,shoeContact(deck,serviceSeats[j]));
+            }
+            s.occlusion *= 1.-.76*foot;
+            s.albedo *= 1.-.17*foot;
+        }
+        return s;
+    }
     if (kind == 39.) return yardRubTimber(s,i);
     if (kind == 40.) return yardLaunching(s,i);
     if (kind == 41.) return yardRampLantern(s,i);
@@ -500,13 +515,6 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
         float damp = 1.-smoothstep(.04,.77,p.y+fine*.21);
         s.albedo *= lerp(1.,.38,damp);
         s.roughness *= 1.-.38*damp;
-        if (kind==35. && i.normal.y>.84) {
-            float3 deck = yardRelative(p);
-            float foot = max(shoeContact(deck,fuelSeat),
-                             max(shoeContact(deck,innerService),shoeContact(deck,outerService)));
-            s.occlusion *= 1.-.76*foot;
-            s.albedo *= 1.-.17*foot;
-        }
     }
     return s;
 }
