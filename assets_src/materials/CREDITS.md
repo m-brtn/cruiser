@@ -157,7 +157,7 @@ transfer field in linear space.
 
 The eight sRGB sheets in `liveries/` are original Saltwind artwork from
 `Detail/Surfaces/Liveries` in the [Saltwind catalog](https://github.com/m-brtn/saltmarsh)
-at `5acc1a1`, under the terms of their respective craft. Sport Cruiser retains its transom lettering,
+at `0f801e5`, under the terms of their respective craft. Sport Cruiser retains its transom lettering,
 Cay 172 its registration and instruments, and Angler the original badge from `Marine/angler_cove.py`.
 Jet 190 uses the original registration and instrument print over Royal Green and Sakura.
 

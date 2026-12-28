@@ -246,7 +246,7 @@ void MainMenu::layout(const App& app) {
         if (m_page == Page::Customize) {
             const float bottom = tall ? back.min.y - 14 * u : back.max.y;
             const bool largeTiles = !app.mobile() && w >= 1100 && h >= 650 && !tall;
-            const float tile = largeTiles ? 128 * u : std::max(height, 48 * u);
+            const float tile = largeTiles ? 116 * u : std::max(height, 48 * u);
             for (int i = 0; i < livery::count(showBoats[m_boat].model); ++i)
                 m_arrows[i] = Rect::at({m_title.x + i * (tile + 12 * u), bottom - tile}, Point(tile));
         }
@@ -911,7 +911,7 @@ void MainMenu::drawMenu(Canvas& c) const {
             const float push = m_arrowPress[i].value, lit = m_arrowLit[i];
             const auto scale = c.transform(r.center(), 0, 1 - .09f * push, 1);
             const auto tile = r.grown(-4 * u);
-            const float radius = (largeTiles ? 16 : 9) * u;
+            const float radius = (largeTiles ? 14.5f : 9) * u;
             if (largeTiles) {
                 // Two rows per set, in ShowModel order. The spare last cell is Jet's third sheet.
                 const int cell = i == 2 ? 15 : i * 8 + int(boat.model);
