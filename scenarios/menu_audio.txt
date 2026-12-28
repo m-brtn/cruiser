@@ -2,12 +2,33 @@ wait 2
 audio_measure 1
 expect audio_rms > .001
 expect audio_clipped == 0
+# The short focus pop ends before the full selection would.
 tap DOWN
 wait .2
+expect audio_voices == 1
+# Opening and leaving the map both play the 657 ms recording over the music.
 tap RETURN
-wait .2
+wait .3
+expect menu_page == 2
+expect audio_voices == 2
+wait .45
+expect audio_voices == 1
 tap ESCAPE
+wait .3
+expect menu_page == 0
+expect audio_voices == 2
+wait .45
+expect audio_voices == 1
+expect audio_played == 4
+tap DOWN
+wait .2
+expect menu_focus == 2
+tap RETURN
 wait .4
-audio_measure 1
-expect audio_played >= 4
+expect menu_state == 1
+expect audio_played == 6
+expect audio_failed == 0
+# At 400 ms the music has faded and only Confirm Light still has an audible tail.
+audio_measure .03
+expect audio_rms > .0005
 expect audio_clipped == 0

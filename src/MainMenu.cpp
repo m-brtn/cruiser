@@ -58,11 +58,11 @@ constexpr int sceneCount = 3;
 #endif
 constexpr float cardRadius = 12.f;
 
-enum class Cue { Move, Enter, Back };
+enum class Cue { Move, Select, Start };
 void cue([[maybe_unused]] App& app, [[maybe_unused]] Cue sound) {
 #if CRUISER_MENU_AUDIO
     constexpr const char* clips[]{"sounds/menu-buttons/Select-Positive-03-Low.wav",
-                                  "sounds/menu-buttons/Confirm-Option.wav", "sounds/menu-buttons/Close-14-Release.wav"};
+                                  "sounds/menu-buttons/Select-Positive-03.wav", "sounds/menu-buttons/Confirm-Light.wav"};
     app.audio().play(clips[int(sound)], {.volume = .5f});
 #endif
 }
@@ -305,7 +305,7 @@ void MainMenu::act(App& app, int i, int part, int way) {
     if (!m_settings) {
         m_held = -1;
         if (m_page == Page::Boats && i >= navItems()) {
-            cue(app, Cue::Move);
+            cue(app, Cue::Select);
             const int n = int(std::size(showBoats));
             m_boat = (m_boat + n + (i == navItems() ? -1 : 1)) % n;
             return;
@@ -315,13 +315,13 @@ void MainMenu::act(App& app, int i, int part, int way) {
             // Back takes the first slot. The remaining rows work just as on the home page.
             m_page = Page::Home;
             if (i == SelectBoat) {
-                cue(app, Cue::Back);
+                cue(app, Cue::Select);
                 m_focus = SelectBoat;
                 return;
             }
         }
         if (m_page == Page::Scenes) {
-            cue(app, i == sceneCount ? Cue::Back : Cue::Enter);
+            cue(app, Cue::Select);
             if (i < sceneCount) {
                 m_scene = i;
                 m_graphics->departure = m_chart.departure(i);
@@ -332,7 +332,7 @@ void MainMenu::act(App& app, int i, int part, int way) {
             m_focus = SelectScene;
             return;
         }
-        cue(app, Cue::Enter);
+        cue(app, i == Start ? Cue::Start : Cue::Select);
         if (i == Quit) return app.quit(0);
         if (i == SelectBoat) {
             m_page = Page::Boats;
@@ -369,7 +369,7 @@ void MainMenu::act(App& app, int i, int part, int way) {
         return;
     }
     if (i == m_graphics->optionCount()) {
-        cue(app, Cue::Back);
+        cue(app, Cue::Select);
         return show(false);
     }
     const Option& option = m_options[std::size_t(i)];
@@ -455,7 +455,7 @@ void MainMenu::choose(App& app) {
         select(to);
     };
     if (!m_settings && m_page == Page::Home && in.keyPressed(SDL_SCANCODE_F2)) {
-        cue(app, Cue::Enter);
+        cue(app, Cue::Select);
         if (!m_changed) m_graphics->init(app);
         return show(true);
     }

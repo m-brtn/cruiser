@@ -416,6 +416,8 @@ captures, unless `--menu` asks for it. The website keeps its own cover.
 For a local build with the [Saltwind menu recordings](assets_src/menu/CREDITS.md), configure with
 `cmake --preset release -DCRUISER_MENU_LIBRARY="$PWD/../saltmarsh/Library"` and rebuild. Leave the path empty
 to build without those recordings. They are separate from the model exports.
+Moving the focus plays the low pop from Select Positive 03. Changing boats, opening a page, confirming
+a scene and going back play the full Select Positive 03. Only **Start** plays Confirm Light.
 
 [menu.hlsl](shaders/menu.hlsl) draws the background, progress bar and transition.
 In the studio and on the map, [MenuGlass](src/MenuGlass.cpp) blurs a copy of the current frame once for all

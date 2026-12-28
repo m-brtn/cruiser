@@ -190,8 +190,8 @@ if(NOT EMSCRIPTEN)
     set(CRUISER_MENU_LIBRARY "" CACHE PATH "Optional Saltwind Library for local menu audio")
     if(CRUISER_MENU_LIBRARY)
         quench_cook_assets(cruiser_menu_audio SOURCE_DIR "${CRUISER_MENU_LIBRARY}" FILES
-            sounds/menu-buttons/Select-Positive-03-Low.wav sounds/menu-buttons/Confirm-Option.wav
-            sounds/menu-buttons/Close-14-Release.wav sounds/still-current/Still-Current-Extended-Loop.wav)
+            sounds/menu-buttons/Select-Positive-03-Low.wav sounds/menu-buttons/Select-Positive-03.wav
+            sounds/menu-buttons/Confirm-Light.wav sounds/still-current/Still-Current-Extended-Loop.wav)
         list(APPEND menu_assets cruiser_menu_audio)
         set_property(SOURCE src/MainMenu.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_MENU_AUDIO=1)
     endif()
