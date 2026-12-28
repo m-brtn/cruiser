@@ -1,5 +1,6 @@
 #pragma once
 
+#include "AnchorGear.h"
 #include "BiminiTop.h"
 #include "BoatLamps.h"
 #include "BoatWater.h"
@@ -7,11 +8,14 @@
 #include "OutboardCooling.h"
 #include "OutboardTilt.h"
 #include "PlaningTrim.h"
+#include "Rib.h"
 #include "SailPrint.h"
 #include "SailRig.h"
 #include "ScreenGate.h"
+#include "Whips.h"
 
 #include <quench/physics/BoatDynamics.h>
+#include <quench/physics/Buoyancy.h>
 #include <quench/render/SceneAssets.h>
 
 #include <glm/ext/matrix_transform.hpp>
@@ -20,13 +24,15 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <optional>
+#include <vector>
 
 namespace demo {
 
 // Each member is a separate Saltwind mesh in the coordinate system of its
 // boat. Positions below are relative to the design waterline at midships.
 struct FleetBoat {
-    enum Type { None, Jet, Sloop, Tiki, Spark, Pilot, Angler, Thunder };
+    enum Type { None, Jet, Sloop, Tiki, Spark, Pilot, Angler, Thunder, Squall };
     using Dynamics = quench::BoatDynamics;
     using Assets = quench::render::SceneAssets;
     using Id = quench::render::ModelInstanceId;
@@ -68,7 +74,8 @@ struct FleetBoat {
         PropRod,
         TopCanvas,
         WindscreenGate,
-        Count
+        Gear, // the Squall's, in the order of Rib::Member
+        Count = Gear + Rib::Members
     };
 
     struct Rider {
@@ -79,6 +86,7 @@ struct FleetBoat {
         quench::render::SurfaceId bulkhead{};
         bool lamps = false;
         float revs = 1.f; // the engine's crank over its nominal speed
+        std::array<float, 2> screws{}; // angles of a pair of propellers, port first
     };
     struct Display {
         quench::render::MaterialId material{};
@@ -106,7 +114,16 @@ struct FleetBoat {
     V jetPanel{}; // Lever, speed hand and drive hand angles from the authored rest pose.
     BiminiTop bimini; // The Jet 190's folding top, furled when she is launched.
     ScreenGate gate; // The one in the Jet 190's windscreen, closed when she is launched.
-    OutboardTilt tilt; // Power trim and tilt of the Angler's three engines, which move together.
+    OutboardTilt tilt; // Power trim and tilt of the outboards, which move together.
+    RoofHatch hatch;   // The Squall's, closed when she is launched.
+    RadioCord cord;    // The lead of her radio, which swings with the boat.
+    std::optional<V> cordPace; // of its hook at the last tick
+    AnchorGear anchor;  // The Squall's, stowed when she is launched.
+    // Pieces of her chain by level of detail, as many as were ever out.
+    std::array<std::vector<Id>, 3> rode;
+    std::vector<AnchorGear::Link> links;
+    std::optional<Whips> aerials; // the Squall's; the anchorage holds the Angler's
+    std::array<float, 2> awash{}; // How deep her collar lies in the water, port and starboard, 0 to 1.
     std::array<OutboardCooling, 3> cooling; // Each has its own pump: the outer two come out of the water first.
     float airTime = 0.f;
 
@@ -132,7 +149,7 @@ struct FleetBoat {
         // Saltwind's Jet 190 ride plate ends at a step ahead of the nozzle.
         // The hull reaches its full draft farther forward, near the intake.
         if (type == Jet) return {0, -.304f, 2.255f};
-        const float stern = type == Thunder ? 5.85f : .5f * hull.length;
+        const float stern = type == Thunder ? 5.85f : type == Squall ? 3.95f : .5f * hull.length;
         return hull.centre + V(0, hullCentre - hull.draft, stern);
     }
 
@@ -169,10 +186,31 @@ struct FleetBoat {
     bool harbourHull() const { return type == Pilot || type == Angler; }
     int riderViews() const {
         if (type == Thunder) return 1;
-        return type == Spark || type == Jet || harbourHull() || rigged() ? 2 : 0;
+        return type == Spark || type == Jet || type == Squall || harbourHull() || rigged() ? 2 : 0;
     }
     bool rigged() const { return type == Sloop || type == Tiki; }
     explicit operator bool() const { return type != None; }
+
+    // ---- the outboards of the Angler and of the Squall, port to starboard
+
+    unsigned outboardCount() const { return type == Angler ? unsigned(outboards.size()) : type == Squall ? 2u : 0u; }
+    float outboardSide(unsigned i) const { return type == Squall ? Rib::sides[i] : outboards[i]; }
+    float tiltLimit() const { return type == Squall ? Rib::limit : OutboardTilt::angler.limit; }
+    // The angle that turns the thrust: from a level shaft, not from the stop.
+    float shaftAngle() const { return type == Squall ? tilt.angle + Rib::down : tilt.angle; }
+    float screwDiameter() const { return type == Squall ? Rib::diameter : anglerDiameter; }
+    // Where a propeller turns, and the pump of the tilt, in the hull's frame.
+    M outboardHub(unsigned i) const {
+        const float x = outboardSide(i), angle = control.helm * dynamics.drives[i].helm;
+        if (type == Squall) return glm::translate(Rib::raised(x, tilt.angle, angle), Rib::hub);
+        return glm::translate(outboardPose(x, angle, tilt.angle), anglerHub(x));
+    }
+    V outboardPump(unsigned i) const {
+        const float x = outboardSide(i);
+        if (type == Squall) return Rib::tube + V(x, Rib::foot.x, Rib::foot.y);
+        const auto pin = OutboardTilt::angler.hinge + OutboardTilt::angler.foot;
+        return {x, pin.x + outboardLift(x), pin.y};
+    }
 
     // Dashboard and engine audio share the same idle and full-load limits.
     static constexpr float sternThrottle = .8f; // demand of a propeller at full astern
@@ -296,7 +334,35 @@ struct FleetBoat {
             }
             return;
         }
-        if (type == Thunder) {
+        if (type == Squall) {
+            aerials.emplace(Whips::squall);
+            member(Body, "squall-33-hull");
+            member(Wheel, "squall-33-wheel");
+            for (int i = 0; i < Rib::Members; ++i) {
+                for (int level = 0; level < Rib::levels(i); ++level) {
+                    const auto id = assets.addModel(
+                        assets.loadModel(std::format("vessels/{}-lod{}.qmodel", Rib::names[i], level), 1.f), M(1), false);
+                    if (Rib::pane(i)) assets.setCastsShadows(id, false);
+                    models[level][Gear + i] = id;
+                }
+            }
+            half = {1.43f, .60f, 4.70f};
+            origin = Rib::origin;
+            // 3800 kg with both engines as listed for the prototype, two people, half her fuel and gear.
+            b.mass = 4500.f;
+            // The bottom without the collar, which is a load of its own (collarLoads). She lies some two and a half degrees by
+            // the stern, as the prototype does on photographs: her weight sits aft of the middle of the hull.
+            b.hulls.push_back({{0, -.1f, -.55f}, 8.42f, 1.86f, .50f, .0045f, 10.5f});
+            b.foils.push_back({{0, -.45f, -.8f}, .07f});
+            for (float x : Rib::sides) {
+                b.foils.push_back({Rib::flank + V(x, -hullCentre, 0), .12f, Rib::lock});
+                b.drives.push_back({.outlet = Rib::hub + V(x, -hullCentre, 0),
+                                    .thrust = Rib::screwThrust,
+                                    .freeSpeed = Rib::screwPitch,
+                                    .helm = Rib::lock,
+                                    .diameter = Rib::diameter});
+            }
+        } else if (type == Thunder) {
             member(Body, "thunder-hull");
             member(PortJet, "thunder-nozzle-0");
             member(StarboardJet, "thunder-nozzle-1");
@@ -413,9 +479,10 @@ struct FleetBoat {
         }
     }
 
-    // The most that one of the Angler's engines gives at the tilt and the temperature it has.
+    // The most that one of the outboards gives at the tilt and the temperature it has.
     float outboardPower(std::size_t i) const {
-        return cooling[i].stopped ? 0.f : OutboardTilt::power(tilt.angle, cooling[i].hot());
+        return cooling[i].stopped ? 0.f
+                                  : OutboardTilt::power(tilt.angle, cooling[i].hot(), type == Squall ? Rib::slow : OutboardTilt::slow);
     }
 
     // How far the hull has come onto the plane, as BoatDynamics takes it: 0 afloat, 1 planing.
@@ -427,8 +494,9 @@ struct FleetBoat {
     // BoatDynamics already steers each immersed drive and reports the longitudinal part of its
     // load. Rotate that part about the tilt tube, leaving transverse thrust along the tube unchanged.
     PlaningTrim tiltThrust(const Dynamics::Motion& body, V ahead, float speed) {
-        if (type != Angler || tilt.angle <= 0) return {};
-        const float up = std::sin(tilt.angle), level = 1 - std::cos(tilt.angle);
+        const float shaft = shaftAngle();
+        if (outboardCount() == 0 || shaft == 0) return {};
+        const float up = std::sin(shaft), level = 1 - std::cos(shaft);
         float moment = 0;
         for (const auto& d : dynamics.drives) {
             const V force = body.rotation * (d.load * V(0, -up, level));
@@ -516,6 +584,27 @@ struct FleetBoat {
             bank += (load - bank) * (1.f - std::exp(-3.f * dt));
             control.balance = bank * (1.f - glm::smoothstep(.26f, .40f, bank < 0.f ? -heel : heel));
         }
+        if (type == Squall) {
+            const float way = std::abs(speed);
+            // At speed the helm answers a full turn of the wheel with less: with all of it she would pull 1.7 g at 48 knots.
+            control.helm *= OutboardTilt::steering(tilt.angle) * glm::mix(1.f, .88f, glm::smoothstep(3.f, 17.f, way)) *
+                            glm::mix(1.f, .28f, glm::smoothstep(10.f, 25.f, way));
+            const float angle = control.helm * Rib::lock;
+            for (unsigned i = 0; i < outboardCount(); ++i) {
+                auto& motor = dynamics.drives[i];
+                if (throttle < 0.f) motor.command = Rib::stern * throttle;
+                const float most = outboardPower(i);
+                motor.command = std::clamp(motor.command, -std::min(most, Rib::revs(-speed)), std::min(most, Rib::revs(speed)));
+                const M leg = Rib::raised(Rib::sides[i], tilt.angle, angle);
+                motor.outlet = V(leg * glm::vec4(Rib::hub, 1)) - V(0, hullCentre, 0);
+                dynamics.foils[1 + i].centre = V(leg * glm::vec4(Rib::flank, 1)) - V(0, hullCentre, 0);
+            }
+            // As on the Angler. The deeper vee and the collar let her lean further, up to 25 or 28 degrees.
+            const float lateralG = -speed * yawRate / 9.81f, gain = glm::mix(1.f, 1.6f, glm::smoothstep(9.f, 28.f, speed));
+            const float load = glm::smoothstep(1.5f, 7.f, speed) * std::clamp(gain * lateralG, -.75f, .75f);
+            bank += (load - bank) * (1.f - std::exp(-3.f * dt));
+            control.balance = bank * (1.f - glm::smoothstep(.42f, .52f, bank < 0.f ? -heel : heel));
+        }
         if (type == Spark) {
             // Ease the pump onto plane. Keep full bucket braking available.
             if (throttle > 0) drive.command *= glm::mix(.69f, 1.f, glm::smoothstep(2.f, 12.f, speed));
@@ -535,6 +624,46 @@ struct FleetBoat {
         for (auto& pump : dynamics.drives)
             if (pump.type == Dynamics::Propulsion::Waterjet && pump.command < 0.f)
                 pump.command *= glm::mix(.47f, 1.f, glm::smoothstep(-2.8f, 1.f, speed));
+    }
+
+    // The Squall climbs her bow wave with the bow high and comes down at speed. BoatDynamics gives a planing hull one trim
+    // for all speeds: shift the support as in Savitsky's method for her weight and beam (1.80 m between the chines), and
+    // take the drag of the climb. An estimate. Call it before collarLoads: the collar carries no planing load.
+    void runningTrim(V ahead, float speed) {
+        if (type != Squall) return;
+        const auto& hull = dynamics.hulls.front();
+        const float weight = dynamics.mass * 9.81f, cv = std::max(0.f, speed) / std::sqrt(9.81f * 1.80f);
+        const float contact = std::clamp((loads.force.y - loads.propulsion.y) / weight, 0.f, 1.f);
+        const float more = glm::radians(3.0f * glm::smoothstep(.3f, 1.9f, cv) - 4.3f * glm::smoothstep(2.f, 7.f, cv));
+        loads.torque += V(-ahead.z, 0, ahead.x) * (contact * weight * hull.length * hull.length / (12.f * hull.draft) * more);
+        loads.force -= ahead * (contact * weight * std::max(0.f, more));
+    }
+
+    // The inflated collar: it floats her when she heels or falls off a crest, and lies clear of the water on the plane.
+    void collarLoads(const Dynamics::Motion& body, const auto& water) {
+        if (type != Squall) return;
+        constexpr float rho = quench::Buoyancy::kWaterDensity, r = Rib::tubeRadius;
+        awash = {};
+        for (const auto& tube : Rib::tubes)
+            for (int side = 0; side < 2; ++side) {
+                const V arm = body.rotation * V(side ? tube.centre.x : -tube.centre.x, tube.centre.y, tube.centre.z);
+                const V at = body.position + arm;
+                const auto sea = water(at);
+                const float depth = std::min(sea.height - at.y + r, 2.f * r);
+                if (depth <= 0.f) continue;
+                awash[side] = std::max(awash[side], depth / (2.f * r));
+                const float chord = std::sqrt(std::max(0.f, (2.f * r - depth) * depth)), angle = std::acos(1.f - depth / r);
+                const float wet = r * r * angle - (r - depth) * chord;
+                const V motion = body.velocity + glm::cross(body.angular, arm);
+                const V flow = glm::conjugate(body.rotation) * (sea.velocity - motion);
+                const float closing = sea.velocity.y - motion.y, run = std::max(0.f, flow.z);
+                const float lift = rho * tube.length * (9.81f * wet + chord * (std::abs(closing) * closing + .012f * run * run));
+                const V force = V(0, std::max(0.f, lift), 0) +
+                                body.rotation * V(.5f * rho * depth * tube.length * std::abs(flow.x) * flow.x, 0,
+                                                  .5f * rho * .005f * 2.f * r * angle * tube.length * std::abs(flow.z) * flow.z);
+                loads.force += force;
+                loads.torque += glm::cross(arm, force);
+            }
     }
 
     // The solver takes the same share of a turn away every second, at a crawl as at full speed. Off the plane that held
@@ -649,6 +778,8 @@ struct FleetBoat {
         for (auto& level : models)
             for (auto id : level)
                 if (id) assets.removeModel(id);
+        for (auto& level : rode)
+            for (auto id : level) assets.removeModel(id);
         *this = {};
     }
 
@@ -805,6 +936,117 @@ struct FleetBoat {
             if (id) assets.setInstanceColor(id, glm::vec4(1), custom);
     }
 
+    void placeSquall(Assets& assets, const M& hull, bool cut, const Rider& rider) {
+        const auto draw = [&](int part, const M& pose, V from = Rib::origin) {
+            const auto id = models[lod][part];
+            if (!id) return;
+            assets.setTransform(id, glm::translate(hull * pose, -from), cut);
+            assets.setVisible(id, true);
+        };
+        // Joints move in the frame of the cooked model.
+        const auto bend = [&](Rib::Member member, auto joints, V from) {
+            const auto id = models[lod][int(Gear) + int(member)];
+            if (!id) return;
+            const M in = glm::translate(M(1), -from), out = glm::translate(M(1), from);
+            for (auto& joint : joints) joint = out * joint * in;
+            assets.setJointPalette(id, 0, joints, cut);
+        };
+        const float command = rider.capsized ? 0.f : rider.throttle;
+        draw(Wheel, Rib::turn(Rib::wheel, Rib::column, -control.helm * Rib::wheelTurn));
+        const auto lid = RoofHatch::pose(hatch.share);
+        for (int i = 0; i < Rib::Pedestal; ++i) {
+            const M pose = i == Rib::PortLever || i == Rib::StarboardLever ? Rib::lever(command)
+                           : i == Rib::Lid                                 ? lid[0]
+                           : i == Rib::LidBar                              ? lid[1]
+                                                                           : M(1);
+            if (i == Rib::Windlass) {
+                draw(Gear + i, anchor.wheel());
+            } else if (i == Rib::Anchor && !anchor.stowed()) {
+                const auto id = models[lod][Gear + i];
+                assets.setTransform(id, glm::translate(anchor.anchor(hull), -Rib::origin), cut);
+                assets.setVisible(id, true);
+            } else {
+                draw(Gear + i, pose);
+            }
+        }
+        // The chain between the wheel and the anchor at rest gives way to single links.
+        if (const auto id = models[lod][int(Gear) + int(Rib::Chain)]) assets.setVisible(id, anchor.stowed());
+        bend(Rib::Cord, cord.pose(), Rib::packOrigin);
+        if (aerials) assets.setJointPalette(models[lod][Body], 0, aerials->pose(Rib::packOrigin), cut);
+        for (int i = 0; i < 2; ++i) {
+            const float x = Rib::sides[i], steer = control.helm * dynamics.drives[i].helm;
+            const M leg = Rib::raised(x, tilt.angle, steer);
+            const auto gear = Rib::gear(x, tilt.angle, steer);
+            const auto part = [&](Rib::Member first, const M& pose) {
+                draw(int(Gear) + int(first) + i, pose, Rib::engineOrigin);
+            };
+            part(Rib::Pedestal, glm::translate(M(1), V(x, 0, 0)));
+            part(Rib::Head, Rib::steered(x, steer));
+            part(Rib::Rams, gear.rams);
+            part(Rib::Rods, gear.rods);
+            part(Rib::Leg, leg);
+            part(Rib::Screw, Rib::screw(leg, i, rider.screws[i]));
+            bend(Rib::Member(Rib::PortHarness + i), Rib::hosePose(i, tilt.angle, steer), Rib::origin);
+        }
+    }
+
+    // The chain that is out, twenty links a piece.
+    void layChain(Assets& assets, const M& hull, V eye, const boatwater::Coat& coat, bool cut) {
+        if (type != Squall) return;
+        anchor.links(hull, links);
+        const std::size_t pieces = (links.size() + AnchorGear::piece - 1) / AnchorGear::piece;
+        for (std::size_t k = 0; k < std::max(pieces, rode[0].size()); ++k) {
+            int level = -1;
+            V at(0);
+            if (k < pieces) {
+                at = links[std::min(links.size() - 1, k * AnchorGear::piece + AnchorGear::piece / 2)].at;
+                const float far = glm::distance(at, eye);
+                level = far < 5.f ? 0 : far < 22.f ? 1 : 2;
+            }
+            for (int i = 0; i < 3; ++i) {
+                if (k >= rode[i].size()) {
+                    const auto model = assets.loadModel(std::format("vessels/squall-33-rode-lod{}.qmodel", i), 1.f);
+                    rode[i].push_back(assets.addModel(model, M(1), false));
+                }
+                const auto id = rode[i][k];
+                assets.setVisible(id, i == level);
+                if (i != level) continue;
+                std::array<M, AnchorGear::piece> joints;
+                for (int j = 0; j < AnchorGear::piece; ++j) {
+                    const auto& link = links[std::min(links.size() - 1, k * AnchorGear::piece + j)];
+                    const V rest = AnchorGear::spare + V(0, 0, AnchorGear::pitch * float(j)) + Rib::packOrigin;
+                    joints[j] = glm::translate(glm::translate(M(1), link.at - at) * M(link.turn), -rest);
+                }
+                assets.setTransform(id, glm::translate(M(1), at), cut);
+                assets.setJointPalette(id, 0, joints, cut);
+                assets.setInstanceColor(id, glm::vec4(1), coat.custom());
+            }
+        }
+    }
+
+    // The lead of the Squall's radio swings with the wheelhouse it hangs in. Nobody sees that from further away than the
+    // finest level reaches: there it hangs as built.
+    void swingCord(const Dynamics::Motion& body, float dt) {
+        if (type != Squall) return;
+        if (lod != 0) {
+            cord.place();
+            cordPace.reset();
+            return;
+        }
+        const auto axes = glm::mat3_cast(body.rotation);
+        const V hook = RadioCord::home[RadioCord::hook] - V(0, hullCentre, Rib::aft);
+        const V pace = body.velocity + glm::cross(body.angular, axes * hook);
+        const V gain = (pace - cordPace.value_or(pace)) / dt;
+        cordPace = pace;
+        cord.step(glm::transpose(axes) * (V(0, -RadioCord::gravity, 0) - gain), dt);
+    }
+    // Where no physics moves her it hangs plumb while she rolls.
+    void hangCord(const M& hull, float dt) {
+        if (type != Squall || lod != 0) return;
+        cordPace.reset();
+        cord.step(glm::transpose(glm::mat3(hull)) * V(0, -RadioCord::gravity, 0), std::clamp(dt, 0.f, .1f));
+    }
+
     void place(Assets& assets, M hull, float distance, float dt, bool cut, Rider rider) {
         if (harbourHull()) return;
         if (selectLevel(assets, models, distance, lod)) cut = true;
@@ -825,6 +1067,10 @@ struct FleetBoat {
         if (type == Sloop) updateBulkhead(assets, rider, hull);
         const auto& drive = dynamics.drives[0];
         const float helm = control.helm;
+        if (type == Squall) {
+            placeSquall(assets, hull, cut, rider);
+            return;
+        }
         if (type == Thunder) {
             for (size_t i = 0; i < jets.size(); ++i) {
                 const auto& pump = dynamics.drives[i];

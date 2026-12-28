@@ -43,7 +43,8 @@ def publish():
     unit = doc['outboard']
     doc['boats'][unit['drive']] = {unit['material']: unit['texture']}
     for key in ('spark', 'jet-190', 'sloop-22', 'sloop-22-drive', 'tiki-26', 'tiki-drive', 'thunder',
-                unit['drive'], 'angler', 'bowrider', 'bowrider-drive', 'sport-cruiser', 'motor-yacht'):
+                unit['drive'], 'angler', 'bowrider', 'bowrider-drive', 'sport-cruiser', 'motor-yacht',
+                'squall-33', 'saltwind-400'):
         catalog = json.loads((LIBRARY / 'packs' / key / 'catalog.json').read_text())
         record = next(entry for entry in catalog if entry['id'] == key)
         # Legacy shell materials are applied at runtime. The raked door
@@ -62,6 +63,8 @@ def publish():
                 continue
             for lod in range(4):
                 glb = Path('vessels') / f'{part}-lod{lod}.glb'
+                if not (ASSETS / glb).exists():
+                    continue # Keys and cords leave out the farthest cut.
                 materials = slots(ASSETS / glb)
                 for slot, tile in assignment.items():
                     if slot in materials:

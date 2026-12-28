@@ -30,7 +30,7 @@ inline Kind kind(std::string_view name) {
             "fabric"))
         return any("Varnished") ? Beads : Soaks;
     if (any("inyl", "tread", "polymer", "keys", "trim", "/ Drive", "/ Fittings", "/ Helm", "grip", "Saddle", "cockpit",
-            "upholstery"))
+            "upholstery", "chafe", "covers"))
         return Film;
     return Beads;
 }
@@ -54,6 +54,8 @@ inline Hull hull(std::string_view path) {
     if (of("thunder")) return {6.4f, .58f};
     if (of("angler")) return angler;
     if (of("pilot-boat")) return pilot;
+    if (of("squall-33")) return {5.28f, .5604f, .1f};
+    if (of("saltwind-400")) return {5.28f, .8107f, -9.45f}; // in the frame of the engine's own model
     if (of("motor-yacht")) return yacht;
     if (of("bowrider")) return bowrider;
     return sport;

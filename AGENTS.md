@@ -117,6 +117,9 @@ that version. Only then add it to the catalog.
 - From afar a lens is smaller than a pixel. `src/sections/LampGlares.h` stands for it, from 20 m on. A boat with lamps needs
   their places there. Look at her from 170 m too, from ahead, abeam and astern.
 - Look at each lamp from close by at night, from ahead, abeam and astern, and at the change of levels.
+- Every face of a lens needs the hue of its circuit, also the diodes and the reflector that only the first level shows. A
+  floodlight with yellowish diodes burned with the white light at speed.
+- A boat at anchor shows what a boat at a berth shows (`Motion::manned` is false).
 
 ## Water on the boats
 
@@ -241,7 +244,7 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 
 ## Outboard tilt
 
-- The outboards of Angler and Bowrider trim and tilt. Their motion is one file that the generators, the
+- The outboards of Angler, Bowrider and Squall 33 trim and tilt. The motion of the first two is one file that the generators, the
   inspection and the game share: Saltwind's `Library/tilt_motion.py`, which `src/sections/OutboardTilt.h` repeats.
   Change both together. The unit test `outboard_tilt` checks the game's side.
 - A boat whose engines tilt needs in Saltwind:
@@ -253,7 +256,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   - all of it at four levels, posed on the lower stop.
 - After any change to a stern, cowl, bracket or sleeve run Saltwind's `Library/tilt_check.py` for both boats. It turns
   the engines through the whole range with the wheel amidships and hard over and lists every contact with the hull and
-  between the engines.
+  between the engines. Squall 33 has `Library/saltwind400_motion.py` and `Library/squall_check.py`, which `src/sections/Rib.h`
+  repeats.
 - Export with `tools/assets/import_vessels.py`. `rig_vessels.py` binds the brackets and the sleeves to their joints.
 - No angle switches an engine off. Up to 20° it gives full power, beyond that it runs slowly (a fifth from 25°). A lever
   held ahead or astern stops the way up at 20°, and the thrust of a propeller in the water brings raised engines back
@@ -340,6 +344,20 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   an attempted start in gear and a return from another helm.
 - Run `water_idle`, `water_ignition`, `water_ignition_touch` and `water_drives`. Inspect the water from above
   and below, the lifted legs, the dead engines, the gauges, a restart and the change to the powered wake.
+
+## Gear that moves with the boat
+
+- **Soles under the waterline** need a dry cut in `CockpitWater.h`, checked against the model by `cockpit_clearance`. One cut
+  cannot follow a vee, so Squall 33 has a second, deeper one for an eye inside her wheelhouse. Look at the soles from
+  every onboard view, at rest and in a sea.
+- **Aerials** are `src/sections/Whips.h`: a tapered rod on its foot, computed from its size and stiffness.
+  `rig_vessels.py` binds the model's rods to the joints. A new boat adds her pair there. Tips move by centimetres. Run `whips`.
+- **Displays at a helm**: the importer puts the finish of the live displays first (`lead_with`), and `BridgeDisplay` finds it
+  there. Keep the readings out of any finish that the rain uses.
+- **The searchlight** is `SearchBeam.h`. The beam in the air shows only in haze. A new one needs its lens in pure white.
+- **The anchor** is `AnchorGear.h`, without a dependency on the renderer: the chute, the windlass, the chain as a line of
+  weights and the hold of the plough. The game lays runs of 20 links along that line, each link on a joint
+  (`bind_rode`). Its places repeat the table `anchor` of the pack. Run `anchor_gear` and `water_anchor`.
 
 ## Multi-engine helms
 

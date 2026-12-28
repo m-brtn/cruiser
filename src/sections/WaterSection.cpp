@@ -142,8 +142,8 @@ using namespace coast;
 namespace wx = quench::weather;
 
 using strategy::Vessel;
-constexpr std::array<const char*, 10> kModels{"Bowrider", "Sport cruiser", "Motor yacht", "Jet 190",
-                                             "Sloop 22", "Tiki 26",       "Spark 90", "Pilot", "Angler", "Thunder"};
+constexpr std::array<const char*, 11> kModels{"Bowrider", "Sport cruiser", "Motor yacht", "Jet 190",
+                                             "Sloop 22", "Tiki 26",       "Spark 90", "Pilot", "Angler", "Thunder", "Squall 33"};
 
 enum class View : int {
     Lagoon,
@@ -900,7 +900,7 @@ public:
     std::string_view about() const override {
         if (m_spit) return "Four exposed crests of one shallow bank. Drag to orbit, scroll to zoom, M for chart, C for next view, R for overview, F for weather, T for time.";
         if (m_strategy) return "Select a boat or plane, then right-click to sail or orbit. L lands the plane.";
-        if (m_isles) return "Five craft among the keys. B opens the fleet, V changes the view, C returns to chase.";
+        if (m_isles) return "A small fleet at anchor in the great bay. B opens the fleet, V changes the view, C returns to chase.";
         return "A sea whose waves follow the wind: the colour of the water is its depth and what lies under it, the "
                "sky and the sun reflect in it, foam marks where crests break. The boat and the buoys ride the same "
                "waves, asked on the CPU; the waves fade over the shallows and wash up the beach. Under way the boat "
@@ -950,15 +950,33 @@ public:
                 // How far her side lamps stand from the keel.
                 const float inset = path.find("tiki") != path.npos      ? 2.04f
                                     : path.find("thunder") != path.npos ? 1.22f
+                                    : path.find("squall") != path.npos  ? .91f
                                                                         : .065f;
+                // The lamps of neutral on her throttle are no navigation lights.
+                if (path.find("squall-33-lever") != path.npos) return gloss::finish(material);
                 material.surface = surface;
                 material.params[1] = {boatlamps::lensCode, boatlamps::lensGlow, inset, 0};
                 return;
             }
+            const bool squall = path.starts_with("vessels/squall-33-");
+            if (name == "Cruiser / Squall display" && m_panelSurface) {
+                // Dark until someone takes her helm (runSquallDisplays).
+                material.surface = m_panelSurface;
+                material.params[1].w = BridgeDisplay::squallPage;
+                material.wetness = material.snow = 0.f;
+                return;
+            }
+            const bool screen = squall && name == "Cruiser / Screen";
             if (!path.starts_with("saltmarsh/"))
                 gloss::finish(material);
             else if (name.ends_with("float glass") || name.ends_with("shadowed window"))
                 material = gloss::glass(std::move(material));
+            if (screen) {
+                // The lid of the hatch is smoked, the door less so. The windscreen has a dotted print (hull.hlsl).
+                if (path.find("-hatch") != path.npos) material.baseColor.a = .90f;
+                if (path.find("-door") != path.npos) material.baseColor.a = .60f;
+                if (path.find("-screen-") != path.npos) material.params[1].y = 1.f;
+            }
             if (path.starts_with("vessels/")) boatwater::finish(material, wet, boatwater::hull(path));
         };
     }
@@ -978,6 +996,7 @@ public:
         m_displaySurface = c.sand;
         m_sailSurface = c.sailcloth;
         m_bulkheadSurface = c.bulkhead;
+        m_panelSurface = c.bridge;
 #if CRUISER_COMPACT_VERTICES
         m_scene.emplace(c.app.device(), true);
 #else
@@ -3977,7 +3996,10 @@ public:
             const bool chase = m_helm && m_follow && m_craft.type == FleetBoat::Thunder &&
                                !m_transfer.active() && !capsized();
             m_turboBlur.draw(*device, context, chase ? m_boostView : 0.f);
-            if (m_signal.searching()) m_beamMist.draw(*device, context, m_signal.cone);
+            if (m_signal.searching())
+                m_beamMist.draw(*device, context, m_signal.cone);
+            else if (m_searchCone)
+                m_beamMist.draw(*device, context, *m_searchCone);
         });
         m_menu->strategy = m_strategy.has_value();
         m_menu->isles = m_isles;
@@ -4003,7 +4025,7 @@ public:
     }
     static bool startsScene(std::string_view flag) {
         constexpr std::string_view flags[]{"--menu",   "--isles",  "--helm",  "--strategy", "--saltbay", "--saltmarsh", "--bowrider",
-                                           "--spark",  "--rescue", "--angler",  "--pilot",   "--thunder",   "--jet",
+                                           "--spark",  "--rescue", "--angler",  "--pilot",   "--thunder", "--squall",   "--jet",
                                            "--sloop",  "--tiki",   "--fastback", "--cay172",  "--yacht"};
         return std::ranges::find(flags, flag) != std::end(flags);
     }
@@ -4069,6 +4091,8 @@ public:
         ScreenPad,
         Ignition,
         MoorPad,
+        LampPad,
+        AnchorPad,
         Count
     };
     // The big cruiser's sliding roof answers to whoever stands at its wheel.
@@ -4087,9 +4111,13 @@ public:
     }
     const ScreenGate& screenGate() const { return m_craft.type == FleetBoat::Jet ? m_craft.gate : m_launchGate; }
     ScreenGate& screenGate() { return m_craft.type == FleetBoat::Jet ? m_craft.gate : m_launchGate; }
-    bool hasHatch() const { return hasRoofPanel() || hasFoldingTop() || hasScreenGate(); }
-    // The boats whose outboards tilt: the Angler and the Bowrider.
-    bool hasOutboards() const { return m_craft ? m_craft.type == FleetBoat::Angler : m_model == Vessel::Bowrider; }
+    // The Squall 33 has a hatch in her wheelhouse roof and a searchlight on it.
+    bool hasWheelhouse() const {
+        return m_craft.type == FleetBoat::Squall && !m_car && !flying() && !atFinder() && (!m_strategy || manualStrategy());
+    }
+    bool hasHatch() const { return hasRoofPanel() || hasFoldingTop() || hasScreenGate() || hasWheelhouse(); }
+    // The boats whose outboards tilt: the Angler, the Squall 33 and the Bowrider.
+    bool hasOutboards() const { return m_craft ? m_craft.outboardCount() > 0 : m_model == Vessel::Bowrider; }
     bool hasSternDrives() const { return !m_craft && m_model == Vessel::Cruiser; }
     float sportTrim() const { return m_sportTrim.angle + TwinDrive::trimIn; }
     // Both switches share the controls. The stern drives only have running trim.
@@ -4103,23 +4131,27 @@ public:
     OutboardTilt& engineTilt() { return hasSternDrives() ? m_sportTrim : m_craft ? m_craft.tilt : m_launchTilt; }
     const OutboardTilt& engineTilt() const { return hasSternDrives() ? m_sportTrim : m_craft ? m_craft.tilt : m_launchTilt; }
     float tiltLimit() const {
-        return hasSternDrives() ? TwinDrive::stroke : (m_craft ? OutboardTilt::angler : OutboardTilt::rivaro).limit;
+        return hasSternDrives() ? TwinDrive::stroke : m_craft ? m_craft.tiltLimit() : OutboardTilt::rivaro.limit;
     }
     // The most that the outboards of the boat at hand give, however far the lever is pushed.
     float outboardPower() const {
         if (!hasOutboards()) return 1.f;
         if (!m_craft) return launchPower();
         float most = 0.f;
-        for (std::size_t i = 0; i < m_craft.cooling.size(); ++i) most = std::max(most, m_craft.outboardPower(i));
+        for (unsigned i = 0; i < m_craft.outboardCount(); ++i) most = std::max(most, m_craft.outboardPower(i));
         return most;
     }
     TiltReadout tiltReadout() const {
         if (hasSternDrives()) return {&m_sportTrim, TwinDrive::stroke, 2, m_keyOff ? 0 : 2, false, TwinDrive::trimIn};
-        const auto engines = m_craft ? std::span<const OutboardCooling>(m_craft.cooling)
-                                     : std::span<const OutboardCooling>(&m_launchCooling, 1);
+        const auto engines = craftCooling();
         const auto stopped = std::ranges::count_if(engines, &OutboardCooling::stopped);
         return {&engineTilt(), tiltLimit(), int(engines.size()), m_keyOff ? 0 : int(engines.size() - stopped),
                 std::ranges::any_of(engines, &OutboardCooling::hot)};
+    }
+    // Of each outboard of the boat at hand.
+    std::span<const OutboardCooling> craftCooling() const {
+        return m_craft ? std::span<const OutboardCooling>(m_craft.cooling).first(m_craft.outboardCount())
+                       : std::span<const OutboardCooling>(&m_launchCooling, 1);
     }
     float launchPower() const {
         return m_launchCooling.stopped ? 0.f : OutboardTilt::power(m_launchTilt.angle, m_launchCooling.hot());
@@ -4140,17 +4172,17 @@ public:
     struct HelmPads {
         std::array<glm::vec2, Count> centres;
         float radius;
-        bool aircraft, rig, rider, thunder, cover, screen, tilt, ignition, lines;
+        bool aircraft, rig, rider, thunder, cover, screen, tilt, ignition, lines, search, anchor;
         bool used(int i) const {
             return i < NoseUp || (aircraft && i < Canvas) || (rig && i >= Canvas && i <= SheetOut) ||
                    (rider && i == ViewPad) || (thunder && i == Turbo) || (cover && i == Hatch) ||
                    (screen && i == ScreenPad) || (tilt && (i == SheetIn || i == SheetOut)) ||
-                   (ignition && i == Ignition) || (lines && i == MoorPad);
+                   (ignition && i == Ignition) || (lines && i == MoorPad) || (search && i == LampPad) || (anchor && i == AnchorPad);
         }
         explicit HelmPads(app::WindowRect area, bool flight, const FleetBoat& craft, bool onboard, bool rescue,
-                          bool overhead, bool both, bool outboards, bool key, bool tie)
+                          bool overhead, bool both, bool outboards, bool key, bool tie, bool beam, bool tackle)
             : aircraft(flight), rig(craft.rigged()), rider(onboard), thunder(craft.type == FleetBoat::Thunder),
-              cover(overhead), screen(both), tilt(outboards), ignition(key), lines(tie) {
+              cover(overhead), screen(both), tilt(outboards), ignition(key), lines(tie), search(beam), anchor(tackle) {
             radius = hud::padRadius(glm::vec2(area.width, area.height));
             const float edge = radius + 14, x = float(area.x) + edge, right = float(area.x + area.width) - edge;
             const float y = float(area.y + area.height) - edge, top = float(area.y) + 0.87f * edge;
@@ -4165,6 +4197,8 @@ public:
                 if (thunder) centres[Turbo] = {right, y - 2 * gap};
                 if (cover) centres[Hatch] = {x, y - (tilt ? 2 : 1) * gap};
                 if (screen) centres[ScreenPad] = {x, y - 2 * gap};
+                if (search) centres[LampPad] = {x + gap, y - 2 * gap};
+                if (anchor) centres[AnchorPad] = {right - gap, y - gap};
                 // Rigged boats use the left pads above the rudder to ease the sheets, the Angler to tilt her engines.
                 if (rider)
                     centres[ViewPad] = rescue || rig || tilt ? glm::vec2(right, y - 2 * gap) : glm::vec2(x + gap, y - gap);
@@ -4198,7 +4232,7 @@ public:
     HelmPads helmPads(const app::App& app) const {
         return HelmPads(app.safeArea(), flying(), m_craft, riderViews() > 0, m_rescue.has_value(), hasHatch(),
                         hasFoldingTop() && hasScreenGate(), hasTilt(), atIgnition(),
-                        madeFast() || berthAlongside().has_value());
+                        madeFast() || berthAlongside().has_value(), hasWheelhouse() && !m_rescue, hasAnchor());
     }
     EngineMenu m_engineMenu;
     bool showEngineMenu() const {
@@ -4372,7 +4406,7 @@ public:
                 // the separate gate switch on the Jet 190.
                 y = pads.centres[pads.aircraft ? Flaps : Ahead].y;
                 if (!pads.aircraft) {
-                    for (auto pad : {ViewPad, Hatch, ScreenPad, Canvas, Turbo})
+                    for (auto pad : {ViewPad, Hatch, ScreenPad, LampPad, Canvas, Turbo})
                         if (pads.used(pad)) y = std::min(y, pads.centres[pad].y);
                 }
                 y -= pads.radius + 10.f;
@@ -4404,7 +4438,9 @@ public:
             auto display = instruments(252, 112);
             helmDisplay(display, m_boatSpeed, m_boat.yaw, roll, m_rudder, engineDemand(), capsized(), m_craft,
                         hasRoofPanel() ? &m_roof : nullptr, hasScreenGate() ? &screenGate() : nullptr,
-                        expanded ? TiltReadout{} : trim, mobile, m_detailHud);
+                        expanded ? TiltReadout{} : trim,
+                        anchorNote() == AnchorNote::None || m_anchorRefused > 0 ? anchorNote() : AnchorNote::Quiet, mobile,
+                        m_detailHud);
             reserved[used++] = {display.at(-126, -70), display.at(126, 5)};
         }
         if (m_strategy && !c.panelsVisible) {
@@ -4439,7 +4475,11 @@ public:
             } else if (i == Turbo) {
                 label("TURBO");
             } else if (i == Hatch) {
-                label(m_craft ? "TOP" : hasScreenGate() ? "GATE" : "ROOF");
+                label(hasWheelhouse() ? "HATCH" : m_craft ? "TOP" : hasScreenGate() ? "GATE" : "ROOF");
+            } else if (i == LampPad) {
+                label("LIGHT");
+            } else if (i == AnchorPad) {
+                label("ANCHOR");
             } else if (i == ScreenPad) {
                 label("GATE");
             } else if (pads.tilt && i >= SheetIn) {
@@ -4922,23 +4962,21 @@ public:
 
     std::array<CayFlight::Contact, 4> m_soundContacts{};
 
-    bool threeOutboards(Vessel id) const { return id == Vessel::Bowrider && m_craft.type == FleetBoat::Angler; }
+    // The outboards of a craft of the fleet: three on the Angler, two on the Squall 33.
+    unsigned craftOutboards(Vessel id) const { return id == Vessel::Bowrider ? m_craft.outboardCount() : 0u; }
     unsigned engineCount(Vessel id) const {
-        return threeOutboards(id) ? unsigned(FleetBoat::outboards.size()) : id == Vessel::Bowrider ? 1u : 2u;
+        const unsigned bank = craftOutboards(id);
+        return bank ? bank : id == Vessel::Bowrider ? 1u : 2u;
     }
     // Where one engine's propeller turns. The sound and the revs read the water there.
     glm::mat4 driveHub(const VesselMotion& ship, Vessel id, unsigned i) const {
         const auto& hull = ship.m_boat.transform;
-        if (threeOutboards(id)) {
-            const float x = FleetBoat::outboards[i];
-            const float angle = m_craft.control.helm * m_craft.dynamics.drives[i].helm;
-            return glm::translate(hull * FleetBoat::outboardPose(x, angle, m_craft.tilt.angle), FleetBoat::anglerHub(x));
-        }
+        if (craftOutboards(id)) return hull * m_craft.outboardHub(i);
         if (id == Vessel::Bowrider) return m_craft ? m_propPose : Bowrider::hubFrame(hull, m_launchTilt.angle, ship.m_rudder);
         return TwinDrive::hub(hull, id == Vessel::Yacht, i == 0 ? -1.f : 1.f, ship.m_rudder, sportTrim());
     }
     float wetPropeller(Vessel id, glm::vec3 hub) const {
-        const float radius = threeOutboards(id)       ? FleetBoat::anglerDiameter * .5f
+        const float radius = craftOutboards(id)       ? m_craft.screwDiameter() * .5f
                              : id == Vessel::Bowrider ? Bowrider::propRadius
                              : id == Vessel::Cruiser  ? .232f
                                                       : .77f;
@@ -4963,6 +5001,16 @@ public:
         if (id == Vessel::Bowrider && m_craft) {
             const auto type = m_craft.type;
             const float turns = std::abs(m_craft.dynamics.drives[i].rpm);
+            if (type == FleetBoat::Squall) {
+                // Her propellers hold the engines down: the drive's revs are a share of the rated ones, and the full
+                // lever is all that an engine can turn at this speed (Rib::revs).
+                const float most = std::max(Rib::revs(m_craft.dynamics.drives[i].command < 0 ? -ship.m_boatSpeed : ship.m_boatSpeed), .05f);
+                e.idle = Rib::idle;
+                e.rated = Rib::rated;
+                e.load = std::min(1.f, std::abs(m_craft.dynamics.drives[i].command) / most);
+                e.nominal = std::max(e.idle, e.rated * turns);
+                return e;
+            }
             e.idle = m_craft.rigged()             ? 800.f
                      : type == FleetBoat::Thunder ? 740.f
                      : m_craft.harbourHull()      ? FleetBoat::harbourIdle
@@ -4995,7 +5043,9 @@ public:
     // estimate. In the trim range the way of the boat feeds them, also on the plane.
     bool intakeSubmerged(const VesselMotion& ship, Vessel id, unsigned i) const {
         if ((m_craft ? m_craft.tilt : m_launchTilt).angle <= OutboardTilt::trimRange) return true;
-        const glm::vec3 p(driveHub(ship, id, i) * glm::vec4(0, .10f, -.30f, 1));
+        // The Saltwind 400 has hers on her model.
+        const auto grille = craftOutboards(id) == 2 ? Rib::intake - Rib::hub : glm::vec3(0, .10f, -.30f);
+        const glm::vec3 p(driveHub(ship, id, i) * glm::vec4(grille, 1));
         return m_desc.level + waterAt({p.x, p.z}) > p.y;
     }
 
@@ -5025,7 +5075,7 @@ public:
             if (!ship.capsized() && (m_strategy || (!m_car && !flying())))
                 for (; count < engineCount(id); ++count) {
                     // Raised so far that its intake is in the air, an outboard runs hot and stops in the end.
-                    auto* cooling = threeOutboards(id)                    ? &m_craft.cooling[count]
+                    auto* cooling = craftOutboards(id)                   ? &m_craft.cooling[count]
                                     : id == Vessel::Bowrider && !m_craft ? &m_launchCooling
                                                                          : nullptr;
                     if (cooling) {
@@ -5056,7 +5106,8 @@ public:
         const auto touch = m_roof.advance(dt);
         m_craft.bimini.advance(dt);
         m_craft.gate.advance(dt);
-        m_craft.tilt.advance(dt, OutboardTilt::angler.limit, threeOutboards(m_model) ? tiltLever(*this, m_model) : 0.f);
+        m_craft.hatch.advance(dt);
+        m_craft.tilt.advance(dt, m_craft.tiltLimit(), craftOutboards(m_model) ? tiltLever(*this, m_model) : 0.f);
         // Whoever steers by the chart lets the engine down first.
         if (m_strategy && m_launchTilt.angle > 0 && !(m_strategy->driving() && m_strategy->selected == Vessel::Bowrider))
             m_launchTilt.run = -1;
@@ -5069,7 +5120,8 @@ public:
         for (auto& dock : m_parked) {
             dock.model.bimini.advance(dt);
             dock.model.gate.advance(dt);
-            dock.model.tilt.advance(dt, OutboardTilt::angler.limit);
+            dock.model.hatch.advance(dt);
+            dock.model.tilt.advance(dt, dock.model.tiltLimit());
         }
         const bool hearPlane = m_strategy || flying() || onPatrol() || filmingPlane();
         const bool atHelm = !m_car && !flying() && m_sail;
@@ -5169,10 +5221,9 @@ public:
             }
 
             // The launch slot can switch between Angler's three outboards and a single engine.
-            const bool angler = threeOutboards(id);
             const auto count = engineCount(id);
-            // Share the single outboard's sound power between three independent voices.
-            const float motorGain = angler           ? .72f / std::sqrt(3.f)
+            // Share the single outboard's sound power between the independent voices of a bank.
+            const float motorGain = craftOutboards(id) ? .72f / std::sqrt(float(count))
                                     : m_craft.rigged() ? .36f
                                     : launch           ? .72f
                                     : sport            ? .64f + .12f * load
@@ -5215,6 +5266,14 @@ public:
                         profile.propPitch = shaft ? .62f : .45f;
                         input.propRpm = d.rpm * profile.ratedPropRpm;
                     }
+                    if (m_craft.type == FleetBoat::Squall) {
+                        profile.cylinders = 8;
+                        profile.blades = 4;
+                        profile.ratedRpm = Rib::rated;
+                        profile.ratedPropRpm = Rib::rated / 1.6f;
+                        profile.propPitch = .533f;
+                        input.propRpm = d.rpm * profile.ratedPropRpm;
+                    }
                     if (m_craft.type == FleetBoat::Thunder) {
                         profile.cylinders = 8;
                         profile.ratedRpm = 5250.f;
@@ -5236,13 +5295,12 @@ public:
         updateBoat(Vessel::Yacht, m_audio.yacht);
         // The electric lift still works with a stopped crank. Mount the pump at the fixed pin of each ram.
         if (hasOutboards() && (m_strategy || atHelm) && !capsized()) {
-            const auto& mount = m_craft ? OutboardTilt::angler : OutboardTilt::rivaro;
-            const auto pin = mount.hinge + mount.foot;
+            const auto pin = OutboardTilt::rivaro.hinge + OutboardTilt::rivaro.foot;
             std::array<OutboardSound::Drive, FleetBoat::outboards.size()> drives;
             const auto count = engineCount(Vessel::Bowrider);
             for (unsigned i = 0; i < count; ++i) {
-                const float x = m_craft ? FleetBoat::outboards[i] : 0.f;
-                drives[i] = {m_boat.transform * glm::vec4(x, pin.x + FleetBoat::outboardLift(x), pin.y, 1),
+                const glm::vec3 pump = m_craft ? m_craft.outboardPump(i) : glm::vec3(0, pin.x, pin.y);
+                drives[i] = {m_boat.transform * glm::vec4(pump, 1),
                              driveHub(*this, Vessel::Bowrider, i)[3],
                              engineTilt().moving() ? driveImmersion(*this, Vessel::Bowrider, i) : 0.f};
             }
@@ -5411,13 +5469,22 @@ public:
             if (madeFast())
                 m_throttle = m_rudder = 0.f;
             else
-                setHelmInput(thrust, turn, dt);
+                setHelmInput(m_craft.anchor.stowed() ? thrust : std::clamp(thrust, -kAtAnchor, kAtAnchor), turn, dt);
             // On a rescue the pad's button works the receiver and the searchlight.
             if (hasHatch() && active && !capsized() && !ImGui::GetIO().WantTextInput &&
                 (input.keyPressed(SDL_SCANCODE_G) || (!m_rescue && press(Button::West)) || m_pressedPads[Hatch])) {
-                auto& open = m_craft ? m_craft.bimini.open : hasScreenGate() ? m_launchGate.open : m_roof.open;
+                auto& open = hasWheelhouse()   ? m_craft.hatch.open
+                             : m_craft         ? m_craft.bimini.open
+                             : hasScreenGate() ? m_launchGate.open
+                                               : m_roof.open;
                 open = !open;
             }
+            if (hasWheelhouse() && !m_rescue && active && !capsized() && !ImGui::GetIO().WantTextInput &&
+                (input.keyPressed(SDL_SCANCODE_N) || press(Button::DpadRight) || m_pressedPads[LampPad]))
+                m_craft.lamps.search = !m_craft.lamps.search;
+            if (hasAnchor() && active && !ImGui::GetIO().WantTextInput &&
+                (input.keyPressed(SDL_SCANCODE_X) || press(Button::DpadLeft) || m_pressedPads[AnchorPad]))
+                switchAnchor(!m_craft.anchor.down);
             // On the Jet 190 that is the top, so her gate has H and the right bumper, which no trim needs there.
             if (hasFoldingTop() && hasScreenGate() && active && !capsized() && !ImGui::GetIO().WantTextInput &&
                 (input.keyPressed(SDL_SCANCODE_H) || (!m_rescue && press(Button::RightShoulder)) || m_pressedPads[ScreenPad]))
@@ -5660,6 +5727,8 @@ public:
                 ImGui::TextWrapped("V cycles chase, seated and tucked rider views.");
             if (m_helm && m_craft.type == FleetBoat::Jet)
                 ImGui::TextWrapped("V switches between chase and deck views. G folds or unfolds the top.");
+            if (m_helm && hasWheelhouse())
+                ImGui::TextWrapped("V switches between chase and wheelhouse views. G slides the roof hatch, N is the searchlight, X the anchor.");
             if (m_helm && hasScreenGate())
                 ImGui::TextWrapped("%s opens or closes the walk-through gate in the windscreen.", hasFoldingTop() ? "H" : "G");
             if (ImGui::Button("Storm at sea")) storm(false);
@@ -5931,6 +6000,8 @@ public:
             if (name == "helm_turbo" && pads.thunder) return pads.centres[Turbo];
             if (name == "helm_roof" && pads.used(Hatch)) return pads.centres[Hatch];
             if (name == "helm_gate" && pads.used(ScreenPad)) return pads.centres[ScreenPad];
+            if (name == "helm_searchlight" && pads.used(LampPad)) return pads.centres[LampPad];
+            if (name == "helm_anchor" && pads.used(AnchorPad)) return pads.centres[AnchorPad];
         }
         if (m_rescue) {
             if (name == "rescue_signal" && m_rescue->canUseReceiver()) return rescue::button(c.app, name);
@@ -5943,7 +6014,7 @@ public:
         if (m_harbourMenu.open) {
             static constexpr std::array names{"fleet_cruiser", "fleet_bowrider", "fleet_yacht", "fleet_cay",
                                                "fleet_jet", "fleet_sloop", "fleet_tiki", "fleet_spark",
-                                               "fleet_pilot", "fleet_angler", "fleet_thunder"};
+                                               "fleet_pilot", "fleet_angler", "fleet_thunder", "fleet_squall"};
             static_assert(names.size() == harbour::home.size());
             for (size_t i = 0; i < names.size(); ++i)
                 if (name == names[i]) return m_harbourMenu.rowCenter(c.app, harbour::home[i].route);
@@ -6297,6 +6368,13 @@ public:
         if (name == "roof_raised") return m_roof.raised;
         if (name == "roof_motor") return m_roof.motor;
         if (name == "bimini") return m_craft.bimini.share;
+        if (name == "lid") return m_craft.hatch.share;
+        if (name == "searchlight") return m_craft.lamps.burns(boatlamps::Search);
+        if (name == "anchor") return m_craft.anchor.set ? 2 : !m_craft.anchor.stowed();
+        if (name == "anchor_chain") return m_craft.anchor.paid();
+        if (name == "anchor_pull") return m_craft.anchor.pull;
+        if (name == "anchor_lies") return m_craft.anchor.laid;
+        if (name == "anchor_away") return anchorAway();
         // The Jet 190's at her helm, the Bowrider's everywhere else.
         if (name == "gate") return screenGate().share;
         if (name == "gate_deg") return glm::degrees(ScreenGate::angles(screenGate().share).x);
@@ -6310,7 +6388,7 @@ public:
         if (name == "ignition") return !m_keyOff;
         if (name == "engines_running")
             return double(std::ranges::count_if(m_revs.crank, [](float rpm) { return rpm > 0.f; }));
-        if (name == "engines_hot") return m_craft ? double(std::ranges::count_if(m_craft.cooling, &OutboardCooling::hot))
+        if (name == "engines_hot") return m_craft ? double(std::ranges::count_if(craftCooling(), &OutboardCooling::hot))
                                                   : double(m_launchCooling.hot());
         if (name == "engine_heat") return m_craft ? m_craft.cooling[1].heat : m_launchCooling.heat;
         if (name == "engine_rpm") return m_revs.crank[m_craft ? 1 : 0];
@@ -6681,6 +6759,12 @@ public:
             }
             return -1;
         }
+        if (name == "squall_displays") return m_squallPanel.live;
+        if (name == "squall_knots") return m_squallPanel.panel.params[0].y;
+        if (name == "squall_depth") return m_squallPanel.panel.params[0].z;
+        if (name == "squall_heading") return m_squallPanel.panel.params[0].x;
+        if (name == "squall_rpm_port") return BridgeDisplay::figure(m_squallPanel.panel.params[1].x);
+        if (name == "squall_rpm_stbd") return BridgeDisplay::figure(m_squallPanel.panel.params[1].y);
         if (name == "bow_chart_live") return m_launchPlotter.live;
         if (name == "bow_charts") return m_launchPlotter.uploads;
         if (name == "bow_chart_echoes") return m_launchPlotter.echoes;
@@ -6691,6 +6775,8 @@ public:
         if (name == "bow_tilt_lod") return m_launchGear.tilt.lod;
         if (name == "bow_gate_lod") return m_launchGear.gate.lod;
         if (name == "bow_lanyard_lod") return m_launchGear.lanyard.lod;
+        if (name == "aerial_mm") return m_aerials ? 1000 * m_aerials->swing() : 0;
+        if (name == "aerial_aft_mm") return m_aerials ? 1000 * m_aerials->rods[0].bend().z : 0;
         if (name == "lanyard_lean") return m_lanyard.lean();
         if (name == "lanyard_mm") return 1000 * m_lanyard.length(Lanyard::bowrider);
         if (name == "bow_mount_lod") return m_launchGear.mount.lod;
@@ -6882,6 +6968,14 @@ public:
             m_craft.bimini.open = *flag;
         } else if (name == "bimini_placed" && number) {
             m_craft.bimini.place(*number);
+        } else if (name == "lid" && flag) {
+            m_craft.hatch.open = *flag;
+        } else if (name == "lid_placed" && number) {
+            m_craft.hatch.place(*number);
+        } else if (name == "searchlight" && flag) {
+            m_craft.lamps.search = *flag;
+        } else if (name == "anchor" && flag) {
+            switchAnchor(*flag);
         } else if (name == "gate" && flag) {
             screenGate().open = *flag;
         } else if (name == "gate_placed" && number) {
@@ -7160,13 +7254,14 @@ public:
             else
                 return false;
         } else if (m_isles && (name == "cruise" || name == "model" || name == "storm")) {
-            constexpr std::array<std::pair<std::string_view, int>, 5> crafts{{{"jet", CruiserMenu::jet},
+            constexpr std::array<std::pair<std::string_view, int>, 6> crafts{{{"jet", CruiserMenu::jet},
                                                                                   {"angler", CruiserMenu::angler},
                                                                                   {"bowrider", kBowriderRoute},
                                                                                   {"day", 0},
+                                                                                  {"squall", CruiserMenu::squall},
                                                                                   {"cay172", CruiserMenu::cay}}};
             const auto it = std::ranges::find(crafts, value, &std::pair<std::string_view, int>::first);
-            if (name != "cruise" || it == crafts.end()) return false;
+            if (name != "cruise" || it == crafts.end() || home(it->second).route != it->second) return false;
             takeHelm(it->second);
         } else if (name == "cruise" && !m_strategy &&
                    (value == "spark" || value == "jet" || value == "tiki" || value == "sloop" || value == "thunder")) {
@@ -7175,8 +7270,10 @@ public:
                      : value == "jet"   ? CruiserMenu::jet
                      : value == "sloop" ? CruiserMenu::sloop
                                         : CruiserMenu::tiki);
-        } else if (name == "cruise" && !m_strategy && (value == "angler" || value == "pilot")) {
-            takeHelm(value == "angler" ? CruiserMenu::angler : CruiserMenu::pilot);
+        } else if (name == "cruise" && !m_strategy && (value == "angler" || value == "pilot" || value == "squall")) {
+            takeHelm(value == "angler"   ? CruiserMenu::angler
+                     : value == "squall" ? CruiserMenu::squall
+                                         : CruiserMenu::pilot);
         } else if (name == "cruise" && !m_strategy && value == "rescue") {
             takeHelm(0, 0);
         } else if (name == "cruise" && value == "fastback") {
@@ -7426,6 +7523,8 @@ public:
         m_bridge = {};
         m_anglerBridge = {};
         m_launchPlotter = {};
+        m_squallPanel = {};
+        m_squallFaces = {};
         m_outboardArt = {};
         m_rivaroArt = {};
         m_embossing = {};
@@ -7532,6 +7631,7 @@ private:
         float lastDriveAngle = 0.f, lastTilt = 0.f;
         std::optional<PilotGear> pilot;
         std::optional<AnglerGear> angler;
+        std::optional<Whips> aerials; // the Angler's
         std::optional<FleetLights> berthLights;
         std::vector<WorkHelm> stations;
         std::optional<HelmStation> helm;
@@ -7567,7 +7667,9 @@ private:
         paint.name = "Pilot / Paint";
         return paint;
     }
-    BridgeDisplay m_bridge, m_express, m_anglerBridge, m_launchPlotter;
+    BridgeDisplay m_bridge, m_express, m_anglerBridge, m_launchPlotter, m_squallPanel;
+    assets::AssetRef<TextureAsset> m_squallFaces; // the sheet of the Squall's displays and dials
+    SurfaceId m_panelSurface{};
 
     void loadBridge() {
         if (m_bridgeAtlas) return;
@@ -7674,6 +7776,7 @@ private:
                 }
                 a.lamp = scene.addLight({.intensity = 0.f});
                 if (kind == HarbourBoat::Angler) {
+                    a.aerials.emplace(Whips::angler);
                     for (int level = 0; level < 4; ++level) {
                         const auto leg = m_scans->loadModel(std::format("vessels/angler-drive-lod{}.qmodel", level), 1.f);
                         const auto rotor =
@@ -7867,6 +7970,22 @@ private:
         return true;
     }
 
+    // The displays of the Squall at hand. The importer puts them first in her hull, and every level of detail has a
+    // material of its own. Her sisters in their berths share these materials and stay dark (boatlamps::Power).
+    void runSquallDisplays() {
+        auto& panel = m_squallPanel;
+        panel.live = false;
+        if (m_craft.type != FleetBoat::Squall || m_craft.lod < 0 || !m_craft.lamps.power || !m_panelSurface) return;
+        if (!panel.material) panel.buildPanel(*m_scene, m_panelSurface, "squall displays", BridgeDisplay::squallPage);
+        if (!m_squallFaces) m_squallFaces = m_scans->loadTexture("materials/marine/marine_squall_faces_a.ktx2");
+        const auto& hull = m_scans->model(m_craft.models[m_craft.lod][FleetBoat::Body]);
+        if (!m_squallFaces.ready() || !hull.ready() || hull->parts().empty()) return;
+        panel.material = hull->parts()[0].material;
+        panel.sheet(*m_scene, m_squallFaces->texture());
+        panel.aboard = {.tilt = m_craft.tilt.angle / Rib::limit, .hours = float(timeOfDay()) / 60.f, .chain = m_craft.anchor.paid()};
+        panel.live = plot(panel, *this, 2, -1);
+    }
+
     void floatFleet(glm::vec3 tint) {
         const bool night = m_lampsOn && (m_night || m_elevation < 9.f);
         const bool caustics = settings.waterCaustics && (night || (!m_night && m_elevation > 5.f)) &&
@@ -8016,6 +8135,10 @@ private:
                         m_scans->setJointPalette(level[Anchorage::gear], 0, FleetBoat::gearPose(tilt), cut);
                     a.lastDriveAngle = angle;
                     a.lastTilt = tilt;
+                    if (cut || a.rotorLod < 2) {
+                        bendAerials(*a.aerials, pose, live);
+                        m_scans->setJointPalette(level[Anchorage::deck], 0, a.aerials->pose(cockpit::anglerOrigin), cut);
+                    }
                 }
                 for (size_t i = 0; a.rotorLod >= 0 && i < FleetBoat::outboards.size(); ++i) {
                     const float x = FleetBoat::outboards[i];
@@ -8225,6 +8348,8 @@ private:
     ScreenGate m_launchGate;
     Lanyard m_lanyard; // of her stop switch
     std::optional<glm::vec3> m_lanyardPace; // of the switch a tick ago
+    std::optional<Whips> m_aerials;         // of the boat under way
+    const Whips::Pair* m_aerialsOf = nullptr;
     double m_lanyardTime = 0;
     OutboardCooling m_launchCooling;
     static constexpr float yachtPropSpeed = 32.f, cruiserPropSpeed = 114.f, outboardPropSpeed = 131.f;
@@ -8344,6 +8469,7 @@ private:
                 continue;
             }
             ++m_yard.hulls;
+            if (ship.hull.rig.lod < 2) bendAerials(ship.hull.aerials, pose, false);
             ship.hull.pose(*m_scene, pose, RoofPanel{}.pose(), eye, 0, false, lit, ship.lamps);
             ship.locker.pose(*m_scene, pose, range);
             const auto sea = m_ashore.custom(boatwater::packed(tint), ship.rise > 0 ? -10.f : pose[3].y);
@@ -8366,6 +8492,7 @@ private:
                          m_roof.shut());
         m_express.backlight(*m_scene, model);
         if (m_express.deck(m_planks, model)) m_scene->setMaterial(m_teakFinish, m_planks);
+        bendAerials(m_sportRig.aerials, model, &ship == this && !m_strategy);
         m_sportRig.pose(*m_scene, model, m_roof.pose(), eye, radarAngle(), inside, m_sportLit,
                         m_sportLamps);
     }
@@ -8377,6 +8504,33 @@ private:
         m_lanyardPace.reset();
         return false;
     }
+    // The whip aerials of the boat under way bend in the ticks of her physics.
+    void swingAerials(const quench::BoatDynamics::Motion& body) {
+        const auto* pair = m_craft.type == FleetBoat::Squall             ? &Whips::squall
+                           : m_craft.type == FleetBoat::Angler           ? &Whips::angler
+                           : !m_craft && m_model == Vessel::Cruiser      ? &Whips::sport
+                                                                         : nullptr;
+        if (pair != m_aerialsOf) {
+            m_aerials.reset();
+            if (pair) m_aerials.emplace(*pair);
+            m_aerialsOf = pair;
+        }
+        if (!pair) return;
+        const glm::vec3 shift(0, -kHullCentre, pair == &Whips::squall ? -Rib::aft : 0.f);
+        const auto axes = glm::mat3_cast(body.rotation);
+        m_aerials->step(body.velocity, body.angular, axes, shift, windAt(body.position + axes * glm::vec3(0, 3, 0)), kTick);
+        m_aerials->when = sectionTime;
+    }
+    // Those of a hull on show: as her physics left them, or in the wind at her mooring.
+    void bendAerials(Whips& own, const glm::mat4& pose, bool live) {
+        if (live && m_aerials && std::abs(sectionTime - m_aerials->when) < .25) {
+            own = *m_aerials;
+            return;
+        }
+        own.rest(glm::mat3(pose), windAt(glm::vec3(pose * glm::vec4(0, 3, 0, 1))), float(sectionTime - own.when));
+        own.when = sectionTime;
+    }
+
     // The lanyard of the stop switch swings with the deck it hangs from.
     void swingLanyard(const quench::BoatDynamics::Motion& body) {
         if (!lanyardInSight()) return;
@@ -9678,6 +9832,7 @@ private:
 
     float helmHeight() const {
         if (m_craft.type == FleetBoat::Thunder) return 1.24f;
+        if (m_craft.type == FleetBoat::Squall) return 1.6f;
         if (m_craft.harbourHull()) return 1.55f;
         if (m_craft.type == FleetBoat::Spark) return .55f;
         // Zooming below the mast brings the cockpit back into the centre.
@@ -9695,6 +9850,7 @@ private:
                           : m_craft.type == FleetBoat::Spark ? 5.7f
                           : m_craft.type == FleetBoat::Thunder ? 19.f
                           : m_craft.harbourHull()            ? 13.f
+                          : m_craft.type == FleetBoat::Squall  ? 15.5f
                           : m_craft                          ? 10.f
                           : isYacht()                        ? 55.f
                           : m_cruiser && m_harbour           ? 18.5f
@@ -9737,6 +9893,7 @@ private:
         case FleetBoat::Sloop: return Mount{{.75f, 1.64f, 2.65f}, 8.f};
         case FleetBoat::Tiki: return Mount{{1.02f, 1.99f, 2.64f}, 8.f};
         case FleetBoat::Thunder: return std::nullopt; // the model has no cabin
+        case FleetBoat::Squall: return Mount{Rib::eye, 17.f};
         case FleetBoat::None: break;
         }
         if (isYacht()) return Mount{{0, 6.615f, -2.36f}, 12.f};
@@ -9758,6 +9915,7 @@ private:
         case FleetBoat::Sloop: return {{0, 1.9f, 3.2f}, 12.f, 73.f};
         case FleetBoat::Tiki: return {{0, 2.2f, 3.3f}, 12.f, 73.f};
         case FleetBoat::Thunder: return {{0, 2.43f, 1.025f}, 8.f, 69.f}; // the forward lip of the roof
+        case FleetBoat::Squall: return {Rib::overview, 14.f, 76.f};      // between the seats, under her roof
         case FleetBoat::None: break;
         }
         if (isYacht()) return {{0, 6.80f, -2.15f}, 20.f, 76.f};
@@ -10263,6 +10421,7 @@ private:
     struct ParkedCraft {
         FleetBoat model;
         FleetLights lights;
+        double cordTime = 0; // the scene's clock when the Squall's radio lead last swung
     };
     bool m_harbour = false, m_boarded = false;
     HarbourMenu m_harbourMenu;
@@ -10325,6 +10484,60 @@ private:
                          JPH::Vec3(0, inertia * (4.f * angle - 3.f * bodies.GetAngularVelocity(m_hull).GetY()), 0));
     }
 
+    // ---- the anchor of the Squall 33
+
+    static constexpr float kAtAnchor = .12f; // of the throttle: the windlass does the work
+    bool hasAnchor() const {
+        return hasWheelhouse() && !m_rescue && !capsized() && (!madeFast() || !m_craft.anchor.stowed());
+    }
+    glm::vec2 bowRoller() const {
+        const auto p = m_boat.transform * glm::vec4(AnchorGear::on(AnchorGear::lip), 1);
+        return {p.x, p.z};
+    }
+    float bowDepth() const { return m_desc.level - bottomAt(bowRoller()); }
+    // What keeps the anchor on board.
+    float m_anchorRefused = 0; // s, for which the display still says why
+    AnchorNote anchorNote() const {
+        return m_craft.anchor.down                               ? AnchorNote::None
+               : std::abs(m_boatSpeed) > AnchorGear::slowEnough ? AnchorNote::Fast
+               : !AnchorGear::shallow(bowDepth())                ? AnchorNote::Deep
+                                                                 : AnchorNote::None;
+    }
+    void switchAnchor(bool down) {
+        if (m_craft.type != FleetBoat::Squall || (down && madeFast())) return;
+        m_anchorRefused = down && anchorNote() != AnchorNote::None ? 3.f : 0.f;
+        if (m_anchorRefused <= 0) m_craft.anchor.down = down;
+    }
+    float anchorAway() const {
+        if (m_craft.anchor.weights.empty()) return 0;
+        const auto a = m_craft.anchor.weights[0].at + m_craft.anchor.base;
+        return glm::distance(bowRoller(), {a.x, a.z});
+    }
+    void tendAnchor() {
+        auto& gear = m_craft.anchor;
+        if (m_craft.type != FleetBoat::Squall || capsized()) return gear.stow();
+        auto& bodies = m_world->bodies();
+        const auto v3 = [](auto v) { return glm::vec3(float(v.GetX()), float(v.GetY()), float(v.GetZ())); };
+        const auto q = bodies.GetRotation(m_hull);
+        const glm::vec3 centre = v3(bodies.GetCenterOfMassPosition(m_hull));
+        AnchorGear::Body boat{centre, {q.GetW(), q.GetX(), q.GetY(), q.GetZ()}, {}};
+        boat.position = boat.place({0, -kHullCentre, 0});
+        const auto mouth = boat.place(AnchorGear::on(AnchorGear::lip));
+        const auto arm = mouth - centre, spin = v3(bodies.GetAngularVelocity(m_hull));
+        boat.velocity = v3(bodies.GetLinearVelocity(m_hull)) + glm::cross(spin, arm);
+        // She has jumped to another place.
+        if (!gear.weights.empty() && glm::distance(mouth, gear.weights[0].at + gear.base) > 2 * AnchorGear::locker) gear.stow();
+        const auto load = gear.step(kTick, boat, seaAt(mouth).height, m_bodyCurrent, [&](glm::vec2 p) { return bottomAt(p); });
+        if (gear.stowed()) return;
+        // Her sides and her wheelhouse catch the wind. Only a boat that lies to an anchor shows that.
+        const auto air = glm::conjugate(boat.rotation) * (windAt(centre + glm::vec3(0, 1.2f, 0)) - v3(bodies.GetLinearVelocity(m_hull)));
+        const auto press = boat.rotation * glm::vec3(8.6f * std::abs(air.x) * air.x, 0, 2.6f * std::abs(air.z) * air.z);
+        const auto push = load.force + glm::vec3(press.x, 0, press.z);
+        const auto torque = glm::cross(arm, load.force);
+        bodies.AddForce(m_hull, JPH::Vec3(push.x, push.y, push.z));
+        bodies.AddTorque(m_hull, JPH::Vec3(torque.x, torque.y, torque.z));
+    }
+
     std::span<const harbour::Berth> homes() const {
         if (m_survey) return harbour::greatBay;
         if (m_isles) return harbour::isles;
@@ -10336,6 +10549,7 @@ private:
     std::optional<rescue::Mission> m_rescue;
     rescue::Signal m_signal;
     rescue::SearchBeam m_beamMist;
+    std::optional<rescue::LightCone> m_searchCone; // of the boat at hand
     rescue::Sounder m_sounder;
     rescue::VoyageChart m_logbook;
     JPH::BodyID m_distressHull;
@@ -10441,7 +10655,8 @@ private:
     }
 
     static FleetBoat::Type craftType(int route) {
-        return route == CruiserMenu::thunder ? FleetBoat::Thunder
+        return route == CruiserMenu::squall    ? FleetBoat::Squall
+               : route == CruiserMenu::thunder ? FleetBoat::Thunder
                : route == CruiserMenu::pilot    ? FleetBoat::Pilot
                : route == CruiserMenu::angler ? FleetBoat::Angler
                : route == CruiserMenu::spark  ? FleetBoat::Spark
@@ -10540,11 +10755,13 @@ private:
                               : glm::vec2(0);
         if (madeFast()) berth = *m_madeFast[old];
         const float draft = old == 6 ? 1.65f : old == CruiserMenu::sloop ? 1.1f
-                            : old == CruiserMenu::thunder ? .58f : .45f;
+                            : old == CruiserMenu::thunder ? .58f
+                            : old == CruiserMenu::squall  ? .50f : .45f;
         if (reset || capsized() || (plane && (!m_plane.afloat || m_plane.grounded)) ||
             m_desc.level - bottomAt(berth.at) < draft || !harbour::clearToMoor(berth, homes(), m_moorings)) {
             berth = home(old);
             m_madeFast[old].reset();
+            m_craft.anchor.stow(); // she is at her berth now, not where it lies
         }
         // Detach the controls without leaving the water section, changing
         // weather, resetting the clock or destroying any of the moored models.
@@ -10586,6 +10803,8 @@ private:
                 m_craft.control = {};
                 m_craft.tilt.place(0);
                 m_craft.gate.place(0);
+                m_craft.hatch.place(0);
+                m_craft.anchor.stow();
                 for (auto& sail : m_craft.dynamics.sails) sail.sheet = 0;
             }
             prepareCraft();
@@ -10635,6 +10854,10 @@ private:
             const auto wind = windAt(glm::vec3(f.transform[3]) + glm::vec3(0, 3.5f, 0));
             dock.model.trimCloth(sectionTime, glm::transpose(glm::mat3(f.transform)) * wind);
         }
+        dock.model.hangCord(f.transform, float(sectionTime - dock.cordTime));
+        dock.model.layChain(*m_scans, f.transform, eye, coatOf(b.route), cameraCut);
+        dock.cordTime = sectionTime;
+        if (dock.model.aerials) bendAerials(*dock.model.aerials, f.transform, false);
         dock.model.place(*m_scans, f.transform, glm::distance(eye, glm::vec3(f.transform[3])), 0, cameraCut,
                          {m_displaySurface, 0, 0, false, m_sailSurface, m_bulkheadSurface, m_lampsOn});
         dock.model.switchLamps(m_lampsOn, false, 0.f);
@@ -10934,6 +11157,7 @@ private:
                 wake.foam = .78f;
                 wake.planing = .28f;
             }
+            if (m_craft.type == FleetBoat::Squall) wake.halfWidth = .90f; // the chines
             m_craftWakes.push_back(m_scene->addWake(wake));
         }
     }
@@ -10948,7 +11172,7 @@ private:
         prepareCraft();
         showLaunch(false);
         const auto& berth = home(cruise);
-        const bool moored = m_isles || m_craft.harbourHull();
+        const bool moored = m_isles || m_craft.harbourHull() || m_craft.type == FleetBoat::Squall;
         m_boat.position = moored ? berth.at : glm::vec2(-60, -520);
         m_boat.yaw = moored ? glm::radians(berth.yaw) : 0.f;
         m_boat.height = waterAt(m_boat.position);
@@ -11935,7 +12159,13 @@ private:
         m_elevation = elevation;
     }
     void lightCraft() {
-        m_craft.switchLamps(m_lampsOn && !capsized(), !madeFast(), m_boatSpeed);
+        m_craft.lamps.power = !capsized();
+        m_craft.lamps.search = m_craft.lamps.search && !capsized();
+        // At anchor the white light that shows all round burns alone, as at a berth.
+        const bool moored = madeFast() || m_craft.anchor.set;
+        m_craft.switchLamps(m_lampsOn && !capsized(), !moored, m_boatSpeed);
+        const float haze = glm::smoothstep(.0001f, .0032f, m_scene->environment().fogDensity);
+        m_searchCone = m_craftLights.beam(m_boat.transform, m_craft.lamps, haze, m_desc.level);
         m_craftLights.update(*m_scene, m_craft, m_boat.transform, m_craft.lamps, camera.eye(),
                              boatPool(m_boat.transform[3]));
     }
@@ -12163,6 +12393,10 @@ private:
             case FleetBoat::Angler: return apply(cockpit::angler);
             case FleetBoat::Jet: return apply(cockpit::jet);
             case FleetBoat::Sloop: return apply(cockpit::sloop);
+            case FleetBoat::Squall: {
+                const glm::vec3 eye(glm::inverse(m_boat.transform) * glm::vec4(camera.eye(), 1));
+                return apply(cockpit::inSquall(eye) ? cockpit::squallCabin : cockpit::squall);
+            }
             case FleetBoat::None: return apply(m_cruiser ? cockpit::sport : cockpit::launch);
             case FleetBoat::Tiki:
             case FleetBoat::Spark: return;
@@ -12329,16 +12563,17 @@ private:
         if (selected && jumped) resetPropWash();
         if (selected) m_sprayDt = jumped ? 0.f : glm::clamp(float(passed), 0.f, 0.1f);
         if (m_sail && !jumped && passed > 0.0) {
-            const bool angler = threeOutboards(m_model), pilot = m_craft.type == FleetBoat::Pilot;
+            const bool pilot = m_craft.type == FleetBoat::Pilot;
+            const unsigned bank = craftOutboards(m_model);
             const float dt = float(passed);
-            const unsigned screws = angler ? 3u : hasSternDrives() ? 2u : 1u;
+            const unsigned screws = bank ? bank : hasSternDrives() ? 2u : 1u;
             for (unsigned i = 0; i < screws; ++i) {
                 auto& phase = i ? m_otherPhases[i - 1] : m_propPhase;
-                const float rpm = pilot || angler ? m_craft.dynamics.drives[i].rpm : engineDemand();
+                const float rpm = pilot || bank ? m_craft.dynamics.drives[i].rpm : engineDemand();
                 float step = dt * rpm * propSpeed();
-                if (pilot || angler) {
-                    // Stay below half a blade interval even on long frames.
-                    const float limit = pilot ? .72f : .94f;
+                if (pilot || bank) {
+                    // Stay below half a blade interval even on long frames. The Squall's have four blades too.
+                    const float limit = pilot || bank == 2 ? .72f : .94f;
                     step = limit * std::tanh(dt * rpm * (pilot ? 80.f : outboardPropSpeed) / limit);
                 }
                 if (!capsized() && (hasOutboards() || (!m_craft && m_cruiser)) && std::abs(rpm) < .02f) {
@@ -12362,10 +12597,14 @@ private:
 #else
             const float detailDistance = glm::distance(camera.eye(), glm::vec3(pose[3]));
 #endif
+            if (m_craft.aerials) bendAerials(*m_craft.aerials, pose, true);
             m_craft.place(*m_scans, pose, detailDistance, jumped ? 0.f : float(passed),
                           jumped || cameraCut, {m_displaySurface, m_throttle, m_boatSpeed, capsized(), m_sailSurface,
-                                                m_bulkheadSurface, m_lampsOn, m_keyOff ? 0.f : m_revs.ratio(0)});
+                                                m_bulkheadSurface, m_lampsOn, m_keyOff ? 0.f : m_revs.ratio(0),
+                                                {m_propPhase, m_otherPhases[0]}});
+            m_craft.layChain(*m_scans, pose, camera.eye(), coatOf(aboard()), jumped || cameraCut);
             lightCraft();
+            runSquallDisplays();
             m_craft.drench(*m_scans, coatOf(aboard()), pose);
             const auto body = glm::translate(pose, glm::vec3(0, kHullCentre, 0));
             m_propPose = glm::translate(body, m_craft.dynamics.drives.front().outlet);
@@ -12405,6 +12644,7 @@ private:
                 }
                 const auto scale = m_craft.type == FleetBoat::Thunder ? glm::vec3(1.10f, 1.15f, 1.94f)
                                    : m_craft.harbourHull()            ? glm::vec3(1.23f, 1.1f, 1.26f)
+                                   : m_craft.type == FleetBoat::Squall  ? glm::vec3(1.06f, 1.f, 1.32f)
                                    : ski                              ? glm::vec3(.49f, .39f, .34f)
                                                                       : glm::vec3(1.05f, .89f, .9f);
                 // Zero feed in flight without resetting the particles already in the air.
@@ -12426,14 +12666,16 @@ private:
                     bowContact *= .55f;
                 } else {
                     const auto& h = m_craft.dynamics.hulls.front();
-                    contact = surfaceLoads(spray, .5f * h.beam, .5f * h.length, h.draft);
+                    // The Squall runs on her bottom between the chines. Her hull in the physics is a little wider.
+                    const float beam = m_craft.type == FleetBoat::Squall ? 1.80f : h.beam;
+                    contact = surfaceLoads(spray, .5f * beam, .5f * h.length, h.draft);
                 }
             }
             m_wakeLoads = touching ? contact : glm::vec2(0.f);
-            const float full = ski ? 4250.f : m_craft.rigged() ? 850.f : 8200.f;
+            const float full = ski ? 4250.f : m_craft.rigged() ? 850.f : m_craft.type == FleetBoat::Squall ? 11000.f : 8200.f;
             const float radius = ski ? .19f : m_craft.rigged() ? .23f : .38f;
             m_craftWash = DriveWash::measure(body, m_craft.dynamics.drives, m_craft.control.helm,
-                                             touching ? 1.f / full : 0.f, radius, m_craft.tilt.angle);
+                                             touching ? 1.f / full : 0.f, radius, m_craft.shaftAngle());
             // Once the pump throws a free jet, its moving volume supplies much of the white water.
             // Estimate only the residual foam to leave in the surface map after it lands.
             if (!m_craft.dynamics.drives.empty() &&
@@ -12846,6 +13088,7 @@ private:
                                                 v3(bodies.GetAngularVelocity(m_hull))};
         };
         if (!m_craft && m_model == Vessel::Bowrider && !m_strategy) swingLanyard(motion());
+        if (!m_strategy) swingAerials(motion());
         if (const auto mount = riderMount(); (m_craft || mount) && !capsized()) {
             const auto body = motion();
             if (mount) m_deckCamera.step(*mount, body, kHullCentre, kTick);
@@ -12856,6 +13099,9 @@ private:
                 const auto sea = [&](glm::vec3 p) { return seaAt(p); };
                 m_craft.loads = m_craft.dynamics.step(kTick, body, m_craft.control, wind, sea);
                 m_trimLoads = m_craft.tiltThrust(body, v3(ahead), speed);
+                m_craft.swingCord(body, kTick);
+                m_craft.runningTrim(v3(ahead), speed);
+                m_craft.collarLoads(body, sea);
                 m_craft.waterjetRide(body, m_bodyCurrent, v3(ahead), speed, sea);
                 m_craft.crestGivesWay(body);
                 m_craft.turnFreely(body, speed, kTurnDamping);
@@ -12885,6 +13131,7 @@ private:
         m_sailTime = sectionTime;
         const double frame = passed > 0.0 && passed <= 0.5 ? std::min(passed, 0.1) : 0.0;
         m_owed += frame;
+        m_anchorRefused = std::max(0.f, m_anchorRefused - float(frame));
         const bool moving = frame > 0.0 && !m_lastSurface.empty();
         eachVessel([&] { prepareWater(); });
         if (m_bayBodies) m_bayBodies->follow(*m_world, m_boat.position, m_desc.level);
@@ -12895,6 +13142,7 @@ private:
             if (m_rescue) moveCasualty();
             eachVessel([&] { applyHullForces(); });
             if (madeFast()) tendLines();
+            if (!m_craft.anchor.stowed() || m_craft.anchor.down) tendAnchor();
             m_world->step(kTick);
             if (m_rescue) tickRescue();
         }
@@ -13893,7 +14141,7 @@ private:
     // or later).
     int m_stillFrames = 0;
     const bool m_spit;
-    // Free cruise in the archipelago of the strategy chart: five craft, no town.
+    // Free cruise in the great bay and the archipelago of the strategy chart: a short fleet, no town.
     const bool m_isles;
     strategy::Archipelago m_islesSea;
     unsigned m_spitCamera = 0;

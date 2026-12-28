@@ -72,20 +72,22 @@ For each boat, [check real-world references](AGENTS.md#modeling-references), ref
 
 - [ ] **Heavy four-engine speedboat.** Add a new high-speed boat with four engines.
   Check how its mass affects acceleration, turning and stopping at speed.
-- [ ] **Twin-engine rigid inflatable boat (RIB).** Fit a rigid hull with an inflatable
-  rubber collar around the bow and along both sides.
+- [x] **Twin-engine rigid inflatable boat (RIB).** [Squall 33](README.md#squall-33) with two Saltwind 400
+  outboards, a working anchor and a searchlight. Her wipers wait for the [runoff simulation](#later).
 
-Build both models in [Saltwind](AGENTS.md#model-sourcing) using [real-world references](AGENTS.md#modeling-references).
+Build new models in [Saltwind](AGENTS.md#model-sourcing) using [real-world references](AGENTS.md#modeling-references).
 Prepare each for [rain and wipers](AGENTS.md#preparing-boats-for-rain-and-wipers) before export.
-Check the existing drops on both boats. The new boats can sail before the runoff simulation is ready.
+Check the existing drops on each boat. The new boats can sail before the runoff simulation is ready.
 Verify [both onboard views](AGENTS.md#onboard-cameras) and check that each engine has
 its own [matching tachometer and sound source](AGENTS.md#multi-engine-helms).
 Follow the rules for [propulsion and running trim](AGENTS.md#propulsion-and-running-trim-on-a-new-boat)
-and [ignition and idle water](AGENTS.md#ignition-and-water-at-idle) on both boats. Allow for all four
+and [ignition and idle water](AGENTS.md#ignition-and-water-at-idle). Allow for all four
 drives on the speedboat when sizing per-engine state and effects.
 
 ### Later
 
+- [ ] **Sounds for Squall 33's hatch, windlass and chain.** Let the maintainer listen to each in chat first. The hatch's
+  is being made separately. Until then all three move in silence.
 - [ ] **Integrate the approved Saltwind outboard sounds.** Start with Bowrider's single 200 hp I4.
   - [ ] Play Start once when the starter engages, loop Idle seamlessly until the throttle opens or the
     engine stops, and play Stop once on shutdown. Keep the existing starting conditions. Use the approved

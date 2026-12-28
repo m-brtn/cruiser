@@ -52,6 +52,17 @@ int main() {
     const auto anchored = at(Rig::Yacht, {.lit = true});
     check(anchored.burns(White) && !anchored.burns(MastAhead) && !anchored.burns(WhiteAft), "which burns alone at anchor");
 
+    // The searchlight of the Squall has a switch of its own, by day too, and her displays follow the batteries.
+    Switches bridge;
+    bridge.search = bridge.power = true;
+    bridge.update(Rig::Motor, {.manned = true, .speed = 20.f});
+    check(bridge.on == Search, "the searchlight burns by day and at speed, and nothing else");
+    check((unsigned(custom({}, bridge, 0).w + .5f) & Power) != 0, "the displays have power");
+    bridge.search = bridge.power = false;
+    bridge.update(Rig::Motor, {.lit = true, .manned = true, .speed = 20.f});
+    check(!bridge.burns(Search) && bridge.burns(Side), "put out, it leaves the other lamps alone");
+    check((unsigned(custom({}, bridge, 0).w + .5f) & Power) == 0, "no power, no displays");
+
     // The glare that stands for a lamp from afar keeps to her sector.
     const auto shows = [](const Switches& s, Circuit circuit, float bearing, float side = 0) {
         return sector(s, circuit, side).shows(bearing) > .5f;

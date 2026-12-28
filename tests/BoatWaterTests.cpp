@@ -38,6 +38,12 @@ int main() {
     check(kind("Cruiser / Lounge display") == Dry, "the plotter stays dry");
     check(kind("Cruiser / Pointer") == Dry, "what lies behind glass stays dry");
 
+    check(kind("Cruiser / Squall collar") == Beads && kind("Cruiser / Squall livery film") == Beads, "her tube beads");
+    check(kind("Cruiser / Squall chafe") == Film && kind("Cruiser / Squall covers") == Film, "rubber and seats a film");
+    check(kind("Cruiser / Squall display") == Dry && kind("Cruiser / Squall dials") == Dry, "her helm stays dry");
+    check(kind("Cruiser / Squall cabin") == Dry, "no rain falls under her roof");
+    check(kind("Cruiser / Saltwind 400 Enamel") == Beads, "the cowls bead");
+
     // Each boat by the path of her model.
     check(hull("vessels/jet-190-lod2.qmodel").half < 3.f, "the Jet 190 is a small boat");
     check(hull("vessels/sloop-22-lod0.qmodel").waterline > 1.5f, "the origin of Mistral is her keel");

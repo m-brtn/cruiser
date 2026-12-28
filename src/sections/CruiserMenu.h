@@ -129,7 +129,7 @@ class CruiserMenu {
     std::optional<std::uint64_t> draggingFinger;
     static constexpr const char* routes[]{"Day",      "Dawn",    "Storm",   "Night",       "Saltbay",
                                           "Bowrider", "Yacht",   "Cay 172", "Fastback GT", "Jet 190",
-                                          "Sloop 22", "Tiki 26", "Spark 90", "Pilot", "Angler", "Thunder"};
+                                          "Sloop 22", "Tiki 26", "Spark 90", "Pilot", "Angler", "Thunder", "Squall 33"};
     int focus = 0;
     static constexpr const char* showerNames[]{"Off", "Now and then", "Often"};
     int showerRow() const { return showerChoice && isles && !strategy && !onCall ? switchRow + int(elsewhere) : -1; }
@@ -200,7 +200,7 @@ class CruiserMenu {
 public:
     static constexpr int restartRow = routeRow + 1, switchRow = routeRow + 2;
     static constexpr int cay = 7, fastback = 8;
-    static constexpr int jet = 9, sloop = 10, tiki = 11, spark = 12, pilot = 13, angler = 14, thunder = 15;
+    static constexpr int jet = 9, sloop = 10, tiki = 11, spark = 12, pilot = 13, angler = 14, thunder = 15, squall = 16;
     static constexpr int routeCount = int(std::size(routes));
     bool open = false;
     bool strategy = false;
@@ -215,7 +215,11 @@ public:
     // the game again in the other one, on desktops.
     bool elsewhere = false;
     int elsewhereRow() const { return !elsewhere || strategy || onCall ? -1 : isles ? switchRow : mainRows + 1; }
+#if CRUISER_ISLES_ONLY
     static constexpr std::array isleRoutes{jet, angler, 5, 0, cay};
+#else
+    static constexpr std::array isleRoutes{jet, angler, 5, 0, cay, squall};
+#endif
     int nextRoute(int cruise) const {
         if (!isles) return (cruise + 1) % routeCount;
         const auto it = std::ranges::find(isleRoutes, cruise);

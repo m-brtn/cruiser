@@ -12,6 +12,7 @@
 #define LAMP_WHITE_AFT 64u
 #define LAMP_MAST_AFT 128u
 #define LAMP_MAST_AHEAD 256u
+#define LAMP_SEARCH 512u
 
 // Degrees from right ahead, positive to starboard. The bearing is taken from the keel, `inset` metres from either side
 // lamp, so that both show dead ahead.
@@ -34,6 +35,7 @@ float whiteLens(bool mast, float3 world, uint on, float turns) {
 
 // The share of its full brightness with which the lens shows here (COLREGS 21).
 float lampShows(float3 tint, float3 world, uint on, float turns, float inset) {
+    if (max(tint.r, tint.g) < .04) return 0.0; // smoked glass without a lamp
     if (tint.r < .3 && tint.b > .8*tint.g) return (on & LAMP_UNDERWATER) ? 1.0 : 0.0;
     if (tint.r < .3 || tint.g < .2) {
         if (!(on & LAMP_SIDE)) return 0.0;
@@ -42,6 +44,9 @@ float lampShows(float3 tint, float3 world, uint on, float turns, float inset) {
         return smoothstep(-2.0, .5, bearing) * (1.0 - smoothstep(112.5, 115.0, bearing));
     }
     if (tint.b < .55) return (on & LAMP_CABIN) ? 1.0 : 0.0;
+    // Pure white is the searchlight. Its reflector sends nearly everything ahead.
+    if (min(tint.r, tint.b) > .985)
+        return (on & LAMP_SEARCH) ? 1.0 + 9.0*smoothstep(9.0, 2.0, abs(lampBearing(world, turns, 0.0, 0.0))) : 0.0;
     if (tint.b > .96) return (on & LAMP_DOCKING) ? 1.0 : 0.0;
     // A white lamp five metres over the sea is the one on a sailing mast.
     const bool mast = world.y > 5.0;
