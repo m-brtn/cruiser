@@ -22,7 +22,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 7d48ac501edde6bf38b7df2173d352813ff8ecc1) # 0.45.1 with dry decks and paired steps
+    GIT_TAG 4c540c9c89fc2c5542bea29e59346b15b0690062) # World-space water optics
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -723,7 +723,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     set_tests_properties(water_angler PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     foreach(view isles_squall isles_free_flight isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
                  isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
-                 isles_yard_shadows isles_yard_apron isles_yard_bed isles_clouds isles_showers)
+                 isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers)
         set(yard_window --frame-size 960x540)
         if(view STREQUAL isles_yard_touch)
             set(yard_window --mobile --window 844x390)

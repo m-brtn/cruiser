@@ -404,6 +404,18 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   and check that the extra voices stop. The scenarios are
   `water_instruments`, `water_audio` and `water_triple`.
 
+## Water colour in the great bay
+
+- Keep absorption and scattering in world coordinates. Set the offshore water in
+  `WaterSection::applyWaterColour` and the sheltered regions in `bayWater`. Read
+  `WaterLook::at` at the source for underwater effects such as propeller wash.
+  Keep the home lagoon independent. Never drive the water preset or its coefficients
+  from the camera height, position or view mode.
+- Run `isles_water_map`, `isles_yard_bed` and `water_wash`. Look at the same berth
+  from deck height, below the surface and from the air. Check the transition to
+  the channel in one frame, then compare night, another water preset and murkiness.
+  Reflections change with the eye. Check the local coefficients at the stationary boat.
+
 ## Saltwind yard
 
 - Inspect the yard in Free cruise with the [free camera](README.md#free-camera). Press U, then Y in the great bay.

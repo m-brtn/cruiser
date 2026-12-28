@@ -6271,6 +6271,11 @@ public:
         if (name == "yard_wind_z") return m_yard.breeze.y;
         if (name == "yard_flag_x") return m_yard.fly.x;
         if (name == "yard_flag_z") return m_yard.fly.y;
+        if (name == "water_green_scatter") return m_desc.look.at(m_boat.position).scattering.y;
+        if (name == "water_blue_extinction") {
+            const auto local = m_desc.look.at(m_boat.position);
+            return local.absorption.z + local.scattering.z;
+        }
         if (name == "yard_depth") return m_desc.level - bottomAt(m_boat.position);
         if (name == "bay_bodies") return m_bayBodies ? m_bayBodies->count() : 0;
         if (name == "bay_models") return m_bayStands ? m_bayStands->standing() : 0;
@@ -8132,7 +8137,15 @@ private:
         panel.live = plot(panel, *this, 2, -1);
     }
 
-    void floatFleet(glm::vec3 tint) {
+    // Each hull picks up the colour of the water at its own position, including at a mooring.
+    float hullBounce(glm::vec2 at) const {
+        if (settings.water == Water::Off) return 0.f;
+        const auto local = m_desc.look.at(at);
+        const glm::vec3 extinction = glm::vec3(local.scattering + local.absorption);
+        return boatwater::packed(glm::vec3(local.scattering) / glm::max(extinction, glm::vec3(1e-5f)));
+    }
+
+    void floatFleet() {
         const bool night = m_lampsOn && (m_night || m_elevation < 9.f);
         const bool caustics = settings.waterCaustics && (night || (!m_night && m_elevation > 5.f)) &&
                               (settings.water == Water::High || settings.water == Water::Medium);
@@ -8225,7 +8238,7 @@ private:
             // The five fractional bits carry the registration offset for
             // the hull and the instrument console, including negative light modes.
             const auto& coat = coatOf(a.route);
-            const float sea = boatwater::packed(tint);
+            const float sea = hullBounce({pose[3].x, pose[3].z});
             // Under way her side lamps burn, at her berth the white one alone.
             a.lamps.update(big ? boatlamps::Rig::Yacht : boatlamps::Rig::Motor,
                            {.lit = night && !dark && !(controlled && ship.capsized()),
@@ -8583,7 +8596,7 @@ private:
         m_yard.rig(*m_scans, camera.eye());
     }
 
-    void floatYardFleet(glm::vec3 tint) {
+    void floatYardFleet() {
         for (auto& ship : m_yardSport) {
             auto& boat = ship.boat;
             if (ship.rise > 0)
@@ -8617,7 +8630,7 @@ private:
             if (ship.hull.rig.lod < 2) bendAerials(ship.hull.aerials, pose, false);
             ship.hull.pose(*m_scene, pose, RoofPanel{}.pose(), eye, 0, false, lit, ship.lamps);
             ship.locker.pose(*m_scene, pose, range);
-            const auto sea = m_ashore.custom(boatwater::packed(tint), ship.rise > 0 ? -10.f : pose[3].y);
+            const auto sea = m_ashore.custom(hullBounce(boat.position), ship.rise > 0 ? -10.f : pose[3].y);
             ship.hull.spray(*m_scene, m_wetFinishes, m_ashore, sea);
             m_wetFinishes.pour(*m_scene, ship.locker, m_ashore);
             ship.locker.set(*m_scene, m_lidPaint, sea);
@@ -11594,6 +11607,25 @@ private:
         return m_grade * glm::smoothstep(3.f, 19.f, m_elevation);
     }
 
+    // Optical additions per metre in the great bay. Estimated from the shape of the sheltered coves.
+    // The west shelf wraps past the yard, with a shorter reach out from the small berths. Leave the
+    // exposed mouth and the deep channel clear. Increasing murkiness scales the entire mixture.
+    static void bayWater(water::WaterLook& look, float murk) {
+        const auto waterAt = [murk](glm::vec2 centre, glm::vec2 radii, float strength) {
+            return water::WaterPatch{centre, radii, glm::vec3(.064f, .018f, .067f) * (strength * murk),
+                                     glm::vec3(.009f, .020f, .006f) * (strength * murk)};
+        };
+        const auto quay = bay::Yard::quay;
+        look.patches = {{
+            waterAt({-910, -5100}, {1930, 2180}, .42f),
+            waterAt({1120, -4850}, {1660, 1770}, .33f),
+            waterAt({2380, -3320}, {980, 1610}, .28f),
+            waterAt({-1940, -3550}, {1230, 1670}, .32f),
+            waterAt(quay + glm::vec2(80, 55), {645, 785}, .53f),
+            waterAt(quay + glm::vec2(5, 76), {220, 164}, .34f),
+        }};
+    }
+
     void applyWaterColour(water::WaterDesc& desc) const {
         const auto& look = kLooks[std::size_t(m_sea.look)];
         // Keep the colour of the volume consistent with the hull bounce.
@@ -11602,14 +11634,14 @@ private:
         const float amount = coastalGrade(kSkies[std::size_t(m_sky)]) * grade;
         desc.look.absorption = glm::mix(look.absorption, glm::vec3(0.245f, 0.093f, 0.104f), amount) * m_sea.murk;
         desc.look.scattering = glm::mix(look.scattering, glm::vec3(0.025f, 0.055f, 0.043f), amount) * m_sea.murk;
-        // The great bay is deep and open to the ocean: clear blue water that turns turquoise over the sand. The home
-        // waters among the keys keep their green. The colour goes over on the way between them, or on a climb.
-        if (m_bay && !m_night) {
-            const glm::vec3 eye = camera.eye();
-            const float there = std::max(glm::smoothstep(-450.f, -1500.f, eye.z),
-                                         .8f * glm::smoothstep(90.f, 320.f, eye.y - m_desc.level));
-            desc.look.absorption = glm::mix(desc.look.absorption, glm::vec3(.300f, .070f, .042f) * m_sea.murk, there);
-            desc.look.scattering = glm::mix(desc.look.scattering, glm::vec3(.0050f, .0150f, .0185f) * m_sea.murk, there);
+        if (m_isles) {
+            // Keep the previous offshore calibration of the default reef look. Other presets keep their own
+            // coefficients, including the two storm skies below. The map adds to each in the same places.
+            if (look.id == "reef") {
+                desc.look.absorption = glm::vec3(.300f, .070f, .042f) * m_sea.murk;
+                desc.look.scattering = glm::vec3(.0050f, .0150f, .0185f) * m_sea.murk;
+            }
+            bayWater(desc.look, m_sea.murk);
         }
         // Entrained air and suspended sediment shorten the view through the storm sea.
         // Keep the sand visible in the shallows and use the same optics for the hull bounce.
@@ -12468,14 +12500,12 @@ private:
     void shadeBoats() {
         // The hull picks up the colour of the current water. Keep the wash on the
         // lower strakes as the boat heaves, including on the physics-driven ride.
-        const auto& look = m_desc.look;
-        const glm::vec3 tint = look.scattering / glm::max(look.scattering + look.absorption, glm::vec3(1e-5f));
         const float light = settings.water == Water::Off ? 0.f : 1.f;
         if (m_island) m_scene->setInstanceColor(m_island, glm::vec4(1), glm::vec4(light, 0, 0, 0));
         if (m_strategy || m_harbour || m_cruiser) {
             const auto& sport = vessel(Vessel::Cruiser);
             const auto& coat = coatOf(0);
-            const auto sea = coat.custom(boatwater::packed(light * tint), m_desc.level + sport.m_boat.height);
+            const auto sea = coat.custom(hullBounce(sport.m_boat.position), m_desc.level + sport.m_boat.height);
             if (m_locker.lod >= 0)
                 for (auto part : m_locker.cuts[m_locker.lod])
                     if (part.surface == m_lidPaint || part.surface == m_landingTeak)
@@ -12483,9 +12513,9 @@ private:
             m_wetFinishes.pour(*m_scene, m_locker, coat);
             m_sportRig.spray(*m_scene, m_wetFinishes, coat, sea);
         }
-        floatFleet(light * tint);
+        floatFleet();
         if (m_survey) {
-            floatYardFleet(light * tint);
+            floatYardFleet();
             yardLines();
         }
         // Launches without a route take rain only.
@@ -12910,8 +12940,9 @@ private:
         const glm::vec3 eye = camera.eye();
         constexpr float step = .12f;
         const float base = seaLevel(eye);
-        return {.absorption = m_desc.look.absorption,
-                .scattering = m_desc.look.scattering,
+        const auto local = m_desc.look.at(m_boat.position);
+        return {.absorption = glm::vec3(local.absorption),
+                .scattering = glm::vec3(local.scattering),
                 .eye = eye,
                 .lens = {base, (seaLevel(eye + glm::vec3(step, 0, 0)) - base) / step,
                          (seaLevel(eye + glm::vec3(0, 0, step)) - base) / step},

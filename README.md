@@ -1,6 +1,6 @@
 # Cruiser: Saltbay
 
-Cruiser: Saltbay is a coastal boating game built on [Quench](https://github.com/m-brtn/Quench), a commit after [0.44.0](https://github.com/m-brtn/Quench/releases/tag/v0.44.0).
+Cruiser: Saltbay is a coastal boating game built on [Quench](https://github.com/m-brtn/Quench), a commit after [0.45.1](https://github.com/m-brtn/Quench/releases/tag/v0.45.1).
 Cruise a [great bay](#great-bay) under wooded mountains, fly the Cay 172 over the ridges or direct the fleet from the chart.
 
 [Try the WebGPU boating demo](https://m-brtn.github.io/Quench/?--helm) ·
@@ -531,6 +531,13 @@ The game starts here (`build/release/cruiser`, or `--isles` with other options).
 stands on the western point of the mouth, and buoys mark the way in with green to port and red to starboard. All six
 craft start just inside the mouth, off its eastern headland and some 200 m from the woods. Take the Cay 172 for the
 mountains, the Jet 190 or the Bowrider for the beaches and the Squall 33 to cross the bay in three minutes.
+
+The sheltered inlets are a little greener and hazier than the deep channel. The change is strongest
+between the piers at Saltwind. Fly up with **U** to see the shallows and the clear mouth together.
+Six overlapping regions in `WaterSection::bayWater` add absorption and scattering at each point in the bay.
+Their extent and strength are visual estimates. They stay in place as the camera moves. Light, reflections and
+the length of the view through water still change with the angle. The murkiness control scales the whole map.
+The regions are static and have no effect on salinity, currents or buoyancy.
 
 Saltwind works out the relief as rivers do and decides where each of the 1.85 million plants and stones stands, by height, slope,
 wind and moisture. The guide of its Highland pack (`Library/packs/highland/README.md`) names the species and their

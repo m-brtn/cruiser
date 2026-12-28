@@ -1,0 +1,84 @@
+section isles
+windows off
+set cruise day
+set helm_hud 0
+set sky clear
+set clouds off
+set wind 1.7
+set swell .085
+set time_of_day 9.25
+until assets_loading == 0 60
+set boat_x -2247.38
+set boat_z -2705.45
+set boat_yaw 90
+set drone -2262,28,-2682,276,-73,50
+wait .35
+until bay_ready == 1 60
+capture fingers.png
+# Sample at the boat under the west shelf. Hold the boat while the eye moves.
+expect water_green_scatter > .027
+expect water_green_scatter < .029
+expect water_blue_extinction > .105
+expect water_blue_extinction < .110
+set drone -2234,3.8,-2670,285,-11,53
+wait .4
+capture approach.png
+set drone -2271.2,-1.47,-2678,218,-76,62
+wait .35
+capture below.png
+expect water_blue_extinction > .105
+expect water_blue_extinction < .110
+set drone -2262,356,-2682,276,-89,45
+wait .55
+until bay_ready == 1 60
+capture high.png
+expect water_green_scatter > .027
+expect water_green_scatter < .029
+set drone -780,1880,-2600,270,-64,63
+wait .6
+until bay_ready == 1 60
+capture shelf.png
+set drone 100,4000,-3250,0,-89,60
+wait .6
+until bay_ready == 1 60
+capture bay.png
+# Cross the old camera thresholds without leaving the berth.
+set drone 0,12,-100,0,-12,56
+wait .12
+expect water_blue_extinction > .105
+expect water_blue_extinction < .110
+set drone -2262,28,-2682,276,-73,50
+set time_of_day 21
+wait .25
+expect water_green_scatter > .027
+expect water_green_scatter < .029
+capture marina-night.png
+set time_of_day 9.25
+set look silty
+wait .25
+expect water_blue_extinction > .47
+capture silt.png
+set look reef
+set murk 1.66
+expect water_blue_extinction > .21
+expect water_blue_extinction < .22
+set murk .83
+# The storm changes the open sea and retains the sheltered water on top of it.
+set sky tempest
+wait .12
+expect water_blue_extinction > .252
+expect water_blue_extinction < .257
+set sky clear
+wait .12
+expect water_blue_extinction > .105
+expect water_blue_extinction < .110
+# Hold the camera, sample the same section towards the channel.
+set boat_x -1900
+expect water_green_scatter > .019
+expect water_green_scatter < .021
+set boat_x 0
+expect water_green_scatter > .012
+expect water_green_scatter < .013
+expect water_blue_extinction > .050
+expect water_blue_extinction < .051
+quit
