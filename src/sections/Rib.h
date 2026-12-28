@@ -183,6 +183,11 @@ struct Rib : RibFrame {
     static constexpr float tubeRadius = .2675f;
     static constexpr std::array tubes{Tube{{1.031f, .402f, -3.54f}, 1.8f}, Tube{{1.144f, .262f, -1.64f}, 2.0f},
                                       Tube{{1.147f, .228f, .46f}, 2.2f}, Tube{{1.147f, .228f, 2.81f}, 2.5f}};
+    static constexpr float collarLength() {
+        float sum = 0;
+        for (const auto& tube : tubes) sum += tube.length;
+        return sum;
+    }
 };
 
 // The sliding hatch in her roof. It is worked by hand: the bar swings down and aft and lifts the lid off its seal, the lid

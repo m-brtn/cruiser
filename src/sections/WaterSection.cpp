@@ -4878,6 +4878,7 @@ public:
         m_director.frame(*this, c.app.frame());
 #endif
         if (m_drone) camera = *m_drone;
+        refitDryHull();
         if (m_survey) {
             openToShade(m_freeze || cameraCut ? 1.f : 1.f - std::exp(-float(std::min(frameDt, .1)) / .7f));
             meterView(); // The final eye after switching craft, drone or seat.
@@ -6460,6 +6461,7 @@ public:
             return step.y - m_desc.level - waterAt({step.x, step.z});
         }
         if (name == "boat_tilt") return double(m_boat.tilt);
+        if (name == "collar_sea") return collarSea();
         if (name == "cockpit_cut" || name == "cockpit_cut_height")
             return [&](const auto& desc) {
                 if constexpr (requires { desc.dryHull; })
@@ -12413,6 +12415,20 @@ private:
         }
     }
 
+    // How high the sea stands over the crest of the Squall's collar where it is deepest, below zero while all of it is dry.
+    std::optional<double> collarSea() const {
+        if (m_craft.type != FleetBoat::Squall) return std::nullopt;
+        float most = -10.f;
+        for (const auto& tube : Rib::tubes)
+            for (const float side : {-1.f, 1.f})
+                for (const float along : {-.5f, 0.f, .5f}) {
+                    const glm::vec3 p(m_boat.transform * glm::vec4(side * tube.centre.x, tube.centre.y + kHullCentre + Rib::tubeRadius,
+                                                                   tube.centre.z + along * tube.length, 1));
+                    most = std::max(most, m_desc.level + waterAt({p.x, p.z}) - p.y);
+                }
+        return double(most);
+    }
+
     // Also build against the older pinned engine until its next update.
     template <class Desc>
     void fitDryHull(Desc& desc) const {
@@ -12442,6 +12458,15 @@ private:
             case FleetBoat::Spark: return;
             }
         }
+    }
+
+    // The cut of the Squall depends on where the eye is, and only now has the camera moved with her. The eye of the last
+    // frame lies behind by the way of a frame: at 32 knots and 30 frames a second it was out of her wheelhouse, and the
+    // sea stood on the sole.
+    void refitDryHull() {
+        if (m_craft.type != FleetBoat::Squall) return;
+        fitDryHull(m_desc);
+        m_scene->setWater(m_desc);
     }
 
     void floatThings() {

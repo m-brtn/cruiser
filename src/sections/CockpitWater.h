@@ -32,11 +32,13 @@ inline constexpr Cut angler{.12f, .80f, -3.41f, 3.77f, {.078f, .90f, 1.17f, 1.19
 inline constexpr Cut jet{.15f, .75f, -2.16f, 1.04f, {.23f, .83f, 1.01f, 1.03f, .96f}};
 inline constexpr Cut thunder{.12f, .68f, -4.87f, 5.81f, {.15f, .87f, 1.12f, 1.16f, 1.10f}};
 // Her soles lie at the waterline and under it: the cockpit drains through the transom. The skin leaves the box some 50 mm at
-// the after end, and it ends under the crest of her tube. Forward the hull narrows, so the forward cabin is out of it.
-inline constexpr Cut squall{-.10f, .54f, -2.35f, 3.20f, {.80f, .97f, .99f, .99f, .99f}};
+// the after end. Forward the hull narrows, so the forward cabin is out of it. The box rises above the crest of her tube: a
+// sea that stands over it ends on the crown of the tube and not in the cockpit.
+inline constexpr float squallCrest = .54f; // up to here her skin closes the box all round
+inline constexpr Cut squall{-.10f, .85f, -2.35f, 3.20f, {.80f, .97f, .99f, .99f, .99f}};
 // The sole of that cabin lies .44 m under the waterline. This one takes it in, for an eye in her wheelhouse: below -.10 it is
-// wider than her vee, which nobody sees from in there.
-inline constexpr Cut squallCabin{-.47f, .54f, -3.60f, 3.20f, {.57f, .97f, .99f, .99f, .99f}};
+// wider than her vee, which nobody sees from in there. It reaches up to her roof: no crest passes through a closed house.
+inline constexpr Cut squallCabin{-.47f, 1.95f, -3.60f, 3.20f, {.57f, .97f, .99f, .99f, .99f}};
 inline constexpr glm::vec3 squallOrigin{0, .560415f, .777732f};
 
 // Whether an eye at `p`, in the same frame, is in her wheelhouse or in the cabin.

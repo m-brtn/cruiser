@@ -965,7 +965,8 @@ front of it and two Saltwind 400 outboards. She reaches about 56 knots with the 
 - The wipers stay parked, and the front door stays shut.
 
 Her tube carries her only when she sits deep or leans on it. `BoatDynamics` has no such part, so `FleetBoat` adds its lift
-and the way her bow climbs and comes down again at speed. The sources of her shape and engines are in the
+and the way her bow climbs and comes down again at speed. In a hard turn she leans some 18°, until the lower tube lies in the
+water and holds her. That angle is an estimate. The sources of her shape and engines are in the
 [credits](assets_src/vessels/CREDITS.md). Estimates are the weights, the windlass (its clutch starts to hold at 1.6 m/s,
 0.35 m/s in, 5 kN), the drag and the friction of the chain, the hold of the sand (some 2.6 kN with the chain along the bed),
 the sand and the bubbles that the anchor stirs up, the stiffness of the aerials and the brightness of the lamps.

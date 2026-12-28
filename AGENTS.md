@@ -361,6 +361,9 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - **Soles under the waterline** need a dry cut in `CockpitWater.h`, checked against the model by `cockpit_clearance`. One cut
   cannot follow a vee, so Squall 33 has a second, deeper one for an eye inside her wheelhouse. Look at the soles from
   every onboard view, at rest and in a sea.
+- What depends on the eye is fitted after the camera has moved with the boat (`refitDryHull`). A scenario runs at small, even
+  steps and does not show an eye that lags by a frame. Look at it in real time: `perf_begin`, a large `--frame-size`, 30 knots.
+- **An inflated collar** may not run under the sea in a turn. `collar_sea` gives the height of the sea over its crest.
 - **Aerials** are `src/sections/Whips.h`: a tapered rod on its foot, computed from its size and stiffness.
   `rig_vessels.py` binds the model's rods to the joints. A new boat adds her pair there. Tips move by centimetres. Run `whips`.
 - **Displays at a helm**: the importer puts the finish of the live displays first (`lead_with`), and `BridgeDisplay` finds it

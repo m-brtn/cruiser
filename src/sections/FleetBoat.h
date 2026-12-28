@@ -123,7 +123,8 @@ struct FleetBoat {
     std::array<std::vector<Id>, 3> rode;
     std::vector<AnchorGear::Link> links;
     std::optional<Whips> aerials; // the Squall's; the anchorage holds the Angler's
-    std::array<float, 2> awash{}; // How deep her collar lies in the water, port and starboard, 0 to 1.
+    std::array<float, 2> awash{}; // Share of her collar in the water, port and starboard, 0 to 1.
+    float brace = 0.f;            // The same of the lower side in a turn, followed over a second.
     std::array<OutboardCooling, 3> cooling; // Each has its own pump: the outer two come out of the water first.
     float airTime = 0.f;
 
@@ -599,11 +600,14 @@ struct FleetBoat {
                 motor.outlet = V(leg * glm::vec4(Rib::hub, 1)) - V(0, hullCentre, 0);
                 dynamics.foils[1 + i].centre = V(leg * glm::vec4(Rib::flank, 1)) - V(0, hullCentre, 0);
             }
-            // As on the Angler. The deeper vee and the collar let her lean further, up to 25 or 28 degrees.
+            // As on the Angler. The deeper vee lets her lean further, to some 18 degrees: there her lower tube lies in the
+            // water and holds her, on the side of a wave too. Leaning on to 25 she ran it under the sea. Estimates.
             const float lateralG = -speed * yawRate / 9.81f, gain = glm::mix(1.f, 1.6f, glm::smoothstep(9.f, 28.f, speed));
             const float load = glm::smoothstep(1.5f, 7.f, speed) * std::clamp(gain * lateralG, -.75f, .75f);
             bank += (load - bank) * (1.f - std::exp(-3.f * dt));
-            control.balance = bank * (1.f - glm::smoothstep(.42f, .52f, bank < 0.f ? -heel : heel));
+            brace += (awash[bank > 0.f] - brace) * (1.f - std::exp(-dt));
+            control.balance = bank * (1.f - glm::smoothstep(.28f, .38f, bank < 0.f ? -heel : heel)) *
+                              (1.f - .6f * glm::smoothstep(.10f, .60f, brace));
         }
         if (type == Spark) {
             // Ease the pump onto plane. Keep full bucket braking available.
@@ -644,6 +648,7 @@ struct FleetBoat {
         if (type != Squall) return;
         constexpr float rho = quench::Buoyancy::kWaterDensity, r = Rib::tubeRadius;
         awash = {};
+        constexpr float whole = glm::pi<float>() * r * r * Rib::collarLength();
         for (const auto& tube : Rib::tubes)
             for (int side = 0; side < 2; ++side) {
                 const V arm = body.rotation * V(side ? tube.centre.x : -tube.centre.x, tube.centre.y, tube.centre.z);
@@ -651,9 +656,9 @@ struct FleetBoat {
                 const auto sea = water(at);
                 const float depth = std::min(sea.height - at.y + r, 2.f * r);
                 if (depth <= 0.f) continue;
-                awash[side] = std::max(awash[side], depth / (2.f * r));
                 const float chord = std::sqrt(std::max(0.f, (2.f * r - depth) * depth)), angle = std::acos(1.f - depth / r);
                 const float wet = r * r * angle - (r - depth) * chord;
+                awash[side] += wet * tube.length / whole;
                 const V motion = body.velocity + glm::cross(body.angular, arm);
                 const V flow = glm::conjugate(body.rotation) * (sea.velocity - motion);
                 const float closing = sea.velocity.y - motion.y, run = std::max(0.f, flow.z);

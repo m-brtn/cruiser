@@ -59,6 +59,23 @@ wait 7
 expect boat_speed > 28.5
 expect audio_clipped == 0
 capture trimmed.png
+# No sea on her soles: the deeper cut, up to her roof.
+set rider_view 2
+wait .5
+expect cockpit_cut > 6.7
+expect cockpit_cut_height > 2.4
+capture dry.png
+set rider_view 0
+# In a hard turn she leans on her lower tube and does not run it under.
+set engine_tilt 0
+down D
+wait 4
+expect boat_roll < -12
+expect boat_roll > -23
+expect collar_sea > -.5
+expect collar_sea < .05
+capture lean.png
+up D
 up W
 until boat_speed < 1 40
 # Both engines tilt together.
