@@ -1,8 +1,9 @@
 #pragma once
 
-// From afar the eye sees the glare of a lamp, not its window: beyond some 100 m a lens is smaller than a pixel and its light
-// is lost. A soft disc over the lens stands for it, within the sector that the lamp shows (BoatLamps.h). Close by there
-// is none, the lens of the model speaks for itself. The size and the brightness are estimates.
+// From afar the eye sees the glare of a lamp, not its window: beyond some 100 m a lens is smaller than a pixel and its
+// light is lost. A soft disc over the lens stands for it, within the sector that the lamp shows (BoatLamps.h). Close by
+// there is none, the lens of the model speaks for itself. The size and the brightness are estimates. A searchlight is
+// the exception: its reflector is full of light for everybody ahead of the glass, in its beam or not.
 #include "BoatLamps.h"
 #include "Demo.h"
 
@@ -24,14 +25,20 @@ public:
     struct Glare {
         V at; // the centre of the lens, in the frame of the boat
         boatlamps::Circuit circuit = boatlamps::White;
-        float side = 0;               // -1 the red lamp to port, 1 the green one to starboard
-        boatlamps::Sector housing{};  // of a lamp whose housing cuts its sector, whatever the switches say
+        float side = 0;              // -1 the red lamp to port, 1 the green one to starboard
+        boatlamps::Sector housing{}; // of a lamp whose housing cuts its sector, whatever the switches say
         quench::render::InstanceId disc{};
         quench::render::MaterialId light{};
+        quench::render::InstanceId pane{}; // the glass of a searchlight
+        quench::render::MaterialId fire{};
     };
 
     // The distances between which the glare comes in.
     float from = 20.f, whole = 60.f;
+
+    // The glass of a searchlight, half its width and height.
+    static constexpr glm::vec2 glass{.0628f, .0525f};
+    static constexpr V blaze{34, 35, 34};
 
     quench::Result<void> load(Scene& scene, std::vector<Glare> lamps) {
         // Radius and share of the light: a small core, then a skirt that fades to nothing.
@@ -57,12 +64,26 @@ public:
         mesh = *added;
         glares = std::move(lamps);
         for (auto& glare : glares) {
-            glare.light = scene.addMaterial({.emissive = glare.side < 0 ? red : glare.side > 0 ? green : white,
+            glare.light = scene.addMaterial({.emissive = glare.side < 0   ? red
+                                                         : glare.side > 0 ? green
+                                                                          : white,
                                              .roughness = 1,
                                              .blend = quench::render::BlendMode::AlphaBlend,
                                              .name = "lamp glare"});
             glare.disc =
                 scene.addInstance({.mesh = mesh, .material = glare.light, .visible = false, .castsShadows = false});
+            if (glare.circuit != boatlamps::Search) continue;
+            if (!opening) {
+                const auto cut = addMesh(scene, window());
+                if (!cut) return quench::Error{cut.error()};
+                opening = *cut;
+            }
+            glare.fire = scene.addMaterial({.emissive = blaze,
+                                            .roughness = 1,
+                                            .blend = quench::render::BlendMode::AlphaBlend,
+                                            .name = "searchlight glass"});
+            glare.pane =
+                scene.addInstance({.mesh = opening, .material = glare.fire, .visible = false, .castsShadows = false});
         }
         return {};
     }
@@ -72,42 +93,91 @@ public:
             const V centre(model * glm::vec4(glare.at, 1));
             const float away = std::max(glm::distance(eye, centre), .01f);
             const V z = (eye - centre) / away, local = glm::transpose(glm::mat3(model)) * z;
+            if (glare.pane) {
+                search(scene, model, glare, centre, z, -local.z, away, switches.burns(glare.circuit));
+                continue;
+            }
             auto sector = boatlamps::sector(switches, glare.circuit, glare.side);
             if (!sector.dark() && !glare.housing.dark()) sector = glare.housing;
             // The plates above and below the window shade the rest.
             const float share = sector.shows(glm::degrees(std::atan2(local.x, -local.z))) *
-                                glm::smoothstep(from, whole, away) *
-                                (1 - glm::smoothstep(.6f, .9f, std::abs(local.y)));
+                                glm::smoothstep(from, whole, away) * (1 - glm::smoothstep(.6f, .9f, std::abs(local.y)));
             const bool on = share > .004f;
             scene.setVisible(glare.disc, on);
             if (!on) continue;
             // Its angle shrinks with the root of the distance: the colour stays plain across an anchorage.
-            const float size = .16f * std::sqrt(away / 12);
-            const V x = glm::normalize(glm::cross(V(0, 1, 0), z)) * size, y = glm::cross(z, x);
-            // It floats in front of the lamp, clear of the surface that carries it.
-            scene.setTransform(glare.disc, glm::mat4(glm::vec4(x, 0), glm::vec4(y, 0), glm::vec4(z, 0),
-                                                     glm::vec4(centre + z * (.06f + 1.2f * size), 1)));
-            scene.setInstanceColor(glare.disc, {1, 1, 1, share});
+            place(scene, glare, centre, z, .16f * std::sqrt(away / 12), share);
         }
     }
 
     void hide(Scene& scene) const {
-        for (const auto& glare : glares) scene.setVisible(glare.disc, false);
+        for (const auto& glare : glares) {
+            scene.setVisible(glare.disc, false);
+            if (glare.pane) scene.setVisible(glare.pane, false);
+        }
     }
 
     void unload(Scene& scene) {
         for (const auto& glare : glares) {
             scene.removeInstance(glare.disc);
             scene.removeMaterial(glare.light);
+            if (!glare.pane) continue;
+            scene.removeInstance(glare.pane);
+            scene.removeMaterial(glare.fire);
         }
         glares.clear();
         if (mesh) scene.removeMesh(mesh);
         mesh = {};
+        if (opening) scene.removeMesh(opening);
+        opening = {};
     }
 
 private:
+    static void place(Scene& scene, const Glare& glare, V centre, V z, float size, float share) {
+        const V x = glm::normalize(glm::cross(V(0, 1, 0), z)) * size, y = glm::cross(z, x);
+        // It floats in front of the lamp, clear of the surface that carries it.
+        scene.setTransform(glare.disc, glm::mat4(glm::vec4(x, 0), glm::vec4(y, 0), glm::vec4(z, 0),
+                                                 glm::vec4(centre + z * (.06f + 1.2f * size), 1)));
+        scene.setInstanceColor(glare.disc, {1, 1, 1, share});
+    }
+
+    // ahead: the cosine of the angle between the beam and the way to the eye. In the beam the glass blinds. Beside it
+    // the reflector still shines, and a glow stands around the lamp. Nothing is left for an eye behind the glass.
+    static void search(Scene& scene, const glm::mat4& model, const Glare& glare, V centre, V z, float ahead, float away,
+                       bool lit) {
+        const float beam = glm::smoothstep(.985f, .9988f, ahead), beside = glm::smoothstep(-.05f, .25f, ahead);
+        const bool on = lit && beside > .004f;
+        scene.setVisible(glare.disc, on);
+        scene.setVisible(glare.pane, on);
+        if (!on) return;
+        place(scene, glare, centre, z, glm::mix(.21f, .5f, beam) * std::sqrt(away / 12),
+              glm::mix(.55f * beside, 1.f, beam));
+        // The pane looks ahead, along -Z of the boat.
+        scene.setTransform(glare.pane, model * glm::mat4(glm::vec4(-glass.x, 0, 0, 0), glm::vec4(0, glass.y, 0, 0),
+                                                         glm::vec4(0, 0, -1, 0), glm::vec4(glare.at, 1)));
+        scene.setInstanceColor(glare.pane, {1, 1, 1, glm::mix(.3f, 1.f, beam)});
+    }
+
+    // A pane of two by two with round corners, fuller of light in the middle.
+    static quench::render::MeshData window() {
+        constexpr std::uint32_t sides = 32;
+        quench::render::MeshData data;
+        data.vertices.push_back({{0, 0, 0}, {0, 0, 1}, {}, {0, 0, 0, 1}});
+        for (const float r : {.55f, 1.f})
+            for (std::uint32_t i = 0; i < sides; ++i) {
+                const float turn = 6.2831853f * float(i) / sides, c = std::cos(turn), s = std::sin(turn);
+                const float far = r * std::pow(std::pow(std::abs(c), 7.f) + std::pow(std::abs(s), 7.f), -1.f / 7.f);
+                data.vertices.push_back({{far * c, far * s, 0}, {0, 0, 1}, {}, {0, 0, 0, r < 1 ? 1.f : .5f}});
+            }
+        for (std::uint32_t i = 0; i < sides; ++i) {
+            const std::uint32_t a = 1 + i, b = 1 + (i + 1) % sides;
+            data.indices.insert(data.indices.end(), {0, a, b, a, a + sides, b, b, a + sides, b + sides});
+        }
+        return data;
+    }
+
     std::vector<Glare> glares;
-    quench::render::MeshId mesh{};
+    quench::render::MeshId mesh{}, opening{};
 };
 
 } // namespace demo

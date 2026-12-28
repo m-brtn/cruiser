@@ -20,6 +20,8 @@ class FleetLights {
     };
     std::vector<Fixture> lamps;
     quench::render::LightId dialWash{};
+    // The opening of the Squall's searchlight, whose reflector lies behind it.
+    static constexpr V searchGlass{0, 2.0805f, -1.953f};
     LampGlares glares;
 
 public:
@@ -31,7 +33,7 @@ public:
         if (type == FleetBoat::Thunder) return {};
         std::vector<LampGlares::Glare> far;
         for (const auto& lamp : lamps) {
-            const auto& at = lamp.local.position;
+            const auto& at = lamp.circuit == boatlamps::Search ? searchGlass : lamp.local.position;
             if (lamp.circuit == boatlamps::Side) far.push_back({at, lamp.circuit, at.x < 0 ? -1.f : 1.f});
             if (lamp.circuit == boatlamps::White || lamp.circuit == boatlamps::Mast || lamp.circuit == boatlamps::Search)
                 far.push_back({at, lamp.circuit});
@@ -233,10 +235,14 @@ public:
         for (const auto& lamp : lamps) {
             if (lamp.circuit != boatlamps::Search || !switches.burns(boatlamps::Search)) continue;
             const auto& d = lamp.local;
-            return rescue::LightCone{glm::vec4(V(pose * glm::vec4(d.position, 1)), std::tan(d.outerAngle)),
-                                     glm::vec4(aim(pose), 300.f),
+            // The beam leaves the glass as wide as the reflector, so the point of its cone lies behind the lamp.
+            const float spread = std::tan(d.outerAngle), back = .056f / spread;
+            const V way = aim(pose);
+            return rescue::LightCone{glm::vec4(V(pose * glm::vec4(searchGlass, 1)) - way * back, spread),
+                                     glm::vec4(way, 300.f),
                                      glm::vec4(d.color * (d.intensity * glm::mix(.00007f, .0005f, haze)), level),
-                                     glm::vec4(glm::mix(.005f, .02f, haze), 60.f, .7f, 0)};
+                                     glm::vec4(glm::mix(.005f, .02f, haze), 60.f, .7f, 0),
+                                     glm::vec4(back, back + .05f, 4.f, 0)};
         }
         return {};
     }

@@ -11,6 +11,8 @@ cbuffer Search : QUENCH_UNIFORM(1) {
     float4 power;  // linear tint times gain, sea level
     float4 air;    // halvings per metre of the light's way, softness at the lamp in square metres,
                    // how far the haze throws the light forward (Henyey and Greenstein's g, 0: every way alike)
+    float4 mouth;  // metres from the cone's point where the light sets in and where all of it is there, softness for an
+                   // eye beside the beam
 }
 Texture2D<float> depthTex : QUENCH_TEXTURE(0);
 SamplerState pointClamp : QUENCH_SAMPLER(0);
@@ -18,6 +20,8 @@ SamplerState pointClamp : QUENCH_SAMPLER(0);
 // The light that the haze between `start` and `end` (m) sends along the ray.
 float beamAir(float3 eye, float3 ray, float h, float d, float3 lateral, float3 slope, float k, float start, float end) {
     if (end <= start) return 0.0;
+    // From beside, the beam is brightest at the lamp. The soft start is for an eye that looks along it.
+    const float soft = lerp(air.y, mouth.z, smoothstep(.06, .5, 1.0-max(d,0.0)*max(d,0.0)));
     // Integrate in quadratically spaced intervals near the source. Keep
     // a soft penumbra even when looking directly down the optical axis.
     // Eight of them left an arc where the ray leaves the cone.
@@ -29,8 +33,8 @@ float beamAir(float3 eye, float3 ray, float h, float d, float3 lateral, float3 s
         const float3 r = lateral+t*slope;
         const float radial = saturate(1.0-dot(r,r)/max(.001,k*x*x));
         const float dry = smoothstep(0.0,.48,eye.y+ray.y*t-power.w);
-        const float fade = smoothstep(.45,2.4,x)*(1.0-smoothstep(.55,1.0,x/axis.w));
-        sum += u*dry*fade*radial*radial*exp2(-air.x*(x+t))/(air.y+x*x);
+        const float fade = smoothstep(mouth.x,mouth.y,x)*(1.0-smoothstep(.55,1.0,x/axis.w));
+        sum += u*dry*fade*radial*radial*exp2(-air.x*(x+t))/(soft+x*x);
     }
     return sum*(end-start)*.125;
 }
@@ -50,8 +54,8 @@ float4 search_fs(FullscreenOut vin) : SV_Target0 {
     const float det = b*b-a*c;
     if (det <= 0.0) return 0;
     const float inv = 1.0 / (abs(d)<1e-6 ? 1e-6 : d);
-    float start = max(0.0, min((.45-h)*inv,(axis.w-h)*inv));
-    float end = max((.45-h)*inv,(axis.w-h)*inv);
+    float start = max(0.0, min((mouth.x-h)*inv,(axis.w-h)*inv));
+    float end = max((mouth.x-h)*inv,(axis.w-h)*inv);
     const float root = sqrt(det);
     // Stable roots even when the ray grazes a generator of the cone.
     const float q = -(b+(b<0.0 ? -root : root));

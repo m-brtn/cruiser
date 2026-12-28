@@ -354,7 +354,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   `rig_vessels.py` binds the model's rods to the joints. A new boat adds her pair there. Tips move by centimetres. Run `whips`.
 - **Displays at a helm**: the importer puts the finish of the live displays first (`lead_with`), and `BridgeDisplay` finds it
   there. Keep the readings out of any finish that the rain uses.
-- **The searchlight** is `SearchBeam.h`. The beam in the air shows only in haze. A new one needs its lens in pure white.
+- **The searchlight** is `SearchBeam.h`. The beam in the air shows only in haze. A new one needs its bulb in pure white and the
+  place and size of its glass (`searchGlass` in `FleetLights.h`, `glass` in `LampGlares.h`), which shines from ahead and abeam.
 - **The anchor** is `AnchorGear.h`, without a dependency on the renderer: the chute, the windlass, the chain as a line of
   weights and the hold of the plough. The game lays runs of 20 links along that line, each link on a joint
   (`bind_rode`). Its places repeat the table `anchor` of the pack. Run `anchor_gear` and `water_anchor`.
