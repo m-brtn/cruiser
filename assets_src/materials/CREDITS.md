@@ -102,9 +102,10 @@ and its relief in `marine_bridge_n.png` (2048 × 2048, linear) follow Saltwind
 revision `6cd1979035d713e98c1f5bff2756be4849dfd1b9`. Display lettering
 is baked into the sheet. The same marine pack terms apply.
 
-`marine_outboard.png` is the [Saltwind outboard wrap](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/outboard.py)
+`marine_outboard.png` is the [Saltwind outboard wrap](https://github.com/m-brtn/saltmarsh/blob/d694c58f32c541c7cb68070389ac7994ddb407bd/Detail/Surfaces/Marine/outboard.py)
 (4096 × 1024, sRGB). All three Angler drives share the Offshore enamel,
-foil and service markings. The Offshore 115 numerals use
+foil and service markings. Only the power rating appears on the back.
+The Offshore 115 numerals use
 [Chakra Petch Bold Italic](https://github.com/google/fonts/blob/main/ofl/chakrapetch/ChakraPetch-BoldItalic.ttf),
 copyright 2018 The Chakra Petch Project Authors, under the
 [SIL Open Font License 1.1](https://github.com/google/fonts/blob/main/ofl/chakrapetch/OFL.txt).

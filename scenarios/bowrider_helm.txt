@@ -37,10 +37,14 @@ expect engine_rpm > 3000
 wait 6
 expect boat_throttle > .98
 expect boat_speed > 8
-expect engine_rpm > 4400
+expect engine_rpm > 5000
 audio_measure 1.5 120 200
 wait 3
-expect engine_rpm > 4400
+expect engine_rpm > 5400
+expect engine_rpm < 5600
+audio_measure .5 145 200
+expect audio_freq > 180
+expect audio_freq < 187
 up W
 wait 4
 expect engine_rpm > 730

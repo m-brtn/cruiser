@@ -362,13 +362,21 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   Expose tilt or running trim through `hasTilt` and `tiltReadout` only when fitted. Keep the signed
   angle, stops and warnings in sync with the drive. Check the folded and open panel at the helm
   and in chase view with `water_engine_menu`, `water_engine_menu_touch` and `water_engine_menu_touch_portrait`.
-- Bowrider's 200 hp inline four uses one spatial generator in `BowriderSound.h`. Keep the approved
-  Saltwind starter, idle and shutdown at recorded speed. Use the tachometer crank, load and propeller
-  immersion for the running sound. The other boats sharing her slot use their own voices.
+- Use one spatial generator per motor in `OutboardMotorSound.h`. Bowrider carries one 200 hp inline four,
+  Angler three 115 hp inline fours and Squall 33 two 400 hp V8s. Match each new drive to an approved
+  Saltwind profile by layout and power. Keep the starter, idle and shutdown at recorded speed.
+  Use the individual tachometer crank, load, shaft speed and immersion for the running sound.
+  Keep the cranks and idle loops independent after a throttle cut. Leave the 200 hp V6 in Saltwind.
   Verify the export with `python3 -B tools/assets/import_bowrider_sound.py ../saltmarsh/Library --check`.
-  Run `bowrider_sound`, `water_bowrider_sound`, `water_audio` and `strategy_audio`. Listen from the
+  Run `bowrider_sound`, `water_bowrider_sound`, `water_bank_sound`, `water_raised_throttle`,
+  `water_audio` and `strategy_audio`. Listen from the
   [helm](README.md#listen-to-bowrider) and at the transom through a lift. Check that boarding and
-  resuming skip the starter. On shutdown the crank stops at once and the last sound lasts 773 ms.
+  resuming skip the starter. On shutdown the crank stops at once. Allow 773 ms on Bowrider, 820 ms
+  on Angler and 844 ms on Squall 33 for the sound to end. Switch helms in the middle of a shutdown.
+  Check full throttle on the water against the manufacturer's range and compare the gauge and firing
+  frequency. In `scenarios/bowrider_helm.txt` the 200 reaches about 5500 rpm and 183 Hz after 15 seconds.
+  For an interactive test in the great bay use `--isles` with `--bowrider`, `--angler` or `--squall`.
+  Leave off `--script` and give the game keyboard focus. A plain launch opens the main menu.
 - Use the running crank and the actual submerged outlet for each boil in `IdleWater.h`. Check the exhaust path
   of a new engine against its manual. On a jet use the intake and the nozzle instead. Neutral circulation and
   free propeller rotation must never feed the throttle or the thrust streams.

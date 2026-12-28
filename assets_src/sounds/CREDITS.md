@@ -19,8 +19,25 @@ The [Saltwind RPM bench](https://github.com/m-brtn/saltmarsh/tree/dd86a5481a7315
 supplies `Outboard.h` and `Bowrider.h` for the running motor, propeller and hull. The game places the code in
 `demo::saltwind` and uses the standard C++ float overloads of `std::sqrt` and `std::abs` for portability.
 The voice reads the floats decoded by Quench, which applies Saltwind's PCM16 scale of 1/32768.
+
+## Angler 115 hp inline four and Squall 33 400 hp V8
+
+The same [raised](https://github.com/m-brtn/saltmarsh/tree/dd86a5481a731556fb9e2365a923d00e6527c24e/Library/sounds/outboard-raised)
+and [lowered](https://github.com/m-brtn/saltmarsh/tree/dd86a5481a731556fb9e2365a923d00e6527c24e/Library/sounds/outboard-lowered)
+collections supply Start, Idle and Stop for one motor of each boat. The six clips per motor are unchanged
+48 kHz mono PCM16. Saltwind made them for Cruiser: Saltbay with OpenAI Sound and models of the starter,
+exhaust pulses and engine vibration. No audio from the reference videos is included.
+
+| Boat | File prefix | Sound reference | [Saltwind RPM profile](https://github.com/m-brtn/saltmarsh/tree/dd86a5481a731556fb9e2365a923d00e6527c24e/Library/rpm) |
+| --- | --- | --- | --- |
+| Angler | `115-` | Yamaha F115B | `Angler.h`, 760–5900 rpm |
+| Squall 33 | `400-V8-` | Yamaha XTO 400 | `Saltwind.h`, 700–6600 rpm |
+
+Both profiles use the shared `Outboard.h` for the motor, propeller and hull. The upper speeds and shaft speeds
+follow the game installations. The resonances and the strength of the vibration through each hull are estimates.
+
 Run `python3 -B tools/assets/import_bowrider_sound.py ../saltmarsh/Library --check` from the game root to verify
-the clips and headers. Omit `--check` to refresh them.
+all 18 outboard clips and the four headers. Omit `--check` to refresh them.
 
 ## Windscreen gates of the Bowrider and the Jet 190
 

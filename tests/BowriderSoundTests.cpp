@@ -1,4 +1,4 @@
-#include "BowriderSound.h"
+#include "OutboardMotorSound.h"
 
 #include <quench/audio/Analysis.h>
 #include <quench/audio/Sound.h>
@@ -33,11 +33,11 @@ void check(bool ok, const char* message, double value = 0) {
     }
 }
 
-bool load(Clips& clips) {
+bool load(Clips& clips, const char* model) {
     unsigned i = 0;
     for (auto depth : {"lowered", "raised"}) {
         for (auto part : {"Start", "Idle", "Stop"}) {
-            const auto path = std::string("sounds/outboard-") + depth + "/200-" + part + ".wav";
+            const auto path = std::string("sounds/outboard-") + depth + "/" + model + "-" + part + ".wav";
             auto bytes = quench::fs::readAsset(path);
             if (!bytes) {
                 std::cerr << path << " " << bytes.error() << '\n';
@@ -55,7 +55,7 @@ bool load(Clips& clips) {
 }
 
 // The starter, loop seams and last sample can all fall inside a mixer request.
-std::vector<float> render(Voice& voice, std::size_t frames, bool stopping = false) {
+std::vector<float> render(auto& voice, std::size_t frames, bool stopping = false) {
     constexpr std::array<unsigned, 6> blocks{1, 257, 32, 511, 128, 997};
     std::vector<float> samples(frames);
     for (std::size_t pos = 0, block = 0; pos < frames; ++block) {
@@ -74,10 +74,10 @@ std::vector<float> render(Voice& voice, std::size_t frames, bool stopping = fals
 
 float rms(std::span<const float> samples) { return quench::audio::measureLevels(samples, 1).rmsMono(); }
 
-void shutdown(Voice& voice, float wet) {
+void shutdown(auto& voice, float wet, std::size_t frames = 37104) {
     voice.setInput({.rpm = 0, .propImmersion = wet});
     const auto tail = render(voice, rate, true);
-    check(tail.size() == 37104, "one complete 773 ms shutdown", tail.size());
+    check(tail.size() == frames, "one complete shutdown at recorded speed", tail.size());
     if (tail.size() >= rate / 3) {
         check(rms(std::span(tail).subspan(rate / 10, rate / 5)) > .001f, "audible shutdown after the handoff");
         check(std::abs(tail.back()) < .003f, "quiet last sample", tail.back());
@@ -177,17 +177,69 @@ void steadyCrank(const Clips& clips) {
     Voice dry(clips, false, {.rpm = 3100, .load = 1.f, .propRpm = 900, .propImmersion = 0});
     check(render(dry, rate) == pull, "no propeller component in air at speed");
 }
+
+template<class Profile>
+void bank(unsigned count, float idleRpm, float firingHz, std::size_t stopFrames) {
+    using Source = typename demo::OutboardMotorSound<Profile>::Voice;
+    Clips clips;
+    if (!load(clips, Profile::file)) {
+        ++failures;
+        return;
+    }
+    const EngineInput resting{.rpm = idleRpm};
+    const EngineInput running{.rpm = Profile::rated, .load = 1, .propRpm = Profile::propRated};
+    std::vector<float> lastIdle, lastRun, lastReturn;
+    for (unsigned i = 0; i < count; ++i) {
+        Source voice(clips, false, resting, i);
+        auto base = render(voice, rate);
+        check(rms(base) > .01f && base != lastIdle, "independent idles on boarding", i);
+        lastIdle = std::move(base);
+        voice.setInput(running);
+        render(voice, rate);
+        auto power = render(voice, rate);
+        const auto tone = quench::audio::dominantFrequency(power, 1, rate, firingHz - 30, firingHz + 30);
+        check(std::abs(tone.frequency - firingHz) < 3 && tone.level > .01f, "firing rate at rated speed", tone.frequency);
+        check(power != lastRun, "independent cranks at the same speed", i);
+        lastRun = std::move(power);
+        voice.setInput(resting);
+        render(voice, rate);
+        auto coast = render(voice, rate);
+        check(coast != lastReturn, "independent loops after closing the throttle", i);
+        lastReturn = std::move(coast);
+        shutdown(voice, 1, stopFrames);
+
+        Source start(clips, true, running, i);
+        const auto onset = render(start, Profile::catchFrame + rate / 8);
+        const auto first = std::search(onset.begin(), onset.end(), clips[0]->samples.begin(),
+                                       clips[0]->samples.begin() + Profile::catchFrame);
+        check(first != onset.end() && (first == onset.begin()) == (i == 0) &&
+                  std::all_of(onset.begin(), first, [](float x) { return x == 0; }),
+              "unchanged starter after a short stagger", i);
+        render(start, rate);
+        shutdown(start, 1, stopFrames);
+    }
+    Source cancelled(clips, true, resting, 1);
+    render(cancelled, 128);
+    cancelled.setInput({});
+    check(render(cancelled, 128, true).empty(), "key off before the second starter engages");
+
+    Source raisedMotor(clips, false, {.rpm = idleRpm, .propImmersion = 0}, 1);
+    check(rms(render(raisedMotor, rate)) > .01f, "exposed idle on the second drive");
+    shutdown(raisedMotor, 0, stopFrames);
+}
 } // namespace
 
 int main(int argc, char** argv) {
     if (argc != 2) return 2;
     quench::fs::setBackend(quench::fs::makeStdBackend(argv[1], {}));
     Clips clips;
-    if (!load(clips)) return 1;
+    if (!load(clips, demo::Rivaro200::file)) return 1;
     startAndIdle(clips);
     starter(clips);
     boardAndTilt(clips);
     earlyThrottle(clips);
     steadyCrank(clips);
+    bank<demo::Angler115>(3, 760, 5900.f / 30, 39360);
+    bank<demo::Squall400>(2, 650, 6600.f / 15, 40512);
     return failures ? 1 : 0;
 }
