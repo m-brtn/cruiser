@@ -22,6 +22,7 @@ inline constexpr std::array home{
     Berth{CruiserMenu::pilot, {-100, -185}, 15, {1.52f, 4.55f}},
     Berth{CruiserMenu::angler, {18, -272}, -18, {1.32f, 4.45f}},
     Berth{CruiserMenu::thunder, {66, -281}, 17, {1.33f, 7.05f}},
+    Berth{CruiserMenu::squall, {-66, -205}, 10, {1.43f, 5.94f}},
 };
 
 // The short fleet of the archipelago: five craft at anchor in its home waters.
@@ -34,14 +35,17 @@ inline constexpr std::array isles{
     Berth{7, {-43, 1}, 15, {1.37f, 2.45f}},
 };
 
-// Beside the great bay the same five lie just inside its mouth instead, off the eastern headland and some 200 m from
-// the woods. Each points up the bay with more than 1.8 km of open water ahead.
+// Beside the great bay the same five and the Squall 33 lie just inside its mouth instead, off the eastern headland and
+// some 200 m from the woods. Each points up the bay with more than 1.8 km of open water ahead.
 inline constexpr std::array greatBay{
     Berth{0, {2339, -2329}, 20, {1.88f, 6.7f}},
     Berth{CruiserMenu::jet, {2323, -2343}, 24, {1.16f, 2.77f}},
     Berth{5, {2341, -2352}, 22, {1.3f, 3.3f}},
     Berth{CruiserMenu::angler, {2327, -2315}, 16, {1.32f, 4.45f}},
     Berth{7, {2300, -2330}, 15, {1.37f, 2.45f}},
+#if !CRUISER_ISLES_ONLY // the browser's build comes without her
+    Berth{CruiserMenu::squall, {2362, -2334}, 22, {1.43f, 5.94f}},
+#endif
 };
 
 inline constexpr int index(int route, std::span<const Berth> berths = home) {

@@ -7,6 +7,7 @@
 #include "HelmStation.h"
 #include "LampGlares.h"
 #include "RoofPanel.h"
+#include "Whips.h"
 
 #include <cmath>
 
@@ -27,6 +28,7 @@ struct Cruiser {
     static constexpr V sternLight{0, 2.447f, 4.690f};
 
     BoatModule shell, trim, glazing, rig, guard, pads, scanner, strips, wash;
+    Whips aerials{Whips::sport}; // on the after edge of the hardtop
     // Blended panes sort by instance: the two halves of the windscreen, the roof's sliding pane, then each side.
     static constexpr std::size_t roofPane = 2;
     std::array<BoatModule, 5> panes;
@@ -158,7 +160,9 @@ struct Cruiser {
         // The antenna and the bridge sweep share the same 2.5 s clock.
         const auto spin = HelmStation::hinge(model, scannerCentre, angle, {0, 1, 0});
         const float roofRange = glm::distance(eye, V(model * glm::vec4(0, 2.7f, 1.1f, 1)));
+        const int before = rig.lod;
         rig.pose(scene, model, roofRange * 2.35f);
+        rig.bend(scene, aerials.pose(), rig.lod != before);
         // A free camera that stands in the cabin sees the glass as the helm does.
         const V seat = glm::transpose(glm::mat3(model)) * (eye - V(model[3]));
         inside |=

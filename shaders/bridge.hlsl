@@ -2,6 +2,7 @@
 // digit masks, switches and the leather steering wheel. Only the upper
 // glass cells are powered. Printed hardware stays visible with power off.
 // The Bowrider's plotter shows the same chart on a page of her own sheet.
+// The displays of Squall 33 have a sheet and a shader of their own.
 #define QUENCH_SURFACE_NO_RAIN
 #define QUENCH_SURFACE_NO_SNOW
 #define QUENCH_SOLID_SURFACE 1
@@ -212,6 +213,8 @@ float3 plotter(float2 uv) {
     return light;
 }
 
+#include "SquallDisplay.hlsli"
+
 QuenchSurface bridgePanel(QuenchSurfaceInput i) {
     QuenchSurface s = (QuenchSurface)0;
     s.albedo = float3(.011,.016,.022);
@@ -232,6 +235,7 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
     float2 dx = ddx(p), dy = ddy(p);
 #endif
     [branch] if (!quenchHasTexture(0)) return s;
+    [branch] if (quenchMaterial.params[1].w<-2.5) return squallPanel(s,i);
     [branch] if (quenchMaterial.params[1].w<-1.5) {
         // She lies in the shoals of the bay, whose pale colours fill the glass. Keep it level with the dials beside it.
         if (powered) s.emissive = plotter(i.uv)*lerp(1.25,.40,quenchMaterial.params[2].z);

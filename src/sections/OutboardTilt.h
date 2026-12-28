@@ -132,8 +132,8 @@ struct OutboardTilt {
     static float steering(float a) { return 1 - glm::smoothstep(trimRange, glm::radians(30.f), a); }
     // The most that an engine gives. Beyond the trim range the brackets no longer hold it sideways, and the manuals allow
     // slow running only: up to 1500 rpm on a Suzuki DF200, up to 2000 on a Mercury. The same goes for one that runs hot.
-    static float power(float a, bool hot = false) {
-        return hot ? slow : glm::mix(1.f, slow, glm::smoothstep(trimRange, glm::radians(25.f), a));
+    static float power(float a, bool hot = false, float least = slow) {
+        return hot ? least : glm::mix(1.f, least, glm::smoothstep(trimRange, glm::radians(25.f), a));
     }
 
     // Offset from the tilt tube after the engine has come up.
@@ -183,6 +183,9 @@ struct OutboardTilt {
             glm::mat3 basis{1};
         };
         using Joints = std::array<Joint, bones>;
+        struct Ends {
+            V from, out, to, back;
+        };
 
         Mount mount;
         float lift = 0, length = 0;
@@ -194,8 +197,10 @@ struct OutboardTilt {
         }
 
         // Where the joints go, in the boat's frame, for an engine on the centreline.
-        std::array<M, bones> pose(float a, float steer) const {
-            const auto now = joints(a, steer);
+        std::array<M, bones> pose(float a, float steer) const { return carried(rest, joints(a, steer)); }
+
+        // What takes the joints from one place to another.
+        static std::array<M, bones> carried(const Joints& rest, const Joints& now) {
             std::array<M, bones> out;
             for (int i = 0; i < bones; ++i) {
                 M m(now[i].basis * glm::transpose(rest[i].basis));
@@ -205,20 +210,22 @@ struct OutboardTilt {
             return out;
         }
 
-        Joints joints(float a, float steer) const {
-            const auto e = ends(a, steer);
+        Joints joints(float a, float steer) const { return along(ends(a, steer), mount.reach, length); }
+
+        // The curve between two ends whose handles, in these proportions, give it the length.
+        static Joints along(const Ends& e, P handles, float length) {
             float low = .1f, high = 4;
             for (int i = 0; i < 22; ++i) {
                 const float mid = .5f * (low + high);
-                (measure(e, mid * mount.reach) < length ? low : high) = mid;
+                (measure(e, mid * handles) < length ? low : high) = mid;
             }
-            const P reach = .5f * (low + high) * mount.reach;
+            const P reach = .5f * (low + high) * handles;
             constexpr int steps = 160;
-            std::array<V, steps + 1> at, along;
+            std::array<V, steps + 1> at, heading;
             std::array<float, steps + 1> arc{};
             for (int i = 0; i <= steps; ++i) {
-                at[i] = curve(e, reach, float(i) / steps, &along[i]);
-                along[i] = glm::normalize(along[i]);
+                at[i] = curve(e, reach, float(i) / steps, &heading[i]);
+                heading[i] = glm::normalize(heading[i]);
                 if (i > 0) arc[i] = arc[i - 1] + glm::distance(at[i], at[i - 1]);
             }
             Joints out;
@@ -227,7 +234,7 @@ struct OutboardTilt {
                 const float want = arc[steps] * float(j) / (bones - 1);
                 while (k + 1 < steps && arc[k + 1] < want) ++k;
                 const float t = glm::clamp((want - arc[k]) / std::max(arc[k + 1] - arc[k], 1e-9f), 0.f, 1.f);
-                const V d = glm::normalize(glm::mix(along[k], along[k + 1], t));
+                const V d = glm::normalize(glm::mix(heading[k], heading[k + 1], t));
                 // Free of twist: the side of the joint before, turned as little as the bend asks.
                 side = glm::normalize(j == 0 ? glm::cross(V(0, 1, 0), d) : side - d * glm::dot(side, d));
                 out[j] = {glm::mix(at[k], at[k + 1], t), glm::mat3(side, glm::cross(d, side), d)};
@@ -235,10 +242,18 @@ struct OutboardTilt {
             return out;
         }
 
+        static float measure(const Ends& e, P reach) {
+            float total = 0;
+            V last = e.from;
+            for (int i = 1; i <= 32; ++i) {
+                const V at = curve(e, reach, float(i) / 32);
+                total += glm::distance(at, last);
+                last = at;
+            }
+            return total;
+        }
+
     private:
-        struct Ends {
-            V from, out, to, back;
-        };
         Ends ends(float a, float steer) const {
             constexpr P neck{.034f, .036f}; // the elbow carries the end this far sideways and off the wall
             constexpr float boot = .030f;   // and the boot on the cowl this far forward
@@ -252,16 +267,6 @@ struct OutboardTilt {
             const V b = e.from + reach.x * e.out, c = e.to + reach.y * e.back;
             if (along) *along = s * s * (b - e.from) + 2 * s * t * (c - b) + t * t * (e.to - c);
             return s * s * s * e.from + 3 * s * s * t * b + 3 * s * t * t * c + t * t * t * e.to;
-        }
-        static float measure(const Ends& e, P reach) {
-            float total = 0;
-            V last = e.from;
-            for (int i = 1; i <= 32; ++i) {
-                const V at = curve(e, reach, float(i) / 32);
-                total += glm::distance(at, last);
-                last = at;
-            }
-            return total;
         }
     };
 

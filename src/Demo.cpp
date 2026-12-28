@@ -1214,6 +1214,7 @@ constexpr const char* kHelp =
     "  --spark                 drive the two-seat Spark 90 watercraft\n"
     "  --rescue                Last Light, rescue calls by air and sea from Saltwind harbour\n"
     "  --angler, --pilot       take the Angler or the Pilot from its berth in the bay\n"
+    "  --squall                take the Squall 33, the inflatable with twin outboards, from her berth in the bay\n"
     "  --thunder               drive Thunder offshore (hold Shift with throttle for turbo)\n"
     "  --jet, --sloop, --tiki   Jet 190, Sloop 22 or Tiki 26. G toggles sails, Q/E trim sheets, W/S motor\n"
     "  --fastback              drive the Fastback GT in town\n"
@@ -1221,7 +1222,7 @@ constexpr const char* kHelp =
     "  --yacht                 start on the 40 m motor yacht\n"
     "  --helm                  start in the home lagoon at the cruiser's helm: the whole fleet, the town and the rescues\n"
     "  --fps                   start with the F3 readout, including FPS during live play\n"
-    "  --isles                 the great bay and the archipelago with the Jet 190, Angler, Bowrider, Sport Cruiser or Cay 172\n"
+    "  --isles                 the great bay and the archipelago with the Jet 190, Angler, Bowrider, Sport Cruiser, Cay 172 or Squall 33\n"
     "                          (Start in the main menu goes here)\n"
     "  --menu                  open the main menu, also in a scripted run (without options the game opens it)\n"
     "  --section water         open the scene controls instead of driving immediately\n"
@@ -1285,7 +1286,7 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
             flags.noSettings = true;
         } else if (a == "--saltbay" || a == "--saltmarsh" || a == "--bowrider" || a == "--yacht" || a == "--cay172" ||
                    a == "--fastback" || a == "--jet" || a == "--sloop" || a == "--tiki" || a == "--spark" || a == "--thunder" ||
-                   a == "--angler" || a == "--pilot" || a == "--rescue") {
+                   a == "--angler" || a == "--pilot" || a == "--squall" || a == "--rescue") {
             flags.helm = true;
             flags.cruise = a.substr(2);
 #if CRUISER_CLUSTER_LOD

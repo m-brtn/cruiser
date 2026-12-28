@@ -9,6 +9,8 @@ cbuffer Search : QUENCH_UNIFORM(1) {
     float4 lamp;   // world position, tangent of the outer half angle
     float4 axis;   // unit direction, axial range in metres
     float4 power;  // linear tint times gain, sea level
+    float4 air;    // halvings per metre of the light's way, softness at the lamp in square metres,
+                   // how far the haze throws the light forward (Henyey and Greenstein's g, 0: every way alike)
 }
 Texture2D<float> depthTex : QUENCH_TEXTURE(0);
 SamplerState pointClamp : QUENCH_SAMPLER(0);
@@ -26,9 +28,9 @@ float beamAir(float3 eye, float3 ray, float h, float d, float3 lateral, float3 s
         const float x = h+t*d;
         const float3 r = lateral+t*slope;
         const float radial = saturate(1.0-dot(r,r)/max(.001,k*x*x));
-        const float air = smoothstep(0.0,.48,eye.y+ray.y*t-power.w);
+        const float dry = smoothstep(0.0,.48,eye.y+ray.y*t-power.w);
         const float fade = smoothstep(.45,2.4,x)*(1.0-smoothstep(.55,1.0,x/axis.w));
-        sum += u*air*fade*radial*radial*exp2(-.022*(x+t))/(38.0+x*x);
+        sum += u*dry*fade*radial*radial*exp2(-air.x*(x+t))/(air.y+x*x);
     }
     return sum*(end-start)*.125;
 }
@@ -76,6 +78,10 @@ float4 search_fs(FullscreenOut vin) : SV_Target0 {
     float light = beamAir(eye,ray,h,d,lateral,slope,k,start,far);
     [branch] if (far-near > .02*far)
         light = lerp(beamAir(eye,ray,h,d,lateral,slope,k,start,near),light,dot(w,step(.5*(near+far),depth)));
+    // In this model haze sends less of the light back to an eye behind the lamp than to one beside the beam. From the wheel one
+    // looks along the whole beam, which would be a white bar otherwise. Seen against the light it gains three times at most.
+    const float g = air.z;
+    light *= min(3.0, pow((1.0+g*g)/(1.0+g*g+2.0*g*d), 1.5));
     return float4(power.rgb*light,0.0);
 }
 #endif

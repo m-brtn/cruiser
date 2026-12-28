@@ -1,0 +1,46 @@
+# The Squall 33 under a thumb: pads for her hatch, searchlight and anchor stand beside those for the engines.
+section water
+windows off
+set helm 1
+set dither 0
+set cruise squall
+until outboard_ready == 1 15
+until assets_loading == 0 60
+set sea calm
+set wind 0
+set swell 0
+set boat_x 0
+set boat_z -400
+set boat_yaw 0
+wait .4
+expect mobile == 1
+capture pads.png
+touch @helm_searchlight
+wait .3
+expect searchlight == 1
+touch @helm_searchlight
+wait .3
+expect searchlight == 0
+touch @helm_roof
+until lid == 1 8
+touch @helm_roof
+until lid == 0 8
+touch @helm_raise 1 0 60
+wait 1.2
+expect engine_tilt > 1
+touch @helm_view
+wait .3
+expect rider_view == 1
+capture eyes.png
+touch @helm_view
+touch @helm_view
+wait .3
+expect rider_view == 0
+touch @helm_anchor
+wait 2
+expect anchor == 1
+until anchor == 2 20
+capture anchor.png
+touch @helm_anchor
+until anchor == 0 40
+quit

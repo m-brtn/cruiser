@@ -17,9 +17,12 @@ struct TiltReadout {
     float lower = 0; // signed angle at the lower stop
 };
 
+// What keeps the anchor of the Squall on board.
+enum class AnchorNote { None, Quiet, Fast, Deep }; // Quiet: she cannot anchor here, and nobody asked
+
 inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float roll, float helm, float throttle,
                         bool capsized, const FleetBoat& craft, const RoofPanel* roof,
-                        const ScreenGate* gate, const TiltReadout& trim, bool mobile, bool detail) {
+                        const ScreenGate* gate, const TiltReadout& trim, AnchorNote anchorNote, bool mobile, bool detail) {
     using namespace hud;
     if (capsized) {
         d.label(0, -20, 17, danger, "Capsized   /   Drive off");
@@ -82,6 +85,31 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
                 std::format("Windscreen gate {}{}", state,
                             mobile ? std::string() : std::format("     {}  {}", over ? 'H' : 'G', gate->open ? "Close" : "Open")));
     }
+    // The hatch in the wheelhouse roof of the Squall, and the switch of her searchlight.
+    const auto& lid = craft.hatch;
+    const bool showingLid = craft.type == FleetBoat::Squall && (lid.moving() || std::abs(speed) < 2.5f);
+    if (showingLid) {
+        const auto state = lid.moving() ? (lid.open ? "Hatch opening" : "Hatch closing") : lid.open ? "Hatch open" : "Hatch closed";
+        d.label(0, extra, 15, paper,
+                std::format("{}{}", state, mobile ? "" : lid.open ? "     G  Close" : "     G  Open"));
+    }
+    if (craft.type == FleetBoat::Squall && !mobile && (std::abs(speed) < 2.5f || craft.lamps.search))
+        d.label(0, extra - (showingLid ? 44 : 22), 15, paper,
+                craft.lamps.search ? "Searchlight on     N  Off" : "Searchlight off     N  On");
+    // Her anchor, for as long as she lies to it or could, and why not for a moment after the key.
+    const auto& gear = craft.anchor;
+    const bool lyingTo = !gear.stowed() || gear.down;
+    if (craft.type == FleetBoat::Squall && (lyingTo || anchorNote != AnchorNote::Quiet)) {
+        const auto state = !lyingTo && anchorNote == AnchorNote::Fast ? std::string("Slow down to anchor")
+                           : !lyingTo && anchorNote == AnchorNote::Deep ? std::string("No anchoring at this depth")
+                           : !lyingTo                                   ? std::string("Anchor stowed")
+                           : !gear.down                                 ? std::format("Anchor coming home {:.0f} m", gear.paid())
+                           : gear.set && !gear.moving()                 ? std::format("At anchor, {:.0f} m of chain", gear.paid())
+                                                                        : std::format("Anchor going down {:.0f} m", gear.paid());
+        const bool ready = lyingTo || anchorNote == AnchorNote::None;
+        d.label(0, extra - (mobile ? 22 : 44) - (showingLid ? 22 : 0), 15, paper,
+                std::format("{}{}", state, mobile || !ready ? "" : gear.down ? "     X  Haul in" : "     X  Let go"));
+    }
     // The tilt of the outboards stays on show for as long as they are not all the way down.
     if (const auto* tilt = trim.tilt; tilt && trim.lower < 0.f) {
         const bool showingRoof = roof && (roof->moving() || std::abs(speed) < 2.5f);
@@ -100,7 +128,7 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
                            : trim.running == 0                      ? raised("off")
                            : trim.running < trim.engines            ? raised(std::format("{} running", trim.running))
                                                                     : raised("slow only");
-        d.label(0, extra - (showingGate ? 22 : 0), 15,
+        d.label(0, extra - (showingGate || showingLid ? 22 : 0), 15,
                 trim.hot ? danger : tilt->angle > OutboardTilt::trimRange ? warm : paper,
                 std::format("{}{}{}", state, mobile || tilt->angle <= 0 ? "" : "     Q  Lower",
                             mobile || tilt->angle >= limit ? "" : "     E  Raise"));

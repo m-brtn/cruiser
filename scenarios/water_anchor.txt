@@ -1,0 +1,78 @@
+# The anchor of the Squall 33 (src/sections/AnchorGear.h): it stays on board at speed and over deep water, goes down over
+# the roller, holds her with a white light all round, and comes home to where it was.
+section water
+windows off
+set clouds off
+set cruise squall
+wait .5
+until assets_loading == 0 60
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+wait .5
+set anchor on
+wait .5
+expect anchor == 0
+set boat_x 0
+set boat_z -400
+set boat_yaw 0
+wait .5
+set time_of_day 21
+wait .3
+expect boat_lamps == 63
+tap X
+wait 1
+expect anchor == 1
+expect anchor_chain == 0
+capture anchor_chute.png
+until anchor == 2 20
+expect anchor_chain > 3.5
+expect boat_lamps == 58
+capture anchor_down.png
+# Full astern is no more than dead slow with the anchor out.
+down S
+wait 12
+expect anchor_away > .4
+expect anchor_away < 12
+up S
+tap X
+until anchor == 0 60
+expect boat_lamps == 63
+# Not at speed either.
+down W
+until boat_speed > 5 10
+tap X
+wait .3
+expect anchor == 0
+up W
+until boat_speed < .3 40
+# Left at anchor she keeps it until her crew comes back.
+set boat_x 0
+set boat_z -400
+set boat_yaw 0
+wait .5
+tap X
+until anchor == 2 25
+tap B
+click @fleet_angler
+until fleet_transfer == 0 5
+expect fleet_route == 14
+wait 1
+tap B
+click @fleet_squall
+until fleet_transfer == 0 5
+wait .5
+expect fleet_route == 16
+expect anchor == 2
+capture anchor_kept.png
+# Back at her berth it is on board.
+tap R
+until fleet_transfer == 0 5
+wait 1
+expect anchor == 0
+expect anchor_chain == 0
+capture anchor_home.png
+quit

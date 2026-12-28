@@ -79,6 +79,11 @@ covers the Jet 190 seat panels, visor and ribbed console caps. It pairs
 (2048 × 1024 linear RGB). The portable version uses the same cuts. The
 patterns and height fields are original Saltwind work under the same terms.
 
+The [Squall 33 and Saltwind 400 sheets](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/README.md#squall-33-and-saltwind-400),
+`marine_squall_*` and `marine_saltwind400_a.png`, are Saltwind's own under the same terms: the tube with its seams and patches, the
+sewn covers and deck foam, the faces of the instruments, the livery and the labels, and the enamel of the cowls. Lettering is
+typeset with fonts of the system. No fonts are included.
+
 The [Bowrider trim sheets](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/lounge.py) are
 `marine_lounge_a.png` (4096 × 2048 sRGB) with its relief `marine_lounge_n.png` (linear RGB) and
 `marine_lounge_dials.png` (2048 × 1024 sRGB). They carry her deck covering, quilting, side panels, seams, dials, display,

@@ -2,6 +2,9 @@
 #include "BoatLamps.h"
 #include "FleetBoat.h"
 #include "LampGlares.h"
+#include "SearchBeam.h"
+
+#include <optional>
 
 namespace demo {
 // The light that the lamps of the fleet throw, in waterline coordinates. The lenses of the Saltwind models glow
@@ -30,7 +33,8 @@ public:
         for (const auto& lamp : lamps) {
             const auto& at = lamp.local.position;
             if (lamp.circuit == boatlamps::Side) far.push_back({at, lamp.circuit, at.x < 0 ? -1.f : 1.f});
-            if (lamp.circuit == boatlamps::White || lamp.circuit == boatlamps::Mast) far.push_back({at, lamp.circuit});
+            if (lamp.circuit == boatlamps::White || lamp.circuit == boatlamps::Mast || lamp.circuit == boatlamps::Search)
+                far.push_back({at, lamp.circuit});
         }
         return glares.load(scene, std::move(far));
     }
@@ -44,6 +48,7 @@ private:
             lamps.push_back({source, scene.addLight({.intensity = 0.f}), circuit});
         };
         const bool harbour = type == FleetBoat::Angler || type == FleetBoat::Pilot;
+        const bool squall = type == FleetBoat::Squall;
         const bool thunder = type == FleetBoat::Thunder;
         bool jet = type == FleetBoat::Jet, cat = type == FleetBoat::Tiki;
         if (jet) dialWash = scene.addLight({.intensity = 0.f});
@@ -52,6 +57,7 @@ private:
             const V pos = type == FleetBoat::Angler  ? V(1.132f * side, 2.553f, -.466f)
                           : type == FleetBoat::Pilot ? V(1.207f * side, 4.55f, .83f)
                           : thunder ? V(1.206f * side, .923f, 3.32f)
+                          : squall  ? V(.896f * side, 1.868f, -1.229f)
                           : jet   ? V(.047f * side, .805f, -2.81f)
                           : cat   ? V(2.046f * side, .993f, -2.709f)
                                   : V(.065f * side, .888f, -3.035f);
@@ -66,6 +72,7 @@ private:
                 boatlamps::Side);
             if (harbour) continue;
             const V transom = thunder ? V(.355f * side, -.082f, 5.889f)
+                              : squall ? V(.50f * side, -.165f, 3.51f)
                               : jet   ? V(.484f * side, -.10f, 2.281f)
                               : cat   ? V(1.805f * side, -.083f, 2.672f)
                                       : V(.277f * side, -.046f, 3.287f);
@@ -95,6 +102,59 @@ private:
                      .castsShadows = false,
                      .sourceRadius = .085f},
                     boatlamps::Cabin);
+            if (squall) {
+                // The floodlights under the after edge of the roof, for work on the deck and at the engines.
+                fit({.type = LightType::Spot,
+                     .color = white,
+                     .intensity = 9.f,
+                     .position = {side * .60f, 1.93f, .76f},
+                     .direction = {side * .12f, -.80f, .58f},
+                     .range = 6.5f,
+                     .innerAngle = .5f,
+                     .outerAngle = 1.2f,
+                     .castsShadows = false,
+                     .sourceRadius = .05f},
+                    boatlamps::Docking);
+                // And a step light low on either side of the cockpit.
+                fit({.type = LightType::Spot,
+                     .color = warm,
+                     .intensity = .35f,
+                     .position = {side * .87f, .035f, .175f},
+                     .direction = {-side * .9f, -.42f, 0},
+                     .range = 1.5f,
+                     .innerAngle = .5f,
+                     .outerAngle = 1.3f,
+                     .castsShadows = false,
+                     .sourceRadius = .03f},
+                    boatlamps::Cabin);
+            }
+        }
+        if (squall) {
+            fit({.color = white, .intensity = .33f, .position = {0, 2.594f, .432f}, .range = 1.55f}, boatlamps::White);
+            // The searchlight on the roof, and the lamp under it.
+            fit({.type = LightType::Spot,
+                 .color = white,
+                 .intensity = 5200.f,
+                 .position = {0, 2.072f, -1.95f},
+                 .direction = {0, 0, -1},
+                 .range = 320.f,
+                 .innerAngle = .035f,
+                 .outerAngle = .095f,
+                 .castsShadows = false,
+                 .sourceRadius = .06f},
+                boatlamps::Search);
+            fit({.type = LightType::Spot,
+                 .color = warm,
+                 .intensity = 1.1f,
+                 .position = {0, 1.95f, .245f},
+                 .direction = {0, -1, 0},
+                 .range = 2.6f,
+                 .innerAngle = .6f,
+                 .outerAngle = 1.08f, // short of the displays, which would mirror the lamp to the helm
+                 .castsShadows = false,
+                 .sourceRadius = .06f},
+                boatlamps::Cabin);
+            return;
         }
         if (harbour) {
             const V at = type == FleetBoat::Angler ? V(0, 2.986f, -.44f) : V(0, 5.02f, .83f);
@@ -153,11 +213,32 @@ public:
         for (auto& lamp : lamps) {
             auto d = lamp.local;
             d.position = V(pose * glm::vec4(d.position, 1));
-            d.direction = rotation * d.direction;
-            // What falls on the deck does not depend on where the camera stands, the lens alone has a sector.
-            d.intensity *= lod >= 0 && switches.burns(lamp.circuit) ? pool : 0.f;
+            const bool search = lamp.circuit == boatlamps::Search;
+            d.direction = search ? aim(pose) : rotation * d.direction;
+            // What falls on the deck does not depend on where the camera stands, the lens alone has a sector. The
+            // searchlight reaches far beyond the deck.
+            d.intensity *= lod >= 0 && switches.burns(lamp.circuit) ? search ? 1.f : pool : 0.f;
             scene.setLight(lamp.light, d);
         }
+    }
+
+    // The head of the searchlight turns and tilts by remote control. It holds the beam on the water ahead and gives way to
+    // the pitch of the boat a little (an estimate). The lower edge of the light touches the water some 12 m before the bow.
+    static V aim(const glm::mat4& pose) {
+        return glm::normalize(V(-pose[2].x, -.032f - .15f * pose[2].y, -pose[2].z));
+    }
+    // What the haze shows of the beam (SearchBeam.h). haze: 0 clear, 1 mist. level: the height of the sea.
+    std::optional<rescue::LightCone> beam(const glm::mat4& pose, const boatlamps::Switches& switches, float haze,
+                                          float level) const {
+        for (const auto& lamp : lamps) {
+            if (lamp.circuit != boatlamps::Search || !switches.burns(boatlamps::Search)) continue;
+            const auto& d = lamp.local;
+            return rescue::LightCone{glm::vec4(V(pose * glm::vec4(d.position, 1)), std::tan(d.outerAngle)),
+                                     glm::vec4(aim(pose), 300.f),
+                                     glm::vec4(d.color * (d.intensity * glm::mix(.00007f, .0005f, haze)), level),
+                                     glm::vec4(glm::mix(.005f, .02f, haze), 60.f, .7f, 0)};
+        }
+        return {};
     }
 
     void unload(Scene& scene) {
