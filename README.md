@@ -682,11 +682,11 @@ lift, the folds and the time to swing round are visual estimates.
 
 At night, selected windows, the quay, the pier edges and the masts give a fix from the
 water. Close lights fade as their pools shrink on screen. The far view
-keeps 208 luminous points in a single draw, at the same positions as
+keeps 207 luminous points in a single draw, at the same positions as
 the fittings. Terrain and fog can hide them. The sea horizon depends
 on both the height of the eye and that of each lamp. The response to
 distance is a visual estimate and excludes atmospheric refraction.
-Up to 35 of the yard's 112 lamps cast light on surfaces at once, leaving
+Up to 35 of the yard's 134 lamps cast light on surfaces at once, leaving
 at least 29 light slots for the rest of the scene. The extra lighting
 that a boat casts on nearby surfaces fades between 200 and 420 m in
 the great bay. Those distances are estimates. The luminous lenses
@@ -713,7 +713,7 @@ Run `ctest --preset release -R '^(isles_yard|berth_clearance)'` for the short ch
 The [fuel pier run](scenarios/isles_yard_fuel.txt) brings Sport Cruiser
 and Angler 28 to the same point in opposite directions. It checks the
 mounting by day, both blue pools and the light on the registers at night.
-The 102 directional yard lamps share up to four local shadow maps. They
+The 124 directional yard lamps share up to four local shadow maps. They
 are ranked by the pool of light visible from the boat, including light
 from behind the camera. The high and medium wave settings use maps of
 2048 and 1024 pixels per side. Low uses one 512-pixel map and Off uses
@@ -721,7 +721,8 @@ none. The ten small diffusers use point lights. At every detail level
 the solid yard models still cast into the sun and lamp maps.
 Run `python3 tools/check_yard_shadows.py build/release/checks/isles_yard_shadows`
 with Pillow to measure the shadows of the cylinder cart, bin and tool
-cabinet by day, and the lift truck under a mast at night.
+cabinet by day, the lift truck under a mast at night and the light
+falling on the steps and the small-boat gangway from the handrails.
 With Pillow installed, run
 `python3 tools/check_yard_fuel.py build/release/checks/isles_yard_fuel`
 after the fuel run. It checks the shaded seal, the pool of light on

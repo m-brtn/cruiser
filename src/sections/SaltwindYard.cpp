@@ -48,7 +48,7 @@ void Yard::finish(MaterialDesc& m, SurfaceId surface, TextureId aggregate) const
         m.blend = BlendMode::AlphaBlend;
         m.shadows = ShadowMode::None;
     }
-    if (m.name == "Yard / Shop glass") {
+    if (m.name == "Yard / Shop glass" || m.name == "Yard / Counter glass") {
         // One two-sided sheet in each rebate. The frame, blind and
         // transom backing still block the sun.
         m.blend = BlendMode::AlphaBlend;
@@ -254,7 +254,8 @@ Result<void> Yard::load(Scene& scene) {
                 const bool bench =
                     name == "yard-tools" || name == "yard-stock" || name == "yard-skid" ||
                     name.starts_with("yard-drum") || name == "yard-cabinet" || name == "yard-cart" ||
-                    name == "yard-pump-cart" || name == "yard-drainer" || name == "yard-picks" ||
+                    name == "yard-pump-cart" || name == "yard-dock-cart" || name == "yard-oar-rest" ||
+                    name == "yard-drainer" || name == "yard-picks" ||
                     name == "yard-pallet-row" || name == "yard-extraction-table" || name == "yard-bridge-hoist" ||
                     name == "yard-air" || name.starts_with("yard-cylinder-") || name.starts_with("yard-stage") ||
                     name.starts_with("yard-stillage") || name.starts_with("yard-sling-") || name == "yard-inspector";

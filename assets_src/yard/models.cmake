@@ -300,6 +300,10 @@ set(yard_models
     yard/yard-dispenser-mount-lod1.glb
     yard/yard-dispenser-mount-lod2.glb
     yard/yard-dispenser-mount-lod3.glb
+    yard/yard-dock-cart-lod0.glb
+    yard/yard-dock-cart-lod1.glb
+    yard/yard-dock-cart-lod2.glb
+    yard/yard-dock-cart-lod3.glb
     yard/yard-dock-ladder-lod0.glb
     yard/yard-dock-ladder-lod1.glb
     yard/yard-dock-ladder-lod2.glb

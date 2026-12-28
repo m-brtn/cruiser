@@ -72,6 +72,30 @@ wait .33
 expect local_shadow_layers > 0
 capture blades.png
 
+# Small fittings inside the near plane used to cast a shadow across the entire pool.
+set drone -2306.386000,2.073000,-2697.830000,271.377589,-11.945473,48.000
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+until textures_coarse == 0 30
+until textures_changing == 0 30
+wait .4
+expect yard_shadow_pools > 0
+expect local_shadow_layers > 0
+expect local_shadow_layers <= 4
+capture treads.png
+set drone -2277.433000,2.080000,-2689.088000,2.661612,-5.520897,44.000
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+until textures_coarse == 0 30
+until textures_changing == 0 30
+wait .4
+expect yard_shadow_pools > 0
+expect local_shadow_layers > 0
+expect local_shadow_layers <= 4
+capture truss.png
+
 # The road mast gives one layer on the smallest profile. Restore the
 # other lights in the hall, then leave all the overhead lights behind.
 set quality low
