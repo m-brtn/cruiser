@@ -368,6 +368,10 @@ set(yard_models
     yard/yard-hoist-way-lod1.glb
     yard/yard-hoist-way-lod2.glb
     yard/yard-hoist-way-lod3.glb
+    yard/yard-hoist-way-north-lod0.glb
+    yard/yard-hoist-way-north-lod1.glb
+    yard/yard-hoist-way-north-lod2.glb
+    yard/yard-hoist-way-north-lod3.glb
     yard/yard-hose-mount-lod0.glb
     yard/yard-hose-mount-lod1.glb
     yard/yard-hose-mount-lod2.glb

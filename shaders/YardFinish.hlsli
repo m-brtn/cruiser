@@ -457,6 +457,32 @@ QuenchSurface yardSlab(QuenchSurface s, QuenchSurfaceInput i, bool paint) {
 // Tide, spray and the occasional wet rope leave different marks on a
 // marine slab. Cool and warm patches follow the drain and fittings in
 // the exported concrete. Keep their outlines uneven at walking distance.
+// The hoist runs on two 1.32 m beams. Only their wearing courses have
+// this finish. The 21 m colour field in each lane locates the actual
+// cold joints and the partial imprints of the 16.5 inch tyres.
+QuenchSurface yardWheelPath(QuenchSurface s, QuenchSurfaceInput i) {
+    float2 q=i.world.xz-float2(-2310.,-2750.);
+    float4 stone=yardStone(q*1.593);
+    float4 grit=yardStone(float2(dot(q,float2(.576,.293)),dot(q,float2(-.293,.576))));
+    float pores=stone.b-.44, chips=grit.b-.44;
+    float patch=valueNoise(2.94*q+.24*chips)-.5;
+    float fine=1.-smoothstep(.006,.061,length(fwidth(q)));
+    float ink=s.albedo.g/max(.02,i.color.g);
+    float wear=1.-smoothstep(.076,.223,ink+.009*chips);
+    float middle=abs(abs(q.y-8.)-2.895);
+    float polished=wear*(1.-smoothstep(.206,.4,middle));
+    float water=wear*(1.-smoothstep(.09,.17,ink+.013*patch));
+    float coarse=smoothstep(.03,.31,pores+.261*chips);
+    float pit=(1.-smoothstep(-.44,-.211,pores+.31*chips))*fine;
+    float salt=smoothstep(.019,.065,i.color.r-i.color.b);
+    float gritTone=.23*chips+.18*pores+.112*patch-.113*pit;
+    s.albedo*=max(.53,1.02+gritTone+polished*.18*(coarse-.36)*fine-.069*salt);
+    s.roughness=clamp(.839-.183*polished-.243*water+.073*chips+.057*patch,.38,.94);
+    float flatten=1.-.4*polished-.18*water;
+    aggregateNormal(s,flatten*(.167*(stone.rg-.5)+.086*(grit.rg-.5)),float3(1,0,0),float3(0,0,1));
+    return relief(s,i.world,flatten*(.00022*pores+.00017*chips-.00026*pit));
+}
+
 QuenchSurface yardPontoon(QuenchSurface s, QuenchSurfaceInput i) {
     float3 q=i.world-float3(-2310.,0.,-2750.);
     float3 n=abs(i.normal);

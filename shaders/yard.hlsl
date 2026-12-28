@@ -480,6 +480,7 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
     if (kind == 40.) return yardLaunching(s,i);
     if (kind == 41.) return yardRampLantern(s,i);
     if (kind == 42.) return yardEdgePaint(s,i);
+    if (kind == 44.) return yardWheelPath(s,i);
     if (kind >= 30. && kind <= 32.) return yardWalk(s,i,kind);
     if ((kind == 7. || kind == 13. || kind==21. || kind==22.) && i.normal.y>.84)
         return yardSlab(s,i,kind==13. || ((kind==21. || kind==22.) && i.color.b<i.color.r*.25));
