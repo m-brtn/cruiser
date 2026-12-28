@@ -3897,7 +3897,10 @@ public:
 
     // The plants of the great bay: models near the eye, pictures beyond.
     void growBay(Context& c, float dt) {
-        if (m_survey) m_yard.update(*m_scans, camera.eye(), camera.target, m_desc.level, m_lampsOn, m_weather, dt);
+        if (m_survey) {
+            const int slots = settings.water == Water::Off ? 0 : settings.water == Water::Low ? 1 : 4;
+            m_yard.update(*m_scans, camera.eye(), camera.target, m_desc.level, m_lampsOn, m_weather, dt, slots);
+        }
         if (m_bayStands) m_bayStands->update(bayView(c), m_weather, dt);
         if (m_bayWoods)
             m_bayWoods->update(bayView(c), c.renderer.effects().sunShadows == render::SunShadows::RayTraced,
@@ -5950,6 +5953,7 @@ public:
         if (name == "yard_lit") return m_yard.lit;
         if (name == "yard_glints") return m_yard.glints;
         if (name == "yard_pools") return m_yard.pools;
+        if (name == "yard_shadow_pools") return m_yard.shadowPools;
         if (name == "yard_worklights") return m_yard.workLights;
         if (name == "eye_adaptation") return settings.eyeAdaptation;
         if (name == "eye_highlight_weight") return settings.eyeHighlightWeight;
@@ -7994,14 +7998,16 @@ private:
             }
         }
         m_bridge.backlight(*m_scene, m_boat.transform);
-        const bool atPump = m_survey && m_yard.dispenserShadows;
-        const bool shadows = deckShadows || atPump || (m_survey && m_yard.workShadows);
-        settings.localShadowMapsOnly = shadows;
-        // Even at the phone's low wave setting the dispenser hood must cast
-        // onto the fittings below it. A single spot takes one layer.
-        const bool detailed = settings.water == Water::High || settings.water == Water::Medium;
-        settings.localLightShadows = shadows && detailed ? 4 : atPump && settings.water == Water::Low ? 1 : 0;
-        settings.localShadowMapSize = settings.water == Water::High ? 512u : 256u;
+        // Each focused source at the yard occupies one layer. The low
+        // profile gives the most important light a map, including outdoors.
+        const bool atYard = m_survey && m_yard.shadowPools > 0;
+        settings.localShadowMapsOnly = deckShadows || atYard;
+        settings.localLightShadows = deckShadows ? 4 : atYard ? m_yard.shadowPools : 0;
+        settings.localShadowMapSize = atYard                          ? (settings.water == Water::High     ? 2048u
+                                                                         : settings.water == Water::Medium ? 1024u
+                                                                                                           : 512u)
+                                      : settings.water == Water::High ? 512u
+                                                                      : 256u;
         if (m_bridge.deck(m_upperTeak, m_boat.transform)) m_scene->setMaterial(m_upperFinish, m_upperTeak);
         m_consoleReadings = console;
         if (slopes != m_yachtPaint.waterLight) {

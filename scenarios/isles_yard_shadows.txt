@@ -1,0 +1,104 @@
+# From the boat, an awning, a cage, a gas cart and a bin exactly where the
+# yard used to disable all casters when a simplified model came in.
+section isles
+windows off
+set cruise day
+set helm_hud 0
+set manual_graphics on
+set scale 1
+set aa taa
+set quality medium
+set sky clear
+set clouds off
+set wind 2
+set sea calm
+set swell .10
+set time_of_day 8.4
+until assets_loading == 0 60
+set drone -2319.600000,7.350000,-2716.200000,223.152390,-16.087306,19.000
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+until textures_coarse == 0 30
+until textures_changing == 0 30
+wait .4
+expect yard_lit == 0
+expect shadow_instances > 1
+capture stores.png
+
+# Look back along the cabinet from its castors.
+set drone -2331.770000,2.140000,-2685.410000,262.581350,-11.075240,22.000
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .35
+capture wheels.png
+
+# Cross the yard in daylight and wait for the nearest load to arrive.
+set drone -2322.687761,3.540000,-2681.519210,22.319299,-11.696632,40.000
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+until textures_coarse == 0 30
+until textures_changing == 0 30
+wait .35
+capture truck_sun.png
+set time_of_day 21.5
+wait .45
+expect yard_lit == 1
+expect water == 2
+expect yard_shadow_pools > 0
+expect yard_shadow_pools <= 4
+expect local_shadow_layers > 0
+expect local_shadow_layers <= 4
+capture truck_lamp.png
+set quality low
+wait .3
+expect water == 1
+expect yard_shadow_pools == 1
+expect local_shadow_layers == 1
+capture truck_low.png
+
+# Step past the light. The tyre and the blades both meet the ground.
+set quality high
+set drone -2320.683005,2.285000,-2682.827758,352.664267,-9.262478,32.000
+wait .4
+expect water == 3
+expect local_shadow_layers > 0
+expect local_shadow_layers <= 4
+capture tyres.png
+set drone -2318.091309,2.293000,-2684.595138,331.988876,-14.118308,33.000
+wait .33
+expect local_shadow_layers > 0
+capture blades.png
+
+# The road mast gives one layer on the smallest profile. Restore the
+# other lights in the hall, then leave all the overhead lights behind.
+set quality low
+set drone -2409.100000,3.950000,-2755.000000,296.952179,-17.208724,51.000
+wait .2
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .33
+expect yard_shadow_pools == 1
+expect local_shadow_layers == 1
+capture road.png
+set quality medium
+set drone -2344.000000,2.910000,-2690.000000,252.672078,4.040751,44.000
+wait .2
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .33
+expect yard_worklights > 0
+expect local_shadow_layers > 0
+expect local_shadow_layers <= 4
+capture bay.png
+set drone -2118.000000,6.800000,-2750.000000,270.000000,-3.000000,37.000
+wait .2
+until bay_ready == 1 60
+until assets_loading == 0 60
+expect yard_glints == 1
+expect yard_shadow_pools == 0
+expect local_shadow_layers == 0
+capture seaward.png
+quit

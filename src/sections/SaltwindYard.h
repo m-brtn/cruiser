@@ -42,7 +42,7 @@ public:
                 quench::render::TextureId aggregate) const;
     quench::Result<void> load(quench::render::Scene& scene);
     void update(quench::render::SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float level, bool night,
-                const quench::weather::Weather& weather, float dt);
+                const quench::weather::Weather& weather, float dt, int depthSlots);
     enum class Hull { Sport, Angler, Jet, Bowrider };
     static glm::vec2 envelope(Hull hull);
     void clearVisitors() { blocks.resize(permanent); }
@@ -84,7 +84,7 @@ public:
     bool interior() const { return localModels && !grouped(); }
     float shelter(glm::vec3 eye, float level) const;
     int pools = 0, workLights = 0;
-    bool workShadows = false, dispenserShadows = false;
+    int shadowPools = 0;
     float floodlights = 0.f;
 
 private:
@@ -112,7 +112,8 @@ private:
         quench::render::LightDesc desc;
         float cutoff, fill, face;
         std::size_t shop = 0;
-        float gain = 0, target = 0, weight = 0;
+        bool key = false;
+        float gain = 0, target = 0, weight = 0, rank = 0;
         bool shadow = false;
     };
     struct Workshop {

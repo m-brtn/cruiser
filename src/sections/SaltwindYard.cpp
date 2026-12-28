@@ -6,6 +6,7 @@
 #include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <quench/core/FileSystem.h>
+#include <quench/render/Renderer.h>
 
 #include <algorithm>
 #include <array>
@@ -309,11 +310,11 @@ Result<void> Yard::load(Scene& scene) {
                                             : glm::vec3(.69f, .86f, 1.f);
             bool key = false;
             float inner = .56f, outer = 1.28f;
-            // The task light shared by the fuel registers has a cone
-            // and casts shadows on the outdoor lighting schedule.
+            // A cone comes from the fitted optic. The key bit gives a focused
+            // lamp priority over the broad floodlights around it.
             if (!line.eof()) line >> std::ws;
-            if ((work || !line.eof()) &&
-                (!(line >> key >> inner >> outer) || !spot || inner <= 0.f || outer <= inner || outer >= 1.57f))
+            if ((work || spot || !line.eof()) &&
+                (!(line >> key >> inner >> outer) || !spot || inner <= 0.f || outer <= inner || outer >= 1.047f))
                 return Error{"Invalid Saltwind light cone"};
             // Fixtures follow their building in the site plan. The sheds
             // open east, except for the lamps outside the rear shutters.
@@ -331,7 +332,7 @@ Result<void> Yard::load(Scene& scene) {
                               .range = range,
                               .innerAngle = inner,
                               .outerAngle = outer,
-                              .castsShadows = key,
+                              .castsShadows = spot,
                               .sourceRadius = portable ? .042f
                                               : work   ? .23f
                                               : key    ? .05f
@@ -345,7 +346,8 @@ Result<void> Yard::load(Scene& scene) {
                              cutoff,
                              std::sqrt(std::sqrt(power)),
                              face,
-                             work ? shops.size() : 0});
+                             work ? shops.size() : 0,
+                             key});
         } else
             return Error{"Unknown Saltwind plan entry: " + row};
         if (!line) return Error{"Malformed Saltwind plan entry: " + row};
@@ -391,11 +393,10 @@ bool Yard::stream(SceneAssets& assets, Part& part, const glm::mat4& pose, float 
         if (part.loading < 0) {
             auto source = assets.loadModel(std::format("yard/{}-lod{}.qmodel", part.name, want));
             part.next = assets.addModel(source, pose, false);
-            // The posts and cabinet still cast long shadows across the pier in the
-            // two simplified cuts. Small loose fittings can stop earlier.
-            const bool service = part.name == "yard-dispenser" || part.name == "yard-dispenser-high" ||
-                                 part.name == "yard-shore-service";
-            if (part.optics || (part.detail < .7f && want >= 2 && !service)) assets.setCastsShadows(part.next, false);
+            // The small cuts still have a silhouette. Let the renderer test
+            // each mesh against the light and its apparent size. Only the
+            // camera-facing glints have no physical surface at any distance.
+            if (part.optics) assets.setCastsShadows(part.next, false);
             part.loading = want;
         }
         if (assets.model(part.next).ready()) {
@@ -447,7 +448,7 @@ float Yard::Workshop::inSight(glm::vec3 eye, glm::vec3 lamp) const {
 }
 
 void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float level, bool night,
-                  const weather::Weather& weather, float dt) {
+                  const weather::Weather& weather, float dt, int depthSlots) {
     visible = waiting = 0;
     glints = false;
     const auto toQuay = glm::distance(eye, glm::vec3(quay.x, level, quay.y));
@@ -455,7 +456,7 @@ void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float le
     // pool are separate from visibility of the source on the horizon.
     const bool wasShading = pools > 0;
     pools = workLights = 0;
-    workShadows = dispenserShadows = false;
+    shadowPools = 0;
     floodlights = 0.f;
     if (wasShading || toQuay < (night ? poolReach : shopReach)) {
         // Keep 29 of Quench's 64 local slots free for the boats, channel
@@ -492,23 +493,37 @@ void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float le
             std::nth_element(weights.begin(), weights.begin() + budget, weights.end(), std::greater{});
             threshold = weights[budget];
         }
+        // Rank the lights on the *receivers*. A lamp just behind the eye can be
+        // lighting the truck in front of it. Sorting by distance to the bulb
+        // alone tends to spend the last map on a wall or a nearby sign.
+        std::array<Lamp*, kMaxRayLocalShadows> selected{};
+        const int slots = std::clamp(depthSlots, 0, int(selected.size()));
         for (auto& lamp : lamps) {
-            float gain = lamp.target;
-            if (threshold > 0) gain *= glm::smoothstep(threshold, 1.4f * threshold, lamp.weight);
+            if (threshold > 0) lamp.target *= glm::smoothstep(threshold, 1.4f * threshold, lamp.weight);
             if (lamp.shop)
-                workLights += gain > 0;
+                workLights += lamp.target > 0;
             else
-                floodlights = std::max(gain, floodlights);
-            bool shadow = false;
-            if (lamp.desc.castsShadows && gain > 0) {
-                // A register's pool is only a few metres across.
-                const float reach = lamp.shop ? 57.f : lamp.desc.range * 4.f;
-                shadow = glm::distance(waterEye, lamp.desc.position) < reach * (lamp.shadow ? 1.16f : 1.f);
-                if (lamp.shop)
-                    workShadows |= shadow;
-                else
-                    dispenserShadows |= shadow;
-            }
+                floodlights = std::max(lamp.target, floodlights);
+            if (!lamp.desc.castsShadows || lamp.target <= 0.f || !slots) continue;
+            const auto v = lamp.desc.position - waterEye;
+            const float distance = glm::length(v);
+            const float range = lamp.desc.range;
+            const float reach = lamp.key ? (lamp.shop ? 57.f : range * 4.f) : std::min(28.f, range + 8.f);
+            if (distance > reach * (lamp.shadow ? 1.12f : 1.f)) continue;
+            const auto centre = v + lamp.desc.direction * (.44f * range);
+            const float front = glm::smoothstep(-.44f * range, .14f * range, glm::dot(centre, forward));
+            const float nearby = 1.f + glm::dot(centre, centre) / (.21f * range * range);
+            lamp.rank = lamp.target * lamp.fill * (.08f + .92f * front) / nearby;
+            if (lamp.key) lamp.rank *= 2.4f;
+            if (lamp.shadow) lamp.rank *= 1.22f; // Hold a layer through small changes of view.
+            auto* next = &lamp;
+            for (int i = 0; i < slots && next; ++i)
+                if (!selected[i] || next->rank > selected[i]->rank) std::swap(selected[i], next);
+        }
+        for (auto& lamp : lamps) {
+            const float gain = lamp.target;
+            const bool shadow = std::find(selected.begin(), selected.end(), &lamp) != selected.end();
+            shadowPools += shadow;
             if (gain > 0) ++pools;
             if (gain == lamp.gain && shadow == lamp.shadow) continue;
             lamp.gain = gain;

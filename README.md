@@ -635,7 +635,7 @@ lift, the folds and the time to swing round are visual estimates.
 
 At night, selected windows, the quay, the pier edges and the masts give a fix from the
 water. Close lights fade as their pools shrink on screen. The far view
-keeps 206 luminous points in a single draw, at the same positions as
+keeps 208 luminous points in a single draw, at the same positions as
 the fittings. Terrain and fog can hide them. The sea horizon depends
 on both the height of the eye and that of each lamp. The response to
 distance is a visual estimate and excludes atmospheric refraction.
@@ -666,8 +666,15 @@ Run `ctest --preset release -R '^(isles_yard|berth_clearance)'` for the short ch
 The [fuel pier run](scenarios/isles_yard_fuel.txt) brings Sport Cruiser
 and Angler 28 to the same point in opposite directions. It checks the
 mounting by day, both blue pools and the light on the registers at night.
-The hood light uses a single local shadow layer when close, including at
-low wave quality. The post diffusers use ordinary point lights.
+The 102 directional yard lamps share up to four local shadow maps. They
+are ranked by the pool of light visible from the boat, including light
+from behind the camera. The high and medium wave settings use maps of
+2048 and 1024 pixels per side. Low uses one 512-pixel map and Off uses
+none. The ten small diffusers use point lights. At every detail level
+the solid yard models still cast into the sun and lamp maps.
+Run `python3 tools/check_yard_shadows.py build/release/checks/isles_yard_shadows`
+with Pillow to measure the shadows of the cylinder cart, bin and tool
+cabinet by day, and the lift truck under a mast at night.
 With Pillow installed, run
 `python3 tools/check_yard_fuel.py build/release/checks/isles_yard_fuel`
 after the fuel run. It checks the shaded seal, the pool of light on
