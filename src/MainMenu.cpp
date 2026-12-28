@@ -898,8 +898,9 @@ void MainMenu::drawMenu(Canvas& c) const {
         for (int i = 0; i < livery::count(boat.model); ++i) {
             const Rect r = m_arrows[i];
             const float push = m_arrowPress[i].value, lit = m_arrowLit[i];
-            const auto scale = c.transform(r.center(), 0, 1 - .09f * push, 1);
-            const auto tile = r.grown(-4 * u);
+            // Keep the full hit area and align the visible paint with the bottom of Back.
+            const auto tile = Rect::around(r.center() + Point(0, 4 * u), r.size() - Point(8 * u));
+            const auto scale = c.transform(tile.center(), 0, 1 - .09f * push, 1);
             const float radius = (largeTiles ? 14.5f : 9) * u;
             if (largeTiles) {
                 // Two rows per set, in ShowModel order. The spare last cell is Jet's third sheet.
@@ -908,9 +909,10 @@ void MainMenu::drawMenu(Canvas& c) const {
                 c.image(app::imguiTexture(m_swatches), tile, kWhite, uv + Point(.001f), uv + Point(.249f));
             } else
                 c.rect(tile, rgb(paint[i].color), radius);
-            c.frame(tile, faded(kWhite, .32f + .44f * lit), u, radius);
-            if (chosen == i || lit > .01f)
-                c.frame(r, faded(kWhite, chosen == i ? 1.f : .58f * lit), 2 * u, radius + 4 * u);
+            const float edge = chosen == i ? 1.f : lit;
+            const float stroke = std::max(1.f, (1.f + edge) * u);
+            const float inset = .5f * (stroke - 1.f);
+            c.frame(tile.grown(-inset), faded(kWhite, chosen == i ? 1.f : .32f + .44f * lit), stroke, radius - inset);
         }
     } else {
         c.text(mid, caption(14 * u, .85f), std::format("{:02} / {:02}", current + 1, count), {.5f, .5f});
