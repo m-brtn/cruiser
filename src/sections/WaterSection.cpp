@@ -13162,8 +13162,7 @@ private:
                         .dt = m_sprayDt,
                         .density = density,
                         .looks = settings.water == Water::Low ? 12 : settings.water == Water::High ? 20 : 16,
-                        .drawn = !submerged && away < 260.f},
-                       [this](glm::vec3 p) { return washLevel(p); });
+                        .drawn = !submerged && away < 260.f});
     }
 
     void vesselSpray() {

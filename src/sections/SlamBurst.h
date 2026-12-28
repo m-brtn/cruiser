@@ -50,15 +50,15 @@ public:
         return {gone, kGravity / drag * (age - gone)};
     }
 
-    struct Sea { // around the hull, now
-        V velocity{};       // m/s, of the hull over the ground
-        V ahead{0, 0, -1};  // unit, level
+    struct Sea {           // around the hull, now
+        V velocity{};      // m/s, of the hull over the ground
+        V ahead{0, 0, -1}; // unit, level
         V starboard{1, 0, 0};
-        V up{0, 1, 0};    // unit, of the deck
-        V middle{};       // of the hull, on the water
+        V up{0, 1, 0};     // unit, of the deck
+        V middle{};        // of the hull, on the water
         V2 half{1.f, 4.f}; // m: half her greatest beam and half her length
         V wind{};
-        V absorption{};    // 1/m, of the sea here: the colour of water that is still in one piece
+        V absorption{}; // 1/m, of the sea here: the colour of water that is still in one piece
         float dt = 0.f, density = 1.f;
         int looks = 18; // of a ray through a sheet
         bool drawn = true;
@@ -80,8 +80,8 @@ public:
                              .softness = .2f};
                 part.desc.textures[0] = noise;
                 part.material = scene.addMaterial(part.desc);
-                part.id =
-                    scene.addInstance({.mesh = *mesh, .material = part.material, .visible = false, .castsShadows = false});
+                part.id = scene.addInstance(
+                    {.mesh = *mesh, .material = part.material, .visible = false, .castsShadows = false});
             }
         return {};
     }
@@ -106,9 +106,8 @@ public:
         return most;
     }
 
-    // Once a frame. `level(p)`: the height of the sea at p.
-    template <class Level>
-    void update(Scene& scene, const std::array<quench::HullSlam::Impact, 2>& sides, const Sea& sea, Level&& level) {
+    // Once a frame.
+    void update(Scene& scene, const std::array<quench::HullSlam::Impact, 2>& sides, const Sea& sea) {
         const std::array counts{sides[0].count, sides[1].count};
         if (!m_seen) m_seen = counts;
         for (std::size_t s = 0; s < 2; ++s) {
@@ -123,7 +122,7 @@ public:
             b.age += sea.dt;
             const auto dust = flight(b.age, kDustDrag);
             b.blown += sea.wind * (kDustDrag * dust.x * sea.dt);
-            splash(scene, b, level);
+            splash(scene, b);
             shed(scene, b, sea);
             draw(scene, b, sea);
             if (b.age > kDustLife) b.live = false;
@@ -190,7 +189,8 @@ private:
         b.met = hit.speed;
         b.volume = hit.volume;
         // The hull runs on while it goes in, so the struck line is longer than the struck part of it.
-        b.half = .82f * hit.halfLength + .22f * glm::length(V2(sea.velocity.x, sea.velocity.z)) * std::min(hit.age, .25f);
+        b.half =
+            .82f * hit.halfLength + .22f * glm::length(V2(sea.velocity.x, sea.velocity.z)) * std::min(hit.age, .25f);
         b.speed = launch(hit.speed, hit.volume);
     }
 
@@ -200,7 +200,7 @@ private:
     }
 
     // The pit under the hull at once, then foam where the sheet comes down: near first, the lip last and farthest out.
-    template <class Level> void splash(Scene& scene, Burst& b, Level&& level) {
+    static void splash(Scene& scene, Burst& b) {
         const float strong = glm::smoothstep(quench::HullSlam::quiet, 5.5f, b.met);
         const V2 along(-b.out.z, b.out.x);
         if (b.fell < 0 && b.age > .06f) {
@@ -228,7 +228,6 @@ private:
                                .foam = (.30f + .45f * strong) * (1.f - .13f * float(b.fell))});
             ++b.fell;
         }
-        (void)level;
     }
 
     void shed(Scene& scene, Burst& b, const Sea& sea) {
@@ -239,7 +238,8 @@ private:
         std::array<V, 9> at;
         for (int batches = 0; b.owed >= float(at.size()) && batches < 90; ++batches) {
             b.owed -= float(at.size());
-            const float s = random(-1.f, 1.f), climb = glm::mix(.25f, 1.25f, .5f * (random(0.f, 1.f) + random(0.f, 1.f)));
+            const float s = random(-1.f, 1.f),
+                        climb = glm::mix(.25f, 1.25f, .5f * (random(0.f, 1.f) + random(0.f, 1.f)));
             const float share = std::sqrt(random(.12f, 1.3f)) * (1.f - .4f * s * s);
             const V along(b.out.z, 0, -b.out.x);
             const V velocity = share * b.speed * (std::cos(climb) * b.out + V(0, std::sin(climb), 0)) + b.carry +
@@ -268,8 +268,7 @@ private:
             // The box is right-handed: its third axis runs against `along` for one side and with it for the other.
             const V middle = .5f * (low + high), size = high - low;
             scene.setTransform(part.id, glm::scale(glm::translate(frame, middle), size), true);
-            part.desc.params = {V4(root, b.seed), V4(b.out.x, b.out.z, b.half, looks), V4(flown, b.speed, b.age),
-                                {}};
+            part.desc.params = {V4(root, b.seed), V4(b.out.x, b.out.z, b.half, looks), V4(flown, b.speed, b.age), {}};
             // Where the hull is by now, in the frame of the burst: no water flies through her.
             const V off = sea.middle - root;
             const float bow = glm::dot(sea.ahead, along) < 0.f ? -1.f : 1.f;
@@ -288,9 +287,11 @@ private:
             const float reach = 1.25f * b.speed * f.x; // where the shader ends it
             b.top = std::max(.64f * reach - f.y, 0.f);
             const float side = 1.15f * (b.half + .22f * reach), high = reach - f.y;
-            if (sea.drawn && amount > .4f && high > 0.f)
-                place(b.parts[0], b.root + b.carry * f.x, {-.35f, -.9f, -side}, {.1f + reach, high + .1f, side}, float(sea.looks), f,
-                      amount);
+            // What is left of it over the sea thins out while the foam under it takes over.
+            const float left = 1.f - glm::smoothstep(.35f, .8f, b.age * kGravity / (1.54f * b.speed));
+            if (sea.drawn && amount * left > .4f && high > 0.f)
+                place(b.parts[0], b.root + b.carry * f.x, {-.35f, -.9f, -side}, {.1f + reach, high + .1f, side},
+                      float(sea.looks), f, amount * left);
             else
                 hide(scene, b.parts[0]);
         }
@@ -304,7 +305,8 @@ private:
             const float side = 1.15f * b.half + .75f * reach;
             if (sea.drawn && amount * left > 1.2f)
                 place(b.parts[1], b.root + b.carry * f.x + b.blown, {-.55f * reach - .2f, -.8f, -side},
-                      {1.45f * reach + .2f, 1.5f * reach + .2f, side}, -.5f * float(sea.looks), sinks, .035f * amount * left);
+                      {1.45f * reach + .2f, 1.5f * reach + .2f, side}, -.6f * float(std::min(sea.looks, 16)), sinks,
+                      .035f * amount * left);
             else
                 hide(scene, b.parts[1]);
         }

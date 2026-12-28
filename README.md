@@ -1305,6 +1305,34 @@ starts, turns or reverses. On the sport cruiser, look through the water
 at the rear rotors. Their streams widen as they rise and throw a few drops
 where they break the surface.
 
+### Hard landings
+
+In a storm a fast boat leaves the crest of a wave and comes down on the next. Where the bottom strikes, she throws the
+water aside, the more and the higher the harder she falls. It leaves her sides as two wide sheets, turquoise at the foot
+where the water is still in one piece, and white above. They tear into strands and heavy drops and fall back, while the
+finest of it hangs in the air and goes with the wind. The sea gives way under her, a ring runs out and foam stays where
+the water came down. Running in calm water throws none of this. A small hop throws a little.
+
+Quench's [`HullSlam`](https://github.com/m-brtn/Quench/blob/086828afb9c2b45fc17bd1f5513812636d85157a/docs/water.md#a-blow-on-the-water) finds the blow from the
+motion of the hull and the waves: how fast bottom and water met, how much water was pushed aside, where, and on which side.
+[`SlamBurst.h`](src/sections/SlamBurst.h) turns that into the burst, and [`slam.hlsl`](shaders/slam.hlsl) draws it as one
+volume in which every place belongs to the speed that brought the water there. The water keeps out of the boat and her cabin.
+
+These are simplifications and estimates:
+
+- How much faster than the fall the water leaves the hull, its angles, the share that turns white, the drag of the air and
+  the life of the dust were chosen beside photographs. The devlog of [29 December](devlog/2026-12-29.md) has the links.
+- The burst does not push the boat: her own model of the hull already feels the blow.
+- Only the boat you drive throws it, in Free cruise. Boats in Strategy and other boats under way do not.
+- Sun, sky, moon and haze light it. The lamps of the boat do not.
+- It makes no sound of its own yet, and it wets the boat no more than the bow spray does.
+- The beams of Squall 33, Angler, Jet 190, Bowrider, Sport Cruiser and the yacht are those of their models. Other hulls
+  use their floating box and 10 cm on each side.
+
+In scenarios `set boat_drop 2.6` lifts the boat by so many metres and lets her fall, and `set boat_way 14` puts her under way
+at once. `slam_count`, `slam_speed` (m/s), `slam_volume` (m³ a side), `slam_bursts` and `slam_height` (m) read the last blow
+and what is in the air. [isles_slam](scenarios/isles_slam.txt) runs in calm water, hops and falls.
+
 ### Water on the boats
 
 Take any boat out at speed and look along her side when you stop. Spray leaves drops on the paint, the steel and the

@@ -78,7 +78,8 @@ float slamSheet(float3 at, float fine, out float gap) {
         const float3 q = float3(1.05 * line_ + 0.8 * s * u + 1.2 * lobes.y * u, 3.0 * climb * (0.35 + u), 1.9 * u) + seed;
         const float shown = smoothstep(0.15, 1.2, reach); // before that they are finer than anything drawn
         float rough = 1.9 * (plumeNoise(0.62 * q).x - 0.5);
-        [branch] if (fine > 0.0) rough += 1.6 * fine * (1.0 - 0.75 * torn) * (plumeNoise(1.9 * q + 0.37).x - 0.5);
+        const float clots = 1.6 * fine * (1.0 - smoothstep(0.1, 0.7, torn)); // the veil that is left has none
+        [branch] if (clots > 0.0) rough += clots * (plumeNoise(1.9 * q + 0.37).x - 0.5);
         // White and whole at the foot, in rags at the lip.
         g += rough * shown * (0.35 + 0.65 * smoothstep(0.02, 0.35, age)) * (0.55 + 0.95 * lip + 0.35 * torn);
     }
@@ -170,9 +171,13 @@ float4 slamSeen(SlamVaryings v) {
     // Drops throw most of the light on: a burst against the sun glows at its thin edges.
     const float forward = min(0.55 + 0.45 * phaseHG(dot(view, L), 0.72), 4.0);
     const float hop = 0.10 + 0.07 * v.size.y;
-    // Long strides through clear air, short ones in the water: enough of them to reach the end if all of it is water.
-    const int looks = int(abs(quenchMaterial.params[1].w));
-    const float stride = max((far - near) / (0.7 * float(looks - 2)), 0.04 + 0.02 * v.size.y);
+    // The burst while it is thick: long strides through clear air, short ones in the water, enough of them to reach the
+    // end if all of it is water. What has thinned to a veil, and the dust: even strides, so that the four rays of a quad
+    // stay a quarter of a stride apart all the way and their mean has four times as many looks.
+    const bool veil = dust || quenchMaterial.params[2].w > 0.22;
+    const int looks = min(int(abs(quenchMaterial.params[1].w)), veil ? 16 : 32);
+    const float stride = veil ? (far - near) / float(looks)
+                              : max((far - near) / (0.7 * float(looks - 2)), 0.04 + 0.02 * v.size.y);
     // The four pixels of a quad start a quarter of a stride apart. slamSmooth takes their mean.
     const uint2 pixel = uint2(v.position.xy), corner = pixel & 1u;
     const float quarter = float(corner.x + 2u * corner.y == 3u ? 1u : corner.x * 3u + corner.y * 2u);
@@ -182,7 +187,7 @@ float4 slamSeen(SlamVaryings v) {
     bool ends = false;
     for (int k = 0; k < looks && through > 0.05 && !ends; ++k) {
         // The last look stands at what the ray meets, so that the end of the way counts in full.
-        [branch] if (s >= far) {
+        [branch] if (s >= far && !veil) {
             step -= s - far;
             s = far;
             ends = true;
@@ -193,14 +198,18 @@ float4 slamSeen(SlamVaryings v) {
         // No dust in the lens, nor in a cabin around it.
         float gap;
         const float dense = slamDense(at, fine, gap) * smoothstep(0.25, dust ? 2.4 : 0.9, s);
-        // Between two looks the water is as thick as in their mean: thin veils then show no pattern of the strides.
-        const float w = through * (1.0 - exp(-0.5 * (dense + last_) * step)), seen_ = s;
+        // Between two uneven looks the water is as thick as in their mean.
+        const float w = through * (1.0 - exp(-(veil ? dense * stride : 0.5 * (dense + last_) * step))), seen_ = s;
         last_ = dense;
-        step = stride * (dense > 0.0 ? 0.7 : gap > 0.9 ? 1.5 : 1.0);
+        step = stride * (veil ? 1.0 : dense > 0.0 ? 0.7 : gap > 0.9 ? 1.5 : 1.0);
         s += step;
-        [branch] if (w <= 0.003) continue;
-        const float beside = slamDense(at + sunward * hop, dust ? -1.0 : 0.0, gap);
-        const float over = slamDense(at + float3(0.0, 1.3 * hop, 0.0), -1.0, gap);
+        [branch] if (w <= 0.0004) continue;
+        // A veil this thin throws no shade on itself: as good as its own density, and two looks less.
+        float beside = dense, over = dense;
+        [branch] if (dense > 0.3) {
+            beside = slamDense(at + sunward * hop, dust ? -1.0 : 0.0, gap);
+            over = slamDense(at + float3(0.0, 1.3 * hop, 0.0), -1.0, gap);
+        }
         // Deep in the thick of it as much light comes from all around as is lost ahead, so the shade has an end.
         const float shade = 3.0 * (1.0 - exp(-hop * (0.5 * dense + 1.6 * beside) / 3.0));
         const float roof = 3.0 * (1.0 - exp(-hop * (0.35 * dense + 1.4 * over) / 3.0));

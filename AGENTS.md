@@ -334,6 +334,18 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   course after a turn and a throttle cut. Look again at 8 to 10 knots: no ditch may run along behind a slow boat.
   Run `drive_wash`, `water_wash`, `water_transom`, `water_drives` and `water_planing`.
 
+## Hard landings
+
+- The burst of a landing is `SlamBurst.h` and `shaders/slam.hlsl`, driven by Quench's `HullSlam`. Speed and volume come from
+  the blow. Never start it from a timer, the throttle or the state of the sea.
+- A new boat needs half her greatest beam in `WaterSection::slamBeam()`, measured on the model. The water starts outside it.
+  With a beam too small it flies through the cockpit.
+- Judge it beside the photographs in the [devlog](devlog/2026-12-29.md). Rejected so far: a dark grey root, milk without
+  edges, combed strands, a dotted pattern in the late veil. Water in one piece is turquoise at the foot, thrown water is white.
+- Look at a drop from ahead, abeam and astern in the first tenth of a second, at its height and as it falls back, then from both
+  onboard views, at noon, at dusk and by moonlight, and in medium quality at 960 x 540, where the pattern shows first.
+- Measure the frame during a blow with nothing else on the graphics card. Run isles_slam.
+
 ## Ignition and water at idle
 
 - At a boat helm I, the left stick button and the touch switch operate the whole bank. Keep Thunder out of this

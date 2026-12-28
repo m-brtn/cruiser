@@ -1,0 +1,54 @@
+# A hull that lands throws the water aside, the more the harder she falls. Running in calm water throws none.
+section isles
+windows off
+set cruise squall
+set quality medium
+set clouds off
+set sea calm
+set time_of_day 14
+set boat_x -1720
+set boat_z -2750
+set boat_yaw -118
+set follow 1
+set helm_hud 0
+until outboard_ready == 1 15
+until assets_loading == 0 60
+until bay_ready == 1 60
+wait .5
+# At speed in calm water.
+down W
+set boat_way 14
+wait 3
+expect boat_speed > 11
+expect slam_speed < 2.4
+expect slam_height < .5
+# A small hop.
+set boat_drop .7
+wait .6
+expect slam_speed > 1.6
+expect slam_speed < 3.6
+expect slam_height < 1.6
+wait 2.5
+expect slam_bursts == 0
+# A fall as from a storm wave.
+camera -140 6 12
+set boat_drop 2.6
+wait 1.1
+expect slam_speed > 4
+expect slam_speed < 6.5
+expect slam_volume > 2
+expect slam_volume < 8
+expect slam_bursts == 2
+expect slam_height > 1.5
+expect slam_height < 5
+expect water_wake_map == 1
+capture landing.png
+wait .5
+capture falling.png
+# All of it is back in the sea, and her next metres are quiet.
+wait 2.4
+expect slam_bursts == 0
+expect boat_speed > 8
+capture after.png
+up W
+quit
