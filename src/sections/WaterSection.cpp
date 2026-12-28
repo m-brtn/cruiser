@@ -3979,6 +3979,7 @@ public:
         m_menu->strategy = m_strategy.has_value();
         m_menu->isles = m_isles;
         m_menu->woods = m_bayStands.has_value();
+        m_menu->showerChoice = BayShowers::inMenu;
 #ifndef CRUISER_ISLES_ONLY
         m_menu->elsewhere = !m_spit && c.app.canRelaunch() && !c.app.scripted();
 #endif
@@ -4644,9 +4645,11 @@ public:
                 const bool distanceBefore = m_menu->distanceEnabled();
                 const float treesBefore = m_menu->treeReach();
                 const auto previousCurrent = m_current;
+                m_menu->showers = int(m_showers);
                 const auto action = m_menu->input(c.app, settings, back, minute, sky, int(kSkies.size()), m_current);
                 if (previousCurrent != m_current) updateCurrent();
-                const bool changed = minute != timeOfDay() || sky != m_sky;
+                const bool changed = minute != timeOfDay() || sky != m_sky || m_menu->showers != int(m_showers);
+                m_showers = BayShowers::Frequency(m_menu->showers);
                 if (minute != timeOfDay()) setTimeOfDay(float(minute));
                 if (sky != m_sky) selectWeather(sky);
                 if (action == CruiserMenu::Stay) {
@@ -5466,7 +5469,8 @@ public:
 
     // The showers of the great bay pass in the weathers that have both a sun and heaps of cloud.
     bool showery() const {
-        if (!m_isles || !m_survey || !m_showers || m_strategy || tacticalView()) return false;
+        if (!m_isles || !m_survey || m_showers == BayShowers::Frequency::Never || m_strategy || tacticalView())
+            return false;
         const auto id = kSkies[std::size_t(m_sky)].id;
         return id == "fair" || id == "cloudy" || id == "trades";
     }
@@ -5484,7 +5488,7 @@ public:
         }
         if (!now) return;
         auto air = m_weather.settings();
-        m_passing.place(kShowersCross, air.wind.direction * air.wind.speed, marineSky());
+        m_passing.place(kShowersCross, air.wind.direction * air.wind.speed, marineSky(), m_showers);
         m_passing.at(m_weather.time(), m_weather.airOffset());
         for (int i = 0; i < BayShowers::slots; ++i) {
             auto& id = m_shower[std::size_t(i)];
@@ -6599,6 +6603,11 @@ public:
             return double(glm::length(windAt({m_boat.position.x, m_desc.level + 10.f, m_boat.position.y})));
         if (name == "showering") return m_showering;
         if (name == "showers") return m_showering ? m_passing.alive() : 0;
+        if (name == "shower_clouded") {
+            const auto* near = m_showering ? m_passing.nearest(m_boat.position) : nullptr;
+            return near ? double(m_passing.clouded(near->at, m_weather.airOffset())) : 0.0;
+        }
+        if (name == "shower_often") return int(m_showers);
         if (name == "shower_wind") return double(m_showering ? m_passing.freshens(m_boat.position) : 1.f);
         if (name == "rainbow") return m_stats.rainbow ? 1. : 0.;
         if (name == "shower_distance") {
@@ -6889,15 +6898,27 @@ public:
         } else if (name == "drone" && c.app.scripted()) {
             return flyDrone(value);
         } else if (name == "shower" && c.app.scripted()) {
-            // "x,z,age": one that has lived for so many seconds stands there now. "off", "on": all of them.
-            if (flag) {
-                m_showers = *flag;
+            // "x,z,age": one that has lived for so many seconds stands there now. "off", "rare", "often": all of them.
+            using Frequency = BayShowers::Frequency;
+            if (value == "off" || value == "rare" || value == "often") {
+                m_showers = value == "off" ? Frequency::Never : value == "rare" ? Frequency::Rare : Frequency::Often;
                 return true;
             }
             const auto v = numbers(value);
-            if (v.size() != 3) return false;
+            if (v.size() != 3 || !showery()) return false;
+            passShowers();
+            // It needs a street of clouds over the place, so the weather goes on until one has come. The hour stays.
+            const auto air = m_weather.settings().wind;
+            double later = m_weather.time();
+            for (auto gone = m_weather.airOffset();
+                 m_passing.clouded({v[0], v[1]}, gone) < .97f && later < m_weather.time() + 14400.;
+                 gone = air.direction * float(air.speed * later))
+                later += 30.;
+            if (later != m_weather.time()) m_weather.setTime(later);
             m_passing.bring({v[0], v[1]}, v[2], m_weather.time());
             cameraCut = true;
+        } else if (name == "shower_menu" && c.app.scripted() && flag) {
+            m_menu->showerChoice = *flag;
         } else if (name == "weather_ahead" && c.app.scripted() && number) {
             // The weather and the water on the boats go on for so many seconds within one frame.
             for (float left = std::clamp(*number, 0.f, 3600.f); left > 0.f; left -= .5f) {
@@ -13750,7 +13771,8 @@ private:
     BayShowers m_passing;
     std::array<wx::CellId, BayShowers::slots> m_shower{};
     static constexpr glm::vec2 kShowersCross{300, -2600}; // the middle of the bay's water
-    bool m_showers = true, m_showering = false;
+    BayShowers::Frequency m_showers = BayShowers::usual;
+    bool m_showering = false;
     wx::Weather m_weather{wx::Settings{.seed = 7, .coverage = 0.09f, .evolution = 1.0f}};
     water::WaterDesc m_desc{};
     water::Waves m_waves;

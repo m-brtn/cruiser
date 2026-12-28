@@ -461,8 +461,9 @@ the scene under and above it, and draws what stands in the vapour.
   After an engine change to `cloudColumn` or the cloud noise compare the two, and look at the showers from 3,500 m over twenty minutes.
 - What reads the wind at a place asks `WaterSection::windAt`, which knows the showers, and not the engine's weather. Modules
   that take the engine's weather get the freshening beside it (`Yard::update`). What reads the rain at a boat asks `rainAt`.
+- `BayShowers::usual` and `BayShowers::inMenu` wait for the maintainer's word. Do not change them without it.
 - Look at a shower from a boat, from the height of its base and from above, on the way in, inside and on the way out, by day, at sunset and
-  by moonlight. Run `bay_showers` and `isles_showers`.
+  by moonlight. Its cloud stands over the rain and shades the water and the land, with sun around it. Run `bay_showers` and `isles_showers`.
 - `isles_clouds` takes these skies and checks the light above them. Run it with `water_aerial` and `strategy_weather`.
   Measure the engine's `clouds` range before and after, from the sea, among the clouds and above a storm. Look at the
   longest frame on a change of weather as well.

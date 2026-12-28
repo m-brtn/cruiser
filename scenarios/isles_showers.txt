@@ -13,7 +13,12 @@ set boat_x -1200
 set boat_z -2600
 set boat_yaw 90
 until bay_ready == 1 60
+# The game starts with the rare ones, one at a time.
 expect showering == 1
+expect shower_often == 1
+expect showers <= 2
+set shower often
+wait .2
 expect showers >= 1
 expect showers <= 3
 
@@ -22,6 +27,7 @@ set shower -1500,3400,450
 set drone -1200,3,-2560,180,9,60
 wait 1.2
 expect shower_distance > 4000
+expect shower_clouded > .9
 expect boat_rain == 0
 expect boat_rained == 0
 expect shower_wind == 1
@@ -49,6 +55,18 @@ set weather_ahead 600
 wait .3
 expect boat_rain == 0
 expect boat_rained < .02
+
+# Her cloud shades the bay and the hills under it, and the sun shines around it.
+set shower -1200,-2600,450
+set drone -700,2600,900,340,-42,60
+wait 1.2
+expect shower_clouded > .9
+capture shade_bay.png
+set shower -3300,-3300,450
+set drone -3600,1500,-900,0,-24,60
+wait 1.2
+expect shower_clouded > .9
+capture shade_hills.png
 
 # From the air, against the sun and with it.
 set shower -3500,2000,450
@@ -93,6 +111,29 @@ set shower -3500,2000,450
 set drone 300,3,-2300,221,8,60
 wait 1
 capture moon.png
+
+# The row of the pause menu, which the game does not show yet.
+set shower rare
+set shower_menu on
+set drone off
+set helm_hud 1
+wait .3
+tap Escape
+wait .3
+capture menu.png
+# It is the last row: up from the first one, then a step to the right and back again.
+tap Up
+wait .1
+tap Right
+wait .1
+expect shower_often == 2
+tap Left
+wait .1
+expect shower_often == 1
+tap Escape
+wait .2
+set shower often
+set helm_hud 0
 
 # Nothing passes where it rains everywhere, nor under a closed or an empty sky.
 set time_of_day 10

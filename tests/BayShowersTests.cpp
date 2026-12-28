@@ -74,6 +74,40 @@ int main() {
         check(crossed * step > 300, "the first of them crosses the bay", crossed * step);
     }
 
+    // Rare: they take turns. One rains at a time, and in between there is none.
+    for (const bool streets : {false, true}) {
+        BayShowers rare;
+        rare.place(kMiddle, drift, streets, BayShowers::Frequency::Rare);
+        int most = 0, crossed = 0;
+        bool crossing = false;
+        double quiet = 0;
+        for (double time = 900; time < 900 + 12 * 3600; time += 2) {
+            rare.at(time, drift * float(time));
+            const int raining = int(std::ranges::count_if(rare.all(), [](const auto& s) { return s.rain > 0; }));
+            most = std::max(most, raining);
+            if (!raining) quiet += 2;
+            const bool now = rare.all()[0].rain > .4f;
+            if (now && !crossing) ++crossed;
+            crossing = now;
+        }
+        check(most == 1, "one of the rare ones rains at a time", most);
+        check(crossed >= 8 && crossed <= 12, "one crosses the bay in about an hour", crossed);
+        check(quiet > 5 * 3600, "the sky is dry in between", quiet / 3600);
+    }
+    // The rain of each has a cloud over it.
+    {
+        BayShowers showers;
+        showers.place(kMiddle, drift, true);
+        float least = 1;
+        for (double time = 900; time < 900 + 24 * 3600; time += 60) {
+            const auto gone = drift * float(time);
+            showers.at(time, gone);
+            for (const auto& s : showers.all())
+                if (s.rain > .5f) least = std::min(least, showers.clouded(s.at, gone));
+        }
+        check(least > .6f, "most of the rain falls out of a cloud", least);
+    }
+
     // The same time brings the same showers, also after a leap of the clock.
     BayShowers a, b;
     a.place(kMiddle, drift, true);

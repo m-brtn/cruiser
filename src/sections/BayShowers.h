@@ -34,6 +34,12 @@ public:
                            largest = 3900; // m, its cell: a cloud of some 70 % of that, rain within half
     // The gusts at the edge of the rain over the wind around it.
     static constexpr float freshest = .45f;
+    // Often: every slot raises one each period. Rare: they take turns, so one shower stands in the sky at a time and
+    // one crosses the bay in about an hour. The game starts with `usual`, and the pause menu has a row for it where
+    // `inMenu` is set. Both wait for the maintainer's word.
+    enum class Frequency { Never, Rare, Often };
+    static constexpr Frequency usual = Frequency::Rare;
+    static constexpr bool inMenu = false;
 
     struct Shower {
         glm::vec2 at{0};
@@ -51,8 +57,9 @@ public:
 
     // The middle of the water they cross, and the way the air moves at the height of their base (m/s). `streets`: the
     // sky lines its clouds up in streets, and only there a shower finds its cloud (CloudStreets.h).
-    void place(glm::vec2 middle, glm::vec2 drift, bool streets) {
-        if (middle == m_middle && drift == m_drift && streets == m_streets) return;
+    void place(glm::vec2 middle, glm::vec2 drift, bool streets, Frequency frequency = Frequency::Often) {
+        if (middle == m_middle && drift == m_drift && streets == m_streets && frequency == m_frequency) return;
+        m_frequency = frequency;
         m_middle = middle;
         m_drift = drift;
         m_streets = streets;
@@ -102,6 +109,20 @@ public:
     // After a leap of the weather, which takes its streets along: the showers look for their places again.
     void forget() { m_known = {}; }
 
+    // The share of a shower's rain that would have a cloud over it at a place, with the air there (Weather::airOffset).
+    float clouded(glm::vec2 at, glm::vec2 air) const {
+        if (!m_streets) return 1;
+        float under = 0, all = 0;
+        for (int y = -5; y <= 5; ++y)
+            for (int x = -5; x <= 5; ++x) {
+                const glm::vec2 off = glm::vec2(float(x), float(y)) * .11f;
+                const float falls = 1 - glm::smoothstep(.1f, .55f, glm::length(off));
+                all += falls;
+                if (falls > 0) under += falls * cloudstreets::cover(at + off * largest - air, m_way);
+            }
+        return under / all;
+    }
+
     // For checks: moves the showers in time until the first one is `age` seconds old, and puts it over a point.
     void bring(glm::vec2 over, float age, double time) {
         const double cycle = std::floor((time + m_ahead) / period);
@@ -145,6 +166,7 @@ private:
     }
 
     Track find(int slot, std::int64_t cycle) const {
+        const bool turn = m_frequency == Frequency::Often || (cycle % slots + 2 * slots - slot) % slots == 0;
         const auto between = [&](int what, float a, float b) { return glm::mix(a, b, chance(slot, cycle, what)); };
         Track t{.life = between(0, shortest, longest),
                 .radius = between(1, smallest, largest),
@@ -154,6 +176,7 @@ private:
             t.half = m_brought.over + m_drift * (.5f * t.life - m_brought.age);
             return t;
         }
+        if (!turn) t.life = 0;
         // Where the air is that will be at a place by the middle of its life.
         const double middle = double(cycle) * period - period * slot / slots + .5 * t.life - m_ahead;
         const auto gone = m_air + m_drift * float(middle - m_time);
@@ -228,6 +251,7 @@ private:
     glm::vec2 m_middle{0}, m_drift{0}, m_way{1, 0}, m_side{0, 1}, m_air{0};
     double m_ahead = 0, m_time = 0;
     bool m_streets = false;
+    Frequency m_frequency = Frequency::Often;
     std::array<std::array<Known, 2>, slots> m_known{}; // this one and the next
     Brought m_brought;
     std::array<Shower, slots> m_showers{};

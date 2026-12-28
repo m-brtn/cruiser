@@ -565,14 +565,21 @@ the light turns grey, the wind freshens, the horizon is lost, rain falls on the 
 far side. With the sun behind you a rainbow stands in the curtain. The boat stays wet at first and dries within some six minutes. The weathers that
 rain everywhere and those with a closed or an empty sky have no showers, nor do Strategy and the other waters.
 
-[`BayShowers.h`](src/sections/BayShowers.h) keeps three places for a shower. Each raises one every 21 minutes, and it lives 11 to 17 minutes.
-So nearly always one or two stand in the sky. Counted over two days of game time, it rains somewhere on the bay's water 45% of the time. A boat that stays
-in one place has rain about twice an hour, for three to four minutes. The showers follow from the time of the weather and its wind,
-so the same moment always has the same ones.
+[`BayShowers.h`](src/sections/BayShowers.h) places them. A shower lives 11 to 17 minutes. How often they come is one constant there, `BayShowers::usual`.
+Counted over two days of game time:
+
+| `usual` | Rain in sight | A boat that stays in one place |
+| --- | --- | --- |
+| `Rare` (now) | One shower at a time, for 40% of the time. One an hour crosses the bay. | Rain two times in three hours, for three to four minutes |
+| `Often` | One or two at nearly any time, three for moments | Rain twice an hour, for three to four minutes |
+| `Never` | None | None |
+
+`BayShowers::inMenu` adds a row for it to the pause menu, which is off for now. The choice is not saved. The showers follow from the time of the
+weather and its wind, so the same moment always has the same ones.
 
 Each shower is a weather cell of Quench, which draws the cloud and the curtain, the rain, its rings on the water and the rainbow. The trade wind sky
 lines its clouds up in streets and leaves no cloud in the gaps between them, so there a shower looks for a street first
-([`CloudStreets.h`](src/sections/CloudStreets.h)) and stays away when none is near.
+([`CloudStreets.h`](src/sections/CloudStreets.h)) and stays away when none is near. The cloud shades the water and the hills under it, and the curtain too.
 
 These are estimates and simplifications:
 
@@ -591,8 +598,9 @@ the sea [inside a tropical squall](https://commons.wikimedia.org/wiki/File:Grain
 [rainbow](https://commons.wikimedia.org/wiki/File:Heavy_Subtropical_Showers_(172489069).jpeg) before the rain.
 
 [`isles_showers`](scenarios/isles_showers.txt) takes a boat under a shower and out of it. In a scenario `set shower x,z,age` puts one over a place at an age in seconds
-(450 is the height of its rain), `set shower off` takes all of them away and `set weather_ahead 200` lets the weather
-and the water on the boats go on for so many seconds. `showers`, `shower_distance`, `shower_wind`, `boat_rain` and `boat_rained` read what they do.
+(450 is the height of its rain). In the trade winds the weather first goes on until a street of clouds has come over the place. `set shower off`, `rare` and `often` choose how many come,
+`set shower_menu on` shows the row of the menu, and `set weather_ahead 200` lets the weather
+and the water on the boats go on for so many seconds. `showers`, `shower_distance`, `shower_clouded`, `shower_wind`, `boat_rain` and `boat_rained` read what they do.
 
 #### Saltwind yard
 
