@@ -35,6 +35,11 @@ Keep no work on the disk alone. What is not finished or not validated yet goes
 to a branch of its own, not to `main`, and its commit message says what is
 missing.
 
+Once a branch is merged into `main`, delete it here and on GitHub, together
+with its worktree. Check first that `main` contains every commit of it. If a
+branch was brought in as one commit, compare the files instead. Leave the
+branches of work that is still going on alone.
+
 ## No releases
 
 The game is published as code only. Do not make GitHub releases, version
