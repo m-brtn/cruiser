@@ -570,7 +570,7 @@ Counted over two days of game time:
 
 | `usual` | Rain in sight | A boat that stays in one place |
 | --- | --- | --- |
-| `Rare` (now) | One shower at a time, for 40% of the time. One an hour crosses the bay. | Rain two times in three hours, for three to four minutes |
+| `Rare` (the game) | One shower at a time, for 40% of the time. One an hour crosses the bay. | Rain two times in three hours, for three to four minutes |
 | `Often` | One or two at nearly any time, three for moments | Rain twice an hour, for three to four minutes |
 | `Never` | None | None |
 

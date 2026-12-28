@@ -35,8 +35,8 @@ public:
     // The gusts at the edge of the rain over the wind around it.
     static constexpr float freshest = .45f;
     // Often: every slot raises one each period. Rare: they take turns, so one shower stands in the sky at a time and
-    // one crosses the bay in about an hour. The game starts with `usual`, and the pause menu has a row for it where
-    // `inMenu` is set. Both wait for the maintainer's word.
+    // one crosses the bay in about an hour. The game starts with `usual`: the maintainer chose the rare ones. The
+    // pause menu has a row for it where `inMenu` is set, which still waits for the maintainer's word.
     enum class Frequency { Never, Rare, Often };
     static constexpr Frequency usual = Frequency::Rare;
     static constexpr bool inMenu = false;
