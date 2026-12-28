@@ -12378,7 +12378,10 @@ private:
             case FleetBoat::Angler: return apply(cockpit::angler);
             case FleetBoat::Jet: return apply(cockpit::jet);
             case FleetBoat::Sloop: return apply(cockpit::sloop);
-            case FleetBoat::Squall: return apply(cockpit::squall);
+            case FleetBoat::Squall: {
+                const glm::vec3 eye(glm::inverse(m_boat.transform) * glm::vec4(camera.eye(), 1));
+                return apply(cockpit::inSquall(eye) ? cockpit::squallCabin : cockpit::squall);
+            }
             case FleetBoat::None: return apply(m_cruiser ? cockpit::sport : cockpit::launch);
             case FleetBoat::Tiki:
             case FleetBoat::Spark: return;

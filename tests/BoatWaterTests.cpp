@@ -41,6 +41,7 @@ int main() {
     check(kind("Cruiser / Squall collar") == Beads && kind("Cruiser / Squall livery film") == Beads, "her tube beads");
     check(kind("Cruiser / Squall chafe") == Film && kind("Cruiser / Squall covers") == Film, "rubber and seats a film");
     check(kind("Cruiser / Squall display") == Dry && kind("Cruiser / Squall dials") == Dry, "her helm stays dry");
+    check(kind("Cruiser / Squall cabin") == Dry, "no rain falls under her roof");
     check(kind("Cruiser / Saltwind 400 Enamel") == Beads, "the cowls bead");
 
     // Each boat by the path of her model.

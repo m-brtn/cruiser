@@ -217,6 +217,38 @@ bool anglerJoints(const std::filesystem::path& dir) {
     }
     return true;
 }
+// Her soles lie under the waterline: seen from her wheelhouse, no sea may stand on any of them. And the wider cut keeps
+// inside the skin where the sea stands at rest.
+bool squallSoles(const std::filesystem::path& dir) {
+    Cut afloat = squallCabin;
+    afloat.bottom = -.02f;
+    if (!checkModel(dir, "squall-33-hull", afloat, squallOrigin)) return false;
+    std::ifstream in(dir / "squall-33-hull-lod0.qmodel", std::ios::binary);
+    const std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>{in}, {});
+    const auto model = quench::assets::readModel(bytes);
+    if (!model) return false;
+    int soles = 0;
+    for (const auto& m : model->meshes) {
+        if (model->materials.at(m.material).name != "Cruiser / Squall trim") continue;
+        for (std::size_t t = 0; t + 2 < m.indices.size(); t += 3) {
+            glm::vec3 v[3];
+            for (int k = 0; k < 3; ++k) v[k] = m.vertices[m.indices[t + k]].position - squallOrigin;
+            const auto c = (v[0] + v[1] + v[2]) / 3.f, n = glm::cross(v[1] - v[0], v[2] - v[0]);
+            // The foam on the soles from the cabin to the after end of the roof.
+            if (n.y < .9f * glm::length(n) || c.y > 0 || c.z < -3.7f || c.z > .5f) continue;
+            const float u = 4.f * (c.z - squallCabin.bow) / (squallCabin.stern - squallCabin.bow);
+            const int k = std::clamp(int(u), 0, 3);
+            const float width = glm::mix(squallCabin.widths[k], squallCabin.widths[k + 1], u - k);
+            if (u < 0 || c.y < squallCabin.bottom || std::abs(c.x) > width + .02f) { // its edge lies under the tube
+                std::cerr << "Squall 33 sole outside the cut at " << c.x << ", " << c.y << ", " << c.z << '\n';
+                return false;
+            }
+            ++soles;
+        }
+    }
+    std::cout << "Squall 33 dry soles " << soles << " faces\n";
+    return soles > 20;
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -227,7 +259,8 @@ int main(int argc, char** argv) {
                       checkModel(argv[1], "angler-hull", angler, anglerOrigin) &&
                       jetWalkway() && checkModel(argv[1], "jet-190-hull", jet, jetOrigin) &&
                       checkModel(argv[1], "sloop-22", sloop, sloopOrigin) &&
-                      checkModel(argv[1], "thunder-hull", thunder, thunderOrigin);
+                      checkModel(argv[1], "thunder-hull", thunder, thunderOrigin) &&
+                      checkModel(argv[1], "squall-33-hull", squall, squallOrigin) && squallSoles(argv[1]);
     if (!pass) return 1;
     std::cout << checks << " port and starboard clearance checks\n";
 }
