@@ -231,8 +231,8 @@ drives on the speedboat when sizing per-engine state and effects.
 
 - [ ] **Add an upscaler for every graphics card.** Before DLSS. Below 100 % render scale only the Mac rebuilds the picture
   from several frames (MetalFX). On Windows it is stretched, so the game starts at 100 % there and draws more pixels than
-  the Mac does in a large window. The work is in Quench, on the base of AMD's FSR 2.2: its source is under the MIT licence,
-  while the newer FSR SDK comes under terms for binaries only.
+  the Mac does in a large window. The work is in Quench, on the base of AMD's FSR 3.1 upscaler, whose source is under the MIT
+  licence, as that of the simpler FSR 2.2 is. FSR 4, with its neural network, comes as a library for binaries only.
   - [ ] **Measure first.** Frame time on the rented Windows machine at 100 % and 75 %, at the helm, on the beach, in the
     wood and from the air. If it hardly changes, the processor is the limit and this task can wait.
   - [ ] **Fill the place of the temporal upscaler.** The renderer already prepares the jittered frame, depth, motion and
@@ -243,7 +243,7 @@ drives on the speedboat when sizing per-engine state and effects.
   - [ ] **Set the default.** A large window on Windows starts at about as many pixels as a 1080p frame, as on the Mac.
     Keep the choice that a player saved.
 
-  [Upscaling in Quench](https://github.com/m-brtn/Quench/blob/main/docs/render.md#upscaling) · [FSR 2.2](https://github.com/GPUOpen-Effects/FidelityFX-FSR2) · [Play on Windows](README.md#play-on-windows)
+  [Upscaling in Quench](https://github.com/m-brtn/Quench/blob/main/docs/render.md#upscaling) · [FSR 3.1](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/tree/main/Kits/FidelityFX/upscalers/fsr3) · [Its licence](https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK/blob/main/docs/license.md) · [FSR 2.2](https://github.com/GPUOpen-Effects/FidelityFX-FSR2) · [Play on Windows](README.md#play-on-windows)
 
 - [ ] **Add DLSS on Windows.** Starts once the maintainer has a PC with an RTX card, since none of it can be checked
   without one. The work is mostly in Quench, which has the places for the first two: on the Mac MetalFX fills them.
