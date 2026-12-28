@@ -13,6 +13,7 @@
 // (bay.hlsl).
 namespace demo::bay {
 
+class Yard;
 class Sward {
 public:
     struct Level {
@@ -27,7 +28,7 @@ public:
     Sward& operator=(const Sward&) = delete;
 
     // Reads "vegetation/highland.qmodel". dunes: the dune meadow and the daisies of the level's beaches.
-    quench::Result<void> init(quench::render::SurfaceId grass, const std::array<Levels, 2>& dunes);
+    quench::Result<void> init(quench::render::SurfaceId grass, const std::array<Levels, 2>& dunes, const Yard& yard);
     void update(const View& view);
     int standing() const { return m_standing; }
     bool settled() const { return m_settled; }
@@ -59,12 +60,15 @@ private:
     void seed(Patch& patch, glm::ivec2 square, const Layer& layer, bool dune) const;
     void show(Patch& patch, int level, const View& view);
     void clear();
+    void updatePatch(Patch& patch, const View& view, bool jump);
     float atPalm(glm::vec2 at) const; // the share of the sand that runners and seedlings cover around a coconut's foot
 
     quench::render::Scene& m_scene;
     std::shared_ptr<const Survey> m_survey;
     std::vector<Kind> m_kinds; // three hill grasses, three patches for the woods, dune meadow, daisies
     std::array<Layer, 2> m_layers;
+    std::vector<Patch> m_verge;
+    bool m_vergeVisible = false;
     std::unordered_map<std::uint64_t, std::vector<glm::vec2>> m_palms; // the feet of the coconuts by squares of 4 m
     glm::vec3 m_eye{1e9f};
     int m_row = 0, m_standing = 0;

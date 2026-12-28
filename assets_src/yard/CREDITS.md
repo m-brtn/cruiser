@@ -25,10 +25,31 @@ use the [fleet exports](../vessels/CREDITS.md) already in the game.
 Saltwind also supplies the printed dispatch notes, signs, work surface
 and shelf visibility, plate relief, cotton weave, canvas edges and
 cardboard packaging. Artwork on the service kit uses a projection
-of the Offshore 115 from the Angler pack. The rack decking reuses the
+of the Offshore 115 from the Angler pack. The instrument cartons use
+Saltwind's bridge screens and radar housing. The [stock list](https://github.com/m-brtn/saltmarsh/blob/main/devlog/2026-12-27.md#a-shelf-for-instruments-and-spares)
+gives the packaging references. The rack decking reuses the
 same rough wood scan and normal map as the pier boards, with Crosscut
 on the end grain. See the [catalog construction notes](https://github.com/m-brtn/saltmarsh/blob/main/devlog/2026-12-27.md#saltwind-yard).
 
+The marine dispenser, brackets, pipework, storage tanks and two shore
+service posts come from Saltwind's `yard-dispenser-high`,
+`yard-dispenser-mount`, `yard-fuel-lines`,
+`yard-fuel-pad`, `yard-tank-marine`, `yard-tank-diesel` and
+`yard-shore-service`. Fenrow makes the equipment and Starling supplies
+the fuel. Their wordmarks, the seventeen printed faces,
+their normal map and their combined ambient visibility, roughness and
+metallic map are original Saltwind artwork. The
+[pier drawings](https://github.com/m-brtn/saltmarsh/blob/main/devlog/2026-12-27.md#one-frame-and-a-separate-pier-support)
+and [pedestal notes](https://github.com/m-brtn/saltmarsh/blob/main/devlog/2026-12-27.md#water-and-shore-power-by-the-drawing)
+identify the equipment references and estimated details.
+
+The four levels of `yard-dispenser` are the low-hose F2 from the same
+pack. They use the overhead F2's finishes. Keep them here for comparison
+photographs. Only the installed cabinet appears in `models.cmake`.
+
 Run `python3 -B tools/assets/import_yard.py ../saltmarsh/Library` after
-publishing. The GLBs reference shared maps in this folder. Use `--check`
-to compare all placements, four levels and maps against the catalog.
+publishing. The GLBs share the maps in this folder. All four levels of
+the pier use Tidewood colour, tangent normal and roughness maps. The
+walking surface uses a clear cut and shallow relief. Pass `--check` to the
+yard importer to compare all placements, four levels and maps against the
+catalog.

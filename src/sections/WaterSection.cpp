@@ -936,9 +936,13 @@ public:
         };
     }
 
-    auto marineFinish(SurfaceId surface, SurfaceId wet, SurfaceId yard = {}, TextureId aggregate = {}) const {
-        return [this, surface, wet, yard, aggregate](std::string_view path, MaterialDesc& material) {
-            if (path.starts_with("yard/")) return m_yard.finish(material, yard, aggregate);
+    auto marineFinish(SurfaceId surface, SurfaceId wet, SurfaceId yard = {}, SurfaceId yardRig = {},
+                      TextureId aggregate = {}) const {
+        return [this, surface, wet, yard, yardRig, aggregate](std::string_view path, MaterialDesc& material) {
+            if (path.starts_with("yard/")) {
+                const bool moving = path.starts_with("yard/yard-flag-lod") || path.starts_with("yard/yard-line-lod");
+                return m_yard.finish(material, moving ? yardRig : yard, aggregate);
+            }
             if (surface && path.starts_with("vessels/jet-190-hull-") &&
                 (material.name == "Cruiser / Bluefin" || material.name == "Cruiser / Gelcoat")) {
                 material.surface = surface;
@@ -3147,10 +3151,10 @@ public:
         Slices::breathe();
         if (auto r = loadUndergrowth(c, s); !r) return r;
         m_beachSand = s.addMaterial({.surface = c.cay ? c.cay : c.shore,
-                                         .roughness = .93f,
-                                         .textures = {TextureId{}, *turf, aggregate},
-                                         .params = {glm::vec4(0), glm::vec4(0), glm::vec4(m_spit ? 1.f : 0.f, 0, 1, 1)},
-                                         .name = "cay beaches"});
+                                     .roughness = .93f,
+                                     .textures = {TextureId{}, *turf, aggregate},
+                                     .params = {glm::vec4(0), glm::vec4(0), glm::vec4(m_spit ? 1.f : 0.f, 0, 1, 1)},
+                                     .name = "cay beaches"});
         m_limestone = s.addMaterial({.surface = c.cay, .roughness = .9f,
                                      .params = {glm::vec4(0), glm::vec4(0), glm::vec4(0, 0, 3, 1)}, .name = "limestone"});
         return {};
@@ -3699,7 +3703,7 @@ public:
         const auto aggregate = roadMix(s);
         if (!aggregate) return Error{aggregate.error()};
         Slices::breathe();
-        if (m_isles) scanSettings.configureMaterial = marineFinish(c.sand, c.hull, c.yard, *aggregate);
+        if (m_isles) scanSettings.configureMaterial = marineFinish(c.sand, c.hull, c.yard, c.yardRig, *aggregate);
         textures::configure(scanSettings, m_menu->textures(), c.app.mobile());
         m_scans.emplace(s, *m_manager, scanSettings);
         loadMarineFinishes();
@@ -3842,7 +3846,7 @@ public:
                 dunes[kind][level] = {m_strandLevels[kind][level].mesh, m_strandLevels[kind][level].material};
         m_baySward.emplace(s, m_survey, *flora);
         Slices::breathe();
-        if (auto r = m_baySward->init(c.hillGrass, dunes); !r) return r;
+        if (auto r = m_baySward->init(c.hillGrass, dunes, m_yard); !r) return r;
         Slices::breathe();
         return markBay(c, s);
     }
@@ -3920,7 +3924,10 @@ public:
         // Models of plants and flags stand near the eye, so one figure does for all of them.
         const auto eye = camera.eye();
         const float fresher = m_showering ? m_passing.freshens({eye.x, eye.z}) : 1.f;
-        if (m_survey) m_yard.update(*m_scans, eye, camera.target, m_desc.level, m_lampsOn, m_weather, fresher, dt);
+        if (m_survey) {
+            const int slots = settings.water == Water::Off ? 0 : settings.water == Water::Low ? 1 : 4;
+            m_yard.update(*m_scans, eye, camera.target, m_desc.level, m_lampsOn, m_weather, fresher, dt, slots);
+        }
         if (m_bayStands) m_bayStands->update(bayView(c), m_weather, fresher, dt);
         if (m_bayWoods)
             m_bayWoods->update(bayView(c), c.renderer.effects().sunShadows == render::SunShadows::RayTraced,
@@ -6116,9 +6123,11 @@ public:
             return least;
         }
         if (name == "yard_visible") return m_yard.visible;
+        if (name == "yard_staged") return m_yard.staged;
         if (name == "yard_lit") return m_yard.lit;
         if (name == "yard_glints") return m_yard.glints;
         if (name == "yard_pools") return m_yard.pools;
+        if (name == "yard_shadow_pools") return m_yard.shadowPools;
         if (name == "yard_worklights") return m_yard.workLights;
         if (name == "eye_adaptation") return settings.eyeAdaptation;
         if (name == "eye_highlight_weight") return settings.eyeHighlightWeight;
@@ -8106,8 +8115,9 @@ private:
                                                                                  : 0.f;
                 const float range = glm::distance(eye, world(FleetBoat::anglerHub(0)));
                 const bool resident = m_survey && a.route < 0;
-                const bool show = !resident || (a.indoor ? m_yard.interior()
-                                                          : bay::Yard::hullVisible(false, eye, pose[3], a.rotorLod >= 0));
+                const bool show =
+                    !resident ||
+                    (a.indoor ? m_yard.interior() : bay::Yard::hullVisible(false, eye, pose[3], a.rotorLod >= 0));
                 if (!show && a.rotorLod >= 0) {
                     for (auto id : a.drives[a.rotorLod]) m_scans->setVisible(id, false);
                     a.rotorLod = -1;
@@ -8265,11 +8275,16 @@ private:
             }
         }
         m_bridge.backlight(*m_scene, m_boat.transform);
-        const bool shadows = deckShadows || (m_survey && m_yard.workShadows);
-        settings.localShadowMapsOnly = shadows;
-        settings.localLightShadows =
-            shadows && (settings.water == Water::High || settings.water == Water::Medium) ? 4 : 0;
-        settings.localShadowMapSize = settings.water == Water::High ? 512u : 256u;
+        // Each focused source at the yard occupies one layer. The low
+        // profile gives the most important light a map, including outdoors.
+        const bool atYard = m_survey && m_yard.shadowPools > 0;
+        settings.localShadowMapsOnly = deckShadows || atYard;
+        settings.localLightShadows = deckShadows ? 4 : atYard ? m_yard.shadowPools : 0;
+        settings.localShadowMapSize = atYard                          ? (settings.water == Water::High     ? 2048u
+                                                                         : settings.water == Water::Medium ? 1024u
+                                                                                                           : 512u)
+                                      : settings.water == Water::High ? 512u
+                                                                      : 256u;
         if (m_bridge.deck(m_upperTeak, m_boat.transform)) m_scene->setMaterial(m_upperFinish, m_upperTeak);
         m_consoleReadings = console;
         if (slopes != m_yachtPaint.waterLight) {
@@ -8455,7 +8470,8 @@ private:
                 ship.helm.hide(*m_scene);
             else
                 ship.helm.pose(*m_scene, pose, range, 0, 0, false, lit, true);
-            if (ship.indoor ? !m_yard.interior() : !bay::Yard::hullVisible(true, eye, pose[3], ship.hull.shell.lod >= 0)) {
+            if (ship.indoor ? !m_yard.interior()
+                            : !bay::Yard::hullVisible(true, eye, pose[3], ship.hull.shell.lod >= 0)) {
                 if (ship.hull.shell.lod >= 0) {
                     ship.hull.hide(*m_scene);
                     ship.locker.hide(*m_scene);

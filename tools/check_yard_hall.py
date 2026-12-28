@@ -58,4 +58,3 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("captures", type=Path)
     check(parser.parse_args().captures)
-

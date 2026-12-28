@@ -78,7 +78,8 @@ struct Context {
     quench::render::SurfaceId woods; // its far plants, pictures that turn to the eye (shaders/baywood.hlsl)
     quench::render::SurfaceId woodShade; // their shadows on the ground (shaders/bayshade.hlsl)
     quench::render::SurfaceId hillGrass; // the grass around the eye there (shaders/baygrass.hlsl)
-    quench::render::SurfaceId yard;      // Saltwind and its flags
+    quench::render::SurfaceId yard;      // fixed structures and fittings
+    quench::render::SurfaceId yardRig;   // Saltwind flags and mooring lines
     // The keyboard and the gamepad are the scene's this frame, not the windows' (Tab or the D-pad hand them to the
     // windows): sections read their actions only then.
     bool sceneInput = true;

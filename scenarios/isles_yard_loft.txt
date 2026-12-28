@@ -1,0 +1,68 @@
+# The old repair shop has its own ground inside the modern hardstand.
+section isles
+windows off
+set cruise day
+set helm_hud 0
+set manual_graphics on
+set quality medium
+set scale 1
+set aa taa
+set sky clear
+set clouds off
+set wind 0
+set swell 0
+set time_of_day 8.52
+set drone -2307.962,6.630,-2825.436,244.318,-5.470,45.61
+wait .24
+until bay_ready == 1 60
+until assets_loading == 0 90
+until textures_coarse == 0 30
+until textures_changing == 0 30
+wait .3
+expect yard_visible > 10
+expect yard_lit == 0
+capture quay.png
+
+# The walk widens at the steps. Gravel meets the concrete on both sides.
+set time_of_day 11.02
+set drone -2318.635,14.239,-2818.200,267.739,-67.122,54
+wait .18
+until assets_loading == 0 60
+until textures_coarse == 0 30
+until textures_changing == 0 30
+wait .28
+capture plot.png
+
+# Check the pavers at foot level and the opening between the low rails.
+set time_of_day 9.93
+set drone -2325.261,3.758,-2818.407,96.525,-14.591,53
+wait .18
+until assets_loading == 0 60
+until textures_coarse == 0 30
+until textures_changing == 0 30
+wait .28
+capture steps.png
+
+# The handcart rests on the hardstand beside the right rail, clear of the walk.
+set drone -2316.174,3.071,-2821.556,300.964,-21.342,31
+wait .18
+until assets_loading == 0 60
+until textures_coarse == 0 30
+until textures_changing == 0 30
+wait .28
+capture cart.png
+
+# Return to the first camera to see the light on the porch and brick.
+set time_of_day 21.48
+set drone -2307.962,6.630,-2825.436,244.318,-5.470,45.61
+wait .25
+until assets_loading == 0 60
+until textures_changing == 0 30
+wait .35
+expect yard_lit == 1
+expect yard_pools <= 35
+expect yard_shadow_pools > 0
+expect local_shadow_layers > 0
+expect local_shadow_layers <= 4
+capture porch.png
+quit

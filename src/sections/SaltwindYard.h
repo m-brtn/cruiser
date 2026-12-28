@@ -43,7 +43,7 @@ public:
     quench::Result<void> load(quench::render::Scene& scene);
     // fresher: what a passing shower makes of the wind (BayShowers.h).
     void update(quench::render::SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float level, bool night,
-                const quench::weather::Weather& weather, float fresher, float dt);
+                const quench::weather::Weather& weather, float fresher, float dt, int depthSlots);
     enum class Hull { Sport, Angler, Jet, Bowrider };
     static glm::vec2 envelope(Hull hull);
     void clearVisitors() { blocks.resize(permanent); }
@@ -64,11 +64,20 @@ public:
         bool indoor;
     };
     std::vector<Boat> boats;
+    // The survey places the mown strip and the rough shoulder at their
+    // finished grade. Sward owns the existing island models and wind.
+    struct Planting {
+        enum class Type { Grass, Meadow, Daisies };
+        Type type{};
+        glm::vec3 foot{}, tint{};
+        float yaw{}, scale{};
+    };
+    std::vector<Planting> verge;
     struct Wharf {
         glm::vec2 at, half;
     };
     std::vector<Wharf> wharves;
-    int visible = 0, lines = 0, hulls = 0;
+    int visible = 0, staged = 0, lines = 0, hulls = 0;
     float closest = 1.f; // minimum clearance within the last metre since taking the helm
     glm::vec2 breeze{}, fly{};
     bool lit = false, glints = false;
@@ -76,7 +85,7 @@ public:
     bool interior() const { return localModels && !grouped(); }
     float shelter(glm::vec3 eye, float level) const;
     int pools = 0, workLights = 0;
-    bool workShadows = false;
+    int shadowPools = 0;
     float floodlights = 0.f;
 
 private:
@@ -104,7 +113,9 @@ private:
         quench::render::LightDesc desc;
         float cutoff, fill, face;
         std::size_t shop = 0;
-        float gain = 0, target = 0, weight = 0;
+        bool key = false;
+        float gain = 0, target = 0, weight = 0, rank = 0;
+        bool shadow = false;
     };
     struct Workshop {
         glm::vec3 door;
@@ -124,7 +135,8 @@ private:
         glm::vec3 eyePivot;
     } bitts{};
     WarpGuide guide{};
-    bool stream(quench::render::SceneAssets& assets, Part& part, const glm::mat4& pose, float distance);
+    bool stream(quench::render::SceneAssets& assets, Part& part, const glm::mat4& pose, float distance,
+                int* startsLeft = nullptr);
     std::vector<unsigned> occupied;
     std::map<std::string, float, std::less<>> relief;
     glm::vec2 signSize{};

@@ -16,7 +16,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG a40d17f3d15fb6e09ee35de9159b8222adc99979)
+    GIT_TAG ebf4582e54395b0141812775de3ecbae8411c448)
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -689,8 +689,8 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_angler)
     set_tests_properties(water_angler PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     foreach(view isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
-                 isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_clouds
-                 isles_showers)
+                 isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
+                 isles_yard_shadows isles_yard_loft isles_clouds isles_showers)
         set(yard_window --frame-size 960x540)
         if(view STREQUAL isles_yard_touch)
             set(yard_window --mobile --window 844x390)

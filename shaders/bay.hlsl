@@ -119,11 +119,37 @@ QuenchSurface bay(QuenchSurfaceInput i) {
         bed = lerp(bed, reef, coral);
         const float stone = smoothstep(0.36, 0.62, soil.x + 0.4 * (far.y - 0.5) + 0.3 * (small - 0.5));
         bed = lerp(bed, bayRock(near.y) * lerp(wetStone, float3(0.72, 0.78, 0.62), smoothstep(0.35, 3.4, depth)), stone * (1.0 - 0.6 * coral));
+        // Saltwind's survey records the cut and sand fraction in the
+        // same two grids as the outer coast. Silt backs up in still water.
+        // Undisturbed fragments of the old bottom show between the bars.
+        float2 bedSlope = shows(2.0, w) * (0.10 * coral * float2(nearby.x.w, nearby.y.w) + 0.05 * stone * float2(nearby.x.y, nearby.y.y));
+        const float2 dock = xz - float2(-2310.0, -2750.0);
+        const float2 outside = max(0.0, float2(abs(dock.y) - 65.0, dock.x + 0.19 * dock.y - 78.0));
+        const float basin = smoothstep(-8.0, 0.0, dock.x) * (1.0 - smoothstep(0.0, 30.0, length(outside) + 9.0 * (mid - 0.5)));
+        [branch] if (basin > 0.0) {
+            const float shelf = lerp(1.0, 0.0, smoothstep(11.0, 93.0, dock.x + 16.0 * (small - 0.5)));
+            const float fineGrain = shows(0.81, w) * (grain - 0.5);
+            const float clumps = 0.38 * (far.x - 0.5) + 0.43 * (near.w - 0.5) + 0.23 * fineGrain;
+            const float current = soil.y + 0.36 * (small - 0.5) + clumps;
+            const float patches = smoothstep(0.32, 0.89, current);
+            const float fans = smoothstep(0.58, 0.82, current + 0.22 * (near.z - 0.5));
+            const float3 fines = lerp(float3(0.027, 0.034, 0.022), float3(0.104, 0.095, 0.062),
+                                       saturate(0.23 + 0.59 * soil.y + clumps + 0.24 * (mid - 0.5)));
+            const float3 grit = lerp(float3(0.108, 0.121, 0.069), float3(0.294, 0.245, 0.159), 0.50 * fans + 0.28 * near.y + 0.22 * small);
+            // Ridges peter out at the shoulders. Keep wavelength in metres
+            // and filter before a crest gets down to two camera samples.
+            const float phase = dot(dock, float2(14.9, -5.3)) + 14.0 * small + 3.8 * near.x + 6.2 * mid;
+            const float ripple = sin(phase) * shows(0.29, w) * patches;
+            const float rough = 0.83 + 0.19 * small + 0.34 * fineGrain + 0.10 * ripple + 0.14 * clumps;
+            const float3 mud = lerp(fines, grit, patches) * rough * (1.0 - 0.31 * shelf);
+            bed = lerp(bed, mud, basin);
+            bedSlope += basin * (float2(0.089, -0.032) * ripple +
+                (0.028 + 0.034 * fans) * shows(1.1, w) * float2(nearby.x.z, nearby.y.z));
+        }
         s.albedo = bed;
         s.normal = n;
         s.roughness = 0.95;
         s.occlusion = 1.0 - 0.4 * max(coral, 0.6 * meadow) * (1.0 - near.w);
-        const float2 bedSlope = shows(2.0, w) * (0.10 * coral * float2(nearby.x.w, nearby.y.w) + 0.05 * stone * float2(nearby.x.y, nearby.y.y));
         return tilt(s, float3(bedSlope.x, 0.0, bedSlope.y));
     }
 

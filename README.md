@@ -619,16 +619,55 @@ the hoist well at the quay. In the trial, a Sport Cruiser entered at
 about four knots, turned to port and came alongside the south pier
 facing back out to sea.
 
+Behind crane 02 a short brick path leads from the apron into the old
+repair yard. The loft stands on its earlier plot, with oars out for
+varnish and a dock cart by the fence. From the veranda look back along
+the worn wheel tracks on either side of the hoist. The road gates and
+the raised barrier stay open. The booth looks out over the two approaches.
+
+Both pier heads widen outwards into concrete landings. Outside the south
+pier a ramp and steps lead to the deck, then a gangway runs down to three
+small slips with 3.62 m clear between rub rails. These lower floats are
+fixed scenery. The existing tie-up points remain on the main piers.
+
+Look for **one dual dispenser between two blue lights** on the inside of
+the south pier, about 33 m from the quay. Fenrow makes the F2 and
+Starling supplies the fuels. Marine 90 gasoline has a yellow
+nozzle and diesel a green one. Each blue light marks a shore power post
+with covered outlets facing the basin and a water tap on the side. The
+posts stand one pile bay either side of the dispenser. The two tanks
+remain on the apron. The overhead version of the F2 stands on four
+studs. The sump, clamping rails and pipe runs are visible from the
+water. The low-hose version in Saltwind's catalog shares the same
+mount. Only the overhead version is installed here.
+
+On the picking shelves Saltwind's Offshore 115 kits share space with
+instruments, chartplotters and two types of multi-fit filters. The
+wide scanner cases and long VHF cartons sit on pallets in the high racks.
+On the apron outside joinery a pneumatic forklift faces the last skid
+in the receiving lane. Its forks are down. Follow the routing numbers
+from the apron to joinery and assembly. Both ends of a shipping case
+carry the same number. The truck, the loads and the instruments on
+the dash are static.
+
+You can tie up and cast off in either direction. The equipment is scenery
+for now. The nozzles stay in their boots, the meters read zero and the
+power and water connections stay closed. Fittings, spacing, light output
+and spread are visual estimates.
+
 Approach parallel, take the way off and press **K**, **A** on the
 gamepad or **TIE** on the touch screen. Three lines go to the bitts.
 Press the same button again (**CAST** on touch) to leave. Changing
 boats leaves the lines on. **R** returns the selected boat to her
 original anchorage.
 
-The measured approach, turning pool and berth lanes have at least
-4.65 m of water at rest. The sample grid stops short of the piles,
-slipway and hoist. The sounder sees the top of the ramp. Depth is
-measured from the water surface, before subtracting draft.
+The shallowest Saltwind survey sample in the main basin and approaches
+is 4.73 m at rest. On the separate grid at the small berths and their
+fairway it is 3.81 m. The grids stop short of the piles, slipway and
+hoist. The sounder sees the top of the ramp. Depth is measured from the
+water surface before subtracting draft. The local patches of silt and
+scour are part of the survey and bottom material. Sediment stays in
+place when a boat passes.
 
 At the helm, the local chart distinguishes the quay, both piers and
 the hoist rails from the depth shading. The four boats afloat show
@@ -651,25 +690,35 @@ or trim off centre are approximations. A visiting boat at the piers
 reserves its full length and beam, with an estimated half metre on
 each side and one metre at each end. Boats can lie opposite each
 other on either side of the same pier. The cranes are parked and
-the two boats on stands stay ashore.
+the boats on stands and slings stay ashore.
 
 Each flag follows the local wind at its halyard. The two hoist rings
 hold the cloth as the fly falls into folds in a lull. The amount of
 lift, the folds and the time to swing round are visual estimates.
 
-At night, selected
-windows, the quay, the pier edges and the masts give a fix from the
+At night, selected windows, the quay, the pier edges and the masts give a fix from the
 water. Close lights fade as their pools shrink on screen. The far view
-keeps 183 luminous points in a single draw, at the same positions as
+keeps 207 luminous points in a single draw, at the same positions as
 the fittings. Terrain and fog can hide them. The sea horizon depends
 on both the height of the eye and that of each lamp. The response to
 distance is a visual estimate and excludes atmospheric refraction.
-Up to 35 of the yard's 61 lamps cast light on surfaces at once, leaving
+Up to 35 of the yard's 134 lamps cast light on surfaces at once, leaving
 at least 29 light slots for the rest of the scene. The extra lighting
 that a boat casts on nearby surfaces fades between 200 and 420 m in
 the great bay. Those distances are estimates. The luminous lenses
 and their distant glints use independent ranges.
 The white light at a berth follows the game's mooring convention.
+
+On approach, the single distant view of the yard stays visible while
+the buildings load behind it. At 550 m from the quay, start up to two
+new static models per frame. Inside 510 m, show the buildings together
+as soon as they are ready. Beyond 575 m the single view takes over
+again. The four flags and the lights remain independent throughout.
+If a fast approach reaches 510 m early, request all remaining parts at once.
+These distances are estimates for streaming. The [yard
+scenario](scenarios/isles_yard_works.txt) turns away during loading
+and approaches a second time. It checks the count of hidden models
+(`yard_staged`) separately from the visible ones (`yard_visible`).
 
 Behind the sheds the survey found about 67.6 ha of connected low ground
 with a smoothed slope below 5%. An 18 m strip fits round the foothills
@@ -681,7 +730,52 @@ The [asset list](assets_src/yard/CREDITS.md) and [site plan](assets_src/yard/yar
 ship with the game. With Saltwind alongside the checkout, verify the exported
 yard with `python3 -B tools/assets/import_yard.py ../saltmarsh/Library --check`.
 The site and its [terrain](#great-bay) use the same coordinates.
+The pier boards use clear sections of Saltwind's Tidewood scan. The two
+nearest views keep each of the 420 boards and its eased edges or seams.
+At foot level the flush fixings follow four rows over the stringers.
+At a distance the grain still runs across the pier. The piles show the
+full relief of the sawn wood. On the dispenser a single task light
+picks out the rolled corners and the satin finish on the dark side panels.
 Run `ctest --preset release -R '^(isles_yard|berth_clearance)'` for the short checks.
+The [fuel pier run](scenarios/isles_yard_fuel.txt) brings Sport Cruiser
+and Angler 28 to the same point in opposite directions. It checks the
+mounting by day, both blue pools and the light on the registers at night.
+The last view looks back across the water. The dispenser's short cone
+can show in the water up to 34 m from the eye. Keep the lamp in the
+shadow selection over that distance.
+The 124 directional yard lamps share up to four local shadow maps. They
+are ranked by the pool of light visible from the boat, including light
+from behind the camera. The high and medium wave settings use maps of
+2048 and 1024 pixels per side. Low uses one 512-pixel map and Off uses
+none. The ten small diffusers use point lights. At every detail level
+the solid yard models still cast into the sun and lamp maps.
+These passes can use the positions of the rigid parts directly. The
+flags and mooring lines repeat the same bends used for the visible
+cloth and ropes. Check the moving shadows as the wind changes in
+[the yard run](scenarios/isles_yard.txt).
+Run `python3 tools/check_yard_shadows.py build/release/checks/isles_yard_shadows`
+with Pillow to measure the shadows of the cylinder cart, bin and tool
+cabinet by day, the lift truck under a mast at night and the light
+falling on the steps and the small-boat gangway from the handrails.
+With Pillow installed, run
+`python3 tools/check_yard_fuel.py build/release/checks/isles_yard_fuel`
+after the fuel run. It checks the shaded seal, the pool of light on
+the boards, the shaded nozzle holder and both illuminated counters.
+On the amber handle, it samples the upper shoulder and the shaded side
+independently so the median stays clear of the shadow edge at different
+resolutions.
+The night check compares the boards on both sides of the mounting
+rail with boards outside the beam in the same frame. This keeps the
+test sensitive to a blocked lamp as the timber darkens.
+The [workshop run](scenarios/isles_yard_hall.txt) checks the light across the doors.
+The [repair loft run](scenarios/isles_yard_loft.txt) looks across the quay
+by day and after dark. In `plot.png`, check that the concrete stops at
+the gravel and that the brick walk widens to meet the steps. Look back
+from the porch in `steps.png`. Both ends of the walk should be clear, with
+the cart parked to one side of the opening between the low rails.
+Run `python3 tools/check_yard_loft.py build/release/checks/isles_yard_loft`
+with Pillow to compare the clay pavers, gravel and concrete on both sides
+of the walk and at the wider landing.
 The [full crossing](scenarios/isles_yard_voyage.txt) starts from the normal
 anchorage and uses the helm all the way to the south berth. The
 [night approach](scenarios/isles_yard_night.txt) starts 28 m outside the

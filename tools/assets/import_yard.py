@@ -49,18 +49,37 @@ def share_maps(glb, publish):
 
 
 def openings(layout):
-    """Keep the shader's portal planes in register with the published buildings."""
-    header = ["// From the workshop records in Saltwind's yard.txt. Metres from the quay."]
-    rooms = [line.split()[1:] for line in layout.decode().splitlines() if line.startswith("workshop ")]
+    """Keep shelter and contact lighting registered to the published geometry."""
+    header = ["// Workshop openings and fuel mountings from Saltwind's yard.txt. Metres from the quay."]
+    lines = layout.decode().splitlines()
+    rooms = [line.split()[1:] for line in lines if line.startswith("workshop ")]
     if len(rooms) != 3:
         raise ValueError("Expected the joinery, assembly and outfitting sheds")
-    for label, row in zip(("joinery", "assembly", "outfitting"), rooms):
+    for label, row in zip(("joinery", "assembly", "outfitting"), rooms, strict=True):
         x, eave, z, width, depth, opening, lintel, rise, base = map(float, row)
         if not (0 < opening < width and base <= lintel <= eave and depth > 0 and rise > 0):
             raise ValueError(f"Bad opening in {label}")
         values = (z, base, -x, width * .5, depth, eave - base, rise, opening * .5, lintel - base)
         numbers = ", ".join(str(round(v, 5)) for v in values)
         header.append(f"static const YardRoom {label} = {{ {numbers} }};")
+    # The seal belongs to the cabinet. The sump is a separate fitting.
+    pumps = [row.split() for row in lines if row.startswith(("part yard-dispenser ", "part yard-dispenser-high "))]
+    mounts = [row.split() for row in lines if row.startswith("part yard-dispenser-mount ")]
+    posts = [row.split() for row in lines if row.startswith("part yard-shore-service ")]
+    if len(pumps) != 1 or len(mounts) != 1 or len(posts) != 2:
+        raise ValueError("Expected one dual dispenser, its sump and two shore service posts")
+    if pumps[0][5] != mounts[0][5]:
+        raise ValueError("The fuel frame and its sump must face the same berth")
+    posts.sort(key=lambda part: float(part[12]))
+    if not float(posts[0][12]) < float(pumps[0][12]) < float(posts[1][12]):
+        raise ValueError("The fuel point must sit between the two shore connections")
+    for label, part in zip(("fuelSeat", "innerService", "outerService"), pumps + posts, strict=True):
+        x, y, z, width, depth, radius = map(float, part[10:])
+        if float(part[5]) != 90 or float(part[9]) or not 0 < 2 * radius < min(width, depth):
+            raise ValueError(f"Bad mounting plane at {label}")
+        values = (z, y, -x, width * .5, depth * .5, radius)
+        numbers = ", ".join(str(round(v, 5)) for v in values)
+        header.append(f"static const YardSeat {label} = {{ {numbers} }};")
     return ("\n".join(header) + "\n").encode()
 
 
@@ -88,7 +107,10 @@ def main():
     layout = (library / "packs/saltwind-yard/yard.txt").read_bytes()
     publish("yard.txt", layout)
     publish("openings.hlsli", openings(layout))
-    keys = sorted({row.split()[1] for row in layout.decode().splitlines() if row.startswith(("part ", "rig ", "eye "))})
+    installed = {row.split()[1] for row in layout.decode().splitlines() if row.startswith(("part ", "rig ", "eye "))}
+    # Keep both F2 exports in sync for the side-by-side photographs. Only
+    # the cabinet fitted to the pier belongs in the runtime model list.
+    keys = sorted(installed | {"yard-dispenser", "yard-dispenser-high"})
     paths = []
     for key in keys:
         for lod in range(4):
@@ -96,10 +118,12 @@ def main():
                 raise ValueError(f"{key} has no level {lod}")
             file = f"{key}-lod{lod}.glb"
             publish(file, share_maps(serve.glb(key, lod), publish))
-            paths.append("    yard/" + file)
+            if key in installed:
+                paths.append("    yard/" + file)
     manifest = "# From tools/assets/import_yard.py\nset(yard_models\n" + "\n".join(paths) + ")\n"
     publish("models.cmake", manifest.encode())
-    print(f"{len(paths)} levels of {len(keys)} models {'verified' if args.check else 'exported'}")
+    print(f"{4 * len(keys)} levels of {len(keys)} models {'verified' if args.check else 'exported'}, "
+          f"{len(installed)} models in the game")
 
 
 if __name__ == "__main__":
