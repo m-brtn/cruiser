@@ -750,6 +750,14 @@ The night check compares the boards on both sides of the mounting
 rail with boards outside the beam in the same frame. This keeps the
 test sensitive to a blocked lamp as the timber darkens.
 The [workshop run](scenarios/isles_yard_hall.txt) checks the light across the doors.
+The [repair loft run](scenarios/isles_yard_loft.txt) looks across the quay
+by day and after dark. In `plot.png`, check that the concrete stops at
+the gravel and that the brick walk widens to meet the steps. Look back
+from the porch in `steps.png`. Both ends of the walk should be clear, with
+the cart parked to one side of the opening between the low rails.
+Run `python3 tools/check_yard_loft.py build/release/checks/isles_yard_loft`
+with Pillow to compare the clay pavers, gravel and concrete on both sides
+of the walk and at the wider landing.
 The [full crossing](scenarios/isles_yard_voyage.txt) starts from the normal
 anchorage and uses the helm all the way to the south berth. The
 [night approach](scenarios/isles_yard_night.txt) starts 28 m outside the
