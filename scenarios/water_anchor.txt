@@ -24,11 +24,14 @@ set time_of_day 21
 wait .3
 expect boat_lamps == 63
 tap X
-wait 1
+wait .3
 expect anchor == 1
 expect anchor_chain == 0
 capture anchor_chute.png
-until anchor == 2 20
+# It falls by its weight, meets the water once and lands within a few seconds. The chain comes down after it.
+until anchor_splashes == 1 2
+capture anchor_splash.png
+until anchor == 2 8
 expect anchor_chain > 3.5
 expect boat_lamps == 58
 capture anchor_down.png
@@ -38,6 +41,9 @@ wait 12
 expect anchor_away > .4
 expect anchor_away < 12
 up S
+# Her pull has drawn the plough into the sand, and she lies to it.
+expect anchor_dug > .3
+expect anchor_pull < 5000
 tap X
 until anchor == 0 60
 expect boat_lamps == 63

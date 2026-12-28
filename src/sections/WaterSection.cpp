@@ -26,6 +26,7 @@
 #include "CockpitWater.h"
 #include "HelmStation.h"
 #include "TurboBlur.h"
+#include "SandCloud.h"
 #include "WashStreams.h"
 #include "WorkHelm.h"
 #if CRUISER_PAGES
@@ -1794,12 +1795,13 @@ public:
         if (!bubbles) return Error{bubbles.error()};
         m_bubbles = *bubbles;
         s.setParticlesVisible(m_bubbles, false);
-        auto sand = s.addParticles(AnchorWater::sandDesc());
-        if (!sand) return Error{sand.error()};
-        m_sand = *sand;
-        s.setParticlesVisible(m_sand, false);
+        auto drops = s.addParticles(AnchorWater::dropDesc());
+        if (!drops) return Error{drops.error()};
+        m_anchorDrops = *drops;
         if (c.plume)
             if (auto r = m_wash.create(c.app.device(), s, *m_jobs, c.plume); !r) return r;
+        if (c.plume && c.silt)
+            if (auto r = m_sand.create(s, c.silt, m_wash.grain()); !r) return r;
         const auto lamp = makeLamp(s, {});
         // The windows of all running lights glow themselves. These throw what falls on the hoop, the roof and the deck.
         lamp({.type = LightType::Point,
@@ -6400,7 +6402,7 @@ public:
         if (name == "anchor_away") return anchorAway();
         if (name == "anchor_dug") return m_craft.anchor.dug;
         if (name == "anchor_splashes") return m_anchorWater.bursts;
-        if (name == "anchor_sand") return m_scene ? double(m_scene->particlesAlive(m_sand)) : 0.0;
+        if (name == "anchor_sand") return m_sand.live();
         // The Jet 190's at her helm, the Bowrider's everywhere else.
         if (name == "gate") return screenGate().share;
         if (name == "gate_deg") return glm::degrees(ScreenGate::angles(screenGate().share).x);
@@ -9787,7 +9789,7 @@ private:
         resetPropWash();
         showLaunch(next == Vessel::Bowrider);
         if (!on) hideCruiserModules();
-        for (auto id : {m_froth, m_crestSpray, m_bubbles, m_sand}) m_scene->setParticlesVisible(id, false);
+        for (auto id : {m_froth, m_crestSpray, m_bubbles, m_anchorDrops}) m_scene->setParticlesVisible(id, false);
         for (auto wake : {m_wake, m_cruiserWake, m_yachtWake}) m_scene->setWake(wake, {}, {0, -1}, 0);
         m_helm = atHelm;
         m_follow = wasFollowing;
@@ -12777,6 +12779,7 @@ private:
     WashStreams m_wash;
     IdleWater m_idleWater;
     AnchorWater m_anchorWater;
+    SandCloud m_sand;
     PassId m_streamPass{};
     DriveWash m_craftWash;
     float seaLevel(glm::vec3 at) const { return m_desc.level + waterAt({at.x, at.z}); }
@@ -12800,7 +12803,8 @@ private:
     void resetPropWash() {
         m_idleWater.clear(*m_scene);
         m_anchorWater.clear(*m_scene);
-        for (auto id : {m_froth, m_crestSpray, m_bubbles, m_sand}) m_scene->restartParticles(id);
+        m_sand.clear(*m_scene);
+        for (auto id : {m_froth, m_crestSpray, m_bubbles, m_anchorDrops}) m_scene->restartParticles(id);
         m_wash.clear(*m_scene);
     }
 
@@ -12937,7 +12941,7 @@ private:
             resetPropWash();
         else if (submerged != m_lensWet)
             // Particles composite after the water pass. Never draw the air layer through the interface.
-            for (auto id : {m_froth, m_crestSpray, m_bubbles, m_sand}) m_scene->restartParticles(id);
+            for (auto id : {m_froth, m_crestSpray, m_bubbles, m_anchorDrops}) m_scene->restartParticles(id);
         if (submerged && !m_lensWet && stormSky()) m_scene->restartParticles(m_mist);
         m_lensWet = submerged;
         m_washEnabled = active;
@@ -12947,16 +12951,18 @@ private:
             bowSpray().finishFrame(*m_scene, submerged);
         m_scene->setParticlesVisible(m_froth, active && !submerged);
         m_scene->setParticlesVisible(m_crestSpray, active && !submerged);
+        m_scene->setParticlesVisible(m_anchorDrops, active && !submerged);
         m_scene->setParticlesVisible(m_bubbles, active && submerged);
-        m_scene->setParticlesVisible(m_sand, active && submerged);
         if (!active) return;
         const float away = glm::distance(eye, glm::vec3(m_boat.transform[3]));
         const float density = glm::clamp(settings.particleDensity, 0.f, 1.f);
         idleWater(away, submerged ? density : 0.f);
         const auto level = [this](glm::vec3 p) { return washLevel(p); };
         m_anchorWater.update(*m_scene, m_craft.anchor,
-                             {m_sprayDt, density * (1.f - glm::smoothstep(50.f, 90.f, away)), submerged, m_bodyCurrent, m_crestSpray,
-                              m_bubbles, m_sand}, m_sprayRandom, level);
+                             {m_sprayDt, density * (1.f - glm::smoothstep(50.f, 90.f, away)), submerged, m_bodyCurrent, m_anchorDrops,
+                              m_bubbles}, m_sprayRandom, level);
+        m_sand.update(*m_scene, m_craft.anchor, washMedium(), m_bodyCurrent, submerged ? 1.f - glm::smoothstep(14.f, 22.f, away) : 0.f,
+                      m_sprayDt);
         m_wash.begin({.medium = washMedium(), .current = m_washCurrent, .dt = m_sprayDt,
                       .amount = 1.f - glm::smoothstep(70.f, 130.f, away)});
         feedWash();
@@ -14151,7 +14157,7 @@ private:
     bool m_shores = true;
     // The boat's wake and spray, and the boat under way (a body, an engine, a rudder).
     WakeId m_wake, m_yachtWake;
-    ParticleSystemId m_froth, m_crestSpray, m_bubbles, m_sand;
+    ParticleSystemId m_froth, m_crestSpray, m_bubbles, m_anchorDrops;
     glm::mat4 m_propPose{1.f};
     Random m_sprayRandom{5749};
     float m_sprayDt = 0.f;

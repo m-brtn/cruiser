@@ -62,10 +62,13 @@ public:
         if (!tube) return quench::Error{tube.error()};
         if (!ribbon) return quench::Error{ribbon.error()};
         if (!grain) return quench::Error{grain.error()};
+        m_grain = *grain;
         for (auto& d : m_drives)
             for (auto* p : {&d.now, &d.before}) p->create(scene, *tube, *ribbon, surface, *grain);
         return {};
     }
+
+    quench::render::TextureId grain() const { return m_grain; } // WashPlume::noise
 
     // Forget everything: another vessel, a jump.
     void clear(quench::render::Scene& scene) {
@@ -526,6 +529,7 @@ private:
     std::array<Section, 128> m_trail{};
     std::size_t m_tip = 0;
     float m_shed = 0.f;
+    quench::render::TextureId m_grain{};
     PlumePass m_pass;
     Frame m_frame;
     std::array<int, kDrives> m_live{};

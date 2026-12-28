@@ -27,6 +27,7 @@
 #include <demo_inlay_shaders.h>
 #include <demo_plants_shaders.h>
 #include <demo_plume_shaders.h>
+#include <demo_silt_shaders.h>
 #include <demo_propwash_shaders.h>
 #include <demo_sailcloth_shaders.h>
 #include <demo_sand_shaders.h>
@@ -243,6 +244,7 @@ Result<void> DemoGame::init(App& app) {
     Slices::breathe();
     const auto wash = solid(shaders::demo_propwash, "propeller wash", {});
     const auto plume = solid(shaders::demo_plume, "aerated streams", {});
+    const auto silt = solid(shaders::demo_silt, "sand cloud", {});
     Slices::breathe();
     surface = m_renderer->addSurface({
         .vertexShader = shaders::demo_cayprop.find("surface_vs"),
@@ -255,7 +257,7 @@ Result<void> DemoGame::init(App& app) {
     if (!surface) return Error{surface.error()};
     m_context.emplace(Context{app,  *m_renderer, checker, plants, canopy,     shore,      sand,  breaker,
                               wash, *surface,    bridge,  inlay,  cay,        garden,     cloth, bulkhead,
-                              hull, plume,       bay,     *woods, *woodShade, *hillGrass, *yard, *yardRig});
+                              hull, plume,       silt,    bay,     *woods, *woodShade, *hillGrass, *yard, *yardRig});
     m_context->cruiserMenu = std::move(m_graphics);
     m_context->strategyWidth = m_flags.strategyWidth;
     m_context->detailHud = m_flags.fps;
