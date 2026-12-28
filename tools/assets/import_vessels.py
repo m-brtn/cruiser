@@ -9,7 +9,7 @@ from pathlib import Path
 import sys
 from copy import deepcopy
 
-from rig_vessels import LUFFS, bind_bimini, bind_cord, bind_gate, bind_harness, bind_helm, bind_lanyard, bind_lashings, bind_sail, bind_tilt, sort_lamps
+from rig_vessels import LUFFS, bind_bimini, bind_cord, bind_gate, bind_harness, bind_helm, bind_lanyard, bind_lashings, bind_sail, bind_tilt, bind_whips, sort_lamps
 
 ROOT = Path(__file__).resolve().parents[2]
 DEST = ROOT / "assets_src/vessels"
@@ -147,8 +147,10 @@ for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "s
                 elif member in ("angler-harness", "bowrider-harness", "squall-33-harness-port",
                                 "squall-33-harness-stbd"):
                     blob = bind_harness(blob, member)
+                elif member in ("angler-deck", "sport-cruiser-rig"):
+                    blob = bind_whips(blob, member)
                 elif member == "squall-33-hull":
-                    blob = sort_lamps(blob, member)
+                    blob = bind_whips(sort_lamps(blob, member), member)
                 elif member == "squall-33-radio-cord":
                     blob = bind_cord(blob, member, base[1], lod)
                 elif member in ("angler-tilt", "bowrider-tilt"):

@@ -6712,6 +6712,8 @@ public:
         if (name == "bow_tilt_lod") return m_launchGear.tilt.lod;
         if (name == "bow_gate_lod") return m_launchGear.gate.lod;
         if (name == "bow_lanyard_lod") return m_launchGear.lanyard.lod;
+        if (name == "aerial_mm") return m_aerials ? 1000 * m_aerials->swing() : 0;
+        if (name == "aerial_aft_mm") return m_aerials ? 1000 * m_aerials->rods[0].bend().z : 0;
         if (name == "lanyard_lean") return m_lanyard.lean();
         if (name == "lanyard_mm") return 1000 * m_lanyard.length(Lanyard::bowrider);
         if (name == "bow_mount_lod") return m_launchGear.mount.lod;
@@ -7555,6 +7557,7 @@ private:
         float lastDriveAngle = 0.f, lastTilt = 0.f;
         std::optional<PilotGear> pilot;
         std::optional<AnglerGear> angler;
+        std::optional<Whips> aerials; // the Angler's
         std::optional<FleetLights> berthLights;
         std::vector<WorkHelm> stations;
         std::optional<HelmStation> helm;
@@ -7697,6 +7700,7 @@ private:
                 }
                 a.lamp = scene.addLight({.intensity = 0.f});
                 if (kind == HarbourBoat::Angler) {
+                    a.aerials.emplace(Whips::angler);
                     for (int level = 0; level < 4; ++level) {
                         const auto leg = m_scans->loadModel(std::format("vessels/angler-drive-lod{}.qmodel", level), 1.f);
                         const auto rotor =
@@ -8038,6 +8042,10 @@ private:
                         m_scans->setJointPalette(level[Anchorage::gear], 0, FleetBoat::gearPose(tilt), cut);
                     a.lastDriveAngle = angle;
                     a.lastTilt = tilt;
+                    if (cut || a.rotorLod < 2) {
+                        bendAerials(*a.aerials, pose, live);
+                        m_scans->setJointPalette(level[Anchorage::deck], 0, a.aerials->pose(cockpit::anglerOrigin), cut);
+                    }
                 }
                 for (size_t i = 0; a.rotorLod >= 0 && i < FleetBoat::outboards.size(); ++i) {
                     const float x = FleetBoat::outboards[i];
@@ -8242,6 +8250,8 @@ private:
     ScreenGate m_launchGate;
     Lanyard m_lanyard; // of her stop switch
     std::optional<glm::vec3> m_lanyardPace; // of the switch a tick ago
+    std::optional<Whips> m_aerials;         // of the boat under way
+    const Whips::Pair* m_aerialsOf = nullptr;
     double m_lanyardTime = 0;
     OutboardCooling m_launchCooling;
     static constexpr float yachtPropSpeed = 32.f, cruiserPropSpeed = 114.f, outboardPropSpeed = 131.f;
@@ -8360,6 +8370,7 @@ private:
                 continue;
             }
             ++m_yard.hulls;
+            if (ship.hull.rig.lod < 2) bendAerials(ship.hull.aerials, pose, false);
             ship.hull.pose(*m_scene, pose, RoofPanel{}.pose(), eye, 0, false, lit, ship.lamps);
             ship.locker.pose(*m_scene, pose, range);
             const auto sea = m_ashore.custom(boatwater::packed(tint), ship.rise > 0 ? -10.f : pose[3].y);
@@ -8382,6 +8393,7 @@ private:
                          m_roof.shut());
         m_express.backlight(*m_scene, model);
         if (m_express.deck(m_planks, model)) m_scene->setMaterial(m_teakFinish, m_planks);
+        bendAerials(m_sportRig.aerials, model, &ship == this && !m_strategy);
         m_sportRig.pose(*m_scene, model, m_roof.pose(), eye, radarAngle(), inside, m_sportLit,
                         m_sportLamps);
     }
@@ -8393,6 +8405,33 @@ private:
         m_lanyardPace.reset();
         return false;
     }
+    // The whip aerials of the boat under way bend in the ticks of her physics.
+    void swingAerials(const quench::BoatDynamics::Motion& body) {
+        const auto* pair = m_craft.type == FleetBoat::Squall             ? &Whips::squall
+                           : m_craft.type == FleetBoat::Angler           ? &Whips::angler
+                           : !m_craft && m_model == Vessel::Cruiser      ? &Whips::sport
+                                                                         : nullptr;
+        if (pair != m_aerialsOf) {
+            m_aerials.reset();
+            if (pair) m_aerials.emplace(*pair);
+            m_aerialsOf = pair;
+        }
+        if (!pair) return;
+        const glm::vec3 shift(0, -kHullCentre, pair == &Whips::squall ? -Rib::aft : 0.f);
+        const auto axes = glm::mat3_cast(body.rotation);
+        m_aerials->step(body.velocity, body.angular, axes, shift, windAt(body.position + axes * glm::vec3(0, 3, 0)), kTick);
+        m_aerials->when = sectionTime;
+    }
+    // Those of a hull on show: as her physics left them, or in the wind at her mooring.
+    void bendAerials(Whips& own, const glm::mat4& pose, bool live) {
+        if (live && m_aerials && std::abs(sectionTime - m_aerials->when) < .25) {
+            own = *m_aerials;
+            return;
+        }
+        own.rest(glm::mat3(pose), windAt(glm::vec3(pose * glm::vec4(0, 3, 0, 1))), float(sectionTime - own.when));
+        own.when = sectionTime;
+    }
+
     // The lanyard of the stop switch swings with the deck it hangs from.
     void swingLanyard(const quench::BoatDynamics::Motion& body) {
         if (!lanyardInSight()) return;
@@ -10661,6 +10700,7 @@ private:
         }
         dock.model.hangCord(f.transform, float(sectionTime - dock.cordTime));
         dock.cordTime = sectionTime;
+        if (dock.model.aerials) bendAerials(*dock.model.aerials, f.transform, false);
         dock.model.place(*m_scans, f.transform, glm::distance(eye, glm::vec3(f.transform[3])), 0, cameraCut,
                          {m_displaySurface, 0, 0, false, m_sailSurface, m_bulkheadSurface, m_lampsOn});
         dock.model.switchLamps(m_lampsOn, false, 0.f);
@@ -12391,6 +12431,7 @@ private:
 #else
             const float detailDistance = glm::distance(camera.eye(), glm::vec3(pose[3]));
 #endif
+            if (m_craft.aerials) bendAerials(*m_craft.aerials, pose, true);
             m_craft.place(*m_scans, pose, detailDistance, jumped ? 0.f : float(passed),
                           jumped || cameraCut, {m_displaySurface, m_throttle, m_boatSpeed, capsized(), m_sailSurface,
                                                 m_bulkheadSurface, m_lampsOn, m_keyOff ? 0.f : m_revs.ratio(0),
@@ -12879,6 +12920,7 @@ private:
                                                 v3(bodies.GetAngularVelocity(m_hull))};
         };
         if (!m_craft && m_model == Vessel::Bowrider && !m_strategy) swingLanyard(motion());
+        if (!m_strategy) swingAerials(motion());
         if (const auto mount = riderMount(); (m_craft || mount) && !capsized()) {
             const auto body = motion();
             if (mount) m_deckCamera.step(*mount, body, kHullCentre, kTick);

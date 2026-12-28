@@ -2,6 +2,7 @@
 
 import json
 import math
+import re
 import struct
 from pathlib import Path
 
@@ -268,6 +269,159 @@ def bind_cord(blob, member, index, lod):
     if len(used) != spans + 1 or worst > .05:
         raise ValueError(f"{member} LOD {lod}: joints {sorted(used)}, a vertex {1000*worst:.0f} mm off the cord")
     return blob
+
+
+WHIPS = {"angler-deck": "angler", "sport-cruiser-rig": "sport", "squall-33-hull": "squall"}
+WHIP_JOINTS = 7
+
+
+def whip_rods(boat):
+    """Foot and tip of a boat's two whip aerials, port first, in the frame of the pack, as src/sections/Whips.h bends them."""
+    header = (Path(__file__).parents[2]/"src/sections/Whips.h").read_text()
+    if f"joints = {WHIP_JOINTS}, " not in header:
+        raise ValueError("src/sections/Whips.h has another number of joints")
+    table = re.search(rf"Pair {boat}\{{(.*?)\}};", header, re.S)[1]
+    points = [[float(v.strip().rstrip("f")) for v in p.split(",")] for p in re.findall(r"V\(([^)]*)\)", table)]
+    if len(points) != 4:
+        raise ValueError(f"src/sections/Whips.h: {len(points)} points for the aerials of the {boat}")
+    return (points[0], points[1]), (points[2], points[3])
+
+
+def bind_whips(blob, member):
+    """Hang the rods of the two whip aerials on seven joints each. The rest of the member stays rigid.
+
+    The rods come as long cones. They are cut across at the joints, or a bent rod would stay a straight stick.
+    """
+    size, = struct.unpack_from("<I", blob, 12)
+    doc = json.loads(blob[20:20+size])
+    data = bytearray(blob[28+size:])
+    node, = (n for n in doc["nodes"] if n["name"] == member)
+    prims = doc["meshes"][node["mesh"]]["primitives"]
+    rods = []
+    for foot, tip in whip_rods(WHIPS[member]):
+        reach = math.dist(foot, tip)
+        rods.append((foot, [(b-a) / reach for a, b in zip(foot, tip)], reach))
+
+    def along(rod, p):
+        """The height of a point on the rod's line and how far it stands off that line."""
+        foot, axis, _ = rod
+        d = [a-b for a, b in zip(p, foot)]
+        s = sum(a*b for a, b in zip(d, axis))
+        return s, math.sqrt(max(0., sum(a*a for a in d) - s*s))
+
+    def view(accessor):
+        accessor = doc["accessors"][accessor]
+        span = doc["bufferViews"][accessor["bufferView"]]
+        return accessor, span.get("byteOffset", 0) + accessor.get("byteOffset", 0), span.get("byteStride")
+
+    def append(raw, count, kind, component, **more):
+        data.extend(bytes(-len(data) % 4))
+        doc["bufferViews"].append(dict(buffer=0, byteLength=len(raw), byteOffset=len(data)))
+        data.extend(raw)
+        doc["accessors"].append(dict(bufferView=len(doc["bufferViews"])-1, count=count, type=kind,
+                                     componentType=component, **more))
+        return len(doc["accessors"])-1
+
+    layout = dict(POSITION=3, NORMAL=3, TEXCOORD_0=2, COLOR_0=3)
+    extra, highest = [], [0., 0.]
+    for prim in prims:
+        if set(prim["attributes"]) != set(layout):
+            raise ValueError(f"{member}: a part has the attributes {sorted(prim['attributes'])}")
+        fields = [(view(prim["attributes"][k]), n) for k, n in layout.items()]
+        assert all(a["componentType"] == 5126 for (a, _, _), _ in fields)
+        (accessor, first, stride), _ = fields[0]
+        near = {}
+        for v in range(accessor["count"]):
+            p = struct.unpack_from("<3f", data, first + v * (stride or 12))
+            for k, rod in enumerate(rods):
+                s, off = along(rod, p)
+                if off < .016 and -.4 < s < rod[2] + .04:
+                    near[v] = k, s
+        faces, start, _ = view(prim["indices"])
+        assert faces["componentType"] == 5125
+        index = struct.unpack_from(f"<{faces['count']}I", data, start)
+        kept, moved = [], []
+        for t in zip(*[iter(index)]*3):
+            on = [near.get(v) for v in t]
+            # What ends at the foot belongs to its mount.
+            whole = all(on) and len({k for k, _ in on}) == 1 and max(s for _, s in on) > .02
+            (moved if whole else kept).append(t)
+        if not moved:
+            continue
+
+        def corner(v):
+            out = []
+            for (_, at, step), n in fields:
+                out += struct.unpack_from(f"<{n}f", data, at + v * (step or 4*n))
+            return out
+
+        triangles = []
+        for t in moved:
+            k = near[t[0]][0]
+            pieces = [[corner(v) for v in t]]
+            for joint in range(WHIP_JOINTS - 1):
+                level = rods[k][2] * joint / (WHIP_JOINTS - 1)
+                cut = []
+                for face in pieces:
+                    side = [along(rods[k], c[:3])[0] - level for c in face]
+                    if min(side) > -1e-5 or max(side) < 1e-5:
+                        cut.append(face)
+                        continue
+                    below, above = [], []
+                    for i, (a, p) in enumerate(zip(face, side)):
+                        b, q = face[i-1], side[i-1]
+                        if p * q < 0:
+                            mix = [u + (w-u) * p / (p-q) for u, w in zip(a, b)]
+                            length = math.hypot(*mix[3:6])
+                            mix[3:6] = [u / length for u in mix[3:6]]
+                            below.append(mix)
+                            above.append(mix)
+                        if p <= 0:
+                            below.append(a)
+                        if p >= 0:
+                            above.append(a)
+                    cut += below, above
+                pieces = cut
+            pieces = [[f[0], f[i], f[i+1]] for f in pieces for i in range(1, len(f)-1)]
+            triangles += pieces
+            highest[k] = max(highest[k], *(along(rods[k], c[:3])[0] for f in pieces for c in f))
+        index, table = [], {}
+        for face in triangles:
+            for c in face:
+                index.append(table.setdefault(tuple(round(v, 6) for v in c), len(table)))
+        struct.pack_into(f"<{3*len(kept)}I", data, start, *(v for t in kept for v in t))
+        faces["count"] = 3*len(kept)
+        attributes, first = {}, 0
+        for name, n in layout.items():
+            columns = [c[first:first+n] for c in table]
+            first += n
+            bounds = dict(min=[min(c) for c in zip(*columns)], max=[max(c) for c in zip(*columns)])
+            attributes[name] = append(struct.pack(f"<{n*len(columns)}f", *(v for c in columns for v in c)),
+                                      len(columns), f"VEC{n}", 5126, **(bounds if name == "POSITION" else {}))
+        extra.append(dict(attributes=attributes, material=prim["material"],
+                          indices=append(struct.pack(f"<{len(index)}I", *index), len(index), "SCALAR", 5125)))
+    if not extra or any(abs(h - rod[2]) > .04 for h, rod in zip(highest, rods)):
+        raise ValueError(f"{member}: rods {highest} of the length {[r[2] for r in rods]}")
+    if any(doc["accessors"][p["indices"]]["count"] == 0 for p in prims):
+        raise ValueError(f"{member}: a finish holds nothing but the aerials")
+    rigid = len(prims)
+    prims += extra
+    doc["buffers"][0]["byteLength"] = len(data)
+    meta = json.dumps(doc, separators=(",", ":")).encode()
+    meta += b" " * (-len(meta) % 4)
+    blob = struct.pack("<4sIII4s", b"glTF", 2, 28+len(meta)+len(data), len(meta), b"JSON") + meta
+    blob += struct.pack("<I4s", len(data), b"BIN\0") + data
+
+    def carrier(i, p, uv):
+        k = min(range(2), key=lambda k: along(rods[k], p)[1])
+        f = min(1., max(0., along(rods[k], p)[0] / rods[k][2])) * (WHIP_JOINTS - 1)
+        j = min(int(f), WHIP_JOINTS - 2)
+        return (k*WHIP_JOINTS + j, k*WHIP_JOINTS + j + 1), f - j
+
+    identity = [float(i % 5 == 0) for i in range(16)]
+    names = [f"{side} whip {k}" for side in ("Port", "Starboard") for k in range(WHIP_JOINTS)]
+    return skin(blob, member, [dict(name=n) for n in names], [identity] * len(names),
+                [None] * rigid + [0] * len(extra), carrier=carrier)
 
 
 def hinge(name, spec, shift):

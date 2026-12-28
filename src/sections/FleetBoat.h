@@ -11,6 +11,7 @@
 #include "SailPrint.h"
 #include "SailRig.h"
 #include "ScreenGate.h"
+#include "Whips.h"
 
 #include <quench/physics/BoatDynamics.h>
 #include <quench/physics/Buoyancy.h>
@@ -115,6 +116,7 @@ struct FleetBoat {
     RoofHatch hatch;   // The Squall's, closed when she is launched.
     RadioCord cord;    // The lead of her radio, which swings with the boat.
     std::optional<V> cordPace; // of its hook at the last tick
+    std::optional<Whips> aerials; // the Squall's; the anchorage holds the Angler's
     std::array<float, 2> awash{}; // How deep her collar lies in the water, port and starboard, 0 to 1.
     std::array<OutboardCooling, 3> cooling; // Each has its own pump: the outer two come out of the water first.
     float airTime = 0.f;
@@ -327,6 +329,7 @@ struct FleetBoat {
             return;
         }
         if (type == Squall) {
+            aerials.emplace(Whips::squall);
             member(Body, "squall-33-hull");
             member(Wheel, "squall-33-wheel");
             for (int i = 0; i < Rib::Members; ++i) {
@@ -934,7 +937,7 @@ struct FleetBoat {
         };
         // Joints move in the frame of the cooked model.
         const auto bend = [&](Rib::Member member, auto joints, V from) {
-            const auto id = models[lod][Gear + member];
+            const auto id = models[lod][int(Gear) + int(member)];
             if (!id) return;
             const M in = glm::translate(M(1), -from), out = glm::translate(M(1), from);
             for (auto& joint : joints) joint = out * joint * in;
@@ -951,11 +954,14 @@ struct FleetBoat {
             draw(Gear + i, pose);
         }
         bend(Rib::Cord, cord.pose(), Rib::packOrigin);
+        if (aerials) assets.setJointPalette(models[lod][Body], 0, aerials->pose(Rib::packOrigin), cut);
         for (int i = 0; i < 2; ++i) {
             const float x = Rib::sides[i], steer = control.helm * dynamics.drives[i].helm;
             const M leg = Rib::raised(x, tilt.angle, steer);
             const auto gear = Rib::gear(x, tilt.angle, steer);
-            const auto part = [&](Rib::Member first, const M& pose) { draw(Gear + first + i, pose, Rib::engineOrigin); };
+            const auto part = [&](Rib::Member first, const M& pose) {
+                draw(int(Gear) + int(first) + i, pose, Rib::engineOrigin);
+            };
             part(Rib::Pedestal, glm::translate(M(1), V(x, 0, 0)));
             part(Rib::Head, Rib::steered(x, steer));
             part(Rib::Rams, gear.rams);
