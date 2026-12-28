@@ -218,6 +218,64 @@ bool anglerJoints(const std::filesystem::path& dir) {
     }
     return true;
 }
+// Check the actual strips sent to Quench. Both cameras share the deck but the centres of their cuts differ.
+bool squallSteps(const auto& model, int lod) {
+    const auto outside = squall.fit(glm::mat4(1.f)), inside = squallCabin.fit(glm::mat4(1.f));
+    const auto covered = [](const auto& hull, glm::vec3 p) {
+        p -= glm::vec3(hull.transform[3]);
+        if (std::abs(p.y) >= hull.halfHeight) return false;
+        const float x = std::abs(p.x);
+        for (const auto& s : hull.shelves)
+            if (p.y > s.bottom && p.z > s.bow && p.z < s.stern && x < s.outer &&
+                x >= s.inner + s.innerSlope * (p.z - s.bow))
+                return true;
+        return false;
+    };
+    // Test the edges of the foam, including the corners of the slanting steps. A check at the middle of
+    // each triangle can miss the whole exposed strip beside the tube.
+    int seen[2]{};
+    for (const auto& mesh : model.meshes) {
+        if (model.materials.at(mesh.material).name != "Cruiser / Squall trim") continue;
+        for (const auto& v : mesh.vertices) {
+            const auto p = v.position - squallOrigin;
+            const bool aisle = p.z > .18f && p.z < 2.85f && p.y > -.027f && p.y < -.012f && std::abs(p.x) > .85f;
+            const bool upper = p.z > 3.04f && p.z < 3.54f && p.y > .54f && p.y < .57f && std::abs(p.x) < 1.07f;
+            const bool lower = p.z > 3.60f && p.z < 3.9f && p.y > .17f && p.y < .19f;
+            if (!aisle && !upper && !lower) continue;
+            if (!covered(outside, p) || !covered(inside, p)) {
+                std::cerr << "Squall 33 L" << lod << " exposed tread at " << p.x << ", " << p.y << ", " << p.z << '\n';
+                return false;
+            }
+            seen[p.x > 0] |= aisle ? 1 : upper ? 2 : 4;
+        }
+    }
+    if (seen[0] != 7 || seen[1] != 7) {
+        std::cerr << "Squall 33 L" << lod << " missing aisle or step samples\n";
+        return false;
+    }
+    // At its lowest edge each strip must start inside the skin or tube, even at the last station.
+    for (const auto& s : squallDeck) {
+        Cut span{};
+        span.bow = s.bow;
+        span.stern = s.stern;
+        Slice skin;
+        for (const auto& mesh : model.meshes) skin.include(mesh, squallOrigin, s.bottom, span);
+        for (int i = 0; i <= stations; ++i)
+            if (std::min(skin.left[i], skin.right[i]) < s.outer + .02f) {
+                std::cerr << "Squall 33 L" << lod << " cut outside the skin at height " << s.bottom << ", station " << i
+                          << '\n';
+                return false;
+            }
+    }
+    // Keep the sea below the steps, in the engine gap, along the slant and behind the tubes.
+    for (auto p : {glm::vec3{.80f, .12f, 3.72f}, {.58f, .3f, 3.58f}, {.72f, .22f, 3.82f}, {1.15f, .22f, 4.30f}})
+        if (covered(outside, p) || covered(inside, p)) {
+            std::cerr << "Squall 33 cut in open water at " << p.x << ", " << p.y << ", " << p.z << '\n';
+            return false;
+        }
+    return true;
+}
+
 // Her soles lie under the waterline: no sea may stand on any of them. At every height the cut has to keep inside her
 // skin, or a hole would show beside her vee.
 bool squallSoles(const std::filesystem::path& dir) {
@@ -245,19 +303,20 @@ bool squallSoles(const std::filesystem::path& dir) {
             return false;
         }
     }
-    // The aisles between the bar and the tubes, whose inner side meets the deck at .87 m.
-    for (float z = .3f; z < squall.stern; z += .1f)
-        if (across(squall, z, -.02f) < .89f) {
-            std::cerr << "Squall 33 aisle outside the cut at " << z << '\n';
-            return false;
-        }
     // Both cuts end over the crest, the one for an eye in the wheelhouse at its roof.
     const float crest = Rib::tubes.back().centre.y + FleetBoat::hullCentre + Rib::tubeRadius;
     if (squall.top < crest + .2f || squallCabin.top < 1.9f) return false;
-    std::ifstream in(dir / "squall-33-hull-lod0.qmodel", std::ios::binary);
-    const std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>{in}, {});
-    const auto model = quench::assets::readModel(bytes);
-    if (!model) return false;
+    const auto read = [&](int lod) {
+        std::ifstream in(dir / ("squall-33-hull-lod" + std::to_string(lod) + ".qmodel"), std::ios::binary);
+        const std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>{in}, {});
+        return quench::assets::readModel(bytes);
+    };
+    for (int lod = 3; lod > 0; --lod) {
+        const auto level = read(lod);
+        if (!level || !squallSteps(*level, lod)) return false;
+    }
+    const auto model = read(0);
+    if (!model || !squallSteps(*model, 0)) return false;
     // From inside the box ends behind the walls of the wheelhouse and the cabin, up to the height of a man's chest.
     for (const auto& m : model->meshes) {
         if (model->materials.at(m.material).name != "Cruiser / Squall cabin") continue;

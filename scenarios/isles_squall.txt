@@ -1,0 +1,44 @@
+# A hard turn to port at 18 knots brings the wash up to the port step. Then look down the two aisles.
+section isles
+windows off
+set cruise squall
+set quality medium
+set clouds off
+set sea fresh
+set time_of_day 14
+set boat_x -1720
+set boat_z -2750
+set boat_yaw -118
+set follow 1
+set helm_hud 0
+until outboard_ready == 1 15
+until assets_loading == 0 60
+until bay_ready == 1 60
+wait .5
+expect fleet_route == 16
+down W
+until boat_speed > 3.8 12
+down A
+wait 2
+camera -86 25 14.5
+wait .35
+expect boat_roll > 10
+expect boat_speed > 8
+expect cockpit_cut_height > 1.3
+expect cockpit_cut_height < 1.4
+expect cockpit_shelves == 4
+expect water_wake_map == 1
+capture steps.png
+wait 1
+up A
+camera -45 66 12
+wait .8
+expect boat_speed > 10
+expect cockpit_shelves == 4
+capture aisles.png
+camera 48 6 16
+wait 1
+expect boat_speed > 12
+capture forefoot.png
+up W
+quit

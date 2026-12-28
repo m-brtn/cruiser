@@ -6465,12 +6465,12 @@ public:
         }
         if (name == "boat_tilt") return double(m_boat.tilt);
         if (name == "collar_sea") return collarSea();
-        if (name == "cockpit_cut" || name == "cockpit_cut_height")
-            return [&](const auto& desc) {
-                if constexpr (requires { desc.dryHull; })
-                    return 2. * (name == "cockpit_cut" ? desc.dryHull.halfLength : desc.dryHull.halfHeight);
-                return 0.;
-            }(m_desc);
+        if (name == "cockpit_cut") return 2. * m_desc.dryHull.halfLength;
+        if (name == "cockpit_cut_height") return 2. * m_desc.dryHull.halfHeight;
+        if (name == "cockpit_shelves") {
+            const auto& shelves = m_desc.dryHull.shelves;
+            return double(std::count_if(shelves.begin(), shelves.end(), [](const auto& s) { return s.outer > 0.f; }));
+        }
         if (name == "boat_capsized") return double(capsized());
         if (name == "boat_throttle") return double(m_throttle);
         if (name == "boat_rudder") return double(m_rudder);
@@ -12431,36 +12431,24 @@ private:
         return double(most);
     }
 
-    // Also build against the older pinned engine until its next update.
-    template <class Desc>
-    void fitDryHull(Desc& desc) const {
-        if constexpr (requires { desc.dryHull; }) {
-            // Leave the cat's tunnel, outside footwells and flooded boats wet.
-            desc.dryHull = {};
-            if (isYacht() || flying() || capsized()) return;
-            const auto apply = [&](const cockpit::Cut& cut) {
-                const glm::vec3 offset(0, .5f * (cut.bottom + cut.top), .5f * (cut.bow + cut.stern));
-                desc.dryHull = {.transform = glm::translate(m_boat.transform, offset),
-                                .halfLength = .5f * (cut.stern - cut.bow),
-                                .halfHeight = .5f * (cut.top - cut.bottom),
-                                .halfWidths = cut.widths,
-                                .keelWidths = cut.keel,
-                                .veeHeight = cut.vee};
-            };
-            switch (m_craft.type) {
-            case FleetBoat::Thunder: return apply(cockpit::thunder);
-            case FleetBoat::Pilot: return apply(cockpit::pilot);
-            case FleetBoat::Angler: return apply(cockpit::angler);
-            case FleetBoat::Jet: return apply(cockpit::jet);
-            case FleetBoat::Sloop: return apply(cockpit::sloop);
-            case FleetBoat::Squall: {
-                const glm::vec3 eye(glm::inverse(m_boat.transform) * glm::vec4(camera.eye(), 1));
-                return apply(cockpit::inSquall(eye) ? cockpit::squallCabin : cockpit::squall);
-            }
-            case FleetBoat::None: return apply(m_cruiser ? cockpit::sport : cockpit::launch);
-            case FleetBoat::Tiki:
-            case FleetBoat::Spark: return;
-            }
+    void fitDryHull(water::WaterDesc& desc) const {
+        // Leave the cat's tunnel, outside footwells and flooded boats wet.
+        desc.dryHull = {};
+        if (isYacht() || flying() || capsized()) return;
+        const auto apply = [&](const cockpit::Cut& cut) { desc.dryHull = cut.fit(m_boat.transform); };
+        switch (m_craft.type) {
+        case FleetBoat::Thunder: return apply(cockpit::thunder);
+        case FleetBoat::Pilot: return apply(cockpit::pilot);
+        case FleetBoat::Angler: return apply(cockpit::angler);
+        case FleetBoat::Jet: return apply(cockpit::jet);
+        case FleetBoat::Sloop: return apply(cockpit::sloop);
+        case FleetBoat::Squall: {
+            const glm::vec3 eye(glm::inverse(m_boat.transform) * glm::vec4(camera.eye(), 1));
+            return apply(cockpit::inSquall(eye) ? cockpit::squallCabin : cockpit::squall);
+        }
+        case FleetBoat::None: return apply(m_cruiser ? cockpit::sport : cockpit::launch);
+        case FleetBoat::Tiki:
+        case FleetBoat::Spark: return;
         }
     }
 

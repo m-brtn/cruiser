@@ -977,8 +977,13 @@ Nothing in the fall of the anchor is a recorded motion: `GroundTackle.h` moves a
 long by weight, water, sand and the pull of the boat. Simplified are the chute, which guides the anchor as a rail, the
 couple that turns a pulled plough onto its point, and the bed, which is a height without single rocks to catch on.
 
-Check her with `water_squall`, `water_squall_touch`, `water_hatch_sound`, `water_anchor`, `water_anchor_sound`,
-`windlass_sound`, `rib`, `whips` and `anchor_gear`.
+The cockpit floor lies 26 mm below the design waterline. The [water cut](src/sections/CockpitWater.h) follows the
+vee below it and widens under the aisles. At the stern it follows each step separately, leaving the water around the
+outboards visible. This only clips the rendered sea. The hull, engines and wake still meet the same waves.
+
+Check the treads at all four levels with `cockpit_clearance` and the turn in the great bay with
+[`isles_squall`](scenarios/isles_squall.txt). Other checks include `water_squall`, `water_squall_touch`, `water_hatch_sound`,
+`water_anchor`, `water_anchor_sound`, `windlass_sound`, `rib`, `whips` and `anchor_gear`.
 
 ### Views and graphics
 
