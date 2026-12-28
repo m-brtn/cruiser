@@ -37,6 +37,7 @@
 #include <glm/trigonometric.hpp>
 #include <imgui.h>
 
+#include <SDL3/SDL_hints.h>
 #include <SDL3/SDL_init.h>
 #include <SDL3/SDL_scancode.h>
 #include <SDL3/SDL_touch.h>
@@ -1263,6 +1264,11 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
                                                                            std::span<const std::string_view> args) {
 #ifdef CRUISER_STUDIO
     desc.fixedStep = 1.0 / 24.0;
+#endif
+#if defined(__APPLE__) && TARGET_OS_OSX
+    // Ask SDL to activate a desktop game started from another app on macOS 14+.
+    // Explicit user settings and Quench's later offscreen hint still take precedence.
+    SDL_SetHintWithPriority(SDL_HINT_MAC_BACKGROUND_APP, "0", SDL_HINT_DEFAULT);
 #endif
     // Quench uses this as the preferences folder. Keep existing saves and avoid ':' on Windows.
     desc.name = "Cruiser";

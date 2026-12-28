@@ -408,7 +408,10 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 
 - Inspect the yard in Free cruise with the [free camera](README.md#free-camera). Press U, then Y in the great bay.
   Check the approach, close detail and the waterline in the game. Keep visibility and streaming tied to the eye
-  even when the boat is across the bay. Run `isles_free_flight` after changing the camera or its controls.
+  even when the boat is across the bay. Esc and P open the menu. Resume keeps the flying eye in place.
+  U returns to the vehicle. Run `isles_free_flight` after changing the camera or its controls.
+  For interactive launches on macOS, keep the desktop app in the foreground and omit `--script`.
+  Scripted runs take their input from the scenario.
 - Keep the quay, slip, pier faces, bitts and contact bodies together in
   Saltwind's site plan. Check the installed export with
   `python3 -B tools/assets/import_yard.py ../saltmarsh/Library --check`.

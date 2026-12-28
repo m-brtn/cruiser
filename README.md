@@ -627,7 +627,8 @@ and keeps distant objects in focus for inspection.
 | E / Q | Rise / descend vertically |
 | Left drag or arrows | Look around |
 | Shift / Ctrl | Fast crossing (120 m/s) / fine placement (1 m/s). Normal speed is 8 m/s. |
-| U or Esc | Return to the previous view and resume driving |
+| Esc or P | Open the pause menu and settings. Resume at the same camera position and angle. |
+| U | Return to the previous view and resume driving |
 
 The camera also works in the home lagoon (`--helm`). The yard shortcut is available only in the great bay.
 

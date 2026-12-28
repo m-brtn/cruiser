@@ -3788,7 +3788,15 @@ public:
         cameraCut = true;
     }
 
-    // Consume the exit frame too, so Escape cannot open the pause menu or W start the boat.
+    bool pauseRequested(Context& c, bool active) const {
+        const auto& input = c.app.input();
+        return !c.covered && ((input.keyPressed(SDL_SCANCODE_ESCAPE) &&
+                               (m_menu->open || !tacticalView() || !m_strategy->mapOpen())) ||
+                              input.keyPressed(SDL_SCANCODE_P) ||
+                              (active && ownsGamepad() && input.gamepadPressed(app::GamepadButton::Start)));
+    }
+
+    // Consume the exit frame too, so a held W cannot start the boat.
     bool freeFlightInput(Context& c, float dt) {
         const auto& input = c.app.input();
         // Wait for the flight controls to come up before sharing these keys with the vehicle again.
@@ -3799,10 +3807,13 @@ public:
             return std::ranges::any_of(keys, [&](int key) { return input.keyDown(key); });
         };
         if (m_releaseFlightKeys) m_releaseFlightKeys = moving();
+        // Let the usual pause menu own the camera until Resume, including its live graphics preview.
+        if (m_menu->open) return false;
         if (!c.sceneInput || ImGui::GetIO().WantTextInput) return m_freeFlight.has_value();
         const bool toggle = input.keyPressed(SDL_SCANCODE_U);
+        if ((toggle || m_freeFlight) && !m_freeze && pauseRequested(c, true)) return false;
         if (!m_freeFlight) {
-            if (!toggle || !m_helm || m_strategy || m_rescue || m_menu->open || m_logbook.opened ||
+            if (!toggle || !m_helm || m_strategy || m_rescue || m_logbook.opened ||
                 m_harbourMenu.open || m_transfer.active() || m_drone || m_surveyCamera)
                 return false;
             m_freeFlight = FreeFlight{camera, camera.eye(), m_riderView, m_cockpit};
@@ -3816,7 +3827,7 @@ public:
             camera.distance = 5.f;
             camera.focusFar = true;
             cameraCut = true;
-        } else if (toggle || input.keyPressed(SDL_SCANCODE_ESCAPE)) {
+        } else if (toggle) {
             endFreeFlight();
             m_releaseFlightKeys = moving();
             return true;
@@ -4340,8 +4351,8 @@ public:
     }
     EngineMenu m_engineMenu;
     bool showEngineMenu() const {
-        return m_helmHud && atIgnition() && !m_surveyCamera && !m_transfer.active() && !m_logbook.opened &&
-               !m_menu->open && !m_harbourMenu.open;
+        return m_helmHud && atIgnition() && !m_surveyCamera && !m_freeFlight && !m_transfer.active() &&
+               !m_logbook.opened && !m_menu->open && !m_harbourMenu.open;
     }
     EngineMenu::Layout engineLayout(const app::App& app) const {
         return {app, m_engineMenu.open, hasTilt(), manualStrategy(), m_rescue.has_value()};
@@ -4366,7 +4377,8 @@ public:
             if (m_chart.open) m_chart.draw(c.app, m_menu->hudFont(), camera);
             return;
         }
-        if (m_freeFlight || m_surveyCamera || (!m_helm && !m_strategy) || m_transfer.active()) return;
+        if (m_surveyCamera || (!m_helm && !m_strategy) || m_transfer.active()) return;
+        if (m_freeFlight && !m_menu->open) return;
         if (m_harbour && !m_rescue && !m_menu->open) {
             m_harbourMenu.draw(c.app, m_menu->hudFont(), m_cruiseIndex, !c.app.scripted() && !c.panelsVisible);
             if (m_harbourMenu.open) return;
@@ -4761,10 +4773,7 @@ public:
                         m_pressedPads[pad] = true;
                 }
             }
-            const bool back = !c.covered && ((input.keyPressed(SDL_SCANCODE_ESCAPE) &&
-                                              (m_menu->open || !chart || !m_strategy->mapOpen())) ||
-                                             input.keyPressed(SDL_SCANCODE_P) ||
-                                             (active && ownsGamepad() && input.gamepadPressed(app::GamepadButton::Start)));
+            const bool back = pauseRequested(c, active);
             if (m_harbourMenu.open) {
                 camera = m_pauseView;
                 const auto route = m_harbourMenu.input(c.app, back);
@@ -4829,6 +4838,11 @@ public:
                 }
                 m_menu->open = false;
                 m_pressedPads.fill(false);
+                if (m_freeFlight && action == CruiserMenu::Resume) {
+                    sectionTime = m_clock;
+                    return;
+                }
+                endFreeFlight();
                 if (action == CruiserMenu::Elsewhere) {
                     changeLevel(c);
                     sectionTime = m_clock;

@@ -36,6 +36,41 @@ expect eye_height > 33.9
 expect eye_height < 34.1
 capture yard.png
 
+# Open Graphics in flight. Navigation keys belong to the menu until Resume.
+mark camera_yaw
+mark camera_pitch
+mark camera_x
+mark camera_z
+mark eye_height
+tap Escape
+wait .1
+expect pause_menu == 1
+expect free_flight == 1
+tap Down
+wait .05
+tap Return
+wait .1
+capture settings.png
+tap Escape
+wait .1
+expect pause_menu == 1
+tap Escape
+wait .1
+expect pause_menu == 0
+expect free_flight == 1
+expect d_camera_yaw == 0
+expect d_camera_pitch == 0
+expect d_camera_x == 0
+expect d_camera_z == 0
+expect d_eye_height == 0
+tap P
+wait .1
+expect pause_menu == 1
+tap P
+wait .1
+expect free_flight == 1
+expect pause_menu == 0
+
 # Fly forward and dive. The vehicle stays at the helm position, even while W is held.
 down W
 wait .5
@@ -67,7 +102,7 @@ expect d_boat_x == 0
 expect d_boat_z == 0
 capture dive.png
 down W
-tap Escape
+tap U
 wait .15
 expect boat_throttle == 0
 up W
