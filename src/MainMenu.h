@@ -73,7 +73,7 @@ private:
 
     int optionCount() const;
     int navItems() const;
-    int backRow() const { return m_page == Page::Boats ? SelectBoat : 0; }
+    static constexpr int kBackRow = SelectBoat;
     int pageItems() const;                                 // still drawn while the graphics page fades in
     int items() const;                                     // cards on the page in front, on the settings page also Back
     quench::ui::Rect item(int i) const;                    // where they can be pressed

@@ -26,7 +26,7 @@ void MenuChart::edit(int scene, std::optional<Point> position) {
     held = hovered = -1;
     picks = {};
     picks[scene] = position;
-    confirmed = rejected = dragging = triggerHeld = pad = false;
+    rejected = dragging = triggerHeld = pad = false;
 }
 
 bool MenuChart::clear(Point at) const {
@@ -90,10 +90,8 @@ void MenuChart::fit() {
     centre = glm::clamp(centre, lo, glm::max(lo, g.origin + (g.side - 1) * g.cell - half));
 }
 
-MenuChart::Rect MenuChart::confirmation() const { return Rect::around(confirmAt, Point(174, 44) * u); }
-
 void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu, Rect arrows, float dt) {
-    clicked = confirmed = false;
+    clicked = false;
     const auto& in = app.input();
     using Axis = app::GamepadAxis;
     using Button = app::GamepadButton;
@@ -165,12 +163,12 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu
         held = -1;
         rejected = dragging = false;
     }
-    titleBottom = arrows.max.y + (tall ? 82 : 16) * u;
+    titleBottom = tall ? menu.max.y + 82 * u : arrows.max.y + 32 * u;
     const float side = std::max(46 * u, app.mobile() ? 44.f : 0.f);
     const float mid = std::max(.5f * size.y, titleBottom + 1.55f * side);
     for (int i = 0; i < int(buttons.size()); ++i)
         buttons[i] = Rect::at({arrows.max.x - side, mid + (i - 1.5f) * side + (i == View ? 10 * u : 0)}, Point(side));
-    confirmAt = {safe.x + safe.width * .5f, safe.y + safe.height - 46 * u};
+    hintAt = {safe.x + safe.width * .5f, safe.y + safe.height - 46 * u};
     const auto magnify = [&](Point p, float factor) {
         const Point fixed = world(p);
         const float next = std::clamp(zoom * factor, 1.f, 12.f);
@@ -193,13 +191,7 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu
         fit();
         rejected = false;
     }
-    if (accept && !opening) {
-        if (glm::distance(centre, berth) * scale < 3 * u && clear(berth)) {
-            picks[area] = berth;
-            confirmed = true;
-        } else
-            pick(centre);
-    }
+    if (accept && !opening) pick(centre);
     if (in.wheel().y != 0)
         magnify(in.mousePosition(), std::exp((reverseWheel ? -.15f : .15f) * zoomRate * in.wheel().y));
     hovered = -1;
@@ -221,13 +213,7 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu
             }
         }
         if (released) {
-            if (dragging && !moved && over < 0) {
-                const Point at = world(p);
-                if (picks[scene] && confirmation().contains(p) && confirmation().contains(pressedAt))
-                    confirmed = true;
-                else
-                    pick(at);
-            }
+            if (dragging && !moved && over < 0) pick(world(p));
             if (over == held && held >= 0) {
                 presses[held].tap();
                 clicked = true;
@@ -261,7 +247,8 @@ void MenuChart::pick(Point at) {
     }
 }
 
-void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, const MenuGlass& glass) const {
+void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, const MenuGlass& glass,
+                     bool startFocused) const {
     const auto& grid = *layers[area].grid;
     const auto ink = rgb(0x0d2833, .94f), white = rgb(0xf5ffff), mint = rgb(0x83f1d7);
     const auto type = [&](float size, ui::Color color) {
@@ -330,8 +317,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         for (float x : {-5.f, 5.f}) c.line(p - Point(x, 5) * u, p + Point(x, 5) * u, white, 2 * u);
     }
     if (pad) {
-        const bool atMarker = glm::distance(marker, .5f * window) < 3 * u;
-        const auto action = atMarker ? "Use this point" : "Pick a point";
+        const auto action = startFocused ? "Start" : "Pick a point";
         const char* keys[]{"LS", sony ? "L2 / R2" : "LT / RT", "Y", "A"};
         const char* actions[]{"Pan", "Zoom", "View", action};
         const bool narrow = window.x < 610 * u;
@@ -344,7 +330,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         }
         const float width = narrow ? 312 * u : total + 5 * gap;
         const float high = (narrow ? 82 : 48) * u;
-        const Point mid = confirmAt - Point(0, narrow ? 18 * u : 0);
+        const Point mid = hintAt - Point(0, narrow ? 18 * u : 0);
         const auto bar = Rect::around(mid, {width, high});
         glass.rect(c, bar, background, 12 * u);
         Point pen(bar.min.x + gap, mid.y - (narrow ? 17 * u : 0));
@@ -366,15 +352,8 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         }
         if (rejected) label({mid.x, bar.min.y - 22 * u}, "Choose deeper, open water", white);
     } else {
-        if (picks[area]) {
-            glass.rect(c, confirmation(), rgb(0xffffff, .68f), 11 * u);
-            c.text(confirmation().center(), type(16, rgb(0)), "Use this point", {.5f, .5f});
-        }
-        if (!picks[area] || rejected) {
-            const auto hint = rejected ? "Choose deeper, open water" : "Pick a starting point on the water";
-            const auto pos = confirmation().center() + Point(0, picks[area] ? -46 * u : 0);
-            label(pos, hint, white);
-        }
+        if (!picks[area] || rejected)
+            label(hintAt, rejected ? "Choose deeper, open water" : "Pick a starting point on the water", white);
         glass.rect(c, {buttons[ZoomIn].min, buttons[ZoomOut].max}, background, 12 * u);
         glass.rect(c, buttons[View], background, 12 * u);
         const auto seam = buttons[ZoomIn].max - Point(.5f * buttons[0].size().x, 0);

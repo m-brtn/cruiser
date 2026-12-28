@@ -415,10 +415,11 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   **Back**, Escape or **B** keeps the displayed scene. Each scene has a default point on open water.
   Drag to pan. Use the wheel or the plus and minus on the right to zoom. The layers button below
   them switches between **Relief** and **Chart**.
-  Click or tap open water, then **Use this point** to keep the marker. **Back** discards an unconfirmed marker.
+  Click or tap open water to move the marker. **Start** launches directly at the marker.
+  **Back** keeps the scene and point while you choose a craft or change settings.
   On a controller the tools give way to a guide along the bottom. Pan with the left stick and zoom with
   **L2/R2** or **LT/RT**. Triangle or **Y** changes the view. Cross or **A** puts the marker under the crosshair.
-  Press it again on the marker to confirm.
+  Press the controller Start button or move up to **Start** and press Cross or **A** to launch.
   The preview checks for two metres of surveyed water up to 18 metres either side of the centre and leaves a buffer
   around the pier, bridge, yard, rocks and buoys. These margins are estimates for the entire fleet. The floatplane
   still needs a clear takeoff run in the chosen direction.
@@ -435,7 +436,7 @@ For a local build with the [Saltwind menu recordings](assets_src/menu/CREDITS.md
 to build without those recordings. They are separate from the model exports.
 Moving the focus with keys or a controller plays the low pop from Select Positive 03. The mouse plays
 its opening quietly by default, at most once every 85 ms. Map tools sound once per press, including a held trigger.
-Changing boats or scenes, opening a page, confirming a point and going back play the full Select Positive 03. Only **Start** plays Confirm Light.
+Changing boats or scenes, opening a page and going back play the full Select Positive 03. Only **Start** plays Confirm Light.
 
 [menu.hlsl](shaders/menu.hlsl) draws the background, progress bar and transition.
 In the studio and on the map, [MenuGlass](src/MenuGlass.cpp) blurs a copy of the current frame once for all

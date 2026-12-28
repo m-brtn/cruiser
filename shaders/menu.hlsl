@@ -107,7 +107,7 @@ float4 menu_fs(FullscreenOut vin) : SV_Target0 {
     if (seen.y > .5) {
         // Keep white names and controls legible over sunlit sand.
         float gain = lerp(.46, 1, smoothstep(.42 * pill.y, 1.48 * pill.y, px.y));
-        return float4(shown(survey(chart.xy+vin.uv*chart.zw) * gain), 1);
+        return float4(shown(survey(chart.xy+vin.uv*chart.zw) * gain * seen.x), 1);
     }
     if (turn.y > 0) return float4(wave(px, sprung(px, turn.y)), 1);
     float3 c = seen.xxx;

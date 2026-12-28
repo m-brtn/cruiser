@@ -36,7 +36,7 @@ class MenuChart {
     };
     std::array<Layer, 3> layers;
     int area = -1;
-    Point centre{}, window{}, berth{}, confirmAt{};
+    Point centre{}, window{}, berth{}, hintAt{};
     float scale = 1, zoom = 1, u = 1, yaw = 0;
     int held = -1, hovered = -1;
     bool pad = false, sony = false, triggerHeld = false;
@@ -66,12 +66,10 @@ public:
     std::optional<Point> departure(int scene) const { return picks[scene]; }
     Point location(Point p) const { return project(p); }
     bool invalid() const { return rejected; }
-    Rect confirmation() const;
-    bool confirmed = false;
     void prepare(quench::app::App& app, int count);
     void update(quench::app::App& app, int scene, int boat, float unit, Rect menu, Rect arrows, float dt);
-    void draw(quench::ui::Canvas& c, quench::ui::FontId font, std::string_view name,
-              const class MenuGlass& glass) const;
+    void draw(quench::ui::Canvas& c, quench::ui::FontId font, std::string_view name, const class MenuGlass& glass,
+              bool startFocused) const;
     bool ready(int scene) const { return area == scene && area >= 0 && bool(layers[area].texture); }
     glm::vec4 bounds() const;
     float cell() const { return layers[area].grid->cell; }

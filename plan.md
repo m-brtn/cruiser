@@ -35,6 +35,7 @@ of new and updated models and how to check it in the game.
     right and give controllers a guide below the map.
   - [x] **Keep settings navigation on the left.** Put Graphics and Controls in the main area. Use mint for Start
     and loading and pink for Quit.
+  - [x] **Start from the map.** Pick open water and launch in one step from the left column. Back keeps the marker.
   - [ ] **Try it on a phone, with a real gamepad and on an HDR display.** Nobody has.
 
   [How it works](README.md#main-menu) · [Studio checks](devlog/2026-12-28.md#the-menu-studio)

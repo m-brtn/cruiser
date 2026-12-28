@@ -233,7 +233,7 @@ void MainMenu::layout(const App& app) {
     m_titleSize = tall ? std::min(.096f * w, 46 * u) : std::clamp(.065f * (w - stage - x), 36 * u, 62 * u);
     if (m_page != Page::Home) {
         m_title = corner + Point(stage, inset);
-        if (tall) m_title.y = m_cards[backRow()].max.y + 16 * u;
+        if (tall) m_title.y = m_cards[kBackRow].max.y + 16 * u;
         for (int i = 0; i < 2; ++i)
             m_arrows[i] = Rect::at(corner + Point(w - x - (i == 0 ? 164 : 46) * u, inset), Point(46) * u);
         const Point end = corner + Point(w - x, h - inset);
@@ -260,7 +260,7 @@ void MainMenu::layout(const App& app) {
 }
 
 bool MainMenu::showingStudio() const { return m_page != Page::Scenes && leaving() < .5f && m_show && m_show->ready(); }
-bool MainMenu::showingChart() const { return m_page == Page::Scenes && m_chart.ready(m_preview); }
+bool MainMenu::showingChart() const { return m_page == Page::Scenes && leaving() < .5f && m_chart.ready(m_preview); }
 
 int MainMenu::optionCount() const { return m_section == Graphics ? m_graphics->optionCount() : ControlCount; }
 int MainMenu::items() const { return m_settings ? optionCount() + Sections : pageItems(); }
@@ -268,8 +268,7 @@ int MainMenu::items() const { return m_settings ? optionCount() + Sections : pag
 int MainMenu::pageItems() const { return navItems() + (m_page == Page::Home ? 0 : 2); }
 
 int MainMenu::navItems() const {
-    if (m_page == Page::Boats && m_window.y > m_window.x) return SelectBoat + 1;
-    if (m_page == Page::Scenes) return 1;
+    if (m_page == Page::Scenes || (m_page == Page::Boats && m_window.y > m_window.x)) return kBackRow + 1;
     return m_canQuit ? Cards : Quit;
 }
 Rect MainMenu::item(int i) const {
@@ -329,18 +328,17 @@ void MainMenu::act(App& app, int i, int part, int way) {
             }
         }
         if (m_page == Page::Scenes) {
-            cue(app, Cue::Select);
-            // Back keeps the displayed scene. Only an explicit confirmation changes its berth.
-            if (m_chart.confirmed)
-                m_graphics->departure = m_chart.departure(m_preview);
-            else if (m_preview != m_scene)
-                m_graphics->departure.reset();
+            // Both paths keep the displayed marker. Start goes directly into the loading transition.
+            m_graphics->departure = m_chart.departure(m_preview);
             m_scene = m_preview;
             m_isles = m_scene != 2;
             m_graphics->isles = m_graphics->woods = m_isles;
-            m_page = Page::Home;
-            m_focus = SelectScene;
-            return;
+            if (i == kBackRow) {
+                cue(app, Cue::Select);
+                m_page = Page::Home;
+                m_focus = SelectScene;
+                return;
+            }
         }
         cue(app, i == Start ? Cue::Start : Cue::Select);
         if (i == Quit) return app.quit(0);
@@ -350,17 +348,18 @@ void MainMenu::act(App& app, int i, int part, int way) {
         }
         if (i == SelectBoat) {
             m_page = Page::Boats;
-            m_focus = backRow();
+            m_focus = kBackRow;
             return;
         }
         if (i == SelectScene) {
             m_chart.edit(m_scene, m_graphics->departure);
             m_page = Page::Scenes;
             m_preview = m_scene;
-            m_focus = backRow();
+            m_focus = kBackRow;
             return;
         }
         // A direct click can skip several rows. Confirm Start before the menu fades.
+        m_focus = Start;
         m_cardLit.fill(0);
         m_cardLit[Start] = 1;
         m_press[Start].tap();
@@ -496,10 +495,13 @@ void MainMenu::choose(App& app) {
     if (in.keyPressed(SDL_SCANCODE_TAB)) move((focus + items() + (shift ? -1 : 1)) % items());
     if (pressed({SDL_SCANCODE_ESCAPE}, Pad::East)) {
         if (m_settings) return act(app, optionCount() + Back, -1, 0);
-        if (m_page != Page::Home) return act(app, backRow(), -1, 0);
+        if (m_page != Page::Home) return act(app, kBackRow, -1, 0);
         if (m_canQuit && in.keyPressed(SDL_SCANCODE_ESCAPE)) return app.quit(0);
     }
-    if (m_page == Page::Scenes && in.gamepadPressed(Pad::South)) return;
+    if (m_page == Page::Scenes) {
+        if (in.gamepadPressed(Pad::Start)) return act(app, Start, -1, 0);
+        if (in.gamepadPressed(Pad::South) && !(m_keys && focus == Start)) return;
+    }
     const bool back = in.gamepadPressed(Pad::West);
     if (back || pressed({SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER, SDL_SCANCODE_SPACE}, Pad::South)) {
         m_keys = true;
@@ -599,13 +601,10 @@ void MainMenu::update(App& app, double frameDt) {
         const auto page = m_page;
         choose(app);
         if (page != m_page) layout(app);
-        if (m_page == Page::Scenes) {
-            m_chart.update(app, m_preview, m_boat, m_unit, m_cards[0], {m_arrows[0].min, m_arrows[1].max}, dt);
+        if (m_page == Page::Scenes && m_state == State::Page) {
+            m_chart.update(app, m_preview, m_boat, m_unit, {m_cards[Start].min, m_cards[kBackRow].max},
+                           {m_arrows[0].min, m_arrows[1].max}, dt);
             if (m_chart.clicked) cue(app, Cue::Move, .26f);
-            if (m_chart.confirmed) {
-                act(app, backRow(), -1, 0);
-                layout(app);
-            }
         }
         // Keep input on the original rectangles. Only the artwork moves.
         if (page != m_page) {
@@ -755,7 +754,7 @@ void MainMenu::drawTitle(Canvas& c, Point top, std::string_view text) const {
 void MainMenu::drawMenu(Canvas& c) const {
     const float u = m_unit;
     const bool boats = m_page == Page::Boats;
-    if (showingChart()) m_chart.draw(c, m_font, showBoats[m_boat].name, m_glass);
+    if (showingChart()) m_chart.draw(c, m_font, showBoats[m_boat].name, m_glass, m_keys && m_focus == Start);
     const auto& boat = showBoats[m_boat];
     const bool plane = boat.model == ShowModel::Cay;
     const auto logo = [&](int row, Point at, float width) {
@@ -768,14 +767,14 @@ void MainMenu::drawMenu(Canvas& c) const {
     for (int i = 0; i < navItems(); ++i) {
         const Rect r = m_cards[i];
         const float push = 1.f - .065f * m_press[i].value;
-        const bool start = i == Start && m_page != Page::Scenes;
+        const bool start = i == Start;
         const bool accent = start || i == Quit;
         const float lit = smooth(m_cardLit[i]);
         const auto tint = accent ? glm::mix(buttonTint(0), start ? rgb(0x8af6d6, .72f) : rgb(0xff2878, .78f), lit)
                                  : buttonTint(m_cardLit[i]);
         m_glass.rect(c, Rect::around(r.center(), r.size() * push), tint, cardRadius * u);
         const auto scale = c.transform(r.center(), 0, push, 1);
-        const char* label = m_page != Page::Home && i == backRow() ? "Back" : labels[i];
+        const char* label = m_page != Page::Home && i == kBackRow ? "Back" : labels[i];
         c.text({r.min.x + 16 * u, r.center().y},
                type(15 * u, accent && lit > (start ? .42f : .7f) ? rgb(0x090909) : kWhite), label, {0, .5f});
     }
@@ -1016,6 +1015,7 @@ void MainMenu::renderPage(app::Frame& frame) {
         p.pill = placed(Rect::around(m_title + Point(2.1f, 1.f) * m_titleSize, Point(12, 7) * m_titleSize));
         p.chart = placed(Rect::around(.5f * (m_arrows[0].center() + m_arrows[1].center()), Point(540, 334) * m_unit));
     } else if (showingChart()) {
+        p.seen.x = home();
         p.chart = m_chart.bounds();
         p.pill.y = (m_title.y + m_titleSize + 8 * m_unit) * scale.y;
         p.seen.y = m_chart.chart ? 2.f : 1.f;
@@ -1088,9 +1088,6 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
                                 : m_preview == 1 ? Point(85, 30)
                                                  : Point(-260, -370));
     if (showingChart() && name == "map_land") return m_chart.location({0, -4800});
-    if (showingChart() && name == "map_confirm") {
-        if (m_chart.departure(m_preview)) return m_chart.confirmation().center();
-    }
     if (name == "map_view") return m_chart.control(MenuChart::View);
     if (name == "zoom_out") return m_chart.control(MenuChart::ZoomOut);
     if (name == "zoom_in") return m_chart.control(MenuChart::ZoomIn);
@@ -1103,7 +1100,7 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
     if (name == "quit" && m_canQuit) return m_cards[Quit].center();
     if (name == "graphics") return m_tabs[Graphics].center();
     if (name == "controls") return m_tabs[Controls].center();
-    if (name == "back") return m_settings ? m_tabs[Back].center() : m_cards[backRow()].center();
+    if (name == "back") return m_settings ? m_tabs[Back].center() : m_cards[kBackRow].center();
     // option_b2: the third thing to press on the second option's card.
     if (name.starts_with("option_") && name.size() == 9) {
         const int row = name[7] - 'a', part = name[8] - '0';

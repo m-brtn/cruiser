@@ -10,11 +10,19 @@ tap ESCAPE
 tap DOWN
 tap RETURN
 tap RIGHT
-tap RETURN
+until map_ready == 1 60
+expect map_scene == 1
+expect map_picked == 0
+gamepad attach
+wait .15
+gamepad button dpup tap
+wait .15
+expect menu_focus == 0
+gamepad button a tap
+wait .1
 expect menu_scene == 1
-tap UP
-tap UP
-tap RETURN
+expect menu_state == 1
+gamepad detach
 until main_menu == 0 600
 wait .6
 expect fleet_anchors == 0
