@@ -16,6 +16,7 @@
 
 #include "../Slices.h"
 #include "../MenuChart.h"
+#include "BerthLights.h"
 #include "BiminiSound.h"
 #include "BoatWater.h"
 #include "BoatYard.h"
@@ -1479,11 +1480,7 @@ public:
             throwLight(light, {}, 0.f, true, false, circuit);
         };
         // The all-round lamp on its staff.
-        lamp(boatlamps::White, {.type = LightType::Point,
-                                  .color = {1.f, .94f, .84f},
-                                  .intensity = .40f,
-                                  .position = Bowrider::staffLamp,
-                                  .range = 7.f});
+        lamp(boatlamps::White, berth::bowStaff());
         for (const float side : {-1.f, 1.f}) {
             const auto at = [&](glm::vec3 p) { return Bowrider::mirror(p, side); };
             // The docking lights look ahead along the bow, each a little to its own side.
@@ -1507,15 +1504,7 @@ public:
                   .innerAngle = .5f,
                   .outerAngle = 1.04f});
             // A pair in the transom at the waterline, on either side of the engine.
-            lamp(boatlamps::Underwater,
-                 {.type = LightType::Spot,
-                  .color = {.30f, .88f, 1.f},
-                  .intensity = 5.f,
-                  .position = at(Bowrider::transomLamp + glm::vec3(0, 0, .012f)),
-                  .direction = glm::normalize(at({.10f, -.30f, .95f})),
-                  .range = 3.6f,
-                  .innerAngle = .46f,
-                  .outerAngle = 1.15f});
+            lamp(boatlamps::Underwater, berth::bowWash(side));
         }
     }
 
@@ -1812,12 +1801,7 @@ public:
             if (auto r = m_sand.create(s, c.silt, m_wash.grain()); !r) return r;
         const auto lamp = makeLamp(s, {});
         // The windows of all running lights glow themselves. These throw what falls on the hoop, the roof and the deck.
-        lamp({.type = LightType::Point,
-              .color = {0.91f, 0.97f, 1.0f},
-              .intensity = 0.45f,
-              .position = Cruiser::masthead,
-              .range = 2.5f},
-             {}, 0.f, true, true, boatlamps::Mast);
+        lamp(berth::sportMast(), {}, 0.f, true, true, boatlamps::Mast);
         lamp({.type = LightType::Spot,
               .color = {0.91f, 0.97f, 1.0f},
               .intensity = 0.62f,
@@ -1827,10 +1811,7 @@ public:
               .innerAngle = 0.55f,
               .outerAngle = 1.28f},
              {}, 0.f, true, true, boatlamps::WhiteAft);
-        lamp({.type = LightType::Spot, .color = {1, .775f, .56f}, .intensity = 7.f,
-              .position = {0, 2.50f, 1.328f}, .direction = {0, -1, 0},
-              .range = 3.1f, .innerAngle = .62f, .outerAngle = 1.24f,
-              .castsShadows = false, .sourceRadius = .24f}, {}, 0, true, true);
+        lamp(berth::sportRoof(), {}, 0, true, true);
         for (float side : {-1.0f, 1.0f}) {
             // From ahead to abaft the beam, down onto the side deck and its rail. The screen shades everything inboard.
             const std::size_t index = side < 0 ? 0 : 1;
@@ -1845,33 +1826,10 @@ public:
                  {}, 0.f, true, true, boatlamps::Side);
             // One soft pool per staircase covers the three recessed
             // lenses. They already have emissive faces, so omit the bulb.
-            lamp({.type = LightType::Spot,
-                  .color = {1, 0.76f, 0.52f},
-                  .intensity = 0.92f,
-                  .position = {side * 1.301f, 0.91f, Cruiser::transom - 0.83f},
-                  .direction = glm::normalize(glm::vec3(0, -0.54f, 1.f)),
-                  .range = 1.86f,
-                  .innerAngle = 0.25f,
-                  .outerAngle = 1.04f},
-                 {}, 0.f, true, true);
+            lamp(berth::sportSteps(side), {}, 0.f, true, true);
             // Keep warm spill inside the cockpit and let the swim platform shade the transom.
-            lamp({.type = LightType::Spot,
-                  .color = {1, .735f, .48f},
-                  .intensity = 9.5f,
-                  .position = Cruiser::rigOffset + glm::vec3(side * 1.115f, 2.66f, 3.47f),
-                  .direction = glm::normalize(glm::vec3(-side * .64f, -1, -.62f)),
-                  .range = 4.65f, .innerAngle = .45f, .outerAngle = 1.32f,
-                  .castsShadows = false, .sourceRadius = .18f},
-                 {}, 0.f, true, true);
-            lamp({.type = LightType::Spot,
-                  .color = {.105f, .94f, 1},
-                  .intensity = 47.f,
-                  // Aimed outboard, so that the pool lies behind her and not on the drives.
-                  .position = {side * 1.24f, -.155f, Cruiser::transom + .02f},
-                  .direction = glm::normalize(glm::vec3(side * .36f, -.24f, 1)),
-                  .range = 6.4f, .innerAngle = .51f, .outerAngle = 1.10f,
-                  .castsShadows = false, .sourceRadius = .39f},
-                 {}, 0, true, true, boatlamps::Underwater);
+            lamp(berth::sportCockpit(side), {}, 0.f, true, true);
+            lamp(berth::sportWash(side), {}, 0, true, true, boatlamps::Underwater);
         }
         // A wind-torn veil of short streaks. Keep each drop narrow even as
         // the cloud disperses, including views straight down the wind.
@@ -12500,11 +12458,7 @@ private:
             desc.dryHull = {};
             if (isYacht() || flying() || capsized()) return;
             const auto apply = [&](const cockpit::Cut& cut) {
-                const glm::vec3 offset(0, .5f * (cut.bottom + cut.top), .5f * (cut.bow + cut.stern));
-                desc.dryHull = {.transform = glm::translate(m_boat.transform, offset),
-                                .halfLength = .5f * (cut.stern - cut.bow),
-                                .halfHeight = .5f * (cut.top - cut.bottom),
-                                .halfWidths = cut.widths};
+                cockpit::apply(desc, m_boat.transform, cut);
             };
             switch (m_craft.type) {
             case FleetBoat::Thunder: return apply(cockpit::thunder);
@@ -12514,17 +12468,8 @@ private:
             case FleetBoat::Sloop: return apply(cockpit::sloop);
             case FleetBoat::Squall: {
                 const glm::vec3 eye(glm::inverse(m_boat.transform) * glm::vec4(camera.eye(), 1));
-                if (cockpit::inSquall(eye)) return apply(cockpit::squallCabin);
-                auto cut = cockpit::squall;
-                for (int k = 0; k < 5; ++k) {
-                    float sea = 1.f; // the lowest across her, over the design waterline
-                    for (const float x : {-.7f, 0.f, .7f}) {
-                        const glm::vec3 p(m_boat.transform * glm::vec4(x, 0, cockpit::squallStation(k), 1));
-                        sea = std::min(sea, m_desc.level + waterAt({p.x, p.z}) - p.y);
-                    }
-                    cut.widths[k] = cockpit::squallWidth(k, sea - cockpit::squallTrough);
-                }
-                return apply(cut);
+                const auto height = [&](glm::vec2 p) { return m_desc.level + waterAt(p); };
+                return apply(cockpit::fitSquall(m_boat.transform, eye, height));
             }
             case FleetBoat::None: return apply(m_cruiser ? cockpit::sport : cockpit::launch);
             case FleetBoat::Tiki:

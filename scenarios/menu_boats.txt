@@ -1,10 +1,12 @@
 # The studio uses the selected models. A full lap includes both wrap directions.
+# Fitted circuits at berth: underwater 2, cabin 8, white 16, mast 32. No side or docking lights.
 wait .2
 click @boat
 wait .05
 expect menu_page == 1
 until show_ready == 1 60
 expect menu_boat == 2
+expect show_lamps == 26
 capture jet.png
 mouse @next
 wait .25
@@ -14,30 +16,45 @@ mouse 465 355
 wait .35
 expect menu_boat == 2
 capture clear.png
+until show_time >= 10.5 30
+capture jet_stern.png
 tap RIGHT
 until show_ready == 1 60
 expect menu_boat == 3
+expect show_lamps == 18
 capture bowrider.png
+until show_time >= 9.5 30
+capture bowrider_stern.png
 click @next
 wait .05
 until show_time >= .4 60
 expect menu_boat == 4
+expect show_lamps == 26
 capture screws.png
 until show_time >= 7 30
 capture bow.png
 until show_time >= 12 30
 capture helm.png
+until show_time >= 15.5 30
+capture cabin.png
+until show_time >= 17.45 30
+capture squall_stern.png
 until show_time >= 19.5 30
 capture squall.png
 tap RIGHT
 until show_ready == 1 60
+expect show_lamps == 16
 capture pilot.png
 tap RIGHT
 until show_ready == 1 60
 expect menu_boat == 0
+expect show_lamps == 42
 capture sport.png
+until show_time >= 9.5 30
+capture sport_stern.png
 tap RIGHT
 until show_ready == 1 60
+expect show_lamps == 0
 capture cay.png
 tap LEFT
 click @prev

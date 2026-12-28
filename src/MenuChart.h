@@ -1,5 +1,7 @@
 #pragma once
 
+#include "MenuMotion.h"
+
 #include <quench/app/App.h>
 #include <quench/core/Jobs.h>
 #include <quench/ui/Canvas.h>
@@ -37,6 +39,7 @@ class MenuChart {
     float scale = 1, zoom = 1, u = 1, yaw = 0;
     int held = -1, hovered = -1;
     std::array<Rect, 4> buttons{};
+    std::array<MenuSpring, 4> presses{};
     bool dragging = false, moved = false, rejected = false;
     Point pressedAt{}, rejectedAt{};
     std::array<std::optional<Point>, 3> picks{};
@@ -54,7 +57,7 @@ public:
     Rect confirmation() const;
     bool confirmed = false;
     void prepare(quench::app::App& app, int count);
-    void update(quench::app::App& app, int scene, int boat, float unit, Rect menu);
+    void update(quench::app::App& app, int scene, int boat, float unit, Rect menu, float dt);
     void draw(quench::ui::Canvas& c, quench::ui::FontId font, std::string_view name,
               const class MenuGlass& glass) const;
     bool ready(int scene) const { return area == scene && area >= 0 && bool(layers[area].texture); }

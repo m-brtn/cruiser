@@ -387,13 +387,18 @@ a fixed capture resolution. **F3** toggles the readout during play.
 ### Main menu
 
 The arrow keys, Tab or the D-pad move the white highlight. Enter, Space or **A** choose. The same controls take a
-click or a tap. Escape quits from the first page. Phones leave **Quit** to the system.
+click or a tap. The white highlight slides between rows and a press briefly compresses the button.
+The hit areas stay in place. Escape quits from the first page. Phones leave **Quit** to the system.
 
 - **Select Boat** opens the [real-time studio](src/BoatShow.cpp). Use Left and Right or the two arrows to browse
   Sport Cruiser, Cay 172, Jet 190, Bowrider, Squall 33 and Pilot. **Back**, Escape or **B** keeps the displayed craft.
   On a wide screen the left column stays in place. **Back** replaces **Select Boat**, so you can also go straight
   to **Select Scene** or **Start**. In portrait orientation only **Back** remains. The maker's mark, where known,
   sits above the model name in the preview. The lower right shows dimensions and propulsion.
+  In the studio each craft floats on a clear, gently rippled surface. The motion is an approximation.
+  Fifteen samples of the rendered waves give the height and slope under the hull, with less roll than
+  the wave slope. The boats show their night lights at berth. Jet 190, Bowrider, Squall 33 and Sport Cruiser
+  light the water through their transom lenses. Pilot shows the white anchor light.
   In Free cruise, **B** opens this fleet and **F** cycles through it. Each change starts the new craft at the
   chosen point, or at its usual starting berth if no point was chosen. The other five stay out of the water.
 - **Select Scene** offers **Great Bay** at the mouth of the bay, **Archipelago** by the small keys on the same map,
@@ -404,7 +409,8 @@ click or a tap. Escape quits from the first page. Phones leave **Quit** to the s
   The preview checks for two metres of surveyed water up to 18 metres either side of the centre and leaves a buffer
   around the pier, bridge, yard, rocks and buoys. These margins are estimates for the entire fleet. The floatplane
   still needs a clear takeoff run in the chosen direction.
-- **Start** loads the chosen scene behind a progress bar. The first run without the Metal toolchain can spend a minute
+- **Start** loads the chosen scene behind a translucent grey progress bar. At 100% the bar springs shut.
+  The squares then turn to reveal the scene. The first run without the Metal toolchain can spend a minute
   compiling shaders. The driver caches them for later runs.
 
 **F2** on the first page opens the graphics options also found in the pause menu. Enter or **A** advances a value,

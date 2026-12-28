@@ -22,6 +22,8 @@ constexpr glm::vec2 buoys[]{{-1058, -1452}, {-906, -1432}, {-1002, -1838}, {-838
 }
 void MenuChart::edit(int scene, std::optional<Point> position) {
     area = -1;
+    presses = {};
+    held = hovered = -1;
     picks = {};
     picks[scene] = position;
     confirmed = rejected = dragging = false;
@@ -90,7 +92,7 @@ void MenuChart::fit() {
 
 MenuChart::Rect MenuChart::confirmation() const { return Rect::around(confirmAt, Point(174, 44) * u); }
 
-void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu) {
+void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu, float dt) {
     confirmed = false;
     Layer& layer = layers[scene];
     if (!layer.texture) {
@@ -192,6 +194,7 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu
                 }
             }
             if (over == held && held >= 0) {
+                presses[held].tap();
                 if (held < 2)
                     chart = held == 1;
                 else
@@ -207,6 +210,7 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu
     } else if (!in.mouseFromTouch())
         handle(in.mousePosition(), in.mouseDelta(), in.mousePressed(app::MouseButton::Left),
                in.mouseReleased(app::MouseButton::Left));
+    for (int i = 0; i < 4; ++i) presses[i].press(i == held, dt);
 }
 
 void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, const MenuGlass& glass) const {
@@ -279,10 +283,12 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
     glass.rect(c, {buttons[0].min, buttons[1].max}, background, 10 * u);
     for (int i = 0; i < 4; ++i) {
         const bool active = int(chart) == i;
-        const auto& r = buttons[i];
+        const float push = presses[i].value;
+        const auto r = Rect::around(buttons[i].center(), buttons[i].size() * (1.f - .10f * push));
         const bool lit = held == i || hovered == i;
         if (i < 2 && (active || lit)) c.rect(r.grown(-3 * u), rgb(0xffffff, active ? .94f : .16f), 7 * u);
-        if (i >= 2 && lit) glass.rect(c, r, rgb(0xffffff, .16f), 10 * u);
+        if (i >= 2) glass.rect(c, r, rgb(0xffffff, .16f + .10f * push), 10 * u, lit ? 1.f : push);
+        const auto squeeze = c.transform(r.center(), 0, 1.f - .14f * push, 1);
         if (i < 2)
             c.text(r.center(), type(14, active ? rgb(0) : rgb(0xffffff)), i ? "Chart" : "Relief", {.5f, .5f});
         else {

@@ -25,6 +25,8 @@ of new and updated models and how to check it in the game.
   - [x] **Choose a craft and a departure.** Select Boat, Select Scene, Start and Quit. Graphics remains on F2 and in pause.
   - [x] **Choose the departure.** Pick open water on the relief map or chart and start in one craft.
     Keep the yard and its boats in place.
+  - [x] **Float the craft in the studio.** Use the night lights at berth, animate the selection and close
+    the progress bar before the squares turn.
   - [ ] **Try it on a phone, with a real gamepad and on an HDR display.** Nobody has.
 
   [How it works](README.md#main-menu) · [Studio checks](devlog/2026-12-28.md#the-menu-studio)

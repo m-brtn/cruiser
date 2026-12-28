@@ -4,6 +4,7 @@
 #include "DemoGame.h"
 #include "MenuChart.h"
 #include "MenuGlass.h"
+#include "MenuMotion.h"
 #include "Slices.h"
 
 #include <quench/app/App.h>
@@ -75,6 +76,7 @@ private:
     float leaving() const;                                 // 0 to 1 after Start
     float home() const;                                    // how much of the first page shows, 0..1
     float settings() const;                                // and of the settings page
+    float pillScale() const;                               // centre scale during the loading transition
     float loading() const;                                 // and of the pill
     bool live() const { return m_state >= State::Settle; } // the game runs
 
@@ -95,7 +97,8 @@ private:
     Page m_page = Page::Home;
     int m_boat = 0, m_scene = 0;
     float m_unit = 1, m_titleSize = 0;
-    float m_cardLit[Cards]{1};
+    MenuSpring m_highlight, m_press[Cards], m_arrowPress[2];
+    float m_highlightAlpha = 1;
     glm::vec2 m_title{};
     quench::ui::Rect m_specs{};
     float m_arrowLit[2]{};
