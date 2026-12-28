@@ -130,7 +130,7 @@ for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "s
             # angler-drive in place of the joined outboards. All three
             # propellers instance the centre rotor on their own drives.
             if member in ("angler-outboards", "angler-wing-props",
-                          "motor-yacht", "bowrider", "pilot-boat", "squall-33-links"):
+                          "motor-yacht", "bowrider", "pilot-boat"):
                 # All additional assemblies use the catalogue's independent cuts.
                 continue
             record["members"] = [member]

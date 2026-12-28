@@ -4435,7 +4435,9 @@ public:
             auto display = instruments(252, 112);
             helmDisplay(display, m_boatSpeed, m_boat.yaw, roll, m_rudder, engineDemand(), capsized(), m_craft,
                         hasRoofPanel() ? &m_roof : nullptr, hasScreenGate() ? &screenGate() : nullptr,
-                        expanded ? TiltReadout{} : trim, anchorNote(), mobile, m_detailHud);
+                        expanded ? TiltReadout{} : trim,
+                        anchorNote() == AnchorNote::None || m_anchorRefused > 0 ? anchorNote() : AnchorNote::Quiet, mobile,
+                        m_detailHud);
             reserved[used++] = {display.at(-126, -70), display.at(126, 5)};
         }
         if (m_strategy && !c.panelsVisible) {
@@ -5723,7 +5725,7 @@ public:
             if (m_helm && m_craft.type == FleetBoat::Jet)
                 ImGui::TextWrapped("V switches between chase and deck views. G folds or unfolds the top.");
             if (m_helm && hasWheelhouse())
-                ImGui::TextWrapped("V switches between chase and wheelhouse views. G slides the roof hatch, L is the searchlight.");
+                ImGui::TextWrapped("V switches between chase and wheelhouse views. G slides the roof hatch, L is the searchlight, X the anchor.");
             if (m_helm && hasScreenGate())
                 ImGui::TextWrapped("%s opens or closes the walk-through gate in the windscreen.", hasFoldingTop() ? "H" : "G");
             if (ImGui::Button("Storm at sea")) storm(false);
@@ -10481,6 +10483,7 @@ private:
     }
     float bowDepth() const { return m_desc.level - bottomAt(bowRoller()); }
     // What keeps the anchor on board.
+    float m_anchorRefused = 0; // s, for which the display still says why
     AnchorNote anchorNote() const {
         return m_craft.anchor.down                               ? AnchorNote::None
                : std::abs(m_boatSpeed) > AnchorGear::slowEnough ? AnchorNote::Fast
@@ -10488,8 +10491,9 @@ private:
                                                                  : AnchorNote::None;
     }
     void switchAnchor(bool down) {
-        if (m_craft.type != FleetBoat::Squall || (down && (madeFast() || anchorNote() != AnchorNote::None))) return;
-        m_craft.anchor.down = down;
+        if (m_craft.type != FleetBoat::Squall || (down && madeFast())) return;
+        m_anchorRefused = down && anchorNote() != AnchorNote::None ? 3.f : 0.f;
+        if (m_anchorRefused <= 0) m_craft.anchor.down = down;
     }
     float anchorAway() const {
         if (m_craft.anchor.weights.empty()) return 0;
@@ -13109,6 +13113,7 @@ private:
         m_sailTime = sectionTime;
         const double frame = passed > 0.0 && passed <= 0.5 ? std::min(passed, 0.1) : 0.0;
         m_owed += frame;
+        m_anchorRefused = std::max(0.f, m_anchorRefused - float(frame));
         const bool moving = frame > 0.0 && !m_lastSurface.empty();
         eachVessel([&] { prepareWater(); });
         if (m_bayBodies) m_bayBodies->follow(*m_world, m_boat.position, m_desc.level);

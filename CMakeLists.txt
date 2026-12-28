@@ -713,7 +713,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             water_bimini water_bimini_fleet water_gate water_gate_fleet water_gate_sound water_jet_gate water_jet_gate_sound
             water_lanyard
             water_tilt water_tilt_shallows water_tilt_bowrider water_tilt_fleet water_tilt_sound
-            water_ignition water_idle water_trim water_engine_menu
+            water_ignition water_idle water_trim water_engine_menu water_anchor
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
             water_gamepad water_trees water_groves water_distance water_coral_garden
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle

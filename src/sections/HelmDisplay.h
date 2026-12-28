@@ -18,7 +18,7 @@ struct TiltReadout {
 };
 
 // What keeps the anchor of the Squall on board.
-enum class AnchorNote { None, Fast, Deep };
+enum class AnchorNote { None, Quiet, Fast, Deep }; // Quiet: she cannot anchor here, and nobody asked
 
 inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float roll, float helm, float throttle,
                         bool capsized, const FleetBoat& craft, const RoofPanel* roof,
@@ -96,10 +96,10 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
     if (craft.type == FleetBoat::Squall && !mobile && (std::abs(speed) < 2.5f || craft.lamps.search))
         d.label(0, extra - (showingLid ? 44 : 22), 15, paper,
                 craft.lamps.search ? "Searchlight on     L  Off" : "Searchlight off     L  On");
-    // Her anchor, for as long as she lies to it or could.
+    // Her anchor, for as long as she lies to it or could, and why not for a moment after the key.
     const auto& gear = craft.anchor;
     const bool lyingTo = !gear.stowed() || gear.down;
-    if (craft.type == FleetBoat::Squall && (lyingTo || std::abs(speed) < 2.5f)) {
+    if (craft.type == FleetBoat::Squall && (lyingTo || anchorNote != AnchorNote::Quiet)) {
         const auto state = !lyingTo && anchorNote == AnchorNote::Fast ? std::string("Slow down to anchor")
                            : !lyingTo && anchorNote == AnchorNote::Deep ? std::string("No anchoring at this depth")
                            : !lyingTo                                   ? std::string("Anchor stowed")
