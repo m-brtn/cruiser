@@ -613,6 +613,24 @@ the sea [inside a tropical squall](https://commons.wikimedia.org/wiki/File:Grain
 `set shower_menu on` shows the row of the menu, and `set weather_ahead 200` lets the weather
 and the water on the boats go on for so many seconds. `showers`, `shower_distance`, `shower_clouded`, `shower_wind`, `boat_rain` and `boat_rained` read what they do.
 
+#### Free camera
+
+Press **U** in Free cruise to fly from the current viewpoint. Press **Y** in the great bay to jump to a view
+34 m above the water facing [Saltwind yard](#saltwind-yard). The vehicle stays where you left it. Waves, wind and
+weather continue. The camera can pass through surfaces and dive below the water. It hides the driving HUD
+and keeps distant objects in focus for inspection.
+
+| Keys | Camera movement |
+| --- | --- |
+| W / S | Forward / back along the line of sight |
+| A / D | Left / right |
+| E / Q | Rise / descend vertically |
+| Left drag or arrows | Look around |
+| Shift / Ctrl | Fast crossing (120 m/s) / fine placement (1 m/s). Normal speed is 8 m/s. |
+| U or Esc | Return to the previous view and resume driving |
+
+The camera also works in the home lagoon (`--helm`). The yard shortcut is available only in the great bay.
+
 #### Saltwind yard
 
 From the starting anchorage, clear the other boats and the floatplane first.

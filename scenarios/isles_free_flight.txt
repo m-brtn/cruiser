@@ -1,0 +1,109 @@
+# Inspect the live yard from a boat elsewhere in the bay, then return to the same view.
+section isles
+windows off
+set cruise jet
+set sky clear
+set clouds off
+set wind 1.7
+set swell .085
+set time_of_day 9.25
+until assets_loading == 0 60
+camera 65 15 13
+wait .25
+expect free_flight == 0
+tap U
+wait .1
+expect free_flight == 1
+mark boat_x
+mark boat_z
+expect camera_yaw > 64
+expect camera_yaw < 66
+# Mouse motion with the left button down turns the eye without orbiting the boat.
+mark eye_height
+mouse 40% 40%
+wait .05
+click 52% 50% left
+wait .05
+expect camera_yaw < 60
+expect camera_pitch > 17
+expect d_eye_height < .001
+expect d_eye_height > -.001
+tap Y
+wait .35
+until bay_ready == 1 60
+expect yard_visible > 30
+expect eye_height > 33.9
+expect eye_height < 34.1
+capture yard.png
+
+# Fly forward and dive. The vehicle stays at the helm position, even while W is held.
+down W
+wait .5
+up W
+expect eye_height < 33.4
+expect boat_throttle == 0
+down Left Shift
+down Q
+until eye_height < 6 2
+up Left Shift
+until eye_height < -1 2
+up Q
+expect eye_height > -2
+down D
+down Right
+wait .25
+up Right
+up D
+expect camera_yaw < 40
+expect boat_rudder == 0
+down Left Ctrl
+down Q
+wait .35
+up Q
+up Left Ctrl
+expect eye_height > -2.5
+expect eye_height < -1.2
+expect d_boat_x == 0
+expect d_boat_z == 0
+capture dive.png
+down W
+tap Escape
+wait .15
+expect boat_throttle == 0
+up W
+wait .1
+expect pause_menu == 0
+expect free_flight == 0
+expect camera_yaw > 64
+expect camera_yaw < 66
+expect camera_distance > 12.9
+expect camera_distance < 13.1
+capture chase.png
+
+# The driver's eyes are independent of the inspection camera. Escape works normally afterwards.
+tap V
+wait .2
+expect rider_view == 1
+tap U
+wait .1
+down E
+wait .5
+up E
+expect eye_height > 4
+tap U
+wait .2
+expect free_flight == 0
+expect rider_view == 1
+expect eye_height < 3
+capture helm.png
+down W
+wait .2
+expect boat_throttle > .1
+up W
+tap Escape
+wait .1
+expect pause_menu == 1
+tap U
+wait .1
+expect free_flight == 0
+quit

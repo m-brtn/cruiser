@@ -721,7 +721,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_angler.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_angler)
     set_tests_properties(water_angler PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
-    foreach(view isles_squall isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
+    foreach(view isles_squall isles_free_flight isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
                  isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
                  isles_yard_shadows isles_yard_apron isles_yard_bed isles_clouds isles_showers)
         set(yard_window --frame-size 960x540)

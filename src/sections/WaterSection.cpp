@@ -3769,6 +3769,90 @@ public:
         return {};
     }
 
+    // Keep the seat and its orbit intact while the eye moves independently of the vehicle.
+    struct FreeFlight {
+        OrbitCamera previous;
+        glm::vec3 eye;
+        int seat;
+        bool cockpit;
+    };
+    std::optional<FreeFlight> m_freeFlight;
+    bool m_releaseFlightKeys = false;
+
+    void endFreeFlight() {
+        if (!m_freeFlight) return;
+        camera = m_freeFlight->previous;
+        m_riderView = m_freeFlight->seat;
+        m_cockpit = m_freeFlight->cockpit;
+        m_freeFlight.reset();
+        cameraCut = true;
+    }
+
+    // Consume the exit frame too, so Escape cannot open the pause menu or W start the boat.
+    bool freeFlightInput(Context& c, float dt) {
+        const auto& input = c.app.input();
+        // Wait for the flight controls to come up before sharing these keys with the vehicle again.
+        const auto moving = [&] {
+            constexpr std::array keys{SDL_SCANCODE_W, SDL_SCANCODE_A, SDL_SCANCODE_S, SDL_SCANCODE_D,
+                                      SDL_SCANCODE_E, SDL_SCANCODE_Q, SDL_SCANCODE_LSHIFT, SDL_SCANCODE_RSHIFT,
+                                      SDL_SCANCODE_UP, SDL_SCANCODE_DOWN, SDL_SCANCODE_LEFT, SDL_SCANCODE_RIGHT};
+            return std::ranges::any_of(keys, [&](int key) { return input.keyDown(key); });
+        };
+        if (m_releaseFlightKeys) m_releaseFlightKeys = moving();
+        if (!c.sceneInput || ImGui::GetIO().WantTextInput) return m_freeFlight.has_value();
+        const bool toggle = input.keyPressed(SDL_SCANCODE_U);
+        if (!m_freeFlight) {
+            if (!toggle || !m_helm || m_strategy || m_rescue || m_menu->open || m_logbook.opened ||
+                m_harbourMenu.open || m_transfer.active() || m_drone || m_surveyCamera)
+                return false;
+            m_freeFlight = FreeFlight{camera, camera.eye(), m_riderView, m_cockpit};
+            m_riderView = 0;
+            m_cockpit = false;
+            m_engineMenu.release();
+            m_pressedPads.fill(false);
+            camera.pitch = std::max(camera.pitch, camera.clearancePitch);
+            camera.clearancePitch = OrbitCamera{}.clearancePitch;
+            camera.up = {0, 1, 0};
+            camera.distance = 5.f;
+            camera.focusFar = true;
+            cameraCut = true;
+        } else if (toggle || input.keyPressed(SDL_SCANCODE_ESCAPE)) {
+            endFreeFlight();
+            m_releaseFlightKeys = moving();
+            return true;
+        }
+
+        auto& eye = m_freeFlight->eye;
+        if (m_survey && input.keyPressed(SDL_SCANCODE_Y)) {
+            const auto quay = bay::Yard::quay;
+            eye = {quay.x + 98.f, m_desc.level + 34.f, quay.y + 84.f};
+            camera.yaw = glm::radians(50.f);
+            camera.pitch = glm::radians(16.f);
+            camera.fovY = glm::radians(50.f);
+            cameraCut = true;
+        }
+        const auto held = [&](int key) { return input.keyDown(key); };
+        const auto axis = [&](int a, int b) { return float(held(a)) - float(held(b)); };
+        glm::vec2 turn(axis(SDL_SCANCODE_RIGHT, SDL_SCANCODE_LEFT), axis(SDL_SCANCODE_DOWN, SDL_SCANCODE_UP));
+        turn *= 1.5f * dt;
+        if (!input.uiCapturesMouse() && !input.mouseFromTouch() && input.mouseDown(app::MouseButton::Left))
+            turn += input.mouseDelta() * .004f;
+        camera.yaw -= turn.x;
+        camera.pitch = glm::clamp(camera.pitch + turn.y, glm::radians(-89.f), glm::radians(89.f));
+
+        // Evaluate the orbit about zero so even a long pan never rounds the position through the focus point.
+        camera.target = {};
+        const auto offset = camera.eye();
+        const glm::vec3 right(std::cos(camera.yaw), 0.f, -std::sin(camera.yaw));
+        const auto move = right * axis(SDL_SCANCODE_D, SDL_SCANCODE_A) + camera.up * axis(SDL_SCANCODE_E, SDL_SCANCODE_Q)
+                          - offset / camera.distance * axis(SDL_SCANCODE_W, SDL_SCANCODE_S);
+        const float speed = held(SDL_SCANCODE_LCTRL) || held(SDL_SCANCODE_RCTRL) ? 1.f
+                          : held(SDL_SCANCODE_LSHIFT) || held(SDL_SCANCODE_RSHIFT) ? 120.f : 8.f;
+        eye += move * (speed * dt / std::max(1.f, glm::length(move)));
+        camera.target = eye - offset;
+        return true;
+    }
+
     // Scripts: an eye anywhere, "x y z heading pitch [fov]" in metres over the water and degrees. "off" lets go.
     bool flyDrone(std::string_view value) {
         if (value == "off") {
@@ -3779,6 +3863,7 @@ public:
         }
         const auto v = numbers(value);
         if (v.size() < 5) return false;
+        endFreeFlight();
         OrbitCamera eye = camera;
         eye.up = {0, 1, 0};
         eye.distance = 10.f;
@@ -3994,6 +4079,7 @@ public:
         return (m_helm || manualStrategy()) && (m_craft.rigged() || hasHatch());
     }
     bool ownsCameraControls() const override {
+        if (m_freeFlight || m_releaseFlightKeys) return true;
         if (m_spit) return m_chart.open;
         if (m_transfer.active() || m_harbourMenu.open || showingDispatch() || atFinder() ||
             (m_helm && m_menu->open))
@@ -4009,7 +4095,7 @@ public:
                                           });
         m_marinePass = c.renderer.addPass(PassStage::PostHdr, "Marine atmosphere",
                                          [this, device = &c.app.device()](PassContext& context) {
-            const bool chase = m_helm && m_follow && m_craft.type == FleetBoat::Thunder &&
+            const bool chase = !m_freeFlight && m_helm && m_follow && m_craft.type == FleetBoat::Thunder &&
                                !m_transfer.active() && !capsized();
             m_turboBlur.draw(*device, context, chase ? m_boostView : 0.f);
             if (m_signal.searching())
@@ -4061,6 +4147,8 @@ public:
     }
 
     void leave(Context& c) override {
+        endFreeFlight();
+        m_releaseFlightKeys = false;
         c.renderer.removePass(m_marinePass);
         c.renderer.removePass(m_streamPass);
         m_marinePass = m_streamPass = {};
@@ -4278,7 +4366,7 @@ public:
             if (m_chart.open) m_chart.draw(c.app, m_menu->hudFont(), camera);
             return;
         }
-        if (m_surveyCamera || (!m_helm && !m_strategy) || m_transfer.active()) return;
+        if (m_freeFlight || m_surveyCamera || (!m_helm && !m_strategy) || m_transfer.active()) return;
         if (m_harbour && !m_rescue && !m_menu->open) {
             m_harbourMenu.draw(c.app, m_menu->hudFont(), m_cruiseIndex, !c.app.scripted() && !c.panelsVisible);
             if (m_harbourMenu.open) return;
@@ -4641,7 +4729,7 @@ public:
             }(c.renderer);
         }
 #endif
-        if (m_helm || m_strategy) {
+        if ((m_helm || m_strategy) && !freeFlightInput(c, float(std::min(frameDt, .1)))) {
             const auto& input = c.app.input();
             const bool active = c.sceneInput && !m_freeze && !m_transfer.active();
             const bool wasPaused = m_menu->open;
@@ -4805,7 +4893,7 @@ public:
                 // Do not send the same click to the pause menu and the dispatch screen.
                 if (active && !wasPaused) dispatchInput(c.app);
             } else if (!m_strategy || manualStrategy())
-                driveInput(c, frameDt, active && (!m_strategy || !c.panelsVisible));
+                driveInput(c, frameDt, active && !m_releaseFlightKeys && (!m_strategy || !c.panelsVisible));
             else if (!m_surveyCamera && !m_strategy->transitioning())
                 m_strategy->handleInput(c, float(std::min(frameDt, .1)));
         }
@@ -4831,7 +4919,8 @@ public:
             if (strategyFoam()) m_trails.advance(sectionTime, m_foamCurrent);
             else if (m_foamVisible || m_trails.time != 0) m_trails = {};
         }
-        turnEngines(m_freeze || (m_strategy && m_strategy->paused) ? 0.f : float(std::min(frameDt, .1)));
+        turnEngines(m_freeFlight || m_freeze || (m_strategy && m_strategy->paused) ? 0.f
+                                                                                   : float(std::min(frameDt, .1)));
         floatThings();
         updateBeacon();
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
@@ -4860,6 +4949,8 @@ public:
             }
             drawStrategyFoam();
             updateSectors(m_freeze || m_strategy->paused ? 0.f : dt);
+        } else if (m_freeFlight) {
+            if (flying()) updateFlight(0);
         } else if (m_car)
             updateDrive(m_freeze ? 0.f : float(frameDt));
         else if (flying())
@@ -5116,7 +5207,7 @@ public:
     }
 
     void updateVehicleAudio(audio::AudioSystem& mix, float dt) {
-        if (m_freeze || (m_strategy && m_strategy->paused)) {
+        if (m_freeFlight || m_freeze || (m_strategy && m_strategy->paused)) {
             m_audio.stop(mix);
             m_roofSound.silence(mix);
             m_hatchSound.silence(mix);
@@ -6345,6 +6436,8 @@ public:
             if (name == "rescue_best") return m_radio.best[m_rescue->index];
         }
         if (name == "fleet_menu") return m_harbourMenu.open;
+        if (name == "free_flight") return m_freeFlight.has_value();
+        if (name == "eye_height") return camera.eye().y - m_desc.level;
         if (name == "pause_menu") return m_menu->open;
         if (name == "fleet_transfer") return m_transfer.active();
         if (name == "assets_loading") {
@@ -7351,10 +7444,11 @@ public:
     glm::vec3 probeCenter() const override {
         // Turning the pilot's head moves the camera target by metres.
         // Keep the grid centred on the airframe in both views.
-        return flying() && m_planeReady ? m_plane.centre(m_desc.level) : camera.target;
+        return !m_freeFlight && flying() && m_planeReady ? m_plane.centre(m_desc.level) : camera.target;
     }
 
     std::optional<glm::mat4> indirectFrame() const override {
+        if (m_freeFlight) return std::nullopt;
         if (flying() && m_planeReady) return m_plane.frame(m_desc.level);
         if (m_helm && m_riderView && !m_car && !flying() && !m_strategy) return m_boat.transform;
         return std::nullopt;
@@ -7460,6 +7554,7 @@ public:
     }
 
     void shutdown(Context& c) override {
+        endFreeFlight();
         if (m_scene) m_signal.clear(*m_scene);
         closeOperation();
         closeHarbour();
@@ -10370,7 +10465,7 @@ private:
             if (strategyFoam() && dt > 0) m_trails.emit(3 + int(i), hit.point, motion, .86f, waterSpeed * wet);
             m_scene->setWake(m_aircraftWakes[i], {hit.point.x, m_desc.level, hit.point.y}, motion, waterSpeed * wet);
         }
-        if (!flying()) return;
+        if (!flying() || m_freeFlight) return;
         if (m_cockpit) {
             // Cay faces local +Z, opposite the boats. Lean towards the aisle
             // to look past the headrest over either shoulder.
@@ -11106,6 +11201,8 @@ private:
     }
 
     void releaseHelm() {
+        endFreeFlight();
+        m_releaseFlightKeys = false;
         closeHarbour();
         if (m_rescue) {
             m_signal.clear(*m_scene);
@@ -13177,7 +13274,8 @@ private:
     }
 
     void sail() {
-        const double passed = sectionTime - m_sailTime;
+        // Advance the clock even while the hull is held, so there is no catch-up on return.
+        const double passed = m_freeFlight ? 0.0 : sectionTime - m_sailTime;
         m_sailTime = sectionTime;
         const double frame = passed > 0.0 && passed <= 0.5 ? std::min(passed, 0.1) : 0.0;
         m_owed += frame;
