@@ -116,7 +116,9 @@ float4 siltSeen(SiltVaryings v) {
     const float under = -plumeLens(view);
     [branch] if (under <= 0.0) return 0.0;
     // The ray through the box, up to what stands in it.
-    const float3 to = 1.0 / (abs(view) > 1e-5 ? view : 1e-5);
+    // One by one: the compiler for Direct3D 12 takes no vector as the condition of ?:.
+    const float3 to = 1.0 / float3(abs(view.x) > 1e-5 ? view.x : 1e-5, abs(view.y) > 1e-5 ? view.y : 1e-5,
+                                   abs(view.z) > 1e-5 ? view.z : 1e-5);
     const float3 one = (v.low - lens) * to, two = (v.high - lens) * to;
     const float3 first = min(one, two), last = max(one, two);
     const float ahead = dot(view, quenchFrame.cameraFwd.xyz);
