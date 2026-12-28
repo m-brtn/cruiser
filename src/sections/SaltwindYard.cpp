@@ -321,9 +321,11 @@ Result<void> Yard::load(Scene& scene) {
             line >> w >> h >> d >> pitch;
             if (w <= 0 || h <= 0 || d <= 0) return Error{"Invalid Saltwind body"};
             blocks.push_back({at, .5f * glm::vec3(d, h, w), glm::radians(pitch)});
-            if (pitch != 0)
-                slip = blocks.back();
-            else if (std::abs(y) < h * .5f)
+            if (pitch != 0) {
+                // Only a slab that reaches the water can be the launch ramp.
+                // The sloping pedestrian access stays above it.
+                if (y - .5f * (h + d * std::abs(std::sin(blocks.back().pitch))) < 0.f) slip = blocks.back();
+            } else if (std::abs(y) < h * .5f)
                 wharves.push_back({{at.x, at.z}, {d * .5f, w * .5f}}); // solids through mean water on the chart
             if (kind == "pier") piers.push_back({at.z, w * .5f, d});
         } else if (kind == "workshop") {
@@ -808,6 +810,15 @@ std::optional<glm::vec2> Yard::alongside(glm::vec2 at, float yaw, glm::vec2 half
         const float standOff = pier.face + half.x + .26f;
         if (std::abs(std::abs(side) - standOff) > 1.85f) continue;
         const glm::vec2 target(at.x, pier.centre + std::copysign(standOff, side));
+        // A berth on the outer face can be occupied by a transverse
+        // landing even when there is a gap between the resident boats.
+        // Check the whole tied hull against the same boxes as the fenders.
+        const auto obstructs = [&](const Block& b) {
+            if (b.pitch != 0.f || b.at.y - b.half.y > 2.f) return false;
+            return std::abs(target.x - b.at.x) < half.y + b.half.x &&
+                   std::abs(target.y - b.at.z) < half.x + b.half.z;
+        };
+        if (std::ranges::any_of(std::span(blocks).first(permanent), obstructs)) continue;
         const auto free = [&](const Boat& b) {
             if (b.rise > 0) return true;
             const auto d = glm::abs(b.at - target);

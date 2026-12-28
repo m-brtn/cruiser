@@ -360,6 +360,22 @@ set(yard_models
     yard/yard-flag-lod1.glb
     yard/yard-flag-lod2.glb
     yard/yard-flag-lod3.glb
+    yard/yard-float-buffer-lod0.glb
+    yard/yard-float-buffer-lod1.glb
+    yard/yard-float-buffer-lod2.glb
+    yard/yard-float-buffer-lod3.glb
+    yard/yard-float-finger-lod0.glb
+    yard/yard-float-finger-lod1.glb
+    yard/yard-float-finger-lod2.glb
+    yard/yard-float-finger-lod3.glb
+    yard/yard-float-finger-b-lod0.glb
+    yard/yard-float-finger-b-lod1.glb
+    yard/yard-float-finger-b-lod2.glb
+    yard/yard-float-finger-b-lod3.glb
+    yard/yard-floating-walk-lod0.glb
+    yard/yard-floating-walk-lod1.glb
+    yard/yard-floating-walk-lod2.glb
+    yard/yard-floating-walk-lod3.glb
     yard/yard-folding-case-lod0.glb
     yard/yard-folding-case-lod1.glb
     yard/yard-folding-case-lod2.glb
@@ -380,6 +396,10 @@ set(yard_models
     yard/yard-fuel-pad-lod1.glb
     yard/yard-fuel-pad-lod2.glb
     yard/yard-fuel-pad-lod3.glb
+    yard/yard-gangway-lod0.glb
+    yard/yard-gangway-lod1.glb
+    yard/yard-gangway-lod2.glb
+    yard/yard-gangway-lod3.glb
     yard/yard-gatehouse-lod0.glb
     yard/yard-gatehouse-lod1.glb
     yard/yard-gatehouse-lod2.glb
@@ -532,6 +552,10 @@ set(yard_models
     yard/yard-pier-lod1.glb
     yard/yard-pier-lod2.glb
     yard/yard-pier-lod3.glb
+    yard/yard-pier-access-lod0.glb
+    yard/yard-pier-access-lod1.glb
+    yard/yard-pier-access-lod2.glb
+    yard/yard-pier-access-lod3.glb
     yard/yard-pier-head-lod0.glb
     yard/yard-pier-head-lod1.glb
     yard/yard-pier-head-lod2.glb
@@ -608,6 +632,10 @@ set(yard_models
     yard/yard-skip-lod1.glb
     yard/yard-skip-lod2.glb
     yard/yard-skip-lod3.glb
+    yard/yard-slide-guide-lod0.glb
+    yard/yard-slide-guide-lod1.glb
+    yard/yard-slide-guide-lod2.glb
+    yard/yard-slide-guide-lod3.glb
     yard/yard-sling-angler-lod0.glb
     yard/yard-sling-angler-lod1.glb
     yard/yard-sling-angler-lod2.glb

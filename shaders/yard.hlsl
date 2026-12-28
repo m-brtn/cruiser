@@ -317,6 +317,9 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
         return s;
     }
     [branch] if (kind==25.) {
+        // The hinge plates on the floating landing and outer heads
+        // share the tread, but sit outside the workshop visibility map.
+        if (i.custom.w <= 0.) return s;
         // Traffic turns out of the stair opening and follows the aisle.
         // Leave mill scale under the kick rail and along the far wall.
         YardRoom room=roomAt(i.custom.w);

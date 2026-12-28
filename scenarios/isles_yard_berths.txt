@@ -35,6 +35,18 @@ click @fleet_jet
 until fleet_transfer == 0 7
 expect fleet_route == 9
 expect yard_moored == 0
+# The Jet fits between the two berthed hulls but the gangway crosses
+# the gap. The ramp and the two outside heads occupy their own bays.
+set boat_yaw 90
+set boat_z -2697.44
+set boat_x -2277.18
+expect yard_can_moor == 0
+set boat_x -2299.7
+expect yard_can_moor == 0
+set boat_x -2234
+expect yard_can_moor == 0
+set boat_z -2802.56
+expect yard_can_moor == 0
 set boat_yaw 90
 set boat_x -2267
 set boat_z -2791
