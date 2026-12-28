@@ -75,6 +75,7 @@ struct Context {
     quench::render::SurfaceId hull;  // the finishes of the boats with the water on them (shaders/hull.hlsl)
     quench::render::SurfaceId plume; // aerated streams of the drives (shaders/plume.hlsl)
     quench::render::SurfaceId silt;  // sand off the bed (shaders/silt.hlsl)
+    quench::render::SurfaceId slam;  // water thrown aside by a landing (shaders/slam.hlsl)
     quench::render::SurfaceId bay;   // the ground of the island around the great bay (shaders/bay.hlsl)
     quench::render::SurfaceId woods; // its far plants, pictures that turn to the eye (shaders/baywood.hlsl)
     quench::render::SurfaceId woodShade; // their shadows on the ground (shaders/bayshade.hlsl)

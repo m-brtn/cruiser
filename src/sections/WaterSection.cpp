@@ -27,6 +27,7 @@
 #include "HelmStation.h"
 #include "TurboBlur.h"
 #include "SandCloud.h"
+#include "SlamBurst.h"
 #include "WashStreams.h"
 #include "WindlassSound.h"
 #include "WorkHelm.h"
@@ -101,6 +102,7 @@
 #include <quench/core/FileSystem.h>
 #include <quench/core/Log.h>
 #include <quench/physics/Buoyancy.h>
+#include <quench/physics/HullSlam.h>
 #include <quench/physics/PhysicsWorld.h>
 #include <quench/render/BowSpray.h>
 #include <quench/render/Daylight.h>
@@ -1806,6 +1808,8 @@ public:
             if (auto r = m_wash.create(c.app.device(), s, *m_jobs, c.plume); !r) return r;
         if (c.plume && c.silt)
             if (auto r = m_sand.create(s, c.silt, m_wash.grain()); !r) return r;
+        if (c.plume && c.slam && !m_strategy)
+            if (auto r = m_burst.create(s, c.slam, m_wash.grain()); !r) return r;
         const auto lamp = makeLamp(s, {});
         // The windows of all running lights glow themselves. These throw what falls on the hoop, the roof and the deck.
         lamp({.type = LightType::Point,
@@ -6526,6 +6530,12 @@ public:
         if (name == "anchor_dug") return m_craft.anchor.dug;
         if (name == "anchor_splashes") return m_anchorWater.bursts;
         if (name == "anchor_sand") return m_sand.live();
+        // The harder of the two sides of the last blow: its number, m/s, m3. What it throws, and how high it stands (m).
+        if (name == "slam_count") return hardest().count;
+        if (name == "slam_speed") return hardest().speed;
+        if (name == "slam_volume") return hardest().volume;
+        if (name == "slam_bursts") return m_burst.live();
+        if (name == "slam_height") return m_burst.height();
         // The Jet 190's at her helm, the Bowrider's everywhere else.
         if (name == "gate") return screenGate().share;
         if (name == "gate_deg") return glm::degrees(ScreenGate::angles(screenGate().share).x);
@@ -7344,6 +7354,17 @@ public:
             const auto yaw = JPH::Quat::sRotation(JPH::Vec3::sAxisY(), m_boat.yaw);
             const auto roll = JPH::Quat::sRotation(JPH::Vec3::sAxisZ(), glm::radians(*number));
             m_world->bodies().SetRotation(m_hull, yaw * roll, JPH::EActivation::Activate);
+            readHull(1.f);
+        } else if (name == "boat_drop" && number && m_sail && c.app.scripted() && !m_hull.IsInvalid()) {
+            // Scenario setup only. So many metres up, from where she falls. Her way stays.
+            const auto at = m_world->bodies().GetPosition(m_hull);
+            m_world->bodies().SetPosition(m_hull, at + JPH::Vec3(0, *number, 0), JPH::EActivation::Activate);
+            readHull(1.f);
+        } else if (name == "boat_way" && number && m_sail && c.app.scripted() && !m_hull.IsInvalid()) {
+            // Scenario setup only. Under way at once, m/s ahead.
+            const auto v = m_world->bodies().GetLinearVelocity(m_hull);
+            m_world->bodies().SetLinearVelocity(
+                m_hull, JPH::Vec3(-std::sin(m_boat.yaw) * *number, v.GetY(), -std::cos(m_boat.yaw) * *number));
             readHull(1.f);
         } else if (m_strategy) {
             return false;
@@ -12930,6 +12951,26 @@ private:
     IdleWater m_idleWater;
     AnchorWater m_anchorWater;
     SandCloud m_sand;
+    HullSlam m_slam;
+    SlamBurst m_burst;
+    const HullSlam::Impact& hardest() const {
+        const auto& s = m_slam.sides();
+        return s[0].speed * s[0].volume > s[1].speed * s[1].volume ? s[0] : s[1];
+    }
+    // The bottom of the boat as the blows of the sea find it.
+    HullSlam::Hull slamHull() const {
+        if (m_craft && !m_craft.dynamics.hulls.empty()) {
+            const auto& first = m_craft.dynamics.hulls.front();
+            HullSlam::Hull bottom{first.centre, first.length, first.beam, first.draft};
+            if (m_craft.dynamics.hulls.size() > 1) { // the cat: a side is a hull
+                bottom.beam += 2.f * std::abs(first.centre.x);
+                bottom.centre.x = 0;
+            }
+            return bottom;
+        }
+        const auto& h = hullSpec();
+        return {{0, h.draft() - h.half.y, 0}, 2.f * h.half.z, 2.f * h.half.x, h.draft()};
+    }
     PassId m_streamPass{};
     DriveWash m_craftWash;
     float seaLevel(glm::vec3 at) const { return m_desc.level + waterAt({at.x, at.z}); }
@@ -12955,6 +12996,8 @@ private:
         m_idleWater.clear(*m_scene);
         m_anchorWater.clear(*m_scene);
         m_sand.clear(*m_scene);
+        m_slam.reset();
+        m_burst.clear(*m_scene);
         for (auto id : {m_froth, m_crestSpray, m_bubbles, m_anchorDrops}) m_scene->restartParticles(id);
         m_wash.clear(*m_scene);
     }
@@ -13084,6 +13127,27 @@ private:
         }
     }
 
+    // What the hull throws up where it lands.
+    void slamSpray(float density, bool submerged, float away) {
+        if (m_strategy || !m_world || m_hull.IsInvalid()) return;
+        const auto v = m_world->bodies().GetLinearVelocity(m_hull);
+        const glm::vec3 ahead(-std::sin(m_boat.yaw), 0, -std::cos(m_boat.yaw));
+        // The wind close over the waves is about half of what the weather has at 10 m.
+        const glm::vec3 wind = .55f * windAt(glm::vec3(m_boat.transform[3]) + glm::vec3(0, 2.f, 0));
+        m_burst.update(*m_scene, m_slam.sides(),
+                       {.velocity = m_sail ? glm::vec3(v.GetX(), v.GetY(), v.GetZ()) : glm::vec3(0),
+                        .ahead = ahead,
+                        .starboard = glm::vec3(-ahead.z, 0, ahead.x),
+                        .middle = glm::vec3(m_boat.transform[3]),
+                        .half = {m_boat.halfWidth, m_boat.halfLength},
+                        .wind = glm::vec3(wind.x, 0, wind.z),
+                        .absorption = glm::vec3(m_desc.look.at(m_boat.position).absorption),
+                        .dt = m_sprayDt,
+                        .density = density,
+                        .drawn = !submerged && away < 260.f},
+                       [this](glm::vec3 p) { return washLevel(p); });
+    }
+
     void vesselSpray() {
         const auto eye = camera.eye();
         const bool submerged = eye.y < seaLevel(eye);
@@ -13112,6 +13176,7 @@ private:
         m_anchorWater.update(*m_scene, m_craft.anchor,
                              {m_sprayDt, density * (1.f - glm::smoothstep(50.f, 90.f, away)), submerged, m_bodyCurrent, m_anchorDrops,
                               m_bubbles}, m_sprayRandom, level);
+        slamSpray(density, submerged, away);
         m_sand.update(*m_scene, m_craft.anchor, washMedium(), m_bodyCurrent,
                       submerged ? 1.f - glm::smoothstep(14.f, 22.f, away) : 0.f, m_sprayDt);
         m_wash.begin({.medium = washMedium(), .current = m_washCurrent, .dt = m_sprayDt,
@@ -13281,6 +13346,7 @@ private:
         };
         if (!m_craft && m_model == Vessel::Bowrider && !m_strategy) swingLanyard(motion());
         if (!m_strategy) swingAerials(motion());
+        if (!m_strategy && !capsized()) m_slam.step(kTick, slamHull(), motion(), [&](glm::vec3 p) { return seaAt(p); });
         if (const auto mount = riderMount(); (m_craft || mount) && !capsized()) {
             const auto body = motion();
             if (mount) m_deckCamera.step(*mount, body, kHullCentre, kTick);

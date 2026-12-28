@@ -389,6 +389,8 @@ quench_add_shaders(cruiser NAME demo_plume SOURCE shaders/plume.hlsl
         dry_vs:vertex dry_fs:fragment)
 quench_add_shaders(cruiser NAME demo_silt SOURCE shaders/silt.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_slam SOURCE shaders/slam.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_cayprop SOURCE shaders/cayprop.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_shore SOURCE shaders/shore.hlsl
