@@ -6133,6 +6133,7 @@ public:
         if (name == "above_weather") return aboveWeather();
         if (name == "cloud_cover") return m_stats.cloudCover;
         if (name == "clouds_over_scene") return m_stats.cloudsOverScene;
+        if (name == "clouds_in_relief") return m_stats.clouds == render::Clouds::Relief;
         if (name == "wind_error") {
             const auto v = m_weather.meanWindAt({0, 10, 0});
             return double(glm::length(glm::vec2(v.x, v.z) - m_desc.sea.windDirection * m_desc.sea.windSpeed));

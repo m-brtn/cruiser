@@ -459,6 +459,16 @@ the scene under and above it, and draws what stands in the vapour.
   a long frame.
 - Rain falls out of a cloud. In the trade winds Quench draws none between its cloud streets, and `CloudStreets.h` repeats its noise to find them.
   After an engine change to `cloudColumn` or the cloud noise compare the two, and look at the showers from 3,500 m over twenty minutes.
+- Each shower has a tower of its own (`weather::Cell::shape`) and rains from nearly its whole dark base. The curtain is soft and even,
+  widest and darkest under the middle, with a ragged base that runs into it. Rejected so far: a dark slab with a flat top, a narrow
+  stripe under a wide cloud, "feathers" of light strands, a hatch or a grain in the veil, a flat cut across the sky at the height of the base.
+- A rainbow stands in the rain in front of its cloud, unbroken, opposite the sun and only while the sun is lower than 42 degrees.
+- One bolt at a time. Half of the flashes reach the ground, which is more than in nature, and the others light their cloud from within. The cloud
+  glows, clear sky does not.
+- Storm foam is torn crests in groups with strands and rows down the wind between them, from 13.5 m/s on. An even scatter of white spots was rejected. Look at
+  it from the helm, from 30 m and from the air, and compare two frames that follow each other: it must not flicker.
+- Layer draws the marched clouds in relief (`render::Clouds::Relief`), with body and shade, for less than Volumetric. The website keeps the flat sheet.
+  Look at a change of the clouds in both modes.
 - What reads the wind at a place asks `WaterSection::windAt`, which knows the showers, and not the engine's weather. Modules
   that take the engine's weather get the freshening beside it (`Yard::update`). What reads the rain at a boat asks `rainAt`.
 - Showers stay rare, one at a time (`BayShowers::usual`): the maintainer's choice. Their row in the pause menu (`BayShowers::inMenu`)
