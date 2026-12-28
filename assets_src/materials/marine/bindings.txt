@@ -118,6 +118,10 @@ vessels/motor-yacht-station-lod2.qmodel "Helm / Graphics" materials/marine/marin
 vessels/motor-yacht-station-lod3.qmodel "Helm / Graphics" materials/marine/marine_bridge.ktx2 materials/marine/marine_bridge_n.ktx2
 vessels/motor-yacht-wheel-lod0.qmodel "Helm / Graphics" materials/marine/marine_bridge.ktx2 materials/marine/marine_bridge_n.ktx2
 vessels/motor-yacht-wheel-lod1.qmodel "Helm / Graphics" materials/marine/marine_bridge.ktx2 materials/marine/marine_bridge_n.ktx2
+vessels/saltwind-400-drive-lod0.qmodel "Cruiser / Saltwind 400 Enamel" materials/marine/marine_saltwind400_a.ktx2 -
+vessels/saltwind-400-drive-lod1.qmodel "Cruiser / Saltwind 400 Enamel" materials/marine/marine_saltwind400_a.ktx2 -
+vessels/saltwind-400-drive-lod2.qmodel "Cruiser / Saltwind 400 Enamel" materials/marine/marine_saltwind400_a.ktx2 -
+vessels/saltwind-400-drive-lod3.qmodel "Cruiser / Saltwind 400 Enamel" materials/marine/marine_saltwind400_a.ktx2 -
 vessels/sloop-22-drive-lod0.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
 vessels/sloop-22-drive-lod1.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
 vessels/sloop-22-drive-lod2.qmodel "Rivaro / Sail" materials/marine/marine_rivaro_sail.ktx2 -
@@ -191,6 +195,104 @@ vessels/sport-cruiser-station-lod3.qmodel "Helm / Graphics" materials/marine/mar
 vessels/sport-cruiser-station-lod3.qmodel "Helm / Wheelhouse" materials/marine/marine_wheelhouse.ktx2 -
 vessels/sport-cruiser-wheel-lod0.qmodel "Helm / Graphics" materials/marine/marine_bridge.ktx2 materials/marine/marine_bridge_n.ktx2
 vessels/sport-cruiser-wheel-lod1.qmodel "Helm / Graphics" materials/marine/marine_bridge.ktx2 materials/marine/marine_bridge_n.ktx2
+vessels/squall-33-door-lod0.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/squall-33-door-lod0.qmodel "Cruiser / Squall stencil" materials/marine/marine_squall_marks_a.ktx2 -
+vessels/squall-33-door-lod0.qmodel "Cruiser / Squall trim" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-door-lod1.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/squall-33-door-lod1.qmodel "Cruiser / Squall stencil" materials/marine/marine_squall_marks_a.ktx2 -
+vessels/squall-33-door-lod1.qmodel "Cruiser / Squall trim" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-door-lod2.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/squall-33-door-lod3.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/squall-33-hatch-lod0.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/squall-33-hatch-lod1.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/squall-33-hatch-lod2.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/squall-33-hatch-lod3.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/squall-33-hull-lod0.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/squall-33-hull-lod0.qmodel "Cruiser / Squall chafe" materials/marine/marine_squall_collar_a.ktx2 materials/marine/marine_squall_collar_n.ktx2
+vessels/squall-33-hull-lod0.qmodel "Cruiser / Squall collar" materials/marine/marine_squall_collar_a.ktx2 materials/marine/marine_squall_collar_n.ktx2
+vessels/squall-33-hull-lod0.qmodel "Cruiser / Squall covers" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-hull-lod0.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-hull-lod0.qmodel "Cruiser / Squall display" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-hull-lod0.qmodel "Cruiser / Squall grip" materials/marine/marine_grip_a.ktx2 materials/marine/marine_grip_n.ktx2
+vessels/squall-33-hull-lod0.qmodel "Cruiser / Squall livery film" materials/marine/marine_squall_marks_a.ktx2 -
+vessels/squall-33-hull-lod0.qmodel "Cruiser / Squall livery" materials/marine/marine_squall_marks_a.ktx2 -
+vessels/squall-33-hull-lod0.qmodel "Cruiser / Squall marks" materials/marine/marine_squall_marks_a.ktx2 -
+vessels/squall-33-hull-lod0.qmodel "Cruiser / Squall stencil" materials/marine/marine_squall_marks_a.ktx2 -
+vessels/squall-33-hull-lod0.qmodel "Cruiser / Squall trim" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-hull-lod0.qmodel "Cruiser / Teak" materials/marine/marine_deck_a.ktx2 materials/marine/marine_deck_n.ktx2
+vessels/squall-33-hull-lod0.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-hull-lod1.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/squall-33-hull-lod1.qmodel "Cruiser / Squall chafe" materials/marine/marine_squall_collar_a.ktx2 materials/marine/marine_squall_collar_n.ktx2
+vessels/squall-33-hull-lod1.qmodel "Cruiser / Squall collar" materials/marine/marine_squall_collar_a.ktx2 materials/marine/marine_squall_collar_n.ktx2
+vessels/squall-33-hull-lod1.qmodel "Cruiser / Squall covers" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-hull-lod1.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-hull-lod1.qmodel "Cruiser / Squall display" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-hull-lod1.qmodel "Cruiser / Squall grip" materials/marine/marine_grip_a.ktx2 materials/marine/marine_grip_n.ktx2
+vessels/squall-33-hull-lod1.qmodel "Cruiser / Squall livery film" materials/marine/marine_squall_marks_a.ktx2 -
+vessels/squall-33-hull-lod1.qmodel "Cruiser / Squall livery" materials/marine/marine_squall_marks_a.ktx2 -
+vessels/squall-33-hull-lod1.qmodel "Cruiser / Squall stencil" materials/marine/marine_squall_marks_a.ktx2 -
+vessels/squall-33-hull-lod1.qmodel "Cruiser / Squall trim" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-hull-lod1.qmodel "Cruiser / Teak" materials/marine/marine_deck_a.ktx2 materials/marine/marine_deck_n.ktx2
+vessels/squall-33-hull-lod1.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-hull-lod2.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/squall-33-hull-lod2.qmodel "Cruiser / Squall chafe" materials/marine/marine_squall_collar_a.ktx2 materials/marine/marine_squall_collar_n.ktx2
+vessels/squall-33-hull-lod2.qmodel "Cruiser / Squall collar" materials/marine/marine_squall_collar_a.ktx2 materials/marine/marine_squall_collar_n.ktx2
+vessels/squall-33-hull-lod2.qmodel "Cruiser / Squall covers" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-hull-lod2.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-hull-lod2.qmodel "Cruiser / Squall display" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-hull-lod2.qmodel "Cruiser / Squall grip" materials/marine/marine_grip_a.ktx2 materials/marine/marine_grip_n.ktx2
+vessels/squall-33-hull-lod2.qmodel "Cruiser / Squall livery film" materials/marine/marine_squall_marks_a.ktx2 -
+vessels/squall-33-hull-lod2.qmodel "Cruiser / Squall livery" materials/marine/marine_squall_marks_a.ktx2 -
+vessels/squall-33-hull-lod2.qmodel "Cruiser / Squall stencil" materials/marine/marine_squall_marks_a.ktx2 -
+vessels/squall-33-hull-lod2.qmodel "Cruiser / Squall trim" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-hull-lod2.qmodel "Cruiser / Teak" materials/marine/marine_deck_a.ktx2 materials/marine/marine_deck_n.ktx2
+vessels/squall-33-hull-lod2.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-hull-lod3.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/squall-33-hull-lod3.qmodel "Cruiser / Squall chafe" materials/marine/marine_squall_collar_a.ktx2 materials/marine/marine_squall_collar_n.ktx2
+vessels/squall-33-hull-lod3.qmodel "Cruiser / Squall collar" materials/marine/marine_squall_collar_a.ktx2 materials/marine/marine_squall_collar_n.ktx2
+vessels/squall-33-hull-lod3.qmodel "Cruiser / Squall covers" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-hull-lod3.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-hull-lod3.qmodel "Cruiser / Squall display" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-hull-lod3.qmodel "Cruiser / Squall grip" materials/marine/marine_grip_a.ktx2 materials/marine/marine_grip_n.ktx2
+vessels/squall-33-hull-lod3.qmodel "Cruiser / Squall livery film" materials/marine/marine_squall_marks_a.ktx2 -
+vessels/squall-33-hull-lod3.qmodel "Cruiser / Squall livery" materials/marine/marine_squall_marks_a.ktx2 -
+vessels/squall-33-hull-lod3.qmodel "Cruiser / Squall trim" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-hull-lod3.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-key-port-lod0.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-key-port-lod1.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-key-stbd-lod0.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-key-stbd-lod1.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-lever-port-lod0.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-lever-port-lod0.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-lever-port-lod1.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-lever-port-lod1.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-lever-port-lod2.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-lever-port-lod2.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-lever-port-lod3.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-lever-stbd-lod0.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-lever-stbd-lod0.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-lever-stbd-lod1.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-lever-stbd-lod2.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-lever-stbd-lod3.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-radio-cord-lod0.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-radio-cord-lod1.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-radio-cord-lod2.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-sash-port-lod0.qmodel "Cruiser / Squall trim" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-sash-port-lod1.qmodel "Cruiser / Squall trim" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-sash-stbd-lod0.qmodel "Cruiser / Squall trim" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-sash-stbd-lod1.qmodel "Cruiser / Squall trim" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-slide-port-lod0.qmodel "Cruiser / Squall trim" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-slide-port-lod1.qmodel "Cruiser / Squall trim" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-slide-stbd-lod0.qmodel "Cruiser / Squall trim" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-slide-stbd-lod1.qmodel "Cruiser / Squall trim" materials/marine/marine_squall_trim_a.ktx2 materials/marine/marine_squall_trim_n.ktx2
+vessels/squall-33-wheel-lod0.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-wheel-lod0.qmodel "Cruiser / Squall grip" materials/marine/marine_grip_a.ktx2 materials/marine/marine_grip_n.ktx2
+vessels/squall-33-wheel-lod0.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-wheel-lod1.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
+vessels/squall-33-wheel-lod1.qmodel "Cruiser / Squall grip" materials/marine/marine_grip_a.ktx2 materials/marine/marine_grip_n.ktx2
+vessels/squall-33-wheel-lod1.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-wheel-lod2.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
+vessels/squall-33-wheel-lod3.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
 vessels/thunder-hull-lod0.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
 vessels/thunder-hull-lod1.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
 vessels/thunder-hull-lod2.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -

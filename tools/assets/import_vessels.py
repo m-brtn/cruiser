@@ -4,11 +4,12 @@ Run with python3 tools/assets/import_vessels.py [path/to/Saltwind/Library].
 SceneAssets transforms a model as a unit. Export each moving member with
 the catalog's own writer, preserving the common origin of its whole boat.
 """
+import json
 from pathlib import Path
 import sys
 from copy import deepcopy
 
-from rig_vessels import LUFFS, bind_bimini, bind_gate, bind_harness, bind_helm, bind_lanyard, bind_lashings, bind_sail, bind_tilt
+from rig_vessels import LUFFS, bind_bimini, bind_cord, bind_gate, bind_harness, bind_helm, bind_lanyard, bind_lashings, bind_sail, bind_tilt
 
 ROOT = Path(__file__).resolve().parents[2]
 DEST = ROOT / "assets_src/vessels"
@@ -39,6 +40,8 @@ def shared_graphics(key, folder, archive):
         surfaces["Angler / Cove"] = "marine_angler.png"
         surfaces["Angler / Saddle"] = "marine_saddle.png"
         surfaces["Saltwind / Offshore"] = "marine_outboard.png"
+    if key in ("squall-33", "saltwind-400"):
+        return own_sheets(folder, index, key)
     if key == "sport-cruiser":
         surfaces["Locker / Teak"] = "marine_step_a.png"
         # The complete express hull now comes from the catalogue. It shares
@@ -67,6 +70,32 @@ def shared_graphics(key, folder, archive):
     return folder, index
 
 
+def own_sheets(folder, index, key):
+    """Leave out every map of a pack whose finishes all stand in the title's profile. bindings.txt puts them back.
+
+    Vinyl and teak travel with reduced previews. The other sheets are the title's own files.
+    """
+    surfaces = CATALOG.parent / "Detail/Surfaces"
+    profile = json.loads((surfaces / "Marine/profile.json").read_text())
+    tiles = {name: profile["tiles"][tile] for name, tile in profile["boats"][key].items()}
+    used = {p["material"] for parts in index["meshes"].values() for p in parts}
+    with (folder / "meshes.bin").open("rb") as package:
+        for i, mat in enumerate(index["materials"]):
+            maps = [mat.get("pbrMetallicRoughness", {}).pop("baseColorTexture", None), mat.pop("normalTexture", None)]
+            if i not in used or maps == [None, None]:
+                continue
+            name = mat["name"]
+            for texture, source in zip(maps, tiles[name]):
+                if texture is None:
+                    continue
+                start, size = index["images"][index["textures"][texture["index"]]["source"]]["slice"]
+                package.seek(start)
+                if package.read(size) != (surfaces / source).read_bytes() and name not in ("Cruiser / Vinyl",
+                                                                                           "Cruiser / Teak"):
+                    raise ValueError(f"{key} uses a different {name} sheet. Re-export its Saltwind pack.")
+    return folder, index
+
+
 def without_preview(folder, archive, label):
     """Leave the portable maps of one finish out of every member. bindings.txt puts the full sheet in their place."""
     index = deepcopy(archive)
@@ -80,14 +109,16 @@ DEST.mkdir(exist_ok=True)
 outputs = []
 drives = {"sloop-22": "sloop-22-drive", "tiki-26": "tiki-drive", "bowrider": "bowrider-drive"}
 for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "spark", "thunder", "angler",
-            "angler-drive", "sport-cruiser", "motor-yacht", "bowrider", "bowrider-drive", "pilot-boat"):
+            "angler-drive", "sport-cruiser", "motor-yacht", "bowrider", "bowrider-drive", "pilot-boat",
+            "squall-33", "saltwind-400"):
     record = serve.items[key]
     members = record["members"]
     print(key, record["origin"], record["triangles"], members)
     assert len(record["triangles"]) == 4 and len(members) == len(set(members))
     base = serve.archives[key]
     try:
-        if key in drives.values() or key in ("sport-cruiser", "motor-yacht", "angler", "angler-drive", "pilot-boat", "bowrider"):
+        if key in drives.values() or key in ("sport-cruiser", "motor-yacht", "angler", "angler-drive", "pilot-boat", "bowrider",
+                                             "squall-33", "saltwind-400"):
             serve.archives[key] = shared_graphics(key, *base)
         if key == "jet-190":
             serve.archives[key] = without_preview(*base, "Cruiser / Jet canvas")
@@ -104,14 +135,20 @@ for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "s
                 continue
             record["members"] = [member]
             for lod in range(4):
+                # Keys and the radio's cord are too small for the farthest cut.
+                if all(p["lods"][lod] is None for p in base[1]["meshes"][member]):
+                    continue
                 path = DEST / f"{member}-lod{lod}.glb"
                 blob = serve.glb(key, lod)
                 if member in LUFFS:
                     blob = bind_sail(blob, member)
                 elif member == "tiki-hinges":
                     blob = bind_lashings(blob, member, base, lod)
-                elif member in ("angler-harness", "bowrider-harness"):
+                elif member in ("angler-harness", "bowrider-harness", "squall-33-harness-port",
+                                "squall-33-harness-stbd"):
                     blob = bind_harness(blob, member)
+                elif member == "squall-33-radio-cord":
+                    blob = bind_cord(blob, member, base[1], lod)
                 elif member in ("angler-tilt", "bowrider-tilt"):
                     blob = bind_tilt(blob, member, lod)
                 elif member == "jet-190-bimini-top":

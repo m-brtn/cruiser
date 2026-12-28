@@ -21,6 +21,8 @@ ENGINES = {
     "angler-tilt": ("Port", "Centre", "Starboard"),
     "bowrider-harness": ("Rivaro",),
     "bowrider-tilt": ("Rivaro",),
+    "squall-33-harness-port": ("Port",),
+    "squall-33-harness-stbd": ("Starboard",),
 }
 
 
@@ -186,6 +188,44 @@ def bind_lanyard(blob, member, index, lod):
     return blob
 
 
+def bind_cord(blob, member, index, lod):
+    """Hang the coiled lead of the Squall 33's radio on the joints of its table.
+
+    Saltwind builds it at rest between three pins: microphone, hook and radio. A vertex follows the two joints beside the
+    nearest place of the line through them. src/sections/RadioCord.h swings them.
+    """
+    table = index["radio_cord"]
+    # The catalog's Y-up frame: height is Y and the bow is -Z.
+    line = [(x, z, -y) for x, y, z in table["joints"]]
+    header = (Path(__file__).parents[2]/"src/sections/RadioCord.h").read_text()
+    for v in [c for p in line for c in p] + [table["solid"], table["rate"], table["mass"], table["radius"]]:
+        if f"{abs(v):.6f}".strip("0") + "f" not in header:
+            raise ValueError(f"{member}: src/sections/RadioCord.h lacks {v} of Saltwind's table")
+    spans = len(line) - 1
+    used, worst = set(), 0.
+
+    def carrier(i, p, uv):
+        nonlocal worst
+        best = None
+        for k, (a, b) in enumerate(zip(line, line[1:])):
+            d = [q-r for q, r in zip(b, a)]
+            t = min(1., max(0., sum(q*(r-s) for q, r, s in zip(d, p, a)) / sum(q*q for q in d)))
+            gap = math.dist(p, [r+t*q for q, r in zip(d, a)])
+            if best is None or gap < best[0]:
+                best = gap, k, t
+        gap, k, t = best
+        worst = max(worst, gap)
+        used.update((k, k+1))
+        return (k, k+1), t
+
+    identity = [float(i % 5 == 0) for i in range(16)]
+    blob = skin(blob, member, [dict(name=f"Cord{i}") for i in range(spans+1)], [identity] * (spans+1), carrier=carrier)
+    # Both ends run on for a few centimetres to the boots of the instruments.
+    if len(used) != spans + 1 or worst > .05:
+        raise ValueError(f"{member} LOD {lod}: joints {sorted(used)}, a vertex {1000*worst:.0f} mm off the cord")
+    return blob
+
+
 def hinge(name, spec, shift):
     """Align the local Z of a joint with its Blender control axis."""
     x, y, z = spec["pivot"]
@@ -277,8 +317,11 @@ def skin(blob, member, bones, inverses, assignments=None, *, harness=False, lash
                 u, t = struct.unpack_from("<2f", data, uv_first + v * uv_view.get("byteStride", 8))
             if harness:
                 # The single Rivaro sleeve uses the white band of the shared
-                # paint sheet. The three Angler sleeves have an unpainted UV.
-                if len(ENGINES[member]) == 1:
+                # paint sheet. The three Angler sleeves have an unpainted UV,
+                # and so do the hoses of Squall 33, one to a member.
+                if member.startswith("squall-33"):
+                    drive, t = 1, u
+                elif len(ENGINES[member]) == 1:
                     drive, t = 1, 64 * u - .5
                 else:
                     drive = round(4 * u)
