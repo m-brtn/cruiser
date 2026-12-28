@@ -1278,9 +1278,12 @@ range and **25** the upper stop. Above 10 the line says **Trailer**. The scale h
   step and the boat loses some speed at the end of the range.
 - **Above 20°** is for shallow water and for the mooring. The engines run slowly, with about a fifth of the power at most,
   and the wheel turns them less and less.
-- **A lever held ahead or astern** for about a second makes the propellers push raised engines back to 20°, and under power they
-  do not go beyond it. Short pushes and a gentle trigger creep on without lowering them. With the propellers in the air
-  the lever does nothing.
+- **A lever held ahead or astern** for about a second makes the propellers in the water push raised engines back to 20°.
+  Under power they do not go beyond it. Short pushes and a gentle trigger creep on without lowering them.
+- **With a raised propeller completely clear of the water**, its engine stays at idle even at full lever travel in either
+  direction. This is a game simplification. The helm shows **Idle only** when all the propellers are clear.
+  Each engine responds again as its own propeller enters the water, even if you keep holding the lever.
+  In the trim range a wave can still uncover a propeller and let the engine race.
 
 No angle switches the engines off. Their cooling water comes in at the gearcase, and with that in the air they run hot. After
 15 seconds **No cooling water** lights up, and 20 seconds later the engine stops. On Angler the outer two lose their water at
@@ -1309,7 +1312,8 @@ counts as more than 2000 rpm, the 15 seconds until the alarm and the place of th
 water with the key still on is a simplification. The cooling water alarm is visual only.
 
 Check it with `water_tilt`, `water_tilt_shallows`, `water_tilt_bowrider`, `water_tilt_fleet`, `water_tilt_touch` and `outboard_tilt`.
-The sound checks are `outboard_sound` and `water_tilt_sound`.
+Check throttle response with `water_raised_throttle` and `water_dry_prop`. The sound checks are `outboard_sound`,
+`water_tilt_sound` and `water_bowrider_sound`.
 
 ### Trim and heel under way
 

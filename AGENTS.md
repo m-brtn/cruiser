@@ -278,7 +278,11 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - Export with `tools/assets/import_vessels.py`. `rig_vessels.py` binds the brackets and the sleeves to their joints.
 - No angle switches an engine off. Up to 20° it gives full power, beyond that it runs slowly (a fifth from 25°). A lever
   held ahead or astern stops the way up at 20°, and the thrust of a propeller in the water brings raised engines back
-  down to it, as on a Mercury. With the propellers in the air the lever does nothing.
+  down to it, as on a Mercury.
+- Above the trim range a running outboard with its propeller completely clear stays at idle in both directions.
+  This is a game simplification. Check immersion per propeller, preserve the lever input through lowering and keep
+  the raised idle and the transition at the surface. In running trim keep the rise in revs on a wave.
+  Run `water_raised_throttle`, `water_bowrider_sound` and `water_dry_prop`.
 - An intake in the air means no cooling water: the alarm after 15 seconds, and 20 seconds later the engine stops, as on a
   Honda (`OutboardCooling.h`). It starts again in the water. Each engine of Angler has its own state.
 - Thrust, the jet, the foam and the spray end as soon as a propeller is out of the water, whatever the angle.

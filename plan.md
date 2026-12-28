@@ -113,9 +113,12 @@ drives on the speedboat when sizing per-engine state and effects.
     shaft separately from the catch onward. Check 760 to 5500 rpm, the return to idle, the hull response
     and the handoffs with `bowrider_sound` and [water_bowrider_sound](scenarios/water_bowrider_sound.txt).
     [Record a run from the helm](README.md#listen-to-bowrider) at the speeds the boat makes in calm water.
-  - [ ] Review Bowrider by ear before moving on to the 115 hp I4, 200 hp V6 and 400 hp V8, one at a time.
-    Match each installation to its cylinder count and give each motor its own spatial sound source.
+  - [x] Review Bowrider by ear. Keep the raised idle and the transition through the surface.
+    With a raised propeller fully clear, keep its engine at idle in either gear.
+  - [ ] Integrate Angler's three 115 hp I4s, then Squall 33's two 400 hp V8s.
+    Check the cylinder count and idle speed against each bench. Give each motor its own spatial sound source.
     Preview any revised clips and get approval before adding them to Saltwind.
+  - Keep the approved 200 hp V6 clips and RPM bench in Saltwind for a future boat.
 
   [Engine speeds](src/sections/EngineRevs.h) · [Ignition](scenarios/water_ignition.txt) · [Three engines](scenarios/water_triple.txt)
 

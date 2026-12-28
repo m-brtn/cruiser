@@ -772,7 +772,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             water_heel_bowrider water_lamps_bowrider water_lamps water_drops
             water_bimini water_bimini_fleet water_gate water_gate_fleet water_gate_sound water_jet_gate water_jet_gate_sound
             water_lanyard
-            water_tilt water_tilt_shallows water_tilt_bowrider water_tilt_fleet water_tilt_sound
+            water_tilt water_tilt_shallows water_tilt_bowrider water_tilt_fleet water_tilt_sound water_raised_throttle
             water_ignition water_idle water_trim water_engine_menu water_anchor water_anchor_sound water_squall water_hatch_sound
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
             water_gamepad water_trees water_groves water_distance water_coral_garden

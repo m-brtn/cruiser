@@ -4223,20 +4223,27 @@ public:
     float tiltLimit() const {
         return hasSternDrives() ? TwinDrive::stroke : m_craft ? m_craft.tiltLimit() : OutboardTilt::rivaro.limit;
     }
-    // The most that the outboards of the boat at hand give, however far the lever is pushed.
-    float outboardPower() const {
-        if (!hasOutboards()) return 1.f;
-        if (!m_craft) return launchPower();
+    // Game simplification: a raised outboard idles once its entire propeller is clear.
+    // In running trim a wave can still unload the engine and let it race.
+    float outboardPower(const VesselMotion& ship) const {
+        const auto& tilt = m_craft ? m_craft.tilt : m_launchTilt;
+        const auto clear = [&](unsigned i) {
+            return tilt.angle > OutboardTilt::trimRange && driveImmersion(ship, Vessel::Bowrider, i) == 0.f;
+        };
+        if (!m_craft) return clear(0) ? 0.f : launchPower();
+        if (!m_craft.outboardCount()) return 1.f;
         float most = 0.f;
-        for (unsigned i = 0; i < m_craft.outboardCount(); ++i) most = std::max(most, m_craft.outboardPower(i));
+        for (unsigned i = 0; i < m_craft.outboardCount(); ++i)
+            if (!clear(i)) most = std::max(most, m_craft.outboardPower(i));
         return most;
     }
     TiltReadout tiltReadout() const {
         if (hasSternDrives()) return {&m_sportTrim, TwinDrive::stroke, 2, m_keyOff ? 0 : 2, false, TwinDrive::trimIn};
         const auto engines = craftCooling();
         const auto stopped = std::ranges::count_if(engines, &OutboardCooling::stopped);
-        return {&engineTilt(), tiltLimit(), int(engines.size()), m_keyOff ? 0 : int(engines.size() - stopped),
-                std::ranges::any_of(engines, &OutboardCooling::hot)};
+        const int running = m_keyOff ? 0 : int(engines.size() - stopped);
+        return {&engineTilt(), tiltLimit(), int(engines.size()), running,
+                std::ranges::any_of(engines, &OutboardCooling::hot), 0.f, running > 0 && outboardPower(*this) == 0.f};
     }
     // Of each outboard of the boat at hand.
     std::span<const OutboardCooling> craftCooling() const {
@@ -4246,13 +4253,14 @@ public:
     float launchPower() const {
         return m_launchCooling.stopped ? 0.f : OutboardTilt::power(m_launchTilt.angle, m_launchCooling.hot());
     }
-    // What the lever asks of the engines after the tilt has had its say.
-    float engineDemand() const { return m_keyOff ? 0.f : glm::clamp(m_throttle, -outboardPower(), outboardPower()); }
-    float engineDemand(const VesselMotion& ship, Vessel id) const {
-        if (ship.m_keyOff) return 0.f;
-        const float most = id == Vessel::Bowrider && !m_craft ? launchPower() : 1.f;
-        return glm::clamp(ship.m_throttle, -most, most);
+    static float limitedThrottle(const VesselMotion& ship, float most) {
+        return ship.m_keyOff ? 0.f : glm::clamp(ship.m_throttle, -most, most);
     }
+    // What the lever asks of the engines after the tilt has had its say.
+    float engineDemand(const VesselMotion& ship, Vessel id) const {
+        return limitedThrottle(ship, id == Vessel::Bowrider ? outboardPower(ship) : 1.f);
+    }
+    float engineDemand() const { return engineDemand(*this, m_model); }
     int riderViews() const {
         if (!m_helm || m_strategy || flying() || m_car || showingDispatch()) return 0;
         if (m_craft) return m_craft.riderViews();
@@ -4448,6 +4456,7 @@ public:
             else if (trim.hot) warning = "No cooling water";
             else if (!m_keyOff && trim.running < trim.engines)
                 warning = std::format("{} of {} running", trim.running, trim.engines);
+            else if (trim.idleOnly) warning = "Idle only";
             m_engineMenu.draw(c.app, overlay, font, layout, engineCount(m_model) > 1, !m_keyOff, trim, warning);
             reserved[used++] = layout.panel;
         }
@@ -13358,6 +13367,14 @@ private:
             if (m_craft) {
                 const float heel = -std::asin(std::clamp((body.rotation * glm::vec3(1, 0, 0)).y, -1.f, 1.f));
                 m_craft.setControls(kTick, m_keyOff ? 0.f : m_throttle, m_rudder, speed, body.angular.y, heel, !m_keyOff);
+                // Use each hub and the water height of this physics tick, as BoatDynamics does.
+                if (m_craft.tilt.angle > OutboardTilt::trimRange) {
+                    for (unsigned i = 0; i < m_craft.outboardCount(); ++i) {
+                        auto& drive = m_craft.dynamics.drives[i];
+                        const auto hub = body.position + body.rotation * drive.outlet;
+                        if (seaAt(hub).height - hub.y <= -.5f * drive.diameter) drive.command = drive.rpm = 0.f;
+                    }
+                }
                 const auto wind = windAt(body.position + glm::vec3(0, 3.5f, 0));
                 const auto sea = [&](glm::vec3 p) { return seaAt(p); };
                 m_craft.loads = m_craft.dynamics.step(kTick, body, m_craft.control, wind, sea);
@@ -13459,7 +13476,9 @@ private:
         // As the wetted length shrinks, the stern can still carry the drive.
         // Release all water loads when the hull clears a crest.
         const float grip = glm::clamp(m_buoyancy.submerged(m_hull) / (0.25f - 0.19f * loads.support), 0.f, 1.f);
-        const float push = engineDemand() * hullSpec().thrust * std::cos(angle) * grip;
+        // The loop below applies immersion at the current hub, which can move between frames.
+        const float demand = limitedThrottle(*this, outboard ? launchPower() : 1.f);
+        const float push = demand * hullSpec().thrust * std::cos(angle) * grip;
         bodies.AddForce(m_hull, -starboard * (across * hullSpec().mass * 3.f * grip));
         if (isYacht()) {
             bodies.AddForce(m_hull, ahead * push);
