@@ -28,6 +28,10 @@ set(yard_models
     yard/flood-lod1.glb
     yard/flood-lod2.glb
     yard/flood-lod3.glb
+    yard/flowers-lod0.glb
+    yard/flowers-lod1.glb
+    yard/flowers-lod2.glb
+    yard/flowers-lod3.glb
     yard/hose-lod0.glb
     yard/hose-lod1.glb
     yard/hose-lod2.glb
@@ -80,6 +84,30 @@ set(yard_models
     yard/paper-lod1.glb
     yard/paper-lod2.glb
     yard/paper-lod3.glb
+    yard/planted-1-lod0.glb
+    yard/planted-1-lod1.glb
+    yard/planted-1-lod2.glb
+    yard/planted-1-lod3.glb
+    yard/planted-2-lod0.glb
+    yard/planted-2-lod1.glb
+    yard/planted-2-lod2.glb
+    yard/planted-2-lod3.glb
+    yard/planted-3-lod0.glb
+    yard/planted-3-lod1.glb
+    yard/planted-3-lod2.glb
+    yard/planted-3-lod3.glb
+    yard/planted-4-lod0.glb
+    yard/planted-4-lod1.glb
+    yard/planted-4-lod2.glb
+    yard/planted-4-lod3.glb
+    yard/planted-5-lod0.glb
+    yard/planted-5-lod1.glb
+    yard/planted-5-lod2.glb
+    yard/planted-5-lod3.glb
+    yard/planted-6-lod0.glb
+    yard/planted-6-lod1.glb
+    yard/planted-6-lod2.glb
+    yard/planted-6-lod3.glb
     yard/porch-light-lod0.glb
     yard/porch-light-lod1.glb
     yard/porch-light-lod2.glb
@@ -424,6 +452,10 @@ set(yard_models
     yard/yard-loft-lod1.glb
     yard/yard-loft-lod2.glb
     yard/yard-loft-lod3.glb
+    yard/yard-loft-court-lod0.glb
+    yard/yard-loft-court-lod1.glb
+    yard/yard-loft-court-lod2.glb
+    yard/yard-loft-court-lod3.glb
     yard/yard-machine-bench-lod0.glb
     yard/yard-machine-bench-lod1.glb
     yard/yard-machine-bench-lod2.glb
@@ -440,6 +472,10 @@ set(yard_models
     yard/yard-motor-lod1.glb
     yard/yard-motor-lod2.glb
     yard/yard-motor-lod3.glb
+    yard/yard-oar-rest-lod0.glb
+    yard/yard-oar-rest-lod1.glb
+    yard/yard-oar-rest-lod2.glb
+    yard/yard-oar-rest-lod3.glb
     yard/yard-overhead-lod0.glb
     yard/yard-overhead-lod1.glb
     yard/yard-overhead-lod2.glb

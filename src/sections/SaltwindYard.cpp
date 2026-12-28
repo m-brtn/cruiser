@@ -66,15 +66,51 @@ void Yard::finish(MaterialDesc& m, SurfaceId surface, TextureId aggregate) const
     // bezel, yoke and stand as ordinary shadow casters.
     if (m.name == "Yard / Work light" || m.name == "Yard / Refractor" || m.name == "Yard / Bulkhead")
         m.shadows = ShadowMode::None;
-    constexpr std::array names{
-        "Workshop",         "Loft",        "Bulkhead",       "Beacon",         "Sheet",        "Roof",
-        "Concrete",         "Timber",      "Asphalt",        "Paint",          "Enamel",       "Zinc",
-        "Deck paint",       "Stripe",      "Sign paint",     "Work light",     "Spiral duct",  "Plinth",
-        "Wall panel",       "Opal",        "Joinery floor",  "Assembly floor", "Pump towel",   "Shop cotton",
-        "Floor plate",      "Weld screen", "Shelf top",      "Roll stock",     "Refractor",    "Footway",
-        "Gutter",           "Verge",       "Fuel display",   "Fuel signs",     "Pier boards",  "Shop glass",
-        "Harbour concrete", "Amber lens",  "Rubbing timber", "Launch slab",    "Ramp lantern", "Slip paint",
-        "Inner prism",      "Runway concrete"};
+    constexpr std::array names{"Workshop",
+                               "Loft",
+                               "Bulkhead",
+                               "Beacon",
+                               "Sheet",
+                               "Roof",
+                               "Concrete",
+                               "Timber",
+                               "Asphalt",
+                               "Paint",
+                               "Enamel",
+                               "Zinc",
+                               "Deck paint",
+                               "Stripe",
+                               "Sign paint",
+                               "Work light",
+                               "Spiral duct",
+                               "Plinth",
+                               "Wall panel",
+                               "Opal",
+                               "Joinery floor",
+                               "Assembly floor",
+                               "Pump towel",
+                               "Shop cotton",
+                               "Floor plate",
+                               "Weld screen",
+                               "Shelf top",
+                               "Roll stock",
+                               "Refractor",
+                               "Footway",
+                               "Gutter",
+                               "Verge",
+                               "Fuel display",
+                               "Fuel signs",
+                               "Pier boards",
+                               "Shop glass",
+                               "Harbour concrete",
+                               "Amber lens",
+                               "Rubbing timber",
+                               "Launch slab",
+                               "Ramp lantern",
+                               "Slip paint",
+                               "Inner prism",
+                               "Runway concrete",
+                               "Loft gravel"};
     for (std::size_t k = 0; k < names.size(); ++k)
         if (std::string_view(m.name).substr(7) == names[k]) m.params[0].x = float(k + 1);
     if (m.name == "Yard / Asphalt") m.textures[2] = aggregate;
@@ -83,7 +119,7 @@ void Yard::finish(MaterialDesc& m, SurfaceId surface, TextureId aggregate) const
     if (m.name == "Yard / Footway" || m.name == "Yard / Gutter" || m.name == "Yard / Verge" ||
         m.name == "Yard / Concrete" || m.name == "Yard / Deck paint" || m.name == "Yard / Joinery floor" ||
         m.name == "Yard / Assembly floor" || m.name == "Yard / Harbour concrete" || m.name == "Yard / Launch slab" ||
-        m.name == "Yard / Slip paint" || m.name == "Yard / Runway concrete")
+        m.name == "Yard / Slip paint" || m.name == "Yard / Runway concrete" || m.name == "Yard / Loft gravel")
         m.textures[3] = aggregate;
     if (m.name == "Yard / Sign paint") {
         m.params[0].z = signSize.x;

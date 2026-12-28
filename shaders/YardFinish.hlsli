@@ -460,6 +460,22 @@ QuenchSurface yardSlab(QuenchSurface s, QuenchSurfaceInput i, bool paint) {
 // The hoist runs on two 1.32 m beams. Only their wearing courses have
 // this finish. The 21 m colour field in each lane locates the actual
 // cold joints and the partial imprints of the 16.5 inch tyres.
+// The colour sheet carries the fall from each outlet and the swept walk.
+// Loose chips catch light on two scales. The path has separate fired faces.
+QuenchSurface yardGravel(QuenchSurface s, QuenchSurfaceInput i) {
+    float2 q=i.world.xz-float2(-2310.,-2750.);
+    float4 grains=yardStone(q*1.593);
+    float4 grit=yardStone(float2(dot(q,float2(.481,.247)),dot(q,float2(-.247,.481))));
+    float close=1.-smoothstep(.007,.071,length(fwidth(q)));
+    float fines=grains.b-.44, chips=grit.b-.44;
+    float loose=smoothstep(.03,.25,chips+.46*fines)*close;
+    float damp=1.-smoothstep(.054,.18,s.albedo.g);
+    s.albedo*=1.+.32*fines+.27*chips+.105*loose;
+    s.roughness=clamp(.85+.12*chips+.055*fines-.139*damp,.62,.97);
+    aggregateNormal(s,.246*(grains.rg-.5)+.182*(grit.rg-.5),float3(1,0,0),float3(0,0,1));
+    return relief(s,i.world,.00034*fines+.00081*chips+.00039*loose);
+}
+
 QuenchSurface yardWheelPath(QuenchSurface s, QuenchSurfaceInput i) {
     float2 q=i.world.xz-float2(-2310.,-2750.);
     float4 stone=yardStone(q*1.593);
