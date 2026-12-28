@@ -608,6 +608,10 @@ set(yard_models
     yard/yard-stillage-lod1.glb
     yard/yard-stillage-lod2.glb
     yard/yard-stillage-lod3.glb
+    yard/yard-stillage-lumber-lod0.glb
+    yard/yard-stillage-lumber-lod1.glb
+    yard/yard-stillage-lumber-lod2.glb
+    yard/yard-stillage-lumber-lod3.glb
     yard/yard-stillage-spare-lod0.glb
     yard/yard-stillage-spare-lod1.glb
     yard/yard-stillage-spare-lod2.glb

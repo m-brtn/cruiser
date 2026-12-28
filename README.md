@@ -675,6 +675,9 @@ are scenery. The normal mooring controls still use the main piers.
 On the picking shelves Saltwind's Offshore 115 kits share space with
 instruments, chartplotters and two types of multi-fit filters. The
 wide scanner cases and long VHF cartons sit on pallets in the high racks.
+Inside Assembly (02), look left towards the back of the shop for the lumber
+racks. Seven packs of 5.1 to 6 m boards rest on crosspieces above the arms.
+The open side faces the forklift aisle.
 On the apron outside joinery a pneumatic forklift faces the last skid
 in the receiving lane. Its forks are down. Follow the routing numbers
 from the apron to joinery and assembly. Both ends of a shipping case

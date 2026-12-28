@@ -65,6 +65,20 @@ set drone -2372,22,-2742,90,-34,57
 wait .16
 expect eye_adaptation == .5
 expect eye_highlight_weight == 1
+# Check the road-side windows from both sides of the cladding, then the
+# open approach to the long packs on the left wall of Assembly.
+set drone -2391.5,5.82,-2709,90,-3,43
+wait .25
+until assets_loading == 0 90
+capture road-lights.png
+set drone -2383,5.68,-2705,268,-2,49
+wait .25
+capture through-shelves.png
+set drone -2367,5.8,-2729.2,232,-11,52
+wait .32
+until assets_loading == 0 90
+until textures_changing == 0 30
+capture lumber.png
 set drone -2363.19,3.4,-2743.26,92.819,3.261,57
 set eye_highlight_weight 1
 wait .24

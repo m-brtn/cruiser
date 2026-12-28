@@ -21,6 +21,10 @@ wire rope maps are original Saltwind materials. The service road shares
 the game's aggregate and fracture shading. Angler 28 and Sport Cruiser
 use the [fleet exports](../vessels/CREDITS.md) already in the game.
 
+Saltwind's `yard-stillage-lumber` includes the cantilevers, timber packs,
+runners and strapping in Assembly. The boards share the sawn pine atlas and
+Crosscut map. See the [construction references](https://github.com/m-brtn/saltmarsh/blob/main/devlog/2026-12-28.md#long-stock-in-assembly).
+
 Saltwind also supplies the printed dispatch notes, signs, work surface
 and shelf visibility, plate relief, cotton weave, canvas edges and
 cardboard packaging. Artwork on the service kit uses a projection

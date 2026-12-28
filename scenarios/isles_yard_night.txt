@@ -103,7 +103,7 @@ wait .42
 capture plan.png
 set drone off
 
-# At cast-off the helmsman has the docking lights until speed builds.
+# The docking lights stay on after cast-off, even above three metres per second.
 tap K
 expect yard_moored == 0
 expect boat_lamps == 63
@@ -112,6 +112,6 @@ wait 4
 up W
 expect boat_x > -2241
 expect boat_speed > 3
-expect boat_lamps == 57
+expect boat_lamps == 63
 capture off.png
 quit
