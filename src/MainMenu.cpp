@@ -228,11 +228,12 @@ void MainMenu::layout(const App& app) {
         const float y = i < Settings ? inset + stride * i : h - inset - height - stride * (last - i);
         m_cards[i] = Rect::at(corner + Point(x, y), Point(width, height));
     }
+    // One heading scale for the entire menu. Only placement changes between pages.
+    const float stage = tall ? x : x + width + 48 * u;
+    m_titleSize = tall ? std::min(.096f * w, 46 * u) : std::clamp(.065f * (w - stage - x), 36 * u, 62 * u);
     if (m_page != Page::Home) {
-        const float stage = tall ? x : x + width + 48 * u;
         m_title = corner + Point(stage, inset);
         if (tall) m_title.y = m_cards[backRow()].max.y + 16 * u;
-        m_titleSize = tall ? std::min(.096f * w, 46 * u) : std::clamp(.065f * (w - stage - x), 36 * u, 62 * u);
         for (int i = 0; i < 2; ++i)
             m_arrows[i] = Rect::at(corner + Point(w - x - (i == 0 ? 164 : 46) * u, inset), Point(46) * u);
         const Point end = corner + Point(w - x, h - inset);
@@ -244,8 +245,8 @@ void MainMenu::layout(const App& app) {
     // Keep the settings sections in the same column as the main menu.
     const float tabWidth = tall ? 114 * u : width;
     for (int i = 0; i < Sections; ++i) m_tabs[i] = Rect::at(m_cards[i].min, {tabWidth, height});
-    m_heading = {m_tabs[0].max.x + (tall ? 14 : 48) * u, m_tabs[0].center().y};
-    const Rect page{{m_heading.x, m_tabs[0].max.y + gap}, corner + Point(w - x, h - inset)};
+    m_heading = {tall ? m_tabs[0].max.x + 14 * u : corner.x + stage, corner.y + inset};
+    const Rect page{{m_heading.x, m_heading.y + std::max(height, m_titleSize) + gap}, corner + Point(w - x, h - inset)};
     const int count = optionCount();
     const int columns = tall ? (w < 640 ? 1 : 2) : m_section == Graphics ? 3 : 2;
     const int lines = (count + columns - 1) / columns;
@@ -745,7 +746,12 @@ ui::TextStyle MainMenu::type(float size, const Color& color) const {
             .shadow = {0, color.g > .6f && m_state == State::Page ? m_unit : 0.f},
             .shadowColor = rgb(0, .45f)};
 }
-// Around what the keys and buttons choose.
+void MainMenu::drawTitle(Canvas& c, Point top, std::string_view text) const {
+    auto style = type(m_titleSize, kWhite);
+    style.shadow = {0, 1.5f * m_unit};
+    c.text(top + Point(0, .5f * m_titleSize), style, text, {0, .5f});
+}
+
 void MainMenu::drawMenu(Canvas& c) const {
     const float u = m_unit;
     const bool boats = m_page == Page::Boats;
@@ -796,8 +802,7 @@ void MainMenu::drawMenu(Canvas& c) const {
         arrowIcon(c, at, width, kWhite, way);
     }
     if (!boats) {
-        const float size = std::min(m_titleSize, 44.f * u);
-        c.text(m_title + Point(0, .5f * m_cards[0].size().y), caption(size), scenes[m_preview], {0, .5f});
+        drawTitle(c, m_title, scenes[m_preview]);
         return;
     }
     const bool bluefin = boat.model == ShowModel::Bowrider || boat.model == ShowModel::Jet;
@@ -808,9 +813,9 @@ void MainMenu::drawMenu(Canvas& c) const {
         const float width = mark * (bluefin || plane ? 3.68f : 6.54f);
         logo(bluefin ? 2 : plane ? 1 : 0, m_title + Point(-width / 32, mark * .5f), width);
     }
-    const float title = (maker ? mark + .12f * m_titleSize : 0) + .5f * m_titleSize;
-    c.text(m_title + Point(0, title), caption(m_titleSize), boat.name, {0, .5f});
-    c.text(m_title + Point(0, title + .62f * m_titleSize + 15 * u), caption(16 * u, .83f), boat.kind, {0, .5f});
+    const Point title = m_title + Point(0, maker ? mark + .12f * m_titleSize : 0);
+    drawTitle(c, title, boat.name);
+    c.text(title + Point(0, 1.12f * m_titleSize + 15 * u), caption(16 * u, .83f), boat.kind, {0, .5f});
     const char* keys[]{"Length", plane ? "Span" : "Beam", plane ? "Propulsion" : "Drive"};
     const char* values[]{boat.length, boat.beam, boat.drive};
     m_glass.rect(c, m_specs, rgb(0x181818, .23f), 9 * u);
@@ -833,7 +838,7 @@ void MainMenu::drawOptions(Canvas& c) {
         m_glass.rect(c, r, tint, cardRadius * u);
         c.text({r.min.x + 16 * u, r.center().y}, type(15 * u, kWhite), names[i], {0, .5f});
     }
-    c.text(m_heading, type((m_window.y > m_window.x ? 25 : 38) * u, kWhite), names[m_section], {0, .5f});
+    drawTitle(c, m_heading, names[m_section]);
     const int count = optionCount();
     for (int i = 0; i < count; ++i) drawOption(c, i);
 }
@@ -1012,7 +1017,7 @@ void MainMenu::renderPage(app::Frame& frame) {
         p.chart = placed(Rect::around(.5f * (m_arrows[0].center() + m_arrows[1].center()), Point(540, 334) * m_unit));
     } else if (showingChart()) {
         p.chart = m_chart.bounds();
-        p.pill.y = (m_title.y + 52 * m_unit) * scale.y;
+        p.pill.y = (m_title.y + m_titleSize + 8 * m_unit) * scale.y;
         p.seen.y = m_chart.chart ? 2.f : 1.f;
         p.turn.z = 1.f / float(m_chart.texture().desc().width);
         p.turn.w = m_chart.cell();

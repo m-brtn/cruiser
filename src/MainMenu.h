@@ -86,6 +86,7 @@ private:
     bool live() const { return m_state >= State::Settle; } // the game runs
 
     quench::ui::TextStyle type(float size, const quench::ui::Color& color) const;
+    void drawTitle(quench::ui::Canvas& canvas, glm::vec2 top, std::string_view text) const;
     void drawMenu(quench::ui::Canvas& canvas) const;
     void drawOptions(quench::ui::Canvas& canvas);
     void drawOption(quench::ui::Canvas& canvas, int i);
