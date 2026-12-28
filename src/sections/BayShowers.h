@@ -31,7 +31,9 @@ public:
     static constexpr double period = 1260;                 // s
     static constexpr float shortest = 660, longest = 1020; // s, a shower's life
     static constexpr float smallest = 2800,
-                           largest = 3900; // m, its cell: a cloud of some 70 % of that, rain within half
+                           largest = 3900; // m, its cell: a cloud of some 70 % of that
+    // The share of its radius that the rain of a grown shower reaches.
+    static constexpr float widest = .85f;
     // The gusts at the edge of the rain over the wind around it.
     static constexpr float freshest = .45f;
     // Often: every slot raises one each period. Rare: they take turns, so one shower stands in the sky at a time and
@@ -46,6 +48,7 @@ public:
         float radius = 1;        // m
         float cover = 0;         // of the cloud, 0..1
         float rain = 0;          // under its core, 0..1
+        float reach = .55f;      // the share of its radius the rain reaches
         float age = 0, life = 0; // s, age beyond life: it rests
 
         bool alive() const { return age < life; }
@@ -101,7 +104,7 @@ public:
         for (const auto& s : m_showers) {
             if (s.rain <= 0) continue;
             const float away = glm::distance(p, s.at + m_way * (.18f * s.radius)) / s.radius;
-            most = std::max(most, s.rain * (1 - glm::smoothstep(.4f, .8f, away)));
+            most = std::max(most, s.rain * (1 - glm::smoothstep(s.reach - .15f, s.reach + .3f, away)));
         }
         return 1 + freshest * most;
     }
@@ -115,8 +118,8 @@ public:
         float under = 0, all = 0;
         for (int y = -5; y <= 5; ++y)
             for (int x = -5; x <= 5; ++x) {
-                const glm::vec2 off = glm::vec2(float(x), float(y)) * .11f;
-                const float falls = 1 - glm::smoothstep(.1f, .55f, glm::length(off));
+                const glm::vec2 off = glm::vec2(float(x), float(y)) * (.2f * widest);
+                const float falls = 1 - glm::smoothstep(widest - .45f, widest, glm::length(off));
                 all += falls;
                 if (falls > 0) under += falls * cloudstreets::cover(at + off * largest - air, m_way);
             }
@@ -140,6 +143,7 @@ public:
                 .type = quench::weather::CloudType::Towering,
                 .coverage = s.cover,
                 .precipitation = s.rain,
+                .reach = s.reach,
                 .drifts = true};
     }
 
@@ -227,7 +231,11 @@ private:
             const float grown = 1 - std::min({u / .3f, (1 - u) / .2f, 1.f});
             s.radius = glm::mix(t.radius, 1.f, grown * grown);
             s.cover = glm::smoothstep(.02f, .27f, u) * (1 - glm::smoothstep(.82f, .99f, u));
-            s.rain = t.rain * glm::smoothstep(.2f, .36f, u) * (1 - glm::smoothstep(.68f, .86f, u));
+            // It starts under the core. The air that sinks with it spreads through the cloud, so an old shower rains
+            // from most of its base, but lighter.
+            s.rain = t.rain * glm::smoothstep(.2f, .36f, u) * (1 - .5f * glm::smoothstep(.55f, .75f, u)) *
+                     (1 - glm::smoothstep(.76f, .9f, u));
+            s.reach = glm::mix(.5f, widest, glm::smoothstep(.24f, .5f, u));
             return s;
         }
         const auto from = t.half + m_drift * (.5f * t.life), to = next.half - m_drift * (.5f * next.life);
