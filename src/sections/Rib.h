@@ -165,8 +165,8 @@ struct Rib : RibFrame {
 
     static M lever(float command) { return turn(levers, V(1, 0, 0), command > 0 ? -ahead * command : -astern * command); }
 
-    // The eyes of whoever stands at the wheel.
-    static constexpr V eye{.60f, 1.655f, -.60f};
+    // The eyes of whoever stands at the wheel, as far behind it as at the other helms (43 to 59 cm).
+    static constexpr V eye = wheel + V(-.018f, .66f, .52f);
     static constexpr V overview{0, 1.62f, .10f};
 
     // The room under her roof, open aft: the box in which an eye stands in the shade of the house.
