@@ -30,7 +30,7 @@ inline Kind kind(std::string_view name) {
             "fabric"))
         return any("Varnished") ? Beads : Soaks;
     if (any("inyl", "tread", "polymer", "keys", "trim", "/ Drive", "/ Fittings", "/ Helm", "grip", "Saddle", "cockpit",
-            "upholstery"))
+            "upholstery", "chafe", "covers"))
         return Film;
     return Beads;
 }

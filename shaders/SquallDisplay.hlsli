@@ -158,7 +158,8 @@ QuenchSurface squallPanel(QuenchSurface s, QuenchSurfaceInput i) {
         light = squallEngine(light,p,dx,dy,aa,lane<1.5 ? quenchMaterial.params[1].x : quenchMaterial.params[1].y);
 #endif
     }
-    s.emissive = light*glow;
+    // The chart fills a hand's breadth of blue: at night her crew turns it down further than the dials.
+    s.emissive = light*glow*(chart ? lerp(1.0,.55,quenchMaterial.params[2].z) : 1.0);
     return s;
 }
 
