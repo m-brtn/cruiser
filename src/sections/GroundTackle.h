@@ -11,6 +11,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace demo {
@@ -41,6 +42,7 @@ struct GroundTackle {
     static constexpr double strong = 16000;                  // N, where a jerk ends
     static constexpr double lead = .04;                      // m of the last rod that stays on the roller
     static constexpr int fewest = 8, most = 32;              // steps in a tick
+    static constexpr std::size_t longest = 1000;             // rods, more than any locker holds
 
     struct Plate {
         V at, normal;
@@ -63,10 +65,12 @@ struct GroundTackle {
     double buried = 0;  // share of the plates in the sand
     double pull = 0;    // N at the roller, over the last tick
     V tug{0};           // the same as a force on the boat
-    double work = 0;    // W that the sand takes from the anchor
-    double settle = 0;  // W that chain and bed lose where links come down, and where
-    V settled{0};
-    double struck = 0;  // m/s with which the anchor met the water in this tick
+    // For the splash and the sand that they stir up, all counted since the drop.
+    double stirred = 0;       // J that the sand has taken from the anchor
+    double strewn = 0;        // J that links lost where they came down
+    V settled{0};             // the last such place
+    int strikes = 0;          // how often the anchor met the water
+    double struck = 0;        // m/s, the last time
     double floor = 0, slopeX = 0, slopeZ = 0; // of the bed at the anchor
     unsigned tick = 0;
     int parts = fewest;
@@ -82,7 +86,7 @@ struct GroundTackle {
     V arm() const { return turn * shackle; }
     V eye() const { return at + arm(); }
     V place() const { return base + eye(); }
-    double slack() const { return top + lead; }
+    bool sane() const { return std::isfinite(at.x + at.y + at.z + turn.w + pull + nodes.back().at.y); }
 
     void drop(V where, V origin, Q how, V speed, V whirl) {
         base = origin;
@@ -120,7 +124,7 @@ struct GroundTackle {
         ++tick;
         sound(ground);
         gather();
-        pull = work = settle = struck = 0;
+        pull = 0;
         tug = V(0);
         const bool dry = at.y > level;
         for (int part = 0; part < parts; ++part) {
@@ -137,12 +141,36 @@ struct GroundTackle {
             pull += last.pull / parts;
             if (l > 1e-9) tug -= d * (last.pull / (l * parts));
         }
-        if (dry && at.y <= level) struck = std::max(0., a.current.y - v.y);
+        if (dry && at.y <= level) struck = std::max(0., a.current.y - v.y), ++strikes;
+    }
+
+    // Where the chain comes through a level of the world, if it does.
+    std::optional<V> through(double level) const {
+        level -= base.y;
+        for (std::size_t i = nodes.size(); i-- > 0;) {
+            const V& a = nodes[i].at;
+            const V b = i + 1 < nodes.size() ? nodes[i + 1].at : exit;
+            if (a.y <= level && b.y > level) return base + glm::mix(a, b, (level - a.y) / (b.y - a.y));
+        }
+        return {};
     }
 
     // A place of the chain by metres from the shackle.
     V along(double way) const {
-        const std::size_t n = nodes.size(), i = std::min(std::size_t(std::max(0., way) / rod), n - 1);
+        const std::size_t n = nodes.size(), tail = n > 6 ? n - 6 : 0;
+        if (way > double(tail) * rod) {
+            // Next to the roller the last rod is short and bends round the edge. Share out what that adds or takes.
+            const auto end = [&](std::size_t k) { return k + 1 < n ? nodes[k + 1].at : exit; };
+            double whole = 0;
+            for (std::size_t k = tail; k < n; ++k) whole += glm::distance(nodes[k].at, end(k));
+            double left = (way - double(tail) * rod) * whole / std::max(1e-3, double(n - 1 - tail) * rod + top);
+            for (std::size_t k = tail; k < n; ++k) {
+                const double l = glm::distance(nodes[k].at, end(k));
+                if (left <= l || k + 1 == n) return base + glm::mix(nodes[k].at, end(k), l > 0 ? std::min(1., left / l) : 1.);
+                left -= l;
+            }
+        }
+        const std::size_t i = std::min(std::size_t(std::max(0., way) / rod), n - 1);
         const double from = double(i) * rod;
         if (i + 1 < n) return base + glm::mix(nodes[i].at, nodes[i + 1].at, (way - from) / rod);
         return base + glm::mix(nodes[i].at, exit, std::clamp((way - from) / std::max(1e-3, top), 0., 1.));
@@ -203,7 +231,7 @@ private:
             if (w.rate < 0) w.rate = 0;
         }
         w.out += w.rate * h;
-        const auto count = std::size_t(std::max(0., std::floor(w.out / rod - .3)));
+        const auto count = std::min(longest, std::size_t(std::max(0., std::floor(w.out / rod - .3))));
         while (nodes.size() < count + 1) {
             auto& last = nodes.back();
             const V d = exit - last.at;
@@ -317,7 +345,7 @@ private:
                 const double impulse = std::min(.5 * size * h, toward / ease(r, way));
                 push(r, way * impulse);
                 pressed += impulse;
-                work += impulse * toward / (h * parts);
+                stirred += impulse * toward;
             }
         buried = whole > 0 ? below / whole : 0;
         if (pressed > 0 && nodes[0].pull > 0) {
@@ -419,8 +447,7 @@ private:
             if (low > 0) {
                 const double fell = std::max(0., -a.v.y);
                 if (fell > .08) {
-                    const double lost = .5 * line * rod * fell * fell / (h * parts);
-                    settle += lost;
+                    strewn += .5 * line * rod * fell * fell;
                     settled = a.at;
                 }
                 a.at.y += low;

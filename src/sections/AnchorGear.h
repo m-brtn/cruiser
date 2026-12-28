@@ -219,6 +219,7 @@ struct AnchorGear {
                         if (deep > 0) way = boat.rotation * to;
                         return double(deep);
                     });
+        if (!tackle.sane()) return stow(), Load{};
         out = c.length + float(wheelhouse.out);
         rate = float(wheelhouse.rate);
         home(dt, boat);
@@ -290,11 +291,6 @@ struct AnchorGear {
     }
     // The wheel of the windlass in the hull's frame.
     M wheel() const { return Rib::turn(shaft, V(0, 1, 0), turn()); }
-
-    static float yaw(const Q& q) {
-        const V aft = q * V(0, 0, 1);
-        return std::atan2(aft.x, aft.z);
-    }
 
 private:
     GroundTackle::Wheel wheelhouse; // the wheel, as the chain sees it
@@ -469,8 +465,13 @@ private:
     }
     Ends exits(const Body& boat) const {
         const float a = aim(boat);
-        const P e = leaving(a), back = float(GroundTackle::lead) * P(std::cos(a), std::sin(a));
+        const P e = edge(a), back = float(GroundTackle::lead) * P(std::cos(a), std::sin(a));
         return {boat.place(on(e)), boat.place(on(e + back))};
+    }
+    // The first links go out from where the shackle came over the lip.
+    P edge(float a) const {
+        const auto& c = chute();
+        return glm::mix(c.seat(c.length, hanging()), leaving(a), glm::smoothstep(0.f, .25f, paid()));
     }
     // The chain a little way down tells its lead better than the first links.
     V below() const {
@@ -524,7 +525,7 @@ private:
             for (float a : {.55f, .75f}) add(on(round(roller, wrap, a)));
             add(on(round(guide, bend, .87f)));
             const float a = lead(to), from = std::min(a, .87f);
-            for (int i = 0; i < 5; ++i) add(on(leaving(glm::mix(from, a, float(i) / 4))));
+            for (int i = 0; i < 5; ++i) add(on(edge(glm::mix(from, a, float(i) / 4))));
             r.end = c.length;
         }
         float l = 0;
