@@ -3,15 +3,51 @@
 # Textures, Water, Shadows, Clouds, Reflections, Indirect light...), option_b0: the first thing to press on a card.
 expect main_menu == 1
 wait 1
+tap F2
+wait .5
+expect menu_settings == 1
+tap ESCAPE
+wait .5
 mouse @settings
 wait .4
+expect menu_focus == 3
 capture hover.png
 click @settings
 wait .6
 expect menu_settings == 1
 expect menu_state == 0
+until menu_water == 1 60
+expect show_lamps == 0
+click @controls
+wait .25
+expect menu_controls == 1
+expect option_d == 1
+click @option_d0
+wait .25
+expect option_d == 0
+capture controls.png
+tap LEFT
+tap LEFT
+tap UP
+tap RETURN
+wait .2
+expect menu_controls == 0
+expect option_b == 3
+click @scale_label
+wait .1
 expect option_b == 3
 expect option_d == 1
+mouse @option_a1
+wait .2
+capture steps.png
+mouse @option_d2
+wait .2
+expect option_d == 1
+capture value.png
+mouse @option_d0
+wait .2
+expect option_d == 1
+capture other.png
 click @option_d2
 wait .5
 expect option_d == 2
@@ -51,7 +87,7 @@ expect option_e == 0
 gamepad button b tap
 wait .5
 expect menu_settings == 0
-expect menu_focus == 1
+expect menu_focus == 3
 gamepad detach
 click @start
 until main_menu == 0 600

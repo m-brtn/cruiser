@@ -374,9 +374,9 @@ and build `cmake --build --preset release --target cruiser`. The setting persist
 with the executable again. The default build still includes assets. To force a fresh cook of all groups, change
 `QUENCH_COOK_GENERATION` to a new value at configure time and run the default build.
 
-The game opens on its [main menu](#main-menu). **Start** leads to the [great bay](#great-bay) with six craft. The whole fleet, Last Light and Strategy are in the
-home lagoon: choose **Home lagoon** in the pause menu, or start with `--helm`. **Great bay** in its menu leads back.
-Each choice starts the game again. On an iPhone the game starts in the home lagoon.
+The game opens on its [main menu](#main-menu). **Start** takes the Jet 190 to the [great bay](#great-bay) by default
+on desktop. Use **Select Boat** and **Select Scene** to change the departure. The complete home lagoon fleet remains
+available with `--helm`.
 
 To open directly in the Jet 190 with audio and the live readout, run
 `./build/release/cruiser --jet --fps --window 1440x810`. The window dimensions
@@ -386,20 +386,73 @@ a fixed capture resolution. **F3** toggles the readout during play.
 
 ### Main menu
 
-A white page with cards in the style of the development journal: **Start**, **Settings** and **Quit**. The arrow keys, Tab
-or the D-pad choose, Enter, Space or **A** confirm, Escape quits. After **Start** the page is empty but for a mint pill
-that fills while the game loads. Then the white turns over in squares into the game. The first start after a build without
-the Metal toolchain compiles the shaders and can take a minute. The pill then says so. macOS keeps them for the next
-starts.
+The arrow keys, Tab or the D-pad move focus. Enter, Space or **A** choose. The same controls take a
+click or a tap. Focus brightens the button background while the label and icons stay still.
+Focus turns **Start** mint and **Quit** pink. A press briefly compresses the button. The hit areas stay in place.
+**Start** is first and has focus when the menu opens. **Settings** and **Quit** sit at the bottom left.
+Escape quits from the first page. Phones leave **Quit** to the system.
+The first page and Settings look out across the empty studio water. A craft appears when you
+open **Select Boat**. The map fills the screen in **Select Scene**.
 
-**Settings** opens a page with the options of **Graphics** in the pause menu, a card for each. They are saved in the same
-files, and the game starts with them. A click chooses a value. Enter or **A** goes on to the next one, Shift and Enter or
-**X** back to the last. Escape or **B** returns to the first page.
+- **Start** loads the chosen scene behind a mint glass progress bar on a graphite track. At 100% the bar springs shut.
+  The squares then turn to reveal the scene. The first run without the Metal toolchain can spend a minute
+  compiling shaders. The driver caches them for later runs.
+- **Select Boat** opens the [real-time studio](src/BoatShow.cpp). Use Left and Right or the two arrows to browse
+  Sport Cruiser, Cay 172, Jet 190, Bowrider, Squall 33, Pilot and Angler. **Back**, Escape or **B** keeps the displayed craft.
+  Both pickers keep **Start** at the top left and **Back** at the bottom left. The other main menu entries
+  return when you leave the picker. The maker's mark, where known,
+  sits above the model name in the preview. The lower right shows dimensions and propulsion.
+  In the studio each craft floats on a clear, gently rippled surface. The motion is an approximation.
+  Fifteen samples of the rendered waves give the height and slope under the hull, with less roll than
+  the wave slope. The boats show their night lights at berth. Jet 190, Bowrider, Squall 33 and Sport Cruiser
+  light the water through their transom lenses. Pilot shows the white anchor light.
+  In Free cruise, **B** opens this fleet and **F** cycles through it. Each change starts the new craft at the
+  chosen point, or at the default point for the scene. The other six stay out of the water.
+- **Customize** in Select Boat moves the camera to a steady three-quarter view. Click or tap a swatch,
+  or use Left and Right on the keyboard or D-pad. The selected finish appears above the swatches.
+  Wide desktop windows show larger samples of the artwork. **Back**, Escape or **B** returns to the flyby.
+  **Start** takes the displayed finish to sea. Each craft keeps its own choice for the session, including
+  when you change helms in Free cruise. A fresh launch restores the factory colours.
+- **Select Scene** offers **Great Bay** in the open bay, **Archipelago** by the small keys on the same map,
+  and **City** in the home lagoon. Use the same arrows as in Select Boat, the Left and Right keys or the D-pad
+  to cycle through the [maps](src/MenuChart.cpp). Hovering leaves the map, zoom and marker in place.
+  The map opens with the departure in the centre. The arrow in the white disc shows the heading.
+  **Back**, Escape or **B** keeps the displayed scene. Each scene has a default point on open water.
+  Drag to pan. Use the wheel or the plus and minus on the right to zoom. The layers button below
+  them switches between **Relief** and **Chart**.
+  Click or tap open water to move the marker. **Start** launches directly at the marker.
+  **Back** keeps the scene and point while you choose a craft or change settings.
+  On a controller the tools give way to a guide along the bottom. Pan with the left stick and zoom with
+  **L2/R2** or **LT/RT**. Triangle or **Y** changes the view. Cross or **A** puts the marker under the crosshair.
+  Press the controller Start button or move up to **Start** and press Cross or **A** to launch.
+  The preview checks for two metres of surveyed water up to 18 metres either side of the centre and leaves a buffer
+  around the pier, bridge, yard, rocks and buoys. These margins are estimates for the entire fleet. The floatplane
+  still needs a clear takeoff run in the chosen direction.
+- **Settings** or **F2** opens the settings page. On desktop, select a section on the left and change its values on the right.
+  On mobile, select a section at the top and swipe through the single list below. **Back** stays at the bottom left.
+  Point at a value or an arrow to highlight it. Click to apply the change.
+  **Graphics** shares the pause menu's options. **Controls** sets map pan speed on the left stick, trigger and wheel
+  zoom speed, wheel direction and the mouse hover sound for this session.
+  Enter or **A** advances a value, Shift and Enter or **X** goes back. **Back**, Escape or **B** returns to the first page.
 
 Starting with an option that names a scene, such as `--jet` or `--strategy`, skips the menu. So do scripted runs and
-captures, unless `--menu` asks for it. The phone's menu has no **Quit**. The website's demo keeps its own cover.
+captures, unless `--menu` asks for it. The website keeps its own cover.
 
-[menu.hlsl](shaders/menu.hlsl) draws the page, the chart and the radar on its cards, the pill and the squares.
+For a local build with the [Saltwind menu recordings](assets_src/menu/CREDITS.md), configure with
+`cmake --preset release -DCRUISER_MENU_LIBRARY="$PWD/../saltmarsh/Library"` and rebuild. Leave the path empty
+to build without those recordings. They are separate from the model exports.
+Moving the focus with keys or a controller plays the low pop from Select Positive 03. The mouse plays
+its opening quietly by default, at most once every 85 ms. Map tools sound once per press, including a held trigger.
+Home buttons play the full Select Positive 03. Inside Select Boat, Customize, Select Scene and Settings,
+buttons and selectors play Pop from Close 14. This includes **Back** and clicks on the map.
+**Start** uses the sound of the page where you press it.
+
+[menu.hlsl](shaders/menu.hlsl) draws the background, progress bar and transition.
+In the studio and on the map, [MenuGlass](src/MenuGlass.cpp) blurs a copy of the current frame once for all
+the controls. The menu, map tools, controller guide and specifications let the filtered scene show through.
+The fill and thin outline pick up the local colours of the map and the studio.
+The rounded edges bend the blurred image and catch light at opposing corners. The labels stay sharp.
+The arrows show their backgrounds on hover, press or keyboard focus. During loading the capsule bends the mint boundary and catches light along its rim.
 [MainMenu.cpp](src/MainMenu.cpp) has the layout, the texts, the buttons and the states. [Slices.h](src/Slices.h) runs the
 loading in short steps between frames, while the pipelines compile on a worker (`gpu::Device::setCompileRunner`). A new
 graphics option goes into [CruiserMenu.h](src/sections/CruiserMenu.h) (`optionNames`, `optionValues`, `choices`, `chosen`

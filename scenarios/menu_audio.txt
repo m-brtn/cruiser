@@ -1,0 +1,117 @@
+wait 2
+audio_measure 1
+expect audio_rms > .001
+expect audio_clipped == 0
+# Sweeping across rows plays only the first attack. The next key still sounds.
+mouse @boat
+mouse @scene
+mouse @start
+wait .04
+expect menu_focus == 0
+expect audio_voices == 1
+expect audio_played == 2
+# The short focus pop ends before the full selection would.
+tap DOWN
+tap DOWN
+wait .2
+expect audio_voices == 1
+# Opening the map plays the full 657 ms selection over the music.
+tap RETURN
+wait .3
+expect menu_page == 2
+expect audio_voices == 2
+wait .45
+expect audio_voices == 1
+until map_ready == 1 60
+click @map_view
+wait .06
+expect audio_voices == 2
+wait .1
+expect audio_voices == 1
+click @zoom_in
+wait .1
+click @zoom_out
+wait .1
+expect audio_played == 8
+gamepad attach
+wait .1
+gamepad axis righttrigger .5
+wait .45
+gamepad axis righttrigger 0
+wait .1
+expect audio_played == 9
+gamepad button y tap
+wait .1
+expect audio_played == 10
+gamepad detach
+# A press plays Pop once, even when the location is rejected.
+click @map_land
+wait .12
+expect map_invalid == 1
+click @map_water
+wait .12
+expect map_picked == 1
+expect audio_played == 12
+tap ESCAPE
+wait .03
+expect menu_page == 0
+expect audio_voices == 2
+wait .1
+expect audio_voices == 1
+expect audio_played == 13
+# Settings opens from Home. Only the actual selectors play Pop.
+tap F2
+wait .75
+expect menu_settings == 1
+mouse @scale_label
+wait .12
+expect audio_played == 15
+click @scale_label
+wait .12
+expect audio_played == 15
+click @option_d2
+wait .06
+expect audio_voices == 2
+wait .1
+expect audio_voices == 1
+click @controls
+wait .12
+click @option_d0
+wait .12
+tap ESCAPE
+wait .12
+# Three mouse focus cues, three choices and Back.
+expect audio_played == 22
+expect audio_voices == 1
+# Opening the studio is a home action. Customize and the swatches use Pop.
+click @boat
+wait .3
+expect audio_voices == 2
+wait .45
+click @customize
+wait .12
+expect audio_voices == 1
+click @alternate
+wait .03
+expect menu_alternate == 1
+expect audio_voices == 2
+wait .1
+expect audio_voices == 1
+tap ESCAPE
+wait .12
+tap ESCAPE
+wait .12
+expect audio_played == 27
+expect menu_page == 0
+expect menu_focus == 1
+tap UP
+wait .2
+expect menu_focus == 0
+tap RETURN
+wait .4
+expect menu_state == 1
+expect audio_played == 29
+expect audio_failed == 0
+# At 400 ms the music has faded. Only the home selection is still playing.
+expect audio_voices == 1
+expect audio_clipped == 0

@@ -1,0 +1,114 @@
+#include "MenuGlass.h"
+
+#include <demo_menu_shaders.h>
+#include <glm/common.hpp>
+#include <glm/geometric.hpp>
+#include <imgui.h>
+#include <quench/gpu/CommandBuffer.h>
+#include <quench/gpu/Device.h>
+
+#include <algorithm>
+#include <utility>
+
+namespace demo {
+
+using namespace quench;
+using namespace quench::gpu;
+
+Result<void> MenuGlass::prepare(Device& device, glm::vec2 size, float unit) {
+    constexpr auto format = TextureFormat::Rgba8Unorm;
+    if (!pipeline) {
+        const ColorTargetDesc target{.format = format};
+        auto made = device.createPipeline({.vertexShader = shaders::demo_menu.find("fullscreen_vs"),
+                                           .fragmentShader = shaders::demo_menu.find("blur_fs"),
+                                           .colorTargets = {&target, 1},
+                                           .name = "menu glass"});
+        if (!made) return Error{made.error()};
+        pipeline = std::move(*made);
+    }
+    window = size;
+    const glm::uvec2 pixels(glm::ceil(size / (4 * unit)));
+    if (blurred && blurred.desc().width == pixels.x && blurred.desc().height == pixels.y) return {};
+    for (auto dest : {&scratch, &blurred}) {
+        auto made = device.createTexture({.format = format,
+                                          .usage = TextureUsage::Sampled | TextureUsage::ColorTarget,
+                                          .width = pixels.x,
+                                          .height = pixels.y,
+                                          .name = "menu glass"});
+        if (!made) return Error{made.error()};
+        *dest = std::move(*made);
+    }
+    return {};
+}
+
+void MenuGlass::clear() {
+    blurred = {};
+    scratch = {};
+}
+
+void MenuGlass::filter(app::Frame& frame, const Texture& source, const Sampler& sampler) {
+    if (!blurred) return;
+    const auto draw = [&](const Texture& from, const Texture& to, glm::vec4 params) {
+        auto pass = frame.commands.beginRenderPass(ColorTarget{.texture = to, .load = LoadOp::DontCare});
+        if (!pass) return;
+        pass.bindPipeline(pipeline);
+        pass.bindSampler(ShaderStage::Fragment, 0, {from, sampler});
+        pass.pushUniforms(ShaderStage::Fragment, 0, params);
+        pass.draw(3);
+    };
+    const float x = 1.f / blurred.desc().width, y = 1.f / blurred.desc().height;
+    draw(source, blurred, {x, y, 1, frame.output.hdr() ? frame.output.paperWhite : 0.f});
+    draw(blurred, scratch, {x, 0, 0, 0});
+    draw(scratch, blurred, {0, y, 0, 0});
+    // Reuse the horizontal blur target for the brighter copy sampled along every outline.
+    draw(blurred, scratch, {x, y, -1, 0});
+}
+
+static ImVec2 im(glm::vec2 p) { return {p.x, p.y}; }
+
+void MenuGlass::rect(ui::Canvas& c, ui::Rect r, ui::Color tint, float radius, float opacity) const {
+    if (opacity < .004f) return;
+    tint.a *= opacity;
+    if (!blurred) return c.rect(r, tint, radius);
+
+    auto& list = *c.list();
+    const ImTextureRef image(ImTextureID(app::imguiTexture(blurred)));
+    list.AddImageRounded(image, im(r.min), im(r.max), im(r.min / window), im(r.max / window),
+                         IM_COL32(255, 255, 255, int(245 * opacity)), radius);
+
+    // Keep the centre flat. A strip just inside the edge bends the view along the
+    // normal of the rounded rectangle. Both strokes reuse the existing images.
+    const auto flags = list.Flags;
+    list.Flags &= ~ImDrawListFlags_AntiAliasedLinesUseTex;
+    radius = std::min({radius, .5f * r.size().x, .5f * r.size().y});
+    const float width = std::max(1.f, .5f * radius);
+    const auto stroke = [&](ImTextureRef texture, bool outline) {
+        const float inset = outline ? 0.f : width * .5f;
+        list.PushTexture(texture);
+        const int first = list.VtxBuffer.Size;
+        c.frame(r.grown(-inset), ui::rgb(0xffffff, opacity), outline ? 1.f : width, radius - inset);
+        for (int i = first; i < list.VtxBuffer.Size; ++i) {
+            auto& v = list.VtxBuffer[i];
+            const glm::vec2 p(v.pos.x, v.pos.y);
+            const auto delta = p - glm::clamp(p, r.min + radius, r.max - radius);
+            const float distance = glm::length(delta);
+            const auto normal = delta / std::max(distance, .001f);
+            const float edge = glm::clamp((distance - radius + width) / width, 0.f, 1.f);
+            v.uv = im(glm::clamp((p + normal * (outline ? 0.f : radius * edge)) / window, 0.f, 1.f));
+
+            // Soft highlights from the upper left and the opposite corner.
+            const float light = glm::dot(normal, glm::vec2(-.6f, -.8f));
+            const float shine = light * light * light * light;
+            const float strength = outline ? .19f + (.33f + .12f * light) * shine : .83f * edge;
+            const auto alpha = ImU32((v.col >> IM_COL32_A_SHIFT) * strength);
+            v.col = (v.col & ~IM_COL32_A_MASK) | (alpha << IM_COL32_A_SHIFT);
+        }
+        list.PopTexture();
+    };
+    if (radius > 2.f) stroke(image, false);
+    c.rect(r, tint, radius);
+    stroke(ImTextureRef(ImTextureID(app::imguiTexture(scratch))), true);
+    list.Flags = flags;
+}
+
+} // namespace demo

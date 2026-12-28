@@ -1,0 +1,162 @@
+# Choose a different sheet for each craft, then take them to sea.
+wait .25
+click @boat
+until show_ready == 1 60
+gamepad attach
+wait .1
+gamepad button dpup tap
+wait .12
+expect menu_focus == 2
+gamepad button a tap
+wait .1
+expect menu_page == 3
+expect show_overview > 0
+expect show_overview < 1
+until show_overview >= .999 3
+gamepad button dpright tap
+wait .12
+expect menu_alternate == 1
+capture jet_pad.png
+gamepad button dpright tap
+wait .12
+expect menu_alternate == 2
+capture sakura.png
+gamepad button dpright tap
+wait .12
+expect menu_alternate == 0
+gamepad button dpright tap
+wait .12
+gamepad button dpleft tap
+wait .1
+expect menu_alternate == 0
+gamepad button b tap
+wait .1
+expect menu_page == 1
+gamepad detach
+until show_overview == 0 3
+expect menu_boat == 2
+expect menu_alternate == 0
+click @customize
+until show_overview >= .999 60
+click @alternate
+wait .2
+expect menu_alternate == 1
+capture jet.png
+click @back
+wait .05
+click @next
+wait .08
+until show_ready == 1 60
+expect menu_boat == 3
+expect menu_alternate == 0
+click @customize
+until show_overview >= .999 60
+click @alternate
+wait .2
+expect menu_alternate == 1
+capture bowrider.png
+click @back
+wait .05
+click @next
+wait .08
+until show_ready == 1 60
+expect menu_boat == 4
+expect menu_alternate == 0
+click @customize
+until show_overview >= .999 60
+click @alternate
+wait .2
+expect menu_alternate == 1
+capture squall.png
+click @back
+wait .05
+click @next
+wait .08
+until show_ready == 1 60
+expect menu_boat == 5
+expect menu_alternate == 0
+click @customize
+until show_overview >= .999 60
+click @alternate
+wait .2
+expect menu_alternate == 1
+capture pilot.png
+click @back
+wait .05
+click @next
+wait .08
+until show_ready == 1 60
+expect menu_boat == 6
+expect menu_alternate == 0
+click @customize
+until show_overview >= .999 60
+click @alternate
+wait .2
+expect menu_alternate == 1
+capture angler.png
+click @back
+wait .05
+click @next
+wait .08
+until show_ready == 1 60
+expect menu_boat == 0
+expect menu_alternate == 0
+click @customize
+until show_overview >= .999 60
+click @alternate
+wait .2
+expect menu_alternate == 1
+capture cruiser.png
+click @back
+wait .05
+click @next
+wait .08
+until show_ready == 1 60
+expect menu_boat == 1
+expect menu_alternate == 0
+click @customize
+until show_overview >= .999 60
+click @alternate
+wait .2
+expect menu_alternate == 1
+capture cay.png
+click @back
+wait .05
+click @next
+wait .08
+until show_ready == 1 60
+expect menu_boat == 2
+expect menu_alternate == 1
+click @customize
+wait .15
+click @original
+wait .06
+expect menu_alternate == 0
+tap RIGHT
+wait .08
+expect menu_alternate == 1
+click @sakura
+wait .12
+expect menu_alternate == 2
+click @start
+until main_menu == 0 600
+wait .8
+expect fleet_route == 9
+expect fleet_anchors == 0
+capture jet_game.png
+tap B
+wait .2
+click @fleet_angler
+wait 1.5
+expect fleet_route == 14
+expect fleet_anchors == 0
+expect rotor_lod >= 0
+capture sunset_game.png
+tap B
+wait .2
+click @fleet_jet
+wait 1
+expect fleet_route == 9
+expect fleet_anchors == 0
+expect rotor_lod == -1
+capture return.png

@@ -158,6 +158,7 @@ float stoneNoise(float3 p) {
 #include "SurfaceRelief.hlsli"
 #if defined(CRUISER_BOATS)
 #include "BoatWater.hlsli"
+#include "Livery.hlsli"
 #endif
 #include "BoatLamps.hlsli"
 
@@ -1437,7 +1438,7 @@ QuenchSurface pilotPaint(QuenchSurface s, float2 uv, float pixel, int serial) {
         s.albedo=lerp(s.albedo,float3(0.88,0.815,0.66),registrationMark(mark,860+serial,pixel/scale)*(0.79+0.21*speck));
     s.albedo *= 0.83+0.22*chalk+0.095*speck;
     float chalking=smoothstep(0.27,0.92,0.7*chalk+0.3*speck);
-    s.albedo=lerp(s.albedo,float3(0.48,0.186,0.113),0.18*chalking);
+    s.albedo=lerp(s.albedo,quenchMaterial.params[0].x == 6. ? float3(.12,.14,.15) : float3(0.48,0.186,0.113),0.18*chalking);
     float scratches=smoothstep(0.78,0.96,wear+0.17*(speck-0.5))*fine;
     float chafe=smoothstep(0.52,0.86,valueNoise(q*float2(1.8,5.3)));
     s.albedo=lerp(s.albedo,float3(0.71,0.575,0.396),scratches*(0.035+0.36*chafe+0.11*smoothstep(2.1,4.0,p.x)));
@@ -1595,6 +1596,27 @@ QuenchSurface sand(QuenchSurfaceInput i) {
 #if defined(CRUISER_BOATS)
     // What the finishes of the boats have in common (BoatWater.h): x the sea's colour, y and z the water on them.
     const float2 state = i.custom.yz;
+    if (quenchMaterial.params[1].x == -13.) {
+        QuenchSurface paint = quenchStandardSurface(i);
+        livery(paint,i);
+#if !QUENCH_SURFACE_HIT
+        // The studio uses the same registration sheet as the playable launches.
+        const int registration = int(quenchMaterial.params[0].y);
+        if (registration == 875 || registration == 867) {
+            const float pixel = max(length(ddx(i.world)),length(ddy(i.world)));
+            if (registration == 875) {
+                const float side = i.uv.y < .5 ? 1. : -1.;
+                const float2 uv = float2((.5-i.uv.x)*side*9.,side*(9.68-2.25*frac(2.*i.uv.y)));
+                paint.albedo = sternMark(paint.albedo,uv,pixel,registration,float2(3.23,.595),.50);
+            } else {
+                const float2 mark = float2((3.567-i.local.z)*sign(i.local.x),i.local.y-2.10)/.68;
+                if (abs(mark.x)<.89 && abs(mark.y)<.16)
+                    paint.albedo = lerp(paint.albedo,float3(.88,.815,.66),registrationMark(mark,registration,pixel/.68));
+            }
+        }
+#endif
+        return paint;
+    }
     // The limestone of the reef (-5) keeps its own tint there.
     const float code = quenchMaterial.params[1].x;
     if (code < -1.5 && code > -7.5 && code != -5.0) i.custom.rgb = packedSea(i.custom.x);
@@ -1602,6 +1624,7 @@ QuenchSurface sand(QuenchSurfaceInput i) {
     if (quenchMaterial.params[1].x == -11.0) {
         QuenchSurface s = quenchStandardSurface(i);
 #if defined(CRUISER_BOATS)
+        livery(s,i);
         boatWater(s,i,WATER_BEADS,quenchMaterial.params[2],state);
 #endif
         return s;
@@ -1660,6 +1683,10 @@ QuenchSurface sand(QuenchSurfaceInput i) {
             s.albedo *= quenchTexture0.Sample(quenchSampler0,i.uv).rgb;
             s.metallic = quenchMaterial.surface.y;
         }
+#if defined(CRUISER_BOATS)
+        livery(s,i);
+        if (sportHull && quenchMaterial.params[0].x < 0.) i.custom.w = 0.;
+#endif
         s.occlusion = 1.0;
         s.anisotropyDirection = i.tangent.xyz;
         s.coat = quenchMaterial.coat.x;

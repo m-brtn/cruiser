@@ -21,11 +21,26 @@ of new and updated models and how to check it in the game.
 
   [How the tilt works](README.md#raise-the-outboards) · [Its motion](src/sections/OutboardTilt.h) · [Its sound](src/sections/OutboardSound.h)
 
-- [ ] **Finish the main menu.** Start, Settings and Quit are cards, and the way into the game works.
-  - [ ] **Decide what other cards it needs.** The modes, the fleet or the last cruise.
+- [ ] **Finish the main menu.** Try the black menu and the live studio in the game.
+  - [x] **Choose a craft and a departure.** Keep Start above Select Boat and Select Scene.
+  - [x] **Choose the departure.** Pick open water on the relief map or chart and start in one craft.
+    Keep the yard and its boats in place.
+  - [x] **Float the craft in the studio.** Use the night lights at berth, animate the selection and close
+    the progress bar before the squares turn.
+  - [x] **Share the studio water and navigation.** Keep the water empty outside Select Boat and show
+    a full-screen map in Select Scene. Change maps with the arrows and keep the view steady on hover.
+  - [x] **Group Settings and Quit at the bottom left.** Open graphics over the water. Light the focused button
+    in place and shorten the mouse cue. Keep keyboard and gamepad cues at their usual volume.
+  - [x] **Centre the departure.** Use a clear starting point in each scene. Put the zoom and layer buttons on the
+    right and give controllers a guide below the map.
+  - [x] **Keep settings navigation on the left.** Put Graphics and Controls in the main area. Use mint for Start
+    and loading and pink for Quit.
+  - [x] **Start from the map.** Pick open water and launch in one step from the left column. Back keeps the marker.
+  - [x] **Choose a finish in the studio.** Include Angler, move to a steady view in Customize and carry each
+    craft's paint into Free cruise. Show texture samples in wide windows.
   - [ ] **Try it on a phone, with a real gamepad and on an HDR display.** Nobody has.
 
-  [How it works](README.md#main-menu) · [What was checked](devlog/2026-12-25.md)
+  [How it works](README.md#main-menu) · [Studio checks](devlog/2026-12-28.md#the-menu-studio)
 
 - [ ] **Finish the comparison of textures by distance.** The large test on Quench's side is done.
   - [ ] **Compare whole and fitted maps** (`set texture_fit off|on`) at the helm of every boat and aircraft that has

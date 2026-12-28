@@ -152,3 +152,14 @@ and one 512 × 1040 [visibility and light transfer field](https://github.com/m-b
 These six images are derived from Saltwind's own Blender cabins and use the
 same terms. The environment is traced separately at each helm. Keep the
 transfer field in linear space.
+
+## Fleet liveries
+
+The eight sRGB sheets in `liveries/` are original Saltwind artwork from
+`Detail/Surfaces/Liveries` in the [Saltwind catalog](https://github.com/m-brtn/saltmarsh)
+at `0f801e5`, under the terms of their respective craft. Sport Cruiser retains its transom lettering,
+Cay 172 its registration and instruments, and Angler the original badge from `Marine/angler_cove.py`.
+Jet 190 uses the original registration and instrument print over Royal Green and Sakura.
+
+From the catalog root, run `sh Detail/Surfaces/Liveries/export.sh /absolute/path/to/cruiser/assets_src/materials/liveries`
+with Python 3 and librsvg. The game cooks the exported sheets with their mip chains.

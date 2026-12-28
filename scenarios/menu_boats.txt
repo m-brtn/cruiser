@@ -1,0 +1,112 @@
+# The studio uses the selected models. A full lap includes both wrap directions.
+# Fitted circuits at berth: underwater 2, cabin 8, white 16, mast 32. No side or docking lights.
+wait .2
+click @boat
+wait .05
+expect menu_page == 1
+until show_ready == 1 60
+expect menu_boat == 2
+expect show_lamps == 26
+capture jet.png
+mouse @next
+wait .25
+expect menu_focus == 4
+capture hover.png
+mouse 465 355
+wait .35
+expect menu_boat == 2
+capture clear.png
+until show_time >= 10.5 30
+capture jet_stern.png
+tap RIGHT
+until show_ready == 1 60
+expect menu_boat == 3
+expect show_lamps == 18
+capture bowrider.png
+until show_time >= 9.5 30
+capture bowrider_stern.png
+click @next
+wait .05
+until show_time >= .4 60
+expect menu_boat == 4
+expect show_lamps == 26
+capture squall_opening.png
+until show_time >= 4.9 30
+capture screws.png
+until show_time >= 11.5 30
+capture bow.png
+until show_time >= 16.5 30
+capture helm.png
+until show_time >= 20 30
+capture cabin.png
+until show_time >= 21.95 30
+capture squall_stern.png
+until show_time >= 24 30
+capture squall.png
+tap RIGHT
+until show_ready == 1 60
+expect show_lamps == 16
+capture pilot.png
+tap RIGHT
+until show_ready == 1 60
+expect menu_boat == 6
+capture angler.png
+tap RIGHT
+until show_ready == 1 60
+expect menu_boat == 0
+expect show_lamps == 42
+capture sport.png
+until show_time >= 9.5 30
+capture sport_stern.png
+tap RIGHT
+until show_ready == 1 60
+expect show_lamps == 0
+capture cay.png
+tap LEFT
+tap LEFT
+click @prev
+wait .05
+expect menu_boat == 5
+click @back
+wait .05
+expect menu_page == 0
+until menu_water == 1 60
+expect show_lamps == 0
+capture water.png
+click @boat
+wait .1
+expect menu_page == 1
+# Below Customize the old Select Scene row is empty.
+click 100 130
+wait .1
+expect menu_page == 1
+click @back
+wait .1
+expect menu_page == 0
+click @scene
+wait .05
+until map_ready == 1 60
+capture scenes.png
+click @prev
+wait .1
+until map_ready == 1 60
+expect map_scene == 2
+click @back
+wait .05
+expect menu_scene == 2
+click @start
+wait .05
+until main_menu == 0 600
+wait .6
+expect fleet_anchors == 0
+expect fleet_route == 13
+expect boat_x < -60
+capture city.png
+tap B
+wait .2
+expect fleet_menu == 1
+capture fleet.png
+click @fleet_cruiser
+wait 2
+expect fleet_anchors == 0
+expect fleet_route == 0

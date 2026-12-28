@@ -10,6 +10,7 @@
 
 #if defined(QUENCH_STAGE_FRAGMENT)
 #include "BoatWater.hlsli"
+#include "Livery.hlsli"
 #include "WorkshopLight.hlsli"
 
 float hullSun(QuenchSurfaceInput i,float outside) {
@@ -54,6 +55,7 @@ void dottedPrint(inout QuenchSurface s, QuenchSurfaceInput i) {
 
 QuenchSurface hull(QuenchSurfaceInput i) {
     QuenchSurface s = quenchStandardSurface(i);
+    livery(s,i);
     if (quenchMaterial.params[1].x == WATER_PANE && quenchMaterial.params[1].y > .5) dottedPrint(s,i);
     if (quenchMaterial.params[1].x == WATER_PANE) glassWater(s,i,quenchMaterial.params[2],i.custom.yz);
     else boatWater(s,i,quenchMaterial.params[1].x,quenchMaterial.params[2],i.custom.yz);

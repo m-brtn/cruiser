@@ -126,6 +126,9 @@ that version. Only then add it to the catalog.
 - Every face of a lens needs the hue of its circuit, also the diodes and the reflector that only the first level shows. A
   floodlight with yellowish diodes burned with the white light.
 - A boat at anchor shows what a boat at a berth shows (`Motion::manned` is false).
+- In Select Boat, use the same night circuits and light positions as at a berth. Fit the lights and the dry
+  hull to the moving pose in `BoatShow.cpp`. Run `menu_boats`, check `show_lamps` against the fitted circuits,
+  then inspect the waterline, the stern lights and the cabin as the camera passes through.
 
 ## Water on the boats
 
