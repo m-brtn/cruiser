@@ -28,6 +28,7 @@
 #include "TurboBlur.h"
 #include "SandCloud.h"
 #include "WashStreams.h"
+#include "WindlassSound.h"
 #include "WorkHelm.h"
 #if CRUISER_PAGES
 #include "CoastPages.h"
@@ -4959,6 +4960,7 @@ public:
     RoofPanel m_roof;
     RoofSound m_roofSound;
     RoofHatchSound m_hatchSound;
+    WindlassSound m_windlassSound;
     BiminiSound m_topSound;
     ScreenGateSound m_gateSound;
     const ScreenGate* m_heardGate = nullptr;
@@ -4968,6 +4970,7 @@ public:
         m_audio.stop(mix);
         m_roofSound.silence(mix);
         m_hatchSound.silence(mix);
+        m_windlassSound.silence(mix);
         m_topSound.silence(mix);
         m_gateSound.silence(mix);
         m_tiltSound.silence(mix);
@@ -5113,6 +5116,7 @@ public:
             m_audio.stop(mix);
             m_roofSound.silence(mix);
             m_hatchSound.silence(mix);
+            m_windlassSound.pause(mix);
             m_topSound.silence(mix);
             m_gateSound.silence(mix);
             m_tiltSound.silence(mix);
@@ -5337,10 +5341,13 @@ public:
             m_roofSound.update(mix, m_roof, touch, cruiser.m_boat.transform, std::abs(cruiser.m_throttle), dt);
         else
             m_roofSound.silence(mix);
-        if (hasWheelhouse() && !capsized())
+        if (hasWheelhouse() && !capsized()) {
             m_hatchSound.update(mix, m_craft.hatch, previousLid, m_boat.transform);
-        else
+            m_windlassSound.update(mix, m_craft.anchor, m_boat.transform, dt);
+        } else {
             m_hatchSound.silence(mix);
+            m_windlassSound.silence(mix);
+        }
         if (m_craft.type == FleetBoat::Jet && !capsized())
             m_topSound.update(mix, m_craft.bimini, m_boat.transform);
         else

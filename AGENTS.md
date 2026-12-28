@@ -372,6 +372,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   marched volume with the light of the water (`shaders/silt.hlsl`). Round sprites were rejected. Look at it from two metres,
   from the side and against the light, from the blow until it has settled. Run `anchor_gear` and `water_anchor`.
 - Light and haze for anything marched under water are in `shaders/SeaLight.hlsli`.
+- Its sound is the approved Saltwind recordings at the shaft of the windlass, at their recorded speed. After a change to the
+  gear check `WindlassSound.h` against the motion and run `windlass_sound` and `water_anchor_sound`.
 
 ## Multi-engine helms
 

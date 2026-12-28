@@ -365,6 +365,15 @@ cmake --build --preset release
 ./build/release/cruiser
 ```
 
+To update recordings and credits next to an existing desktop executable, run
+`cmake --build --preset release --target cruiser_update_sounds`. This target skips the game and model packing.
+New playback code still needs a new executable.
+
+For code work with assets already present, configure with `cmake --preset release -DQUENCH_STAGE_DESKTOP_ASSETS=OFF`
+and build `cmake --build --preset release --target cruiser`. The setting persists. Set it back to `ON` to stage assets
+with the executable again. The default build still includes assets. To force a fresh cook of all groups, change
+`QUENCH_COOK_GENERATION` to a new value at configure time and run the default build.
+
 The game opens on its [main menu](#main-menu). **Start** leads to the [great bay](#great-bay) with six craft. The whole fleet, Last Light and Strategy are in the
 home lagoon: choose **Home lagoon** in the pause menu, or start with `--helm`. **Great bay** in its menu leads back.
 Each choice starts the game again. On an iPhone the game starts in the home lagoon.
@@ -945,6 +954,9 @@ front of it and two Saltwind 400 outboards. She reaches about 56 knots with the 
   the boat pulls. She lies to the chain with one white light all round, and the engines give a gentle push at most. The gear
   works in up to 11 m of water and at walking pace. It drags in a hard pull, and hauling in stops when the pull is too much
   for the windlass.
+  Listen at the bow as the windlass takes up slack, lifts the plough and seats it on the roller.
+  The [recordings](assets_src/sounds/CREDITS.md#squall-33-windlass-and-chain) keep their original pitch.
+  Longer runs repeat the middle of each recording. The sound follows the wheel through the fall, the slack and a reversal.
 - **E** and **Q** trim and tilt both engines, from 6° under to 64°.
 - The four displays at the helm are live: the chart, the revs of either engine, speed, depth, heading and the clock. The
   counter overhead shows the chain that is out.
@@ -962,7 +974,8 @@ Nothing in the fall of the anchor is a recorded motion: `GroundTackle.h` moves a
 long by weight, water, sand and the pull of the boat. Simplified are the chute, which guides the anchor as a rail, the
 couple that turns a pulled plough onto its point, and the bed, which is a height without single rocks to catch on.
 
-Check her with `water_squall`, `water_squall_touch`, `water_hatch_sound`, `water_anchor`, `rib`, `whips` and `anchor_gear`.
+Check her with `water_squall`, `water_squall_touch`, `water_hatch_sound`, `water_anchor`, `water_anchor_sound`,
+`windlass_sound`, `rib`, `whips` and `anchor_gear`.
 
 ### Views and graphics
 

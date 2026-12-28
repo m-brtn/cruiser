@@ -88,7 +88,8 @@ drives on the speedboat when sizing per-engine state and effects.
 
 - [x] **Squall 33's roof hatch.** Play the approved [Saltwind recordings](assets_src/sounds/CREDITS.md#squall-33-roof-hatch)
   from the moving lid. Check both directions, a pause and a reversal with [water_hatch_sound](scenarios/water_hatch_sound.txt).
-- [ ] **Sounds for Squall 33's windlass and chain.** Let the maintainer listen to each in chat first. Both move in silence.
+- [x] **Sounds for Squall 33's windlass and chain.** Play the [approved recordings](assets_src/sounds/CREDITS.md#squall-33-windlass-and-chain)
+  at the bow. Check the drive, chain and stops with `windlass_sound` and [water_anchor_sound](scenarios/water_anchor_sound.txt).
 - [ ] **Integrate the approved Saltwind outboard sounds.** Start with Bowrider's single 200 hp I4.
   - [ ] Play Start once when the starter engages, loop Idle seamlessly until the throttle opens or the
     engine stops, and play Stop once on shutdown. Keep the existing starting conditions. Use the approved

@@ -21,6 +21,16 @@ Saltwind's `Library/gate_motion.py`. Both boats share the motion and the recordi
 The bar, seal, sliding pins and panel impacts were generated with OpenAI Sound for Cruiser: Saltbay and edited to
 follow Saltwind's `Library/hatch_motion.py`. Each 3.2 s stroke has 0.2 s of decay.
 
+## Squall 33 windlass and chain
+
+`squall-33-windlass/PayOut.wav` and `HaulIn.wav` come from [Saltwind](https://github.com/m-brtn/saltmarsh/tree/96ccd1fcd915ca1b6c430befa61fc56964ec7454/Library/sounds/squall-33-windlass).
+[Anchor chain](https://freesound.org/people/byjoshberry/sounds/435670/) by byjoshberry is licensed under
+[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The motor layers use
+[Electric Actuator Under Load 1](https://freesound.org/people/mpuffenbarger/sounds/683806/) and
+[Electric Actuator Jack 1](https://freesound.org/people/mpuffenbarger/sounds/683808/) by mpuffenbarger
+([CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/)). The Freesound HQ MP3 previews were
+filtered, cut, levelled and layered at original speed for the two directions in Cruiser: Saltbay.
+
 ## Outboard tilt
 
 The 18 mono WAVs in `outboard-tilt/` come from the [Saltwind outboard tilt collection](https://github.com/m-brtn/saltmarsh/tree/4bf12876b268261456b1ff9336bc06b0735712a8/Library/sounds/outboard-tilt).
