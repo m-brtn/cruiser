@@ -9,7 +9,8 @@
 namespace demo::rescue {
 struct LightCone {
     glm::vec4 lamp{}, axis{}, power{};
-    // How fast the haze swallows the light (halvings per metre of its way), and how softly it starts at the lamp (m2).
+    // How fast the haze swallows the light (halvings per metre of its way), how softly it starts at the lamp (m2) and how far
+    // forward the haze throws it (g, 0 for Last Light).
     glm::vec4 air{.022f, 38.f, 0, 0};
 };
 

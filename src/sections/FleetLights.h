@@ -235,8 +235,8 @@ public:
             const auto& d = lamp.local;
             return rescue::LightCone{glm::vec4(V(pose * glm::vec4(d.position, 1)), std::tan(d.outerAngle)),
                                      glm::vec4(aim(pose), 300.f),
-                                     glm::vec4(d.color * (d.intensity * glm::mix(.00010f, .0010f, haze)), level),
-                                     glm::vec4(glm::mix(.005f, .02f, haze), 60.f, 0, 0)};
+                                     glm::vec4(d.color * (d.intensity * glm::mix(.00007f, .0005f, haze)), level),
+                                     glm::vec4(glm::mix(.005f, .02f, haze), 60.f, .7f, 0)};
         }
         return {};
     }
