@@ -13127,6 +13127,22 @@ private:
         }
     }
 
+    // m: half her greatest beam, where thrown water passes her. The box that floats her is narrower. The boats of the
+    // great bay as Yard::fenders has them, measured on the models.
+    float slamBeam() const {
+        switch (m_craft.type) {
+        case FleetBoat::Squall: {
+            float most = 0;
+            for (const auto& tube : Rib::tubes) most = std::max(most, std::abs(tube.centre.x) + Rib::tubeRadius);
+            return most;
+        }
+        case FleetBoat::Angler: return 1.40f;
+        case FleetBoat::Jet: return 1.21f;
+        case FleetBoat::None: return isYacht() ? 3.04f : m_cruiser ? 2.10f : 1.31f;
+        default: return m_boat.halfWidth + .10f; // the flare, an estimate
+        }
+    }
+
     // What the hull throws up where it lands.
     void slamSpray(float density, bool submerged, float away) {
         if (m_strategy || !m_world || m_hull.IsInvalid()) return;
@@ -13138,12 +13154,14 @@ private:
                        {.velocity = m_sail ? glm::vec3(v.GetX(), v.GetY(), v.GetZ()) : glm::vec3(0),
                         .ahead = ahead,
                         .starboard = glm::vec3(-ahead.z, 0, ahead.x),
+                        .up = glm::vec3(m_boat.transform[1]),
                         .middle = glm::vec3(m_boat.transform[3]),
-                        .half = {m_boat.halfWidth, m_boat.halfLength},
+                        .half = {slamBeam(), m_boat.halfLength},
                         .wind = glm::vec3(wind.x, 0, wind.z),
                         .absorption = glm::vec3(m_desc.look.at(m_boat.position).absorption),
                         .dt = m_sprayDt,
                         .density = density,
+                        .looks = settings.water == Water::Low ? 12 : settings.water == Water::High ? 20 : 16,
                         .drawn = !submerged && away < 260.f},
                        [this](glm::vec3 p) { return washLevel(p); });
     }

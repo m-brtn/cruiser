@@ -54,11 +54,13 @@ public:
         V velocity{};       // m/s, of the hull over the ground
         V ahead{0, 0, -1};  // unit, level
         V starboard{1, 0, 0};
+        V up{0, 1, 0};    // unit, of the deck
         V middle{};       // of the hull, on the water
         V2 half{1.f, 4.f}; // m: half her greatest beam and half her length
         V wind{};
         V absorption{};    // 1/m, of the sea here: the colour of water that is still in one piece
         float dt = 0.f, density = 1.f;
+        int looks = 18; // of a ray through a sheet
         bool drawn = true;
     };
 
@@ -158,6 +160,11 @@ private:
         return from + (to - from) * float(m_random & 0xffffffu) / float(0x1000000);
     }
 
+    // m from the struck line out to the greatest beam.
+    static float flare(const Burst& b, const Sea& sea) {
+        return std::max(glm::dot(sea.middle - b.root, b.out) + sea.half.x, 0.f);
+    }
+
     void begin(const quench::HullSlam::Impact& hit, float side, const Sea& sea) {
         // The oldest makes room.
         auto& b = *std::max_element(m_bursts.begin(), m_bursts.end(), [](const Burst& a, const Burst& c) {
@@ -177,7 +184,9 @@ private:
         grow(b, hit, sea);
     }
     void grow(Burst& b, const quench::HullSlam::Impact& hit, const Sea& sea) {
+        // It comes out from under the flare or the collar.
         b.root = hit.place;
+        b.root += b.out * (.8f * flare(b, sea));
         b.met = hit.speed;
         b.volume = hit.volume;
         // The hull runs on while it goes in, so the struck line is longer than the struck part of it.
@@ -226,6 +235,7 @@ private:
         constexpr float feeds = .16f; // s
         if (b.age > feeds + .1f || sea.dt <= 0.f || !sea.drawn) return;
         b.owed += 38.f * std::min(cover(b), 130.f) * sea.density * sea.dt / feeds;
+        const float out = flare(b, sea);
         std::array<V, 9> at;
         for (int batches = 0; b.owed >= float(at.size()) && batches < 90; ++batches) {
             b.owed -= float(at.size());
@@ -234,7 +244,8 @@ private:
             const V along(b.out.z, 0, -b.out.x);
             const V velocity = share * b.speed * (std::cos(climb) * b.out + V(0, std::sin(climb), 0)) + b.carry +
                                along * (.22f * s * b.speed);
-            const V from = b.root + along * (s * b.half) + velocity * random(0.f, .05f);
+            // Out from under the flare, so that none flies through a cockpit.
+            const V from = b.root + along * (s * b.half) + velocity * random(0.f, .05f) + b.out * out;
             // Drops of one strand fly together.
             for (V& p : at)
                 p = from + V(random(-.16f, .16f), random(-.12f, .16f), random(-.16f, .16f)) +
@@ -251,19 +262,22 @@ private:
     static void draw(Scene& scene, Burst& b, const Sea& sea) {
         const float amount = cover(b) * sea.density;
         const V along(b.out.z, 0, -b.out.x);
-        const auto place = [&](Part& part, V root, V low, V high, float kind, V2 flown, float load) {
+        const auto place = [&](Part& part, V root, V low, V high, float looks, V2 flown, float load) {
             // Corners in the frame of the burst: out, up, along.
             const glm::mat4 frame(V4(b.out, 0), V4(0, 1, 0, 0), V4(-along, 0), V4(root, 1));
             // The box is right-handed: its third axis runs against `along` for one side and with it for the other.
             const V middle = .5f * (low + high), size = high - low;
             scene.setTransform(part.id, glm::scale(glm::translate(frame, middle), size), true);
-            part.desc.params = {V4(root, b.seed), V4(b.out.x, b.out.z, b.half, kind), V4(flown, b.speed, b.age),
-                                V4(load, sea.absorption)};
+            part.desc.params = {V4(root, b.seed), V4(b.out.x, b.out.z, b.half, looks), V4(flown, b.speed, b.age),
+                                {}};
             // Where the hull is by now, in the frame of the burst: no water flies through her.
             const V off = sea.middle - root;
-            const float turned = glm::dot(sea.ahead, b.out) / std::max(std::abs(glm::dot(sea.ahead, along)), .2f);
-            part.desc.baseColor = V4(glm::dot(off, b.out) + sea.half.x, glm::dot(off, along), sea.half.y,
-                                     glm::dot(sea.ahead, along) < 0.f ? -turned : turned);
+            const float bow = glm::dot(sea.ahead, along) < 0.f ? -1.f : 1.f;
+            const float turned = bow * glm::dot(sea.ahead, b.out) / std::max(std::abs(glm::dot(sea.ahead, along)), .2f);
+            const float lean = glm::dot(sea.up, b.out) / std::max(sea.up.y, .3f);
+            part.desc.baseColor = V4(glm::dot(off, b.out) - lean * off.y, glm::dot(off, along), sea.half.y, turned);
+            part.desc.params[3] = V4(load, sea.half.x, lean, bow);
+            part.desc.emissive = sea.absorption;
             scene.setMaterial(part.material, part.desc);
             if (!part.shown) scene.setVisible(part.id, true);
             part.shown = true;
@@ -275,7 +289,7 @@ private:
             b.top = std::max(.64f * reach - f.y, 0.f);
             const float side = 1.15f * (b.half + .22f * reach), high = reach - f.y;
             if (sea.drawn && amount > .4f && high > 0.f)
-                place(b.parts[0], b.root + b.carry * f.x, {-.35f, -.9f, -side}, {.1f + reach, high + .1f, side}, 0.f, f,
+                place(b.parts[0], b.root + b.carry * f.x, {-.35f, -.9f, -side}, {.1f + reach, high + .1f, side}, float(sea.looks), f,
                       amount);
             else
                 hide(scene, b.parts[0]);
@@ -290,7 +304,7 @@ private:
             const float side = 1.15f * b.half + .75f * reach;
             if (sea.drawn && amount * left > 1.2f)
                 place(b.parts[1], b.root + b.carry * f.x + b.blown, {-.55f * reach - .2f, -.8f, -side},
-                      {1.45f * reach + .2f, 1.5f * reach + .2f, side}, 1.f, sinks, .035f * amount * left);
+                      {1.45f * reach + .2f, 1.5f * reach + .2f, side}, -.5f * float(sea.looks), sinks, .035f * amount * left);
             else
                 hide(scene, b.parts[1]);
         }

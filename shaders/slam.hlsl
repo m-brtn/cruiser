@@ -4,9 +4,9 @@
 // climb, stretch and fall back by themselves, as thrown water does.
 //
 // The instance: model = the box around it. Its material: params[0] = the struck line's middle where the air has carried
-// it by now, seed, params[1] = the way out (xz), half the line's length, kind (0: the sheet, 1: the dust), params[2] =
-// s of its first speed that the water has flown, m that it has fallen, the fastest speed (m/s), age (s), params[3] =
-// m² that its drops hide, the sea's absorption here (1/m), baseColor = the hull (slamOutboard). Texture 0 is WashPlume::noise.
+// it by now, seed, params[1] = the way out (xz), half the line's length, looks (above 0: the sheet, below: the dust), params[2] =
+// s of its first speed that the water has flown, m that it has fallen, the fastest speed (m/s), age (s), params[3].x =
+// m² that its drops hide, params[3].yzw and baseColor = the hull (slamOutboard), emissive = the sea's absorption (1/m). Texture 0 is WashPlume::noise.
 #include "quench/Surface.hlsli"
 
 struct SlamVaryings {
@@ -41,89 +41,96 @@ SlamVaryings surface_vs(QuenchVertexIn v, uint instance : SV_InstanceID) {
 #if defined(QUENCH_STAGE_FRAGMENT)
 #include "SeaLight.hlsli"
 
-static const int kLooks = 40; // at most
 static const float kFan = 0.22; // SlamBurst.h: how much of the speed the ends of the line go apart with
 
-// The sheet, 1/m. at: m from the struck line: out, up, along. fine: 0..1: how much of the single strands a pixel shows,
-// below zero: the broad shape alone, for the shade.
-float slamSheet(float3 at, float fine) {
+// Is this the dust?
+bool slamIsDust() { return quenchMaterial.params[1].w < 0.0; }
+
+// The sheet, 1/m. at: m from the struck line: out, up, along. fine: 0..1: how much of the single clots a pixel shows,
+// below zero: the broad shape alone, for the shade. gap: how far outside the shape this is, in its own measure.
+float slamSheet(float3 at, float fine, out float gap) {
     const float half_ = quenchMaterial.params[1].z, seed = quenchMaterial.params[0].w;
     const float flown = quenchMaterial.params[2].x, fallen = quenchMaterial.params[2].y;
     const float top = quenchMaterial.params[2].z, age = quenchMaterial.params[2].w;
     const float2 v = float2(at.x, at.y + fallen) / flown;
     const float speed = length(v), u = speed / top;
     const float widened = half_ + kFan * speed * flown, s = at.z / widened;
-    [branch] if (u > 1.25 || abs(s) > 1.15 || v.y < 0.0) return 0.0;
-    const float climb = atan2(v.y, v.x);
+    const float climb = atan2(v.y, max(v.x, 1e-4));
+    gap = 1.0;
+    // No water anywhere near, whatever the pattern says: most of the way through the box costs no look at it.
+    [branch] if (u > 1.25 - 0.5 * s * s || abs(s) > 1.1 || abs(climb - 0.86) > 0.68) return 0.0;
     // The sheet leans and waves along the hull, and some parts of it go much higher than others.
     const float line_ = s * half_;
-    const float2 broad = plumeNoise(float3(0.15 * line_ + seed, 0.37 + seed, 0.13 * u + 0.71 * seed));
-    const float2 lobes = plumeNoise(float3(0.40 * line_ + 0.3 * seed, 0.35 * climb + 0.11, 0.22 * u + seed));
-    const float high = (1.0 - 0.55 * s * s) * clamp(0.60 + 1.0 * (lobes.x - 0.45) + 1.2 * broad.y, 0.22, 1.0);
-    const float middle = 0.78 + 0.6 * broad.y + 0.12 * u, wide = 0.42 - 0.12 * u;
+    const float2 lobes = plumeNoise(float3(0.33 * line_ + 0.3 * seed, 0.30 * climb + 0.11, 0.20 * u + seed));
+    const float high = (1.0 - 0.55 * s * s) * clamp(0.60 + 0.9 * (lobes.x - 0.45) + 1.3 * lobes.y, 0.22, 1.0);
+    const float middle = 0.78 + 0.6 * lobes.y + 0.12 * u, wide = 0.42 - 0.12 * u;
     const float off = (climb - middle) / wide;
     // Torn from the lip down as it thins.
     const float torn = smoothstep(0.05, 0.80, age);
     const float lip = u / high;
-    float g = 1.0 - off * off - 0.55 * lip * lip - smoothstep(0.65, 1.1, abs(s)) - torn * (0.40 + 0.70 * lip) - smoothstep(1.0, 1.25, u);
-    [branch] if (g < -1.0) return 0.0;
+    float g = 1.0 - off * off - 0.55 * lip * lip - smoothstep(0.65, 1.1, abs(s)) - torn * (0.40 + 0.70 * lip) -
+              smoothstep(1.0, 1.25, u);
+    gap = -g;
+    [branch] if (g < -0.9) return 0.0;
     [branch] if (fine >= 0.0) {
-        // Clots and drops keep their size while the sheet grows: go over from one octave of the pattern to the next.
-        // They fly apart in fans that lean one way here and another way there.
-        const float reach = max(top * flown, 0.05), zoom = log2(reach), whole = floor(zoom);
-        const float f = smoothstep(0.2, 0.8, zoom - whole), even = rsqrt(1.0 - 2.0 * f * (1.0 - f));
-        const float3 q = float3(line_ / reach + kFan * s * u + 0.5 * broad.y * u, climb * (0.35 + u), 0.6 * u) + seed;
-        const float3 a = q * exp2(whole), b = 2.0 * a;
-        const float coarse = 0.5 + (lerp(plumeNoise(0.42 * a).x, plumeNoise(0.42 * b).x, f) - 0.5) * even;
-        float rough = 1.7 * (coarse - 0.5);
-        [branch] if (fine > 0.0) {
-            const float grain = 0.5 + (lerp(plumeNoise(1.3 * a).x, plumeNoise(1.3 * b).x, f) - 0.5) * even;
-            rough += 1.5 * fine * (grain - 0.5);
-        }
+        // Clots and drops leave each other as the sheet grows, in fans that lean one way here and another way there.
+        const float reach = top * flown;
+        const float3 q = float3(1.05 * line_ + 0.8 * s * u + 1.2 * lobes.y * u, 3.0 * climb * (0.35 + u), 1.9 * u) + seed;
+        const float shown = smoothstep(0.15, 1.2, reach); // before that they are finer than anything drawn
+        float rough = 1.9 * (plumeNoise(0.62 * q).x - 0.5);
+        [branch] if (fine > 0.0) rough += 1.6 * fine * (1.0 - 0.75 * torn) * (plumeNoise(1.9 * q + 0.37).x - 0.5);
         // White and whole at the foot, in rags at the lip.
-        g += rough * (0.35 + 0.65 * smoothstep(0.02, 0.35, age)) * (0.55 + 0.95 * lip + 0.35 * torn);
+        g += rough * shown * (0.35 + 0.65 * smoothstep(0.02, 0.35, age)) * (0.55 + 0.95 * lip + 0.35 * torn);
     }
-    [branch] if (g <= 0.0) return 0.0;
-    const float body = smoothstep(0.0, 0.36, g);
+    // The rest of it is a veil without edges: its single drops are particles.
+    const float edge = -0.35 * torn;
+    [branch] if (g <= edge) return 0.0;
+    const float body = smoothstep(edge, 0.36 + 0.55 * torn, g);
     // As much water at a slow speed as at a fast one, spread over the room that this speed has by now.
     const float room = max(u, 0.16) * top * top * flown * flown * 1.1 * wide * 2.0 * widened;
     return min(quenchMaterial.params[3].x * 1.5 * body / max(room, 0.02), 40.0);
 }
 
 // The dust, 1/m.
-float slamDust(float3 at, float fine) {
+float slamDust(float3 at, float fine, out float gap) {
     const float half_ = quenchMaterial.params[1].z, seed = quenchMaterial.params[0].w;
     const float flown = quenchMaterial.params[2].x, top = quenchMaterial.params[2].z, age = quenchMaterial.params[2].w;
     const float reach = max(top * flown, 0.1);
     const float3 q = float3(at.x / reach, (at.y + quenchMaterial.params[2].y) / reach, at.z / (half_ + 0.45 * reach));
     const float3 d = (q - float3(0.42, 0.45, 0.0)) / float3(0.62, 0.62, 1.0);
-    const float mean = 1.0 - dot(d, d);
-    [branch] if (mean < -0.55) return 0.0;
-    // Eddies turn it over while it drifts.
-    const float3 p = float3(0.42 * q.xy * reach, 0.42 * at.z) / (1.0 + 0.25 * reach) + seed + float3(0.0, -0.05 * age, 0.04 * age);
-    const float2 broad = plumeNoise(p);
-    float g = mean + 1.0 * (broad.x - 0.5) + 0.9 * broad.y;
+    float g = 1.0 - dot(d, d);
+    gap = -g;
+    [branch] if (g < -0.55) return 0.0;
     [branch] if (fine >= 0.0) {
-        const float mid = plumeNoise(2.3 * p + 0.2 * broad.y + 0.05 * age).x;
-        g += 0.55 * (mid - 0.5);
-        [branch] if (fine > 0.0) g += 0.30 * fine * (plumeNoise(5.7 * p + 0.15 * mid).x - 0.5);
+        // Eddies turn it over while it drifts.
+        const float3 p = float3(0.42 * q.xy * reach, 0.42 * at.z) / (1.0 + 0.25 * reach) + seed + float3(0.0, -0.05 * age, 0.04 * age);
+        const float2 broad = plumeNoise(p);
+        g += 1.0 * (broad.x - 0.5) + 0.9 * broad.y;
+        [branch] if (g > -0.3) g += 0.6 * (plumeNoise(2.7 * p + 0.2 * broad.y + 0.05 * age).x - 0.5);
     }
     const float room = 4.19 * 0.38 * reach * reach * (half_ + 0.45 * reach);
     return min(quenchMaterial.params[3].x * 1.4 * smoothstep(0.0, 0.95, g) / max(room, 0.1), 6.0);
 }
 
-// 1: beside the hull, 0: in the room that she takes up by now.
+// 1: beside the hull, 0: in the room that she takes up by now, her wheelhouse and its lens included.
 float slamOutboard(float3 at) {
-    const float4 hull = quenchMaterial.baseColor; // m out to her side, m along to her middle, half her length, her turn
-    const float along = at.z - hull.y, bow = saturate((abs(along) / hull.z - 0.45) / 0.55);
-    const float side = hull.x + hull.w * along;
-    return saturate(max((at.x - side) / 0.30 + 1.0 + 3.0 * bow * bow, (abs(along) - hull.z) / 0.4));
+    // m to her middle line out and to her middle along, half her length, how her middle line turns out along her
+    const float4 hull = quenchMaterial.baseColor;
+    // half her beam, how she leans out with the height, 1 or -1: her bow lies along or against `along`
+    const float3 body = quenchMaterial.params[3].yzw;
+    const float along = at.z - hull.y, bow = saturate((along * body.z / hull.z - 0.3) / 0.7);
+    const float side = hull.x + hull.w * along + body.y * at.y + body.x * (1.0 - bow * bow);
+    // The veil that is left when the sheet has torn ends softly beside her.
+    const float soft = lerp(0.22, 1.1, smoothstep(0.08, 0.5, quenchMaterial.params[2].w));
+    return saturate(max((at.x - side) / soft, (abs(along) - hull.z) / (1.6 * soft)));
 }
 
-float slamDense(float3 at, float fine) {
+float slamDense(float3 at, float fine, out float gap) {
     const float free = slamOutboard(at);
+    gap = 0.0;
     [branch] if (free <= 0.0) return 0.0;
-    return free * (quenchMaterial.params[1].w > 0.5 ? slamDust(at, fine) : slamSheet(at, fine));
+    [branch] if (slamIsDust()) return free * slamDust(at, fine, gap);
+    return free * slamSheet(at, fine, gap);
 }
 
 float4 slamSeen(SlamVaryings v) {
@@ -139,34 +146,61 @@ float4 slamSeen(SlamVaryings v) {
     const float ahead = dot(view, quenchFrame.cameraFwd.xyz);
     const float z = quenchRayIndirect.Load(int3(int2(v.position.xy), 0)).r;
     const float scene = z > 0.0 ? quenchFrame.cameraFwd.w / (z * ahead) : 1e9;
-    const float near = max(max(first.x, max(first.y, first.z)), quenchFrame.cameraFwd.w / ahead);
-    const float far = min(min(last.x, min(last.y, last.z)), scene);
+    float near = max(max(first.x, max(first.y, first.z)), quenchFrame.cameraFwd.w / ahead);
+    float far = min(min(last.x, min(last.y, last.z)), scene);
     [branch] if (far <= near) return 0.0;
 
-    const bool dust = quenchMaterial.params[1].w > 0.5;
+    const bool dust = slamIsDust();
     const float3 root = quenchMaterial.params[0].xyz;
     const float3 rooted = lens - root, start = float3(dot(rooted.xz, way), rooted.y, dot(rooted.xz, float2(way.y, -way.x)));
+    // Only the way through the ellipsoid of the dust, or through the round that the fastest of the sheet has reached.
+    const float reach = max(quenchMaterial.params[2].z * quenchMaterial.params[2].x, 0.1);
+    const float3 sunk = start + float3(0.0, quenchMaterial.params[2].y, 0.0);
+    const float3 size = dust ? float3(0.62 * reach, 0.62 * reach, quenchMaterial.params[1].z + 0.45 * reach) * 1.22
+                             : float3(1.12 * reach, 1.12 * reach, 1e6);
+    const float3 a = (dust ? sunk - float3(0.42 * reach, 0.45 * reach, 0.0) : float3(sunk.xy, 0.0)) / size, b = by / size;
+    const float bb = max(dot(b, b), 1e-9), ab = dot(a, b), under = ab * ab - bb * (dot(a, a) - 1.0);
+    [branch] if (under <= 0.0) return 0.0;
+    near = max(near, (-ab - sqrt(under)) / bb);
+    far = min(far, (-ab + sqrt(under)) / bb);
+    [branch] if (far <= near) return 0.0;
     const PlumeLight light = plumeLight(lens + view * (0.5 * (near + far)));
     const float3 L = quenchFrame.sunDir.xyz;
     const float3 sunward = float3(dot(L.xz, way), L.y, dot(L.xz, float2(way.y, -way.x)));
     // Drops throw most of the light on: a burst against the sun glows at its thin edges.
     const float forward = min(0.55 + 0.45 * phaseHG(dot(view, L), 0.72), 4.0);
     const float hop = 0.10 + 0.07 * v.size.y;
-    const int looks = int(clamp((far - near) / (0.05 + 0.035 * v.size.y), 8.0, dust ? 22.0 : float(kLooks)));
-    const float step = (far - near) / float(looks);
-    float s = near + step * (0.1 + 0.8 * plumeDither(v.position.xy));
+    // Long strides through clear air, short ones in the water: enough of them to reach the end if all of it is water.
+    const int looks = int(abs(quenchMaterial.params[1].w));
+    const float stride = max((far - near) / (0.7 * float(looks - 2)), 0.04 + 0.02 * v.size.y);
+    // The four pixels of a quad start a quarter of a stride apart. slamSmooth takes their mean.
+    const uint2 pixel = uint2(v.position.xy), corner = pixel & 1u;
+    const float quarter = float(corner.x + 2u * corner.y == 3u ? 1u : corner.x * 3u + corner.y * 2u);
+    float step = stride * 0.25 * (quarter + plumeDither(float2(pixel >> 1u))), s = near + step, last_ = 0.0;
     float through = 1.0, weight = 0.0, where = 0.0;
     float3 sum = 0.0;
-    for (int k = 0; k < looks && through > 0.03; ++k, s += step) {
+    bool ends = false;
+    for (int k = 0; k < looks && through > 0.05 && !ends; ++k) {
+        // The last look stands at what the ray meets, so that the end of the way counts in full.
+        [branch] if (s >= far) {
+            step -= s - far;
+            s = far;
+            ends = true;
+        }
         const float3 at = start + by * s;
         // A pixel shows no strand finer than itself.
         const float fine = saturate((0.16 * quenchFrame.screen.y / max(s, 0.1) - 3.0) / 9.0);
         // No dust in the lens, nor in a cabin around it.
-        const float dense = slamDense(at, fine) * smoothstep(0.25, dust ? 2.4 : 0.9, s);
-        const float w = through * (1.0 - exp(-dense * step));
-        [branch] if (w <= 0.0012) continue;
-        const float beside = slamDense(at + sunward * hop, 0.0);
-        const float over = slamDense(at + float3(0.0, 1.3 * hop, 0.0), -1.0);
+        float gap;
+        const float dense = slamDense(at, fine, gap) * smoothstep(0.25, dust ? 2.4 : 0.9, s);
+        // Between two looks the water is as thick as in their mean: thin veils then show no pattern of the strides.
+        const float w = through * (1.0 - exp(-0.5 * (dense + last_) * step)), seen_ = s;
+        last_ = dense;
+        step = stride * (dense > 0.0 ? 0.7 : gap > 0.9 ? 1.5 : 1.0);
+        s += step;
+        [branch] if (w <= 0.003) continue;
+        const float beside = slamDense(at + sunward * hop, dust ? -1.0 : 0.0, gap);
+        const float over = slamDense(at + float3(0.0, 1.3 * hop, 0.0), -1.0, gap);
         // Deep in the thick of it as much light comes from all around as is lost ahead, so the shade has an end.
         const float shade = 3.0 * (1.0 - exp(-hop * (0.5 * dense + 1.6 * beside) / 3.0));
         const float roof = 3.0 * (1.0 - exp(-hop * (0.35 * dense + 1.4 * over) / 3.0));
@@ -177,16 +211,16 @@ float4 slamSeen(SlamVaryings v) {
         // less red comes back. Single drops are white.
         const float2 thrown = float2(at.x, at.y + quenchMaterial.params[2].y) / quenchMaterial.params[2].x;
         const float solid = dust ? 0.0 : saturate(dense / 22.0) * (1.0 - smoothstep(0.15, 0.75, length(thrown) / quenchMaterial.params[2].z));
-        const float3 water = exp(-quenchMaterial.params[3].yzw * (solid * (1.2 + 1.5 * shade)));
+        const float3 water = exp(-quenchMaterial.emissive.rgb * (solid * (1.2 + 1.5 * shade)));
         const float3 lit = float3(0.88, 0.91, 0.92) * water *
                            (light.sun * (sun * lerp(1.0, forward, exp(-1.3 * shade))) + light.sky * sky);
         sum += w * lit;
-        where += w * s;
+        where += w * seen_;
         weight += w;
         through -= w;
     }
     [branch] if (weight < 0.002) return 0.0;
-    const float covered = saturate(weight / 0.97), far2 = where / weight;
+    const float covered = saturate(weight / 0.95), far2 = where / weight;
     const float3 world = lens + view * far2;
     const float4 fog = fogAt(world, lens);
     float seen = 1.0;
@@ -199,11 +233,22 @@ float4 slamSeen(SlamVaryings v) {
     return float4(lerp(sum / weight, fog.rgb, fog.a), covered * seen);
 }
 
+// Thin veils as the mean of a quad, which has looked at four times as many places. Thick water keeps its own pixels.
+float4 slamSmooth(SlamVaryings v) {
+    float4 own = slamSeen(v);
+    own.rgb *= own.a;
+    const float2 other = 1.0 - 2.0 * float2(uint2(v.position.xy) & 1u);
+    float4 mean = own + 0.5 * other.x * ddx_fine(own);
+    mean += 0.5 * other.y * ddy_fine(mean);
+    const float4 o = lerp(mean, own, smoothstep(0.75, 1.0, mean.a));
+    return float4(o.rgb / max(o.a, 1e-4), o.a);
+}
+
 #if defined(QUENCH_ENTRY_surface_fs)
-float4 surface_fs(SlamVaryings v) : SV_Target0 { return slamSeen(v); }
+float4 surface_fs(SlamVaryings v) : SV_Target0 { return slamSmooth(v); }
 #elif defined(QUENCH_ENTRY_surface_basic_fs)
-float4 surface_basic_fs(SlamVaryings v) : SV_Target0 { return slamSeen(v); }
+float4 surface_basic_fs(SlamVaryings v) : SV_Target0 { return slamSmooth(v); }
 #elif defined(QUENCH_ENTRY_surface_local_shadows_fs)
-float4 surface_local_shadows_fs(SlamVaryings v) : SV_Target0 { return slamSeen(v); }
+float4 surface_local_shadows_fs(SlamVaryings v) : SV_Target0 { return slamSmooth(v); }
 #endif
 #endif
