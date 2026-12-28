@@ -1,0 +1,63 @@
+# The studio uses the selected models. A full lap includes both wrap directions.
+wait .2
+click @boat
+wait .05
+expect menu_page == 1
+until show_ready == 1 60
+expect menu_boat == 2
+capture jet.png
+tap RIGHT
+until show_ready == 1 60
+expect menu_boat == 3
+capture bowrider.png
+click @next
+wait .05
+until show_time >= .4 60
+expect menu_boat == 4
+capture screws.png
+until show_time >= 7 30
+capture bow.png
+until show_time >= 12 30
+capture helm.png
+until show_time >= 19.5 30
+capture squall.png
+tap RIGHT
+until show_ready == 1 60
+capture pilot.png
+tap RIGHT
+until show_ready == 1 60
+expect menu_boat == 0
+capture sport.png
+tap RIGHT
+until show_ready == 1 60
+capture cay.png
+tap LEFT
+click @prev
+wait .05
+expect menu_boat == 5
+click @back
+wait .05
+expect menu_page == 0
+click @scene
+wait .05
+until map_ready == 1 60
+capture scenes.png
+click @city
+wait .05
+expect menu_scene == 2
+click @start
+wait .05
+until main_menu == 0 600
+wait .6
+expect fleet_anchors == 0
+expect fleet_route == 13
+expect boat_x < -60
+capture city.png
+tap B
+wait .2
+expect fleet_menu == 1
+capture fleet.png
+click @fleet_cruiser
+wait 2
+expect fleet_anchors == 0
+expect fleet_route == 0

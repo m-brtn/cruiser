@@ -182,6 +182,20 @@ set_target_properties(cruiser_shared PROPERTIES QUENCH_COOK_OUTPUT_DIR "${bundle
 file(GLOB cruiser_recordings CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/assets_src"
     "${CMAKE_CURRENT_SOURCE_DIR}/assets_src/sounds/*/*.wav")
 quench_cook_assets(cruiser_sounds SOURCE_DIR assets_src SOUNDS ${cruiser_recordings})
+# The website has its own cover and never enters the studio.
+set(menu_assets)
+if(NOT EMSCRIPTEN)
+    quench_cook_assets(cruiser_stage SOURCE_DIR assets_src MODELS menu/cyclorama.glb TEXTURES menu/makers.png FILES menu/CREDITS.md)
+    list(APPEND menu_assets cruiser_stage)
+    set(CRUISER_MENU_LIBRARY "" CACHE PATH "Optional Saltwind Library for local menu audio")
+    if(CRUISER_MENU_LIBRARY)
+        quench_cook_assets(cruiser_menu_audio SOURCE_DIR "${CRUISER_MENU_LIBRARY}" FILES
+            sounds/menu-buttons/Select-Positive-03-Low.wav sounds/menu-buttons/Confirm-Option.wav
+            sounds/menu-buttons/Close-14-Release.wav sounds/still-current/Still-Current-Extended-Loop.wav)
+        list(APPEND menu_assets cruiser_menu_audio)
+        set_property(SOURCE src/MainMenu.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_MENU_AUDIO=1)
+    endif()
+endif()
 # The licences the About panel shows, copied into the demo's assets.
 quench_cook_assets(cruiser_licences SOURCE_DIR ${quench_SOURCE_DIR} FILES LICENSE THIRD_PARTY_LICENSES)
 
@@ -206,8 +220,8 @@ quench_add_game(cruiser
     ICON icon/icon.png
     ASSETS assets
     ORIENTATIONS all
-    COOKED_ASSETS cruiser_shared cruiser_finishes ${bay_pictures} cruiser_sounds cruiser_licences
-    SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/Slices.cpp
+    COOKED_ASSETS cruiser_shared cruiser_finishes ${bay_pictures} cruiser_sounds cruiser_licences ${menu_assets}
+    SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/BoatShow.cpp src/MenuChart.cpp src/Slices.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
             src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/SaltwindYard.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
             src/sections/WaterSection.cpp src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
@@ -236,7 +250,7 @@ if(CRUISER_START)
 endif()
 
 if(CRUISER_ISLES)
-    set_property(SOURCE src/Demo.cpp src/MainMenu.cpp src/sections/WaterSection.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_ISLES_ONLY=1)
+    set_property(SOURCE src/Demo.cpp src/MainMenu.cpp src/BoatShow.cpp src/MenuChart.cpp src/sections/WaterSection.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_ISLES_ONLY=1)
 endif()
 
 # Quench merges the asset folders incrementally. A map that now shares a
@@ -554,7 +568,11 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         set_tests_properties(${touch} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
     # The main menu, which scripted runs skip without --menu.
-    foreach(menu menu menu_quit menu_touch menu_settings)
+    set(menu_tests menu menu_quit menu_touch menu_settings menu_boats menu_archipelago menu_map)
+    if(CRUISER_MENU_LIBRARY)
+        list(APPEND menu_tests menu_audio)
+    endif()
+    foreach(menu IN LISTS menu_tests)
         set(menu_window --window 960x540)
         if(menu STREQUAL "menu_touch")
             set(menu_window --mobile --window 390x844)

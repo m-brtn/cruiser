@@ -1,0 +1,13 @@
+wait 2
+audio_measure 1
+expect audio_rms > .001
+expect audio_clipped == 0
+tap DOWN
+wait .2
+tap RETURN
+wait .2
+tap ESCAPE
+wait .4
+audio_measure 1
+expect audio_played >= 4
+expect audio_clipped == 0

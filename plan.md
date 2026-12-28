@@ -21,11 +21,13 @@ of new and updated models and how to check it in the game.
 
   [How the tilt works](README.md#raise-the-outboards) · [Its motion](src/sections/OutboardTilt.h) · [Its sound](src/sections/OutboardSound.h)
 
-- [ ] **Finish the main menu.** Start, Settings and Quit are cards, and the way into the game works.
-  - [ ] **Decide what other cards it needs.** The modes, the fleet or the last cruise.
+- [ ] **Finish the main menu.** Try the black menu and the live studio in the game.
+  - [x] **Choose a craft and a departure.** Select Boat, Select Scene, Start and Quit. Graphics remains on F2 and in pause.
+  - [x] **Choose the departure.** Pick open water on the relief map or chart and start in one craft.
+    Keep the yard and its boats in place.
   - [ ] **Try it on a phone, with a real gamepad and on an HDR display.** Nobody has.
 
-  [How it works](README.md#main-menu) · [What was checked](devlog/2026-12-25.md)
+  [How it works](README.md#main-menu) · [Studio checks](devlog/2026-12-28.md#the-menu-studio)
 
 - [ ] **Finish the comparison of textures by distance.** The large test on Quench's side is done.
   - [ ] **Compare whole and fitted maps** (`set texture_fit off|on`) at the helm of every boat and aircraft that has

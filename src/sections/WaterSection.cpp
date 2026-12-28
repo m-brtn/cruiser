@@ -15,6 +15,7 @@
 // lies, as the buoys do.
 
 #include "../Slices.h"
+#include "../MenuChart.h"
 #include "BiminiSound.h"
 #include "BoatWater.h"
 #include "BoatYard.h"
@@ -865,6 +866,8 @@ class WaterSection final : public Section, private VesselMotion {
 
 
 public:
+    friend bool demo::clearDeparture(glm::vec2, int);
+    friend void demo::sampleHarbour(MenuSurvey&, bool);
     enum class Level { Cruise, Strategy, Spit, Isles };
     explicit WaterSection(Level level = Level::Cruise) : m_spit(level == Level::Spit), m_isles(level == Level::Isles) {
         m_sportTrim.place(-TwinDrive::trimIn);
@@ -1003,6 +1006,7 @@ public:
             c.cruiserMenu->init(c.app);
         }
         m_menu = c.cruiserMenu;
+        if (m_menu->menuFleet) m_harbourMenu.showMenuFleet();
         m_jobs = &c.app.jobs();
         m_displaySurface = c.sand;
         m_sailSurface = c.sailcloth;
@@ -3756,7 +3760,7 @@ public:
         if (m_isles) {
             if (auto r = raiseBay(c, s); !r) return r;
             if (auto r = buildYardFleet(s, c.sand); !r) return r;
-            m_harbourMenu.showIsles();
+            if (!m_menu->menuFleet) m_harbourMenu.showIsles();
             showLaunch(false);
             m_weather.setTime(kWeatherStart);
             s.setWeather(m_weather);
@@ -4022,7 +4026,7 @@ public:
         m_menu->woods = m_bayStands.has_value();
         m_menu->showerChoice = BayShowers::inMenu;
 #ifndef CRUISER_ISLES_ONLY
-        m_menu->elsewhere = !m_spit && c.app.canRelaunch() && !c.app.scripted();
+        m_menu->elsewhere = !m_menu->menuFleet && !m_spit && c.app.canRelaunch() && !c.app.scripted();
 #endif
         m_menu->onCall = m_rescue.has_value();
         if (m_strategy || m_helm) startGraphics();
@@ -4837,7 +4841,7 @@ public:
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
         if (m_riderView && capsized()) chaseView();
         if (m_transfer.active()) camera = m_lastView;
-        if (m_harbour && !flying()) {
+        if (m_harbour && !flying() && !solo()) {
 #ifdef CRUISER_STUDIO
             updateFlight(m_director.advancePlane(m_plane, float(frameDt)));
 #else
@@ -6351,9 +6355,12 @@ public:
             const auto stats = m_manager ? m_manager->stats() : assets::AssetManager::Stats{};
             return stats.loading + stats.queued;
         }
+        if (name == "fleet_anchors") return m_mooredBodies.size();
+        if (name == "departure_x") return flying() ? m_plane.pos.x : m_boat.position.x;
+        if (name == "departure_z") return flying() ? m_plane.pos.y : m_boat.position.y;
         if (name == "fleet_route") return m_harbour ? aboard() : -1;
         if (name == "fleet_ready") {
-            if (!m_harbour || !m_planeReady || (m_craft && m_craft.lod < 0)) return 0;
+            if (!m_harbour || ((!solo() || flying()) && !m_planeReady) || (m_craft && m_craft.lod < 0)) return 0;
             for (const auto& a : m_fleet)
                 if (a.type == HarbourBoat::Angler && a.rotorLod < 0) return 0;
             for (const auto& dock : m_parked)
@@ -7296,11 +7303,12 @@ public:
             else
                 return false;
         } else if (m_isles && (name == "cruise" || name == "model" || name == "storm")) {
-            constexpr std::array<std::pair<std::string_view, int>, 6> crafts{{{"jet", CruiserMenu::jet},
+            constexpr std::array<std::pair<std::string_view, int>, 7> crafts{{{"jet", CruiserMenu::jet},
                                                                                   {"angler", CruiserMenu::angler},
                                                                                   {"bowrider", kBowriderRoute},
                                                                                   {"day", 0},
                                                                                   {"squall", CruiserMenu::squall},
+                                                                                  {"pilot", CruiserMenu::pilot},
                                                                                   {"cay172", CruiserMenu::cay}}};
             const auto it = std::ranges::find(crafts, value, &std::pair<std::string_view, int>::first);
             if (name != "cruise" || it == crafts.end() || home(it->second).route != it->second) return false;
@@ -7767,7 +7775,8 @@ private:
         if (m_isles) m_bridge.build(scene, bridge, inlay);
         for (auto kind : {HarbourBoat::Pilot, HarbourBoat::Angler, HarbourBoat::Yacht}) {
             if (m_strategy && kind != HarbourBoat::Yacht) continue;
-            if (m_isles && kind != HarbourBoat::Angler) continue;
+            if (m_isles && kind != HarbourBoat::Angler &&
+                !(kind == HarbourBoat::Pilot && home(CruiserMenu::pilot).route == CruiserMenu::pilot)) continue;
             const HarbourBoat model(kind);
             MeshId part{}, panes{};
             if (kind != HarbourBoat::Angler) {
@@ -7798,6 +7807,8 @@ private:
                 needle = *pointer;
             }
             const auto anchor = [&](glm::vec2 at, float yaw, int registration, int route = -1) {
+                // Keep the installed yard boats. Do not populate the open-water anchorages on a solo start.
+                if (solo() && !(m_isles && route < 0) && route != CruiserMenu::pilot) return;
                 Anchorage a{.boat = {.position = at,
                                      .yaw = glm::radians(yaw),
                                      .halfLength = model.half * 0.79f,
@@ -7852,7 +7863,10 @@ private:
                 }
                 m_fleet.push_back(a);
             };
-            if (kind == HarbourBoat::Pilot) {
+            if (kind == HarbourBoat::Pilot && m_isles) {
+                const auto& b = home(CruiserMenu::pilot);
+                anchor(b.at, b.yaw, 867, b.route);
+            } else if (kind == HarbourBoat::Pilot) {
                 anchor({-86, -224}, -28, 867, CruiserMenu::pilot);
                 anchor({218, -293}, 71, 868);
                 anchor({-318, -445}, 124, 869);
@@ -7988,13 +8002,14 @@ private:
         BridgeDisplay::Contacts targets;
         for (const auto& buoy : m_buoys) targets.add(buoy.position);
         for (const auto& shipAtAnchor : m_fleet) {
+            if (solo() && shipAtAnchor.route >= 0) continue;
             if (shipAtAnchor.rise > 0 || (own >= 0 && shipAtAnchor.route == own)) continue;
             if (m_harbour && shipAtAnchor.route >= 0)
                 targets.add(mooringOf(shipAtAnchor.route).at);
             else
                 targets.add(shipAtAnchor.boat.position);
         }
-        if (m_harbour)
+        if (m_harbour && !solo())
             for (const auto& b : m_moorings)
                 if (b.route != aboard() && b.route != 6 && b.route != 7 &&
                     b.route != CruiserMenu::pilot && b.route != CruiserMenu::angler)
@@ -8046,6 +8061,23 @@ private:
             const auto& ship = m_strategy ? vessel(Vessel::Yacht) : static_cast<const VesselMotion&>(*this);
             const bool controlled =
                 (m_harbour || m_craft.harbourHull()) ? a.route == aboard() : a.route == 6 && (m_strategy || isYacht());
+            // Pilot shares the resident launch renderer with rescue. Hide the hull and the two helms together.
+            if (m_menu->menuFleet && a.route == CruiserMenu::pilot) {
+                const bool present = controlled || !solo();
+                m_scene->setVisible(a.boat.instance, present);
+                m_scene->setVisible(a.boat.fittings[0], present);
+                for (auto& station : a.stations) {
+                    for (auto id : station.dials) m_scene->setVisible(id, present);
+                    if (!present)
+                        for (auto part : {&station.wheel, &station.lever, &station.selector, &station.compass})
+                            part->hide(*m_scene);
+                }
+                if (!present) {
+                    for (auto part : {&a.pilot->deck, &a.pilot->prop, &a.pilot->rudder}) part->hide(*m_scene);
+                    m_scene->setLight(a.lamp, {.intensity = 0.f});
+                    continue;
+                }
+            }
             if (m_harbour && !controlled && a.route >= 0) {
                 const auto& b = mooringOf(a.route);
                 a.boat.position = b.at;
@@ -10496,7 +10528,7 @@ private:
         berth.at = *target;
         berth.yaw = std::copysign(90.f, std::sin(m_boat.yaw));
         berth.alongside = envelope;
-        if (!harbour::clearToMoor(berth, homes(), m_moorings)) return {};
+        if (!solo() && !harbour::clearToMoor(berth, homes(), m_moorings)) return {};
         return berth;
     }
 
@@ -10582,12 +10614,25 @@ private:
         bodies.AddTorque(m_hull, JPH::Vec3(torque.x, torque.y, torque.z));
     }
 
+    // Menu departures have one crewed craft. The yard and the town retain their own visitors.
+    bool solo() const { return m_menu && m_menu->menuFleet && !m_strategy && !m_rescue; }
     std::span<const harbour::Berth> homes() const {
+        if (m_isles && m_menu && m_menu->menuFleet) {
+#if CRUISER_ISLES_ONLY
+            if (m_menu->archipelagoStart) return harbour::isles;
+#else
+            return m_menu->archipelagoStart ? harbour::menuKeys : harbour::menuBay;
+#endif
+        }
         if (m_survey) return harbour::greatBay;
         if (m_isles) return harbour::isles;
         return harbour::home;
     }
-    const harbour::Berth& home(int route) const { return homes()[harbour::index(route, homes())]; }
+    harbour::Berth home(int route) const {
+        auto b = homes()[harbour::index(route, homes())];
+        if (solo() && m_menu->departure) b.at = *m_menu->departure;
+        return b;
+    }
     harbour::Berth& mooringOf(int route) { return m_moorings[harbour::index(route, m_moorings)]; }
     std::vector<JPH::BodyID> m_mooredBodies;
     std::optional<rescue::Mission> m_rescue;
@@ -10659,7 +10704,7 @@ private:
 
     void mooringBodies() {
         clearMooringBodies();
-        if (!m_sail) return;
+        if (!m_sail || solo()) return;
         for (const auto& b : m_moorings) {
             if (b.route == aboard() || (b.route == 7 && onPatrol())) continue;
             const bool drifting = m_rescue && b.route == CruiserMenu::pilot;
@@ -10727,7 +10772,14 @@ private:
                 mooringOf(CruiserMenu::thunder).at = {86, -266};
             }
         }
-        m_berths[int(Vessel::Cruiser)].m_cruiser = true;
+        m_berths[int(Vessel::Cruiser)].m_cruiser = !solo();
+        if (solo()) {
+            showLaunch(!m_craft && !flying() && !m_cruiser);
+            if (!m_cruiser || flying()) hideCruiserModules();
+            mooringBodies();
+            setLamps(m_lampsOn);
+            return;
+        }
         for (auto& b : m_moorings) {
             if (b.route == aboard() || b.route < CruiserMenu::jet) continue;
             auto& dock = m_parked[b.route - CruiserMenu::jet];
@@ -10782,6 +10834,14 @@ private:
     void switchHarbour(int route, Boarding mode = Boarding::Fly) {
         const bool reset = mode == Boarding::Reset;
         if (!m_harbour || (route == aboard() && !reset)) return;
+        if (solo()) {
+            // B and F start the new craft at the same chosen point. Nothing is left behind in the channel.
+            if (std::ranges::find(CruiserMenu::menuRoutes, route) != CruiserMenu::menuRoutes.end()) {
+                takeHelm(route);
+                cameraCut = true;
+            }
+            return;
+        }
         m_boarded = true;
         const auto from = camera;
         const bool plane = flying();
@@ -11216,7 +11276,7 @@ private:
         prepareCraft();
         showLaunch(false);
         const auto& berth = home(cruise);
-        const bool moored = m_isles || m_craft.harbourHull() || m_craft.type == FleetBoat::Squall;
+        const bool moored = solo() || m_isles || m_craft.harbourHull() || m_craft.type == FleetBoat::Squall;
         m_boat.position = moored ? berth.at : glm::vec2(-60, -520);
         m_boat.yaw = moored ? glm::radians(berth.yaw) : 0.f;
         m_boat.height = waterAt(m_boat.position);
@@ -11251,15 +11311,16 @@ private:
                       cruise == 6   ? Vessel::Yacht
                       : cruise == 5 ? Vessel::Bowrider
                                     : Vessel::Cruiser,
-                      cruise == 0 || cruise == 6 || (m_isles && cruise == kBowriderRoute));
+                      cruise == 0 || cruise == 6 || ((solo() || m_isles) && cruise == kBowriderRoute));
         if (cruise == CruiserMenu::fastback) {
             setSail(false);
             startDrive();
         } else if (cruise == CruiserMenu::cay) {
             setSail(false);
             startFlight();
-            if (m_isles) {
+            if (m_isles || solo()) {
                 m_moorings.assign(homes().begin(), homes().end());
+                if (solo()) mooringOf(CruiserMenu::cay) = home(CruiserMenu::cay);
                 parkAircraft();
                 m_plane.rpm = 740.f;
             }
@@ -12228,7 +12289,7 @@ private:
     // when a hull floods. The remaining boats keep their own lights.
     void updateRunningLights(bool reset = false) {
         const auto lit = [this](Vessel model) {
-            const bool present = m_strategy || m_harbour || (!m_craft && !flying() && m_model == model);
+            const bool present = m_strategy || (m_harbour && !solo()) || (!m_craft && !flying() && m_model == model);
             return m_lampsOn && present && !vessel(model).capsized();
         };
         const auto sport = lit(Vessel::Cruiser), launch = lit(Vessel::Bowrider);
@@ -12495,7 +12556,7 @@ private:
             sail();
         else if (!m_harbour || !flying())
             place(m_boat, isYacht() ? &m_yachtRide : nullptr);
-        if (m_harbour) floatHarbour();
+        if (m_harbour && !solo()) floatHarbour();
         if (m_strategy && m_strategy->mission)
             for (int i = 0; i < int(lifelineRoutes.size()); ++i) floatParked(distressBerth(i));
         fitDryHull(m_desc);
@@ -14239,6 +14300,54 @@ private:
 };
 
 } // namespace
+
+// Keep the initial hull clear of installations which do not appear in the depth grid.
+bool clearDeparture(glm::vec2 at, int scene) {
+    if (scene == 0) return glm::distance(at, bay::Yard::quay) > 180.f && at.y < -1000.f;
+    if (scene != 2) return true;
+    const auto pier = WaterSection::kPierFoot;
+    if (glm::distance(at, glm::vec2(pier.x, glm::clamp(at.y, pier.z - Pier::length, pier.z))) < 20.f) return false;
+    for (auto p : {glm::vec2(-52, -196), glm::vec2(-68, -199), glm::vec2(86, -168), glm::vec2(-34, -205),
+                   glm::vec2(58, -262), glm::vec2(-95, -318)})
+        if (glm::distance(p, at) < 24.f) return false;
+    for (int i = 1; i < island::Crossing::spans; ++i) {
+        auto p = island::Crossing::at(i);
+        if (glm::distance(at, glm::vec2(p.x, p.z)) < 30.f) return false;
+    }
+    return true;
+}
+
+// Use the same height queries as the boats. A survey needs no graphics, physics world or live player.
+void sampleHarbour(MenuSurvey& grid, bool islands) {
+    grid.side = islands ? 768 : 512;
+    grid.cell = islands ? 1.5f : 3.f;
+    grid.origin = islands ? glm::vec2(-576) : glm::vec2(-768, -900);
+    std::unique_ptr<WaterSection> keys;
+    if (islands) {
+        keys = std::make_unique<WaterSection>(WaterSection::Level::Isles);
+        keys->m_shelves.resize(strategy::keys.size());
+        keys->channelCells = 148;
+        keys->m_channel = keys->channelGrid(glm::vec2(-592), keys->channelCells);
+        for (int i = 0; i < int(strategy::strandIndex); ++i) keys->bankAt(i);
+        auto model = strategy::strandModel("strand-key", 0);
+        if (!model) return;
+        const auto centre = strategy::keys[strategy::strandIndex].centre;
+        for (const auto& mesh : model->meshes) {
+            if (model->materials[mesh.material].name != "Strand sand") continue;
+            quench::render::MeshData bed;
+            for (const auto& v : mesh.vertices)
+                bed.vertices.push_back({glm::vec3(centre.x, -16, centre.y) + v.position});
+            if (!strategy::strandShelf(keys->m_shelves[strategy::strandIndex], bed)) return;
+        }
+    }
+    grid.heights.resize(grid.side * grid.side);
+    for (int y = 0; y < grid.side; ++y)
+        for (int x = 0; x < grid.side; ++x) {
+            const auto p = grid.origin + glm::vec2(x, y) * grid.cell;
+            const float h = keys ? keys->openSeaFloor(p) : seaFloor(p);
+            grid.heights[y * grid.side + x] = std::int16_t(std::round(32.f * std::clamp(h, -100.f, 1000.f)));
+        }
+}
 
 std::unique_ptr<Section> makeWaterSection() { return std::make_unique<WaterSection>(); }
 

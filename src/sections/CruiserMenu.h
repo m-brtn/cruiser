@@ -207,6 +207,13 @@ public:
     bool onCall = false;
     // The archipelago's short fleet has neither the strategy chart nor the rescue dispatch.
     bool isles = false;
+    bool menuFleet = false, archipelagoStart = false;
+    std::optional<glm::vec2> departure; // picked on the relief map, in world metres
+    static constexpr std::array menuRoutes{0, cay, jet, 5,
+#if !CRUISER_ISLES_ONLY
+        squall, pilot,
+#endif
+    };
     bool woods = false; // the great bay's stand in this level
     // How often showers pass over the great bay (BayShowers::Frequency). Its row is there where showerChoice is set.
     int showers = 0;
@@ -221,11 +228,15 @@ public:
     static constexpr std::array isleRoutes{jet, angler, 5, 0, cay, squall};
 #endif
     int nextRoute(int cruise) const {
+        if (menuFleet) {
+            const auto it = std::ranges::find(menuRoutes, cruise);
+            return it == menuRoutes.end() || it + 1 == menuRoutes.end() ? menuRoutes.front() : it[1];
+        }
         if (!isles) return (cruise + 1) % routeCount;
         const auto it = std::ranges::find(isleRoutes, cruise);
         return it == isleRoutes.end() || it + 1 == isleRoutes.end() ? isleRoutes.front() : it[1];
     }
-    const char* routeName(int route) const { return isles && route == 0 ? "Sport Cruiser" : routes[route]; }
+    const char* routeName(int route) const { return (isles || menuFleet) && route == 0 ? "Sport Cruiser" : routes[route]; }
     // Keep the mode switch last so Up from Resume still toggles between
     // the two main modes. Free cruise alone also has a rescue dispatch.
     static constexpr int rescueRow = switchRow;

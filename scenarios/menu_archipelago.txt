@@ -1,0 +1,29 @@
+wait .2
+tap RETURN
+tap RIGHT
+tap RIGHT
+tap RIGHT
+until show_ready == 1 60
+expect menu_boat == 5
+tap ESCAPE
+tap DOWN
+tap RETURN
+tap DOWN
+tap RETURN
+expect menu_scene == 1
+tap DOWN
+tap RETURN
+until main_menu == 0 600
+wait .6
+expect fleet_anchors == 0
+expect fleet_route == 13
+expect boat_x < 30
+expect boat_x > 0
+capture keys.png
+tap B
+wait .2
+click @fleet_squall
+wait 2
+expect fleet_anchors == 0
+expect fleet_route == 16
+capture squall.png

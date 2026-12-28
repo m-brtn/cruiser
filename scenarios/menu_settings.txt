@@ -3,10 +3,10 @@
 # Textures, Water, Shadows, Clouds, Reflections, Indirect light...), option_b0: the first thing to press on a card.
 expect main_menu == 1
 wait 1
-mouse @settings
+mouse @scene
 wait .4
 capture hover.png
-click @settings
+tap F2
 wait .6
 expect menu_settings == 1
 expect menu_state == 0

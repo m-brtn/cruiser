@@ -1,0 +1,24 @@
+"""Export the four site wordmarks to the studio atlas with rsvg-convert.
+
+Run python3 tools/assets/import_menu_marks.py ../cruiser-site from the game directory.
+"""
+
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+site = Path(sys.argv[1])
+rows = []
+for i, name in enumerate(("saltwind", "cay-aircraft", "bluefin", "game")):
+    source = (site / "src/components/Wordmark.svg" if name == "game"
+              else site / f"content/brands/{name}/{name}.svg")
+    svg = source.read_text()
+    svg = re.sub(r' (width|height)="[0-9]+"', '', svg, count=2)
+    svg = re.sub(r'#[0-9a-fA-F]{6}|currentColor', 'white', svg)
+    # Centre each mark within a strip. Leave room for filtering across lower mip levels.
+    rows.append(svg.replace('<svg ', f'<svg x="32" y="{320*i+12}" width="960" height="296" ', 1))
+
+atlas = f'<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1280">{"".join(rows)}</svg>'
+target = Path(__file__).resolve().parents[2] / "assets_src/menu/makers.png"
+subprocess.run(["rsvg-convert", "-o", target], input=atlas.encode(), check=True)

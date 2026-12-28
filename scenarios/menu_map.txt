@@ -1,0 +1,63 @@
+wait .3
+click @scene
+wait .05
+expect menu_page == 2
+until map_ready == 1 60
+capture bay.png
+click @map_land
+wait .1
+expect map_invalid == 1
+expect map_picked == 0
+click @map_water
+wait .1
+expect map_picked == 1
+capture picked.png
+click @chart
+wait .05
+expect map_chart == 1
+click @zoom_in
+wait .05
+expect map_zoom > 1
+capture nautical.png
+click @zoom_out
+wait .05
+expect map_zoom == 1
+click @relief
+wait .05
+expect map_chart == 0
+tap DOWN
+wait .05
+until map_ready == 1 60
+click @map_water
+wait .1
+expect map_picked == 1
+capture archipelago.png
+tap DOWN
+wait .05
+until map_ready == 1 60
+click @map_water
+wait .1
+expect map_picked == 1
+capture city.png
+tap ESCAPE
+wait .05
+expect menu_scene == 0
+expect menu_page == 0
+expect map_custom == 0
+click @scene
+wait .1
+until map_ready == 1 60
+click @map_water
+wait .1
+click @map_confirm
+wait .1
+expect map_custom == 1
+click @start
+until main_menu == 0 600
+wait .5
+expect fleet_anchors == 0
+expect departure_x > 410
+expect departure_x < 430
+expect departure_z > -3310
+expect departure_z < -3290
+capture departure.png

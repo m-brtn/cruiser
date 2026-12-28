@@ -374,9 +374,9 @@ and build `cmake --build --preset release --target cruiser`. The setting persist
 with the executable again. The default build still includes assets. To force a fresh cook of all groups, change
 `QUENCH_COOK_GENERATION` to a new value at configure time and run the default build.
 
-The game opens on its [main menu](#main-menu). **Start** leads to the [great bay](#great-bay) with six craft. The whole fleet, Last Light and Strategy are in the
-home lagoon: choose **Home lagoon** in the pause menu, or start with `--helm`. **Great bay** in its menu leads back.
-Each choice starts the game again. On an iPhone the game starts in the home lagoon.
+The game opens on its [main menu](#main-menu). **Start** takes the Jet 190 to the [great bay](#great-bay) by default
+on desktop. Use **Select Boat** and **Select Scene** to change the departure. The complete home lagoon fleet remains
+available with `--helm`.
 
 To open directly in the Jet 190 with audio and the live readout, run
 `./build/release/cruiser --jet --fps --window 1440x810`. The window dimensions
@@ -386,20 +386,35 @@ a fixed capture resolution. **F3** toggles the readout during play.
 
 ### Main menu
 
-A white page with cards in the style of the development journal: **Start**, **Settings** and **Quit**. The arrow keys, Tab
-or the D-pad choose, Enter, Space or **A** confirm, Escape quits. After **Start** the page is empty but for a mint pill
-that fills while the game loads. Then the white turns over in squares into the game. The first start after a build without
-the Metal toolchain compiles the shaders and can take a minute. The pill then says so. macOS keeps them for the next
-starts.
+The arrow keys, Tab or the D-pad move the white strip. Enter, Space or **A** choose. The same controls take a
+click or a tap. Escape quits from the first page. Phones leave **Quit** to the system.
 
-**Settings** opens a page with the options of **Graphics** in the pause menu, a card for each. They are saved in the same
-files, and the game starts with them. A click chooses a value. Enter or **A** goes on to the next one, Shift and Enter or
-**X** back to the last. Escape or **B** returns to the first page.
+- **Select Boat** opens the [real-time studio](src/BoatShow.cpp). Use Left and Right or the two arrows to browse
+  Sport Cruiser, Cay 172, Jet 190, Bowrider, Squall 33 and Pilot. **Back**, Escape or **B** keeps the displayed craft.
+  In Free cruise, **B** opens this fleet and **F** cycles through it. Each change starts the new craft at the
+  chosen point, or at its usual starting berth if no point was chosen. The other five stay out of the water.
+- **Select Scene** offers **Great Bay** at the mouth of the bay, **Archipelago** by the small keys on the same map,
+  and **City** in the home lagoon. Move the highlight to preview the [map](src/MenuChart.cpp) and starting berth.
+  On touch screens, tap another location once to preview it. Choose the highlighted location for its default berth.
+  Switch between **Relief** and **Chart**, drag to pan, and use the wheel or the zoom buttons to change scale.
+  Click or tap open water, then **Use this point** to keep the marker. **Back** cancels the edit.
+  The preview checks for two metres of surveyed water up to 18 metres either side of the centre and leaves a buffer
+  around the pier, bridge, yard, rocks and buoys. These margins are estimates for the entire fleet. The floatplane
+  still needs a clear takeoff run in the chosen direction.
+- **Start** loads the chosen scene behind a progress bar. The first run without the Metal toolchain can spend a minute
+  compiling shaders. The driver caches them for later runs.
+
+**F2** on the first page opens the graphics options also found in the pause menu. Enter or **A** advances a value,
+Shift and Enter or **X** goes back. Escape or **B** returns to the first page.
 
 Starting with an option that names a scene, such as `--jet` or `--strategy`, skips the menu. So do scripted runs and
-captures, unless `--menu` asks for it. The phone's menu has no **Quit**. The website's demo keeps its own cover.
+captures, unless `--menu` asks for it. The website keeps its own cover.
 
-[menu.hlsl](shaders/menu.hlsl) draws the page, the chart and the radar on its cards, the pill and the squares.
+For a local build with the [Saltwind menu recordings](assets_src/menu/CREDITS.md), configure with
+`cmake --preset release -DCRUISER_MENU_LIBRARY="$PWD/../saltmarsh/Library"` and rebuild. Leave the path empty
+to build without those recordings. They are separate from the model exports.
+
+[menu.hlsl](shaders/menu.hlsl) draws the background, progress bar and transition.
 [MainMenu.cpp](src/MainMenu.cpp) has the layout, the texts, the buttons and the states. [Slices.h](src/Slices.h) runs the
 loading in short steps between frames, while the pipelines compile on a worker (`gpu::Device::setCompileRunner`). A new
 graphics option goes into [CruiserMenu.h](src/sections/CruiserMenu.h) (`optionNames`, `optionValues`, `choices`, `chosen`
