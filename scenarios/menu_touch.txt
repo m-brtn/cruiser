@@ -31,8 +31,10 @@ expect map_chart == 1
 touch @zoom_in
 wait .1
 expect map_zoom > 1
-touch 193 390 100 -90 24
+# The chart is interactive between Start and Back, including inside the left margin.
+touch 85 390 100 -90 24
 wait .1
+expect map_centred == 0
 expect map_picked == 0
 touch @next
 wait .1

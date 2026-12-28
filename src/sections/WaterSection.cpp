@@ -41,6 +41,7 @@
 #include "BayWoods.h"
 #include "CoralGarden.h"
 #include "Cruiser.h"
+#include "CruiserEnamel.h"
 #include "CruiserMenu.h"
 #include "DeckCamera.h"
 #include "Demo.h"
@@ -1685,27 +1686,14 @@ public:
 
     // Each sister shares the shell and the Saltwind registration sheet.
     // Only the three tabular digits differ. Keep the water channels free.
-    MaterialDesc cruiserEnamel(SurfaceId surface, int number) const {
-        auto enamel =
-            gloss::lacquer({.surface = surface,
-                            .roughness = 0.17f,
-                            .metallic = 0.32f,
-                            .doubleSided = true,
-                            .textures = {m_cruiserMaps[4]->texture(), m_registrations->texture(), m_gelcoat->texture()},
-                            .params = {glm::vec4(0), glm::vec4(-2, 0, 1, 0)},
-                            .name = "marine enamel",
-                            .waterLight = true});
-        boatwater::reach(enamel, boatwater::sport);
-        enamel.params[1].w = float(number); // params[3] holds Quench's water-light map.
-        return enamel;
+    MaterialDesc cruiserEnamel(SurfaceId surface, int number, bool mouldings = false) const {
+        return sportEnamel(surface, m_cruiserMaps[4]->texture(), m_registrations->texture(), m_gelcoat->texture(),
+                           number, mouldings);
     }
 
     Result<void> buildCruiser(Context& c, Scene& s, MeshId bulb, TextureId skyline) {
-        auto enamel = cruiserEnamel(c.sand, 871);
-        m_lidPaint = s.addMaterial(enamel);
-        enamel.params[1].y = 1;
-        enamel.name = "lacquered mouldings";
-        const auto mouldings = s.addMaterial(enamel);
+        m_lidPaint = s.addMaterial(cruiserEnamel(c.sand, 871));
+        const auto mouldings = s.addMaterial(cruiserEnamel(c.sand, 871, true));
         const auto bonded = s.addMaterial(
             gloss::glass({.surface = c.sand,
                           .roughness = 0.072f,

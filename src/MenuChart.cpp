@@ -91,7 +91,8 @@ void MenuChart::fit() {
     centre = glm::clamp(centre, lo, glm::max(lo, g.origin + (g.side - 1) * g.cell - half));
 }
 
-void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu, Rect arrows, float dt) {
+void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect startButton, Rect back, Rect arrows,
+                       float dt) {
     clicked = false;
     const auto& in = app.input();
     using Axis = app::GamepadAxis;
@@ -164,12 +165,14 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu
         held = -1;
         rejected = dragging = false;
     }
-    titleBottom = tall ? menu.max.y + 82 * u : arrows.max.y + 32 * u;
+    titleBottom = tall ? startButton.max.y + 82 * u : arrows.max.y + 32 * u;
     const float side = std::max(46 * u, app.mobile() ? 44.f : 0.f);
     const float mid = std::max(.5f * size.y, titleBottom + 1.55f * side);
     for (int i = 0; i < int(buttons.size()); ++i)
         buttons[i] = Rect::at({arrows.max.x - side, mid + (i - 1.5f) * side + (i == View ? 10 * u : 0)}, Point(side));
     hintAt = {safe.x + safe.width * .5f, safe.y + safe.height - 46 * u};
+    // Leave the bottom left button clear even with the two-line controller guide.
+    if (hintAt.x - 240 * u < back.max.x + 10 * u) hintAt.y = back.min.y - 36 * u;
     const auto magnify = [&](Point p, float factor) {
         const Point fixed = world(p);
         const float next = std::clamp(zoom * factor, 1.f, 12.f);
@@ -205,7 +208,7 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect menu
             held = over;
             moved = rejected = false;
             pressedAt = p;
-            dragging = over == -1 && !menu.contains(p) && !arrows.contains(p);
+            dragging = over == -1 && !startButton.contains(p) && !back.contains(p) && !arrows.contains(p);
         } else if (dragging) {
             moved |= glm::distance(p, pressedAt) > 6 * u;
             if (moved) {
@@ -299,7 +302,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
     }
     // A broad, notched navigation arrow points along the actual departure heading.
     c.circle(marker + Point(0, 1.5f * u), 18 * u, rgb(0, .35f));
-    c.circle(marker, 16 * u, rgb(0xffffff));
+    glass.rect(c, Rect::around(marker, Point(32 * u)), rgb(0xffffff, MenuGlass::fill), 16 * u);
     const Point fwd = Point(-std::sin(yaw), -std::cos(yaw)) * u, right(-fwd.y, fwd.x);
     c.polygon(std::array{marker + 10.f * fwd, marker - 7.f * fwd + 8.5f * right, marker - 3.5f * fwd,
                          marker - 7.f * fwd - 8.5f * right},
@@ -322,16 +325,13 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         auto style = type(20, white);
         style.size *= std::min(1.f, (c.safe().size().x - 64 * u) / c.measure(style, text).x);
         const Point size(c.measure(style, text).x + 36 * u, 44 * u);
-        glass.rect(c, Rect::around(mid, size), background, 12 * u);
-        // Centre the ink of these single-line English prompts, including descenders.
+        // Use the same ink bounds for both messages. Give the lower stroke of p
+        // half weight so its tail does not pull the body of the line upwards.
         auto* baked = ui::font(font)->GetFontBaked(style.size);
-        float top = baked->Size, bottom = 0;
-        for (char ch : text) {
-            if (ch == ' ') continue;
-            const auto* glyph = baked->FindGlyph(ImWchar(ch));
-            top = std::min(top, glyph->Y0);
-            bottom = std::max(bottom, glyph->Y1);
-        }
+        const float top = baked->FindGlyph('C')->Y0;
+        const float base = baked->FindGlyph('H')->Y1;
+        const float bottom = .5f * (base + baked->FindGlyph('p')->Y1);
+        glass.rect(c, Rect::around(mid, size), background, 12 * u);
         mid.y -= .5f * (top + bottom) * style.size / baked->Size;
         c.text(mid, style, text, {.5f, 0});
     };
@@ -356,7 +356,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         for (int i = 0; i < 4; ++i) {
             if (narrow) pen = {bar.min.x + gap + (i % 2) * 120 * u, mid.y + (i < 2 ? -17 : 17) * u};
             const auto key = Rect::around(pen + Point(widths[i] * .5f, 0), {widths[i], 23 * u});
-            c.rect(key, rgb(0xffffff, .75f), 6 * u);
+            glass.rect(c, key, rgb(0xffffff, .75f * MenuGlass::fill), 6 * u);
             if (sony && i >= 2) {
                 const auto p = key.center();
                 if (i == 2)

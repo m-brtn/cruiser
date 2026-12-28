@@ -40,7 +40,7 @@ public:
 
 private:
     enum Card { Start, SelectBoat, SelectScene, Settings, Quit, Cards };
-    enum Section { Back, Graphics, Controls, Sections };
+    enum Section { Graphics, Controls, Back, Sections };
     enum Control { MapPan, MapZoom, InvertWheel, HoverAudio, ControlCount };
     enum class Page { Home, Boats, Scenes };
     // The page goes, the game loads behind the pill, the pill goes, the squares turn, the game plays.

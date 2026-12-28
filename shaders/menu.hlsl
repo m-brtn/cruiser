@@ -113,11 +113,27 @@ float4 menu_fs(FullscreenOut vin) : SV_Target0 {
     float3 c = seen.xxx;
     if (seen.z > 0) {
         const float2 at = px - pill.xy;
-        const float round_ = pill.w, whole = cover(box(at, pill.zw, round_));
-        const float right = 2 * pill.z * seen.w - pill.z;
-        const float fill = saturate(right - at.x + .5);
-        // Only the antialiased boundary mixes with the background.
-        c = lerp(c, lerp(hex(0x303030), hex(0x8af6d6), fill), whole);
+        const float radius = max(pill.w, .001);
+        const float distance = box(at, pill.zw, radius);
+        [branch] if (distance < .5) {
+            // The studio is already unloaded. Bend the mint boundary through
+            // the lip of the capsule and reflect light from the same two corners.
+            float halfLine = max(pill.z - radius, 0);
+            float2 delta = at - float2(clamp(at.x, -halfLine, halfLine), 0);
+            float2 normal = delta / max(length(delta), .001);
+            float rim = saturate(1 + distance / (.26 * radius));
+            float light = dot(normal, float2(-.6, -.8));
+            float shine = light * light * light * light;
+            float right = 2 * pill.z * seen.w - pill.z;
+            float x = at.x + normal.x * rim * rim * (.24 * radius);
+            float fill = seen.w >= 1 ? 1 : saturate(right - x + .5);
+            float3 glass = lerp(hex(0x282b2d), hex(0x8af6d6), fill);
+            glass *= 1 - .16 * rim;
+            glass += (.075 + .16 * shine) * rim * rim;
+            float outline = saturate(distance + 1.5);
+            glass = lerp(glass, 1, outline * (.16 + (.32 + .12 * light) * shine));
+            c = lerp(c, glass, cover(distance) * seen.z);
+        }
     }
     return float4(shown(c), 1);
 }
@@ -151,8 +167,12 @@ float4 blur_fs(FullscreenOut vin) : SV_Target0 {
         if (paperWhite > 0) c = pow(saturate(c / paperWhite), 1.0 / 2.2);
         return float4(c, 1);
     }
-    // Sigma 1.5 texels (six design points). Keep larger shapes visible through a 40-point button.
-    float3 c = tap(uv) * .26656 + pairAt(uv, 1.3392) * .32303 + pairAt(uv, 3.1743) * .04369;
+    // Gaussian sigma 3.75 texels (15 design points). Each bilinear sample
+    // combines adjacent weights of the 25-tap kernel on this axis.
+    float3 c = tap(uv) * .106473
+             + pairAt(uv, 1.47336) * .195111 + pairAt(uv, 3.43810) * .137595
+             + pairAt(uv, 5.40345) * .073376 + pairAt(uv, 7.36974) * .029586
+             + pairAt(uv, 9.33725) * .009018 + pairAt(uv, 11.30624) * .002078;
     if (stride.y > 0) {
         // Roll off bright reflections once, after the vertical pass, to keep white labels legible.
         float luma = dot(c, weights);

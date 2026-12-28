@@ -394,13 +394,13 @@ Escape quits from the first page. Phones leave **Quit** to the system.
 The first page and Settings look out across the empty studio water. A craft appears when you
 open **Select Boat**. The map fills the screen in **Select Scene**.
 
-- **Start** loads the chosen scene behind a solid mint progress bar on a graphite track. At 100% the bar springs shut.
+- **Start** loads the chosen scene behind a mint glass progress bar on a graphite track. At 100% the bar springs shut.
   The squares then turn to reveal the scene. The first run without the Metal toolchain can spend a minute
   compiling shaders. The driver caches them for later runs.
 - **Select Boat** opens the [real-time studio](src/BoatShow.cpp). Use Left and Right or the two arrows to browse
   Sport Cruiser, Cay 172, Jet 190, Bowrider, Squall 33 and Pilot. **Back**, Escape or **B** keeps the displayed craft.
-  On a wide screen the left column stays in place. **Back** replaces **Select Boat**, so you can also go straight
-  to **Select Scene** or **Start**. Portrait keeps **Start** above **Back**. The maker's mark, where known,
+  Both pickers keep **Start** at the top left and **Back** at the bottom left. The other main menu entries
+  return when you leave the picker. The maker's mark, where known,
   sits above the model name in the preview. The lower right shows dimensions and propulsion.
   In the studio each craft floats on a clear, gently rippled surface. The motion is an approximation.
   Fifteen samples of the rendered waves give the height and slope under the hull, with less roll than
@@ -424,7 +424,7 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   around the pier, bridge, yard, rocks and buoys. These margins are estimates for the entire fleet. The floatplane
   still needs a clear takeoff run in the chosen direction.
 - **Settings** or **F2** opens the settings page. On desktop, select a section on the left and change its values on the right.
-  On mobile, select a section at the top and swipe through the single list below.
+  On mobile, select a section at the top and swipe through the single list below. **Back** stays at the bottom left.
   Point at a value or an arrow to highlight it. Click to apply the change.
   **Graphics** shares the pause menu's options. **Controls** sets map pan speed on the left stick, trigger and wheel
   zoom speed, wheel direction and the mouse hover sound for this session.
@@ -445,7 +445,7 @@ In the studio and on the map, [MenuGlass](src/MenuGlass.cpp) blurs a copy of the
 the controls. The menu, map tools, controller guide and specifications let the filtered scene show through.
 The fill and thin outline pick up the local colours of the map and the studio.
 The rounded edges bend the blurred image and catch light at opposing corners. The labels stay sharp.
-The arrows show their backgrounds on hover, press or keyboard focus. Loading uses its own opaque colours.
+The arrows show their backgrounds on hover, press or keyboard focus. During loading the capsule bends the mint boundary and catches light along its rim.
 [MainMenu.cpp](src/MainMenu.cpp) has the layout, the texts, the buttons and the states. [Slices.h](src/Slices.h) runs the
 loading in short steps between frames, while the pipelines compile on a worker (`gpu::Device::setCompileRunner`). A new
 graphics option goes into [CruiserMenu.h](src/sections/CruiserMenu.h) (`optionNames`, `optionValues`, `choices`, `chosen`

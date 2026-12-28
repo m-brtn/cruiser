@@ -1,6 +1,10 @@
 # Quit ends the program: the checks after it are never reached.
 wait .6
 expect main_menu == 1
+mouse @quit
+wait .35
+expect menu_focus == 4
+capture quit.png
 click @quit
 wait 5
 expect main_menu == 0

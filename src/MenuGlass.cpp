@@ -74,7 +74,7 @@ void MenuGlass::rect(ui::Canvas& c, ui::Rect r, ui::Color tint, float radius, fl
     auto& list = *c.list();
     const ImTextureRef image(ImTextureID(app::imguiTexture(blurred)));
     list.AddImageRounded(image, im(r.min), im(r.max), im(r.min / window), im(r.max / window),
-                         IM_COL32(255, 255, 255, int(230 * opacity)), radius);
+                         IM_COL32(255, 255, 255, int(245 * opacity)), radius);
 
     // Keep the centre flat. A strip just inside the edge bends the view along the
     // normal of the rounded rectangle. Both strokes reuse the existing images.

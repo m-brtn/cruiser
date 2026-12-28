@@ -1,6 +1,7 @@
 #include "BoatShow.h"
 
 #include "sections/BerthLights.h"
+#include "sections/CruiserEnamel.h"
 #include "sections/FleetLights.h"
 #include "sections/Gloss.h"
 
@@ -10,6 +11,7 @@
 
 #include <cmath>
 #include <format>
+#include <unordered_map>
 #include <vector>
 
 namespace demo {
@@ -100,6 +102,7 @@ struct BoatShow::Studio {
     render::Scene scene;
     assets::AssetManager manager;
     render::SceneAssets models;
+    std::unordered_map<std::string_view, assets::AssetRef<render::TextureAsset>> sheets;
     FleetBoat boat;
     struct Part {
         ModelInstanceId id;
@@ -107,7 +110,7 @@ struct BoatShow::Studio {
     };
     std::vector<Part> parts;
     FleetLights fixtures;
-    render::SurfaceId lens{};
+    render::SurfaceId marine{};
     water::WaterDesc pool;
     water::Waves waves;
     water::Surface surface;
@@ -226,10 +229,52 @@ struct BoatShow::Studio {
     float elapsed = 0, waterTime = 0;
     bool complete = false, error = false;
 
+    // A few legacy modules receive their full-resolution sheets at runtime.
+    // Keep references for the lifetime of the model cache. Paths here are string literals.
+    render::TextureId sheet(std::string_view path) {
+        auto& ref = sheets[path];
+        if (!ref) ref = models.loadTexture(path);
+        return ref->texture();
+    }
+
+    void dress(std::string_view path, render::MaterialDesc& material) {
+        finish(path, material, marine);
+        const auto name = material.name;
+        if (path.starts_with("vessels/sport-cruiser-")) {
+            if (name == "Cruiser / Enamel" || name == "Locker / Lid") {
+                material =
+                    sportEnamel(marine, sheet("materials/cruiser_enamel_a.ktx2"), sheet("materials/registrations.ktx2"),
+                                sheet("materials/marine/marine_coat_a.ktx2"), 871,
+                                path.starts_with("vessels/sport-cruiser-glazing-"));
+                material.waterLight = false;
+            } else if (name == "Cruiser / Teak") {
+                material.textures[0] = sheet("materials/marine/marine_timber_a.ktx2");
+                material.textures[2] = sheet("materials/marine/marine_timber_n.ktx2");
+                material.roughness = .38f;
+            } else if (name == "Cruiser / Vinyl") {
+                material.textures[0] = sheet("materials/marine/marine_vinyl_a.ktx2");
+                material.textures[1] = sheet("materials/cruiser_vinyl_mr.ktx2");
+                material.textures[2] = sheet("materials/marine/marine_vinyl_n.ktx2");
+            } else if (name == "Cruiser / Stainless") {
+                material.textures[1] = sheet("materials/cruiser_stainless_mr.ktx2");
+            }
+        } else if (path.starts_with("vessels/pilot-boat-")) {
+            if (name == "Helm / Graphics") {
+                material.textures[0] = sheet("materials/marine/marine_bridge.ktx2");
+                material.textures[2] = sheet("materials/marine/marine_bridge_n.ktx2");
+            } else if (name == "Helm / Wheelhouse") {
+                material.textures[0] = sheet("materials/marine/marine_wheelhouse.ktx2");
+            } else if (path.starts_with("vessels/pilot-boat-deck-")) {
+                if (name == "Cruiser / Enamel") material.textures[0] = sheet("materials/marine/marine_coat_a.ktx2");
+                if (name == "Cruiser / Teak") material.textures[0] = sheet("materials/marine/marine_timber_a.ktx2");
+            }
+        }
+    }
+
     explicit Studio(app::App& app)
         : scene(app.device()), manager(app.jobs()),
           models(scene, manager, {.configureMaterial = [this](std::string_view path, MaterialDesc& material) {
-                     finish(path, material, lens);
+                     dress(path, material);
                  }}) {}
 
     // Quench draws its rectangular emitters. Keep the six overhead boxes and use spots
@@ -318,14 +363,14 @@ Result<void> BoatShow::init(app::App& app) {
                              .skyAmbient = {.09, .108, .13},
                              .groundAmbient = V(.095f)});
     const auto& pack = shaders::demo_sand;
-    auto lens = m->renderer->addSurface({.vertexShader = pack.find("surface_vs"),
-                                         .fragmentShader = pack.find("surface_fs"),
-                                         .basicFragmentShader = pack.find("surface_basic_fs"),
-                                         .localShadowFragmentShader = pack.find("surface_local_shadows_fs"),
-                                         .gbufferShader = pack.find("surface_gbuffer_fs"),
-                                         .name = "studio lamp lenses"});
-    if (!lens) return Error{lens.error()};
-    m->lens = *lens;
+    auto marine = m->renderer->addSurface({.vertexShader = pack.find("surface_vs"),
+                                           .fragmentShader = pack.find("surface_fs"),
+                                           .basicFragmentShader = pack.find("surface_basic_fs"),
+                                           .localShadowFragmentShader = pack.find("surface_local_shadows_fs"),
+                                           .gbufferShader = pack.find("surface_gbuffer_fs"),
+                                           .name = "studio lamps and enamel"});
+    if (!marine) return Error{marine.error()};
+    m->marine = *marine;
     auto& pool = m->pool;
     pool.sea.windSpeed = 1.65f;
     pool.sea.windDirection = {.86f, .51f};

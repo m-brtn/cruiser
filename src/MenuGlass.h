@@ -8,6 +8,7 @@ namespace demo {
 // One low-resolution copy of the current studio or map, shared by every panel.
 class MenuGlass {
 public:
+    static constexpr float fill = .95f; // retain five percent of the backdrop even with a solid accent
     quench::Result<void> prepare(quench::gpu::Device& device, glm::vec2 window, float unit);
     void clear();
     void filter(quench::app::Frame& frame, const quench::gpu::Texture& source, const quench::gpu::Sampler& sampler);
