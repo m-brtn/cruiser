@@ -26,9 +26,19 @@ tap DOWN
 wait .1
 expect menu_focus == 3
 capture focus.png
+tap DOWN
+wait .1
+expect menu_focus == 4
+tap UP
+wait .1
+expect menu_focus == 3
 tap UP
 wait .1
 expect menu_focus == 2
+tap UP
+tap UP
+wait .1
+expect menu_focus == 0
 tap RETURN
 wait .035
 expect menu_press > .4

@@ -10,7 +10,7 @@ expect show_lamps == 26
 capture jet.png
 mouse @next
 wait .25
-expect menu_focus == 5
+expect menu_focus == 6
 capture hover.png
 mouse 465 355
 wait .35

@@ -1,4 +1,5 @@
 wait .2
+tap DOWN
 tap RETURN
 tap RIGHT
 tap RIGHT
@@ -11,7 +12,8 @@ tap RETURN
 tap RIGHT
 tap RETURN
 expect menu_scene == 1
-tap DOWN
+tap UP
+tap UP
 tap RETURN
 until main_menu == 0 600
 wait .6

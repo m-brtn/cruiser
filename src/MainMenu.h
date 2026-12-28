@@ -8,6 +8,7 @@
 #include "Slices.h"
 
 #include <quench/app/App.h>
+#include <quench/audio/AudioSystem.h>
 #include <quench/gpu/Resources.h>
 #include <quench/ui/Canvas.h>
 
@@ -38,7 +39,7 @@ public:
     std::string perfDetails(quench::app::App& app) override;
 
 private:
-    enum Card { SelectBoat, SelectScene, Start, Quit, Cards };
+    enum Card { Start, SelectBoat, SelectScene, Settings, Quit, Cards };
     enum class Page { Home, Boats, Scenes };
     // The page goes, the game loads behind the pill, the pill goes, the squares turn, the game plays.
     enum class State { Page, Leave, Load, Settle, Turn, Game };
@@ -54,7 +55,7 @@ private:
     };
     // Sizes in window points. They follow the window as the journal's do.
     struct Sizes {
-        float pad = 0, gap = 0, round = 0, text = 0;
+        float gap = 0, round = 0, text = 0;
     };
 
     quench::Result<void> makePage(quench::gpu::Device& device, quench::gpu::TextureFormat format);
@@ -69,6 +70,7 @@ private:
     void renderBehind(quench::app::App& app, quench::gpu::CommandBuffer& commands);
 
     int navItems() const;
+    int backRow() const { return m_page == Page::Boats ? SelectBoat : 0; }
     int pageItems() const;                                 // still drawn while the graphics page fades in
     int items() const;                                     // cards on the page in front, on the settings page also Back
     quench::ui::Rect item(int i) const;                    // where they can be pressed
@@ -81,7 +83,6 @@ private:
     bool live() const { return m_state >= State::Settle; } // the game runs
 
     quench::ui::TextStyle type(float size, const quench::ui::Color& color) const;
-    void ring(quench::ui::Canvas& canvas, const quench::ui::Rect& r, float round) const;
     void drawMenu(quench::ui::Canvas& canvas) const;
     void drawOptions(quench::ui::Canvas& canvas);
     void drawOption(quench::ui::Canvas& canvas, int i);
@@ -97,8 +98,10 @@ private:
     Page m_page = Page::Home;
     int m_boat = 0, m_scene = 0, m_preview = 0;
     float m_unit = 1, m_titleSize = 0;
-    MenuSpring m_highlight, m_press[Cards], m_arrowPress[2];
-    float m_highlightAlpha = 1;
+    MenuSpring m_press[Cards], m_arrowPress[2];
+    std::array<float, Cards> m_cardLit{1};
+    quench::audio::SoundHandle m_mouseCue{};
+    float m_mouseCooldown = 0;
     glm::vec2 m_title{};
     quench::ui::Rect m_specs{};
     float m_arrowLit[2]{};
@@ -136,7 +139,7 @@ private:
     float m_over = 0;        // 0: the first page, 1: the settings page
     bool m_changed = false;  // an option was chosen on it
     bool m_keys = false;     // the last to choose were keys or buttons, so the focus shows
-    int m_focus = SelectBoat, m_option = 0;
+    int m_focus = Start, m_option = 0;
     int m_hover = -1;             // under the mouse
     int m_held = -1, m_part = -1; // what a press began on
     float m_pace = 0;             // of the numbers, a second
