@@ -116,7 +116,8 @@ drives on the speedboat when sizing per-engine state and effects.
     harbour lights at night. Keep a dry view and a wet view at 1080p for comparison. Measure frame time and
     memory before adding the simulation.
   - [ ] **Follow the water on each boat.** Track water on each pane in its own local frame.
-    Feed rain and bow spray separately. Use the rain rate, wind relative
+    Feed rain and bow spray separately. Under [passing showers](README.md#passing-showers) each boat has rain of
+    her own (`rainAt`, `Coat::soaked`). Use the rain rate, wind relative
     to the boat, pane angle and shelter to decide where drops land. Open the roof or a windscreen gate and
     update the shelter as it moves. Keep the water already on the moving part with it. When rain stops,
     let the remaining water drain and dry.
@@ -136,6 +137,23 @@ drives on the speedboat when sizing per-engine state and effects.
     from the same motion. Sweep the rubber edge between successive positions, including reversals. Push water
     to the ends of the stroke, leave a thin film and let drops build up again. Check the untouched corners,
     the return stroke and a stop during a sweep. Apply the system to each boat fitted with wipers.
+  - [ ] **Drive the wipers of Squall 33.** Her pack in Saltwind already has them in separate parts, so nothing
+    has to be modelled. The [pack's guide](https://github.com/m-brtn/saltmarsh/blob/main/Library/packs/squall-33/README.md#wipers)
+    has the pivots, the formula of the sweep and the sources.
+    - **Parts.** `squall-33-wiper-arm-*`, `-link-*` and `-blade-*`, with `stbd` and `port` at the end. The starboard
+      blade cleans `squall-33-screen-stbd`, the port blade `squall-33-screen-port`. The model rests at park, upright
+      beside the middle joint.
+    - **Motion.** The numbers are in the table `wipers` of the pack's `index.json`, in Blender's axes: (x, y, z) there
+      is (x, z, −y) in the game. Turn arm and link by the same angle about the pane's normal, each about its own
+      pivot. Shift the blade with their pins and never turn it. The full sweep is 95°. Both sides share one phase.
+      Keep the formulas in one header, as [ScreenGate.h](src/sections/ScreenGate.h) does for the gates.
+    - **Pace.** Two speeds and an intermittent setting. Ease both ends with a cosine. Dealers list 35 and 55 sweeps
+      a minute for a comparable motor. We found no figure by the maker. When switched off, finish the stroke and park.
+    - **Clearing.** The rubber edge is `rubber` along the blade. Clear the strip it passes between two frames, in metres
+      on the pane. Its UVs belong to the [dotted print](shaders/sand.hlsl), so the water needs its own coordinates.
+    - **Check.** In Saltwind run `Library/squall_check.py -- wipers`: the closest gap is 8 mm, to the visor at half the
+      sweep. In the game compare the cleared track with the rubber at park, mid-stroke and both ends, from the wheel
+      and from outside, at all four levels.
   - [ ] **Measure the cost across the fleet.** Keep detailed moving water close to the camera and blend into
     simpler wet finishes at a distance. Repeat the dry and wet measurements at the helm, in chase view and among
     moored boats. Watch all four detail levels change. Switch boats and come back. Each boat keeps its own
@@ -234,7 +252,7 @@ change unnoticed from the water, from the car and from the plane.
 | Fly | [Flying the Cay 172](README.md#fly-the-cay-172) · [Model](assets_src/aircraft/CREDITS.md) | [Flight](scenarios/strategy_fly.txt) · [Cabin](scenarios/cay172_cabin.txt) |
 | Fastback GT | [Driving the car](README.md#drive-the-fastback-gt) · [Model](assets_src/vehicles/CREDITS.md) | [Drive](scenarios/water_fastback.txt) |
 | Rescue missions | [Last Light](README.md#last-light) · [Lifeline](README.md#lifeline) | [Last Light](tests/LastLightTests.cpp) · [Lifeline](tests/LifelineTests.cpp) |
-| Water and weather | [Reflections and graphics](README.md#views-and-graphics) · [Foam and spray](devlog/2026-12-23.md#the-spray-at-the-bow) · [Clouds](AGENTS.md#clouds-and-weather) | [View from the air](scenarios/water_aerial.txt) · [Weather](scenarios/strategy_weather.txt) · [Clouds](scenarios/isles_clouds.txt) |
+| Water and weather | [Reflections and graphics](README.md#views-and-graphics) · [Foam and spray](devlog/2026-12-23.md#the-spray-at-the-bow) · [Clouds](AGENTS.md#clouds-and-weather) · [Passing showers](README.md#passing-showers) | [View from the air](scenarios/water_aerial.txt) · [Weather](scenarios/strategy_weather.txt) · [Clouds](scenarios/isles_clouds.txt) · [Showers](scenarios/isles_showers.txt) |
 | Islands and vegetation | [Tern Spit](README.md#tern-spit) · [Seabed relief](README.md#seabed-design-rules) · [Planting](AGENTS.md#coastal-planting) | [Strand Key](scenarios/strategy_strand.txt) · [Groves](scenarios/water_groves.txt) |
 | Large charts | [Scale and island streaming](README.md#large-chart-experiments) | [Crossing between areas](scenarios/strategy_crossing.txt) · [Horizon](scenarios/strategy_horizon.txt) |
 

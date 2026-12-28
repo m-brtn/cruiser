@@ -41,8 +41,9 @@ public:
     void finish(quench::render::MaterialDesc& material, quench::render::SurfaceId surface,
                 quench::render::TextureId aggregate) const;
     quench::Result<void> load(quench::render::Scene& scene);
+    // fresher: what a passing shower makes of the wind (BayShowers.h).
     void update(quench::render::SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float level, bool night,
-                const quench::weather::Weather& weather, float dt, int depthSlots);
+                const quench::weather::Weather& weather, float fresher, float dt, int depthSlots);
     enum class Hull { Sport, Angler, Jet, Bowrider };
     static glm::vec2 envelope(Hull hull);
     void clearVisitors() { blocks.resize(permanent); }

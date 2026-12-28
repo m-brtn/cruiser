@@ -137,7 +137,25 @@ float sprayReach(float3 p, float3 n, float4 boat, float wet) {
     return saturate(wet*max(ahead*reach*1.25,wake)+0.55*edge*smoothstep(0.0,0.08,wet));
 }
 
-// The water on a finish. kind: WATER_*, boat: as in sprayReach, state: x how wet the spray has left her, y the clock.
+// What a boat carries in InstanceDesc::custom.y (Coat::custom in BoatWater.h). x: how wet the spray has left her, y: the
+// rain on her out of a passing shower, below 0: she is as wet as the ground.
+float2 boatWet(float packed) {
+    const float own = floor(0.5*packed+0.004);
+    return float2(max(packed-2.0*own,0.0),(own-1.0)/255.0);
+}
+
+// The engine wets every surface by the ground it stands on (quenchApplyRain), after this file. A boat that has come out of
+// a shower has other water on her than the dry place she has reached. So her own share goes in here and the engine's is
+// taken out beforehand. Lacquer and steel hardly darken under water, teak and canvas do.
+void ownRain(inout QuenchSurface s, QuenchSurfaceInput i, float kind, float own, float ground, float open) {
+    const float share = quenchMaterial.weather.x*open*lerp(0.6,1.0,saturate(i.normal.y));
+    const float has = saturate(own)*share, gets = saturate(ground)*share;
+    const float porous = (1.0-s.metallic)*(kind > 2.5 ? 1.0 : (kind > 1.5 ? 0.45 : 0.12));
+    s.albedo *= lerp(1.0,0.55,has*porous)/lerp(1.0,0.55,gets*(1.0-s.metallic));
+    s.roughness = min(s.roughness*(1.0-0.6*has)/(1.0-0.6*gets),1.0);
+}
+
+// The water on a finish. kind: WATER_*, boat: as in sprayReach, state: x what boatWet reads, y the clock.
 // Returns the drops for what the caller has to do itself (a pane of glass).
 WaterBeads boatWater(inout QuenchSurface s, QuenchSurfaceInput i, float kind, float4 boat, float2 state) {
     WaterBeads w;
@@ -147,7 +165,8 @@ WaterBeads boatWater(inout QuenchSurface s, QuenchSurfaceInput i, float kind, fl
     w.unseen = 0.0;
 #if !QUENCH_SURFACE_HIT
     const bool raining = quenchFrame.rain.x > 0.0 && quenchFrame.rain.w > 0.0;
-    [branch] if (kind < 0.5 || (state.x <= 0.0 && !raining)) return w;
+    const float2 on = boatWet(state.x);
+    [branch] if (kind < 0.5 || (on.x <= 0.0 && !raining)) return w;
     const float3 p = i.local;
     float3 n = i.localNormal;
     const float2 stride = float2(length(ddx(p)),length(ddy(p)));
@@ -159,7 +178,18 @@ WaterBeads boatWater(inout QuenchSurface s, QuenchSurfaceInput i, float kind, fl
     const float high = max(p.y-boat.w,0.0);
     const bool behind = pane && sprayFacing(p,-n,high) > sprayFacing(p,n,high);
     if (behind) n = -n;
-    const float spray = sprayReach(p,n,boat,state.x);
+    const float spray = sprayReach(p,n,boat,on.x);
+    float fallen = 0.0, open = 0.0;
+    [branch] if (raining) {
+        const float3 outward = behind ? -i.normal : i.normal;
+        fallen = quenchWetnessAt(quenchCloudShadowMap,quenchCloudShadowSampler,i.world.xz).r;
+        [branch] if (max(fallen,on.y) > 0.0)
+            open = quenchRainExposureLately(quenchCloudShadowMap,quenchCloudShadowSampler,i.world+outward*0.3);
+        [branch] if (on.y >= 0.0) {
+            ownRain(s,i,kind,on.y,fallen,open);
+            fallen = on.y;
+        }
+    }
     [branch] if (kind > 2.5) {
         // The engine darkens what the rain has soaked (quenchApplyRain).
         s.albedo *= 1.0-0.34*spray;
@@ -169,8 +199,6 @@ WaterBeads boatWater(inout QuenchSurface s, QuenchSurfaceInput i, float kind, fl
     float amount = spray;
     [branch] if (raining) {
         const float3 outward = behind ? -i.normal : i.normal;
-        const float fallen = quenchWetnessAt(quenchCloudShadowMap,quenchCloudShadowSampler,i.world.xz).r;
-        const float open = quenchRainExposureLately(quenchCloudShadowMap,quenchCloudShadowSampler,i.world+outward*0.3);
         amount = 1.0-(1.0-amount)*(1.0-saturate(1.2*fallen)*open*lerp(0.55,1.0,saturate(outward.y)));
     }
     [branch] if (amount < 0.004) return w;

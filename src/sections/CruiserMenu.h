@@ -131,6 +131,8 @@ class CruiserMenu {
                                           "Bowrider", "Yacht",   "Cay 172", "Fastback GT", "Jet 190",
                                           "Sloop 22", "Tiki 26", "Spark 90", "Pilot", "Angler", "Thunder"};
     int focus = 0;
+    static constexpr const char* showerNames[]{"Off", "Now and then", "Often"};
+    int showerRow() const { return showerChoice && isles && !strategy && !onCall ? switchRow + int(elsewhere) : -1; }
     // The names and values of the graphics options, with a row for the textures also where there is none.
     static constexpr const char* optionNames[]{"Preset",         "Render scale", "Textures",        "Water",
                                                "Shadows",        "Clouds",       "Reflections",     "Indirect light",
@@ -178,10 +180,13 @@ class CruiserMenu {
         V origin;
         int rows;
         float height;
-        Layout(const App& app, Page page, bool strategy, bool onCall, bool isles, bool woods, bool elsewhere)
+        Layout(const App& app, Page page, bool strategy, bool onCall, bool isles, bool woods, bool elsewhere,
+               bool showerChoice)
             : rows(page == Page::Graphics  ? treeRow + int(woods)
                    : page == Page::Current ? int(std::size(currentNames))
-                                           : onCall ? 4 : (isles ? switchRow : mainRows + int(!strategy)) + int(elsewhere && !strategy)),
+                   : onCall                ? 4
+                            : (isles ? switchRow : mainRows + int(!strategy)) + int(elsewhere && !strategy) +
+                                  int(showerChoice && isles && !strategy)),
               height(66.f + 44.f * rows + (strategy && page == Page::Main ? 60.f : 0.f)) {
             auto a = app.safeArea();
             u = std::min({float(a.width) / 370.f, float(a.height) / (height + 12.f), 1.55f});
@@ -203,6 +208,9 @@ public:
     // The archipelago's short fleet has neither the strategy chart nor the rescue dispatch.
     bool isles = false;
     bool woods = false; // the great bay's stand in this level
+    // How often showers pass over the great bay (BayShowers::Frequency). Its row is there where showerChoice is set.
+    int showers = 0;
+    bool showerChoice = false;
     // The great bay and the home lagoon are two levels too large to keep side by side. The last row of either starts
     // the game again in the other one, on desktops.
     bool elsewhere = false;
@@ -218,7 +226,7 @@ public:
     // the two main modes. Free cruise alone also has a rescue dispatch.
     static constexpr int rescueRow = switchRow;
     V rowCenter(const App& app, int i) const {
-        return Layout(app, page, strategy, onCall, isles, woods, elsewhere).row(i).center();
+        return Layout(app, page, strategy, onCall, isles, woods, elsewhere, showerChoice).row(i).center();
     }
     quench::ui::FontId hudFont() const { return font; }
 
@@ -421,7 +429,7 @@ public:
     Result input(const App& app, Settings& settings, bool back, int& minute, int& sky, int skyCount,
                  CurrentSettings& current) {
         const auto& in = app.input();
-        const Layout l(app, page, strategy, onCall, isles, woods, elsewhere);
+        const Layout l(app, page, strategy, onCall, isles, woods, elsewhere, showerChoice);
         const bool graphics = page == Page::Graphics;
         const bool mainPage = page == Page::Main;
         const int rows = l.rows;
@@ -503,6 +511,11 @@ public:
                 if (activate || step) sky = (sky + skyCount + (step ? step : 1)) % skyCount;
                 return Stay;
             }
+            if (focus == showerRow()) {
+                constexpr int count = int(std::size(showerNames));
+                if (activate || step) showers = (showers + count + (step ? step : 1)) % count;
+                return Stay;
+            }
             if (!activate) return Stay;
             if (focus == 0) return Resume;
             if (focus == 1 || (CurrentSettings::supported && focus == currentRow)) {
@@ -525,7 +538,7 @@ public:
     void draw(const App& app, int cruise, float speed, int minute, std::string_view weather, bool rayActive,
               bool mirrorActive, Indirect activeLight, const CurrentSettings& current, bool manual, bool flying) const {
         using namespace quench::ui;
-        const Layout l(app, page, strategy, onCall, isles, woods, elsewhere);
+        const Layout l(app, page, strategy, onCall, isles, woods, elsewhere, showerChoice);
         const bool graphics = page == Page::Graphics;
         const bool mainPage = page == Page::Main;
         auto canvas = Canvas::screen(app);
@@ -624,6 +637,7 @@ public:
             label(27, y, 15, primary ? ink : white,
                   graphics              ? i == rayRow && !app.mobile() ? "Ray shadows (T)" : optionName(i)
                   : i == elsewhereRow() ? isles ? "Home lagoon" : "Great bay"
+                  : i == showerRow()    ? "Showers"
                                         : main[mainIndex]);
             if (graphics) {
                 const int v = i == rayRow ? int(rayActive) : chosen(i);
@@ -647,6 +661,10 @@ public:
             }
             if (!graphics && i == 3) {
                 label(243, y, 14, mint, weather, 0.5f);
+                arrow(177, y, -1, muted);
+            }
+            if (mainPage && i == showerRow()) {
+                label(243, y, 14, mint, showerNames[showers], 0.5f);
                 arrow(177, y, -1, muted);
             }
             if (mainPage && !strategy && i == routeRow) label(299, y, 13, muted, routeName(nextRoute(cruise)), 1);

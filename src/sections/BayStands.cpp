@@ -342,7 +342,7 @@ void Stands::show(Near& plant, int level, float cover, bool finer, glm::vec4 mot
     }
 }
 
-void Stands::update(const View& view, const weather::Weather& weather, float dt) {
+void Stands::update(const View& view, const weather::Weather& weather, float fresher, float dt) {
     const float side = m_flora->squareSide();
     const glm::vec2 eye(view.eye.x, view.eye.z);
     const auto gap = [&](int x, int z) {
@@ -405,7 +405,7 @@ void Stands::update(const View& view, const weather::Weather& weather, float dt)
             glm::vec4 motion(plant.height, share < 1 ? share - 1.f : 0.f, 0, -.375f - (1.f - plant.open));
             const float moving = kind.still ? 0.f : 1.f - glm::smoothstep(.55f * range, .85f * range, distance);
             if (share >= 1 && moving > 0) {
-                const auto wind = weather.windAt(at);
+                const auto wind = fresher * weather.windAt(at);
                 plant.sway = response.step(plant.sway, moving * glm::length(glm::vec2(wind.x, wind.z)), kind.wind,
                                            at.x * .37f + at.z * .28f, plant.fine);
                 motion.y = std::max(plant.sway.bend, 1e-5f);

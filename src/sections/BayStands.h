@@ -23,7 +23,8 @@ public:
     // Reads "vegetation/highland*.qmodel". Leaves and bark share one surface (canopy.hlsl). growth: the survey's map
     // with the sun past the mountains.
     quench::Result<void> init(quench::render::SurfaceId plants, TextureId growth, const Texture& texture);
-    void update(const View& view, const quench::weather::Weather& weather, float dt);
+    // fresher: what a passing shower makes of the wind (BayShowers.h).
+    void update(const View& view, const quench::weather::Weather& weather, float fresher, float dt);
     int standing() const { return m_standing; }
     // Once, after init().
     std::vector<Solid> takeSolids() { return std::move(m_solids); }
