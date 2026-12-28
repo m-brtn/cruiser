@@ -178,6 +178,36 @@ QuenchSurface yardPaving(QuenchSurface s, QuenchSurfaceInput i) {
 QuenchSurface saltwindYard(QuenchSurfaceInput i) {
     float kind = quenchMaterial.params[0].x;
     QuenchSurface s = yardStock(i,kind);
+    [branch] if (kind == 38.) {
+        // The amber moulding over the stopped truck has a clear belt between
+        // two prism fields. Let the actual tube show through at the centre.
+        // Fade the vertical flutes before they beat against the pixel grid.
+        float y=i.uv.y;
+        float through=abs(dot(i.normal,i.view));
+        float crown=smoothstep(.116,.123,y);
+        float belt=smoothstep(.073,.076,y)*(1.-smoothstep(.088,.091,y));
+        float collar=1.-smoothstep(.032,.036,y);
+        float frequency=i.uv.x*96.;
+        float resolved=1.-smoothstep(.16,.66,fwidth(frequency));
+        float grooved=resolved*(1.-crown)*(1.-belt);
+        float ridge=cos(6.2831853*frequency);
+        float fleck=valueNoise(i.uv*float2(128.,347.))-.5;
+        float seat=1.-smoothstep(.021,.034+.002*fleck,y);
+        float edge=pow(1.-saturate(through),2.6);
+        float3 across=cross(i.normal,float3(0,1,0));
+        s.normal=normalize(i.normal+across*(grooved*.226*sin(6.2831853*frequency)));
+        // Back-face culling omits the far side of the amber dome.
+        // Approximate both traversals in the ribbed fields. The tube
+        // sits immediately behind the viewing band and below the crown.
+        float transmission=.414+.307*belt+.186*crown-.047*collar-.081*grooved*ridge-.144*seat;
+        s.opacity=lerp(1.-transmission*transmission,.956,edge);
+        s.albedo=i.color.rgb*float3(1.,.53,.18)*(1.-.33*seat+.106*grooved*ridge+.066*fleck);
+        s.roughness=clamp(.115+.086*collar+.039*fleck+.16*seat,.082,.41);
+        s.coat=.38;
+        s.coatRoughness=.081+.12*seat;
+        s.coatReflectance=.040;
+        return s;
+    }
     [branch] if (kind == 36.) {
         // The two faces share one sheet. The lower seal retains a little
         // salt after drying. Use the actual pane UVs, even on a tilted sash.
@@ -428,6 +458,7 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
     if ((kind==5. || kind==18. || kind==19.) && i.custom.w>0. && i.custom.w<=.375)
         return sheetExposure(s,i,kind);
     if (kind == 9.) return yardPaving(s,i);
+    if (kind == 37.) return yardPontoon(s,i);
     if (kind >= 30. && kind <= 32.) return yardWalk(s,i,kind);
     if ((kind == 7. || kind == 13. || kind==21. || kind==22.) && i.normal.y>.84)
         return yardSlab(s,i,kind==13. || ((kind==21. || kind==22.) && i.color.b<i.color.r*.25));

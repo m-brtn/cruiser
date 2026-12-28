@@ -148,6 +148,10 @@ set(yard_models
     yard/yard-bench-rail-lod1.glb
     yard/yard-bench-rail-lod2.glb
     yard/yard-bench-rail-lod3.glb
+    yard/yard-bitt-lod0.glb
+    yard/yard-bitt-lod1.glb
+    yard/yard-bitt-lod2.glb
+    yard/yard-bitt-lod3.glb
     yard/yard-block-lod0.glb
     yard/yard-block-lod1.glb
     yard/yard-block-lod2.glb
@@ -268,6 +272,10 @@ set(yard_models
     yard/yard-dispenser-mount-lod1.glb
     yard/yard-dispenser-mount-lod2.glb
     yard/yard-dispenser-mount-lod3.glb
+    yard/yard-dock-ladder-lod0.glb
+    yard/yard-dock-ladder-lod1.glb
+    yard/yard-dock-ladder-lod2.glb
+    yard/yard-dock-ladder-lod3.glb
     yard/yard-drainer-lod0.glb
     yard/yard-drainer-lod1.glb
     yard/yard-drainer-lod2.glb
@@ -356,6 +364,10 @@ set(yard_models
     yard/yard-guard-lod1.glb
     yard/yard-guard-lod2.glb
     yard/yard-guard-lod3.glb
+    yard/yard-hoist-way-lod0.glb
+    yard/yard-hoist-way-lod1.glb
+    yard/yard-hoist-way-lod2.glb
+    yard/yard-hoist-way-lod3.glb
     yard/yard-hose-mount-lod0.glb
     yard/yard-hose-mount-lod1.glb
     yard/yard-hose-mount-lod2.glb
@@ -376,6 +388,14 @@ set(yard_models
     yard/yard-jib-lod1.glb
     yard/yard-jib-lod2.glb
     yard/yard-jib-lod3.glb
+    yard/yard-jib-mark-01-lod0.glb
+    yard/yard-jib-mark-01-lod1.glb
+    yard/yard-jib-mark-01-lod2.glb
+    yard/yard-jib-mark-01-lod3.glb
+    yard/yard-jib-mark-02-lod0.glb
+    yard/yard-jib-mark-02-lod1.glb
+    yard/yard-jib-mark-02-lod2.glb
+    yard/yard-jib-mark-02-lod3.glb
     yard/yard-lamp-lod0.glb
     yard/yard-lamp-lod1.glb
     yard/yard-lamp-lod2.glb
@@ -472,6 +492,10 @@ set(yard_models
     yard/yard-pier-lod1.glb
     yard/yard-pier-lod2.glb
     yard/yard-pier-lod3.glb
+    yard/yard-pier-head-lod0.glb
+    yard/yard-pier-head-lod1.glb
+    yard/yard-pier-head-lod2.glb
+    yard/yard-pier-head-lod3.glb
     yard/yard-pier-set-lod0.glb
     yard/yard-pier-set-lod1.glb
     yard/yard-pier-set-lod2.glb
@@ -492,6 +516,10 @@ set(yard_models
     yard/yard-rack-lod1.glb
     yard/yard-rack-lod2.glb
     yard/yard-rack-lod3.glb
+    yard/yard-ramp-kerb-lod0.glb
+    yard/yard-ramp-kerb-lod1.glb
+    yard/yard-ramp-kerb-lod2.glb
+    yard/yard-ramp-kerb-lod3.glb
     yard/yard-ring-post-lod0.glb
     yard/yard-ring-post-lod1.glb
     yard/yard-ring-post-lod2.glb

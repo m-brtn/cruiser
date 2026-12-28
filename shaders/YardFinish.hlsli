@@ -453,3 +453,61 @@ QuenchSurface yardSlab(QuenchSurface s, QuenchSurfaceInput i, bool paint) {
     }
     return relief(s,i.world,.00082*chips+.00033*gravel+.00034*cover-.0036*split);
 }
+
+// Tide, spray and the occasional wet rope leave different marks on a
+// marine slab. Cool and warm patches follow the drain and fittings in
+// the exported concrete. Keep their outlines uneven at walking distance.
+QuenchSurface yardPontoon(QuenchSurface s, QuenchSurfaceInput i) {
+    float3 q=i.world-float3(-2310.,0.,-2750.);
+    float3 n=abs(i.normal);
+    bool top=n.y>=max(n.x,n.z);
+    float3 axis=top || n.z>=n.x ? float3(1,0,0) : float3(0,0,1);
+    float3 across=top ? float3(0,0,1) : float3(0,1,0);
+    float2 p=float2(dot(q,axis),dot(q,across));
+    float pixel=length(fwidth(p));
+    float fine=1.-smoothstep(.012,.077,pixel);
+    float4 a=yardStone(p*1.613);
+    float4 b=yardStone(float2(.467*p.x-.232*p.y,.232*p.x+.467*p.y));
+    float pebbles=a.b-.44, chips=b.b-.44;
+    float mottle=valueNoise(.67*p)-.5;
+    float curl=valueNoise(3.21*p+mottle)-.5;
+    float grain=dot(s.albedo/max(.004,i.color.rgb),float3(.21,.72,.07))-.44;
+    float edge=.63*curl+.74*chips+.61*pebbles+.23*grain;
+    float local=top ? i.color.b-i.color.r : 0.;
+    // The vertices mark where water can gather. Break the drying
+    // front along capillaries. Leave an uneven tide line and islands
+    // of dry cement inside a stain, even at the same distance from a drain.
+    float patch=valueNoise(7.21*p+float2(2.84*curl,3.54*chips))-.5;
+    float shore=.42*patch+.56*curl+.74*chips+.36*pebbles+.14*grain;
+    float runoff=saturate(local*30.);
+    float spread=local+runoff*(.084*shore+.045*patch);
+    float blur=.0025+.011*(1.-fine);
+    float damp=smoothstep(.006,.072,spread);
+    float stain=smoothstep(.028-blur,.031+blur,spread);
+    float dryingEdge=1.-smoothstep(.003,.009+blur,abs(spread-.032));
+    // Keep chalk near ironwork. The white spots leave space between
+    // each other and show the colour of the underlying pour.
+    float crust=saturate(-local*33.);
+    float salt=smoothstep(.022,.048,-local+crust*(.112*edge+.031*shore));
+    float wash=1.-smoothstep(.025,.386,q.y+.108*curl+.065*chips+.14*mottle);
+    float tide=1.-smoothstep(-.109,.064,q.y+.055*edge+.092*mottle);
+    float wet=max(.92*wash,.41*damp+.59*stain);
+    float freckle=smoothstep(.205,.416,pebbles-.19*chips)*fine;
+    // A steel mould leaves fine pores on the risers. Keep the aggregate
+    // exposed on the walked surface and subdued on the formed face.
+    float grit=.248+.088*mottle+.037*curl+.064*grain+.029*pebbles+.032*chips+.009*freckle;
+    float finish=top ? .61 : .21;
+    if (!top) {
+        float pour=valueNoise(p*float2(1.37,19.)+.017*curl)-.5;
+        grit=.289+.078*mottle+.023*curl+.021*grain+.015*pebbles+.029*pour-.014*freckle;
+    }
+    float3 body=i.color.rgb*float3(1.038,1.008,.946)*max(.062,grit);
+    float bloom=saturate(salt*(.41+1.11*edge+.16*mottle+.47*grain+.27*patch));
+    body=lerp(body,float3(.52,.505,.439),.86*bloom);
+    float3 dank=lerp(float3(.663,.638,.592),float3(.413,.454,.287),tide);
+    s.albedo=max(0.,body*lerp(1.,dank,wet)*(1.-.103*dryingEdge));
+    s.roughness=clamp(.827+.071*mottle+.081*chips+.05*pebbles-.202*wet+.079*tide,.38,.96);
+    s.normal=normalize(lerp(i.normal,s.normal,(.317-.127*wet)*finish));
+    aggregateNormal(s,finish*(.157*(a.rg-.5)+.113*(b.rg-.5))*(1.-.41*wet),axis,across);
+    return relief(s,i.world,finish*(.00019*pebbles+.00023*chips+.00017*bloom));
+}
