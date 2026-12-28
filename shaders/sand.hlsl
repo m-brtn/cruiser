@@ -1055,7 +1055,7 @@ QuenchSurface marineFinish(QuenchSurface s, QuenchSurfaceInput i, bool teak, flo
     const bool moulded = enamel && quenchMaterial.params[1].y > 0.5;
     const float2 p = enamel ? enamelMetres(i.uv) : landing ? i.uv*float2(3.6,.94) : i.uv;
     const float pixel = max(length(ddx(p)),length(ddy(p)));
-    const float wet = sprayReach(i.local,i.localNormal,quenchMaterial.params[2],state.x);
+    const float wet = sprayReach(i.local,i.localNormal,quenchMaterial.params[2],boatWet(state.x).x);
     s.opacity = 1.0;
     const float stain = valueNoise(p*float2(6.7,3.8));
     const float water = saturate(wet*(0.78+0.41*stain)+0.29*(1.0-smoothstep(0.15,0.8,height)));

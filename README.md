@@ -110,6 +110,8 @@ Every weather has a top. A plane that climbs through the clouds comes out into t
 the moon over them. With **Graphics → Clouds → Volumetric** a storm lies there as a closed white bank with a few towers
 standing out of it, with **Layer** as a flat sheet.
 
+On the great bay single [showers](#passing-showers) drift by in **Fair**, **Cloudy** and **Trade winds**.
+
 With Quench's `WaterCurrent` API, **Esc → Current** sets speed (0–3 m/s), direction of flow
 (0° north, 90° east) and turbulence independently of the wind. The default is 0.5 m/s north
 with 25% turbulence. **Wake foam & waves** carries the existing wake and **Propeller wash**
@@ -554,6 +556,43 @@ python3 -B tools/assets/import_highland.py ../saltmarsh/Library
 (metres, y over the water, heading 0 north and 90 east, `off` gives it back) and `set plane_at
 x,z,altitude,heading[,speed[,bank]]` the plane (bank in degrees, positive to the right). Wait with `until bay_ready == 1 30`. `set bay_models 0` leaves only the
 pictures, for a comparison.
+
+#### Passing showers
+
+In Fair, Cloudy and Trade winds a curtain of rain stands over the sea under a cloud of its own, with sun around it. It drifts with the
+air at the height of its base, across the bay, past its mouth or far out. Go round it, fly round it, or go through:
+the light turns grey, the wind freshens, the horizon is lost, rain falls on the water and the boat, and a few minutes later all of it ends on the
+far side. With the sun behind you a rainbow stands in the curtain. The boat stays wet at first and dries within some six minutes. The weathers that
+rain everywhere and those with a closed or an empty sky have no showers, nor do Strategy and the other waters.
+
+[`BayShowers.h`](src/sections/BayShowers.h) keeps three places for a shower. Each raises one every 21 minutes, and it lives 11 to 17 minutes.
+So nearly always one or two stand in the sky. Counted over two days of game time, it rains somewhere on the bay's water 45% of the time. A boat that stays
+in one place has rain about twice an hour, for three to four minutes. The showers follow from the time of the weather and its wind,
+so the same moment always has the same ones.
+
+Each shower is a weather cell of Quench, which draws the cloud and the curtain, the rain, its rings on the water and the rainbow. The trade wind sky
+lines its clouds up in streets and leaves no cloud in the gaps between them, so there a shower looks for a street first
+([`CloudStreets.h`](src/sections/CloudStreets.h)) and stays away when none is near.
+
+These are estimates and simplifications:
+
+- A cloud is 4 to 5.5 km across and the rain under it 3 to 4 km, at the small end of the 3 to 20 km that radar shows for showers in the trade winds.
+  How often they come is chosen for the game.
+- The wind rises by up to 45% at the edge of the rain and gusts more. The cool air under a real shower does this too, but the amount is an estimate, and the direction
+  stays. The waves do not grow, the time is too short for them.
+- The grey light inside is mixed from that of the Rain weather, by the rain at the camera.
+- The curtain ends at the base of the cloud layer, some 150 m under the lowest clouds. Seen from that height, 760 m in the trade winds, a gap shows
+  between its flat top and the cloud.
+- There is no sound of rain. The game has none in any weather.
+
+What the frames are compared with: a shower [from a ship](https://www.divediscover.whoi.edu/archives/expedition3/daily/ss000331/7.html) and
+[from an aircraft](https://www.eurekalert.org/multimedia/1136959), one [at sunset](https://commons.wikimedia.org/wiki/File:Rain_over_the_ocean_(51760228395).jpg),
+the sea [inside a tropical squall](https://commons.wikimedia.org/wiki/File:Grain_tropical_(Ifremer_00554-66552).jpg) and a
+[rainbow](https://commons.wikimedia.org/wiki/File:Heavy_Subtropical_Showers_(172489069).jpeg) before the rain.
+
+[`isles_showers`](scenarios/isles_showers.txt) takes a boat under a shower and out of it. In a scenario `set shower x,z,age` puts one over a place at an age in seconds
+(450 is the height of its rain), `set shower off` takes all of them away and `set weather_ahead 200` lets the weather
+and the water on the boats go on for so many seconds. `showers`, `shower_distance`, `shower_wind`, `boat_rain` and `boat_rained` read what they do.
 
 #### Saltwind yard
 
@@ -1061,6 +1100,7 @@ where they break the surface.
 Take any boat out at speed and look along her side when you stop. Spray leaves drops on the paint, the steel and the
 glass, darkens teak and canvas, and dries off in about four minutes. Slow running in a calm hardly wets her, a rough
 sea does it within seconds. Rain wets every boat from above, also at her berth, but not under a roof or behind glass.
+A boat that has been under a [passing shower](#passing-showers) takes its water along and dries in the sun beyond it.
 
 One system serves the whole fleet. [`BoatWater.h`](src/sections/BoatWater.h) holds how wet a boat is and tells from
 the names of Saltwind's finishes what water does on each: drops on polished ones, flatter drops on vinyl and plastic, a
@@ -1077,6 +1117,7 @@ These are simplifications and estimates:
 - A drop on glass shows a bright and a dark half in place of a true picture of the view behind it. Drops smaller than a pixel
   turn into a faint haze.
 - Ray-traced reflections show the boats dry.
+- The rain of a shower covers a boat within half a minute and dries off within some six minutes, on every finish alike. Teak really stays dark for longer.
 
 In scenarios `boat_wet` sets and reads the water of the current boat from 0 to 1, `boat_drops` reads the clock of her drops.
 

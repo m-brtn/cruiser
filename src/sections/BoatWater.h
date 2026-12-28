@@ -89,6 +89,9 @@ inline float packed(glm::vec3 tint) {
 struct Coat {
     float wet = 0.f;   // 0 dry, 1 streaming
     float clock = 0.f; // runs while water lands: the age of the drops
+    // The rain on her, 0 dry to 1 streaming, where it comes in passing showers: she takes it along when she leaves one,
+    // and dries in the sun beyond it. Below 0 it rains everywhere or nowhere, and she is as wet as the ground.
+    float soaked = -1.f;
 
     // speed in m/s, sea: the significant height of the waves in metres, rain: 0 to 1.
     void update(float dt, float speed, float sea, float rain) {
@@ -101,8 +104,21 @@ struct Coat {
         clock += dt * (thrown / 2.6f + rain / 7.f);
     }
 
-    // For InstanceDesc::custom of the finishes: y and z.
-    glm::vec4 custom(float x = 0.f, float w = 0.f) const { return {x, wet, clock, w}; }
+    // rain: 0 to 1, what falls on her now out of a shower. Half a minute of it covers her. In sun and wind she is dry
+    // some six minutes later (an estimate: thin water on warm gelcoat, for teak it is short).
+    void rained(float dt, float rain) {
+        const float full = glm::smoothstep(0.f, .22f, rain);
+        soaked = std::max(soaked, 0.f);
+        soaked += (full - soaked) * (1.f - std::exp(-dt / (full > soaked ? 14.f / std::max(full, .2f) : 105.f)));
+        if (full <= 0.f && soaked < 4e-3f) soaked = 0.f;
+        clock += dt * rain / 7.f;
+    }
+
+    // For InstanceDesc::custom of the finishes: y and z. With rain of her own, y holds both: twice a whole number,
+    // which is 1 to 256 for `soaked`, and the spray over it.
+    glm::vec4 custom(float x = 0.f, float w = 0.f) const {
+        return {x, soaked < 0.f ? wet : 2.f * (1.f + std::round(255.f * soaked)) + wet, clock, w};
+    }
 };
 
 // The finishes of a scene that read the water from their instances.

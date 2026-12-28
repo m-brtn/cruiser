@@ -116,7 +116,8 @@ drives on the speedboat when sizing per-engine state and effects.
     harbour lights at night. Keep a dry view and a wet view at 1080p for comparison. Measure frame time and
     memory before adding the simulation.
   - [ ] **Follow the water on each boat.** Track water on each pane in its own local frame.
-    Feed rain and bow spray separately. Use the rain rate, wind relative
+    Feed rain and bow spray separately. Under [passing showers](README.md#passing-showers) each boat has rain of
+    her own (`rainAt`, `Coat::soaked`). Use the rain rate, wind relative
     to the boat, pane angle and shelter to decide where drops land. Open the roof or a windscreen gate and
     update the shelter as it moves. Keep the water already on the moving part with it. When rain stops,
     let the remaining water drain and dry.
@@ -217,7 +218,7 @@ change unnoticed from the water, from the car and from the plane.
 | Fly | [Flying the Cay 172](README.md#fly-the-cay-172) · [Model](assets_src/aircraft/CREDITS.md) | [Flight](scenarios/strategy_fly.txt) · [Cabin](scenarios/cay172_cabin.txt) |
 | Fastback GT | [Driving the car](README.md#drive-the-fastback-gt) · [Model](assets_src/vehicles/CREDITS.md) | [Drive](scenarios/water_fastback.txt) |
 | Rescue missions | [Last Light](README.md#last-light) · [Lifeline](README.md#lifeline) | [Last Light](tests/LastLightTests.cpp) · [Lifeline](tests/LifelineTests.cpp) |
-| Water and weather | [Reflections and graphics](README.md#views-and-graphics) · [Foam and spray](devlog/2026-12-23.md#the-spray-at-the-bow) · [Clouds](AGENTS.md#clouds-and-weather) | [View from the air](scenarios/water_aerial.txt) · [Weather](scenarios/strategy_weather.txt) · [Clouds](scenarios/isles_clouds.txt) |
+| Water and weather | [Reflections and graphics](README.md#views-and-graphics) · [Foam and spray](devlog/2026-12-23.md#the-spray-at-the-bow) · [Clouds](AGENTS.md#clouds-and-weather) · [Passing showers](README.md#passing-showers) | [View from the air](scenarios/water_aerial.txt) · [Weather](scenarios/strategy_weather.txt) · [Clouds](scenarios/isles_clouds.txt) · [Showers](scenarios/isles_showers.txt) |
 | Islands and vegetation | [Tern Spit](README.md#tern-spit) · [Seabed relief](README.md#seabed-design-rules) · [Planting](AGENTS.md#coastal-planting) | [Strand Key](scenarios/strategy_strand.txt) · [Groves](scenarios/water_groves.txt) |
 | Large charts | [Scale and island streaming](README.md#large-chart-experiments) | [Crossing between areas](scenarios/strategy_crossing.txt) · [Horizon](scenarios/strategy_horizon.txt) |
 

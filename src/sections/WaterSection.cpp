@@ -32,6 +32,7 @@
 #include "CoastPages.h"
 #endif
 #include "BayGrass.h"
+#include "BayShowers.h"
 #include "BayStands.h"
 #include "BayWoods.h"
 #include "CoralGarden.h"
@@ -2392,7 +2393,7 @@ public:
             sway.y = detail - 1.f;
             sway.z = 0;
         } else {
-            const auto wind = m_weather.windAt(plant.at);
+            const auto wind = windAt(plant.at);
             const float speed = motion * glm::length(glm::vec2(wind.x, wind.z));
             const float offset = plant.at.x * .37f + plant.at.z * .28f;
             const auto kind = plant.group == Mangrove    ? wx::TreeKind::Mangrove
@@ -3897,8 +3898,11 @@ public:
 
     // The plants of the great bay: models near the eye, pictures beyond.
     void growBay(Context& c, float dt) {
-        if (m_survey) m_yard.update(*m_scans, camera.eye(), camera.target, m_desc.level, m_lampsOn, m_weather, dt);
-        if (m_bayStands) m_bayStands->update(bayView(c), m_weather, dt);
+        // Models of plants and flags stand near the eye, so one figure does for all of them.
+        const auto eye = camera.eye();
+        const float fresher = m_showering ? m_passing.freshens({eye.x, eye.z}) : 1.f;
+        if (m_survey) m_yard.update(*m_scans, eye, camera.target, m_desc.level, m_lampsOn, m_weather, fresher, dt);
+        if (m_bayStands) m_bayStands->update(bayView(c), m_weather, fresher, dt);
         if (m_bayWoods)
             m_bayWoods->update(bayView(c), c.renderer.effects().sunShadows == render::SunShadows::RayTraced,
                                settings.shadowDistance);
@@ -4833,8 +4837,8 @@ public:
         if (m_rescue) {
             m_radio.update(c.app.audio(), *m_rescue, c.app.scripted() || c.app.deterministic(), m_desc.level);
             const auto fix = m_rescue->launch();
-            const auto wind = m_rescue->flareLit() && !m_signal.glowing()
-                ? m_weather.windAt({fix.x, m_desc.level + 23.f, fix.y}) : glm::vec3(0);
+            const auto wind = m_rescue->flareLit() && !m_signal.glowing() ? windAt({fix.x, m_desc.level + 23.f, fix.y})
+                                                                          : glm::vec3(0);
             const auto mount = Cruiser::searchLamp();
             m_signal.update(*m_scene, *m_rescue, m_desc.level, {wind.x, wind.z},
                             sport.m_boat.transform * glm::vec4(mount, 1));
@@ -5439,11 +5443,95 @@ public:
                       }) {
             view.cloudsOverScene = !tacticalView();
             // The snow shader uses four times the optical density of rain.
-            view.rainShaftDensity = snow ? .014f : m_spit && m_spitWeather.shower ? 1.65f : .056f;
+            view.rainShaftDensity = snow                             ? .014f
+                                    : m_spit && m_spitWeather.shower ? 1.65f
+                                    : m_showering                    ? showerVeil()
+                                                                     : .056f;
         } else if (m_strategy || m_helm) {
             // Older Quench builds have only the full-strength veil or local precipitation alone.
             view.rainShafts = false;
         }
+    }
+
+    // How dense the rain of a shower hangs, against the engine's own. From afar a curtain that hides the horizon behind
+    // it in its middle and lets it through at its edges; within it the sight is about a kilometre, as in heavy rain of
+    // some 40 mm an hour. The dense veil comes with the rain at the camera: from afar it would be a wall.
+    static constexpr float kShowerVeil = 1.3f, kShowerThick = 2.7f, kShowerDusk = .45f;
+    float showerVeil() const {
+        // Around sunset the clouds still glow, but Quench lights the rain by the darker air at the camera. A dense curtain
+        // would stand under its cloud as a black block. The last light shines through a thin one, as in photographs.
+        const float dusk = glm::smoothstep(3.5f, -.2f, m_elevation) * glm::smoothstep(-13.f, -7.f, m_elevation);
+        return glm::mix(glm::mix(kShowerVeil, kShowerDusk, dusk), kShowerThick, m_weather.precipitation(camera.eye()));
+    }
+
+    // The showers of the great bay pass in the weathers that have both a sun and heaps of cloud.
+    bool showery() const {
+        if (!m_isles || !m_survey || !m_showers || m_strategy || tacticalView()) return false;
+        const auto id = kSkies[std::size_t(m_sky)].id;
+        return id == "fair" || id == "cloudy" || id == "trades";
+    }
+
+    // Puts the showers of this moment into the engine's weather. The wind freshens with them around the camera, for the
+    // plants and the water in sight. What reads the wind on the CPU goes by its own place (windAt).
+    void passShowers() {
+        const bool now = showery();
+        if (now != m_showering) {
+            m_weather.clearCells();
+            m_shower = {};
+            m_showering = now;
+            for (auto& coat : m_coats) coat.soaked = now ? 0.f : -1.f;
+            m_ashore.soaked = now ? 0.f : -1.f;
+        }
+        if (!now) return;
+        auto air = m_weather.settings();
+        m_passing.place(kShowersCross, air.wind.direction * air.wind.speed, marineSky());
+        m_passing.at(m_weather.time(), m_weather.airOffset());
+        for (int i = 0; i < BayShowers::slots; ++i) {
+            auto& id = m_shower[std::size_t(i)];
+            const auto cell = m_passing.cell(i);
+            if (!id || !m_weather.setCell(id, cell)) id = m_weather.addCell(cell);
+        }
+        const auto eye = camera.eye();
+        const float fresh = (m_passing.freshens({eye.x, eye.z}) - 1.f) / BayShowers::freshest;
+        const float gusts = std::max(kSkies[std::size_t(m_sky)].gusts, .45f * fresh);
+        if (std::abs(gusts - air.wind.gusts) > .004f) {
+            air.wind.gusts = gusts;
+            m_weather.setSettings(air);
+        }
+    }
+
+    // The wind at a point, with what a shower adds to it there.
+    glm::vec3 windAt(glm::vec3 at) const {
+        const auto wind = m_weather.windAt(at);
+        return m_showering ? wind * m_passing.freshens({at.x, at.z}) : wind;
+    }
+
+    // How deep the camera is in a shower, for the light: under its cloud the sky closes, and in its rain the horizon is
+    // lost in a pale grey, not a dark one, since the sun stands on the water all around (photographs in README.md,
+    // "Passing showers").
+    float inShower() const {
+        if (!m_showering) return 0.f;
+        const auto eye = camera.eye();
+        return std::max(.35f * m_passing.shade({eye.x, eye.z}), .92f * m_weather.precipitation(eye));
+    }
+
+    // Quench closes the sky by the mean cover within 6 km, which a single cloud hardly moves. So the grey of a closed
+    // sky comes from here.
+    static Daylight inTheRain(Daylight day) {
+        auto& e = day.environment;
+        const auto grey = [](glm::vec3& c, float bright) {
+            c = glm::vec3(.94f, 1.f, 1.07f) * (bright * glm::dot(c, glm::vec3(.2126f, .7152f, .0722f)));
+        };
+        grey(e.skyAmbient, 1.3f);
+        grey(e.fogColor, 1.f);
+        grey(e.skyHorizon, 1.f);
+        grey(e.skyZenith, 1.6f);
+        grey(e.hazeColor, 1.f);
+        // The sea mirrors the sky without the veil of the rain before it.
+        e.atmosphere = 0.f;
+        // A low sun shines in under the cloud, and little of it comes through a kilometre of rain.
+        day.sunColor *= .4f;
+        return day;
     }
 
     // 1 under a storm's clouds, 0 over them and in any other weather.
@@ -5522,11 +5610,14 @@ public:
         }
         const SkyPreset& sky = kSkies[std::size_t(m_sky)];
         const int level = std::max(int(settings.water), 1);
-        const bool falls = sky.precipitation > 0.0f || (m_spit && m_spitWeather.shower), snows = sky.temperature <= 0.0f;
+        passShowers();
+        const bool falls = sky.precipitation > 0.0f || (m_spit && m_spitWeather.shower) || m_showering;
+        const bool snows = sky.temperature <= 0.0f;
         weatherVisibility(settings, snows);
         settings.rain = falls && !snows ? Rain(level) : Rain::Off;
         settings.snow = falls && snows ? Snow(level) : Snow::Off;
         settings.lightning = sky.lightning > 0.0f;
+        settings.rainbow = m_showering;
         const auto focus = m_spit && m_spitWeather.shower ? camera.eye() : camera.target;
         m_weather.setWetnessFocus({focus.x, focus.z});
         m_scene->setWeather(m_weather);
@@ -6100,7 +6191,7 @@ public:
         if (name == "middle_trees") return double(m_middleTrees);
         if (name == "reduced_trees") return double(m_reducedTrees);
         if (name == "resting_palms") return double(m_restingPalms);
-        if (name == "crown_wind") return double(glm::length(m_weather.windAt({-46, 13, -105})));
+        if (name == "crown_wind") return double(glm::length(windAt({-46, 13, -105})));
         if (name == "radar_angle") return glm::degrees(radarAngle());
         if (name == "rescue") return m_rescue.has_value();
         if (name == "rescue_chart") return m_logbook.opened;
@@ -6502,6 +6593,18 @@ public:
         if (name == "boat_speed") return double(m_boatSpeed);
         if (name == "boat_wet") return double(coatOf(aboard()).wet);
         if (name == "boat_drops") return double(coatOf(aboard()).clock);
+        if (name == "boat_rained") return double(coatOf(aboard()).soaked);
+        if (name == "boat_rain") return double(rainAt(m_boat.position));
+        if (name == "boat_wind")
+            return double(glm::length(windAt({m_boat.position.x, m_desc.level + 10.f, m_boat.position.y})));
+        if (name == "showering") return m_showering;
+        if (name == "showers") return m_showering ? m_passing.alive() : 0;
+        if (name == "shower_wind") return double(m_showering ? m_passing.freshens(m_boat.position) : 1.f);
+        if (name == "rainbow") return m_stats.rainbow ? 1. : 0.;
+        if (name == "shower_distance") {
+            const auto* near = m_showering ? m_passing.nearest(m_boat.position) : nullptr;
+            return near ? double(glm::distance(m_boat.position, near->at)) : -1.0;
+        }
         if (name == "turn_radius" && m_sail) {
             // Water-relative radius once the sideslip has settled.
             const auto& bodies = m_world->bodies();
@@ -6785,6 +6888,24 @@ public:
             m_clouds = *flag;
         } else if (name == "drone" && c.app.scripted()) {
             return flyDrone(value);
+        } else if (name == "shower" && c.app.scripted()) {
+            // "x,z,age": one that has lived for so many seconds stands there now. "off", "on": all of them.
+            if (flag) {
+                m_showers = *flag;
+                return true;
+            }
+            const auto v = numbers(value);
+            if (v.size() != 3) return false;
+            m_passing.bring({v[0], v[1]}, v[2], m_weather.time());
+            cameraCut = true;
+        } else if (name == "weather_ahead" && c.app.scripted() && number) {
+            // The weather and the water on the boats go on for so many seconds within one frame.
+            for (float left = std::clamp(*number, 0.f, 3600.f); left > 0.f; left -= .5f) {
+                m_weather.update(std::min(left, .5f));
+                passShowers();
+                wetBoats(std::min(left, .5f));
+            }
+            cameraCut = true;
         } else if (name == "bay_models" && c.app.scripted() && number) {
             m_bayModels = glm::clamp(*number, 0.f, 9.f); // comparisons of the pictures with the models
         } else if (name == "plane_at" && c.app.scripted()) {
@@ -6799,6 +6920,7 @@ public:
             resetWaveMotion();
             m_clock = sectionTime = double(*number);
             m_weather.setTime(kWeatherStart + m_clock);
+            m_passing.forget();
             for (auto& palm : m_palmWind) palm.first = true;
             for (auto& grove : m_groves) grove.next = -1;
 #if CRUISER_VISIBILITY
@@ -7712,7 +7834,7 @@ private:
                 *m_scene, at, m_desc.level, [this](glm::vec2 p) { return bottomAt(p); }, targets, m_yard.wharves,
                 sectionTime))
             return false;
-        const auto wind = m_weather.windAt(glm::vec3(ship.m_boat.transform * glm::vec4(0, 10, 0, 1)));
+        const auto wind = windAt(glm::vec3(ship.m_boat.transform * glm::vec4(0, 10, 0, 1)));
         const float dimmer = m_night ? 1.f : glm::smoothstep(-2.f, 8.f, -m_elevation);
         display.update(*m_scene, ship.m_boat.transform, ship.m_boat.yaw, ship.m_boatSpeed,
                        m_desc.level + waterAt(at) - bottomAt(at), ship.m_rudder, ship.m_revs,
@@ -8230,7 +8352,7 @@ private:
         const auto pace = body.velocity + glm::cross(body.angular, axes * (Lanyard::bowrider.eye - glm::vec3(0, kHullCentre, 0)));
         const auto gain = (pace - m_lanyardPace.value_or(pace)) / kTick;
         m_lanyardPace = pace;
-        const auto wind = m_weather.windAt(body.position + glm::vec3(0, 1, 0)) - pace;
+        const auto wind = windAt(body.position + glm::vec3(0, 1, 0)) - pace;
         const auto local = glm::transpose(axes);
         m_lanyard.step(Lanyard::bowrider, local * (glm::vec3(0, -Lanyard::gravity, 0) - gain), local * wind, kTick);
         m_lanyardTime = sectionTime;
@@ -8242,7 +8364,7 @@ private:
         m_lanyardPace.reset();
         if (!lanyardInSight()) return;
         const auto local = glm::transpose(glm::mat3(ship.m_boat.transform));
-        const auto wind = m_weather.windAt(glm::vec3(ship.m_boat.transform[3]) + glm::vec3(0, 1, 0));
+        const auto wind = windAt(glm::vec3(ship.m_boat.transform[3]) + glm::vec3(0, 1, 0));
         m_lanyard.step(Lanyard::bowrider, local * glm::vec3(0, -Lanyard::gravity, 0), local * wind, dt);
     }
 
@@ -10478,7 +10600,7 @@ private:
         place(f);
         const auto eye = camera.eye();
         if (dock.model.rigged()) {
-            const auto wind = m_weather.windAt(glm::vec3(f.transform[3]) + glm::vec3(0, 3.5f, 0));
+            const auto wind = windAt(glm::vec3(f.transform[3]) + glm::vec3(0, 3.5f, 0));
             dock.model.trimCloth(sectionTime, glm::transpose(glm::mat3(f.transform)) * wind);
         }
         dock.model.place(*m_scans, f.transform, glm::distance(eye, glm::vec3(f.transform[3])), 0, cameraCut,
@@ -11035,6 +11157,7 @@ private:
         w.lightning = p.lightning > 0.0f ? p.lightning : wx::Settings{}.lightning;
         setMarineWind(w);
         m_weather.setTime(m_weather.time());
+        m_passing.forget();
     }
 
     // Seconds until the next flash of lightning within 8 km of the camera's target, looking 10 minutes ahead; -1
@@ -11584,6 +11707,8 @@ private:
         if (own && out > 0.f)
             day = between(day, lightOf(kSkies[std::size_t(skyIndex(stormy(sky) ? "overcast" : "fair"))], towardSun, 1.f),
                           out);
+        if (const float in = inShower() * (1.f - out); in > 0.f)
+            day = between(day, inTheRain(lightOf(kSkies[std::size_t(skyIndex("rain"))], towardSun, 0.f)), in);
         auto& e = day.environment;
         if (sky.id == "mist") {
             // The bank stays on the water, whoever looks down on it.
@@ -11897,7 +12022,7 @@ private:
                 2 * height - m_surface.height(p - along * 2.0f) - m_surface.height(p + along * 2.0f);
             if (curvature < 0.18f || (m_shores && bottomAt(p) > -8)) continue;
             // The broad crests persist through a lull. The amount stripped off them follows local wind.
-            const glm::vec3 air = m_weather.windAt({p.x, m_desc.level + 2.f, p.y});
+            const glm::vec3 air = windAt({p.x, m_desc.level + 2.f, p.y});
             const float speed = glm::dot(glm::vec2(air.x, air.z), along);
             const float gust = glm::smoothstep(5.f, 20.f, speed);
             const int count = int(gust * (9.f + 29.f * gridNoise({index, 81})));
@@ -11925,13 +12050,18 @@ private:
     const boatwater::Coat& coatOf(int route) const {
         return route >= 0 && route < int(m_coats.size()) ? m_coats[std::size_t(route)] : m_ashore;
     }
+    float rainAt(glm::vec2 p) const { return m_weather.precipitation({p.x, m_desc.level + 1.f, p.y}); }
     void wetBoats(float dt) {
-        const float rain = stormSky() ? 1.f : float(settings.rain) / float(Rain::High);
+        const float rain = m_showering ? 0.f : stormSky() ? 1.f : float(settings.rain) / float(Rain::High);
         const float sea = m_waves.significantHeight();
         for (int route = 0; route < int(m_coats.size()); ++route) {
             const bool sailing = route == aboard() && !flying() && settings.water != Water::Off;
-            m_coats[std::size_t(route)].update(dt, sailing ? m_boatSpeed : 0.f, sea, rain);
+            auto& coat = m_coats[std::size_t(route)];
+            if (m_showering)
+                coat.rained(dt, rainAt(route == aboard() || !m_harbour ? m_boat.position : mooringOf(route).at));
+            coat.update(dt, sailing ? m_boatSpeed : 0.f, sea, rain);
         }
+        if (m_showering) m_ashore.rained(dt, rainAt(mooring()));
         m_ashore.update(dt, 0.f, sea, rain);
     }
 
@@ -11962,7 +12092,7 @@ private:
         const auto rained = [&](LaunchGear& gear, const glm::mat4& at) {
             const float range = glm::distance(camera.eye(), glm::vec3(at[3]));
             gear.pose(*m_scene, at, range);
-            if (m_ashore.clock <= 0.f || range > 24.f) return;
+            if ((m_ashore.clock <= 0.f && m_ashore.soaked < 0.f) || range > 24.f) return;
             for (const auto* member : gear.members()) m_wetFinishes.pour(*m_scene, *member, m_ashore);
         };
         for (auto& stand : m_yardLaunches) rained(stand.gear, stand.transform);
@@ -12190,7 +12320,7 @@ private:
         if (m_craft) {
             const auto pose = m_boat.transform;
             if (m_craft.rigged() && m_sail) {
-                const auto wind = m_weather.windAt(glm::vec3(pose[3]) + glm::vec3(0, 3.5f, 0));
+                const auto wind = windAt(glm::vec3(pose[3]) + glm::vec3(0, 3.5f, 0));
                 const auto v = m_world->bodies().GetLinearVelocity(m_hull);
                 const auto apparent = wind - glm::vec3(v.GetX(), v.GetY(), v.GetZ());
                 m_craft.trimCloth(sectionTime, glm::transpose(glm::mat3(pose)) * apparent);
@@ -12690,7 +12820,7 @@ private:
             if (m_craft) {
                 const float heel = -std::asin(std::clamp((body.rotation * glm::vec3(1, 0, 0)).y, -1.f, 1.f));
                 m_craft.setControls(kTick, m_keyOff ? 0.f : m_throttle, m_rudder, speed, body.angular.y, heel, !m_keyOff);
-                const auto wind = m_weather.windAt(body.position + glm::vec3(0, 3.5f, 0));
+                const auto wind = windAt(body.position + glm::vec3(0, 3.5f, 0));
                 const auto sea = [&](glm::vec3 p) { return seaAt(p); };
                 m_craft.loads = m_craft.dynamics.step(kTick, body, m_craft.control, wind, sea);
                 m_trimLoads = m_craft.tiltThrust(body, v3(ahead), speed);
@@ -13510,7 +13640,7 @@ private:
                 continue;
             }
 #endif
-            auto flow = m_weather.windAt(at);
+            auto flow = windAt(at);
             if (distance2 > 6400.f)
                 flow = glm::mix(flow, m_weather.meanWindAt(at), glm::smoothstep(6400.f, 19600.f, distance2));
             const auto& tree = m_trees[wood.tree];
@@ -13553,7 +13683,7 @@ private:
     // and vertex phases between samples and on the approach to a grove.
     float palmSpeed(const PalmWind& palm, bool distant) {
         const auto speedAt = [&](glm::vec3 at) {
-            const auto v = m_weather.windAt(at);
+            const auto v = windAt(at);
             return glm::length(glm::vec2(v.x, v.z));
         };
         if (!distant) return speedAt(palm.at);
@@ -13616,6 +13746,11 @@ private:
         }
     }
     LightId m_sun;
+    // The showers over the great bay, and the cells that stand for them in the weather.
+    BayShowers m_passing;
+    std::array<wx::CellId, BayShowers::slots> m_shower{};
+    static constexpr glm::vec2 kShowersCross{300, -2600}; // the middle of the bay's water
+    bool m_showers = true, m_showering = false;
     wx::Weather m_weather{wx::Settings{.seed = 7, .coverage = 0.09f, .evolution = 1.0f}};
     water::WaterDesc m_desc{};
     water::Waves m_waves;

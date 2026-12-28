@@ -1,0 +1,122 @@
+# The passing showers of the great bay (README.md, "Passing showers"). A boat lies in the bay: dry before the shower, wet
+# under it, and dry again after it. The pictures are for the eye. Look at them beside photographs (AGENTS.md, "Clouds and
+# weather").
+section isles
+windows off
+set cruise day
+set helm_hud 0
+until assets_loading == 0 60
+set time_of_day 10
+set helm_graphics 32222101d
+set sky trades
+set boat_x -1200
+set boat_z -2600
+set boat_yaw 90
+until bay_ready == 1 60
+expect showering == 1
+expect showers >= 1
+expect showers <= 3
+
+# Outside: it stands 6 km off in the mouth of the bay, and the sun shines on a dry boat.
+set shower -1500,3400,450
+set drone -1200,3,-2560,180,9,60
+wait 1.2
+expect shower_distance > 4000
+expect boat_rain == 0
+expect boat_rained == 0
+expect shower_wind == 1
+capture outside.png
+
+# Inside: half a minute later she is wet, and it blows harder.
+set shower -1200,-2600,450
+set weather_ahead 30
+wait 1
+expect shower_distance < 700
+expect boat_rain > .5
+expect boat_rained > .7
+expect rain > 0
+expect shower_wind > 1.3
+capture inside.png
+
+# After it: the rain has drifted off, she is still wet, and dries in the wind.
+set weather_ahead 200
+wait .3
+expect boat_rain == 0
+expect shower_wind < 1.1
+expect boat_rained > .1
+capture after.png
+set weather_ahead 600
+wait .3
+expect boat_rain == 0
+expect boat_rained < .02
+
+# From the air, against the sun and with it.
+set shower -3500,2000,450
+set drone -3500,900,7000,0,-10,60
+wait 1.2
+expect rainbow == 1
+capture air.png
+set drone -1500,1500,6500,336,-8,60
+wait 1
+capture air_side.png
+set drone -3500,3500,2100,0,-88,60
+wait 1
+capture down.png
+
+# In the other fair weathers.
+set sky fair
+set shower -3500,2000,450
+set drone 300,3,-2300,221,8,60
+wait 1.2
+expect showering == 1
+capture fair.png
+set sky cloudy
+set shower -3500,2000,450
+wait 1
+expect showering == 1
+capture cloudy.png
+
+# Evening and night.
+set sky trades
+set time_of_day 17.7
+set shower -9000,1500,450
+set drone -3000,3,1500,270,8,60
+wait 1.2
+capture sunset.png
+set time_of_day 18
+set shower -3500,2000,450
+set drone 300,3,-2300,221,8,60
+wait 1
+capture dusk.png
+set time_of_day 22.5
+set shower -3500,2000,450
+set drone 300,3,-2300,221,8,60
+wait 1
+capture moon.png
+
+# Nothing passes where it rains everywhere, nor under a closed or an empty sky.
+set time_of_day 10
+set sky rain
+wait .3
+expect showering == 0
+expect boat_rained < 0
+expect boat_rain > .4
+set sky storm
+wait .2
+expect showering == 0
+set sky overcast
+wait .2
+expect showering == 0
+set sky clear
+wait .2
+expect showering == 0
+expect boat_rain == 0
+set sky mist
+wait .2
+expect showering == 0
+set sky fair
+set shower off
+wait .2
+expect showering == 0
+expect boat_rain == 0
+quit

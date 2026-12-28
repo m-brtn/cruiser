@@ -121,6 +121,9 @@ that version. Only then add it to the catalog.
   - for a surface shader of her own: `QUENCH_SURFACE_LOCAL` and a call of `boatWater`, or `glassWater` for a pane.
 - `InstanceDesc::custom` of a boat's finishes and `MaterialDesc::params[2]` belong to the water. Keep readings of instruments
   out of a material that the hull shares.
+- Under [passing showers](README.md#passing-showers) each boat carries rain of her own (`Coat::soaked`), packed into the same
+  number as the spray. A shader reads both with `boatWet` and never takes `custom.y` as it is. A new route needs her place
+  in `wetBoats`. Take her through a shower and look at her before it, in it and two minutes after it.
 - Look at her wet from half a metre: on the side, over a rounded edge, on steel, on glass from both sides, on teak and cushions.
   Then in rain, under her roof, at night and heeled. The dials stay dry.
 - Run boat_water and water_drops.
@@ -450,6 +453,16 @@ the scene under and above it, and draws what stands in the vapour.
 - Look at a change from the sea, at the height of the base, on the way into a cloud and out of it, from above and straight
   down. Do so in every weather, by day, at sunset, in dusk and by moonlight, then in flight and on a change of weather
   from the menu. Compare a fair sky with the released game too: a rule made for storms must not touch it.
+- Showers pass over the great bay in the weathers that have both a sun and heaps of cloud (`showery()`,
+  `src/sections/BayShowers.h`). Decide for a new preset whether they belong in it. Their number of weather cells never changes, and a cell
+  grows and shrinks over minutes: a cell that appears, vanishes or leaps makes Quench lay all of its clouds anew, which shows as a flicker and
+  a long frame.
+- Rain falls out of a cloud. In the trade winds Quench draws none between its cloud streets, and `CloudStreets.h` repeats its noise to find them.
+  After an engine change to `cloudColumn` or the cloud noise compare the two, and look at the showers from 3,500 m over twenty minutes.
+- What reads the wind at a place asks `WaterSection::windAt`, which knows the showers, and not the engine's weather. Modules
+  that take the engine's weather get the freshening beside it (`Yard::update`). What reads the rain at a boat asks `rainAt`.
+- Look at a shower from a boat, from the height of its base and from above, on the way in, inside and on the way out, by day, at sunset and
+  by moonlight. Run `bay_showers` and `isles_showers`.
 - `isles_clouds` takes these skies and checks the light above them. Run it with `water_aerial` and `strategy_weather`.
   Measure the engine's `clouds` range before and after, from the sea, among the clouds and above a storm. Look at the
   longest frame on a change of weather as well.

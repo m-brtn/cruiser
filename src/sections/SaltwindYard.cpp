@@ -376,7 +376,7 @@ float Yard::Workshop::inSight(glm::vec3 eye, glm::vec3 lamp) const {
 }
 
 void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float level, bool night,
-                  const weather::Weather& weather, float dt) {
+                  const weather::Weather& weather, float fresher, float dt) {
     visible = waiting = 0;
     glints = false;
     const auto toQuay = glm::distance(eye, glm::vec3(quay.x, level, quay.y));
@@ -471,7 +471,7 @@ void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float le
             custom = {1, level, 0, 2};
         } else if (part.flag) {
             at.z += 1.8f; // catalog pivot back to the hoist
-            const auto air = weather.windAt(at);
+            const auto air = fresher * weather.windAt(at);
             breeze = {air.x, air.z};
             const float speed = glm::length(breeze);
             // In a calm the collars keep their last bearing. When the wind

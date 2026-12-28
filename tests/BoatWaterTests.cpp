@@ -86,6 +86,27 @@ int main() {
     const Coat rained = sail({}, 10, 0, .1f, 1, 60);
     check(rained.clock > 1.f && rained.wet == 0.f, "rain runs the clock", rained.clock);
 
+    // Where it rains in passing showers, a boat has rain of her own: she takes it along and dries beyond the shower.
+    check(Coat{}.custom().y == 0.f && wet.custom().y == wet.wet, "without it the vector holds the spray alone");
+    const auto shower = [](Coat coat, float seconds, float rain) {
+        for (int i = 0; i < int(seconds * 30); ++i) coat.rained(1.f / 30, rain);
+        return coat;
+    };
+    const Coat soaked = shower({}, 40, .8f);
+    check(soaked.soaked > .85f, "covered within a minute", soaked.soaked);
+    check(shower({}, 40, .05f).soaked < .4f, "a drizzle wets her little", shower({}, 40, .05f).soaked);
+    const Coat drying = shower(soaked, 60, 0);
+    check(drying.soaked > .4f && drying.soaked < .7f, "half dry after a minute in the sun", drying.soaked);
+    check(shower(soaked, 700, 0).soaked == 0.f, "then dry", shower(soaked, 700, 0).soaked);
+    // As the shader takes them apart (boatWet in BoatWater.hlsli).
+    for (const float spray : {0.f, .37f, 1.f}) {
+        Coat both = drying;
+        both.wet = spray;
+        const float y = both.custom().y, whole = std::floor(y / 2.f);
+        check(std::abs(y - 2.f * whole - spray) < 1e-4f, "the spray comes back", y);
+        check(std::abs((whole - 1.f) / 255.f - both.soaked) < .003f, "so does the rain", whole);
+    }
+
     if (!failures) std::cout << "boat water: ok\n";
     return failures ? 1 : 0;
 }
