@@ -20,8 +20,8 @@ cbuffer QuenchDrawBlock : QUENCH_UNIFORM(1) {
     DrawUniforms quenchDraw;
 };
 
-// The box shows its far sides, so it covers its pixels once, also around the lens. They are drawn at the near plane: the
-// march itself ends at the scene.
+// The box shows its far sides, so it covers its pixels once, also around the lens. They are drawn at the near plane:
+// the march itself ends at the scene.
 SiltVaryings surface_vs(QuenchVertexIn v, uint instance : SV_InstanceID) {
     const InstanceData inst = quenchInstances[uint(quenchDraw.info.x) + instance];
     SiltVaryings o;
@@ -37,7 +37,7 @@ SiltVaryings surface_vs(QuenchVertexIn v, uint instance : SV_InstanceID) {
 #if defined(QUENCH_STAGE_FRAGMENT)
 #include "SeaLight.hlsli"
 
-static const int kLooks = 30;
+static const int kLooks = 22; // at most
 static const float kDense = 21.0;                      // 1/m where it has just risen (estimate)
 static const float3 kGrain = float3(0.50, 0.45, 0.35); // coral sand, wet
 
@@ -64,7 +64,7 @@ Silt siltAt(float3 p) {
     return o;
 }
 
-// 1/m. `fine`: 0..1: how much of the finest curls a pixel shows.
+// 1/m. `fine`: 0..1: how much of the finest curls a pixel shows, below zero: the broad billows alone, for the shade.
 float siltDense(Silt c, float fine) {
     const float4 how = quenchMaterial.params[1];
     const float seed = quenchMaterial.params[2].w;
@@ -77,12 +77,14 @@ float siltDense(Silt c, float fine) {
     [branch] if (mean < -0.62) return 0.0;
     // The pattern grows with the current. It rolls over at the head and slows as the cloud comes to rest.
     const float turn = 0.21 * log(1.0 + 2.2 * c.age);
-    const float3 at = float3(c.near.x / c.reach, 1.15 * up * c.high / c.reach + 0.55 * turn, c.near.z / c.reach) * 0.62 +
+    const float3 at = 0.62 * float3(c.near.x / c.reach, 1.15 * up * c.high / c.reach + 0.55 * turn,
+                                    c.near.z / c.reach) +
                       float3(c.root.x, 0.0, c.root.y) / how.w + float3(seed, 0.61 * seed, 0.37 * seed);
     const float2 broad = plumeNoise(at * 0.83 - float3(0.0, 0.23 * turn, 0.0));
     // Bend the finer curls by the broad ones, or they lie side by side like balls.
     const float3 bent = at + 0.16 * float3(broad.y, broad.x - 0.5, -broad.y) + 0.05 * (broad.x - 0.5);
-    const float mid = plumeNoise(bent * 2.17 + 0.31).x;
+    float mid = 0.5;
+    [branch] if (fine >= 0.0) mid = plumeNoise(bent * 2.17 + 0.31).x;
     // Heavy water does not stand up in towers: the billows push outwards more than upwards.
     const float push = 1.0 - 0.45 * saturate(up - 0.4);
     float g = mean + push * (0.62 * (broad.x - 0.52) + 0.55 * broad.y) + 0.30 * (mid - 0.5);
@@ -141,19 +143,23 @@ float4 siltSeen(SiltVaryings v) {
     const float level = lens.y + under; // of the sea over the cloud
     const float high = saturate(quenchFrame.sunDir.y);
     const float forward = 1.0 + 0.45 * phaseHG(dot(view, light.bent), 0.6);
-    const float step = (far - near) / float(kLooks);
+    // No more looks than the cloud is thick, in shares of its height.
+    const float tall = siltHigh(min(quenchMaterial.params[1].x, 5.9), quenchMaterial.params[1].w);
+    const int looks = int(clamp((far - near) / (0.14 * tall), 5.0, float(kLooks)));
+    const float step = (far - near) / float(looks);
     float s = near + step * (0.15 + 0.7 * plumeDither(v.position.xy));
     float through = 1.0, weight = 0.0, where = 0.0;
     float3 sum = 0.0;
-    for (int k = 0; k < kLooks && through > 0.03; ++k, s += step) {
+    for (int k = 0; k < looks && through > 0.04; ++k, s += step) {
         const float3 p = lens + view * s;
         const Silt c = siltAt(p);
         const float fine = saturate((c.reach * quenchFrame.screen.y / max(s, 0.05) - 60.0) / 160.0);
         const float dense = siltDense(c, fine);
-        [branch] if (dense <= 0.001) continue;
+        const float w = through * (1.0 - exp(-dense * step));
+        [branch] if (w <= 0.0015) continue;
         // How much of the cloud lies between here and the light: one look towards the sun, one up.
         const float hop = 0.34 * c.high;
-        const float beside = siltDense(siltAt(p + light.bent * hop), 0.0);
+        const float beside = siltDense(siltAt(p + light.bent * hop), -1.0);
         const float over = max(1.05 * c.high - c.near.y, 0.0);
         const float shade = 2.1 * (0.5 * (dense + beside) * hop + beside * 0.45 * max(over - hop, 0.0));
         const float sun = 0.70 * exp(-shade) + 0.30 * exp(-0.20 * shade);
@@ -164,14 +170,13 @@ float4 siltSeen(SiltVaryings v) {
         // The bed under it and the water round it give some of the light back.
         const float3 lit = kGrain * (sunAt * (high * forward * sun) + skyAt * sky) +
                            light.body * (sunAt * high + skyAt) * (0.9 - 0.4 * sky);
-        const float w = through * (1.0 - exp(-dense * step));
         sum += w * lit;
         where += w * s;
         weight += w;
         through -= w;
     }
     [branch] if (weight < 0.002) return 0.0;
-    const float covered = saturate(weight / 0.97), way = where / weight;
+    const float covered = saturate(weight / 0.96), way = where / weight;
     const float3 colour = sum / weight * exp(-light.extinction * way) + plumeVeil(light, view, under, way);
     return float4(colour, covered);
 }

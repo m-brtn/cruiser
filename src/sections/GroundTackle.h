@@ -1,7 +1,8 @@
 #pragma once
 
-// Chain and anchor outside the bow: rigid rods and a solid body that fall, sink, land, heap up, drag and dig in. Without a
-// dependency on the renderer or on a boat. AnchorGear.h has the windlass, the chute and the places on the Squall 33.
+// Chain and anchor outside the bow: rigid rods and a solid body that fall, sink, land, heap up, drag and dig in.
+// Without a dependency on the renderer or on a boat. AnchorGear.h has the windlass, the chute and the places on the
+// Squall 33.
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -16,33 +17,35 @@
 
 namespace demo {
 
-// A chain hardly stretches and does not shorten either: links that come down on the bed fold over each other. So the chain is
-// a row of rods with free joints. All their tensions are solved at once (they form a tridiagonal system), which keeps forty
-// metres of chain as long as they are and gives the pull at the bow directly. The anchor hangs on the first rod by its
-// shackle. Water and sand act on the plates it is made of, so how it turns, falls on its side and digs in follows from its shape.
+// A chain hardly stretches and does not shorten either: links that come down on the bed fold over each other. So the
+// chain is a row of rods with free joints. All their tensions are solved at once (they form a tridiagonal system),
+// which keeps forty metres of chain as long as they are and gives the pull at the bow directly. The anchor hangs on the
+// first rod by its shackle. Water and sand act on the plates it is made of, so how it turns, falls on its side and digs
+// in follows from its shape.
 struct GroundTackle {
     using V = glm::dvec3;
     using Q = glm::dquat;
 
     static constexpr double gravity = 9.81, sea = 1025;
-    static constexpr double rod = .072;                      // m, three links of 8 mm chain
-    static constexpr double line = 1.4, sunk = .87;          // kg/m, and the share of a weight in water that is left
-    static constexpr double bar = .008, half = .012;         // m, the chain's wire, and from the bed to the middle of a link
+    static constexpr double rod = .072;              // m, three links of 8 mm chain
+    static constexpr double line = 1.4, sunk = .87;  // kg/m, and the share of a weight in water that is left
+    static constexpr double bar = .008, half = .012; // m, the chain's wire, and from the bed to the middle of a link
     static constexpr double across = 2.4, lengthways = 1.15; // drag of a studless chain on the wire's diameter
     static constexpr double grip = .75;                      // friction of chain on sand (estimate)
     static constexpr double stretch = 5.5e6;                 // N, for a strain of one
     static constexpr double mass = 11, carried = 2;          // kg, of the anchor and of the water that goes with it
     static constexpr V inertia{.27, .27, .05};               // kg m2 about its own axes: pitch, yaw, roll (estimate)
-    // Sand presses back in proportion to the depth of a plate, more under it than before it, least above it. The scale is
-    // set so that the plough holds about 3 kN (estimate). The shares follow the resistive forces of dry grains.
+    // Sand presses back in proportion to the depth of a plate, more under it than before it, least above it. The scale
+    // is set so that the plough holds about 3 kN (estimate). The shares follow the resistive forces of dry grains.
     static constexpr double sand = 4.2e5, under = 2.4, over = .45, rub = .45; // N/m3
     // What rolls a plough upright and keeps it so is finer than these plates: the flow of sand round the point and the
-    // edges. Simplified as a couple with this arm, m, on the pressure of the sand. Nothing turns an anchor that nobody pulls.
+    // edges. Simplified as a couple with this arm, m, on the pressure of the sand. Nothing turns an anchor that nobody
+    // pulls.
     static constexpr double rights = .10;
-    static constexpr double strong = 16000;                  // N, where a jerk ends
-    static constexpr double lead = .04;                      // m of the last rod that stays on the roller
-    static constexpr int fewest = 8, most = 32;              // steps in a tick
-    static constexpr std::size_t longest = 1000;             // rods, more than any locker holds
+    static constexpr double strong = 16000;      // N, where a jerk ends
+    static constexpr double lead = .04;          // m of the last rod that stays on the roller
+    static constexpr int fewest = 8, most = 32;  // steps in a tick
+    static constexpr std::size_t longest = 1000; // rods, more than any locker holds
 
     struct Plate {
         V at, normal;
@@ -55,22 +58,22 @@ struct GroundTackle {
         V looked{1e9};
     };
 
-    std::vector<Node> nodes; // the shackle first. Places are relative to `base`
+    std::vector<Node> nodes;     // the shackle first. Places are relative to `base`
     V base{0}, exit{0}, fair{0}; // the end at the roller, and where the last rod is held
     // The anchor: its centre of mass and how it is turned from the way it stows.
     V at{0}, v{0}, spin{0};
     Q turn{1, 0, 0, 0};
     V shackle{0}; // from the centre of mass, as stowed
     std::vector<Plate> plates;
-    double buried = 0;  // share of the plates in the sand
-    double pull = 0;    // N at the roller, over the last tick
-    V tug{0};           // the same as a force on the boat
+    double buried = 0; // share of the plates in the sand
+    double pull = 0;   // N at the roller, over the last tick
+    V tug{0};          // the same as a force on the boat
     // For the splash and the sand that they stir up, all counted since the drop.
-    double stirred = 0;       // J that the sand has taken from the anchor
-    double strewn = 0;        // J that links lost where they came down
-    V settled{0};             // the last such place
-    int strikes = 0;          // how often the anchor met the water
-    double struck = 0;        // m/s, the last time
+    double stirred = 0;                       // J that the sand has taken from the anchor
+    double strewn = 0;                        // J that links lost where they came down
+    V settled{0};                             // the last such place
+    int strikes = 0;                          // how often the anchor met the water
+    double struck = 0;                        // m/s, the last time
     double floor = 0, slopeX = 0, slopeZ = 0; // of the bed at the anchor
     unsigned tick = 0;
     int parts = fewest;
@@ -104,13 +107,14 @@ struct GroundTackle {
     }
 
     struct Around {
-        V exit, fair, speed;           // this tick's end of the chain, in the world, and how fast it moves
-        double water;                  // height in the world
+        V exit, fair, speed; // this tick's end of the chain, in the world, and how fast it moves
+        double water;        // height in the world
         V current;
-        bool near;                     // the bow is within reach
+        bool near; // the bow is within reach
     };
 
-    // ground(x, z): height of the bed in the world. bow(p, n): how deep a place of the world is inside the boat, and the way out.
+    // ground(x, z): height of the bed in the world. bow(p, n): how deep a place of the world is inside the boat, and
+    // the way out.
     template <class Ground, class Bow>
     void step(double dt, Wheel& wheel, const Around& a, const Ground& ground, const Bow& bow) {
         // A jerk runs along a tight chain at sqrt(T / m). It must not pass a rod in one step.
@@ -166,7 +170,8 @@ struct GroundTackle {
             double left = (way - double(tail) * rod) * whole / std::max(1e-3, double(n - 1 - tail) * rod + top);
             for (std::size_t k = tail; k < n; ++k) {
                 const double l = glm::distance(nodes[k].at, end(k));
-                if (left <= l || k + 1 == n) return base + glm::mix(nodes[k].at, end(k), l > 0 ? std::min(1., left / l) : 1.);
+                if (left <= l || k + 1 == n)
+                    return base + glm::mix(nodes[k].at, end(k), l > 0 ? std::min(1., left / l) : 1.);
                 left -= l;
             }
         }
@@ -187,7 +192,8 @@ private:
     std::vector<Touch> touches;
 
     // Heights of the bed. A place that hardly moves keeps its own.
-    template <class Ground> void sound(const Ground& ground) {
+    template <class Ground>
+    void sound(const Ground& ground) {
         const auto look = [&](double x, double z) { return double(ground(x + base.x, z + base.z)) - base.y; };
         const V e = at;
         floor = look(e.x, e.z);
@@ -421,7 +427,8 @@ private:
     }
 
     // The bed, the heap and the boat are in the way.
-    template <class Bow> void rest(double h, bool near, const Bow& bow) {
+    template <class Bow>
+    void rest(double h, bool near, const Bow& bow) {
         const std::size_t n = nodes.size();
         const double sinks = std::max(0., under0(nodes[0].at) - nodes[0].at.y);
         for (const auto& t : touches) {

@@ -1,6 +1,7 @@
 // Light, haze and noise for what is marched in the water: the drives' streams (plume.hlsl) and sand off the bed
-// (silt.hlsl). Fragment stage. The material holds the water's absorption in baseColor.rgb, its scattering in emissive.rgb and
-// the surface at the lens in params[3].xyz (height, slopes along x and z). Its texture 0 is WashPlume::noise.
+// (silt.hlsl). Fragment stage. The material holds the water's absorption in baseColor.rgb, its scattering in
+// emissive.rgb and the surface at the lens in params[3].xyz (height, slopes along x and z). Its texture 0 is
+// WashPlume::noise.
 #if !defined(CRUISER_SEA_LIGHT)
 #define CRUISER_SEA_LIGHT
 

@@ -12961,8 +12961,8 @@ private:
         m_anchorWater.update(*m_scene, m_craft.anchor,
                              {m_sprayDt, density * (1.f - glm::smoothstep(50.f, 90.f, away)), submerged, m_bodyCurrent, m_anchorDrops,
                               m_bubbles}, m_sprayRandom, level);
-        m_sand.update(*m_scene, m_craft.anchor, washMedium(), m_bodyCurrent, submerged ? 1.f - glm::smoothstep(14.f, 22.f, away) : 0.f,
-                      m_sprayDt);
+        m_sand.update(*m_scene, m_craft.anchor, washMedium(), m_bodyCurrent,
+                      submerged ? 1.f - glm::smoothstep(14.f, 22.f, away) : 0.f, m_sprayDt);
         m_wash.begin({.medium = washMedium(), .current = m_washCurrent, .dt = m_sprayDt,
                       .amount = 1.f - glm::smoothstep(70.f, 130.f, away)});
         feedWash();

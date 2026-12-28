@@ -67,7 +67,8 @@ void chute() {
     }
 }
 
-// A chain of weight w a metre that hangs from h over the bed and lies on the rest of it: how far it reaches under a level pull.
+// A chain of weight w a metre that hangs from h over the bed and lies on the rest of it: how far it reaches under a
+// level pull.
 float reach(float length, float level, float h, float w) {
     const float a = level / w, lifted = std::sqrt(h * h + 2 * h * a);
     return length - lifted + a * std::acosh(1 + h / a);
@@ -100,7 +101,8 @@ float moved(const M& now, const M& last) {
     return far;
 }
 
-// In calm water it falls faster than a windlass could turn, and the chain comes down on the bed in a heap, link beside link.
+// In calm water it falls faster than a windlass could turn, and the chain comes down on the bed in a heap, link beside
+// link.
 void falls() {
     Boat b;
     b.wind = 0;
@@ -123,14 +125,15 @@ void falls() {
             ++lying;
             wide = std::max(wide, float(std::hypot(nodes[i].at.x - nodes[1].at.x, nodes[i].at.z - nodes[1].at.z)));
         }
-    std::printf("falls at %.2f m/s, meets the water at %.2f, %d rods on the bed over %.2f m, pull %.0f N\n", fastest, entered, lying,
-                wide, b.gear.pull);
+    std::printf("falls at %.2f m/s, meets the water at %.2f, %d rods on the bed over %.2f m, pull %.0f N\n", fastest,
+                entered, lying, wide, b.gear.pull);
     check(fastest > 1.2f && fastest < 2.4f, "it falls against the clutch", fastest);
     check(entered > .5f && entered < 3, "it meets the water", entered);
     check(lying > 10 && wide > .25f, "slack lies in a heap, not in one point", wide);
     const D was = b.gear.tackle.at;
     for (int i = 0; i < 120 * 20; ++i) b.step();
-    check(glm::length(b.gear.tackle.at - was) < .02, "an anchor that nobody pulls stays", float(glm::length(b.gear.tackle.at - was)));
+    check(glm::length(b.gear.tackle.at - was) < .02, "an anchor that nobody pulls stays",
+          float(glm::length(b.gear.tackle.at - was)));
     check(b.gear.rate == 0, "and the windlass rests", b.gear.rate);
 }
 
@@ -157,9 +160,11 @@ void lies() {
     const float weight = AnchorGear::line * AnchorGear::sunk * AnchorGear::gravity;
     const V lip = b.at + b.turn() * AnchorGear::on(AnchorGear::lip);
     const float far = reach(b.gear.paid(), b.wind, lip.y - (level - b.depth), weight);
-    std::printf("landed %.1f s, out %.1f m, away %.2f m (a catenary: %.2f), pull %.0f N, dug %.2f, yaw %.1f deg, jump %.1f mm at %.2f m, "
-                "links up to %.3f, lowest %+.3f m\n", landed, b.gear.paid(), b.distance(), far, b.gear.pull, b.gear.dug,
-                glm::degrees(b.yaw), 1000 * jump, hung, widest, lowest);
+    std::printf("landed %.1f s, out %.1f m, away %.2f m (a catenary: %.2f), pull %.0f N, dug %.2f, yaw %.1f deg, jump "
+                "%.1f mm at %.2f m, "
+                "links up to %.3f, lowest %+.3f m\n",
+                landed, b.gear.paid(), b.distance(), far, b.gear.pull, b.gear.dug, glm::degrees(b.yaw), 1000 * jump,
+                hung, widest, lowest);
     check(landed > 3 && landed < 9, "the anchor reaches the ground", landed);
     check(b.gear.set && b.gear.laid > .99f, "and lies there", b.gear.laid);
     check(b.gear.dug > .5f, "her pull digs it in", b.gear.dug);
@@ -182,7 +187,8 @@ void lies() {
         watch(ticks);
         strongest = std::max(strongest, b.gear.pull);
     }
-    std::printf("home after %.0f s, jump %.1f mm at %.2f m, strongest pull %.0f N\n", ticks * dt, 1000 * jump, hung, strongest);
+    std::printf("home after %.0f s, jump %.1f mm at %.2f m, strongest pull %.0f N\n", ticks * dt, 1000 * jump, hung,
+                strongest);
     check(b.gear.stowed(), "the anchor comes home", b.gear.out);
     check(jump < .06f, "without a jump", jump);
     check(strongest < AnchorGear::stall, "the windlass is not overhauled", strongest);

@@ -1,8 +1,8 @@
 #pragma once
 
-// What the Squall's anchor and her chain do to the water: the splash and its rings, the ripples round a running chain, the
-// drops that fall from it on the way up, and the air that the anchor takes down with it. All of it follows the forces in
-// GroundTackle.h. The amounts are estimates.
+// What the Squall's anchor and her chain do to the water: the splash and its rings, the ripples round a running chain,
+// the drops that fall from it on the way up, and the air that the anchor takes down with it. All of it follows the
+// forces in GroundTackle.h. The amounts are estimates.
 #include "AnchorGear.h"
 
 #include <quench/particles/Particles.h>
@@ -100,11 +100,12 @@ struct AnchorWater {
                 }
         }
 
-        // Rings: the anchor throws the water aside, the hole closes, springs back and sinks again. A running chain keeps
-        // stirring a little. The wake map lets each change of the boil run out as waves.
+        // Rings: the anchor throws the water aside, the hole closes, springs back and sinks again. A running chain
+        // keeps stirring a little. The wake map lets each change of the boil run out as waves.
         const auto cross = t.through(level(anchor));
         const float busy = glm::smoothstep(.1f, 1.6f, std::abs(gear.rate));
-        const float swing = m_since < 1.3f ? m_force * std::exp(-2.6f * m_since) * std::max(0.f, std::sin(9.f * m_since + .5f)) : 0.f;
+        const float swing =
+            m_since < 1.3f ? m_force * std::exp(-2.6f * m_since) * std::max(0.f, std::sin(9.f * m_since + .5f)) : 0.f;
         m_beat += f.dt * (9.f + 14.f * busy);
         const float ripple = cross ? .22f * busy * (.55f + .45f * std::sin(m_beat)) : 0.f;
         const bool splash = m_since < 1.3f || !cross;
@@ -116,8 +117,13 @@ struct AnchorWater {
             const glm::vec2 axis(std::cos(2.1f * m_beat), std::sin(2.1f * m_beat)), p(at.x, at.z);
             const float radius = splash ? .30f : .15f;
             scene.setWakeWithLoads(m_wake, {p.x, at.y, p.y}, axis, (splash ? 1.6f : .8f) * strength, 0, {},
-                                   {.port = p - 1.2f * radius * axis, .direction = axis, .thrust = {strength, 0.f},
-                                    .radius = radius, .rotorY = {at.y - .15f, 0.f}, .run = radius, .lift = 1.f,
+                                   {.port = p - 1.2f * radius * axis,
+                                    .direction = axis,
+                                    .thrust = {strength, 0.f},
+                                    .radius = radius,
+                                    .rotorY = {at.y - .15f, 0.f},
+                                    .run = radius,
+                                    .lift = 1.f,
                                     .foam = splash ? 2.6f : .25f});
         } else if (m_wake) {
             scene.removeWake(m_wake);
@@ -126,7 +132,8 @@ struct AnchorWater {
 
         // Water runs off the chain that comes up.
         if (!f.submerged && cross && gear.rate < -.05f)
-            for (int i = 0, n = count(m_drip, 26.f * f.density * std::abs(gear.rate) / AnchorGear::heave * f.dt); i < n; ++i) {
+            for (int i = 0, n = count(m_drip, 26.f * f.density * std::abs(gear.rate) / AnchorGear::heave * f.dt); i < n;
+                 ++i) {
                 const V top(gear.tackle.along(gear.paid()));
                 const V at = glm::mix(V(*cross), top, some(.05f, 1.f)) + V(some(-.012f, .012f), 0, some(-.012f, .012f));
                 scene.emitParticles(f.drops, std::array{at}, V(0, -.3f, 0));
@@ -135,7 +142,8 @@ struct AnchorWater {
             // Air that it carries down, less and less.
             const float air = m_since < 3 ? m_force * std::exp(-1.5f * m_since) : 0.f;
             for (int i = 0, n = count(m_air, 1300.f * air * f.density * f.dt); i < n; ++i)
-                scene.emitParticles(f.bubbles, std::array{anchor + V(some(-.13f, .13f), some(-.05f, .2f), some(-.13f, .13f))},
+                scene.emitParticles(f.bubbles,
+                                    std::array{anchor + V(some(-.13f, .13f), some(-.05f, .2f), some(-.13f, .13f))},
                                     f.current + V(0, .3f, 0) + .3f * V(t.v));
         }
     }

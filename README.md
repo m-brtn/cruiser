@@ -939,10 +939,12 @@ front of it and two Saltwind 400 outboards. She reaches about 56 knots with the 
   The sound follows the lid. Listen for a muted knock at the open stops and a firmer one when the lid seats on closing.
   Press again partway through and the sound changes direction with the hatch.
 - **N** switches the searchlight on the roof, on a gamepad D-pad right. In haze its beam shows in the air.
-- **X** lets go the anchor and hauls it in, on a gamepad D-pad left. The windlass pays out the chain over the roller and
-  stops at about four times the depth. The plough lies on its side until the pull of the boat digs it in. She lies to the
-  chain with one white light all round, and the engines give a gentle push at most. The gear works in up to 11 m of water
-  and at walking pace. It drags in a hard pull, and hauling in stops when the pull is too much for the windlass.
+- **X** lets go the anchor and hauls it in, on a gamepad D-pad left. The anchor falls by its own weight and takes the chain
+  with it, and the clutch of the windlass keeps it from running away. It splashes, turns in the water, lands, and the chain
+  comes down on the bed behind it until about four times the depth is out. The plough turns onto its point and digs in when
+  the boat pulls. She lies to the chain with one white light all round, and the engines give a gentle push at most. The gear
+  works in up to 11 m of water and at walking pace. It drags in a hard pull, and hauling in stops when the pull is too much
+  for the windlass.
 - **E** and **Q** trim and tilt both engines, from 6° under to 64°.
 - The four displays at the helm are live: the chart, the revs of either engine, speed, depth, heading and the clock. The
   counter overhead shows the chain that is out.
@@ -952,9 +954,13 @@ front of it and two Saltwind 400 outboards. She reaches about 56 knots with the 
 
 Her tube carries her only when she sits deep or leans on it. `BoatDynamics` has no such part, so `FleetBoat` adds its lift
 and the way her bow climbs and comes down again at speed. The sources of her shape and engines are in the
-[credits](assets_src/vessels/CREDITS.md). Estimates are the weights, the speeds and the pull of the windlass (0.5 m/s out,
-0.35 m/s in, 5 kN), the hold of the anchor (3.2 kN with the chain along the bed), the stiffness of the aerials and the
-brightness of the lamps.
+[credits](assets_src/vessels/CREDITS.md). Estimates are the weights, the windlass (its clutch starts to hold at 1.6 m/s,
+0.35 m/s in, 5 kN), the drag and the friction of the chain, the hold of the sand (some 2.6 kN with the chain along the bed),
+the sand and the bubbles that the anchor stirs up, the stiffness of the aerials and the brightness of the lamps.
+
+Nothing in the fall of the anchor is a recorded motion: `GroundTackle.h` moves a rigid anchor and a chain of rods three links
+long by weight, water, sand and the pull of the boat. Simplified are the chute, which guides the anchor as a rail, the
+couple that turns a pulled plough onto its point, and the bed, which is a height without single rocks to catch on.
 
 Check her with `water_squall`, `water_squall_touch`, `water_hatch_sound`, `water_anchor`, `rib`, `whips` and `anchor_gear`.
 

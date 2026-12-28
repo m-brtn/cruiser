@@ -32,6 +32,7 @@ capture anchor_chute.png
 until anchor_splashes == 1 2
 capture anchor_splash.png
 until anchor == 2 8
+expect anchor_sand > 0
 expect anchor_chain > 3.5
 expect boat_lamps == 58
 capture anchor_down.png

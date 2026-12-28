@@ -364,9 +364,14 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   there. Keep the readings out of any finish that the rain uses.
 - **The searchlight** is `SearchBeam.h`. The beam in the air shows only in haze. A new one needs its bulb in pure white and the
   place and size of its glass (`searchGlass` in `FleetLights.h`, `glass` in `LampGlares.h`), which shines from ahead and abeam.
-- **The anchor** is `AnchorGear.h`, without a dependency on the renderer: the chute, the windlass, the chain as a line of
-  weights and the hold of the plough. The game lays runs of 20 links along that line, each link on a joint
-  (`bind_rode`). Its places repeat the table `anchor` of the pack. Run `anchor_gear` and `water_anchor`.
+- **The anchor** falls, lies and digs in by forces, never by a recorded motion. `GroundTackle.h` moves the anchor as a rigid
+  body and the chain as rods, `AnchorGear.h` has the chute, the windlass and its crew. Neither knows the renderer. The game
+  lays runs of 20 links along the chain, each link on a joint (`bind_rode`). Its places repeat the table `anchor` of the
+  pack. The chain may not pass through the bed, the links may not part, and nothing may jump at the lip.
+- What it does to the water and the sand follows from those forces (`AnchorWater.h`, `SandCloud.h`). Sand off the bed is one
+  marched volume with the light of the water (`shaders/silt.hlsl`). Round sprites were rejected. Look at it from two metres,
+  from the side and against the light, from the blow until it has settled. Run `anchor_gear` and `water_anchor`.
+- Light and haze for anything marched under water are in `shaders/SeaLight.hlsli`.
 
 ## Multi-engine helms
 

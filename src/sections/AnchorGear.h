@@ -14,54 +14,58 @@
 
 namespace demo {
 
-// The anchor slides down its chute over two rollers, tips over the lip of its mouth and falls. In the chute it follows a rail
-// at a speed that its weight gives it. From the lip on it is a solid body on a chain, see GroundTackle.h, and the pull of
-// that chain holds the boat. Places of the gear are Saltwind's (tables `anchor` of Library/packs/squall-33, squall_deck.py).
-// There s counts metres aft of the collar's nose, h the height over the design water plane.
-// The windlass behaves like a Maxwell BH8 with its automatic free fall (owner's manual, 4.3 to 4.6): a pulse of the motor
-// starts the anchor, then it falls by its weight, the clutch keeps the chain from running away, and hauling in engages the
-// motor again. Pace, brake and pull are estimates for 1000 W.
+// The anchor slides down its chute over two rollers, tips over the lip of its mouth and falls. In the chute it follows
+// a rail at a speed that its weight gives it. From the lip on it is a solid body on a chain, see GroundTackle.h, and
+// the pull of that chain holds the boat. Places of the gear are Saltwind's (tables `anchor` of Library/packs/squall-33,
+// squall_deck.py). There s counts metres aft of the collar's nose, h the height over the design water plane. The
+// windlass behaves like a Maxwell BH8 with its automatic free fall (owner's manual, 4.3 to 4.6): a pulse of the motor
+// starts the anchor, then it falls by its weight, the clutch keeps the chain from running away, and hauling in engages
+// the motor again. Pace, brake and pull are estimates for 1000 W.
 struct AnchorGear {
     using V = glm::vec3;
     using P = glm::vec2;
     using M = glm::mat4;
     using Q = glm::quat;
 
-    static constexpr float pitch = .024f, first = .036f; // m a link, and from the shackle's pin to the middle of the first
-    static constexpr int piece = 20;                     // links of `squall-33-rode`, whose first one lies at `spare`
-    static constexpr V spare{.03f, .27f, -4.188f};       // in Saltwind's frame
-    static constexpr float gypsy = .047f;      // m, from the shaft to the chain on the wheel
+    static constexpr float pitch = .024f,
+                           first = .036f;          // m a link, and from the shackle's pin to the middle of the first
+    static constexpr int piece = 20;               // links of `squall-33-rode`, whose first one lies at `spare`
+    static constexpr V spare{.03f, .27f, -4.188f}; // in Saltwind's frame
+    static constexpr float gypsy = .047f;          // m, from the shaft to the chain on the wheel
     static constexpr V shaft = Rib::at(-.0555f, 3.892f, .411f);
     static constexpr float gravity = 9.81f;
-    static constexpr float line = float(GroundTackle::line), sunk = float(GroundTackle::sunk), heavy = float(GroundTackle::mass);
+    static constexpr float line = float(GroundTackle::line), sunk = float(GroundTackle::sunk),
+                           heavy = float(GroundTackle::mass);
     static constexpr float heave = .35f, ease = .2f; // m/s in, and in the chute
-    static constexpr float fall = 1.6f, lay = .7f;   // m/s at which the clutch starts to hold the chain, before and after the bed
-    static constexpr float stall = 5000.f;           // N that stops the windlass
-    static constexpr float locker = 45.f;                          // m of chain
-    static constexpr float scope = 4.f, deepest = 11.f;            // chain to height, m of water
-    static constexpr float slowEnough = 1.3f;                      // m/s through the water to let go
+    static constexpr float fall = 1.6f,
+                           lay = .7f;      // m/s at which the clutch starts to hold the chain, before and after the bed
+    static constexpr float stall = 5000.f; // N that stops the windlass
+    static constexpr float locker = 45.f;  // m of chain
+    static constexpr float scope = 4.f, deepest = 11.f; // chain to height, m of water
+    static constexpr float slowEnough = 1.3f;           // m/s through the water to let go
 
     // ---- the way of the gear on board, (s, h)
 
     static constexpr V on(P p, float x = 0) { return Rib::at(x, 5.2f - p.x, p.y); }
     // Middle of the shank from the shackle to the crown.
-    static constexpr std::array<P, 15> shank{P(.806f, .4325f), P(.775f, .4328f), P(.700f, .4330f), P(.640f, .4325f),
-                                             P(.593f, .4300f), P(.545f, .4110f), P(.500f, .3870f), P(.456f, .3625f),
-                                             P(.421f, .3390f), P(.400f, .3165f), P(.389f, .2975f), P(.3835f, .2785f),
+    static constexpr std::array<P, 15> shank{P(.806f, .4325f),  P(.775f, .4328f), P(.700f, .4330f), P(.640f, .4325f),
+                                             P(.593f, .4300f),  P(.545f, .4110f), P(.500f, .3870f), P(.456f, .3625f),
+                                             P(.421f, .3390f),  P(.400f, .3165f), P(.389f, .2975f), P(.3835f, .2785f),
                                              P(.3815f, .2615f), P(.382f, .2470f), P(.3835f, .2290f)};
     // The rollers, and the lower end of the guide in the mouth of the chute, where shank and chain leave the boat.
     static constexpr P upper{.593f, .400f}, roller{.484f, .3285f}, guide{.4505f, .3235f}, lip{.4335f, .3025f};
-    static constexpr P weight{.464f, .251f};                      // centre of the anchor's mass
+    static constexpr P weight{.464f, .251f};   // centre of the anchor's mass
     static constexpr float upperReach = .030f; // from the upper roller to the middle of the shank
-    static constexpr float wrap = .0278f, bend = .0218f; // from the roller and from the guide to the middle of the chain
+    static constexpr float wrap = .0278f,
+                           bend = .0218f; // from the roller and from the guide to the middle of the chain
     // The chain from the shackle over the wheel to the pipe of the locker, (x, y, z) of Saltwind.
     static constexpr std::array<V, 18> run{
-        Rib::at(0, 4.4f, .4325f),        Rib::at(0, 4.376f, .4325f),      Rib::at(0, 4.33f, .4315f),
-        Rib::at(0, 4.25f, .4315f),       Rib::at(0, 4.17f, .4315f),       Rib::at(-.001f, 4.09f, .431f),
-        Rib::at(-.002f, 4.03f, .4325f),  Rib::at(-.003f, 3.98f, .4385f),  Rib::at(-.004f, 3.938f, .448f),
-        Rib::at(-.0045f, 3.892f, .456f), Rib::at(-.0093f, 3.8704f, .456f), Rib::at(-.0227f, 3.8529f, .456f),
+        Rib::at(0, 4.4f, .4325f),         Rib::at(0, 4.376f, .4325f),       Rib::at(0, 4.33f, .4315f),
+        Rib::at(0, 4.25f, .4315f),        Rib::at(0, 4.17f, .4315f),        Rib::at(-.001f, 4.09f, .431f),
+        Rib::at(-.002f, 4.03f, .4325f),   Rib::at(-.003f, 3.98f, .4385f),   Rib::at(-.004f, 3.938f, .448f),
+        Rib::at(-.0045f, 3.892f, .456f),  Rib::at(-.0093f, 3.8704f, .456f), Rib::at(-.0227f, 3.8529f, .456f),
         Rib::at(-.0423f, 3.8427f, .456f), Rib::at(-.0644f, 3.8418f, .456f), Rib::at(-.0848f, 3.8502f, .456f),
-        Rib::at(-.0997f, 3.8665f, .456f), Rib::at(-.106f, 3.8849f, .456f), Rib::at(-.106f, 3.904f, .439f)};
+        Rib::at(-.0997f, 3.8665f, .456f), Rib::at(-.106f, 3.8849f, .456f),  Rib::at(-.106f, 3.904f, .439f)};
 
     static float angle(P d) { return std::atan2(d.y, d.x); }
     static P turned(P d, float a) {
@@ -196,8 +200,10 @@ struct AnchorGear {
         return deep;
     }
 
-    // One tick. water: the height of the sea at the bow, floor(xz): the height of the bed. Returns the pull on the boat.
-    template <class Floor> Load step(float dt, const Body& boat, float water, V current, const Floor& floor) {
+    // One tick. water: the height of the sea at the bow, floor(xz): the height of the bed. Returns the pull on the
+    // boat.
+    template <class Floor>
+    Load step(float dt, const Body& boat, float water, V current, const Floor& floor) {
         const auto& c = chute();
         const V mouth = boat.place(on(lip));
         const float height = mouth.y - floor(P(mouth.x, mouth.z));
@@ -212,13 +218,14 @@ struct AnchorGear {
         GroundTackle::Around around{ends.exit, ends.fair, boat.velocity, water, current, paid() < 4};
         wheelhouse.out = paid();
         wheelhouse.rate = rate;
-        tackle.step(dt, wheelhouse, around, [&](double x, double z) { return floor(P(float(x), float(z))); },
-                    [&](const GroundTackle::V& p, GroundTackle::V& way) {
-                        V to;
-                        const float deep = stem(glm::conjugate(boat.rotation) * (V(p) - boat.position), to);
-                        if (deep > 0) way = boat.rotation * to;
-                        return double(deep);
-                    });
+        tackle.step(
+            dt, wheelhouse, around, [&](double x, double z) { return floor(P(float(x), float(z))); },
+            [&](const GroundTackle::V& p, GroundTackle::V& way) {
+                V to;
+                const float deep = stem(glm::conjugate(boat.rotation) * (V(p) - boat.position), to);
+                if (deep > 0) way = boat.rotation * to;
+                return double(deep);
+            });
         if (!tackle.sane()) return stow(), Load{};
         out = c.length + float(wheelhouse.out);
         rate = float(wheelhouse.rate);
@@ -299,14 +306,15 @@ private:
     Q twist{1, 0, 0, 0};
     float left = 0; // share of both that is still there
 
-    template <std::size_t N> static float length(const std::array<V, N>& p) {
+    template <std::size_t N>
+    static float length(const std::array<V, N>& p) {
         float l = 0;
         for (std::size_t i = 1; i < N; ++i) l += glm::distance(p[i - 1], p[i]);
         return l;
     }
 
-    // The plates of the anchor about its centre of mass, from the model: each half of the plough in five pieces, its ballasted
-    // point, and the flat bar of the shank with its sides and its edges.
+    // The plates of the anchor about its centre of mass, from the model: each half of the plough in five pieces, its
+    // ballasted point, and the flat bar of the shank with its sides and its edges.
     static std::vector<GroundTackle::Plate> plates() {
         std::vector<GroundTackle::Plate> to;
         const V centre = on(weight);
@@ -317,7 +325,8 @@ private:
         };
         for (float side : {-1.f, 1.f}) {
             const V tip = on({.627f, .160f}), ridge = on({.352f, .231f}), middle = .5f * (tip + ridge);
-            const V wing = on({.360f, .173f}, side * .1155f), edge = .5f * (tip + wing), heel = on({.285f, .198f}, side * .097f);
+            const V wing = on({.360f, .173f}, side * .1155f), edge = .5f * (tip + wing),
+                    heel = on({.285f, .198f}, side * .097f);
             add(tip, middle, edge);
             add(middle, ridge, edge);
             add(ridge, wing, edge);
@@ -384,7 +393,8 @@ private:
     void board(const Body& boat) {
         const M there = guidedPose(chute().length);
         const Q q = boat.rotation * glm::quat_cast(glm::mat3(there));
-        offset = glm::conjugate(boat.rotation) * (V(tackle.base + tackle.at) - boat.place(V(there * glm::vec4(on(weight), 1))));
+        offset = glm::conjugate(boat.rotation) *
+                 (V(tackle.base + tackle.at) - boat.place(V(there * glm::vec4(on(weight), 1))));
         twist = glm::conjugate(q) * Q(tackle.turn);
         if (twist.w < 0) twist = -twist;
         left = 1;
@@ -460,9 +470,7 @@ private:
         GroundTackle::V exit, fair;
     };
     // The chain leaves the lip towards the first metres of it.
-    float aim(const Body& boat) const {
-        return lead(glm::conjugate(boat.rotation) * (below() - boat.place(on(lip))));
-    }
+    float aim(const Body& boat) const { return lead(glm::conjugate(boat.rotation) * (below() - boat.place(on(lip)))); }
     Ends exits(const Body& boat) const {
         const float a = aim(boat);
         const P e = edge(a), back = float(GroundTackle::lead) * P(std::cos(a), std::sin(a));
@@ -520,8 +528,7 @@ private:
         } else {
             add(on({.640f, .4315f}));
             add(on({.593f, .4220f}));
-            const V to = !afloat() ? V(0, -1, 0)
-                                         : V(glm::inverse(hull) * glm::vec4(below(), 1)) - on(lip);
+            const V to = !afloat() ? V(0, -1, 0) : V(glm::inverse(hull) * glm::vec4(below(), 1)) - on(lip);
             for (float a : {.55f, .75f}) add(on(round(roller, wrap, a)));
             add(on(round(guide, bend, .87f)));
             const float a = lead(to), from = std::min(a, .87f);

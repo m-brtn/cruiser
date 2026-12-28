@@ -1,10 +1,10 @@
 #pragma once
 
-// The sand that the Squall's anchor and her chain stir up on the bed, marched as volumes by shaders/silt.hlsl for a lens
-// in the water. The wake of a body that strikes the bed pushes the grains aside, and dense as they are they run out
-// along it as a gravity current (Eames & Dalziel, J. Fluid Mech. 403, 2000). So a cloud is low, spreads with the square root of time,
-// thins as it takes in water and settles, coarse grains first. How much rises follows the work in GroundTackle.h.
-// Sizes, densities and times are estimates.
+// The sand that the Squall's anchor and her chain stir up on the bed, marched as volumes by shaders/silt.hlsl for a
+// lens in the water. The wake of a body that strikes the bed pushes the grains aside, and dense as they are they run
+// out along it as a gravity current (Eames & Dalziel, J. Fluid Mech. 403, 2000). So a cloud is low, spreads with the
+// square root of time, thins as it takes in water and settles, coarse grains first. How much rises follows the work in
+// GroundTackle.h. Sizes, densities and times are estimates.
 #include "AnchorGear.h"
 #include "WashPlume.h"
 
@@ -40,8 +40,8 @@ public:
             c.desc = {.surface = surface,
                       .blend = quench::render::BlendMode::AlphaBlend,
                       .shadows = quench::render::ShadowMode::None,
-                      .softness = .1f,
-                      .name = "sand cloud"};
+                      .name = "sand cloud",
+                      .softness = .1f};
             c.desc.textures[0] = noise;
             c.material = scene.addMaterial(c.desc);
             c.id = scene.addInstance({.mesh = *mesh, .material = c.material, .visible = false, .castsShadows = false});
@@ -61,7 +61,8 @@ public:
     }
 
     // Once a frame. `amount`: 0 where nobody is near enough to see it.
-    void update(Scene& scene, const AnchorGear& gear, const WashPlume::Medium& medium, V current, float amount, float dt) {
+    void update(Scene& scene, const AnchorGear& gear, const WashPlume::Medium& medium, V current, float amount,
+                float dt) {
         for (auto& c : m_clouds) {
             if (c.load <= 0) continue;
             c.first += dt;
@@ -114,14 +115,15 @@ private:
         if (load < .0004f) return;
         auto* c = s.cloud >= 0 ? &m_clouds[std::size_t(s.cloud)] : nullptr;
         // It goes on where it was a moment ago. A new blow, or a long way, makes another cloud.
-        const bool goes = c && c->load > 0 && s.quiet < .7f && glm::distance(c->from, at) < 3.f && glm::distance(c->to, at) < .6f;
-        if (!goes) {
+        const bool near = c && c->load > 0 && s.quiet < .7f && glm::distance(c->to, at) < .6f;
+        if (!near || glm::distance(c->from, at) > 3.f) {
             if (load < .004f) return;
-            const V from = c && c->load > 0 && s.quiet < .7f && glm::distance(c->to, at) < .6f ? c->to : at;
+            const V from = near ? c->to : at;
             // The oldest one makes room.
-            s.cloud = int(std::max_element(m_clouds.begin(), m_clouds.end(), [](const Cloud& a, const Cloud& b) {
-                              return (a.load > 0 ? a.last : 1e6f) < (b.load > 0 ? b.last : 1e6f);
-                          }) - m_clouds.begin());
+            const auto older = [](const Cloud& a, const Cloud& b) {
+                return (a.load > 0 ? a.last : 1e6f) < (b.load > 0 ? b.last : 1e6f);
+            };
+            s.cloud = int(std::max_element(m_clouds.begin(), m_clouds.end(), older) - m_clouds.begin());
             c = &m_clouds[std::size_t(s.cloud)];
             m_seed = std::fmod(m_seed + .618034f, 1.f);
             c->from = c->to = from;
