@@ -45,6 +45,8 @@ inline void finish(MaterialDesc& m) {
         m = clearGlass(m);
     } else if (any("glass", "Glazing", "Panorama", "Smoke", "Lens", " lens", "optic")) {
         m = glass(m);
+    } else if (any("Squall Lacquer", "Saltwind 400 Lacquer")) {
+        m = lacquer(m, .012f); // the polished enamel of a small cast badge
     } else if (m.clearCoat > 0.f ||
                any("Gelcoat", "Bluefin", "Enamel", "/ Thunder", "Mistral paint", "Varnished teak", "Angler / Cove",
                    "Lacquer", "/ Offshore", "livery", "Porcelain pearl", "wing skin", "Deep petrol") ||

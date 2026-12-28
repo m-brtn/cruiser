@@ -95,7 +95,7 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
     }
     if (craft.type == FleetBoat::Squall && !mobile && (std::abs(speed) < 2.5f || craft.lamps.search))
         d.label(0, extra - (showingLid ? 44 : 22), 15, paper,
-                craft.lamps.search ? "Searchlight on     L  Off" : "Searchlight off     L  On");
+                craft.lamps.search ? "Searchlight on     N  Off" : "Searchlight off     N  On");
     // Her anchor, for as long as she lies to it or could, and why not for a moment after the key.
     const auto& gear = craft.anchor;
     const bool lyingTo = !gear.stowed() || gear.down;

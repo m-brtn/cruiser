@@ -900,7 +900,7 @@ public:
     std::string_view about() const override {
         if (m_spit) return "Four exposed crests of one shallow bank. Drag to orbit, scroll to zoom, M for chart, C for next view, R for overview, F for weather, T for time.";
         if (m_strategy) return "Select a boat or plane, then right-click to sail or orbit. L lands the plane.";
-        if (m_isles) return "Five craft among the keys. B opens the fleet, V changes the view, C returns to chase.";
+        if (m_isles) return "A small fleet at anchor in the great bay. B opens the fleet, V changes the view, C returns to chase.";
         return "A sea whose waves follow the wind: the colour of the water is its depth and what lies under it, the "
                "sky and the sun reflect in it, foam marks where crests break. The boat and the buoys ride the same "
                "waves, asked on the CPU; the waves fade over the shallows and wash up the beach. Under way the boat "
@@ -5477,7 +5477,7 @@ public:
                 open = !open;
             }
             if (hasWheelhouse() && !m_rescue && active && !capsized() && !ImGui::GetIO().WantTextInput &&
-                (input.keyPressed(SDL_SCANCODE_L) || press(Button::DpadRight) || m_pressedPads[LampPad]))
+                (input.keyPressed(SDL_SCANCODE_N) || press(Button::DpadRight) || m_pressedPads[LampPad]))
                 m_craft.lamps.search = !m_craft.lamps.search;
             if (hasAnchor() && active && !ImGui::GetIO().WantTextInput &&
                 (input.keyPressed(SDL_SCANCODE_X) || press(Button::DpadLeft) || m_pressedPads[AnchorPad]))
@@ -5725,7 +5725,7 @@ public:
             if (m_helm && m_craft.type == FleetBoat::Jet)
                 ImGui::TextWrapped("V switches between chase and deck views. G folds or unfolds the top.");
             if (m_helm && hasWheelhouse())
-                ImGui::TextWrapped("V switches between chase and wheelhouse views. G slides the roof hatch, L is the searchlight, X the anchor.");
+                ImGui::TextWrapped("V switches between chase and wheelhouse views. G slides the roof hatch, N is the searchlight, X the anchor.");
             if (m_helm && hasScreenGate())
                 ImGui::TextWrapped("%s opens or closes the walk-through gate in the windscreen.", hasFoldingTop() ? "H" : "G");
             if (ImGui::Button("Storm at sea")) storm(false);
@@ -5998,6 +5998,7 @@ public:
             if (name == "helm_roof" && pads.used(Hatch)) return pads.centres[Hatch];
             if (name == "helm_gate" && pads.used(ScreenPad)) return pads.centres[ScreenPad];
             if (name == "helm_searchlight" && pads.used(LampPad)) return pads.centres[LampPad];
+            if (name == "helm_anchor" && pads.used(AnchorPad)) return pads.centres[AnchorPad];
         }
         if (m_rescue) {
             if (name == "rescue_signal" && m_rescue->canUseReceiver()) return rescue::button(c.app, name);
@@ -7249,13 +7250,14 @@ public:
             else
                 return false;
         } else if (m_isles && (name == "cruise" || name == "model" || name == "storm")) {
-            constexpr std::array<std::pair<std::string_view, int>, 5> crafts{{{"jet", CruiserMenu::jet},
+            constexpr std::array<std::pair<std::string_view, int>, 6> crafts{{{"jet", CruiserMenu::jet},
                                                                                   {"angler", CruiserMenu::angler},
                                                                                   {"bowrider", kBowriderRoute},
                                                                                   {"day", 0},
+                                                                                  {"squall", CruiserMenu::squall},
                                                                                   {"cay172", CruiserMenu::cay}}};
             const auto it = std::ranges::find(crafts, value, &std::pair<std::string_view, int>::first);
-            if (name != "cruise" || it == crafts.end()) return false;
+            if (name != "cruise" || it == crafts.end() || home(it->second).route != it->second) return false;
             takeHelm(it->second);
         } else if (name == "cruise" && !m_strategy &&
                    (value == "spark" || value == "jet" || value == "tiki" || value == "sloop" || value == "thunder")) {
@@ -10748,6 +10750,7 @@ private:
             m_desc.level - bottomAt(berth.at) < draft || !harbour::clearToMoor(berth, homes(), m_moorings)) {
             berth = home(old);
             m_madeFast[old].reset();
+            m_craft.anchor.stow(); // she is at her berth now, not where it lies
         }
         // Detach the controls without leaving the water section, changing
         // weather, resetting the clock or destroying any of the moored models.
@@ -10841,6 +10844,7 @@ private:
             dock.model.trimCloth(sectionTime, glm::transpose(glm::mat3(f.transform)) * wind);
         }
         dock.model.hangCord(f.transform, float(sectionTime - dock.cordTime));
+        dock.model.layChain(*m_scans, f.transform, eye, coatOf(b.route), cameraCut);
         dock.cordTime = sectionTime;
         if (dock.model.aerials) bendAerials(*dock.model.aerials, f.transform, false);
         dock.model.place(*m_scans, f.transform, glm::distance(eye, glm::vec3(f.transform[3])), 0, cameraCut,
@@ -14126,7 +14130,7 @@ private:
     // or later).
     int m_stillFrames = 0;
     const bool m_spit;
-    // Free cruise in the archipelago of the strategy chart: five craft, no town.
+    // Free cruise in the great bay and the archipelago of the strategy chart: a short fleet, no town.
     const bool m_isles;
     strategy::Archipelago m_islesSea;
     unsigned m_spitCamera = 0;

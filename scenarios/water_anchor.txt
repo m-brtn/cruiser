@@ -41,3 +41,38 @@ up S
 tap X
 until anchor == 0 60
 expect boat_lamps == 63
+# Not at speed either.
+down W
+until boat_speed > 5 10
+tap X
+wait .3
+expect anchor == 0
+up W
+until boat_speed < .3 40
+# Left at anchor she keeps it until her crew comes back.
+set boat_x 0
+set boat_z -400
+set boat_yaw 0
+wait .5
+tap X
+until anchor == 2 25
+tap B
+click @fleet_angler
+until fleet_transfer == 0 5
+expect fleet_route == 14
+wait 1
+tap B
+click @fleet_squall
+until fleet_transfer == 0 5
+wait .5
+expect fleet_route == 16
+expect anchor == 2
+capture anchor_kept.png
+# Back at her berth it is on board.
+tap R
+until fleet_transfer == 0 5
+wait 1
+expect anchor == 0
+expect anchor_chain == 0
+capture anchor_home.png
+quit

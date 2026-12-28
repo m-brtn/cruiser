@@ -215,7 +215,11 @@ public:
     // the game again in the other one, on desktops.
     bool elsewhere = false;
     int elsewhereRow() const { return !elsewhere || strategy || onCall ? -1 : isles ? switchRow : mainRows + 1; }
+#if CRUISER_ISLES_ONLY
     static constexpr std::array isleRoutes{jet, angler, 5, 0, cay};
+#else
+    static constexpr std::array isleRoutes{jet, angler, 5, 0, cay, squall};
+#endif
     int nextRoute(int cruise) const {
         if (!isles) return (cruise + 1) % routeCount;
         const auto it = std::ranges::find(isleRoutes, cruise);

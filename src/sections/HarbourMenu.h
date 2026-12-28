@@ -41,6 +41,9 @@ class HarbourMenu {
         {5, "Bowrider", "Single outboard"},
         {0, "Sport Cruiser", "Twin sterndrives"},
         {7, "Cay 172", "Floatplane"},
+#if !CRUISER_ISLES_ONLY
+        {CruiserMenu::squall, "Squall 33", "Saltwind · Twin outboards"},
+#endif
     };
     std::span<const Berth> fleet = harbour;
     int count = int(std::size(harbour));
@@ -196,7 +199,7 @@ class HarbourMenu {
 
 public:
     bool open = false;
-    // The archipelago has five craft at anchor instead of the town's twelve.
+    // The archipelago has a short fleet at anchor instead of the town's twelve.
     void showIsles() {
         fleet = archipelago;
         count = int(std::size(archipelago));

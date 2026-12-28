@@ -364,7 +364,7 @@ cmake --build --preset release
 ./build/release/cruiser
 ```
 
-The game opens on its [main menu](#main-menu). **Start** leads to the [great bay](#great-bay) with five craft. The whole fleet, Last Light and Strategy are in the
+The game opens on its [main menu](#main-menu). **Start** leads to the [great bay](#great-bay) with six craft. The whole fleet, Last Light and Strategy are in the
 home lagoon: choose **Home lagoon** in the pause menu, or start with `--helm`. **Great bay** in its menu leads back.
 Each choice starts the game again. On an iPhone the game starts in the home lagoon.
 
@@ -518,9 +518,9 @@ changes the distance in metres). `set spit_bounce 1` enables the screen-space pa
 The game starts here (`build/release/cruiser`, or `--isles` with other options). A high island lies north of the archipelago, a horseshoe of 9 by
 7 km with its summit at 759 m. It holds a bay up to 5 km wide that opens towards the home waters through a mouth of
 3.3 km. The bed falls from the beaches to 30 m in the middle and 65 m at the mouth. [Saltwind yard](#saltwind-yard) lies on the west shore. A lighthouse
-stands on the western point of the mouth, and buoys mark the way in with green to port and red to starboard. All five
+stands on the western point of the mouth, and buoys mark the way in with green to port and red to starboard. All six
 craft start just inside the mouth, off its eastern headland and some 200 m from the woods. Take the Cay 172 for the
-mountains and the Jet 190 or the Bowrider for the beaches.
+mountains, the Jet 190 or the Bowrider for the beaches and the Squall 33 to cross the bay in three minutes.
 
 Saltwind works out the relief as rivers do and decides where each of the 1.85 million plants and stones stands, by height, slope,
 wind and moisture. The guide of its Highland pack (`Library/packs/highland/README.md`) names the species and their
@@ -721,18 +721,19 @@ menus, **A** to confirm and **B** to go back.
 | Sport Cruiser | **X** opens or closes the roof. **RB / LB** trim both stern drives out or in. |
 | Jet 190 | **X** unfolds or folds the top, **RB** opens or closes the gate in the windscreen. |
 | Bowrider | **X** opens or closes the gate in the windscreen. |
-| Angler, Bowrider | **RB / LB** raise or lower the outboards. Two quick presses run to the stop. |
+| Angler, Bowrider, Squall 33 | **RB / LB** raise or lower the outboards. Two quick presses run to the stop. |
+| Squall 33 | **X** slides the roof hatch. D-pad right switches the searchlight, D-pad left lets go the anchor or hauls it in. |
 | Thunder | Hold **X** for full thrust and boost. |
 | Cay 172 | **RT / LT** increase or decrease the throttle setting. Left stick banks and pitches, **LB / RB** operate the rudder and **X** cycles flaps. |
 | Fastback | **RT / LT** drive and reverse. Left stick steers. Hold **X** for the handbrake. |
 
 ### Harbour fleet
 
-In the home lagoon (`--helm`) free cruise opens aboard the Sport Cruiser by the pier. Ten boats and the Cay 172
+In the home lagoon (`--helm`) free cruise opens aboard the Sport Cruiser by the pier. Eleven boats and the Cay 172
 floatplane share the bay off Saltbay House. Use **W/S** for ahead and astern,
 **A/D** to steer and **C** to restore the chase camera.
 
-Use `--angler` or `--pilot` to take the Angler or the Pilot directly from its berth.
+Use `--angler`, `--pilot` or `--squall` to take the Angler, the Pilot or the Squall 33 directly from its berth.
 A dedicated Angler preview built with `-DCRUISER_START=angler` starts there
 with no command-line arguments. All normal launch options remain available.
 
@@ -752,6 +753,7 @@ in flight also returns to its mooring.
 | Sport Cruiser, Bowrider, Motor Yacht | [Compare sterndrives, an outboard and twin shafts](#compare-the-three-boats). |
 | Thunder | Hold **W** to accelerate, then hold either **Shift** key for turbo. On touchscreens, hold **Turbo** for full throttle and boost. |
 | Pilot, Angler | Try the flybridge launch with a single shaft and rudder, then steer the Angler's three outboards together with **A / D**. |
+| Squall 33 | [Run her at 60 knots](#squall-33), lie at anchor and look for buoys with the searchlight. |
 | Jet 190, Spark 90 | [Steer under power](#jet-propulsion-and-sailing) and try the reverse bucket. Unfold the top on Jet 190. |
 | Sloop 22, Tiki 26 | [Sail or motor](#jet-propulsion-and-sailing) a monohull and a catamaran. |
 | Cay 172 | [Take off from the bay](#fly-the-cay-172) and look back at the moorings. |
@@ -832,6 +834,33 @@ fixed to the boat while the field of view opens under boost. **C** restores
 the chase view.
 The effect is exclusive to Thunder. The [Saltwind model](assets_src/vessels/CREDITS.md)
 is a photo-based reconstruction of the modified Scarab. Turbo is a gameplay feature.
+
+### Squall 33
+
+Squall 33 is a rigid inflatable from the Saltwind yard: a deep hull inside a black tube, a wheelhouse with a cabin in
+front of it and two Saltwind 400 outboards. She reaches about 56 knots with the engines right down and 61 trimmed out by
+10°, and it takes her about half a minute.
+
+- **G** slides the roof hatch, on a gamepad **X**. The bar under the lid turns, the lid lifts to its vent and runs aft.
+- **N** switches the searchlight on the roof, on a gamepad D-pad right. In haze its beam shows in the air.
+- **X** lets go the anchor and hauls it in, on a gamepad D-pad left. The windlass pays out the chain over the roller and
+  stops at about four times the depth. The plough lies on its side until the pull of the boat digs it in. She lies to the
+  chain with one white light all round, and the engines give a gentle push at most. The gear works in up to 11 m of water
+  and at walking pace. It drags in a hard pull, and hauling in stops when the pull is too much for the windlass.
+- **E** and **Q** trim and tilt both engines, from 6° under to 64°.
+- The four displays at the helm are live: the chart, the revs of either engine, speed, depth, heading and the clock. The
+  counter overhead shows the chain that is out.
+- The aerials whip and the lead of the radio swings as the boat moves. The aerials of Angler and Sport Cruiser move in the
+  same way.
+- The wipers stay parked, and the front door stays shut.
+
+Her tube carries her only when she sits deep or leans on it. `BoatDynamics` has no such part, so `FleetBoat` adds its lift
+and the way her bow climbs and comes down again at speed. The sources of her shape and engines are in the
+[credits](assets_src/vessels/CREDITS.md). Estimates are the weights, the speeds and the pull of the windlass (0.5 m/s out,
+0.35 m/s in, 5 kN), the hold of the anchor (3.2 kN with the chain along the bed), the stiffness of the aerials and the
+brightness of the lamps.
+
+Check her with `water_squall`, `water_anchor`, `rib`, `whips` and `anchor_gear`.
 
 ### Views and graphics
 
@@ -1010,7 +1039,7 @@ Check with `water_idle`, `water_ignition`, `water_ignition_touch` and `water_dri
 
 ### Raise the outboards
 
-The three engines of **Angler** and the single one of **Bowrider** trim and tilt on their brackets.
+The three engines of **Angler**, the two of **Squall 33** and the single one of **Bowrider** trim and tilt on their brackets.
 
 | | Raise | Lower |
 | --- | --- | --- |
@@ -1811,7 +1840,7 @@ to check all packed models against the original cook and bindings.
 `CRUISER_ISLES` builds a smaller version for the browser: the great bay and the
 archipelago, with the Jet 190, Angler, Bowrider, Sport Cruiser and Cay 172. It ships only
 the fleet, the yard and the islands' plants, at every authored level except the
-closest trees, with textures of up to 1024 pixels a side. Build `host-tools` first. The build needs Emscripten.
+closest trees, with textures of up to 1024 pixels a side. The Squall 33 is not in it. Build `host-tools` first. The build needs Emscripten.
 
 ```sh
 emcmake cmake --preset web -DCRUISER_ISLES=ON

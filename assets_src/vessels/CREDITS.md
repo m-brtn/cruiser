@@ -14,6 +14,7 @@ the catalog with `python3 tools/assets/import_vessels.py`, followed by
 | sloop-22 | Mistral | L3 873P A2 | Sloop 22.blend | Catalina Yachts, Catalina 22 Sport |
 | tiki-26 | Moana | L3 874P A2 | Tiki 26.blend | James Wharram Designs, Tiki 26 study plans |
 | spark | Skipper | L3 880P A2 | Skipper.blend | 2023 Sea-Doo Spark 2up 90 |
+| squall-33 | Squall 33 | L3 330P A2 | Squall 33.blend | Rayglass Protector 330 Targa, see below |
 | thunder | Thunder | L3 881P A2 | Thunder.blend | [Scarab 43 photo profile](https://www.boatjournal.ru/boats/fiberglass/thunder) |
 
 Bowrider carries Saltwind's [Bluefin Bowrider](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/bowrider),
@@ -84,6 +85,21 @@ marine bridge sheet. Live chart and instrument data are rendered in Cruiser.
 The [Canyon 306](https://www.gradywhite.com/models/canyon-306/) and
 [280 Outrage](https://www.bostonwhaler.com/us/en/boats/outrage/280-outrage)
 informed the console and hardtop layout. All artwork is original.
+
+Squall 33 carries Saltwind's [Squall 33](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/squall-33): the hull with
+her tube, wheelhouse and cabin, and 29 members that move or hang by themselves. Her proportions follow the
+[Protector 330 Targa](https://www.rayglass.co.nz/protector/targa/330-targa/) in the builder's photographs, a
+[tour](https://my.matterport.com/show/?m=5RM21oAf3Ea) of the shorter 310 and a
+[listing](https://ancasta.com/boats-for-sale/new/power/protector/targa-330-special-r-edition/46526/). They were looked at,
+not copied: name, livery, badge, displays, seat covers, anchor and engines are Saltwind's own. `squall-33-rode` is a run of 20 links. The
+game lays it along the chain that is out.
+
+Her two outboards are the [Saltwind 400](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/saltwind-400), a V8 with
+a mount, head, rams, rods, drive and a propeller for either hand. Size, bracket and motion follow the owner's
+[manual](https://www.manualslib.com/manual/4194355/Mercury-Verado-Series.html?page=71) and photographs of the Mercury Racing
+[400R](https://www.mercuryracing.com/engines/r-series/400.html). The cowl is Saltwind's own. In calm water she reaches 56 knots with
+the engines right down and 61 at 10° of trim, against 60 to 63 reported for the R edition of the prototype. The thrust curve was
+fitted to that, so the 400 on the cowl is no measurement of the game's.
 
 Thunder uses the Saltwind `thunder` pack, including its painted port and
 starboard atlas, twin steerable nozzles and hinged reversing buckets.
