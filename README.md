@@ -709,6 +709,17 @@ the great bay. Those distances are estimates. The luminous lenses
 and their distant glints use independent ranges.
 The white light at a berth follows the game's mooring convention.
 
+On approach, the single distant view of the yard stays visible while
+the buildings load behind it. At 550 m from the quay, start up to two
+new static models per frame. Inside 510 m, show the buildings together
+as soon as they are ready. Beyond 575 m the single view takes over
+again. The four flags and the lights remain independent throughout.
+If a fast approach reaches 510 m early, request all remaining parts at once.
+These distances are estimates for streaming. The [yard
+scenario](scenarios/isles_yard_works.txt) turns away during loading
+and approaches a second time. It checks the count of hidden models
+(`yard_staged`) separately from the visible ones (`yard_visible`).
+
 Behind the sheds the survey found about 67.6 ha of connected low ground
 with a smoothed slope below 5%. An 18 m strip fits round the foothills
 for about 3,435 m with room to link up to the service lane. This is a terrain

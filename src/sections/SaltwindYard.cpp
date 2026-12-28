@@ -420,7 +420,7 @@ Result<void> Yard::load(Scene& scene) {
     return {};
 }
 
-bool Yard::stream(SceneAssets& assets, Part& part, const glm::mat4& pose, float distance) {
+bool Yard::stream(SceneAssets& assets, Part& part, const glm::mat4& pose, float distance, int* startsLeft) {
     // Hold the old cut until the next is usable, then release its reference.
     constexpr std::array ranges{27.f, 95.f, 310.f};
     int want = std::max(0, part.lod);
@@ -440,6 +440,13 @@ bool Yard::stream(SceneAssets& assets, Part& part, const glm::mat4& pose, float 
     bool change = false;
     if (want != part.lod) {
         if (part.loading < 0) {
+            if (startsLeft) {
+                if (*startsLeft == 0) {
+                    ++waiting;
+                    return false;
+                }
+                --*startsLeft;
+            }
             auto source = assets.loadModel(std::format("yard/{}-lod{}.qmodel", part.name, want));
             part.next = assets.addModel(source, pose, false);
             // The small cuts still have a silhouette. Let the renderer test
@@ -498,7 +505,7 @@ float Yard::Workshop::inSight(glm::vec3 eye, glm::vec3 lamp) const {
 
 void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float level, bool night,
                   const weather::Weather& weather, float fresher, float dt, int depthSlots) {
-    visible = waiting = 0;
+    visible = staged = waiting = 0;
     glints = false;
     const auto toQuay = glm::distance(eye, glm::vec3(quay.x, level, quay.y));
     // Pool radius and the distance over which it is worth shading that
@@ -588,15 +595,20 @@ void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float le
         }
     }
 
-    // One catalog batch replaces the static buildings across the bay.
-    // On the return trip keep that batch until the entire street is ready.
-    const bool remote = toQuay > (grouped() ? 510.f : 575.f);
+    // At sea, one catalog batch stands for the buildings. Start loading
+    // behind it 40 m before the switch. Keep the same thresholds for a
+    // visible change, even if the boat turns back halfway through.
+    constexpr float showStreet = 510.f, prepareStreet = 550.f, showFrontage = 575.f;
+    const bool remote = toQuay > (grouped() ? showStreet : showFrontage);
     bool loaded = false;
     if (remote) {
         const auto at = frontage.at + glm::vec3(0, level, 0);
         const auto pose = glm::rotate(glm::translate(glm::mat4(1), at), frontage.yaw, glm::vec3(0, 1, 0));
         loaded = stream(assets, frontage, pose, toQuay);
-        if (grouped() || toQuay > frontage.reach) localModels = false;
+        if (grouped())
+            localModels = toQuay <= (localModels ? showFrontage : prepareStreet);
+        else if (toQuay > frontage.reach)
+            localModels = false;
     } else {
         if (frontage.loading >= 0) {
             assets.removeModel(frontage.next);
@@ -606,6 +618,10 @@ void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float le
     }
     if (grouped() && (loaded || lit != night))
         assets.setInstanceColor(frontage.model, glm::vec4(1), {night ? 1.f : 0.f, 0, 0, 0});
+    // Pace new requests only while the scene still wants the distant
+    // view. A fast flyby can need the rest before the queue has drained.
+    const bool preparing = grouped() && remote;
+    int startsLeft = 2;
     for (auto& part : parts) {
         const bool fixed = !part.flag && !part.optics;
         if (fixed && !localModels) {
@@ -647,18 +663,24 @@ void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float le
         // A sphere around an 84 m pier put the entire fairway in the finest cut.
         const auto local = glm::transpose(glm::mat3(pose)) * (eye - at) - glm::vec3(0, part.half.y, 0);
         const float distance = glm::length(glm::max(glm::abs(local) - part.half, glm::vec3(0)));
-        const bool change = stream(assets, part, pose, part.optics && !night ? 1e6f : distance);
+        const bool change = stream(assets, part, pose, part.optics && !night ? 1e6f : distance,
+                                   preparing && fixed && part.lod < 0 ? &startsLeft : nullptr);
         if (part.lod < 0) continue;
-        if (change && fixed && grouped()) assets.setVisible(part.model, false);
+        if (fixed && grouped()) {
+            if (change) assets.setVisible(part.model, false);
+            ++staged;
+        } else
+            ++visible;
         if (part.optics) glints = true;
         if (part.flag) assets.setTransform(part.model, pose, change);
         if (change || part.flag || lit != night) assets.setInstanceColor(part.model, glm::vec4(1), custom);
-        ++visible;
     }
     if (grouped() && !remote && !waiting) {
         stream(assets, frontage, glm::mat4(1), 1e6f);
         for (const auto& p : parts)
             if (p.lod >= 0 && !p.flag && !p.optics) assets.setVisible(p.model, true);
+        visible += staged;
+        staged = 0;
     }
     if (grouped()) ++visible;
     lit = night;

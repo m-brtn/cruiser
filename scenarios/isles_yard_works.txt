@@ -172,16 +172,46 @@ expect yard_hulls == 0
 expect yard_pools == 0
 capture across.png
 
+# Bring the flags into range before timing the reversal.
+set drone -1690,8,-2750,270,0,40
+wait .12
+until bay_ready == 1 60
+expect yard_grouped == 1
+expect yard_staged == 0
+expect yard_visible == 6
+
+# Turn back during preload. Only the frontage, four flags and glints
+# are visible. A second approach must still be able to load every part.
+set drone -1770,8,-2750,270,0,40
+wait .08
+expect yard_grouped == 1
+expect yard_visible == 6
+expect yard_staged < 30
+expect yard_glints == 1
+set drone -1690,8,-2750,270,0,40
+wait .12
+until bay_ready == 1 60
+expect yard_grouped == 1
+expect yard_staged == 0
+expect yard_visible == 6
+
 # Cross the hand-off in both directions. The lamps do not double
 # during the overlap. Hold the current version in the dead band.
 set drone -1770,8,-2750,270,0,40
 wait .12
 until bay_ready == 1 60
 expect yard_grouped == 1
+expect yard_staged > 90
+expect yard_visible == 6
+expect yard_hulls == 6
+wait .2
+capture skyline.png
 set drone -1820,8,-2750,270,0,40
 wait .12
 until bay_ready == 1 60
 expect yard_grouped == 0
+expect yard_staged == 0
+expect yard_visible > 90
 expect yard_glints == 1
 set drone -1770,8,-2750,270,0,40
 wait .12
@@ -189,10 +219,15 @@ until bay_ready == 1 60
 expect yard_grouped == 0
 expect yard_visible > 10
 expect yard_hulls == 9
+expect yard_glints == 1
+wait .2
+capture buildings.png
 set drone -1720,8,-2750,270,0,40
 wait .12
 until bay_ready == 1 60
 expect yard_grouped == 1
+expect yard_staged == 0
+expect yard_visible == 6
 expect yard_glints == 1
 set time_of_day 11
 wait .4

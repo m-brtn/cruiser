@@ -77,7 +77,7 @@ public:
         glm::vec2 at, half;
     };
     std::vector<Wharf> wharves;
-    int visible = 0, lines = 0, hulls = 0;
+    int visible = 0, staged = 0, lines = 0, hulls = 0;
     float closest = 1.f; // minimum clearance within the last metre since taking the helm
     glm::vec2 breeze{}, fly{};
     bool lit = false, glints = false;
@@ -135,7 +135,8 @@ private:
         glm::vec3 eyePivot;
     } bitts{};
     WarpGuide guide{};
-    bool stream(quench::render::SceneAssets& assets, Part& part, const glm::mat4& pose, float distance);
+    bool stream(quench::render::SceneAssets& assets, Part& part, const glm::mat4& pose, float distance,
+                int* startsLeft = nullptr);
     std::vector<unsigned> occupied;
     std::map<std::string, float, std::less<>> relief;
     glm::vec2 signSize{};

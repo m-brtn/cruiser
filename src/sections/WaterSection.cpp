@@ -6123,6 +6123,7 @@ public:
             return least;
         }
         if (name == "yard_visible") return m_yard.visible;
+        if (name == "yard_staged") return m_yard.staged;
         if (name == "yard_lit") return m_yard.lit;
         if (name == "yard_glints") return m_yard.glints;
         if (name == "yard_pools") return m_yard.pools;
