@@ -136,6 +136,11 @@ float3 pairAt(float2 uv, float k) { return tap(uv - stride * k) + tap(uv + strid
 
 float4 blur_fs(FullscreenOut vin) : SV_Target0 {
     float2 uv = vin.uv;
+    const float3 weights = float3(.2126, .7152, .0722);
+    if (reduce < 0) {
+        float3 c = tap(uv);
+        return float4(saturate(.34 + 1.55 * c + .45 * (c - dot(c, weights))), 1);
+    }
     if (reduce > 0) {
         float3 c = 0;
         [unroll] for (int y = 0; y < 4; ++y)
@@ -150,7 +155,8 @@ float4 blur_fs(FullscreenOut vin) : SV_Target0 {
     float3 c = tap(uv) * .26656 + pairAt(uv, 1.3392) * .32303 + pairAt(uv, 3.1743) * .04369;
     if (stride.y > 0) {
         // Roll off bright reflections once, after the vertical pass, to keep white labels legible.
-        float luma = dot(c, float3(.2126, .7152, .0722));
+        float luma = dot(c, weights);
+        c += .14 * (c - luma);
         float peak = max(luma - .32, 0);
         c *= min(1., (.32 + peak / (1 + 6 * peak)) / max(luma, .001));
     }

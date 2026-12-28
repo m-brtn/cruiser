@@ -58,6 +58,8 @@ void MenuGlass::filter(app::Frame& frame, const Texture& source, const Sampler& 
     draw(source, blurred, {x, y, 1, frame.output.hdr() ? frame.output.paperWhite : 0.f});
     draw(blurred, scratch, {x, 0, 0, 0});
     draw(scratch, blurred, {0, y, 0, 0});
+    // Reuse the horizontal blur target for the brighter copy sampled along every outline.
+    draw(blurred, scratch, {x, y, -1, 0});
 }
 
 static ImVec2 im(glm::vec2 p) { return {p.x, p.y}; }
@@ -72,7 +74,21 @@ void MenuGlass::rect(ui::Canvas& c, ui::Rect r, ui::Color tint, float radius, fl
                                   IM_COL32(255, 255, 255, int(blurAlpha * opacity)), radius);
     tint.a *= opacity;
     c.rect(r, tint, radius);
-    if (blurred) c.frame(r, ui::rgb(0xffffff, .095f * opacity), 1.f, radius);
+    if (!blurred) return;
+    // The line atlas uses UVs for antialiasing. Use geometric antialiasing so the
+    // stroke can sample the colour directly beneath each point along the rim.
+    auto& list = *c.list();
+    const auto flags = list.Flags;
+    list.Flags &= ~ImDrawListFlags_AntiAliasedLinesUseTex;
+    list.PushTexture(ImTextureRef(ImTextureID(app::imguiTexture(scratch))));
+    const int first = list.VtxBuffer.Size;
+    c.frame(r, ui::rgb(0xffffff, .30f * opacity), 1.f, radius);
+    for (int i = first; i < list.VtxBuffer.Size; ++i) {
+        auto& v = list.VtxBuffer[i];
+        v.uv = {v.pos.x / window.x, v.pos.y / window.y};
+    }
+    list.PopTexture();
+    list.Flags = flags;
 }
 
 } // namespace demo

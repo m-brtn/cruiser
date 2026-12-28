@@ -33,7 +33,21 @@ tap RETURN
 wait .2
 expect menu_controls == 0
 expect option_b == 3
+click @scale_label
+wait .1
+expect option_b == 3
 expect option_d == 1
+mouse @option_a1
+wait .2
+capture steps.png
+mouse @option_d2
+wait .2
+expect option_d == 1
+capture value.png
+mouse @option_d0
+wait .2
+expect option_d == 1
+capture other.png
 click @option_d2
 wait .5
 expect option_d == 2

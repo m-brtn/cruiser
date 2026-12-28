@@ -4,6 +4,7 @@
 #include "sections/Harbour.h"
 
 #include <glm/gtc/packing.hpp>
+#include <imgui.h>
 #include <quench/app/Input.h>
 #include <quench/core/Log.h>
 #include <quench/gpu/Device.h>
@@ -269,7 +270,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
             const Point index = glm::round(world(p) / step);
             const Point offset = glm::fract(index * Point(.38197f, .61803f) + Point(index.y, index.x) * .31f);
             const Point q = p + (.24f + .52f * offset) * stride;
-            if (glm::distance(marker, q) < 90 * u || q.y < titleBottom || q.y > window.y - 72 * u ||
+            if (glm::distance(marker, q) < 90 * u || q.y < titleBottom || q.y > window.y - 82 * u ||
                 (!pad && Rect{buttons[0].min, buttons[View].max}.grown(18 * u).contains(q)))
                 continue;
             const float h = grid.height(world(q));
@@ -316,6 +317,24 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         glass.rect(c, Rect::around(p, Point(24 * u)), background, 12 * u);
         for (float x : {-5.f, 5.f}) c.line(p - Point(x, 5) * u, p + Point(x, 5) * u, white, 2 * u);
     }
+    const auto hint = [&](Point mid) {
+        const std::string_view text = rejected ? "Choose deeper, open water" : "Pick a starting point on the water";
+        auto style = type(20, white);
+        style.size *= std::min(1.f, (c.safe().size().x - 64 * u) / c.measure(style, text).x);
+        const Point size(c.measure(style, text).x + 36 * u, 44 * u);
+        glass.rect(c, Rect::around(mid, size), background, 12 * u);
+        // Centre the ink of these single-line English prompts, including descenders.
+        auto* baked = ui::font(font)->GetFontBaked(style.size);
+        float top = baked->Size, bottom = 0;
+        for (char ch : text) {
+            if (ch == ' ') continue;
+            const auto* glyph = baked->FindGlyph(ImWchar(ch));
+            top = std::min(top, glyph->Y0);
+            bottom = std::max(bottom, glyph->Y1);
+        }
+        mid.y -= .5f * (top + bottom) * style.size / baked->Size;
+        c.text(mid, style, text, {.5f, 0});
+    };
     if (pad) {
         const auto action = startFocused ? "Start" : "Pick a point";
         const char* keys[]{"LS", sony ? "L2 / R2" : "LT / RT", "Y", "A"};
@@ -350,10 +369,9 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
             pen.x += widths[i] + 8 * u;
             pen.x += c.text(pen, caption, actions[i], {0, .5f}).x + gap;
         }
-        if (rejected) label({mid.x, bar.min.y - 22 * u}, "Choose deeper, open water", white);
+        if (rejected) hint({mid.x, bar.min.y - 34 * u});
     } else {
-        if (!picks[area] || rejected)
-            label(hintAt, rejected ? "Choose deeper, open water" : "Pick a starting point on the water", white);
+        if (!picks[area] || rejected) hint(hintAt);
         glass.rect(c, {buttons[ZoomIn].min, buttons[ZoomOut].max}, background, 12 * u);
         glass.rect(c, buttons[View], background, 12 * u);
         const auto seam = buttons[ZoomIn].max - Point(.5f * buttons[0].size().x, 0);

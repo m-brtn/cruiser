@@ -50,6 +50,7 @@ private:
     struct Option {
         quench::ui::Rect card;
         std::array<quench::ui::Rect, kParts> parts{};
+        std::array<float, kParts> hover{};
         int count = 0;
         bool steps = false;
         float from = 0, to = 0; // the highlight under the chosen value, on its way from the last one
@@ -140,6 +141,11 @@ private:
     std::array<quench::ui::Rect, Sections> m_tabs{};
     std::array<float, Sections> m_tabLit{};
     glm::vec2 m_heading{};
+    bool m_single = false;
+    quench::ui::Rect m_list{};
+    float m_scroll = 0, m_scrollMax = 0;
+    float m_dragY = 0, m_dragScroll = 0;
+    bool m_dragList = false;
     std::array<int, ControlCount> m_controls{1, 1, 0, 1};
     std::array<Option, kOptions> m_options{};
 

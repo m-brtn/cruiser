@@ -423,7 +423,9 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   The preview checks for two metres of surveyed water up to 18 metres either side of the centre and leaves a buffer
   around the pier, bridge, yard, rocks and buoys. These margins are estimates for the entire fleet. The floatplane
   still needs a clear takeoff run in the chosen direction.
-- **Settings** or **F2** opens the settings page. Select a section on the left and change its values on the right.
+- **Settings** or **F2** opens the settings page. On desktop, select a section on the left and change its values on the right.
+  On mobile, select a section at the top and swipe through the single list below.
+  Point at a value or an arrow to highlight it. Click to apply the change.
   **Graphics** shares the pause menu's options. **Controls** sets map pan speed on the left stick, trigger and wheel
   zoom speed, wheel direction and the mouse hover sound for this session.
   Enter or **A** advances a value, Shift and Enter or **X** goes back. **Back**, Escape or **B** returns to the first page.
@@ -441,6 +443,7 @@ Changing boats or scenes, opening a page and going back play the full Select Pos
 [menu.hlsl](shaders/menu.hlsl) draws the background, progress bar and transition.
 In the studio and on the map, [MenuGlass](src/MenuGlass.cpp) blurs a copy of the current frame once for all
 the controls. The menu, map tools, controller guide and specifications let the filtered scene show through.
+The fill and thin outline pick up the local colours of the map and the studio.
 The arrows show their backgrounds on hover, press or keyboard focus. Loading uses its own opaque colours.
 [MainMenu.cpp](src/MainMenu.cpp) has the layout, the texts, the buttons and the states. [Slices.h](src/Slices.h) runs the
 loading in short steps between frames, while the pipelines compile on a worker (`gpu::Device::setCompileRunner`). A new

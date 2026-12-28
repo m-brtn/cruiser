@@ -62,6 +62,9 @@ wait .25
 expect menu_controls == 0
 # Render scale: 90 % at first, the arrow on the right goes to 100 %, the next one round to 50 %.
 expect option_b == 2
+touch @scale_label
+wait .1
+expect option_b == 2
 touch @option_b1
 wait .1
 expect option_b == 3

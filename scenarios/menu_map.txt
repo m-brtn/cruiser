@@ -11,6 +11,7 @@ capture bay.png
 click @map_land
 wait .1
 expect map_invalid == 1
+capture shallow.png
 expect map_picked == 0
 click @map_water
 wait .1
