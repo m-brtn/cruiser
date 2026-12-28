@@ -365,6 +365,15 @@ cmake --build --preset release
 ./build/release/cruiser
 ```
 
+To update recordings and credits next to an existing desktop executable, run
+`cmake --build --preset release --target cruiser_update_sounds`. This target skips the game and model packing.
+New playback code still needs a new executable.
+
+For code work with assets already present, configure with `cmake --preset release -DQUENCH_STAGE_DESKTOP_ASSETS=OFF`
+and build `cmake --build --preset release --target cruiser`. The setting persists. Set it back to `ON` to stage assets
+with the executable again. The default build still includes assets. To force a fresh cook of all groups, change
+`QUENCH_COOK_GENERATION` to a new value at configure time and run the default build.
+
 The game opens on its [main menu](#main-menu). **Start** leads to the [great bay](#great-bay) with six craft. The whole fleet, Last Light and Strategy are in the
 home lagoon: choose **Home lagoon** in the pause menu, or start with `--helm`. **Great bay** in its menu leads back.
 Each choice starts the game again. On an iPhone the game starts in the home lagoon.

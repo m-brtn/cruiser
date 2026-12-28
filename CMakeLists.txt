@@ -4,6 +4,12 @@ if(CMAKE_HOST_APPLE AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS" AND NOT CMAKE_OSX_D
     set(CMAKE_OSX_DEPLOYMENT_TARGET 14.0 CACHE STRING "Minimum macOS version" FORCE)
 endif()
 project(Cruiser VERSION 0.34.1 LANGUAGES C CXX)
+# A sandbox can block CMake's sysctl probe. Keep native compiler flags stable
+# across reconfiguration while respecting toolchains and universal builds.
+if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND NOT CMAKE_CROSSCOMPILING AND NOT CMAKE_OSX_ARCHITECTURES
+   AND CMAKE_HOST_SYSTEM_PROCESSOR MATCHES "^(arm64|x86_64)$")
+    set(CMAKE_OSX_ARCHITECTURES "${CMAKE_HOST_SYSTEM_PROCESSOR}")
+endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -16,7 +22,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 1667346a46382e794f2a474165cf1bee251b5dfe) # 0.45.0
+    GIT_TAG 68f8bdf2051a7d96f8c0b2bdf9306ff423f86220) # Incremental asset cooking
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -159,11 +165,15 @@ list(SORT cooked_models)
 list(JOIN cooked_models "\n" model_lines)
 file(CONFIGURE OUTPUT "${model_index}" CONTENT "@model_lines@\n" @ONLY)
 list(TRANSFORM cooked_models PREPEND "${raw_dir}/")
+# The command orders the native packer before this step. Only changes to the
+# packing rules, model format or inputs should invalidate the shared textures.
+set(pack_sources tools/PackModels.cpp src/sections/SailPrint.h
+    "${quench_SOURCE_DIR}/include/quench/assets/Model.h" "${quench_SOURCE_DIR}/src/assets/Model.cpp")
 add_custom_command(OUTPUT "${bundle_dir}.stamp"
     COMMAND ${CMAKE_COMMAND} -E rm -rf "${bundle_dir}"
     COMMAND "${pack_models}" "${raw_dir}" "${bundle_dir}" "${model_index}" "${profile}" "${finish_dir}" ${pack_options}
     COMMAND ${CMAKE_COMMAND} -E touch "${bundle_dir}.stamp"
-    DEPENDS "${pack_models}" cruiser_leaves ${house_target} cruiser_finishes "${model_index}" "${profile}" ${cooked_models}
+    DEPENDS ${pack_sources} cruiser_leaves ${house_target} cruiser_finishes "${model_index}" "${profile}" ${cooked_models}
     COMMENT "Sharing identical model textures"
     VERBATIM)
 add_custom_target(cruiser_shared DEPENDS "${bundle_dir}.stamp")
@@ -205,6 +215,18 @@ quench_add_game(cruiser
             src/sections/SpitChart.cpp
             src/sections/LastLightDisplay.cpp)
 target_link_libraries(cruiser PRIVATE quench_render quench_physics quench_ui quench_meshoptimizer)
+if(NOT CMAKE_CROSSCOMPILING AND NOT EMSCRIPTEN AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
+    # TARGET_FILE_DIR gives the desktop staging path without pulling in the executable.
+    get_target_property(sound_dir cruiser_sounds QUENCH_COOK_OUTPUT_DIR)
+    add_custom_target(cruiser_update_sounds
+        COMMAND "${CMAKE_COMMAND}" -E copy_directory_if_different "${sound_dir}/sounds"
+                "$<TARGET_FILE_DIR:cruiser>/assets/sounds"
+        COMMAND "${CMAKE_COMMAND}" -E copy_if_different "${CMAKE_CURRENT_SOURCE_DIR}/assets_src/sounds/CREDITS.md"
+                "$<TARGET_FILE_DIR:cruiser>/assets/sounds/CREDITS.md"
+        COMMENT "Updating recordings and sound credits"
+        VERBATIM)
+    add_dependencies(cruiser_update_sounds cruiser_sounds)
+endif()
 set(CRUISER_START "" CACHE STRING "Cruise to open in a no-argument demo build")
 if(CRUISER_START)
     if(NOT CRUISER_START MATCHES "^(rescue|angler|pilot|saltbay|saltmarsh|bowrider|yacht|jet|spark|sloop|tiki|thunder|squall|cay172|fastback)$")
