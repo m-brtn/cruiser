@@ -436,6 +436,8 @@ quench_add_shaders(cruiser NAME demo_bowwater SOURCE shaders/bowwater.hlsl
     ENTRIES bow_vs:vertex bow_fs:fragment)
 quench_add_shaders(cruiser NAME demo_wetglass SOURCE shaders/wetglass.hlsl
     ENTRIES drop_vs:vertex drop_fs:fragment fine_vs:vertex fine_fs:fragment pane_vs:vertex pane_fs:fragment)
+quench_add_shaders(cruiser NAME demo_bowfan SOURCE shaders/bowfan.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_slam SOURCE shaders/slam.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_cayprop SOURCE shaders/cayprop.hlsl

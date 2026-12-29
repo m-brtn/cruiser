@@ -23,6 +23,8 @@ wait 3
 expect boat_speed > 11
 expect slam_speed < 2.4
 expect slam_height < .5
+expect bow_press > .95
+expect bow_pit == 0
 # A small hop.
 set boat_drop .7
 wait .6
@@ -34,7 +36,10 @@ expect slam_bursts == 0
 # A fall as from a storm wave.
 camera -140 6 12
 set boat_drop 2.6
-wait 1.1
+wait .3
+# In the air she presses no wave ahead of her.
+expect bow_press == 0
+wait .8
 expect slam_speed > 4
 expect slam_speed < 6.5
 expect slam_volume > 2
