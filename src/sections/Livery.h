@@ -1,5 +1,7 @@
 #pragma once
 
+#include "PilotSurfaces.h"
+
 #include <array>
 #include <string_view>
 
@@ -48,7 +50,9 @@ constexpr int count(ShowModel model) {
 constexpr float studioFlag = 4096.f;
 constexpr float code(ShowModel model) { return 1.f + int(model); }
 constexpr bool pilotUpper(std::string_view name) {
-    return name == "Pilot / Coaming" || name == "Pilot / Landing";
+    for (auto slot : pilotfinish::upper)
+        if (name == pilotfinish::finishes[slot].name) return true;
+    return false;
 }
 constexpr ShowModel finish(std::string_view path, std::string_view name) {
     if (path.starts_with("vessels/sport-cruiser-") && (name == "Cruiser / Enamel" || name == "Locker / Lid"))

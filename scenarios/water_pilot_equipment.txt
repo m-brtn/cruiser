@@ -42,6 +42,7 @@ capture raft-shell.png
 camera 0 43.298645 2 -59.861 2.400398 -518.138578
 wait .28
 until textures_changing == 0 24
+# The white aft edge of the coaming reflects on the smooth strip at upper left.
 capture raft-id.png
 camera 180 43.298645 2 -59.255 2.400398 -516.319422
 wait .28
@@ -69,6 +70,19 @@ capture bridge-starboard.png
 camera 51.492728 17.355309 2 -59.559806 3.434407 -519.053537
 wait .28
 capture bridge-rail.png
+# Smooth waterways round the arch feet, the ladder and the two tread fields.
+camera -39.289407 30.04325 2 -60.338678 2.374693 -519.121949
+wait .19
+capture landing-port.png
+camera -7.536074 41.098786 2 -60.667336 2.897281 -517.499137
+wait .19
+capture landing-aft.png
+camera 36.447517 22.654587 2 -59.528497 2.604651 -518.819673
+wait .19
+capture landing-arch.png
+camera 7.017448 55.153582 2 -60.138612 3.937627 -517.297197
+wait .19
+capture landing-field.png
 # Inspect small print and rolled edges with the original mip pyramid resident.
 camera 0 52.244507 2 -59.861 2.104738 -518.062586
 set texture_fit off

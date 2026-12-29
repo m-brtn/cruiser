@@ -1687,7 +1687,7 @@ public:
                 if (livery::pilotUpper(spec.name)) {
                     desc.waterLight = false;
                     applyLivery(desc, ShowModel::Pilot);
-                    m_pilotUpper[i == pilotfinish::Landing] = desc;
+                    m_pilotUpper[i] = desc;
                 }
                 const auto id = s.addMaterial(desc);
                 m_pilotKit[i] = {spec.name, id};
@@ -8293,7 +8293,7 @@ private:
     MaterialId m_pilotPanel{};
     MaterialId m_pilotCordage{};
     std::array<BoatModule::Finish, pilotfinish::finishes.size()> m_pilotKit{};
-    std::array<MaterialDesc, 2> m_pilotUpper{};
+    std::array<MaterialDesc, pilotfinish::upper.size()> m_pilotUpper{};
     MaterialDesc anglerPaint(bool player = false) const {
         auto paint = m_yachtPaint;
         const auto& wrap = m_liveries[int(ShowModel::Angler)];
@@ -8558,7 +8558,8 @@ private:
                              m_pilotKit[pilotfinish::DeckGrip],
                              {"Pilot / Cabin sole", sole},
                              m_pilotKit[pilotfinish::Lettering], m_pilotKit[pilotfinish::Landing],
-                             m_pilotKit[pilotfinish::Coaming], m_pilotKit[pilotfinish::Canister],
+                             m_pilotKit[pilotfinish::Coaming], m_pilotKit[pilotfinish::Waterway],
+                             m_pilotKit[pilotfinish::Canister],
                              m_pilotKit[pilotfinish::Buoy], m_pilotKit[pilotfinish::Reflector],
                              m_pilotKit[pilotfinish::Brushed], m_pilotKit[pilotfinish::Cradle],
                              m_pilotKit[pilotfinish::Lashing], m_pilotKit[pilotfinish::PackingStrap],
@@ -9058,9 +9059,9 @@ private:
                 m_scene->setMaterial(m_anglerFinish, anglerPaint());
                 m_scene->setMaterial(m_playerAngler, anglerPaint(true));
                 m_scene->setMaterial(m_pilotFinish, pilotPaint());
-                for (auto slot : {pilotfinish::Coaming, pilotfinish::Landing})
+                for (auto slot : pilotfinish::upper)
                     if (const auto id = m_pilotKit[slot].material) {
-                        auto& desc = m_pilotUpper[slot == pilotfinish::Landing];
+                        auto& desc = m_pilotUpper[slot];
                         applyLivery(desc, ShowModel::Pilot);
                         m_scene->setMaterial(id, desc);
                     }

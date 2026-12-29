@@ -39,11 +39,20 @@ struct Finish {
     }
 };
 
-enum Slot { Coaming, Landing, Canister, Buoy, Cradle, Brushed, Reflector,
+// The painted finishes come first so the fleet can index its live coats directly.
+enum Slot { Coaming, Landing, Waterway, Canister, Buoy, Cradle, Brushed, Reflector,
             PackingStrap, Lashing, Lettering, DeckGrip };
+inline constexpr std::array upper{Coaming, Landing, Waterway};
+static_assert([] {
+    for (std::size_t i = 0; i < upper.size(); ++i)
+        if (upper[i] != i) return false;
+    return true;
+}());
 inline constexpr std::array finishes{
     Finish{"Pilot / Coaming", Laminate, .50f},
-    Finish{"Pilot / Landing", Grit, .66f},
+    Finish{"Pilot / Landing", Grit, .405f},
+    // At mean roughness-map G of .82 the smooth gelcoat reflects at .21.
+    Finish{"Pilot / Waterway", Laminate, .255f},
     Finish{"Pilot / Canister", Laminate, .52f},
     Finish{"Pilot / Buoy", Polymer, .616f},
     Finish{"Pilot / Cradle", Polymer, .689f},
