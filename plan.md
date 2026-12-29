@@ -194,6 +194,20 @@ drives on the speedboat when sizing per-engine state and effects.
 
   [Listen to the water](README.md#listen-to-the-water) · [Contact](src/sections/WaveContact.h) · [Sound rules](AGENTS.md#water-against-the-hull)
 
+- [ ] **The sound of rain and spray.**
+  - [ ] Give rain on the windscreen, hard roof, canvas and deck distinct sounds. Follow the
+    local rainfall and the shelter over each surface as the roof or hatch opens.
+  - [ ] Let rain patter on the sea around the boat and on nearby surfaces such as the planks
+    of a pier. Sample [passing showers](README.md#passing-showers) where the rain lands.
+    At a berth the pier should be audible on its own side. As the boat pulls away, its sound
+    should recede while the rain on the sea continues.
+  - [ ] Play the sound of spray landing aboard even in clear weather. Match the timing,
+    position and weight of each splash to the water hitting the glass, roof or deck.
+    Keep it distinct from the hull strike and the [spray falling back into the sea](README.md#listen-to-the-water).
+  - [ ] [Preview each sound in chat for approval](AGENTS.md#sound-approval) before adding it
+    to Saltwind. Listen from an open helm, inside the cabin and from chase in drizzle,
+    a downpour and a shower passing over the pier and the boat in turn.
+
 - [ ] **Rain, runoff and working wipers across the fleet.** Squall 33, Angler and Sport Cruiser have the running water, the wet view and the wipers,
   Jet 190 and Bowrider the water without wipers, which goes with [the gate in their windscreens](README.md#water-on-the-windscreen).
   Bring them to the other boats one at a time, each with the [boat-water skill](.agents/skills/boat-water/SKILL.md) and a table in
