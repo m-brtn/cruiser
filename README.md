@@ -1448,7 +1448,7 @@ and what is in the air. `bow_blows`, `bow_met` (m/s), `bow_litres` and `bow_drop
 ### Water on the boats
 
 Take any boat out at speed and look along her side when you stop. Spray leaves drops on the paint, the steel and the
-glass, darkens teak and canvas, and dries off in about four minutes. Slow running in a calm hardly wets her, a rough
+glass, darkens teak and canvas, and dries off in some ten minutes. Slow running in a calm hardly wets her, a rough
 sea does it within seconds. Rain wets every boat from above, also at her berth, but not under a roof or behind glass.
 A boat that has been under a [passing shower](#passing-showers) takes its water along and dries in the sun beyond it.
 
@@ -1459,10 +1459,19 @@ sit on the surface itself, in metres and in the frame of the boat. They stay rou
 and at every level of detail, and stay in place when she heels. The largest are 9 mm across on a level deck and about 4 mm on
 the side of a hull, where heavier ones would run off.
 
+On Squall 33 water also runs. A sea that comes over her bow goes aft over the tubes, the foredeck, the wheelhouse, the roof and
+the side windows as one clear sheet, down with its weight and aft with the air. It is thickest at its front, thins and tears into
+fingers within a few seconds, sooner on a wall than on a deck. What it has reached stays wet for minutes: darker, with a gloss, and with
+thin winding threads running down whatever is steep. The roof dries first. How far up and aft a sea gets depends on the blow. Her
+wheelhouse stays dry inside.
+
 These are simplifications and estimates:
 
-- Drops stand, shrink and give way to new ones. They do not run, merge or follow the wind. The
+- Drops stand, shrink and give way to new ones. They do not merge. The
   [windscreen of Squall 33](#water-on-the-windscreen) is the exception.
+- The running sheet is drawn from the time and size of the last two seas, not followed drop by drop. Its speed, its
+  thickness and the time it takes to tear are estimates. It does not gather in corners or pour off an edge. The other boats have
+  no running water yet.
 - The angles at which a drop meets gelcoat, the drying time, how far the spray flies and the speeds at which it starts
   are estimates. The devlog of [26 December](devlog/2026-12-26.md#water-on-every-boat) has the sources.
 - A drop on glass shows a bright and a dark half in place of a true picture of the view behind it. Drops smaller than a pixel
@@ -1471,6 +1480,7 @@ These are simplifications and estimates:
 - The rain of a shower covers a boat within half a minute and dries off within some six minutes, on every finish alike. Teak really stays dark for longer.
 
 In scenarios `boat_wet` sets and reads the water of the current boat from 0 to 1, `boat_drops` reads the clock of her drops.
+`sea_over 1.6` sends a sea over the bow of Squall 33, so many mm deep on the foredeck.
 
 ### Water on the windscreen
 
@@ -1479,11 +1489,12 @@ as single drops. Small ones cling. Larger ones run, take in what they meet and d
 and break up into beads once they run dry. The boat's own motion pulls at them.
 Slow ahead the water runs down. At some 25 to 30 knots through the air the larger drops turn and climb. Faster still the air parts
 on the middle of the front and drives them up and out to the sides with short tails, while the finest stay where they are.
-A sea over the bow covers the glass and runs off in folds. The view through all of it is bent by its slope.
+A sea over the bow covers the glass, comes down it in folds and is off by itself in about a second and a half, also with the
+wipers at rest. A few drops stay. The view through all of it is bent by its slope.
 
 The wipers sweep the water up, carry it along and leave it at the end of the stroke. There it runs down as a rivulet along each
 side of the wiped field. Off the lower edge it runs in streams. A sea goes the same way: the blade takes it off the glass and the
-strip behind it is clear until more comes over the bow.
+strip behind it is clear. While the sea still pours over the glass, the strip closes again within a second.
 
 [`WetPane.h`](src/sections/WetPane.h) follows the water in metres of the pane and knows neither the renderer nor the boat. Every
 cubic millimetre that lands is on the glass, has run off or has dried. [`ScreenWipers.h`](src/sections/ScreenWipers.h) has the motion
@@ -1497,9 +1508,11 @@ These are simplifications and estimates:
 - The angles at which water meets marine glass, its speed on it, the share of the wind that reaches a drop, how long the glass
   stays wet, and the size and speed of the swellings in a rivulet are estimates.
 - A blade carries at most 40 mm³ of a sea to each of its 48 parts and throws the rest off the glass at once, an estimate.
+- How slowly the strip behind a blade closes under a pouring sea is an estimate. The water that would close it at once leaves the glass.
 - How much spray a blow sends onto the glass is an estimate from the water over the bow. The roof visor shelters nothing yet.
 - The interval rests for four seconds, an estimate. Dealers list the two speeds for a comparable motor.
-- Her side windows and the glass of the other boats keep the standing drops of the shared system.
+- Her side windows have the sheet and the threads of [the shared system](#water-on-the-boats), which do not bend the view. The glass
+  of the other boats keeps its standing drops.
 - The wipers are silent so far.
 
 In scenarios `wipers` sets the pace from 0 to 3, `glass_wet` puts so many mm of water on the glass at once and `wiper_placed` holds

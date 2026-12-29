@@ -100,9 +100,13 @@ int main() {
     // She dries in minutes, and the drops stand still while she does.
     const Coat wet = sail({}, 12, 14, .5f, 0, 60);
     const Coat later = sail(wet, 60, 0, .5f, 0, 60);
-    check(later.wet < wet.wet && later.wet > .4f * wet.wet, "half dry after a minute", later.wet);
+    check(later.wet < wet.wet && later.wet > .7f * wet.wet, "still wet after a minute", later.wet);
     check(later.clock == wet.clock, "the drops stand still in dry air", later.clock - wet.clock);
-    check(sail(wet, 900, 0, .5f, 0, 60).wet == 0.f, "dry after a quarter of an hour");
+    check(sail(wet, 600, 0, .5f, 0, 60).wet < .1f, "nearly dry after ten");
+    check(sail(wet, 1800, 0, .5f, 0, 60).wet == 0.f, "dry after half an hour");
+    Coat over;
+    over.flood(1.6f);
+    check(over.wet == 1.f, "a sea over the bow wets all of her", over.wet);
 
     // Rain replaces the drops of a moored boat too. The rest of the rain is the shader's.
     const Coat rained = sail({}, 10, 0, .1f, 1, 60);
@@ -133,7 +137,8 @@ int main() {
     // BoatWater.hlsli).
     Seas seas;
     const glm::vec4 lamps(.9996f, .5f, 7.f, 1027.f);
-    check(seas.over(lamps, 100.) == lamps, "without a sea nothing changes");
+    const glm::vec4 calm = seas.over(lamps, 100.);
+    check(unsigned(calm.x) == 128u && calm.w == lamps.w, "without a sea there is only the air", calm.x);
     seas.air = 17.3f;
     seas.strike(100.05, .5f);
     seas.strike(100.2, .6f);

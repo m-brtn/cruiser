@@ -144,6 +144,15 @@ that version. Only then add it to the catalog.
 - Under [passing showers](README.md#passing-showers) each boat carries rain of her own (`Coat::soaked`), packed into the same
   number as the spray. A shader reads both with `boatWet` and never takes `custom.y` as it is. A new route needs her place
   in `wetBoats`. Take her through a shower and look at her before it, in it and two minutes after it.
+- Water that runs over a boat is `boatwater::Seas` and `boatSea` in the shader. So far only Squall 33 has it. Her seas ride on the
+  heading and the lamp switches in `custom.x` and `custom.w`: read the heading with `sin` and `cos` or `frac`, the switches by bits.
+  Another boat needs her wheelhouse in `boatwater::cabin`, a call of `boatSea` ahead of `boatWater`, and `custom.x` free of other uses.
+- The maintainer's rules for that water: clear, with no white in it at all. No line of light is brighter than the dry finish. She
+  stays wet for minutes after it. The way it
+  runs turns gently round a tube or an edge. The first draft had one fixed direction for each side of the boat, and the break
+  between them was rejected, as were long streaks like a stretched texture. So its pattern lives in space, not on faces.
+  Judge it at two scales: close by at rest with `sea_over`, and from six metres in a storm. What looked right close by was
+  invisible from there.
 - Look at her wet from half a metre: on the side, over a rounded edge, on steel, on glass from both sides, on teak and cushions.
   Then in rain, under her roof, at night and heeled. The dials stay dry.
 - Run boat_water and water_drops.
@@ -156,6 +165,10 @@ that version. Only then add it to the catalog.
   - per wiper the shaft, the pin of the link, the reach of the arms, both ends of the sweep and the rubber along the blade;
   - each arm, link and blade as a member of its own.
 - One motion moves the blades and clears the glass. Never clear it by a mask or a timer.
+- The blade leaves a clear strip also while a sea still pours over the glass (`WetPane::closes`). When the strip filled up at once,
+  the maintainer saw wipers that pass and take nothing away.
+- A sea leaves the glass by itself, wipers or not (`WetPane::drain`). The maintainer rejected a pane that stayed flooded until the
+  blade came. Keep each share that moves on bounded: an open one made a grid of full and empty cells.
 - Every kind of water on the glass has a place on it, a sea over the bow too (`Cell::film`), so that the blade takes it. One level
   for the whole pane closed again behind the blade, and the maintainer saw a wiper that did not wipe.
 - The maintainer's rules for the picture: water runs in streams, not in drops only. Along each side of the wiped field stands

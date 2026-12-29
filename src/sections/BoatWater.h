@@ -121,12 +121,15 @@ struct Coat {
     void update(float dt, float speed, float sea, float rain) {
         const float run = glm::smoothstep(1.5f, 13.f, std::abs(speed));
         const float thrown = run * (.42f + .58f * std::clamp(sea / .8f, 0.f, 1.f));
-        // Spray wets a hull within seconds. In a sea breeze she takes some four minutes to dry.
-        const float pace = thrown > wet ? 3.5f : 95.f;
+        // Spray wets a hull within seconds. She stays wet for minutes and takes some ten to dry.
+        const float pace = thrown > wet ? 3.5f : 240.f;
         wet += (thrown - wet) * (1.f - std::exp(-dt / pace));
         if (thrown <= 0.f && wet < 1e-3f) wet = 0.f;
         clock += dt * (thrown / 2.6f + rain / 7.f);
     }
+
+    // A sea came over her, mm deep on the foredeck.
+    void flood(float mm) { wet = std::max(wet, glm::smoothstep(0.f, 1.2f, mm)); }
 
     // rain: 0 to 1, what falls on her now out of a shower. Half a minute of it covers her. In sun and wind she is dry
     // some six minutes later (an estimate: thin water on warm gelcoat, for teak it is short).
@@ -173,10 +176,10 @@ struct Seas {
     void clear() { *this = {}; }
     glm::vec4 over(glm::vec4 lamps, double now) const {
         const unsigned a = last.size(now), b = before.size(now);
-        const unsigned wind = unsigned(std::clamp(air, 0.f, 31.f) + .5f);
+        const unsigned wind = unsigned(std::clamp(air, 1.f, 31.f) + .5f); // never 0: this boat has running water
         const unsigned x = (a ? last.step() + 32u * a : 0u) + 128u * wind, w = b ? before.step() + 32u * b : 0u;
         // The heading keeps off the whole numbers, or the interpolation across a triangle takes it over one.
-        if (x > 0) lamps.x = std::clamp(lamps.x, .002f, .998f) + float(x);
+        lamps.x = std::clamp(lamps.x, .002f, .998f) + float(x);
         lamps.w += 2048.f * float(w);
         return lamps;
     }

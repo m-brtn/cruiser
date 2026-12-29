@@ -254,6 +254,7 @@ private:
     float m_quiet = 100.f;               // s since the last of a sea came over
     std::vector<char> m_torn;            // where it has torn and left its drops
     std::vector<float> m_tears, m_gives; // mm of it at which it tears, and what a cell hands on
+    std::vector<float> m_wiped;          // when the blade was here last, kept from the first sea on
     P m_ran{};
     double m_landed = 0, m_drained = 0, m_dried = 0;
     std::uint32_t m_seed = 0x5eed;
@@ -441,10 +442,15 @@ private:
         // A sea that comes over at once is no longer drops. It stands on the glass as a sheet and runs off.
         const float wave = std::max(air.spray - .05f, 0.f) * tick;
         if (wave > 0) {
-            std::size_t cells = 0;
+            double cells = 0;
+            m_wiped.resize(m_cells.size(), -10.f);
             for (std::size_t i = 0; i < m_cells.size(); ++i)
-                if (m_inside[i]) m_cells[i].film += wave, ++cells;
-            m_landed += double(wave) * kCell * double(cells);
+                if (m_inside[i]) {
+                    const float takes = closes(i);
+                    m_cells[i].film += wave * takes;
+                    cells += takes;
+                }
+            m_landed += double(wave) * kCell * cells;
             m_sheet += wave;
         }
         const auto shower = [&](float& owed, float rate, float fine, float coarse_, float largest, auto&& where) {
@@ -472,6 +478,13 @@ private:
             drain(wave > 0);
         else
             m_ran = {};
+    }
+
+    // The strip behind a blade closes slowly while a sea still pours over it: the rubber and the air it drags along
+    // throw the water aside for a moment (the times are estimates). 0 right behind the blade, 1 where the glass takes
+    // it all.
+    float closes(std::size_t i) const {
+        return m_wiped.empty() ? 1.f : glm::smoothstep(.15f, .85f, m_time - m_wiped[i]);
     }
 
     // A sea runs off by itself, wiper or not. A film moves with the square of its thickness (Nusselt), so it thins from
@@ -545,8 +558,12 @@ private:
                             const auto hand = [&](int to, int up, float share) {
                                 if (to < 0 || up < 0 || to >= m_columns || up >= m_rows || !m_inside[index(to, up)])
                                     lost += share;
-                                else
-                                    m_gives[index(to, up)] += share;
+                                else {
+                                    const std::size_t next = index(to, up);
+                                    const float takes = closes(next);
+                                    m_gives[next] += share * takes;
+                                    lost += share * (1.f - takes);
+                                }
                             };
                             hand(x + dx, y, out * aside);
                             hand(x, y + dy, out * (1.f - aside));
@@ -903,6 +920,7 @@ private:
                     m_drained += all - part;
                 }
                 c = {.smear = 1};
+                if (!m_wiped.empty()) m_wiped[index(x, y)] = m_time;
             }
         // The water in front of it runs down along the rubber and leaves it at the foot.
         const float runs = std::min(1.f, .45f * tick * bins / length);

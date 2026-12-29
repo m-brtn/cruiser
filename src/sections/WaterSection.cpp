@@ -7280,8 +7280,7 @@ public:
         } else if (name == "glass_wet" && number) {
             for (auto& pane : m_glass.pane) pane.water.scatter(*number);
         } else if (name == "sea_over" && number) { // mm of a sea that comes over the bow now
-            m_splashes.push_back({2.6f / std::max(m_boatSpeed, 4.f), float(*number)});
-            m_seas.strike(sectionTime, float(*number));
+            seaOver(float(*number));
         } else if (name == "searchlight" && flag) {
             m_craft.lamps.search = *flag;
         } else if (name == "anchor" && flag) {
@@ -12787,6 +12786,12 @@ private:
     boatwater::Finishes m_wetFinishes;
     std::array<boatwater::Coat, CruiserMenu::routeCount> m_coats;
     boatwater::Coat m_ashore; // the launches without a route
+    // mm: how deep it lies on the foredeck.
+    void seaOver(float mm) {
+        m_splashes.push_back({2.6f / std::max(m_boatSpeed, 4.f), mm});
+        m_seas.strike(sectionTime, mm);
+        if (m_craft.type == FleetBoat::Squall) m_coats[std::size_t(aboard())].flood(mm);
+    }
     const boatwater::Coat& coatOf(int route) const {
         return route >= 0 && route < int(m_coats.size()) ? m_coats[std::size_t(route)] : m_ashore;
     }
@@ -12852,9 +12857,7 @@ private:
         const float litres = 1e3f * blow.volume;
         if (litres > m_glassSpray) {
             const float over = glm::smoothstep(1.5f, 4.5f, blow.speed) * glm::smoothstep(2.f, 11.f, m_boatSpeed);
-            const float mm = .010f * over * (litres - m_glassSpray);
-            m_splashes.push_back({2.6f / std::max(m_boatSpeed, 4.f), mm});
-            m_seas.strike(sectionTime, mm);
+            seaOver(.010f * over * (litres - m_glassSpray));
             m_glassSpray = litres;
         }
         for (auto& s : m_splashes) {

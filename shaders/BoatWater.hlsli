@@ -216,7 +216,6 @@ struct WaterSheet {
     float3 tilt;  // what it adds to the unit normal
     float cover;  // the share of the surface under it
     float gather; // how much light its folds throw together there
-    float foam;
 };
 
 // The sheet on a surface. flow: m/s along it, slope: 0 a deck, 1 a wall, age: s since the water came to this place, size: as
@@ -226,7 +225,8 @@ void sheetOn(inout WaterSheet w, float share, float3 p, float3 n, float3 flow, f
              float stir, float pixel) {
     // A film thins with the root of the time and faster on a wall, and it tears where it is thinnest.
     const float lasts = lerp(2.4,1.3,slope)*(0.75+0.25*size)/(1.0+0.02*air);
-    const float level = 1.0-0.98*age/lasts-0.9*(1.0-smoothstep(0.0,0.22,age));
+    // A few fingers go on for as long as the sea is known.
+    const float level = 1.0-1.38*(1.0-exp(-age/lasts))-0.9*(1.0-smoothstep(0.0,0.22,age))-0.7*smoothstep(4.2,5.6,age);
     [branch] if (level < -0.75) return;
     static const float period = 0.6;
     const float3 seen = 1.0-smoothstep(0.25,0.7,pixel*float3(6.0,14.0,33.0));
@@ -266,12 +266,8 @@ void sheetOn(inout WaterSheet w, float share, float3 p, float3 n, float3 flow, f
     // It stands on the finish with a rounded edge.
     const float edge = 4.0*cover*(1.0-cover)*(1.0-smoothstep(0.007,0.020,pixel));
     tilt += field.yzw*(0.45*edge/max(length(field.yzw),3.0));
-    // Clear water. A little froth rides on the crests of its front and is gone at once.
-    const float white = exp(-age/0.30)*(0.14+0.10*size);
-    const float foam = white > 0.01 ? white*smoothstep(0.1,0.9,lines) : 0.0;
     w.tilt -= share*cover*(tilt-n*dot(tilt,n));
     w.gather += share*cover*(lines*saturate(1.4*high)-0.8*edge);
-    w.foam += share*cover*foam;
     w.cover += share*cover;
 }
 
@@ -280,7 +276,6 @@ WaterSheet boatSheet(float3 p, float3 n, float3 up, float4 boat, BoatSeas seas, 
     w.tilt = 0.0;
     w.cover = 0.0;
     w.gather = 0.0;
-    w.foam = 0.0;
     // It comes from ahead and above. What faces aft lies in the lee, and nothing gets under a ceiling.
     const float faces = smoothstep(-0.45,-0.05,dot(n,float3(0.0,0.54,-0.84)))*(1.0-boatIndoors(p,boat));
     [branch] if (faces <= 0.0 || max(seas.size.x,seas.size.y) <= 0.0) return w;
@@ -296,7 +291,7 @@ WaterSheet boatSheet(float3 p, float3 n, float3 up, float4 boat, BoatSeas seas, 
     const float slope = sqrt(saturate(1.0-dot(n,up)*dot(n,up)));
     [unroll] for (uint k = 0u; k < 2u; ++k) {
         const float a = age[k], share = faces*reach[k]*(k == 0u ? 1.0 : saturate(1.0-w.cover));
-        [branch] if (a <= 0.0 || a > 5.0 || seas.size[k] <= 0.0 || share <= 0.02) continue;
+        [branch] if (a <= 0.0 || a > 5.7 || seas.size[k] <= 0.0 || share <= 0.02) continue;
         sheetOn(w,share,p+5.0*float(k),n,flow,slope,a,seas.size[k],seas.air,stir,pixel);
     }
     w.tilt -= n*dot(w.tilt,n);
@@ -335,10 +330,10 @@ float3 threadOn(float2 q, float spacing, float wide, float amount, float pixel, 
     return float3(clamp(x,-1.0,1.0)*0.62,0.5*head,1.0)*cover;
 }
 
-void boatThreads(inout WaterBeads w, float3 p, float3 n, float3 up, float amount, float air, float pixel) {
+void boatThreads(inout WaterBeads w, float3 p, float3 n, float3 up, float amount, float air, float pixel, bool pane) {
     const float slope = sqrt(saturate(1.0-dot(n,up)*dot(n,up)));
     amount *= smoothstep(0.30,0.75,slope);
-    [branch] if (amount < 0.02 || pixel > 0.007) return;
+    [branch] if (amount < 0.02 || pixel > 0.012) return;
     const bool side = abs(n.x) > abs(n.z);
     // The air of the way bends them aft. Upright threads dry up as she gathers way before the leaning ones start, so that
     // no thread turns and no two cross.
@@ -347,7 +342,13 @@ void boatThreads(inout WaterBeads w, float3 p, float3 n, float3 up, float amount
     [branch] if (amount < 0.02) return;
     const float2 to = normalize(float2(k == 0u ? 0.03 : 0.75,-1.0));
     const float3 along = side ? float3(0.0,to.y,to.x) : float3(0,-1,0), across = side ? float3(0.0,to.x,-to.y) : float3(1,0,0);
-    const float3 t = threadOn(float2(dot(p,across),dot(p,along)),0.062,0.0021,amount,pixel,k);
+    const float2 q = float2(dot(p,across),dot(p,along));
+    float3 t = threadOn(q,0.062,0.0021,amount,pixel,k);
+    // A hull carries off more water than a pane, some of it in broader streams.
+    [branch] if (!pane) {
+        const float3 broad = threadOn(q+0.31,0.19,0.0042,0.8*amount,pixel,k+2u);
+        t = broad.z > t.z ? broad : t;
+    }
     [branch] if (t.z > w.cover) {
         const float3 tilt = t.x*across+t.y*along;
         w.tilt = lerp(w.tilt,(tilt-n*dot(tilt,n))/max(t.z,1e-3),t.z);
@@ -370,7 +371,7 @@ void ownRain(inout QuenchSurface s, QuenchSurfaceInput i, float kind, float own,
 
 // The water on a finish. kind: WATER_*, boat: as in sprayReach, state: x what boatWet reads, y the clock.
 // Returns the drops for what the caller has to do itself (a pane of glass).
-static float boatAir = 0.0, boatCovered = 0.0; // from boatSea, for a boat that takes seas
+static float boatAir = -1.0, boatCovered = 0.0; // from boatSea, for a boat that takes seas
 
 WaterBeads boatWater(inout QuenchSurface s, QuenchSurfaceInput i, float kind, float4 boat, float2 state) {
     WaterBeads w;
@@ -417,15 +418,33 @@ WaterBeads boatWater(inout QuenchSurface s, QuenchSurfaceInput i, float kind, fl
         const float3 outward = behind ? -i.normal : i.normal;
         amount = 1.0-(1.0-amount)*(1.0-saturate(1.2*fallen)*open*lerp(0.55,1.0,saturate(outward.y)));
     }
+    // Where seas come over her, all that lies outside stays wet long after they have run off: a thin film that darkens the
+    // finish and mirrors the sky, with threads running down. The roof is the first to dry.
+    float soaked = 0.0;
+    [branch] if (boatAir >= 0.0 && on.x > 0.0) {
+        const float from = lerp(0.03,0.42,saturate((p.y-boat.w-0.5)/1.4));
+        soaked = smoothstep(from,from+0.22,on.x)*smoothstep(-0.6,-0.1,n.y-0.4*n.z)*(1.0-boatIndoors(p,boat));
+        amount = max(amount,0.85*soaked);
+        [branch] if (!pane && soaked > 0.0) {
+            const float film = soaked*(1.0-boatCovered), pale = saturate(1.4*dot(s.albedo,float3(0.21,0.72,0.07)));
+            const float3 ripple = waterFold3(p*float3(11.0,6.0,11.0),46u).yzw*(1.0-smoothstep(0.02,0.06,pixel));
+            s.normal = normalize(s.normal-lerp(0.014,0.008,pale)*film*mul(ripple-n*dot(ripple,n),i.axes));
+            s.albedo *= lerp(1.0,kind > 1.5 ? 0.66 : 0.84,film);
+            s.roughness = lerp(s.roughness,min(s.roughness,0.3),0.7*film);
+            s.coat = lerp(s.coat,1.0,film);
+            s.coatRoughness = lerp(s.coatRoughness,min(s.coatRoughness,0.09),film);
+            s.coatReflectance = lerp(s.coatReflectance,0.02,film*(1.0-s.coat));
+        }
+    }
     amount *= 1.0-boatCovered; // no drop stands in water that runs
     [branch] if (amount < 0.004) return w;
     const bool matt = kind > 1.5;
     const float3 up = mul(i.axes,float3(0,1,0));
     w = waterBeads(p,n,up,amount,state.y,matt ? 0.62 : 0.90,pixel);
-    boatThreads(w,p,n,up,saturate(1.3*amount-0.25)*(1.0-boatIndoors(p,boat)),boatAir,pixel);
+    [branch] if (boatAir >= 0.0) boatThreads(w,p,n,up,saturate(1.3*amount-0.25)*(1.0-boatIndoors(p,boat)),boatAir,pixel,pane);
     if (behind) w.tilt -= 2.0*n*dot(w.tilt,n);
     // Far away: the mirror image blurs where the drops are too small to see.
-    const float haze = w.unseen*(1.0-w.cover);
+    const float haze = w.unseen*(1.0-w.cover)*(1.0-soaked);
     s.coatRoughness = lerp(s.coatRoughness,max(s.coatRoughness,0.21),haze);
     if (matt) s.roughness = lerp(s.roughness,min(s.roughness,0.34),0.55*amount);
     [branch] if (w.cover > 0.0) {
@@ -452,7 +471,6 @@ WaterSheet boatSea(inout QuenchSurface s, QuenchSurfaceInput i, float kind, floa
     w.tilt = 0.0;
     w.cover = 0.0;
     w.gather = 0.0;
-    w.foam = 0.0;
 #if !QUENCH_SURFACE_HIT
     [branch] if (custom.x < 1.0 || kind < 0.5) return w;
     const BoatSeas seas = boatSeas(custom);
@@ -468,18 +486,16 @@ WaterSheet boatSea(inout QuenchSurface s, QuenchSurfaceInput i, float kind, floa
     [branch] if (w.cover <= 0.004) return w;
     boatCovered = w.cover;
     if (kind == WATER_PANE) return w;
-    s.normal = normalize(s.normal+mul(w.tilt,i.axes));
     const bool matt = kind > 1.5;
-    // Clear water hardly changes the colour under it. Its folds are lenses that throw the light into lines.
-    s.albedo *= lerp(1.0,(matt ? 0.76 : 0.90)*max(1.0+0.42*w.gather/max(w.cover,0.01),0.4),w.cover);
+    // Clear water: it darkens what is under it, and its folds are lenses that throw the light into lines. No line gets
+    // brighter than the dry finish. The finish keeps its own shape under the water, which shows most on a pale one.
+    const float pale = saturate(1.4*dot(s.albedo,float3(0.21,0.72,0.07)));
+    s.normal = normalize(s.normal+lerp(1.0,0.4,pale)*mul(w.tilt,i.axes));
+    s.albedo *= lerp(1.0,clamp((matt ? 0.66 : 0.80)*(1.0+0.36*w.gather/max(w.cover,0.01)),0.45,1.0),w.cover);
     s.roughness = lerp(s.roughness,min(s.roughness,0.3),0.7*w.cover);
     s.coat = lerp(s.coat,1.0,w.cover);
     s.coatRoughness = lerp(s.coatRoughness,0.05,w.cover);
     s.coatReflectance = lerp(s.coatReflectance,0.02,w.cover);
-    s.albedo = lerp(s.albedo,0.80,w.foam);
-    s.metallic = lerp(s.metallic,0.0,w.foam);
-    s.coat *= 1.0-0.8*w.foam;
-    s.roughness = lerp(s.roughness,0.7,w.foam);
 #endif
     return w;
 }
@@ -496,9 +512,9 @@ void glassWater(inout QuenchSurface s, QuenchSurfaceInput i, float4 boat, float4
         const float light = clamp(sea.gather/max(sea.cover,0.01),-0.8,1.0);
         const float3 image = quenchFrame.skyAmbient.rgb*clamp(0.46+1.3*bend+0.40*light,0.12,1.0);
         const float veil = sea.cover*saturate(0.20+1.1*length(sea.tilt)+0.30*abs(light));
-        s.emissive = lerp(s.emissive,lerp(image,0.85*quenchFrame.skyAmbient.rgb,sea.foam),veil);
+        s.emissive = lerp(s.emissive,image,veil);
         s.albedo = lerp(s.albedo,0.0,veil);
-        s.opacity = lerp(s.opacity,1.0,max(veil,0.8*sea.foam));
+        s.opacity = lerp(s.opacity,1.0,veil);
         s.normal = normalize(s.normal+0.6*mul(sea.tilt,i.axes));
     }
     [branch] if (w.cover > 0.0) {

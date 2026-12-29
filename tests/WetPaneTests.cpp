@@ -216,6 +216,27 @@ int main() {
         sound(w, "a sea under the blade adds up");
     }
 
+    // While a sea still pours over the glass the blade draws a clear strip behind it.
+    {
+        auto w = pane();
+        ScreenWipers wipers;
+        wipers.pace = ScreenWipers::Fast;
+        const float stroke = 60.f / ScreenWipers::sweeps[ScreenWipers::Fast];
+        run(w, wipers, {.pull = {0, weight}, .spray = 3.f}, .25f * stroke);
+        const auto e = edge(ScreenWipers::share(wipers.phase));
+        const float way = edge(1).low.x > edge(0).low.x ? 1.f : -1.f;
+        double film[2]{};
+        for (int y = 0; y < w.rows(); ++y)
+            for (int x = 0; x < w.columns(); ++x) {
+                const P p = w.low() + WetPane::cell * (P(x, y) + .5f);
+                const float beside = way * (p.x - e.low.x);
+                if (p.y < .40f || p.y > .62f || std::abs(beside) < .02f || std::abs(beside) > .12f) continue;
+                film[beside > 0] += w.cells()[std::size_t(y * w.columns() + x)].film;
+            }
+        check(film[0] < .1 * film[1], "a clear strip under a sea that still pours", film[0] / film[1]);
+        sound(w, "a sea that pours over a blade adds up");
+    }
+
     // Without a wiper a sea runs off by itself, from the top down, and leaves drops. In a fast boat the wind drives it
     // up and off.
     for (const float speed : {0.f, 9.f, 18.f}) {
