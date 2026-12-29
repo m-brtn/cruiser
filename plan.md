@@ -50,7 +50,7 @@ of new and updated models and how to check it in the game.
     craft's paint into Free cruise. Show texture samples in wide windows.
   - [x] **Choose the conditions on the chart.** Select one of five presets by its symbol.
     Keep the marker and zoom while changing the time, sky and sea state.
-  - [ ] **Preview the departure weather.** Open Conditions over a live sea with the selected
+  - [x] **Preview the departure weather.** Open Conditions over a live sea with the selected
     sky, waves and time of day. Hold the horizon steady while the sun, moon and weather change.
     Keep the studio lighting on the other pages.
   - [x] **Calibrate HDR in Settings.** Compare paper white with the chosen peak brightness.
