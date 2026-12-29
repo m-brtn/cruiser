@@ -57,6 +57,8 @@ set(finish_colors
              materials/liveries/pilot-carbon.png materials/liveries/pilot-sign.png
              materials/cruiser_enamel_a.png materials/marine/marine_console.png materials/marine/marine_bridge.png
              materials/marine/marine_pilot_sole_a.png materials/marine/marine_pilot_grit_a.png
+             materials/marine/marine_pilot_belting_a.png
+             materials/marine/marine_pilot_boarding_a.png
              materials/marine/marine_pilot_tach.png materials/marine/marine_pilot_chart.png
              materials/marine/helm_express_day.png materials/marine/helm_express_night.png
              materials/marine/helm_yacht_day.png materials/marine/helm_yacht_night.png
@@ -85,6 +87,8 @@ set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm
                   materials/marine/marine_deck_n.png materials/marine/marine_vinyl_n.png
                   materials/marine/marine_timber_n.png materials/marine/marine_step_n.png
                   materials/marine/marine_pilot_sole_n.png materials/marine/marine_pilot_grit_n.png
+                  materials/marine/marine_pilot_belting_n.png
+                  materials/marine/marine_pilot_boarding_n.png
                   materials/marine/marine_grip_n.png
                   materials/marine/sloop_main_n.png materials/marine/sloop_jib_n.png
                   materials/marine/tiki_main_n.png materials/marine/tiki_jib_n.png
@@ -519,6 +523,10 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(pilot_drive_tests PRIVATE src/sections)
     target_link_libraries(pilot_drive_tests PRIVATE quench_physics quench_glm)
     add_test(NAME pilot_drive COMMAND pilot_drive_tests)
+    add_executable(pilot_trial_tests tests/PilotTrialTests.cpp)
+    target_include_directories(pilot_trial_tests PRIVATE src/sections)
+    target_link_libraries(pilot_trial_tests PRIVATE quench_render quench_physics)
+    add_test(NAME pilot_trial COMMAND pilot_trial_tests)
     add_executable(bowrider_sound_tests tests/BowriderSoundTests.cpp)
     target_include_directories(bowrider_sound_tests PRIVATE src/sections)
     target_link_libraries(bowrider_sound_tests PRIVATE quench_audio quench_glm)

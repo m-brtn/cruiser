@@ -416,7 +416,8 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   Wide desktop windows show larger samples of the artwork. **Back**, Escape or **B** returns to the flyby.
   **Start** takes the displayed finish to sea. Each craft keeps its own choice for the session, including
   when you change helms in Free cruise. A fresh launch restores the factory colours.
-  Pilot offers Signal Red, Carbon, Marigold, Breakwater and Sea Green. Her wheelhouse stays white.
+  Pilot offers Signal Red, Carbon, Marigold, Breakwater and Sea Green. The flybridge coaming and
+  roof take the hull colour. Her wheelhouse stays white.
   Squall 33 offers Ivory, Sprint, Apex and Mint. Sprint has two blue stripes on white, with the blue
   name centred in the lighter stripe. Apex pairs the dark window pillar colour with
   turquoise lettering. Mint uses the factory stripe colour with the original dark lettering.
@@ -1075,11 +1076,12 @@ Echo history is [planned](plan.md#later). The VHF and switch labels are for appe
 Each microphone lead hangs from its own clip and plug. The two leads respond independently
 to the motion at their mounts. The three wipers stay parked. Glass uses the fleet rain shader.
 
-The cabin floor and the low working well have separate fixed limits for the sea.
-Only the projection of the sloping windscreen uses an estimated crest height.
-Three samples across the sill and an allowance of 12 cm approximate that edge.
-The [immersion check](scenarios/water_pilot_surfaces.txt) looks in through the side
-windows and checks the water around the life raft.
+The cabin sole is 624 mm above the design waterline. The after deck can take
+water on top. Its underside shares the dry cabin volume. Three pairs of
+samples at the foot and head of the sloping front panes estimate how far
+a crest reaches up the glass. Allow 25 mm for unsampled curvature. The
+[immersion check](scenarios/water_pilot_surfaces.txt) looks through port,
+starboard and aft glass at the floor, then across the wet foredeck.
 
 The spray follows five measured points on each side of the hull. The drops
 meet the forward-leaning wheelhouse glass and the short, curved deflector
@@ -1089,9 +1091,26 @@ moulding under the rubbing band. The return around the stem, the entry
 below the waterline and the protection of the console are estimates.
 
 The [Interceptor 38](https://www.safehavenmarine.com/interceptor-38-pilot) inspired the hull
-and twin D8 installation. The flybridge, hull lines, loaded mass of 13.75 t, shaft inclination,
-gear reduction, engine stagger, governor response, propeller slip, drag and lift are estimates.
-The [installation notes](devlog/2026-12-29.md#pilot) give the sources and checks. Compare
+and twin D8 installation. The [Berbera drawing](https://www.safehavenmarine.com/single-post/2020/04/17/-sanaag-a-new-pilot-boat-for-the-port-of-berbera-somaliland-in-africa-delivered-by-safeh) supplied the sheer, wheelhouse,
+stern and fenders. That launch has different engines. Pilot carries a second
+station above the wheelhouse and the 425 hp pair from the faster version.
+Signal Red remains the standard finish. The roof and upper station match the hull.
+
+The sea and the seabed use eight points along the keel. Only the skeg
+reaches full draft. The spray fans and bow sound move aft together as
+the bow rises. The travel is estimated from calm-water sections at speed.
+
+The [calm and rough water trials](tests/PilotTrialTests.cpp) use the game's
+rigid body, shaft forces and steering. At full ahead in calm water she reaches
+about 24.6 knots at 2200 rpm. At 90% lever she runs at about 21.8 knots. The
+4.5 tonne-force target comes from the yard's [higher-powered 38](https://www.safehavenmarine.com/interceptor-38-crew).
+The flybridge, hull sections, 13.75 t loaded displacement, shaft inclination,
+gear reduction, engine stagger, governor response, propeller slip, drag, lift,
+effective skeg area and added mass in heave and pitch are estimates. Six
+buoyancy stations approximate the hull. The long 10 m swell in the test
+has no breaking crests. The existing six-cylinder soundtrack is a stand-in.
+The [installation notes](devlog/2026-12-29.md#pilot) and
+[trial results](devlog/2026-12-29.md#berbera-hull-and-sea-trials) give the sources and checks. Compare
 the [four views](scenarios/water_pilot_views.txt), [instruments](scenarios/water_pilot_console.txt),
 [cabin in a sea](scenarios/isles_pilot.txt) and [both helms in a shower](scenarios/isles_pilot_rain.txt).
 

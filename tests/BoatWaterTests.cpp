@@ -60,17 +60,23 @@ int main() {
     check(finish("vessels/squall-33-door-lod0.qmodel", "Cruiser / Gelcoat") == ShowModel::Count,
           "the cabin door stays in its own finish");
 
-    check(kind("Pilot / Deck grip") == Film && kind("Pilot / Cabin sole") == Dry,
+    check(kind("Pilot / Deck grip") == Film && kind("Pilot / Boarding deck") == Film &&
+              kind("Pilot / Cabin sole") == Dry,
           "Pilot working deck takes spray, the laid cabin sole stays dry");
     check(kind("Cruiser / Cordage") == Soaks &&
               finish("vessels/pilot-boat-deck-lod0.qmodel", "Cruiser / Cordage") == ShowModel::Count,
           "Pilot grablines and raft lashings take water and retain their own colour");
-    check(kind("Pilot / Fender") == Film && kind("Pilot / Lettering") == Beads && kind("Cruiser / Work paint") == Beads,
+    check(kind("Pilot / Fender") == Film && kind("Pilot / Belting") == Film &&
+              kind("Pilot / Lettering") == Beads && kind("Cruiser / Work paint") == Beads,
           "Pilot rubber, house print and hull paint");
     check(kind("Pilot / Lining") == Dry && kind("Pilot / Screen") == Dry && kind("Pilot / Fascia") == Dry &&
               kind("Pilot / Pointer") == Dry && kind("Pilot / Radio") == Dry &&
               kind("Pilot / Dial glass") == Dry && kind("Pilot / Console") == Dry, "Pilot protected equipment");
     constexpr auto launch = "vessels/pilot-boat-lod3.qmodel";
+    check(finish(launch, "Pilot / Boarding deck") == ShowModel::Count,
+          "the anti-slip working lanes keep their green safety stripes");
+    check(finish(launch, "Pilot / Belting") == ShowModel::Count &&
+              finish(launch, "Cruiser / Cordage") == ShowModel::Count, "Shoulder guard and ties stay unpainted");
     check(finish(launch, "Cruiser / Work paint") == ShowModel::Pilot &&
               finish("vessels/pilot-boat-deck-lod3.qmodel", "Cruiser / Canvas") == ShowModel::Pilot,
           "the sides and roof take the same choice at a distance");

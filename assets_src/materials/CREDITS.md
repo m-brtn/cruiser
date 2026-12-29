@@ -83,6 +83,10 @@ made the two pairs of seamless colour and normal maps `marine_pilot_grit_{a,n}.p
 and `marine_pilot_sole_{a,n}.png` for the working deck and cabin floor. They use
 the same terms as the marine finishes above. The grain, inlays and textured paint
 come from [height fields in millimetres](https://github.com/m-brtn/saltmarsh/blob/97f49ea3527704e8a738a13bbc2769ac7402422a/Detail/Surfaces/Marine/pilot_surfaces.py).
+Two further Saltwind pairs use the same terms. The [rubber profiles](https://github.com/m-brtn/saltmarsh/blob/db5cbecdfe286fd38142e4c97e1a46f10a54113c/Detail/Surfaces/Marine/pilot_belting.py)
+share the 360 mm tile `marine_pilot_belting_{a,n}.png`. Both [boarding marks](https://github.com/m-brtn/saltmarsh/blob/db5cbecdfe286fd38142e4c97e1a46f10a54113c/Detail/Surfaces/Marine/pilot_boarding.py)
+use `marine_pilot_boarding_{a,n}.png` covering 1.20 × 2.40 m. All four
+levels use the same sRGB pigment, linear tangent normal and full mip chain.
 See [Pilot](../../devlog/2026-12-29.md#pilot)
 for the materials, reference sizes and notes on their installation.
 
@@ -186,11 +190,11 @@ has the racing stripes above the blue name on its sheet.
 [Apex and Mint](https://github.com/m-brtn/saltmarsh/blob/bc70990/Detail/Surfaces/Liveries/squall-apex.svg)
 share a sheet with two ink colours set in the original Avenir Next Bold Italic.
 
-Pilot's [`pilot-carbon.png`](https://github.com/m-brtn/saltmarsh/blob/97f49ea3527704e8a738a13bbc2769ac7402422a/Detail/Surfaces/Liveries/pilot-carbon.svg)
+Pilot's [`pilot-carbon.png`](https://github.com/m-brtn/saltmarsh/blob/db5cbecdfe286fd38142e4c97e1a46f10a54113c/Detail/Surfaces/Liveries/pilot-carbon.svg)
 contains four 2048 × 512 side elevations for Carbon,
 Marigold, Breakwater and Sea Green. The wheelhouse roof picks up its colour
 from each elevation. The five finishes share the 2048 × 1024 Arial Bold
-[wheelhouse and rescue equipment print](https://github.com/m-brtn/saltmarsh/blob/e0cd45734598a1bb4e930628e26880a12c6581ed/Detail/Surfaces/Liveries/pilot-sign.svg)
+[wheelhouse and rescue equipment print](https://github.com/m-brtn/saltmarsh/blob/db5cbecdfe286fd38142e4c97e1a46f10a54113c/Detail/Surfaces/Liveries/pilot-sign.svg)
 in `pilot-sign.png` and the fleet registration sheet on each
 bow. Both sides read left to right. No font files ship with the game.
 

@@ -33,7 +33,7 @@ cbuffer Bow : QUENCH_UNIFORM(1) {
     float4 fullness;  // change of the section with height and distance along the hull
     float4 nose;      // curvature of the run and rounding at the stem
     float4 bridge;    // open bridge: half width, foot (y, z) and top of the deflector
-    float4 curve;     // deflector: rake, sweep at either side, back of console
+    float4 curve;     // deflector rake, sweep, back of console and quadratic flare of the bow
 };
 
 uint3 bowMix(uint3 v) { // pcg3d, Jarzynski and Olano 2020
@@ -70,7 +70,7 @@ float fineBreadth(float z, float y) {
     const float run = max(fineStem(y), 0.1);
     const float t = saturate(1.0 + z / run);
     const float v = 1.0 - t;
-    const float shape = (fullness.x + fullness.y * h) +
+    const float shape = (fullness.x + fullness.y * h) + curve.w * h * h * v +
                         t * ((fullness.z + fullness.w * h) + t * (nose.x + nose.y * h));
     const float beam = min(hull.x, max(0.0, entry.z + entry.w * h + 2.1 * min(0.0, y)));
     // The horizontal section rounds off over the first 40 mm. Blend

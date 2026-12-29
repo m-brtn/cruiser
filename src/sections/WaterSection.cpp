@@ -1582,6 +1582,10 @@ public:
                            m_scans->loadTexture("materials/marine/marine_pilot_sole_n.ktx2")};
             m_pilotGrip = {m_scans->loadTexture("materials/marine/marine_pilot_grit_a.ktx2"),
                            m_scans->loadTexture("materials/marine/marine_pilot_grit_n.ktx2")};
+            m_pilotBelting = {m_scans->loadTexture("materials/marine/marine_pilot_belting_a.ktx2"),
+                              m_scans->loadTexture("materials/marine/marine_pilot_belting_n.ktx2")};
+            m_pilotBoarding = {m_scans->loadTexture("materials/marine/marine_pilot_boarding_a.ktx2"),
+                               m_scans->loadTexture("materials/marine/marine_pilot_boarding_n.ktx2")};
             m_pilotDash = m_scans->loadTexture("materials/marine/marine_grip_n.ktx2");
         }
 #endif
@@ -1663,6 +1667,12 @@ public:
             m_pilotTread = coat({.roughness = .66f, .textures = {m_pilotGrip[0]->texture(), TextureId{},
                                                                  m_pilotGrip[1]->texture()}},
                                 "Pilot / Deck grip", boatwater::pilot).material;
+            m_pilotPanel = coat({.roughness = .66f, .textures = {m_pilotBoarding[0]->texture(), TextureId{},
+                                                                 m_pilotBoarding[1]->texture()}},
+                                "Pilot / Boarding deck", boatwater::pilot).material;
+            m_pilotBelt = coat({.roughness = .656f, .textures = {m_pilotBelting[0]->texture(), TextureId{},
+                                                                 m_pilotBelting[1]->texture()}},
+                               "Pilot / Belting", boatwater::pilot).material;
             m_pilotLetter = coat({.roughness = .28f, .textures = {m_pilotSign->texture()}},
                                  "Pilot / Lettering", boatwater::pilot).material;
             m_pilotCordage = coat({.roughness = .66f, .textures = {m_braid[0]->texture(), TextureId{},
@@ -4328,10 +4338,10 @@ public:
         using V = glm::vec3;
         static const HelmViews pilot[] = {
             {Mount{HarbourBoat::pilotStation + WorkHelm::hub + V(0, .61f, .642f), 15.5f},
-             {{0, 2.835f, .245f}, 19.f, 74.f}},
-            // A seated eye 0.81 m above the compressed cushion clears the top rail of the deflector.
-            {Mount{HarbourBoat::pilotBridge + WorkHelm::hub + V(0, .68f, .642f), 18.5f},
-             {{0, 4.868f, 1.495f}, 24.f, 76.f}}};
+             {HarbourBoat::pilotOverview, 17.5f, 72.f}},
+            // Clear the top rail of the deflector through the hump.
+            {Mount{HarbourBoat::pilotBridge + WorkHelm::hub + V(0, .715f, .642f), 19.f},
+             {HarbourBoat::bridgeOverview, 24.f, 76.f}}};
         static const HelmViews jet[] = {{Mount{FleetBoat::jetHub + V(0, .744f, .593f), 19.f},
                                          {{0, 1.758f, .42f}, 28.f, 80.f}}};
         static const HelmViews angler[] = {{Mount{HarbourBoat::anglerStation + WorkHelm::hub + V(0, .655f, .43f), 18.f},
@@ -5494,7 +5504,8 @@ public:
             const auto velocity = boatVelocity(ship);
             using HullSound = VehicleAudio::Hull;
             const auto kind = sport || pilot ? HullSound::Sport : launch ? HullSound::Outboard : HullSound::Yacht;
-            const float pilotStation = pilot ? 3.85f * pilotSprayScale.z - pilotSprayRetreat() : 0.f;
+            const float pilotStation = pilot ? 3.85f * cockpit::pilotSprayScale.z - pilotSprayRetreat() : 0.f;
+            constexpr float pilotChine = 1.35f * cockpit::pilotSprayScale.x;
             const bool aboard = aboardBoat && m_model == id;
             const float demand = engineDemand(ship, id), load = std::abs(demand);
             // A hull sliding sideways also leaves the slow lap behind.
@@ -5538,7 +5549,7 @@ public:
                 };
                 // Sample the same chines as the spray fans, even if graphics disable spray.
                 const float line = launch || sport ? 0.f : kHullCentre + demo::yacht::draft - demo::yacht::half.y;
-                const float depth = immersion(pilot   ? point(1.35f * pilotSprayScale.x, line, pilotStation)
+                const float depth = immersion(pilot   ? point(pilotChine, line, pilotStation)
                                               : m_craft ? point(m_craft.half.x * .73f, line, m_craft.half.z * .7f)
                                               : launch ? point(.84f, line, 2.1f)
                                               : sport  ? point(1.35f, line, 3.85f)
@@ -5551,7 +5562,7 @@ public:
                     sport || pilot ? .55f * glm::smoothstep(-.77f, -.30f, depth) + .45f * glm::smoothstep(-.65f, .02f, flank)
                     : launch ? .55f * glm::smoothstep(-.49f, -.12f, depth) + .45f * glm::smoothstep(-.34f, .08f, flank)
                             : .38f * glm::smoothstep(-.65f, .05f, depth) + .62f * glm::smoothstep(-.65f, .1f, flank);
-                const auto atSide = pilot  ? point(1.35f * pilotSprayScale.x, line, pilotStation)
+                const auto atSide = pilot  ? point(pilotChine, line, pilotStation)
                                     : m_craft ? point(m_craft.half.x * .83f, line, m_craft.half.z * .6f)
                                     : launch ? point(.92f, line, 1.8f)
                                     : sport  ? point(1.55f, line, 3.f)
@@ -6893,10 +6904,13 @@ public:
         if (name == "angler_rpm_centre") return m_anglerBridge.panel.params[1].y;
         if (name == "angler_rpm_starboard") return m_anglerBridge.panel.params[1].z;
         if (name == "pilot_cabin_cut")
-            return m_craft.type == FleetBoat::Pilot && m_desc.dryHull.halfHeight > 1.f;
+            return m_craft.type == FleetBoat::Pilot &&
+                   std::abs(2.f * m_desc.dryHull.halfHeight - (cockpit::pilotCabin.top - cockpit::pilotCabin.bottom)) < .001f;
         if (name == "pilot_finishes_ready")
             return m_pilotDash.ready() && m_pilotSole[0].ready() && m_pilotSole[1].ready() &&
-                   m_pilotGrip[0].ready() && m_pilotGrip[1].ready();
+                   m_pilotGrip[0].ready() && m_pilotGrip[1].ready() &&
+                   m_pilotBelting[0].ready() && m_pilotBelting[1].ready() &&
+                   m_pilotBoarding[0].ready() && m_pilotBoarding[1].ready();
         if (name == "pilot_chart_live") return m_pilotPlotter.live;
         if (name == "pilot_charts") return m_pilotPlotter.uploads;
         if (name == "pilot_chart_echoes") return m_pilotPlotter.echoes;
@@ -8002,6 +8016,8 @@ public:
         m_pilotChart = {};
         m_pilotSole = {};
         m_pilotGrip = {};
+        m_pilotBelting = {};
+        m_pilotBoarding = {};
         m_pilotDash = {};
         m_pilotPlotter = {};
         m_bridgeAtlas = {};
@@ -8205,6 +8221,8 @@ private:
     MaterialId m_teakFinish{}, m_upperFinish{};
     MaterialId m_yachtFinish{}, m_anglerFinish{}, m_playerAngler{}, m_pilotFinish{};
     MaterialId m_pilotGlass{}, m_pilotDeflector{}, m_pilotFender{}, m_pilotLetter{}, m_pilotRoof{}, m_pilotTread{};
+    MaterialId m_pilotBelt{};
+    MaterialId m_pilotPanel{};
     MaterialId m_pilotCordage{};
     MaterialDesc m_roofPaint{};
     MaterialDesc anglerPaint(bool player = false) const {
@@ -8460,7 +8478,9 @@ private:
                     const BoatModule::Finish chrome{"Helm / Stainless", m_bridge.chrome};
                     const BoatModule::Finish trim{"Pilot / Lining", lining};
                     if (auto r = gear.shell.load(scene, "pilot-boat", origin,
-                            {steel, enamel, rubber, {"Pilot / Deck grip", m_pilotTread},
+                            {steel, enamel, trim, {"Pilot / Belting", m_pilotBelt}, {"Cruiser / Cordage", m_pilotCordage},
+                             {"Pilot / Boarding deck", m_pilotPanel},
+                             {"Pilot / Deck grip", m_pilotTread},
                              {"Cruiser / Work paint", m_pilotFinish, true, .016f},
                              {"Cruiser / Topsides", m_pilotFinish, true, 0.f}}); !r) return r;
                     if (auto r = gear.deck.load(scene, "pilot-boat-deck", origin,
@@ -13160,23 +13180,19 @@ private:
         return m_desc.level + waterAt({p.x, p.z}) - p.y;
     }
 
-    // Pilot's chine at z = -3.15 m is .99 m off centre. Scale Quench's
-    // 1.35 x 3.85 m planing probes to this section for both spray and sound.
-    // The V is .777 m deep, close to the profile's .77 m dry limit.
-    static constexpr glm::vec3 pilotSprayScale{.74f, 1.f, .82f};
     float pilotSprayRetreat() const {
-        // At trial trim the waterline meets x = .7 m about 1.3 m forward.
-        // Estimate the additional retreat as the bow lifts .54 m clear.
-        return 1.65f * glm::smoothstep(0.f, .54f, -immersedDepth({0, 0, -3.15f}));
+        return cockpit::pilotRetreat(-immersedDepth(cockpit::pilotSprayDatum));
     }
 
     float keelClearance() const {
         float gap = std::numeric_limits<float>::max();
+        if (m_craft.type == FleetBoat::Pilot) {
+            for (auto keel : PilotDrive::keel) gap = std::min(gap, -immersedDepth(keel));
+            return gap;
+        }
         for (const auto& h : m_craft.dynamics.hulls)
             for (float station : {-.35f, 0.f, .35f}) {
-                const float draft = m_craft.type == FleetBoat::Pilot
-                                        ? (station < 0.f ? .820f : PilotDrive::draft) : h.draft;
-                const auto keel = h.centre + glm::vec3(0, kHullCentre - draft, station * h.length);
+                const auto keel = h.centre + glm::vec3(0, kHullCentre - h.draft, station * h.length);
                 gap = std::min(gap, -immersedDepth(keel));
             }
         return gap;
@@ -13381,7 +13397,7 @@ private:
                     retreat = glm::smoothstep(3.f, 10.f, m_boatSpeed) * (.16f + .24f * (1.f - bowContact));
                 }
                 const auto scale = m_craft.type == FleetBoat::Thunder ? glm::vec3(1.10f, 1.15f, 1.94f)
-                                   : pilot                            ? pilotSprayScale
+                                   : pilot                            ? cockpit::pilotSprayScale
                                    : m_craft.harbourHull()            ? glm::vec3(1.23f, 1.1f, 1.26f)
                                    : m_craft.type == FleetBoat::Squall  ? glm::vec3(1.06f, 1.f, 1.32f)
                                    : ski                              ? glm::vec3(.49f, .39f, .34f)
@@ -13667,7 +13683,7 @@ private:
                 // A wave can submerge a transom outlet. Never add hub
                 // exhaust or propeller thrust in neutral on the fixed shafts.
                 out.at = glm::vec3(m_boat.transform * glm::vec4(PilotDrive::exhaust(i), 1));
-                out.axis = m_boat.transform[2];
+                out.axis = glm::mat3(m_boat.transform) * PilotDrive::exhaustAxis(i);
                 out.wet = glm::smoothstep(-.073f, .073f, washLevel(out.at) - out.at.y);
                 out.load = std::abs(m_craft.dynamics.drives[i].rpm);
             } else if (jet) {
@@ -13703,7 +13719,7 @@ private:
             return most;
         }
         case FleetBoat::Angler: return 1.40f;
-        case FleetBoat::Pilot: return 2.05f;
+        case FleetBoat::Pilot: return PilotDrive::halfBeam;
         case FleetBoat::Jet: return 1.21f;
         case FleetBoat::None: return isYacht() ? 3.04f : m_cruiser ? 2.10f : 1.31f;
         default: return m_boat.halfWidth + .10f; // the flare, an estimate
@@ -14213,14 +14229,16 @@ private:
                 float lift = std::max(0.f, 60.f * std::min(into, 1.f) - 8.f * v.GetY());
                 bodies.AddForce(m_hull, JPH::Vec3(-4.f * v.GetX(), lift, -4.f * v.GetZ()) * share, p);
             };
+            if (m_craft.type == FleetBoat::Pilot) {
+                for (auto keel : PilotDrive::keel)
+                    support({keel.x, keel.y - kHullCentre, keel.z}, m_craftHull.mass / float(PilotDrive::keel.size()));
+                return;
+            }
             const auto& hulls = m_craft.dynamics.hulls;
             for (const auto& h : hulls)
-                for (float station : {-.4f, 0.f, .4f}) {
-                    const float draft = m_craft.type == FleetBoat::Pilot
-                                            ? (station < 0.f ? .415f : PilotDrive::draft) : h.draft;
-                    support({h.centre.x, h.centre.y - draft, h.centre.z + h.length * station},
+                for (float station : {-.4f, 0.f, .4f})
+                    support({h.centre.x, h.centre.y - h.draft, h.centre.z + h.length * station},
                             m_craftHull.mass / (3.f * float(hulls.size())));
-                }
             if (m_craft.type == FleetBoat::Sloop) support({0, -1.62f, .89f}, m_craftHull.mass * .55f);
             return;
         }
@@ -14622,7 +14640,7 @@ private:
     std::array<assets::AssetRef<TextureAsset>, 2> m_braid; // the cover of a cord, colour and relief
     assets::AssetRef<TextureAsset> m_registrations, m_gelcoat, m_embossing, m_console, m_outboardArt, m_rivaroArt;
     assets::AssetRef<TextureAsset> m_pilotTach, m_pilotSign, m_pilotChart, m_pilotDash;
-    std::array<assets::AssetRef<TextureAsset>, 2> m_pilotSole, m_pilotGrip;
+    std::array<assets::AssetRef<TextureAsset>, 2> m_pilotSole, m_pilotGrip, m_pilotBelting, m_pilotBoarding;
     std::vector<assets::AssetRef<TextureAsset>> m_maps;
     std::array<assets::AssetRef<TextureAsset>, 3> m_poleMaps, m_plasterMaps, m_pavingMaps, m_rockMaps;
     struct TreeDetail {

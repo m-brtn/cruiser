@@ -83,7 +83,7 @@ void finish(std::string_view path, MaterialDesc& material, SurfaceId lens) {
         } else if (!sport) {
             const float inset = path.starts_with("vessels/bowrider") ? .63f
                                 : path.starts_with("vessels/squall") ? .91f
-                                : path.starts_with("vessels/pilot")  ? 1.477f
+                                : path.starts_with("vessels/pilot")  ? 1.298f
                                                                      : .065f;
             material.surface = lens;
             material.params[1] = {boatlamps::lensCode, boatlamps::lensGlow, inset, 0};
@@ -336,6 +336,14 @@ struct BoatShow::Studio {
             } else if (name == "Pilot / Fender") {
                 material.roughness = .64f;
                 material.textures[2] = sheet("materials/marine/marine_vinyl_n.ktx2");
+            } else if (name == "Pilot / Belting") {
+                material.roughness = .656f;
+                material.textures[0] = sheet("materials/marine/marine_pilot_belting_a.ktx2");
+                material.textures[2] = sheet("materials/marine/marine_pilot_belting_n.ktx2");
+            } else if (name == "Pilot / Boarding deck") {
+                material.textures[0] = sheet("materials/marine/marine_pilot_boarding_a.ktx2");
+                material.textures[2] = sheet("materials/marine/marine_pilot_boarding_n.ktx2");
+                material.roughness = .66f;
             } else if (name == "Pilot / Deck grip") {
                 material.textures[0] = sheet("materials/marine/marine_pilot_grit_a.ktx2");
                 material.textures[2] = sheet("materials/marine/marine_pilot_grit_n.ktx2");

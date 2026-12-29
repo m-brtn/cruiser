@@ -17,6 +17,7 @@ struct BowShelter {
         float waterline = 0.f, lean = 0.f, halfBeam = 0.f, flare = 0.f;
         glm::vec4 fullness{0.f}; // first two terms of the breadth correction, each linear in height
         glm::vec4 nose{0.f};     // third term, widening rate and height where the stem rounds off
+        float curvature = 0.f;   // quadratic flare at the stem, fading aft
     } entry;
     // An open upper helm has a short, curved deflector. Leave the air above it clear.
     struct Deflector {

@@ -22,7 +22,8 @@ inline constexpr float paneCode = 1.25f; // WATER_PANE
 // Saltwind names its finishes. What lies behind glass or works under water stays as it is.
 inline Kind kind(std::string_view name) {
     const auto any = [&](auto... words) { return ((name.find(words) != std::string_view::npos) || ...); };
-    if (name == "Pilot / Fender" || name == "Pilot / Deck grip") return Film;
+    if (name == "Pilot / Fender" || name == "Pilot / Belting" ||
+        name == "Pilot / Deck grip" || name == "Pilot / Boarding deck") return Film;
     if (name == "Pilot / Fascia" || name == "Pilot / Screen" || name == "Pilot / Radio" ||
         name == "Pilot / Dial glass" || name == "Pilot / Console" || name == "Pilot / Cabin sole") return Dry;
     if (name.starts_with("Helm / ")) return Dry;

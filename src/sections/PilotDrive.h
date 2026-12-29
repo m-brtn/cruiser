@@ -3,6 +3,7 @@
 #include <quench/physics/BoatDynamics.h>
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 
 namespace demo {
@@ -16,11 +17,23 @@ struct PilotDrive {
     static constexpr float side(unsigned i) { return i == 0 ? -1.f : 1.f; }
     static constexpr V hub(unsigned i) { return {side(i) * 1.08f, -.965f, 4.32f}; }
     static constexpr V stock(unsigned i) { return {side(i) * 1.08f, -.57f, 4.86f}; }
-    static constexpr V exhaust(unsigned i) { return {side(i) * 1.21f, .29f, 5.779f}; }
-    // pilot_lines.py. Stamp the after edge along the foot of the V either side
-    // of the narrow skeg. Its deeper centreline controls grounding and the wake.
-    static constexpr V transom{0, -.708f, 5.75f};
+    // The outlet stands on a swept and raked transom wing. Wet the centre
+    // of the slash-cut lip, 29 mm out from its bedding plane.
+    static V exhaustAxis(unsigned i) { return glm::normalize(V(side(i) * .218f, -.096f, 1)); }
+    static V exhaust(unsigned i) { return V(side(i) * .841f, .304f, 5.62868f) + exhaustAxis(i) * .029f; }
+    // pilot_lines.py. The deep skeg ends forward of the lower transom edge.
+    static constexpr V transom{0, -.67392f, 5.65611f};
+    static constexpr float halfBeam = 2.194f; // Including the lashed shoulder guard at its widest level.
+    static constexpr V half{1.90f, 1.08f, 5.75f}; // Estimated inertia box on the moulded hull.
     static constexpr float draft = 1.30f;
+    // Lowest moulding on the centreline at each station. Only the skeg
+    // reaches full draft. Both the seabed and the sea use these sections.
+    static constexpr std::array<V, 8> keel{{
+        {0, -.316f, -3.988f}, {0, -.831f, -3.15f}, {0, -.910f, -1.20f}, {0, -.898f, .62f},
+        {0, -.848f, 2.40f}, {0, -draft, 3.336f}, {0, -draft, 4.18f}, {0, -.679f, 5.55f},
+    }};
+    // Effective six-station depth fitted to the transverse restoring moment
+    // of the model at its waterline. The skeg lies well below these stations.
     static constexpr float vee = .777f;
     static constexpr float diameter = .620f;
     static V axis() { return glm::normalize(V(0, -.195f, 1)); }
@@ -33,18 +46,30 @@ struct PilotDrive {
     static constexpr float catchTime = 50400.f / 48000.f;
     static constexpr int offsetFrames(unsigned i) { return i ? 3408 : 0; } // estimated stagger, 71 ms
     static constexpr float trialSpeed = 24.5f / 1.94384f;
+    // The builder gives 4.5 tonnes bollard pull for the twin 425 hp 38.
+    // Estimate loaded rpm at zero advance from horizontal pull on both shafts.
+    static constexpr float staticThrust = 28000.f;
+    static constexpr float bollard = 4500.f * 9.80665f;
+    static float staticTurns() { return std::sqrt(bollard / (count * staticThrust * axis().z)); }
+    // The shallow fin below the vee has less lift per unit area than the
+    // high-aspect foil in BoatDynamics. Estimate an end plate at the hull
+    // and use the Fujii lift slope for the mirrored fin at small angles.
+    static constexpr float skegArea = .761f, span = .51f;
+    static constexpr float aspect = 2.f * span * span / skegArea;
+    static constexpr float skegLift = 6.13f * aspect / (aspect + 2.25f);
+    static constexpr float foilArea = skegArea * skegLift / 5.2f;
     float age = 3.f; // Boarding a running boat skips the starter.
 
     static void install(Dynamics& b, float hullCentre) {
         // Loaded displacement from the model's submerged volume in seawater.
-        // Drag, dynamic support and effective lateral area of the skeg are estimates.
+        // Drag, dynamic support and effective draft of the vee are estimates.
         b.mass = 13750.f;
-        b.hulls.push_back({{0, -hullCentre, 0}, 10.4f, 3.56f, vee, .08f, 11.6f});
+        b.hulls.push_back({{0, -hullCentre, 0}, 9.97f, 3.68f, vee, .0845f, 11.6f});
         for (unsigned i = 0; i < count; ++i) {
-            b.foils.push_back({stock(i) + V(0, -.33f - hullCentre, .12f), .30f, .51f});
+            b.foils.push_back({stock(i) + V(0, -.319f - hullCentre, .140f), .3134f, .51f});
             b.drives.push_back({.outlet = hub(i) - V(0, hullCentre, 0), .diameter = diameter});
         }
-        b.foils.push_back({{0, -1.03f - hullCentre, 1.9f}, .64f});
+        b.foils.push_back({{0, -1.0115f - hullCentre, 3.684f}, foilArea});
     }
 
     void control(Dynamics& b, float dt, float lever, float speed) {
@@ -59,7 +84,7 @@ struct PilotDrive {
         const float way = lever < 0 ? -speed : speed;
         // Estimated loaded governor curve. The screw absorbs more torque at
         // low advance. The propeller law in BoatDynamics handles the slip.
-        const float full = glm::mix(.74f, 1.f, std::clamp(way / trialSpeed, 0.f, 1.f));
+        const float full = glm::mix(staticTurns(), 1.f, std::clamp(way / trialSpeed, 0.f, 1.f));
         const float request = glm::mix(idle / rated, full, amount);
         const bool cranking = age - offsetFrames(i) / 48000.f < catchTime;
         screw.command = cranking || reversing || amount <= .035f ? 0.f : std::copysign(request, lever);
@@ -68,7 +93,7 @@ struct PilotDrive {
         // 50% effective propulsive efficiency at trial speed. Reverse thrust
         // falls as the blades work backwards, without reducing the tachometer.
         screw.freeSpeed = 22.5f;
-        screw.thrust = 28000.f * (screw.rpm < 0.f ? .65f : 1.f);
+        screw.thrust = staticThrust * (screw.rpm < 0.f ? .65f : 1.f);
     }
 
     float crank(unsigned i, float turns) const {
@@ -82,6 +107,25 @@ struct PilotDrive {
 
     // Estimated fraction of forward slipstream intercepted by the spade.
     static float deflection(float angle) { return .55f * std::sin(angle); }
+
+    // Approximate added mass of the water entrained on re-entry. A flat
+    // strip of beam B moves a half cylinder of radius B/2. Reduce that for
+    // a V, broken contact along the chines and the narrow forefoot. These
+    // are immersion estimates, not measured hydrodynamic coefficients.
+    static void entry(const Dynamics& b, Dynamics::Loads& loads, V ahead) {
+        const auto& hull = b.hulls.front();
+        const float weight = 9.81f * b.mass;
+        const float support = std::max(0.f, loads.force.y - loads.propulsion.y);
+        if (!support) return;
+        const float wet = std::min(1.f, support / weight);
+        const float added = .145f * glm::pi<float>() / 8.f * quench::Buoyancy::kWaterDensity * hull.length * hull.beam *
+                            hull.beam * wet;
+        const float inertia = added / (b.mass + added);
+        loads.force.y -= (loads.force.y - weight) * inertia;
+        // The narrow entry contributes less to pitch inertia than to heave.
+        const V axis(-ahead.z, 0, ahead.x);
+        loads.torque -= .52f * inertia * glm::dot(loads.torque, axis) * axis;
+    }
 
     static void forces(const Dynamics& b, Dynamics::Loads& loads, const Dynamics::Motion& body, V ahead,
                        float speed, float helm) {

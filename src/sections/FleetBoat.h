@@ -313,7 +313,7 @@ struct FleetBoat {
         if (harbourHull()) {
             lod = 0;
             if (type == Pilot) {
-                half = {1.91f, 1.08f, 5.56f};
+                half = PilotDrive::half;
                 PilotDrive::install(b, hullCentre);
             } else {
                 half = {1.31f, .59f, 4.15f};
@@ -495,6 +495,7 @@ struct FleetBoat {
     PlaningTrim tiltThrust(const Dynamics::Motion& body, V ahead, float speed) {
         if (type == Pilot) {
             PilotDrive::forces(dynamics, loads, body, ahead, speed, control.helm);
+            PilotDrive::entry(dynamics, loads, ahead);
             return {};
         }
         const float shaft = shaftAngle();

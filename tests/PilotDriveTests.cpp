@@ -17,6 +17,9 @@ int main() {
     Boat boat;
     Pilot::install(boat, .1f);
     check(boat.drives.size() == 2 && boat.foils.size() == 3, "Two propellers, two rudders and a skeg");
+    const auto& skeg = boat.foils.back();
+    check(skeg.centre.z > 3.65f && skeg.centre.z < 3.72f && skeg.centre.y < -1.10f &&
+              skeg.area > .20f && skeg.area < .22f && !skeg.helm, "Short skeg ahead of the screws");
     auto& d = boat.drives.front();
     auto& other = boat.drives.back();
     for (unsigned i = 0; i < Pilot::count; ++i) {
@@ -46,6 +49,8 @@ int main() {
     check(engine.crank(0, d.rpm) == 760 && d.load == 0.f, "Settled idle");
     for (int i = 0; i < 200; ++i) run(1.f);
     auto loads = run(1.f);
+    check(std::abs(glm::dot(loads.propulsion, ahead) - Pilot::bollard) < 120.f,
+          "Combined horizontal bollard pull near 4.5 tonnes-force");
     check(d.load > 10000 && loads.propulsion.y > 0, "Shaft pushes forward and up");
     check(glm::length(loads.propulsion + (d.load + other.load) * Pilot::axis()) < .01f, "Thrust follows the inclined shafts");
     check(glm::length(loads.torque - glm::cross(.5f * (d.outlet + other.outlet), loads.propulsion)) < .1f,
@@ -64,15 +69,16 @@ int main() {
 
     // Trial pose from the calm-water run. Hydrodynamic forces balance
     // the forward way and the host's .017/s linear damping near 25 knots.
-    motion.position.y = .51f;
+    motion.position.y = .511f;
     motion.velocity = ahead * Pilot::trialSpeed;
-    motion.rotation = glm::angleAxis(glm::radians(2.30f), V(1, 0, 0));
+    motion.rotation = glm::angleAxis(glm::radians(2.36f), V(1, 0, 0));
     for (int i = 0; i < 280; ++i) loads = run(1.f);
     check(engine.crank(0, d.rpm) > 2190 && d.rpm * Pilot::shaftRated > 1430, "Rated engine and screw at trial speed");
     check(std::abs(glm::dot(loads.force, ahead) - boat.mass * .017f * Pilot::trialSpeed) < 500,
           "Cruising equilibrium within 500 N of the trial point");
     motion.position.y = 3.f;
     loads = run(1.f, 1.f);
+    Pilot::entry(boat, loads, ahead);
     check(d.load == 0 && loads.force == V(0) && loads.torque == V(0), "No thrust, lift or rudder in the air");
     return failures != 0;
 }

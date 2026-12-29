@@ -1,0 +1,232 @@
+#include "FleetBoat.h"
+
+#include <quench/physics/PhysicsWorld.h>
+
+#include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <glm/gtc/quaternion.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <iostream>
+
+namespace {
+using namespace demo;
+using namespace demo::cockpit;
+using V = glm::vec3;
+using Motion = FleetBoat::Dynamics::Motion;
+
+constexpr int hz = 120;
+constexpr float tick = 1.f / hz;
+constexpr float gravity = 9.81f, knots = 1.943844f, damping = .9f;
+constexpr V datum(0, FleetBoat::hullCentre, 0);
+
+int failures = 0;
+void check(bool ok, const char* text) {
+    if (!ok) {
+        ++failures;
+        std::cerr << "FAIL " << text << '\n';
+    }
+}
+
+V vector(JPH::Vec3 p) { return {p.GetX(), p.GetY(), p.GetZ()}; }
+JPH::Vec3 jolt(V p) { return {p.x, p.y, p.z}; }
+
+// A single deep-water component. Height is crest to trough. Zero degrees
+// meets the bow. WaterSection samples vertical velocity at a fixed point.
+// These runs assess the response to a wave, including a long swell at
+// reduced power. They model neither a breaking crest nor flooding.
+struct Sea {
+    float height{}, period{5.f}, degrees{}, time{};
+
+    quench::Buoyancy::Water operator()(V at) const {
+        const float w = glm::two_pi<float>() / period;
+        const V axis(std::sin(glm::radians(degrees)), 0, std::cos(glm::radians(degrees)));
+        const float phase = w * w / gravity * glm::dot(at, axis) - w * time;
+        return {.height = .5f * height * std::cos(phase),
+                .velocity = V(0, .5f * height * w * std::sin(phase), 0)};
+    }
+};
+
+// One hull, the same inertia, damping, force path and tick as Free cruise.
+struct Trial {
+    quench::PhysicsWorld world{nullptr, {.maxBodies = 32, .maxBodyPairs = 64, .maxContactConstraints = 64,
+                                         .maxConcurrency = 1, .tempAllocatorBytes = 4 * 1024 * 1024}};
+    JPH::BodyInterface& bodies = world.bodies();
+    JPH::BodyID id;
+    FleetBoat boat;
+    Motion body;
+    V ahead{};
+    float speed{}, pitch{}, roll{}, course{}, yaw{}, acceleration{};
+
+    explicit Trial(float heel = 0.f) {
+        boat.type = FleetBoat::Pilot;
+        boat.half = PilotDrive::half;
+        PilotDrive::install(boat.dynamics, FleetBoat::hullCentre);
+        JPH::BodyCreationSettings hull(new JPH::BoxShape(jolt(boat.half)), JPH::RVec3(jolt(datum)),
+                                       JPH::Quat::sRotation(JPH::Vec3::sAxisZ(), -glm::radians(heel)),
+                                       JPH::EMotionType::Dynamic, quench::PhysicsLayers::kMoving);
+        hull.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
+        hull.mMassPropertiesOverride.mMass = boat.dynamics.mass;
+        hull.mLinearDamping = .017f;
+        hull.mAngularDamping = damping;
+        hull.mAllowSleeping = false;
+        id = bodies.CreateAndAddBody(hull, JPH::EActivation::Activate);
+        read();
+    }
+
+    void read() {
+        const auto q = bodies.GetRotation(id);
+        body = {vector(bodies.GetCenterOfMassPosition(id)), {q.GetW(), q.GetX(), q.GetY(), q.GetZ()},
+                vector(bodies.GetLinearVelocity(id)), vector(bodies.GetAngularVelocity(id))};
+        const V forward = body.rotation * V(0, 0, -1);
+        ahead = glm::normalize(forward * V(1, 0, 1));
+        speed = glm::dot(body.velocity, ahead);
+        pitch = glm::degrees(std::asin(std::clamp(forward.y, -1.f, 1.f)));
+        roll = -std::asin(std::clamp((body.rotation * V(1, 0, 0)).y, -1.f, 1.f));
+        course = glm::degrees(std::atan2(ahead.x, -ahead.z));
+        yaw = -glm::degrees(body.angular.y);
+    }
+
+    void step(float lever, float rudder = 0.f, Sea sea = {}) {
+        boat.setControls(tick, lever, rudder, speed, body.angular.y, roll);
+        boat.loads = boat.dynamics.step(tick, body, boat.control, V(0), sea);
+        boat.tiltThrust(body, ahead, speed);
+        boat.crestGivesWay(body);
+        boat.turnFreely(body, speed, damping);
+        bodies.AddForce(id, jolt(boat.loads.force));
+        bodies.AddTorque(id, jolt(boat.loads.torque));
+        const float previous = body.velocity.y;
+        check(world.step(tick) == JPH::EPhysicsUpdateError::None, "Physics step");
+        read();
+        acceleration = (body.velocity.y - previous) / (tick * gravity);
+    }
+
+    void run(int seconds, float lever, float rudder = 0.f) {
+        for (int i = 0; i < seconds * hz; ++i) step(lever, rudder);
+    }
+};
+
+void calm() {
+    Trial t;
+    t.run(6, 1.f);
+    const float hump = t.pitch;
+    check(t.speed * knots > 15.f && t.speed * knots < 20.f, "Acceleration through the hump");
+    t.run(22, 1.f);
+    check(t.speed * knots > 24.f && t.speed * knots < 25.1f, "Twin 425 hp trial speed");
+    check(t.pitch > 1.f && t.pitch < 3.f && hump > t.pitch + .65f, "Bow settles on plane");
+    std::cout << "Trial " << t.speed * knots << " kn, pitch " << hump << " to " << t.pitch << " deg\n";
+    const V start = t.body.position;
+    int steps = 0;
+    while (t.speed > 0.f && steps < 10 * hz) {
+        ++steps;
+        t.step(-1.f);
+    }
+    const float stop = start.z - t.body.position.z;
+    check(steps > 3 * hz && steps < 6 * hz && stop > 18.f && stop < 34.f, "Stop from full ahead");
+    std::cout << "Stop " << steps * tick << " s in " << stop << " m\n";
+    t.run(12, -1.f);
+    check(t.speed * knots < -5.f && t.speed * knots > -11.f, "Way astern");
+}
+
+float turn(float hand) {
+    Trial t;
+    t.run(24, 1.f);
+    t.run(12, 1.f, hand);
+    check(hand * t.yaw > 13.f && hand * t.yaw < 20.f, "Sustained turn");
+    check(t.speed * knots > 13.f && t.speed * knots < 18.f && std::abs(t.roll) < .17f, "Heel and loss of speed");
+    return t.yaw;
+}
+
+void stability() {
+    Trial t(20.f);
+    t.run(1, 0.f);
+    check(std::abs(glm::degrees(t.roll)) < 8.f, "Righting from a twenty degree list");
+    t.run(4, 0.f);
+    check(std::abs(t.roll) < .002f && std::abs(t.body.position.y - datum.y) < .002f, "Upright on the waterline");
+    t.run(28, .9f);
+    check(t.speed * knots > 20.f && t.speed * knots < 23.f, "Cruising speed");
+    std::cout << "Cruise at 90% lever " << t.speed * knots << " kn\n";
+}
+
+// Check real world-space positions through the moving dry volume, including
+// the two low corners and the inner surface of the sloping windscreen.
+// The renderer also has a wake on the GPU, checked in the water scenarios.
+struct Cabin {
+    float depth{};
+    int leaks{};
+
+    void sample(const Motion& body, Sea sea) {
+        const auto pose = glm::translate(glm::translate(glm::mat4(1), body.position) *
+                                         glm::mat4_cast(body.rotation), -datum);
+        const auto hull = pilotHull(pose, [&](V p) { return sea(p).height; });
+        const auto inverse = glm::inverse(hull.transform);
+        const auto probe = [&](V local) {
+            const auto p = pose * glm::vec4(local, 1);
+            const float cover = sea(V(p)).height - p.y;
+            depth = std::max(depth, cover);
+            if (cover <= 0.f) return;
+            const auto q = inverse * p;
+            if (std::abs(q.z) >= hull.halfLength || std::abs(q.x) >= hull.halfWidths.front() ||
+                std::abs(q.y) >= hull.halfHeight) ++leaks;
+        };
+        for (const float x : {-1.14f, 0.f, 1.14f}) {
+            for (float z : {-1.15f, .52f, 3.19f}) probe({x, .624f, z});
+            for (int i = 0; i <= 8; ++i) {
+                const float rise = (pilotHead - pilotSill) * i / 8.f;
+                probe({x, pilotSill + rise, pilotFront - pilotRake * rise + .01f});
+            }
+        }
+    }
+};
+
+struct Passage {
+    float speed{}, pitch{}, heel{}, heading{}, impact{};
+    Cabin cabin;
+};
+
+Passage passage(float lever, Sea sea) {
+    Trial t;
+    t.run(18, lever);
+    Passage p;
+    constexpr int steps = 52 * hz;
+    for (int i = 1 - 6 * hz; i <= steps; ++i) {
+        Sea wave = sea;
+        wave.time = i * tick;
+        wave.height *= glm::smoothstep(-6.f, 0.f, wave.time);
+        t.step(lever, 0.f, wave);
+        if (i <= 0) continue;
+        p.speed += t.speed * knots / steps;
+        p.pitch = std::max(p.pitch, std::abs(t.pitch));
+        p.heel = std::max(p.heel, std::abs(glm::degrees(t.roll)));
+        p.heading = std::max(p.heading, std::abs(t.course));
+        p.impact = std::max(p.impact, t.acceleration);
+        p.cabin.sample(t.body, wave);
+    }
+    std::cout << sea.height << " m / " << sea.period << " s, " << sea.degrees << " deg, "
+              << p.speed << " kn, pitch " << p.pitch << ", heel " << p.heel << ", course change " << p.heading
+              << ", peak " << p.impact << " g, water over floor " << p.cabin.depth << " m\n";
+    check(p.speed > 2.f && p.pitch < 32.f && p.heel < 30.f && p.impact < 3.2f, "Way and attitude in a swell");
+    check(p.cabin.leaks == 0, "Crest excluded from enclosed cabin");
+    return p;
+}
+} // namespace
+
+int main() {
+    calm();
+    stability();
+    const float port = turn(-1.f), starboard = turn(1.f);
+    check(std::abs(port + starboard) < .15f, "Matched turns");
+    const auto head = passage(1.f, {2.6f, 4.6f});
+    const auto beam = passage(1.f, {2.6f, 4.6f, 90.f});
+    const auto quarter = passage(1.f, {2.6f, 4.6f, 135.f});
+    const auto following = passage(1.f, {2.6f, 4.6f, 180.f});
+    check(head.speed > 9.f && head.speed < 18.f && head.impact > 1.f && head.cabin.depth > .05f,
+          "Head sea loads the entry and reaches the cabin floor");
+    check(beam.heel > 8.f && beam.heading < 10.f, "Beam sea rolls the hull without spinning it");
+    check(following.speed > head.speed + 5.f && following.heading < 1.f && quarter.heading < 20.f,
+          "Directional stability running with the sea");
+    passage(.65f, {5.2f, 6.4f});
+    for (float angle : {0.f, 90.f, 180.f}) passage(.48f, {10.f, 9.f, angle});
+    return failures != 0;
+}

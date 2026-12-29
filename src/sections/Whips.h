@@ -188,8 +188,8 @@ struct Whips {
     static constexpr int joints = 2 * Whip::joints;
     using Pair = std::array<Whip::Rod, 2>;
 
-    static constexpr Pair pilot{Whip::Rod{V(-.679f, 5.34f, 1.458f), V(-.733f, 6.724f, 1.601f), .0168f, .0076f},
-                                Whip::Rod{V(.679f, 5.34f, 1.458f), V(.733f, 6.724f, 1.601f), .0168f, .0076f}};
+    static constexpr Pair pilot{Whip::Rod{V(-.679f, 4.938f, 2.400f), V(-.733f, 6.322f, 2.543f), .0168f, .0076f},
+                                Whip::Rod{V(.679f, 4.938f, 2.400f), V(.733f, 6.322f, 2.543f), .0168f, .0076f}};
     static constexpr Pair angler{Whip::Rod{V(-.799f, 2.8462f, .9525f), V(-.979f, 4.2771f, 1.6084f), .0162f, .008f},
                                  Whip::Rod{V(.7995f, 2.8517f, .9385f), V(.9615f, 4.1267f, 1.387f), .0162f, .008f}};
     static constexpr Pair sport{Whip::Rod{V(-1.083f, 2.757f, 3.874f), V(-1.1314f, 4.3237f, 3.9478f), .0254f, .011f},

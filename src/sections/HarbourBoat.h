@@ -11,7 +11,9 @@ namespace demo {
 struct HarbourBoat : private BoatBuilder {
     enum Type { Pilot, Angler, Yacht };
     static constexpr V anglerStation{.214f, 1.338f, .327f}; // Saltwind Angler helm datum
-    static constexpr V pilotStation{0, 2.071f, -1.318f}, pilotBridge{0, 4.022f, .036f};
+    static constexpr V pilotStation{0, 1.611f, -.336f}, pilotBridge{0, 3.620f, .978f};
+    // Above the driver headrests, below the overhead and ahead of the mast.
+    static constexpr V pilotOverview{0, 2.198f, .890f}, bridgeOverview{0, 4.466f, 2.437f};
     Mesh mesh, panes, trim, sole;
     std::vector<V> helmStations;
     const Type type;
@@ -27,16 +29,16 @@ struct HarbourBoat : private BoatBuilder {
     static const std::array<UnderwaterLamp, washCount>& underwaterLamps();
     static constexpr V sternLamp() { return {0, 5.86f, 15.88f}; }
     static constexpr V downlight(float side) { return {side * 1.502f, 4.038f, 13.14f}; }
-    static constexpr V deckLamp(Type type) { return type == Pilot ? V(0, 3.065f, .236f) : V(0, 2.37f, 0.99f); }
+    static constexpr V deckLamp(Type type) { return type == Pilot ? V(0, 2.398f, 1.218f) : V(0, 2.37f, 0.99f); }
     explicit HarbourBoat(Type kind)
         : type(kind), half(kind == Yacht   ? 20.f
                            : kind == Pilot ? 5.85f
                                            : 4.29f),
           beam(kind == Yacht   ? 4.16f
-               : kind == Pilot ? 2.05f
+               : kind == Pilot ? 2.194f
                                : 1.39f),
           freeboard(kind == Yacht   ? 2.89f
-                    : kind == Pilot ? 1.33f
+                    : kind == Pilot ? 1.107f
                                     : 0.937f) {
         if (type == Yacht)
             yacht();

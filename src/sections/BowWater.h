@@ -219,7 +219,7 @@ public:
         b.fullness = s.entry.fullness;
         b.nose = s.entry.nose;
         b.bridge = V4(s.upper.width, s.upper.foot, s.upper.front, s.upper.top);
-        b.curve = V4(s.upper.rake, s.upper.sweep, s.upper.aft, 0);
+        b.curve = V4(s.upper.rake, s.upper.sweep, s.upper.aft, s.entry.curvature);
         b.view = V4(float(c.width), float(c.height), s.aft, 0);
         c.commands.beginTiming("bow_water");
         auto pass = c.commands.beginRenderPass(ColorTarget{.texture = c.color, .load = LoadOp::Load});

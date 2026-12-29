@@ -1424,9 +1424,10 @@ float3 yardMark(float3 albedo, float2 uv, float pixel, int number, bool sport) {
     return hullMark(albedo,d,pixel,number,sport ? .54 : .50);
 }
 
-// Twelve centimetres high, on each bow ahead of the belting.
+// Twelve centimetres high, between the rising spray chine and the
+// shoulder stripes. The UVs are projected metres on both flared bows.
 float2 pilotNumber(float2 uv) {
-    return float2((-4.43-(abs(uv.x)-8.))*sign(uv.x),uv.y-.93)/.60;
+    return float2((-4.43-(abs(uv.x)-8.))*sign(uv.x),uv.y-1.015)/.60;
 }
 
 float pilotRegistration(float2 uv, int number, float pixel) {

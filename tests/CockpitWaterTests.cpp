@@ -1,6 +1,7 @@
 #include "CockpitWater.h"
 #include "FleetBoat.h"
 #include "HarbourBoat.h"
+#include "PilotDrive.h"
 
 #include <quench/assets/Model.h>
 
@@ -214,7 +215,8 @@ bool pilotBreadths(const quench::assets::ModelData& hull, glm::vec3 origin, int 
     for (int i = 0; i <= levels; ++i) slices[i].height = glm::mix(bow.bottom, bow.top, float(i) / levels);
     for (const auto& mesh : hull.meshes) {
         const auto& finish = hull.materials.at(mesh.material).name;
-        if (finish == "Pilot / Fender" || finish == "Cruiser / Stainless") continue;
+        if (finish == "Pilot / Lining" || finish == "Pilot / Belting" ||
+            finish == "Cruiser / Cordage" || finish == "Cruiser / Stainless") continue;
         Slice::include(slices, mesh, origin, bow);
     }
     float sum = 0.f, worst = 0.f;
@@ -228,7 +230,7 @@ bool pilotBreadths(const quench::assets::ModelData& hull, glm::vec3 origin, int 
         for (int i = 0; i <= stations; ++i) {
             const float z = glm::mix(bow.bow, bow.stern, float(i) / stations);
             const float t = std::clamp(1.f + z / stem, 0.f, 1.f);
-            const float shape = (e.fullness.x + e.fullness.y * h) +
+            const float shape = (e.fullness.x + e.fullness.y * h) + e.curvature * h * h * (1.f - t) +
                                 t * ((e.fullness.z + e.fullness.w * h) + t * (e.nose.x + e.nose.y * h));
             const float dz = t * stem;
             const float blend = std::max(0.f, 1.f - dz / std::max(.01f, 1.4f * h - .5f));
@@ -251,33 +253,71 @@ bool pilotBreadths(const quench::assets::ModelData& hull, glm::vec3 origin, int 
 
 // The narrow forefoot rises sharply. A station copied from the buoyancy
 // box can meet a wave while the actual shell is still clear of it.
+// Intersect a vertical line with the lowest triangle. Centreline probes
+// lie on shared edges, including the seam at the foot of the skeg.
+float bottomHeight(const quench::assets::ModelData& hull, glm::vec3 origin, glm::vec3 probe) {
+    float bottom = 100.f;
+    for (const auto& mesh : hull.meshes) {
+        for (std::size_t k = 0; k + 2 < mesh.indices.size(); k += 3) {
+            const auto vertex = [&](int i) { return mesh.vertices.at(mesh.indices[k + i]).position - origin; };
+            const auto a = vertex(0), b = vertex(1) - a, c = vertex(2) - a, p = probe - a;
+            const float area = b.x * c.z - c.x * b.z;
+            if (std::abs(area) < 1e-10f) continue;
+            const float u = (p.x * c.z - p.z * c.x) / area;
+            const float v = (b.x * p.z - b.z * p.x) / area;
+            constexpr float eps = 1e-5f;
+            if (u >= -eps && v >= -eps && u + v <= 1.f + eps)
+                bottom = std::min(bottom, a.y + u * b.y + v * c.y);
+        }
+    }
+    return bottom;
+}
+
 bool pilotContacts(const quench::assets::ModelData& hull, glm::vec3 origin, int lod) {
     float worst = 0.f;
-    for (auto point : *pilotBow.probes) {
+    auto check = [&](glm::vec3 probe) {
+        const float error = std::abs(bottomHeight(hull, origin, probe) - probe.y);
+        worst = std::max(worst, error);
+        if (error <= .006f) return true;
+        std::cerr << "Pilot L" << lod << " probe off the bottom by " << error << " m at "
+                  << probe.x << ", " << probe.z << '\n';
+        return false;
+    };
+    for (auto point : *pilotBow.probes)
+        for (const float side : {-1.f, 1.f})
+            if (!check({side * point.x, point.y, point.z})) return false;
+    for (auto point : PilotDrive::keel)
+        if (!check(point)) return false;
+    std::cout << "Pilot L" << lod << " maximum bow and keel probe error " << worst << " m\n";
+    return true;
+}
+
+// Measured attitudes on the way onto the plane and at steady throttle in
+// pilot_trial. Follow the flat-water root in Quench's BowSpray::update
+// back into the hull frame. It should just touch the moulding on each side.
+bool pilotSpray(const quench::assets::ModelData& hull, glm::vec3 origin, int lod) {
+    struct Run { float knots, heave, pitch; };
+    constexpr Run runs[]{{4.1f, .03768f, .251f}, {7.8f, .01029f, 1.633f}, {9.3f, .02567f, 2.585f},
+                         {11.5f, .07990f, 3.396f}, {14.7f, .20272f, 3.644f}, {17.6f, .31589f, 3.617f},
+                         {19.7f, .37171f, 2.938f}, {21.8f, .40578f, 2.558f}, {24.6f, .41078f, 2.360f}};
+    float worst = 0.f;
+    for (auto [speed, heave, pitch] : runs) {
+        const float s = std::sin(glm::radians(pitch)), c = std::cos(glm::radians(pitch));
+        const float shift = pilotRetreat(heave - s * pilotSprayDatum.z);
+        const float lift = heave - s * (shift - 3.85f * pilotSprayScale.z);
+        const float slide = std::clamp(lift * 1.75f / pilotSprayScale.y, -.45f, 1.30f);
+        const float along = c * shift - (4.48f - slide) * pilotSprayScale.z;
+        const float across = (.94f + .25f * slide) * pilotSprayScale.x;
         for (const float side : {-1.f, 1.f}) {
-            const auto probe = glm::vec3(side * point.x, point.y, point.z);
-            float bottom = 100.f;
-            for (const auto& mesh : hull.meshes) {
-                for (std::size_t k = 0; k + 2 < mesh.indices.size(); k += 3) {
-                    const auto vertex = [&](int i) { return mesh.vertices.at(mesh.indices[k + i]).position - origin; };
-                    const auto a = vertex(0), b = vertex(1) - a, c = vertex(2) - a, p = probe - a;
-                    const float area = b.x * c.z - c.x * b.z;
-                    if (std::abs(area) < 1e-10f) continue;
-                    const float u = (p.x * c.z - p.z * c.x) / area;
-                    const float v = (b.x * p.z - b.z * p.x) / area;
-                    if (u >= 0.f && v >= 0.f && u + v <= 1.f)
-                        bottom = std::min(bottom, a.y + u * b.y + v * c.y);
-                }
-            }
-            worst = std::max(worst, std::abs(bottom - probe.y));
-            if (worst > .006f) {
-                std::cerr << "Pilot L" << lod << " bow probe off the bottom by " << worst << " m at "
-                          << probe.x << ", " << probe.z << '\n';
+            const glm::vec3 at{side * across, s * along - c * heave, c * along + s * heave};
+            worst = std::max(worst, std::abs(bottomHeight(hull, origin, at) - at.y));
+            if (worst > .045f) {
+                std::cerr << "Pilot L" << lod << " spray root off the hull by " << worst << " m at " << speed << " kn\n";
                 return false;
             }
         }
     }
-    std::cout << "Pilot L" << lod << " maximum bow probe error " << worst << " m\n";
+    std::cout << "Pilot L" << lod << " maximum spray root error " << worst << " m\n";
     return true;
 }
 
@@ -300,51 +340,55 @@ bool pilotSoles(const std::filesystem::path& dir) {
         const int i = std::clamp(int(u), 0, 3);
         return x < glm::mix(cut.halfWidths[i], cut.halfWidths[i+1], u-i);
     };
-    // Drop the sea below the sill. The plinth seals the house, but the
-    // strip of foredeck between the plinth and the raft must remain wet.
-    for (float x : {-1.25f, 0.f, 1.25f}) {
-        if (dry(low, {x, 1.54f, -2.40f}) || !dry(low, {x, 1.54f, -2.32f})) return false;
-        // Bring a crest up the raked glass on the heeled boat. Keep the
-        // cut inside a 5 cm band past the screen and fixed at the transom.
-        for (int i = 0; i <= 22; ++i) {
-            const float y = 2.025f + i * .05f;
-            const float z = -2.35f - .278f * (y - 2.025f);
+    // The foredeck remains wet to the heel of the reverse-raked screens.
+    // Bring a crest up the glass on the heeled boat, with the surface
+    // sloping both ways. Keep the extension within 50 mm of its intersection.
+    for (float x : {-1.14f, 0.f, 1.14f}) {
+        if (dry(low, {x, 1.54f, -1.26f}) || !dry(low, {x, 1.54f, -1.20f})) return false;
+        for (int i = 0; i <= 24; ++i) {
+            const float y = glm::mix(1.637f, 2.354f, i / 24.f);
+            const float z = -1.215f - .721f * (y - 1.637f);
             const auto peak = pose * glm::vec4(x, y, z, 1);
-            const auto cut = pilotHull(pose, [&](glm::vec3 p) {
-                // A short crest at the selected pane. Other panes stay lower.
-                const auto local = glm::inverse(pose) * glm::vec4(p, 1);
-                return peak.y - std::abs(local.x - x);
-            });
-            if (!dry(cut, {x, y, z + .01f}) || dry(cut, {x, y, z - .05f}) ||
-                !dry(cut, {x, 1.f, 5.22f}) || dry(cut, {x, 1.f, 5.26f})) return false;
+            for (float slope : {-.31f, 0.f, .31f}) {
+                const auto cut = pilotHull(pose, [&](glm::vec3 p) {
+                    const auto local = glm::inverse(pose) * glm::vec4(p, 1);
+                    return peak.y - std::abs(local.x - x) + slope * (p.z - peak.z);
+                });
+                if (!dry(cut, {x, y, z + .01f}) || dry(cut, {x, y, z - .05f}) ||
+                    !dry(cut, {x, 1.f, 5.22f}) || dry(cut, {x, 1.f, 5.26f})) {
+                    std::cerr << "Pilot crest at x " << x << " height " << y << " slope " << slope
+                              << " reaches " << pilotCabin.stern - 2.f * cut.halfLength << " for glass at " << z << '\n';
+                    return false;
+                }
+            }
         }
     }
-    if (!dry(volume,{0, 2.498f, -.432f}) || !dry(volume,{0, 2.835f, .245f}) ||
-        dry(volume,{0, 4.519f, .922f}) || dry(volume,{0, 4.868f, 1.495f}) ||
-        dry(volume,{1.42f, 1.8f, 0}) || dry(volume,{0, 3.17f, 0})) return false;
+    if (!dry(volume, {0, 2.038f, .550f}) || !dry(volume, HarbourBoat::pilotOverview) ||
+        dry(volume, {0, 4.152f, 1.864f}) || dry(volume, HarbourBoat::bridgeOverview) ||
+        dry(volume,{1.27f, 1.8f, 0}) || dry(volume,{0, 2.55f, 0})) return false;
     for (const float side : {-1.f, 1.f}) {
         for (int i = 0; i <= 28; ++i) {
-            const float y = glm::mix(1.37f, 3.11f, float(i)/28.f);
-            const float rake = std::max(0.f, y-2.025f);
-            for (float z : {-2.29f-.278f*rake, 0.f, 2.04f-.31f*rake})
-                if (!dry(volume,{side*1.308f,y,z})) return false;
+            const float y = glm::mix(.61f, 2.345f, float(i)/28.f);
+            const float rake = std::max(0.f, y-1.637f);
+            for (float z : {-1.19f-.721f*rake, 0.f, 3.24f-.56f*rake})
+                if (!dry(volume,{side*1.192f,y,z})) return false;
         }
-        // A wave high enough to wash over the coaming stays visible on
-        // deck, even when the eye is in the cabin. The passage stays dry.
+        // Keep water out from under the aft deck and leave a boarding
+        // sea visible above it, including in the recovery gate.
         for (int i = 0; i <= 32; ++i) {
-            const float z = glm::mix(2.134f,5.216f,i/32.f);
-            if (!dry(volume,{side*1.506f,1.f,z}) || !dry(volume,{side*1.506f,1.30f,z}) ||
-                dry(volume,{side*.38f,1.32f,z}) || dry(volume,{side*.38f,.95f,z}) ||
-                dry(volume,{side*1.58f,1.06f,z})) return false;
+            const float z = glm::mix(3.32f,5.216f,i/32.f);
+            if (!dry(volume,{side*1.506f,.603f,z}) || !dry(volume,{side*1.506f,1.008f,z}) ||
+                dry(volume,{side*.38f,1.023f,z}) || dry(volume,{side*.38f,.51f,z}) ||
+                dry(volume,{side*1.58f,.91f,z})) return false;
         }
         if (dry(volume,{side*1.93f,.99f,1}) || dry(volume,{side*1.12f,.98f,5.63f}) ||
             dry(volume,{side*1.08f,-.965f,4.32f})) return false;
     }
     constexpr glm::vec3 origin{0, 1.30f, 0};
     Cut lower = pilotCabin;
-    lower.top = pilotWell.top;
+    lower.top = pilotAft.top;
     Cut extended = lower;
-    extended.bow = pilotFront - pilotRake * (pilotCabin.top - pilotSill);
+    extended.bow = pilotFront - pilotRake * (pilotHead - pilotSill);
     for (int lod = 0; lod < 4; ++lod) {
         if (!pilotGlass(dir, lod)) return false;
         int floors = 0, wells = 0;
@@ -353,10 +397,11 @@ bool pilotSoles(const std::filesystem::path& dir) {
             const auto model = readHull(dir / tag);
             if (!model || model->meshes.empty()) return false;
             if (part == "pilot-boat") {
-                if (!pilotContacts(*model, origin, lod) || !pilotBreadths(*model, origin, lod) ||
+                if (!pilotContacts(*model, origin, lod) || !pilotSpray(*model, origin, lod) ||
+                    !pilotBreadths(*model, origin, lod) ||
                     !verify(tag + " plinth", lower, origin, *model) ||
                     !verify(tag + " screen", extended, origin, *model) ||
-                    !verify(tag + " well", pilotWell, origin, *model))
+                    !verify(tag + " aft deck", pilotAft, origin, *model))
                     return false;
             }
             for (const auto& mesh : model->meshes) {
@@ -365,16 +410,21 @@ bool pilotSoles(const std::filesystem::path& dir) {
                 for (const auto& vertex : mesh.vertices) {
                     const auto p = vertex.position - origin;
                     if (name == "Pilot / Cabin sole") {
-                        if (!dry(low, p) || !dry(volume, p) || !dry(low, {p.x, 2.f, p.z})) return false;
+                        if (!dry(low, p) || !dry(volume, p) || !dry(low, {p.x, 2.f, p.z})) {
+                            std::cerr << tag << " sole outside the cut at " << p.x << ", " << p.y << ", " << p.z << '\n';
+                            return false;
+                        }
                         ++floors;
-                    } else if (p.y < 1.01f) {
-                        if (!dry(low, p) || !dry(volume, p)) return false;
+                    } else if (p.y > 1.02f && p.y < 1.098f && std::abs(p.x) < 1.18f &&
+                               p.z > 3.32f && p.z < 4.74f) {
+                        auto under = glm::vec3(p.x, 1.00f, p.z);
+                        if (!dry(low, under) || !dry(volume, under) || dry(volume, p)) return false;
                         ++wells;
                     }
                 }
             }
         }
-        std::cout << "Pilot L" << lod << " dry cabin and well vertices " << floors << ", " << wells << '\n';
+        std::cout << "Pilot L" << lod << " dry cabin and aft deck vertices " << floors << ", " << wells << '\n';
         if (floors < 12 || wells < 8) return false;
     }
     return true;

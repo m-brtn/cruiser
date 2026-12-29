@@ -59,7 +59,7 @@ public:
         constexpr V warm(1, .755f, .5f), white(.93f, .97f, 1);
         for (float side : {-1.f, 1.f}) {
             const V pos = type == FleetBoat::Angler  ? V(1.132f * side, 2.553f, -.466f)
-                          : type == FleetBoat::Pilot ? V(1.477f * side, 3.230f, -2.530f)
+                          : type == FleetBoat::Pilot ? V(1.298f * side, 2.656f, 2.692f)
                           : thunder ? V(1.206f * side, .923f, 3.32f)
                           : squall  ? V(.896f * side, 1.868f, -1.229f)
                           : jet   ? V(.047f * side, .805f, -2.81f)
@@ -187,7 +187,7 @@ public:
             return;
         }
         if (harbour) {
-            const V at = type == FleetBoat::Angler ? V(0, 2.986f, -.44f) : V(0, 5.544f, 1.444f);
+            const V at = type == FleetBoat::Angler ? V(0, 2.986f, -.44f) : V(0, 5.142f, 2.386f);
             fit({.color = white, .intensity = .33f, .position = at, .range = 1.55f}, boatlamps::White);
             return;
         }

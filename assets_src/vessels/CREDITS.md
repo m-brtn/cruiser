@@ -246,12 +246,14 @@ lights. Each pane is a member of its own, because blended glass sorts by
 instance. The roof's glass and its arms move as one. The carriages are a member of
 their own: their pins lift the glass out of its opening before it slides.
 
-The [Saltwind Pilot launch](https://github.com/m-brtn/saltmarsh/tree/e0cd45734598a1bb4e930628e26880a12c6581ed/Library/packs/pilot-boat)
+The [Saltwind Pilot launch](https://github.com/m-brtn/saltmarsh/tree/db5cbecdfe286fd38142e4c97e1a46f10a54113c/Library/packs/pilot-boat)
 has 41 members at each of four levels. The game places the two shaft lines,
 rudders, aerials, wheelhouse, flybridge, individual panes and nine parked
-[wiper members](https://github.com/m-brtn/saltmarsh/blob/e0cd45734598a1bb4e930628e26880a12c6581ed/Library/packs/pilot-boat/WIPERS.md)
+[wiper members](https://github.com/m-brtn/saltmarsh/blob/db5cbecdfe286fd38142e4c97e1a46f10a54113c/Library/packs/pilot-boat/WIPERS.md)
 at their supplied datums. Both helms share the instruments and the radio lead
-with its joints. The [deck, sole, scales and liveries](../materials/CREDITS.md)
+with its joints. The stowed lift extends beyond the moulded hull. The
+import keeps the whole assembly on the moulded midpoint and the shared
+waterline. The [deck, sole, scales and liveries](../materials/CREDITS.md)
 come from the same workshop. The builder photographs and equipment drawings
 linked in the [installation notes](../../devlog/2026-12-29.md#pilot) are references.
 

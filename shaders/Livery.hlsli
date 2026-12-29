@@ -16,7 +16,9 @@ void pilotLivery(inout QuenchSurface s, QuenchSurfaceInput i, bool studio) {
     const float choice = studio ? floor(i.custom.w/4096.) : quenchMaterial.params[0].y;
     const float row = (choice-1.)*.25;
     if (quenchMaterial.params[0].z > .5) {
-        s.albedo = pilotPigment(studio,float2(96./2048.,row+20./2048.),0.,0.) * saturate(i.color.r/.88);
+        // The unstriped field aft carries the base colour on all four sheets.
+        // Preserve the baked shading relative to Saltwind's linear Signal Red.
+        s.albedo = pilotPigment(studio,float2(1550.5/2048.,row+20.5/2048.),0.,0.) * saturate(i.color.r/.467784);
         return;
     }
     // At sea the underwater paint and lamps share the hull material.

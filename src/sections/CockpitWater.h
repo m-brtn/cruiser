@@ -54,53 +54,70 @@ inline constexpr glm::vec3 anglerOrigin{0, .914f, -.44970226f}, wingOrigin{0, .7
 // The open bow and the cockpit of the Bowrider, up to the backs of the aft seats. The engine well drains by itself.
 inline constexpr Cut launch{.13f, .74f, -2.10f, 1.90f, {.25f, .885f, 1.05f, 1.08f, 1.085f}};
 inline constexpr Cut sport{.43f, 1.08f, -6.10f, 5.84f, {.09f, 1.52f, 1.88f, 1.82f, 1.67f}};
-// Pilot's sole is at 1.378 m. Keep the whole house dry even when looking
-// in through a side pane. The working well has its own lower coaming.
-inline constexpr Cut pilotCabin{.97f, 3.135f, -2.365f, 2.112f, {1.33f, 1.34f, 1.34f, 1.34f, 1.33f}};
-inline constexpr float pilotSill = 2.025f, pilotFront = -2.35f, pilotRake = .278f; // Saltwind pilot_glass.py
-// Saltwind pilot_lines.py, pilot_glass.py and pilot_bridge.py. The flare
+// The cabin sole is 624 mm above the DWL, down two steps from the
+// after deck. Keep the cut inside the side skins and behind the sills.
+inline constexpr Cut pilotCabin{.55f, 2.532f, -1.231f, 3.278f, {1.207f, 1.207f, 1.207f, 1.207f, 1.207f}};
+inline constexpr float pilotSill = 1.637f, pilotFront = -1.215f, pilotRake = .721f, pilotHead = 2.354f;
+// Saltwind pilot_lines.py, pilot_house.py and pilot_bridge.py. The flare
 // follows the moulded hull inside the rubber belt. The screen leans forward.
-inline constexpr BowShelter::Probes pilotProbes{{{.214f, -.090f, -4.13f},
-                                                  {.676f, -.181f, -3.30f},
-                                                  {.997f, -.272f, -2.07f},
-                                                  {1.139f, -.295f, -.23f},
-                                                  {1.175f, -.278f, 1.84f}}};
-inline constexpr BowShelter pilotBow{.beam = 1.905f, .stem = 5.75f, .deck = 1.664f,
-                                     .width = 1.370f, .foot = pilotSill, .front = pilotCabin.bow,
-                                     .rake = -pilotRake * (3.31f - pilotSill), .top = 3.31f, .aft = 2.14f,
-                                     .entry = {4.553f, .803f, 1.770f, .115f,
-                                               {-.5875f, 1.4667f, 3.538f, -3.612f},
-                                               {-3.038f, 2.4546f, .074f, .25f}},
-                                     .upper = {.963f, 4.133f, -.405f, 4.440f, .135f, .092f, .038f},
+inline constexpr BowShelter::Probes pilotProbes{{{.165f, -.1064f, -4.05f},
+                                                 {.623f, -.2833f, -3.30f},
+                                                 {.935f, -.377f, -2.07f},
+                                                 {1.139f, -.345f, -.23f},
+                                                 {1.175f, -.292f, 1.84f}}};
+inline constexpr BowShelter pilotBow{.beam = 1.900f, .stem = 5.75f, .deck = 1.548f,
+                                     .width = 1.240f, .foot = pilotSill, .front = pilotCabin.bow,
+                                     .rake = -pilotRake * (2.55f - pilotSill), .top = 2.55f, .aft = 3.322f,
+                                     .entry = {4.31126f, 1.04654f, 1.77387f, .12602f,
+                                               {.75192f, -.65931f, .61271f, -.04509f},
+                                               {-.64538f, 1.04552f, .06665f, .06736f}, .74765f},
+                                     .upper = {.963f, 3.731f, .537f, 4.038f, .135f, .092f, .980f},
                                      .probes = &pilotProbes};
-inline constexpr Cut pilotWell{pilotCabin.bottom, 1.31f, 2.09f, 5.24f,
-                               {1.526f, 1.526f, 1.526f, 1.526f, 1.526f}};
+inline constexpr Cut pilotAft{pilotCabin.bottom, 1.014f, 3.25f, 5.24f,
+                              {1.526f, 1.526f, 1.526f, 1.526f, 1.526f}};
+
+// Quench's planing fan and its sound use the same chine probe. The fan
+// already moves aft with rise. Estimate the remaining travel from a
+// section between the pressure lines at displacement and planing speed.
+inline constexpr glm::vec3 pilotSprayScale{.74f, 1.f, .82f};
+inline constexpr glm::vec3 pilotSprayDatum{0, 0, -1.757f};
+inline float pilotRetreat(float lift) {
+    // Fit to waterplane cuts through the exported hull at 4 to 25 knots.
+    const float h = std::clamp(lift / .485f, 0.f, 1.f);
+    return .61f * h + 1.06f * h * h * h * h;
+}
+
 inline quench::water::DryHull pilotHull(const glm::mat4& pose, auto seaLevel) {
-    // The top of the windscreen projects 31 cm past its sill. A box to
-    // the roof edge also cuts the sea away under the life raft. Extend
-    // only the overhang beyond the solid plinth as the sea reaches the
-    // screen. The sole, passage and well never depend on a wave sample.
-    constexpr float allowance = .12f; // estimated crest variation across the short projection
-    constexpr float height = pilotCabin.top - pilotSill;
-    const float climb = pose[1].y - pilotRake * pose[2].y;
-    float reach = climb > 0.f ? 0.f : height;
-    if (climb > 0.f) {
-        for (const float x : {-1.25f, 0.f, 1.25f}) {
-            const glm::vec3 p(pose * glm::vec4(x, pilotSill, pilotFront, 1));
-            reach = std::max(reach, (seaLevel(p) + allowance - p.y) / climb);
+    // The top projects 517 mm forward of the sill. Estimate the crest
+    // along the actual slope of the glass, including the change in sea
+    // height between the foot and the head. Leave the foredeck exposed.
+    // At 16 degrees bow-down and a 31% opposing slope, 25 mm in
+    // height covers up to 46 mm of horizontal travel along the pane.
+    constexpr float allowance = .025f;
+    constexpr float height = pilotHead - pilotSill;
+    float reach = 0.f;
+    for (const float x : {-1.14f, 0.f, 1.14f}) {
+        const auto depth = [&](float h) {
+            const glm::vec3 p(pose * glm::vec4(x, pilotSill + h, pilotFront - pilotRake * h, 1));
+            return seaLevel(p) + allowance - p.y;
+        };
+        const float foot = depth(0.f), head = depth(height);
+        if (head >= 0.f) {
+            reach = height;
+            break;
         }
+        if (foot > 0.f) reach = std::max(reach, height * foot / (foot - head));
     }
     Cut cabin = pilotCabin;
-    cabin.bow = std::min(cabin.bow, pilotFront - pilotRake * std::min(reach, height));
+    cabin.bow = std::min(cabin.bow, pilotFront - pilotRake * reach);
     auto hull = cabin.fit(pose);
-    // A Quench shelf runs from its lip towards positive local Y. Turn
-    // the frame over about Z so that the shelf ends at the well floor.
-    // The cabin has upright sides and is symmetric about the centreline.
+    // Invert the shelf about Z to end just below the after deck. Water
+    // above the deck and in the gaps of the rescue lift remains visible.
     hull.transform[0] = -hull.transform[0];
     hull.transform[1] = -hull.transform[1];
     const float centre = .5f * (cabin.bow + cabin.stern);
-    hull.shelves[0] = {.outer = pilotWell.widths[0], .bottom = pilotWell.bottom + hull.halfHeight - pilotWell.top,
-                       .bow = pilotWell.bow - centre, .stern = pilotWell.stern - centre};
+    hull.shelves[0] = {.outer = pilotAft.widths[0], .bottom = pilotAft.bottom + hull.halfHeight - pilotAft.top,
+                       .bow = pilotAft.bow - centre, .stern = pilotAft.stern - centre};
     return hull;
 }
 inline constexpr Cut angler{.12f, .80f, -3.41f, 3.77f, {.078f, .90f, 1.17f, 1.19f, 1.04f}};

@@ -20,26 +20,26 @@ set boat_yaw 0
 set boat_x -60
 set boat_z -520
 # Half a metre from the glass. The minimum free-camera orbit is two metres.
-camera 0 0 2 -59.792 2.137 -522.756
+camera 0 0 2 -59.792 1.677 -521.774
 wait 1.6
 expect pilot_chart_live == 1
 expect console_knots < .3
 expect pilot_cord_lower_mm < 1
 expect pilot_cord_upper_mm < 1
 capture lower-square.png
-camera 28 8 2 -60.489 1.928 -522.567
+camera 28 8 2 -60.489 1.468 -521.585
 wait .25
 capture lower-angle.png
-camera 0 0 2 -59.792 4.088 -521.402
+camera 0 0 2 -59.792 3.686 -520.46
 wait .25
 capture upper-square.png
-camera -28 8 2 -59.095 3.879 -521.213
+camera -28 8 2 -59.095 3.477 -520.271
 wait .25
 capture upper-angle.png
 set time_of_day 22
 wait .35
 capture upper-night.png
-camera 0 0 2 -59.792 2.137 -522.756
+camera 0 0 2 -59.792 1.677 -521.774
 wait .25
 capture lower-night.png
 tap I

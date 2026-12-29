@@ -106,6 +106,12 @@ drives on the speedboat when sizing per-engine state and effects.
 - [ ] **Name and builder for Pilot.** Choose an original display name and a shipyard with the
   maintainer. Pilot is the working name. Update the boat selector, livery artwork, lifebuoys,
   credits and documentation together. Keep the existing catalog IDs and saved selections.
+- [ ] **Extra pilot boat liveries.** Keep the current Signal Red hull, matching upper helm,
+  white wheelhouse and green aft pillars as the factory finish. Add optional schemes inspired by
+  the launch photographs in [Safehaven Marine's builder's perspective](https://www.safehavenmarine.com/a-builders-perspective),
+  including the green deck edge on red and the orange wheelhouse over a black hull.
+  Use the game's own lettering after the name and shipyard are settled. Check both sides in
+  Select Boat and at sea, and keep the five existing choices in their current order.
 - [ ] **Echo sounder.** Add a shared instrument for boats with a transducer. Record depth under
   the transducer over time and draw a scrolling bottom trace. Keep the existing navigation chart
   and depth readout available. Check shoals, deep water and loss of bottom at both Pilot helms.

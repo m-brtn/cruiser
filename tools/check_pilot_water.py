@@ -7,13 +7,16 @@ from statistics import median
 from PIL import Image, ImageChops, ImageFilter
 
 
-# The side views look through glass. Exclude the sill and the view out
-# of the opposite window. Coordinates are fractions of a 16 by 9 frame.
+# Aisles between the forward seat plinths, clear sole between rows and
+# views through the three windows. Exclude the wood on the opposite wall
+# and the sills. Coordinates are fractions of a 16 by 9 frame.
 VIEWS = {
-    "inside": ((.25, .65, .88, .97), ("immersed-port",)),
-    "starboard": ((.12, .52, .64, .91), ("through-starboard", "deep-starboard")),
-    "port": ((.25, .23, .80, .95), ("through-port", "deep-port")),
-    "aft": ((.24, .56, .82, .96), ("through-aft", "deep-aft")),
+    "inside": ((.37, .44, .63, .97), ("immersed-port",)),
+    "stbd": ((.37, .44, .63, .97), ("immersed-stbd",)),
+    "seats": ((.11, .33, .89, .97), ("seats",)),
+    "starboard": ((.31, .40, .65, .70), ("through-starboard", "deep-starboard")),
+    "port": ((.43, .40, .78, .70), ("through-port", "deep-port")),
+    "aft": ((.26, .49, .74, .94), ("through-aft", "deep-aft")),
 }
 
 
@@ -73,7 +76,7 @@ def check_landing(folder):
     mask = spray_mask(folder).filter(ImageFilter.MedianFilter(3))
     # Separate rectangles on the centre glazing, overhead vent housing,
     # instrument panel and lower cabin. Leave the raked side panes clear.
-    glass = count(mask, (.34, .26, .655, .445))
+    glass = count(mask, (.35, .27, .65, .416))
     roof = count(mask, (.34, .03, .66, .182))
     dash = count(mask, (.27, .515, .73, .67))
     sole = count(mask, (.20, .67, .80, .99))
