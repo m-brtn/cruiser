@@ -1638,6 +1638,13 @@ The audio adds two broad hull resonances and follows the three- and four-bladed 
 propellers on each drive. The yacht has slower twelve-cylinder engines (620–1950 rpm)
 and five-bladed screws. Audio settings leave propulsion and vessel physics unchanged.
 
+On Jet 190 and Spark 90 the crank drives the waterjet impeller directly, even at idle.
+Sport Cruiser has a separate spatial sound source for each diesel. Both onboard views use
+the **Helm** mix and the chase camera uses **Outside**. The pump and propeller sounds
+fade as their intakes or hubs leave the water. Engine positions and smoothing times between
+game updates are estimates. The [Saltwind importer](tools/assets/import_inboard_sound.py)
+supplies the recordings and running sounds for all three boats.
+
 Each bow shoulder and float has its own spatial water source. Local immersion and speed drive
 continuous flow, while wave entry, skimming a wingtip and landing produce transient splashes.
 The cockpit attenuates spray. On the Sport Cruiser, `streamGain` trims the steady flow,
