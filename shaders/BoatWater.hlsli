@@ -33,6 +33,7 @@ struct WaterBeads {
     float cover;  // 1 inside a drop, antialiased at its rim
     float rim;    // 0 in the middle of a drop, 1 at its edge
     float unseen; // the share of the surface under drops that are too small for the pixels
+    float run;    // the part of the cover that is a thread running down
 };
 
 static const float3x3 kBeadLattice = float3x3(0.7986, 0.3821, 0.4651, -0.5871, 0.6483, 0.4848, -0.1163, -0.6602, 0.7420);
@@ -100,6 +101,7 @@ WaterBeads waterBeads(float3 p, float3 n, float3 up, float amount, float clock, 
     w.cover = 0.0;
     w.rim = 0.0;
     w.unseen = 0.0;
+    w.run = 0.0;
     const float level = dot(n,up);
     // Little water stays on a ceiling.
     amount *= smoothstep(-0.95,-0.35,level);
@@ -144,6 +146,241 @@ float2 boatWet(float packed) {
     return float2(max(packed-2.0*own,0.0),(own-1.0)/255.0);
 }
 
+// Every pixel of a wet boat asks for a hundred corners and more, also those behind others in the prepass. So a corner costs two
+// multiplications (the finish of MurmurHash3, with other constants) in place of the nine of beadScramble.
+uint foldBits(uint h) {
+    h = (h^(h>>15u))*0x2c1b3c6du;
+    h = (h^(h>>12u))*0x297a2d39u;
+    return h^(h>>15u);
+}
+uint4 foldBits4(uint4 h) {
+    h = (h^(h>>15u))*0x2c1b3c6du;
+    h = (h^(h>>12u))*0x297a2d39u;
+    return h^(h>>15u);
+}
+// The prepass runs a surface also where another hides it, and it serves the mirror images and the bounced light. The broad
+// folds are enough for those.
+#if defined(QUENCH_ENTRY_surface_gbuffer_fs)
+static const bool waterBroad = true;
+#else
+static const bool waterBroad = false;
+#endif
+
+// Perlin's noise and its slope (Quilez, "Gradient noise derivatives").
+float2 foldCorner(uint h) {
+    h = foldBits(h);
+    return float2(h&65535u,h>>16u)/32767.5-1.0;
+}
+float3 waterFold(float2 p, uint k) {
+    const float2 i = floor(p), f = p-i;
+    const float2 u = f*f*f*(f*(f*6.0-15.0)+10.0), du = 30.0*f*f*(f*(f-2.0)+1.0);
+    const uint2 at = uint2(int2(i)), far = uint2(0x9e3779b1u,0x85ebca77u);
+    const uint c = at.x*far.x+at.y*far.y+k*0x27d4eb2fu;
+    const float2 a = foldCorner(c), b = foldCorner(c+far.x), d = foldCorner(c+far.y), e = foldCorner(c+far.x+far.y);
+    const float va = dot(a,f), vb = dot(b,f-float2(1,0)), vd = dot(d,f-float2(0,1)), ve = dot(e,f-1.0);
+    return float3(va+u.x*(vb-va)+u.y*(vd-va)+u.x*u.y*(va-vb-vd+ve),
+                  a+u.x*(b-a)+u.y*(d-a)+u.x*u.y*(a-b-d+e)+du*(u.yx*(va-vb-vd+ve)+float2(vb,vd)-va));
+}
+
+// The same in space, so that it goes round a tube or over the edge of a roof without a seam. Simplex noise asks four corners
+// in place of eight. Its size and strength are fitted to Perlin's.
+float4 waterFold3(float3 p, uint k) {
+    static const float size = 0.585, gain = 52.85;
+    p *= size;
+    const float3 s = floor(p+dot(p,1.0/3.0)), a = p-s+dot(s,1.0/6.0);
+    const float3 e = step(a.yzx,a), i1 = e*(1.0-e.zxy), i2 = 1.0-e.zxy*(1.0-e);
+    const float3 b = a-i1+1.0/6.0, c = a-i2+1.0/3.0, d = a-0.5;
+    const uint3 far = uint3(0x9e3779b1u,0x85ebca77u,0xc2b2ae3du), at = uint3(int3(s))*far;
+    const uint home = at.x+at.y+at.z+k*0x27d4eb2fu;
+    const uint3 u1 = uint3(i1)*far, u2 = uint3(i2)*far;
+    const uint4 h = foldBits4(home+uint4(0u,u1.x+u1.y+u1.z,u2.x+u2.y+u2.z,far.x+far.y+far.z));
+    const float4 gx = float4(h&1023u)/511.5-1.0, gy = float4((h>>10u)&1023u)/511.5-1.0, gz = float4((h>>20u)&1023u)/511.5-1.0;
+    const float4 x = float4(a.x,b.x,c.x,d.x), y = float4(a.y,b.y,c.y,d.y), z = float4(a.z,b.z,c.z,d.z);
+    const float4 near = max(0.5-x*x-y*y-z*z,0.0), cube = near*near*near, w = gx*x+gy*y+gz*z;
+    const float4 whole = cube*near, falls = 8.0*cube*w;
+    return gain*float4(dot(whole,w),size*float3(dot(whole,gx)-dot(falls,x),dot(whole,gy)-dot(falls,y),dot(whole,gz)-dot(falls,z)));
+}
+
+// The last two seas that came over her (boatwater::Seas in BoatWater.h).
+struct BoatSeas {
+    float2 age;  // s since they struck the bow, below 0: not yet
+    float2 size; // 0 to 3
+    float air;   // m/s from ahead
+};
+BoatSeas boatSeas(float4 custom) {
+    BoatSeas o;
+    const uint a = uint(max(custom.x,0.0)), b = uint(custom.w+0.5)>>11u;
+    const float2 at = 0.2*float2(a&31u,b&31u);
+    o.age = 6.4*frac((quenchFrame.cameraPos.w-at)/6.4);
+    o.age -= 6.4*step(6.15,o.age);
+    o.size = float2((a>>5u)&3u,(b>>5u)&3u);
+    o.air = float(a>>7u);
+    return o;
+}
+
+// Where no sea gets to: 1 in her wheelhouse, less in its lee (boatwater::Cabin). A shader whose
+// materials carry the cabin in params[1].yzw defines BOAT_CABIN.
+float boatIndoors(float3 p, float4 boat) {
+#if defined(BOAT_CABIN)
+    const uint3 m = uint3(quenchMaterial.params[1].yzw+0.5);
+    if (m.z == 0u) return 0.0;
+    const float half_ = 0.01*float(m.z&1023u), top = 0.01*float(m.z>>10u), sill = 0.01*float(m.x>>12u), rake = 0.01*float(m.y>>12u);
+    const float foot = 0.01*float(m.x&4095u)-20.48, aft = 0.01*float(m.y&4095u)-20.48;
+    const float high = p.y-boat.w;
+    if (high > top || abs(p.x) > half_ || p.z < foot+rake*max(high-sill,0.0)) return 0.0;
+    return 1.0-smoothstep(0.0,2.6,p.z-aft);
+#else
+    return 0.0;
+#endif
+}
+
+// Water that runs over a surface in one piece, in the frame of the boat.
+struct WaterSheet {
+    float3 tilt;  // what it adds to the unit normal
+    float cover;  // the share of the surface under it
+    float gather; // how much light its folds throw together there
+};
+
+// The sheet on a surface. flow: m/s along it, slope: 0 a deck, 1 a wall, age: s since the water came to this place, size: as
+// above. One height field gives the folds, the edges and the holes. It drifts with the flow, which turns with the surface.
+// So it is carried on for half a second only and handed over to the next one, or the turns would wind it up into streaks.
+void sheetOn(inout WaterSheet w, float share, float3 p, float3 n, float3 flow, float slope, float age, float size, float air,
+             float stir, float pixel) {
+    // A film thins with the root of the time and faster on a wall, and it tears where it is thinnest.
+    const float lasts = lerp(1.9,1.0,slope)*(0.75+0.25*size)/(1.0+0.02*air);
+    // A few fingers go on for as long as the sea is known.
+    const float level = 1.0-1.38*(1.0-exp(-age/lasts))-0.9*(1.0-smoothstep(0.0,0.12,age))-0.7*smoothstep(4.2,5.6,age);
+    [branch] if (level < -0.75) return;
+    static const float period = 0.6;
+    const float3 seen = 1.0-smoothstep(0.25,0.7,pixel*float3(6.0,14.0,33.0));
+    float4 field = 0.0; // the height and its slope in 1/m
+    float lines = 0.0, power = 0.0;
+    // A crest is never drawn thinner than a pixel and a half.
+    const float3 thin = 1.0/max(float3(0.050,0.058,0.080),1.5*pixel*float3(6.0,14.0,33.0));
+    [unroll] for (uint j = 0u; j < 2u; ++j) {
+        const float clock = quenchFrame.cameraPos.w/period+0.5*float(j)+stir;
+        const float turn = floor(clock), part = clock-turn, weight = smoothstep(0.35,0.65,1.0-abs(2.0*part-1.0));
+        [branch] if (weight <= 0.0) continue;
+        const float3 o = p-flow*((part-0.5)*period)+frac(float3(0.754,0.569,0.430)*(turn+0.5*float(j)))*19.0;
+        const float4 wide = waterFold3(o*5.2,41u);
+        // Folds with a crest: smooth hollows that meet in a line.
+        const float4 middle = waterBroad ? 0.0 : waterFold3(o*14.0+0.35*wide.yzw+3.1,42u);
+        const float4 fine = !waterBroad && seen.z > 0.0 ? waterFold3(o*33.0+7.7,43u) : 0.0;
+        const float4 folds = waterFold3(o*6.5+0.25*middle.yzw+11.0,44u);
+        field += weight*(0.80*seen.x*float4(wide.x,5.2*wide.yzw)+
+                         0.75*seen.x*float4(0.26-abs(folds.x),-6.5*sign(folds.x)*folds.yzw)+
+                         0.62*(waterBroad ? 0.0 : seen.y)*float4(0.26-abs(middle.x),-14.0*sign(middle.x)*middle.yzw)+
+                         0.12*(waterBroad ? 0.0 : seen.z)*float4(0.26-abs(fine.x),-33.0*sign(fine.x)*fine.yzw));
+        // Under a crest the light gathers. The fronts that roll down with the water are the steep ones, and between them it
+        // runs smooth for a stretch.
+        const float front = dot(middle.yzw,flow), rolls = front*front/max(dot(middle.yzw,middle.yzw)*dot(flow,flow),1e-4);
+        const float stretch = smoothstep(-0.25,0.30,wide.x);
+        const float across = dot(folds.yzw,flow), falls = across*across/max(dot(folds.yzw,folds.yzw)*dot(flow,flow),1e-4);
+        const float3 off = float3(folds.x,middle.x,fine.x)*thin;
+        lines += weight*(dot(seen*float3(0.75*falls*stretch,lerp(0.2,1.1,rolls)*stretch,0.4*stretch),exp(-off*off))-0.13);
+        power += weight*weight;
+    }
+    field *= rsqrt(power);
+    lines *= rsqrt(power);
+    const float gap = level+field.x;
+    const float cover = smoothstep(-0.05,0.08,gap)*smoothstep(0.0,0.05,age);
+    const float high = (0.55+0.45*size)/sqrt(1.0+2.5*max(age,0.0))*saturate(0.35+gap); // mm
+    float3 tilt = field.yzw*0.0085*high;
+    // It stands on the finish with a rounded edge.
+    const float edge = 4.0*cover*(1.0-cover)*(1.0-smoothstep(0.007,0.020,pixel));
+    tilt += field.yzw*(0.28*edge/max(length(field.yzw),3.0));
+    w.tilt -= share*cover*(tilt-n*dot(tilt,n));
+    w.gather += share*cover*(lines*saturate(1.4*high)-0.5*edge);
+    w.cover += share*cover;
+}
+
+WaterSheet boatSheet(float3 p, float3 n, float3 up, float4 boat, BoatSeas seas, float pixel) {
+    WaterSheet w;
+    w.tilt = 0.0;
+    w.cover = 0.0;
+    w.gather = 0.0;
+    // It comes from ahead and above. What faces aft lies in the lee, and nothing gets under a ceiling.
+    const float faces = smoothstep(-0.45,-0.05,dot(n,float3(0.0,0.54,-0.84)))*(1.0-boatIndoors(p,boat));
+    [branch] if (faces <= 0.0 || max(seas.size.x,seas.size.y) <= 0.0) return w;
+    const float high = p.y-boat.w;
+    const float way = p.z-boat.z+boat.x+0.4*abs(p.x)+0.5*max(high-0.9,0.0); // m from the bow
+    const float stir = waterFold3(p*1.3,16u).x;
+    const float ragged = 0.9*stir+(waterBroad ? 0.0 : 0.35*waterFold3(p*4.3+2.0,18u).x);
+    const float2 age = seas.age-(way+ragged)/max(1.6*seas.air,8.0); // it flies there rather than runs
+    // The bow throws the smaller ones over the foredeck and the tubes only.
+    const float2 reach = saturate((0.9+0.75*seas.size-high-ragged)*2.0)*lerp(1.0,0.6,saturate(way/(2.0*boat.x)));
+    // Down with its weight and aft with the air, both as far as the surface lets it.
+    const float3 flow = 1.6*(n*dot(n,up)-up)+(0.45+0.065*seas.air)*(float3(0,0,1)-n*n.z);
+    const float slope = sqrt(saturate(1.0-dot(n,up)*dot(n,up)));
+    [unroll] for (uint k = 0u; k < 2u; ++k) {
+        const float a = age[k], share = faces*reach[k]*(k == 0u ? 1.0 : saturate(1.0-w.cover));
+        [branch] if (a <= 0.0 || a > 5.7 || seas.size[k] <= 0.0 || share <= 0.02) continue;
+        sheetOn(w,share,p+5.0*float(k),n,flow,slope,a,seas.size[k],seas.air,stir,pixel);
+    }
+    w.tilt -= n*dot(w.tilt,n);
+    w.cover = saturate(w.cover);
+    return w;
+}
+
+// Rain and spray run down what is steep in threads two to five millimetres wide, each with a drop at its head. They wind
+// about and swell and thin on their way. q: metres across the way and along it. Returns what the thread adds across and
+// along, and its cover.
+float3 threadOn(float2 q, float spacing, float wide, float amount, float pixel, uint k) {
+    const float seen = 1.0-smoothstep(0.8,2.2,pixel/wide);
+    [branch] if (seen*amount <= 0.0) return 0.0;
+    const float slow = waterFold(q*float2(2.9,4.6),20u+k).x, quick = waterFold(q*float2(9.0,23.0)+5.1,24u+k).x;
+    const float fine = waterFold(q*float2(17.0,71.0)+9.4,28u+k).x;
+    const float u = (q.x+0.036*slow+0.011*quick+0.0022*fine)/spacing, lane = floor(u);
+    const float3 own = float3(beadScramble(uint3(uint(int(lane)+32768),k,5u))>>8u)/16777216.0;
+    const float3 more = float3(beadScramble(uint3(uint(int(lane)+32768),k,9u))>>8u)/16777216.0;
+    const float round_ = 0.5+0.8*own.x; // m from one head to the next
+    const float runs = q.y/round_-quenchFrame.cameraPos.w*(0.10+0.16*own.y)/round_+own.z;
+    const float turn = floor(runs), behind = (1.0-(runs-turn))*round_;
+    const float dice = float(beadScramble(uint3(uint(int(lane)+32768),uint(int(turn)+65536),k)).x>>8u)/16777216.0;
+    const float there = saturate((amount-0.9*dice)*8.0);
+    [branch] if (there <= 0.0) return 0.0;
+    const float tail = round_*lerp(0.25,0.9,more.x);
+    // A drop of its own at the head, a neck behind it, then a thread that breaks up towards its end.
+    const float drop = 1.35*wide, ahead = saturate(behind/(2.0*drop));
+    const float ball = drop*2.0*sqrt(max(ahead*(1.0-ahead),0.0));
+    const float body = wide*saturate((behind-0.9*drop)/drop)*clamp(0.62+0.9*waterFold(float2(lane*3.7,q.y*46.0),32u+k).x-0.45*behind/tail,0.0,1.0);
+    const float r = max(ball,body);
+    [branch] if (r < 0.12*wide || behind > tail) return 0.0;
+    const float x = (frac(u)-lerp(0.25,0.75,more.y))*spacing/r;
+    const float aa = min(0.7,1.2*pixel/r);
+    const float cover = seen*there*(1.0-smoothstep(1.0-aa,1.0+0.3*aa,abs(x)))*(1.0-smoothstep(0.8*tail,tail,behind));
+    const float head = ball > body ? 1.0-2.0*ahead : 0.0;
+    return float3(clamp(x,-1.0,1.0)*0.62,0.5*head,1.0)*cover;
+}
+
+void boatThreads(inout WaterBeads w, float3 p, float3 n, float3 up, float amount, float air, float pixel, bool pane) {
+    const float slope = sqrt(saturate(1.0-dot(n,up)*dot(n,up)));
+    amount *= smoothstep(0.30,0.75,slope);
+    [branch] if (amount < 0.02 || pixel > 0.012) return;
+    const bool side = abs(n.x) > abs(n.z);
+    // The air of the way bends them aft. Upright threads dry up as she gathers way before the leaning ones start, so that
+    // no thread turns and no two cross.
+    const uint k = side && air > 8.0 ? 1u : 0u;
+    amount *= side ? smoothstep(0.0,2.5,abs(air-8.0)) : 1.0;
+    [branch] if (amount < 0.02) return;
+    const float2 to = normalize(float2(k == 0u ? 0.03 : 0.75,-1.0));
+    const float3 along = side ? float3(0.0,to.y,to.x) : float3(0,-1,0), across = side ? float3(0.0,to.x,-to.y) : float3(1,0,0);
+    const float2 q = float2(dot(p,across),dot(p,along));
+    float3 t = threadOn(q,0.062,0.0021,amount,pixel,k);
+    // A hull carries off more water than a pane, some of it in broader streams.
+    [branch] if (!pane) {
+        const float3 broad = threadOn(q+0.31,0.19,0.0042,0.8*amount,pixel,k+2u);
+        t = broad.z > t.z ? broad : t;
+    }
+    [branch] if (t.z > w.cover) {
+        const float3 tilt = t.x*across+t.y*along;
+        w.tilt = lerp(w.tilt,(tilt-n*dot(tilt,n))/max(t.z,1e-3),t.z);
+        w.rim = lerp(w.rim,abs(t.x)/(0.62*max(t.z,1e-3)),t.z);
+        w.run = t.z*(1.0-saturate(2.0*abs(t.y)));
+        w.cover = t.z;
+    }
+}
+
 // The engine wets every surface by the ground it stands on (quenchApplyRain), after this file. A boat that has come out of
 // a shower has other water on her than the dry place she has reached. So her own share goes in here and the engine's is
 // taken out beforehand. Lacquer and steel hardly darken under water, teak and canvas do.
@@ -157,12 +394,19 @@ void ownRain(inout QuenchSurface s, QuenchSurfaceInput i, float kind, float own,
 
 // The water on a finish. kind: WATER_*, boat: as in sprayReach, state: x what boatWet reads, y the clock.
 // Returns the drops for what the caller has to do itself (a pane of glass).
+static float boatAir = -1.0, boatCovered = 0.0; // from boatSea, for a boat that takes seas
+
+// Seen along the surface, running water is one bright mirror: its near folds hide the far ones. Without that each small fold
+// caught either the sky or the dark side of the sea there, and a wet black tube looked as if it had frost on it.
+float foldsSeen(QuenchSurfaceInput i) { return lerp(0.12,1.0,smoothstep(0.08,0.55,abs(dot(i.normal,i.view)))); }
+
 WaterBeads boatWater(inout QuenchSurface s, QuenchSurfaceInput i, float kind, float4 boat, float2 state) {
     WaterBeads w;
     w.tilt = 0.0;
     w.cover = 0.0;
     w.rim = 0.0;
     w.unseen = 0.0;
+    w.run = 0.0;
 #if !QUENCH_SURFACE_HIT
     const bool raining = quenchFrame.rain.x > 0.0 && quenchFrame.rain.w > 0.0;
     const float2 on = boatWet(state.x);
@@ -201,12 +445,34 @@ WaterBeads boatWater(inout QuenchSurface s, QuenchSurfaceInput i, float kind, fl
         const float3 outward = behind ? -i.normal : i.normal;
         amount = 1.0-(1.0-amount)*(1.0-saturate(1.2*fallen)*open*lerp(0.55,1.0,saturate(outward.y)));
     }
+    // Where seas come over her, all that lies outside stays wet long after they have run off: a thin film that darkens the
+    // finish and mirrors the sky, with threads running down. The roof is the first to dry.
+    float soaked = 0.0;
+    [branch] if (boatAir >= 0.0 && on.x > 0.0) {
+        const float from = lerp(0.03,0.42,saturate((p.y-boat.w-0.5)/1.4));
+        soaked = smoothstep(from,from+0.22,on.x)*smoothstep(-0.6,-0.1,n.y-0.4*n.z)*(1.0-boatIndoors(p,boat));
+        amount = max(amount,0.85*soaked);
+        [branch] if (!pane && soaked > 0.0) {
+            const float film = soaked*(1.0-boatCovered);
+            const float pale = saturate(1.4*dot(s.albedo,float3(0.21,0.72,0.07)));
+            const float3 ripple = waterBroad ? 0.0 : waterFold3(p*float3(11.0,6.0,11.0),46u).yzw*(1.0-smoothstep(0.02,0.06,pixel));
+            s.normal = normalize(s.normal-foldsSeen(i)*lerp(0.014,0.008,pale)*film*mul(ripple-n*dot(ripple,n),i.axes));
+            s.albedo *= lerp(1.0,kind > 1.5 ? 0.66 : 0.84,film);
+            s.roughness = lerp(s.roughness,min(s.roughness,0.3),0.7*film);
+            s.coat = lerp(s.coat,1.0,film);
+            s.coatRoughness = lerp(s.coatRoughness,min(s.coatRoughness,0.09),film);
+            s.coatReflectance = lerp(s.coatReflectance,0.02,film*(1.0-s.coat));
+        }
+    }
+    amount *= 1.0-boatCovered; // no drop stands in water that runs
     [branch] if (amount < 0.004) return w;
     const bool matt = kind > 1.5;
-    w = waterBeads(p,n,mul(i.axes,float3(0,1,0)),amount,state.y,matt ? 0.62 : 0.90,pixel);
+    const float3 up = mul(i.axes,float3(0,1,0));
+    w = waterBeads(p,n,up,amount,state.y,matt ? 0.62 : 0.90,pixel);
+    [branch] if (boatAir >= 0.0 && !waterBroad) boatThreads(w,p,n,up,saturate(1.3*amount-0.25)*(1.0-boatIndoors(p,boat)),boatAir,pixel,pane);
     if (behind) w.tilt -= 2.0*n*dot(w.tilt,n);
     // Far away: the mirror image blurs where the drops are too small to see.
-    const float haze = w.unseen*(1.0-w.cover);
+    const float haze = w.unseen*(1.0-w.cover)*(1.0-soaked);
     s.coatRoughness = lerp(s.coatRoughness,max(s.coatRoughness,0.21),haze);
     if (matt) s.roughness = lerp(s.roughness,min(s.roughness,0.34),0.55*amount);
     [branch] if (w.cover > 0.0) {
@@ -227,11 +493,58 @@ WaterBeads boatWater(inout QuenchSurface s, QuenchSurfaceInput i, float kind, fl
     return w;
 }
 
+// A sea that runs off her, for the finishes of a boat that takes them (boatwater::Seas). Call it ahead of boatWater.
+WaterSheet boatSea(inout QuenchSurface s, QuenchSurfaceInput i, float kind, float4 boat, float4 custom) {
+    WaterSheet w;
+    w.tilt = 0.0;
+    w.cover = 0.0;
+    w.gather = 0.0;
+#if !QUENCH_SURFACE_HIT
+    [branch] if (custom.x < 1.0 || kind < 0.5) return w;
+    const BoatSeas seas = boatSeas(custom);
+    boatAir = seas.air;
+    [branch] if (max(seas.size.x,seas.size.y) <= 0.0) return w;
+    const float3 p = i.local;
+    const float2 stride = float2(length(ddx(p)),length(ddy(p)));
+    float3 n = i.localNormal;
+    // A pane is wet on its outside, also when seen from the wheel.
+    const bool behind = kind == WATER_PANE && n.x*p.x+0.5*n.y-0.3*n.z < 0.0;
+    if (behind) n = -n;
+    w = boatSheet(p,n,mul(i.axes,float3(0,1,0)),boat,seas,sqrt(stride.x*stride.y));
+    [branch] if (w.cover <= 0.004) return w;
+    boatCovered = w.cover;
+    if (kind == WATER_PANE) return w;
+    const bool matt = kind > 1.5;
+    // Clear water: it darkens what is under it, and its folds are lenses that throw the light into lines. No line gets
+    // brighter than the dry finish. The finish keeps its own shape under the water, which shows most on a pale one.
+    const float pale = saturate(1.4*dot(s.albedo,float3(0.21,0.72,0.07)));
+    s.normal = normalize(s.normal+foldsSeen(i)*lerp(1.0,0.4,pale)*mul(w.tilt,i.axes));
+    s.albedo *= lerp(1.0,clamp((matt ? 0.70 : 0.86)*(1.0+0.28*w.gather/max(w.cover,0.01)),0.5,1.0),w.cover);
+    s.roughness = lerp(s.roughness,min(s.roughness,0.3),0.7*w.cover);
+    s.coat = lerp(s.coat,1.0,w.cover);
+    s.coatRoughness = lerp(s.coatRoughness,0.05,w.cover);
+    s.coatReflectance = lerp(s.coatReflectance,0.02,w.cover);
+#endif
+    return w;
+}
+
 // The same on a pane one looks through. The shading cannot bend the view behind it. But a drop on glass is a strong lens
 // that shows the whole scene upside down: the sea in its upper half, the sky in its lower half, whatever lies behind.
-void glassWater(inout QuenchSurface s, QuenchSurfaceInput i, float4 boat, float2 state) {
-    const WaterBeads w = boatWater(s,i,WATER_PANE,boat,state);
+void glassWater(inout QuenchSurface s, QuenchSurfaceInput i, float4 boat, float4 custom) {
+    const WaterSheet sea = boatSea(s,i,WATER_PANE,boat,custom);
+    const WaterBeads w = boatWater(s,i,WATER_PANE,boat,custom.yz);
 #if !QUENCH_SURFACE_HIT
+    [branch] if (sea.cover > 0.0) {
+        // Its folds bend the horizon up and down: bright where they show the sky, dark where they show the water.
+        const float bend = -dot(sea.tilt,float3(0,1,0))/max(sea.cover,0.01);
+        const float light = clamp(sea.gather/max(sea.cover,0.01),-0.8,1.0);
+        const float3 image = quenchFrame.skyAmbient.rgb*clamp(0.46+1.3*bend+0.40*light,0.12,1.0);
+        const float veil = sea.cover*saturate(0.20+1.1*length(sea.tilt)+0.30*abs(light));
+        s.emissive = lerp(s.emissive,image,veil);
+        s.albedo = lerp(s.albedo,0.0,veil);
+        s.opacity = lerp(s.opacity,1.0,veil);
+        s.normal = normalize(s.normal+0.6*mul(sea.tilt,i.axes));
+    }
     [branch] if (w.cover > 0.0) {
         // The upper half is the one the eye sees above the other, also on a raked windscreen or a pane overhead.
         const float3 v = mul(i.axes,i.view);
@@ -244,7 +557,8 @@ void glassWater(inout QuenchSurface s, QuenchSurfaceInput i, float4 boat, float2
         s.albedo = lerp(s.albedo,0.0,w.cover);
         s.metallic = lerp(s.metallic,0.0,w.cover);
         s.emissive = lerp(s.emissive,image,w.cover);
-        s.opacity = max(s.opacity,lerp(s.opacity,0.80,w.cover));
+        // A thread bends the view sideways only: the scene stays where it is in its middle and goes at its edges.
+        s.opacity = max(s.opacity,lerp(s.opacity,lerp(0.80,0.20+0.55*w.rim*w.rim,saturate(w.run/w.cover)),w.cover));
     }
     // Drops too small to see still take their share of the view: a wet pane looks faintly milky from afar.
     const float veil = 0.5*w.unseen*(1.0-w.cover);

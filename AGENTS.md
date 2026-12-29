@@ -141,6 +141,11 @@ that version. Only then add it to the catalog.
 
 ## Water on the boats
 
+- Every new boat and every rework of an old one goes through the [boat-water skill](.agents/skills/boat-water/SKILL.md): from the names
+  of the finishes and the panes in Saltwind to the last look at her in a storm. It says how far a boat has to go, what to measure and in
+  which frame, and what in the code still knows only Squall 33. A boat is not finished while water runs through her, stands in her cabin or
+  stays away from a finish that lies in the rain.
+- When the water learns something new, or a boat gets a stage she did not have, bring that skill up to date in the same change.
 - Drops, wet teak and damp vinyl come from one place: `src/sections/BoatWater.h` and `shaders/BoatWater.hlsli`. Never draw drops
   on texture coordinates and never give a boat drops of her own.
 - A new or updated boat needs:
@@ -153,9 +158,51 @@ that version. Only then add it to the catalog.
 - Under [passing showers](README.md#passing-showers) each boat carries rain of her own (`Coat::soaked`), packed into the same
   number as the spray. A shader reads both with `boatWet` and never takes `custom.y` as it is. A new route needs her place
   in `wetBoats`. Take her through a shower and look at her before it, in it and two minutes after it.
+- Water that runs over a boat is `boatwater::Seas` and `boatSea` in the shader. So far only Squall 33 has it. Her seas ride on the
+  heading and the lamp switches in `custom.x` and `custom.w`: read the heading with `sin` and `cos` or `frac`, the switches by bits.
+  Another boat needs her wheelhouse in `boatwater::cabin`, a call of `boatSea` ahead of `boatWater`, and `custom.x` free of other uses.
+- The maintainer's rules for that water: clear, with no white in it at all. No line of light is brighter than the dry finish. She
+  stays wet for minutes after it. It is thin and quick: thick folds that crawl looked like syrup. The way it runs turns gently round a tube or an edge. The first draft had one fixed direction for each side of the boat, and the break
+  between them was rejected, as were long streaks like a stretched texture. So its pattern lives in space, not on faces.
+  Judge it at two scales: close by at rest with `sea_over`, and from six metres in a storm. What looked right close by was
+  invisible from there.
 - Look at her wet from half a metre: on the side, over a rounded edge, on steel, on glass from both sides, on teak and cushions.
   Then in rain, under her roof, at night and heeled. The dials stay dry.
+- Look at running water from ahead, abeam, astern and along the tubes, from both sides. Seen at a shallow angle its small folds glittered
+  on the black collar like frost, so `foldsSeen` flattens them there. `wetglass.hlsl` does the same on glass seen from outside, which
+  broke up into black and white lines. Look at the glass from 6, 12, 18 and 22 m too.
 - Run boat_water and water_drops.
+
+## Water on a windscreen
+
+- Water that runs, and the wipers that clear it, come from `src/sections/WetPane.h`, `ScreenWipers.h`, `WetGlass.h` and
+  `shaders/wetglass.hlsl`. Squall 33 has them. Another boat needs, in the frame of the boat and in metres:
+  - the outline of each pane on its outer face, and the part that its black print leaves clear;
+  - per wiper the shaft, the pin of the link, the reach of the arms, both ends of the sweep and the rubber along the blade;
+  - each arm, link and blade as a member of its own.
+- Side windows without wipers belong to the same water (`SideGlass.h`): the outline of each pane, and `Air::runoff` for what the roof
+  sheds. Never paint running water on a pane in a surface shader. The temporal filter does not know that it moves and smears it into
+  flat ribbons, which the maintainer rejected. `WetGlass` draws after that filter.
+- Let the runoff come in portions at changing places. From fixed places it stood on the glass like wires.
+- A member whose pane `WetGlass` draws gets a negative `custom.z`. Its frame and latch then stay wet and its pane stays bare.
+- One motion moves the blades and clears the glass. Never clear it by a mask or a timer.
+- The blade leaves a clear strip also while a sea still pours over the glass (`WetPane::closes`). When the strip filled up at once,
+  the maintainer saw wipers that pass and take nothing away.
+- A sea leaves the glass by itself, wipers or not (`WetPane::drain`). The maintainer rejected a pane that stayed flooded until the
+  blade came. Keep each share that moves on bounded: an open one made a grid of full and empty cells.
+- Every kind of water on the glass has a place on it, a sea over the bow too (`Cell::film`), so that the blade takes it. One level
+  for the whole pane closed again behind the blade, and the maintainer saw a wiper that did not wipe.
+- The maintainer's rules for the picture: water runs in streams, not in drops only. Along each side of the wiped field stands
+  a rivulet in one piece that stays from stroke to stroke. A chain of beads there was rejected.
+  The streams run side by side and seldom meet. A net of them, like the arms of a delta, was rejected too.
+- The speed decides where the water goes. Slow ahead it runs down. Fast ahead the larger drops run up and out from the middle of the
+  front with short tails, the faster the nearer to its edge, and the finest stay. Another boat needs the place where the air parts and
+  the size of her front (`ScreenWipers::parts`, `front`). Look at 5, 20, 30 and 45 knots.
+- The water adds up: what lands is on the glass, has run off or has dried. `wet_pane` checks that, and that no stream runs in a circle.
+- A stream hands on no more than a third of its water in a tick. With more, full and empty pieces take turns and it looks like a spring.
+- Run wet_pane, water_wipers, water_squall and water_squall_touch.
+- Look at it from the driver's eyes in rain at rest, in a storm under way, through a blow, at night and from chase, also between
+  two strokes and right behind the blade. Nothing of it may show on the black print, the dash or the pillars.
 
 ## Preparing boats for rain and wipers
 
@@ -181,10 +228,10 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   clearing. Inspect the exported pivots and contact edge at park, mid-stroke and both
   limits at every level. Through the whole sweep the rubber must follow the curved glass and the arms must
   clear the frame, fittings and one another. Mark estimated dimensions in the devlog beside the references.
-- **Before accepting the model**, run `boat_water` and `water_drops`. Check the wet glass from both helm
+- **Before accepting the model**, follow the [boat-water skill](.agents/skills/boat-water/SKILL.md) and run `boat_water` and `water_drops`. Check the wet glass from both helm
   views and outside, with openings closed, partly open and fully open where fitted. Check shelter, scale
-  and alignment through level changes. Until the simulation is available, check the sweep in Saltwind.
-  Once it is available, compare the cleared track with the moving rubber edge in the game.
+  and alignment through level changes. Check the sweep in Saltwind first, then compare the cleared track with
+  the moving rubber edge in the game.
 
 ## Onboard cameras
 
@@ -366,12 +413,17 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   With a beam too small it flies through the cockpit.
 - She also needs her stem, the height of her bow, her glass and her cabin in `WaterSection::shelter()`, measured on the model in the
   frame of the waterline. The box that floats a boat is shorter than she is: with it the water stood in the air ahead of the bow.
+  A pack may lie aft of her body, that of Squall 33 by 0.74 m (`RibFrame::aft`). Look for drops under the ceiling after a blow.
 - The water over the bow is `BowWater.h` and `shaders/bowwater.hlsl`. It consists of single drops on true paths and starts at the hull.
   Rejected: smooth white bands and domes, water that begins away from the boat, round balls of mist, drops like snowflakes, grey balls
   in front of white water, drops painted white in the sun and grey in a storm. A drop is clear and shows what is behind it. Only
   the finest froth that has just torn off the bow is white, as white as the foam on the waves beside it. Judge it on Spark 90 and,
   with the bow some metres away, on Jet 190 in the great bay.
+  A blow that throws tens of litres at a time has a body (`Puff::heavy`): denser froth that lasts longer. Large clear lumps looked like glass beads.
   Look at a blow from the driver's eyes frame by frame, from abeam and from ahead, and into the cabin for drops inside.
+- What wets the boat has to be seen in the air first. The maintainer asked where the wave was that flooded her: half a tonne of
+  water had come over the bow as a thin scatter of drops. The glass, the house and the spray get wet at the same moment. Film a
+  blow with the bow in the picture.
 - The blow runs from the bow aft and weakens on the way. The two sides differ.
 - Judge it beside the photographs in the [devlog](devlog/2026-12-29.md). Rejected so far: a dark grey root, milk without
   edges, combed strands, a dotted pattern in the late veil. Water in one piece is turquoise at the foot, thrown water is white.

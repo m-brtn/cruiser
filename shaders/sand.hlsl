@@ -1716,7 +1716,7 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         if (i.custom.w < -.5) {
             s = cruiserGlass(s,i,false);
 #if defined(CRUISER_BOATS)
-            glassWater(s,i,quenchMaterial.params[2],state);
+            glassWater(s,i,quenchMaterial.params[2],float4(0,state,0));
 #endif
             return s;
         }
@@ -1731,7 +1731,7 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         s.coat *= 1.0-seal;
         s.emissive = i.custom.w*float3(0.095,0.043,0.016)*(1.0-grazing);
 #if defined(CRUISER_BOATS)
-        glassWater(s,i,quenchMaterial.params[2],state);
+        glassWater(s,i,quenchMaterial.params[2],float4(0,state,0));
 #endif
         return s;
     }
@@ -1999,7 +1999,7 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         }
         s = ceramicPrint(cruiserGlass(s,i,false),i);
 #if defined(CRUISER_BOATS)
-        glassWater(s,i,quenchMaterial.params[2],state);
+        glassWater(s,i,quenchMaterial.params[2],float4(0,state,0));
 #endif
         return s;
     }

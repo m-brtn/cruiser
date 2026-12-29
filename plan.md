@@ -97,11 +97,11 @@ For each boat, [check real-world references](AGENTS.md#modeling-references), ref
 - [ ] **Heavy four-engine speedboat.** Add a new high-speed boat with four engines.
   Check how its mass affects acceleration, turning and stopping at speed.
 - [x] **Twin-engine rigid inflatable boat (RIB).** [Squall 33](README.md#squall-33) with two Saltwind 400
-  outboards, a working anchor and a searchlight. Her wipers wait for the [runoff simulation](#later).
+  outboards, a working anchor and a searchlight, and [water and wipers on her glass](README.md#water-on-the-windscreen).
 
 Build new models in [Saltwind](AGENTS.md#model-sourcing) using [real-world references](AGENTS.md#modeling-references).
-Prepare each for [rain and wipers](AGENTS.md#preparing-boats-for-rain-and-wipers) before export.
-Check the existing drops on each boat. The new boats can sail before the runoff simulation is ready.
+Prepare each for [rain and wipers](AGENTS.md#preparing-boats-for-rain-and-wipers) before export and take her through the
+[boat-water skill](.agents/skills/boat-water/SKILL.md). A new boat can sail with the shared drops before she gets running water.
 Verify [both onboard views](AGENTS.md#onboard-cameras) and check that each engine has
 its own [matching tachometer and sound source](AGENTS.md#multi-engine-helms).
 Follow the rules for [propulsion and running trim](AGENTS.md#propulsion-and-running-trim-on-a-new-boat)
@@ -173,10 +173,10 @@ drives on the speedboat when sizing per-engine state and effects.
 
   [Listen to the water](README.md#listen-to-the-water) · [Contact](src/sections/WaveContact.h) · [Sound rules](AGENTS.md#water-against-the-hull)
 
-- [ ] **Rain, runoff and working wipers across the fleet.** After the new boats, start at the helm of
-  Sport Cruiser. Extend [the shared drops](README.md#water-on-the-boats) in [BoatWater.h](src/sections/BoatWater.h)
-  and [BoatWater.hlsli](shaders/BoatWater.hlsli). Today drops form and dry in place. Glass approximates
-  the view in a drop with two tones, and the [wipers stay parked](devlog/2026-12-22.md#the-sport-cruisers-glasshouse).
+- [ ] **Rain, runoff and working wipers across the fleet.** Squall 33 has the running water, the wet view and the wipers. Bring
+  them to the other boats one at a time, each with the [boat-water skill](.agents/skills/boat-water/SKILL.md). After the
+  new boats, start at the helm of Sport Cruiser. Her [wipers stay parked](devlog/2026-12-22.md#the-sport-cruisers-glasshouse), and the
+  [shared drops](README.md#water-on-the-boats) on her glass form and dry in place.
 
   - [ ] **Record the view from the wheel.** Match real footage of a marine windscreen in drizzle, heavy rain
     and spray, at rest and under way. Compare the same angles from inside and outside, by day and against
@@ -204,23 +204,11 @@ drives on the speedboat when sizing per-engine state and effects.
     from the same motion. Sweep the rubber edge between successive positions, including reversals. Push water
     to the ends of the stroke, leave a thin film and let drops build up again. Check the untouched corners,
     the return stroke and a stop during a sweep. Apply the system to each boat fitted with wipers.
-  - [ ] **Drive the wipers of Squall 33.** Her pack in Saltwind already has them in separate parts, so nothing
-    has to be modelled. The [pack's guide](https://github.com/m-brtn/saltmarsh/blob/main/Library/packs/squall-33/README.md#wipers)
-    has the pivots, the formula of the sweep and the sources.
-    - **Parts.** `squall-33-wiper-arm-*`, `-link-*` and `-blade-*`, with `stbd` and `port` at the end. The starboard
-      blade cleans `squall-33-screen-stbd`, the port blade `squall-33-screen-port`. The model rests at park, upright
-      beside the middle joint.
-    - **Motion.** The numbers are in the table `wipers` of the pack's `index.json`, in Blender's axes: (x, y, z) there
-      is (x, z, −y) in the game. Turn arm and link by the same angle about the pane's normal, each about its own
-      pivot. Shift the blade with their pins and never turn it. The full sweep is 95°. Both sides share one phase.
-      Keep the formulas in one header, as [ScreenGate.h](src/sections/ScreenGate.h) does for the gates.
-    - **Pace.** Two speeds and an intermittent setting. Ease both ends with a cosine. Dealers list 35 and 55 sweeps
-      a minute for a comparable motor. We found no figure by the maker. When switched off, finish the stroke and park.
-    - **Clearing.** The rubber edge is `rubber` along the blade. Clear the strip it passes between two frames, in metres
-      on the pane. Its UVs belong to the [dotted print](shaders/sand.hlsl), so the water needs its own coordinates.
-    - **Check.** In Saltwind run `Library/squall_check.py -- wipers`: the closest gap is 8 mm, to the visor at half the
-      sweep. In the game compare the cleared track with the rubber at park, mid-stroke and both ends, from the wheel
-      and from outside, at all four levels.
+  - [ ] **Finish the wipers of Squall 33.** They run in the game and clear [the water on her glass](README.md#water-on-the-windscreen).
+    - [ ] Source the sound of the motor and the rubber, wet and dry, and get it approved.
+    - [ ] Let the roof visor shelter the upper edge of the glass.
+    - [ ] Give the glass of the roof hatch the simulated water. It has the painted sheet of the hull.
+    - [ ] Check arms and blades from afar at all four levels.
   - [ ] **Measure the cost across the fleet.** Keep detailed moving water close to the camera and blend into
     simpler wet finishes at a distance. Repeat the dry and wet measurements at the helm, in chase view and among
     moored boats. Watch all four detail levels change. Switch boats and come back. Each boat keeps its own

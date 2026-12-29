@@ -19,7 +19,7 @@ struct BowVaryings {
 #if defined(QUENCH_ENTRY_bow_vs)
 cbuffer Bow : QUENCH_UNIFORM(1) {
     float4 toHull[3]; // rows: world to the frame of her waterline
-    float4 way;       // m/s, of the hull
+    float4 way;       // m/s, of the hull, w: 1 for a puff of tens of litres
     float4 eye;       // m/s, of the lens, w: s of its way that a drop is drawn out along
     float4 wind;      // m/s, w: height of the picture in pixels
     float4 hull;      // half her beam, her stem ahead of the middle, the height of her bow, half the width of the house (0: none)
@@ -163,10 +163,12 @@ BowVaryings bow_vs(uint vertex : SV_VertexID) {
     const float left_ = sqrt(max(speed * speed - 19.62 * rise, 0.0));
     const float3 first = left_ * (level * (cos(climb) * (over ? 0.7 : 1.0)) + float3(0.0, sin(climb), 0.0)) + carry.xyz * taken;
 
-    // From two millimetres to a centimetre, most of them small, and clots that have not torn yet. How fast one falls in
-    // still air gives its drag.
-    const float clot = e.y > 0.965 ? smoothstep(0.7, 0.1, age) * e.z : 0.0;
-    const float size = 0.0011 + 0.0080 * pow(e.x, 8.0) + 0.013 * clot * place.w;
+    // From one millimetre to six, most of them small: the air tears a larger one apart. Clots that have not torn yet are up to
+    // twice that. How fast one falls in still air gives its drag.
+    const float heavy = way.w;
+    // In the froth of a heavy blow no clear lump shows: larger ones looked like glass beads with a rim.
+    const float clot = e.y > 0.965 ? smoothstep(0.7, 0.1, age) * e.z * (1.0 - 0.6 * heavy) : 0.0;
+    const float size = 0.0011 + 0.0050 * pow(e.x, 8.0) + 0.0075 * clot * place.w;
     // One of twelve stands for the thousands that are too fine to see. The air stops them almost at once.
     const bool mist = drop % 12u == 5u;
     const float sinks = mist ? 1.6 : 9.5 * (1.0 - exp(-size / 0.0018)) + 0.3, drag = 9.81 / sinks;
@@ -213,7 +215,7 @@ BowVaryings bow_vs(uint vertex : SV_VertexID) {
                         lerp(1.0, 0.85 * smoothstep(1.0, 0.25, age), smoothstep(4.0, 9.0, head.w)); // no lone dots late and far off
     // Fast water flies alone and has no mist around it.
     // From some way off the fine water is all that holds the drops together.
-    const float faint = lerp(0.08, 0.17, smoothstep(0.30, 0.06, age)) * lerp(1.0, 2.2, smoothstep(4.0, 10.0, head.w)) * smoothstep(1.0, 0.25, b.z) * smoothstep(0.35, 1.3, head.w) * smoothstep(0.0, 0.04, age) * smoothstep(1.3, 0.3, age);
+    const float faint = lerp(0.08, 0.17, smoothstep(0.30, 0.06, age)) * lerp(1.0, 2.2, smoothstep(4.0, 10.0, head.w)) * smoothstep(1.0, 0.25, b.z) * smoothstep(0.35, 1.3, head.w) * smoothstep(0.0, 0.04, age) * smoothstep(1.3, 0.3, age) * (1.0 + 2.0 * heavy);
     if ((mist ? faint : cover) < 0.01) return o;
     const float2 unit = float2(corner == 1u || corner == 2u || corner == 4u ? 1.0 : -1.0,
                                corner == 2u || corner == 4u || corner == 5u ? 1.0 : -1.0);
@@ -233,9 +235,9 @@ BowVaryings bow_vs(uint vertex : SV_VertexID) {
     // Where the water has just torn off the bow it is full of air: a froth of the finest drops, white as a breaking crest, in
     // some strands more than in others. It clears as it parts. A drop that one can make out is clear from the start: painted
     // white, they flew over the bow of Jet 190 like flakes of paint.
-    const float torn = frac(5.7 * f.y + 3.1 * a.y), young = smoothstep(0.22, 0.03, age);
+    const float torn = frac(5.7 * f.y + 3.1 * a.y), young = smoothstep(0.22 + 0.55 * heavy, 0.03 + 0.12 * heavy, age);
     const float milky = mist ? lerp(0.20, 0.75, young)
-                             : 0.01 + lerp(0.30, 0.90, torn) * young * smoothstep(0.0045, 0.0015, size) * smoothstep(0.8, 2.0, head.w);
+                             : 0.01 + lerp(0.30, 0.90, torn) * young * smoothstep(0.0036 + 0.0015 * heavy, 0.0014 + 0.0006 * heavy, size) * smoothstep(0.8, 2.0, head.w);
     o.kind = float4(mist ? 1.0 : 0.0, 6.2832 * d.x, glow, milky);
     o.where = float4(at, head.w);
     o.along = float4(along, 1.0 / view.xy);

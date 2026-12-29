@@ -33,6 +33,7 @@
 #include "SandCloud.h"
 #include "SlamBurst.h"
 #include "WashStreams.h"
+#include "WetGlass.h"
 #include "WindlassSound.h"
 #include "WorkHelm.h"
 #if CRUISER_PAGES
@@ -991,7 +992,8 @@ public:
                 if (path.find("-door") != path.npos) material.baseColor.a = .60f;
                 if (path.find("-screen-") != path.npos) material.params[1].y = 1.f;
             }
-            if (path.starts_with("vessels/")) boatwater::finish(material, wet, boatwater::hull(path));
+            if (path.starts_with("vessels/"))
+                boatwater::finish(material, wet, boatwater::hull(path), name, boatwater::cabin(path));
             if (solo()) applyLivery(material, livery::finish(path, name));
         };
     }
@@ -4137,6 +4139,11 @@ public:
             else if (m_searchCone)
                 m_beamMist.draw(*device, context, *m_searchCone);
             if (m_showBowWater) m_bowWater.draw(*device, context);
+            for (int i = 0; i < WetGlass::panes; ++i)
+                m_glass.pane[std::size_t(i)].frame =
+                    m_boat.transform * (i < WetGlass::front ? ScreenWipers::frame(ScreenWipers::units[std::size_t(i)])
+                                                            : m_sideGlass[std::size_t(i - WetGlass::front)].frame());
+            m_glass.draw(*device, context);
         });
         m_menu->strategy = m_strategy.has_value();
         m_menu->isles = m_isles;
@@ -4232,6 +4239,7 @@ public:
         MoorPad,
         LampPad,
         AnchorPad,
+        WiperPad,
         Count
     };
     // The big cruiser's sliding roof answers to whoever stands at its wheel.
@@ -4384,17 +4392,18 @@ public:
     struct HelmPads {
         std::array<glm::vec2, Count> centres;
         float radius;
-        bool aircraft, rig, rider, thunder, cover, screen, tilt, ignition, lines, search, anchor;
+        bool aircraft, rig, rider, thunder, cover, screen, tilt, ignition, lines, search, anchor, wipers;
         bool used(int i) const {
             return i < NoseUp || (aircraft && i < Canvas) || (rig && i >= Canvas && i <= SheetOut) ||
                    (rider && i == ViewPad) || (thunder && i == Turbo) || (cover && i == Hatch) ||
                    (screen && i == ScreenPad) || (tilt && (i == SheetIn || i == SheetOut)) ||
-                   (ignition && i == Ignition) || (lines && i == MoorPad) || (search && i == LampPad) || (anchor && i == AnchorPad);
+                   (ignition && i == Ignition) || (lines && i == MoorPad) || (search && i == LampPad) || (anchor && i == AnchorPad) ||
+                   (wipers && i == WiperPad);
         }
         explicit HelmPads(app::WindowRect area, bool flight, const FleetBoat& craft, bool onboard, bool rescue,
-                          bool overhead, bool both, bool outboards, bool key, bool tie, bool beam, bool tackle)
+                          bool overhead, bool both, bool outboards, bool key, bool tie, bool beam, bool tackle, bool wiped)
             : aircraft(flight), rig(craft.rigged()), rider(onboard), thunder(craft.type == FleetBoat::Thunder),
-              cover(overhead), screen(both), tilt(outboards), ignition(key), lines(tie), search(beam), anchor(tackle) {
+              cover(overhead), screen(both), tilt(outboards), ignition(key), lines(tie), search(beam), anchor(tackle), wipers(wiped) {
             radius = hud::padRadius(glm::vec2(area.width, area.height));
             const float edge = radius + 14, x = float(area.x) + edge, right = float(area.x + area.width) - edge;
             const float y = float(area.y + area.height) - edge, top = float(area.y) + 0.87f * edge;
@@ -4411,6 +4420,7 @@ public:
                 if (screen) centres[ScreenPad] = {x, y - 2 * gap};
                 if (search) centres[LampPad] = {x + gap, y - 2 * gap};
                 if (anchor) centres[AnchorPad] = {right - gap, y - gap};
+                if (wipers) centres[WiperPad] = {right - gap, y - 2 * gap};
                 // Rigged boats use the left pads above the rudder to ease the sheets, the Angler to tilt her engines.
                 if (rider)
                     centres[ViewPad] = rescue || rig || tilt ? glm::vec2(right, y - 2 * gap) : glm::vec2(x + gap, y - gap);
@@ -4444,7 +4454,7 @@ public:
     HelmPads helmPads(const app::App& app) const {
         return HelmPads(app.safeArea(), flying(), m_craft, riderViews() > 0, m_rescue.has_value(), hasHatch(),
                         hasFoldingTop() && hasScreenGate(), hasTilt(), flying() ? !m_plane.grounded : atIgnition(),
-                        madeFast() || berthAlongside().has_value(), hasWheelhouse() && !m_rescue, hasAnchor());
+                        madeFast() || berthAlongside().has_value(), hasWheelhouse() && !m_rescue, hasAnchor(), hasWheelhouse());
     }
     EngineMenu m_engineMenu;
     bool showEngineMenu() const {
@@ -4620,7 +4630,7 @@ public:
                 // the separate gate switch on the Jet 190.
                 y = pads.centres[pads.aircraft ? Flaps : Ahead].y;
                 if (!pads.aircraft) {
-                    for (auto pad : {ViewPad, Hatch, ScreenPad, LampPad, Canvas, Turbo})
+                    for (auto pad : {ViewPad, Hatch, ScreenPad, LampPad, WiperPad, Canvas, Turbo})
                         if (pads.used(pad)) y = std::min(y, pads.centres[pad].y);
                 }
                 y -= pads.radius + 10.f;
@@ -4694,6 +4704,10 @@ public:
                 label("LIGHT");
             } else if (i == AnchorPad) {
                 label("ANCHOR");
+            } else if (i == WiperPad) {
+                label("WIPE");
+                if (m_craft.wipers.pace != ScreenWipers::Off)
+                    hud::text(overlay, font, p + glm::vec2(0, .62f * r), 13.f, tint, ScreenWipers::names[m_craft.wipers.pace]);
             } else if (i == ScreenPad) {
                 label("GATE");
             } else if (pads.tilt && i >= SheetIn) {
@@ -5125,6 +5139,7 @@ public:
             m_radio.stop(c.app.audio());
         vesselSpray();
         wetBoats(float(frameDt));
+        wetScreen(float(frameDt));
         updateReefDetail();
         if (!openSea()) updateStands();
 #if CRUISER_SIM_LOD
@@ -5396,6 +5411,7 @@ public:
         m_craft.gate.advance(dt);
         const float previousLid = m_craft.hatch.share;
         m_craft.hatch.advance(dt);
+        m_craft.wipers.advance(dt);
         m_craft.tilt.advance(dt, m_craft.tiltLimit(), craftOutboards(m_model) ? tiltLever(*this, m_model) : 0.f);
         // Whoever steers by the chart lets the engine down first.
         if (m_strategy && m_launchTilt.angle > 0 && !(m_strategy->driving() && m_strategy->selected == Vessel::Bowrider))
@@ -5410,6 +5426,8 @@ public:
             dock.model.bimini.advance(dt);
             dock.model.gate.advance(dt);
             dock.model.hatch.advance(dt);
+            dock.model.wipers.pace = ScreenWipers::Off; // the blades run on to their park
+            dock.model.wipers.advance(dt);
             dock.model.tilt.advance(dt, dock.model.tiltLimit());
         }
         const bool hearPlane = m_strategy || flying() || onPatrol() || filmingPlane();
@@ -5867,6 +5885,9 @@ public:
             if (hasWheelhouse() && !m_rescue && active && !capsized() && !ImGui::GetIO().WantTextInput &&
                 (input.keyPressed(SDL_SCANCODE_N) || press(Button::DpadRight) || m_pressedPads[LampPad]))
                 m_craft.lamps.search = !m_craft.lamps.search;
+            if (hasWheelhouse() && active && !capsized() && !ImGui::GetIO().WantTextInput &&
+                (input.keyPressed(SDL_SCANCODE_O) || press(Button::DpadUp) || m_pressedPads[WiperPad]))
+                m_craft.wipers.next();
             if (hasAnchor() && active && !ImGui::GetIO().WantTextInput &&
                 (input.keyPressed(SDL_SCANCODE_X) || press(Button::DpadLeft) || m_pressedPads[AnchorPad]))
                 switchAnchor(!m_craft.anchor.down);
@@ -6116,7 +6137,7 @@ public:
             if (m_helm && m_craft.type == FleetBoat::Jet)
                 ImGui::TextWrapped("V switches between chase and deck views. G folds or unfolds the top.");
             if (m_helm && hasWheelhouse())
-                ImGui::TextWrapped("V switches between chase and wheelhouse views. G slides the roof hatch, N is the searchlight, X the anchor.");
+                ImGui::TextWrapped("V switches between chase and wheelhouse views. G slides the roof hatch, N is the searchlight, O the wipers, X the anchor.");
             if (m_helm && hasScreenGate())
                 ImGui::TextWrapped("%s opens or closes the walk-through gate in the windscreen.", hasFoldingTop() ? "H" : "G");
             if (ImGui::Button("Storm at sea")) storm(false);
@@ -6390,6 +6411,7 @@ public:
             if (name == "helm_gate" && pads.used(ScreenPad)) return pads.centres[ScreenPad];
             if (name == "helm_searchlight" && pads.used(LampPad)) return pads.centres[LampPad];
             if (name == "helm_anchor" && pads.used(AnchorPad)) return pads.centres[AnchorPad];
+            if (name == "helm_wipers" && pads.used(WiperPad)) return pads.centres[WiperPad];
         }
         if (m_rescue) {
             if (name == "rescue_signal" && m_rescue->canUseReceiver()) return rescue::button(c.app, name);
@@ -6772,6 +6794,11 @@ public:
         if (name == "roof_motor") return m_roof.motor;
         if (name == "bimini") return m_craft.bimini.share;
         if (name == "lid") return m_craft.hatch.share;
+        if (name == "wipers") return m_craft.wipers.pace;
+        if (name == "wiper_way") return m_craft.wipers.share();
+        if (name == "glass_drops") return double(m_glass.pane[1].water.drops().size());
+        // mm on the starboard pane, all of its water spread evenly.
+        if (name == "glass_water") return m_glass.ready() ? 1e-6 * m_glass.pane[1].water.water() / m_glass.pane[1].water.area() : 0;
         if (name == "searchlight") return m_craft.lamps.burns(boatlamps::Search);
         if (name == "anchor") return m_craft.anchor.set ? 2 : !m_craft.anchor.stowed();
         if (name == "anchor_chain") return m_craft.anchor.paid();
@@ -7443,6 +7470,17 @@ public:
             m_craft.hatch.open = *flag;
         } else if (name == "lid_placed" && number) {
             m_craft.hatch.place(*number);
+        } else if (name == "wipers" && number) {
+            m_craft.wipers.pace = ScreenWipers::Pace(std::clamp(int(*number), 0, int(ScreenWipers::Fast)));
+            m_craft.wipers.held = false;
+        } else if (name == "wiper_placed" && number) { // share of the way to the outer end
+            m_craft.wipers.park();
+            m_craft.wipers.phase = std::acos(1.f - 2.f * std::clamp(float(*number), 0.f, 1.f)) / glm::two_pi<float>();
+            m_craft.wipers.held = true;
+        } else if (name == "glass_wet" && number) {
+            for (auto& pane : m_glass.pane) pane.water.scatter(*number);
+        } else if (name == "sea_over" && number) { // mm of a sea that comes over the bow now
+            seaOver(float(*number));
         } else if (name == "searchlight" && flag) {
             m_craft.lamps.search = *flag;
         } else if (name == "anchor" && flag) {
@@ -11534,6 +11572,7 @@ private:
                 m_craft.tilt.place(0);
                 m_craft.gate.place(0);
                 m_craft.hatch.place(0);
+                m_craft.wipers.park();
                 m_craft.anchor.stow();
                 for (auto& sail : m_craft.dynamics.sails) sail.sheet = 0;
             }
@@ -13087,6 +13126,13 @@ private:
     boatwater::Finishes m_wetFinishes;
     std::array<boatwater::Coat, CruiserMenu::routeCount> m_coats;
     boatwater::Coat m_ashore; // the launches without a route
+    // mm: how deep it lies on the foredeck.
+    void seaOver(float mm) {
+        // The glass gets it when the front of the house does (boatSheet in BoatWater.hlsli).
+        m_splashes.push_back({.04f + 3.4f / std::max(1.6f * m_seas.air, 8.f), mm});
+        m_seas.strike(sectionTime, mm);
+        if (m_craft.type == FleetBoat::Squall) m_coats[std::size_t(aboard())].flood(mm);
+    }
     const boatwater::Coat& coatOf(int route) const {
         return route >= 0 && route < int(m_coats.size()) ? m_coats[std::size_t(route)] : m_ashore;
     }
@@ -13103,6 +13149,120 @@ private:
         }
         if (m_showering) m_ashore.rained(dt, rainAt(mooring()));
         m_ashore.update(dt, 0.f, sea, rain);
+    }
+
+    // What falls on her windscreen, runs down it and is wiped off. Under way the air drives the rain into the glass and
+    // the drops up it. What each blow sends over the bow as spray, and its share that meets the glass, are estimates.
+    void wetScreen(float dt) {
+        const bool fitted = hasWheelhouse() && settings.water != Water::Off;
+        m_craft.liveGlass = false;
+        m_glass.shows = 0.f;
+        if (!fitted || m_glassRoute != aboard()) {
+            m_glassRoute = fitted ? aboard() : -1;
+            m_glassWay.reset();
+            m_splashes.clear();
+            m_seas.clear();
+            m_roofWater = 0.f;
+            if (!fitted) return;
+            const bool fresh = m_glass.pane[0].water.columns() == 0;
+            for (std::size_t i = 0; i < m_glass.pane.size(); ++i) {
+                if (fresh && i < WetGlass::front) {
+                    m_glass.fit(int(i), ScreenWipers::units[i].glass, ScreenWipers::units[i].clear,
+                                {ScreenWipers::units[i].reach, .5f * ScreenWipers::spread});
+                } else if (fresh) {
+                    auto& side = m_sideGlass[i - WetGlass::front];
+                    side = SideGlass::of(int(i) - WetGlass::front);
+                    m_glass.fit(int(i), side.corners, side.corners, {1.f, 0.f}, .00075f);
+                }
+                m_glass.pane[i].water.dry();
+                m_glass.pane[i].water.scatter(.05f * std::max(coatOf(aboard()).soaked, .6f * coatOf(aboard()).wet));
+            }
+            m_wiperPhase = m_craft.wipers.shown;
+        }
+        const auto& hull = m_boat.transform;
+        glm::vec3 way(0);
+        if (m_world && !m_hull.IsInvalid() && m_sail) {
+            const auto v = m_world->bodies().GetLinearVelocity(m_hull);
+            way = {v.GetX(), v.GetY(), v.GetZ()};
+        }
+        if (dt > 1e-4f) {
+            const auto push = m_glassWay ? glm::clamp((way - *m_glassWay) / dt, -30.f, 30.f) : glm::vec3(0);
+            m_glassPush += (push - m_glassPush) * (1.f - std::exp(-dt / .06f));
+            m_glassWay = way;
+        }
+        const float far = glm::distance(camera.eye(), glm::vec3(hull * glm::vec4(0, 1.5f, -2.4f, 1)));
+        m_glass.shows = glm::smoothstep(26.f, 18.f, far);
+        m_craft.liveGlass = m_glass.ready() && m_glass.shows > 0.f;
+        m_glass.clock = float(std::fmod(sectionTime, 600.));
+
+        const float rain = m_showering ? rainAt(m_boat.position) : stormSky() ? 1.f : float(settings.rain) / float(Rain::High);
+        const float falls = .0097f * std::pow(std::clamp(rain, 0.f, 1.f), 1.5f); // mm/s on level ground, 35 mm an hour at most
+        const float sea = std::clamp(m_waves.significantHeight() / .8f, 0.f, 1.2f);
+        float spray = .0022f * glm::smoothstep(4.f, 14.f, std::abs(m_boatSpeed)) * sea * std::sqrt(sea);
+        const auto& blow = m_bowWater.blow();
+        if (blow.count != m_glassBlow) m_glassSpray = 0.f;
+        m_glassBlow = blow.count;
+        const float litres = 1e3f * blow.volume;
+        if (litres > m_glassSpray) {
+            const float over = glm::smoothstep(1.5f, 4.5f, blow.speed) * glm::smoothstep(2.f, 11.f, m_boatSpeed);
+            seaOver(.007f * over * (litres - m_glassSpray));
+            m_glassSpray = litres;
+        }
+        for (auto& s : m_splashes) {
+            s.in -= dt;
+            if (s.in > 0.f || dt <= 0.f) continue;
+            const float now = s.mm * std::min(1.f, dt / .16f) + std::min(s.mm, .0004f);
+            m_roofWater = std::min(m_roofWater + now, 1.5f);
+            s.mm -= std::min(now, s.mm);
+            spray += now / dt;
+        }
+        std::erase_if(m_splashes, [](const Splash& s) { return s.in <= 0.f && s.mm <= 0.f; });
+
+        const glm::vec3 air = windAt(glm::vec3(hull * glm::vec4(0, 1.6f, -2.4f, 1))) - way, drops = air + glm::vec3(0, -6.5f, 0);
+        const glm::vec3 pull = glm::vec3(0, -9.81f, 0) - m_glassPush;
+        m_seas.air = std::max(0.f, glm::dot(air, glm::normalize(glm::vec3(hull[2]))));
+        const float from = m_wiperPhase, to = m_craft.wipers.shown < from ? m_craft.wipers.shown + 1.f : m_craft.wipers.shown;
+        m_wiperPhase = m_craft.wipers.shown;
+        const auto turned = glm::mat3(hull);
+        // Past the pillar the air runs slower along the side windows, and less of a sea and of the spray gets there. Both
+        // shares are estimates.
+        constexpr float lee = .65f, takes = .5f;
+        // The roof sheds the sea that came over it for some seconds, and the rain for as long as it falls (estimates too).
+        const float sheds = 260.f * m_roofWater + 9.f * std::pow(std::clamp(rain, 0.f, 1.f), 1.5f);
+        m_roofWater *= std::exp(-dt / 2.f);
+        const auto windscreen = [&](std::size_t i) {
+            const auto& unit = ScreenWipers::units[i];
+            const glm::vec3 x = turned * unit.x, y = turned * unit.y, out = turned * unit.out;
+            const WetPane::Air on{.pull = {glm::dot(pull, x), glm::dot(pull, y)},
+                                  .wind = {glm::dot(air, x), glm::dot(air, y)},
+                                  .rain = falls * std::max(0.f, -glm::dot(drops, out)) / 6.5f,
+                                  .spray = spray,
+                                  .into = -glm::dot(air, out),
+                                  .still = ScreenWipers::parts(unit),
+                                  .half = ScreenWipers::front};
+            m_glass.pane[i].water.step(dt, on, [&](float share) {
+                const auto edge = ScreenWipers::edge(unit, ScreenWipers::share(glm::mix(from, to, share)));
+                return WetPane::Edge{edge.low, edge.high};
+            });
+        };
+        const auto window = [&](std::size_t i) {
+            const auto& side = m_sideGlass[i];
+            const glm::vec3 x = turned * side.x, y = turned * side.y, out = turned * side.out;
+            m_glass.pane[WetGlass::front + i].water.step(
+                dt, {.pull = {glm::dot(pull, x), glm::dot(pull, y)},
+                     .wind = lee * glm::vec2(glm::dot(air, x), glm::dot(air, y)),
+                     .rain = falls * std::max(0.f, -glm::dot(drops, out)) / 6.5f,
+                     .spray = takes * spray,
+                     .runoff = sheds});
+        };
+        // No pane knows of another.
+        m_jobs->wait(m_jobs->parallelFor("wet glass", unsigned(m_glass.pane.size()), 1, [&](unsigned first, unsigned end) {
+            for (std::size_t i = first; i < end; ++i)
+                if (i < WetGlass::front)
+                    windscreen(i);
+                else
+                    window(i - WetGlass::front);
+        }));
     }
 
     void shadeBoats() {
@@ -13411,7 +13571,7 @@ private:
             m_craft.layChain(*m_scans, pose, camera.eye(), coatOf(aboard()), jumped || cameraCut);
             lightCraft();
             runSquallDisplays();
-            m_craft.drench(*m_scans, coatOf(aboard()), pose);
+            m_craft.drench(*m_scans, coatOf(aboard()), pose, &m_seas, sectionTime);
             const auto body = glm::translate(pose, glm::vec3(0, kHullCentre, 0));
             m_propPose = glm::translate(body, m_craft.dynamics.drives.front().outlet);
             const bool ski = m_craft.type == FleetBoat::Spark;
@@ -13576,6 +13736,19 @@ private:
     SlamBurst m_burst;
     BowWater m_bowWater;
     bool m_showBowWater = true;
+    WetGlass m_glass; // the windscreen and the side windows of the Squall
+    std::array<SideGlass, SideGlass::panes> m_sideGlass{};
+    float m_roofWater = 0.f; // mm of a sea that still runs off it
+    float m_wiperPhase = 0.f, m_glassSpray = 0.f; // m_glassSpray: litres of the blow that have been counted
+    int m_glassRoute = -1;
+    std::size_t m_glassBlow = 0;
+    std::optional<glm::vec3> m_glassWay;
+    glm::vec3 m_glassPush{};
+    struct Splash {
+        float in = 0.f, mm = 0.f; // s until it is there, what it leaves
+    };
+    std::vector<Splash> m_splashes;
+    boatwater::Seas m_seas; // over all that lies outside
     const HullSlam::Impact& hardest() const {
         const auto& s = m_slam.sides();
         return s[0].speed * s[0].volume > s[1].speed * s[1].volume ? s[0] : s[1];
@@ -13793,9 +13966,10 @@ private:
             s.aft = aft;
         };
         switch (m_craft.type) {
-        case FleetBoat::Squall: house(5.15f, 1.20f, 1.02f, 1.27f, -2.09f, .84f, 2.02f, .55f); break;
+        // Her pack lies .74 m further aft than her body (RibFrame::aft). The middle of her glass stands foremost.
+        case FleetBoat::Squall: house(5.89f, 1.20f, 1.02f, 1.27f, -2.77f, .90f, 2.02f, 1.f); break;
         case FleetBoat::Jet: house(2.90f, .86f, 1.11f, .83f, -.91f, .45f, 1.33f, 1.7f); break;
-        case FleetBoat::Angler: house(4.74f, 1.15f, .74f, 1.51f, -.83f, .42f, 2.34f, 1.2f); break;
+        case FleetBoat::Angler: house(4.31f, 1.15f, .74f, 1.51f, -.83f, .42f, 2.34f, 1.2f); break;
         case FleetBoat::Pilot: return cockpit::pilotBow;
         case FleetBoat::Thunder: house(7.05f, .95f, 1.05f, .95f, -1.60f, 1.4f, 1.68f, 3.0f); break;
         case FleetBoat::Spark: s.stem = 1.39f, s.deck = .52f; break;
