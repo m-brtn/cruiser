@@ -105,6 +105,26 @@ Starter and shutdown timing, mount vibration, resonances and sound insulation ar
 Both recordings use OpenAI Sound effects edited for Cruiser: Saltbay. The latch stops, catch, buffers and gasket follow
 Saltwind's `Library/gate_motion.py`. Both boats share the motion and the recordings.
 
+## Windscreen wipers
+
+The 16 mono WAVs in `windscreen-wipers/` come unchanged from the
+[Saltwind collection](https://github.com/m-brtn/saltmarsh/tree/022994b6e26d30b729af080a7a4ba1025651c27f/Library/sounds/windscreen-wipers).
+OpenAI Sound supplied the motor, linkage, rubber and water effects for Cruiser: Saltbay.
+The silent close-up supplied the timing. Each file uses 48 kHz, 16-bit PCM.
+
+Choose `Inside` or `Outside` and keep the same playback position across both views.
+`Dry` and `DrySoft` are the two dry passes from take 01. `Wet` is take 03, with the
+water alone reduced by 4 dB. The loops include the motor and both reversals.
+
+| Loop | Round trips per minute | Samples per round trip | Round trips per file |
+| --- | ---: | ---: | ---: |
+| Low | 35 | 82,286 | 3 |
+| High | 55 | 52,364 | 3 |
+
+Each round trip begins at park and turns halfway through. Overlay `Start` (240 ms)
+once as the blades leave park. Play `Stop` (245 ms) at the final return to park.
+For Interval, use one Low round trip and leave the drive silent until the next start.
+
 ## Squall 33 roof hatch
 
 `squall-33-hatch/Open.wav` and `squall-33-hatch/Close.wav` are the approved
