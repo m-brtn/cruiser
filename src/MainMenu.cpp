@@ -72,6 +72,25 @@ Color faded(const Color& c, float alpha) { return {glm::vec3(c), c.a * alpha}; }
 
 Color buttonTint(float lit) { return glm::mix(rgb(0x686868, .24f), rgb(0x888888, .32f), smooth(lit)); }
 
+// Centre a single line by the visible glyphs. The line box includes room for
+// accents even on a label such as Start. Snap the correction to a display pixel
+// before the button and its label spring together around the same centre.
+Point buttonText(Canvas& c, Point at, const ui::TextStyle& style, std::string_view label, float align = 0.f) {
+    auto& vertices = c.list()->VtxBuffer;
+    const int first = vertices.Size;
+    const Point size = c.text(at, style, label, {align, .5f});
+    if (vertices.Size == first) return size;
+    float top = vertices[first].pos.y, bottom = top;
+    for (int i = first + 1; i < vertices.Size; ++i) {
+        top = std::min(top, vertices[i].pos.y);
+        bottom = std::max(bottom, vertices[i].pos.y);
+    }
+    const float pixels = std::max(1.f, ImGui::GetIO().DisplayFramebufferScale.y);
+    const float shift = std::round((at.y - .5f * (top + bottom)) * pixels) / pixels;
+    for (int i = first; i < vertices.Size; ++i) vertices[i].pos.y += shift;
+    return size;
+}
+
 // ---- icons, `s` high and wide around `at`
 void arrowIcon(Canvas& c, Point at, float s, const Color& ink, float way = 1.f) {
     const float w = .11f * s;
@@ -296,7 +315,6 @@ void MainMenu::layout(const App& app) {
         if (i > Start && i < Settings) y += rowGap;
         m_cards[i] = Rect::at(corner + Point(x, y), Point(width, height));
     }
-    const Rect back = m_cards[last];
     // One heading scale for the entire menu. Only placement changes between pages.
     const float stage = tall ? x : x + width + 48 * u;
     m_titleSize = tall ? std::min(.096f * w, 46 * u) : std::clamp(.065f * (w - stage - x), 36 * u, 62 * u);
@@ -307,25 +325,23 @@ void MainMenu::layout(const App& app) {
         const float left = m_cards[SelectBoat].max.x + gap;
         m_sails = {.5f * (left + corner.x + w) / m_window.x, .60f, std::min(.35f, .42f * (w - left) / m_window.y)};
     } else {
-        if (canCustomize()) m_cards[kCustomizeRow] = m_cards[SelectBoat];
-        m_cards[kBackRow] = back;
+        m_cards[kBackRow] = Rect::at(corner + Point(x, inset), {width, height});
+        if (canCustomize()) m_cards[kCustomizeRow] = Rect::at(corner + Point(x, inset + stride + rowGap), {width, height});
         m_title = corner + Point(stage, inset);
-        if (tall) m_title.y = m_cards[canCustomize() ? kCustomizeRow : Start].max.y + 16 * u;
+        if (tall) m_title.y = m_cards[canCustomize() ? kCustomizeRow : kBackRow].max.y + 16 * u;
         const float side = 46 * u;
         for (int i = 0; i < 2; ++i)
             m_arrows[i] = Rect::at(corner + Point(w - x - side - (i == 0 ? 118 * u : 0), inset), Point(side));
+        const float bottom = corner.y + h - inset;
         if (m_page == Page::Conditions) {
-            const float bottom = tall ? back.min.y - 14 * u : back.max.y;
             layoutConditions({m_title + Point(0, m_titleSize + gap), {corner.x + w - x, bottom}});
         } else if (m_page == Page::Customize) {
-            const float bottom = tall ? back.min.y - 14 * u : back.max.y;
             const bool largeTiles = !app.mobile() && w >= 1100 && h >= 650 && !tall;
             const float tile = largeTiles ? 116 * u : std::max(height, 48 * u);
             for (int i = 0; i < livery::count(showBoats[m_boat].model); ++i)
                 m_arrows[i] = Rect::at({m_title.x + i * (tile + 12 * u), bottom - tile}, Point(tile));
         }
-        Point end = corner + Point(w - x, h - inset);
-        if (end.x - 224 * u < back.max.x + 10 * u) end.y = back.min.y - 10 * u;
+        const Point end(corner.x + w - x, bottom);
         m_specs = {end - Point(224, 102) * u, end};
     }
 
@@ -345,9 +361,9 @@ void MainMenu::layout(const App& app) {
                   {m_tabs[Hdr].max.x, m_tabs[Graphics].min.y - 2 * between}};
     } else {
         const float tabWidth = tall ? 114 * u : width;
+        m_tabs[Back] = Rect::at(corner + Point(x, inset), {tabWidth, height});
         for (int i = 0; i < Back; ++i)
-            m_tabs[i] = Rect::at(corner + Point(x, inset + stride * i), {tabWidth, height});
-        m_tabs[Back] = Rect::at(back.min, {tabWidth, height});
+            m_tabs[i] = Rect::at(corner + Point(x, inset + rowGap + stride * (i + 1)), {tabWidth, height});
         m_heading = {tall ? m_tabs[0].max.x + 14 * u : corner.x + stage, corner.y + inset};
         m_list = {m_heading + Point(0, std::max(height, m_titleSize) + gap), corner + Point(w - x, h - inset)};
     }
@@ -413,18 +429,13 @@ Rect MainMenu::item(int i) const {
 int MainMenu::beside(int from, glm::ivec2 way) const {
     if (m_page == Page::Conditions && way.y) {
         const int chosen = navItems() + m_graphics->weather.preset;
-        if (m_single && from == kBackRow) return way.y > 0 ? chosen : kBackRow;
-        if (from == Start) return way.y > 0 ? chosen : Start;
-        if (from == kBackRow) return way.y < 0 ? items() - 1 : kBackRow;
-        if (from < navItems() + TimeRow) return way.y < 0 ? firstItem() : navItems() + TimeRow;
+        if (from == kBackRow) return way.y > 0 ? chosen : kBackRow;
+        if (from < navItems() + TimeRow) return way.y < 0 ? kBackRow : navItems() + TimeRow;
         if (from == navItems() + TimeRow && way.y < 0) return chosen;
-        return from + way.y < items() ? from + way.y : kBackRow;
+        return std::min(from + way.y, items() - 1);
     }
-    if (m_single && m_page != Page::Home && way.y)
-        return canCustomize() && way.y > 0 ? kCustomizeRow : kBackRow;
-    if (canCustomize() && ((from == Start && way.y > 0) || (from == kBackRow && way.y < 0)))
-        return kCustomizeRow;
-    if (m_page != Page::Home && way.y) return way.y < 0 ? Start : kBackRow;
+    if (m_page == Page::Customize && way.y > 0) return navItems() + m_graphics->paint[showBoats[m_boat].model];
+    if (m_page != Page::Home && way.y) return canCustomize() && way.y > 0 ? kCustomizeRow : kBackRow;
     if (m_settings && m_single) {
         const int count = optionCount();
         if (from == count + Back) return way.y > 0 ? 0 : from;
@@ -467,6 +478,7 @@ void MainMenu::show(bool settings) {
 
 // `part`: what was pressed on an option's card (-1: the card itself). `way`: the keys go on or back.
 void MainMenu::act(App& app, int i, int part, int way) {
+    if (i < firstItem() || i >= items()) return;
     if (m_page == Page::Conditions && i >= navItems() + TimeRow && !way && part < 0) return;
     if (m_settings && i < optionCount()) {
         if (way == 0 && part < 0) return;
@@ -514,25 +526,17 @@ void MainMenu::act(App& app, int i, int part, int way) {
             m_focus = m_page == Page::Customize ? kBackRow : kCustomizeRow;
             return;
         }
-        if (m_page == Page::Boats || m_page == Page::Customize) {
+        if (m_page != Page::Home) {
+            if (m_page == Page::Scenes) {
+                m_graphics->departure = m_chart.departure(m_preview);
+                m_scene = m_preview;
+                m_isles = m_scene != 2;
+                m_graphics->isles = m_isles;
+                m_graphics->woods = m_scene == 0;
+            }
+            m_focus = m_page == Page::Scenes ? SelectScene : SelectBoat;
             m_page = Page::Home;
-            if (i == kBackRow) {
-                m_focus = SelectBoat;
-                return;
-            }
-        }
-        if (onMap()) {
-            // Both paths keep the displayed marker. Start goes directly into the loading transition.
-            m_graphics->departure = m_chart.departure(m_preview);
-            m_scene = m_preview;
-            m_isles = m_scene != 2;
-            m_graphics->isles = m_isles;
-            m_graphics->woods = m_scene == 0;
-            if (i == kBackRow) {
-                m_page = Page::Home;
-                m_focus = SelectScene;
-                return;
-            }
+            return;
         }
         if (i == Quit) return app.quit(0);
         if (i == Settings) {
@@ -776,10 +780,9 @@ void MainMenu::choose(App& app) {
         if (m_page != Page::Home) return act(app, kBackRow, -1, 0);
         if (m_canQuit && in.keyPressed(SDL_SCANCODE_ESCAPE)) return app.quit(0);
     }
-    if (!m_single && onMap() && in.gamepadPressed(Pad::Start)) return act(app, Start, -1, 0);
     if (m_page == Page::Scenes) {
         if (in.gamepadPressed(Pad::West)) return; // The chart opens its layers panel.
-        if (in.gamepadPressed(Pad::South) && !(m_keys && (focus == Start || focus == kCustomizeRow))) return;
+        if (in.gamepadPressed(Pad::South) && !(m_keys && focus == kCustomizeRow)) return;
     }
     const bool back = in.gamepadPressed(Pad::West);
     if (back || pressed({SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER, SDL_SCANCODE_SPACE}, Pad::South)) {
@@ -898,8 +901,7 @@ void MainMenu::update(App& app, double frameDt) {
         choose(app);
         if (page != m_page) layout(app);
         if (m_page == Page::Scenes && page != Page::Conditions && m_state == State::Page) {
-            const Rect bar{m_cards[m_single ? kBackRow : Start].min, m_cards[kCustomizeRow].max};
-            m_chart.update(app, m_preview, m_boat, m_unit, bar, m_cards[kBackRow],
+            m_chart.update(app, m_preview, m_boat, m_unit, m_cards[kCustomizeRow], m_cards[kBackRow],
                            {m_arrows[0].min, m_arrows[1].max}, dt);
             if (m_chart.clicked) cue(app, Cue::Pop);
         }
@@ -1153,9 +1155,7 @@ void MainMenu::drawMenu(Canvas& c) {
     const bool customize = m_page == Page::Customize;
     const bool boats = m_page == Page::Boats || customize;
     if (showingChart()) {
-        const char* action = m_keys && m_focus == Start           ? "Start"
-                             : m_keys && m_focus == kCustomizeRow ? "Customize"
-                                                                  : "Pick a point";
+        const char* action = m_keys && m_focus == kCustomizeRow ? "Customize" : "Pick a point";
         m_chart.draw(c, m_font, showBoats[m_boat].name, m_glass, action);
     }
     const auto& boat = showBoats[m_boat];
@@ -1188,7 +1188,7 @@ void MainMenu::drawMenu(Canvas& c) {
                             : canCustomize() && i == kCustomizeRow        ? "Customize"
                                                                           : labels[i];
         const auto text = type(m_single ? 16.f : 15 * u, start && lit > .42f ? rgb(0x090909) : kWhite);
-        c.text(m_single ? r.center() : Point(r.min.x + 16 * u, r.center().y), text, label, {m_single ? .5f : 0.f, .5f});
+        buttonText(c, m_single ? r.center() : Point(r.min.x + 16 * u, r.center().y), text, label, m_single ? .5f : 0.f);
     }
 
     if (m_page == Page::Home) return;
@@ -1208,7 +1208,7 @@ void MainMenu::drawMenu(Canvas& c) {
         for (int i = 0; i < livery::count(boat.model); ++i) {
             const Rect r = m_arrows[i];
             const float push = m_arrowPress[i].value, lit = m_arrowLit[i];
-            // Keep the full hit area and align the visible paint with the bottom of Back.
+            // Keep the full hit area and align the visible paint with the bottom inset.
             const auto tile = Rect::around(r.center() + Point(m_single ? -4 * u : 0, 4 * u), r.size() - Point(8 * u));
             const auto scale = c.transform(tile.center(), 0, 1 - .09f * push, 1);
             const float radius = (largeTiles ? 14.5f : 9) * u;
@@ -1304,9 +1304,9 @@ void MainMenu::drawOptions(Canvas& c, const App& app) {
         if (m_single && i == Back)
             backIcon(c, r.center());
         else if (m_single)
-            c.text(r.center(), type(std::max(15.f, 15 * u), kWhite), names[i], {.5f, .5f});
+            buttonText(c, r.center(), type(std::max(15.f, 15 * u), kWhite), names[i], .5f);
         else
-            c.text({r.min.x + 16 * u, r.center().y}, type(15 * u, kWhite), names[i], {0, .5f});
+            buttonText(c, {r.min.x + 16 * u, r.center().y}, type(15 * u, kWhite), names[i]);
     }
     drawTitle(c, m_heading, names[m_section]);
     if (m_section == Hdr) return drawHdr(c, app);
@@ -1392,9 +1392,8 @@ void MainMenu::drawChoice(Canvas& c, Option& option, std::string_view label, std
                                 : std::min(2.3f * text, rows ? .72f * r.size().y : .40f * r.size().y);
     const ui::TextStyle name = type(text, kWhite);
     const float top = r.min.y + std::min(side, .115f * r.size().y) + .6f * text;
-    const Point nameSize = c.text(
-        rows ? Point(r.min.x + side, r.center().y) : Point(r.min.x + side + .15f * text, top), name,
-        label, {0.f, .5f});
+    const Point nameAt = rows ? Point(r.min.x + side, r.center().y) : Point(r.min.x + side + .15f * text, top);
+    const Point nameSize = buttonText(c, nameAt, name, label);
     Rect control{{r.min.x + side, r.max.y - side - high}, r.max - Point(side)};
     if (rows) {
         const float edge = .5f * (r.size().y - high);
@@ -1405,7 +1404,7 @@ void MainMenu::drawChoice(Canvas& c, Option& option, std::string_view label, std
     if (off) {
         option.count = 0;
         c.rect(control, rgb(0, .2f), radius);
-        c.text(control.center(), type(.93f * text, faded(kGray, .8f)), off, {.5f, .5f});
+        buttonText(c, control.center(), type(.93f * text, faded(kGray, .8f)), off, .5f);
         return;
     }
     c.rect(control, rgb(0, .27f), radius);
@@ -1445,7 +1444,7 @@ void MainMenu::drawChoice(Canvas& c, Option& option, std::string_view label, std
                 c.line({start, y}, {end, y}, faded(kWhite, .24f), .18f * text);
                 c.line({start, y}, {thumb, y}, kWhite, .18f * text);
                 c.circle({thumb, y}, (m_scrubbing ? .47f : .39f) * text, kWhite);
-                c.text({edge - .24f * text, y}, value, current, {1, .5f});
+                buttonText(c, {edge - .24f * text, y}, value, current, 1.f);
                 return;
             }
             m_track = {};
@@ -1454,7 +1453,7 @@ void MainMenu::drawChoice(Canvas& c, Option& option, std::string_view label, std
         ui::TextStyle fitted = value;
         const float room = std::max(1.f, control.size().x - 2 * high);
         fitted.size *= std::min(1.f, room / c.measure(value, current).x);
-        c.text(control.center(), fitted, current, {.5f, .5f});
+        buttonText(c, control.center(), fitted, current, .5f);
         return;
     }
     option.count = count;
@@ -1467,7 +1466,7 @@ void MainMenu::drawChoice(Canvas& c, Option& option, std::string_view label, std
     }
     if (selected < 0) { // the preset once an option below it differs from all three
         option.from = option.to = 0;
-        c.text({r.max.x - side - .15f * text, top}, type(.93f * text, kGray), "Custom", {1.f, .5f});
+        buttonText(c, {r.max.x - side - .15f * text, top}, type(.93f * text, kGray), "Custom", 1.f);
     } else {
         const Rect& to = option.parts[std::size_t(selected)];
         const float from = to.min.x - control.min.x, until = to.max.x - control.min.x;
@@ -1489,7 +1488,7 @@ void MainMenu::drawChoice(Canvas& c, Option& option, std::string_view label, std
                                                       0.f, 1.f);
         ui::TextStyle style = value;
         style.color = glm::mix(kWhite, rgb(0), smooth(1.6 * under - .3));
-        c.text(part.center(), style, values[std::size_t(n)], {.5f, .5f});
+        buttonText(c, part.center(), style, values[std::size_t(n)], .5f);
     }
 }
 
@@ -1689,8 +1688,9 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
     if (name == "map_view") return m_chart.control(MenuChart::View);
     if (name == "zoom_out") return m_chart.control(MenuChart::ZoomOut);
     if (name == "zoom_in") return m_chart.control(MenuChart::ZoomIn);
-    if (name == "start" && firstItem() == Start) return m_cards[Start].center();
-    if (name == "boat") return m_cards[SelectBoat].center();
+    const bool home = m_page == Page::Home && !m_settings;
+    if (home && name == "start") return m_cards[Start].center();
+    if (home && name == "boat") return m_cards[SelectBoat].center();
     if (name == "customize" && canCustomize()) return m_cards[kCustomizeRow].center();
     if (m_page == Page::Conditions) {
         constexpr std::string_view names[]{"day", "dawn", "sunset", "night", "storm"};
@@ -1711,9 +1711,9 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
     if (name == "alternate" && m_page == Page::Customize) return m_arrows[1].center();
     if (name == "prev") return m_arrows[0].center();
     if (name == "next") return m_arrows[1].center();
-    if (name == "scene") return m_cards[SelectScene].center();
-    if (name == "settings" && m_page == Page::Home) return m_cards[Settings].center();
-    if (name == "quit" && m_canQuit) return m_cards[Quit].center();
+    if (home && name == "scene") return m_cards[SelectScene].center();
+    if (home && name == "settings") return m_cards[Settings].center();
+    if (home && name == "quit" && m_canQuit) return m_cards[Quit].center();
     if (name == "graphics") return m_tabs[Graphics].center();
     if (name == "controls") return m_tabs[Controls].center();
     if (name == "hdr") return m_tabs[Hdr].center();
@@ -1722,7 +1722,7 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
         if (name == "hdr_mid") return m_track.center();
         if (name == "hdr_max") return Point(m_track.max.x - 1, m_track.center().y);
     }
-    if (name == "back") return m_settings ? m_tabs[Back].center() : m_cards[kBackRow].center();
+    if (!home && name == "back") return m_settings ? m_tabs[Back].center() : m_cards[kBackRow].center();
     // The label between the two render scale arrows is inert.
     if (name == "scale_label" && m_settings && m_options[1].steps)
         return .5f * (m_options[1].parts[0].center() + m_options[1].parts[1].center());

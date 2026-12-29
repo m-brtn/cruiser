@@ -85,7 +85,8 @@ private:
     int navItems() const;
     static constexpr int kCustomizeRow = SelectScene;
     static constexpr int kBackRow = SelectBoat;
-    int firstItem() const { return m_single && m_page != Page::Home ? kBackRow : Start; }
+    // Keep the home indices stable. Pickers have no Start row, including for hit testing and Tab.
+    int firstItem() const { return m_page == Page::Home ? Start : kBackRow; }
     int pageItems() const;                                 // still drawn while the graphics page fades in
     int items() const;                                     // cards on the page in front, on the settings page also Back
     quench::ui::Rect item(int i) const;                    // where they can be pressed

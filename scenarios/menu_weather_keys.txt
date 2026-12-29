@@ -4,6 +4,8 @@ click @scene
 until map_ready == 1 60
 click @next
 until map_ready == 1 60
+click @back
+until menu_page == 0 1
 click @start
 until main_menu == 0 600
 windows off

@@ -4,6 +4,16 @@ wait .2
 click @boat
 wait .05
 expect menu_page == 1
+expect menu_focus == 1
+# No Start between the last arrow and Back, in either tab direction.
+down Left Shift
+tap TAB
+up Left Shift
+wait .05
+expect menu_focus == 4
+tap TAB
+wait .05
+expect menu_focus == 1
 until show_ready == 1 60
 expect menu_boat == 2
 expect show_lamps == 26
@@ -83,9 +93,14 @@ expect menu_page == 1
 click 100 130
 wait .1
 expect menu_page == 1
-click @back
+# The old bottom-left Back is empty. The top-left button returns to Home.
+click 96 492
+wait .1
+expect menu_page == 1
+click 96 47
 wait .1
 expect menu_page == 0
+expect menu_focus == 1
 click @scene
 wait .05
 until map_ready == 1 60

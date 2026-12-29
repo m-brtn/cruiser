@@ -40,6 +40,16 @@ expect menu_minute == 1080
 expect menu_sea == 2
 click @sunset
 until menu_preset == 2 1
+tap UP
+wait .05
+expect menu_focus == 1
+tap RETURN
+until menu_page == 2 1
+expect map_picked == 1
+expect map_zoom > 1
+click @back
+until menu_page == 0 1
+expect menu_preset == 2
 click @start
 until main_menu == 0 600
 wait .5

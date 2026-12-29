@@ -174,7 +174,7 @@ void MenuChart::panelInput(const app::Input& in) {
     }
 }
 
-void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect startButton, Rect back, Rect arrows,
+void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect customize, Rect back, Rect arrows,
                        float dt) {
     clicked = lightHovered = false;
     buoyHovered = -1;
@@ -254,15 +254,15 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect star
         dragging = false;
     }
     const bool mobile = app.mobile();
-    // On a phone the first rectangle spans the top bar. The scene row sits below the map.
-    titleBottom = mobile ? startButton.max.y + 12
-                         : tall ? startButton.max.y + 82 * u : arrows.max.y + 32 * u;
+    // On a phone both buttons share the top row. The scene row sits below the map.
+    titleBottom = mobile ? customize.max.y + 12
+                         : tall ? customize.max.y + 82 * u : arrows.max.y + 32 * u;
     actionsTop = mobile ? arrows.min.y - 12 : size.y;
     const float side = mobile ? 44.f : arrows.size().y;
     const float gap = mobile ? 6.f : 10 * u;
     const float toolHeight = float(ToolCount) * side + 2 * gap;
-    const float available = arrows.min.y - startButton.max.y;
-    const float middle = mobile ? .5f * (startButton.max.y + arrows.min.y) : .5f * size.y;
+    const float available = arrows.min.y - customize.max.y;
+    const float middle = mobile ? .5f * (customize.max.y + arrows.min.y) : .5f * size.y;
     const float right = arrows.max.x;
     if (mobile && available < toolHeight + 2 * gap) {
         // Keep both halves of the zoom rocker together on short landscape screens.
@@ -284,9 +284,7 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect star
     for (int i = 0; i < OverlayCount; ++i)
         rows[i] = Rect::at(panel.min + Point(6 * u, 6 * u + i * rowHeight), {panelSize.x - 12 * u, rowHeight});
     hintAt = {safe.x + safe.width * .5f, safe.y + safe.height - 46 * u};
-    // Leave the bottom left button clear even with the two-line controller guide.
     if (mobile) hintAt.y = tall || pad ? actionsTop - 25 * u : titleBottom + 25 * u;
-    else if (hintAt.x - 240 * u < back.max.x + 10 * u) hintAt.y = back.min.y - 36 * u;
     if (padLayers || in.keyPressed(SDL_SCANCODE_L)) return togglePanel(true);
     if (panelOpen) {
         for (auto& spring : presses) spring.press(false, dt);
@@ -314,8 +312,8 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect star
         return -1;
     };
     const auto onMap = [&](Point p) {
-        if (mobile) return p.y > startButton.max.y && p.y < arrows.min.y && toolAt(p) < 0;
-        return !startButton.contains(p) && !back.contains(p) && !arrows.contains(p) && toolAt(p) < 0;
+        if (mobile) return p.y > customize.max.y && p.y < arrows.min.y && toolAt(p) < 0;
+        return !customize.contains(p) && !back.contains(p) && !arrows.contains(p) && toolAt(p) < 0;
     };
     if (in.wheel().y != 0 && (!mobile || onMap(in.mousePosition())))
         magnify(in.mousePosition(), std::exp((reverseWheel ? -.15f : .15f) * zoomRate * in.wheel().y));

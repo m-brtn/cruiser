@@ -89,7 +89,7 @@ public:
     bool enabled(Overlay layer) const { return visible[layer]; }
     Point layerControl(Overlay layer) const { return rows[layer].center(); }
     void prepare(quench::app::App& app, int count);
-    void update(quench::app::App& app, int scene, int boat, float unit, Rect startButton, Rect back, Rect arrows,
+    void update(quench::app::App& app, int scene, int boat, float unit, Rect customize, Rect back, Rect arrows,
                 float dt);
     void draw(quench::ui::Canvas& c, quench::ui::FontId font, std::string_view name, const class MenuGlass& glass,
               std::string_view action) const;
