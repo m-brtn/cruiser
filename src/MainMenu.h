@@ -159,7 +159,6 @@ private:
     quench::gpu::Texture m_previous;
     float m_crossing = 1;
     bool m_returning = false;
-    std::array<quench::gpu::Texture, 3> m_weatherTiles;
     glm::uvec2 m_pixels{0};
 
     quench::ui::FontId m_font = 0;

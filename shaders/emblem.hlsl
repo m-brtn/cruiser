@@ -14,12 +14,14 @@ float4 studioReflection(QuenchSurfaceInput i, QuenchSurface s, float3 R, float r
     p.x += .3 * p.y;
     float2 d = abs(float2(p.x + 1.65, p.x - 2.45));
     float2 strip = 1 - smoothstep(float2(.035, .14), float2(.14, .3) + roughness, d);
-    float glow = dot(strip, float2(1.2, .5)) + .11 * exp2(-.64 * d.y * d.y);
-    glow *= smoothstep(.08, .5, R.y) * (1 - smoothstep(3, 5, abs(p.y + 1)));
+    float panels = dot(strip, float2(1.2, .5)) + .11 * exp2(-.64 * d.y * d.y);
+    panels *= smoothstep(.08, .5, R.y) * (1 - smoothstep(3, 5, abs(p.y + 1)));
     // Narrow white highlights follow the polished shoulder even at grazing angles.
     float band = abs(dot(R, float3(.51, .85, -.13)) - .33);
     float fill = .32 * exp2(-20 * band) + 1.65 * (1 - smoothstep(.002,.016,band));
-    return float4(float3(.75,.95,1) * glow + .007 + fill * float3(1,.95,.89), 1);
+    const float ceiling = .025 + .18 * smoothstep(-.25, .85, R.y);
+    const float reflected = ceiling + panels + fill;
+    return float4(reflected.xxx, 1);
 }
 
 QuenchSurface sails(QuenchSurfaceInput i) {
@@ -67,24 +69,21 @@ QuenchSurface sails(QuenchSurfaceInput i) {
     const float3 inside = refract(-view, n, 1 / 1.5);
     const float path = 1.15 / max(.28, -inside.z);
     const float2 exitUV = uv + path * float2(inside.x, -inside.y) / float2(48, 31);
-    const float rear = (quenchTexture0.Sample(quenchSampler0, saturate(exitUV)).a - .5) * 3.2;
-    const float rim = 1 - smoothstep(.01, .16, abs(rear));
-    const float3 tint = exp(-float3(4.8, 1.24, 1.48) * path);
-    const float light = .066 + .18 * saturate(i.world.y * .6 + inside.x * .7) + .5 * rim;
-    const float face = smoothstep(-.12, .2, distance);
+    const float4 rear = quenchTexture0.Sample(quenchSampler0, saturate(exitUV));
+    const float rim = 1 - smoothstep(.01, .16, abs((rear.a - .5) * 3.2));
+    // At the rear bevel the refracted ray can meet the glass-air boundary
+    // beyond its critical angle. Soften the transition around cos(41.8°).
+    const float2 rearEdge = (rear.rg * 255 - 128) / 127;
+    const float3 rearNormal = normalize(float3(rearEdge * rim, rim - 1.001));
+    const float rimReflection = rim * (1 - smoothstep(.70, .79, abs(dot(inside, rearNormal))));
+    // Leave diffuse colour and emission at zero. Both faces reflect the studio.
     QuenchSurface s = (QuenchSurface)0;
     s.normal = mul(n, i.axes);
-    s.opacity = coverage;
+    s.opacity = step(.5, coverage);
     s.roughness = front.b * .43;
     s.coat = 1;
     s.coatRoughness = .07;
-    s.coatReflectance = .04;
-    s.albedo = float3(.0005,.006,.007);
-    const float edgeLight = .058 * exp2(-1.8 * abs(distance - .48)) + .29 * exp2(-20 * abs(distance - .32));
-    const float backLight = .12 * exp2(-18 * abs(coverage - .5));
-    const float glint = exp2(-86 * abs(coverage - .52)) * saturate(.65 + inside.x);
-    s.emissive = lerp(float3(.0005,.008,.01), tint * light, face)
-               + float3(.015,1,.82) * (edgeLight + backLight) + float3(.31,.32,.22) * glint;
+    s.coatReflectance = lerp(.077, .46, rimReflection);
     s.occlusion = 1;
     s.anisotropyDirection = i.axes[0];
     return s;

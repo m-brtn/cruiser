@@ -9,6 +9,9 @@
 
 namespace demo {
 
+struct DepartureWeather;
+class ConditionsView;
+
 struct ShowBoat {
     ShowModel model;
     const char *route, *name, *kind, *length, *beam, *drive;
@@ -33,9 +36,15 @@ public:
     quench::Result<void> init(quench::app::App& app);
     static constexpr int empty = -1, emblem = -2, chart = -3;
     void update(int destination, float dt, bool customize, int paint);
+    void conditions(quench::app::App& app, const DepartureWeather* weather, int location, glm::vec2 origin, float dt);
+    const ConditionsView* conditions() const;
     float overview() const;
     void render(quench::app::Frame& frame, glm::vec2 preview, glm::vec2 sails);
     bool ready() const;
+    int displayedBoat() const;
+    float distance() const;
+    float pitch() const;
+    glm::vec3 focus() const;
     bool canRender() const;
     float travel() const;
     float cameraX() const;

@@ -32,7 +32,8 @@ and the original surfaces installed, run the following from the Saltwind catalog
 sh Detail/Surfaces/Liveries/samples.sh ../cruiser/assets_src/materials/liveries Detail/Surfaces ../cruiser/assets_src/menu/swatches.png
 ```
 
-The departure cards use only views captured in Cruiser: Saltbay. Each strip
+Conditions draws five symbols in the interface over a live view of the sea. The old
+reference images are kept out of the game build. Each archived strip
 holds Day, Dawn, Sunset, Night and Storm from the same camera on one map.
 Run these commands from the game root with a native Release build.
 

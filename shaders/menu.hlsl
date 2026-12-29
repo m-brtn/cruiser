@@ -120,6 +120,12 @@ float4 menu_fs(FullscreenOut vin) : SV_Target0 {
     if (seen.y < -1.5) {
         float2 offset = vin.uv - float2(.56, .54);
         float gain = (1 - .85 * dot(offset, offset)) * seen.x;
+        if (seen.y < -2.5) {
+            // Hold the white title and symbols against a sunlit sky.
+            float2 d = max(abs(px - chart.xy) - chart.zw, 0);
+            float2 title = max(abs(px - pill.xy) - pill.zw, 0);
+            gain *= 1 - .38 * exp2(-36 * min(dot(d, d), dot(title, title)) / (screen.y * screen.y));
+        }
         return float4(compareWhite(game.SampleLevel(linearClamp, vin.uv, 0).rgb * shade(gain), px), 1);
     }
     if (seen.y < 0) {

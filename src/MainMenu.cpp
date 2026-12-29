@@ -1,4 +1,5 @@
 #include "MainMenu.h"
+#include "ConditionsView.h"
 
 #include "sections/CruiserMenu.h"
 
@@ -102,6 +103,58 @@ void backIcon(Canvas& c, Point at) {
     c.polyline(std::array{at + Point(4, -8), at - Point(4, 0), at + Point(4, 8)}, kWhite, 2.4f, false);
 }
 
+// Draw the departure symbols in the same 24-point square at every display scale.
+void conditionIcon(Canvas& c, int preset, Point centre, float side, Color ink) {
+    const float unit = side / 24.f, stroke = 1.8f * unit;
+    const auto pt = [&](float x, float y) { return centre + unit * Point(x - 12, y - 12); };
+    const auto line = [&](Point a, Point b) { c.line(a, b, ink, stroke); };
+    const auto arc = [&](float x, float y, float radius, float start, float stop) {
+        std::array<Point, 29> points;
+        for (int i = 0; i < int(points.size()); ++i) {
+            const float a = glm::radians(glm::mix(start, stop, i / 28.f));
+            points[i] = pt(x, y) + radius * unit * Point(std::cos(a), std::sin(a));
+        }
+        c.polyline(points, ink, stroke, false);
+    };
+    switch (preset) {
+    case DepartureWeather::Day:
+        c.ring(centre, 5 * unit, ink, stroke);
+        for (int i = 0; i < 8; ++i) {
+            const float a = glm::radians(i * 45.f);
+            const Point ray = unit * Point(std::cos(a), std::sin(a));
+            line(centre + 7.7f * ray, centre + 11.f * ray);
+        }
+        break;
+    case DepartureWeather::Dawn:
+    case DepartureWeather::Sunset: {
+        const float y = preset == DepartureWeather::Dawn ? 2 : 9;
+        line(pt(12, 2), pt(12, 9));
+        c.polyline(std::array{pt(8.5f, 5.5f), pt(12, y), pt(15.5f, 5.5f)}, ink, stroke, false);
+        arc(12, 17, 5, 180, 360);
+        line(pt(1, 17), pt(23, 17));
+        line(pt(5, 21), pt(19, 21));
+        line(pt(2, 10), pt(4.5f, 12.5f));
+        line(pt(22, 10), pt(19.5f, 12.5f));
+        break;
+    }
+    case DepartureWeather::Night:
+        arc(12, 12, 9.5f, 12, 258);
+        arc(18, 6, 8.8f, 66, 204);
+        line(pt(18, 1.5f), pt(18, 8.5f));
+        line(pt(14.5f, 5), pt(21.5f, 5));
+        break;
+    case DepartureWeather::Storm:
+        arc(11, 9, 6.5f, 187, 348);
+        arc(6, 12, 4.5f, 90, 254);
+        arc(18, 12, 4.5f, -98, 90);
+        line(pt(5.8f, 16.5f), pt(8, 16.5f));
+        line(pt(16, 16.5f), pt(18.2f, 16.5f));
+        c.polygon(std::array{pt(13, 10), pt(9, 17), pt(12, 17), pt(10.5f, 23.5f),
+                             pt(16, 14), pt(13, 14), pt(15, 10)}, ink);
+        break;
+    }
+}
+
 // While the work in slices compiles a pipeline, a worker does it and frames go on. `compiled` hears how long it took.
 void compileOnWorkers(gpu::Device& device, JobSystem* jobs, std::function<void(double)> compiled = {}) {
     if (!jobs || jobs->workerCount() == 0) return device.setCompileRunner({});
@@ -171,9 +224,6 @@ Result<void> MainMenu::init(App& app) {
         return {};
     };
     if (auto result = loadAtlas("menu/makers.ktx2", m_makers); !result) return result;
-    constexpr const char* views[]{"menu/weather-bay.ktx2", "menu/weather-keys.ktx2", "menu/weather.ktx2"};
-    for (int i = 0; i < sceneCount; ++i)
-        if (auto result = loadAtlas(views[i], m_weatherTiles[i]); !result) return result;
     if (!app.mobile()) {
         if (auto result = loadAtlas("menu/swatches.ktx2", m_swatches); !result) return result;
     }
@@ -237,8 +287,9 @@ void MainMenu::layoutPhone(Rect safe) {
     // Both rows of a picker follow the safe edges, even on a wide phone.
     float width = safe.size().x;
     if (m_page == Page::Home) width = std::min(width, 300.f);
-    if (m_page == Page::Conditions) width = std::min(width, portrait ? 420.f : 720.f);
-    const float x = safe.center().x - .5f * width;
+    if (m_page == Page::Conditions)
+        width = std::min(width, portrait ? 420.f : std::clamp(width * .58f, 334.f, 540.f));
+    const float x = m_page == Page::Conditions ? safe.min.x : safe.center().x - .5f * width;
     if (m_page == Page::Home) {
         // Frame the point of interest above the first pair of controls.
         const float spare = h - 4 * height - 2 * gap;
@@ -255,8 +306,7 @@ void MainMenu::layoutPhone(Rect safe) {
     m_cards[kBackRow] = Rect::at(safe.min, Point(height));
     m_titleSize = portrait ? std::min(.09f * width, 34.f) : std::clamp(.07f * h, 22.f, 30.f);
     if (m_page == Page::Conditions) {
-        const float top = std::max(safe.min.y + height + gap, safe.max.y - 425 - m_titleSize);
-        m_title = {x, top};
+        m_title = {x, m_cards[kBackRow].max.y + (portrait ? 22.f : 12.f)};
         layoutConditions({m_title + Point(0, m_titleSize + gap), {x + width, safe.max.y}});
         return;
     }
@@ -345,7 +395,8 @@ void MainMenu::layout(const App& app) {
             m_arrows[i] = Rect::at(corner + Point(w - x - side - (i == 0 ? 118 * u : 0), inset), Point(side));
         const float bottom = corner.y + h - inset;
         if (m_page == Page::Conditions) {
-            layoutConditions({m_title + Point(0, m_titleSize + gap), {corner.x + w - x, bottom}});
+            const float edge = std::min(corner.x + w - x, m_title.x + 41 * m_size.text);
+            layoutConditions({m_title + Point(0, m_titleSize + gap), {edge, bottom}});
         } else if (m_page == Page::Customize) {
             const bool largeTiles = !app.mobile() && w >= 1100 && h >= 650 && !tall;
             const float tile = largeTiles ? 116 * u : std::max(height, 48 * u);
@@ -408,8 +459,13 @@ void MainMenu::layout(const App& app) {
             cell);
 }
 
-bool MainMenu::showingStudio() const { return m_page != Page::Scenes && leaving() < .5f && m_show && m_show->canRender(); }
+bool MainMenu::showingStudio() const {
+    if (m_page == Page::Scenes || leaving() >= .5f || !m_show) return false;
+    return m_show->canRender() || (m_behind && m_show->displayedBoat() >= 0 && !m_show->failed());
+}
 glm::vec2 MainMenu::studioView() const {
+    if (m_page == Page::Conditions)
+        return {m_window.y > m_window.x ? .5f : .79f, 1};
     if (!m_single || !m_show || (m_page != Page::Boats && m_page != Page::Customize)) return {0, 1};
     return glm::mix(m_browseView, m_paintView, m_show->overview()) / m_window.y;
 }
@@ -914,12 +970,10 @@ void MainMenu::update(App& app, double frameDt) {
     switch (m_state) {
     case State::Page: {
         const auto page = m_page;
-        const int boat = m_boat;
         choose(app);
-        // Only the flat chart and replacement craft need a second image.
-        // All views in the pool use one moving camera.
+        // Only the flat chart needs a second image.
         const bool chart = page != m_page && (page == Page::Scenes || m_page == Page::Scenes);
-        if ((chart || boat != m_boat) && m_behind) {
+        if (chart && m_behind) {
             m_previous = std::exchange(m_behind, {});
             m_crossing = 0;
             m_returning = (m_page == Page::Home && !m_settings) || page == Page::Conditions;
@@ -963,6 +1017,8 @@ void MainMenu::update(App& app, double frameDt) {
                                     : m_page == Page::Home && !m_settings ? BoatShow::emblem
                                                                           : BoatShow::empty;
             m_show->update(destination, dt, customize, m_graphics->paint[showBoats[m_boat].model]);
+            m_show->conditions(app, m_page == Page::Conditions ? &m_graphics->weather : nullptr, m_preview,
+                               m_chart.departure(m_preview).value_or(MenuChart::starts[m_preview]), dt);
         }
         break;
     }
@@ -977,7 +1033,6 @@ void MainMenu::update(App& app, double frameDt) {
         m_crossing = 1;
         m_makers = {};
         m_swatches = {};
-        m_weatherTiles = {};
         go(State::Load);
         app.audio().setBusVolume({}, 0.f);
         compileOnWorkers(app.device(), &app.jobs(), [this](double seconds) {
@@ -1097,24 +1152,19 @@ void MainMenu::drawTitle(Canvas& c, Point top, std::string_view text) const {
 }
 
 void MainMenu::layoutConditions(Rect area) {
-    // Keep the five presets on one strip on a phone. Each adjustment gets the full width.
-    const bool narrow = !m_single && area.size().x < 540 * m_unit;
-    const int columns = narrow ? 3 : TimeRow;
-    const int lines = narrow ? 2 : 1;
+    const bool narrow = !m_single && area.size().x < 36 * m_size.text;
     const int rows = narrow || m_single ? 3 : 2;
     const float gap = m_single ? std::clamp((area.size().y - 4 * 44.f) / 3, 4.f, 8.f)
-                               : narrow ? 10 * m_unit : m_size.gap;
-    const float width = (area.size().x - gap * (columns - 1)) / columns;
-    const float room = area.size().y - gap * (lines + rows - 1);
-    // In landscape reserve a 44-point target for each row before enlarging the pictures.
-    const float height = m_single ? std::min(width * .75f + 26, std::max(room * .25f, room - rows * 44.f))
-                                  : std::min(width * .625f + 36 * m_unit, room / (lines + .95f * rows));
-    for (int i = 0; i < TimeRow; ++i) {
-        const float col = i % columns + (i >= columns ? .5f : 0.f);
-        m_arrows[i] = Rect::at(area.min + Point(col * (width + gap), (i / columns) * (height + gap)), {width, height});
-    }
-    const float y = area.min.y + lines * (height + gap);
-    const float row = std::min(m_single ? 96.f : 8.f * m_size.text, (room - lines * height) / rows);
+                               : std::min(m_size.gap, .72f * m_size.text);
+    const float width = (area.size().x - gap * (TimeRow - 1)) / float(TimeRow);
+    const float room = area.size().y - rows * gap;
+    const float height = m_single ? std::clamp(room - rows * 44.f, 44.f, 68.f)
+                                  : std::min(4.5f * m_size.text, room / (1 + rows));
+    const float row = std::min(m_single ? 60.f : 3.5f * m_size.text, (room - height) / rows);
+    area.min.y = area.max.y - height - rows * (gap + row);
+    for (int i = 0; i < TimeRow; ++i)
+        m_arrows[i] = Rect::at(area.min + Point(i * (width + gap), 0), {width, height});
+    const float y = area.min.y + height + gap;
     const float half = rows == 3 ? area.size().x : .5f * (area.size().x - gap);
     m_arrows[TimeRow] = Rect::at({area.min.x, y}, {area.size().x, row});
     m_arrows[SkyRow] = Rect::at({area.min.x, y + row + gap}, {half, row});
@@ -1143,35 +1193,23 @@ void MainMenu::drawConditions(Canvas& c) {
     const float u = m_unit;
     drawTitle(c, m_title, "Conditions");
     if (w.custom())
-        c.text({m_arrows[TimeRow].max.x, m_title.y + .5f * m_titleSize}, type(m_size.text, kGray), "Custom", {1, .5f});
-    const auto atlas = ImTextureRef(ImTextureID(app::imguiTexture(m_weatherTiles[m_preview])));
+        c.text({m_arrows[TimeRow].max.x, m_title.y + .5f * m_titleSize}, type(m_size.text, kWhite), "Custom", {1, .5f});
     for (int i = 0; i < TimeRow; ++i) {
         const Rect r = m_arrows[i];
-        // On a short, wide phone put the caption over the water to leave room for the horizon.
-        const bool overlay = m_single && r.size().x > 1.6f * r.size().y;
-        const float bottom = m_single ? std::min(26.f, .5f * r.size().y) : std::min(.34f * r.size().y, 36 * u);
-        const Rect pic = overlay ? r : Rect{r.min, {r.max.x, r.max.y - bottom}};
         const bool selected = i == w.preset && !w.custom();
-        const float radius = 14.5f * u;
-        const auto scale = c.transform(pic.center(), 0, 1 - .06f * m_arrowPress[i].value, 1);
-        // Keep the five shots aligned when the window crops their edges.
-        const float aspect = pic.size().x / pic.size().y / 1.6f;
-        const float dx = .5f * std::min(1.f, aspect) - .004f;
-        const float dy = (.5f * std::min(1.f, 1.f / aspect) - .006f) / float(TimeRow);
-        const float mid = (i + .5f) / float(TimeRow);
-        c.list()->AddImageRounded(atlas, {pic.min.x, pic.min.y}, {pic.max.x, pic.max.y},
-                                  {.5f - dx, mid - dy}, {.5f + dx, mid + dy}, IM_COL32_WHITE, radius);
-        swatchFrame(c, pic, radius, selected, m_arrowLit[i]);
-        auto caption = type(std::min(m_size.text, .55f * bottom), kWhite);
-        const Point at(r.center().x, r.max.y - .5f * bottom);
-        if (m_single) caption.size = std::min(caption.size, .32f * r.size().x);
-        if (overlay) {
-            const float width = c.measure(caption, DepartureWeather::presetNames[i]).x + .8f * caption.size;
-            c.rect(Rect::around(at, {width, .82f * bottom}), rgb(0, .66f), .41f * bottom);
-        }
-        caption.shadow = {0, 1.5f * u};
-        caption.shadowColor = rgb(0, .85f);
-        c.text(at, caption, DepartureWeather::presetNames[i], {.5f, .5f});
+        const float lit = smooth(m_arrowLit[i]);
+        const float h = r.size().y;
+        const float radius = std::min(.25f * h, m_single ? 12.f : cardRadius * u);
+        const auto scale = c.transform(r.center(), 0, 1 - .06f * m_arrowPress[i].value, 1);
+        const auto ink = selected ? rgb(0x101414) : kWhite;
+        if (selected)
+            c.rect(r, kWhite, radius);
+        else
+            m_glass.rect(c, r, buttonTint(lit), radius);
+        const float text = std::min({m_size.text, .24f * r.size().x, .24f * h});
+        const float side = std::min({.42f * h, .55f * r.size().x, m_single ? 27.f : 30 * u});
+        conditionIcon(c, i, {r.center().x, r.min.y + .35f * h}, side, ink);
+        buttonText(c, {r.center().x, r.min.y + .77f * h}, type(text, ink), DepartureWeather::presetNames[i], .5f);
     }
     drawChoice(c, m_weatherRows[0], "Time of day", std::format("{:02}:{:02}", w.minute / 60, w.minute % 60),
                {}, -1, nullptr, w.minute / 1439.f);
@@ -1189,7 +1227,9 @@ void MainMenu::drawMenu(Canvas& c) {
         const char* action = m_keys && m_focus == kCustomizeRow ? "Customize" : "Pick a point";
         m_chart.draw(c, m_font, showBoats[m_boat].name, m_glass, action);
     }
-    const auto& boat = showBoats[m_boat];
+    const int displayed = m_page == Page::Boats && m_show && m_show->displayedBoat() >= 0
+                              ? m_show->displayedBoat() : m_boat;
+    const auto& boat = showBoats[displayed];
     const bool plane = boat.model == ShowModel::Cay;
     const auto logo = [&](int row, Point at, float width) {
         const Point size(width, width * 320 / 1024);
@@ -1256,7 +1296,7 @@ void MainMenu::drawMenu(Canvas& c) {
     } else {
         if (!m_single) {
             const int count = boats ? int(std::size(showBoats)) : sceneCount;
-            const int current = boats ? m_boat : m_preview;
+            const int current = boats ? displayed : m_preview;
             c.text(mid, caption(14 * u, .85f), std::format("{:02} / {:02}", current + 1, count), {.5f, .5f});
         }
         for (int i = 0; i < 2; ++i) {
@@ -1570,6 +1610,11 @@ void MainMenu::render(App& app, app::Frame& frame) {
     }
     if (live()) renderBehind(app, frame.commands);
     const bool studio = showingStudio();
+    if (studio && !m_show->canRender()) {
+        // Keep the last sharp frame until the replacement mesh is ready.
+        renderPage(frame);
+        return;
+    }
     // Keep UI, maps, craft and gameplay at full size.
     auto size = m_pixels;
     if (studio && poolBackdrop()) {
@@ -1592,7 +1637,7 @@ void MainMenu::render(App& app, app::Frame& frame) {
                                  .destination = {.texture = frame.target},
                                  .filter = gpu::Filter::Nearest});
     } else if (m_previous) {
-        // The next boat or survey may still be loading.
+        // The next survey may still be loading.
         m_glass.filter(frame, m_previous, m_sampler);
         blendBackdrop(frame, true);
     } else
@@ -1621,6 +1666,11 @@ void MainMenu::renderPage(app::Frame& frame) {
     if (studio && poolBackdrop()) {
         p.seen.y = -2;
         p.seen.x = smooth(1 - 2 * leaving());
+        if (m_page == Page::Conditions) {
+            p.seen.y = -3;
+            p.chart = placed({m_arrows[0].min, m_arrows[SeaRow].max});
+            p.pill = placed({m_title, {m_arrows[SeaRow].max.x, m_title.y + m_titleSize}});
+        }
     } else if (studio) {
         // Feather the studio light near the lettering, even when a white roof crosses the frame.
         p.seen.y = -1;
@@ -1675,6 +1725,13 @@ std::optional<double> MainMenu::scenarioValue(std::string_view name) const {
     if (name == "map_depths") return m_chart.enabled(MenuChart::Depths);
     if (name == "map_custom") return m_graphics && m_graphics->departure.has_value();
     if (name == "menu_water") return showingStudio();
+    if (m_show && m_show->conditions()) {
+        if (name == "preview_wind") return m_show->conditions()->wind();
+        if (name == "preview_elevation") return m_show->conditions()->elevation();
+        if (name == "preview_precipitation") return m_show->conditions()->precipitation();
+        if (name == "preview_rain") return m_show->conditions()->drops;
+        if (name == "preview_snow") return m_show->conditions()->flakes;
+    }
     if (name == "menu_emblem") return showingStudio() && m_show->showingEmblem();
     if (name == "menu_transition") return showingStudio() ? std::min(m_crossing, m_show->travel()) : m_crossing;
     if (name == "menu_dissolve") return bool(m_previous);
@@ -1706,6 +1763,12 @@ std::optional<double> MainMenu::scenarioValue(std::string_view name) const {
     }
     if (name == "menu_alternate") return m_graphics->paint[showBoats[m_boat].model];
     if (name == "show_lamps") return m_show ? m_show->litCircuits() : 0;
+    if (name == "show_boat") return m_show ? m_show->displayedBoat() : BoatShow::empty;
+    if (name == "show_distance") return m_show ? m_show->distance() : 0;
+    if (name == "show_pitch") return m_show ? m_show->pitch() : 0;
+    if (name == "show_target_x") return m_show ? m_show->focus().x : 0;
+    if (name == "show_target_y") return m_show ? m_show->focus().y : 0;
+    if (name == "show_target_z") return m_show ? m_show->focus().z : 0;
     if (name == "show_time") return m_show ? m_show->time() : 0;
     if (name == "menu_highlight") return m_focus < navItems() ? m_cardLit[m_focus] : 0.f;
     if (name == "menu_press") return m_focus < navItems() ? m_press[m_focus].value : 0.f;

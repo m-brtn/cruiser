@@ -209,7 +209,6 @@ if(NOT EMSCRIPTEN)
     # on the CPU, but the default iOS texture format (ASTC) needs the GPU.
     quench_cook_assets(cruiser_stage SOURCE_DIR assets_src MODELS menu/cyclorama.glb
         TEXTURES menu/makers.png menu/swatches.png
-            menu/weather-bay.png menu/weather-keys.png menu/weather.png
         TEXTURE_FORMAT bc7 FILES menu/CREDITS.md)
     # Block compression shows up as steps in the glass at macro distances.
     quench_cook_assets(cruiser_emblem SOURCE_DIR assets_src DATA_TEXTURES menu/emblem.png TEXTURE_FORMAT rgba8)

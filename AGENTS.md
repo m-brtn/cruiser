@@ -660,11 +660,12 @@ These rules come from the maintainer's reviews. Shapes and light of the clouds b
 ([weather guide](https://github.com/m-brtn/Quench/blob/main/docs/weather.md#clouds)). The game chooses the weather, lights
 the scene under and above it, and draws what stands in the vapour.
 
-- Keep the departure profiles in `src/sections/DepartureWeather.h` shared by the chart and the game.
-  After changing the light or a landmark in the frame, capture every affected strip again using the
-  [menu image instructions](assets_src/menu/CREDITS.md). Use one fixed view per map. Great Bay looks
-  across the water towards the ridges. Keep the low morning layer visible from the aircraft and only
-  a trace in clear daylight. Run `menu_conditions`, `isles_water_map` and `water_distance`.
+- Keep the departure profiles, wave spectrum and light shared between Free cruise and Conditions
+  in `DepartureWeather.h`, `DepartureSea.h` and `SeaLight.h`. The menu renders open water at the
+  departure point. Keep the preset symbols legible in daylight and at night, with controls at the
+  bottom. Check rain, snow, storm waves and the return to studio lighting. Run `menu_conditions`,
+  `menu_touch`, `menu_touch_landscape`, `isles_water_map` and `water_distance`.
+  Keep the low morning layer visible from the aircraft and only a trace in clear daylight.
 - Keep the Southwest Keys on Great Bay's survey with their Highland planting. Archipelago has its
   own shelf and Strand Key. After changing either shore run `menu_map` and `menu_archipelago`.
   Inspect [the passes and bare sand](scenarios/isles_keys.txt) from the air and at helm height.

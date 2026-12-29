@@ -1,4 +1,5 @@
 #include "BoatShow.h"
+#include "ConditionsView.h"
 
 #include "sections/BerthLights.h"
 #include "sections/CruiserEnamel.h"
@@ -183,6 +184,8 @@ void finish(std::string_view path, MaterialDesc& material, SurfaceId lens) {
 
 struct BoatShow::Studio {
     std::optional<render::Renderer> renderer;
+    std::optional<ConditionsView> weather;
+    render::RenderSettings studioSettings;
     render::Scene scene;
     assets::AssetManager manager;
     render::SceneAssets models;
@@ -335,10 +338,16 @@ struct BoatShow::Studio {
         if (model == ShowModel::Sport) boat.lamps = boatlamps::cruiserWhite(boat.lamps);
     }
     std::array<render::LightId, 12> lights{};
-    std::array<render::LightId, 17> strips{};
+    std::array<render::LightId, 14> strips{};
     std::optional<Camera> camera;
     Camera departure{};
     int index = -1, shot = -1, destination = chart;
+    struct Framing {
+        float distance = 0, pitch = 0;
+    } framing, previous;
+    V focus{};
+    float fit = 1;
+    int lastBoat = empty;
     float travel = 1, duration = 1, stern = 0;
     bool signInView = false;
     float elapsed = 0, waterTime = 0, blend = 0;
@@ -550,9 +559,13 @@ Result<void> BoatShow::init(app::App& app) {
     return {};
 }
 
-bool BoatShow::ready() const { return m->complete; }
-bool BoatShow::canRender() const { return ready() || (m->camera && m->travel < 1 && !m->error); }
-float BoatShow::travel() const { return m->travel; }
+bool BoatShow::ready() const { return m->complete && m->index == m->destination; }
+int BoatShow::displayedBoat() const { return m->complete ? m->index : m->lastBoat; }
+float BoatShow::distance() const { return m->framing.distance; }
+float BoatShow::pitch() const { return m->framing.pitch; }
+glm::vec3 BoatShow::focus() const { return m->focus; }
+bool BoatShow::canRender() const { return m->complete || (m->camera && m->travel < 1 && !m->error); }
+float BoatShow::travel() const { return std::min(m->travel, m->fit); }
 float BoatShow::cameraX() const { return m->camera ? m->camera->eye.x : 0; }
 bool BoatShow::emblemInView() const { return m->signInView; }
 bool BoatShow::showingEmblem() const { return m->signVisible; }
@@ -566,6 +579,11 @@ void BoatShow::update(int destination, float dt, bool customize, int paint) {
     m->choice = paint;
     if (destination != m->destination) {
         const int from = m->destination;
+        // Arrows replace the model immediately. A second press picks up
+        // the pitch and distance of the last frame actually drawn.
+        m->previous = m->framing;
+        m->fit = from >= 0 && destination >= 0 && m->lastBoat >= 0 ? 0.f : 1.f;
+        if (destination < 0) m->lastBoat = empty;
         // A reversal starts at the actual lens position, even during an orbit.
         const bool trip = m->camera && from != chart && destination != chart && (from < 0 || destination < 0);
         m->stern = 0;
@@ -615,13 +633,16 @@ void BoatShow::update(int destination, float dt, bool customize, int paint) {
     }
     // Hold the current cut during a reversible camera move. Water keeps running.
     m->blend = std::clamp(m->blend + (customize ? dt : -dt) / .78f, 0.f, 1.f);
-    if (m->blend == 0) m->elapsed += dt;
+    if (m->fit < 1)
+        m->fit = std::min(1.f, m->fit + dt / .42f);
+    else if (m->blend == 0)
+        m->elapsed += dt;
 }
 
 Camera BoatShow::Studio::poolCamera(float aspect, glm::vec2 sails) {
     if (destination != emblem) {
-        const V eye(.20f * std::sin(.13f * waterTime), .90f, -4.5f);
-        return Camera::at(glm::lookAt(settingsMark + eye, settingsMark + V(0, -1.02f, 0), V(0, 1, 0)), .60f, 0, 1);
+        const V eye(.35f * std::sin(.13f * waterTime) - 1.4f, .49f, -4.5f);
+        return Camera::at(glm::lookAt(settingsMark + eye, settingsMark + V(.35f, -.32f, 0), V(0, 1, 0)), .48f, 0, 1);
     }
     const auto cue = play(glass, travel < 1 || index >= 0 ? 0.f : elapsed);
     shot = cue.track;
@@ -643,7 +664,7 @@ void BoatShow::Studio::lightPool(const Camera& view, float aspect) {
     const V centre(0, 12.5f * unit * std::cos(tilt) - .48f, 0);
     const M pose = glm::rotate(glm::translate(afloat(1.f, signMark) * turn, centre), -tilt, V(1, 0, 0));
     signInView = view.seesSign(pose, aspect);
-    const bool visible = destination == emblem || (signInView && (signVisible || travel < 1));
+    const bool visible = destination == emblem || (signVisible && signInView);
     if (visible != signVisible) models.setVisible(sign, visible);
     if (visible) {
         const M foot = glm::translate(pose, V(0, -15.5f * unit, 0));
@@ -653,11 +674,11 @@ void BoatShow::Studio::lightPool(const Camera& view, float aspect) {
 
     const float crossing = 4 * view.glassLight * std::max(0.f, 1 - view.poolLight - view.glassLight);
     const auto strip = [&](int n, V from, float power, float radius) {
-        const bool settings = n >= 11;
+        const bool settings = n >= 8;
         const V mark = settings ? settingsMark : signMark;
-        const V aim(0, 0, n == 3 || n == 14 ? 3.5f : 1.f);
+        const V aim(0, 0, n == 3 || n == 11 ? 3.5f : 1.f);
         setLight(strips[n], {.type = LightType::Spot,
-                            .color = !settings && n >= 6 ? V(.35f, .86f, 1.f) : V(1),
+                            .color = V(1),
                             .intensity = power * (settings ? view.poolLight : view.glassLight),
                             .position = mark + V(turn * glm::vec4(from, 0)),
                             .direction = glm::normalize(V(turn * glm::vec4(aim - from, 0))),
@@ -677,33 +698,19 @@ void BoatShow::Studio::lightPool(const Camera& view, float aspect) {
         strip(5, {-3.1f, 1.6f, 1.4f}, .55f, .75f);
         strip(6, {-.62f, .81f, -1.32f}, .24f, .83f);
         strip(7, {1.28f, .5f, -1.04f}, .16f, .69f);
-        constexpr float feet[]{-1.94f, .78f, 2.58f};
-        for (int n = 0; n < 3; ++n) {
-            const V at(pose * glm::vec4(feet[n], -1.45f, 0, 1));
-            setLight(strips[n + 8], {.type = LightType::Spot,
-                                     .color = {.008f, 1, .82f},
-                                     .intensity = 11.f * view.glassLight,
-                                     .position = at,
-                                     .direction = glm::normalize(V(-pose[1])),
-                                     .range = 3.6f,
-                                     .innerAngle = .45f,
-                                     .outerAngle = 1.21f,
-                                     .castsShadows = false,
-                                     .sourceRadius = .4f});
-        }
     }
     if (view.poolLight > 0) {
-        strip(11, {1.14f * span, 2.65f, -7.5f}, 63.f, .95f);
-        strip(12, {-.9f * span, 1.5f, -10.5f}, 8.f, 1.1f);
-        strip(13, {-3.05f * span, .75f, -9.5f}, 5.f, 1.15f);
-        strip(14, {-.88f * span, 1.25f, .9f}, 1.1f, .62f);
+        strip(8, {-3.4f + 2.4f * span, 1.45f, -8.f}, aspect < 1 ? 6.f : 14.f, 1.25f);
+        strip(9, {-3.7f - 2.6f * span, 1.3f, -9.f}, aspect < 1 ? 3.f : 6.f, 1.35f);
+        strip(10, {-5.6f - 2.2f * span, .85f, -12.f}, 4.f, 1.15f);
+        strip(11, {-1.f, 1.2f, .7f}, .4f, .92f);
     }
     // Keep a trail of broken reflections across the dark water between marks.
     if (crossing > 0) {
         for (int j = 0; j < 2; ++j) {
             const V at = j ? V(12.8f, 2.6f, .4f) : V(9, 1.7f, 2.4f);
-            setLight(strips[15 + j], {.type = LightType::Spot,
-                                      .color = j ? V(.36f, .82f, .9f) : V(.76f, .94f, 1.f),
+            setLight(strips[12 + j], {.type = LightType::Spot,
+                                      .color = V(1),
                                       .intensity = crossing * (j ? 9.f : 29.f),
                                       .position = at,
                                       .direction = glm::normalize(V(0, -at.y, -6)),
@@ -715,12 +722,11 @@ void BoatShow::Studio::lightPool(const Camera& view, float aspect) {
         }
     }
     for (int n = 0; n < int(strips.size()); ++n) {
-        if (strips[n] && (n >= 15 ? crossing : n >= 11 ? view.poolLight : view.glassLight) == 0) {
+        if (strips[n] && (n >= 12 ? crossing : n >= 8 ? view.poolLight : view.glassLight) == 0) {
             scene.removeLight(strips[n]);
             strips[n] = {};
         }
     }
-    pool.look.absorption = glm::mix(V(.095f), V(1.3f, .48f, .55f), view.glassLight);
 }
 
 Camera BoatShow::Studio::boatCamera(float aspect, glm::vec2 preview, M& hull) {
@@ -791,6 +797,23 @@ Camera BoatShow::Studio::boatCamera(float aspect, glm::vec2 preview, M& hull) {
         const float shift = astern ? -.045f : wide ? .22f : .10f;
         target -= right * (shift * glm::distance(eye, target) * std::tan(fov * .5f) * aspect);
     }
+    // Keep the new opening shot's target, azimuth and lens fixed. Only
+    // the elevation and range settle before its original reel starts.
+    const V offset = eye - target;
+    const float range = glm::length(offset);
+    const float elevation = std::asin(std::clamp(offset.y / range, -1.f, 1.f));
+    framing = {range, elevation};
+    if (fit < 1) {
+        const float t = ramp(fit, 0, 1);
+        // A cockpit close-up or a much smaller hull can put the lens
+        // inside the new boat. Keep the whole opening view in frame.
+        framing.distance = glm::mix(std::clamp(previous.distance, .90f * range, 1.24f * range), range, t);
+        framing.pitch = glm::mix(std::clamp(previous.pitch, elevation - .08f, elevation + .08f), elevation, t);
+        const V bearing = glm::normalize(V(offset.x, 0, offset.z));
+        eye = target + framing.distance * (std::cos(framing.pitch) * bearing + V(0, std::sin(framing.pitch), 0));
+    }
+    focus = target;
+    lastBoat = index;
     M view = glm::lookAt(eye, target, V(0, 1, 0));
     if ((rib && i >= 7 && i <= 10) || (boat && !rib && i == 2)) view *= glm::inverse(pose);
     if (blend > 0) {
@@ -823,7 +846,25 @@ Camera BoatShow::Studio::boatCamera(float aspect, glm::vec2 preview, M& hull) {
     return Camera::at(view, fov);
 }
 
+void BoatShow::conditions(app::App& app, const DepartureWeather* weather, int location, glm::vec2 origin, float dt) {
+    if (!m->renderer) return;
+    if (weather) {
+        if (!m->weather) {
+            m->studioSettings = m->renderer->settings();
+            m->weather.emplace(app.device(), origin);
+        }
+        m->weather->update(*weather, location, dt, *m->renderer);
+    } else if (m->weather) {
+        m->renderer->setSettings(m->studioSettings);
+        m->weather.reset();
+        m->camera.reset();
+    }
+}
+
+const ConditionsView* BoatShow::conditions() const { return m->weather ? &*m->weather : nullptr; }
+
 void BoatShow::render(app::Frame& frame, glm::vec2 preview, glm::vec2 sails) {
+    if (m->weather) return m->weather->render(*m->renderer, frame, preview.x);
     const float aspect = float(frame.width) / float(frame.height);
     m->surface.evaluate(m->waves, m->waterTime);
     M hull(1);
