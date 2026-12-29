@@ -132,6 +132,11 @@ that version. Only then add it to the catalog.
 
 ## Water on the boats
 
+- Every new boat and every rework of an old one goes through the [boat-water skill](.agents/skills/boat-water/SKILL.md): from the names
+  of the finishes and the panes in Saltwind to the last look at her in a storm. It says how far a boat has to go, what to measure and in
+  which frame, and what in the code still knows only Squall 33. A boat is not finished while water runs through her, stands in her cabin or
+  stays away from a finish that lies in the rain.
+- When the water learns something new, or a boat gets a stage she did not have, bring that skill up to date in the same change.
 - Drops, wet teak and damp vinyl come from one place: `src/sections/BoatWater.h` and `shaders/BoatWater.hlsli`. Never draw drops
   on texture coordinates and never give a boat drops of her own.
 - A new or updated boat needs:
@@ -214,10 +219,10 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   clearing. Inspect the exported pivots and contact edge at park, mid-stroke and both
   limits at every level. Through the whole sweep the rubber must follow the curved glass and the arms must
   clear the frame, fittings and one another. Mark estimated dimensions in the devlog beside the references.
-- **Before accepting the model**, run `boat_water` and `water_drops`. Check the wet glass from both helm
+- **Before accepting the model**, follow the [boat-water skill](.agents/skills/boat-water/SKILL.md) and run `boat_water` and `water_drops`. Check the wet glass from both helm
   views and outside, with openings closed, partly open and fully open where fitted. Check shelter, scale
-  and alignment through level changes. Until the simulation is available, check the sweep in Saltwind.
-  Once it is available, compare the cleared track with the moving rubber edge in the game.
+  and alignment through level changes. Check the sweep in Saltwind first, then compare the cleared track with
+  the moving rubber edge in the game.
 
 ## Onboard cameras
 
