@@ -73,8 +73,8 @@ struct BoatGlass {
     static constexpr std::size_t most = 8;
     std::vector<Pane> panes; // no more than `most`
     std::size_t main = 0;    // the one before the driver
-    // The boat is open: rain falls on both faces of her glass, and the first pane may stand in a gate (ScreenGate.h).
-    const ScreenGate::Posts* gate = nullptr;
+    bool exposes = false; // open to the sky: rain falls on both faces of her glass
+    const ScreenGate::Posts* gate = nullptr; // in which the first pane of such a boat may stand (ScreenGate.h)
     V front{};        // the middle of the windscreen: the wind is that of this place
     float bow = 3.4f; // m from the stem to it
 
@@ -171,6 +171,7 @@ struct BoatGlass {
     static BoatGlass open(const ScreenGate::Posts& posts, const OpenScreen::Ribs& ribs) {
         BoatGlass g;
         g.main = 1; // the starboard wing: both have their wheel there
+        g.exposes = true;
         g.gate = &posts;
         g.front = .5f * (posts.sill + posts.head);
         g.bow = 2.f;
@@ -197,6 +198,25 @@ struct BoatGlass {
             p.corners = p.clear = {P(-3, -3), P(3, -3), P(3, 3), P(-3, 3)};
             g.panes.push_back(std::move(p));
         }
+        return g;
+    }
+    // The flybridge of Gale 38 has one low glass, and no wiper. It stands on the brow of her wheelhouse, so the air parts
+    // below it and carries the water up and over. Of a sea over the bow little gets 4 m up. Both are estimates. The
+    // windows of the wheelhouse keep the drops of BoatWater.hlsli.
+    static BoatGlass flybridge() {
+        BoatGlass g;
+        g.exposes = true;
+        g.front = {0, 3.88f, .6f};
+        g.bow = 6.4f;
+        const auto ribs = OpenScreen::flybridge();
+        auto p = rolled(BentGlass::strip(ribs, 1.f));
+        const auto& s = p.bent->whole;
+        p.still = s.node(s.columns / 2, 0).uv - P(0, .25f);
+        p.half = {1.05f, .59f};
+        p.takes = .15f;
+        p.texel = .00065f; // as fine as the width of the map allows: with 1 mm the drops blurred away on it
+        p.corners = p.clear = {P(-3, -3), P(3, -3), P(3, 3), P(-3, 3)}; // open air beyond its edge
+        g.panes.push_back(std::move(p));
         return g;
     }
     // A folding top that is set up over her, a flat one here.

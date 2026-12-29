@@ -173,6 +173,53 @@ void swings(const Boat& boat, const BoatGlass& glass) {
     // The weight draws the water down it wherever it stands.
     for (const auto& pane : {shut, half, open}) check(pane.along({0, -9.81f, 0}).y < -5.f, "down the pane");
 }
+
+// The glass before the open helm of Gale 38: one piece, open to the sky, without a gate.
+void flybridge(const std::filesystem::path& vessels) {
+    const auto glass = BoatGlass::flybridge();
+    check(glass.panes.size() == 1 && glass.exposes && !glass.gate, "one glass under the sky");
+    const auto& pane = glass.panes[0];
+    const auto& s = pane.bent->whole;
+    for (const auto& n : s.nodes) check(n.out.z < -.8f && n.out.y > .3f, "it faces ahead and up", n.out.z);
+    const V middle = s.node(s.columns / 2, 0).at;
+    check(std::abs(middle.x) < 1e-4f && std::abs(pane.along({0, -9.81f, 0}).x) < 1.f, "upright", middle.x);
+
+    // Rain at rest and under way lands on it, and the water adds up. Fast ahead the air holds it up against its weight.
+    WetPane::Air::Field f;
+    const V weight(0, -9.81f, 0);
+    const P mid = .5f * (s.node(s.columns / 2, 0).uv + s.node(s.columns / 2, 1).uv);
+    for (const float speed : {0.f, 12.f}) {
+        const V ahead(0, 0, speed), drops(0, -6.5f, speed);
+        const float most = BoatGlass::exposed(f, pane, ahead, drops, weight, nullptr);
+        check(most > (speed > 0 ? 1.5f : .3f), "the rain meets it", most);
+        check(f.mixed(mid, &WetPane::Air::Field::Push::pull).y < -7.f, "down the pane");
+        WetPane water{std::span<const P>(pane.bent->outline), 3};
+        for (int k = 0; k < 900; ++k) {
+            WetPane::Air on{.rain = .0097f * most, .still = pane.still.value_or(P(0)), .half = pane.half};
+            on.field = &f;
+            water.step(1 / 60.f, on);
+        }
+        const double balance = water.landed() - water.drained() - water.dried() - water.water();
+        check(water.drops().size() > 100, "drops stand on it", double(water.drops().size()));
+        check(std::abs(balance) < 1e-4 * water.landed() + .5, "it adds up", balance / water.landed());
+    }
+    if (vessels.empty()) return;
+    for (int lod = 0; lod < 4; ++lod) {
+        const auto model = read(vessels / ("pilot-boat-deflector-lod" + std::to_string(lod) + ".qmodel"));
+        check(bool(model), "her glass can be read", lod);
+        if (!model) continue;
+        float off = 0;
+        int count = 0;
+        for (const auto& mesh : model->meshes)
+            for (const auto& v : mesh.vertices) {
+                float nearest = 1e9f;
+                for (const auto& n : s.nodes) nearest = std::min(nearest, glm::distance(n.at, v.position - V(0, 1.3f, 0)));
+                off = std::max(off, nearest);
+                ++count;
+            }
+        check(count >= 4 && off < .002f, "its corners are those of the model, m", off);
+    }
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -184,6 +231,7 @@ int main(int argc, char** argv) {
         swings(boat, glass);
         if (argc > 1) inTheModel(boat, glass, argv[1]);
     }
+    flybridge(argc > 1 ? argv[1] : "");
     if (!failures) std::cout << "open_screen passed\n";
     return failures ? 1 : 0;
 }

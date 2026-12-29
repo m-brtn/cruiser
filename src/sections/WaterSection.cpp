@@ -4262,6 +4262,10 @@ public:
     }
     // The open boats with a gate take the same water. Nothing wipes their glass.
     bool takesSeas() const { return hasWipers() || hasScreenGate(); }
+    // Gale 38 has only the glass before her open helm so far, and no seas on her decks.
+    bool hasFlybridge() const {
+        return m_craft.type == FleetBoat::Pilot && !m_car && !flying() && !atFinder() && (!m_strategy || manualStrategy());
+    }
     // The panes as they stand now.
     BoatGlass::Pane paneOf(std::size_t i) const {
         const auto& pane = m_panes.panes[i];
@@ -8890,7 +8894,10 @@ private:
                 m_wetFinishes.pour(*m_scene, gear.shell, coatOf(a.route));
                 for (const auto& part : gear.wipers) m_wetFinishes.pour(*m_scene, part, coatOf(a.route));
                 for (const auto& part : gear.closures) m_wetFinishes.pour(*m_scene, part, coatOf(a.route));
-                for (const auto& pane : gear.panes) m_wetFinishes.pour(*m_scene, pane, coatOf(a.route));
+                for (std::size_t k = 0; k < gear.panes.size(); ++k) {
+                    const bool live = controlled && m_liveGlass && hasFlybridge() && std::string_view(pilotPanes[k]) == "pilot-boat-deflector";
+                    m_wetFinishes.pour(*m_scene, gear.panes[k], coatOf(a.route), nullptr, sectionTime, live);
+                }
                 m_wetFinishes.pour(*m_scene, gear.deck, coatOf(a.route));
                 for (const auto& part : gear.prop) m_wetFinishes.pour(*m_scene, part, coatOf(a.route));
                 for (const auto& part : gear.rudder) m_wetFinishes.pour(*m_scene, part, coatOf(a.route));
@@ -12840,7 +12847,7 @@ private:
     // the drops up it. What each blow sends over the bow as spray, and its share that meets the glass, are estimates.
     void wetScreen(float dt) {
         m_glassWork.wait();
-        const bool fitted = takesSeas() && settings.water != Water::Off;
+        const bool fitted = (takesSeas() || hasFlybridge()) && settings.water != Water::Off;
         m_liveGlass = m_craft.liveGlass = false;
         m_glass.shows = 0.f;
         if (!fitted || m_glassRoute != aboard()) {
@@ -12854,15 +12861,21 @@ private:
                 m_glassOf = aboard();
                 m_panes = m_craft.type == FleetBoat::Jet      ? BoatGlass::open(ScreenGate::jet, OpenScreen::jet)
                           : m_craft.type == FleetBoat::Angler ? BoatGlass::angler()
+                          : m_craft.type == FleetBoat::Pilot  ? BoatGlass::flybridge()
                           : m_craft                           ? BoatGlass::squall()
                           : hasSternDrives()                  ? BoatGlass::express()
                                                               : BoatGlass::open(ScreenGate::bowrider, OpenScreen::bowrider);
                 m_glass.fit(m_panes);
             }
+            // What her coat holds. In steady rain that says nothing of the rain, which has fallen on her all along.
             const auto& coat = coatOf(aboard());
+            const float steady = m_showering ? 0.f : stormSky() ? 1.f : float(settings.rain) / float(Rain::High);
             for (std::size_t i = 0; i < m_panes.panes.size(); ++i) {
                 m_glass.pane[i].water.dry();
-                m_glass.pane[i].water.scatter(.05f * std::max(coat.soaked, .6f * coat.wet));
+                if (!m_panes.panes[i].eave)
+                    m_glass.pane[i].water.scatter(.05f * std::max({coat.soaked, .6f * coat.wet, steady}));
+                else
+                    m_glass.pane[i].water.scatter(.05f * std::max(coat.soaked, .6f * coat.wet));
             }
             m_wiperPhase.fill(wipers().shown);
         }
@@ -12937,7 +12950,7 @@ private:
                 on.pullTurns = pane.turns(pull * turned);
                 on.windTurns = pane.turns(pane.lee * air * turned);
             }
-            if (m_panes.gate) {
+            if (m_panes.exposes) {
                 on.rain = falls * BoatGlass::exposed(m_glassAir[i], pane, air * turned, drops * turned, pull * turned, top);
                 on.field = &m_glassAir[i];
             }

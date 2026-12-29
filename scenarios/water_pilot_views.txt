@@ -108,6 +108,8 @@ wait .4
 capture wet.png
 set rider_view 3
 wait .3
+# The glass before the open helm carries the rain. It has just begun: some four hundred drops so far.
+expect glass_drops > 150
 capture wet-upper.png
 set time_of_day 22
 set rider_view 2

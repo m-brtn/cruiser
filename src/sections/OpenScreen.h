@@ -80,6 +80,18 @@ struct OpenScreen {
                                     {{1.1218f, 1.0481f, .5381f}, {1.1177f, 1.0588f, .5716f}},
                                     {{1.1210f, 1.0428f, .6400f}, {1.1210f, 1.0458f, .6400f}}}};
     static constexpr float gate = .235f; // m, half the width of the pane between them
+
+    // The low glass before the open helm of Gale 38, in one piece from the port end to the starboard one. All its ribs
+    // lean alike, and its foot follows a parabola. `open_screen` compares it with the model as well.
+    static std::array<BentGlass::Rib, 25> flybridge() {
+        std::array<BentGlass::Rib, 25> ribs;
+        for (int i = 0; i < 25; ++i) {
+            const float x = .08025f * float(i - 12);
+            const V foot(x, 3.731f, .537f + .0992f * x * x);
+            ribs[std::size_t(i)] = {foot, foot + V(0, .307f, .135f)};
+        }
+        return ribs;
+    }
 };
 
 } // namespace demo
