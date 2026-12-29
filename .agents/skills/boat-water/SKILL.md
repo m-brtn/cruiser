@@ -13,7 +13,7 @@ Read [the plan](../../../plan.md) and the rules on [water on the boats](../../..
 [water on a windscreen](../../../AGENTS.md#water-on-a-windscreen) and
 [the preparation of a model](../../../AGENTS.md#preparing-boats-for-rain-and-wipers). They hold what the maintainer
 rejected. This guide has the order of work, what to measure and where the code still knows only one boat.
-Work from the game root. Squall 33 is the reference for all of it.
+Work from the game root. Squall 33 is the reference for all of it, and Angler for an open boat with a console under a hardtop.
 
 ## Decide how far she goes
 
@@ -57,7 +57,10 @@ Most mistakes here are a number in the wrong frame. Everything is in metres, the
 | `boatwater::hull` | The model as exported. `waterline` and `middle` are places in it |
 | `boatwater::cabin` | z in the model as exported, heights from the waterline |
 | `slamBeam`, `shelter` | The boat's body, heights from the waterline |
-| `ScreenWipers::units`, `SideGlass::outlines` | The boat's body. Squall 33 is shifted by `Rib::aft` (0.74 m) on the way there |
+| `BoatGlass`, the units in `ScreenWipers` | The boat's body. Squall 33 is shifted by `Rib::aft` (0.74 m) on the way there |
+| Finishes that `sand.hlsl` draws | The boat's body, so `boatwater::reach` gets a hull without a waterline |
+
+Members of one boat can have origins of their own: the engines of Angler lie 4.4 m from the origin of her deck.
 
 Saltwind's (x, y, z) is (x, z, -y) in the game. Measure on level 0 with a script over the export, not by eye.
 
@@ -74,23 +77,26 @@ Saltwind's (x, y, z) is (x, z, -y) in the game. Measure on level 0 with a script
 
 1. Measure half her greatest beam for `WaterSection::slamBeam`. The burst starts outside it.
 2. Measure stem, deck at the bow, width, foot, front, rake, top and end of the house for `WaterSection::shelter`.
-3. Fit the dry cut in [CockpitWater.h](../../../src/sections/CockpitWater.h) for soles under the waterline. See
-   [the rules](../../../AGENTS.md#gear-that-moves-with-the-boat) and run `cockpit_clearance`.
+3. Fit the dry cut in [CockpitWater.h](../../../src/sections/CockpitWater.h) for soles under the waterline. In an open boat let it go on
+   over the coaming (`brim`). See [the rules](../../../AGENTS.md#gear-that-moves-with-the-boat) and run `cockpit_clearance`.
 4. Watch a blow from the driver's eyes frame by frame. No drop may be inside, and none may start away from the hull.
 
 ## Stage 3: seas that run off
 
 `boatwater::Seas` keeps the last two seas, `boatSea` in [BoatWater.hlsli](../../../shaders/BoatWater.hlsli) draws them.
 
-1. Give her wheelhouse to `boatwater::cabin`, a hand's breadth inside the glass. Without it the sheet runs through the house. An open
-   boat has none.
+1. Give her wheelhouse to `boatwater::cabin`, a hand's breadth inside the glass. Without it the sheet runs through the house. The
+   console of an open boat is one too, down to the backs of the seats, or the sea runs over the dash and the wheel.
 2. Look at what her shader does with `custom.x` and `custom.w`. The seas ride there on top of the heading, which stays below 1, and the lamp
-   switches, which stay below 2048. The launches drawn by `sand.hlsl` carry the packed colour of the sea in `custom.x`. For them
-   the seas need another place first.
+   switches, which stay below 2048. The boats drawn by `sand.hlsl` carry the packed colour of the sea in `custom.x`. There
+   the seas ride in `params[3].xy` of a material that belongs to the player's boat alone (`Seas::apart`, `wetAngler` in
+   `WaterSection.cpp`). A moored sister keeps the shared one.
 3. Her shader calls `boatSea` with the whole of `custom`, ahead of `boatWater`. The house arrives in `params[1].yzw`, and only a shader
    that defines `BOAT_CABIN` reads it. Check that these three numbers are free in her materials.
-4. Let `FleetBoat::drench` and `WaterSection::seaOver` serve her. Both ask for `Squall` today.
-5. `wetScreen` sets the air for the seas and returns before that for a boat without a wheelhouse. Take the seas out of that condition.
+4. Pass `Seas::over` to each member that `hull.hlsl` draws: `FleetBoat::drench` for Squall 33, `floatFleet` for Angler.
+5. Add her to `WaterSection::hasWipers`. It gates the seas, the water on the glass and the switch. For a boat without wipers part
+   these three first.
+6. Send a sea of 1.6 and one of 2.5 mm. How high a sea gets follows its size, and a hardtop 2.6 m up takes only the largest.
 
 ## Stage 4: water on the glass
 
@@ -101,9 +107,10 @@ brings is geometry.
    have curved wings and a gate between them. Those need work on both files. Say so before starting, and never flatten the glass.
 2. **Outlines.** Four corners on the outer face, against the clock seen from outside, with axes across to the right, up along the glass and off it.
    Let `wet_pane` compare them with the exported panes at every level, as it does for `SideGlass`.
-3. **The front.** Find where the air parts (`ScreenWipers::parts`) and how far it is from there to the edge of the whole front, pillars
-   included (`front`). They decide which way the drops run at speed.
-4. **The sides and the roof.** Side windows get a share of wind and spray, and `Air::runoff` from the roof above. Without a roof there is none.
+3. **The front.** Find where the air parts (`still`) and how far it is from there to the edge of the whole front, pillars
+   included (`half`). They decide which way the drops run at speed.
+4. **The sides and the roof.** Side windows get a share of wind and spray (`lee`, `takes`). A roof that ends flush sheds onto them (`runoff`).
+   One that stands out keeps the rain off (`eave`) and sheds nothing.
 5. **A pane that moves.** Multiply its pose into `Pane::frame` and turn the axes of `pull` and `wind` with it. The water stays on the pane.
    No boat does that yet: Squall's hatch and the gates have no simulated water.
 6. **Hand the pane over.** Its member gets a negative `custom.z` in `drench`, or the water is drawn twice.
@@ -113,19 +120,19 @@ brings is geometry.
    measures their gaps. A single arm turns its blade, so it needs its own `edge` and `pose`. `WetPane::step` takes any edge. The shader draws the rim of the wiped field from `Pane::sweep`: check it.
 8. **The switch.** Give it to boats that have wipers, on the same key and pad as Squall 33 (`O`, D-pad up). Show it in the HUD and the help.
 
-### One table instead of a second branch
+### One table for each boat
 
-The glass is written for one boat. These places name her or carry her figures:
+[`BoatGlass.h`](../../../src/sections/BoatGlass.h) describes the glass of a boat and nothing else needs to know her: panes, wipers, front, sides and
+roof. `WetGlass::fit` lays out its maps for it when the player changes boats. Up to eight panes fit. Curved corners between flat
+panes keep the standing drops: her glass shader draws water only where no live pane lies (`harbourPane` in `sand.hlsl`).
 
-- `hasWheelhouse()`, which gates `wetScreen`, the switch and the hatch alike;
-- `WetGlass::front` and `panes`, `SideGlass::members`, the loop over `PortSash` to `StarboardScreen` in `drench`;
-- in `wetScreen` the point on the front (0, 1.5, -2.4) for the distance and the air, the 3.4 m that a sea flies from the bow to the glass in
-  `seaOver`, the shares `lee` and `takes`, and what the roof sheds.
-
-With the second boat put these into one description for each boat and let all of them read it. Keep the estimates marked as such.
+Still to be done for another boat, outside the table: `WaterSection::hasWipers` and the choice of the table in `wetScreen`, the members of the
+wiper wherever her model is loaded (in the bay and in `BoatShow.cpp`), and the 3.4 m that a sea flies from the bow to the glass in `seaOver`.
+Pose the blade from `m_craft.wipers.shown`, the same number that clears the glass.
 
 ## Look for the usual faults
 
+- **A layer in the wrong place or of the wrong size.** The frame of `boatwater::hull` does not fit the member.
 - **Water inside.** Find out which water it is. Drops on a ceiling: the name of the finish (stage 1). Flying drops: `shelter` (stage 2). The sea itself:
   the dry cut. A running sheet: `cabin` (stage 3).
 - **Flat ribbons on glass.** Running water painted by a surface shader and smeared by the temporal filter. Draw it with `WetGlass`.
@@ -160,7 +167,7 @@ Measure the frame dry and wet at 1080p in the same session, from astern and from
 
 ```sh
 ctest --preset release -j1 -R '^(boat_water|wet_pane|cockpit_clearance)$'
-ctest --preset release -j1 -R '^(water_drops|water_wipers|water_squall|water_squall_touch|isles_squall)$'
+ctest --preset release -j1 -R '^(water_drops|water_wipers|water_squall|water_squall_touch|water_angler_wiper|water_angler_touch|isles_squall)$'
 ```
 
 The second line starts the game. Run one at a time and add the scenarios of the boat at hand. After stage 2 add `isles_slam`.

@@ -1,0 +1,36 @@
+# The Angler under a thumb: the pad of her wiper stands beside those for the engines, and none of the Squall 33's others do.
+section water
+windows off
+set helm 1
+set dither 0
+set cruise angler
+until outboard_ready == 1 15
+until assets_loading == 0 60
+set sea calm
+set wind 0
+set swell 0
+set boat_x 0
+set boat_z -400
+set boat_yaw 0
+wait .4
+expect mobile == 1
+capture pads.png
+touch @helm_wipers
+wait .3
+expect wipers == 1
+touch @helm_wipers
+wait .3
+expect wipers == 2
+touch @helm_wipers
+touch @helm_wipers
+wait .3
+expect wipers == 0
+until wiper_way == 0 4
+touch @helm_raise 1 0 60
+wait 1.2
+expect engine_tilt > 1
+touch @helm_view
+wait .3
+expect rider_view == 1
+capture eyes.png
+quit

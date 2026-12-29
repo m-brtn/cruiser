@@ -1,8 +1,8 @@
 #pragma once
 
-// The side windows of Squall 33, for the water that runs down them (WetGlass.h): three panes to a side, the front one,
-// the sash and the one abreast of the helm. The outlines are those of the exported panes, in the frame of the boat. The
-// unit test wet_pane compares them.
+// A flat pane without a wiper, for the water that runs down it (WetGlass.h), and the side windows of Squall 33: three
+// panes to a side, the front one, the sash and the one abreast of the helm. The outlines are those of the exported
+// panes, in the frame of the boat. The unit test wet_pane compares them.
 #include "Rib.h"
 
 #include <glm/geometric.hpp>
@@ -35,14 +35,17 @@ struct SideGlass {
 
     static SideGlass of(int pane) {
         const float side = pane < 3 ? -1.f : 1.f;
-        SideGlass g;
         std::array<V, 4> at = outlines[std::size_t(pane % 3)];
         for (auto& p : at) p = V(side * p.x, p.y, p.z - Rib::aft);
         if (side < 0) at = {at[1], at[0], at[3], at[2]};
+        return flat(at, V(side * .9f, 1.5f, -.8f - Rib::aft));
+    }
+    // The axes of a flat pane. at: its corners against the clock, seen from outside, the lower ones first.
+    static SideGlass flat(const std::array<V, 4>& at, V middle) {
+        SideGlass g;
         g.out = glm::normalize(glm::cross(at[1] - at[0], at[3] - at[0]));
         g.x = glm::normalize(glm::cross(V(0, 1, 0), g.out));
         g.y = glm::cross(g.out, g.x);
-        const V middle(side * .9f, 1.5f, -.8f - Rib::aft);
         g.foot = middle + g.out * glm::dot(at[0] - middle, g.out);
         for (std::size_t i = 0; i < 4; ++i)
             g.corners[i] = {glm::dot(at[i] - g.foot, g.x), glm::dot(at[i] - g.foot, g.y)};

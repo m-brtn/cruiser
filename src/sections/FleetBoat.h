@@ -117,7 +117,7 @@ struct FleetBoat {
     ScreenGate gate; // The one in the Jet 190's windscreen, closed when she is launched.
     OutboardTilt tilt; // Power trim and tilt of the outboards, which move together.
     RoofHatch hatch;   // The Squall's, closed when she is launched.
-    ScreenWipers wipers; // Hers too, parked when she is launched.
+    ScreenWipers wipers; // Hers too, and the Angler's. Parked when she is launched.
     bool liveGlass = false; // The water on her windscreen and side windows is drawn by WetGlass.h.
     RadioCord cord;    // The lead of her radio, which swings with the boat.
     std::optional<V> cordPace; // of its hook at the last tick
@@ -969,8 +969,8 @@ struct FleetBoat {
         draw(Wheel, Rib::turn(Rib::wheel, Rib::column, -control.helm * Rib::wheelTurn));
         const auto lid = RoofHatch::pose(hatch.share);
         wipers.shown = wipers.phase;
-        const std::array sweep{ScreenWipers::pose(ScreenWipers::units[0], wipers.share()),
-                               ScreenWipers::pose(ScreenWipers::units[1], wipers.share())};
+        const std::array sweep{ScreenWipers::pose(ScreenWipers::squall[0], wipers.share()),
+                               ScreenWipers::pose(ScreenWipers::squall[1], wipers.share())};
         for (int i = 0; i < Rib::Pedestal; ++i) {
             const auto& unit = sweep[std::size_t(i - Rib::PortWiperArm) % 2];
             const M pose = i == Rib::PortLever || i == Rib::StarboardLever ? Rib::lever(command)

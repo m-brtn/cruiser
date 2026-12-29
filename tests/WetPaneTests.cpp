@@ -1,6 +1,5 @@
-// Water on the windows of Squall 33 and the wipers that clear it.
-#include "ScreenWipers.h"
-#include "SideGlass.h"
+// Water on the windows of the boats that have it (BoatGlass.h) and the wipers that clear it.
+#include "BoatGlass.h"
 #include "WetPane.h"
 
 #include <quench/assets/Model.h>
@@ -23,7 +22,7 @@ void check(bool ok, std::string_view what, double value = 0) {
 }
 
 constexpr float weight = -9.81f * .642f; // along the raked glass
-const auto& starboard = ScreenWipers::units[1];
+const auto& starboard = ScreenWipers::squall[1];
 
 WetPane::Edge edge(float share) {
     const auto e = ScreenWipers::edge(starboard, share);
@@ -85,10 +84,68 @@ void sideWindows(const std::filesystem::path& vessels) {
         }
     }
 }
+
+// The panes of the Angler lie in her exported glass at every level.
+void consoleGlass(const std::filesystem::path& vessels) {
+    constexpr glm::vec3 origin{0, .914f, -.44970226f}; // cockpit::anglerOrigin
+    const auto boat = BoatGlass::angler();
+    for (int lod = 0; lod < 4; ++lod) {
+        std::ifstream in(vessels / ("angler-lod" + std::to_string(lod) + ".qmodel"), std::ios::binary);
+        const std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>{in}, {});
+        const auto model = quench::assets::readModel(bytes);
+        check(bool(model), "the console's glass can be read", lod);
+        if (!model) continue;
+        const auto nearest = [&](glm::vec3 at) {
+            float best = 1.f;
+            for (const auto& mesh : model->meshes)
+                for (const auto& v : mesh.vertices) best = std::min(best, glm::distance(v.position - origin, at));
+            return best;
+        };
+        for (std::size_t i = 0; i < boat.panes.size(); ++i) {
+            const auto& pane = boat.panes[i];
+            for (int k = 0; k < 4; ++k) {
+                // The rail parts the pane before the driver from the vent, and the glass goes on behind it.
+                if ((i == 0 && k > 1) || (i == 1 && k < 2)) continue;
+                const P c = pane.corners[std::size_t(k)];
+                const float off = nearest(pane.foot + pane.x * c.x + pane.y * c.y);
+                check(off < .012f, "a corner of the water is a corner of her glass, m", off);
+            }
+        }
+    }
+}
+
+// What each table has to hold, whatever the boat.
+void panesOf(const BoatGlass& boat) {
+    check(!boat.panes.empty() && boat.panes.size() <= BoatGlass::most, "a boat has a few panes",
+          double(boat.panes.size()));
+    check(boat.main < boat.panes.size() && boat.panes[boat.main].wiper, "the one before the driver is wiped");
+    for (const auto& pane : boat.panes) {
+        const auto m = glm::mat3(pane.frame());
+        check(std::abs(std::abs(glm::determinant(m)) - 1.f) < 1e-3f && std::abs(glm::dot(pane.x, pane.y)) < 1e-3f,
+              "a true frame");
+        check(pane.y.y > .6f, "up is up", pane.y.y);
+        const WetPane water{std::span<const P>(pane.corners)};
+        check(water.holds(.25f * (pane.corners[0] + pane.corners[1] + pane.corners[2] + pane.corners[3])),
+              "it holds its middle");
+        for (const P c : pane.clear)
+            check(water.holds(glm::mix(c, water.low() * .5f + water.high() * .5f, .01f)),
+                  "one sees through glass only");
+        if (pane.still) check(pane.out.z < -.5f, "the front looks ahead", pane.out.z);
+        if (!pane.wiper) continue;
+        const auto& u = *pane.wiper;
+        for (int i = 0; i <= 100; ++i) {
+            const auto e = ScreenWipers::edge(u, float(i) / 100.f);
+            check(water.holds(e.low) && water.holds(e.high), "the rubber stays on the glass", i);
+            check(std::abs(e.low.x - e.high.x) < 1e-5f, "the parallel arms keep the blade upright", i);
+        }
+    }
+}
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc > 1) sideWindows(argv[1]);
+    if (argc > 1) sideWindows(argv[1]), consoleGlass(argv[1]);
+    panesOf(BoatGlass::squall());
+    panesOf(BoatGlass::angler());
     // A small drop clings, a large one runs down and leaves the glass wet. Strong wind drives it up.
     const P middle(0, .42f);
     {
@@ -130,7 +187,7 @@ int main(int argc, char** argv) {
              .rain = .0040f,
              .into = .632f * ahead,
              .still = ScreenWipers::parts(starboard),
-             .half = ScreenWipers::front},
+             .half = starboard.front},
             10);
         sound(w, "water in the wind adds up");
         P inner(0), outer(0);
@@ -280,7 +337,7 @@ int main(int argc, char** argv) {
                                .wind = {0, .767f * speed},
                                .into = .64f * speed,
                                .still = ScreenWipers::parts(starboard),
-                               .half = ScreenWipers::front};
+                               .half = starboard.front};
         auto over = air;
         over.spray = 10.f;
         const auto covered = [&](float from, float to) {
@@ -319,15 +376,43 @@ int main(int argc, char** argv) {
         sound(w, "what the roof sheds adds up");
     }
 
-    // The blade stays on its pane all the way, upright, and stops where it is parked.
-    for (const auto& u : ScreenWipers::units) {
-        const WetPane glass{std::span<const P>(u.glass)};
-        for (int i = 0; i <= 100; ++i) {
-            const auto e = ScreenWipers::edge(u, float(i) / 100.f);
-            check(glass.holds(e.low) && glass.holds(e.high), "the rubber stays on the glass", i);
-            check(std::abs(e.low.x - e.high.x) < 1e-5f, "the parallel arms keep the blade upright", i);
+    // The wiper of the Angler as Library/wiper_motion.py in Saltwind has it: across from the middle of the boat, and
+    // the ends of the rubber up from the sill, m.
+    {
+        const auto& u = ScreenWipers::angler[0];
+        const float across[]{.5529f, .4017f, .22f, .0383f, -.1129f}, low[]{.0392f, .147f, .185f, .147f, .0392f};
+        for (int i = 0; i < 5; ++i) {
+            const auto e = ScreenWipers::edge(u, .25f * float(i));
+            check(std::abs(u.shaft.x + e.low.x - across[i]) < 6e-4f, "the blade travels as in Saltwind", e.low.x);
+            check(std::abs(e.low.y - u.glass[0].y - low[i]) < 6e-4f, "and climbs as there", e.low.y - u.glass[0].y);
+            check(std::abs(e.high.y - e.low.y - .5f) < 1e-4f, "the rubber is half a metre long", e.high.y - e.low.y);
         }
     }
+
+    // The hardtop of the Angler keeps rain that falls steeply off her glass. Under way it comes in beneath it.
+    {
+        const auto boat = BoatGlass::angler();
+        const auto& sight = boat.panes[0];
+        const auto lands = [&](float ahead) {
+            const glm::vec3 drops(0, -6.5f, ahead); // a boat that goes ahead meets them from the bow at -z
+            WetPane w{std::span<const P>(sight.corners)};
+            const WetPane::Air air{.rain = .004f * std::max(0.f, -glm::dot(drops, sight.out)) / 6.5f,
+                                   .under = sight.under(drops)};
+            for (int i = 0; i < 240; ++i) w.step(1.f / 60.f, air);
+            float highest = w.low().y;
+            for (const auto& d : w.drops()) highest = std::max(highest, d.at.y);
+            sound(w, "rain under a roof adds up");
+            return highest;
+        };
+        const float rest = lands(1.f), slow = lands(3.f), fast = lands(12.f);
+        check(sight.under({0, -6.5f, .5f}) < sight.corners[0].y, "at rest she stays dry behind it",
+              sight.under({0, -6.5f, .5f}));
+        check(rest < .1f && slow > rest + .1f, "the faster she goes the higher it lands", slow);
+        check(fast > sight.corners[2].y - .05f, "up to the rail", fast);
+        check(boat.panes[1].under({0, -6.5f, 3.f}) < boat.panes[1].corners[0].y, "the vent stays dry longer");
+        check(BoatGlass::squall().panes[0].under({0, -6.5f, .5f}) > 1e6f, "no roof stands out over the Squall's");
+    }
+
     ScreenWipers wipers;
     wipers.advance(1);
     check(wipers.parked() && !wipers.moving(), "off");

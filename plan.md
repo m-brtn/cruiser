@@ -171,9 +171,9 @@ drives on the speedboat when sizing per-engine state and effects.
 
   [Listen to the water](README.md#listen-to-the-water) · [Contact](src/sections/WaveContact.h) · [Sound rules](AGENTS.md#water-against-the-hull)
 
-- [ ] **Rain, runoff and working wipers across the fleet.** Squall 33 has the running water, the wet view and the wipers. Bring
-  them to the other boats one at a time, each with the [boat-water skill](.agents/skills/boat-water/SKILL.md). After the
-  new boats, start at the helm of Sport Cruiser. Her [wipers stay parked](devlog/2026-12-22.md#the-sport-cruisers-glasshouse), and the
+- [ ] **Rain, runoff and working wipers across the fleet.** Squall 33 and Angler have the running water, the wet view and the wipers.
+  Bring them to the other boats one at a time, each with the [boat-water skill](.agents/skills/boat-water/SKILL.md) and a table in
+  [`BoatGlass.h`](src/sections/BoatGlass.h). After the new boats, go on with the helm of Sport Cruiser. Her [wipers stay parked](devlog/2026-12-22.md#the-sport-cruisers-glasshouse), and the
   [shared drops](README.md#water-on-the-boats) on her glass form and dry in place.
 
   - [ ] **Record the view from the wheel.** Match real footage of a marine windscreen in drizzle, heavy rain

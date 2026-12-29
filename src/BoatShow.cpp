@@ -306,7 +306,8 @@ struct BoatShow::Studio {
             fixtures.add(scene, berth::deckLamp(HarbourBoat::Angler), boatlamps::Cabin);
             add("vessels/sport-cruiser-wash-lod0.qmodel", berth::anglerMount());
             group(FleetBoat::anglerBody, {"angler", "angler-hull", "angler-station", "angler-compass", "angler-remote",
-                                          "angler-selector", "angler-wheel"});
+                                          "angler-selector", "angler-wheel", "angler-wiper-arm", "angler-wiper-link",
+                                          "angler-wiper-blade"});
             const M body = glm::translate(M(1), FleetBoat::anglerBody);
             models.setJointPalette(add("vessels/angler-deck-lod0.qmodel", body), 0,
                                    Whips(Whips::angler).pose(cockpit::anglerOrigin), true);

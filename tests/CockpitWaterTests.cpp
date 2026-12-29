@@ -82,7 +82,7 @@ bool verify(const std::string& tag, const Cut& c, auto add) {
     if (c.bottom >= c.top || c.bow >= c.stern) return false;
     float margin = 100.f;
     for (int level = 0; level <= levels; ++level) {
-        const float y = glm::mix(c.bottom, c.top, float(level) / levels);
+        const float y = glm::mix(c.bottom, c.top - c.brim, float(level) / levels);
         Slice s;
         add(s, y);
         for (int i = 0; i <= stations; ++i) {

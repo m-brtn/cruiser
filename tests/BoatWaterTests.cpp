@@ -157,7 +157,21 @@ int main() {
     // Whole centimetres of the wheelhouse survive as floats.
     const Cabin house = cabin("vessels/squall-33-hull-lod0.qmodel");
     const glm::vec3 box = house.packed();
-    check(house.half > 0.f && cabin("vessels/angler-hull-lod0.qmodel").half == 0.f, "only she has one so far");
+    check(house.half > 0.f && cabin("vessels/bowrider-hull-lod0.qmodel").half == 0.f, "an open boat has none");
+    // The console of the Angler shelters her helm, in the same frame as her hull, and it survives the packing too.
+    const Cabin console = cabin("vessels/angler-deck-lod0.qmodel");
+    const Hull deck = hull("vessels/angler-deck-lod2.qmodel"), drive = hull("vessels/angler-drive-lod0.qmodel");
+    check(console.half > .6f && console.half < .75f && console.foot < deck.middle, "her console", console.half);
+    check(deck.waterline == .914f && drive.waterline == .731f && drive.middle < deck.middle - 4.f,
+          "her engines have an origin of their own", drive.middle);
+    check(unsigned(console.packed().x) > 0u && cabin("vessels/angler-drive-lod0.qmodel").half == 0.f,
+          "only the deck has it");
+    // For the finishes that the harbour's shader draws: the same numbers without the heading and the lamps.
+    seas.strike(200., 2.f);
+    const glm::vec2 apart = seas.apart(200.4);
+    const glm::vec4 joined = seas.over(glm::vec4(.5f, 0, 0, 3.f), 200.4);
+    check(unsigned(apart.x) == unsigned(joined.x) && unsigned(apart.y + .5f) >> 11 == unsigned(joined.w + .5f) >> 11,
+          "a sea rides in a material as well", apart.x);
     const auto bx = unsigned(box.x), bz = unsigned(box.z);
     check(std::abs(.01f * float(bx & 4095u) - 20.48f - house.foot) < .006f &&
               std::abs(.01f * float(bx >> 12) - house.sill) < .006f &&

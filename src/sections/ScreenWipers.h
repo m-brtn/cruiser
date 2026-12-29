@@ -1,6 +1,6 @@
 #pragma once
 
-// The windscreen wipers of the Squall 33: a pantograph on each pane, so that the blade keeps its lean while it travels.
+// The windscreen wipers: a pantograph on each wiped pane, so that the blade keeps its lean while it travels.
 #include "Rib.h"
 
 #include <glm/gtc/constants.hpp>
@@ -12,10 +12,11 @@
 
 namespace demo {
 
-// Saltwind builds them in Library/squall_wipers.py and writes the same places into the pack of the boat (`wipers` in
-// index.json). A shaft turns the driven arm, the link turns about a pin beside it by the same angle and carries the
-// blade along without turning it. Two speeds, an interval and a switch that lets the stroke end and parks the blades
-// are what makers of marine wipers list (links in devlog/2026-12-29.md). Both blades run off one switch, in step.
+// Saltwind builds them and holds the same places: Library/squall_wipers.py for the Squall 33, which also writes them
+// into the pack of the boat (`wipers` in index.json), and Library/wiper_motion.py for the Angler. A shaft turns the
+// driven arm, the link turns about a pin beside it by the same angle and carries the blade along without turning it.
+// Two speeds, an interval and a switch that lets the stroke end and parks the blades are what makers of marine wipers
+// list (links in devlog/2026-12-29.md). All blades of a boat run off one switch, in step.
 struct ScreenWipers {
     using V = glm::vec3;
     using M = glm::mat4;
@@ -31,15 +32,17 @@ struct ScreenWipers {
     struct Unit {
         V shaft, pin, x, y, out;
         float reach, park, end;        // m, and the angles of the arms from x to y
-        std::array<P, 4> glass, clear; // the outline of the pane, and what its black print leaves clear
+        std::array<P, 4> glass, clear; // the outline of the pane, and what its print or its frame leaves clear
+        float carry;                   // from the pin of the driven arm across to the line of the blade
+        P rubber;                      // both ends of it, up from that pin
+        // From where the air parts that comes from ahead to the edge of the front, pillars and all (an estimate).
+        P front;
     };
-    static constexpr float spread = .039f; // from the shaft to the pin of the link
-    // Where the air parts that comes from ahead: on the middle line of the boat and low, as the foredeck holds it up.
-    // And from there to the edge of the front, pillars and all (estimates).
+    // The air parts on the middle line of the boat and low, as the foredeck holds it up (an estimate).
     static P parts(const Unit& u) { return {-u.shaft.x / u.x.x, .15f}; }
-    static constexpr P front{.92f, .80f};
-    static constexpr P rubber{-.1945f, .3075f};
-    static constexpr std::array<Unit, 2> units{
+    static constexpr P squallFront{.92f, .80f}, squallRubber{-.1945f, .3075f};
+    // The Squall 33 hangs her blades midway between the two pins, which are 39 mm apart.
+    static constexpr std::array<Unit, 2> squall{
         {{Rib::at(-.431853f, 1.973457f, 1.254457f),
           Rib::at(-.393301f, 1.978183f, 1.257978f),
           Rib::way(.988516f, .121184f, .090282f),
@@ -49,7 +52,10 @@ struct ScreenWipers {
           .685914f,
           2.343977f,
           {P{-.3919f, .0715f}, P{.4282f, -.0085f}, P{.4000f, .7838f}, P{-.3827f, .8635f}},
-          {P{-.3515f, .1298f}, P{.3915f, .0446f}, P{.3680f, .7520f}, P{-.3454f, .8195f}}},
+          {P{-.3515f, .1298f}, P{.3915f, .0446f}, P{.3680f, .7520f}, P{-.3454f, .8195f}},
+          .0195f,
+          squallRubber,
+          squallFront},
          {Rib::at(.423743f, 1.970812f, 1.258220f),
           Rib::at(.462295f, 1.966086f, 1.254699f),
           Rib::way(.988516f, -.121184f, -.090282f),
@@ -59,7 +65,26 @@ struct ScreenWipers {
           2.515019f,
           .856957f,
           {P{-.4201f, -.0132f}, P{.3999f, .0668f}, P{.3907f, .8588f}, P{-.3919f, .7791f}},
-          {P{-.3832f, .0401f}, P{.3595f, .1254f}, P{.3535f, .8149f}, P{-.3592f, .7464f}}}}}; // port, starboard
+          {P{-.3832f, .0401f}, P{.3595f, .1254f}, P{.3535f, .8149f}, P{-.3592f, .7464f}},
+          .0195f,
+          squallRubber,
+          squallFront}}}; // port, starboard
+    // One on the sight pane of the Angler, from her sill to the rail below the vent. The line of the blade stands on
+    // the pin of the driven arm. The hardtop closes the front above, so little of the air gets away upwards.
+    static constexpr std::array<Unit, 1> angler{
+        {{V(.22f, 1.548937f, -.815379f),
+          V(.174f, 1.548937f, -.815379f),
+          V(1, 0, 0),
+          V(0, .955157f, .296099f),
+          V(0, .296099f, -.955157f),
+          .453f,
+          .745256f,
+          2.396337f,
+          {P{-.864f, -.046f}, P{.424f, -.046f}, P{.424f, .657f}, P{-.864f, .657f}},
+          {P{-.852f, -.034f}, P{.412f, -.034f}, P{.412f, .645f}, P{-.852f, .645f}},
+          0.f,
+          {-.314f, .186f},
+          {.72f, 1.2f}}}};
 
     Pace pace = Off;
     float phase = 0; // of a sweep there and back, 0 to 1
@@ -99,17 +124,17 @@ struct ScreenWipers {
     float share() const { return share(phase); }
 
     static float angle(const Unit& u, float share) { return u.park + share * (u.end - u.park); }
-    // Middle of the pins that carry the blade.
+    // Where the line of the blade passes the pins that carry it.
     static P carrier(const Unit& u, float share) {
         const float a = angle(u, share);
-        return u.reach * P(std::cos(a), std::sin(a)) + P(.5f * spread, 0);
+        return u.reach * P(std::cos(a), std::sin(a)) + P(u.carry, 0);
     }
     struct Edge {
         P low, high;
     };
     static Edge edge(const Unit& u, float share) {
         const P c = carrier(u, share);
-        return {c + P(0, rubber.x), c + P(0, rubber.y)};
+        return {c + P(0, u.rubber.x), c + P(0, u.rubber.y)};
     }
     struct Pose {
         M arm, link, blade;

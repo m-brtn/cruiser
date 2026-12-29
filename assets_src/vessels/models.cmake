@@ -244,6 +244,18 @@ set(cruiser_vessels
     vessels/angler-wheel-lod1.glb
     vessels/angler-wheel-lod2.glb
     vessels/angler-wheel-lod3.glb
+    vessels/angler-wiper-arm-lod0.glb
+    vessels/angler-wiper-arm-lod1.glb
+    vessels/angler-wiper-arm-lod2.glb
+    vessels/angler-wiper-arm-lod3.glb
+    vessels/angler-wiper-blade-lod0.glb
+    vessels/angler-wiper-blade-lod1.glb
+    vessels/angler-wiper-blade-lod2.glb
+    vessels/angler-wiper-blade-lod3.glb
+    vessels/angler-wiper-link-lod0.glb
+    vessels/angler-wiper-link-lod1.glb
+    vessels/angler-wiper-link-lod2.glb
+    vessels/angler-wiper-link-lod3.glb
     vessels/angler-drive-lod0.glb
     vessels/angler-drive-lod1.glb
     vessels/angler-drive-lod2.glb

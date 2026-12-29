@@ -22,6 +22,9 @@ struct Cut {
     std::array<float, 5> keel{}; // half widths at the bottom, over `vee` metres the sides open from there to `widths`
     float vee = 0.f;             // 0: upright sides
     std::array<Shelf, 4> shelves{}; // in the same frame as the deck
+    // How far the cut goes on over the sheer, for a crest that stands higher than she does. There is no skin beside it
+    // up there, so it has to keep inside the coaming.
+    float brim = 0.f;
 
     quench::water::DryHull fit(const glm::mat4& pose) const {
         const glm::vec3 centre(0, .5f * (bottom + top), .5f * (bow + stern));
@@ -53,7 +56,9 @@ inline constexpr glm::vec3 anglerOrigin{0, .914f, -.44970226f}, wingOrigin{0, .7
 inline constexpr Cut launch{.13f, .74f, -2.10f, 1.90f, {.25f, .885f, 1.05f, 1.08f, 1.085f}};
 inline constexpr Cut sport{.43f, 1.08f, -6.10f, 5.84f, {.09f, 1.52f, 1.88f, 1.82f, 1.67f}};
 inline constexpr Cut pilot{.12f, .89f, -3.70f, 3.98f, {.095f, .95f, 1.28f, 1.28f, 1.11f}};
-inline constexpr Cut angler{.12f, .80f, -3.41f, 3.77f, {.078f, .90f, 1.17f, 1.19f, 1.04f}};
+// Her bow buries itself in a storm, and the sea stood at the seats: a cut that ended .80 m up let it in. Her coaming is
+// .98 m high aft and 1.05 m at the console, and its inner side stands 1.06 to 1.15 m from the middle.
+inline constexpr Cut angler{.12f, 1.60f, -3.41f, 3.77f, {.078f, .90f, 1.13f, 1.12f, 1.04f}, {}, 0.f, {}, .80f};
 // Jet 190 has a raised bow and a low swim platform. End under the back
 // bench so the cut reaches the cockpit sill without clipping the open stern.
 inline constexpr Cut jet{.15f, .75f, -2.16f, 1.04f, {.23f, .83f, 1.01f, 1.03f, .96f}};

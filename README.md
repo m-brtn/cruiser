@@ -987,6 +987,7 @@ menus, **A** to confirm and **B** to go back.
 | Jet 190 | **X** unfolds or folds the top, **RB** opens or closes the gate in the windscreen. |
 | Bowrider | **X** opens or closes the gate in the windscreen. |
 | Angler, Bowrider, Squall 33 | **RB / LB** raise or lower the outboards. Two quick presses run to the stop. |
+| Angler | D-pad up sets the wiper. |
 | Squall 33 | **X** slides the roof hatch. D-pad right switches the searchlight, D-pad left lets go the anchor or hauls it in, D-pad up sets the wipers. |
 | Thunder | Hold **X** for full thrust and boost. |
 | Cay 172 | Press the left stick to start or stop the engine. **RT / LT** adjust throttle. The left stick banks and pitches, **LB / RB** operate the rudder and **X** cycles flaps. |
@@ -1058,8 +1059,9 @@ back, also on its way. Shut, it lets 15% of the light into the cabin. Check it w
   port, centre and starboard drives individually. The two throttle levers
   move together and control all three outboards.
   Selecting Angler powers the displays, including in the exterior view.
-  The overview includes the lower radar panel. The wiper and upper vent
-  stay in their parked positions.
+  The overview includes the lower radar panel. The upper vent stays shut.
+- On Angler **O** steps the wiper through interval, low, high and off, on a gamepad D-pad up. It clears
+  [the water on her windscreen](#water-on-the-windscreen) and finishes its stroke when switched off.
 - No engine holds one exact speed. At idle each one wanders by a few rpm on
   its own. From about 800 to 1200 rpm the controls bring the engines of one
   boat together, as on real twin and triple installations, and they move by
@@ -1492,19 +1494,20 @@ sit on the surface itself, in metres and in the frame of the boat. They stay rou
 and at every level of detail, and stay in place when she heels. The largest are 9 mm across on a level deck and about 4 mm on
 the side of a hull, where heavier ones would run off.
 
-On Squall 33 water also runs. A sea that comes over her bow goes aft over the tubes, the foredeck, the wheelhouse and the roof
-as one clear sheet, down with its weight and aft with the air. It is thickest at its front, thins and tears into
+On Squall 33 and Angler water also runs. A sea that comes over the bow goes aft over the tubes or the coamings, the foredeck, the
+wheelhouse or the console and the roof as one clear sheet, down with its weight and aft with the air. It is thickest at its front, thins and tears into
 fingers within a few seconds, sooner on a wall than on a deck. What it has reached stays wet for minutes: darker, with a gloss, and with
-thin winding threads running down whatever is steep. The roof dries first. How far up and aft a sea gets depends on the blow. Her
-wheelhouse stays dry inside.
+thin winding threads running down whatever is steep. The roof dries first. How far up and aft a sea gets depends on the blow. The
+wheelhouse of Squall 33 stays dry inside. On Angler the helm stands in the lee of the console, and only the largest seas reach
+her hardtop, 2.6 m up.
 
 These are simplifications and estimates:
 
 - Drops stand, shrink and give way to new ones. They do not merge. The
-  [windows of Squall 33](#water-on-the-windscreen) are the exception.
+  [windows of Squall 33 and Angler](#water-on-the-windscreen) are the exception.
 - The running sheet is drawn from the time and size of the last two seas, not followed drop by drop. Its speed, its
-  thickness and the time it takes to tear are estimates. It does not gather in corners or pour off an edge. The other boats have
-  no running water yet.
+  thickness and the time it takes to tear are estimates. It does not gather in corners or pour off an edge, and it does not
+  stand on the deck of Angler. The other boats have no running water yet.
 - The angles at which a drop meets gelcoat, the drying time, how far the spray flies and the speeds at which it starts
   are estimates. The devlog of [26 December](devlog/2026-12-26.md#water-on-every-boat) has the sources.
 - A drop on glass shows a bright and a dark half in place of a true picture of the view behind it. Drops smaller than a pixel
@@ -1513,7 +1516,7 @@ These are simplifications and estimates:
 - The rain of a shower covers a boat within half a minute and dries off within some six minutes, on every finish alike. Teak really stays dark for longer.
 
 In scenarios `boat_wet` sets and reads the water of the current boat from 0 to 1, `boat_drops` reads the clock of her drops.
-`sea_over 1.6` sends a sea over the bow of Squall 33, so many mm deep on the foredeck.
+`sea_over 1.6` sends a sea over the bow of Squall 33 or Angler, so many mm deep on the foredeck.
 
 ### Water on the windscreen
 
@@ -1528,13 +1531,17 @@ wipers at rest. A few drops stay. The view through all of it is bent by its slop
 Her six side windows carry the same water. No wiper serves them, so a sea leaves them by itself. For some seconds after it, and
 as long as it rains, the roof sheds more over their upper edge, in portions that run down in streams. Under way the air pushes them aft.
 
+Angler has the same water on four panes of her console: the one before the driver with a wiper, the vent above the rail and one to
+each side. Her hardtop stands out over all of them. At rest it keeps steep rain off the glass. The faster she goes, the higher up
+the rain comes in beneath it. The narrow curved corners between the panes keep the standing drops of the shared system.
+
 The wipers sweep the water up, carry it along and leave it at the end of the stroke. There it runs down as a rivulet along each
 side of the wiped field. Off the lower edge it runs in streams. A sea goes the same way: the blade takes it off the glass and the
 strip behind it is clear. While the sea still pours over the glass, the strip closes again within a second.
 
 [`WetPane.h`](src/sections/WetPane.h) follows the water in metres of the pane and knows neither the renderer nor the boat. Every
 cubic millimetre that lands is on the glass, has run off or has dried. [`ScreenWipers.h`](src/sections/ScreenWipers.h) has the motion
-of the arms and blades, [`WetGlass.h`](src/sections/WetGlass.h) and [`wetglass.hlsl`](shaders/wetglass.hlsl) draw the water over the
+of the arms and blades, [`BoatGlass.h`](src/sections/BoatGlass.h) the panes of each boat, [`WetGlass.h`](src/sections/WetGlass.h) and [`wetglass.hlsl`](shaders/wetglass.hlsl) draw the water over the
 finished picture. It is followed up to 26 m from the camera.
 
 These are simplifications and estimates:
@@ -1545,9 +1552,11 @@ These are simplifications and estimates:
   stays wet, and the size and speed of the swellings in a rivulet are estimates.
 - A blade carries at most 40 mm³ of a sea to each of its 48 parts and throws the rest off the glass at once, an estimate.
 - How slowly the strip behind a blade closes under a pouring sea is an estimate. The water that would close it at once leaves the glass.
-- How much spray a blow sends onto the glass is an estimate from the water over the bow. The roof visor shelters nothing yet.
+- How much spray a blow sends onto the glass is an estimate from the water over the bow. The roof visor of Squall 33 shelters nothing yet.
 - The interval rests for four seconds, an estimate. Dealers list the two speeds for a comparable motor.
-- The side windows get 65% of the wind along the hull and half of a sea and of the spray. How much the roof sheds, for how long and
+- Under the hardtop of Angler the upper limit of the rain follows its fall and the edge of the roof. That gusts blur it by 10 cm
+  each way is an estimate. The spray of a blow gets everywhere, and the hardtop sheds nothing onto her glass.
+- The side windows of both boats get 65% of the wind along the hull and half of a sea and of the spray. How much the roof sheds, for how long and
   where it comes over the edge are estimates too.
 - The glass of her roof hatch has the sheet of [the shared system](#water-on-the-boats), which does not bend the view. The glass of the
   other boats keeps its standing drops.

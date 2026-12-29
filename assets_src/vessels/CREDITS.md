@@ -80,6 +80,9 @@ pantograph and foredeck fittings. The chair dimensions draw on the
 Saltwind revision `eb1d504d8e2222e9b1dd93126a84959054cc7876` supplies
 the console pad, displays, throttle, steering boss, compass flange, wheel
 leather and quarter step, and moves the seats 0.16 m towards the wheel.
+Saltwind revision `a8f39f4ea2be7a1def5f024cd33864f8d4458aef` parts the wiper
+into `angler-wiper-arm`, `angler-wiper-link` and `angler-wiper-blade` and leaves
+its two spindles in the deck. Its motion is `Library/wiper_motion.py` there.
 Each level keeps the glass in `angler`,
 the mouldings and hardware in `angler-deck`, and the display faces, bezels
 and overhead electronics in `angler-station`. The screens share the
