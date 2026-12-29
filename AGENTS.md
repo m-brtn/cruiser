@@ -347,6 +347,13 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   the blow. Never start it from a timer, the throttle or the state of the sea.
 - A new boat needs half her greatest beam in `WaterSection::slamBeam()`, measured on the model. The water starts outside it.
   With a beam too small it flies through the cockpit.
+- She also needs her stem, the height of her bow, her glass and her cabin in `WaterSection::shelter()`, measured on the model in the
+  frame of the waterline. The box that floats a boat is shorter than she is: with it the water stood in the air ahead of the bow.
+- The water over the bow is `BowWater.h` and `shaders/bowwater.hlsl`. It consists of single drops on true paths and starts at the hull.
+  Rejected: smooth white bands and domes, water that begins away from the boat, round balls of mist, drops like snowflakes, grey balls
+  in front of white water.
+  Look at a blow from the driver's eyes frame by frame, from abeam and from ahead, and into the cabin for drops inside.
+- The blow runs from the bow aft and weakens on the way. The two sides differ.
 - Judge it beside the photographs in the [devlog](devlog/2026-12-29.md). Rejected so far: a dark grey root, milk without
   edges, combed strands, a dotted pattern in the late veil. Water in one piece is turquoise at the foot, thrown water is white.
 - Look at a drop from ahead, abeam and astern in the first tenth of a second, at its height and as it falls back, then from both
@@ -435,6 +442,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   the bar from above as she speeds up and the forefoot from abeam on the plane. No hole may show beside the vee.
 - **The net of light from the waves** (`MaterialDesc::waterLight`) stays outside. The probes of the screen are too coarse for
   thin walls and let it onto a ceiling. The finishes of a closed cabin go into `gloss::indoors`, so give them names of their own.
+- The waves and the boat share one clock. A frame adds at most `Section::longestFrame` to both. When the waves alone took the
+  whole of a long frame, the sea rose 2.8 m over the collar of Squall 33 and stood in her cabin.
 - What depends on the eye is fitted after the camera has moved with the boat (`refitDryHull`). A scenario runs at small, even
   steps and does not show an eye that lags by a frame. Look at it in real time: `perf_begin`, a large `--frame-size`, 30 knots.
 - **An inflated collar** may not run under the sea in a turn. `collar_sea` gives the height of the sea over its crest.

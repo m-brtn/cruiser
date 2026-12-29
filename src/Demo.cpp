@@ -404,8 +404,11 @@ void DemoGame::update(App& app, double frameDt) {
 
     updateMode(app, frameDt);
     if (currentReady()) {
-        current().sectionTime += frameDt;
-        current().update(*m_context, frameDt);
+        // After a long frame the world goes on from where it was. A boat takes at most this much in one go, and waves that
+        // had run on without her stood through her cabin.
+        const double passed = std::min(frameDt, Section::longestFrame);
+        current().sectionTime += passed;
+        current().update(*m_context, passed);
     }
     auto activeSettings = rendererSettings(current().settings);
     // Focus the aerial optics on the search area without changing the saved preset.

@@ -20,6 +20,7 @@
 #include "BiminiSound.h"
 #include "BoatWater.h"
 #include "BoatYard.h"
+#include "BowWater.h"
 #include "Bowrider.h"
 #include "BridgeDisplay.h"
 #include "CayInstruments.h"
@@ -4101,6 +4102,7 @@ public:
                 m_beamMist.draw(*device, context, m_signal.cone);
             else if (m_searchCone)
                 m_beamMist.draw(*device, context, *m_searchCone);
+            m_bowWater.draw(*device, context);
         });
         m_menu->strategy = m_strategy.has_value();
         m_menu->isles = m_isles;
@@ -6655,6 +6657,10 @@ public:
         if (name == "slam_volume") return hardest().volume;
         if (name == "slam_bursts") return m_burst.live();
         if (name == "slam_height") return m_burst.height();
+        if (name == "bow_blows") return m_bowWater.blow().count;
+        if (name == "bow_met") return m_bowWater.blow().speed;
+        if (name == "bow_litres") return 1e3 * m_bowWater.blow().volume;
+        if (name == "bow_drops") return m_bowWater.drops();
         // The Jet 190's at her helm, the Bowrider's everywhere else.
         if (name == "gate") return screenGate().share;
         if (name == "gate_deg") return glm::degrees(ScreenGate::angles(screenGate().share).x);
@@ -13002,6 +13008,7 @@ private:
         // physical history of each Strategy hull and its falling water intact.
         if (jumped) {
             m_slam.reset();
+            if (selected) m_bowWater.reset();
             if (selected) resetPropWash();
         }
         if (selected) m_sprayDt = jumped ? 0.f : glm::clamp(float(passed), 0.f, 0.1f);
@@ -13193,6 +13200,7 @@ private:
     AnchorWater m_anchorWater;
     SandCloud m_sand;
     SlamBurst m_burst;
+    BowWater m_bowWater;
     const HullSlam::Impact& hardest() const {
         const auto& s = m_slam.sides();
         return s[0].speed * s[0].volume > s[1].speed * s[1].volume ? s[0] : s[1];
@@ -13382,25 +13390,66 @@ private:
         }
     }
 
-    // What the hull throws up where it lands.
+    // What keeps the water of the bow off the people on board, measured on the models in the frame of the waterline.
+    BowWater::Shelter shelter() const {
+        BowWater::Shelter s{.beam = slamBeam() - .10f, .stem = m_boat.halfLength};
+        const auto house = [&](float stem, float deck, float width, float foot, float front, float rake, float top, float aft) {
+            s.stem = stem;
+            s.deck = deck;
+            s.width = width;
+            s.foot = foot;
+            s.front = front;
+            s.rake = rake;
+            s.top = top;
+            s.aft = aft;
+        };
+        switch (m_craft.type) {
+        case FleetBoat::Squall: house(5.15f, 1.20f, 1.02f, 1.27f, -2.09f, .84f, 2.02f, .55f); break;
+        case FleetBoat::Jet: house(2.90f, .86f, 1.11f, .83f, -.91f, .45f, 1.33f, 1.7f); break;
+        case FleetBoat::Angler: house(4.74f, 1.15f, .74f, 1.51f, -.83f, .42f, 2.34f, 1.2f); break;
+        case FleetBoat::Pilot: house(4.65f, 1.45f, 1.25f, 1.60f, -1.70f, .55f, 3.60f, 1.80f); break;
+        case FleetBoat::Thunder: house(7.05f, .95f, 1.05f, .95f, -1.60f, 1.4f, 1.68f, 3.0f); break;
+        case FleetBoat::Spark: s.stem = 1.39f, s.deck = .52f; break;
+        case FleetBoat::Sloop: s.stem = 3.45f, s.deck = .95f; break;
+        case FleetBoat::Tiki: s.stem = 3.96f, s.deck = .85f; break;
+        case FleetBoat::None:
+            if (isYacht())
+                house(19.6f, 3.0f, 2.9f, 3.2f, -9.2f, 5.f, 7.4f, 14.f);
+            else if (m_cruiser)
+                house(7.38f, 1.45f, 1.52f, 1.62f, -2.95f, 2.2f, 2.67f, 3.9f);
+            else
+                house(3.28f, .98f, 1.13f, 1.045f, -1.28f, .48f, 1.415f, 1.7f);
+        }
+        return s;
+    }
+    // What the hull throws up where it lands and what comes over the bow.
     void slamSpray(float density, bool submerged, float away) {
         if (m_strategy || !m_world || m_hull.IsInvalid()) return;
         const auto v = m_world->bodies().GetLinearVelocity(m_hull);
         const glm::vec3 ahead(-std::sin(m_boat.yaw), 0, -std::cos(m_boat.yaw));
         // The wind close over the waves is about half of what the weather has at 10 m.
         const glm::vec3 wind = .55f * windAt(glm::vec3(m_boat.transform[3]) + glm::vec3(0, 2.f, 0));
+        const auto shape = shelter();
+        m_bowWater.update({.hull = m_boat.transform,
+                           .velocity = m_sail ? glm::vec3(v.GetX(), v.GetY(), v.GetZ()) : glm::vec3(0),
+                           .wind = glm::vec3(wind.x, 0, wind.z),
+                           .dt = m_sprayDt,
+                           .density = density,
+                           .drawn = !submerged && away < 90.f},
+                          shape);
         m_burst.update(*m_scene, m_slam.sides(),
                        {.velocity = m_sail ? glm::vec3(v.GetX(), v.GetY(), v.GetZ()) : glm::vec3(0),
                         .ahead = ahead,
                         .starboard = glm::vec3(-ahead.z, 0, ahead.x),
                         .up = glm::vec3(m_boat.transform[1]),
                         .middle = glm::vec3(m_boat.transform[3]),
-                        .half = {slamBeam(), m_boat.halfLength},
+                        .half = {slamBeam(), shape.stem},
                         .wind = glm::vec3(wind.x, 0, wind.z),
                         .absorption = glm::vec3(m_desc.look.at(m_boat.position).absorption),
                         .dt = m_sprayDt,
                         .density = density,
                         .looks = settings.water == Water::Low ? 12 : settings.water == Water::High ? 20 : 16,
+                        .mist = glm::mix(.38f, 1.f, glm::smoothstep(2.5f, 13.f, away)),
                         .drawn = !submerged && away < 260.f});
     }
 
@@ -13602,7 +13651,11 @@ private:
         };
         if (!m_craft && m_model == Vessel::Bowrider && !m_strategy) swingLanyard(motion());
         if (!m_strategy) swingAerials(motion());
-        if (!capsized()) m_slam.step(kTick, slamHull(), motion(), [&](glm::vec3 p) { return seaAt(p); });
+        if (!capsized()) {
+            const auto sea = [&](glm::vec3 p) { return seaAt(p); };
+            m_slam.step(kTick, slamHull(), motion(), sea);
+            if (!m_strategy) m_bowWater.step(kTick, slamHull(), motion(), shelter(), sea);
+        }
         if (const auto mount = riderMount(); (m_craft || mount) && !capsized()) {
             const auto body = motion();
             if (mount) m_deckCamera.step(*mount, body, kHullCentre, kTick);
@@ -13652,7 +13705,7 @@ private:
         // Advance the clock even while the hull is held, so there is no catch-up on return.
         const double passed = m_freeFlight ? 0.0 : sectionTime - m_sailTime;
         m_sailTime = sectionTime;
-        const double frame = passed > 0.0 && passed <= 0.5 ? std::min(passed, 0.1) : 0.0;
+        const double frame = passed > 0.0 && passed <= 0.5 ? std::min(passed, longestFrame) : 0.0;
         m_owed += frame;
         m_anchorRefused = std::max(0.f, m_anchorRefused - float(frame));
         const bool moving = frame > 0.0 && !m_lastSurface.empty();
