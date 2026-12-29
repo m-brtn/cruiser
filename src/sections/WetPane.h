@@ -586,7 +586,7 @@ private:
         if (m_sheet <= 0) m_quiet = 100.f;
         // Its folds run where weight and wind pull it, at some metre a second.
         const P pull = pulls(.5f * (m_low + m_high));
-        m_ran += pull * (tick * std::min(2.5f / std::max(glm::length(pull), 1e-3f), .16f));
+        m_ran += pull * (tick * std::min(3.2f / std::max(glm::length(pull), 1e-3f), .22f));
     }
     void settle(P at, float volume) {
         m_landed += volume;

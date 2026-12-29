@@ -12788,7 +12788,8 @@ private:
     boatwater::Coat m_ashore; // the launches without a route
     // mm: how deep it lies on the foredeck.
     void seaOver(float mm) {
-        m_splashes.push_back({2.6f / std::max(m_boatSpeed, 4.f), mm});
+        // The glass gets it when the front of the house does (boatSheet in BoatWater.hlsli).
+        m_splashes.push_back({.04f + 3.4f / std::max(1.6f * m_seas.air, 8.f), mm});
         m_seas.strike(sectionTime, mm);
         if (m_craft.type == FleetBoat::Squall) m_coats[std::size_t(aboard())].flood(mm);
     }
@@ -12857,7 +12858,7 @@ private:
         const float litres = 1e3f * blow.volume;
         if (litres > m_glassSpray) {
             const float over = glm::smoothstep(1.5f, 4.5f, blow.speed) * glm::smoothstep(2.f, 11.f, m_boatSpeed);
-            seaOver(.010f * over * (litres - m_glassSpray));
+            seaOver(.007f * over * (litres - m_glassSpray));
             m_glassSpray = litres;
         }
         for (auto& s : m_splashes) {

@@ -149,8 +149,8 @@ int main() {
     const auto age = [](unsigned step) { return std::fmod(103. - .2 * step + 640., 6.4); };
     check(std::abs(packed.x - float(x) - .998f) < 1e-3f, "the heading comes back", packed.x);
     check((w & 2047u) == 1027u && packed.y == lamps.y && packed.z == lamps.z, "so do the lamps", w);
-    check(((x >> 5) & 3u) == 3u && std::abs(age(x & 31u) - .2) < .11, "the last sea", age(x & 31u));
-    check((((w >> 11) >> 5) & 3u) == 2u && std::abs(age((w >> 11) & 31u) - 2.8) < .11, "the one before",
+    check(((x >> 5) & 3u) == 3u && std::abs(age(x & 31u) - .4) < .11, "the last sea", age(x & 31u));
+    check((((w >> 11) >> 5) & 3u) == 2u && std::abs(age((w >> 11) & 31u) - 3.) < .11, "the one before",
           age((w >> 11) & 31u));
     check(x >> 7 == 17u, "the air that drives them", x >> 7);
     check(seas.over(lamps, 110.).w == lamps.w, "they run off");

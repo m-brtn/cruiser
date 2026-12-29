@@ -148,8 +148,7 @@ that version. Only then add it to the catalog.
   heading and the lamp switches in `custom.x` and `custom.w`: read the heading with `sin` and `cos` or `frac`, the switches by bits.
   Another boat needs her wheelhouse in `boatwater::cabin`, a call of `boatSea` ahead of `boatWater`, and `custom.x` free of other uses.
 - The maintainer's rules for that water: clear, with no white in it at all. No line of light is brighter than the dry finish. She
-  stays wet for minutes after it. The way it
-  runs turns gently round a tube or an edge. The first draft had one fixed direction for each side of the boat, and the break
+  stays wet for minutes after it. It is thin and quick: thick folds that crawl looked like syrup. The way it runs turns gently round a tube or an edge. The first draft had one fixed direction for each side of the boat, and the break
   between them was rejected, as were long streaks like a stretched texture. So its pattern lives in space, not on faces.
   Judge it at two scales: close by at rest with `sea_over`, and from six metres in a storm. What looked right close by was
   invisible from there.
@@ -390,7 +389,11 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   in front of white water, drops painted white in the sun and grey in a storm. A drop is clear and shows what is behind it. Only
   the finest froth that has just torn off the bow is white, as white as the foam on the waves beside it. Judge it on Spark 90 and,
   with the bow some metres away, on Jet 190 in the great bay.
+  A blow that throws tens of litres at a time has a body (`Puff::heavy`): denser froth that lasts longer and larger torn lumps.
   Look at a blow from the driver's eyes frame by frame, from abeam and from ahead, and into the cabin for drops inside.
+- What wets the boat has to be seen in the air first. The maintainer asked where the wave was that flooded her: half a tonne of
+  water had come over the bow as a thin scatter of drops. The glass, the house and the spray get wet at the same moment. Film a
+  blow with the bow in the picture.
 - The blow runs from the bow aft and weakens on the way. The two sides differ.
 - Judge it beside the photographs in the [devlog](devlog/2026-12-29.md). Rejected so far: a dark grey root, milk without
   edges, combed strands, a dotted pattern in the late veil. Water in one piece is turquoise at the foot, thrown water is white.

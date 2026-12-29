@@ -169,7 +169,7 @@ struct Seas {
     void strike(double now, float mm) {
         if (now - last.at > .33) {
             before = last;
-            last = {std::ceil(now / tick) * tick, 0.f};
+            last = {std::floor(now / tick) * tick, 0.f};
         }
         last.mm += mm;
     }

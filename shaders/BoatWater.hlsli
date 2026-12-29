@@ -247,9 +247,9 @@ struct WaterSheet {
 void sheetOn(inout WaterSheet w, float share, float3 p, float3 n, float3 flow, float slope, float age, float size, float air,
              float stir, float pixel) {
     // A film thins with the root of the time and faster on a wall, and it tears where it is thinnest.
-    const float lasts = lerp(2.4,1.3,slope)*(0.75+0.25*size)/(1.0+0.02*air);
+    const float lasts = lerp(1.9,1.0,slope)*(0.75+0.25*size)/(1.0+0.02*air);
     // A few fingers go on for as long as the sea is known.
-    const float level = 1.0-1.38*(1.0-exp(-age/lasts))-0.9*(1.0-smoothstep(0.0,0.22,age))-0.7*smoothstep(4.2,5.6,age);
+    const float level = 1.0-1.38*(1.0-exp(-age/lasts))-0.9*(1.0-smoothstep(0.0,0.12,age))-0.7*smoothstep(4.2,5.6,age);
     [branch] if (level < -0.75) return;
     static const float period = 0.6;
     const float3 seen = 1.0-smoothstep(0.25,0.7,pixel*float3(6.0,14.0,33.0));
@@ -285,12 +285,12 @@ void sheetOn(inout WaterSheet w, float share, float3 p, float3 n, float3 flow, f
     const float gap = level+field.x;
     const float cover = smoothstep(-0.05,0.08,gap)*smoothstep(0.0,0.05,age);
     const float high = (0.55+0.45*size)/sqrt(1.0+2.5*max(age,0.0))*saturate(0.35+gap); // mm
-    float3 tilt = field.yzw*0.014*high;
+    float3 tilt = field.yzw*0.0085*high;
     // It stands on the finish with a rounded edge.
     const float edge = 4.0*cover*(1.0-cover)*(1.0-smoothstep(0.007,0.020,pixel));
-    tilt += field.yzw*(0.45*edge/max(length(field.yzw),3.0));
+    tilt += field.yzw*(0.28*edge/max(length(field.yzw),3.0));
     w.tilt -= share*cover*(tilt-n*dot(tilt,n));
-    w.gather += share*cover*(lines*saturate(1.4*high)-0.8*edge);
+    w.gather += share*cover*(lines*saturate(1.4*high)-0.5*edge);
     w.cover += share*cover;
 }
 
@@ -306,11 +306,11 @@ WaterSheet boatSheet(float3 p, float3 n, float3 up, float4 boat, BoatSeas seas, 
     const float way = p.z-boat.z+boat.x+0.4*abs(p.x)+0.5*max(high-0.9,0.0); // m from the bow
     const float stir = waterFold3(p*1.3,16u).x;
     const float ragged = 0.9*stir+(waterBroad ? 0.0 : 0.35*waterFold3(p*4.3+2.0,18u).x);
-    const float2 age = seas.age-(way+ragged)/max(0.8*seas.air,4.0);
+    const float2 age = seas.age-(way+ragged)/max(1.6*seas.air,8.0); // it flies there rather than runs
     // The bow throws the smaller ones over the foredeck and the tubes only.
     const float2 reach = saturate((0.9+0.75*seas.size-high-ragged)*2.0)*lerp(1.0,0.6,saturate(way/(2.0*boat.x)));
     // Down with its weight and aft with the air, both as far as the surface lets it.
-    const float3 flow = 1.05*(n*dot(n,up)-up)+(0.30+0.045*seas.air)*(float3(0,0,1)-n*n.z);
+    const float3 flow = 1.6*(n*dot(n,up)-up)+(0.45+0.065*seas.air)*(float3(0,0,1)-n*n.z);
     const float slope = sqrt(saturate(1.0-dot(n,up)*dot(n,up)));
     [unroll] for (uint k = 0u; k < 2u; ++k) {
         const float a = age[k], share = faces*reach[k]*(k == 0u ? 1.0 : saturate(1.0-w.cover));
@@ -449,7 +449,8 @@ WaterBeads boatWater(inout QuenchSurface s, QuenchSurfaceInput i, float kind, fl
         soaked = smoothstep(from,from+0.22,on.x)*smoothstep(-0.6,-0.1,n.y-0.4*n.z)*(1.0-boatIndoors(p,boat));
         amount = max(amount,0.85*soaked);
         [branch] if (!pane && soaked > 0.0) {
-            const float film = soaked*(1.0-boatCovered), pale = saturate(1.4*dot(s.albedo,float3(0.21,0.72,0.07)));
+            const float film = soaked*(1.0-boatCovered);
+            const float pale = saturate(1.4*dot(s.albedo,float3(0.21,0.72,0.07)));
             const float3 ripple = waterBroad ? 0.0 : waterFold3(p*float3(11.0,6.0,11.0),46u).yzw*(1.0-smoothstep(0.02,0.06,pixel));
             s.normal = normalize(s.normal-lerp(0.014,0.008,pale)*film*mul(ripple-n*dot(ripple,n),i.axes));
             s.albedo *= lerp(1.0,kind > 1.5 ? 0.66 : 0.84,film);
@@ -514,7 +515,7 @@ WaterSheet boatSea(inout QuenchSurface s, QuenchSurfaceInput i, float kind, floa
     // brighter than the dry finish. The finish keeps its own shape under the water, which shows most on a pale one.
     const float pale = saturate(1.4*dot(s.albedo,float3(0.21,0.72,0.07)));
     s.normal = normalize(s.normal+lerp(1.0,0.4,pale)*mul(w.tilt,i.axes));
-    s.albedo *= lerp(1.0,clamp((matt ? 0.66 : 0.80)*(1.0+0.36*w.gather/max(w.cover,0.01)),0.45,1.0),w.cover);
+    s.albedo *= lerp(1.0,clamp((matt ? 0.70 : 0.86)*(1.0+0.28*w.gather/max(w.cover,0.01)),0.5,1.0),w.cover);
     s.roughness = lerp(s.roughness,min(s.roughness,0.3),0.7*w.cover);
     s.coat = lerp(s.coat,1.0,w.cover);
     s.coatRoughness = lerp(s.coatRoughness,0.05,w.cover);

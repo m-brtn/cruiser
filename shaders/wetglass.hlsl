@@ -239,7 +239,7 @@ float4 wetLook(float2 uv, float pixel) {
     [branch] if (sea > 0.004) {
         const float high = min(sea, 1.5);
         const float3 folds = wetSheet(uv, sweep.zw);
-        slope += folds.yz * (3.2e-3 * high);
+        slope += folds.yz * (1.9e-3 * high);
         cover = max(cover, smoothstep(0.0, 0.25, high * folds.x));
         blur += 0.02 * saturate(high);
     }

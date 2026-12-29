@@ -238,6 +238,7 @@ public:
         for (const auto& p : m_puffs) {
             const int n = count(p, share);
             if (n == 0) continue;
+            b.way.w = p.heavy();
             b.root = V4(p.root, p.age);
             b.ahead = V4(p.ahead, p.speed);
             b.carry = V4(p.way, float(p.seed % 65536u));
@@ -262,6 +263,8 @@ private:
         float age = 1e3f, volume = 0.f, speed = 0.f;
         float side = 1.f, bow = 1.f, span = .5f; // to starboard 1; 1 at the stem; m of her length
         std::uint32_t seed = 0;
+        // Tens of litres at once do not part into clear drops for a while (an estimate). A jet ski throws a few.
+        float heavy() const { return glm::smoothstep(8.f, 24.f, 1e3f * volume) * bow; }
         // Slow water is back in the sea sooner.
         float life() const { return std::min(kLife, .25f + 2.6f * speed / 9.81f); }
         float left() const { return age < life() ? (life() - age) * volume : 0.f; }

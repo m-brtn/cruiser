@@ -1415,7 +1415,8 @@ the water came down. Running in calm water throws none of this. A small hop thro
 
 The bow takes the blow first. Water climbs her flare there, comes over the bow, and the boat runs into it: drops streak past
 the windscreen, over the roof of a cabin, or into your face on Spark 90. The blow then runs aft and loses force, and the two
-sides never throw the same. In an ordinary breeze a few drops come over now and then. In a gale they come in showers.
+sides never throw the same. In an ordinary breeze a few drops come over now and then. In a gale they come in showers. On
+a heavy boat a blow throws tens of litres at a time, which stay together as froth and torn lumps before they part into drops.
 
 Quench's [`HullSlam`](https://github.com/m-brtn/Quench/blob/086828afb9c2b45fc17bd1f5513812636d85157a/docs/water.md#a-blow-on-the-water) finds the blow from the
 motion of the hull and the waves: how fast bottom and water met, how much water was pushed aside, where, and on which side.
@@ -1435,7 +1436,8 @@ These are simplifications and estimates:
 - The share of the boat's way that the water over the bow takes along, its angles and the number of drops are estimates too. The
   drops do not wet the glass by themselves: her coat of spray does that, as before.
 - A drop shows the picture behind it bent as a ball of water bends it. What lies outside the picture is a plain sky over a plain
-  sea. Drops do not show each other. How long the water at the bow stays white, and its light under clouds, are estimates.
+  sea. Drops do not show each other. How long the water at the bow stays white, longer in a heavy blow, and its
+  light under clouds are estimates.
 - The stem, the height of the bow, the glass and the cabin that keep the drops out are measured on the models. Those of the
   yacht are estimates.
 - The beams of Squall 33, Angler, Jet 190, Bowrider, Sport Cruiser and the yacht are those of their models. Other hulls
