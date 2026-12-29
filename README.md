@@ -415,7 +415,8 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   Wide desktop windows show larger samples of the artwork. **Back**, Escape or **B** returns to the flyby.
   **Start** takes the displayed finish to sea. Each craft keeps its own choice for the session, including
   when you change helms in Free cruise. A fresh launch restores the factory colours.
-  Squall 33 offers Ivory, Sandstone, Apex and Mint. Apex pairs the dark window pillar colour with
+  Squall 33 offers Ivory, Sprint, Apex and Mint. Sprint has two blue stripes on white, with the blue
+  name centred in the lighter stripe. Apex pairs the dark window pillar colour with
   turquoise lettering. Mint uses the factory stripe colour with the original dark lettering.
   Only the rigid sides below the windows change. The inflatable collar keeps its factory rubber and registration.
 - **Select Scene** offers **Great Bay** in the open bay, **Archipelago** by the small keys on the same map,

@@ -51,17 +51,18 @@ void livery(inout QuenchSurface s, QuenchSurfaceInput i) {
         s.opacity = 1.;
         const float finish = studio ? floor(i.custom.w/4096.) : quenchMaterial.params[0].y;
         const bool print = quenchMaterial.params[0].z > .5;
-        if (finish >= 2.) {
-            // Apex and Mint share a sheet. The original 2032 x 418 name moves from
-            // (16,16) on a 4096-wide atlas to (8,47) in each 2048 x 512 half.
-            // Sample plain paint in the margin without mixing in factory gelcoat grain.
-            uv = print ? i.uv*float2(2.,1.) + float2(-8./2048.,31./1024.) : float2(.5,.025);
-            if (finish == 3.) uv.y += .5;
+        if (print) {
+            // The original inlaid name moves from (16,16) on a 4096-wide atlas to
+            // (8,47) in the upper half for Apex, or the lower half for Sprint and Mint.
+            uv = i.uv*float2(2.,1.) + float2(-8./2048.,31./1024.);
+            if (finish != 2.) uv.y += .5;
+        } else if (finish == 1.) {
+            // Sprint's upper half is a side elevation. Its pale band and the
+            // inlaid name share a centre 913 mm above the design waterline.
+            uv = float2((aft+2.35)/2.56, .25+(.913-h)/2.048);
         } else {
-            // Only the name has printed ink. The factory stripe is part of the gelcoat.
-            if (print) cover *= saturate(s.albedo.r/.839);
-            const float run = aft - max(h-.805,0.)*(210./496.);
-            uv = float2((run+2.32)/3.45, (238.-min(h-.805,.105)*186.)/512.);
+            // Plain paint from the margin of the Apex and Mint sheet.
+            uv = float2(.5,finish == 3. ? .525 : .025);
         }
     } else {
         uv = float2(.5+i.local.z/10.,(1.8-i.local.y+(studio ? 1.309 : 0.))/2.5);

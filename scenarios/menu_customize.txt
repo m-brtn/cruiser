@@ -80,13 +80,16 @@ click @original
 wait .2
 expect menu_alternate == 0
 capture squall_factory.png
-# Wrap left to Mint, then keep Apex through the later change of helm.
+# Wrap left through Mint and Apex, then take Sprint to sea after a change of helm.
 tap LEFT
 wait .12
 expect menu_alternate == 3
 tap LEFT
 wait .12
 expect menu_alternate == 2
+tap LEFT
+wait .12
+expect menu_alternate == 1
 click @back
 wait .05
 click @next
@@ -188,3 +191,12 @@ set follow 1
 camera 90 6 10
 wait .4
 capture squall_game.png
+set follow 0
+set sea calm
+set boat_x 0
+set boat_z -3300
+set boat_yaw 0
+set helm_hud 0
+camera 90 0 4 0 1.07 -3301.48
+wait .4
+capture sprint_side.png

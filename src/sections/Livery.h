@@ -25,7 +25,7 @@ inline constexpr Paint finishes[][capacity]{
      {"Sakura", 0xff469b, "materials/liveries/jet-sakura.ktx2", 15}},
     {{"Steel Grey", 0x6f7a84}, {"Obsidian", 0x13181c, "materials/liveries/bowrider-obsidian.ktx2"}},
     {{"Ivory", 0xeceeed},
-     {"Sandstone", 0xcd9064, "materials/liveries/squall-sandstone.ktx2"},
+     {"Sprint", 0x079df9, "materials/liveries/squall-sprint.ktx2"},
      {"Apex", 0x0c0e10, squallNames, 7},
      {"Mint", 0x19b8b0, squallNames, 16}},
     {{"Signal Red", 0xb63224}, {"Carbon", 0x15191e, "materials/liveries/pilot-carbon.ktx2"}},

@@ -52,7 +52,7 @@ int main() {
     check(finish(squall, "Cruiser / Gelcoat") == ShowModel::Squall &&
               finish(squall, "Cruiser / Squall livery") == ShowModel::Squall,
           "the alternate finishes follow the house sides");
-    check(demo::livery::count(ShowModel::Squall) == 4, "the selector offers Ivory, Sandstone, Apex and Mint");
+    check(demo::livery::count(ShowModel::Squall) == 4, "the selector offers Ivory, Sprint, Apex and Mint");
     for (auto name : {"Cruiser / Squall collar", "Cruiser / Squall chafe", "Cruiser / Squall livery film",
                       "Cruiser / Squall stencil"})
         check(finish(squall, name) == ShowModel::Count, name);

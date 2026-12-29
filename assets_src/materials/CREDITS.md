@@ -158,10 +158,12 @@ transfer field in linear space.
 
 The nine sRGB sheets in `liveries/` are original Saltwind artwork from
 `Detail/Surfaces/Liveries` in the [Saltwind catalog](https://github.com/m-brtn/saltmarsh)
-at `bc70990`, under the terms of their respective craft. Sport Cruiser retains its transom lettering,
+at `3fab155`, under the terms of their respective craft. Sport Cruiser retains its transom lettering,
 Cay 172 its registration and instruments, and Angler the original badge from `Marine/angler_cove.py`.
 Jet 190 uses the original registration and instrument print over Royal Green and Sakura.
-Squall 33 keeps the same name placement on her rigid sides in Ivory and Sandstone.
+Squall 33 keeps the original name placement on her rigid sides.
+[Sprint](https://github.com/m-brtn/saltmarsh/blob/3fab155/Detail/Surfaces/Liveries/squall-sprint.svg)
+has the racing stripes above the blue name on its sheet.
 [Apex and Mint](https://github.com/m-brtn/saltmarsh/blob/bc70990/Detail/Surfaces/Liveries/squall-apex.svg)
 share a sheet with two ink colours set in the original Avenir Next Bold Italic.
 
