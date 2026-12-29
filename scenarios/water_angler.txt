@@ -11,6 +11,8 @@ wait .72
 capture pilot.png
 tap C
 tap I
+# Angler starts the three engines in sequence. Wait for the centre drive before measuring its wash.
+until engines_running == 3 3
 down W
 wait 1.24
 # Immersed wash remains simulated when the bubbles are hidden above water.

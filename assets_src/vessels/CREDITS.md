@@ -22,6 +22,14 @@ Bowrider carries Saltwind's [Bluefin Bowrider](https://github.com/m-brtn/saltmar
 photographs of the [Sea Ray SPX 210 Outboard](https://www.searay.com/eu/en/boats/spx/spx-210-outboard). They were looked at,
 not copied. Names and marks belong to their respective owners.
 
+The [lower panel](https://github.com/m-brtn/saltmarsh/tree/14a22ffbfcf5976a95273cd4fabdb10660aed387/Library/packs/bowrider#stereo-ignition-and-outlet) uses
+Saltwind's Squall 33 stereo, port ignition switch and capped 12 V outlet.
+All three share `marine_squall_faces_a.png` with the original instruments. The
+[Bluefin key](https://github.com/m-brtn/saltmarsh/blob/main/Library/bluefin_key.py) has its own moulding.
+Its enamel badge uses the wheel's `marine_lounge_a.png` and `marine_lounge_n.png` on both sides.
+The [column base](https://github.com/m-brtn/saltmarsh/commit/6ab8fcea8fb26adbc7a13dc224ee688d683794b3)
+seats on the lower panel. The wheel turns about its original axis.
+
 Her engine is Saltwind's [Rivaro 200](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/bowrider-drive)
 at all four levels. `bowrider-mount` holds the clamp brackets on the transom. `bowrider-tilt` holds the swivel
 bracket, the ram and the trim rods, each on a joint of its own. `bowrider-harness` is the rigging sleeve on 17 joints,
@@ -73,7 +81,7 @@ Angler centre console and hardtop. The export follows revision
 `f881fd83276289e6bf1ffb13025258f4caa00c3b`, including the shared radar
 and switch panel and the raised lettering on both sides of the hull.
 Saltwind revision `8cea61b9fd3e95bdef585b3e7e9e344df65e748b` supplies
-the current four deck levels, including the open-back chairs and their
+the original four deck levels, including the open-back chairs and their
 slides, the forward cooler seats, the post, hardtop mounts, parked
 pantograph and foredeck fittings. The chair dimensions draw on the
 [Boca Sport Gen. 2](https://tacomarine.com/taco-seating-helm-chairs-ha4-25-gen2).
@@ -85,8 +93,10 @@ into `angler-wiper-arm`, `angler-wiper-link` and `angler-wiper-blade` and leaves
 its two spindles in the deck. Its motion is `Library/wiper_motion.py` there.
 Each level keeps the glass in `angler`,
 the mouldings and hardware in `angler-deck`, and the display faces, bezels
-and overhead electronics in `angler-station`. The screens share the
-marine bridge sheet. Live chart and instrument data are rendered in Cruiser.
+and overhead electronics in `angler-station`. The chart and gauges share the marine bridge sheet.
+The [overhead radio](https://github.com/m-brtn/saltmarsh/tree/770a2aad1df2685822241d711d238026af6ce496/Detail/Boats#angler-28) uses the VHF
+and microphone of Gale 38 with `marine_pilot_chart.png`. The separate `angler-radio-cord` follows
+the 17 joints of the pack at all four levels. The game animates it at the nearest level.
 The [Canyon 306](https://www.gradywhite.com/models/canyon-306/) and
 [280 Outrage](https://www.bostonwhaler.com/us/en/boats/outrage/280-outrage)
 informed the console and hardtop layout. All artwork is original.
@@ -168,6 +178,10 @@ list the design references and fit checks. The two near levels use
 `Cruiser / Jet trim` for the console pads, visor and seat covers.
 The steering rim uses `Cruiser / Jet grip`, Saltwind's moulded grip pair
 `marine_grip_a.png` and `marine_grip_n.png`. Bowrider's rim shares it.
+The [ignition switch](https://github.com/m-brtn/saltmarsh/tree/8362e00a60364d9159459c5dc3479ca6729c0946/Library/packs/jet-190#ignition)
+above Jet 190's throttle shares its lock, print and Bluefin key with Bowrider.
+Saltwind's [instrument panel](https://github.com/m-brtn/saltmarsh/tree/8d91dc47f13e8aa615e57879cb50d8c87458e6f2/Library/packs/jet-190#steering-column) carries
+the four-fold boot on a 92 mm bezel. The six switches clear the column to port.
 
 ## Skipper
 

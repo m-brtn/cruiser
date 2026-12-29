@@ -224,14 +224,13 @@ drives on the speedboat when sizing per-engine state and effects.
   Give the crew their own switches: navigation lights, docking lights, lamps under water and the light in the cabin. Navigation
   lights keep to the rules of the road. Put them into the panel at the helm and on the gamepad and the touch screen, and keep a
   setting through a change of boat. The searchlight of Squall 33 already has such a switch.
+  Keep instrument power separate so a radio can be read with the cabin lamps off.
 
   [Rules today](src/sections/BoatLamps.h) · [Lamps](AGENTS.md#lamps) · [Checks](scenarios/water_lamps.txt)
 
-- [ ] **Backlight the fixed LCDs at night.** Find the radios, music players and other equipment
-  across the fleet whose screens are still non-interactive. Check each unit's night colours and
-  which parts of its display light up. Keep the existing readouts legible without lighting the
-  whole faceplate. Check the change at dusk and dawn from both helm views and up close, at a
-  berth and under way. Account for these displays in the work on lamp switches above.
+- [x] **Light the fixed displays whenever the crew is aboard.** The VHF sets, stereos and voltage
+  display stay readable in shade and after dark. The LCD background and the lit symbols on dark
+  displays dim with the live instruments. See [the fleet check](scenarios/water_displays.txt).
 
 - [ ] **Beach and lift ranges for Sport Cruiser's stern drives.** Today the legs stop at +6°, the end of the running
   range. [Volvo Penta's D4 manual](https://www.manualslib.com/manual/945581/Volvo-Penta-D4.html?page=60) has two more.

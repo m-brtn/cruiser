@@ -1044,8 +1044,16 @@ Check the views of the whole fleet with `water_seats`.
 
 On Sport Cruiser and Motor Yacht the wheel follows the rudder and the two
 levers move together with the signed throttle. The gear light shows F, N
-or R. Entering the helm powers the displays. At dusk they dim and cast
-light on the adjacent surfaces. Leaving the seat turns them off.
+or R. Their charts wake when you enter the helm view. At dusk they dim
+and cast light on the adjacent surfaces. Leaving the view puts them to sleep.
+
+The [fixed displays](scenarios/water_displays.txt) stay lit while you are aboard, even in chase,
+under a roof by day or with the engines stopped. Leaving the boat cuts their power.
+The VHF sets on Angler, Gale 38, Squall 33, Sport Cruiser and Motor Yacht have pale backlit LCDs.
+On the stereo of Bowrider and Squall 33 the colour lettering and symbols glow against a dark background.
+On Squall 33 the amber voltage reading also lights up. The channels, frequency and voltage are fixed.
+The game estimates brightness and dims the screens automatically as the sun drops from 2° above
+the horizon to 8° below it. The lamp switches are independent.
 
 The roof over the Sport Cruiser's helm opens. Press **G** from the chase view or at the
 wheel, or tap **ROOF** on a touch screen. Shut, the panel of tinted glass lies in its opening,
@@ -1088,7 +1096,12 @@ back, also on its way. Shut, it lets 15% of the light into the cabin. Check it w
 - Bowrider has physical gauges for speed, revs, trim and fuel. The Saltwind display beside them shows a live chart with
   contacts, depth and heading while someone is at her helm. The lever
   of her throttle moves with the power.
-  The VHF face, switch legends and the fixed fuel gauge are cosmetic.
+  The stereo sits between the port edge of the black panel and the wheel boss.
+  Below it are one ignition key for the Rivaro 200 and a capped 12 V outlet.
+  The cap, switch legends and fuel reading are fixed.
+- Jet 190 carries the same ignition switch to the right of the wheel, above the throttle. Both Bluefin boats have one
+  blue key with the signature from Bowrider's wheel on both sides. The keys stay in place
+  while you operate the ignition with the usual engine controls.
 
 On Sloop 22 and Tiki 26 the driver sits beside the tiller, to starboard.
 
@@ -1259,8 +1272,9 @@ front of it and two Saltwind 400 outboards. She reaches about 56 knots with the 
 - **E** and **Q** trim and tilt both engines, from 6° under to 64°. The displays and the line on screen read [0 to 25](#raise-the-outboards).
 - The four displays at the helm are live: the chart, the revs of either engine, speed, depth, heading and the clock. The
   counter overhead shows the chain that is out.
-- The aerials whip and the short lead of the radio sways a little as the boat moves. The aerials of Angler and Sport Cruiser move in the
-  same way.
+- The aerials whip and the short lead of the radio sways a little as the boat moves. Angler and Sport Cruiser share the aerial motion.
+  The microphone leads on Angler and at both helms of Gale 38 use the same [simulation](src/sections/RadioCord.h).
+  Each end stays in its boot. The mass, spring rate, damping and contact surfaces are estimates.
 - At night two downlights over the seats and a dome lamp in the forward cabin light her inside. They burn with her other lamps,
   at rest and under way.
 - **O** steps the wipers through interval, low, high and off, on a gamepad D-pad up. They clear

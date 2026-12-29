@@ -312,7 +312,8 @@ struct BridgeDisplay {
     static float figure(float tachometer) { return 10.f * std::floor(tachometer); }
 
     // In params[1].w, which holds a tachometer on the bridges with two engines.
-    static constexpr float triplePage = -1.f, plotterPage = -2.f, pilotPage = -2.25f, squallPage = -3.f;
+    static constexpr float triplePage = -1.f, plotterPage = -2.f, pilotPage = -2.25f, squallPage = -3.f,
+                           squallDials = -4.f;
     // What only the displays of Squall 33 show: her trim gauge from 0 to 1 (OutboardTilt::gauge), the hours of the day,
     // and the metres of anchor chain that are out.
     struct Aboard {

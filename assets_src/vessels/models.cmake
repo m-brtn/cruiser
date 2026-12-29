@@ -224,6 +224,10 @@ set(cruiser_vessels
     vessels/angler-prop-lod1.glb
     vessels/angler-prop-lod2.glb
     vessels/angler-prop-lod3.glb
+    vessels/angler-radio-cord-lod0.glb
+    vessels/angler-radio-cord-lod1.glb
+    vessels/angler-radio-cord-lod2.glb
+    vessels/angler-radio-cord-lod3.glb
     vessels/angler-remote-lod0.glb
     vessels/angler-remote-lod1.glb
     vessels/angler-remote-lod2.glb

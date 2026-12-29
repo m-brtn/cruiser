@@ -117,6 +117,8 @@ if(CRUISER_ISLES)
     # The yacht finishes stay: the Sport Cruiser and the helms share them.
     set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail|marine_squall|marine_saltwind400|marine_pilot_)|great-bay-(plants|relief)")
     list(FILTER finish_colors EXCLUDE REGEX "${unused}")
+    # Angler shares Gale 38's radio and Bowrider shares the stereo of Squall 33.
+    list(APPEND finish_colors materials/marine/marine_pilot_chart.png materials/marine/marine_squall_faces_a.png)
     list(FILTER finish_data EXCLUDE REGEX "${unused}")
     list(FILTER finish_files EXCLUDE REGEX "-garden|tern-spit|trial-ledge")
     # Keep the slots of the packed models, the tool rejects any others.
@@ -840,7 +842,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             water_materials water_hud water_controls water_pilot_views water_pilot_console water_pilot_rig water_pilot_surfaces
             water_pilot_equipment
             water_transom water_shaftlines water_express
-            water_instruments water_dials water_seats water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
+            water_instruments water_displays water_dials water_seats water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
             water_rig water_eelgrass water_turbo water_deflector water_slow_turn water_dry_prop water_astern water_heel water_roof
             water_heel_bowrider water_lamps_bowrider water_lamps water_drops
             water_bimini water_bimini_fleet water_gate water_gate_fleet water_gate_sound water_jet_gate water_jet_gate_sound

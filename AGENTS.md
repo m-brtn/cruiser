@@ -591,6 +591,13 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   `rig_vessels.py` binds the model's rods to the joints. A new boat adds her pair there. Tips move by centimetres. Run `whips`.
 - **Displays at a helm**: the importer puts the finish of the live displays first (`lead_with`), and `BridgeDisplay` finds it
   there. Keep the readings out of any finish that the rain uses.
+  Fixed displays draw power while the crew is aboard, even by day, with the engines stopped or in chase.
+  In `shaders/bridge.hlsl` light the LCD inside its bezel or just the luminous pixels of a dark screen.
+  Check the same unit before boarding and after leaving, at dawn, in shade and at night with `water_displays`.
+  Compare the captures with `python3 -B tools/check_displays.py build/release/checks/water_displays` (Pillow).
+- **Coiled microphone leads** use the Saltwind pack's `radio_cord` joints, `bind_cord` and `RadioCord.h`.
+  Keep both ends fixed and check the loop against the fittings as the boat pitches and turns.
+  Run `rib`, `water_displays` and `water_pilot_console`.
 - **The searchlight** is `SearchBeam.h`. The beam in the air shows only in haze. A new one needs its bulb in pure white and the
   place and size of its glass (`searchGlass` in `FleetLights.h`, `glass` in `LampGlares.h`), which shines from ahead and abeam.
 - **The anchor** falls, lies and digs in by forces, never by a recorded motion. `GroundTackle.h` moves the anchor as a rigid

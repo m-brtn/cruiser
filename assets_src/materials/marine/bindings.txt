@@ -30,6 +30,10 @@ vessels/angler-hull-lod0.qmodel "Angler / Cove" materials/marine/marine_angler.k
 vessels/angler-hull-lod1.qmodel "Angler / Cove" materials/marine/marine_angler.ktx2 -
 vessels/angler-hull-lod2.qmodel "Angler / Cove" materials/marine/marine_angler.ktx2 -
 vessels/angler-hull-lod3.qmodel "Angler / Cove" materials/marine/marine_angler.ktx2 -
+vessels/angler-station-lod0.qmodel "Pilot / Radio" materials/marine/marine_pilot_chart.ktx2 -
+vessels/angler-station-lod1.qmodel "Pilot / Radio" materials/marine/marine_pilot_chart.ktx2 -
+vessels/angler-station-lod2.qmodel "Pilot / Radio" materials/marine/marine_pilot_chart.ktx2 -
+vessels/angler-station-lod3.qmodel "Pilot / Radio" materials/marine/marine_pilot_chart.ktx2 -
 vessels/bowrider-drive-lod0.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
 vessels/bowrider-drive-lod1.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
 vessels/bowrider-drive-lod2.qmodel "Rivaro / Enamel" materials/marine/marine_rivaro.ktx2 -
@@ -42,17 +46,21 @@ vessels/bowrider-hull-lod0.qmodel "Cruiser / Gelcoat" materials/marine/marine_co
 vessels/bowrider-hull-lod0.qmodel "Cruiser / Lounge dials" materials/marine/marine_lounge_dials.ktx2 -
 vessels/bowrider-hull-lod0.qmodel "Cruiser / Lounge display" materials/marine/marine_lounge_dials.ktx2 -
 vessels/bowrider-hull-lod0.qmodel "Cruiser / Lounge trim" materials/marine/marine_lounge_a.ktx2 materials/marine/marine_lounge_n.ktx2
+vessels/bowrider-hull-lod0.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
 vessels/bowrider-hull-lod0.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
 vessels/bowrider-hull-lod1.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
 vessels/bowrider-hull-lod1.qmodel "Cruiser / Lounge dials" materials/marine/marine_lounge_dials.ktx2 -
 vessels/bowrider-hull-lod1.qmodel "Cruiser / Lounge display" materials/marine/marine_lounge_dials.ktx2 -
 vessels/bowrider-hull-lod1.qmodel "Cruiser / Lounge trim" materials/marine/marine_lounge_a.ktx2 materials/marine/marine_lounge_n.ktx2
+vessels/bowrider-hull-lod1.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
 vessels/bowrider-hull-lod1.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
 vessels/bowrider-hull-lod2.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
 vessels/bowrider-hull-lod2.qmodel "Cruiser / Lounge trim" materials/marine/marine_lounge_a.ktx2 materials/marine/marine_lounge_n.ktx2
+vessels/bowrider-hull-lod2.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
 vessels/bowrider-hull-lod2.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
 vessels/bowrider-hull-lod3.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
 vessels/bowrider-hull-lod3.qmodel "Cruiser / Lounge trim" materials/marine/marine_lounge_a.ktx2 materials/marine/marine_lounge_n.ktx2
+vessels/bowrider-hull-lod3.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
 vessels/bowrider-hull-lod3.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
 vessels/bowrider-lanyard-lod0.qmodel "Cruiser / Cordage" materials/marine/marine_braid_a.ktx2 materials/marine/marine_braid_n.ktx2
 vessels/bowrider-lanyard-lod1.qmodel "Cruiser / Cordage" materials/marine/marine_braid_a.ktx2 materials/marine/marine_braid_n.ktx2
@@ -89,18 +97,24 @@ vessels/jet-190-hull-lod0.qmodel "Cruiser / Gelcoat" materials/marine/marine_coa
 vessels/jet-190-hull-lod0.qmodel "Cruiser / Jet instruments" materials/marine/marine_console.ktx2 -
 vessels/jet-190-hull-lod0.qmodel "Cruiser / Jet legends" materials/marine/marine_scales.ktx2 -
 vessels/jet-190-hull-lod0.qmodel "Cruiser / Jet trim" materials/marine/marine_bluefin_a.ktx2 materials/marine/marine_bluefin_n.ktx2
+vessels/jet-190-hull-lod0.qmodel "Cruiser / Lounge trim" materials/marine/marine_lounge_a.ktx2 materials/marine/marine_lounge_n.ktx2
+vessels/jet-190-hull-lod0.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
 vessels/jet-190-hull-lod0.qmodel "Cruiser / Teak" materials/marine/marine_deck_a.ktx2 materials/marine/marine_deck_n.ktx2
 vessels/jet-190-hull-lod0.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
 vessels/jet-190-hull-lod1.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
 vessels/jet-190-hull-lod1.qmodel "Cruiser / Jet instruments" materials/marine/marine_console.ktx2 -
 vessels/jet-190-hull-lod1.qmodel "Cruiser / Jet legends" materials/marine/marine_scales.ktx2 -
 vessels/jet-190-hull-lod1.qmodel "Cruiser / Jet trim" materials/marine/marine_bluefin_a.ktx2 materials/marine/marine_bluefin_n.ktx2
+vessels/jet-190-hull-lod1.qmodel "Cruiser / Lounge trim" materials/marine/marine_lounge_a.ktx2 materials/marine/marine_lounge_n.ktx2
+vessels/jet-190-hull-lod1.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
 vessels/jet-190-hull-lod1.qmodel "Cruiser / Teak" materials/marine/marine_deck_a.ktx2 materials/marine/marine_deck_n.ktx2
 vessels/jet-190-hull-lod1.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
 vessels/jet-190-hull-lod2.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/jet-190-hull-lod2.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
 vessels/jet-190-hull-lod2.qmodel "Cruiser / Teak" materials/marine/marine_deck_a.ktx2 materials/marine/marine_deck_n.ktx2
 vessels/jet-190-hull-lod2.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
 vessels/jet-190-hull-lod3.qmodel "Cruiser / Gelcoat" materials/marine/marine_coat_a.ktx2 -
+vessels/jet-190-hull-lod3.qmodel "Cruiser / Squall dials" materials/marine/marine_squall_faces_a.ktx2 -
 vessels/jet-190-hull-lod3.qmodel "Cruiser / Teak" materials/marine/marine_deck_a.ktx2 materials/marine/marine_deck_n.ktx2
 vessels/jet-190-hull-lod3.qmodel "Cruiser / Vinyl" materials/marine/marine_vinyl_a.ktx2 materials/marine/marine_vinyl_n.ktx2
 vessels/jet-190-wheel-lod0.qmodel "Cruiser / Jet grip" materials/marine/marine_grip_a.ktx2 materials/marine/marine_grip_n.ktx2
