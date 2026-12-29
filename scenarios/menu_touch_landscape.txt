@@ -1,5 +1,5 @@
 # A wide phone uses the same left and right edges for both rows and for the tools.
-until menu_emblem == 1 60
+until menu_water == 1 60
 touch @scene
 until map_ready == 1 60
 wait .1
@@ -49,5 +49,5 @@ until map_ready == 1 60
 expect map_invalid == 0
 expect map_picked == 0
 touch 30 32
-until menu_emblem == 1 2
+until menu_water == 1 2
 quit

@@ -7,7 +7,6 @@
 #include "sections/Gloss.h"
 #include "sections/PilotSurfaces.h"
 
-#include <demo_emblem_shaders.h>
 #include <demo_sand_shaders.h>
 #include <quench/render/Renderer.h>
 #include <quench/water/Water.h>
@@ -65,15 +64,6 @@ constexpr Shot exterior[]{
     {4, 33, {-12, 4, 1.9}, {-11, .3, 1.5}, {0, 5, .85}, {0, 4.7, .85}},
 };
 
-// Home uses studio coordinates (x, height, z) in metres. Stay close to a
-// detail throughout each pass, even on a wide display.
-constexpr Shot glass[]{
-    {5, 47, {2.35, .61, 4.24}, {.78, .26, 3.8}, {-.11, .28, .37}, {-.44, .17, .54}},
-    {3.5f, 45, {-2.15, 3.8, .83}, {-1.35, 4.2, -.62}, {-.37, .1, .84}, {.81, .78, -.39}},
-    {4, 46, {4.7, 2.12, 1.35}, {3.23, 1.82, 1.95}, {1.33, 1.18, -1.53}, {1.92, 1.21, -1.73}},
-    {4.5f, 52, {3.15, .29, 3.47}, {1, .44, 3.6}, {1.8, .11, .83}, {1.15, .14, .76}},
-};
-
 struct Cue {
     int track;
     float time, fraction;
@@ -95,57 +85,33 @@ float ramp(float t, float a, float b) {
     return u * u * u * (10.f + u * (6.f * u - 15.f));
 }
 
-// Three marks in the same pool. The boat stays at the origin, the sails
-// and the empty patch beyond them face back down the studio.
-constexpr V signMark(18, 0, -6), settingsMark(28, 0, -4);
-const M turn = glm::scale(M(1), V(-1, 1, -1));
+// Home and Select Boat share the origin. Settings looks back across the pool.
+constexpr V settingsMark(28, 0, -4);
 
 struct Camera {
     V eye;
     glm::quat rotation;
-    float fov, glassLight, poolLight;
+    float fov, poolLight;
 
     M view() const { return glm::translate(glm::mat4_cast(glm::conjugate(rotation)), -eye); }
 
-    static Camera at(M view, float lens, float glass = 0, float pool = 0) {
+    static Camera at(M view, float lens, float pool = 0) {
         const M world = glm::inverse(view);
-        return {V(world[3]), glm::normalize(glm::quat_cast(world)), lens, glass, pool};
+        return {V(world[3]), glm::normalize(glm::quat_cast(world)), lens, pool};
     }
 
-    Camera approach(const Camera& from, float travel, float stern) const {
+    Camera approach(const Camera& from, float travel) const {
         const float u = ramp(travel, 0, 1);
         const float arch = 4 * u * (1 - u);
         // Ease out over open water. Dip the lens between subjects so the
         // ripples stay in view while the camera turns towards the next mark.
         const float distance = glm::distance(eye, from.eye);
         const float lift = std::min(distance * .09f, 1.65f);
-        // Clear the tower and the stern before turning across the pool from
-        // a cockpit or an aft view. The extra travel dies out at the sails.
-        const float aft = stern * (1 - u);
-        const V position = glm::mix(from.eye, eye, u) + arch * V(0, lift, aft - 1.35f * lift);
+        const V position = glm::mix(from.eye, eye, u) + arch * V(0, lift, -1.35f * lift);
         const auto aim = glm::slerp(from.rotation, rotation, u);
         const auto tilt = glm::angleAxis(-arch * std::min(.21f, distance * .019f), V(1, 0, 0));
         return {position, aim * tilt, glm::mix(from.fov, fov, u),
-                glm::mix(from.glassLight, glassLight, u), glm::mix(from.poolLight, poolLight, u)};
-    }
-
-    // Cull only if the entire sheet and its reflection have crossed a
-    // common edge. Include the transparent margin and a little wave travel.
-    bool seesSign(const M& pose, float aspect) const {
-        const M camera = view();
-        const float y = std::tan(.5f * fov), x = y * aspect;
-        int outside = 31;
-        for (float side : {-4.32f, 4.32f})
-            for (float end : {-2.79f, 2.79f})
-                for (float reflection : {-1.f, 1.f}) {
-                    auto corner = pose * glm::vec4(side, end, 0, 1);
-                    corner.y *= reflection;
-                    const V p(camera * corner);
-                    outside &= (p.x < p.z * x - .2f ? 1 : 0) | (p.x > -p.z * x + .2f ? 2 : 0) |
-                               (p.y < p.z * y - .2f ? 4 : 0) | (p.y > -p.z * y + .2f ? 8 : 0) |
-                               (p.z > .2f ? 16 : 0);
-                }
-        return outside == 0;
+                glm::mix(from.poolLight, poolLight, u)};
     }
 };
 
@@ -198,19 +164,19 @@ struct BoatShow::Studio {
     };
     std::vector<Part> parts;
     FleetLights fixtures;
-    render::SurfaceId marine{}, signGlass{};
-    ModelInstanceId sign{};
+    render::SurfaceId marine{};
     water::WaterDesc pool;
     water::Waves waves;
     water::Surface surface;
+    M deckPose{1}; // Hold the last onboard view while the boat is absent.
 
     // Studio approximation of an anchored craft. Fit the long waves under the waterplane.
     // The short ripples change the reflections without shaking the model or camera.
-    M afloat(float k, V mark = V(0)) {
+    M afloat(float k) {
         float height = 0, across = 0, along = 0;
         for (int j = -2; j <= 2; ++j) {
             for (int i = -1; i <= 1; ++i) {
-                const float h = surface.height({mark.x + i * k, mark.z + j * 2.f * k});
+                const float h = surface.height({i * k, j * 2.f * k});
                 height += h;
                 across += i * h;
                 along += j * h;
@@ -219,7 +185,7 @@ struct BoatShow::Studio {
         // Least squares on the symmetric grid. Allow a little less roll than the water slope.
         const float roll = .68f * std::atan(across / (10 * k));
         const float pitch = -std::atan(along / (60 * k));
-        const M origin = glm::translate(M(1), mark + V(0, height / 15, 0));
+        const M origin = glm::translate(M(1), V(0, height / 15, 0));
         return glm::rotate(glm::rotate(origin, pitch, V(1, 0, 0)), roll, V(0, 0, 1));
     }
 
@@ -356,7 +322,7 @@ struct BoatShow::Studio {
         if (model == ShowModel::Sport) boat.lamps = boatlamps::cruiserWhite(boat.lamps);
     }
     std::array<render::LightId, 12> lights{};
-    std::array<render::LightId, 14> strips{};
+    std::array<render::LightId, 4> strips{};
     std::optional<Camera> camera;
     Camera departure{};
     int index = -1, shot = -1, destination = chart;
@@ -366,11 +332,10 @@ struct BoatShow::Studio {
     V focus{};
     float fit = 1;
     int lastBoat = empty;
-    float travel = 1, duration = 1, stern = 0;
-    bool signInView = false;
+    float travel = 1;
     float elapsed = 0, waterTime = 0, blend = 0;
     int choice = 0;
-    bool complete = false, error = false, signVisible = false;
+    bool complete = false, error = false;
 
     // A few legacy modules receive their full-resolution sheets at runtime.
     // Keep references for the lifetime of the model cache. Paths here are string literals.
@@ -381,14 +346,6 @@ struct BoatShow::Studio {
     }
 
     void dress(std::string_view path, render::MaterialDesc& material) {
-        if (path == "yard/yard-flag-lod0.qmodel") {
-            material = {.surface = signGlass,
-                        .alphaCutoff = .5f,
-                        .shadows = ShadowMode::None,
-                        .textures = {sheet("menu/emblem.ktx2")},
-                        .name = "Studio / Twin sails"};
-            return;
-        }
         finish(path, material, marine);
         const auto name = material.name;
         if (path.starts_with("vessels/sport-cruiser-")) {
@@ -512,12 +469,14 @@ struct BoatShow::Studio {
             id = scene.addLight(desc);
     }
     void light(int n, render::LightDesc desc) { setLight(lights[n], desc); }
-    Camera poolCamera(float aspect, glm::vec2 sails);
+    Camera poolCamera() const;
+    void placeBoat(const M& pose, M& hull, bool cut, bool rib, int i, float t);
     Camera boatCamera(float aspect, glm::vec2 preview, M& hull);
     void lightPool(const Camera& view, float aspect);
     void illuminate(int i, float t, float u, float aspect) {
-        const bool rib = boat.type == FleetBoat::Squall;
-        const float k = showBoats[index].scale;
+        const auto& craft = showBoats[destination];
+        const bool rib = craft.model == ShowModel::Squall;
+        const float k = craft.scale;
         const bool rising = rib && i == 5;
         const float hall = !rib || i < 0 ? 1.f : i < 5 ? .16f : i == 12 ? 1.f - ramp(t, 1.45f, 2.52f) : 1.f;
         const auto power = [&](float start, float stop) {
@@ -525,7 +484,8 @@ struct BoatShow::Studio {
         };
         // Lift the softboxes clear of the expanded field of view on wide shots.
         // Preserve the irradiance on deck as their distance changes.
-        const bool exteriorView = !boat || (rib ? i < 0 || i == 5 || i == 12 : i == 0 || i == 4);
+        const bool exteriorView =
+            rib ? i < 0 || i == 5 || i == 12 : craft.model != ShowModel::Jet || i == 0 || i == 4;
         const float lift =
             (exteriorView ? 1.65f : 1.f + .65f * ramp(blend, 0, 1)) * std::clamp(1.78f / aspect, 1.f, 3.6f);
         for (int j = 0; j < 6; ++j) {
@@ -547,7 +507,7 @@ struct BoatShow::Studio {
                       .range = k * (n >= 10 ? 5.f : 14.f),
                       .innerAngle = .45f,
                       .outerAngle = 1.12f,
-                      .castsShadows = n < 10,
+                      .castsShadows = index >= 0 && n < 10,
                       .sourceRadius = radius * k});
         };
         const float flank = 46 * power(.6f, 2.4f) * (rib && i == 11 ? 1.6f : 1.f);
@@ -603,15 +563,6 @@ Result<void> BoatShow::init(app::App& app) {
                                            .name = "studio lamps and enamel"});
     if (!marine) return Error{marine.error()};
     m->marine = *marine;
-    const auto& emblem = shaders::demo_emblem;
-    auto sign = m->renderer->addSurface({.vertexShader = emblem.find("surface_vs"),
-                                        .fragmentShader = emblem.find("surface_fs"),
-                                        .basicFragmentShader = emblem.find("surface_basic_fs"),
-                                        .localShadowFragmentShader = emblem.find("surface_local_shadows_fs"),
-                                        .gbufferShader = emblem.find("surface_gbuffer_fs"),
-                                        .name = "studio glass"});
-    if (!sign) return Error{sign.error()};
-    m->signGlass = *sign;
     auto& pool = m->pool;
     pool.sea.windSpeed = 1.65f;
     pool.sea.windDirection = {.86f, .51f};
@@ -631,8 +582,6 @@ Result<void> BoatShow::init(app::App& app) {
     const float height = app.mobile() ? 3.6f : 1.f;
     const M floor = glm::translate(M(1), V(6, 1.42f * (height - 1), 0));
     m->models.addModel(m->models.loadModel("menu/cyclorama.qmodel"), glm::scale(floor, V(2.4f, height, 1.7f)));
-    m->sign = m->models.addModel(m->models.loadModel("yard/yard-flag-lod0.qmodel"), M(1), false);
-    m->models.setInstanceColor(m->sign, glm::vec4(1), {signMark.x, signMark.z, 0, 0});
     return {};
 }
 
@@ -642,17 +591,14 @@ float BoatShow::distance() const { return m->framing.distance; }
 float BoatShow::pitch() const { return m->framing.pitch; }
 glm::vec3 BoatShow::focus() const { return m->focus; }
 bool BoatShow::canRender() const { return m->complete || (m->camera && m->travel < 1 && !m->error); }
-float BoatShow::travel() const { return std::min(m->travel, m->fit); }
+float BoatShow::travel() const { return m->index >= 0 ? std::min(m->travel, m->fit) : m->travel; }
 float BoatShow::cameraX() const { return m->camera ? m->camera->eye.x : 0; }
-bool BoatShow::emblemInView() const { return m->signInView; }
-bool BoatShow::showingEmblem() const { return m->signVisible; }
-int BoatShow::emblemShot() const { return m->destination == emblem ? m->shot : -1; }
 bool BoatShow::failed() const { return m->error; }
 float BoatShow::time() const { return m->elapsed; }
 unsigned BoatShow::litCircuits() const { return m->fixtures.litCircuits(m->boat.lamps); }
 float BoatShow::overview() const { return ramp(m->blend, 0, 1); }
 
-void BoatShow::update(int destination, float dt, bool customize, int paint) {
+void BoatShow::update(int destination, bool home, float dt, bool customize, int paint) {
     m->choice = paint;
     if (destination != m->destination) {
         const int from = m->destination;
@@ -663,20 +609,21 @@ void BoatShow::update(int destination, float dt, bool customize, int paint) {
         if (destination < 0) m->lastBoat = empty;
         // A reversal starts at the actual lens position, even during an orbit.
         const bool trip = m->camera && from != chart && destination != chart && (from < 0 || destination < 0);
-        m->stern = 0;
-        if (trip) {
-            m->departure = *m->camera;
-            if (from >= 0 && m->departure.eye.z > 0) m->stern = 5.f + .52f * m->departure.eye.z;
-        }
+        if (trip) m->departure = *m->camera;
         m->travel = trip ? 0.f : 1.f;
-        m->duration = from >= 0 || destination >= 0 ? 1.45f : 1.16f;
         m->destination = destination;
-        if (destination < 0 && m->index < 0) m->elapsed = 0;
-        if (!trip) m->shot = -1;
+        m->elapsed = m->blend = 0;
+        m->shot = -1;
+        if (destination < 0) {
+            for (auto& id : m->lights) {
+                if (id) m->scene.removeLight(id);
+                id = {};
+            }
+        }
     }
-    // Leave the outgoing boat, her lights and the dry hull in place for
-    // the whole return. The incoming boat loads while the pool keeps moving.
-    const int index = destination >= 0 ? destination : m->travel < 1 ? m->index : empty;
+    // A home page has a camera destination, but no model, hull mask or lamps.
+    // Entering the picker loads the craft without starting a camera trip.
+    const int index = home || destination < 0 ? empty : destination;
     if (index != m->index) {
         m->fixtures.unload(m->scene);
         if (m->boat) m->boat.unload(m->models);
@@ -687,17 +634,12 @@ void BoatShow::update(int destination, float dt, bool customize, int paint) {
             m->assemble(showBoats[index].model);
         } else {
             m->pool.dryHull = {};
-            for (auto& id : m->lights) {
-                if (id) m->scene.removeLight(id);
-                id = {};
-            }
         }
-        m->shot = -1;
-        m->elapsed = m->blend = 0;
         m->complete = m->error = false;
     }
     m->manager.update();
     m->models.update();
+    const bool wasReady = m->complete;
     if (!m->complete && m->manager.idle()) {
         m->error = m->manager.stats().failed != 0;
         m->complete = !m->error;
@@ -705,10 +647,11 @@ void BoatShow::update(int destination, float dt, bool customize, int paint) {
     m->waterTime += dt;
     if (!m->complete) return;
     if (m->travel < 1) {
-        m->travel = std::min(1.f, m->travel + dt / m->duration);
+        m->travel = std::min(1.f, m->travel + dt / 1.45f);
         return;
     }
-    // Hold the current cut during a reversible camera move. Water keeps running.
+    // Hold the same frame on Home. The next visit resumes the reel here.
+    if (!wasReady || home || destination < 0) return;
     m->blend = std::clamp(m->blend + (customize ? dt : -dt) / .78f, 0.f, 1.f);
     if (m->fit < 1)
         m->fit = std::min(1.f, m->fit + dt / .42f);
@@ -716,49 +659,26 @@ void BoatShow::update(int destination, float dt, bool customize, int paint) {
         m->elapsed += dt;
 }
 
-Camera BoatShow::Studio::poolCamera(float aspect, glm::vec2 sails) {
-    if (destination != emblem) {
-        const V eye(.35f * std::sin(.13f * waterTime) - 1.4f, .49f, -4.5f);
-        return Camera::at(glm::lookAt(settingsMark + eye, settingsMark + V(.35f, -.32f, 0), V(0, 1, 0)), .48f, 0, 1);
-    }
-    const auto cue = play(glass, travel < 1 || index >= 0 ? 0.f : elapsed);
-    shot = cue.track;
-    const Shot& s = glass[cue.track];
-    const V eye = glm::mix(s.eye, s.end, cue.fraction);
-    const V target = glm::mix(s.target, s.to, cue.fraction);
-    const float span = 18.f / (s.lens * std::max(aspect, .92f));
-    const float dx = (2 * sails.x - 1) * aspect * span;
-    const float dy = (1 - 2 * sails.y) * span;
-    M view = glm::rotate(M(1), -std::atan(dx), V(0, 1, 0));
-    view = glm::rotate(view, std::atan(dy / std::sqrt(1 + dx * dx)), V(1, 0, 0));
-    view *= glm::lookAt(eye, target, V(0, 1, 0));
-    return Camera::at(glm::translate(view * turn, -signMark), 2 * std::atan(span), 1);
+Camera BoatShow::Studio::poolCamera() const {
+    const V eye(.35f * std::sin(.13f * waterTime) - 1.4f, .49f, -4.5f);
+    return Camera::at(glm::lookAt(settingsMark + eye, settingsMark + V(.35f, -.32f, 0), V(0, 1, 0)), .48f, 1);
 }
 
 void BoatShow::Studio::lightPool(const Camera& view, float aspect) {
-    // Studio estimates. The 42 by 25 mark has a three-unit margin on each side.
-    constexpr float unit = .18f, tilt = 1.12f;
-    const V centre(0, 12.5f * unit * std::cos(tilt) - .48f, 0);
-    const M pose = glm::rotate(glm::translate(afloat(1.f, signMark) * turn, centre), -tilt, V(1, 0, 0));
-    signInView = view.seesSign(pose, aspect);
-    const bool visible = destination == emblem || (signVisible && signInView);
-    if (visible != signVisible) models.setVisible(sign, visible);
-    if (visible) {
-        const M foot = glm::translate(pose, V(0, -15.5f * unit, 0));
-        models.setTransform(sign, glm::scale(foot, V(48 * unit / 3.6f, 31 * unit / 2.1f, 1)), !signVisible);
+    if (view.poolLight <= 0) {
+        for (auto& id : strips) {
+            if (id) scene.removeLight(id);
+            id = {};
+        }
+        return;
     }
-    signVisible = visible;
-
-    const float crossing = 4 * view.glassLight * std::max(0.f, 1 - view.poolLight - view.glassLight);
     const auto strip = [&](int n, V from, float power, float radius) {
-        const bool settings = n >= 8;
-        const V mark = settings ? settingsMark : signMark;
-        const V aim(0, 0, n == 3 || n == 11 ? 3.5f : 1.f);
+        const V aim(0, 0, n == 3 ? -3.5f : -1.f);
         setLight(strips[n], {.type = LightType::Spot,
                             .color = V(1),
-                            .intensity = power * (settings ? view.poolLight : view.glassLight),
-                            .position = mark + V(turn * glm::vec4(from, 0)),
-                            .direction = glm::normalize(V(turn * glm::vec4(aim - from, 0))),
+                            .intensity = power * view.poolLight,
+                            .position = settingsMark + from,
+                            .direction = glm::normalize(aim - from),
                             .range = 24.f,
                             .innerAngle = .38f,
                             .outerAngle = 1.15f,
@@ -766,59 +686,13 @@ void BoatShow::Studio::lightPool(const Camera& view, float aspect) {
                             .sourceRadius = radius});
     };
     const float span = std::min(aspect, 2.f);
-    if (view.glassLight > 0) {
-        strip(0, {2.6f * span, 2.65f, -7.5f}, 1.8f, .95f);
-        strip(1, {-.9f * span, 1.5f, -10.5f}, .6f, 1.1f);
-        strip(2, {-3.05f * span, .75f, -9.5f}, .4f, 1.15f);
-        strip(3, {-.88f * span, 1.25f, .9f}, .1f, .62f);
-        strip(4, {2.4f, 3.2f, 4.5f}, .8f, 1.25f);
-        strip(5, {-3.1f, 1.6f, 1.4f}, .55f, .75f);
-        strip(6, {-.62f, .81f, -1.32f}, .24f, .83f);
-        strip(7, {1.28f, .5f, -1.04f}, .16f, .69f);
-    }
-    if (view.poolLight > 0) {
-        strip(8, {-3.4f + 2.4f * span, 1.45f, -8.f}, aspect < 1 ? 6.f : 14.f, 1.25f);
-        strip(9, {-3.7f - 2.6f * span, 1.3f, -9.f}, aspect < 1 ? 3.f : 6.f, 1.35f);
-        strip(10, {-5.6f - 2.2f * span, .85f, -12.f}, 4.f, 1.15f);
-        strip(11, {-1.f, 1.2f, .7f}, .4f, .92f);
-    }
-    // Keep a trail of broken reflections across the dark water between marks.
-    if (crossing > 0) {
-        for (int j = 0; j < 2; ++j) {
-            const V at = j ? V(12.8f, 2.6f, .4f) : V(9, 1.7f, 2.4f);
-            setLight(strips[12 + j], {.type = LightType::Spot,
-                                      .color = V(1),
-                                      .intensity = crossing * (j ? 9.f : 29.f),
-                                      .position = at,
-                                      .direction = glm::normalize(V(0, -at.y, -6)),
-                                      .range = 20.f,
-                                      .innerAngle = .4f,
-                                      .outerAngle = 1.1f,
-                                      .castsShadows = false,
-                                      .sourceRadius = .9f});
-        }
-    }
-    for (int n = 0; n < int(strips.size()); ++n) {
-        if (strips[n] && (n >= 12 ? crossing : n >= 8 ? view.poolLight : view.glassLight) == 0) {
-            scene.removeLight(strips[n]);
-            strips[n] = {};
-        }
-    }
+    strip(0, {3.4f - 2.4f * span, 1.45f, 8.f}, aspect < 1 ? 6.f : 14.f, 1.25f);
+    strip(1, {3.7f + 2.6f * span, 1.3f, 9.f}, aspect < 1 ? 3.f : 6.f, 1.35f);
+    strip(2, {5.6f + 2.2f * span, .85f, 12.f}, 4.f, 1.15f);
+    strip(3, {1.f, 1.2f, -.7f}, .4f, .92f);
 }
 
-Camera BoatShow::Studio::boatCamera(float aspect, glm::vec2 preview, M& hull) {
-    const bool rib = boat.type == FleetBoat::Squall;
-    const auto shots = rib  ? std::span<const Shot>(squall)
-                       : boat ? std::span<const Shot>(jet)
-                              : std::span<const Shot>(exterior);
-    const auto [track, t, u] = play(shots, elapsed);
-    const Shot& s = shots[track];
-    const bool cut = track != shot;
-    shot = track;
-    // Keep the detail cue numbers of the original Squall reel after its new exterior pass.
-    const int i = rib ? track - 1 : track;
-    illuminate(i, t, u, aspect);
-    const M pose = afloat(showBoats[index].scale);
+void BoatShow::Studio::placeBoat(const M& pose, M& hull, bool cut, bool rib, int i, float t) {
     auto custom = boatlamps::custom({}, boat.lamps, boatlamps::turn(pose));
     custom.w += choice * livery::studioFlag;
     for (const auto& part : parts) {
@@ -847,22 +721,44 @@ Camera BoatShow::Studio::boatCamera(float aspect, glm::vec2 preview, M& hull) {
         models.setTransform(boat.models[0][FleetBoat::Gear + int(Rib::Door)],
                                pose * glm::translate(open, -pin - Rib::packOrigin), cut);
     }
+}
+
+Camera BoatShow::Studio::boatCamera(float aspect, glm::vec2 preview, M& hull) {
+    const auto& craft = showBoats[destination];
+    const bool rib = craft.model == ShowModel::Squall;
+    const bool tower = craft.model == ShowModel::Jet;
+    const bool fleet = rib || tower;
+    const auto shots = rib   ? std::span<const Shot>(squall)
+                       : tower ? std::span<const Shot>(jet)
+                               : std::span<const Shot>(exterior);
+    const auto [track, t, u] = play(shots, elapsed);
+    const Shot& s = shots[track];
+    const bool cut = track != shot;
+    shot = track;
+    // Keep the detail cue numbers of the original Squall reel after its new exterior pass.
+    const int i = rib ? track - 1 : track;
+    illuminate(i, t, u, aspect);
+    if (index >= 0) {
+        surface.evaluate(waves, waterTime);
+        deckPose = afloat(craft.scale);
+        placeBoat(deckPose, hull, cut, rib, i, t);
+    }
     const auto world = [&](V p) {
-        if (boat) return V(p.x, p.z, p.y - (rib ? 5.2f : 2.9f));
-        return showBoats[index].scale * V(p.x, p.z, p.y - 5.f);
+        if (fleet) return V(p.x, p.z, p.y - (rib ? 5.2f : 2.9f));
+        return craft.scale * V(p.x, p.z, p.y - 5.f);
     };
     V eye = world(glm::mix(s.eye, s.end, u)), target = world(glm::mix(s.target, s.to, u));
     if (rib && i == 11) {
         eye += 4.f * u * (1 - u) * V(.15f, 0, .2f);
         target += 4.f * u * (1 - u) * V(-.005f, 0, .05f);
     }
-    const bool wide = !boat ? i != 1 : rib ? i < 0 || i == 5 || i == 12 : i == 0 || i == 4;
-    const bool pilot = showBoats[index].model == ShowModel::Pilot;
+    const bool wide = !fleet ? i != 1 : rib ? i < 0 || i == 5 || i == 12 : i == 0 || i == 4;
+    const bool pilot = craft.model == ShowModel::Pilot;
     // Look past the name and keep the stern lights clear of the specifications.
-    const bool astern = (!boat && i == 2) || (boat && !rib && i == 4);
+    const bool astern = (!fleet && i == 2) || (tower && i == 4);
     float margin = !wide ? 1.f : astern ? 1.28f : pilot ? 1.24f : 1.11f;
-    if (track == 0 && (!boat || rib)) {
-        const auto model = showBoats[index].model;
+    if (track == 0 && (!fleet || rib)) {
+        const auto model = craft.model;
         margin = pilot ? 1.12f : model == ShowModel::Cay ? 1.01f : model == ShowModel::Bowrider ? .91f : .95f;
     }
     float fov = 2 * std::atan(18.f * margin / (s.lens * std::clamp(aspect, .54f, 16.f / 9.f)));
@@ -890,13 +786,13 @@ Camera BoatShow::Studio::boatCamera(float aspect, glm::vec2 preview, M& hull) {
         eye = target + framing.distance * (std::cos(framing.pitch) * bearing + V(0, std::sin(framing.pitch), 0));
     }
     focus = target;
-    lastBoat = index;
+    lastBoat = destination;
     M view = glm::lookAt(eye, target, V(0, 1, 0));
-    if ((rib && i >= 7 && i <= 10) || (boat && !rib && i == 2)) view *= glm::inverse(pose);
+    if ((rib && i >= 7 && i <= 10) || (tower && i == 2)) view *= glm::inverse(deckPose);
     if (blend > 0) {
         // Orbit along the shorter arc so a move from astern never cuts across the hull.
-        const float k = showBoats[index].scale, mix = ramp(blend, 0, 1);
-        const bool plane = showBoats[index].model == ShowModel::Cay;
+        const float k = craft.scale, mix = ramp(blend, 0, 1);
+        const bool plane = craft.model == ShowModel::Cay;
         const M from = glm::inverse(view);
         const V axis(from[2]);
         const float yaw = std::atan2(axis.x, -axis.z);
@@ -905,7 +801,6 @@ Camera BoatShow::Studio::boatCamera(float aspect, glm::vec2 preview, M& hull) {
         const V direction(std::sin(angle) * std::cos(pitch), std::sin(pitch), -std::cos(angle) * std::cos(pitch));
         const float distance = glm::distance(eye, target);
         const float lens = 2 * std::atan(.52f / std::clamp(aspect, .54f, 1.78f));
-        const bool tower = boat.type == FleetBoat::Jet;
         const float radius = k * (pilot ? 15.6f : plane ? 12.6f : tower ? 13.9f : 13.5f);
         const V centre = k * V(0, pilot ? 1.65f : plane || tower ? 1.36f : 1.05f, 0);
         target = glm::mix(V(from[3]) - distance * axis, centre, mix);
@@ -940,21 +835,19 @@ void BoatShow::conditions(app::App& app, const DepartureWeather* weather, int lo
 
 const ConditionsView* BoatShow::conditions() const { return m->weather ? &*m->weather : nullptr; }
 
-void BoatShow::render(app::Frame& frame, glm::vec2 preview, glm::vec2 sails) {
+void BoatShow::render(app::Frame& frame, glm::vec2 preview) {
     if (m->weather) return m->weather->render(*m->renderer, frame);
     const float aspect = float(frame.width) / float(frame.height);
-    m->surface.evaluate(m->waves, m->waterTime);
     M hull(1);
     const int last = m->shot;
     const bool boat = m->index >= 0 && m->complete;
     Camera target{};
-    if (boat) target = m->boatCamera(aspect, preview, hull);
-    if (m->destination < 0) target = m->poolCamera(aspect, sails);
+    if (m->complete) target = m->destination < 0 ? m->poolCamera() : m->boatCamera(aspect, preview, hull);
     const bool cut = !m->camera || (m->travel >= 1 && last != m->shot);
     if (!m->complete)
         m->camera = m->departure;
     else if (m->travel < 1)
-        m->camera = target.approach(m->departure, m->travel, m->stern);
+        m->camera = target.approach(m->departure, m->travel);
     else
         m->camera = target;
     const auto& camera = *m->camera;

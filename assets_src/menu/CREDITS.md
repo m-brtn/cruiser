@@ -7,8 +7,8 @@ The boats use the [game's models](../vessels/CREDITS.md).
 
 The [music and button sounds](../sounds/CREDITS.md#main-menu) ship with the native game.
 
-The home page uses the [Saltwind twin sails](https://github.com/m-brtn/saltmarsh/blob/c964457/Library/icons/emblem.svg)
-on the [yard-flag print surface](../yard/CREDITS.md) from `saltwind-yard`. The linear
+The archived home page study used the [Saltwind twin sails](https://github.com/m-brtn/saltmarsh/blob/c964457/Library/icons/emblem.svg)
+on the [yard-flag print surface](../yard/CREDITS.md) from `saltwind-yard`. The game no longer builds this texture. The linear
 `emblem.png` stores the edge normal in red and green, roughness in blue and
 signed distance in alpha. The glass uses a softened distance field in the original
 view box, with zero at half alpha and a range of ±1.6 units. Keep the mip chain

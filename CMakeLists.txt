@@ -225,9 +225,7 @@ if(NOT EMSCRIPTEN)
     quench_cook_assets(cruiser_stage SOURCE_DIR assets_src MODELS menu/cyclorama.glb
         TEXTURES menu/makers.png menu/swatches.png
         TEXTURE_FORMAT bc7 FILES menu/CREDITS.md)
-    # Block compression shows up as steps in the glass at macro distances.
-    quench_cook_assets(cruiser_emblem SOURCE_DIR assets_src DATA_TEXTURES menu/emblem.png TEXTURE_FORMAT rgba8)
-    list(APPEND menu_assets cruiser_stage cruiser_emblem)
+    list(APPEND menu_assets cruiser_stage)
 endif()
 # The licences the About panel shows, copied into the demo's assets.
 quench_cook_assets(cruiser_licences SOURCE_DIR ${quench_SOURCE_DIR} FILES LICENSE THIRD_PARTY_LICENSES)
@@ -467,8 +465,6 @@ quench_add_shaders(cruiser NAME demo_hull SOURCE shaders/hull.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_bulkhead SOURCE shaders/bulkhead.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
-quench_add_shaders(cruiser NAME demo_emblem SOURCE shaders/emblem.hlsl
-    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 
@@ -634,7 +630,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         set_tests_properties(${touch} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
     # The main menu, which scripted runs skip without --menu.
-    set(menu_tests menu menu_quit menu_emblem menu_transition menu_touch menu_touch_landscape menu_settings menu_hdr menu_boats
+    set(menu_tests menu menu_quit menu_pool menu_transition menu_touch menu_touch_landscape menu_settings menu_hdr menu_boats
                    menu_customize menu_conditions menu_pilot isles_pilot isles_pilot_rain
                    menu_archipelago menu_map menu_layers menu_audio)
     foreach(menu IN LISTS menu_tests)

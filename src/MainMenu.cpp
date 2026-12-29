@@ -1,13 +1,12 @@
 #include "MainMenu.h"
 #include "ConditionsView.h"
+#include "MenuAtlas.h"
 
 #include "sections/CruiserMenu.h"
 
 #include <demo_menu_shaders.h>
 
 #include <quench/app/Input.h>
-#include <quench/assets/Texture.h>
-#include <quench/core/FileSystem.h>
 #include <quench/core/Jobs.h>
 #include <quench/core/Log.h>
 #include <quench/gpu/CommandBuffer.h>
@@ -205,24 +204,9 @@ Result<void> MainMenu::init(App& app) {
         device.createTexture({.format = gpu::TextureFormat::Rgba8Unorm, .width = 1, .height = 1, .name = "blank"});
     if (!blank) return Error{blank.error()};
     m_blank = std::move(*blank);
-    const auto loadAtlas = [&](const char* path, gpu::Texture& atlas) -> Result<void> {
-        auto file = fs::readAsset(path);
-        if (!file) return Error{file.error()};
-        auto prepared = assets::prepareTexture(*file, {});
-        if (!prepared) return Error{prepared.error()};
-        const auto& image = prepared->image;
-        auto created = device.createTexture(
-            {.width = image.width, .height = image.height, .mipLevels = image.mipLevels, .name = path});
-        if (!created) return Error{created.error()};
-        atlas = std::move(*created);
-        for (unsigned i = 0; i < image.mipLevels; ++i)
-            if (auto result = device.upload({.texture = atlas, .mipLevel = i}, std::as_bytes(image.level(i))); !result)
-                return result;
-        return {};
-    };
-    if (auto result = loadAtlas("menu/makers.ktx2", m_makers); !result) return result;
+    if (auto result = loadMenuAtlas(device, "menu/makers.ktx2", m_makers); !result) return result;
     if (!app.mobile()) {
-        if (auto result = loadAtlas("menu/swatches.ktx2", m_swatches); !result) return result;
+        if (auto result = loadMenuAtlas(device, "menu/swatches.ktx2", m_swatches); !result) return result;
     }
     m_chart.prepare(app, sceneCount);
     m_show = std::make_unique<BoatShow>(app);
@@ -276,30 +260,40 @@ void MainMenu::go(State state) {
     m_since = 0;
 }
 
-void MainMenu::layoutPhone(Rect safe) {
+void MainMenu::layoutPhone(Rect safe, Rect homeArea) {
     const bool portrait = m_window.y > m_window.x;
     const float h = safe.size().y;
     const float gap = h < 620 ? 6.f : 9.f;
     const float height = h < 620 ? 44.f : 50.f;
+    // Home and the boat picker use the same lens, including the space
+    // reserved for the name and specifications when the boat appears.
+    const float top = safe.min.y + height;
+    const float title = top + (portrait ? 22.f : 12.f);
+    const float titleSize =
+        portrait ? std::min(40.f, .105f * safe.size().x) : std::clamp(.05f * safe.size().x, 25.f, 32.f);
+    m_browseView = {portrait ? title + 2.5f * titleSize : top, safe.max.y - height - (portrait ? 54 + gap : 0)};
+    const int n = livery::count(showBoats[m_boat].model);
+    const float side = std::min(56.f, (safe.size().x - gap * (n - 1)) / n);
+    const Point paint(safe.min.x, safe.max.y - side - 34);
+    m_paintView = {m_browseView.x, paint.y};
+    if (m_page == Page::Home) {
+        const float width = std::min(homeArea.size().x, 300.f);
+        const float x = homeArea.center().x - .5f * width;
+        const float button = homeArea.size().y < 620 ? 44.f : 50.f;
+        const float between = homeArea.size().y < 620 ? 6.f : 9.f;
+        const float spare = homeArea.size().y - 4 * button - 2 * between;
+        const float select = homeArea.min.y + (portrait ? .62f : .82f) * spare;
+        m_cards[SelectBoat] = Rect::at({x, select}, {width, button});
+        m_cards[SelectScene] = Rect::at({x, select + button + between}, {width, button});
+        m_cards[Start] = Rect::at({x, homeArea.max.y - 2 * button - between}, {width, button});
+        m_cards[Settings] = Rect::at({x, homeArea.max.y - button}, {width, button});
+        return;
+    }
     // Both rows of a picker follow the safe edges, even on a wide phone.
     float width = safe.size().x;
-    if (m_page == Page::Home) width = std::min(width, 300.f);
     if (m_page == Page::Conditions)
         width = std::min(width, portrait ? 420.f : std::clamp(width * .58f, 334.f, 540.f));
     const float x = m_page == Page::Conditions ? safe.min.x : safe.center().x - .5f * width;
-    if (m_page == Page::Home) {
-        // Frame the point of interest above the first pair of controls.
-        const float spare = h - 4 * height - 2 * gap;
-        const float room = (portrait ? .62f : .82f) * spare;
-        const float select = safe.min.y + room;
-        m_sails = {safe.center().x, safe.min.y + .60f * room};
-        m_sails /= m_window;
-        m_cards[SelectBoat] = Rect::at({x, select}, {width, height});
-        m_cards[SelectScene] = Rect::at({x, select + height + gap}, {width, height});
-        m_cards[Start] = Rect::at({x, safe.max.y - 2 * height - gap}, {width, height});
-        m_cards[Settings] = Rect::at({x, safe.max.y - height}, {width, height});
-        return;
-    }
     m_cards[kBackRow] = Rect::at(safe.min, Point(height));
     m_titleSize = portrait ? std::min(.09f * width, 34.f) : std::clamp(.07f * h, 22.f, 30.f);
     if (m_page == Page::Conditions) {
@@ -314,22 +308,14 @@ void MainMenu::layoutPhone(Rect safe) {
         m_titleSize = portrait ? std::min(27.f, (width - 2 * height - 16) * .15f) : 22.f;
         m_title = {safe.center().x, row + .5f * (height - m_titleSize) - 10};
     } else {
-        // Compute both camera frames on both pages. A tap can reverse the same
-        // orbit at any point, and the phone can rotate while it is in flight.
-        const float top = m_cards[kBackRow].max.y;
-        m_title = {safe.min.x, top + (portrait ? 22.f : 12.f)};
-        m_titleSize = portrait ? std::min(40.f, .105f * width) : std::clamp(.05f * width, 25.f, 32.f);
-        const int n = livery::count(showBoats[m_boat].model);
-        const float side = std::min(56.f, (width - gap * (n - 1)) / n);
-        const Point paint(safe.min.x, safe.max.y - side - 34);
+        m_title = {safe.min.x, title};
+        m_titleSize = titleSize;
         if (portrait) {
             m_specs = Rect::at({x, safe.max.y - 54}, {width, 54});
             row = m_specs.min.y - gap - height;
         } else {
             m_specs = Rect::at({x + height + gap, row}, {width - 2 * (height + gap), height});
         }
-        m_browseView = {portrait ? m_title.y + 2.5f * m_titleSize : top, row};
-        m_paintView = {m_browseView.x, paint.y};
         m_paintHeading = Rect::around(paint + Point(60, 28), {340, 196});
         if (m_page == Page::Customize) {
             for (int i = 0; i < n; ++i)
@@ -377,12 +363,10 @@ void MainMenu::layout(const App& app) {
     m_single = app.mobile();
     if (m_single) {
         // The system safe area already excludes the notch and the home indicator.
-        const Point pad = m_page == Page::Home ? Point(x, inset) : tall ? Point(12) : Point(8, 10);
-        layoutPhone({corner + pad, corner + Point(w, h) - pad});
-    } else if (m_page == Page::Home) {
-        const float left = m_cards[SelectBoat].max.x + gap;
-        m_sails = {.5f * (left + corner.x + w) / m_window.x, .48f};
-    } else {
+        const Point pad = tall ? Point(12) : Point(8, 10);
+        const Point edge = corner + Point(w, h);
+        layoutPhone({corner + pad, edge - pad}, {corner + Point(x, inset), edge - Point(x, inset)});
+    } else if (m_page != Page::Home) {
         m_cards[kBackRow] = Rect::at(corner + Point(x, inset), {width, height});
         if (canCustomize()) m_cards[kCustomizeRow] = Rect::at(corner + Point(x, inset + stride + rowGap), {width, height});
         m_title = corner + Point(stage, inset);
@@ -461,7 +445,7 @@ bool MainMenu::showingStudio() const {
     return m_show->canRender() || (m_behind && m_show->displayedBoat() >= 0 && !m_show->failed());
 }
 glm::vec2 MainMenu::studioView() const {
-    if (!m_single || !m_show || (m_page != Page::Boats && m_page != Page::Customize)) return {0, 1};
+    if (!m_single || !m_show) return {0, 1};
     return glm::mix(m_browseView, m_paintView, m_show->overview()) / m_window.y;
 }
 bool MainMenu::showingChart() const { return m_page == Page::Scenes && leaving() < .5f && m_chart.ready(m_preview); }
@@ -1015,11 +999,11 @@ void MainMenu::update(App& app, double frameDt) {
         }
         if (m_show) {
             const bool customize = m_page == Page::Customize;
+            const bool atHome = m_page == Page::Home && !m_settings;
             const int destination = m_page == Page::Scenes ? BoatShow::chart
-                                    : m_page == Page::Boats || customize ? m_boat
-                                    : m_page == Page::Home && !m_settings ? BoatShow::emblem
-                                                                          : BoatShow::empty;
-            m_show->update(destination, dt, customize, m_graphics->paint[showBoats[m_boat].model]);
+                                  : atHome || m_page == Page::Boats || customize ? m_boat
+                                                                                 : BoatShow::empty;
+            m_show->update(destination, atHome, dt, customize, m_graphics->paint[showBoats[m_boat].model]);
             m_show->conditions(app, m_page == Page::Conditions ? &m_graphics->weather : nullptr, m_preview,
                                m_chart.departure(m_preview).value_or(MenuChart::starts[m_preview]), dt);
         }
@@ -1631,7 +1615,7 @@ void MainMenu::render(App& app, app::Frame& frame) {
         // Swapchain textures are not always sampleable. Keep a sharp source for both passes.
         app::Frame backdrop{frame.commands, m_behind, frame.format, size.x, size.y, m_hdr.output(frame.output)};
         if (studio)
-            m_show->render(backdrop, studioView(), m_sails);
+            m_show->render(backdrop, studioView());
         else
             renderPage(backdrop);
         if (m_previous) blendBackdrop(backdrop, false);
@@ -1738,12 +1722,9 @@ std::optional<double> MainMenu::scenarioValue(std::string_view name) const {
         if (name == "preview_rain") return m_show->conditions()->drops;
         if (name == "preview_snow") return m_show->conditions()->flakes;
     }
-    if (name == "menu_emblem") return showingStudio() && m_show->showingEmblem();
     if (name == "menu_transition") return showingStudio() ? std::min(m_crossing, m_show->travel()) : m_crossing;
     if (name == "menu_dissolve") return bool(m_previous);
     if (name == "menu_camera_x") return showingStudio() ? m_show->cameraX() : 0;
-    if (name == "menu_emblem_in_view") return showingStudio() && m_show->emblemInView();
-    if (name == "menu_emblem_shot") return showingStudio() ? m_show->emblemShot() : -1;
     if (name == "map_scene") return onMap() ? m_preview : -1;
     if (m_graphics) {
         const auto& w = m_graphics->weather;
