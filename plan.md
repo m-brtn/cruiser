@@ -23,20 +23,28 @@ of new and updated models and how to check it in the game.
   [How the tilt works](README.md#raise-the-outboards) · [Its motion](src/sections/OutboardTilt.h) · [Its sound](src/sections/OutboardSound.h)
 
 - [ ] **Finish the main menu.** Try the black menu and the live studio in the game.
-  - [x] **Choose a craft and a departure.** Keep Start above Select Boat and Select Scene.
+  - [x] **Choose a craft and a departure.** Keep Start above Select Boat and Select Scene on desktop.
+  - [x] **Fit the menu to a phone.** Place the two selectors below the logo and keep Start and Settings
+    on the home page. Put Back and Customize at the top of each picker. Browse at the bottom.
+    Pinch to zoom the chart. [Phone controls](README.md#main-menu) · [Portrait](scenarios/menu_touch.txt) · [Landscape](scenarios/menu_touch_landscape.txt)
   - [x] **Choose the departure.** Pick open water on the relief map or chart and start in one craft.
     Keep the yard and its boats in place.
   - [x] **Float the craft in the studio.** Use the night lights at berth, animate the selection and close
     the progress bar before the squares turn.
-  - [x] **Share the studio water and navigation.** Keep the water empty outside Select Boat and show
-    a full-screen map in Select Scene. Change maps with the arrows and keep the view steady on hover.
-  - [x] **Group Settings and Quit at the bottom left.** Open graphics over the water. Light the focused button
+  - [x] **Share the studio water and navigation.** Float the twin sails without lettering on the home page.
+    Follow the glowing edges of the dark glass in [four close passes](scenarios/menu_emblem.txt).
+    [Move one camera across the pool](scenarios/menu_transition.txt) and let the player turn back partway.
+    Keep the sails and their reflection until both are out of frame.
+    Keep the water empty in Settings and Conditions. Show a full-screen map in Select Scene.
+    Change maps with the arrows and keep the view steady on hover.
+  - [x] **Group Settings and Quit at the bottom left on desktop.** Open graphics over the water. Light the focused button
     in place and shorten the mouse cue. Keep keyboard and gamepad cues at their usual volume.
   - [x] **Centre the departure.** Use a clear starting point in each scene. Put the zoom and layer buttons on the
     right and give controllers a guide below the map.
-  - [x] **Keep settings navigation on the left.** Put Graphics and Controls in the main area. Use mint for Start
+  - [x] **Keep settings navigation on the left on desktop and below the list on phones.** Use mint for Start
     and loading and pink for Quit.
-  - [x] **Start from the map.** Pick open water and launch in one step from the left column. Back keeps the marker.
+  - [x] **Start from Home.** Keep Back at the top left on inner pages. Retain the craft, finish,
+    conditions and chart marker on return. Centre the labels by the height of the capitals.
   - [x] **Choose a finish in the studio.** Include Angler, move to a steady view in Customize and carry each
     craft's paint into Free cruise. Show texture samples in wide windows.
   - [x] **Choose the conditions on the chart.** Show each map under five skies from one camera.
@@ -44,7 +52,10 @@ of new and updated models and how to check it in the game.
   - [x] **Calibrate HDR in Settings.** Compare paper white with the chosen peak brightness.
     Keep the setting through departure and adapt to the display's available range.
     [HDR output](README.md#hdr-output) · [Calibration check](scenarios/menu_hdr.txt)
-  - [ ] **Try it on a phone, with a real gamepad and on an HDR display.** Nobody has.
+  - [ ] **Check the full menu on a phone, with a real gamepad and on an HDR display.**
+    [Cold launch with HDR Auto and departure](devlog/2026-12-29.md#iphone-menu-startup) passed on iPhone.
+    Try pinch and pan by hand and check the calibration pattern by eye.
+  - [ ] **Profile memory warnings on iPhone during departure.** Measure the peak while warming the first frames.
 
   [How it works](README.md#main-menu) · [Studio checks](devlog/2026-12-28.md#the-menu-studio)
 
@@ -173,9 +184,9 @@ drives on the speedboat when sizing per-engine state and effects.
 
   [Listen to the water](README.md#listen-to-the-water) · [Contact](src/sections/WaveContact.h) · [Sound rules](AGENTS.md#water-against-the-hull)
 
-- [ ] **Rain, runoff and working wipers across the fleet.** Squall 33 has the running water, the wet view and the wipers. Bring
-  them to the other boats one at a time, each with the [boat-water skill](.agents/skills/boat-water/SKILL.md). After the
-  new boats, start at the helm of Sport Cruiser. Her [wipers stay parked](devlog/2026-12-22.md#the-sport-cruisers-glasshouse), and the
+- [ ] **Rain, runoff and working wipers across the fleet.** Squall 33 and Angler have the running water, the wet view and the wipers.
+  Bring them to the other boats one at a time, each with the [boat-water skill](.agents/skills/boat-water/SKILL.md) and a table in
+  [`BoatGlass.h`](src/sections/BoatGlass.h). After the new boats, go on with the helm of Sport Cruiser. Her [wipers stay parked](devlog/2026-12-22.md#the-sport-cruisers-glasshouse), and the
   [shared drops](README.md#water-on-the-boats) on her glass form and dry in place.
 
   - [ ] **Record the view from the wheel.** Match real footage of a marine windscreen in drizzle, heavy rain

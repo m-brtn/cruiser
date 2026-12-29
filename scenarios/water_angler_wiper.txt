@@ -1,0 +1,64 @@
+# Rain and a sea on the console of the Angler: under her hardtop the glass stays nearly dry at rest and gets wet under way. The
+# wiper clears it and parks, a sea runs off, and the Squall 33 has her own glass after a change of boats.
+section water
+set warm_engines 1
+windows off
+set quality medium
+set cruise angler
+until outboard_ready == 1 15
+until assets_loading == 0 60
+set sea calm
+set wind 3
+set sky rain
+set time_of_day 14
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 90
+set helm_hud 0
+set rider_view 1
+wait .3
+expect wipers == 0
+expect wiper_way == 0
+wait 2
+expect glass_water < .01
+set glass_wet .10
+wait 1.5
+expect glass_drops > 1000
+expect glass_water > .02
+capture rain.png
+# The key steps through interval, low, high and off.
+tap O
+wait .1
+expect wipers == 1
+tap O
+wait 2.7
+expect wipers == 2
+capture wiped.png
+tap O
+wait .1
+expect wipers == 3
+tap O
+wait .1
+expect wipers == 0
+until wiper_way == 0 3
+# A sea over the bow wets the glass and leaves it by itself.
+set sea_over 2.5
+wait .8
+expect glass_water > .1
+capture sea.png
+wait 3
+expect glass_water < .1
+set rider_view 0
+camera 250 24 3.6
+wait .3
+set sea_over 2.5
+wait .9
+capture deck.png
+set cruise squall
+until assets_loading == 0 60
+wait .5
+set glass_wet .10
+wait .5
+expect glass_drops > 1000
+expect wipers == 0
+quit

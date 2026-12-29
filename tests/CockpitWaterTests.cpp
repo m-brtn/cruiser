@@ -129,7 +129,7 @@ bool verify(const std::string& tag, const Cut& c, glm::vec3 origin, const quench
     float margin = 100.f;
     std::array<Slice, levels + 1> slices{};
     for (int level = 0; level <= levels; ++level)
-        slices[level].height = glm::mix(c.bottom, c.top, float(level) / levels);
+        slices[level].height = glm::mix(c.bottom, c.top - c.brim, float(level) / levels);
     for (const auto& mesh : hull.meshes) Slice::include(slices, mesh, origin, c);
     // Fixed portlights and the rub rail close the two openings in the paint.
     // The running surface can change level independently.

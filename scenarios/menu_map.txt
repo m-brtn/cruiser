@@ -7,6 +7,7 @@ expect menu_water == 0
 expect map_scene == 0
 expect map_clear == 1
 expect map_centred == 1
+until menu_transition == 1 2
 capture bay.png
 click @map_land
 wait .1
@@ -114,19 +115,33 @@ expect map_picked == 1
 gamepad button a tap
 wait .15
 expect menu_page == 2
+gamepad button start tap
+wait .1
+expect menu_state == 0
+expect menu_page == 2
 gamepad detach
 click @map_water
 wait .1
 expect map_picked == 1
+click @back
+until menu_page == 0 1
+expect map_custom == 1
+# Back and Start occupy the same spot. Returning keeps focus on Select Scene
+# until the pointer moves, so an immediate Return does not launch the game.
+expect menu_focus == 2
+mouse @scene
+wait .05
 mouse @start
 wait .2
 expect menu_focus == 0
+expect menu_emblem == 1
 capture start.png
 click @start
 wait .08
 expect menu_state == 1
-expect menu_water == 0
+expect menu_water == 1
 capture leaving.png
+until menu_water == 0 1
 until loading_screen == 1 600
 capture loading.png
 until main_menu == 0 600

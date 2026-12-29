@@ -1,7 +1,7 @@
 #pragma once
 
 // Draws the water on the panes that people look through (WetPane.h) over the finished picture: shaders/wetglass.hlsl.
-#include "SideGlass.h"
+#include "BoatGlass.h"
 #include "WetPane.h"
 
 #include <demo_wetglass_shaders.h>
@@ -24,7 +24,7 @@ class WetGlass {
 public:
     using P = glm::vec2;
     using V4 = glm::vec4;
-    static constexpr int front = 2, panes = front + SideGlass::panes;
+    static constexpr int panes = int(BoatGlass::most); // of the boat that has the most
 
     struct Pane {
         WetPane water;
@@ -34,6 +34,7 @@ public:
         float texel = .0006f;     // m, of the map of heights
         glm::uvec2 at{};          // its place in that map
         std::uint32_t column = 0; // its first in the map of cells
+        bool there() const { return water.columns() > 0; }
         glm::uvec2 texels() const {
             return glm::uvec2(glm::ceil(glm::vec2(water.columns(), water.rows()) * (WetPane::cell / texel)));
         }
@@ -50,8 +51,20 @@ public:
         p.clear = clear;
         p.sweep = sweep;
         p.texel = texel;
+        m_laid = false;
     }
-    bool ready() const { return !m_failed && pane[0].water.columns() > 0; }
+    // For the glass of a boat. The panes she lacks stay empty.
+    void fit(const BoatGlass& boat) {
+        for (std::size_t i = 0; i < pane.size(); ++i) {
+            if (i >= boat.panes.size()) {
+                pane[i] = {};
+                continue;
+            }
+            const auto& p = boat.panes[i];
+            fit(int(i), p.corners, p.clear, p.wiper ? P(p.wiper->reach, p.wiper->carry) : P(1.f, 0.f), p.texel);
+        }
+    }
+    bool ready() const { return !m_failed && pane[0].there(); }
 
     void draw(quench::gpu::Device& device, quench::render::PassContext& c) {
         using namespace quench::gpu;
@@ -61,7 +74,8 @@ public:
         if (!depth || !any(depth.desc.usage & TextureUsage::Sampled)) return;
         if (!make(device, c.colorFormat, c.width, c.height)) return;
         std::array<std::uint32_t, panes> count{};
-        for (int i = 0; i < panes; ++i) seen[std::size_t(i)] = inView(pane[std::size_t(i)], c.frame.viewProjStable);
+        for (int i = 0; i < panes; ++i)
+            seen[std::size_t(i)] = pane[std::size_t(i)].there() && inView(pane[std::size_t(i)], c.frame.viewProjStable);
         if (std::none_of(seen.begin(), seen.end(), [](bool v) { return v; })) return;
         if (!upload(c.commands, count)) return;
 
@@ -69,6 +83,7 @@ public:
         for (int i = 0; i < panes; ++i) {
             const auto& p = pane[std::size_t(i)];
             auto& b = blocks[std::size_t(i)];
+            if (!p.there()) continue;
             const auto low = p.water.low();
             const P scale = 1.f / (p.texel * P(m_mapSize));
             b.place = V4(scale, P(p.at) / P(m_mapSize) - low * scale);
@@ -149,8 +164,8 @@ private:
     quench::gpu::TransferBuffer m_staging;
     quench::gpu::Sampler m_point, m_smooth;
     glm::uvec2 m_mapSize{}, m_cellSize{}, m_behindSize{};
-    bool m_failed = false;
-    std::vector<P> m_places; // of the links, as they are drawn
+    bool m_failed = false, m_laid = false; // m_laid: the maps have the size of the panes
+    std::vector<P> m_places;               // of the links, as they are drawn
     std::vector<float> m_widths, m_heightsOf;
     std::vector<int> m_from; // the link before each
 
@@ -332,12 +347,13 @@ private:
             m_format = format;
             m_behind = {};
         }
-        if (!m_heights) {
-            // The windscreen in the first row, the windows of a side in each of the others.
+        if (!m_laid) {
+            // The windscreen of the Squall fills the first row, the windows of a side each of the others.
             m_mapSize = m_cellSize = {};
             glm::uvec2 at(0);
             std::uint32_t row = 0;
             for (auto& p : pane) {
+                if (!p.there()) continue;
                 const auto size = p.texels() + kGap;
                 if (at.x + size.x > kWidest) at = {0, at.y + row}, row = 0;
                 p.at = at + 4u;
@@ -373,6 +389,7 @@ private:
                 !keep(m_smooth, device.createSampler(
                                     {.addressU = AddressMode::ClampToEdge, .addressV = AddressMode::ClampToEdge})))
                 return false;
+            m_laid = true;
         }
         const glm::uvec2 size = glm::max(glm::uvec2(width, height) / 2u, glm::uvec2(1));
         if (!m_behind || m_behindSize != size) {

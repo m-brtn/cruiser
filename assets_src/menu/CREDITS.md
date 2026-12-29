@@ -7,6 +7,18 @@ The boats use the [game's models](../vessels/CREDITS.md).
 
 The [music and button sounds](../sounds/CREDITS.md#main-menu) ship with the native game.
 
+The home page uses the [Saltwind twin sails](https://github.com/m-brtn/saltmarsh/blob/c964457/Library/icons/emblem.svg)
+on the [yard-flag print surface](../yard/CREDITS.md) from `saltwind-yard`. The linear
+`emblem.png` stores the edge normal in red and green, roughness in blue and
+signed distance in alpha. The glass uses a softened distance field in the original
+view box, with zero at half alpha and a range of ±1.6 units. Keep the mip chain
+in RGBA8 to preserve the polished edges in close passes. To refresh it with Node
+and FFmpeg, run
+
+```sh
+node tools/assets/import_menu_emblem.mjs ../saltmarsh/Library
+```
+
 The maker marks in `makers.png` use the [Saltwind, Bluefin and Cay Aircraft artwork](https://github.com/m-brtn/cruiser-site/tree/5451a1e/content/brands).
 The fourth mark, [Ternwick Marine](https://github.com/m-brtn/saltmarsh/blob/da3c49f84a006afc9d304618081c84db4247d75c/Detail/Surfaces/Liveries/pilot-sign.svg),
 comes from the Gale 38 wheelhouse sheet. The dark lettering and orange bow use lighter inks in the studio.

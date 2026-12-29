@@ -47,7 +47,8 @@ struct Hull {
     float middle = 0.f;    // z there
 };
 
-// A wheelhouse that keeps a sea out, in metres from the waterline and in the frame of the model.
+// A wheelhouse that keeps a sea out, in metres from the waterline and in the frame of the model. The console of an open
+// boat is one too: its glass and its shell shelter who stands behind them.
 struct Cabin {
     float half = 0.f;             // half its width inside
     float foot = 0.f, aft = 0.f;  // z: where the windscreen stands and where the roof ends
@@ -61,6 +62,7 @@ struct Cabin {
     }
 };
 
+// Without a waterline: in the frame of the boat herself, for the finishes that the harbour's shader draws.
 inline constexpr Hull bowrider{3.2f}, sport{4.6f}, angler{4.4f}, pilot{5.85f}, yacht{20.f};
 
 // The models under vessels/ by the boat they belong to. Their origin is where FleetBoat::origin puts it.
@@ -71,7 +73,9 @@ inline Hull hull(std::string_view path) {
     if (of("sloop-22")) return {3.35f, 1.52f, -.3221f};
     if (of("tiki")) return {3.95f, .40f};
     if (of("thunder")) return {6.4f, .58f};
-    if (of("angler")) return angler;
+    // Her engines are packed one by one, the outer two on an origin of their own. All else shares that of the hull.
+    if (of("angler-drive")) return {angler.half, .731f, -4.807f};
+    if (of("angler")) return {angler.half, .914f, -.4497f};
     if (of("pilot-boat")) return pilot;
     if (of("squall-33")) return {5.28f, .5604f, .1f};
     if (of("saltwind-400")) return {5.28f, .8107f, -9.45f}; // in the frame of the engine's own model
@@ -82,6 +86,8 @@ inline Hull hull(std::string_view path) {
 
 // Measured on the model, a hand's breadth inside the glass.
 inline Cabin cabin(std::string_view path) {
+    // From the glass of her console to the backs of the seats, between the side panes and under the hardtop.
+    if (path.find("angler-deck") != std::string_view::npos) return {.69f, -1.25f, .95f, 1.505f, .31f, 2.42f};
     if (path.find("squall-33") != std::string_view::npos) return {.85f, -2.0f, 1.32f, 1.27f, 1.46f, 1.92f};
     return {};
 }
@@ -187,6 +193,11 @@ struct Seas {
         lamps.x = std::clamp(lamps.x, .002f, .998f) + float(x);
         lamps.w += 2048.f * float(w);
         return lamps;
+    }
+    // The same two numbers for MaterialDesc::params[3], where a finish needs its InstanceDesc::custom for itself.
+    glm::vec2 apart(double now) const {
+        const auto both = over(glm::vec4(0), now);
+        return {both.x, both.w};
     }
 };
 

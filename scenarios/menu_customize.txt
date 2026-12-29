@@ -2,9 +2,13 @@
 wait .25
 click @boat
 until show_ready == 1 60
+until menu_transition == 1 2
 gamepad attach
 wait .1
 gamepad button dpup tap
+wait .12
+expect menu_focus == 1
+gamepad button dpdown tap
 wait .12
 expect menu_focus == 2
 gamepad button a tap
@@ -159,6 +163,12 @@ wait .08
 expect menu_alternate == 1
 click @sakura
 wait .12
+expect menu_alternate == 2
+click @back
+until menu_page == 1 1
+expect menu_focus == 2
+click @back
+until menu_page == 0 1
 expect menu_alternate == 2
 click @start
 until main_menu == 0 600

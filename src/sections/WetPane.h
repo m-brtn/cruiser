@@ -67,6 +67,7 @@ public:
         float rain = 0, spray = 0; // mm of water a second on the pane
         float into = 0;            // m/s against the pane
         float runoff = 0;          // mm³/s that run over its upper edge at each of a few places
+        float under = 1e9f;        // m up the pane: a roof that stands out over it keeps the rain off what lies higher
         P still{}, half{1, 1};     // where that air comes to rest, and from there to the edge of the whole front, m
         // It parts there and runs out to the sides and up, the faster the nearer it comes to the edge. The shape is
         // that of the flow before a flat plate, its strength is an estimate.
@@ -478,7 +479,11 @@ private:
             at = anywhere();
             return true;
         };
-        shower(m_owedRain, air.rain, .5f, .62f, 4.6f, any);
+        // The gusts throw it a hand's breadth up and down at that edge (an estimate).
+        shower(m_owedRain, air.rain, .5f, .62f, 4.6f, [&](P& at) {
+            at = anywhere();
+            return air.under > m_high.y + .1f || at.y < air.under + .2f * (chance() - .5f);
+        });
         shower(m_owedSpray, std::min(air.spray, .05f), .3f, .45f, 5.f, any);
         if (air.runoff > 0) drip(air.runoff);
         if (m_sheet > 0)

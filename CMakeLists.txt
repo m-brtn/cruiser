@@ -220,10 +220,15 @@ quench_cook_assets(cruiser_sounds SOURCE_DIR assets_src SOUNDS ${cruiser_recordi
 # The website has its own cover and never enters the studio.
 set(menu_assets)
 if(NOT EMSCRIPTEN)
+    # MainMenu uploads RGBA8 pixels for the UI. Quench can decode BC7
+    # on the CPU, but the default iOS texture format (ASTC) needs the GPU.
     quench_cook_assets(cruiser_stage SOURCE_DIR assets_src MODELS menu/cyclorama.glb
-        TEXTURES menu/makers.png menu/swatches.png menu/weather-bay.png menu/weather-keys.png menu/weather.png
-        FILES menu/CREDITS.md)
-    list(APPEND menu_assets cruiser_stage)
+        TEXTURES menu/makers.png menu/swatches.png
+            menu/weather-bay.png menu/weather-keys.png menu/weather.png
+        TEXTURE_FORMAT bc7 FILES menu/CREDITS.md)
+    # Block compression shows up as steps in the glass at macro distances.
+    quench_cook_assets(cruiser_emblem SOURCE_DIR assets_src DATA_TEXTURES menu/emblem.png TEXTURE_FORMAT rgba8)
+    list(APPEND menu_assets cruiser_stage cruiser_emblem)
 endif()
 # The licences the About panel shows, copied into the demo's assets.
 quench_cook_assets(cruiser_licences SOURCE_DIR ${quench_SOURCE_DIR} FILES LICENSE THIRD_PARTY_LICENSES)
@@ -403,7 +408,7 @@ endif()
 quench_add_shaders(cruiser NAME demo_turbo SOURCE shaders/turbo.hlsl
     ENTRIES fullscreen_vs:vertex turbo_fs:fragment)
 quench_add_shaders(cruiser NAME demo_menu SOURCE shaders/menu.hlsl
-    ENTRIES fullscreen_vs:vertex menu_fs:fragment blur_fs:fragment)
+    ENTRIES fullscreen_vs:vertex menu_fs:fragment blur_fs:fragment dissolve_fs:fragment)
 quench_add_shaders(cruiser NAME demo_search SOURCE shaders/search.hlsl
     ENTRIES fullscreen_vs:vertex search_fs:fragment)
 quench_add_shaders(cruiser NAME demo_checker SOURCE shaders/checker.hlsl
@@ -462,6 +467,8 @@ quench_add_shaders(cruiser NAME demo_sailcloth SOURCE shaders/sailcloth.hlsl
 quench_add_shaders(cruiser NAME demo_hull SOURCE shaders/hull.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_bulkhead SOURCE shaders/bulkhead.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_emblem SOURCE shaders/emblem.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
@@ -621,21 +628,24 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     set_tests_properties(strategy_fly_touch PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     foreach(touch last_light_chart_touch last_light_touch last_light_survey_touch water_helm_touch water_roof_touch
             water_bimini_touch water_gate_touch water_jet_gate_touch water_tilt_touch water_ignition_touch water_engine_menu_touch
-            water_squall_touch)
+            water_squall_touch water_angler_touch)
         add_test(NAME ${touch} COMMAND cruiser --mobile --window 844x390 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${touch}.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${touch})
         set_tests_properties(${touch} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
     # The main menu, which scripted runs skip without --menu.
-    set(menu_tests menu menu_quit menu_touch menu_settings menu_hdr menu_boats menu_customize menu_conditions
-                   menu_pilot isles_pilot isles_pilot_rain menu_archipelago menu_map menu_layers menu_audio)
+    set(menu_tests menu menu_quit menu_emblem menu_transition menu_touch menu_touch_landscape menu_settings menu_hdr menu_boats
+                   menu_customize menu_conditions menu_pilot isles_pilot isles_pilot_rain
+                   menu_archipelago menu_map menu_layers menu_audio)
     foreach(menu IN LISTS menu_tests)
         set(menu_window --window 960x540)
         if(menu STREQUAL "menu_touch")
             set(menu_window --mobile --window 390x844)
         elseif(menu STREQUAL "menu_pilot")
             set(menu_window --window 1280x720)
+        elseif(menu STREQUAL "menu_touch_landscape")
+            set(menu_window --mobile --window 956x440)
         elseif(menu STREQUAL "menu_hdr")
             list(APPEND menu_window --hdr-headroom 4)
         endif()
@@ -826,7 +836,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             water_bimini water_bimini_fleet water_gate water_gate_fleet water_gate_sound water_jet_gate water_jet_gate_sound
             water_lanyard
             water_tilt water_tilt_shallows water_tilt_bowrider water_tilt_fleet water_tilt_sound water_raised_throttle
-            water_ignition water_idle water_trim water_engine_menu water_anchor water_anchor_sound water_squall water_wipers water_hatch_sound
+            water_ignition water_idle water_trim water_engine_menu water_anchor water_anchor_sound water_squall water_wipers water_angler_wiper water_hatch_sound
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
             water_gamepad water_trees water_groves water_distance water_coral_garden
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle

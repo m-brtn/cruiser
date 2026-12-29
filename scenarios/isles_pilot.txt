@@ -1,6 +1,6 @@
 # Both sides of the glass show a dry wheelhouse. The stern well stays
 # open above its coaming throughout a change of helm or camera.
-# Pilot sails in the bay from Select Boat. The small --isles fleet has no Pilot berth.
+# Select Gale 38, then leave Home for Great Bay. The small --isles fleet has no Gale berth.
 wait .2
 click @boat
 until show_ready == 1 60
@@ -10,6 +10,8 @@ tap RIGHT
 wait .2
 until show_ready == 1 60
 expect menu_boat == 5
+click @back
+until menu_page == 0 2
 click @start
 until main_menu == 0 600
 expect fleet_route == 13

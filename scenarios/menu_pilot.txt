@@ -8,6 +8,8 @@ tap RIGHT
 wait .2
 until show_ready == 1 60
 expect menu_boat == 5
+until menu_transition == 1 4
+expect show_lamps == 24
 capture ternwick.png
 click @customize
 until show_overview >= .999 60
@@ -45,6 +47,9 @@ wait .1
 expect menu_alternate == 0
 tap LEFT
 wait .1
+expect menu_alternate == 3
+click @back
+until menu_page == 0 2
 expect menu_alternate == 3
 click @start
 until main_menu == 0 600

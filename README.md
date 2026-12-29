@@ -389,10 +389,19 @@ a fixed capture resolution. **F3** toggles the readout during play.
 The arrow keys, Tab or the D-pad move focus. Enter, Space or **A** choose. The same controls take a
 click or a tap. Focus brightens the button background while the label and icons stay still.
 Focus turns **Start** mint and **Quit** pink. A press briefly compresses the button. The hit areas stay in place.
-**Start** is first and has focus when the menu opens. **Settings** and **Quit** sit at the bottom left.
+**Start** has focus when the menu opens. On desktop, **Settings** and **Quit** sit at the bottom left.
 Escape quits from the first page. Phones leave **Quit** to the system.
-The first page and Settings look out across the empty studio water. A craft appears when you
-open **Select Boat**. The map fills the screen in **Select Scene**.
+On a phone, choose a boat and a scene below the logo. **Start** and **Settings** are at the bottom
+of the home page. In either picker, browse with the bottom arrows and tap **Customize** at the top
+right to make changes. The chevron at the top left takes you back with your choices.
+On the home page the camera follows the edges of the [twin sails](assets_src/menu/CREDITS.md)
+in four close passes. The dark turquoise glass casts a little light into the pool.
+The studio approximates refraction inside the glass with a textured relief.
+Settings looks out across the empty water. A craft appears in **Select Boat**.
+The map fills the screen in **Select Scene**.
+From the sails the camera travels over the water to the boat or, in the
+opposite direction, to the open water in **Settings**. You can turn back
+partway. Changing craft and opening the map still use a short dissolve.
 
 - **Start** loads the chosen scene behind a mint glass progress bar on a graphite track. At 100% the bar springs shut.
   The squares then turn to reveal the scene. The first run without the Metal toolchain can spend a minute
@@ -400,9 +409,9 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   and press **I** to [start the boat’s engines](#stop-and-start-the-engines) before getting under way.
 - **Select Boat** opens the [real-time studio](src/BoatShow.cpp). Use Left and Right or the two arrows to browse
   Sport Cruiser, Cay 172, Jet 190, Bowrider, Squall 33, Gale 38 and Angler. **Back**, Escape or **B** keeps the displayed craft.
-  Both pickers keep **Start** at the top left and **Back** at the bottom left. The other main menu entries
-  return when you leave the picker. The maker's mark, where known,
-  sits above the model name in the preview. The lower right shows dimensions and propulsion.
+  On desktop both pickers have **Back** at the top left and **Customize** below it. **Start** is on the home page.
+  The maker's mark, where known, sits above the model name. On a phone these appear below
+  the back button, with dimensions and propulsion along the bottom.
   In the studio each craft floats on a clear, gently rippled surface. The motion is an approximation.
   Fifteen samples of the rendered waves give the height and slope under the hull, with less roll than
   the wave slope. The boats show their night lights at berth. Jet 190, Bowrider, Squall 33, Sport Cruiser
@@ -412,9 +421,10 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   In Free cruise, **B** opens this fleet and **F** cycles through it. Each change starts the new craft at the
   chosen point, or at the default point for the scene. The other six stay out of the water.
 - **Customize** in Select Boat moves the camera to a steady three-quarter view. Click or tap a swatch,
-  or use Left and Right on the keyboard or D-pad. The selected finish appears above the swatches.
+  or use Left and Right on the keyboard or D-pad. On phones the maker, name and type stay under
+  the back button as the camera turns. Only the finish name appears above the swatches at bottom left.
   Wide desktop windows show larger samples of the artwork. **Back**, Escape or **B** returns to the flyby.
-  **Start** takes the displayed finish to sea. Each craft keeps its own choice for the session, including
+  Return to the home page to take the displayed finish to sea. Each craft keeps its own choice for the session, including
   when you change helms in Free cruise. A fresh launch restores the factory colours.
   Gale 38 offers Signal Red, Carbon, Marigold, Breakwater and Sea Green. The flybridge coaming and
   roof take the hull colour. Her wheelhouse stays white.
@@ -428,17 +438,19 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   to cycle through the [maps](src/MenuChart.cpp). Hovering leaves the map, zoom and marker in place.
   The map opens with the departure in the centre. The arrow in the white disc shows the heading.
   **Back**, Escape or **B** keeps the displayed scene. Each scene has a default point on open water.
-  Drag to pan. Use the wheel or the plus and minus on the right to zoom. The folded map switches
+  Drag to pan. Pinch to zoom around the point between your fingers, from 1× to 12×.
+  Lift either finger to keep panning with the other. The wheel and the plus and minus on the right
+  also zoom. The folded map switches
   between **Relief** and **Chart**. Hover over the lighthouse or a buoy for its name.
   **Layers** or **L** opens a panel for points of interest, buoys and depth labels. The button stays
   highlighted until you close the panel. Hiding a buoy leaves its clearance in force.
   A rejected point shows a warning for 2.5 seconds and leaves the last valid departure in place.
-  Click or tap open water to move the marker. **Start** launches directly at the marker.
+  Click or tap open water to move the marker. Return to the home page to press **Start**.
   **Back** keeps the scene and point while you choose a craft or change settings.
   On a controller the tools give way to a guide along the bottom. Pan with the left stick and zoom with
   **L2/R2** or **LT/RT**. Triangle or **Y** changes the view. Cross or **A** puts the marker under the crosshair.
   Square or **X** opens **Layers**. Move with the D-pad, toggle with Cross or **A** and close with Circle or **B**.
-  Press the controller Start button or move up to **Start** and press Cross or **A** to launch.
+  Press Circle or **B** to return home. Move up to **Start** and press Cross or **A** to launch.
   The preview checks for two metres of surveyed water up to 18 metres either side of the centre and leaves a buffer
   around the pier, bridge, yard, rocks and buoys. These margins are estimates for the entire fleet. The floatplane
   still needs a clear takeoff run in the chosen direction.
@@ -446,9 +458,10 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   Each set of pictures shows the selected map from one camera. Drag the clock or use the arrows
   for 15-minute steps. Choose among ten skies and five sea states. Both thunderstorm skies bring
   a storm sea. Leaving them restores the previous sea state. **Back** returns to the chart with the
-  marker and zoom intact. **Start** sets out with the displayed conditions. Changing craft keeps them.
+  marker and zoom intact. Changing craft keeps the conditions until departure.
 - **Settings** or **F2** opens the settings page. On desktop, select a section on the left and change its values on the right.
-  On mobile, select a section at the top and swipe through the single list below. **Back** stays at the bottom left.
+  On mobile, switch sections along the bottom and swipe through the list above.
+  The back button stays at the top left.
   Point at a value or an arrow to highlight it. Click to apply the change.
   **Graphics** shares the pause menu's options. **Controls** sets map pan speed on the left stick, trigger and wheel
   zoom speed, wheel direction and the mouse hover sound for this session.
@@ -976,6 +989,7 @@ menus, **A** to confirm and **B** to go back.
 | Jet 190 | **X** unfolds or folds the top, **RB** opens or closes the gate in the windscreen. |
 | Bowrider | **X** opens or closes the gate in the windscreen. |
 | Angler, Bowrider, Squall 33 | **RB / LB** raise or lower the outboards. Two quick presses run to the stop. |
+| Angler | D-pad up sets the wiper. |
 | Squall 33 | **X** slides the roof hatch. D-pad right switches the searchlight, D-pad left lets go the anchor or hauls it in, D-pad up sets the wipers. |
 | Thunder | Hold **X** for full thrust and boost. |
 | Cay 172 | Press the left stick to start or stop the engine. **RT / LT** adjust throttle. The left stick banks and pitches, **LB / RB** operate the rudder and **X** cycles flaps. |
@@ -1048,8 +1062,9 @@ back, also on its way. Shut, it lets 15% of the light into the cabin. Check it w
   port, centre and starboard drives individually. The two throttle levers
   move together and control all three outboards.
   Selecting Angler powers the displays, including in the exterior view.
-  The overview includes the lower radar panel. The wiper and upper vent
-  stay in their parked positions.
+  The overview includes the lower radar panel. The upper vent stays shut.
+- On Angler **O** steps the wiper through interval, low, high and off, on a gamepad D-pad up. It clears
+  [the water on her windscreen](#water-on-the-windscreen) and finishes its stroke when switched off.
 - No engine holds one exact speed. At idle each one wanders by a few rpm on
   its own. From about 800 to 1200 rpm the controls bring the engines of one
   boat together, as on real twin and triple installations, and they move by
@@ -1584,19 +1599,20 @@ sit on the surface itself, in metres and in the frame of the boat. They stay rou
 and at every level of detail, and stay in place when she heels. The largest are 9 mm across on a level deck and about 4 mm on
 the side of a hull, where heavier ones would run off.
 
-On Squall 33 water also runs. A sea that comes over her bow goes aft over the tubes, the foredeck, the wheelhouse and the roof
-as one clear sheet, down with its weight and aft with the air. It is thickest at its front, thins and tears into
+On Squall 33 and Angler water also runs. A sea that comes over the bow goes aft over the tubes or the coamings, the foredeck, the
+wheelhouse or the console and the roof as one clear sheet, down with its weight and aft with the air. It is thickest at its front, thins and tears into
 fingers within a few seconds, sooner on a wall than on a deck. What it has reached stays wet for minutes: darker, with a gloss, and with
-thin winding threads running down whatever is steep. The roof dries first. How far up and aft a sea gets depends on the blow. Her
-wheelhouse stays dry inside.
+thin winding threads running down whatever is steep. The roof dries first. How far up and aft a sea gets depends on the blow. The
+wheelhouse of Squall 33 stays dry inside. On Angler the helm stands in the lee of the console, and only the largest seas reach
+her hardtop, 2.6 m up.
 
 These are simplifications and estimates:
 
 - Drops stand, shrink and give way to new ones. They do not merge. The
-  [windows of Squall 33](#water-on-the-windscreen) are the exception.
+  [windows of Squall 33 and Angler](#water-on-the-windscreen) are the exception.
 - The running sheet is drawn from the time and size of the last two seas, not followed drop by drop. Its speed, its
-  thickness and the time it takes to tear are estimates. It does not gather in corners or pour off an edge. The other boats have
-  no running water yet.
+  thickness and the time it takes to tear are estimates. It does not gather in corners or pour off an edge, and it does not
+  stand on the deck of Angler. The other boats have no running water yet.
 - The angles at which a drop meets gelcoat, the drying time, how far the spray flies and the speeds at which it starts
   are estimates. The devlog of [26 December](devlog/2026-12-26.md#water-on-every-boat) has the sources.
 - A drop on glass shows a bright and a dark half in place of a true picture of the view behind it. Drops smaller than a pixel
@@ -1605,7 +1621,7 @@ These are simplifications and estimates:
 - The rain of a shower covers a boat within half a minute and dries off within some six minutes, on every finish alike. Teak really stays dark for longer.
 
 In scenarios `boat_wet` sets and reads the water of the current boat from 0 to 1, `boat_drops` reads the clock of her drops.
-`sea_over 1.6` sends a sea over the bow of Squall 33, so many mm deep on the foredeck.
+`sea_over 1.6` sends a sea over the bow of Squall 33 or Angler, so many mm deep on the foredeck.
 
 ### Water on the windscreen
 
@@ -1620,13 +1636,17 @@ wipers at rest. A few drops stay. The view through all of it is bent by its slop
 Her six side windows carry the same water. No wiper serves them, so a sea leaves them by itself. For some seconds after it, and
 as long as it rains, the roof sheds more over their upper edge, in portions that run down in streams. Under way the air pushes them aft.
 
+Angler has the same water on four panes of her console: the one before the driver with a wiper, the vent above the rail and one to
+each side. Her hardtop stands out over all of them. At rest it keeps steep rain off the glass. The faster she goes, the higher up
+the rain comes in beneath it. The narrow curved corners between the panes keep the standing drops of the shared system.
+
 The wipers sweep the water up, carry it along and leave it at the end of the stroke. There it runs down as a rivulet along each
 side of the wiped field. Off the lower edge it runs in streams. A sea goes the same way: the blade takes it off the glass and the
 strip behind it is clear. While the sea still pours over the glass, the strip closes again within a second.
 
 [`WetPane.h`](src/sections/WetPane.h) follows the water in metres of the pane and knows neither the renderer nor the boat. Every
 cubic millimetre that lands is on the glass, has run off or has dried. [`ScreenWipers.h`](src/sections/ScreenWipers.h) has the motion
-of the arms and blades, [`WetGlass.h`](src/sections/WetGlass.h) and [`wetglass.hlsl`](shaders/wetglass.hlsl) draw the water over the
+of the arms and blades, [`BoatGlass.h`](src/sections/BoatGlass.h) the panes of each boat, [`WetGlass.h`](src/sections/WetGlass.h) and [`wetglass.hlsl`](shaders/wetglass.hlsl) draw the water over the
 finished picture. It is followed up to 26 m from the camera.
 
 These are simplifications and estimates:
@@ -1637,9 +1657,11 @@ These are simplifications and estimates:
   stays wet, and the size and speed of the swellings in a rivulet are estimates.
 - A blade carries at most 40 mm³ of a sea to each of its 48 parts and throws the rest off the glass at once, an estimate.
 - How slowly the strip behind a blade closes under a pouring sea is an estimate. The water that would close it at once leaves the glass.
-- How much spray a blow sends onto the glass is an estimate from the water over the bow. The roof visor shelters nothing yet.
+- How much spray a blow sends onto the glass is an estimate from the water over the bow. The roof visor of Squall 33 shelters nothing yet.
 - The interval rests for four seconds, an estimate. Dealers list the two speeds for a comparable motor.
-- The side windows get 65% of the wind along the hull and half of a sea and of the spray. How much the roof sheds, for how long and
+- Under the hardtop of Angler the upper limit of the rain follows its fall and the edge of the roof. That gusts blur it by 10 cm
+  each way is an estimate. The spray of a blow gets everywhere, and the hardtop sheds nothing onto her glass.
+- The side windows of both boats get 65% of the wind along the hull and half of a sea and of the spray. How much the roof sheds, for how long and
   where it comes over the edge are estimates too.
 - The glass of her roof hatch has the sheet of [the shared system](#water-on-the-boats), which does not bend the view. The glass of the
   other boats keeps its standing drops.

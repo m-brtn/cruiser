@@ -1602,6 +1602,18 @@ QuenchSurface skipperLCD(QuenchSurfaceInput i) {
     return s;
 }
 
+#if defined(CRUISER_BOATS)
+// The water on a pane of the harbour boats. With state.y below 0, as in hull.hlsl, WetGlass.h draws it on the flat ones,
+// and the bent corners between them keep it here.
+void harbourPane(inout QuenchSurface s, QuenchSurfaceInput i, float2 state) {
+    const bool live = state.y < 0.0;
+    if (live) state.y = -1.0-state.y;
+    const float side = abs(i.localNormal.x);
+    [branch] if (!live || (side > 0.1 && side < 0.985))
+        glassWater(s,i,quenchMaterial.params[2],float4(quenchMaterial.params[3].x,state,quenchMaterial.params[3].y));
+}
+#endif
+
 QuenchSurface sand(QuenchSurfaceInput i) {
 #if !defined(CRUISER_COAST)
 #if defined(CRUISER_BOATS)
@@ -1716,7 +1728,7 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         if (i.custom.w < -.5) {
             s = cruiserGlass(s,i,false);
 #if defined(CRUISER_BOATS)
-            glassWater(s,i,quenchMaterial.params[2],float4(0,state,0));
+            harbourPane(s,i,state);
 #endif
             return s;
         }
@@ -1731,7 +1743,7 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         s.coat *= 1.0-seal;
         s.emissive = i.custom.w*float3(0.095,0.043,0.016)*(1.0-grazing);
 #if defined(CRUISER_BOATS)
-        glassWater(s,i,quenchMaterial.params[2],float4(0,state,0));
+        harbourPane(s,i,state);
 #endif
         return s;
     }
@@ -1980,6 +1992,9 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         }
 #if defined(CRUISER_BOATS)
         const float kind = finish < 3.5 ? WATER_BEADS : (finish > 3.5 && finish < 4.5) || (finish > 5.5 && finish < 6.5) ? WATER_SOAKS : 0.0;
+        // The seas over the Angler ride in the material (boatwater::Seas::apart): her hull needs custom.x and w for itself.
+        [branch] if (quenchMaterial.params[1].z < -0.5)
+            boatSea(s,i,kind,quenchMaterial.params[2],float4(quenchMaterial.params[3].x,state,quenchMaterial.params[3].y));
         boatWater(s,i,kind,quenchMaterial.params[2],state);
 #endif
         return s;

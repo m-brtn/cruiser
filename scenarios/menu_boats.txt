@@ -4,9 +4,20 @@ wait .2
 click @boat
 wait .05
 expect menu_page == 1
+expect menu_focus == 1
+# No Start between the last arrow and Back, in either tab direction.
+down Left Shift
+tap TAB
+up Left Shift
+wait .05
+expect menu_focus == 4
+tap TAB
+wait .05
+expect menu_focus == 1
 until show_ready == 1 60
 expect menu_boat == 2
 expect show_lamps == 26
+until menu_transition == 1 2
 capture jet.png
 mouse @next
 wait .25
@@ -22,6 +33,7 @@ tap RIGHT
 until show_ready == 1 60
 expect menu_boat == 3
 expect show_lamps == 18
+until menu_transition == 1 2
 capture bowrider.png
 until show_time >= 9.5 30
 capture bowrider_stern.png
@@ -30,6 +42,7 @@ wait .05
 until show_time >= .4 60
 expect menu_boat == 4
 expect show_lamps == 26
+until menu_transition == 1 2
 capture squall_opening.png
 until show_time >= 4.9 30
 capture screws.png
@@ -46,11 +59,13 @@ capture squall.png
 tap RIGHT
 until show_ready == 1 60
 expect show_lamps == 24
+until menu_transition == 1 2
 capture pilot.png
 tap RIGHT
 until show_ready == 1 60
 expect menu_boat == 6
 expect show_lamps == 26
+until menu_transition == 1 2
 capture angler.png
 until show_time >= 9.5 30
 capture angler_stern.png
@@ -58,12 +73,14 @@ tap RIGHT
 until show_ready == 1 60
 expect menu_boat == 0
 expect show_lamps == 42
+until menu_transition == 1 2
 capture sport.png
 until show_time >= 9.5 30
 capture sport_stern.png
 tap RIGHT
 until show_ready == 1 60
 expect show_lamps == 0
+until menu_transition == 1 2
 capture cay.png
 tap LEFT
 tap LEFT
@@ -74,6 +91,9 @@ click @back
 wait .05
 expect menu_page == 0
 until menu_water == 1 60
+# Pilot may still be loading when the return starts.
+until menu_transition == 1 60
+wait .06
 expect show_lamps == 0
 capture water.png
 click @boat
@@ -83,9 +103,14 @@ expect menu_page == 1
 click 100 130
 wait .1
 expect menu_page == 1
-click @back
+# The old bottom-left Back is empty. The top-left button returns to Home.
+click 96 492
+wait .1
+expect menu_page == 1
+click 96 47
 wait .1
 expect menu_page == 0
+expect menu_focus == 1
 click @scene
 wait .05
 until map_ready == 1 60

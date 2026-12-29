@@ -3,33 +3,83 @@
 expect mobile == 1
 expect main_menu == 1
 wait 1.2
+until menu_water == 1 60
+until menu_emblem == 1 2
 capture page.png
+expect menu_focus == 0
+# Focus follows the button stack. Going past the top must never select Start.
+tap UP
+tap UP
+tap UP
+wait .1
+expect menu_focus == 1
+tap DOWN
+tap DOWN
+wait .1
 expect menu_focus == 0
 touch @start 0 400 12
 wait .3
 expect menu_state == 0
 expect menu_settings == 0
-# A tap in the extra space below Start must not open the boat picker.
-touch 80 74
+# Water around the logo and between the two button groups is inert.
+touch 80 42
+wait .1
+expect menu_state == 0
+expect menu_page == 0
+touch 195 607
 wait .1
 expect menu_page == 0
 touch @boat
 wait .05
 until show_ready == 1 60
-touch @next
+until menu_transition >= .1 2
+expect menu_emblem == 1
+expect menu_emblem_in_view == 1
+expect menu_dissolve == 0
+until menu_emblem == 0 2
+expect menu_emblem_in_view == 0
+until menu_transition == 1 2
+# The settings shortcut belongs to the home page only.
+touch 195 802
+wait .1
+# The top centre has no Start shortcut inside a phone picker.
+touch 195 42
+wait .1
+expect menu_state == 0
+expect menu_page == 1
+expect menu_settings == 0
+# Browse at the bottom, above the specifications.
+touch 349 740
 wait .05
 until show_ready == 1 60
 expect menu_boat == 3
+until menu_transition == 1 2
 capture bowrider.png
+# The heading stays in place. The orbit follows the extra room above
+# the swatches. Reverse part-way and check neither tap snaps the frame.
+expect show_frame_y < .534
+touch 320 42
+wait .05
+expect show_frame_y < .534
+until show_overview >= .45 2
+expect show_frame_y > .536
+expect show_frame_y < .542
+touch @back
+wait .025
+expect show_frame_y > .535
+until show_overview == 0 2
+expect show_frame_y < .534
 touch @customize
 until show_overview >= .999 5
+expect show_frame_y > .544
 touch @alternate
 wait .2
 expect menu_alternate == 1
 capture obsidian.png
-touch @back
+touch 42 42
 wait .1
 expect menu_page == 1
+expect show_frame_y > .543
 touch @prev
 wait .05
 touch @back
@@ -38,6 +88,8 @@ expect menu_page == 0
 touch @scene
 wait .1
 until map_ready == 1 60
+expect map_invalid == 0
+expect map_picked == 0
 touch @map_layers
 wait .1
 expect map_layers_open == 1
@@ -54,7 +106,7 @@ expect map_chart == 1
 touch @zoom_in
 wait .1
 expect map_zoom > 1
-# The chart is interactive between Start and Back, including inside the left margin.
+# The chart is interactive above the actions, including inside the left margin.
 touch 85 390 100 -90 24
 wait .1
 expect map_centred == 0
@@ -70,15 +122,31 @@ touch 195 422
 wait .1
 expect map_picked == 1
 capture map.png
+touch @customize
+until menu_page == 4 1
+touch @storm
+until menu_sea == 4 1
+until menu_transition == 1 2
+capture storm.png
+touch @next_sky
+until menu_sky == 9 1
+touch @day
+until menu_preset == 0 1
+touch @back
+until map_ready == 1 60
+expect map_picked == 1
 touch @back
 wait .1
 expect menu_scene == 1
 expect map_custom == 1
-touch @settings
-wait .6
-expect menu_settings == 1
+# Settings spans the same width as Start.
+touch 80 802
+until menu_settings == 1 1
+until menu_transition == 1 2
+expect menu_emblem == 0
 capture settings.png
-touch @controls
+# Sections stay at the bottom of the screen.
+touch 195 802
 wait .25
 expect menu_controls == 1
 capture controls.png
@@ -108,13 +176,18 @@ expect option_b == 4
 touch @option_b0
 wait .1
 expect option_b == 3
-touch @back
-wait .6
-expect menu_settings == 0
+touch 42 42
+until menu_settings == 0 1
+until menu_transition == 1 2
+expect menu_emblem == 1
 touch @scene
 wait .1
 until map_ready == 1 60
+expect map_invalid == 0
 expect map_picked == 1
+touch @back
+wait .1
+expect menu_page == 0
 touch @start
 wait .05
 until menu_state >= 1 2

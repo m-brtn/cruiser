@@ -8,6 +8,8 @@ tap RIGHT
 wait .2
 until show_ready == 1 60
 expect menu_boat == 5
+click @back
+until menu_page == 0 2
 click @start
 until main_menu == 0 600
 expect fleet_route == 13

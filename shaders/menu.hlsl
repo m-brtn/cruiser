@@ -130,7 +130,8 @@ float4 menu_fs(FullscreenOut vin) : SV_Target0 {
     }
     if (seen.y > .5) {
         // Keep white names and controls legible over sunlit sand.
-        float gain = lerp(.46, 1, smoothstep(.42 * pill.y, 1.48 * pill.y, px.y));
+        float distanceToEdge = pill.x > .5 ? screen.y - px.y : px.y;
+        float gain = lerp(.46, 1, smoothstep(.42 * pill.y, 1.48 * pill.y, distanceToEdge));
         return float4(shown(survey(chart.xy+vin.uv*chart.zw) * gain * seen.x), 1);
     }
     if (turn.y > 0) return float4(wave(px, sprung(px, turn.y)), 1);
@@ -160,6 +161,28 @@ float4 menu_fs(FullscreenOut vin) : SV_Target0 {
         }
     }
     return float4(compareWhite(shown(c), px), 1);
+}
+#endif
+
+#if defined(QUENCH_ENTRY_dissolve_fs)
+cbuffer Transition : QUENCH_UNIFORM(0) {
+    float4 motion; // eased progress, lateral direction, blur radius in UVs
+}
+Texture2D<float4> outgoing : QUENCH_TEXTURE(0);
+SamplerState edge : QUENCH_SAMPLER(0);
+
+float4 dissolve_fs(FullscreenOut vin) : SV_Target0 {
+    // Drift into the cut. Only the backdrop moves, never the buttons or the pointer.
+    const float2 focus = float2(.5 + .32 * motion.y, .46);
+    const float2 uv = lerp(vin.uv, focus, .09 * motion.x);
+    // Let the outgoing view fall out of focus as the new camera settles.
+    const float2 radius = motion.zw * motion.x;
+    float3 c = 4 * outgoing.SampleLevel(edge, uv, 0).rgb;
+    [unroll] for (int k = 0; k < 8; ++k) {
+        const float a = k * .7853981634;
+        c += outgoing.SampleLevel(edge, uv + radius * float2(cos(a), sin(a)), 0).rgb;
+    }
+    return float4(c / 12, 1 - motion.x);
 }
 #endif
 
