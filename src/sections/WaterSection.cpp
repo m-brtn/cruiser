@@ -12813,7 +12813,9 @@ private:
             m_splashes.clear();
             if (!fitted) return;
             for (std::size_t i = 0; i < m_glass.pane.size(); ++i) {
-                if (!m_glass.ready() || i > 0) m_glass.fit(int(i), ScreenWipers::units[i].glass, ScreenWipers::units[i].clear);
+                if (!m_glass.ready() || i > 0)
+                    m_glass.fit(int(i), ScreenWipers::units[i].glass, ScreenWipers::units[i].clear,
+                                {ScreenWipers::units[i].reach, .5f * ScreenWipers::spread});
                 m_glass.pane[i].water.dry();
                 m_glass.pane[i].water.scatter(.05f * std::max(coatOf(aboard()).soaked, .6f * coatOf(aboard()).wet));
             }
@@ -13530,9 +13532,10 @@ private:
             s.aft = aft;
         };
         switch (m_craft.type) {
-        case FleetBoat::Squall: house(5.15f, 1.20f, 1.02f, 1.27f, -2.09f, .84f, 2.02f, .55f); break;
+        // Her pack lies .74 m further aft than her body (RibFrame::aft). The middle of her glass stands foremost.
+        case FleetBoat::Squall: house(5.89f, 1.20f, 1.02f, 1.27f, -2.77f, .90f, 2.02f, 1.f); break;
         case FleetBoat::Jet: house(2.90f, .86f, 1.11f, .83f, -.91f, .45f, 1.33f, 1.7f); break;
-        case FleetBoat::Angler: house(4.74f, 1.15f, .74f, 1.51f, -.83f, .42f, 2.34f, 1.2f); break;
+        case FleetBoat::Angler: house(4.31f, 1.15f, .74f, 1.51f, -.83f, .42f, 2.34f, 1.2f); break;
         case FleetBoat::Pilot: house(4.65f, 1.45f, 1.25f, 1.60f, -1.70f, .55f, 3.60f, 1.80f); break;
         case FleetBoat::Thunder: house(7.05f, .95f, 1.05f, .95f, -1.60f, 1.4f, 1.68f, 3.0f); break;
         case FleetBoat::Spark: s.stem = 1.39f, s.deck = .52f; break;

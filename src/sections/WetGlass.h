@@ -29,13 +29,14 @@ public:
         WetPane water;
         std::array<P, 4> corners{}, clear{}; // its outline, and what one sees through from the inside
         glm::mat4 frame{1.f};                // from its metres to the world
+        P sweep{1.f, 0.f}; // m: the reach of the arm of its wiper, where across the pane that swings from
     };
     std::array<Pane, panes> pane;
     float shows = 0.f; // 0: not drawn
     float clock = 0.f; // s
 
-    void fit(int i, const std::array<P, 4>& corners, const std::array<P, 4>& clear) {
-        pane[std::size_t(i)] = {WetPane(corners), corners, clear, glm::mat4(1.f)};
+    void fit(int i, const std::array<P, 4>& corners, const std::array<P, 4>& clear, P sweep) {
+        pane[std::size_t(i)] = {WetPane(corners), corners, clear, glm::mat4(1.f), sweep};
     }
     bool ready() const { return !m_failed && pane[0].water.columns() > 0; }
 
@@ -67,6 +68,7 @@ public:
                                 glm::length(glm::vec3(c.frame.viewProjStable[0][1], c.frame.viewProjStable[1][1],
                                                       c.frame.viewProjStable[2][1]));
             b.view = V4(1.f / float(c.width), 1.f / float(c.height), focal, shows);
+            b.sweep = V4(p.sweep, 0, 0);
         }
         c.commands.beginTiming("wet_glass");
         {
@@ -118,7 +120,7 @@ private:
         V4 place, room, grid, more;
         glm::mat4 frame;
         std::array<V4, 2> corners;
-        V4 view;
+        V4 view, sweep;
     };
     quench::gpu::GraphicsPipeline m_drop, m_fine, m_glass;
     quench::gpu::TextureFormat m_format = quench::gpu::TextureFormat::Invalid;

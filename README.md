@@ -1475,8 +1475,8 @@ In scenarios `boat_wet` sets and reads the water of the current boat from 0 to 1
 ### Water on the windscreen
 
 Take the wheel of [Squall 33](#squall-33) in rain and press V for the driver's eyes. Rain and spray land on her two front panes
-as single drops. Small ones cling. Larger ones run, take in what they meet and draw streams, which join, wander and break up into
-beads once they run dry. Under way the wind pushes the water up the glass, and the boat's own motion pulls at it. A sea over the
+as single drops. Small ones cling. Larger ones run, take in what they meet and draw streams, which run side by side, seldom meet
+and break up into beads once they run dry. Under way the wind pushes the water up the glass, and the boat's own motion pulls at it. A sea over the
 bow covers the glass and runs off in folds. The view through all of it is bent by its slope.
 
 The wipers sweep the water up, carry it along and leave it at the end of the stroke. There it runs down as a rivulet along each

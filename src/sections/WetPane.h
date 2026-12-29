@@ -47,6 +47,7 @@ public:
         float volume = 0; // mm³ on its piece of the way
         float wide = 0;   // m, half of its width: its edges hold on to the glass while it runs dry
         float waits = 0;  // mm³ that have come to the end of a stream
+        float runs = 0;   // m/s
         int next = none;
         std::uint32_t seed = 0; // of the drop that has laid it
         bool headed = false;    // a drop runs before it and takes what comes
@@ -77,8 +78,10 @@ public:
     static constexpr int bins = 48;            // of water along a blade
     static constexpr float link = .006f;       // m from one link of a stream to the next
     static constexpr std::size_t links = 9000; // on a pane
-    static constexpr float startsAt = 9.f,
-                           endsAt = 3.5f; // mm³: a running drop as large as this draws a stream, down to that
+    static constexpr float startsAt = 16.f,
+                           endsAt = 5.f; // mm³: a running drop as large as this draws a stream, down to that
+    static constexpr float parts = 1.6f; // mm³ on a link: with less a stream breaks up into beads, with three times
+                                         // that where the wind holds it up and it hardly runs
 
     // The foot of a drop that meets the glass at 40 degrees, as on glass that has seen some salt: a cubic millimetre
     // stands on a disc of 1.2 mm radius.
@@ -307,7 +310,8 @@ private:
         return best;
     }
     int lay(P at, P way, float volume, std::uint32_t seed) {
-        m_links.push_back({.at = at, .way = way, .volume = volume, .wide = halfWidth(volume), .seed = seed});
+        m_links.push_back(
+            {.at = at, .way = way, .volume = volume, .wide = halfWidth(volume), .runs = .06f, .seed = seed});
         enter(int(m_links.size()) - 1);
         return int(m_links.size()) - 1;
     }
@@ -529,6 +533,7 @@ private:
             // A film runs with the square of its height, so a full stream runs fast and a thin one hardly.
             const float flat = full / std::max(l.wide, 1e-6f);
             const float speed = std::clamp(48.f * glm::dot(force, l.way) * flat * flat, 0.f, 1.2f);
+            l.runs += (speed - l.runs) * .02f;
             // No more than a third in a tick, and its surface pulls it level. With more of either, full and empty
             // pieces take turns.
             m_flow[i] = std::max(l.volume - .15f, 0.f) * std::min(speed * tick / link, .33f);
@@ -543,8 +548,9 @@ private:
             const float side = std::abs(force.x * l.way.y - force.y * l.way.x);
             // Along the side of a wiped field the glass is dry on one hand: there the water keeps to its line.
             const bool weak =
-                l.rim != 1 && (patch(l.at * (l.rim ? 15.f : 34.f) + 11.f) > .5f || (section > 8.f && chance() < .01f));
-            if (weak && side > .6f * tension * clings && !l.headed && l.volume > startsAt && m_drops.size() < most) {
+                l.rim != 1 && (patch(l.at * 15.f + 11.f) > (l.rim ? .5f : .72f) || (section > 8.f && chance() < .01f));
+            if (weak && side > (l.rim ? .6f : .85f) * tension * clings && !l.headed && l.volume > startsAt &&
+                m_drops.size() < most) {
                 const float part = .7f * l.volume;
                 l.volume -= part;
                 m_flow[i] = 0;
@@ -589,7 +595,8 @@ private:
             l.volume -= loss;
             m_dried += loss;
             m_cells[index(column(l.at.x), row(l.at.y))].wet = 1;
-            const bool stays = l.volume > (l.rim ? .3f : .55f) || l.headed;
+            const bool stays =
+                l.volume > (l.rim ? .3f : parts * glm::mix(3.f, 1.f, glm::smoothstep(.01f, .06f, l.runs))) || l.headed;
             if (!stays) m_cells[index(column(l.at.x), row(l.at.y))].beads += l.volume + l.waits;
             m_moved[i] = stays ? int(n) : none;
             if (stays) m_links[n++] = l;
@@ -608,8 +615,12 @@ private:
         d.grown = false;
         P goal(0);
         if (strong > hold) {
-            const float turn = .55f * patch(d.at * 140.f + 31.f) * std::min(1.f, 2.5f * hold / strong) +
-                               .45f * patch(d.at * 24.f + float(d.seed & 1023u));
+            // It trembles from speck to speck and wanders a little. The wide bends belong to the glass, so that
+            // neighbours take them side by side. With bends of its own for each drop the streams met every few
+            // centimetres, like the arms of a delta.
+            const float loose = std::min(1.f, hold / strong);
+            const float turn = .50f * patch(d.at * 140.f + 31.f) * loose + .36f * patch(d.at * 13.f + 5.f) +
+                               .16f * patch(d.at * 29.f + float(d.seed & 1023u)) * (.4f + .6f * loose);
             const P way = force / strong;
             goal = P(way.x * std::cos(turn) - way.y * std::sin(turn), way.x * std::sin(turn) + way.y * std::cos(turn)) *
                    std::min((strong - hold) / (150e-6f * d.r), 1.6f);
@@ -668,7 +679,7 @@ private:
         // What touches runs together, the smaller into the larger.
         m_drops[i] = d;
         auto& mine = m_drops[i];
-        if (const int k = stream(d.at, 1e-3f * d.r + .001f, d.seed); k >= 0 && !comesTo(k, d.feeds)) {
+        if (const int k = stream(d.at, .9e-3f * d.r, d.seed); k >= 0 && !comesTo(k, d.feeds)) {
             m_links[std::size_t(k)].volume += mine.volume + mine.shed;
             leads(mine, k);
             mine.volume = mine.shed = 0;

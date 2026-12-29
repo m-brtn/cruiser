@@ -100,7 +100,19 @@ int main() {
         sound(w, c.name);
         check(w.drops().size() <= WetPane::most + 600 && w.streams().size() <= WetPane::links,
               "no more than there is room for");
-        if (c.seconds > 1) check(w.streams().size() > 200, "it runs down in streams", double(w.streams().size()));
+        if (c.seconds > 1) {
+            check(w.streams().size() > 200, "it runs down in streams", double(w.streams().size()));
+            // Side by side, not in a net. The net that was rejected met 6 times to a metre in rain and 10 times in a
+            // storm.
+            std::vector<int> into(w.streams().size(), 0);
+            double metres = 0, met = 0;
+            for (const auto& l : w.streams())
+                if (l.next >= 0) {
+                    metres += glm::distance(l.at, w.streams()[std::size_t(l.next)].at);
+                    met += into[std::size_t(l.next)]++ > 0 ? 1 : 0;
+                }
+            check(met < 5.5 * metres, "the streams keep apart", met / metres);
+        }
         w.dry();
         check(w.water() == 0 && w.streams().empty(), "dry");
     }
@@ -119,10 +131,11 @@ int main() {
                 if (std::abs(l.at.x) < .2f && l.at.y > .40f && l.at.y < .62f) all += l.volume;
             return all;
         };
-        const double before = within();
         wipers.pace = ScreenWipers::Slow;
         run(w, wipers, air, 6.f * 60.f / ScreenWipers::sweeps[ScreenWipers::Slow] - .1f);
-        check(within() < .12 * before, "the wiped field is clear", within() / before);
+        // No more than the rain brings there in .4 s. A share of the water before the first stroke would depend on how
+        // fast the streams carry it off.
+        check(within() < .4 * air.rain * 400 * 220, "the wiped field is clear", within());
         sound(w, "wiped water adds up");
         for (float end : {0.f, 1.f}) {
             const auto e = edge(end);

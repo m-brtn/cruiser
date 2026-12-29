@@ -13,6 +13,7 @@ cbuffer Wet : QUENCH_UNIFORM(1) {
     float4x4 frame; // from the pane's metres (across, up, off the glass) to the world
     float4 corners[2];
     float4 view;    // size of the picture, its aspect ratio times the focal length in pixels, how much of it shows
+    float4 sweep;   // m: the reach of the arm that swings the blade, and where across the pane it swings from
 };
 
 uint3 wetMix(uint3 v) { // pcg3d, Jarzynski and Olano 2020
@@ -165,10 +166,31 @@ float wetNoise(float2 p) {
     return lerp(lerp(wetRandom(c, 3u).x, wetRandom(c + int2(1, 0), 3u).x, u.x),
                 lerp(wetRandom(c + int2(0, 1), 3u).x, wetRandom(c + int2(1, 1), 3u).x, u.x), u.y);
 }
-// mm of a sea that runs off, in folds that slide down.
-float wetSheet(float2 p, float t) {
-    const float2 q = p * float2(26.0, 9.0) + float2(0.0, 7.5 * t);
-    return wetNoise(q) + 0.5 * wetNoise(2.1 * q + float2(3.7, 5.0 * t)) + 0.25 * wetNoise(4.3 * q + float2(9.1, 9.0 * t));
+// Perlin's noise and its slope (Quilez, "Gradient noise derivatives"). wetNoise lies flat along the lines of its lattice, and
+// water that bends the view by its slope then shows a grid.
+float3 wetFold(float2 p) {
+    const float2 i = floor(p), f = p - i;
+    const float2 u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0), du = 30.0 * f * f * (f * (f - 2.0) + 1.0);
+    const int2 c = int2(i);
+    const float2 a = 2.0 * wetRandom(c, 4u).xy - 1.0, b = 2.0 * wetRandom(c + int2(1, 0), 4u).xy - 1.0,
+                 d = 2.0 * wetRandom(c + int2(0, 1), 4u).xy - 1.0, e = 2.0 * wetRandom(c + int2(1, 1), 4u).xy - 1.0;
+    const float va = dot(a, f), vb = dot(b, f - float2(1.0, 0.0)), vd = dot(d, f - float2(0.0, 1.0)), ve = dot(e, f - 1.0);
+    return float3(va + u.x * (vb - va) + u.y * (vd - va) + u.x * u.y * (va - vb - vd + ve),
+                  a + u.x * (b - a) + u.y * (d - a) + u.x * u.y * (a - b - d + e) + du * (u.yx * (va - vb - vd + ve) + float2(vb, vd) - va));
+}
+// A sea that runs off in folds that slide down: mm of it, and how that changes by the metre. Each size of fold lies at an
+// angle of its own.
+float3 wetSheet(float2 p, float t) {
+    const float3 kinds[3] = {float3(1.0, 0.83, 1.0), float3(2.1, 1.10, 0.5), float3(4.3, 1.06, 0.25)}; // size, m/s, share
+    const float2 turns[3] = {float2(0.92, 0.39), float2(0.80, -0.60), float2(0.55, 0.835)};
+    float3 sum = float3(0.875, 0.0, 0.0);
+    [unroll] for (uint i = 0u; i < 3u; ++i) {
+        const float2 size = kinds[i].x * float2(24.0, 9.0), q = (p + float2(0.0, kinds[i].y * t)) * size;
+        const float2 r = turns[i];
+        const float3 n = wetFold(float2(r.x * q.x - r.y * q.y, r.y * q.x + r.x * q.y) + 3.7 * float(i));
+        sum += 1.2 * kinds[i].z * float3(n.x, size * float2(r.x * n.y + r.y * n.z, r.x * n.z - r.y * n.y));
+    }
+    return float3(max(sum.x, 0.0), sum.yz);
 }
 
 float2 wetScreen(float4 clip) { return float2(0.5 + 0.5 * clip.x / clip.w, 0.5 - 0.5 * clip.y / clip.w); }
@@ -206,17 +228,18 @@ float4 wetLook(float2 uv, float pixel) {
     float cover = water.y, blur = 0.0;
     // What a blade leaves is thinner than a hair and gone within a second. It lies in lines along its way.
     [branch] if (state.b > 0.02) {
-        const float line_ = wetNoise(float2(uv.x * 7.0, uv.y * 230.0)) - 0.5;
+        const float from = min(abs(uv.x - sweep.y), 0.95 * sweep.x), along = uv.y - sqrt(sweep.x * sweep.x - from * from);
+        const float line_ = (wetNoise(float2(uv.x * 7.0, along * 230.0)) - 0.5) * (1.0 - smoothstep(0.02, 0.30, more.x));
         slope.y += 0.05 * line_ * state.b * saturate(1.0 - cover);
         cover = max(cover, 0.5 * state.b * saturate(0.3 + 1.4 * line_));
         blur = 0.008 * state.b;
     }
-    // A sea on the glass bends all of the view and runs off in folds.
+    // A sea on the glass bends all of the view and runs off in folds. Right behind a blade it is thin and closes again.
     [branch] if (more.x > 0.004) {
-        const float t = more.y, e = max(0.003, pixel), high = min(more.x, 1.5);
-        const float mid = wetSheet(uv, t);
-        slope += float2(wetSheet(uv + float2(e, 0.0), t) - mid, wetSheet(uv + float2(0.0, e), t) - mid) * (3.2e-3 * high / e);
-        cover = max(cover, smoothstep(0.0, 0.25, high * mid));
+        const float high = min(more.x, 1.5) * (1.0 - 0.8 * saturate(state.b));
+        const float3 folds = wetSheet(uv, more.y);
+        slope += folds.yz * (3.2e-3 * high);
+        cover = max(cover, smoothstep(0.0, 0.25, high * folds.x));
         blur += 0.02 * saturate(high);
     }
     const float a = saturate(cover) * view.w;

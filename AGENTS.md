@@ -158,6 +158,7 @@ that version. Only then add it to the catalog.
 - One motion moves the blades and clears the glass. Never clear it by a mask or a timer.
 - The maintainer's rules for the picture: water runs in streams, not in drops only. Along each side of the wiped field stands
   a rivulet in one piece that stays from stroke to stroke. A chain of beads there was rejected.
+  The streams run side by side and seldom meet. A net of them, like the arms of a delta, was rejected too.
 - The water adds up: what lands is on the glass, has run off or has dried. `wet_pane` checks that, and that no stream runs in a circle.
 - A stream hands on no more than a third of its water in a tick. With more, full and empty pieces take turns and it looks like a spring.
 - Run wet_pane, water_wipers, water_squall and water_squall_touch.
@@ -365,6 +366,7 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   With a beam too small it flies through the cockpit.
 - She also needs her stem, the height of her bow, her glass and her cabin in `WaterSection::shelter()`, measured on the model in the
   frame of the waterline. The box that floats a boat is shorter than she is: with it the water stood in the air ahead of the bow.
+  A pack may lie aft of her body, that of Squall 33 by 0.74 m (`RibFrame::aft`). Look for drops under the ceiling after a blow.
 - The water over the bow is `BowWater.h` and `shaders/bowwater.hlsl`. It consists of single drops on true paths and starts at the hull.
   Rejected: smooth white bands and domes, water that begins away from the boat, round balls of mist, drops like snowflakes, grey balls
   in front of white water, drops painted white in the sun and grey in a storm. A drop is clear and shows what is behind it. Only
