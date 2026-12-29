@@ -51,7 +51,8 @@ of new and updated models and how to check it in the game.
   - [x] **Choose the conditions on the chart.** Select one of five presets by its symbol.
     Keep the marker and zoom while changing the time, sky and sea state.
   - [ ] **Preview the departure weather.** Open Conditions over a live sea with the selected
-    sky, waves and time of day. Keep the studio lighting on the other pages.
+    sky, waves and time of day. Hold the horizon steady while the sun, moon and weather change.
+    Keep the studio lighting on the other pages.
   - [x] **Calibrate HDR in Settings.** Compare paper white with the chosen peak brightness.
     Keep the setting through departure and adapt to the display's available range.
     [HDR output](README.md#hdr-output) · [Calibration check](scenarios/menu_hdr.txt)
@@ -120,6 +121,11 @@ and [ignition and idle water](AGENTS.md#ignition-and-water-at-idle). Allow for a
 drives on the speedboat when sizing per-engine state and effects.
 
 ### Later
+
+- [ ] **Local currents and winds.** Set the direction and speed of currents and wind by
+  location within each scene. Sample both at the craft's position as it moves.
+  - [ ] Add independent **Currents** and **Wind** layers to the chart. Show direction
+    and speed from the same fields used in the simulation.
 
 - [x] **Squall 33's roof hatch.** Play the approved [Saltwind recordings](assets_src/sounds/CREDITS.md#squall-33-roof-hatch)
   from the moving lid. Check both directions, a pause and a reversal with [water_hatch_sound](scenarios/water_hatch_sound.txt).

@@ -178,6 +178,9 @@ Texture2D<float4> outgoing : QUENCH_TEXTURE(0);
 SamplerState edge : QUENCH_SAMPLER(0);
 
 float4 dissolve_fs(FullscreenOut vin) : SV_Target0 {
+    // The sea stays registered to the horizon as the weather changes.
+    if (motion.y == 0)
+        return float4(outgoing.SampleLevel(edge, vin.uv, 0).rgb, 1 - motion.x);
     // Drift into the cut. Only the backdrop moves, never the buttons or the pointer.
     const float2 focus = float2(.5 + .32 * motion.y, .46);
     const float2 uv = lerp(vin.uv, focus, .09 * motion.x);

@@ -464,8 +464,6 @@ bool MainMenu::showingStudio() const {
     return m_show->canRender() || (m_behind && m_show->displayedBoat() >= 0 && !m_show->failed());
 }
 glm::vec2 MainMenu::studioView() const {
-    if (m_page == Page::Conditions)
-        return {m_window.y > m_window.x ? .5f : .79f, 1};
     if (!m_single || !m_show || (m_page != Page::Boats && m_page != Page::Customize)) return {0, 1};
     return glm::mix(m_browseView, m_paintView, m_show->overview()) / m_window.y;
 }
@@ -963,20 +961,28 @@ void MainMenu::update(App& app, double frameDt) {
     m_over = std::clamp(m_over + (m_settings ? dt : -dt) / kOver, 0.f, 1.f);
     // Wait for the first rendered frame of the destination. Never hold up input.
     if (m_previous && m_behind) {
-        m_crossing = std::min(1.f, m_crossing + dt / kCrossing);
+        const float duration = m_drift == 0 ? .8f : kCrossing;
+        m_crossing = std::min(1.f, m_crossing + dt / duration);
         if (m_crossing >= 1) m_previous = {};
     }
 
     switch (m_state) {
     case State::Page: {
         const auto page = m_page;
+        const auto before = m_graphics->weather;
         choose(app);
-        // Only the flat chart needs a second image.
+        // A new wave spectrum or cloud type arrives in one frame. Hold the
+        // last composite across that change, even on repeated taps. Leave the
+        // clock free to scrub directly through a single view.
+        const auto& after = m_graphics->weather;
+        const bool weather = page == Page::Conditions && m_page == page &&
+                             (before.preset != after.preset || before.sky != after.sky || before.sea != after.sea);
         const bool chart = page != m_page && (page == Page::Scenes || m_page == Page::Scenes);
-        if (chart && m_behind) {
+        if ((chart || weather) && m_behind) {
             m_previous = std::exchange(m_behind, {});
             m_crossing = 0;
-            m_returning = (m_page == Page::Home && !m_settings) || page == Page::Conditions;
+            const bool returning = (m_page == Page::Home && !m_settings) || page == Page::Conditions;
+            m_drift = weather ? 0.f : returning ? -1.f : 1.f;
         }
         if (page != m_page) layout(app);
         if (m_page == Page::Scenes && page != Page::Conditions && m_state == State::Page) {
@@ -1586,7 +1592,7 @@ void MainMenu::blendBackdrop(app::Frame& frame, bool waiting) {
     pass.bindPipeline(m_dissolve);
     pass.bindSampler(ShaderStage::Fragment, 0, {m_previous, m_sampler});
     const Point blur = .013f * float(std::min(frame.width, frame.height)) / Point(frame.width, frame.height);
-    const glm::vec4 motion(smooth(m_crossing), m_returning ? -1.f : 1.f, blur);
+    const glm::vec4 motion(smooth(m_crossing), m_drift, blur);
     pass.pushUniforms(ShaderStage::Fragment, 0, motion);
     pass.draw(3);
 }

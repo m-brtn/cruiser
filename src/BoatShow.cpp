@@ -864,7 +864,7 @@ void BoatShow::conditions(app::App& app, const DepartureWeather* weather, int lo
 const ConditionsView* BoatShow::conditions() const { return m->weather ? &*m->weather : nullptr; }
 
 void BoatShow::render(app::Frame& frame, glm::vec2 preview, glm::vec2 sails) {
-    if (m->weather) return m->weather->render(*m->renderer, frame, preview.x);
+    if (m->weather) return m->weather->render(*m->renderer, frame);
     const float aspect = float(frame.width) / float(frame.height);
     m->surface.evaluate(m->waves, m->waterTime);
     M hull(1);

@@ -158,7 +158,7 @@ private:
     quench::gpu::Texture m_blank, m_makers, m_swatches, m_behind;
     quench::gpu::Texture m_previous;
     float m_crossing = 1;
-    bool m_returning = false;
+    float m_drift = 1; // Chart direction, or zero for a stationary change of weather.
     glm::uvec2 m_pixels{0};
 
     quench::ui::FontId m_font = 0;

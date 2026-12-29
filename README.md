@@ -403,7 +403,7 @@ From the sails the camera travels over the water to the boat or, in the
 opposite direction, to the open water in **Settings**. You can turn back
 partway. The arrows switch craft directly. The camera eases to the new
 craft's opening pitch and distance around a fixed point before its normal
-shots play. Only the map uses a short dissolve.
+shots play. The chart uses a short moving dissolve.
 
 - **Start** loads the chosen scene behind a mint glass progress bar on a graphite track. At 100% the bar springs shut.
   The squares then turn to reveal the scene. The first run without the Metal toolchain can spend a minute
@@ -456,7 +456,9 @@ shots play. Only the map uses a short dissolve.
   still needs a clear takeoff run in the chosen direction.
 - **Customize** in Select Scene opens **Conditions**. Choose Day, Dawn, Sunset, Night or Storm.
   The five symbols select presets. The live sea behind the controls shows the light, sky and waves
-  for the departure without loading the shore. Drag the clock or use the arrows
+  for the departure without loading the shore. The camera faces west in Great Bay and
+  east elsewhere. The sun and moon can pass out of view. The horizon stays level
+  as the weather changes. Drag the clock or use the arrows
   for 15-minute steps. Choose among ten skies and five sea states. Both thunderstorm skies bring
   a storm sea. Leaving them restores the previous sea state. **Back** returns to the chart with the
   marker and zoom intact. Changing craft keeps the conditions until departure.
