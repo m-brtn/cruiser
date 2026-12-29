@@ -64,8 +64,8 @@ QuenchSurface sails(QuenchSurfaceInput i) {
     }
     const float bevel = 1 - smoothstep(-.02, .54, distance);
     const float3 n = normalize(float3(edge * bevel, 1 - bevel));
-    // Approximate transmission within the glass. Keep a depth-writing silhouette
-    // so the pool reflects the face and refracts the submerged edge through the waves.
+    // Trace the back bevel within the relief. The transparent pass draws
+    // over the moving pool, whose depth hides the submerged part of the print.
     const float3 inside = refract(-view, n, 1 / 1.5);
     const float path = 1.15 / max(.28, -inside.z);
     const float2 exitUV = uv + path * float2(inside.x, -inside.y) / float2(48, 31);
@@ -76,12 +76,14 @@ QuenchSurface sails(QuenchSurfaceInput i) {
     const float2 rearEdge = (rear.rg * 255 - 128) / 127;
     const float3 rearNormal = normalize(float3(rearEdge * rim, rim - 1.001));
     const float rimReflection = rim * (1 - smoothstep(.70, .79, abs(dot(inside, rearNormal))));
-    // Leave diffuse colour and emission at zero. Both faces reflect the studio.
+    // Only the silhouette clips the clear coat. Quench keeps its reflection
+    // over the transmitted water even where the glass body is nearly clear.
+    const float silhouette = saturate(.5 + (coverage - .5) / max(fwidth(coverage), .0001));
     QuenchSurface s = (QuenchSurface)0;
     s.normal = mul(n, i.axes);
-    s.opacity = step(.5, coverage);
+    s.opacity = silhouette * lerp(.055, .24, max(bevel, rimReflection));
     s.roughness = front.b * .43;
-    s.coat = 1;
+    s.coat = silhouette;
     s.coatRoughness = .07;
     s.coatReflectance = lerp(.077, .46, rimReflection);
     s.occlusion = 1;

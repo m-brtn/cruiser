@@ -365,7 +365,8 @@ struct BoatShow::Studio {
     void dress(std::string_view path, render::MaterialDesc& material) {
         if (path == "yard/yard-flag-lod0.qmodel") {
             material = {.surface = signGlass,
-                        .alphaCutoff = .5f,
+                        .alphaCutoff = .001f,
+                        .blend = BlendMode::AlphaBlend,
                         .shadows = ShadowMode::None,
                         .textures = {sheet("menu/emblem.ktx2")},
                         .name = "Studio / Twin sails"};
