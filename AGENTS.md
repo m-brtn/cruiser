@@ -78,6 +78,30 @@ Let the maintainer listen to each new or revised sound in chat first. Keep previ
 outside the Saltwind catalog and the game until the maintainer explicitly approves
 that version. Only then add it to the catalog.
 
+## Engine sound on a new boat
+
+- For every new powered boat, repower or RPM bench change, follow Saltwind's
+  [outboard-sound skill](https://github.com/m-brtn/saltmarsh/blob/main/.agents/skills/outboard-sound/SKILL.md)
+  and [engine checklist](https://github.com/m-brtn/saltmarsh/blob/main/.agents/skills/outboard-sound/references/new-engine.md).
+  Find them locally in `../saltmarsh/.agents/skills/outboard-sound/` or the installed
+  `outboard-sound` skill. Keep the checklist current in Saltwind when the workflow changes.
+- Match the installed engines, shafts or pumps and the listening position at each helm.
+  Reuse an approved voice where it fits. For a new sound, follow the [approval rule](#sound-approval)
+  for each take and position, publish the clips and working Bench link in Saltwind, then import.
+  Keep the game build independent of Saltwind. Use the [hull water skill](.agents/skills/hull-water-sound/SKILL.md)
+  for running water and impacts.
+- For outboards follow [Ignition and water at idle](#ignition-and-water-at-idle).
+  For fixed installations, waterjets and Cay 172 use `tools/assets/import_inboard_sound.py`.
+  Verify with `python3 -B tools/assets/import_inboard_sound.py ../saltmarsh/Library --check`.
+  Check `InboardSound.h`, `WaterSection::updateVehicleAudio`, the exported WAVs and headers,
+  and `assets_src/sounds/CREDITS.md`. Run `water_audio`, `strategy_audio` and the craft's sound checks.
+- Gale 38 is the only boat in the Pilot slot. Keep the old single-engine boat out of the fleet.
+  Preserve the `pilot` identifiers. The Pilot bench plays one 760–3200 rpm diesel.
+  In the game each D8 uses its own instance of Pilot Take 02 at 760–2200 rpm with its own shaft.
+  Use Helm in both wheelhouse views and Outside on the flybridge and in chase.
+  Run `water_pilot_sound` and `water_pilot_diesel`. For Cay 172 check parked starts and
+  airborne restarts with `cay172_ignition` and `cay172_cabin`.
+
 ## Modeling references
 
 - Before creating or modifying any model, always consult relevant guides
@@ -476,6 +500,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 
 ## Ignition and water at idle
 
+- Parked boats start with the engines off in Free cruise. Check the first start in neutral.
+  Reserve `set warm_engines 1` for scripted measurements that begin at idle or under way.
 - At a boat helm I, the left stick button and the touch switch operate the whole bank. Keep Thunder out of this
   feature. Starting needs neutral and the outboard intakes in water. A manual stop survives a change of boat.
   Leave electric trim, steering, the hull's momentum and any sail forces available with the key off.
@@ -491,8 +517,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   Verify the export with `python3 -B tools/assets/import_bowrider_sound.py ../saltmarsh/Library --check`.
   Run `bowrider_sound`, `water_bowrider_sound`, `water_bank_sound`, `water_raised_throttle`,
   `water_audio` and `strategy_audio`. Listen from the
-  [helm](README.md#listen-to-bowrider) and at the transom through a lift. Check that boarding and
-  resuming skip the starter. On shutdown the crank stops at once. Allow 773 ms on Bowrider, 820 ms
+  [helm](README.md#listen-to-bowrider) and at the transom through a lift. Boarding or resuming
+  a running boat must skip the starter. On shutdown the crank stops at once. Allow 773 ms on Bowrider, 820 ms
   on Angler and 844 ms on Squall 33 for the sound to end. Switch helms in the middle of a shutdown.
   Check full throttle on the water against the manufacturer's range and compare the gauge and firing
   frequency. In `scenarios/bowrider_helm.txt` the 200 reaches about 5500 rpm and 183 Hz after 15 seconds.
