@@ -1,0 +1,135 @@
+# Water alone on Squall 33, with both engines stopped.
+section water
+windows off
+set quality low
+set clouds off
+set cruise squall
+until assets_loading == 0 60
+set sea calm
+set wind 0
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set rider_view 1
+wait 1
+expect engines_running == 0
+expect audio_voices == 2
+expect wave_lap > .1
+expect wave_chop == 0
+expect wave_enclosure == 1
+set lid_placed .5
+wait .05
+expect wave_enclosure > .6
+expect wave_enclosure < .95
+set lid_placed 1
+set rider_view 2
+wait .2
+expect wave_enclosure > .56
+expect wave_enclosure < .58
+tap C
+wait .3
+expect wave_enclosure == 0
+
+# No forward speed is needed for a blow. The spray falls back later.
+mark wave_strikes
+mark wave_returns
+set boat_drop 2.6
+until d_wave_strikes > 0 2
+expect d_wave_returns == 0
+wait .25
+audio_measure .25
+expect audio_rms > .01
+until d_wave_returns > 0 2
+wait 2
+expect engines_running == 0
+expect wave_lap > .1
+set boat_way 9
+wait .15
+expect boat_speed > 3
+expect wave_lap == 0
+set boat_way -6
+wait .1
+expect boat_speed < -3
+expect wave_lap == 0
+
+# Both lower views are inside the closed house. Both views on the bridge are outdoors.
+set cruise pilot
+set rider_view 1
+wait .3
+expect rider_view == 1
+expect wave_enclosure == 1
+tap V
+wait .3
+expect rider_view == 2
+expect wave_enclosure == 1
+tap V
+wait .3
+expect rider_view == 3
+expect wave_enclosure == 0
+tap V
+wait .3
+expect rider_view == 4
+expect wave_enclosure == 0
+
+# Sport Cruiser has a sliding roof.
+set cruise saltbay
+set sea calm
+set wind 0
+set swell 0
+set rider_view 1
+wait .3
+expect wave_enclosure == 1
+set roof_placed 1
+wait .1
+expect wave_enclosure > .34
+expect wave_enclosure < .36
+
+# The new hull finds its waterline during a fleet transfer. This is
+# neither a crest nor running spray. Quiet water stays audible.
+tap B
+wait .2
+click @fleet_squall
+wait .6
+expect fleet_transfer == 1
+expect engines_running == 0
+expect wind == 0
+expect swell == 0
+expect wave_lap > .1
+expect wave_chop == 0
+audio_measure .4
+expect audio_rms > 0
+expect audio_rms < .002
+until fleet_transfer == 0 5
+wait .35
+expect wave_lap > .1
+expect wave_chop < .03
+audio_measure .35
+expect audio_rms > 0
+expect audio_rms < .002
+expect audio_clipped == 0
+
+# A flying approach crosses dry air before the floats touch down.
+set cruise cay172
+until plane_ready == 1 15
+set sea calm
+set wind 0
+set swell 0
+tap V
+wait .3
+expect plane_ignition == 0
+expect wave_enclosure == 1
+mark wave_strikes
+set plane_at -330,-266,.55,90,25
+wait .1
+expect plane_float_contacts == 0
+expect d_wave_strikes == 0
+until plane_afloat == 1 4
+expect d_wave_strikes > 0
+expect plane_speed > 15
+expect wave_lap == 0
+tap C
+wait .2
+expect wave_enclosure == 0
+expect audio_clipped == 0
+quit

@@ -1,0 +1,81 @@
+# Use the same sea and shower as the other boats in the bay. Inspect both sides of the house.
+wait .2
+click @boat
+until show_ready == 1 60
+tap RIGHT
+tap RIGHT
+tap RIGHT
+wait .2
+until show_ready == 1 60
+expect menu_boat == 5
+click @start
+until main_menu == 0 600
+expect fleet_route == 13
+windows off
+set quality medium
+set dither 0
+set helm_hud 0
+set time_of_day 10
+set sky trades
+set sea calm
+set boat_x -1200
+set boat_z -2600
+set boat_yaw 0
+until pilot_finishes_ready == 1 32
+until assets_loading == 0 60
+until bay_ready == 1 60
+set shower often
+set shower -1500,3400,450
+set rider_view 0
+set follow 1
+camera 144 15 11
+wait 1.3
+expect showering == 1
+expect boat_rain == 0
+expect boat_rained < .05
+capture before.png
+set shower -1200,-2600,450
+set weather_ahead 30
+wait .6
+expect shower_distance < 700
+expect boat_rain > .5
+expect boat_rained > .7
+expect rain > 0
+capture during.png
+set rider_view 1
+wait .37
+expect rider_station == 1
+expect rider_driver == 1
+expect pilot_cabin_cut == 1
+capture wheel.png
+set rider_view 2
+wait .37
+expect rider_station == 1
+expect rider_driver == 0
+capture lower.png
+set rider_view 3
+wait .37
+expect rider_station == 2
+expect rider_driver == 1
+capture open.png
+set rider_view 4
+wait .37
+expect rider_station == 2
+expect rider_driver == 0
+capture bridge.png
+set rider_view 0
+camera 144 15 11
+set shower -1500,3400,450
+set weather_ahead 120
+wait .6
+expect boat_rain == 0
+expect boat_rained > .25
+expect boat_rained < .32
+capture later.png
+# Finish before the next shower arrives.
+set weather_ahead 300
+wait .35
+expect boat_rain == 0
+expect boat_rained < .02
+capture dry.png
+quit

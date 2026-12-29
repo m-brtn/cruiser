@@ -78,6 +78,26 @@ tables and native voices. The importer keeps the signal paths in separate namesp
 the shared float PCM reader and standard C++ math, and gives each Sport Cruiser its own
 peak detector. The game supplies engine speed, shaft speed and load.
 
+## Pilot and Cay 172
+
+The [Saltwind RPM profiles](https://github.com/m-brtn/saltmarsh/tree/79f3dc1f324b7911ac61cf85ccd6e90600a4ad38/Library/rpm)
+and both sets of Start, Idle and Stop clips come from the same revision. The
+[importer](../../tools/assets/import_inboard_sound.py) copies the original 48 kHz mono PCM16
+WAVs, the mechanical textures and the signal processing for the two listening positions.
+Saltwind made the starter engagement and mechanical textures with OpenAI Sound for Cruiser: Saltbay.
+The engine installations are unbranded. The following models guided the sound design.
+
+- [Pilot Take 02](https://github.com/m-brtn/saltmarsh/tree/79f3dc1f324b7911ac61cf85ccd6e90600a4ad38/Library/sounds/pilot-engine)
+  uses `pilot-engine/I6-*.wav`. Each D8 uses one instance of this Yanmar 6LY2M study.
+  **Helm** carries vibration through the wheelhouse in both lower views. **Outside** follows
+  the two screws and their wet exhausts from the flybridge and chase.
+- [Cay 172 Take 01](https://github.com/m-brtn/saltmarsh/tree/79f3dc1f324b7911ac61cf85ccd6e90600a4ad38/Library/sounds/cay-172-engine)
+  uses `cay-172-engine/H4-*.wav`. The reference was a Cessna 172N floatplane with a
+  Lycoming O-320-H2AD opposed four and a McCauley 1A175/ETM8042 propeller. **Cockpit**
+  and **Outside** share the same engine and propeller speed.
+
+Starter and shutdown timing, mount vibration, resonances and sound insulation are estimates.
+
 ## Windscreen gates of the Bowrider and the Jet 190
 
 `bowrider-gate/Open.wav` and `bowrider-gate/Close.wav` come from the collection
@@ -108,3 +128,18 @@ The 18 mono WAVs in `outboard-tilt/` come from the [Saltwind outboard tilt colle
 They were generated with OpenAI Sound and edited for Cruiser: Saltbay. A recording of a Mercury 200 V6 guided the
 pitch only. The pitch of the Saltwind 115 is an estimate. Each boat has two pickups, two loops, two releases and
 two end stops. They share the sounds of a propeller entering and leaving the water.
+
+## Hull and float water
+
+The 32 WAVs in `hull-water/` come unchanged from Saltwind's
+[Hull and float water](https://github.com/m-brtn/saltmarsh/tree/66a6324fbb6f9613f645ecc432d0aac4c2afac97/Library/sounds/hull-water)
+collection. Saltwind edited OpenAI Sound effects for Cruiser: Saltbay. The crests, breaking
+sheets, scattered drops and falling water use filtered excerpts from Saltwind's
+[Open sea](https://github.com/m-brtn/saltmarsh/tree/746bb3bf72008b78b1b48ea010e733d358828905/Library/sounds/open-sea)
+and [Surf](https://github.com/m-brtn/saltmarsh/tree/746bb3bf72008b78b1b48ea010e733d358828905/Library/sounds/surf)
+collections.
+
+`Lap`, `Wash` and `Spray` each have two loops. The other clips cover wave crests, hull strikes,
+aircraft float contact and the spray that breaks away and falls back. All are 48 kHz mono PCM16.
+Run `python3 -B tools/assets/import_hull_water.py ../saltmarsh/Library --check` from the game
+root to verify the approved files. Omit `--check` to refresh them.

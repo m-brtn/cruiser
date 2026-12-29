@@ -1,5 +1,6 @@
 # Keep normal and expanded readings inspectable in glare, shade and spray.
 section water
+set warm_engines 1
 windows off
 set helm 1
 expect helm_hud == 1

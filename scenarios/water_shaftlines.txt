@@ -1,6 +1,7 @@
 # Independent screw phase and rudder throw. A single level binds both
 # moving parts to the same fixed bearings on the two motor yachts.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set cruise yacht

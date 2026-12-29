@@ -56,6 +56,7 @@ set(finish_colors
              materials/liveries/squall-sprint.png materials/liveries/squall-apex.png
              materials/liveries/pilot-carbon.png materials/liveries/pilot-sign.png
              materials/cruiser_enamel_a.png materials/marine/marine_console.png materials/marine/marine_bridge.png
+             materials/marine/marine_pilot_sole_a.png materials/marine/marine_pilot_grit_a.png
              materials/marine/marine_pilot_tach.png materials/marine/marine_pilot_chart.png
              materials/marine/helm_express_day.png materials/marine/helm_express_night.png
              materials/marine/helm_yacht_day.png materials/marine/helm_yacht_night.png
@@ -83,6 +84,7 @@ set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm
                   materials/marine/marine_squall_collar_n.png materials/marine/marine_squall_trim_n.png
                   materials/marine/marine_deck_n.png materials/marine/marine_vinyl_n.png
                   materials/marine/marine_timber_n.png materials/marine/marine_step_n.png
+                  materials/marine/marine_pilot_sole_n.png materials/marine/marine_pilot_grit_n.png
                   materials/marine/marine_grip_n.png
                   materials/marine/sloop_main_n.png materials/marine/sloop_jib_n.png
                   materials/marine/tiki_main_n.png materials/marine/tiki_jib_n.png
@@ -102,7 +104,7 @@ set(cook_options)
 if(CRUISER_ISLES)
     list(FILTER cruiser_vessels INCLUDE REGEX "^vessels/(jet-190|angler|sport-cruiser|bowrider)-")
     # The yacht finishes stay: the Sport Cruiser and the helms share them.
-    set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail|marine_squall|marine_saltwind400|marine_pilot_tach|marine_pilot_chart)|great-bay-(plants|relief)")
+    set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail|marine_squall|marine_saltwind400|marine_pilot_)|great-bay-(plants|relief)")
     list(FILTER finish_colors EXCLUDE REGEX "${unused}")
     list(FILTER finish_data EXCLUDE REGEX "${unused}")
     list(FILTER finish_files EXCLUDE REGEX "-garden|tern-spit|trial-ledge")
@@ -500,6 +502,14 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(outboard_tilt_tests PRIVATE src/sections)
     target_link_libraries(outboard_tilt_tests PRIVATE quench_glm)
     add_test(NAME outboard_tilt COMMAND outboard_tilt_tests)
+    add_executable(hull_water_sound_tests tests/HullWaterSoundTests.cpp)
+    target_include_directories(hull_water_sound_tests PRIVATE src/sections)
+    target_link_libraries(hull_water_sound_tests PRIVATE quench_audio quench_glm)
+    add_test(NAME hull_water_sound COMMAND hull_water_sound_tests "${CMAKE_CURRENT_SOURCE_DIR}/assets_src")
+    add_executable(wave_contact_tests tests/WaveContactTests.cpp)
+    target_include_directories(wave_contact_tests PRIVATE src/sections)
+    target_link_libraries(wave_contact_tests PRIVATE quench_glm)
+    add_test(NAME wave_contact COMMAND wave_contact_tests)
     add_executable(planing_trim_tests tests/PlaningTrimTests.cpp)
     target_include_directories(planing_trim_tests PRIVATE src/sections)
     add_test(NAME planing_trim COMMAND planing_trim_tests)
@@ -589,7 +599,8 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         set_tests_properties(${touch} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
     # The main menu, which scripted runs skip without --menu.
-    set(menu_tests menu menu_quit menu_touch menu_settings menu_boats menu_customize menu_pilot menu_archipelago menu_map menu_layers menu_audio)
+    set(menu_tests menu menu_quit menu_touch menu_settings menu_boats menu_customize menu_pilot
+        isles_pilot isles_pilot_rain menu_archipelago menu_map menu_layers menu_audio)
     foreach(menu IN LISTS menu_tests)
         set(menu_window --window 960x540)
         if(menu STREQUAL "menu_touch")
@@ -647,7 +658,8 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_map.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_map)
     set_tests_properties(strategy_map PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
-    foreach(view strategy_audio water_audio water_bowrider_sound water_bank_sound water_pilot_diesel)
+    foreach(view strategy_audio water_audio water_wave_sound water_running_sound water_bowrider_sound
+                 water_bank_sound water_pilot_sound water_pilot_diesel cay172_ignition)
         set(audio_mode)
         if(view STREQUAL "strategy_audio")
             set(audio_mode --strategy-km 16)
@@ -774,7 +786,8 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/tern_spit)
     set_tests_properties(tern_spit PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     foreach(view water water_fleet water_outboard water_drives water_triple water_planing water_wash water_capsize water_craft
-            water_materials water_hud water_controls water_pilot_views water_pilot_console water_pilot_rig water_transom water_shaftlines water_express
+            water_materials water_hud water_controls water_pilot_views water_pilot_console water_pilot_rig water_pilot_surfaces
+            water_transom water_shaftlines water_express
             water_instruments water_dials water_seats water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
             water_rig water_eelgrass water_turbo water_deflector water_slow_turn water_dry_prop water_astern water_heel water_roof
             water_heel_bowrider water_lamps_bowrider water_lamps water_drops

@@ -20,7 +20,7 @@ struct HarbourBoat : private BoatBuilder {
         V position, direction;
         bool stern;
     };
-    static constexpr V gauge(int index) { return {index ? .291f : .125f, .066f, .052f}; }
+    static constexpr V gauge(int index) { return {index ? .281f : .135f, .064f, .052f}; }
     // Saltwind builds the hand upright. Zero lies 135 degrees to the left.
     static float tachAngle(float crank) { return glm::radians(135.f - 270.f * std::clamp(crank / 3000.f, 0.f, 1.f)); }
     static constexpr int washCount = 12;

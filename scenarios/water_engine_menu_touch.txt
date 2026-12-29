@@ -9,12 +9,19 @@ set wind 1
 set swell .01
 wait .3
 expect mobile == 1
+expect ignition == 0
+expect engines_running == 0
 capture collapsed.png
 touch @motor_menu
 expect motor_menu == 1
 capture opened.png
 touch @motor_key 1 0 30
 wait .1
+expect ignition == 1
+expect engines_running == 3
+touch @motor_key
+wait .1
+expect ignition == 0
 expect engines_running == 0
 touch @motor_raise 2 0 64
 wait .2

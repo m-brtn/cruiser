@@ -179,10 +179,11 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 
 ## Onboard cameras
 
-- Every boat has the same two onboard views in Free cruise. From chase, V
-  cycles through the driver's eyes, the overview and back to chase. C goes
-  directly to chase. Keep the same cycle on the gamepad and the touch view
-  button.
+- Each helm has two onboard views in Free cruise. From chase, V cycles
+  through the driver's eyes and the overview at each helm, then back to chase.
+  Use `HelmViews` for the sequence. Pilot goes through the wheelhouse pair
+  before the flybridge pair. C goes directly to chase. Keep the same cycle
+  on the gamepad and the touch view button.
 - The first view is the driver's eyes, always behind the actual wheel, bars
   or tiller, never on the centreline of a boat with an offset helm. Sit close
   enough to read the main instruments while looking ahead. It moves with the
@@ -200,6 +201,12 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   side, return to chase and switch boats. Check that the windscreen frame,
   seats and roof stay clear of the eye and the panel remains legible.
   Run water_seats, water_dials, water_instruments and water_jet_helm.
+  At multiple stations also check the switch under way, the enclosed and
+  open sound mixes, and dry soles from both pairs of views. For Pilot run
+  water_pilot_views, water_pilot_console, water_pilot_sound, water_pilot_surfaces,
+  isles_pilot and isles_pilot_rain. Look back through the side windows at
+  the soles during the immersion test and compare the matched frames with
+  `python3 -B tools/check_pilot_water.py build/release/checks/water_pilot_surfaces`.
 
 ## Folding tops
 
@@ -352,6 +359,33 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - Look at a drop from ahead, abeam and astern in the first tenth of a second, at its height and as it falls back, then from both
   onboard views, at noon, at dusk and by moonlight, and in medium quality at 960 x 540, where the pattern shows first.
 - Measure the frame during a blow with nothing else on the graphics card. Run isles_slam.
+
+## Water against the hull
+
+- For new and updated boats and floatplanes, use the [hull-water-sound skill](.agents/skills/hull-water-sound/SKILL.md)
+  and the [sound approval rule](#sound-approval). Fit the contact points on both sides. Choose the hull response from
+  mass and construction separately. Compare a heavy hull, a light one and a hollow shell on the same blow.
+- In still water listen for faint taps. In chop let local immersion set the rhythm. Fade the entire lapping sound
+  as speed through water builds ahead or astern. Keep the steady rush, spray and separate tilt effects.
+  Check for pitched bubbles in the stream itself.
+- Change boats through Fleet with the engines off in flat water and on waves. Follow the new hull down
+  to its waterline without triggering spray or a crest. Keep quiet taps on the mixer clock. Listen at
+  selection and as the camera arrives. Rocking in place can wash the sides. Only a boat making
+  way has continuous running spray. Check an immediate departure and a real blow during settling.
+- A moving hull also takes waves while it stays supported. Use rising water and increasing contact on each
+  side for a short knock independent of the lap. Give a landing priority during the onset. Compare a run over
+  small waves with the same run in flat water. Check the knocks with the motors running in a closed cabin.
+  Increase the transmitted hull sound separately from the airborne spray and the idle taps.
+- Use one strike per side per `HullSlam` blow. Keep the hull resonance, breaking spray and falling water distinct.
+  Share the return times with the visible sheet through `SlamFlight.h`. On floats use the descent at each wet point
+  before the plane settles. Check a single float, a wingtip, takeoff and both gentle and hard landings.
+- Listen from chase and both onboard views. An open helm stays outdoors. In a cabin soften the spray and keep
+  the blow through the hull. Follow the actual opening of the roof or hatch. Check mid-travel and a change of craft.
+- Listen to a sequence of blows without the engine. Avoid adjacent repeats in each layer. Keep the attack on
+  contact. If a hollow hull rings like plastic, compare at matched loudness and change the resonance and decay.
+  Turning down the whole strike can hide the problem and lose the weight of the blow.
+- Run `wave_contact`, `hull_water_sound`, `water_wave_sound`, `water_running_sound`, `water_audio`, `strategy_audio`
+  and `isles_slam`. Listen with engines off, at idle, under way and coasting. Check silence on pause and no repeated impact on resume.
 
 ## Ignition and water at idle
 

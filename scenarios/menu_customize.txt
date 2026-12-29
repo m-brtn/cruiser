@@ -165,13 +165,21 @@ until main_menu == 0 600
 wait .8
 expect fleet_route == 9
 expect fleet_anchors == 0
+expect ignition == 0
+expect engines_running == 0
 capture jet_game.png
+# Return to the customised Jet after leaving it running.
+tap I
+wait .3
+expect engines_running == 1
 tap B
 wait .2
 click @fleet_angler
 wait 1.5
 expect fleet_route == 14
 expect fleet_anchors == 0
+expect ignition == 0
+expect engines_running == 0
 expect rotor_lod >= 0
 capture sunset_game.png
 tap B
@@ -180,6 +188,8 @@ click @fleet_jet
 wait 1
 expect fleet_route == 9
 expect fleet_anchors == 0
+expect ignition == 0
+expect engines_running == 0
 expect rotor_lod == -1
 capture return.png
 tap B
@@ -187,6 +197,8 @@ wait .2
 click @fleet_squall
 wait 1.5
 expect fleet_route == 16
+expect ignition == 0
+expect engines_running == 0
 set follow 1
 camera 90 6 10
 wait .4

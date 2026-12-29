@@ -1,5 +1,6 @@
 # Direct-read compass and engine selector of the occupied centre console.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set manual_graphics on

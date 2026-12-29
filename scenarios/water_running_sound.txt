@@ -1,0 +1,37 @@
+# Ride over small waves without ever dropping the hull.
+section water
+set warm_engines 1
+windows off
+set quality low
+set clouds off
+set cruise squall
+set sea calm
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set rider_view 1
+until assets_loading == 0 60
+wait 1
+down W
+set boat_way 9
+wait 1.5
+mark wave_strikes
+mark wave_knocks
+wait 6
+expect boat_speed > 8
+expect wave_lap == 0
+expect d_wave_strikes == 0
+expect d_wave_knocks >= 4
+expect audio_clipped == 0
+# Keep accelerating on flat water. Speed alone must never trigger the hull.
+set wind 0
+set swell 0
+wait 2
+mark wave_knocks
+wait 2
+expect boat_speed > 8
+expect d_wave_knocks == 0
+expect wave_lap == 0
+expect audio_clipped == 0
+up W
+quit

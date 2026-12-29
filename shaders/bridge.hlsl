@@ -255,7 +255,12 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
         const float dimmer = quenchMaterial.params[2].z;
         // The hands are separate, jointed parts. Printed scales and radio
         // controls remain visible by reflected light with the power off.
-        [branch] if (pilot && i.color.a < .5) {
+        [branch] if (pilot && i.color.a > .125 && i.color.a < .5) {
+            // Only the light guide on the moving pointer carries this code.
+            s.albedo = i.color.rgb;
+            s.roughness = .32;
+            if (powered) s.emissive = i.color.rgb*lerp(.72,.96,dimmer);
+        } else if (pilot && i.color.a < .5) {
             const float3 face = quenchTexture2.SampleGrad(quenchSampler2,i.uv,dx*texel,dy*texel).rgb;
             s.albedo = face;
             s.roughness = .41;

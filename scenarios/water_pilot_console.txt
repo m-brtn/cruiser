@@ -1,5 +1,6 @@
 # The handsets hang beside the plugs. Both remain in motion through a change of station.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set cruise pilot
@@ -9,6 +10,7 @@ set clouds off
 set time_of_day 14
 until fleet_ready == 1 32
 until console_ready == 1 32
+until pilot_finishes_ready == 1 32
 set rider_view 0
 set follow 0
 set sea calm
@@ -91,6 +93,7 @@ tap V
 tap V
 wait .4
 expect rider_station == 1
+expect pilot_cabin_cut == 1
 expect rider_driver == 1
 capture lower-turn.png
 tap V
@@ -101,6 +104,7 @@ up W
 tap C
 wait .15
 expect rider_view == 0
+expect pilot_cabin_cut == 1
 set cruise angler
 wait .6
 expect pilot_chart_live == 0
@@ -109,6 +113,7 @@ until pilot_chart_live == 1 10
 set rider_view 3
 wait .5
 expect rider_station == 2
+expect pilot_cabin_cut == 1
 expect pilot_cord_upper_stretch < 1.04
 capture return.png
 quit

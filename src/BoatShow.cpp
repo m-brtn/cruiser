@@ -144,7 +144,7 @@ struct BoatShow::Studio {
         case ShowModel::Sport: pool.dryHull = cockpit::sport.fit(hull); break;
         case ShowModel::Bowrider: pool.dryHull = cockpit::launch.fit(hull); break;
         case ShowModel::Angler: pool.dryHull = cockpit::angler.fit(hull); break;
-        case ShowModel::Pilot: pool.dryHull = cockpit::pilot.fit(hull); break;
+        case ShowModel::Pilot: pool.dryHull = cockpit::pilotHull(hull); break;
         case ShowModel::Count: break;
         case ShowModel::Jet: pool.dryHull = cockpit::jet.fit(hull); break;
         case ShowModel::Squall: {
@@ -308,6 +308,12 @@ struct BoatShow::Studio {
                 material.textures[2] = sheet("materials/marine/marine_bridge_n.ktx2");
             } else if (name == "Helm / Wheelhouse") {
                 material.textures[0] = sheet("materials/marine/marine_wheelhouse.ktx2");
+                if (path.starts_with("vessels/pilot-boat-deck-")) {
+                    material.textures[2] = sheet("materials/marine/marine_vinyl_n.ktx2");
+                    material.roughness = .49f;
+                }
+            } else if (name == "Cruiser / Glazing" && path.starts_with("vessels/pilot-boat-")) {
+                material = gloss::pilotPane(path.starts_with("vessels/pilot-boat-deflector-"));
             } else if (name == "Pilot / Fascia") {
                 material.textures[0] = sheet("materials/marine/marine_pilot_tach.ktx2");
             } else if (name == "Pilot / Radio") {
@@ -324,10 +330,29 @@ struct BoatShow::Studio {
             } else if (name == "Pilot / Fender") {
                 material.roughness = .64f;
                 material.textures[2] = sheet("materials/marine/marine_vinyl_n.ktx2");
+            } else if (name == "Pilot / Deck grip") {
+                material.textures[0] = sheet("materials/marine/marine_pilot_grit_a.ktx2");
+                material.textures[2] = sheet("materials/marine/marine_pilot_grit_n.ktx2");
+                material.roughness = .66f;
+            } else if (name == "Pilot / Cabin sole") {
+                material.textures[0] = sheet("materials/marine/marine_pilot_sole_a.ktx2");
+                material.textures[2] = sheet("materials/marine/marine_pilot_sole_n.ktx2");
+                material.roughness = .445f;
+            } else if (name == "Pilot / Console") {
+                material.textures[2] = sheet("materials/marine/marine_grip_n.ktx2");
+                material.roughness = .52f;
+            } else if (name == "Cruiser / Stainless" && path.starts_with("vessels/pilot-boat-")) {
+                material.textures[1] = sheet("materials/cruiser_stainless_mr.ktx2");
             } else if (path.starts_with("vessels/pilot-boat-deck-")) {
-                if (name == "Cruiser / Teak") material.textures[2] = sheet("materials/marine/marine_timber_n.ktx2");
-                if (name == "Cruiser / Enamel") material.textures[0] = sheet("materials/marine/marine_coat_a.ktx2");
-                if (name == "Cruiser / Teak") material.textures[0] = sheet("materials/marine/marine_timber_a.ktx2");
+                if (name == "Cruiser / Teak") {
+                    material.textures[0] = sheet("materials/marine/marine_timber_a.ktx2");
+                    material.textures[2] = sheet("materials/marine/marine_timber_n.ktx2");
+                    material.roughness = .49f;
+                } else if (name == "Pilot / Lining") {
+                    material.roughness = .36f;
+                } else if (name == "Cruiser / Enamel") {
+                    material.textures[0] = sheet("materials/marine/marine_coat_a.ktx2");
+                }
             }
         }
         const auto paint = livery::finish(path, name);

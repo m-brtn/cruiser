@@ -36,7 +36,7 @@ inline void flightDisplay(const CayFlight& f, const hud::Readout& d, bool mobile
     d.label(41, -11, 24, paper, std::format("{:.0f} ft", std::max(0.f, f.altitude * 3.28084f)), 0);
     d.label(41, 15, 15, silver,
             f.afloat ? "On water" : std::format("{:+} ft/min", int(std::round(f.climb * 19.685f)) * 10), 0);
-    d.lane(-122, 33, 244, f.throttle, sea);
+    d.lane(-122, 33, 244, f.throttle, f.ignition ? sea : silver);
     const float shift = cockpit ? 1.f : -1.f;
     float y = shift * 51.f;
     if (f.grounded || warning) {
@@ -46,9 +46,13 @@ inline void flightDisplay(const CayFlight& f, const hud::Readout& d, bool mobile
                            : "High angle of attack");
         y += 22 * shift;
     }
+    if (!f.grounded && (!f.ignition || f.cranking())) {
+        d.label(0, y, 16, warm, f.cranking() ? "Starting engine…" : mobile ? "Engine off" : "I   Start engine");
+        y += 20 * shift;
+    }
     if (detail) {
         d.label(0, y, 15, silver,
-                std::format("Power {:.0f}%     Flaps {:.0f}°     {} rpm", f.throttle * 100, f.flap,
+                std::format("Throttle {:.0f}%     Flaps {:.0f}°     {} rpm", f.throttle * 100, f.flap,
                             int(std::round(f.rpm / 10)) * 10));
         y += 18 * shift;
         if (!f.afloat && !f.grounded) {
@@ -59,8 +63,8 @@ inline void flightDisplay(const CayFlight& f, const hud::Readout& d, bool mobile
     } else if (f.flap > 0 && !f.afloat && !warning) {
         d.label(0, y, 15, silver, std::format("Flaps {:.0f}°", f.flap));
     }
-    if (!mobile && !cockpit && f.afloat && !f.grounded && f.speed < 3.f) {
-        d.label(0, y, 13.5f, paper, "Space   Power     ↑ ↓   Pitch     A D   Bank");
+    if (!mobile && !cockpit && f.afloat && !f.grounded && f.ignition && !f.cranking() && f.speed < 3.f) {
+        d.label(0, y, 13.5f, paper, "I   Stop engine     Space   Power     ↑ ↓   Pitch");
         if (detail) d.label(0, y - 18, 12.5f, silver, "Q E   Rudder     Z X   Flaps     V   View");
     }
 }

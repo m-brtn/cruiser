@@ -36,6 +36,18 @@ inline MaterialDesc clearGlass(MaterialDesc m) {
     return m;
 }
 
+// Pilot's low flybridge deflector is clear cast acrylic. Approximate
+// 92% transmission head-on. The wheelhouse has deeper tinted panes.
+inline MaterialDesc pilotPane(bool deflector) {
+    MaterialDesc m{.baseColor = {1, 1, 1, deflector ? .18f : .21f},
+                   .roughness = .057f,
+                   .metallic = .05f,
+                   .blend = quench::render::BlendMode::AlphaBlend,
+                   .doubleSided = true,
+                   .name = "Cruiser / Glazing"};
+    return deflector ? clearGlass(m) : glass(m);
+}
+
 // Saltwind names its finishes. A coat exported with the model (the car, the plane's canopy) is kept,
 // sharpened to what a polished panel looks like.
 inline void finish(MaterialDesc& m) {
@@ -60,9 +72,11 @@ inline void finish(MaterialDesc& m) {
         m.waterLight = true;
 }
 
-// The finishes of Squall 33 that stand in her wheelhouse and her cabin. The upholstery is on the sofa in the cockpit too,
-// which lies in the shade of the tubes.
+// The coarse wave-light probes can shine through a thin wall. Keep the
+// protected wheelhouse furniture free of the reflected net from the sea.
 inline bool indoors(std::string_view name) {
+    if (name == "Pilot / Lining" || name == "Pilot / Cabin sole" || name == "Pilot / Console" ||
+        name == "Pilot / Fascia" || name == "Pilot / Radio" || name == "Pilot / Screen") return true;
     for (const std::string_view word : {"Squall cabin", "Squall dials", "Squall grip", "Squall covers", "/ Helm", "/ Vinyl"})
         if (name.find(word) != std::string_view::npos) return true;
     return false;

@@ -1,6 +1,7 @@
 # The walk-through gate in the Jet 190's windscreen: H and the pad's RB open and close it, beside the folding top on G and X.
 # It turns round on the way, passes under the top and stays clear of both helm views.
 section water
+set warm_engines 1
 windows off
 set cruise jet
 set clouds off

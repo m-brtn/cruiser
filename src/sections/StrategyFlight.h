@@ -60,6 +60,8 @@ struct AirPilot {
 
     void steer(CayFlight& f, const Soundings* chart = nullptr) {
         using enum Phase;
+        // A new order or airborne handoff can follow a manual engine cut.
+        if (active() && !f.ignition) f.toggleEngine();
         if (phase == Holding && f.elapsed >= passTime) {
             // Stay in the orbit until both floats have a clear run. Reuse the
             // surveyed bed even inside the chart symbol of an elongated key.

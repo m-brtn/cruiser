@@ -9,11 +9,17 @@ set swell .015
 until fleet_ready == 1 15
 wait .2
 expect motor_menu == 0
+expect ignition == 0
+expect engines_running == 0
 capture folded.png
 click @motor_menu
 expect motor_menu == 1
 expect motor_trim == 1
 capture sport.png
+click @motor_key
+wait .2
+expect ignition == 1
+expect engines_running == 2
 click @motor_key
 wait .15
 expect ignition == 0
@@ -48,6 +54,10 @@ set time_of_day 14
 set boat_x -24
 set boat_z -1400
 set boat_yaw 0
+wait .2
+expect ignition == 0
+expect engines_running == 0
+click @motor_key
 set engine_tilt 12
 camera -24 21 5.2 -24 .56 -1394.95
 mouse 45% 21%
@@ -81,6 +91,10 @@ set cruise bowrider
 until rivaro_ready == 1 12
 wait .2
 expect motor_trim == 1
+expect ignition == 0
+click @motor_key
+wait .6
+expect engines_running == 1
 capture bowrider.png
 set engine_tilt 62
 wait .3
@@ -91,6 +105,10 @@ set cruise jet
 wait .3
 expect motor_menu == 1
 expect motor_trim == 0
+expect ignition == 0
+click @motor_key
+wait .2
+expect engines_running == 1
 click @motor_key
 wait .12
 expect ignition == 0

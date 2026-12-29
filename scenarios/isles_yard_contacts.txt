@@ -1,6 +1,7 @@
 # The Sport Cruiser hits each inner rubbing face bow on, then the end
 # of the south pier. The stem projects well past the buoyancy box.
 section isles
+set warm_engines 1
 windows off
 set cruise day
 set quality medium

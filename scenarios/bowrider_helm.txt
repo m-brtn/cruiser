@@ -1,5 +1,6 @@
 # A listening run for --audio-capture. Stop the running motor once before restarting at the wheel.
 section water
+set warm_engines 1
 windows off
 set quality medium
 set clouds off

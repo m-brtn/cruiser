@@ -1,5 +1,6 @@
 # Hardware/driver-independent camera path. tools/bench_indirect.py selects the light mode.
 section water
+set warm_engines 1
 windows off
 set manual_graphics on
 set scale 1

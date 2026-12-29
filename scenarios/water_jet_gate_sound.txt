@@ -1,6 +1,7 @@
 # The gate in the Jet 190's windscreen sounds like the Bowrider's: one voice for as long as it moves. It ends with a change of
 # boats, also when the next one has a gate too.
 section water
+set warm_engines 1
 windows off
 set clouds off
 set quality medium

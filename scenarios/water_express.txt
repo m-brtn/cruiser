@@ -1,6 +1,7 @@
 # Both coaxial sets steer around the gimbal. The housings and screws
 # always share a cut. The rest of the ship follows the actual eye.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set cruise saltbay

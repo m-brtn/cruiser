@@ -1,4 +1,5 @@
 #include "BoatWater.h"
+#include "Gloss.h"
 #include "Livery.h"
 
 #include <iostream>
@@ -59,6 +60,8 @@ int main() {
     check(finish("vessels/squall-33-door-lod0.qmodel", "Cruiser / Gelcoat") == ShowModel::Count,
           "the cabin door stays in its own finish");
 
+    check(kind("Pilot / Deck grip") == Film && kind("Pilot / Cabin sole") == Dry,
+          "Pilot working deck takes spray, the laid cabin sole stays dry");
     check(kind("Pilot / Fender") == Film && kind("Pilot / Lettering") == Beads && kind("Cruiser / Work paint") == Beads,
           "Pilot rubber, house print and hull paint");
     check(kind("Pilot / Lining") == Dry && kind("Pilot / Screen") == Dry && kind("Pilot / Fascia") == Dry &&
@@ -99,6 +102,15 @@ int main() {
     finish(pane, surface, bowrider, "Cruiser / Screen");
     check(paint.surface == surface && paint.params[1].x == float(Beads), "paint stays paint", paint.params[1].x);
     check(pane.surface == surface && pane.params[1].x == paneCode, "a blended finish is a pane", pane.params[1].x);
+    auto acrylic = demo::gloss::pilotPane(true);
+    auto wheelhouse = demo::gloss::pilotPane(false);
+    check(acrylic.baseColor.a > .07f && acrylic.baseColor.a < .09f && acrylic.baseColor.a < wheelhouse.baseColor.a,
+          "the flybridge deflector transmits more light than the tinted cabin windows");
+    for (auto window : {acrylic, wheelhouse}) {
+        finish(window, surface, pilot);
+        check(window.surface == surface && window.params[1].x == paneCode && window.params[2].x == pilot.half,
+              "both Pilot stations use the shared glass water shader in the hull frame");
+    }
 
     // The sea's colour survives the trip through one number, and stays exact as a float.
     for (const glm::vec3 c : {glm::vec3(0), glm::vec3(1), glm::vec3(.02f, .31f, .44f), glm::vec3(.6f, .01f, .9f)}) {

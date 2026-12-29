@@ -1,6 +1,7 @@
 # Real forward motion at High. Include changes in streaming, wake history and steering.
 # The displayed readings are samples. Compare pass times over several interleaved runs.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set dither 0

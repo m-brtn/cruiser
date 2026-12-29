@@ -1,0 +1,123 @@
+# Both sides of the glass show a dry wheelhouse. The stern well stays
+# open above its coaming throughout a change of helm or camera.
+# Pilot sails in the bay from Select Boat. The small --isles fleet has no Pilot berth.
+wait .2
+click @boat
+until show_ready == 1 60
+tap RIGHT
+tap RIGHT
+tap RIGHT
+wait .2
+until show_ready == 1 60
+expect menu_boat == 5
+click @start
+until main_menu == 0 600
+expect fleet_route == 13
+windows off
+set quality medium
+set dither 0
+set clouds off
+set sea fresh
+set wind 11
+set swell 1.4
+set swell_period 5
+set time_of_day 14
+set boat_x -1720
+set boat_z -2750
+set boat_yaw -118
+set follow 1
+set helm_hud 0
+until craft_lod >= 0 32
+until pilot_deck_lod >= 0 32
+until pilot_finishes_ready == 1 32
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+expect ignition == 0
+expect water_wake_map == 1
+tap I
+wait 2.2
+expect engines_running == 2
+set rider_view 1
+wait .4
+expect pilot_cabin_cut == 1
+expect cockpit_cut_height > 2.15
+expect pilot_chart_live == 1
+expect pilot_deck_lod == 0
+capture starting.png
+down W
+until boat_speed > 5 16
+gamepad attach
+wait .2
+gamepad axis righty .68
+gamepad axis rightx -.62
+wait .75
+expect pilot_cabin_cut == 1
+expect rider_glance < -45
+capture port-footwell.png
+gamepad axis rightx .62
+wait .85
+expect rider_glance > 45
+expect pilot_cabin_cut == 1
+capture stbd-footwell.png
+gamepad axis rightx 0
+gamepad axis righty 0
+wait .72
+tap V
+wait .35
+expect rider_view == 2
+expect pilot_cabin_cut == 1
+capture house.png
+down A
+wait 1.8
+expect pilot_cabin_cut == 1
+expect boat_speed > 6
+capture crossing.png
+gamepad axis rightx -.52
+gamepad axis righty .57
+wait .68
+capture lower-turn.png
+gamepad axis rightx 0
+gamepad axis righty 0
+wait .6
+tap V
+wait .25
+expect rider_view == 3
+expect pilot_cabin_cut == 1
+expect cockpit_cut_height > 2.15
+expect cockpit_shelves == 1
+capture upper-turn.png
+up A
+tap V
+wait .5
+expect rider_view == 4
+expect pilot_cabin_cut == 1
+capture bridge.png
+tap C
+gamepad detach
+camera -60 24 14
+wait .45
+expect pilot_cabin_cut == 1
+capture quarter.png
+set sea calm
+set wind 0
+set swell 0
+set boat_way 12
+wait 2
+set rider_view 2
+wait .4
+expect pilot_cabin_cut == 1
+set boat_drop 2.6
+wait 1.05
+expect slam_speed > 3
+expect pilot_cabin_cut == 1
+capture landing.png
+wait .22
+capture settled.png
+tap C
+camera 56 7 15
+wait .65
+expect pilot_cabin_cut == 1
+capture hull.png
+up W
+quit

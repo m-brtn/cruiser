@@ -1,6 +1,7 @@
 # Both onboard views of every boat, under power and in a turn. The first is the driver's eyes: behind the wheel, the
 # bars or the tiller, moving with the deck. The second is the overview: on the centreline, steady on the deck.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set dither 0

@@ -1,0 +1,114 @@
+# A parked Cay has two float sounds and a stationary propeller.
+section water
+windows off
+set quality low
+set clouds off
+set cruise cay172
+until plane_ready == 1 15
+until audio_voices == 2 5
+wait .5
+expect plane_afloat == 1
+expect plane_ignition == 0
+expect plane_starter == 0
+expect plane_rpm == 0
+expect plane_speed == 0
+capture parked.png
+
+# Cancel while the starter is turning. No catch or full shutdown should follow.
+mark audio_played
+tap I
+wait .55
+expect plane_starter == 1
+expect plane_rpm > 0
+expect plane_rpm < 730
+expect audio_voices == 3
+expect d_audio_played == 1
+audio_measure .4
+expect audio_rms > .001
+tap I
+wait .4
+expect plane_starter == 0
+expect plane_ignition == 0
+expect audio_voices == 2
+wait 1
+expect plane_rpm < 1
+expect d_audio_played == 1
+
+# A complete start takes 1.5 seconds to catch. Follow the same voice into idle.
+tap V
+mark audio_played
+tap I
+wait 1.2
+expect plane_cockpit == 1
+expect plane_starter == 1
+expect plane_rpm < 730
+capture cranking.png
+until plane_rpm >= 730 4
+expect plane_starter == 0
+expect plane_ignition == 1
+wait 2.5
+expect plane_speed == 0
+expect audio_voices == 3
+expect d_audio_played == 1
+audio_measure .5
+expect audio_rms > .001
+
+# The 1.23 s shutdown finishes on the original engine voice.
+tap I
+wait .25
+expect plane_ignition == 0
+expect plane_starter == 0
+expect audio_voices == 3
+until audio_voices == 2 2
+until plane_rpm < 1 4
+expect d_audio_played == 1
+
+# Restart on the floats and climb clear of the two water sources.
+tap C
+tap I
+until plane_rpm >= 730 4
+tap Space
+until plane_altitude > 57 35
+expect plane_afloat == 0
+expect plane_grounded == 0
+expect plane_rpm > 2500
+expect audio_voices == 1
+audio_measure .5
+expect audio_rms > .001
+expect audio_peak < 1
+
+# With ignition off, air still turns the propeller after the engine falls silent.
+tap I
+wait 1.6
+expect plane_ignition == 0
+expect plane_starter == 0
+expect plane_afloat == 0
+expect plane_rpm > 0
+expect audio_voices == 0
+audio_measure .2
+expect audio_peak < .001
+capture windmill.png
+
+# A turning propeller permits a relight without replaying the electric starter.
+mark audio_played
+tap I
+wait .3
+expect plane_ignition == 1
+expect plane_starter == 0
+expect audio_voices == 1
+down W
+until plane_rpm > 2500 4
+up W
+wait .5
+expect plane_afloat == 0
+expect plane_grounded == 0
+expect d_audio_played == 1
+audio_measure .4
+expect audio_rms > .001
+expect audio_peak < 1
+expect audio_stolen == 0
+expect audio_failed == 0
+expect audio_rejected == 0
+expect audio_clipped == 0
+capture relight.png
+quit

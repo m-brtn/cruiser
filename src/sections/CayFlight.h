@@ -30,7 +30,10 @@ struct CayFlight {
     glm::vec3 velocity{0};
     // Positive rates command right roll, nose up and right yaw respectively.
     float rollRate = 0, pitchRate = 0, yawRate = 0;
-    float throttle = 0, rpm = 740, prop = 0, aileron = 0, elevator = 0, rudder = 0;
+    static constexpr float idleRpm = 740.f, ratedRpm = 2650.f, catchTime = 1.5f;
+    float throttle = 0, rpm = idleRpm, prop = 0, aileron = 0, elevator = 0, rudder = 0;
+    bool ignition = true, starter = false;
+    float startTime = 0, flareTime = 1, extraRpm = 0;
     float elapsed = 0, flap = 10, lift = 0, floatRudder = 1;
     float attack = 0, separation = 0, load = 0;
     int flapStep = 1;
@@ -38,6 +41,7 @@ struct CayFlight {
     struct Contact {
         glm::vec2 point{0};
         float depth = 0;
+        float sink = 0; // m/s down at the wet point, before water support changes the motion
     };
     // Port and starboard keels followed by port and starboard wingtips.
     std::array<Contact, 4> contacts{};
@@ -49,11 +53,70 @@ struct CayFlight {
         return glm::translate(glm::mat4(1), centre(level)) * glm::mat4_cast(attitude);
     }
     glm::mat4 pose(float level) const { return glm::translate(frame(level), {0, -cg, 0}); }
+    bool cranking() const { return starter; }
+    // The sound plays the recorded start at its own speed. The propeller and
+    // tachometer show the starter, flare and windmilling, none of which adds thrust.
+    float drivingRpm() const { return !ignition ? 0.f : starter ? idleRpm : rpm - extraRpm; }
+    void parkEngine() {
+        ignition = starter = false;
+        throttle = rpm = startTime = extraRpm = 0;
+        flareTime = 1;
+    }
+    void toggleEngine() {
+        if (grounded) return;
+        // Game simplification: one switch operates mixture, ignition and starter.
+        // A windmilling propeller already turns the crank (172N POH, section 3).
+        ignition = !ignition;
+        starter = ignition && (afloat || rpm == 0);
+        startTime = 0;
+        flareTime = 1;
+        extraRpm = ignition && !starter ? rpm - idleRpm : 0.f;
+    }
+    void stepEngine(float dt) {
+        throttle = glm::clamp(throttle + input.power * dt * .58f, 0.f, 1.f);
+        if (!ignition) {
+            // Estimate half of the 42-inch pitch speed under compression in
+            // a glide. A stopped shaft needs the starter. On the floats, let
+            // friction and compression bring the propeller to a complete stop.
+            const float axial = glm::dot(velocity, glm::mat3_cast(attitude)[2]);
+            if (!afloat && rpm > 0 && axial > 0) {
+                const float windmill = axial * 30.f / (42.f * .0254f);
+                rpm += (windmill - rpm) * (1.f - std::exp(-3.f * dt));
+            } else {
+                rpm = std::max(0.f, rpm - (3.f * rpm + 300.f) * dt);
+            }
+            return;
+        }
+        float drive = drivingRpm();
+        if (starter) {
+            // Saltwind Cay 172 Take 01. Count only the part of this step
+            // after the 1.50 s catch towards acceleration under power.
+            startTime += dt;
+            if (startTime < catchTime - .00001f) {
+                rpm = 160.f * glm::smoothstep(.08f, .28f, startTime);
+                return;
+            }
+            dt = std::max(0.f, startTime - catchTime);
+            starter = false;
+            startTime = flareTime = 0;
+        }
+        const float response = 1.f - std::exp(-3.f * dt);
+        drive += (idleRpm + (ratedRpm - idleRpm) * throttle - drive) * response;
+        if (flareTime < 1.f) {
+            flareTime += dt;
+            extraRpm = 491.f * glm::smoothstep(0.f, .21f, flareTime) * (1.f - glm::smoothstep(.24f, .98f, flareTime));
+        } else {
+            // Relighting in a glide preserves the current shaft speed.
+            extraRpm -= extraRpm * response;
+        }
+        rpm = drive + extraRpm;
+    }
     void stop(float height) {
         contacts = {};
         grounded = true;
         afloat = stall = false;
-        speed = climb = throttle = rpm = rollRate = pitchRate = yawRate = 0;
+        parkEngine();
+        speed = climb = rollRate = pitchRate = yawRate = 0;
         velocity = {0, 0, 0};
         altitude = height;
     }
@@ -81,10 +144,15 @@ struct CayFlight {
         if (altitude > surface + 6.f) return;
         const auto body = glm::mat3_cast(attitude);
         const auto probe = [&](Contact& hit, glm::vec3 local) {
-            const auto offset = body * (local - glm::vec3(0, cg, 0));
+            const auto arm = local - glm::vec3(0, cg, 0);
+            const auto offset = body * arm;
             const glm::vec2 at = pos + glm::vec2(offset.x, offset.z);
             const float depth = height(at) - (altitude + cg + offset.y);
-            if (depth > hit.depth) hit = {at, depth};
+            if (depth > hit.depth) {
+                const glm::vec3 omega{-pitchRate, -yawRate, rollRate};
+                const float down = -climb - (body * glm::cross(omega, arm)).y;
+                hit = {at, depth, std::max(0.f, down)};
+            }
         };
         for (int i = 0; i < 2; ++i) {
             const float side = i == 0 ? 1.f : -1.f;
@@ -146,8 +214,7 @@ struct CayFlight {
         if (grounded || dt <= 0) return;
         elapsed += dt;
         const auto smooth = [dt](float& x, float goal, float rate) { x += (goal - x) * (1.f - std::exp(-rate * dt)); };
-        throttle = glm::clamp(throttle + input.power * dt * .58f, 0.f, 1.f);
-        smooth(rpm, 740.f + 1910.f * throttle, 3.f);
+        stepEngine(dt);
         prop = std::remainder(prop + rpm * dt * glm::radians(6.f), glm::radians(360.f));
         flap += glm::clamp(10.f * flapStep - flap, -8.f * dt, 8.f * dt);
         smooth(aileron, input.roll, 8.f);
@@ -158,7 +225,7 @@ struct CayFlight {
         smooth(rudder, glm::clamp(input.pedal + coordination, -1.f, 1.f), 7.f);
         smooth(elevator, input.pitch, 6.f);
         smooth(floatRudder, afloat && speed < 13.f ? 1.f : 0.f, 2.8f);
-        const float power = glm::clamp((rpm - 740.f) / 1910.f, 0.f, 1.f);
+        const float power = glm::clamp((drivingRpm() - idleRpm) / (ratedRpm - idleRpm), 0.f, 1.f);
         const float thrust = power * 5.85f / (1.f + .022f * speed);
         const float planing = glm::smoothstep(4.f, 20.f, speed);
         const float surface = water + .105f * planing;

@@ -1,5 +1,7 @@
 # Inspect the live yard from a boat elsewhere in the bay, then return to the same view.
 section isles
+# A running engine makes a stray throttle input during the inspection visible.
+set warm_engines 1
 windows off
 set cruise jet
 set sky clear
@@ -11,6 +13,7 @@ until assets_loading == 0 60
 camera 65 15 13
 wait .25
 expect free_flight == 0
+expect ignition == 1
 tap U
 wait .1
 expect free_flight == 1

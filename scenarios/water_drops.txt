@@ -2,6 +2,7 @@
 # wet from close by, and rain on a moored one. Look at the captures: round drops of one size on every hull, also over
 # rounded edges, none behind glass or under a roof, nothing on the teak but a darker tone.
 section water
+set warm_engines 1
 windows off
 set dither 0
 until assets_loading == 0 60

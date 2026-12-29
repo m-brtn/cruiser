@@ -3,6 +3,7 @@
 # sectors of the lamp on a mast. By day nothing burns. Under way everything does, at rest and at speed.
 # Look at the captures: the lenses glow, nothing hangs beside them.
 section water
+set warm_engines 1
 windows off
 set clouds off
 set dither 0

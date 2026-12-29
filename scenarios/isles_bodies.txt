@@ -1,6 +1,7 @@
 # Trunks, mangrove roots and rocks of the great bay stop a boat. Crowns and rocks stop the floatplane, which then falls
 # to the ground or the water. Above them it flies on.
 section isles
+set warm_engines 1
 windows off
 set cruise jet
 until assets_loading == 0 60

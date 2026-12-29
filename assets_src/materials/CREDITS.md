@@ -71,7 +71,17 @@ Pilot's two helms share the 2048 × 1024 sRGB `marine_pilot_tach.png` from the s
 artist, generator and terms. The PORT and STBD legends use Avenir Next Bold.
 The DIN Alternate Bold numerals mark a 0–3000 rpm scale based on the
 [VDO SingleViu tachometer](https://vdo-instruments.com/product/singleviu-3-1-8in-80mm-3000rpm-tachometer-retail-pack-with-harness/).
-Each station has one tachometer per engine. Jet 190 keeps its own drive scale.
+Each station has one tachometer per engine. The bezels and installation follow the
+[ViewLine 110 mm instructions](https://www.amz-eshop.com/storage/size-guide/pdfs/en/Veratron%20ViewLine%20Tachometer%20110mm%20manual.pdf#page=3).
+Jet 190 keeps its own drive scale.
+
+The original Saltwind `marine_pilot_chart.png` shares a 2048 × 1024 sRGB sheet
+between the VHF, handset, switches, plotter and its live readouts. Saltwind also
+made the two pairs of seamless colour and normal maps `marine_pilot_grit_{a,n}.png`
+and `marine_pilot_sole_{a,n}.png` for the working deck and cabin floor. They use
+the same terms as the marine finishes above. The grain, inlays and textured paint
+come from height fields in millimetres. See [Pilot](../../devlog/2026-12-29.md#pilot)
+for the materials, reference sizes and notes on their installation.
 
 [Saltwind analogue scales](https://github.com/m-brtn/saltmarsh/blob/main/Library/helm_scales.py)
 cover the original paired gauges, three spare gauges and 14 rocker

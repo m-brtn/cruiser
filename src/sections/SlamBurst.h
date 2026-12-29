@@ -12,6 +12,8 @@
 // devlog/2026-12-29.md). That harder blows throw it faster follows from Wagner's entry of a wedge (1932), whose jet
 // runs ahead of the hull in proportion to the speed of the fall. The factor, the angles, how much of the water turns
 // white and the drag of the air are estimates that suit those pictures.
+#include "SlamFlight.h"
+
 #include <quench/physics/HullSlam.h>
 #include <quench/render/MeshBuilder.h>
 #include <quench/render/Scene.h>
@@ -33,16 +35,12 @@ public:
     using V2 = glm::vec2;
     using V4 = glm::vec4;
 
-    static constexpr float kGravity = 9.81f;
+    static constexpr float kGravity = SlamFlight::gravity;
     static constexpr float kDrag = .42f;     // 1/s, of strands and drops
     static constexpr float kDustDrag = 2.4f; // 1/s
     static constexpr float kDustLife = 2.6f; // s
     static constexpr float kCarried = .45f;  // of the hull's way that goes over to the water
 
-    // m/s at which the fastest of the water leaves the chine.
-    static float launch(float met, float volume) {
-        return 1.72f * met * glm::clamp(std::pow(std::max(volume, .01f), .15f), .6f, 1.12f);
-    }
     // A thing that air slows down in proportion to its speed: how many seconds of its first speed it has gone, and how
     // far it has fallen.
     static V2 flight(float age, float drag) {
@@ -191,7 +189,7 @@ private:
         // The hull runs on while it goes in, so the struck line is longer than the struck part of it.
         b.half =
             .82f * hit.halfLength + .22f * glm::length(V2(sea.velocity.x, sea.velocity.z)) * std::min(hit.age, .25f);
-        b.speed = launch(hit.speed, hit.volume);
+        b.speed = SlamFlight::launch(hit.speed, hit.volume);
     }
 
     // m² that the drops of the sheet would hide side by side: 24 for each cubic metre pushed aside in a hard blow.
@@ -212,11 +210,10 @@ private:
                                .foam = .35f + .5f * strong});
             b.fell = 0;
         }
-        constexpr int falls = 4;
         // The way up and down of water launched at `share` of the speed, 50 degrees over the sea.
-        while (b.fell >= 0 && b.fell < falls) {
-            const float share = .34f + .18f * float(b.fell);
-            const float lasts = 2.f * .77f * share * b.speed / kGravity;
+        while (b.fell >= 0 && b.fell < SlamFlight::falls) {
+            const float share = SlamFlight::share(b.fell);
+            const float lasts = SlamFlight::flightTime(b.speed, b.fell);
             if (b.age < lasts) break;
             const float gone = flight(lasts, kDrag).x;
             const V at = b.root + b.carry * gone + b.out * (.64f * share * b.speed * gone);

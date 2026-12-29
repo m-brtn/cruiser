@@ -39,6 +39,91 @@ void tick(CayFlight& f, float dt) {
         check(glm::distance(glm::vec3(f.pose(sea) * glm::vec4(point, 1.f)), world) < .001f, "airframe slipped");
     }
 }
+void advance(CayFlight& f, float dt, float seconds) {
+    const int steps = int(std::round(seconds / dt));
+    for (int i = 0; i < steps; ++i) tick(f, dt);
+}
+void ignition(float dt) {
+    CayFlight f;
+    check(f.ignition && !f.cranking() && f.rpm == 740, "default aircraft must be running");
+    f.parkEngine();
+    const auto parked = f.pos;
+    advance(f, dt, .5f);
+    check(!f.ignition && !f.cranking() && f.rpm == 0 && f.prop == 0, "parked propeller moved");
+
+    f.toggleEngine();
+    f.input.power = 1;
+    advance(f, dt, .05f);
+    check(f.ignition && f.cranking() && f.rpm == 0 && f.startTime > 0, "missing starter engagement");
+    advance(f, dt, .35f);
+    check(f.rpm == 160 && f.prop != 0 && f.throttle > .2f, "starter or lever did not move");
+    f.toggleEngine();
+    f.input.power = -1;
+    advance(f, dt, 2.f);
+    check(!f.ignition && !f.cranking() && f.startTime == 0 && f.rpm == 0 && f.throttle == 0,
+          "cancelled starter caught or kept turning");
+    check(f.pos == parked && f.speed == 0, "starter produced thrust");
+
+    f.toggleEngine();
+    f.input.power = 0;
+    advance(f, dt, 1.5f - dt);
+    check(f.cranking() && f.rpm == 160, "early starter release");
+    tick(f, dt);
+    check(!f.cranking() && std::abs(f.rpm - 740) < .1f, "did not catch at 1.5 seconds");
+    advance(f, dt, .22f);
+    check(std::abs(f.rpm - 1231) < .1f && std::abs(f.drivingRpm() - 740) < .1f, "start flare disagrees with bench");
+    advance(f, dt, 1.f);
+    check(f.pos == parked && f.speed == 0 && std::abs(f.rpm - 740) < .1f, "idle flare moved the floats");
+
+    f.parkEngine();
+    f.toggleEngine();
+    f.input.power = 1;
+    advance(f, dt, 1.5f - dt);
+    check(f.throttle > .8f && f.rpm == 160 && f.speed == 0, "lever bypassed starter");
+    advance(f, dt, 2.f);
+    check(f.throttle == 1 && f.rpm > 2600 && f.speed > 5, "no power after catch");
+    const float speed = f.speed;
+    f.toggleEngine();
+    tick(f, dt);
+    check(f.rpm > 740 && f.drivingRpm() == 0 && f.speed < speed && f.speed > 0, "cutoff lost momentum or kept thrust");
+    advance(f, dt, 2.f);
+    check(f.rpm == 0 && !f.spinning(), "propeller still turning on the water");
+    f.stop(0);
+    f.toggleEngine();
+    check(!f.ignition && !f.cranking() && f.rpm == 0, "grounded engine restarted");
+}
+void relight(float dt) {
+    auto glide = airborne(48, 0), f = airborne(48, 1);
+    f.toggleEngine();
+    const float rpm = f.rpm;
+    tick(f, dt);
+    tick(glide, dt);
+    check(!f.ignition && f.rpm < rpm && f.rpm > 0 && f.prop != 0, "propeller stopped at cutoff");
+    advance(f, dt, 2.f);
+    advance(glide, dt, 2.f);
+    check(f.rpm > 740 && f.rpm < 1800 && f.drivingRpm() == 0, "missing windmilling in a glide");
+    check(glm::distance(f.velocity, glide.velocity) < .001f, "windmilling produced thrust or slipstream");
+
+    auto idle = f;
+    idle.throttle = 0;
+    idle.toggleEngine();
+    advance(idle, dt, .5f);
+    advance(glide, dt, .5f);
+    check(glm::distance(idle.velocity, glide.velocity) < .001f, "relight turned windmilling into idle thrust");
+    const float windmill = f.rpm;
+    f.toggleEngine();
+    check(f.ignition && !f.cranking() && f.rpm == windmill, "starter engaged on a turning propeller");
+    advance(f, dt, .5f);
+    check(f.drivingRpm() > 2000 && f.speed > glide.speed, "windmilling relight failed");
+
+    auto stopped = airborne(35, 0);
+    stopped.parkEngine();
+    stopped.toggleEngine();
+    advance(stopped, dt, .5f);
+    check(stopped.cranking() && stopped.rpm == 160, "stopped propeller skipped the starter in flight");
+    advance(stopped, dt, 1.f);
+    check(stopped.ignition && !stopped.cranking() && stopped.rpm >= 740, "airborne starter failed");
+}
 void roll(float dt, float sign) {
     auto f = airborne(55, 1);
     f.input.roll = sign;
@@ -185,6 +270,8 @@ void propeller() {
 int main() {
     propeller();
     for (float dt : {1.f / 120, 1.f / 180, 1.f / 240}) {
+        ignition(dt);
+        relight(dt);
         roll(dt, 1);
         roll(dt, -1);
         loop(dt);

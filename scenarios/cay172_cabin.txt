@@ -6,6 +6,8 @@ set clouds off
 set cruise cay172
 until plane_ready == 1 15
 tap V
+tap I
+until plane_rpm >= 730 4
 wait 1.8
 expect plane_cockpit == 1
 down W

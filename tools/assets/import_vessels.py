@@ -22,10 +22,6 @@ def shared_graphics(key, folder, archive):
     """Bind each physical print once across all boats and LODs."""
     index = deepcopy(archive)
     surfaces = {"Helm / Graphics": "marine_bridge.png", "Helm / Wheelhouse": "marine_wheelhouse.png"}
-    if key == "pilot-boat":
-        surfaces["Pilot / Lettering"] = "../Liveries/pilot-sign.png"
-        surfaces["Pilot / Fascia"] = "marine_pilot_tach.png"
-        surfaces["Pilot / Screen"] = surfaces["Pilot / Radio"] = "marine_pilot_chart.png"
     if key == "angler-drive":
         surfaces = {"Saltwind / Offshore": "marine_outboard.png"}
     if key == "bowrider-drive":
@@ -44,7 +40,7 @@ def shared_graphics(key, folder, archive):
         surfaces["Angler / Cove"] = "marine_angler.png"
         surfaces["Angler / Saddle"] = "marine_saddle.png"
         surfaces["Saltwind / Offshore"] = "marine_outboard.png"
-    if key in ("squall-33", "saltwind-400"):
+    if key in ("squall-33", "saltwind-400", "pilot-boat"):
         return own_sheets(folder, index, key)
     if key == "sport-cruiser":
         surfaces["Locker / Teak"] = "marine_step_a.png"
@@ -75,7 +71,7 @@ def shared_graphics(key, folder, archive):
 
 
 def own_sheets(folder, index, key):
-    """Leave out every map of a pack whose finishes all stand in the title's profile. bindings.txt puts them back.
+    """Keep the original sheets once across members. The game binds them by material name.
 
     Vinyl and teak travel with reduced previews. The other sheets are the title's own files.
     """

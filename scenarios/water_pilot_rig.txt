@@ -1,4 +1,5 @@
 section water
+set warm_engines 1
 windows off
 set helm 1
 set cruise pilot

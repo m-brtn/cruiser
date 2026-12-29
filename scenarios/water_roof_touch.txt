@@ -1,6 +1,7 @@
 # The big cruiser's sliding roof under a thumb: its pad opens and shuts it from the chase view and from the wheel, and
 # only this boat has one.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set dither 0

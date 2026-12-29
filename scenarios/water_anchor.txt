@@ -1,6 +1,7 @@
 # The anchor of the Squall 33 (src/sections/AnchorGear.h): it stays on board at speed and over deep water, goes down over
 # the roller, holds her with a white light all round, and comes home to where it was.
 section water
+set warm_engines 1
 windows off
 set clouds off
 set cruise squall

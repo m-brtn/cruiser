@@ -185,6 +185,10 @@ click @nav_menu
 click @nav_cruise
 wait 0.1
 expect helm == 1
+expect ignition == 0
+# Start both acceleration measurements at settled idle after leaving Strategy.
+set warm_engines 1
+expect ignition == 1
 expect render_scale > 0.89
 expect render_scale < 0.91
 # Free cruise uses the same hull. Measure a full-lock turn in open water after three seconds of acceleration.

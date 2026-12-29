@@ -1,6 +1,7 @@
 # The Bowrider lies over into a turn for as long as it lasts. She stayed flat before. The heel follows the turn, about 34
 # degrees per g, so it eases as the hard turn takes her speed off.
 section water
+set warm_engines 1
 windows off
 set clouds off
 set cruise bowrider

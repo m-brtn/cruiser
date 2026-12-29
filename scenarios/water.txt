@@ -408,6 +408,8 @@ expect cruiser == 0
 set helm 1
 expect helm == 1
 wait 0.2
+expect ignition == 0
+tap I
 mark boat_x
 mark boat_z
 mark boat_yaw

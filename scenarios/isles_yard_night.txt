@@ -1,6 +1,7 @@
 # A second Sport Cruiser trial, beginning at rest 28 m outside the
 # pier heads. Wind from the south and a small swell from the east.
 section isles
+set warm_engines 1
 windows off
 set helm_hud 0
 set cruise day

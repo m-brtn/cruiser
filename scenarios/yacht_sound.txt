@@ -1,4 +1,5 @@
 section water
+set warm_engines 1
 windows off
 set quality medium
 set clouds off

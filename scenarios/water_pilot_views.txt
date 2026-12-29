@@ -1,5 +1,6 @@
 # The same route, course and time for a port and starboard comparison.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set cruise pilot
@@ -10,6 +11,7 @@ set sky trades
 set time_of_day 14
 until fleet_ready == 1 32
 until console_ready == 1 32
+until pilot_finishes_ready == 1 32
 set rider_view 0
 set follow 0
 set wind 1.12
@@ -58,6 +60,7 @@ wait .35
 gamepad button y tap
 wait .35
 expect rider_station == 1
+expect pilot_cabin_cut == 1
 expect rider_driver == 1
 expect console_live == 1
 expect pilot_chart_live == 1
@@ -72,11 +75,13 @@ wait .65
 gamepad button y tap
 wait .28
 expect rider_station == 1
+expect pilot_cabin_cut == 1
 expect rider_sway == 0
 capture two.png
 gamepad button y tap
 wait .28
 expect rider_station == 2
+expect pilot_cabin_cut == 1
 expect rider_driver == 1
 capture three.png
 gamepad axis rightx .7
@@ -88,11 +93,13 @@ wait .68
 gamepad button y tap
 wait .28
 expect rider_station == 2
+expect pilot_cabin_cut == 1
 expect rider_sway == 0
 capture four.png
 gamepad button y tap
 wait .14
 expect rider_view == 0
+expect pilot_cabin_cut == 1
 gamepad detach
 set sky rain
 set boat_wet .92
@@ -109,5 +116,6 @@ capture cabin.png
 tap C
 wait .27
 expect rider_view == 0
+expect pilot_cabin_cut == 1
 capture chase.png
 quit

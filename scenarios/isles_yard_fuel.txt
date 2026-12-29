@@ -1,6 +1,7 @@
 # Both boats still use the ordinary lines on the south pier. Beyond it
 # are the fuel finger and three neighbouring fingers with water and power.
 section isles
+set warm_engines 1
 windows off
 set cruise day
 set helm_hud 0

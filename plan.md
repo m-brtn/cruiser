@@ -45,8 +45,8 @@ of new and updated models and how to check it in the game.
 
 - [ ] **Finish the comparison of textures by distance.** The large test on Quench's side is done.
   - [ ] **Compare whole and fitted maps** (`set texture_fit off|on`) at the helm of every boat and aircraft that has
-    not been compared yet, in Drive, in Strategy and in the town. Start with the planks of the Pilot's cockpit, which
-    are slightly softer.
+    not been compared yet, in Drive, in Strategy and in the town.
+  - [x] [Compare Pilot's deck, cabin sole and controls at a fixed camera and time](devlog/2026-12-29.md#pilot).
   - [ ] **Measure memory and time while the game loads.**
 
   [What has been compared](devlog/2026-12-24.md) · [Rules per texture](src/sections/TextureSizes.h)
@@ -77,12 +77,13 @@ Leave Thunder unchanged. It is a test boat.
   [Sailing controls](README.md#jet-propulsion-and-sailing) · [Rig checks](scenarios/water_rig.txt)
 - [ ] **Moana (Tiki 26)** — refine both hulls, the connecting deck, rigging and linked tillers.
   [Twin tillers](README.md#jet-propulsion-and-sailing) · [Sailing rig](src/sections/SailRig.h)
-- [ ] **Pilot** — refine the red hull, wheelhouse and flybridge, including both helm stations.
-  [Pilot checks](scenarios/water_pilot_rig.txt) · [Instruments](scenarios/water_instruments.txt)
+- [x] **[Pilot](README.md#pilot)** — rebuild the hull, wheelhouse and flybridge with two working helms.
+  [Four views](scenarios/water_pilot_views.txt) · [Instruments](scenarios/water_pilot_console.txt) ·
+  [Twin shafts](scenarios/water_pilot_diesel.txt) · [Cabin in a sea](scenarios/isles_pilot.txt)
 
 For each boat, [check real-world references](AGENTS.md#modeling-references), refresh the
 [Saltwind exports](assets_src/vessels/CREDITS.md) and verify all four detail levels and
-[both onboard views](AGENTS.md#onboard-cameras) in the game.
+[both onboard views at each helm](AGENTS.md#onboard-cameras) in the game.
 
 ### New boat types
 
@@ -147,11 +148,11 @@ drives on the speedboat when sizing per-engine state and effects.
 
   [Trim today](README.md#trim-and-heel-under-way) · [The legs](src/sections/TwinDrive.h) · [Rules](AGENTS.md#propulsion-and-running-trim-on-a-new-boat)
 
-- [ ] **Rework the background wave splashes.** Listen to waves against the hull with the engine off,
-  at idle and under way. Vary the timing and strength with wave contact so repeated splashes sound natural.
-  Keep the steady rush of water past the hull and the separate outboard tilt splashes unchanged.
+- [x] **Rework the background wave splashes.** At rest and in chop each side follows the local water.
+  The lap fades with speed. Hull and float strikes, breaking spray and falling water follow each entry.
+  The steady rush and the separate tilt splashes remain.
 
-  [Water sounds](src/sections/VehicleAudio.h) · [Listen to the fleet](README.md#listen-to-the-fleet) · [Tilt sounds](scenarios/water_tilt_sound.txt)
+  [Listen to the water](README.md#listen-to-the-water) · [Contact](src/sections/WaveContact.h) · [Sound rules](AGENTS.md#water-against-the-hull)
 
 - [ ] **Rain, runoff and working wipers across the fleet.** After the new boats, start at the helm of
   Sport Cruiser. Extend [the shared drops](README.md#water-on-the-boats) in [BoatWater.h](src/sections/BoatWater.h)

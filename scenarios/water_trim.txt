@@ -17,7 +17,7 @@ set boat_yaw 0
 camera 86 -6 1.79 -101.126 -.447 -1392.7
 wait .6
 expect engine_tilt == 0
-tap I
+expect ignition == 0
 gamepad attach
 gamepad button leftshoulder down
 wait 1.6
@@ -76,6 +76,7 @@ expect trim_lift == 0
 
 set cruise bowrider
 until rivaro_ready == 1 12
+tap I
 set sea calm
 set wind 0
 set swell 0
@@ -103,6 +104,7 @@ up W
 
 set cruise angler
 until outboard_ready == 1 12
+tap I
 set sea calm
 set wind 0
 set swell 0

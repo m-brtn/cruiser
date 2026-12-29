@@ -1,6 +1,7 @@
 # The gate in the windscreen is heard for as long as it moves: one voice over the engine and the water, one recording for
 # each way, both for a moment after a change of mind. It ends with a change of boats.
 section water
+set warm_engines 1
 windows off
 set clouds off
 set quality medium

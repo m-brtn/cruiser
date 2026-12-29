@@ -1,5 +1,6 @@
 # Bowrider has two water sources and one motor. Listen near the transom before moving to the helm.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set quality low

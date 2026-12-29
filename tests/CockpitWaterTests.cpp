@@ -138,6 +138,76 @@ bool checkModel(const std::filesystem::path& dir, std::string name, const Cut& c
     return true;
 }
 
+// Project onto the moving axes exactly where the water shader makes the cut.
+// Check the full height of the raised house as well as the low well abaft it.
+bool pilotSoles(const std::filesystem::path& dir) {
+    const auto pose = glm::rotate(glm::rotate(glm::translate(glm::mat4(1), glm::vec3(132, 2, -448)),
+                                              .43f, glm::vec3(0, 0, 1)), -.28f, glm::vec3(1, 0, 0));
+    const auto volume = pilotHull(pose);
+    const auto dry = [&](const auto& cut, glm::vec3 local) {
+        const auto p = glm::vec3(glm::inverse(cut.transform) * pose * glm::vec4(local, 1));
+        if (std::abs(p.y) >= cut.halfHeight) return false;
+        const float x = std::abs(p.x);
+        for (const auto& shelf : cut.shelves)
+            if (p.y > shelf.bottom && p.z > shelf.bow && p.z < shelf.stern && x < shelf.outer &&
+                x >= shelf.inner + shelf.innerSlope * (p.z - shelf.bow)) return true;
+        if (std::abs(p.z) >= cut.halfLength) return false;
+        const float u = 2.f + 2.f * p.z / cut.halfLength;
+        const int i = std::clamp(int(u), 0, 3);
+        return x < glm::mix(cut.halfWidths[i], cut.halfWidths[i+1], u-i);
+    };
+    if (!dry(volume,{0, 2.498f, -.432f}) || !dry(volume,{0, 2.835f, .245f}) ||
+        dry(volume,{0, 4.519f, .922f}) || dry(volume,{0, 4.868f, 1.495f}) ||
+        dry(volume,{1.42f, 1.8f, 0}) || dry(volume,{0, 3.17f, 0})) return false;
+    for (const float side : {-1.f, 1.f}) {
+        for (int i = 0; i <= 28; ++i) {
+            const float y = glm::mix(1.37f, 3.11f, float(i)/28.f);
+            const float rake = std::max(0.f, y-2.025f);
+            for (float z : {-2.29f-.278f*rake, 0.f, 2.04f-.31f*rake})
+                if (!dry(volume,{side*1.308f,y,z})) return false;
+        }
+        // A wave high enough to wash over the coaming stays visible on
+        // deck, even when the eye is in the cabin. The passage stays dry.
+        for (int i = 0; i <= 32; ++i) {
+            const float z = glm::mix(2.134f,5.216f,i/32.f);
+            if (!dry(volume,{side*1.506f,1.f,z}) || !dry(volume,{side*1.506f,1.30f,z}) ||
+                dry(volume,{side*.38f,1.32f,z}) || dry(volume,{side*.38f,.95f,z}) ||
+                dry(volume,{side*1.58f,1.06f,z})) return false;
+        }
+        if (dry(volume,{side*1.93f,.99f,1}) || dry(volume,{side*1.12f,.98f,5.63f}) ||
+            dry(volume,{side*1.08f,-.965f,4.32f})) return false;
+    }
+    for (int lod = 0; lod < 4; ++lod) {
+        int floors = 0, wells = 0;
+        for (const auto& part : {"pilot-boat-deck", "pilot-boat"}) {
+            std::ifstream in(dir / (std::string(part) + "-lod" + std::to_string(lod) + ".qmodel"), std::ios::binary);
+            const std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>{in}, {});
+            const auto model = quench::assets::readModel(bytes);
+            if (!model) return false;
+            for (const auto& mesh : model->meshes) {
+                const auto& name = model->materials.at(mesh.material).name;
+                if (name != "Pilot / Cabin sole" && name != "Pilot / Deck grip") continue;
+                for (const auto& vertex : mesh.vertices) {
+                    const auto p = vertex.position - glm::vec3(0,1.30f,0);
+                    if (name == "Pilot / Cabin sole") {
+                        if (!dry(volume,p) || !dry(volume,{p.x,2.f,p.z})) return false;
+                        ++floors;
+                    } else if (p.y < 1.01f) {
+                        if (!dry(volume,p)) return false;
+                        ++wells;
+                    }
+                }
+            }
+        }
+        std::cout << "Pilot L" << lod << " dry cabin and well vertices " << floors << ", " << wells << '\n';
+        if (floors < 12 || wells < 8) return false;
+    }
+    Cut lower = pilotCabin;
+    lower.top = pilotWell.top;
+    return checkModel(dir, "pilot-boat", lower, {0, 1.30f, 0}) &&
+           checkModel(dir, "pilot-boat", pilotWell, {0, 1.30f, 0});
+}
+
 // The port, starboard and masthead optics travel in the same model as
 // the Angler skin. Check their colours and seat locations independently
 // of the open boundary between the coaming and deck.
@@ -355,7 +425,8 @@ int main(int argc, char** argv) {
     if (argc != 2) return 1;
     const bool pass = checkModel(argv[1], "bowrider-hull", launch, launchOrigin) &&
                       checkModel(argv[1], "sport-cruiser-shell", sport, sportOrigin, "sport-cruiser") &&
-                      checkModel(argv[1], "pilot-boat", pilot, {0, 1.30f, 0}) && anglerJoints(argv[1]) &&
+                      pilotSoles(argv[1]) &&
+                      anglerJoints(argv[1]) &&
                       checkModel(argv[1], "angler-hull", angler, anglerOrigin) && jetWalkway() &&
                       checkModel(argv[1], "jet-190-hull", jet, jetOrigin) &&
                       checkModel(argv[1], "sloop-22", sloop, sloopOrigin) &&

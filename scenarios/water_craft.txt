@@ -1,5 +1,6 @@
 # Crosswind, motor sailing, bare poles and steering with a bucket.
 section water
+set warm_engines 1
 windows off
 set cruise sloop
 set quality medium

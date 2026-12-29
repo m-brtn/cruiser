@@ -4,19 +4,25 @@ set quality medium
 set clouds off
 set cruise cay172
 until plane_ready == 1 15
-wait 1.8
+tap I
+until plane_rpm >= 730 4
+wait 3
 audio_measure 1
 down W
 until plane_rpm > 2500 4
 up W
 until plane_afloat == 0 23
 until plane_altitude > 6 8
+expect wave_lap == 0
+mark wave_strikes
 mark float_splashes
 down S
 wait 2
 up S
 until plane_afloat == 1 24
 expect d_float_splashes > 0
+expect d_wave_strikes > 0
+expect wave_lap == 0
 wait 4
 audio_measure 1
 expect audio_clipped == 0

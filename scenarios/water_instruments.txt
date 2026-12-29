@@ -1,5 +1,6 @@
 # Angler has chart, radar and engine pages. Both Pilot stations share one chart and twin analogue cranks.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set dither 0

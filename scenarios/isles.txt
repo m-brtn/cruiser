@@ -1,5 +1,6 @@
 # The website's cruise: five craft at anchor in the archipelago, no town.
 section isles
+set warm_engines 1
 windows off
 until craft_lod == 0 20
 wait 1

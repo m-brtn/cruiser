@@ -1,6 +1,7 @@
 # The Angler's power trim and tilt: the keys, two quick presses, slow running beyond the trim range, engines that run hot
 # and stop with their intakes in the air, and the lever that brings them down again. Flat water without wind.
 section water
+set warm_engines 1
 windows off
 set quality medium
 set clouds off

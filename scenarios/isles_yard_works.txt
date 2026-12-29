@@ -1,6 +1,7 @@
 # Points of contact outside the normal route to a free berth.
 # Use Sport Cruiser. Her stern drives overhang the swim step.
 section isles
+set warm_engines 1
 windows off
 set cruise day
 set helm_hud 0

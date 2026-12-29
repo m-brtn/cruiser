@@ -9,9 +9,14 @@ set wind 0
 set swell 0
 wait .25
 expect mobile == 1
-expect engines_running == 3
+expect ignition == 0
+expect engines_running == 0
 touch @helm_ignition 1 0 42
 wait .5
+expect ignition == 1
+expect engines_running == 3
+touch @helm_ignition
+wait .25
 expect ignition == 0
 expect engines_running == 0
 capture stopped.png
@@ -23,4 +28,20 @@ touch @helm_ignition
 wait .25
 expect engines_running == 3
 capture started.png
+
+# The same touch switch operates the parked floatplane. A held press starts it once.
+set cruise cay172
+until plane_ready == 1 15
+wait .3
+expect plane_ignition == 0
+touch @helm_ignition 1 0 42
+until plane_rpm >= 730 4
+expect plane_ignition == 1
+expect plane_starter == 0
+capture cay-running.png
+touch @helm_ignition
+until plane_rpm < 1 4
+expect plane_ignition == 0
+expect plane_afloat == 1
+capture cay-parked.png
 quit

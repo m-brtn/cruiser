@@ -1443,8 +1443,9 @@ QuenchSurface pilotPaint(QuenchSurface s, float2 uv, float pixel, int serial) {
     float2 q=uv+float2(17*serial,0);
     float chalk=valueNoise(q*float2(1.7,3.8));
     float speck=valueNoise(q*39.0);
-    float wear=valueNoise(float2(q.x*4.8, q.y*98.0+1.6*chalk+1.36*sin(3.2*q.x)));
-    float fine=sandShows(0.056,pixel);
+    // Narrow rub marks in the paint between the rubber profiles, in waterline metres.
+    float wear=valueNoise(float2(q.x*12., q.y*240.+1.6*chalk+1.36*sin(3.2*q.x)));
+    float fine=sandShows(0.024,pixel);
     float3 ink=float3(.88,.815,.66);
 #if defined(CRUISER_BOATS) && !QUENCH_SURFACE_HIT
     if (quenchMaterial.params[0].x == 6.) ink=pilotInk(quenchMaterial.params[0].y);
@@ -1455,7 +1456,7 @@ QuenchSurface pilotPaint(QuenchSurface s, float2 uv, float pixel, int serial) {
     s.albedo=lerp(s.albedo,quenchMaterial.params[0].x == 6. ? float3(.12,.14,.15) : float3(0.48,0.186,0.113),0.18*chalking);
     float scratches=smoothstep(0.78,0.96,wear+0.17*(speck-0.5))*fine;
     float chafe=smoothstep(0.52,0.86,valueNoise(q*float2(1.8,5.3)));
-    s.albedo=lerp(s.albedo,float3(0.71,0.575,0.396),scratches*(0.035+0.36*chafe+0.11*smoothstep(2.1,4.0,p.x)));
+    s.albedo=lerp(s.albedo,float3(0.71,0.575,0.396),scratches*(0.02+0.22*chafe+0.06*smoothstep(2.1,4.0,p.x)));
     // A trace of staining below the rail feet at either end of the house.
     float z=p.x+0.016*(speck-0.5)+0.028*(chalk-0.5);
     float foot=min(abs(z+2.66),abs(z-3.24));

@@ -1,5 +1,6 @@
 # The idle water is local, independent of drive load. Inspect each outlet from above and the free screws from below.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set quality medium

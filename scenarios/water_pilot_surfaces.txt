@@ -1,0 +1,131 @@
+# Look across the same planks in the same light with all levels and with distance fitting.
+section water
+set warm_engines 1
+windows off
+set helm 1
+set cruise pilot
+set quality medium
+set dither 0
+set clouds off
+set sea calm
+set sky trades
+set time_of_day 15.5
+set wind 0
+set swell 0
+set rider_view 0
+set follow 0
+set helm_hud 0
+set boat_yaw 0
+set boat_x -60
+set boat_z -520
+until fleet_ready == 1 32
+until pilot_finishes_ready == 1 32
+until assets_loading == 0 60
+wait .6
+set freeze 1
+expect fleet_route == 13
+expect boat_height > -.1
+camera 0 13 2 -60.395 1.1451 -521.0987
+set texture_fit off
+wait .26
+until textures_changing == 0 24
+wait .14
+expect pilot_cabin_cut == 1
+mark texture_mib
+capture sole-whole.png
+set texture_fit on
+wait .26
+until textures_coarse == 0 24
+until textures_changing == 0 24
+wait .14
+expect d_texture_mib < 0
+capture sole-fitted.png
+# Look at the lifting ring on the aft hatch and the matching foredeck panel.
+camera 10 47 2 -59.1169 .1173 -516.8233
+wait .25
+expect pilot_cabin_cut == 1
+capture grit.png
+camera 173 35 2 -60.1497 .75785 -523.2539
+wait .25
+capture foredeck.png
+# Dry controls for tools/check_pilot_water.py. Lower each camera target by the
+# same amount as the hull so the planks stay at the same pixels.
+camera 0 20 2 -60.4 1.186 -521.0294
+wait .22
+capture dry-inside.png
+camera 90 31 2 -59.934335 1.911924 -520.7
+wait .25
+capture dry-starboard.png
+camera -90 38 2 -60.203978 1.710677 -519.63
+wait .25
+capture dry-port.png
+camera 90 26 2 -60.017588 2.065258 -518.64
+wait .25
+capture dry-aft.png
+# Extreme static immersion. Hold the outside water 23 cm above the 1.378 m sole.
+# Put the eye just above sea level in both aisles, then look down beside the footrest.
+set boat_drop -1.61
+camera 0 20 2 -60.4 -.424 -521.0294
+wait .22
+expect boat_height < -1.54
+expect boat_height > -1.7
+expect eye_height > .2
+expect eye_height < .3
+expect pilot_cabin_cut == 1
+expect cockpit_cut_height > 2.15
+capture immersed-port.png
+camera 0 20 2 -59.6 -.424 -521.0294
+wait .2
+expect pilot_cabin_cut == 1
+capture immersed-stbd.png
+camera 15 51 2 -60.7658 -1.0343 -521.7958
+wait .2
+expect pilot_cabin_cut == 1
+capture footrest.png
+camera -24 51 2 -59.018 -1.0343 -521.7298
+wait .2
+expect pilot_cabin_cut == 1
+capture throttle.png
+camera 4 36 2 -59.7379 -.5556 -520.2141
+wait .2
+expect pilot_cabin_cut == 1
+capture seats.png
+camera 91 5 11 -60 .32 -520
+wait .3
+expect pilot_cabin_cut == 1
+expect cockpit_cut_height > 2.15
+expect cockpit_shelves == 1
+capture outside.png
+# Look back in through both side windows at the same immersion.
+camera 90 31 2 -59.934335 .301924 -520.7
+wait .25
+expect pilot_cabin_cut == 1
+expect cockpit_cut > 7.6
+capture through-starboard.png
+camera -90 38 2 -60.203978 .100677 -519.63
+wait .25
+expect pilot_cabin_cut == 1
+capture through-port.png
+camera 90 26 2 -60.017588 .455258 -518.64
+wait .25
+expect pilot_cabin_cut == 1
+capture through-aft.png
+# At half a metre over the sole the working deck is underwater.
+set boat_drop -.28
+expect boat_height < -1.82
+expect boat_height > -1.98
+camera 90 31 2 -59.934335 .021924 -520.7
+wait .25
+capture deep-starboard.png
+camera -90 38 2 -60.203978 -.179323 -519.63
+wait .25
+capture deep-port.png
+camera 90 26 2 -60.017588 .175258 -518.64
+wait .25
+expect pilot_cabin_cut == 1
+expect cockpit_shelves == 1
+capture deep-aft.png
+camera 27 16 7 -60 .1 -520
+wait .3
+capture well.png
+quit

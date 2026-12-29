@@ -2,6 +2,8 @@ section water
 windows off
 set cruise cay172
 until plane_ready == 1 10
+tap I
+until plane_rpm >= 730 4
 tap Space
 until plane_altitude > 57 35
 tap Z

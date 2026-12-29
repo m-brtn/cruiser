@@ -1,5 +1,6 @@
 # An idling outboard, acceleration, crossing the surface, a turn and reverse.
 section water
+set warm_engines 1
 windows off
 set quality medium
 set clouds off
