@@ -99,9 +99,9 @@ that version. Only then add it to the catalog.
   Check `InboardSound.h`, `WaterSection::updateVehicleAudio`, the exported WAVs and headers,
   and `assets_src/sounds/CREDITS.md`. Run `water_audio`, `strategy_audio` and the craft's sound checks.
 - Gale 38 is the only boat in the Pilot slot. Keep the old single-engine boat out of the fleet.
-  Preserve the `pilot` identifiers. Use Gale 38 Take 01 at 760–2200 rpm with one
-  emitter per D8 and a separate shaft. Use Wheelhouse at the lower helm, Flybridge at the
-  upper helm and Outside in chase.
+  Preserve the `pilot` identifiers. Use one emitter per D8 and a separate shaft at
+  760–2200 rpm. Keep Take 01 for Wheelhouse and Outside and Take 03 for Flybridge.
+  Both cycles share one cursor per engine. Keep matching clip lengths and texture phases.
   Run `water_pilot_sound` and `water_pilot_diesel`. For Cay 172 check parked starts and
   airborne restarts with `cay172_ignition` and `cay172_cabin`.
 

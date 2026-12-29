@@ -84,8 +84,10 @@ The [importer](../../tools/assets/import_inboard_sound.py) copies the original 4
 PCM16 WAVs, textures and signal processing from each Saltwind revision. Saltwind used
 OpenAI Sound for starter engagement and mechanical textures for Cruiser: Saltbay.
 
-- [Gale 38 Take 01](https://github.com/m-brtn/saltmarsh/tree/fa26a104cc16059ea157116ec4c8eb6d341834f4/Library/sounds/pilot-engine)
-  uses `pilot-engine/I6-*.wav`. The [D8 profile](https://github.com/m-brtn/saltmarsh/blob/fa26a104cc16059ea157116ec4c8eb6d341834f4/Library/rpm/Pilot.cpp)
+- [Gale 38](https://github.com/m-brtn/saltmarsh/tree/10415dfa5bf092e8eb5bdb57d182e0e0b2cc0e92/Library/sounds/pilot-engine)
+  uses Take 01 (`pilot-engine/I6-*.wav`) in the wheelhouse and outside. Flybridge Take 03
+  (`pilot-engine/Flybridge-*.wav` and `PilotFlybridge.inc`) reduces flutter in the block recording.
+  The [D8 profile](https://github.com/m-brtn/saltmarsh/blob/10415dfa5bf092e8eb5bdb57d182e0e0b2cc0e92/Library/rpm/Pilot.cpp)
   models two Volvo Penta D8-MH 425s, the mounts and the four-blade screws. OpenAI Sound
   also supplied wet exhaust texture. **Wheelhouse**, **Flybridge** and **Outside** share
   the same two independent cranks and shaft speeds.

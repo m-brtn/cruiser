@@ -1958,8 +1958,9 @@ fade as their intakes or hubs leave the water. Engine positions and smoothing ti
 game updates are estimates. The [Saltwind importer](tools/assets/import_inboard_sound.py)
 supplies the recordings and running sounds for these boats, Gale 38 and Cay 172.
 
-Gale 38 uses the approved [D8 Take 01](assets_src/sounds/CREDITS.md#gale-38-and-cay-172)
-for both 760–2200 rpm inline sixes. Each four-bladed screw stops in neutral and its sound follows its own shaft
+Gale 38 uses [D8 Take 03 on the flybridge and Take 01 in the wheelhouse and outside](assets_src/sounds/CREDITS.md#gale-38-and-cay-172)
+for both 760–2200 rpm inline sixes. Both takes follow the same playback position on each engine.
+Each four-bladed screw stops in neutral and its sound follows its own shaft
 and immersion. The estimated gear ratio puts each shaft at 1443 rpm at rated power. Listen
 to **Wheelhouse** from either view inside, **Flybridge** at the upper helm and **Outside** in chase.
 The [cold start](scenarios/water_pilot_sound.txt) and [speed trial](scenarios/water_pilot_diesel.txt)

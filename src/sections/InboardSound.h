@@ -38,6 +38,7 @@ struct SportDiesels : saltwind::sport::Sport {
 struct PilotMotor : saltwind::pilot::D8 {
     using Motor = saltwind::pilot::Diesel;
     static constexpr auto file = "sounds/pilot-engine/I6-";
+    static constexpr auto bridgeFile = "sounds/pilot-engine/Flybridge-";
     static constexpr unsigned count = 1;
 };
 struct Cay172Motor : saltwind::cay::Profile {
@@ -58,11 +59,12 @@ struct InboardSource {
 template<class Profile>
 class InboardSound {
     using Mix = quench::audio::AudioSystem;
-    using Clips = std::array<std::shared_ptr<const quench::audio::SoundData>, 3>;
     static constexpr unsigned count = Profile::count;
     static constexpr bool pilot = std::is_same_v<Profile, PilotMotor>;
     static constexpr bool aircraft = std::is_same_v<Profile, Cay172Motor>;
     static constexpr int rate = 48000;
+    static constexpr unsigned clipCount = pilot ? 6 : 3;
+    using Clips = std::array<std::shared_ptr<const quench::audio::SoundData>, clipCount>;
     using Sources = std::array<InboardSource, count>;
     using Frame = std::array<float, count>;
 
@@ -117,8 +119,13 @@ class InboardSound {
                         if (i) starboardWait = sources[i].startMs * (rate / 1000);
                     }
                 }
-                // PilotDrive starts each emitter on its own crank. Never delay the clip a second time.
-                if constexpr (pilot) motor.init(int(sources[i].side));
+                if constexpr (pilot) {
+                    motor.bridgeStart = {clips[3]->samples.data(), int(clips[3]->frames())};
+                    motor.bridgeIdle = {clips[4]->samples.data(), int(clips[4]->frames())};
+                    motor.bridgeStop = {clips[5]->samples.data(), int(clips[5]->frames())};
+                    // PilotDrive starts each emitter on its own crank. Never delay the clip a second time.
+                    motor.init(int(sources[i].side));
+                }
                 current[i] = targets[i].get();
                 if (start) {
                     current[i] = {Profile::idle, 0, 0, current[i].wet};
@@ -255,8 +262,11 @@ public:
         }
         if (!m_assets.front()) {
             unsigned i = 0;
-            for (const auto* event : {"Start", "Idle", "Stop"})
-                m_assets[i++] = mix.load(std::string(Profile::file) + event + ".wav");
+            for (const auto* event : {"Start", "Idle", "Stop"}) {
+                m_assets[i] = mix.load(std::string(Profile::file) + event + ".wav");
+                if constexpr (pilot) m_assets[i + 3] = mix.load(std::string(Profile::bridgeFile) + event + ".wav");
+                ++i;
+            }
         }
         const bool running = sources[0].input.rpm > 0;
         if (running && m_off) {
@@ -286,6 +296,9 @@ public:
                 const auto& sound = clips[i];
                 if (!sound || sound->format.channels != 1 || sound->format.sampleRate != rate ||
                     sound->frames() < 3600) return;
+                // Both takes share one playback cursor across station changes.
+                if constexpr (pilot)
+                    if (i >= 3 && sound->frames() != clips[i - 3]->frames()) return;
             }
             m_bank = std::make_shared<Bank>(clips, m_start, sources, starterSeconds);
             for (unsigned i = 0; i < count; ++i) {
@@ -311,7 +324,7 @@ private:
         m_handles = {};
     }
 
-    std::array<quench::assets::AssetRef<quench::audio::SoundAsset>, 3> m_assets;
+    std::array<quench::assets::AssetRef<quench::audio::SoundAsset>, clipCount> m_assets;
     std::shared_ptr<Bank> m_bank;
     std::array<quench::audio::SoundHandle, count> m_handles{};
     bool m_start = false, m_off = false;

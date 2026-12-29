@@ -1,6 +1,7 @@
 """Export the approved inboard and aircraft engine sounds from Saltwind."""
 
 import argparse
+import wave
 from pathlib import Path
 from textwrap import indent
 
@@ -71,11 +72,17 @@ def export(library):
         for event in ("Start", "Idle", "Stop"):
             path = Path("sounds", pack, f"{prefix}-{event}.wav")
             files[ROOT / "assets_src" / path] = (library / path).read_bytes()
+            if name == "Pilot":
+                bridge = path.with_name(f"Flybridge-{event}.wav")
+                with wave.open(str(library / path), "rb") as base, wave.open(str(library / bridge), "rb") as upper:
+                    if upper.getnframes() != base.getnframes():
+                        raise SystemExit(f"{bridge} must match the frame count of {path.name}")
+                files[ROOT / "assets_src" / bridge] = (library / bridge).read_bytes()
         source = (rpm / f"{name}.cpp").read_text(encoding="utf-8")
         files[HEADERS / f"{name}.h"] = header(name, source).encode()
         texture = f"{name}Texture.inc"
         files[HEADERS / texture] = (rpm / texture).read_bytes()
-    for name in ("PilotOutlet.inc", "MarinePulse.inc", "Quench-LICENSE.txt"):
+    for name in ("PilotOutlet.inc", "PilotFlybridge.inc", "MarinePulse.inc", "Quench-LICENSE.txt"):
         files[HEADERS / name] = (rpm / name).read_bytes()
     return files
 
