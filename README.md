@@ -420,8 +420,9 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   name centred in the lighter stripe. Apex pairs the dark window pillar colour with
   turquoise lettering. Mint uses the factory stripe colour with the original dark lettering.
   Only the rigid sides below the windows change. The inflatable collar keeps its factory rubber and registration.
-- **Select Scene** offers **Great Bay** in the open bay, **Archipelago** by the small keys on the same map,
-  and **City** in the home lagoon. Use the same arrows as in Select Boat, the Left and Right keys or the D-pad
+- **Select Scene** offers three maps. **Great Bay** includes the high island and the Southwest Keys.
+  **Archipelago** opens on the small keys around Strand Key. **City** starts in the home lagoon.
+  Use the same arrows as in Select Boat, the Left and Right keys or the D-pad
   to cycle through the [maps](src/MenuChart.cpp). Hovering leaves the map, zoom and marker in place.
   The map opens with the departure in the centre. The arrow in the white disc shows the heading.
   **Back**, Escape or **B** keeps the displayed scene. Each scene has a default point on open water.
@@ -439,6 +440,11 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   The preview checks for two metres of surveyed water up to 18 metres either side of the centre and leaves a buffer
   around the pier, bridge, yard, rocks and buoys. These margins are estimates for the entire fleet. The floatplane
   still needs a clear takeoff run in the chosen direction.
+- **Customize** in Select Scene opens **Conditions**. Choose Day, Dawn, Sunset, Night or Storm.
+  Each set of pictures shows the selected map from one camera. Drag the clock or use the arrows
+  for 15-minute steps. Choose among ten skies and five sea states. Both thunderstorm skies bring
+  a storm sea. Leaving them restores the previous sea state. **Back** returns to the chart with the
+  marker and zoom intact. **Start** sets out with the displayed conditions. Changing craft keeps them.
 - **Settings** or **F2** opens the settings page. On desktop, select a section on the left and change its values on the right.
   On mobile, select a section at the top and swipe through the single list below. **Back** stays at the bottom left.
   Point at a value or an arrow to highlight it. Click to apply the change.
@@ -590,12 +596,27 @@ changes the distance in metres). `set spit_bounce 1` enables the screen-space pa
 
 ### Great bay
 
-The game starts here (`build/release/cruiser`, or `--isles` with other options). A high island lies north of the archipelago, a horseshoe of 9 by
-7 km with its summit at 759 m. It holds a bay up to 5 km wide that opens towards the home waters through a mouth of
+The game starts here (`build/release/cruiser`, or `--isles` with other options). The high island forms a horseshoe of 9 by
+7 km with its summit at 759 m. It holds a bay up to 5 km wide that opens to sea through a mouth of
 3.3 km. The bed falls from the beaches to 30 m in the middle and 65 m at the mouth. [Saltwind yard](#saltwind-yard) lies on the west shore. A lighthouse
 stands on the western point of the mouth, and buoys mark the way in with green to port and red to starboard. All six
 craft start just inside the mouth, off its eastern headland and some 200 m from the woods. Take the Cay 172 for the
 mountains, the Jet 190 or the Bowrider for the beaches and the Squall 33 to cross the bay in three minutes.
+
+On the chart look southwest of the lighthouse for **Southwest Keys**. Pick the water at the
+centre of the name to start facing west along the passage. A bank follows the outer coast
+around the western headland. Twenty-two wooded cays rise from it. The long southern hook shelters
+the first lagoon. Ten sand spits and six crescent beaches break up the tree line. At X −1580, Z −1040
+a straight run leads west for a kilometre between the bank and the high island. The relief and planting
+come from Saltwind's Highland survey. See the [views from the water and above](scenarios/isles_keys.txt).
+
+The [summit stations](scenarios/isles_summits.txt) are easiest to see from the air. Two white radar
+domes and a relay tower stand on the highest ridge. A red and white mast stands three kilometres east.
+Their dimensions are estimates. The aircraft uses simplified collision shapes for the domes and towers.
+
+On fair days, low fog builds from 05:00, is thickest from 06:00 to 06:30 and thins by 07:30.
+A trace remains over the water. In a climb you can still see the layer below. The **Sea mist** sky
+in **Dawn** can also bring a thicker bank at any hour.
 
 The sheltered inlets are a little greener and hazier than the deep channel. The change is strongest
 between the piers at Saltwind. Fly up with **U** to see the shallows and the clear mouth together.
@@ -604,7 +625,7 @@ Their extent and strength are visual estimates. They stay in place as the camera
 the length of the view through water still change with the angle. The murkiness control scales the whole map.
 The regions are static and have no effect on salinity, currents or buoyancy.
 
-Saltwind works out the relief as rivers do and decides where each of the 1.85 million plants and stones stands, by height, slope,
+Saltwind works out the relief as rivers do and decides where each of the 1.87 million plants and stones stands, by height, slope,
 wind and moisture. The guide of its Highland pack (`Library/packs/highland/README.md`) names the species and their
 sources and says what is an estimate. In the game
 
@@ -2231,8 +2252,8 @@ to check all packed models against the original cook and bindings.
 
 ### The website's demo
 
-`CRUISER_ISLES` builds a smaller version for the browser: the great bay and the
-archipelago, with the Jet 190, Angler, Bowrider, Sport Cruiser and Cay 172. It ships only
+`CRUISER_ISLES` builds a smaller version for the browser. It opens in Great Bay with
+the Jet 190, Angler, Bowrider, Sport Cruiser and Cay 172. It ships only
 the fleet, the yard and the islands' plants, at every authored level except the
 closest trees, with textures of up to 1024 pixels a side. The Squall 33 is not in it. Build `host-tools` first. The build needs Emscripten.
 

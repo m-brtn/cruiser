@@ -1,0 +1,56 @@
+# Great Bay landmarks seen from the water and in a low pass over each summit.
+section isles
+windows off
+set cruise day
+set helm_hud 0
+set manual_graphics on
+set quality high
+set dither 0
+set aa taa
+set scale 1
+set departure Day
+set freeze 1
+set clock .5
+set drone -900,4,-3050,359,13.2,39
+wait .35
+until assets_loading == 0 60
+until bay_ready == 1 60
+wait .32
+capture radar-sea.png
+
+set drone -946,758,-6502,183,2.4,39
+wait .25
+until bay_ready == 1 60
+wait .32
+capture radar-ridge.png
+
+set drone -941,784,-6353,196,-19,39
+wait .25
+until bay_ready == 1 60
+wait .32
+capture radar.png
+
+set drone -927,770,-6260,329,-3,39
+wait .25
+until bay_ready == 1 60
+wait .32
+capture radar-south.png
+
+set drone 2110,499,-6198,222,-12,49
+wait .25
+until bay_ready == 1 60
+wait .32
+capture mast.png
+
+set drone 2102,430,-5810,356,9,39
+wait .25
+until bay_ready == 1 60
+wait .32
+capture mast-ridge.png
+
+set drone 2000,4,-3550,1.71,10.5,39
+wait .25
+until bay_ready == 1 60
+wait .32
+capture mast-sea.png
+quit

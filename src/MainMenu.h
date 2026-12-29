@@ -6,15 +6,18 @@
 #include "MenuGlass.h"
 #include "MenuMotion.h"
 #include "Slices.h"
+#include "sections/DepartureWeather.h"
 
 #include <quench/app/App.h>
 #include <quench/audio/AudioSystem.h>
 #include <quench/gpu/Resources.h>
 #include <quench/ui/Canvas.h>
 
+#include <algorithm>
 #include <array>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 
@@ -42,7 +45,8 @@ private:
     enum Card { Start, SelectBoat, SelectScene, Settings, Quit, Cards };
     enum Section { Graphics, Controls, Back, Sections };
     enum Control { MapPan, MapZoom, InvertWheel, HoverAudio, ControlCount };
-    enum class Page { Home, Boats, Scenes, Customize };
+    enum class Page { Home, Boats, Scenes, Customize, Conditions };
+    enum WeatherItem { TimeRow = DepartureWeather::Count, SkyRow, SeaRow, WeatherItems };
     // The page goes, the game loads behind the pill, the pill goes, the squares turn, the game plays.
     enum class State { Page, Leave, Load, Settle, Turn, Game };
     static constexpr int kOptions = 12, kParts = 6;
@@ -89,9 +93,15 @@ private:
 
     quench::ui::TextStyle type(float size, const quench::ui::Color& color) const;
     void drawTitle(quench::ui::Canvas& canvas, glm::vec2 top, std::string_view text) const;
-    void drawMenu(quench::ui::Canvas& canvas) const;
+    void drawMenu(quench::ui::Canvas& canvas);
+    void layoutConditions(quench::ui::Rect area);
+    void drawConditions(quench::ui::Canvas& canvas);
+    void swatchFrame(quench::ui::Canvas& canvas, quench::ui::Rect tile, float radius, bool chosen, float lit) const;
+    void scrubTime(float x);
     void drawOptions(quench::ui::Canvas& canvas);
     void drawOption(quench::ui::Canvas& canvas, int i);
+    void drawChoice(quench::ui::Canvas& canvas, Option& option, std::string_view label, std::string_view current,
+                    std::span<const std::string_view> values, int selected, const char* off, bool clock = false);
     void drawPill(quench::ui::Canvas& canvas) const;
 
     bool m_isles = true;
@@ -100,17 +110,21 @@ private:
     std::unique_ptr<BoatShow> m_show;
     MenuChart m_chart;
     bool showingStudio() const;
+    bool emptyPool() const { return m_page == Page::Home || m_page == Page::Conditions; }
     bool showingChart() const;
+    bool onMap() const { return m_page == Page::Scenes || m_page == Page::Conditions; }
+    bool canCustomize() const { return m_page == Page::Boats || m_page == Page::Scenes; }
     Page m_page = Page::Home;
     int m_boat = 0, m_scene = 0, m_preview = 0;
     float m_unit = 1, m_titleSize = 0;
-    MenuSpring m_press[Cards], m_arrowPress[livery::capacity];
+    static constexpr int kCells = std::max(livery::capacity, int(WeatherItems));
+    MenuSpring m_press[Cards], m_arrowPress[kCells];
     std::array<float, Cards> m_cardLit{1};
     quench::audio::SoundHandle m_mouseCue{};
     float m_mouseCooldown = 0;
     glm::vec2 m_title{};
     quench::ui::Rect m_specs{};
-    float m_arrowLit[livery::capacity]{};
+    float m_arrowLit[kCells]{};
     MenuGlass m_glass;
     std::shared_ptr<class CruiserMenu> m_graphics; // the game's own graphics options
     bool m_always = false;
@@ -127,8 +141,8 @@ private:
     quench::gpu::GraphicsPipeline m_pipeline;
     quench::gpu::TextureFormat m_format{};
     quench::gpu::Sampler m_sampler;
-    quench::gpu::Texture m_blank, m_makers, m_swatches,
-        m_behind; // sharp picture under menu glass or the turning squares
+    quench::gpu::Texture m_blank, m_makers, m_swatches, m_behind;
+    std::array<quench::gpu::Texture, 3> m_weatherTiles;
     glm::uvec2 m_pixels{0};
 
     quench::ui::FontId m_font = 0;
@@ -137,7 +151,10 @@ private:
     glm::vec2 m_window{0};
     bool m_rows = false; // an option's name and values in one line
     std::array<quench::ui::Rect, Cards> m_cards{};
-    std::array<quench::ui::Rect, livery::capacity> m_arrows{};
+    std::array<quench::ui::Rect, kCells> m_arrows{};
+    std::array<Option, WeatherItems - TimeRow> m_weatherRows{};
+    quench::ui::Rect m_timeTrack;
+    bool m_scrubbing = false;
     quench::ui::Rect m_pill;
     Section m_section = Graphics;
     std::array<quench::ui::Rect, Sections> m_tabs{};

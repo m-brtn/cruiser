@@ -1,4 +1,5 @@
 #include "BayBodies.h"
+#include "BaySummits.h"
 #include "SaltwindYard.h"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
@@ -177,7 +178,7 @@ void Bodies::follow(PhysicsWorld& world, glm::vec2 boat, float level) {
 
 bool Bodies::strikes(const glm::mat4& aircraft, const Yard& yard) const {
     const glm::vec3 at(aircraft[3]);
-    // The highest trees are 30 m, the highest stack 16.
+    // The tallest mast is 36 m, the highest trees 30 m and the highest stack 16 m.
     if (at.y > std::max(m_survey->height({at.x, at.z}), 0.f) + 60.f) return false;
     // Nose, cabin, tail, wings and the ends of both floats of the Cay 172, from its floats' waterline.
     constexpr std::array<glm::vec3, 11> parts{{{0, 1.5f, 2.6f},
@@ -194,7 +195,7 @@ bool Bodies::strikes(const glm::mat4& aircraft, const Yard& yard) const {
     std::array<glm::vec3, parts.size()> points;
     for (std::size_t k = 0; k < parts.size(); ++k) points[k] = glm::vec3(aircraft * glm::vec4(parts[k], 1));
     for (const auto& p : points)
-        if (yard.hits(p)) return true;
+        if (yard.hits(p) || Summits::hits(*m_survey, p)) return true;
     const float side = m_flora->squareSide(), around = 24.f;
     const glm::vec2 here(at.x, at.z), origin(m_flora->west, m_flora->north);
     const glm::ivec2 from = glm::floor((here - around - origin) / side), to = glm::floor((here + around - origin) / side);

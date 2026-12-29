@@ -89,7 +89,7 @@ public:
     void update(quench::app::App& app, int scene, int boat, float unit, Rect startButton, Rect back, Rect arrows,
                 float dt);
     void draw(quench::ui::Canvas& c, quench::ui::FontId font, std::string_view name, const class MenuGlass& glass,
-              bool startFocused) const;
+              std::string_view action) const;
     bool ready(int scene) const { return area == scene && area >= 0 && bool(layers[area].texture); }
     glm::vec4 bounds() const;
     float cell() const { return layers[area].grid->cell; }

@@ -1,4 +1,5 @@
 #include "BayWoods.h"
+#include "BaySummits.h"
 
 #include <quench/core/FileSystem.h>
 #include <quench/core/Log.h>
@@ -61,6 +62,24 @@ std::shared_ptr<const Flora> Flora::load() {
         log::warning("demo", "{}: a broken list of plants", path);
         return {};
     }
+    // Keep the same clearing for near trees, distant pictures and aircraft
+    // collisions. Only inspect the few 64 m squares bordering the stations.
+    const float side = f->squareSide();
+    for (int z = 0; z < f->squares; ++z)
+        for (int x = 0; x < f->squares; ++x) {
+            const glm::vec2 centre(f->west + (float(x) + .5f) * side, f->north + (float(z) + .5f) * side);
+            if (!Summits::occupied(centre, side)) continue;
+            const auto next = std::size_t(z * f->squares + x + 1);
+            const auto end = f->records.begin() + f->first[next];
+            const auto keep = std::remove_if(f->records.begin() + f->first[next - 1], end, [&](const Record& r) {
+                const auto plant = f->plant(r);
+                return Summits::occupied(plant.at, f->models[r.model].reach * plant.wide + .6f);
+            });
+            if (keep == end) continue;
+            const auto removed = std::uint32_t(end - keep);
+            f->records.erase(keep, end);
+            for (auto k = next; k < f->first.size(); ++k) f->first[k] -= removed;
+        }
     return f;
 }
 

@@ -17,7 +17,9 @@ and reef models. No third-party map data is included.
 The great bay is an original Saltwind island by the Cruiser project, invented
 and not surveyed from a real one. Library/greatbay.cpp writes great-bay.survey
 (heights, plant cover, rock, sand and light), Library/greatbay_plants.cpp
-writes great-bay.plants (1.84 million plants and stones). great-bay-ground.png
+writes great-bay.plants. After the yard pass, Library/greatbay_keys.py adds
+the outer southwest reef, its sand spits and their planting to the same two
+files, bringing the total to 1,870,734 plants and stones. great-bay-ground.png
 holds four fine patterns of the ground, packed by Library/greatbay_maps.py:
 painted turf and leaves, the rock of
 [Rock Face 03](https://polyhaven.com/a/rock_face_03) by Dario Barresi and
@@ -28,6 +30,14 @@ Library/impostors.py. The scans on those models are in the
 [vegetation credits](../vegetation/CREDITS.md). Species, sources and estimates
 are in Library/packs/highland/README.md. No reference photography and no
 third-party map data is included.
+
+The weather radar and the two towers on the Great Bay summits are original
+Saltwind models from `Library/packs/summit-stations`. The game uses all four
+authored levels of `weather-radome`, `summit-tower` and `antenna-mast`.
+Each GLB is the catalog export with its original pivot, materials and vertex
+colours. To refresh these models from the game root, run
+`python3 -B tools/assets/import_summits.py ../saltmarsh/Library`. Add
+`--check` to compare the exports without changing them.
 
 Coral Garden and its surface maps are original Saltwind work for Cruiser.
 The six Coast models coral-tubes, coral-vase, coral-brain, coral-scroll,

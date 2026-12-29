@@ -13,7 +13,7 @@
 #include <optional>
 #include <vector>
 
-// The wooded island around the great bay, north of the archipelago. Saltwind grows it (Library/greatbay.cpp): rivers
+// The wooded island around the great bay. Saltwind grows it (Library/greatbay.cpp): rivers
 // cut the relief, the sea drowned its valleys, the plants follow height, slope, wind and moisture. The game reads the
 // survey and draws the ground from it, in tiles as fine as the view needs.
 namespace demo::bay {
@@ -25,7 +25,7 @@ using quench::render::TextureId;
 // Heights over the mean water and the ground's cover. World xz in metres, x east and z south.
 struct Survey {
     static constexpr const char* path = "strand/great-bay.survey";
-    static std::shared_ptr<const Survey> load(); // null: this build leaves the island out
+    static std::shared_ptr<const Survey> load(); // null if the survey is unavailable
 
     int size = 0, half = 0; // cells a side of the heights and of the cover, which has cells twice as long
     float west = 0, north = 0, cell = 0, unit = 0;
