@@ -96,6 +96,11 @@ expect pilot_cabin_cut == 1
 expect cockpit_cut_height > 2.15
 expect cockpit_shelves == 1
 capture outside.png
+# The outer edge of the seal stays close to the plinth below the sill.
+camera 153 69 3 -59 .05 -522.57
+wait .24
+expect cockpit_cut < 7.62
+capture raft.png
 # Look back in through both side windows at the same immersion.
 camera 90 31 2 -59.934335 .301924 -520.7
 wait .25
@@ -128,4 +133,12 @@ capture deep-aft.png
 camera 27 16 7 -60 .1 -520
 wait .3
 capture well.png
+# A crest above the sill reaches the forward projection of the screen.
+set boat_drop -.49
+camera 168 42 3 -60 .04 -522.65
+wait .24
+expect pilot_cabin_cut == 1
+expect cockpit_cut > 7.69
+expect cockpit_cut < 7.77
+capture screen.png
 quit

@@ -5,19 +5,38 @@
 #include <quench/assets/Model.h>
 
 #include <algorithm>
+#include <array>
+#include <cstdint>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <map>
+#include <span>
+#include <string_view>
+#include <vector>
 
 namespace {
 using namespace demo;
 using namespace demo::cockpit;
 
+auto readHull(const std::filesystem::path& path) {
+    std::ifstream in(path, std::ios::binary | std::ios::ate);
+    const std::streamoff size = in.tellg();
+    std::vector<std::uint8_t> bytes;
+    if (size > 0) {
+        bytes.resize(static_cast<std::size_t>(size));
+        if (!in.seekg(0).read(reinterpret_cast<char*>(bytes.data()), size)) bytes.clear();
+    }
+    auto model = quench::assets::readModel(bytes);
+    if (!model) std::cerr << "Cannot load " << path << " (" << model.error() << ")\n";
+    return model;
+}
+
 // Cross the published skin at water heights in the local boat frame.
 // This remains valid as the hull and its dry volume pitch and roll together.
 constexpr int stations = 256, levels = 24;
 struct Slice {
+    float height{};
     std::array<float, stations + 1> left{}, right{};
 
     void segment(glm::vec3 a, glm::vec3 b, const Cut& c) {
@@ -33,16 +52,24 @@ struct Slice {
         }
     }
 
-    void include(const auto& mesh, glm::vec3 origin, float y, const Cut& c) {
+    // Visit each triangle once. Only heights in (lowest, highest] can
+    // cross an edge under the strict comparison below.
+    static void include(std::span<Slice> slices, const auto& mesh, glm::vec3 origin, const Cut& c) {
         for (std::size_t k = 0; k + 2 < mesh.indices.size(); k += 3) {
             glm::vec3 v[3], hit[2];
             for (int i = 0; i < 3; ++i) v[i] = mesh.vertices.at(mesh.indices[k + i]).position - origin;
-            unsigned n = 0;
-            for (int i = 0; i < 3; ++i) {
-                const auto a = v[i], b = v[(i + 1) % 3];
-                if ((a.y < y) != (b.y < y)) hit[n++] = glm::mix(a, b, (y - a.y) / (b.y - a.y));
+            const auto [low, high] = std::minmax({v[0].y, v[1].y, v[2].y});
+            if (low >= slices.back().height || high < slices.front().height) continue;
+            auto s = std::ranges::upper_bound(slices, low, {}, &Slice::height);
+            for (; s != slices.end() && s->height <= high; ++s) {
+                const float y = s->height;
+                unsigned n = 0;
+                for (int i = 0; i < 3; ++i) {
+                    const auto a = v[i], b = v[(i + 1) % 3];
+                    if ((a.y < y) != (b.y < y)) hit[n++] = glm::mix(a, b, (y - a.y) / (b.y - a.y));
+                }
+                if (n == 2) s->segment(hit[0], hit[1], c);
             }
-            if (n == 2) segment(hit[0], hit[1], c);
         }
     }
 };
@@ -76,20 +103,32 @@ bool jetWalkway() {
 }
 
 int checks = 0;
-bool verify(const std::string& tag, const Cut& c, auto add) {
+bool verify(const std::string& tag, const Cut& c, glm::vec3 origin, const quench::assets::ModelData& hull,
+            const quench::assets::ModelData* trim = nullptr) {
     if (c.bottom >= c.top || c.bow >= c.stern) return false;
     float margin = 100.f;
-    for (int level = 0; level <= levels; ++level) {
-        const float y = glm::mix(c.bottom, c.top, float(level) / levels);
-        Slice s;
-        add(s, y);
+    std::array<Slice, levels + 1> slices{};
+    for (int level = 0; level <= levels; ++level)
+        slices[level].height = glm::mix(c.bottom, c.top, float(level) / levels);
+    for (const auto& mesh : hull.meshes) Slice::include(slices, mesh, origin, c);
+    // Fixed portlights and the rub rail close the two openings in the paint.
+    // The running surface can change level independently.
+    if (trim) {
+        for (const auto& mesh : trim->meshes) {
+            const auto& finish = trim->materials.at(mesh.material).name;
+            if (finish == "Cruiser / Bonded glass" || finish == "Cruiser / Stainless" ||
+                finish == "Cruiser / Fittings")
+                Slice::include(slices, mesh, origin, c);
+        }
+    }
+    for (const auto& s : slices) {
         for (int i = 0; i <= stations; ++i) {
             const float index = 4.f * i / stations;
             const int k = std::min(3, int(index));
             const float width = glm::mix(c.widths[k], c.widths[k + 1], index - k);
             margin = std::min(margin, std::min(s.left[i], s.right[i]) - width);
             if (width <= 0 || margin < .02f) {
-                std::cerr << tag << " margin " << margin << " m at height " << y << ", station " << i << '\n';
+                std::cerr << tag << " margin " << margin << " m at height " << s.height << ", station " << i << '\n';
                 return false;
             }
             checks += 2;
@@ -103,37 +142,18 @@ bool checkModel(const std::filesystem::path& dir, std::string name, const Cut& c
                 std::string fittings = {}) {
     for (int lod = 0; lod < 4; ++lod) {
         const auto suffix = "-lod" + std::to_string(lod) + ".qmodel";
-        const auto read = [&](const std::string& part) {
-            std::ifstream in(dir / (part + suffix), std::ios::binary);
-            const std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>{in}, {});
-            return quench::assets::readModel(bytes);
-        };
-        const auto model = read(name);
+        const auto model = readHull(dir / (name + suffix));
         if (!model || model->meshes.empty()) {
             std::cerr << "Missing hull " << name + suffix << '\n';
             return false;
         }
-        // Fixed portlights and the rub rail close the two openings in
-        // the paint. The running surface can change level independently.
-        auto include = [&](Slice& s, float y) {
-            for (const auto& mesh : model->meshes) s.include(mesh, origin, y, c);
-        };
         if (fittings.empty()) {
-            if (!verify(name + suffix, c, include)) return false;
+            if (!verify(name + suffix, c, origin, *model)) return false;
             continue;
         }
-        const auto trim = read(fittings);
+        const auto trim = readHull(dir / (fittings + suffix));
         if (!trim || trim->meshes.empty()) return false;
-        if (!verify(name + suffix, c, [&](Slice& s, float y) {
-                include(s, y);
-                for (const auto& mesh : trim->meshes) {
-                    const auto& finish = trim->materials.at(mesh.material).name;
-                    if (finish == "Cruiser / Bonded glass" || finish == "Cruiser / Stainless" ||
-                        finish == "Cruiser / Fittings")
-                        s.include(mesh, origin, y, c);
-                }
-            }))
-            return false;
+        if (!verify(name + suffix, c, origin, *model, &*trim)) return false;
     }
     return true;
 }
@@ -143,7 +163,8 @@ bool checkModel(const std::filesystem::path& dir, std::string name, const Cut& c
 bool pilotSoles(const std::filesystem::path& dir) {
     const auto pose = glm::rotate(glm::rotate(glm::translate(glm::mat4(1), glm::vec3(132, 2, -448)),
                                               .43f, glm::vec3(0, 0, 1)), -.28f, glm::vec3(1, 0, 0));
-    const auto volume = pilotHull(pose);
+    const auto volume = pilotHull(pose, [](glm::vec3) { return 12.f; });
+    const auto low = pilotHull(pose, [](glm::vec3) { return -12.f; });
     const auto dry = [&](const auto& cut, glm::vec3 local) {
         const auto p = glm::vec3(glm::inverse(cut.transform) * pose * glm::vec4(local, 1));
         if (std::abs(p.y) >= cut.halfHeight) return false;
@@ -156,6 +177,25 @@ bool pilotSoles(const std::filesystem::path& dir) {
         const int i = std::clamp(int(u), 0, 3);
         return x < glm::mix(cut.halfWidths[i], cut.halfWidths[i+1], u-i);
     };
+    // Drop the sea below the sill. The plinth seals the house, but the
+    // strip of foredeck between the plinth and the raft must remain wet.
+    for (float x : {-1.25f, 0.f, 1.25f}) {
+        if (dry(low, {x, 1.54f, -2.40f}) || !dry(low, {x, 1.54f, -2.32f})) return false;
+        // Bring a crest up the raked glass on the heeled boat. Keep the
+        // cut inside a 5 cm band past the screen and fixed at the transom.
+        for (int i = 0; i <= 22; ++i) {
+            const float y = 2.025f + i * .05f;
+            const float z = -2.35f - .278f * (y - 2.025f);
+            const auto peak = pose * glm::vec4(x, y, z, 1);
+            const auto cut = pilotHull(pose, [&](glm::vec3 p) {
+                // A short crest at the selected pane. Other panes stay lower.
+                const auto local = glm::inverse(pose) * glm::vec4(p, 1);
+                return peak.y - std::abs(local.x - x);
+            });
+            if (!dry(cut, {x, y, z + .01f}) || dry(cut, {x, y, z - .05f}) ||
+                !dry(cut, {x, 1.f, 5.22f}) || dry(cut, {x, 1.f, 5.26f})) return false;
+        }
+    }
     if (!dry(volume,{0, 2.498f, -.432f}) || !dry(volume,{0, 2.835f, .245f}) ||
         dry(volume,{0, 4.519f, .922f}) || dry(volume,{0, 4.868f, 1.495f}) ||
         dry(volume,{1.42f, 1.8f, 0}) || dry(volume,{0, 3.17f, 0})) return false;
@@ -177,23 +217,33 @@ bool pilotSoles(const std::filesystem::path& dir) {
         if (dry(volume,{side*1.93f,.99f,1}) || dry(volume,{side*1.12f,.98f,5.63f}) ||
             dry(volume,{side*1.08f,-.965f,4.32f})) return false;
     }
+    constexpr glm::vec3 origin{0, 1.30f, 0};
+    Cut lower = pilotCabin;
+    lower.top = pilotWell.top;
+    Cut extended = lower;
+    extended.bow = pilotFront - pilotRake * (pilotCabin.top - pilotSill);
     for (int lod = 0; lod < 4; ++lod) {
         int floors = 0, wells = 0;
-        for (const auto& part : {"pilot-boat-deck", "pilot-boat"}) {
-            std::ifstream in(dir / (std::string(part) + "-lod" + std::to_string(lod) + ".qmodel"), std::ios::binary);
-            const std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>{in}, {});
-            const auto model = quench::assets::readModel(bytes);
-            if (!model) return false;
+        for (std::string_view part : {"pilot-boat-deck", "pilot-boat"}) {
+            const auto tag = std::string(part) + "-lod" + std::to_string(lod) + ".qmodel";
+            const auto model = readHull(dir / tag);
+            if (!model || model->meshes.empty()) return false;
+            if (part == "pilot-boat") {
+                if (!verify(tag + " plinth", lower, origin, *model) ||
+                    !verify(tag + " screen", extended, origin, *model) ||
+                    !verify(tag + " well", pilotWell, origin, *model))
+                    return false;
+            }
             for (const auto& mesh : model->meshes) {
                 const auto& name = model->materials.at(mesh.material).name;
                 if (name != "Pilot / Cabin sole" && name != "Pilot / Deck grip") continue;
                 for (const auto& vertex : mesh.vertices) {
-                    const auto p = vertex.position - glm::vec3(0,1.30f,0);
+                    const auto p = vertex.position - origin;
                     if (name == "Pilot / Cabin sole") {
-                        if (!dry(volume,p) || !dry(volume,{p.x,2.f,p.z})) return false;
+                        if (!dry(low, p) || !dry(volume, p) || !dry(low, {p.x, 2.f, p.z})) return false;
                         ++floors;
                     } else if (p.y < 1.01f) {
-                        if (!dry(volume,p)) return false;
+                        if (!dry(low, p) || !dry(volume, p)) return false;
                         ++wells;
                     }
                 }
@@ -202,10 +252,7 @@ bool pilotSoles(const std::filesystem::path& dir) {
         std::cout << "Pilot L" << lod << " dry cabin and well vertices " << floors << ", " << wells << '\n';
         if (floors < 12 || wells < 8) return false;
     }
-    Cut lower = pilotCabin;
-    lower.top = pilotWell.top;
-    return checkModel(dir, "pilot-boat", lower, {0, 1.30f, 0}) &&
-           checkModel(dir, "pilot-boat", pilotWell, {0, 1.30f, 0});
+    return true;
 }
 
 // The port, starboard and masthead optics travel in the same model as
@@ -241,9 +288,7 @@ bool anglerJoints(const std::filesystem::path& dir) {
         bool optics = false;
         auto inspect = [&](const char* name, auto& edges) -> bool {
             const auto file = dir / ("angler-" + std::string(name) + "-lod" + std::to_string(lod) + ".qmodel");
-            std::ifstream in(file, std::ios::binary);
-            const std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>{in}, {});
-            const auto model = quench::assets::readModel(bytes);
+            const auto model = readHull(file);
             if (!model || model->meshes.empty()) return false;
             for (const auto& m : model->meshes) {
                 if (model->materials.at(m.material).name == "Cruiser / Lens") {
@@ -324,8 +369,8 @@ bool squallSteps(const auto& model, int lod) {
         Cut span{};
         span.bow = s.bow;
         span.stern = s.stern;
-        Slice skin;
-        for (const auto& mesh : model.meshes) skin.include(mesh, squallOrigin, s.bottom, span);
+        Slice skin{.height = s.bottom};
+        for (const auto& mesh : model.meshes) Slice::include({&skin, 1}, mesh, squallOrigin, span);
         for (int i = 0; i <= stations; ++i)
             if (std::min(skin.left[i], skin.right[i]) < s.outer + .02f) {
                 std::cerr << "Squall 33 L" << lod << " cut outside the skin at height " << s.bottom << ", station " << i
@@ -346,14 +391,6 @@ bool squallSteps(const auto& model, int lod) {
 // skin, or a hole would show beside her vee.
 bool squallSoles(const std::filesystem::path& dir) {
     const float widest = Rib::tubes.back().centre.y + FleetBoat::hullCentre;
-    for (float height = -.44f; height < widest; height += .035f) {
-        Cut slice = squall;
-        slice.vee = 0;
-        slice.bottom = height - .005f;
-        slice.top = height + .005f;
-        for (int k = 0; k < 5; ++k) slice.widths[k] = halfWidth(squall, k, height + .005f);
-        if (!checkModel(dir, "squall-33-hull", slice, squallOrigin)) return false;
-    }
     const auto across = [](const Cut& cut, float z, float height) {
         const float u = 4.f * (z - cut.bow) / (cut.stern - cut.bow);
         const int k = std::clamp(int(u), 0, 3);
@@ -372,17 +409,24 @@ bool squallSoles(const std::filesystem::path& dir) {
     // Both cuts end over the crest, the one for an eye in the wheelhouse at its roof.
     const float crest = Rib::tubes.back().centre.y + FleetBoat::hullCentre + Rib::tubeRadius;
     if (squall.top < crest + .2f || squallCabin.top < 1.9f) return false;
-    const auto read = [&](int lod) {
-        std::ifstream in(dir / ("squall-33-hull-lod" + std::to_string(lod) + ".qmodel"), std::ios::binary);
-        const std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>{in}, {});
-        return quench::assets::readModel(bytes);
+    const auto file = [](int lod) { return "squall-33-hull-lod" + std::to_string(lod) + ".qmodel"; };
+    const auto checkLevel = [&](const auto& hull, int lod) {
+        for (float height = -.44f; height < widest; height += .035f) {
+            Cut slice = squall;
+            slice.vee = 0;
+            slice.bottom = height - .005f;
+            slice.top = height + .005f;
+            for (int k = 0; k < 5; ++k) slice.widths[k] = halfWidth(squall, k, height + .005f);
+            if (!verify(file(lod), slice, squallOrigin, hull)) return false;
+        }
+        return squallSteps(hull, lod);
     };
     for (int lod = 3; lod > 0; --lod) {
-        const auto level = read(lod);
-        if (!level || !squallSteps(*level, lod)) return false;
+        const auto level = readHull(dir / file(lod));
+        if (!level || !checkLevel(*level, lod)) return false;
     }
-    const auto model = read(0);
-    if (!model || !squallSteps(*model, 0)) return false;
+    const auto model = readHull(dir / file(0));
+    if (!model || !checkLevel(*model, 0)) return false;
     // From inside the box ends behind the walls of the wheelhouse and the cabin, up to the height of a man's chest.
     for (const auto& m : model->meshes) {
         if (model->materials.at(m.material).name != "Cruiser / Squall cabin") continue;

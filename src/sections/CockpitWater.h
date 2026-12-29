@@ -54,17 +54,34 @@ inline constexpr Cut launch{.13f, .74f, -2.10f, 1.90f, {.25f, .885f, 1.05f, 1.08
 inline constexpr Cut sport{.43f, 1.08f, -6.10f, 5.84f, {.09f, 1.52f, 1.88f, 1.82f, 1.67f}};
 // Pilot's sole is at 1.378 m. Keep the whole house dry even when looking
 // in through a side pane. The working well has its own lower coaming.
-inline constexpr Cut pilotCabin{.97f, 3.135f, -2.656f, 2.112f, {1.33f, 1.34f, 1.34f, 1.34f, 1.33f}};
+inline constexpr Cut pilotCabin{.97f, 3.135f, -2.365f, 2.112f, {1.33f, 1.34f, 1.34f, 1.34f, 1.33f}};
+inline constexpr float pilotSill = 2.025f, pilotFront = -2.35f, pilotRake = .278f; // Saltwind pilot_glass.py
 inline constexpr Cut pilotWell{pilotCabin.bottom, 1.31f, 2.09f, 5.24f,
                                {1.526f, 1.526f, 1.526f, 1.526f, 1.526f}};
-inline quench::water::DryHull pilotHull(const glm::mat4& pose) {
-    auto hull = pilotCabin.fit(pose);
+inline quench::water::DryHull pilotHull(const glm::mat4& pose, auto seaLevel) {
+    // The top of the windscreen projects 31 cm past its sill. A box to
+    // the roof edge also cuts the sea away under the life raft. Extend
+    // only the overhang beyond the solid plinth as the sea reaches the
+    // screen. The sole, passage and well never depend on a wave sample.
+    constexpr float allowance = .12f; // estimated crest variation across the short projection
+    constexpr float height = pilotCabin.top - pilotSill;
+    const float climb = pose[1].y - pilotRake * pose[2].y;
+    float reach = climb > 0.f ? 0.f : height;
+    if (climb > 0.f) {
+        for (const float x : {-1.25f, 0.f, 1.25f}) {
+            const glm::vec3 p(pose * glm::vec4(x, pilotSill, pilotFront, 1));
+            reach = std::max(reach, (seaLevel(p) + allowance - p.y) / climb);
+        }
+    }
+    Cut cabin = pilotCabin;
+    cabin.bow = std::min(cabin.bow, pilotFront - pilotRake * std::min(reach, height));
+    auto hull = cabin.fit(pose);
     // A Quench shelf runs from its lip towards positive local Y. Turn
     // the frame over about Z so that the shelf ends at the well floor.
     // The cabin has upright sides and is symmetric about the centreline.
     hull.transform[0] = -hull.transform[0];
     hull.transform[1] = -hull.transform[1];
-    const float centre = .5f * (pilotCabin.bow + pilotCabin.stern);
+    const float centre = .5f * (cabin.bow + cabin.stern);
     hull.shelves[0] = {.outer = pilotWell.widths[0], .bottom = pilotWell.bottom + hull.halfHeight - pilotWell.top,
                        .bow = pilotWell.bow - centre, .stern = pilotWell.stern - centre};
     return hull;

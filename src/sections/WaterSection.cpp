@@ -13081,7 +13081,9 @@ private:
         const auto apply = [&](const cockpit::Cut& cut) { desc.dryHull = cut.fit(m_boat.transform); };
         switch (m_craft.type) {
         case FleetBoat::Thunder: return apply(cockpit::thunder);
-        case FleetBoat::Pilot: desc.dryHull = cockpit::pilotHull(m_boat.transform); return;
+        case FleetBoat::Pilot:
+            desc.dryHull = cockpit::pilotHull(m_boat.transform, [&](glm::vec3 p) { return seaLevel(p); });
+            return;
         case FleetBoat::Angler: return apply(cockpit::angler);
         case FleetBoat::Jet: return apply(cockpit::jet);
         case FleetBoat::Sloop: return apply(cockpit::sloop);

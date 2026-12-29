@@ -144,7 +144,9 @@ struct BoatShow::Studio {
         case ShowModel::Sport: pool.dryHull = cockpit::sport.fit(hull); break;
         case ShowModel::Bowrider: pool.dryHull = cockpit::launch.fit(hull); break;
         case ShowModel::Angler: pool.dryHull = cockpit::angler.fit(hull); break;
-        case ShowModel::Pilot: pool.dryHull = cockpit::pilotHull(hull); break;
+        case ShowModel::Pilot:
+            pool.dryHull = cockpit::pilotHull(hull, [&](V p) { return pool.level + surface.height({p.x, p.z}); });
+            break;
         case ShowModel::Count: break;
         case ShowModel::Jet: pool.dryHull = cockpit::jet.fit(hull); break;
         case ShowModel::Squall: {

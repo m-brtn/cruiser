@@ -1075,6 +1075,12 @@ Echo history is [planned](plan.md#later). The VHF and switch labels are for appe
 Each microphone lead hangs from its own clip and plug. The two leads respond independently
 to the motion at their mounts. The three wipers stay parked. Glass uses the fleet rain shader.
 
+The cabin floor and the low working well have separate fixed limits for the sea.
+Only the projection of the sloping windscreen uses an estimated crest height.
+Three samples across the sill and an allowance of 12 cm approximate that edge.
+The [immersion check](scenarios/water_pilot_surfaces.txt) looks in through the side
+windows and checks the water around the life raft.
+
 The [Interceptor 38](https://www.safehavenmarine.com/interceptor-38-pilot) inspired the hull
 and twin D8 installation. The flybridge, hull lines, loaded mass of 13.75 t, shaft inclination,
 gear reduction, engine stagger, governor response, propeller slip, drag and lift are estimates.
