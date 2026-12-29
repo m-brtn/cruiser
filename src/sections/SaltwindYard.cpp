@@ -516,12 +516,14 @@ void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float le
     floodlights = 0.f;
     if (wasShading || toQuay < (night ? poolReach : shopReach)) {
         // Keep 29 of Quench's 64 local slots free for the boats, channel
-        // and beacon. A small lamp above a sign can matter more than a
-        // powerful one on the apron behind the camera. Use the catalog
-        // viewing distance and keep any pool reaching across the eye.
+        // and beacon. A wide night view can also take in the transom
+        // lights of both resident Anglers and one visitor. A small lamp
+        // above a sign can matter more than a powerful one on the apron
+        // behind the camera. Use the catalog viewing distance and keep
+        // any pool reaching across the eye.
         // A continuous threshold avoids a jump when two lamps exchange rank.
         // Neither the lens nor its distant glare uses a slot.
-        constexpr int budget = 35;
+        constexpr int budget = 35, wideBudget = budget - 3 * 2;
         const auto forward = glm::normalize(target - eye);
         const auto waterEye = eye - glm::vec3(0, level, 0);
         weights.clear();
@@ -544,11 +546,17 @@ void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float le
                 lamp.target * glm::mix(.02f, 1.f, inView) * glm::mix(.02f, 1.f, face) * lamp.fill * size * size;
             weights.push_back(lamp.weight);
         }
-        float threshold = 0.f;
-        if (weights.size() > budget) {
-            std::nth_element(weights.begin(), weights.begin() + budget, weights.end(), std::greater{});
-            threshold = weights[budget];
-        }
+        const auto cutoff = [&](std::size_t count) {
+            if (weights.size() <= count) return 0.f;
+            std::nth_element(weights.begin(), weights.begin() + count, weights.end(), std::greater{});
+            return weights[count];
+        };
+        // Across a 68 degree view the 106 m between the piers fits at
+        // about 80 m. Ease the work lights back in on the near half
+        // of the approach. These distances are visual estimates.
+        const float wide = night ? glm::smoothstep(40.f, 80.f, toQuay) : 0.f;
+        float threshold = cutoff(budget);
+        if (wide > 0) threshold = glm::mix(threshold, cutoff(wideBudget), wide);
         // Rank the lights on the *receivers*. A lamp just behind the eye can be
         // lighting the truck in front of it. Sorting by distance to the bulb
         // alone tends to spend the last map on a wall or a nearby sign.

@@ -128,6 +128,14 @@ expect yard_glints == 1
 expect yard_pools <= 35
 expect lights < 64
 capture full.png
+# All three pairs of Angler transom lamps also fit from the water side.
+set drone -2217,33,-2750,270,-19.8722,68
+wait .4
+until bay_ready == 1 60
+expect yard_glints == 1
+expect yard_pools <= 29
+expect lights < 64
+capture from-bay.png
 set drone off
 tap B
 click @fleet_cruiser
