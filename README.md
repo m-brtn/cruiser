@@ -394,7 +394,9 @@ Escape quits from the first page. Phones leave **Quit** to the system.
 On a phone, choose a boat and a scene below the logo. **Start** and **Settings** are at the bottom
 of the home page. In either picker, browse with the bottom arrows and tap **Customize** at the top
 right to make changes. The chevron at the top left takes you back with your choices.
-The [twin sails](assets_src/menu/CREDITS.md) float in the studio pool on the home page.
+On the home page the camera follows the edges of the [twin sails](assets_src/menu/CREDITS.md)
+in four close passes. The dark turquoise glass casts a little light into the pool.
+The studio approximates refraction inside the glass with a textured relief.
 Settings looks out across the empty water. A craft appears in **Select Boat**.
 The map fills the screen in **Select Scene**.
 

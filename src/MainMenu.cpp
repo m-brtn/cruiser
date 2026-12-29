@@ -72,22 +72,20 @@ Color faded(const Color& c, float alpha) { return {glm::vec3(c), c.a * alpha}; }
 
 Color buttonTint(float lit) { return glm::mix(rgb(0x686868, .24f), rgb(0x888888, .32f), smooth(lit)); }
 
-// Centre a single line by the visible glyphs. The line box includes room for
-// accents even on a label such as Start. Snap the correction to a display pixel
-// before the button and its label spring together around the same centre.
+// Centre the capital H on every button so descenders and shadows never shift the baseline.
 Point buttonText(Canvas& c, Point at, const ui::TextStyle& style, std::string_view label, float align = 0.f) {
+    auto* baked = ui::font(style.font)->GetFontBaked(style.size);
+    const auto* cap = baked->FindGlyph('H');
+    const float top = at.y - .5f * (cap->Y0 + cap->Y1) * style.size / baked->Size;
+    const float pixels = std::max(1.f, ImGui::GetIO().DisplayFramebufferScale.y);
+    // Canvas rounds to whole points. Restore the remaining display pixels before the press transform.
+    at.y = std::round(top);
+    const float shift = std::round(top * pixels) / pixels - at.y;
     auto& vertices = c.list()->VtxBuffer;
     const int first = vertices.Size;
-    const Point size = c.text(at, style, label, {align, .5f});
-    if (vertices.Size == first) return size;
-    float top = vertices[first].pos.y, bottom = top;
-    for (int i = first + 1; i < vertices.Size; ++i) {
-        top = std::min(top, vertices[i].pos.y);
-        bottom = std::max(bottom, vertices[i].pos.y);
-    }
-    const float pixels = std::max(1.f, ImGui::GetIO().DisplayFramebufferScale.y);
-    const float shift = std::round((at.y - .5f * (top + bottom)) * pixels) / pixels;
-    for (int i = first; i < vertices.Size; ++i) vertices[i].pos.y += shift;
+    const Point size = c.text(at, style, label, {align, 0});
+    if (shift != 0)
+        for (int i = first; i < vertices.Size; ++i) vertices[i].pos.y += shift;
     return size;
 }
 
@@ -228,15 +226,18 @@ void MainMenu::layoutPhone(Rect safe) {
     const float h = safe.size().y;
     const float gap = h < 620 ? 6.f : 9.f;
     const float height = h < 620 ? 44.f : 50.f;
-    const float width = std::min(safe.size().x, m_page == Page::Home ? 300.f : portrait ? 420.f : 720.f);
+    // Both rows of a picker follow the safe edges, even on a wide phone.
+    float width = safe.size().x;
+    if (m_page == Page::Home) width = std::min(width, 300.f);
+    if (m_page == Page::Conditions) width = std::min(width, portrait ? 420.f : 720.f);
     const float x = safe.center().x - .5f * width;
     if (m_page == Page::Home) {
-        // Keep the reflection above the first pair of controls after rotation.
+        // Frame the point of interest above the first pair of controls.
         const float spare = h - 4 * height - 2 * gap;
         const float room = (portrait ? .62f : .82f) * spare;
         const float select = safe.min.y + room;
-        const float mark = std::min(.61f * room, .40f * safe.size().x);
-        m_sails = {safe.center().x / m_window.x, (safe.min.y + .5f * (room + mark)) / m_window.y, mark / m_window.y};
+        m_sails = {safe.center().x, safe.min.y + .60f * room};
+        m_sails /= m_window;
         m_cards[SelectBoat] = Rect::at({x, select}, {width, height});
         m_cards[SelectScene] = Rect::at({x, select + height + gap}, {width, height});
         m_cards[Start] = Rect::at({x, safe.max.y - 2 * height - gap}, {width, height});
@@ -252,11 +253,11 @@ void MainMenu::layoutPhone(Rect safe) {
         return;
     }
     m_cards[kCustomizeRow] = Rect::at({safe.max.x - 112, safe.min.y}, {112, height});
-    float row = safe.max.y - 48;
+    float row = safe.max.y - height;
     if (m_page == Page::Scenes) {
         // Keep scene names between the arrows, including on the narrowest phones.
-        m_titleSize = portrait ? std::min(29.f, (width - 112) * .15f) : 22.f;
-        m_title = {safe.center().x, row + (portrait ? 0.f : 2.f)};
+        m_titleSize = portrait ? std::min(27.f, (width - 2 * height - 16) * .15f) : 22.f;
+        m_title = {safe.center().x, row + .5f * (height - m_titleSize) - 10};
     } else {
         // Compute both camera frames on both pages. A tap can reverse the same
         // orbit at any point, and the phone can rotate while it is in flight.
@@ -268,9 +269,9 @@ void MainMenu::layoutPhone(Rect safe) {
         const Point paint(safe.min.x, safe.max.y - side - 34);
         if (portrait) {
             m_specs = Rect::at({x, safe.max.y - 54}, {width, 54});
-            row = m_specs.min.y - gap - 48;
+            row = m_specs.min.y - gap - height;
         } else {
-            m_specs = Rect::at({x + 48 + gap, row}, {width - 2 * (48 + gap), 48});
+            m_specs = Rect::at({x + height + gap, row}, {width - 2 * (height + gap), height});
         }
         m_browseView = {portrait ? m_title.y + 2.5f * m_titleSize : top, row};
         m_paintView = {m_browseView.x, paint.y};
@@ -281,8 +282,8 @@ void MainMenu::layoutPhone(Rect safe) {
             return;
         }
     }
-    m_arrows[0] = Rect::at({x, row}, Point(48));
-    m_arrows[1] = Rect::at({x + width - 48, row}, Point(48));
+    m_arrows[0] = Rect::at({safe.min.x, row}, Point(height));
+    m_arrows[1] = Rect::at({safe.max.x - height, row}, Point(height));
 }
 
 void MainMenu::layout(const App& app) {
@@ -320,10 +321,12 @@ void MainMenu::layout(const App& app) {
     m_titleSize = tall ? std::min(.096f * w, 46 * u) : std::clamp(.065f * (w - stage - x), 36 * u, 62 * u);
     m_single = app.mobile();
     if (m_single) {
-        layoutPhone({corner + Point(x, inset), corner + Point(w - x, h - inset)});
+        // The system safe area already excludes the notch and the home indicator.
+        const Point pad = m_page == Page::Home ? Point(x, inset) : tall ? Point(12) : Point(8, 10);
+        layoutPhone({corner + pad, corner + Point(w, h) - pad});
     } else if (m_page == Page::Home) {
         const float left = m_cards[SelectBoat].max.x + gap;
-        m_sails = {.5f * (left + corner.x + w) / m_window.x, .60f, std::min(.35f, .42f * (w - left) / m_window.y)};
+        m_sails = {.5f * (left + corner.x + w) / m_window.x, .48f};
     } else {
         m_cards[kBackRow] = Rect::at(corner + Point(x, inset), {width, height});
         if (canCustomize()) m_cards[kCustomizeRow] = Rect::at(corner + Point(x, inset + stride + rowGap), {width, height});
@@ -644,7 +647,7 @@ void MainMenu::choose(App& app) {
             const Rect r = item(i);
             if (!r.contains(p)) continue;
             if (m_settings || i >= navItems()) return i;
-            const float radius = cardRadius * m_unit;
+            const float radius = m_single ? cardRadius : cardRadius * m_unit;
             const Point inner = .5f * r.size() - Point(radius);
             if (glm::length(glm::max(glm::abs(p - r.center()) - inner, Point(0))) <= radius) return i;
         }
@@ -1178,7 +1181,7 @@ void MainMenu::drawMenu(Canvas& c) {
                 ? glm::mix(buttonTint(0),
                            start ? rgb(0x8af6d6, .72f * MenuGlass::fill) : rgb(0xdf1766, .78f * MenuGlass::fill), lit)
                 : buttonTint(m_cardLit[i]);
-        m_glass.rect(c, Rect::around(r.center(), r.size() * push), tint, cardRadius * u);
+        m_glass.rect(c, Rect::around(r.center(), r.size() * push), tint, m_single ? cardRadius : cardRadius * u);
         const auto scale = c.transform(r.center(), 0, push, 1);
         if (m_single && i == kBackRow && m_page != Page::Home) {
             backIcon(c, r.center());
@@ -1232,11 +1235,11 @@ void MainMenu::drawMenu(Canvas& c) {
             const auto r = m_arrows[i];
             const float push = m_arrowPress[i].value;
             const float lit = std::max(m_arrowLit[i], std::clamp(push, 0.f, 1.f));
-            m_glass.rect(c, r, m_single ? buttonTint(lit) : faded(kWhite, .13f + .08f * push), 13 * u,
-                         m_single ? 1.f : lit);
+            m_glass.rect(c, r, m_single ? buttonTint(lit) : faded(kWhite, .13f + .08f * push),
+                         m_single ? cardRadius : 13 * u, m_single ? 1.f : lit);
             const float way = i == 0 ? -1.f : 1.f;
             const auto at = r.center();
-            const float width = (21 - 3 * push) * u;
+            const float width = (21 - 3 * push) * (m_single ? 1.f : u);
             arrowIcon(c, at + Point(0, u), width, rgb(0, .45f), way);
             arrowIcon(c, at, width, kWhite, way);
         }
@@ -1250,7 +1253,7 @@ void MainMenu::drawMenu(Canvas& c) {
             auto style = caption(14, .92f);
             const float room = m_arrows[1].min.x - m_arrows[0].max.x - 8;
             style.size *= std::min(1.f, room / c.measure(style, conditions).x);
-            c.text({m_title.x, mid.y + 15}, style, conditions, {.5f, .5f});
+            c.text({m_title.x, mid.y + 13}, style, conditions, {.5f, .5f});
         } else {
             c.text(m_title + Point(1, m_titleSize + 8 * u), caption(15 * u), conditions);
         }
@@ -1532,7 +1535,7 @@ void MainMenu::render(App& app, app::Frame& frame) {
         // Swapchain textures are not always sampleable. Keep a sharp source for both passes.
         app::Frame backdrop{frame.commands, m_behind, frame.format, size.x, size.y, m_hdr.output(frame.output)};
         if (studio)
-            m_show->render(backdrop, studioView(), m_page == Page::Home && home() > 0 ? m_sails : glm::vec3(0));
+            m_show->render(backdrop, studioView(), m_page == Page::Home && home() > 0 ? m_sails : Point(0));
         else
             renderPage(backdrop);
         m_glass.filter(frame, m_behind, m_sampler);
@@ -1623,6 +1626,7 @@ std::optional<double> MainMenu::scenarioValue(std::string_view name) const {
     if (name == "map_custom") return m_graphics && m_graphics->departure.has_value();
     if (name == "menu_water") return showingStudio();
     if (name == "menu_emblem") return showingStudio() && m_show->showingEmblem();
+    if (name == "menu_emblem_shot") return showingStudio() ? m_show->emblemShot() : -1;
     if (name == "map_scene") return onMap() ? m_preview : -1;
     if (m_graphics) {
         const auto& w = m_graphics->weather;

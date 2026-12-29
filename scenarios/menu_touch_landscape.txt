@@ -1,0 +1,51 @@
+# A wide phone uses the same left and right edges for both rows and for the tools.
+until menu_emblem == 1 60
+touch @scene
+until map_ready == 1 60
+wait .1
+expect map_invalid == 0
+expect map_picked == 0
+capture bay.png
+# Selecting shallow ground deliberately still warns. Leaving clears the warning.
+touch @map_land
+wait .1
+expect map_invalid == 1
+expect map_picked == 0
+touch 30 32
+until menu_page == 0 1
+touch @scene
+until map_ready == 1 60
+wait .1
+expect map_invalid == 0
+expect map_picked == 0
+touch 30 408
+until map_scene == 2 2
+until map_ready == 1 60
+wait .15
+expect map_invalid == 0
+capture city.png
+touch 926 146
+wait .12
+expect map_zoom > 1
+touch 926 242
+wait .12
+expect map_chart == 1
+touch 926 294
+wait .12
+expect map_layers_open == 1
+capture layers.png
+touch 926 294
+wait .12
+expect map_layers_open == 0
+touch 926 408
+until map_scene == 0 2
+until map_ready == 1 60
+touch 892 32
+until menu_page == 4 2
+touch 30 32
+until map_ready == 1 60
+expect map_invalid == 0
+expect map_picked == 0
+touch 30 32
+until menu_emblem == 1 2
+quit

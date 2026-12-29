@@ -26,12 +26,13 @@ of new and updated models and how to check it in the game.
   - [x] **Choose a craft and a departure.** Keep Start above Select Boat and Select Scene on desktop.
   - [x] **Fit the menu to a phone.** Place the two selectors below the logo and keep Start and Settings
     on the home page. Put Back and Customize at the top of each picker. Browse at the bottom.
-    Pinch to zoom the chart. [Phone controls](README.md#main-menu) · [Touch check](scenarios/menu_touch.txt)
+    Pinch to zoom the chart. [Phone controls](README.md#main-menu) · [Portrait](scenarios/menu_touch.txt) · [Landscape](scenarios/menu_touch_landscape.txt)
   - [x] **Choose the departure.** Pick open water on the relief map or chart and start in one craft.
     Keep the yard and its boats in place.
   - [x] **Float the craft in the studio.** Use the night lights at berth, animate the selection and close
     the progress bar before the squares turn.
   - [x] **Share the studio water and navigation.** Float the twin sails without lettering on the home page.
+    Follow the glowing edges of the dark glass in [four close passes](scenarios/menu_emblem.txt).
     Keep the water empty in Settings and Conditions. Show a full-screen map in Select Scene.
     Change maps with the arrows and keep the view steady on hover.
   - [x] **Group Settings and Quit at the bottom left on desktop.** Open graphics over the water. Light the focused button
@@ -41,7 +42,7 @@ of new and updated models and how to check it in the game.
   - [x] **Keep settings navigation on the left on desktop and below the list on phones.** Use mint for Start
     and loading and pink for Quit.
   - [x] **Start from Home.** Keep Back at the top left on inner pages. Retain the craft, finish,
-    conditions and chart marker on return. Centre the labels by the visible lettering.
+    conditions and chart marker on return. Centre the labels by the height of the capitals.
   - [x] **Choose a finish in the studio.** Include Angler, move to a steady view in Customize and carry each
     craft's paint into Free cruise. Show texture samples in wide windows.
   - [x] **Choose the conditions on the chart.** Show each map under five skies from one camera.
@@ -51,7 +52,8 @@ of new and updated models and how to check it in the game.
     [HDR output](README.md#hdr-output) · [Calibration check](scenarios/menu_hdr.txt)
   - [ ] **Check the full menu on a phone, with a real gamepad and on an HDR display.**
     [Cold launch with HDR Auto and departure](devlog/2026-12-29.md#iphone-menu-startup) passed on iPhone.
-    Try pinch and pan by hand, check the calibration pattern by eye and profile memory warnings during departure.
+    Try pinch and pan by hand and check the calibration pattern by eye.
+  - [ ] **Profile memory warnings on iPhone during departure.** Measure the peak while warming the first frames.
 
   [How it works](README.md#main-menu) · [Studio checks](devlog/2026-12-28.md#the-menu-studio)
 

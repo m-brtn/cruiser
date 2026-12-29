@@ -222,7 +222,9 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect cust
         if (!layer.texture) return;
     }
     const auto safe = app.safeArea();
-    u = unit;
+    // Keep chart labels legible in landscape. Only shrink the layer panel and
+    // controller guide when the safe area really is too small for them.
+    u = app.mobile() ? std::min({1.f, safe.width / 336.f, safe.height / 350.f}) : unit;
     const Point size(app.windowWidth(), app.windowHeight());
     const bool tall = size.y > size.x;
     const auto& g = *layer.grid;
@@ -258,8 +260,9 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect cust
     titleBottom = mobile ? customize.max.y + 12
                          : tall ? customize.max.y + 82 * u : arrows.max.y + 32 * u;
     actionsTop = mobile ? arrows.min.y - 12 : size.y;
-    const float side = mobile ? 44.f : arrows.size().y;
-    const float gap = mobile ? 6.f : 10 * u;
+    scaleLeft = back.min.x;
+    const float side = arrows.size().y;
+    const float gap = mobile ? 8.f : 10 * u;
     const float toolHeight = float(ToolCount) * side + 2 * gap;
     const float available = arrows.min.y - customize.max.y;
     const float middle = mobile ? .5f * (customize.max.y + arrows.min.y) : .5f * size.y;
@@ -267,8 +270,8 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect cust
     if (mobile && available < toolHeight + 2 * gap) {
         // Keep both halves of the zoom rocker together on short landscape screens.
         const float left = right - 2 * side - gap;
-        buttons[ZoomIn] = Rect::at({left, middle - side}, Point(side));
-        buttons[ZoomOut] = Rect::at({left, middle}, Point(side));
+        buttons[ZoomIn] = Rect::at({left, middle - side - .5f * gap}, {side, side + .5f * gap});
+        buttons[ZoomOut] = Rect::at({left, middle}, {side, side + .5f * gap});
         buttons[View] = Rect::at({right - side, middle - side - .5f * gap}, Point(side));
         buttons[Layers] = Rect::at({right - side, middle + .5f * gap}, Point(side));
     } else {
@@ -276,15 +279,20 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect cust
         for (int i = 0; i < ToolCount; ++i)
             buttons[i] = Rect::at({right - side, top + i * side + std::max(0, i - 1) * gap}, Point(side));
     }
-    const float rowHeight = mobile ? std::clamp((available - 12 * u - gap) / float(OverlayCount), 1.f, side) : side;
-    const Point panelSize(234 * u, float(OverlayCount) * rowHeight + 12 * u);
+    const float inset = mobile ? 8.f : 6 * u;
+    const float rowHeight = mobile ? std::clamp((available - 2 * (inset + gap)) / float(OverlayCount), 1.f, 52.f) : side;
+    const float panelWidth = mobile ? std::min(260.f, buttons[ZoomIn].min.x - gap - back.min.x) : 234 * u;
+    const Point panelSize(panelWidth, float(OverlayCount) * rowHeight + 2 * inset);
     const float panelY = mobile ? middle - .5f * panelSize.y
                                 : std::min(buttons[Layers].max.y, safe.y + safe.height - gap) - panelSize.y;
     panel = Rect::at({buttons[ZoomIn].min.x - gap - panelSize.x, panelY}, panelSize);
     for (int i = 0; i < OverlayCount; ++i)
-        rows[i] = Rect::at(panel.min + Point(6 * u, 6 * u + i * rowHeight), {panelSize.x - 12 * u, rowHeight});
+        rows[i] = Rect::at(panel.min + Point(inset, inset + i * rowHeight), {panelSize.x - 2 * inset, rowHeight});
     hintAt = {safe.x + safe.width * .5f, safe.y + safe.height - 46 * u};
     if (mobile) hintAt.y = tall || pad ? actionsTop - 25 * u : titleBottom + 25 * u;
+    // A quick tap can arrive with both pressed and released set. The opening
+    // press belongs to Select Scene or a browse arrow, including over land.
+    if (opening) return;
     if (padLayers || in.keyPressed(SDL_SCANCODE_L)) return togglePanel(true);
     if (panelOpen) {
         for (auto& spring : presses) spring.press(false, dt);
@@ -304,7 +312,7 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect cust
         fit();
         rejectionLeft = 0;
     }
-    if (accept && !opening) pick(centre);
+    if (accept) pick(centre);
     hovered = -1;
     const auto toolAt = [&](Point p) {
         for (int i = 0; i < int(buttons.size()); ++i)
@@ -418,19 +426,22 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
             const Point offset = glm::fract(index * Point(.38197f, .61803f) + Point(index.y, index.x) * .31f);
             const Point q = p + (.24f + .52f * offset) * stride;
             if (glm::distance(marker, q) < 90 * u || (showKeys && glm::distance(keys, q) < 76 * u) ||
+                (panelOpen && panel.grown(18 * u).contains(q)) ||
                 q.y < titleBottom || q.y > std::min(actionsTop, window.y - 82 * u) ||
                 (!pad && Rect{buttons[0].min, buttons[Layers].max}.grown(18 * u).contains(q)))
                 continue;
             const float h = grid.height(world(q));
             if (std::abs(h) < 1.f || (area != 0 && h > 0 && !chart)) continue;
-            auto style = type(12, rgb(0xf5ffff, .86f));
+            auto style = type(mobile ? 14 : 12, rgb(0xf5ffff, .86f));
             style.shadow = Point(0, u);
             c.text(q, style, h > 0 ? std::format("+{:.0f}", h) : std::format("{:.1f}", -h), {.5f, .5f});
         }
     }
     const auto background = rgb(0x161616, .22f);
+    const auto toolTint = mobile ? rgb(0x686868, .24f) : background;
+    const float toolRadius = mobile ? 12.f : 13 * u;
     const auto label = [&](Point p, std::string_view text, ui::Color color, bool alignRight = false) {
-        const auto style = type(13, color);
+        const auto style = type(mobile ? 16 : 13, color);
         const auto size = c.measure(style, text) + Point(20, 12) * u;
         if (alignRight) p.x -= size.x * .5f;
         const Point inset = size * .5f + Point(4 * u);
@@ -551,9 +562,9 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         if (invalid()) hint({mid.x, landscapePhone ? titleBottom + 25 * u : bar.min.y - 34 * u});
     } else {
         if (invalid()) hint(hintAt);
-        glass.rect(c, {buttons[ZoomIn].min, buttons[ZoomOut].max}, background, 13 * u);
-        glass.rect(c, buttons[View], background, 13 * u);
-        if (!panelOpen) glass.rect(c, buttons[Layers], background, 13 * u);
+        glass.rect(c, {buttons[ZoomIn].min, buttons[ZoomOut].max}, toolTint, toolRadius);
+        glass.rect(c, buttons[View], toolTint, toolRadius);
+        if (!panelOpen) glass.rect(c, buttons[Layers], toolTint, toolRadius);
         const auto seam = buttons[ZoomIn].max - Point(.5f * buttons[0].size().x, 0);
         c.line(seam - Point(12 * u, 0), seam + Point(12 * u, 0), rgb(0xffffff, .2f), u);
         for (int i = 0; i < int(buttons.size()); ++i) {
@@ -586,31 +597,39 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
     if (panelOpen) {
         // Keep the owner highlighted while focus moves through the rows, even with the pad toolbar hidden.
         const auto owner = buttons[Layers];
-        glass.rect(c, owner, background, 13 * u);
+        glass.rect(c, owner, toolTint, toolRadius);
         c.rect(owner.grown(-3 * u), rgb(0xffffff, MenuGlass::fill), 9 * u);
         layersIcon(owner.center(), ink);
         glass.rect(c, panel, rgb(0x101419, .48f), 15 * u);
         constexpr const char* names[]{"Points of interest", "Buoys", "Depth labels"};
+        const Point trackSize = mobile ? Point(46, 28) : Point(36, 21) * u;
+        const float inset = mobile ? 10.f : 12 * u;
+        const float knob = .5f * (trackSize.x - trackSize.y);
+        auto labelStyle = type(15, white);
+        if (mobile) {
+            labelStyle.size = 20.5f;
+            const float room = rows[0].size().x - trackSize.x - 2 * inset - 12;
+            labelStyle.size *= std::min(1.f, room / c.measure(labelStyle, names[Places]).x);
+        }
         for (int i = 0; i < OverlayCount; ++i) {
             const Rect row = rows[i];
             if (i == rowFocus || i == rowHeld) c.rect(row, rgb(0xffffff, i == rowHeld ? .21f : .12f), 10 * u);
             const float y = row.center().y;
-            c.text({row.min.x + 12 * u, y}, type(15, white), names[i], {0, .5f});
-            const Point centre(row.max.x - 30 * u, y);
-            const auto track = Rect::around(centre, Point(36, 21) * u);
-            c.rect(track, visible[i] ? mint : rgb(0xffffff, .24f), 10.5f * u);
-            c.circle(centre + Point(visible[i] ? 7.5f : -7.5f, 0) * u, 8 * u, visible[i] ? ink : white);
+            c.text({row.min.x + inset, y}, labelStyle, names[i], {0, .5f});
+            const Point centre(row.max.x - inset - .5f * trackSize.x, y);
+            c.rect(Rect::around(centre, trackSize), visible[i] ? mint : rgb(0xffffff, .24f), .5f * trackSize.y);
+            c.circle(centre + Point(visible[i] ? knob : -knob, 0), mobile ? 11.f : 8 * u, visible[i] ? ink : white);
         }
     }
     if (window.x > window.y && !(mobile && (pad || panelOpen || invalid()))) {
         const float metres = std::pow(10.f, std::floor(std::log10(170 * u / scale)));
         const float length = metres * (metres * scale < 34 * u ? 5 : metres * scale < 73 * u ? 2 : 1);
-        const Point end = mobile ? Point(c.safe().min.x + 20 * u + length * scale, actionsTop - 6 * u)
+        const Point end = mobile ? Point(scaleLeft + length * scale, actionsTop - 4)
                                  : Point(buttons[View].max.x, window.y - (pad ? 85 : 32) * u);
         const Point begin = end - Point(length * scale, 0);
         const Point rise(0, 6 * u);
         c.polyline(std::array{begin - rise, begin, end, end - rise}, white, 2 * u, false);
-        c.text(end - Point(0, 10 * u), type(13, white), std::format("{:.0f} m", length), {1, 1});
+        c.text(end - Point(0, 10 * u), type(mobile ? 15 : 13, white), std::format("{:.0f} m", length), {1, 1});
     }
 }
 } // namespace demo

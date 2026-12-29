@@ -162,7 +162,7 @@ private:
     Sizes m_size;
     float m_waveUnit = 1.f; // of the squares, which grow with the window
     glm::vec2 m_window{0};
-    glm::vec3 m_sails{}; // centre x, waterline and height in fractions of the window
+    glm::vec2 m_sails{}; // focal point of the studio pass in fractions of the window
     bool m_rows = false; // an option's name and values in one line
     std::array<quench::ui::Rect, Cards> m_cards{};
     std::array<quench::ui::Rect, kCells> m_arrows{};

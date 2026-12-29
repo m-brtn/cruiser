@@ -210,9 +210,10 @@ if(NOT EMSCRIPTEN)
     quench_cook_assets(cruiser_stage SOURCE_DIR assets_src MODELS menu/cyclorama.glb
         TEXTURES menu/makers.png menu/swatches.png
             menu/weather-bay.png menu/weather-keys.png menu/weather.png
-        DATA_TEXTURES menu/emblem.png
         TEXTURE_FORMAT bc7 FILES menu/CREDITS.md)
-    list(APPEND menu_assets cruiser_stage)
+    # Block compression shows up as steps in the glass at macro distances.
+    quench_cook_assets(cruiser_emblem SOURCE_DIR assets_src DATA_TEXTURES menu/emblem.png TEXTURE_FORMAT rgba8)
+    list(APPEND menu_assets cruiser_stage cruiser_emblem)
 endif()
 # The licences the About panel shows, copied into the demo's assets.
 quench_cook_assets(cruiser_licences SOURCE_DIR ${quench_SOURCE_DIR} FILES LICENSE THIRD_PARTY_LICENSES)
@@ -611,12 +612,14 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         set_tests_properties(${touch} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
     # The main menu, which scripted runs skip without --menu.
-    set(menu_tests menu menu_quit menu_touch menu_settings menu_hdr menu_boats menu_customize menu_conditions
-                   menu_archipelago menu_map menu_layers menu_audio)
+    set(menu_tests menu menu_quit menu_emblem menu_touch menu_touch_landscape menu_settings menu_hdr menu_boats
+                   menu_customize menu_conditions menu_archipelago menu_map menu_layers menu_audio)
     foreach(menu IN LISTS menu_tests)
         set(menu_window --window 960x540)
         if(menu STREQUAL "menu_touch")
             set(menu_window --mobile --window 390x844)
+        elseif(menu STREQUAL "menu_touch_landscape")
+            set(menu_window --mobile --window 956x440)
         elseif(menu STREQUAL "menu_hdr")
             list(APPEND menu_window --hdr-headroom 4)
         endif()

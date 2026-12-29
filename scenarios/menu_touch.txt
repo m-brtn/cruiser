@@ -81,6 +81,8 @@ expect menu_page == 0
 touch @scene
 wait .1
 until map_ready == 1 60
+expect map_invalid == 0
+expect map_picked == 0
 touch @map_layers
 wait .1
 expect map_layers_open == 1
@@ -173,6 +175,7 @@ until menu_emblem == 1 2
 touch @scene
 wait .1
 until map_ready == 1 60
+expect map_invalid == 0
 expect map_picked == 1
 touch @back
 wait .1

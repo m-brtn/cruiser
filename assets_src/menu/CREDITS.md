@@ -10,7 +10,10 @@ The [music and button sounds](../sounds/CREDITS.md#main-menu) ship with the nati
 The home page uses the [Saltwind twin sails](https://github.com/m-brtn/saltmarsh/blob/c964457/Library/icons/emblem.svg)
 on the [yard-flag print surface](../yard/CREDITS.md) from `saltwind-yard`. The linear
 `emblem.png` stores the edge normal in red and green, roughness in blue and
-signed distance in alpha. To refresh it with Node and FFmpeg, run
+signed distance in alpha. The glass uses a softened distance field in the original
+view box, with zero at half alpha and a range of ±1.6 units. Keep the mip chain
+in RGBA8 to preserve the polished edges in close passes. To refresh it with Node
+and FFmpeg, run
 
 ```sh
 node tools/assets/import_menu_emblem.mjs ../saltmarsh/Library

@@ -46,7 +46,7 @@ private:
     float scale = 1, zoom = 1, u = 1, yaw = 0;
     int held = -1, hovered = -1;
     bool pad = false, sony = false, triggerHeld = false;
-    float titleBottom = 0, actionsTop = 0;
+    float titleBottom = 0, actionsTop = 0, scaleLeft = 0;
     void pick(Point at);
     std::array<Rect, ToolCount> buttons{};
     std::array<MenuSpring, ToolCount> presses{};

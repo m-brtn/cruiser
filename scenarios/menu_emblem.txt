@@ -1,0 +1,29 @@
+# The four home tracks share the studio's cut clock. Settings has an empty pool.
+until menu_emblem == 1 60
+expect menu_emblem_shot == 0
+expect show_lamps == 0
+wait .55
+capture glass.png
+until menu_emblem_shot == 1 6
+wait .32
+capture waterline.png
+until menu_emblem_shot == 2 4
+wait .4
+capture above.png
+until menu_emblem_shot == 3 5
+wait .65
+capture retreat.png
+until menu_emblem_shot == 0 5
+expect show_time >= 17
+until menu_emblem_shot == 1 6
+click @settings
+wait .6
+expect menu_water == 1
+expect menu_emblem_shot == -1
+capture settings.png
+click @back
+wait .6
+expect menu_emblem_shot == 0
+expect show_time < 1
+capture return.png
+quit
