@@ -70,7 +70,7 @@ class HullWaterSound final : public quench::audio::Generator {
         while (value > old && !peak.compare_exchange_weak(old, value, std::memory_order_relaxed)) {}
     }
 
-    enum class Attack { Direct, Lap, Knock };
+    enum class Attack { Direct, Lap, Knock, Slap };
     struct Part {
         const float* samples = nullptr;
         unsigned length = 0, delay = 0;
@@ -120,6 +120,8 @@ class HullWaterSound final : public quench::audio::Generator {
             }
         } else if (tap > 0 && !pontoon) {
             play(Bank::Hull, .43f * tap, 0, Attack::Knock);
+            // The thump alone lies under the note of the outboards. Aboard one also hears the wave slap the panels.
+            if (enclosure.load() > 0) play(Bank::Crest, .20f * tap, 0, Attack::Slap);
         }
         if (const float v = returning.exchange(0)) {
             play(Bank::Scatter, .18f * v);
@@ -127,8 +129,15 @@ class HullWaterSound final : public quench::audio::Generator {
         }
     }
 
-    float transients() {
-        float total = 0, shell = 0;
+    // What sounds in this sample. A cabin lets each of them in by a way of its own.
+    struct Heard {
+        float bed = 0;   // idle taps and everything on the aircraft floats
+        float blow = 0;  // a sea or a landing against the hull
+        float spray = 0; // the water it throws, breaking and coming down
+    };
+    Heard transients() {
+        Heard heard;
+        float taps = 0, shell = 0;
         for (unsigned i = 0; i < playing;) {
             auto& p = parts[i];
             if (p.attack == Attack::Lap && slow <= 0) {
@@ -142,17 +151,32 @@ class HullWaterSound final : public quench::audio::Generator {
             }
             const auto j = unsigned(p.cursor);
             const float sample = std::lerp(p.samples[j], p.samples[j + 1], p.cursor - j);
-            // The structure brings the thump into a closed cabin. Keep
-            // spray, idle taps and the aircraft floats at their own levels.
-            const float transfer = p.attack == Attack::Lap ? slow : p.hull ? 1.f + .50f * inside : 1.f;
-            (p.hull ? shell : total) += p.level * sample * transfer;
+            const bool lapping = p.attack == Attack::Lap;
+            float& into = p.hull ? (lapping ? taps : shell) : lapping || pontoon ? heard.bed : heard.spray;
+            into += p.level * sample * (lapping ? slow : p.attack == Attack::Slap ? inside : 1.f);
             if (p.attack == Attack::Knock) p.level *= .99986f; // about 150 ms to lose 8.7 dB
             p.cursor += p.step;
             if (p.cursor >= p.length - 1) p = parts[--playing];
             else ++i;
         }
-        return total + resonance(shell);
+        heard.bed += tapped.tick(profile, taps);
+        heard.blow = struck.tick(profile, shell);
+        return heard;
     }
+
+    // The structure carries a blow into a closed cabin, and the water comes down on the roof and the glass right over
+    // the crew. Both have to stand out from the outboards. The gains are listening estimates. The hardest landings are
+    // held back softly, so that small seas gain the most and nothing clips.
+    struct Cabin {
+        static constexpr float full = 1.5f;
+        float thump = 0, panel = 0, roof = 0, glass = 0;
+        float tick(float blow, float spray) {
+            const float heard = 1.36f * HullStream::low(thump, blow, .063f) +
+                                1.20f * HullStream::low(panel, blow, .26f) +
+                                1.68f * HullStream::low(roof, spray, .20f) + .27f * HullStream::low(glass, spray, .55f);
+            return full * std::tanh(heard / full);
+        }
+    } shelter;
 
     // Listening estimates, applied to the hull alone. The sheets and drops
     // retain their recorded timing. The float has its own pressure recording.
@@ -181,16 +205,23 @@ class HullWaterSound final : public quench::audio::Generator {
             return y;
         }
     };
-    Mode mode;
-    float deep = 0;
-    float resonance(float x) {
-        switch (profile) {
-        case HullVoice::Heavy: return .98f * HullStream::low(deep, x, .018f) + mode.tick(x);
-        case HullVoice::Light: return .76f * x + mode.tick(x);
-        case HullVoice::Hollow: return .99f * x + mode.tick(x);
-        default: return x;
+    struct Shell {
+        Mode mode;
+        float deep = 0;
+        void tune(HullVoice voice) {
+            if (voice == HullVoice::Heavy) mode.tune(67, .071f, 2.1f);
+            if (voice == HullVoice::Light) mode.tune(123, .026f, 2.7f);
+            if (voice == HullVoice::Hollow) mode.tune(115, .010f, .49f);
         }
-    }
+        float tick(HullVoice voice, float x) {
+            switch (voice) {
+            case HullVoice::Heavy: return .98f * HullStream::low(deep, x, .018f) + mode.tick(x);
+            case HullVoice::Light: return .76f * x + mode.tick(x);
+            case HullVoice::Hollow: return .99f * x + mode.tick(x);
+            default: return x;
+            }
+        }
+    } tapped, struck;
 
 public:
     HullWaterSound(const WaveBank& bank, HullStream rush, unsigned i, HullVoice voice, float cabin,
@@ -206,9 +237,8 @@ public:
         }
         last.fill(i);
         last[Bank::Tear] = 1 - i;
-        if (profile == HullVoice::Heavy) mode.tune(67, .071f, 2.1f);
-        if (profile == HullVoice::Light) mode.tune(123, .026f, 2.7f);
-        if (profile == HullVoice::Hollow) mode.tune(115, .010f, .49f);
+        tapped.tune(profile);
+        struck.tune(profile);
     }
 
     void update(WaveContact::Levels levels, float way, float wet, float flow, float cabin) {
@@ -246,11 +276,12 @@ public:
             HullStream::low(inside, cabin, .00065f);
             // The three beds have 32x headroom for the irregular taps.
             const float taps = .00135f * loopSample(Bank::Lap) + brush * loopSample(Bank::Wash);
+            const Heard hit = transients();
             const float water =
-                contact * stream.sample(run) + 32.f * (slow * taps + mist * loopSample(Bank::Spray)) + transients();
+                contact * stream.sample(run) + 32.f * (slow * taps + mist * loopSample(Bank::Spray)) + hit.bed;
             const float muffled = .60f * HullStream::low(body, water, .063f) +
                                   .16f * HullStream::low(through, water, .14f) + .075f * water;
-            out[i] = std::lerp(water, muffled, inside);
+            out[i] = std::lerp(water + hit.blow + hit.spray, muffled + shelter.tick(hit.blow, hit.spray), inside);
         }
         slow = gate;
         return frames;

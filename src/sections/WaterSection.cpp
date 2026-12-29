@@ -5497,7 +5497,10 @@ public:
                     input.propRpm *= ship.m_revs.ratio(i);
                     if (!m_craft) m_rivaroSound.update(mix, input, emitter, gain, distance, i);
                     else if (m_craft.type == FleetBoat::Angler) m_anglerSounds[i].update(mix, input, emitter, gain, distance, i);
-                    else m_squallSounds[i].update(mix, input, emitter, gain, distance, i);
+                    else {
+                        // Her wheelhouse stands between the crew and the outboards. How much it takes is an estimate by ear.
+                        m_squallSounds[i].update(mix, input, emitter, gain * glm::mix(1.f, .71f, enclosure), distance, i);
+                    }
                     continue;
                 }
                 auto profile = VehicleAudio::profile(kind, i, shaftMax);

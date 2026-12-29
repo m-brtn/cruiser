@@ -449,8 +449,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - Use one strike per side per `HullSlam` blow. Keep the hull resonance, breaking spray and falling water distinct.
   Share the return times with the visible sheet through `SlamFlight.h`. On floats use the descent at each wet point
   before the plane settles. Check a single float, a wingtip, takeoff and both gentle and hard landings.
-- Listen from chase and both onboard views. An open helm stays outdoors. In a cabin soften the spray and keep
-  the blow through the hull. Follow the actual opening of the roof or hatch. Check mid-travel and a change of craft.
+- Listen from chase and both onboard views. An open helm stays outdoors. In a cabin take the hiss off
+  the spray and let the blow through the hull stand out from the motors. Follow the actual opening of the roof or hatch. Check mid-travel and a change of craft.
 - Listen to a sequence of blows without the engine. Avoid adjacent repeats in each layer. Keep the attack on
   contact. If a hollow hull rings like plastic, compare at matched loudness and change the resonance and decay.
   Turning down the whole strike can hide the problem and lose the weight of the blow.

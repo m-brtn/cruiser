@@ -23,6 +23,16 @@ double energy(const Samples& samples) {
     return sum;
 }
 
+// Above some 5 kHz, where water hisses.
+double hiss(const Samples& samples) {
+    double sum = 0;
+    for (std::size_t i = 2; i < samples.size(); ++i) {
+        const double v = samples[i] - 2. * samples[i - 1] + samples[i - 2];
+        sum += v * v;
+    }
+    return sum;
+}
+
 Samples render(HullWaterSound& voice, WaveContact::Levels levels, float cabin, float speed = 0, float wet = 1) {
     voice.update(levels, speed, wet, wet, cabin);
     Samples samples(48000);
@@ -56,16 +66,23 @@ int main(int argc, char** argv) {
         const auto outside = render(voice, {.strike = 1}, 0);
         HullWaterSound cabin(bank, stream, 0, profile, 1);
         auto inside = render(cabin, {.strike = 1}, 1);
-        // A transmitted boat impact can be as prominent as the outside
-        // hit. Airborne spray still loses energy, as do the aircraft floats.
+        // Aboard a boat a blow stands out from the outboards: 5 to 7 dB over the same blow heard outside. The water it
+        // throws drums on the roof, without its hiss. The aircraft floats lose both.
         const bool boat = profile != HullVoice::Pontoon;
         const double ratio = energy(inside) / energy(outside);
-        check(boat ? ratio > 1.0 && ratio < 1.45 : ratio > .12 && ratio < .8, "cabin strike");
+        check(boat ? ratio > 3.2 && ratio < 5.0 : ratio > .12 && ratio < .8, "cabin strike");
         HullWaterSound openSpray(bank, stream, 0, profile, 0);
         HullWaterSound closedSpray(bank, stream, 0, profile, 1);
         const auto spray = render(openSpray, {.thrown = 1}, 0);
         const auto sheltered = render(closedSpray, {.thrown = 1}, 1);
-        check(energy(sheltered) < .5 * energy(spray), "spray stays outside the cabin");
+        const double thrown = energy(sheltered) / energy(spray);
+        check(boat ? thrown > 1.6 && thrown < 2.5 : thrown < .5, "spray on the roof of the cabin");
+        check(hiss(sheltered) < .3 * thrown * hiss(spray), "the hiss of the spray stays outside the cabin");
+        if (boat) {
+            HullWaterSound passing(bank, stream, 0, profile, 0), aboard(bank, stream, 0, profile, 1);
+            const double knock = energy(render(aboard, {.knock = .65f}, 1)) / energy(render(passing, {.knock = .65f}, 0));
+            check(knock > 7 && knock < 11, "small waves are heard aboard");
+        }
         auto previous = outside;
         for (int i = 0; i < 12; ++i) {
             auto next = render(voice, {.strike = 1}, 0);

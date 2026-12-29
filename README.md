@@ -1844,10 +1844,11 @@ takes for successive hits. Squall 33, Bowrider and Angler use the standard respo
 Sport Cruiser, Pilot and Thunder have a deeper, heavier response. Jet 190, Sloop and Tiki have
 a lighter one. Spark 90 has a short hollow resonance. Cay 172 uses a separate float sound.
 
-Use **V** to compare the sound outside and aboard. A cabin softens the spray more than the
-low thump. A closed boat cabin adds about 3.5 dB to the hull response before filtering.
-This gain applies only to running knocks and hard blows. It follows the opening, leaving
-the quiet taps, airborne spray and Cay's float sound alone.
+Use **V** to compare the sound outside and aboard. In a closed boat cabin a blow comes through
+the structure 5 to 7 dB louder than the same blow outside, so that it stands out from the engines.
+The water it throws drums on the roof and the glass without its hiss, and small waves slap the
+panels. The hardest landings are held back softly. All of this follows the opening. The quiet taps
+and Cay's float sound keep their levels. The closed wheelhouse of Squall 33 takes 3 dB off her outboards.
 On Squall 33 and Sport Cruiser, opening the hatch or sliding roof lets more of
 the spray through. Both views on Pilot's flybridge stay outdoors. The speed limits for
 lapping, the hull responses and the amount of shelter are listening estimates.
