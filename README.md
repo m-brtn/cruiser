@@ -1416,7 +1416,7 @@ the water came down. Running in calm water throws none of this. A small hop thro
 The bow takes the blow first. Water climbs her flare there, comes over the bow, and the boat runs into it: drops streak past
 the windscreen, over the roof of a cabin, or into your face on Spark 90. The blow then runs aft and loses force, and the two
 sides never throw the same. In an ordinary breeze a few drops come over now and then. In a gale they come in showers. On
-a heavy boat a blow throws tens of litres at a time, which stay together as froth and torn lumps before they part into drops.
+a heavy boat a blow throws tens of litres at a time, which stay together as froth before they part into drops.
 
 Quench's [`HullSlam`](https://github.com/m-brtn/Quench/blob/086828afb9c2b45fc17bd1f5513812636d85157a/docs/water.md#a-blow-on-the-water) finds the blow from the
 motion of the hull and the waves: how fast bottom and water met, how much water was pushed aside, where, and on which side.

@@ -389,7 +389,7 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   in front of white water, drops painted white in the sun and grey in a storm. A drop is clear and shows what is behind it. Only
   the finest froth that has just torn off the bow is white, as white as the foam on the waves beside it. Judge it on Spark 90 and,
   with the bow some metres away, on Jet 190 in the great bay.
-  A blow that throws tens of litres at a time has a body (`Puff::heavy`): denser froth that lasts longer and larger torn lumps.
+  A blow that throws tens of litres at a time has a body (`Puff::heavy`): denser froth that lasts longer. Large clear lumps looked like glass beads.
   Look at a blow from the driver's eyes frame by frame, from abeam and from ahead, and into the cabin for drops inside.
 - What wets the boat has to be seen in the air first. The maintainer asked where the wave was that flooded her: half a tonne of
   water had come over the bow as a thin scatter of drops. The glass, the house and the spray get wet at the same moment. Film a

@@ -118,8 +118,9 @@ BowVaryings bow_vs(uint vertex : SV_VertexID) {
     // From one millimetre to six, most of them small: the air tears a larger one apart. Clots that have not torn yet are up to
     // twice that. How fast one falls in still air gives its drag.
     const float heavy = way.w;
-    const float clot = e.y > 0.965 - 0.07 * heavy ? smoothstep(0.7 + 0.4 * heavy, 0.1, age) * e.z : 0.0;
-    const float size = 0.0011 + 0.0050 * pow(e.x, 8.0) + 0.0075 * (1.0 + 1.6 * heavy) * clot * place.w;
+    // In the froth of a heavy blow no clear lump shows: larger ones looked like glass beads with a rim.
+    const float clot = e.y > 0.965 ? smoothstep(0.7, 0.1, age) * e.z * (1.0 - 0.6 * heavy) : 0.0;
+    const float size = 0.0011 + 0.0050 * pow(e.x, 8.0) + 0.0075 * clot * place.w;
     // One of twelve stands for the thousands that are too fine to see. The air stops them almost at once.
     const bool mist = drop % 12u == 5u;
     const float sinks = mist ? 1.6 : 9.5 * (1.0 - exp(-size / 0.0018)) + 0.3, drag = 9.81 / sinks;
@@ -162,7 +163,7 @@ BowVaryings bow_vs(uint vertex : SV_VertexID) {
                         lerp(1.0, 0.85 * smoothstep(1.0, 0.25, age), smoothstep(4.0, 9.0, head.w)); // no lone dots late and far off
     // Fast water flies alone and has no mist around it.
     // From some way off the fine water is all that holds the drops together.
-    const float faint = lerp(0.08, 0.17, smoothstep(0.30, 0.06, age)) * lerp(1.0, 2.2, smoothstep(4.0, 10.0, head.w)) * smoothstep(1.0, 0.25, b.z) * smoothstep(0.35, 1.3, head.w) * smoothstep(0.0, 0.04, age) * smoothstep(1.3, 0.3, age) * (1.0 + 1.6 * heavy);
+    const float faint = lerp(0.08, 0.17, smoothstep(0.30, 0.06, age)) * lerp(1.0, 2.2, smoothstep(4.0, 10.0, head.w)) * smoothstep(1.0, 0.25, b.z) * smoothstep(0.35, 1.3, head.w) * smoothstep(0.0, 0.04, age) * smoothstep(1.3, 0.3, age) * (1.0 + 2.0 * heavy);
     if ((mist ? faint : cover) < 0.01) return o;
     const float2 unit = float2(corner == 1u || corner == 2u || corner == 4u ? 1.0 : -1.0,
                                corner == 2u || corner == 4u || corner == 5u ? 1.0 : -1.0);
