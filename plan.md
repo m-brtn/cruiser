@@ -141,6 +141,21 @@ drives on the speedboat when sizing per-engine state and effects.
   - [ ] Add independent **Currents** and **Wind** layers to the chart. Show direction
     and speed from the same fields used in the simulation.
 
+- [ ] **Game-controlled boat traffic.** Let boats travel independently throughout the
+  navigable waters of each scene, from harbour approaches to passages between islands
+  and open water. Players cannot take the helm or issue orders to these boats.
+  - [ ] Give each boat successive destinations. Reuse the [automatic pilots](README.md#boat-navigation)
+    to clear shoals and moored boats and avoid collisions with the player and other traffic.
+  - [ ] Use [Saltwind models](AGENTS.md#model-sourcing) with less detail than the
+    playable boats. Keep traffic out of the boat selector and the player’s fleet.
+  - [ ] Keep bow waves, wakes and visible spray. Follow each hull’s speed, turns and
+    contact with the waves. Extend the visible bursts on [hard landings](AGENTS.md#hard-landings)
+    to traffic. Keep spray external. Skip the simulation of spray landing on the
+    windows, hull or deck of traffic boats, including droplets, runoff and wiper clearing.
+  - [ ] Check [crossings, head-on encounters and overtaking](scenarios/strategy_traffic.txt).
+    Compare wakes and spray up close and at a distance in calm and rough water.
+    Measure frame time as traffic increases.
+
 - [x] **Squall 33's roof hatch.** Play the approved [Saltwind recordings](assets_src/sounds/CREDITS.md#squall-33-roof-hatch)
   from the moving lid. Check both directions, a pause and a reversal with [water_hatch_sound](scenarios/water_hatch_sound.txt).
 - [x] **Sounds for Squall 33's windlass and chain.** Play the [approved recordings](assets_src/sounds/CREDITS.md#squall-33-windlass-and-chain)
