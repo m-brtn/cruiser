@@ -9,6 +9,8 @@
 #include <algorithm>
 #include <array>
 #include <format>
+#include <span>
+#include <utility>
 
 namespace demo {
 
@@ -84,11 +86,17 @@ struct BoatModule {
 
     // A second hull shares uploaded vertex/index buffers, with its own
     // transform, LOD, shadow participation and electronics state.
+    using Swap = std::pair<quench::render::MaterialId, quench::render::MaterialId>; // a finish and what stands for it
     void instanceOf(Scene& scene, const BoatModule& original, quench::render::MaterialId replace = {},
                     quench::render::MaterialId with = {}) {
+        const Swap one{replace, with};
+        instanceOf(scene, original, std::span(&one, replace ? 1 : 0));
+    }
+    void instanceOf(Scene& scene, const BoatModule& original, std::span<const Swap> swaps) {
         for (size_t level = 0; level < cuts.size(); ++level) {
             for (auto part : original.cuts[level]) {
-                if (replace && part.surface == replace) part.surface = with;
+                const auto swap = std::ranges::find(swaps, part.surface, &Swap::first);
+                if (swap != swaps.end()) part.surface = swap->second;
                 part.instance = scene.addInstance({.mesh = part.mesh,
                                                     .material = part.surface,
                                                     .visible = false,

@@ -989,7 +989,7 @@ menus, **A** to confirm and **B** to go back.
 | Last Light | D-pad left and right select the call. **A** starts it. **X** calls the flare, focuses the searchlight or switches the aerial lens. Pan the finder with the right stick. |
 | Results | **X** opens the voyage log. **A** plays or pauses it. D-pad left and right step five seconds. **B** closes the log. |
 | Sailboats | **X** furls or sets the sails. **LB / RB** trim in or ease out. The triggers still run the auxiliary motor. |
-| Sport Cruiser | **X** opens or closes the roof. **RB / LB** trim both stern drives out or in. |
+| Sport Cruiser | **X** opens or closes the roof. **RB / LB** trim both stern drives out or in. D-pad up sets the wipers. |
 | Jet 190 | **X** unfolds or folds the top, **RB** opens or closes the gate in the windscreen. |
 | Bowrider | **X** opens or closes the gate in the windscreen. |
 | Angler, Bowrider, Squall 33 | **RB / LB** raise or lower the outboards. Two quick presses run to the stop. |
@@ -1056,6 +1056,8 @@ back, also on its way. Shut, it lets 15% of the light into the cabin. Check it w
 - Sport Cruiser has a starboard wheel, a chartplotter, a combined twin
   tachometer with speed, depth and heading, and a small navigation repeater.
   The radio and switches are on the left and the throttles are on the right.
+- On Sport Cruiser **O** steps the two wipers through interval, low, high and off, on a gamepad D-pad up. They sweep towards each
+  other from the corner posts and clear [the water on her windscreen](#water-on-the-windscreen).
 - Motor Yacht has a central helm, a separate throttle console and three main
   screens under one hood. The radar sweeps every 2.5 seconds and shows banks,
   nearby buoys and traffic on a 150 m scale. Four auxiliary panels show wind,
@@ -1608,17 +1610,17 @@ sit on the surface itself, in metres and in the frame of the boat. They stay rou
 and at every level of detail, and stay in place when she heels. The largest are 9 mm across on a level deck and about 4 mm on
 the side of a hull, where heavier ones would run off.
 
-On Squall 33 and Angler water also runs. A sea that comes over the bow goes aft over the tubes or the coamings, the foredeck, the
-wheelhouse or the console and the roof as one clear sheet, down with its weight and aft with the air. It is thickest at its front, thins and tears into
+On Squall 33, Angler and Sport Cruiser water also runs. A sea that comes over the bow goes aft over the tubes, the side decks or the
+coamings, the foredeck, the wheelhouse or the console and the roof as one clear sheet, down with its weight and aft with the air. It is thickest at its front, thins and tears into
 fingers within a few seconds, sooner on a wall than on a deck. What it has reached stays wet for minutes: darker, with a gloss, and with
 thin winding threads running down whatever is steep. The roof dries first. How far up and aft a sea gets depends on the blow. The
-wheelhouse of Squall 33 stays dry inside. On Angler the helm stands in the lee of the console, and only the largest seas reach
+wheelhouse of Squall 33 and the saloon of Sport Cruiser stay dry inside, the saloon also with her roof open. On Angler the helm stands in the lee of the console, and only the largest seas reach
 her hardtop, 2.6 m up.
 
 These are simplifications and estimates:
 
 - Drops stand, shrink and give way to new ones. They do not merge. The
-  [windows of Squall 33 and Angler](#water-on-the-windscreen) are the exception.
+  [windows of Squall 33, Angler and Sport Cruiser](#water-on-the-windscreen) are the exception.
 - The running sheet is drawn from the time and size of the last two seas, not followed drop by drop. Its speed, its
   thickness and the time it takes to tear are estimates. It does not gather in corners or pour off an edge, and it does not
   stand on the deck of Angler. The other boats have no running water yet.
@@ -1630,7 +1632,7 @@ These are simplifications and estimates:
 - The rain of a shower covers a boat within half a minute and dries off within some six minutes, on every finish alike. Teak really stays dark for longer.
 
 In scenarios `boat_wet` sets and reads the water of the current boat from 0 to 1, `boat_drops` reads the clock of her drops.
-`sea_over 1.6` sends a sea over the bow of Squall 33 or Angler, so many mm deep on the foredeck.
+`sea_over 1.6` sends a sea over the bow of Squall 33, Angler or Sport Cruiser, so many mm deep on the foredeck.
 
 ### Water on the windscreen
 
@@ -1648,6 +1650,12 @@ as long as it rains, the roof sheds more over their upper edge, in portions that
 Angler has the same water on four panes of her console: the one before the driver with a wiper, the vent above the rail and one to
 each side. Her hardtop stands out over all of them. At rest it keeps steep rain off the glass. The faster she goes, the higher up
 the rain comes in beneath it. The narrow curved corners between the panes keep the standing drops of the shared system.
+
+Sport Cruiser has one curved windscreen, 2.9 m wide, and long side windows. Her water runs along the curve: each half of the glass is
+followed on a chart bent with it, so a stream keeps its width and its way down from the middle to the corner. Two pantograph
+wipers stand mirrored at the outer posts and meet by the middle line. Each blade is a metre long and has three jointed lengths
+that follow the curve. A narrow strip in the middle and the upper corners stay unwiped, as on a real one. **O** or D-pad up sets
+their pace, on a phone the **WIPE** pad.
 
 The wipers sweep the water up, carry it along and leave it at the end of the stroke. There it runs down as a rivulet along each
 side of the wiped field. Off the lower edge it runs in streams. A sea goes the same way: the blade takes it off the glass and the
@@ -1670,9 +1678,12 @@ These are simplifications and estimates:
 - The interval rests for four seconds, an estimate. Dealers list the two speeds for a comparable motor.
 - Under the hardtop of Angler the upper limit of the rain follows its fall and the edge of the roof. That gusts blur it by 10 cm
   each way is an estimate. The spray of a blow gets everywhere, and the hardtop sheds nothing onto her glass.
-- The side windows of both boats get 65% of the wind along the hull and half of a sea and of the spray. How much the roof sheds, for how long and
+- The side windows of these boats get 65% of the wind along the hull and half of a sea and of the spray. How much the roof sheds, for how long and
   where it comes over the edge are estimates too.
-- The glass of her roof hatch has the sheet of [the shared system](#water-on-the-boats), which does not bend the view. The glass of the
+- On Sport Cruiser the pull of the water and the air are followed in 14 steps along the curve and fitted to it, within 1.5 m/s² of the exact
+  value. The lengths of her wiper arms, the sprung hinge that lets them follow the glass and the path of the blades are estimates
+  from photographs and the limits of the maker's range.
+- The glass of the roof hatch of Squall 33 and of the sliding roof of Sport Cruiser has the sheet of [the shared system](#water-on-the-boats), which does not bend the view. The glass of the
   other boats keeps its standing drops.
 - On a pane that is out of sight the time runs at a quarter, unless a sea stands on it. The amount and the mixture of the drops stay
   the same, so nothing shows when the view turns there.

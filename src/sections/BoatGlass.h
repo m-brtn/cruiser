@@ -3,6 +3,7 @@
 // The panes on which water runs (WetGlass.h), one table for each boat that has it: where they stand, what wipes them,
 // where the air parts before them and what the roof over them does. A new boat needs a table here and nothing else for
 // her glass. Frame of the boat, metres from the design waterline, the bow at -z.
+#include "ExpressScreen.h"
 #include "ScreenWipers.h"
 #include "SideGlass.h"
 
@@ -11,6 +12,7 @@
 
 #include <array>
 #include <cstddef>
+#include <memory>
 #include <optional>
 #include <vector>
 
@@ -31,8 +33,29 @@ struct BoatGlass {
         float runoff = 0.f;           // of what the roof sheds
         float texel = .0006f;         // m, of the map of heights
         std::optional<V> eave;        // the edge of a roof that stands out over it
+        // Glass that is not flat (BentGlass.h). Then the four above say how it lies in its middle, and the corners are
+        // those of its chart.
+        std::shared_ptr<const BentGlass> bent;
+        const ExpressWipers* pantograph = nullptr; // what wipes it
+        float side = 1.f;                          // of the boat on which that stands
 
+        bool wipes() const { return wiper || pantograph; }
+        ScreenWipers::Edge edge(float share) const {
+            return pantograph ? pantograph->edge(share, side) : ScreenWipers::edge(*wiper, share);
+        }
+        // m: the reach of the arm of its wiper, and where across the pane that swings from.
+        P sweep() const {
+            if (pantograph) return {ExpressWipers::reach, side * ExpressWipers::swings};
+            return wiper ? P(wiper->reach, wiper->carry) : P(1.f, 0.f);
+        }
+        // The part of a push in the frame of the boat that acts along it, on bent glass at the zero of its chart, and how
+        // that changes by the metre.
+        P along(V push) const {
+            return bent ? P(bent->across.base(push), bent->up.base(push)) : P(glm::dot(push, x), glm::dot(push, y));
+        }
+        std::array<P, 2> turns(V push) const { return {bent->across.change(push), bent->up.change(push)}; }
         glm::mat4 frame() const {
+            if (bent) return glm::mat4(1.f); // its nodes lie in the boat
             return glm::mat4(glm::vec4(x, 0), glm::vec4(y, 0), glm::vec4(out, 0), glm::vec4(foot, 1));
         }
         P on(V at) const { return {glm::dot(at - foot, x), glm::dot(at - foot, y)}; }
@@ -78,6 +101,16 @@ struct BoatGlass {
         return p;
     }
 
+    static Pane rolled(BentGlass glass) {
+        const auto& s = glass.whole;
+        const auto& n = s.node(s.columns / 2, s.rows / 2);
+        Pane p{.x = n.across, .y = n.up, .out = n.out, .foot = n.at - n.across * n.uv.x - n.up * n.uv.y};
+        p.corners = s.corners();
+        p.clear = glass.clear.corners();
+        p.bent = std::make_shared<const BentGlass>(std::move(glass));
+        return p;
+    }
+
     // Two windscreens and three windows to a side, under a roof that ends flush with them.
     static BoatGlass squall() {
         BoatGlass g;
@@ -118,6 +151,41 @@ struct BoatGlass {
             g.panes.push_back(side(SideGlass::flat(corners, V(s * .705f, 1.9f, -.4f))));
             g.panes.back().eave = V(s * 1.085f, 2.46f, -.4f);
         }
+        return g;
+    }
+
+    // The Sport Cruiser: one curved windscreen, which the water takes in two halves, each with a wiper of its own, and two
+    // panes to a side. A moulding along the brow and the drip rails lead off most of what her roof sheds. Its sliding pane
+    // lies nearly level, so nothing runs there: it keeps the drops of BoatWater.hlsli.
+    static const BoatGlass& express() {
+        static const BoatGlass one = laidOut(); // some 35 ms
+        return one;
+    }
+
+private:
+    static BoatGlass laidOut() {
+        BoatGlass g;
+        g.main = 1;
+        g.front = {0, 2.2f, -2.3f};
+        for (const float s : {-1.f, 1.f}) {
+            auto p = rolled(ExpressScreen::half(s));
+            p.pantograph = &ExpressWipers::get();
+            p.side = s;
+            // The air parts on the middle line and low, as before the other boats (an estimate).
+            p.still = P(-s * .62f, .35f);
+            p.half = {1.45f, 1.9f};
+            p.runoff = .25f;
+            p.texel = .0011f;
+            g.panes.push_back(std::move(p));
+        }
+        for (const float s : {-1.f, 1.f})
+            for (const bool aft : {false, true}) {
+                auto p = rolled(ExpressScreen::flank(s, aft));
+                p.lee = aft ? .5f : .65f, p.takes = aft ? .3f : .5f;
+                p.runoff = .15f;
+                p.texel = .0014f;
+                g.panes.push_back(std::move(p));
+            }
         return g;
     }
 };

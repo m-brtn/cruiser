@@ -22,7 +22,10 @@
 #if !QUENCH_SURFACE_HIT
 #if defined(CRUISER_BOATS)
 #include "WorkshopLight.hlsli"
+// As hullSun in hull.hlsl: behind closed clouds there is no disc of the sun to mirror.
+static float boatMirror = 0.0;
 float3 deckRays(QuenchSurfaceInput i,float3 outside) {
+    outside *= 1.0-boatMirror*smoothstep(0.5,0.9,quenchFrame.overcast.w);
     return onStands(i.world) ? outside*roomSun(roomPoint(i.world,assembly),assembly) : outside;
 }
 #endif
@@ -107,6 +110,7 @@ float4 deckEnvironment(QuenchSurfaceInput i, QuenchSurface s, float3 R, float ro
 // Mix the sun's refracted path with the sky directly overhead under a hull.
 float lagoonShadow(QuenchSurfaceInput i, float visibility) {
 #if defined(CRUISER_BOATS)
+    visibility *= 1.0-boatMirror*smoothstep(0.5,0.9,quenchFrame.overcast.w);
     [branch] if (onStands(i.world))
         return visibility*roomSun(roomPoint(i.world,assembly),assembly);
 #endif
@@ -1093,8 +1097,15 @@ QuenchSurface marineFinish(QuenchSurface s, QuenchSurfaceInput i, bool teak, flo
         s.roughness = lerp(0.21,0.116,water)+0.064*scuff+0.046*(stain-0.5);
     }
     s = relief(s,i.world,grain);
+    // Seas run over the Sport Cruiser at hand (WaterSection::wetSport).
+    [branch] if (quenchMaterial.params[1].z > 0.5) {
+        boatExpress = true;
+        const float2 seas = seasOf(teak ? quenchMaterial.params[1].y : quenchMaterial.params[0].y);
+        boatSea(s,i,teak ? WATER_SOAKS : WATER_BEADS,quenchMaterial.params[2],float4(seas.x,state,seas.y));
+    }
     // The planks have their film above. Drops stand on the enamel only.
     if (!teak) boatWater(s,i,WATER_BEADS,quenchMaterial.params[2],state);
+    boatMirror = boatGloss(s);
     return s;
 }
 #endif
@@ -1718,6 +1729,8 @@ QuenchSurface sand(QuenchSurfaceInput i) {
     if (quenchMaterial.params[1].x < -7.5) {
         // Smoked laminate over a dark cabin. Its clear layer mirrors the sea and the sky.
 #if defined(CRUISER_BOATS)
+        const float2 seas = seasOf(quenchMaterial.params[0].y);
+        boatSea(s,i,WATER_BEADS,quenchMaterial.params[2],float4(seas.x,state,seas.y));
         boatWater(s,i,WATER_BEADS,quenchMaterial.params[2],state);
 #endif
         return s;
@@ -1993,9 +2006,12 @@ QuenchSurface sand(QuenchSurfaceInput i) {
 #if defined(CRUISER_BOATS)
         const float kind = finish < 3.5 ? WATER_BEADS : (finish > 3.5 && finish < 4.5) || (finish > 5.5 && finish < 6.5) ? WATER_SOAKS : 0.0;
         // The seas over the Angler ride in the material (boatwater::Seas::apart): her hull needs custom.x and w for itself.
-        [branch] if (quenchMaterial.params[1].z < -0.5)
-            boatSea(s,i,kind,quenchMaterial.params[2],float4(quenchMaterial.params[3].x,state,quenchMaterial.params[3].y));
+        [branch] if (quenchMaterial.params[1].z < -0.5) {
+            const float2 seas = seasOf(quenchMaterial.params[0].y);
+            boatSea(s,i,kind,quenchMaterial.params[2],float4(seas.x,state,seas.y));
+        }
         boatWater(s,i,kind,quenchMaterial.params[2],state);
+        boatMirror = boatGloss(s);
 #endif
         return s;
     }
@@ -2014,7 +2030,12 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         }
         s = ceramicPrint(cruiserGlass(s,i,false),i);
 #if defined(CRUISER_BOATS)
-        glassWater(s,i,quenchMaterial.params[2],float4(0,state,0));
+        // With state.y below 0 WetGlass.h draws the water on it.
+        [branch] if (state.y >= 0.0) {
+            const float2 seas = seasOf(quenchMaterial.params[0].y);
+            glassWater(s,i,quenchMaterial.params[2],float4(seas.x,state,seas.y));
+        }
+        boatMirror = 1.0;
 #endif
         return s;
     }

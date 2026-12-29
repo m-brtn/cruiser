@@ -3,6 +3,7 @@
 
 #include "sections/BerthLights.h"
 #include "sections/CruiserEnamel.h"
+#include "sections/ExpressScreen.h"
 #include "sections/FleetLights.h"
 #include "sections/Gloss.h"
 #include "sections/PilotSurfaces.h"
@@ -265,6 +266,9 @@ struct BoatShow::Studio {
                                           "sport-cruiser-sundeck",
                                           "sport-cruiser-wash",
                                           "sport-cruiser-wheel"});
+            models.setJointPalette(
+                add("vessels/sport-cruiser-wipers-lod0.qmodel", glm::translate(M(1), -cockpit::sportOrigin)), 0,
+                ExpressWipers::get().palette(0), true);
             break;
         case ShowModel::Bowrider:
             fixtures.add(scene, berth::bowStaff(), boatlamps::White);

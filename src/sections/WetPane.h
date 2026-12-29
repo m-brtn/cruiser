@@ -69,11 +69,18 @@ public:
         float runoff = 0;          // mm³/s that run over its upper edge at each of a few places
         float under = 1e9f;        // m up the pane: a roof that stands out over it keeps the rain off what lies higher
         P still{}, half{1, 1};     // where that air comes to rest, and from there to the edge of the whole front, m
+        // On bent glass both turn from place to place: by the metre across and up, how the part along x and the one
+        // along y change.
+        std::array<P, 2> pullTurns{}, windTurns{};
+        static P turned(P way, const std::array<P, 2>& by, P p) {
+            return way + P(glm::dot(by[0], p), glm::dot(by[1], p));
+        }
+        P pullAt(P p) const { return turned(pull, pullTurns, p); }
         // It parts there and runs out to the sides and up, the faster the nearer it comes to the edge. The shape is
         // that of the flow before a flat plate, its strength is an estimate.
         P at(P p) const {
             const P s = glm::clamp((p - still) / half, -1.f, 1.f);
-            return wind + P(.9f, .5f) * std::max(into, 0.f) * s / glm::sqrt(1.6f - s * s);
+            return turned(wind, windTurns, p) + P(.9f, .5f) * std::max(into, 0.f) * s / glm::sqrt(1.6f - s * s);
         }
     };
     struct Edge {
@@ -253,15 +260,23 @@ private:
     Edge m_edge{};
     std::array<float, bins> m_carried{};
     int m_side = 0;
-    float m_foot = 0; // mm³ that hang on the lower end of the blade
-    int m_arc = none; // the last link of the stream that the foot draws
+    float m_stroke = -10.f; // when a blade was last on the move
+    float m_foot = 0;       // mm³ that hang on the lower end of the blade
+    int m_arc = none;       // the last link of the stream that the foot draws
     std::uint32_t m_arcSeed = 0;
     float m_left = 0, m_sheet = 0, m_owedRain = 0, m_owedSpray = 0;
-    std::vector<float> m_owedRunoff;     // mm³ at each of the places where the roof drips on it
-    float m_quiet = 100.f;               // s since the last of a sea came over
-    std::vector<char> m_torn;            // where it has torn and left its drops
-    std::vector<float> m_tears, m_gives; // mm of it at which it tears, and what a cell hands on
-    std::vector<float> m_wiped;          // when the blade was here last, kept from the first sea on
+    std::vector<float> m_owedRunoff; // mm³ at each of the places where the roof drips on it
+    float m_quiet = 100.f;           // s since the last of a sea came over
+    // On the padded grid of the sea: mm of it, at how many it tears, whether it has torn there (0 or 1), what a cell
+    // gets in a step, and the share of that which stays on the glass there.
+    std::vector<float> m_film, m_tears, m_torn, m_gives, m_takes;
+    struct Run {
+        int x, y;          // the first cell of a block
+        int dx, dy;        // to the cells that get what runs across and up, in that grid
+        float aside, rate; // the share of the first, and cells in a step for a millimetre of water
+    };
+    std::vector<Run> m_runs;
+    std::vector<float> m_wiped; // when the blade was here last, kept from the first sea on
     P m_ran{};
     double m_landed = 0, m_drained = 0, m_dried = 0;
     std::uint32_t m_seed = 0x5eed;
@@ -527,21 +542,33 @@ private:
     // the end that the water comes from. Thinner than a third of a millimetre it no longer covers the glass: it tears
     // into strips along its way, and they run dry into a few streams and drops. Waves on the film make it faster than a
     // smooth one (an estimate), and where it tears is one too.
+    //
+    // Eight cells go through each line of it at once. So it keeps a grid of its own, in whole blocks with a rim of one
+    // cell around them, and what flows into the rim is gone without a question.
     void drain(bool fed) {
+        static constexpr int block = 8, steps = 3; // cells that share a direction, steps to a tick
+        const int across = (m_columns + block - 1) / block, down = (m_rows + block - 1) / block;
+        const int wide = across * block + 2;
+        const auto padded = [&](int x, int y) { return std::size_t((y + 1) * wide + x + 1); };
+        if (m_film.empty()) {
+            const std::size_t all = std::size_t(wide * (down * block + 2));
+            for (auto* grid : {&m_film, &m_tears, &m_torn, &m_gives, &m_takes}) grid->assign(all, 0.f);
+            for (int y = 0; y < m_rows; ++y)
+                for (int x = 0; x < m_columns; ++x) m_takes[padded(x, y)] = m_inside[index(x, y)] ? 1.f : 0.f;
+        }
         if (m_quiet > 90.f) { // the first sea on this glass
             const P pull = pulls(.5f * (m_low + m_high));
             const P way = pull / std::max(glm::length(pull), 1e-3f), side(way.y, -way.x);
             const P at(chance() * 40.f, chance() * 40.f);
-            m_tears.resize(m_cells.size());
             for (int y = 0; y < m_rows; ++y)
                 for (int x = 0; x < m_columns; ++x) {
                     const P q = middle(x, y), p(glm::dot(q, side), glm::dot(q, way));
-                    m_tears[index(x, y)] =
+                    m_tears[padded(x, y)] =
                         .30f + .13f * patch(at + p * P(52.f, 5.f)) + .06f * patch(at + p * P(118.f, 17.f));
                 }
         }
         m_quiet = fed ? 0.f : m_quiet + tick;
-        if (fed) m_torn.assign(m_cells.size(), 0);
+        if (fed) std::fill(m_torn.begin(), m_torn.end(), 0.f);
         const float later = 1.f + 1.1f * m_quiet;
         // It takes along what hangs under it.
         for (auto& d : m_drops) {
@@ -556,94 +583,133 @@ private:
             c.film += (l.volume + l.waits) / kCell;
             l.volume = l.waits = 0;
         }
-        static constexpr int block = 8, parts_ = 3; // cells that share a direction, steps to a tick
-        m_gives.assign(m_cells.size(), 0.f);
-        double lost = 0;
         // It gets no further than three cells in a tick, so only the blocks that hold some of it and those beside them
         // are looked at.
-        const int across = (m_columns + block - 1) / block, down = (m_rows + block - 1) / block;
         m_floods.assign(std::size_t(across * down), 0);
-        const auto cellsOf = [&](int b, auto&& f) { // until it returns false
-            const int bx = b % across * block, by = b / across * block;
-            for (int y = by; y < std::min(by + block, m_rows); ++y)
-                for (int x = bx; x < std::min(bx + block, m_columns); ++x)
-                    if (!f(index(x, y))) return;
+        const auto lines = [&](int b,
+                               auto&& f) { // each line of a block: its first cell, how many, and the place in the grid
+            const int bx = b % across * block, by = b / across * block, n = std::min(block, m_columns - bx);
+            for (int y = by; y < std::min(by + block, m_rows); ++y) f(index(bx, y), n, padded(bx, y));
         };
-        for (int b = 0; b < across * down; ++b)
-            cellsOf(b, [&](std::size_t i) {
-                if (m_cells[i].film <= 0) return true;
-                const int bx = b % across, by = b / across;
-                for (int y = std::max(by - 1, 0); y <= std::min(by + 1, down - 1); ++y)
-                    for (int x = std::max(bx - 1, 0); x <= std::min(bx + 1, across - 1); ++x)
-                        m_floods[std::size_t(y * across + x)] = 1;
-                return false;
-            });
-        for (int part = 0; part < parts_; ++part) {
-            for (int by = 0; by < m_rows; by += block)
-                for (int bx = 0; bx < m_columns; bx += block) {
-                    if (!m_floods[std::size_t(by / block * across + bx / block)]) continue;
-                    const P pull =
-                        pulls(middle(std::min(bx + block / 2, m_columns - 1), std::min(by + block / 2, m_rows - 1)));
-                    const float strong = glm::length(pull);
-                    const P way = strong > 1e-3f ? pull / strong : P(0, -1);
-                    const float aside = std::abs(way.x) / (std::abs(way.x) + std::abs(way.y));
-                    const float rate =
-                        .5f * std::max(strong, 4.f) * tick / float(parts_) / cell; // cells, for a millimetre
-                    const int dx = way.x > 0 ? 1 : -1, dy = way.y > 0 ? 1 : -1;
-                    for (int y = by; y < std::min(by + block, m_rows); ++y)
-                        for (int x = bx; x < std::min(bx + block, m_columns); ++x) {
-                            const std::size_t i = index(x, y);
-                            Cell& c = m_cells[i];
-                            if (c.film <= 0) continue;
-                            if (c.film > .3f) m_torn[i] = 0;
-                            const bool torn = !fed && c.film < m_tears[i] * later;
-                            if (torn && !m_torn[i]) {
-                                // A little stays where it tears.
-                                m_torn[i] = 1;
-                                const float luck = chance();
-                                const float stays = std::min(c.film, luck < .010f ? .3f : luck < .024f ? .08f : .005f);
-                                c.film -= stays;
-                                m_landed -= stays * kCell; // lands again
-                                settle(middle(x, y) + cell * P(chance() - .5f, chance() - .5f), stays * kCell);
-                            }
-                            // What a cell hands on may not grow faster than what it holds, or every other cell runs
-                            // full and empty and the view shows a grid.
-                            const float quick = rate * c.film * c.film;
-                            const float out = c.film * (torn ? .85f : .85f * quick / (1.f + quick));
-                            c.film -= out;
-                            const auto hand = [&](int to, int up, float share) {
-                                if (to < 0 || up < 0 || to >= m_columns || up >= m_rows || !m_inside[index(to, up)])
-                                    lost += share;
-                                else {
-                                    const std::size_t next = index(to, up);
-                                    const float takes = closes(next);
-                                    m_gives[next] += share * takes;
-                                    lost += share * (1.f - takes);
-                                }
-                            };
-                            hand(x + dx, y, out * aside);
-                            hand(x, y + dy, out * (1.f - aside));
-                        }
+        for (int b = 0; b < across * down; ++b) {
+            float most = 0;
+            lines(b, [&](std::size_t from, int n, std::size_t to) {
+                for (int k = 0; k < n; ++k) {
+                    const float film = m_cells[from + std::size_t(k)].film;
+                    m_film[to + std::size_t(k)] = film;
+                    most = std::max(most, film);
                 }
-            for (int b = 0; b < across * down; ++b)
-                if (m_floods[std::size_t(b)])
-                    cellsOf(b, [&](std::size_t i) {
-                        m_cells[i].film += m_gives[i];
-                        m_gives[i] = 0;
-                        return true;
-                    });
+            });
+            if (most <= 0) continue;
+            const int bx = b % across, by = b / across;
+            for (int y = std::max(by - 1, 0); y <= std::min(by + 1, down - 1); ++y)
+                for (int x = std::max(bx - 1, 0); x <= std::min(bx + 1, across - 1); ++x)
+                    m_floods[std::size_t(y * across + x)] = 1;
+        }
+        // Behind a blade, and until all of its strip has closed. Everywhere, or a dry block would keep an old value.
+        for (int b = 0; b < across * down && m_time < m_stroke + 1.f; ++b)
+            lines(b, [&](std::size_t from, int n, std::size_t to) {
+                const float* const wiped = &m_wiped[from];
+                const char* const in = &m_inside[from];
+                float* const takes = &m_takes[to];
+                for (int k = 0; k < n; ++k) {
+                    const float t = std::clamp((m_time - wiped[k] - .15f) / .7f, 0.f, 1.f);
+                    takes[k] = in[k] ? t * t * (3.f - 2.f * t) : 0.f; // closes()
+                }
+            });
+        m_runs.clear();
+        for (int b = 0; b < across * down; ++b) {
+            if (!m_floods[std::size_t(b)]) continue;
+            const int bx = b % across * block, by = b / across * block;
+            const P pull = pulls(middle(std::min(bx + block / 2, m_columns - 1), std::min(by + block / 2, m_rows - 1)));
+            const float strong = glm::length(pull);
+            const P way = strong > 1e-3f ? pull / strong : P(0, -1);
+            m_runs.push_back({.x = bx,
+                              .y = by,
+                              .dx = way.x > 0 ? 1 : -1,
+                              .dy = way.y > 0 ? wide : -wide,
+                              .aside = std::abs(way.x) / (std::abs(way.x) + std::abs(way.y)),
+                              .rate = .5f * std::max(strong, 4.f) * tick / float(steps) / cell});
+        }
+        const float tearsAt = fed ? 0.f : later;
+        double lost = 0;
+        for (int step = 0; step < steps; ++step) {
+            for (const auto& [bx, by, dx, dy, aside, rate] : m_runs) {
+                float gone = 0;
+                for (int y = by; y < by + block; ++y) {
+                    // Copies of the line: the compiler sees that nothing else points at them.
+                    const std::size_t line = padded(bx, y);
+                    float film[block], torn[block], tearing[block], out[block], fresh[block];
+                    std::copy_n(&m_film[line], block, film);
+                    std::copy_n(&m_torn[line], block, torn);
+                    std::copy_n(&m_tears[line], block, tearing);
+                    for (int k = 0; k < block; ++k) torn[k] = film[k] > .3f ? 0.f : torn[k];
+                    for (int k = 0; k < block; ++k) tearing[k] = film[k] < tearing[k] * tearsAt ? 1.f : 0.f;
+                    for (int k = 0; k < block; ++k) fresh[k] = film[k] * (tearing[k] - torn[k]);
+                    if (*std::max_element(fresh, fresh + block) > 0)
+                        for (int k = 0; k < block; ++k) {
+                            if (fresh[k] <= 0) continue;
+                            // A little stays where it tears.
+                            torn[k] = 1;
+                            const float luck = chance();
+                            const float stays = std::min(film[k], luck < .010f ? .3f : luck < .024f ? .08f : .005f);
+                            film[k] -= stays;
+                            // Mostly it only wets the place.
+                            if (auto& c = m_cells[index(bx + k, y)];
+                                stays <= .005f && c.beads + stays * kCell < cellHolds) {
+                                c.beads += stays * kCell;
+                                continue;
+                            }
+                            m_landed -= stays * kCell; // lands again
+                            settle(middle(bx + k, y) + cell * P(chance() - .5f, chance() - .5f), stays * kCell);
+                        }
+                    // What a cell hands on may not grow faster than what it holds, or every other cell runs full and
+                    // empty and the view shows a grid.
+                    for (int k = 0; k < block; ++k) {
+                        const float quick = rate * film[k] * film[k];
+                        out[k] = .85f * film[k] * std::max(quick / (1.f + quick), tearing[k]);
+                    }
+                    for (int k = 0; k < block; ++k) film[k] -= out[k];
+                    for (int k = 0; k < block; ++k) gone += out[k];
+                    std::copy_n(film, block, &m_film[line]);
+                    std::copy_n(torn, block, &m_torn[line]);
+                    float* const gives = &m_gives[line];
+                    for (int k = 0; k < block; ++k) gives[k + dx] += out[k] * aside;
+                    for (int k = 0; k < block; ++k) gives[k + dy] += out[k] * (1.f - aside);
+                }
+                lost += gone;
+            }
+            for (const auto& r : m_runs) {
+                float stays = 0;
+                for (int y = r.y; y < r.y + block; ++y) {
+                    const std::size_t line = padded(r.x, y);
+                    float *const film = &m_film[line], *const gives = &m_gives[line];
+                    const float* const takes = &m_takes[line];
+                    for (int k = 0; k < block; ++k) {
+                        const float gets = gives[k] * takes[k];
+                        film[k] += gets;
+                        stays += gets;
+                        gives[k] = 0;
+                    }
+                }
+                lost -= stays;
+            }
         }
         m_sheet = 0;
         for (int b = 0; b < across * down; ++b)
             if (m_floods[std::size_t(b)])
-                cellsOf(b, [&](std::size_t i) {
-                    auto& c = m_cells[i];
-                    if (c.film < 1.5e-3f) { // what is left of it is no thicker than breath
-                        lost += c.film;
-                        c.film = 0;
+                lines(b, [&](std::size_t to, int n, std::size_t from) {
+                    const float* const film = &m_film[from];
+                    Cell* const cells = &m_cells[to];
+                    float most = 0, breath = 0;
+                    for (int k = 0; k < n; ++k) {
+                        const float keeps = film[k] < 1.5e-3f ? 0.f : film[k]; // the rest is no thicker than breath
+                        breath += film[k] - keeps;
+                        most = std::max(most, keeps);
+                        cells[k].film = keeps;
                     }
-                    m_sheet = std::max(m_sheet, c.film);
-                    return true;
+                    lost += breath;
+                    m_sheet = std::max(m_sheet, most);
                 });
         m_drained += lost * kCell;
         if (m_sheet <= 0) m_quiet = 100.f;
@@ -663,7 +729,7 @@ private:
     static P drag2(P wind) { return wind * (airy * airy * glm::length(wind) * .6f * 1e-4f * 1.83f * 1e3f); }
 
     // m/s² there, of the air as well.
-    P pulls(P p) const { return m_air.pull + drag2(m_air.at(p)); }
+    P pulls(P p) const { return m_air.pullAt(p) + drag2(m_air.at(p)); }
 
     void advance(const Air& air) {
         sort();
@@ -704,8 +770,8 @@ private:
             const float gust = glm::length(wind);
             // A small one stands in the slower air next to the glass.
             const float reaches = std::min(.55f + .15f * still.r, 1.f) * tumbles * airy * airy;
-            const P force =
-                air.pull * (still.volume * 1e-6f) + wind * (gust * reaches * .6f * .49f * 1e-6f * still.r * still.r);
+            const P force = air.pullAt(still.at) * (still.volume * 1e-6f) +
+                            wind * (gust * reaches * .6f * .49f * 1e-6f * still.r * still.r);
             float hold = tension * 2e-3f * still.r * clings * still.grip * (runs ? .72f : 1.f);
             const float strong2 = glm::dot(force, force);
             if (!runs && !still.grown && strong2 < .06f * hold * hold) continue;
@@ -753,7 +819,8 @@ private:
             // Where a blade has just rubbed, the water lies flatter still.
             l.wide = std::max(full * (l.rim ? 1.45f : 1.f), l.wide * (l.rim ? holds_ : keeps));
             const P wind = air.at(l.at);
-            const P force = air.pull * (1e-3f * section) + wind * (glm::length(wind) * push * 1e3f * l.wide); // N/m
+            const P force =
+                air.pullAt(l.at) * (1e-3f * section) + wind * (glm::length(wind) * push * 1e3f * l.wide); // N/m
             // A film runs with the square of its height, so a full stream runs fast and a thin one hardly.
             const float flat = full / std::max(l.wide, 1e-6f);
             const float speed = std::clamp(48.f * glm::dot(force, l.way) * flat * flat, 0.f, 1.2f);
@@ -943,6 +1010,7 @@ private:
         }
         m_edge = now;
         m_side = side;
+        if (side != 0) m_stroke = m_time;
         if (side == 0) return;
         const float width = std::abs(moved);
         // Where the blade met this place, as metres along the rubber. Below 0: it has not.

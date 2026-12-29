@@ -11,10 +11,11 @@ cbuffer Wet : QUENCH_UNIFORM(1) {
     float4 room;    // its lowest corner and its size (m)
     float4 grid;    // cells of the pane across and up, cells of the atlas across, the first of them that is its own
     float4 more;    // mm of a sea on it where it stands highest, s, first drop, m of a texel of the height map
-    float4x4 frame; // from the pane's metres (across, up, off the glass) to the world
+    float4x4 frame; // from where its nodes lie to the world
     float4 corners[2];
     float4 view;    // x: 1 over the cells of the atlas up, z: the focal length in pixels, w: how much of it shows
     float4 sweep;   // m: the reach of the arm that swings the blade, where across the pane it swings from, how far a sea has run
+    float4 sheet;   // nodes across and up, the first of them
 };
 
 uint3 wetMix(uint3 v) { // pcg3d, Jarzynski and Olano 2020
@@ -97,6 +98,14 @@ struct GlassVaryings {
     float4 position : SV_Position;
     float2 uv : TEXCOORD0; // m on the pane
 };
+struct PaneVaryings {
+    float4 position : SV_Position;
+    float2 uv : TEXCOORD0;     // m on the pane, rolled out if it is bent
+    float3 at : TEXCOORD1;     // in the world
+    float3 across : TEXCOORD2; // the glass there, in the world
+    float3 up : TEXCOORD3;
+    float3 out_ : TEXCOORD4;
+};
 
 #if defined(QUENCH_ENTRY_fine_vs)
 // The whole pane in the height map.
@@ -133,12 +142,26 @@ float2 fine_fs(GlassVaryings v) : SV_Target0 {
 #endif
 
 #if defined(QUENCH_ENTRY_pane_vs)
-GlassVaryings pane_vs(uint vertex : SV_VertexID) {
-    const float2 p[4] = {corners[0].xy, corners[0].zw, corners[1].xy, corners[1].zw};
-    const uint order[6] = {0u, 1u, 2u, 0u, 2u, 3u};
-    GlassVaryings o;
-    o.uv = p[order[vertex]];
-    o.position = mul(quenchFrame.viewProjStable, mul(frame, float4(o.uv, 0.0008, 1.0)));
+struct Node { // BentGlass::Node
+    float4 at;     // w: across the chart
+    float4 across; // w: up the chart
+    float4 up;
+    float4 out_;
+};
+StructuredBuffer<Node> wetNodes : QUENCH_STORAGE(0);
+
+PaneVaryings pane_vs(uint vertex : SV_VertexID) {
+    const uint wide = uint(sheet.x), quad = vertex / 6u, corner = vertex % 6u;
+    const uint x = quad % (wide - 1u) + (corner == 1u || corner == 2u || corner == 4u ? 1u : 0u),
+               y = quad / (wide - 1u) + (corner == 2u || corner == 4u || corner == 5u ? 1u : 0u);
+    const Node n = wetNodes[uint(sheet.z) + y * wide + x];
+    PaneVaryings o;
+    o.uv = float2(n.at.w, n.across.w);
+    o.at = mul(frame, float4(n.at.xyz + 0.0008 * n.out_.xyz, 1.0)).xyz;
+    o.across = mul((float3x3)frame, n.across.xyz);
+    o.up = mul((float3x3)frame, n.up.xyz);
+    o.out_ = mul((float3x3)frame, n.out_.xyz);
+    o.position = mul(quenchFrame.viewProjStable, float4(o.at, 1.0));
     o.position.z = 0.5 * o.position.w;
     return o;
 }
@@ -205,11 +228,8 @@ bool wetOnPane(float2 p) {
     return true;
 }
 
-// What one sees at a place of the pane. pixel: m of the pane that it stands for.
-float4 wetLook(float2 uv, float pixel) {
-    const float3 across = float3(frame._m00, frame._m10, frame._m20), up = float3(frame._m01, frame._m11, frame._m21),
-                 out_ = float3(frame._m02, frame._m12, frame._m22);
-    const float3 at = mul(frame, float4(uv, 0.0008, 1.0)).xyz;
+// What one sees at a place of the pane, `at` in the world. pixel: m of the pane that it stands for.
+float4 wetLook(float2 uv, float3 at, float3 across, float3 up, float3 out_, float pixel) {
     const float2 here = wetScreen(mul(quenchFrame.viewProjStable, float4(at, 1.0)));
     const float z = wetDepth.SampleLevel(wetPoint, here, 0.0);
     const float away = quenchViewDepth(at);
@@ -316,7 +336,7 @@ float4 wetLook(float2 uv, float pixel) {
 }
 
 // Drops are often smaller than a pixel and bend the view by many of them, so each pixel looks four times.
-float4 pane_fs(GlassVaryings v) : SV_Target0 {
+float4 pane_fs(PaneVaryings v) : SV_Target0 {
     const float2 dx = ddx(v.uv), dy = ddy(v.uv);
     const float pixel = max(length(dx), length(dy));
     const float2 of = (v.uv - room.xy) / 0.005;
@@ -324,10 +344,12 @@ float4 pane_fs(GlassVaryings v) : SV_Target0 {
     if (more.x <= 0.004 && smear <= 0.02 &&
         wetHeight.SampleLevel(wetSmooth, v.uv * place.xy + place.zw, max(log2(pixel / more.w), 0.0) + 1.5).y < 0.002)
         discard;
+    const float3 across = normalize(v.across), up = normalize(v.up), out_ = normalize(v.out_);
     float4 sum = 0.0;
     [unroll] for (uint i = 0u; i < 4u; ++i) {
         const float2 off = float2(i == 0u ? -0.125 : i == 1u ? 0.375 : i == 2u ? 0.125 : -0.375, i == 0u ? -0.375 : i == 1u ? -0.125 : i == 2u ? 0.375 : 0.125);
-        sum += wetLook(v.uv + off.x * dx + off.y * dy, 0.5 * pixel);
+        const float2 by = off.x * dx + off.y * dy;
+        sum += wetLook(v.uv + by, v.at + by.x * across + by.y * up, across, up, out_, 0.5 * pixel);
     }
     return 0.25 * sum;
 }

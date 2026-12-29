@@ -4,6 +4,7 @@
 // comes from the same Saltwind assembly as the bridge and transom locker.
 #include "BoatModule.h"
 #include "BoatWater.h"
+#include "ExpressScreen.h"
 #include "HelmStation.h"
 #include "LampGlares.h"
 #include "RoofPanel.h"
@@ -33,9 +34,12 @@ struct Cruiser {
     static constexpr std::size_t roofPane = 2;
     std::array<BoatModule, 5> panes;
     BoatModule panel, cars; // the arms that move with the roof's pane, and the carriages that lift it
+    BoatModule wipers;            // both, each part on a joint of its own (ExpressWipers)
     std::array<BoatModule, 2> lenses;
     Material paint, teak, running;
     bool within = false; // the eye is in the cabin
+    bool liveGlass = false; // WetGlass.h draws the water on the windscreen and the side panes
+    float swept = -1.f;     // where her blades were last put
 
     LampGlares glares;
 
@@ -77,6 +81,10 @@ struct Cruiser {
                                {{"Cruiser / Fittings", fittings}, {"Cruiser / Stainless", steel}});
             !r)
             return r;
+        if (auto r = wipers.load(scene, "sport-cruiser-wipers", origin,
+                                 {{"Cruiser / Fittings", fittings}, {"Cruiser / Stainless", steel}});
+            !r)
+            return r;
         if (auto r = rig.load(scene, "sport-cruiser-rig", origin,
                               {{"Cruiser / Fittings", fittings}, {"Cruiser / Stainless", steel}});
             !r)
@@ -111,18 +119,23 @@ struct Cruiser {
                                    {sternLight, boatlamps::White}});
     }
 
-    // Unmanned sisters share the meshes, with independent switches and no helm input.
-    quench::Result<void> instanceOf(Scene& scene, const Cruiser& first, Material original, Material enamel,
+    // Unmanned sisters share the meshes, with independent switches and no helm input. calm: their finishes in place of
+    // those that show the seas over the first.
+    quench::Result<void> instanceOf(Scene& scene, const Cruiser& first, std::span<const BoatModule::Swap> calm,
                                     std::array<Material, 2> sides, std::array<Material, 2> dark, Material water,
                                     Material unlit) {
-        paint = first.paint;
-        teak = first.teak;
+        const auto own = [&](Material finish) {
+            const auto swap = std::ranges::find(calm, finish, &BoatModule::Swap::first);
+            return swap == calm.end() ? finish : swap->second;
+        };
+        paint = own(first.paint);
+        teak = own(first.teak);
         running = first.running;
-        shell.instanceOf(scene, first.shell, original, enamel);
+        shell.instanceOf(scene, first.shell, calm);
         for (auto part : {&Cruiser::trim, &Cruiser::glazing, &Cruiser::rig, &Cruiser::guard, &Cruiser::pads,
-                          &Cruiser::scanner, &Cruiser::strips, &Cruiser::panel, &Cruiser::cars})
-            (this->*part).instanceOf(scene, first.*part);
-        for (std::size_t i = 0; i < panes.size(); ++i) panes[i].instanceOf(scene, first.panes[i]);
+                          &Cruiser::scanner, &Cruiser::strips, &Cruiser::panel, &Cruiser::cars, &Cruiser::wipers})
+            (this->*part).instanceOf(scene, first.*part, calm);
+        for (std::size_t i = 0; i < panes.size(); ++i) panes[i].instanceOf(scene, first.panes[i], calm);
         for (std::size_t i = 0; i < lenses.size(); ++i) lenses[i].instanceOf(scene, first.lenses[i], sides[i], dark[i]);
         wash.instanceOf(scene, first.wash, water, unlit);
         return glares.load(scene, {{masthead, boatlamps::Mast}});
@@ -135,6 +148,7 @@ struct Cruiser {
         for (auto& pane : panes) pane.hide(scene);
         panel.hide(scene);
         cars.hide(scene);
+        wipers.hide(scene);
         rig.hide(scene);
         guard.hide(scene);
         pads.hide(scene);
@@ -146,7 +160,7 @@ struct Cruiser {
     }
 
     void pose(Scene& scene, const glm::mat4& model, const RoofPanel::Pose& roof, V eye, float angle, bool inside,
-              bool lit, const boatlamps::Switches& switches) {
+              bool lit, const boatlamps::Switches& switches, float sweep = 0.f) {
         // Load the fine running surface only close to the skin. Use distance
         // to the keel segment so neither end switches levels prematurely.
         const V axis(model[2]);
@@ -169,6 +183,12 @@ struct Cruiser {
             std::abs(seat.x) < 1.35f && seat.y > 1.f && seat.y < 2.4f && seat.z < 3.7f && seat.z > 3 * seat.y - 7.3f;
         // The print lies a millimetre and a half behind each pane, and each lens in its pod: one level for all of them.
         glazing.pose(scene, model, roofRange * 2.35f);
+        const bool changed = wipers.lod != glazing.lod;
+        wipers.poseCut(scene, model, glazing.lod);
+        if (wipers.lod >= 0 && (changed || swept != sweep)) {
+            wipers.bend(scene, ExpressWipers::get().palette(sweep), changed);
+            swept = sweep;
+        }
         const auto slid = model * roof.glass;
         panel.poseCut(scene, slid, glazing.lod);
         cars.poseCut(scene, model * roof.cars, glazing.lod);
@@ -189,20 +209,24 @@ struct Cruiser {
     }
 
     // The water on her. sea: InstanceDesc::custom of the painted finishes, whose shader also needs the sea's colour.
-    void spray(Scene& scene, const boatwater::Finishes& finishes, const boatwater::Coat& coat, glm::vec4 sea) const {
+    // seas: what comes over her bow. On the painted finishes it rides in their materials (WaterSection::wetSport).
+    void spray(Scene& scene, const boatwater::Finishes& finishes, const boatwater::Coat& coat, glm::vec4 sea,
+               const boatwater::Seas* seas = nullptr, double now = 0.) const {
         if (shell.lod < 0 || trim.lod < 0) return;
-        for (const auto* part : {&trim, &glazing, &rig, &guard, &pads, &panel, &cars})
-            finishes.pour(scene, *part, coat);
+        for (const auto* part : {&trim, &glazing, &rig, &guard, &pads, &panel, &cars, &wipers})
+            finishes.pour(scene, *part, coat, seas, now);
         for (auto part : shell.cuts[shell.lod]) scene.setInstanceColor(part.instance, glm::vec4(1), sea);
         for (auto part : trim.cuts[trim.lod])
             if (part.surface == teak) scene.setInstanceColor(part.instance, glm::vec4(1), sea);
         if (glazing.lod < 0) return;
         for (auto part : glazing.cuts[glazing.lod])
             if (part.surface == paint) scene.setInstanceColor(part.instance, glm::vec4(1), sea);
-        for (const auto& pane : panes)
-            if (pane.lod >= 0)
-                for (auto part : pane.cuts[pane.lod])
-                    scene.setInstanceColor(part.instance, glm::vec4(1), coat.custom(0.f, within ? -1.f : 0.f));
+        for (std::size_t i = 0; i < panes.size(); ++i) {
+            if (panes[i].lod < 0) continue;
+            auto water = coat.custom(0.f, within ? -1.f : 0.f);
+            if (liveGlass && i != roofPane) water.z = -1.f - water.z; // the shader leaves these alone
+            for (auto part : panes[i].cuts[panes[i].lod]) scene.setInstanceColor(part.instance, glm::vec4(1), water);
+        }
     }
 };
 } // namespace demo

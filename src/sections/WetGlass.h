@@ -34,6 +34,8 @@ public:
         float texel = .0006f;     // m, of the map of heights
         glm::uvec2 at{};          // its place in that map
         std::uint32_t column = 0; // its first in the map of cells
+        BentGlass::Sheet whole, open; // where it lies: all of it, and what one sees through from the inside
+        std::uint32_t node = 0;       // the first of them in the buffer
         bool there() const { return water.columns() > 0; }
         glm::uvec2 texels() const {
             return glm::uvec2(glm::ceil(glm::vec2(water.columns(), water.rows()) * (WetPane::cell / texel)));
@@ -44,15 +46,6 @@ public:
     float clock = 0.f;              // s
     std::array<bool, panes> seen{}; // in the last frame
 
-    void fit(int i, const std::array<P, 4>& corners, const std::array<P, 4>& clear, P sweep, float texel = .0006f) {
-        auto& p = pane[std::size_t(i)];
-        p.water = WetPane(corners, std::uint32_t(i));
-        p.corners = corners;
-        p.clear = clear;
-        p.sweep = sweep;
-        p.texel = texel;
-        m_laid = false;
-    }
     // For the glass of a boat. The panes she lacks stay empty.
     void fit(const BoatGlass& boat) {
         for (std::size_t i = 0; i < pane.size(); ++i) {
@@ -60,9 +53,23 @@ public:
                 pane[i] = {};
                 continue;
             }
-            const auto& p = boat.panes[i];
-            fit(int(i), p.corners, p.clear, p.wiper ? P(p.wiper->reach, p.wiper->carry) : P(1.f, 0.f), p.texel);
+            const auto& from = boat.panes[i];
+            auto& p = pane[i];
+            p.water = WetPane(from.bent ? std::span<const P>(from.bent->outline) : std::span<const P>(from.corners),
+                              std::uint32_t(i));
+            p.corners = from.corners;
+            p.clear = from.clear;
+            p.sweep = from.sweep();
+            p.texel = from.texel;
+            p.whole = from.bent ? from.bent->whole : BentGlass::Sheet::flat(from.corners);
+            p.open = from.bent ? from.bent->clear : BentGlass::Sheet::flat(from.clear);
+            // The other half of a windscreen in two goes on beyond the middle line, so a view bent across it is good.
+            if (from.pantograph)
+                for (auto* c : {&p.corners, &p.clear})
+                    for (const std::size_t k : {from.side > 0 ? 0u : 1u, from.side > 0 ? 3u : 2u})
+                        (*c)[k].x -= from.side * .5f;
         }
+        m_laid = false;
     }
     bool ready() const { return !m_failed && pane[0].there(); }
 
@@ -80,6 +87,8 @@ public:
         if (!upload(c.commands, count)) return;
 
         std::array<Block, panes> blocks;
+        std::array<std::uint32_t, panes> vertices{};
+        std::array<bool, panes> far{}; // seen from its inner side
         for (int i = 0; i < panes; ++i) {
             const auto& p = pane[std::size_t(i)];
             auto& b = blocks[std::size_t(i)];
@@ -91,9 +100,14 @@ public:
             b.grid = V4(p.water.columns(), p.water.rows(), m_cellSize.x, p.column);
             b.more = V4(p.water.sheet(), clock, i * int(kDrops), p.texel);
             b.frame = p.frame;
-            const bool within =
-                glm::dot(glm::vec3(c.frame.cameraPos) - glm::vec3(p.frame[3]), glm::vec3(p.frame[2])) < 0.f;
+            const auto& mid = p.whole.node(p.whole.columns / 2, p.whole.rows / 2);
+            const glm::vec3 on(p.frame * V4(mid.at, 1)), ahead = glm::mat3(p.frame) * mid.out;
+            const bool within = glm::dot(glm::vec3(c.frame.cameraPos) - on, ahead) < 0.f;
+            far[std::size_t(i)] = within;
             const auto& open = within ? p.clear : p.corners;
+            const auto& sheet = within ? p.open : p.whole;
+            b.sheet = V4(sheet.columns, sheet.rows, p.node + (within ? p.whole.nodes.size() : 0u), 0.f);
+            vertices[std::size_t(i)] = std::uint32_t(6 * (sheet.columns - 1) * (sheet.rows - 1));
             b.corners = {V4(open[0], open[1]), V4(open[2], open[3])};
             const float focal = .5f * float(c.height) *
                                 glm::length(glm::vec3(c.frame.viewProjStable[0][1], c.frame.viewProjStable[1][1],
@@ -130,14 +144,18 @@ public:
             pass.bindSampler(quench::ShaderStage::Fragment, 1, {m_cells, m_smooth});
             pass.bindSampler(quench::ShaderStage::Fragment, 2, {depth, m_point});
             pass.bindSampler(quench::ShaderStage::Fragment, 3, {m_behind, m_smooth});
+            const BufferRef nodes = m_nodes;
+            pass.bindStorageBuffers(quench::ShaderStage::Vertex, 0, {&nodes, 1});
             pass.pushUniforms(quench::ShaderStage::Vertex, 0, c.frame);
             pass.pushUniforms(quench::ShaderStage::Fragment, 0, c.frame);
-            for (int i = 0; i < panes; ++i) {
-                if (!seen[std::size_t(i)]) continue;
+            // From outside, the panes on the far side show their inner faces through those on the near one.
+            for (int k = 0; k < 2 * panes; ++k) {
+                const int i = k % panes;
+                if (!seen[std::size_t(i)] || far[std::size_t(i)] != (k < panes)) continue;
                 const auto& b = blocks[std::size_t(i)];
                 pass.pushUniforms(quench::ShaderStage::Vertex, 1, b);
                 pass.pushUniforms(quench::ShaderStage::Fragment, 1, b);
-                pass.draw(6);
+                pass.draw(vertices[std::size_t(i)]);
             }
         }
         c.commands.endTiming();
@@ -155,24 +173,30 @@ private:
         V4 place, room, grid, more;
         glm::mat4 frame;
         std::array<V4, 2> corners;
-        V4 view, sweep;
+        V4 view, sweep, sheet;
+    };
+    struct Node {
+        V4 at, across, up, out; // the first two with a place on the chart
     };
     quench::gpu::GraphicsPipeline m_drop, m_fine, m_glass;
     quench::gpu::TextureFormat m_format = quench::gpu::TextureFormat::Invalid;
     quench::gpu::Texture m_heights, m_cells, m_behind;
-    quench::gpu::Buffer m_drops;
+    quench::gpu::Buffer m_drops, m_nodes;
     quench::gpu::TransferBuffer m_staging;
     quench::gpu::Sampler m_point, m_smooth;
     glm::uvec2 m_mapSize{}, m_cellSize{}, m_behindSize{};
     bool m_failed = false, m_laid = false; // m_laid: the maps have the size of the panes
+    std::uint32_t m_nodeCount = 0;
+    bool m_placed = false; // the nodes are in their buffer
     std::vector<P> m_places;               // of the links, as they are drawn
     std::vector<float> m_widths, m_heightsOf;
     std::vector<int> m_from; // the link before each
 
     static bool inView(const Pane& p, const glm::mat4& clip) {
         glm::vec3 low(1e9f), high(-1e9f);
-        for (const auto& corner : p.corners) {
-            const V4 at = clip * (p.frame * V4(corner, 0, 1));
+        const glm::mat4 all = clip * p.frame;
+        for (const auto& node : p.whole.nodes) {
+            const V4 at = all * V4(node.at, 1);
             if (at.w < .05f) return true; // beside the eye
             low = glm::min(low, glm::vec3(at) / at.w);
             high = glm::max(high, glm::vec3(at) / at.w);
@@ -281,7 +305,8 @@ private:
             }
             count[std::size_t(i)] = n;
         }
-        auto* cells = reinterpret_cast<std::uint8_t*>(bytes.data()) + panes * kDrops * sizeof(Drop);
+        constexpr std::size_t cellsAt = panes * kDrops * sizeof(Drop);
+        auto* cells = reinterpret_cast<std::uint8_t*>(bytes.data()) + cellsAt;
         for (int i = 0; i < panes; ++i) {
             if (!seen[std::size_t(i)]) continue;
             const auto& water = pane[std::size_t(i)].water;
@@ -299,6 +324,15 @@ private:
                     out[3] = byte(cell.film * thick);
                 }
         }
+        const std::size_t nodesAt = cellsAt + 4u * std::size_t(m_cellSize.x) * m_cellSize.y;
+        if (!m_placed) {
+            auto* node = reinterpret_cast<Node*>(bytes.data() + nodesAt);
+            for (const auto& p : pane)
+                if (p.there())
+                    for (const auto* sheet : {&p.whole, &p.open})
+                        for (const auto& n : sheet->nodes)
+                            *node++ = {V4(n.at, n.uv.x), V4(n.across, n.uv.y), V4(n.up, 0), V4(n.out, 0)};
+        }
         m_staging.unmap();
         auto copy = commands.beginCopyPass();
         bool first = true;
@@ -308,7 +342,10 @@ private:
                 copy.upload(m_staging, at, m_drops, at, count[std::size_t(i)] * std::uint32_t(sizeof(Drop)), first);
                 first = false;
             }
-        copy.upload(m_staging, std::uint32_t(panes * kDrops * sizeof(Drop)), TextureRegion{.texture = m_cells}, true);
+        copy.upload(m_staging, std::uint32_t(cellsAt), TextureRegion{.texture = m_cells}, true);
+        if (!m_placed)
+            copy.upload(m_staging, std::uint32_t(nodesAt), m_nodes, 0, m_nodeCount * std::uint32_t(sizeof(Node)), true);
+        m_placed = true;
         return true;
     }
 
@@ -348,12 +385,16 @@ private:
             m_behind = {};
         }
         if (!m_laid) {
-            // The windscreen of the Squall fills the first row, the windows of a side each of the others.
+            // Row by row, in the order of the table.
             m_mapSize = m_cellSize = {};
             glm::uvec2 at(0);
             std::uint32_t row = 0;
+            m_nodeCount = 0;
+            m_placed = false;
             for (auto& p : pane) {
                 if (!p.there()) continue;
+                p.node = m_nodeCount;
+                m_nodeCount += std::uint32_t(p.whole.nodes.size() + p.open.nodes.size());
                 const auto size = p.texels() + kGap;
                 if (at.x + size.x > kWidest) at = {0, at.y + row}, row = 0;
                 p.at = at + 4u;
@@ -378,8 +419,12 @@ private:
                 !keep(m_drops, device.createBuffer({.usage = BufferUsage::GraphicsStorageRead,
                                                     .size = std::uint32_t(panes * kDrops * sizeof(Drop)),
                                                     .name = "Drops on the windscreen"})) ||
+                !keep(m_nodes, device.createBuffer({.usage = BufferUsage::GraphicsStorageRead,
+                                                    .size = m_nodeCount * std::uint32_t(sizeof(Node)),
+                                                    .name = "Places of the panes"})) ||
                 !keep(m_staging, device.createTransferBuffer({.size = std::uint32_t(panes * kDrops * sizeof(Drop)) +
-                                                                      4u * m_cellSize.x * m_cellSize.y,
+                                                                      4u * m_cellSize.x * m_cellSize.y +
+                                                                      m_nodeCount * std::uint32_t(sizeof(Node)),
                                                               .name = "Water for the windscreen"})) ||
                 !keep(m_point, device.createSampler({.minFilter = Filter::Nearest,
                                                      .magFilter = Filter::Nearest,

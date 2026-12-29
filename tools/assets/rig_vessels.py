@@ -143,6 +143,42 @@ def bind_gate(blob, member, index, lod):
     return skin(blob, member, bones, [identity] * len(bones), carrier=lambda i, p, uv: names.index(parts[i]))
 
 
+WIPER = "Lever", "Arm", "Crank", "Link", "Yoke", "Middle", "Lower", "Upper"
+
+
+def bind_wipers(blob, member, lod):
+    """Carry the parts of both wipers of the Sport Cruiser, the starboard ones first.
+
+    Saltwind adds ten times the number of the part to the first texture coordinate. That goes out again here.
+    src/sections/ExpressScreen.h moves the joints as Saltwind's Library/express_motion.py does.
+    """
+    size, = struct.unpack_from("<I", blob, 12)
+    doc, data = json.loads(blob[20:20+size]), bytearray(blob[28+size:])
+    node, = (n for n in doc["nodes"] if n["name"] == member)
+    joints = []
+    for prim in doc["meshes"][node["mesh"]]["primitives"]:
+        rows = []
+        for name in ("POSITION", "TEXCOORD_0"):
+            a = doc["accessors"][prim["attributes"][name]]
+            view = doc["bufferViews"][a["bufferView"]]
+            step = view.get("byteStride", 12 if name == "POSITION" else 8)
+            rows.append([view.get("byteOffset", 0) + a.get("byteOffset", 0) + i*step for i in range(a["count"])])
+        for p, uv in zip(*rows, strict=True):
+            (x,), (u,) = struct.unpack_from("<f", data, p), struct.unpack_from("<f", data, uv)
+            part = math.floor(u/10 + .5) - 1
+            if not 0 <= part < len(WIPER) or x == 0:
+                raise ValueError(f"{member} LOD {lod}: invalid part {part} at {x}")
+            struct.pack_into("<f", data, uv, u - 10*(part + 1))
+            joints.append(part + (len(WIPER) if x < 0 else 0))
+    want = {"Arm", "Middle", "Lower", "Upper"} | (set() if lod > 2 else {"Link", "Yoke"}) | (set() if lod > 1 else {"Lever", "Crank"})
+    if set(joints) != {i + side for i, name in enumerate(WIPER) if name in want for side in (0, len(WIPER))}:
+        raise ValueError(f"{member} LOD {lod}: only the parts {sorted(set(joints))}")
+    bones = [dict(name=f"{side} {part}") for side in ("Starboard", "Port") for part in WIPER]
+    identity = [float(i % 5 == 0) for i in range(16)]
+    each = iter(joints)
+    return skin(blob[:28+size] + bytes(data), member, bones, [identity] * len(bones), carrier=lambda i, p, uv: next(each))
+
+
 def lead_with(blob, label):
     """Put the finish `label` first in the list of materials. The cooker orders the parts of a model by it, rigid ones
     first, and the game finds the displays of the Squall there."""

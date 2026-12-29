@@ -194,10 +194,10 @@ drives on the speedboat when sizing per-engine state and effects.
 
   [Listen to the water](README.md#listen-to-the-water) · [Contact](src/sections/WaveContact.h) · [Sound rules](AGENTS.md#water-against-the-hull)
 
-- [ ] **Rain, runoff and working wipers across the fleet.** Squall 33 and Angler have the running water, the wet view and the wipers.
+- [ ] **Rain, runoff and working wipers across the fleet.** Squall 33, Angler and Sport Cruiser have the running water, the wet view and the wipers.
   Bring them to the other boats one at a time, each with the [boat-water skill](.agents/skills/boat-water/SKILL.md) and a table in
-  [`BoatGlass.h`](src/sections/BoatGlass.h). After the new boats, go on with the helm of Sport Cruiser. Her [wipers stay parked](devlog/2026-12-22.md#the-sport-cruisers-glasshouse), and the
-  [shared drops](README.md#water-on-the-boats) on her glass form and dry in place.
+  [`BoatGlass.h`](src/sections/BoatGlass.h). Jet 190 and Bowrider come next. They have no wipers, and the water has
+  to go with the gate in their windscreens. Then take every boat through rain and look at the drops on her.
 
   - [ ] **Record the view from the wheel.** Match real footage of a marine windscreen in drizzle, heavy rain
     and spray, at rest and under way. Compare the same angles from inside and outside, by day and against
@@ -220,11 +220,8 @@ drives on the speedboat when sizing per-engine state and effects.
   - [ ] **Carry runoff onto the hull and deck.** Follow the curves of the hull and catch the light along wet
     tracks on paint and steel. Leave a film on vinyl and let teak and canvas darken. Check rounded edges,
     seams, sheltered seats and dry instruments in low sun, rain and spray.
-  - [ ] **Make the blades work.** Separate Sport Cruiser's [parked pantographs](assets_src/vessels/CREDITS.md#L214-L224)
-    in Saltwind. Use the maker's travel, speeds and parking behaviour. Drive the links and the clearing
-    from the same motion. Sweep the rubber edge between successive positions, including reversals. Push water
-    to the ends of the stroke, leave a thin film and let drops build up again. Check the untouched corners,
-    the return stroke and a stop during a sweep. Apply the system to each boat fitted with wipers.
+  - [x] **Make the blades work.** Squall 33, Angler and Sport Cruiser have wipers that work, each from
+    [one motion](README.md#water-on-the-windscreen) for the picture and the clearing. No other boat of the fleet is fitted with them.
   - [ ] **Finish the wipers of Squall 33.** They run in the game and clear [the water on her glass](README.md#water-on-the-windscreen).
     - [ ] Source the sound of the motor and the rubber, wet and dry, and get it approved.
     - [ ] Let the roof visor shelter the upper edge of the glass.

@@ -380,6 +380,10 @@ set(cruiser_vessels
     vessels/sport-cruiser-wheel-lod1.glb
     vessels/sport-cruiser-wheel-lod2.glb
     vessels/sport-cruiser-wheel-lod3.glb
+    vessels/sport-cruiser-wipers-lod0.glb
+    vessels/sport-cruiser-wipers-lod1.glb
+    vessels/sport-cruiser-wipers-lod2.glb
+    vessels/sport-cruiser-wipers-lod3.glb
     vessels/motor-yacht-gear-lod0.glb
     vessels/motor-yacht-gear-lod1.glb
     vessels/motor-yacht-gear-lod2.glb

@@ -54,8 +54,10 @@ struct Cabin {
     float foot = 0.f, aft = 0.f;  // z: where the windscreen stands and where the roof ends
     float sill = 0.f, rake = 0.f; // the windscreen starts at this height and leans aft by so much for each metre up
     float top = 0.f;              // under the roof
+    bool express = false;         // that of the Sport Cruiser, with curved walls: expressIndoors in the shader
     // For MaterialDesc::params[1].yzw, in whole centimetres (boatIndoors in the shader).
     glm::vec3 packed() const {
+        if (express) return {-1, 0, 0};
         const auto cm = [](float v) { return std::round(100.f * v); };
         return {cm(foot) + 2048.f + 4096.f * cm(sill), cm(aft) + 2048.f + 4096.f * cm(rake),
                 cm(half) + 1024.f * cm(top)};
@@ -63,6 +65,7 @@ struct Cabin {
 };
 
 // Without a waterline: in the frame of the boat herself, for the finishes that the harbour's shader draws.
+inline constexpr Cabin sportHouse{.express = true};
 inline constexpr Hull bowrider{3.2f}, sport{4.6f}, angler{4.4f}, pilot{5.85f}, yacht{20.f};
 
 // The models under vessels/ by the boat they belong to. Their origin is where FleetBoat::origin puts it.
@@ -109,7 +112,7 @@ inline void finish(MaterialDesc& m, SurfaceId surface, const Hull& boat, std::st
     // The blend tells a pane. An opaque paint can carry anything in the alpha of its texture.
     const bool pane = m.blend == quench::render::BlendMode::AlphaBlend;
     m.params[1].x = pane ? paneCode : float(what);
-    if (!pane && in.half > 0.f) m.params[1] = glm::vec4(m.params[1].x, in.packed());
+    if (!pane && (in.half > 0.f || in.express)) m.params[1] = glm::vec4(m.params[1].x, in.packed());
     reach(m, boat);
 }
 inline void finish(MaterialDesc& m, SurfaceId surface, const Hull& boat) { finish(m, surface, boat, m.name); }
@@ -194,11 +197,13 @@ struct Seas {
         lamps.w += 2048.f * float(w);
         return lamps;
     }
-    // The same two numbers for MaterialDesc::params[3], where a finish needs its InstanceDesc::custom for itself.
+    // The same two numbers for MaterialDesc::params, where a finish needs its InstanceDesc::custom for itself.
     glm::vec2 apart(double now) const {
         const auto both = over(glm::vec4(0), now);
         return {both.x, both.w};
     }
+    // And both in one, for a finish with a single number to spare (seasOf in the shader).
+    static float single(glm::vec2 apart) { return apart.x + 2.f * apart.y; }
 };
 
 // The finishes of a scene that read the water from their instances.
@@ -207,11 +212,13 @@ struct Finishes {
 
     void add(quench::render::MaterialId id) { ids.push_back(id); }
     // part: a BoatModule.
-    void pour(quench::render::Scene& scene, const auto& part, const Coat& coat) const {
+    void pour(quench::render::Scene& scene, const auto& part, const Coat& coat, const Seas* seas = nullptr,
+              double now = 0.) const {
         if (part.lod < 0) return;
+        const auto custom = seas ? seas->over(coat.custom(), now) : coat.custom();
         for (const auto& cut : part.cuts[part.lod])
             if (std::find(ids.begin(), ids.end(), cut.surface) != ids.end())
-                scene.setInstanceColor(cut.instance, glm::vec4(1), coat.custom());
+                scene.setInstanceColor(cut.instance, glm::vec4(1), custom);
     }
 };
 

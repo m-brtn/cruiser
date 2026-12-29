@@ -218,9 +218,28 @@ BoatSeas boatSeas(float4 custom) {
     return o;
 }
 
+// Two numbers in one (Seas::single): what InstanceDesc::custom would carry in x and w.
+float2 seasOf(float single) {
+    const float x = fmod(single,4096.0);
+    return float2(x,0.5*(single-x));
+}
+
+// The wheelhouse of the Sport Cruiser, a few centimetres inside her glass: it is curved, leans in towards the roof and
+// narrows towards the windscreen. Measured on the model, in the frame of the boat.
+static bool boatExpress = false;
+float expressIndoors(float3 p) {
+    const float x = abs(p.x), x2 = x*x;
+    const float screen = -2.95+2.48*max(p.y-1.79,0.0)+0.16*x2*x2;
+    const float wall = 1.45-max(p.y-1.55,0.0)*(0.15+0.13*max(1.0-p.z,0.0));
+    const float roof = 2.56-0.1*x2-0.2*max(0.3-p.z,0.0);
+    if (p.y < 0.6 || p.y > roof || x > wall || p.z < screen) return 0.0;
+    return 1.0-smoothstep(0.0,2.6,p.z-3.9);
+}
+
 // Where no sea gets to: 1 in her wheelhouse, less in its lee (boatwater::Cabin). A shader whose
 // materials carry the cabin in params[1].yzw defines BOAT_CABIN.
 float boatIndoors(float3 p, float4 boat) {
+    [branch] if (boatExpress) return expressIndoors(p);
 #if defined(BOAT_CABIN)
     const uint3 m = uint3(quenchMaterial.params[1].yzw+0.5);
     if (m.z == 0u) return 0.0;
@@ -526,6 +545,11 @@ WaterSheet boatSea(inout QuenchSurface s, QuenchSurfaceInput i, float kind, floa
     s.coatReflectance = lerp(s.coatReflectance,0.02,w.cover);
 #endif
     return w;
+}
+
+// How much of a mirror a finish is that seas run over, for the filters of the sun.
+float boatGloss(QuenchSurface s) {
+    return boatAir >= 0.0 ? 1.0-smoothstep(0.12,0.35,s.coat > 0.05 ? s.coatRoughness : s.roughness) : 0.0;
 }
 
 // The same on a pane one looks through. The shading cannot bend the view behind it. But a drop on glass is a strong lens

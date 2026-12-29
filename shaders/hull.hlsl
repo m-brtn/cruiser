@@ -20,7 +20,7 @@
 // but on a pane and on the lacquer of a boat that seas run over it stood as a white glare.
 static float hullGloss = 0.0;
 float hullSun(QuenchSurfaceInput i,float outside) {
-    const float mirror = quenchMaterial.params[1].x == WATER_PANE ? 1.0 : (boatAir >= 0.0 ? hullGloss : 0.0);
+    const float mirror = quenchMaterial.params[1].x == WATER_PANE ? 1.0 : hullGloss;
     outside *= 1.0-mirror*smoothstep(0.5,0.9,quenchFrame.overcast.w);
     return onStands(i.world) ? outside*roomSun(roomPoint(i.world,assembly),assembly) : outside;
 }
@@ -66,13 +66,14 @@ QuenchSurface hull(QuenchSurfaceInput i) {
     if (live) i.custom.z = -1.0-i.custom.z;
     QuenchSurface s = quenchStandardSurface(i);
     livery(s,i);
+    boatExpress = quenchMaterial.params[1].y < -0.5;
     if (quenchMaterial.params[1].x == WATER_PANE && quenchMaterial.params[1].y > .5) dottedPrint(s,i);
     if (quenchMaterial.params[1].x == WATER_PANE) {
         if (!live) glassWater(s,i,quenchMaterial.params[2],i.custom);
     } else {
         boatSea(s,i,quenchMaterial.params[1].x,quenchMaterial.params[2],i.custom);
         boatWater(s,i,quenchMaterial.params[1].x,quenchMaterial.params[2],i.custom.yz);
-        hullGloss = 1.0-smoothstep(0.12,0.35,s.coat > 0.05 ? s.coatRoughness : s.roughness);
+        hullGloss = boatGloss(s);
     }
     return s;
 }

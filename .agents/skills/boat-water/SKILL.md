@@ -13,7 +13,8 @@ Read [the plan](../../../plan.md) and the rules on [water on the boats](../../..
 [water on a windscreen](../../../AGENTS.md#water-on-a-windscreen) and
 [the preparation of a model](../../../AGENTS.md#preparing-boats-for-rain-and-wipers). They hold what the maintainer
 rejected. This guide has the order of work, what to measure and where the code still knows only one boat.
-Work from the game root. Squall 33 is the reference for all of it, and Angler for an open boat with a console under a hardtop.
+Work from the game root. Squall 33 is the reference for all of it, Angler for an open boat with a console under a hardtop, and Sport Cruiser
+for a curved windscreen and for a boat drawn as `BoatModule` parts.
 
 ## Decide how far she goes
 
@@ -89,11 +90,13 @@ Saltwind's (x, y, z) is (x, z, -y) in the game. Measure on level 0 with a script
    console of an open boat is one too, down to the backs of the seats, or the sea runs over the dash and the wheel.
 2. Look at what her shader does with `custom.x` and `custom.w`. The seas ride there on top of the heading, which stays below 1, and the lamp
    switches, which stay below 2048. The boats drawn by `sand.hlsl` carry the packed colour of the sea in `custom.x`. There
-   the seas ride in `params[3].xy` of a material that belongs to the player's boat alone (`Seas::apart`, `wetAngler` in
-   `WaterSection.cpp`). A moored sister keeps the shared one.
+   the seas ride as one number (`Seas::single`, `seasOf` in the shader) in a free place of `params`, in a material that belongs to the
+   player's boat alone (`wetAngler`, `wetSport` in `WaterSection.cpp`). A moored sister keeps the shared one. `params[3]` is not free on a
+   finish with `waterLight`: the renderer writes over it within 105 m, and the paint stays dry without any error.
 3. Her shader calls `boatSea` with the whole of `custom`, ahead of `boatWater`. The house arrives in `params[1].yzw`, and only a shader
    that defines `BOAT_CABIN` reads it. Check that these three numbers are free in her materials.
-4. Pass `Seas::over` to each member that `hull.hlsl` draws: `FleetBoat::drench` for Squall 33, `floatFleet` for Angler.
+4. Pass `Seas::over` to each member that `hull.hlsl` draws: `FleetBoat::drench` for Squall 33, `floatFleet` for Angler, `Cruiser::spray`
+   for Sport Cruiser.
 5. Add her to `WaterSection::hasWipers`. It gates the seas, the water on the glass and the switch. For a boat without wipers part
    these three first.
 6. Send a sea of 1.6 and one of 2.5 mm. How high a sea gets follows its size, and a hardtop 2.6 m up takes only the largest.
@@ -103,8 +106,10 @@ Saltwind's (x, y, z) is (x, z, -y) in the game. Measure on level 0 with a script
 `WetPane` follows the water in metres of a pane and knows no boat. `WetGlass` draws it after the temporal filter. What a boat
 brings is geometry.
 
-1. **Look at the shape first.** A pane is flat. `WetPane` takes any outline, `WetGlass` draws four corners. Bowrider and Jet 190
-   have curved wings and a gate between them. Those need work on both files. Say so before starting, and never flatten the glass.
+1. **Look at the shape first.** A flat pane is four corners. A curved one gets a chart in metres over the outer face
+   ([`BentGlass.h`](../../../src/sections/BentGlass.h)) and a sheet of nodes that `WetGlass` draws. The pull of the water and the wind turn along
+   it (`Pane::along`, `Pane::turns`). Sport Cruiser's screen is [`ExpressScreen.h`](../../../src/sections/ExpressScreen.h), checked by `express_screen`.
+   Never flatten the glass. Keep the nodes within a millimetre or two of the exported face, or the water floats beside its frame.
 2. **Outlines.** Four corners on the outer face, against the clock seen from outside, with axes across to the right, up along the glass and off it.
    Let `wet_pane` compare them with the exported panes at every level, as it does for `SideGlass`.
 3. **The front.** Find where the air parts (`still`) and how far it is from there to the edge of the whole front, pillars
@@ -166,8 +171,8 @@ Measure the frame dry and wet at 1080p in the same session, from astern and from
 ## Verify
 
 ```sh
-ctest --preset release -j1 -R '^(boat_water|wet_pane|cockpit_clearance)$'
-ctest --preset release -j1 -R '^(water_drops|water_wipers|water_squall|water_squall_touch|water_angler_wiper|water_angler_touch|isles_squall)$'
+ctest --preset release -j1 -R '^(boat_water|wet_pane|express_screen|cockpit_clearance)$'
+ctest --preset release -j1 -R '^(water_drops|water_wipers|water_squall|water_squall_touch|water_angler_wiper|water_angler_touch|water_express_wiper|water_express_touch|isles_squall)$'
 ```
 
 The second line starts the game. Run one at a time and add the scenarios of the boat at hand. After stage 2 add `isles_slam`.
