@@ -15,6 +15,7 @@
 
 #include <algorithm>
 #include <array>
+#include <chrono>
 #include <memory>
 #include <optional>
 #include <span>
@@ -69,10 +70,13 @@ private:
     quench::Result<void> makePage(quench::gpu::Device& device, quench::gpu::TextureFormat format);
     void go(State state);
     void layout(const quench::app::App& app);
+    void layoutPhone(quench::ui::Rect safe);
+    glm::vec2 studioView() const;
     void choose(quench::app::App& app);
     void act(quench::app::App& app, int item, int part, int way);
     void show(bool settings);
     void load(quench::app::App& app); // the work in slices
+    void warmFrame(quench::app::App& app);
     bool prepareBehind(quench::app::App& app, glm::uvec2 size);
     void renderPage(quench::app::Frame& frame);
     void renderBehind(quench::app::App& app, quench::gpu::CommandBuffer& commands);
@@ -81,6 +85,7 @@ private:
     int navItems() const;
     static constexpr int kCustomizeRow = SelectScene;
     static constexpr int kBackRow = SelectBoat;
+    int firstItem() const { return m_single && m_page != Page::Home ? kBackRow : Start; }
     int pageItems() const;                                 // still drawn while the graphics page fades in
     int items() const;                                     // cards on the page in front, on the settings page also Back
     quench::ui::Rect item(int i) const;                    // where they can be pressed
@@ -112,7 +117,7 @@ private:
     std::unique_ptr<BoatShow> m_show;
     MenuChart m_chart;
     bool showingStudio() const;
-    bool emptyPool() const { return m_page == Page::Home || m_page == Page::Conditions; }
+    bool poolBackdrop() const { return m_page == Page::Home || m_page == Page::Conditions; }
     bool showingChart() const;
     bool onMap() const { return m_page == Page::Scenes || m_page == Page::Conditions; }
     bool canCustomize() const { return m_page == Page::Boats || m_page == Page::Scenes; }
@@ -125,6 +130,8 @@ private:
     quench::audio::SoundHandle m_mouseCue{};
     float m_mouseCooldown = 0;
     glm::vec2 m_title{};
+    glm::vec2 m_browseView{}, m_paintView{}; // vertical bounds in window points
+    quench::ui::Rect m_paintHeading{};
     quench::ui::Rect m_specs{};
     float m_arrowLit[kCells]{};
     MenuGlass m_glass;
@@ -140,6 +147,9 @@ private:
     double m_compiling = 0;          // seconds the pipelines took: long on a first start, nothing after it
     double m_longest = 0;            // the longest slice, seconds
     int m_hidden = 0;                // frames of the game nobody saw
+    std::chrono::steady_clock::time_point m_loadBegan;
+    double m_warmSince = 0, m_mostPending = 1;
+    int m_readyFrames = 0;
     quench::gpu::GraphicsPipeline m_pipeline;
     quench::gpu::TextureFormat m_format{};
     quench::gpu::Sampler m_sampler;
@@ -151,6 +161,7 @@ private:
     Sizes m_size;
     float m_waveUnit = 1.f; // of the squares, which grow with the window
     glm::vec2 m_window{0};
+    glm::vec3 m_sails{}; // centre x, waterline and height in fractions of the window
     bool m_rows = false; // an option's name and values in one line
     std::array<quench::ui::Rect, Cards> m_cards{};
     std::array<quench::ui::Rect, kCells> m_arrows{};

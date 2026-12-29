@@ -1,6 +1,7 @@
 #if defined(__APPLE__)
 #define _XOPEN_SOURCE 700
 #define _DARWIN_C_SOURCE
+#include <TargetConditionals.h>
 #endif
 
 #include "Slices.h"
@@ -13,7 +14,9 @@
 #include <thread>
 #include <utility>
 
-#if (defined(__APPLE__) || defined(__linux__)) && !defined(__EMSCRIPTEN__)
+// On iOS swapcontext can return without entering the loader. No studio
+// is made, and stop() then waits forever. Use the inline path there.
+#if (defined(__APPLE__) && TARGET_OS_OSX) || (defined(__linux__) && !defined(__EMSCRIPTEN__))
 #define CRUISER_SLICES 1
 #include <ucontext.h>
 #endif
@@ -25,8 +28,10 @@
 namespace demo {
 namespace {
 using Clock = std::chrono::steady_clock;
+#if CRUISER_SLICES
 struct Stopped {};
 thread_local Slices::Stack* g_running = nullptr; // whose stack this is
+#endif
 } // namespace
 
 struct Slices::Stack {

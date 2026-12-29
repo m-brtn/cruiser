@@ -6,7 +6,6 @@
 #include <SDL3/SDL_scancode.h>
 #include <glm/gtc/packing.hpp>
 #include <imgui.h>
-#include <quench/app/Input.h>
 #include <quench/core/Log.h>
 #include <quench/gpu/Device.h>
 
@@ -94,6 +93,33 @@ void MenuChart::fit() {
     centre = glm::clamp(centre, lo, glm::max(lo, g.origin + (g.side - 1) * g.cell - half));
 }
 
+void MenuChart::magnify(Point at, float factor, Point motion) {
+    // Keep the same point on the chart under the moving midpoint, even at the zoom limits.
+    const Point fixed = world(at - motion);
+    const float next = std::clamp(zoom * factor, 1.f, 12.f);
+    scale *= next / zoom;
+    zoom = next;
+    centre += fixed - world(at);
+    fit();
+}
+
+void MenuChart::pinch(const app::Finger& a, const app::Finger& b) {
+    // A lifted finger stays in the input for one frame. The other may continue panning, never tapping.
+    held = -1;
+    moved = true;
+    if (!dragging) return;
+    if (a.released || b.released) {
+        dragging = !(a.released && b.released);
+        return;
+    }
+    rejectionLeft = 0;
+    const Point previous = (a.position - a.delta) - (b.position - b.delta);
+    // Keep almost coincident fingers from amplifying small tracking errors.
+    const float span = std::max(8.f, glm::distance(a.position, b.position));
+    const float factor = span / std::max(8.f, glm::length(previous));
+    magnify(.5f * (a.position + b.position), factor, .5f * (a.delta + b.delta));
+}
+
 MenuChart::Point MenuChart::buoy(int index) const { return project(buoys[index]); }
 
 void MenuChart::togglePanel(bool keyboard) {
@@ -136,7 +162,9 @@ void MenuChart::panelInput(const app::Input& in) {
             rowHeld = -1;
         }
     };
-    if (!in.fingers().empty()) {
+    if (in.fingers().size() > 1) {
+        rowFocus = rowHeld = -1;
+    } else if (!in.fingers().empty()) {
         const auto& f = in.fingers().front();
         handle(f.position, f.pressed, f.released);
         if (f.released) rowFocus = -1;
@@ -225,34 +253,45 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect star
         rejectionLeft = 0;
         dragging = false;
     }
-    titleBottom = tall ? startButton.max.y + 82 * u : arrows.max.y + 32 * u;
-    const float side = arrows.size().y;
-    const float gap = 10 * u;
+    const bool mobile = app.mobile();
+    // On a phone the first rectangle spans the top bar. The scene row sits below the map.
+    titleBottom = mobile ? startButton.max.y + 12
+                         : tall ? startButton.max.y + 82 * u : arrows.max.y + 32 * u;
+    actionsTop = mobile ? arrows.min.y - 12 : size.y;
+    const float side = mobile ? 44.f : arrows.size().y;
+    const float gap = mobile ? 6.f : 10 * u;
     const float toolHeight = float(ToolCount) * side + 2 * gap;
-    const float top = std::max(.5f * (size.y - toolHeight), arrows.max.y + gap);
-    for (int i = 0; i < ToolCount; ++i)
-        buttons[i] = Rect::at({arrows.max.x - side, top + i * side + std::max(0, i - 1) * gap}, Point(side));
-    const Point panelSize(234 * u, float(OverlayCount) * side + 12 * u);
-    const float panelY = std::min(buttons[Layers].max.y, safe.y + safe.height - gap) - panelSize.y;
-    panel = Rect::at({buttons[Layers].min.x - gap - panelSize.x, panelY}, panelSize);
+    const float available = arrows.min.y - startButton.max.y;
+    const float middle = mobile ? .5f * (startButton.max.y + arrows.min.y) : .5f * size.y;
+    const float right = arrows.max.x;
+    if (mobile && available < toolHeight + 2 * gap) {
+        // Keep both halves of the zoom rocker together on short landscape screens.
+        const float left = right - 2 * side - gap;
+        buttons[ZoomIn] = Rect::at({left, middle - side}, Point(side));
+        buttons[ZoomOut] = Rect::at({left, middle}, Point(side));
+        buttons[View] = Rect::at({right - side, middle - side - .5f * gap}, Point(side));
+        buttons[Layers] = Rect::at({right - side, middle + .5f * gap}, Point(side));
+    } else {
+        const float top = mobile ? middle - .5f * toolHeight : std::max(middle - .5f * toolHeight, arrows.max.y + gap);
+        for (int i = 0; i < ToolCount; ++i)
+            buttons[i] = Rect::at({right - side, top + i * side + std::max(0, i - 1) * gap}, Point(side));
+    }
+    const float rowHeight = mobile ? std::clamp((available - 12 * u - gap) / float(OverlayCount), 1.f, side) : side;
+    const Point panelSize(234 * u, float(OverlayCount) * rowHeight + 12 * u);
+    const float panelY = mobile ? middle - .5f * panelSize.y
+                                : std::min(buttons[Layers].max.y, safe.y + safe.height - gap) - panelSize.y;
+    panel = Rect::at({buttons[ZoomIn].min.x - gap - panelSize.x, panelY}, panelSize);
     for (int i = 0; i < OverlayCount; ++i)
-        rows[i] = Rect::at(panel.min + Point(6 * u, 6 * u + i * side), {panelSize.x - 12 * u, side});
+        rows[i] = Rect::at(panel.min + Point(6 * u, 6 * u + i * rowHeight), {panelSize.x - 12 * u, rowHeight});
     hintAt = {safe.x + safe.width * .5f, safe.y + safe.height - 46 * u};
     // Leave the bottom left button clear even with the two-line controller guide.
-    if (hintAt.x - 240 * u < back.max.x + 10 * u) hintAt.y = back.min.y - 36 * u;
+    if (mobile) hintAt.y = tall || pad ? actionsTop - 25 * u : titleBottom + 25 * u;
+    else if (hintAt.x - 240 * u < back.max.x + 10 * u) hintAt.y = back.min.y - 36 * u;
     if (padLayers || in.keyPressed(SDL_SCANCODE_L)) return togglePanel(true);
     if (panelOpen) {
         for (auto& spring : presses) spring.press(false, dt);
         return panelInput(in);
     }
-    const auto magnify = [&](Point p, float factor) {
-        const Point fixed = world(p);
-        const float next = std::clamp(zoom * factor, 1.f, 12.f);
-        scale *= next / zoom;
-        zoom = next;
-        centre += fixed - world(p);
-        fit();
-    };
     if (toggle) {
         chart = !chart;
         clicked = true;
@@ -268,20 +307,27 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect star
         rejectionLeft = 0;
     }
     if (accept && !opening) pick(centre);
-    if (in.wheel().y != 0)
-        magnify(in.mousePosition(), std::exp((reverseWheel ? -.15f : .15f) * zoomRate * in.wheel().y));
     hovered = -1;
-    const auto handle = [&](Point p, Point delta, bool pressed, bool released) {
-        int over = -1;
+    const auto toolAt = [&](Point p) {
         for (int i = 0; i < int(buttons.size()); ++i)
-            if (buttons[i].contains(p)) over = i;
+            if (buttons[i].contains(p)) return i;
+        return -1;
+    };
+    const auto onMap = [&](Point p) {
+        if (mobile) return p.y > startButton.max.y && p.y < arrows.min.y && toolAt(p) < 0;
+        return !startButton.contains(p) && !back.contains(p) && !arrows.contains(p) && toolAt(p) < 0;
+    };
+    if (in.wheel().y != 0 && (!mobile || onMap(in.mousePosition())))
+        magnify(in.mousePosition(), std::exp((reverseWheel ? -.15f : .15f) * zoomRate * in.wheel().y));
+    const auto handle = [&](Point p, Point delta, bool pressed, bool released) {
+        const int over = toolAt(p);
         if (in.fingers().empty() && !dragging) hovered = over;
         if (pressed) {
             held = over;
             moved = false;
             rejectionLeft = 0;
             pressedAt = p;
-            dragging = over == -1 && !startButton.contains(p) && !back.contains(p) && !arrows.contains(p);
+            dragging = onMap(p);
         } else if (dragging) {
             moved |= glm::distance(p, pressedAt) > 6 * u;
             if (moved) {
@@ -290,7 +336,7 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect star
             }
         }
         if (released) {
-            if (dragging && !moved && over < 0) pick(world(p));
+            if (dragging && !moved && onMap(p)) pick(world(p));
             if (over == held && held >= 0) {
                 presses[held].tap();
                 clicked = true;
@@ -306,15 +352,21 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect star
         }
     };
     if (pad) return;
-    if (!in.fingers().empty()) {
-        const auto& f = in.fingers().front();
+    const auto fingers = in.fingers();
+    if (fingers.size() > 1) {
+        const auto& a = fingers[0];
+        const auto& b = fingers[1];
+        if (a.pressed) dragging = onMap(a.position - a.delta);
+        if (b.pressed && !onMap(b.position - b.delta)) dragging = false;
+        pinch(a, b);
+    } else if (!fingers.empty()) {
+        const auto& f = fingers.front();
         handle(f.position, f.delta, f.pressed, f.released);
     } else if (!in.mouseFromTouch()) {
         const Point mouse = in.mousePosition();
         handle(mouse, in.mouseDelta(), in.mousePressed(app::MouseButton::Left),
                in.mouseReleased(app::MouseButton::Left));
-        if (area == 0 && !panelOpen && !dragging && hovered < 0 && !startButton.contains(mouse) &&
-            !back.contains(mouse) && !arrows.contains(mouse) && glm::distance(mouse, project(berth)) > 16 * u) {
+        if (area == 0 && !panelOpen && !dragging && onMap(mouse) && glm::distance(mouse, project(berth)) > 16 * u) {
             lightHovered = visible[Places] && glm::distance(mouse, lighthouse()) <= 6 * u;
             if (visible[Buoys])
                 for (int i = 0; i < int(std::size(buoys)); ++i)
@@ -340,6 +392,8 @@ void MenuChart::pick(Point at) {
 void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, const MenuGlass& glass,
                      std::string_view action) const {
     const auto& grid = *layers[area].grid;
+    const bool mobile = actionsTop < window.y;
+    const bool landscapePhone = mobile && window.x >= window.y;
     const auto ink = rgb(0x0d2833, .94f), white = rgb(0xf5ffff), mint = rgb(0x83f1d7);
     const auto type = [&](float size, ui::Color color) {
         return ui::TextStyle{.font = font,
@@ -352,7 +406,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
     const Point keys = project(harbour::southwestKeys);
     const bool showKeys = area == 0 && visible[Places] && !panelOpen &&
                           keys.x > c.safe().min.x + 82 * u && keys.x < c.safe().max.x - 134 * u &&
-                          keys.y > titleBottom && keys.y < c.safe().max.y - (pad ? 114 : 62) * u &&
+                          keys.y > titleBottom && keys.y < std::min(actionsTop, c.safe().max.y - (pad ? 114 : 62) * u) &&
                           glm::distance(marker, keys) > 112 * u;
     const float step = std::exp2(std::round(std::log2(156 * u / scale)));
     const Point start = glm::floor(world({}) / step) * step;
@@ -366,7 +420,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
             const Point offset = glm::fract(index * Point(.38197f, .61803f) + Point(index.y, index.x) * .31f);
             const Point q = p + (.24f + .52f * offset) * stride;
             if (glm::distance(marker, q) < 90 * u || (showKeys && glm::distance(keys, q) < 76 * u) ||
-                q.y < titleBottom || q.y > window.y - 82 * u ||
+                q.y < titleBottom || q.y > std::min(actionsTop, window.y - 82 * u) ||
                 (!pad && Rect{buttons[0].min, buttons[Layers].max}.grown(18 * u).contains(q)))
                 continue;
             const float h = grid.height(world(q));
@@ -382,7 +436,13 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         const auto size = c.measure(style, text) + Point(20, 12) * u;
         if (alignRight) p.x -= size.x * .5f;
         const Point inset = size * .5f + Point(4 * u);
-        p = glm::clamp(p, c.safe().min + inset, c.safe().max - inset);
+        auto bounds = c.safe();
+        if (mobile) {
+            bounds.min.y = titleBottom;
+            bounds.max.y = actionsTop;
+        }
+        const Point room = glm::max(.5f * bounds.size() - inset, Point(0));
+        p = glm::clamp(p, bounds.center() - room, bounds.center() + room);
         glass.rect(c, Rect::around(p, size), background, 7 * u);
         c.text(p, style, text, {.5f, .5f});
     };
@@ -410,7 +470,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
     c.polygon(std::array{marker + 10.f * fwd, marker - 7.f * fwd + 8.5f * right, marker - 3.5f * fwd,
                          marker - 7.f * fwd - 8.5f * right},
               rgb(0x111111));
-    label(marker + Point(0, 35 * u), name, rgb(0xffffff));
+    label(marker + Point(0, (landscapePhone && pad ? -35 : 35) * u), name, rgb(0xffffff));
     if (pad && glm::distance(marker, .5f * window) > 3 * u) {
         const Point middle = .5f * window;
         for (auto v : {Point(10, 0) * u, Point(0, 10) * u}) {
@@ -450,13 +510,15 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         const auto help =
             sony ? "D-pad   Move     Cross   Toggle     Circle   Back" : "D-pad   Move     A   Toggle     B   Back";
         auto style = type(15, white);
-        style.size *= std::min(1.f, (c.safe().size().x - 56 * u) / c.measure(style, help).x);
-        glass.rect(c, Rect::around(hintAt, {c.measure(style, help).x + 32 * u, 44 * u}), background, 12 * u);
-        c.text(hintAt, style, help, {.5f, .5f});
+        const float room = (landscapePhone ? panel.min.x : c.safe().max.x) - c.safe().min.x;
+        const Point at = landscapePhone ? Point(c.safe().min.x + .5f * room, hintAt.y) : hintAt;
+        style.size *= std::min(1.f, (room - 56 * u) / c.measure(style, help).x);
+        glass.rect(c, Rect::around(at, {c.measure(style, help).x + 32 * u, 44 * u}), background, 12 * u);
+        c.text(at, style, help, {.5f, .5f});
     } else if (pad) {
         const char* keys[]{"LS", sony ? "L2 / R2" : "LT / RT", "Y", "X", "A"};
         const std::string_view actions[]{"Pan", "Zoom", "View", "Layers", action};
-        const bool narrow = window.x < 740 * u;
+        const bool narrow = !landscapePhone && window.x < 740 * u;
         const float gap = 18 * u;
         const auto keyStyle = type(13, rgb(0x121212)), caption = type(15, white);
         float widths[5]{}, total = 0;
@@ -488,7 +550,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
             pen.x += widths[i] + 8 * u;
             pen.x += c.text(pen, caption, actions[i], {0, .5f}).x + gap;
         }
-        if (invalid()) hint({mid.x, bar.min.y - 34 * u});
+        if (invalid()) hint({mid.x, landscapePhone ? titleBottom + 25 * u : bar.min.y - 34 * u});
     } else {
         if (invalid()) hint(hintAt);
         glass.rect(c, {buttons[ZoomIn].min, buttons[ZoomOut].max}, background, 13 * u);
@@ -520,7 +582,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         if (!panelOpen && (hovered == View || hovered == Layers)) {
             const auto& tool = buttons[hovered];
             const auto text = hovered == Layers ? "Layers" : chart ? "Show relief" : "Show chart";
-            label({tool.min.x - 8 * u, tool.center().y}, text, white, true);
+            label({buttons[ZoomIn].min.x - 8 * u, tool.center().y}, text, white, true);
         }
     }
     if (panelOpen) {
@@ -542,10 +604,11 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
             c.circle(centre + Point(visible[i] ? 7.5f : -7.5f, 0) * u, 8 * u, visible[i] ? ink : white);
         }
     }
-    if (window.x > window.y) {
+    if (window.x > window.y && !(mobile && (pad || panelOpen || invalid()))) {
         const float metres = std::pow(10.f, std::floor(std::log10(170 * u / scale)));
         const float length = metres * (metres * scale < 34 * u ? 5 : metres * scale < 73 * u ? 2 : 1);
-        const Point end(buttons[View].max.x, window.y - (pad ? 85 : 32) * u);
+        const Point end = mobile ? Point(c.safe().min.x + 20 * u + length * scale, actionsTop - 6 * u)
+                                 : Point(buttons[View].max.x, window.y - (pad ? 85 : 32) * u);
         const Point begin = end - Point(length * scale, 0);
         const Point rise(0, 6 * u);
         c.polyline(std::array{begin - rise, begin, end, end - rise}, white, 2 * u, false);

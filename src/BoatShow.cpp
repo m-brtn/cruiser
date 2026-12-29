@@ -5,6 +5,7 @@
 #include "sections/FleetLights.h"
 #include "sections/Gloss.h"
 
+#include <demo_emblem_shaders.h>
 #include <demo_sand_shaders.h>
 #include <quench/render/Renderer.h>
 #include <quench/water/Water.h>
@@ -112,16 +113,16 @@ struct BoatShow::Studio {
     };
     std::vector<Part> parts;
     FleetLights fixtures;
-    render::SurfaceId marine{};
+    render::SurfaceId marine{}, enamel{};
+    ModelInstanceId sign{};
     water::WaterDesc pool;
     water::Waves waves;
     water::Surface surface;
 
     // Studio approximation of an anchored craft. Fit the long waves under the waterplane.
     // The short ripples change the reflections without shaking the model or camera.
-    M afloat() {
+    M afloat(float k) {
         surface.evaluate(waves, waterTime);
-        const float k = showBoats[index].scale;
         float height = 0, across = 0, along = 0;
         for (int j = -2; j <= 2; ++j) {
             for (int i = -1; i <= 1; ++i) {
@@ -257,7 +258,7 @@ struct BoatShow::Studio {
     int index = -1, shot = -1;
     float elapsed = 0, waterTime = 0, blend = 0;
     int choice = 0;
-    bool complete = false, error = false;
+    bool complete = false, error = false, signVisible = false;
 
     // A few legacy modules receive their full-resolution sheets at runtime.
     // Keep references for the lifetime of the model cache. Paths here are string literals.
@@ -268,6 +269,14 @@ struct BoatShow::Studio {
     }
 
     void dress(std::string_view path, render::MaterialDesc& material) {
+        if (path == "yard/yard-flag-lod0.qmodel") {
+            material = {.surface = enamel,
+                        .alphaCutoff = .5f,
+                        .shadows = ShadowMode::None,
+                        .textures = {sheet("menu/emblem.ktx2")},
+                        .name = "Studio / Twin sails"};
+            return;
+        }
         finish(path, material, marine);
         const auto name = material.name;
         if (path.starts_with("vessels/sport-cruiser-")) {
@@ -419,6 +428,15 @@ Result<void> BoatShow::init(app::App& app) {
                                            .name = "studio lamps and enamel"});
     if (!marine) return Error{marine.error()};
     m->marine = *marine;
+    const auto& emblem = shaders::demo_emblem;
+    auto enamel = m->renderer->addSurface({.vertexShader = emblem.find("surface_vs"),
+                                          .fragmentShader = emblem.find("surface_fs"),
+                                          .basicFragmentShader = emblem.find("surface_basic_fs"),
+                                          .localShadowFragmentShader = emblem.find("surface_local_shadows_fs"),
+                                          .gbufferShader = emblem.find("surface_gbuffer_fs"),
+                                          .name = "studio sign"});
+    if (!enamel) return Error{enamel.error()};
+    m->enamel = *enamel;
     auto& pool = m->pool;
     pool.sea.windSpeed = 1.65f;
     pool.sea.windDirection = {.86f, .51f};
@@ -433,12 +451,17 @@ Result<void> BoatShow::init(app::App& app) {
     pool.look.foam = pool.look.whitecaps = 0;
     m->scene.setWater(pool);
     m->waves = water::Waves(pool.sea, {.cascades = 2, .resolution = 64});
-    // The long tracks for Sport Cruiser need more room behind the camera. Keep the floor at its original height.
-    m->models.addModel(m->models.loadModel("menu/cyclorama.qmodel"), glm::scale(M(1), V(1.7f, 1, 1.7f)));
+    // Allow room for the long tracks and keep the open rim out of tall phone views.
+    // Scale around the supplied floor so the water depth stays the same.
+    const float height = app.mobile() ? 3.6f : 1.f;
+    const M floor = glm::translate(M(1), V(0, 1.42f * (height - 1), 0));
+    m->models.addModel(m->models.loadModel("menu/cyclorama.qmodel"), glm::scale(floor, V(1.7f, height, 1.7f)));
+    m->sign = m->models.addModel(m->models.loadModel("yard/yard-flag-lod0.qmodel"), M(1), false);
     return {};
 }
 
 bool BoatShow::ready() const { return m->complete; }
+bool BoatShow::showingEmblem() const { return m->signVisible; }
 bool BoatShow::failed() const { return m->error; }
 float BoatShow::time() const { return m->elapsed; }
 unsigned BoatShow::litCircuits() const { return m->fixtures.litCircuits(m->boat.lamps); }
@@ -480,15 +503,32 @@ void BoatShow::update(int index, float dt, bool customize, int paint) {
     }
 }
 
-void BoatShow::render(app::Frame& frame) {
+void BoatShow::render(app::Frame& frame, glm::vec2 preview, glm::vec3 sails) {
+    const bool home = m->index < 0 && sails.z > 0;
+    if (home != m->signVisible) {
+        m->models.setVisible(m->sign, home);
+        m->signVisible = home;
+        m->shot = -1;
+    }
     if (m->index < 0) {
-        // A low, empty view across the same studio pool. Keep the brightest reflection off the menu.
         const bool cut = m->shot < 0;
         m->shot = 0;
         const float aspect = float(frame.width) / float(frame.height);
         const float t = m->waterTime;
-        const V eye(.20f * std::sin(.13f * t), .90f, 4.5f);
-        const auto view = glm::lookAt(eye, V(0, -1.02f, 0), V(0, 1, 0));
+        V eye(.20f * std::sin(.13f * t), .90f, 4.5f);
+        V target(0, -1.02f, 0);
+        if (home) {
+            // A 1.5 m sign with three units of print margin around the 42 by 25 mark.
+            // Keep the foot just below the mean waterline. The pool supplies the motion.
+            const M turn = glm::rotate(m->afloat(1.f), .25f + .065f * std::sin(.23f * t), V(0, 1, 0));
+            const M foot = glm::translate(turn, V(0, -.22f, 0));
+            m->models.setTransform(m->sign, glm::scale(foot, V(2.88f / 3.6f, 1.86f / 2.1f, 1)), cut);
+            const float span = 1.5f / sails.z;
+            const float x = (.5f - sails.x) * span * aspect;
+            eye = {x, .86f, .5f * span / std::tan(.30f)};
+            target = {x, (sails.y - .5f) * span, 0};
+        }
+        const auto view = glm::lookAt(eye, target, V(0, 1, 0));
         auto strip = [&](int n, V from, float power, float radius) {
             m->light(n, {.type = LightType::Spot,
                          .color = V(1),
@@ -502,11 +542,13 @@ void BoatShow::render(app::Frame& frame) {
                          .sourceRadius = radius});
         };
         const float span = std::min(aspect, 2.f);
-        strip(0, {1.14f * span, 2.65f, -7.5f}, 63.f, .95f);
-        strip(1, {-.9f * span, 1.5f, -10.5f}, 8.f, 1.1f);
+        strip(0, {(home ? 2.6f : 1.14f) * span, 2.65f, -7.5f}, home ? 7.f : 63.f, .95f);
+        strip(1, {-.9f * span, 1.5f, -10.5f}, home ? 1.8f : 8.f, 1.1f);
         // Dim reflections to the left give the frosted menu a moving background.
-        strip(2, {-3.05f * span, .75f, -9.5f}, 5.f, 1.15f);
+        strip(2, {-3.05f * span, .75f, -9.5f}, home ? 1.2f : 5.f, 1.15f);
         strip(3, {-.88f * span, 1.25f, .9f}, 1.1f, .62f);
+        strip(4, {2.4f, 3.2f, 4.5f}, home ? 105.f : 0.f, 1.25f);
+        strip(5, {-3.1f, 1.6f, 1.4f}, home ? 28.f : 0.f, .75f);
         m->renderer->render(m->scene, {.view = view, .fovY = .60f, .nearPlane = .01f, .cut = cut, .time = t},
                             frame.commands, frame.target, frame.output);
         return;
@@ -531,7 +573,7 @@ void BoatShow::render(app::Frame& frame) {
     const float u = t / s.duration;
     const float aspect = float(frame.width) / float(frame.height);
     m->illuminate(i, t, u, aspect);
-    const M pose = m->afloat();
+    const M pose = m->afloat(showBoats[m->index].scale);
     auto custom = boatlamps::custom({}, m->boat.lamps, boatlamps::turn(pose));
     custom.w += m->choice * livery::studioFlag;
     for (const auto& part : m->parts) {
@@ -579,8 +621,9 @@ void BoatShow::render(app::Frame& frame) {
         margin = pilot ? 1.12f : model == ShowModel::Cay ? 1.01f : model == ShowModel::Bowrider ? .91f : .95f;
     }
     float fov = 2 * std::atan(18.f * margin / (s.lens * std::clamp(aspect, .54f, 16.f / 9.f)));
-    if (wide && !astern) target.y += (aspect > 1.1f ? .043f : .025f) * glm::distance(eye, target);
-    if (aspect > 1.1f) {
+    const bool mobile = preview.y < 1.f;
+    if (!mobile && wide && !astern) target.y += (aspect > 1.1f ? .043f : .025f) * glm::distance(eye, target);
+    if (!mobile && aspect > 1.1f) {
         // Leave room for the maker and name at the upper left.
         const V right = glm::normalize(glm::cross(target - eye, V(0, 1, 0)));
         const float shift = astern ? -.045f : wide ? .22f : .10f;
@@ -607,6 +650,13 @@ void BoatShow::render(app::Frame& frame) {
         eye = target + direction * glm::mix(distance, radius, mix);
         view = glm::lookAt(eye, target, V(0, 1, 0));
         fov = glm::mix(fov, lens, mix);
+    }
+    if (mobile) {
+        // Centre the point of interest between the top bar and the lower controls.
+        const float room = std::clamp(preview.y - preview.x, .4f, .85f);
+        const float span = std::tan(.5f * fov) * (aspect > 1 ? 1.f / room : 1.f);
+        fov = 2 * std::atan(span);
+        view = glm::rotate(M(1), std::atan((1 - preview.x - preview.y) * span), V(1, 0, 0)) * view;
     }
     const V camera(glm::inverse(view)[3]);
     m->waterline(hull, camera);

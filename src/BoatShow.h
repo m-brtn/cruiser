@@ -34,8 +34,9 @@ public:
     static constexpr int empty = -1;
     void update(int boat, float dt, bool customize, int paint);
     float overview() const;
-    void render(quench::app::Frame& frame);
+    void render(quench::app::Frame& frame, glm::vec2 preview, glm::vec3 sails);
     bool ready() const;
+    bool showingEmblem() const;
     float time() const;
     unsigned litCircuits() const;
     bool failed() const;

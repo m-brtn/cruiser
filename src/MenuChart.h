@@ -4,6 +4,7 @@
 
 #include <glm/geometric.hpp>
 #include <quench/app/App.h>
+#include <quench/app/Input.h>
 #include <quench/core/Jobs.h>
 #include <quench/ui/Canvas.h>
 
@@ -45,7 +46,7 @@ private:
     float scale = 1, zoom = 1, u = 1, yaw = 0;
     int held = -1, hovered = -1;
     bool pad = false, sony = false, triggerHeld = false;
-    float titleBottom = 0;
+    float titleBottom = 0, actionsTop = 0;
     void pick(Point at);
     std::array<Rect, ToolCount> buttons{};
     std::array<MenuSpring, ToolCount> presses{};
@@ -64,6 +65,8 @@ private:
     Point project(Point p) const { return (p - centre) * scale + .5f * window; }
     Point world(Point p) const { return (p - .5f * window) / scale + centre; }
     void fit();
+    void magnify(Point at, float factor, Point motion = {});
+    void pinch(const quench::app::Finger& a, const quench::app::Finger& b);
 
 public:
     // Shared by the map and Start, including a direct launch without opening the chart.

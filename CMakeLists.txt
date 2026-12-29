@@ -205,9 +205,13 @@ quench_cook_assets(cruiser_sounds SOURCE_DIR assets_src SOUNDS ${cruiser_recordi
 # The website has its own cover and never enters the studio.
 set(menu_assets)
 if(NOT EMSCRIPTEN)
+    # MainMenu uploads RGBA8 pixels for the UI. Quench can decode BC7
+    # on the CPU, but the default iOS texture format (ASTC) needs the GPU.
     quench_cook_assets(cruiser_stage SOURCE_DIR assets_src MODELS menu/cyclorama.glb
-        TEXTURES menu/makers.png menu/swatches.png menu/weather-bay.png menu/weather-keys.png menu/weather.png
-        FILES menu/CREDITS.md)
+        TEXTURES menu/makers.png menu/swatches.png
+            menu/weather-bay.png menu/weather-keys.png menu/weather.png
+        DATA_TEXTURES menu/emblem.png
+        TEXTURE_FORMAT bc7 FILES menu/CREDITS.md)
     list(APPEND menu_assets cruiser_stage)
 endif()
 # The licences the About panel shows, copied into the demo's assets.
@@ -447,6 +451,8 @@ quench_add_shaders(cruiser NAME demo_sailcloth SOURCE shaders/sailcloth.hlsl
 quench_add_shaders(cruiser NAME demo_hull SOURCE shaders/hull.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_bulkhead SOURCE shaders/bulkhead.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_emblem SOURCE shaders/emblem.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)

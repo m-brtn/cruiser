@@ -7,6 +7,15 @@ The boats use the [game's models](../vessels/CREDITS.md).
 
 The [music and button sounds](../sounds/CREDITS.md#main-menu) ship with the native game.
 
+The home page uses the [Saltwind twin sails](https://github.com/m-brtn/saltmarsh/blob/c964457/Library/icons/emblem.svg)
+on the [yard-flag print surface](../yard/CREDITS.md) from `saltwind-yard`. The linear
+`emblem.png` stores the edge normal in red and green, roughness in blue and
+signed distance in alpha. To refresh it with Node and FFmpeg, run
+
+```sh
+node tools/assets/import_menu_emblem.mjs ../saltmarsh/Library
+```
+
 The maker marks in `makers.png` use the [Saltwind, Bluefin and Cay Aircraft artwork](https://github.com/m-brtn/cruiser-site/tree/5451a1e/content/brands).
 The dark lettering is lighter against the studio. The accent colours come from the originals.
 Export them with `python3 tools/assets/import_menu_marks.py ../cruiser-site` and librsvg.
