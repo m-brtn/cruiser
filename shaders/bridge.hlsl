@@ -410,4 +410,4 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
 }
 #endif
 #define QUENCH_SURFACE bridgePanel
-#include "quench/SurfaceEntries.hlsli"
+#include "SolidEntries.hlsli"

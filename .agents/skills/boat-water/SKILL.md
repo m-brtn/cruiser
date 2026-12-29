@@ -148,8 +148,13 @@ Write a short scenario from [water_drops](../../../scenarios/water_drops.txt) or
 5. At all four levels and moored beside another boat of the same model.
 6. In motion. A film shows ribbons, flicker and wires that a still hides. Send it to the maintainer.
 
-Measure the frame dry and wet at 1080p in the same session. The eight panes of Squall 33 cost up to 5 ms of the main thread in a sea and
-1.5 to 1.7 ms of GPU time on an M4 Pro. Larger glass costs more: step the panes on the job system.
+Measure the frame dry and wet at 1080p in the same session, from astern and from the wheel, in a storm. The water on Squall 33 costs up to
+2 ms of GPU time for the glass and about 1 ms of the main thread on an M4 Pro. Three things keep it there:
+
+- A surface shader for a boat that never discards includes `SolidEntries.hlsli` in place of the engine's `SurfaceEntries.hlsli`. Otherwise the prepass
+  works out the water behind her own walls, 4 ms from the wheel of Squall 33.
+- The panes are stepped beside the frame (`m_glassWork` in `WaterSection.cpp`). Call its `wait()` before anything else reads or changes a pane.
+- A pane that is out of sight runs at a quarter of the time (`WetGlass::seen`).
 
 ## Verify
 

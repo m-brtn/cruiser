@@ -39,8 +39,9 @@ public:
         }
     };
     std::array<Pane, panes> pane;
-    float shows = 0.f; // 0: not drawn
-    float clock = 0.f; // s
+    float shows = 0.f;              // 0: not drawn
+    float clock = 0.f;              // s
+    std::array<bool, panes> seen{}; // in the last frame
 
     void fit(int i, const std::array<P, 4>& corners, const std::array<P, 4>& clear, P sweep, float texel = .0006f) {
         auto& p = pane[std::size_t(i)];
@@ -54,15 +55,15 @@ public:
 
     void draw(quench::gpu::Device& device, quench::render::PassContext& c) {
         using namespace quench::gpu;
+        seen = {};
         if (shows <= 0.f || !ready()) return;
         const TextureRef depth = c.depth ? c.depth : c.renderDepth;
         if (!depth || !any(depth.desc.usage & TextureUsage::Sampled)) return;
         if (!make(device, c.colorFormat, c.width, c.height)) return;
         std::array<std::uint32_t, panes> count{};
-        std::array<bool, panes> seen;
         for (int i = 0; i < panes; ++i) seen[std::size_t(i)] = inView(pane[std::size_t(i)], c.frame.viewProjStable);
         if (std::none_of(seen.begin(), seen.end(), [](bool v) { return v; })) return;
-        if (!upload(c.commands, count, seen)) return;
+        if (!upload(c.commands, count)) return;
 
         std::array<Block, panes> blocks;
         for (int i = 0; i < panes; ++i) {
@@ -164,8 +165,7 @@ private:
         return high.x > -1.f && low.x < 1.f && high.y > -1.f && low.y < 1.f;
     }
 
-    bool upload(quench::gpu::CommandBuffer& commands, std::array<std::uint32_t, panes>& count,
-                const std::array<bool, panes>& seen) {
+    bool upload(quench::gpu::CommandBuffer& commands, std::array<std::uint32_t, panes>& count) {
         using namespace quench::gpu;
         const auto bytes = m_staging.map(true);
         if (bytes.empty()) return false;

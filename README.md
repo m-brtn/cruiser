@@ -1632,6 +1632,8 @@ These are simplifications and estimates:
   where it comes over the edge are estimates too.
 - The glass of her roof hatch has the sheet of [the shared system](#water-on-the-boats), which does not bend the view. The glass of the
   other boats keeps its standing drops.
+- On a pane that is out of sight the time runs at a quarter, unless a sea stands on it. The amount and the mixture of the drops stay
+  the same, so nothing shows when the view turns there.
 - The wipers are silent so far.
 
 In scenarios `wipers` sets the pace from 0 to 3, `glass_wet` puts so many mm of water on the glass at once and `wiper_placed` holds

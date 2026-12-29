@@ -201,6 +201,8 @@ that version. Only then add it to the catalog.
 - The water adds up: what lands is on the glass, has run off or has dried. `wet_pane` checks that, and that no stream runs in a circle.
 - A stream hands on no more than a third of its water in a tick. With more, full and empty pieces take turns and it looks like a spring.
 - Run wet_pane, water_wipers, water_squall and water_squall_touch.
+- What cannot be seen may not cost anything. Surfaces that never discard take `shaders/SolidEntries.hlsli`, or the prepass shades the
+  water behind the boat's own walls. After a change compare the frame time in a storm from the wheel and from astern.
 - Look at it from the driver's eyes in rain at rest, in a storm under way, through a blow, at night and from chase, also between
   two strokes and right behind the blade. Nothing of it may show on the black print, the dash or the pillars.
 

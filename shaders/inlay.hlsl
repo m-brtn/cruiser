@@ -62,4 +62,4 @@ QuenchSurface cabinFinish(QuenchSurfaceInput i) {
 }
 #endif
 #define QUENCH_SURFACE cabinFinish
-#include "quench/SurfaceEntries.hlsli"
+#include "SolidEntries.hlsli"
