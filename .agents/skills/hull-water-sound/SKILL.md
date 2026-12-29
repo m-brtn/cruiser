@@ -82,15 +82,21 @@ estimates for this hull. Check the rest of the sequence after fixing an objectio
 
 ## Put the listener in the right place
 
-Repeat one event outside and inside at the same gain. Let a cabin attenuate high spray more
-than the low blow transmitted through the structure. Follow the actual travel of a lid or roof
+Repeat one event outside and inside at the same gain. Let a cabin take the hiss off the spray and
+keep the low blow transmitted through the structure. Follow the actual travel of a lid or roof
 through stops and reversals. Keep the listener distinct from the selected craft and the engine
 mix. Both lower Pilot views are inside the wheelhouse. Both flybridge views are outdoors.
 
 Replay a short run first with water alone, then under power at the same engine level on
 both passes. A knock that stands out in isolation can disappear under the engines.
-Adjust the structural path only. The approved closed-cabin gain on Squall is 1.5 before
-filtering (about +3.5 dB), with a final trim of +0.9 dB included. This is an estimate.
+Adjust `Cabin` in `HullWaterSound.h` only. It has four paths: the thump and the panels for the blow, the
+roof and the glass for the spray. The maintainer found the first version too quiet at the wheel of
+Squall 33, where the outboards were as loud as outside and most of a hit lay under their note. The approved
+gains bring a blow 5 to 7 dB over the same blow outside, the spray 3 dB with its hiss taken off, and a slap
+of the panels (`Attack::Slap`) to each knock. Her closed wheelhouse takes 3 dB off the outboards, by the same
+`enclosure` in `WaterSection.cpp`. These are estimates by ear. `hull_water_sound` holds the levels.
+Compare the middle of the mix with its loudest fiftieth in bands below 300 Hz and above 1.5 kHz: a hit
+that stands 2 dB over the bed is lost, 7 or 8 dB are heard.
 Judge the return of spray separately from the attack. Recheck calm taps and float entries
 after changing cabin gain. Avoid normalising each comparison to its own peak.
 

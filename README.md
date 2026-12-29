@@ -395,13 +395,15 @@ On a phone, choose a boat and a scene below the logo. **Start** and **Settings**
 of the home page. In either picker, browse with the bottom arrows and tap **Customize** at the top
 right to make changes. The chevron at the top left takes you back with your choices.
 On the home page the camera follows the edges of the [twin sails](assets_src/menu/CREDITS.md)
-in four close passes. The dark turquoise glass casts a little light into the pool.
+in four close passes. The clear glass catches the studio lights along its edges.
 The studio approximates refraction inside the glass with a textured relief.
 Settings looks out across the empty water. A craft appears in **Select Boat**.
 The map fills the screen in **Select Scene**.
 From the sails the camera travels over the water to the boat or, in the
 opposite direction, to the open water in **Settings**. You can turn back
-partway. Changing craft and opening the map still use a short dissolve.
+partway. The arrows switch craft directly. The camera eases to the new
+craft's opening pitch and distance around a fixed point before its normal
+shots play. The chart uses a short moving dissolve.
 
 - **Start** loads the chosen scene behind a mint glass progress bar on a graphite track. At 100% the bar springs shut.
   The squares then turn to reveal the scene. The first run without the Metal toolchain can spend a minute
@@ -455,7 +457,10 @@ partway. Changing craft and opening the map still use a short dissolve.
   around the pier, bridge, yard, rocks and buoys. These margins are estimates for the entire fleet. The floatplane
   still needs a clear takeoff run in the chosen direction.
 - **Customize** in Select Scene opens **Conditions**. Choose Day, Dawn, Sunset, Night or Storm.
-  Each set of pictures shows the selected map from one camera. Drag the clock or use the arrows
+  The five symbols select presets. The live sea behind the controls shows the light, sky and waves
+  for the departure without loading the shore. The camera faces west in Great Bay and
+  east elsewhere. The sun and moon can pass out of view. The horizon stays level
+  as the weather changes. Drag the clock or use the arrows
   for 15-minute steps. Choose among ten skies and five sea states. Both thunderstorm skies bring
   a storm sea. Leaving them restores the previous sea state. **Back** returns to the chart with the
   marker and zoom intact. Changing craft keeps the conditions until departure.
@@ -1952,10 +1957,11 @@ takes for successive hits. Squall 33, Bowrider and Angler use the standard respo
 Sport Cruiser, Gale 38 and Thunder have a deeper, heavier response. Jet 190, Sloop and Tiki have
 a lighter one. Spark 90 has a short hollow resonance. Cay 172 uses a separate float sound.
 
-Use **V** to compare the sound outside and aboard. A cabin softens the spray more than the
-low thump. A closed boat cabin adds about 3.5 dB to the hull response before filtering.
-This gain applies only to running knocks and hard blows. It follows the opening, leaving
-the quiet taps, airborne spray and Cay's float sound alone.
+Use **V** to compare the sound outside and aboard. In a closed boat cabin a blow comes through
+the structure 5 to 7 dB louder than the same blow outside, so that it stands out from the engines.
+The water it throws drums on the roof and the glass without its hiss, and small waves slap the
+panels. The hardest landings are held back softly. All of this follows the opening. The quiet taps
+and Cay's float sound keep their levels. The closed wheelhouse of Squall 33 takes 3 dB off her outboards.
 On Squall 33 and Sport Cruiser, opening the hatch or sliding roof lets more of
 the spray through. The two wheelhouse views on Gale 38 are enclosed. Both views on the flybridge stay outdoors. The speed limits for
 lapping, the hull responses and the amount of shelter are listening estimates.

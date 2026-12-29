@@ -31,14 +31,73 @@ until menu_transition == 1 2
 expect menu_camera_x > 3.4
 expect menu_camera_x < 3.6
 capture boat.png
-# Changing craft still uses two images. Paint has its own orbit.
+# Replace Jet directly. The opening aim stays put as range and pitch settle.
+touch @next
+until menu_boat == 3 1
+until show_ready == 1 60
+until menu_transition >= .1 2
+expect menu_transition < .25
+expect menu_dissolve == 0
+expect show_boat == 3
+expect show_lamps == 18
+expect show_distance > 8.8
+expect show_distance < 9
+expect show_pitch > .055
+expect show_target_x > .81
+expect show_target_x < .812
+expect show_target_y > 1.042
+expect show_target_y < 1.044
+expect show_target_z > .39
+expect show_target_z < .392
+capture incoming.png
+until menu_transition >= .5 2
+expect show_boat == 3
+expect menu_dissolve == 0
+expect show_distance > 9.3
+expect show_distance < 9.5
+expect show_pitch > .047
+expect show_pitch < .055
+expect show_target_x > .81
+expect show_target_x < .812
+expect show_target_y > 1.042
+expect show_target_y < 1.044
+expect show_target_z > .39
+expect show_target_z < .392
+expect show_time == 0
+capture between.png
+until menu_transition == 1 2
+expect show_distance > 9.8
+expect show_distance < 9.9
+expect show_pitch < .043
+expect show_target_x > .81
+expect show_target_x < .812
+expect show_target_y > 1.042
+expect show_target_y < 1.044
+expect show_target_z > .39
+expect show_target_z < .392
+capture next.png
+# Reverse and tap twice while the camera is settling.
+touch @prev
+until menu_boat == 2 1
+until show_ready == 1 60
+until menu_transition > .1 2
+expect show_boat == 2
+expect menu_dissolve == 0
+expect show_distance > 9
+until menu_transition == 1 2
+expect show_distance < 8
+touch @prev
+wait .06
 touch @next
 wait .06
-expect menu_transition < .5
-expect menu_dissolve == 1
+touch @next
+until menu_boat == 3 1
+expect menu_dissolve == 0
 until show_ready == 1 60
 until menu_transition == 1 2
-capture next.png
+expect show_boat == 3
+expect show_lamps == 18
+# Paint has its own orbit.
 touch @customize
 wait .12
 expect menu_transition == 1
@@ -98,16 +157,16 @@ expect menu_emblem_in_view == 1
 expect menu_emblem == 1
 capture pool.png
 until menu_transition >= .5 2
-expect menu_camera_x > 21
-expect menu_camera_x < 23
+expect menu_camera_x > 20.5
+expect menu_camera_x < 21.8
 expect menu_dissolve == 0
 capture pool-middle.png
 touch @back
 wait .1
 expect menu_settings == 0
 expect menu_transition < .2
-expect menu_camera_x > 21
-expect menu_camera_x < 24
+expect menu_camera_x > 20.5
+expect menu_camera_x < 22.5
 expect menu_dissolve == 0
 capture reverse.png
 until menu_transition >= .5 2

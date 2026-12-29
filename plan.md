@@ -32,10 +32,11 @@ of new and updated models and how to check it in the game.
   - [x] **Float the craft in the studio.** Use the night lights at berth, animate the selection and close
     the progress bar before the squares turn.
   - [x] **Share the studio water and navigation.** Float the twin sails without lettering on the home page.
-    Follow the glowing edges of the dark glass in [four close passes](scenarios/menu_emblem.txt).
+    Follow the reflected light on clear glass in [four close passes](scenarios/menu_emblem.txt).
     [Move one camera across the pool](scenarios/menu_transition.txt) and let the player turn back partway.
     Keep the sails and their reflection until both are out of frame.
-    Keep the water empty in Settings and Conditions. Show a full-screen map in Select Scene.
+    Switch boats directly. Ease only pitch and distance about the new opening shot's fixed target.
+    Keep the studio water empty in Settings. Show a full-screen map in Select Scene.
     Change maps with the arrows and keep the view steady on hover.
   - [x] **Group Settings and Quit at the bottom left on desktop.** Open graphics over the water. Light the focused button
     in place and shorten the mouse cue. Keep keyboard and gamepad cues at their usual volume.
@@ -47,8 +48,11 @@ of new and updated models and how to check it in the game.
     conditions and chart marker on return. Centre the labels by the height of the capitals.
   - [x] **Choose a finish in the studio.** Include Angler, move to a steady view in Customize and carry each
     craft's paint into Free cruise. Show texture samples in wide windows.
-  - [x] **Choose the conditions on the chart.** Show each map under five skies from one camera.
+  - [x] **Choose the conditions on the chart.** Select one of five presets by its symbol.
     Keep the marker and zoom while changing the time, sky and sea state.
+  - [x] **Preview the departure weather.** Open Conditions over a live sea with the selected
+    sky, waves and time of day. Hold the horizon steady while the sun, moon and weather change.
+    Keep the studio lighting on the other pages.
   - [x] **Calibrate HDR in Settings.** Compare paper white with the chosen peak brightness.
     Keep the setting through departure and adapt to the display's available range.
     [HDR output](README.md#hdr-output) · [Calibration check](scenarios/menu_hdr.txt)
@@ -131,6 +135,12 @@ drives on the speedboat when sizing per-engine state and effects.
   the transducer over time and draw a scrolling bottom trace. Keep the existing navigation chart
   and depth readout available. Check shoals, deep water and loss of bottom at both Gale 38 helms.
   [Chart survey](src/sections/SoundingGrid.h) · [Bridge displays](src/sections/BridgeDisplay.h)
+
+- [ ] **Local currents and winds.** Set the direction and speed of currents and wind by
+  location within each scene. Sample both at the craft's position as it moves.
+  - [ ] Add independent **Currents** and **Wind** layers to the chart. Show direction
+    and speed from the same fields used in the simulation.
+
 - [x] **Squall 33's roof hatch.** Play the approved [Saltwind recordings](assets_src/sounds/CREDITS.md#squall-33-roof-hatch)
   from the moving lid. Check both directions, a pause and a reversal with [water_hatch_sound](scenarios/water_hatch_sound.txt).
 - [x] **Sounds for Squall 33's windlass and chain.** Play the [approved recordings](assets_src/sounds/CREDITS.md#squall-33-windlass-and-chain)
