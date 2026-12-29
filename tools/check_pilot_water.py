@@ -8,15 +8,16 @@ from PIL import Image, ImageChops, ImageFilter
 
 
 # Aisles between the forward seat plinths, clear sole between rows and
-# views through the three windows. Exclude the wood on the opposite wall
-# and the sills. Coordinates are fractions of a 16 by 9 frame.
+# views through three windows. Sight past the window rails at the strip
+# of sunlit teak beside the seat and ahead of the floor hatch. Keep the
+# opposite wall and sills out. Coordinates are fractions of a 16 by 9 frame.
 VIEWS = {
     "inside": ((.37, .44, .63, .97), ("immersed-port",)),
     "stbd": ((.37, .44, .63, .97), ("immersed-stbd",)),
-    "seats": ((.11, .33, .89, .97), ("seats",)),
-    "starboard": ((.31, .40, .65, .70), ("through-starboard", "deep-starboard")),
-    "port": ((.43, .40, .78, .70), ("through-port", "deep-port")),
-    "aft": ((.26, .49, .74, .94), ("through-aft", "deep-aft")),
+    "seats": ((.11, .12, .87, .73), ("seats",)),
+    "starboard": ((.48, .48, .67, .74), ("through-starboard", "deep-starboard")),
+    "port": ((.38, .40, .58, .68), ("through-port", "deep-port")),
+    "aft": ((.38, .23, .62, .39), ("through-aft", "deep-aft")),
     "stair": ((.36, .42, .65, .93), ("immersed-stair",)),
     "cover": ((.29, .22, .71, .86), ("immersed-cover",)),
     "below": ((.39, .29, .61, .98), ("immersed-below",)),
@@ -40,17 +41,24 @@ def compare(dry, immersed):
     # suppresses red relative to blue. Use the same pixels in the second
     # frame so a submerged board cannot disappear from the measurement.
     before, after = dry.load(), immersed.load()
+    # The light reaching the sole below the berths changes when the boat
+    # is lowered. Measure the colour as the red-blue gap divided by red
+    # (the strongest teak channel). Keep the absolute loss test too, so
+    # an obscured or black patch still fails even at the same hue.
     ratios = []
+    weak = 0
     for y in range(dry.height):
         for x in range(dry.width):
             r, _, b = before[x, y]
             if r - b <= 16:
                 continue
             red, _, blue = after[x, y]
-            ratios.append((red - blue) / (r - b))
+            retained = (red - blue) / (r - b)
+            weak += retained < .45
+            ratios.append(retained * r / max(1, red))
     if len(ratios) < .05 * dry.width * dry.height:
         raise ValueError("Too little teak in the control. Check the camera and the floor finish.")
-    return median(ratios), sum(x < .45 for x in ratios) / len(ratios)
+    return median(ratios), weak / len(ratios)
 
 
 def spray_mask(folder):
@@ -101,11 +109,17 @@ def main():
     for view, (box, shots) in VIEWS.items():
         control = patch(folder / f"dry-{view}.png", box)
         for shot in shots:
-            level, lost = compare(control, patch(folder / f"{shot}.png", box))
-            print(f"{shot:20} median red-blue difference retained {level:.1%}, weak pixels {lost:.1%}")
-            # Tolerate exposure changes, moving sky reflections and plank
-            # edges. With the old cut 57–72% of the deep samples failed.
-            if level < .80 or lost > .12:
+            try:
+                level, lost = compare(control, patch(folder / f"{shot}.png", box))
+            except ValueError as exc:
+                raise ValueError(f"{view} / {shot}: {exc}") from exc
+            print(f"{shot:20} median teak chroma retained {level:.1%}, weak pixels {lost:.1%}")
+            # Through a pane the sky also tints the dry floor. In the
+            # unmasked control the bright starboard strip kept 83% of
+            # its chroma under water, against 99% or more when dry.
+            through_glass = view in ("starboard", "port", "aft")
+            minimum = .90 if through_glass else .80
+            if level < minimum or lost > .12:
                 failures.append(shot)
     if failures:
         raise SystemExit("Check for water across the cabin floor in " + ", ".join(failures))
