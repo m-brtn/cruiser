@@ -1,13 +1,12 @@
 #include "MainMenu.h"
 #include "ConditionsView.h"
+#include "MenuAtlas.h"
 
 #include "sections/CruiserMenu.h"
 
 #include <demo_menu_shaders.h>
 
 #include <quench/app/Input.h>
-#include <quench/assets/Texture.h>
-#include <quench/core/FileSystem.h>
 #include <quench/core/Jobs.h>
 #include <quench/core/Log.h>
 #include <quench/gpu/CommandBuffer.h>
@@ -205,24 +204,9 @@ Result<void> MainMenu::init(App& app) {
         device.createTexture({.format = gpu::TextureFormat::Rgba8Unorm, .width = 1, .height = 1, .name = "blank"});
     if (!blank) return Error{blank.error()};
     m_blank = std::move(*blank);
-    const auto loadAtlas = [&](const char* path, gpu::Texture& atlas) -> Result<void> {
-        auto file = fs::readAsset(path);
-        if (!file) return Error{file.error()};
-        auto prepared = assets::prepareTexture(*file, {});
-        if (!prepared) return Error{prepared.error()};
-        const auto& image = prepared->image;
-        auto created = device.createTexture(
-            {.width = image.width, .height = image.height, .mipLevels = image.mipLevels, .name = path});
-        if (!created) return Error{created.error()};
-        atlas = std::move(*created);
-        for (unsigned i = 0; i < image.mipLevels; ++i)
-            if (auto result = device.upload({.texture = atlas, .mipLevel = i}, std::as_bytes(image.level(i))); !result)
-                return result;
-        return {};
-    };
-    if (auto result = loadAtlas("menu/makers.ktx2", m_makers); !result) return result;
+    if (auto result = loadMenuAtlas(device, "menu/makers.ktx2", m_makers); !result) return result;
     if (!app.mobile()) {
-        if (auto result = loadAtlas("menu/swatches.ktx2", m_swatches); !result) return result;
+        if (auto result = loadMenuAtlas(device, "menu/swatches.ktx2", m_swatches); !result) return result;
     }
     m_chart.prepare(app, sceneCount);
     m_show = std::make_unique<BoatShow>(app);

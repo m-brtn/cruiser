@@ -1,12 +1,12 @@
 #include "BoatShow.h"
 #include "ConditionsView.h"
+#include "GlassSails.h"
 
 #include "sections/BerthLights.h"
 #include "sections/CruiserEnamel.h"
 #include "sections/FleetLights.h"
 #include "sections/Gloss.h"
 
-#include <demo_emblem_shaders.h>
 #include <demo_sand_shaders.h>
 #include <quench/render/Renderer.h>
 #include <quench/water/Water.h>
@@ -197,8 +197,8 @@ struct BoatShow::Studio {
     };
     std::vector<Part> parts;
     FleetLights fixtures;
-    render::SurfaceId marine{}, signGlass{};
-    ModelInstanceId sign{};
+    render::SurfaceId marine{};
+    GlassSails sign;
     water::WaterDesc pool;
     water::Waves waves;
     water::Surface surface;
@@ -363,15 +363,6 @@ struct BoatShow::Studio {
     }
 
     void dress(std::string_view path, render::MaterialDesc& material) {
-        if (path == "yard/yard-flag-lod0.qmodel") {
-            material = {.surface = signGlass,
-                        .alphaCutoff = .001f,
-                        .blend = BlendMode::AlphaBlend,
-                        .shadows = ShadowMode::None,
-                        .textures = {sheet("menu/emblem.ktx2")},
-                        .name = "Studio / Twin sails"};
-            return;
-        }
         finish(path, material, marine);
         const auto name = material.name;
         if (path.starts_with("vessels/sport-cruiser-")) {
@@ -527,15 +518,10 @@ Result<void> BoatShow::init(app::App& app) {
                                            .name = "studio lamps and enamel"});
     if (!marine) return Error{marine.error()};
     m->marine = *marine;
-    const auto& emblem = shaders::demo_emblem;
-    auto sign = m->renderer->addSurface({.vertexShader = emblem.find("surface_vs"),
-                                        .fragmentShader = emblem.find("surface_fs"),
-                                        .basicFragmentShader = emblem.find("surface_basic_fs"),
-                                        .localShadowFragmentShader = emblem.find("surface_local_shadows_fs"),
-                                        .gbufferShader = emblem.find("surface_gbuffer_fs"),
-                                        .name = "studio glass"});
-    if (!sign) return Error{sign.error()};
-    m->signGlass = *sign;
+    if (auto result = m->sign.init(app.device(), m->renderer->hdrFormat()); !result) return result;
+    m->renderer->addPass(PassStage::PostHdr, "Glass sails", [s = m.get(), &device = app.device()](PassContext& c) {
+        if (s->signVisible && !s->weather) s->sign.draw(device, c);
+    });
     auto& pool = m->pool;
     pool.sea.windSpeed = 1.65f;
     pool.sea.windDirection = {.86f, .51f};
@@ -555,8 +541,6 @@ Result<void> BoatShow::init(app::App& app) {
     const float height = app.mobile() ? 3.6f : 1.f;
     const M floor = glm::translate(M(1), V(6, 1.42f * (height - 1), 0));
     m->models.addModel(m->models.loadModel("menu/cyclorama.qmodel"), glm::scale(floor, V(2.4f, height, 1.7f)));
-    m->sign = m->models.addModel(m->models.loadModel("yard/yard-flag-lod0.qmodel"), M(1), false);
-    m->models.setInstanceColor(m->sign, glm::vec4(1), {signMark.x, signMark.z, 0, 0});
     return {};
 }
 
@@ -665,13 +649,9 @@ void BoatShow::Studio::lightPool(const Camera& view, float aspect) {
     const V centre(0, 12.5f * unit * std::cos(tilt) - .48f, 0);
     const M pose = glm::rotate(glm::translate(afloat(1.f, signMark) * turn, centre), -tilt, V(1, 0, 0));
     signInView = view.seesSign(pose, aspect);
-    const bool visible = destination == emblem || (signVisible && signInView);
-    if (visible != signVisible) models.setVisible(sign, visible);
-    if (visible) {
-        const M foot = glm::translate(pose, V(0, -15.5f * unit, 0));
-        models.setTransform(sign, glm::scale(foot, V(48 * unit / 3.6f, 31 * unit / 2.1f, 1)), !signVisible);
-    }
-    signVisible = visible;
+    signVisible = destination == emblem || (signVisible && signInView);
+    sign.pose = pose;
+    sign.mark = {signMark.x, signMark.z, unit, 1.15f};
 
     const float crossing = 4 * view.glassLight * std::max(0.f, 1 - view.poolLight - view.glassLight);
     const auto strip = [&](int n, V from, float power, float radius) {
@@ -891,5 +871,6 @@ void BoatShow::render(app::Frame& frame, glm::vec2 preview, glm::vec2 sails) {
     m->renderer->render(m->scene, {.view = camera.view(), .fovY = camera.fov, .nearPlane = .01f,
                                   .cut = cut, .time = m->waterTime},
                         frame.commands, frame.target, frame.output);
+    m->sign.finish(frame.commands, m->renderer->effects());
 }
 } // namespace demo

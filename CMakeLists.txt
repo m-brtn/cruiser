@@ -453,7 +453,7 @@ quench_add_shaders(cruiser NAME demo_hull SOURCE shaders/hull.hlsl
 quench_add_shaders(cruiser NAME demo_bulkhead SOURCE shaders/bulkhead.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_emblem SOURCE shaders/emblem.hlsl
-    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
+    ENTRIES sails_vs:vertex sails_fs:fragment)
 quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 

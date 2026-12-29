@@ -395,8 +395,9 @@ On a phone, choose a boat and a scene below the logo. **Start** and **Settings**
 of the home page. In either picker, browse with the bottom arrows and tap **Customize** at the top
 right to make changes. The chevron at the top left takes you back with your choices.
 On the home page the camera follows the edges of the [twin sails](assets_src/menu/CREDITS.md)
-in four close passes. The water shows through the glass. The polished edges
-reflect the studio lights, with refraction at the rear bevel estimated from the texture.
+in four close passes. The clear glass shifts the ripples and their reflections
+across both sails. The polished edges catch the studio lights. Refraction uses
+the current view of the pool and fades where the ray would leave the picture.
 Settings looks out across the empty water. A craft appears in **Select Boat**.
 The map fills the screen in **Select Scene**.
 From the sails the camera travels over the water to the boat or, in the
