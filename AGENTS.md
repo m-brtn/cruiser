@@ -66,6 +66,9 @@ for new additions to existing materials as well.
   add procedural fallbacks in the game or its import scripts. If a model or
   detail level is missing, report the gap. Create new geometry only when
   explicitly requested, in Saltwind first, then refresh the game export.
+- For a boat the maintainer wants as thorough as Squall 33, follow Saltwind's optional
+  [flagship-boat skill](https://github.com/m-brtn/saltmarsh/blob/main/.agents/skills/flagship-boat/SKILL.md),
+  locally `../saltmarsh/.agents/skills/flagship-boat/`. Most boats do not need that depth.
 - Game code can place, instance, animate, tint and switch the supplied meshes.
   Existing procedural models are legacy code. When replacing one, check its
   pivot, scale, materials, wind and transitions in every affected mode.
