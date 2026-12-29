@@ -28,15 +28,21 @@ def shared_graphics(key, folder, archive):
         surfaces = {"Rivaro / Enamel": "marine_rivaro.png"}
     if key in ("sloop-22-drive", "tiki-drive"):
         surfaces = {"Rivaro / Sail": "marine_rivaro_sail.png"}
-    if key == "bowrider":
-        # Her coated cloth, printed cockpit trim, wheel leather and braid are the title's own sheets.
-        surfaces = {label: "marine_lounge_dials.png" for label in ("Cruiser / Lounge dials", "Cruiser / Lounge display")}
-        for mat in index["materials"]:
-            if mat.get("name") in {"Cruiser / Vinyl", "Cruiser / Lounge trim", "Cruiser / Lounge grip",
-                                  "Cruiser / Cordage"}:
-                mat.pop("normalTexture", None)
-                mat["pbrMetallicRoughness"].pop("baseColorTexture", None)
+    if key in ("bowrider", "jet-190"):
+        # Both Bluefin boats use the same ignition legend and enamel key badge.
+        surfaces = {"Cruiser / Squall dials": "marine_squall_faces_a.png", "Cruiser / Lounge trim": "marine_lounge_a.png"}
+        if key == "bowrider":
+            for label in ("Cruiser / Lounge dials", "Cruiser / Lounge display"):
+                surfaces[label] = "marine_lounge_dials.png"
+            previews = {"Cruiser / Vinyl", "Cruiser / Lounge grip", "Cruiser / Cordage"}
+        else:
+            previews = {"Cruiser / Jet canvas"}
+        for label in previews:
+            slot, = (m for m in index["materials"] if m.get("name") == label)
+            slot.pop("normalTexture", None)
+            slot["pbrMetallicRoughness"].pop("baseColorTexture")
     if key == "angler":
+        surfaces["Pilot / Radio"] = "marine_pilot_chart.png"
         surfaces["Angler / Cove"] = "marine_angler.png"
         surfaces["Angler / Saddle"] = "marine_saddle.png"
         surfaces["Saltwind / Offshore"] = "marine_outboard.png"
@@ -59,8 +65,8 @@ def shared_graphics(key, folder, archive):
         for label, path in surfaces.items():
             slot, = (m for m in index["materials"] if m.get("name") == label)
             texture = slot["pbrMetallicRoughness"].pop("baseColorTexture")
-            if label == "Helm / Graphics":
-                # The game loads the relief of the wheel leather with the sheet.
+            if label in ("Helm / Graphics", "Cruiser / Lounge trim"):
+                # The game loads the relief of the wheel leather and the enamel with the sheets.
                 slot.pop("normalTexture", None)
             start, size = index["images"][index["textures"][texture["index"]]["source"]]["slice"]
             original = CATALOG.parent / "Detail/Surfaces/Marine" / path
@@ -100,15 +106,6 @@ def own_sheets(folder, index, key):
     return folder, index
 
 
-def without_preview(folder, archive, label):
-    """Leave the portable maps of one finish out of every member. bindings.txt puts the full sheet in their place."""
-    index = deepcopy(archive)
-    slot, = (m for m in index["materials"] if m.get("name") == label)
-    slot.pop("normalTexture")
-    slot["pbrMetallicRoughness"].pop("baseColorTexture")
-    return folder, index
-
-
 DEST.mkdir(exist_ok=True)
 outputs = []
 drives = {"sloop-22": "sloop-22-drive", "tiki-26": "tiki-drive", "bowrider": "bowrider-drive"}
@@ -139,11 +136,9 @@ for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "s
             # animation pivots share Saltwind's moulded midships datum.
             # In Blender Y runs forward and Z up from the waterline.
             record["origin"] = [0., 0., catalog_origin[2]]
-        if key in drives.values() or key in ("sport-cruiser", "motor-yacht", "angler", "angler-drive", "pilot-boat", "bowrider",
-                                             "squall-33", "saltwind-400"):
+        if key in drives.values() or key in ("sport-cruiser", "motor-yacht", "angler", "angler-drive", "pilot-boat",
+                                             "bowrider", "jet-190", "squall-33", "saltwind-400"):
             serve.archives[key] = shared_graphics(key, *base)
-        if key == "jet-190":
-            serve.archives[key] = without_preview(*base, "Cruiser / Jet canvas")
         for member in members:
             # Use each Rivaro's own pack origin for the mount, motor and propeller.
             if key in drives and member in serve.items[drives[key]]["members"]:
@@ -173,7 +168,7 @@ for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "s
                     blob = bind_whips(blob, member)
                 elif member == "squall-33-hull":
                     blob = lead_with(bind_whips(blob, member), "Cruiser / Squall display")
-                elif member in ("squall-33-radio-cord", "pilot-boat-radio-cord"):
+                elif member in ("squall-33-radio-cord", "pilot-boat-radio-cord", "angler-radio-cord"):
                     blob = bind_cord(blob, member, base[1], lod)
                 elif member == "squall-33-rode":
                     blob = bind_rode(blob, member, lod)

@@ -43,6 +43,7 @@ int main(int argc, char** argv) {
     check(kind("Sloop / Mainsail") == Soaks, "sailcloth soaks");
     check(kind("marine vinyl") == Film, "vinyl carries a film");
     check(kind("Helm / Graphics") == Dry, "the dials stay dry");
+    check(kind("Helm / Binnacle") == Dry, "Angler's overhead handset and cable stay dry");
     check(kind("Cruiser / Lounge display") == Dry, "the plotter stays dry");
     check(kind("Cruiser / Pointer") == Dry, "what lies behind glass stays dry");
 
@@ -276,6 +277,16 @@ int main(int argc, char** argv) {
     check(sportHouse.packed().x == -1.f && cabin("vessels/jet-190-hull-lod0.qmodel").packed().x == -2.f &&
               launchScreen.packed().x == -3.f && cabin("vessels/jet-190-wheel-lod0.qmodel").open == 1,
           "the screen of an open boat");
+    check(galeHouse.packed().x == -4.f, "the wheelhouse of Gale 38", galeHouse.packed().x);
+    // The white gelcoat keeps its own shader and learns only whose house it is. Another shader's numbers stay as they are.
+    for (const float code : {gelcoatCode, -7.f}) {
+        MaterialDesc gelcoat;
+        gelcoat.surface = {2, 1};
+        gelcoat.params[1] = glm::vec4(code, .25f, 0.f, 0.f);
+        finish(gelcoat, SurfaceId{1, 1}, pilot, "Pilot / Gelcoat", galeHouse);
+        check(gelcoat.params[1].y == (code == gelcoatCode ? -4.f : .25f) && gelcoat.surface == SurfaceId{2, 1},
+              "the gelcoat knows her house", gelcoat.params[1].y);
+    }
     // The console of the Angler shelters her helm, in the same frame as her hull, and it survives the packing too.
     const Cabin console = cabin("vessels/angler-deck-lod0.qmodel");
     const Hull deck = hull("vessels/angler-deck-lod2.qmodel"), drive = hull("vessels/angler-drive-lod0.qmodel");

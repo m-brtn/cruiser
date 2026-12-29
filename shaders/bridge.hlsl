@@ -1,6 +1,5 @@
 // Angler, Sport Cruiser and Motor Yacht share the instrument artwork,
-// digit masks, switches and the leather steering wheel. Only the upper
-// glass cells are powered. Printed hardware stays visible with power off.
+// digit masks, switches and the leather steering wheel.
 // Bowrider and Pilot share the chart window, north mark and number cells.
 // The displays of Squall 33 and the panel of the Cay 172 have sheets and shaders of their own.
 #define QUENCH_SURFACE_NO_RAIN
@@ -34,7 +33,7 @@ float4 instrumentEnvironment(QuenchSurfaceInput i, QuenchSurface s, float3 R, fl
     const float3x3 axes = float3x3(right*cs.z+up*sn.z,up*cs.z-right*sn.z,aft);
     const float3 p = mul(axes,i.world-i.custom.xyz);
     return cabinReflection(s, R, roughness, sunlight, ambient, axes, p, sport, attitude.z, false,
-                           float(settings >> 5)/255.);
+                           float((settings >> 5) & 255u)/255.);
 }
 #endif
 #include "BoatWater.hlsli"
@@ -232,6 +231,46 @@ float3 plotter(float2 uv, bool pilot) {
 #include "SquallDisplay.hlsli"
 #include "CayPanel.hlsli"
 
+// Fixed readouts share their print with the keys and bezel. Only pixels
+// inside the glass emit light. The game's automatic dimming is an estimate:
+// follow the live panels from +2 to -8 degrees even when their chart sleeps.
+// At night the directional light is the moon.
+float instrumentDimmer() {
+    return quenchFrame.sunGlow.w > .5 ? 1.0 : smoothstep(-sin(radians(2.0)),sin(radians(8.0)),-quenchFrame.sunDir.y);
+}
+
+bool inDisplay(float2 at, float4 bounds) {
+    return all(at >= bounds.xy) && all(at < bounds.zw);
+}
+
+void radioLCD(inout QuenchSurface s, bool powered) {
+    // The white backlight shines through the pale green polarizer and the
+    // existing dark segments. Keep only a little diffuse light on the glass.
+    const float3 print = s.albedo;
+    s.albedo = powered ? .045*print : float3(.11,.14,.13);
+    s.roughness = .18;
+    if (powered) s.emissive = max(0.,print-.012)*lerp(1.65,.53,instrumentDimmer());
+}
+
+// Saltwind's squall_faces.py, in pixels. Bowrider uses the same stereo.
+void fixedDials(inout QuenchSurface s, float2 at, bool powered) {
+    if (inDisplay(at,float4(2455,91,2831,354))) {
+        radioLCD(s,powered);
+    } else if (inDisplay(at,float4(2465,639,2896,969))) {
+        // OLED-style colour display. Subtract the printed blue-black field
+        // in linear light so only type, badges and the divider shine.
+        const float3 image = max(0.,s.albedo-float3(.004,.015,.022));
+        s.albedo = float3(.002,.003,.004);
+        s.roughness = .18;
+        if (powered) s.emissive = image*lerp(2.15,.66,instrumentDimmer());
+    } else if (inDisplay(at,float4(62,672,166,724))) {
+        // The amber voltage reading sits between the printed emblem and VOLT.
+        const float3 image = max(0.,s.albedo-float3(.008,.010,.012));
+        s.albedo -= image;
+        if (powered) s.emissive = image*lerp(2.15,.66,instrumentDimmer());
+    }
+}
+
 QuenchSurface bridgePanel(QuenchSurfaceInput i) {
     QuenchSurface s = (QuenchSurface)0;
     s.albedo = float3(.011,.016,.022);
@@ -252,7 +291,13 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
     float2 dx = ddx(p), dy = ddy(p);
 #endif
     [branch] if (!quenchHasTexture(0)) return s;
-    [branch] if (quenchMaterial.params[1].w<-3.5) return cayPanel(s,i);
+    [branch] if (quenchMaterial.params[1].w<-4.5) return cayPanel(s,i);
+    [branch] if (quenchMaterial.params[1].w == -4.0) {
+        s.albedo = quenchTexture0.SampleGrad(quenchSampler0,i.uv,dx*texel,dy*texel).rgb*i.color.rgb;
+        s.roughness = .30;
+        fixedDials(s,i.uv*squallSheet,(settings & SQUALL_POWER)!=0u);
+        return s;
+    }
     [branch] if (quenchMaterial.params[1].w<-2.5) return squallPanel(s,i);
     [branch] if (quenchMaterial.params[1].w<-1.5) {
         const bool pilot = quenchMaterial.params[1].w < -2.125;
@@ -270,12 +315,13 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
             s.roughness = .41;
             if (powered) s.emissive = face*lerp(.62,.95,dimmer);
         } else if (pilot && i.uv.y<.5) {
-            const float3 print = quenchTexture0.SampleGrad(quenchSampler0,i.uv,dx*texel,dy*texel).rgb;
+            s.albedo = quenchTexture0.SampleGrad(quenchSampler0,i.uv,dx*texel,dy*texel).rgb;
             const float2 at = i.uv*float2(2048,1024);
-            const bool lcd = all(at>float2(346,79)) && all(at<float2(670,307));
-            s.albedo = lcd ? print*.05 : print;
-            s.roughness = lcd ? .18 : .47;
-            if (powered) s.emissive = print*(lcd ? lerp(1.65,.53,dimmer) : .15+.23*dimmer);
+            s.roughness = .47;
+            // Angler and both stations on Gale 38 use this VHF. The separate
+            // switch legends at the right of the sheet retain their own light.
+            if (inDisplay(at,float4(346,79,670,307))) radioLCD(s,powered);
+            else if (powered && at.x>=1376) s.emissive = s.albedo*(.15+.23*dimmer);
         } else if (powered) {
             s.emissive = plotter(i.uv,pilot)*lerp(1.25,.40,dimmer);
         }
@@ -288,6 +334,12 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
         bool pad = p.y < 2723 && (p.x < 2048 || p.x > 3072);
         s.albedo = light * i.color.rgb;
         s.roughness = leather ? .397 : carbon ? .317 : pad ? .49 : .38;
+        // Sport Cruiser and Motor Yacht. The radio has its own power bit
+        // above the sliding roof position (HelmStation::pose).
+        if (inDisplay(p,float4(3072,2064,4080,2568))) {
+            if (inDisplay(p,float4(3111,2149,3641,2509))) radioLCD(s,(settings & 8192u)!=0u);
+            return s;
+        }
         if (leather || carbon) {
             // The embossed grip and fine weave are resolved by the same
             // prefiltered artwork. Use the local height to break up highlights.

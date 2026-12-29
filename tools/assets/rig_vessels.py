@@ -262,7 +262,8 @@ def bind_cord(blob, member, index, lod):
         if len(actual) != len(expected) or any(math.dist(a, b) > 1.e-6 for a, b in zip(actual, expected)):
             raise ValueError(f"{member}: {what} differs from Saltwind's table")
 
-    layout = "PilotRadio" if "mount" in table else "SquallRadio"
+    layout = {"pilot-boat-radio-cord": "PilotRadio", "squall-33-radio-cord": "SquallRadio",
+              "angler-radio-cord": "AnglerRadio"}[member]
     block = header.split("struct " + layout + " :")[1].split("\n};")[0]
     match([vector(s) for s in re.findall(r"\bV\(([^()]*)\)", block.split("};")[0])], line, "joints")
     match([vector(re.search(key + r"\{([^}]+)\}", block)[1]) for key in ("fromMicrophone", "fromRadio")],

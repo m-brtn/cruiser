@@ -1,4 +1,4 @@
-// Squall 33's engines, hoses and hatch, and the radio leads on Squall and Pilot.
+// Squall 33's engines, hoses and hatch, and the radio leads on Squall, Pilot and Angler.
 #include "Rib.h"
 #include "RoofHatchSound.h"
 
@@ -231,6 +231,40 @@ void pilotCordSwings() {
                 1000 * swing, 100 * (longest - 1), 1000 * cord.swing());
 }
 
+// Throw the overhead loop towards the locker, then land hard and let it settle.
+void anglerCordSwings() {
+    using Cord = demo::AnglerCord;
+    using Radio = demo::AnglerRadio;
+    constexpr float dt = 1.f / 120;
+    constexpr V down{0, -Cord::gravity, 0};
+    Cord cord;
+    float swing = 0.f, longest = 0.f;
+    bool clear = true, held = true;
+    for (int i = 0; i < 120 * 12; ++i) {
+        const float phase = glm::two_pi<float>() * float(i) * dt;
+        V load = down + V(6.f * std::sin(.4f * phase), 8.f * std::sin(phase), 10.f * std::cos(1.5f * phase));
+        if (i >= 120 * 9) load = i % 120 < 7 ? V(8, -56, -18) : i % 120 < 14 ? V(-3, 24, -14) : down;
+        cord.step(load, dt);
+        swing = std::max(swing, cord.swing());
+        longest = std::max(longest, cord.stretch());
+        const auto bones = cord.pose();
+        for (int j = 0; j < Cord::joints; ++j) {
+            const auto p = cord.at[j];
+            if (Cord::held(j)) held &= p == Cord::home[j] && apart(bones[j], M(1)) < .00001f;
+            else clear &= p.y <= 2.35f && glm::dot(p - Radio::panel, Radio::normal) > .01899f;
+            clear &= glm::distance(p, V(bones[j] * glm::vec4(Cord::home[j], 1.f))) < .00001f;
+        }
+    }
+    check(held, "Angler plug and microphone stay fixed");
+    check(clear, "Angler lead clears the overhead locker and handset");
+    check(swing > .03f && swing < .17f, "Angler cord follows the hull", swing);
+    check(longest < 1.04f, "Angler cord keeps its length", longest);
+    for (int i = 0; i < 120 * 4; ++i) cord.step(down, dt);
+    check(cord.swing() < .001f, "Angler lead settles", cord.swing());
+    std::printf("Angler lead sways %.1f mm, stretches %.1f%% and settles to %.2f mm\n",
+                1000 * swing, 100 * (longest - 1), 1000 * cord.swing());
+}
+
 void cordSwings() {
     constexpr float dt = 1.f / 120;
     constexpr V down{0, -RadioCord::gravity, 0};
@@ -290,6 +324,7 @@ int main(int argc, char** argv) {
     if (argc > 1) hatchSound(argv[1]);
     cordSwings();
     pilotCordSwings();
+    anglerCordSwings();
     propellerHoldsTheEngine();
     if (failures) std::cerr << failures << " checks failed\n";
     return failures != 0;

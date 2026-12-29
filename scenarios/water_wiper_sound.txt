@@ -1,0 +1,198 @@
+# Squall 33 on dry glass. One start, one round trip, one stop and four seconds at park.
+section water
+windows off
+set quality medium
+set clouds off
+set cruise squall
+until fleet_ready == 1 32
+until assets_loading == 0 60
+set sea calm
+set wind 0
+set swell 0
+set sky clear
+set time_of_day 14
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set helm_hud 0
+set rider_view 1
+wait .3
+expect wiper_voice == 0
+mark wiper_starts
+mark wiper_stops
+tap O
+until wiper_ready == 1 5
+until wiper_way > .3 1
+expect wipers == 1
+expect wiper_voice == 1
+expect wiper_inside == 1
+expect wiper_gain > .5
+expect wiper_wet < .1
+expect d_wiper_starts == 1
+capture dry.png
+until d_wiper_stops == 1 2
+expect wiper_way == 0
+expect wiper_voice == 1
+wait .4
+expect wiper_voice == 0
+wait 3
+expect wiper_way == 0
+expect wiper_voice == 0
+expect d_wiper_starts == 1
+until d_wiper_starts == 2 1
+expect wiper_voice == 1
+
+# Pause on the outward stroke. Resume and change speed without replaying Start.
+tap O
+wait .25
+expect wipers == 2
+expect wiper_way > .1
+set freeze 1
+wait .3
+expect wiper_voice == 0
+expect wiper_way > .1
+expect wiper_way < .7
+set freeze 0
+wait .12
+expect wiper_voice == 1
+tap O
+wait .15
+expect wipers == 3
+expect wiper_voice == 1
+expect d_wiper_starts == 2
+expect d_wiper_stops == 1
+# Off still has to bring the blades home. Stop rings out briefly at park.
+tap O
+wait .15
+expect wipers == 0
+expect wiper_way > .2
+expect wiper_voice == 1
+expect d_wiper_stops == 1
+until d_wiper_stops == 2 2
+expect wiper_way == 0
+expect wiper_voice == 1
+wait .4
+expect wiper_voice == 0
+
+# Angler has one blade and an open helm. Both onboard views are behind the glass.
+set cruise angler
+until assets_loading == 0 60
+set rider_view 1
+wait .3
+mark wiper_starts
+set wipers 2
+wait .25
+expect wiper_voice == 1
+expect wiper_inside == 1
+set glass_wet .10
+until wiper_wet > .1 1
+set rider_view 2
+wait .2
+expect wiper_inside == 1
+expect wiper_gain > 0
+expect d_wiper_starts == 1
+capture wet.png
+
+# Leave the blade in motion. Sport Cruiser's pair is silent until switched on.
+set cruise day
+set helm 1
+until assets_loading == 0 60
+set rider_view 1
+wait .3
+expect wipers == 0
+expect wiper_voice == 0
+set wipers 3
+wait .3
+expect wiper_voice == 1
+expect wiper_inside == 1
+expect wiper_gain > 0
+capture sport.png
+
+# Gale 38 has three blades in step. Move between her stations and outside during a run.
+set cruise pilot
+until pilot_finishes_ready == 1 32
+until assets_loading == 0 60
+set boat_x 150
+set boat_z -420
+set boat_yaw 0
+set rider_view 1
+wait .3
+expect wiper_voice == 0
+mark wiper_starts
+mark wiper_stops
+set wipers 3
+wait .25
+expect wiper_voice == 1
+expect wiper_inside == 1
+capture wheelhouse.png
+set rider_view 2
+wait .15
+expect wiper_inside == 1
+set rider_view 3
+wait .15
+expect wiper_inside == 0
+set rider_view 4
+wait .15
+expect wiper_inside == 0
+set rider_view 1
+wait .15
+expect wiper_inside == 1
+# A drone overrides the wheelhouse view. Pull away from the glass, then come back.
+set drone 151.2,2.0,-423.6,209.74,1.18,50
+wait .25
+expect wiper_inside == 0
+expect wiper_gain > .5
+capture outside.png
+set drone 150,2.0,-426,180,0,50
+wait .2
+expect wiper_gain > 0
+expect wiper_gain < .6
+set drone off
+set rider_view 0
+wait .25
+expect wiper_inside == 0
+expect wiper_gain == 0
+expect wiper_voice == 0
+set rider_view 1
+wait .25
+expect wiper_voice == 1
+expect wiper_gain > 0
+expect d_wiper_starts == 1
+expect d_wiper_stops == 0
+
+# The inspection pose holds the drive still even in the middle of a stroke.
+set wiper_placed .5
+wait .12
+expect wiper_voice == 0
+set wipers 2
+wait .15
+expect wiper_voice == 1
+expect d_wiper_starts == 1
+
+# Rain still reaches the sound when the water simulation is disabled.
+set manual_graphics on
+set quality off
+set sky rain
+wait .25
+expect water == 0
+expect wiper_wet > .1
+expect wiper_voice == 1
+set sky clear
+wait .2
+expect wiper_wet == 0
+expect d_wiper_starts == 1
+set quality medium
+set manual_graphics off
+
+# Bowrider has no wipers.
+set cruise bowrider
+wait .4
+tap O
+wait .2
+expect wipers == 0
+expect wiper_voice == 0
+expect audio_stolen == 0
+expect audio_failed == 0
+expect audio_rejected == 0
+expect audio_clipped == 0
+quit

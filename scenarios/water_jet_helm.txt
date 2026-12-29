@@ -96,4 +96,33 @@ capture astern.png
 up S
 tap C
 expect rider_view == 0
+# Inspect the whole seat of the steering boot. The FAN rocker and its
+# plate must clear the first fold, and the rim must sit above the lower edge.
+set helm 1
+set cruise jet
+set helm_hud 0
+set sea calm
+set wind 0
+set swell 0
+set clouds off
+set time_of_day 14
+wait .35
+set freeze 1
+set boat_x -80
+set boat_z -520
+set boat_yaw 0
+set drone -79.615,.885,-520.13,25.65,-6.09,54
+wait .32
+expect boat_height < .06
+expect boat_height > -.02
+capture switches.png
+set drone -79.03786,.92314,-520.22054,-81.5,-9.48,39
+wait .24
+capture column.png
+set drone -79.308,.70605,-520.18905,-42.06,42.52,42
+wait .24
+capture underside.png
+set drone -79.036,.955,-520.16,-46,-22,35
+wait .24
+capture ignition.png
 quit

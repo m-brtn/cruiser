@@ -1,6 +1,6 @@
 #pragma once
 
-// Coiled microphone leads of Squall 33 and both Pilot helm stations.
+// Coiled microphone leads of Squall 33, Angler and both Pilot helm stations.
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <glm/gtc/constants.hpp>
@@ -78,6 +78,33 @@ struct PilotRadio : LeadDimensions {
         if (p.x > .364f - radius && p.y < -.09f) {
             p.x = .364f - radius;
             v.x = std::min(0.f, v.x);
+        }
+    }
+};
+
+// Angler carries the same handset overhead on a sloping panel. Waterline coordinates.
+struct AnglerRadio : LeadDimensions {
+    static constexpr std::array<V, joints> home{
+        V(.497f, 2.35839f, .05733f), V(.49513f, 2.33775f, .05525f), V(.4924f, 2.31714f, .05456f),
+        V(.48837f, 2.29675f, .0547f), V(.48228f, 2.27692f, .05556f), V(.47311f, 2.25839f, .0572f),
+        V(.45986f, 2.24268f, .05978f), V(.44235f, 2.23228f, .06331f), V(.42226f, 2.22973f, .06743f),
+        V(.40293f, 2.23583f, .07145f), V(.38716f, 2.2488f, .07478f), V(.37575f, 2.26592f, .07726f),
+        V(.36801f, 2.28509f, .07901f), V(.36287f, 2.30518f, .08031f), V(.35937f, 2.32565f, .08141f),
+        V(.35686f, 2.34628f, .08262f), V(.3549f, 2.36694f, .08439f)};
+    static constexpr V fromMicrophone{-.05472f, -.97125f, -.2317f}, fromRadio{.08058f, -.9849f, -.15324f};
+
+    // Clear the raked locker face by the depth of its trim plus the coil radius.
+    // The microphone boot ends just above the highest moving turn.
+    static constexpr V normal{0, -.389f, .921f}, panel{0, 2.438f, .041f};
+    static void stop(V& p, V& v) {
+        const float gap = glm::dot(p - panel, normal);
+        if (gap < .010f + radius) {
+            p += normal * (.010f + radius - gap);
+            v = .9f * (v - std::min(glm::dot(v, normal), 0.f) * normal);
+        }
+        if (p.y > 2.35f) {
+            p.y = 2.35f;
+            v.y = std::min(0.f, v.y);
         }
     }
 };
@@ -173,6 +200,7 @@ private:
 };
 
 using RadioCord = CoiledLead<SquallRadio>;
+using AnglerCord = CoiledLead<AnglerRadio>;
 using PilotCord = CoiledLead<PilotRadio>;
 
 } // namespace demo

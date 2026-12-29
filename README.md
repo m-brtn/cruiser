@@ -1042,8 +1042,16 @@ Check the views of the whole fleet with `water_seats`.
 
 On Sport Cruiser and Motor Yacht the wheel follows the rudder and the two
 levers move together with the signed throttle. The gear light shows F, N
-or R. Entering the helm powers the displays. At dusk they dim and cast
-light on the adjacent surfaces. Leaving the seat turns them off.
+or R. Their charts wake when you enter the helm view. At dusk they dim
+and cast light on the adjacent surfaces. Leaving the view puts them to sleep.
+
+The [fixed displays](scenarios/water_displays.txt) stay lit while you are aboard, even in chase,
+under a roof by day or with the engines stopped. Leaving the boat cuts their power.
+The VHF sets on Angler, Gale 38, Squall 33, Sport Cruiser and Motor Yacht have pale backlit LCDs.
+On the stereo of Bowrider and Squall 33 the colour lettering and symbols glow against a dark background.
+On Squall 33 the amber voltage reading also lights up. The channels, frequency and voltage are fixed.
+The game estimates brightness and dims the screens automatically as the sun drops from 2° above
+the horizon to 8° below it. The lamp switches are independent.
 
 The roof over the Sport Cruiser's helm opens. Press **G** from the chase view or at the
 wheel, or tap **ROOF** on a touch screen. Shut, the panel of tinted glass lies in its opening,
@@ -1086,7 +1094,12 @@ back, also on its way. Shut, it lets 15% of the light into the cabin. Check it w
 - Bowrider has physical gauges for speed, revs, trim and fuel. The Saltwind display beside them shows a live chart with
   contacts, depth and heading while someone is at her helm. The lever
   of her throttle moves with the power.
-  The VHF face, switch legends and the fixed fuel gauge are cosmetic.
+  The stereo sits between the port edge of the black panel and the wheel boss.
+  Below it are one ignition key for the Rivaro 200 and a capped 12 V outlet.
+  The cap, switch legends and fuel reading are fixed.
+- Jet 190 carries the same ignition switch to the right of the wheel, above the throttle. Both Bluefin boats have one
+  blue key with the signature from Bowrider's wheel on both sides. The keys stay in place
+  while you operate the ignition with the usual engine controls.
 
 On Sloop 22 and Tiki 26 the driver sits beside the tiller, to starboard.
 
@@ -1257,8 +1270,9 @@ front of it and two Saltwind 400 outboards. She reaches about 56 knots with the 
 - **E** and **Q** trim and tilt both engines, from 6° under to 64°. The displays and the line on screen read [0 to 25](#raise-the-outboards).
 - The four displays at the helm are live: the chart, the revs of either engine, speed, depth, heading and the clock. The
   counter overhead shows the chain that is out.
-- The aerials whip and the short lead of the radio sways a little as the boat moves. The aerials of Angler and Sport Cruiser move in the
-  same way.
+- The aerials whip and the short lead of the radio sways a little as the boat moves. Angler and Sport Cruiser share the aerial motion.
+  The microphone leads on Angler and at both helms of Gale 38 use the same [simulation](src/sections/RadioCord.h).
+  Each end stays in its boot. The mass, spring rate, damping and contact surfaces are estimates.
 - At night two downlights over the seats and a dome lamp in the forward cabin light her inside. They burn with her other lamps,
   at rest and under way.
 - **O** steps the wipers through interval, low, high and off, on a gamepad D-pad up. They clear
@@ -1632,12 +1646,13 @@ the side of a hull, where heavier ones would run off.
 In the sun the waves throw a moving net of light at the side of a boat. [`WaveLight.hlsli`](shaders/WaveLight.hlsli) keeps it there: what
 lies inside her gunwale or behind the windows of her house stays without it.
 
-On Squall 33, Angler, Sport Cruiser, Jet 190 and Bowrider water also runs. A sea that comes over the bow goes aft over the tubes, the side decks or the
+On Squall 33, Angler, Sport Cruiser, Gale 38, Jet 190 and Bowrider water also runs. A sea that comes over the bow goes aft over the tubes, the side decks or the
 coamings, the foredeck, the wheelhouse or the console and the roof as one clear sheet, down with its weight and aft with the air. It is thickest at its front, thins and tears into
 fingers within a few seconds, sooner on a wall than on a deck. What it has reached stays wet for minutes: darker, with a gloss, and with
 thin winding threads running down whatever is steep. The roof dries first. How far up and aft a sea gets depends on the blow. The
 wheelhouse of Squall 33 and the saloon of Sport Cruiser stay dry inside, the saloon also with her roof open. On Angler the helm stands in the lee of the console, and only the largest seas reach
-her hardtop, 2.6 m up.
+her hardtop, 2.6 m up. On Gale 38 it runs over the red sides and the belting, the foredeck, the front of the wheelhouse and the side decks. Her
+wheelhouse stays dry inside, and the upper helm stands in the lee of its own coaming.
 
 On Jet 190 and Bowrider it runs over the bow seating and breaks at the windscreen. With the gate closed the cockpit behind the screen
 stays in its lee, but for the walkway below the sill of the gate. [Open the gate](#jet-propulsion-and-sailing) and the sea comes through it: down the
@@ -1646,11 +1661,11 @@ walkway, over the seats on both sides of it, and the drops of a blow fly in as w
 These are simplifications and estimates:
 
 - Drops stand, shrink and give way to new ones. They do not merge. The
-  [windows of Squall 33, Angler, Sport Cruiser, Jet 190 and Bowrider](#water-on-the-windscreen) are the exception.
+  [windows of Squall 33, Angler, Sport Cruiser, Gale 38, Jet 190 and Bowrider](#water-on-the-windscreen) are the exception.
 - The running sheet is drawn from the time and size of the last two seas, not followed drop by drop. Its speed, its
   thickness and the time it takes to tear are estimates. It does not gather in corners or pour off an edge, and it does not
-  stand on the deck of Angler or in the cockpit of an open boat. The width of the lane behind an open gate is an estimate. The other boats
-  have no running water yet.
+  stand on the deck of Angler or in the cockpit of an open boat. The width of the lane behind an open gate is an estimate, as is how far
+  aft the wheelhouse and the coaming of Gale 38 keep the deck behind them dry. The other boats have no running water yet.
 - The angles at which a drop meets gelcoat, the drying time, how far the spray flies and the speeds at which it starts
   are estimates. The devlog of [26 December](devlog/2026-12-26.md#water-on-every-boat) has the sources.
 - A drop on glass shows a bright and a dark half in place of a true picture of the view behind it. Drops smaller than a pixel
@@ -1705,6 +1720,14 @@ cubic millimetre that lands is on the glass, has run off or has dried. [`ScreenW
 of the arms and blades, [`BoatGlass.h`](src/sections/BoatGlass.h) the panes of each boat, [`WetGlass.h`](src/sections/WetGlass.h) and [`wetglass.hlsl`](shaders/wetglass.hlsl) draw the water over the
 finished picture. It is followed up to 26 m from the camera.
 
+[One sound source](src/sections/WiperSound.h) follows the middle of the moving blades on each boat. From either view behind
+the windscreen you hear the inside recording. On the flybridge of Gale 38 and outside the boat you hear the outside one.
+Quench sets the volume and pan from the distance and direction to the glass. The motor starts as the blades leave park
+and stops when they get back, including in interval mode. A change of view keeps the blades and the sound in step.
+
+The rubber sounds dry, softer or wet according to how much water it picks up. Before the first sweep the game estimates
+that load from the water on the panes the blades serve. With water simulation off it uses local rainfall instead.
+
 These are simplifications and estimates:
 
 - The way the air spreads over the front follows the flow before a flat plate. Its strength, and how much sooner a drop lets go in
@@ -1718,7 +1741,7 @@ These are simplifications and estimates:
 - Under the hardtop of Angler the upper limit of the rain follows its fall and the edge of the roof. That gusts blur it by 10 cm
   each way is an estimate. The spray of a blow gets everywhere, and the hardtop sheds nothing onto her glass.
 - Of a sea over the bow 15% gets to the glass on the flybridge of Gale 38, 4 m up. Where the air parts below it is an estimate too, as
-  is the place on her front windows. No sea runs over her deck and her house yet.
+  is the place on her front windows.
 - A place under a roof that has just closed, such as the top of Jet 190, loses its rain at once instead of drying.
 - The side windows of these boats get 65% of the wind along the hull and half of a sea and of the spray. How much the roof sheds, for how long and
   where it comes over the edge are estimates too.
@@ -1731,10 +1754,13 @@ These are simplifications and estimates:
   other boats keeps its standing drops.
 - On a pane that is out of sight the time runs at a quarter, unless a sea stands on it. The amount and the mixture of the drops stay
   the same, so nothing shows when the view turns there.
-- The wipers are silent so far.
+- The audible range of the wipers is an estimate. Volume falls from 65 cm to silence at 7 m. The wettest blade sets
+  the mix for the whole drive. The full wet sound at half a millilitre and the two-second decay across turns are estimates.
 
 In scenarios `wipers` sets the pace from 0 to 3, `glass_wet` puts so many mm of water on the glass at once and `wiper_placed` holds
 the blades at a share of their way. `wipers`, `wiper_way`, `glass_drops` and `glass_water` (mm) can be read.
+[`water_wiper_sound`](scenarios/water_wiper_sound.txt) checks playback, the listening position and the wet mix on the boats.
+[`wiper_sound`](tests/WiperSoundTests.cpp) listens for the turns in the mix at 24, 60 and 120 frames per second.
 
 ### Jet propulsion and sailing
 

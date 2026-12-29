@@ -18,6 +18,7 @@ using quench::render::SurfaceId;
 
 enum Kind { Dry, Beads, Film, Soaks };   // WATER_* in the shader
 inline constexpr float paneCode = 1.25f; // WATER_PANE
+inline constexpr float gelcoatCode = -11.f; // the gelcoat that sand.hlsl draws, in params[1].x
 
 // Saltwind names its finishes. What lies behind glass or works under water stays as it is.
 inline Kind kind(std::string_view name) {
@@ -57,7 +58,8 @@ struct Cabin {
     float sill = 0.f, rake = 0.f; // the windscreen starts at this height and leans aft by so much for each metre up
     float top = 0.f;              // under the roof
     bool express = false;         // that of the Sport Cruiser, with curved walls: expressIndoors in the shader
-    // An open boat with a gate in her windscreen (openIndoors there): 1 the Jet 190, 2 the Bowrider.
+    // An open boat with a gate in her windscreen (openIndoors there): 1 the Jet 190, 2 the Bowrider. 3 is Gale 38 with her
+    // wheelhouse and the flybridge over it (galeIndoors).
     int open = 0;
     // For MaterialDesc::params[1].yzw, in whole centimetres (boatIndoors in the shader).
     glm::vec3 packed() const {
@@ -70,7 +72,7 @@ struct Cabin {
 };
 
 // Without a waterline: in the frame of the boat herself, for the finishes that the harbour's shader draws.
-inline constexpr Cabin sportHouse{.express = true}, launchScreen{.open = 2};
+inline constexpr Cabin sportHouse{.express = true}, launchScreen{.open = 2}, galeHouse{.open = 3};
 inline constexpr Hull bowrider{3.2f}, sport{4.6f}, angler{4.4f}, pilot{5.85f}, yacht{20.f};
 
 // The models under vessels/ by the boat they belong to. Their origin is where FleetBoat::origin puts it.
@@ -119,6 +121,7 @@ inline MaterialDesc sheltered(MaterialDesc m) {
 
 // Gives a finish its water. One with a surface shader of its own calls BoatWater.hlsli itself.
 inline void finish(MaterialDesc& m, SurfaceId surface, const Hull& boat, std::string_view name, const Cabin& in = {}) {
+    if (surface && m.surface != SurfaceId{} && m.params[1].x == gelcoatCode && in.open > 0) m.params[1].y = in.packed().x;
     if (!surface || m.surface != SurfaceId{} || m.alphaCutoff > 0.f) return;
     const Kind what = kind(name);
     if (what == Dry) {

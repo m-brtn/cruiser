@@ -224,14 +224,13 @@ drives on the speedboat when sizing per-engine state and effects.
   Give the crew their own switches: navigation lights, docking lights, lamps under water and the light in the cabin. Navigation
   lights keep to the rules of the road. Put them into the panel at the helm and on the gamepad and the touch screen, and keep a
   setting through a change of boat. The searchlight of Squall 33 already has such a switch.
+  Keep instrument power separate so a radio can be read with the cabin lamps off.
 
   [Rules today](src/sections/BoatLamps.h) · [Lamps](AGENTS.md#lamps) · [Checks](scenarios/water_lamps.txt)
 
-- [ ] **Backlight the fixed LCDs at night.** Find the radios, music players and other equipment
-  across the fleet whose screens are still non-interactive. Check each unit's night colours and
-  which parts of its display light up. Keep the existing readouts legible without lighting the
-  whole faceplate. Check the change at dusk and dawn from both helm views and up close, at a
-  berth and under way. Account for these displays in the work on lamp switches above.
+- [x] **Light the fixed displays whenever the crew is aboard.** The VHF sets, stereos and voltage
+  display stay readable in shade and after dark. The LCD background and the lit symbols on dark
+  displays dim with the live instruments. See [the fleet check](scenarios/water_displays.txt).
 
 - [ ] **Beach and lift ranges for Sport Cruiser's stern drives.** Today the legs stop at +6°, the end of the running
   range. [Volvo Penta's D4 manual](https://www.manualslib.com/manual/945581/Volvo-Penta-D4.html?page=60) has two more.
@@ -290,14 +289,14 @@ drives on the speedboat when sizing per-engine state and effects.
   - [ ] **Carry runoff onto the hull and deck.** Follow the curves of the hull and catch the light along wet
     tracks on paint and steel. Leave a film on vinyl and let teak and canvas darken. Check rounded edges,
     seams, sheltered seats and dry instruments in low sun, rain and spray.
-  - [ ] **Let seas run over Gale 38.** Her windows take a sea and her deck and house only get wet from it. Give her wheelhouse to
-    `boatwater::cabin` and the seas to her finishes, as on Squall 33.
+  - [x] [Let seas run over the sides, the deck and the house of Gale 38](devlog/2026-12-30.md#seas-over-gale-38).
   - [x] **Make the blades work.** Squall 33, Angler, Sport Cruiser and Gale 38 have wipers that work, each from
     [one motion](README.md#water-on-the-windscreen) for the picture and the clearing. No other boat of the fleet is fitted with them.
   - [x] **Prepare the [wiper sounds](assets_src/sounds/CREDITS.md#windscreen-wipers).** All four boats share the approved motor and blade
     sounds for wet and dry glass, inside and outside.
-  - [ ] **Play the sounds in step with [the blades](src/sections/ScreenWipers.h).** Check both speeds, interval, parking,
-    a change of view mid-stroke and the fall in volume with distance.
+  - [x] **Play the sounds in step with [the blades](src/sections/ScreenWipers.h).** [One source](src/sections/WiperSound.h)
+    follows the blades on all four boats. [The checks](scenarios/water_wiper_sound.txt) cover both speeds, interval, parking,
+    wet and dry glass, a change of view mid-stroke and the fall in volume with distance.
   - [ ] **Finish the wipers of Squall 33.** They run in the game and clear [the water on her glass](README.md#water-on-the-windscreen).
     - [ ] Let the roof visor shelter the upper edge of the glass.
     - [ ] Give the glass of the roof hatch the simulated water. It has the painted sheet of the hull.

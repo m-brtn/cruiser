@@ -1,0 +1,175 @@
+# The same VHF at the same berth, first empty and then with the crew aboard.
+section water
+windows off
+set quality medium
+set dither 0
+set helm 1
+set helm_hud 0
+set sea calm
+set wind 0
+set swell 0
+set clouds off
+set time_of_day 22
+until fleet_ready == 1 32
+until marine_ready == 1 32
+# Sport Cruiser and Motor Yacht keep their radios awake even when the charts sleep.
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set throttle 0
+set drone -59.925,1.655,-520.12,0,-41.15,42
+wait 1.6
+expect express_live == 0
+capture sport-night.png
+set drone off
+
+set drone 18.138,2.14,-271.544,18,41.25,40
+until console_ready == 1 32
+wait .5
+expect console_live == 0
+capture angler-empty.png
+set drone off
+set cruise angler
+set helm_hud 0
+set sea calm
+set wind 0
+set swell 0
+set clouds off
+set time_of_day 22
+set drone 18.138,2.14,-271.544,18,41.25,40
+until console_live == 1 10
+wait .65
+expect engines_running == 0
+expect angler_cord_mm >= 0
+expect angler_cord_mm < 1
+capture angler-night.png
+set lamps off
+wait .35
+expect lamps == 0
+expect console_live == 1
+capture angler-dark.png
+set time_of_day 5.82
+wait .35
+capture angler-dawn.png
+set time_of_day 14
+wait .35
+capture angler-day.png
+set time_of_day 18.18
+wait .35
+capture angler-dusk.png
+set drone off
+
+# At speed and in a turn, the coil swings with the hull and keeps its length.
+set lamps on
+set warm_engines 1
+set wind 6
+set swell .52
+set rider_view 1
+down W
+until console_knots > 5 6
+down A
+gamepad attach
+gamepad axis righty -1
+wait .55
+expect angler_cord_mm > .3
+expect angler_cord_stretch < 1.04
+capture angler-underway.png
+up A
+up W
+gamepad axis righty 0
+gamepad detach
+tap C
+
+# Stereo, VHF and amber voltage reading on Squall 33.
+set cruise squall
+until squall_displays == 1 20
+set sea calm
+set wind 0
+set swell 0
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set time_of_day 14
+wait 1.6
+set drone -60,1.760,-521.145,0,13,45
+wait .35
+capture squall-day.png
+set time_of_day 22
+wait .45
+capture squall-night.png
+set lamps off
+wait .35
+capture squall-dark.png
+set drone -60.059,1.089,-521.690,90,8,18
+wait .35
+capture volts.png
+set drone off
+
+# Leave the Squall in place. The same radio and player now have no power.
+set helm_hud 1
+tap B
+click @fleet_bowrider
+until fleet_transfer == 0 6
+expect fleet_route == 5
+set helm_hud 0
+until bow_chart_live == 1 20
+set drone -60,1.760,-521.145,0,13,45
+wait .35
+expect squall_displays == 0
+capture squall-empty.png
+set drone off
+
+# Look past the wheel from port, then from the driver's seat.
+set sea calm
+set wind 0
+set swell 0
+set boat_x -80
+set boat_z -520
+set boat_yaw 0
+set time_of_day 14
+wait 1.6
+set drone -79.765,.857,-520.381,37,-21,33
+wait .35
+capture bow-day.png
+set time_of_day 22
+wait .45
+capture bow-night.png
+set lamps off
+wait .35
+capture bow-dark.png
+set lamps on
+set drone off
+set rider_view 1
+wait .35
+capture bow-helm.png
+tap C
+
+# Look along the mounting face of the column and back at the Bluefin key.
+set time_of_day 14
+set freeze 1
+set boat_x -80
+set boat_z -520
+set boat_yaw 0
+set drone -79.208,.67865,-520.59078,-79.30,18.80,39
+wait .24
+capture bow-column.png
+set drone -79.73665,.77814,-520.51225,56,-20,39
+wait .24
+capture bow-key.png
+set drone off
+set freeze 0
+
+set cruise yacht
+set helm_hud 0
+set sea calm
+set wind 0
+set swell 0
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set time_of_day 22
+set drone -61.097,6.506,-523.296,0,-77.6,32
+wait 1.6
+expect bridge_live == 0
+capture yacht-night.png
+quit

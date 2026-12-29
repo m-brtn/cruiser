@@ -117,6 +117,8 @@ if(CRUISER_ISLES)
     # The yacht finishes stay: the Sport Cruiser and the helms share them.
     set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail|marine_squall|marine_saltwind400|marine_pilot_)|great-bay-(plants|relief)")
     list(FILTER finish_colors EXCLUDE REGEX "${unused}")
+    # Angler shares Gale 38's radio and Bowrider shares the stereo of Squall 33.
+    list(APPEND finish_colors materials/marine/marine_pilot_chart.png materials/marine/marine_squall_faces_a.png)
     list(FILTER finish_data EXCLUDE REGEX "${unused}")
     list(FILTER finish_files EXCLUDE REGEX "-garden|tern-spit|trial-ledge")
     # Keep the slots of the packed models, the tool rejects any others.
@@ -580,6 +582,10 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_link_libraries(anchor_gear_tests PRIVATE quench_glm)
     add_test(NAME anchor_gear COMMAND anchor_gear_tests)
 
+    add_executable(wiper_sound_tests tests/WiperSoundTests.cpp)
+    target_include_directories(wiper_sound_tests PRIVATE src/sections)
+    target_link_libraries(wiper_sound_tests PRIVATE quench_audio quench_glm)
+    add_test(NAME wiper_sound COMMAND wiper_sound_tests "${CMAKE_CURRENT_SOURCE_DIR}/assets_src")
     add_executable(windlass_sound_tests tests/WindlassSoundTests.cpp)
     target_include_directories(windlass_sound_tests PRIVATE src/sections)
     target_link_libraries(windlass_sound_tests PRIVATE quench_audio quench_glm)
@@ -836,13 +842,13 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             water_materials water_hud water_controls water_pilot_views water_pilot_console water_pilot_rig water_pilot_surfaces
             water_pilot_equipment
             water_transom water_shaftlines water_express
-            water_instruments water_dials water_seats water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
+            water_instruments water_displays water_dials water_seats water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
             water_rig water_eelgrass water_turbo water_deflector water_slow_turn water_dry_prop water_astern water_heel water_roof
             water_heel_bowrider water_lamps_bowrider water_lamps water_drops
             water_bimini water_bimini_fleet water_gate water_gate_fleet water_gate_sound water_jet_gate water_jet_gate_sound
             water_lanyard
             water_tilt water_tilt_shallows water_tilt_bowrider water_tilt_fleet water_tilt_sound water_raised_throttle
-            water_ignition water_idle water_trim water_engine_menu water_anchor water_anchor_sound water_squall water_wipers water_angler_wiper water_express_wiper water_pilot_wiper water_open_screens water_hatch_sound
+            water_ignition water_idle water_trim water_engine_menu water_anchor water_anchor_sound water_squall water_wipers water_angler_wiper water_express_wiper water_pilot_wiper water_open_screens water_hatch_sound water_wiper_sound
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
             water_gamepad water_trees water_groves water_distance water_coral_garden
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle

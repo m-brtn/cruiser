@@ -1667,6 +1667,9 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         QuenchSurface s = quenchStandardSurface(i);
 #if defined(CRUISER_BOATS)
         livery(s,i);
+        // The gelcoat of Jet 190, Bowrider and Gale 38. The seas ride on its instances as in hull.hlsl.
+        boatOpen = quenchMaterial.params[1].y < -1.5 ? int(-0.5-quenchMaterial.params[1].y) : 0;
+        boatSea(s,i,WATER_BEADS,quenchMaterial.params[2],i.custom);
         boatWater(s,i,WATER_BEADS,quenchMaterial.params[2],state);
 #endif
         return s;
@@ -2014,9 +2017,12 @@ QuenchSurface sand(QuenchSurfaceInput i) {
         }
 #if defined(CRUISER_BOATS)
         const float kind = finish < 3.5 ? WATER_BEADS : (finish > 3.5 && finish < 4.5) || (finish > 5.5 && finish < 6.5) ? WATER_SOAKS : 0.0;
-        // The seas over the Angler ride in the material (boatwater::Seas::apart): her hull needs custom.x and w for itself.
+        // The seas over Angler and Gale 38 ride in the material (boatwater::Seas::apart): these hulls need custom.x and w for
+        // themselves. The livery of Gale 38 has taken params[0].y.
         [branch] if (quenchMaterial.params[1].z < -0.5) {
-            const float2 seas = seasOf(quenchMaterial.params[0].y);
+            const bool gale = quenchMaterial.params[1].z < -1.5;
+            boatOpen = gale ? 3 : 0;
+            const float2 seas = seasOf(gale ? quenchMaterial.params[0].w : quenchMaterial.params[0].y);
             boatSea(s,i,kind,quenchMaterial.params[2],float4(seas.x,state,seas.y));
         }
         boatWater(s,i,kind,quenchMaterial.params[2],state);

@@ -73,6 +73,14 @@ set boat_yaw 0
 set drone 151.2,2.0,-423.6,209.74,1.18,50
 wait .3
 capture arms.png
+# A sea on the red side, the belting, the deck and the house.
+set boat_x 150
+set boat_z -420
+set boat_yaw 0
+set drone 154.6,1.9,-424.6,237.99,-14.84,44
+set sea_over 2.5
+wait .6
+capture decks.png
 set drone off
 set time_of_day 22
 set rider_view 1

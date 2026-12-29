@@ -185,12 +185,14 @@ that version. Only then add it to the catalog.
 - Under [passing showers](README.md#passing-showers) each boat carries rain of her own (`Coat::soaked`), packed into the same
   number as the spray. A shader reads both with `boatWet` and never takes `custom.y` as it is. A new route needs her place
   in `wetBoats`. Take her through a shower and look at her before it, in it and two minutes after it.
-- Water that runs over a boat is `boatwater::Seas` and `boatSea` in the shader. Squall 33, Angler, Sport Cruiser, Jet 190 and Bowrider have it. The seas ride on the
+- Water that runs over a boat is `boatwater::Seas` and `boatSea` in the shader. Squall 33, Angler, Sport Cruiser, Gale 38, Jet 190 and Bowrider have it. The seas ride on the
   heading and the lamp switches in `custom.x` and `custom.w`: read the heading with `sin` and `cos` or `frac`, the switches by bits.
   Another boat needs her wheelhouse or console in `boatwater::cabin` and a call of `boatSea` ahead of `boatWater`. Where a finish
   uses `custom.x` for something else, as the paint and glass that `sand.hlsl` draws do, the seas ride in a free number of `MaterialDesc::params`
   (`Seas::single`) of a material that only the player's boat has. Never `params[3]` of a finish with `waterLight`: the renderer
   writes the light of the waves over it, and Angler's paint stayed dry within 105 m for that reason.
+  The white gelcoat (`boatwater::gelcoatCode`) belongs to `sand.hlsl` too, takes the seas from `custom` and learns the house from `finish`.
+  Look at each finish of a boat after a sea: that of Jet 190 and Bowrider had been left out and nobody saw it on white.
 - The maintainer's rules for that water: clear, with no white in it at all. No line of light is brighter than the dry finish. She
   stays wet for minutes after it. It is thin and quick: thick folds that crawl looked like syrup. The way it runs turns gently round a tube or an edge. The first draft had one fixed direction for each side of the boat, and the break
   between them was rejected, as were long streaks like a stretched texture. So its pattern lives in space, not on faces.
@@ -231,6 +233,9 @@ that version. Only then add it to the catalog.
 - The wipers of Gale 38 repeat Saltwind's `Library/pilot_wiper_motion.py`. `wet_pane` compares them with `pilot-boat-wipers.json` and her windows
   with the model. Look at her from both helms: the glass of the flybridge is open to the sky (`Pane::exposes`).
 - All boats share one drive with its speeds and its rest, so one set of wiper sounds serves them. Keep it so.
+  Use one moving source at the middle of the blades (`WiperSound.h`). Follow `ScreenWipers::phase` and take the water from
+  the wiped panes after their job finishes. Check both speeds, interval, parking, pause, a change of helm and distance
+  with `wiper_sound` and `water_wiper_sound`. Listen from behind the glass and outside, wet and dry.
 - One motion moves the blades and clears the glass. Never clear it by a mask or a timer.
 - The blade leaves a clear strip also while a sea still pours over the glass (`WetPane::closes`). When the strip filled up at once,
   the maintainer saw wipers that pass and take nothing away.
@@ -586,6 +591,13 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   `rig_vessels.py` binds the model's rods to the joints. A new boat adds her pair there. Tips move by centimetres. Run `whips`.
 - **Displays at a helm**: the importer puts the finish of the live displays first (`lead_with`), and `BridgeDisplay` finds it
   there. Keep the readings out of any finish that the rain uses.
+  Fixed displays draw power while the crew is aboard, even by day, with the engines stopped or in chase.
+  In `shaders/bridge.hlsl` light the LCD inside its bezel or just the luminous pixels of a dark screen.
+  Check the same unit before boarding and after leaving, at dawn, in shade and at night with `water_displays`.
+  Compare the captures with `python3 -B tools/check_displays.py build/release/checks/water_displays` (Pillow).
+- **Coiled microphone leads** use the Saltwind pack's `radio_cord` joints, `bind_cord` and `RadioCord.h`.
+  Keep both ends fixed and check the loop against the fittings as the boat pitches and turns.
+  Run `rib`, `water_displays` and `water_pilot_console`.
 - **The searchlight** is `SearchBeam.h`. The beam in the air shows only in haze. A new one needs its bulb in pure white and the
   place and size of its glass (`searchGlass` in `FleetLights.h`, `glass` in `LampGlares.h`), which shines from ahead and abeam.
 - **The anchor** falls, lies and digs in by forces, never by a recorded motion. `GroundTackle.h` moves the anchor as a rigid
