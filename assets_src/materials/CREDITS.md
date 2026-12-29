@@ -156,11 +156,13 @@ transfer field in linear space.
 
 ## Fleet liveries
 
-The eight sRGB sheets in `liveries/` are original Saltwind artwork from
+The nine sRGB sheets in `liveries/` are original Saltwind artwork from
 `Detail/Surfaces/Liveries` in the [Saltwind catalog](https://github.com/m-brtn/saltmarsh)
-at `0f801e5`, under the terms of their respective craft. Sport Cruiser retains its transom lettering,
+at `776bd0f`, under the terms of their respective craft. Sport Cruiser retains its transom lettering,
 Cay 172 its registration and instruments, and Angler the original badge from `Marine/angler_cove.py`.
 Jet 190 uses the original registration and instrument print over Royal Green and Sakura.
+Squall 33 uses the same inlaid name on the rigid sides in Ivory, Sandstone and
+[Apex](https://github.com/m-brtn/saltmarsh/blob/776bd0f/Detail/Surfaces/Liveries/squall-apex.svg).
 
 From the catalog root, run `sh Detail/Surfaces/Liveries/export.sh /absolute/path/to/cruiser/assets_src/materials/liveries`
 with Python 3 and librsvg. The game cooks the exported sheets with their mip chains.

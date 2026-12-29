@@ -1,11 +1,11 @@
 // Alternate Saltwind sheets. The studio uses the emissive slot and,
-// for Bluefin, the unused metallic-roughness slot. At sea that slot belongs to the caustics.
+// for Jet 190 and Squall 33, the unused metallic-roughness slot. At sea that slot belongs to the caustics.
 void livery(inout QuenchSurface s, QuenchSurfaceInput i) {
 #if !QUENCH_SURFACE_HIT
     const float code = quenchMaterial.params[0].x;
     const bool studio = code < 0.;
     const float mode = abs(code);
-    if (studio && mode == 3.) {
+    if (studio && (mode == 3. || mode == 5.)) {
         s.roughness = quenchMaterial.surface.x;
         s.metallic = quenchMaterial.surface.y;
     }
@@ -45,9 +45,14 @@ void livery(inout QuenchSurface s, QuenchSurfaceInput i) {
         // The lettering remains in the original atlas at every mip level.
         // The narrow teal pinstripe is part of the factory gelcoat.
         cover = i.color.g > i.color.r+.3 ? 1. : saturate(s.albedo.r/.839);
-        // Follow the rake of the window posts above the copper band.
-        const float run = aft - max(h-.805,0.)*(210./496.);
-        uv = float2((run+2.32)/3.45, (238.-min(h-.805,.105)*186.)/512.);
+        // Apex is drawn at the scale of the wheelhouse. Sandstone takes a strip from a full elevation.
+        const bool apex = studio ? i.custom.w >= 8192. : quenchMaterial.params[0].y == 2.;
+        if (apex) {
+            uv = float2((aft+2.35)/2.56, (1.42-h)/1.024);
+        } else {
+            const float run = aft - max(h-.805,0.)*(210./496.);
+            uv = float2((run+2.32)/3.45, (238.-min(h-.805,.105)*186.)/512.);
+        }
     } else {
         uv = float2(.5+i.local.z/10.,(1.8-i.local.y+(studio ? 1.309 : 0.))/2.5);
         cover = smoothstep(.018,.11,s.albedo.r-1.6*max(s.albedo.g,s.albedo.b));

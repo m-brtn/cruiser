@@ -68,10 +68,18 @@ click @alternate
 wait .2
 expect menu_alternate == 1
 capture squall.png
+click @apex
+wait .2
+expect menu_alternate == 2
+capture apex.png
 click @original
 wait .2
 expect menu_alternate == 0
 capture squall_factory.png
+# Wrap left to Apex and keep it through the later change of helm.
+tap LEFT
+wait .12
+expect menu_alternate == 2
 click @back
 wait .05
 click @next
@@ -164,3 +172,12 @@ expect fleet_route == 9
 expect fleet_anchors == 0
 expect rotor_lod == -1
 capture return.png
+tap B
+wait .2
+click @fleet_squall
+wait 1.5
+expect fleet_route == 16
+set follow 1
+camera 90 6 10
+wait .4
+capture squall_game.png

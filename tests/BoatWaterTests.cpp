@@ -45,13 +45,14 @@ int main() {
     check(kind("Cruiser / Squall cabin") == Dry, "no rain falls under her roof");
     check(kind("Cruiser / Saltwind 400 Enamel") == Beads, "the cowls bead");
 
-    // Sandstone shares the rigid sides and their inlaid name. Both rubber finishes keep the factory maps.
+    // Both Squall finishes share the rigid sides and their inlaid name. Both rubber finishes keep the factory maps.
     constexpr auto squall = "vessels/squall-33-hull-lod0.qmodel";
     using demo::livery::finish;
     using demo::ShowModel;
     check(finish(squall, "Cruiser / Gelcoat") == ShowModel::Squall &&
               finish(squall, "Cruiser / Squall livery") == ShowModel::Squall,
-          "Sandstone follows the house sides");
+          "the alternate finishes follow the house sides");
+    check(demo::livery::count(ShowModel::Squall) == 3, "the selector offers Ivory, Sandstone and Apex");
     for (auto name : {"Cruiser / Squall collar", "Cruiser / Squall chafe", "Cruiser / Squall livery film",
                       "Cruiser / Squall stencil"})
         check(finish(squall, name) == ShowModel::Count, name);

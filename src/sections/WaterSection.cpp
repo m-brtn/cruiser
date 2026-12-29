@@ -959,6 +959,7 @@ public:
         // registration art in 1. The other hulls have no metallic-roughness map.
         finish.textures[model == ShowModel::Pilot ? 2 : 1] = texture;
         finish.params[0].x = livery::code(model);
+        if (model == ShowModel::Squall) finish.params[0].y = float(m_menu->paint[model]);
     }
 
     auto marineFinish(SurfaceId surface, SurfaceId wet, SurfaceId yard = {}, SurfaceId yardRig = {},

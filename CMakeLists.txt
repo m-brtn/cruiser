@@ -53,7 +53,8 @@ set(finish_colors
              materials/liveries/angler-sunset.png materials/liveries/jet-sakura.png
              materials/liveries/sport-polar.png materials/liveries/cay-sky.png
              materials/liveries/jet-royal.png materials/liveries/bowrider-obsidian.png
-             materials/liveries/squall-sandstone.png materials/liveries/pilot-carbon.png
+             materials/liveries/squall-sandstone.png materials/liveries/squall-apex.png
+             materials/liveries/pilot-carbon.png
              materials/cruiser_enamel_a.png materials/marine/marine_console.png materials/marine/marine_bridge.png
              materials/marine/helm_express_day.png materials/marine/helm_express_night.png
              materials/marine/helm_yacht_day.png materials/marine/helm_yacht_night.png

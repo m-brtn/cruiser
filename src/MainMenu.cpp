@@ -910,8 +910,8 @@ void MainMenu::drawMenu(Canvas& c) const {
             const auto scale = c.transform(tile.center(), 0, 1 - .09f * push, 1);
             const float radius = (largeTiles ? 14.5f : 9) * u;
             if (largeTiles) {
-                // Two rows per set, in ShowModel order. The spare last cell is Jet's third sheet.
-                const int cell = i == 2 ? 15 : i * 8 + int(boat.model);
+                // The last cell in each half holds a third finish, Apex above and Sakura below.
+                const int cell = i == 2 ? (boat.model == ShowModel::Squall ? 7 : 15) : i * 8 + int(boat.model);
                 const Point uv = Point(cell % 4, cell / 4) * .25f;
                 c.image(app::imguiTexture(m_swatches), tile, kWhite, uv + Point(.001f), uv + Point(.249f));
             } else
@@ -1268,6 +1268,8 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
     if (name == "start") return m_cards[Start].center();
     if (name == "boat") return m_cards[SelectBoat].center();
     if (name == "customize" && m_page == Page::Boats) return m_cards[kCustomizeRow].center();
+    if (name == "apex" && m_page == Page::Customize && showBoats[m_boat].model == ShowModel::Squall)
+        return m_arrows[2].center();
     if (name == "sakura" && m_page == Page::Customize && showBoats[m_boat].model == ShowModel::Jet)
         return m_arrows[2].center();
     if (name == "original" && m_page == Page::Customize) return m_arrows[0].center();

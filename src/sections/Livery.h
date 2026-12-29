@@ -21,7 +21,9 @@ inline constexpr Paint finishes[][capacity]{
      {"Royal Green", 0x095339, "materials/liveries/jet-royal.ktx2"},
      {"Sakura", 0xff469b, "materials/liveries/jet-sakura.ktx2"}},
     {{"Steel Grey", 0x6f7a84}, {"Obsidian", 0x13181c, "materials/liveries/bowrider-obsidian.ktx2"}},
-    {{"Ivory", 0xeceeed}, {"Sandstone", 0xcd9064, "materials/liveries/squall-sandstone.ktx2"}},
+    {{"Ivory", 0xeceeed},
+     {"Sandstone", 0xcd9064, "materials/liveries/squall-sandstone.ktx2"},
+     {"Apex", 0x1265ff, "materials/liveries/squall-apex.ktx2"}},
     {{"Signal Red", 0xb63224}, {"Carbon", 0x15191e, "materials/liveries/pilot-carbon.ktx2"}},
     {{"Lagoon", 0x58b1ba}, {"Sunset 86", 0xff7917, "materials/liveries/angler-sunset.ktx2"}}};
 static_assert(std::size(finishes) == int(ShowModel::Count));
