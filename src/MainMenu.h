@@ -101,6 +101,7 @@ private:
 
     quench::ui::TextStyle type(float size, const quench::ui::Color& color) const;
     void drawTitle(quench::ui::Canvas& canvas, glm::vec2 top, std::string_view text) const;
+    void drawBack(quench::ui::Canvas& canvas, const quench::ui::Rect& button) const;
     void drawMenu(quench::ui::Canvas& canvas);
     void layoutConditions(quench::ui::Rect area);
     void drawConditions(quench::ui::Canvas& canvas);

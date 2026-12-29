@@ -99,9 +99,6 @@ void arrowIcon(Canvas& c, Point at, float s, const Color& ink, float way = 1.f) 
         std::array{at + Point(.08f * way, -.32f) * s, at + Point(.40f * way, 0) * s, at + Point(.08f * way, .32f) * s},
         ink, w, false);
 }
-void backIcon(Canvas& c, Point at) {
-    c.polyline(std::array{at + Point(4, -8), at - Point(4, 0), at + Point(4, 8)}, kWhite, 2.4f, false);
-}
 
 // Draw the departure symbols in the same 24-point square at every display scale.
 void conditionIcon(Canvas& c, int preset, Point centre, float side, Color ink) {
@@ -1224,6 +1221,13 @@ void MainMenu::drawConditions(Canvas& c) {
                w.stormy() ? "Storm" : nullptr);
 }
 
+void MainMenu::drawBack(Canvas& c, const Rect& button) const {
+    const float s = m_single ? 4.f : 3.f * m_unit;
+    const Point at = m_single ? button.center() : Point(button.min.x + 19 * m_unit, button.center().y);
+    c.polyline(std::array{at + Point(s, -2 * s), at - Point(s, 0), at + Point(s, 2 * s)}, kWhite, .6f * s, false);
+    if (!m_single) buttonText(c, {button.min.x + 32 * m_unit, at.y}, type(15 * m_unit, kWhite), "Back");
+}
+
 void MainMenu::drawMenu(Canvas& c) {
     const float u = m_unit;
     const bool customize = m_page == Page::Customize;
@@ -1257,13 +1261,11 @@ void MainMenu::drawMenu(Canvas& c) {
                 : buttonTint(m_cardLit[i]);
         m_glass.rect(c, Rect::around(r.center(), r.size() * push), tint, m_single ? cardRadius : cardRadius * u);
         const auto scale = c.transform(r.center(), 0, push, 1);
-        if (m_single && i == kBackRow && m_page != Page::Home) {
-            backIcon(c, r.center());
+        if (i == kBackRow && m_page != Page::Home) {
+            drawBack(c, r);
             continue;
         }
-        const char* label = m_page != Page::Home && i == kBackRow         ? "Back"
-                            : canCustomize() && i == kCustomizeRow        ? "Customize"
-                                                                          : labels[i];
+        const char* label = canCustomize() && i == kCustomizeRow ? "Customize" : labels[i];
         const auto text = type(m_single ? 16.f : 15 * u, start && lit > .42f ? rgb(0x090909) : kWhite);
         buttonText(c, m_single ? r.center() : Point(r.min.x + 16 * u, r.center().y), text, label, m_single ? .5f : 0.f);
     }
@@ -1378,8 +1380,8 @@ void MainMenu::drawOptions(Canvas& c, const App& app) {
         const auto tint = i == m_section ? glm::mix(rgb(0xbcbcbc, .34f), rgb(0xd0d0d0, .41f), smooth(m_tabLit[i]))
                                          : buttonTint(m_tabLit[i]);
         m_glass.rect(c, r, tint, cardRadius * u);
-        if (m_single && i == Back)
-            backIcon(c, r.center());
+        if (i == Back)
+            drawBack(c, r);
         else if (m_single)
             buttonText(c, r.center(), type(std::max(15.f, 15 * u), kWhite), names[i], .5f);
         else
