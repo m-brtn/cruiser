@@ -17,12 +17,27 @@ until menu_emblem_shot == 0 5
 expect show_time >= 17
 until menu_emblem_shot == 1 6
 click @settings
-wait .6
+until menu_settings == 1 1
+until menu_transition >= .85 2
+expect menu_dissolve == 0
+expect menu_emblem_in_view == 0
+expect menu_emblem == 0
+capture pool-late.png
+until menu_transition == 1 2
+expect menu_camera_x > 27.7
+expect menu_camera_x < 28.3
 expect menu_water == 1
 expect menu_emblem_shot == -1
 capture settings.png
 click @back
-wait .6
+until menu_settings == 0 1
+until menu_transition >= .5 2
+expect menu_dissolve == 0
+expect menu_camera_x > 21
+expect menu_camera_x < 23
+capture return-middle.png
+until menu_transition == 1 2
+expect menu_emblem_in_view == 1
 expect menu_emblem_shot == 0
 expect show_time < 1
 capture return.png

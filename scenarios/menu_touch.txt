@@ -32,7 +32,13 @@ expect menu_page == 0
 touch @boat
 wait .05
 until show_ready == 1 60
+until menu_transition >= .1 2
+expect menu_emblem == 1
+expect menu_emblem_in_view == 1
+expect menu_dissolve == 0
 until menu_emblem == 0 2
+expect menu_emblem_in_view == 0
+until menu_transition == 1 2
 # The settings shortcut belongs to the home page only.
 touch 195 802
 wait .1
@@ -135,8 +141,8 @@ expect menu_scene == 1
 expect map_custom == 1
 # Settings spans the same width as Start.
 touch 80 802
-wait .6
-expect menu_settings == 1
+until menu_settings == 1 1
+until menu_transition == 1 2
 expect menu_emblem == 0
 capture settings.png
 # Sections stay at the bottom of the screen.
@@ -171,9 +177,9 @@ touch @option_b0
 wait .1
 expect option_b == 3
 touch 42 42
-wait .6
-expect menu_settings == 0
-until menu_emblem == 1 2
+until menu_settings == 0 1
+until menu_transition == 1 2
+expect menu_emblem == 1
 touch @scene
 wait .1
 until map_ready == 1 60

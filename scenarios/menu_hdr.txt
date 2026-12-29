@@ -2,7 +2,8 @@
 # gives the calibration pattern four times paper white before PNG clipping.
 until menu_water == 1 60
 tap F2
-wait .5
+until menu_settings == 1 1
+until menu_transition == 1 2
 click @hdr
 until menu_hdr == 1 1
 expect option_a == 0

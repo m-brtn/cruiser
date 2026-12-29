@@ -8,7 +8,9 @@
 // Two long softboxes over the pool. Let Quench apply Fresnel and the screen reflection.
 float4 studioReflection(QuenchSurfaceInput i, QuenchSurface s, float3 R, float roughness,
                         float3 sun, inout float3 ambient) {
-    float2 p = i.world.xz + R.xz * (4.2 - i.world.y) / max(.06, R.y);
+    // The sign and its overhead strips face the other end of the studio.
+    R.xz = -R.xz;
+    float2 p = i.custom.xy - i.world.xz + R.xz * (4.2 - i.world.y) / max(.06, R.y);
     p.x += .3 * p.y;
     float2 d = abs(float2(p.x + 1.65, p.x - 2.45));
     float2 strip = 1 - smoothstep(float2(.035, .14), float2(.14, .3) + roughness, d);

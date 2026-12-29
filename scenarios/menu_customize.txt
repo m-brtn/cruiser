@@ -2,6 +2,7 @@
 wait .25
 click @boat
 until show_ready == 1 60
+until menu_transition == 1 2
 gamepad attach
 wait .1
 gamepad button dpup tap

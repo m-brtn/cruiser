@@ -408,7 +408,7 @@ void MainMenu::layout(const App& app) {
             cell);
 }
 
-bool MainMenu::showingStudio() const { return m_page != Page::Scenes && leaving() < .5f && m_show && m_show->ready(); }
+bool MainMenu::showingStudio() const { return m_page != Page::Scenes && leaving() < .5f && m_show && m_show->canRender(); }
 glm::vec2 MainMenu::studioView() const {
     if (!m_single || !m_show || (m_page != Page::Boats && m_page != Page::Customize)) return {0, 1};
     return glm::mix(m_browseView, m_paintView, m_show->overview()) / m_window.y;
@@ -914,14 +914,12 @@ void MainMenu::update(App& app, double frameDt) {
     switch (m_state) {
     case State::Page: {
         const auto page = m_page;
-        const bool options = m_settings;
         const int boat = m_boat;
         choose(app);
-        // The paint picker has its own continuous orbit. Elsewhere carry the
-        // last composite across the cut, including on an immediate reversal.
-        const bool orbit = (page == Page::Boats && m_page == Page::Customize) ||
-                           (page == Page::Customize && m_page == Page::Boats);
-        if ((page != m_page || options != m_settings || boat != m_boat) && !orbit && m_behind) {
+        // Only the flat chart and replacement craft need a second image.
+        // All views in the pool use one moving camera.
+        const bool chart = page != m_page && (page == Page::Scenes || m_page == Page::Scenes);
+        if ((chart || boat != m_boat) && m_behind) {
             m_previous = std::exchange(m_behind, {});
             m_crossing = 0;
             m_returning = (m_page == Page::Home && !m_settings) || page == Page::Conditions;
@@ -960,8 +958,11 @@ void MainMenu::update(App& app, double frameDt) {
         }
         if (m_show) {
             const bool customize = m_page == Page::Customize;
-            m_show->update(m_page == Page::Boats || customize ? m_boat : BoatShow::empty, dt, customize,
-                           m_graphics->paint[showBoats[m_boat].model]);
+            const int destination = m_page == Page::Scenes ? BoatShow::chart
+                                    : m_page == Page::Boats || customize ? m_boat
+                                    : m_page == Page::Home && !m_settings ? BoatShow::emblem
+                                                                          : BoatShow::empty;
+            m_show->update(destination, dt, customize, m_graphics->paint[showBoats[m_boat].model]);
         }
         break;
     }
@@ -1579,8 +1580,7 @@ void MainMenu::render(App& app, app::Frame& frame) {
         // Swapchain textures are not always sampleable. Keep a sharp source for both passes.
         app::Frame backdrop{frame.commands, m_behind, frame.format, size.x, size.y, m_hdr.output(frame.output)};
         if (studio)
-            m_show->render(backdrop, studioView(), m_page == Page::Home && !m_settings ? m_sails : Point(0),
-                           (m_returning ? -1.f : 1.f) * (1 - smooth(m_crossing)));
+            m_show->render(backdrop, studioView(), m_sails);
         else
             renderPage(backdrop);
         if (m_previous) blendBackdrop(backdrop, false);
@@ -1676,7 +1676,10 @@ std::optional<double> MainMenu::scenarioValue(std::string_view name) const {
     if (name == "map_custom") return m_graphics && m_graphics->departure.has_value();
     if (name == "menu_water") return showingStudio();
     if (name == "menu_emblem") return showingStudio() && m_show->showingEmblem();
-    if (name == "menu_transition") return m_crossing;
+    if (name == "menu_transition") return showingStudio() ? std::min(m_crossing, m_show->travel()) : m_crossing;
+    if (name == "menu_dissolve") return bool(m_previous);
+    if (name == "menu_camera_x") return showingStudio() ? m_show->cameraX() : 0;
+    if (name == "menu_emblem_in_view") return showingStudio() && m_show->emblemInView();
     if (name == "menu_emblem_shot") return showingStudio() ? m_show->emblemShot() : -1;
     if (name == "map_scene") return onMap() ? m_preview : -1;
     if (m_graphics) {
@@ -1695,7 +1698,7 @@ std::optional<double> MainMenu::scenarioValue(std::string_view name) const {
     if (name == "menu_page") return double(m_page);
     if (name == "menu_boat") return m_boat;
     if (name == "menu_scene") return m_scene;
-    if (name == "show_ready") return (m_page == Page::Boats || m_page == Page::Customize) && showingStudio();
+    if (name == "show_ready") return (m_page == Page::Boats || m_page == Page::Customize) && showingStudio() && m_show->ready();
     if (name == "show_overview") return m_show ? m_show->overview() : 0;
     if (name == "show_frame_y") {
         const auto bounds = studioView();

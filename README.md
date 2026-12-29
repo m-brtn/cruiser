@@ -399,8 +399,9 @@ in four close passes. The dark turquoise glass casts a little light into the poo
 The studio approximates refraction inside the glass with a textured relief.
 Settings looks out across the empty water. A craft appears in **Select Boat**.
 The map fills the screen in **Select Scene**.
-The camera glides into each new water view as the previous scene fades out.
-You can make another choice or go back during the move.
+From the sails the camera travels over the water to the boat or, in the
+opposite direction, to the open water in **Settings**. You can turn back
+partway. Changing craft and opening the map still use a short dissolve.
 
 - **Start** loads the chosen scene behind a mint glass progress bar on a graphite track. At 100% the bar springs shut.
   The squares then turn to reveal the scene. The first run without the Metal toolchain can spend a minute

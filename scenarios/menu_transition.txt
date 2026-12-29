@@ -1,20 +1,41 @@
-# Keep the first view on screen while the next backdrop loads. The buttons
-# respond throughout the transition and paint keeps its own orbit.
+# The camera moves from the sails to Jet 190 through the same pool.
 until menu_emblem == 1 60
 expect menu_transition == 1
+expect menu_emblem_in_view == 1
+expect menu_camera_x > 15
+expect menu_camera_x < 16
 capture home.png
 touch @boat
 until show_ready == 1 60
-until menu_transition > .1 2
-expect menu_transition < .6
+until menu_transition >= .1 2
+expect menu_transition < .2
+expect menu_camera_x > 15
+expect menu_camera_x < 16
+expect menu_dissolve == 0
+expect menu_emblem_in_view == 1
+expect menu_emblem == 1
 capture arriving.png
-until menu_transition > .48 2
+until menu_transition >= .5 2
+expect menu_camera_x > 9
+expect menu_camera_x < 10
+expect menu_dissolve == 0
 capture middle.png
+until menu_transition >= .85 2
+expect menu_camera_x > 3.5
+expect menu_camera_x < 4.5
+expect menu_emblem_in_view == 0
+expect menu_emblem == 0
+expect menu_dissolve == 0
+capture late.png
 until menu_transition == 1 2
+expect menu_camera_x > 3.4
+expect menu_camera_x < 3.6
 capture boat.png
+# Changing craft still uses two images. Paint has its own orbit.
 touch @next
 wait .06
 expect menu_transition < .5
+expect menu_dissolve == 1
 until show_ready == 1 60
 until menu_transition == 1 2
 capture next.png
@@ -25,14 +46,29 @@ expect show_overview > 0
 touch @back
 wait .12
 expect menu_transition == 1
+# Bowrider and her lights stay put until the camera is back at the sails.
 touch @back
-until menu_emblem == 1 20
-until menu_transition > .25 2
+until menu_page == 0 1
+until menu_transition >= .5 2
+expect menu_dissolve == 0
+expect show_lamps == 18
 capture returning.png
+until menu_transition >= .9 2
+expect show_lamps == 18
+expect menu_emblem_in_view == 1
+expect menu_emblem == 1
+capture return-late.png
+until menu_transition == 1 2
+wait .06
+expect show_lamps == 0
+expect menu_camera_x > 15
+expect menu_camera_x < 16
+capture returned.png
 touch @scene
 until map_ready == 1 60
 until menu_transition > .12 2
 expect menu_transition < .55
+expect menu_dissolve == 1
 expect map_invalid == 0
 capture chart-start.png
 until menu_transition == 1 2
@@ -52,19 +88,36 @@ expect map_invalid == 0
 touch @back
 until menu_emblem == 1 10
 until menu_transition == 1 2
+# Settings is on the other side of the sails. Reverse halfway and check
+# that the camera starts back at the point it actually reached.
 touch @settings
-wait .12
-expect menu_settings == 1
-expect menu_emblem == 0
-expect menu_transition > 0
-expect menu_transition < .8
+until menu_settings == 1 1
+until menu_transition >= .1 2
+expect menu_dissolve == 0
+expect menu_emblem_in_view == 1
+expect menu_emblem == 1
 capture pool.png
+until menu_transition >= .5 2
+expect menu_camera_x > 21
+expect menu_camera_x < 23
+expect menu_dissolve == 0
+capture pool-middle.png
 touch @back
 wait .1
 expect menu_settings == 0
-expect menu_transition < .5
+expect menu_transition < .2
+expect menu_camera_x > 21
+expect menu_camera_x < 24
+expect menu_dissolve == 0
 capture reverse.png
+until menu_transition >= .5 2
+expect menu_camera_x > 18
+expect menu_camera_x < 20
+capture reverse-middle.png
 until menu_transition == 1 2
+expect menu_camera_x > 15
+expect menu_camera_x < 16
 expect menu_emblem == 1
+expect menu_emblem_in_view == 1
 capture glass.png
 quit

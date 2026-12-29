@@ -91,8 +91,10 @@ click @back
 wait .05
 expect menu_page == 0
 until menu_water == 1 60
+# Pilot may still be loading when the return starts.
+until menu_transition == 1 60
+wait .06
 expect show_lamps == 0
-until menu_transition == 1 2
 capture water.png
 click @boat
 wait .1
