@@ -34,6 +34,10 @@ struct ScreenWipers {
         std::array<P, 4> glass, clear; // the outline of the pane, and what its black print leaves clear
     };
     static constexpr float spread = .039f; // from the shaft to the pin of the link
+    // Where the air parts that comes from ahead: on the middle line of the boat and low, as the foredeck holds it up.
+    // And from there to the edge of the front, pillars and all (estimates).
+    static P parts(const Unit& u) { return {-u.shaft.x / u.x.x, .15f}; }
+    static constexpr P front{.92f, .80f};
     static constexpr P rubber{-.1945f, .3075f};
     static constexpr std::array<Unit, 2> units{
         {{Rib::at(-.431853f, 1.973457f, 1.254457f),

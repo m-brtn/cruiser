@@ -68,7 +68,7 @@ public:
                                 glm::length(glm::vec3(c.frame.viewProjStable[0][1], c.frame.viewProjStable[1][1],
                                                       c.frame.viewProjStable[2][1]));
             b.view = V4(1.f / float(c.width), 1.f / float(c.height), focal, shows);
-            b.sweep = V4(p.sweep, 0, 0);
+            b.sweep = V4(p.sweep, p.water.ran());
         }
         c.commands.beginTiming("wet_glass");
         {
@@ -147,7 +147,7 @@ private:
             };
             for (const auto& d : water.drops()) {
                 const float speed = glm::length(d.way);
-                put(d.at, 1e-3f * d.r, std::min(d.tail, .03f), speed > 1e-4f ? d.way / speed : P(0, -1),
+                put(d.at, 1e-3f * d.r, std::min({d.tail, .013f * d.r, .05f}), speed > 1e-4f ? d.way / speed : P(0, -1),
                     float(d.seed & 0xffffu) / 65536.f, 1.f);
             }
             // A stream is drawn from link to link. Its edges follow the water that comes down it.
@@ -238,6 +238,7 @@ private:
         for (int i = 0; i < panes; ++i) {
             const auto& water = pane[std::size_t(i)].water;
             const auto from = water.cells();
+            const float thick = water.sheet() > 0 ? 1.f / water.sheet() : 0.f;
             for (int y = 0; y < water.rows(); ++y)
                 for (int x = 0; x < water.columns(); ++x) {
                     const auto& cell = from[std::size_t(y * water.columns() + x)];
@@ -246,7 +247,7 @@ private:
                     out[0] = byte(cell.beads / 1.5f);
                     out[1] = byte(cell.wet);
                     out[2] = byte(cell.smear);
-                    out[3] = 255;
+                    out[3] = byte(cell.film * thick);
                 }
         }
         m_staging.unmap();

@@ -12870,7 +12870,10 @@ private:
             const WetPane::Air on{.pull = {glm::dot(pull, x), glm::dot(pull, y)},
                                   .wind = {glm::dot(air, x), glm::dot(air, y)},
                                   .rain = falls * std::max(0.f, -glm::dot(drops, out)) / 6.5f,
-                                  .spray = spray};
+                                  .spray = spray,
+                                  .into = -glm::dot(air, out),
+                                  .still = ScreenWipers::parts(unit),
+                                  .half = ScreenWipers::front};
             m_glass.pane[i].water.step(dt, on, [&](float share) {
                 const auto edge = ScreenWipers::edge(unit, ScreenWipers::share(glm::mix(from, to, share)));
                 return WetPane::Edge{edge.low, edge.high};

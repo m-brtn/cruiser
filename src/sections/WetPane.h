@@ -59,11 +59,20 @@ public:
         float beads = 0; // mm³ in the finest drops
         float wet = 0;   // 1 where water has just run: it runs there again more easily
         float smear = 0; // 1 right behind a blade
+        float film = 0;  // mm of a sea that has come over and has not run off yet
     };
     struct Air {
         P pull{0, -9.81f};         // m/s² along the pane: weight, and what the boat does to it
         P wind{};                  // m/s along the pane
         float rain = 0, spray = 0; // mm of water a second on the pane
+        float into = 0;            // m/s against the pane
+        P still{}, half{1, 1};     // where that air comes to rest, and from there to the edge of the whole front, m
+        // It parts there and runs out to the sides and up, the faster the nearer it comes to the edge. The shape is
+        // that of the flow before a flat plate, its strength is an estimate.
+        P at(P p) const {
+            const P s = glm::clamp((p - still) / half, -1.f, 1.f);
+            return wind + P(.9f, .5f) * std::max(into, 0.f) * s / glm::sqrt(1.6f - s * s);
+        }
     };
     struct Edge {
         P low{}, high{}; // of the wiping rubber
@@ -74,8 +83,9 @@ public:
     static constexpr float cellHolds = 1.1f;   // mm³ of beads, then they run together into a drop
     static constexpr float tension = .0728f;   // N/m
     static constexpr float clings = .25f;      // cosine of the receding angle less that of the advancing one
-    static constexpr float airy = .44f;        // of the wind reaches a drop so close to the glass
+    static constexpr float airy = .50f;        // of the wind reaches a drop so close to the glass
     static constexpr int bins = 48;            // of water along a blade
+    static constexpr float pushes = 40.f;      // mm³ of a sea to each of them: a blade throws the rest off the glass
     static constexpr float link = .006f;       // m from one link of a stream to the next
     static constexpr std::size_t links = 9000; // on a pane
     static constexpr float startsAt = 16.f,
@@ -146,7 +156,8 @@ public:
         std::fill(m_cells.begin(), m_cells.end(), Cell{});
         m_carried = {};
         m_foot = 0;
-        m_sheet = m_owedRain = m_owedSpray = 0;
+        m_sheet = m_owedRain = m_owedSpray = m_owedFilm = 0;
+        m_ran = {};
         m_landed = m_drained = m_dried = 0;
     }
     void add(P at, float volume) {
@@ -174,7 +185,8 @@ public:
     std::span<const float, bins> carried() const { return m_carried; }
     const Edge& edge() const { return m_edge; }
     int side() const { return m_side; }     // to which the blade pushes: 1 to starboard
-    float sheet() const { return m_sheet; } // mm: a sea that has come over the bow, before it has run off
+    float sheet() const { return m_sheet; } // mm: a sea that has come over the bow, where it stands highest
+    P ran() const { return m_ran; }         // m: how far its folds have run
     int columns() const { return m_columns; }
     int rows() const { return m_rows; }
     P low() const { return m_low; }
@@ -184,10 +196,10 @@ public:
 
     // All water that is on the glass, that has landed there, that has left it over the edge and into the air.
     double water() const {
-        double all = double(m_sheet) * m_area * 1e6;
+        double all = 0;
         for (const auto& d : m_drops) all += d.volume + d.shed;
         for (const auto& l : m_links) all += l.volume + l.waits;
-        for (const auto& c : m_cells) all += c.beads;
+        for (const auto& c : m_cells) all += c.beads + c.film * kCell;
         for (float v : m_carried) all += v;
         return all + m_foot;
     }
@@ -237,15 +249,17 @@ private:
     float m_foot = 0; // mm³ that hang on the lower end of the blade
     int m_arc = none; // the last link of the stream that the foot draws
     std::uint32_t m_arcSeed = 0;
-    float m_left = 0, m_sheet = 0, m_owedRain = 0, m_owedSpray = 0;
+    float m_left = 0, m_sheet = 0, m_owedRain = 0, m_owedSpray = 0, m_owedFilm = 0;
+    P m_ran{};
     double m_landed = 0, m_drained = 0, m_dried = 0;
     std::uint32_t m_seed = 0x5eed;
     int m_wide = 1, m_tall = 1; // of the grid that finds neighbours
     std::size_t m_turn = 0;
     float m_time = 0;
-    P m_pull{0, -1}; // m/s², of the air as well, on water of a millimetre
+    Air m_air{};
 
-    static constexpr int slow = 12;  // ticks between two looks at what changes slowly
+    static constexpr float kCell = 1e6f * cell * cell; // mm²
+    static constexpr int slow = 12;                    // ticks between two looks at what changes slowly
     static constexpr int coarse = 2; // cells to a cell of that grid: wider than any two drops that touch
 
     std::size_t index(int x, int y) const { return std::size_t(y * m_columns + x); }
@@ -422,9 +436,14 @@ private:
         const float pane = m_area * 1e6f; // mm²
         // A sea that comes over at once is no longer drops. It stands on the glass as a sheet and runs off.
         const float wave = std::max(air.spray - .05f, 0.f) * tick;
-        m_sheet += wave;
-        m_landed += double(wave) * pane;
-        const auto shower = [&](float& owed, float rate, float fine, float coarse_, float largest) {
+        if (wave > 0) {
+            std::size_t cells = 0;
+            for (std::size_t i = 0; i < m_cells.size(); ++i)
+                if (m_inside[i]) m_cells[i].film += wave, ++cells;
+            m_landed += double(wave) * kCell * double(cells);
+            m_sheet += wave;
+        }
+        const auto shower = [&](float& owed, float rate, float fine, float coarse_, float largest, auto&& where) {
             owed += rate * tick * pane;
             for (int i = 0; owed > 0 && i < 400; ++i) {
                 // Many small ones to a large one, as rain falls (Marshall and Palmer).
@@ -432,24 +451,56 @@ private:
                 const float volume = .5236f * across * across * across;
                 owed -= volume;
                 m_landed += volume;
-                put(anywhere(), volume, 1.5f);
+                P at;
+                if (where(at))
+                    put(at, volume, 1.5f);
+                else
+                    m_drained += volume;
             }
         };
-        shower(m_owedRain, air.rain, .5f, .62f, 4.6f);
-        shower(m_owedSpray, std::min(air.spray, .05f), .3f, .45f, 5.f);
-        if (m_sheet <= 0) return;
-        // It thins within a third of a second. The last of it breaks up into drops.
-        const float runs = m_sheet * (1.f - std::exp(-tick / .32f)) + 2e-4f;
-        const float gone = std::min(runs, m_sheet);
-        m_sheet -= gone;
-        const float stays = gone * glm::smoothstep(.25f, .02f, m_sheet) * .5f;
-        m_drained += double(gone - stays) * pane;
-        m_landed -= double(stays) * pane; // lands again as drops
-        m_owedSpray += stays * pane;
+        const auto any = [&](P& at) {
+            at = anywhere();
+            return true;
+        };
+        shower(m_owedRain, air.rain, .5f, .62f, 4.6f, any);
+        shower(m_owedSpray, std::min(air.spray, .05f), .3f, .45f, 5.f, any);
+        if (m_sheet <= 0) {
+            m_ran = {};
+            return;
+        }
+        // It thins within a third of a second. The last of it breaks up into drops, there where it has stood: what a
+        // blade has wiped stays clear until the next sea.
+        static const float thins = 1.f - std::exp(-tick / .32f);
+        double gone = 0, stays = 0;
+        m_sheet = 0;
+        for (auto& c : m_cells) {
+            if (c.film <= 0) continue;
+            const float runs = std::min(c.film * thins + 2e-4f, c.film);
+            c.film -= runs;
+            gone += runs;
+            if (c.film < .25f) stays += .5f * runs * glm::smoothstep(.25f, .02f, c.film);
+            m_sheet = std::max(m_sheet, c.film);
+        }
+        m_drained += (gone - stays) * kCell;
+        m_landed -= stays * kCell; // lands again as drops
+        m_owedFilm += float(stays * kCell);
+        shower(m_owedFilm, 0, .3f, .45f, 5.f, [&](P& at) {
+            for (int i = 0; i < 6; ++i) {
+                at = anywhere();
+                if (m_cells[index(column(at.x), row(at.y))].film > 0) return true;
+            }
+            return false;
+        });
+        // Its folds run where weight and wind pull it, at some metre a second.
+        const P pull = pulls(.5f * (m_low + m_high));
+        m_ran += pull * (tick * std::min(2.5f / std::max(glm::length(pull), 1e-3f), .16f));
     }
 
     // m/s² that the wind gives a stream of a square millimetre.
     static P drag2(P wind) { return wind * (airy * airy * glm::length(wind) * .6f * 1e-4f * 1.83f * 1e3f); }
+
+    // m/s² there, of the air as well.
+    P pulls(P p) const { return m_air.pull + drag2(m_air.at(p)); }
 
     void advance(const Air& air) {
         sort();
@@ -457,12 +508,11 @@ private:
         ++m_turn;
         m_time += tick;
         // The air tumbles along the glass, so what it holds up trembles.
-        const float gust = glm::length(air.wind);
-        const P wind = air.wind * (1.f + .16f * std::sin(9.1f * m_time) + .11f * std::sin(23.7f * m_time + 1.3f));
-        m_pull = air.pull + drag2(air.wind);
-        const float dries = (.00625f + .0009f * gust) * tick;
-        const P drag = wind * (airy * airy * gust * .6f * .49f * 1e-6f);
-        run(air.pull, wind * (airy * airy * gust * .6f * 1e-4f));
+        const float middle = glm::length(air.at(.5f * (m_low + m_high)));
+        const float tumbles = 1.f + .16f * std::sin(9.1f * m_time) + .11f * std::sin(23.7f * m_time + 1.3f);
+        m_air = air;
+        const float dries = (.00625f + .0009f * middle) * tick;
+        run(air, tumbles * airy * airy * .6f * 1e-4f);
         // What lands shakes loose what hangs there (an estimate).
         const float shaken = 1.f - .4f * std::min((air.rain + air.spray) / .008f, 1.f);
         const std::size_t count = m_drops.size(); // the beads of a trail come after them
@@ -487,14 +537,24 @@ private:
             const Drop& still = m_drops[i];
             const bool runs = still.way != P(0);
             // Weight, and the wind on the front of a cap. Newton.
-            const P force = air.pull * (still.volume * 1e-6f) + drag * (still.r * still.r);
+            const P wind = air.at(still.at);
+            const float gust = glm::length(wind);
+            // A small one stands in the slower air next to the glass.
+            const float reaches = std::min(.55f + .15f * still.r, 1.f) * tumbles * airy * airy;
+            const P force =
+                air.pull * (still.volume * 1e-6f) + wind * (gust * reaches * .6f * .49f * 1e-6f * still.r * still.r);
             float hold = tension * 2e-3f * still.r * clings * still.grip * (runs ? .72f : 1.f);
             const float strong2 = glm::dot(force, force);
-            if (!runs && !still.grown && strong2 < .38f * hold * hold) continue;
-            hold *= shaken * (still.feeds >= 0 ? .7f : 1.f);
-            hold *= glm::mix(1.f, .62f, m_cells[index(column(still.at.x), row(still.at.y))].wet);
+            if (!runs && !still.grown && strong2 < .06f * hold * hold) continue;
+            // Fast air makes a drop quiver, and it lets go sooner. Its weight does that, so a small one hardly feels it
+            // and stays where it is (estimates).
+            const float heavy = glm::smoothstep(.8f, 2.6f, still.r);
+            hold *= glm::mix(1.f, shaken * (1.f - .35f * glm::smoothstep(6.f, 20.f, gust)), heavy);
+            hold *= (still.feeds >= 0 ? .7f : 1.f) * (1.f + .6f * std::max(1.1f - still.r, 0.f));
+            const float wet = m_cells[index(column(still.at.x), row(still.at.y))].wet;
+            hold *= glm::mix(1.f, glm::mix(.85f, .62f, heavy), wet);
             if (!runs && !still.grown && strong2 < hold * hold) continue;
-            move(i, force, std::sqrt(strong2), hold);
+            move(i, force, std::sqrt(strong2), hold, gust);
         }
         std::erase_if(m_drops, [&](const Drop& d) {
             if (d.volume > .04f) return false;
@@ -513,8 +573,8 @@ private:
             m_dried += loss;
         }
     }
-    // The streams run on. pull: m/s², drag: N on a metre of a stream one millimetre wide to each side.
-    void run(P pull, P drag) {
+    // The streams run on. push: N on a metre of a stream one millimetre wide to each side, in air of a metre a second.
+    void run(const Air& air, float push) {
         const std::size_t count = m_links.size();
         m_flow.assign(count, 0.f);
         static const float keeps = std::exp(-tick / 1.6f), holds_ = std::exp(-tick / 5.f); // estimates
@@ -529,7 +589,8 @@ private:
             const float section = l.volume / (1e3f * link), full = halfWidth(l.volume); // mm², m
             // Where a blade has just rubbed, the water lies flatter still.
             l.wide = std::max(full * (l.rim ? 1.45f : 1.f), l.wide * (l.rim ? holds_ : keeps));
-            const P force = pull * (1e-3f * section) + drag * (1e3f * l.wide); // N/m
+            const P wind = air.at(l.at);
+            const P force = air.pull * (1e-3f * section) + wind * (glm::length(wind) * push * 1e3f * l.wide); // N/m
             // A film runs with the square of its height, so a full stream runs fast and a thin one hardly.
             const float flat = full / std::max(l.wide, 1e-6f);
             const float speed = std::clamp(48.f * glm::dot(force, l.way) * flat * flat, 0.f, 1.2f);
@@ -610,7 +671,7 @@ private:
         if (m_arc >= 0) m_arc = m_moved[std::size_t(m_arc)];
         sort();
     }
-    void move(std::size_t i, P force, float strong, float hold) {
+    void move(std::size_t i, P force, float strong, float hold, float gust) {
         Drop d = m_drops[i]; // beads of its trail may move the list
         d.grown = false;
         P goal(0);
@@ -641,8 +702,11 @@ private:
             now.wet = 1.f;
             const float takes = now.beads * std::min(1.f, 2.4e-3f * d.r * ran / (cell * cell));
             now.beads -= takes;
+            // In fast air it runs with a short tail. Only the largest draw streams there.
+            const float more = 1.f + 5.f * glm::smoothstep(8.f, 18.f, gust);
             const bool draws =
-                (d.feeds >= 0 ? d.volume > endsAt : d.volume > startsAt && d.tail > .012f) && m_links.size() < links;
+                (d.feeds >= 0 ? d.volume > endsAt * more : d.volume > startsAt * more && d.tail > .012f) &&
+                m_links.size() < links;
             if (!draws && d.feeds >= 0) {
                 m_links[std::size_t(d.feeds)].headed = false;
                 d.feeds = -1;
@@ -725,9 +789,8 @@ private:
             const float s = glm::dot(p - glm::mix(now.low, was.low, std::clamp(behind / width, 0.f, 1.f)), e);
             return s >= 0 && s <= length ? s : -1.f;
         };
-        const auto carry = [&](float s, float volume) {
-            m_carried[std::size_t(std::min(int(s / length * bins), bins - 1))] += volume;
-        };
+        const auto bin = [&](float s) { return std::size_t(std::min(int(s / length * bins), bins - 1)); };
+        const auto carry = [&](float s, float volume) { m_carried[bin(s)] += volume; };
         std::erase_if(m_drops, [&](const Drop& d) {
             const float s = met(d.at, .6f * radius(d.volume));
             if (s < 0) return false;
@@ -750,6 +813,12 @@ private:
                 if (s < 0) continue;
                 auto& c = m_cells[index(x, y)];
                 carry(s, c.beads);
+                if (c.film > 0) {
+                    const float all = c.film * kCell, holds = m_carried[bin(s)];
+                    const float part = std::min(all, std::max(pushes - holds, 0.f));
+                    carry(s, part);
+                    m_drained += all - part;
+                }
                 c = {.smear = 1};
             }
         // The water in front of it runs down along the rubber and leaves it at the foot.
@@ -792,7 +861,7 @@ private:
             m_links[std::size_t(to)].rim = 2;
             if (m_arc >= 0 && m_links[std::size_t(m_arc)].next == none && !m_links[std::size_t(m_arc)].headed) {
                 // It runs downhill along the edge, whichever way the blade went.
-                const bool on = glm::dot(m_pull, p - m_links[std::size_t(m_arc)].at) > 0;
+                const bool on = glm::dot(pulls(p), p - m_links[std::size_t(m_arc)].at) > 0;
                 m_links[std::size_t(on ? m_arc : to)].next = on ? to : m_arc;
             }
             m_arc = to;
@@ -845,7 +914,7 @@ private:
         }
         if (all > .6f * float(count) && m_links.size() + std::size_t(count) < links) {
             // From the end that the water comes from. The blade has shaken a little, so it is no ruled line.
-            const bool up = glm::dot(m_pull, e) > 0;
+            const bool up = glm::dot(pulls(.5f * (at.low + at.high)), e) > 0;
             const std::uint32_t seed = bits();
             int last = none;
             for (int i = 0; i < count; ++i) {

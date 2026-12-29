@@ -9,11 +9,11 @@ cbuffer Wet : QUENCH_UNIFORM(1) {
     float4 place;   // of a pane in the maps: scale and offset of its metres to 0..1 across the atlas
     float4 room;    // its lowest corner and its size (m)
     float4 grid;    // cells of the pane across and up, cells of the atlas across, the first of them that is its own
-    float4 more;    // mm of a sea on it, s, first drop, m of a texel of the height map
+    float4 more;    // mm of a sea on it where it stands highest, s, first drop, m of a texel of the height map
     float4x4 frame; // from the pane's metres (across, up, off the glass) to the world
     float4 corners[2];
     float4 view;    // size of the picture, its aspect ratio times the focal length in pixels, how much of it shows
-    float4 sweep;   // m: the reach of the arm that swings the blade, and where across the pane it swings from
+    float4 sweep;   // m: the reach of the arm that swings the blade, where across the pane it swings from, how far a sea has run
 };
 
 uint3 wetMix(uint3 v) { // pcg3d, Jarzynski and Olano 2020
@@ -180,12 +180,12 @@ float3 wetFold(float2 p) {
 }
 // A sea that runs off in folds that slide down: mm of it, and how that changes by the metre. Each size of fold lies at an
 // angle of its own.
-float3 wetSheet(float2 p, float t) {
+float3 wetSheet(float2 p, float2 ran) {
     const float3 kinds[3] = {float3(1.0, 0.83, 1.0), float3(2.1, 1.10, 0.5), float3(4.3, 1.06, 0.25)}; // size, m/s, share
     const float2 turns[3] = {float2(0.92, 0.39), float2(0.80, -0.60), float2(0.55, 0.835)};
     float3 sum = float3(0.875, 0.0, 0.0);
     [unroll] for (uint i = 0u; i < 3u; ++i) {
-        const float2 size = kinds[i].x * float2(24.0, 9.0), q = (p + float2(0.0, kinds[i].y * t)) * size;
+        const float2 size = kinds[i].x * float2(24.0, 9.0), q = (p - kinds[i].y * ran) * size;
         const float2 r = turns[i];
         const float3 n = wetFold(float2(r.x * q.x - r.y * q.y, r.y * q.x + r.x * q.y) + 3.7 * float(i));
         sum += 1.2 * kinds[i].z * float3(n.x, size * float2(r.x * n.y + r.y * n.z, r.x * n.z - r.y * n.y));
@@ -224,20 +224,21 @@ float4 wetLook(float2 uv, float pixel) {
     // Water stands no steeper on the glass than it meets it.
     slope *= min(1.0, 0.85 / max(length(slope), 1e-4));
     const float2 of = (uv - room.xy) / 0.005;
-    const float3 state = wetState.SampleLevel(wetStateSmooth, float2((clamp(of.x, 0.5, grid.x - 0.5) + grid.w) / grid.z, of.y / grid.y), 0.0).rgb;
+    const float4 state = wetState.SampleLevel(wetStateSmooth, float2((clamp(of.x, 0.5, grid.x - 0.5) + grid.w) / grid.z, of.y / grid.y), 0.0);
+    const float sea = more.x * state.a; // mm of it here
     float cover = water.y, blur = 0.0;
     // What a blade leaves is thinner than a hair and gone within a second. It lies in lines along its way.
     [branch] if (state.b > 0.02) {
         const float from = min(abs(uv.x - sweep.y), 0.95 * sweep.x), along = uv.y - sqrt(sweep.x * sweep.x - from * from);
-        const float line_ = (wetNoise(float2(uv.x * 7.0, along * 230.0)) - 0.5) * (1.0 - smoothstep(0.02, 0.30, more.x));
+        const float line_ = (wetNoise(float2(uv.x * 7.0, along * 230.0)) - 0.5) * (1.0 - smoothstep(0.02, 0.30, sea));
         slope.y += 0.05 * line_ * state.b * saturate(1.0 - cover);
         cover = max(cover, 0.5 * state.b * saturate(0.3 + 1.4 * line_));
         blur = 0.008 * state.b;
     }
-    // A sea on the glass bends all of the view and runs off in folds. Right behind a blade it is thin and closes again.
-    [branch] if (more.x > 0.004) {
-        const float high = min(more.x, 1.5) * (1.0 - 0.8 * saturate(state.b));
-        const float3 folds = wetSheet(uv, more.y);
+    // A sea on the glass bends all of the view and runs off in folds. A blade takes it away.
+    [branch] if (sea > 0.004) {
+        const float high = min(sea, 1.5);
+        const float3 folds = wetSheet(uv, sweep.zw);
         slope += folds.yz * (3.2e-3 * high);
         cover = max(cover, smoothstep(0.0, 0.25, high * folds.x));
         blur += 0.02 * saturate(high);

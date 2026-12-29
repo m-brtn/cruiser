@@ -1476,11 +1476,14 @@ In scenarios `boat_wet` sets and reads the water of the current boat from 0 to 1
 
 Take the wheel of [Squall 33](#squall-33) in rain and press V for the driver's eyes. Rain and spray land on her two front panes
 as single drops. Small ones cling. Larger ones run, take in what they meet and draw streams, which run side by side, seldom meet
-and break up into beads once they run dry. Under way the wind pushes the water up the glass, and the boat's own motion pulls at it. A sea over the
-bow covers the glass and runs off in folds. The view through all of it is bent by its slope.
+and break up into beads once they run dry. The boat's own motion pulls at them.
+Slow ahead the water runs down. At some 25 to 30 knots through the air the larger drops turn and climb. Faster still the air parts
+on the middle of the front and drives them up and out to the sides with short tails, while the finest stay where they are.
+A sea over the bow covers the glass and runs off in folds. The view through all of it is bent by its slope.
 
 The wipers sweep the water up, carry it along and leave it at the end of the stroke. There it runs down as a rivulet along each
-side of the wiped field. Off the lower edge it runs in streams.
+side of the wiped field. Off the lower edge it runs in streams. A sea goes the same way: the blade takes it off the glass and the
+strip behind it is clear until more comes over the bow.
 
 [`WetPane.h`](src/sections/WetPane.h) follows the water in metres of the pane and knows neither the renderer nor the boat. Every
 cubic millimetre that lands is on the glass, has run off or has dried. [`ScreenWipers.h`](src/sections/ScreenWipers.h) has the motion
@@ -1489,8 +1492,11 @@ finished picture. It is followed up to 26 m from the camera.
 
 These are simplifications and estimates:
 
+- The way the air spreads over the front follows the flow before a flat plate. Its strength, and how much sooner a drop lets go in
+  fast air, are estimates.
 - The angles at which water meets marine glass, its speed on it, the share of the wind that reaches a drop, how long the glass
   stays wet, and the size and speed of the swellings in a rivulet are estimates.
+- A blade carries at most 40 mm³ of a sea to each of its 48 parts and throws the rest off the glass at once, an estimate.
 - How much spray a blow sends onto the glass is an estimate from the water over the bow. The roof visor shelters nothing yet.
 - The interval rests for four seconds, an estimate. Dealers list the two speeds for a comparable motor.
 - Her side windows and the glass of the other boats keep the standing drops of the shared system.

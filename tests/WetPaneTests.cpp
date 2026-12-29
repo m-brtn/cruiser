@@ -17,7 +17,7 @@ void check(bool ok, std::string_view what, double value = 0) {
     std::cerr << "FAIL " << what << "  " << value << '\n';
 }
 
-constexpr float weight = -9.81f * .76f; // along the raked glass
+constexpr float weight = -9.81f * .642f; // along the raked glass
 const auto& starboard = ScreenWipers::units[1];
 
 WetPane::Edge edge(float share) {
@@ -82,6 +82,37 @@ int main() {
         float highest = middle.y;
         for (const auto& d : w.drops()) highest = std::max(highest, d.at.y);
         check(highest > middle.y + .02f, "the wind drives it up the glass", highest);
+    }
+
+    // The speed of the boat decides where the water goes: slow ahead it runs down, fast ahead up and out to the side,
+    // the more so the nearer to the edge of the front. The finest drops stay where they are.
+    for (const float ahead : {4.f, 25.f}) {
+        auto w = pane();
+        ScreenWipers off;
+        run(w, off,
+            {.pull = {0, weight},
+             .wind = {0, .766f * ahead},
+             .rain = .0040f,
+             .into = .632f * ahead,
+             .still = ScreenWipers::parts(starboard),
+             .half = ScreenWipers::front},
+            10);
+        sound(w, "water in the wind adds up");
+        P inner(0), outer(0);
+        int fine = 0, stays = 0;
+        for (const auto& d : w.drops()) {
+            const float speed = glm::length(d.way);
+            if (d.r < 1.f) ++fine, stays += speed < .01f;
+            if (speed > .01f) (d.at.x < 0 ? inner : outer) += d.way / speed;
+        }
+        inner = glm::normalize(inner), outer = glm::normalize(outer);
+        if (ahead < 10)
+            check(inner.y < -.9f && outer.y < -.9f, "slow ahead the water runs down", outer.y);
+        else {
+            check(inner.y > .9f, "fast ahead it runs up", inner.y);
+            check(outer.y > .5f && outer.x > inner.x + .15f, "and out to the side", outer.x - inner.x);
+        }
+        check(stays > fine * 7 / 10, "the finest drops stay", double(stays) / std::max(fine, 1));
     }
 
     // Rain, a storm under way, a sea over the bow: the water adds up and stays within its limits.
@@ -151,6 +182,38 @@ int main() {
                   end == 0 ? "a stream at the parked end" : "a stream at the outer end",
                   double(wet) / double(there.size()));
         }
+    }
+
+    // A sea comes over while the blade is half way: behind it the glass is clear, ahead of it the water still stands.
+    {
+        auto w = pane();
+        ScreenWipers wipers;
+        wipers.pace = ScreenWipers::Fast;
+        const float stroke = 60.f / ScreenWipers::sweeps[ScreenWipers::Fast];
+        run(w, wipers, {.pull = {0, weight}, .spray = 6.f}, .1f);
+        run(w, wipers, {.pull = {0, weight}}, .25f * stroke - .1f);
+        const auto e = edge(ScreenWipers::share(wipers.phase));
+        const float way = edge(1).low.x > edge(0).low.x ? 1.f : -1.f;
+        double film[2]{}, drops[2]{};
+        int cells[2]{};
+        for (int y = 0; y < w.rows(); ++y)
+            for (int x = 0; x < w.columns(); ++x) {
+                const P p = w.low() + WetPane::cell * (P(x, y) + .5f);
+                const float beside = way * (p.x - e.low.x);
+                if (p.y < .40f || p.y > .62f || std::abs(beside) < .02f || std::abs(beside) > .16f) continue;
+                film[beside > 0] += w.cells()[std::size_t(y * w.columns() + x)].film;
+                ++cells[beside > 0];
+            }
+        for (const auto& d : w.drops()) {
+            const float beside = way * (d.at.x - e.low.x);
+            if (d.at.y > .40f && d.at.y < .62f && std::abs(beside) > .02f && std::abs(beside) < .16f)
+                drops[beside > 0] += d.volume;
+        }
+        check(cells[0] > 500 && cells[1] > 500 && film[1] > .02 * cells[1], "the sea stands ahead of the blade",
+              film[1]);
+        check(film[0] < .02 * film[1], "the blade takes a sea away", film[0] / film[1]);
+        check(drops[0] < 40, "and it does not come back as drops", drops[0]);
+        sound(w, "a sea under the blade adds up");
     }
 
     // The blade stays on its pane all the way, upright, and stops where it is parked.

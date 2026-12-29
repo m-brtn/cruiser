@@ -156,9 +156,14 @@ that version. Only then add it to the catalog.
   - per wiper the shaft, the pin of the link, the reach of the arms, both ends of the sweep and the rubber along the blade;
   - each arm, link and blade as a member of its own.
 - One motion moves the blades and clears the glass. Never clear it by a mask or a timer.
+- Every kind of water on the glass has a place on it, a sea over the bow too (`Cell::film`), so that the blade takes it. One level
+  for the whole pane closed again behind the blade, and the maintainer saw a wiper that did not wipe.
 - The maintainer's rules for the picture: water runs in streams, not in drops only. Along each side of the wiped field stands
   a rivulet in one piece that stays from stroke to stroke. A chain of beads there was rejected.
   The streams run side by side and seldom meet. A net of them, like the arms of a delta, was rejected too.
+- The speed decides where the water goes. Slow ahead it runs down. Fast ahead the larger drops run up and out from the middle of the
+  front with short tails, the faster the nearer to its edge, and the finest stay. Another boat needs the place where the air parts and
+  the size of her front (`ScreenWipers::parts`, `front`). Look at 5, 20, 30 and 45 knots.
 - The water adds up: what lands is on the glass, has run off or has dried. `wet_pane` checks that, and that no stream runs in a circle.
 - A stream hands on no more than a third of its water in a tick. With more, full and empty pieces take turns and it looks like a spring.
 - Run wet_pane, water_wipers, water_squall and water_squall_touch.
