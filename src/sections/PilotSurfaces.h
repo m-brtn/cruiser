@@ -7,6 +7,15 @@
 
 namespace demo::pilotfinish {
 
+// The polished steel map already encodes 0.18 roughness and 0.85 metallic.
+// Multiplying by the mesh factors again leaves a nearly perfect mirror.
+inline void polished(auto& material, auto map) {
+    if (map == decltype(map){}) return;
+    material.textures[1] = map;
+    material.roughness = 1.f;
+    material.metallic = 1.f;
+}
+
 enum Tile { Laminate, Polymer, Steel, Bands, Print, Grit };
 using Maps = std::array<std::string_view, 3>;
 inline constexpr std::array charts{

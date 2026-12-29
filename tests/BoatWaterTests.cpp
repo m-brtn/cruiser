@@ -95,6 +95,17 @@ int main() {
     // The slot and the chart must agree for both render paths. Verify that only
     // the three red finishes accept the selection and all printed surfaces keep their relief.
     namespace kit = demo::pilotfinish;
+    struct DryFinish {
+        float roughness{}, metallic{};
+        std::array<std::string_view, 4> textures{};
+    };
+    DryFinish rail{.18f, .85f};
+    kit::polished(rail, std::string_view{});
+    check(rail.roughness == .18f && rail.metallic == .85f, "steel without a map keeps the mesh finish");
+    const std::string_view stainless = "materials/cruiser_stainless_mr.ktx2";
+    kit::polished(rail, stainless);
+    check(rail.roughness == 1.f && rail.metallic == 1.f && rail.textures[1] == stainless,
+          "the rail takes roughness and metallic from the map once");
     for (const auto& spec : kit::finishes) {
         const auto name = spec.name;
         check(kit::find(name) == &spec, name);
@@ -104,10 +115,7 @@ int main() {
         const auto painted = name == "Pilot / Coaming" || name == "Pilot / Landing" || name == "Pilot / Waterway";
         check(finish("vessels/pilot-boat-deck-lod0.qmodel", name) ==
               (painted ? ShowModel::Pilot : ShowModel::Count), name);
-        struct DryFinish {
-            float roughness{}, metallic{};
-            std::array<std::string_view, 4> textures{};
-        } dry;
+        DryFinish dry;
         dry.textures[3] = "livery";
         spec.bind(dry, [](auto tile, auto j) { return kit::charts[tile][j]; });
         const float minimum = name == "Pilot / Waterway" || name == "Pilot / Landing" ? .2f : .35f;

@@ -464,7 +464,7 @@ struct BoatShow::Studio {
                 material.roughness = .52f;
             } else if ((name == "Cruiser / Stainless" || name == "Pilot / Cabin stainless") &&
                        path.starts_with("vessels/pilot-boat-")) {
-                material.textures[1] = sheet("materials/cruiser_stainless_mr.ktx2");
+                pilotfinish::polished(material, sheet("materials/cruiser_stainless_mr.ktx2"));
             } else if (path.starts_with("vessels/pilot-boat-")) {
                 if (name == "Cruiser / Teak") {
                     material.textures[0] = sheet("materials/marine/marine_timber_a.ktx2");

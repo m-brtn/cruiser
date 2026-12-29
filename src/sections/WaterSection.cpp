@@ -1592,7 +1592,7 @@ public:
         // The deck and the fittings of the Pilot have the same finishes, at her own size.
         m_pilotCoat = coat(skin, "Cruiser / Gelcoat", boatwater::pilot).material;
         auto workSteel = bright;
-        workSteel.textures[1] = m_cruiserMaps[3]->texture();
+        pilotfinish::polished(workSteel, m_cruiserMaps[3]->texture());
         m_pilotSteel = coat(workSteel, "Cruiser / Stainless", boatwater::pilot).material;
         const auto pane = [&](gloss::PilotGlass type) {
             return coat(gloss::pilotPane(type), "Cruiser / Glazing", boatwater::pilot).material;

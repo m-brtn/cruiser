@@ -1203,16 +1203,19 @@ The [installation notes](devlog/2026-12-29.md#pilot) and
 the [four views](scenarios/water_pilot_views.txt), [instruments](scenarios/water_pilot_console.txt),
 [cabin in a sea](scenarios/isles_pilot.txt) and [both helms in a shower](scenarios/isles_pilot_rain.txt).
 
-To check the floor from both sides of the glass, run the two scenarios
+To check the floor from both sides of the glass, run the first two scenarios
 below. The first puts the sea above the sole. The second stops a landing
 and hides the bow spray for one of three matched views. Look for streaks
 through the windscreen and clear instruments and boards underneath it.
-The [image check](tools/check_pilot_water.py) needs Pillow.
+The [floor check](tools/check_pilot_water.py) and the [equipment check](tools/check_pilot_equipment.py)
+need Pillow. The third scenario shows the reflection crossing onto the
+tread and compares the raft lettering at two texture settings.
 
 ```sh
-ctest --preset release -R '^(water_pilot_surfaces|isles_pilot)$'
+ctest --preset release -R '^(water_pilot_surfaces|isles_pilot|water_pilot_equipment)$'
 python3 -B tools/check_pilot_water.py build/release/checks/water_pilot_surfaces \
     --landing build/release/checks/isles_pilot
+python3 -B tools/check_pilot_equipment.py build/release/checks/water_pilot_equipment
 ```
 
 ### Squall 33
