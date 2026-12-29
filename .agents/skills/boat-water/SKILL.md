@@ -96,6 +96,8 @@ Saltwind's (x, y, z) is (x, z, -y) in the game. Measure on level 0 with a script
    the seas ride as one number (`Seas::single`, `seasOf` in the shader) in a free place of `params`, in a material that belongs to the
    player's boat alone (`wetAngler`, `wetSport` in `WaterSection.cpp`). A moored sister keeps the shared one. `params[3]` is not free on a
    finish with `waterLight`: the renderer writes over it within 105 m, and the paint stays dry without any error.
+   That light itself belongs on the outside of her. Give her a row in [WaveLight.hlsli](../../../shaders/WaveLight.hlsli), which finds a boat
+   by the half length in `boatwater::hull`, so keep that number different from those of the others.
 3. Her shader calls `boatSea` with the whole of `custom`, ahead of `boatWater`. The house arrives in `params[1].yzw`, and only a shader
    that defines `BOAT_CABIN` reads it. Check that these three numbers are free in her materials.
 4. Pass `Seas::over` to each member that `hull.hlsl` draws: `FleetBoat::drench` for Squall 33, `floatFleet` for Angler, `Cruiser::spray`

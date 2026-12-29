@@ -1626,6 +1626,9 @@ sit on the surface itself, in metres and in the frame of the boat. They stay rou
 and at every level of detail, and stay in place when she heels. The largest are 9 mm across on a level deck and about 4 mm on
 the side of a hull, where heavier ones would run off.
 
+In the sun the waves throw a moving net of light at the side of a boat. [`WaveLight.hlsli`](shaders/WaveLight.hlsli) keeps it there: what
+lies inside her gunwale or behind the windows of her house stays without it.
+
 On Squall 33, Angler, Sport Cruiser, Jet 190 and Bowrider water also runs. A sea that comes over the bow goes aft over the tubes, the side decks or the
 coamings, the foredeck, the wheelhouse or the console and the roof as one clear sheet, down with its weight and aft with the air. It is thickest at its front, thins and tears into
 fingers within a few seconds, sooner on a wall than on a deck. What it has reached stays wet for minutes: darker, with a gloss, and with

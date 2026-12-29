@@ -530,7 +530,11 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   below the steps. After changing Squall 33 run `isles_squall`. Look at the low step in the turn, both aisles beside
   the bar from above as she speeds up and the forefoot from abeam on the plane. No hole may show beside the vee.
 - **The net of light from the waves** (`MaterialDesc::waterLight`) stays outside. The probes of the screen are too coarse for
-  thin walls and let it onto a ceiling. The finishes of a closed cabin go into `gloss::indoors`, so give them names of their own.
+  thin walls: they let it onto a ceiling, and the maintainer found it on the console of Bowrider. `shaders/WaveLight.hlsli` keeps it off
+  whatever lies inside the gunwale or behind the walls of a house. A new boat needs a row there, measured on her model at eight stations,
+  and a surface shader of her own includes that file ahead of `quench/Surface.hlsli` and sets `seaLit`. The finishes of a closed cabin go
+  into `gloss::indoors` as well, so give them names of their own. Look at her in the sun with small waves: from both helm views, down into
+  the cockpit from both quarters, and from abeam, where the net has to stay on her side.
 - The waves and the boat share one clock. A frame adds at most `Section::longestFrame` to both. When the waves alone took the
   whole of a long frame, the sea rose 2.8 m over the collar of Squall 33 and stood in her cabin.
 - What depends on the eye is fitted after the camera has moved with the boat (`refitDryHull`). A scenario runs at small, even

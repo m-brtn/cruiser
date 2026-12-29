@@ -114,7 +114,10 @@ inline void reach(MaterialDesc& m, const Hull& boat) {
 inline void finish(MaterialDesc& m, SurfaceId surface, const Hull& boat, std::string_view name, const Cabin& in = {}) {
     if (!surface || m.surface != SurfaceId{} || m.alphaCutoff > 0.f) return;
     const Kind what = kind(name);
-    if (what == Dry) return;
+    if (what == Dry) {
+        m.waterLight = false; // it lies inside, and the engine's own shader does not know that (WaveLight.hlsli)
+        return;
+    }
     m.surface = surface;
     // The blend tells a pane. An opaque paint can carry anything in the alpha of its texture.
     const bool pane = m.blend == quench::render::BlendMode::AlphaBlend;

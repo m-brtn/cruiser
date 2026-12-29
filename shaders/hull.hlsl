@@ -8,6 +8,7 @@
 #define QUENCH_SURFACE_SUN_FILTER hullSun
 #define QUENCH_SURFACE_TRACED_SUN hullRays
 #define QUENCH_SURFACE_ENVIRONMENT hullEnvironment
+#include "WaveLight.hlsli"
 #include "quench/Surface.hlsli"
 
 #if defined(QUENCH_STAGE_FRAGMENT)
@@ -66,6 +67,9 @@ QuenchSurface hull(QuenchSurfaceInput i) {
     if (live) i.custom.z = -1.0-i.custom.z;
     QuenchSurface s = quenchStandardSurface(i);
     livery(s,i);
+#if !QUENCH_SURFACE_HIT
+    [branch] if (quenchMaterial.coat.w > 0.5) seaLit = waveReach(i.local,i.localNormal,quenchMaterial.params[2],quenchFrame.sunDir.xyz);
+#endif
     boatExpress = quenchMaterial.params[1].y == -1.0;
     boatOpen = quenchMaterial.params[1].y < -1.5 ? int(-0.5-quenchMaterial.params[1].y) : 0;
     if (quenchMaterial.params[1].x == WATER_PANE && quenchMaterial.params[1].y > .5) dottedPrint(s,i);

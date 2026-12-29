@@ -4,8 +4,12 @@
 #include "PilotSurfaces.h"
 
 #include <cmath>
+#include <cstdio>
+#include <fstream>
 #include <iostream>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace {
 using namespace demo::boatwater;
@@ -30,7 +34,7 @@ Coat sail(Coat coat, float seconds, float speed, float sea, float rain, float hz
 }
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
     // The names of Saltwind's finishes. A new one that lands in the wrong group shows here first.
     check(kind("Cruiser / Gelcoat") == Beads, "gelcoat beads");
     check(kind("Cruiser / Stainless") == Beads, "steel beads");
@@ -281,6 +285,27 @@ int main() {
               std::abs(.01f * float(bz & 1023u) - house.half) < .006f &&
               std::abs(.01f * float(bz >> 10) - house.top) < .006f,
           "her wheelhouse comes back");
+
+    // The light of the waves stays outside her gunwale. The shader finds her row by half her length.
+    std::vector<float> rows;
+    std::ifstream table(argc > 1 ? argv[1] : "shaders/WaveLight.hlsli");
+    for (std::string line; std::getline(table, line);) {
+        float half = 0, bow = 0, stern = 0, house = 0;
+        if (std::sscanf(line.c_str(), " float4(%f,%f,%f,%f),", &half, &bow, &stern, &house) != 4) continue;
+        rows.push_back(half);
+        check(bow > -1.45f * half && stern < 1.45f * half && stern > bow && house > .5f, "a row of the gunwales", half);
+    }
+    check(rows.size() == 8, "the boats with a gunwale", double(rows.size()));
+    for (const char* boat : {"jet-190-hull", "bowrider-hull", "angler-deck", "sport-cruiser-shell", "squall-33-hull",
+                             "sloop-22", "thunder-hull", "pilot-boat"}) {
+        int found = 0;
+        for (const float half : rows) found += std::abs(half - hull(std::string("vessels/") + boat).half) < .004f;
+        check(found == 1, boat, found);
+    }
+    // What lies behind glass has the engine's own shader, which knows no gunwale.
+    quench::render::MaterialDesc dial{.name = "Cruiser / Jet instruments", .waterLight = true};
+    finish(dial, SurfaceId{0, 1}, hull("vessels/jet-190-hull"), dial.name);
+    check(!dial.waterLight, "no light of the waves on her dials");
 
     if (!failures) std::cout << "boat water: ok\n";
     return failures ? 1 : 0;

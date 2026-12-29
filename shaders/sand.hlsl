@@ -13,6 +13,7 @@
 #define CRUISER_BOATS 1
 #define QUENCH_SURFACE_TRACED_SUN deckRays
 #define QUENCH_SURFACE_LOCAL
+#include "WaveLight.hlsli"
 #endif
 #include "quench/Surface.hlsli"
 
@@ -1371,7 +1372,10 @@ float3 seaReturn(QuenchSurfaceInput i, float3 n, float pixel, bool fleet) {
     const float4 map = quenchMaterial.params[3];
     const float h = i.world.y - map.w;
     const float3 L = quenchFrame.sunDir.xyz;
-    const float exposure = saturate(0.82-n.y)*smoothstep(-0.19,0.12,h);
+    float exposure = saturate(0.82-n.y)*smoothstep(-0.19,0.12,h);
+#if defined(CRUISER_BOATS)
+    exposure *= seaLit;
+#endif
     const float3 water = sqrt(max(i.custom.rgb,0.0));
     const float3 sun = quenchFrame.sunColor.rgb * (quenchFrame.sunDir.w/QUENCH_PI);
     const float wash = exposure*(1.0-smoothstep(0.0,2.4,h));
@@ -1628,6 +1632,11 @@ void harbourPane(inout QuenchSurface s, QuenchSurfaceInput i, float2 state) {
 QuenchSurface sand(QuenchSurfaceInput i) {
 #if !defined(CRUISER_COAST)
 #if defined(CRUISER_BOATS)
+#if !QUENCH_SURFACE_HIT
+    // Codes below -1 are finishes of boats, and params[2].x is half the length of the boat.
+    [branch] if (quenchMaterial.coat.w > 0.5 && quenchMaterial.params[1].x < -1.5)
+        seaLit = waveReach(i.local,i.localNormal,quenchMaterial.params[2],quenchFrame.sunDir.xyz);
+#endif
     // What the finishes of the boats have in common (BoatWater.h): x the sea's colour, y and z the water on them.
     const float2 state = i.custom.yz;
     if (quenchMaterial.params[1].x == -13.) {

@@ -2,6 +2,7 @@
 // at 4096 x 2048. Rotate in chart space, before normalizing for sampling.
 #define QUENCH_SOLID_SURFACE 1
 #define QUENCH_SURFACE_LOCAL
+#include "WaveLight.hlsli"
 #include "quench/Surface.hlsli"
 
 #if defined(QUENCH_STAGE_FRAGMENT)
@@ -13,6 +14,9 @@ float2 dialRotate(float2 p, float2 cs) {
 
 QuenchSurface bulkhead(QuenchSurfaceInput i) {
     QuenchSurface s = quenchStandardSurface(i);
+#if !QUENCH_SURFACE_HIT
+    [branch] if (quenchMaterial.coat.w > 0.5) seaLit = waveReach(i.local,i.localNormal,quenchMaterial.params[2],quenchFrame.sunDir.xyz);
+#endif
     const float2 chart = i.uv*2048.0;
     const bool compass = chart.x < 1024.0;
     const float2 centre = float2(compass ? 195.0 : 1853.0,1423.0);
