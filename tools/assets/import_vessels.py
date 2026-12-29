@@ -77,12 +77,16 @@ def own_sheets(folder, index, key):
     """
     surfaces = CATALOG.parent / "Detail/Surfaces"
     profile = json.loads((surfaces / "Marine/profile.json").read_text())
-    tiles = {name: profile["tiles"][tile] for name, tile in profile["boats"][key].items()}
+    tiles = {name: [*profile["tiles"][tile], profile.get("responses", {}).get(tile)]
+             for name, tile in profile["boats"][key].items()}
     used = {p["material"] for parts in index["meshes"].values() for p in parts}
     with (folder / "meshes.bin").open("rb") as package:
         for i, mat in enumerate(index["materials"]):
-            maps = [mat.get("pbrMetallicRoughness", {}).pop("baseColorTexture", None), mat.pop("normalTexture", None)]
-            if i not in used or maps == [None, None]:
+            pbr = mat.get("pbrMetallicRoughness", {})
+            maps = [pbr.pop("baseColorTexture", None), mat.pop("normalTexture", None)]
+            if mat["name"] in tiles and tiles[mat["name"]][2]:
+                maps.append(pbr.pop("metallicRoughnessTexture", None))
+            if i not in used or not any(maps):
                 continue
             name = mat["name"]
             for texture, source in zip(maps, tiles[name]):

@@ -20,6 +20,7 @@
 #include "BerthLights.h"
 #include "BiminiSound.h"
 #include "BoatWater.h"
+#include "PilotSurfaces.h"
 #include "BoatYard.h"
 #include "BowWater.h"
 #include "Bowrider.h"
@@ -929,13 +930,14 @@ public:
             finish.textures[0] = texture;
             return;
         }
-        // Keep slot 3 for caustics. Pilot has a dedicated paint material with
-        // registration art in 1. The other hulls have no metallic-roughness map.
-        finish.textures[model == ShowModel::Pilot ? 2 : 1] = texture;
+        // Above the cabin, keep slots 1 and 2 for the physical finish.
+        // The hull itself has registration art in 1 and caustics in 3.
+        const bool upper = model == ShowModel::Pilot && livery::pilotUpper(finish.name);
+        finish.textures[upper ? 3 : model == ShowModel::Pilot ? 2 : 1] = texture;
         finish.params[0].x = livery::code(model);
         if (model == ShowModel::Pilot || model == ShowModel::Squall) {
             finish.params[0].y = float(m_menu->paint[model]);
-            finish.params[0].z = finish.name == livery::squallPrint || finish.name == "Cruiser / Canvas" ? 1.f : 0.f;
+            finish.params[0].z = finish.name == livery::squallPrint || upper ? 1.f : 0.f;
         }
     }
 
@@ -1550,14 +1552,15 @@ public:
                          m_scans->loadTexture("materials/cruiser_enamel_a.ktx2")};
         if (!m_strategy) m_console = m_scans->loadTexture("materials/marine/marine_console.ktx2");
 #if !CRUISER_ISLES_ONLY
-        if (!m_strategy) m_pilotSign = m_scans->loadTexture("materials/liveries/pilot-sign.ktx2");
         if (!m_strategy) m_pilotTach = m_scans->loadTexture("materials/marine/marine_pilot_tach.ktx2");
         if (!m_strategy) {
+            for (std::size_t i = 0; i < pilotfinish::charts.size(); ++i)
+                for (std::size_t j = 0; j < pilotfinish::charts[i].size(); ++j)
+                    if (const auto path = pilotfinish::charts[i][j]; !path.empty())
+                        m_pilotMaps[i][j] = m_scans->loadTexture(path);
             m_pilotChart = m_scans->loadTexture("materials/marine/marine_pilot_chart.ktx2");
             m_pilotSole = {m_scans->loadTexture("materials/marine/marine_pilot_sole_a.ktx2"),
                            m_scans->loadTexture("materials/marine/marine_pilot_sole_n.ktx2")};
-            m_pilotGrip = {m_scans->loadTexture("materials/marine/marine_pilot_grit_a.ktx2"),
-                           m_scans->loadTexture("materials/marine/marine_pilot_grit_n.ktx2")};
             m_pilotBelting = {m_scans->loadTexture("materials/marine/marine_pilot_belting_a.ktx2"),
                               m_scans->loadTexture("materials/marine/marine_pilot_belting_n.ktx2")};
             m_pilotUpholstery = {m_scans->loadTexture("materials/marine/marine_squall_trim_a.ktx2"),
@@ -1646,7 +1649,7 @@ public:
         m_pilotHatch = pane(gloss::PilotGlass::Hatch);
         m_pilotFender = coat({.roughness = .64f, .textures = {TextureId{}, TextureId{}, m_embossing->texture()}},
                              "Pilot / Fender", boatwater::pilot).material;
-        if (m_pilotSign) {
+        if (m_pilotMaps[pilotfinish::Print][0]) {
             // Both stations share the metric cover charts. The lower
             // seats, buckles and service hatch are under the hard roof.
             const auto trimPair = [&](MaterialDesc fabric, const char* lower, const char* upper) {
@@ -1664,28 +1667,32 @@ public:
             m_pilotDrySteel = coat(workSteel, "Pilot / Cabin stainless", boatwater::pilot);
             m_pilotDryRubber = coat({.roughness = .64f, .textures = {TextureId{}, TextureId{}, m_embossing->texture()}},
                                     "Pilot / Cabin rubber", boatwater::pilot);
-            m_pilotTread = coat({.roughness = .66f, .textures = {m_pilotGrip[0]->texture(), TextureId{},
-                                                                 m_pilotGrip[1]->texture()}},
-                                "Pilot / Deck grip", boatwater::pilot).material;
             m_pilotPanel = coat({.roughness = .66f, .textures = {m_pilotBoarding[0]->texture(), TextureId{},
                                                                  m_pilotBoarding[1]->texture()}},
                                 "Pilot / Boarding deck", boatwater::pilot).material;
             m_pilotBelt = coat({.roughness = .656f, .textures = {m_pilotBelting[0]->texture(), TextureId{},
                                                                  m_pilotBelting[1]->texture()}},
                                "Pilot / Belting", boatwater::pilot).material;
-            m_pilotLetter = coat({.roughness = .28f, .textures = {m_pilotSign->texture()}},
-                                 "Pilot / Lettering", boatwater::pilot).material;
             m_pilotCordage = coat({.roughness = .66f, .textures = {m_braid[0]->texture(), TextureId{},
                                                                    m_braid[1]->texture()}},
                                   "Cruiser / Cordage", boatwater::pilot).material;
-            m_roofPaint = skin;
-            m_roofPaint.name = "Cruiser / Canvas";
-            m_roofPaint.doubleSided = true;
-            gloss::finish(m_roofPaint);
-            boatwater::reach(m_roofPaint, boatwater::pilot);
-            applyLivery(m_roofPaint, ShowModel::Pilot);
-            m_pilotRoof = s.addMaterial(m_roofPaint);
-            m_wetFinishes.add(m_pilotRoof);
+            for (std::size_t i = 0; i < pilotfinish::finishes.size(); ++i) {
+                const auto& spec = pilotfinish::finishes[i];
+                MaterialDesc desc{};
+                spec.bind(desc, [this](auto tile, auto j) { return m_pilotMaps[tile][j]->texture(); });
+                desc.name = spec.name;
+                desc.doubleSided = true;
+                gloss::finish(desc);
+                boatwater::finish(desc, c.hull, boatwater::pilot);
+                if (livery::pilotUpper(spec.name)) {
+                    desc.waterLight = false;
+                    applyLivery(desc, ShowModel::Pilot);
+                    m_pilotUpper[i == pilotfinish::Landing] = desc;
+                }
+                const auto id = s.addMaterial(desc);
+                m_pilotKit[i] = {spec.name, id};
+                m_wetFinishes.add(id);
+            }
         }
         m_launchPlotter.buildPanel(s, c.bridge, "bowrider display", BridgeDisplay::plotterPage);
         const auto plotter = BoatModule::Finish{"Cruiser / Lounge display", m_launchPlotter.material, false};
@@ -6909,7 +6916,8 @@ public:
             return double(
                 std::count_if(m_rockMaps.begin(), m_rockMaps.end(), [](const auto& map) { return map.ready(); }));
         if (name == "console_ready")
-            return m_console.ready() && (!m_pilotTach || (m_pilotTach.ready() && m_pilotSign.ready() && m_pilotChart.ready()));
+            return m_console.ready() && (!m_pilotTach || (m_pilotTach.ready() &&
+                   m_pilotMaps[pilotfinish::Print][0].ready() && m_pilotChart.ready()));
         if (name == "outboard_ready") return m_outboardArt.ready();
         if (name == "rivaro_ready") return m_rivaroArt.ready();
         if (name == "bridge_reflections") return m_bridge.reflecting;
@@ -6929,12 +6937,15 @@ public:
         if (name == "pilot_cabin_cut")
             return m_craft.type == FleetBoat::Pilot &&
                    std::abs(2.f * m_desc.dryHull.halfHeight - (cockpit::pilotCabin.top - cockpit::pilotCabin.bottom)) < .001f;
-        if (name == "pilot_finishes_ready")
+        if (name == "pilot_finishes_ready") {
+            for (std::size_t i = 0; i < pilotfinish::charts.size(); ++i)
+                for (std::size_t j = 0; j < pilotfinish::charts[i].size(); ++j)
+                    if (!pilotfinish::charts[i][j].empty() && !m_pilotMaps[i][j].ready()) return false;
             return m_pilotDash.ready() && m_pilotSole[0].ready() && m_pilotSole[1].ready() &&
-                   m_pilotGrip[0].ready() && m_pilotGrip[1].ready() &&
                    m_pilotBelting[0].ready() && m_pilotBelting[1].ready() &&
                    m_pilotUpholstery[0].ready() && m_pilotUpholstery[1].ready() &&
                    m_pilotBoarding[0].ready() && m_pilotBoarding[1].ready();
+        }
         if (name == "pilot_chart_live") return m_pilotPlotter.live;
         if (name == "pilot_charts") return m_pilotPlotter.uploads;
         if (name == "pilot_chart_echoes") return m_pilotPlotter.echoes;
@@ -8057,10 +8068,11 @@ public:
         m_gelcoat = {};
         m_console = {};
         m_pilotTach = {};
-        m_pilotSign = {};
+        m_pilotMaps = {};
+        m_pilotKit = {};
+        m_pilotUpper = {};
         m_pilotChart = {};
         m_pilotSole = {};
-        m_pilotGrip = {};
         m_pilotBelting = {};
         m_pilotUpholstery = {};
         m_pilotBoarding = {};
@@ -8270,7 +8282,7 @@ private:
     MaterialDesc m_yachtPaint{}, m_planks{}, m_upperTeak{};
     MaterialId m_teakFinish{}, m_upperFinish{};
     MaterialId m_yachtFinish{}, m_anglerFinish{}, m_playerAngler{}, m_pilotFinish{};
-    MaterialId m_pilotGlass{}, m_pilotDeflector{}, m_pilotFender{}, m_pilotLetter{}, m_pilotRoof{}, m_pilotTread{};
+    MaterialId m_pilotGlass{}, m_pilotDeflector{}, m_pilotFender{};
     MaterialId m_pilotHatch{};
     struct PilotTrim {
         BoatModule::Finish cabin, bridge;
@@ -8280,7 +8292,8 @@ private:
     MaterialId m_pilotBelt{};
     MaterialId m_pilotPanel{};
     MaterialId m_pilotCordage{};
-    MaterialDesc m_roofPaint{};
+    std::array<BoatModule::Finish, pilotfinish::finishes.size()> m_pilotKit{};
+    std::array<MaterialDesc, 2> m_pilotUpper{};
     MaterialDesc anglerPaint(bool player = false) const {
         auto paint = m_yachtPaint;
         const auto& wrap = m_liveries[int(ShowModel::Angler)];
@@ -8536,15 +8549,19 @@ private:
                     if (auto r = gear.shell.load(scene, "pilot-boat", origin,
                             {steel, enamel, trim, {"Pilot / Belting", m_pilotBelt}, {"Cruiser / Cordage", m_pilotCordage},
                              {"Pilot / Boarding deck", m_pilotPanel},
-                             {"Pilot / Deck grip", m_pilotTread},
+                             m_pilotKit[pilotfinish::DeckGrip],
                              {"Cruiser / Work paint", m_pilotFinish, true, .016f},
                              {"Cruiser / Topsides", m_pilotFinish, true, 0.f}}); !r) return r;
                     if (auto r = gear.deck.load(scene, "pilot-boat-deck", origin,
                             {steel, enamel, rubber, brass, chrome, trim, {"Cruiser / Teak", joinery},
                              {"Cruiser / Cordage", m_pilotCordage},
-                             {"Pilot / Deck grip", m_pilotTread},
+                             m_pilotKit[pilotfinish::DeckGrip],
                              {"Pilot / Cabin sole", sole},
-                             {"Pilot / Lettering", m_pilotLetter}, {"Cruiser / Canvas", m_pilotRoof},
+                             m_pilotKit[pilotfinish::Lettering], m_pilotKit[pilotfinish::Landing],
+                             m_pilotKit[pilotfinish::Coaming], m_pilotKit[pilotfinish::Canister],
+                             m_pilotKit[pilotfinish::Buoy], m_pilotKit[pilotfinish::Reflector],
+                             m_pilotKit[pilotfinish::Brushed], m_pilotKit[pilotfinish::Cradle],
+                             m_pilotKit[pilotfinish::Lashing], m_pilotKit[pilotfinish::PackingStrap],
                              {"Cruiser / Lens", m_pilotFinish, false, .6875f},
                              m_pilotDrySteel, m_pilotDryRubber, m_pilotVinyl.cabin, m_pilotVinyl.bridge,
                              m_pilotCovers.cabin, m_pilotCovers.bridge,
@@ -9041,10 +9058,12 @@ private:
                 m_scene->setMaterial(m_anglerFinish, anglerPaint());
                 m_scene->setMaterial(m_playerAngler, anglerPaint(true));
                 m_scene->setMaterial(m_pilotFinish, pilotPaint());
-                if (m_pilotRoof) {
-                    applyLivery(m_roofPaint, ShowModel::Pilot);
-                    m_scene->setMaterial(m_pilotRoof, m_roofPaint);
-                }
+                for (auto slot : {pilotfinish::Coaming, pilotfinish::Landing})
+                    if (const auto id = m_pilotKit[slot].material) {
+                        auto& desc = m_pilotUpper[slot == pilotfinish::Landing];
+                        applyLivery(desc, ShowModel::Pilot);
+                        m_scene->setMaterial(id, desc);
+                    }
             }
             m_scene->setMaterial(m_yachtFinish, m_yachtPaint);
         }
@@ -14882,8 +14901,9 @@ private:
     std::array<assets::AssetRef<TextureAsset>, 5> m_loungeMaps;
     std::array<assets::AssetRef<TextureAsset>, 2> m_braid; // the cover of a cord, colour and relief
     assets::AssetRef<TextureAsset> m_registrations, m_gelcoat, m_embossing, m_console, m_outboardArt, m_rivaroArt;
-    assets::AssetRef<TextureAsset> m_pilotTach, m_pilotSign, m_pilotChart, m_pilotDash;
-    std::array<assets::AssetRef<TextureAsset>, 2> m_pilotSole, m_pilotGrip, m_pilotBelting, m_pilotBoarding,
+    assets::AssetRef<TextureAsset> m_pilotTach, m_pilotChart, m_pilotDash;
+    std::array<std::array<assets::AssetRef<TextureAsset>, 3>, pilotfinish::charts.size()> m_pilotMaps;
+    std::array<assets::AssetRef<TextureAsset>, 2> m_pilotSole, m_pilotBelting, m_pilotBoarding,
         m_pilotUpholstery;
     std::vector<assets::AssetRef<TextureAsset>> m_maps;
     std::array<assets::AssetRef<TextureAsset>, 3> m_poleMaps, m_plasterMaps, m_pavingMaps, m_rockMaps;

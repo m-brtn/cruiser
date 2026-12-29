@@ -1,0 +1,91 @@
+# Gale 38 rescue equipment and upper post. Fixed lighting, pose and water.
+# Camera targets are two metres from the eye. Keep the two sets of print upright.
+section water
+set warm_engines 1
+windows off
+set helm 1
+set cruise pilot
+set quality medium
+set dither 0
+set clouds off
+set sea calm
+set sky trades
+set time_of_day 15.5
+set wind 0
+set swell 0
+set rider_view 0
+set follow 0
+set helm_hud 0
+set boat_yaw 0
+set boat_x -60
+set boat_z -520
+until fleet_ready == 1 32
+until pilot_finishes_ready == 1 32
+until assets_loading == 0 60
+wait .6
+set freeze 1
+expect fleet_route == 13
+camera 90 0 2 -60.103 1.854 -514.998
+wait .28
+until textures_changing == 0 24
+expect pilot_deck_lod == 0
+capture buoy-name.png
+camera 75.048031 10.669596 2 -59.508878 1.39971 -515.227097
+wait .28
+capture buoy-star.png
+camera -90 0 2 -59.897 1.854 -514.998
+wait .28
+capture buoy-port.png
+camera 27.158329 35.718991 2 -59.609176 3.094379 -517.328756
+wait .28
+capture raft-shell.png
+camera 0 43.298645 2 -59.861 2.400398 -518.138578
+wait .28
+until textures_changing == 0 24
+capture raft-id.png
+camera 180 43.298645 2 -59.255 2.400398 -516.319422
+wait .28
+capture raft-fore.png
+camera 25.527861 21.506691 2 -59.92489 2.76378 -517.929095
+wait .28
+capture raft-strap.png
+camera 138.184476 7.6245 2 -58.74168 3.58764 -520.682588
+wait .28
+capture bridge-bow.png
+camera -113.563414 17.093219 2 -60.057742 2.867146 -518.555789
+wait .28
+until textures_changing == 0 24
+capture bridge-vent.png
+camera -146.931001 3.037363 2 -62.540236 3.604026 -522.351326
+wait .28
+capture bridge-whole.png
+camera 59.250749 34.469459 2 -58.897048 3.048066 -518.85303
+wait .28
+capture roof-edge.png
+# Two other edges of the intake, forward starboard trim and sockets.
+camera 80.589447 4.008433 2 -60.204258 3.117193 -519.185215
+wait .28
+capture bridge-starboard.png
+camera 51.492728 17.355309 2 -59.559806 3.434407 -519.053537
+wait .28
+capture bridge-rail.png
+# Inspect small print and rolled edges with the original mip pyramid resident.
+camera 0 52.244507 2 -59.861 2.104738 -518.062586
+set texture_fit off
+wait .28
+until textures_changing == 0 24
+capture raft-id-full.png
+set texture_fit on
+wait .28
+until textures_changing == 0 24
+capture raft-id-fitted.png
+expect pilot_finishes_ready == 1
+# The fleet profile has the same open upper station and radar arch.
+set freeze 0
+tap B
+wait .16
+expect fleet_menu == 1
+capture service-boat.png
+tap Escape
+expect fleet_route == 13
+quit

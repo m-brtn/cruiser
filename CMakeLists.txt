@@ -58,6 +58,8 @@ set(finish_colors
              materials/cruiser_enamel_a.png materials/marine/marine_console.png materials/marine/marine_bridge.png
              materials/marine/marine_pilot_sole_a.png materials/marine/marine_pilot_grit_a.png
              materials/marine/marine_pilot_belting_a.png
+             materials/marine/marine_pilot_grp_a.png materials/marine/marine_pilot_buoy_a.png
+             materials/marine/marine_pilot_bands_a.png materials/marine/marine_pilot_brush_a.png
              materials/marine/marine_pilot_boarding_a.png
              materials/marine/marine_pilot_tach.png materials/marine/marine_pilot_chart.png
              materials/marine/helm_express_day.png materials/marine/helm_express_night.png
@@ -88,6 +90,11 @@ set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm
                   materials/marine/marine_timber_n.png materials/marine/marine_step_n.png
                   materials/marine/marine_pilot_sole_n.png materials/marine/marine_pilot_grit_n.png
                   materials/marine/marine_pilot_belting_n.png
+                  materials/marine/marine_pilot_grp_n.png materials/marine/marine_pilot_grp_mr.png
+                  materials/marine/marine_pilot_buoy_n.png materials/marine/marine_pilot_buoy_mr.png
+                  materials/marine/marine_pilot_brush_n.png materials/marine/marine_pilot_brush_mr.png
+                  materials/marine/marine_pilot_bands_n.png materials/marine/marine_pilot_bands_mr.png
+                  materials/marine/marine_pilot_sign_n.png materials/marine/marine_pilot_sign_mr.png
                   materials/marine/marine_pilot_boarding_n.png
                   materials/marine/marine_grip_n.png
                   materials/marine/sloop_main_n.png materials/marine/sloop_jib_n.png
@@ -811,6 +818,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     set_tests_properties(tern_spit PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     foreach(view water water_fleet water_outboard water_drives water_triple water_planing water_wash water_capsize water_craft
             water_materials water_hud water_controls water_pilot_views water_pilot_console water_pilot_rig water_pilot_surfaces
+            water_pilot_equipment
             water_transom water_shaftlines water_express
             water_instruments water_dials water_seats water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
             water_rig water_eelgrass water_turbo water_deflector water_slow_turn water_dry_prop water_astern water_heel water_roof

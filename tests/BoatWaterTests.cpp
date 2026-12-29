@@ -1,6 +1,7 @@
 #include "BoatWater.h"
 #include "Gloss.h"
 #include "Livery.h"
+#include "PilotSurfaces.h"
 
 #include <cmath>
 #include <iostream>
@@ -85,10 +86,36 @@ int main() {
     check(finish(launch, "Pilot / Belting") == ShowModel::Count &&
               finish(launch, "Cruiser / Cordage") == ShowModel::Count, "Shoulder guard and ties stay unpainted");
     check(finish(launch, "Cruiser / Work paint") == ShowModel::Pilot &&
-              finish("vessels/pilot-boat-deck-lod3.qmodel", "Cruiser / Canvas") == ShowModel::Pilot,
+              finish("vessels/pilot-boat-deck-lod3.qmodel", "Pilot / Landing") == ShowModel::Pilot &&
+              finish("vessels/pilot-boat-deck-lod3.qmodel", "Pilot / Coaming") == ShowModel::Pilot,
           "the sides and roof take the same choice at a distance");
     check(finish("vessels/pilot-boat-deck-lod0.qmodel", "Pilot / Lettering") == ShowModel::Count,
           "the black lettering on the white house is common to all Pilot colours");
+    // The slot and the chart must agree for both render paths. Verify that only
+    // the two red finishes accept the selection, and all printed surfaces keep their relief.
+    namespace kit = demo::pilotfinish;
+    for (const auto& spec : kit::finishes) {
+        const auto name = spec.name;
+        check(kit::find(name) == &spec, name);
+        const auto expected = name == "Pilot / Lashing" ? Soaks :
+            name == "Pilot / Landing" || name == "Pilot / Deck grip" ? Film : Beads;
+        check(kind(name) == expected, name);
+        const auto painted = name == "Pilot / Coaming" || name == "Pilot / Landing";
+        check(finish("vessels/pilot-boat-deck-lod0.qmodel", name) ==
+              (painted ? ShowModel::Pilot : ShowModel::Count), name);
+        struct DryFinish {
+            float roughness{}, metallic{};
+            std::array<std::string_view, 4> textures{};
+        } dry;
+        dry.textures[3] = "livery";
+        spec.bind(dry, [](auto tile, auto j) { return kit::charts[tile][j]; });
+        check(dry.roughness > .35f && dry.roughness < .85f && dry.textures[0].ends_with(".ktx2") &&
+              dry.textures[2].ends_with("_n.ktx2") && dry.textures[3] == "livery", name);
+        check((spec.tile == kit::Grit) == dry.textures[1].empty(), name);
+        if (spec.tile != kit::Grit) check(dry.textures[1].ends_with("_mr.ktx2"), name);
+        if (name == "Pilot / Brushed") check(dry.metallic > .8f, name);
+        if (name == "Pilot / Buoy") check(dry.metallic == 0.f && dry.roughness > .5f, name);
+    }
     for (auto name : {"Cruiser / Enamel", "Cruiser / Topsides", "Cruiser / Lens", "Cruiser / Smoke"})
         check(finish(launch, name) == ShowModel::Count, name);
     check(demo::livery::count(ShowModel::Pilot) == 5, "Pilot offers two original finishes and three service colours");

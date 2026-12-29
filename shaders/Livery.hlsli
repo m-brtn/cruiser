@@ -11,16 +11,17 @@ float3 pilotInk(float choice) {
 }
 
 void pilotLivery(inout QuenchSurface s, QuenchSurfaceInput i, bool studio) {
-    // At sea slot 2 holds the colour sheet instead of a tangent normal.
-    if (!studio) s.normal = i.normal;
     const float choice = studio ? floor(i.custom.w/4096.) : quenchMaterial.params[0].y;
     const float row = (choice-1.)*.25;
     if (quenchMaterial.params[0].z > .5) {
-        // The unstriped field aft carries the base colour on all four sheets.
-        // Preserve the baked shading relative to Saltwind's linear Signal Red.
-        s.albedo = pilotPigment(studio,float2(1550.5/2048.,row+20.5/2048.),0.,0.) * saturate(i.color.r/.467784);
+        // On the bridge, sample the unstriped colour once in slot 3, in both
+        // lighting paths. Keep the two sorts of relief, dry response, mottling
+        // and cavity tint relative to the original linear Signal Red.
+        s.albedo = pilotPigment(true,float2(1550.5/2048.,row+20.5/2048.),0.,0.) * (s.albedo.r/.467784);
         return;
     }
+    // Only the hull itself needs slot 2 for the alternate colour sheet at sea.
+    if (!studio) s.normal = i.normal;
     // At sea the underwater paint and lamps share the hull material.
     if (!studio && (i.color.a < .008 || i.color.a > .03)) return;
 
@@ -39,7 +40,7 @@ void livery(inout QuenchSurface s, QuenchSurfaceInput i) {
     const float code = quenchMaterial.params[0].x;
     const bool studio = code < 0.;
     const float mode = abs(code);
-    if (studio && (mode == 3. || mode == 5. || mode == 6.)) {
+    if (studio && (mode == 3. || mode == 5. || (mode == 6. && quenchMaterial.params[0].z < .5))) {
         s.roughness = quenchMaterial.surface.x;
         s.metallic = quenchMaterial.surface.y;
     }

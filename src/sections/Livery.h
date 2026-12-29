@@ -47,6 +47,9 @@ constexpr int count(ShowModel model) {
 // the same cached model per instance (see Livery.hlsli).
 constexpr float studioFlag = 4096.f;
 constexpr float code(ShowModel model) { return 1.f + int(model); }
+constexpr bool pilotUpper(std::string_view name) {
+    return name == "Pilot / Coaming" || name == "Pilot / Landing";
+}
 constexpr ShowModel finish(std::string_view path, std::string_view name) {
     if (path.starts_with("vessels/sport-cruiser-") && (name == "Cruiser / Enamel" || name == "Locker / Lid"))
         return ShowModel::Sport;
@@ -57,7 +60,7 @@ constexpr ShowModel finish(std::string_view path, std::string_view name) {
         (name == "Cruiser / Gelcoat" || name == squallPrint))
         return ShowModel::Squall;
     if ((path.starts_with("vessels/pilot-boat-lod") && name == "Cruiser / Work paint") ||
-        (path.starts_with("vessels/pilot-boat-deck-lod") && name == "Cruiser / Canvas"))
+        (path.starts_with("vessels/pilot-boat-deck-lod") && pilotUpper(name)))
         return ShowModel::Pilot;
     if (path.starts_with("vessels/angler-hull-") && name == "Angler / Cove") return ShowModel::Angler;
     return ShowModel::Count;

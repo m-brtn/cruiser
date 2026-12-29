@@ -1152,6 +1152,15 @@ stern and fenders. That launch has different engines. Gale 38 carries a second
 station above the wheelhouse and the 425 hp pair from the faster version.
 Signal Red remains the standard finish. The roof and upper station match the hull.
 
+The [equipment views](scenarios/water_pilot_equipment.txt) show each lifebuoy,
+the raft container and the two air intakes below the open helm. Compare the
+grain along a folded bracket with the moulded ring it carries. The white
+50 mm lashings have woven edges. The green break bands have a pressed pattern.
+The [shared materials](src/sections/PilotSurfaces.h) keep the non-skid landing
+and the smoother curved coaming distinct on all five finishes. The silver
+patches use reflected scene light as an approximation of retroreflective film.
+The vent internals, section of the rails and depth of the surface relief are estimates.
+
 The sea and the seabed use eight points along the keel. Only the skeg
 reaches full draft. The spray fans and bow sound move aft together as
 the bow rises. The travel is estimated from calm-water sections at speed.

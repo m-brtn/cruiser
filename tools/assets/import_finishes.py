@@ -44,6 +44,13 @@ def publish():
                 shutil.copyfile(SURFACES / source, dst)
             pair.append(dst.relative_to(ASSETS).with_suffix('.ktx2').as_posix())
         maps[key] = ' '.join(pair)
+    # Gale 38 binds shared roughness data by finish in PilotSurfaces.h.
+    # Keep the existing colour/normal pairs used by bindings.txt unchanged.
+    for key, source in doc.get('responses', {}).items():
+        assert key in maps
+        dst = OUTPUT / Path(source).name
+        if not dst.exists() or dst.read_bytes() != (SURFACES / source).read_bytes():
+            shutil.copyfile(SURFACES / source, dst)
     bindings = []
     unit = doc['outboard']
     doc['boats'][unit['drive']] = {unit['material']: unit['texture']}

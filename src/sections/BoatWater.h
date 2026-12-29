@@ -23,8 +23,8 @@ inline constexpr float paneCode = 1.25f; // WATER_PANE
 inline Kind kind(std::string_view name) {
     const auto any = [&](auto... words) { return ((name.find(words) != std::string_view::npos) || ...); };
     if (name == "Pilot / Fender" || name == "Pilot / Belting" ||
-        name == "Pilot / Deck grip" || name == "Pilot / Boarding deck") return Film;
-    if (name == "Pilot / Bridge belts") return Soaks;
+        name == "Pilot / Deck grip" || name == "Pilot / Boarding deck" || name == "Pilot / Landing") return Film;
+    if (name == "Pilot / Bridge belts" || name == "Pilot / Lashing") return Soaks;
     if (name == "Pilot / Fascia" || name == "Pilot / Screen" || name == "Pilot / Radio" ||
         name == "Pilot / Dial glass" || name == "Pilot / Console" || name.starts_with("Pilot / Cabin ")) return Dry;
     if (name.starts_with("Helm / ")) return Dry;

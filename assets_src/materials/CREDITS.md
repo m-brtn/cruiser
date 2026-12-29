@@ -90,6 +90,15 @@ levels use the same sRGB pigment, linear tangent normal and full mip chain.
 See [Gale 38](../../devlog/2026-12-29.md#pilot)
 for the materials, reference sizes and notes on their installation.
 
+The [equipment surfaces](https://github.com/m-brtn/saltmarsh/blob/b12b941b3a9339f8636dfe49c4f9ba156eb402d5/Detail/Surfaces/Marine/pilot_equipment.py)
+are original Saltwind work under the same terms. The four sets
+`marine_pilot_{grp,buoy,brush,bands}_{a,n,mr}.png` supply the laminate,
+moulded polymer, satin steel and narrow strips of webbing, band and film.
+The [print](liveries/pilot-sign.png) carries the colour for
+`marine_pilot_sign_{n,mr}.png`. The two linear maps describe normal
+direction and surface response. See the [equipment notes](../../devlog/2026-12-29.md#rescue-equipment-and-the-open-helm)
+for the references and estimates.
+
 [Saltwind analogue scales](https://github.com/m-brtn/saltmarsh/blob/main/Library/helm_scales.py)
 cover the original paired gauges, three spare gauges and 14 rocker
 legends in one 4096 × 512 sRGB sheet. Jet 190 reuses its fuel gauge and
@@ -190,11 +199,11 @@ has the racing stripes above the blue name on its sheet.
 [Apex and Mint](https://github.com/m-brtn/saltmarsh/blob/bc70990/Detail/Surfaces/Liveries/squall-apex.svg)
 share a sheet with two ink colours set in the original Avenir Next Bold Italic.
 
-The [`pilot-carbon.png`](https://github.com/m-brtn/saltmarsh/blob/da3c49f84a006afc9d304618081c84db4247d75c/Detail/Surfaces/Liveries/pilot-carbon.svg) sheet for Gale 38
+The [`pilot-carbon.png`](https://github.com/m-brtn/saltmarsh/blob/b12b941b3a9339f8636dfe49c4f9ba156eb402d5/Detail/Surfaces/Liveries/pilot-carbon.svg) sheet for Gale 38
 contains four 2048 × 512 side elevations for Carbon,
 Marigold, Breakwater and Sea Green. The wheelhouse roof picks up its colour
 from each elevation. The five finishes share the 2048 × 1024 Arial Bold
-[wheelhouse and rescue equipment print](https://github.com/m-brtn/saltmarsh/blob/da3c49f84a006afc9d304618081c84db4247d75c/Detail/Surfaces/Liveries/pilot-sign.svg)
+[wheelhouse and rescue equipment print](https://github.com/m-brtn/saltmarsh/blob/b12b941b3a9339f8636dfe49c4f9ba156eb402d5/Detail/Surfaces/Liveries/pilot-sign.svg)
 in `pilot-sign.png` and the fleet registration sheet on each
 bow. PORT, the Ternwick mark and GALE 38 read left to right on both sides.
 The lifebuoys and the raft identify the boat and her home port, SALTBAY.

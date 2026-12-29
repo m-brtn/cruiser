@@ -144,14 +144,16 @@ class HarbourMenu {
             return;
         }
         if (route == CruiserMenu::pilot) {
-            // High foredeck, enclosed wheelhouse and the open bridge under its awning.
-            canvas.polygon(std::array{p(-22, 4), p(5, 4), p(14, 1), p(23, 0), p(17, 12), p(-19, 12)}, hull);
-            canvas.polyline(std::array{p(-9, 3), p(-9, -6), p(6, -6), p(10, 3)}, upper, 2 * u, false);
-            line(-9, 0, 9, 0);
-            line(0, -6, 0, 0);
-            line(-8, -6, -8, -14);
-            line(5, -6, 5, -14);
-            canvas.rect(Rect::at(p(-11, -16), V(19, 3) * u), hull, u);
+            // Gale 38 has an open upper helm, a swept windscreen and an aft radar arch.
+            canvas.polygon(std::array{p(-22, 3), p(0, 4), p(11, 2), p(23, 0), p(14, 12), p(-21, 12)}, hull);
+            canvas.polyline(std::array{p(-12, 3), p(-10, -6), p(7, -5), p(4, 1), p(11, 2)}, upper, 2 * u, false);
+            line(-11, 0, 4, 0);
+            line(-5, -5, -5, 0);
+            line(0, -5, 0, 0);
+            canvas.polygon(std::array{p(-6, -6), p(-5, -11), p(-2, -11), p(1, -6)}, hull);
+            line(-9, -6, -11, -15);
+            line(-11, -15, -7, -15);
+            line(-8, -15, -7, -7);
             return;
         }
         if (route == CruiserMenu::thunder) {

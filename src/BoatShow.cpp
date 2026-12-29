@@ -4,6 +4,7 @@
 #include "sections/CruiserEnamel.h"
 #include "sections/FleetLights.h"
 #include "sections/Gloss.h"
+#include "sections/PilotSurfaces.h"
 
 #include <demo_sand_shaders.h>
 #include <quench/render/Renderer.h>
@@ -334,8 +335,8 @@ struct BoatShow::Studio {
                 material.blend = BlendMode::AlphaBlend;
                 material.baseColor.a = .07f;
                 material.roughness = .095f;
-            } else if (name == "Pilot / Lettering") {
-                material.textures[0] = sheet("materials/liveries/pilot-sign.ktx2");
+            } else if (const auto* kit = pilotfinish::find(name)) {
+                kit->bind(material, [this](auto tile, auto j) { return sheet(pilotfinish::charts[tile][j]); });
             } else if (name == "Cruiser / Cordage" || name == "Pilot / Cabin belts" || name == "Pilot / Bridge belts") {
                 material.roughness = name == "Cruiser / Cordage" ? .66f : .64f;
                 material.textures[0] = sheet("materials/marine/marine_braid_a.ktx2");
@@ -350,10 +351,6 @@ struct BoatShow::Studio {
             } else if (name == "Pilot / Boarding deck") {
                 material.textures[0] = sheet("materials/marine/marine_pilot_boarding_a.ktx2");
                 material.textures[2] = sheet("materials/marine/marine_pilot_boarding_n.ktx2");
-                material.roughness = .66f;
-            } else if (name == "Pilot / Deck grip") {
-                material.textures[0] = sheet("materials/marine/marine_pilot_grit_a.ktx2");
-                material.textures[2] = sheet("materials/marine/marine_pilot_grit_n.ktx2");
                 material.roughness = .66f;
             } else if (name == "Pilot / Cabin sole") {
                 material.textures[0] = sheet("materials/marine/marine_pilot_sole_a.ktx2");
@@ -385,7 +382,7 @@ struct BoatShow::Studio {
             if (livery::count(paint) >= 3 && variants[2].sheet != variants[1].sheet)
                 material.textures[1] = sheet(variants[2].sheet);
             if (paint == ShowModel::Squall) material.params[0].z = name == livery::squallPrint ? 1.f : 0.f;
-            if (paint == ShowModel::Pilot) material.params[0].z = name == "Cruiser / Canvas" ? 1.f : 0.f;
+            if (paint == ShowModel::Pilot) material.params[0].z = livery::pilotUpper(name) ? 1.f : 0.f;
             if (paint == ShowModel::Angler || name == "Cruiser / Work paint") {
                 material.textures[1] = sheet("materials/registrations.ktx2");
                 material.params[0].y = paint == ShowModel::Angler ? 875.f : 867.f;
