@@ -1,5 +1,6 @@
 # A raised outboard idles while its propeller is completely clear. Keep the lever held as each drive returns.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set quality medium

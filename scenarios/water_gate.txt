@@ -1,6 +1,7 @@
 # The walk-through gate in the Bowrider's windscreen: G and the pad's X open and close it, it turns round on the way, stays
 # clear of both helm views and holds under way. The latches go first, then the pane swings over the port wing.
 section water
+set warm_engines 1
 windows off
 set clouds off
 set cruise bowrider

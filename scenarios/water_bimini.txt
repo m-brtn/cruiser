@@ -1,6 +1,7 @@
 # The Jet 190's folding top: G, the pad's X and a setting move it, it turns round on the way, stays clear of both helm
 # views and leaves the big cruiser's roof alone.
 section water
+set warm_engines 1
 windows off
 set cruise jet
 set clouds off

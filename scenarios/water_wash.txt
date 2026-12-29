@@ -1,5 +1,6 @@
 # A planing run, the water left in a turn, and the transition between the two sides of the surface.
 section water
+set warm_engines 1
 windows off
 set cruise angler
 set manual_graphics 1

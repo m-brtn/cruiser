@@ -1,5 +1,6 @@
 # Squall 33 has two engine voices and two for water. The roof hatch adds one per stroke.
 section water
+set warm_engines 1
 windows off
 set quality medium
 set clouds off

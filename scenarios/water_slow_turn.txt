@@ -1,6 +1,7 @@
 # Boats answer the helm at a crawl: the Angler under way with its engines out of gear, the Jet 190 on its idling pump.
 # At rest the idling pump turns nothing, and the Jet 190 keeps its course with the helm centred. Flat water without wind.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set quality medium

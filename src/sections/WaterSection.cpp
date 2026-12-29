@@ -810,7 +810,7 @@ struct VesselMotion {
     Pose m_from; // the body a tick ago
     bool m_sail = false;
     PlaningTrim m_trimLoads;
-    bool m_keyOff = false; // manual stop, independent of automatic cooling cut-outs
+    bool m_keyOff = false; // ignition switch, independent of automatic cooling cut-outs
     float m_throttle = 0.0f; // -0.4 (astern) .. 1
     float m_rudder = 0.0f;   // -1 (to port) .. 1 (to starboard)
     float m_propPhase = 0;
@@ -5070,15 +5070,15 @@ public:
     std::array<AnglerSound, FleetBoat::outboards.size()> m_anglerSounds;
     std::array<SquallSound, Rib::sides.size()> m_squallSounds;
 
-    void silenceMotors(audio::AudioSystem& mix) {
-        m_jetSound.silence(mix);
-        m_sparkSound.silence(mix);
-        m_sportSound.silence(mix);
-        m_pilotSound.silence(mix);
+    void silenceMotors(audio::AudioSystem& mix, bool parked = false) {
+        m_jetSound.silence(mix, parked);
+        m_sparkSound.silence(mix, parked);
+        m_sportSound.silence(mix, parked);
+        m_pilotSound.silence(mix, parked);
         m_caySound.silence(mix);
-        m_rivaroSound.silence(mix);
-        for (auto& engine : m_anglerSounds) engine.silence(mix);
-        for (auto& engine : m_squallSounds) engine.silence(mix);
+        m_rivaroSound.silence(mix, parked);
+        for (auto& engine : m_anglerSounds) engine.silence(mix, parked);
+        for (auto& engine : m_squallSounds) engine.silence(mix, parked);
     }
 
     RoofPanel m_roof;
@@ -5092,7 +5092,7 @@ public:
     rescue::Radio m_radio;
     void stopAudio(audio::AudioSystem& mix) {
         m_audio.stop(mix);
-        silenceMotors(mix);
+        silenceMotors(mix, !m_strategy && m_keyOff);
         m_roofSound.silence(mix);
         m_hatchSound.silence(mix);
         m_windlassSound.silence(mix);
@@ -5244,9 +5244,15 @@ public:
     }
 
     void updateVehicleAudio(audio::AudioSystem& mix, float dt) {
+        if (m_coldBoarding) {
+            // Drop the previous bank even on a same-boat reset. Remember the cold
+            // crank so a start on the very first frame still plays the starter.
+            silenceMotors(mix, true);
+            m_coldBoarding = false;
+        }
         if (m_freeFlight || m_freeze || (m_strategy && m_strategy->paused)) {
             m_audio.stop(mix);
-            silenceMotors(mix);
+            silenceMotors(mix, !m_strategy && m_keyOff);
             m_roofSound.silence(mix);
             m_hatchSound.silence(mix);
             m_windlassSound.pause(mix);
@@ -7476,6 +7482,10 @@ public:
             else
                 return false;
             applyHousePass();
+        } else if (name == "warm_engines" && flag && c.app.scripted() && !m_strategy) {
+            // Explicit setup for measurements that begin at settled idle or under way.
+            m_warmEngines = *flag;
+            if (m_helm && atIgnition() && !m_rescue) boardEngines();
         } else if (name == "helm" && flag) {
             if (*flag)
                 takeHelm(0);
@@ -10727,7 +10737,15 @@ private:
     HarbourMenu m_harbourMenu;
     harbour::Transfer m_transfer;
     std::array<ParkedCraft, CruiserMenu::routeCount - CruiserMenu::jet> m_parked;
-    std::array<bool, CruiserMenu::routeCount> m_parkedOff{};
+    bool m_warmEngines = false, m_coldBoarding = false;
+    void boardEngines() {
+        // A boat left at her berth is shut down, even if the skipper left
+        // the key on. Tying up under power and resuming never come through here.
+        m_keyOff = !m_warmEngines && !m_rescue && !m_strategy && atIgnition();
+        m_coldBoarding = m_keyOff;
+        m_startInGear = false;
+        m_revs = {};
+    }
     ParkedCraft& parked(int route) { return m_parked[route - CruiserMenu::jet]; }
     std::vector<harbour::Berth> m_moorings;
     std::array<std::optional<harbour::Berth>, CruiserMenu::routeCount> m_madeFast{};
@@ -11070,8 +11088,6 @@ private:
         const auto from = camera;
         const bool plane = flying();
         const int old = aboard();
-        m_parkedOff[old] = m_keyOff;
-        m_keyOff = !reset && m_parkedOff[route];
         m_otherPhases = {};
         auto& berth = mooringOf(old);
         berth.at = plane ? m_plane.pos : m_boat.position;
@@ -11112,7 +11128,6 @@ private:
         }
         m_boostView = 0.f;
         m_throttle = m_rudder = m_propPhase = m_boatSpeed = 0;
-        m_revs = {};
         m_trailTime = -1;
         m_yachtRide = {};
         m_screws = {};
@@ -11143,6 +11158,7 @@ private:
         m_boat.halfWidth = m_craft ? m_craft.half.x : isYacht() ? 3.04f : m_cruiser ? 1.34f : kBoatBeam * .6f;
         m_boat.height = waterAt(next.at) + (m_craft ? 0.f : .02f);
         m_helm = true;
+        boardEngines();
         if (flying()) {
             m_plane.parkEngine();
             m_plane.altitude = waterAt(next.at);
@@ -11426,6 +11442,7 @@ private:
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
         m_menu->open = false;
         m_helm = false;
+        m_keyOff = m_coldBoarding = false;
         m_throttle = m_rudder = 0.f;
     }
 
@@ -11511,8 +11528,6 @@ private:
     }
 
     void takeHelm(int cruise, int call = -1) {
-        m_keyOff = false;
-        m_parkedOff = {};
         m_madeFast = {};
         m_sportTrim.place(-TwinDrive::trimIn);
         m_otherPhases = {};
@@ -11553,6 +11568,7 @@ private:
         m_cruiseShadowDistance = settings.shadowDistance;
         settings.shadowDistance = m_menu->shadowRange(m_cruiseShadowDistance);
         m_helm = true;
+        boardEngines();
         if (!m_car) openHarbour();
         m_throttle = m_rudder = 0.f;
         if (m_car) {

@@ -2,6 +2,7 @@
 # At night, run through the change from the far group to local models.
 # By day, load the harbour, enter the basin and swing round to port.
 section isles
+set warm_engines 1
 windows off
 set cruise day
 set helm_hud 0

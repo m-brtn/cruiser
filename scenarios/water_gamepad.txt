@@ -17,6 +17,9 @@ wait .24
 gamepad button rightshoulder up
 expect d_sheet_limit > -19
 gamepad button x tap
+expect ignition == 0
+gamepad button leftstick tap
+expect ignition == 1
 gamepad axis righttrigger .73
 wait .4
 expect canvas == 0

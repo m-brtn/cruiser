@@ -259,9 +259,10 @@ public:
         }
     }
 
-    void silence(Mix& mix) {
+    void silence(Mix& mix, bool parked = false) {
         release(mix);
-        m_start = m_off = false;
+        m_start = false;
+        m_off = parked;
     }
 
 private:

@@ -1,5 +1,6 @@
 # The Angler lies over into a hard turn and stays there. It leaned for half a second before and came back up.
 section water
+set warm_engines 1
 windows off
 set clouds off
 set cruise angler

@@ -1,6 +1,7 @@
 # The Bowrider's lamps by the rules of the road. Alongside: the all-round white light and the lamps under water. Under way
 # the side lamps and the docking lights join them, at every speed.
 section water
+set warm_engines 1
 windows off
 set clouds off
 until assets_loading == 0 60

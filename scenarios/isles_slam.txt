@@ -1,5 +1,6 @@
 # A hull that lands throws the water aside, the more the harder she falls. Running in calm water throws none.
 section isles
+set warm_engines 1
 windows off
 set cruise squall
 set quality medium

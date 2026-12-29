@@ -1,5 +1,6 @@
 # The Squall 33: her twin engines, displays, hatch and searchlight, her way on the plane and the tilt.
 section water
+set warm_engines 1
 windows off
 set quality medium
 set clouds off

@@ -1,6 +1,7 @@
 # The Bowrider's single outboard: trim under way, tilt to the stop with the lever at rest, an engine that runs hot and stops
 # with its intake in the air, and the lever that brings it down again. Flat water without wind.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set quality medium

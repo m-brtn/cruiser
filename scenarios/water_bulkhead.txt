@@ -1,5 +1,6 @@
 # The two existing instrument faces on Mistral. Clockwise positive.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set dither 0

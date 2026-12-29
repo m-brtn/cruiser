@@ -2,6 +2,7 @@
 # propellers push them back to the trim range, and at 38 degrees only the centre engine still has cooling water. Flat
 # water without wind.
 section water
+set warm_engines 1
 windows off
 set quality medium
 set clouds off

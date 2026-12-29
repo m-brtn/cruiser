@@ -1,5 +1,6 @@
 # Use the same positions and sky at both revisions. Offscreen reports GPU costs, without display pacing.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set dither 0

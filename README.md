@@ -396,7 +396,8 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
 
 - **Start** loads the chosen scene behind a mint glass progress bar on a graphite track. At 100% the bar springs shut.
   The squares then turn to reveal the scene. The first run without the Metal toolchain can spend a minute
-  compiling shaders. The driver caches them for later runs.
+  compiling shaders. The driver caches them for later runs. In Free cruise, leave the throttle in neutral
+  and press **I** to [start the boat’s engines](#stop-and-start-the-engines) before getting under way.
 - **Select Boat** opens the [real-time studio](src/BoatShow.cpp). Use Left and Right or the two arrows to browse
   Sport Cruiser, Cay 172, Jet 190, Bowrider, Squall 33, Pilot and Angler. **Back**, Escape or **B** keeps the displayed craft.
   Both pickers keep **Start** at the top left and **Back** at the bottom left. The other main menu entries
@@ -942,7 +943,8 @@ menus, **A** to confirm and **B** to go back.
 ### Harbour fleet
 
 In the home lagoon (`--helm`) free cruise opens aboard the Sport Cruiser by the pier. Eleven boats and the Cay 172
-floatplane share the bay off Saltbay House. Use **W/S** for ahead and astern,
+floatplane share the bay off Saltbay House. Press **I** in neutral to start the engines.
+Use **W/S** for ahead and astern,
 **A/D** to steer and **C** to restore the chase camera.
 
 Use `--angler`, `--pilot` or `--squall` to take the Angler, the Pilot or the Squall 33 directly from its berth.
@@ -1189,7 +1191,8 @@ After **Saltbay**, **Next cruise** selects **Bowrider**, then **Yacht**, **Cay 1
 Start directly with `./build/release/cruiser --yacht` or `./build/release/cruiser --bowrider`.
 The 40 m yacht starts in the bay. A second yacht remains at anchor offshore.
 
-Orbit below the surface while accelerating. The 6.6 m Bowrider turns its Rivaro 200 outboard
+Start the engines with **I** in neutral, then orbit below the surface while accelerating.
+The 6.6 m Bowrider turns its Rivaro 200 outboard
 on a fixed transom mount. The Sport Cruiser turns both stern drives.
 The yacht's two propellers stay on fixed shafts while the rudders
 turn behind them. All three use a single throttle. Release it to watch the wash disperse.
@@ -1244,19 +1247,23 @@ The boat still rides on the sea that Quench calculates for buoyancy.
 
 ### Stop and start the engines
 
+In Free cruise you board with the engines off. This includes the sailing auxiliaries and applies
+after a reset (**R**), a new cruise (**F**) or a transfer through **Fleet** (**B**), even when
+you return to a boat you left running. Thunder keeps its original controls.
+
 Open **Engine** or **Engines** in the helm HUD and switch **Ignition** on or off. Click the heading
 again to fold the panel. On Bowrider and Angler, hold **Lower** or **Raise** and read the angle as
 the engines move. On Sport Cruiser, use **In** and **Out** for drive trim. Release to stop partway,
 or press twice for a full stroke. The trim controls appear only on boats that have them.
 
 You can also press **I**, click the **left stick** or tap **STOP** or **START**. One switch works the whole
-boat, including all three outboards on Angler. On a sailing boat it works the auxiliary. Thunder keeps its
-original controls. Release the throttle to start. On Bowrider and Angler, lower the water intakes first.
+boat, including all three outboards on Angler. On a sailing boat it works the auxiliary.
+To start, release the throttle to neutral. On outboards, keep all cooling water intakes submerged.
 The batteries still run the instruments and the trim pump with the engines off. A moving boat coasts.
 
-Boats start Free cruise with their engines running. Switch them off at the helm and they stay off when you leave
-the boat and come back. Relaunching starts a fresh trip. In Strategy the automatic pilot takes care of starting
-when you hand back the helm. A shared switch, immediate starting and the automatic restart after a cooling
+Coming to a stop, pausing, tying up, casting off and changing cameras leave the ignition as you set it.
+In Strategy the automatic pilot takes care of starting when you hand back the helm.
+A shared switch, immediate starting and the automatic restart after a cooling
 cut-out with the key still on are simplifications.
 
 In neutral, look just astern of the lower units on **Bowrider**, **Angler** and **Sport Cruiser**. Bubbles
@@ -1268,6 +1275,8 @@ foam and the rate of free rotation are estimates.
 **Jet 190** and **Spark 90** stir the surface with water diverted at the gate. The neutral flow on Spark is a
 visual approximation with no extra steering force. The normal powered wake takes over as the throttle opens.
 Check with `water_idle`, `water_ignition`, `water_ignition_touch` and `water_drives`.
+Scripted measurements that need an engine already at idle can use `set warm_engines 1`.
+It sets the initial key position for the current boat and later boardings in that scenario.
 
 ### Raise the outboards
 
@@ -1435,12 +1444,13 @@ These five craft are exclusive to Free cruise.
 
 | Input | Jet 190 and Spark 90 | Sloop 22 and Tiki 26 |
 | --- | --- | --- |
+| I | Start or stop the engine | Start or stop the auxiliary |
 | W / S | Power / reverse bucket | Auxiliary forward / reverse |
 | A / D | Steer the jet | Steer the rudder and auxiliary |
 | G | | Lower or raise both sails |
 | Q / E | | Trim in or ease the automatic sheet limit |
 
-On Jet 190, orbit beneath the swim platform and press **W**. The impeller
+On Jet 190, start the engine in neutral, orbit beneath the swim platform and press **W**. The impeller
 spins up and the stream follows the steering nozzle. Hold **S** to lower
 the gate and split the flow into two streams. The stream depends on the water
 picked up by the intake and the height of the outlet relative to each wave.
@@ -1500,8 +1510,9 @@ active mission into the cockpit and back. They include a touch near the
 stick, a change of craft, both zoom keys and the map. Projected rescue
 labels avoid the visible controls and point back at their contacts.
 
-The rig starts up with automatic trim. Release W to sail without the motor,
-hold it for motor sailing or press G and use the auxiliary alone. At the helm the
+The rig starts up with automatic trim. You can sail with the auxiliary off.
+For motor sailing, press **I** in neutral and hold **W**. Press **G** to lower the sails
+and use the auxiliary alone. At the helm the
 small readout shows speed through the water (knots and km/h), heading and
 a power line with a tiller mark while steering. **REV** follows actual motion
 astern. **F3** adds power demand, helm and heel. A strong heel also triggers
@@ -1685,8 +1696,8 @@ done
 
 Choose Bowrider in **Select Boat**, or run `./build/release/cruiser --isles --bowrider`
 to test her directly in the great bay. Press **V** once to sit at the wheel.
-The motor is already running. Press **I** to stop it, wait a second, then press **I**
-again in neutral with the intake in the water. Hold **W** to accelerate and release it
+In neutral with the intake in the water, press **I** to hear the starter and idle.
+Hold **W** to accelerate and release it
 to hear the propeller slow. At idle, **E** raises the motor and **Q** lowers it.
 Listen for the exhaust as the hub crosses the surface.
 
@@ -1698,8 +1709,8 @@ three-bladed propeller follows shaft speed and immersion. The motor mounts and t
 propeller excite four fixed hull resonances. Their frequencies, gains and the short
 response times between game updates are listening estimates.
 
-The [helm run](scenarios/bowrider_helm.txt) records the whole mix in calm water, including
-the initial shutdown. The estimated full-throttle curve rises from 2850 rpm at rest
+The [helm run](scenarios/bowrider_helm.txt) records the whole mix in calm water.
+The estimated full-throttle curve rises from 2850 rpm at rest
 to 5500 rpm at 9.275 m/s, the speed measured after 14 seconds in `water_planing`.
 This puts the engine in the middle of the [F200 operating range](https://www.pieces-yamaha.ca/thumbs/y/pdf/p6da2819971e.pdf#page=15).
 The needle and sound follow the same crank. Load and waves can change the reading.

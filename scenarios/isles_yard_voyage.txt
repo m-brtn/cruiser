@@ -1,6 +1,7 @@
 # Optional sea trial, around six minutes of sailing at the 120 Hz game clock.
 # Leave the default anchorage under power. No pose edits or velocity commands.
 section isles
+set warm_engines 1
 windows off
 set helm_hud 0
 set cruise day

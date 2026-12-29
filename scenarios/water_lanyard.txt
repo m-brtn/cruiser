@@ -1,6 +1,7 @@
 # The lanyard of the Bowrider's stop switch: it hangs still at rest, swings aft under power and aside in a turn, and
 # comes to rest again. From further away and after a change of boats it hangs as it was built.
 section water
+set warm_engines 1
 windows off
 set clouds off
 set cruise bowrider

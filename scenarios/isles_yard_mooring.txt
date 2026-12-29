@@ -1,6 +1,7 @@
 # The Sport Cruiser comes from the bay. One initial placement, then all the way
 # in, round to port, astern to check the way and make fast on the south pier.
 section isles
+set warm_engines 1
 windows off
 set cruise day
 set quality medium

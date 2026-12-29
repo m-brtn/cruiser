@@ -1,6 +1,7 @@
 # Bluefin's centre passage used to fill on the first crest after closing
 # the throttle. Retain the trade swell and the boat's own wake.
 section water
+set warm_engines 1
 windows off
 set cruise jet
 set dither 0

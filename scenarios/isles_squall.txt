@@ -1,5 +1,6 @@
 # A hard turn to port at 18 knots brings the wash up to the port step. Then look down the two aisles.
 section isles
+set warm_engines 1
 windows off
 set cruise squall
 set quality medium

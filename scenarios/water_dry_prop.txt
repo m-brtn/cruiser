@@ -1,5 +1,6 @@
 # A pump or a propeller that leaves the water loses its load: the engine races to its limiter and settles again.
 section water
+set warm_engines 1
 windows off
 set cruise spark
 set dither 0

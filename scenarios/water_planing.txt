@@ -1,6 +1,7 @@
 # Standing starts with the player's throttle ramp. No wind, swell or drift
 # so changes in pitch and height come from the running hull alone.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set quality medium

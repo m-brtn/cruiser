@@ -10,6 +10,7 @@ tap V
 wait .72
 capture pilot.png
 tap C
+tap I
 down W
 wait 1.24
 # Immersed wash remains simulated when the bubbles are hidden above water.

@@ -1,6 +1,7 @@
 # Going astern with the helm to starboard. A gate that turns with the nozzle takes the stern to starboard, so the bow
 # swings to port, where the yaw grows. The Spark's gate stays with the hull: its bow follows the bars.
 section water
+set warm_engines 1
 windows off
 set clouds off
 set cruise jet

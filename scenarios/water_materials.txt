@@ -1,5 +1,6 @@
 # Shared Saltwind finishes on the free cruise hulls and independently animated members.
 section water
+set warm_engines 1
 windows off
 set helm 1
 set sky trades

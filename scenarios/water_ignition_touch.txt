@@ -9,9 +9,14 @@ set wind 0
 set swell 0
 wait .25
 expect mobile == 1
-expect engines_running == 3
+expect ignition == 0
+expect engines_running == 0
 touch @helm_ignition 1 0 42
 wait .5
+expect ignition == 1
+expect engines_running == 3
+touch @helm_ignition
+wait .25
 expect ignition == 0
 expect engines_running == 0
 capture stopped.png

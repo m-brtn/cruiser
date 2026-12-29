@@ -7,8 +7,6 @@ set clouds off
 set wind 0
 set swell 0
 until fleet_ready == 1 15
-expect engines_running == 2
-tap I
 wait .35
 expect ignition == 0
 expect engines_running == 0
@@ -28,9 +26,19 @@ expect ignition == 1
 expect engines_running == 2
 expect sport_rpm > 600
 gamepad detach
+tap I
+wait .35
+expect ignition == 0
+expect engines_running == 0
+expect sport_rpm == 0
+expect idle_outlets == 0
 tap B
 click @fleet_angler
 until fleet_transfer == 0 5
+expect ignition == 0
+expect engines_running == 0
+tap I
+wait .35
 expect engines_running == 3
 down W
 wait .45
@@ -44,7 +52,13 @@ up W
 tap B
 click @fleet_bowrider
 until fleet_transfer == 0 5
+expect ignition == 0
+expect engines_running == 0
+tap I
+# Let the engine catch before checking the complete shutdown.
+wait .8
 expect engines_running == 1
+expect audio_voices == 3
 tap I
 wait .35
 # The crank stops immediately. The 773 ms Rivaro shutdown finishes at the transom.

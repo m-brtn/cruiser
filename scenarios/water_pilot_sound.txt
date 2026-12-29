@@ -14,9 +14,17 @@ set boat_z -1400
 set boat_yaw 0
 set rider_view 0
 set follow 1
-until audio_voices == 3 10
-wait .9
+until audio_voices == 2 10
+wait .3
 expect fleet_route == 13
+expect ignition == 0
+expect engines_running == 0
+mark audio_played
+tap I
+until audio_voices == 3 10
+# Let the start clip run through to the first full idle loop.
+wait 3.5
+expect d_audio_played == 1
 expect engines_running == 1
 expect pilot_prop == 0
 audio_measure .5
@@ -80,15 +88,22 @@ expect audio_peak < 1
 capture underway.png
 up W
 
-# Hand the helm to Angler during shutdown. Only her three motors and bow remain.
+# Change to the parked Angler during shutdown. Only her two water sources remain.
 tap I
 wait .2
 expect engines_running == 0
 expect audio_voices == 3
 set cruise angler
 wait .5
+expect ignition == 0
+expect engines_running == 0
+expect audio_voices == 2
+mark audio_played
+tap I
+wait .5
 expect engines_running == 3
 expect audio_voices == 5
+expect d_audio_played == 3
 mark audio_played
 wait 1
 expect audio_voices == 5

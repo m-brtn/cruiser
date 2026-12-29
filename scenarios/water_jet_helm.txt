@@ -1,5 +1,6 @@
 # Both onboard positions and the original Jet 190 hinge rig.
 section water
+set warm_engines 1
 windows off
 set cruise jet
 set clouds off
