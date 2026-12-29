@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>Cruiser: Saltbay</title>
+  <!-- Map the original 42-unit grid to 1024 pixels. -->
+  <g transform="scale(24.380952381)">
+    <rect width="42" height="42" rx="9" fill="#09202b"/>
+    <path fill="#8af6d6" transform="translate(4 10) scale(.8)"
+          d="M0 26L21 1H32L11 26Z M17 26L34 6 42 26H32L30 19 24 26Z"/>
+  </g>
+</svg>

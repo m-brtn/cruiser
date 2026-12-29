@@ -41,6 +41,9 @@ of new and updated models and how to check it in the game.
     craft's paint into Free cruise. Show texture samples in wide windows.
   - [x] **Choose the conditions on the chart.** Show each map under five skies from one camera.
     Keep the marker and zoom while changing the time, sky and sea state.
+  - [x] **Calibrate HDR in Settings.** Compare paper white with the chosen peak brightness.
+    Keep the setting through departure and adapt to the display's available range.
+    [HDR output](README.md#hdr-output) · [Calibration check](scenarios/menu_hdr.txt)
   - [ ] **Try it on a phone, with a real gamepad and on an HDR display.** Nobody has.
 
   [How it works](README.md#main-menu) · [Studio checks](devlog/2026-12-28.md#the-menu-studio)
@@ -147,6 +150,12 @@ drives on the speedboat when sizing per-engine state and effects.
   setting through a change of boat. The searchlight of Squall 33 already has such a switch.
 
   [Rules today](src/sections/BoatLamps.h) · [Lamps](AGENTS.md#lamps) · [Checks](scenarios/water_lamps.txt)
+
+- [ ] **Backlight the fixed LCDs at night.** Find the radios, music players and other equipment
+  across the fleet whose screens are still non-interactive. Check each unit's night colours and
+  which parts of its display light up. Keep the existing readouts legible without lighting the
+  whole faceplate. Check the change at dusk and dawn from both helm views and up close, at a
+  berth and under way. Account for these displays in the work on lamp switches above.
 
 - [ ] **Beach and lift ranges for Sport Cruiser's stern drives.** Today the legs stop at +6°, the end of the running
   range. [Volvo Penta's D4 manual](https://www.manualslib.com/manual/945581/Volvo-Penta-D4.html?page=60) has two more.
