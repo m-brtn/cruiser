@@ -68,6 +68,23 @@ capture dry-port.png
 camera 0 48 2 -60 1.07471 -517.909261
 wait .25
 capture dry-aft.png
+# Aft stair cheek, flush cover, lower sole and port companionway.
+camera 152.955748 31.583597 2 -60.89566 0.102516 -516.264542
+wait .22
+expect pilot_cabin_cut == 1
+capture dry-stair.png
+camera 0 66.643626 2 -60 0.144886 -518.430898
+wait .22
+expect pilot_cabin_cut == 1
+capture dry-cover.png
+camera 0 51.295835 2 -60 -0.45277 -522.998599
+wait .22
+expect pilot_cabin_cut == 1
+capture dry-below.png
+camera -0.267986 50.417129 2 -60.759039 0.056592 -520.635373
+wait .22
+expect pilot_cabin_cut == 1
+capture dry-steps.png
 # Extreme static immersion. Hold the outside water 23 cm above the .624 m sole.
 # Put the eye just above sea level in both aisles, then look down beside the footrest.
 set boat_drop -.854
@@ -78,8 +95,8 @@ expect boat_height > -.92
 expect eye_height > .2
 expect eye_height < .3
 expect pilot_cabin_cut == 1
-expect cockpit_cut_height > 1.98
-expect cockpit_cut_height < 1.985
+expect cockpit_cut_height > 2.576
+expect cockpit_cut_height < 2.578
 capture immersed-port.png
 camera 0 34 2 -59.611 -0.857386 -520.583075
 wait .2
@@ -97,23 +114,43 @@ camera 4 51 2 -59.960798 -1.130292 -519.490575
 wait .2
 expect pilot_cabin_cut == 1
 capture seats.png
+camera 152.955748 31.583597 2 -60.89566 -0.751484 -516.264542
+wait .22
+expect pilot_cabin_cut == 1
+capture immersed-stair.png
+camera 0 66.643626 2 -60 -0.709114 -518.430898
+wait .22
+expect pilot_cabin_cut == 1
+capture immersed-cover.png
+camera 0 51.295835 2 -60 -1.30677 -522.998599
+wait .22
+expect pilot_cabin_cut == 1
+capture immersed-below.png
+camera -0.267986 50.417129 2 -60.759039 -0.797408 -520.635373
+wait .22
+expect pilot_cabin_cut == 1
+capture immersed-steps.png
 camera 91 5 11 -60 .32 -520
 wait .3
 expect pilot_cabin_cut == 1
-expect cockpit_cut_height > 1.98
-expect cockpit_cut_height < 1.985
-expect cockpit_shelves == 1
+expect cockpit_cut_height > 2.576
+expect cockpit_cut_height < 2.578
+expect cockpit_shelves == 4
 capture outside.png
 # The outer edge of the seal stays close to the plinth below the sill.
 camera 158 62 3 -59 .60 -521.54
 wait .24
-expect cockpit_cut < 6.48
+# The berths and work deck cover 8.528 m. The protected wheelhouse
+# length alone grows when the crest reaches the raked front windows.
+expect cockpit_cut > 8.527
+expect cockpit_cut < 8.529
+expect cockpit_core_length < 4.518
 capture plinth.png
 # Look back in through both side windows at the same immersion.
 camera 90 49 2 -59.830118 0.083581 -518.753
 wait .25
 expect pilot_cabin_cut == 1
-expect cockpit_cut > 6.465
+expect cockpit_core_length > 4.503
 capture through-starboard.png
 camera -90 47 2 -60.076003 0.035293 -518.906
 wait .25
@@ -136,7 +173,7 @@ capture deep-port.png
 camera 0 48 2 -60 -0.05929 -517.909261
 wait .25
 expect pilot_cabin_cut == 1
-expect cockpit_shelves == 1
+expect cockpit_shelves == 4
 capture deep-aft.png
 camera 27 16 7 -60 .1 -520
 wait .3
@@ -146,7 +183,9 @@ set boat_drop -.766
 camera 168 42 3 -60 .04 -521.46
 wait .24
 expect pilot_cabin_cut == 1
-expect cockpit_cut > 6.62
-expect cockpit_cut < 6.71
+expect cockpit_cut > 8.527
+expect cockpit_cut < 8.529
+expect cockpit_core_length > 4.658
+expect cockpit_core_length < 4.748
 capture screen.png
 quit

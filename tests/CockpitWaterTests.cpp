@@ -2,6 +2,7 @@
 #include "FleetBoat.h"
 #include "HarbourBoat.h"
 #include "PilotDrive.h"
+#include "PilotDryHull.h"
 
 #include <quench/assets/Model.h>
 
@@ -14,6 +15,7 @@
 #include <map>
 #include <span>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -170,7 +172,7 @@ bool pilotGlass(const std::filesystem::path& dir, int lod) {
     for (std::string_view part : {"screen-port", "screen-centre", "screen-stbd", "door", "aft-port", "aft-stbd",
                                   "side-forward-port", "side-mid-port", "side-quarter-port", "side-after-port",
                                   "side-forward-stbd", "side-mid-stbd", "side-quarter-stbd", "side-after-stbd",
-                                  "deflector"}) {
+                                  "deflector", "return-port", "return-stbd", "fore-hatch"}) {
         const auto tag = "pilot-boat-" + std::string(part) + "-lod" + std::to_string(lod) + ".qmodel";
         const auto model = readHull(dir / tag);
         if (!model) return false;
@@ -180,7 +182,15 @@ bool pilotGlass(const std::filesystem::path& dir, int lod) {
             for (const auto& vertex : mesh.vertices) {
                 const auto p = vertex.position - origin;
                 bool sheltered;
-                if (part == "deflector") {
+                if (part == "fore-hatch") {
+                    // Exterior face of the acrylic, 31 mm above the tilted
+                    // seat. Allow a 1 mm tolerance on the export.
+                    const auto n = glm::normalize(glm::vec3(0, 1, -.259f));
+                    const float plane = glm::dot(n, p - glm::vec3(0, 1.563f, -1.834f));
+                    sheltered = std::abs(plane - .031f) < .001f && p.y > pilotHatch.top &&
+                                std::abs(p.x) < pilotHatch.widths[0] &&
+                                p.z > pilotHatch.bow && p.z < pilotHatch.stern;
+                } else if (part == "deflector") {
                     const float x = p.x / u.width, h = (p.y - u.foot) / (u.top - u.foot);
                     const float z = u.front + u.rake * h + u.sweep * x * x;
                     sheltered = std::abs(x) <= 1.001f && h >= -.001f && h <= 1.001f &&
@@ -323,6 +333,63 @@ bool pilotSpray(const quench::assets::ModelData& hull, glm::vec3 origin, int lod
 
 // Project onto the moving axes exactly where the water shader makes the cut.
 // Check the full height of the raised house as well as the low well abaft it.
+// Work on the cooked faces. The cover and sole ship in different files
+// but share one 1.04 x 2.44 m chart. Check full runs past the aft steps,
+// including the part of the grey streak that the seat bases used to hide.
+bool pilotPlanks(const auto& model, glm::vec3 origin, bool lid, int lod) {
+    using Span = std::pair<float, float>;
+    constexpr float first = 2.13f, last = 3.18f, tolerance = .00005f;
+    constexpr std::array offsets{.402f, .481f, .537f, .546f, .558f, .683f, .821f, 1.01f};
+    std::array<std::vector<Span>, 2 * offsets.size()> runs;
+    int top = 0;
+    for (const auto& m : model.meshes) {
+        if (model.materials.at(m.material).name != "Pilot / Cabin sole") continue;
+        for (std::size_t k = 0; k + 2 < m.indices.size(); k += 3) {
+            const auto v = [&](int i) -> const auto& { return m.vertices.at(m.indices[k + i]); };
+            const auto at = [&](int i) { return v(i).position - origin; };
+            const auto flat = [&](int i) { return std::abs(at(i).y - .624f) < tolerance; };
+            if (!flat(0) || !flat(1) || !flat(2)) continue;
+            ++top;
+            for (int i = 0; i < 3; ++i) {
+                const auto p = at(i);
+                const glm::vec2 uv{.5f + p.x / 1.04f, .5f + p.z / 2.44f};
+                if (glm::distance(v(i).uv, uv) > tolerance) {
+                    std::cerr << "Pilot L" << lod << " broken plank projection at " << p.x << ", " << p.z << '\n';
+                    return false;
+                }
+            }
+            if (lid) continue;
+            for (std::size_t j = 0; j < runs.size(); ++j) {
+                const float x = offsets[j / 2] * (j % 2 ? 1.f : -1.f);
+                float begin = last, end = first;
+                for (int i = 0; i < 3; ++i) {
+                    const auto a = at(i), b = at((i + 1) % 3);
+                    if ((x < a.x) == (x < b.x)) continue;
+                    const float z = std::clamp(glm::mix(a.z, b.z, (x - a.x) / (b.x - a.x)), first, last);
+                    begin = std::min(begin, z);
+                    end = std::max(end, z);
+                }
+                if (end > begin) runs[j].emplace_back(begin, end);
+            }
+        }
+    }
+    if (!top || lid) return top > 0;
+    for (auto& run : runs) {
+        std::sort(run.begin(), run.end());
+        float covered = first;
+        for (auto [a, b] : run) {
+            if (std::abs(a - covered) > tolerance) {
+                std::cerr << "Pilot L" << lod << " gap or double skin at " << covered << " to " << a << '\n';
+                return false;
+            }
+            covered = b;
+        }
+        if (covered < last - tolerance) return false;
+    }
+    std::cout << "Pilot L" << lod << " continuous aft floor strips " << runs.size() << '\n';
+    return true;
+}
+
 bool pilotSoles(const std::filesystem::path& dir) {
     const auto pose = glm::rotate(glm::rotate(glm::translate(glm::mat4(1), glm::vec3(132, 2, -448)),
                                               .43f, glm::vec3(0, 0, 1)), -.28f, glm::vec3(1, 0, 0));
@@ -330,15 +397,7 @@ bool pilotSoles(const std::filesystem::path& dir) {
     const auto low = pilotHull(pose, [](glm::vec3) { return -12.f; });
     const auto dry = [&](const auto& cut, glm::vec3 local) {
         const auto p = glm::vec3(glm::inverse(cut.transform) * pose * glm::vec4(local, 1));
-        if (std::abs(p.y) >= cut.halfHeight) return false;
-        const float x = std::abs(p.x);
-        for (const auto& shelf : cut.shelves)
-            if (p.y > shelf.bottom && p.z > shelf.bow && p.z < shelf.stern && x < shelf.outer &&
-                x >= shelf.inner + shelf.innerSlope * (p.z - shelf.bow)) return true;
-        if (std::abs(p.z) >= cut.halfLength) return false;
-        const float u = 2.f + 2.f * p.z / cut.halfLength;
-        const int i = std::clamp(int(u), 0, 3);
-        return x < glm::mix(cut.halfWidths[i], cut.halfWidths[i+1], u-i);
+        return insidePilot(cut, p);
     };
     // The foredeck remains wet to the heel of the reverse-raked screens.
     // Bring a crest up the glass on the heeled boat, with the surface
@@ -378,11 +437,22 @@ bool pilotSoles(const std::filesystem::path& dir) {
         for (int i = 0; i <= 32; ++i) {
             const float z = glm::mix(3.32f,5.216f,i/32.f);
             if (!dry(volume,{side*1.506f,.603f,z}) || !dry(volume,{side*1.506f,1.008f,z}) ||
-                dry(volume,{side*.38f,1.023f,z}) || dry(volume,{side*.38f,.51f,z}) ||
+                dry(volume,{side*.38f,1.023f,z}) || dry(volume,{side*.38f,-.062f,z}) ||
                 dry(volume,{side*1.58f,.91f,z})) return false;
         }
         if (dry(volume,{side*1.93f,.99f,1}) || dry(volume,{side*1.12f,.98f,5.63f}) ||
             dry(volume,{side*1.08f,-.965f,4.32f})) return false;
+        // Both extreme screen reaches must leave the same dry region
+        // under the opening. Leave the sides and top of the lid exposed.
+        for (const auto& cut : {volume, low}) {
+            for (float z : {-3.26f, -2.53f, -2.49f, -2.46f, -2.0f, -1.236f, -.80f}) {
+                const float x = z < -2.50f ? .72f : 1.032f;
+                if (!dry(cut,{side*x,.006f,z}) || !dry(cut,{side*x,1.158f,z}) ||
+                    dry(cut,{side*x,-.07f,z})) return false;
+            }
+            if (!dry(cut,{side*.236f,1.49f,-1.90f}) || dry(cut,{0,1.54f,-2.066f}) ||
+                dry(cut,{side*.35f,1.47f,-1.92f}) || dry(cut,{side*.56f,1.41f,-2.82f})) return false;
+        }
     }
     constexpr glm::vec3 origin{0, 1.30f, 0};
     Cut lower = pilotCabin;
@@ -391,16 +461,19 @@ bool pilotSoles(const std::filesystem::path& dir) {
     extended.bow = pilotFront - pilotRake * (pilotHead - pilotSill);
     for (int lod = 0; lod < 4; ++lod) {
         if (!pilotGlass(dir, lod)) return false;
-        int floors = 0, wells = 0;
-        for (std::string_view part : {"pilot-boat-deck", "pilot-boat"}) {
+        int floors = 0, lowerSole = 0, lid = 0, wells = 0;
+        for (std::string_view part : {"pilot-boat-deck", "pilot-boat-sole-lid", "pilot-boat"}) {
             const auto tag = std::string(part) + "-lod" + std::to_string(lod) + ".qmodel";
             const auto model = readHull(dir / tag);
             if (!model || model->meshes.empty()) return false;
+            if (part != "pilot-boat" && !pilotPlanks(*model, origin, part == "pilot-boat-sole-lid", lod)) return false;
             if (part == "pilot-boat") {
                 if (!pilotContacts(*model, origin, lod) || !pilotSpray(*model, origin, lod) ||
                     !pilotBreadths(*model, origin, lod) ||
                     !verify(tag + " plinth", lower, origin, *model) ||
                     !verify(tag + " screen", extended, origin, *model) ||
+                    !verify(tag + " galley", pilotGalley, origin, *model) ||
+                    !verify(tag + " berths", pilotBerth, origin, *model) ||
                     !verify(tag + " aft deck", pilotAft, origin, *model))
                     return false;
             }
@@ -410,11 +483,14 @@ bool pilotSoles(const std::filesystem::path& dir) {
                 for (const auto& vertex : mesh.vertices) {
                     const auto p = vertex.position - origin;
                     if (name == "Pilot / Cabin sole") {
-                        if (!dry(low, p) || !dry(volume, p) || !dry(low, {p.x, 2.f, p.z})) {
+                        const bool forward = p.y < .50f;
+                        if (!dry(low, p) || !dry(volume, p) || !dry(low, {p.x, forward ? 1.15f : 2.f, p.z})) {
                             std::cerr << tag << " sole outside the cut at " << p.x << ", " << p.y << ", " << p.z << '\n';
                             return false;
                         }
-                        ++floors;
+                        if (part == "pilot-boat-sole-lid") ++lid;
+                        else if (forward) ++lowerSole;
+                        else ++floors;
                     } else if (p.y > 1.02f && p.y < 1.098f && std::abs(p.x) < 1.18f &&
                                p.z > 3.32f && p.z < 4.74f) {
                         auto under = glm::vec3(p.x, 1.00f, p.z);
@@ -424,8 +500,9 @@ bool pilotSoles(const std::filesystem::path& dir) {
                 }
             }
         }
-        std::cout << "Pilot L" << lod << " dry cabin and aft deck vertices " << floors << ", " << wells << '\n';
-        if (floors < 12 || wells < 8) return false;
+        std::cout << "Pilot L" << lod << " dry wheelhouse, cover, forecabin and aft deck vertices "
+                  << floors << ", " << lid << ", " << lowerSole << ", " << wells << '\n';
+        if (floors < 12 || lid < 12 || lowerSole < 12 || wells < 8) return false;
     }
     return true;
 }

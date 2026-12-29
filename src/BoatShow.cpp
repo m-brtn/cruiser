@@ -252,6 +252,7 @@ struct BoatShow::Studio {
                    "pilot-boat-upper-selector", "pilot-boat-upper-wheel", "pilot-boat-wheel", "pilot-boat-panels",
                    "pilot-boat-prop-stbd", "pilot-boat-rudder-stbd"});
             for (auto part : pilotWipers) group({0, -1.30f, 0}, {part});
+            for (auto part : pilotClosures) group({0, -1.30f, 0}, {part});
             for (auto centre : {HarbourBoat::pilotStation, HarbourBoat::pilotBridge}) {
                 add("vessels/pilot-boat-radio-cord-lod0.qmodel",
                     glm::translate(M(1), V(0, -1.30f, 0) + centre - HarbourBoat::pilotStation));
@@ -310,12 +311,18 @@ struct BoatShow::Studio {
                 material.textures[2] = sheet("materials/marine/marine_bridge_n.ktx2");
             } else if (name == "Helm / Wheelhouse") {
                 material.textures[0] = sheet("materials/marine/marine_wheelhouse.ktx2");
-                if (path.starts_with("vessels/pilot-boat-deck-")) {
-                    material.textures[2] = sheet("materials/marine/marine_vinyl_n.ktx2");
-                    material.roughness = .49f;
-                }
+            } else if (name == "Pilot / Cabin vinyl" || name == "Pilot / Bridge vinyl") {
+                material.textures[0] = sheet("materials/marine/marine_vinyl_a.ktx2");
+                material.textures[2] = sheet("materials/marine/marine_vinyl_n.ktx2");
+                material.roughness = .48f;
+            } else if (name == "Pilot / Cabin upholstery" || name == "Pilot / Bridge upholstery") {
+                material.textures[0] = sheet("materials/marine/marine_squall_trim_a.ktx2");
+                material.textures[2] = sheet("materials/marine/marine_squall_trim_n.ktx2");
+                material.roughness = .53f;
             } else if (name == "Cruiser / Glazing" && path.starts_with("vessels/pilot-boat-")) {
-                material = gloss::pilotPane(path.starts_with("vessels/pilot-boat-deflector-"));
+                using enum gloss::PilotGlass;
+                material = gloss::pilotPane(path.starts_with("vessels/pilot-boat-deflector-") ? Deflector :
+                                            path.starts_with("vessels/pilot-boat-fore-hatch-") ? Hatch : Wheelhouse);
             } else if (name == "Pilot / Fascia") {
                 material.textures[0] = sheet("materials/marine/marine_pilot_tach.ktx2");
             } else if (name == "Pilot / Radio") {
@@ -329,11 +336,11 @@ struct BoatShow::Studio {
                 material.roughness = .095f;
             } else if (name == "Pilot / Lettering") {
                 material.textures[0] = sheet("materials/liveries/pilot-sign.ktx2");
-            } else if (name == "Cruiser / Cordage") {
-                material.roughness = .66f;
+            } else if (name == "Cruiser / Cordage" || name == "Pilot / Cabin belts" || name == "Pilot / Bridge belts") {
+                material.roughness = name == "Cruiser / Cordage" ? .66f : .64f;
                 material.textures[0] = sheet("materials/marine/marine_braid_a.ktx2");
                 material.textures[2] = sheet("materials/marine/marine_braid_n.ktx2");
-            } else if (name == "Pilot / Fender") {
+            } else if (name == "Pilot / Fender" || name == "Pilot / Cabin rubber") {
                 material.roughness = .64f;
                 material.textures[2] = sheet("materials/marine/marine_vinyl_n.ktx2");
             } else if (name == "Pilot / Belting") {
@@ -355,9 +362,10 @@ struct BoatShow::Studio {
             } else if (name == "Pilot / Console") {
                 material.textures[2] = sheet("materials/marine/marine_grip_n.ktx2");
                 material.roughness = .52f;
-            } else if (name == "Cruiser / Stainless" && path.starts_with("vessels/pilot-boat-")) {
+            } else if ((name == "Cruiser / Stainless" || name == "Pilot / Cabin stainless") &&
+                       path.starts_with("vessels/pilot-boat-")) {
                 material.textures[1] = sheet("materials/cruiser_stainless_mr.ktx2");
-            } else if (path.starts_with("vessels/pilot-boat-deck-")) {
+            } else if (path.starts_with("vessels/pilot-boat-")) {
                 if (name == "Cruiser / Teak") {
                     material.textures[0] = sheet("materials/marine/marine_timber_a.ktx2");
                     material.textures[2] = sheet("materials/marine/marine_timber_n.ktx2");

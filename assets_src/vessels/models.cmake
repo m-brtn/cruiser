@@ -488,6 +488,14 @@ set(cruiser_vessels
     vessels/pilot-boat-door-lod1.glb
     vessels/pilot-boat-door-lod2.glb
     vessels/pilot-boat-door-lod3.glb
+    vessels/pilot-boat-fore-hatch-lod0.glb
+    vessels/pilot-boat-fore-hatch-lod1.glb
+    vessels/pilot-boat-fore-hatch-lod2.glb
+    vessels/pilot-boat-fore-hatch-lod3.glb
+    vessels/pilot-boat-fore-lid-lod0.glb
+    vessels/pilot-boat-fore-lid-lod1.glb
+    vessels/pilot-boat-fore-lid-lod2.glb
+    vessels/pilot-boat-fore-lid-lod3.glb
     vessels/pilot-boat-panels-lod0.glb
     vessels/pilot-boat-panels-lod1.glb
     vessels/pilot-boat-panels-lod2.glb
@@ -512,6 +520,14 @@ set(cruiser_vessels
     vessels/pilot-boat-remote-lod1.glb
     vessels/pilot-boat-remote-lod2.glb
     vessels/pilot-boat-remote-lod3.glb
+    vessels/pilot-boat-return-port-lod0.glb
+    vessels/pilot-boat-return-port-lod1.glb
+    vessels/pilot-boat-return-port-lod2.glb
+    vessels/pilot-boat-return-port-lod3.glb
+    vessels/pilot-boat-return-stbd-lod0.glb
+    vessels/pilot-boat-return-stbd-lod1.glb
+    vessels/pilot-boat-return-stbd-lod2.glb
+    vessels/pilot-boat-return-stbd-lod3.glb
     vessels/pilot-boat-rudder-lod0.glb
     vessels/pilot-boat-rudder-lod1.glb
     vessels/pilot-boat-rudder-lod2.glb
@@ -568,6 +584,10 @@ set(cruiser_vessels
     vessels/pilot-boat-side-quarter-stbd-lod1.glb
     vessels/pilot-boat-side-quarter-stbd-lod2.glb
     vessels/pilot-boat-side-quarter-stbd-lod3.glb
+    vessels/pilot-boat-sole-lid-lod0.glb
+    vessels/pilot-boat-sole-lid-lod1.glb
+    vessels/pilot-boat-sole-lid-lod2.glb
+    vessels/pilot-boat-sole-lid-lod3.glb
     vessels/pilot-boat-upper-compass-lod0.glb
     vessels/pilot-boat-upper-compass-lod1.glb
     vessels/pilot-boat-upper-compass-lod2.glb
@@ -584,6 +604,10 @@ set(cruiser_vessels
     vessels/pilot-boat-upper-wheel-lod1.glb
     vessels/pilot-boat-upper-wheel-lod2.glb
     vessels/pilot-boat-upper-wheel-lod3.glb
+    vessels/pilot-boat-weather-door-lod0.glb
+    vessels/pilot-boat-weather-door-lod1.glb
+    vessels/pilot-boat-weather-door-lod2.glb
+    vessels/pilot-boat-weather-door-lod3.glb
     vessels/pilot-boat-wheel-lod0.glb
     vessels/pilot-boat-wheel-lod1.glb
     vessels/pilot-boat-wheel-lod2.glb

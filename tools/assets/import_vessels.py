@@ -122,6 +122,12 @@ for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "s
         mounts = base[1]["wipers"]
         assert all(mount["pane"] in members for mount in mounts.values())
         (DEST / "pilot-boat-wipers.json").write_text(json.dumps(mounts, indent=2) + "\n")
+        # Leave the door and both hatches dogged. Keep each glass light
+        # paired with its frame and the measured joint used for inspection.
+        access = base[1]["access"]
+        for leaf in access["leaves"]:
+            assert leaf["leaf"] in members and (not leaf["pane"] or leaf["pane"] in members)
+        (DEST / "pilot-boat-access.json").write_text(json.dumps(access, indent=2) + "\n")
     try:
         if key == "pilot-boat":
             # The catalogue preview centres the whole envelope, including

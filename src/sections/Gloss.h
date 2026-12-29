@@ -37,9 +37,13 @@ inline MaterialDesc clearGlass(MaterialDesc m) {
 }
 
 // Pilot's low flybridge deflector is clear cast acrylic. Approximate
-// 92% transmission head-on. The wheelhouse has deeper tinted panes.
-inline MaterialDesc pilotPane(bool deflector) {
-    MaterialDesc m{.baseColor = {1, 1, 1, deflector ? .18f : .21f},
+// 92% transmission head-on. Estimate a deeper smoke tint for the
+// horizontal acrylic light over the bunks than for a helm window.
+enum class PilotGlass { Wheelhouse, Deflector, Hatch };
+inline MaterialDesc pilotPane(PilotGlass pane) {
+    const bool deflector = pane == PilotGlass::Deflector;
+    const float alpha = deflector ? .18f : pane == PilotGlass::Hatch ? .54f : .21f;
+    MaterialDesc m{.baseColor = {1, 1, 1, alpha},
                    .roughness = .057f,
                    .metallic = .05f,
                    .blend = quench::render::BlendMode::AlphaBlend,
@@ -75,7 +79,7 @@ inline void finish(MaterialDesc& m) {
 // The coarse wave-light probes can shine through a thin wall. Keep the
 // protected wheelhouse furniture free of the reflected net from the sea.
 inline bool indoors(std::string_view name) {
-    if (name == "Pilot / Lining" || name == "Pilot / Cabin sole" || name == "Pilot / Console" ||
+    if (name == "Pilot / Lining" || name.starts_with("Pilot / Cabin ") || name == "Pilot / Console" ||
         name == "Pilot / Fascia" || name == "Pilot / Radio" || name == "Pilot / Screen") return true;
     for (const std::string_view word : {"Squall cabin", "Squall dials", "Squall grip", "Squall covers", "/ Helm", "/ Vinyl"})
         if (name.find(word) != std::string_view::npos) return true;

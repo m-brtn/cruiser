@@ -15,7 +15,11 @@ inline constexpr const char* pilotPanes[] = {
     "pilot-boat-side-forward-port", "pilot-boat-side-mid-port", "pilot-boat-side-quarter-port",
     "pilot-boat-side-after-port", "pilot-boat-side-forward-stbd", "pilot-boat-side-mid-stbd",
     "pilot-boat-side-quarter-stbd", "pilot-boat-side-after-stbd", "pilot-boat-aft-port",
-    "pilot-boat-aft-stbd", "pilot-boat-door", "pilot-boat-deflector"};
+    "pilot-boat-aft-stbd", "pilot-boat-return-port", "pilot-boat-return-stbd",
+    "pilot-boat-door", "pilot-boat-fore-hatch", "pilot-boat-deflector"};
+
+inline constexpr const char* pilotClosures[] = {
+    "pilot-boat-weather-door", "pilot-boat-sole-lid", "pilot-boat-fore-lid"};
 
 inline constexpr const char* pilotWipers[] = {
     "pilot-boat-wiper-arm-port", "pilot-boat-wiper-link-port", "pilot-boat-wiper-blade-port",

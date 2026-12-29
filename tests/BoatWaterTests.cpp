@@ -63,6 +63,12 @@ int main() {
     check(kind("Pilot / Deck grip") == Film && kind("Pilot / Boarding deck") == Film &&
               kind("Pilot / Cabin sole") == Dry,
           "Pilot working deck takes spray, the laid cabin sole stays dry");
+    for (auto name : {"Pilot / Cabin sole", "Pilot / Cabin vinyl", "Pilot / Cabin upholstery",
+                      "Pilot / Cabin belts", "Pilot / Cabin rubber", "Pilot / Cabin stainless"})
+        check(kind(name) == Dry && demo::gloss::indoors(name), "Pilot sheltered fittings stay dry and free of sea light");
+    check(kind("Pilot / Bridge vinyl") == Film && kind("Pilot / Bridge upholstery") == Film &&
+              kind("Pilot / Bridge belts") == Soaks && !demo::gloss::indoors("Pilot / Bridge vinyl"),
+          "the flybridge upholstery and webbing take spray");
     check(kind("Cruiser / Cordage") == Soaks &&
               finish("vessels/pilot-boat-deck-lod0.qmodel", "Cruiser / Cordage") == ShowModel::Count,
           "Pilot grablines and raft lashings take water and retain their own colour");
@@ -111,11 +117,14 @@ int main() {
     finish(pane, surface, bowrider, "Cruiser / Screen");
     check(paint.surface == surface && paint.params[1].x == float(Beads), "paint stays paint", paint.params[1].x);
     check(pane.surface == surface && pane.params[1].x == paneCode, "a blended finish is a pane", pane.params[1].x);
-    auto acrylic = demo::gloss::pilotPane(true);
-    auto wheelhouse = demo::gloss::pilotPane(false);
+    auto acrylic = demo::gloss::pilotPane(demo::gloss::PilotGlass::Deflector);
+    auto wheelhouse = demo::gloss::pilotPane(demo::gloss::PilotGlass::Wheelhouse);
+    auto hatch = demo::gloss::pilotPane(demo::gloss::PilotGlass::Hatch);
     check(acrylic.baseColor.a > .07f && acrylic.baseColor.a < .09f && acrylic.baseColor.a < wheelhouse.baseColor.a,
           "the flybridge deflector transmits more light than the tinted cabin windows");
-    for (auto window : {acrylic, wheelhouse}) {
+    check(hatch.baseColor.a > wheelhouse.baseColor.a && hatch.baseColor.a < .65f,
+          "the foredeck hatch has smoked acrylic");
+    for (auto window : {acrylic, wheelhouse, hatch}) {
         finish(window, surface, pilot);
         check(window.surface == surface && window.params[1].x == paneCode && window.params[2].x == pilot.half,
               "both Pilot stations use the shared glass water shader in the hull frame");

@@ -41,8 +41,8 @@ expect engines_running == 2
 set rider_view 1
 wait .4
 expect pilot_cabin_cut == 1
-expect cockpit_cut_height > 1.98
-expect cockpit_cut_height < 1.985
+expect cockpit_cut_height > 2.576
+expect cockpit_cut_height < 2.578
 expect pilot_chart_live == 1
 expect pilot_deck_lod == 0
 capture starting.png
@@ -85,9 +85,9 @@ tap V
 wait .25
 expect rider_view == 3
 expect pilot_cabin_cut == 1
-expect cockpit_cut_height > 1.98
-expect cockpit_cut_height < 1.985
-expect cockpit_shelves == 1
+expect cockpit_cut_height > 2.576
+expect cockpit_cut_height < 2.578
+expect cockpit_shelves == 4
 capture upper-turn.png
 up A
 tap V

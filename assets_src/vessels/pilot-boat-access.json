@@ -1,0 +1,62 @@
+{
+  "frame": "right, up, aft in metres at design waterline",
+  "leaves": [
+    {
+      "leaf": "pilot-boat-weather-door",
+      "pane": "pilot-boat-door",
+      "axis": [
+        0,
+        -1,
+        0
+      ],
+      "pivot": [
+        -0.357,
+        1.861,
+        3.324
+      ],
+      "inspectionDegrees": 100,
+      "aperture": [
+        0.634,
+        1.496
+      ]
+    },
+    {
+      "leaf": "pilot-boat-sole-lid",
+      "pane": null,
+      "axis": [
+        0,
+        0,
+        1
+      ],
+      "pivot": [
+        -0.2925,
+        0.62,
+        1.786
+      ],
+      "inspectionDegrees": 94,
+      "aperture": [
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "leaf": "pilot-boat-fore-lid",
+      "pane": "pilot-boat-fore-hatch",
+      "axis": [
+        -1,
+        0,
+        0
+      ],
+      "pivot": [
+        0.0,
+        1.5104441398760229,
+        -2.1406168318384187
+      ],
+      "inspectionDegrees": 95,
+      "aperture": [
+        0.507,
+        0.507
+      ]
+    }
+  ]
+}

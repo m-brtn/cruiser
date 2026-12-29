@@ -1558,6 +1558,8 @@ public:
                            m_scans->loadTexture("materials/marine/marine_pilot_grit_n.ktx2")};
             m_pilotBelting = {m_scans->loadTexture("materials/marine/marine_pilot_belting_a.ktx2"),
                               m_scans->loadTexture("materials/marine/marine_pilot_belting_n.ktx2")};
+            m_pilotUpholstery = {m_scans->loadTexture("materials/marine/marine_squall_trim_a.ktx2"),
+                                 m_scans->loadTexture("materials/marine/marine_squall_trim_n.ktx2")};
             m_pilotBoarding = {m_scans->loadTexture("materials/marine/marine_pilot_boarding_a.ktx2"),
                                m_scans->loadTexture("materials/marine/marine_pilot_boarding_n.ktx2")};
             m_pilotDash = m_scans->loadTexture("materials/marine/marine_grip_n.ktx2");
@@ -1607,6 +1609,7 @@ public:
             desc.doubleSided = true;
             desc.name = name;
             gloss::finish(desc);
+            if (name.starts_with("Pilot / Cabin ")) desc.waterLight = false;
             boatwater::reach(desc, boat);
             boatwater::finish(desc, c.hull, boat);
             const auto id = s.addMaterial(desc);
@@ -1633,11 +1636,32 @@ public:
         auto workSteel = bright;
         workSteel.textures[1] = m_cruiserMaps[3]->texture();
         m_pilotSteel = coat(workSteel, "Cruiser / Stainless", boatwater::pilot).material;
-        m_pilotGlass = coat(gloss::pilotPane(false), "Cruiser / Glazing", boatwater::pilot).material;
-        m_pilotDeflector = coat(gloss::pilotPane(true), "Cruiser / Glazing", boatwater::pilot).material;
+        const auto pane = [&](gloss::PilotGlass type) {
+            return coat(gloss::pilotPane(type), "Cruiser / Glazing", boatwater::pilot).material;
+        };
+        m_pilotGlass = pane(gloss::PilotGlass::Wheelhouse);
+        m_pilotDeflector = pane(gloss::PilotGlass::Deflector);
+        m_pilotHatch = pane(gloss::PilotGlass::Hatch);
         m_pilotFender = coat({.roughness = .64f, .textures = {TextureId{}, TextureId{}, m_embossing->texture()}},
                              "Pilot / Fender", boatwater::pilot).material;
         if (m_pilotSign) {
+            // Both stations share the metric cover charts. The lower
+            // seats, buckles and service hatch are under the hard roof.
+            const auto trimPair = [&](MaterialDesc fabric, const char* lower, const char* upper) {
+                return PilotTrim{coat(fabric, lower, boatwater::pilot), coat(fabric, upper, boatwater::pilot)};
+            };
+            m_pilotVinyl = trimPair({.roughness = .48f, .textures = {m_cruiserMaps[1]->texture(), TextureId{},
+                                                                       m_embossing->texture()}},
+                                    "Pilot / Cabin vinyl", "Pilot / Bridge vinyl");
+            m_pilotCovers = trimPair({.roughness = .53f, .textures = {m_pilotUpholstery[0]->texture(), TextureId{},
+                                                                       m_pilotUpholstery[1]->texture()}},
+                                     "Pilot / Cabin upholstery", "Pilot / Bridge upholstery");
+            m_pilotHarness = trimPair({.roughness = .64f, .textures = {m_braid[0]->texture(), TextureId{},
+                                                                        m_braid[1]->texture()}},
+                                      "Pilot / Cabin belts", "Pilot / Bridge belts");
+            m_pilotDrySteel = coat(workSteel, "Pilot / Cabin stainless", boatwater::pilot);
+            m_pilotDryRubber = coat({.roughness = .64f, .textures = {TextureId{}, TextureId{}, m_embossing->texture()}},
+                                    "Pilot / Cabin rubber", boatwater::pilot);
             m_pilotTread = coat({.roughness = .66f, .textures = {m_pilotGrip[0]->texture(), TextureId{},
                                                                  m_pilotGrip[1]->texture()}},
                                 "Pilot / Deck grip", boatwater::pilot).material;
@@ -4301,10 +4325,10 @@ public:
         using V = glm::vec3;
         static const HelmViews pilot[] = {
             {Mount{HarbourBoat::pilotStation + WorkHelm::hub + V(0, .61f, .642f), 15.5f},
-             {HarbourBoat::pilotOverview, 17.5f, 72.f}},
+             {HarbourBoat::pilotOverview, 18.5f, 72.f}},
             // Clear the top rail of the deflector through the hump.
             {Mount{HarbourBoat::pilotBridge + WorkHelm::hub + V(0, .715f, .642f), 19.f},
-             {HarbourBoat::bridgeOverview, 24.f, 76.f}}};
+             {HarbourBoat::bridgeOverview, 23.5f, 72.f}}};
         static const HelmViews jet[] = {{Mount{FleetBoat::jetHub + V(0, .744f, .593f), 19.f},
                                          {{0, 1.758f, .42f}, 28.f, 80.f}}};
         static const HelmViews angler[] = {{Mount{HarbourBoat::anglerStation + WorkHelm::hub + V(0, .655f, .43f), 18.f},
@@ -6832,6 +6856,9 @@ public:
             }
             return stern - bow;
         }
+        // The forecabin extends past the screen. Its fixed length must
+        // not hide a failure of the main cut to follow a boarding sea.
+        if (name == "cockpit_core_length") return 2. * m_desc.dryHull.halfLength;
         if (name == "cockpit_cut_height") return 2. * m_desc.dryHull.halfHeight;
         if (name == "cockpit_shelves") {
             const auto& shelves = m_desc.dryHull.shelves;
@@ -6877,6 +6904,7 @@ public:
             return m_pilotDash.ready() && m_pilotSole[0].ready() && m_pilotSole[1].ready() &&
                    m_pilotGrip[0].ready() && m_pilotGrip[1].ready() &&
                    m_pilotBelting[0].ready() && m_pilotBelting[1].ready() &&
+                   m_pilotUpholstery[0].ready() && m_pilotUpholstery[1].ready() &&
                    m_pilotBoarding[0].ready() && m_pilotBoarding[1].ready();
         if (name == "pilot_chart_live") return m_pilotPlotter.live;
         if (name == "pilot_charts") return m_pilotPlotter.uploads;
@@ -7993,6 +8021,7 @@ public:
         m_pilotSole = {};
         m_pilotGrip = {};
         m_pilotBelting = {};
+        m_pilotUpholstery = {};
         m_pilotBoarding = {};
         m_pilotDash = {};
         m_pilotPlotter = {};
@@ -8111,12 +8140,14 @@ private:
         static constexpr glm::vec3 mounts[] = {HarbourBoat::pilotStation, HarbourBoat::pilotBridge};
         std::array<BoatModule, std::size(pilotPanes)> panes;
         std::array<BoatModule, std::size(pilotWipers)> wipers;
+        std::array<BoatModule, std::size(pilotClosures)> closures;
 
         void instanceHouse(Scene& scene, const PilotGear& first) {
             shell.instanceOf(scene, first.shell);
             panels.instanceOf(scene, first.panels);
             for (auto& radio : radios) radio.cable.instanceOf(scene, first.radios[0].cable);
             for (std::size_t k = 0; k < wipers.size(); ++k) wipers[k].instanceOf(scene, first.wipers[k]);
+            for (std::size_t k = 0; k < closures.size(); ++k) closures[k].instanceOf(scene, first.closures[k]);
             for (std::size_t k = 0; k < panes.size(); ++k) panes[k].instanceOf(scene, first.panes[k]);
         }
         void poseHouse(Scene& scene, const glm::mat4& hull, int cut, bool moving, double time) {
@@ -8125,6 +8156,7 @@ private:
                 radios[k].pose(scene, glm::translate(hull, mounts[k]), cut, moving, time);
             panels.poseCut(scene, hull, cut);
             for (auto& part : wipers) part.poseCut(scene, hull, cut);
+            for (auto& part : closures) part.poseCut(scene, hull, cut);
             for (auto& pane : panes) pane.poseCut(scene, hull, cut);
         }
 
@@ -8198,6 +8230,12 @@ private:
     MaterialId m_teakFinish{}, m_upperFinish{};
     MaterialId m_yachtFinish{}, m_anglerFinish{}, m_playerAngler{}, m_pilotFinish{};
     MaterialId m_pilotGlass{}, m_pilotDeflector{}, m_pilotFender{}, m_pilotLetter{}, m_pilotRoof{}, m_pilotTread{};
+    MaterialId m_pilotHatch{};
+    struct PilotTrim {
+        BoatModule::Finish cabin, bridge;
+    };
+    PilotTrim m_pilotVinyl{}, m_pilotCovers{}, m_pilotHarness{};
+    BoatModule::Finish m_pilotDrySteel{}, m_pilotDryRubber{};
     MaterialId m_pilotBelt{};
     MaterialId m_pilotPanel{};
     MaterialId m_pilotCordage{};
@@ -8467,7 +8505,9 @@ private:
                              {"Pilot / Cabin sole", sole},
                              {"Pilot / Lettering", m_pilotLetter}, {"Cruiser / Canvas", m_pilotRoof},
                              {"Cruiser / Lens", m_pilotFinish, false, .6875f},
-                             {"Helm / Wheelhouse", m_bridge.seat}}); !r) return r;
+                             m_pilotDrySteel, m_pilotDryRubber, m_pilotVinyl.cabin, m_pilotVinyl.bridge,
+                             m_pilotCovers.cabin, m_pilotCovers.bridge,
+                             m_pilotHarness.cabin, m_pilotHarness.bridge}); !r) return r;
                     const auto crystal = scene.addMaterial({.baseColor = {1,1,1,.07f}, .roughness = .095f,
                         .blend = BlendMode::AlphaBlend, .name = "Pilot / Dial glass"});
                     const auto chart = m_pilotPlotter.material;
@@ -8480,9 +8520,14 @@ private:
                     gear.radios[1].cable.instanceOf(scene, gear.radios[0].cable);
                     for (std::size_t k = 0; k < gear.wipers.size(); ++k)
                         if (auto r = gear.wipers[k].load(scene, pilotWipers[k], origin, {steel, enamel}); !r) return r;
+                    for (std::size_t k = 0; k < gear.closures.size(); ++k)
+                        if (auto r = gear.closures[k].load(scene, pilotClosures[k], origin,
+                                {steel, enamel, trim, rubber, m_pilotDrySteel, m_pilotDryRubber,
+                                 {"Pilot / Cabin sole", sole}}); !r) return r;
                     for (std::size_t k = 0; k < gear.panes.size(); ++k) {
-                        const auto glass = std::string_view(pilotPanes[k]) == "pilot-boat-deflector"
-                                               ? m_pilotDeflector : m_pilotGlass;
+                        const std::string_view label = pilotPanes[k];
+                        const auto glass = label == "pilot-boat-deflector" ? m_pilotDeflector :
+                                           label == "pilot-boat-fore-hatch" ? m_pilotHatch : m_pilotGlass;
                         if (auto r = gear.panes[k].load(scene, pilotPanes[k], origin,
                                 {{"Cruiser / Glazing", glass, false}}); !r) return r;
                     }
@@ -8701,6 +8746,7 @@ private:
                 gear.poseHouse(*m_scene, pose, gear.deck.lod, controlled && m_sail, sectionTime);
                 m_wetFinishes.pour(*m_scene, gear.shell, coatOf(a.route));
                 for (const auto& part : gear.wipers) m_wetFinishes.pour(*m_scene, part, coatOf(a.route));
+                for (const auto& part : gear.closures) m_wetFinishes.pour(*m_scene, part, coatOf(a.route));
                 for (const auto& pane : gear.panes) m_wetFinishes.pour(*m_scene, pane, coatOf(a.route));
                 m_wetFinishes.pour(*m_scene, gear.deck, coatOf(a.route));
                 for (const auto& part : gear.prop) m_wetFinishes.pour(*m_scene, part, coatOf(a.route));
@@ -14648,7 +14694,8 @@ private:
     std::array<assets::AssetRef<TextureAsset>, 2> m_braid; // the cover of a cord, colour and relief
     assets::AssetRef<TextureAsset> m_registrations, m_gelcoat, m_embossing, m_console, m_outboardArt, m_rivaroArt;
     assets::AssetRef<TextureAsset> m_pilotTach, m_pilotSign, m_pilotChart, m_pilotDash;
-    std::array<assets::AssetRef<TextureAsset>, 2> m_pilotSole, m_pilotGrip, m_pilotBelting, m_pilotBoarding;
+    std::array<assets::AssetRef<TextureAsset>, 2> m_pilotSole, m_pilotGrip, m_pilotBelting, m_pilotBoarding,
+        m_pilotUpholstery;
     std::vector<assets::AssetRef<TextureAsset>> m_maps;
     std::array<assets::AssetRef<TextureAsset>, 3> m_poleMaps, m_plasterMaps, m_pavingMaps, m_rockMaps;
     struct TreeDetail {

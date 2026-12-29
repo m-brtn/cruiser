@@ -24,8 +24,9 @@ inline Kind kind(std::string_view name) {
     const auto any = [&](auto... words) { return ((name.find(words) != std::string_view::npos) || ...); };
     if (name == "Pilot / Fender" || name == "Pilot / Belting" ||
         name == "Pilot / Deck grip" || name == "Pilot / Boarding deck") return Film;
+    if (name == "Pilot / Bridge belts") return Soaks;
     if (name == "Pilot / Fascia" || name == "Pilot / Screen" || name == "Pilot / Radio" ||
-        name == "Pilot / Dial glass" || name == "Pilot / Console" || name == "Pilot / Cabin sole") return Dry;
+        name == "Pilot / Dial glass" || name == "Pilot / Console" || name.starts_with("Pilot / Cabin ")) return Dry;
     if (name.starts_with("Helm / ")) return Dry;
     if (any("instruments", "dials", "legends", "display", "Graphics", "Pointer", "Lens", "lens", "Propeller", "Lining", "Light",
             "Radar", "Joinery", "cabin"))

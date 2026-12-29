@@ -1,4 +1,5 @@
 #include "FleetBoat.h"
+#include "PilotDryHull.h"
 
 #include <quench/physics/PhysicsWorld.h>
 
@@ -154,6 +155,7 @@ void stability() {
 // The renderer also has a wake on the GPU, checked in the water scenarios.
 struct Cabin {
     float depth{};
+    float below{};
     int leaks{};
 
     void sample(const Motion& body, Sea sea) {
@@ -161,14 +163,13 @@ struct Cabin {
                                          glm::mat4_cast(body.rotation), -datum);
         const auto hull = pilotHull(pose, [&](V p) { return sea(p).height; });
         const auto inverse = glm::inverse(hull.transform);
-        const auto probe = [&](V local) {
+        const auto probe = [&](V local, bool forward = false) {
             const auto p = pose * glm::vec4(local, 1);
             const float cover = sea(V(p)).height - p.y;
-            depth = std::max(depth, cover);
+            auto& over = forward ? below : depth;
+            over = std::max(over, cover);
             if (cover <= 0.f) return;
-            const auto q = inverse * p;
-            if (std::abs(q.z) >= hull.halfLength || std::abs(q.x) >= hull.halfWidths.front() ||
-                std::abs(q.y) >= hull.halfHeight) ++leaks;
+            if (!insidePilot(hull, V(inverse * p))) ++leaks;
         };
         for (const float x : {-1.14f, 0.f, 1.14f}) {
             for (float z : {-1.15f, .52f, 3.19f}) probe({x, .624f, z});
@@ -176,6 +177,16 @@ struct Cabin {
                 const float rise = (pilotHead - pilotSill) * i / 8.f;
                 probe({x, pilotSill + rise, pilotFront - pilotRake * rise + .01f});
             }
+        }
+        for (float x : {-.24f, 0.f, .24f}) {
+            for (float z : {1.55f, 1.786f, 2.026f}) probe({x,.624f,z});
+            for (float z : {-3.17f,-2.50f,-2.38f,-1.84f,-1.22f}) probe({x,.006f,z}, true);
+            probe({x,1.493f,-1.832f}, true);
+        }
+        for (float x : {-1.012f,-.764f,-.516f}) {
+            probe({x,.006f,-.746f}, true);
+            probe({x,.212f,-.3095f}, true);
+            probe({x,.418f,-.0605f}, true);
         }
     }
 };
@@ -205,7 +216,8 @@ Passage passage(float lever, Sea sea) {
     }
     std::cout << sea.height << " m / " << sea.period << " s, " << sea.degrees << " deg, "
               << p.speed << " kn, pitch " << p.pitch << ", heel " << p.heel << ", course change " << p.heading
-              << ", peak " << p.impact << " g, water over floor " << p.cabin.depth << " m\n";
+              << ", peak " << p.impact << " g, sea above soles " << p.cabin.depth << " / " << p.cabin.below
+              << " m, exposed interior probes " << p.cabin.leaks << '\n';
     check(p.speed > 2.f && p.pitch < 32.f && p.heel < 30.f && p.impact < 3.2f, "Way and attitude in a swell");
     check(p.cabin.leaks == 0, "Crest excluded from enclosed cabin");
     return p;

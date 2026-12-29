@@ -13,7 +13,7 @@ struct HarbourBoat : private BoatBuilder {
     static constexpr V anglerStation{.214f, 1.338f, .327f}; // Saltwind Angler helm datum
     static constexpr V pilotStation{0, 1.611f, -.336f}, pilotBridge{0, 3.620f, .978f};
     // Above the driver headrests, below the overhead and ahead of the mast.
-    static constexpr V pilotOverview{0, 2.198f, .890f}, bridgeOverview{0, 4.466f, 2.437f};
+    static constexpr V pilotOverview{0, 2.204f, .779f}, bridgeOverview{0, 4.478f, 2.095f};
     Mesh mesh, panes, trim, sole;
     std::vector<V> helmStations;
     const Type type;

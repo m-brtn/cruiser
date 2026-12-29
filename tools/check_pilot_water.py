@@ -17,6 +17,10 @@ VIEWS = {
     "starboard": ((.31, .40, .65, .70), ("through-starboard", "deep-starboard")),
     "port": ((.43, .40, .78, .70), ("through-port", "deep-port")),
     "aft": ((.26, .49, .74, .94), ("through-aft", "deep-aft")),
+    "stair": ((.36, .42, .65, .93), ("immersed-stair",)),
+    "cover": ((.29, .22, .71, .86), ("immersed-cover",)),
+    "below": ((.39, .29, .61, .98), ("immersed-below",)),
+    "steps": ((.42, .29, .58, .86), ("immersed-steps",)),
 }
 
 

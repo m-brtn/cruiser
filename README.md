@@ -1097,8 +1097,18 @@ Echo history is [planned](plan.md#later). The VHF and switch labels are for appe
 Each microphone lead hangs from its own clip and plug. The two leads respond independently
 to the motion at their mounts. The three wipers stay parked. Glass uses the fleet rain shader.
 
-The cabin sole is 624 mm above the design waterline. The after deck can take
-water on top. Its underside shares the dry cabin volume. Three pairs of
+The two steps inside the after door lead to the wheelhouse sole, 624 mm
+above the design waterline. The square inlay between the suspension seats
+covers a service well. Three more steps to port of the wheel lead to the
+forecabin, 6 mm above the waterline. The passage and seating follow the
+yard photographs. The step heights, lower joinery, well, seat installation
+and smoke tint of the forward hatch are estimates. The door, inspection
+cover and glazed forehatch stay closed. Their [inspection joints](assets_src/vessels/pilot-boat-access.json)
+travel only in the workshop. The model ends at the approach to the machinery space.
+
+The after deck can take water on top. The dry region extends under the deck,
+along the galley and under the forward berths. A narrower part rises
+to the smoked hatch. These cuts approximate the interior. Three pairs of
 samples at the foot and head of the sloping front panes estimate how far
 a crest reaches up the glass. Allow 25 mm for unsampled curvature. The
 [immersion check](scenarios/water_pilot_surfaces.txt) looks through port,
