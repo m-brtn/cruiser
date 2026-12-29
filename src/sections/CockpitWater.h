@@ -1,5 +1,7 @@
 #pragma once
 
+#include "BowShelter.h"
+
 #include <quench/water/Water.h>
 
 #include <glm/ext/matrix_transform.hpp>
@@ -56,6 +58,21 @@ inline constexpr Cut sport{.43f, 1.08f, -6.10f, 5.84f, {.09f, 1.52f, 1.88f, 1.82
 // in through a side pane. The working well has its own lower coaming.
 inline constexpr Cut pilotCabin{.97f, 3.135f, -2.365f, 2.112f, {1.33f, 1.34f, 1.34f, 1.34f, 1.33f}};
 inline constexpr float pilotSill = 2.025f, pilotFront = -2.35f, pilotRake = .278f; // Saltwind pilot_glass.py
+// Saltwind pilot_lines.py, pilot_glass.py and pilot_bridge.py. The flare
+// follows the moulded hull inside the rubber belt. The screen leans forward.
+inline constexpr BowShelter::Probes pilotProbes{{{.214f, -.090f, -4.13f},
+                                                  {.676f, -.181f, -3.30f},
+                                                  {.997f, -.272f, -2.07f},
+                                                  {1.139f, -.295f, -.23f},
+                                                  {1.175f, -.278f, 1.84f}}};
+inline constexpr BowShelter pilotBow{.beam = 1.905f, .stem = 5.75f, .deck = 1.664f,
+                                     .width = 1.370f, .foot = pilotSill, .front = pilotCabin.bow,
+                                     .rake = -pilotRake * (3.31f - pilotSill), .top = 3.31f, .aft = 2.14f,
+                                     .entry = {4.553f, .803f, 1.770f, .115f,
+                                               {-.5875f, 1.4667f, 3.538f, -3.612f},
+                                               {-3.038f, 2.4546f, .074f, .25f}},
+                                     .upper = {.963f, 4.133f, -.405f, 4.440f, .135f, .092f, .038f},
+                                     .probes = &pilotProbes};
 inline constexpr Cut pilotWell{pilotCabin.bottom, 1.31f, 2.09f, 5.24f,
                                {1.526f, 1.526f, 1.526f, 1.526f, 1.526f}};
 inline quench::water::DryHull pilotHull(const glm::mat4& pose, auto seaLevel) {

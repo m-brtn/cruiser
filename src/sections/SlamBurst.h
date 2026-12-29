@@ -6,6 +6,9 @@
 //   in which every place belongs to the speed that brought the water there);
 // - single heavy drops around it;
 // - dust that air stops within half a second and the wind carries away.
+// The blow runs along her: the bow meets the sea first and hardest, and the water leaves the hull later, slower and in
+// smaller quantity the farther aft. No side is the mirror of the other.
+// What the stem throws up, and what comes over the bow with it, is BowWater.h.
 // Where the water comes down again the sea is struck by it once more, with foam.
 //
 // Looked at beside photographs of motor lifeboats in the surf and of sport boats at sea (links in
@@ -58,7 +61,8 @@ public:
         V wind{};
         V absorption{}; // 1/m, of the sea here: the colour of water that is still in one piece
         float dt = 0.f, density = 1.f;
-        int looks = 18; // of a ray through a sheet
+        int looks = 18;   // of a ray through a sheet
+        float mist = 1.f; // less of it close by, where BowWater shows the single drops
         bool drawn = true;
     };
 
@@ -69,18 +73,19 @@ public:
         const auto box = inwards();
         const auto mesh = scene.addMesh(box.desc("slam burst"));
         if (!mesh) return quench::Error{mesh.error()};
+        const auto raise = [&](Part& part, const char* name) {
+            part.desc = {.surface = surface,
+                         .blend = quench::render::BlendMode::AlphaBlend,
+                         .shadows = quench::render::ShadowMode::None,
+                         .name = name,
+                         .softness = .2f};
+            part.desc.textures[0] = noise;
+            part.material = scene.addMaterial(part.desc);
+            part.id =
+                scene.addInstance({.mesh = *mesh, .material = part.material, .visible = false, .castsShadows = false});
+        };
         for (auto& b : m_bursts)
-            for (auto& part : b.parts) {
-                part.desc = {.surface = surface,
-                             .blend = quench::render::BlendMode::AlphaBlend,
-                             .shadows = quench::render::ShadowMode::None,
-                             .name = "slam burst",
-                             .softness = .2f};
-                part.desc.textures[0] = noise;
-                part.material = scene.addMaterial(part.desc);
-                part.id = scene.addInstance(
-                    {.mesh = *mesh, .material = part.material, .visible = false, .castsShadows = false});
-            }
+            for (auto& part : b.parts) raise(part, "slam burst");
         return {};
     }
 
@@ -120,7 +125,7 @@ public:
             b.age += sea.dt;
             const auto dust = flight(b.age, kDustDrag);
             b.blown += sea.wind * (kDustDrag * dust.x * sea.dt);
-            splash(scene, b);
+            splash(scene, b, sea);
             shed(scene, b, sea);
             draw(scene, b, sea);
             if (b.age > kDustLife) b.live = false;
@@ -142,8 +147,11 @@ private:
         float side = 1.f, seed = 0.f;
         V root{}, out{}, carry{}, blown{};
         float half = 1.f, speed = 0.f, volume = 0.f, met = 0.f, age = 0.f, top = 0.f;
-        float owed = 0.f; // drops
-        int fell = -1;    // strikes of the sea so far
+        float lag = 0.f;              // s that the blow takes from her bow to the end of the struck line
+        float after = .5f;            // of the speed at the bow that is left at that end
+        float force = 1.f, wit = 0.f; // what makes this side its own
+        float owed = 0.f;             // drops
+        int fell = -1;                // strikes of the sea so far
     };
     std::array<Burst, 6> m_bursts;
     quench::render::ParticleSystemId m_drops{};
@@ -171,6 +179,8 @@ private:
         b.count = hit.count;
         b.side = side;
         b.seed = random(0.f, 1.f);
+        b.force = random(.86f, 1.16f);
+        b.wit = random(0.f, 1.f);
         b.age = std::max(hit.age - sea.dt, 0.f);
         b.out = side * sea.starboard;
         b.carry = kCarried * V(sea.velocity.x, 0, sea.velocity.z);
@@ -182,14 +192,22 @@ private:
     }
     void grow(Burst& b, const quench::HullSlam::Impact& hit, const Sea& sea) {
         // It comes out from under the flare or the collar.
-        b.root = hit.place;
+        b.root = hit.place - b.carry * flight(.5f * std::max(hit.age, 0.f), kDrag).x; // struck half that time ago
         b.root += b.out * (.8f * flare(b, sea));
         b.met = hit.speed;
         b.volume = hit.volume;
         // The hull runs on while it goes in, so the struck line is longer than the struck part of it.
-        b.half =
-            .82f * hit.halfLength + .22f * glm::length(V2(sea.velocity.x, sea.velocity.z)) * std::min(hit.age, .25f);
-        b.speed = SlamFlight::launch(hit.speed, hit.volume);
+        const float way = glm::length(V2(sea.velocity.x, sea.velocity.z));
+        b.half = .82f * hit.halfLength + .22f * way * std::min(hit.age, .25f);
+        // The line begins where the bow went in, also when most of the water left farther aft.
+        const float end = glm::dot(b.root - sea.middle, sea.ahead) + b.half; // m ahead of her middle
+        const float more = std::max(.62f * (.86f * sea.half.y - end), 0.f);
+        b.half += .5f * more;
+        b.root += sea.ahead * (.5f * more);
+        // A wave passes under her as fast as she runs over it.
+        b.lag = std::clamp(1.1f * b.half / std::max(way, 5.f), .05f, .32f) * glm::mix(.8f, 1.35f, b.wit);
+        b.after = glm::mix(.34f, .58f, b.wit);
+        b.speed = 1.14f * b.force * SlamFlight::launch(hit.speed, hit.volume);
     }
 
     // m² that the drops of the sheet would hide side by side: 24 for each cubic metre pushed aside in a hard blow.
@@ -198,7 +216,7 @@ private:
     }
 
     // The pit under the hull at once, then foam where the sheet comes down: near first, the lip last and farthest out.
-    static void splash(Scene& scene, Burst& b) {
+    static void splash(Scene& scene, Burst& b, const Sea& sea) {
         const float strong = glm::smoothstep(quench::HullSlam::quiet, 5.5f, b.met);
         const V2 along(-b.out.z, b.out.x);
         if (b.fell < 0 && b.age > .06f) {
@@ -216,10 +234,13 @@ private:
             const float lasts = SlamFlight::flightTime(b.speed, b.fell);
             if (b.age < lasts) break;
             const float gone = flight(lasts, kDrag).x;
-            const V at = b.root + b.carry * gone + b.out * (.64f * share * b.speed * gone);
+            // What went highest left at the bow, and comes down last.
+            const float forward = .13f * float(b.fell);
+            const V at =
+                b.root + b.carry * gone + b.out * (.64f * share * b.speed * gone) + sea.ahead * (forward * b.half);
             scene.strikeWater({.position = {at.x, at.z},
                                .along = along,
-                               .halfLength = b.half * (1.f + .12f * float(b.fell)) + .1f * b.speed * gone,
+                               .halfLength = b.half * (1.05f - forward) + .1f * b.speed * gone,
                                .halfWidth = .3f + .16f * b.speed * gone,
                                .depth = .03f * strong,
                                .foam = (.30f + .45f * strong) * (1.f - .13f * float(b.fell))});
@@ -229,15 +250,19 @@ private:
 
     void shed(Scene& scene, Burst& b, const Sea& sea) {
         constexpr float feeds = .16f; // s
-        if (b.age > feeds + .1f || sea.dt <= 0.f || !sea.drawn) return;
-        b.owed += 38.f * std::min(cover(b), 130.f) * sea.density * sea.dt / feeds;
+        if (b.age > feeds + b.lag || sea.dt <= 0.f || !sea.drawn) return;
+        b.owed += 38.f * std::min(cover(b), 130.f) * sea.density * sea.dt / (feeds + b.lag);
+        // Where along her the water leaves now: 1 at the bow.
+        const float now = std::clamp(b.age / (feeds + b.lag), 0.f, 1.f);
+        const float bow = glm::dot(sea.ahead, V(b.out.z, 0, -b.out.x)) < 0.f ? -1.f : 1.f;
         const float out = flare(b, sea);
         std::array<V, 9> at;
         for (int batches = 0; b.owed >= float(at.size()) && batches < 90; ++batches) {
             b.owed -= float(at.size());
-            const float s = random(-1.f, 1.f),
+            const float aft = std::clamp(now + random(-.4f, .25f), 0.f, 1.f);
+            const float s = bow * (1.f - 2.f * aft),
                         climb = glm::mix(.25f, 1.25f, .5f * (random(0.f, 1.f) + random(0.f, 1.f)));
-            const float share = std::sqrt(random(.12f, 1.3f)) * (1.f - .4f * s * s);
+            const float share = std::sqrt(random(.12f, 1.3f)) * glm::mix(1.f, b.after, aft);
             const V along(b.out.z, 0, -b.out.x);
             const V velocity = share * b.speed * (std::cos(climb) * b.out + V(0, std::sin(climb), 0)) + b.carry +
                                along * (.22f * s * b.speed);
@@ -257,7 +282,7 @@ private:
     }
 
     static void draw(Scene& scene, Burst& b, const Sea& sea) {
-        const float amount = cover(b) * sea.density;
+        const float amount = cover(b) * sea.density * sea.mist;
         const V along(b.out.z, 0, -b.out.x);
         const auto place = [&](Part& part, V root, V low, V high, float looks, V2 flown, float load) {
             // Corners in the frame of the burst: out, up, along.
@@ -265,7 +290,9 @@ private:
             // The box is right-handed: its third axis runs against `along` for one side and with it for the other.
             const V middle = .5f * (low + high), size = high - low;
             scene.setTransform(part.id, glm::scale(glm::translate(frame, middle), size), true);
-            part.desc.params = {V4(root, b.seed), V4(b.out.x, b.out.z, b.half, looks), V4(flown, b.speed, b.age), {}};
+            // The sheet works its flight out for each station. In place of it: how the blow runs aft.
+            const V2 course = looks > 0.f ? V2(b.lag, b.after) : flown;
+            part.desc.params = {V4(root, b.seed), V4(b.out.x, b.out.z, b.half, looks), V4(course, b.speed, b.age), {}};
             // Where the hull is by now, in the frame of the burst: no water flies through her.
             const V off = sea.middle - root;
             const float bow = glm::dot(sea.ahead, along) < 0.f ? -1.f : 1.f;
@@ -285,10 +312,10 @@ private:
             b.top = std::max(.64f * reach - f.y, 0.f);
             const float side = 1.15f * (b.half + .22f * reach), high = reach - f.y;
             // What is left of it over the sea thins out while the foam under it takes over.
-            const float left = 1.f - glm::smoothstep(.35f, .8f, b.age * kGravity / (1.54f * b.speed));
+            const float left = 1.f - glm::smoothstep(.35f, .8f, (b.age - .4f * b.lag) * kGravity / (1.54f * b.speed));
             if (sea.drawn && amount * left > .4f && high > 0.f)
-                place(b.parts[0], b.root + b.carry * f.x, {-.35f, -.9f, -side}, {.1f + reach, high + .1f, side},
-                      float(sea.looks), f, amount * left);
+                place(b.parts[0], b.root + b.carry * f.x, {-.35f - sea.half.x, -.9f, -side},
+                      {.1f + reach, high + .1f, side}, float(sea.looks), f, amount * left);
             else
                 hide(scene, b.parts[0]);
         }
@@ -301,7 +328,7 @@ private:
                                (1.f - glm::smoothstep(.6f * kDustLife, kDustLife, b.age));
             const float side = 1.15f * b.half + .75f * reach;
             if (sea.drawn && amount * left > 1.2f)
-                place(b.parts[1], b.root + b.carry * f.x + b.blown, {-.55f * reach - .2f, -.8f, -side},
+                place(b.parts[1], b.root + b.carry * f.x + b.blown, {-.55f * reach - .2f - sea.half.x, -.8f, -side},
                       {1.45f * reach + .2f, 1.5f * reach + .2f, side}, -.6f * float(std::min(sea.looks, 16)), sinks,
                       .035f * amount * left);
             else

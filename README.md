@@ -1081,12 +1081,31 @@ Three samples across the sill and an allowance of 12 cm approximate that edge.
 The [immersion check](scenarios/water_pilot_surfaces.txt) looks in through the side
 windows and checks the water around the life raft.
 
+The spray follows five measured points on each side of the hull. The drops
+meet the forward-leaning wheelhouse glass and the short, curved deflector
+upstairs. A drop can clear that rail and land on the open bridge.
+The [fitted bow sections](src/sections/CockpitWater.h) approximate the
+moulding under the rubbing band. The return around the stem, the entry
+below the waterline and the protection of the console are estimates.
+
 The [Interceptor 38](https://www.safehavenmarine.com/interceptor-38-pilot) inspired the hull
 and twin D8 installation. The flybridge, hull lines, loaded mass of 13.75 t, shaft inclination,
 gear reduction, engine stagger, governor response, propeller slip, drag and lift are estimates.
 The [installation notes](devlog/2026-12-29.md#pilot) give the sources and checks. Compare
 the [four views](scenarios/water_pilot_views.txt), [instruments](scenarios/water_pilot_console.txt),
 [cabin in a sea](scenarios/isles_pilot.txt) and [both helms in a shower](scenarios/isles_pilot_rain.txt).
+
+To check the floor from both sides of the glass, run the two scenarios
+below. The first puts the sea above the sole. The second stops a landing
+and hides the bow spray for one of three matched views. Look for streaks
+through the windscreen and clear instruments and boards underneath it.
+The [image check](tools/check_pilot_water.py) needs Pillow.
+
+```sh
+ctest --preset release -R '^(water_pilot_surfaces|isles_pilot)$'
+python3 -B tools/check_pilot_water.py build/release/checks/water_pilot_surfaces \
+    --landing build/release/checks/isles_pilot
+```
 
 ### Squall 33
 
@@ -1429,10 +1448,16 @@ where the water is still in one piece, and white above. They tear into strands a
 finest of it hangs in the air and goes with the wind. The sea gives way under her, a ring runs out and foam stays where
 the water came down. Running in calm water throws none of this. A small hop throws a little.
 
+The bow takes the blow first. Water climbs her flare there, comes over the bow, and the boat runs into it: drops streak past
+the windscreen, over the roof of a cabin, or into your face on Spark 90. The blow then runs aft and loses force, and the two
+sides never throw the same. In an ordinary breeze a few drops come over now and then. In a gale they come in showers.
+
 Quench's [`HullSlam`](https://github.com/m-brtn/Quench/blob/086828afb9c2b45fc17bd1f5513812636d85157a/docs/water.md#a-blow-on-the-water) finds the blow from the
 motion of the hull and the waves: how fast bottom and water met, how much water was pushed aside, where, and on which side.
 [`SlamBurst.h`](src/sections/SlamBurst.h) turns that into the burst, and [`slam.hlsl`](shaders/slam.hlsl) draws it as one
 volume in which every place belongs to the speed that brought the water there. The water keeps out of the boat and her cabin.
+[`BowWater.h`](src/sections/BowWater.h) follows five places on each side of the bow through the waves and sends off the single
+drops, and [`bowwater.hlsl`](shaders/bowwater.hlsl) computes the path of each from its number, up to 110,000 in a frame.
 
 These are simplifications and estimates:
 
@@ -1441,13 +1466,17 @@ These are simplifications and estimates:
 - The burst does not push the boat: her own model of the hull already feels the blow.
 - Only the boat you drive throws it, in Free cruise. Boats in Strategy and other boats under way do not.
 - Sun, sky, moon and haze light it. The lamps of the boat do not.
-- It makes no sound of its own yet, and it wets the boat no more than the bow spray does.
+- It wets the boat no more than the bow spray does.
+- The share of the boat's way that the water over the bow takes along, its angles and the number of drops are estimates too. The
+  drops do not wet the glass by themselves: her coat of spray does that, as before.
+- The stem, the height of the bow, the glass and the cabin that keep the drops out are measured on the models. Those of the
+  yacht are estimates.
 - The beams of Squall 33, Angler, Jet 190, Bowrider, Sport Cruiser and the yacht are those of their models. Other hulls
   use their floating box and 10 cm on each side.
 
 In scenarios `set boat_drop 2.6` lifts the boat by so many metres and lets her fall, and `set boat_way 14` puts her under way
 at once. `slam_count`, `slam_speed` (m/s), `slam_volume` (m³ a side), `slam_bursts` and `slam_height` (m) read the last blow
-and what is in the air. [isles_slam](scenarios/isles_slam.txt) runs in calm water, hops and falls.
+and what is in the air. `bow_blows`, `bow_met` (m/s), `bow_litres` and `bow_drops` do so for the water over the bow. [isles_slam](scenarios/isles_slam.txt) runs in calm water, hops and falls.
 
 ### Water on the boats
 

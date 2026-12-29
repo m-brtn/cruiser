@@ -1,10 +1,10 @@
-"""Check the sole in the matched, frozen views from water_pilot_surfaces."""
+"""Check the immersed sole and the optional stopped landing from isles_pilot."""
 
 import argparse
 from pathlib import Path
 from statistics import median
 
-from PIL import Image
+from PIL import Image, ImageChops, ImageFilter
 
 
 # The side views look through glass. Exclude the sill and the view out
@@ -46,10 +46,50 @@ def compare(dry, immersed):
     return median(ratios), sum(x < .45 for x in ratios) / len(ratios)
 
 
+def spray_mask(folder):
+    # With time stopped at the crest, hide just the bow spray between
+    # identical views. Ignore pixels changing even between the two controls.
+    def delta(a, b):
+        if a.size != b.size:
+            raise ValueError("Both frames must have the same size")
+        r, g, blue = ImageChops.difference(a, b).split()
+        return ImageChops.lighter(ImageChops.lighter(r, g), blue)
+
+    a, b, c = (patch(folder / f"landing-{name}.png", (0, 0, 1, 1)) for name in ("on", "off", "again"))
+    seen = ImageChops.darker(delta(a, b), delta(c, b)).point(lambda x: 255 if x > 24 else 0)
+    stable = delta(a, c).point(lambda x: 255 if x < 5 else 0)
+    return ImageChops.darker(seen, stable)
+
+
+def count(mask, box):
+    w, h = mask.size
+    x0, y0, x1, y1 = box
+    return mask.crop((round(x0 * w), round(y0 * h), round(x1 * w), round(y1 * h))).histogram()[255]
+
+
+def check_landing(folder):
+    # A spray streak covers adjacent pixels. Reject isolated edges that
+    # sparkle with the simulation stopped. Use a tenth of full scale.
+    mask = spray_mask(folder).filter(ImageFilter.MedianFilter(3))
+    # Separate rectangles on the centre glazing, overhead vent housing,
+    # instrument panel and lower cabin. Leave the raked side panes clear.
+    glass = count(mask, (.34, .26, .655, .445))
+    roof = count(mask, (.34, .03, .66, .182))
+    dash = count(mask, (.27, .515, .73, .67))
+    sole = count(mask, (.20, .67, .80, .99))
+    print(f"Landing spray pixels    windscreen {glass}, overhead {roof}, panel {dash}, lower cabin {sole}")
+    if glass == 0:
+        raise SystemExit("No bow spray visible through the windscreen. Check the impact and camera.")
+    if roof or dash or sole:
+        raise SystemExit("Check for spray inside the wheelhouse during the landing")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("folder", type=Path, help="Capture directory, e.g. build/release/checks/water_pilot_surfaces")
-    folder = parser.parse_args().folder
+    parser.add_argument("--landing", type=Path, help="Impact frames, e.g. build/release/checks/isles_pilot")
+    args = parser.parse_args()
+    folder = args.folder
     failures = []
     for view, (box, shots) in VIEWS.items():
         control = patch(folder / f"dry-{view}.png", box)
@@ -62,6 +102,8 @@ def main():
                 failures.append(shot)
     if failures:
         raise SystemExit("Check for water across the cabin floor in " + ", ".join(failures))
+    if args.landing:
+        check_landing(args.landing)
 
 
 if __name__ == "__main__":

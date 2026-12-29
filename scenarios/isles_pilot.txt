@@ -112,6 +112,22 @@ wait 1.05
 expect slam_speed > 3
 expect pilot_cabin_cut == 1
 capture landing.png
+set freeze 1
+# Hold the projection still for the three matched frames.
+set aa none
+wait .12
+expect bow_drops > 100
+mark bow_drops
+capture landing-on.png
+set bow_water off
+wait .05
+capture landing-off.png
+set bow_water on
+wait .05
+expect d_bow_drops == 0
+capture landing-again.png
+set aa taa
+set freeze 0
 wait .22
 capture settled.png
 tap C

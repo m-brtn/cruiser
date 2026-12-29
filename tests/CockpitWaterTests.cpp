@@ -158,6 +158,129 @@ bool checkModel(const std::filesystem::path& dir, std::string name, const Cut& c
     return true;
 }
 
+// Check every exported pane against the shelter used by bowwater.hlsl.
+// The lower windscreen leans forward. The upper one leans aft and turns
+// back at the ends. A single rectangular box would close the open bridge.
+bool pilotGlass(const std::filesystem::path& dir, int lod) {
+    constexpr auto& s = pilotBow;
+    constexpr auto& u = s.upper;
+    constexpr glm::vec3 origin{0, 1.30f, 0};
+    int vertices = 0;
+    for (std::string_view part : {"screen-port", "screen-centre", "screen-stbd", "door", "aft-port", "aft-stbd",
+                                  "side-forward-port", "side-mid-port", "side-quarter-port", "side-after-port",
+                                  "side-forward-stbd", "side-mid-stbd", "side-quarter-stbd", "side-after-stbd",
+                                  "deflector"}) {
+        const auto tag = "pilot-boat-" + std::string(part) + "-lod" + std::to_string(lod) + ".qmodel";
+        const auto model = readHull(dir / tag);
+        if (!model) return false;
+        const int before = vertices;
+        for (const auto& mesh : model->meshes) {
+            if (model->materials.at(mesh.material).name != "Cruiser / Glazing") continue;
+            for (const auto& vertex : mesh.vertices) {
+                const auto p = vertex.position - origin;
+                bool sheltered;
+                if (part == "deflector") {
+                    const float x = p.x / u.width, h = (p.y - u.foot) / (u.top - u.foot);
+                    const float z = u.front + u.rake * h + u.sweep * x * x;
+                    sheltered = std::abs(x) <= 1.001f && h >= -.001f && h <= 1.001f &&
+                                std::abs(p.z - z) < .001f && p.z < u.aft;
+                } else {
+                    const float h = (p.y - s.foot) / (s.top - s.foot);
+                    const float depth = p.z - s.front - s.rake * h;
+                    sheltered = std::abs(p.x) <= s.width && h >= 0.f && h <= 1.f && p.z <= s.aft &&
+                                depth >= 0.f && (!part.starts_with("screen") || depth < .012f);
+                }
+                if (!sheltered) {
+                    std::cerr << tag << " outside the spray shelter at " << p.x << ", " << p.y << ", " << p.z << '\n';
+                    return false;
+                }
+                ++vertices;
+            }
+        }
+        if (vertices - before < 4) {
+            std::cerr << "Missing pane in " << tag << '\n';
+            return false;
+        }
+    }
+    std::cout << "Pilot L" << lod << " glass vertices inside the spray shelter " << vertices << '\n';
+    return true;
+}
+
+// Compare the drop origins with both sides of the actual moulding, from
+// the waterline to just under the side decks. Ignore the rubber fender.
+bool pilotBreadths(const quench::assets::ModelData& hull, glm::vec3 origin, int lod) {
+    std::array<Slice, levels + 1> slices{};
+    const Cut bow{.001f, 1.28f, -pilotBow.stem, 0.f, {}};
+    for (int i = 0; i <= levels; ++i) slices[i].height = glm::mix(bow.bottom, bow.top, float(i) / levels);
+    for (const auto& mesh : hull.meshes) {
+        const auto& finish = hull.materials.at(mesh.material).name;
+        if (finish == "Pilot / Fender" || finish == "Cruiser / Stainless") continue;
+        Slice::include(slices, mesh, origin, bow);
+    }
+    float sum = 0.f, worst = 0.f;
+    int samples = 0;
+    constexpr auto& e = pilotBow.entry;
+    for (const auto& slice : slices) {
+        // fineBreadth in bowwater.hlsl, at and above the design waterline.
+        const float h = slice.height;
+        const float stem = std::min(pilotBow.stem, e.waterline + h * e.lean);
+        const float beam = std::min(pilotBow.beam, e.halfBeam + h * e.flare);
+        for (int i = 0; i <= stations; ++i) {
+            const float z = glm::mix(bow.bow, bow.stern, float(i) / stations);
+            const float t = std::clamp(1.f + z / stem, 0.f, 1.f);
+            const float shape = (e.fullness.x + e.fullness.y * h) +
+                                t * ((e.fullness.z + e.fullness.w * h) + t * (e.nose.x + e.nose.y * h));
+            const float dz = t * stem;
+            const float blend = std::max(0.f, 1.f - dz / std::max(.01f, 1.4f * h - .5f));
+            const float tip = e.nose.z * std::max(0.f, h - e.nose.w) * std::sqrt(std::min(1.f, dz / .04f));
+            const float width = beam * t * (2.f - t + (1.f - t) * (1.f - t) * shape) + tip * blend * blend;
+            for (float actual : {slice.left[i], slice.right[i]}) {
+                if (actual == 0.f) continue;
+                const float error = std::abs(actual - width);
+                worst = std::max(worst, error);
+                sum += error;
+                ++samples;
+            }
+        }
+    }
+    if (samples < 10000) return false;
+    std::cout << "Pilot L" << lod << " bow breadth samples " << samples << " mean error " << sum / samples
+              << " m, maximum " << worst << " m\n";
+    return sum / samples < .01f && worst < .04f;
+}
+
+// The narrow forefoot rises sharply. A station copied from the buoyancy
+// box can meet a wave while the actual shell is still clear of it.
+bool pilotContacts(const quench::assets::ModelData& hull, glm::vec3 origin, int lod) {
+    float worst = 0.f;
+    for (auto point : *pilotBow.probes) {
+        for (const float side : {-1.f, 1.f}) {
+            const auto probe = glm::vec3(side * point.x, point.y, point.z);
+            float bottom = 100.f;
+            for (const auto& mesh : hull.meshes) {
+                for (std::size_t k = 0; k + 2 < mesh.indices.size(); k += 3) {
+                    const auto vertex = [&](int i) { return mesh.vertices.at(mesh.indices[k + i]).position - origin; };
+                    const auto a = vertex(0), b = vertex(1) - a, c = vertex(2) - a, p = probe - a;
+                    const float area = b.x * c.z - c.x * b.z;
+                    if (std::abs(area) < 1e-10f) continue;
+                    const float u = (p.x * c.z - p.z * c.x) / area;
+                    const float v = (b.x * p.z - b.z * p.x) / area;
+                    if (u >= 0.f && v >= 0.f && u + v <= 1.f)
+                        bottom = std::min(bottom, a.y + u * b.y + v * c.y);
+                }
+            }
+            worst = std::max(worst, std::abs(bottom - probe.y));
+            if (worst > .006f) {
+                std::cerr << "Pilot L" << lod << " bow probe off the bottom by " << worst << " m at "
+                          << probe.x << ", " << probe.z << '\n';
+                return false;
+            }
+        }
+    }
+    std::cout << "Pilot L" << lod << " maximum bow probe error " << worst << " m\n";
+    return true;
+}
+
 // Project onto the moving axes exactly where the water shader makes the cut.
 // Check the full height of the raised house as well as the low well abaft it.
 bool pilotSoles(const std::filesystem::path& dir) {
@@ -223,13 +346,15 @@ bool pilotSoles(const std::filesystem::path& dir) {
     Cut extended = lower;
     extended.bow = pilotFront - pilotRake * (pilotCabin.top - pilotSill);
     for (int lod = 0; lod < 4; ++lod) {
+        if (!pilotGlass(dir, lod)) return false;
         int floors = 0, wells = 0;
         for (std::string_view part : {"pilot-boat-deck", "pilot-boat"}) {
             const auto tag = std::string(part) + "-lod" + std::to_string(lod) + ".qmodel";
             const auto model = readHull(dir / tag);
             if (!model || model->meshes.empty()) return false;
             if (part == "pilot-boat") {
-                if (!verify(tag + " plinth", lower, origin, *model) ||
+                if (!pilotContacts(*model, origin, lod) || !pilotBreadths(*model, origin, lod) ||
+                    !verify(tag + " plinth", lower, origin, *model) ||
                     !verify(tag + " screen", extended, origin, *model) ||
                     !verify(tag + " well", pilotWell, origin, *model))
                     return false;
