@@ -156,7 +156,8 @@ public:
         std::fill(m_cells.begin(), m_cells.end(), Cell{});
         m_carried = {};
         m_foot = 0;
-        m_sheet = m_owedRain = m_owedSpray = m_owedFilm = 0;
+        m_sheet = m_owedRain = m_owedSpray = 0;
+        m_quiet = 100.f;
         m_ran = {};
         m_landed = m_drained = m_dried = 0;
     }
@@ -249,7 +250,10 @@ private:
     float m_foot = 0; // mm³ that hang on the lower end of the blade
     int m_arc = none; // the last link of the stream that the foot draws
     std::uint32_t m_arcSeed = 0;
-    float m_left = 0, m_sheet = 0, m_owedRain = 0, m_owedSpray = 0, m_owedFilm = 0;
+    float m_left = 0, m_sheet = 0, m_owedRain = 0, m_owedSpray = 0;
+    float m_quiet = 100.f;               // s since the last of a sea came over
+    std::vector<char> m_torn;            // where it has torn and left its drops
+    std::vector<float> m_tears, m_gives; // mm of it at which it tears, and what a cell hands on
     P m_ran{};
     double m_landed = 0, m_drained = 0, m_dried = 0;
     std::uint32_t m_seed = 0x5eed;
@@ -464,36 +468,115 @@ private:
         };
         shower(m_owedRain, air.rain, .5f, .62f, 4.6f, any);
         shower(m_owedSpray, std::min(air.spray, .05f), .3f, .45f, 5.f, any);
-        if (m_sheet <= 0) {
+        if (m_sheet > 0)
+            drain(wave > 0);
+        else
             m_ran = {};
-            return;
+    }
+
+    // A sea runs off by itself, wiper or not. A film moves with the square of its thickness (Nusselt), so it thins from
+    // the end that the water comes from. Thinner than a third of a millimetre it no longer covers the glass: it tears
+    // into strips along its way, and they run dry into a few streams and drops. Waves on the film make it faster than a
+    // smooth one (an estimate), and where it tears is one too.
+    void drain(bool fed) {
+        if (m_quiet > 90.f) { // the first sea on this glass
+            const P pull = pulls(.5f * (m_low + m_high));
+            const P way = pull / std::max(glm::length(pull), 1e-3f), side(way.y, -way.x);
+            const P at(chance() * 40.f, chance() * 40.f);
+            m_tears.resize(m_cells.size());
+            for (int y = 0; y < m_rows; ++y)
+                for (int x = 0; x < m_columns; ++x) {
+                    const P q = middle(x, y), p(glm::dot(q, side), glm::dot(q, way));
+                    m_tears[index(x, y)] =
+                        .30f + .13f * patch(at + p * P(52.f, 5.f)) + .06f * patch(at + p * P(118.f, 17.f));
+                }
         }
-        // It thins within a third of a second. The last of it breaks up into drops, there where it has stood: what a
-        // blade has wiped stays clear until the next sea.
-        static const float thins = 1.f - std::exp(-tick / .32f);
-        double gone = 0, stays = 0;
+        m_quiet = fed ? 0.f : m_quiet + tick;
+        if (fed) m_torn.assign(m_cells.size(), 0);
+        const float later = 1.f + 1.1f * m_quiet;
+        // It takes along what hangs under it.
+        for (auto& d : m_drops) {
+            auto& c = m_cells[index(column(d.at.x), row(d.at.y))];
+            if (c.film < .3f) continue;
+            c.film += (d.volume + d.shed) / kCell;
+            d.volume = d.shed = 0;
+        }
+        for (auto& l : m_links) {
+            auto& c = m_cells[index(column(l.at.x), row(l.at.y))];
+            if (c.film < .3f || l.volume + l.waits <= 0) continue;
+            c.film += (l.volume + l.waits) / kCell;
+            l.volume = l.waits = 0;
+        }
+        static constexpr int block = 8, parts_ = 3; // cells that share a direction, steps to a tick
+        m_gives.assign(m_cells.size(), 0.f);
+        double lost = 0;
+        for (int part = 0; part < parts_; ++part) {
+            for (int by = 0; by < m_rows; by += block)
+                for (int bx = 0; bx < m_columns; bx += block) {
+                    const P pull =
+                        pulls(middle(std::min(bx + block / 2, m_columns - 1), std::min(by + block / 2, m_rows - 1)));
+                    const float strong = glm::length(pull);
+                    const P way = strong > 1e-3f ? pull / strong : P(0, -1);
+                    const float aside = std::abs(way.x) / (std::abs(way.x) + std::abs(way.y));
+                    const float rate =
+                        .5f * std::max(strong, 4.f) * tick / float(parts_) / cell; // cells, for a millimetre
+                    const int dx = way.x > 0 ? 1 : -1, dy = way.y > 0 ? 1 : -1;
+                    for (int y = by; y < std::min(by + block, m_rows); ++y)
+                        for (int x = bx; x < std::min(bx + block, m_columns); ++x) {
+                            const std::size_t i = index(x, y);
+                            Cell& c = m_cells[i];
+                            if (c.film <= 0) continue;
+                            if (c.film > .3f) m_torn[i] = 0;
+                            const bool torn = !fed && c.film < m_tears[i] * later;
+                            if (torn && !m_torn[i]) {
+                                // A little stays where it tears.
+                                m_torn[i] = 1;
+                                const float luck = chance();
+                                const float stays = std::min(c.film, luck < .010f ? .3f : luck < .024f ? .08f : .005f);
+                                c.film -= stays;
+                                m_landed -= stays * kCell; // lands again
+                                settle(middle(x, y) + cell * P(chance() - .5f, chance() - .5f), stays * kCell);
+                            }
+                            // What a cell hands on may not grow faster than what it holds, or every other cell runs
+                            // full and empty and the view shows a grid.
+                            const float quick = rate * c.film * c.film;
+                            const float out = c.film * (torn ? .85f : .85f * quick / (1.f + quick));
+                            c.film -= out;
+                            const auto hand = [&](int to, int up, float share) {
+                                if (to < 0 || up < 0 || to >= m_columns || up >= m_rows || !m_inside[index(to, up)])
+                                    lost += share;
+                                else
+                                    m_gives[index(to, up)] += share;
+                            };
+                            hand(x + dx, y, out * aside);
+                            hand(x, y + dy, out * (1.f - aside));
+                        }
+                }
+            for (std::size_t i = 0; i < m_cells.size(); ++i) {
+                m_cells[i].film += m_gives[i];
+                m_gives[i] = 0;
+            }
+        }
         m_sheet = 0;
         for (auto& c : m_cells) {
-            if (c.film <= 0) continue;
-            const float runs = std::min(c.film * thins + 2e-4f, c.film);
-            c.film -= runs;
-            gone += runs;
-            if (c.film < .25f) stays += .5f * runs * glm::smoothstep(.25f, .02f, c.film);
+            if (c.film < 1.5e-3f) { // what is left of it is no thicker than breath
+                lost += c.film;
+                c.film = 0;
+            }
             m_sheet = std::max(m_sheet, c.film);
         }
-        m_drained += (gone - stays) * kCell;
-        m_landed -= stays * kCell; // lands again as drops
-        m_owedFilm += float(stays * kCell);
-        shower(m_owedFilm, 0, .3f, .45f, 5.f, [&](P& at) {
-            for (int i = 0; i < 6; ++i) {
-                at = anywhere();
-                if (m_cells[index(column(at.x), row(at.y))].film > 0) return true;
-            }
-            return false;
-        });
+        m_drained += lost * kCell;
+        if (m_sheet <= 0) m_quiet = 100.f;
         // Its folds run where weight and wind pull it, at some metre a second.
         const P pull = pulls(.5f * (m_low + m_high));
         m_ran += pull * (tick * std::min(2.5f / std::max(glm::length(pull), 1e-3f), .16f));
+    }
+    void settle(P at, float volume) {
+        m_landed += volume;
+        if (inside(at))
+            put(at, volume);
+        else
+            m_drained += volume;
     }
 
     // m/s² that the wind gives a stream of a square millimetre.

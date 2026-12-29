@@ -24,8 +24,10 @@ struct Slice {
         if (a.z > b.z) std::swap(a, b);
         if (a.z == b.z || b.z < c.bow || a.z > c.stern) return;
         const float dz = (c.stern - c.bow) / stations;
-        const int start = std::max(0, int(std::ceil((a.z - c.bow) / dz)));
-        const int end = std::min(stations, int(std::floor((b.z - c.bow) / dz)));
+        // Two faces that share an edge round its crossing differently. Without the margin a station between them is
+        // lost.
+        const int start = std::max(0, int(std::ceil((a.z - c.bow) / dz - 1e-3f)));
+        const int end = std::min(stations, int(std::floor((b.z - c.bow) / dz + 1e-3f)));
         for (int i = start; i <= end; ++i) {
             const float x = glm::mix(a.x, b.x, (c.bow + dz * i - a.z) / (b.z - a.z));
             left[i] = std::max(left[i], -x);
@@ -87,6 +89,7 @@ bool verify(const std::string& tag, const Cut& c, auto add) {
             const float index = 4.f * i / stations;
             const int k = std::min(3, int(index));
             const float width = glm::mix(c.widths[k], c.widths[k + 1], index - k);
+            if (width < 0) continue; // ahead of a raked stem: nothing is cut there
             margin = std::min(margin, std::min(s.left[i], s.right[i]) - width);
             if (width <= 0 || margin < .02f) {
                 std::cerr << tag << " margin " << margin << " m at height " << y << ", station " << i << '\n';
@@ -103,8 +106,23 @@ bool legacy(const std::string& tag, const Cut& c, const auto&... meshes) {
     return verify(tag, c, [&](Slice& s, float y) { (s.include(meshes, glm::vec3(0), y, c), ...); });
 }
 
+// The tunnel of a bow thruster runs through the hull from side to side. The skin beside it stands for it.
+struct Tunnel {
+    float bow = 0, stern = 0, bottom = 0, top = 0;
+    void close(Slice& s, float y, const Cut& c) const {
+        if (y < bottom || y > top) return;
+        const auto station = [&](float z) {
+            return std::clamp(int(std::floor((z - c.bow) / (c.stern - c.bow) * stations)), 0, stations);
+        };
+        for (int i = station(bow) + 1, ahead = i - 1; i <= station(stern); ++i) {
+            s.left[i] = std::max(s.left[i], s.left[ahead]);
+            s.right[i] = std::max(s.right[i], s.right[ahead]);
+        }
+    }
+};
+
 bool checkModel(const std::filesystem::path& dir, std::string name, const Cut& c, glm::vec3 origin,
-                std::string fittings = {}) {
+                std::string fittings = {}, const Tunnel& tunnel = {}) {
     for (int lod = 0; lod < 4; ++lod) {
         const auto suffix = "-lod" + std::to_string(lod) + ".qmodel";
         const auto read = [&](const std::string& part) {
@@ -121,6 +139,7 @@ bool checkModel(const std::filesystem::path& dir, std::string name, const Cut& c
         // the paint. The running surface can change level independently.
         auto include = [&](Slice& s, float y) {
             for (const auto& mesh : model->meshes) s.include(mesh, origin, y, c);
+            if (tunnel.stern != tunnel.bow) tunnel.close(s, y, c);
         };
         if (fittings.empty()) {
             if (!verify(name + suffix, c, include)) return false;
@@ -286,7 +305,7 @@ bool squallSoles(const std::filesystem::path& dir) {
         slice.bottom = height - .005f;
         slice.top = height + .005f;
         for (int k = 0; k < 5; ++k) slice.widths[k] = halfWidth(squall, k, height + .005f);
-        if (!checkModel(dir, "squall-33-hull", slice, squallOrigin)) return false;
+        if (!checkModel(dir, "squall-33-hull", slice, squallOrigin, {}, {-3.80f, -3.64f, -.44f, -.24f})) return false;
     }
     const auto across = [](const Cut& cut, float z, float height) {
         const float u = 4.f * (z - cut.bow) / (cut.stern - cut.bow);
@@ -331,6 +350,28 @@ bool squallSoles(const std::filesystem::path& dir) {
             }
         }
     }
+    // The well in her bow. Its sole lies 5 cm above the waterline, so a crest stands in it whenever the bow digs in.
+    // Five stations cannot follow the round of her bow: a strip of 12 cm at most along the side of the well stays
+    // uncut.
+    int well = 0;
+    for (const auto& m : model->meshes) {
+        if (model->materials.at(m.material).name != "Cruiser / Squall trim") continue;
+        for (std::size_t t = 0; t + 2 < m.indices.size(); t += 3) {
+            glm::vec3 v[3];
+            for (int k = 0; k < 3; ++k) v[k] = m.vertices[m.indices[t + k]].position - squallOrigin;
+            const auto n = glm::cross(v[1] - v[0], v[2] - v[0]);
+            const auto c = (v[0] + v[1] + v[2]) / 3.f;
+            if (n.y < .9f * glm::length(n) || c.y < 0 || c.y > .1f || c.z > -3.5f) continue;
+            for (const auto& p : v) {
+                if (p.z < squall.bow - .07f || std::abs(p.x) > across(squall, p.z, p.y) + .125f) {
+                    std::cerr << "Squall 33 bow well outside the cut at " << p.x << ", " << p.y << ", " << p.z << '\n';
+                    return false;
+                }
+            }
+            ++well;
+        }
+    }
+    if (well < 2) return false;
     int soles = 0;
     for (const auto& m : model->meshes) {
         if (model->materials.at(m.material).name != "Cruiser / Squall trim") continue;

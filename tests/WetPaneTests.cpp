@@ -216,6 +216,41 @@ int main() {
         sound(w, "a sea under the blade adds up");
     }
 
+    // Without a wiper a sea runs off by itself, from the top down, and leaves drops. In a fast boat the wind drives it
+    // up and off.
+    for (const float speed : {0.f, 9.f, 18.f}) {
+        auto w = pane();
+        const WetPane::Air air{.pull = {0, weight},
+                               .wind = {0, .767f * speed},
+                               .into = .64f * speed,
+                               .still = ScreenWipers::parts(starboard),
+                               .half = ScreenWipers::front};
+        auto over = air;
+        over.spray = 10.f;
+        const auto covered = [&](float from, float to) {
+            int wet = 0, all = 0;
+            for (int y = 0; y < w.rows(); ++y)
+                for (int x = 0; x < w.columns(); ++x) {
+                    const P p = w.low() + WetPane::cell * (P(x, y) + .5f);
+                    if (!w.holds(p) || p.y < from || p.y > to) continue;
+                    ++all;
+                    wet += w.cells()[std::size_t(y * w.columns() + x)].film > .05f;
+                }
+            return double(wet) / std::max(all, 1);
+        };
+        w.step(.1f, over);
+        w.step(.06f, over);
+        check(covered(0, 1) > .95, "a sea covers the pane", covered(0, 1));
+        for (int i = 0; i < 24; ++i) w.step(1.f / 60.f, air);
+        if (speed == 0)
+            check(covered(.60f, 1) < .3 && covered(0, .25f) > .8, "it runs off from the top", covered(.60f, 1));
+        for (int i = 0; i < 80; ++i) w.step(1.f / 60.f, air);
+        check(covered(0, 1) < .03, "it is gone in less than two seconds", covered(0, 1));
+        const double left = w.water() / (1e6 * w.area());
+        check(left > .004 && left < .035, "drops stay on it, mm", left);
+        sound(w, "a sea that runs off adds up");
+    }
+
     // The blade stays on its pane all the way, upright, and stops where it is parked.
     for (const auto& u : ScreenWipers::units) {
         const WetPane glass{std::span<const P>(u.glass)};

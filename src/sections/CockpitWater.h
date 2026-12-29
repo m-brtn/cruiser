@@ -67,9 +67,11 @@ inline constexpr std::array squallDeck{
     Shelf{.inner = .620f, .outer = 1.34f, .bottom = .145f, .bow = 3.00f, .stern = 3.646f},
     Shelf{.inner = .620f, .outer = 1.34f, .bottom = .145f, .bow = 3.643f, .stern = 3.885f, .innerSlope = .765f},
     Shelf{.inner = .98f, .outer = 1.30f, .bottom = .145f, .bow = 3.86f, .stern = 4.07f}};
-// The cabin sole lies down at -.44 m. Keep the vee narrow at the keel and open it to the tubes by .25 m up.
+// The cabin sole lies down at -.44 m. Keep the vee narrow at the keel and open it to the tubes by .25 m up. It starts
+// ahead of the well in her bow, whose sole lies 5 cm above the waterline. The stem rakes there: below -.32 m the first
+// station has no width at all, which the negative one at the keel says.
 inline constexpr Cut squall{
-    -.47f, .85f,      -3.60f, 3.20f, {.929f, 1.35f, 1.404f, 1.399f, 1.404f}, {.055f, .102f, .12f, .099f, .06f},
+    -.47f, .85f,      -4.30f, 3.20f, {.654f, 1.280f, 1.40f, 1.40f, 1.404f}, {-.165f, .09f, .118f, .10f, .06f},
     .72f,  squallDeck};
 // Half width of a cut at a station and a height.
 inline float halfWidth(const Cut& cut, int station, float height) {
