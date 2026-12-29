@@ -148,6 +148,7 @@ Result<void> MainMenu::init(App& app) {
         return {};
     };
     if (auto result = loadAtlas("menu/makers.ktx2", m_makers); !result) return result;
+    if (auto result = loadAtlas("menu/weather.ktx2", m_weatherTiles); !result) return result;
     if (!app.mobile()) {
         if (auto result = loadAtlas("menu/swatches.ktx2", m_swatches); !result) return result;
     }
@@ -231,14 +232,17 @@ void MainMenu::layout(const App& app) {
     const float stage = tall ? x : x + width + 48 * u;
     m_titleSize = tall ? std::min(.096f * w, 46 * u) : std::clamp(.065f * (w - stage - x), 36 * u, 62 * u);
     if (m_page != Page::Home) {
-        if (m_page == Page::Boats) m_cards[kCustomizeRow] = m_cards[SelectBoat];
+        if (canCustomize()) m_cards[kCustomizeRow] = m_cards[SelectBoat];
         m_cards[kBackRow] = back;
         m_title = corner + Point(stage, inset);
-        if (tall) m_title.y = m_cards[m_page == Page::Boats ? kCustomizeRow : Start].max.y + 16 * u;
+        if (tall) m_title.y = m_cards[canCustomize() ? kCustomizeRow : Start].max.y + 16 * u;
         const float side = std::max(46 * u, app.mobile() && m_page == Page::Scenes ? 44.f : 0.f);
         for (int i = 0; i < 2; ++i)
             m_arrows[i] = Rect::at(corner + Point(w - x - side - (i == 0 ? 118 * u : 0), inset), Point(side));
-        if (m_page == Page::Customize) {
+        if (m_page == Page::Conditions) {
+            const float bottom = tall ? back.min.y - 14 * u : back.max.y;
+            layoutConditions({m_title + Point(0, m_titleSize + 26 * u), {corner.x + w - x, bottom}});
+        } else if (m_page == Page::Customize) {
             const float bottom = tall ? back.min.y - 14 * u : back.max.y;
             const bool largeTiles = !app.mobile() && w >= 1100 && h >= 650 && !tall;
             const float tile = largeTiles ? 116 * u : std::max(height, 48 * u);
@@ -289,19 +293,20 @@ void MainMenu::layout(const App& app) {
             cell);
 }
 
-bool MainMenu::showingStudio() const { return m_page != Page::Scenes && leaving() < .5f && m_show && m_show->ready(); }
-bool MainMenu::showingChart() const { return m_page == Page::Scenes && leaving() < .5f && m_chart.ready(m_preview); }
+bool MainMenu::showingStudio() const { return !onMap() && leaving() < .5f && m_show && m_show->ready(); }
+bool MainMenu::showingChart() const { return onMap() && leaving() < .5f && m_chart.ready(m_preview); }
 
 int MainMenu::optionCount() const { return m_section == Graphics ? m_graphics->optionCount() : ControlCount; }
 int MainMenu::items() const { return m_settings ? optionCount() + Sections : pageItems(); }
 
 int MainMenu::pageItems() const {
+    if (m_page == Page::Conditions) return navItems() + WeatherItems - int(m_graphics->weather.stormy());
     if (m_page == Page::Customize) return navItems() + livery::count(showBoats[m_boat].model);
     return navItems() + (m_page == Page::Home ? 0 : 2);
 }
 
 int MainMenu::navItems() const {
-    if (m_page == Page::Boats) return kCustomizeRow + 1;
+    if (canCustomize()) return kCustomizeRow + 1;
     if (m_page != Page::Home) return kBackRow + 1;
     return m_canQuit ? Cards : Quit;
 }
@@ -311,7 +316,15 @@ Rect MainMenu::item(int i) const {
 }
 
 int MainMenu::beside(int from, glm::ivec2 way) const {
-    if (m_page == Page::Boats && ((from == Start && way.y > 0) || (from == kBackRow && way.y < 0)))
+    if (m_page == Page::Conditions && way.y) {
+        const int chosen = navItems() + m_graphics->weather.preset;
+        if (from == Start) return way.y > 0 ? chosen : Start;
+        if (from == kBackRow) return way.y < 0 ? items() - 1 : kBackRow;
+        if (from < navItems() + TimeRow) return way.y < 0 ? Start : navItems() + TimeRow;
+        if (from == navItems() + TimeRow && way.y < 0) return chosen;
+        return from + way.y < items() ? from + way.y : kBackRow;
+    }
+    if (canCustomize() && ((from == Start && way.y > 0) || (from == kBackRow && way.y < 0)))
         return kCustomizeRow;
     if (m_page != Page::Home && way.y) return way.y < 0 ? Start : kBackRow;
     if (m_settings && m_single) {
@@ -364,7 +377,17 @@ void MainMenu::act(App& app, int i, int part, int way) {
     if (!m_settings) {
         m_held = -1;
         if (m_page != Page::Home && i >= navItems()) {
-            m_arrowPress[i - navItems()].tap();
+            const int cell = i - navItems();
+            m_arrowPress[cell].tap();
+            if (m_page == Page::Conditions) {
+                auto& weather = m_graphics->weather;
+                const int step = way ? way : part == 0 ? -1 : 1;
+                if (cell == TimeRow) weather.setMinute(weather.minute + 15 * step);
+                else if (cell == SkyRow) weather.stepSky(step);
+                else if (cell == SeaRow) weather.stepSea(step);
+                else weather.choose(cell);
+                return;
+            }
             if (m_page == Page::Customize) {
                 m_graphics->paint[showBoats[m_boat].model] = i - navItems();
                 return;
@@ -376,6 +399,16 @@ void MainMenu::act(App& app, int i, int part, int way) {
             return;
         }
         m_hover = -1;
+        if (m_page == Page::Scenes && i == kCustomizeRow) {
+            m_page = Page::Conditions;
+            m_focus = navItems() + m_graphics->weather.preset;
+            return;
+        }
+        if (m_page == Page::Conditions && i == kBackRow) {
+            m_page = Page::Scenes;
+            m_focus = kCustomizeRow;
+            return;
+        }
         if ((m_page == Page::Boats && i == kCustomizeRow) || (m_page == Page::Customize && i == kBackRow)) {
             m_page = m_page == Page::Boats ? Page::Customize : Page::Boats;
             m_focus = m_page == Page::Customize ? kBackRow : kCustomizeRow;
@@ -388,7 +421,7 @@ void MainMenu::act(App& app, int i, int part, int way) {
                 return;
             }
         }
-        if (m_page == Page::Scenes) {
+        if (onMap()) {
             // Both paths keep the displayed marker. Start goes directly into the loading transition.
             m_graphics->departure = m_chart.departure(m_preview);
             m_scene = m_preview;
@@ -497,6 +530,8 @@ void MainMenu::choose(App& app) {
         return -1;
     };
     const auto partUnder = [&](Point p) {
+        if (m_page == Page::Conditions && m_held >= navItems() + TimeRow)
+            return int(p.x >= item(m_held).center().x);
         if (!m_settings || m_held < 0 || m_held >= optionCount()) return -1;
         const Option& option = m_options[std::size_t(m_held)];
         for (int i = 0; i < option.count; ++i)
@@ -508,10 +543,20 @@ void MainMenu::choose(App& app) {
         m_held = under(p);
         m_part = partUnder(p);
         if (m_held >= 0) focus = m_held;
+        m_scrubbing = m_page == Page::Conditions && m_held == navItems() + TimeRow && m_timeTrack.contains(p);
+        if (m_scrubbing) {
+            scrubTime(p.x);
+            cue(app, Cue::Pop);
+        }
     };
     const auto lift = [&](Point p) {
         const int held = m_held, part = partUnder(p);
         m_held = -1;
+        if (m_scrubbing) {
+            m_scrubbing = false;
+            scrubTime(p.x);
+            return true;
+        }
         if (held < 0 || under(p) != held || part != m_part) return false;
         act(app, held, part, 0);
         return true;
@@ -525,7 +570,8 @@ void MainMenu::choose(App& app) {
     }
     if (!in.mouseFromTouch()) {
         const Point p = in.mousePosition();
-        if (glm::length(in.mouseDelta()) > 0.f && !(m_page == Page::Scenes && m_chart.panning())) {
+        if (m_scrubbing && in.mouseDown(app::MouseButton::Left)) scrubTime(p.x);
+        if (!m_scrubbing && glm::length(in.mouseDelta()) > 0.f && !(m_page == Page::Scenes && m_chart.panning())) {
             m_keys = false;
             m_hover = under(p);
             select(m_hover);
@@ -542,6 +588,7 @@ void MainMenu::choose(App& app) {
             m_dragY = f.position.y;
             m_dragScroll = m_scroll;
         }
+        if (m_scrubbing) scrubTime(f.position.x);
         if (m_dragList && (m_held < 0 || std::abs(f.position.y - m_dragY) > 6)) {
             m_held = -1;
             m_scroll = std::clamp(m_dragScroll + m_dragY - f.position.y, 0.f, m_scrollMax);
@@ -563,6 +610,16 @@ void MainMenu::choose(App& app) {
     if (m_page != Page::Home) {
         const bool left = pressed({SDL_SCANCODE_LEFT}, Pad::DpadLeft);
         if (left || pressed({SDL_SCANCODE_RIGHT}, Pad::DpadRight)) {
+            if (m_page == Page::Conditions) {
+                m_keys = true;
+                m_hover = -1;
+                const int step = left ? -1 : 1;
+                if (focus < navItems() + TimeRow) {
+                    const int index = focus < navItems() ? m_graphics->weather.preset : focus - navItems();
+                    focus = navItems() + (index + step + TimeRow) % TimeRow;
+                }
+                return act(app, focus, -1, step);
+            }
             int target = left ? 0 : 1;
             if (m_page == Page::Customize) {
                 const auto model = showBoats[m_boat].model;
@@ -586,10 +643,10 @@ void MainMenu::choose(App& app) {
         if (m_page != Page::Home) return act(app, kBackRow, -1, 0);
         if (m_canQuit && in.keyPressed(SDL_SCANCODE_ESCAPE)) return app.quit(0);
     }
+    if (onMap() && in.gamepadPressed(Pad::Start)) return act(app, Start, -1, 0);
     if (m_page == Page::Scenes) {
         if (in.gamepadPressed(Pad::West)) return; // The chart opens its layers panel.
-        if (in.gamepadPressed(Pad::Start)) return act(app, Start, -1, 0);
-        if (in.gamepadPressed(Pad::South) && !(m_keys && focus == Start)) return;
+        if (in.gamepadPressed(Pad::South) && !(m_keys && (focus == Start || focus == kCustomizeRow))) return;
     }
     const bool back = in.gamepadPressed(Pad::West);
     if (back || pressed({SDL_SCANCODE_RETURN, SDL_SCANCODE_KP_ENTER, SDL_SCANCODE_SPACE}, Pad::South)) {
@@ -699,19 +756,22 @@ void MainMenu::update(App& app, double frameDt) {
         const auto page = m_page;
         choose(app);
         if (page != m_page) layout(app);
-        if (m_page == Page::Scenes && m_state == State::Page) {
-            m_chart.update(app, m_preview, m_boat, m_unit, m_cards[Start], m_cards[kBackRow],
+        if (m_page == Page::Scenes && page != Page::Conditions && m_state == State::Page) {
+            m_chart.update(app, m_preview, m_boat, m_unit, {m_cards[Start].min, m_cards[kCustomizeRow].max}, m_cards[kBackRow],
                            {m_arrows[0].min, m_arrows[1].max}, dt);
             if (m_chart.clicked) cue(app, Cue::Pop);
         }
         // Keep input on the original rectangles. Only the artwork moves.
         if (page != m_page) {
             m_cardLit.fill(0);
-            m_cardLit[m_focus] = 1;
             for (auto& spring : m_press) spring = {};
-            m_press[m_focus].tap();
+            if (m_focus < navItems()) {
+                m_cardLit[m_focus] = 1;
+                m_press[m_focus].tap();
+            }
+            m_scrubbing = false;
         }
-        for (int j = 0; j < livery::capacity; ++j) {
+        for (int j = 0; j < kCells; ++j) {
             const int i = navItems() + j;
             const bool lit = !(m_page == Page::Scenes && (m_chart.usingPad() || m_chart.layersOpen())) &&
                              (m_hover == i || m_held == i || (m_keys && m_focus == i));
@@ -854,11 +914,104 @@ void MainMenu::drawTitle(Canvas& c, Point top, std::string_view text) const {
     c.text(top + Point(0, .5f * m_titleSize), style, text, {0, .5f});
 }
 
+void MainMenu::layoutConditions(Rect area) {
+    const float u = m_unit;
+    const bool narrow = area.size().x < 540 * u;
+    const int columns = narrow ? 3 : TimeRow;
+    const int lines = narrow ? 2 : 1;
+    const float gap = 14 * u;
+    const float width = (area.size().x - gap * (columns - 1)) / columns;
+    const float row = std::min(102 * u, area.size().y / (narrow ? 6.f : 4.f));
+    const float height = std::min(width * .625f + 42 * u, (area.size().y - (row + gap) * (lines + 1) - gap * lines) / lines);
+    for (int i = 0; i < TimeRow; ++i) {
+        const float col = i % columns + (i >= columns ? .5f : 0.f);
+        m_arrows[i] = Rect::at(area.min + Point(col * (width + gap), (i / columns) * (height + gap)), {width, height});
+    }
+    const float y = m_arrows[TimeRow - 1].max.y + 2 * gap;
+    m_arrows[TimeRow] = Rect::at({area.min.x, y}, {area.size().x, row});
+    const float side = std::max(44.f, 52 * u);
+    m_timeTrack = {{area.min.x + side, y + row * .42f}, {area.max.x - side, y + row}};
+    const float half = narrow ? area.size().x : .5f * (area.size().x - gap);
+    m_arrows[SkyRow] = Rect::at({area.min.x, y + row + gap}, {half, row});
+    m_arrows[SeaRow] = Rect::at({area.max.x - half, y + (narrow ? 2 : 1) * (row + gap)}, {half, row});
+}
+
+void MainMenu::scrubTime(float x) {
+    const float t = std::clamp((x - m_timeTrack.min.x) / m_timeTrack.size().x, 0.f, 1.f);
+    m_graphics->weather.setMinute(int(std::round(1439 * t)));
+}
+
+void MainMenu::drawConditions(Canvas& c) const {
+    const auto& w = m_graphics->weather;
+    const float u = m_unit;
+    const auto mint = rgb(0x8af6d6);
+    const auto label = type(15 * u, kWhite);
+    drawTitle(c, m_title, "Conditions");
+    if (w.custom())
+        c.text({m_arrows[TimeRow].max.x, m_title.y + .5f * m_titleSize}, type(16 * u, mint), "Custom", {1, .5f});
+    for (int i = 0; i < WeatherItems; ++i) {
+        const Rect r = m_arrows[i];
+        const float lit = m_arrowLit[i];
+        const bool selected = i == w.preset && !w.custom();
+        const float radius = 13 * u;
+        const auto scale = c.transform(r.center(), 0, 1 - (i < TimeRow ? .05f : .012f) * m_arrowPress[i].value, 1);
+        m_glass.rect(c, r, rgb(0x08131b, .65f - .17f * lit), radius);
+        if (i < TimeRow) {
+            const float bottom = std::min(.34f * r.size().y, 42 * u);
+            const Rect pic{r.min, {r.max.x, r.max.y - bottom}};
+            // Centre-crop the five in-game views without stretching them in a shallow window.
+            const float aspect = pic.size().x / pic.size().y / 1.6f;
+            const float dx = .5f * std::min(1.f, aspect) - .004f;
+            const float dy = (.5f * std::min(1.f, 1.f / aspect) - .006f) / float(TimeRow);
+            const float mid = (i + .5f) / float(TimeRow);
+            c.list()->AddImageRounded(ImTextureRef(ImTextureID(app::imguiTexture(m_weatherTiles))),
+                                      {pic.min.x, pic.min.y}, {pic.max.x, pic.max.y},
+                                      {.5f - dx, mid - dy}, {.5f + dx, mid + dy}, IM_COL32_WHITE, radius,
+                                      ImDrawFlags_RoundCornersTop);
+            c.text({r.center().x, r.max.y - .5f * bottom}, type(15 * u, selected ? mint : kWhite),
+                   DepartureWeather::presetNames[i], {.5f, .5f});
+        } else {
+            const bool locked = i == SeaRow && w.stormy();
+            const bool clock = i == TimeRow;
+            const auto ink = locked ? faded(kWhite, .7f) : kWhite;
+            const float x = r.center().x;
+            const float y = r.min.y + r.size().y * .30f;
+            if (!locked)
+                for (float way : {-1.f, 1.f})
+                    arrowIcon(c, {x + way * (r.size().x * .5f - 27 * u), r.center().y}, 16 * u, kWhite, way);
+            if (clock) {
+                const float left = m_timeTrack.min.x, right = m_timeTrack.max.x;
+                c.text({left, y}, label, "Time of day", {0, .5f});
+                c.text({right, y}, type(21 * u, mint), std::format("{:02}:{:02}", w.minute / 60, w.minute % 60), {1, .5f});
+                const float h = m_timeTrack.center().y;
+                const float thumb = glm::mix(left, right, w.minute / 1439.f);
+                c.line({left, h}, {right, h}, faded(kWhite, .32f), 4 * u);
+                c.line({left, h}, {thumb, h}, mint, 4 * u);
+                for (float t : {.25f, .5f, .75f}) c.circle({glm::mix(left, right, t), h}, 3 * u, kWhite);
+                c.circle({thumb, h}, 9 * u, mint);
+            } else {
+                c.text({x, y}, type(14 * u, faded(kWhite, .74f)), i == SkyRow ? "Weather" : "Sea state", {.5f, .5f});
+                const auto value = i == SkyRow ? DepartureWeather::skyNames[w.sky] : DepartureWeather::seaNames[w.sea];
+                c.text({x, m_timeTrack.center().y + r.min.y - m_arrows[TimeRow].min.y}, type(20 * u, ink), value, {.5f, .5f});
+            }
+        }
+        if (selected || lit > .01f)
+            c.frame(r, selected ? mint : faded(kWhite, .86f * lit), (selected ? 2.5f : 1.6f) * u, radius);
+    }
+}
+
 void MainMenu::drawMenu(Canvas& c) const {
     const float u = m_unit;
     const bool customize = m_page == Page::Customize;
     const bool boats = m_page == Page::Boats || customize;
-    if (showingChart()) m_chart.draw(c, m_font, showBoats[m_boat].name, m_glass, m_keys && m_focus == Start);
+    if (m_page == Page::Conditions)
+        c.rect({{}, m_window}, rgb(0x06121b, .52f));
+    else if (showingChart()) {
+        const char* action = m_keys && m_focus == Start           ? "Start"
+                             : m_keys && m_focus == kCustomizeRow ? "Customize"
+                                                                  : "Pick a point";
+        m_chart.draw(c, m_font, showBoats[m_boat].name, m_glass, action);
+    }
     const auto& boat = showBoats[m_boat];
     const bool plane = boat.model == ShowModel::Cay;
     const auto logo = [&](int row, Point at, float width) {
@@ -882,13 +1035,14 @@ void MainMenu::drawMenu(Canvas& c) const {
         m_glass.rect(c, Rect::around(r.center(), r.size() * push), tint, cardRadius * u);
         const auto scale = c.transform(r.center(), 0, push, 1);
         const char* label = m_page != Page::Home && i == kBackRow         ? "Back"
-                            : m_page == Page::Boats && i == kCustomizeRow ? "Customize"
+                            : canCustomize() && i == kCustomizeRow        ? "Customize"
                                                                           : labels[i];
         c.text({r.min.x + 16 * u, r.center().y}, type(15 * u, start && lit > .42f ? rgb(0x090909) : kWhite), label,
                {0, .5f});
     }
 
     if (m_page == Page::Home) return;
+    if (m_page == Page::Conditions) return drawConditions(c);
     const auto caption = [&](float pt, float opacity = 1.f) {
         auto style = type(pt, faded(kWhite, opacity));
         style.shadow = {0, 1.5f * u};
@@ -938,6 +1092,10 @@ void MainMenu::drawMenu(Canvas& c) const {
     }
     if (!boats) {
         drawTitle(c, m_title, scenes[m_preview]);
+        const auto& weather = m_graphics->weather;
+        c.text(m_title + Point(1, m_titleSize + 8 * u), caption(15 * u),
+               std::format("{:02}:{:02}   /   {}", weather.minute / 60, weather.minute % 60,
+                           DepartureWeather::skyNames[weather.sky]));
         return;
     }
     const bool bluefin = boat.model == ShowModel::Bowrider || boat.model == ShowModel::Jet;
@@ -1208,7 +1366,7 @@ void MainMenu::shutdown(App& app) {
 std::optional<double> MainMenu::scenarioValue(std::string_view name) const {
     if (name == "main_menu") return double(m_state != State::Game);
     if (name == "menu_state") return double(m_state);
-    if (name == "map_picked") return m_page == Page::Scenes && m_chart.departure(m_preview).has_value();
+    if (name == "map_picked") return onMap() && m_chart.departure(m_preview).has_value();
     if (name == "map_invalid") return m_chart.invalid();
     if (name == "map_light_label") return showingChart() && m_chart.lighthouseLabel();
     if (name == "map_buoy_label") return showingChart() && m_chart.buoyLabel();
@@ -1218,7 +1376,14 @@ std::optional<double> MainMenu::scenarioValue(std::string_view name) const {
     if (name == "map_depths") return m_chart.enabled(MenuChart::Depths);
     if (name == "map_custom") return m_graphics && m_graphics->departure.has_value();
     if (name == "menu_water") return showingStudio();
-    if (name == "map_scene") return m_page == Page::Scenes ? m_preview : -1;
+    if (name == "map_scene") return onMap() ? m_preview : -1;
+    if (m_graphics) {
+        const auto& w = m_graphics->weather;
+        if (name == "menu_preset") return w.custom() ? -1 : w.preset;
+        if (name == "menu_minute") return w.minute;
+        if (name == "menu_sky") return w.sky;
+        if (name == "menu_sea") return w.sea;
+    }
     if (name == "map_ready") return showingChart();
     if (name == "map_chart") return m_chart.chart;
     if (name == "map_centred") return showingChart() && m_chart.centreError() < .5f;
@@ -1268,7 +1433,16 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
     if (name == "zoom_in") return m_chart.control(MenuChart::ZoomIn);
     if (name == "start") return m_cards[Start].center();
     if (name == "boat") return m_cards[SelectBoat].center();
-    if (name == "customize" && m_page == Page::Boats) return m_cards[kCustomizeRow].center();
+    if (name == "customize" && canCustomize()) return m_cards[kCustomizeRow].center();
+    if (m_page == Page::Conditions) {
+        constexpr std::string_view names[]{"day", "dawn", "sunset", "night", "storm"};
+        for (int i = 0; i < TimeRow; ++i)
+            if (name == names[i]) return m_arrows[i].center();
+        if (name == "time_track") return m_timeTrack.center();
+        if (name == "later") return Point(m_arrows[TimeRow].max.x - 20 * m_unit, m_arrows[TimeRow].center().y);
+        if (name == "next_sky") return m_arrows[SkyRow].center() + Point(45 * m_unit, 0);
+        if (name == "next_sea") return m_arrows[SeaRow].center() + Point(45 * m_unit, 0);
+    }
     if (name == "apex" && m_page == Page::Customize && showBoats[m_boat].model == ShowModel::Squall)
         return m_arrows[2].center();
     if (name == "mint" && m_page == Page::Customize && showBoats[m_boat].model == ShowModel::Squall)

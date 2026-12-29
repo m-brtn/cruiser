@@ -2,6 +2,19 @@ section isles
 windows off
 set cruise day
 set helm_hud 0
+# Check the same daylight and Strait water as City before changing any presets.
+set boat_x 0
+set boat_z -2705.45
+set drone -1086,4.4,-1386,318,-1,60
+wait .35
+until assets_loading == 0 60
+until bay_ready == 1 60
+include shared/cruise_light.txt
+capture lighthouse.png
+
+# Exercise the original Reef calibration and the six local patches independently.
+set look reef
+set murk .83
 set sky clear
 set clouds off
 set wind 1.7

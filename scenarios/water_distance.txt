@@ -8,7 +8,7 @@ set follow 0
 camera 180 12 16
 wait 0.25
 expect helm == 1
-expect far_blur == 1
+include shared/cruise_light.txt
 expect resting_palms > 0
 expect reduced_trees > 0
 capture town_helm.png

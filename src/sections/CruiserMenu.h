@@ -1,5 +1,6 @@
 #pragma once
 
+#include "DepartureWeather.h"
 #include "Livery.h"
 #include "TextureSizes.h"
 
@@ -211,6 +212,7 @@ public:
     livery::Choices paint;
     bool menuFleet = false, archipelagoStart = false;
     std::optional<glm::vec2> departure; // picked on the relief map, in world metres
+    DepartureWeather weather;
     static constexpr std::array menuRoutes{0, cay, jet, 5,
 #if !CRUISER_ISLES_ONLY
         squall, pilot,
@@ -363,9 +365,9 @@ public:
         font = quench::ui::addFont("cruiser", {"fonts/Manrope-Bold.ttf"});
         quality = app.mobile() ? Profile{2, 0, 1, 2, 1} : Profile{3, 1, 1, 2, 1};
         if (isles) {
-            // The website's visitors bring any graphics chip. The flat sheet of clouds saves a third of the frame, and a
-            // Retina window starts at about 1600 x 1000 pixels. The menu still offers the rest.
-            quality[Sky] = 1;
+            // Desktop departures share the same sky. Keep the lighter layer on the web and on phones.
+            if (app.mobile() || app.device().caps().backend == quench::gpu::Backend::WebGpu) quality[Sky] = 1;
+            // Keep the large island's initial pixel budget on Retina displays.
             const double pixels = double(app.pixelWidth()) * double(app.pixelHeight());
             for (const int smaller : {2, 1, 0, 4})
                 if (!app.scripted() && pixels * std::pow(double(scales[quality[Scale]]), 2.) > 1.6e6)
@@ -561,7 +563,7 @@ public:
         if (activate || step) this->step(app, focus, step ? step : 1);
         return Stay;
     }
-    void draw(const App& app, int cruise, float speed, int minute, std::string_view weather, bool rayActive,
+    void draw(const App& app, int cruise, float speed, int minute, std::string_view weatherName, bool rayActive,
               bool mirrorActive, Indirect activeLight, const CurrentSettings& current, bool manual, bool flying) const {
         using namespace quench::ui;
         const Layout l(app, page, strategy, onCall, isles, woods, elsewhere, showerChoice);
@@ -686,7 +688,7 @@ public:
                 continue;
             }
             if (!graphics && i == 3) {
-                label(243, y, 14, mint, weather, 0.5f);
+                label(243, y, 14, mint, weatherName, 0.5f);
                 arrow(177, y, -1, muted);
             }
             if (mainPage && i == showerRow()) {

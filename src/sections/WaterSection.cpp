@@ -193,20 +193,12 @@ constexpr std::array<std::string_view, std::size_t(View::Count)> kViewIds{
     "cay",    "keys",  "reef", "sound", "street", "yacht", "palms", "eelgrass", "quay",
     "garden", "tubes"};
 
-struct SeaPreset {
-    const char* name;
-    std::string_view id;
-    float wind;        // m/s
-    float swell;       // m
-    float swellPeriod; // s
-};
-constexpr std::array<SeaPreset, 5> kSeas{{
-    {"Calm", "calm", 3.0f, 0.12f, 9.0f},
-    {"Breeze", "breeze", 6.5f, 0.3f, 10.0f},
-    {"Fresh wind", "fresh", 11.0f, 0.8f, 11.0f},
-    {"Gale", "gale", 17.0f, 1.6f, 12.0f},
-    {"Storm", "storm", 28.0f, 4.5f, 15.0f},
-}};
+using departure::kSeas;
+using departure::kSkies;
+using departure::SeaPreset;
+using departure::skyIndex;
+using departure::SkyPreset;
+using departure::stormy;
 
 // Keep the sea independent of current, camera, clock and navigation when switching weather.
 struct SeaControls {
@@ -223,6 +215,14 @@ struct SeaControls {
     float foam = 1.0f;
     float caps = 1.0f;
     float fetch = 150000.0f;
+
+    void setPreset(int index) {
+        preset = index;
+        const auto& p = kSeas[std::size_t(index)];
+        wind = p.wind;
+        swell = p.swell;
+        swellPeriod = p.swellPeriod;
+    }
 };
 
 constexpr SeaControls kStormCruiseSea{.preset = -1,
@@ -259,41 +259,6 @@ constexpr std::array<LookPreset, 7> kLooks{{
 // colour within a few metres.
 constexpr glm::vec3 kWarmLight{1.0f, 0.66f, 0.36f};
 constexpr glm::vec3 kPaleLight{0.8f, 1.0f, 0.88f};
-
-// The weather's cloud layer and precipitation. Rain and snow follow the water quality setting.
-struct SkyPreset {
-    const char* name;
-    std::string_view id;
-    float coverage;
-    wx::CloudType type;
-    float typeVariation;
-    float precipitation;
-    float cirrus;
-    float temperature; // degrees C at the water: at or below 0 it snows
-    float gusts;
-    // wx::Settings::lightning; 0: none. The whole sky is a raining cumulonimbus in the storm, hundreds of km^2 of
-    // it within sight: 0.12 is a flash every few seconds there.
-    float lightning;
-    float cloudBase = wx::Settings{}.cloudBase;
-    float cloudTop = wx::Settings{}.cloudTop;
-};
-constexpr std::array<SkyPreset, 10> kSkies{{
-    {"Fair", "fair", 0.09f, wx::CloudType::Cumulus, 0.15f, 0.0f, 0.0f, 15.0f, 0.0f, 0.0f},
-    {"Clear", "clear", 0.0f, wx::CloudType::Cumulus, 0.15f, 0.0f, 0.3f, 15.0f, 0.0f, 0.0f},
-    {"Cloudy", "cloudy", 0.45f, wx::CloudType::Towering, 0.3f, 0.0f, 0.12f, 15.0f, 0.2f, 0.0f},
-    {"Overcast", "overcast", 1.0f, wx::CloudType::Stratus, 0.1f, 0.0f, 0.0f, 15.0f, 0.2f, 0.0f},
-    {"Rain", "rain", 1.0f, wx::CloudType::Stratus, 0.1f, 1.0f, 0.0f, 15.0f, 0.4f, 0.0f},
-    {"Thunderstorm", "storm", 0.9f, wx::CloudType::Cumulonimbus, 0.2f, 1.0f, 0.0f, 15.0f, 0.7f, 0.12f, 680.f},
-    {"Snow", "snow", 1.0f, wx::CloudType::Stratus, 0.1f, 1.0f, 0.0f, -4.0f, 0.3f, 0.0f},
-    {"Trade winds", "trades", 0.21f, wx::CloudType::Cumulus, 0.35f, 0.f, 0.55f, 25.f, 0.34f, 0.f, 760.f, 5200.f},
-    {"Moonlit storm", "tempest", 0.88f, wx::CloudType::Cumulonimbus, 0.1f, 0.85f, 0.0f, 12.0f, 0.7f, 0.12f, 680.f},
-    // Keep the few clouds small in the low morning view. The fog hugs the water independently.
-    {"Sea mist", "mist", 0.0065f, wx::CloudType::Stratus, 0.08f, 0.f, 0.f, 18.f, 0.08f, 0.f, 2850.f, 4200.f},
-}};
-
-constexpr int skyIndex(std::string_view id) {
-    return int(std::ranges::find(kSkies, id, &SkyPreset::id) - kSkies.begin());
-}
 
 float seaFloor(glm::vec2 p) { return island::seabed(p, groundAt(p).height); }
 
@@ -3737,7 +3702,7 @@ public:
         Slices::breathe();
         m_sun = s.addLight({.type = LightType::Directional});
         m_boat.ride = .02f;
-        dayConditions(false);
+        cruiseConditions(DepartureWeather{});
         if (m_isles) {
             if (auto r = raiseBay(c, s); !r) return r;
             if (auto r = buildYardFleet(s, c.sand); !r) return r;
@@ -9044,7 +9009,6 @@ private:
     }
     static constexpr float kTick = 1.0f / 120.0f;
 
-    static bool stormy(const SkyPreset& sky) { return sky.type == wx::CloudType::Cumulonimbus; }
     bool stormSky() const { return stormy(kSkies[std::size_t(m_sky)]); }
     bool marineSky() const { return m_sky == skyIndex("trades") || m_sky == skyIndex("mist"); }
 
@@ -10158,6 +10122,12 @@ private:
         camera.yaw = m_boat.yaw - glm::radians(16.f);
     }
 
+    static SeaControls waterfrontSea(int preset) {
+        SeaControls sea{.look = 5, .murk = 1.36f, .foam = .74f, .caps = .36f};
+        sea.setPreset(preset);
+        return sea;
+    }
+
     void waterfront(bool close = false) {
         setSail(false);
         m_minute = -1;
@@ -10166,14 +10136,11 @@ private:
         m_elevation = close ? 38.f : 52.f;
         m_azimuth = close ? 39.f : 97.f;
         m_beforeStorm.reset();
-        m_sea = {};
-        m_sea.look = 5;
-        m_sea.caps = 0.36f;
-        m_sea.murk = 1.36f;
-        m_sea.foam = 0.74f;
+        const auto& night = DepartureWeather::profiles[DepartureWeather::Night];
+        m_sea = waterfrontSea(night.sea);
         if (settings.water == Water::Off) settings.water = Water::Medium;
-        setSea(0);
-        setSky(skyIndex("trades"));
+        applySea();
+        setSky(night.sky);
         setLamps(false);
         setCruiser(!close);
         m_boat.position = mooring();
@@ -10920,6 +10887,8 @@ private:
 
     // Menu departures have one crewed craft. The yard and the town retain their own visitors.
     bool solo() const { return m_menu && m_menu->menuFleet && !m_strategy && !m_rescue; }
+    // The City night route looks out from the anchorage. Use its water and palette with any selected craft.
+    bool nightDeparture() const { return solo() && m_menu->weather.preset == DepartureWeather::Night; }
     std::span<const harbour::Berth> homes() const {
         if (m_isles && m_menu && m_menu->menuFleet) {
 #if CRUISER_ISLES_ONLY
@@ -11360,7 +11329,7 @@ private:
 
     void startRescue(int index) {
         setSail(false);
-        dayConditions(false);
+        cruiseConditions(DepartureWeather{});
         setView(View::Lagoon);
         auto station = harbour::home[harbour::index(0)].at;
         // Departures to the east need the outer berth to clear the piles.
@@ -11515,9 +11484,10 @@ private:
         if (drive) {
             // Light the anchorage from across the bay. Like Storm this route
             // starts at manual angles until the player changes the clock.
+            const auto& night = DepartureWeather::profiles[DepartureWeather::Night];
             m_minute = -1;
-            m_azimuth = 115.f;
-            m_elevation = 12.5f;
+            m_azimuth = night.azimuth;
+            m_elevation = night.elevation;
             launch({-92, -285}, -118.f);
         }
         cameraCut = true;
@@ -11573,7 +11543,7 @@ private:
 
     void startCraft(int cruise) {
         setSail(false);
-        dayConditions(false);
+        cruiseConditions(solo() ? m_menu->weather : DepartureWeather{});
         setView(View::Lagoon);
         selectBoat(Vessel::Bowrider);
         m_craft.load(*m_scans, craftType(cruise));
@@ -11586,7 +11556,7 @@ private:
         m_boat.yaw = moored ? glm::radians(berth.yaw) : 0.f;
         m_boat.height = waterAt(m_boat.position);
         setSail(true);
-        setLamps(false);
+        setLamps(m_night || m_elevation < 9.f);
     }
 
     void takeHelm(int cruise, int call = -1) {
@@ -11664,31 +11634,39 @@ private:
         }
     }
 
-    SeaControls cruisingSea(bool morning) const {
-        const int preset = morning ? 0 : 1;
-        const auto& sea = kSeas[std::size_t(preset)];
-        return {.preset = preset,
-                .look = openSea() ? 5 : 3,
-                .wind = sea.wind,
-                .windFrom = 290.f,
-                .swell = sea.swell,
-                .swellPeriod = sea.swellPeriod,
-                .swellFrom = 23.f,
-                .alignment = .47f,
-                .murk = openSea() ? .83f : 1.38f,
-                .foam = .98f,
-                .caps = .62f};
+    SeaControls cruisingSea(int preset) const {
+        // Free cruise shares the lagoon's Strait water. Only the chart starts on Reef.
+        SeaControls sea{.look = m_strategy ? 5 : 3,
+                        .windFrom = 290.f,
+                        .swellFrom = 23.f,
+                        .alignment = .47f,
+                        .murk = m_strategy ? .83f : 1.38f,
+                        .foam = .98f,
+                        .caps = .62f};
+        sea.setPreset(preset);
+        return sea;
     }
 
-    void dayConditions(bool morning, bool reefFlight = false) {
+    void enterStorm() {
+        m_beforeStorm = m_sea;
+        m_sea = kStormCruiseSea;
+    }
+
+    // Set the sea before placing the hull or floats. The map supplies the starting point independently.
+    void cruiseConditions(const DepartureWeather& weather, bool reefFlight = false) {
+        const auto& profile = weather.profile();
         m_minute = -1;
-        m_freeze = m_night = false;
+        m_freeze = false;
         m_clouds = true;
-        m_elevation = morning ? 5.5f : (openSea() ? 38.f : 31.f);
-        m_azimuth = morning ? 96.f : (openSea() ? 115.f : 64.f);
+        m_night = profile.night;
+        const bool chartDay = m_strategy && weather.preset == DepartureWeather::Day;
+        m_elevation = chartDay ? 38.f : profile.elevation;
+        m_azimuth = chartDay ? 115.f : profile.azimuth;
+        if (!weather.manual()) setTimeOfDay(float(weather.minute));
         m_beforeStorm.reset();
-        m_sea = cruisingSea(morning);
-        if (reefFlight) {
+        const int sea = weather.baseSea();
+        m_sea = weather.preset == DepartureWeather::Night ? waterfrontSea(sea) : cruisingSea(sea);
+        if (reefFlight && weather.preset == DepartureWeather::Day && sea == profile.sea) {
             // Light trade winds leave waves resolvable at aircraft distances.
             // Set the same spectrum for floats, glints and wind at every height.
             m_sea.preset = -1;
@@ -11697,15 +11675,18 @@ private:
             m_sea.swell = .135f;
             m_sea.murk = 1.12f;
         }
+        if (weather.stormy()) enterStorm();
         if (settings.water == Water::Off) settings.water = Water::Medium;
         applySea();
-        setSky(skyIndex(morning ? "mist" : "trades"));
+        setSky(weather.sky);
     }
 
     void dayCruise(bool morning = false, bool byTown = false, bool saltbay = false, Vessel vessel = Vessel::Cruiser,
                    bool berth = false) {
         setSail(false);
-        dayConditions(morning, byTown && m_cruiseIndex == CruiserMenu::cay);
+        const auto preset = morning ? DepartureWeather::Dawn : DepartureWeather::Day;
+        const bool reefFlight = byTown && m_cruiseIndex == CruiserMenu::cay;
+        cruiseConditions(solo() ? m_menu->weather : DepartureWeather{preset}, reefFlight);
         setView(View::Lagoon);
         camera.distance = morning ? 25.f : 26.f;
         camera.pitch = glm::radians(morning ? 4.f : 12.f);
@@ -11722,22 +11703,13 @@ private:
         else
             launch({-165, -245}, -90);
         if (morning) m_throttle = 0.44f;
-        setLamps(morning);
+        setLamps(m_night || m_elevation < 9.f);
     }
 
     // Two starting points in the same sea. Leave all the regular controls live.
     void storm(bool boat) {
         setSail(false);
-        m_freeze = false;
-        m_minute = -1;
-        m_clouds = m_night = true;
-        m_elevation = 16.0f;
-        m_azimuth = 350.0f;
-        m_beforeStorm = cruisingSea(false);
-        m_sea = kStormCruiseSea;
-        if (settings.water == Water::Off) settings.water = Water::Medium;
-        applySea();
-        setSky(skyIndex("tempest"));
+        cruiseConditions(DepartureWeather{DepartureWeather::Storm});
         setView(View::OpenSea);
         camera.distance = boat ? 22.0f : 20.0f;
         camera.pitch = glm::radians(boat ? 4.0f : -5.0f);
@@ -11775,22 +11747,18 @@ private:
 
     void setSea(int preset) {
         m_sea.fetch = water::SeaState{}.fetch;
-        m_sea.preset = preset;
-        const SeaPreset& p = kSeas[std::size_t(preset)];
-        m_sea.wind = p.wind;
-        m_sea.swell = p.swell;
-        m_sea.swellPeriod = p.swellPeriod;
+        m_sea.setPreset(preset);
         applySea();
     }
 
     void selectWeather(int preset) {
         setSky(preset);
+        if (m_helm && solo()) m_menu->weather.setSky(preset);
         // Keep the sandbox's independent sky and sea controls. In play, both storms use
         // Storm Cruise waves. Switching between them must not reset the running spectrum.
         if (!m_strategy && !m_helm) return;
         if (stormSky() && !m_beforeStorm) {
-            m_beforeStorm = m_sea;
-            m_sea = kStormCruiseSea;
+            enterStorm();
             applySea();
         } else if (!stormSky() && m_beforeStorm) {
             m_sea = *m_beforeStorm;
@@ -11892,9 +11860,8 @@ private:
         desc.look.absorption = glm::mix(look.absorption, glm::vec3(0.245f, 0.093f, 0.104f), amount) * m_sea.murk;
         desc.look.scattering = glm::mix(look.scattering, glm::vec3(0.025f, 0.055f, 0.043f), amount) * m_sea.murk;
         if (m_isles) {
-            // Keep the previous offshore calibration of the default reef look. Other presets keep their own
-            // coefficients, including the two storm skies below. The map adds to each in the same places.
-            if (look.id == "reef") {
+            // Reef has its own offshore calibration here. The map adds to each preset in the same places.
+            if (look.id == "reef" && !nightDeparture()) {
                 desc.look.absorption = glm::vec3(.300f, .070f, .042f) * m_sea.murk;
                 desc.look.scattering = glm::vec3(.0050f, .0150f, .0185f) * m_sea.murk;
             }
@@ -11998,8 +11965,8 @@ private:
         }
         // Use the island sky for the free flight over the reef, with the
         // same warm horizon as the boats when the sun is low.
-        const bool reefFlight = flying() && !openSea() && !night && sky.id == "trades";
-        const bool coast = coastalView() || m_rescue.has_value() || reefFlight;
+        const bool reefFlight = flying() && !m_strategy && !night && sky.id == "trades";
+        const bool coast = coastalView() || m_rescue.has_value() || reefFlight || nightDeparture();
         if (coast && night && !storm) {
             e.skyHorizon = {0.037f, 0.071f, 0.137f};
             e.skyZenith = {0.006f, 0.016f, 0.049f};
@@ -12143,10 +12110,9 @@ private:
         // Above the spray layer, keep the short downward path legible while
         // long sightlines still disappear in rain. Sea mist has its own shallow layer.
         if (!tacticalView() && !mist) {
-            // In Free Cruise the city is over a kilometre across the channel.
-            // Keep the sea-level extinction, but let the upper floors clear
-            // the spray. The thicker moonlit bank has a shorter scale height.
-            if (!openSea()) {
+            // Let the hills and upper floors clear the same shallow layer of spray.
+            // The bay's storm bank has its own falloff in seaAir.
+            if (!m_strategy && !(m_bay && storm)) {
                 e.fogFalloff = storm ? (night ? .079f : .058f) : glm::mix(.029f, .021f, sky.precipitation);
             }
             const float altitude = camera.eye().y - m_desc.level;
@@ -12249,22 +12215,6 @@ private:
         // It takes over from the shallow blue fog of a camera high above the spray.
         const float high = glm::smoothstep(20.f, 120.f, camera.eye().y - m_desc.level);
         e.fogDensity *= glm::mix(.78f, .30f, high);
-        // Around the great bay the trade wind keeps the air clean: ridges stand behind each other in blue.
-        if (m_bay && !m_night) {
-            e.hazeDensity *= .62f;
-            e.hazeForward *= .75f;
-            e.hazeColor *= glm::vec3(.80f, .92f, 1.07f);
-            // A forested ridge 5 km away keeps about four fifths of its own colour, as in photographs of the Virgin
-            // Islands on a clear day. Under a closed cover and in rain it keeps less.
-            // The layer is as deep as the island is high: a plane has as much blue air before a far ridge as a boat.
-            e.fogDensity = glm::mix(7.6e-5f, 2.1e-4f, cover) + 2.6e-4f * wet;
-            e.fogFalloff = .0015f;
-            // What it adds is blue, under a low sun too: far ridges in photographs gain .37 : .56 : 1 of red, green
-            // and blue. Clouds turn it grey, the sunset takes it over.
-            const float low = 1.f - glm::smoothstep(12.f, 38.f, m_elevation);
-            const auto blue = glm::mix(glm::vec3(.80f, 1.02f, 1.28f), glm::vec3(.60f, .84f, 1.22f), low);
-            e.fogColor *= glm::mix(glm::vec3(1), blue, (1.f - cover) * (1.f - set));
-        }
         if (m_clearAir) e.fogDensity = e.hazeDensity = 0.f;
     }
 
@@ -12561,16 +12511,13 @@ private:
 
     int timeOfDay() const {
         if (m_minute >= 0) return m_minute;
-        // Existing presets and manual directions may lie off the daily arc.
-        const float peak = m_night ? 26.f : 68.f;
-        const float offset = glm::degrees(std::acos(std::clamp(m_elevation / peak, 0.f, 1.f))) * 4.f;
-        const int centre = m_night ? 0 : 720;
-        return (1440 + centre + int(std::round(m_azimuth < (m_night ? 265.f : 180.f) ? -offset : offset))) % 1440;
+        return departure::clockMinute(m_night, m_elevation, m_azimuth);
     }
 
     // A scenario may pass a part of a minute, so that a time lapse moves the sun evenly.
     void setTimeOfDay(float minute) {
         m_minute = int(std::round(minute)) % 1440;
+        if (m_helm && solo()) m_menu->weather.setMinute(m_minute);
         const float angle = minute * 0.25f;
         const float altitude = -68.f * std::cos(glm::radians(angle));
         m_night = altitude < -9.f;

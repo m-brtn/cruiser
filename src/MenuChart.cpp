@@ -337,7 +337,7 @@ void MenuChart::pick(Point at) {
 }
 
 void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, const MenuGlass& glass,
-                     bool startFocused) const {
+                     std::string_view action) const {
     const auto& grid = *layers[area].grid;
     const auto ink = rgb(0x0d2833, .94f), white = rgb(0xf5ffff), mint = rgb(0x83f1d7);
     const auto type = [&](float size, ui::Color color) {
@@ -446,9 +446,8 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         glass.rect(c, Rect::around(hintAt, {c.measure(style, help).x + 32 * u, 44 * u}), background, 12 * u);
         c.text(hintAt, style, help, {.5f, .5f});
     } else if (pad) {
-        const auto action = startFocused ? "Start" : "Pick a point";
         const char* keys[]{"LS", sony ? "L2 / R2" : "LT / RT", "Y", "X", "A"};
-        const char* actions[]{"Pan", "Zoom", "View", "Layers", action};
+        const std::string_view actions[]{"Pan", "Zoom", "View", "Layers", action};
         const bool narrow = window.x < 740 * u;
         const float gap = 18 * u;
         const auto keyStyle = type(13, rgb(0x121212)), caption = type(15, white);

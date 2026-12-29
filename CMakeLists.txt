@@ -202,7 +202,8 @@ quench_cook_assets(cruiser_sounds SOURCE_DIR assets_src SOUNDS ${cruiser_recordi
 # The website has its own cover and never enters the studio.
 set(menu_assets)
 if(NOT EMSCRIPTEN)
-    quench_cook_assets(cruiser_stage SOURCE_DIR assets_src MODELS menu/cyclorama.glb TEXTURES menu/makers.png menu/swatches.png FILES menu/CREDITS.md)
+    quench_cook_assets(cruiser_stage SOURCE_DIR assets_src MODELS menu/cyclorama.glb
+        TEXTURES menu/makers.png menu/swatches.png menu/weather.png FILES menu/CREDITS.md)
     list(APPEND menu_assets cruiser_stage)
 endif()
 # The licences the About panel shows, copied into the demo's assets.
