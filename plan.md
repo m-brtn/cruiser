@@ -152,6 +152,20 @@ drives on the speedboat when sizing per-engine state and effects.
   game moves. Keep X, D-pad left and the anchor pad for all boats.
   Check every boat in calm water, in wind and in a sea: letting go, lying to the anchor, dragging, hauling in, a change of boat
   and the anchor light. New sounds need [approval](AGENTS.md#sound-approval). Extend `anchor_gear` and `water_anchor`.
+- [ ] **A horn for every boat.** No boat the player drives can sound one yet. The only horn in the game belongs to the launch
+  in [Dead Reckoning](scenarios/passages/dead_reckoning.txt).
+  - [ ] **Choose the horn for each boat from makers' manuals**: a compact electric horn, a pair of trumpets, an air horn or a
+    ship's whistle on Motor Yacht. Small boats without a fitted horn can carry a hand-held one. Follow the pitch and loudness
+    for her length in [COLREGS Annex III](https://www.ecfr.gov/current/title-33/chapter-I/subchapter-E/part-86).
+  - [ ] **Find or fit it on the model.** Saltwind already has a trumpet on Squall 33's roof and on Gale 38's flybridge, and a
+    horn grille by Bowrider's helm. Check the other boats and add what is missing there, with its button at each helm.
+  - [ ] **Make the sounds in Saltwind.** Each needs an attack, a steady part that loops and a release, so that it lasts as long
+    as the button is held. Give boats distinct voices. Every sound needs [approval](AGENTS.md#sound-approval).
+  - [ ] **Sound it from its place on the boat.** One control for the whole fleet on keyboard, gamepad and touch. H and the right
+    bumper already work the gate on Jet 190. Carry the sound over the water with distance, soften it in a closed cabin and stop it
+    on pause and on a change of boat.
+  - [ ] **Check** a tap, a long blast and quick repeats from both views at each helm, from chase and from another boat.
+    Later, traffic could answer or give the signals of COLREGS Rule 34 when it turns or goes astern.
 - [ ] **Extra Gale 38 liveries.** Keep the current Signal Red hull, matching upper helm,
   white wheelhouse and green aft pillars as the factory finish. Add optional schemes inspired by
   the launch photographs in [Safehaven Marine's builder's perspective](https://www.safehavenmarine.com/a-builders-perspective),
