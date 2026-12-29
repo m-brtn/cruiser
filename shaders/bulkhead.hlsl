@@ -63,4 +63,4 @@ QuenchSurface bulkhead(QuenchSurfaceInput i) {
 #endif
 
 #define QUENCH_SURFACE bulkhead
-#include "quench/SurfaceEntries.hlsli"
+#include "SolidEntries.hlsli"

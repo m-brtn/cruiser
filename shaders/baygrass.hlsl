@@ -44,4 +44,4 @@ QuenchSurface blades(QuenchSurfaceInput i) {
 #define QUENCH_SOLID_SURFACE 1
 #define QUENCH_SURFACE_VERTEX bladeSway
 #define QUENCH_SURFACE blades
-#include "quench/SurfaceEntries.hlsli"
+#include "SolidEntries.hlsli"

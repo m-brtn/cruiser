@@ -370,4 +370,4 @@ QuenchSurface bayInRain(QuenchSurfaceInput i) {
 #define QUENCH_SOLID_SURFACE 1
 #define QUENCH_SURFACE_NO_RAIN
 #define QUENCH_SURFACE bayInRain
-#include "quench/SurfaceEntries.hlsli"
+#include "SolidEntries.hlsli"

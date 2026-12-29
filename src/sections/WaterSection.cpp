@@ -4072,6 +4072,7 @@ public:
                 m_glass.pane[std::size_t(i)].frame =
                     m_boat.transform * (i < WetGlass::front ? ScreenWipers::frame(ScreenWipers::units[std::size_t(i)])
                                                             : m_sideGlass[std::size_t(i - WetGlass::front)].frame());
+            m_glassWork.wait();
             m_glass.draw(*device, context);
         });
         m_menu->strategy = m_strategy.has_value();
@@ -6633,6 +6634,7 @@ public:
         if (name == "lid") return m_craft.hatch.share;
         if (name == "wipers") return m_craft.wipers.pace;
         if (name == "wiper_way") return m_craft.wipers.share();
+        if (name.starts_with("glass_")) m_glassWork.wait();
         if (name == "glass_drops") return double(m_glass.pane[1].water.drops().size());
         // mm on the starboard pane, all of its water spread evenly.
         if (name == "glass_water") return m_glass.ready() ? 1e-6 * m_glass.pane[1].water.water() / m_glass.pane[1].water.area() : 0;
@@ -7280,6 +7282,7 @@ public:
             m_craft.wipers.phase = std::acos(1.f - 2.f * std::clamp(float(*number), 0.f, 1.f)) / glm::two_pi<float>();
             m_craft.wipers.held = true;
         } else if (name == "glass_wet" && number) {
+            m_glassWork.wait();
             for (auto& pane : m_glass.pane) pane.water.scatter(*number);
         } else if (name == "sea_over" && number) { // mm of a sea that comes over the bow now
             seaOver(float(*number));
@@ -12816,6 +12819,7 @@ private:
     // What falls on her windscreen, runs down it and is wiped off. Under way the air drives the rain into the glass and
     // the drops up it. What each blow sends over the bow as spray, and its share that meets the glass, are estimates.
     void wetScreen(float dt) {
+        m_glassWork.wait();
         const bool fitted = hasWheelhouse() && settings.water != Water::Off;
         m_craft.liveGlass = false;
         m_glass.shows = 0.f;
@@ -12839,7 +12843,7 @@ private:
                 m_glass.pane[i].water.dry();
                 m_glass.pane[i].water.scatter(.05f * std::max(coatOf(aboard()).soaked, .6f * coatOf(aboard()).wet));
             }
-            m_wiperPhase = m_craft.wipers.shown;
+            m_wiperPhase.fill(m_craft.wipers.shown);
         }
         const auto& hull = m_boat.transform;
         glm::vec3 way(0);
@@ -12883,16 +12887,15 @@ private:
         const glm::vec3 air = windAt(glm::vec3(hull * glm::vec4(0, 1.6f, -2.4f, 1))) - way, drops = air + glm::vec3(0, -6.5f, 0);
         const glm::vec3 pull = glm::vec3(0, -9.81f, 0) - m_glassPush;
         m_seas.air = std::max(0.f, glm::dot(air, glm::normalize(glm::vec3(hull[2]))));
-        const float from = m_wiperPhase, to = m_craft.wipers.shown < from ? m_craft.wipers.shown + 1.f : m_craft.wipers.shown;
-        m_wiperPhase = m_craft.wipers.shown;
         const auto turned = glm::mat3(hull);
+        const float shown = m_craft.wipers.shown;
         // Past the pillar the air runs slower along the side windows, and less of a sea and of the spray gets there. Both
         // shares are estimates.
         constexpr float lee = .65f, takes = .5f;
         // The roof sheds the sea that came over it for some seconds, and the rain for as long as it falls (estimates too).
         const float sheds = 260.f * m_roofWater + 9.f * std::pow(std::clamp(rain, 0.f, 1.f), 1.5f);
         m_roofWater *= std::exp(-dt / 2.f);
-        const auto windscreen = [&](std::size_t i) {
+        const auto windscreen = [=, this](std::size_t i) {
             const auto& unit = ScreenWipers::units[i];
             const glm::vec3 x = turned * unit.x, y = turned * unit.y, out = turned * unit.out;
             const WetPane::Air on{.pull = {glm::dot(pull, x), glm::dot(pull, y)},
@@ -12902,12 +12905,13 @@ private:
                                   .into = -glm::dot(air, out),
                                   .still = ScreenWipers::parts(unit),
                                   .half = ScreenWipers::front};
+            const float from = std::exchange(m_wiperPhase[i], shown), to = shown < from ? shown + 1.f : shown;
             m_glass.pane[i].water.step(dt, on, [&](float share) {
                 const auto edge = ScreenWipers::edge(unit, ScreenWipers::share(glm::mix(from, to, share)));
                 return WetPane::Edge{edge.low, edge.high};
             });
         };
-        const auto window = [&](std::size_t i) {
+        const auto window = [=, this](std::size_t i) {
             const auto& side = m_sideGlass[i];
             const glm::vec3 x = turned * side.x, y = turned * side.y, out = turned * side.out;
             m_glass.pane[WetGlass::front + i].water.step(
@@ -12917,14 +12921,24 @@ private:
                      .spray = takes * spray,
                      .runoff = sheds});
         };
-        // No pane knows of another.
-        m_jobs->wait(m_jobs->parallelFor("wet glass", unsigned(m_glass.pane.size()), 1, [&](unsigned first, unsigned end) {
-            for (std::size_t i = first; i < end; ++i)
-                if (i < WetGlass::front)
-                    windscreen(i);
-                else
-                    window(i - WetGlass::front);
-        }));
+        // On a pane that is out of sight the time runs at a quarter, unless a sea stands on it. What is on it stays the
+        // same mixture, so nothing gives it away when the view turns there.
+        ++m_glassTurn;
+        const auto rests = [this, spray](std::size_t i) {
+            return !m_glass.seen[i] && spray < .05f && m_glass.pane[i].water.sheet() <= 0.f && (m_glassTurn + i) % 4 != 0;
+        };
+        // No pane knows of another, and nothing else needs them until they are drawn. So the frame goes on meanwhile.
+        m_glassWork.jobs = m_jobs;
+        m_glassWork.job = m_jobs->parallelFor(
+            "wet glass", unsigned(m_glass.pane.size()), 1, [windscreen, window, rests](unsigned first, unsigned end) {
+                for (std::size_t i = first; i < end; ++i)
+                    if (rests(i))
+                        continue;
+                    else if (i < WetGlass::front)
+                        windscreen(i);
+                    else
+                        window(i - WetGlass::front);
+            });
     }
 
     void shadeBoats() {
@@ -13371,7 +13385,8 @@ private:
     WetGlass m_glass; // the windscreen and the side windows of the Squall
     std::array<SideGlass, SideGlass::panes> m_sideGlass{};
     float m_roofWater = 0.f; // mm of a sea that still runs off it
-    float m_wiperPhase = 0.f, m_glassSpray = 0.f; // m_glassSpray: litres of the blow that have been counted
+    std::array<float, WetGlass::front> m_wiperPhase{}; // as each pane has last seen it
+    float m_glassSpray = 0.f; // m_glassSpray: litres of the blow that have been counted
     int m_glassRoute = -1;
     std::size_t m_glassBlow = 0;
     std::optional<glm::vec3> m_glassWay;
@@ -14911,6 +14926,16 @@ private:
     SpitWeather m_spitWeather;
     bool m_spitGroundCover = true;
     bool m_clearAir = false; // scenarios: no haze or fog
+    std::size_t m_glassTurn = 0;
+    // The step of the wet panes that is under way (wetScreen). Last, so that it ends before what it works on goes.
+    struct GlassWork {
+        JobSystem* jobs = nullptr;
+        Job job;
+        ~GlassWork() { wait(); }
+        void wait() const {
+            if (jobs) jobs->wait(job);
+        }
+    } m_glassWork;
 };
 
 } // namespace

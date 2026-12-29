@@ -16,4 +16,4 @@ QuenchSurface sailcloth(QuenchSurfaceInput i) {
 #endif
 
 #define QUENCH_SURFACE sailcloth
-#include "quench/SurfaceEntries.hlsli"
+#include "SolidEntries.hlsli"

@@ -246,6 +246,7 @@ private:
     std::vector<Drop> m_drops;
     std::vector<Link> m_links;
     std::vector<int> m_first, m_next; // the drops of each cell of the grid that finds neighbours
+    std::vector<char> m_floods;       // the blocks of cells that a sea can reach in this tick
     std::vector<int> m_firstLink, m_nextLink, m_moved;
     std::vector<float> m_flow;
     Edge m_edge{};
@@ -553,9 +554,29 @@ private:
         static constexpr int block = 8, parts_ = 3; // cells that share a direction, steps to a tick
         m_gives.assign(m_cells.size(), 0.f);
         double lost = 0;
+        // It gets no further than three cells in a tick, so only the blocks that hold some of it and those beside them
+        // are looked at.
+        const int across = (m_columns + block - 1) / block, down = (m_rows + block - 1) / block;
+        m_floods.assign(std::size_t(across * down), 0);
+        const auto cellsOf = [&](int b, auto&& f) { // until it returns false
+            const int bx = b % across * block, by = b / across * block;
+            for (int y = by; y < std::min(by + block, m_rows); ++y)
+                for (int x = bx; x < std::min(bx + block, m_columns); ++x)
+                    if (!f(index(x, y))) return;
+        };
+        for (int b = 0; b < across * down; ++b)
+            cellsOf(b, [&](std::size_t i) {
+                if (m_cells[i].film <= 0) return true;
+                const int bx = b % across, by = b / across;
+                for (int y = std::max(by - 1, 0); y <= std::min(by + 1, down - 1); ++y)
+                    for (int x = std::max(bx - 1, 0); x <= std::min(bx + 1, across - 1); ++x)
+                        m_floods[std::size_t(y * across + x)] = 1;
+                return false;
+            });
         for (int part = 0; part < parts_; ++part) {
             for (int by = 0; by < m_rows; by += block)
                 for (int bx = 0; bx < m_columns; bx += block) {
+                    if (!m_floods[std::size_t(by / block * across + bx / block)]) continue;
                     const P pull =
                         pulls(middle(std::min(bx + block / 2, m_columns - 1), std::min(by + block / 2, m_rows - 1)));
                     const float strong = glm::length(pull);
@@ -599,19 +620,26 @@ private:
                             hand(x, y + dy, out * (1.f - aside));
                         }
                 }
-            for (std::size_t i = 0; i < m_cells.size(); ++i) {
-                m_cells[i].film += m_gives[i];
-                m_gives[i] = 0;
-            }
+            for (int b = 0; b < across * down; ++b)
+                if (m_floods[std::size_t(b)])
+                    cellsOf(b, [&](std::size_t i) {
+                        m_cells[i].film += m_gives[i];
+                        m_gives[i] = 0;
+                        return true;
+                    });
         }
         m_sheet = 0;
-        for (auto& c : m_cells) {
-            if (c.film < 1.5e-3f) { // what is left of it is no thicker than breath
-                lost += c.film;
-                c.film = 0;
-            }
-            m_sheet = std::max(m_sheet, c.film);
-        }
+        for (int b = 0; b < across * down; ++b)
+            if (m_floods[std::size_t(b)])
+                cellsOf(b, [&](std::size_t i) {
+                    auto& c = m_cells[i];
+                    if (c.film < 1.5e-3f) { // what is left of it is no thicker than breath
+                        lost += c.film;
+                        c.film = 0;
+                    }
+                    m_sheet = std::max(m_sheet, c.film);
+                    return true;
+                });
         m_drained += lost * kCell;
         if (m_sheet <= 0) m_quiet = 100.f;
         // Its folds run where weight and wind pull it, at some metre a second.

@@ -79,4 +79,4 @@ QuenchSurface hull(QuenchSurfaceInput i) {
 #endif
 
 #define QUENCH_SURFACE hull
-#include "quench/SurfaceEntries.hlsli"
+#include "SolidEntries.hlsli"
