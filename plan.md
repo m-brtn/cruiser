@@ -24,17 +24,17 @@ of new and updated models and how to check it in the game.
 
 - [ ] **Finish the main menu.** Try the black menu and the live studio in the game.
   - [x] **Choose a craft and a departure.** Keep Start above Select Boat and Select Scene on desktop.
-  - [x] **Fit the menu to a phone.** Place the two selectors below the logo and keep Start and Settings
+  - [x] **Fit the menu to a phone.** Group the two selectors and keep Start and Settings
     on the home page. Put Back and Customize at the top of each picker. Browse at the bottom.
     Pinch to zoom the chart. [Phone controls](README.md#main-menu) · [Portrait](scenarios/menu_touch.txt) · [Landscape](scenarios/menu_touch_landscape.txt)
   - [x] **Choose the departure.** Pick open water on the relief map or chart and start in one craft.
     Keep the yard and its boats in place.
   - [x] **Float the craft in the studio.** Use the night lights at berth, animate the selection and close
     the progress bar before the squares turn.
-  - [x] **Share the studio water and navigation.** Float the twin sails without lettering on the home page.
-    Follow the reflected light on clear glass in [four close passes](scenarios/menu_emblem.txt).
-    [Move one camera across the pool](scenarios/menu_transition.txt) and let the player turn back partway.
-    Keep the sails and their reflection until both are out of frame.
+  - [x] **Share the studio water and navigation.** Keep [one view of the water](scenarios/menu_pool.txt)
+    on Home and Select Boat. Hold the camera on Home while the water moves. Show the selected craft
+    in place and pause its camera track on Back. [Travel to Settings](scenarios/menu_transition.txt)
+    across the pool and let the player turn back partway.
     Switch boats directly. Ease only pitch and distance about the new opening shot's fixed target.
     Keep the studio water empty in Settings. Show a full-screen map in Select Scene.
     Change maps with the arrows and keep the view steady on hover.

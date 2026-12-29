@@ -70,7 +70,7 @@ private:
     quench::Result<void> makePage(quench::gpu::Device& device, quench::gpu::TextureFormat format);
     void go(State state);
     void layout(const quench::app::App& app);
-    void layoutPhone(quench::ui::Rect safe);
+    void layoutPhone(quench::ui::Rect safe, quench::ui::Rect homeArea);
     glm::vec2 studioView() const;
     void choose(quench::app::App& app);
     void act(quench::app::App& app, int item, int part, int way);
@@ -166,7 +166,6 @@ private:
     Sizes m_size;
     float m_waveUnit = 1.f; // of the squares, which grow with the window
     glm::vec2 m_window{0};
-    glm::vec2 m_sails{}; // focal point of the studio pass in fractions of the window
     bool m_rows = false; // an option's name and values in one line
     std::array<quench::ui::Rect, Cards> m_cards{};
     std::array<quench::ui::Rect, kCells> m_arrows{};

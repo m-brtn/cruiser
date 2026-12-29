@@ -34,12 +34,12 @@ public:
     explicit BoatShow(quench::app::App& app);
     ~BoatShow();
     quench::Result<void> init(quench::app::App& app);
-    static constexpr int empty = -1, emblem = -2, chart = -3;
-    void update(int destination, float dt, bool customize, int paint);
+    static constexpr int empty = -1, chart = -2;
+    void update(int destination, bool home, float dt, bool customize, int paint);
     void conditions(quench::app::App& app, const DepartureWeather* weather, int location, glm::vec2 origin, float dt);
     const ConditionsView* conditions() const;
     float overview() const;
-    void render(quench::app::Frame& frame, glm::vec2 preview, glm::vec2 sails);
+    void render(quench::app::Frame& frame, glm::vec2 preview);
     bool ready() const;
     int displayedBoat() const;
     float distance() const;
@@ -48,9 +48,6 @@ public:
     bool canRender() const;
     float travel() const;
     float cameraX() const;
-    bool emblemInView() const;
-    bool showingEmblem() const;
-    int emblemShot() const;
     float time() const;
     unsigned litCircuits() const;
     bool failed() const;

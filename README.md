@@ -391,18 +391,16 @@ click or a tap. Focus brightens the button background while the label and icons 
 Focus turns **Start** mint and **Quit** pink. A press briefly compresses the button. The hit areas stay in place.
 **Start** has focus when the menu opens. On desktop, **Settings** and **Quit** sit at the bottom left.
 Escape quits from the first page. Phones leave **Quit** to the system.
-On a phone, choose a boat and a scene below the logo. **Start** and **Settings** are at the bottom
+On a phone, the boat and scene selectors sit together. **Start** and **Settings** are at the bottom
 of the home page. In either picker, browse with the bottom arrows and tap **Customize** at the top
 right to make changes. The chevron at the top left takes you back with your choices.
-On the home page the camera follows the edges of the [twin sails](assets_src/menu/CREDITS.md)
-in four close passes. The clear glass shifts the ripples and their reflections
-across both sails. The polished edges catch the studio lights. Refraction uses
-the current view of the pool and fades where the ray would leave the picture.
-Settings looks out across the empty water. A craft appears in **Select Boat**.
-The map fills the screen in **Select Scene**.
-From the sails the camera travels over the water to the boat or, in the
-opposite direction, to the open water in **Settings**. You can turn back
-partway. The arrows switch craft directly. The camera eases to the new
+Home and **Select Boat** share the same water, lights and camera. Home holds
+the camera still while the water moves. Open **Select Boat** and the craft
+appears in place. **Back** removes it and holds the last view until you return.
+The camera travels across the pool to **Settings**. You can turn back partway.
+**Select Scene** opens the full-screen chart.
+
+The arrows switch craft directly. The camera eases to the new
 craft's opening pitch and distance around a fixed point before its normal
 shots play. The chart uses a short moving dissolve.
 

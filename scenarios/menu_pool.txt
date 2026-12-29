@@ -1,0 +1,61 @@
+# Home holds the same water and lens as Jet 190 before its first shot.
+until menu_water == 1 60
+expect show_lamps == 0
+expect show_boat == -1
+expect menu_camera_x > 3.49
+expect menu_camera_x < 3.51
+capture home.png
+wait 4
+expect show_time == 0
+expect menu_camera_x > 3.49
+expect menu_camera_x < 3.51
+capture ripples.png
+click @boat
+until show_ready == 1 60
+expect menu_transition == 1
+expect menu_dissolve == 0
+expect menu_camera_x > 3.49
+expect menu_camera_x < 3.55
+expect show_boat == 2
+expect show_lamps == 26
+capture first.png
+wait 1.6
+expect menu_camera_x > 4.3
+expect menu_camera_x < 4.45
+capture moving.png
+click @back
+until menu_page == 0 1
+wait .1
+expect menu_transition == 1
+expect show_boat == -1
+expect show_lamps == 0
+expect menu_camera_x > 4.3
+expect menu_camera_x < 4.45
+capture still.png
+wait 1
+click @boat
+until show_ready == 1 60
+expect menu_transition == 1
+expect menu_camera_x > 4.3
+expect menu_camera_x < 4.5
+capture resumed.png
+click @back
+until menu_page == 0 1
+click @settings
+until menu_settings == 1 1
+until menu_transition >= .5 2
+expect menu_dissolve == 0
+capture crossing.png
+until menu_transition == 1 2
+expect menu_camera_x > 26.2
+expect menu_camera_x < 27
+expect menu_water == 1
+capture settings.png
+click @back
+until menu_settings == 0 1
+until menu_transition == 1 2
+expect show_boat == -1
+expect menu_camera_x > 3.49
+expect menu_camera_x < 3.51
+capture return.png
+quit

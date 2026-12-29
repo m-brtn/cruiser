@@ -134,7 +134,8 @@ wait .05
 mouse @start
 wait .2
 expect menu_focus == 0
-expect menu_emblem == 1
+expect menu_water == 1
+expect show_boat == -1
 capture start.png
 click @start
 wait .08
