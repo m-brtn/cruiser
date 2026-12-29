@@ -125,6 +125,8 @@ private:
     glm::uvec2 m_paneSize{}, m_mapSize{}, m_cellSize{}, m_behindSize{};
     bool m_failed = false;
     std::vector<P> m_places; // of the links, as they are drawn
+    std::vector<float> m_widths, m_heightsOf;
+    std::vector<int> m_from; // the link before each
 
     bool upload(quench::gpu::CommandBuffer& commands, std::array<std::uint32_t, panes>& count) {
         using namespace quench::gpu;
@@ -156,11 +158,39 @@ private:
                 const int a = streams[i].next, b = a >= 0 ? streams[std::size_t(a)].next : -1;
                 if (b >= 0) m_places[std::size_t(a)] = .5f * streams[std::size_t(a)].at + .25f * (streams[i].at + streams[std::size_t(b)].at);
             }
+            // What a link shows is evened out with its neighbours.
+            m_widths.assign(streams.size(), 0.f);
+            m_heightsOf.assign(streams.size(), 0.f);
+            for (std::size_t i = 0; i < streams.size(); ++i) {
+                m_widths[i] += .5f * streams[i].wide;
+                m_heightsOf[i] += .5f * WetPane::height(streams[i]);
+                const std::size_t k = streams[i].next >= 0 ? std::size_t(streams[i].next) : i;
+                m_widths[i] += .25f * streams[k].wide;
+                m_heightsOf[i] += .25f * WetPane::height(streams[k]);
+            }
+            m_from.assign(streams.size(), -1);
+            for (std::size_t i = 0; i < streams.size(); ++i)
+                if (streams[i].next >= 0 && streams[i].volume > 0) {
+                    int& from = m_from[std::size_t(streams[i].next)];
+                    if (from < 0 || streams[std::size_t(from)].volume < streams[i].volume) from = int(i); // the main one
+                }
+            for (std::size_t i = 0; i < streams.size(); ++i) {
+                const std::size_t k = m_from[i] >= 0 ? std::size_t(m_from[i]) : i;
+                m_widths[i] += .25f * streams[k].wide;
+                m_heightsOf[i] += .25f * WetPane::height(streams[k]);
+            }
+            // Water never runs down evenly: swellings travel along it (an estimate of their size and speed).
+            const auto swells = [&](const WetPane::Link& l) {
+                return 1.f + .24f * WetPane::height(l) * WetPane::patch(P(float(l.seed & 255u), l.at.y * 46.f + clock * 11.f));
+            };
             for (std::size_t i = 0; i < streams.size(); ++i) {
                 const auto& l = streams[i];
                 if (l.volume <= 0 || l.next < 0) continue;
                 const auto& next = streams[std::size_t(l.next)];
-                if (next.volume > 0) piece(m_places[i], m_places[std::size_t(l.next)], l.wide, next.wide, WetPane::height(l), WetPane::height(next));
+                if (next.volume > 0) {
+                    const float here = swells(l), there = swells(next);
+                    piece(m_places[i], m_places[std::size_t(l.next)], m_widths[i] * here, m_widths[std::size_t(l.next)] * there, std::min(m_heightsOf[i] * here, 1.4f), std::min(m_heightsOf[std::size_t(l.next)] * there, 1.4f));
+                }
             }
             for (const auto& d : water.drops())
                 if (d.feeds >= 0) {

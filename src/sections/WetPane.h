@@ -50,6 +50,7 @@ public:
         int next = none;
         std::uint32_t seed = 0; // of the drop that has laid it
         bool headed = false;    // a drop runs before it and takes what comes
+        char rim = 0;           // 1: along a side of what a blade wipes, 2: along the foot of it
     };
     static constexpr int none = -1, over = -2; // where a stream ends: on the glass, over its edge
     // What cannot be told apart, in cells of `cell` metres.
@@ -82,9 +83,9 @@ public:
     // on a disc of 1.2 mm radius.
     static constexpr float foot = 1.2f;
     static float radius(float volume) { return 1e-3f * foot * std::cbrt(std::max(volume, 0.f)); } // m
-    // Half the width of a stream. It lies flatter than a drop, as glass that is wet already draws it out.
     // How much of its full height a stream of this width has left.
     static float height(const Link& l) { return std::min(l.volume / (1e3f * link) * 3.35e-6f / std::max(l.wide * l.wide, 1e-12f), 1.f); }
+    // Half the width of a stream. It lies flatter than a drop, as glass that is wet already draws it out.
     static float halfWidth(float volume) { return 1e-3f * std::min(1.83f * std::sqrt(std::max(volume, 0.f) / (1e3f * link)), 5.f); }
 
     WetPane() = default;
@@ -195,6 +196,21 @@ public:
         return in;
     }
 
+    // Glass is never the same everywhere: salt and fingers hold a drop here and let it go there. Smooth, -1 to 1.
+    static float patch(P p) {
+        const auto corner = [](int x, int y) {
+            std::uint32_t h = std::uint32_t(x) * 374761393u + std::uint32_t(y) * 668265263u;
+            h = (h ^ (h >> 13)) * 1274126177u;
+            return float((h ^ (h >> 16)) & 0xffffu) / 32767.5f - 1.f;
+        };
+        const P f = glm::floor(p);
+        P t = p - f;
+        t = t * t * (3.f - 2.f * t);
+        const int x = int(f.x), y = int(f.y);
+        return glm::mix(glm::mix(corner(x, y), corner(x + 1, y), t.x),
+                        glm::mix(corner(x, y + 1), corner(x + 1, y + 1), t.x), t.y);
+    }
+
 private:
     std::vector<P> m_outline;
     P m_low{}, m_high{};
@@ -245,21 +261,6 @@ private:
     bool inside(P p) const {
         if (p.x < m_low.x || p.y < m_low.y || p.x >= m_high.x || p.y >= m_high.y) return false;
         return m_inside[index(column(p.x), row(p.y))] != 0;
-    }
-
-    // Glass is never the same everywhere: salt and fingers hold a drop here and let it go there. Smooth, -1 to 1.
-    static float patch(P p) {
-        const auto corner = [](int x, int y) {
-            std::uint32_t h = std::uint32_t(x) * 374761393u + std::uint32_t(y) * 668265263u;
-            h = (h ^ (h >> 13)) * 1274126177u;
-            return float((h ^ (h >> 16)) & 0xffffu) / 32767.5f - 1.f;
-        };
-        const P f = glm::floor(p);
-        P t = p - f;
-        t = t * t * (3.f - 2.f * t);
-        const int x = int(f.x), y = int(f.y);
-        return glm::mix(glm::mix(corner(x, y), corner(x + 1, y), t.x),
-                        glm::mix(corner(x, y + 1), corner(x + 1, y + 1), t.x), t.y);
     }
 
     int home(P p) const { return (row(p.y) / coarse) * m_wide + column(p.x) / coarse; }
@@ -507,7 +508,7 @@ private:
     void run(P pull, P drag) {
         const std::size_t count = m_links.size();
         m_flow.assign(count, 0.f);
-        static const float keeps = std::exp(-tick / 1.6f); // an estimate
+        static const float keeps = std::exp(-tick / 1.6f), holds_ = std::exp(-tick / 5.f); // estimates
         for (std::size_t i = 0; i < count; ++i) {
             Link& l = m_links[i];
             if (l.volume <= 0) continue;
@@ -517,17 +518,19 @@ private:
                 if (far > 1e-5f) l.way = to / far;
             }
             const float section = l.volume / (1e3f * link), full = halfWidth(l.volume); // mm², m
-            l.wide = std::max(full, l.wide * keeps);
+            // Where a blade has just rubbed, the water lies flatter still.
+            l.wide = std::max(full * (l.rim ? 1.45f : 1.f), l.wide * (l.rim ? holds_ : keeps));
             const P force = pull * (1e-3f * section) + drag * (1e3f * l.wide); // N/m
             // A film runs with the square of its height, so a full stream runs fast and a thin one hardly.
             const float flat = full / std::max(l.wide, 1e-6f);
             const float speed = std::clamp(48.f * glm::dot(force, l.way) * flat * flat, 0.f, 1.2f);
-            m_flow[i] = std::max(l.volume - .15f, 0.f) * std::min(speed * tick / link, .5f);
-            // Its surface pulls it level, so full and empty pieces do not take turns.
-            if (l.next >= 0) m_flow[i] += .16f * (l.volume - m_links[std::size_t(l.next)].volume);
+            // No more than a third in a tick, and its surface pulls it level. With more of either, full and empty pieces take turns.
+            m_flow[i] = std::max(l.volume - .15f, 0.f) * std::min(speed * tick / link, .33f);
+            if (l.next >= 0) m_flow[i] += .15f * (l.volume - m_links[std::size_t(l.next)].volume);
             // Across its way the edge holds it, but not everywhere as well. There it breaks out and runs down a new way.
             const float side = std::abs(force.x * l.way.y - force.y * l.way.x);
-            const bool weak = patch(l.at * 34.f + 11.f) > .5f || (section > 8.f && chance() < .01f);
+            // Along the side of a wiped field the glass is dry on one hand: there the water keeps to its line.
+            const bool weak = l.rim != 1 && (patch(l.at * (l.rim ? 15.f : 34.f) + 11.f) > .5f || (section > 8.f && chance() < .01f));
             if (weak && side > .6f * tension * clings && !l.headed && l.volume > startsAt && m_drops.size() < most) {
                 const float part = .7f * l.volume;
                 l.volume -= part;
@@ -573,7 +576,7 @@ private:
             l.volume -= loss;
             m_dried += loss;
             m_cells[index(column(l.at.x), row(l.at.y))].wet = 1;
-            const bool stays = l.volume > .55f || l.headed;
+            const bool stays = l.volume > (l.rim ? .3f : .55f) || l.headed;
             if (!stays) m_cells[index(column(l.at.x), row(l.at.y))].beads += l.volume + l.waits;
             m_moved[i] = stays ? int(n) : none;
             if (stays) m_links[n++] = l;
@@ -706,7 +709,7 @@ private:
         });
         for (auto& l : m_links) {
             if (l.volume + l.waits <= 0) continue;
-            const float s = met(l.at, .5f * l.wide);
+            const float s = met(l.at, l.rim ? 0.f : .5f * l.wide);
             if (s < 0) continue;
             carry(s, l.volume + l.waits);
             l.volume = l.waits = 0; // thin() takes it out of its stream
@@ -745,18 +748,19 @@ private:
         m_foot = 0;
         for (int i = 1; i <= count; ++i) {
             P p = glm::mix(from, at, float(i) / float(count));
-            p.y -= .0012f * (1.f + patch(p * 60.f + m_time));
+            p.y -= .0014f * (1.f + patch(P(p.x * 45.f, 3.f)));
             if (!inside(p)) {
                 m_drained += part;
                 m_arc = none;
                 continue;
             }
-            if (const int k = stream(p, .003f, m_arcSeed); k >= 0) { // from the stroke before
+            if (const int k = stream(p, .005f, m_arcSeed); k >= 0) { // from the stroke before
                 m_links[std::size_t(k)].volume += part;
                 m_arc = k;
                 continue;
             }
             const int to = lay(p, way, part, m_arcSeed);
+            m_links[std::size_t(to)].rim = 2;
             if (m_arc >= 0 && m_links[std::size_t(m_arc)].next == none && !m_links[std::size_t(m_arc)].headed) {
                 // It runs downhill along the edge, whichever way the blade went.
                 const bool on = glm::dot(m_pull, p - m_links[std::size_t(m_arc)].at) > 0;
@@ -775,17 +779,39 @@ private:
     }
     // It turns round or stops: the water it has pushed stays there as a stream along the wiped edge.
     void release(const Edge& at, P e, P n, float length) {
-        // What stands there from the stroke before runs together with it.
-        for (auto& l : m_links) {
+        const int count = std::max(int(length / link), 1);
+        const auto there = [&](const Link& l) { // m along the blade, below 0: not in front of it
             const P to = l.at - at.low;
             const float s = glm::dot(to, e), ahead = float(m_side) * glm::dot(to, n);
-            if (l.volume <= 0 || s < 0 || s > length || ahead < -.002f || ahead > .009f) continue;
-            m_carried[std::size_t(std::min(int(s / length * bins), bins - 1))] += l.volume + l.waits;
-            l.volume = l.waits = 0;
-        }
+            return l.volume > 0 && s <= length && ahead > -.002f && ahead < .015f ? s : -1.f;
+        };
+        const auto brings = [&](float s) {
+            const float share = s / length, bin = share * float(bins) - .5f;
+            const int k = std::clamp(int(bin), 0, bins - 2);
+            return std::max(glm::mix(m_carried[std::size_t(k)], m_carried[std::size_t(k + 1)], std::clamp(bin - float(k), 0.f, 1.f)), .02f);
+        };
         float all = m_foot;
         for (float v : m_carried) all += v;
-        const int count = std::max(int(length / link), 1);
+        // The stream from the stroke before still stands there: it takes the water in and swells.
+        int stand = 0;
+        float shares = 0;
+        for (const auto& l : m_links)
+            if (const float s = l.rim == 1 ? there(l) : -1.f; s >= 0) ++stand, shares += brings(s);
+        if (stand > count * 3 / 4) {
+            for (auto& l : m_links)
+                if (const float s = l.rim == 1 ? there(l) : -1.f; s >= 0) l.volume += all * brings(s) / shares;
+            m_carried = {};
+            m_foot = 0;
+            return;
+        }
+        // Whatever else is there runs together with it.
+        for (auto& l : m_links) {
+            const float s = there(l);
+            if (s < 0) continue;
+            m_carried[std::size_t(std::min(int(s / length * bins), bins - 1))] += l.volume + l.waits;
+            all += l.volume + l.waits;
+            l.volume = l.waits = 0;
+        }
         if (all > .6f * float(count) && m_links.size() + std::size_t(count) < links) {
             // From the end that the water comes from. The blade has shaken a little, so it is no ruled line.
             const bool up = glm::dot(m_pull, e) > 0;
@@ -794,10 +820,8 @@ private:
             for (int i = 0; i < count; ++i) {
                 const float share = (float(up ? i : count - 1 - i) + .5f) / float(count);
                 const P p = at.low + e * (share * length) +
-                            n * (float(m_side) * (.0035f + .0016f * patch(P(share * 9.f, m_time)) + .0007f * patch(P(share * 31.f, m_time))));
-                const float bin = share * float(bins) - .5f;
-                const int k = std::clamp(int(bin), 0, bins - 2);
-                const float v = std::max(glm::mix(m_carried[std::size_t(k)], m_carried[std::size_t(k + 1)], std::clamp(bin - float(k), 0.f, 1.f)), .3f);
+                            n * (float(m_side) * (.0065f + .0030f * patch(P(share * 6.f, m_time)) + .0010f * patch(P(share * 21.f, m_time))));
+                const float v = std::max(brings(share * length), .3f);
                 m_flow.resize(std::size_t(count));
                 m_flow[std::size_t(i)] = v;
                 if (!inside(p)) {
@@ -805,6 +829,7 @@ private:
                     continue;
                 }
                 const int to = lay(p, up ? e : -e, v, seed);
+                m_links[std::size_t(to)].rim = 1;
                 if (last >= 0) m_links[std::size_t(last)].next = to;
                 last = to;
             }
