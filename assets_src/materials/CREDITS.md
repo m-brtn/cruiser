@@ -62,12 +62,12 @@ relative light transmission through the plies in alpha. The mesh remains opaque
 and double-sided. The same Saltwind terms apply to all eight maps.
 
 The 4096 × 1024 sRGB `marine_console.png` is the [Saltwind dual helm](https://github.com/m-brtn/saltmarsh/blob/main/Library/helm_faces.py).
-It contains earlier Pilot and Angler displays, the radio faceplate, lockstitch and blind stamp
+It contains earlier Gale 38 and Angler displays, the radio faceplate, lockstitch and blind stamp
 for the wheelhouse covers, shared Jet 190 dial scales, numeral masks and the original
 registration art at native resolution. It ships
 under the same terms as the boat packs, without font files. See the [UV layout](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/profile.json).
 
-Pilot's two helms share the 2048 × 1024 sRGB [tachometer sheet](https://github.com/m-brtn/saltmarsh/blob/97f49ea3527704e8a738a13bbc2769ac7402422a/Library/helm_faces.py)
+The two helms on Gale 38 share the 2048 × 1024 sRGB [tachometer sheet](https://github.com/m-brtn/saltmarsh/blob/97f49ea3527704e8a738a13bbc2769ac7402422a/Library/helm_faces.py)
 `marine_pilot_tach.png` from the same artist under the same terms. Each 1024 px
 square covers a 104 mm face. The PORT and STBD legends use Avenir Next Bold.
 The DIN Alternate Bold numerals mark a 0–3000 rpm scale based on the
@@ -87,7 +87,7 @@ Two further Saltwind pairs use the same terms. The [rubber profiles](https://git
 share the 360 mm tile `marine_pilot_belting_{a,n}.png`. Both [boarding marks](https://github.com/m-brtn/saltmarsh/blob/db5cbecdfe286fd38142e4c97e1a46f10a54113c/Detail/Surfaces/Marine/pilot_boarding.py)
 use `marine_pilot_boarding_{a,n}.png` covering 1.20 × 2.40 m. All four
 levels use the same sRGB pigment, linear tangent normal and full mip chain.
-See [Pilot](../../devlog/2026-12-29.md#pilot)
+See [Gale 38](../../devlog/2026-12-29.md#pilot)
 for the materials, reference sizes and notes on their installation.
 
 [Saltwind analogue scales](https://github.com/m-brtn/saltmarsh/blob/main/Library/helm_scales.py)
@@ -190,13 +190,15 @@ has the racing stripes above the blue name on its sheet.
 [Apex and Mint](https://github.com/m-brtn/saltmarsh/blob/bc70990/Detail/Surfaces/Liveries/squall-apex.svg)
 share a sheet with two ink colours set in the original Avenir Next Bold Italic.
 
-Pilot's [`pilot-carbon.png`](https://github.com/m-brtn/saltmarsh/blob/db5cbecdfe286fd38142e4c97e1a46f10a54113c/Detail/Surfaces/Liveries/pilot-carbon.svg)
+The [`pilot-carbon.png`](https://github.com/m-brtn/saltmarsh/blob/da3c49f84a006afc9d304618081c84db4247d75c/Detail/Surfaces/Liveries/pilot-carbon.svg) sheet for Gale 38
 contains four 2048 × 512 side elevations for Carbon,
 Marigold, Breakwater and Sea Green. The wheelhouse roof picks up its colour
 from each elevation. The five finishes share the 2048 × 1024 Arial Bold
-[wheelhouse and rescue equipment print](https://github.com/m-brtn/saltmarsh/blob/db5cbecdfe286fd38142e4c97e1a46f10a54113c/Detail/Surfaces/Liveries/pilot-sign.svg)
+[wheelhouse and rescue equipment print](https://github.com/m-brtn/saltmarsh/blob/da3c49f84a006afc9d304618081c84db4247d75c/Detail/Surfaces/Liveries/pilot-sign.svg)
 in `pilot-sign.png` and the fleet registration sheet on each
-bow. Both sides read left to right. No font files ship with the game.
+bow. PORT, the Ternwick mark and GALE 38 read left to right on both sides.
+The lifebuoys and the raft identify the boat and her home port, SALTBAY.
+No font files ship with the game.
 
 From the catalog root, run `sh Detail/Surfaces/Liveries/export.sh /absolute/path/to/cruiser/assets_src/materials/liveries`
 with Python 3 and librsvg. The game cooks the exported sheets with their mip chains.

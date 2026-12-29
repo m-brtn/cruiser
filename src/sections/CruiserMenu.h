@@ -131,7 +131,7 @@ class CruiserMenu {
     std::optional<std::uint64_t> draggingFinger;
     static constexpr const char* routes[]{"Day",      "Dawn",    "Storm",   "Night",       "Saltbay",
                                           "Bowrider", "Yacht",   "Cay 172", "Fastback GT", "Jet 190",
-                                          "Sloop 22", "Tiki 26", "Spark 90", "Pilot", "Angler", "Thunder", "Squall 33"};
+                                          "Sloop 22", "Tiki 26", "Spark 90", "Gale 38", "Angler", "Thunder", "Squall 33"};
     int focus = 0;
     static constexpr const char* showerNames[]{"Off", "Now and then", "Often"};
     int showerRow() const { return showerChoice && isles && !strategy && !onCall ? switchRow + int(elsewhere) : -1; }

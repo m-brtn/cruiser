@@ -246,13 +246,13 @@ lights. Each pane is a member of its own, because blended glass sorts by
 instance. The roof's glass and its arms move as one. The carriages are a member of
 their own: their pins lift the glass out of its opening before it slides.
 
-The [Saltwind Pilot launch](https://github.com/m-brtn/saltmarsh/tree/b41585c5b239748544ff127ed6bc1555d76858f8/Library/packs/pilot-boat)
+The [Ternwick Gale 38 in the Saltwind catalog](https://github.com/m-brtn/saltmarsh/tree/da3c49f84a006afc9d304618081c84db4247d75c/Library/packs/pilot-boat)
 has 47 members at each of four levels. The game places the two shaft lines,
 rudders, aerials, wheelhouse, flybridge, individual panes and nine parked
-[wiper members](https://github.com/m-brtn/saltmarsh/blob/b41585c5b239748544ff127ed6bc1555d76858f8/Library/packs/pilot-boat/WIPERS.md)
+[wiper members](https://github.com/m-brtn/saltmarsh/blob/da3c49f84a006afc9d304618081c84db4247d75c/Library/packs/pilot-boat/WIPERS.md)
 at their supplied datums. The [access table](pilot-boat-access.json) retains
 the hinge, glass and opening dimensions of the weather door and both covers.
-The [six seats](https://github.com/m-brtn/saltmarsh/blob/b41585c5b239748544ff127ed6bc1555d76858f8/Detail/Boats/pilot_seat.py)
+The [six seats](https://github.com/m-brtn/saltmarsh/blob/da3c49f84a006afc9d304618081c84db4247d75c/Detail/Boats/pilot_seat.py)
 share the marine vinyl, braid and Squall trim sheets. Separate material names
 keep the five sheltered seats dry. Both helms share the instruments and the radio lead
 with its joints. The stowed lift extends beyond the moulded hull. The

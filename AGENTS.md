@@ -190,7 +190,7 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 
 - Each helm has two onboard views in Free cruise. From chase, V cycles
   through the driver's eyes and the overview at each helm, then back to chase.
-  Use `HelmViews` for the sequence. Pilot goes through the wheelhouse pair
+  Use `HelmViews` for the sequence. Gale 38 goes through the wheelhouse pair
   before the flybridge pair. C goes directly to chase. Keep the same cycle
   on the gamepad and the touch view button.
 - The first view is the driver's eyes, always behind the actual wheel, bars
@@ -211,7 +211,7 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   seats and roof stay clear of the eye and the panel remains legible.
   Run water_seats, water_dials, water_instruments and water_jet_helm.
   At multiple stations also check the switch under way, the enclosed and
-  open sound mixes, and dry soles from both pairs of views. For Pilot run
+  open sound mixes, and dry soles from both pairs of views. For Gale 38 run
   water_pilot_views, water_pilot_console, water_pilot_sound, water_pilot_surfaces,
   isles_pilot and isles_pilot_rain. Look back through the side windows at
   the soles during the immersion test. At the landing, look for spray through
@@ -489,7 +489,7 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   and the correspondence between its tachometer and sound source. Check
   the lever and wheel sweep against the seats and armrests at every LOD.
 - In Free cruise, select Angler and press V once. Compare port, centre
-  and starboard readings at idle and under power, then switch to Pilot
+  and starboard readings at idle and under power, then switch to Gale 38
   and check that the extra voices stop. The scenarios are
   `water_instruments`, `water_audio` and `water_triple`.
 

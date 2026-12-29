@@ -157,7 +157,7 @@ namespace wx = quench::weather;
 
 using strategy::Vessel;
 constexpr std::array<const char*, 11> kModels{"Bowrider", "Sport cruiser", "Motor yacht", "Jet 190",
-                                             "Sloop 22", "Tiki 26",       "Spark 90", "Pilot", "Angler", "Thunder", "Squall 33"};
+                                             "Sloop 22", "Tiki 26",       "Spark 90", "Gale 38", "Angler", "Thunder", "Squall 33"};
 
 enum class View : int {
     Lagoon,
@@ -8296,7 +8296,7 @@ private:
             m_playerAngler = scene.addMaterial(anglerPaint(true));
             m_pilotFinish = scene.addMaterial(pilotPaint());
             if (m_pilotTach) {
-                m_pilotPlotter.buildPanel(scene, bridge, "Pilot chart and instruments", BridgeDisplay::pilotPage);
+                m_pilotPlotter.buildPanel(scene, bridge, "Gale 38 chart and instruments", BridgeDisplay::pilotPage);
                 m_pilotPlotter.panel.textures[2] = m_pilotTach->texture();
                 m_pilotPlotter.sheet(scene, m_pilotChart->texture());
             }

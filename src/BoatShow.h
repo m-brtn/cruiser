@@ -26,21 +26,24 @@ inline constexpr const char* pilotWipers[] = {
     "pilot-boat-wiper-arm-centre", "pilot-boat-wiper-link-centre", "pilot-boat-wiper-blade-centre",
     "pilot-boat-wiper-arm-stbd", "pilot-boat-wiper-link-stbd", "pilot-boat-wiper-blade-stbd"};
 
+// Row order in the studio atlas from tools/assets/import_menu_marks.py.
+enum class ShowMark { Saltwind, Cay, Bluefin, Ternwick, Count, None };
 struct ShowBoat {
     ShowModel model;
+    ShowMark mark;
     const char *route, *name, *kind, *length, *beam, *drive;
     float scale;
 };
 inline constexpr ShowBoat showBoats[]{
-    {ShowModel::Sport, "day", "Sport Cruiser", "Motor cruiser", "14.99 m", "4.17 m", "Twin sterndrives", 1.5f},
-    {ShowModel::Cay, "cay172", "Cay 172", "Floatplane", "8.46 m", "10.89 m", "Propeller", 1.15f},
-    {ShowModel::Jet, "jet", "Jet 190", "Runabout", "5.80 m", "2.40 m", "Waterjet", .65f},
-    {ShowModel::Bowrider, "bowrider", "Bowrider", "Runabout", "6.55 m", "2.59 m", "Rivaro 200", .69f},
+    {ShowModel::Sport, ShowMark::Saltwind, "day", "Sport Cruiser", "Motor cruiser", "14.99 m", "4.17 m", "Twin sterndrives", 1.5f},
+    {ShowModel::Cay, ShowMark::Cay, "cay172", "Cay 172", "Floatplane", "8.46 m", "10.89 m", "Propeller", 1.15f},
+    {ShowModel::Jet, ShowMark::Bluefin, "jet", "Jet 190", "Runabout", "5.80 m", "2.40 m", "Waterjet", .65f},
+    {ShowModel::Bowrider, ShowMark::Bluefin, "bowrider", "Bowrider", "Runabout", "6.55 m", "2.59 m", "Rivaro 200", .69f},
 #if !CRUISER_ISLES_ONLY
-    {ShowModel::Squall, "squall", "Squall 33", "Cabin RIB", "10.29 m", "2.90 m", "2 × 400 hp", 1.f},
-    {ShowModel::Pilot, "pilot", "Pilot", "Pilot launch", "11.70 m", "4.10 m", "Twin shafts", 1.22f},
+    {ShowModel::Squall, ShowMark::Saltwind, "squall", "Squall 33", "Cabin RIB", "10.29 m", "2.90 m", "2 × 400 hp", 1.f},
+    {ShowModel::Pilot, ShowMark::Ternwick, "pilot", "Gale 38", "All-weather launch", "11.70 m", "4.10 m", "Twin shafts", 1.22f},
 #endif
-    {ShowModel::Angler, "angler", "Angler", "Centre console", "9.53 m", "2.78 m", "Triple outboards", 1.f},
+    {ShowModel::Angler, ShowMark::None, "angler", "Angler", "Centre console", "9.53 m", "2.78 m", "Triple outboards", 1.f},
 };
 
 class BoatShow {

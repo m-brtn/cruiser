@@ -1050,11 +1050,6 @@ void MainMenu::drawMenu(Canvas& c) {
     }
     const auto& boat = showBoats[m_boat];
     const bool plane = boat.model == ShowModel::Cay;
-    const auto logo = [&](int row, Point at, float width) {
-        const Point size(width, width * 320 / 1024);
-        c.image(app::imguiTexture(m_makers), Rect::at(at - Point(0, .5f * size.y), size), kWhite, {0, row / 3.f},
-                {1, (row + 1) / 3.f});
-    };
     constexpr const char* labels[]{"Start", "Select Boat", "Select Scene", "Settings", "Quit"};
     constexpr const char* scenes[]{"Great Bay", "Archipelago", "City"};
     for (int i = 0; i < navItems(); ++i) {
@@ -1131,13 +1126,16 @@ void MainMenu::drawMenu(Canvas& c) {
                            DepartureWeather::skyNames[weather.sky]));
         return;
     }
-    const bool bluefin = boat.model == ShowModel::Bowrider || boat.model == ShowModel::Jet;
-    // The pilot launch has no identified builder in the catalogue.
     const float mark = std::clamp(.5f * m_titleSize, 19 * u, 31 * u);
-    const bool maker = boat.model != ShowModel::Pilot && boat.model != ShowModel::Angler;
+    const bool maker = boat.mark != ShowMark::None;
     if (maker) {
-        const float width = mark * (bluefin || plane ? 3.68f : 6.54f);
-        logo(bluefin ? 2 : plane ? 1 : 0, m_title + Point(-width / 32, mark * .5f), width);
+        const bool wide = boat.mark == ShowMark::Saltwind || boat.mark == ShowMark::Ternwick;
+        const float width = mark * (wide ? 6.54f : 3.68f);
+        const Point size(width, width * 320 / 1024);
+        const Point at = m_title + Point(-width / 32, .5f * (mark - size.y));
+        constexpr float rows = float(ShowMark::Count);
+        const float row = float(boat.mark);
+        c.image(app::imguiTexture(m_makers), Rect::at(at, size), kWhite, {0, row / rows}, {1, (row + 1) / rows});
     }
     const Point title = m_title + Point(0, maker ? mark + .12f * m_titleSize : 0);
     drawTitle(c, title, boat.name);

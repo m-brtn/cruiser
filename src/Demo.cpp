@@ -1232,7 +1232,7 @@ constexpr const char* kHelp =
     "  --bowrider              start on the small outboard boat\n"
     "  --spark                 drive the two-seat Spark 90 watercraft\n"
     "  --rescue                Last Light, rescue calls by air and sea from Saltwind harbour\n"
-    "  --angler, --pilot       take the Angler or the Pilot from its berth in the bay\n"
+    "  --angler, --pilot       take the Angler or the Ternwick Gale 38 from its berth in the bay\n"
     "  --squall                take the Squall 33, the inflatable with twin outboards, from her berth in the bay\n"
     "  --thunder               drive Thunder offshore (hold Shift with throttle for turbo)\n"
     "  --jet, --sloop, --tiki   Jet 190, Sloop 22 or Tiki 26. G toggles sails, Q/E trim sheets, W/S motor\n"

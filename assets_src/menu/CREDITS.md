@@ -8,9 +8,10 @@ The boats use the [game's models](../vessels/CREDITS.md).
 The [music and button sounds](../sounds/CREDITS.md#main-menu) ship with the native game.
 
 The maker marks in `makers.png` use the [Saltwind, Bluefin and Cay Aircraft artwork](https://github.com/m-brtn/cruiser-site/tree/5451a1e/content/brands).
-The dark lettering is lighter against the studio. The accent colours come from the originals.
-Export them with `python3 tools/assets/import_menu_marks.py ../cruiser-site` and librsvg.
-Pilot and Angler show the boat name and class without a separate maker mark.
+The fourth mark, [Ternwick Marine](https://github.com/m-brtn/saltmarsh/blob/da3c49f84a006afc9d304618081c84db4247d75c/Detail/Surfaces/Liveries/pilot-sign.svg),
+comes from the Gale 38 wheelhouse sheet. The dark lettering and orange bow use lighter inks in the studio.
+Export the four marks with `python3 tools/assets/import_menu_marks.py ../cruiser-site ../saltmarsh` and librsvg.
+Angler shows the boat name and class without a separate maker mark.
 
 The rounded samples in `swatches.png` come from the stock Saltwind surfaces and
 [alternate fleet liveries](../materials/CREDITS.md#fleet-liveries). On macOS, with librsvg

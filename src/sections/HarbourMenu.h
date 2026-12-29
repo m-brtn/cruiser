@@ -30,7 +30,7 @@ class HarbourMenu {
         {CruiserMenu::tiki, "Tiki 26", "Moana · Catamaran"},
         {CruiserMenu::spark, "Spark 90", "Skipper · Jet ski"},
         {7, "Cay 172", "Floatplane"},
-        {CruiserMenu::pilot, "Pilot", "Flybridge launch"},
+        {CruiserMenu::pilot, "Gale 38", "Ternwick · Twin shafts"},
         {CruiserMenu::angler, "Angler", "Triple outboards"},
         {CruiserMenu::thunder, "Thunder", "Offshore · Turbo"},
         {CruiserMenu::squall, "Squall 33", "Saltwind · Twin outboards"},

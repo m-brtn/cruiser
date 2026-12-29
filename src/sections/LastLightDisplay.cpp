@@ -318,7 +318,7 @@ struct Ink {
                  : app.input().gamepadConnected() ? "X   FLARE"
                                                   : "Q   FLARE");
         } else {
-            text(-191, -14, 14.5f, accent, home ? "ON BOARD" : search ? "VHF  16" : "PILOT  867");
+            text(-191, -14, 14.5f, accent, home ? "ON BOARD" : search ? "VHF  16" : "PORT  867");
         }
         const auto left = job.scanning() ? std::format("{:.0f} m", job.range())
                           : search       ? std::format("{}%", int(100.f * job.reception / Mission::acquisition))
@@ -375,7 +375,7 @@ struct Ink {
         else if (shoal)
             hint = "Shallow water ahead. Check the sounder.";
         else if (job.flareLit() && !home && !docking) {
-            if (job.flareAge() < 4.f) hint = "Pilot 867 fired a flare. Steer towards the glow.";
+            if (job.flareAge() < 4.f) hint = "Port 867 fired a flare. Steer towards the glow.";
         } else if (job.scanning()) {
             hint = job.range() > 90.f ? "Steer towards the last reported position."
                    : job.focus        ? "Aim the bow or switch back to sweep."

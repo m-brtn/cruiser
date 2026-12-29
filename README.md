@@ -399,14 +399,14 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   compiling shaders. The driver caches them for later runs. In Free cruise, leave the throttle in neutral
   and press **I** to [start the boat’s engines](#stop-and-start-the-engines) before getting under way.
 - **Select Boat** opens the [real-time studio](src/BoatShow.cpp). Use Left and Right or the two arrows to browse
-  Sport Cruiser, Cay 172, Jet 190, Bowrider, Squall 33, Pilot and Angler. **Back**, Escape or **B** keeps the displayed craft.
+  Sport Cruiser, Cay 172, Jet 190, Bowrider, Squall 33, Gale 38 and Angler. **Back**, Escape or **B** keeps the displayed craft.
   Both pickers keep **Start** at the top left and **Back** at the bottom left. The other main menu entries
   return when you leave the picker. The maker's mark, where known,
   sits above the model name in the preview. The lower right shows dimensions and propulsion.
   In the studio each craft floats on a clear, gently rippled surface. The motion is an approximation.
   Fifteen samples of the rendered waves give the height and slope under the hull, with less roll than
   the wave slope. The boats show their night lights at berth. Jet 190, Bowrider, Squall 33, Sport Cruiser
-  and Angler light the water through their transom lenses. Pilot shows the white anchor light.
+  and Angler light the water through their transom lenses. Gale 38 shows the white anchor light.
   Angler carries the paired Saltwind lenses in the rings on the teal band, above the water between the
   outboards. Their size, beam angle and output are visual estimates. Her cockpit uses the same lamp as at sea.
   In Free cruise, **B** opens this fleet and **F** cycles through it. Each change starts the new craft at the
@@ -416,7 +416,7 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   Wide desktop windows show larger samples of the artwork. **Back**, Escape or **B** returns to the flyby.
   **Start** takes the displayed finish to sea. Each craft keeps its own choice for the session, including
   when you change helms in Free cruise. A fresh launch restores the factory colours.
-  Pilot offers Signal Red, Carbon, Marigold, Breakwater and Sea Green. The flybridge coaming and
+  Gale 38 offers Signal Red, Carbon, Marigold, Breakwater and Sea Green. The flybridge coaming and
   roof take the hull colour. Her wheelhouse stays white.
   Squall 33 offers Ivory, Sprint, Apex and Mint. Sprint has two blue stripes on white, with the blue
   name centred in the lighter stripe. Apex pairs the dark window pillar colour with
@@ -988,7 +988,7 @@ floatplane share the bay off Saltbay House. Press **I** in neutral to start the 
 Use **W/S** for ahead and astern,
 **A/D** to steer and **C** to restore the chase camera.
 
-Use `--angler`, `--pilot` or `--squall` to take the Angler, the Pilot or the Squall 33 directly from its berth.
+Use `--angler`, `--pilot` or `--squall` to take the Angler, the Gale 38 or the Squall 33 directly from its berth.
 A dedicated Angler preview built with `-DCRUISER_START=angler` starts there
 with no command-line arguments. All normal launch options remain available.
 
@@ -1007,7 +1007,7 @@ in flight also returns to its mooring.
 | --- | --- |
 | Sport Cruiser, Bowrider, Motor Yacht | [Compare sterndrives, an outboard and twin shafts](#compare-the-three-boats). |
 | Thunder | Hold **W** to accelerate, then hold either **Shift** key for turbo. On touchscreens, hold **Turbo** for full throttle and boost. |
-| [Pilot](#pilot) | Steer the twin-shaft launch from the wheelhouse or the open bridge. |
+| [Ternwick Gale 38](#ternwick-gale-38) | Steer the twin-shaft launch from the wheelhouse or the open bridge. |
 | Angler | Steer all three outboards together with **A / D**. |
 | Squall 33 | [Run her at 60 knots](#squall-33), lie at anchor and look for buoys with the searchlight. |
 | Jet 190, Spark 90 | [Steer under power](#jet-propulsion-and-sailing) and try the reverse bucket. Unfold the top on Jet 190. |
@@ -1018,7 +1018,7 @@ Each helm has two onboard views. Press **V** once for the driver's
 eyes, behind the wheel, the bars or the tiller. The camera moves with
 acceleration and waves and looks into turns. Press **V** again for a wider
 overview on the centreline, further back and steady on the deck, with the
-controls and the water ahead. Continue to the next helm on Pilot. After the last overview you return outside. **C** goes
+controls and the water ahead. Continue to the next helm on Gale 38. After the last overview you return outside. **C** goes
 straight to chase. Use **Y** on a gamepad or the view button on a touchscreen
 to cycle views. Thunder has no cabin and one camera, on the roof.
 Check the views of the whole fleet with `water_seats`.
@@ -1060,7 +1060,7 @@ back, also on its way. Shut, it lets 15% of the light into the cabin. Check it w
   Thrust does not depend on any of this. The sizes are estimates, see
   `src/sections/EngineRevs.h`.
 - All charts stay north-up. They cover 300 metres either side of centre, 200 on
-  the smaller displays of Bowrider and Pilot.
+  the smaller displays of Bowrider and Gale 38.
   They sample the same seabed used for grounding. The depth reading includes
   wave elevation. The display print and seat sheet are shared across levels.
 - Bowrider has physical gauges for speed, revs, trim and fuel. The Saltwind display beside them shows a live chart with
@@ -1090,10 +1090,17 @@ the chase view.
 The effect is exclusive to Thunder. The [Saltwind model](assets_src/vessels/CREDITS.md)
 is a photo-based reconstruction of the modified Scarab. Turbo is a gameplay feature.
 
-### Pilot
+<a id="pilot"></a>
 
-Start with `--pilot` or choose **Pilot** in Select Boat. Leave the levers in neutral and
-press **I** to start both engines. **W / S** moves both throttles together. **A / D**
+### Ternwick Gale 38
+
+Choose **Gale 38** in Select Boat or start with `--pilot`. Ternwick Marine builds this
+11.70 m all-weather launch. Look for **PORT** on the wheelhouse. The Ternwick mark and
+model name sit further forward. The lifebuoys carry **GALE 38** and **SALTBAY**.
+The radio call sign **Port 867** uses the service marking and the hull number.
+
+Leave the levers in neutral and press **I** to start both engines.
+**W / S** moves both throttles together. **A / D**
 turns the rudders behind the screws. The shafts are fixed. Use **V**, gamepad **Y**
 or the touch view button to cycle through these positions.
 
@@ -1141,7 +1148,7 @@ below the waterline and the protection of the console are estimates.
 
 The [Interceptor 38](https://www.safehavenmarine.com/interceptor-38-pilot) inspired the hull
 and twin D8 installation. The [Berbera drawing](https://www.safehavenmarine.com/single-post/2020/04/17/-sanaag-a-new-pilot-boat-for-the-port-of-berbera-somaliland-in-africa-delivered-by-safeh) supplied the sheer, wheelhouse,
-stern and fenders. That launch has different engines. Pilot carries a second
+stern and fenders. That launch has different engines. Gale 38 carries a second
 station above the wheelhouse and the 425 hp pair from the faster version.
 Signal Red remains the standard finish. The roof and upper station match the hull.
 
@@ -1313,7 +1320,7 @@ of dynamic sun shadows. Shorter ranges, mesh detail and shadow map resolution st
 ### Compare the three boats
 
 After **Saltbay**, **Next cruise** selects **Bowrider**, then **Yacht**, **Cay 172**, **Fastback GT**,
-**Jet 190**, **Sloop 22**, **Tiki 26**, **Spark 90**, **Pilot**, **Angler** and **Day**.
+**Jet 190**, **Sloop 22**, **Tiki 26**, **Spark 90**, **Gale 38**, **Angler** and **Day**.
 Start directly with `./build/release/cruiser --yacht` or `./build/release/cruiser --bowrider`.
 The 40 m yacht starts in the bay. A second yacht remains at anchor offshore.
 
@@ -1634,7 +1641,7 @@ water too. Check them with `ctest --preset release -R water_lamps_bowrider --out
 Going astern on Jet 190 and Thunder the stern follows the wheel, as in a car: their reverse buckets
 turn with the nozzles. On Spark 90 the bow follows the bars instead, as on a Sea-Doo.
 The flat transom holds the planing boats back: at full reverse Jet 190 and Spark make 4 to 5 knots,
-Thunder 7 and Angler 10. The propellers of Angler, the pilot boat and the two sailing boats push astern
+Thunder 7 and Angler 10. The propellers of Angler, Gale 38 and the two sailing boats push astern
 with about two thirds of their thrust ahead. Check it with
 `ctest --preset release -R water_astern --output-on-failure`.
 
@@ -1776,7 +1783,7 @@ The [Quench audio demo](https://m-brtn.github.io/Quench/) has separate throttle 
 controls under **Audio → Listen**. For the Cay 172 on the water and in flight, run Cruiser: Saltbay.
 
 Cruiser: Saltbay uses [Saltwind engine sounds](assets_src/sounds/CREDITS.md) for the outboards,
-waterjets, Sport Cruiser, Pilot and Cay 172. Quench's `EngineSynth` still powers the yacht,
+waterjets, Sport Cruiser, Gale 38 and Cay 172. Quench's `EngineSynth` still powers the yacht,
 Thunder and the sailing auxiliaries. [HullWaterSound](src/sections/HullWaterSound.h) handles water against the hull or floats.
 Build the game and start the fleet on a 16 km map with
 
@@ -1801,9 +1808,9 @@ Sport Cruiser has a separate spatial sound source for each diesel. Both onboard 
 the **Helm** mix and the chase camera uses **Outside**. The pump and propeller sounds
 fade as their intakes or hubs leave the water. Engine positions and smoothing times between
 game updates are estimates. The [Saltwind importer](tools/assets/import_inboard_sound.py)
-supplies the recordings and running sounds for these boats, Pilot and Cay 172.
+supplies the recordings and running sounds for these boats, Gale 38 and Cay 172.
 
-Pilot uses two instances of the approved [Take 02](assets_src/sounds/CREDITS.md#pilot-and-cay-172).
+Gale 38 uses two instances of the approved [Take 02](assets_src/sounds/CREDITS.md#gale-38-and-cay-172).
 The source models a Yanmar 6LY2M. It stands in for the two D8 straight sixes at their own
 760–2200 rpm. Each four-bladed screw stops in neutral and its sound follows its own shaft
 and immersion. The estimated gear ratio puts each shaft at 1443 rpm at rated power. Listen
@@ -1849,7 +1856,7 @@ or wingtip at first contact determines the impact. After lift-off only the last 
 
 The [32 Saltwind clips](assets_src/sounds/CREDITS.md#hull-and-float-water) include alternate
 takes for successive hits. Squall 33, Bowrider and Angler use the standard response. The yacht,
-Sport Cruiser, Pilot and Thunder have a deeper, heavier response. Jet 190, Sloop and Tiki have
+Sport Cruiser, Gale 38 and Thunder have a deeper, heavier response. Jet 190, Sloop and Tiki have
 a lighter one. Spark 90 has a short hollow resonance. Cay 172 uses a separate float sound.
 
 Use **V** to compare the sound outside and aboard. A cabin softens the spray more than the
@@ -1857,7 +1864,7 @@ low thump. A closed boat cabin adds about 3.5 dB to the hull response before fil
 This gain applies only to running knocks and hard blows. It follows the opening, leaving
 the quiet taps, airborne spray and Cay's float sound alone.
 On Squall 33 and Sport Cruiser, opening the hatch or sliding roof lets more of
-the spray through. Pilot's lower pair of views are enclosed. Both views on the flybridge stay outdoors. The speed limits for
+the spray through. The two wheelhouse views on Gale 38 are enclosed. Both views on the flybridge stay outdoors. The speed limits for
 lapping, the hull responses and the amount of shelter are listening estimates.
 
 Run `ctest --preset release -R '^(wave_contact|hull_water_sound|water_wave_sound|water_running_sound)$'` after
@@ -1905,7 +1912,7 @@ and phase are estimates. Squall's instruments idle at 650 rpm. Her approved 700 
 idle plays at its original speed. Under power the crank sets the firing frequency.
 
 The [bank run](scenarios/water_bank_sound.txt) captures both boats at the helm,
-then switches to Pilot during shutdown. The [raised throttle run](scenarios/water_raised_throttle.txt)
+then switches to Gale 38 during shutdown. The [raised throttle run](scenarios/water_raised_throttle.txt)
 checks each drive when only Angler's deeper centre propeller touches the water.
 
 ### Fly the Cay 172
@@ -1922,7 +1929,7 @@ One game control combines mixture, ignition and starter. From rest, the engine f
 cuts thrust. In flight the airflow can keep the propeller turning. The game estimates this
 windmilling speed from airspeed. Restarting while it windmills skips the starter.
 
-In [Take 01](assets_src/sounds/CREDITS.md#pilot-and-cay-172) the throttle sets the load on
+In [Take 01](assets_src/sounds/CREDITS.md#gale-38-and-cay-172) the throttle sets the load on
 the engine sound. The opposed four
 drives the fixed-pitch, two-blade propeller directly, so both sounds follow the same rpm.
 At 2650 rpm the firing pulses and blade passages both reach 88.3 Hz. **Cockpit** brings out

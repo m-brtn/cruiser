@@ -1,4 +1,4 @@
-# Pilot uses all five swatches. The house carries the same print on all five.
+# Ternwick Gale 38 uses all five swatches. The house carries the same print on all five.
 wait .2
 click @boat
 until show_ready == 1 60
@@ -8,6 +8,7 @@ tap RIGHT
 wait .2
 until show_ready == 1 60
 expect menu_boat == 5
+capture ternwick.png
 click @customize
 until show_overview >= .999 60
 expect menu_alternate == 0
@@ -57,23 +58,38 @@ set follow 0
 set boat_x 0
 set boat_z -3300
 set boat_yaw 0
+set freeze 1
 camera 90 4 10.5 0 1.7 -3300
 wait .3
 capture starboard.png
 camera -90 4 10.5 0 1.7 -3300
 wait .3
 capture port.png
-# In each case the name reads left to right and the stripes lead to the bow.
-camera 90 0 3 0 1.69 -3299.6
+# Read the maker at half a metre from the wall on each side.
+camera 90 0 2 -.272 1.394 -3300.496
 wait .25
-capture print_starboard.png
-camera -90 0 3 0 1.69 -3299.6
+capture badge_starboard.png
+camera -90 0 2 .272 1.394 -3300.496
 wait .25
-capture print_port.png
+capture badge_port.png
 camera 90 0 1.83 0 .93 -3304.43
 wait .25
 capture number_starboard.png
 camera -90 0 1.83 0 .93 -3304.43
 wait .25
 capture number_port.png
+# Keep the half-metre distance for the wider service marking and both rings.
+# These inspection lenses are independent of the four onboard views.
+set drone 1.728,1.35,-3298.22,-90,0,90
+wait .25
+capture print_starboard.png
+set drone -1.728,1.35,-3298.22,90,0,90
+wait .25
+capture print_port.png
+set drone 1.899,1.81,-3294.998,-90,0,38
+wait .25
+capture ring_starboard.png
+set drone -1.899,1.81,-3294.998,90,0,38
+wait .25
+capture ring_port.png
 quit

@@ -51,7 +51,7 @@ of new and updated models and how to check it in the game.
 - [ ] **Finish the comparison of textures by distance.** The large test on Quench's side is done.
   - [ ] **Compare whole and fitted maps** (`set texture_fit off|on`) at the helm of every boat and aircraft that has
     not been compared yet, in Drive, in Strategy and in the town.
-  - [x] [Compare Pilot's deck, cabin sole and controls at a fixed camera and time](devlog/2026-12-29.md#pilot).
+  - [x] [Compare the deck, cabin sole and controls on Gale 38 at a fixed camera and time](devlog/2026-12-29.md#pilot).
   - [ ] **Measure memory and time while the game loads.**
 
   [What has been compared](devlog/2026-12-24.md) · [Rules per texture](src/sections/TextureSizes.h)
@@ -82,9 +82,11 @@ Leave Thunder unchanged. It is a test boat.
   [Sailing controls](README.md#jet-propulsion-and-sailing) · [Rig checks](scenarios/water_rig.txt)
 - [ ] **Moana (Tiki 26)** — refine both hulls, the connecting deck, rigging and linked tillers.
   [Twin tillers](README.md#jet-propulsion-and-sailing) · [Sailing rig](src/sections/SailRig.h)
-- [x] **[Pilot](README.md#pilot)** — rebuild the hull, wheelhouse and flybridge with two working helms.
+- [x] **[Ternwick Gale 38](README.md#ternwick-gale-38)** — rebuild the hull, wheelhouse and flybridge with two working helms.
   [Four views](scenarios/water_pilot_views.txt) · [Instruments](scenarios/water_pilot_console.txt) ·
   [Twin shafts](scenarios/water_pilot_diesel.txt) · [Cabin in a sea](scenarios/isles_pilot.txt)
+  - [x] Use Ternwick Marine as the builder, Gale 38 as the model and PORT on the wheelhouse.
+    Keep the catalog IDs and saved selections. Check the [selector and hull markings](scenarios/menu_pilot.txt).
 
 For each boat, [check real-world references](AGENTS.md#modeling-references), refresh the
 [Saltwind exports](assets_src/vessels/CREDITS.md) and verify all four detail levels and
@@ -108,18 +110,15 @@ drives on the speedboat when sizing per-engine state and effects.
 
 ### Later
 
-- [ ] **Name and builder for Pilot.** Choose an original display name and a shipyard with the
-  maintainer. Pilot is the working name. Update the boat selector, livery artwork, lifebuoys,
-  credits and documentation together. Keep the existing catalog IDs and saved selections.
-- [ ] **Extra pilot boat liveries.** Keep the current Signal Red hull, matching upper helm,
+- [ ] **Extra Gale 38 liveries.** Keep the current Signal Red hull, matching upper helm,
   white wheelhouse and green aft pillars as the factory finish. Add optional schemes inspired by
   the launch photographs in [Safehaven Marine's builder's perspective](https://www.safehavenmarine.com/a-builders-perspective),
   including the green deck edge on red and the orange wheelhouse over a black hull.
-  Use the game's own lettering after the name and shipyard are settled. Check both sides in
+  Keep the Ternwick mark, model name and PORT on each finish. Check both sides in
   Select Boat and at sea, and keep the five existing choices in their current order.
 - [ ] **Echo sounder.** Add a shared instrument for boats with a transducer. Record depth under
   the transducer over time and draw a scrolling bottom trace. Keep the existing navigation chart
-  and depth readout available. Check shoals, deep water and loss of bottom at both Pilot helms.
+  and depth readout available. Check shoals, deep water and loss of bottom at both Gale 38 helms.
   [Chart survey](src/sections/SoundingGrid.h) · [Bridge displays](src/sections/BridgeDisplay.h)
 - [x] **Squall 33's roof hatch.** Play the approved [Saltwind recordings](assets_src/sounds/CREDITS.md#squall-33-roof-hatch)
   from the moving lid. Check both directions, a pause and a reversal with [water_hatch_sound](scenarios/water_hatch_sound.txt).
