@@ -304,7 +304,8 @@ struct BoatShow::Studio {
             material.params[0].x = -livery::code(paint);
             const auto& variants = livery::finishes[int(paint)];
             material.textures[3] = sheet(variants[1].sheet);
-            if (livery::count(paint) == 3) material.textures[1] = sheet(variants[2].sheet);
+            if (livery::count(paint) >= 3) material.textures[1] = sheet(variants[2].sheet);
+            if (paint == ShowModel::Squall) material.params[0].z = name == livery::squallPrint ? 1.f : 0.f;
             if (paint == ShowModel::Angler || name == "Cruiser / Work paint") {
                 material.textures[1] = sheet("materials/registrations.ktx2");
                 material.params[0].y = paint == ShowModel::Angler ? 875.f : 867.f;

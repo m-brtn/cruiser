@@ -910,10 +910,11 @@ void MainMenu::drawMenu(Canvas& c) const {
             const auto scale = c.transform(tile.center(), 0, 1 - .09f * push, 1);
             const float radius = (largeTiles ? 14.5f : 9) * u;
             if (largeTiles) {
-                // The last cell in each half holds a third finish, Apex above and Sakura below.
-                const int cell = i == 2 ? (boat.model == ShowModel::Squall ? 7 : 15) : i * 8 + int(boat.model);
-                const Point uv = Point(cell % 4, cell / 4) * .25f;
-                c.image(app::imguiTexture(m_swatches), tile, kWhite, uv + Point(.001f), uv + Point(.249f));
+                // Saltwind packs the first two finishes in fleet order, then assigns spare cells.
+                const int cell = i < 2 ? i * 8 + int(boat.model) : paint[i].extraSwatch;
+                const Point size(.25f, .20f);
+                const Point uv = Point(cell % 4, cell / 4) * size;
+                c.image(app::imguiTexture(m_swatches), tile, kWhite, uv + Point(.001f), uv + size - Point(.001f));
             } else
                 c.rect(tile, rgb(paint[i].color), radius);
             const float edge = chosen == i ? 1.f : lit;
@@ -1270,6 +1271,8 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
     if (name == "customize" && m_page == Page::Boats) return m_cards[kCustomizeRow].center();
     if (name == "apex" && m_page == Page::Customize && showBoats[m_boat].model == ShowModel::Squall)
         return m_arrows[2].center();
+    if (name == "mint" && m_page == Page::Customize && showBoats[m_boat].model == ShowModel::Squall)
+        return m_arrows[3].center();
     if (name == "sakura" && m_page == Page::Customize && showBoats[m_boat].model == ShowModel::Jet)
         return m_arrows[2].center();
     if (name == "original" && m_page == Page::Customize) return m_arrows[0].center();

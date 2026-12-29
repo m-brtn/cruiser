@@ -415,8 +415,9 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   Wide desktop windows show larger samples of the artwork. **Back**, Escape or **B** returns to the flyby.
   **Start** takes the displayed finish to sea. Each craft keeps its own choice for the session, including
   when you change helms in Free cruise. A fresh launch restores the factory colours.
-  On Squall 33, choose Ivory, Sandstone or the blue and orange racing stripes of Apex. Only the rigid sides
-  below the windows change. The inflatable collar keeps its factory rubber and registration.
+  Squall 33 offers Ivory, Sandstone, Apex and Mint. Apex pairs the dark window pillar colour with
+  turquoise lettering. Mint uses the factory stripe colour with the original dark lettering.
+  Only the rigid sides below the windows change. The inflatable collar keeps its factory rubber and registration.
 - **Select Scene** offers **Great Bay** in the open bay, **Archipelago** by the small keys on the same map,
   and **City** in the home lagoon. Use the same arrows as in Select Boat, the Left and Right keys or the D-pad
   to cycle through the [maps](src/MenuChart.cpp). Hovering leaves the map, zoom and marker in place.

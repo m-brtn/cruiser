@@ -72,11 +72,18 @@ click @apex
 wait .2
 expect menu_alternate == 2
 capture apex.png
+click @mint
+wait .2
+expect menu_alternate == 3
+capture mint.png
 click @original
 wait .2
 expect menu_alternate == 0
 capture squall_factory.png
-# Wrap left to Apex and keep it through the later change of helm.
+# Wrap left to Mint, then keep Apex through the later change of helm.
+tap LEFT
+wait .12
+expect menu_alternate == 3
 tap LEFT
 wait .12
 expect menu_alternate == 2

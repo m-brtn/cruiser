@@ -12,22 +12,31 @@ struct Paint {
     const char* name;
     unsigned color;
     std::string_view sheet = {};
+    int extraSwatch = -1;
 };
-constexpr int capacity = 3;
+constexpr int capacity = 4;
+constexpr std::string_view squallNames = "materials/liveries/squall-apex.ktx2";
+constexpr std::string_view squallPrint = "Cruiser / Squall livery";
 inline constexpr Paint finishes[][capacity]{
     {{"Slate Grey", 0x828b93}, {"Polar White", 0xf5f8fa, "materials/liveries/sport-polar.ktx2"}},
     {{"Champagne", 0xc5a77e}, {"Sky Blue", 0x3bb5f5, "materials/liveries/cay-sky.ktx2"}},
     {{"Marine Blue", 0x143d84},
      {"Royal Green", 0x095339, "materials/liveries/jet-royal.ktx2"},
-     {"Sakura", 0xff469b, "materials/liveries/jet-sakura.ktx2"}},
+     {"Sakura", 0xff469b, "materials/liveries/jet-sakura.ktx2", 15}},
     {{"Steel Grey", 0x6f7a84}, {"Obsidian", 0x13181c, "materials/liveries/bowrider-obsidian.ktx2"}},
     {{"Ivory", 0xeceeed},
      {"Sandstone", 0xcd9064, "materials/liveries/squall-sandstone.ktx2"},
-     {"Apex", 0x1265ff, "materials/liveries/squall-apex.ktx2"}},
+     {"Apex", 0x0c0e10, squallNames, 7},
+     {"Mint", 0x19b8b0, squallNames, 16}},
     {{"Signal Red", 0xb63224}, {"Carbon", 0x15191e, "materials/liveries/pilot-carbon.ktx2"}},
     {{"Lagoon", 0x58b1ba}, {"Sunset 86", 0xff7917, "materials/liveries/angler-sunset.ktx2"}}};
 static_assert(std::size(finishes) == int(ShowModel::Count));
-constexpr int count(ShowModel model) { return finishes[int(model)][2].name ? 3 : 2; }
+constexpr int count(ShowModel model) {
+    int n = 0;
+    for (const auto& paint : finishes[int(model)])
+        if (paint.name) ++n;
+    return n;
+}
 
 // Positive codes select a finish at sea. Negative codes let the studio change
 // the same cached model per instance (see Livery.hlsli).
@@ -40,7 +49,7 @@ constexpr ShowModel finish(std::string_view path, std::string_view name) {
     if (path.starts_with("vessels/jet-190-hull-") && name == "Cruiser / Bluefin") return ShowModel::Jet;
     if (path.starts_with("vessels/bowrider-hull-") && name == "Cruiser / Gelcoat") return ShowModel::Bowrider;
     if (path.starts_with("vessels/squall-33-hull-") &&
-        (name == "Cruiser / Gelcoat" || name == "Cruiser / Squall livery"))
+        (name == "Cruiser / Gelcoat" || name == squallPrint))
         return ShowModel::Squall;
     if (path.starts_with("vessels/pilot-boat-") &&
         (name == "Cruiser / Work paint" || name == "Cruiser / Topsides" || name == "Cruiser / Canvas"))

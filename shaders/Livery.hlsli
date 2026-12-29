@@ -39,17 +39,27 @@ void livery(inout QuenchSurface s, QuenchSurfaceInput i) {
         // The rigid sides below the windows, including the inlaid name. Leave the rubber,
         // foredeck, window frames, liner and the dark quarter carrying the number alone.
         const float h = i.local.y-.5604, aft = i.local.z-.038;
-        if (h < .53 || h > 1.36 || aft < -2.22 || aft > .20 ||
+        // Run from the sill's forward corner (squall_house.Q) parallel to
+        // the raked side-window bar (squall_glass.RAKED). Both sides share the cut.
+        const float edge = aft - ((3.333-5.2) + .501*(h-1.260));
+        const float pixel = max(fwidth(edge),.0001);
+        if (h < .53 || h > 1.36 || edge < -.5*pixel || aft > .20 ||
             abs(i.local.x) < .84 || i.local.x*i.localNormal.x < .30) return;
-        // Match the stock ivory ground on the name sheet and the adjacent gelcoat.
-        // The lettering remains in the original atlas at every mip level.
-        // The narrow teal pinstripe is part of the factory gelcoat.
-        cover = i.color.g > i.color.r+.3 ? 1. : saturate(s.albedo.r/.839);
-        // Apex is drawn at the scale of the wheelhouse. Sandstone takes a strip from a full elevation.
-        const bool apex = studio ? i.custom.w >= 8192. : quenchMaterial.params[0].y == 2.;
-        if (apex) {
-            uv = float2((aft+2.35)/2.56, (1.42-h)/1.024);
+        cover = saturate(.5+edge/pixel);
+        // marine_coat_a stores vinyl luminance in alpha. Both the paint and
+        // the inlaid print are opaque under the same clear coat.
+        s.opacity = 1.;
+        const float finish = studio ? floor(i.custom.w/4096.) : quenchMaterial.params[0].y;
+        const bool print = quenchMaterial.params[0].z > .5;
+        if (finish >= 2.) {
+            // Apex and Mint share a sheet. The original 2032 x 418 name moves from
+            // (16,16) on a 4096-wide atlas to (8,47) in each 2048 x 512 half.
+            // Sample plain paint in the margin without mixing in factory gelcoat grain.
+            uv = print ? i.uv*float2(2.,1.) + float2(-8./2048.,31./1024.) : float2(.5,.025);
+            if (finish == 3.) uv.y += .5;
         } else {
+            // Only the name has printed ink. The factory stripe is part of the gelcoat.
+            if (print) cover *= saturate(s.albedo.r/.839);
             const float run = aft - max(h-.805,0.)*(210./496.);
             uv = float2((run+2.32)/3.45, (238.-min(h-.805,.105)*186.)/512.);
         }
