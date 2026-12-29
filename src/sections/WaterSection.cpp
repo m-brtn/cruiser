@@ -991,7 +991,8 @@ public:
                 if (path.find("-door") != path.npos) material.baseColor.a = .60f;
                 if (path.find("-screen-") != path.npos) material.params[1].y = 1.f;
             }
-            if (path.starts_with("vessels/")) boatwater::finish(material, wet, boatwater::hull(path));
+            if (path.starts_with("vessels/"))
+                boatwater::finish(material, wet, boatwater::hull(path), name, boatwater::cabin(path));
             if (solo()) applyLivery(material, livery::finish(path, name));
         };
     }
@@ -7278,6 +7279,9 @@ public:
             m_craft.wipers.held = true;
         } else if (name == "glass_wet" && number) {
             for (auto& pane : m_glass.pane) pane.water.scatter(*number);
+        } else if (name == "sea_over" && number) { // mm of a sea that comes over the bow now
+            m_splashes.push_back({2.6f / std::max(m_boatSpeed, 4.f), float(*number)});
+            m_seas.strike(sectionTime, float(*number));
         } else if (name == "searchlight" && flag) {
             m_craft.lamps.search = *flag;
         } else if (name == "anchor" && flag) {
@@ -12811,6 +12815,7 @@ private:
             m_glassRoute = fitted ? aboard() : -1;
             m_glassWay.reset();
             m_splashes.clear();
+            m_seas.clear();
             if (!fitted) return;
             for (std::size_t i = 0; i < m_glass.pane.size(); ++i) {
                 if (!m_glass.ready() || i > 0)
@@ -12847,7 +12852,9 @@ private:
         const float litres = 1e3f * blow.volume;
         if (litres > m_glassSpray) {
             const float over = glm::smoothstep(1.5f, 4.5f, blow.speed) * glm::smoothstep(2.f, 11.f, m_boatSpeed);
-            m_splashes.push_back({2.6f / std::max(m_boatSpeed, 4.f), .010f * over * (litres - m_glassSpray)});
+            const float mm = .010f * over * (litres - m_glassSpray);
+            m_splashes.push_back({2.6f / std::max(m_boatSpeed, 4.f), mm});
+            m_seas.strike(sectionTime, mm);
             m_glassSpray = litres;
         }
         for (auto& s : m_splashes) {
@@ -12861,6 +12868,7 @@ private:
 
         const glm::vec3 air = windAt(glm::vec3(hull * glm::vec4(0, 1.6f, -2.4f, 1))) - way, drops = air + glm::vec3(0, -6.5f, 0);
         const glm::vec3 pull = glm::vec3(0, -9.81f, 0) - m_glassPush;
+        m_seas.air = std::max(0.f, glm::dot(air, glm::normalize(glm::vec3(hull[2]))));
         const float from = m_wiperPhase, to = m_craft.wipers.shown < from ? m_craft.wipers.shown + 1.f : m_craft.wipers.shown;
         m_wiperPhase = m_craft.wipers.shown;
         for (std::size_t i = 0; i < m_glass.pane.size(); ++i) {
@@ -13176,7 +13184,7 @@ private:
             m_craft.layChain(*m_scans, pose, camera.eye(), coatOf(aboard()), jumped || cameraCut);
             lightCraft();
             runSquallDisplays();
-            m_craft.drench(*m_scans, coatOf(aboard()), pose);
+            m_craft.drench(*m_scans, coatOf(aboard()), pose, &m_seas, sectionTime);
             const auto body = glm::translate(pose, glm::vec3(0, kHullCentre, 0));
             m_propPose = glm::translate(body, m_craft.dynamics.drives.front().outlet);
             const bool ski = m_craft.type == FleetBoat::Spark;
@@ -13332,6 +13340,7 @@ private:
         float in = 0.f, mm = 0.f; // s until it is there, what it leaves
     };
     std::vector<Splash> m_splashes;
+    boatwater::Seas m_seas; // over all that lies outside
     const HullSlam::Impact& hardest() const {
         const auto& s = m_slam.sides();
         return s[0].speed * s[0].volume > s[1].speed * s[1].volume ? s[0] : s[1];

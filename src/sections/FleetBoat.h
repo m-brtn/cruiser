@@ -937,9 +937,11 @@ struct FleetBoat {
     }
 
     // The water on everything of the level on show (BoatWater.h), and the switches of her lenses (BoatLamps.h).
-    void drench(Assets& assets, const boatwater::Coat& coat, const M& hull) {
+    void drench(Assets& assets, const boatwater::Coat& coat, const M& hull, const boatwater::Seas* seas = nullptr,
+                double now = 0.) {
         if (harbourHull() || lod < 0) return;
-        const auto custom = boatlamps::custom(coat.custom(), lamps, boatlamps::turn(hull));
+        auto custom = boatlamps::custom(coat.custom(), lamps, boatlamps::turn(hull));
+        if (seas && type == Squall) custom = seas->over(custom, now);
         for (const auto id : models[lod])
             if (id) assets.setInstanceColor(id, glm::vec4(1), custom);
         if (type != Squall || !liveGlass) return;

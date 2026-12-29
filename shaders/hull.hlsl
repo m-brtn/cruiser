@@ -1,6 +1,7 @@
 // The finishes of a boat that need no more than the engine's standard surface, with the water that lies on them
 // (BoatWater.hlsli). MaterialDesc::params[1].x: what water does on the finish, params[2]: the boat, as in sprayReach.
-// InstanceDesc::custom: y how wet the spray has left her, z the clock of the drops.
+// params[1].yzw: her wheelhouse (boatwater::Cabin). On a pane y asks for the dotted print.
+// InstanceDesc::custom: y how wet the spray has left her, z the clock of the drops, x and w the seas over her.
 #define QUENCH_SOLID_SURFACE 1
 #define QUENCH_SURFACE_LOCAL
 #define QUENCH_SURFACE_SUN_FILTER hullSun
@@ -9,6 +10,7 @@
 #include "quench/Surface.hlsli"
 
 #if defined(QUENCH_STAGE_FRAGMENT)
+#define BOAT_CABIN
 #include "BoatWater.hlsli"
 #include "Livery.hlsli"
 #include "WorkshopLight.hlsli"
@@ -57,8 +59,11 @@ QuenchSurface hull(QuenchSurfaceInput i) {
     QuenchSurface s = quenchStandardSurface(i);
     livery(s,i);
     if (quenchMaterial.params[1].x == WATER_PANE && quenchMaterial.params[1].y > .5) dottedPrint(s,i);
-    if (quenchMaterial.params[1].x == WATER_PANE) glassWater(s,i,quenchMaterial.params[2],i.custom.yz);
-    else boatWater(s,i,quenchMaterial.params[1].x,quenchMaterial.params[2],i.custom.yz);
+    if (quenchMaterial.params[1].x == WATER_PANE) glassWater(s,i,quenchMaterial.params[2],i.custom);
+    else {
+        boatSea(s,i,quenchMaterial.params[1].x,quenchMaterial.params[2],i.custom);
+        boatWater(s,i,quenchMaterial.params[1].x,quenchMaterial.params[2],i.custom.yz);
+    }
     return s;
 }
 #endif

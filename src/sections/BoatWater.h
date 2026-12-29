@@ -16,15 +16,15 @@ namespace demo::boatwater {
 using quench::render::MaterialDesc;
 using quench::render::SurfaceId;
 
-enum Kind { Dry, Beads, Film, Soaks };  // WATER_* in the shader
+enum Kind { Dry, Beads, Film, Soaks };   // WATER_* in the shader
 inline constexpr float paneCode = 1.25f; // WATER_PANE
 
 // Saltwind names its finishes. What lies behind glass or works under water stays as it is.
 inline Kind kind(std::string_view name) {
     const auto any = [&](auto... words) { return ((name.find(words) != std::string_view::npos) || ...); };
     if (name.starts_with("Helm / ")) return Dry;
-    if (any("instruments", "dials", "legends", "display", "Graphics", "Pointer", "Lens", "lens", "Propeller", "Lining", "Light",
-            "Radar", "Joinery", "cabin"))
+    if (any("instruments", "dials", "legends", "display", "Graphics", "Pointer", "Lens", "lens", "Propeller", "Lining",
+            "Light", "Radar", "Joinery", "cabin"))
         return Dry;
     if (any("eak", "anvas", "Cordage", "polyester", "sheet", "Mainsail", "/ Jib", "Cedar", "Treads", "timber", "Fabric",
             "fabric"))
@@ -40,6 +40,20 @@ struct Hull {
     float half = 0.f;      // half her length
     float waterline = 0.f; // y in the frame of the model
     float middle = 0.f;    // z there
+};
+
+// A wheelhouse that keeps a sea out, in metres from the waterline and in the frame of the model.
+struct Cabin {
+    float half = 0.f;             // half its width inside
+    float foot = 0.f, aft = 0.f;  // z: where the windscreen stands and where the roof ends
+    float sill = 0.f, rake = 0.f; // the windscreen starts at this height and leans aft by so much for each metre up
+    float top = 0.f;              // under the roof
+    // For MaterialDesc::params[1].yzw, in whole centimetres (boatIndoors in the shader).
+    glm::vec3 packed() const {
+        const auto cm = [](float v) { return std::round(100.f * v); };
+        return {cm(foot) + 2048.f + 4096.f * cm(sill), cm(aft) + 2048.f + 4096.f * cm(rake),
+                cm(half) + 1024.f * cm(top)};
+    }
 };
 
 inline constexpr Hull bowrider{3.2f}, sport{4.6f}, angler{4.4f}, pilot{4.65f}, yacht{20.f};
@@ -61,6 +75,12 @@ inline Hull hull(std::string_view path) {
     return sport;
 }
 
+// Measured on the model, a hand's breadth inside the glass.
+inline Cabin cabin(std::string_view path) {
+    if (path.find("squall-33") != std::string_view::npos) return {.85f, -2.0f, 1.32f, 1.27f, 1.46f, 1.92f};
+    return {};
+}
+
 // What the shader has to know of the boat. y belongs to the light in a cabin (BridgeDisplay::deck).
 inline glm::vec4 reach(const Hull& boat) { return {boat.half, 0, boat.middle, boat.waterline}; }
 inline void reach(MaterialDesc& m, const Hull& boat) {
@@ -70,13 +90,15 @@ inline void reach(MaterialDesc& m, const Hull& boat) {
 }
 
 // Gives a finish its water. One with a surface shader of its own calls BoatWater.hlsli itself.
-inline void finish(MaterialDesc& m, SurfaceId surface, const Hull& boat, std::string_view name) {
+inline void finish(MaterialDesc& m, SurfaceId surface, const Hull& boat, std::string_view name, const Cabin& in = {}) {
     if (!surface || m.surface != SurfaceId{} || m.alphaCutoff > 0.f) return;
     const Kind what = kind(name);
     if (what == Dry) return;
     m.surface = surface;
     // The blend tells a pane. An opaque paint can carry anything in the alpha of its texture.
-    m.params[1].x = m.blend == quench::render::BlendMode::AlphaBlend ? paneCode : float(what);
+    const bool pane = m.blend == quench::render::BlendMode::AlphaBlend;
+    m.params[1].x = pane ? paneCode : float(what);
+    if (!pane && in.half > 0.f) m.params[1] = glm::vec4(m.params[1].x, in.packed());
     reach(m, boat);
 }
 inline void finish(MaterialDesc& m, SurfaceId surface, const Hull& boat) { finish(m, surface, boat, m.name); }
@@ -120,6 +142,43 @@ struct Coat {
     // which is 1 to 256 for `soaked`, and the spray over it.
     glm::vec4 custom(float x = 0.f, float w = 0.f) const {
         return {x, soaked < 0.f ? wet : 2.f * (1.f + std::round(255.f * soaked)) + wet, clock, w};
+    }
+};
+
+// The seas that come over her bow and run off. The shader needs when the last two of them struck, how much water they
+// brought and the air that drives it aft. They ride on top of the heading and the switches of her lamps in
+// InstanceDesc::custom.x and w, as whole numbers.
+struct Seas {
+    struct Sea {
+        double at = -100.; // s, on the clock of the picture
+        float mm = 0.f;    // how deep it lies on the foredeck
+        // 0 to 3: nothing, the foredeck and the tubes, up to the roof, all of her.
+        unsigned size(double now) const {
+            return now - at > lasts || mm < .15f ? 0u : mm < .6f ? 1u : mm < 1.4f ? 2u : 3u;
+        }
+        unsigned step() const { return unsigned(std::llround(at / tick) % 32); }
+    };
+    static constexpr double tick = .2, lasts = 5.8; // the clock of the shader goes round in 32 ticks
+    Sea last, before;
+    float air = 0.f; // m/s from ahead
+
+    // What a blow throws over the bow within a third of a second is one sea.
+    void strike(double now, float mm) {
+        if (now - last.at > .33) {
+            before = last;
+            last = {std::ceil(now / tick) * tick, 0.f};
+        }
+        last.mm += mm;
+    }
+    void clear() { *this = {}; }
+    glm::vec4 over(glm::vec4 lamps, double now) const {
+        const unsigned a = last.size(now), b = before.size(now);
+        const unsigned wind = unsigned(std::clamp(air, 0.f, 31.f) + .5f);
+        const unsigned x = (a ? last.step() + 32u * a : 0u) + 128u * wind, w = b ? before.step() + 32u * b : 0u;
+        // The heading keeps off the whole numbers, or the interpolation across a triangle takes it over one.
+        if (x > 0) lamps.x = std::clamp(lamps.x, .002f, .998f) + float(x);
+        lamps.w += 2048.f * float(w);
+        return lamps;
     }
 };
 

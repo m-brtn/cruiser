@@ -1,6 +1,7 @@
 #include "BoatWater.h"
 #include "Livery.h"
 
+#include <cmath>
 #include <iostream>
 #include <string_view>
 
@@ -47,8 +48,8 @@ int main() {
 
     // All Squall finishes share the rigid sides and their inlaid name. Both rubber finishes keep the factory maps.
     constexpr auto squall = "vessels/squall-33-hull-lod0.qmodel";
-    using demo::livery::finish;
     using demo::ShowModel;
+    using demo::livery::finish;
     check(finish(squall, "Cruiser / Gelcoat") == ShowModel::Squall &&
               finish(squall, "Cruiser / Squall livery") == ShowModel::Squall,
           "the alternate finishes follow the house sides");
@@ -127,6 +128,37 @@ int main() {
         check(std::abs(y - 2.f * whole - spray) < 1e-4f, "the spray comes back", y);
         check(std::abs((whole - 1.f) / 255.f - both.soaked) < .003f, "so does the rain", whole);
     }
+
+    // The seas ride on the heading and the switches of the lamps, which come back untouched (boatSeas in
+    // BoatWater.hlsli).
+    Seas seas;
+    const glm::vec4 lamps(.9996f, .5f, 7.f, 1027.f);
+    check(seas.over(lamps, 100.) == lamps, "without a sea nothing changes");
+    seas.air = 17.3f;
+    seas.strike(100.05, .5f);
+    seas.strike(100.2, .6f);
+    check(seas.last.size(100.3) == 2u && seas.before.size(100.3) == 0u, "one blow is one sea", seas.last.mm);
+    seas.strike(102.71, 2.f);
+    const glm::vec4 packed = seas.over(lamps, 103.);
+    const auto x = unsigned(packed.x), w = unsigned(packed.w + .5f);
+    const auto age = [](unsigned step) { return std::fmod(103. - .2 * step + 640., 6.4); };
+    check(std::abs(packed.x - float(x) - .998f) < 1e-3f, "the heading comes back", packed.x);
+    check((w & 2047u) == 1027u && packed.y == lamps.y && packed.z == lamps.z, "so do the lamps", w);
+    check(((x >> 5) & 3u) == 3u && std::abs(age(x & 31u) - .2) < .11, "the last sea", age(x & 31u));
+    check((((w >> 11) >> 5) & 3u) == 2u && std::abs(age((w >> 11) & 31u) - 2.8) < .11, "the one before",
+          age((w >> 11) & 31u));
+    check(x >> 7 == 17u, "the air that drives them", x >> 7);
+    check(seas.over(lamps, 110.).w == lamps.w, "they run off");
+    // Whole centimetres of the wheelhouse survive as floats.
+    const Cabin house = cabin("vessels/squall-33-hull-lod0.qmodel");
+    const glm::vec3 box = house.packed();
+    check(house.half > 0.f && cabin("vessels/angler-hull-lod0.qmodel").half == 0.f, "only she has one so far");
+    const auto bx = unsigned(box.x), bz = unsigned(box.z);
+    check(std::abs(.01f * float(bx & 4095u) - 20.48f - house.foot) < .006f &&
+              std::abs(.01f * float(bx >> 12) - house.sill) < .006f &&
+              std::abs(.01f * float(bz & 1023u) - house.half) < .006f &&
+              std::abs(.01f * float(bz >> 10) - house.top) < .006f,
+          "her wheelhouse comes back");
 
     if (!failures) std::cout << "boat water: ok\n";
     return failures ? 1 : 0;
