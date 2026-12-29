@@ -62,6 +62,9 @@ int main() {
 
     check(kind("Pilot / Deck grip") == Film && kind("Pilot / Cabin sole") == Dry,
           "Pilot working deck takes spray, the laid cabin sole stays dry");
+    check(kind("Cruiser / Cordage") == Soaks &&
+              finish("vessels/pilot-boat-deck-lod0.qmodel", "Cruiser / Cordage") == ShowModel::Count,
+          "Pilot grablines and raft lashings take water and retain their own colour");
     check(kind("Pilot / Fender") == Film && kind("Pilot / Lettering") == Beads && kind("Cruiser / Work paint") == Beads,
           "Pilot rubber, house print and hull paint");
     check(kind("Pilot / Lining") == Dry && kind("Pilot / Screen") == Dry && kind("Pilot / Fascia") == Dry &&

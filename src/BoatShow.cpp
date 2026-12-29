@@ -329,6 +329,10 @@ struct BoatShow::Studio {
                 material.roughness = .095f;
             } else if (name == "Pilot / Lettering") {
                 material.textures[0] = sheet("materials/liveries/pilot-sign.ktx2");
+            } else if (name == "Cruiser / Cordage") {
+                material.roughness = .66f;
+                material.textures[0] = sheet("materials/marine/marine_braid_a.ktx2");
+                material.textures[2] = sheet("materials/marine/marine_braid_n.ktx2");
             } else if (name == "Pilot / Fender") {
                 material.roughness = .64f;
                 material.textures[2] = sheet("materials/marine/marine_vinyl_n.ktx2");

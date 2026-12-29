@@ -1665,6 +1665,9 @@ public:
                                 "Pilot / Deck grip", boatwater::pilot).material;
             m_pilotLetter = coat({.roughness = .28f, .textures = {m_pilotSign->texture()}},
                                  "Pilot / Lettering", boatwater::pilot).material;
+            m_pilotCordage = coat({.roughness = .66f, .textures = {m_braid[0]->texture(), TextureId{},
+                                                                   m_braid[1]->texture()}},
+                                  "Cruiser / Cordage", boatwater::pilot).material;
             m_roofPaint = skin;
             m_roofPaint.name = "Cruiser / Canvas";
             m_roofPaint.doubleSided = true;
@@ -8202,6 +8205,7 @@ private:
     MaterialId m_teakFinish{}, m_upperFinish{};
     MaterialId m_yachtFinish{}, m_anglerFinish{}, m_playerAngler{}, m_pilotFinish{};
     MaterialId m_pilotGlass{}, m_pilotDeflector{}, m_pilotFender{}, m_pilotLetter{}, m_pilotRoof{}, m_pilotTread{};
+    MaterialId m_pilotCordage{};
     MaterialDesc m_roofPaint{};
     MaterialDesc anglerPaint(bool player = false) const {
         auto paint = m_yachtPaint;
@@ -8461,6 +8465,7 @@ private:
                              {"Cruiser / Topsides", m_pilotFinish, true, 0.f}}); !r) return r;
                     if (auto r = gear.deck.load(scene, "pilot-boat-deck", origin,
                             {steel, enamel, rubber, brass, chrome, trim, {"Cruiser / Teak", joinery},
+                             {"Cruiser / Cordage", m_pilotCordage},
                              {"Pilot / Deck grip", m_pilotTread},
                              {"Pilot / Cabin sole", sole},
                              {"Pilot / Lettering", m_pilotLetter}, {"Cruiser / Canvas", m_pilotRoof},

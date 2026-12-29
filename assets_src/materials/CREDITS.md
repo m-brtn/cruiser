@@ -189,8 +189,8 @@ share a sheet with two ink colours set in the original Avenir Next Bold Italic.
 Pilot's [`pilot-carbon.png`](https://github.com/m-brtn/saltmarsh/blob/97f49ea3527704e8a738a13bbc2769ac7402422a/Detail/Surfaces/Liveries/pilot-carbon.svg)
 contains four 2048 × 512 side elevations for Carbon,
 Marigold, Breakwater and Sea Green. The wheelhouse roof picks up its colour
-from each elevation. The five finishes share the 2048 × 512 Arial Bold
-[wheelhouse print](https://github.com/m-brtn/saltmarsh/blob/97f49ea3527704e8a738a13bbc2769ac7402422a/Detail/Surfaces/Liveries/pilot-sign.svg)
+from each elevation. The five finishes share the 2048 × 1024 Arial Bold
+[wheelhouse and rescue equipment print](https://github.com/m-brtn/saltmarsh/blob/e0cd45734598a1bb4e930628e26880a12c6581ed/Detail/Surfaces/Liveries/pilot-sign.svg)
 in `pilot-sign.png` and the fleet registration sheet on each
 bow. Both sides read left to right. No font files ship with the game.
 

@@ -103,6 +103,9 @@ drives on the speedboat when sizing per-engine state and effects.
 
 ### Later
 
+- [ ] **Name and builder for Pilot.** Choose an original display name and a shipyard with the
+  maintainer. Pilot is the working name. Update the boat selector, livery artwork, lifebuoys,
+  credits and documentation together. Keep the existing catalog IDs and saved selections.
 - [ ] **Echo sounder.** Add a shared instrument for boats with a transducer. Record depth under
   the transducer over time and draw a scrolling bottom trace. Keep the existing navigation chart
   and depth readout available. Check shoals, deep water and loss of bottom at both Pilot helms.
