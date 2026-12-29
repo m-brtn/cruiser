@@ -40,7 +40,8 @@ of new and updated models and how to check it in the game.
     right and give controllers a guide below the map.
   - [x] **Keep settings navigation on the left on desktop and below the list on phones.** Use mint for Start
     and loading and pink for Quit.
-  - [x] **Start from the map on desktop.** Pick open water and launch in one step from the left column. Back keeps the marker.
+  - [x] **Start from Home.** Keep Back at the top left on inner pages. Retain the craft, finish,
+    conditions and chart marker on return. Centre the labels by the visible lettering.
   - [x] **Choose a finish in the studio.** Include Angler, move to a steady view in Customize and carry each
     craft's paint into Free cruise. Show texture samples in wide windows.
   - [x] **Choose the conditions on the chart.** Show each map under five skies from one camera.

@@ -404,7 +404,7 @@ The map fills the screen in **Select Scene**.
   and press **I** to [start the boat’s engines](#stop-and-start-the-engines) before getting under way.
 - **Select Boat** opens the [real-time studio](src/BoatShow.cpp). Use Left and Right or the two arrows to browse
   Sport Cruiser, Cay 172, Jet 190, Bowrider, Squall 33, Pilot and Angler. **Back**, Escape or **B** keeps the displayed craft.
-  On desktop both pickers keep **Start** at the top left and **Back** at the bottom left.
+  On desktop both pickers have **Back** at the top left and **Customize** below it. **Start** is on the home page.
   The maker's mark, where known, sits above the model name. On a phone these appear below
   the back button, with dimensions and propulsion along the bottom.
   In the studio each craft floats on a clear, gently rippled surface. The motion is an approximation.
@@ -419,7 +419,7 @@ The map fills the screen in **Select Scene**.
   or use Left and Right on the keyboard or D-pad. On phones the maker, name and type stay under
   the back button as the camera turns. Only the finish name appears above the swatches at bottom left.
   Wide desktop windows show larger samples of the artwork. **Back**, Escape or **B** returns to the flyby.
-  **Start** takes the displayed finish to sea. Each craft keeps its own choice for the session, including
+  Return to the home page to take the displayed finish to sea. Each craft keeps its own choice for the session, including
   when you change helms in Free cruise. A fresh launch restores the factory colours.
   Squall 33 offers Ivory, Sprint, Apex and Mint. Sprint has two blue stripes on white, with the blue
   name centred in the lighter stripe. Apex pairs the dark window pillar colour with
@@ -438,12 +438,12 @@ The map fills the screen in **Select Scene**.
   **Layers** or **L** opens a panel for points of interest, buoys and depth labels. The button stays
   highlighted until you close the panel. Hiding a buoy leaves its clearance in force.
   A rejected point shows a warning for 2.5 seconds and leaves the last valid departure in place.
-  Click or tap open water to move the marker. On phones return to the home page to press **Start**.
+  Click or tap open water to move the marker. Return to the home page to press **Start**.
   **Back** keeps the scene and point while you choose a craft or change settings.
   On a controller the tools give way to a guide along the bottom. Pan with the left stick and zoom with
   **L2/R2** or **LT/RT**. Triangle or **Y** changes the view. Cross or **A** puts the marker under the crosshair.
   Square or **X** opens **Layers**. Move with the D-pad, toggle with Cross or **A** and close with Circle or **B**.
-  On desktop, press the controller Start button or move up to **Start** and press Cross or **A** to launch.
+  Press Circle or **B** to return home. Move up to **Start** and press Cross or **A** to launch.
   The preview checks for two metres of surveyed water up to 18 metres either side of the centre and leaves a buffer
   around the pier, bridge, yard, rocks and buoys. These margins are estimates for the entire fleet. The floatplane
   still needs a clear takeoff run in the chosen direction.
@@ -451,7 +451,7 @@ The map fills the screen in **Select Scene**.
   Each set of pictures shows the selected map from one camera. Drag the clock or use the arrows
   for 15-minute steps. Choose among ten skies and five sea states. Both thunderstorm skies bring
   a storm sea. Leaving them restores the previous sea state. **Back** returns to the chart with the
-  marker and zoom intact. **Start** sets out with the displayed conditions. Changing craft keeps them.
+  marker and zoom intact. Changing craft keeps the conditions until departure.
 - **Settings** or **F2** opens the settings page. On desktop, select a section on the left and change its values on the right.
   On mobile, switch sections along the bottom and swipe through the list above.
   The back button stays at the top left.
