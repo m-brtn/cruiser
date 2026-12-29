@@ -298,6 +298,21 @@ float4 wetLook(float2 uv, float3 at, float3 across, float3 up, float3 out_, floa
             if (deep > away - 0.012 && deep < quenchViewDepth(p) + 0.012) to = tries, found = true;
         }
     }
+    // Seen from outside, the cabin begins an arm's length behind the glass. The bay from the wheel is far away, the seats are
+    // not: taken as far, each drop showed splinters of a place metres beside it.
+    [branch] if (!within && !turned && z > 0.0) {
+        float deep = quenchFrame.cameraFwd.w / z;
+        [loop] for (int k = 0; k < 3; ++k) {
+            const float3 p = at + through * (max(deep - away, 0.0) / max(dot(through, quenchFrame.cameraFwd.xyz), 0.25));
+            const float2 tries = wetScreen(mul(quenchFrame.viewProjStable, float4(p, 1.0)));
+            if (any(abs(tries - 0.5) >= 0.5)) break;
+            const float there = wetDepth.SampleLevel(wetPoint, tries, 0.0);
+            const float next = there > 0.0 ? quenchFrame.cameraFwd.w / there : 1e3;
+            if (next < away - 0.004) break; // the roof or a blade ahead of the pane
+            to = tries, found = true;
+            deep = next;
+        }
+    }
     // Everything else is far away. What the frame of the pane hides, or the edge of the picture, is not behind the glass:
     // the view next to it stands for that.
     [branch] if (!found) {
@@ -327,7 +342,7 @@ float4 wetLook(float2 uv, float3 at, float3 across, float3 up, float3 out_, floa
     const float3 sun = quenchFrame.sunColor.rgb * (quenchFrame.sunDir.w * (1.0 - quenchFrame.overcast.w) / QUENCH_PI);
     const float3 white = quenchFrame.sunColor.rgb * (quenchFrame.sunDir.w / QUENCH_PI) + quenchFrame.skyAmbient.rgb;
     // What stands right behind the glass stays sharp: over a few millimetres the bend spreads it by less than a pixel.
-    const float spread = found ? 0.0 : bends * view.z;
+    const float spread = found && within ? 0.0 : bends * view.z;
     float3 lit = min(wetBehind.SampleLevel(wetBehindSmooth, saturate(to), log2(max(spread, 1.0)) - 1.0).rgb, 6.0 * white);
     lit = lerp(lit, max(wetAround(through), 0.6 * lit), 0.25 * lost);
     if (turned) lit *= 0.88;

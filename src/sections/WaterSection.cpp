@@ -1343,7 +1343,7 @@ public:
                  .halfWidth = 0.5f,
                  .ride = 0.0f});
 
-        if (auto r = buildFleet(s, c.sand, c.bridge, c.inlay, skyline); !r) return r;
+        if (auto r = buildFleet(s, c.sand, c.bridge, c.inlay, c.hull, skyline); !r) return r;
         // Shore fixtures. The boats bring lamps of their own.
         const auto warmGlow = lantern(s);
         const auto lamp = makeLamp(s, *bulb);
@@ -1826,7 +1826,8 @@ public:
                                           .params = {glm::vec4(0), glm::vec4(boatlamps::lensCode, 13.6f, 0, 3.f)},
                                           .name = "masthead and stern lamps"});
         if (auto r = m_sportRig.load(s, m_lidPaint, mouldings, bonded, smoke, windshield, shade, frame, steel, alloy,
-                                     wet(upholstery()), m_teakFinish, m_cruiserLenses, m_washLens, white);
+                                     wet(upholstery()), m_teakFinish, m_cruiserLenses, m_washLens, white,
+                                     wet({.roughness = .28f, .name = "radar scanner"}));
             !r)
             return r;
         BoatGlass::express(); // laid out while the picture is still that of the loading screen
@@ -3758,7 +3759,7 @@ public:
         if (!bulb) return Error{bulb.error()};
         if (auto r = buildBowrider(c, s); !r) return r;
         Slices::breathe();
-        if (auto r = buildFleet(s, c.sand, c.bridge, c.inlay, {}); !r) return r;
+        if (auto r = buildFleet(s, c.sand, c.bridge, c.inlay, c.hull, {}); !r) return r;
         Slices::breathe();
         if (auto r = buildCruiser(c, s, *bulb, {}); !r) return r;
         Slices::breathe();
@@ -8385,7 +8386,8 @@ private:
         return true;
     }
 
-    Result<void> buildFleet(Scene& scene, SurfaceId surface, SurfaceId bridge, SurfaceId inlay, TextureId skyline) {
+    Result<void> buildFleet(Scene& scene, SurfaceId surface, SurfaceId bridge, SurfaceId inlay, SurfaceId hull,
+                            TextureId skyline) {
         const auto numbers = m_strategy ? m_registrations->texture() : m_console->texture();
         // The shader gives the coat to gelcoat and window bands only: the mesh carries every finish of a yacht.
         m_yachtPaint = gloss::lacquer(
@@ -8554,9 +8556,19 @@ private:
         const AnglerGear* firstAngler = nullptr;
         const PilotGear* firstPilot = nullptr;
         std::array<const WorkHelm*, 3> firstStation{};
-        const auto dash = !m_pilotDash ? MaterialId{} : scene.addMaterial(
+        // One finish pads both consoles of Gale 38. The lower one lies under the roof, rain falls on the upper one
+        // (Coat::rainOnly). So do the wheel and the levers of the flybridge.
+        const auto dash = !m_pilotDash ? MaterialId{} : wetFinish(scene, hull,
             {.roughness = .52f, .doubleSided = true, .textures = {TextureId{}, TextureId{}, m_pilotDash->texture()},
-             .name = "Pilot / Console"});
+             .name = "Pilot / Console"}, boatwater::pilot, "Pilot / Bridge trim");
+        WorkHelm::Open flybridge;
+        if (m_pilotDash) {
+            flybridge.chrome = wetFinish(scene, hull, m_bridge.stainless, boatwater::pilot);
+            flybridge.satin = wetFinish(scene, hull, m_bridge.moulding, boatwater::pilot);
+            m_bridge.rainedHalf = boatwater::pilot.half;
+            m_bridge.rained = flybridge.grip = scene.addMaterial(m_bridge.openGrip());
+            m_wetFinishes.add(flybridge.grip);
+        }
         const BoatModule::Finish matt{"Pilot / Console", dash};
 
         for (auto& a : m_fleet) {
@@ -8572,7 +8584,8 @@ private:
                 }
                 const auto name = angler ? "angler" : i ? "pilot-boat-upper" : "pilot-boat";
                 const auto origin = angler ? FleetBoat::anglerBody : glm::vec3(0, -1.30f, 0);
-                if (auto r = station.load(scene, name, origin, m_bridge, glazing); !r) return r;
+                if (auto r = station.load(scene, name, origin, m_bridge, glazing,
+                                          !angler && i ? flybridge : WorkHelm::Open{}); !r) return r;
                 if (!angler) {
                     if (i) {
                         station.dials[0].instanceOf(scene, a.stations[0].dials[0]);
@@ -8602,13 +8615,13 @@ private:
                     const BoatModule::Finish steel{"Cruiser / Stainless", m_pilotSteel};
                     // Protected trim stays dry. The outdoor gelcoat and transom still take spray.
                     const auto lining = scene.addMaterial(
-                        {.roughness = .36f, .doubleSided = true, .name = "Pilot / satin cabin lining"});
+                        {.roughness = .36f, .doubleSided = true, .name = "Pilot / satin cabin lining", .wetness = 0.f, .snow = 0.f});
                     const auto sole = scene.addMaterial({.roughness = .445f, .doubleSided = true,
                         .textures = {m_pilotSole[0]->texture(), TextureId{}, m_pilotSole[1]->texture()},
-                        .name = "Pilot / Cabin sole"});
+                        .name = "Pilot / Cabin sole", .wetness = 0.f, .snow = 0.f});
                     const auto joinery = scene.addMaterial({.roughness = .49f, .doubleSided = true,
                         .textures = {m_cruiserMaps[0]->texture(), TextureId{}, m_teakRelief[0]->texture()},
-                        .name = "Pilot / oiled timber"});
+                        .name = "Pilot / oiled timber", .wetness = 0.f, .snow = 0.f});
                     const BoatModule::Finish enamel{"Cruiser / Enamel", m_pilotCoat};
                     const BoatModule::Finish rubber{"Pilot / Fender", m_pilotFender};
                     const BoatModule::Finish brass{"Helm / Binnacle", m_bridge.satin};
@@ -8636,7 +8649,7 @@ private:
                              m_pilotCovers.cabin, m_pilotCovers.bridge,
                              m_pilotHarness.cabin, m_pilotHarness.bridge}); !r) return r;
                     const auto crystal = scene.addMaterial({.baseColor = {1,1,1,.07f}, .roughness = .095f,
-                        .blend = BlendMode::AlphaBlend, .name = "Pilot / Dial glass"});
+                        .blend = BlendMode::AlphaBlend, .name = "Pilot / Dial glass", .wetness = 0.f, .snow = 0.f});
                     const auto chart = m_pilotPlotter.material;
                     if (auto r = gear.panels.load(scene, "pilot-boat-panels", origin,
                             {brass, chrome, trim, matt, {"Helm / Graphics", m_bridge.wheel, false},
@@ -8709,7 +8722,10 @@ private:
                 shafts.instanceOf(scene, *primary->shafts);
                 helm.instanceOf(scene, *primary->helm);
             } else {
-                if (auto r = shafts.load(scene, m_yachtFinish, m_bridge.chrome, m_yachtLens); !r) return r;
+                const auto rails = wetFinish(scene, hull, m_bridge.stainless, boatwater::yacht, "yacht rails");
+                const auto housing = wetFinish(scene, hull, {.roughness = .394f, .metallic = .42f,
+                                                             .name = "yacht lamp housings"}, boatwater::yacht);
+                if (auto r = shafts.load(scene, m_yachtFinish, rails, m_yachtLens, housing); !r) return r;
                 if (auto r = helm.load(scene, false, m_bridge); !r) return r;
                 primary = &a;
             }
@@ -8878,6 +8894,9 @@ private:
                 m_wetFinishes.pour(*m_scene, gear.deck, coatOf(a.route));
                 for (const auto& part : gear.prop) m_wetFinishes.pour(*m_scene, part, coatOf(a.route));
                 for (const auto& part : gear.rudder) m_wetFinishes.pour(*m_scene, part, coatOf(a.route));
+                m_wetFinishes.pour(*m_scene, gear.panels, coatOf(a.route).rainOnly());
+                for (const auto& radio : gear.radios)
+                    m_wetFinishes.pour(*m_scene, radio.cable, coatOf(a.route).rainOnly());
                 if (range < 10.f && !m_wheelhouse)
                     m_wheelhouse = m_scans->loadTexture("materials/marine/marine_wheelhouse.ktx2");
                 if (m_wheelhouse.ready()) m_bridge.trim(*m_scene, m_wheelhouse->texture(), m_embossing->texture());
@@ -8901,6 +8920,8 @@ private:
                     station.pose(*m_scene, pose, distance, ship.m_rudder, ship.m_throttle, live, night,
                                  m_bridge.material);
                     if (!a.pilot) continue;
+                    for (const auto* part : {&station.wheel, &station.lever})
+                        m_wetFinishes.pour(*m_scene, *part, coatOf(a.route));
                     for (int k : {0, 1}) {
                         station.dials[k].set(*m_scene, m_pilotPlotter.material, glm::vec4(0, 0, 0, powered ? 5.f : 1.f));
                         const auto angle = HarbourBoat::tachAngle(live ? ship.m_revs.crank[k] : 0.f);
@@ -9060,6 +9081,8 @@ private:
                 running.on = a.lamps.burns(boatlamps::MastAhead) ? boatlamps::Mast : 0;
                 lamps.set(*m_scene, m_yachtLens,
                           boatlamps::custom(glm::vec4(0), running, boatlamps::turn(a.boat.transform)));
+                m_wetFinishes.pour(*m_scene, rails, coatOf(a.route));
+                m_wetFinishes.pour(*m_scene, lamps, coatOf(a.route));
                 auto& steps = a.shafts->steps;
                 steps.pose(*m_scene, pose, aftDistance * 1.65f);
                 for (const auto& cut : steps.cuts[steps.lod])

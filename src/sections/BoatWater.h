@@ -31,7 +31,7 @@ inline Kind kind(std::string_view name) {
         return Dry;
     if (name.starts_with("Helm / ")) return Dry;
     if (any("instruments", "dials", "legends", "display", "Graphics", "Pointer", "Lens", "lens", "Propeller", "Lining",
-            "Light", "Radar", "Joinery", "cabin"))
+            "Light", "Joinery", "cabin"))
         return Dry;
     if (any("eak", "anvas", "Cordage", "polyester", "sheet", "Mainsail", "/ Jib", "Cedar", "Treads", "timber", "Fabric",
             "fabric"))
@@ -110,12 +110,21 @@ inline void reach(MaterialDesc& m, const Hull& boat) {
     m.params[2].y = shut;
 }
 
+// For what stands under a roof and is drawn by the engine's own shader. The engine remembers how far down the rain and the snow
+// have come lately at a place in the world, and a boat under way brings her cabin there (rainOpen in BoatWater.hlsli).
+inline MaterialDesc sheltered(MaterialDesc m) {
+    m.wetness = m.snow = 0.f;
+    return m;
+}
+
 // Gives a finish its water. One with a surface shader of its own calls BoatWater.hlsli itself.
 inline void finish(MaterialDesc& m, SurfaceId surface, const Hull& boat, std::string_view name, const Cabin& in = {}) {
     if (!surface || m.surface != SurfaceId{} || m.alphaCutoff > 0.f) return;
     const Kind what = kind(name);
     if (what == Dry) {
-        m.waterLight = false; // it lies inside, and the engine's own shader does not know that (WaveLight.hlsli)
+        // It lies inside, and the engine's own shader does not know that for the light of the waves either (WaveLight.hlsli).
+        m.waterLight = false;
+        m = sheltered(std::move(m));
         return;
     }
     m.surface = surface;
@@ -150,6 +159,14 @@ struct Coat {
         wet += (thrown - wet) * (1.f - std::exp(-dt / pace));
         if (thrown <= 0.f && wet < 1e-3f) wet = 0.f;
         clock += dt * (thrown / 2.6f + rain / 7.f);
+    }
+
+    // The rain alone, for what the roof keeps dry in one place and leaves in the open in another: a shader knows
+    // where rain falls, but the spray would reach through the walls.
+    Coat rainOnly() const {
+        auto coat = *this;
+        coat.wet = 0.f;
+        return coat;
     }
 
     // A sea came over her, mm deep on the foredeck.

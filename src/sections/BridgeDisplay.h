@@ -1,5 +1,6 @@
 #pragma once
 
+#include "BoatWater.h"
 #include "EngineRevs.h"
 #include "SoundingGrid.h"
 #include "VehicleAudio.h"
@@ -21,6 +22,9 @@ struct BridgeDisplay {
     // The wheel shows printed parts only. Its copy of the panel carries the
     // relief of the leather in place of the chart.
     quench::render::MaterialId wheel{};
+    // The same leather on a wheel that stands in the open: rain lies on it (bridge.hlsl).
+    quench::render::MaterialId rained{};
+    float rainedHalf = 0.f; // half the length of its boat, as in boatwater::reach
     quench::render::TextureId relief{};
     SoundingGrid<width, height, metres> grid;
     V centre{};
@@ -73,6 +77,14 @@ struct BridgeDisplay {
     void show(quench::render::Scene& scene) {
         scene.setMaterial(material, panel);
         scene.setMaterial(wheel, grip());
+        if (rained) scene.setMaterial(rained, openGrip());
+    }
+
+    quench::render::MaterialDesc openGrip() const {
+        auto desc = grip();
+        desc.params[3].x = rainedHalf;
+        desc.name = "helm wheel in the open";
+        return desc;
     }
 
     // Keep the standard Quench material for the exterior camera. Activate
@@ -125,7 +137,7 @@ struct BridgeDisplay {
                 for (int j = 0; j < 3; ++j) desc.params[j] = glm::vec4(glm::vec3(pose[j]), pose[3][j]);
                 desc.params[3] = glm::vec4(express ? 1.f : 0.f, spill, id == seat ? 1.f : 0.f, 1.f + roof);
             }
-            scene.setMaterial(id, desc);
+            scene.setMaterial(id, boatwater::sheltered(desc));
         };
         fit(chrome, stainless);
         fit(lacquer, varnish);
@@ -199,10 +211,10 @@ struct BridgeDisplay {
     void build(quench::render::Scene& scene, quench::render::SurfaceId shader,
                quench::render::SurfaceId reflection, bool sport = false) {
         inlay = reflection;
-        chrome = scene.addMaterial(stainless);
-        lacquer = scene.addMaterial(varnish);
+        chrome = scene.addMaterial(boatwater::sheltered(stainless));
+        lacquer = scene.addMaterial(boatwater::sheltered(varnish));
         express = sport;
-        satin = scene.addMaterial(moulding);
+        satin = scene.addMaterial(boatwater::sheltered(moulding));
         upholstery = {.surface = inlay,
                       .roughness = .49f,
                       .doubleSided = true,

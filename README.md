@@ -1617,6 +1617,8 @@ and what is in the air. `bow_blows`, `bow_met` (m/s), `bow_litres` and `bow_drop
 Take any boat out at speed and look along her side when you stop. Spray leaves drops on the paint, the steel and the
 glass, darkens teak and canvas, and dries off in some ten minutes. Slow running in a calm hardly wets her, a rough
 sea does it within seconds. Rain wets every boat from above, also at her berth, but not under a roof or behind glass.
+What counts is the roof that is over a place at the moment, so a cabin stays dry under way too, from snow as well. The open helm of
+Gale 38 gets drops on its pad, wheel and levers, while the same parts in the wheelhouse below stay dry.
 A boat that has been under a [passing shower](#passing-showers) takes its water along and dries in the sun beyond it.
 
 One system serves the whole fleet. [`BoatWater.h`](src/sections/BoatWater.h) holds how wet a boat is and tells from
@@ -1708,6 +1710,7 @@ These are simplifications and estimates:
 - The interval rests for four seconds, an estimate. Dealers list the two speeds for a comparable motor.
 - Under the hardtop of Angler the upper limit of the rain follows its fall and the edge of the roof. That gusts blur it by 10 cm
   each way is an estimate. The spray of a blow gets everywhere, and the hardtop sheds nothing onto her glass.
+- A place under a roof that has just closed, such as the top of Jet 190, loses its rain at once instead of drying.
 - The side windows of these boats get 65% of the wind along the hull and half of a sea and of the spray. How much the roof sheds, for how long and
   where it comes over the edge are estimates too.
 - On Sport Cruiser the pull of the water and the air are followed in 14 steps along the curve and fitted to it, within 1.5 m/s² of the exact

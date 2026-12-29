@@ -6,6 +6,7 @@
 #define QUENCH_SURFACE_NO_RAIN
 #define QUENCH_SURFACE_NO_SNOW
 #define QUENCH_SOLID_SURFACE 1
+#define QUENCH_SURFACE_LOCAL
 #if !QUENCH_SURFACE_HIT
 #define QUENCH_SURFACE_ENVIRONMENT instrumentEnvironment
 #endif
@@ -36,6 +37,7 @@ float4 instrumentEnvironment(QuenchSurfaceInput i, QuenchSurface s, float3 R, fl
                            float(settings >> 5)/255.);
 }
 #endif
+#include "BoatWater.hlsli"
 static const float2 texel = float2(1.0/4096.0,1.0/4096.0);
 static const float3 ice = float3(.78,.93,1);
 static const float3 amber = float3(.96,.53,.12);
@@ -300,6 +302,11 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
             }
 #endif
             s.metallic = carbon ? .09 : 0.;
+#if !QUENCH_SURFACE_HIT
+            // The wheel of an open helm stands in the rain (BridgeDisplay::openGrip).
+            [branch] if (leather && quenchMaterial.params[3].w<0 && quenchMaterial.params[3].x>0)
+                boatWater(s,i,WATER_BEADS,float4(quenchMaterial.params[3].x,0,0,0),i.custom.yz);
+#endif
         }
         // Only the translucent legends have instrument backlighting.
         [branch] if (powered && p.y<3390) {

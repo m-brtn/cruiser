@@ -196,6 +196,9 @@ that version. Only then add it to the catalog.
   between them was rejected, as were long streaks like a stretched texture. So its pattern lives in space, not on faces.
   Judge it at two scales: close by at rest with `sea_over`, and from six metres in a storm. What looked right close by was
   invisible from there.
+- Rain on a boat goes by the roof that is over her now (`rainOpen` in the shader, in place of the engine's memory of a place in the
+  world). With that memory a boat under way got drops, gloss and snow in her wheelhouse, which no picture at a berth shows. So look into
+  every cabin under way in rain, from both helm views. A finish inside that the engine's own shader draws goes through `boatwater::sheltered`.
 - Look at her wet from half a metre: on the side, over a rounded edge, on steel, on glass from both sides, on teak and cushions.
   Then in rain, under her roof, at night and heeled. The dials stay dry.
 - Look at running water from ahead, abeam, astern and along the tubes, from both sides. Seen at a shallow angle its small folds glittered

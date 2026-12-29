@@ -419,16 +419,64 @@ void boatThreads(inout WaterBeads w, float3 p, float3 n, float3 up, float amount
     }
 }
 
-// The engine wets every surface by the ground it stands on (quenchApplyRain), after this file. A boat that has come out of
-// a shower has other water on her than the dry place she has reached. So her own share goes in here and the engine's is
-// taken out beforehand. Lacquer and steel hardly darken under water, teak and canvas do.
-void ownRain(inout QuenchSurface s, QuenchSurfaceInput i, float kind, float own, float ground, float open) {
-    const float share = quenchMaterial.weather.x*open*lerp(0.6,1.0,saturate(i.normal.y));
-    const float has = saturate(own)*share, gets = saturate(ground)*share;
-    const float porous = (1.0-s.metallic)*(kind > 2.5 ? 1.0 : (kind > 1.5 ? 0.45 : 0.12));
-    s.albedo *= lerp(1.0,0.55,has*porous)/lerp(1.0,0.55,gets*(1.0-s.metallic));
-    s.roughness = min(s.roughness*(1.0-0.6*has)/(1.0-0.6*gets),1.0);
+#if !QUENCH_SURFACE_HIT
+// How open a place on her is to the rain, 0 to 1. The engine remembers how far down the rain has come lately at a place in the
+// world (quenchRainExposureLately), and there a boat under way brings her roof along: at 24 knots drops stood on the rail in
+// the wheelhouse of Gale 38. So only the roof over her now counts. A texel of the map is 25 cm wide. The most open of four places
+// around the point decides, so that a rail or an aerial leaves no dry stripe that swings over the deck as she rolls.
+float rainOpen(float3 P) {
+    const float reach = quenchFallReach(P.y);
+    const float3 m = quenchRainMapPos(P);
+    if (any(m < 0.0) || any(m > 1.0)) return reach;
+    static const float aside = 0.12/128.0; // m over the width of the map
+    float top = 0.0;
+    [unroll] for (int k = 0; k < 4; ++k)
+        top = max(top,quenchRainOccluder(quenchCloudShadowMap,quenchCloudShadowSampler,m.xy+aside*float2(k&1 ? 1 : -1,k&2 ? 1 : -1)));
+    return reach*saturate(1.0-(m.z-top)*quenchFrame.rain.y/QUENCH_RAIN_COVER_DEPTH);
 }
+
+// What boatWater leaves for boatRain. Below 0: no finish of a boat.
+static float rainKind = -1.0, rainOwn = -1.0, rainAt = -1.0;
+
+// In place of the engine's quenchApplyRain, which the surface entries call after the surface. It wets by the ground under a surface
+// and by the memory above. A boat that has come out of a shower has other water on her than the dry place she has reached.
+// With water of her own lacquer and steel hardly darken, teak and canvas do.
+void boatRain(inout QuenchSurface s, QuenchSurfaceInput i) {
+    [branch] if (rainKind < 0.0) {
+        quenchApplyRain(s,i);
+        return;
+    }
+    [branch] if (quenchFrame.rain.x <= 0.0 || quenchFrame.rain.w <= 0.0 || quenchMaterial.weather.x <= 0.0) return;
+    const bool own = rainOwn >= 0.0;
+    const float fallen = own ? rainOwn : quenchWetnessAt(quenchCloudShadowMap,quenchCloudShadowSampler,i.world.xz).r;
+    [branch] if (fallen <= 0.0) return;
+    const float open = rainAt >= 0.0 ? rainAt : rainOpen(i.world+i.normal*0.3);
+    const float wet = saturate(fallen*quenchMaterial.weather.x)*open*lerp(0.6,1.0,saturate(i.normal.y));
+    const float porous = (1.0-s.metallic)*(!own || rainKind > 2.5 ? 1.0 : (rainKind > 1.5 ? 0.45 : 0.12));
+    s.albedo *= lerp(1.0,0.55,wet*porous);
+    s.roughness = lerp(s.roughness,min(s.roughness,max(0.12,0.4*s.roughness)),wet);
+}
+#define quenchApplyRain boatRain
+
+// The same for the snow, in place of quenchApplySnow. It lay on the levers in the wheelhouse after a run.
+void boatSnow(inout QuenchSurface s, QuenchSurfaceInput i) {
+    [branch] if (rainKind < 0.0) {
+        quenchApplySnow(s,i);
+        return;
+    }
+    [branch] if (quenchFrame.snow.x <= 0.0 || quenchMaterial.weather.w <= 0.0) return;
+    const float lies = quenchSnowAt(quenchCloudShadowMap,quenchCloudShadowSampler,i.world.xz)*quenchMaterial.weather.w;
+    [branch] if (lies <= 0.0) return;
+    const float amount = quenchSnowAmount(i.world,i.normal,lies*rainOpen(i.world+i.normal*0.3),distance(i.world,quenchFrame.cameraPos.xyz));
+    s.albedo = lerp(s.albedo,float3(0.82,0.85,0.9),amount);
+    s.roughness = lerp(s.roughness,0.7,amount);
+    s.metallic *= 1.0-amount;
+    s.normal = normalize(lerp(s.normal,i.normal,amount));
+    s.emissive *= 1.0-amount;
+    s.anisotropy *= 1.0-amount;
+}
+#define quenchApplySnow boatSnow
+#endif
 
 // The water on a finish. kind: WATER_*, boat: as in sprayReach, state: x what boatWet reads, y the clock.
 // Returns the drops for what the caller has to do itself (a pane of glass).
@@ -448,6 +496,8 @@ WaterBeads boatWater(inout QuenchSurface s, QuenchSurfaceInput i, float kind, fl
 #if !QUENCH_SURFACE_HIT
     const bool raining = quenchFrame.rain.x > 0.0 && quenchFrame.rain.w > 0.0;
     const float2 on = boatWet(state.x);
+    rainKind = kind;
+    if (kind > 0.5) rainOwn = on.y;
     [branch] if (kind < 0.5 || (on.x <= 0.0 && !raining)) return w;
     const float3 p = i.local;
     float3 n = i.localNormal;
@@ -465,15 +515,11 @@ WaterBeads boatWater(inout QuenchSurface s, QuenchSurfaceInput i, float kind, fl
     [branch] if (raining) {
         const float3 outward = behind ? -i.normal : i.normal;
         fallen = quenchWetnessAt(quenchCloudShadowMap,quenchCloudShadowSampler,i.world.xz).r;
-        [branch] if (max(fallen,on.y) > 0.0)
-            open = quenchRainExposureLately(quenchCloudShadowMap,quenchCloudShadowSampler,i.world+outward*0.3);
-        [branch] if (on.y >= 0.0) {
-            ownRain(s,i,kind,on.y,fallen,open);
-            fallen = on.y;
-        }
+        if (on.y >= 0.0) fallen = on.y;
+        [branch] if (fallen > 0.0) open = rainAt = rainOpen(i.world+outward*0.3);
     }
     [branch] if (kind > 2.5) {
-        // The engine darkens what the rain has soaked (quenchApplyRain).
+        // What the rain has soaked darkens in boatRain.
         s.albedo *= 1.0-0.34*spray;
         s.roughness = lerp(s.roughness,min(s.roughness,0.42),0.7*spray);
         return w;

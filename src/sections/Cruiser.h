@@ -46,7 +46,7 @@ struct Cruiser {
     quench::Result<void> load(Scene& scene, Material enamel, Material mouldings, Material bonded, Material smoked,
                               Material pane, Material shade, Material fittings, Material steel, Material alloy,
                               Material vinyl, Material planks, std::array<Material, 2> lamps, Material underwater,
-                              Material white) {
+                              Material white, Material array) {
         constexpr V origin = HelmStation::express.origin;
         paint = mouldings;
         teak = planks;
@@ -91,7 +91,6 @@ struct Cruiser {
             return r;
         if (auto r = guard.load(scene, "sport-cruiser-guard", origin, {{"Cruiser / Stainless", steel}}); !r) return r;
         if (auto r = pads.load(scene, "sport-cruiser-sundeck", origin, {{"Cruiser / Vinyl", vinyl}}); !r) return r;
-        const auto array = scene.addMaterial({.roughness = .28f, .name = "radar scanner"});
         if (auto r = scanner.load(scene, "sport-cruiser-array", origin, {{"Cruiser / Radar", array}}); !r) return r;
         const auto lighting = scene.addMaterial({.emissive = V(3.6f, 2.85f, 2.04f), .name = "deck lights"});
         running = white;
@@ -213,7 +212,7 @@ struct Cruiser {
     void spray(Scene& scene, const boatwater::Finishes& finishes, const boatwater::Coat& coat, glm::vec4 sea,
                const boatwater::Seas* seas = nullptr, double now = 0.) const {
         if (shell.lod < 0 || trim.lod < 0) return;
-        for (const auto* part : {&trim, &glazing, &rig, &guard, &pads, &panel, &cars, &wipers})
+        for (const auto* part : {&trim, &glazing, &rig, &guard, &pads, &panel, &cars, &wipers, &scanner})
             finishes.pour(scene, *part, coat, seas, now);
         for (auto part : shell.cuts[shell.lod]) scene.setInstanceColor(part.instance, glm::vec4(1), sea);
         for (auto part : trim.cuts[trim.lod])
