@@ -1,0 +1,46 @@
+# A weather choice stays with the departure. The chart keeps its position and scale.
+wait .3
+click @scene
+until map_ready == 1 60
+click @map_water
+click @zoom_in
+click @customize
+wait .2
+expect menu_page == 4
+expect menu_preset == 0
+expect menu_minute == 468
+expect menu_sky == 7
+expect menu_sea == 1
+capture conditions.png
+click @dawn
+expect menu_sky == 9
+expect menu_sea == 0
+click @storm
+expect menu_sky == 8
+expect menu_sea == 4
+click @next_sky
+expect menu_sky == 9
+expect menu_sea == 1
+click @night
+expect menu_preset == 3
+click @sunset
+expect menu_minute == 1065
+click @later
+click @next_sea
+expect menu_minute == 1080
+expect menu_preset == -1
+expect menu_sea == 2
+click @back
+until map_ready == 1 60
+expect map_picked == 1
+expect map_zoom > 1
+click @customize
+expect menu_minute == 1080
+expect menu_sea == 2
+click @sunset
+click @start
+until main_menu == 0 600
+wait .5
+expect departure_x > 410
+expect departure_x < 430
+capture sunset.png

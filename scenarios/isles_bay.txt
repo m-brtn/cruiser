@@ -1,4 +1,4 @@
-# The great bay north of the archipelago: from the plane, the water, the beach and inside the wood.
+# Great Bay from the plane, the water, the beach and inside the wood.
 # Run with --isles. The camera moves freely: set drone x,y,z,heading,pitch,fov (metres, degrees).
 section isles
 windows off

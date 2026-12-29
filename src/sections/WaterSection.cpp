@@ -39,6 +39,7 @@
 #include "BayGrass.h"
 #include "BayShowers.h"
 #include "BayStands.h"
+#include "BaySummits.h"
 #include "BayWoods.h"
 #include "CoralGarden.h"
 #include "Cruiser.h"
@@ -875,11 +876,14 @@ public:
     const strategy::Archipelago& archipelago() const { return m_strategy ? m_strategy->sea : m_islesSea; }
 
     std::string_view id() const override { return m_spit ? "spit" : m_strategy ? "strategy" : m_isles ? "isles" : "water"; }
-    std::string_view title() const override { return m_spit ? "Tern Spit" : m_strategy ? "Strategy" : m_isles ? "Archipelago" : "Water"; }
+    std::string_view title() const override {
+        if (m_isles) return m_menu && m_menu->archipelagoStart ? "Archipelago" : "Great Bay";
+        return m_spit ? "Tern Spit" : m_strategy ? "Strategy" : "Water";
+    }
     std::string_view about() const override {
         if (m_spit) return "Four exposed crests of one shallow bank. Drag to orbit, scroll to zoom, M for chart, C for next view, R for overview, F for weather, T for time.";
         if (m_strategy) return "Select a boat or plane, then right-click to sail or orbit. L lands the plane.";
-        if (m_isles) return "A small fleet at anchor in the great bay. B opens the fleet, V changes the view, C returns to chase.";
+        if (m_isles) return "B opens the fleet, V changes the view, C returns to chase.";
         return "A sea whose waves follow the wind: the colour of the water is its depth and what lies under it, the "
                "sky and the sun reflect in it, foam marks where crests break. The boat and the buoys ride the same "
                "waves, asked on the CPU; the waves fade over the shallows and wash up the beach. Under way the boat "
@@ -935,6 +939,11 @@ public:
     auto marineFinish(SurfaceId surface, SurfaceId wet, SurfaceId yard = {}, SurfaceId yardRig = {},
                       TextureId aggregate = {}) const {
         return [this, surface, wet, yard, yardRig, aggregate](std::string_view path, MaterialDesc& material) {
+            if (yard && material.name == "Summit / Red lens") {
+                material.surface = yard;
+                material.params[0] = {4.f, 1.f, 0.f, 0.f}; // The same red beacon as the yard, lit on custom.x.
+                return;
+            }
             if (path.starts_with("yard/")) {
                 const bool moving = path.starts_with("yard/yard-flag-lod") || path.starts_with("yard/yard-line-lod");
                 return m_yard.finish(material, moving ? yardRig : yard, aggregate);
@@ -2504,13 +2513,6 @@ public:
         return {int(std::floor(p.x / float(sectorSize))), int(std::floor(p.y / float(sectorSize)))};
     }
 
-    // How far the shallow bank under the archipelago has given way to the surveyed sea around it.
-    static float offBank(glm::vec2 p) {
-        const float ragged = valueNoise(p / 210.f) - .5f + .4f * (valueNoise(p / 67.f + 5.f) - .5f);
-        return glm::smoothstep(740.f, bankEnd, glm::length(p) + 170.f * ragged * glm::smoothstep(1190.f, 980.f, glm::length(p)));
-    }
-    static constexpr float bankEnd = 1200.f;
-
     // Sample past the edges before grading. The 12-cell apron exceeds the
     // maximum relief divided by the grade, plus the final smoothing stencil.
     std::vector<glm::vec2> channelGrid(glm::vec2 origin, int n) const {
@@ -2526,16 +2528,6 @@ public:
                     samples[j * (n + 1) + i].y = cover;
             }
         strategy::grade(depths, glm::ivec2(side), glm::vec2(channelStep), .15f);
-        if (m_survey)
-            for (int j = 0; j <= n; ++j)
-                for (int i = 0; i <= n; ++i) {
-                    const auto p = origin + channelStep * glm::vec2(i, j);
-                    const float deep = offBank(p);
-                    if (deep <= 0) continue;
-                    auto& y = depths[(j + pad) * side + i + pad];
-                    y = glm::mix(y, m_survey->ground(p), deep);
-                    samples[j * (n + 1) + i].y *= 1.f - deep;
-                }
         for (int j = 0; j <= n; ++j)
             for (int i = 0; i <= n; ++i)
                 samples[j * (n + 1) + i].x = depths[(j + pad) * side + i + pad];
@@ -2566,9 +2558,7 @@ public:
                 const auto a = std::uint32_t(j * (n + 1) + i), b = a + n + 1;
                 const auto p = origin + channelStep * glm::vec2(i, j);
                 bed.vertices.push_back({{p.x, grid[a].x, p.y}, {0, 1, 0}, {}, {.82f, .74f, .51f, 1.f - grid[a].y}});
-                // The great bay's own tiles draw the ground past the bank.
-                const bool drawn = !m_survey || glm::distance(p, glm::vec2(0)) < bankEnd + 2.f * channelStep;
-                if (i != n && j != n && drawn) bed.indices.insert(bed.indices.end(), {a, b, a + 1, b, b + 1, a + 1});
+                if (i != n && j != n) bed.indices.insert(bed.indices.end(), {a, b, a + 1, b, b + 1, a + 1});
             }
         return bed;
     }
@@ -2578,7 +2568,6 @@ public:
         int n = channelCells;
         const auto* grid = &m_channel;
         if (cell.x < 0 || cell.y < 0 || cell.x >= n || cell.y >= n) {
-            if (m_survey) return {m_survey->ground(p), 0};
             if (!archipelago().half) return channel(p);
             const auto id = sectorAt(p);
             cell = (p - glm::vec2(id.first, id.second) * float(sectorSize)) / channelStep;
@@ -2602,6 +2591,7 @@ public:
     }
 
     float openSeaFloor(glm::vec2 p) const {
+        if (m_survey) return m_survey->ground(p);
         float bed = channelAt(p).height;
         if (std::max(std::abs(p.x), std::abs(p.y)) < sectorSize) {
             for (std::size_t i = 0; i < strategy::keys.size(); ++i)
@@ -3640,24 +3630,27 @@ public:
                                              .name = "drifting wake foam", .onSurface = true});
         }
         if (m_strategy) m_strategy->setFont(m_menu->hudFont());
-        archipelago() = strategy::Archipelago(c.strategyWidth);
-        m_shelves.resize(archipelago().islands.size());
-        channelCells = archipelago().half ? 2 * sectorCells : 320;
-        const glm::vec2 origin(-channelCells * channelStep * .5f);
-        if (m_isles) m_survey = bay::Survey::load();
-        if (m_survey) {
+        MeshData bed;
+        if (m_isles && !m_menu->archipelagoStart) {
+            m_survey = bay::Survey::load();
+            if (!m_survey) return Error{"Missing or invalid Great Bay survey"};
             if (auto result = m_yard.load(s); !result) return result;
+        } else {
+            archipelago() = strategy::Archipelago(c.strategyWidth);
+            m_shelves.resize(archipelago().islands.size());
+            channelCells = archipelago().half ? 2 * sectorCells : 320;
+            const glm::vec2 origin(-channelCells * channelStep * .5f);
+            Slices::breathe();
+            m_channel = channelGrid(origin, channelCells);
+            bed = channelMesh(origin, channelCells, m_channel);
+            Slices::breathe();
+            m_channels = s.addMaterial({.surface = c.shore,
+                                        .roughness = .92f,
+                                        .params = {glm::vec4(0), glm::vec4(0), glm::vec4(0, 0, 0, 1)},
+                                        .name = "channels"});
+            if (auto r = uploadBed(s, m_homeKeys, bed, m_channels); !r) return r;
         }
-        Slices::breathe();
-        if (m_survey) m_moorings.assign(homes().begin(), homes().end());
-        m_channel = channelGrid(origin, channelCells);
-        auto bed = channelMesh(origin, channelCells, m_channel);
-        Slices::breathe();
-        m_channels = s.addMaterial({.surface = c.shore,
-                                             .roughness = .92f,
-                                             .params = {glm::vec4(0), glm::vec4(0), glm::vec4(0, 0, 0, 1)},
-                                             .name = "channels"});
-        if (auto r = uploadBed(s, m_homeKeys, bed, m_channels); !r) return r;
+        if (m_isles) m_moorings.assign(homes().begin(), homes().end());
         Slices::breathe();
         m_manager = std::make_unique<assets::AssetManager>(c.app.jobs(), c.app.assets().settings());
         SceneAssetsSettings scanSettings;
@@ -3670,9 +3663,13 @@ public:
         m_scans.emplace(s, *m_manager, scanSettings);
         loadMarineFinishes();
         Slices::breathe();
-        if (auto r = buildStrategyKeys(c, s, *aggregate); !r) return r;
-        Slices::breathe();
-        if (auto r = buildHorizon(c, s); !r) return r;
+        if (m_survey) {
+            if (auto r = loadStrandPlants(c, s, nullptr); !r) return r;
+        } else {
+            if (auto r = buildStrategyKeys(c, s, *aggregate); !r) return r;
+            Slices::breathe();
+            if (auto r = buildHorizon(c, s); !r) return r;
+        }
         Slices::breathe();
         if (m_strategy) {
             strategy::Autopilot chart;
@@ -3704,8 +3701,10 @@ public:
         m_boat.ride = .02f;
         cruiseConditions(DepartureWeather{});
         if (m_isles) {
-            if (auto r = raiseBay(c, s); !r) return r;
-            if (auto r = buildYardFleet(s, c.sand); !r) return r;
+            if (m_survey) {
+                if (auto r = raiseBay(c, s); !r) return r;
+                if (auto r = buildYardFleet(s, c.sand); !r) return r;
+            }
             if (!m_menu->menuFleet) m_harbourMenu.showIsles();
             showLaunch(false);
             m_weather.setTime(kWeatherStart);
@@ -3875,12 +3874,11 @@ public:
         return out;
     }
 
-    // The big island north of the archipelago.
     Result<void> raiseBay(Context& c, Scene& s) {
-        if (!m_survey) return {};
         m_bayPatterns = m_scans->loadTexture("strand/great-bay-ground.ktx2");
         m_bay.emplace(s, c.app.jobs(), m_survey);
         if (auto r = m_bay->init(c.bay, m_bayPatterns->texture(), bayView(c)); !r) return r;
+        m_summits.load(*m_scans, *m_survey, m_desc.level);
         Slices::breathe();
         const auto flora = bay::Flora::load();
         if (!flora) return {};
@@ -4942,7 +4940,7 @@ public:
         else if (m_follow)
             camera.target =
                 glm::vec3(m_boat.position.x, m_desc.level + m_boat.height + helmHeight(), m_boat.position.y);
-        if (m_isles) updateSectors(m_freeze ? 0.f : float(std::min(frameDt, .1)));
+        if (m_isles && !m_survey) updateSectors(m_freeze ? 0.f : float(std::min(frameDt, .1)));
         if (m_transfer.active()) m_transfer.advance(camera, float(std::min(frameDt, .1)));
 #ifdef CRUISER_STUDIO
         m_director.frame(*this, c.app.frame());
@@ -4954,7 +4952,11 @@ public:
             meterView(); // The final eye after switching craft, drone or seat.
         }
         if (cameraCut) applyConditions(); // the light goes by the height of the new eye
-        if (m_bay) m_bay->update(bayView(c));
+        if (m_bay) {
+            const auto view = bayView(c);
+            m_bay->update(view);
+            m_summits.update(*m_scans, view, m_lampsOn);
+        }
         if (m_baySward) m_baySward->update(bayView(c));
         growBay(c, m_freeze || cameraCut ? 0.f : float(std::min(frameDt, .1)));
         // A vessel switch briefly sets the orbit to the default berth. Only
@@ -7182,6 +7184,15 @@ public:
         if (name == "manual_graphics" && flag) {
             // Let scripted graphics settings survive the next helm update.
             m_manualGraphics = *flag;
+        } else if (name == "departure" && !m_strategy && !m_rescue) {
+            // Photograph the menu presets without moving the boat, landmarks or camera.
+            const auto& names = DepartureWeather::presetNames;
+            const auto it = std::ranges::find(names, value);
+            if (it == names.end()) return false;
+            const DepartureWeather weather{DepartureWeather::Preset(it - names.begin())};
+            if (solo()) m_menu->weather = weather;
+            cruiseConditions(weather);
+            setLamps(m_night || m_elevation < 9.f);
         } else if (name == "sea") {
             const auto it = std::ranges::find(kSeas, value, &SeaPreset::id);
             if (it == kSeas.end()) return false;
@@ -7819,6 +7830,7 @@ public:
         m_baySward.reset();
         m_bayStands.reset();
         m_bayWoods.reset();
+        m_summits = {};
         m_bay.reset();
         m_bayPatterns = {};
         m_bayPictures = {};
@@ -9126,7 +9138,7 @@ private:
 
     Result<void> plantReef(Scene& scene, SurfaceId shore, SurfaceId plants, const MeshData& bed) {
         island::Reef reef;
-        reef.grow(bed);
+        if (!m_survey) reef.grow(bed);
         if (!openSea()) lagoonLedges(reef);
         m_colonies = reef.colonies;
         if (auto r = loadReefModels(scene, shore); !r) return r;
@@ -10887,8 +10899,6 @@ private:
 
     // Menu departures have one crewed craft. The yard and the town retain their own visitors.
     bool solo() const { return m_menu && m_menu->menuFleet && !m_strategy && !m_rescue; }
-    // The City night route looks out from the anchorage. Use its water and palette with any selected craft.
-    bool nightDeparture() const { return solo() && m_menu->weather.preset == DepartureWeather::Night; }
     std::span<const harbour::Berth> homes() const {
         if (m_isles && m_menu && m_menu->menuFleet) {
 #if CRUISER_ISLES_ONLY
@@ -10903,7 +10913,10 @@ private:
     }
     harbour::Berth home(int route) const {
         auto b = homes()[harbour::index(route, homes())];
-        if (solo() && m_menu->departure) b.at = *m_menu->departure;
+        if (solo() && m_menu->departure) {
+            b.at = *m_menu->departure;
+            if (m_survey) b.yaw = harbour::bayYaw(b.at, b.yaw);
+        }
         return b;
     }
     harbour::Berth& mooringOf(int route) { return m_moorings[harbour::index(route, m_moorings)]; }
@@ -11617,6 +11630,11 @@ private:
             chaseView();
         if (m_craft) {
             camera.yaw = glm::radians(-48.f);
+            if (solo() && m_survey) {
+                // Open across the water with some sky above the hills. Chase resumes under way.
+                camera.pitch = glm::radians(7.f);
+                camera.yaw = glm::radians(harbour::inKeysPass(m_boat.position) ? 101.f : 39.f);
+            }
             m_lastView = camera;
             m_freeLook = 3.f;
         }
@@ -11665,7 +11683,10 @@ private:
         if (!weather.manual()) setTimeOfDay(float(weather.minute));
         m_beforeStorm.reset();
         const int sea = weather.baseSea();
-        m_sea = weather.preset == DepartureWeather::Night ? waterfrontSea(sea) : cruisingSea(sea);
+        m_nightDeparture = weather.preset == DepartureWeather::Night;
+        // The western gap between the hills leaves a path of moonlight across Great Bay.
+        if (m_survey && m_nightDeparture && weather.manual()) m_azimuth = 263.f;
+        m_sea = m_nightDeparture ? waterfrontSea(sea) : cruisingSea(sea);
         if (reefFlight && weather.preset == DepartureWeather::Day && sea == profile.sea) {
             // Light trade winds leave waves resolvable at aircraft distances.
             // Set the same spectrum for floats, glints and wind at every height.
@@ -11861,11 +11882,11 @@ private:
         desc.look.scattering = glm::mix(look.scattering, glm::vec3(0.025f, 0.055f, 0.043f), amount) * m_sea.murk;
         if (m_isles) {
             // Reef has its own offshore calibration here. The map adds to each preset in the same places.
-            if (look.id == "reef" && !nightDeparture()) {
+            if (look.id == "reef" && !m_nightDeparture) {
                 desc.look.absorption = glm::vec3(.300f, .070f, .042f) * m_sea.murk;
                 desc.look.scattering = glm::vec3(.0050f, .0150f, .0185f) * m_sea.murk;
             }
-            bayWater(desc.look, m_sea.murk);
+            if (m_survey) bayWater(desc.look, m_sea.murk);
         }
         // Entrained air and suspended sediment shorten the view through the storm sea.
         // Keep the sand visible in the shallows and use the same optics for the hull bounce.
@@ -11966,7 +11987,7 @@ private:
         // Use the island sky for the free flight over the reef, with the
         // same warm horizon as the boats when the sun is low.
         const bool reefFlight = flying() && !m_strategy && !night && sky.id == "trades";
-        const bool coast = coastalView() || m_rescue.has_value() || reefFlight || nightDeparture();
+        const bool coast = coastalView() || m_rescue.has_value() || reefFlight || m_nightDeparture;
         if (coast && night && !storm) {
             e.skyHorizon = {0.037f, 0.071f, 0.137f};
             e.skyZenith = {0.006f, 0.016f, 0.049f};
@@ -12107,6 +12128,37 @@ private:
             e.fogColor = glm::mix(e.fogColor, glm::vec3(0.93f, 0.89f, 0.79f), grade * 0.42f);
             e.fogDensity = glm::mix(e.fogDensity, 0.00155f, grade);
         }
+        if (m_isles && (mist || sky.id == "trades" || sky.id == "fair" || sky.id == "clear")) {
+            // Keep the open water blue in shade while the sun lights the sand and the cloud tops.
+            if (night) {
+                e.skyZenith = {.011f, .026f, .080f};
+                e.skyHorizon = {.058f, .117f, .215f};
+                e.skyAmbient = {.098f, .166f, .265f};
+                e.groundAmbient = {.036f, .055f, .080f};
+                day.sunColor *= glm::vec3(1.7f, 1.85f, 2.f);
+                e.exposure = 1.24f;
+            } else if (mist) {
+                const float dawn = 1.f - glm::smoothstep(6.f, 18.f, m_elevation);
+                e.skyZenith = glm::mix(e.skyZenith, glm::vec3(.081f, .165f, .38f), dawn);
+                e.skyHorizon = glm::mix(e.skyHorizon, glm::vec3(1.38f, .57f, .33f), dawn);
+                e.fogColor = glm::mix(e.fogColor, glm::vec3(.44f, .38f, .46f), dawn);
+                e.exposure += .13f * dawn;
+            } else {
+                const float noon = glm::smoothstep(6.f, 26.f, m_elevation);
+                const float low = (1.f - noon) * glm::smoothstep(-8.f, 1.f, m_elevation);
+                e.skyZenith = glm::mix(e.skyZenith, glm::vec3(.017f, .173f, .62f), noon);
+                e.skyHorizon = glm::mix(e.skyHorizon, glm::vec3(.34f, .73f, 1.22f), noon);
+                e.skyAmbient = glm::mix(e.skyAmbient, glm::vec3(.34f, .47f, .68f), noon);
+                e.fogColor = glm::mix(e.fogColor, glm::vec3(.35f, .59f, .87f), noon);
+                e.whiteBalance = glm::mix(e.whiteBalance, glm::vec2(1.f, 1.02f), noon);
+                e.exposure *= 1.f + .10f * noon + .18f * low;
+                e.saturation = glm::mix(e.saturation, 1.075f, noon + low);
+                // Light from the western sky reaches the shaded faces after the direct sun drops.
+                e.skyAmbient += low * glm::vec3(.15f, .095f, .16f);
+                e.skyZenith = glm::mix(e.skyZenith, glm::vec3(.085f, .095f, .32f), low);
+                e.skyHorizon = glm::mix(e.skyHorizon, glm::vec3(1.03f, .285f, .32f), low);
+            }
+        }
         // Above the spray layer, keep the short downward path legible while
         // long sightlines still disappear in rain. Sea mist has its own shallow layer.
         if (!tacticalView() && !mist) {
@@ -12212,9 +12264,17 @@ private:
             if (m_clearAir) e.fogDensity = e.hazeDensity = 0.f;
             return;
         }
-        // It takes over from the shallow blue fog of a camera high above the spray.
-        const float high = glm::smoothstep(20.f, 120.f, camera.eye().y - m_desc.level);
-        e.fogDensity *= glm::mix(.78f, .30f, high);
+        if (m_isles && !m_strategy && (sky.id == "trades" || sky.id == "fair" || sky.id == "clear")) {
+            // Morning fog sits over the water. Quench integrates the layer along the
+            // sightline, so lifting the camera must not thin the bank itself.
+            const float hour = float(timeOfDay()) / 60.f;
+            const float morning = glm::smoothstep(5.f, 6.f, hour) * (1.f - glm::smoothstep(6.5f, 7.5f, hour));
+            e.fogDensity = glm::mix(.000078f, .00078f, morning);
+            e.fogFalloff = .011f;
+        } else {
+            const float high = glm::smoothstep(20.f, 120.f, camera.eye().y - m_desc.level);
+            e.fogDensity *= glm::mix(.78f, .30f, high);
+        }
         if (m_clearAir) e.fogDensity = e.hazeDensity = 0.f;
     }
 
@@ -13999,6 +14059,7 @@ private:
     std::shared_ptr<const bay::Survey> m_survey;
     assets::AssetRef<TextureAsset> m_bayPatterns;
     std::optional<bay::GreatBay> m_bay;
+    bay::Summits m_summits;
     std::array<assets::AssetRef<TextureAsset>, 2> m_bayPictures;
     std::optional<bay::Woods> m_bayWoods;
     std::optional<bay::Stands> m_bayStands;
@@ -14562,6 +14623,7 @@ private:
     float m_shadeExposure = 3.0f; // the exposure there by day, scenario setting shade_exposure
     bool m_hullRays = true;  // traced reflections on hulls and glass where the device can, scenario setting hull_rays
     bool m_night = false;
+    bool m_nightDeparture = false; // The anchorage palette and water travel with the Night preset.
     bool m_lampsOn = false;
     bool m_sportLit = false, m_launchLit = false;
     bool m_sportUnderway = false, m_launchUnderway = false;
@@ -14628,7 +14690,7 @@ private:
 
 // Keep the initial hull clear of installations which do not appear in the depth grid.
 bool clearDeparture(glm::vec2 at, int scene) {
-    if (scene == 0) return glm::distance(at, bay::Yard::quay) > 180.f && at.y < -1000.f;
+    if (scene == 0) return glm::distance(at, bay::Yard::quay) > 180.f;
     if (scene != 2) return true;
     const auto pier = WaterSection::kPierFoot;
     if (glm::distance(at, glm::vec2(pier.x, glm::clamp(at.y, pier.z - Pier::length, pier.z))) < 20.f) return false;

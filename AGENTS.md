@@ -579,6 +579,16 @@ These rules come from the maintainer's reviews. Shapes and light of the clouds b
 ([weather guide](https://github.com/m-brtn/Quench/blob/main/docs/weather.md#clouds)). The game chooses the weather, lights
 the scene under and above it, and draws what stands in the vapour.
 
+- Keep the departure profiles in `src/sections/DepartureWeather.h` shared by the chart and the game.
+  After changing the light or a landmark in the frame, capture every affected strip again using the
+  [menu image instructions](assets_src/menu/CREDITS.md). Use one fixed view per map. Great Bay looks
+  across the water towards the ridges. Keep the low morning layer visible from the aircraft and only
+  a trace in clear daylight. Run `menu_conditions`, `isles_water_map` and `water_distance`.
+- Keep the Southwest Keys on Great Bay's survey with their Highland planting. Archipelago has its
+  own shelf and Strand Key. After changing either shore run `menu_map` and `menu_archipelago`.
+  Inspect [the passes and bare sand](scenarios/isles_keys.txt) from the air and at helm height.
+  Changes to a summit station need all four Saltwind levels. Align the foundation, vegetation
+  clearance and aircraft envelope in `BaySummits.h`. Look from both [ridge and sea](scenarios/isles_summits.txt).
 - A cloud is vapour: soft lobes in one whole mass, edges that thin out into the colour behind them, a loose base from
   every height, pale shade. Rejected so far: a round cap over a mirror-flat base, dark lumps like stones, a mass of small
   noises and particles, prickly little balls on a storm from above, a liquid upper tier, flying styrofoam, and towers

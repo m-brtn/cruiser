@@ -20,13 +20,22 @@ and the original surfaces installed, run the following from the Saltwind catalog
 sh Detail/Surfaces/Liveries/samples.sh ../cruiser/assets_src/materials/liveries Detail/Surfaces ../cruiser/assets_src/menu/swatches.png
 ```
 
-The five frames in `weather.png` come from the City map in Cruiser: Saltbay.
-To capture them and pack the strip, run these commands from the game root.
+The departure cards use only views captured in Cruiser: Saltbay. Each strip
+holds Day, Dawn, Sunset, Night and Storm from the same camera on one map.
+Run these commands from the game root with a native Release build.
 
 ```sh
-mkdir -p build/weather-images
-build/release/cruiser --section water --frame-size 768x480 --offscreen --no-settings --no-audio \
-    --script "$PWD/scenarios/menu_weather_images.txt" --user-dir "$PWD/build/weather-images"
-ffmpeg -v error -y -framerate 1 -start_number 0 -i build/weather-images/tile%d.png \
-    -vf 'scale=384:240:flags=lanczos,format=rgb24,tile=1x5' -frames:v 1 assets_src/menu/weather.png
+capture_weather() {
+    local script="$1" strip="$2"
+    shift 2
+    local folder="$PWD/build/$strip"
+    mkdir -p "$folder"
+    build/release/cruiser "$@" --frame-size 768x480 --offscreen --no-settings --no-audio \
+        --script "$PWD/scenarios/menu_weather_$script.txt" --user-dir "$folder" &&
+    ffmpeg -v error -y -framerate 1 -start_number 0 -i "$folder/tile%d.png" \
+        -vf 'scale=384:240:flags=lanczos,format=rgb24,tile=1x5' -frames:v 1 "assets_src/menu/$strip.png"
+}
+capture_weather images weather --section water
+capture_weather bay weather-bay --isles
+capture_weather keys weather-keys --menu
 ```

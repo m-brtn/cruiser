@@ -208,14 +208,15 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect star
 #endif
     const auto& start = berths[harbour::index(CruiserMenu::menuRoutes[boat], berths)];
     const auto point = picks[scene].value_or(starts[scene]);
+    yaw = glm::radians(scene == 0 ? harbour::bayYaw(point, start.yaw) : start.yaw);
     const bool opening = area != scene;
     if (opening || size != window || berth != point) {
         area = scene;
         window = size;
         berth = point;
-        yaw = glm::radians(start.yaw);
         zoom = 1;
-        const float span = area == 0 ? 8100 : area == 1 ? 910 : 1150;
+        // Show the outer reef below the western headland on the opening chart.
+        const float span = area == 0 ? 10000 : area == 1 ? 910 : 1150;
         centre = berth;
         // Fit the nearer survey edges without shifting a departure near the coast off centre.
         const Point room = glm::min(centre - g.origin, g.origin + (g.side - 1) * g.cell - centre);
@@ -348,6 +349,11 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
                              .shadowColor = rgb(0, .45f)};
     };
     const Point marker = project(berth);
+    const Point keys = project(harbour::southwestKeys);
+    const bool showKeys = area == 0 && visible[Places] && !panelOpen &&
+                          keys.x > c.safe().min.x + 82 * u && keys.x < c.safe().max.x - 134 * u &&
+                          keys.y > titleBottom && keys.y < c.safe().max.y - (pad ? 114 : 62) * u &&
+                          glm::distance(marker, keys) > 112 * u;
     const float step = std::exp2(std::round(std::log2(156 * u / scale)));
     const Point start = glm::floor(world({}) / step) * step;
     const float stride = step * scale;
@@ -359,7 +365,8 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
             const Point index = glm::round(world(p) / step);
             const Point offset = glm::fract(index * Point(.38197f, .61803f) + Point(index.y, index.x) * .31f);
             const Point q = p + (.24f + .52f * offset) * stride;
-            if (glm::distance(marker, q) < 90 * u || q.y < titleBottom || q.y > window.y - 82 * u ||
+            if (glm::distance(marker, q) < 90 * u || (showKeys && glm::distance(keys, q) < 76 * u) ||
+                q.y < titleBottom || q.y > window.y - 82 * u ||
                 (!pad && Rect{buttons[0].min, buttons[Layers].max}.grown(18 * u).contains(q)))
                 continue;
             const float h = grid.height(world(q));
@@ -390,6 +397,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         }
     }
     if (area == 0 && visible[Places]) {
+        if (showKeys) c.text(keys, type(15, white), "Southwest Keys", {.5f, .5f});
         const auto light = lighthouse();
         c.circle(light, 6 * u, ink);
         c.circle(light, 3 * u, rgb(0xffdf95));

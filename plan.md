@@ -39,6 +39,8 @@ of new and updated models and how to check it in the game.
   - [x] **Start from the map.** Pick open water and launch in one step from the left column. Back keeps the marker.
   - [x] **Choose a finish in the studio.** Include Angler, move to a steady view in Customize and carry each
     craft's paint into Free cruise. Show texture samples in wide windows.
+  - [x] **Choose the conditions on the chart.** Show each map under five skies from one camera.
+    Keep the marker and zoom while changing the time, sky and sea state.
   - [ ] **Try it on a phone, with a real gamepad and on an HDR display.** Nobody has.
 
   [How it works](README.md#main-menu) · [Studio checks](devlog/2026-12-28.md#the-menu-studio)
@@ -51,7 +53,7 @@ of new and updated models and how to check it in the game.
 
   [What has been compared](devlog/2026-12-24.md) · [Rules per texture](src/sections/TextureSizes.h)
 
-- [ ] **Bring the whole fleet, Last Light and Strategy to the great bay.** The high island north of the archipelago is
+- [ ] **Bring the whole fleet, Last Light and Strategy to the great bay.** The high island with the Southwest Keys is
   the scene the game starts in since 0.33.0. The rest is in the home lagoon, and the menu starts the game again to get
   there.
 

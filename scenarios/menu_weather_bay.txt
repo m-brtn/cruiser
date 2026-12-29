@@ -1,0 +1,45 @@
+# The sweep of Great Bay from the eastern shore, in the order of DepartureWeather::profiles.
+section isles
+windows off
+set cruise day
+set helm_hud 0
+set manual_graphics on
+set quality high
+set dither 0
+set aa taa
+set scale 1
+set drone 2550,82,-2960,290,-6,55
+set departure Day
+set freeze 1
+set clock .5
+wait .35
+until assets_loading == 0 60
+until bay_ready == 1 60
+wait .32
+capture tile0.png
+
+set departure Dawn
+set freeze 1
+set clock 1.6
+wait .32
+capture tile1.png
+
+set departure Sunset
+set freeze 1
+set clock 2.7
+wait .32
+capture tile2.png
+
+set departure Night
+set freeze 1
+set clock 9.93
+wait .32
+capture tile3.png
+
+# A lightning flash over the western shore.
+set departure Storm
+set freeze 1
+set clock 213.93
+wait .32
+capture tile4.png
+quit

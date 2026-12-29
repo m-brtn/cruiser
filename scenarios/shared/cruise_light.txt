@@ -3,12 +3,6 @@ expect far_blur == 1
 expect focus_scale == 1
 expect marine_clouds == 1
 expect clouds_in_relief == 0
-expect sky_blue > .341
-expect sky_blue < .344
-expect fog_density > .00093
-expect fog_density < .00096
-expect fog_falloff > .028
-expect fog_falloff < .030
 expect haze_density > .000053
 expect haze_density < .000055
 expect water_green_scatter > .054

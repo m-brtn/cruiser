@@ -2,7 +2,7 @@ section isles
 windows off
 set cruise day
 set helm_hud 0
-# Check the same daylight and Strait water as City before changing any presets.
+# Check the Strait water and upper haze shared with City, then the bay's local daylight.
 set boat_x 0
 set boat_z -2705.45
 set drone -1086,4.4,-1386,318,-1,60
@@ -10,7 +10,30 @@ wait .35
 until assets_loading == 0 60
 until bay_ready == 1 60
 include shared/cruise_light.txt
+expect sky_blue > .61
+expect sky_blue < .63
+expect fog_density > .000077
+expect fog_density < .000079
 capture lighthouse.png
+set time_of_day 6.25
+wait .2
+expect fog_density > .00077
+expect fog_density < .00079
+set drone -1086,185,-1386,318,-12,60
+wait .35
+expect fog_density > .00077
+expect fog_density < .00079
+expect fog_falloff > .010
+expect fog_falloff < .012
+capture lighthouse-above.png
+set time_of_day 7
+wait .2
+expect fog_density > .000428
+expect fog_density < .000430
+set time_of_day 7.5
+wait .2
+expect fog_density > .000077
+expect fog_density < .000079
 
 # Exercise the original Reef calibration and the six local patches independently.
 set look reef
