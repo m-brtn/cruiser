@@ -351,7 +351,9 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   frame of the waterline. The box that floats a boat is shorter than she is: with it the water stood in the air ahead of the bow.
 - The water over the bow is `BowWater.h` and `shaders/bowwater.hlsl`. It consists of single drops on true paths and starts at the hull.
   Rejected: smooth white bands and domes, water that begins away from the boat, round balls of mist, drops like snowflakes, grey balls
-  in front of white water.
+  in front of white water, drops painted white in the sun and grey in a storm. A drop is clear and shows what is behind it. Only
+  the finest froth that has just torn off the bow is white, as white as the foam on the waves beside it. Judge it on Spark 90 and,
+  with the bow some metres away, on Jet 190 in the great bay.
   Look at a blow from the driver's eyes frame by frame, from abeam and from ahead, and into the cabin for drops inside.
 - The blow runs from the bow aft and weakens on the way. The two sides differ.
 - Judge it beside the photographs in the [devlog](devlog/2026-12-29.md). Rejected so far: a dark grey root, milk without

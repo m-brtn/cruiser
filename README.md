@@ -1432,6 +1432,8 @@ These are simplifications and estimates:
 - It wets the boat no more than the bow spray does.
 - The share of the boat's way that the water over the bow takes along, its angles and the number of drops are estimates too. The
   drops do not wet the glass by themselves: her coat of spray does that, as before.
+- A drop shows the picture behind it bent as a ball of water bends it. What lies outside the picture is a plain sky over a plain
+  sea. Drops do not show each other. How long the water at the bow stays white, and its light under clouds, are estimates.
 - The stem, the height of the bow, the glass and the cabin that keep the drops out are measured on the models. Those of the
   yacht are estimates.
 - The beams of Squall 33, Angler, Jet 190, Bowrider, Sport Cruiser and the yacht are those of their models. Other hulls
