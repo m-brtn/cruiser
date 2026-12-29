@@ -1,0 +1,173 @@
+// Water on the windscreen of Squall 33 and the wipers that clear it.
+#include "ScreenWipers.h"
+#include "WetPane.h"
+
+#include <cmath>
+#include <iostream>
+#include <string_view>
+
+namespace {
+using namespace demo;
+using P = glm::vec2;
+
+int failures = 0;
+void check(bool ok, std::string_view what, double value = 0) {
+    if (ok) return;
+    ++failures;
+    std::cerr << "FAIL " << what << "  " << value << '\n';
+}
+
+constexpr float weight = -9.81f * .76f; // along the raked glass
+const auto& starboard = ScreenWipers::units[1];
+
+WetPane::Edge edge(float share) {
+    const auto e = ScreenWipers::edge(starboard, share);
+    return {e.low, e.high};
+}
+WetPane pane() {
+    WetPane w{std::span<const P>(starboard.glass)};
+    w.place(edge(0));
+    return w;
+}
+void run(WetPane& w, ScreenWipers& wipers, const WetPane::Air& air, float seconds, float hz = 60.f) {
+    for (int i = 0; i < int(seconds * hz); ++i) {
+        const float from = wipers.phase;
+        wipers.advance(1.f / hz);
+        const float to = wipers.phase < from ? wipers.phase + 1.f : wipers.phase;
+        w.step(1.f / hz, air, [&](float s) { return edge(ScreenWipers::share(glm::mix(from, to, s))); });
+    }
+}
+void sound(const WetPane& w, std::string_view what) {
+    const double off = w.landed() - w.water() - w.drained() - w.dried();
+    check(std::abs(off) < 1e-4 * w.landed() + .5, what, off);
+    const auto all = w.streams();
+    for (const auto& l : all) {
+        check(l.volume >= -1e-3f && std::isfinite(l.volume), "a stream never holds less than nothing", l.volume);
+        std::size_t steps = 0;
+        for (int at = l.next; at >= 0 && steps <= all.size(); at = all[std::size_t(at)].next) ++steps;
+        if (steps > all.size()) {
+            check(false, "no stream runs in a circle");
+            return;
+        }
+    }
+}
+} // namespace
+
+int main() {
+    // A small drop clings, a large one runs down and leaves the glass wet. Strong wind drives it up.
+    const P middle(0, .42f);
+    {
+        auto w = pane();
+        w.add(middle, 1.5f);
+        ScreenWipers off;
+        run(w, off, {.pull = {0, weight}}, 2);
+        check(w.drops().size() == 1 && glm::distance(w.drops()[0].at, middle) < 1e-4f, "a small drop clings");
+    }
+    {
+        auto w = pane();
+        w.add(middle, 60.f);
+        ScreenWipers off;
+        run(w, off, {.pull = {0, weight}}, .25f);
+        float lowest = middle.y;
+        for (const auto& d : w.drops()) lowest = std::min(lowest, d.at.y);
+        check(lowest < middle.y - .02f, "a large drop runs down", lowest);
+        check(!w.streams().empty(), "it draws a stream");
+        sound(w, "the water of one drop adds up");
+    }
+    {
+        auto w = pane();
+        w.add(middle, 40.f);
+        ScreenWipers off;
+        run(w, off, {.pull = {0, weight}, .wind = {0, 30}}, .5f);
+        float highest = middle.y;
+        for (const auto& d : w.drops()) highest = std::max(highest, d.at.y);
+        check(highest > middle.y + .02f, "the wind drives it up the glass", highest);
+    }
+
+    // Rain, a storm under way, a sea over the bow: the water adds up and stays within its limits.
+    struct Weather {
+        std::string_view name;
+        WetPane::Air air;
+        float seconds;
+    };
+    for (const auto& c :
+         {Weather{"rain adds up", {.pull = {0, weight}, .wind = {0, 2}, .rain = .0028f}, 30},
+          Weather{"a storm adds up", {.pull = {1.5f, weight}, .wind = {2, 14}, .rain = .012f, .spray = .004f}, 25},
+          Weather{"a sea adds up", {.pull = {0, weight}, .wind = {0, 6}, .spray = 3.f}, .3f}}) {
+        auto w = pane();
+        ScreenWipers off;
+        run(w, off, c.air, c.seconds);
+        sound(w, c.name);
+        check(w.drops().size() <= WetPane::most + 600 && w.streams().size() <= WetPane::links,
+              "no more than there is room for");
+        if (c.seconds > 1) check(w.streams().size() > 200, "it runs down in streams", double(w.streams().size()));
+        w.dry();
+        check(w.water() == 0 && w.streams().empty(), "dry");
+    }
+
+    // The wipers clear their field and leave a stream in one piece along each side of it.
+    {
+        auto w = pane();
+        ScreenWipers wipers;
+        const WetPane::Air air{.pull = {0, weight}, .wind = {0, 2}, .rain = .0097f};
+        run(w, wipers, air, 10);
+        const auto within = [&] {
+            double all = 0;
+            for (const auto& d : w.drops())
+                if (std::abs(d.at.x) < .2f && d.at.y > .40f && d.at.y < .62f) all += d.volume;
+            for (const auto& l : w.streams())
+                if (std::abs(l.at.x) < .2f && l.at.y > .40f && l.at.y < .62f) all += l.volume;
+            return all;
+        };
+        const double before = within();
+        wipers.pace = ScreenWipers::Slow;
+        run(w, wipers, air, 6.f * 60.f / ScreenWipers::sweeps[ScreenWipers::Slow] - .1f);
+        check(within() < .12 * before, "the wiped field is clear", within() / before);
+        sound(w, "wiped water adds up");
+        for (float end : {0.f, 1.f}) {
+            const auto e = edge(end);
+            const float length = glm::distance(e.low, e.high), way = edge(1.f - end).low.x > e.low.x ? -1.f : 1.f;
+            std::vector<char> there(std::size_t(length / .02f), 0);
+            for (const auto& l : w.streams()) {
+                const float beside = way * (l.at.x - e.low.x), up = l.at.y - e.low.y;
+                if (l.volume > 0 && beside > 0 && beside < .02f && up >= 0 && std::size_t(up / .02f) < there.size())
+                    there[std::size_t(up / .02f)] = 1;
+            }
+            const auto wet = std::count(there.begin(), there.end(), char(1));
+            check(wet >= std::ptrdiff_t(there.size()) * 9 / 10,
+                  end == 0 ? "a stream at the parked end" : "a stream at the outer end",
+                  double(wet) / double(there.size()));
+        }
+    }
+
+    // The blade stays on its pane all the way, upright, and stops where it is parked.
+    for (const auto& u : ScreenWipers::units) {
+        const WetPane glass{std::span<const P>(u.glass)};
+        for (int i = 0; i <= 100; ++i) {
+            const auto e = ScreenWipers::edge(u, float(i) / 100.f);
+            check(glass.holds(e.low) && glass.holds(e.high), "the rubber stays on the glass", i);
+            check(std::abs(e.low.x - e.high.x) < 1e-5f, "the parallel arms keep the blade upright", i);
+        }
+    }
+    ScreenWipers wipers;
+    wipers.advance(1);
+    check(wipers.parked() && !wipers.moving(), "off");
+    wipers.pace = ScreenWipers::Fast;
+    wipers.advance(.5f);
+    check(!wipers.parked(), "it starts at once");
+    wipers.pace = ScreenWipers::Off;
+    for (int i = 0; i < 300; ++i) wipers.advance(1.f / 60.f);
+    check(wipers.parked(), "switched off it ends its stroke and parks", wipers.phase);
+    wipers.pace = ScreenWipers::Interval;
+    int strokes = 0;
+    bool still = true;
+    for (int i = 0; i < 60 * 18; ++i) {
+        wipers.advance(1.f / 60.f);
+        strokes += still && !wipers.parked();
+        still = wipers.parked();
+    }
+    check(strokes == 4 || strokes == 3, "the interval rests between strokes", strokes);
+
+    if (failures == 0) std::cout << "wet pane ok\n";
+    return failures == 0 ? 0 : 1;
+}

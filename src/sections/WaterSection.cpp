@@ -4165,6 +4165,7 @@ public:
         MoorPad,
         LampPad,
         AnchorPad,
+        WiperPad,
         Count
     };
     // The big cruiser's sliding roof answers to whoever stands at its wheel.
@@ -4252,17 +4253,18 @@ public:
     struct HelmPads {
         std::array<glm::vec2, Count> centres;
         float radius;
-        bool aircraft, rig, rider, thunder, cover, screen, tilt, ignition, lines, search, anchor;
+        bool aircraft, rig, rider, thunder, cover, screen, tilt, ignition, lines, search, anchor, wipers;
         bool used(int i) const {
             return i < NoseUp || (aircraft && i < Canvas) || (rig && i >= Canvas && i <= SheetOut) ||
                    (rider && i == ViewPad) || (thunder && i == Turbo) || (cover && i == Hatch) ||
                    (screen && i == ScreenPad) || (tilt && (i == SheetIn || i == SheetOut)) ||
-                   (ignition && i == Ignition) || (lines && i == MoorPad) || (search && i == LampPad) || (anchor && i == AnchorPad);
+                   (ignition && i == Ignition) || (lines && i == MoorPad) || (search && i == LampPad) || (anchor && i == AnchorPad) ||
+                   (wipers && i == WiperPad);
         }
         explicit HelmPads(app::WindowRect area, bool flight, const FleetBoat& craft, bool onboard, bool rescue,
-                          bool overhead, bool both, bool outboards, bool key, bool tie, bool beam, bool tackle)
+                          bool overhead, bool both, bool outboards, bool key, bool tie, bool beam, bool tackle, bool wiped)
             : aircraft(flight), rig(craft.rigged()), rider(onboard), thunder(craft.type == FleetBoat::Thunder),
-              cover(overhead), screen(both), tilt(outboards), ignition(key), lines(tie), search(beam), anchor(tackle) {
+              cover(overhead), screen(both), tilt(outboards), ignition(key), lines(tie), search(beam), anchor(tackle), wipers(wiped) {
             radius = hud::padRadius(glm::vec2(area.width, area.height));
             const float edge = radius + 14, x = float(area.x) + edge, right = float(area.x + area.width) - edge;
             const float y = float(area.y + area.height) - edge, top = float(area.y) + 0.87f * edge;
@@ -4279,6 +4281,7 @@ public:
                 if (screen) centres[ScreenPad] = {x, y - 2 * gap};
                 if (search) centres[LampPad] = {x + gap, y - 2 * gap};
                 if (anchor) centres[AnchorPad] = {right - gap, y - gap};
+                if (wipers) centres[WiperPad] = {right - gap, y - 2 * gap};
                 // Rigged boats use the left pads above the rudder to ease the sheets, the Angler to tilt her engines.
                 if (rider)
                     centres[ViewPad] = rescue || rig || tilt ? glm::vec2(right, y - 2 * gap) : glm::vec2(x + gap, y - gap);
@@ -4312,7 +4315,7 @@ public:
     HelmPads helmPads(const app::App& app) const {
         return HelmPads(app.safeArea(), flying(), m_craft, riderViews() > 0, m_rescue.has_value(), hasHatch(),
                         hasFoldingTop() && hasScreenGate(), hasTilt(), flying() ? !m_plane.grounded : atIgnition(),
-                        madeFast() || berthAlongside().has_value(), hasWheelhouse() && !m_rescue, hasAnchor());
+                        madeFast() || berthAlongside().has_value(), hasWheelhouse() && !m_rescue, hasAnchor(), hasWheelhouse());
     }
     EngineMenu m_engineMenu;
     bool showEngineMenu() const {
@@ -4488,7 +4491,7 @@ public:
                 // the separate gate switch on the Jet 190.
                 y = pads.centres[pads.aircraft ? Flaps : Ahead].y;
                 if (!pads.aircraft) {
-                    for (auto pad : {ViewPad, Hatch, ScreenPad, LampPad, Canvas, Turbo})
+                    for (auto pad : {ViewPad, Hatch, ScreenPad, LampPad, WiperPad, Canvas, Turbo})
                         if (pads.used(pad)) y = std::min(y, pads.centres[pad].y);
                 }
                 y -= pads.radius + 10.f;
@@ -4562,6 +4565,10 @@ public:
                 label("LIGHT");
             } else if (i == AnchorPad) {
                 label("ANCHOR");
+            } else if (i == WiperPad) {
+                label("WIPE");
+                if (m_craft.wipers.pace != ScreenWipers::Off)
+                    hud::text(overlay, font, p + glm::vec2(0, .62f * r), 13.f, tint, ScreenWipers::names[m_craft.wipers.pace]);
             } else if (i == ScreenPad) {
                 label("GATE");
             } else if (pads.tilt && i >= SheetIn) {
@@ -5714,7 +5721,8 @@ public:
             if (hasWheelhouse() && !m_rescue && active && !capsized() && !ImGui::GetIO().WantTextInput &&
                 (input.keyPressed(SDL_SCANCODE_N) || press(Button::DpadRight) || m_pressedPads[LampPad]))
                 m_craft.lamps.search = !m_craft.lamps.search;
-            if (hasWheelhouse() && active && !capsized() && !ImGui::GetIO().WantTextInput && input.keyPressed(SDL_SCANCODE_O))
+            if (hasWheelhouse() && active && !capsized() && !ImGui::GetIO().WantTextInput &&
+                (input.keyPressed(SDL_SCANCODE_O) || press(Button::DpadUp) || m_pressedPads[WiperPad]))
                 m_craft.wipers.next();
             if (hasAnchor() && active && !ImGui::GetIO().WantTextInput &&
                 (input.keyPressed(SDL_SCANCODE_X) || press(Button::DpadLeft) || m_pressedPads[AnchorPad]))
@@ -6239,6 +6247,7 @@ public:
             if (name == "helm_gate" && pads.used(ScreenPad)) return pads.centres[ScreenPad];
             if (name == "helm_searchlight" && pads.used(LampPad)) return pads.centres[LampPad];
             if (name == "helm_anchor" && pads.used(AnchorPad)) return pads.centres[AnchorPad];
+            if (name == "helm_wipers" && pads.used(WiperPad)) return pads.centres[WiperPad];
         }
         if (m_rescue) {
             if (name == "rescue_signal" && m_rescue->canUseReceiver()) return rescue::button(c.app, name);

@@ -956,7 +956,7 @@ menus, **A** to confirm and **B** to go back.
 | Jet 190 | **X** unfolds or folds the top, **RB** opens or closes the gate in the windscreen. |
 | Bowrider | **X** opens or closes the gate in the windscreen. |
 | Angler, Bowrider, Squall 33 | **RB / LB** raise or lower the outboards. Two quick presses run to the stop. |
-| Squall 33 | **X** slides the roof hatch. D-pad right switches the searchlight, D-pad left lets go the anchor or hauls it in. |
+| Squall 33 | **X** slides the roof hatch. D-pad right switches the searchlight, D-pad left lets go the anchor or hauls it in, D-pad up sets the wipers. |
 | Thunder | Hold **X** for full thrust and boost. |
 | Cay 172 | Press the left stick to start or stop the engine. **RT / LT** adjust throttle. The left stick banks and pitches, **LB / RB** operate the rudder and **X** cycles flaps. |
 | Fastback | **RT / LT** drive and reverse. Left stick steers. Hold **X** for the handbrake. |
@@ -1096,7 +1096,9 @@ front of it and two Saltwind 400 outboards. She reaches about 56 knots with the 
   same way.
 - At night two downlights over the seats and a dome lamp in the forward cabin light her inside. They burn with her other lamps,
   at rest and under way.
-- The wipers stay parked, and the front door stays shut.
+- **O** steps the wipers through interval, low, high and off, on a gamepad D-pad up. They clear
+  [the water on her windscreen](#water-on-the-windscreen) and finish their stroke when switched off.
+- The front door stays shut.
 
 Her tube carries her only when she sits deep or leans on it. `BoatDynamics` has no such part, so `FleetBoat` adds its lift
 and the way her bow climbs and comes down again at speed. In a hard turn she leans some 18°, until the lower tube lies in the
@@ -1459,7 +1461,8 @@ the side of a hull, where heavier ones would run off.
 
 These are simplifications and estimates:
 
-- Drops stand, shrink and give way to new ones. They do not run, merge or follow the wind. The wipers do not touch them.
+- Drops stand, shrink and give way to new ones. They do not run, merge or follow the wind. The
+  [windscreen of Squall 33](#water-on-the-windscreen) is the exception.
 - The angles at which a drop meets gelcoat, the drying time, how far the spray flies and the speeds at which it starts
   are estimates. The devlog of [26 December](devlog/2026-12-26.md#water-on-every-boat) has the sources.
 - A drop on glass shows a bright and a dark half in place of a true picture of the view behind it. Drops smaller than a pixel
@@ -1468,6 +1471,33 @@ These are simplifications and estimates:
 - The rain of a shower covers a boat within half a minute and dries off within some six minutes, on every finish alike. Teak really stays dark for longer.
 
 In scenarios `boat_wet` sets and reads the water of the current boat from 0 to 1, `boat_drops` reads the clock of her drops.
+
+### Water on the windscreen
+
+Take the wheel of [Squall 33](#squall-33) in rain and press V for the driver's eyes. Rain and spray land on her two front panes
+as single drops. Small ones cling. Larger ones run, take in what they meet and draw streams, which join, wander and break up into
+beads once they run dry. Under way the wind pushes the water up the glass, and the boat's own motion pulls at it. A sea over the
+bow covers the glass and runs off in folds. The view through all of it is bent by its slope.
+
+The wipers sweep the water up, carry it along and leave it at the end of the stroke. There it runs down as a rivulet along each
+side of the wiped field. Off the lower edge it runs in streams.
+
+[`WetPane.h`](src/sections/WetPane.h) follows the water in metres of the pane and knows neither the renderer nor the boat. Every
+cubic millimetre that lands is on the glass, has run off or has dried. [`ScreenWipers.h`](src/sections/ScreenWipers.h) has the motion
+of the arms and blades, [`WetGlass.h`](src/sections/WetGlass.h) and [`wetglass.hlsl`](shaders/wetglass.hlsl) draw the water over the
+finished picture. It is followed up to 26 m from the camera.
+
+These are simplifications and estimates:
+
+- The angles at which water meets marine glass, its speed on it, the share of the wind that reaches a drop, how long the glass
+  stays wet, and the size and speed of the swellings in a rivulet are estimates.
+- How much spray a blow sends onto the glass is an estimate from the water over the bow. The roof visor shelters nothing yet.
+- The interval rests for four seconds, an estimate. Dealers list the two speeds for a comparable motor.
+- Her side windows and the glass of the other boats keep the standing drops of the shared system.
+- The wipers are silent so far.
+
+In scenarios `wipers` sets the pace from 0 to 3, `glass_wet` puts so many mm of water on the glass at once and `wiper_placed` holds
+the blades at a share of their way. `wipers`, `wiper_way`, `glass_drops` and `glass_water` (mm) can be read.
 
 ### Jet propulsion and sailing
 

@@ -28,7 +28,7 @@ public:
     struct Pane {
         WetPane water;
         std::array<P, 4> corners{}, clear{}; // its outline, and what one sees through from the inside
-        glm::mat4 frame{1.f}; // from its metres to the world
+        glm::mat4 frame{1.f};                // from its metres to the world
     };
     std::array<Pane, panes> pane;
     float shows = 0.f; // 0: not drawn
@@ -59,16 +59,19 @@ public:
             b.grid = V4(p.water.columns(), p.water.rows(), m_cellSize.x, i * p.water.columns());
             b.more = V4(p.water.sheet(), clock, i * int(kDrops), texel);
             b.frame = p.frame;
-            const bool within = glm::dot(glm::vec3(c.frame.cameraPos) - glm::vec3(p.frame[3]), glm::vec3(p.frame[2])) < 0.f;
+            const bool within =
+                glm::dot(glm::vec3(c.frame.cameraPos) - glm::vec3(p.frame[3]), glm::vec3(p.frame[2])) < 0.f;
             const auto& seen = within ? p.clear : p.corners;
             b.corners = {V4(seen[0], seen[1]), V4(seen[2], seen[3])};
-            const float focal = .5f * float(c.height) * glm::length(glm::vec3(c.frame.viewProjStable[0][1], c.frame.viewProjStable[1][1],
-                                                                              c.frame.viewProjStable[2][1]));
+            const float focal = .5f * float(c.height) *
+                                glm::length(glm::vec3(c.frame.viewProjStable[0][1], c.frame.viewProjStable[1][1],
+                                                      c.frame.viewProjStable[2][1]));
             b.view = V4(1.f / float(c.width), 1.f / float(c.height), focal, shows);
         }
         c.commands.beginTiming("wet_glass");
         {
-            auto pass = c.commands.beginRenderPass(ColorTarget{.texture = m_heights, .load = LoadOp::Clear, .clear = {0, 0, 0, 0}});
+            auto pass = c.commands.beginRenderPass(
+                ColorTarget{.texture = m_heights, .load = LoadOp::Clear, .clear = {0, 0, 0, 0}});
             for (int i = 0; i < panes; ++i) {
                 pass.bindPipeline(m_fine);
                 pass.bindSampler(quench::ShaderStage::Fragment, 0, {m_cells, m_point});
@@ -106,7 +109,8 @@ public:
 
 private:
     static constexpr std::uint32_t kGap = 16; // texels between the panes in the map
-    static constexpr std::uint32_t kDrops = std::uint32_t(WetPane::most + WetPane::links) + 256u; // of a pane, with its streams and the water at its blade
+    static constexpr std::uint32_t kDrops =
+        std::uint32_t(WetPane::most + WetPane::links) + 256u; // of a pane, with its streams and the water at its blade
     struct Drop {
         V4 place, way;
     };
@@ -148,7 +152,8 @@ private:
             const auto piece = [&](P from, P to, float wide, float wider, float high, float higher) {
                 const float far = glm::distance(from, to);
                 if (far > 1e-5f && far < .03f)
-                    put(from, wide, far, (from - to) / far, wider, -1.f - 1000.f * std::round(500.f * high) - std::round(500.f * higher));
+                    put(from, wide, far, (from - to) / far, wider,
+                        -1.f - 1000.f * std::round(500.f * high) - std::round(500.f * higher));
             };
             const auto streams = water.streams();
             // Its bends are round: each link is drawn between its neighbours.
@@ -156,7 +161,9 @@ private:
             for (std::size_t i = 0; i < streams.size(); ++i) m_places[i] = streams[i].at;
             for (std::size_t i = 0; i < streams.size(); ++i) {
                 const int a = streams[i].next, b = a >= 0 ? streams[std::size_t(a)].next : -1;
-                if (b >= 0) m_places[std::size_t(a)] = .5f * streams[std::size_t(a)].at + .25f * (streams[i].at + streams[std::size_t(b)].at);
+                if (b >= 0)
+                    m_places[std::size_t(a)] =
+                        .5f * streams[std::size_t(a)].at + .25f * (streams[i].at + streams[std::size_t(b)].at);
             }
             // What a link shows is evened out with its neighbours.
             m_widths.assign(streams.size(), 0.f);
@@ -172,7 +179,8 @@ private:
             for (std::size_t i = 0; i < streams.size(); ++i)
                 if (streams[i].next >= 0 && streams[i].volume > 0) {
                     int& from = m_from[std::size_t(streams[i].next)];
-                    if (from < 0 || streams[std::size_t(from)].volume < streams[i].volume) from = int(i); // the main one
+                    if (from < 0 || streams[std::size_t(from)].volume < streams[i].volume)
+                        from = int(i); // the main one
                 }
             for (std::size_t i = 0; i < streams.size(); ++i) {
                 const std::size_t k = m_from[i] >= 0 ? std::size_t(m_from[i]) : i;
@@ -181,7 +189,8 @@ private:
             }
             // Water never runs down evenly: swellings travel along it (an estimate of their size and speed).
             const auto swells = [&](const WetPane::Link& l) {
-                return 1.f + .24f * WetPane::height(l) * WetPane::patch(P(float(l.seed & 255u), l.at.y * 46.f + clock * 11.f));
+                return 1.f + .24f * WetPane::height(l) *
+                                 WetPane::patch(P(float(l.seed & 255u), l.at.y * 46.f + clock * 11.f));
             };
             for (std::size_t i = 0; i < streams.size(); ++i) {
                 const auto& l = streams[i];
@@ -189,13 +198,16 @@ private:
                 const auto& next = streams[std::size_t(l.next)];
                 if (next.volume > 0) {
                     const float here = swells(l), there = swells(next);
-                    piece(m_places[i], m_places[std::size_t(l.next)], m_widths[i] * here, m_widths[std::size_t(l.next)] * there, std::min(m_heightsOf[i] * here, 1.4f), std::min(m_heightsOf[std::size_t(l.next)] * there, 1.4f));
+                    piece(m_places[i], m_places[std::size_t(l.next)], m_widths[i] * here,
+                          m_widths[std::size_t(l.next)] * there, std::min(m_heightsOf[i] * here, 1.4f),
+                          std::min(m_heightsOf[std::size_t(l.next)] * there, 1.4f));
                 }
             }
             for (const auto& d : water.drops())
                 if (d.feeds >= 0) {
                     const auto& l = streams[std::size_t(d.feeds)];
-                    if (l.volume > 0) piece(m_places[std::size_t(d.feeds)], d.at, l.wide, l.wide, WetPane::height(l), 1.f);
+                    if (l.volume > 0)
+                        piece(m_places[std::size_t(d.feeds)], d.at, l.wide, l.wide, WetPane::height(l), 1.f);
                 }
             // The water in front of a blade: a ridge along the rubber.
             const auto& edge = water.edge();
@@ -209,7 +221,8 @@ private:
                 float was = 0.f;
                 for (std::size_t k = 0; k < carried.size(); ++k) {
                     float volume = 0.f, parts = 0.f;
-                    for (std::size_t n = k > 1 ? k - 2 : 0; n < std::min(k + 3, carried.size()); ++n) volume += carried[n], ++parts;
+                    for (std::size_t n = k > 1 ? k - 2 : 0; n < std::min(k + 3, carried.size()); ++n)
+                        volume += carried[n], ++parts;
                     const float wide = WetPane::halfWidth(volume / parts * WetPane::link / bin);
                     const P p = edge.low + e * (bin * (float(k) + .5f)) + ahead * wide;
                     if (k > 0 && std::max(wide, was) > .0004f) piece(last, p, was, wide, 1.f, 1.f);
@@ -245,7 +258,8 @@ private:
         return true;
     }
 
-    bool make(quench::gpu::Device& device, quench::gpu::TextureFormat format, std::uint32_t width, std::uint32_t height) {
+    bool make(quench::gpu::Device& device, quench::gpu::TextureFormat format, std::uint32_t width,
+              std::uint32_t height) {
         using namespace quench::gpu;
         const auto keep = [&](auto& to, auto made) {
             if (!made) {
@@ -258,15 +272,23 @@ private:
         };
         const auto& shaders = quench::shaders::demo_wetglass;
         if (!m_glass || m_format != format) {
-            const BlendState larger{true, BlendFactor::One, BlendFactor::One, BlendOp::Max, BlendFactor::One, BlendFactor::One, BlendOp::Max};
+            const BlendState larger{true,         BlendFactor::One, BlendFactor::One,
+                                    BlendOp::Max, BlendFactor::One, BlendFactor::One,
+                                    BlendOp::Max};
             const ColorTargetDesc map{.format = TextureFormat::Rg16Float, .blend = larger},
                 picture{.format = format, .blend = BlendState::premultiplied()};
-            if (!keep(m_drop, device.createPipeline({.vertexShader = shaders.find("drop_vs"), .fragmentShader = shaders.find("drop_fs"),
-                                                     .colorTargets = {&map, 1}, .name = "Drops on a pane"})) ||
-                !keep(m_fine, device.createPipeline({.vertexShader = shaders.find("fine_vs"), .fragmentShader = shaders.find("fine_fs"),
-                                                     .colorTargets = {&map, 1}, .name = "Fine drops on a pane"})) ||
-                !keep(m_glass, device.createPipeline({.vertexShader = shaders.find("pane_vs"), .fragmentShader = shaders.find("pane_fs"),
-                                                      .colorTargets = {&picture, 1}, .name = "Wet pane"})))
+            if (!keep(m_drop, device.createPipeline({.vertexShader = shaders.find("drop_vs"),
+                                                     .fragmentShader = shaders.find("drop_fs"),
+                                                     .colorTargets = {&map, 1},
+                                                     .name = "Drops on a pane"})) ||
+                !keep(m_fine, device.createPipeline({.vertexShader = shaders.find("fine_vs"),
+                                                     .fragmentShader = shaders.find("fine_fs"),
+                                                     .colorTargets = {&map, 1},
+                                                     .name = "Fine drops on a pane"})) ||
+                !keep(m_glass, device.createPipeline({.vertexShader = shaders.find("pane_vs"),
+                                                      .fragmentShader = shaders.find("pane_fs"),
+                                                      .colorTargets = {&picture, 1},
+                                                      .name = "Wet pane"})))
                 return false;
             m_format = format;
             m_behind = {};
@@ -279,25 +301,39 @@ private:
             m_cellSize = {std::uint32_t(panes * most.x), std::uint32_t(most.y)};
             if (!keep(m_heights, device.createTexture({.format = TextureFormat::Rg16Float,
                                                        .usage = TextureUsage::Sampled | TextureUsage::ColorTarget,
-                                                       .width = m_mapSize.x, .height = m_mapSize.y, .mipLevels = 7,
+                                                       .width = m_mapSize.x,
+                                                       .height = m_mapSize.y,
+                                                       .mipLevels = 7,
                                                        .name = "Water on the windscreen"})) ||
-                !keep(m_cells, device.createTexture({.format = TextureFormat::Rgba8Unorm, .usage = TextureUsage::Sampled,
-                                                     .width = m_cellSize.x, .height = m_cellSize.y, .name = "Fine water on the windscreen"})) ||
+                !keep(m_cells, device.createTexture({.format = TextureFormat::Rgba8Unorm,
+                                                     .usage = TextureUsage::Sampled,
+                                                     .width = m_cellSize.x,
+                                                     .height = m_cellSize.y,
+                                                     .name = "Fine water on the windscreen"})) ||
                 !keep(m_drops, device.createBuffer({.usage = BufferUsage::GraphicsStorageRead,
-                                                    .size = std::uint32_t(panes * kDrops * sizeof(Drop)), .name = "Drops on the windscreen"})) ||
-                !keep(m_staging, device.createTransferBuffer({.size = std::uint32_t(panes * kDrops * sizeof(Drop)) + 4u * m_cellSize.x * m_cellSize.y,
+                                                    .size = std::uint32_t(panes * kDrops * sizeof(Drop)),
+                                                    .name = "Drops on the windscreen"})) ||
+                !keep(m_staging, device.createTransferBuffer({.size = std::uint32_t(panes * kDrops * sizeof(Drop)) +
+                                                                      4u * m_cellSize.x * m_cellSize.y,
                                                               .name = "Water for the windscreen"})) ||
-                !keep(m_point, device.createSampler({.minFilter = Filter::Nearest, .magFilter = Filter::Nearest, .mipmapMode = MipmapMode::Nearest,
-                                                     .addressU = AddressMode::ClampToEdge, .addressV = AddressMode::ClampToEdge})) ||
-                !keep(m_smooth, device.createSampler({.addressU = AddressMode::ClampToEdge, .addressV = AddressMode::ClampToEdge})))
+                !keep(m_point, device.createSampler({.minFilter = Filter::Nearest,
+                                                     .magFilter = Filter::Nearest,
+                                                     .mipmapMode = MipmapMode::Nearest,
+                                                     .addressU = AddressMode::ClampToEdge,
+                                                     .addressV = AddressMode::ClampToEdge})) ||
+                !keep(m_smooth, device.createSampler(
+                                    {.addressU = AddressMode::ClampToEdge, .addressV = AddressMode::ClampToEdge})))
                 return false;
         }
         const glm::uvec2 size = glm::max(glm::uvec2(width, height) / 2u, glm::uvec2(1));
         if (!m_behind || m_behindSize != size) {
-            if (!keep(m_behind, device.createTexture({.format = format, .usage = TextureUsage::Sampled | TextureUsage::ColorTarget,
-                                                      .width = size.x, .height = size.y,
-                                                      .mipLevels = std::uint32_t(std::bit_width(std::max(size.x, size.y))),
-                                                      .name = "Behind the windscreen"})))
+            if (!keep(m_behind,
+                      device.createTexture({.format = format,
+                                            .usage = TextureUsage::Sampled | TextureUsage::ColorTarget,
+                                            .width = size.x,
+                                            .height = size.y,
+                                            .mipLevels = std::uint32_t(std::bit_width(std::max(size.x, size.y))),
+                                            .name = "Behind the windscreen"})))
                 return false;
             m_behindSize = size;
         }

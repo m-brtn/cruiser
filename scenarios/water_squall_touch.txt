@@ -1,4 +1,4 @@
-# The Squall 33 under a thumb: pads for her hatch, searchlight and anchor stand beside those for the engines.
+# The Squall 33 under a thumb: pads for her hatch, searchlight, wipers and anchor stand beside those for the engines.
 section water
 windows off
 set helm 1
@@ -21,6 +21,18 @@ expect searchlight == 1
 touch @helm_searchlight
 wait .3
 expect searchlight == 0
+touch @helm_wipers
+wait .3
+expect wipers == 1
+touch @helm_wipers
+wait .3
+expect wipers == 2
+capture wipers.png
+touch @helm_wipers
+touch @helm_wipers
+wait .3
+expect wipers == 0
+until wiper_way == 0 4
 touch @helm_roof
 until lid == 1 8
 touch @helm_roof

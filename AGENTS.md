@@ -148,6 +148,22 @@ that version. Only then add it to the catalog.
   Then in rain, under her roof, at night and heeled. The dials stay dry.
 - Run boat_water and water_drops.
 
+## Water on a windscreen
+
+- Water that runs, and the wipers that clear it, come from `src/sections/WetPane.h`, `ScreenWipers.h`, `WetGlass.h` and
+  `shaders/wetglass.hlsl`. Squall 33 has them. Another boat needs, in the frame of the boat and in metres:
+  - the outline of each pane on its outer face, and the part that its black print leaves clear;
+  - per wiper the shaft, the pin of the link, the reach of the arms, both ends of the sweep and the rubber along the blade;
+  - each arm, link and blade as a member of its own.
+- One motion moves the blades and clears the glass. Never clear it by a mask or a timer.
+- The maintainer's rules for the picture: water runs in streams, not in drops only. Along each side of the wiped field stands
+  a rivulet in one piece that stays from stroke to stroke. A chain of beads there was rejected.
+- The water adds up: what lands is on the glass, has run off or has dried. `wet_pane` checks that, and that no stream runs in a circle.
+- A stream hands on no more than a third of its water in a tick. With more, full and empty pieces take turns and it looks like a spring.
+- Run wet_pane, water_wipers, water_squall and water_squall_touch.
+- Look at it from the driver's eyes in rain at rest, in a storm under way, through a blow, at night and from chase, also between
+  two strokes and right behind the blade. Nothing of it may show on the black print, the dash or the pillars.
+
 ## Preparing boats for rain and wipers
 
 Prepare new and updated boats in Saltwind before export. A boat can ship with
