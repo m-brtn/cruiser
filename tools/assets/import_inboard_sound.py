@@ -1,4 +1,4 @@
-"""Export the approved Jet 190, Spark 90 and Sport Cruiser sounds from Saltwind."""
+"""Export the approved inboard and aircraft engine sounds from Saltwind."""
 
 import argparse
 from pathlib import Path
@@ -10,6 +10,8 @@ ENGINES = (
     ("Jet", "jet-190-engine", "I4"),
     ("Spark", "spark-90-engine", "I3"),
     ("Sport", "sport-cruiser-engine", "I6"),
+    ("Pilot", "pilot-engine", "I6"),
+    ("Cay", "cay-172-engine", "H4"),
 )
 
 
@@ -32,10 +34,13 @@ struct HelmGain {
 def header(name, source):
     # Outboard.h in the game reads the normalized float samples decoded by Quench.
     # Keep only the profile, its helpers and the per-engine signal path.
-    description, body = source.split('#include "Outboard.h"\n\n', 1)
+    description, body = source.split('#include "Outboard.h"\n', 1)
+    body = body.lstrip("\n")
     if name == "Sport":
         body, bench = body.split("\nstatic Diesel engines[2];", 1)
         body = body.rstrip() + helm_gain(bench)
+    elif name in ("Pilot", "Cay"):
+        body, _ = body.split("\nstatic Engine engine{};", 1)
     else:
         body, _ = body.split("\n// Listen through the same five controls", 1)
 
@@ -79,12 +84,12 @@ def main():
     parser.add_argument("--check", action="store_true", help="compare the game files without writing")
     args = parser.parse_args()
     for path, data in export(args.library).items():
+        if path.is_file() and path.read_bytes() == data:
+            continue
         if args.check:
-            if not path.is_file() or path.read_bytes() != data:
-                raise SystemExit(f"{path.relative_to(ROOT)} differs from the Saltwind export")
-        else:
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(data)
+            raise SystemExit(f"{path.relative_to(ROOT)} differs from the Saltwind export")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
 
 
 if __name__ == "__main__":

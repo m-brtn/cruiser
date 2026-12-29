@@ -75,6 +75,26 @@ tables and native voices. The importer keeps the signal paths in separate namesp
 the shared float PCM reader and standard C++ math, and gives each Sport Cruiser its own
 peak detector. The game supplies engine speed, shaft speed and load.
 
+## Pilot and Cay 172
+
+The [Saltwind RPM profiles](https://github.com/m-brtn/saltmarsh/tree/79f3dc1f324b7911ac61cf85ccd6e90600a4ad38/Library/rpm)
+and both sets of Start, Idle and Stop clips come from the same revision. The
+[importer](../../tools/assets/import_inboard_sound.py) copies the original 48 kHz mono PCM16
+WAVs, the mechanical textures and the signal processing for the two listening positions.
+Saltwind made the starter engagement and mechanical textures with OpenAI Sound for Cruiser: Saltbay.
+The engine installations are unbranded. The following models guided the sound design.
+
+- [Pilot Take 02](https://github.com/m-brtn/saltmarsh/tree/79f3dc1f324b7911ac61cf85ccd6e90600a4ad38/Library/sounds/pilot-engine)
+  uses `pilot-engine/I6-*.wav`. The Yanmar 6LY2M inspired the single diesel. **Helm** carries
+  vibration through the wheelhouse and **Outside** follows the four-blade propeller and wet
+  exhaust at the stern. Both flybridge views use the wheelhouse mix as an approximation.
+- [Cay 172 Take 01](https://github.com/m-brtn/saltmarsh/tree/79f3dc1f324b7911ac61cf85ccd6e90600a4ad38/Library/sounds/cay-172-engine)
+  uses `cay-172-engine/H4-*.wav`. The reference was a Cessna 172N floatplane with a
+  Lycoming O-320-H2AD opposed four and a McCauley 1A175/ETM8042 propeller. **Cockpit**
+  and **Outside** share the same engine and propeller speed.
+
+Starter and shutdown timing, mount vibration, resonances and sound insulation are estimates.
+
 ## Windscreen gates of the Bowrider and the Jet 190
 
 `bowrider-gate/Open.wav` and `bowrider-gate/Close.wav` come from the collection

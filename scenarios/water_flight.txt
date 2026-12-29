@@ -7,6 +7,8 @@ expect plane_afloat == 1
 expect plane_flaps == 10
 expect plane_speed == 0
 expect plane_water_lift == 0
+tap I
+until plane_rpm >= 730 4
 down W
 until plane_rpm > 2500 3
 up W
@@ -71,6 +73,9 @@ until plane_ready == 1 5
 expect plane_speed == 0
 expect plane_flaps == 10
 expect plane_water_lift == 0
+expect plane_ignition == 0
+tap I
+until plane_rpm >= 730 4
 down E
 wait .45
 expect plane_water_steer > 27

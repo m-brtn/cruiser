@@ -142,6 +142,8 @@ until fleet_transfer == 0 5
 expect fleet_route == 7
 expect flying == 1
 expect plane_afloat == 1
+tap I
+until plane_rpm >= 730 4
 down W
 until plane_rpm > 2500 3
 up W
@@ -169,6 +171,7 @@ click @fleet_cay
 until fleet_transfer == 0 5
 expect plane_afloat == 1
 expect plane_grounded == 0
+expect plane_ignition == 0
 tap B
 click @fleet_cruiser
 until fleet_transfer == 0 5

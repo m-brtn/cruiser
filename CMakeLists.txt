@@ -639,7 +639,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/strategy_map.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/strategy_map)
     set_tests_properties(strategy_map PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
-    foreach(view strategy_audio water_audio water_bowrider_sound water_bank_sound)
+    foreach(view strategy_audio water_audio water_bowrider_sound water_bank_sound water_pilot_sound cay172_ignition)
         set(audio_mode)
         if(view STREQUAL "strategy_audio")
             set(audio_mode --strategy-km 16)

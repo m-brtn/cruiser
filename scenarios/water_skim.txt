@@ -3,6 +3,8 @@ windows off
 set cruise cay172
 until plane_ready == 1 15
 capture controls.png
+tap I
+until plane_rpm >= 730 4
 tap Space
 until plane_speed > 17 10
 expect plane_float_contacts == 2

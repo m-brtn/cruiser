@@ -4,7 +4,10 @@ set quality medium
 set clouds off
 set cruise cay172
 until plane_ready == 1 15
-wait .6
+tap I
+until plane_rpm >= 730 4
+# Measure settled idle after the startup flare.
+wait 2.5
 audio_measure .35
 expect audio_rms > .01
 expect audio_voices == 3

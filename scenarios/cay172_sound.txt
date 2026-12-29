@@ -4,7 +4,9 @@ set quality medium
 set clouds off
 set cruise cay172
 until plane_ready == 1 15
-wait 1.8
+tap I
+until plane_rpm >= 730 4
+wait 3
 audio_measure 1
 down W
 until plane_rpm > 2500 4

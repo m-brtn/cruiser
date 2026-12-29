@@ -31,6 +31,10 @@ expect canvas == 1
 set cruise cay172
 until plane_ready == 1 12
 expect plane_flaps == 10
+expect plane_ignition == 0
+gamepad button leftstick tap
+until plane_rpm >= 730 4
+expect plane_ignition == 1
 gamepad button y tap
 gamepad button x tap
 gamepad axis rightx -.72

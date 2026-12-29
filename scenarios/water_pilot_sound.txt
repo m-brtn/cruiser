@@ -1,0 +1,100 @@
+# Pilot has one diesel on a fixed shaft and two bow water sources.
+section water
+windows off
+set helm 1
+set quality low
+set clouds off
+set cruise pilot
+until fleet_ready == 1 32
+set sea calm
+set wind 0
+set swell 0
+set boat_x -60
+set boat_z -1400
+set boat_yaw 0
+set rider_view 0
+set follow 1
+until audio_voices == 3 10
+wait .9
+expect fleet_route == 13
+expect engines_running == 1
+expect pilot_prop == 0
+audio_measure .5
+expect audio_rms > .001
+
+# Moving to the helm must keep the same running engine.
+mark audio_played
+tap V
+until console_live == 1 10
+wait .6
+expect rider_view == 1
+expect audio_voices == 3
+expect d_audio_played == 0
+audio_measure .4
+expect audio_rms > .001
+capture helm.png
+
+# The crank stops at key-off. The 950 ms shutdown finishes on the original voice.
+tap I
+wait .25
+expect ignition == 0
+expect engines_running == 0
+expect audio_voices == 3
+expect d_audio_played == 0
+wait .95
+expect audio_voices == 2
+
+# Listen during the 1.05 s crank, then again at idle with the shaft still.
+mark audio_played
+tap I
+wait .75
+expect ignition == 1
+expect engines_running == 1
+expect audio_voices == 3
+expect d_audio_played == 1
+audio_measure .5
+expect audio_rms > .001
+wait 3
+expect pilot_prop == 0
+audio_measure .5
+expect audio_rms > .001
+
+# The same voice carries the engine through acceleration, overview and chase.
+down W
+until console_knots > 6 6
+expect pilot_prop > 0
+tap V
+wait .6
+expect rider_view == 2
+audio_measure .4
+expect audio_rms > .001
+expect audio_peak < 1
+tap V
+wait .6
+expect rider_view == 0
+expect audio_voices == 3
+expect d_audio_played == 1
+audio_measure .4
+expect audio_rms > .001
+expect audio_peak < 1
+capture underway.png
+up W
+
+# Hand the helm to Angler during shutdown. Only her three motors and bow remain.
+tap I
+wait .2
+expect engines_running == 0
+expect audio_voices == 3
+set cruise angler
+wait .5
+expect engines_running == 3
+expect audio_voices == 5
+mark audio_played
+wait 1
+expect audio_voices == 5
+expect d_audio_played == 0
+expect audio_stolen == 0
+expect audio_failed == 0
+expect audio_rejected == 0
+expect audio_clipped == 0
+quit

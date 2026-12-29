@@ -3878,6 +3878,8 @@ public:
         const auto v = numbers(value);
         if (v.size() < 4 || !flying()) return false;
         auto& f = m_plane;
+        // Scripted airborne placements start in cruise, even from a cold berth.
+        if (!f.ignition || f.cranking()) f = {};
         f.pos = {v[0], v[1]};
         f.altitude = v[2];
         f.yaw = glm::radians(540.f - v[3]);
@@ -4298,9 +4300,9 @@ public:
             centres[Right] = {x + gap, y};
             centres[Chase] = {right, top};
             centres[Pause] = {x, top};
+            centres[Ignition] = {right - gap, top};
             if (!aircraft) {
                 centres[MoorPad] = {right - gap, y};
-                centres[Ignition] = {right - gap, top};
                 if (thunder) centres[Turbo] = {right, y - 2 * gap};
                 if (cover) centres[Hatch] = {x, y - (tilt ? 2 : 1) * gap};
                 if (screen) centres[ScreenPad] = {x, y - 2 * gap};
@@ -4338,7 +4340,7 @@ public:
     };
     HelmPads helmPads(const app::App& app) const {
         return HelmPads(app.safeArea(), flying(), m_craft, riderViews() > 0, m_rescue.has_value(), hasHatch(),
-                        hasFoldingTop() && hasScreenGate(), hasTilt(), atIgnition(),
+                        hasFoldingTop() && hasScreenGate(), hasTilt(), flying() ? !m_plane.grounded : atIgnition(),
                         madeFast() || berthAlongside().has_value(), hasWheelhouse() && !m_rescue, hasAnchor());
     }
     EngineMenu m_engineMenu;
@@ -4527,7 +4529,7 @@ public:
             auto display = instruments(hud::flightWidth, hud::flightWidth * .5f, m_cockpit);
             if (!m_cockpit) display.anchor.y -= 34.f * display.u;
             flightDisplay(m_plane, display, mobile, m_cockpit, m_planeReady, m_detailHud);
-            const float extra = m_detailHud ? 101.f : 61.f;
+            const float extra = (m_detailHud ? 101.f : 61.f) + (!m_plane.ignition || m_plane.cranking() ? 20.f : 0.f);
             reserved[used++] = {display.at(-132, m_cockpit ? -34 : -extra), display.at(132, m_cockpit ? extra : 37)};
             if (m_cockpit && m_planeReady) {
                 const auto size = ImGui::GetIO().DisplaySize;
@@ -4580,7 +4582,7 @@ public:
             if (i == MoorPad) {
                 label(madeFast() ? "CAST" : "TIE");
             } else if (i == Ignition) {
-                label(m_keyOff ? "START" : "STOP");
+                label((pads.aircraft ? m_plane.ignition : !m_keyOff) ? "STOP" : "START");
             } else if (i == Turbo) {
                 label("TURBO");
             } else if (i == Hatch) {
@@ -5062,6 +5064,8 @@ public:
     InboardSound<Jet190Motor> m_jetSound;
     InboardSound<Spark90Motor> m_sparkSound;
     InboardSound<SportDiesels> m_sportSound;
+    InboardSound<PilotMotor> m_pilotSound;
+    InboardSound<Cay172Motor> m_caySound;
     BowriderSound m_rivaroSound;
     std::array<AnglerSound, FleetBoat::outboards.size()> m_anglerSounds;
     std::array<SquallSound, Rib::sides.size()> m_squallSounds;
@@ -5070,6 +5074,8 @@ public:
         m_jetSound.silence(mix);
         m_sparkSound.silence(mix);
         m_sportSound.silence(mix);
+        m_pilotSound.silence(mix);
+        m_caySound.silence(mix);
         m_rivaroSound.silence(mix);
         for (auto& engine : m_anglerSounds) engine.silence(mix);
         for (auto& engine : m_squallSounds) engine.silence(mix);
@@ -5286,15 +5292,21 @@ public:
                                      : aboardBoat ? boatVelocity(*this)
                                                   : glm::vec3(0)});
         if (hearPlane && !m_plane.grounded) {
-            const glm::vec3 hub = m_plane.pose(m_desc.level) * glm::vec4(0.f, 1.65f, -1.6f, 1.f);
+            // Cay_Propeller_blades in all four flight rigs. The nose points along +Z.
+            const glm::vec3 hub = m_plane.pose(m_desc.level) * glm::vec4(0.f, 1.574f, 2.312f, 1.f);
             const float speed = glm::length(glm::vec2(m_plane.velocity.x, m_plane.velocity.z));
-            m_audio.plane.update(mix, VehicleAudio::cay172,
-                                 {.rpm = m_plane.rpm,
-                                  .load = m_plane.throttle,
-                                  .propRpm = m_plane.rpm,
-                                  .airSpeed = m_plane.speed,
-                                  .cabin = aboardPlane && m_cockpit ? 1.f : 0.f},
-                                 hub, m_plane.velocity, .81f, 23.f, glm::distance(eye, hub), aboardPlane);
+            const float distance = glm::distance(eye, hub);
+            const float gain = .81f * (1.f - glm::smoothstep(320.f, 600.f, distance));
+            const audio::Emitter emitter{.position = hub, .velocity = m_plane.velocity, .minDistance = 23.f,
+                                         .maxDistance = 650.f, .rolloff = .75f, .doppler = aboardPlane ? 0.f : 1.f};
+            // A windmilling shaft turns the tachometer without firing the engine.
+            const audio::EngineInput input{
+                .rpm = m_plane.drivingRpm(),
+                .load = m_plane.throttle,
+                .propRpm = m_plane.rpm,
+                .cabin = aboardPlane && m_cockpit ? 1.f : 0.f};
+            m_caySound.update(mix, {InboardSource{input, emitter, gain, distance}},
+                              m_plane.cranking() ? m_plane.startTime : -1.f);
             for (unsigned i = 0; i < 2; ++i) {
                 auto& water = m_audio.floats[i];
                 const auto& keel = m_soundContacts[i];
@@ -5313,7 +5325,7 @@ public:
                              aboardPlane && m_cockpit);
             }
         } else {
-            m_audio.plane.stop(mix);
+            m_caySound.silence(mix);
             for (auto& water : m_audio.floats) water.stop(mix);
         }
 
@@ -5324,10 +5336,12 @@ public:
             const bool launch = id == Vessel::Bowrider;
             const bool jet = launch && m_craft.type == FleetBoat::Jet;
             const bool spark = launch && m_craft.type == FleetBoat::Spark;
+            const bool pilot = launch && m_craft.type == FleetBoat::Pilot;
             // The launch slot is shared. Release the old bank even during a shutdown.
             if (launch) {
                 if (silent || !jet) m_jetSound.silence(mix);
                 if (silent || !spark) m_sparkSound.silence(mix);
+                if (silent || !pilot) m_pilotSound.silence(mix);
                 if (silent || m_craft) m_rivaroSound.silence(mix);
                 if (silent || m_craft.type != FleetBoat::Angler)
                     for (auto& engine : m_anglerSounds) engine.silence(mix);
@@ -5390,7 +5404,7 @@ public:
                                     : sport            ? .64f + .12f * load
                                                        : .57f;
             const bool outboards = launch && (!m_craft || craftOutboards(id));
-            const bool recorded = outboards || jet || spark || sport;
+            const bool recorded = outboards || jet || spark || pilot || sport;
             std::array<InboardSource, SportDiesels::count> diesels{};
             for (unsigned i = 0; i < audioBoat.engines.size(); ++i) {
                 if (i >= count || (m_craft.rigged() && load < .015f) || (!recorded && ship.m_revs.crank[i] <= 0.f)) {
@@ -5399,8 +5413,9 @@ public:
                 }
                 const float side = i == 0 ? -1.f : 1.f;
                 const auto hub = driveHub(ship, id, i);
-                // Estimated engine position under the seat, just forward of the pump intake.
+                // Estimated positions under the jet seat or aft of Pilot's wheelhouse.
                 const auto at = (jet || spark) ? local(0.f, kHullCentre + .14f, .32f - m_craft.dynamics.drives[i].intake.z)
+                                : pilot ? local(0.f, kHullCentre + .12f, -1.5f)
                                 : launch ? glm::vec3(hub[3]) + glm::vec3(hub[1]) * .94f
                                 : sport ? local(side * TwinDrive::sternPivot.x, .36f, -TwinDrive::sternPivot.z + 1.4f)
                                         : local(side * 1.65f, 1.f, -8.f);
@@ -5417,11 +5432,16 @@ public:
                     const audio::Emitter emitter{.position = at, .velocity = velocity, .minDistance = sport ? 14.f : 11.f,
                                                  .maxDistance = 650.f, .rolloff = .75f, .doppler = aboard ? 0.f : 1.f};
                     const float gain = motorGain * (1.f - glm::smoothstep(320.f, 600.f, distance));
-                    if (jet || spark) {
+                    if (jet || spark || pilot) {
                         input.load = driveLoad(ship, i);
-                        input.propRpm = input.rpm;
+                        if (pilot) {
+                            input.propRpm = m_craft.dynamics.drives[i].rpm * PilotMotor::propRated * ship.m_revs.ratio(i);
+                            // Both flybridge views use the approved wheelhouse perspective.
+                            input.cabin = aboard && m_riderView ? 1.f : 0.f;
+                        } else input.propRpm = input.rpm;
                         const InboardSource source{input, emitter, gain, distance};
-                        if (jet) m_jetSound.update(mix, {source});
+                        if (pilot) m_pilotSound.update(mix, {source});
+                        else if (jet) m_jetSound.update(mix, {source});
                         else m_sparkSound.update(mix, {source});
                         continue;
                     }
@@ -5456,13 +5476,6 @@ public:
                     profile.washGain = aux ? .19f : .27f;
                     input.propRpm = d.rpm * profile.ratedPropRpm;
                     input.load = std::abs(d.command);
-                    if (m_craft.type == FleetBoat::Pilot) {
-                        profile.cylinders = 6;
-                        profile.ratedRpm = 3200.f;
-                        profile.ratedPropRpm = 1340.f;
-                        profile.propPitch = .62f;
-                        input.propRpm = d.rpm * profile.ratedPropRpm;
-                    }
                     if (m_craft.type == FleetBoat::Thunder) {
                         profile.cylinders = 8;
                         profile.ratedRpm = 5250.f;
@@ -5621,6 +5634,8 @@ public:
                 resetStrategyPlane();
                 planeView(false);
             }
+            if (routeKey(SDL_SCANCODE_I) || press(Button::LeftStick) || m_pressedPads[Ignition])
+                m_plane.toggleEngine();
             m_plane.input = {throttle(float(held(SDL_SCANCODE_W) || m_pressedPads[Ahead]) -
                                       float(held(SDL_SCANCODE_S) || m_pressedPads[Reverse])),
                              horizontal(),
@@ -6611,7 +6626,7 @@ public:
         if (name == "engines_hot") return m_craft ? double(std::ranges::count_if(craftCooling(), &OutboardCooling::hot))
                                                   : double(m_launchCooling.hot());
         if (name == "engine_heat") return m_craft ? m_craft.cooling[1].heat : m_launchCooling.heat;
-        if (name == "engine_rpm") return m_revs.crank[m_craft ? 1 : 0];
+        if (name == "engine_rpm") return m_revs.crank[m_craft && m_revs.count() > 1 ? 1 : 0];
         if (name == "bimini_moving") return m_craft.bimini.moving();
         if (name == "sail_force") return glm::length(m_craft.loads.air);
         if (name == "drive_force") return glm::length(m_craft.loads.propulsion);
@@ -6793,6 +6808,8 @@ public:
         if (name == "plane_grounded") return double(m_plane.grounded);
         if (name == "plane_bank") return glm::degrees(m_plane.bank);
         if (name == "plane_rpm") return m_plane.rpm;
+        if (name == "plane_ignition") return m_plane.ignition;
+        if (name == "plane_starter") return m_plane.cranking();
         if (name == "plane_flaps") return m_plane.flap;
         if (name == "plane_cockpit") return double(m_cockpit);
         if (name == "plane_glance") return m_cockpit ? glm::degrees(m_deckLook.angle.x) : 0.f;
@@ -10389,6 +10406,7 @@ private:
 
     void startFlight() {
         m_plane = {};
+        m_plane.parkEngine();
         m_planeReady = false;
         m_follow = true;
         addAircraft();
@@ -10942,7 +10960,7 @@ private:
     void parkAircraft() {
         const auto& berth = mooringOf(7);
         m_plane = {};
-        m_plane.rpm = 0;
+        m_plane.parkEngine();
         m_plane.pos = berth.at;
         m_plane.yaw = glm::radians(180.f + berth.yaw);
         m_plane.alignFloats();
@@ -11126,7 +11144,7 @@ private:
         m_boat.height = waterAt(next.at) + (m_craft ? 0.f : .02f);
         m_helm = true;
         if (flying()) {
-            m_plane.rpm = 740.f;
+            m_plane.parkEngine();
             m_plane.altitude = waterAt(next.at);
             m_follow = true;
             planeView(false);
@@ -11530,7 +11548,6 @@ private:
                 m_moorings.assign(homes().begin(), homes().end());
                 if (solo()) mooringOf(CruiserMenu::cay) = home(CruiserMenu::cay);
                 parkAircraft();
-                m_plane.rpm = 740.f;
             }
         }
         m_cruiseShadowDistance = settings.shadowDistance;
