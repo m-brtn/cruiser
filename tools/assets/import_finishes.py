@@ -34,7 +34,12 @@ def publish():
                 pair.append('-')
                 continue
             # Keep the existing direct lookup for Sport Cruiser's two paint islands.
-            dst = (OUTPUT.parent if key == 'enamel' else OUTPUT) / Path(source).name.lower().replace(' ', '_')
+            folder = OUTPUT.parent if key == 'enamel' else OUTPUT
+            if source.startswith('Liveries/'):
+                # Pilot's wheelhouse print is shared with the livery export.
+                folder = OUTPUT.parent / 'liveries'
+                folder.mkdir(exist_ok=True)
+            dst = folder / Path(source).name.lower().replace(' ', '_')
             if not dst.exists() or dst.read_bytes() != (SURFACES / source).read_bytes():
                 shutil.copyfile(SURFACES / source, dst)
             pair.append(dst.relative_to(ASSETS).with_suffix('.ktx2').as_posix())
