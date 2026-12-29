@@ -46,7 +46,7 @@ constexpr float kSquare = 80.f;    // design points
 constexpr float kOver = .34f;      // seconds from one page to the other
 
 struct PageUniforms {
-    glm::vec4 screen, pill, seen, chart, turn;
+    glm::vec4 screen, pill, seen, chart, turn, samples, calibration;
 };
 
 #if CRUISER_ISLES_ONLY
@@ -117,6 +117,7 @@ Result<void> MainMenu::init(App& app) {
     if (app.window()) SDL_SetWindowTitle(app.window(), QUENCH_GAME_NAME);
     m_font = ui::addFont("cruiser", {"fonts/Manrope-Bold.ttf"});
     m_canQuit = !app.mobile();
+    m_hdr.init(app);
     m_graphics = std::make_shared<CruiserMenu>();
     m_graphics->isles = m_graphics->woods = m_isles; // the great bay has the trees whose distance can be chosen
     m_graphics->init(app);
@@ -263,13 +264,13 @@ void MainMenu::layout(const App& app) {
     const float between = tall || m_single ? 6 * u : gap;
     m_tabs[Back] = back;
     if (m_single) {
-        const float tab = (w - 2 * x - between) * .5f;
-        for (int i : {Graphics, Controls})
+        const float tab = (w - 2 * x - (Back - 1) * between) / float(Back);
+        for (int i = 0; i < Back; ++i)
             m_tabs[i] = Rect::at(corner + Point(x + i * (tab + between), inset), {tab, height});
         m_heading = corner + Point(x, inset + height + 2 * between);
     } else {
         const float tabWidth = tall ? 114 * u : width;
-        for (int i : {Graphics, Controls})
+        for (int i = 0; i < Back; ++i)
             m_tabs[i] = Rect::at(corner + Point(x, inset + stride * i), {tabWidth, height});
         m_tabs[Back].max.x = m_tabs[Back].min.x + tabWidth;
         m_heading = {tall ? m_tabs[0].max.x + 14 * u : corner.x + stage, corner.y + inset};
@@ -277,6 +278,18 @@ void MainMenu::layout(const App& app) {
     const float heading = m_single ? m_titleSize + 2 * between : std::max(height, m_titleSize) + gap;
     m_list = {m_heading + Point(0, heading), corner + Point(w - x, h - inset)};
     if (m_single) m_list.max.y = back.min.y - 2 * between;
+    if (m_section == Hdr) {
+        m_hdrMode = app.hdrMode();
+        m_scroll = m_scrollMax = 0;
+        m_rows = m_list.size().x >= 390;
+        const float room = m_list.size().y - 2 * between;
+        const float row = std::min(room * .25f, (m_rows ? 4.7f : 6.4f) * m_size.text);
+        const float preview = std::min(room - 2 * row, 18.f * m_size.text);
+        m_options[Output].card = Rect::at(m_list.min, {m_list.size().x, row});
+        m_samples = Rect::at(m_list.min + Point(0, row + between), {m_list.size().x, preview});
+        m_options[Highlights].card = Rect::at({m_list.min.x, m_samples.max.y + between}, {m_list.size().x, row});
+        return;
+    }
     const int columns = m_single ? 1 : tall ? (w < 640 ? 1 : 2) : m_section == Graphics ? 3 : 2;
     const int lines = (count + columns - 1) / columns;
     const float available = (m_list.size().y - between * (lines - 1)) / lines;
@@ -298,7 +311,10 @@ void MainMenu::layout(const App& app) {
 bool MainMenu::showingStudio() const { return m_page != Page::Scenes && leaving() < .5f && m_show && m_show->ready(); }
 bool MainMenu::showingChart() const { return m_page == Page::Scenes && leaving() < .5f && m_chart.ready(m_preview); }
 
-int MainMenu::optionCount() const { return m_section == Graphics ? m_graphics->optionCount() : ControlCount; }
+int MainMenu::optionCount() const {
+    if (m_section == Hdr) return HdrCount;
+    return m_section == Graphics ? m_graphics->optionCount() : ControlCount;
+}
 int MainMenu::items() const { return m_settings ? optionCount() + Sections : pageItems(); }
 
 int MainMenu::pageItems() const {
@@ -332,7 +348,7 @@ int MainMenu::beside(int from, glm::ivec2 way) const {
     if (m_settings && m_single) {
         const int count = optionCount();
         if (from == count + Back) return way.y < 0 ? count - 1 : from;
-        if (from >= count) return way.y > 0 ? 0 : std::clamp(from + way.x, count + Graphics, count + Controls);
+        if (from >= count) return way.y > 0 ? 0 : std::clamp(from + way.x, count + Graphics, count + Back - 1);
         if (from == 0 && way.y < 0) return count + m_section;
         if (from == count - 1 && way.y > 0) return count + Back;
         return from + way.y;
@@ -360,6 +376,7 @@ int MainMenu::beside(int from, glm::ivec2 way) const {
 
 void MainMenu::show(bool settings) {
     m_settings = settings;
+    m_scrubbing = false;
     m_dragList = false;
     if (settings) {
         m_option = 0;
@@ -472,6 +489,10 @@ void MainMenu::act(App& app, int i, int part, int way) {
     }
     if (i >= optionCount()) {
         const auto section = Section(i - optionCount());
+        if (m_scrubbing) {
+            m_hdr.save(app);
+            m_scrubbing = false;
+        }
         if (section == Back) return show(false);
         if (section != m_section) {
             m_section = section;
@@ -484,6 +505,18 @@ void MainMenu::act(App& app, int i, int part, int way) {
         return;
     }
     const Option& option = m_options[std::size_t(i)];
+    if (m_section == Hdr) {
+        const int delta = way ? way : part == 0 ? -1 : 1;
+        if (i == Output) {
+            const int next = way || option.steps ? (int(app.hdrMode()) + 3 + delta) % 3 : part;
+            m_hdr.setMode(app, app::HdrMode(next));
+            m_hdrMode = app.hdrMode();
+        } else {
+            m_hdr.highlights = std::clamp(m_hdr.highlights + 5 * delta, 0, 100);
+            m_hdr.save(app);
+        }
+        return;
+    }
     if (m_section == Controls) {
         const int count = i == InvertWheel ? 2 : 3;
         const int delta = way != 0 ? way : part == 0 ? -1 : 1;
@@ -547,9 +580,13 @@ void MainMenu::choose(App& app) {
         m_held = under(p);
         m_part = partUnder(p);
         if (m_held >= 0) focus = m_held;
-        m_scrubbing = m_page == Page::Conditions && m_held == navItems() + TimeRow && m_timeTrack.contains(p);
+        const bool time = m_page == Page::Conditions && m_held == navItems() + TimeRow;
+        const bool highlights = m_settings && m_section == Hdr && m_held == Highlights;
+        // The knob extends past both ends of the track. Keep the arrows' own hit areas.
+        m_scrubbing = (time || highlights) && m_part < 0 && m_track.size().x > 0 &&
+                      m_track.grown(.45f * m_size.text).contains(p);
         if (m_scrubbing) {
-            scrubTime(p.x);
+            scrub(p.x);
             cue(app, Cue::Pop);
         }
     };
@@ -558,7 +595,8 @@ void MainMenu::choose(App& app) {
         m_held = -1;
         if (m_scrubbing) {
             m_scrubbing = false;
-            scrubTime(p.x);
+            scrub(p.x);
+            if (m_settings) m_hdr.save(app);
             return true;
         }
         if (held < 0 || under(p) != held || part != m_part) return false;
@@ -574,7 +612,7 @@ void MainMenu::choose(App& app) {
     }
     if (!in.mouseFromTouch()) {
         const Point p = in.mousePosition();
-        if (m_scrubbing && in.mouseDown(app::MouseButton::Left)) scrubTime(p.x);
+        if (m_scrubbing && in.mouseDown(app::MouseButton::Left)) scrub(p.x);
         if (!m_scrubbing && glm::length(in.mouseDelta()) > 0.f && !(m_page == Page::Scenes && m_chart.panning())) {
             m_keys = false;
             m_hover = under(p);
@@ -592,7 +630,7 @@ void MainMenu::choose(App& app) {
             m_dragY = f.position.y;
             m_dragScroll = m_scroll;
         }
-        if (m_scrubbing) scrubTime(f.position.x);
+        if (m_scrubbing) scrub(f.position.x);
         if (m_dragList && (m_held < 0 || std::abs(f.position.y - m_dragY) > 6)) {
             m_held = -1;
             m_scroll = std::clamp(m_dragScroll + m_dragY - f.position.y, 0.f, m_scrollMax);
@@ -634,6 +672,14 @@ void MainMenu::choose(App& app) {
                 focus = navItems() + target;
             }
             return act(app, navItems() + target, -1, 0);
+        }
+    }
+    if (m_settings && m_section == Hdr && focus == Highlights) {
+        const bool left = pressed({SDL_SCANCODE_LEFT}, Pad::DpadLeft);
+        if (left || pressed({SDL_SCANCODE_RIGHT}, Pad::DpadRight)) {
+            m_keys = true;
+            m_hover = -1;
+            return act(app, focus, -1, left ? -1 : 1);
         }
     }
     if (pressed({SDL_SCANCODE_RIGHT}, Pad::DpadRight)) move(beside(focus, {1, 0}));
@@ -687,7 +733,7 @@ void MainMenu::load(App& app) {
     const auto spent = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - begun).count(); };
     m_target = .08f;
     m_game.emplace(std::move(m_flags));
-    m_game->graphics(m_graphics);
+    m_game->graphics(m_graphics, m_hdr);
     if (Result<void> made = m_game->init(app); !made) {
         m_error = made.error();
         return;
@@ -898,7 +944,7 @@ void MainMenu::ui(App& app) {
     }
     if (const float seen = settings(); seen > 0) {
         const auto fade = c.transform(.5f * m_window, 0, 1.f, seen);
-        drawOptions(c);
+        drawOptions(c, app);
     }
     if (const float seen = loading(); seen > 0) {
         const auto fade = c.transform(m_pill.center(), 0, pillScale(), seen);
@@ -942,9 +988,13 @@ void MainMenu::layoutConditions(Rect area) {
     for (int i = TimeRow; i < WeatherItems; ++i) m_weatherRows[i - TimeRow].card = m_arrows[i];
 }
 
-void MainMenu::scrubTime(float x) {
-    const float t = std::clamp((x - m_timeTrack.min.x) / m_timeTrack.size().x, 0.f, 1.f);
-    m_graphics->weather.setMinute(int(std::round(1439 * t)));
+void MainMenu::scrub(float x) {
+    if (m_track.size().x <= 0) return;
+    const float t = std::clamp((x - m_track.min.x) / m_track.size().x, 0.f, 1.f);
+    if (m_settings)
+        m_hdr.highlights = 5 * int(std::round(20 * t));
+    else
+        m_graphics->weather.setMinute(int(std::round(1439 * t)));
 }
 
 void MainMenu::swatchFrame(Canvas& c, Rect tile, float radius, bool chosen, float lit) const {
@@ -982,7 +1032,7 @@ void MainMenu::drawConditions(Canvas& c) {
         c.text({r.center().x, r.max.y - .5f * bottom}, caption, DepartureWeather::presetNames[i], {.5f, .5f});
     }
     drawChoice(c, m_weatherRows[0], "Time of day", std::format("{:02}:{:02}", w.minute / 60, w.minute % 60),
-               {}, -1, nullptr, true);
+               {}, -1, nullptr, w.minute / 1439.f);
     drawChoice(c, m_weatherRows[1], "Weather", DepartureWeather::skyNames[w.sky], {}, -1, nullptr);
     drawChoice(c, m_weatherRows[2], "Sea state", DepartureWeather::seaNames[w.sea], {}, -1,
                w.stormy() ? "Storm" : nullptr);
@@ -1105,9 +1155,9 @@ void MainMenu::drawMenu(Canvas& c) {
         c.text({m_title.x, .5f * m_window.y}, type(18 * u, kWhite), "Preview unavailable", {.5f, .5f});
 }
 
-void MainMenu::drawOptions(Canvas& c) {
+void MainMenu::drawOptions(Canvas& c, const App& app) {
     const float u = m_unit;
-    constexpr const char* names[]{"Graphics", "Controls", "Back"};
+    constexpr const char* names[]{"Graphics", "Controls", "HDR", "Back"};
     for (int i = 0; i < Sections; ++i) {
         const auto r = m_tabs[i];
         const auto tint = i == m_section ? glm::mix(rgb(0xbcbcbc, .34f), rgb(0xd0d0d0, .41f), smooth(m_tabLit[i]))
@@ -1119,6 +1169,7 @@ void MainMenu::drawOptions(Canvas& c) {
             c.text({r.min.x + 16 * u, r.center().y}, type(15 * u, kWhite), names[i], {0, .5f});
     }
     drawTitle(c, m_heading, names[m_section]);
+    if (m_section == Hdr) return drawHdr(c, app);
     const int count = optionCount();
     if (m_single) c.list()->PushClipRect({m_list.min.x, m_list.min.y}, {m_list.max.x, m_list.max.y}, true);
     for (int i = 0; i < count; ++i) drawOption(c, i);
@@ -1130,6 +1181,38 @@ void MainMenu::drawOptions(Canvas& c) {
                    faded(kWhite, .45f), 1.5f);
         }
     }
+}
+
+void MainMenu::drawHdr(Canvas& c, const App& app) {
+    constexpr std::string_view modes[]{"Off", "Auto", "On"};
+    const int mode = int(m_hdrMode);
+    drawChoice(c, m_options[Output], "HDR output", modes[mode], modes, mode, nullptr);
+    drawChoice(c, m_options[Highlights], "Peak brightness", std::format("{}%", m_hdr.highlights), {}, -1,
+               nullptr, m_hdr.highlights / 100.f);
+
+    // The suns are drawn directly into the display target. The UI layer stops at paper white.
+    const auto out = m_hdr.output(app.output());
+    const bool active = out.hdr() && app.output().headroom > 1;
+    const auto status = out.hdr() ? std::format("HDR {:.2f}× white", out.headroom) : "SDR";
+    auto readout = type(m_size.text, kWhite);
+    const float room = m_list.size().x - 2.4f * m_titleSize;
+    readout.size *= std::clamp(room / (c.measure(readout, status).x + 1.6f * m_size.text), .6f, 1.f);
+    const Point extent = c.measure(readout, status) + Point(1.2f, .4f) * readout.size;
+    const Point at(m_list.max.x - .5f * extent.x, m_heading.y + .5f * m_titleSize);
+    c.rect(Rect::around(at, extent), rgb(0, .68f), .5f * extent.y);
+    c.text(at, readout, status, {.5f, .5f});
+    const float text = std::min(m_size.text, m_samples.size().y * .14f);
+    const Point size = m_samples.size();
+    const auto label = type(text, kWhite);
+    c.text(m_samples.min + size * Point(.25f, .66f), label, "Paper white", {.5f, .5f});
+    c.text(m_samples.min + size * Point(.75f, .66f), label, "Highlights", {.5f, .5f});
+    const char* tip = active                           ? "Set the right sun to a comfortable brightness."
+                      : !app.hdrSupported()            ? "HDR is unavailable on this device."
+                      : m_hdrMode == app::HdrMode::Off ? "Choose Auto to use HDR on supported displays."
+                                                       : "This display has no HDR range right now.";
+    auto hint = type(.93f * text, kGray);
+    hint.size *= std::min(1.f, (size.x - 2 * text) / c.measure(hint, tip).x);
+    c.text(m_samples.min + size * Point(.5f, .87f), hint, tip, {.5f, .5f});
 }
 
 void MainMenu::drawOption(Canvas& c, int i) {
@@ -1156,14 +1239,15 @@ void MainMenu::drawOption(Canvas& c, int i) {
 }
 
 void MainMenu::drawChoice(Canvas& c, Option& option, std::string_view label, std::string_view current,
-                          std::span<const std::string_view> values, int selected, const char* off, bool clock) {
+                          std::span<const std::string_view> values, int selected, const char* off, float slider) {
     const bool rows = m_page == Page::Conditions ? m_single || option.card.size().y < 5.6f * m_size.text : m_rows;
+    const bool hdr = m_page == Page::Home && m_section == Hdr;
     const Rect& r = option.card;
     const float round = std::min(.75f * m_size.round, .3f * r.size().y);
     const float text = std::min(m_size.text, rows ? .42f * r.size().y : .255f * r.size().y);
     m_glass.rect(c, r, buttonTint(option.lit), round);
 
-    const float side = m_single ? 14.f : rows ? .32f * r.size().y : std::min(1.1f * text, .16f * r.size().y);
+    const float side = m_single && rows ? 14.f : rows ? .32f * r.size().y : std::min(1.1f * text, .16f * r.size().y);
     const float high = m_single ? std::min(42.f, .88f * r.size().y) : std::min(2.3f * text, rows ? .72f * r.size().y : .40f * r.size().y);
     const ui::TextStyle name = type(text, kWhite);
     const float top = r.min.y + std::min(side, .115f * r.size().y) + .6f * text;
@@ -1173,9 +1257,8 @@ void MainMenu::drawChoice(Canvas& c, Option& option, std::string_view label, std
     Rect control{{r.min.x + side, r.max.y - side - high}, r.max - Point(side)};
     if (rows) {
         const float edge = .5f * (r.size().y - high);
-        control =
-            Rect{{std::max(r.min.x + side + nameSize.x + .6f * text, clock ? r.min.x : r.max.x - edge - 11.f * text), r.min.y + edge},
-                 r.max - Point(edge)};
+        const float left = slider >= 0 ? r.min.x : r.max.x - edge - (hdr ? 18.f : 11.f) * text;
+        control = Rect{{std::max(r.min.x + side + nameSize.x + .6f * text, left), r.min.y + edge}, r.max - Point(edge)};
     }
     const float curve = .5f * high, radius = .24f * high;
     if (off) {
@@ -1200,7 +1283,7 @@ void MainMenu::drawChoice(Canvas& c, Option& option, std::string_view label, std
     for (int n = 0; n < count; ++n)
         all += widths[std::size_t(n)] = c.measure(value, values[std::size_t(n)]).x;
     const float rest = control.size().x - all;
-    option.steps = !count || rows || r.size().y < 5.6f * m_size.text || rest < 1.1f * text * float(count);
+    option.steps = !count || (!hdr && (rows || r.size().y < 5.6f * m_size.text)) || rest < 1.1f * text * float(count);
     if (option.steps) {
         option.count = 2;
         const Point left(control.min.x + curve, control.center().y), right(control.max.x - curve, control.center().y);
@@ -1210,21 +1293,21 @@ void MainMenu::drawChoice(Canvas& c, Option& option, std::string_view label, std
         highlight(1);
         arrowIcon(c, left, .85f * text, kWhite, -1.f);
         arrowIcon(c, right, .85f * text, kWhite);
-        if (clock) {
+        if (slider >= 0) {
             const float edge = option.parts[1].min.x;
             const float start = option.parts[0].max.x + .55f * text;
             const float end = edge - 4.1f * text;
             const float y = control.center().y;
-            m_timeTrack = {{start, control.min.y}, {std::max(start, end), control.max.y}};
+            m_track = {{start, control.min.y}, {std::max(start, end), control.max.y}};
             if (end > start + text) {
-                const float thumb = glm::mix(start, end, m_graphics->weather.minute / 1439.f);
+                const float thumb = glm::mix(start, end, slider);
                 c.line({start, y}, {end, y}, faded(kWhite, .24f), .18f * text);
                 c.line({start, y}, {thumb, y}, kWhite, .18f * text);
                 c.circle({thumb, y}, (m_scrubbing ? .47f : .39f) * text, kWhite);
                 c.text({edge - .24f * text, y}, value, current, {1, .5f});
                 return;
             }
-            m_timeTrack = {};
+            m_track = {};
         }
         // A long value between arrows that stand close is written smaller.
         ui::TextStyle fitted = value;
@@ -1307,7 +1390,7 @@ void MainMenu::render(App& app, app::Frame& frame) {
     }
     if ((studio || showingChart()) && prepareBehind(app, size)) {
         // Swapchain textures are not always sampleable. Keep a sharp source for both passes.
-        app::Frame backdrop{frame.commands, m_behind, frame.format, size.x, size.y, frame.output};
+        app::Frame backdrop{frame.commands, m_behind, frame.format, size.x, size.y, m_hdr.output(frame.output)};
         if (studio)
             m_show->render(backdrop);
         else
@@ -1332,6 +1415,10 @@ void MainMenu::renderPage(app::Frame& frame) {
     p.pill.z *= pillScale();
     p.pill.w *= pillScale();
     p.seen = {m_over, 0, loading(), m_shown};
+    if (m_section == Hdr && settings() > 0) {
+        p.samples = placed(m_samples);
+        p.calibration = {settings(), m_hdr.output(frame.output).headroom, cardRadius * m_unit * scale.y, 0};
+    }
     // Whole squares from the middle, a whole number of pixels each.
     p.turn = {std::max(8.f, std::round(kSquare * m_waveUnit * scale.y)), m_state == State::Turn ? float(m_since) : 0.f,
               0, 0};
@@ -1368,6 +1455,7 @@ void MainMenu::renderPage(app::Frame& frame) {
 }
 
 void MainMenu::shutdown(App& app) {
+    if (m_settings && m_scrubbing) m_hdr.save(app);
     // Closed while loading: what is half made goes with its destructors.
     m_slices.stop();
     m_show.reset();
@@ -1414,11 +1502,17 @@ std::optional<double> MainMenu::scenarioValue(std::string_view name) const {
     if (name == "menu_press") return m_focus < navItems() ? m_press[m_focus].value : 0.f;
     if (name == "menu_focus") return m_settings ? m_option : m_focus;
     if (name == "menu_controls") return m_settings && m_section == Controls;
+    if (name == "menu_hdr") return m_settings && m_section == Hdr;
     if (name == "menu_settings") return double(m_settings);
     if (name == "loading_progress") return m_shown;
     if (name == "loading_screen") return m_state == State::Game ? 0 : loading(); // how much of it stands there
     if (name.starts_with("option_") && m_graphics) { // the value chosen in a row, in the order of CruiserMenu
         const int row = name.size() == 8 ? name[7] - 'a' : -1;
+        if (m_section == Hdr) {
+            if (row == Output) return int(m_hdrMode);
+            if (row == Highlights) return m_hdr.highlights;
+            return std::nullopt;
+        }
         return row >= 0 && row < optionCount()
                    ? std::optional<double>(m_section == Controls ? m_controls[row] : m_graphics->chosen(row))
                    : std::nullopt;
@@ -1450,7 +1544,7 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
         constexpr std::string_view names[]{"day", "dawn", "sunset", "night", "storm"};
         for (int i = 0; i < TimeRow; ++i)
             if (name == names[i]) return m_arrows[i].center();
-        if (name == "time_track") return m_timeTrack.center();
+        if (name == "time_track") return m_track.center();
         if (name == "later") return m_weatherRows[0].parts[1].center();
         if (name == "next_sky") return m_weatherRows[1].parts[1].center();
         if (name == "next_sea" && !m_graphics->weather.stormy()) return m_weatherRows[2].parts[1].center();
@@ -1470,6 +1564,12 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
     if (name == "quit" && m_canQuit) return m_cards[Quit].center();
     if (name == "graphics") return m_tabs[Graphics].center();
     if (name == "controls") return m_tabs[Controls].center();
+    if (name == "hdr") return m_tabs[Hdr].center();
+    if (m_settings && m_section == Hdr) {
+        if (name == "hdr_min") return Point(m_track.min.x + 1, m_track.center().y);
+        if (name == "hdr_mid") return m_track.center();
+        if (name == "hdr_max") return Point(m_track.max.x - 1, m_track.center().y);
+    }
     if (name == "back") return m_settings ? m_tabs[Back].center() : m_cards[kBackRow].center();
     // The label between the two render scale arrows is inert.
     if (name == "scale_label" && m_settings && m_options[1].steps)

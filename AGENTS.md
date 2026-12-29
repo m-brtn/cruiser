@@ -110,6 +110,15 @@ that version. Only then add it to the catalog.
   Centre shorter names with the remaining space. Never resize each name to fill its panel.
   Compare MARINE 90 and DIESEL side by side on tanks, dispensers and catalog photographs.
 
+## HDR output
+
+- Keep the studio and game on the same display curve through `HdrSettings::output`.
+  Scale only the range above paper white. Leave the HUD at paper white and SDR unchanged.
+  Draw the calibration suns in `shaders/menu.hlsl` because the UI compositor clips at white.
+- Run `menu_hdr`, `menu_settings`, `menu_touch` and `menu_conditions`. Check `capture_peak`
+  before PNG clipping at both ends of the slider and in the middle. On an HDR display,
+  compare the suns, reflections and HUD, then move the window to an SDR screen in Auto.
+
 ## Lamps
 
 - A boat brings her own lamps: they are built with her model, never by a level.

@@ -6,6 +6,7 @@
 
 #include "Checks.h"
 #include "Demo.h"
+#include "HdrSettings.h"
 #include "Settings.h"
 
 #include <quench/app/App.h>
@@ -99,7 +100,10 @@ public:
     // A loading screen lies over the game, which runs without the player's input.
     void cover(bool covered) { m_covered = covered; }
     // The graphics options that were chosen before the game is made. Without them the scene reads its own.
-    void graphics(std::shared_ptr<class CruiserMenu> menu) { m_graphics = std::move(menu); }
+    void graphics(std::shared_ptr<class CruiserMenu> menu, const HdrSettings& hdr) {
+        m_graphics = std::move(menu);
+        m_hdr = hdr;
+    }
 
     quench::Result<void> init(quench::app::App& app) override;
     void fixedStep(quench::app::App& app, double dt) override;
@@ -213,6 +217,7 @@ private:
     CheckRun runInfo() const;
 
     DemoFlags m_flags;
+    HdrSettings m_hdr;
     std::optional<quench::render::Renderer> m_renderer;
     std::shared_ptr<class CruiserMenu> m_graphics;
     bool m_covered = false;

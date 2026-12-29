@@ -605,12 +605,14 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         set_tests_properties(${touch} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
     # The main menu, which scripted runs skip without --menu.
-    set(menu_tests menu menu_quit menu_touch menu_settings menu_boats menu_customize menu_conditions
+    set(menu_tests menu menu_quit menu_touch menu_settings menu_hdr menu_boats menu_customize menu_conditions
                    menu_archipelago menu_map menu_layers menu_audio)
     foreach(menu IN LISTS menu_tests)
         set(menu_window --window 960x540)
         if(menu STREQUAL "menu_touch")
             set(menu_window --mobile --window 390x844)
+        elseif(menu STREQUAL "menu_hdr")
+            list(APPEND menu_window --hdr-headroom 4)
         endif()
         add_test(NAME ${menu} COMMAND cruiser --menu ${menu_window} --offscreen --no-audio
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${menu}.txt
