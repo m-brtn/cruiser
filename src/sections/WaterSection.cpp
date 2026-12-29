@@ -50,6 +50,7 @@
 #include "CruiserEnamel.h"
 #include "CruiserMenu.h"
 #include "DeckCamera.h"
+#include "PilotHead.h"
 #include "Demo.h"
 #include "DriveWash.h"
 #include "YardSeabed.h"
@@ -935,8 +936,9 @@ public:
                 material.wetness = material.snow = 0.f;
                 return;
             }
-            if (name == "29 | Instrument print" && path.starts_with("aircraft/") && m_panelSurface) {
-                // Dials, legends and radios. The readings come with the instance (updateFlight).
+            if ((name == "29 | Instrument print" || name == "31 | Switch panel") && path.starts_with("aircraft/") &&
+                m_panelSurface) {
+                // Dials, radios and the engraved switch board. The readings come with the instance (updateFlight).
                 material.surface = m_panelSurface;
                 material.params[1].w = BridgeDisplay::cayPage;
                 material.wetness = material.snow = 0.f;
@@ -947,6 +949,11 @@ public:
                 gloss::finish(material);
             else if (name.ends_with("float glass") || name.ends_with("shadowed window"))
                 material = gloss::glass(std::move(material));
+            // Acrylic mirrors 4 % seen straight on. More than that laid the white cowling over the corners of her windscreen.
+            if (path.starts_with("aircraft/") && name == "07 | Sea glass") {
+                material.clearCoatReflectance = .04f;
+                material.clearCoatRoughness = .06f;
+            }
             // What stands in the wheelhouse and the cabin of Squall 33 does without the net of light from the waves: the probes
             // of the screen are too coarse for her thin walls and left it on the ceiling.
             if ((squall || path.starts_with("vessels/pilot-boat-")) && gloss::indoors(name)) material.waterLight = false;
@@ -5876,7 +5883,7 @@ public:
                 m_plane.throttle = m_plane.throttle >= .99f ? 0.f : 1.f;
             if ((!m_strategy || !m_strategy->transitioning()) &&
                 (routeKey(SDL_SCANCODE_V) || press(Button::North) || m_pressedPads[ViewPad]))
-                planeView(!m_cockpit);
+                nextPlaneView();
             if (m_cockpit && active) glance(165.f);
             if (routeKey(SDL_SCANCODE_X)) m_plane.flapStep = std::min(3, m_plane.flapStep + 1);
             if (routeKey(SDL_SCANCODE_Z)) m_plane.flapStep = std::max(0, m_plane.flapStep - 1);
@@ -7111,6 +7118,8 @@ public:
         if (name == "plane_starter") return m_plane.cranking();
         if (name == "plane_flaps") return m_plane.flap;
         if (name == "plane_cockpit") return double(m_cockpit);
+        if (name == "plane_overview") return double(m_cockpit && m_cabinOverview);
+        if (name == "plane_sway") return m_cockpit && !m_cabinOverview ? glm::length(m_pilotHead.head.sway.value) : 0.f;
         if (name == "plane_glance") return m_cockpit ? glm::degrees(m_deckLook.angle.x) : 0.f;
         if (name == "plane_rudder") return m_plane.rudder;
         if (name == "plane_water_steer") return CayRig::throwDegrees * m_plane.rudder * m_plane.floatRudder;
@@ -10805,6 +10814,21 @@ private:
         return helmViews()[seat.station - 1].driver;
     }
 
+    // Only the hand turns this view. It keeps the true bank, including when counter-steering or taking a wave abeam.
+    void overviewFrom(const glm::mat4& pose, const Overview& view) {
+        const auto eye = glm::vec3(pose * glm::vec4(view.eye, 1));
+        const float down = glm::radians(view.down) + m_deckLook.angle.y;
+        const float turn = m_deckLook.angle.x;
+        const auto look = glm::mat3(pose) * glm::vec3(std::sin(turn) * std::cos(down), -std::sin(down),
+                                                       -std::cos(turn) * std::cos(down));
+        camera.yaw = std::atan2(-look.x, -look.z);
+        camera.pitch = std::atan2(-look.y, std::hypot(look.x, look.z));
+        camera.up = glm::vec3(pose[1]);
+        camera.distance = 1.5f;
+        camera.fovY = glm::radians(view.field);
+        camera.target = eye + look * camera.distance;
+    }
+
     void updateRiderView() {
         if (const auto mount = riderMount()) {
             m_deckCamera.apply(*mount, camera, m_boat.transform, m_deckLook.angle);
@@ -10819,19 +10843,7 @@ private:
             m_boostView = m_craft.boost * glm::smoothstep(12.f, 43.f, m_boatSpeed);
             view.field += 8.f * m_boostView;
         }
-        const auto eye = glm::vec3(pose * glm::vec4(view.eye, 1));
-        const float down = glm::radians(view.down) + m_deckLook.angle.y;
-        // Only the hand turns this view. It keeps the true bank, including
-        // when counter-steering or taking a wave abeam.
-        const float turn = m_deckLook.angle.x;
-        const auto look = glm::mat3(pose) * glm::vec3(std::sin(turn) * std::cos(down), -std::sin(down),
-                                                       -std::cos(turn) * std::cos(down));
-        camera.yaw = std::atan2(-look.x, -look.z);
-        camera.pitch = std::atan2(-look.y, std::hypot(look.x, look.z));
-        camera.up = glm::vec3(pose[1]);
-        camera.distance = 1.5f;
-        camera.fovY = glm::radians(view.field);
-        camera.target = eye + look * camera.distance;
+        overviewFrom(pose, view);
         m_lastView = camera;
     }
 
@@ -11057,10 +11069,13 @@ private:
         m_plane.pos = position;
         m_strategy->air = {};
     }
-    void planeView(bool cockpit) {
+    // From chase through the pilot's eyes and the overview between the seats, as at every helm.
+    void nextPlaneView() { planeView(!m_cockpit || !m_cabinOverview, m_cockpit); }
+    void planeView(bool cockpit, bool overview = false) {
         waterOrbitLimits();
         m_deckLook = {};
         m_cockpit = cockpit;
+        m_cabinOverview = cockpit && overview;
         camera.up = {0, 1, 0};
         camera.fovY = glm::radians(cockpit ? DeckCamera::eyeFov : 46.f);
         camera.distance = cockpit ? 2.f : 17.f;
@@ -11215,6 +11230,8 @@ private:
                                         : glm::vec2(m_saltbayBase.x, m_saltbayBase.z);
         m_dials.update(f, dt, station - f.pos, float(timeOfDay()), m_clock);
         const glm::mat4 pose = f.pose(m_desc.level);
+        if (cameraCut) m_pilotHead.primed = false;
+        m_pilotHead.step(f, windAt(glm::vec3(pose * glm::vec4(0, 2, 0, 1))), dt);
         if (m_planeReady && !model->skins().empty() && m_rig.animate(f, m_dials, model->skins()[0])) {
             m_scans->setTransform(id, pose, cameraCut || previous != m_planeLod);
             m_scans->setJointPalette(id, 0, m_rig.palette, cameraCut || previous != m_planeLod);
@@ -11241,18 +11258,11 @@ private:
         }
         if (!flying() || m_freeFlight) return;
         if (m_cockpit) {
-            // Cay faces local +Z, opposite the boats. Lean towards the aisle
-            // to look past the headrest over either shoulder.
-            const float turn = m_deckLook.angle.x;
-            const float lean = glm::smoothstep(glm::radians(77.f), glm::radians(149.f), std::abs(turn));
-            const auto eye = glm::vec3(pose * glm::vec4(.238f - .211f * lean, 2.005f + .026f * lean, -.042f, 1));
-            const float down = std::atan(.30f) + m_deckLook.angle.y;
-            const auto look = glm::mat3(pose) * glm::vec3(-std::sin(turn) * std::cos(down), -std::sin(down),
-                                                        std::cos(turn) * std::cos(down));
-            camera.yaw = std::atan2(-look.x, -look.z);
-            camera.pitch = std::atan2(-look.y, std::hypot(look.x, look.z));
-            camera.up = glm::vec3(pose[1]);
-            camera.target = eye + look * camera.distance;
+            if (m_cabinOverview)
+                overviewFrom(PilotHead::cabin(pose),
+                             {PilotHead::overview, PilotHead::overviewDown, PilotHead::overviewField});
+            else
+                m_pilotHead.apply(camera, pose, m_deckLook.angle);
         } else {
             if (camera.yaw != m_lastView.yaw || camera.pitch != m_lastView.pitch)
                 m_freeLook = 2.5f;
@@ -14467,7 +14477,8 @@ private:
     int m_planeLod = 0;
     std::array<LightId, 5> m_aircraftLights{};
     std::array<WakeId, 4> m_aircraftWakes{};
-    bool m_cockpit = false, m_planeReady = false;
+    bool m_cockpit = false, m_cabinOverview = false, m_planeReady = false;
+    PilotHead m_pilotHead;
     ModelInstanceId m_saltbay{};
     bool m_manualGraphics = false;
     enum class TreePass { Normal, NoCaster, Hidden, Reduced };

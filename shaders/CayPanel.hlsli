@@ -78,6 +78,13 @@ QuenchSurface cayPanel(QuenchSurface s, QuenchSurfaceInput i) {
     const float3 print = quenchTexture0.SampleGrad(quenchSampler0,i.uv,dx/caySheet,dy/caySheet).rgb;
     s.albedo = print;
     s.roughness = .36;
+    [branch] if (quenchHasTexture(2)) {
+        // The switch board is engraved: its relief comes with the material.
+        s.roughness = .52;
+#if !QUENCH_SURFACE_HIT
+        s.normal = quenchNormalFromMap(i,quenchTexture2.SampleGrad(quenchSampler2,i.uv,dx/caySheet,dy/caySheet).rgb);
+#endif
+    }
     const bool window = cayWithin(p,float2(72,1596),float2(682,72)) || cayWithin(p,float2(890,1420),float2(502,77)) ||
                         cayWithin(p,float2(1095,1644),float2(272,75)) || cayWithin(p,float2(890,1856),float2(682,80));
     [branch] if (window) {
@@ -104,7 +111,7 @@ QuenchSurface cayPanel(QuenchSurface s, QuenchSurfaceInput i) {
     const bool legends = p.y>=848.0 && p.y<1372.0;
     const bool card = p.y>1896.0 && p.x<822.0;
     if (powered && (faces || legends || card))
-        s.emissive = print*float3(1.0,.74,.50)*dimmer*(legends ? .10 : .20);
+        s.emissive = print*float3(1.0,.74,.50)*dimmer*(legends ? .22 : .20);
     return s;
 }
 #endif

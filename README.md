@@ -2156,7 +2156,7 @@ The paired landing and taxi lamps illuminate the approach at dusk and at night.
 | Down / Up | Raise / lower the nose |
 | Q / E | Left / right rudder, primary steering on water |
 | Z / X | Retract / extend flaps one step (0, 10, 20, 30 degrees) |
-| V / C | Toggle pilot view / return to chase view |
+| V / C | Pilot’s eyes, cabin overview, then outside / straight to chase view |
 | R / F | Reset the aircraft / next vehicle in Free cruise |
 
 On touch screens in Fly and Free cruise, hold **T− / T+** on the left for power.
@@ -2168,6 +2168,11 @@ minute and flight state. **F3** adds RPM, flaps, power and airborne readings. In
 the distance, speed and time to Saltbay in Free cruise or to the boat in Fly. The pointer of
 the radio compass turns towards the same station and the radio above it times the flight.
 Lamps in the instruments and behind the legends come up at dusk.
+Cay 172 has the two onboard views of the boats. The first is through the pilot's eyes, close to the panel with the
+horizon over the glare shield. The head yields to the start of a run, to waves under the floats, to banking and to gusts, on
+the springs of [every helm](src/sections/DeckCamera.h). The flight model has no rough air. What a gust does to the
+head is an estimate from the wind ([PilotHead.h](src/sections/PilotHead.h)) and does not move the plane. The second view
+stands between the front seats and stays steady in the cabin.
 Hold the left mouse button and drag, use the right stick or slide a finger
 across the open view to look over either shoulder. The pilot leans towards
 the aisle and the radio readouts stay on the panel. Release to look forward.

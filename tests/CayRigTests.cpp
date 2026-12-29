@@ -164,7 +164,7 @@ bool verify(const std::filesystem::path& path, bool far) {
             for (int step = 0; step <= 24; ++step) {
                 f.floatRudder = step / 24.f;
                 if (!rig.animate(f, d, skin)) return false;
-                for (int j : {post, rudder, Rig::link, lead, hoist}) {
+                for (int j : std::initializer_list<int>{post, rudder, Rig::link, lead, hoist}) {
                     const float det = glm::determinant(glm::mat3(rig.palette[j]));
                     if (!(det > .25f && det < 1.2f)) return false;
                 }

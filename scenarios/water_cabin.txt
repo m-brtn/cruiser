@@ -78,7 +78,35 @@ expect plane_glance < -25
 capture glance.png
 wait .73
 expect plane_glance > -1
-tap C
+# The same button goes on to the overview between the seats and then outside.
+tap V
+wait .3
+expect plane_cockpit == 1
+expect plane_overview == 1
+expect plane_sway == 0
+capture overview.png
+tap V
 expect plane_cockpit == 0
 expect plane_glance == 0
+# The head yields to the start of the run and to a bank, and settles in level flight.
+tap V
+expect plane_overview == 0
+tap I
+wait 3
+down W
+wait 2.5
+expect plane_sway > .025
+capture run.png
+up W
+set plane_at 200,-700,420,20,50,0
+wait 3
+expect plane_sway < .035
+capture ahead.png
+down D
+wait 1.2
+expect plane_sway > .012
+capture bank.png
+up D
+tap C
+expect plane_cockpit == 0
 quit

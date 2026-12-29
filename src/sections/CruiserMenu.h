@@ -708,11 +708,11 @@ public:
                       .5f);
             } else if (flying && app.mobile()) {
                 label(175, l.height - 58, 12, muted, "Left   Power and bank   /   Right   Pitch and rudder", .5f);
-                label(175, l.height - 41, 12, muted, "FLP   Flaps   /   V   Cockpit", .5f);
+                label(175, l.height - 41, 12, muted, "FLP   Flaps   /   V   Views", .5f);
                 label(175, l.height - 24, 12, muted, "Tap Strategy to return to the chart", .5f);
             } else if (flying) {
                 label(175, l.height - 58, 12, muted, "W / S   Power   /   A / D   Bank   /   Q / E   Rudder", .5f);
-                label(175, l.height - 41, 12, muted, "Down / Up   Pitch   /   Z / X   Flaps   /   V   Cockpit", .5f);
+                label(175, l.height - 41, 12, muted, "Down / Up   Pitch   /   Z / X   Flaps   /   V   Views", .5f);
                 label(175, l.height - 24, 12, muted, "R   Reset plane   /   M   Return to strategy", .5f);
             } else if (manual && app.mobile()) {
                 label(175, l.height - 58, 12, muted, "Steer on the left   /   Throttle on the right", .5f);

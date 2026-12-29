@@ -2,6 +2,7 @@
 #include "ConditionsView.h"
 
 #include "sections/BerthLights.h"
+#include "sections/CayRig.h"
 #include "sections/CruiserEnamel.h"
 #include "sections/ExpressScreen.h"
 #include "sections/FleetLights.h"
@@ -208,6 +209,20 @@ struct BoatShow::Studio {
         }
         case ShowModel::Cay: break;
         }
+    }
+
+    // The pointers and levers of the aircraft as she stands with the engine off.
+    void park() {
+        if (showBoats[index].model != ShowModel::Cay) return;
+        const auto id = parts.front().id;
+        const auto* aircraft = models.model(id).get();
+        CayFlight still;
+        still.parkEngine();
+        CayDials dials;
+        dials.update(still, 0, {0, 0}, 10 * 60 + 9, 0);
+        CayRig rig;
+        if (aircraft && !aircraft->skins().empty() && rig.animate(still, dials, aircraft->skins()[0]))
+            models.setJointPalette(id, 0, rig.palette, true);
     }
 
     ModelInstanceId add(std::string_view path, M rest) {
@@ -647,6 +662,7 @@ void BoatShow::update(int destination, bool home, float dt, bool customize, int 
     if (!m->complete && m->manager.idle()) {
         m->error = m->manager.stats().failed != 0;
         m->complete = !m->error;
+        if (m->complete && index >= 0) m->park();
     }
     m->waterTime += dt;
     if (!m->complete) return;
