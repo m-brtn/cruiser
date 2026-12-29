@@ -154,6 +154,9 @@ that version. Only then add it to the catalog.
   invisible from there.
 - Look at her wet from half a metre: on the side, over a rounded edge, on steel, on glass from both sides, on teak and cushions.
   Then in rain, under her roof, at night and heeled. The dials stay dry.
+- Look at running water from ahead, abeam, astern and along the tubes, from both sides. Seen at a shallow angle its small folds glittered
+  on the black collar like frost, so `foldsSeen` flattens them there. `wetglass.hlsl` does the same on glass seen from outside, which
+  broke up into black and white lines. Look at the glass from 6, 12, 18 and 22 m too.
 - Run boat_water and water_drops.
 
 ## Water on a windscreen
@@ -163,6 +166,11 @@ that version. Only then add it to the catalog.
   - the outline of each pane on its outer face, and the part that its black print leaves clear;
   - per wiper the shaft, the pin of the link, the reach of the arms, both ends of the sweep and the rubber along the blade;
   - each arm, link and blade as a member of its own.
+- Side windows without wipers belong to the same water (`SideGlass.h`): the outline of each pane, and `Air::runoff` for what the roof
+  sheds. Never paint running water on a pane in a surface shader. The temporal filter does not know that it moves and smears it into
+  flat ribbons, which the maintainer rejected. `WetGlass` draws after that filter.
+- Let the runoff come in portions at changing places. From fixed places it stood on the glass like wires.
+- A member whose pane `WetGlass` draws gets a negative `custom.z`. Its frame and latch then stay wet and its pane stays bare.
 - One motion moves the blades and clears the glass. Never clear it by a mask or a timer.
 - The blade leaves a clear strip also while a sea still pours over the glass (`WetPane::closes`). When the strip filled up at once,
   the maintainer saw wipers that pass and take nothing away.

@@ -1461,8 +1461,8 @@ sit on the surface itself, in metres and in the frame of the boat. They stay rou
 and at every level of detail, and stay in place when she heels. The largest are 9 mm across on a level deck and about 4 mm on
 the side of a hull, where heavier ones would run off.
 
-On Squall 33 water also runs. A sea that comes over her bow goes aft over the tubes, the foredeck, the wheelhouse, the roof and
-the side windows as one clear sheet, down with its weight and aft with the air. It is thickest at its front, thins and tears into
+On Squall 33 water also runs. A sea that comes over her bow goes aft over the tubes, the foredeck, the wheelhouse and the roof
+as one clear sheet, down with its weight and aft with the air. It is thickest at its front, thins and tears into
 fingers within a few seconds, sooner on a wall than on a deck. What it has reached stays wet for minutes: darker, with a gloss, and with
 thin winding threads running down whatever is steep. The roof dries first. How far up and aft a sea gets depends on the blow. Her
 wheelhouse stays dry inside.
@@ -1470,7 +1470,7 @@ wheelhouse stays dry inside.
 These are simplifications and estimates:
 
 - Drops stand, shrink and give way to new ones. They do not merge. The
-  [windscreen of Squall 33](#water-on-the-windscreen) is the exception.
+  [windows of Squall 33](#water-on-the-windscreen) are the exception.
 - The running sheet is drawn from the time and size of the last two seas, not followed drop by drop. Its speed, its
   thickness and the time it takes to tear are estimates. It does not gather in corners or pour off an edge. The other boats have
   no running water yet.
@@ -1494,6 +1494,9 @@ on the middle of the front and drives them up and out to the sides with short ta
 A sea over the bow covers the glass, comes down it in folds and is off by itself in about a second and a half, also with the
 wipers at rest. A few drops stay. The view through all of it is bent by its slope.
 
+Her six side windows carry the same water. No wiper serves them, so a sea leaves them by itself. For some seconds after it, and
+as long as it rains, the roof sheds more over their upper edge, in portions that run down in streams. Under way the air pushes them aft.
+
 The wipers sweep the water up, carry it along and leave it at the end of the stroke. There it runs down as a rivulet along each
 side of the wiped field. Off the lower edge it runs in streams. A sea goes the same way: the blade takes it off the glass and the
 strip behind it is clear. While the sea still pours over the glass, the strip closes again within a second.
@@ -1513,8 +1516,10 @@ These are simplifications and estimates:
 - How slowly the strip behind a blade closes under a pouring sea is an estimate. The water that would close it at once leaves the glass.
 - How much spray a blow sends onto the glass is an estimate from the water over the bow. The roof visor shelters nothing yet.
 - The interval rests for four seconds, an estimate. Dealers list the two speeds for a comparable motor.
-- Her side windows have the sheet and the threads of [the shared system](#water-on-the-boats), which do not bend the view. The glass
-  of the other boats keeps its standing drops.
+- The side windows get 65% of the wind along the hull and half of a sea and of the spray. How much the roof sheds, for how long and
+  where it comes over the edge are estimates too.
+- The glass of her roof hatch has the sheet of [the shared system](#water-on-the-boats), which does not bend the view. The glass of the
+  other boats keeps its standing drops.
 - The wipers are silent so far.
 
 In scenarios `wipers` sets the pace from 0 to 3, `glass_wet` puts so many mm of water on the glass at once and `wiper_placed` holds

@@ -1,6 +1,7 @@
-// Water on a windscreen and on side windows: src/sections/WetGlass.h. Three steps. The drops that src/sections/WetPane.h follows and the fine
-// ones between them are drawn into a map of the water's height, in metres of the pane. The panes are then drawn over the
-// finished picture and bend what is behind them: every drop is a small lens, a trail a smooth strip, a wiped place clear.
+// Water on a windscreen and on side windows: src/sections/WetGlass.h. Three steps. The drops that src/sections/WetPane.h
+// follows and the fine ones between them are drawn into a map of the water's height, in metres of the pane. The panes are
+// then drawn over the finished picture and bend what is behind them: every drop is a small lens, a trail a smooth strip, a
+// wiped place clear.
 #include "quench/Bindings.hlsli"
 #include "quench/Frame.hlsli"
 #include "quench/Fog.hlsli"
@@ -246,8 +247,12 @@ float4 wetLook(float2 uv, float pixel) {
     const float a = saturate(cover) * view.w;
     if (a < 0.004) return 0.0;
 
-    const float3 ray = normalize(at - quenchFrame.cameraPos.xyz), normal = normalize(out_ - slope.x * across - slope.y * up);
+    const float3 ray = normalize(at - quenchFrame.cameraPos.xyz);
     const bool within = dot(ray, out_) > 0.0; // seen from the cabin
+    // From outside at a shallow angle the near folds hide the far ones, as on the hull (foldsSeen in BoatWater.hlsli).
+    // Without that the glass broke up into black and white lines.
+    if (!within) slope *= lerp(0.08, 1.0, smoothstep(0.10, 0.60, -dot(ray, out_)));
+    const float3 normal = normalize(out_ - slope.x * across - slope.y * up);
     float3 through;
     bool turned = false;
     if (within) {

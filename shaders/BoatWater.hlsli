@@ -396,6 +396,10 @@ void ownRain(inout QuenchSurface s, QuenchSurfaceInput i, float kind, float own,
 // Returns the drops for what the caller has to do itself (a pane of glass).
 static float boatAir = -1.0, boatCovered = 0.0; // from boatSea, for a boat that takes seas
 
+// Seen along the surface, running water is one bright mirror: its near folds hide the far ones. Without that each small fold
+// caught either the sky or the dark side of the sea there, and a wet black tube looked as if it had frost on it.
+float foldsSeen(QuenchSurfaceInput i) { return lerp(0.12,1.0,smoothstep(0.08,0.55,abs(dot(i.normal,i.view)))); }
+
 WaterBeads boatWater(inout QuenchSurface s, QuenchSurfaceInput i, float kind, float4 boat, float2 state) {
     WaterBeads w;
     w.tilt = 0.0;
@@ -452,7 +456,7 @@ WaterBeads boatWater(inout QuenchSurface s, QuenchSurfaceInput i, float kind, fl
             const float film = soaked*(1.0-boatCovered);
             const float pale = saturate(1.4*dot(s.albedo,float3(0.21,0.72,0.07)));
             const float3 ripple = waterBroad ? 0.0 : waterFold3(p*float3(11.0,6.0,11.0),46u).yzw*(1.0-smoothstep(0.02,0.06,pixel));
-            s.normal = normalize(s.normal-lerp(0.014,0.008,pale)*film*mul(ripple-n*dot(ripple,n),i.axes));
+            s.normal = normalize(s.normal-foldsSeen(i)*lerp(0.014,0.008,pale)*film*mul(ripple-n*dot(ripple,n),i.axes));
             s.albedo *= lerp(1.0,kind > 1.5 ? 0.66 : 0.84,film);
             s.roughness = lerp(s.roughness,min(s.roughness,0.3),0.7*film);
             s.coat = lerp(s.coat,1.0,film);
@@ -514,7 +518,7 @@ WaterSheet boatSea(inout QuenchSurface s, QuenchSurfaceInput i, float kind, floa
     // Clear water: it darkens what is under it, and its folds are lenses that throw the light into lines. No line gets
     // brighter than the dry finish. The finish keeps its own shape under the water, which shows most on a pale one.
     const float pale = saturate(1.4*dot(s.albedo,float3(0.21,0.72,0.07)));
-    s.normal = normalize(s.normal+lerp(1.0,0.4,pale)*mul(w.tilt,i.axes));
+    s.normal = normalize(s.normal+foldsSeen(i)*lerp(1.0,0.4,pale)*mul(w.tilt,i.axes));
     s.albedo *= lerp(1.0,clamp((matt ? 0.70 : 0.86)*(1.0+0.28*w.gather/max(w.cover,0.01)),0.5,1.0),w.cover);
     s.roughness = lerp(s.roughness,min(s.roughness,0.3),0.7*w.cover);
     s.coat = lerp(s.coat,1.0,w.cover);

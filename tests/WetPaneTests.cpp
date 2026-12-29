@@ -1,8 +1,13 @@
-// Water on the windscreen of Squall 33 and the wipers that clear it.
+// Water on the windows of Squall 33 and the wipers that clear it.
 #include "ScreenWipers.h"
+#include "SideGlass.h"
 #include "WetPane.h"
 
+#include <quench/assets/Model.h>
+
 #include <cmath>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string_view>
 
@@ -51,9 +56,39 @@ void sound(const WetPane& w, std::string_view what) {
         }
     }
 }
+
+// The outlines of the side windows are the exported panes at every level, and their axes point off the glass.
+void sideWindows(const std::filesystem::path& vessels) {
+    for (int pane = 0; pane < SideGlass::panes; ++pane) {
+        const auto g = SideGlass::of(pane);
+        check(g.out.x * (pane < 3 ? -1.f : 1.f) > .9f, "a side window looks outboard", pane);
+        const WetPane water{std::span<const P>(g.corners)};
+        check(water.holds(.25f * (g.corners[0] + g.corners[1] + g.corners[2] + g.corners[3])), "it holds its middle",
+              pane);
+        const auto name = Rib::names[std::size_t(SideGlass::members[std::size_t(pane)])];
+        for (int lod = 0; lod < 4; ++lod) {
+            const auto file = vessels / (std::string(name) + "-lod" + std::to_string(lod) + ".qmodel");
+            std::ifstream in(file, std::ios::binary);
+            const std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>{in}, {});
+            const auto model = quench::assets::readModel(bytes);
+            check(bool(model), "a side window can be read", pane * 10 + lod);
+            if (!model) continue;
+            for (const P c : g.corners) {
+                const auto corner = g.foot + g.x * c.x + g.y * c.y;
+                float nearest = 1.f;
+                for (const auto& mesh : model->meshes)
+                    if (model->materials.at(mesh.material).name == "Cruiser / Screen")
+                        for (const auto& v : mesh.vertices)
+                            nearest = std::min(nearest, glm::distance(v.position - Rib::origin, corner));
+                check(nearest < .002f, "a corner of the water is a corner of the pane, m", nearest);
+            }
+        }
+    }
+}
 } // namespace
 
-int main() {
+int main(int argc, char** argv) {
+    if (argc > 1) sideWindows(argv[1]);
     // A small drop clings, a large one runs down and leaves the glass wet. Strong wind drives it up.
     const P middle(0, .42f);
     {
@@ -270,6 +305,18 @@ int main() {
         const double left = w.water() / (1e6 * w.area());
         check(left > .004 && left < .035, "drops stay on it, mm", left);
         sound(w, "a sea that runs off adds up");
+    }
+
+    // What a roof sheds comes in over the upper edge, runs down and is counted.
+    {
+        const auto g = SideGlass::of(5);
+        WetPane w{std::span<const P>(g.corners), 7u};
+        const WetPane::Air wet{.pull = {0, -9.6f}, .runoff = 260.f};
+        for (int i = 0; i < 180; ++i) w.step(1.f / 60.f, wet);
+        check(w.landed() > 500, "a wet roof sheds onto the window, mm³", w.landed());
+        check(!w.streams().empty(), "it runs down in streams");
+        check(w.drained() > 0, "and off the lower edge", w.drained());
+        sound(w, "what the roof sheds adds up");
     }
 
     // The blade stays on its pane all the way, upright, and stops where it is parked.
