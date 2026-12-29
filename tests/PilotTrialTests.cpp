@@ -108,12 +108,41 @@ struct Trial {
     }
 };
 
+// Reference points for the catalog and the two independent motor voices.
+// These are the drive targets in flat water, before the live crank variation
+// and the listener filters. In neutral a turning crank has no blade tone.
+void soundPoint(const Trial& t, float lever) {
+    const auto& drives = t.boat.dynamics.drives;
+    const float crank = t.boat.pilotDrive.crank(0, drives[0].rpm);
+    const float shaft = drives[0].rpm * PilotDrive::shaftRated;
+    check(std::abs(drives[1].rpm - drives[0].rpm) < .001f, "Matched shaft targets in flat water");
+    check(crank >= PilotDrive::idle && crank <= PilotDrive::rated + 1.f, "Running crank target");
+    if (lever == 0.f) check(shaft == 0.f && crank == PilotDrive::idle, "Idle in neutral");
+    else check(shaft * lever > 0.f, "Shaft follows the gear");
+    std::cout << "Lever " << lever * 100.f << "%, " << t.speed * knots << " kn, crank " << crank
+              << " rpm, firing " << crank * 3.f / 60.f << " Hz, shaft " << shaft << " rpm, blades "
+              << std::abs(shaft) * 4.f / 60.f << " Hz\n";
+}
+
 void calm() {
     Trial t;
-    t.run(6, 1.f);
-    const float hump = t.pitch;
-    check(t.speed * knots > 15.f && t.speed * knots < 20.f, "Acceleration through the hump");
-    t.run(22, 1.f);
+    soundPoint(t, 0.f);
+    float hump = 0.f;
+    int next = 10;
+    for (int step = 1; step <= 28 * hz; ++step) {
+        t.step(1.f);
+        const float speed = t.speed * knots;
+        if (next <= 20 && speed >= next) {
+            std::cout << "From rest to " << next << " kn in " << step * tick << " s, " << -t.body.position.z << " m\n";
+            next += 10;
+        }
+        if (step == 6 * hz) {
+            hump = t.pitch;
+            check(speed > 15.f && speed < 20.f && next == 20, "Acceleration through the hump");
+        }
+    }
+    check(next == 30, "Past 20 knots on the plane");
+    soundPoint(t, 1.f);
     check(t.speed * knots > 24.f && t.speed * knots < 25.1f, "Twin 425 hp trial speed");
     check(t.pitch > 1.f && t.pitch < 3.f && hump > t.pitch + .65f, "Bow settles on plane");
     std::cout << "Trial " << t.speed * knots << " kn, pitch " << hump << " to " << t.pitch << " deg\n";
@@ -128,6 +157,7 @@ void calm() {
     std::cout << "Stop " << steps * tick << " s in " << stop << " m\n";
     t.run(12, -1.f);
     check(t.speed * knots < -5.f && t.speed * knots > -11.f, "Way astern");
+    soundPoint(t, -1.f);
 }
 
 float turn(float hand) {
@@ -136,6 +166,8 @@ float turn(float hand) {
     t.run(12, 1.f, hand);
     check(hand * t.yaw > 13.f && hand * t.yaw < 20.f, "Sustained turn");
     check(t.speed * knots > 13.f && t.speed * knots < 18.f && std::abs(t.roll) < .17f, "Heel and loss of speed");
+    std::cout << (hand > 0 ? "Starboard" : "Port") << " after 12 s, " << t.speed * knots
+              << " kn, turn " << t.yaw << " deg/s, heel " << glm::degrees(t.roll) << " deg\n";
     return t.yaw;
 }
 
@@ -148,6 +180,7 @@ void stability() {
     t.run(28, .9f);
     check(t.speed * knots > 20.f && t.speed * knots < 23.f, "Cruising speed");
     std::cout << "Cruise at 90% lever " << t.speed * knots << " kn\n";
+    soundPoint(t, .9f);
 }
 
 // Check real world-space positions through the moving dry volume, including
@@ -227,6 +260,11 @@ Passage passage(float lever, Sea sea) {
 int main() {
     calm();
     stability();
+    for (const float lever : {.25f, .5f, .75f}) {
+        Trial t;
+        t.run(28, lever);
+        soundPoint(t, lever);
+    }
     const float port = turn(-1.f), starboard = turn(1.f);
     check(std::abs(port + starboard) < .15f, "Matched turns");
     const auto head = passage(1.f, {2.6f, 4.6f});

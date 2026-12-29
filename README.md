@@ -1199,6 +1199,22 @@ gear reduction, engine stagger, governor response, propeller slip, drag, lift,
 effective skeg area and added mass in heave and pitch are estimates. Six
 buoyancy stations approximate the hull. The long 10 m swell in the test
 has no breaking crests. The existing six-cylinder soundtrack is a stand-in.
+
+The [Gale 38 trial sheet](https://github.com/m-brtn/saltmarsh/blob/main/Library/packs/pilot-boat/trials.html)
+and [seven drive readings](https://github.com/m-brtn/saltmarsh/blob/main/Library/packs/pilot-boat/trials.csv)
+are in the Saltwind catalog under **Sea trials and engine sound**. From an
+idling start on flat water the boat takes 2.37 s to reach 10 knots and
+7.98 s to reach 20. Both engines full astern bring her from 24.63 knots
+to rest in 4.07 s over 24.04 m. These are measurements in the simulation.
+
+Each four-stroke inline six fires three times per turn. The game uses
+760 rpm at idle (38 Hz) and 2200 rpm at full speed (110 Hz) per engine.
+The estimated 1.525 to 1 reduction gives about 1443 shaft rpm and
+96.2 blade passages per second at full speed. Both shafts rest in neutral.
+The starter turns at an estimated 190 rpm. The current clip catches
+at 1.05 s with the second engine 71 ms behind. The idle flare peaks
+at 1150 rpm and the shutdown lasts 0.95 s.
+
 The [installation notes](devlog/2026-12-29.md#pilot) and
 [trial results](devlog/2026-12-29.md#berbera-hull-and-sea-trials) give the sources and checks. Compare
 the [four views](scenarios/water_pilot_views.txt), [instruments](scenarios/water_pilot_console.txt),
