@@ -264,7 +264,7 @@ drives on the speedboat when sizing per-engine state and effects.
     to Saltwind. Listen from an open helm, inside the cabin and from chase in drizzle,
     a downpour and a shower passing over the pier and the boat in turn.
 
-- [ ] **Rain, runoff and working wipers across the fleet.** Squall 33, Angler and Sport Cruiser have the running water, the wet view and the wipers,
+- [ ] **Rain, runoff and working wipers across the fleet.** Squall 33, Angler, Sport Cruiser and Gale 38 have the running water, the wet view and the wipers,
   Jet 190 and Bowrider the water without wipers, which goes with [the gate in their windscreens](README.md#water-on-the-windscreen).
   Bring them to the other boats one at a time, each with the [boat-water skill](.agents/skills/boat-water/SKILL.md) and a table in
   [`BoatGlass.h`](src/sections/BoatGlass.h). Drops stand on every boat in rain.
@@ -290,7 +290,9 @@ drives on the speedboat when sizing per-engine state and effects.
   - [ ] **Carry runoff onto the hull and deck.** Follow the curves of the hull and catch the light along wet
     tracks on paint and steel. Leave a film on vinyl and let teak and canvas darken. Check rounded edges,
     seams, sheltered seats and dry instruments in low sun, rain and spray.
-  - [x] **Make the blades work.** Squall 33, Angler and Sport Cruiser have wipers that work, each from
+  - [ ] **Let seas run over Gale 38.** Her windows take a sea and her deck and house only get wet from it. Give her wheelhouse to
+    `boatwater::cabin` and the seas to her finishes, as on Squall 33.
+  - [x] **Make the blades work.** Squall 33, Angler, Sport Cruiser and Gale 38 have wipers that work, each from
     [one motion](README.md#water-on-the-windscreen) for the picture and the clearing. No other boat of the fleet is fitted with them.
   - [ ] **Finish the wipers of Squall 33.** They run in the game and clear [the water on her glass](README.md#water-on-the-windscreen).
     - [ ] Source the sound of the motor and the rubber, wet and dry, and get it approved.

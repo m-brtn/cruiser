@@ -4,10 +4,13 @@
 
 #include <quench/assets/Model.h>
 
+#include <array>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <iterator>
+#include <string>
 #include <string_view>
 
 namespace {
@@ -114,6 +117,79 @@ void consoleGlass(const std::filesystem::path& vessels) {
     }
 }
 
+// The windows of Gale 38 lie in her exported glass at every level, and her wipers stand and swing as Saltwind has them.
+void wheelhouse(const std::filesystem::path& vessels) {
+    const auto& boat = BoatGlass::pilot();
+    constexpr const char* names[]{"screen-port",       "screen-centre",     "screen-stbd",     "side-forward-port",
+                                  "side-mid-port",     "side-quarter-port", "side-after-port", "side-forward-stbd",
+                                  "side-mid-stbd",     "side-quarter-stbd", "side-after-stbd"};
+    for (int lod = 0; lod < 4; ++lod)
+        for (std::size_t i = 0; i < std::size(names); ++i) {
+            const auto file = std::string("pilot-boat-") + names[i] + "-lod" + std::to_string(lod) + ".qmodel";
+            std::ifstream in(vessels / file, std::ios::binary);
+            const std::vector<std::uint8_t> bytes(std::istreambuf_iterator<char>{in}, {});
+            const auto model = quench::assets::readModel(bytes);
+            check(bool(model), "a window of hers can be read", double(i));
+            if (!model) continue;
+            const auto& pane = boat.panes[i];
+            P low(1e9f), high(-1e9f), from(1e9f), to(-1e9f);
+            float off = 0;
+            for (const auto& mesh : model->meshes)
+                for (const auto& v : mesh.vertices) {
+                    const auto at = v.position - glm::vec3(0, 1.3f, 0);
+                    off = std::max(off, std::abs(glm::dot(at - pane.foot, pane.out)));
+                    low = glm::min(low, pane.on(at)), high = glm::max(high, pane.on(at));
+                }
+            for (const P c : pane.corners) from = glm::min(from, c), to = glm::max(to, c);
+            check(off < .002f, "the water lies in the plane of her glass, m", off);
+            // Their corners are rounded, so a leaning edge ends a little short of the corner of the water.
+            const float room = std::string_view(names[i]).starts_with("side-forward") ? .045f : .012f;
+            const float short_ = std::max(glm::distance(low, from), glm::distance(high, to));
+            check(short_ < room, "and reaches as far as that, m", short_);
+        }
+}
+void sillWipers(const std::filesystem::path& record) {
+    std::ifstream in(record);
+    const std::string text(std::istreambuf_iterator<char>{in}, {});
+    check(!text.empty(), "the record of her wipers can be read");
+    const char* const hands[]{"port", "centre", "stbd"};
+    for (std::size_t i = 0; i < 3; ++i) {
+        const auto hand = text.find('"' + std::string(hands[i]) + '"');
+        const auto numbers = [&](std::string_view key, std::size_t count = 3) {
+            const auto name = '"' + std::string(key) + '"';
+            const auto at = text.find(name, hand);
+            check(hand != std::string::npos && at != std::string::npos, "the record has it");
+            std::array<double, 3> v{};
+            if (at == std::string::npos) return v;
+            std::size_t p = at + name.size();
+            for (std::size_t n = 0; n < count; ++n) {
+                p = text.find_first_of("-0123456789", p);
+                if (p == std::string::npos) break;
+                std::size_t used = 0;
+                v[n] = std::stod(text.substr(p, 40), &used);
+                p += used;
+            }
+            return v;
+        };
+        const auto near = [&](glm::vec3 a, std::string_view key) {
+            const auto b = numbers(key);
+            check(glm::distance(a, glm::vec3(b[0], b[1], b[2])) < 1e-4f, key, double(i));
+        };
+        const auto& u = ScreenWipers::pilot[i];
+        near(u.shaft, "arm");
+        near(u.pin, "link");
+        near(u.out, "axis");
+        near(u.x, "across");
+        near(u.y, "along");
+        const P at = ScreenWipers::carrier(u, 0);
+        near(u.shaft + u.x * at.x + u.y * at.y, "blade");
+        check(std::abs(u.reach - numbers("reach", 1)[0]) < 1e-4, "the length of the arm");
+        check(std::abs(glm::degrees(u.park - u.end) - numbers("turn", 1)[0]) < 1e-2, "how far it swings");
+        const auto rubber = numbers("rubber", 2);
+        check(std::abs(u.rubber.x - rubber[0]) < 1e-4 && std::abs(u.rubber.y - rubber[1]) < 1e-4, "the rubber");
+    }
+}
+
 // What each table has to hold, whatever the boat.
 void panesOf(const BoatGlass& boat) {
     check(!boat.panes.empty() && boat.panes.size() <= BoatGlass::most, "a boat has a few panes",
@@ -143,9 +219,11 @@ void panesOf(const BoatGlass& boat) {
 } // namespace
 
 int main(int argc, char** argv) {
-    if (argc > 1) sideWindows(argv[1]), consoleGlass(argv[1]);
+    if (argc > 1) sideWindows(argv[1]), consoleGlass(argv[1]), wheelhouse(argv[1]);
+    if (argc > 2) sillWipers(argv[2]);
     panesOf(BoatGlass::squall());
     panesOf(BoatGlass::angler());
+    panesOf(BoatGlass::pilot());
     // A small drop clings, a large one runs down and leaves the glass wet. Strong wind drives it up.
     const P middle(0, .42f);
     {
@@ -411,6 +489,12 @@ int main(int argc, char** argv) {
         check(fast > sight.corners[2].y - .05f, "up to the rail", fast);
         check(boat.panes[1].under({0, -6.5f, 3.f}) < boat.panes[1].corners[0].y, "the vent stays dry longer");
         check(BoatGlass::squall().panes[0].under({0, -6.5f, .5f}) > 1e6f, "no roof stands out over the Squall's");
+        // The windows of Gale 38 lean forward: steep rain passes them, and it takes some speed to drive it in.
+        const auto& window = BoatGlass::pilot().panes[1];
+        const auto meets = [&](float ahead) { return -glm::dot(glm::vec3(0, -6.5f, ahead), window.out); };
+        check(meets(0) < 0 && meets(4) < 0 && meets(8) > 0, "rain misses a window that leans forward", meets(4));
+        check(window.under({0, -6.5f, 5.f}) < window.corners[0].y && window.under({0, -6.5f, 14.f}) > .6f,
+              "her brow keeps it off until she goes fast", window.under({0, -6.5f, 14.f}));
     }
 
     ScreenWipers wipers;

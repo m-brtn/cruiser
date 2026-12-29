@@ -123,11 +123,13 @@ brings is geometry.
    Let `wet_pane` compare them with the exported panes at every level, as it does for `SideGlass`.
 3. **The front.** Find where the air parts (`still`) and how far it is from there to the edge of the whole front, pillars
    included (`half`). They decide which way the drops run at speed.
+   A window that leans forward has its axis off the glass pointing down. Rain misses it at rest, and the air parts high on it (Gale 38).
 4. **The sides and the roof.** Side windows get a share of wind and spray (`lee`, `takes`). A roof that ends flush sheds onto them (`runoff`).
    One that stands out keeps the rain off (`eave`) and sheds nothing.
 5. **A pane that moves.** Multiply its pose into `Pane::frame` and turn the axes of `pull` and `wind` with it. The water stays on the pane.
    The gates do it (`BoatGlass::swung`). Such a pane can turn its face down or lie over another one: `Pane::folded` picks the order in which
    `WetGlass` draws them. Rain meets either face. Squall's hatch has no simulated water yet.
+   Glass open to the sky (`Pane::exposes`), as before the upper helm of Gale 38, takes rain on both faces too.
    Where the exposure differs from place to place on a pane, as round a corner or under a folding top, fill an `Air::Field` (`BoatGlass::exposed`).
 6. **Hand the pane over.** Its member gets a negative `custom.z` in `drench`, or the water is drawn twice.
 7. **Wipers.** Read the maker's manual for travel, speeds, interval and parking. One function gives the edge of the rubber for a
@@ -139,7 +141,7 @@ brings is geometry.
 ### One table for each boat
 
 [`BoatGlass.h`](../../../src/sections/BoatGlass.h) describes the glass of a boat and nothing else needs to know her: panes, wipers, front, sides and
-roof. `WetGlass::fit` lays out its maps for it when the player changes boats. Up to eight panes fit. Curved corners between flat
+roof. `WetGlass::fit` lays out its maps for it when the player changes boats. Up to twelve panes fit (`BoatGlass::most`). Curved corners between flat
 panes keep the standing drops: her glass shader draws water only where no live pane lies (`harbourPane` in `sand.hlsl`).
 
 Still to be done for another boat, outside the table: `WaterSection::takesSeas` and the choice of the table in `wetScreen`, the members of the
@@ -147,6 +149,9 @@ wiper wherever her model is loaded (in the bay and in `BoatShow.cpp`), and the w
 Pose the blade from `m_craft.wipers.shown`, the same number that clears the glass.
 
 ## Look for the usual faults
+
+- **A pane that looks dry from the wheel.** The temporal filter wipes drops of 2 to 4 mm that a surface shader paints on a pane, all of them under
+  way. Give such a pane to `WetGlass`, and keep its texel at .65 mm or finer: with 1 mm the drops blur. The low glass of Gale 38 had both faults.
 
 - **A layer in the wrong place or of the wrong size.** The frame of `boatwater::hull` does not fit the member.
 - **Water inside.** Find out which water it is. Drops on a ceiling: the name of the finish (stage 1). Gloss, drops or snow under way
@@ -188,7 +193,7 @@ Measure the frame dry and wet at 1080p in the same session, from astern and from
 
 ```sh
 ctest --preset release -j1 -R '^(boat_water|wet_pane|express_screen|open_screen|cockpit_clearance)$'
-ctest --preset release -j1 -R '^(water_drops|water_wipers|water_squall|water_squall_touch|water_angler_wiper|water_angler_touch|water_express_wiper|water_express_touch|water_open_screens|isles_squall)$'
+ctest --preset release -j1 -R '^(water_drops|water_wipers|water_squall|water_squall_touch|water_angler_wiper|water_angler_touch|water_pilot_wiper|water_pilot_touch|water_express_wiper|water_express_touch|water_open_screens|isles_squall)$'
 ```
 
 The second line starts the game. Run one at a time and add the scenarios of the boat at hand. After stage 2 add `isles_slam`.

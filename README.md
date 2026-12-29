@@ -994,6 +994,7 @@ menus, **A** to confirm and **B** to go back.
 | Bowrider | **X** opens or closes the gate in the windscreen. |
 | Angler, Bowrider, Squall 33 | **RB / LB** raise or lower the outboards. Two quick presses run to the stop. |
 | Angler | D-pad up sets the wiper. |
+| Gale 38 | D-pad up sets the wipers, from either helm. |
 | Squall 33 | **X** slides the roof hatch. D-pad right switches the searchlight, D-pad left lets go the anchor or hauls it in, D-pad up sets the wipers. |
 | Thunder | Hold **X** for full thrust and boost. |
 | Cay 172 | Press the left stick to start or stop the engine. **RT / LT** adjust throttle. The left stick banks and pitches, **LB / RB** operate the rudder and **X** cycles flaps. |
@@ -1141,7 +1142,8 @@ is 100 rpm. The north-up chart shows nearby contacts, speed through the water in
 depth in metres and heading in degrees. Depth uses the existing seabed and wave sample.
 Echo history is [planned](plan.md#later). The VHF and switch labels are for appearance.
 Each microphone lead hangs from its own clip and plug. The two leads respond independently
-to the motion at their mounts. The three wipers stay parked. Glass uses the fleet rain shader.
+to the motion at their mounts. **O** steps the three wipers through interval, low, high and off, on a gamepad D-pad up,
+from either helm. They clear [the water on the front windows](#water-on-the-windscreen).
 
 The two steps inside the after door lead to the wheelhouse sole, 624 mm
 above the design waterline. The square inlay between the suspension seats
@@ -1684,6 +1686,12 @@ wipers stand mirrored at the outer posts and meet by the middle line. Each blade
 that follow the curve. A narrow strip in the middle and the upper corners stay unwiped, as on a real one. **O** or D-pad up sets
 their pace, on a phone the **WIPE** pad.
 
+Gale 38 has it on twelve panes: three windows across the wheelhouse, each with a wiper, four to a side and the low glass before the
+open helm above. The front windows lean forward under a brow. At rest rain passes them, from some ten knots on it comes in, and the air
+drives the water down and out to the corners. The wipers are pantographs on the sill, one to a window. They park to starboard and
+move together. The two outer windows are narrower and take a smaller sweep. The windows aft, the doors and the hatch keep the
+standing drops of the shared system.
+
 Jet 190 and Bowrider have no wipers. Their screens carry the water on three panes: the gate, and to each
 side of it a wing that bends round the corner, from the walkway to the side of the cockpit. Rain, spray and seas leave them by themselves. The
 front of a wing meets the rain, its flank lies along the wind, gets less and sheds it aft. The water on the gate goes with the pane as it swings and
@@ -1711,7 +1719,8 @@ These are simplifications and estimates:
 - The interval rests for four seconds, an estimate. Dealers list the two speeds for a comparable motor.
 - Under the hardtop of Angler the upper limit of the rain follows its fall and the edge of the roof. That gusts blur it by 10 cm
   each way is an estimate. The spray of a blow gets everywhere, and the hardtop sheds nothing onto her glass.
-- Of a sea over the bow 15% gets to the glass on the flybridge of Gale 38, 4 m up. Where the air parts below it is an estimate too.
+- Of a sea over the bow 15% gets to the glass on the flybridge of Gale 38, 4 m up. Where the air parts below it is an estimate too, as
+  is the place on her front windows. No sea runs over her deck and her house yet.
 - A place under a roof that has just closed, such as the top of Jet 190, loses its rain at once instead of drying.
 - The side windows of these boats get 65% of the wind along the hull and half of a sea and of the spray. How much the roof sheds, for how long and
   where it comes over the edge are estimates too.

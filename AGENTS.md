@@ -209,7 +209,7 @@ that version. Only then add it to the catalog.
 ## Water on a windscreen
 
 - Water that runs, and the wipers that clear it, come from `src/sections/WetPane.h`, `ScreenWipers.h`, `WetGlass.h` and
-  `shaders/wetglass.hlsl`. Squall 33, Angler and Sport Cruiser have them, Jet 190 and Bowrider the water without wipers. Another boat needs a table of her own in `src/sections/BoatGlass.h`,
+  `shaders/wetglass.hlsl`. Squall 33, Angler, Sport Cruiser and Gale 38 have them, Jet 190 and Bowrider the water without wipers. Another boat needs a table of her own in `src/sections/BoatGlass.h`,
   in the frame of the boat and in metres:
   - the outline of each pane on its outer face, and the part that its black print leaves clear;
   - per wiper the shaft, the pin of the link, the reach of the arms, both ends of the sweep and the rubber along the blade;
@@ -228,6 +228,9 @@ that version. Only then add it to the catalog.
   Angler at rest, at 8 and at 30 knots: the edge of the wet glass climbs with her speed.
 - Let the runoff come in portions at changing places. From fixed places it stood on the glass like wires.
 - A member whose pane `WetGlass` draws gets a negative `custom.z`. Its frame and latch then stay wet and its pane stays bare.
+- The wipers of Gale 38 repeat Saltwind's `Library/pilot_wiper_motion.py`. `wet_pane` compares them with `pilot-boat-wipers.json` and her windows
+  with the model. Look at her from both helms: the glass of the flybridge is open to the sky (`Pane::exposes`).
+- All boats share one drive with its speeds and its rest, so one set of wiper sounds serves them. Keep it so.
 - One motion moves the blades and clears the glass. Never clear it by a mask or a timer.
 - The blade leaves a clear strip also while a sea still pours over the glass (`WetPane::closes`). When the strip filled up at once,
   the maintainer saw wipers that pass and take nothing away.
@@ -243,7 +246,7 @@ that version. Only then add it to the catalog.
   the size of her front (`ScreenWipers::parts`, `front`). Look at 5, 20, 30 and 45 knots.
 - The water adds up: what lands is on the glass, has run off or has dried. `wet_pane` checks that, and that no stream runs in a circle.
 - A stream hands on no more than a third of its water in a tick. With more, full and empty pieces take turns and it looks like a spring.
-- Run wet_pane, water_wipers, water_squall, water_squall_touch, water_angler_wiper, water_angler_touch, water_express_wiper, water_express_touch and
+- Run wet_pane, water_wipers, water_squall, water_squall_touch, water_angler_wiper, water_angler_touch, water_pilot_wiper, water_pilot_touch, water_express_wiper, water_express_touch and
   water_open_screens, with the unit tests express_screen and open_screen.
 - What cannot be seen may not cost anything. Surfaces that never discard take `shaders/SolidEntries.hlsli`, or the prepass shades the
   water behind the boat's own walls. After a change compare the frame time in a storm from the wheel and from astern.

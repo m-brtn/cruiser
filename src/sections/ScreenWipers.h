@@ -13,7 +13,8 @@
 namespace demo {
 
 // Saltwind builds them and holds the same places: Library/squall_wipers.py for the Squall 33, which also writes them
-// into the pack of the boat (`wipers` in index.json), and Library/wiper_motion.py for the Angler. A shaft turns the
+// into the pack of the boat (`wipers` in index.json), Library/wiper_motion.py for the Angler and
+// Library/pilot_wiper_motion.py for Gale 38 (assets_src/vessels/pilot-boat-wipers.json). A shaft turns the
 // driven arm, the link turns about a pin beside it by the same angle and carries the blade along without turning it.
 // Two speeds, an interval and a switch that lets the stroke end and parks the blades are what makers of marine wipers
 // list (links in devlog/2026-12-29.md). All blades of a boat run off one switch, in step.
@@ -85,6 +86,49 @@ struct ScreenWipers {
           0.f,
           {-.314f, .186f},
           {.72f, 1.2f}}}};
+    // Three on the wheelhouse of Gale 38, one to a window, on the sill below it. Her windows lean forward, so `out` looks
+    // down at the foredeck. The two outer ones are narrower and take the smaller sweep of the same gearbox. All park to
+    // starboard, and the blades hang midway between the pins, which are 60 mm apart.
+    static constexpr std::array<Unit, 3> pilot{
+        {{V(-.816f, 1.659316f, -1.242185f),
+           V(-.756f, 1.659316f, -1.242185f),
+           V(1, 0, 0),
+           V(0, .811150f, -.584839f),
+           V(0, -.584839f, -.811150f),
+           .470f,
+           1.151917f,
+           1.989675f,
+           {P{-.254f, .0546f}, P{.314f, .0546f}, P{.314f, .7606f}, P{-.254f, .7606f}},
+           {P{-.242f, .0666f}, P{.302f, .0666f}, P{.302f, .7486f}, P{-.242f, .7486f}},
+           .03f,
+           {-.2794f, .2794f},
+           {1.24f, .8f}},
+         {V(-.03f, 1.659316f, -1.242185f),
+           V(.03f, 1.659316f, -1.242185f),
+           V(1, 0, 0),
+           V(0, .811150f, -.584839f),
+           V(0, -.584839f, -.811150f),
+           .470f,
+           .933751f,
+           2.207842f,
+           {P{-.332f, .0546f}, P{.392f, .0546f}, P{.392f, .7606f}, P{-.332f, .7606f}},
+           {P{-.32f, .0666f}, P{.38f, .0666f}, P{.38f, .7486f}, P{-.32f, .7486f}},
+           .03f,
+           {-.2794f, .2794f},
+           {1.24f, .8f}},
+         {V(.756f, 1.659316f, -1.242185f),
+           V(.816f, 1.659316f, -1.242185f),
+           V(1, 0, 0),
+           V(0, .811150f, -.584839f),
+           V(0, -.584839f, -.811150f),
+           .470f,
+           1.151917f,
+           1.989675f,
+           {P{-.254f, .0546f}, P{.314f, .0546f}, P{.314f, .7606f}, P{-.254f, .7606f}},
+           {P{-.242f, .0666f}, P{.302f, .0666f}, P{.302f, .7486f}, P{-.242f, .7486f}},
+           .03f,
+           {-.2794f, .2794f},
+           {1.24f, .8f}}}}; // port, centre, starboard
 
     Pace pace = Off;
     float phase = 0; // of a sweep there and back, 0 to 1

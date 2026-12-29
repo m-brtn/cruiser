@@ -176,9 +176,11 @@ void swings(const Boat& boat, const BoatGlass& glass) {
 
 // The glass before the open helm of Gale 38: one piece, open to the sky, without a gate.
 void flybridge(const std::filesystem::path& vessels) {
-    const auto glass = BoatGlass::flybridge();
-    check(glass.panes.size() == 1 && glass.exposes && !glass.gate, "one glass under the sky");
-    const auto& pane = glass.panes[0];
+    const auto& glass = BoatGlass::pilot();
+    check(!glass.gate && glass.panes.size() == BoatGlass::pilotUpper + 1, "she has twelve");
+    for (std::size_t i = 0; i < glass.panes.size(); ++i)
+        check(glass.panes[i].exposes == (i == BoatGlass::pilotUpper), "one glass under the sky", double(i));
+    const auto& pane = glass.panes[BoatGlass::pilotUpper];
     const auto& s = pane.bent->whole;
     for (const auto& n : s.nodes) check(n.out.z < -.8f && n.out.y > .3f, "it faces ahead and up", n.out.z);
     const V middle = s.node(s.columns / 2, 0).at;

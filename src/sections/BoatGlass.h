@@ -40,6 +40,7 @@ struct BoatGlass {
         std::shared_ptr<const BentGlass> bent;
         const ExpressWipers* pantograph = nullptr; // what wipes it
         float side = 1.f;                          // of the boat on which that stands
+        bool exposes = false;                      // open to the sky: rain falls on both of its faces
 
         bool wipes() const { return wiper || pantograph; }
         ScreenWipers::Edge edge(float share) const {
@@ -70,10 +71,9 @@ struct BoatGlass {
             return glm::dot(*eave - foot, y) - down * stands / in;
         }
     };
-    static constexpr std::size_t most = 8;
+    static constexpr std::size_t most = 12;
     std::vector<Pane> panes; // no more than `most`
     std::size_t main = 0;    // the one before the driver
-    bool exposes = false; // open to the sky: rain falls on both faces of her glass
     const ScreenGate::Posts* gate = nullptr; // in which the first pane of such a boat may stand (ScreenGate.h)
     V front{};        // the middle of the windscreen: the wind is that of this place
     float bow = 3.4f; // m from the stem to it
@@ -171,7 +171,6 @@ struct BoatGlass {
     static BoatGlass open(const ScreenGate::Posts& posts, const OpenScreen::Ribs& ribs) {
         BoatGlass g;
         g.main = 1; // the starboard wing: both have their wheel there
-        g.exposes = true;
         g.gate = &posts;
         g.front = .5f * (posts.sill + posts.head);
         g.bow = 2.f;
@@ -198,27 +197,16 @@ struct BoatGlass {
             p.corners = p.clear = {P(-3, -3), P(3, -3), P(3, 3), P(-3, 3)};
             g.panes.push_back(std::move(p));
         }
+        for (auto& p : g.panes) p.exposes = true;
         return g;
     }
-    // The flybridge of Gale 38 has one low glass, and no wiper. It stands on the brow of her wheelhouse, so the air parts
-    // below it and carries the water up and over. Of a sea over the bow little gets 4 m up. Both are estimates. The
-    // windows of the wheelhouse keep the drops of BoatWater.hlsli.
-    static BoatGlass flybridge() {
-        BoatGlass g;
-        g.exposes = true;
-        g.front = {0, 3.88f, .6f};
-        g.bow = 6.4f;
-        const auto ribs = OpenScreen::flybridge();
-        auto p = rolled(BentGlass::strip(ribs, 1.f));
-        const auto& s = p.bent->whole;
-        p.still = s.node(s.columns / 2, 0).uv - P(0, .25f);
-        p.half = {1.05f, .59f};
-        p.takes = .15f;
-        p.texel = .00065f; // as fine as the width of the map allows: with 1 mm the drops blurred away on it
-        p.corners = p.clear = {P(-3, -3), P(3, -3), P(3, 3), P(-3, 3)}; // open air beyond its edge
-        g.panes.push_back(std::move(p));
-        return g;
+    // Gale 38: three windows across her wheelhouse, each with a wiper, four to a side, and the low glass before the open
+    // helm above. The windows aft of them and the doors keep the drops of BoatWater.hlsli.
+    static const BoatGlass& pilot() {
+        static const BoatGlass one = pilotHouse();
+        return one;
     }
+    static constexpr std::size_t pilotUpper = 11; // that low glass
     // A folding top that is set up over her, a flat one here.
     struct Top {
         float fore = 0, aft = 0, half = 0, high = 0;
@@ -269,6 +257,52 @@ struct BoatGlass {
     }
 
 private:
+    static BoatGlass pilotHouse() {
+        BoatGlass g;
+        g.main = 1;
+        g.front = {0, 2.f, -1.5f};
+        g.bow = 4.3f;
+        // The windows lean forward under a brow, 6 cm ahead of their heads. So steep rain passes them, and the air that comes
+        // from ahead parts high up and drives the water down. Where it parts is an estimate.
+        for (const auto& u : ScreenWipers::pilot) {
+            g.panes.push_back(wiped(u));
+            auto& p = g.panes.back();
+            p.still->y = .60f;
+            p.texel = .00065f;
+            p.eave = V(0, 2.35f, -1.833f);
+        }
+        // To starboard, z and y of each: the lower corner aft and forward, the upper one forward and aft.
+        constexpr std::array<std::array<P, 4>, 4> sides{{
+            {P(-.1050f, 1.8607f), P(-.9541f, 1.8276f), P(-1.2759f, 2.2910f), P(-.1050f, 2.3367f)},
+            {P(.6615f, 1.8765f), P(.0965f, 1.8545f), P(.0965f, 2.3355f), P(.6615f, 2.3575f)},
+            {P(1.4310f, 1.9105f), P(.8950f, 1.8895f), P(.8950f, 2.3635f), P(1.4310f, 2.3845f)},
+            {P(2.2305f, 1.9433f), P(1.7035f, 1.9227f), P(1.7035f, 2.3847f), P(2.2305f, 2.4053f)},
+        }};
+        for (const float s : {-1.f, 1.f})
+            for (std::size_t i = 0; i < sides.size(); ++i) {
+                std::array<V, 4> at;
+                for (std::size_t k = 0; k < 4; ++k) at[k] = V(s * 1.237f, sides[i][k].y, sides[i][k].x);
+                if (s < 0) at = {at[1], at[0], at[3], at[2]};
+                g.panes.push_back(side(SideGlass::flat(at, V(s * 1.237f, 2.1f, .5f))));
+                auto& p = g.panes.back();
+                p.eave = V(s * 1.289f, 2.47f, .5f); // the moulding of the deck above
+                p.lee = i ? .5f : .65f, p.takes = i ? .3f : .5f;
+                p.texel = .001f;
+            }
+        // It stands on the brow, so the air parts below it and carries the water up and over. Of a sea over the bow little
+        // gets 4 m up. Both are estimates.
+        const auto ribs = OpenScreen::flybridge();
+        auto p = rolled(BentGlass::strip(ribs, 1.f));
+        const auto& s = p.bent->whole;
+        p.still = s.node(s.columns / 2, 0).uv - P(0, .25f);
+        p.half = {1.05f, .59f};
+        p.takes = .15f;
+        p.texel = .00065f; // as fine as the width of the map allows: with 1 mm the drops blurred away on it
+        p.corners = p.clear = {P(-3, -3), P(3, -3), P(3, 3), P(-3, 3)}; // open air beyond its edge
+        p.exposes = true;
+        g.panes.push_back(std::move(p));
+        return g;
+    }
     static BoatGlass laidOut() {
         BoatGlass g;
         g.main = 1;
