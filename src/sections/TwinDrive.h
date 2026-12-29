@@ -109,7 +109,7 @@ struct YachtGear {
     float spin{}, angle{};
 
     quench::Result<void> load(Scene& scene, quench::render::MaterialId cloth, quench::render::MaterialId steel,
-                              quench::render::MaterialId lens) {
+                              quench::render::MaterialId lens, quench::render::MaterialId housing) {
         const auto paint = scene.addMaterial({.roughness = .394f, .metallic = .42f, .name = "Yacht / shaft line"});
         const auto alloy = scene.addMaterial({.roughness = .314f, .metallic = .78f, .name = "Yacht / bronze screws"});
         constexpr auto origin = HelmStation::yacht.origin;
@@ -137,7 +137,7 @@ struct YachtGear {
             !r)
             return r;
         if (auto r = lamps.load(scene, "motor-yacht-lamps", origin,
-                                {{"Cruiser / Lens", lens, false}, {"Cruiser / Stainless", steel}, {"Cruiser / Drive", paint}});
+                                {{"Cruiser / Lens", lens, false}, {"Cruiser / Stainless", steel}, {"Cruiser / Drive", housing}});
             !r)
             return r;
         return weave.load(scene, "motor-yacht-weave", origin, {{"Cruiser / Canvas", cloth, true, .5625f}});

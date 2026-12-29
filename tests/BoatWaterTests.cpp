@@ -75,6 +75,17 @@ int main(int argc, char** argv) {
     check(kind("Pilot / Bridge vinyl") == Film && kind("Pilot / Bridge upholstery") == Film &&
               kind("Pilot / Bridge belts") == Soaks && !demo::gloss::indoors("Pilot / Bridge vinyl"),
           "the flybridge upholstery and webbing take spray");
+    check(kind("Pilot / Bridge trim") == Film && kind("Cruiser / Radar") == Beads && kind("yacht rails") == Beads,
+          "the pad of the open console, a radar antenna and the rails of the yacht lie in the rain");
+    demo::boatwater::Coat sheltered;
+    sheltered.wet = .8f;
+    sheltered.soaked = .5f;
+    check(sheltered.rainOnly().wet == 0.f && sheltered.rainOnly().soaked == .5f, "rain alone leaves the spray out");
+    MaterialDesc shelfInside, deckOutside;
+    demo::boatwater::finish(shelfInside, SurfaceId{1, 1}, demo::boatwater::pilot, "Pilot / Console");
+    demo::boatwater::finish(deckOutside, SurfaceId{1, 1}, demo::boatwater::pilot, "Pilot / Deck grip");
+    check(shelfInside.wetness == 0.f && shelfInside.snow == 0.f && deckOutside.wetness == 1.f && deckOutside.snow == 1.f,
+          "neither rain nor snow lies on what stands inside");
     check(kind("Cruiser / Cordage") == Soaks &&
               finish("vessels/pilot-boat-deck-lod0.qmodel", "Cruiser / Cordage") == ShowModel::Count,
           "Pilot grablines and raft lashings take water and retain their own colour");

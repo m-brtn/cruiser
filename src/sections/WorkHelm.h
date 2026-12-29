@@ -19,15 +19,21 @@ struct WorkHelm {
     float cardHeight = 0.f, cardAngle = 0.f;
     int engaged = 0;
 
+    // What the wheel and the levers wear where rain falls on them.
+    struct Open {
+        Material grip, chrome, satin;
+    };
+
     quench::Result<void> load(Scene& scene, std::string_view name, glm::vec3 origin, const BridgeDisplay& bridge,
-                              Material glass) {
+                              Material glass, const Open& open = {}) {
         cardHeight = name == "angler" ? .172f : name == "pilot-boat-upper" ? .146f : .126f;
         const auto module = [&](BoatModule& part, std::string_view suffix) {
             return part.load(scene, std::format("{}-{}", name, suffix), origin,
-                             {{"Helm / Graphics", &part == &wheel ? bridge.wheel : bridge.material, false},
+                             {{"Helm / Graphics", &part != &wheel ? bridge.material : open.grip ? open.grip : bridge.wheel,
+                               false},
                               {"Cruiser / Glazing", glass, false},
-                              {"Helm / Stainless", bridge.chrome},
-                              {"Helm / Binnacle", bridge.satin}});
+                              {"Helm / Stainless", open.chrome ? open.chrome : bridge.chrome},
+                              {"Helm / Binnacle", open.satin ? open.satin : bridge.satin}});
         };
         if (auto r = module(wheel, "wheel"); !r) return r;
         if (auto r = module(lever, "remote"); !r) return r;

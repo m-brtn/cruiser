@@ -73,6 +73,11 @@ Saltwind's (x, y, z) is (x, z, -y) in the game. Measure on level 0 with a script
    needs `QUENCH_SURFACE_LOCAL` and calls `boatWater`, or `glassWater` for a pane.
 4. Pass on her state: `FleetBoat::drench` reaches every member of the level on show, `Finishes::pour` the parts drawn as a `BoatModule`.
 5. Check that nothing else lives in `custom.y`, `custom.z` and `params[2]` of these finishes.
+6. A material made in code, past the import, gets no water by itself. Outside use `wetFinish`, inside `boatwater::sheltered`. Look for them:
+   the wheel, the levers and the pad at an open helm, a radar antenna, rails and the housings of lamps had been forgotten.
+7. One finish on both sides of a roof, as the pads of the two consoles of Gale 38, takes `Coat::rainOnly`. The rain knows the roof, the spray does not
+   and would come through the walls. Give the open helm materials of its own (`WorkHelm::Open`, `BridgeDisplay::openGrip`).
+8. Rain asks for the roof over a place now (`rainOpen`). The map has a texel of 25 cm, so nothing thinner than a hand shelters anything.
 
 ## Stage 2: water thrown up
 
@@ -144,11 +149,14 @@ Pose the blade from `m_craft.wipers.shown`, the same number that clears the glas
 ## Look for the usual faults
 
 - **A layer in the wrong place or of the wrong size.** The frame of `boatwater::hull` does not fit the member.
-- **Water inside.** Find out which water it is. Drops on a ceiling: the name of the finish (stage 1). Flying drops: `shelter` (stage 2). The sea itself:
+- **Water inside.** Find out which water it is. Drops on a ceiling: the name of the finish (stage 1). Gloss, drops or snow under way
+  only: a finish that still goes by the engine's memory of the rain (`boatwater::sheltered`, `boatRain`). Flying drops: `shelter` (stage 2). The sea itself:
   the dry cut. A running sheet: `cabin` (stage 3).
 - **Flat ribbons on glass.** Running water painted by a surface shader and smeared by the temporal filter. Draw it with `WetGlass`.
 - **Frost or black and white lines seen along a surface.** Small folds at a shallow angle. `foldsSeen` and its twin in `wetglass.hlsl` flatten them.
 - **White.** Running water has none. Look for a line brighter than the dry finish, or a mirrored sun under closed clouds.
+- **Torn splinters in the drops on glass seen from outside.** A drop bends the view to a point far behind the near seat. `wetLook` follows the
+  line of sight to the depth it finds there.
 - **A wiper that takes nothing away.** The strip fills up again at once (`WetPane::closes`), or blade and clearing do not share the phase.
 - **Wires that stand still, nets of streams, chains of beads.** See [the rules](../../../AGENTS.md#water-on-a-windscreen).
 - **Water that jumps when boats change.** The panes start with what her coat holds. Each boat keeps her own `Coat`.
@@ -159,12 +167,14 @@ Write a short scenario from [water_drops](../../../scenarios/water_drops.txt) or
 `boat_wet` wets the boat, `sea_over 1.6` sends a sea over the bow, `glass_wet .4` floods the glass, `wipers 0` to `3` sets the pace and
 `wiper_placed .5` holds the blades. `boat_drops`, `glass_drops`, `glass_water` and `wiper_way` can be read.
 
-1. Every finish from half a metre: over an edge, on steel, on teak, on cushions, on glass from both sides. Dials and cabin dry.
-2. From the driver's eyes: rain at rest, a storm under way, through a blow, between two strokes and right behind the blade, day and night.
-3. Around her from ahead, abeam and astern, on both sides, at 6, 12, 18 and 22 m, half a second and a good second after a sea.
-4. At 5, 20, 30 and 45 knots as far as she goes, and in a turn. Through a shower and two minutes after it.
-5. At all four levels and moored beside another boat of the same model.
-6. In motion. A film shows ribbons, flicker and wires that a still hides. Send it to the maintainer.
+1. Every finish from half a metre: over an edge, on steel, on teak, on cushions, on glass from both sides. Dials and cabin dry. The drops are
+   2 to 5 mm wide and show up to about 1.5 m, from further away a wet finish only shines.
+2. Into the cabin from both helm views at 20 knots in rain, then in snow. At a berth it can look dry and still be wrong.
+3. From the driver's eyes: rain at rest, a storm under way, through a blow, between two strokes and right behind the blade, day and night.
+4. Around her from ahead, abeam and astern, on both sides, at 6, 12, 18 and 22 m, half a second and a good second after a sea.
+5. At 5, 20, 30 and 45 knots as far as she goes, and in a turn. Through a shower and two minutes after it.
+6. At all four levels and moored beside another boat of the same model.
+7. In motion. A film shows ribbons, flicker and wires that a still hides. Send it to the maintainer.
 
 Measure the frame dry and wet at 1080p in the same session, from astern and from the wheel, in a storm. The water on Squall 33 costs up to
 2 ms of GPU time for the glass and about 1 ms of the main thread on an M4 Pro. Three things keep it there:
