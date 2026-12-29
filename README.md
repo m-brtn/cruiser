@@ -1690,8 +1690,14 @@ done
 Each bow shoulder or float has a separate spatial source. With the key off in flat water,
 listen for small, irregular taps on the sides. In chop, a fresh crest makes a short slap as
 the water rises. The lap fades between 0.55 and 3 m/s through the water (about 1–5.8 knots),
-even in reverse or a sideways slide. At speed the continuous rush and spray follow immersion.
+even in reverse or a sideways slide. The boat's running spray comes in over the same range.
+At speed the continuous rush and spray follow immersion.
 The outboard tilt mechanism has its own sounds.
+
+When switching boats through Fleet, listen through the camera's arrival. The new hull settles
+onto the water even in a dead calm. In Free cruise the sound follows this movement quietly
+for about 1.25 seconds, then blends in the local waves over the next 1.25 seconds. These are
+mix estimates. Getting under way can end the wait early. A hard landing still sounds immediately.
 
 Listen for shorter knocks on small waves while the bottom stays in the water. As the wave
 climbs the side, the hull answers with a damped thump. On flat water acceleration alone

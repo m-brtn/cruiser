@@ -5106,6 +5106,7 @@ public:
 
     std::array<CayFlight::Contact, 4> m_soundContacts{};
     bool m_resetWaterAudio = false;
+    float m_berthSettle = 0;
 
     // The outboards of a craft of the fleet: three on the Angler, two on the Squall 33.
     unsigned craftOutboards(Vessel id) const { return id == Vessel::Bowrider ? m_craft.outboardCount() : 0u; }
@@ -5272,6 +5273,7 @@ public:
             return;
         }
         m_audio.bank.load(mix);
+        m_berthSettle = std::max(0.f, m_berthSettle - dt);
         const auto touch = m_roof.advance(dt);
         m_craft.bimini.advance(dt);
         m_craft.gate.advance(dt);
@@ -5382,7 +5384,13 @@ public:
             if (ship.m_sail && !ship.m_hull.IsInvalid()) {
                 const auto v = m_world->bodies().GetLinearVelocity(ship.m_hull);
                 speed = std::hypot(v.GetX() - m_bodyCurrent.x, v.GetZ() - m_bodyCurrent.z);
+                // Let an early departure bring back the full stream. A current
+                // passing a stationary hull is no evidence of departure.
+                if (m_berthSettle > 0 && !m_transfer.active() && speed >= 1.f && std::hypot(v.GetX(), v.GetZ()) >= 1.f)
+                    m_berthSettle = 0;
             }
+            // Let the sea come through gradually, independently of when the camera lands.
+            const float settled = 1.f - glm::smoothstep(0.f, 1.25f, m_berthSettle);
             const bool heavy = !launch || pilot || m_craft.type == FleetBoat::Thunder;
             const auto hullVoice = heavy                     ? HullVoice::Heavy
                                    : spark                   ? HullVoice::Hollow
@@ -5429,7 +5437,7 @@ public:
                                     : sport  ? point(1.55f, line, 3.f)
                                              : point(3.6f, line, 9.f);
                 audioBoat.bow[i].update(mix, i, kind, atSide, depth, speed, contact, dt, glm::distance(eye, atSide),
-                                        enclosure, m_audio.bank, 0.f, ship.m_slam.sides()[i], hullVoice);
+                                        enclosure, m_audio.bank, 0.f, ship.m_slam.sides()[i], hullVoice, settled);
             }
 
             // The launch slot can switch between Angler's three outboards and a single engine.
@@ -6824,6 +6832,7 @@ public:
                                 : isYacht() ? m_audio.yacht.bow
                                 : m_cruiser ? m_audio.cruiser.bow
                                             : m_audio.launch.bow;
+            if (name == "wave_chop") return std::max(sides[0].chop, sides[1].chop);
             if (name == "wave_lap") return std::max(sides[0].lap, sides[1].lap);
             if (name == "wave_enclosure") return std::max(sides[0].enclosure, sides[1].enclosure);
             if (name == "wave_knocks") return sides[0].knocks + sides[1].knocks;
@@ -10790,6 +10799,8 @@ private:
     bool m_warmEngines = false, m_coldBoarding = false;
     void boardEngines() {
         m_resetWaterAudio = true;
+        // Estimated 1.25 s to settle at the berth, then 1.25 s to blend in the waves.
+        m_berthSettle = m_strategy || m_rescue ? 0.f : 2.5f;
         // A boat left at her berth is shut down, even if the skipper left
         // the key on. Tying up under power and resuming never come through here.
         m_keyOff = !m_warmEngines && !m_rescue && !m_strategy && atIgnition();

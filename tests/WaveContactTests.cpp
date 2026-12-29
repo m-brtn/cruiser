@@ -34,6 +34,46 @@ float landing(float dt, float speed, float sink) {
     return hit.strike;
 }
 
+void boarding(float dt) {
+    WaveContact side;
+    WaveContact::Sample s{.wet = .95f, .settled = 0};
+    // A cradle pose settling onto the water can look like several waves.
+    for (float t = 0; t < 2; t += dt) {
+        s.depth = .16f * std::sin(7.f * t);
+        const auto out = side.step(dt, s);
+        check(out.lap > 0 && !out.chop && !out.crest && !out.knock && !out.strike, "settling at the berth");
+    }
+    s.settled = .1f;
+    check(!side.step(dt, s).chop, "no stored surge on arrival");
+    int hits = 0;
+    for (int i = 0; i < 10; ++i) {
+        s.depth -= .2f * dt;
+        side.step(dt, s);
+    }
+    for (int i = 0; i < 20; ++i) {
+        s.depth += .2f * dt;
+        const auto wave = side.step(dt, s);
+        check(wave.chop <= s.settled && wave.crest <= s.settled, "gradual return of the sea");
+        hits += wave.crest > 0;
+    }
+    check(hits == 1, "fresh wave after boarding");
+
+    side = {};
+    s.settled = 0;
+    side.step(dt, s);
+    s.blow = 1;
+    s.volume = 2;
+    s.met = 4;
+    s.age = dt;
+    check(side.step(dt, s).strike > 0, "real impact during settling");
+    int returns = 0;
+    while (s.age < 1.5f) {
+        s.age += dt;
+        returns += side.step(dt, s).thrown > 0;
+    }
+    check(returns == 4, "real impact still sheds water");
+}
+
 void running(float dt) {
     // Stay in contact throughout, with three crests but no HullSlam.
     WaveContact side;
@@ -138,6 +178,7 @@ int main() {
     for (float dt : {1.f / 120, 1.f / 60, 1.f / 30}) {
         water(dt);
         running(dt);
+        boarding(dt);
         check(landing(dt, 25, .6f) < landing(dt, 25, 3.f), "sink matters");
         check(landing(dt, 14, .6f) == landing(dt, 33, .6f), "forward speed alone cannot harden the landing");
     }

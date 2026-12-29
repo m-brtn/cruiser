@@ -193,10 +193,17 @@ class HullWaterSound final : public quench::audio::Generator {
     }
 
 public:
-    HullWaterSound(const WaveBank& bank, HullStream rush, unsigned i, HullVoice voice, float cabin)
+    HullWaterSound(const WaveBank& bank, HullStream rush, unsigned i, HullVoice voice, float cabin,
+                   std::uint64_t elapsed = 0)
         : Generator({1, 48000}), clips(bank.clips), stream(rush), side(i), profile(voice),
           pontoon(voice == HullVoice::Pontoon), seed(rush.seed), inside(cabin) {
         loop = {48000 + i * 256320, 20640 + i * 185280, 72000 + i * 122880};
+        // The sea keeps moving through the fleet menu. Rejoining a boat
+        // should not replay the same first tap on each side.
+        for (unsigned l = 0; l < loop.size(); ++l) {
+            const auto length = clips[Bank::index(l) + side]->frames();
+            loop[l] = unsigned((elapsed + loop[l]) % length);
+        }
         last.fill(i);
         last[Bank::Tear] = 1 - i;
         if (profile == HullVoice::Heavy) mode.tune(67, .071f, 2.1f);
@@ -210,7 +217,10 @@ public:
         touching.store(wet > 0);
         lap.store(levels.lap);
         wash.store(.00115f + .003f * WaveContact::ramp(.12f, 3.12f, way) + .010f * levels.chop);
-        spray.store((.005f + .013f * run) * run * std::sqrt(wet) + .009f * levels.chop);
+        // A boat rocking at its berth makes a wash, but has no running
+        // spray. A breaking crest or a hard entry has its own one-shots.
+        const float streaming = pontoon ? 1.f : WaveContact::ramp(.55f, 3.f, way);
+        spray.store(streaming * ((.005f + .013f * run) * run * std::sqrt(wet) + .009f * levels.chop));
         enclosure.store(cabin);
         sheetSpeed.store(std::min(1.f, way / 5.f));
         offer(crest, levels.crest);

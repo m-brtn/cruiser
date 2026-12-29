@@ -52,6 +52,16 @@ estimates for this hull. Check the rest of the sequence after fixing an objectio
 - **A regular slap at rest.** Use `set wind 0` and `set swell 0`. The calm preset still has both.
   Wait for the hull to settle. Listen for faint irregular taps. In chop follow the changing depth
   at each side, fire once as water rises and let pressure unload before another crest.
+- **A hiss when changing boats.** With the engines off, record a direct start and a Fleet switch
+  from Sport Cruiser to Squall 33. Check the first second, the camera arrival and the next wave.
+  A newly placed body sinks and rocks even on flat water. Watch `wave_chop`, `wave_lap` and
+  `wave_strikes` together. During settling, track depth and wet fraction, leave quiet taps on the
+  mixer clock and wait for fresh rising water before a slap. Bring waves back gradually. A hard
+  switch at the end of the camera move can postpone the hiss. Reset wind and swell after each
+  `set cruise`, which loads fresh weather. In chop compare the same contact with only the Spray
+  loop removed. Rocking alone should leave the wash and individual crests. Bring running spray
+  in as the lap fades. Keep floats separate. Pull away at once and check a real landing during
+  settling, including the water coming back down.
 - **Rush but no beat between landings.** Record [Squall under power](../../../scenarios/water_running_sound.txt).
   Keep the boat in the water. Expect `wave_knocks` to increase while `wave_lap` and the change in
   `wave_strikes` stay zero. On flat water the knocks must stop even if speed increases. Use

@@ -117,19 +117,19 @@ struct VehicleAudio {
         quench::audio::SoundHandle handle{};
         WaveContact waves;
         HullVoice profile = HullVoice::Standard;
-        float lap = 0, enclosure = 0;
+        float lap = 0, chop = 0, enclosure = 0;
         unsigned impacts = 0, knocks = 0, strikes = 0, returns = 0;
 
         void stop(quench::audio::AudioSystem& mix) {
             if (source) mix.stop(handle, .06f);
             source.reset();
             waves = {};
-            lap = enclosure = 0;
+            lap = chop = enclosure = 0;
         }
 
         void update(quench::audio::AudioSystem& mix, unsigned side, Hull kind, glm::vec3 at, float depth, float speed,
                     float contact, float dt, float distance, float cabin, const WaveBank& bank, float sink,
-                    const quench::HullSlam::Impact& slam, HullVoice voice) {
+                    const quench::HullSlam::Impact& slam, HullVoice voice, float settled = 1.f) {
             if (voice != profile) stop(mix);
             profile = voice;
             if (!bank.ready) return;
@@ -156,7 +156,8 @@ struct VehicleAudio {
                 const float size = yacht ? 1.f : sport ? .43f : launch ? .23f : .05f;
                 const unsigned seed = (yacht ? 311u : sport ? 619u : launch ? 479u : 41u) + side * 107u;
                 const float stream = yacht ? .44f : sport ? .49f : launch ? .57f : .52f;
-                source = std::make_shared<HullWaterSound>(bank, HullStream(size, stream, seed), side, voice, cabin);
+                source = std::make_shared<HullWaterSound>(bank, HullStream(size, stream, seed), side, voice, cabin,
+                                                          mix.stats().framesMixed);
                 waves = {};
                 handle = mix.playGenerator(
                     source,
@@ -166,15 +167,16 @@ struct VehicleAudio {
                 mix.setVolume(handle, volume);
             }
             const auto levels = waves.step(dt, {speed, depth, contact, kind == Hull::Float, sink,
-                                                slam.count, slam.speed, slam.volume, slam.age});
+                                                slam.count, slam.speed, slam.volume, slam.age, settled});
             lap = levels.lap;
+            chop = levels.chop;
             enclosure = cabin;
             if (levels.knock > 0) ++knocks;
             if (levels.strike > 0) ++strikes;
             if (levels.thrown > 0) ++returns;
             if (levels.strike > 0 || levels.crest > 0) ++impacts;
             const float flow = sport ? contact * (.65f + .35f * levels.chop) : contact;
-            source->update(levels, speed, contact, flow, cabin);
+            source->update(levels, speed * settled, contact, flow, cabin);
         }
     };
     struct Boat {

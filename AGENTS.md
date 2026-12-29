@@ -361,6 +361,10 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - In still water listen for faint taps. In chop let local immersion set the rhythm. Fade the entire lapping sound
   as speed through water builds ahead or astern. Keep the steady rush, spray and separate tilt effects.
   Check for pitched bubbles in the stream itself.
+- Change boats through Fleet with the engines off in flat water and on waves. Follow the new hull down
+  to its waterline without triggering spray or a crest. Keep quiet taps on the mixer clock. Listen at
+  selection and as the camera arrives. Rocking in place can wash the sides. Only a boat making
+  way has continuous running spray. Check an immediate departure and a real blow during settling.
 - A moving hull also takes waves while it stays supported. Use rising water and increasing contact on each
   side for a short knock independent of the lap. Give a landing priority during the onset. Compare a run over
   small waves with the same run in flat water. Check the knocks with the motors running in a closed cabin.

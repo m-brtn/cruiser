@@ -18,6 +18,7 @@ struct WaveContact {
         float sink = 0; // m/s down at the float before the landing arrests it
         std::uint32_t blow = 0; // HullSlam counter on this side
         float met = 0, volume = 0, age = 0; // m/s, m³ and seconds from the same blow
+        float settled = 1; // 0 while a new body finds its waterline, then ease up to 1
     };
     struct Levels {
         float lap = 0;    // gate the whole slow layer, including earlier tails
@@ -37,7 +38,11 @@ struct WaveContact {
         const float speed = std::abs(s.speed);
         Levels out;
         out.lap = s.wet * (1.f - ramp(.55f, 3.f, speed));
-        if (!primed) {
+        // A newly placed hull settles even on a flat sea. Track its
+        // changing waterline without turning that motion into a crest.
+        // Leave the quiet bed running. A real landing still has priority.
+        if (!primed || (s.settled == 0 && !s.pontoon && s.volume <= 0)) {
+            if (s.settled == 0) armed = false;
             primed = true;
             previousWet = s.wet;
             previous = s.depth;
@@ -53,7 +58,7 @@ struct WaveContact {
         rise += (rate - rise) * -std::expm1(-dt * 26.f);
         const float activity = ramp(.012f, .34f, std::abs(rise));
         movement += (activity - movement) * -std::expm1(-dt * (activity > movement ? 16.f : 3.5f));
-        out.chop = s.wet * movement;
+        out.chop = s.wet * movement * s.settled;
         quiet = std::max(0.f, quiet - dt);
         if (rise < -.025f || s.wet == 0) armed = true;
 
@@ -95,7 +100,7 @@ struct WaveContact {
         }
 
         if (armed && quiet == 0 && rise > .055f && s.wet > .08f) {
-            out.crest = s.wet * ramp(.015f, .26f, std::max(rise, rate));
+            out.crest = s.wet * ramp(.015f, .26f, std::max(rise, rate)) * s.settled;
             armed = false;
             quiet = .18f;
         }

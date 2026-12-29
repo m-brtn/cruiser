@@ -88,9 +88,29 @@ int main(int argc, char** argv) {
     }
     check(early > 1 && tail < early * .01, "short audible response on the plane");
 
+    // Isolate the running spray from real wash and single crests in chop.
+    auto withoutSpray = bank;
+    auto silence = std::make_shared<quench::audio::SoundData>(*bank.clips[WaveBank::index(WaveBank::Spray)]);
+    std::fill(silence->samples.begin(), silence->samples.end(), 0.f);
+    withoutSpray.clips[WaveBank::index(WaveBank::Spray)] = silence;
+    for (float way : {0.f, .55f, 3.f}) {
+        HullWaterSound wet(bank, stream, 0, HullVoice::Standard, 0);
+        HullWaterSound dry(withoutSpray, stream, 0, HullVoice::Standard, 0);
+        const WaveContact::Levels wave{.lap = 1, .chop = 1, .crest = .7f};
+        const auto water = render(wet, wave, 0, way);
+        check(energy(water) > 0 && (water == render(dry, wave, 0, way)) == (way <= .55f),
+              "running spray needs way through the water");
+    }
+
     HullWaterSound side(bank, stream, 1, HullVoice::Standard, 0);
     const auto calm = render(side, {.lap = 1}, 0);
     check(energy(calm) > 0 && energy(calm) < 3, "quiet taps");
+    HullWaterSound rejoined(bank, stream, 1, HullVoice::Standard, 0, 48000);
+    const auto continued = render(side, {.lap = 1}, 0);
+    const auto joined = render(rejoined, {.lap = 1}, 0);
+    // Compare after the new voice has faded in.
+    check(std::equal(continued.begin() + 12000, continued.end(), joined.begin() + 12000),
+          "the water loops keep time across a change of helm");
     const auto run = render(side, {}, 0, 20);
     check(energy(run) > 20 * energy(calm), "rushing water");
     render(side, {}, 0, 0, 0);
