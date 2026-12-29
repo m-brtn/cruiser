@@ -110,12 +110,12 @@ int main() {
         } dry;
         dry.textures[3] = "livery";
         spec.bind(dry, [](auto tile, auto j) { return kit::charts[tile][j]; });
-        const float minimum = name == "Pilot / Waterway" ? .2f : .35f;
+        const float minimum = name == "Pilot / Waterway" || name == "Pilot / Landing" ? .2f : .35f;
         check(dry.roughness > minimum && dry.roughness < .85f && dry.textures[0].ends_with(".ktx2") &&
               dry.textures[2].ends_with("_n.ktx2") && dry.textures[3] == "livery", name);
         if (name == "Pilot / Waterway") check(spec.tile == kit::Laminate && dry.roughness < .32f, name);
         if (name == "Pilot / Landing")
-            check(spec.tile == kit::Grit && dry.roughness > .35f && dry.roughness < .5f, name);
+            check(spec.tile == kit::Grit && dry.roughness > .22f && dry.roughness < .26f, name);
         check((spec.tile == kit::Grit) == dry.textures[1].empty(), name);
         if (spec.tile != kit::Grit) check(dry.textures[1].ends_with("_mr.ktx2"), name);
         if (name == "Pilot / Brushed") check(dry.metallic > .8f, name);

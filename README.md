@@ -1173,8 +1173,10 @@ grain along a folded bracket with the moulded ring it carries. The white
 50 mm lashings have woven edges. The green break bands have a pressed pattern.
 The [shared materials](src/sections/PilotSurfaces.h) keep the non-skid
 panels, smooth drainage margins and curved coaming distinct on all five
-finishes. On the flying bridge, look beside the arch and the raised lip
-of the raft cradle for the soft reflection on the gelcoat. The silver
+finishes. On the flying bridge, the reflection of the ivory coaming
+softens as it crosses onto the tread. Look inside the right corner of
+the guard to see the three-way socket clear of the radar arch. Its
+dimensions and the mountings are estimates. The silver
 patches use reflected scene light as an approximation of retroreflective film.
 The vent internals, section of the rails and depth of the surface relief are estimates.
 

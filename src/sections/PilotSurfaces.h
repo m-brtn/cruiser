@@ -50,7 +50,8 @@ static_assert([] {
 }());
 inline constexpr std::array finishes{
     Finish{"Pilot / Coaming", Laminate, .50f},
-    Finish{"Pilot / Landing", Grit, .405f},
+    // The topcoat carries fine grit. Keep a softer continuation of the waterway reflection.
+    Finish{"Pilot / Landing", Grit, .235f},
     // At mean roughness-map G of .82 the smooth gelcoat reflects at .21.
     Finish{"Pilot / Waterway", Laminate, .255f},
     Finish{"Pilot / Canister", Laminate, .52f},

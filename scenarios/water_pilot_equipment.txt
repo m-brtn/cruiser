@@ -83,6 +83,20 @@ capture landing-arch.png
 camera 7.017448 55.153582 2 -60.138612 3.937627 -517.297197
 wait .19
 capture landing-field.png
+# Sit inside and outside the right corner. Check the three sockets,
+# ladder-side foot and inclined welded plates against the camera at the label.
+camera -134.887875 -19.082652 2 -57.951887 4.238864 -516.611118
+wait .19
+capture landing-tee.png
+camera 44.125323 26.653601 2 -60.01949 2.991809 -518.716079
+wait .19
+capture landing-joint.png
+camera -60.927247 27.994071 2 -59.137517 2.17124 -518.372131
+wait .19
+capture landing-socket.png
+camera -69.644416 31.330102 2 -59.807313 2.119064 -518.383249
+wait .19
+capture landing-mounts.png
 # Inspect small print and rolled edges with the original mip pyramid resident.
 camera 0 52.244507 2 -59.861 2.104738 -518.062586
 set texture_fit off
