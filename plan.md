@@ -125,6 +125,33 @@ drives on the speedboat when sizing per-engine state and effects.
 
 ### Later
 
+- [ ] **Anchors for the rest of the fleet.** Only Squall 33 has [working ground tackle](README.md#squall-33). Give the other
+  boats the gear that suits each of them. [What was found on Gale 38 and in the models](devlog/2026-12-29.md#anchors-for-the-fleet)
+  - [ ] **Separate the gear from Squall 33.** Keep the physics in [GroundTackle.h](src/sections/GroundTackle.h) and move the
+    anchor, chain, rope, places on the bow and way of handling into a table per boat. [AnchorGear.h](src/sections/AnchorGear.h)
+    now holds her chute and windlass as constants. Check what becomes of an anchor that is down
+    when the player changes boats. Squall 33 has to behave as before.
+  - [ ] **Add anchoring by hand.** A short chain and a rope go over a roller or fairlead to a cleat or bitt. The crew lowers
+    the anchor, pays out, makes fast and hauls in. The rope stretches and is lighter in water than chain. No windlass sound.
+    Agree with the maintainer how to show the work, since there is no crew on deck.
+  - [ ] **Gale 38 first.** Her prototype shows a bitt and a flush foredeck hatch, with no roller, windlass or anchor in sight.
+    Proposal: an anchor of about 20 kg, chain and rope stowed below that hatch, handled by hand and made fast to the bitt.
+    Find out how the line passes the bow fender without chafing. Look for photographs of the open hatch or ask the yard.
+    Keep the foredeck clear for the pilots.
+  - [ ] **Angler and Sport Cruiser.** Both have a bow roller. Check the makers' manuals of comparable boats for a windlass,
+    then add the anchor, the rode and its locker.
+  - [ ] **Bowrider and Jet 190.** Both have a lid over an anchor locker. Give the lid its hinge and stow a light anchor
+    with a short chain and rope inside.
+  - [ ] **Sloop 22 and Tiki 26.** Fit the gear during their [model refinement](#boat-model-refinements). On the catamaran
+    check a bridle between the bows.
+  - [ ] **Motor Yacht.** Find the arrangement for a 40 m yacht: anchors in hull pockets, heavy chain and a windlass each.
+    Her chain needs links and a depth limit of her own.
+  - [ ] **Leave out Thunder**, which is a test boat. Decide with the maintainer whether Spark 90 needs a small folding anchor.
+
+  Build each set in Saltwind from [real references](AGENTS.md#modeling-references) at all four levels, with the joints that the
+  game moves. Keep X, D-pad left and the anchor pad for all boats.
+  Check every boat in calm water, in wind and in a sea: letting go, lying to the anchor, dragging, hauling in, a change of boat
+  and the anchor light. New sounds need [approval](AGENTS.md#sound-approval). Extend `anchor_gear` and `water_anchor`.
 - [ ] **Extra Gale 38 liveries.** Keep the current Signal Red hull, matching upper helm,
   white wheelhouse and green aft pillars as the factory finish. Add optional schemes inspired by
   the launch photographs in [Safehaven Marine's builder's perspective](https://www.safehavenmarine.com/a-builders-perspective),
