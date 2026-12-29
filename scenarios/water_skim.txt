@@ -12,8 +12,8 @@ expect water_wakes == 2
 capture two.png
 until plane_speed > 34 15
 down Left
-until plane_float_contacts == 1 5
-wait 0.08
+until plane_float_wakes == 1 5
+expect plane_float_contacts == 1
 expect plane_grounded == 0
 expect water_wakes == 1
 capture single.png

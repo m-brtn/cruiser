@@ -815,6 +815,7 @@ struct VesselMotion {
     float m_rudder = 0.0f;   // -1 (to port) .. 1 (to starboard)
     float m_propPhase = 0;
     std::array<float, 2> m_otherPhases{}; // the other stern drive, or Angler's centre and starboard
+    HullSlam m_slam; // each vessel keeps its own port and starboard impacts
     EngineRevs m_revs; // crank speeds for the gauges and the sound
     float m_boatSpeed = 0.0f;  // m/s through the water, along its heading
     glm::vec2 m_wakeLoads{0.f}; // port and starboard inputs to the surface foam field
@@ -4037,6 +4038,7 @@ public:
         m_plane.pos = {16, -16};
         m_cockpit = false;
         m_strategy->restart();
+        m_resetWaterAudio = true;
         m_trails = {};
         if (archipelago().half && !m_manualGraphics) applyDistantScenery();
         m_strategy->paused = m_freeze = false;
@@ -5103,6 +5105,7 @@ public:
     }
 
     std::array<CayFlight::Contact, 4> m_soundContacts{};
+    bool m_resetWaterAudio = false;
 
     // The outboards of a craft of the fleet: three on the Angler, two on the Squall 33.
     unsigned craftOutboards(Vessel id) const { return id == Vessel::Bowrider ? m_craft.outboardCount() : 0u; }
@@ -5244,6 +5247,13 @@ public:
     }
 
     void updateVehicleAudio(audio::AudioSystem& mix, float dt) {
+        if (m_resetWaterAudio) {
+            // Different hulls can use the same voice slot and even the same profile.
+            for (auto* boat : {&m_audio.launch, &m_audio.cruiser, &m_audio.yacht})
+                for (auto& side : boat->bow) side.stop(mix);
+            for (auto& side : m_audio.floats) side.stop(mix);
+            m_resetWaterAudio = false;
+        }
         if (m_coldBoarding) {
             // Drop the previous bank even on a same-boat reset. Remember the cold
             // crank so a start on the very first frame still plays the starter.
@@ -5261,6 +5271,7 @@ public:
             m_tiltSound.silence(mix);
             return;
         }
+        m_audio.bank.load(mix);
         const auto touch = m_roof.advance(dt);
         m_craft.bimini.advance(dt);
         m_craft.gate.advance(dt);
@@ -5313,6 +5324,7 @@ public:
                 .cabin = aboardPlane && m_cockpit ? 1.f : 0.f};
             m_caySound.update(mix, {InboardSource{input, emitter, gain, distance}},
                               m_plane.cranking() ? m_plane.startTime : -1.f);
+            const float enclosure = flying() && m_cockpit && !m_drone ? 1.f : 0.f;
             for (unsigned i = 0; i < 2; ++i) {
                 auto& water = m_audio.floats[i];
                 const auto& keel = m_soundContacts[i];
@@ -5327,8 +5339,8 @@ public:
                 const auto point = hit.depth > 0 ? hit.point : m_plane.pos;
                 const glm::vec3 at(point.x, m_desc.level, point.y);
                 water.update(mix, i, VehicleAudio::Hull::Float, at, hit.depth, speed,
-                             glm::smoothstep(0.f, .115f, hit.depth), dt, glm::distance(eye, at),
-                             aboardPlane && m_cockpit);
+                             glm::smoothstep(0.f, .115f, hit.depth), dt, glm::distance(eye, at), enclosure,
+                             m_audio.bank, hit.sink, {}, HullVoice::Pontoon);
             }
         } else {
             m_caySound.silence(mix);
@@ -5365,7 +5377,26 @@ public:
             const auto kind = launch ? HullSound::Outboard : sport ? HullSound::Sport : HullSound::Yacht;
             const bool aboard = aboardBoat && m_model == id;
             const float demand = engineDemand(ship, id), load = std::abs(demand);
-            const float speed = std::abs(ship.m_boatSpeed);
+            // A hull sliding sideways also leaves the slow lap behind.
+            float speed = std::abs(ship.m_boatSpeed);
+            if (ship.m_sail && !ship.m_hull.IsInvalid()) {
+                const auto v = m_world->bodies().GetLinearVelocity(ship.m_hull);
+                speed = std::hypot(v.GetX() - m_bodyCurrent.x, v.GetZ() - m_bodyCurrent.z);
+            }
+            const bool heavy = !launch || pilot || m_craft.type == FleetBoat::Thunder;
+            const auto hullVoice = heavy                     ? HullVoice::Heavy
+                                   : spark                   ? HullVoice::Hollow
+                                   : jet || m_craft.rigged() ? HullVoice::Light
+                                                             : HullVoice::Standard;
+            // Both seated views share the same shelter. Estimate the opening
+            // from the panel's travel, excluding the release and latch motion.
+            float enclosure = 0.f;
+            if (aboard && m_riderView && !m_strategy && !m_drone && !m_transfer.active()) {
+                if (sport) enclosure = glm::mix(1.f, .35f, m_roof.slid);
+                else if (id == Vessel::Yacht) enclosure = 1.f;
+                else if (m_craft.type == FleetBoat::Squall)
+                    enclosure = glm::mix(1.f, .57f, RoofHatch::way(m_craft.hatch.share) / RoofHatch::travel);
+            }
             const float shaftMax = (launch  ? outboardPropSpeed
                                     : sport ? cruiserPropSpeed
                                             : yachtPropSpeed) *
@@ -5398,7 +5429,7 @@ public:
                                     : sport  ? point(1.55f, line, 3.f)
                                              : point(3.6f, line, 9.f);
                 audioBoat.bow[i].update(mix, i, kind, atSide, depth, speed, contact, dt, glm::distance(eye, atSide),
-                                        false);
+                                        enclosure, m_audio.bank, 0.f, ship.m_slam.sides()[i], hullVoice);
             }
 
             // The launch slot can switch between Angler's three outboards and a single engine.
@@ -6788,6 +6819,16 @@ public:
                           : m_cruiser ? m_audio.cruiser.impacts()
                                       : m_audio.launch.impacts());
         if (name == "float_splashes") return double(m_audio.floats[0].impacts + m_audio.floats[1].impacts);
+        if (name.starts_with("wave_")) {
+            const auto& sides = flying()    ? m_audio.floats
+                                : isYacht() ? m_audio.yacht.bow
+                                : m_cruiser ? m_audio.cruiser.bow
+                                            : m_audio.launch.bow;
+            if (name == "wave_lap") return std::max(sides[0].lap, sides[1].lap);
+            if (name == "wave_enclosure") return std::max(sides[0].enclosure, sides[1].enclosure);
+            if (name == "wave_strikes") return sides[0].strikes + sides[1].strikes;
+            if (name == "wave_returns") return sides[0].returns + sides[1].returns;
+        }
         if (name == "plane_ready") return double(m_planeReady);
         if (name == "plane_lod") return m_planeReady ? m_planeLod : -1;
         if (name == "plane_triangles")
@@ -6804,8 +6845,12 @@ public:
         if (name == "plane_heading") return m_plane.heading();
         if (name == "plane_pitch") return glm::degrees(m_plane.pitch);
         if (name == "plane_attack") return glm::degrees(m_plane.attack);
-        if (name == "plane_float_contacts")
-            return double((m_plane.contacts[0].depth > 0) + (m_plane.contacts[1].depth > 0));
+        if (name == "plane_float_contacts" || name == "plane_float_wakes") {
+            const unsigned wet = (m_plane.contacts[0].depth > 0) + (m_plane.contacts[1].depth > 0);
+            // Render statistics can lag the keel probes by one frame.
+            if (name == "plane_float_wakes" && wet != m_stats.waterWakes) return -1.;
+            return double(wet);
+        }
         if (name == "plane_wing_contacts")
             return double((m_plane.contacts[2].depth > 0) + (m_plane.contacts[3].depth > 0));
         if (name == "plane_stall") return double(m_plane.stall);
@@ -10622,8 +10667,12 @@ private:
                 if (m_strategy && !m_strategy->flying())
                     m_strategy->air.steer(f, &m_strategy->pilots[int(Vessel::Cruiser)].soundings());
                 f.step(dt / steps, surface, slope, crossSlope, [this](glm::vec2 p) { return waterAt(p); });
-                for (std::size_t j = 0; j < hits.size(); ++j)
+                for (std::size_t j = 0; j < hits.size(); ++j) {
+                    // The deepest point can come after the floats have arrested the descent.
+                    const float sink = std::max(hits[j].sink, f.contacts[j].sink);
                     if (f.contacts[j].depth > hits[j].depth) hits[j] = f.contacts[j];
+                    hits[j].sink = sink;
+                }
             }
             const float floor = bottomAt(f.pos) - m_desc.level;
             if (floor > -.03f && f.altitude < floor + .24f) f.stop(floor + .24f);
@@ -10739,6 +10788,7 @@ private:
     std::array<ParkedCraft, CruiserMenu::routeCount - CruiserMenu::jet> m_parked;
     bool m_warmEngines = false, m_coldBoarding = false;
     void boardEngines() {
+        m_resetWaterAudio = true;
         // A boat left at her berth is shut down, even if the skipper left
         // the key on. Tying up under power and resuming never come through here.
         m_keyOff = !m_warmEngines && !m_rescue && !m_strategy && atIgnition();
@@ -12936,7 +12986,12 @@ private:
             m_boatSpeed = jumped ? 0.0f : glm::dot(m_boat.position - m_trailFrom, heading) / float(passed);
         m_trailTime = sectionTime;
         m_trailFrom = m_boat.position;
-        if (selected && jumped) resetPropWash();
+        // Selection and graphics changes clear particles but leave the
+        // physical history of each Strategy hull and its falling water intact.
+        if (jumped) {
+            m_slam.reset();
+            if (selected) resetPropWash();
+        }
         if (selected) m_sprayDt = jumped ? 0.f : glm::clamp(float(passed), 0.f, 0.1f);
         if (m_sail && !jumped && passed > 0.0) {
             const bool pilot = m_craft.type == FleetBoat::Pilot;
@@ -13125,7 +13180,6 @@ private:
     IdleWater m_idleWater;
     AnchorWater m_anchorWater;
     SandCloud m_sand;
-    HullSlam m_slam;
     SlamBurst m_burst;
     const HullSlam::Impact& hardest() const {
         const auto& s = m_slam.sides();
@@ -13170,7 +13224,6 @@ private:
         m_idleWater.clear(*m_scene);
         m_anchorWater.clear(*m_scene);
         m_sand.clear(*m_scene);
-        m_slam.reset();
         m_burst.clear(*m_scene);
         for (auto id : {m_froth, m_crestSpray, m_bubbles, m_anchorDrops}) m_scene->restartParticles(id);
         m_wash.clear(*m_scene);
@@ -13537,7 +13590,7 @@ private:
         };
         if (!m_craft && m_model == Vessel::Bowrider && !m_strategy) swingLanyard(motion());
         if (!m_strategy) swingAerials(motion());
-        if (!m_strategy && !capsized()) m_slam.step(kTick, slamHull(), motion(), [&](glm::vec3 p) { return seaAt(p); });
+        if (!capsized()) m_slam.step(kTick, slamHull(), motion(), [&](glm::vec3 p) { return seaAt(p); });
         if (const auto mount = riderMount(); (m_craft || mount) && !capsized()) {
             const auto body = motion();
             if (mount) m_deckCamera.step(*mount, body, kHullCentre, kTick);

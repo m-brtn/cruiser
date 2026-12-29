@@ -125,3 +125,18 @@ The 18 mono WAVs in `outboard-tilt/` come from the [Saltwind outboard tilt colle
 They were generated with OpenAI Sound and edited for Cruiser: Saltbay. A recording of a Mercury 200 V6 guided the
 pitch only. The pitch of the Saltwind 115 is an estimate. Each boat has two pickups, two loops, two releases and
 two end stops. They share the sounds of a propeller entering and leaving the water.
+
+## Hull and float water
+
+The 32 WAVs in `hull-water/` come unchanged from Saltwind's
+[Hull and float water](https://github.com/m-brtn/saltmarsh/tree/66a6324fbb6f9613f645ecc432d0aac4c2afac97/Library/sounds/hull-water)
+collection. Saltwind edited OpenAI Sound effects for Cruiser: Saltbay. The crests, breaking
+sheets, scattered drops and falling water use filtered excerpts from Saltwind's
+[Open sea](https://github.com/m-brtn/saltmarsh/tree/746bb3bf72008b78b1b48ea010e733d358828905/Library/sounds/open-sea)
+and [Surf](https://github.com/m-brtn/saltmarsh/tree/746bb3bf72008b78b1b48ea010e733d358828905/Library/sounds/surf)
+collections.
+
+`Lap`, `Wash` and `Spray` each have two loops. The other clips cover wave crests, hull strikes,
+aircraft float contact and the spray that breaks away and falls back. All are 48 kHz mono PCM16.
+Run `python3 -B tools/assets/import_hull_water.py ../saltmarsh/Library --check` from the game
+root to verify the approved files. Omit `--check` to refresh them.

@@ -1639,7 +1639,7 @@ controls under **Audio → Listen**. For the Cay 172 on the water and in flight,
 
 Cruiser: Saltbay uses [Saltwind engine sounds](assets_src/sounds/CREDITS.md) for the outboards,
 waterjets, Sport Cruiser, Pilot and Cay 172. Quench's `EngineSynth` still powers the yacht,
-Thunder and the sailing auxiliaries. `WaterFlow` handles hull and float contact separately.
+Thunder and the sailing auxiliaries. [HullWaterSound](src/sections/HullWaterSound.h) handles water against the hull or floats.
 Build the game and start the fleet on a 16 km map with
 
 ```sh
@@ -1672,13 +1672,6 @@ and the speed of the single shaft, up to 1340 rpm. Both onboard cameras are on t
 As an approximation, both use the **Helm** sound from inside the wheelhouse. Switch to chase
 view for **Outside**, with more exhaust and propeller wash near the stern.
 
-Each bow shoulder and float has its own spatial water source. Local immersion and speed drive
-continuous flow, while wave entry, skimming a wingtip and landing produce transient splashes.
-The cockpit attenuates spray. On Sport Cruiser, `streamGain` trims the steady flow and
-`sprayGain` softens splash hiss while preserving bubble resonance and the low impact.
-`WaterFlow::Texture::Rolling` provides short overlapping ripples.
-Most bubble sounds follow individual wave entries, with sparse bubbles in steady flow.
-The bow layer recedes as speed rises. The bow voices trigger a damped hull impact on wave entry.
 For the yacht, `EngineSynth` estimates slip by comparing water speed along each shaft with
 the theoretical advance at an assumed pitch of 2.85 m per turn. None of these settings changes thrust.
 
@@ -1691,6 +1684,34 @@ for model in sport bowrider yacht cay172; do
         --audio-capture "$PWD/build/${model}.wav"
 done
 ```
+
+#### Listen to the water
+
+Each bow shoulder or float has a separate spatial source. With the key off in flat water,
+listen for small, irregular taps on the sides. In chop, a fresh crest makes a short slap as
+the water rises. The lap fades between 0.55 and 3 m/s through the water (about 1–5.8 knots),
+even in reverse or a sideways slide. At speed the continuous rush and spray follow immersion.
+The outboard tilt mechanism has its own sounds.
+
+A hard entry sets the hull ringing as a sheet of water breaks away. The droplets scatter and
+fall back in stages. [SlamFlight](src/sections/SlamFlight.h) gives the spray and its sound
+the same flight times. On Cay 172, forward speed drives the rush. The descent of each float
+or wingtip at first contact determines the impact. After lift-off only the last spray dies away.
+
+The [32 Saltwind clips](assets_src/sounds/CREDITS.md#hull-and-float-water) include alternate
+takes for successive hits. Squall 33, Bowrider and Angler use the standard response. The yacht,
+Sport Cruiser, Pilot and Thunder have a deeper, heavier response. Jet 190, Sloop and Tiki have
+a lighter one. Spark 90 has a short hollow resonance. Cay 172 uses a separate float sound.
+
+Use **V** to compare the sound outside and aboard. A cabin softens the spray more than the
+low thump. On Squall 33 and Sport Cruiser, opening the hatch or sliding roof lets more of
+the spray through. Both views on Pilot's flybridge stay outdoors. The speed limits for
+lapping, the hull responses and the amount of shelter are listening estimates.
+
+Run `ctest --preset release -R '^(wave_contact|hull_water_sound|water_wave_sound)$'` after
+building the tests. For two hard entries, use the recording command above with `--isles`
+and [isles_slam.txt](scenarios/isles_slam.txt). For a quiet drop with the engines off,
+use [water_wave_sound.txt](scenarios/water_wave_sound.txt) without `--isles`.
 
 #### Listen to Bowrider
 

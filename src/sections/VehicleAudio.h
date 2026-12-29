@@ -1,8 +1,10 @@
 #pragma once
 
+#include "HullWaterSound.h"
+
 #include <cmath>
 #include <quench/audio/EngineSynth.h>
-#include <quench/audio/WaterFlow.h>
+#include <quench/physics/HullSlam.h>
 
 #include <array>
 #include <glm/common.hpp>
@@ -109,22 +111,28 @@ struct VehicleAudio {
             }
         }
     };
+    WaveBank bank;
     struct Water {
-        std::shared_ptr<quench::audio::WaterFlow> source;
+        std::shared_ptr<HullWaterSound> source;
         quench::audio::SoundHandle handle{};
-        float previous = 0, rate = 0, agitation = 0, cooldown = 0;
-        unsigned impacts = 0;
+        WaveContact waves;
+        HullVoice profile = HullVoice::Standard;
+        float lap = 0, enclosure = 0;
+        unsigned impacts = 0, strikes = 0, returns = 0;
 
         void stop(quench::audio::AudioSystem& mix) {
             if (source) mix.stop(handle, .06f);
             source.reset();
-            rate = agitation = cooldown = 0;
+            waves = {};
+            lap = enclosure = 0;
         }
 
-        // Change in local immersion measures wave entry even at anchor. Use a
-        // short attack for a new crest, then wait for the pressure to unload.
         void update(quench::audio::AudioSystem& mix, unsigned side, Hull kind, glm::vec3 at, float depth, float speed,
-                    float contact, float dt, float distance, bool inside) {
+                    float contact, float dt, float distance, float cabin, const WaveBank& bank, float sink,
+                    const quench::HullSlam::Impact& slam, HullVoice voice) {
+            if (voice != profile) stop(mix);
+            profile = voice;
+            if (!bank.ready) return;
             const bool yacht = kind == Hull::Yacht;
             const bool sport = kind == Hull::Sport;
             const bool launch = kind == Hull::Outboard;
@@ -132,8 +140,7 @@ struct VehicleAudio {
                 stop(mix);
                 return;
             }
-            const float cabin = inside ? .34f : 1.f;
-            const float volume = waterGain * cabin *
+            const float volume = waterGain *
                                  (yacht   ? .88f
                                   : sport ? glm::mix(.61f, .46f, glm::smoothstep(2.f, 9.f, speed))
                                           : .53f) *
@@ -148,11 +155,9 @@ struct VehicleAudio {
             if (!source || !mix.alive(handle)) {
                 const float size = yacht ? 1.f : sport ? .43f : launch ? .23f : .05f;
                 const unsigned seed = (yacht ? 311u : sport ? 619u : launch ? 479u : 41u) + side * 107u;
-                using Flow = quench::audio::WaterFlow;
                 const float stream = yacht ? .44f : sport ? .49f : launch ? .57f : .52f;
-                const float spray = yacht ? .28f : sport ? .30f : launch ? .39f : .46f;
-                source = std::make_shared<Flow>(size, seed, stream, spray, Flow::Texture::Rolling);
-                previous = depth;
+                source = std::make_shared<HullWaterSound>(bank, HullStream(size, stream, seed), side, voice, cabin);
+                waves = {};
                 handle = mix.playGenerator(
                     source,
                     {.bus = mix.bus("effects"), .volume = volume, .fadeIn = .1f, .spatial = true, .emitter = emitter});
@@ -160,32 +165,15 @@ struct VehicleAudio {
                 mix.setEmitter(handle, emitter);
                 mix.setVolume(handle, volume);
             }
-            const float wet = yacht   ? glm::smoothstep(-.65f, .05f, depth)
-                              : sport ? glm::smoothstep(-.77f, -.30f, depth)
-                                      : contact;
-            const float run = glm::smoothstep(0.f, yacht ? 4.f : sport ? 12.f : 25.f, speed);
-            if (dt > .0001f) {
-                const float entry = glm::clamp((depth - previous) / dt, -8.f, 8.f);
-                const float last = rate;
-                rate += (entry - rate) * (-std::expm1(-dt * 27.f));
-                // Let the hiss recede as the chine unloads after each crest.
-                const float activity = glm::smoothstep(.02f, yacht ? .68f : .95f, sport ? rate : std::abs(rate));
-                agitation += (activity - agitation) * (-std::expm1(-dt * (activity > agitation ? 14.f : 4.f)));
-                cooldown = std::max(0.f, cooldown - dt);
-                const bool touchdown = kind == Hull::Float && previous <= 0.f && depth > 0.f && speed > 3.f;
-                const float threshold = yacht ? .15f : .27f;
-                if (cooldown == 0.f && (touchdown || (last < threshold && rate >= threshold && wet > .08f))) {
-                    const float strength =
-                        touchdown ? .5f + .5f * run
-                                  : wet * (.27f + .26f * run + .52f * glm::smoothstep(threshold, 1.45f, entry));
-                    source->splash(strength * (touchdown ? 1.f : sport ? .68f : yacht ? .56f : .74f));
-                    cooldown = yacht ? .32f : .23f;
-                    ++impacts;
-                }
-            }
-            previous = depth;
-            const float flow = sport ? contact * (.65f + .35f * agitation) : contact;
-            source->setFlow(speed * flow, wet * agitation);
+            const auto levels = waves.step(dt, {speed, depth, contact, kind == Hull::Float, sink,
+                                                slam.count, slam.speed, slam.volume, slam.age});
+            lap = levels.lap;
+            enclosure = cabin;
+            if (levels.strike > 0) ++strikes;
+            if (levels.thrown > 0) ++returns;
+            if (levels.strike > 0 || levels.crest > 0) ++impacts;
+            const float flow = sport ? contact * (.65f + .35f * levels.chop) : contact;
+            source->update(levels, speed, contact, flow, cabin);
         }
     };
     struct Boat {

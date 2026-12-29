@@ -41,6 +41,7 @@ struct CayFlight {
     struct Contact {
         glm::vec2 point{0};
         float depth = 0;
+        float sink = 0; // m/s down at the wet point, before water support changes the motion
     };
     // Port and starboard keels followed by port and starboard wingtips.
     std::array<Contact, 4> contacts{};
@@ -143,10 +144,15 @@ struct CayFlight {
         if (altitude > surface + 6.f) return;
         const auto body = glm::mat3_cast(attitude);
         const auto probe = [&](Contact& hit, glm::vec3 local) {
-            const auto offset = body * (local - glm::vec3(0, cg, 0));
+            const auto arm = local - glm::vec3(0, cg, 0);
+            const auto offset = body * arm;
             const glm::vec2 at = pos + glm::vec2(offset.x, offset.z);
             const float depth = height(at) - (altitude + cg + offset.y);
-            if (depth > hit.depth) hit = {at, depth};
+            if (depth > hit.depth) {
+                const glm::vec3 omega{-pitchRate, -yawRate, rollRate};
+                const float down = -climb - (body * glm::cross(omega, arm)).y;
+                hit = {at, depth, std::max(0.f, down)};
+            }
         };
         for (int i = 0; i < 2; ++i) {
             const float side = i == 0 ? 1.f : -1.f;

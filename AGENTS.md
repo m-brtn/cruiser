@@ -353,6 +353,25 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   onboard views, at noon, at dusk and by moonlight, and in medium quality at 960 x 540, where the pattern shows first.
 - Measure the frame during a blow with nothing else on the graphics card. Run isles_slam.
 
+## Water against the hull
+
+- For new and updated boats and floatplanes, use the [hull-water-sound skill](.agents/skills/hull-water-sound/SKILL.md)
+  and the [sound approval rule](#sound-approval). Fit the contact points on both sides. Choose the hull response from
+  mass and construction separately. Compare a heavy hull, a light one and a hollow shell on the same blow.
+- In still water listen for faint taps. In chop let local immersion set the rhythm. Fade the entire lapping sound
+  as speed through water builds ahead or astern. Keep the steady rush, spray and separate tilt effects.
+  Check for pitched bubbles in the stream itself.
+- Use one strike per side per `HullSlam` blow. Keep the hull resonance, breaking spray and falling water distinct.
+  Share the return times with the visible sheet through `SlamFlight.h`. On floats use the descent at each wet point
+  before the plane settles. Check a single float, a wingtip, takeoff and both gentle and hard landings.
+- Listen from chase and both onboard views. An open helm stays outdoors. In a cabin soften the spray and keep
+  the blow through the hull. Follow the actual opening of the roof or hatch. Check mid-travel and a change of craft.
+- Listen to a sequence of blows without the engine. Avoid adjacent repeats in each layer. Keep the attack on
+  contact. If a hollow hull rings like plastic, compare at matched loudness and change the resonance and decay.
+  Turning down the whole strike can hide the problem and lose the weight of the blow.
+- Run `wave_contact`, `hull_water_sound`, `water_wave_sound`, `water_audio`, `strategy_audio` and `isles_slam`. Listen with engines off,
+  at idle, under way and coasting. Check silence on pause and no repeated impact on resume.
+
 ## Ignition and water at idle
 
 - At a boat helm I, the left stick button and the touch switch operate the whole bank. Keep Thunder out of this

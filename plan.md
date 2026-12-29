@@ -143,11 +143,11 @@ drives on the speedboat when sizing per-engine state and effects.
 
   [Trim today](README.md#trim-and-heel-under-way) · [The legs](src/sections/TwinDrive.h) · [Rules](AGENTS.md#propulsion-and-running-trim-on-a-new-boat)
 
-- [ ] **Rework the background wave splashes.** Listen to waves against the hull with the engine off,
-  at idle and under way. Vary the timing and strength with wave contact so repeated splashes sound natural.
-  Keep the steady rush of water past the hull and the separate outboard tilt splashes unchanged.
+- [x] **Rework the background wave splashes.** At rest and in chop each side follows the local water.
+  The lap fades with speed. Hull and float strikes, breaking spray and falling water follow each entry.
+  The steady rush and the separate tilt splashes remain.
 
-  [Water sounds](src/sections/VehicleAudio.h) · [Listen to the fleet](README.md#listen-to-the-fleet) · [Tilt sounds](scenarios/water_tilt_sound.txt)
+  [Listen to the water](README.md#listen-to-the-water) · [Contact](src/sections/WaveContact.h) · [Sound rules](AGENTS.md#water-against-the-hull)
 
 - [ ] **Rain, runoff and working wipers across the fleet.** After the new boats, start at the helm of
   Sport Cruiser. Extend [the shared drops](README.md#water-on-the-boats) in [BoatWater.h](src/sections/BoatWater.h)
