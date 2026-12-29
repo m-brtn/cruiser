@@ -62,25 +62,28 @@ relative light transmission through the plies in alpha. The mesh remains opaque
 and double-sided. The same Saltwind terms apply to all eight maps.
 
 The 4096 × 1024 sRGB `marine_console.png` is the [Saltwind dual helm](https://github.com/m-brtn/saltmarsh/blob/main/Library/helm_faces.py).
-It contains Pilot and earlier Angler displays, the radio faceplate, lockstitch and blind stamp
+It contains earlier Pilot and Angler displays, the radio faceplate, lockstitch and blind stamp
 for the wheelhouse covers, shared Jet 190 dial scales, numeral masks and the original
 registration art at native resolution. It ships
 under the same terms as the boat packs, without font files. See the [UV layout](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/profile.json).
 
-Pilot's two helms share the 2048 × 1024 sRGB `marine_pilot_tach.png` from the same
-artist, generator and terms. The PORT and STBD legends use Avenir Next Bold.
+Pilot's two helms share the 2048 × 1024 sRGB [tachometer sheet](https://github.com/m-brtn/saltmarsh/blob/97f49ea3527704e8a738a13bbc2769ac7402422a/Library/helm_faces.py)
+`marine_pilot_tach.png` from the same artist under the same terms. Each 1024 px
+square covers a 104 mm face. The PORT and STBD legends use Avenir Next Bold.
 The DIN Alternate Bold numerals mark a 0–3000 rpm scale based on the
 [VDO SingleViu tachometer](https://vdo-instruments.com/product/singleviu-3-1-8in-80mm-3000rpm-tachometer-retail-pack-with-harness/).
 Each station has one tachometer per engine. The bezels and installation follow the
 [ViewLine 110 mm instructions](https://www.amz-eshop.com/storage/size-guide/pdfs/en/Veratron%20ViewLine%20Tachometer%20110mm%20manual.pdf#page=3).
 Jet 190 keeps its own drive scale.
 
-The original Saltwind `marine_pilot_chart.png` shares a 2048 × 1024 sRGB sheet
-between the VHF, handset, switches, plotter and its live readouts. Saltwind also
+The [Saltwind chart and radio sheet](https://github.com/m-brtn/saltmarsh/blob/97f49ea3527704e8a738a13bbc2769ac7402422a/Detail/Surfaces/Marine/pilot_chart.py)
+`marine_pilot_chart.png` carries the artwork for the VHF, handset, switches,
+plotter and its live readouts in 2048 × 1024 sRGB pixels. Saltwind also
 made the two pairs of seamless colour and normal maps `marine_pilot_grit_{a,n}.png`
 and `marine_pilot_sole_{a,n}.png` for the working deck and cabin floor. They use
 the same terms as the marine finishes above. The grain, inlays and textured paint
-come from height fields in millimetres. See [Pilot](../../devlog/2026-12-29.md#pilot)
+come from [height fields in millimetres](https://github.com/m-brtn/saltmarsh/blob/97f49ea3527704e8a738a13bbc2769ac7402422a/Detail/Surfaces/Marine/pilot_surfaces.py).
+See [Pilot](../../devlog/2026-12-29.md#pilot)
 for the materials, reference sizes and notes on their installation.
 
 [Saltwind analogue scales](https://github.com/m-brtn/saltmarsh/blob/main/Library/helm_scales.py)
@@ -183,10 +186,12 @@ has the racing stripes above the blue name on its sheet.
 [Apex and Mint](https://github.com/m-brtn/saltmarsh/blob/bc70990/Detail/Surfaces/Liveries/squall-apex.svg)
 share a sheet with two ink colours set in the original Avenir Next Bold Italic.
 
-Pilot's `pilot-carbon.png` contains four 2048 × 512 side elevations for Carbon,
+Pilot's [`pilot-carbon.png`](https://github.com/m-brtn/saltmarsh/blob/97f49ea3527704e8a738a13bbc2769ac7402422a/Detail/Surfaces/Liveries/pilot-carbon.svg)
+contains four 2048 × 512 side elevations for Carbon,
 Marigold, Breakwater and Sea Green. The wheelhouse roof picks up its colour
 from each elevation. The five finishes share the 2048 × 512 Arial Bold
-wheelhouse print in `pilot-sign.png` and the fleet registration sheet on each
+[wheelhouse print](https://github.com/m-brtn/saltmarsh/blob/97f49ea3527704e8a738a13bbc2769ac7402422a/Detail/Surfaces/Liveries/pilot-sign.svg)
+in `pilot-sign.png` and the fleet registration sheet on each
 bow. Both sides read left to right. No font files ship with the game.
 
 From the catalog root, run `sh Detail/Surfaces/Liveries/export.sh /absolute/path/to/cruiser/assets_src/materials/liveries`
