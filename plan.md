@@ -119,7 +119,8 @@ Prepare each for [rain and wipers](AGENTS.md#preparing-boats-for-rain-and-wipers
 [boat-water skill](.agents/skills/boat-water/SKILL.md). A new boat can sail with the shared drops before she gets running water.
 Verify [both onboard views](AGENTS.md#onboard-cameras) and check that each engine has
 its own [matching tachometer and sound source](AGENTS.md#multi-engine-helms).
-Follow the rules for [propulsion and running trim](AGENTS.md#propulsion-and-running-trim-on-a-new-boat)
+Follow the rules for [propulsion and running trim](AGENTS.md#propulsion-and-running-trim-on-a-new-boat), take her through the
+[running-trim skill](.agents/skills/running-trim/SKILL.md)
 and [ignition and idle water](AGENTS.md#ignition-and-water-at-idle). Allow for all four
 drives on the speedboat when sizing per-engine state and effects.
 
