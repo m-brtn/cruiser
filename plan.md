@@ -146,13 +146,13 @@ drives on the speedboat when sizing per-engine state and effects.
     check a bridle between the bows.
   - [ ] **Motor Yacht.** Find the arrangement for a 40 m yacht: anchors in hull pockets, heavy chain and a windlass each.
     Her chain needs links and a depth limit of her own.
-  - [ ] **Leave out Thunder**, which is a test boat. Decide with the maintainer whether Spark 90 needs a small folding anchor.
+  - **Leave out Thunder and Spark 90.** One is a test boat, the other a jet ski.
 
   Build each set in Saltwind from [real references](AGENTS.md#modeling-references) at all four levels, with the joints that the
   game moves. Keep X, D-pad left and the anchor pad for all boats.
   Check every boat in calm water, in wind and in a sea: letting go, lying to the anchor, dragging, hauling in, a change of boat
   and the anchor light. New sounds need [approval](AGENTS.md#sound-approval). Extend `anchor_gear` and `water_anchor`.
-- [ ] **A horn for every boat.** No boat the player drives can sound one yet. The only horn in the game belongs to the launch
+- [ ] **A horn for every boat.** Spark 90 is a jet ski and goes without. No boat the player drives can sound one yet. The only horn in the game belongs to the launch
   in [Dead Reckoning](scenarios/passages/dead_reckoning.txt).
   - [ ] **Choose the horn for each boat from makers' manuals**: a compact electric horn, a pair of trumpets, an air horn or a
     ship's whistle on Motor Yacht. Small boats without a fitted horn can carry a hand-held one. Follow the pitch and loudness
