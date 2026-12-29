@@ -935,6 +935,13 @@ public:
                 material.wetness = material.snow = 0.f;
                 return;
             }
+            if (name == "29 | Instrument print" && path.starts_with("aircraft/") && m_panelSurface) {
+                // Dials, legends and radios. The readings come with the instance (updateFlight).
+                material.surface = m_panelSurface;
+                material.params[1].w = BridgeDisplay::cayPage;
+                material.wetness = material.snow = 0.f;
+                return;
+            }
             const bool screen = squall && name == "Cruiser / Screen";
             if (!path.starts_with("saltmarsh/"))
                 gloss::finish(material);
@@ -3923,6 +3930,7 @@ public:
         f.rollRate = f.pitchRate = f.yawRate = 0;
         f.throttle = .72f;
         f.afloat = f.stall = f.grounded = false;
+        m_dials.reset();
         cameraCut = true;
         return true;
     }
@@ -4064,6 +4072,7 @@ public:
         useVessel(Vessel::Cruiser);
         (void)m_scene->setParticles(m_froth, frothDesc());
         m_plane = {};
+        m_dials.reset();
         m_plane.pos = {16, -16};
         m_cockpit = false;
         m_strategy->restart();
@@ -4660,16 +4669,6 @@ public:
             flightDisplay(m_plane, display, mobile, m_cockpit, m_planeReady, m_detailHud);
             const float extra = (m_detailHud ? 101.f : 61.f) + (!m_plane.ignition || m_plane.cranking() ? 20.f : 0.f);
             reserved[used++] = {display.at(-132, m_cockpit ? -34 : -extra), display.at(132, m_cockpit ? extra : 37)};
-            if (m_cockpit && m_planeReady) {
-                const auto size = ImGui::GetIO().DisplaySize;
-                const auto pose = m_plane.pose(m_desc.level);
-                const auto beacon = m_strategy ? m_boat.position
-                                    : m_isles  ? mooring()
-                                               : glm::vec2(m_saltbayBase.x, m_saltbayBase.z);
-                cayStack(m_plane, *draw, openSea() ? "BOAT" : "SALT", beacon - m_plane.pos, [&](glm::vec3 local) {
-                    return camera.project(glm::vec3(pose * glm::vec4(local, 1)), {size.x, size.y});
-                });
-            }
         }
         const bool passenger = m_craft.type == FleetBoat::Thunder || m_craft.rigged(); // no instruments on board
         if (!m_rescue && !m_car && !flying() && (!m_riderView || passenger)) {
@@ -10991,6 +10990,7 @@ private:
 
     void startFlight() {
         m_plane = {};
+        m_dials.reset();
         m_plane.parkEngine();
         m_planeReady = false;
         m_follow = true;
@@ -11053,6 +11053,7 @@ private:
     void resetStrategyPlane() {
         const auto position = strategy::refloatPlane(m_plane.pos, archipelago());
         m_plane = {};
+        m_dials.reset();
         m_plane.pos = position;
         m_strategy->air = {};
     }
@@ -11166,7 +11167,7 @@ private:
             const auto& next = m_scans->model(m_aircraft[desired]);
             if (next.ready() && !next->parts().empty() && next->skins().size() == 1 &&
                 std::ranges::all_of(next->textures(), [](const auto& map) { return map.ready(); }) &&
-                m_rig.animate(f, next->skins()[0])) {
+                m_rig.animate(f, m_dials, next->skins()[0])) {
                 if (m_planeReady) m_scans->setVisible(m_aircraft[previous], false);
                 m_planeLod = desired;
                 m_planeReady = true;
@@ -11209,16 +11210,22 @@ private:
             strikeBay(f, before, std::max(floor + .24f, surface), dt);
         }
         m_soundContacts = hits;
+        const auto station = m_strategy ? m_boat.position
+                             : m_isles  ? mooring()
+                                        : glm::vec2(m_saltbayBase.x, m_saltbayBase.z);
+        m_dials.update(f, dt, station - f.pos, float(timeOfDay()), m_clock);
         const glm::mat4 pose = f.pose(m_desc.level);
-        if (m_planeReady && !model->skins().empty() && m_rig.animate(f, model->skins()[0])) {
+        if (m_planeReady && !model->skins().empty() && m_rig.animate(f, m_dials, model->skins()[0])) {
             m_scans->setTransform(id, pose, cameraCut || previous != m_planeLod);
             m_scans->setJointPalette(id, 0, m_rig.palette, cameraCut || previous != m_planeLod);
+            const float dimmer = m_night ? 1.f : glm::smoothstep(-2.f, 8.f, -m_elevation);
+            m_scans->setInstanceColor(id, glm::vec4(1), m_dials.readings(f, openSea(), dimmer));
             m_scene->setVisible(m_propellerExposure, f.spinning());
             if (f.spinning()) {
                 // Hold the last exposure on pause. Open immediately on a slow
                 // frame and recover gradually to avoid flicker at variable FPS.
                 if (dt > 0) m_shutterTime = std::max(dt, m_shutterTime * std::exp(-dt * 5.f));
-                const auto pivot = -glm::vec3(model->skins()[0].inverseBindMatrices[7][3]);
+                const auto pivot = -glm::vec3(model->skins()[0].inverseBindMatrices[CayRig::propeller][3]);
                 m_scene->setTransform(m_propellerExposure, glm::translate(pose, pivot));
                 m_scene->setInstanceColor(m_propellerExposure, glm::vec4(1), f.propExposure(m_shutterTime));
             }
@@ -11565,6 +11572,7 @@ private:
     void parkAircraft() {
         const auto& berth = mooringOf(7);
         m_plane = {};
+        m_dials.reset();
         m_plane.parkEngine();
         m_plane.pos = berth.at;
         m_plane.yaw = glm::radians(180.f + berth.yaw);
@@ -14452,6 +14460,7 @@ private:
     DeckLook m_deckLook;
     CayFlight m_plane;
     CayRig m_rig;
+    CayDials m_dials;
     InstanceId m_propellerExposure{};
     float m_shutterTime = 0.f;
     std::array<ModelInstanceId, 4> m_aircraft{};

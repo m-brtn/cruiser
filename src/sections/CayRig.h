@@ -1,8 +1,10 @@
 #pragma once
+#include "CayDials.h"
 #include "CayFlight.h"
 #include <array>
 #include <glm/gtc/quaternion.hpp>
 #include <quench/render/SceneAssets.h>
+#include <string_view>
 
 namespace demo {
 // The cooker merges primitives by material. Single-weight joints preserve the original hinges.
@@ -12,8 +14,31 @@ struct CayRig {
     // A single 16 x 8 x 16 grid follows the airframe. Keep the whole
     // span clear of the last cell, including the 0.3-cell sample bias.
     static constexpr float exteriorProbeSpacing = .95f;
-    static constexpr int compass = 32, count = compass + 1;
-    static constexpr int post = 25, link = 27, lead = 28, hoist = 30;
+    // The channels in the order of tools/assets/rig_cay.py. The far levels leave out the parts of the panel and keep
+    // their joints.
+    enum Joint {
+        aileron, flap = 2, elevator = 4, rudder = 6, propeller, waterRudder,
+        yoke = 10, post = 12, link = 14, lead, hoist = 17,
+        compass = 19, throttle, mixture, key, flapLever, pedals, rudderLever = 26,
+        ring, ball, card, turn, slip,
+        airspeed, hundreds, thousands, climb, tachometer, bearing, hour, minute, second,
+        suction, ammeter, carburettor, fuelLeft, fuelRight, oilTemperature, oilPressure,
+        count
+    };
+    static constexpr std::array<std::string_view, count> names{
+        "Aileron_L", "Aileron_R", "Inboard_flap_L", "Inboard_flap_R", "Elevator_L", "Elevator_R",
+        "Rudder", "Propeller_blades", "Water_rudder_L", "Water_rudder_R",
+        "Yoke0", "Yoke1", "Water_post_L", "Water_post_R", "Rudder_tie_bar",
+        "Steering_lead_L", "Steering_lead_R", "Lift_pendant_L", "Lift_pendant_R",
+        "Compass_card", "Throttle", "Mixture", "Ignition_key", "Flap_lever", "Pedals_L", "Pedals_R",
+        "Water_rudder_lever", "Attitude_ring", "Attitude_ball", "Heading_card", "Turn_aircraft", "Slip_ball",
+        "Hand_airspeed", "Hand_hundreds", "Hand_thousands", "Hand_climb", "Hand_tachometer", "Hand_bearing",
+        "Hand_hour", "Hand_minute", "Hand_second", "Hand_suction", "Hand_ammeter", "Hand_carburettor",
+        "Hand_left", "Hand_right", "Hand_oil_temperature", "Hand_oil_pressure"};
+    static constexpr bool panel(int joint) { return joint >= compass; }
+    // Travel of the controls in the cabin. The rudder lever's swing and the mixture's pull are estimates.
+    static constexpr float wheelDegrees = 62.f, wheelTravel = .055f, throttleTravel = .072f, mixtureTravel = .058f,
+                           flapNotch = .0105f, pedalDegrees = 12.f, leverDegrees = 46.f;
     static constexpr float throwDegrees = 32.f, liftDegrees = 71.f;
 
     // Retain the section of a wire while its free end follows the
@@ -26,22 +51,17 @@ struct CayRig {
     }
 
     std::array<M, count> palette;
-    bool animate(const CayFlight& f, const quench::assets::ModelSkin& skin) {
+    bool animate(const CayFlight& f, const CayDials& d, const quench::assets::ModelSkin& skin) {
         if (skin.joints.size() != count || skin.inverseBindMatrices.size() != count) return false;
         constexpr V x{1, 0, 0}, z{0, 0, 1};
         const auto rotation = [](float degrees, V axis) {
             return glm::rotate(M(1), glm::radians(degrees), glm::normalize(axis));
         };
         // Check the channel order in the exported asset before applying the palette.
-        if (skin.joints[0] != "Cay_Aileron_L" || skin.joints[7] != "Cay_Propeller_blades" ||
-            skin.joints[8] != "Cay_Water_rudder_L" || skin.joints[9] != "Cay_Water_rudder_R" ||
-            skin.joints[10] != "Cay_Yoke0" || skin.joints[11] != "Cay_Yoke1" ||
-            skin.joints[13] != "Cay_Dial0" || skin.joints[24] != "Cay_Gauge_09" ||
-            skin.joints[post] != "Cay_Water_post_L" || skin.joints[post + 1] != "Cay_Water_post_R" ||
-            skin.joints[link] != "Cay_Rudder_tie_bar" || skin.joints[lead] != "Cay_Steering_lead_L" ||
-            skin.joints[lead + 1] != "Cay_Steering_lead_R" || skin.joints[hoist] != "Cay_Lift_pendant_L" ||
-            skin.joints[hoist + 1] != "Cay_Lift_pendant_R" || skin.joints[compass] != "Cay_Compass_card")
-            return false;
+        for (int i = 0; i < count; ++i)
+            if (!std::string_view(skin.joints[i]).starts_with("Cay_") ||
+                std::string_view(skin.joints[i]).substr(4) != names[i])
+                return false;
 
         // A post turns in two bearings. Only the foil can retract about
         // the pin below them. The identical aft cranks form a parallelogram.
@@ -53,13 +73,13 @@ struct CayRig {
         for (int i = 0; i < 2; ++i) {
             const float s = i == 0 ? 1.f : -1.f;
             // Port (+X) goes down in a right roll. Rotate about the swept hinge, not the world axes.
-            palette[i] = rotation(-s * f.aileron * 21.f, {1, s * .026f, s * .067f});
-            palette[2 + i] = rotation(-f.flap, {1, s * .025f, -s * .011f});
-            palette[4 + i] = rotation(f.elevator * 24.f, {1, s * .011f, -s * .021f});
+            palette[aileron + i] = rotation(-s * f.aileron * 21.f, {1, s * .026f, s * .067f});
+            palette[flap + i] = rotation(-f.flap, {1, s * .025f, -s * .011f});
+            palette[elevator + i] = rotation(f.elevator * 24.f, {1, s * .011f, -s * .021f});
             palette[post + i] = steer;
-            palette[8 + i] = steer * lift;
+            palette[waterRudder + i] = steer * lift;
             const V hinge = pivot(post + i);
-            if (glm::distance(pivot(8 + i), hinge) > .00001f) return false;
+            if (glm::distance(pivot(waterRudder + i), hinge) > .00001f) return false;
             const V control{s * .103f, crank.y, 0};
             const V run = hinge - pivot(lead + i);
             const V tiller = run + glm::mat3(steer) * control;
@@ -71,18 +91,32 @@ struct CayRig {
             const V haul = glm::mat3(lift) * tab - guide;
             if (!(glm::length(tab - guide) > .01f && glm::length(haul) > .01f)) return false;
             palette[hoist + i] = glm::translate(M(1.f), change) * steer * reach(tab - guide, haul);
-            palette[10 + i] = glm::translate(M(1), z * (-.055f * f.elevator)) * rotation(f.aileron * 62.f, z);
+            palette[yoke + i] = glm::translate(M(1), z * (-wheelTravel * f.elevator)) *
+                                rotation(f.aileron * wheelDegrees, z);
+            // One bar carries both left pedals, the other both right ones. The pressed side goes forward.
+            palette[pedals + i] = rotation(-s * f.rudder * pedalDegrees, x);
         }
-        palette[6] = rotation(26.f * f.rudder, {0, 1, -.53f});
+        palette[rudder] = rotation(26.f * f.rudder, {0, 1, -.53f});
         // Retract both opaque blades inside the independent spinner while
         // the shutter is visible. Keep the normal transform invertible.
-        palette[7] = f.spinning() ? glm::scale(M(1), V(.04f)) : glm::rotate(M(1), f.prop, z);
-        palette[12] = glm::translate(M(1), z * (.072f * f.throttle));
-        const float kts = f.speed * 1.94384f, feet = f.altitude * 3.28084f;
-        const float airspeed = kts * 2.25f, tach = f.rpm * .09f, alt = feet * .36f, vsi = f.climb * 12.f;
-        const float angles[]{airspeed, tach, tach, f.heading(), vsi, alt, tach, airspeed, f.heading(), alt, tach};
-        for (int i = 0; i < 11; ++i) palette[13 + i] = rotation(angles[i], z);
-        palette[24] = glm::rotate(M(1), -f.bank, z);
+        palette[propeller] = f.spinning() ? glm::scale(M(1), V(.04f)) : glm::rotate(M(1), f.prop, z);
+        palette[throttle] = glm::translate(M(1), z * (throttleTravel * f.throttle));
+        palette[mixture] = glm::translate(M(1), z * (-mixtureTravel * (1.f - d.mixture)));
+        palette[key] = rotation(d.key, z);
+        palette[flapLever] = glm::translate(M(1), V(0, -flapNotch * d.flaps, 0));
+        palette[rudderLever] = rotation(-leverDegrees * (1.f - f.floatRudder), x);
+        // The horizon stays level: its ring and ball roll against the airframe, and the ball turns down as the nose
+        // comes up.
+        palette[ring] = rotation(-d.bank, z);
+        palette[ball] = palette[ring] * rotation(-d.pitch, x);
+        palette[card] = rotation(-d.heading, z);
+        palette[turn] = rotation(d.turn, z);
+        palette[slip] = rotation(-d.slip, z);
+        const float hands[]{d.airspeed, .36f * d.altitude, .036f * d.altitude, d.climb, d.tachometer, d.bearing,
+                            d.hour, d.minute, d.second, d.suction, d.ammeter, d.carburettor,
+                            d.left, d.right, d.oilTemperature, d.oilPressure};
+        static_assert(airspeed + int(std::size(hands)) == count);
+        for (int i = 0; i < int(std::size(hands)); ++i) palette[airspeed + i] = rotation(hands[i], z);
         // The pilot views the aft side of the card. The stationary
         // index reads the same course as the directional gyro.
         palette[compass] = rotation(f.heading(), {0, 1, 0});

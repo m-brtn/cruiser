@@ -2,7 +2,7 @@
 // digit masks, switches and the leather steering wheel. Only the upper
 // glass cells are powered. Printed hardware stays visible with power off.
 // Bowrider and Pilot share the chart window, north mark and number cells.
-// The displays of Squall 33 have a sheet and a shader of their own.
+// The displays of Squall 33 and the panel of the Cay 172 have sheets and shaders of their own.
 #define QUENCH_SURFACE_NO_RAIN
 #define QUENCH_SURFACE_NO_SNOW
 #define QUENCH_SOLID_SURFACE 1
@@ -230,6 +230,7 @@ float3 plotter(float2 uv, bool pilot) {
 }
 
 #include "SquallDisplay.hlsli"
+#include "CayPanel.hlsli"
 
 QuenchSurface bridgePanel(QuenchSurfaceInput i) {
     QuenchSurface s = (QuenchSurface)0;
@@ -251,6 +252,7 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
     float2 dx = ddx(p), dy = ddy(p);
 #endif
     [branch] if (!quenchHasTexture(0)) return s;
+    [branch] if (quenchMaterial.params[1].w<-3.5) return cayPanel(s,i);
     [branch] if (quenchMaterial.params[1].w<-2.5) return squallPanel(s,i);
     [branch] if (quenchMaterial.params[1].w<-1.5) {
         const bool pilot = quenchMaterial.params[1].w < -2.125;

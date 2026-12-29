@@ -231,13 +231,11 @@ heads have left the picture. The six forms and their four levels are the
 ones of the coral gardens below. Nothing grows higher than 1.3 m under the
 surface.
 
-Cay 172 has a fitted wraparound window above the lined baggage bay.
-The exterior, cabin print and seat leather each have a 4096 × 2048
-base colour map at LOD 0. The roof and window returns share a separate
-wool weave. Both fabrics have tangent normals and the leather has
-variable roughness at the seams, fluting and perforations.
-The [four aircraft exports](assets_src/aircraft/CREDITS.md) keep the same
-33 joints for flight, water steering, the controls and the compass. The cockpit always uses LOD 0. External views use the
+Cay 172 has a complete cabin with two skylights and a wraparound window above the lined baggage bay.
+The livery, wing skins, instrument panel, trim and seat leather each have a 4096 × 2048
+base colour map at LOD 0. The [four aircraft exports](assets_src/aircraft/CREDITS.md) share the same
+48 joints for flight, water steering, the controls and every pointer on the panel.
+The cockpit always uses LOD 0. External views use the
 half-height of the camera view at the aircraft, with transitions near
 5.5, 18 and 48 m and 10% hysteresis. The game warms all four levels on
 load to avoid reading the models when zooming. Run `strategy_cay_lod`
@@ -2127,11 +2125,18 @@ then ease the nose up or let the wing lift the aircraft clear at full power.
 Gain height before retracting the flaps with **Z**. Watch the climb rate as
 the wing unloads. Use **S** to reduce power for a water landing.
 
-In the cockpit, the fixed index on the compass above the panel reads
-the same heading as the directional gyro. The card turns separately
-from the housing. Both columns turn with the ailerons and slide through
-their bearings as the elevator moves. See the [nose outline and cockpit
-references](https://github.com/m-brtn/saltmarsh/blob/702309c81cb96f55351ccc5d2387369d46f80d05/Detail/Aircraft/README.md#forward-profile-and-controls).
+In the cockpit every instrument works. The scales follow the
+[172N handbook](https://ascensionflighttraining.com/wp-content/uploads/2025/09/Cessna-172N-1977-POH-1.pdf#page=112).
+Both wheels turn with the ailerons and slide through their bearings as the
+elevator moves. The pedals follow the rudder, the lever between the seats
+raises the water rudders. Key, mixture, throttle and flap switch move with
+their controls. Afloat with the engine off the radios go dark and the gyros lean over.
+They stand up a few seconds after the start.
+
+The flight model has no fuel, oil or electrical system. Fuel, oil, suction,
+ammeter and carburettor pointers show estimates within the green arcs.
+The delay of the pointers and the run-up of the gyros are estimates too.
+See the [dimensions and sources](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Aircraft/README.md#forward-profile-and-controls).
 
 In Free cruise the flight over the reef uses a light trade wind. The
 focus range follows the camera above the water, so the wave pattern
@@ -2159,10 +2164,10 @@ The arrows below bank the plane. On the right, hold either side of **‹ RUD ›
 for left or right rudder. The upper **DN** button lowers the nose. The lower **UP**
 button raises it. Tap **FLP** to cycle the flaps and **V** to switch views.
 The flight display shows knots, heading, altitude in feet, climb in feet per
-minute and flight state. **F3** adds RPM, flaps, power and airborne readings. The cockpit stack shows
-elapsed time and the bearing and nautical miles to Saltbay in Free cruise or the boat in Fly.
-The [Saltwind cockpit](assets_src/aircraft/CREDITS.md) uses moving yokes,
-needles and throttle controls. The panel lighting warms and dims at dusk.
+minute and flight state. **F3** adds RPM, flaps, power and airborne readings. In the cockpit the lowest radio shows
+the distance, speed and time to Saltbay in Free cruise or to the boat in Fly. The pointer of
+the radio compass turns towards the same station and the radio above it times the flight.
+Lamps in the instruments and behind the legends come up at dusk.
 Hold the left mouse button and drag, use the right stick or slide a finger
 across the open view to look over either shoulder. The pilot leans towards
 the aisle and the radio readouts stay on the panel. Release to look forward.
