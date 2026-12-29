@@ -1707,6 +1707,14 @@ cubic millimetre that lands is on the glass, has run off or has dried. [`ScreenW
 of the arms and blades, [`BoatGlass.h`](src/sections/BoatGlass.h) the panes of each boat, [`WetGlass.h`](src/sections/WetGlass.h) and [`wetglass.hlsl`](shaders/wetglass.hlsl) draw the water over the
 finished picture. It is followed up to 26 m from the camera.
 
+[One sound source](src/sections/WiperSound.h) follows the middle of the moving blades on each boat. From either view behind
+the windscreen you hear the inside recording. On the flybridge of Gale 38 and outside the boat you hear the outside one.
+Quench sets the volume and pan from the distance and direction to the glass. The motor starts as the blades leave park
+and stops when they get back, including in interval mode. A change of view keeps the blades and the sound in step.
+
+The rubber sounds dry, softer or wet according to how much water it picks up. Before the first sweep the game estimates
+that load from the water on the panes the blades serve. With water simulation off it uses local rainfall instead.
+
 These are simplifications and estimates:
 
 - The way the air spreads over the front follows the flow before a flat plate. Its strength, and how much sooner a drop lets go in
@@ -1733,10 +1741,13 @@ These are simplifications and estimates:
   other boats keeps its standing drops.
 - On a pane that is out of sight the time runs at a quarter, unless a sea stands on it. The amount and the mixture of the drops stay
   the same, so nothing shows when the view turns there.
-- The wipers are silent so far.
+- The audible range of the wipers is an estimate. Volume falls from 65 cm to silence at 7 m. The wettest blade sets
+  the mix for the whole drive. The full wet sound at half a millilitre and the two-second decay across turns are estimates.
 
 In scenarios `wipers` sets the pace from 0 to 3, `glass_wet` puts so many mm of water on the glass at once and `wiper_placed` holds
 the blades at a share of their way. `wipers`, `wiper_way`, `glass_drops` and `glass_water` (mm) can be read.
+[`water_wiper_sound`](scenarios/water_wiper_sound.txt) checks playback, the listening position and the wet mix on the boats.
+[`wiper_sound`](tests/WiperSoundTests.cpp) listens for the turns in the mix at 24, 60 and 120 frames per second.
 
 ### Jet propulsion and sailing
 

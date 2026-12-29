@@ -36,6 +36,7 @@
 #include "WashStreams.h"
 #include "WetGlass.h"
 #include "WindlassSound.h"
+#include "WiperSound.h"
 #include "WorkHelm.h"
 #if CRUISER_PAGES
 #include "CoastPages.h"
@@ -5225,6 +5226,9 @@ public:
     RoofSound m_roofSound;
     RoofHatchSound m_hatchSound;
     WindlassSound m_windlassSound;
+    WiperSound m_wiperSound;
+    int m_heardWipers = -1;
+    float m_wiperWater = 0;
     BiminiSound m_topSound;
     ScreenGateSound m_gateSound;
     const ScreenGate* m_heardGate = nullptr;
@@ -5235,6 +5239,7 @@ public:
         silenceMotors(mix, !m_strategy && m_keyOff);
         m_roofSound.silence(mix);
         m_hatchSound.silence(mix);
+        m_wiperSound.silence(mix);
         m_windlassSound.silence(mix);
         m_topSound.silence(mix);
         m_gateSound.silence(mix);
@@ -5400,12 +5405,30 @@ public:
         }
     }
 
+    // A single recording follows the middle of the moving set. The Sport Cruiser's arms mirror
+    // one another on the curved glass. Use the same poses even with water rendering switched off.
+    glm::vec3 wiperPosition() const {
+        const float share = wipers().share();
+        const auto middle = [share](const auto& units) {
+            glm::vec3 p(0);
+            for (const auto& u : units) p += WiperSound::centre(u, share);
+            return p / float(units.size());
+        };
+        if (m_craft.type == FleetBoat::Squall) return middle(ScreenWipers::squall);
+        if (m_craft.type == FleetBoat::Angler) return middle(ScreenWipers::angler);
+        if (m_craft.type == FleetBoat::Pilot) return middle(ScreenWipers::pilot);
+        const auto& rig = ExpressWipers::get();
+        const auto p = wipers().parked() ? rig.rest()[ExpressWipers::Middle].o : rig.pose(share)[ExpressWipers::Middle].o;
+        return {0.f, p.y, p.z};
+    }
+
     void updateVehicleAudio(audio::AudioSystem& mix, float dt) {
         if (m_resetWaterAudio) {
             // Different hulls can use the same voice slot and even the same profile.
             for (auto* boat : {&m_audio.launch, &m_audio.cruiser, &m_audio.yacht})
                 for (auto& side : boat->bow) side.stop(mix);
             for (auto& side : m_audio.floats) side.stop(mix);
+            m_wiperSound.reset(mix);
             m_resetWaterAudio = false;
         }
         if (m_coldBoarding) {
@@ -5420,6 +5443,7 @@ public:
             m_roofSound.silence(mix);
             m_hatchSound.silence(mix);
             m_windlassSound.pause(mix);
+            m_wiperSound.silence(mix);
             m_topSound.silence(mix);
             m_gateSound.silence(mix);
             m_tiltSound.silence(mix);
@@ -5432,6 +5456,7 @@ public:
         m_craft.gate.advance(dt);
         const float previousLid = m_craft.hatch.share;
         m_craft.hatch.advance(dt);
+        const float previousWiper = wipers().phase;
         m_craft.wipers.advance(dt);
         if (!hasWipers() || m_craft) m_sportWipers.pace = ScreenWipers::Off; // left behind, they run on to their park
         m_sportWipers.advance(dt);
@@ -5468,6 +5493,17 @@ public:
                          .velocity = aboardPlane  ? m_plane.velocity
                                      : aboardBoat ? boatVelocity(*this)
                                                   : glm::vec3(0)});
+        const int wiped = hasWipers() && !capsized() ? aboard() : -1;
+        if (wiped != std::exchange(m_heardWipers, wiped)) m_wiperSound.reset(mix);
+        if (wiped >= 0) {
+            const bool inside = aboardBoat && m_riderView && !m_drone && !m_transfer.active() &&
+                                (m_craft.type != FleetBoat::Pilot || pilotLowerHelm());
+            const glm::vec3 at = m_boat.transform * glm::vec4(wiperPosition(), 1);
+            const float wet = settings.water == Water::Off ? screenRain()
+                              : m_glassRoute == wiped       ? m_wiperWater
+                                                            : 0.f;
+            m_wiperSound.update(mix, wipers(), previousWiper, at, inside, wet);
+        }
         if (hearPlane && !m_plane.grounded) {
             // Cay_Propeller_blades in all four flight rigs. The nose points along +Z.
             const glm::vec3 hub = m_plane.pose(m_desc.level) * glm::vec4(0.f, 1.574f, 2.312f, 1.f);
@@ -6836,6 +6872,13 @@ public:
         if (name == "lid") return m_craft.hatch.share;
         if (name == "wipers") return wipers().pace;
         if (name == "wiper_way") return wipers().share();
+        if (name == "wiper_ready") return m_wiperSound.ready();
+        if (name == "wiper_voice") return m_wiperSound.playing();
+        if (name == "wiper_inside") return m_wiperSound.inside;
+        if (name == "wiper_gain") return m_wiperSound.gain;
+        if (name == "wiper_wet") return m_wiperSound.wet;
+        if (name == "wiper_starts") return m_wiperSound.starts;
+        if (name == "wiper_stops") return m_wiperSound.stops;
         if (name.starts_with("glass_")) m_glassWork.wait();
         if (name == "glass_drops") return double(m_glass.pane[mainPane()].water.drops().size());
         // mm on the pane before the driver, all of its water spread evenly.
@@ -12859,6 +12902,10 @@ private:
         m_ashore.update(dt, 0.f, sea, rain);
     }
 
+    float screenRain() const {
+        return m_showering ? rainAt(m_boat.position) : stormSky() ? 1.f : float(settings.rain) / float(Rain::High);
+    }
+
     // What falls on her windscreen, runs down it and is wiped off. Under way the air drives the rain into the glass and
     // the drops up it. What each blow sends over the bow as spray, and its share that meets the glass, are estimates.
     void wetScreen(float dt) {
@@ -12868,6 +12915,7 @@ private:
         m_glass.shows = 0.f;
         if (!fitted || m_glassRoute != aboard()) {
             m_glassRoute = fitted ? aboard() : -1;
+            m_wiperWater = 0;
             m_glassWay.reset();
             m_splashes.clear();
             m_seas.clear();
@@ -12895,6 +12943,23 @@ private:
             }
             m_wiperPhase.fill(wipers().shown);
         }
+        // Only read the finished job. At park, estimate the first pass from the water on the wiped
+        // panes. Under way use what the rubber actually carries, holding it over each reversal.
+        if (hasWipers()) {
+            float collected = 0;
+            for (std::size_t i = 0; i < m_panes.panes.size(); ++i) {
+                if (!m_panes.panes[i].wipes()) continue;
+                const auto& pane = m_glass.pane[i].water;
+                float volume = 0; // cubic millimetres
+                if (wipers().parked())
+                    volume = .4f * float(pane.landed() - pane.drained() - pane.dried());
+                else
+                    for (const float v : pane.carried()) volume += v;
+                collected = std::max(collected, std::max(volume, pane.sheet() * 1e4f));
+            }
+            // Estimated mix. About half a millilitre gives the full wet pass.
+            m_wiperWater = std::max(std::clamp(collected / 500.f, 0.f, 1.f), m_wiperWater * std::exp(-dt / 2.f));
+        }
         const auto& hull = m_boat.transform;
         glm::vec3 way(0);
         if (m_world && !m_hull.IsInvalid() && m_sail) {
@@ -12912,7 +12977,7 @@ private:
         m_liveGlass = m_craft.liveGlass = m_glass.ready() && m_glass.shows > 0.f;
         m_glass.clock = float(std::fmod(sectionTime, 600.));
 
-        const float rain = m_showering ? rainAt(m_boat.position) : stormSky() ? 1.f : float(settings.rain) / float(Rain::High);
+        const float rain = screenRain();
         const float falls = .0097f * std::pow(std::clamp(rain, 0.f, 1.f), 1.5f); // mm/s on level ground, 35 mm an hour at most
         const float sea = std::clamp(m_waves.significantHeight() / .8f, 0.f, 1.2f);
         float spray = .0022f * glm::smoothstep(4.f, 14.f, std::abs(m_boatSpeed)) * sea * std::sqrt(sea);

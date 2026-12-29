@@ -231,6 +231,9 @@ that version. Only then add it to the catalog.
 - The wipers of Gale 38 repeat Saltwind's `Library/pilot_wiper_motion.py`. `wet_pane` compares them with `pilot-boat-wipers.json` and her windows
   with the model. Look at her from both helms: the glass of the flybridge is open to the sky (`Pane::exposes`).
 - All boats share one drive with its speeds and its rest, so one set of wiper sounds serves them. Keep it so.
+  Use one moving source at the middle of the blades (`WiperSound.h`). Follow `ScreenWipers::phase` and take the water from
+  the wiped panes after their job finishes. Check both speeds, interval, parking, pause, a change of helm and distance
+  with `wiper_sound` and `water_wiper_sound`. Listen from behind the glass and outside, wet and dry.
 - One motion moves the blades and clears the glass. Never clear it by a mask or a timer.
 - The blade leaves a clear strip also while a sea still pours over the glass (`WetPane::closes`). When the strip filled up at once,
   the maintainer saw wipers that pass and take nothing away.

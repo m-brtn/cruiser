@@ -296,8 +296,9 @@ drives on the speedboat when sizing per-engine state and effects.
     [one motion](README.md#water-on-the-windscreen) for the picture and the clearing. No other boat of the fleet is fitted with them.
   - [x] **Prepare the [wiper sounds](assets_src/sounds/CREDITS.md#windscreen-wipers).** All four boats share the approved motor and blade
     sounds for wet and dry glass, inside and outside.
-  - [ ] **Play the sounds in step with [the blades](src/sections/ScreenWipers.h).** Check both speeds, interval, parking,
-    a change of view mid-stroke and the fall in volume with distance.
+  - [x] **Play the sounds in step with [the blades](src/sections/ScreenWipers.h).** [One source](src/sections/WiperSound.h)
+    follows the blades on all four boats. [The checks](scenarios/water_wiper_sound.txt) cover both speeds, interval, parking,
+    wet and dry glass, a change of view mid-stroke and the fall in volume with distance.
   - [ ] **Finish the wipers of Squall 33.** They run in the game and clear [the water on her glass](README.md#water-on-the-windscreen).
     - [ ] Let the roof visor shelter the upper edge of the glass.
     - [ ] Give the glass of the roof hatch the simulated water. It has the painted sheet of the hull.
