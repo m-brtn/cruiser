@@ -132,6 +132,8 @@ capture loading.png
 until main_menu == 0 600
 wait .5
 expect fleet_anchors == 0
+expect bay_tiles > 0
+expect strand_height < -10
 expect departure_x > 410
 expect departure_x < 430
 expect departure_z > -3310

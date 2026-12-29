@@ -138,6 +138,9 @@ set(cruiser_models
     strand/strand-grass-lod2.glb strand/strand-grass-lod3.glb
     strand/strand-daisies-lod0.glb strand/strand-daisies-lod1.glb
     strand/strand-daisies-lod2.glb strand/strand-daisies-lod3.glb
+    strand/weather-radome-lod0.glb strand/weather-radome-lod1.glb strand/weather-radome-lod2.glb strand/weather-radome-lod3.glb
+    strand/summit-tower-lod0.glb strand/summit-tower-lod1.glb strand/summit-tower-lod2.glb strand/summit-tower-lod3.glb
+    strand/antenna-mast-lod0.glb strand/antenna-mast-lod1.glb strand/antenna-mast-lod2.glb strand/antenna-mast-lod3.glb
     strand/eelgrass-1-lod0.glb strand/eelgrass-1-lod1.glb strand/eelgrass-1-lod2.glb strand/eelgrass-1-lod3.glb
     strand/eelgrass-2-lod0.glb strand/eelgrass-2-lod1.glb strand/eelgrass-2-lod2.glb strand/eelgrass-2-lod3.glb
     strand/eelgrass-3-lod0.glb strand/eelgrass-3-lod1.glb strand/eelgrass-3-lod2.glb strand/eelgrass-3-lod3.glb
@@ -210,7 +213,9 @@ quench_cook_assets(cruiser_sounds SOURCE_DIR assets_src SOUNDS ${cruiser_recordi
 # The website has its own cover and never enters the studio.
 set(menu_assets)
 if(NOT EMSCRIPTEN)
-    quench_cook_assets(cruiser_stage SOURCE_DIR assets_src MODELS menu/cyclorama.glb TEXTURES menu/makers.png menu/swatches.png FILES menu/CREDITS.md)
+    quench_cook_assets(cruiser_stage SOURCE_DIR assets_src MODELS menu/cyclorama.glb
+        TEXTURES menu/makers.png menu/swatches.png menu/weather-bay.png menu/weather-keys.png menu/weather.png
+        FILES menu/CREDITS.md)
     list(APPEND menu_assets cruiser_stage)
 endif()
 # The licences the About panel shows, copied into the demo's assets.
@@ -609,8 +614,8 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         set_tests_properties(${touch} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
     # The main menu, which scripted runs skip without --menu.
-    set(menu_tests menu menu_quit menu_touch menu_settings menu_boats menu_customize menu_pilot
-        isles_pilot isles_pilot_rain menu_archipelago menu_map menu_layers menu_audio)
+    set(menu_tests menu menu_quit menu_touch menu_settings menu_boats menu_customize menu_conditions
+                   menu_pilot isles_pilot isles_pilot_rain menu_archipelago menu_map menu_layers menu_audio)
     foreach(menu IN LISTS menu_tests)
         set(menu_window --window 960x540)
         if(menu STREQUAL "menu_touch")

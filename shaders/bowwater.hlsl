@@ -12,7 +12,8 @@ struct BowVaryings {
     nointerpolation float4 shape : TEXCOORD1; // pixels: half its streak, its radius, its soft edge; its cover
     nointerpolation float4 where : TEXCOORD2; // xyz: world, w: view depth (m)
     nointerpolation float4 along : TEXCOORD3; // the way on the screen (y up), 1 / the size of the picture
-    nointerpolation float2 kind : TEXCOORD4;  // 1: fine mist, 0: a drop; what makes its outline its own
+    nointerpolation float4 kind : TEXCOORD4;  // 1: fine mist, 0: a drop; what makes its outline its own; what it throws on
+                                              // of the sun, a white surface being 1; how milky the water still is there
 };
 
 #if defined(QUENCH_ENTRY_bow_vs)
@@ -212,7 +213,7 @@ BowVaryings bow_vs(uint vertex : SV_VertexID) {
                         lerp(1.0, 0.85 * smoothstep(1.0, 0.25, age), smoothstep(4.0, 9.0, head.w)); // no lone dots late and far off
     // Fast water flies alone and has no mist around it.
     // From some way off the fine water is all that holds the drops together.
-    const float faint = lerp(0.08, 0.13, smoothstep(0.30, 0.08, age)) * lerp(1.0, 2.2, smoothstep(4.0, 10.0, head.w)) * smoothstep(1.0, 0.25, b.z) * smoothstep(0.35, 1.3, head.w) * smoothstep(0.0, 0.04, age) * smoothstep(1.3, 0.3, age);
+    const float faint = lerp(0.08, 0.17, smoothstep(0.30, 0.06, age)) * lerp(1.0, 2.2, smoothstep(4.0, 10.0, head.w)) * smoothstep(1.0, 0.25, b.z) * smoothstep(0.35, 1.3, head.w) * smoothstep(0.0, 0.04, age) * smoothstep(1.3, 0.3, age);
     if ((mist ? faint : cover) < 0.01) return o;
     const float2 unit = float2(corner == 1u || corner == 2u || corner == 4u ? 1.0 : -1.0,
                                corner == 2u || corner == 4u || corner == 5u ? 1.0 : -1.0);
@@ -223,7 +224,19 @@ BowVaryings bow_vs(uint vertex : SV_VertexID) {
     o.position = float4(pixel / half_ * head.w, 0.5 * head.w, head.w);
     o.at = out_;
     o.shape = float4(0.5 * streak, shown, soft, mist ? faint : cover);
-    o.kind = float2(mist ? 1.0 : 0.0, 6.2832 * d.x);
+    // A ball of water bends the sun ahead, by 83 degrees at most. So it glows between the eye and the sun, up to four times as
+    // bright as a white surface, and shows a glint elsewhere. Fitted to the paths of rays through it. It trembles as it flies,
+    // so that few glints are strong.
+    const float facing = dot(normalize(at - quenchFrame.cameraPos.xyz), quenchFrame.sunDir.xyz);
+    const float glint = 0.35 + 2.6 * pow(frac(c.x * 7.13 + d.y), 5.0);
+    const float glow = (3.85 * exp(-8.5 * (1.0 - facing)) + 0.05) * glint;
+    // Where the water has just torn off the bow it is full of air: a froth of the finest drops, white as a breaking crest, in
+    // some strands more than in others. It clears as it parts. A drop that one can make out is clear from the start: painted
+    // white, they flew over the bow of Jet 190 like flakes of paint.
+    const float torn = frac(5.7 * f.y + 3.1 * a.y), young = smoothstep(0.22, 0.03, age);
+    const float milky = mist ? lerp(0.20, 0.75, young)
+                             : 0.01 + lerp(0.30, 0.90, torn) * young * smoothstep(0.0045, 0.0015, size) * smoothstep(0.8, 2.0, head.w);
+    o.kind = float4(mist ? 1.0 : 0.0, 6.2832 * d.x, glow, milky);
     o.where = float4(at, head.w);
     o.along = float4(along, 1.0 / view.xy);
     return o;
@@ -233,6 +246,8 @@ BowVaryings bow_vs(uint vertex : SV_VertexID) {
 #if defined(QUENCH_ENTRY_bow_fs)
 Texture2D<float> bowDepth : QUENCH_TEXTURE(0);
 SamplerState bowPoint : QUENCH_SAMPLER(0);
+Texture2D<float4> bowBehind : QUENCH_TEXTURE(1); // the picture without the drops, half its size, with all its levels
+SamplerState bowLinear : QUENCH_SAMPLER(1);
 
 // What stands around a drop: the sky over the horizon, the sea under it.
 float3 bowAround(float3 dir) {
@@ -265,35 +280,40 @@ float4 bow_fs(BowVaryings v) : SV_Target0 {
 
     const float3 view = normalize(v.where.xyz - quenchFrame.cameraPos.xyz), L = quenchFrame.sunDir.xyz;
     const float3 sun = quenchFrame.sunColor.rgb * (quenchFrame.sunDir.w * (1.0 - quenchFrame.overcast.w) / QUENCH_PI);
-    const float facing = dot(view, L);
-    // Many small drops: as white as the curtain behind them, brighter against the sun.
-    const float3 white = 0.88 * (sun * (0.85 + 2.2 * pow(saturate(0.5 + 0.5 * facing), 7.0)) + quenchFrame.skyAmbient.rgb);
-    // One drop shows more of the sun than the next, and what flies in the thick of it is in shade.
-    const float3 own = white * lerp(0.78, 1.22, frac(v.kind.y * 1.618));
-    float3 lit = own;
-    float solid = 1.0;
-    // One that covers some pixels is a lens: it shows what is around it upside down, and the sun as a spark.
-    const float lens = (1.0 - v.kind.x) * smoothstep(1.6, 5.0, v.shape.y) * (1.0 - smoothstep(0.7, 2.5, v.shape.z / v.shape.y));
+    // What many drops one behind the other make of the light: the white of the foam on the waves. Clouds take the glints away,
+    // but white water still has the light that comes through them (estimated beside that foam).
+    const float3 daylight = quenchFrame.sunColor.rgb * (quenchFrame.sunDir.w * lerp(0.8, 0.45, quenchFrame.overcast.w) / QUENCH_PI);
+    const float3 white = float3(0.92, 0.95, 0.96) * (daylight + quenchFrame.skyAmbient.rgb);
+    // Water is clear: a drop shows what is behind it, upside down. A small one shows the mean of what is within a few
+    // degrees of it, one that covers some pixels a picture, darker or lighter at the rim, where it bends the view furthest.
+    const float lens = (1.0 - v.kind.x) * smoothstep(1.2, 4.0, v.shape.y) * (1.0 - smoothstep(0.7, 2.5, v.shape.z / v.shape.y));
+    const float focal = 0.5 / v.along.w * length(quenchFrame.viewProj[1].xyz); // pixels
+    const float2 middle = v.position.xy * v.along.zw;
+    const float3 cap = 4.0 * white; // the sun itself is not in the picture's levels
+    const float3 mean = min(bowBehind.SampleLevel(bowLinear, middle, log2(0.10 * focal) - 1.0).rgb, cap);
+    float3 lit = 0.93 * mean + 0.07 * bowAround(reflect(view, float3(0.0, 1.0, 0.0))) + sun * v.kind.z;
     [branch] if (lens > 0.0) {
         const float2 n2 = off / max(v.shape.y, 0.5);
-        const float2 n = n2.x * v.along.xy + n2.y * float2(-v.along.y, v.along.x);
-        const float rim = saturate(dot(n, n));
+        float2 n = n2.x * v.along.xy + n2.y * float2(-v.along.y, v.along.x);
+        const float b = min(length(n), 0.995);
+        n = b > 1e-3 ? n / length(n) : float2(0.0, 1.0);
         const float3 fwd = quenchFrame.cameraFwd.xyz, right = normalize(cross(fwd, float3(0.0, 1.0, 0.0))),
-                     up = cross(right, fwd);
-        const float3 through = normalize(view - 1.5 * (n.x * right + n.y * up));
-        const float3 normal = normalize(-view * sqrt(1.0 - 0.98 * rim) + n.x * right + n.y * up);
+                     up = cross(right, fwd), aside = n.x * right + n.y * up;
+        const float bend = 2.0 * (asin(b) - asin(0.75 * b)); // Snell, in and out
+        const float3 through = normalize(view * cos(bend) - aside * sin(bend));
+        const float2 to = middle + float2(-n.x, n.y) * (tan(min(bend, 1.2)) * focal * v.along.zw);
+        const float2 beyond = max(abs(to - 0.5) - 0.5, 0.0);
+        const float level = log2(max(focal * (0.5 + 1.2 * b * b) / v.shape.y, 1.0)) - 1.0;
+        const float3 seenThrough = lerp(min(bowBehind.SampleLevel(bowLinear, saturate(to), level).rgb, cap), bowAround(through),
+                                        saturate(5.0 * max(beyond.x, beyond.y)));
+        const float3 normal = normalize(-view * sqrt(1.0 - b * b) + aside * b);
         const float3 back = reflect(view, normal);
-        const float fresnel = 0.02 + 0.98 * pow(1.0 - saturate(dot(-view, normal)), 5.0);
+        const float fresnel = 0.02 + 0.98 * pow(1.0 - sqrt(1.0 - b * b), 5.0);
         const float spark = pow(saturate(dot(back, L)), 260.0) * 26.0 + pow(saturate(dot(through, L)), 60.0) * 9.0;
-        const float3 clear = lerp(0.94 * bowAround(through), bowAround(back), fresnel) + sun * spark;
-        lit = lerp(own, clear, 0.82 * lens);
-        // Water is clear. Where the drop has no light of its own to show, what is behind it comes through. Painted over, the
-        // dark sea in it stood as grey balls in front of white water.
-        const float3 weights = float3(0.2126, 0.7152, 0.0722);
-        const float bright = saturate(dot(clear, weights) / max(dot(own, weights), 1e-5));
-        solid = lerp(1.0, lerp(0.12, 1.0, bright), lens);
+        lit = lerp(lit, lerp(seenThrough, bowAround(back), fresnel) + sun * spark, lens);
     }
+    lit = lerp(lit, white, v.kind.w);
     const float4 fog = fogAt(v.where.xyz, quenchFrame.cameraPos.xyz);
-    return float4(lerp(lit, fog.rgb, fog.a), 1.0) * (a * solid);
+    return float4(lerp(lit, fog.rgb, fog.a), 1.0) * a;
 }
 #endif

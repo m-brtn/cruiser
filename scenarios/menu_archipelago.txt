@@ -17,6 +17,9 @@ gamepad attach
 wait .15
 gamepad button dpup tap
 wait .15
+expect menu_focus == 2
+gamepad button dpup tap
+wait .15
 expect menu_focus == 0
 gamepad button a tap
 wait .1
@@ -26,6 +29,8 @@ gamepad detach
 until main_menu == 0 600
 wait .6
 expect fleet_anchors == 0
+expect bay_tiles == 0
+expect strand_height > 1
 expect fleet_route == 13
 expect boat_x < 30
 expect boat_x > 0

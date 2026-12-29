@@ -8,7 +8,13 @@ set follow 0
 camera 180 12 16
 wait 0.25
 expect helm == 1
-expect far_blur == 1
+include shared/cruise_light.txt
+expect sky_blue > .341
+expect sky_blue < .344
+expect fog_density > .00093
+expect fog_density < .00096
+expect fog_falloff > .028
+expect fog_falloff < .030
 expect resting_palms > 0
 expect reduced_trees > 0
 capture town_helm.png

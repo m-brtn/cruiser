@@ -134,6 +134,9 @@ expect free_flight == 0
 expect rider_view == 1
 expect eye_height < 3
 capture helm.png
+# The Jet starts with the key off. Start in neutral before testing the throttle.
+tap I
+until engines_running == 1 4
 down W
 wait .2
 expect boat_throttle > .1

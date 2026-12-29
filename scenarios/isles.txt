@@ -1,4 +1,4 @@
-# The website's cruise: five craft at anchor in the archipelago, no town.
+# The website's cruise with five craft at anchor in Great Bay.
 section isles
 set warm_engines 1
 windows off

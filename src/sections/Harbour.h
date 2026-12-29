@@ -12,6 +12,14 @@
 #include <span>
 
 namespace demo::harbour {
+// The channel between the eastern cays runs west. Use the same course on
+// the chart and at the helm so a departure here looks along the passage.
+inline constexpr glm::vec2 southwestKeys{-1650, -1040};
+inline bool inKeysPass(glm::vec2 p) {
+    return p.x >= -2500 && p.x <= -1510 && std::abs(p.y - southwestKeys.y) <= 38;
+}
+inline float bayYaw(glm::vec2 p, float usual) { return inKeysPass(p) ? 90.f : usual; }
+
 inline constexpr std::array home{
     Berth{0, {6, -163}, 4, {1.88f, 6.7f}},
     Berth{5, {-32, -162}, -19, {1.3f, 3.3f}},
@@ -50,7 +58,7 @@ inline constexpr std::array greatBay{
 #endif
 };
 
-// The two departure points share one sea. Angler stays at anchor for the yard.
+// Each map has its own departure headings. Angler stays at anchor for the yard.
 #if !CRUISER_ISLES_ONLY
 inline constexpr std::array menuBay{
     greatBay[0], greatBay[1], greatBay[2], greatBay[3], greatBay[4], greatBay[5],

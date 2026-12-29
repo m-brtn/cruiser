@@ -24,9 +24,11 @@
 
 #include <glm/gtc/matrix_access.hpp>
 #include <glm/mat4x4.hpp>
+#include <glm/vec2.hpp>
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <cmath>
 #include <cstdint>
 #include <functional>
@@ -204,7 +206,7 @@ public:
         if (!m_air.drawn || drops() == 0) return;
         const TextureRef depth = c.depth ? c.depth : c.renderDepth;
         if (m_failed || !depth || !any(depth.desc.usage & TextureUsage::Sampled)) return;
-        if (!ready(device, c.colorFormat)) return;
+        if (!ready(device, c.colorFormat, c.width, c.height)) return;
 
         Block b;
         const auto inverse = glm::inverse(m_air.hull);
@@ -222,9 +224,13 @@ public:
         b.curve = V4(s.upper.rake, s.upper.sweep, s.upper.aft, s.entry.curvature);
         b.view = V4(float(c.width), float(c.height), s.aft, 0);
         c.commands.beginTiming("bow_water");
+        // Clear drops show what is behind them.
+        c.commands.blit({.source = {.texture = c.color}, .destination = {.texture = m_behind}});
+        c.commands.generateMipmaps(m_behind);
         auto pass = c.commands.beginRenderPass(ColorTarget{.texture = c.color, .load = LoadOp::Load});
         pass.bindPipeline(m_pipeline);
         pass.bindSampler(quench::ShaderStage::Fragment, 0, {depth, m_point});
+        pass.bindSampler(quench::ShaderStage::Fragment, 1, {m_behind, m_linear});
         pass.pushUniforms(quench::ShaderStage::Vertex, 0, c.frame);
         pass.pushUniforms(quench::ShaderStage::Fragment, 0, c.frame);
         // As many as the picture can hold. Far off they are finer than its pixels, and the mist stands for them.
@@ -281,7 +287,9 @@ private:
     Shelter m_shape{};
     std::optional<V> m_eye;
     V m_eyeWay{};
-    quench::gpu::Sampler m_point;
+    quench::gpu::Sampler m_point, m_linear;
+    quench::gpu::Texture m_behind; // the picture without the drops, half its size, with all its levels
+    glm::uvec2 m_behindSize{};
     quench::gpu::GraphicsPipeline m_pipeline;
     quench::gpu::TextureFormat m_format = quench::gpu::TextureFormat::Invalid;
     bool m_failed = false;
@@ -295,7 +303,8 @@ private:
                    std::clamp(30.f + 900.f * std::pow(1e3f * p.volume, .68f), 40.f, 6500.f));
     }
 
-    bool ready(quench::gpu::Device& device, quench::gpu::TextureFormat format) {
+    bool ready(quench::gpu::Device& device, quench::gpu::TextureFormat format, std::uint32_t width,
+               std::uint32_t height) {
         using namespace quench::gpu;
         const auto failed = [&](const auto& error) {
             quench::log::error("cruiser", "Water over the bow unavailable: {}", error);
@@ -311,6 +320,19 @@ private:
             if (!made) return failed(made.error());
             m_pipeline = std::move(*made);
             m_format = format;
+            m_behind = {};
+        }
+        const glm::uvec2 size = glm::max(glm::uvec2(width, height) / 2u, glm::uvec2(1));
+        if (!m_behind || m_behindSize != size) {
+            auto made = device.createTexture({.format = format,
+                                              .usage = TextureUsage::Sampled | TextureUsage::ColorTarget,
+                                              .width = size.x,
+                                              .height = size.y,
+                                              .mipLevels = std::uint32_t(std::bit_width(std::max(size.x, size.y))),
+                                              .name = "Behind the water over the bow"});
+            if (!made) return failed(made.error());
+            m_behind = std::move(*made);
+            m_behindSize = size;
         }
         if (!m_point) {
             auto made = device.createSampler({.minFilter = Filter::Nearest,
@@ -320,6 +342,12 @@ private:
                                               .addressV = AddressMode::ClampToEdge});
             if (!made) return failed(made.error());
             m_point = std::move(*made);
+        }
+        if (!m_linear) {
+            auto made =
+                device.createSampler({.addressU = AddressMode::ClampToEdge, .addressV = AddressMode::ClampToEdge});
+            if (!made) return failed(made.error());
+            m_linear = std::move(*made);
         }
         return true;
     }

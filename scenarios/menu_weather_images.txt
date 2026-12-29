@@ -1,0 +1,42 @@
+# City's waterfront. Keep the pier, the palms and the waterline in the same frame.
+section water
+windows off
+set quality high
+set dither 0
+set aa taa
+set scale 1
+set cruise day
+until assets_loading == 0 60
+set drone -110,9,-148,119,-1,42
+
+set departure Day
+set freeze 1
+set clock .5
+wait .32
+capture tile0.png
+
+set departure Dawn
+set freeze 1
+set clock 1.6
+wait .32
+capture tile1.png
+
+set departure Sunset
+set freeze 1
+set clock 2.7
+wait .32
+capture tile2.png
+
+set departure Night
+set freeze 1
+set clock 3.8
+wait .32
+capture tile3.png
+
+set departure Storm
+set freeze 1
+# Lightning over the waterfront.
+set clock 259.333
+wait .32
+capture tile4.png
+quit
