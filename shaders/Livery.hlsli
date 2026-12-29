@@ -36,7 +36,18 @@ void livery(inout QuenchSurface s, QuenchSurfaceInput i) {
         uv = float2(.5+(i.local.z+.019442)/7.,(1.38-i.local.y+.385)/1.75);
         cover = smoothstep(.06,.13,i.color.g)*(1.-smoothstep(.31,.52,i.color.g));
     } else if (mode == 5.) {
-        uv = float2(.5+(i.local.z-.038)/11.,(1.89-i.local.y+.5604)/2.75);
+        // The rigid sides below the windows, including the inlaid name. Leave the rubber,
+        // foredeck, window frames, liner and the dark quarter carrying the number alone.
+        const float h = i.local.y-.5604, aft = i.local.z-.038;
+        if (h < .53 || h > 1.36 || aft < -2.22 || aft > .20 ||
+            abs(i.local.x) < .84 || i.local.x*i.localNormal.x < .30) return;
+        // Match the stock ivory ground on the name sheet and the adjacent gelcoat.
+        // The lettering remains in the original atlas at every mip level.
+        // The narrow teal pinstripe is part of the factory gelcoat.
+        cover = i.color.g > i.color.r+.3 ? 1. : saturate(s.albedo.r/.839);
+        // Follow the rake of the window posts above the copper band.
+        const float run = aft - max(h-.805,0.)*(210./496.);
+        uv = float2((run+2.32)/3.45, (238.-min(h-.805,.105)*186.)/512.);
     } else {
         uv = float2(.5+i.local.z/10.,(1.8-i.local.y+(studio ? 1.309 : 0.))/2.5);
         cover = smoothstep(.018,.11,s.albedo.r-1.6*max(s.albedo.g,s.albedo.b));

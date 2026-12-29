@@ -1,4 +1,5 @@
 #pragma once
+#include "BerthLights.h"
 #include "BoatLamps.h"
 #include "FleetBoat.h"
 #include "LampGlares.h"
@@ -73,6 +74,7 @@ public:
                  .innerAngle = .5f,
                  .outerAngle = 1.04f},
                 boatlamps::Side);
+            if (type == FleetBoat::Angler) fit(berth::anglerWash(side), boatlamps::Underwater);
             if (harbour) continue;
             const V transom = thunder ? V(.355f * side, -.082f, 5.889f)
                               : squall ? V(.50f * side, -.165f, 3.51f)

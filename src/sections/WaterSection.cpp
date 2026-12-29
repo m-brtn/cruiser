@@ -7802,15 +7802,17 @@ private:
     };
 
     struct AnglerGear {
-        BoatModule hull, windscreen, station;
+        BoatModule hull, windscreen, station, wash;
 
         void pose(Scene& scene, const glm::mat4& model, int level, glm::vec4 identity, glm::vec4 glass,
                   MaterialId graphics, int state) {
             hull.poseCut(scene, model, level);
+            wash.poseCut(scene, model * berth::anglerMount(), level);
             windscreen.poseCut(scene, model, level);
             station.poseCut(scene, model, level);
             if (level < 0) return;
             for (auto part : hull.cuts[level]) scene.setInstanceColor(part.instance, glm::vec4(1), identity);
+            for (auto part : wash.cuts[level]) scene.setInstanceColor(part.instance, glm::vec4(1), identity);
             for (auto part : windscreen.cuts[level]) scene.setInstanceColor(part.instance, glm::vec4(1), glass);
             for (auto part : station.cuts[level])
                 if (part.surface == graphics)
@@ -8099,6 +8101,7 @@ private:
                 if (firstAngler) {
                     // The selectable hull comes first. Keep the yard in its factory colours.
                     gear.hull.instanceOf(scene, firstAngler->hull, m_playerAngler, m_anglerFinish);
+                    gear.wash.instanceOf(scene, firstAngler->wash);
                     gear.windscreen.instanceOf(scene, firstAngler->windscreen);
                     gear.station.instanceOf(scene, firstAngler->station);
                 } else {
@@ -8106,6 +8109,12 @@ private:
                     if (auto r = gear.hull.load(
                             scene, "angler-hull", origin,
                             {{"Angler / Cove", m_playerAngler}, {"Cruiser / Lens", paint, false, .6875f}});
+                        !r)
+                        return r;
+                    if (auto r = gear.wash.load(scene, "sport-cruiser-wash", glm::vec3(0),
+                                                {{"Cruiser / Lens", paint, false, .6875f},
+                                                 {"Cruiser / Stainless", m_bridge.chrome},
+                                                 {"Cruiser / Fittings", m_bridge.satin, false}});
                         !r)
                         return r;
                     if (auto r = gear.windscreen.load(scene, "angler", origin, {{"Cruiser / Glazing", glazing, false}});
@@ -8230,7 +8239,8 @@ private:
                     for (auto id : a.drives[a.rotorLod]) m_scans->setVisible(id, false);
                     a.rotorLod = -1;
                 }
-                for (auto part : {&a.angler->hull, &a.angler->windscreen, &a.angler->station}) part->hide(*m_scene);
+                for (auto part : {&a.angler->hull, &a.angler->windscreen, &a.angler->station, &a.angler->wash})
+                    part->hide(*m_scene);
                 for (auto& station : a.stations)
                     for (auto part : {&station.wheel, &station.lever, &station.selector, &station.compass})
                         part->hide(*m_scene);
@@ -8414,12 +8424,9 @@ private:
                                                                           : 0.f));
             if (!big) {
                 const float sos = m_rescue && a.route == CruiserMenu::pilot ? m_rescue->flash() : 0.f;
-                m_scene->setLight(a.lamp, {.type = LightType::Point,
-                                           .color = {1, .62f - .43f * sos, .31f - .29f * sos},
-                                           .intensity = (night && !dark ? 2.6f * pool : 0.f) + 115.f * sos,
-                                           .position = world(HarbourBoat::deckLamp(a.type)),
-                                           .range = 4.7f + 6.f * sos,
-                                           .castsShadows = false});
+                auto lamp = berth::deckLamp(a.type, night && !dark ? pool : 0.f, sos);
+                lamp.position = world(lamp.position);
+                m_scene->setLight(a.lamp, lamp);
             } else {
                 // Defer the two sheets and chart surveys until someone enters the bridge.
                 const bool occupied = controlled && !m_strategy && m_riderView && !ship.capsized();

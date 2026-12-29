@@ -223,6 +223,8 @@ struct BoatShow::Studio {
             break;
         case ShowModel::Angler: {
             fixtures.fitLights(scene, FleetBoat::Angler);
+            fixtures.add(scene, berth::deckLamp(HarbourBoat::Angler), boatlamps::Cabin);
+            add("vessels/sport-cruiser-wash-lod0.qmodel", berth::anglerMount());
             group(FleetBoat::anglerBody, {"angler", "angler-hull", "angler-station", "angler-compass", "angler-remote",
                                           "angler-selector", "angler-wheel"});
             const M body = glm::translate(M(1), FleetBoat::anglerBody);

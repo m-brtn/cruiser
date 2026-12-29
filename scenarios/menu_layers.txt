@@ -1,0 +1,107 @@
+# Chart annotations are optional. A hidden buoy still rules out a departure.
+wait .3
+click @scene
+until map_ready == 1 60
+wait .12
+expect map_invalid == 0
+expect map_light_label == 0
+expect map_buoy_label == 0
+capture bay.png
+mouse @map_light
+wait .12
+expect map_light_label == 1
+capture lighthouse.png
+mouse @map_buoy
+wait .12
+expect map_light_label == 0
+expect map_buoy_label == 1
+capture buoy.png
+mouse @map_view
+wait .12
+expect map_buoy_label == 0
+capture view.png
+mouse @map_layers
+wait .1
+capture tool.png
+click @map_layers
+wait .16
+expect map_layers_open == 1
+capture layers.png
+click @layer_places
+wait .12
+expect map_places == 0
+expect map_buoys == 1
+click @layer_buoys
+wait .1
+click @layer_depths
+wait .1
+expect map_buoys == 0
+expect map_depths == 0
+capture hidden.png
+click @map_water
+wait .12
+expect map_layers_open == 0
+expect map_picked == 0
+expect map_invalid == 0
+mouse @map_light
+wait .1
+expect map_light_label == 0
+mouse @map_buoy
+wait .1
+expect map_buoy_label == 0
+capture disabled.png
+click @map_buoy
+wait .1
+expect map_invalid == 1
+expect map_picked == 0
+click @next
+until map_ready == 1 60
+wait .1
+expect map_invalid == 0
+expect map_clear == 1
+expect map_depths == 0
+capture keys.png
+click @next
+until map_ready == 1 60
+wait .1
+expect map_invalid == 0
+expect map_clear == 1
+capture city.png
+click @next
+until map_ready == 1 60
+wait .1
+tap L
+wait .08
+expect map_layers_open == 1
+tap RETURN
+tap DOWN
+tap RETURN
+tap ESCAPE
+wait .1
+expect menu_page == 2
+expect map_places == 1
+expect map_buoys == 1
+gamepad attach
+wait .2
+gamepad button x tap
+wait .1
+expect map_layers_open == 1
+gamepad button dpup tap
+gamepad button a tap
+wait .12
+expect map_depths == 1
+capture pad.png
+gamepad button b tap
+wait .12
+expect menu_page == 2
+expect map_layers_open == 0
+expect map_picked == 0
+capture padmap.png
+gamepad detach
+click @map_land
+wait .12
+expect map_invalid == 1
+capture shallow.png
+wait 2.6
+expect map_invalid == 0
+capture expired.png

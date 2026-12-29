@@ -1,4 +1,5 @@
 #include "BoatWater.h"
+#include "Livery.h"
 
 #include <iostream>
 #include <string_view>
@@ -43,6 +44,19 @@ int main() {
     check(kind("Cruiser / Squall display") == Dry && kind("Cruiser / Squall dials") == Dry, "her helm stays dry");
     check(kind("Cruiser / Squall cabin") == Dry, "no rain falls under her roof");
     check(kind("Cruiser / Saltwind 400 Enamel") == Beads, "the cowls bead");
+
+    // Sandstone shares the rigid sides and their inlaid name. Both rubber finishes keep the factory maps.
+    constexpr auto squall = "vessels/squall-33-hull-lod0.qmodel";
+    using demo::livery::finish;
+    using demo::ShowModel;
+    check(finish(squall, "Cruiser / Gelcoat") == ShowModel::Squall &&
+              finish(squall, "Cruiser / Squall livery") == ShowModel::Squall,
+          "Sandstone follows the house sides");
+    for (auto name : {"Cruiser / Squall collar", "Cruiser / Squall chafe", "Cruiser / Squall livery film",
+                      "Cruiser / Squall stencil"})
+        check(finish(squall, name) == ShowModel::Count, name);
+    check(finish("vessels/squall-33-door-lod0.qmodel", "Cruiser / Gelcoat") == ShowModel::Count,
+          "the cabin door stays in its own finish");
 
     // Each boat by the path of her model.
     check(hull("vessels/jet-190-lod2.qmodel").half < 3.f, "the Jet 190 is a small boat");

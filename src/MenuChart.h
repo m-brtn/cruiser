@@ -27,6 +27,11 @@ bool clearDeparture(glm::vec2 at, int scene);
 void sampleHarbour(MenuSurvey& grid, bool islands);
 
 class MenuChart {
+public:
+    enum Tool { ZoomIn, ZoomOut, View, Layers, ToolCount };
+    enum Overlay { Places, Buoys, Depths, OverlayCount };
+
+private:
     using Point = glm::vec2;
     using Rect = quench::ui::Rect;
     struct Layer {
@@ -42,9 +47,17 @@ class MenuChart {
     bool pad = false, sony = false, triggerHeld = false;
     float titleBottom = 0;
     void pick(Point at);
-    std::array<Rect, 3> buttons{};
-    std::array<MenuSpring, 3> presses{};
-    bool dragging = false, moved = false, rejected = false;
+    std::array<Rect, ToolCount> buttons{};
+    std::array<MenuSpring, ToolCount> presses{};
+    std::array<bool, OverlayCount> visible{true, true, true};
+    std::array<Rect, OverlayCount> rows{};
+    Rect panel{};
+    bool panelOpen = false;
+    int rowFocus = 0, rowHeld = -1, buoyHovered = -1;
+    void togglePanel(bool keyboard);
+    void panelInput(const quench::app::Input& in);
+    bool dragging = false, moved = false, lightHovered = false;
+    float rejectionLeft = 0;
     Point pressedAt{}, rejectedAt{};
     std::array<std::optional<Point>, 3> picks{};
     bool clear(Point at) const;
@@ -55,7 +68,6 @@ class MenuChart {
 public:
     // Shared by the map and Start, including a direct launch without opening the chart.
     static constexpr std::array starts{Point(0, -3300), Point(12, 16), Point(-260, -370)};
-    enum Tool { ZoomIn, ZoomOut, View };
     bool chart = false, clicked = false;
     float panRate = 1, zoomRate = 1;
     bool reverseWheel = false;
@@ -65,7 +77,14 @@ public:
     void edit(int scene, std::optional<Point> position);
     std::optional<Point> departure(int scene) const { return picks[scene]; }
     Point location(Point p) const { return project(p); }
-    bool invalid() const { return rejected; }
+    bool invalid() const { return rejectionLeft > 0; }
+    Point lighthouse() const { return project({-1244, -1558}); }
+    bool lighthouseLabel() const { return lightHovered; }
+    Point buoy(int index) const;
+    bool buoyLabel() const { return buoyHovered >= 0; }
+    bool layersOpen() const { return panelOpen; }
+    bool enabled(Overlay layer) const { return visible[layer]; }
+    Point layerControl(Overlay layer) const { return rows[layer].center(); }
     void prepare(quench::app::App& app, int count);
     void update(quench::app::App& app, int scene, int boat, float unit, Rect startButton, Rect back, Rect arrows,
                 float dt);

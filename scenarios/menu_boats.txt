@@ -50,7 +50,10 @@ capture pilot.png
 tap RIGHT
 until show_ready == 1 60
 expect menu_boat == 6
+expect show_lamps == 26
 capture angler.png
+until show_time >= 9.5 30
+capture angler_stern.png
 tap RIGHT
 until show_ready == 1 60
 expect menu_boat == 0

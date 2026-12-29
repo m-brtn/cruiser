@@ -68,6 +68,10 @@ click @alternate
 wait .2
 expect menu_alternate == 1
 capture squall.png
+click @original
+wait .2
+expect menu_alternate == 0
+capture squall_factory.png
 click @back
 wait .05
 click @next

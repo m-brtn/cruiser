@@ -21,7 +21,7 @@ inline constexpr Paint finishes[][capacity]{
      {"Royal Green", 0x095339, "materials/liveries/jet-royal.ktx2"},
      {"Sakura", 0xff469b, "materials/liveries/jet-sakura.ktx2"}},
     {{"Steel Grey", 0x6f7a84}, {"Obsidian", 0x13181c, "materials/liveries/bowrider-obsidian.ktx2"}},
-    {{"Graphite", 0x353639}, {"Sandstone", 0xcd9064, "materials/liveries/squall-sandstone.ktx2"}},
+    {{"Ivory", 0xeceeed}, {"Sandstone", 0xcd9064, "materials/liveries/squall-sandstone.ktx2"}},
     {{"Signal Red", 0xb63224}, {"Carbon", 0x15191e, "materials/liveries/pilot-carbon.ktx2"}},
     {{"Lagoon", 0x58b1ba}, {"Sunset 86", 0xff7917, "materials/liveries/angler-sunset.ktx2"}}};
 static_assert(std::size(finishes) == int(ShowModel::Count));
@@ -37,7 +37,9 @@ constexpr ShowModel finish(std::string_view path, std::string_view name) {
     if (path.starts_with("aircraft/Cay172Flight") && name == "00 | Cay 172 livery") return ShowModel::Cay;
     if (path.starts_with("vessels/jet-190-hull-") && name == "Cruiser / Bluefin") return ShowModel::Jet;
     if (path.starts_with("vessels/bowrider-hull-") && name == "Cruiser / Gelcoat") return ShowModel::Bowrider;
-    if (path.starts_with("vessels/squall-33-") && name == "Cruiser / Squall collar") return ShowModel::Squall;
+    if (path.starts_with("vessels/squall-33-hull-") &&
+        (name == "Cruiser / Gelcoat" || name == "Cruiser / Squall livery"))
+        return ShowModel::Squall;
     if (path.starts_with("vessels/pilot-boat-") &&
         (name == "Cruiser / Work paint" || name == "Cruiser / Topsides" || name == "Cruiser / Canvas"))
         return ShowModel::Pilot;

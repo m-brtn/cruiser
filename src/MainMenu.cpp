@@ -235,8 +235,9 @@ void MainMenu::layout(const App& app) {
         m_cards[kBackRow] = back;
         m_title = corner + Point(stage, inset);
         if (tall) m_title.y = m_cards[m_page == Page::Boats ? kCustomizeRow : Start].max.y + 16 * u;
+        const float side = std::max(46 * u, app.mobile() && m_page == Page::Scenes ? 44.f : 0.f);
         for (int i = 0; i < 2; ++i)
-            m_arrows[i] = Rect::at(corner + Point(w - x - (i == 0 ? 164 : 46) * u, inset), Point(46) * u);
+            m_arrows[i] = Rect::at(corner + Point(w - x - side - (i == 0 ? 118 * u : 0), inset), Point(side));
         if (m_page == Page::Customize) {
             const float bottom = tall ? back.min.y - 14 * u : back.max.y;
             const bool largeTiles = !app.mobile() && w >= 1100 && h >= 650 && !tall;
@@ -468,6 +469,10 @@ void MainMenu::act(App& app, int i, int part, int way) {
 
 void MainMenu::choose(App& app) {
     const app::Input& in = app.input();
+    if (m_page == Page::Scenes && m_chart.layersOpen()) {
+        m_hover = m_held = -1;
+        return;
+    }
     int& focus = m_settings ? m_option : m_focus;
     const auto select = [&](int to) {
         if (to < 0 || to == focus) return;
@@ -582,6 +587,7 @@ void MainMenu::choose(App& app) {
         if (m_canQuit && in.keyPressed(SDL_SCANCODE_ESCAPE)) return app.quit(0);
     }
     if (m_page == Page::Scenes) {
+        if (in.gamepadPressed(Pad::West)) return; // The chart opens its layers panel.
         if (in.gamepadPressed(Pad::Start)) return act(app, Start, -1, 0);
         if (in.gamepadPressed(Pad::South) && !(m_keys && focus == Start)) return;
     }
@@ -707,7 +713,7 @@ void MainMenu::update(App& app, double frameDt) {
         }
         for (int j = 0; j < livery::capacity; ++j) {
             const int i = navItems() + j;
-            const bool lit = !(m_page == Page::Scenes && m_chart.usingPad()) &&
+            const bool lit = !(m_page == Page::Scenes && (m_chart.usingPad() || m_chart.layersOpen())) &&
                              (m_hover == i || m_held == i || (m_keys && m_focus == i));
             if (i < pageItems()) {
                 towards(m_arrowLit[j], lit ? 1.f : 0.f, 24);
@@ -782,7 +788,8 @@ void MainMenu::update(App& app, double frameDt) {
     }
     if (m_state == State::Page || m_state == State::Leave) {
         for (int i = 0; i < Cards; ++i) {
-            towards(m_cardLit[i], m_focus == i && i < navItems() ? 1.f : 0.f, 22);
+            const bool focused = m_focus == i && i < navItems() && !(m_page == Page::Scenes && m_chart.layersOpen());
+            towards(m_cardLit[i], focused ? 1.f : 0.f, 22);
             m_press[i].press(!m_settings && m_held == i && i < navItems(), dt);
         }
     }
@@ -1202,6 +1209,12 @@ std::optional<double> MainMenu::scenarioValue(std::string_view name) const {
     if (name == "menu_state") return double(m_state);
     if (name == "map_picked") return m_page == Page::Scenes && m_chart.departure(m_preview).has_value();
     if (name == "map_invalid") return m_chart.invalid();
+    if (name == "map_light_label") return showingChart() && m_chart.lighthouseLabel();
+    if (name == "map_buoy_label") return showingChart() && m_chart.buoyLabel();
+    if (name == "map_layers_open") return showingChart() && m_chart.layersOpen();
+    if (name == "map_places") return m_chart.enabled(MenuChart::Places);
+    if (name == "map_buoys") return m_chart.enabled(MenuChart::Buoys);
+    if (name == "map_depths") return m_chart.enabled(MenuChart::Depths);
     if (name == "map_custom") return m_graphics && m_graphics->departure.has_value();
     if (name == "menu_water") return showingStudio();
     if (name == "map_scene") return m_page == Page::Scenes ? m_preview : -1;
@@ -1242,7 +1255,13 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
         return m_chart.location(m_preview == 0   ? Point(420, -3300)
                                 : m_preview == 1 ? Point(85, 30)
                                                  : Point(-260, -370));
+    if (showingChart() && m_preview == 0 && name == "map_light") return m_chart.lighthouse();
     if (showingChart() && name == "map_land") return m_chart.location({0, -4800});
+    if (showingChart() && m_preview == 0 && name == "map_buoy") return m_chart.buoy(0);
+    if (name == "map_layers") return m_chart.control(MenuChart::Layers);
+    if (name == "layer_places") return m_chart.layerControl(MenuChart::Places);
+    if (name == "layer_buoys") return m_chart.layerControl(MenuChart::Buoys);
+    if (name == "layer_depths") return m_chart.layerControl(MenuChart::Depths);
     if (name == "map_view") return m_chart.control(MenuChart::View);
     if (name == "zoom_out") return m_chart.control(MenuChart::ZoomOut);
     if (name == "zoom_in") return m_chart.control(MenuChart::ZoomIn);

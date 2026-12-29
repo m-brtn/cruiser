@@ -404,8 +404,10 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   sits above the model name in the preview. The lower right shows dimensions and propulsion.
   In the studio each craft floats on a clear, gently rippled surface. The motion is an approximation.
   Fifteen samples of the rendered waves give the height and slope under the hull, with less roll than
-  the wave slope. The boats show their night lights at berth. Jet 190, Bowrider, Squall 33 and Sport Cruiser
-  light the water through their transom lenses. Pilot shows the white anchor light.
+  the wave slope. The boats show their night lights at berth. Jet 190, Bowrider, Squall 33, Sport Cruiser
+  and Angler light the water through their transom lenses. Pilot shows the white anchor light.
+  Angler carries the paired Saltwind lenses in the rings on the teal band, above the water between the
+  outboards. Their size, beam angle and output are visual estimates. Her cockpit uses the same lamp as at sea.
   In Free cruise, **B** opens this fleet and **F** cycles through it. Each change starts the new craft at the
   chosen point, or at the default point for the scene. The other six stay out of the water.
 - **Customize** in Select Boat moves the camera to a steady three-quarter view. Click or tap a swatch,
@@ -413,17 +415,23 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   Wide desktop windows show larger samples of the artwork. **Back**, Escape or **B** returns to the flyby.
   **Start** takes the displayed finish to sea. Each craft keeps its own choice for the session, including
   when you change helms in Free cruise. A fresh launch restores the factory colours.
+  On Squall 33, Ivory and Sandstone change only the rigid sides below the windows. The inflatable collar
+  keeps its factory rubber and the registration stays on it.
 - **Select Scene** offers **Great Bay** in the open bay, **Archipelago** by the small keys on the same map,
   and **City** in the home lagoon. Use the same arrows as in Select Boat, the Left and Right keys or the D-pad
   to cycle through the [maps](src/MenuChart.cpp). Hovering leaves the map, zoom and marker in place.
   The map opens with the departure in the centre. The arrow in the white disc shows the heading.
   **Back**, Escape or **B** keeps the displayed scene. Each scene has a default point on open water.
-  Drag to pan. Use the wheel or the plus and minus on the right to zoom. The layers button below
-  them switches between **Relief** and **Chart**.
+  Drag to pan. Use the wheel or the plus and minus on the right to zoom. The folded map switches
+  between **Relief** and **Chart**. Hover over the lighthouse or a buoy for its name.
+  **Layers** or **L** opens a panel for points of interest, buoys and depth labels. The button stays
+  highlighted until you close the panel. Hiding a buoy leaves its clearance in force.
+  A rejected point shows a warning for 2.5 seconds and leaves the last valid departure in place.
   Click or tap open water to move the marker. **Start** launches directly at the marker.
   **Back** keeps the scene and point while you choose a craft or change settings.
   On a controller the tools give way to a guide along the bottom. Pan with the left stick and zoom with
   **L2/R2** or **LT/RT**. Triangle or **Y** changes the view. Cross or **A** puts the marker under the crosshair.
+  Square or **X** opens **Layers**. Move with the D-pad, toggle with Cross or **A** and close with Circle or **B**.
   Press the controller Start button or move up to **Start** and press Cross or **A** to launch.
   The preview checks for two metres of surveyed water up to 18 metres either side of the centre and leaves a buffer
   around the pier, bridge, yard, rocks and buoys. These margins are estimates for the entire fleet. The floatplane

@@ -38,6 +38,16 @@ expect menu_page == 0
 touch @scene
 wait .1
 until map_ready == 1 60
+touch @map_layers
+wait .1
+expect map_layers_open == 1
+touch @layer_buoys
+wait .1
+expect map_buoys == 0
+touch @map_layers
+wait .1
+expect map_layers_open == 0
+expect map_picked == 0
 touch @map_view
 wait .1
 expect map_chart == 1

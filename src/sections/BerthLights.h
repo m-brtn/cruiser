@@ -2,11 +2,45 @@
 
 #include "Bowrider.h"
 #include "Cruiser.h"
+#include "HarbourBoat.h"
 
 // The same fittings light the water and decks in Free cruise and in the boat selector.
 namespace demo::berth {
 using quench::render::LightDesc;
 using quench::render::LightType;
+
+inline LightDesc deckLamp(HarbourBoat::Type type, float pool = 1.f, float sos = 0.f) {
+    return {.type = LightType::Point,
+            .color = {1, .62f - .43f * sos, .31f - .29f * sos},
+            .intensity = 2.6f * pool + 115.f * sos,
+            .position = HarbourBoat::deckLamp(type),
+            .range = 4.7f + 6.f * sos,
+            .castsShadows = false};
+}
+
+// Seat Saltwind's paired lenses inside the two rings on Angler's teal band.
+// The ring centres come from angler_deck.fittings. The hull face is 5.6 mm aft of the rings' datum.
+// The lens fit, beam spread and brightness are visual estimates.
+inline glm::mat4 anglerMount() {
+    const auto pad = glm::translate(glm::mat4(1), glm::vec3(0, .174f, 4.2466f));
+    const auto seat = glm::rotate(pad, std::atan(.05f), glm::vec3(1, 0, 0));
+    return glm::translate(glm::scale(seat, glm::vec3(.371f / 1.24f)),
+                          HelmStation::express.origin + glm::vec3(0, .155f, -Cruiser::transom));
+}
+
+inline LightDesc anglerWash(float side) {
+    const auto glass = glm::vec3(1.24f * side, -.155f, Cruiser::transom + .0138f) - HelmStation::express.origin;
+    return {.type = LightType::Spot,
+            .color = {.105f, .94f, 1},
+            .intensity = 10.f,
+            .position = glm::vec3(anglerMount() * glm::vec4(glass, 1)),
+            .direction = glm::normalize(glm::vec3(.06f * side, -.52f, 1)),
+            .range = 4.7f,
+            .innerAngle = .46f,
+            .outerAngle = 1.02f,
+            .castsShadows = false,
+            .sourceRadius = .23f};
+}
 
 inline LightDesc bowStaff() {
     return {.type = LightType::Point,
