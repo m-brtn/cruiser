@@ -8,6 +8,8 @@ cbuffer Page : QUENCH_UNIFORM(0) {
     float4 pill, seen; // pill bounds, page brightness and loading progress
     float4 chart; // survey origin and span in texture coordinates
     float4 turn;   // square in pixels, seconds since the wave set out
+    float4 samples; // HDR comparison panel, centre and half size in pixels
+    float4 calibration; // opacity, selected highlight in units of paper white, corner radius
 }
 Texture2D<float4> game : QUENCH_TEXTURE(0);
 SamplerState linearClamp : QUENCH_SAMPLER(0);
@@ -24,6 +26,28 @@ float box(float2 p, float2 h, float r) {
 float3 shown(float3 c) { return screen.w > 0 ? pow(c, 2.2) * screen.w : c; }
 float shade(float k) { return screen.w > 0 ? pow(k, 2.2) : k; } // of a colour that is shown already
 float cover(float d) { return saturate(.5 - d); } // d in pixels
+
+// Compare both suns against black. Only the right one goes above paper white.
+// The UI compositor can draw the captions but its texture cannot hold these light levels.
+float3 compareWhite(float3 background, float2 px) {
+    if (calibration.x <= 0) return background;
+    float2 p = px - samples.xy;
+    float edge = box(p, samples.zw, calibration.z);
+    if (edge >= .5) return background;
+    float radius = min(.21 * samples.z, .41 * samples.w);
+    float2 q = float2(abs(p.x) - .5 * samples.z, p.y + .36 * samples.w);
+    float sun = cover(max(length(q) - radius, q.y - .24 * radius));
+    // Ripples below the horizon grow shorter and dimmer.
+    [unroll] for (int i = 0; i < 3; ++i) {
+        float2 at = q - float2(0, (.42 + i * .23) * radius);
+        float2 halfSize = float2(1.13 - i * .29, .057) * radius;
+        sun += cover(box(at, halfSize, halfSize.y)) * (1 - i * .21);
+    }
+    float3 white = screen.w > 0 ? screen.www * (p.x > 0 ? calibration.y : 1) : float3(1,1,1);
+    float3 panel = white * saturate(sun);
+    panel = lerp(panel, shown(hex(0x48494a)), cover(-edge - 1));
+    return lerp(background, panel, calibration.x * cover(edge));
+}
 // ---- the wave of squares that turn over
 float3 side(bool over, float2 px) { return over ? game.SampleLevel(linearClamp, px / screen.xy, 0).rgb : shown(PAPER); }
 // How far the square at a pixel has turned, 1 for over. The front leaves fast and slows down to the right, where it is
@@ -96,7 +120,7 @@ float4 menu_fs(FullscreenOut vin) : SV_Target0 {
     if (seen.y < -1.5) {
         float2 offset = vin.uv - float2(.56, .54);
         float gain = (1 - .85 * dot(offset, offset)) * seen.x;
-        return float4(game.SampleLevel(linearClamp, vin.uv, 0).rgb * shade(gain), 1);
+        return float4(compareWhite(game.SampleLevel(linearClamp, vin.uv, 0).rgb * shade(gain), px), 1);
     }
     if (seen.y < 0) {
         // In the studio these are the two soft falloffs around the title and arrows.
@@ -135,7 +159,7 @@ float4 menu_fs(FullscreenOut vin) : SV_Target0 {
             c = lerp(c, glass, cover(distance) * seen.z);
         }
     }
-    return float4(shown(c), 1);
+    return float4(compareWhite(shown(c), px), 1);
 }
 #endif
 

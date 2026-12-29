@@ -41,6 +41,9 @@ of new and updated models and how to check it in the game.
     craft's paint into Free cruise. Show texture samples in wide windows.
   - [x] **Choose the conditions on the chart.** Show each map under five skies from one camera.
     Keep the marker and zoom while changing the time, sky and sea state.
+  - [x] **Calibrate HDR in Settings.** Compare paper white with the chosen peak brightness.
+    Keep the setting through departure and adapt to the display's available range.
+    [HDR output](README.md#hdr-output) · [Calibration check](scenarios/menu_hdr.txt)
   - [ ] **Try it on a phone, with a real gamepad and on an HDR display.** Nobody has.
 
   [How it works](README.md#main-menu) · [Studio checks](devlog/2026-12-28.md#the-menu-studio)

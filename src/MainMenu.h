@@ -43,7 +43,8 @@ public:
 
 private:
     enum Card { Start, SelectBoat, SelectScene, Settings, Quit, Cards };
-    enum Section { Graphics, Controls, Back, Sections };
+    enum Section { Graphics, Controls, Hdr, Back, Sections };
+    enum HdrItem { Output, Highlights, HdrCount };
     enum Control { MapPan, MapZoom, InvertWheel, HoverAudio, ControlCount };
     enum class Page { Home, Boats, Scenes, Customize, Conditions };
     enum WeatherItem { TimeRow = DepartureWeather::Count, SkyRow, SeaRow, WeatherItems };
@@ -97,11 +98,12 @@ private:
     void layoutConditions(quench::ui::Rect area);
     void drawConditions(quench::ui::Canvas& canvas);
     void swatchFrame(quench::ui::Canvas& canvas, quench::ui::Rect tile, float radius, bool chosen, float lit) const;
-    void scrubTime(float x);
-    void drawOptions(quench::ui::Canvas& canvas);
+    void scrub(float x);
+    void drawOptions(quench::ui::Canvas& canvas, const quench::app::App& app);
+    void drawHdr(quench::ui::Canvas& canvas, const quench::app::App& app);
     void drawOption(quench::ui::Canvas& canvas, int i);
     void drawChoice(quench::ui::Canvas& canvas, Option& option, std::string_view label, std::string_view current,
-                    std::span<const std::string_view> values, int selected, const char* off, bool clock = false);
+                    std::span<const std::string_view> values, int selected, const char* off, float slider = -1.f);
     void drawPill(quench::ui::Canvas& canvas) const;
 
     bool m_isles = true;
@@ -153,10 +155,13 @@ private:
     std::array<quench::ui::Rect, Cards> m_cards{};
     std::array<quench::ui::Rect, kCells> m_arrows{};
     std::array<Option, WeatherItems - TimeRow> m_weatherRows{};
-    quench::ui::Rect m_timeTrack;
+    quench::ui::Rect m_track; // the time of day or the HDR highlights
     bool m_scrubbing = false;
     quench::ui::Rect m_pill;
     Section m_section = Graphics;
+    HdrSettings m_hdr;
+    quench::app::HdrMode m_hdrMode{};
+    quench::ui::Rect m_samples;
     std::array<quench::ui::Rect, Sections> m_tabs{};
     std::array<float, Sections> m_tabLit{};
     glm::vec2 m_heading{};

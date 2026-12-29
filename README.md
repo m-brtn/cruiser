@@ -450,6 +450,7 @@ open **Select Boat**. The map fills the screen in **Select Scene**.
   Point at a value or an arrow to highlight it. Click to apply the change.
   **Graphics** shares the pause menu's options. **Controls** sets map pan speed on the left stick, trigger and wheel
   zoom speed, wheel direction and the mouse hover sound for this session.
+  **HDR** lets you [set the brightness of highlights](#hdr-output).
   Enter or **A** advances a value, Shift and Enter or **X** goes back. **Back**, Escape or **B** returns to the first page.
 
 Starting with an option that names a scene, such as `--jet` or `--strategy`, skips the menu. So do scripted runs and
@@ -482,6 +483,23 @@ root. It writes the app and ZIP to `dist/`, verifies the signature after
 extraction and runs the harbour and aerial checks offscreen. Two optional
 arguments select a build directory and an output directory. `--no-flight` before
 them leaves out the aerial check.
+
+#### HDR output
+
+Open **Settings → HDR**. **Off** keeps the default SDR output. **Auto** follows the screen
+as you move the window between displays. **On** requests HDR even when the screen reports
+no extra brightness. The top right shows the current output. On an SDR screen the two
+suns match, even if the game can send HDR to the display.
+
+On an HDR display, compare the right sun with the fixed paper white on the left.
+Drag **Peak brightness** or use Left and Right on the keyboard or D-pad. At 0% the suns
+match. At 100% the right sun uses all the extra brightness the screen currently offers.
+For example, on a screen that can reach four times paper white, 50% gives a peak of
+2.5 times white. The setting controls bright reflections and other highlights in the
+studio and at sea. Text and instruments in the HUD stay at their usual brightness.
+
+The game saves both choices in `cruiser-hdr-v1.txt` alongside the graphics preferences.
+The launch option `--hdr off|auto|on` overrides the saved mode for that run.
 
 ### Play on Windows
 

@@ -291,6 +291,8 @@ Result<void> DemoGame::init(App& app) {
     m_camera.init(input);
 
     loadSettings(app);
+    // Direct departures skip the main menu. Keep the inspection tools' settings.json independent.
+    if (!m_context->cruiserMenu && (m_flags.helm || m_flags.section == "strategy")) m_hdr.init(app);
 #if CRUISER_ISLES_ONLY
     // A guest on the website: every second refresh of a 120 Hz display is enough, and a slow GPU draws fewer pixels.
     if (!app.scripted()) {
@@ -455,7 +457,7 @@ void DemoGame::render(App& app, app::Frame& frame) {
         scene.setEnvironment(scaled);
     }
     if (currentReady()) section.prepare(*m_context, frame.commands);
-    m_renderer->render(scene, view, frame.commands, frame.target, section.output(frame.output));
+    m_renderer->render(scene, view, frame.commands, frame.target, m_hdr.output(section.output(frame.output)));
     if (exposure != 1.0f) scene.setEnvironment(environment);
 #if CRUISER_ISLES_ONLY
     // The website's page keeps its cover until the craft have their models and textures.
@@ -933,6 +935,7 @@ std::optional<double> DemoGame::scenarioValue(std::string_view name) const {
     const render::ActiveEffects& e = m_renderer->effects();
     if (name == "section") return double(m_current);
     if (name == "sections") return double(m_slots.size());
+    if (name == "calibrated_headroom") return m_hdr.output(current().output(m_context->app.output())).headroom;
     if (name == "ui") return m_showUi ? 1.0 : 0.0;
     if (name == "aa") return double(int(e.antiAliasing));
     if (name == "cascades") return double(e.shadowCascades);

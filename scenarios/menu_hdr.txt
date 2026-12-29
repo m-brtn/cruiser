@@ -1,0 +1,66 @@
+# Offscreen the display reports SDR. With HDR forced on, --hdr-headroom 4
+# gives the calibration pattern four times paper white before PNG clipping.
+until menu_water == 1 60
+tap F2
+wait .5
+click @hdr
+until menu_hdr == 1 1
+expect option_a == 0
+expect option_b == 100
+expect hdr == 0
+click @option_a1
+until option_a == 1 1
+wait .1
+expect hdr == 0
+click @option_a2
+until hdr == 1 1
+expect option_a == 2
+expect hdr_headroom == 4
+wait .25
+capture full.png
+expect capture_peak == 4
+
+tap DOWN
+tap LEFT
+until option_b == 95 1
+click @hdr_min
+until option_b == 0 1
+click @option_b0
+wait .25
+expect option_b == 0
+capture minimum.png
+expect capture_peak == 1
+click @option_b1
+until option_b == 5 1
+click @hdr_max
+until option_b == 100 1
+click @hdr_mid
+until option_b == 50 1
+gamepad attach
+wait .1
+gamepad button dpright tap
+until option_b == 55 1
+gamepad button dpleft tap
+until option_b == 50 1
+gamepad detach
+wait .25
+capture half.png
+expect capture_peak == 2.5
+
+# Preserve the slider through an output change and into the game.
+click @option_a0
+until hdr == 0 1
+expect option_a == 0
+expect option_b == 50
+click @option_a2
+until hdr == 1 1
+tap ESCAPE
+wait .5
+click @start
+until main_menu == 0 600
+wait .5
+expect hdr == 1
+expect calibrated_headroom == 2.5
+capture game.png
+expect capture_peak > 1
+expect capture_peak <= 2.51

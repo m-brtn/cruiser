@@ -82,6 +82,15 @@ touch @controls
 wait .25
 expect menu_controls == 1
 capture controls.png
+touch @hdr
+until menu_hdr == 1 1
+expect hdr == 0
+touch @hdr_mid -50% 0 12
+until option_b == 0 1
+touch @hdr_mid
+until option_b == 50 1
+expect hdr == 0
+capture hdr.png
 touch @graphics
 wait .25
 expect menu_controls == 0
