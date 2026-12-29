@@ -1275,6 +1275,11 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
         return m_arrows[3].center();
     if (name == "sakura" && m_page == Page::Customize && showBoats[m_boat].model == ShowModel::Jet)
         return m_arrows[2].center();
+    if (m_page == Page::Customize && showBoats[m_boat].model == ShowModel::Pilot) {
+        if (name == "marigold") return m_arrows[2].center();
+        if (name == "breakwater") return m_arrows[3].center();
+        if (name == "sea_green") return m_arrows[4].center();
+    }
     if (name == "original" && m_page == Page::Customize) return m_arrows[0].center();
     if (name == "alternate" && m_page == Page::Customize) return m_arrows[1].center();
     if (name == "prev") return m_arrows[0].center();

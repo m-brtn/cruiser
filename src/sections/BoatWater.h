@@ -22,6 +22,9 @@ inline constexpr float paneCode = 1.25f; // WATER_PANE
 // Saltwind names its finishes. What lies behind glass or works under water stays as it is.
 inline Kind kind(std::string_view name) {
     const auto any = [&](auto... words) { return ((name.find(words) != std::string_view::npos) || ...); };
+    if (name == "Pilot / Fender") return Film;
+    if (name == "Pilot / Fascia" || name == "Pilot / Screen" || name == "Pilot / Radio" ||
+        name == "Pilot / Dial glass" || name == "Pilot / Console") return Dry;
     if (name.starts_with("Helm / ")) return Dry;
     if (any("instruments", "dials", "legends", "display", "Graphics", "Pointer", "Lens", "lens", "Propeller", "Lining", "Light",
             "Radar", "Joinery", "cabin"))
@@ -42,7 +45,7 @@ struct Hull {
     float middle = 0.f;    // z there
 };
 
-inline constexpr Hull bowrider{3.2f}, sport{4.6f}, angler{4.4f}, pilot{4.65f}, yacht{20.f};
+inline constexpr Hull bowrider{3.2f}, sport{4.6f}, angler{4.4f}, pilot{5.85f}, yacht{20.f};
 
 // The models under vessels/ by the boat they belong to. Their origin is where FleetBoat::origin puts it.
 inline Hull hull(std::string_view path) {

@@ -1,7 +1,8 @@
 #pragma once
 
-// Saltwind's direct-drive waterjets and the pair of diesels under Sport Cruiser's hatch.
+// Saltwind's waterjets, Pilot's shafts and the diesels under Sport Cruiser's hatch.
 #include "saltwind/rpm/Jet.h"
+#include "saltwind/rpm/Pilot.h"
 #include "saltwind/rpm/Spark.h"
 #include "saltwind/rpm/Sport.h"
 
@@ -14,6 +15,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <type_traits>
 
 namespace demo {
 
@@ -31,6 +33,11 @@ struct SportDiesels : saltwind::sport::Sport {
     using Motor = saltwind::sport::Diesel;
     static constexpr auto file = "sounds/sport-cruiser-engine/I6-";
     static constexpr unsigned count = 2;
+};
+struct PilotDiesel : saltwind::pilot::Profile {
+    using Motor = saltwind::pilot::Engine;
+    static constexpr auto file = "sounds/pilot-engine/I6-";
+    static constexpr unsigned count = 1;
 };
 
 struct InboardSource {
@@ -77,7 +84,7 @@ class InboardSound {
         saltwind::sport::HelmGain helm;
         unsigned clock = 0;
 
-        Bank(const Clips& data, bool start, const Sources& sources) : clips(data) {
+        Bank(const Clips& data, bool start, const Sources& sources, int offset) : clips(data) {
             setInput(sources);
             perspective = outside.load(std::memory_order_relaxed);
             for (unsigned i = 0; i < count; ++i) {
@@ -91,7 +98,7 @@ class InboardSound {
                     current[i] = {Profile::idle, 0, 0, current[i].wet};
                 } else {
                     // Resume an already running bank at its current revs, without cranking.
-                    motor.read = motor.start.frames + (-motor.age % motor.idle.frames);
+                    motor.read = motor.start.frames + ((offset - motor.age) % motor.idle.frames);
                     motor.age = motor.start.frames;
                 }
             }
@@ -116,13 +123,20 @@ class InboardSound {
                 if (!starter) {
                     c.rpm += (std::max(Profile::idle, to.rpm) - c.rpm) * .00065f;
                     c.load += ((stop ? 0.f : to.load) - c.load) * .00036f;
-                    if constexpr (count == 2)
+                    if constexpr (std::is_same_v<Profile, PilotDiesel>)
+                        c.shaft += (to.shaft - c.shaft) * .00011f;
+                    else if constexpr (count == 2)
                         c.shaft += (to.shaft - c.shaft) * (to.shaft > c.shaft ? .000098f : .000073f);
                 }
                 c.wet += (to.wet - c.wet) * .00065f;
             }
             const auto& a = current[0];
-            if constexpr (count == 1) {
+            if constexpr (std::is_same_v<Profile, PilotDiesel>) {
+                // One engine keeps its phase, filters and reflections across a change of station.
+                perspective += (view - perspective) * .00065f;
+                const auto z = motors[0].process(a.rpm, a.shaft, a.load, perspective, stop);
+                return {z.motor + a.wet * z.prop + z.body};
+            } else if constexpr (count == 1) {
                 // In neutral the bucket diverts the jet while the pump keeps turning.
                 const auto z = motors[0].process(a.rpm, starter ? 0.f : a.rpm, a.load, stop);
                 return {z.motor + a.wet * z.pump + z.hull};
@@ -186,7 +200,7 @@ class InboardSound {
     };
 
 public:
-    void update(Mix& mix, const Sources& sources) {
+    void update(Mix& mix, const Sources& sources, int idleOffset = 0) {
         const float distance = sources[0].distance;
         if (distance > 660.f || (!m_bank && distance >= 600.f)) {
             silence(mix);
@@ -224,7 +238,7 @@ public:
                 if (!sound || sound->format.channels != 1 || sound->format.sampleRate != rate ||
                     sound->frames() < 3600) return;
             }
-            m_bank = std::make_shared<Bank>(clips, m_start, sources);
+            m_bank = std::make_shared<Bank>(clips, m_start, sources, idleOffset);
             for (unsigned i = 0; i < count; ++i) {
                 m_handles[i] = mix.playGenerator(std::make_shared<Voice>(m_bank, i),
                     {.bus = mix.bus("effects"), .volume = sources[i].gain, .fadeIn = m_start ? 0.f : .12f,

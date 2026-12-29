@@ -52,7 +52,9 @@ inline constexpr glm::vec3 anglerOrigin{0, .914f, -.44970226f}, wingOrigin{0, .7
 // The open bow and the cockpit of the Bowrider, up to the backs of the aft seats. The engine well drains by itself.
 inline constexpr Cut launch{.13f, .74f, -2.10f, 1.90f, {.25f, .885f, 1.05f, 1.08f, 1.085f}};
 inline constexpr Cut sport{.43f, 1.08f, -6.10f, 5.84f, {.09f, 1.52f, 1.88f, 1.82f, 1.67f}};
-inline constexpr Cut pilot{.12f, .89f, -3.70f, 3.98f, {.095f, .95f, 1.28f, 1.28f, 1.11f}};
+// Pilot's low working well ends before the transom ladder. Leave the
+// hollow between the shaft brackets and the skeg open to the sea.
+inline constexpr Cut pilot{.12f, 1.01f, -3.95f, 5.32f, {.24f, 1.23f, 1.59f, 1.57f, 1.52f}};
 inline constexpr Cut angler{.12f, .80f, -3.41f, 3.77f, {.078f, .90f, 1.17f, 1.19f, 1.04f}};
 // Jet 190 has a raised bow and a low swim platform. End under the back
 // bench so the cut reaches the cockpit sill without clipping the open stern.

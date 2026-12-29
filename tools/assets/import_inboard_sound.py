@@ -1,4 +1,4 @@
-"""Export the approved Jet 190, Spark 90 and Sport Cruiser sounds from Saltwind."""
+"""Export the approved Jet 190, Spark 90, Sport Cruiser and Pilot sounds from Saltwind."""
 
 import argparse
 from pathlib import Path
@@ -10,6 +10,7 @@ ENGINES = (
     ("Jet", "jet-190-engine", "I4"),
     ("Spark", "spark-90-engine", "I3"),
     ("Sport", "sport-cruiser-engine", "I6"),
+    ("Pilot", "pilot-engine", "I6"),
 )
 
 
@@ -32,10 +33,13 @@ struct HelmGain {
 def header(name, source):
     # Outboard.h in the game reads the normalized float samples decoded by Quench.
     # Keep only the profile, its helpers and the per-engine signal path.
-    description, body = source.split('#include "Outboard.h"\n\n', 1)
+    description, body = source.split('#include "Outboard.h"\n', 1)
+    body = body.lstrip("\n")
     if name == "Sport":
         body, bench = body.split("\nstatic Diesel engines[2];", 1)
         body = body.rstrip() + helm_gain(bench)
+    elif name == "Pilot":
+        body, _ = body.split("\nstatic Engine engine{};", 1)
     else:
         body, _ = body.split("\n// Listen through the same five controls", 1)
 

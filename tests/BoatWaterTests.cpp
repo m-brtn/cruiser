@@ -59,6 +59,26 @@ int main() {
     check(finish("vessels/squall-33-door-lod0.qmodel", "Cruiser / Gelcoat") == ShowModel::Count,
           "the cabin door stays in its own finish");
 
+    check(kind("Pilot / Fender") == Film && kind("Pilot / Lettering") == Beads && kind("Cruiser / Work paint") == Beads,
+          "Pilot rubber, house print and hull paint");
+    check(kind("Pilot / Lining") == Dry && kind("Pilot / Screen") == Dry && kind("Pilot / Fascia") == Dry &&
+              kind("Pilot / Pointer") == Dry && kind("Pilot / Radio") == Dry &&
+              kind("Pilot / Dial glass") == Dry && kind("Pilot / Console") == Dry, "Pilot protected equipment");
+    constexpr auto launch = "vessels/pilot-boat-lod3.qmodel";
+    check(finish(launch, "Cruiser / Work paint") == ShowModel::Pilot &&
+              finish("vessels/pilot-boat-deck-lod3.qmodel", "Cruiser / Canvas") == ShowModel::Pilot,
+          "the sides and roof take the same choice at a distance");
+    check(finish("vessels/pilot-boat-deck-lod0.qmodel", "Pilot / Lettering") == ShowModel::Count,
+          "the black lettering on the white house is common to all Pilot colours");
+    for (auto name : {"Cruiser / Enamel", "Cruiser / Topsides", "Cruiser / Lens", "Cruiser / Smoke"})
+        check(finish(launch, name) == ShowModel::Count, name);
+    check(demo::livery::count(ShowModel::Pilot) == 5, "Pilot offers two original finishes and three service colours");
+    for (int i = 2; i < 5; ++i) {
+        const auto& paint = demo::livery::finishes[int(ShowModel::Pilot)][i];
+        check(paint.sheet == demo::livery::pilotPaint && paint.extraSwatch == 15 + i,
+              "the three service colours use the last swatches and share one sheet");
+    }
+
     // Each boat by the path of her model.
     check(hull("vessels/jet-190-lod2.qmodel").half < 3.f, "the Jet 190 is a small boat");
     check(hull("vessels/sloop-22-lod0.qmodel").waterline > 1.5f, "the origin of Mistral is her keel");

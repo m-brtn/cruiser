@@ -250,6 +250,30 @@ set follow 1
 tap V
 wait .3
 expect rider_view == 1
+expect rider_station == 1
+expect rider_driver == 1
+expect rider_x > -.02
+expect rider_x < .02
+capture pilot-wheelhouse.png
+down D
+down W
+wait .65
+expect rider_sway > .0005
+capture pilot-wheelhouse-turn.png
+up D
+up W
+tap V
+wait .25
+expect rider_view == 2
+expect rider_station == 1
+expect rider_driver == 0
+expect rider_sway == 0
+capture pilot-wheelhouse-wide.png
+tap V
+wait .25
+expect rider_view == 3
+expect rider_station == 2
+expect rider_driver == 1
 expect rider_x > -0.15
 expect rider_x < 0.15
 capture pilot-eyes.png
@@ -261,7 +285,9 @@ capture pilot-eyes-turn.png
 up D
 tap V
 wait .2
-expect rider_view == 2
+expect rider_view == 4
+expect rider_station == 2
+expect rider_driver == 0
 expect rider_sway == 0
 expect rider_x > -.02
 expect rider_x < .02

@@ -67,6 +67,12 @@ for the wheelhouse covers, shared Jet 190 dial scales, numeral masks and the ori
 registration art at native resolution. It ships
 under the same terms as the boat packs, without font files. See the [UV layout](https://github.com/m-brtn/saltmarsh/blob/main/Detail/Surfaces/Marine/profile.json).
 
+Pilot's two helms share the 2048 × 1024 sRGB `marine_pilot_tach.png` from the same
+artist, generator and terms. The PORT and STBD legends use Avenir Next Bold.
+The DIN Alternate Bold numerals mark a 0–3000 rpm scale based on the
+[VDO SingleViu tachometer](https://vdo-instruments.com/product/singleviu-3-1-8in-80mm-3000rpm-tachometer-retail-pack-with-harness/).
+Each station has one tachometer per engine. Jet 190 keeps its own drive scale.
+
 [Saltwind analogue scales](https://github.com/m-brtn/saltmarsh/blob/main/Library/helm_scales.py)
 cover the original paired gauges, three spare gauges and 14 rocker
 legends in one 4096 × 512 sRGB sheet. Jet 190 reuses its fuel gauge and
@@ -156,9 +162,9 @@ transfer field in linear space.
 
 ## Fleet liveries
 
-The nine sRGB sheets in `liveries/` are original Saltwind artwork from
+The ten sRGB sheets in `liveries/` are original Saltwind artwork from
 `Detail/Surfaces/Liveries` in the [Saltwind catalog](https://github.com/m-brtn/saltmarsh)
-at `3fab155`, under the terms of their respective craft. Sport Cruiser retains its transom lettering,
+under the terms of their respective craft. Sport Cruiser retains its transom lettering,
 Cay 172 its registration and instruments, and Angler the original badge from `Marine/angler_cove.py`.
 Jet 190 uses the original registration and instrument print over Royal Green and Sakura.
 Squall 33 keeps the original name placement on her rigid sides.
@@ -166,6 +172,12 @@ Squall 33 keeps the original name placement on her rigid sides.
 has the racing stripes above the blue name on its sheet.
 [Apex and Mint](https://github.com/m-brtn/saltmarsh/blob/bc70990/Detail/Surfaces/Liveries/squall-apex.svg)
 share a sheet with two ink colours set in the original Avenir Next Bold Italic.
+
+Pilot's `pilot-carbon.png` contains four 2048 × 512 side elevations for Carbon,
+Marigold, Breakwater and Sea Green. The wheelhouse roof picks up its colour
+from each elevation. The five finishes share the 2048 × 512 Arial Bold
+wheelhouse print in `pilot-sign.png` and the fleet registration sheet on each
+bow. Both sides read left to right. No font files ship with the game.
 
 From the catalog root, run `sh Detail/Surfaces/Liveries/export.sh /absolute/path/to/cruiser/assets_src/materials/liveries`
 with Python 3 and librsvg. The game cooks the exported sheets with their mip chains.

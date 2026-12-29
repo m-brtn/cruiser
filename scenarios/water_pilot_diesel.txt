@@ -1,0 +1,123 @@
+# Twin inline sixes. Board at idle without replaying the starters.
+section water
+windows off
+set helm 1
+set quality low
+set clouds off
+set cruise pilot
+until fleet_ready == 1 32
+set sea calm
+set wind 0
+set swell 0
+set boat_x -60
+set boat_z -1400
+set boat_yaw 0
+set rider_view 1
+until console_ready == 1 10
+until console_live == 1 10
+until audio_voices == 4 10
+wait .8
+expect rider_station == 1
+expect engines_running == 2
+expect pilot_rpm_port > 740
+expect pilot_rpm_port < 780
+expect pilot_rpm_stbd > 740
+expect pilot_rpm_stbd < 780
+expect pilot_shaft_port == 0
+expect pilot_shaft_stbd == 0
+expect drive_force == 0
+expect wash_port == 0
+expect wash_starboard == 0
+audio_measure .5
+expect audio_rms > .004
+capture idle.png
+
+# Key off cuts both cranks now. The recorded shutdown takes 950 ms.
+tap I
+wait .2
+expect engine_rpm == 0
+expect engines_running == 0
+expect pilot_chart_live == 1
+expect audio_voices == 4
+wait 1
+expect audio_voices == 2
+mark audio_played
+tap I
+wait .4
+expect engine_rpm > 170
+expect engine_rpm < 210
+expect engines_running == 2
+expect d_audio_played == 2
+# Ask for power during the starter. No thrust until the catch at 1.05 s.
+down W
+wait .36
+expect pilot_shaft_port == 0
+expect pilot_shaft_stbd == 0
+expect drive_force == 0
+wait 6.5
+expect boat_pitch > 2
+expect engine_rpm > 1750
+expect pilot_shaft_port > 1100
+expect pilot_shaft_stbd > 1100
+expect boat_speed > 5
+mark boat_pitch
+wait 22
+# Safehaven's 24 to 25 knot trial band, in m/s.
+expect boat_speed > 12.34
+expect boat_speed < 12.87
+expect pilot_chart_live == 1
+expect pilot_charts > 2
+expect console_knots > 24
+expect console_knots < 25
+expect pilot_rpm_port > 2160
+expect pilot_rpm_port < 2240
+expect pilot_rpm_stbd > 2160
+expect pilot_rpm_stbd < 2240
+expect pilot_shaft_port > 1400
+expect pilot_shaft_port < 1480
+expect pilot_shaft_stbd > 1400
+expect pilot_shaft_stbd < 1480
+expect d_boat_pitch < -.3
+expect wash_port > 0
+expect wash_starboard > 0
+expect wash_centre == 0
+expect bow_sheets == 2
+expect spray > 40
+
+# Three firings per revolution in the wheelhouse and at the upper helm.
+audio_measure .75 102 119
+expect audio_freq > 105
+expect audio_freq < 115
+expect audio_peak < 1
+capture lower.png
+set rider_view 3
+wait .9
+expect rider_station == 2
+expect d_audio_played == 2
+audio_measure .7 102 119
+expect audio_freq > 105
+expect audio_freq < 115
+expect audio_peak < 1
+capture upper.png
+
+# Reverse both shafts, keep the cranks running ahead. Leave during shutdown.
+up W
+down S
+wait 6
+expect pilot_shaft_port < -900
+expect pilot_shaft_stbd < -900
+expect boat_speed < 0
+expect engine_rpm > 1500
+up S
+tap I
+wait .2
+expect drive_force == 0
+set cruise angler
+until audio_voices == 5 10
+wait 1
+expect audio_voices == 5
+expect audio_stolen == 0
+expect audio_failed == 0
+expect audio_rejected == 0
+expect audio_clipped == 0
+quit

@@ -49,4 +49,36 @@ capture thunder.png
 touch @helm_view
 wait .1
 expect rider_view == 0
+# Two ordered station pairs. A change of boat cancels the last seat.
+set cruise pilot
+until fleet_ready == 1 32
+wait .35
+expect rider_view == 0
+touch @helm_view
+wait .16
+expect rider_view == 1
+expect rider_station == 1
+expect rider_driver == 1
+capture pilot-1.png
+touch @helm_view
+wait .16
+expect rider_view == 2
+expect rider_station == 1
+expect rider_driver == 0
+capture pilot-2.png
+touch @helm_view
+wait .16
+expect rider_view == 3
+expect rider_station == 2
+expect rider_driver == 1
+capture pilot-3.png
+touch @helm_view
+wait .16
+expect rider_view == 4
+expect rider_station == 2
+expect rider_driver == 0
+capture pilot-4.png
+touch @helm_view
+wait .16
+expect rider_view == 0
 quit

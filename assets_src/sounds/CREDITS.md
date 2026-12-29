@@ -51,9 +51,9 @@ follow the game installations. The resonances and the strength of the vibration 
 Run `python3 -B tools/assets/import_bowrider_sound.py ../saltmarsh/Library --check` from the game root to verify
 all 18 outboard clips and the four headers. Omit `--check` to refresh them.
 
-## Jet 190, Spark 90 and Sport Cruiser
+## Jet 190, Spark 90, Sport Cruiser and Pilot
 
-Each [Saltwind collection](https://github.com/m-brtn/saltmarsh/tree/aca1340/Library/sounds)
+Each [Saltwind collection](https://github.com/m-brtn/saltmarsh/tree/79f3dc1/Library/sounds)
 supplies Start, Idle and Stop for one engine, unchanged at 48 kHz mono PCM16.
 
 | Boat | Collection | File prefix | Engine reference | RPM take |
@@ -61,11 +61,14 @@ supplies Start, Idle and Stop for one engine, unchanged at 48 kHz mono PCM16.
 | Jet 190 | `jet-190-engine` | `I4-` | Yamaha 1.8 L inline four | 01 |
 | Spark 90 | `spark-90-engine` | `I3-` | Rotax 900 ACE inline three | 01 |
 | Sport Cruiser | `sport-cruiser-engine` | `I6-` | Volvo Penta D6-370 inline six | 02 |
+| Pilot | `pilot-engine` | `I6-` | Yanmar 6LY2M inline six | 02 |
 
 Saltwind made the clips for Cruiser: Saltbay with OpenAI Sound and models of the starters,
 engines and hulls. Separate OpenAI Sound studies supply the mechanical textures at 8 kHz.
-The [RPM profiles](https://github.com/m-brtn/saltmarsh/tree/aca1340/Library/rpm) model the
-waterjets or paired propellers and vibration through the mounts. The resonances, insulation
+The [RPM profiles](https://github.com/m-brtn/saltmarsh/tree/79f3dc1/Library/rpm) model the
+waterjets or propellers and vibration through the mounts. Pilot uses its approved inline-six
+Take 02 as a stand-in for the pair of D8s. Each engine has a separate voice, crank and four-blade
+screw. The lower helm uses Helm and the upper station and chase use Outside. The resonances, insulation
 and listening levels are estimates. Sport Cruiser's pressure pulse and filters come from
 Quench 0.45.1 EngineSynth, copyright 2026 m-brtn, under the
 [MIT license](../../src/sections/saltwind/rpm/Quench-LICENSE.txt).

@@ -107,6 +107,7 @@ void boat(const char* name, const Whips::Pair& pair) {
 
 int main() {
     ringsAsTheBooks();
+    boat("Pilot", Whips::pilot);
     boat("Angler", Whips::angler);
     boat("Sport Cruiser", Whips::sport);
     boat("Squall 33", Whips::squall);

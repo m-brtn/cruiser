@@ -1,4 +1,4 @@
-// The Squall 33's moving gear: her two engines, their hoses, the hatch and the lead of her radio.
+// Squall 33's engines, hoses and hatch, and the radio leads on Squall and Pilot.
 #include "Rib.h"
 #include "RoofHatchSound.h"
 
@@ -198,6 +198,39 @@ void hatchSound(const char* recordings) {
 
 // The cord hangs still at rest, sways a little when the boat moves and comes to rest again. It never leaves its boots and
 // hardly stretches.
+void pilotCordSwings() {
+    using Cord = demo::PilotCord;
+    constexpr float dt = 1.f / 120;
+    constexpr V down{0, -Cord::gravity, 0};
+    Cord cord;
+    const auto width = cord.at.front().x - cord.at.back().x;
+    const auto drop = cord.at.front().y - cord.at[Cord::joints / 2].y;
+    check(width > .068f && width < .073f && drop > .13f, "Pilot microphone loop hangs down beside the plug");
+    float swing = 0, longest = 0;
+    bool clear = true, held = true;
+    for (int i = 0; i < 120 * 10; ++i) {
+        const float phase = glm::two_pi<float>() * float(i) * dt;
+        cord.step(down + V(2.f * std::sin(.4f * phase), 3.f * std::sin(phase), 3.f * std::cos(1.5f * phase)), dt);
+        swing = std::max(swing, cord.swing());
+        longest = std::max(longest, cord.stretch());
+        const auto bones = cord.pose();
+        for (int j = 0; j < Cord::joints; ++j) {
+            const auto p = cord.at[j];
+            held &= !Cord::held(j) || p == Cord::home[j];
+            clear &= p.z >= demo::PilotRadio::front(p) && p.x <= .364f - Cord::radius;
+            clear &= glm::distance(p, V(bones[j] * glm::vec4(Cord::home[j], 1.f))) < .00001f;
+        }
+    }
+    check(held, "Pilot radio boots stay fixed");
+    check(clear, "Pilot cord poses clear of the fascia and the engine control");
+    check(swing > .01f && swing < .12f, "Pilot cord responds to the sea", swing);
+    check(longest < 1.04f, "Pilot lead keeps its length", longest);
+    for (int i = 0; i < 120 * 4; ++i) cord.step(down, dt);
+    check(cord.swing() < .001f, "Pilot lead settles", cord.swing());
+    std::printf("Pilot lead sways %.1f mm, stretches %.1f%% and settles to %.2f mm\n",
+                1000 * swing, 100 * (longest - 1), 1000 * cord.swing());
+}
+
 void cordSwings() {
     constexpr float dt = 1.f / 120;
     constexpr V down{0, -RadioCord::gravity, 0};
@@ -212,7 +245,7 @@ void cordSwings() {
         longest = std::max(longest, cord.stretch());
         for (int j = 0; j < RadioCord::joints; ++j) {
             if (RadioCord::held(j)) check(cord.at[j] == RadioCord::home[j], "a held joint moved");
-            check(std::isfinite(cord.at[j].x) && cord.at[j].y <= RadioCord::ceiling(cord.at[j]) + 1e-4f, "through the console");
+            check(std::isfinite(cord.at[j].x) && cord.at[j].y <= demo::SquallRadio::ceiling(cord.at[j]) + 1e-4f, "through the console");
         }
     }
     check(most > .0008f && most < .005f, "sway when she rolls", most * 1000);
@@ -256,6 +289,7 @@ int main(int argc, char** argv) {
     hatchRuns();
     if (argc > 1) hatchSound(argv[1]);
     cordSwings();
+    pilotCordSwings();
     propellerHoldsTheEngine();
     if (failures) std::cerr << failures << " checks failed\n";
     return failures != 0;

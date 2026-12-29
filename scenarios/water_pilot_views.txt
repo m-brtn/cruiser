@@ -1,0 +1,113 @@
+# The same route, course and time for a port and starboard comparison.
+section water
+windows off
+set helm 1
+set cruise pilot
+set quality high
+set dither 0
+set clouds off
+set sky trades
+set time_of_day 14
+until fleet_ready == 1 32
+until console_ready == 1 32
+set rider_view 0
+set follow 0
+set wind 1.12
+set swell .01
+set boat_yaw 0
+set boat_x -60
+set boat_z -520
+camera 122 11 13.6 -60 1.82 -520
+wait .5
+capture quarter.png
+camera -90 4 13.6 -60 1.85 -520
+wait .25
+capture side.png
+camera 18 21 11.6 -60 1.52 -520
+wait .25
+capture stern.png
+camera 180 9 5.2 -60 2.19 -521.5
+wait .25
+capture front.png
+set time_of_day 22
+wait .35
+expect boat_lamps == 63
+capture lights.png
+camera -90 4 13.6 -60 1.85 -520
+wait .25
+capture broadside.png
+camera 0 7 11 -60 2 -520
+wait .2
+capture astern.png
+set boat_z -1400
+camera 0 1 170 -60 2 -1400
+wait .15
+expect pilot_deck_lod == 3
+capture far-aft.png
+camera 90 1 170 -60 2 -1400
+wait .12
+capture far-side.png
+camera 180 1 170 -60 2 -1400
+wait .12
+capture far-bow.png
+set boat_z -520
+set time_of_day 14
+set follow 1
+gamepad attach
+wait .35
+gamepad button y tap
+wait .35
+expect rider_station == 1
+expect rider_driver == 1
+expect console_live == 1
+expect pilot_chart_live == 1
+expect pilot_charts > 1
+capture one.png
+gamepad axis rightx -.7
+wait .68
+expect rider_glance < -52
+capture lower-port.png
+gamepad axis rightx 0
+wait .65
+gamepad button y tap
+wait .28
+expect rider_station == 1
+expect rider_sway == 0
+capture two.png
+gamepad button y tap
+wait .28
+expect rider_station == 2
+expect rider_driver == 1
+capture three.png
+gamepad axis rightx .7
+wait .68
+expect rider_glance > 52
+capture upper-stbd.png
+gamepad axis rightx 0
+wait .68
+gamepad button y tap
+wait .28
+expect rider_station == 2
+expect rider_sway == 0
+capture four.png
+gamepad button y tap
+wait .14
+expect rider_view == 0
+gamepad detach
+set sky rain
+set boat_wet .92
+set rider_view 1
+wait .4
+capture wet.png
+set rider_view 3
+wait .3
+capture wet-upper.png
+set time_of_day 22
+set rider_view 2
+wait .35
+capture cabin.png
+tap C
+wait .27
+expect rider_view == 0
+capture chase.png
+quit

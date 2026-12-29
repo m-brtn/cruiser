@@ -83,7 +83,7 @@ void finish(std::string_view path, MaterialDesc& material, SurfaceId lens) {
         } else if (!sport) {
             const float inset = path.starts_with("vessels/bowrider") ? .63f
                                 : path.starts_with("vessels/squall") ? .91f
-                                : path.starts_with("vessels/pilot")  ? 1.21f
+                                : path.starts_with("vessels/pilot")  ? 1.477f
                                                                      : .065f;
             material.surface = lens;
             material.params[1] = {boatlamps::lensCode, boatlamps::lensGlow, inset, 0};
@@ -243,10 +243,24 @@ struct BoatShow::Studio {
         }
         case ShowModel::Pilot:
             fixtures.fitLights(scene, FleetBoat::Pilot);
-            group({0, -1.309f, 0},
+            fixtures.add(scene, berth::deckLamp(HarbourBoat::Pilot), boatlamps::Cabin);
+            group({0, -1.30f, 0},
                   {"pilot-boat", "pilot-boat-compass", "pilot-boat-deck", "pilot-boat-prop", "pilot-boat-remote",
                    "pilot-boat-rudder", "pilot-boat-selector", "pilot-boat-upper-compass", "pilot-boat-upper-remote",
-                   "pilot-boat-upper-selector", "pilot-boat-upper-wheel", "pilot-boat-wheel"});
+                   "pilot-boat-upper-selector", "pilot-boat-upper-wheel", "pilot-boat-wheel", "pilot-boat-panels",
+                   "pilot-boat-prop-stbd", "pilot-boat-rudder-stbd"});
+            for (auto part : pilotWipers) group({0, -1.30f, 0}, {part});
+            for (auto centre : {HarbourBoat::pilotStation, HarbourBoat::pilotBridge}) {
+                add("vessels/pilot-boat-radio-cord-lod0.qmodel",
+                    glm::translate(M(1), V(0, -1.30f, 0) + centre - HarbourBoat::pilotStation));
+                const auto source = HarbourBoat::pilotStation + HarbourBoat::gauge(0);
+                for (int k : {0, 1}) {
+                    const auto rest = glm::rotate(glm::translate(M(1), centre + HarbourBoat::gauge(k)),
+                                                  HarbourBoat::tachAngle(0.f), V(0, 0, 1));
+                    add("vessels/pilot-boat-pointer-lod0.qmodel", glm::translate(rest, V(0, -1.30f, 0) - source));
+                }
+            }
+            for (auto pane : pilotPanes) group({0, -1.30f, 0}, {pane});
             break;
         }
         if (boat) fixtures.fitLights(scene, boat.type);
@@ -294,7 +308,24 @@ struct BoatShow::Studio {
                 material.textures[2] = sheet("materials/marine/marine_bridge_n.ktx2");
             } else if (name == "Helm / Wheelhouse") {
                 material.textures[0] = sheet("materials/marine/marine_wheelhouse.ktx2");
+            } else if (name == "Pilot / Fascia") {
+                material.textures[0] = sheet("materials/marine/marine_pilot_tach.ktx2");
+            } else if (name == "Pilot / Radio") {
+                material.textures[0] = sheet("materials/marine/marine_pilot_chart.ktx2");
+            } else if (name == "Pilot / Screen") {
+                material.baseColor = {.008f, .014f, .018f, 1.f};
+                material.roughness = .24f;
+            } else if (name == "Pilot / Dial glass") {
+                material.blend = BlendMode::AlphaBlend;
+                material.baseColor.a = .07f;
+                material.roughness = .095f;
+            } else if (name == "Pilot / Lettering") {
+                material.textures[0] = sheet("materials/liveries/pilot-sign.ktx2");
+            } else if (name == "Pilot / Fender") {
+                material.roughness = .64f;
+                material.textures[2] = sheet("materials/marine/marine_vinyl_n.ktx2");
             } else if (path.starts_with("vessels/pilot-boat-deck-")) {
+                if (name == "Cruiser / Teak") material.textures[2] = sheet("materials/marine/marine_timber_n.ktx2");
                 if (name == "Cruiser / Enamel") material.textures[0] = sheet("materials/marine/marine_coat_a.ktx2");
                 if (name == "Cruiser / Teak") material.textures[0] = sheet("materials/marine/marine_timber_a.ktx2");
             }
@@ -304,8 +335,10 @@ struct BoatShow::Studio {
             material.params[0].x = -livery::code(paint);
             const auto& variants = livery::finishes[int(paint)];
             material.textures[3] = sheet(variants[1].sheet);
-            if (livery::count(paint) >= 3) material.textures[1] = sheet(variants[2].sheet);
+            if (livery::count(paint) >= 3 && variants[2].sheet != variants[1].sheet)
+                material.textures[1] = sheet(variants[2].sheet);
             if (paint == ShowModel::Squall) material.params[0].z = name == livery::squallPrint ? 1.f : 0.f;
+            if (paint == ShowModel::Pilot) material.params[0].z = name == "Cruiser / Canvas" ? 1.f : 0.f;
             if (paint == ShowModel::Angler || name == "Cruiser / Work paint") {
                 material.textures[1] = sheet("materials/registrations.ktx2");
                 material.params[0].y = paint == ShowModel::Angler ? 875.f : 867.f;

@@ -10,6 +10,19 @@ using quench::render::LightDesc;
 using quench::render::LightType;
 
 inline LightDesc deckLamp(HarbourBoat::Type type, float pool = 1.f, float sos = 0.f) {
+    // A recessed downlight below Pilot's solid roof. Keep the rescue
+    // signal omnidirectional so it can still be found from outside.
+    if (type == HarbourBoat::Pilot && sos <= 0.f)
+        return {.type = LightType::Spot,
+                .color = {1, .69f, .385f},
+                .intensity = 2.45f * pool,
+                .position = HarbourBoat::deckLamp(type),
+                .direction = {0, -1, 0},
+                .range = 2.8f,
+                .innerAngle = .76f,
+                .outerAngle = 1.31f,
+                .castsShadows = false,
+                .sourceRadius = .067f};
     return {.type = LightType::Point,
             .color = {1, .62f - .43f * sos, .31f - .29f * sos},
             .intensity = 2.6f * pool + 115.f * sos,

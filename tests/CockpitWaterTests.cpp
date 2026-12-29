@@ -99,10 +99,6 @@ bool verify(const std::string& tag, const Cut& c, auto add) {
     return true;
 }
 
-bool legacy(const std::string& tag, const Cut& c, const auto&... meshes) {
-    return verify(tag, c, [&](Slice& s, float y) { (s.include(meshes, glm::vec3(0), y, c), ...); });
-}
-
 bool checkModel(const std::filesystem::path& dir, std::string name, const Cut& c, glm::vec3 origin,
                 std::string fittings = {}) {
     for (int lod = 0; lod < 4; ++lod) {
@@ -359,7 +355,7 @@ int main(int argc, char** argv) {
     if (argc != 2) return 1;
     const bool pass = checkModel(argv[1], "bowrider-hull", launch, launchOrigin) &&
                       checkModel(argv[1], "sport-cruiser-shell", sport, sportOrigin, "sport-cruiser") &&
-                      legacy("Pilot", pilot, HarbourBoat(HarbourBoat::Pilot).mesh) && anglerJoints(argv[1]) &&
+                      checkModel(argv[1], "pilot-boat", pilot, {0, 1.30f, 0}) && anglerJoints(argv[1]) &&
                       checkModel(argv[1], "angler-hull", angler, anglerOrigin) && jetWalkway() &&
                       checkModel(argv[1], "jet-190-hull", jet, jetOrigin) &&
                       checkModel(argv[1], "sloop-22", sloop, sloopOrigin) &&

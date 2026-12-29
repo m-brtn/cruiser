@@ -464,6 +464,14 @@ set(cruiser_vessels
     vessels/pilot-boat-lod1.glb
     vessels/pilot-boat-lod2.glb
     vessels/pilot-boat-lod3.glb
+    vessels/pilot-boat-aft-port-lod0.glb
+    vessels/pilot-boat-aft-port-lod1.glb
+    vessels/pilot-boat-aft-port-lod2.glb
+    vessels/pilot-boat-aft-port-lod3.glb
+    vessels/pilot-boat-aft-stbd-lod0.glb
+    vessels/pilot-boat-aft-stbd-lod1.glb
+    vessels/pilot-boat-aft-stbd-lod2.glb
+    vessels/pilot-boat-aft-stbd-lod3.glb
     vessels/pilot-boat-compass-lod0.glb
     vessels/pilot-boat-compass-lod1.glb
     vessels/pilot-boat-compass-lod2.glb
@@ -472,10 +480,34 @@ set(cruiser_vessels
     vessels/pilot-boat-deck-lod1.glb
     vessels/pilot-boat-deck-lod2.glb
     vessels/pilot-boat-deck-lod3.glb
+    vessels/pilot-boat-deflector-lod0.glb
+    vessels/pilot-boat-deflector-lod1.glb
+    vessels/pilot-boat-deflector-lod2.glb
+    vessels/pilot-boat-deflector-lod3.glb
+    vessels/pilot-boat-door-lod0.glb
+    vessels/pilot-boat-door-lod1.glb
+    vessels/pilot-boat-door-lod2.glb
+    vessels/pilot-boat-door-lod3.glb
+    vessels/pilot-boat-panels-lod0.glb
+    vessels/pilot-boat-panels-lod1.glb
+    vessels/pilot-boat-panels-lod2.glb
+    vessels/pilot-boat-panels-lod3.glb
+    vessels/pilot-boat-pointer-lod0.glb
+    vessels/pilot-boat-pointer-lod1.glb
+    vessels/pilot-boat-pointer-lod2.glb
+    vessels/pilot-boat-pointer-lod3.glb
     vessels/pilot-boat-prop-lod0.glb
     vessels/pilot-boat-prop-lod1.glb
     vessels/pilot-boat-prop-lod2.glb
     vessels/pilot-boat-prop-lod3.glb
+    vessels/pilot-boat-prop-stbd-lod0.glb
+    vessels/pilot-boat-prop-stbd-lod1.glb
+    vessels/pilot-boat-prop-stbd-lod2.glb
+    vessels/pilot-boat-prop-stbd-lod3.glb
+    vessels/pilot-boat-radio-cord-lod0.glb
+    vessels/pilot-boat-radio-cord-lod1.glb
+    vessels/pilot-boat-radio-cord-lod2.glb
+    vessels/pilot-boat-radio-cord-lod3.glb
     vessels/pilot-boat-remote-lod0.glb
     vessels/pilot-boat-remote-lod1.glb
     vessels/pilot-boat-remote-lod2.glb
@@ -484,10 +516,58 @@ set(cruiser_vessels
     vessels/pilot-boat-rudder-lod1.glb
     vessels/pilot-boat-rudder-lod2.glb
     vessels/pilot-boat-rudder-lod3.glb
+    vessels/pilot-boat-rudder-stbd-lod0.glb
+    vessels/pilot-boat-rudder-stbd-lod1.glb
+    vessels/pilot-boat-rudder-stbd-lod2.glb
+    vessels/pilot-boat-rudder-stbd-lod3.glb
+    vessels/pilot-boat-screen-centre-lod0.glb
+    vessels/pilot-boat-screen-centre-lod1.glb
+    vessels/pilot-boat-screen-centre-lod2.glb
+    vessels/pilot-boat-screen-centre-lod3.glb
+    vessels/pilot-boat-screen-port-lod0.glb
+    vessels/pilot-boat-screen-port-lod1.glb
+    vessels/pilot-boat-screen-port-lod2.glb
+    vessels/pilot-boat-screen-port-lod3.glb
+    vessels/pilot-boat-screen-stbd-lod0.glb
+    vessels/pilot-boat-screen-stbd-lod1.glb
+    vessels/pilot-boat-screen-stbd-lod2.glb
+    vessels/pilot-boat-screen-stbd-lod3.glb
     vessels/pilot-boat-selector-lod0.glb
     vessels/pilot-boat-selector-lod1.glb
     vessels/pilot-boat-selector-lod2.glb
     vessels/pilot-boat-selector-lod3.glb
+    vessels/pilot-boat-side-after-port-lod0.glb
+    vessels/pilot-boat-side-after-port-lod1.glb
+    vessels/pilot-boat-side-after-port-lod2.glb
+    vessels/pilot-boat-side-after-port-lod3.glb
+    vessels/pilot-boat-side-after-stbd-lod0.glb
+    vessels/pilot-boat-side-after-stbd-lod1.glb
+    vessels/pilot-boat-side-after-stbd-lod2.glb
+    vessels/pilot-boat-side-after-stbd-lod3.glb
+    vessels/pilot-boat-side-forward-port-lod0.glb
+    vessels/pilot-boat-side-forward-port-lod1.glb
+    vessels/pilot-boat-side-forward-port-lod2.glb
+    vessels/pilot-boat-side-forward-port-lod3.glb
+    vessels/pilot-boat-side-forward-stbd-lod0.glb
+    vessels/pilot-boat-side-forward-stbd-lod1.glb
+    vessels/pilot-boat-side-forward-stbd-lod2.glb
+    vessels/pilot-boat-side-forward-stbd-lod3.glb
+    vessels/pilot-boat-side-mid-port-lod0.glb
+    vessels/pilot-boat-side-mid-port-lod1.glb
+    vessels/pilot-boat-side-mid-port-lod2.glb
+    vessels/pilot-boat-side-mid-port-lod3.glb
+    vessels/pilot-boat-side-mid-stbd-lod0.glb
+    vessels/pilot-boat-side-mid-stbd-lod1.glb
+    vessels/pilot-boat-side-mid-stbd-lod2.glb
+    vessels/pilot-boat-side-mid-stbd-lod3.glb
+    vessels/pilot-boat-side-quarter-port-lod0.glb
+    vessels/pilot-boat-side-quarter-port-lod1.glb
+    vessels/pilot-boat-side-quarter-port-lod2.glb
+    vessels/pilot-boat-side-quarter-port-lod3.glb
+    vessels/pilot-boat-side-quarter-stbd-lod0.glb
+    vessels/pilot-boat-side-quarter-stbd-lod1.glb
+    vessels/pilot-boat-side-quarter-stbd-lod2.glb
+    vessels/pilot-boat-side-quarter-stbd-lod3.glb
     vessels/pilot-boat-upper-compass-lod0.glb
     vessels/pilot-boat-upper-compass-lod1.glb
     vessels/pilot-boat-upper-compass-lod2.glb
@@ -508,6 +588,42 @@ set(cruiser_vessels
     vessels/pilot-boat-wheel-lod1.glb
     vessels/pilot-boat-wheel-lod2.glb
     vessels/pilot-boat-wheel-lod3.glb
+    vessels/pilot-boat-wiper-arm-centre-lod0.glb
+    vessels/pilot-boat-wiper-arm-centre-lod1.glb
+    vessels/pilot-boat-wiper-arm-centre-lod2.glb
+    vessels/pilot-boat-wiper-arm-centre-lod3.glb
+    vessels/pilot-boat-wiper-arm-port-lod0.glb
+    vessels/pilot-boat-wiper-arm-port-lod1.glb
+    vessels/pilot-boat-wiper-arm-port-lod2.glb
+    vessels/pilot-boat-wiper-arm-port-lod3.glb
+    vessels/pilot-boat-wiper-arm-stbd-lod0.glb
+    vessels/pilot-boat-wiper-arm-stbd-lod1.glb
+    vessels/pilot-boat-wiper-arm-stbd-lod2.glb
+    vessels/pilot-boat-wiper-arm-stbd-lod3.glb
+    vessels/pilot-boat-wiper-blade-centre-lod0.glb
+    vessels/pilot-boat-wiper-blade-centre-lod1.glb
+    vessels/pilot-boat-wiper-blade-centre-lod2.glb
+    vessels/pilot-boat-wiper-blade-centre-lod3.glb
+    vessels/pilot-boat-wiper-blade-port-lod0.glb
+    vessels/pilot-boat-wiper-blade-port-lod1.glb
+    vessels/pilot-boat-wiper-blade-port-lod2.glb
+    vessels/pilot-boat-wiper-blade-port-lod3.glb
+    vessels/pilot-boat-wiper-blade-stbd-lod0.glb
+    vessels/pilot-boat-wiper-blade-stbd-lod1.glb
+    vessels/pilot-boat-wiper-blade-stbd-lod2.glb
+    vessels/pilot-boat-wiper-blade-stbd-lod3.glb
+    vessels/pilot-boat-wiper-link-centre-lod0.glb
+    vessels/pilot-boat-wiper-link-centre-lod1.glb
+    vessels/pilot-boat-wiper-link-centre-lod2.glb
+    vessels/pilot-boat-wiper-link-centre-lod3.glb
+    vessels/pilot-boat-wiper-link-port-lod0.glb
+    vessels/pilot-boat-wiper-link-port-lod1.glb
+    vessels/pilot-boat-wiper-link-port-lod2.glb
+    vessels/pilot-boat-wiper-link-port-lod3.glb
+    vessels/pilot-boat-wiper-link-stbd-lod0.glb
+    vessels/pilot-boat-wiper-link-stbd-lod1.glb
+    vessels/pilot-boat-wiper-link-stbd-lod2.glb
+    vessels/pilot-boat-wiper-link-stbd-lod3.glb
     vessels/squall-33-hull-lod0.glb
     vessels/squall-33-hull-lod1.glb
     vessels/squall-33-hull-lod2.glb

@@ -1424,6 +1424,20 @@ float3 yardMark(float3 albedo, float2 uv, float pixel, int number, bool sport) {
     return hullMark(albedo,d,pixel,number,sport ? .54 : .50);
 }
 
+// Twelve centimetres high, on each bow ahead of the belting.
+float2 pilotNumber(float2 uv) {
+    return float2((-4.43-(abs(uv.x)-8.))*sign(uv.x),uv.y-.93)/.60;
+}
+
+float pilotRegistration(float2 uv, int number, float pixel) {
+    const float2 mark=pilotNumber(uv);
+    // Ink ends at .10 and the next strip starts at .16. Leave a margin
+    // inside this row so a bilinear sample never reaches the helm artwork.
+    [branch] if (abs(mark.x)<.89 && abs(mark.y)<.13)
+        return registrationMark(mark,number,pixel/.60);
+    return 0.;
+}
+
 QuenchSurface pilotPaint(QuenchSurface s, float2 uv, float pixel, int serial) {
     float2 p=float2(abs(uv.x)-8.0,uv.y);
     float2 q=uv+float2(17*serial,0);
@@ -1431,26 +1445,21 @@ QuenchSurface pilotPaint(QuenchSurface s, float2 uv, float pixel, int serial) {
     float speck=valueNoise(q*39.0);
     float wear=valueNoise(float2(q.x*4.8, q.y*98.0+1.6*chalk+1.36*sin(3.2*q.x)));
     float fine=sandShows(0.056,pixel);
-    // Sixteen centimetres high, on the two quarters just above the drains.
-    const float scale=0.68;
-    float2 mark=float2(-(p.x-3.567)*sign(uv.x),p.y-0.791)/scale;
-    [branch] if(abs(mark.x)<0.89 && abs(mark.y)<0.16)
-        s.albedo=lerp(s.albedo,float3(0.88,0.815,0.66),registrationMark(mark,860+serial,pixel/scale)*(0.79+0.21*speck));
+    float3 ink=float3(.88,.815,.66);
+#if defined(CRUISER_BOATS) && !QUENCH_SURFACE_HIT
+    if (quenchMaterial.params[0].x == 6.) ink=pilotInk(quenchMaterial.params[0].y);
+#endif
+    s.albedo=lerp(s.albedo,ink,pilotRegistration(uv,860+serial,pixel)*(0.79+0.21*speck));
     s.albedo *= 0.83+0.22*chalk+0.095*speck;
     float chalking=smoothstep(0.27,0.92,0.7*chalk+0.3*speck);
     s.albedo=lerp(s.albedo,quenchMaterial.params[0].x == 6. ? float3(.12,.14,.15) : float3(0.48,0.186,0.113),0.18*chalking);
     float scratches=smoothstep(0.78,0.96,wear+0.17*(speck-0.5))*fine;
     float chafe=smoothstep(0.52,0.86,valueNoise(q*float2(1.8,5.3)));
     s.albedo=lerp(s.albedo,float3(0.71,0.575,0.396),scratches*(0.035+0.36*chafe+0.11*smoothstep(2.1,4.0,p.x)));
-    // Runoff starts at the lower lips of the three ports and stern outlets,
-    // with shorter stains below the rail feet. Port positions follow hull().
+    // A trace of staining below the rail feet at either end of the house.
     float z=p.x+0.016*(speck-0.5)+0.028*(chalk-0.5);
-    float port=z+1.31-0.7347*clamp(round((z+1.31)/0.7347),0.0,2.0);
-    float drain=z-2.95-0.1767*clamp(round((z-2.95)/0.1767),0.0,2.0);
-    float foot=min(abs(z+2.11),abs(z-2.59));
-    float rust=exp(-abs(port)*24.0-abs(p.y-0.492)*7.0)*step(p.y,0.513)
-              +exp(-abs(drain)*38.0-abs(p.y-0.406)*7.0)*step(p.y,0.45)
-              +exp(-foot*19.0-abs(p.y-(z<0?1.19:1.02))*6.5);
+    float foot=min(abs(z+2.66),abs(z-3.24));
+    float rust=exp(-foot*19.0-abs(p.y-1.33)*6.5);
     s.albedo=lerp(s.albedo,float3(0.135,0.046,0.011),saturate(rust*(0.65+0.64*speck)));
     float scum=1.0-smoothstep(0.08,0.25,p.y+0.07*(speck-0.5)+0.12*(chalk-0.5));
     s.albedo=lerp(s.albedo,float3(0.064,0.059,0.032),scum*0.68);
@@ -1609,9 +1618,8 @@ QuenchSurface sand(QuenchSurfaceInput i) {
                 const float2 uv = float2((.5-i.uv.x)*side*9.,side*(9.68-2.25*frac(2.*i.uv.y)));
                 paint.albedo = sternMark(paint.albedo,uv,pixel,registration,float2(3.23,.595),.50);
             } else {
-                const float2 mark = float2((3.567-i.local.z)*sign(i.local.x),i.local.y-2.10)/.68;
-                if (abs(mark.x)<.89 && abs(mark.y)<.16)
-                    paint.albedo = lerp(paint.albedo,float3(.88,.815,.66),registrationMark(mark,registration,pixel/.68));
+                paint.albedo = lerp(paint.albedo,pilotInk(floor(i.custom.w/4096.)),
+                                    pilotRegistration(i.uv,registration,pixel));
             }
         }
 #endif
@@ -1809,8 +1817,6 @@ QuenchSurface sand(QuenchSurfaceInput i) {
             const float water = (1.0-smoothstep(-0.21,0.05,ray.y));
             s.roughness = 0.155+0.072*valueNoise(i.uv*float2(1.6,81.0));
             s.albedo *= lerp(1.0,0.47+0.53*sqrt(max(i.custom.rgb,0.0)),water);
-        } else if (i.color.a>.33 && i.color.a<.38) {
-            return helmPanel(s,i,serial,night);
         } else if (finish < 3.5) {
             s.roughness = 0.078;
             s.coat = 1.0;
@@ -1871,8 +1877,8 @@ QuenchSurface sand(QuenchSurfaceInput i) {
                 const uint packed = uint(i.custom.w) >> 1;
                 const uint on = LAMP_CABIN | LAMP_MAST*((packed >> 2) & 1u) | LAMP_WHITE*((packed >> 2) & 1u)
                                 | LAMP_UNDERWATER*((packed >> 1) & 1u) | LAMP_SIDE*(packed & 1u);
-                // The side lamps of the yacht stand 3.1 m from her keel, those of the Angler and the Pilot 1.2 m.
-                shows = lampShows(i.color.rgb,i.world,on,float(packed >> 3)/256.0,i.world.y>6.0 ? 3.1 : 1.2);
+                // Pilot carries the two side lamps on the ends of the wheelhouse eaves.
+                shows = lampShows(i.color.rgb,i.world,on,float(packed >> 3)/256.0,i.world.y>6.0 ? 3.1 : serial>=7 && serial<=9 ? 1.477 : 1.2);
             }
             s.albedo *= lerp(0.26,1.0,shows);
             s.roughness = 0.14;

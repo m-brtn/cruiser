@@ -300,7 +300,7 @@ struct BridgeDisplay {
     static float figure(float tachometer) { return 10.f * std::floor(tachometer); }
 
     // In params[1].w, which holds a tachometer on the bridges with two engines.
-    static constexpr float triplePage = -1.f, plotterPage = -2.f, squallPage = -3.f;
+    static constexpr float triplePage = -1.f, plotterPage = -2.f, pilotPage = -2.25f, squallPage = -3.f;
     // What only the displays of Squall 33 show: her trim gauge from 0 to 1 (OutboardTilt::gauge), the hours of the day,
     // and the metres of anchor chain that are out.
     struct Aboard {
@@ -313,9 +313,10 @@ struct BridgeDisplay {
         const auto compass = [](float radians) { return glm::mod(std::round(glm::degrees(radians)), 360.f); };
         // The card and the needles turn smoothly. The shader rounds the figures.
         panel.params[0] = {glm::mod(glm::degrees(-heading), 360.f), std::abs(speed) * 1.94384f, std::max(depth, 0.f), rudder * 100.f};
-        if (revs.count() == 1) {
-            // The Bowrider's dials show her engine. Her display has the chart, the depth and the heading.
-            panel.params[1] = {revs.figure[0], 0.f, 0.f, plotterPage};
+        if (layout == plotterPage || layout == pilotPage) {
+            // Mechanical tachometers flank these chartplotters. Pilot uses
+            // the lower part of the range column for a third reading.
+            panel.params[1] = {0.f, 0.f, 0.f, layout};
         } else if (layout == squallPage) {
             panel.params[1] = {tachometer(revs, 0), tachometer(revs, 1), aboard.tilt, squallPage};
             panel.params[2] = {aboard.hours, aboard.chain, dimmer, sweep};

@@ -14,10 +14,11 @@ set swell .01
 set boat_yaw 0
 set boat_x -60
 set boat_z -520
-camera 56 -12 1.6 -60 -.959 -516.1
+camera 66 -10 1.95 -58.92 -.93 -515.47
 wait .64
 expect fleet_route == 13
 expect pilot_prop == 0
+expect pilot_prop_stbd == 0
 expect pilot_rudder == 0
 expect pilot_deck_lod == 0
 expect pilot_prop_lod == 0
@@ -29,6 +30,7 @@ expect pilot_rudder > 29.1
 expect pilot_rudder < 29.3
 capture stbd.png
 up D
+camera -66 -10 1.95 -61.08 -.93 -515.47
 down A
 wait .99
 expect pilot_rudder < -29.1
@@ -38,6 +40,7 @@ set rudder 0
 set throttle 0.94
 wait 0.26
 expect pilot_prop > 0
+expect pilot_prop_stbd < 0
 expect pilot_rudder == 0
 camera -112 16 31 -60 1.1 -520
 wait .2

@@ -7,6 +7,7 @@
 #include "CockpitWater.h"
 #include "OutboardCooling.h"
 #include "OutboardTilt.h"
+#include "PilotDrive.h"
 #include "PlaningTrim.h"
 #include "Rib.h"
 #include "SailPrint.h"
@@ -115,6 +116,7 @@ struct FleetBoat {
     BiminiTop bimini; // The Jet 190's folding top, furled when she is launched.
     ScreenGate gate; // The one in the Jet 190's windscreen, closed when she is launched.
     OutboardTilt tilt; // Power trim and tilt of the outboards, which move together.
+    PilotDrive pilotDrive;
     RoofHatch hatch;   // The Squall's, closed when she is launched.
     RadioCord cord;    // The lead of her radio, which swings with the boat.
     std::optional<V> cordPace; // of its hook at the last tick
@@ -150,6 +152,7 @@ struct FleetBoat {
         // Saltwind's Jet 190 ride plate ends at a step ahead of the nozzle.
         // The hull reaches its full draft farther forward, near the intake.
         if (type == Jet) return {0, -.304f, 2.255f};
+        if (type == Pilot) return PilotDrive::transom;
         const float stern = type == Thunder ? 5.85f : type == Squall ? 3.95f : .5f * hull.length;
         return hull.centre + V(0, hullCentre - hull.draft, stern);
     }
@@ -185,10 +188,6 @@ struct FleetBoat {
     }
 
     bool harbourHull() const { return type == Pilot || type == Angler; }
-    int riderViews() const {
-        if (type == Thunder) return 1;
-        return type == Spark || type == Jet || type == Squall || harbourHull() || rigged() ? 2 : 0;
-    }
     bool rigged() const { return type == Sloop || type == Tiki; }
     explicit operator bool() const { return type != None; }
 
@@ -198,7 +197,10 @@ struct FleetBoat {
     float outboardSide(unsigned i) const { return type == Squall ? Rib::sides[i] : outboards[i]; }
     float tiltLimit() const { return type == Squall ? Rib::limit : OutboardTilt::angler.limit; }
     // The angle that turns the thrust: from a level shaft, not from the stop.
-    float shaftAngle() const { return type == Squall ? tilt.angle + Rib::down : tilt.angle; }
+    float shaftAngle() const {
+        if (type == Pilot) return PilotDrive::shaftAngle();
+        return type == Squall ? tilt.angle + Rib::down : tilt.angle;
+    }
     float screwDiameter() const { return type == Squall ? Rib::diameter : anglerDiameter; }
     // Where a propeller turns, and the pump of the tilt, in the hull's frame.
     M outboardHub(unsigned i) const {
@@ -311,12 +313,8 @@ struct FleetBoat {
         if (harbourHull()) {
             lod = 0;
             if (type == Pilot) {
-                half = {1.49f, .84f, 4.4f};
-                b.mass = 7600.f;
-                b.hulls.push_back({{0, -.1f, 0}, 8.6f, 2.95f, .73f, .112f});
-                b.foils.push_back({{0, -1.13f, 4.32f}, .22f, .51f});
-                b.drives.push_back(
-                    {.outlet = {0, -1.157f, 3.83f}, .thrust = 16500, .freeSpeed = 12.f, .diameter = .576f});
+                half = {1.91f, 1.08f, 5.56f};
+                PilotDrive::install(b, hullCentre);
             } else {
                 half = {1.31f, .59f, 4.15f};
                 b.mass = 3840.f;
@@ -495,6 +493,10 @@ struct FleetBoat {
     // BoatDynamics already steers each immersed drive and reports the longitudinal part of its
     // load. Rotate that part about the tilt tube, leaving transverse thrust along the tube unchanged.
     PlaningTrim tiltThrust(const Dynamics::Motion& body, V ahead, float speed) {
+        if (type == Pilot) {
+            PilotDrive::forces(dynamics, loads, body, ahead, speed, control.helm);
+            return {};
+        }
         const float shaft = shaftAngle();
         if (outboardCount() == 0 || shaft == 0) return {};
         const float up = std::sin(shaft), level = 1 - std::cos(shaft);
@@ -534,6 +536,7 @@ struct FleetBoat {
         // The fin trails the hull ahead. Astern it would lead and throw the hull off its course.
         if (skeg > 0.f) dynamics.foils.front().area = skeg * (1.f - onPlane(speed)) * glm::smoothstep(-.8f, 0.f, speed);
         auto& drive = dynamics.drives.front();
+        if (type == Pilot) pilotDrive.control(dynamics, dt, throttle, speed);
         if (type == Jet) {
             drive.idle = ignition ? jetIdle : 0.f;
             const auto swivel = nozzlePose(singleJet, control.helm * drive.helm);

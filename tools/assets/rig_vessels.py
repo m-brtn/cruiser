@@ -207,7 +207,7 @@ def bind_lanyard(blob, member, index, lod):
 
 
 def bind_cord(blob, member, index, lod):
-    """Hang the coiled lead of the Squall 33's radio on the joints of its table.
+    """Hang a radio's coiled lead on the joints of its table.
 
     Saltwind builds it at rest between the boots at the microphone and at the radio. A vertex follows the two joints beside
     the nearest place of the line through them. src/sections/RadioCord.h swings them.
@@ -217,9 +217,33 @@ def bind_cord(blob, member, index, lod):
     line = [(x, z, -y) for x, y, z in table["joints"]]
     header = (Path(__file__).parents[2]/"src/sections/RadioCord.h").read_text()
     ways = [(x, z, -y) for x, y, z in table["ways"]]
-    for v in [c for p in line + ways for c in p] + [table[k] for k in ("solid", "rate", "bend", "mass", "radius")]:
-        if f"{abs(v):.6f}".strip("0") + "f" not in header:
-            raise ValueError(f"{member}: src/sections/RadioCord.h lacks {v} of Saltwind's table")
+    # A sign error, a transposed pair or a value from the other boat can
+    # pass a plain text search. Compare both ordered paths in their own frames.
+    def vector(source):
+        return tuple(float(c.strip().removesuffix("f")) for c in source.split(","))
+
+    def match(actual, expected, what):
+        if len(actual) != len(expected) or any(math.dist(a, b) > 1.e-6 for a, b in zip(actual, expected)):
+            raise ValueError(f"{member}: {what} differs from Saltwind's table")
+
+    layout = "PilotRadio" if "mount" in table else "SquallRadio"
+    block = header.split("struct " + layout + " :")[1].split("\n};")[0]
+    match([vector(s) for s in re.findall(r"\bV\(([^()]*)\)", block.split("};")[0])], line, "joints")
+    match([vector(re.search(key + r"\{([^}]+)\}", block)[1]) for key in ("fromMicrophone", "fromRadio")],
+          ways, "boot directions")
+    if table["pins"] != [0, len(line) - 1]:
+        raise ValueError(f"{member}: the boots must hold both ends")
+    for k in ("solid", "rate", "bend", "mass", "radius"):
+        value = float(re.search(r"\b" + k + r"\s*=\s*([.\d]+)f", header)[1])
+        if abs(value - table[k]) > 1.e-6:
+            raise ValueError(f"{member}: RadioCord.h disagrees with Saltwind on {k}")
+    if "mount" in table:
+        # Pilot reuses one member at both helms. Its joint table is in
+        # console space. Vertices are supplied at the lower helm.
+        boat = (Path(__file__).parents[2]/"src/sections/HarbourBoat.h").read_text()
+        match([vector(re.search(key + r"\{([^}]+)\}", boat)[1]) for key in ("pilotStation", "pilotBridge")],
+              [table["mount"], table["upper"]], "station datums")
+        line = [tuple(a+b for a, b in zip(point, table["mount"])) for point in line]
     spans = len(line) - 1
     used, worst = set(), 0.
 
@@ -296,7 +320,7 @@ def bind_rode(blob, member, lod):
     return skin(blob, member, *bones, carrier=lambda i, p, uv: joint[find(p)])
 
 
-WHIPS = {"angler-deck": "angler", "sport-cruiser-rig": "sport", "squall-33-hull": "squall"}
+WHIPS = {"pilot-boat-deck": "pilot", "angler-deck": "angler", "sport-cruiser-rig": "sport", "squall-33-hull": "squall"}
 WHIP_JOINTS = 7
 
 

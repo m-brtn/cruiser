@@ -22,6 +22,10 @@ def shared_graphics(key, folder, archive):
     """Bind each physical print once across all boats and LODs."""
     index = deepcopy(archive)
     surfaces = {"Helm / Graphics": "marine_bridge.png", "Helm / Wheelhouse": "marine_wheelhouse.png"}
+    if key == "pilot-boat":
+        surfaces["Pilot / Lettering"] = "../Liveries/pilot-sign.png"
+        surfaces["Pilot / Fascia"] = "marine_pilot_tach.png"
+        surfaces["Pilot / Screen"] = surfaces["Pilot / Radio"] = "marine_pilot_chart.png"
     if key == "angler-drive":
         surfaces = {"Saltwind / Offshore": "marine_outboard.png"}
     if key == "bowrider-drive":
@@ -116,6 +120,11 @@ for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "s
     print(key, record["origin"], record["triangles"], members)
     assert len(record["triangles"]) == 4 and len(members) == len(set(members))
     base = serve.archives[key]
+    if key == "pilot-boat":
+        # Retain Saltwind's spindle and contact frames with the parked members.
+        mounts = base[1]["wipers"]
+        assert all(mount["pane"] in members for mount in mounts.values())
+        (DEST / "pilot-boat-wipers.json").write_text(json.dumps(mounts, indent=2) + "\n")
     try:
         if key in drives.values() or key in ("sport-cruiser", "motor-yacht", "angler", "angler-drive", "pilot-boat", "bowrider",
                                              "squall-33", "saltwind-400"):
@@ -147,11 +156,11 @@ for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "s
                 elif member in ("angler-harness", "bowrider-harness", "squall-33-harness-port",
                                 "squall-33-harness-stbd"):
                     blob = bind_harness(blob, member)
-                elif member in ("angler-deck", "sport-cruiser-rig"):
+                elif member in ("angler-deck", "sport-cruiser-rig", "pilot-boat-deck"):
                     blob = bind_whips(blob, member)
                 elif member == "squall-33-hull":
                     blob = lead_with(bind_whips(blob, member), "Cruiser / Squall display")
-                elif member == "squall-33-radio-cord":
+                elif member in ("squall-33-radio-cord", "pilot-boat-radio-cord"):
                     blob = bind_cord(blob, member, base[1], lod)
                 elif member == "squall-33-rode":
                     blob = bind_rode(blob, member, lod)

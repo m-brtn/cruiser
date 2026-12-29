@@ -1,3 +1,35 @@
+#if !QUENCH_SURFACE_HIT
+// Pilot's four elevations share one sheet. At sea the registration
+// already occupies slot 1 and the reflected water uses slot 3.
+float3 pilotPigment(bool studio, float2 uv, float2 dx, float2 dy) {
+    if (studio) return quenchTexture3.SampleGrad(quenchSampler3,uv,dx,dy).rgb;
+    return quenchTexture2.SampleGrad(quenchSampler2,uv,dx,dy).rgb;
+}
+
+float3 pilotInk(float choice) {
+    return choice == 2. || choice == 4. ? float3(.009,.016,.023) : float3(.88,.815,.66);
+}
+
+void pilotLivery(inout QuenchSurface s, QuenchSurfaceInput i, bool studio) {
+    // At sea slot 2 holds the colour sheet instead of a tangent normal.
+    if (!studio) s.normal = i.normal;
+    const float choice = studio ? floor(i.custom.w/4096.) : quenchMaterial.params[0].y;
+    const float row = (choice-1.)*.25;
+    if (quenchMaterial.params[0].z > .5) {
+        s.albedo = pilotPigment(studio,float2(96./2048.,row+20./2048.),0.,0.) * saturate(i.color.r/.88);
+        return;
+    }
+    // At sea the underwater paint and lamps share the hull material.
+    if (!studio && (i.color.a < .008 || i.color.a > .03)) return;
+
+    // Work paint UVs have metres of run on each side and round the corners
+    // onto the transom. V starts at the waterline in every cut.
+    const float aft = abs(i.uv.x)-8.;
+    const float2 uv = float2(clamp(.5+aft/12.,.01,.99), row+(2.-i.uv.y)/12.);
+    s.albedo = pilotPigment(studio,uv,ddx(uv),ddy(uv));
+}
+#endif
+
 // Alternate Saltwind sheets. The studio uses the emissive slot and,
 // for Jet 190 and Squall 33, the unused metallic-roughness slot. At sea that slot belongs to the caustics.
 void livery(inout QuenchSurface s, QuenchSurfaceInput i) {
@@ -5,7 +37,7 @@ void livery(inout QuenchSurface s, QuenchSurfaceInput i) {
     const float code = quenchMaterial.params[0].x;
     const bool studio = code < 0.;
     const float mode = abs(code);
-    if (studio && (mode == 3. || mode == 5.)) {
+    if (studio && (mode == 3. || mode == 5. || mode == 6.)) {
         s.roughness = quenchMaterial.surface.x;
         s.metallic = quenchMaterial.surface.y;
     }
@@ -16,7 +48,11 @@ void livery(inout QuenchSurface s, QuenchSurfaceInput i) {
         s.albedo = i.color.rgb * quenchMaterial.baseColor.rgb * quenchTexture3.Sample(quenchSampler3,i.uv).rgb;
         return;
     }
-    if (!studio && mode != 6.) {
+    if (mode == 6.) {
+        pilotLivery(s,i,studio);
+        return;
+    }
+    if (!studio) {
         s.roughness = quenchMaterial.surface.x;
         s.metallic = quenchMaterial.surface.y;
     }
@@ -35,7 +71,7 @@ void livery(inout QuenchSurface s, QuenchSurfaceInput i) {
     } else if (mode == 4.) {
         uv = float2(.5+(i.local.z+.019442)/7.,(1.38-i.local.y+.385)/1.75);
         cover = smoothstep(.06,.13,i.color.g)*(1.-smoothstep(.31,.52,i.color.g));
-    } else if (mode == 5.) {
+    } else {
         // The rigid sides below the windows, including the inlaid name. Leave the rubber,
         // foredeck, window frames, liner and the dark quarter carrying the number alone.
         const float h = i.local.y-.5604, aft = i.local.z-.038;
@@ -64,14 +100,10 @@ void livery(inout QuenchSurface s, QuenchSurfaceInput i) {
             // Plain paint from the margin of the Apex and Mint sheet.
             uv = float2(.5,finish == 3. ? .525 : .025);
         }
-    } else {
-        uv = float2(.5+i.local.z/10.,(1.8-i.local.y+(studio ? 1.309 : 0.))/2.5);
-        cover = smoothstep(.018,.11,s.albedo.r-1.6*max(s.albedo.g,s.albedo.b));
     }
     uv = clamp(uv,.004,.996);
     float3 sheet;
     if (studio && i.custom.w < 8192.) sheet = quenchTexture3.Sample(quenchSampler3,uv).rgb;
-    else if (mode == 6.) sheet = quenchTexture2.Sample(quenchSampler2,uv).rgb;
     else sheet = quenchTexture1.Sample(quenchSampler1,uv).rgb;
     s.albedo = lerp(s.albedo,sheet,cover);
 #endif

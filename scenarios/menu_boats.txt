@@ -45,7 +45,7 @@ until show_time >= 24 30
 capture squall.png
 tap RIGHT
 until show_ready == 1 60
-expect show_lamps == 16
+expect show_lamps == 24
 capture pilot.png
 tap RIGHT
 until show_ready == 1 60

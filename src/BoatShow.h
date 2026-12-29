@@ -9,6 +9,19 @@
 
 namespace demo {
 
+// Single set of pane identities for both the showroom and the fleet.
+inline constexpr const char* pilotPanes[] = {
+    "pilot-boat-screen-port", "pilot-boat-screen-centre", "pilot-boat-screen-stbd",
+    "pilot-boat-side-forward-port", "pilot-boat-side-mid-port", "pilot-boat-side-quarter-port",
+    "pilot-boat-side-after-port", "pilot-boat-side-forward-stbd", "pilot-boat-side-mid-stbd",
+    "pilot-boat-side-quarter-stbd", "pilot-boat-side-after-stbd", "pilot-boat-aft-port",
+    "pilot-boat-aft-stbd", "pilot-boat-door", "pilot-boat-deflector"};
+
+inline constexpr const char* pilotWipers[] = {
+    "pilot-boat-wiper-arm-port", "pilot-boat-wiper-link-port", "pilot-boat-wiper-blade-port",
+    "pilot-boat-wiper-arm-centre", "pilot-boat-wiper-link-centre", "pilot-boat-wiper-blade-centre",
+    "pilot-boat-wiper-arm-stbd", "pilot-boat-wiper-link-stbd", "pilot-boat-wiper-blade-stbd"};
+
 struct ShowBoat {
     ShowModel model;
     const char *route, *name, *kind, *length, *beam, *drive;
@@ -21,7 +34,7 @@ inline constexpr ShowBoat showBoats[]{
     {ShowModel::Bowrider, "bowrider", "Bowrider", "Runabout", "6.55 m", "2.59 m", "Rivaro 200", .69f},
 #if !CRUISER_ISLES_ONLY
     {ShowModel::Squall, "squall", "Squall 33", "Cabin RIB", "10.29 m", "2.90 m", "2 × 400 hp", 1.f},
-    {ShowModel::Pilot, "pilot", "Pilot", "Pilot launch", "9.30 m", "3.11 m", "Single shaft", 1.f},
+    {ShowModel::Pilot, "pilot", "Pilot", "Pilot launch", "11.70 m", "4.10 m", "Twin shafts", 1.22f},
 #endif
     {ShowModel::Angler, "angler", "Angler", "Centre console", "9.53 m", "2.78 m", "Triple outboards", 1.f},
 };

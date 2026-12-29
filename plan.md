@@ -102,6 +102,10 @@ drives on the speedboat when sizing per-engine state and effects.
 
 ### Later
 
+- [ ] **Echo sounder.** Add a shared instrument for boats with a transducer. Record depth under
+  the transducer over time and draw a scrolling bottom trace. Keep the existing navigation chart
+  and depth readout available. Check shoals, deep water and loss of bottom at both Pilot helms.
+  [Chart survey](src/sections/SoundingGrid.h) · [Bridge displays](src/sections/BridgeDisplay.h)
 - [x] **Squall 33's roof hatch.** Play the approved [Saltwind recordings](assets_src/sounds/CREDITS.md#squall-33-roof-hatch)
   from the moving lid. Check both directions, a pause and a reversal with [water_hatch_sound](scenarios/water_hatch_sound.txt).
 - [x] **Sounds for Squall 33's windlass and chain.** Play the [approved recordings](assets_src/sounds/CREDITS.md#squall-33-windlass-and-chain)

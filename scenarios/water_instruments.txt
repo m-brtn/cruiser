@@ -1,4 +1,4 @@
-# Angler uses live chart, radar and engine pages. Pilot retains its two analogue stations.
+# Angler has chart, radar and engine pages. Both Pilot stations share one chart and twin analogue cranks.
 section water
 windows off
 set helm 1
@@ -81,12 +81,42 @@ set time_of_day 10
 tap V
 wait .27
 expect rider_view == 1
-expect console_live == 1
+expect rider_station == 1
+expect rider_driver == 1
+expect rider_x > -.02
+expect rider_x < .02
+expect pilot_chart_live == 1
+expect pilot_charts > 0
 expect console_depth > 0
-capture bridge.png
+capture pilot-wheelhouse.png
+down D
+down W
+wait .65
+expect rider_sway > .0005
+capture pilot-wheelhouse-turn.png
+up D
+up W
 tap V
 wait .25
 expect rider_view == 2
+expect rider_station == 1
+expect rider_driver == 0
+expect rider_sway == 0
+capture pilot-wheelhouse-wide.png
+tap V
+wait .25
+expect rider_view == 3
+expect rider_station == 2
+expect rider_driver == 1
+expect console_live == 1
+expect console_depth > 0
+expect pilot_chart_live == 1
+capture bridge.png
+tap V
+wait .25
+expect rider_view == 4
+expect rider_station == 2
+expect rider_driver == 0
 expect rider_sway == 0
 expect rider_x > -.02
 expect rider_x < .02
@@ -105,4 +135,5 @@ click @fleet_cruiser
 until fleet_transfer == 0 5
 wait .27
 expect console_live == 0
+expect pilot_chart_live == 0
 quit

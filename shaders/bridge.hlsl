@@ -1,7 +1,7 @@
 // Angler, Sport Cruiser and Motor Yacht share the instrument artwork,
 // digit masks, switches and the leather steering wheel. Only the upper
 // glass cells are powered. Printed hardware stays visible with power off.
-// The Bowrider's plotter shows the same chart on a page of her own sheet.
+// Bowrider and Pilot share the chart window, north mark and number cells.
 // The displays of Squall 33 have a sheet and a shader of their own.
 #define QUENCH_SURFACE_NO_RAIN
 #define QUENCH_SURFACE_NO_SNOW
@@ -190,9 +190,9 @@ float3 steering(float3 light, float2 p, float2 dx, float2 dy, float aa, float he
 }
 #endif
 
-// The Bowrider's display, marked by aux.w = -2. Layout and numerals are those of
-// SCREEN, WINDOW, CORNER and DIGITS in Saltwind's Library/bowrider_trim.py.
-float3 plotter(float2 uv) {
+// Saltwind's Library/bowrider_trim.py and Detail/Surfaces/Marine/pilot_chart.py.
+// Both glasses show 200 m to either side. Pilot has a speed field above the depth.
+float3 plotter(float2 uv, bool pilot) {
     const float2 sheet = float2(1.0/2048.0,1.0/1024.0);
     const float2 p = uv/sheet-float2(8,526);
 #if QUENCH_SURFACE_HIT
@@ -207,10 +207,17 @@ float3 plotter(float2 uv) {
         // 200 metres either side of the boat, in the units of the fleet's chart page.
         const float k = (200.0/280.0)*(308.0/300.0);
         const float3 water = localChart(k*(p-float2(280,226)),k*dx,k*dy,k*aa,nav.x);
-        light = p.x<64 && p.y<88 ? light : water;
+        const bool label = (p.x<64 && p.y<88) || (pilot && p.x<172 && p.y>392);
+        light = label ? light : water;
     }
 #if !QUENCH_SURFACE_HIT
-    else {
+    else if (pilot) {
+        const bool speed = p.y<150, depth = !speed && p.y<300;
+        const float data = speed ? nav.y : depth ? min(999.0,nav.z) : fmod(round(nav.x),360.0);
+        const float digits = readingFrom(float4(1282,600,60,0),float2(52,99),sheet,
+            p-float2(670,speed ? 97 : depth ? 247 : 397),dx,dy,46,data,3,(speed || depth) && data<99.95,false);
+        light = lerp(light,speed ? float3(.34,1.,.79) : ice,digits);
+    } else {
         const bool upper = p.y<165;
         const float digits = readingFrom(float4(1282,600,60,0),float2(52,99),sheet,p-float2(663,upper ? 106 : 272),dx,dy,40,
                                          upper ? min(999.0,nav.z) : fmod(round(nav.x),360.0),3,upper && nav.z<99.95,false);
@@ -244,8 +251,25 @@ QuenchSurface bridgePanel(QuenchSurfaceInput i) {
     [branch] if (!quenchHasTexture(0)) return s;
     [branch] if (quenchMaterial.params[1].w<-2.5) return squallPanel(s,i);
     [branch] if (quenchMaterial.params[1].w<-1.5) {
-        // She lies in the shoals of the bay, whose pale colours fill the glass. Keep it level with the dials beside it.
-        if (powered) s.emissive = plotter(i.uv)*lerp(1.25,.40,quenchMaterial.params[2].z);
+        const bool pilot = quenchMaterial.params[1].w < -2.125;
+        const float dimmer = quenchMaterial.params[2].z;
+        // The hands are separate, jointed parts. Printed scales and radio
+        // controls remain visible by reflected light with the power off.
+        [branch] if (pilot && i.color.a < .5) {
+            const float3 face = quenchTexture2.SampleGrad(quenchSampler2,i.uv,dx*texel,dy*texel).rgb;
+            s.albedo = face;
+            s.roughness = .41;
+            if (powered) s.emissive = face*lerp(.62,.95,dimmer);
+        } else if (pilot && i.uv.y<.5) {
+            const float3 print = quenchTexture0.SampleGrad(quenchSampler0,i.uv,dx*texel,dy*texel).rgb;
+            const float2 at = i.uv*float2(2048,1024);
+            const bool lcd = all(at>float2(346,79)) && all(at<float2(670,307));
+            s.albedo = lcd ? print*.05 : print;
+            s.roughness = lcd ? .18 : .47;
+            if (powered) s.emissive = print*(lcd ? lerp(1.65,.53,dimmer) : .15+.23*dimmer);
+        } else if (powered) {
+            s.emissive = plotter(i.uv,pilot)*lerp(1.25,.40,dimmer);
+        }
         return s;
     }
     float3 light = quenchTexture0.SampleGrad(quenchSampler0,i.uv,dx*texel,dy*texel).rgb;

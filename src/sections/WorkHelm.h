@@ -10,7 +10,7 @@ struct WorkHelm {
     using Instance = BoatModule::Instance;
     using Material = quench::render::MaterialId;
     glm::vec3 centre{};
-    std::array<Instance, 2> dials{};
+    std::array<BoatModule, 2> dials{};
     BoatModule wheel, lever, selector, compass;
 
     // Waterline space, relative to the centre of the printed display.
@@ -37,6 +37,7 @@ struct WorkHelm {
 
     void instanceOf(Scene& scene, const WorkHelm& first) {
         cardHeight = first.cardHeight;
+        for (int i : {0, 1}) dials[i].instanceOf(scene, first.dials[i]);
         wheel.instanceOf(scene, first.wheel);
         lever.instanceOf(scene, first.lever);
         selector.instanceOf(scene, first.selector);
