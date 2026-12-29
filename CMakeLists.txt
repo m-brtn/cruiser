@@ -393,7 +393,7 @@ endif()
 quench_add_shaders(cruiser NAME demo_turbo SOURCE shaders/turbo.hlsl
     ENTRIES fullscreen_vs:vertex turbo_fs:fragment)
 quench_add_shaders(cruiser NAME demo_menu SOURCE shaders/menu.hlsl
-    ENTRIES fullscreen_vs:vertex menu_fs:fragment blur_fs:fragment)
+    ENTRIES fullscreen_vs:vertex menu_fs:fragment blur_fs:fragment dissolve_fs:fragment)
 quench_add_shaders(cruiser NAME demo_search SOURCE shaders/search.hlsl
     ENTRIES fullscreen_vs:vertex search_fs:fragment)
 quench_add_shaders(cruiser NAME demo_checker SOURCE shaders/checker.hlsl
@@ -612,7 +612,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         set_tests_properties(${touch} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
     # The main menu, which scripted runs skip without --menu.
-    set(menu_tests menu menu_quit menu_emblem menu_touch menu_touch_landscape menu_settings menu_hdr menu_boats
+    set(menu_tests menu menu_quit menu_emblem menu_transition menu_touch menu_touch_landscape menu_settings menu_hdr menu_boats
                    menu_customize menu_conditions menu_archipelago menu_map menu_layers menu_audio)
     foreach(menu IN LISTS menu_tests)
         set(menu_window --window 960x540)

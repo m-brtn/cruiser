@@ -5,6 +5,7 @@ until map_ready == 1 60
 wait .1
 expect map_invalid == 0
 expect map_picked == 0
+until menu_transition == 1 2
 capture bay.png
 # Selecting shallow ground deliberately still warns. Leaving clears the warning.
 touch @map_land
@@ -23,6 +24,7 @@ until map_scene == 2 2
 until map_ready == 1 60
 wait .15
 expect map_invalid == 0
+until menu_transition == 1 2
 capture city.png
 touch 926 146
 wait .12

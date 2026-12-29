@@ -6,6 +6,7 @@ wait .12
 expect map_invalid == 0
 expect map_light_label == 0
 expect map_buoy_label == 0
+until menu_transition == 1 2
 capture bay.png
 mouse @map_light
 wait .12

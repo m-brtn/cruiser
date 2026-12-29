@@ -529,7 +529,14 @@ void BoatShow::update(int index, float dt, bool customize, int paint) {
     }
 }
 
-void BoatShow::render(app::Frame& frame, glm::vec2 preview, glm::vec2 sails) {
+void BoatShow::render(app::Frame& frame, glm::vec2 preview, glm::vec2 sails, float approach) {
+    // Glide the incoming camera along its own right axis and towards the
+    // subject. Scale the travel with the lens and distance to the subject.
+    const auto arrive = [&](M view, float fov, float distance) {
+        const float span = std::tan(.5f * fov) * distance;
+        const V shift(.16f * span * approach, 0, -.09f * distance * std::abs(approach));
+        return glm::translate(M(1), shift) * view;
+    };
     const bool home = m->index < 0 && sails.y > 0;
     if (home != m->signVisible) {
         m->models.setVisible(m->sign, home);
@@ -588,7 +595,9 @@ void BoatShow::render(app::Frame& frame, glm::vec2 preview, glm::vec2 sails) {
             view = glm::rotate(M(1), -std::atan(dx), V(0, 1, 0));
             view = glm::rotate(view, std::atan(dy / std::sqrt(1 + dx * dx)), V(1, 0, 0));
             view *= glm::lookAt(eye, target, V(0, 1, 0));
-        }
+            view = arrive(view, fov, glm::distance(eye, target));
+        } else
+            view = arrive(view, fov, 4.5f);
         auto strip = [&](int n, V from, float power, float radius) {
             m->light(n, {.type = LightType::Spot,
                          .color = home && n >= 6 ? V(.35f, .86f, 1.f) : V(1),
@@ -712,6 +721,7 @@ void BoatShow::render(app::Frame& frame, glm::vec2 preview, glm::vec2 sails) {
         fov = 2 * std::atan(span);
         view = glm::rotate(M(1), std::atan((1 - preview.x - preview.y) * span), V(1, 0, 0)) * view;
     }
+    view = arrive(view, fov, glm::distance(eye, target));
     const V camera(glm::inverse(view)[3]);
     m->waterline(hull, camera);
     m->fixtures.update(m->scene, 0, hull, m->boat.lamps, camera, 1.f);

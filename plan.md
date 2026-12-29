@@ -33,6 +33,7 @@ of new and updated models and how to check it in the game.
     the progress bar before the squares turn.
   - [x] **Share the studio water and navigation.** Float the twin sails without lettering on the home page.
     Follow the glowing edges of the dark glass in [four close passes](scenarios/menu_emblem.txt).
+    [Glide between views](scenarios/menu_transition.txt) and let the player reverse course mid-transition.
     Keep the water empty in Settings and Conditions. Show a full-screen map in Select Scene.
     Change maps with the arrows and keep the view steady on hover.
   - [x] **Group Settings and Quit at the bottom left on desktop.** Open graphics over the water. Light the focused button

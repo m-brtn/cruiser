@@ -47,6 +47,7 @@ touch 349 740
 wait .05
 until show_ready == 1 60
 expect menu_boat == 3
+until menu_transition == 1 2
 capture bowrider.png
 # The heading stays in place. The orbit follows the extra room above
 # the swatches. Reverse part-way and check neither tap snaps the frame.
@@ -119,6 +120,7 @@ touch @customize
 until menu_page == 4 1
 touch @storm
 until menu_sea == 4 1
+until menu_transition == 1 2
 capture storm.png
 touch @next_sky
 until menu_sky == 9 1

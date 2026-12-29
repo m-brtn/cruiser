@@ -7,6 +7,7 @@ expect menu_water == 0
 expect map_scene == 0
 expect map_clear == 1
 expect map_centred == 1
+until menu_transition == 1 2
 capture bay.png
 click @map_land
 wait .1

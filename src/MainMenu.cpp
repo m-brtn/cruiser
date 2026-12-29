@@ -44,6 +44,7 @@ constexpr double kLeave = .45, kSettle = .35, kTurn = 1.65, kHud = .45;
 constexpr float kLeastLoad = 1.6f; // seconds the numbers take at least
 constexpr float kSquare = 80.f;    // design points
 constexpr float kOver = .34f;      // seconds from one page to the other
+constexpr float kCrossing = .46f;  // seconds to settle into the next studio view
 
 struct PageUniforms {
     glm::vec4 screen, pill, seen, chart, turn, samples, calibration;
@@ -198,6 +199,13 @@ Result<void> MainMenu::makePage(gpu::Device& device, gpu::TextureFormat format) 
                                            .colorTargets = {&target, 1},
                                            .name = "main menu"});
     if (!pipeline) return Error{pipeline.error()};
+    const gpu::ColorTargetDesc blend{.format = format, .blend = gpu::BlendState::alpha()};
+    auto dissolve = device.createPipeline({.vertexShader = shaders::demo_menu.find("fullscreen_vs"),
+                                           .fragmentShader = shaders::demo_menu.find("dissolve_fs"),
+                                           .colorTargets = {&blend, 1},
+                                           .name = "menu backdrop transition"});
+    if (!dissolve) return Error{dissolve.error()};
+    m_dissolve = std::move(*dissolve);
     m_pipeline = std::move(*pipeline);
     m_format = format;
     return {};
@@ -897,11 +905,27 @@ void MainMenu::update(App& app, double frameDt) {
         animateOption(m_weatherRows[i - TimeRow], navItems() + i, m_page == Page::Conditions, m_focus);
     for (int i = 0; i < Sections; ++i) towards(m_tabLit[i], m_settings && m_option == count + i ? 1.f : 0.f, 22);
     m_over = std::clamp(m_over + (m_settings ? dt : -dt) / kOver, 0.f, 1.f);
+    // Wait for the first rendered frame of the destination. Never hold up input.
+    if (m_previous && m_behind) {
+        m_crossing = std::min(1.f, m_crossing + dt / kCrossing);
+        if (m_crossing >= 1) m_previous = {};
+    }
 
     switch (m_state) {
     case State::Page: {
         const auto page = m_page;
+        const bool options = m_settings;
+        const int boat = m_boat;
         choose(app);
+        // The paint picker has its own continuous orbit. Elsewhere carry the
+        // last composite across the cut, including on an immediate reversal.
+        const bool orbit = (page == Page::Boats && m_page == Page::Customize) ||
+                           (page == Page::Customize && m_page == Page::Boats);
+        if ((page != m_page || options != m_settings || boat != m_boat) && !orbit && m_behind) {
+            m_previous = std::exchange(m_behind, {});
+            m_crossing = 0;
+            m_returning = (m_page == Page::Home && !m_settings) || page == Page::Conditions;
+        }
         if (page != m_page) layout(app);
         if (m_page == Page::Scenes && page != Page::Conditions && m_state == State::Page) {
             m_chart.update(app, m_preview, m_boat, m_unit, m_cards[kCustomizeRow], m_cards[kBackRow],
@@ -948,6 +972,8 @@ void MainMenu::update(App& app, double frameDt) {
         m_chart = MenuChart{};
         m_glass.clear();
         m_behind = {};
+        m_previous = {};
+        m_crossing = 1;
         m_makers = {};
         m_swatches = {};
         m_weatherTiles = {};
@@ -1030,7 +1056,7 @@ void MainMenu::ui(App& app) {
     Canvas c = Canvas::screen(app);
     if (home() > 0 || settings() > 0) {
         // ImGui records texture IDs here. The GPU fills the images before it draws the UI.
-        if (showingChart() || showingStudio()) {
+        if (showingChart() || showingStudio() || m_previous) {
             if (auto result = m_glass.prepare(app.device(), m_window, m_unit); !result) {
                 log::error("cruiser", "menu glass: {}", result.error());
                 m_glass.clear();
@@ -1158,6 +1184,7 @@ void MainMenu::drawMenu(Canvas& c) {
     const bool customize = m_page == Page::Customize;
     const bool boats = m_page == Page::Boats || customize;
     if (showingChart()) {
+        const auto reveal = c.transform(.5f * m_window, 0, 1.f, smooth(m_crossing));
         const char* action = m_keys && m_focus == kCustomizeRow ? "Customize" : "Pick a point";
         m_chart.draw(c, m_font, showBoats[m_boat].name, m_glass, action);
     }
@@ -1511,10 +1538,27 @@ void MainMenu::drawPill(Canvas& c) const {
     label(split, m_window.x, kWhite);
 }
 
+void MainMenu::blendBackdrop(app::Frame& frame, bool waiting) {
+    auto pass = frame.commands.beginRenderPass(gpu::ColorTarget{
+        .texture = frame.target, .load = waiting ? gpu::LoadOp::Clear : gpu::LoadOp::Load});
+    if (!pass) return;
+    pass.bindPipeline(m_dissolve);
+    pass.bindSampler(ShaderStage::Fragment, 0, {m_previous, m_sampler});
+    const Point blur = .013f * float(std::min(frame.width, frame.height)) / Point(frame.width, frame.height);
+    const glm::vec4 motion(smooth(m_crossing), m_returning ? -1.f : 1.f, blur);
+    pass.pushUniforms(ShaderStage::Fragment, 0, motion);
+    pass.draw(3);
+}
+
 void MainMenu::render(App& app, app::Frame& frame) {
     if (m_state == State::Game) {
         m_game->render(app, frame);
         return;
+    }
+    if (m_previous && (m_pixels != glm::uvec2(frame.width, frame.height) || frame.format != m_format ||
+                       leaving() >= .5f)) {
+        m_previous = {};
+        m_crossing = 1;
     }
     m_pixels = {frame.width, frame.height};
     if (frame.format != m_format) {
@@ -1535,9 +1579,11 @@ void MainMenu::render(App& app, app::Frame& frame) {
         // Swapchain textures are not always sampleable. Keep a sharp source for both passes.
         app::Frame backdrop{frame.commands, m_behind, frame.format, size.x, size.y, m_hdr.output(frame.output)};
         if (studio)
-            m_show->render(backdrop, studioView(), m_page == Page::Home && home() > 0 ? m_sails : Point(0));
+            m_show->render(backdrop, studioView(), m_page == Page::Home && !m_settings ? m_sails : Point(0),
+                           (m_returning ? -1.f : 1.f) * (1 - smooth(m_crossing)));
         else
             renderPage(backdrop);
+        if (m_previous) blendBackdrop(backdrop, false);
         m_glass.filter(frame, m_behind, m_sampler);
         if (studio)
             renderPage(frame);
@@ -1545,6 +1591,10 @@ void MainMenu::render(App& app, app::Frame& frame) {
             frame.commands.blit({.source = {.texture = m_behind},
                                  .destination = {.texture = frame.target},
                                  .filter = gpu::Filter::Nearest});
+    } else if (m_previous) {
+        // The next boat or survey may still be loading.
+        m_glass.filter(frame, m_previous, m_sampler);
+        blendBackdrop(frame, true);
     } else
         renderPage(frame);
 }
@@ -1626,6 +1676,7 @@ std::optional<double> MainMenu::scenarioValue(std::string_view name) const {
     if (name == "map_custom") return m_graphics && m_graphics->departure.has_value();
     if (name == "menu_water") return showingStudio();
     if (name == "menu_emblem") return showingStudio() && m_show->showingEmblem();
+    if (name == "menu_transition") return m_crossing;
     if (name == "menu_emblem_shot") return showingStudio() ? m_show->emblemShot() : -1;
     if (name == "map_scene") return onMap() ? m_preview : -1;
     if (m_graphics) {

@@ -78,6 +78,7 @@ private:
     void load(quench::app::App& app); // the work in slices
     void warmFrame(quench::app::App& app);
     bool prepareBehind(quench::app::App& app, glm::uvec2 size);
+    void blendBackdrop(quench::app::Frame& frame, bool waiting);
     void renderPage(quench::app::Frame& frame);
     void renderBehind(quench::app::App& app, quench::gpu::CommandBuffer& commands);
 
@@ -151,10 +152,13 @@ private:
     std::chrono::steady_clock::time_point m_loadBegan;
     double m_warmSince = 0, m_mostPending = 1;
     int m_readyFrames = 0;
-    quench::gpu::GraphicsPipeline m_pipeline;
+    quench::gpu::GraphicsPipeline m_pipeline, m_dissolve;
     quench::gpu::TextureFormat m_format{};
     quench::gpu::Sampler m_sampler;
     quench::gpu::Texture m_blank, m_makers, m_swatches, m_behind;
+    quench::gpu::Texture m_previous;
+    float m_crossing = 1;
+    bool m_returning = false;
     std::array<quench::gpu::Texture, 3> m_weatherTiles;
     glm::uvec2 m_pixels{0};
 

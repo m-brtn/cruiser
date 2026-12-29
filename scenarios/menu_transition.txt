@@ -1,0 +1,70 @@
+# Keep the first view on screen while the next backdrop loads. The buttons
+# respond throughout the transition and paint keeps its own orbit.
+until menu_emblem == 1 60
+expect menu_transition == 1
+capture home.png
+touch @boat
+until show_ready == 1 60
+until menu_transition > .1 2
+expect menu_transition < .6
+capture arriving.png
+until menu_transition > .48 2
+capture middle.png
+until menu_transition == 1 2
+capture boat.png
+touch @next
+wait .06
+expect menu_transition < .5
+until show_ready == 1 60
+until menu_transition == 1 2
+capture next.png
+touch @customize
+wait .12
+expect menu_transition == 1
+expect show_overview > 0
+touch @back
+wait .12
+expect menu_transition == 1
+touch @back
+until menu_emblem == 1 20
+until menu_transition > .25 2
+capture returning.png
+touch @scene
+until map_ready == 1 60
+until menu_transition > .12 2
+expect menu_transition < .55
+expect map_invalid == 0
+capture chart-start.png
+until menu_transition == 1 2
+expect map_picked == 0
+capture chart.png
+touch @customize
+until menu_page == 4 2
+until menu_transition > .45 2
+capture conditions-start.png
+until menu_transition == 1 2
+capture conditions.png
+touch @back
+until map_ready == 1 60
+until menu_transition > .28 2
+expect menu_transition < .8
+expect map_invalid == 0
+touch @back
+until menu_emblem == 1 10
+until menu_transition == 1 2
+touch @settings
+wait .12
+expect menu_settings == 1
+expect menu_emblem == 0
+expect menu_transition > 0
+expect menu_transition < .8
+capture pool.png
+touch @back
+wait .1
+expect menu_settings == 0
+expect menu_transition < .5
+capture reverse.png
+until menu_transition == 1 2
+expect menu_emblem == 1
+capture glass.png
+quit

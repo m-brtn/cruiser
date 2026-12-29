@@ -11,6 +11,7 @@ expect menu_preset == 0
 expect menu_minute == 468
 expect menu_sky == 7
 expect menu_sea == 1
+until menu_transition == 1 2
 capture conditions.png
 click @dawn
 until menu_sky == 9 1
