@@ -134,6 +134,12 @@ drives on the speedboat when sizing per-engine state and effects.
 
   [Rules today](src/sections/BoatLamps.h) · [Lamps](AGENTS.md#lamps) · [Checks](scenarios/water_lamps.txt)
 
+- [ ] **Backlight the fixed LCDs at night.** Find the radios, music players and other equipment
+  across the fleet whose screens are still non-interactive. Check each unit's night colours and
+  which parts of its display light up. Keep the existing readouts legible without lighting the
+  whole faceplate. Check the change at dusk and dawn from both helm views and up close, at a
+  berth and under way. Account for these displays in the work on lamp switches above.
+
 - [ ] **Beach and lift ranges for Sport Cruiser's stern drives.** Today the legs stop at +6°, the end of the running
   range. [Volvo Penta's D4 manual](https://www.manualslib.com/manual/945581/Volvo-Penta-D4.html?page=60) has two more.
   - [ ] Check in Saltwind how far the legs can come up before they meet the transom, the swim platform and each other, with
