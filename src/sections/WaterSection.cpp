@@ -6826,6 +6826,7 @@ public:
                                             : m_audio.launch.bow;
             if (name == "wave_lap") return std::max(sides[0].lap, sides[1].lap);
             if (name == "wave_enclosure") return std::max(sides[0].enclosure, sides[1].enclosure);
+            if (name == "wave_knocks") return sides[0].knocks + sides[1].knocks;
             if (name == "wave_strikes") return sides[0].strikes + sides[1].strikes;
             if (name == "wave_returns") return sides[0].returns + sides[1].returns;
         }

@@ -1693,6 +1693,10 @@ the water rises. The lap fades between 0.55 and 3 m/s through the water (about 1
 even in reverse or a sideways slide. At speed the continuous rush and spray follow immersion.
 The outboard tilt mechanism has its own sounds.
 
+Listen for shorter knocks on small waves while the bottom stays in the water. As the wave
+climbs the side, the hull answers with a damped thump. On flat water acceleration alone
+produces none. A landing takes precedence if it starts in the first 32 ms of a knock.
+
 A hard entry sets the hull ringing as a sheet of water breaks away. The droplets scatter and
 fall back in stages. [SlamFlight](src/sections/SlamFlight.h) gives the spray and its sound
 the same flight times. On Cay 172, forward speed drives the rush. The descent of each float
@@ -1704,12 +1708,16 @@ Sport Cruiser, Pilot and Thunder have a deeper, heavier response. Jet 190, Sloop
 a lighter one. Spark 90 has a short hollow resonance. Cay 172 uses a separate float sound.
 
 Use **V** to compare the sound outside and aboard. A cabin softens the spray more than the
-low thump. On Squall 33 and Sport Cruiser, opening the hatch or sliding roof lets more of
+low thump. A closed boat cabin adds about 3.5 dB to the hull response before filtering.
+This gain applies only to running knocks and hard blows. It follows the opening, leaving
+the quiet taps, airborne spray and Cay's float sound alone.
+On Squall 33 and Sport Cruiser, opening the hatch or sliding roof lets more of
 the spray through. Both views on Pilot's flybridge stay outdoors. The speed limits for
 lapping, the hull responses and the amount of shelter are listening estimates.
 
-Run `ctest --preset release -R '^(wave_contact|hull_water_sound|water_wave_sound)$'` after
-building the tests. For two hard entries, use the recording command above with `--isles`
+Run `ctest --preset release -R '^(wave_contact|hull_water_sound|water_wave_sound|water_running_sound)$'` after
+building the tests. Record [Squall on the plane](scenarios/water_running_sound.txt) to hear
+the knocks die away as the sea flattens. For two hard entries, use the command above with `--isles`
 and [isles_slam.txt](scenarios/isles_slam.txt). For a quiet drop with the engines off,
 use [water_wave_sound.txt](scenarios/water_wave_sound.txt) without `--isles`.
 

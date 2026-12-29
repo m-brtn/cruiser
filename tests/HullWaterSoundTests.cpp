@@ -56,7 +56,16 @@ int main(int argc, char** argv) {
         const auto outside = render(voice, {.strike = 1}, 0);
         HullWaterSound cabin(bank, stream, 0, profile, 1);
         auto inside = render(cabin, {.strike = 1}, 1);
-        check(energy(inside) > .12 * energy(outside) && energy(inside) < .8 * energy(outside), "cabin strike");
+        // A transmitted boat impact can be as prominent as the outside
+        // hit. Airborne spray still loses energy, as do the aircraft floats.
+        const bool boat = profile != HullVoice::Pontoon;
+        const double ratio = energy(inside) / energy(outside);
+        check(boat ? ratio > 1.0 && ratio < 1.45 : ratio > .12 && ratio < .8, "cabin strike");
+        HullWaterSound openSpray(bank, stream, 0, profile, 0);
+        HullWaterSound closedSpray(bank, stream, 0, profile, 1);
+        const auto spray = render(openSpray, {.thrown = 1}, 0);
+        const auto sheltered = render(closedSpray, {.thrown = 1}, 1);
+        check(energy(sheltered) < .5 * energy(spray), "spray stays outside the cabin");
         auto previous = outside;
         for (int i = 0; i < 12; ++i) {
             auto next = render(voice, {.strike = 1}, 0);
@@ -65,6 +74,19 @@ int main(int argc, char** argv) {
             previous = std::move(next);
         }
     }
+
+    // A passing wave at speed adds the short body sound with no slow layer.
+    HullWaterSound moving(bank, stream, 0, HullVoice::Standard, 0);
+    HullWaterSound plain(bank, stream, 0, HullVoice::Standard, 0);
+    const auto knock = render(moving, {.knock = .65f}, 0, 12);
+    const auto base = render(plain, {}, 0, 12);
+    double early = 0, tail = 0;
+    for (unsigned i = 0; i < knock.size(); ++i) {
+        const double diff = knock[i] - base[i];
+        if (i < 4800) early += diff * diff;
+        if (i > 12000) tail += diff * diff;
+    }
+    check(early > 1 && tail < early * .01, "short audible response on the plane");
 
     HullWaterSound side(bank, stream, 1, HullVoice::Standard, 0);
     const auto calm = render(side, {.lap = 1}, 0);

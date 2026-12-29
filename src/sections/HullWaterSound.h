@@ -59,7 +59,7 @@ class HullWaterSound final : public quench::audio::Generator {
     std::uint32_t seed;
     std::array<unsigned, Bank::Count> last{};
     std::array<unsigned, 3> loop{};
-    std::atomic<float> speed{}, lap{}, wash{}, spray{}, enclosure{}, crest{}, strike{}, returning{};
+    std::atomic<float> speed{}, lap{}, wash{}, spray{}, enclosure{}, crest{}, knock{}, strike{}, returning{};
     std::atomic<float> sheetSpeed{};
     std::atomic<bool> touching{};
     float contact = 0, slow = 0, brush = 0, mist = 0, inside, body = 0, through = 0;
@@ -70,16 +70,18 @@ class HullWaterSound final : public quench::audio::Generator {
         while (value > old && !peak.compare_exchange_weak(old, value, std::memory_order_relaxed)) {}
     }
 
+    enum class Attack { Direct, Lap, Knock };
     struct Part {
         const float* samples = nullptr;
         unsigned length = 0, delay = 0;
         float level = 0, cursor = 0, step = 1;
-        bool slow = false, hull = false;
+        Attack attack = Attack::Direct;
+        bool hull = false;
     };
     std::array<Part, 40> parts{};
     unsigned playing = 0;
 
-    void play(Bank::Layer layer, float gain, unsigned delay = 0, bool gated = false) {
+    void play(Bank::Layer layer, float gain, unsigned delay = 0, Attack attack = Attack::Direct) {
         if (playing == parts.size() || gain <= 0) return;
         seed ^= seed << 13;
         seed ^= seed >> 17;
@@ -88,7 +90,7 @@ class HullWaterSound final : public quench::audio::Generator {
         take = (take + 1 + seed % (Bank::takes(layer) - 1)) % Bank::takes(layer);
         const auto& pcm = clips[Bank::index(layer) + take]->samples;
         const bool shell = layer == Bank::Hull;
-        parts[playing++] = {pcm.data(), unsigned(pcm.size()), delay, gain, 0, shell ? pitch() : 1.f, gated, shell};
+        parts[playing++] = {pcm.data(), unsigned(pcm.size()), delay, gain, 0, shell ? pitch() : 1.f, attack, shell};
     }
     float loopSample(unsigned layer) {
         const auto& pcm = clips[Bank::index(layer) + side]->samples;
@@ -100,11 +102,12 @@ class HullWaterSound final : public quench::audio::Generator {
     void attacks() {
         if (const float v = crest.exchange(0)) {
             if (lap.load() > 0) {
-                play(Bank::Crest, .24f * v, 0, true);
-                play(Bank::Hull, .14f * v, 1920, true);
+                play(Bank::Crest, .24f * v, 0, Attack::Lap);
+                play(Bank::Hull, .14f * v, 1920, Attack::Lap);
             }
             play(Bank::Sheet, (pontoon ? .027f : .059f) * v * sheetSpeed.load());
         }
+        const float tap = knock.exchange(0);
         if (const float v = strike.exchange(0)) {
             play(pontoon ? Bank::Float : Bank::Hull, (pontoon ? .59f : .91f) * v);
             play(Bank::Tear, (pontoon ? .153f : .225f) * v, 384);
@@ -115,6 +118,8 @@ class HullWaterSound final : public quench::audio::Generator {
                 play(Bank::Scatter, .15f * v, 6720);
                 play(Bank::Fall, .065f * v, 15360);
             }
+        } else if (tap > 0 && !pontoon) {
+            play(Bank::Hull, .43f * tap, 0, Attack::Knock);
         }
         if (const float v = returning.exchange(0)) {
             play(Bank::Scatter, .18f * v);
@@ -126,7 +131,7 @@ class HullWaterSound final : public quench::audio::Generator {
         float total = 0, shell = 0;
         for (unsigned i = 0; i < playing;) {
             auto& p = parts[i];
-            if (p.slow && slow <= 0) {
+            if (p.attack == Attack::Lap && slow <= 0) {
                 p = parts[--playing];
                 continue;
             }
@@ -137,7 +142,11 @@ class HullWaterSound final : public quench::audio::Generator {
             }
             const auto j = unsigned(p.cursor);
             const float sample = std::lerp(p.samples[j], p.samples[j + 1], p.cursor - j);
-            (p.hull ? shell : total) += p.level * sample * (p.slow ? slow : 1.f);
+            // The structure brings the thump into a closed cabin. Keep
+            // spray, idle taps and the aircraft floats at their own levels.
+            const float transfer = p.attack == Attack::Lap ? slow : p.hull ? 1.f + .50f * inside : 1.f;
+            (p.hull ? shell : total) += p.level * sample * transfer;
+            if (p.attack == Attack::Knock) p.level *= .99986f; // about 150 ms to lose 8.7 dB
             p.cursor += p.step;
             if (p.cursor >= p.length - 1) p = parts[--playing];
             else ++i;
@@ -205,6 +214,7 @@ public:
         enclosure.store(cabin);
         sheetSpeed.store(std::min(1.f, way / 5.f));
         offer(crest, levels.crest);
+        offer(knock, levels.knock);
         offer(strike, levels.strike);
         offer(returning, levels.thrown);
     }

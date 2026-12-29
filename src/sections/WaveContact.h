@@ -23,6 +23,7 @@ struct WaveContact {
         float lap = 0;    // gate the whole slow layer, including earlier tails
         float chop = 0;   // local movement against the side
         float crest = 0;  // once per rising wave
+        float knock = 0;  // wave against a moving, supported hull
         float strike = 0; // first contact only
         float thrown = 0; // water returning this frame
     };
@@ -38,6 +39,7 @@ struct WaveContact {
         out.lap = s.wet * (1.f - ramp(.55f, 3.f, speed));
         if (!primed) {
             primed = true;
+            previousWet = s.wet;
             previous = s.depth;
             lastBlow = s.blow;
             return out;
@@ -72,6 +74,7 @@ struct WaveContact {
                 quiet = .38f;
                 armed = false;
             }
+            sidePressure(dt, s.wet, speed, out);
             lastBlow = s.blow;
             if (s.volume <= 0) sheets = {};
             for (auto& sheet : sheets) {
@@ -100,6 +103,40 @@ struct WaveContact {
     }
 
 private:
+    // A wave can load a chine without a landing. The two depth probes feed
+    // wet, including the flank that stays down when the bow rides high.
+    float previousWet = 0, loading = 0, delay = 0, gap = 0;
+    bool unloaded = false;
+    void sidePressure(float dt, float wet, float speed, Levels& out) {
+        const float rate = (wet - previousWet) / dt;
+        previousWet = wet;
+        loading += (rate - loading) * -std::expm1(-dt * 26.f);
+        gap = std::max(0.f, gap - dt);
+        if (out.strike > 0) {
+            delay = 0;
+            gap = .38f;
+            unloaded = false;
+            return;
+        }
+        if (rise < -.12f) unloaded = true;
+        // The probe can already be fully wet on a displacement hull.
+        const bool loadingSide = loading > .50f || wet > .90f;
+        const float way = ramp(1.f, 3.f, speed);
+        if (delay > 0.f) {
+            // Give HullSlam the first 32 ms of pressure. A landing replaces
+            // this lighter knock instead of following it with a second blow.
+            delay = std::max(0.f, delay - dt);
+            if (delay == 0 && wet > .13f && rise > 0) {
+                const float push = ramp(.25f, 1.65f, rise);
+                out.knock = way * (.30f + .70f * push) * (.56f + .44f * std::sqrt(wet));
+            }
+        } else if (unloaded && gap == 0 && way > 0 && wet > .13f && rise > .50f && loadingSide) {
+            unloaded = false;
+            delay = .032f;
+            gap = .28f;
+        }
+    }
+
     bool primed = false, armed = true;
     struct Sheet {
         std::uint32_t blow = 0;

@@ -18,20 +18,58 @@ float landing(float dt, float speed, float sink) {
     WaveContact::Sample s{.speed = speed, .pontoon = true};
     for (int i = 0; i < 12; ++i) {
         auto dry = side.step(dt, s);
-        check(!dry.lap && !dry.chop && !dry.crest && !dry.strike, "clear of the water");
+        check(!dry.lap && !dry.chop && !dry.crest && !dry.knock && !dry.strike, "clear of the water");
     }
     s.depth = .001f;
     s.wet = .001f;
     s.sink = sink;
     const auto hit = side.step(dt, s);
-    check(!hit.lap && !hit.crest && hit.strike > 0, "shallow touchdown at speed");
+    check(!hit.lap && !hit.crest && !hit.knock && hit.strike > 0, "shallow touchdown at speed");
     s.wet = 1;
     s.depth = .12f;
     for (int i = 0; i < 120; ++i) {
         const auto run = side.step(dt, s);
-        check(!run.lap && !run.strike && !run.crest, "no double hit or lapping during the run");
+        check(!run.lap && !run.knock && !run.strike && !run.crest, "no double hit or lapping during the run");
     }
     return hit.strike;
+}
+
+void running(float dt) {
+    // Stay in contact throughout, with three crests but no HullSlam.
+    WaveContact side;
+    WaveContact::Sample s{.speed = 14.f, .depth = -.3f, .wet = .32f};
+    const int frames = int(std::round(1.f / dt));
+    for (int i = 0; i < frames; ++i)
+        check(!side.step(dt, s).knock, "speed alone cannot make a knock");
+    int count = 0;
+    for (int i = 0; i < 3 * frames; ++i) {
+        const float u = std::cos(6.2831853f * dt * i);
+        s.depth = -.45f + .15f * u;
+        s.wet = .32f + .18f * u;
+        const auto out = side.step(dt, s);
+        check(!out.lap && !out.strike && !out.thrown, "no lap or landing on a passing wave");
+        if (out.knock) ++count;
+    }
+    check(count == 3, "one knock per passing wave");
+
+    for (int i = 0; i < frames; ++i) {
+        s.depth -= 1.2f * dt;
+        s.wet = .1f;
+        side.step(dt, s);
+    }
+    s.depth += 3.f * dt;
+    s.wet = .35f;
+    check(!side.step(dt, s).knock, "let the landing detector go first");
+    s.blow = 1;
+    s.volume = .2f;
+    s.met = 4;
+    for (int i = 0; i < frames / 4; ++i) {
+        s.depth += dt;
+        s.wet += 2.f * dt;
+        s.age += dt;
+        const auto hit = side.step(dt, s);
+        check(!hit.knock && (hit.strike > 0) == (i == 0), "landing replaces the side knock");
+    }
 }
 
 void water(float dt) {
@@ -99,6 +137,7 @@ void water(float dt) {
 int main() {
     for (float dt : {1.f / 120, 1.f / 60, 1.f / 30}) {
         water(dt);
+        running(dt);
         check(landing(dt, 25, .6f) < landing(dt, 25, 3.f), "sink matters");
         check(landing(dt, 14, .6f) == landing(dt, 33, .6f), "forward speed alone cannot harden the landing");
     }

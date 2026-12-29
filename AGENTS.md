@@ -361,6 +361,10 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - In still water listen for faint taps. In chop let local immersion set the rhythm. Fade the entire lapping sound
   as speed through water builds ahead or astern. Keep the steady rush, spray and separate tilt effects.
   Check for pitched bubbles in the stream itself.
+- A moving hull also takes waves while it stays supported. Use rising water and increasing contact on each
+  side for a short knock independent of the lap. Give a landing priority during the onset. Compare a run over
+  small waves with the same run in flat water. Check the knocks with the motors running in a closed cabin.
+  Increase the transmitted hull sound separately from the airborne spray and the idle taps.
 - Use one strike per side per `HullSlam` blow. Keep the hull resonance, breaking spray and falling water distinct.
   Share the return times with the visible sheet through `SlamFlight.h`. On floats use the descent at each wet point
   before the plane settles. Check a single float, a wingtip, takeoff and both gentle and hard landings.
@@ -369,8 +373,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - Listen to a sequence of blows without the engine. Avoid adjacent repeats in each layer. Keep the attack on
   contact. If a hollow hull rings like plastic, compare at matched loudness and change the resonance and decay.
   Turning down the whole strike can hide the problem and lose the weight of the blow.
-- Run `wave_contact`, `hull_water_sound`, `water_wave_sound`, `water_audio`, `strategy_audio` and `isles_slam`. Listen with engines off,
-  at idle, under way and coasting. Check silence on pause and no repeated impact on resume.
+- Run `wave_contact`, `hull_water_sound`, `water_wave_sound`, `water_running_sound`, `water_audio`, `strategy_audio`
+  and `isles_slam`. Listen with engines off, at idle, under way and coasting. Check silence on pause and no repeated impact on resume.
 
 ## Ignition and water at idle
 

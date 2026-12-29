@@ -52,6 +52,14 @@ estimates for this hull. Check the rest of the sequence after fixing an objectio
 - **A regular slap at rest.** Use `set wind 0` and `set swell 0`. The calm preset still has both.
   Wait for the hull to settle. Listen for faint irregular taps. In chop follow the changing depth
   at each side, fire once as water rises and let pressure unload before another crest.
+- **Rush but no beat between landings.** Record [Squall under power](../../../scenarios/water_running_sound.txt).
+  Keep the boat in the water. Expect `wave_knocks` to increase while `wave_lap` and the change in
+  `wave_strikes` stay zero. On flat water the knocks must stop even if speed increases. Use
+  `WaveContact::sidePressure` on each side. Watch the change in wet fraction as well as bow
+  immersion. The flank can still load when the bow rides high. A fully wet displacement hull
+  can respond to rising water even if the fraction is saturated. Rearm after unloading.
+  Give `HullSlam` the first 32 ms to claim a hard strike. The short response uses the hull's
+  own takes with a faster decay. Keep this path off the aircraft floats.
 - **A second bang or late spray.** Follow the per-side `HullSlam` count. Speed at entry drives
   the blow. Growing displaced volume feeds the same sheet. Use `SlamFlight.h` for the return of
   water in both `SlamBurst.h` and audio. Prime the current count on boarding and resume. Give each
@@ -69,6 +77,13 @@ than the low blow transmitted through the structure. Follow the actual travel of
 through stops and reversals. Keep the listener distinct from the selected craft and the engine
 mix. Pilot's flybridge is outdoors even when its engine uses a wheelhouse recording.
 
+Replay a short run first with water alone, then under power at the same engine level on
+both passes. A knock that stands out in isolation can disappear under the engines.
+Adjust the structural path only. The approved closed-cabin gain on Squall is 1.5 before
+filtering (about +3.5 dB), with a final trim of +0.9 dB included. This is an estimate.
+Judge the return of spray separately from the attack. Recheck calm taps and float entries
+after changing cabin gain. Avoid normalising each comparison to its own peak.
+
 Check chase and both onboard views with `set rider_view 0`, `1` and `2` where available.
 Compare `set roof_placed` on Sport Cruiser and `set lid_placed` on Squall 33 at 0, 0.5 and 1.
 Check again during the actual travel. Half the operating time may give a different opening.
@@ -83,7 +98,7 @@ Return to chase, change boats, pause and resume. Listen for an old hit, a cut or
    to Saltwind or the game. Keep auditions outside both.
 2. Check `Library/sounds/hull-water` in Saltwind. Import the approved files with
    `tools/assets/import_hull_water.py` and update `assets_src/sounds/CREDITS.md`.
-3. Run `ctest --preset release -R '^(wave_contact|hull_water_sound|water_wave_sound|water_audio|strategy_audio|isles_slam)$'`.
+3. Run `ctest --preset release -R '^(wave_contact|hull_water_sound|water_wave_sound|water_running_sound|water_audio|strategy_audio|isles_slam)$'`.
    For float work also run `cay_flight_physics` and `water_skim`. For tilt isolation run
    `water_tilt_sound`. Compare a soft and a hard entry at the same forward speed and at
    different frame rates. Check voice counts and clipping.
@@ -91,6 +106,6 @@ Return to chase, change boats, pause and resume. Listen for an old hit, a cut or
    For [Squall's two drops](../../../scenarios/isles_slam.txt) add `--isles`. Compare the first
    hit and the falling water with the pictures. For takeoff and landing use
    [the Cay run](../../../scenarios/cay172_sound.txt). Inspect `wave_lap`, `wave_enclosure`
-   and changes in `wave_strikes` and `wave_returns` alongside the recording. The levels report
+   and changes in `wave_knocks`, `wave_strikes` and `wave_returns` alongside the recording. The levels report
    the larger value of the two sides. The counts add both sides, so a single landing can register
    two strikes. Listen through each transition to catch wrong sounds at the right time.

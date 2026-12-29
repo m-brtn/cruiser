@@ -118,7 +118,7 @@ struct VehicleAudio {
         WaveContact waves;
         HullVoice profile = HullVoice::Standard;
         float lap = 0, enclosure = 0;
-        unsigned impacts = 0, strikes = 0, returns = 0;
+        unsigned impacts = 0, knocks = 0, strikes = 0, returns = 0;
 
         void stop(quench::audio::AudioSystem& mix) {
             if (source) mix.stop(handle, .06f);
@@ -169,6 +169,7 @@ struct VehicleAudio {
                                                 slam.count, slam.speed, slam.volume, slam.age});
             lap = levels.lap;
             enclosure = cabin;
+            if (levels.knock > 0) ++knocks;
             if (levels.strike > 0) ++strikes;
             if (levels.thrown > 0) ++returns;
             if (levels.strike > 0 || levels.crest > 0) ++impacts;
