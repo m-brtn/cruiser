@@ -185,12 +185,14 @@ that version. Only then add it to the catalog.
 - Under [passing showers](README.md#passing-showers) each boat carries rain of her own (`Coat::soaked`), packed into the same
   number as the spray. A shader reads both with `boatWet` and never takes `custom.y` as it is. A new route needs her place
   in `wetBoats`. Take her through a shower and look at her before it, in it and two minutes after it.
-- Water that runs over a boat is `boatwater::Seas` and `boatSea` in the shader. Squall 33, Angler, Sport Cruiser, Jet 190 and Bowrider have it. The seas ride on the
+- Water that runs over a boat is `boatwater::Seas` and `boatSea` in the shader. Squall 33, Angler, Sport Cruiser, Gale 38, Jet 190 and Bowrider have it. The seas ride on the
   heading and the lamp switches in `custom.x` and `custom.w`: read the heading with `sin` and `cos` or `frac`, the switches by bits.
   Another boat needs her wheelhouse or console in `boatwater::cabin` and a call of `boatSea` ahead of `boatWater`. Where a finish
   uses `custom.x` for something else, as the paint and glass that `sand.hlsl` draws do, the seas ride in a free number of `MaterialDesc::params`
   (`Seas::single`) of a material that only the player's boat has. Never `params[3]` of a finish with `waterLight`: the renderer
   writes the light of the waves over it, and Angler's paint stayed dry within 105 m for that reason.
+  The white gelcoat (`boatwater::gelcoatCode`) belongs to `sand.hlsl` too, takes the seas from `custom` and learns the house from `finish`.
+  Look at each finish of a boat after a sea: that of Jet 190 and Bowrider had been left out and nobody saw it on white.
 - The maintainer's rules for that water: clear, with no white in it at all. No line of light is brighter than the dry finish. She
   stays wet for minutes after it. It is thin and quick: thick folds that crawl looked like syrup. The way it runs turns gently round a tube or an edge. The first draft had one fixed direction for each side of the boat, and the break
   between them was rejected, as were long streaks like a stretched texture. So its pattern lives in space, not on faces.

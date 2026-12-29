@@ -95,11 +95,13 @@ Saltwind's (x, y, z) is (x, z, -y) in the game. Measure on level 0 with a script
 1. Give her wheelhouse to `boatwater::cabin`, a hand's breadth inside the glass. Without it the sheet runs through the house. The
    console of an open boat is one too, down to the backs of the seats, or the sea runs over the dash and the wheel. A cockpit behind a
    windscreen has its lee in the shape of that glass: `Cabin::open` picks a curve fitted to the ribs (`openIndoors` in the shader), with a lane
-   through the walkway that opens with the gate (`Seas::gate`).
+   through the walkway that opens with the gate (`Seas::gate`). A house whose windows lean forward or with a helm on its roof needs a shape
+   of its own as well (`galeIndoors` for Gale 38). Then look into it from the bow aft: one steel serves the rails outside and the one
+   over her dash, so the spray stood on that until `boatWater` asked for the same shape.
 2. Look at what her shader does with `custom.x` and `custom.w`. The seas ride there on top of the heading, which stays below 1, and the lamp
    switches, which stay below 2048. The boats drawn by `sand.hlsl` carry the packed colour of the sea in `custom.x`. There
    the seas ride as one number (`Seas::single`, `seasOf` in the shader) in a free place of `params`, in a material that belongs to the
-   player's boat alone (`wetAngler`, `wetSport` in `WaterSection.cpp`). A moored sister keeps the shared one. `params[3]` is not free on a
+   player's boat alone (`wetAngler`, `wetSport`, `wetPilot` in `WaterSection.cpp`). A moored sister keeps the shared one. `params[3]` is not free on a
    finish with `waterLight`: the renderer writes over it within 105 m, and the paint stays dry without any error.
    That light itself belongs on the outside of her. Give her a row in [WaveLight.hlsli](../../../shaders/WaveLight.hlsli), which finds a boat
    by the half length in `boatwater::hull`, so keep that number different from those of the others.
@@ -108,7 +110,11 @@ Saltwind's (x, y, z) is (x, z, -y) in the game. Measure on level 0 with a script
 4. Pass `Seas::over` to each member that `hull.hlsl` draws: `FleetBoat::drench` for Squall 33, `floatFleet` for Angler, `Cruiser::spray`
    for Sport Cruiser.
 5. Add her to `WaterSection::takesSeas`, which gates the seas and the water on the glass. `hasWipers` is only for the switch and the blades.
-6. Send a sea of 1.6 and one of 2.5 mm. How high a sea gets follows its size, and a hardtop 2.6 m up takes only the largest.
+6. List all her finishes with the shader that draws each, and look for running water on every one. The white gelcoat of `sand.hlsl` (code -11) had none
+   on Jet 190 and Bowrider for a while, and on white it does not strike the eye.
+7. Look at a strong colour in the sun, as the red sides of Gale 38. The sky in folds that lean up gave pale spots like paint that peels off.
+   `boatSea` calms these folds by the colour of the paint.
+8. Send a sea of 1.6 and one of 2.5 mm. How high a sea gets follows its size, and a hardtop 2.6 m up takes only the largest.
 
 ## Stage 4: water on the glass
 

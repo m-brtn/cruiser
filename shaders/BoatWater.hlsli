@@ -241,7 +241,7 @@ float expressIndoors(float3 p) {
 // Behind the windscreen of an open boat, a few centimetres inside her glass. It runs straight across and round both corners
 // aft. The walkway between the consoles is open below the gate, and above its sill as far as that stands open. What comes
 // through there spreads on its way aft (an estimate). Measured on the models, from the waterline.
-static int boatOpen = 0; // 1 the Jet 190, 2 the Bowrider
+static int boatOpen = 0; // 1 the Jet 190, 2 the Bowrider, 3 Gale 38 (galeIndoors)
 static float boatGate = 0.0;
 float openIndoors(float3 p, float waterline) {
     const bool jet = boatOpen == 1;
@@ -254,10 +254,30 @@ float openIndoors(float3 p, float waterline) {
     return (1.0-smoothstep(0.0,2.6,p.z+(jet ? 0.2 : 0.5)))*(1.0-lane*max(boatGate,1.0-smoothstep(-0.06,0.0,p.y-waterline-sill)));
 }
 
+// How far a point lies inside a wall ahead and a wall abeam that meet in a corner of this radius: 0 outside.
+bool withinCorner(float ahead, float abeam, float round_) {
+    const float2 off = max(round_-float2(ahead,abeam),0.0);
+    return ahead > 0.0 && abeam > 0.0 && dot(off,off) < round_*round_;
+}
+// Gale 38 has two dry places, one above the other: the wheelhouse, whose windows lean forward, and the flybridge behind its
+// coaming and its low glass. Both lines run through the middle of the walls. Measured on the model, from the waterline.
+float galeIndoors(float3 p) {
+    const float x = abs(p.x);
+    if (p.y > 2.89) {
+        const float up = p.y-2.92;
+        if (p.y > 4.0 || !withinCorner(p.z-0.10-0.56*up,1.035-0.09*up-x,0.17)) return 0.0;
+        return 1.0-smoothstep(0.0,1.6,p.z-1.4);
+    }
+    const float front = p.y > 1.6 ? -1.20-0.721*(p.y-1.659) : -1.18;
+    if (p.y < 0.55 || p.y > 2.39+0.036*(p.z+1.83) || !withinCorner(p.z-front,1.20-x,0.10)) return 0.0;
+    return 1.0-smoothstep(0.0,2.6,p.z-3.2);
+}
+
 // Where no sea gets to: 1 in her wheelhouse, less in its lee (boatwater::Cabin). A shader whose
 // materials carry the cabin in params[1].yzw defines BOAT_CABIN.
 float boatIndoors(float3 p, float4 boat) {
     [branch] if (boatExpress) return expressIndoors(p);
+    [branch] if (boatOpen == 3) return galeIndoors(p);
     [branch] if (boatOpen > 0) return openIndoors(p,boat.w);
 #if defined(BOAT_CABIN)
     const uint3 m = uint3(quenchMaterial.params[1].yzw+0.5);
@@ -510,7 +530,9 @@ WaterBeads boatWater(inout QuenchSurface s, QuenchSurfaceInput i, float kind, fl
     const float high = max(p.y-boat.w,0.0);
     const bool behind = pane && sprayFacing(p,-n,high) > sprayFacing(p,n,high);
     if (behind) n = -n;
-    const float spray = sprayReach(p,n,boat,on.x);
+    float spray = sprayReach(p,n,boat,on.x);
+    // One steel serves the rails outside Gale 38 and the one over her dash: drops stood on that.
+    if (boatOpen == 3 && p.y < 2.89 && p.z < 3.2) spray *= 1.0-galeIndoors(p);
     float fallen = 0.0, open = 0.0;
     [branch] if (raining) {
         const float3 outward = behind ? -i.normal : i.normal;
@@ -593,7 +615,7 @@ WaterSheet boatSea(inout QuenchSurface s, QuenchSurfaceInput i, float kind, floa
     const float2 stride = float2(length(ddx(p)),length(ddy(p)));
     float3 n = i.localNormal;
     // A pane is wet on its outside, also when seen from the wheel.
-    const bool behind = kind == WATER_PANE && n.x*p.x+0.5*n.y-0.3*n.z < 0.0;
+    const bool behind = kind == WATER_PANE && n.x*p.x+0.5*n.y-0.6*n.z < 0.0; // the windows of Gale 38 lean forward
     if (behind) n = -n;
     w = boatSheet(p,n,mul(i.axes,float3(0,1,0)),boat,seas,sqrt(stride.x*stride.y));
     [branch] if (w.cover <= 0.004) return w;
@@ -602,8 +624,12 @@ WaterSheet boatSea(inout QuenchSurface s, QuenchSurfaceInput i, float kind, floa
     const bool matt = kind > 1.5;
     // Clear water: it darkens what is under it, and its folds are lenses that throw the light into lines. No line gets
     // brighter than the dry finish. The finish keeps its own shape under the water, which shows most on a pale one.
+    // On a strong colour the sky in a fold that leans up is a pale spot, and many of them looked like paint that peels off.
     const float pale = saturate(1.4*dot(s.albedo,float3(0.21,0.72,0.07)));
-    s.normal = normalize(s.normal+foldsSeen(i)*lerp(1.0,0.4,pale)*mul(w.tilt,i.axes));
+    const float vivid = smoothstep(0.12,0.35,max(s.albedo.r,max(s.albedo.g,s.albedo.b))-min(s.albedo.r,min(s.albedo.g,s.albedo.b)));
+    const float3 up = mul(i.axes,float3(0,1,0));
+    w.tilt -= 0.8*vivid*up*max(dot(w.tilt,up),0.0)*sqrt(saturate(1.0-dot(n,up)*dot(n,up)));
+    s.normal = normalize(s.normal+foldsSeen(i)*lerp(1.0,0.4,max(pale,0.6*vivid))*mul(w.tilt,i.axes));
     s.albedo *= lerp(1.0,clamp((matt ? 0.70 : 0.86)*(1.0+0.28*w.gather/max(w.cover,0.01)),0.5,1.0),w.cover);
     s.roughness = lerp(s.roughness,min(s.roughness,0.3),0.7*w.cover);
     s.coat = lerp(s.coat,1.0,w.cover);

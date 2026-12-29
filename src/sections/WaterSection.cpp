@@ -1590,7 +1590,7 @@ public:
             if (name.starts_with("Pilot / Cabin ")) desc.waterLight = false;
             boatwater::reach(desc, boat);
             const bool launch = boat.half == boatwater::bowrider.half;
-            boatwater::finish(desc, c.hull, boat, name, launch ? boatwater::launchScreen : boatwater::Cabin{});
+            boatwater::finish(desc, c.hull, boat, name, launch ? boatwater::launchScreen : boatwater::galeHouse);
             const auto id = s.addMaterial(desc);
             if (boatwater::kind(name) != boatwater::Dry) m_wetFinishes.add(id);
             return BoatModule::Finish{name, id, desc.blend == BlendMode::Opaque};
@@ -1657,7 +1657,7 @@ public:
                 desc.name = spec.name;
                 desc.doubleSided = true;
                 gloss::finish(desc);
-                boatwater::finish(desc, c.hull, boatwater::pilot);
+                boatwater::finish(desc, c.hull, boatwater::pilot, spec.name, boatwater::galeHouse);
                 if (livery::pilotUpper(spec.name)) {
                     desc.waterLight = false;
                     applyLivery(desc, ShowModel::Pilot);
@@ -8277,8 +8277,9 @@ private:
         std::array<BoatModule, std::size(pilotWipers)> wipers;
         std::array<BoatModule, std::size(pilotClosures)> closures;
 
-        void instanceHouse(Scene& scene, const PilotGear& first) {
-            shell.instanceOf(scene, first.shell);
+        // The first one is the player's. Her sisters take the paint that no sea runs over.
+        void instanceHouse(Scene& scene, const PilotGear& first, MaterialId player, MaterialId sister) {
+            shell.instanceOf(scene, first.shell, player, sister);
             panels.instanceOf(scene, first.panels);
             for (auto& radio : radios) radio.cable.instanceOf(scene, first.radios[0].cable);
             for (std::size_t k = 0; k < wipers.size(); ++k) wipers[k].instanceOf(scene, first.wipers[k]);
@@ -8369,7 +8370,7 @@ private:
     std::vector<Anchorage> m_fleet;
     MaterialDesc m_yachtPaint{}, m_planks{}, m_upperTeak{};
     MaterialId m_teakFinish{}, m_upperFinish{};
-    MaterialId m_yachtFinish{}, m_anglerFinish{}, m_playerAngler{}, m_pilotFinish{};
+    MaterialId m_yachtFinish{}, m_anglerFinish{}, m_playerAngler{}, m_pilotFinish{}, m_playerPilot{};
     MaterialId m_pilotGlass{}, m_pilotDeflector{}, m_pilotFender{};
     MaterialId m_pilotHatch{};
     struct PilotTrim {
@@ -8403,6 +8404,12 @@ private:
         m_anglerGlazing.params[3] = glm::vec4(seas, 0, 0);
         m_scene->setMaterial(m_playerGlazing, m_anglerGlazing);
     }
+    glm::vec2 m_pilotSeas{};
+    void wetPilot(glm::vec2 seas) {
+        if (seas == m_pilotSeas) return;
+        m_pilotSeas = seas;
+        m_scene->setMaterial(m_playerPilot, pilotPaint(true));
+    }
     // The finishes of the Sport Cruiser that the player has. That of her decks has one number left (BridgeDisplay::deck).
     std::vector<std::pair<MaterialId, MaterialDesc>> m_sportFinishes;
     glm::vec2 m_sportSeas{};
@@ -8417,8 +8424,10 @@ private:
         m_planks.params[1].y = boatwater::Seas::single(seas);
         m_scene->setMaterial(m_teakFinish, m_planks);
     }
-    MaterialDesc pilotPaint() const {
+    MaterialDesc pilotPaint(bool player = false) const {
         auto paint = m_yachtPaint;
+        paint.params[1].z = -2.f;
+        if (player) paint.params[0].w = boatwater::Seas::single(m_pilotSeas); // the livery has the first three
         boatwater::reach(paint, boatwater::pilot);
         paint.name = "Pilot / Paint";
         applyLivery(paint, ShowModel::Pilot);
@@ -8464,6 +8473,7 @@ private:
             m_anglerFinish = scene.addMaterial(anglerPaint());
             m_playerAngler = scene.addMaterial(anglerPaint(true));
             m_pilotFinish = scene.addMaterial(pilotPaint());
+            m_playerPilot = scene.addMaterial(pilotPaint(true));
             if (m_pilotTach) {
                 m_pilotPlotter.buildPanel(scene, bridge, "Gale 38 chart and instruments", BridgeDisplay::pilotPage);
                 m_pilotPlotter.panel.textures[2] = m_pilotTach->texture();
@@ -8660,8 +8670,8 @@ private:
                 a.aerials.emplace(Whips::pilot);
                 auto& gear = a.pilot.emplace();
                 if (firstPilot) {
-                    gear.instanceHouse(scene, *firstPilot);
-                    gear.deck.instanceOf(scene, firstPilot->deck);
+                    gear.instanceHouse(scene, *firstPilot, m_playerPilot, m_pilotFinish);
+                    gear.deck.instanceOf(scene, firstPilot->deck, m_playerPilot, m_pilotFinish);
                     for (unsigned i = 0; i < PilotDrive::count; ++i) {
                         gear.prop[i].instanceOf(scene, firstPilot->prop[i]);
                         gear.rudder[i].instanceOf(scene, firstPilot->rudder[i]);
@@ -8687,8 +8697,8 @@ private:
                             {steel, enamel, trim, {"Pilot / Belting", m_pilotBelt}, {"Cruiser / Cordage", m_pilotCordage},
                              {"Pilot / Boarding deck", m_pilotPanel},
                              m_pilotKit[pilotfinish::DeckGrip],
-                             {"Cruiser / Work paint", m_pilotFinish, true, .016f},
-                             {"Cruiser / Topsides", m_pilotFinish, true, 0.f}}); !r) return r;
+                             {"Cruiser / Work paint", m_playerPilot, true, .016f},
+                             {"Cruiser / Topsides", m_playerPilot, true, 0.f}}); !r) return r;
                     if (auto r = gear.deck.load(scene, "pilot-boat-deck", origin,
                             {steel, enamel, rubber, brass, chrome, trim, {"Cruiser / Teak", joinery},
                              {"Cruiser / Cordage", m_pilotCordage},
@@ -8700,7 +8710,7 @@ private:
                              m_pilotKit[pilotfinish::Buoy], m_pilotKit[pilotfinish::Reflector],
                              m_pilotKit[pilotfinish::Brushed], m_pilotKit[pilotfinish::Cradle],
                              m_pilotKit[pilotfinish::Lashing], m_pilotKit[pilotfinish::PackingStrap],
-                             {"Cruiser / Lens", m_pilotFinish, false, .6875f},
+                             {"Cruiser / Lens", m_playerPilot, false, .6875f},
                              m_pilotDrySteel, m_pilotDryRubber, m_pilotVinyl.cabin, m_pilotVinyl.bridge,
                              m_pilotCovers.cabin, m_pilotCovers.bridge,
                              m_pilotHarness.cabin, m_pilotHarness.bridge}); !r) return r;
@@ -8949,15 +8959,19 @@ private:
                                     : m_harbour && a.route == CruiserMenu::pilot ? parked(a.route).model.wipers.share()
                                                                                   : 0.f;
                 gear.poseHouse(*m_scene, pose, gear.deck.lod, controlled && m_sail, sectionTime, swept);
-                m_wetFinishes.pour(*m_scene, gear.shell, coatOf(a.route));
-                for (const auto& part : gear.wipers) m_wetFinishes.pour(*m_scene, part, coatOf(a.route));
-                for (const auto& part : gear.closures) m_wetFinishes.pour(*m_scene, part, coatOf(a.route));
+                const auto* seas = mine && takesSeas() ? &m_seas : nullptr;
+                if (a.route == CruiserMenu::pilot) wetPilot(seas ? seas->apart(sectionTime) : glm::vec2(0));
+                m_wetFinishes.pour(*m_scene, gear.shell, coatOf(a.route), seas, sectionTime);
+                for (const auto& part : gear.wipers) m_wetFinishes.pour(*m_scene, part, coatOf(a.route), seas, sectionTime);
+                for (const auto& part : gear.closures) m_wetFinishes.pour(*m_scene, part, coatOf(a.route), seas, sectionTime);
                 for (std::size_t k = 0; k < gear.panes.size(); ++k) {
                     // The three windows ahead, four to a side and the glass of the flybridge (BoatGlass::pilot).
                     const bool live = mine && m_liveGlass && (k < 11 || std::string_view(pilotPanes[k]) == "pilot-boat-deflector");
-                    m_wetFinishes.pour(*m_scene, gear.panes[k], coatOf(a.route), nullptr, sectionTime, live);
+                    // The windows that look aft lie in the lee.
+                    const bool meets = live || k < 11 || std::string_view(pilotPanes[k]) == "pilot-boat-fore-hatch";
+                    m_wetFinishes.pour(*m_scene, gear.panes[k], coatOf(a.route), meets ? seas : nullptr, sectionTime, live);
                 }
-                m_wetFinishes.pour(*m_scene, gear.deck, coatOf(a.route));
+                m_wetFinishes.pour(*m_scene, gear.deck, coatOf(a.route), seas, sectionTime);
                 for (const auto& part : gear.prop) m_wetFinishes.pour(*m_scene, part, coatOf(a.route));
                 for (const auto& part : gear.rudder) m_wetFinishes.pour(*m_scene, part, coatOf(a.route));
                 m_wetFinishes.pour(*m_scene, gear.panels, coatOf(a.route).rainOnly());
@@ -9100,7 +9114,7 @@ private:
             if (a.pilot && a.pilot->deck.lod >= 0) {
                 for (auto part : {&a.pilot->shell, &a.pilot->deck})
                     for (auto cut : part->cuts[a.pilot->deck.lod])
-                        if (cut.surface == m_pilotFinish)
+                        if (cut.surface == m_pilotFinish || cut.surface == m_playerPilot)
                             m_scene->setInstanceColor(cut.instance, glm::vec4(1), identity);
             }
             if (a.boat.instance) m_scene->setInstanceColor(a.boat.instance, glm::vec4(1), identity);
@@ -9230,6 +9244,7 @@ private:
                 m_scene->setMaterial(m_anglerFinish, anglerPaint());
                 m_scene->setMaterial(m_playerAngler, anglerPaint(true));
                 m_scene->setMaterial(m_pilotFinish, pilotPaint());
+                m_scene->setMaterial(m_playerPilot, pilotPaint(true));
                 for (auto slot : pilotfinish::upper)
                     if (const auto id = m_pilotKit[slot].material) {
                         auto& desc = m_pilotUpper[slot];

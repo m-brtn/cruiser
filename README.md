@@ -1634,12 +1634,13 @@ the side of a hull, where heavier ones would run off.
 In the sun the waves throw a moving net of light at the side of a boat. [`WaveLight.hlsli`](shaders/WaveLight.hlsli) keeps it there: what
 lies inside her gunwale or behind the windows of her house stays without it.
 
-On Squall 33, Angler, Sport Cruiser, Jet 190 and Bowrider water also runs. A sea that comes over the bow goes aft over the tubes, the side decks or the
+On Squall 33, Angler, Sport Cruiser, Gale 38, Jet 190 and Bowrider water also runs. A sea that comes over the bow goes aft over the tubes, the side decks or the
 coamings, the foredeck, the wheelhouse or the console and the roof as one clear sheet, down with its weight and aft with the air. It is thickest at its front, thins and tears into
 fingers within a few seconds, sooner on a wall than on a deck. What it has reached stays wet for minutes: darker, with a gloss, and with
 thin winding threads running down whatever is steep. The roof dries first. How far up and aft a sea gets depends on the blow. The
 wheelhouse of Squall 33 and the saloon of Sport Cruiser stay dry inside, the saloon also with her roof open. On Angler the helm stands in the lee of the console, and only the largest seas reach
-her hardtop, 2.6 m up.
+her hardtop, 2.6 m up. On Gale 38 it runs over the red sides and the belting, the foredeck, the front of the wheelhouse and the side decks. Her
+wheelhouse stays dry inside, and the upper helm stands in the lee of its own coaming.
 
 On Jet 190 and Bowrider it runs over the bow seating and breaks at the windscreen. With the gate closed the cockpit behind the screen
 stays in its lee, but for the walkway below the sill of the gate. [Open the gate](#jet-propulsion-and-sailing) and the sea comes through it: down the
@@ -1648,11 +1649,11 @@ walkway, over the seats on both sides of it, and the drops of a blow fly in as w
 These are simplifications and estimates:
 
 - Drops stand, shrink and give way to new ones. They do not merge. The
-  [windows of Squall 33, Angler, Sport Cruiser, Jet 190 and Bowrider](#water-on-the-windscreen) are the exception.
+  [windows of Squall 33, Angler, Sport Cruiser, Gale 38, Jet 190 and Bowrider](#water-on-the-windscreen) are the exception.
 - The running sheet is drawn from the time and size of the last two seas, not followed drop by drop. Its speed, its
   thickness and the time it takes to tear are estimates. It does not gather in corners or pour off an edge, and it does not
-  stand on the deck of Angler or in the cockpit of an open boat. The width of the lane behind an open gate is an estimate. The other boats
-  have no running water yet.
+  stand on the deck of Angler or in the cockpit of an open boat. The width of the lane behind an open gate is an estimate, as is how far
+  aft the wheelhouse and the coaming of Gale 38 keep the deck behind them dry. The other boats have no running water yet.
 - The angles at which a drop meets gelcoat, the drying time, how far the spray flies and the speeds at which it starts
   are estimates. The devlog of [26 December](devlog/2026-12-26.md#water-on-every-boat) has the sources.
 - A drop on glass shows a bright and a dark half in place of a true picture of the view behind it. Drops smaller than a pixel
@@ -1728,7 +1729,7 @@ These are simplifications and estimates:
 - Under the hardtop of Angler the upper limit of the rain follows its fall and the edge of the roof. That gusts blur it by 10 cm
   each way is an estimate. The spray of a blow gets everywhere, and the hardtop sheds nothing onto her glass.
 - Of a sea over the bow 15% gets to the glass on the flybridge of Gale 38, 4 m up. Where the air parts below it is an estimate too, as
-  is the place on her front windows. No sea runs over her deck and her house yet.
+  is the place on her front windows.
 - A place under a roof that has just closed, such as the top of Jet 190, loses its rain at once instead of drying.
 - The side windows of these boats get 65% of the wind along the hull and half of a sea and of the spray. How much the roof sheds, for how long and
   where it comes over the edge are estimates too.
