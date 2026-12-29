@@ -73,6 +73,7 @@
 #include "LastLightSignal.h"
 #include "LightStation.h"
 #include "OutKeys.h"
+#include "InboardSound.h"
 #include "OutboardMotorSound.h"
 #include "OutboardSound.h"
 #include "Pier.h"
@@ -5055,11 +5056,17 @@ public:
     }
 
     VehicleAudio m_audio;
+    InboardSound<Jet190Motor> m_jetSound;
+    InboardSound<Spark90Motor> m_sparkSound;
+    InboardSound<SportDiesels> m_sportSound;
     BowriderSound m_rivaroSound;
     std::array<AnglerSound, FleetBoat::outboards.size()> m_anglerSounds;
     std::array<SquallSound, Rib::sides.size()> m_squallSounds;
 
-    void silenceOutboards(audio::AudioSystem& mix) {
+    void silenceMotors(audio::AudioSystem& mix) {
+        m_jetSound.silence(mix);
+        m_sparkSound.silence(mix);
+        m_sportSound.silence(mix);
         m_rivaroSound.silence(mix);
         for (auto& engine : m_anglerSounds) engine.silence(mix);
         for (auto& engine : m_squallSounds) engine.silence(mix);
@@ -5076,7 +5083,7 @@ public:
     rescue::Radio m_radio;
     void stopAudio(audio::AudioSystem& mix) {
         m_audio.stop(mix);
-        silenceOutboards(mix);
+        silenceMotors(mix);
         m_roofSound.silence(mix);
         m_hatchSound.silence(mix);
         m_windlassSound.silence(mix);
@@ -5230,7 +5237,7 @@ public:
     void updateVehicleAudio(audio::AudioSystem& mix, float dt) {
         if (m_freeFlight || m_freeze || (m_strategy && m_strategy->paused)) {
             m_audio.stop(mix);
-            silenceOutboards(mix);
+            silenceMotors(mix);
             m_roofSound.silence(mix);
             m_hatchSound.silence(mix);
             m_windlassSound.pause(mix);
@@ -5310,8 +5317,14 @@ public:
         const auto updateBoat = [&](Vessel id, VehicleAudio::Boat& audioBoat) {
             const auto& ship = m_strategy ? vessel(id) : static_cast<const VesselMotion&>(*this);
             const bool silent = ship.capsized() || (!m_strategy && (!atHelm || m_model != id));
+            const bool sport = id == Vessel::Cruiser;
+            const bool launch = id == Vessel::Bowrider;
+            const bool jet = launch && m_craft.type == FleetBoat::Jet;
+            const bool spark = launch && m_craft.type == FleetBoat::Spark;
             // The launch slot is shared. Release the old bank even during a shutdown.
-            if (id == Vessel::Bowrider) {
+            if (launch) {
+                if (silent || !jet) m_jetSound.silence(mix);
+                if (silent || !spark) m_sparkSound.silence(mix);
                 if (silent || m_craft) m_rivaroSound.silence(mix);
                 if (silent || m_craft.type != FleetBoat::Angler)
                     for (auto& engine : m_anglerSounds) engine.silence(mix);
@@ -5319,14 +5332,13 @@ public:
                     for (auto& engine : m_squallSounds) engine.silence(mix);
             }
             if (silent) {
+                if (sport) m_sportSound.silence(mix);
                 audioBoat.stop(mix);
                 return;
             }
             const auto& hull = ship.m_boat;
             const auto velocity = boatVelocity(ship);
             using HullSound = VehicleAudio::Hull;
-            const bool sport = id == Vessel::Cruiser;
-            const bool launch = id == Vessel::Bowrider;
             const auto kind = launch ? HullSound::Outboard : sport ? HullSound::Sport : HullSound::Yacht;
             const bool aboard = aboardBoat && m_model == id;
             const float demand = engineDemand(ship, id), load = std::abs(demand);
@@ -5375,14 +5387,18 @@ public:
                                     : sport            ? .64f + .12f * load
                                                        : .57f;
             const bool outboards = launch && (!m_craft || craftOutboards(id));
+            const bool recorded = outboards || jet || spark || sport;
+            std::array<InboardSource, SportDiesels::count> diesels{};
             for (unsigned i = 0; i < audioBoat.engines.size(); ++i) {
-                if (i >= count || (m_craft.rigged() && load < .015f) || (!outboards && ship.m_revs.crank[i] <= 0.f)) {
+                if (i >= count || (m_craft.rigged() && load < .015f) || (!recorded && ship.m_revs.crank[i] <= 0.f)) {
                     audioBoat.engines[i].stop(mix);
                     continue;
                 }
                 const float side = i == 0 ? -1.f : 1.f;
                 const auto hub = driveHub(ship, id, i);
-                const auto at = launch  ? glm::vec3(hub[3]) + glm::vec3(hub[1]) * .94f
+                // Estimated engine position under the seat, just forward of the pump intake.
+                const auto at = (jet || spark) ? local(0.f, kHullCentre + .14f, .32f - m_craft.dynamics.drives[i].intake.z)
+                                : launch ? glm::vec3(hub[3]) + glm::vec3(hub[1]) * .94f
                                 : sport ? local(side * TwinDrive::sternPivot.x, .36f, -TwinDrive::sternPivot.z + 1.4f)
                                         : local(side * 1.65f, 1.f, -8.f);
                 // The gauges show the same cranks.
@@ -5391,13 +5407,27 @@ public:
                                          .propRpm = demand * shaftMax,
                                          .waterSpeed = -glm::dot(velocity, glm::vec3(hub[2])),
                                          .propImmersion = driveImmersion(ship, id, i)};
-                if (outboards) {
-                    // Let the recorded stop play at the hub even after the crank reaches zero.
+                if (recorded) {
+                    // Let the recorded stop play even after the crank reaches zero.
                     audioBoat.engines[i].stop(mix);
                     const float distance = glm::distance(eye, at);
-                    const audio::Emitter emitter{.position = at, .velocity = velocity, .minDistance = 11.f,
+                    const audio::Emitter emitter{.position = at, .velocity = velocity, .minDistance = sport ? 14.f : 11.f,
                                                  .maxDistance = 650.f, .rolloff = .75f, .doppler = aboard ? 0.f : 1.f};
                     const float gain = motorGain * (1.f - glm::smoothstep(320.f, 600.f, distance));
+                    if (jet || spark) {
+                        input.load = driveLoad(ship, i);
+                        input.propRpm = input.rpm;
+                        const InboardSource source{input, emitter, gain, distance};
+                        if (jet) m_jetSound.update(mix, {source});
+                        else m_sparkSound.update(mix, {source});
+                        continue;
+                    }
+                    if (sport) {
+                        input.propRpm *= ship.m_revs.ratio(i);
+                        input.cabin = aboard && m_riderView ? 1.f : 0.f;
+                        diesels[i] = {input, emitter, gain, distance};
+                        continue;
+                    }
                     if (m_craft) {
                         const auto& drive = m_craft.dynamics.drives[i];
                         const bool twin = m_craft.type == FleetBoat::Squall;
@@ -5413,14 +5443,13 @@ public:
                 auto profile = VehicleAudio::profile(kind, i, shaftMax);
                 if (m_craft) {
                     const auto& d = m_craft.dynamics.drives[i];
-                    const bool ski = m_craft.type == FleetBoat::Spark;
                     const bool aux = m_craft.rigged();
                     profile.seed = 4100u + unsigned(m_craft.type) + i * 336u;
-                    profile.cylinders = aux ? 2u : ski ? 3u : 4u;
-                    profile.ratedRpm = aux ? 5500.f : ski ? 7900.f : 7400.f;
+                    profile.cylinders = aux ? 2u : 4u;
+                    profile.ratedRpm = aux ? 5500.f : 7400.f;
                     profile.ratedPropRpm = aux ? 1767.f : profile.ratedRpm;
                     profile.propPitch = aux ? .25f : .185f;
-                    profile.hullResonance = aux ? .12f : ski ? .19f : .34f;
+                    profile.hullResonance = aux ? .12f : .34f;
                     profile.washGain = aux ? .19f : .27f;
                     input.propRpm = d.rpm * profile.ratedPropRpm;
                     input.load = std::abs(d.command);
@@ -5441,11 +5470,10 @@ public:
                 }
                 input.propRpm *= ship.m_revs.ratio(i);
                 audioBoat.engines[i].update(mix, profile, input, at, velocity, motorGain,
-                                            launch  ? 11.f
-                                            : sport ? 14.f
-                                                    : 42.f,
+                                            launch ? 11.f : 42.f,
                                             glm::distance(eye, at), aboard);
             }
+            if (sport) m_sportSound.update(mix, diesels);
         };
         updateBoat(Vessel::Bowrider, m_audio.launch);
         updateBoat(Vessel::Cruiser, m_audio.cruiser);

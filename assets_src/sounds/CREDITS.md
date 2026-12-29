@@ -51,6 +51,30 @@ follow the game installations. The resonances and the strength of the vibration 
 Run `python3 -B tools/assets/import_bowrider_sound.py ../saltmarsh/Library --check` from the game root to verify
 all 18 outboard clips and the four headers. Omit `--check` to refresh them.
 
+## Jet 190, Spark 90 and Sport Cruiser
+
+Each [Saltwind collection](https://github.com/m-brtn/saltmarsh/tree/aca1340/Library/sounds)
+supplies Start, Idle and Stop for one engine, unchanged at 48 kHz mono PCM16.
+
+| Boat | Collection | File prefix | Engine reference | RPM take |
+| --- | --- | --- | --- | --- |
+| Jet 190 | `jet-190-engine` | `I4-` | Yamaha 1.8 L inline four | 01 |
+| Spark 90 | `spark-90-engine` | `I3-` | Rotax 900 ACE inline three | 01 |
+| Sport Cruiser | `sport-cruiser-engine` | `I6-` | Volvo Penta D6-370 inline six | 02 |
+
+Saltwind made the clips for Cruiser: Saltbay with OpenAI Sound and models of the starters,
+engines and hulls. Separate OpenAI Sound studies supply the mechanical textures at 8 kHz.
+The [RPM profiles](https://github.com/m-brtn/saltmarsh/tree/aca1340/Library/rpm) model the
+waterjets or paired propellers and vibration through the mounts. The resonances, insulation
+and listening levels are estimates. Sport Cruiser's pressure pulse and filters come from
+Quench 0.45.1 EngineSynth, copyright 2026 m-brtn, under the
+[MIT license](../../src/sections/saltwind/rpm/Quench-LICENSE.txt).
+
+Run `python3 -B tools/assets/import_inboard_sound.py ../saltmarsh/Library` to refresh the clips,
+tables and native voices. The importer keeps the signal paths in separate namespaces, uses
+the shared float PCM reader and standard C++ math, and gives each Sport Cruiser its own
+peak detector. The game supplies engine speed, shaft speed and load.
+
 ## Windscreen gates of the Bowrider and the Jet 190
 
 `bowrider-gate/Open.wav` and `bowrider-gate/Close.wav` come from the collection

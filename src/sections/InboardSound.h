@@ -1,0 +1,256 @@
+#pragma once
+
+// Saltwind's direct-drive waterjets and the pair of diesels under Sport Cruiser's hatch.
+#include "saltwind/rpm/Jet.h"
+#include "saltwind/rpm/Spark.h"
+#include "saltwind/rpm/Sport.h"
+
+#include <quench/audio/EngineSynth.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <cmath>
+#include <cstdint>
+#include <memory>
+#include <string>
+
+namespace demo {
+
+struct Jet190Motor : saltwind::jet::Jet {
+    using Motor = saltwind::jet::Waterjet;
+    static constexpr auto file = "sounds/jet-190-engine/I4-";
+    static constexpr unsigned count = 1;
+};
+struct Spark90Motor : saltwind::spark::Spark {
+    using Motor = saltwind::spark::Waterjet;
+    static constexpr auto file = "sounds/spark-90-engine/I3-";
+    static constexpr unsigned count = 1;
+};
+struct SportDiesels : saltwind::sport::Sport {
+    using Motor = saltwind::sport::Diesel;
+    static constexpr auto file = "sounds/sport-cruiser-engine/I6-";
+    static constexpr unsigned count = 2;
+};
+
+struct InboardSource {
+    quench::audio::EngineInput input;
+    quench::audio::Emitter emitter;
+    float gain, distance;
+};
+
+template<class Profile>
+class InboardSound {
+    using Mix = quench::audio::AudioSystem;
+    using Clips = std::array<std::shared_ptr<const quench::audio::SoundData>, 3>;
+    static constexpr unsigned count = Profile::count;
+    static constexpr int rate = 48000;
+    using Sources = std::array<InboardSource, count>;
+    using Frame = std::array<float, count>;
+
+    struct Control {
+        float rpm, load, shaft, wet;
+    };
+    struct Target {
+        std::atomic<float> rpm{}, load{}, shaft{}, wet{};
+        void set(Control x) {
+            load.store(x.load, std::memory_order_relaxed);
+            shaft.store(x.shaft, std::memory_order_relaxed);
+            wet.store(x.wet, std::memory_order_relaxed);
+            rpm.store(x.rpm, std::memory_order_relaxed);
+        }
+        Control get() const {
+            return {rpm.load(std::memory_order_relaxed), load.load(std::memory_order_relaxed),
+                    shaft.load(std::memory_order_relaxed), wet.load(std::memory_order_relaxed)};
+        }
+    };
+
+    // The game writes only the targets. Quench pulls all the spatial voices on one
+    // audio thread. Render the two sides together so one detector hears both diesels.
+    struct Bank {
+        Clips clips;
+        std::array<Target, count> targets{};
+        std::atomic<float> outside{};
+        std::array<typename Profile::Motor, count> motors{};
+        std::array<Control, count> current{};
+        float perspective = 0;
+        saltwind::sport::HelmGain helm;
+        unsigned clock = 0;
+
+        Bank(const Clips& data, bool start, const Sources& sources) : clips(data) {
+            setInput(sources);
+            perspective = outside.load(std::memory_order_relaxed);
+            for (unsigned i = 0; i < count; ++i) {
+                auto& motor = motors[i];
+                motor.start = {clips[0]->samples.data(), int(clips[0]->frames())};
+                motor.idle = {clips[1]->samples.data(), int(clips[1]->frames())};
+                motor.stop = {clips[2]->samples.data(), int(clips[2]->frames())};
+                if constexpr (count == 2) motor.init(i);
+                current[i] = targets[i].get();
+                if (start) {
+                    current[i] = {Profile::idle, 0, 0, current[i].wet};
+                } else {
+                    // Resume an already running bank at its current revs, without cranking.
+                    motor.read = motor.start.frames + (-motor.age % motor.idle.frames);
+                    motor.age = motor.start.frames;
+                }
+            }
+        }
+
+        void setInput(const Sources& sources) {
+            outside.store(1.f - sources[0].input.cabin, std::memory_order_relaxed);
+            for (unsigned i = 0; i < count; ++i) {
+                const auto& x = sources[i].input;
+                targets[i].set({x.rpm, x.load, std::abs(x.propRpm), x.propImmersion});
+            }
+        }
+
+        Frame next(const std::array<Control, count>& goal, float view) {
+            // Estimated smoothing between physics frames. The game's own cranks
+            // supply acceleration, governor variation and unloading in a wave.
+            const bool stop = goal[0].rpm <= 0 || motors[0].cut >= 0;
+            const bool starter = motors[0].age < Profile::catchFrame;
+            for (unsigned i = 0; i < count; ++i) {
+                auto& c = current[i];
+                const auto& to = goal[i];
+                if (!starter) {
+                    c.rpm += (std::max(Profile::idle, to.rpm) - c.rpm) * .00065f;
+                    c.load += ((stop ? 0.f : to.load) - c.load) * .00036f;
+                    if constexpr (count == 2)
+                        c.shaft += (to.shaft - c.shaft) * (to.shaft > c.shaft ? .000098f : .000073f);
+                }
+                c.wet += (to.wet - c.wet) * .00065f;
+            }
+            const auto& a = current[0];
+            if constexpr (count == 1) {
+                // In neutral the bucket diverts the jet while the pump keeps turning.
+                const auto z = motors[0].process(a.rpm, starter ? 0.f : a.rpm, a.load, stop);
+                return {z.motor + a.wet * z.pump + z.hull};
+            } else {
+                using namespace saltwind::sport;
+                perspective += (view - perspective) * .00065f;
+                const auto& b = current[1];
+                const auto port = motors[0].process(a.rpm, a.shaft, a.load, perspective, stop);
+                // Keep Saltwind's small firing offset when the governors are in sync.
+                // A drive racing clear of the water still follows its own tachometer.
+                const float t = float(clock) / rate;
+                if (++clock == 100 * rate) clock = 0;
+                const float drift = .126f + .016f * sine(t * .16f) + .010f * sine(t * .53f);
+                float lag = float(motors[1].phase - motors[0].phase) - drift;
+                if (lag > .5f) lag -= 1.f;
+                if (lag < -.5f) lag += 1.f;
+                const float correction = std::clamp(-44.f * lag, -4.f, 4.f);
+                const auto starboard = motors[1].process(b.rpm + correction, b.shaft, b.load, perspective, stop);
+                const float rpm = .5f * (a.rpm + b.rpm);
+                const float speed = sat((rpm - Profile::idle) / (Profile::rated - Profile::idle));
+                const float gain = 1.f / std::sqrt(2.f + .49f * smooth((rpm - Profile::idle) / 490.f));
+                const float left = (port.motor + a.wet * port.drive + port.hull) * gain;
+                const float right = (starboard.motor + b.wet * starboard.drive + starboard.hull) * gain;
+                const float trim = helm(left + right, speed, perspective);
+                return {left * trim, right * trim};
+            }
+        }
+
+        // Quench can pull the two emitters in either order and at slightly different
+        // rates with Doppler. Retain the other channel from each rendered block.
+        std::array<Frame, count == 2 ? 4096 : 1> history{};
+        std::uint64_t written = 0;
+        std::uint32_t read(unsigned side, std::uint64_t& cursor, float* out, std::uint32_t frames) {
+            std::array<Control, count> goal;
+            for (unsigned i = 0; i < count; ++i) goal[i] = targets[i].get();
+            const float view = outside.load(std::memory_order_relaxed);
+            if (written - cursor > history.size()) cursor = written;
+            std::uint32_t n = 0;
+            for (; n < frames; ++n) {
+                if (cursor == written) {
+                    if (motors.back().cut >= motors.back().stop.frames && motors[0].cut >= motors[0].stop.frames)
+                        break;
+                    history[written % history.size()] = next(goal, view);
+                    ++written;
+                }
+                out[n] = history[cursor++ % history.size()][side];
+            }
+            for (auto& motor : motors) motor.age = std::min(motor.age, motor.start.frames);
+            return n;
+        }
+    };
+
+    struct Voice final : quench::audio::Generator {
+        std::shared_ptr<Bank> bank;
+        unsigned side;
+        std::uint64_t cursor = 0;
+        Voice(const std::shared_ptr<Bank>& source, unsigned index) : Generator({1, rate}), bank(source), side(index) {}
+        std::uint32_t generate(float* out, std::uint32_t frames) override {
+            return bank->read(side, cursor, out, frames);
+        }
+    };
+
+public:
+    void update(Mix& mix, const Sources& sources) {
+        const float distance = sources[0].distance;
+        if (distance > 660.f || (!m_bank && distance >= 600.f)) {
+            silence(mix);
+            return;
+        }
+        if (!m_assets.front()) {
+            unsigned i = 0;
+            for (const auto* event : {"Start", "Idle", "Stop"})
+                m_assets[i++] = mix.load(std::string(Profile::file) + event + ".wav");
+        }
+        const bool running = sources[0].input.rpm > 0;
+        if (running && m_off) {
+            release(mix);
+            m_start = true;
+        }
+        m_off = !running;
+        if (!running) m_start = false;
+        if (m_bank) {
+            bool alive = false;
+            for (auto handle : m_handles) alive |= mix.alive(handle);
+            if (!alive) m_bank.reset();
+        }
+        if (m_bank) {
+            m_bank->setInput(sources);
+            for (unsigned i = 0; i < count; ++i) {
+                mix.setEmitter(m_handles[i], sources[i].emitter);
+                mix.setVolume(m_handles[i], sources[i].gain);
+            }
+        } else if (running) {
+            Clips clips;
+            for (unsigned i = 0; i < clips.size(); ++i) {
+                if (!m_assets[i].ready()) return;
+                clips[i] = m_assets[i]->data();
+                const auto& sound = clips[i];
+                if (!sound || sound->format.channels != 1 || sound->format.sampleRate != rate ||
+                    sound->frames() < 3600) return;
+            }
+            m_bank = std::make_shared<Bank>(clips, m_start, sources);
+            for (unsigned i = 0; i < count; ++i) {
+                m_handles[i] = mix.playGenerator(std::make_shared<Voice>(m_bank, i),
+                    {.bus = mix.bus("effects"), .volume = sources[i].gain, .fadeIn = m_start ? 0.f : .12f,
+                     .spatial = true, .emitter = sources[i].emitter});
+            }
+            if (m_handles.front().valid()) m_start = false;
+        }
+    }
+
+    void silence(Mix& mix) {
+        release(mix);
+        m_start = m_off = false;
+    }
+
+private:
+    void release(Mix& mix) {
+        if (m_bank)
+            for (auto handle : m_handles) mix.stop(handle, .02f);
+        m_bank.reset();
+        m_handles = {};
+    }
+
+    std::array<quench::assets::AssetRef<quench::audio::SoundAsset>, 3> m_assets;
+    std::shared_ptr<Bank> m_bank;
+    std::array<quench::audio::SoundHandle, count> m_handles{};
+    bool m_start = false, m_off = false;
+};
+
+} // namespace demo
