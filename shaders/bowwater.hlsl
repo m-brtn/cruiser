@@ -35,6 +35,7 @@ cbuffer Bow : QUENCH_UNIFORM(1) {
     float4 nose;      // curvature of the run and rounding at the stem
     float4 bridge;    // open bridge: half width, foot (y, z) and top of the deflector
     float4 curve;     // deflector rake, sweep, back of console and quadratic flare of the bow
+    float4 gate;      // half the width of an opening in the glass, from its foot up
 };
 
 uint3 bowMix(uint3 v) { // pcg3d, Jarzynski and Olano 2020
@@ -93,6 +94,8 @@ bool bowTaken(float3 p, float spare) {
     if (abs(p.z) < hull.y && p.y < hull.z && p.y > -0.6 && abs(p.x) < bowWidth(p.z, p.y) + spare) return true;
     if (hull.w <= 0.0) return false;
     const float up = (p.y - house.x) / max(house.w - house.x, 0.05);
+    // What flies through an open gate spreads a little behind it.
+    if (gate.x > 0.0 && up > 0.0 && abs(p.x) < gate.x + 0.25 * max(p.z - house.y, 0.0)) return false;
     return up < 1.0 && p.y > 0.0 && abs(p.x) < hull.w && p.z > house.y + house.z * max(up, 0.0) && p.z < view.z;
 }
 

@@ -244,10 +244,23 @@ int main() {
           age((w >> 11) & 31u));
     check(x >> 7 == 17u, "the air that drives them", x >> 7);
     check(seas.over(lamps, 110.).w == lamps.w, "they run off");
+    // An open gate rides above them, and a sea keeps its size and its age beside it.
+    for (const auto& [share, step] : {std::pair{0.f, 0u}, {.3f, 1u}, {.6f, 2u}, {1.f, 3u}}) {
+        seas.gate = share;
+        const glm::vec4 open = seas.over(lamps, 103.);
+        const auto g = unsigned(open.w + .5f);
+        check(g >> 18 == step && (g & 0x3ffffu) == w && open.x == packed.x, "the gate comes back", g >> 18);
+        check(unsigned(Seas::single(seas.apart(103.))) == unsigned(packed.x) + 4096u * (g >> 11), "in one number too");
+    }
+    seas.gate = 0.f;
     // Whole centimetres of the wheelhouse survive as floats.
     const Cabin house = cabin("vessels/squall-33-hull-lod0.qmodel");
     const glm::vec3 box = house.packed();
-    check(house.half > 0.f && cabin("vessels/bowrider-hull-lod0.qmodel").half == 0.f, "an open boat has none");
+    check(house.half > 0.f && cabin("vessels/bowrider-hull-lod0.qmodel").half == 0.f, "a parked launch has none");
+    // The open boats with a gate are told apart by a number below that of the Sport Cruiser (hull.hlsl).
+    check(sportHouse.packed().x == -1.f && cabin("vessels/jet-190-hull-lod0.qmodel").packed().x == -2.f &&
+              launchScreen.packed().x == -3.f && cabin("vessels/jet-190-wheel-lod0.qmodel").open == 1,
+          "the screen of an open boat");
     // The console of the Angler shelters her helm, in the same frame as her hull, and it survives the packing too.
     const Cabin console = cabin("vessels/angler-deck-lod0.qmodel");
     const Hull deck = hull("vessels/angler-deck-lod2.qmodel"), drive = hull("vessels/angler-drive-lod0.qmodel");

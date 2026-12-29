@@ -194,10 +194,10 @@ drives on the speedboat when sizing per-engine state and effects.
 
   [Listen to the water](README.md#listen-to-the-water) · [Contact](src/sections/WaveContact.h) · [Sound rules](AGENTS.md#water-against-the-hull)
 
-- [ ] **Rain, runoff and working wipers across the fleet.** Squall 33, Angler and Sport Cruiser have the running water, the wet view and the wipers.
+- [ ] **Rain, runoff and working wipers across the fleet.** Squall 33, Angler and Sport Cruiser have the running water, the wet view and the wipers,
+  Jet 190 and Bowrider the water without wipers, which goes with [the gate in their windscreens](README.md#water-on-the-windscreen).
   Bring them to the other boats one at a time, each with the [boat-water skill](.agents/skills/boat-water/SKILL.md) and a table in
-  [`BoatGlass.h`](src/sections/BoatGlass.h). Jet 190 and Bowrider come next. They have no wipers, and the water has
-  to go with the gate in their windscreens. Then take every boat through rain and look at the drops on her.
+  [`BoatGlass.h`](src/sections/BoatGlass.h). Now take every boat through rain and look at the drops on her.
 
   - [ ] **Record the view from the wheel.** Match real footage of a marine windscreen in drizzle, heavy rain
     and spray, at rest and under way. Compare the same angles from inside and outside, by day and against

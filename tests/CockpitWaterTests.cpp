@@ -87,7 +87,7 @@ bool jetWalkway() {
         if (z <= jet.bow || z >= jet.stern || y <= jet.bottom || y >= jet.top) return false;
         const float u = 4.f * (z - jet.bow) / (jet.stern - jet.bow);
         const int k = std::min(int(u), 3);
-        return std::abs(x) < glm::mix(jet.widths[k], jet.widths[k + 1], u - k);
+        return std::abs(x) < glm::mix(halfWidth(jet, k, y), halfWidth(jet, k + 1, y), u - k);
     };
     for (int i = 0; i <= 100; ++i) {
         const float z = glm::mix(-1.24f, .86f, i * .01f);
@@ -99,8 +99,8 @@ bool jetWalkway() {
             }
     }
     // The aft step is open to the sea. Do not mask water on it, below
-    // the keel or above the top of the coaming.
-    if (inside(0, .24f, 1.55f) || inside(0, -.34f, 0) || inside(0, .86f, 0)) {
+    // the keel or above the head of the windscreen's posts.
+    if (inside(0, .24f, 1.55f) || inside(0, -.34f, 0) || inside(0, 1.60f, 0) || !inside(0, 1.40f, 0)) {
         std::cerr << "Jet 190 cut extends past the cockpit\n";
         return false;
     }
@@ -146,7 +146,7 @@ bool verify(const std::string& tag, const Cut& c, glm::vec3 origin, const quench
         for (int i = 0; i <= stations; ++i) {
             const float index = 4.f * i / stations;
             const int k = std::min(3, int(index));
-            const float width = glm::mix(c.widths[k], c.widths[k + 1], index - k);
+            const float width = glm::mix(halfWidth(c, k, s.height), halfWidth(c, k + 1, s.height), index - k);
             if (width < 0) continue; // ahead of a raked stem: nothing is cut there
             margin = std::min(margin, std::min(s.left[i], s.right[i]) - width);
             if (width <= 0 || margin < .02f) {

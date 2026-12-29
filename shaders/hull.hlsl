@@ -66,7 +66,8 @@ QuenchSurface hull(QuenchSurfaceInput i) {
     if (live) i.custom.z = -1.0-i.custom.z;
     QuenchSurface s = quenchStandardSurface(i);
     livery(s,i);
-    boatExpress = quenchMaterial.params[1].y < -0.5;
+    boatExpress = quenchMaterial.params[1].y == -1.0;
+    boatOpen = quenchMaterial.params[1].y < -1.5 ? int(-0.5-quenchMaterial.params[1].y) : 0;
     if (quenchMaterial.params[1].x == WATER_PANE && quenchMaterial.params[1].y > .5) dottedPrint(s,i);
     if (quenchMaterial.params[1].x == WATER_PANE) {
         if (!live) glassWater(s,i,quenchMaterial.params[2],i.custom);

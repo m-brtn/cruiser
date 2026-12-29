@@ -1610,20 +1610,25 @@ sit on the surface itself, in metres and in the frame of the boat. They stay rou
 and at every level of detail, and stay in place when she heels. The largest are 9 mm across on a level deck and about 4 mm on
 the side of a hull, where heavier ones would run off.
 
-On Squall 33, Angler and Sport Cruiser water also runs. A sea that comes over the bow goes aft over the tubes, the side decks or the
+On Squall 33, Angler, Sport Cruiser, Jet 190 and Bowrider water also runs. A sea that comes over the bow goes aft over the tubes, the side decks or the
 coamings, the foredeck, the wheelhouse or the console and the roof as one clear sheet, down with its weight and aft with the air. It is thickest at its front, thins and tears into
 fingers within a few seconds, sooner on a wall than on a deck. What it has reached stays wet for minutes: darker, with a gloss, and with
 thin winding threads running down whatever is steep. The roof dries first. How far up and aft a sea gets depends on the blow. The
 wheelhouse of Squall 33 and the saloon of Sport Cruiser stay dry inside, the saloon also with her roof open. On Angler the helm stands in the lee of the console, and only the largest seas reach
 her hardtop, 2.6 m up.
 
+On Jet 190 and Bowrider it runs over the bow seating and breaks at the windscreen. With the gate closed the cockpit behind the screen
+stays in its lee, but for the walkway below the sill of the gate. [Open the gate](#jet-propulsion-and-sailing) and the sea comes through it: down the
+walkway, over the seats on both sides of it, and the drops of a blow fly in as well. The further the gate stands open, the higher up it wets them.
+
 These are simplifications and estimates:
 
 - Drops stand, shrink and give way to new ones. They do not merge. The
-  [windows of Squall 33, Angler and Sport Cruiser](#water-on-the-windscreen) are the exception.
+  [windows of Squall 33, Angler, Sport Cruiser, Jet 190 and Bowrider](#water-on-the-windscreen) are the exception.
 - The running sheet is drawn from the time and size of the last two seas, not followed drop by drop. Its speed, its
   thickness and the time it takes to tear are estimates. It does not gather in corners or pour off an edge, and it does not
-  stand on the deck of Angler. The other boats have no running water yet.
+  stand on the deck of Angler or in the cockpit of an open boat. The width of the lane behind an open gate is an estimate. The other boats
+  have no running water yet.
 - The angles at which a drop meets gelcoat, the drying time, how far the spray flies and the speeds at which it starts
   are estimates. The devlog of [26 December](devlog/2026-12-26.md#water-on-every-boat) has the sources.
 - A drop on glass shows a bright and a dark half in place of a true picture of the view behind it. Drops smaller than a pixel
@@ -1632,7 +1637,7 @@ These are simplifications and estimates:
 - The rain of a shower covers a boat within half a minute and dries off within some six minutes, on every finish alike. Teak really stays dark for longer.
 
 In scenarios `boat_wet` sets and reads the water of the current boat from 0 to 1, `boat_drops` reads the clock of her drops.
-`sea_over 1.6` sends a sea over the bow of Squall 33, Angler or Sport Cruiser, so many mm deep on the foredeck.
+`sea_over 1.6` sends a sea over the bow of one of these five boats, so many mm deep on the foredeck.
 
 ### Water on the windscreen
 
@@ -1656,6 +1661,12 @@ followed on a chart bent with it, so a stream keeps its width and its way down f
 wipers stand mirrored at the outer posts and meet by the middle line. Each blade is a metre long and has three jointed lengths
 that follow the curve. A narrow strip in the middle and the upper corners stay unwiped, as on a real one. **O** or D-pad up sets
 their pace, on a phone the **WIPE** pad.
+
+Jet 190 and Bowrider have no wipers. Their screens carry the water on three panes: the gate, and to each
+side of it a wing that bends round the corner, from the walkway to the side of the cockpit. Rain, spray and seas leave them by themselves. The
+front of a wing meets the rain, its flank lies along the wind, gets less and sheds it aft. The water on the gate goes with the pane as it swings and
+turns with the weight on the way, until it runs down the face that lies on the port wing. The folding top of Jet 190 keeps the rain off
+the glass at rest, but for the edge of each flank. Under way the rain comes in beneath its front.
 
 The wipers sweep the water up, carry it along and leave it at the end of the stroke. There it runs down as a rivulet along each
 side of the wiped field. Off the lower edge it runs in streams. A sea goes the same way: the blade takes it off the glass and the
@@ -1683,6 +1694,8 @@ These are simplifications and estimates:
 - On Sport Cruiser the pull of the water and the air are followed in 14 steps along the curve and fitted to it, within 1.5 m/s² of the exact
   value. The lengths of her wiper arms, the sprung hinge that lets them follow the glass and the path of the blades are estimates
   from photographs and the limits of the maker's range.
+- On Jet 190 and Bowrider the rain that lands on either face of a pane runs on its outer one. The share of the wind and the spray that the flank gets
+  is an estimate. What the gate sheds onto the wing below it is left out.
 - The glass of the roof hatch of Squall 33 and of the sliding roof of Sport Cruiser has the sheet of [the shared system](#water-on-the-boats), which does not bend the view. The glass of the
   other boats keeps its standing drops.
 - On a pane that is out of sight the time runs at a quarter, unless a sea stands on it. The amount and the mixture of the drops stay

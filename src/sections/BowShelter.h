@@ -12,6 +12,7 @@ struct BowShelter {
     float beam = 1.f, stem = 3.f, deck = .8f; // half beam, stem ahead of the origin, deck at the bow
     // Half width, sill (Y, Z), Z offset of the top from the sill, roof height and after end.
     float width = 0.f, foot = 0.f, front = 0.f, rake = 0.f, top = 0.f, aft = 0.f;
+    float gate = 0.f; // half the opening of a gate in the glass that stands open
     // Optional forward sections for a fine entry. Other boats keep the rounded section.
     struct Entry {
         float waterline = 0.f, lean = 0.f, halfBeam = 0.f, flare = 0.f;

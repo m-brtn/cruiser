@@ -22,11 +22,13 @@ inline constexpr float paneCode = 1.25f; // WATER_PANE
 // Saltwind names its finishes. What lies behind glass or works under water stays as it is.
 inline Kind kind(std::string_view name) {
     const auto any = [&](auto... words) { return ((name.find(words) != std::string_view::npos) || ...); };
-    if (name == "Pilot / Fender" || name == "Pilot / Belting" ||
-        name == "Pilot / Deck grip" || name == "Pilot / Boarding deck" || name == "Pilot / Landing") return Film;
+    if (name == "Pilot / Fender" || name == "Pilot / Belting" || name == "Pilot / Deck grip" ||
+        name == "Pilot / Boarding deck" || name == "Pilot / Landing")
+        return Film;
     if (name == "Pilot / Bridge belts" || name == "Pilot / Lashing") return Soaks;
     if (name == "Pilot / Fascia" || name == "Pilot / Screen" || name == "Pilot / Radio" ||
-        name == "Pilot / Dial glass" || name == "Pilot / Console" || name.starts_with("Pilot / Cabin ")) return Dry;
+        name == "Pilot / Dial glass" || name == "Pilot / Console" || name.starts_with("Pilot / Cabin "))
+        return Dry;
     if (name.starts_with("Helm / ")) return Dry;
     if (any("instruments", "dials", "legends", "display", "Graphics", "Pointer", "Lens", "lens", "Propeller", "Lining",
             "Light", "Radar", "Joinery", "cabin"))
@@ -55,9 +57,12 @@ struct Cabin {
     float sill = 0.f, rake = 0.f; // the windscreen starts at this height and leans aft by so much for each metre up
     float top = 0.f;              // under the roof
     bool express = false;         // that of the Sport Cruiser, with curved walls: expressIndoors in the shader
+    // An open boat with a gate in her windscreen (openIndoors there): 1 the Jet 190, 2 the Bowrider.
+    int open = 0;
     // For MaterialDesc::params[1].yzw, in whole centimetres (boatIndoors in the shader).
     glm::vec3 packed() const {
         if (express) return {-1, 0, 0};
+        if (open > 0) return {-1 - open, 0, 0};
         const auto cm = [](float v) { return std::round(100.f * v); };
         return {cm(foot) + 2048.f + 4096.f * cm(sill), cm(aft) + 2048.f + 4096.f * cm(rake),
                 cm(half) + 1024.f * cm(top)};
@@ -65,7 +70,7 @@ struct Cabin {
 };
 
 // Without a waterline: in the frame of the boat herself, for the finishes that the harbour's shader draws.
-inline constexpr Cabin sportHouse{.express = true};
+inline constexpr Cabin sportHouse{.express = true}, launchScreen{.open = 2};
 inline constexpr Hull bowrider{3.2f}, sport{4.6f}, angler{4.4f}, pilot{5.85f}, yacht{20.f};
 
 // The models under vessels/ by the boat they belong to. Their origin is where FleetBoat::origin puts it.
@@ -92,6 +97,8 @@ inline Cabin cabin(std::string_view path) {
     // From the glass of her console to the backs of the seats, between the side panes and under the hardtop.
     if (path.find("angler-deck") != std::string_view::npos) return {.69f, -1.25f, .95f, 1.505f, .31f, 2.42f};
     if (path.find("squall-33") != std::string_view::npos) return {.85f, -2.0f, 1.32f, 1.27f, 1.46f, 1.92f};
+    if (path.find("jet-190-hull") != std::string_view::npos || path.find("jet-190-wheel") != std::string_view::npos)
+        return {.open = 1};
     return {};
 }
 
@@ -112,7 +119,7 @@ inline void finish(MaterialDesc& m, SurfaceId surface, const Hull& boat, std::st
     // The blend tells a pane. An opaque paint can carry anything in the alpha of its texture.
     const bool pane = m.blend == quench::render::BlendMode::AlphaBlend;
     m.params[1].x = pane ? paneCode : float(what);
-    if (!pane && (in.half > 0.f || in.express)) m.params[1] = glm::vec4(m.params[1].x, in.packed());
+    if (!pane && (in.half > 0.f || in.express || in.open > 0)) m.params[1] = glm::vec4(m.params[1].x, in.packed());
     reach(m, boat);
 }
 inline void finish(MaterialDesc& m, SurfaceId surface, const Hull& boat) { finish(m, surface, boat, m.name); }
@@ -177,7 +184,8 @@ struct Seas {
     };
     static constexpr double tick = .2, lasts = 5.8; // the clock of the shader goes round in 32 ticks
     Sea last, before;
-    float air = 0.f; // m/s from ahead
+    float air = 0.f;  // m/s from ahead
+    float gate = 0.f; // how far the gate in her windscreen stands open: then they come through it as well
 
     // What a blow throws over the bow within a third of a second is one sea.
     void strike(double now, float mm) {
@@ -194,7 +202,7 @@ struct Seas {
         const unsigned x = (a ? last.step() + 32u * a : 0u) + 128u * wind, w = b ? before.step() + 32u * b : 0u;
         // The heading keeps off the whole numbers, or the interpolation across a triangle takes it over one.
         lamps.x = std::clamp(lamps.x, .002f, .998f) + float(x);
-        lamps.w += 2048.f * float(w);
+        lamps.w += 2048.f * float(w + 128u * unsigned(std::lround(3.f * std::clamp(gate, 0.f, 1.f))));
         return lamps;
     }
     // The same two numbers for MaterialDesc::params, where a finish needs its InstanceDesc::custom for itself.
@@ -212,10 +220,12 @@ struct Finishes {
 
     void add(quench::render::MaterialId id) { ids.push_back(id); }
     // part: a BoatModule.
+    // live: WetGlass.h draws the water on her panes.
     void pour(quench::render::Scene& scene, const auto& part, const Coat& coat, const Seas* seas = nullptr,
-              double now = 0.) const {
+              double now = 0., bool live = false) const {
         if (part.lod < 0) return;
-        const auto custom = seas ? seas->over(coat.custom(), now) : coat.custom();
+        auto custom = seas ? seas->over(coat.custom(), now) : coat.custom();
+        if (live) custom.z = -1.f - custom.z;
         for (const auto& cut : part.cuts[part.lod])
             if (std::find(ids.begin(), ids.end(), cut.surface) != ids.end())
                 scene.setInstanceColor(cut.instance, glm::vec4(1), custom);

@@ -9,6 +9,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <span>
 #include <vector>
 
 namespace demo {
@@ -29,7 +31,8 @@ struct BentGlass {
         // A pane in one plane, in its own metres.
         static Sheet flat(const std::array<P, 4>& corners) {
             Sheet s{2, 2, {}};
-            for (const std::size_t i : {0u, 1u, 3u, 2u}) s.nodes.push_back({V(corners[i], 0), {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, corners[i]});
+            for (const std::size_t i : {0u, 1u, 3u, 2u})
+                s.nodes.push_back({V(corners[i], 0), {1, 0, 0}, {0, 1, 0}, {0, 0, 1}, corners[i]});
             return s;
         }
         const Node& node(int x, int y) const { return nodes[std::size_t(y * columns + x)]; }
@@ -60,10 +63,112 @@ struct BentGlass {
                 V n = glm::normalize(glm::cross(a, b));
                 if (glm::dot(n, out) < 0) n = -n;
                 const V across = glm::normalize(x - n * glm::dot(x, n));
-                s.nodes.push_back({p, across, glm::cross(n, across), n, {glm::dot(p - middle, x), glm::dot(p - middle, y)}});
+                s.nodes.push_back(
+                    {p, across, glm::cross(n, across), n, {glm::dot(p - middle, x), glm::dot(p - middle, y)}});
             }
         return s;
     }
+    // One straight line across a pane that turns a corner, from its foot to its brow.
+    struct Rib {
+        V foot, brow;
+    };
+    // Glass between such ribs lies flat without any stretch: triangle by triangle, as the model has them. The first rib
+    // stands upright at the zero of the chart. The chart's x runs forward to starboard and aft to port here too. The
+    // ribs are those of the starboard side, `side` -1 takes their mirror image.
+    static BentGlass strip(std::span<const Rib> ribs, float side) {
+        const auto at = [&](V p) { return V(side * p.x, p.y, p.z); };
+        const int n = int(ribs.size());
+        Sheet s{n, 2, std::vector<Node>(std::size_t(2 * n))};
+        const auto node = [&](int i, int up) -> Node& { return s.nodes[std::size_t(up * n + i)]; };
+        for (int i = 0; i < n; ++i)
+            node(i, 0).at = at(ribs[std::size_t(i)].foot), node(i, 1).at = at(ribs[std::size_t(i)].brow);
+        // The third corner of a triangle: on the chart it lies as far from the other two as on the glass, on the side
+        // away from the gate.
+        const auto lay = [&](const Node& a, const Node& b, Node& c) {
+            const V ab = b.at - a.at, ac = c.at - a.at;
+            const float base = glm::length(ab), along = glm::dot(ac, ab) / base;
+            const P e = (b.uv - a.uv) / base, off = P(e.y, -e.x) * -side; // from foot to brow, aft lies on one hand
+            c.uv = a.uv + e * along + off * glm::length(ac - ab * (along / base));
+        };
+        node(0, 0).uv = P(0);
+        node(0, 1).uv = P(0, glm::distance(node(0, 0).at, node(0, 1).at));
+        // On each triangle the chart's x and y have one direction in space, a node takes the mean of those around it.
+        const auto faces = [&](Node& a, Node& b, Node& c) {
+            const glm::mat2 flat = glm::inverse(glm::mat2(b.uv - a.uv, c.uv - a.uv));
+            const V ab = b.at - a.at, ac = c.at - a.at;
+            const V x = ab * flat[0][0] + ac * flat[0][1], y = ab * flat[1][0] + ac * flat[1][1];
+            for (Node* k : {&a, &b, &c}) k->across += x, k->up += y;
+        };
+        for (int i = 0; i + 1 < n; ++i) {
+            lay(node(i, 0), node(i, 1), node(i + 1, 0));
+            lay(node(i + 1, 0), node(i, 1), node(i + 1, 1));
+            faces(node(i, 0), node(i, 1), node(i + 1, 0));
+            faces(node(i + 1, 0), node(i, 1), node(i + 1, 1));
+        }
+        for (auto& k : s.nodes) {
+            k.out = glm::normalize(glm::cross(k.across, k.up));
+            k.across = glm::normalize(k.across - k.out * glm::dot(k.across, k.out));
+            k.up = glm::cross(k.out, k.across);
+        }
+        // The chart's x runs forward to starboard: from the last rib to the first.
+        if (side > 0)
+            for (int up = 0; up < 2; ++up) std::reverse(&node(0, up), &node(0, up) + n);
+        BentGlass g;
+        g.whole = g.clear = std::move(s);
+        g.bound();
+        g.turn();
+        return g;
+    }
+
+    // Round a corner the ways turn by up to a right angle. Then a coarse grid over the chart holds them. Off the glass
+    // it goes on with those of the nearest place on it.
+    struct Turn {
+        P low{};
+        int columns = 0, rows = 0;
+        struct At {
+            V at, across, up, out;
+        };
+        std::vector<At> at;
+        static constexpr float pace = .05f; // m
+    };
+    Turn turns; // empty where `across` and `up` below will do
+    void turn() {
+        P low(1e9f), high(-1e9f);
+        for (const auto& n : whole.nodes) low = glm::min(low, n.uv), high = glm::max(high, n.uv);
+        turns.low = low;
+        turns.columns = int(std::ceil((high.x - low.x) / Turn::pace)) + 2;
+        turns.rows = int(std::ceil((high.y - low.y) / Turn::pace)) + 2;
+        turns.at.clear();
+        for (int y = 0; y < turns.rows; ++y)
+            for (int x = 0; x < turns.columns; ++x) {
+                const P p = low + Turn::pace * P(x, y);
+                // The two ribs beside it, and its share of the way from the one to the other.
+                float nearest = 1e9f;
+                Turn::At best{};
+                const auto off = [&](int i) { // m from the line of a rib, to one side of it
+                    const P a = whole.node(i, 0).uv, d = glm::normalize(whole.node(i, 1).uv - a);
+                    return glm::dot(p - a, P(d.y, -d.x));
+                };
+                const auto reach = [&](int i) { // m from the rib itself
+                    const P a = whole.node(i, 0).uv, d = whole.node(i, 1).uv - a;
+                    return glm::distance(p, a + d * std::clamp(glm::dot(p - a, d) / glm::dot(d, d), 0.f, 1.f));
+                };
+                for (int i = 0; i + 1 < whole.columns; ++i) {
+                    const float a = off(i), b = off(i + 1);
+                    const float share = std::abs(a - b) > 1e-6f ? std::clamp(a / (a - b), 0.f, 1.f) : 0.f;
+                    const float far = glm::mix(reach(i), reach(i + 1), share);
+                    if (far >= nearest) continue;
+                    nearest = far;
+                    const Node &l = whole.node(i, 0), &r = whole.node(i + 1, 0);
+                    best = {glm::mix(glm::mix(l.at, r.at, share),
+                                     glm::mix(whole.node(i, 1).at, whole.node(i + 1, 1).at, share), .5f),
+                            glm::normalize(glm::mix(l.across, r.across, share)),
+                            glm::normalize(glm::mix(l.up, r.up, share)), glm::normalize(glm::mix(l.out, r.out, share))};
+                }
+                turns.at.push_back(best);
+            }
+    }
+
     // Its outline from the edge of the whole sheet, and the ways.
     void bound() {
         const auto& s = whole;

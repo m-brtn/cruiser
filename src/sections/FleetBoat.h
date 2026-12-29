@@ -945,11 +945,15 @@ struct FleetBoat {
                 double now = 0.) {
         if (harbourHull() || lod < 0) return;
         auto custom = boatlamps::custom(coat.custom(), lamps, boatlamps::turn(hull));
-        if (seas && type == Squall) custom = seas->over(custom, now);
+        if (seas && (type == Squall || type == Jet)) custom = seas->over(custom, now);
         for (const auto id : models[lod])
             if (id) assets.setInstanceColor(id, glm::vec4(1), custom);
-        if (type != Squall || !liveGlass) return;
+        if (!liveGlass) return;
         custom.z = -1.f - custom.z; // hull.hlsl leaves these panes alone
+        if (type == Jet)
+            for (const auto part : {Body, WindscreenGate})
+                if (const auto id = models[lod][part]) assets.setInstanceColor(id, glm::vec4(1), custom);
+        if (type != Squall) return;
         for (int i = Rib::PortSash; i <= Rib::StarboardScreen; ++i)
             if (const auto id = models[lod][Gear + i]) assets.setInstanceColor(id, glm::vec4(1), custom);
     }

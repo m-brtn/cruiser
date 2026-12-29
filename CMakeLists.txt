@@ -565,6 +565,11 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_link_libraries(express_screen_tests PRIVATE quench_assets quench_glm)
     add_dependencies(express_screen_tests cruiser_shared)
     add_test(NAME express_screen COMMAND express_screen_tests "${bundle_dir}/vessels")
+    add_executable(open_screen_tests tests/OpenScreenTests.cpp)
+    target_include_directories(open_screen_tests PRIVATE src/sections src)
+    target_link_libraries(open_screen_tests PRIVATE quench_assets quench_glm)
+    add_dependencies(open_screen_tests cruiser_shared)
+    add_test(NAME open_screen COMMAND open_screen_tests "${bundle_dir}/vessels")
     add_executable(bay_showers_tests tests/BayShowersTests.cpp)
     target_include_directories(bay_showers_tests PRIVATE src/sections)
     target_link_libraries(bay_showers_tests PRIVATE quench_weather quench_glm)
@@ -836,7 +841,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             water_bimini water_bimini_fleet water_gate water_gate_fleet water_gate_sound water_jet_gate water_jet_gate_sound
             water_lanyard
             water_tilt water_tilt_shallows water_tilt_bowrider water_tilt_fleet water_tilt_sound water_raised_throttle
-            water_ignition water_idle water_trim water_engine_menu water_anchor water_anchor_sound water_squall water_wipers water_angler_wiper water_express_wiper water_hatch_sound
+            water_ignition water_idle water_trim water_engine_menu water_anchor water_anchor_sound water_squall water_wipers water_angler_wiper water_express_wiper water_open_screens water_hatch_sound
             last_light last_light_chart last_light_signal last_light_blackout last_light_survey last_light_pad
             water_gamepad water_trees water_groves water_distance water_coral_garden
                  ${house_tests} water_simulation_lod water_render_scale water_shadow_range water_ray_toggle

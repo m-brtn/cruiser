@@ -4,8 +4,10 @@
 // where the air parts before them and what the roof over them does. A new boat needs a table here and nothing else for
 // her glass. Frame of the boat, metres from the design waterline, the bow at -z.
 #include "ExpressScreen.h"
+#include "OpenScreen.h"
 #include "ScreenWipers.h"
 #include "SideGlass.h"
+#include "WetPane.h"
 
 #include <glm/geometric.hpp>
 #include <glm/mat4x4.hpp>
@@ -48,8 +50,8 @@ struct BoatGlass {
             if (pantograph) return {ExpressWipers::reach, side * ExpressWipers::swings};
             return wiper ? P(wiper->reach, wiper->carry) : P(1.f, 0.f);
         }
-        // The part of a push in the frame of the boat that acts along it, on bent glass at the zero of its chart, and how
-        // that changes by the metre.
+        // The part of a push in the frame of the boat that acts along it, on bent glass at the zero of its chart, and
+        // how that changes by the metre.
         P along(V push) const {
             return bent ? P(bent->across.base(push), bent->up.base(push)) : P(glm::dot(push, x), glm::dot(push, y));
         }
@@ -71,7 +73,10 @@ struct BoatGlass {
     static constexpr std::size_t most = 8;
     std::vector<Pane> panes; // no more than `most`
     std::size_t main = 0;    // the one before the driver
-    V front{};               // the middle of the windscreen: the wind is that of this place
+    // The boat is open: rain falls on both faces of her glass, and the first pane may stand in a gate (ScreenGate.h).
+    const ScreenGate::Posts* gate = nullptr;
+    V front{};        // the middle of the windscreen: the wind is that of this place
+    float bow = 3.4f; // m from the stem to it
 
     static Pane wiped(const ScreenWipers::Unit& u) {
         return {.x = u.x,
@@ -154,12 +159,93 @@ struct BoatGlass {
         return g;
     }
 
-    // The Sport Cruiser: one curved windscreen, which the water takes in two halves, each with a wiper of its own, and two
-    // panes to a side. A moulding along the brow and the drip rails lead off most of what her roof sheds. Its sliding pane
-    // lies nearly level, so nothing runs there: it keeps the drops of BoatWater.hlsli.
+    // The Sport Cruiser: one curved windscreen, which the water takes in two halves, each with a wiper of its own, and
+    // two panes to a side. A moulding along the brow and the drip rails lead off most of what her roof sheds. Its
+    // sliding pane lies nearly level, so nothing runs there: it keeps the drops of BoatWater.hlsli.
     static const BoatGlass& express() {
         static const BoatGlass one = laidOut(); // some 35 ms
         return one;
+    }
+
+    // An open boat with a gate in her windscreen. Her two wings run round the corners, and no wiper clears them.
+    static BoatGlass open(const ScreenGate::Posts& posts, const OpenScreen::Ribs& ribs) {
+        BoatGlass g;
+        g.main = 1; // the starboard wing: both have their wheel there
+        g.gate = &posts;
+        g.front = .5f * (posts.sill + posts.head);
+        g.bow = 2.f;
+        const V up = glm::normalize(posts.head - posts.sill), across(-1, 0, 0);
+        const float high = glm::distance(posts.head, posts.sill), half = OpenScreen::gate;
+        const std::array<P, 4> corners{P(-half, 0), P(half, 0), P(half, high), P(-half, high)};
+        Pane pane{.x = across,
+                  .y = up,
+                  .out = glm::cross(across, up),
+                  .foot = posts.sill,
+                  .corners = corners,
+                  .clear = corners};
+        // The air parts on the middle line and low, as before the other boats (an estimate).
+        pane.still = P(0, .15f);
+        pane.half = {1.05f, .8f};
+        pane.texel = .001f;
+        g.panes.push_back(pane);
+        for (const float s : {1.f, -1.f}) {
+            auto p = rolled(BentGlass::strip(ribs, s));
+            p.still = P(s * ribs.front().foot.x, .15f);
+            p.half = pane.half;
+            p.texel = pane.texel;
+            // Beyond its edge lies open air, through which a view bent there may go as well.
+            p.corners = p.clear = {P(-3, -3), P(3, -3), P(3, 3), P(-3, 3)};
+            g.panes.push_back(std::move(p));
+        }
+        return g;
+    }
+    // A folding top that is set up over her, a flat one here.
+    struct Top {
+        float fore = 0, aft = 0, half = 0, high = 0;
+    };
+    // What acts on each place of a pane of such a boat. air and drops: against her, pull: what weighs on the water, all
+    // in her frame. Returns how many times the most exposed place gets the rain of level ground. How much of the wind
+    // and the spray reaches the flanks is an estimate.
+    static float exposed(WetPane::Air::Field& f, const Pane& pane, V air, V drops, V pull, const Top* top) {
+        const auto put = [&](const BentGlass::Turn::At& n) {
+            const float front = glm::smoothstep(0.f, .6f, std::abs(n.out.z));
+            const V flat = glm::mix(.75f, 1.f, front) * air;
+            bool dry = false;
+            if (top && drops.y < -.1f) { // on the way back up a drop meets the cloth
+                const V from = n.at + drops * ((top->high - n.at.y) / drops.y);
+                dry = from.z > top->fore && from.z < top->aft && std::abs(from.x) < top->half;
+            }
+            f.at.push_back({.pull = {glm::dot(pull, n.across), glm::dot(pull, n.up)},
+                            .wind = {glm::dot(flat, n.across), glm::dot(flat, n.up)},
+                            .into = -glm::dot(air, n.out),
+                            .rain = dry ? 0.f : std::abs(glm::dot(drops, n.out)) / 6.5f,
+                            .spray = glm::mix(.45f, 1.f, front)});
+        };
+        f.at.clear();
+        if (pane.bent) {
+            const auto& t = pane.bent->turns;
+            f.low = t.low, f.pace = BentGlass::Turn::pace, f.columns = t.columns, f.rows = t.rows;
+            for (const auto& n : t.at) put(n);
+        } else {
+            f.low = pane.corners[0], f.columns = f.rows = 3;
+            f.pace = .5f * std::max(pane.corners[2].x - f.low.x, pane.corners[2].y - f.low.y) + 1e-3f;
+            for (int i = 0; i < 9; ++i) {
+                const P p = f.low + f.pace * P(i % 3, i / 3);
+                put({pane.foot + p.x * pane.x + p.y * pane.y, pane.x, pane.y, pane.out});
+            }
+        }
+        float most = 0.f;
+        for (const auto& n : f.at) most = std::max(most, n.rain);
+        if (most > 0.f)
+            for (auto& n : f.at) n.rain /= most;
+        return most;
+    }
+    // The pane of the gate as the hinges have turned it.
+    static Pane swung(Pane pane, const glm::mat4& pose) {
+        const glm::mat3 turn(pose);
+        pane.x = turn * pane.x, pane.y = turn * pane.y, pane.out = turn * pane.out;
+        pane.foot = V(pose * glm::vec4(pane.foot, 1));
+        return pane;
     }
 
 private:

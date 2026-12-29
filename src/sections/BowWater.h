@@ -223,6 +223,7 @@ public:
         b.bridge = V4(s.upper.width, s.upper.foot, s.upper.front, s.upper.top);
         b.curve = V4(s.upper.rake, s.upper.sweep, s.upper.aft, s.entry.curvature);
         b.view = V4(float(c.width), float(c.height), s.aft, 0);
+        b.gate = V4(s.gate, 0, 0, 0);
         c.commands.beginTiming("bow_water");
         // Clear drops show what is behind them.
         c.commands.blit({.source = {.texture = c.color}, .destination = {.texture = m_behind}});
@@ -274,9 +275,9 @@ private:
     };
     struct Block { // shaders/bowwater.hlsl
         std::array<V4, 3> toHull;
-        V4 way, eye, wind, hull, house, view, root, ahead, carry, place, entry, fullness, nose, bridge, curve;
+        V4 way, eye, wind, hull, house, view, root, ahead, carry, place, entry, fullness, nose, bridge, curve, gate;
     };
-    static_assert(sizeof(Block) == 18 * sizeof(V4));
+    static_assert(sizeof(Block) == 19 * sizeof(V4));
     std::array<Puff, 200> m_puffs{};
     quench::HullSlam::Impact m_blow{};
     float m_peak = 0.f, m_spent = 0.f, m_energy = 0.f;

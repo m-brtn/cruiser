@@ -158,7 +158,7 @@ that version. Only then add it to the catalog.
 - Under [passing showers](README.md#passing-showers) each boat carries rain of her own (`Coat::soaked`), packed into the same
   number as the spray. A shader reads both with `boatWet` and never takes `custom.y` as it is. A new route needs her place
   in `wetBoats`. Take her through a shower and look at her before it, in it and two minutes after it.
-- Water that runs over a boat is `boatwater::Seas` and `boatSea` in the shader. Squall 33, Angler and Sport Cruiser have it. The seas ride on the
+- Water that runs over a boat is `boatwater::Seas` and `boatSea` in the shader. Squall 33, Angler, Sport Cruiser, Jet 190 and Bowrider have it. The seas ride on the
   heading and the lamp switches in `custom.x` and `custom.w`: read the heading with `sin` and `cos` or `frac`, the switches by bits.
   Another boat needs her wheelhouse or console in `boatwater::cabin` and a call of `boatSea` ahead of `boatWater`. Where a finish
   uses `custom.x` for something else, as the paint and glass that `sand.hlsl` draws do, the seas ride in a free number of `MaterialDesc::params`
@@ -179,7 +179,7 @@ that version. Only then add it to the catalog.
 ## Water on a windscreen
 
 - Water that runs, and the wipers that clear it, come from `src/sections/WetPane.h`, `ScreenWipers.h`, `WetGlass.h` and
-  `shaders/wetglass.hlsl`. Squall 33, Angler and Sport Cruiser have them. Another boat needs a table of her own in `src/sections/BoatGlass.h`,
+  `shaders/wetglass.hlsl`. Squall 33, Angler and Sport Cruiser have them, Jet 190 and Bowrider the water without wipers. Another boat needs a table of her own in `src/sections/BoatGlass.h`,
   in the frame of the boat and in metres:
   - the outline of each pane on its outer face, and the part that its black print leaves clear;
   - per wiper the shaft, the pin of the link, the reach of the arms, both ends of the sweep and the rubber along the blade;
@@ -187,6 +187,10 @@ that version. Only then add it to the catalog.
 - A curved screen keeps its curve. `BentGlass.h` lays a chart in metres over it, `ExpressScreen.h` has the glass and the wipers of Sport
   Cruiser and repeats Saltwind's `Library/express_motion.py`. Change both together, `express_screen` compares them. Panes seen from
   their inner side are drawn first, or the far windows show through the near glass as pale patches.
+- A screen with a gate is three panes (`BoatGlass::open`): the gate, and a wing to each side that `BentGlass::strip` rolls out from the ribs in
+  `OpenScreen.h`. The ribs repeat the exported glass, `open_screen` compares them at every level. The water on the gate stays on it through the
+  swing, and an open gate lets seas and flying drops through (`Seas::gate`, `Shelter::gate`). Look at such a boat closed, half way and open, from the
+  wheel, from above and from ahead, with a sea at each, and at Jet 190 under her top.
 - Side windows without wipers belong to the same water (`SideGlass.h`): the outline of each pane, and `Air::runoff` for what the roof
   sheds. Never paint running water on a pane in a surface shader. The temporal filter does not know that it moves and smears it into
   flat ribbons, which the maintainer rejected. `WetGlass` draws after that filter.
@@ -209,7 +213,8 @@ that version. Only then add it to the catalog.
   the size of her front (`ScreenWipers::parts`, `front`). Look at 5, 20, 30 and 45 knots.
 - The water adds up: what lands is on the glass, has run off or has dried. `wet_pane` checks that, and that no stream runs in a circle.
 - A stream hands on no more than a third of its water in a tick. With more, full and empty pieces take turns and it looks like a spring.
-- Run wet_pane, water_wipers, water_squall, water_squall_touch, water_angler_wiper, water_angler_touch, water_express_wiper and water_express_touch.
+- Run wet_pane, water_wipers, water_squall, water_squall_touch, water_angler_wiper, water_angler_touch, water_express_wiper, water_express_touch and
+  water_open_screens, with the unit tests express_screen and open_screen.
 - What cannot be seen may not cost anything. Surfaces that never discard take `shaders/SolidEntries.hlsli`, or the prepass shades the
   water behind the boat's own walls. After a change compare the frame time in a storm from the wheel and from astern.
 - Look at it from the driver's eyes in rain at rest, in a storm under way, through a blow, at night and from chase, also between

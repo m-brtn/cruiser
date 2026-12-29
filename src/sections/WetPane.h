@@ -72,15 +72,39 @@ public:
         // On bent glass both turn from place to place: by the metre across and up, how the part along x and the one
         // along y change.
         std::array<P, 2> pullTurns{}, windTurns{};
+        // Round a corner they turn by up to a right angle, and its flank gets less than its front. Then a coarse grid
+        // over the chart holds them, which has to stay until the step is done.
+        struct Field {
+            struct Push {
+                P pull{}, wind{};
+                float into = 0, rain = 1, spray = 1; // the last two: shares of `rain` and `spray` above
+            };
+            P low{};
+            float pace = 1;
+            int columns = 0, rows = 0;
+            std::vector<Push> at;
+            template <class T>
+            T mixed(P p, T Push::* what) const {
+                const P f = glm::clamp((p - low) / pace, P(0), P(float(columns - 1), float(rows - 1)) - 1e-3f);
+                const int x = int(f.x), y = int(f.y);
+                const P t = f - P(x, y);
+                const Push* const line = &at[std::size_t(y * columns + x)];
+                return glm::mix(glm::mix(line[0].*what, line[1].*what, t.x),
+                                glm::mix(line[columns].*what, line[columns + 1].*what, t.x), t.y);
+            }
+        };
+        const Field* field = nullptr;
         static P turned(P way, const std::array<P, 2>& by, P p) {
             return way + P(glm::dot(by[0], p), glm::dot(by[1], p));
         }
-        P pullAt(P p) const { return turned(pull, pullTurns, p); }
+        P pullAt(P p) const { return field ? field->mixed(p, &Field::Push::pull) : turned(pull, pullTurns, p); }
         // It parts there and runs out to the sides and up, the faster the nearer it comes to the edge. The shape is
         // that of the flow before a flat plate, its strength is an estimate.
         P at(P p) const {
             const P s = glm::clamp((p - still) / half, -1.f, 1.f);
-            return turned(wind, windTurns, p) + P(.9f, .5f) * std::max(into, 0.f) * s / glm::sqrt(1.6f - s * s);
+            const float meets = field ? field->mixed(p, &Field::Push::into) : into;
+            return (field ? field->mixed(p, &Field::Push::wind) : turned(wind, windTurns, p)) +
+                   P(.9f, .5f) * std::max(meets, 0.f) * s / glm::sqrt(1.6f - s * s);
         }
     };
     struct Edge {
@@ -301,7 +325,7 @@ private:
     }
     float chance() { return float(bits() >> 8) / 16777216.f; }
     P anywhere() {
-        for (int i = 0; i < 12; ++i) {
+        for (int i = 0; i < 40; ++i) { // a strip that runs round a corner fills little of its chart
             const P p = m_low + (m_high - m_low) * P(chance(), chance());
             if (inside(p)) return p;
         }
@@ -468,7 +492,10 @@ private:
             m_wiped.resize(m_cells.size(), -10.f);
             for (std::size_t i = 0; i < m_cells.size(); ++i)
                 if (m_inside[i]) {
-                    const float takes = closes(i);
+                    float takes = closes(i);
+                    if (air.field)
+                        takes *=
+                            air.field->mixed(middle(int(i) % m_columns, int(i) / m_columns), &Air::Field::Push::spray);
                     m_cells[i].film += wave * takes;
                     cells += takes;
                 }
@@ -490,16 +517,16 @@ private:
                     m_drained += volume;
             }
         };
-        const auto any = [&](P& at) {
-            at = anywhere();
-            return true;
-        };
         // The gusts throw it a hand's breadth up and down at that edge (an estimate).
         shower(m_owedRain, air.rain, .5f, .62f, 4.6f, [&](P& at) {
             at = anywhere();
+            if (air.field && chance() > air.field->mixed(at, &Air::Field::Push::rain)) return false;
             return air.under > m_high.y + .1f || at.y < air.under + .2f * (chance() - .5f);
         });
-        shower(m_owedSpray, std::min(air.spray, .05f), .3f, .45f, 5.f, any);
+        shower(m_owedSpray, std::min(air.spray, .05f), .3f, .45f, 5.f, [&](P& at) {
+            at = anywhere();
+            return !air.field || chance() <= air.field->mixed(at, &Air::Field::Push::spray);
+        });
         if (air.runoff > 0) drip(air.runoff);
         if (m_sheet > 0)
             drain(wave > 0);

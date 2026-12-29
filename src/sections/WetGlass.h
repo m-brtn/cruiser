@@ -30,12 +30,13 @@ public:
         WetPane water;
         std::array<P, 4> corners{}, clear{}; // its outline, and what one sees through from the inside
         glm::mat4 frame{1.f};                // from its metres to the world
-        P sweep{1.f, 0.f};        // m: the reach of the arm of its wiper, where across the pane that swings from
-        float texel = .0006f;     // m, of the map of heights
-        glm::uvec2 at{};          // its place in that map
-        std::uint32_t column = 0; // its first in the map of cells
+        P sweep{1.f, 0.f};            // m: the reach of the arm of its wiper, where across the pane that swings from
+        float texel = .0006f;         // m, of the map of heights
+        glm::uvec2 at{};              // its place in that map
+        std::uint32_t column = 0;     // its first in the map of cells
         BentGlass::Sheet whole, open; // where it lies: all of it, and what one sees through from the inside
         std::uint32_t node = 0;       // the first of them in the buffer
+        bool folded = false;          // it lies over another one, on that one's outer face
         bool there() const { return water.columns() > 0; }
         glm::uvec2 texels() const {
             return glm::uvec2(glm::ceil(glm::vec2(water.columns(), water.rows()) * (WetPane::cell / texel)));
@@ -88,7 +89,7 @@ public:
 
         std::array<Block, panes> blocks;
         std::array<std::uint32_t, panes> vertices{};
-        std::array<bool, panes> far{}; // seen from its inner side
+        std::array<int, panes> turn{}; // in which it is drawn
         for (int i = 0; i < panes; ++i) {
             const auto& p = pane[std::size_t(i)];
             auto& b = blocks[std::size_t(i)];
@@ -103,7 +104,8 @@ public:
             const auto& mid = p.whole.node(p.whole.columns / 2, p.whole.rows / 2);
             const glm::vec3 on(p.frame * V4(mid.at, 1)), ahead = glm::mat3(p.frame) * mid.out;
             const bool within = glm::dot(glm::vec3(c.frame.cameraPos) - on, ahead) < 0.f;
-            far[std::size_t(i)] = within;
+            // From outside, the panes on the far side show their inner faces through those on the near one.
+            turn[std::size_t(i)] = p.folded ? (within ? 3 : 0) : within ? 1 : 2;
             const auto& open = within ? p.clear : p.corners;
             const auto& sheet = within ? p.open : p.whole;
             b.sheet = V4(sheet.columns, sheet.rows, p.node + (within ? p.whole.nodes.size() : 0u), 0.f);
@@ -148,10 +150,9 @@ public:
             pass.bindStorageBuffers(quench::ShaderStage::Vertex, 0, {&nodes, 1});
             pass.pushUniforms(quench::ShaderStage::Vertex, 0, c.frame);
             pass.pushUniforms(quench::ShaderStage::Fragment, 0, c.frame);
-            // From outside, the panes on the far side show their inner faces through those on the near one.
-            for (int k = 0; k < 2 * panes; ++k) {
+            for (int k = 0; k < 4 * panes; ++k) {
                 const int i = k % panes;
-                if (!seen[std::size_t(i)] || far[std::size_t(i)] != (k < panes)) continue;
+                if (!seen[std::size_t(i)] || turn[std::size_t(i)] != k / panes) continue;
                 const auto& b = blocks[std::size_t(i)];
                 pass.pushUniforms(quench::ShaderStage::Vertex, 1, b);
                 pass.pushUniforms(quench::ShaderStage::Fragment, 1, b);
@@ -187,8 +188,8 @@ private:
     glm::uvec2 m_mapSize{}, m_cellSize{}, m_behindSize{};
     bool m_failed = false, m_laid = false; // m_laid: the maps have the size of the panes
     std::uint32_t m_nodeCount = 0;
-    bool m_placed = false; // the nodes are in their buffer
-    std::vector<P> m_places;               // of the links, as they are drawn
+    bool m_placed = false;   // the nodes are in their buffer
+    std::vector<P> m_places; // of the links, as they are drawn
     std::vector<float> m_widths, m_heightsOf;
     std::vector<int> m_from; // the link before each
 

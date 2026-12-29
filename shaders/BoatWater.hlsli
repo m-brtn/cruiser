@@ -206,6 +206,7 @@ struct BoatSeas {
     float2 age;  // s since they struck the bow, below 0: not yet
     float2 size; // 0 to 3
     float air;   // m/s from ahead
+    float gate;  // how far the gate in her windscreen stands open
 };
 BoatSeas boatSeas(float4 custom) {
     BoatSeas o;
@@ -215,6 +216,7 @@ BoatSeas boatSeas(float4 custom) {
     o.age -= 6.4*step(6.15,o.age);
     o.size = float2((a>>5u)&3u,(b>>5u)&3u);
     o.air = float(a>>7u);
+    o.gate = float((b>>7u)&3u)/3.0;
     return o;
 }
 
@@ -236,10 +238,27 @@ float expressIndoors(float3 p) {
     return 1.0-smoothstep(0.0,2.6,p.z-3.9);
 }
 
+// Behind the windscreen of an open boat, a few centimetres inside her glass. It runs straight across and round both corners
+// aft. The walkway between the consoles is open below the gate, and above its sill as far as that stands open. What comes
+// through there spreads on its way aft (an estimate). Measured on the models, from the waterline.
+static int boatOpen = 0; // 1 the Jet 190, 2 the Bowrider
+static float boatGate = 0.0;
+float openIndoors(float3 p, float waterline) {
+    const bool jet = boatOpen == 1;
+    const float x = abs(p.x), sill = jet ? 0.97 : 1.04, up = max(p.y-waterline-sill,0.0);
+    const float front = jet ? -0.88+1.21*up : -1.25+1.27*up, round_ = 1.2+1.8*up;
+    if (up > (jet ? 0.36 : 0.38) || p.z < front) return 0.0;
+    const float2 to = saturate(float2(x/(jet ? 1.07 : 1.08),(front+round_-p.z)/round_));
+    if (dot(pow(to,4.8),1.0) > 1.0) return 0.0;
+    const float lane = 1.0-smoothstep(0.21,0.29,x-0.25*(p.z-front));
+    return (1.0-smoothstep(0.0,2.6,p.z+(jet ? 0.2 : 0.5)))*(1.0-lane*max(boatGate,1.0-smoothstep(-0.06,0.0,p.y-waterline-sill)));
+}
+
 // Where no sea gets to: 1 in her wheelhouse, less in its lee (boatwater::Cabin). A shader whose
 // materials carry the cabin in params[1].yzw defines BOAT_CABIN.
 float boatIndoors(float3 p, float4 boat) {
     [branch] if (boatExpress) return expressIndoors(p);
+    [branch] if (boatOpen > 0) return openIndoors(p,boat.w);
 #if defined(BOAT_CABIN)
     const uint3 m = uint3(quenchMaterial.params[1].yzw+0.5);
     if (m.z == 0u) return 0.0;
@@ -522,6 +541,7 @@ WaterSheet boatSea(inout QuenchSurface s, QuenchSurfaceInput i, float kind, floa
     [branch] if (custom.x < 1.0 || kind < 0.5) return w;
     const BoatSeas seas = boatSeas(custom);
     boatAir = seas.air;
+    boatGate = seas.gate;
     [branch] if (max(seas.size.x,seas.size.y) <= 0.0) return w;
     const float3 p = i.local;
     const float2 stride = float2(length(ddx(p)),length(ddy(p)));
