@@ -45,17 +45,28 @@ expect audio_voices == 2
 mark audio_played
 tap I
 wait .4
-expect engine_rpm > 170
-expect engine_rpm < 210
-expect engines_running == 2
-expect d_audio_played == 2
+expect engine_start_gap_ms >= 700
+expect engine_start_gap_ms <= 1200
+expect pilot_rpm_port > 170
+expect pilot_rpm_port < 210
+expect pilot_rpm_stbd == 0
+expect engines_running == 1
+expect d_audio_played == 1
+capture stagger.png
 # Ask for power during the starter. No thrust until the catch at 1.05 s.
 down W
 wait .36
 expect pilot_shaft_port == 0
 expect pilot_shaft_stbd == 0
 expect drive_force == 0
-wait 6.5
+wait .6
+expect pilot_shaft_port > 0
+expect pilot_shaft_stbd == 0
+expect pilot_rpm_stbd > 170
+expect pilot_rpm_stbd < 210
+expect engines_running == 2
+expect d_audio_played == 2
+wait 5.9
 expect boat_pitch > 2
 expect engine_rpm > 1750
 expect pilot_shaft_port > 1100

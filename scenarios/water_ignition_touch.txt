@@ -14,7 +14,7 @@ expect engines_running == 0
 touch @helm_ignition 1 0 42
 wait .5
 expect ignition == 1
-expect engines_running == 3
+expect engines_running == 1
 touch @helm_ignition
 wait .25
 expect ignition == 0
@@ -26,7 +26,8 @@ expect engine_tilt > .5
 expect engines_running == 0
 touch @helm_ignition
 wait .25
-expect engines_running == 3
+expect engines_running == 1
+until engines_running == 3 3
 capture started.png
 
 # The same touch switch operates the parked floatplane. A held press starts it once.

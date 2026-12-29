@@ -23,6 +23,7 @@ gamepad attach
 gamepad button leftstick tap
 wait .4
 expect ignition == 1
+expect engine_start_gap_ms == 40
 expect engines_running == 2
 expect sport_rpm > 600
 gamepad detach
@@ -39,7 +40,7 @@ expect ignition == 0
 expect engines_running == 0
 tap I
 wait .35
-expect engines_running == 3
+expect engines_running == 1
 down W
 wait .45
 expect drive_force > 0
@@ -90,9 +91,19 @@ expect ignition == 0
 expect engines_running == 0
 tap I
 wait .35
-expect engines_running == 3
+expect engines_running == 1
+until engines_running == 3 3
 expect angler_rpm_centre > 700
 expect audio_voices == 5
+set cruise yacht
+until fleet_ready == 1 15
+tap I
+wait .4
+expect engines_running == 1
+until engines_running == 2 2
+tap I
+wait .2
+expect engines_running == 0
 expect audio_failed == 0
 expect audio_clipped == 0
 quit

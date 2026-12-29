@@ -99,9 +99,9 @@ that version. Only then add it to the catalog.
   Check `InboardSound.h`, `WaterSection::updateVehicleAudio`, the exported WAVs and headers,
   and `assets_src/sounds/CREDITS.md`. Run `water_audio`, `strategy_audio` and the craft's sound checks.
 - Gale 38 is the only boat in the Pilot slot. Keep the old single-engine boat out of the fleet.
-  Preserve the `pilot` identifiers. The Pilot bench plays one 760–3200 rpm diesel.
-  In the game each D8 uses its own instance of Pilot Take 02 at 760–2200 rpm with its own shaft.
-  Use Helm in both wheelhouse views and Outside on the flybridge and in chase.
+  Preserve the `pilot` identifiers. Use Gale 38 Take 01 at 760–2200 rpm with one
+  emitter per D8 and a separate shaft. Use Wheelhouse at the lower helm, Flybridge at the
+  upper helm and Outside in chase.
   Run `water_pilot_sound` and `water_pilot_diesel`. For Cay 172 check parked starts and
   airborne restarts with `cay172_ignition` and `cay172_cabin`.
 
@@ -508,6 +508,13 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - At a boat helm I, the left stick button and the touch switch operate the whole bank. Keep Thunder out of this
   feature. Starting needs neutral and the outboard intakes in water. A manual stop survives a change of boat.
   Leave electric trim, steering, the hull's momentum and any sail forces available with the key off.
+- Give each multi-engine boat one `engineStartIntervalMs` in `assets/boats.json`.
+  Use `[ms]` for fixed spacing or `[min, max]` for an inclusive range. Start the first
+  engine immediately and draw each following gap independently from the same range.
+  Use `EngineStartDelay::schedule` once per successful key-on. Check the cranks, audio,
+  thrust and idle outlets before and after each press. Cancel pending starts on key-off.
+  Keep loop phases separate from starter timing. Run `pilot_drive`, `water_ignition`,
+  `water_ignition_touch`, `water_bank_sound`, `water_pilot_sound` and `water_pilot_diesel`.
 - Use the common `EngineMenu` at a boat helm. Its ignition switch works the same bank as I.
   Expose tilt or running trim through `hasTilt` and `tiltReadout` only when fitted. Keep the signed
   angle, stops and warnings in sync with the drive. Check the folded and open panel at the helm

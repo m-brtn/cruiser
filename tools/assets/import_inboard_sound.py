@@ -39,13 +39,15 @@ def header(name, source):
     if name == "Sport":
         body, bench = body.split("\nstatic Diesel engines[2];", 1)
         body = body.rstrip() + helm_gain(bench)
-    elif name in ("Pilot", "Cay"):
+    elif name == "Pilot":
+        body, _ = body.split("\nstatic Diesel engine[2];", 1)
+    elif name == "Cay":
         body, _ = body.split("\nstatic Engine engine{};", 1)
     else:
         body, _ = body.split("\n// Listen through the same five controls", 1)
 
     # Inline the file-scope helpers and share one immutable grain table across translation units.
-    body = body.replace("static const short grains[]", "inline constexpr short grains[]")
+    body = body.replace("static const short ", "inline constexpr short ")
     body = body.replace("\nstatic float ", "\ninline float ").replace("\nstatic void ", "\ninline void ")
     body = body.replace("__builtin_sqrtf", "std::sqrt").replace("__builtin_fabsf", "std::abs")
     namespace = "demo::saltwind::" + name.lower()
@@ -73,7 +75,7 @@ def export(library):
         files[HEADERS / f"{name}.h"] = header(name, source).encode()
         texture = f"{name}Texture.inc"
         files[HEADERS / texture] = (rpm / texture).read_bytes()
-    for name in ("MarinePulse.inc", "Quench-LICENSE.txt"):
+    for name in ("PilotOutlet.inc", "MarinePulse.inc", "Quench-LICENSE.txt"):
         files[HEADERS / name] = (rpm / name).read_bytes()
     return files
 

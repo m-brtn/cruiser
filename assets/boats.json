@@ -1,0 +1,7 @@
+{
+  "pilot":  { "engineStartIntervalMs": [700, 1200] },
+  "squall": { "engineStartIntervalMs": [1000, 1300] },
+  "angler": { "engineStartIntervalMs": [1200, 1400] },
+  "cruiser": { "engineStartIntervalMs": [40] },
+  "yacht": { "engineStartIntervalMs": [1000, 1300] }
+}

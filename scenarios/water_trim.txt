@@ -105,6 +105,7 @@ up W
 set cruise angler
 until outboard_ready == 1 12
 tap I
+until engines_running == 3 3
 set sea calm
 set wind 0
 set swell 0

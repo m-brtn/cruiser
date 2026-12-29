@@ -43,10 +43,9 @@ struct OutboardMotorSound {
             m_raised.start = part(3);
             m_raised.idle = part(4);
             m_raised.stop = part(5);
-            // Estimate small differences between starters on the same key. Keep each
-            // recording at its original speed and the cranks and wakes independent.
+            // The simulation already staggered the cranks. These offsets only
+            // separate the idle loops on warm boarding and after a throttle cut.
             const int offset = index == 0 ? 0 : index == 1 ? 2071 : 4687;
-            m_delay = start ? offset : 0;
             m_idle = m_motor.start.frames + offset % m_motor.idle.frames;
             m_exposedIdle = m_raised.start.frames + offset % m_raised.idle.frames;
             m_motor.seed += 336u * index;
@@ -79,12 +78,6 @@ struct OutboardMotorSound {
             const float shaft = m_prop.load(std::memory_order_relaxed);
             const float wet = m_immersion.load(std::memory_order_relaxed);
             for (std::uint32_t i = 0; i < frames; ++i) {
-                if (m_delay > 0) {
-                    if (target <= 0) return i;
-                    --m_delay;
-                    out[i] = 0.f;
-                    continue;
-                }
                 if (m_motor.cut >= m_motor.stop.frames) return i;
                 const bool starter = m_motor.frame < Motor::catchFrame;
                 const bool stop = target <= 0 || m_motor.cut >= 0;
@@ -149,7 +142,7 @@ struct OutboardMotorSound {
         Motor m_motor{}, m_raised{};
         std::atomic<float> m_target{}, m_demand{}, m_prop{}, m_immersion{};
         float m_rpm = Motor::idleRpm, m_load = 0, m_shaft = 0, m_wet;
-        int m_cancel = 0, m_delay = 0, m_idle = 0, m_exposedIdle = 0;
+        int m_cancel = 0, m_idle = 0, m_exposedIdle = 0;
     };
 
     void update(Mix& mix, const Input& input, const quench::audio::Emitter& emitter, float volume, float distance, unsigned index) {

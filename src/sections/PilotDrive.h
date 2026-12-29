@@ -1,5 +1,7 @@
 #pragma once
 
+#include "StarterClock.h"
+
 #include <quench/physics/BoatDynamics.h>
 
 #include <algorithm>
@@ -40,11 +42,11 @@ struct PilotDrive {
     static float shaftAngle() { return -std::atan(.195f); }
 
     // Interceptor 38 Pilot, twin Volvo Penta D8-MH 425 (313 kW each).
-    // Estimated ZF V ratio from the 550-1 V range. The approved I6 Take 02
+    // Estimated ZF V ratio from the 550-1 V range. Gale 38 Take 01
     // supplies the catch and an idle within the D8's 600–800 rpm adjustment.
     static constexpr float idle = 760.f, rated = 2200.f, shaftRated = rated / 1.525f;
     static constexpr float catchTime = 50400.f / 48000.f;
-    static constexpr int offsetFrames(unsigned i) { return i ? 3408 : 0; } // estimated stagger, 71 ms
+    StarterClock starters;
     static constexpr float trialSpeed = 24.5f / 1.94384f;
     // The builder gives 4.5 tonnes bollard pull for the twin 425 hp 38.
     // Estimate loaded rpm at zero advance from horizontal pull on both shafts.
@@ -58,7 +60,6 @@ struct PilotDrive {
     static constexpr float aspect = 2.f * span * span / skegArea;
     static constexpr float skegLift = 6.13f * aspect / (aspect + 2.25f);
     static constexpr float foilArea = skegArea * skegLift / 5.2f;
-    float age = 3.f; // Boarding a running boat skips the starter.
 
     static void install(Dynamics& b, float hullCentre) {
         // Loaded displacement from the model's submerged volume in seawater.
@@ -73,7 +74,7 @@ struct PilotDrive {
     }
 
     void control(Dynamics& b, float dt, float lever, float speed) {
-        age = std::min(age + dt, 3.f);
+        starters.advance(dt);
         for (unsigned i = 0; i < count; ++i) setLever(b.drives[i], i, lever, speed);
     }
 
@@ -86,7 +87,7 @@ struct PilotDrive {
         // low advance. The propeller law in BoatDynamics handles the slip.
         const float full = glm::mix(staticTurns(), 1.f, std::clamp(way / trialSpeed, 0.f, 1.f));
         const float request = glm::mix(idle / rated, full, amount);
-        const bool cranking = age - offsetFrames(i) / 48000.f < catchTime;
+        const bool cranking = starters.sinceStart(i) < catchTime;
         screw.command = cranking || reversing || amount <= .035f ? 0.f : std::copysign(request, lever);
         if (screw.command == 0.f && std::abs(screw.rpm) < .001f) screw.rpm = 0.f;
         // Static thrust and zero-thrust advance are estimated together from
@@ -97,7 +98,7 @@ struct PilotDrive {
     }
 
     float crank(unsigned i, float turns) const {
-        const float since = age - offsetFrames(i) / 48000.f;
+        const float since = float(starters.sinceStart(i));
         if (since < 0.f) return 0.f;
         if (since < catchTime) return 190.f; // starter speed on Saltwind's bench
         const float t = since - catchTime;

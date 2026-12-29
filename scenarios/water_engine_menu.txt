@@ -19,6 +19,7 @@ capture sport.png
 click @motor_key
 wait .2
 expect ignition == 1
+expect engine_start_gap_ms == 40
 expect engines_running == 2
 click @motor_key
 wait .15
@@ -43,6 +44,7 @@ expect engine_tilt < 5
 capture stopped.png
 tap I
 wait .2
+expect engine_start_gap_ms == 40
 expect engines_running == 2
 set cruise angler
 until outboard_ready == 1 12
@@ -63,7 +65,8 @@ camera -24 21 5.2 -24 .56 -1394.95
 mouse 45% 21%
 wait .4
 expect motor_trim == 1
-expect engines_running == 3
+expect engines_running == 1
+until engines_running == 3 3
 expect engine_tilt > 11.9
 capture angler.png
 mark camera_yaw

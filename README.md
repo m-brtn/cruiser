@@ -1198,7 +1198,7 @@ The flybridge, hull sections, 13.75 t loaded displacement, shaft inclination,
 gear reduction, engine stagger, governor response, propeller slip, drag, lift,
 effective skeg area and added mass in heave and pitch are estimates. Six
 buoyancy stations approximate the hull. The long 10 m swell in the test
-has no breaking crests. The existing six-cylinder soundtrack is a stand-in.
+has no breaking crests.
 
 The [Gale 38 trial sheet](https://github.com/m-brtn/saltmarsh/blob/main/Library/packs/pilot-boat/trials.html)
 and [seven drive readings](https://github.com/m-brtn/saltmarsh/blob/main/Library/packs/pilot-boat/trials.csv)
@@ -1212,7 +1212,7 @@ Each four-stroke inline six fires three times per turn. The game uses
 The estimated 1.525 to 1 reduction gives about 1443 shaft rpm and
 96.2 blade passages per second at full speed. Both shafts rest in neutral.
 The starter turns at an estimated 190 rpm. The current clip catches
-at 1.05 s with the second engine 71 ms behind. The idle flare peaks
+1.05 s after each press. Starboard follows port by 700–1200 ms. The idle flare peaks
 at 1150 rpm and the shutdown lasts 0.95 s.
 
 The [installation notes](devlog/2026-12-29.md#pilot) and
@@ -1953,11 +1953,10 @@ fade as their intakes or hubs leave the water. Engine positions and smoothing ti
 game updates are estimates. The [Saltwind importer](tools/assets/import_inboard_sound.py)
 supplies the recordings and running sounds for these boats, Gale 38 and Cay 172.
 
-Gale 38 uses two instances of the approved [Take 02](assets_src/sounds/CREDITS.md#gale-38-and-cay-172).
-The source models a Yanmar 6LY2M. It stands in for the two D8 straight sixes at their own
-760–2200 rpm. Each four-bladed screw stops in neutral and its sound follows its own shaft
+Gale 38 uses the approved [D8 Take 01](assets_src/sounds/CREDITS.md#gale-38-and-cay-172)
+for both 760–2200 rpm inline sixes. Each four-bladed screw stops in neutral and its sound follows its own shaft
 and immersion. The estimated gear ratio puts each shaft at 1443 rpm at rated power. Listen
-to **Helm** from either view inside, then to **Outside** from the open bridge and chase.
+to **Wheelhouse** from either view inside, **Flybridge** at the upper helm and **Outside** in chase.
 The [cold start](scenarios/water_pilot_sound.txt) and [speed trial](scenarios/water_pilot_diesel.txt)
 keep the same two emitters across all five views.
 
@@ -2046,13 +2045,34 @@ The needle and sound follow the same crank. Load and waves can change the readin
     --audio-capture "$PWD/build/bowrider_helm.wav"
 ```
 
+#### Time between engine starts
+
+The first starter turns immediately on a successful start. Set `engineStartIntervalMs`
+per boat in [boats.json](assets/boats.json). One whole number in the array sets a fixed
+gap. Two numbers give inclusive limits for a uniform draw in milliseconds. Each next
+starter follows the preceding one by a fresh draw. On Angler, gaps of 1230 and
+1370 ms start the motors at 0, 1230 and 2600 ms. Key-off cancels pending starts.
+
+| Boat | Setting in ms |
+| --- | --- |
+| Gale 38 | `[700, 1200]` |
+| Squall 33 | `[1000, 1300]` |
+| Angler | `[1200, 1400]` |
+| Sport Cruiser | `[40]` |
+| Motor yacht | `[1000, 1300]` |
+
+These are listening choices that simulate pressing individual buttons. The motor yacht
+interval is an estimate. Her two shafts share one thrust calculation, so the game
+uses half thrust while only the first motor runs. The simulation responds on the next
+physics tick. Sport Cruiser's paired recording uses the exact interval at 48 kHz.
+Scripted runs use a repeatable random sequence. Changing cameras keeps the same starts.
+
 #### Listen to Angler and Squall 33
 
 Use `--isles --angler` or `--isles --squall` for direct tests in the great bay.
 **I** operates the whole bank. Angler carries three 115 hp inline fours and Squall 33
 two 400 hp V8s. Each engine has a moving sound source, its own crank and propeller,
-and separate wet and exposed exhaust loops. The slight differences in starter timing
-and phase are estimates. Squall's instruments idle at 650 rpm. Her approved 700 rpm
+and separate wet and exposed exhaust loops. The idle loop phases are estimates. Squall's instruments idle at 650 rpm. Her approved 700 rpm
 idle plays at its original speed. Under power the crank sets the firing frequency.
 
 The [bank run](scenarios/water_bank_sound.txt) captures both boats at the helm,

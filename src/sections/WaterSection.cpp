@@ -55,6 +55,7 @@
 #include "YardSeabed.h"
 #include "EngineMenu.h"
 #include "EngineRevs.h"
+#include "EngineStartDelay.h"
 #include "FastbackModel.h"
 #include "Flamingo.h"
 #include "FleetBoat.h"
@@ -739,6 +740,7 @@ struct VesselMotion {
     float m_propPhase = 0;
     std::array<float, 2> m_otherPhases{}; // the other stern drive, or Angler's centre and starboard
     HullSlam m_slam; // each vessel keeps its own port and starboard impacts
+    StarterClock m_starters;
     EngineRevs m_revs; // crank speeds for the gauges and the sound
     float m_boatSpeed = 0.0f;  // m/s through the water, along its heading
     glm::vec2 m_wakeLoads{0.f}; // port and starboard inputs to the surface foam field
@@ -953,7 +955,24 @@ public:
         };
     }
 
+    struct StartIntervals {
+        EngineStartDelay pilot, squall, angler, cruiser, yacht;
+    } m_intervals;
+    std::minstd_rand m_starterRandom{38220};
+
     Result<void> init(Context& c) override {
+        auto boats = fs::readAssetText("boats.json");
+        if (!boats) return Error{boats.error()};
+        auto config = json::parse(*boats);
+        if (!config) return Error{config.error()};
+        for (auto [boat, interval] : {std::pair{"pilot", &m_intervals.pilot}, {"squall", &m_intervals.squall},
+                                      {"angler", &m_intervals.angler}, {"cruiser", &m_intervals.cruiser},
+                                      {"yacht", &m_intervals.yacht}}) {
+            auto parsed = EngineStartDelay::parse((*config)[boat]["engineStartIntervalMs"]);
+            if (!parsed) return Error{std::format("boats.json {}: {}", boat, parsed.error())};
+            *interval = *parsed;
+        }
+        if (!c.app.deterministic() && !c.app.scripted()) m_starterRandom.seed(std::random_device{}());
         if (c.app.mobile()) {
             settings.water = Water::Low;
             m_clouds = false;
@@ -4282,10 +4301,14 @@ public:
         return most;
     }
     TiltReadout tiltReadout() const {
-        if (hasSternDrives()) return {&m_sportTrim, TwinDrive::stroke, 2, m_keyOff ? 0 : 2, false, TwinDrive::trimIn};
+        if (hasSternDrives()) {
+            const int running = m_keyOff ? 0 : m_starters.pending(1) ? 1 : 2;
+            return {&m_sportTrim, TwinDrive::stroke, 2, running, false, TwinDrive::trimIn};
+        }
         const auto engines = craftCooling();
-        const auto stopped = std::ranges::count_if(engines, &OutboardCooling::stopped);
-        const int running = m_keyOff ? 0 : int(engines.size() - stopped);
+        int running = 0;
+        for (unsigned i = 0; !m_keyOff && i < engines.size(); ++i)
+            if (!engines[i].stopped && !m_starters.pending(i)) ++running;
         return {&engineTilt(), tiltLimit(), int(engines.size()), running,
                 std::ranges::any_of(engines, &OutboardCooling::hot), 0.f, running > 0 && outboardPower(*this) == 0.f};
     }
@@ -5174,7 +5197,7 @@ public:
     InboardSound<Spark90Motor> m_sparkSound;
     InboardSound<SportDiesels> m_sportSound;
     std::array<InboardSound<PilotMotor>, PilotDrive::count> m_pilotSounds;
-    static_assert(PilotDrive::idle == PilotMotor::idle &&
+    static_assert(PilotDrive::idle == PilotMotor::idle && PilotDrive::rated == PilotMotor::rated &&
                   PilotDrive::catchTime == PilotMotor::catchFrame / 48000.f);
     InboardSound<Cay172Motor> m_caySound;
     BowriderSound m_rivaroSound;
@@ -5326,7 +5349,8 @@ public:
         if (ship.m_keyOff) return 0.f;
         if ((m_craft ? m_craft.tilt : m_launchTilt).angle <= OutboardTilt::trimRange) return ship.m_throttle;
         for (unsigned i = 0; i < engineCount(id); ++i)
-            if (!(m_craft ? m_craft.cooling[i] : m_launchCooling).stopped && driveImmersion(ship, id, i) > .5f)
+            if (!ship.m_starters.pending(i) && !(m_craft ? m_craft.cooling[i] : m_launchCooling).stopped &&
+                driveImmersion(ship, id, i) > .5f)
                 return ship.m_throttle;
         return 0.f;
     }
@@ -5350,6 +5374,10 @@ public:
                     auto* cooling = craftOutboards(id)                   ? &m_craft.cooling[count]
                                     : id == Vessel::Bowrider && !m_craft ? &m_launchCooling
                                                                          : nullptr;
+                    if (ship.m_starters.pending(count)) {
+                        if (cooling) cooling->leave();
+                        continue;
+                    }
                     if (cooling) {
                         if (ship.m_keyOff) cooling->leave();
                         cooling->update(intakeSubmerged(ship, id, count), dt);
@@ -5611,11 +5639,12 @@ public:
                         input.propRpm = pilotShaftRpm(i);
                         // The recorded starter already includes the flare heard in neutral.
                         // The bench shows it on the needle without fading in the running layer.
-                        if (input.load == 0.f && m_craft.pilotDrive.age < PilotDrive::catchTime + 1.1f)
+                        if (input.load == 0.f && m_craft.pilotDrive.starters.sinceStart(i) < PilotDrive::catchTime + 1.1f)
                             input.rpm = std::min(input.rpm, PilotDrive::idle);
                         input.cabin = enclosure;
-                        m_pilotSounds[i].update(mix, {InboardSource{input, emitter, gain, distance}},
-                                                -1.f, PilotDrive::offsetFrames(i));
+                        const bool bridge = aboard && m_riderView && !m_drone && !m_transfer.active() &&
+                                            !m_strategy && !pilotLowerHelm();
+                        m_pilotSounds[i].update(mix, {InboardSource{input, emitter, gain, distance, i, bridge}});
                         continue;
                     }
                     if (jet || spark) {
@@ -5630,6 +5659,7 @@ public:
                         input.propRpm *= ship.m_revs.ratio(i);
                         input.cabin = aboard && m_riderView ? 1.f : 0.f;
                         diesels[i] = {input, emitter, gain, distance};
+                        diesels[i].startMs = ship.m_starters.startMs[i];
                         continue;
                     }
                     if (m_craft) {
@@ -5741,8 +5771,16 @@ public:
         if (!press || (m_keyOff && (m_startInGear || !intakesWet()))) return;
         m_keyOff = !m_keyOff;
         m_throttle = 0;
-        if (!m_keyOff && m_craft.type == FleetBoat::Pilot) m_craft.pilotDrive.age = 0.f;
-        if (m_keyOff) {
+        if (!m_keyOff) {
+            const auto& interval = m_craft.type == FleetBoat::Pilot ? m_intervals.pilot
+                                 : m_craft.type == FleetBoat::Squall ? m_intervals.squall
+                                 : m_craft.type == FleetBoat::Angler ? m_intervals.angler
+                                 : isYacht() ? m_intervals.yacht : m_intervals.cruiser;
+            auto& clock = m_craft.type == FleetBoat::Pilot ? m_craft.pilotDrive.starters : m_starters;
+            clock = interval.schedule(engineCount(m_model), m_starterRandom);
+        } else {
+            m_starters = {};
+            if (m_craft.type == FleetBoat::Pilot) m_craft.pilotDrive.starters = {};
             for (auto& d : m_craft.dynamics.drives) d.rpm = d.command = d.load = d.massFlow = d.exitSpeed = 0;
         }
     }
@@ -6833,6 +6871,9 @@ public:
                                                   : double(m_launchCooling.hot());
         if (name == "engine_heat") return m_craft ? m_craft.cooling[1].heat : m_launchCooling.heat;
         if (name == "engine_rpm") return m_revs.crank[m_craft && m_revs.count() > 1 ? 1 : 0];
+        if (name == "engine_start_gap_ms")
+            return double((m_craft.type == FleetBoat::Pilot ? m_craft.pilotDrive.starters : m_starters).startMs[1]);
+        if (name == "engine_third_gap_ms") return double(m_starters.startMs[2] - m_starters.startMs[1]);
         if (name == "pilot_rpm_port") return m_revs.crank[0];
         if (name == "pilot_rpm_stbd") return m_revs.crank[1];
         if (name == "pilot_shaft_port") return m_craft.type == FleetBoat::Pilot ? pilotShaftRpm(0) : 0.f;
@@ -11240,6 +11281,8 @@ private:
         m_coldBoarding = m_keyOff;
         m_startInGear = false;
         m_revs = {};
+        m_starters = {};
+        if (m_craft.type == FleetBoat::Pilot) m_craft.pilotDrive = {};
     }
     ParkedCraft& parked(int route) { return m_parked[route - CruiserMenu::jet]; }
     std::vector<harbour::Berth> m_moorings;
@@ -13117,7 +13160,7 @@ private:
                     s.outlet += s.axis * TwinDrive::rotorSpacing;
                 s.depth = thrust > 0.f ? m_desc.level + waterAt({s.outlet.x, s.outlet.z}) - s.outlet.y : 0.f;
                 if (isYacht()) s.outlet += glm::vec3(hull[2]) * 5.3f;
-                const float load = thrust * glm::smoothstep(-0.15f, 0.18f, s.depth / size);
+                const float load = m_starters.pending(j) ? 0.f : thrust * glm::smoothstep(-0.15f, 0.18f, s.depth / size);
                 // The bubble stream takes a moment to fill. Cut it immediately if the drive lifts clear.
                 s.drive = load > s.drive ? glm::mix(s.drive, load, fill) : load;
             }
@@ -13169,7 +13212,7 @@ private:
             const unsigned screws = pilot ? PilotDrive::count : bank ? bank : hasSternDrives() ? 2u : 1u;
             for (unsigned i = 0; i < screws; ++i) {
                 auto& phase = i ? m_otherPhases[i - 1] : m_propPhase;
-                const float rpm = pilot || bank ? m_craft.dynamics.drives[i].rpm : engineDemand();
+                const float rpm = pilot || bank ? m_craft.dynamics.drives[i].rpm : m_starters.pending(i) ? 0.f : engineDemand();
                 float step = dt * rpm * propSpeed();
                 if (pilot || bank) {
                     // Stay below half a blade interval even on long frames. The Squall's have four blades too.
@@ -13852,6 +13895,7 @@ private:
                                                 v3(velocity),
                                                 v3(bodies.GetAngularVelocity(m_hull))};
         };
+        if (!m_keyOff && !capsized() && m_craft.type != FleetBoat::Pilot) m_starters.advance(kTick);
         if (!m_craft && m_model == Vessel::Bowrider && !m_strategy) swingLanyard(motion());
         if (!m_strategy) swingAerials(motion());
         if (m_craft.type == FleetBoat::Pilot && !m_strategy && m_sail) {
@@ -13873,6 +13917,8 @@ private:
             if (m_craft) {
                 const float heel = -std::asin(std::clamp((body.rotation * glm::vec3(1, 0, 0)).y, -1.f, 1.f));
                 m_craft.setControls(kTick, m_keyOff ? 0.f : m_throttle, m_rudder, speed, body.angular.y, heel, !m_keyOff);
+                for (unsigned i = 0; i < m_craft.outboardCount(); ++i)
+                    if (m_starters.pending(i)) m_craft.dynamics.drives[i].command = 0.f;
                 // Use each hub and the water height of this physics tick, as BoatDynamics does.
                 if (m_craft.tilt.angle > OutboardTilt::trimRange) {
                     for (unsigned i = 0; i < m_craft.outboardCount(); ++i) {
@@ -13987,7 +14033,8 @@ private:
         const float push = demand * hullSpec().thrust * std::cos(angle) * grip;
         bodies.AddForce(m_hull, -starboard * (across * hullSpec().mass * 3.f * grip));
         if (isYacht()) {
-            bodies.AddForce(m_hull, ahead * push);
+            // The yacht uses a combined thrust estimate. One shaft contributes half.
+            bodies.AddForce(m_hull, ahead * (m_starters.pending(1) ? .5f * push : push));
         } else {
             // The same pivot, propeller centre and axis as the visible leg and its wash.
             // Steering supplies the transverse response below. Resolve the remaining thrust
@@ -13997,6 +14044,7 @@ private:
             const unsigned count = outboard ? 1 : 2;
             float moment = 0;
             for (unsigned i = 0; i < count && push != 0; ++i) {
+                if (m_starters.pending(i)) continue;
                 const glm::mat4 hull(1);
                 const auto hub = outboard ? Bowrider::hubFrame(hull, up, m_rudder)
                                           : TwinDrive::hub(hull, false, i ? 1.f : -1.f, m_rudder, up);

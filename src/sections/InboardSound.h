@@ -35,8 +35,8 @@ struct SportDiesels : saltwind::sport::Sport {
     static constexpr auto file = "sounds/sport-cruiser-engine/I6-";
     static constexpr unsigned count = 2;
 };
-struct PilotMotor : saltwind::pilot::Profile {
-    using Motor = saltwind::pilot::Engine;
+struct PilotMotor : saltwind::pilot::D8 {
+    using Motor = saltwind::pilot::Diesel;
     static constexpr auto file = "sounds/pilot-engine/I6-";
     static constexpr unsigned count = 1;
 };
@@ -50,6 +50,9 @@ struct InboardSource {
     quench::audio::EngineInput input;
     quench::audio::Emitter emitter;
     float gain, distance;
+    unsigned side = 0;
+    bool flybridge = false;
+    std::int64_t startMs = 0;
 };
 
 template<class Profile>
@@ -88,19 +91,34 @@ class InboardSound {
         std::atomic<float> outside{};
         std::array<typename Profile::Motor, count> motors{};
         std::array<Control, count> current{};
-        float perspective = 0;
+        float perspective = 0, inside = 0;
         saltwind::sport::HelmGain helm;
         unsigned clock = 0;
+        std::int64_t starboardWait = 0;
 
-        Bank(const Clips& data, bool start, const Sources& sources, float starterSeconds, int offset) : clips(data) {
+        Bank(const Clips& data, bool start, const Sources& sources, float starterSeconds) : clips(data) {
             setInput(sources);
             perspective = outside.load(std::memory_order_relaxed);
+            if constexpr (pilot) {
+                inside = perspective < 0.f;
+                perspective = std::max(0.f, perspective);
+            }
             for (unsigned i = 0; i < count; ++i) {
                 auto& motor = motors[i];
                 motor.start = {clips[0]->samples.data(), int(clips[0]->frames())};
                 motor.idle = {clips[1]->samples.data(), int(clips[1]->frames())};
                 motor.stop = {clips[2]->samples.data(), int(clips[2]->frames())};
-                if constexpr (count == 2) motor.init(i);
+                if constexpr (count == 2) {
+                    motor.init(i);
+                    if (start) {
+                        // Sport renders both channels together. Use the chosen gap
+                        // at sample precision, including a 40 ms start between ticks.
+                        motor.age = 0;
+                        if (i) starboardWait = sources[i].startMs * (rate / 1000);
+                    }
+                }
+                // PilotDrive starts each emitter on its own crank. Never delay the clip a second time.
+                if constexpr (pilot) motor.init(int(sources[i].side));
                 current[i] = targets[i].get();
                 if (start) {
                     current[i] = {Profile::idle, 0, 0, current[i].wet};
@@ -109,14 +127,20 @@ class InboardSound {
                         motor.read = motor.age = std::clamp(int(starterSeconds * rate), 0, Profile::catchFrame);
                 } else {
                     // Resume an already running bank at its current revs, without cranking.
-                    motor.read = motor.start.frames + ((offset - motor.age) % motor.idle.frames);
+                    // Keep the two idle loops distinct even on a warm boarding.
+                    const int phase = pilot ? int(sources[i].side) * 3408 : -motor.age;
+                    motor.read = motor.start.frames + phase % motor.idle.frames;
                     motor.age = motor.start.frames;
                 }
             }
         }
 
         void setInput(const Sources& sources) {
-            outside.store(1.f - sources[0].input.cabin, std::memory_order_relaxed);
+            // Gale 38 has three paths on one crank clock. The open bridge is between
+            // the wheelhouse (-1) and the stern (+1). Other profiles keep their 0..1 mix.
+            float view = 1.f - sources[0].input.cabin;
+            if constexpr (pilot) view = sources[0].flybridge ? 0.f : view > .5f ? 1.f : -1.f;
+            outside.store(view, std::memory_order_relaxed);
             for (unsigned i = 0; i < count; ++i) {
                 const auto& x = sources[i].input;
                 targets[i].set({x.rpm, x.load, std::abs(x.propRpm), x.propImmersion});
@@ -131,7 +155,7 @@ class InboardSound {
             for (unsigned i = 0; i < count; ++i) {
                 auto& c = current[i];
                 const auto& to = goal[i];
-                if (!starter) {
+                if (motors[i].age >= Profile::catchFrame) {
                     c.rpm += (std::max(Profile::idle, to.rpm) - c.rpm) * .00065f;
                     c.load += ((stop ? 0.f : to.load) - c.load) * .00036f;
                     if constexpr (pilot)
@@ -142,10 +166,15 @@ class InboardSound {
                 c.wet += (to.wet - c.wet) * .00065f;
             }
             const auto& a = current[0];
-            if constexpr (pilot || aircraft) {
+            if constexpr (pilot) {
+                inside += (float(view < 0.f) - inside) * .00065f;
+                perspective += (float(view > 0.f) - perspective) * .00065f;
+                const auto z = motors[0].process(a.rpm, a.shaft, a.load, inside, perspective, stop);
+                return {1.23f * (z.motor + a.wet * z.prop + z.hull)};
+            } else if constexpr (aircraft) {
                 perspective += (view - perspective) * .00065f;
-                const auto z = motors[0].process(a.rpm, aircraft ? a.rpm : a.shaft, a.load, perspective, stop);
-                return {z.motor + (aircraft ? 1.f : a.wet) * z.prop + z.body};
+                const auto z = motors[0].process(a.rpm, a.rpm, a.load, perspective, stop);
+                return {z.motor + z.prop + z.body};
             } else if constexpr (count == 1) {
                 // In neutral the bucket diverts the jet while the pump keeps turning.
                 const auto z = motors[0].process(a.rpm, starter ? 0.f : a.rpm, a.load, stop);
@@ -164,7 +193,15 @@ class InboardSound {
                 if (lag > .5f) lag -= 1.f;
                 if (lag < -.5f) lag += 1.f;
                 const float correction = std::clamp(-44.f * lag, -4.f, 4.f);
-                const auto starboard = motors[1].process(b.rpm + correction, b.shaft, b.load, perspective, stop);
+                // Keep the shared detector and both spatial channels. Until the
+                // second crank starts, leave its tape and filters untouched.
+                const bool waiting = starboardWait > 0;
+                if (waiting) {
+                    if (stop) motors[1].cut = motors[1].stop.frames;
+                    else --starboardWait;
+                }
+                const auto starboard = waiting ? saltwind::sport::Layers{} :
+                    motors[1].process(b.rpm + correction, b.shaft, b.load, perspective, stop);
                 const float rpm = .5f * (a.rpm + b.rpm);
                 const float speed = sat((rpm - Profile::idle) / (Profile::rated - Profile::idle));
                 const float gain = 1.f / std::sqrt(2.f + .49f * smooth((rpm - Profile::idle) / 490.f));
@@ -210,7 +247,7 @@ class InboardSound {
     };
 
 public:
-    void update(Mix& mix, const Sources& sources, float starterSeconds = -1.f, int idleOffset = 0) {
+    void update(Mix& mix, const Sources& sources, float starterSeconds = -1.f) {
         const float distance = sources[0].distance;
         if (distance > 660.f || (!m_bank && distance >= 600.f)) {
             silence(mix);
@@ -250,7 +287,7 @@ public:
                 if (!sound || sound->format.channels != 1 || sound->format.sampleRate != rate ||
                     sound->frames() < 3600) return;
             }
-            m_bank = std::make_shared<Bank>(clips, m_start, sources, starterSeconds, idleOffset);
+            m_bank = std::make_shared<Bank>(clips, m_start, sources, starterSeconds);
             for (unsigned i = 0; i < count; ++i) {
                 m_handles[i] = mix.playGenerator(std::make_shared<Voice>(m_bank, i),
                     {.bus = mix.bus("effects"), .volume = sources[i].gain, .fadeIn = m_start ? 0.f : .12f,

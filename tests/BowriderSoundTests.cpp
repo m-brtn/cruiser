@@ -212,16 +212,15 @@ void bank(unsigned count, float idleRpm, float firingHz, std::size_t stopFrames)
         const auto onset = render(start, Profile::catchFrame + rate / 8);
         const auto first = std::search(onset.begin(), onset.end(), clips[0]->samples.begin(),
                                        clips[0]->samples.begin() + Profile::catchFrame);
-        check(first != onset.end() && (first == onset.begin()) == (i == 0) &&
-                  std::all_of(onset.begin(), first, [](float x) { return x == 0; }),
-              "unchanged starter after a short stagger", i);
+        check(first == onset.begin(), "recorded starter begins when its crank starts", i);
         render(start, rate);
         shutdown(start, 1, stopFrames);
     }
     Source cancelled(clips, true, resting, 1);
     render(cancelled, 128);
     cancelled.setInput({});
-    check(render(cancelled, 128, true).empty(), "key off before the second starter engages");
+    const auto tail = render(cancelled, 1024, true);
+    check(tail.size() == 480, "cancel before or during a crank");
 
     Source raisedMotor(clips, false, {.rpm = idleRpm, .propImmersion = 0}, 1);
     check(rms(render(raisedMotor, rate)) > .01f, "exposed idle on the second drive");

@@ -1,3 +1,4 @@
+#include "EngineStartDelay.h"
 #include "PilotDrive.h"
 
 #include <iostream>
@@ -13,7 +14,32 @@ int main() {
             ++failures;
         }
     };
-    Pilot engine{.age = 0.f};
+    auto parse = [](const char* json) { return demo::EngineStartDelay::parse(*quench::json::parse(json)); };
+    for (auto invalid : {"[]", "[-1]", "[100, 50]", "[1.1]", "[0, null]", "[0,1,2]", "[2147483648]"})
+        check(!parse(invalid), "Reject malformed start delays");
+    std::minstd_rand rng(38), replay(38);
+    check(parse("[0]")->choose(rng) == 0 && parse("[1000]")->choose(rng) == 1000 &&
+          parse("[45,45]")->choose(rng) == 45 && rng == replay, "Fixed delays do not draw a random value");
+    auto range = parse("[1000,1500]");
+    bool low = false, high = false;
+    for (int i = 0; i < 10000; ++i) {
+        const int ms = range->choose(rng);
+        check(ms >= 1000 && ms <= 1500 && ms == range->choose(replay), "Repeatable delays in range");
+        low |= ms == 1000;
+        high |= ms == 1500;
+    }
+    check(low && high, "Both endpoints are possible");
+    const auto triple = parse("[1200,1400]");
+    const auto starts = triple->schedule(3, rng);
+    const int first = triple->choose(replay), second = triple->choose(replay);
+    check(starts.startMs[0] == 0 && starts.startMs[1] == first && starts.startMs[2] == first + second &&
+          rng == replay, "Draw each gap once and accumulate from the last engine");
+    const auto fixed = parse("[1000]")->schedule(3, rng);
+    check(fixed.startMs[2] == 2000 && !fixed.pending(0) && fixed.pending(1), "Fixed spacing across the bank");
+    const auto four = range->schedule(4, rng);
+    for (unsigned i = 1; i < 4; ++i)
+        check(four.startMs[i] - four.startMs[i - 1] == range->choose(replay), "Independent gaps for four engines");
+    Pilot engine;
     Boat boat;
     Pilot::install(boat, .1f);
     check(boat.drives.size() == 2 && boat.foils.size() == 3, "Two propellers, two rudders and a skeg");
@@ -39,11 +65,19 @@ int main() {
         return loads;
     };
 
+    engine.starters = parse("[4000]")->schedule(2, rng);
+    engine.control(boat, 3.9f, 1, 0);
+    check(engine.crank(1, 0) == 0 && other.command == 0, "A long delay keeps the second shaft disengaged");
+    engine.control(boat, .2f, 1, 0);
+    check(engine.crank(1, 0) == 190 && other.command == 0, "Delayed starter runs after four seconds");
+    engine.control(boat, 1.f, 1, 0);
+    check(other.command > 0, "Delayed shaft engages after its own catch");
+    engine.starters = parse("[1000]")->schedule(2, rng);
     for (int i = 0; i < 120; ++i) run(1.f);
     check(d.load == 0.f && d.rpm == 0.f && engine.crank(0, d.rpm) == 190.f, "No thrust while cranking");
     for (int i = 0; i < 10; ++i) run(1.f);
     check(d.load > 0 && other.load == 0, "One engine catches before the other");
-    for (int i = 0; i < 32; ++i) run(0.f);
+    for (int i = 0; i < 144; ++i) run(0.f);
     check(engine.crank(1, other.rpm) > 1100 && other.rpm == 0.f, "A flare in neutral leaves the shaft still");
     for (int i = 0; i < 160; ++i) run(0.f);
     check(engine.crank(0, d.rpm) == 760 && d.load == 0.f, "Settled idle");

@@ -33,6 +33,8 @@ expect engines_running == 0
 expect idle_outlets == 0
 tap I
 wait .5
+expect engines_running == 1
+wait .9
 expect engines_running == 2
 # The hatch goes back and the searchlight comes on.
 expect lid == 0

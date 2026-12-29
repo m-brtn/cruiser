@@ -53,7 +53,7 @@ all 18 outboard clips and the four headers. Omit `--check` to refresh them.
 
 <a id="jet-190-spark-90-sport-cruiser-and-pilot"></a>
 
-## Jet 190, Spark 90, Sport Cruiser and Gale 38
+## Jet 190, Spark 90 and Sport Cruiser
 
 Each [Saltwind collection](https://github.com/m-brtn/saltmarsh/tree/79f3dc1/Library/sounds)
 supplies Start, Idle and Stop for one engine, unchanged at 48 kHz mono PCM16.
@@ -63,15 +63,11 @@ supplies Start, Idle and Stop for one engine, unchanged at 48 kHz mono PCM16.
 | Jet 190 | `jet-190-engine` | `I4-` | Yamaha 1.8 L inline four | 01 |
 | Spark 90 | `spark-90-engine` | `I3-` | Rotax 900 ACE inline three | 01 |
 | Sport Cruiser | `sport-cruiser-engine` | `I6-` | Volvo Penta D6-370 inline six | 02 |
-| Gale 38 | `pilot-engine` | `I6-` | Yanmar 6LY2M inline six | 02 |
 
 Saltwind made the clips for Cruiser: Saltbay with OpenAI Sound and models of the starters,
 engines and hulls. Separate OpenAI Sound studies supply the mechanical textures at 8 kHz.
 The [RPM profiles](https://github.com/m-brtn/saltmarsh/tree/79f3dc1/Library/rpm) model the
-waterjets or propellers and vibration through the mounts. Gale 38 uses its approved inline-six
-Take 02 as a stand-in for the pair of D8s. Each engine has a separate voice, crank and four-blade
-screw. The lower helm uses Helm and the upper station and chase use Outside. The resonances, insulation
-and listening levels are estimates. Sport Cruiser's pressure pulse and filters come from
+waterjets or propellers and vibration through the mounts. The listening levels are estimates. Sport Cruiser's pressure pulse and filters come from
 Quench 0.45.1 EngineSynth, copyright 2026 m-brtn, under the
 [MIT license](../../src/sections/saltwind/rpm/Quench-LICENSE.txt).
 
@@ -84,17 +80,15 @@ peak detector. The game supplies engine speed, shaft speed and load.
 
 ## Gale 38 and Cay 172
 
-The [Saltwind RPM profiles](https://github.com/m-brtn/saltmarsh/tree/79f3dc1f324b7911ac61cf85ccd6e90600a4ad38/Library/rpm)
-and both sets of Start, Idle and Stop clips come from the same revision. The
-[importer](../../tools/assets/import_inboard_sound.py) copies the original 48 kHz mono PCM16
-WAVs, the mechanical textures and the signal processing for the two listening positions.
-Saltwind made the starter engagement and mechanical textures with OpenAI Sound for Cruiser: Saltbay.
-The engine installations are unbranded. The following models guided the sound design.
+The [importer](../../tools/assets/import_inboard_sound.py) copies the original 48 kHz mono
+PCM16 WAVs, textures and signal processing from each Saltwind revision. Saltwind used
+OpenAI Sound for starter engagement and mechanical textures for Cruiser: Saltbay.
 
-- [Gale 38 engine, Take 02](https://github.com/m-brtn/saltmarsh/tree/79f3dc1f324b7911ac61cf85ccd6e90600a4ad38/Library/sounds/pilot-engine)
-  uses `pilot-engine/I6-*.wav`. Each D8 uses one instance of this Yanmar 6LY2M study.
-  **Helm** carries vibration through the wheelhouse in both lower views. **Outside** follows
-  the two screws and their wet exhausts from the flybridge and chase.
+- [Gale 38 Take 01](https://github.com/m-brtn/saltmarsh/tree/fa26a104cc16059ea157116ec4c8eb6d341834f4/Library/sounds/pilot-engine)
+  uses `pilot-engine/I6-*.wav`. The [D8 profile](https://github.com/m-brtn/saltmarsh/blob/fa26a104cc16059ea157116ec4c8eb6d341834f4/Library/rpm/Pilot.cpp)
+  models two Volvo Penta D8-MH 425s, the mounts and the four-blade screws. OpenAI Sound
+  also supplied wet exhaust texture. **Wheelhouse**, **Flybridge** and **Outside** share
+  the same two independent cranks and shaft speeds.
 - [Cay 172 Take 01](https://github.com/m-brtn/saltmarsh/tree/79f3dc1f324b7911ac61cf85ccd6e90600a4ad38/Library/sounds/cay-172-engine)
   uses `cay-172-engine/H4-*.wav`. The reference was a Cessna 172N floatplane with a
   Lycoming O-320-H2AD opposed four and a McCauley 1A175/ETM8042 propeller. **Cockpit**

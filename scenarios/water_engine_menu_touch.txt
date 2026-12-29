@@ -18,7 +18,7 @@ capture opened.png
 touch @motor_key 1 0 30
 wait .1
 expect ignition == 1
-expect engines_running == 3
+expect engines_running == 1
 touch @motor_key
 wait .1
 expect ignition == 0
@@ -31,7 +31,8 @@ expect engines_running == 0
 capture trim.png
 touch @helm_ignition
 wait .2
-expect engines_running == 3
+expect engines_running == 1
+until engines_running == 3 3
 touch @motor_lower 0 0 30
 wait .2
 expect engine_tilt < 2

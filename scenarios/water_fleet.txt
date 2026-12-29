@@ -63,9 +63,11 @@ until fleet_transfer == 0 5
 expect fleet_route == 9
 expect ignition == 0
 expect engines_running == 0
-# The Jet 190 cut ends under the bench, ahead of the low swim step.
-expect cockpit_cut > 3.19
-expect cockpit_cut < 3.21
+# The core ends under the bench. The shelf extends over the sun pad.
+expect cockpit_core_length > 3.19
+expect cockpit_core_length < 3.21
+expect cockpit_cut > 4.10
+expect cockpit_cut < 4.12
 expect cockpit_cut_height > .59
 expect canvas == 0
 tap B
@@ -111,7 +113,8 @@ expect ignition == 0
 expect engines_running == 0
 tap I
 wait .25
-expect engines_running == 2
+expect engines_running == 1
+until engines_running == 2 2
 mark boat_x
 mark boat_yaw
 down W
@@ -135,7 +138,8 @@ expect ignition == 0
 expect engines_running == 0
 tap I
 wait .25
-expect engines_running == 3
+expect engines_running == 1
+until engines_running == 3 3
 down W
 wait 2.45
 expect boat_speed > 1
@@ -162,7 +166,8 @@ expect ignition == 0
 expect engines_running == 0
 tap I
 wait .3
-expect engines_running == 2
+expect engines_running == 1
+until engines_running == 2 2
 # R also stops both engines when returning to the original berth.
 tap R
 wait 0.25

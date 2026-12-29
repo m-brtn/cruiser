@@ -106,7 +106,9 @@ tap I
 wait .08
 capture pickup.png
 wait .85
-expect idle_outlets == 3
+expect idle_outlets == 1
+until idle_outlets == 3 3
+wait .85
 expect water_wakes >= 3
 capture running.png
 camera 7 -10 2.45 -24 -.41 -1394.95
