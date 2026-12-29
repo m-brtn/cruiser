@@ -675,7 +675,9 @@ void BoatShow::Studio::lightPool(const Camera& view, float aspect) {
         strip(1, {-.9f * span, 1.5f, -10.5f}, .6f, 1.1f);
         strip(2, {-3.05f * span, .75f, -9.5f}, .4f, 1.15f);
         strip(3, {-.88f * span, 1.25f, .9f}, .1f, .62f);
-        strip(4, {2.4f, 3.2f, 4.5f}, .8f, 1.25f);
+        // The overhead pass sees the water almost straight down. Catch the
+        // ripples between the two sails as well as through the glass.
+        strip(4, {1.7f, 2.7f, .52f}, 3.2f, 1.1f);
         strip(5, {-3.1f, 1.6f, 1.4f}, .55f, .75f);
         strip(6, {-.62f, .81f, -1.32f}, .24f, .83f);
         strip(7, {1.28f, .5f, -1.04f}, .16f, .69f);

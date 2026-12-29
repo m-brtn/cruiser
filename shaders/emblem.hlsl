@@ -43,15 +43,18 @@ float studioReflection(float3 world, float3 R, float roughness) {
     float2 p = mark.xy - world.xz + R.xz * (4.2 - world.y) / max(.06, R.y);
     p.x += .3 * p.y;
     float2 d = abs(float2(p.x + 1.65, p.x - 2.45));
-    float2 strip = 1 - smoothstep(float2(.035, .14), float2(.14, .3) + roughness, d);
+    const float2 width = float2(.14, .3) + roughness;
+    const float2 spread = max(width, .65 * fwidth(p.x));
+    float2 strip = (1 - smoothstep(float2(.035, .14), spread, d)) * width / spread;
     float panels = dot(strip, float2(1.2, .5)) + .11 * exp2(-.64 * d.y * d.y);
     panels *= smoothstep(.08, .5, R.y) * (1 - smoothstep(3, 5, abs(p.y + 1)));
-    // Narrow white highlights follow the polished shoulder even at grazing angles.
-    float band = abs(dot(R, float3(.51, .85, -.13)) - .33);
-    float fill = .32 * exp2(-20 * band) + 1.65 * (1 - smoothstep(.002,.016,band));
+    // The polish is drawn after TAA. Filter the thin reflection over a pixel
+    // on the rounded shoulder or it breaks into dots as the camera moves.
+    const float band = dot(R, float3(.51, .85, -.13)) - .33;
+    const float footprint = max(.018, .8 * fwidth(band));
+    float fill = .32 * exp2(-20 * abs(band)) + 1.65 * (1 - smoothstep(0, footprint, abs(band))) * .018 / footprint;
     const float ceiling = .025 + .18 * smoothstep(-.25, .85, R.y);
-    const float reflected = ceiling + panels + fill;
-    return reflected;
+    return ceiling + panels + fill;
 }
 
 float2 screen(float3 world) {
@@ -63,43 +66,29 @@ float sceneDepth(float2 uv) {
     return quenchFrame.cameraFwd.w / max(1e-7, depth.SampleLevel(pointClamp, uv, 0));
 }
 
-// A shallow crown on each polished face, in the axes of the Saltwind print.
-// This gives the two faces a slightly different normal even away from the rim.
-// The rear is flat. Heights and slopes are optical estimates in artwork units.
-float3 crown(float2 uv) {
-    const float2 xy = (uv - .5) * float2(1, -1) * extent;
-    const float2 across = normalize(float2(25, -21));
-    const float u = dot(xy, across);
-    float2 offset, slope;
-    if (u < 2.5) {
-        offset = xy - float2(-5, 0);
-        slope = .021 * dot(offset, across) * across + .0016 * offset;
-    } else {
-        offset = xy - float2(10.5, -3.5);
-        slope = offset * float2(.0075, .0045);
-    }
-    return float3(slope, max(0, .54 - .5 * dot(slope, offset)));
-}
-
-// Intersect the actual path with the pool, including rays that reach the water
-// before leaving the glass. The waves are small compared to the studio.
-float3 poolHit(float3 entry, float3 back, float3 outgoing, float height) {
-    float fraction = saturate((entry.y - height) / max(.001, entry.y - back.y));
-    float beyond = clamp((back.y - height) / max(.001, -outgoing.y), 0, 16);
-    return lerp(entry, back, fraction) + outgoing * beyond;
-}
-
-float2 tracePool(float2 here, float3 entry, float3 back, float3 outgoing) {
-    if (dot(outgoing, quenchFrame.cameraFwd.xyz) <= .05) return here;
-    // The sample at the mean waterline gives the wave height along the displaced
-    // sightline. The original, unrefracted depth only decides foreground coverage.
-    const float3 hit = poolHit(entry, back, outgoing, 0);
-    const float3 eye = quenchFrame.cameraPos.xyz;
-    const float scale = sceneDepth(screen(hit)) / max(.01, quenchViewDepth(hit));
-    const float height = clamp(eye.y + (hit.y - eye.y) * scale, -.09, .09);
-    const float2 at = screen(poolHit(entry, back, outgoing, height));
+// A ray leaves a parallel slab in the incident direction, displaced by the
+// distance it travelled inside. Project that offset at the depth of the pool.
+// Limit the projection to the near pool so it stays continuous at the horizon.
+float3 throughGlass(float2 here, float3 entry, float3 ray, float3 travel, float depthBehind) {
+    const float3 exitPoint = entry + travel;
+    const float farSide = quenchViewDepth(exitPoint);
+    const float gap = max(0, depthBehind - farSide);
+    const float run = gap / (1 + gap * .5);
+    const float3 hit = exitPoint + ray * (run / max(.1, dot(ray, quenchFrame.cameraFwd.xyz)));
+    const float2 at = screen(hit);
     const float2 border = min(at, 1 - at);
-    return lerp(here, at, smoothstep(0, .025, min(border.x, border.y)));
+    const float inFrame = smoothstep(0, .035, min(border.x, border.y));
+    const float atDepth = sceneDepth(at);
+    const float eyeHeight = quenchFrame.cameraPos.y;
+    const float sampleHeight = eyeHeight + (hit.y - eyeHeight) * atDepth / max(.01, quenchViewDepth(hit));
+    // Outside the wave envelope the sample can be the dark studio wall.
+    const float water = 1 - smoothstep(.10, .20, abs(sampleHeight));
+    const float clear = smoothstep(0, .06, min(depthBehind, atDepth) - quenchViewDepth(entry));
+    // Blend samples, never coordinates. Compressing the entire offset into
+    // the last few pixels of a shot folds the water back on itself.
+    const float3 straight = pool.SampleLevel(linearClamp, here, 0).rgb;
+    const float3 bent = pool.SampleLevel(linearClamp, at, 0).rgb;
+    return lerp(straight, bent, inFrame * water * clear);
 }
 
 float4 sails_fs(SailVertex i) : SV_Target0 {
@@ -135,42 +124,42 @@ float4 sails_fs(SailVertex i) : SV_Target0 {
     // The side takes its normal where the ray enters the glass, even when
     // the same ray leaves through the adjacent edge before reaching the back.
     float2 edge = (front.rg * 255 - 128) / 127;
+    float2 entryUV = uv;
     [branch] if (front.a < .5 && coverage >= .5) {
         float2 hit = lerp(uv, deepest, (.5 - front.a) / (coverage - front.a));
         float4 side = artwork.SampleGrad(detail, saturate(hit), dx, dy);
         hit = lerp(uv, hit, saturate((.5 - front.a) / max(.001, side.a - front.a)));
+        entryUV = hit;
         edge = (artwork.SampleGrad(detail, saturate(hit), dx, dy).rg * 255 - 128) / 127;
     }
     const float silhouette = saturate(.5 + (coverage - .5) / max(fwidth(coverage), .0001));
     const float2 here = screen(i.world);
-    const float frontDepth = quenchViewDepth(i.world);
+    // A visible return starts behind the print plane. Test coverage against
+    // the actual entry point so a passing crest hides the side as well.
+    const float entryDepth = length((entryUV - uv) * extent) / max(length(view.xy), .001);
+    const float3 entry = i.world + ray * (entryDepth * mark.z);
     const float behind = sceneDepth(here);
-    if (silhouette <= 0 || behind < frontDepth - .002) discard;
+    const float gap = behind - quenchViewDepth(entry);
+    if (silhouette <= 0 || gap <= 0) discard;
 
-    // Even through parallel faces the ray travels sideways inside the glass.
-    // The rounded shoulders also change the direction in which it emerges.
+    // Keep the side and bevel normals local to the polished shoulder. In
+    // particular, a grazing reflection must not black out the entire face.
     const float bevel = 1 - smoothstep(-.02, .54, distance);
-    const float3 face = crown(uv);
-    const float3 n = normalize(float3(lerp(face.xy, edge, bevel), 1.001 - bevel));
-    const float ior = 1.5;
-    const float3 inside = refract(-view, n, 1 / ior);
-    const float path = (mark.w + face.z * (1 - bevel)) / max(.28, -inside.z);
-    const float2 exitUV = uv + path * float2(inside.x, -inside.y) / extent;
-    const float4 rear = artwork.SampleGrad(detail, exitUV, dx, dy);
-    const float rim = 1 - smoothstep(.01, .16, (rear.a - .5) * 3.2);
-    const float2 rearEdge = (rear.rg * 255 - 128) / 127;
-    const float3 rearNormal = normalize(float3(rearEdge * rim, rim - 1.001));
-    const float3 through = refract(inside, -rearNormal, ior);
-    const float3 exitPoint = i.world + mul(axes, inside) * (path * mark.z);
-    const float2 sampleUV = tracePool(here, i.world, exitPoint, mul(axes, through));
-    const float3 transmitted = pool.SampleLevel(linearClamp, sampleUV, 0).rgb;
+    const float3 n = normalize(float3(edge * bevel, 1.001 - bevel));
+    const float3 inside = refract(-view, float3(0, 0, 1), 1 / 1.5);
+    const float path = max(0, mark.w - entryDepth * view.z) / -inside.z;
+    const float3 travel = mul(axes, inside) * (path * mark.z);
+    const float3 transmitted = throughGlass(here, entry, ray, travel, behind);
 
-    // A ray beyond the critical angle sees the studio in the glass instead of the pool.
-    const float internal = 1 - smoothstep(.745, .79, dot(inside, rearNormal));
+    const float2 exitUV = entryUV + path * float2(inside.x, -inside.y) / extent;
+    const float4 rear = artwork.SampleGrad(detail, exitUV, dx, dy);
+    const float rim = 1 - smoothstep(-.09, .18, (rear.a - .5) * 3.2);
     const float fresnel = .077 + .923 * pow(1 - saturate(dot(n, view)), 5);
     const float3 reflected = reflect(ray, mul(axes, n));
-    const float light = studioReflection(i.world, reflected, front.b * .43);
-    const float3 colour = lerp(transmitted, light.xxx, lerp(fresnel, 1, internal));
-    return float4(colour * silhouette, silhouette);
+    const float light = studioReflection(entry, reflected, front.b * .43);
+    const float reflection = lerp(fresnel, 1, rim * .48);
+    const float3 colour = lerp(transmitted, light.xxx, reflection);
+    const float opacity = silhouette * smoothstep(0, .012, gap);
+    return float4(colour * opacity, opacity);
 }
 #endif
