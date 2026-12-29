@@ -101,6 +101,7 @@ private:
 
     quench::ui::TextStyle type(float size, const quench::ui::Color& color) const;
     void drawTitle(quench::ui::Canvas& canvas, glm::vec2 top, std::string_view text) const;
+    void drawBack(quench::ui::Canvas& canvas, const quench::ui::Rect& button) const;
     void drawMenu(quench::ui::Canvas& canvas);
     void layoutConditions(quench::ui::Rect area);
     void drawConditions(quench::ui::Canvas& canvas);
@@ -158,8 +159,7 @@ private:
     quench::gpu::Texture m_blank, m_makers, m_swatches, m_behind;
     quench::gpu::Texture m_previous;
     float m_crossing = 1;
-    bool m_returning = false;
-    std::array<quench::gpu::Texture, 3> m_weatherTiles;
+    float m_drift = 1; // Chart direction, or zero for a stationary change of weather.
     glm::uvec2 m_pixels{0};
 
     quench::ui::FontId m_font = 0;

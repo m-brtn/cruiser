@@ -120,6 +120,12 @@ float4 menu_fs(FullscreenOut vin) : SV_Target0 {
     if (seen.y < -1.5) {
         float2 offset = vin.uv - float2(.56, .54);
         float gain = (1 - .85 * dot(offset, offset)) * seen.x;
+        if (seen.y < -2.5) {
+            // Hold the white title and symbols against a sunlit sky.
+            float2 d = max(abs(px - chart.xy) - chart.zw, 0);
+            float2 title = max(abs(px - pill.xy) - pill.zw, 0);
+            gain *= 1 - .38 * exp2(-36 * min(dot(d, d), dot(title, title)) / (screen.y * screen.y));
+        }
         return float4(compareWhite(game.SampleLevel(linearClamp, vin.uv, 0).rgb * shade(gain), px), 1);
     }
     if (seen.y < 0) {
@@ -172,6 +178,9 @@ Texture2D<float4> outgoing : QUENCH_TEXTURE(0);
 SamplerState edge : QUENCH_SAMPLER(0);
 
 float4 dissolve_fs(FullscreenOut vin) : SV_Target0 {
+    // The sea stays registered to the horizon as the weather changes.
+    if (motion.y == 0)
+        return float4(outgoing.SampleLevel(edge, vin.uv, 0).rgb, 1 - motion.x);
     // Drift into the cut. Only the backdrop moves, never the buttons or the pointer.
     const float2 focus = float2(.5 + .32 * motion.y, .46);
     const float2 uv = lerp(vin.uv, focus, .09 * motion.x);

@@ -39,8 +39,11 @@ until show_time >= 9.5 30
 capture bowrider_stern.png
 click @next
 wait .05
-until show_time >= .4 60
 expect menu_boat == 4
+expect menu_dissolve == 0
+until show_ready == 1 60
+expect show_boat == 4
+until show_time >= .4 60
 expect show_lamps == 26
 until menu_transition == 1 2
 capture squall_opening.png
