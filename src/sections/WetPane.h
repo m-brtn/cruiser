@@ -66,6 +66,7 @@ public:
         P wind{};                  // m/s along the pane
         float rain = 0, spray = 0; // mm of water a second on the pane
         float into = 0;            // m/s against the pane
+        float runoff = 0;          // mm³/s that run over its upper edge at each of a few places
         P still{}, half{1, 1};     // where that air comes to rest, and from there to the edge of the whole front, m
         // It parts there and runs out to the sides and up, the faster the nearer it comes to the edge. The shape is
         // that of the flow before a flat plate, its strength is an estimate.
@@ -107,7 +108,8 @@ public:
     }
 
     WetPane() = default;
-    explicit WetPane(std::span<const P> outline) : m_outline(outline.begin(), outline.end()) {
+    explicit WetPane(std::span<const P> outline, std::uint32_t seed = 0)
+        : m_outline(outline.begin(), outline.end()), m_seed(0x5eed + 7919u * seed) {
         m_low = m_high = m_outline.front();
         float twice = 0;
         for (std::size_t i = 0; i < m_outline.size(); ++i) {
@@ -121,6 +123,7 @@ public:
         m_rows = int(std::ceil((m_high.y - m_low.y) / cell));
         m_cells.assign(std::size_t(m_columns * m_rows), {});
         m_inside.resize(m_cells.size());
+        m_owedRunoff.assign(std::size_t(std::max(2, int(std::round((m_high.x - m_low.x) / .19f)))), 0.f);
         for (int y = 0; y < m_rows; ++y)
             for (int x = 0; x < m_columns; ++x) m_inside[index(x, y)] = holds(middle(x, y));
     }
@@ -157,6 +160,7 @@ public:
         m_carried = {};
         m_foot = 0;
         m_sheet = m_owedRain = m_owedSpray = 0;
+        std::fill(m_owedRunoff.begin(), m_owedRunoff.end(), 0.f);
         m_quiet = 100.f;
         m_ran = {};
         m_landed = m_drained = m_dried = 0;
@@ -251,6 +255,7 @@ private:
     int m_arc = none; // the last link of the stream that the foot draws
     std::uint32_t m_arcSeed = 0;
     float m_left = 0, m_sheet = 0, m_owedRain = 0, m_owedSpray = 0;
+    std::vector<float> m_owedRunoff;     // mm³ at each of the places where the roof drips on it
     float m_quiet = 100.f;               // s since the last of a sea came over
     std::vector<char> m_torn;            // where it has torn and left its drops
     std::vector<float> m_tears, m_gives; // mm of it at which it tears, and what a cell hands on
@@ -474,10 +479,35 @@ private:
         };
         shower(m_owedRain, air.rain, .5f, .62f, 4.6f, any);
         shower(m_owedSpray, std::min(air.spray, .05f), .3f, .45f, 5.f, any);
+        if (air.runoff > 0) drip(air.runoff);
         if (m_sheet > 0)
             drain(wave > 0);
         else
             m_ran = {};
+    }
+
+    // What a roof sheds comes over the upper edge in portions, here more and there less, and never twice at the same
+    // spot: water that kept running from one place stood on the glass like a wire. The portions and the places, about
+    // one to 19 cm, are estimates.
+    void drip(float runoff) {
+        const float lanes = float(m_owedRunoff.size());
+        for (std::size_t k = 0; k < m_owedRunoff.size(); ++k) {
+            const float own = patch(P(float(k) * 7.3f + .37f, .61f)),
+                        pulse = patch(P(float(k) * 3.1f + .5f, m_time * .7f));
+            float& owed = m_owedRunoff[k];
+            owed += runoff * tick * std::max(1.f + .6f * own + 1.3f * pulse, 0.f);
+            if (owed < 0) continue;
+            const float portion = 18.f + 60.f * chance() * chance(); // mm³
+            owed -= portion;
+            P at(glm::mix(m_low.x, m_high.x, (float(k) + .5f + 1.1f * (chance() - .5f)) / lanes),
+                 m_high.y - .5f * cell);
+            while (at.y > m_low.y && !inside(at)) at.y -= cell;
+            m_landed += portion;
+            if (inside(at))
+                put(at, portion);
+            else
+                m_drained += portion;
+        }
     }
 
     // The strip behind a blade closes slowly while a sea still pours over it: the rubber and the air it drags along

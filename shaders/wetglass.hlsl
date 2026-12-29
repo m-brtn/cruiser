@@ -1,4 +1,4 @@
-// Water on a windscreen: src/sections/WetGlass.h. Three steps. The drops that src/sections/WetPane.h follows and the fine
+// Water on a windscreen and on side windows: src/sections/WetGlass.h. Three steps. The drops that src/sections/WetPane.h follows and the fine
 // ones between them are drawn into a map of the water's height, in metres of the pane. The panes are then drawn over the
 // finished picture and bend what is behind them: every drop is a small lens, a trail a smooth strip, a wiped place clear.
 #include "quench/Bindings.hlsli"
@@ -12,7 +12,7 @@ cbuffer Wet : QUENCH_UNIFORM(1) {
     float4 more;    // mm of a sea on it where it stands highest, s, first drop, m of a texel of the height map
     float4x4 frame; // from the pane's metres (across, up, off the glass) to the world
     float4 corners[2];
-    float4 view;    // size of the picture, its aspect ratio times the focal length in pixels, how much of it shows
+    float4 view;    // x: 1 over the cells of the atlas up, z: the focal length in pixels, w: how much of it shows
     float4 sweep;   // m: the reach of the arm that swings the blade, where across the pane it swings from, how far a sea has run
 };
 
@@ -224,7 +224,7 @@ float4 wetLook(float2 uv, float pixel) {
     // Water stands no steeper on the glass than it meets it.
     slope *= min(1.0, 0.85 / max(length(slope), 1e-4));
     const float2 of = (uv - room.xy) / 0.005;
-    const float4 state = wetState.SampleLevel(wetStateSmooth, float2((clamp(of.x, 0.5, grid.x - 0.5) + grid.w) / grid.z, of.y / grid.y), 0.0);
+    const float4 state = wetState.SampleLevel(wetStateSmooth, float2((clamp(of.x, 0.5, grid.x - 0.5) + grid.w) / grid.z, clamp(of.y, 0.5, grid.y - 0.5) * view.x), 0.0);
     const float sea = more.x * state.a; // mm of it here
     float cover = water.y, blur = 0.0;
     // What a blade leaves is thinner than a hair and gone within a second. It lies in lines along its way.
@@ -315,7 +315,7 @@ float4 pane_fs(GlassVaryings v) : SV_Target0 {
     const float2 dx = ddx(v.uv), dy = ddy(v.uv);
     const float pixel = max(length(dx), length(dy));
     const float2 of = (v.uv - room.xy) / 0.005;
-    const float smear = wetState.SampleLevel(wetStateSmooth, float2((clamp(of.x, 0.5, grid.x - 0.5) + grid.w) / grid.z, of.y / grid.y), 0.0).b;
+    const float smear = wetState.SampleLevel(wetStateSmooth, float2((clamp(of.x, 0.5, grid.x - 0.5) + grid.w) / grid.z, clamp(of.y, 0.5, grid.y - 0.5) * view.x), 0.0).b;
     if (more.x <= 0.004 && smear <= 0.02 &&
         wetHeight.SampleLevel(wetSmooth, v.uv * place.xy + place.zw, max(log2(pixel / more.w), 0.0) + 1.5).y < 0.002)
         discard;

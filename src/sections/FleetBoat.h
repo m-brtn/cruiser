@@ -118,7 +118,7 @@ struct FleetBoat {
     OutboardTilt tilt; // Power trim and tilt of the outboards, which move together.
     RoofHatch hatch;   // The Squall's, closed when she is launched.
     ScreenWipers wipers; // Hers too, parked when she is launched.
-    bool liveGlass = false; // The water on her windscreen is drawn by WetGlass.h.
+    bool liveGlass = false; // The water on her windscreen and side windows is drawn by WetGlass.h.
     RadioCord cord;    // The lead of her radio, which swings with the boat.
     std::optional<V> cordPace; // of its hook at the last tick
     AnchorGear anchor;  // The Squall's, stowed when she is launched.
@@ -945,9 +945,9 @@ struct FleetBoat {
         for (const auto id : models[lod])
             if (id) assets.setInstanceColor(id, glm::vec4(1), custom);
         if (type != Squall || !liveGlass) return;
-        const auto dry = boatlamps::custom(boatwater::Coat{}.custom(), lamps, boatlamps::turn(hull));
-        for (int i : {int(Rib::PortScreen), int(Rib::StarboardScreen)})
-            if (const auto id = models[lod][Gear + i]) assets.setInstanceColor(id, glm::vec4(1), dry);
+        custom.z = -1.f - custom.z; // hull.hlsl leaves these panes alone
+        for (int i = Rib::PortSash; i <= Rib::StarboardScreen; ++i)
+            if (const auto id = models[lod][Gear + i]) assets.setInstanceColor(id, glm::vec4(1), custom);
     }
 
     void placeSquall(Assets& assets, const M& hull, bool cut, const Rider& rider) {

@@ -1,6 +1,7 @@
 #pragma once
 
 // Draws the water on the panes that people look through (WetPane.h) over the finished picture: shaders/wetglass.hlsl.
+#include "SideGlass.h"
 #include "WetPane.h"
 
 #include <demo_wetglass_shaders.h>
@@ -12,6 +13,7 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec4.hpp>
 
+#include <algorithm>
 #include <array>
 #include <bit>
 #include <cmath>
@@ -22,21 +24,31 @@ class WetGlass {
 public:
     using P = glm::vec2;
     using V4 = glm::vec4;
-    static constexpr int panes = 2;
-    static constexpr float texel = .0006f; // m, of the map of heights
+    static constexpr int front = 2, panes = front + SideGlass::panes;
 
     struct Pane {
         WetPane water;
         std::array<P, 4> corners{}, clear{}; // its outline, and what one sees through from the inside
         glm::mat4 frame{1.f};                // from its metres to the world
-        P sweep{1.f, 0.f}; // m: the reach of the arm of its wiper, where across the pane that swings from
+        P sweep{1.f, 0.f};        // m: the reach of the arm of its wiper, where across the pane that swings from
+        float texel = .0006f;     // m, of the map of heights
+        glm::uvec2 at{};          // its place in that map
+        std::uint32_t column = 0; // its first in the map of cells
+        glm::uvec2 texels() const {
+            return glm::uvec2(glm::ceil(glm::vec2(water.columns(), water.rows()) * (WetPane::cell / texel)));
+        }
     };
     std::array<Pane, panes> pane;
     float shows = 0.f; // 0: not drawn
     float clock = 0.f; // s
 
-    void fit(int i, const std::array<P, 4>& corners, const std::array<P, 4>& clear, P sweep) {
-        pane[std::size_t(i)] = {WetPane(corners), corners, clear, glm::mat4(1.f), sweep};
+    void fit(int i, const std::array<P, 4>& corners, const std::array<P, 4>& clear, P sweep, float texel = .0006f) {
+        auto& p = pane[std::size_t(i)];
+        p.water = WetPane(corners, std::uint32_t(i));
+        p.corners = corners;
+        p.clear = clear;
+        p.sweep = sweep;
+        p.texel = texel;
     }
     bool ready() const { return !m_failed && pane[0].water.columns() > 0; }
 
@@ -47,27 +59,30 @@ public:
         if (!depth || !any(depth.desc.usage & TextureUsage::Sampled)) return;
         if (!make(device, c.colorFormat, c.width, c.height)) return;
         std::array<std::uint32_t, panes> count{};
-        if (!upload(c.commands, count)) return;
+        std::array<bool, panes> seen;
+        for (int i = 0; i < panes; ++i) seen[std::size_t(i)] = inView(pane[std::size_t(i)], c.frame.viewProjStable);
+        if (std::none_of(seen.begin(), seen.end(), [](bool v) { return v; })) return;
+        if (!upload(c.commands, count, seen)) return;
 
         std::array<Block, panes> blocks;
         for (int i = 0; i < panes; ++i) {
             const auto& p = pane[std::size_t(i)];
             auto& b = blocks[std::size_t(i)];
             const auto low = p.water.low();
-            const P scale = 1.f / (texel * P(m_mapSize));
-            b.place = V4(scale, P(float(i * (m_paneSize.x + kGap) + 4u), 4.f) / P(m_mapSize) - low * scale);
+            const P scale = 1.f / (p.texel * P(m_mapSize));
+            b.place = V4(scale, P(p.at) / P(m_mapSize) - low * scale);
             b.room = V4(low, float(p.water.columns()) * WetPane::cell, float(p.water.rows()) * WetPane::cell);
-            b.grid = V4(p.water.columns(), p.water.rows(), m_cellSize.x, i * p.water.columns());
-            b.more = V4(p.water.sheet(), clock, i * int(kDrops), texel);
+            b.grid = V4(p.water.columns(), p.water.rows(), m_cellSize.x, p.column);
+            b.more = V4(p.water.sheet(), clock, i * int(kDrops), p.texel);
             b.frame = p.frame;
             const bool within =
                 glm::dot(glm::vec3(c.frame.cameraPos) - glm::vec3(p.frame[3]), glm::vec3(p.frame[2])) < 0.f;
-            const auto& seen = within ? p.clear : p.corners;
-            b.corners = {V4(seen[0], seen[1]), V4(seen[2], seen[3])};
+            const auto& open = within ? p.clear : p.corners;
+            b.corners = {V4(open[0], open[1]), V4(open[2], open[3])};
             const float focal = .5f * float(c.height) *
                                 glm::length(glm::vec3(c.frame.viewProjStable[0][1], c.frame.viewProjStable[1][1],
                                                       c.frame.viewProjStable[2][1]));
-            b.view = V4(1.f / float(c.width), 1.f / float(c.height), focal, shows);
+            b.view = V4(1.f / float(m_cellSize.y), 0.f, focal, shows);
             b.sweep = V4(p.sweep, p.water.ran());
         }
         c.commands.beginTiming("wet_glass");
@@ -75,6 +90,7 @@ public:
             auto pass = c.commands.beginRenderPass(
                 ColorTarget{.texture = m_heights, .load = LoadOp::Clear, .clear = {0, 0, 0, 0}});
             for (int i = 0; i < panes; ++i) {
+                if (!seen[std::size_t(i)]) continue;
                 pass.bindPipeline(m_fine);
                 pass.bindSampler(quench::ShaderStage::Fragment, 0, {m_cells, m_point});
                 pass.pushUniforms(quench::ShaderStage::Vertex, 1, blocks[std::size_t(i)]);
@@ -100,7 +116,9 @@ public:
             pass.bindSampler(quench::ShaderStage::Fragment, 3, {m_behind, m_smooth});
             pass.pushUniforms(quench::ShaderStage::Vertex, 0, c.frame);
             pass.pushUniforms(quench::ShaderStage::Fragment, 0, c.frame);
-            for (const auto& b : blocks) {
+            for (int i = 0; i < panes; ++i) {
+                if (!seen[std::size_t(i)]) continue;
+                const auto& b = blocks[std::size_t(i)];
                 pass.pushUniforms(quench::ShaderStage::Vertex, 1, b);
                 pass.pushUniforms(quench::ShaderStage::Fragment, 1, b);
                 pass.draw(6);
@@ -111,6 +129,7 @@ public:
 
 private:
     static constexpr std::uint32_t kGap = 16; // texels between the panes in the map
+    static constexpr std::uint32_t kWidest = 3072;
     static constexpr std::uint32_t kDrops =
         std::uint32_t(WetPane::most + WetPane::links) + 256u; // of a pane, with its streams and the water at its blade
     struct Drop {
@@ -128,17 +147,30 @@ private:
     quench::gpu::Buffer m_drops;
     quench::gpu::TransferBuffer m_staging;
     quench::gpu::Sampler m_point, m_smooth;
-    glm::uvec2 m_paneSize{}, m_mapSize{}, m_cellSize{}, m_behindSize{};
+    glm::uvec2 m_mapSize{}, m_cellSize{}, m_behindSize{};
     bool m_failed = false;
     std::vector<P> m_places; // of the links, as they are drawn
     std::vector<float> m_widths, m_heightsOf;
     std::vector<int> m_from; // the link before each
 
-    bool upload(quench::gpu::CommandBuffer& commands, std::array<std::uint32_t, panes>& count) {
+    static bool inView(const Pane& p, const glm::mat4& clip) {
+        glm::vec3 low(1e9f), high(-1e9f);
+        for (const auto& corner : p.corners) {
+            const V4 at = clip * (p.frame * V4(corner, 0, 1));
+            if (at.w < .05f) return true; // beside the eye
+            low = glm::min(low, glm::vec3(at) / at.w);
+            high = glm::max(high, glm::vec3(at) / at.w);
+        }
+        return high.x > -1.f && low.x < 1.f && high.y > -1.f && low.y < 1.f;
+    }
+
+    bool upload(quench::gpu::CommandBuffer& commands, std::array<std::uint32_t, panes>& count,
+                const std::array<bool, panes>& seen) {
         using namespace quench::gpu;
         const auto bytes = m_staging.map(true);
         if (bytes.empty()) return false;
         for (int i = 0; i < panes; ++i) {
+            if (!seen[std::size_t(i)]) continue;
             const auto& water = pane[std::size_t(i)].water;
             auto* to = reinterpret_cast<Drop*>(bytes.data()) + std::size_t(i) * kDrops;
             std::uint32_t n = 0;
@@ -236,13 +268,15 @@ private:
         }
         auto* cells = reinterpret_cast<std::uint8_t*>(bytes.data()) + panes * kDrops * sizeof(Drop);
         for (int i = 0; i < panes; ++i) {
+            if (!seen[std::size_t(i)]) continue;
             const auto& water = pane[std::size_t(i)].water;
             const auto from = water.cells();
             const float thick = water.sheet() > 0 ? 1.f / water.sheet() : 0.f;
             for (int y = 0; y < water.rows(); ++y)
                 for (int x = 0; x < water.columns(); ++x) {
                     const auto& cell = from[std::size_t(y * water.columns() + x)];
-                    auto* out = cells + 4 * (std::size_t(y) * m_cellSize.x + std::size_t(i * water.columns() + x));
+                    auto* out =
+                        cells + 4 * (std::size_t(y) * m_cellSize.x + pane[std::size_t(i)].column + std::size_t(x));
                     const auto byte = [](float v) { return std::uint8_t(std::clamp(v, 0.f, 1.f) * 255.f + .5f); };
                     out[0] = byte(cell.beads / 1.5f);
                     out[1] = byte(cell.wet);
@@ -252,10 +286,12 @@ private:
         }
         m_staging.unmap();
         auto copy = commands.beginCopyPass();
+        bool first = true;
         for (int i = 0; i < panes; ++i)
             if (count[std::size_t(i)] > 0) {
                 const auto at = std::uint32_t(std::size_t(i) * kDrops * sizeof(Drop));
-                copy.upload(m_staging, at, m_drops, at, count[std::size_t(i)] * std::uint32_t(sizeof(Drop)), i == 0);
+                copy.upload(m_staging, at, m_drops, at, count[std::size_t(i)] * std::uint32_t(sizeof(Drop)), first);
+                first = false;
             }
         copy.upload(m_staging, std::uint32_t(panes * kDrops * sizeof(Drop)), TextureRegion{.texture = m_cells}, true);
         return true;
@@ -297,11 +333,21 @@ private:
             m_behind = {};
         }
         if (!m_heights) {
-            glm::ivec2 most(0);
-            for (const auto& p : pane) most = glm::max(most, glm::ivec2(p.water.columns(), p.water.rows()));
-            m_paneSize = glm::uvec2(glm::ceil(glm::vec2(most) * (WetPane::cell / texel)));
-            m_mapSize = {panes * (m_paneSize.x + kGap), m_paneSize.y + 8u};
-            m_cellSize = {std::uint32_t(panes * most.x), std::uint32_t(most.y)};
+            // The windscreen in the first row, the windows of a side in each of the others.
+            m_mapSize = m_cellSize = {};
+            glm::uvec2 at(0);
+            std::uint32_t row = 0;
+            for (auto& p : pane) {
+                const auto size = p.texels() + kGap;
+                if (at.x + size.x > kWidest) at = {0, at.y + row}, row = 0;
+                p.at = at + 4u;
+                at.x += size.x;
+                row = std::max(row, size.y);
+                m_mapSize = glm::max(m_mapSize, glm::uvec2(at.x, at.y + row));
+                p.column = m_cellSize.x;
+                m_cellSize = {m_cellSize.x + std::uint32_t(p.water.columns()),
+                              std::max(m_cellSize.y, std::uint32_t(p.water.rows()))};
+            }
             if (!keep(m_heights, device.createTexture({.format = TextureFormat::Rg16Float,
                                                        .usage = TextureUsage::Sampled | TextureUsage::ColorTarget,
                                                        .width = m_mapSize.x,
