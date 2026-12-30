@@ -1,4 +1,4 @@
-# The Southwest Keys outside Great Bay. Use --isles at a wide aspect ratio.
+# The South Keys across the mouth of Great Bay. Use --isles at a wide aspect ratio.
 section isles
 windows off
 set cruise day
@@ -11,49 +11,45 @@ set scale 1
 set departure Day
 set freeze 1
 set clock .5
-set drone -2510,980,520,348,-46,55
+set drone 300,700,1500,358,-14,60
 wait .35
 until assets_loading == 0 60
 until bay_ready == 1 60
+wait .6
+capture ring.png
+
+set drone -300,900,-3000,172,-24,60
 wait .35
-capture bank.png
-
-set drone -1320,160,-963,261,-16,48
-wait .2
+until assets_loading == 0 60
 until bay_ready == 1 60
-wait .3
-capture passage.png
+wait .6
+capture from-bay.png
 
-set drone -1442,39,-1009,268,-11,48
-wait .2
+set drone 350,330,-1900,215,-22,60
+wait .35
+until assets_loading == 0 60
 until bay_ready == 1 60
-wait .3
-capture spit.png
+wait .6
+capture west-islands.png
 
-set drone -1960,2.4,-810,313,1,39
-wait .2
+set drone -330,12,-1480,95,1,60
+wait .35
+until assets_loading == 0 60
 until bay_ready == 1 60
-wait .3
-capture from-water.png
+wait .6
+capture lee.png
 
-set drone -2630,8,-570,330,-1,42
-wait .2
+set drone 1410,9,-1545,150,5,55
+wait .35
+until assets_loading == 0 60
 until bay_ready == 1 60
-wait .3
-capture palms.png
+wait .6
+capture cliff.png
 
-set drone -2157,1.9,-815,315,2,43
-wait .2
+set drone -1000,6,-1900,150,2,60
+wait .35
+until assets_loading == 0 60
 until bay_ready == 1 60
-wait .3
-capture mangroves.png
-
-set departure Sunset
-set freeze 1
-set clock 2.7
-set drone -1615,2,-922,285,1,44
-wait .2
-until bay_ready == 1 60
-wait .3
-capture last-light.png
+wait .6
+capture way-in.png
 quit

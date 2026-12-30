@@ -847,9 +847,9 @@ the scene under and above it, and draws what stands in the vapour.
   bottom. Check rain, snow, storm waves and the return to studio lighting. Run `menu_conditions`,
   `menu_touch`, `menu_touch_landscape`, `isles_water_map` and `water_distance`.
   Keep the low morning layer visible from the aircraft and only a trace in clear daylight.
-- Keep the Southwest Keys on Great Bay's survey with their Highland planting. Archipelago has its
-  own shelf and Strand Key. After changing either shore run `menu_map` and `menu_archipelago`.
-  Inspect [the passes and bare sand](scenarios/isles_keys.txt) from the air and at helm height.
+- The South Keys belong to Great Bay's survey. They stand on the ridge between the arms of the bay (`Spine` in Saltwind's
+  `Library/greatbay.cpp`), or they look strewn there without a reason. Archipelago has its own shelf and Strand Key. After changing either shore run `menu_map` and `menu_archipelago`.
+  Inspect [the islands and the gaps between them](scenarios/isles_keys.txt) from the air and at helm height.
   Changes to a summit station need all four Saltwind levels. Keep the two fence lines in
   `SummitSites.h` aligned with Saltwind's `Library/summit_sites.py` for grading, vegetation and contact.
   Match foundations, gallery, dishes and lens centres in `BaySummits.h`. A beacon has one lens and one

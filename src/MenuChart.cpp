@@ -404,7 +404,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
                              .shadowColor = rgb(0, .45f)};
     };
     const Point marker = project(berth);
-    const Point keys = project(harbour::southwestKeys);
+    const Point keys = project(harbour::southKeys);
     const bool showKeys = area == 0 && visible[Places] && !panelOpen &&
                           keys.x > c.safe().min.x + 82 * u && keys.x < c.safe().max.x - 134 * u &&
                           keys.y > titleBottom && keys.y < std::min(actionsTop, c.safe().max.y - (pad ? 114 : 62) * u) &&
@@ -461,7 +461,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         }
     }
     if (area == 0 && visible[Places]) {
-        if (showKeys) c.text(keys, type(15, white), "Southwest Keys", {.5f, .5f});
+        if (showKeys) c.text(keys, type(15, white), "South Keys", {.5f, .5f});
         const auto light = lighthouse();
         c.circle(light, 6 * u, ink);
         c.circle(light, 3 * u, rgb(0xffdf95));

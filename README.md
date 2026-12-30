@@ -432,7 +432,7 @@ shots play. The chart uses a short moving dissolve.
   name centred in the lighter stripe. Apex pairs the dark window pillar colour with
   turquoise lettering. Mint uses the factory stripe colour with the original dark lettering.
   Only the rigid sides below the windows change. The inflatable collar keeps its factory rubber and registration.
-- **Select Scene** offers three maps. **Great Bay** includes the high island and the Southwest Keys.
+- **Select Scene** offers three maps. **Great Bay** includes the high island and the South Keys.
   **Archipelago** opens on the small keys around Strand Key. **City** starts in the home lagoon.
   Use the same arrows as in Select Boat, the Left and Right keys or the D-pad
   to cycle through the [maps](src/MenuChart.cpp). Hovering leaves the map, zoom and marker in place.
@@ -639,12 +639,13 @@ stands on the western point of the mouth, and buoys mark the way in with green t
 craft start just inside the mouth, off its eastern headland and some 200 m from the woods. Take the Cay 172 for the
 mountains, the Jet 190 or the Bowrider for the beaches and the Squall 33 to cross the bay in three minutes.
 
-On the chart look southwest of the lighthouse for **Southwest Keys**. Pick the water at the
-centre of the name to start facing west along the passage. A bank follows the outer coast
-around the western headland. Twenty-two wooded cays rise from it. The long southern hook shelters
-the first lagoon. Ten sand spits and six crescent beaches break up the tree line. At X −1580, Z −1040
-a straight run leads west for a kilometre between the bank and the high island. The relief and planting
-come from Saltwind's Highland survey. See the [views from the water and above](scenarios/isles_keys.txt).
+The **South Keys** close the ring on its open side: five islands and two rocks on the curve between the two arms. The largest is
+690 m long and 101 m high. They are what the sea has left of the southern rim. The buoyed way in passes the lighthouse in 13 m of water. A second one,
+23 m deep, lies in the middle, where the river of the valley ran out. Pick the water at the name on the chart to start in the lee of the
+islands. See the [views from the water and above](scenarios/isles_keys.txt).
+
+The shores differ with the rock, the slope behind them and the waves. Cliffs go down into 10 to 14 m of water. In the shelter the
+forest reaches the water. Broad beaches with open wood and small plains lie in the coves. The relief and planting come from Saltwind's Highland survey.
 
 Look north from the middle of Great Bay for the [two mountain stations](scenarios/isles_summits.txt).
 Two white radar domes and a relay tower stand on the 744 m summit on the seaward side of the
@@ -668,7 +669,7 @@ in **Dawn** can also bring a thicker bank at any hour.
 The water of the bay follows its depth and the place. Up to 4 m deep each water preset has its own colour. From there to 26 m
 the suspended matter settles, so the channels turn blue and the shallows stand out around the islands. How far a preset turns is
 `LookPreset::clears`: Strait changes most, Silty and Clear least. Streams stain the head of the west arm green and
-bring pale silt into that of the east arm. The yard stirs its basin. The Southwest Keys have the clearest water. Fly up with **U**
+bring pale silt into that of the east arm. The yard stirs its basin. The South Keys have the clearest water. Fly up with **U**
 to see it all at once. The six regions are in `WaterSection::bayWater`. Their extent and strength and the change with the depth are
 visual estimates. They stay in place as the camera moves. Light, reflections and
 the length of the view through water still change with the angle. The murkiness control scales the whole map.

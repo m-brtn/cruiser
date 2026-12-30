@@ -12,13 +12,13 @@
 #include <span>
 
 namespace demo::harbour {
-// The channel between the eastern cays runs west. Use the same course on
-// the chart and at the helm so a departure here looks along the passage.
-inline constexpr glm::vec2 southwestKeys{-1650, -1040};
+// The South Keys close the ring of the bay on its open side. A departure in their lee looks east along the inner shores
+// of the islands, over 1.8 km of open water. The chart and the helm use the same course.
+inline constexpr glm::vec2 southKeys{-330, -1480};
 inline bool inKeysPass(glm::vec2 p) {
-    return p.x >= -2500 && p.x <= -1510 && std::abs(p.y - southwestKeys.y) <= 38;
+    return p.x >= -430 && p.x <= 620 && std::abs(p.y - southKeys.y) <= 38;
 }
-inline float bayYaw(glm::vec2 p, float usual) { return inKeysPass(p) ? 90.f : usual; }
+inline float bayYaw(glm::vec2 p, float usual) { return inKeysPass(p) ? 270.f : usual; }
 
 inline constexpr std::array home{
     Berth{0, {6, -163}, 4, {1.88f, 6.7f}},

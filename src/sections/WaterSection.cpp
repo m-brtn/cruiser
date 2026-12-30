@@ -12685,7 +12685,7 @@ private:
             if (solo() && m_survey) {
                 // Open across the water with some sky above the hills. Chase resumes under way.
                 camera.pitch = glm::radians(7.f);
-                camera.yaw = glm::radians(harbour::inKeysPass(m_boat.position) ? 101.f : 39.f);
+                camera.yaw = glm::radians(harbour::inKeysPass(m_boat.position) ? 281.f : 39.f);
             }
             m_lastView = camera;
             m_freeLook = 3.f;
@@ -12866,7 +12866,7 @@ private:
 
     // What is suspended or dissolved in the water of the great bay, by place. Optical coefficients per metre on top of
     // the preset's own, all estimates from the shape of the coves. Streams bring humus into the head of the
-    // west arm and fine silt into that of the east arm. The yard stirs its basin. The tide keeps the Southwest Keys
+    // west arm and fine silt into that of the east arm. The yard stirs its basin. The tide keeps the South Keys
     // clearer than the preset. Increasing murkiness scales the entire mixture.
     static void bayWater(water::WaterLook& look, float murk) {
         const auto waterAt = [murk](glm::vec2 centre, glm::vec2 radii, float strength, glm::vec3 absorption,
@@ -12881,7 +12881,7 @@ private:
             waterAt({-1170, -4900}, {1050, 1000}, .7f, humus, humusBack),
             waterAt({1100, -5050}, {1300, 1000}, .8f, silt, siltBack),
             waterAt({2300, -3700}, {800, 1100}, .35f, silt, siltBack),
-            {{-2780, -900}, {1900, 1150}, look.absorption * glm::vec3(0, -.35f, -.45f), look.scattering * -.45f},
+            {{430, -1080}, {1750, 640}, look.absorption * glm::vec3(0, -.35f, -.45f), look.scattering * -.45f},
             waterAt(quay + glm::vec2(80, 55), {645, 785}, .53f, harbour, harbourBack),
             waterAt(quay + glm::vec2(5, 76), {220, 164}, .34f, harbour, harbourBack),
         }};

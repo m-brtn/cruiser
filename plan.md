@@ -71,7 +71,7 @@ of new and updated models and how to check it in the game.
 
   [What has been compared](devlog/2026-12-24.md) · [Rules per texture](src/sections/TextureSizes.h)
 
-- [ ] **Bring the whole fleet, Last Light and Strategy to the great bay.** The high island with the Southwest Keys is
+- [ ] **Bring the whole fleet, Last Light and Strategy to the great bay.** The high island with the South Keys is
   the scene the game starts in since 0.33.0. The rest is in the home lagoon, and the menu starts the game again to get
   there.
 
