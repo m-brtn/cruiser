@@ -1,0 +1,70 @@
+# Visual check of the flicker filter at 1280 x 720 with MetalFX Temporal.
+# The same pass with scale 1 and bilinear upscaling checks TAA.
+# Script the hull and eye together to isolate the moving silhouette from the wash.
+# Each placement resets the hull motion history. This stresses the case where
+# the motion at a pixel belongs to a different layer from its colour.
+# Look for copies of the black tubes and white engine marks below the stern.
+section water
+set warm_engines 1
+windows off
+set cruise squall
+set manual_graphics on
+set scale .5
+set upscaling temporal
+set aa taa
+set sun_shadows rt
+set indirect gather
+set clouds off
+set sea calm
+set wind 3
+set swell .05
+set time_of_day 8
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set follow 1
+set helm_hud 0
+until outboard_ready == 1 15
+until assets_loading == 0 60
+set drone 1500.000,5.15,-2190.000,0,-33.000,32
+wait .55
+expect path_tracer == 0
+expect upscaling == 2
+capture still.png
+set boat_z -2200.180
+set drone 1500.000,5.15,-2190.180,0,-33.000,32
+wait .001
+set boat_z -2200.360
+set drone 1500.000,5.15,-2190.360,0,-33.000,32
+wait .001
+set boat_z -2200.540
+set drone 1500.000,5.15,-2190.540,0,-33.000,32
+wait .001
+set boat_z -2200.720
+set drone 1500.000,5.15,-2190.720,0,-33.000,32
+wait .001
+set boat_z -2200.900
+set drone 1500.000,5.15,-2190.900,0,-33.000,32
+wait .001
+set boat_z -2201.080
+set drone 1500.000,5.15,-2191.080,0,-33.000,32
+wait .001
+set boat_z -2201.260
+set drone 1500.000,5.15,-2191.260,0,-33.000,32
+capture forward7.png
+set boat_z -2201.440
+set drone 1500.000,5.15,-2191.440,0,-33.000,32
+wait .001
+set boat_z -2201.620
+set drone 1500.000,5.15,-2191.620,0,-33.000,32
+wait .001
+set boat_z -2201.800
+set drone 1500.000,5.15,-2191.800,0,-33.000,32
+wait .001
+set boat_z -2201.980
+set drone 1500.000,5.15,-2191.980,0,-33.000,32
+wait .001
+set boat_z -2202.160
+set drone 1500.000,5.15,-2192.160,0,-33.000,32
+capture forward12.png
+quit
