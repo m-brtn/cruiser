@@ -5,6 +5,7 @@
 #include "DemoGame.h"
 #include "MainMenu.h"
 #include "Slices.h"
+#include "sections/CruiserMenu.h"
 
 #include <quench/app/Scenario.h>
 #include <quench/core/FileSystem.h>
@@ -465,6 +466,8 @@ void DemoGame::render(App& app, app::Frame& frame) {
     }
     if (currentReady()) section.prepare(*m_context, frame.commands);
     m_renderer->render(scene, view, frame.commands, frame.target, m_hdr.output(section.output(frame.output)));
+    if (m_context->cruiserMenu && m_renderer->settings().pathTracer && !graphicsSettings(section.settings).pathTracer)
+        m_context->cruiserMenu->checkPaths(m_renderer->effects());
     if (exposure != 1.0f) scene.setEnvironment(environment);
 #if CRUISER_ISLES_ONLY
     // The website's page keeps its cover until the craft have their models and textures.
@@ -814,6 +817,7 @@ void DemoGame::applyAdaptToLoad(App& app) {
 
 render::RenderSettings DemoGame::rendererSettings(const render::RenderSettings& own) const {
     render::RenderSettings s = graphicsSettings(own);
+    if (m_context->cruiserMenu) m_context->cruiserMenu->applyPaths(s);
     const app::ThermalGovernor& heat = m_context->app.thermalGovernor();
     s.renderScale = heat.renderScale(s.renderScale);
     s.renderScale = std::max(m_context->app.loadGovernor().renderScale(s.renderScale), 0.25f);
@@ -1005,6 +1009,7 @@ std::optional<double> DemoGame::scenarioValue(std::string_view name) const {
     if (name == "probes") return double(s.probes);
     if (name == "denoiser") return double(int(e.rayDenoiser));
     if (name == "path_tracer") return e.pathTracer ? 1.0 : 0.0;
+    if (name == "path_live") return e.pathLive ? 1.0 : 0.0;
     if (name == "path_samples") return double(s.pathSamples);
     if (name == "fallbacks") return double(m_renderer->fallbacks().size());
     if (name == "camera_yaw") return double(glm::degrees(current().camera.yaw));

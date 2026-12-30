@@ -3930,6 +3930,7 @@ public:
         }
 
         auto& eye = m_freeFlight->eye;
+        if (!m_freeze && input.keyPressed(SDL_SCANCODE_T)) m_menu->toggleRayShadows(c.app, settings);
         if (m_survey && input.keyPressed(SDL_SCANCODE_Y)) {
             const auto quay = bay::Yard::quay;
             eye = {quay.x + 98.f, m_desc.level + 34.f, quay.y + 84.f};

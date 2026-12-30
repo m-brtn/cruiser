@@ -1,6 +1,6 @@
 # The main menu's settings page: the mouse chooses a value, the keys and a gamepad go on and back, and the game that
 # starts afterwards has what was chosen. option_a, option_b...: the options in their order (Preset, Render scale,
-# Textures, Water, Shadows, Clouds, Reflections, Indirect light...), option_b0: the first thing to press on a card.
+# Textures, Water, Shadows, Clouds, Reflections, Path tracing, Indirect light...), option_b0 is the first choice on a card.
 expect main_menu == 1
 wait 1
 tap F2
@@ -86,10 +86,10 @@ gamepad button x tap
 wait .1
 expect option_e == 0
 # The texture filter: 8x at first, one step up is 16x.
-expect option_l == 3
-click @option_l1
+expect option_m == 3
+click @option_m1
 wait .3
-expect option_l == 4
+expect option_m == 4
 gamepad button b tap
 wait .5
 expect menu_settings == 0

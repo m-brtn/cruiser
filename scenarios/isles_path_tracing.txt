@@ -1,0 +1,135 @@
+# Optional native Metal check with the denoising scaler. Start in the working camera
+# so the menu is the only thing that changes the renderer.
+section isles
+windows off
+set cruise view-daybreak
+set helm_hud 0
+until assets_loading == 0 60
+until bay_ready == 1 60
+wait .25
+expect path_tracer == 0
+expect free_flight == 1
+expect sun_shadows == 0
+expect traffic_cat_lod == 0
+mark render_scale
+mark indirect
+mark upscaling
+capture normal.png
+tap T
+wait .12
+expect sun_shadows == 1
+# Up past Tree distance, Texture filter, Shadow range, Distant scenery,
+# Ray shadows and Indirect light to Path tracing.
+tap Escape
+wait .06
+tap Down
+wait .035
+tap Return
+wait .04
+tap Up
+wait .025
+tap Up
+wait .025
+tap Up
+wait .025
+tap Up
+wait .025
+tap Up
+wait .025
+tap Up
+wait .025
+tap Up
+wait .025
+tap Right
+wait .18
+expect path_live == 1
+expect path_tracer == 1
+expect path_samples == 1
+expect upscaling == 3
+capture live-menu.png
+tap Escape
+wait .035
+tap Escape
+wait .08
+wait .35
+expect path_live == 1
+expect d_render_scale == 0
+capture live.png
+down D
+wait .09
+expect path_live == 1
+expect path_samples == 1
+capture moving.png
+up D
+tap Escape
+wait .06
+tap Down
+wait .035
+tap Return
+wait .04
+tap Up
+wait .025
+tap Up
+wait .025
+tap Up
+wait .025
+tap Up
+wait .025
+tap Up
+wait .025
+tap Up
+wait .025
+tap Up
+wait .025
+tap Right
+wait .35
+expect path_tracer == 1
+expect path_live == 0
+expect path_samples > 8
+capture paused.png
+tap Escape
+wait .035
+tap Escape
+wait .08
+expect path_tracer == 0
+expect d_upscaling == 0
+expect d_indirect == 0
+expect sun_shadows == 1
+tap Escape
+wait .06
+tap Down
+wait .035
+tap Return
+wait .04
+tap Up
+wait .025
+tap Up
+wait .025
+tap Up
+wait .025
+tap Up
+wait .025
+tap Up
+wait .025
+tap Up
+wait .025
+tap Up
+wait .025
+expect path_tracer == 1
+tap Right
+wait .1
+expect path_tracer == 0
+expect d_upscaling == 0
+expect d_render_scale == 0
+expect d_indirect == 0
+expect sun_shadows == 1
+capture restored.png
+tap Escape
+wait .035
+tap Escape
+wait .08
+tap T
+wait .1
+expect sun_shadows == 0
+expect free_flight == 1
+quit

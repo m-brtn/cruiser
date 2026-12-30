@@ -1471,7 +1471,7 @@ fallbacks when a pass is unavailable. Try Screen first if memory is tight.
 The light grid and the switches for sun shadows and water reflections are independent.
 
 Choose **Graphics → Ray shadows** to switch between shadow maps and ray-traced sun shadows
-on the same paused view. Press **T** in Graphics or while driving. The header shows FPS and
+on the same paused view. Press **T** in Graphics, while driving or in free flight. The header shows FPS and
 average frame time. At the helm, press **F3** to show FPS. **RT** beside it means traced shadows are active.
 Allow a second for the average to settle after switching. The game remembers this choice
 independently of the preset. The switch is unavailable on backends without ray queries.
@@ -1485,6 +1485,22 @@ With **Ray shadows** on or **Indirect light → Full**, nearby water checks how 
 sky a hull, deck or pier hides. The effect fades between 60 and 80 m. The window
 material on the two anchored ships keeps the clear part distinct from its printed
 border in every mode.
+
+<a id="path-tracing"></a>
+**Graphics → Path tracing** is available in Settings and on the pause screen. It starts **Off**.
+Desktop devices with ray tracing offer **On pause**. Open the pause menu and hold the view still
+to let the image settle. Moving the camera or changing the light restarts the average. Resume
+to return to the usual lighting, shadows and upscaling.
+
+**Live** follows the boat in motion and needs a denoising upscaler such as MetalFX.
+It traces one path per pixel per frame with up to three bounces. Try **Render scale → 50 %**
+first. Changing the mode preserves the scale you chose. If the device rejects the requested
+mode, the game returns to ordinary rendering for this session. The choice is stored separately
+from the preset in `cruiser-path-v1.txt`.
+
+The path tracer takes over shadows, reflections and indirect light. Those controls return when
+you switch it off. Whitecaps, some wake detail, underwater lighting and high clouds are still
+missing in traced views. See [Quench's path tracer](https://github.com/m-brtn/Quench/blob/main/docs/render.md#path-tracer).
 
 To compare reflections, pause at **Saltbay**, select **Graphics → Water → Medium** or **High**,
 then cycle **Reflections** between **Off** (sky only), **SSR** (screen space) and **RT + SSR**.

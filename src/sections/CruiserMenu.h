@@ -125,6 +125,11 @@ class CruiserMenu {
     static constexpr auto treeFile = "cruiser-trees-v1.txt";
     // A file of its own for the same reason.
     static constexpr auto filterFile = "cruiser-filter-v1.txt";
+    static constexpr auto pathFile = "cruiser-path-v1.txt";
+    enum PathMode { PathsOff, PathsLive, PathsPaused };
+    PathMode paths = PathsOff;
+    bool canAccumulate = false;
+    bool canDenoise = false;
     static constexpr int filterCount = int(textureFilters.size());
     // One of textureFilters, independent of the preset. 8x has most of the detail of 16x for a third of its cost.
     int filter = 3;
@@ -148,7 +153,8 @@ class CruiserMenu {
     enum Light { SkyLight, ScreenLight, HybridLight, FullLight, LightCount };
     static constexpr int textureRow = 2; // under Render scale, where the engine can change the sizes
     static constexpr int optionRow(int option) { return option + 1 + int(textures::supported && option > Scale); }
-    static constexpr int indirectRow = Count + 1 + int(textures::supported);
+    static constexpr int pathRow = Count + 1 + int(textures::supported);
+    static constexpr int indirectRow = pathRow + 1;
     static constexpr int rayRow = indirectRow + 1;
     static constexpr int distanceRow = rayRow + 1;
     static constexpr int rangeRow = distanceRow + 1;
@@ -172,8 +178,8 @@ class CruiserMenu {
     int showerRow() const { return showerChoice && isles && !strategy && !onCall ? switchRow + int(elsewhere) : -1; }
     // The names and values of the graphics options, with a row for the textures also where there is none.
     static constexpr const char* optionNames[]{"Preset",         "Render scale", "Textures",        "Water",
-                                               "Shadows",        "Clouds",       "Reflections",     "Indirect light",
-                                               "Ray shadows",    "Distant scenery", "Shadow range",
+                                               "Shadows",        "Clouds",       "Reflections",     "Path tracing",
+                                               "Indirect light", "Ray shadows",  "Distant scenery", "Shadow range",
                                                "Texture filter", "Tree distance"};
     static constexpr const char* optionValues[][6] = {{"Performance", "Balanced", "Quality", "Custom"},
                                                       {"60 %", "75 %", "90 %", "100 %", "50 %"},
@@ -182,6 +188,7 @@ class CruiserMenu {
                                                       {"1024", "2048", "4096"},
                                                       {"Off", "Layer", "Volumetric"},
                                                       {"Off", "SSR", "RT + SSR"},
+                                                      {"Off", "Live", "On pause"},
                                                       {"Sky", "Screen", "Hybrid", "Full"},
                                                       {"Off", "On"},
                                                       {"Off", "On"},
@@ -300,11 +307,17 @@ public:
     static const char* optionValue(int row, int value) { return optionValues[named(row)][value]; }
     // Why a row has nothing to choose now, or null.
     const char* optionOff(int row) const {
+        if (row == pathRow && !canAccumulate) return "Unavailable";
+        if (tracing() &&
+            (row == optionRow(Shadows) || row == optionRow(Mirrors) || row == indirectRow || row == rayRow))
+            return "Path traced";
         if (row == optionRow(Mirrors) && quality[Waves] == 0) return "Sky only";
         if (row == rayRow && !raySupported) return "Unavailable";
         return nullptr;
     }
     Choices choices(int row) const {
+        if (row == pathRow)
+            return canDenoise ? Choices{{PathsOff, PathsLive, PathsPaused}, 3} : Choices{{PathsOff, PathsPaused}, 2};
         if (row == optionRow(Scale)) return {{4, 0, 1, 2, 3}, 5};
         if (textures::supported && row == textureRow) return {{2, 1, 0}, 3};
         if (row == rangeRow) return {{1, 0}, 2};
@@ -325,6 +338,7 @@ public:
                : row == rangeRow                         ? int(limitShadows)
                : row == distanceRow                      ? int(distantScenery)
                : row == rayRow                           ? int(savedRayShadows)
+               : row == pathRow                          ? int(paths)
                : row == indirectRow                      ? indirect
                : textures::supported && row == textureRow ? textureSize
                                                          : quality[std::size_t(named(row) - (row > 1 ? 2 : 1))];
@@ -332,6 +346,16 @@ public:
     // The ray shadows chosen here count from the next start; toggleRayShadows changes a running game's.
     void choose(const App& app, int row, int value) {
         if (optionOff(row)) return;
+        if (row == pathRow) {
+            if (value == PathsLive && !canDenoise) return;
+            paths = PathMode(value);
+            if (!app.scripted()) {
+                const char* mode = paths == PathsLive ? "live" : paths == PathsPaused ? "paused" : "off";
+                if (auto r = quench::fs::writeUserText(pathFile, mode); !r)
+                    quench::log::warning("cruiser", "Path tracing: {}", r.error());
+            }
+            return;
+        }
         if (row == treeRow) {
             trees = value;
             return saveTrees(app);
@@ -398,8 +422,30 @@ public:
         return false;
     }
     bool startWithRayShadows() const { return raySupported && savedRayShadows; }
+    bool tracing() const { return paths == PathsLive || (open && paths == PathsPaused); }
+    // Apply to a frame copy. Restoring the normal renderer must also restore its scaler,
+    // shadow mode and probe settings. Explicit reference captures keep their own setup.
+    void applyPaths(Settings& s) const {
+        if (s.pathTracer || !tracing()) return;
+        s.pathTracer = true;
+        if (paths == PathsLive) {
+            s.upscaling = quench::render::Upscaling::TemporalDenoised;
+            s.pathBounces = 3;
+        } else {
+            s.upscaling = quench::render::Upscaling::Spatial;
+        }
+    }
+    // A device can advertise denoising and still reject this window size. Quench then
+    // accumulates stills. Avoid restarting that mean every frame while the boat moves.
+    void checkPaths(const quench::render::ActiveEffects& effects) {
+        if (!tracing() || (effects.pathTracer && (paths != PathsLive || effects.pathLive))) return;
+        canDenoise = false;
+        canAccumulate = effects.pathTracer;
+        paths = PathsOff;
+        quench::log::warning("cruiser", "Path tracing unavailable at this size. Restoring normal rendering.");
+    }
     void toggleRayShadows(const App& app, Settings& s) {
-        if (!raySupported) return;
+        if (!raySupported || tracing()) return;
         // The launch flag can override the saved value for this run.
         savedRayShadows = s.sunShadows != SunShadows::RayTraced;
         s.sunShadows = savedRayShadows ? SunShadows::RayTraced : SunShadows::ShadowMaps;
@@ -407,6 +453,9 @@ public:
     }
     void init(App& app) {
         raySupported = app.device().caps().rayTracing;
+        canAccumulate = raySupported && !app.mobile();
+        canDenoise = canAccumulate && app.device().caps().denoisedUpscaling;
+        paths = PathsOff;
         hybridSupported = raySupported && !app.mobile();
         upscales = app.device().caps().temporalUpscaling && !app.mobile();
         // Keep local bounce on for a new installation and for pre-lighting profiles.
@@ -437,6 +486,12 @@ public:
         // Phones and the website keep the filter that they were measured with.
         if (app.mobile() || app.device().caps().backend == quench::gpu::Backend::WebGpu) setFilter("4x");
         if (app.scripted()) return;
+        if (canAccumulate && quench::fs::userExists(pathFile)) {
+            if (const auto mode = quench::fs::readUserText(pathFile); mode) {
+                if (*mode == "live" && canDenoise) paths = PathsLive;
+                if (*mode == "paused") paths = PathsPaused;
+            }
+        }
         // Rays spare a graphics card under Windows the shadow maps of the woods, the slowest part of its frame there.
         savedRayShadows = raySupported && app.device().caps().backend == quench::gpu::Backend::SdlGpu;
         if (quench::fs::userExists(treeFile))

@@ -1,0 +1,67 @@
+# Optional visual check at 1440 x 810 with MetalFX Temporal. Compare the lenses
+# and dark caps with flicker filtering on and off in both directions.
+# Slide past the mast. The sea moves at a different speed to the lights.
+section isles
+windows off
+set cruise view-daybreak
+set helm_hud 0
+set manual_graphics on
+set scale .5
+set upscaling temporal
+set aa taa
+set sun_shadows rt
+set indirect gather
+set clouds off
+until assets_loading == 0 60
+until bay_ready == 1 60
+wait .2
+expect free_flight == 1
+expect traffic_cat_lod == 0
+down Up
+wait .075
+up Up
+wait .22
+capture still.png
+expect upscaling == 2
+wait .14
+down D
+wait .23
+capture fx.png
+up D
+down A
+wait .23
+capture fx-back.png
+up A
+set flicker_filter 0
+wait .14
+down D
+wait .23
+capture fxoff.png
+up D
+down A
+wait .23
+capture fxoff-back.png
+up A
+set flicker_filter 1
+set upscaling bilinear
+set scale 1
+wait .14
+down D
+wait .23
+capture taa.png
+up D
+down A
+wait .23
+capture taa-back.png
+up A
+set flicker_filter 0
+wait .14
+down D
+wait .23
+capture taaoff.png
+up D
+down A
+wait .23
+capture taaoff-back.png
+up A
+quit

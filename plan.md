@@ -358,7 +358,9 @@ drives on the speedboat when sizing per-engine state and effects.
   [Archipelago views](scenarios/isles.txt) · [Seabed design rules](README.md#seabed-design-rules) · [The website's demo](README.md#the-websites-demo) · [Modeling references](AGENTS.md#modeling-references)
 
 - [ ] **Path tracing of the game's views.** Quench's path tracer meets the water, the lacquer, the haze and the woods, as a slow
-  mean for stills and as a live frame through MetalFX. It is a scripted setting (`set path_tracer 1`), not one of the menu.
+  mean for stills and as a live frame through MetalFX.
+  - [x] [Graphics → Path tracing](README.md#path-tracing) offers Off, Live and On pause where supported.
+    Keep `set path_tracer 1` available for controlled comparisons. [Daybreak check](scenarios/isles_path_tracing.txt)
   - [ ] **What is still missing in it.** Whitecaps and storm foam, the slopes of the wake, lamps under water, the net of light
     from the waves on the hulls, the high clouds, and the pictures of far woods in the sea's mirror image.
   - [ ] **Speed.** On the M4 Pro at 1600 x 900 a live frame takes 125 ms, at half scale 53 ms.

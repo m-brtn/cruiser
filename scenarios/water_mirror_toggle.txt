@@ -20,7 +20,9 @@ tap Down
 wait 0.05
 tap Return
 wait 0.05
-# Step past Texture filter, Shadow range, Distant scenery, Ray shadows and Indirect light to Reflections.
+# Step past Texture filter, Shadow range, Distant scenery, Ray shadows, Indirect light and Path tracing.
+tap Up
+wait 0.05
 tap Up
 wait 0.05
 tap Up
