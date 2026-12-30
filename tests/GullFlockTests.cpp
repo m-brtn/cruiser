@@ -105,6 +105,26 @@ void crossing() {
             check(passing.at.y > 16.f, "flew through the middle of the crane jib");
     }
     check(passing.at.z > 26.6f, "missed the crane crossing");
+
+    // On the same heading the leading bird can break formation to
+    // land in a quiet cove, even if the follower is processed first.
+    for (int lead : {0, 1}) {
+        Flock cove({1, 0}, 42);
+        cove.birds.resize(2);
+        for (int i = 0; i < 2; ++i) {
+            auto& bird = cove.birds[i];
+            bird.phase = Bird::Roam;
+            bird.play("Glide");
+            bird.stay = 0;
+            bird.at = {i == lead ? 32.f : 36.f, 8, 0};
+            bird.goal = {29, 8, 0};
+            bird.course = {1, 0, 0};
+            bird.heading = -bird.course;
+        }
+        cove.step(tick, {});
+        check(cove.birds[lead].phase == Bird::Approach && cove.birds[1 - lead].phase == Bird::Roam,
+              "circling pair blocked one another or landed together");
+    }
 }
 
 void clearBow(float wind, float speed, float lane) {
@@ -219,6 +239,67 @@ void group() {
     for (int i = 0; i < 3; ++i) edge.birds[i].flightDistance = i == 0 ? 14.f : 10.f;
     for (int i = 0; i < 120 * 3; ++i) edge.step(tick, {.boat = {94, 47}});
     check(edge.flushed == 3, "the alarm did not spread along the pier");
+}
+
+void spacing() {
+    // Two neighbours just finished paddling into the same current.
+    const auto drift = [](float wind, bool quiet) {
+        Flock raft;
+        raft.step(tick, {});
+        raft.birds = {raft.birds[5], raft.birds[6]};
+        for (auto& b : raft.birds) {
+            b.heading = {1, 0, 0};
+            b.play("Float");
+            b.activity = 30;
+        }
+        for (int i = 0; i < 120 * 8; ++i) {
+            const auto before = raft.birds[0].heading;
+            raft.step(tick, {.breeze = {-wind, 0}, .quiet = quiet});
+            check(glm::distance(raft.birds[0].heading, before) < .121f * tick, "abrupt turn while floating");
+        }
+        return glm::dot(raft.birds[0].heading, raft.birds[1].heading);
+    };
+    const float calm = drift(0, false), wind = drift(12, false);
+    check(calm < .9f && calm > .75f && wind > .95f && wind < .9999f, "raft lost its separate bearings");
+    check(drift(0, true) > .9999f, "sleeping raft turned to look around");
+
+    // Two water runs would meet three metres from the start. Only one
+    // bird can use the crossing until the first is clear of the surface.
+    Flock pair;
+    pair.step(tick, {});
+    pair.birds = {pair.birds[5], pair.birds[6]};
+    for (int i = 0; i < 2; ++i) {
+        auto& b = pair.birds[i];
+        b.at = {74, 0, 31.f + 3.6f * i};
+        b.course = b.heading = {.8f, 0, i == 0 ? .6f : -.6f};
+        b.age = b.duration = 0;
+        b.phase = Bird::Alert;
+        b.scared = true;
+    }
+    for (int i = 0; i < 120 * 3; ++i) {
+        pair.step(tick, {});
+        check(glm::distance(pair.birds[0].at, pair.birds[1].at) > 1.6f, "birds crossed on the water run");
+    }
+    check(pair.flushed == 2, "one bird never left the raft");
+
+    // A lookout is more than four metres away at the start of the flare
+    // but will be right beside the incoming bird on the pier.
+    Flock edge;
+    edge.step(tick, {});
+    edge.birds = {edge.birds[0], edge.birds[2]};
+    edge.birds[0].heading = {0, 0, 1};
+    auto& next = edge.birds[1];
+    const auto& board = edge.site(next.site);
+    next.phase = Bird::Approach;
+    next.age = next.duration = 2;
+    next.surveyOffset = 0;
+    next.contact = 1.24f;
+    next.cruise = 7;
+    next.course = board.out;
+    next.at = next.goal = board.at + 4.34f * board.out + glm::vec3(0, 1.9f, 0);
+    for (int i = 0; i < 120 * 3; ++i) edge.step(tick, {});
+    check(next.phase == Bird::Settled && glm::dot(next.heading, edge.birds[0].heading) < .85f,
+          "ignored the neighbour at touchdown");
 }
 
 void runway() {
@@ -530,6 +611,7 @@ void watch() {
 
 int main(int argc, char** argv) {
     group();
+    spacing();
     rocks();
     breakers();
     coast();
@@ -554,6 +636,12 @@ int main(int argc, char** argv) {
             patrol(wind, false);
         }
         for (float wind : {0.f, 8.f, 12.f, 20.f}) patrol(wind, true);
+    }
+    if (argc == 2 && std::string_view(argv[1]) == "--sweep") {
+        for (int i = 0; i <= 76; ++i) {
+            patrol(.25f * i, false);
+            patrol(.25f * i, true);
+        }
     }
     return failures ? 1 : 0;
 }

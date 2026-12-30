@@ -134,6 +134,20 @@ The birds then keep the same freedom to turn on a ridge as on a pier.
 At the first calm view, the closest pair of headings among neighbours
 less than 2.35 m apart differed by 49° in both places.
 
+A bird about to land chooses its stance by the birds next to its landing
+spot. On the water, paddling back against the same current can leave
+neighbours side by side facing the same way. Between strokes a floating
+bird can ease round at up to 0.12 rad/s. A headwind reduces the angle,
+and there is no such turn during sleep or a powered stroke.
+
+I sampled the raft once per second for half an hour in calm daylight.
+I counted pairs within 2.75 m with the same action, no call and headings
+within eight degrees, before head turns. The longest continuous spell
+for a pair fell from 297 samples to one. In the new run there were nine
+such pairs across 22,530 observations of neighbouring pairs. With
+6.5 m/s of wind there were 92 in 18,570 observations. These are checks
+on variation in the game.
+
 The [60 approved recordings](../assets_src/sounds/CREDITS.md#lesser-black-backed-gull)
 are unchanged. One take covers a phrase. On the water and in the air a
 neck and throat layer lets the bill follow the same cues as on land.
@@ -159,7 +173,7 @@ positions have different distances to the bird.
 
 I checked the catalog exports with `tools/assets/import_gulls.py` and
 `tools/assets/import_yard.py`. The [flock test](../tests/GullFlockTests.cpp)
-recorded 48 landings in ten simulated minutes, 31 on the water, and 50
+recorded 48 landings in ten simulated minutes, 28 on the water, and 46
 phrases. The fastest bird reached 10.31 m/s. In four further half-hour
 trials with a moving boat and rotating winds at 0, 8, 16 and 28 m/s, and
 four with repeated storms at 0, 8, 12 and 20 m/s, no bird centre entered
@@ -170,17 +184,33 @@ checked 320 passes across the rafts. The clearance check used a box
 and all the passes. The smallest centre separation across the patrols
 was 0.77 m. A separate test launches two birds from the skerry 0.2 s apart.
 With parallel departures their centres stay more than one full wingspan apart.
+I repeated the stress run with AddressSanitizer and UndefinedBehaviorSanitizer.
+
+The wider test, `build/release/gull_flock_tests --sweep`, covers 154
+half-hour patrols, once with a boat and once with squalls at each wind
+speed from 0 to 19 m/s in 0.25 m/s steps. It caught crossing water
+runs and two arrivals turning onto the same approach. A bird starting
+second now holds back for up to 0.72 s for a neighbour on a crossing run.
+An arrival needs room to turn and the bird circling above the sheds
+leaves room for it to descend. The minimum centre distance in the
+wider test was 0.58 m. All 22 separate boat, rock and floatplane checks
+in [isles_bodies](../scenarios/isles_bodies.txt) passed.
 
 In a survey trial with 158 visiting groups and 21 islet circuits I saw
-no resting bird on dry land and no flight through the terrain. On an
-Apple M4 Pro I repeated the search seven times, with 2,492 visits spaced
-50 m apart in each run. The median of the seven means was 4.94 µs per
+no resting bird on dry land and no flight through the terrain. In one
+cove two returning birds in close formation kept circling as each
+waited for the other. The leader can now turn onto final first in
+open water. With the boat passing close by and quiet hours starting
+75 seconds into each trial, all the groups had settled by 155 seconds.
+
+On an Apple M4 Pro I repeated the search seven times, with 2,492 visits
+spaced 50 m apart in each run. The median of the seven means was 4.86 µs per
 visit, including the cost of filling the cache.
 
 For the yard simulation alone I took the median of seven sets of
 seven three-minute trials per count. With 12 and 32 birds the median
-CPU costs per 120 Hz tick were 0.25 and 0.94 µs at rest, 0.25 and
-1.27 µs with a boat passing through the group. These times exclude
+CPU costs per 120 Hz tick were 0.27 and 0.96 µs at rest, 0.27 and
+1.34 µs with a boat passing through the group. These times exclude
 rendering, animation and sound.
 
 The [sound test](../tests/GullSoundTests.cpp) checks delay, ground return,
@@ -206,3 +236,39 @@ On the [night approach](../scenarios/isles_yard_night.txt) all 49 checks
 passed. There were 32 birds in the area, none flying at the entrance
 and no calls on the way in, during mooring or on departure. I also
 checked the yard lights with `tools/check_yard_lights.py` at 1440 × 810.
+
+## Frame times
+
+I used the [gulls route](../scenarios/bench/gulls.txt) and the standard
+settings of [bench_fleet.py](../tools/bench_fleet.py) on an Apple M4 Pro.
+The runs used Metal at 1280 × 720, TAA, three 2048 shadow cascades, sky
+indirect lighting, reflections and offline audio mixing at 48 kHz. I
+rotated the order of the three builds across six rounds. All 72 samples
+reported nominal thermal state. Values are the medians of the six frame
+time percentiles, in milliseconds.
+
+| View | Median, no birds | Median, 12 | Median, 32 | 95th, no birds | 95th, 32 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Inside the pier | 16.375 | 16.252 | 16.447 | 17.621 | 17.849 |
+| Skerry close by | 8.460 | 8.419 | 9.429 | 9.514 | 10.373 |
+| Boat scattering the flock | 18.070 | 18.055 | 18.369 | 19.229 | 19.623 |
+| Held silhouettes | 10.970 | 11.014 | 11.186 | 12.077 | 12.290 |
+
+The baseline predates the flock. The intermediate build kept the first
+12 yard birds, including the two in the air. It had no residents on the
+skerry. The full flock adds the most work when the eye is a few metres
+from three of the birds on the rocks. In that view the additional shadow
+geometry fell from roughly 156,000 triangles to 47,000 after I changed
+the perch and the mesh thresholds. I checked the feather edges and bills
+at each setting. Differences of a few hundredths of a millisecond are
+within the variation between runs. The mobile profile checks framing and
+animation on the Mac. It gives no frame budget for a phone.
+
+For comparison I ran two rounds of the usual
+[yard views](../scenarios/bench/yard.txt) and
+[approach](../scenarios/bench/approach.txt) with the same settings,
+reversing the order in the second round. The change across 14 stationary
+views ranged from −0.215 to +0.077 ms. There was no consistent slowdown
+in those views. The median for a boat entering the yard went from 14.57 to
+14.66 ms, and the turn from 16.40 to 16.62 ms. The corresponding 95th
+percentiles went from 15.93 to 16.05 ms and from 21.09 to 21.20 ms.

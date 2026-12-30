@@ -729,6 +729,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   and nearby voices continue without animation jobs. Listen close by, through the glass and outside
   the yard. Check that a call and reply come from different birds. Try the same approach after dark.
   Check the ridge caps between roof lights in a storm. Watch the flock leave the low perches as seas rise.
+  After changing the paths run `gull_flock_tests --stress` for close approaches by boat and
+  `gull_flock_tests --sweep` for overlapping runs, final approaches and squalls at different wind speeds.
   Use the `gulls` route of `tools/bench_fleet.py` for the two resting views, departure and distance.
 
 ## Coastal planting

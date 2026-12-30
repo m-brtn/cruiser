@@ -230,6 +230,8 @@ glm::vec3 Flock::facing(const Bird& bird, glm::vec3 centre, float spread) const 
     float best = -1e6f;
     const auto preferred = bird.phase == Bird::Land ? turn(centre, .72f * spread * std::sin(bird.surveyOffset))
                                                     : bird.heading;
+    // During the flare the neighbours are beside the destination.
+    const auto at = bird.phase == Bird::Land ? sites[bird.site].at : bird.at;
     auto heading = preferred;
     for (int i = -5; i <= 5; ++i) {
         const auto candidate = turn(centre, float(i) * .2f * spread);
@@ -240,7 +242,7 @@ glm::vec3 Flock::facing(const Bird& bird, glm::vec3 centre, float spread) const 
                 continue;
             }
             if (neighbour.phase != Bird::Settled) continue;
-            const float distance = glm::distance(neighbour.at, bird.at);
+            const float distance = glm::distance(neighbour.at, at);
             if (distance > 4.f) continue;
             const float same = glm::max(0.f, glm::dot(candidate, neighbour.heading) - .42f);
             score -= same * same * (4.f - distance);
@@ -438,7 +440,7 @@ glm::vec3 Flock::openWater(const Bird& b, glm::vec3 direction) const {
         for (const auto& other : birds) {
             if (&other == &b) continue;
             const auto allow = [&](glm::vec3 offset) {
-                const float distance = glm::clamp(glm::dot(offset, candidate), 0.f, 5.f);
+                const float distance = glm::clamp(glm::dot(offset, candidate), 0.f, landing ? 7.5f : 5.f);
                 space = glm::min(space, glm::length(offset - candidate * distance));
             };
             // A bird on final will finish sliding before the runner clears
@@ -472,11 +474,25 @@ void Flock::drift(Bird& b, float dt, const Conditions& weather) {
     // when it gets separated or another bird drifts too close.
     const auto home = sites[b.site].at - b.at;
     glm::vec3 apart(0);
+    // Between strokes close neighbours ease apart in yaw. Allow a
+    // narrower angle in a headwind. Leave the actual turns to the rig.
+    const bool floating = b.clip == "Float" && !weather.roosting();
+    const float aligned = glm::mix(.82f, .97f, glm::smoothstep(2.f, 13.f, glm::length(weather.breeze)));
+    float yaw = 0;
     for (const auto& other : birds) {
         if (&other == &b || other.at.y > .1f) continue;
         const auto d = b.at - other.at;
-        if (glm::length(d) < 1.16f) apart += unit(along(flat(d))) * (1.16f - glm::length(d));
+        const float gap = glm::length(d);
+        if (gap < 1.16f) apart += unit(along(flat(d))) * (1.16f - gap);
+        if (!floating || gap > 3.2f || other.phase != Bird::Settled) continue;
+        const float same = glm::dot(b.heading, other.heading) - aligned;
+        if (same > 0) {
+            const float angle = glm::dot(b.heading, side(other.heading));
+            const float away = angle != 0 ? angle : b.surveyOffset - other.surveyOffset;
+            yaw += std::copysign(same, away) * (1.f - glm::smoothstep(2.4f, 3.2f, gap));
+        }
     }
+    if (yaw != 0) b.heading = unit(b.heading + side(b.heading) * (dt * glm::clamp(yaw, -.12f, .12f)));
     const auto aim = home + apart * 3.f;
     if (b.arc) {
         followTurn(b, true);
@@ -584,9 +600,18 @@ void Flock::settle(Bird& b, float dt, const Conditions& weather) {
         if (b.age < b.duration || glm::dot(b.heading, b.course) < .9999f) return;
         // Birds with independent routes can leave together. Wait for
         // close neighbours if the first wing sweeps would intersect.
-        for (const auto& other : birds)
-            if (other.phase == Bird::Lift && other.age < .45f &&
-                glm::distance(other.at, b.at) < 1.68f) return;
+        for (const auto& other : birds) {
+            if (other.phase != Bird::Lift || other.age >= .72f) continue;
+            if (other.age < .45f && glm::distance(other.at, b.at) < 1.68f) return;
+            if (!wet || !other.water || glm::distance(other.from, b.at) > 15.f) continue;
+            // In a dense raft every way out can cross another run. Let
+            // the neighbour clear the surface before using the same lane.
+            for (float d = 0; d <= 8; d += 1.f) {
+                const auto p = b.at + d * b.course - other.from;
+                const auto run = glm::clamp(glm::dot(p, other.course), 0.f, 9.f);
+                if (glm::length(p - run * other.course) < 1.15f) return;
+            }
+        }
         depart(b, weather);
         return;
     }
@@ -597,6 +622,10 @@ void Flock::settle(Bird& b, float dt, const Conditions& weather) {
 // Predict the closest pass in the next second. A bird that is already on
 // final keeps its glide path. A circling bird yields above or below it.
 float Flock::climbClear(const Bird& b, glm::vec3 velocity) const {
+    const bool yardAir = !cove() && b.at.x < 34.f && b.at.z > -96.f && b.at.z < 86.f;
+    const bool overShops = yardAir && (b.at.x < 0.f || b.at.x + 2.f * velocity.x < 0.f);
+    constexpr float clearRoof = 23.5f;
+    if (overShops) velocity.y = glm::max(velocity.y, (clearRoof - b.at.y) * .75f);
     float climb = velocity.y;
     for (const auto& other : birds) {
         if (&other == &b || other.phase < Bird::Lift) continue;
@@ -606,17 +635,20 @@ float Flock::climbClear(const Bird& b, glm::vec3 velocity) const {
         const float t = glm::clamp(-glm::dot(offset, relative) / (.01f + glm::dot(relative, relative)), 0.f, 1.f);
         const auto miss = offset + relative * t;
         if (glm::length(miss) >= 1.7f) continue;
-        const bool above = offset.y > 0 || (offset.y == 0 && b.site > other.site);
+        // A bird on final will descend below the safe circling height
+        // over the sheds. The other bird can only pass above it there.
+        const bool roof = overShops && other.phase >= Bird::Approach &&
+                          other.at.y + t * other.velocity.y < clearRoof + 1.7f;
+        const bool above = roof || offset.y > 0 || (offset.y == 0 && b.site > other.site);
         const float correction = (above ? 1.6f - miss.y : -1.6f - miss.y) / glm::max(.28f, t);
         climb += correction * (1.f - glm::smoothstep(1.25f, 1.7f, glm::length(miss)));
     }
     // A turn out from the shed can run across a jib, even when its
     // lookout is vacant. Clear the end of the beam and the tip of the mast.
-    if (!cove() && b.at.x < 34.f && b.at.z > -96.f && b.at.z < 86.f) {
+    if (yardAir) {
         // On a go-around a bank may carry us behind the quay. Stay
         // above the 20.86 m ridge until the turn is clear of the sheds.
-        if (b.at.x < 0.f || b.at.x + 2.f * velocity.x < 0.f)
-            climb = glm::max(climb, (23.5f - b.at.y) * .75f);
+        if (overShops) climb = glm::max(climb, (clearRoof - b.at.y) * .75f);
         for (const auto& s : sites) {
             if (s.kind != Place::Crane) continue;
             const auto v = flat(velocity);
@@ -722,9 +754,22 @@ void Flock::fly(Bird& b, float dt, const Conditions& weather) {
         if (distance > 15.f || align || glm::dot(b.heading, final) < .37f ||
             glm::dot(-b.course, final) < .68f || std::abs(delta.y) > 4.f ||
             glm::dot(b.at - destination.at, b.course) < (wet ? 22.f : 16.f)) return;
-        for (const auto& other : birds)
-            if (other.phase != Bird::Settled && other.phase != Bird::Roam &&
-                glm::distance(destination.at, sites[other.site].at) < 11.f) return;
+        // Straighten out before committing to a glide. Reserve the air
+        // over the approach as well as the touchdown and the runout.
+        for (const auto& other : birds) {
+            if (&other == &b || other.phase == Bird::Settled) continue;
+            const auto offset = b.at - other.at;
+            if (glm::dot(offset, offset) < 81.f) {
+                // In an open cove let the leader peel away from a pair
+                // circling in step. Over the yard keep the full buffer
+                // for turns around the sheds and cranes.
+                if (!cove() || other.phase != Bird::Roam || glm::dot(b.heading, other.heading) < .86f ||
+                    glm::dot(offset, b.heading) < 1.f) return;
+            }
+            if (other.phase == Bird::Roam) continue;
+            const float reserve = other.phase == Bird::Approach ? 27.f : 11.f;
+            if (glm::distance(destination.at, sites[other.site].at) < reserve) return;
+        }
         b.phase = Bird::Approach;
         b.water = wet;
         b.from = b.at;
@@ -749,7 +794,7 @@ void Flock::fly(Bird& b, float dt, const Conditions& weather) {
         const bool blocked = wet && std::ranges::any_of(birds, [&](const Bird& other) {
             if (&other == &b || other.at.y > 1.f) return false;
             const auto d = other.at - destination.at;
-            return glm::length(d - b.course * glm::clamp(glm::dot(d, b.course), 0.f, 5.f)) < 1.f;
+            return glm::length(d - b.course * glm::clamp(glm::dot(d, b.course), 0.f, 7.5f)) < 1.f;
         });
         if (blocked || departing || (weather.breakers && destination.exposed()) || threatened(destination.at, weather, 16)) {
             // Go around when a boat cuts across the final.
