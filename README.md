@@ -1062,7 +1062,8 @@ The camera rises over the bay and settles behind the new craft. Wait for the
 camera to arrive before steering. The time of day and weather carry over.
 Leave a boat in clear water and it stays at anchor there, ready for your
 return later in the same cruise. Shallow water, a conflict with another
-mooring or a capsize sends the boat back to its home berth. A plane left
+mooring or a capsize sends the boat back to its home berth. At anchor it
+[swings in the wind](#wind-on-the-boats) while you are away. A plane left
 in flight also returns to its mooring.
 
 | Choose in Fleet | What to try |
@@ -1672,9 +1673,15 @@ models by [`windage.py`](tools/assets/windage.py). The coefficients are Blenderm
 - one set of coefficients for all boats, from the Spark 90 to the yacht;
 - the top of Jet 190, which counts as set up also when it is furled;
 - the drag across of Bowrider, Sport Cruiser and the yacht at rest, and how they let go of their keel below 1.2 m/s. Both are estimates;
-- boats that you leave. They lie still at their anchor.
+- the anchors of all boats but Squall 33. They are not drawn yet, and a boat that you leave hangs on up to 10 m of rode;
+- boats at their home berths, in the yard and in the far anchorages, and the Cay 172. They lie still.
 
-The wind keeps its direction, only its strength changes in gusts and showers. Check with `hull_wind`, `hull_wind_anchor` and `water_wind`.
+A boat that you leave out on the water goes on swinging, on [`AtAnchor.h`](src/sections/AtAnchor.h). The water and the wind on her are those of
+the boat that you drive, and Squall 33 keeps her own chain. She stops short of the shallows, a quay, a rock and any other boat, yours included. Where there
+is no room for her to come round, or alongside in the yard, she lies still. You find her where the wind has put her.
+
+The wind keeps its direction, only its strength changes in gusts and showers. Check with `hull_wind`, `hull_wind_anchor`,
+`hull_wind_left`, `water_wind` and `isles_left_at_anchor`.
 
 ### Hard landings
 

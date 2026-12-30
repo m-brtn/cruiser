@@ -181,8 +181,9 @@ drives on the speedboat when sizing per-engine state and effects.
 - [ ] **Wind on the boats.** [How it works](README.md#wind-on-the-boats) · [Rules](AGENTS.md#wind-on-the-hulls)
   - [x] Give every hull a wind load of her own. Squall 33 swings and sheers at her anchor, and with **Boat drift** the wind
     carries every boat.
-  - [ ] Let the boats that the player leaves at anchor swing too. Today they are fixed bodies. Keep them clear of the shore, the
-    piers and each other.
+  - [x] Let the boats that the player leaves at anchor swing too, clear of the shore, the piers and each other.
+  - [ ] Let the boats that lie at anchor from the start swing as well: the home berths and the far anchorages. They lie 20 m
+    apart, so give them more room first. The same [model](src/sections/AtAnchor.h) serves traffic at anchor.
   - [ ] Let the wind shift slowly, so that boats at anchor go round. Agree with the maintainer how far and how often. Check what follows
     the wind: waves, foam, clouds, showers, flags and sails.
 

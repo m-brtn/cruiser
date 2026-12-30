@@ -4,7 +4,9 @@
 // hull_wind_tests           the load and the drift
 // hull_wind_tests squall    one boat
 // hull_wind_tests anchor    at anchor in a fresh wind. Add a speed in m/s for another
+// hull_wind_tests left      boats that the player has left at anchor, the Squall 33 beside the full model
 #include "AnchorGear.h"
+#include "AtAnchor.h"
 #include "FleetBoat.h"
 
 #include <quench/physics/PhysicsWorld.h>
@@ -17,6 +19,7 @@
 #include <cstdio>
 #include <string>
 #include <string_view>
+#include <utility>
 
 namespace {
 using namespace demo;
@@ -204,12 +207,117 @@ void anchor(float speed) {
     check("the way of the anchor", moved, {0.f, 1.f});
 }
 
+// A boat that has been left: the plain model of AtAnchor, the Squall 33 with her own chain.
+struct Left {
+    AtAnchor boat;
+    AnchorGear gear;
+    V wind;
+    float pull = 0;
+    Left(FleetBoat::Type type, V blows) : wind(blows) {
+        Trial full(type);
+        const auto half = full.boat.half;
+        boat.hull = full.boat.dynamics;
+        boat.wind = FleetBoat::windage(type);
+        boat.size = {2 * half.x, 2 * half.z};
+        boat.centre = FleetBoat::hullCentre;
+    }
+    void step() {
+        if (!gear.down) {
+            pull = glm::length(boat.strain());
+            return boat.step(tick, wind, V(0));
+        }
+        AnchorGear::Body b{{boat.at.x, 0, boat.at.y}, glm::angleAxis(boat.yaw, V(0, 1, 0)), {}};
+        const V mouth = b.place(AnchorGear::on(AnchorGear::lip));
+        const glm::vec2 arm = glm::vec2(mouth.x, mouth.z) - boat.at, speed = boat.speed(arm);
+        b.velocity = {speed.x, 0, speed.y};
+        const auto load = gear.step(tick, b, 0.f, V(0), [](glm::vec2) { return -Trial::depth; });
+        pull = gear.pull;
+        boat.step(tick, wind, {load.force.x, load.force.z}, arm, V(0));
+    }
+    float offWind() const {
+        const glm::vec2 from = -glm::normalize(glm::vec2(wind.x, wind.z));
+        return glm::degrees(std::atan2(glm::dot(from, boat.starboard()), glm::dot(from, boat.ahead())));
+    }
+};
+
+struct Sheer {
+    int round = 0;
+    float from = 0, to = 0, pull = 0;
+};
+template <class Boat, class Step, class Pull> Sheer sheer(Boat& t, Step step, Pull pull) {
+    Sheer s;
+    while (s.round < 400 && std::abs(t.offWind()) > 30.f) {
+        for (int i = 0; i < hz; ++i) step();
+        ++s.round;
+    }
+    for (int i = 0; i < 120 * hz; ++i) step();
+    for (int i = 0; i < 240 * hz; ++i) {
+        step();
+        s.from = std::min(s.from, t.offWind()), s.to = std::max(s.to, t.offWind());
+        s.pull = std::max(s.pull, pull());
+    }
+    return s;
+}
+
+// The free water around an anchor and the way between two boats.
+void room() {
+    AtAnchor::Room around;
+    around.free.fill(20.f);
+    for (int i = 0; i < around.ways / 4; ++i) around.free[i] = 5.f; // a quay to the south-east
+    const auto is = [](const char* what, bool value) {
+        if (value) return;
+        ++failures;
+        std::fprintf(stderr, "FAIL %s\n", what);
+    };
+    is("15 m to the west are free", around.holds({-15, 0}));
+    is("15 m to the south-east are not", !around.holds({10, 10}));
+    is("4 m to the south-east are", around.holds({3, 3}));
+    is("the wind from the east finds room", around.open({-1, 0}, 18.f));
+    is("the wind from the north-west finds none", !around.open(glm::normalize(glm::vec2(1, 1)), 18.f));
+    check("two boats side by side", AtAnchor::gap({0, 0}, {0, 4}, {5, 0}, {0, 3}, 2.f), {2.99f, 3.01f});
+    check("two boats bow to stern", AtAnchor::gap({0, 0}, {0, 4}, {0, 10}, {0, 3}, 2.f), {.99f, 1.01f});
+    check("two boats across each other", AtAnchor::gap({0, 0}, {0, 4}, {1, 0}, {3, 0}, 2.f), {-2.01f, -1.99f});
+}
+
+void left(float speed) {
+    room();
+    const V wind(-speed, 0, 0);
+    Left plain(FleetBoat::Squall, wind);
+    plain.gear.down = true;
+    const auto a = sheer(plain, [&] { plain.step(); }, [&] { return plain.pull; });
+    Trial full(FleetBoat::Squall, wind);
+    full.gear.down = true;
+    const auto b = sheer(full, [&] { full.step(); }, [&] { return full.gear.pull; });
+    for (const auto& [what, s] : {std::pair{"left", a}, std::pair{"in full", b}})
+        std::printf("squall   wind %4.1f m/s, %-7s: round in %d s, sheers %.0f to %.0f deg, pull up to %.0f N\n", speed,
+                    what, s.round, s.from, s.to, s.pull);
+    check("the time to come round, against the full model", float(a.round) / float(b.round), {.75f, 1.25f});
+    check("the sheer, against the full model", (a.to - a.from) / (b.to - b.from), {.85f, 1.15f});
+    for (auto type : fleet) {
+        Left t(type, wind);
+        t.boat.rode = 8;
+        t.boat.anchor = t.boat.bow() + glm::vec2(8, 0);
+        const auto s = sheer(t, [&] { t.step(); }, [&] { return t.pull; });
+        const float far = glm::distance(t.boat.anchor, t.boat.bow());
+        std::printf("%-8s wind %4.1f m/s, rode 8 m: round in %d s, sheers %.0f to %.0f deg, pull up to %.0f N, %.1f m from "
+                    "the anchor\n",
+                    name(type), speed, s.round, s.from, s.to, s.pull, far);
+        check("seconds until she lies to the wind", float(s.round), {3.f, 200.f});
+        check("the sheer from end to end", s.to - s.from, {0.f, 120.f});
+        check("the bow from the anchor", far, {4.f, 10.f});
+    }
+}
+
 } // namespace
 
 int main(int argc, char** argv) {
     const std::string_view one = argc > 1 ? argv[1] : "";
     if (one == "anchor") {
         anchor(argc > 2 ? std::stof(argv[2]) : 11.f);
+        return failures > 0;
+    }
+    if (one == "left") {
+        left(argc > 2 ? std::stof(argv[2]) : 11.f);
         return failures > 0;
     }
     load();

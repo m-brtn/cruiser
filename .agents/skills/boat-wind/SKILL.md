@@ -24,6 +24,7 @@ a speed boat. The load knows neither the anchor nor the sails.
 | Which row a boat has | `FleetBoat::windage`, and `WaterSection::windage` for Bowrider, Sport Cruiser and the yacht |
 | When it acts | `WaterSection::windCarries`: at anchor always, otherwise with **Boat drift** |
 | The force on the body, once per tick | `WaterSection::catchWind` |
+| A boat that the player has left at anchor | `AtAnchor`, and `WaterSection::leaveAtAnchor` and `swingAtAnchor` |
 | Letting go of the keel at rest | `WaterSection::keelHolds`, for the three boats that do not run on `BoatDynamics` |
 
 Nothing animates the swing at anchor. The centre of pressure moves along her side towards the wind as she turns, and that
@@ -57,6 +58,7 @@ The hull of the motor yacht is built in `HarbourBoat.cpp`. The script does not r
 cmake --build --preset release --target hull_wind_tests
 build/release/hull_wind_tests squall      # drift in 6.5 and 11 m/s, engines off
 build/release/hull_wind_tests anchor 17   # at anchor, any wind in m/s
+build/release/hull_wind_tests left 17     # left at anchor, Squall 33 beside the full model
 ```
 
 What to look for in calm water:
@@ -77,6 +79,7 @@ Run [water_wind](../../../scenarios/water_wind.txt), and [water_anchor](../../..
 A change of boat brings its own weather, so a scenario has to set the wind again after `set cruise`.
 Then look at her for some minutes at anchor in a breeze from above and from the wheel: the chain, the bow and the waves
 have to agree. Anchor in open water with 60 m clear downwind, in the great bay at x -2170, z -2790 with the wind from 270. By the yard she ends up
-against the quay, and her heading there says nothing about the wind. Stop her with **Boat drift** on, then take the wheel again: she must answer without a jerk.
+against the quay, and her heading there says nothing about the wind. Leave her at anchor for another boat, look back at her and return: [isles_left_at_anchor](../../../scenarios/isles_left_at_anchor.txt) does this.
+Stop her with **Boat drift** on, then take the wheel again: she must answer without a jerk.
 
 Tell the maintainer the drift in m/s and percent, the sheer in degrees, and which numbers are estimates.

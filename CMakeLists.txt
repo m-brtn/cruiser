@@ -567,6 +567,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_link_libraries(hull_wind_tests PRIVATE quench_render quench_physics)
     add_test(NAME hull_wind COMMAND hull_wind_tests)
     add_test(NAME hull_wind_anchor COMMAND hull_wind_tests anchor)
+    add_test(NAME hull_wind_left COMMAND hull_wind_tests left)
     add_executable(bowrider_sound_tests tests/BowriderSoundTests.cpp)
     target_include_directories(bowrider_sound_tests PRIVATE src/sections)
     target_link_libraries(bowrider_sound_tests PRIVATE quench_audio quench_glm)
@@ -874,7 +875,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     foreach(view isles_squall isles_slam isles_free_flight isles_summits isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
                  isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
                  isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers isles_cay_rain
-                 isles_gulls isles_gull_weather)
+                 isles_gulls isles_gull_weather isles_left_at_anchor)
         set(yard_window --frame-size 960x540)
         if(view STREQUAL isles_yard_touch)
             set(yard_window --mobile --window 844x390)

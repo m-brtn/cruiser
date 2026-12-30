@@ -75,6 +75,7 @@
 #include "HelmDisplay.h"
 #include "HullWind.h"
 #include "AnchorWater.h"
+#include "AtAnchor.h"
 #include "IdleWater.h"
 #include "KeeperHouse.h"
 #include "KeyWoods.h"
@@ -137,7 +138,11 @@
 #include <quench/weather/Weather.h>
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
+#include <Jolt/Physics/Collision/CollisionCollectorImpl.h>
+#include <Jolt/Physics/Collision/NarrowPhaseQuery.h>
 #include <Jolt/Physics/Collision/Shape/BoxShape.h>
+#include <Jolt/Physics/Collision/Shape/SphereShape.h>
+#include <Jolt/Physics/Collision/ShapeCast.h>
 
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/glm.hpp>
@@ -6930,6 +6935,17 @@ public:
             return stats.loading + stats.queued;
         }
         if (name == "fleet_anchors") return m_mooredBodies.size();
+        if (name.starts_with("left_") && m_harbour) { // the boat that was left at anchor last
+            const auto* left = m_lastLeft >= 0 && m_left[m_lastLeft] ? &*m_left[m_lastLeft] : nullptr;
+            if (name == "left_route") return left ? m_lastLeft : -1;
+            if (!left) return {};
+            if (name == "left_x") return left->at.x;
+            if (name == "left_z") return left->at.y;
+            if (name == "left_yaw") return glm::degrees(left->yaw);
+            if (name == "left_pull")
+                return left->rode > 0 ? glm::length(left->strain())
+                                      : m_parked[m_lastLeft - CruiserMenu::jet].model.anchor.pull;
+        }
         if (name == "departure_x") return flying() ? m_plane.pos.x : m_boat.position.x;
         if (name == "departure_z") return flying() ? m_plane.pos.y : m_boat.position.y;
         if (name == "fleet_route") return m_harbour ? aboard() : -1;
@@ -11731,12 +11747,14 @@ private:
     void moor(const harbour::Berth& b, bool drifting) {
         const auto half = b.solid();
         if (b.alongside.x > 0) m_yard.visitor(b.at, glm::radians(b.yaw), half);
-        const JPH::BodyCreationSettings moored(new JPH::BoxShape(JPH::Vec3(half.x, .68f, half.y)),
-                                               JPH::RVec3(b.at.x, m_desc.level, b.at.y),
-                                               JPH::Quat::sRotation(JPH::Vec3::sAxisY(), glm::radians(b.yaw)),
-                                               drifting ? JPH::EMotionType::Kinematic : JPH::EMotionType::Static,
-                                               drifting ? PhysicsLayers::kMoving : PhysicsLayers::kStatic);
+        const bool swings = !m_strategy && m_left[b.route];
+        const JPH::BodyCreationSettings moored(
+            new JPH::BoxShape(JPH::Vec3(half.x, .68f, half.y)), JPH::RVec3(b.at.x, m_desc.level, b.at.y),
+            JPH::Quat::sRotation(JPH::Vec3::sAxisY(), glm::radians(b.yaw)),
+            drifting || swings ? JPH::EMotionType::Kinematic : JPH::EMotionType::Static,
+            drifting || swings ? PhysicsLayers::kMoving : PhysicsLayers::kStatic);
         m_mooredBodies.push_back(m_world->bodies().CreateAndAddBody(moored, JPH::EActivation::DontActivate));
+        if (swings) m_left[b.route]->body = m_mooredBodies.back();
         if (drifting) m_distressHull = m_mooredBodies.back();
     }
 
@@ -11827,9 +11845,176 @@ private:
                                               : FleetBoat::Tiki;
     }
 
+    // ---- boats that the player has left at anchor
+
+    // Their place is that of the mooring, which follows them. A boat at her own berth lies still, and so does one that
+    // is made fast or has no room to swing.
+    struct LeftBoat : AtAnchor {
+        JPH::BodyID body;
+        glm::mat4 pose{1}; // on the last frame's waves
+    };
+    std::array<std::optional<LeftBoat>, CruiserMenu::routeCount> m_left{};
+    int m_lastLeft = -1;
+    double m_leftTime = 0, m_leftOwed = 0;
+
+    void leaveAtAnchor(harbour::Berth& berth) {
+        const int route = berth.route;
+        auto& left = m_left[route].emplace();
+        glm::vec3 half;
+        if (route >= CruiserMenu::jet) {
+            auto& boat = parked(route).model;
+            left.hull = boat.dynamics;
+            left.hull.sails.clear();
+            left.hull.drives.clear();
+            left.wind = FleetBoat::windage(boat.type);
+            half = boat.half;
+            // Nobody stays at the windlass: an anchor on its way goes down.
+            if (!boat.anchor.stowed()) boat.anchor.down = true;
+        } else {
+            // These three have no BoatDynamics under way. One bare hull of their size stands for them, an estimate.
+            const auto& hull = route == 6 ? kYacht : route == 0 ? kCruiser : kLaunch;
+            half = hull.half;
+            left.hull.mass = hull.mass;
+            left.hull.hulls = {{.centre = {0, -kHullCentre, 0}, .length = 2 * half.z, .beam = 2 * half.x,
+                                .draft = hull.draft(), .dragArea = .24f * half.x * hull.draft()}};
+            left.wind = route == 6 ? HullWind::yacht : route == 0 ? HullWind::sport : HullWind::bowrider;
+        }
+        left.size = 2.f * glm::vec2(half.x, half.z);
+        left.centre = kHullCentre;
+        left.at = berth.at;
+        left.yaw = glm::radians(berth.yaw);
+        const float draft = berth.route == 6 ? 1.65f : .6f;
+        const auto blows = windAt({left.at.x, m_desc.level + 10.f, left.at.y});
+        const glm::vec2 wind(blows.x, blows.z);
+        const glm::vec2 lee = glm::length(wind) > .5f ? glm::normalize(wind) : -left.ahead();
+        if (route == CruiserMenu::squall && parked(route).model.anchor.afloat()) {
+            const auto ground = parked(route).model.anchor.place();
+            left.anchor = {ground.x, ground.z};
+            left.room = roomAround(left.anchor, draft, 5 * AnchorGear::deepest + left.size.y);
+        } else {
+            if (route == CruiserMenu::squall) parked(route).model.anchor.stow();
+            // The other boats have no ground tackle to show yet. The rode is as long as the place allows, an estimate.
+            for (const float rode : {10.f, 7.f, 5.f, 3.f}) {
+                left.rode = rode;
+                left.anchor = left.bow() - .8f * rode * lee;
+                left.room = roomAround(left.anchor, draft, 2.f * rode + left.size.y + 3.f);
+                if (left.room.open(lee, rode + left.size.y + 2.f)) break;
+                left.rode = 0;
+            }
+            if (left.rode <= 0) return m_left[route].reset();
+        }
+        if (!left.clear()) return m_left[route].reset();
+        m_lastLeft = route;
+    }
+
+    // The free water around an anchor: as far as it is deep enough and nothing stands in it. Other boats come and go,
+    // so they are looked at as she swings.
+    AtAnchor::Room roomAround(glm::vec2 from, float draft, float reach) const {
+        AtAnchor::Room room{.from = from};
+        JPH::IgnoreMultipleBodiesFilter others;
+        for (auto id : m_mooredBodies) others.IgnoreBody(id);
+        others.IgnoreBody(m_hull);
+        const JPH::SphereShape feeler(1.f);
+        const JPH::RVec3 start(from.x, m_desc.level + .4f, from.y);
+        for (int i = 0; i < room.ways; ++i) {
+            const auto way = room.way(i);
+            float& free = room.free[i];
+            while (free < reach && m_desc.level - bottomAt(from + free * way) > draft) free += .5f;
+            if (free <= 0) continue;
+            const auto cast = JPH::RShapeCast::sFromWorldTransform(
+                &feeler, JPH::Vec3::sReplicate(1.f), JPH::RMat44::sTranslation(start), JPH::Vec3(way.x, 0, way.y) * free);
+            JPH::ClosestHitCollisionCollector<JPH::CastShapeCollector> hit;
+            m_world->system().GetNarrowPhaseQuery().CastShape(cast, {}, start, hit, {}, {}, others);
+            if (hit.HadHit()) free *= hit.mHit.mFraction;
+        }
+        return room;
+    }
+
+    // Whether she comes too close to another boat, the player's included. Only while the gap closes: a boat that has
+    // been laid alongside can still move off.
+    bool meetsBoat(const LeftBoat& left, int route, glm::vec2 was, float heading) const {
+        const float reach = .5f * left.size.y, beam = .5f * left.size.x;
+        const auto close = [&](glm::vec2 at, float yaw, glm::vec2 half) {
+            if (glm::distance(at, left.at) > reach + half.y + 4.f) return false;
+            const glm::vec2 along = half.y * glm::vec2(-std::sin(yaw), -std::cos(yaw));
+            const glm::vec2 before = reach * glm::vec2(-std::sin(heading), -std::cos(heading));
+            const float gap = AtAnchor::gap(left.at, reach * left.ahead(), at, along, beam + half.x);
+            return gap < 1.5f && gap < AtAnchor::gap(was, before, at, along, beam + half.x);
+        };
+        for (const auto& b : m_moorings)
+            if (b.route != aboard() && b.route != route &&
+                close(b.at, glm::radians(b.yaw), b.route == 7 ? glm::vec2(7.8f) : b.half))
+                return true;
+        for (const auto& a : m_fleet)
+            if (a.route < 0 && a.rise == 0 && close(a.boat.position, a.boat.yaw, {a.boat.halfWidth, a.boat.halfLength}))
+                return true;
+        for (const auto& ship : m_yardSport)
+            if (ship.rise == 0 && close(ship.boat.position, ship.boat.yaw, {ship.boat.halfWidth, ship.boat.halfLength}))
+                return true;
+        return m_sail ? close(m_boat.position, m_boat.yaw, {hullSpec().half.x, hullSpec().half.z})
+                      : flying() && m_plane.afloat && close(m_plane.pos, m_plane.yaw, glm::vec2(7.8f));
+    }
+
+    void swingAtAnchor() {
+        const double passed = sectionTime - std::exchange(m_leftTime, sectionTime);
+        if (m_strategy || m_rescue || passed <= 0 || passed > .5) return;
+        m_leftOwed += std::min(passed, longestFrame);
+        const int ticks = int(m_leftOwed / kTick);
+        m_leftOwed -= ticks * double(kTick);
+        if (ticks <= 0) return;
+        for (auto& berth : m_moorings) {
+            auto& left = m_left[berth.route];
+            if (!left || berth.route == aboard()) continue;
+            const auto was = left->at;
+            const float heading = left->yaw;
+            const auto wind = windAt({was.x, m_desc.level + 10.f, was.y});
+            if (left->rode > 0)
+                for (int i = 0; i < ticks; ++i) left->step(kTick, wind, m_bodyCurrent);
+            else
+                lieToChain(*left, berth, ticks, wind);
+            if (!left->clear() || meetsBoat(*left, berth.route, was, heading)) left->stop(was, heading);
+            berth.at = left->at;
+            berth.yaw = glm::degrees(left->yaw);
+            if (m_world && !left->body.IsInvalid())
+                m_world->bodies().SetPositionAndRotation(
+                    left->body, JPH::RVec3(berth.at.x, m_desc.level, berth.at.y),
+                    JPH::Quat::sRotation(JPH::Vec3::sAxisY(), left->yaw), JPH::EActivation::DontActivate);
+        }
+    }
+
+    // Squall 33 keeps her own chain and anchor. They follow her bow over the waves from the last frame to this one.
+    void lieToChain(LeftBoat& left, const harbour::Berth& berth, int ticks, glm::vec3 wind) {
+        auto& gear = parked(berth.route).model.anchor;
+        Floater f;
+        f.position = left.at;
+        f.yaw = left.yaw;
+        f.halfLength = berth.half.y;
+        f.halfWidth = berth.half.x;
+        place(f);
+        const auto before = std::exchange(left.pose, f.transform);
+        const bool first = before == glm::mat4(1);
+        std::optional<glm::vec3> last;
+        for (int i = 0; i < ticks; ++i) {
+            const float k = first ? 1.f : float(i + 1) / float(ticks);
+            const glm::vec3 up = glm::normalize(glm::mix(glm::vec3(before[1]), glm::vec3(f.transform[1]), k));
+            const glm::vec3 fore(left.ahead().x, 0, left.ahead().y);
+            const glm::vec3 ahead = glm::normalize(fore - up * glm::dot(fore, up));
+            AnchorGear::Body boat{{left.at.x, glm::mix(before[3].y, f.transform[3].y, k), left.at.y},
+                                  glm::quat_cast(glm::mat3(glm::cross(ahead, up), up, -ahead)), {}};
+            const auto mouth = boat.place(AnchorGear::on(AnchorGear::lip));
+            const glm::vec2 arm = glm::vec2(mouth.x, mouth.z) - left.at, speed = left.speed(arm);
+            boat.velocity = last ? (mouth - *last) / kTick : glm::vec3(speed.x, 0, speed.y);
+            last = mouth;
+            const auto load = gear.step(kTick, boat, m_desc.level + waterAt({mouth.x, mouth.z}), m_bodyCurrent,
+                                        [&](glm::vec2 p) { return bottomAt(p); });
+            left.step(kTick, wind, {load.force.x, load.force.z}, arm, m_bodyCurrent);
+        }
+    }
+
     void openHarbour() {
         m_harbour = true;
         m_madeFast = {};
+        m_left = {};
         m_boarded = false;
         m_moorings.assign(homes().begin(), homes().end());
         if (m_rescue) {
@@ -11930,12 +12115,15 @@ private:
                               ? bay::Yard::envelope(yardHull(old))
                               : glm::vec2(0);
         if (madeFast()) berth = *m_madeFast[old];
+        m_left[old].reset();
+        bool atAnchor = !plane && !madeFast() && !m_rescue;
         const float draft = old == 6 ? 1.65f : old == CruiserMenu::sloop ? 1.1f
                             : old == CruiserMenu::thunder ? .58f
                             : old == CruiserMenu::squall  ? .50f : .45f;
         if (reset || capsized() || (plane && (!m_plane.afloat || m_plane.grounded)) ||
             m_desc.level - bottomAt(berth.at) < draft || !harbour::clearToMoor(berth, homes(), m_moorings)) {
             berth = home(old);
+            atAnchor = false;
             m_madeFast[old].reset();
             m_craft.anchor.stow(); // she is at her berth now, not where it lies
         }
@@ -11973,6 +12161,9 @@ private:
             m_sportTrim.place(-TwinDrive::trimIn);
             m_sportWipers.park();
         }
+        // Within her own length of her berth she has not been taken anywhere.
+        if (atAnchor && glm::distance(berth.at, home(old).at) > 2.f * berth.half.y) leaveAtAnchor(berth);
+        m_left[route].reset();
         const auto& next = mooringOf(route);
         m_model = route == 6 ? Vessel::Yacht : route == 0 ? Vessel::Cruiser : Vessel::Bowrider;
         m_cruiser = m_model == Vessel::Cruiser;
@@ -12368,6 +12559,7 @@ private:
 
     void takeHelm(int cruise, int call = -1) {
         m_madeFast = {};
+        m_left = {};
         m_sportTrim.place(-TwinDrive::trimIn);
         m_otherPhases = {};
         if (!m_helm && m_menu->startWithRayShadows()) settings.sunShadows = render::SunShadows::RayTraced;
@@ -13471,7 +13663,10 @@ private:
             sail();
         else if (!m_harbour || !flying())
             place(m_boat, isYacht() ? &m_yachtRide : nullptr);
-        if (m_harbour && !solo()) floatHarbour();
+        if (m_harbour && !solo()) {
+            swingAtAnchor();
+            floatHarbour();
+        }
         if (m_strategy && m_strategy->mission)
             for (int i = 0; i < int(lifelineRoutes.size()); ++i) floatParked(distressBerth(i));
         fitDryHull(m_desc);

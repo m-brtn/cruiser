@@ -478,11 +478,16 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - At anchor the wind always acts. Otherwise it follows **Boat drift**, which is off at first by the maintainer's choice. Strategy and the
   rescue stay without it. `WaterSection::windCarries` decides, nothing else does.
 - The load counts only what the wind adds to still air. In calm weather no speed, running angle or heel may change.
+- A boat that the player leaves out on the water swings on `src/sections/AtAnchor.h`: the plane of the water only, with the same `BoatDynamics` and
+  `HullWind`. Never give her a second drag or wind model, `hull_wind_left` compares her with the full one. Her mooring in `m_moorings` follows her, so ask it
+  for her place. She lies still at her home berth, alongside and where there is no room.
+- Look at a boat that was left: from the next boat, at the change of helm both ways, beside a quay and with another boat close by. She may not jump.
 - Bowrider, Sport Cruiser and the yacht hang on a rail across, which `keelHolds` loosens as they lose their way. A new boat goes on `BoatDynamics`.
 - Take the wind through `windAt` 10 m above the water and let `HullWind::reaching` bring it down to her side. The profile of Quench is
   that of a meadow and leaves too little wind down there.
 - Look at a boat with an anchor for some minutes in a breeze and in a gale: she comes round, sheers, and the anchor holds. Look at the others adrift, then
-  take the wheel again without a jerk. Run `hull_wind`, `hull_wind_anchor`, `water_wind` and, with an anchor, `anchor_gear` and `water_anchor`.
+  take the wheel again without a jerk. Run `hull_wind`, `hull_wind_anchor`, `hull_wind_left`, `water_wind`,
+  `isles_left_at_anchor` and, with an anchor, `anchor_gear` and `water_anchor`.
 
 ## Stern waves and wash
 
