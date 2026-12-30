@@ -6755,9 +6755,9 @@ public:
         if (name == "yard_wind_z") return m_yard.breeze.y;
         if (name == "yard_flag_x") return m_yard.fly.x;
         if (name == "yard_flag_z") return m_yard.fly.y;
-        if (name == "water_green_scatter") return m_desc.look.at(m_boat.position).scattering.y;
+        if (name == "water_green_scatter") return waterMedium(m_boat.position).scattering.y;
         if (name == "water_blue_extinction") {
-            const auto local = m_desc.look.at(m_boat.position);
+            const auto local = waterMedium(m_boat.position);
             return local.absorption.z + local.scattering.z;
         }
         if (name == "yard_depth") return m_desc.level - bottomAt(m_boat.position);
@@ -9050,10 +9050,14 @@ private:
         panel.live = plot(panel, *this, 2, -1);
     }
 
+    // The water at a place, as the renderer has it: clearer where the bed lies deep.
+    quench::shader::QuenchWaterOptics waterMedium(glm::vec2 at) const {
+        return m_desc.look.at(at, m_desc.look.clears() ? m_desc.level - bottomAt(at) : 0.f);
+    }
     // Each hull picks up the colour of the water at its own position, including at a mooring.
     float hullBounce(glm::vec2 at) const {
         if (settings.water == Water::Off) return 0.f;
-        const auto local = m_desc.look.at(at);
+        const auto local = waterMedium(at);
         const glm::vec3 extinction = glm::vec3(local.scattering + local.absorption);
         return boatwater::packed(glm::vec3(local.scattering) / glm::max(extinction, glm::vec3(1e-5f)));
     }
@@ -12860,22 +12864,26 @@ private:
         for (auto& grove : m_groves) grove.next = -1;
     }
 
-    // Optical additions per metre in the great bay. Estimated from the shape of the sheltered coves.
-    // The west shelf wraps past the yard, with a shorter reach out from the small berths. Leave the
-    // exposed mouth and the deep channel clear. Increasing murkiness scales the entire mixture.
+    // What is suspended or dissolved in the water of the great bay, by place. Optical coefficients per metre on top of
+    // the preset's own, all estimates from the shape of the coves. Streams bring humus into the head of the
+    // west arm and fine silt into that of the east arm. The yard stirs its basin. The tide keeps the Southwest Keys
+    // clearer than the preset. Increasing murkiness scales the entire mixture.
     static void bayWater(water::WaterLook& look, float murk) {
-        const auto waterAt = [murk](glm::vec2 centre, glm::vec2 radii, float strength) {
-            return water::WaterPatch{centre, radii, glm::vec3(.064f, .018f, .067f) * (strength * murk),
-                                     glm::vec3(.009f, .020f, .006f) * (strength * murk)};
+        const auto waterAt = [murk](glm::vec2 centre, glm::vec2 radii, float strength, glm::vec3 absorption,
+                                    glm::vec3 scattering) {
+            return water::WaterPatch{centre, radii, absorption * (strength * murk), scattering * (strength * murk)};
         };
+        constexpr glm::vec3 humus(.060f, .034f, .115f), humusBack(.014f, .026f, .006f);
+        constexpr glm::vec3 silt(.030f, .012f, .034f), siltBack(.030f, .046f, .034f);
+        constexpr glm::vec3 harbour(.064f, .018f, .067f), harbourBack(.009f, .020f, .006f);
         const auto quay = bay::Yard::quay;
         look.patches = {{
-            waterAt({-910, -5100}, {1930, 2180}, .42f),
-            waterAt({1120, -4850}, {1660, 1770}, .33f),
-            waterAt({2380, -3320}, {980, 1610}, .28f),
-            waterAt({-1940, -3550}, {1230, 1670}, .32f),
-            waterAt(quay + glm::vec2(80, 55), {645, 785}, .53f),
-            waterAt(quay + glm::vec2(5, 76), {220, 164}, .34f),
+            waterAt({-1170, -4900}, {1050, 1000}, .7f, humus, humusBack),
+            waterAt({1100, -5050}, {1300, 1000}, .8f, silt, siltBack),
+            waterAt({2300, -3700}, {800, 1100}, .35f, silt, siltBack),
+            {{-2780, -900}, {1900, 1150}, look.absorption * glm::vec3(0, -.35f, -.45f), look.scattering * -.45f},
+            waterAt(quay + glm::vec2(80, 55), {645, 785}, .53f, harbour, harbourBack),
+            waterAt(quay + glm::vec2(5, 76), {220, 164}, .34f, harbour, harbourBack),
         }};
     }
 
@@ -14182,7 +14190,7 @@ private:
         const glm::vec3 eye = camera.eye();
         constexpr float step = .12f;
         const float base = seaLevel(eye);
-        const auto local = m_desc.look.at(m_boat.position);
+        const auto local = waterMedium(m_boat.position);
         return {.absorption = glm::vec3(local.absorption),
                 .scattering = glm::vec3(local.scattering),
                 .eye = eye,
@@ -14414,7 +14422,7 @@ private:
                         .middle = glm::vec3(m_boat.transform[3]),
                         .half = {slamBeam(), shape.stem},
                         .wind = glm::vec3(wind.x, 0, wind.z),
-                        .absorption = glm::vec3(m_desc.look.at(m_boat.position).absorption),
+                        .absorption = glm::vec3(waterMedium(m_boat.position).absorption),
                         .dt = m_sprayDt,
                         .density = density,
                         .looks = settings.water == Water::Low ? 12 : settings.water == Water::High ? 20 : 16,

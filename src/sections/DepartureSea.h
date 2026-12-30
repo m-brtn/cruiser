@@ -50,16 +50,17 @@ struct LookPreset {
     std::string_view id;
     glm::vec3 absorption;
     glm::vec3 scattering;
+    float clears = 0; // how far the suspended matter settles out over the deep of the great bay (0..1). By eye
 };
 // Clear tropical water; a greener coastal sea (more of everything, plankton); a brown, silty one.
 inline constexpr std::array<LookPreset, 7> kLooks{{
-    {"Clear", "clear", {0.42f, 0.063f, 0.019f}, {0.0018f, 0.0052f, 0.0074f}},
-    {"Coastal", "coastal", {0.52f, 0.11f, 0.12f}, {0.012f, 0.03f, 0.022f}},
-    {"Silty", "silty", {0.55f, 0.32f, 0.5f}, {0.14f, 0.12f, 0.07f}},
-    {"Strait", "strait", {0.33f, 0.12f, 0.085f}, {0.008f, 0.032f, 0.024f}},
-    {"Sound", "sound", {0.40f, 0.095f, 0.068f}, {0.002f, 0.015f, 0.012f}},
-    {"Reef", "reef", {0.337f, 0.071f, 0.035f}, {0.0032f, 0.0112f, 0.0138f}},
-    {"Seagrass bay", "bay", {0.265f, 0.112f, 0.182f}, {0.125f, 0.203f, 0.13f}},
+    {"Clear", "clear", {0.42f, 0.063f, 0.019f}, {0.0018f, 0.0052f, 0.0074f}, .35f},
+    {"Coastal", "coastal", {0.52f, 0.11f, 0.12f}, {0.012f, 0.03f, 0.022f}, .75f},
+    {"Silty", "silty", {0.55f, 0.32f, 0.5f}, {0.14f, 0.12f, 0.07f}, .3f},
+    {"Strait", "strait", {0.33f, 0.12f, 0.085f}, {0.008f, 0.032f, 0.024f}, 1.f},
+    {"Sound", "sound", {0.40f, 0.095f, 0.068f}, {0.002f, 0.015f, 0.012f}, .8f},
+    {"Reef", "reef", {0.337f, 0.071f, 0.035f}, {0.0032f, 0.0112f, 0.0138f}, .5f},
+    {"Seagrass bay", "bay", {0.265f, 0.112f, 0.182f}, {0.125f, 0.203f, 0.13f}, .4f},
 }};
 
 inline SeaControls waterfrontSea(int preset) {

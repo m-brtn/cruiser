@@ -43,6 +43,10 @@ struct SeaLight {
         desc.look.absorption = glm::mix(look.absorption, glm::vec3(0.245f, 0.093f, 0.104f), amount) * murk;
         desc.look.scattering = glm::mix(look.scattering, glm::vec3(0.025f, 0.055f, 0.043f), amount) * murk;
         if (isles) {
+            // Over the deep each preset turns towards the blue of the open sea, from its own colour in the shallows.
+            desc.look.deepAbsorption = glm::mix(glm::vec3(1), glm::vec3(1.f, .62f, .50f), look.clears);
+            desc.look.deepScattering = glm::mix(glm::vec3(1), glm::vec3(.16f, .22f, .36f), look.clears);
+            desc.look.clearDepths = {4.f, 26.f};
             // Reef has its own offshore calibration here. The map adds to each preset in the same places.
             if (look.id == "reef" && !nightDeparture) {
                 desc.look.absorption = glm::vec3(.300f, .070f, .042f) * murk;
