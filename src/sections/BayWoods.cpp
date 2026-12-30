@@ -73,7 +73,11 @@ std::shared_ptr<const Flora> Flora::load() {
             const auto end = f->records.begin() + f->first[next];
             const auto keep = std::remove_if(f->records.begin() + f->first[next - 1], end, [&](const Record& r) {
                 const auto plant = f->plant(r);
-                return Summits::occupied(plant.at, f->models[r.model].reach * plant.wide + .6f);
+                // Keep tree crowns off the graded shoulder. Leave low scrub
+                // and rock up to the fence so the clearing follows the site.
+                const auto& model = f->models[r.model];
+                const float shoulder = !model.rock() && model.height * plant.tall > 3.f ? summits::gradeLimit : 0.f;
+                return Summits::occupied(plant.at, model.reach * plant.wide + .6f + shoulder);
             });
             if (keep == end) continue;
             const auto removed = std::uint32_t(end - keep);

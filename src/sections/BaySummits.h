@@ -27,11 +27,11 @@ class Summits {
         bool compound() const { return kind == RadarSite || kind == MastSite; }
         bool beacon() const { return kind == Relay || kind == Mast; }
     };
-    static constexpr std::array sites{Site{Radar, {-958, -6306}, summits::westGrade, 17, 6, 0},
-                                      Site{Radar, {-942, -6309}, summits::westGrade, 17, 6, -45},
-                                      Site{Relay, {-968, -6292}, summits::westGrade, 18, 2.4f, 0},
+    static constexpr std::array sites{Site{Radar, summits::firstRadar, summits::westGrade, 17, 6, summits::westYaw},
+                                      Site{Radar, summits::secondRadar, summits::westGrade, 17, 6, summits::westYaw - 45},
+                                      Site{Relay, summits::relay, summits::westGrade, 18, 2.4f, summits::westYaw},
                                       Site{Mast, summits::east, summits::eastGrade, 36, 4, 0},
-                                      Site{RadarSite, summits::west, summits::westGrade, 38.6f, 0, 0},
+                                      Site{RadarSite, summits::west, summits::westGrade, 38.6f, 0, summits::westYaw},
                                       Site{MastSite, summits::east, summits::eastGrade, 11.6f, 0, 0}};
     struct Station {
         glm::vec3 centre{};
@@ -109,7 +109,10 @@ public:
                 if (mast) {
                     if (y >= 24.17f && y <= 26.07f && std::abs(d.x) <= .95f && d.y >= 0 && d.y <= 2.26f) return true;
                     if (y >= 26.39f && y <= 27.81f && std::abs(d.y) <= .71f && d.x >= 0 && d.x <= 1.95f) return true;
-                } else if (y >= 11.6f && y <= 12.8f && std::abs(d.x) <= .6f && d.y >= 0 && d.y <= 1.49f) return true;
+                } else {
+                    const auto local = summits::westOffset(d);
+                    if (y >= 11.6f && y <= 12.8f && std::abs(local.x) <= .6f && local.y >= 0 && local.y <= 1.49f) return true;
+                }
                 const float width = y <= .7f ? half + (mast ? .53f : .395f)
                     : y > gallery + 1.1f ? (!mast && y < 17.34f ? .98f : y < gallery + 1.76f ? .48f : .35f)
                     : y >= gallery - .8f || (mast && y >= 22.2f && y <= 24.1f) || (mast && y >= 29.1f)
@@ -152,8 +155,8 @@ public:
             if (change) {
                 if (!assets.model(model).ready()) continue;
                 if (station.shown >= 0) assets.setVisible(station.levels[station.shown], false);
-                // The east drum of the pair has an older, warmer finish.
-                if (sites[k].kind == Radar && sites[k].at.x > summits::west.x)
+                // The drum on the diagonal walk has an older, warmer finish.
+                if (sites[k].kind == Radar && sites[k].at == summits::secondRadar)
                     assets.setInstanceColor(model, {.90f, .875f, .831f, 1.f}, {});
                 assets.setVisible(model, true);
                 station.shown = want;

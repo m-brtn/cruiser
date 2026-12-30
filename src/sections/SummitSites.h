@@ -9,13 +9,26 @@
 
 namespace demo::bay::summits {
 
-// Saltwind's fence lines in local x,z metres. The finished levels are above mean water.
-inline constexpr glm::vec2 west{-954, -6301}, east{2078, -6162};
-inline constexpr float westGrade = 759.f, eastGrade = 469.93f;
-inline constexpr std::array<glm::vec2, 10> westFence{{{-2, 15}, {-17, 15}, {-19, 13}, {-19, 5}, {-10, -11},
-                                                     {-7, -13}, {16, -15}, {19, -11}, {19, -4}, {16, -1}}};
+// The two seaward crowns of the northern mountains, in metres above mean water.
+inline constexpr glm::vec2 west{-891, -6193}, east{2023, -6106};
+inline constexpr float westGrade = 744.f, eastGrade = 468.10f;
+
+// Turn the entire west installation half a turn so both domes stand on
+// the bay side of the crest. The fence follows the same turn as the slab.
+inline constexpr float westYaw = 180.f;
+constexpr glm::vec2 westOffset(glm::vec2 local) { return -local; }
+inline constexpr auto firstRadar = west + westOffset({-4, -5});
+inline constexpr auto secondRadar = west + westOffset({12, -8});
+inline constexpr auto relay = west + westOffset({-14, 9});
+inline constexpr auto westFence = [] {
+    std::array<glm::vec2, 10> fence{{{-2, 15}, {-17, 15}, {-19, 13}, {-19, 5}, {-10, -11},
+                                      {-7, -13}, {16, -15}, {19, -11}, {19, -4}, {16, -1}}};
+    for (auto& p : fence) p = westOffset(p);
+    return fence;
+}();
 inline constexpr std::array<glm::vec2, 4> eastFence{{{5.5f, 5.5f}, {-5.5f, 5.5f}, {-5.5f, -5.5f}, {5.5f, -5.5f}}};
 inline constexpr float apron = .3f; // slab outside the fence
+inline constexpr float gradeLimit = 12.f;
 
 struct Site {
     glm::vec2 centre, half;
@@ -62,10 +75,10 @@ inline constexpr std::array sites{Site{west, {19, 15}, westGrade, westFence}, Si
 inline float grade(glm::vec2 world, float naturalHeight) {
     // Two metres of level shoulder keep the nearest terrain triangles under
     // the slab. Beyond it the fill and cut taper back into the existing hill.
-    constexpr float shoulder = apron + 2.f, limit = 12.f;
+    constexpr float shoulder = apron + 2.f;
     for (const auto& site : sites) {
-        if (!site.inBounds(world, limit)) continue;
-        const float t = glm::smoothstep(shoulder, limit, site.distance(world));
+        if (!site.inBounds(world, gradeLimit)) continue;
+        const float t = glm::smoothstep(shoulder, gradeLimit, site.distance(world));
         return glm::mix(site.level - .16f, naturalHeight, t);
     }
     return naturalHeight;

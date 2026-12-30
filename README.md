@@ -645,8 +645,9 @@ the first lagoon. Ten sand spits and six crescent beaches break up the tree line
 a straight run leads west for a kilometre between the bank and the high island. The relief and planting
 come from Saltwind's Highland survey. See the [views from the water and above](scenarios/isles_keys.txt).
 
-The [summit stations](scenarios/isles_summits.txt) are easiest to see from the air. Two white radar
-domes and a relay tower stand on the highest ridge. A red and white mast stands three kilometres east.
+Look north from the middle of Great Bay for the [two mountain stations](scenarios/isles_summits.txt).
+Two white radar domes and a relay tower stand on the 744 m summit on the seaward side of the
+highest ridge. The red and white mast stands on the eastern crest at 468 m.
 Each summit has a level gravel bed, a welded fence and a closed double gate. Both entrances on the
 weather radar use the same steel door. Rain marks follow the triangular joints of the shell and the
 wall below the gallery. The glazing is an opaque reflective finish. The doors and gates are fixed.
