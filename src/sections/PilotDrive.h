@@ -24,7 +24,7 @@ struct PilotDrive {
     static V exhaustAxis(unsigned i) { return glm::normalize(V(side(i) * .218f, -.096f, 1)); }
     static V exhaust(unsigned i) { return V(side(i) * .841f, .304f, 5.62868f) + exhaustAxis(i) * .029f; }
     // pilot_lines.py. The deep skeg ends forward of the lower transom edge.
-    static constexpr V transom{0, -.67392f, 5.65611f};
+    static constexpr V transom{0, -.67673f, 5.59470f};
     static constexpr float halfBeam = 2.194f; // Including the lashed shoulder guard at its widest level.
     static constexpr V half{1.90f, 1.08f, 5.75f}; // Estimated inertia box on the moulded hull.
     static constexpr float draft = 1.30f;
