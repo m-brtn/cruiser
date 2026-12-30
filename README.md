@@ -1,6 +1,6 @@
 # Cruiser: Saltbay
 
-Cruiser: Saltbay is a coastal boating game built on [Quench](https://github.com/m-brtn/Quench), a commit after [0.45.1](https://github.com/m-brtn/Quench/releases/tag/v0.45.1).
+Cruiser: Saltbay is a coastal boating game built on [Quench 0.46.0](https://github.com/m-brtn/Quench/releases/tag/v0.46.0).
 Cruise a [great bay](#great-bay) under wooded mountains, fly the Cay 172 over the ridges or direct the fleet from the chart.
 
 [Try the WebGPU boating demo](https://m-brtn.github.io/Quench/?--helm) ·
@@ -1629,7 +1629,7 @@ the windscreen, over the roof of a cabin, or into your face on Spark 90. The blo
 sides never throw the same. In an ordinary breeze a few drops come over now and then. In a gale they come in showers. On
 a heavy boat a blow throws tens of litres at a time, which stay together as froth before they part into drops.
 
-Quench's [`HullSlam`](https://github.com/m-brtn/Quench/blob/086828afb9c2b45fc17bd1f5513812636d85157a/docs/water.md#a-blow-on-the-water) finds the blow from the
+Quench's [`HullSlam`](https://github.com/m-brtn/Quench/blob/v0.46.0/docs/water.md#a-blow-on-the-water) finds the blow from the
 motion of the hull and the waves: how fast bottom and water met, how much water was pushed aside, where, and on which side.
 [`SlamBurst.h`](src/sections/SlamBurst.h) turns that into the burst, and [`slam.hlsl`](shaders/slam.hlsl) draws it as one
 volume in which every place belongs to the speed that brought the water there. The water keeps out of the boat and her cabin.
