@@ -308,3 +308,9 @@ supplies Bay 24 **Daybreak** (`bay-sunreach`, SB 2451 SR) and Ro-Ro 67
 authored levels, hull lettering and marine finishes. The [lamp list](traffic-lights.txt)
 uses the positions and directions in the GLB materials. The importer checks
 that they agree across all four levels.
+
+The [saloon light fields](../../tools/assets/traffic_irradiance.py) in
+`materials/marine/traffic-*.png` store lighting calculated from these same
+two level-zero exports. Both ships use the same fields through all levels.
+The game tints the underside of Daybreak's roof over the passenger seats
+light grey. Her exterior keeps its original enamel.

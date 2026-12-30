@@ -921,8 +921,11 @@ public:
                 const bool moving = path.starts_with("yard/yard-flag-lod") || path.starts_with("yard/yard-line-lod");
                 return m_yard.finish(material, moving ? yardRig : yard, aggregate);
             }
-            if (path.starts_with("vessels/ro-ro-channel-") || path.starts_with("vessels/bay-sunreach-"))
-                return TrafficLights::finish(material, surface);
+            if (path.starts_with("vessels/"))
+                for (std::size_t i = 0; i < m_traffic.size(); ++i)
+                    if (path.substr(8).starts_with(bay::Yard::roadstead[i].model))
+                        return TrafficLights::finish(material, surface, m_traffic[i].field->texture(),
+                                                     bay::Yard::roadstead[i].model == "ro-ro-channel");
             if (surface && path.starts_with("vessels/jet-190-hull-") &&
                 (material.name == "Cruiser / Bluefin" || material.name == "Cruiser / Gelcoat")) {
                 material.surface = surface;
@@ -6733,6 +6736,7 @@ public:
         if (name == "summit_lights") return m_summits.lights();
         if (name == "traffic_ferry_lod") return m_traffic[0].lod;
         if (name == "traffic_cat_lod") return m_traffic[1].lod;
+        if (name == "traffic_fields") return int(m_traffic[0].field.ready()) + int(m_traffic[1].field.ready());
         if (name == "traffic_anchors") return m_traffic[0].lights.lit + m_traffic[1].lights.lit;
         if (name == "yard_lit") return m_yard.lit;
         if (name == "yard_glints") return m_yard.glints;
@@ -9546,8 +9550,8 @@ private:
         std::array<std::array<ModelInstanceId, 1>, 4> cuts{};
         int lod = -1;
         TrafficLights lights;
+        assets::AssetRef<TextureAsset> field;
     };
-    std::array<TrafficShip, bay::Yard::roadstead.size()> m_traffic;
 
     void floatTraffic(const bay::View& view) {
         for (std::size_t i = 0; i < m_traffic.size(); ++i) {
@@ -9575,11 +9579,12 @@ private:
             const auto& berth = bay::Yard::roadstead[i];
             auto& ship = m_traffic[i];
             ship.boat = {.position = berth.at, .yaw = berth.yaw, .halfLength = berth.half.y, .halfWidth = berth.half.x};
+            ship.field = m_scans->loadTexture(std::format("materials/marine/traffic-{}.ktx2", berth.model));
+            if (auto result = ship.lights.load(scene, berth.model); !result) return result;
             for (std::size_t lod = 0; lod < ship.cuts.size(); ++lod) {
                 auto model = m_scans->loadModel(std::format("vessels/{}-lod{}.qmodel", berth.model, lod));
                 ship.cuts[lod][0] = m_scans->addModel(std::move(model), glm::mat4(1), false);
             }
-            if (auto result = ship.lights.load(scene, berth.model); !result) return result;
         }
         if (m_yard.boats.empty()) return {};
         const std::array sides{scene.addMaterial(navigationLens(0, false)),
@@ -15086,6 +15091,7 @@ private:
     std::optional<Scene> m_scene;
     std::unique_ptr<assets::AssetManager> m_manager;
     std::optional<SceneAssets> m_scans;
+    std::array<TrafficShip, bay::Yard::roadstead.size()> m_traffic;
     // After the manager: a start that ends half way has only the destructors.
     std::vector<assets::AssetRef<TextureAsset>> m_groveMaps;
     assets::AssetRef<TextureAsset> m_anglerWrap, m_wheelhouse;

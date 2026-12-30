@@ -707,7 +707,13 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   After a new export run `python3 -B tools/assets/traffic_lights.py` if importing the GLBs
   separately. Check the contact boxes in `Yard::load`, the menu departure clearance and
   the two helm chart contacts. Run `isles_traffic` and inspect both sides, the waterline
-  and the white anchor lights from the yard and close up.
+  and the white anchor lights from the yard and close up. At night check both saloons
+  from a passing helm. With Pillow run
+  `python3 -B tools/check_traffic_lights.py build/release/checks/isles_traffic`.
+  The ceiling should catch light from the fitted rows, leaving the upper deck and bridge dark.
+  After geometry, finish or lamp changes, rebuild the saloon fields with the command in
+  `tools/assets/traffic_irradiance.py` and repeat it with `--check`. Keep the room bounds
+  and the inboard ceiling tint in `sand.hlsl` in step with the bake.
 - Inspect the yard in Free cruise with the [free camera](README.md#free-camera). Press U, then Y in the great bay.
   Check the approach, close detail and the waterline in the game. Keep visibility and streaming tied to the eye
   even when the boat is across the bay. Esc and P open the menu. Resume keeps the flying eye in place.

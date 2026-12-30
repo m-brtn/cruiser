@@ -1,0 +1,246 @@
+"""Bake two diffuse bounces of the traffic ships' saloon lights.
+
+From the game root, after importing the vessels, run
+    uv run --python 3.12 --with embreex --with numpy --with pillow python -B tools/assets/traffic_irradiance.py
+Append --check to compare the decoded data with a fresh bake without writing files.
+
+Each PNG is a linear data texture for sand.hlsl. The first 128 scanlines store
+irradiance / pi for normals +X, +Y, +Z in RGB. The next 128 hold -X, -Y, -Z.
+Each block of 32 columns along X is one horizontal slice, lowest first.
+"""
+
+import argparse
+import io
+import json
+from pathlib import Path
+
+import numpy as np
+from embreex.mesh_construction import TriangleMesh
+from embreex.rtcore_scene import EmbreeScene
+from PIL import Image
+
+from traffic_lights import fittings
+
+ASSETS = Path(__file__).resolve().parents[2] / "assets_src"
+# Metres in the cooked model. Keep the two rooms either side of the solid
+# service core on Ro-Ro 67 in separate halves of the texture.
+ROOMS = {
+    "ro-ro-channel": ([(-7.93, -4.342), (4.342, 7.93)], (9.90, 12.138), (-21.76, 17.90)),
+    "bay-sunreach": ([(-3.59, 3.59)], (2.15, 4.43), (-6.42, 6.61)),
+}
+
+
+def probes(banks, height, length):
+    def centres(bounds, count):
+        start, stop = bounds
+        return start + (np.arange(count) + .5) * ((stop - start) / count)
+
+    x = np.concatenate([centres(b, 32 // len(banks)) for b in banks])
+    z, y, x = np.meshgrid(centres(length, 128), centres(height, 16), x, indexing="ij")
+    return np.stack((x, y, z), axis=-1).reshape(-1, 3).astype("f")
+
+
+def hull(path):
+    raw = path.read_bytes()
+    size = int.from_bytes(raw[12:16], "little")
+    glb = json.loads(raw[20:20 + size])
+    binary = memoryview(raw)[28 + size:]
+    node, = (n for n in glb["nodes"] if "mesh" in n)
+    translation = np.array(node["translation"], dtype="f")
+
+    def view(index):
+        v = glb["bufferViews"][index]
+        start = v["byteOffset"]
+        return binary[start:start + v["byteLength"]]
+
+    def array(index):
+        a = glb["accessors"][index]
+        stride = glb["bufferViews"][a["bufferView"]].get("byteStride")
+        width = {"SCALAR": 1, "VEC3": 3}[a["type"]]
+        dtype = {5125: "<u4", 5126: "<f4"}[a["componentType"]]
+        return np.ndarray((a["count"], width), dtype, view(a["bufferView"]),
+                          a.get("byteOffset", 0), (stride or width * 4, 4))
+
+    def reflectance(material):
+        # The shader tints the light. Estimate diffuse reflectance with linear
+        # luminance and the mean of each fine-grained marine finish.
+        pbr = material["pbrMetallicRoughness"]
+        base = np.array(pbr["baseColorFactor"][:3])
+        if "baseColorTexture" in pbr:
+            image = glb["textures"][pbr["baseColorTexture"]["index"]]["source"]
+            data = view(glb["images"][image]["bufferView"])
+            rgb = np.asarray(Image.open(io.BytesIO(data)).convert("RGB"), dtype="f") / 255
+            linear = np.where(rgb < .04045, rgb / 12.92, ((rgb + .055) / 1.055) ** 2.4)
+            base *= linear.mean(axis=(0, 1), dtype=np.float64)
+        return (base * [.2126, .7152, .0722] * (1 - pbr["metallicFactor"])).astype("f")
+
+    geometry, albedo, enamel = [], [], []
+    for part in glb["meshes"][node["mesh"]]["primitives"]:
+        material = glb["materials"][part["material"]]
+        if material.get("alphaMode") == "BLEND":
+            continue  # Escaping rays pass through the windows.
+        triangles = array(part["indices"]).reshape(-1, 3)
+        attr = part["attributes"]
+        geometry.append(array(attr["POSITION"])[triangles] + translation)
+        brightness = np.einsum("ij,j->i", array(attr["COLOR_0"]), reflectance(material))
+        albedo.append(brightness[triangles])
+        enamel.append(np.full(len(triangles), material["name"] == "Daybreak / Enamel"))
+    scene = EmbreeScene()
+    TriangleMesh(scene, np.concatenate(geometry))
+    return scene, np.concatenate(albedo), np.concatenate(enamel)
+
+
+def downlights(path):
+    for line in fittings(path):
+        kind, *values = line.split()
+        if kind == "saloon":
+            lamp = np.asarray(values, dtype="f")
+            outer = np.radians(.5 * lamp[8])
+            yield lamp[:3], lamp[3:6], .78 * lamp[7], np.cos(outer), np.cos(.55 * outer)
+
+
+def dot(a, b):
+    return np.einsum("ij,ij->i", a, b)
+
+
+def surfaces(scene, albedo, enamel, origins, directions):
+    hit = scene.run(origins, directions, output=1)
+    valid = np.flatnonzero(hit["primID"] >= 0)
+    rays = directions[valid]
+    p = origins[valid] + rays * hit["tfar"][valid, None]
+    n = hit["Ng"][valid]
+    n /= np.sqrt(dot(n, n))[:, None]
+    n[dot(n, rays) > 0] *= -1  # Saltwind surfaces are two-sided.
+    faces = hit["primID"][valid]
+    a, b, c = albedo[faces].T
+    rho = a + hit["u"][valid] * (b - a) + hit["v"][valid] * (c - a)
+    # Match the neutral underside of Daybreak's canopy in sand.hlsl.
+    overhead = (enamel[faces] & (n[:, 1] < -.99) & (abs(p[:, 1] - 4.43) < .001) &
+                (abs(p[:, 0]) <= 3.59) & (p[:, 2] >= -6.42) & (p[:, 2] <= 6.61))
+    rho[overhead] = .73
+    return valid, p, n, rho
+
+
+def direct(scene, lamps, p, n):
+    light = np.zeros(len(p), dtype="f")
+    for centre, aim, intensity, outer, inner in lamps:
+        # Match TrafficLights and Quench's inverse-square, range and cone falloff.
+        ids = np.flatnonzero(abs(p[:, 2] - centre[2]) < 3.6)
+        if not len(ids):
+            continue
+        d = centre - p[ids]
+        d2 = np.maximum(dot(d, d), .0001)
+        cosine = dot(n[ids], d)
+        keep = (d2 < 3.6 ** 2) & (cosine > 0)
+        ids, d, d2 = ids[keep], d[keep], d2[keep]
+        distance = np.sqrt(d2)
+        direction = d / distance[:, None]
+        cone = np.clip((-np.einsum("ij,j->i", direction, aim) - outer) / (inner - outer), 0, 1)
+        lit = cone > 0
+        if not np.any(lit):
+            continue
+        # Offset both ends away from the receiver and from the lamp's own lens.
+        ray = direction[lit]
+        start = p[ids[lit]] + ray * .001
+        clear = scene.run(start, ray, query="DISTANCE") >= distance[lit] - .002
+        window = 1 - (d2 / 3.6 ** 2) ** 2
+        e = intensity * (cone * window) ** 2 * cosine[keep] / (d2 * distance)
+        light[ids[lit]] += e[lit] * clear
+    return light / np.pi
+
+
+def indirect(room, field, p, n):
+    """Interpolate the first bounce on the lit side of each surface, as in saloonLight."""
+    banks, height, length = room
+    size = np.array([32 // len(banks), 16, 128], dtype="i")
+    q = p + .075 * n
+    light = np.zeros(len(p), dtype="f")
+    for bank, width in enumerate(banks):
+        low, high = np.array([width, height, length], dtype="f").T
+        ids = np.flatnonzero(np.all((q >= low) & (q <= high), axis=1))
+        # Clamp before adding the bank offset so light cannot cross the partition.
+        coord = np.clip((q[ids] - low) / (high - low) * size - .5, 0, size - 1)
+        cell = np.minimum(coord.astype("i"), size - 2)
+        fx, fy, fz = (coord - cell).astype("f").T
+        x, y, z = cell.T
+        base = (z * 16 + y) * 32 + x + bank * size[0]
+        lobes = np.zeros((len(ids), 6), dtype="f")
+        for dz, wz in ((0, 1 - fz), (512, fz)):
+            for dy, wy in ((0, 1 - fy), (32, fy)):
+                a = base + dy + dz
+                lobes += (wy * wz)[:, None] * (field[a] * (1 - fx[:, None]) + field[a + 1] * fx[:, None])
+        normal = n[ids]
+        light[ids] = dot(normal ** 2, np.where(normal >= 0, lobes[:, :3], lobes[:, 3:]))
+    return light
+
+
+def gather(mesh, points, samples, lighting):
+    # Equal-area Fibonacci directions. Project the same rays onto all six
+    # hemispheres, multiplying by 4 pi / samples for solid angle and dividing by pi.
+    i = np.arange(samples)
+    y = (i + .5) * (2 / samples) - 1
+    r = np.sqrt(1 - y * y)
+    angle = i * (np.pi * (3 - np.sqrt(5)))
+    sphere = np.column_stack((r * np.cos(angle), y, r * np.sin(angle))).astype("f")
+    weights = np.maximum(np.column_stack((sphere, -sphere)), 0) * (4 / samples)
+    field = np.empty((len(points), 6), dtype="f")
+    chunk = max(1, 131072 // samples)
+    for begin in range(0, len(points), chunk):
+        batch = points[begin:begin + chunk]
+        origins = np.repeat(batch, samples, axis=0)
+        valid, p, n, rho = surfaces(*mesh, origins, np.tile(sphere, (len(batch), 1)))
+        radiance = np.zeros(len(origins), dtype="f")
+        radiance[valid] = lighting(p, n) * rho
+        field[begin:begin + len(batch)] = radiance.reshape(-1, samples) @ weights
+    return field
+
+
+def filter_field(room, field):
+    # Suppress angular sampling noise on broad surfaces. A binomial filter
+    # spans about 20 cm horizontally and 10 cm vertically. Pad each room
+    # separately so no sample reaches across the ferry's service core.
+    banks, _, length = room
+    width = 32 // len(banks)
+    volume = field.reshape(128, 16, len(banks), width, 6)
+    pitch = (length[1] - length[0]) / 128
+    for axis, passes in ((0, round(2 * (.20 / pitch) ** 2)), (1, 1), (3, 2)):
+        rows = volume.swapaxes(0, axis)
+        for _ in range(passes):
+            extended = np.concatenate((rows[:1], rows, rows[-1:]))
+            rows[:] = .25 * (extended[:-2] + 2 * rows + extended[2:])
+    return field
+
+
+def bake(model, samples, check):
+    path = ASSETS / "vessels" / f"{model}-lod0.glb"
+    mesh = hull(path)
+    lamps = list(downlights(path))
+    if not lamps:
+        raise ValueError(f"No saloon lamps in {path}")
+    room = ROOMS[model]
+    points = probes(*room)
+    first = gather(mesh, points, samples, lambda p, n: direct(mesh[0], lamps, p, n))
+    second = gather(mesh, points, 128, lambda p, n: indirect(room, first, p, n))
+    field = filter_field(room, first + second)
+    atlas = np.concatenate((field[:, :3], field[:, 3:])).reshape(256, 512, 3)
+    output = ASSETS / "materials/marine" / f"traffic-{model}.png"
+    encoded = np.rint(255 * np.sqrt(np.clip(atlas / 2, 0, 1))).astype("u1")
+    if check:
+        with Image.open(output) as stored:
+            if not np.array_equal(encoded, np.asarray(stored)):
+                raise ValueError(f"{output} needs a fresh bake")
+    else:
+        Image.fromarray(encoded).save(output)
+    print(f"{model}: {len(lamps)} lights, mean {first.mean():.4f} + {second.mean():.4f} "
+          f"= {field.mean():.4f}, peak {field.max():.4f}", flush=True)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--samples", type=int, default=512)
+    parser.add_argument("--check", action="store_true")
+    args = parser.parse_args()
+    if args.samples < 1:
+        parser.error("--samples must be positive")
+    for name in ROOMS:
+        bake(name, args.samples, args.check)

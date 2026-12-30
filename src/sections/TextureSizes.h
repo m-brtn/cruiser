@@ -30,7 +30,8 @@ inline bool lettered(std::string_view path) {
 
 // Whole trees drawn small, 128 pixels each: a wood seen from afar needs them all.
 inline bool pictures(std::string_view path) {
-    return path.find("great-bay-plants") != path.npos || path.find("great-bay-relief") != path.npos;
+    return path.find("marine/traffic-") != path.npos ||
+           path.find("great-bay-plants") != path.npos || path.find("great-bay-relief") != path.npos;
 }
 
 // Textures as large as the distance needs. Not on phones and the website yet: nobody has watched them there.

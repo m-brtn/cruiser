@@ -80,6 +80,7 @@ set(finish_colors
              materials/marine/sloop_main.png materials/marine/sloop_jib.png materials/marine/mistral.png
              materials/marine/tiki_main.png materials/marine/tiki_jib.png)
 set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm_yacht_transfer.png
+                  materials/marine/traffic-bay-sunreach.png materials/marine/traffic-ro-ro-channel.png
                   materials/cruiser_stainless_mr.png materials/cruiser_vinyl_mr.png
                   materials/marine/marine_locker_n.png materials/marine/marine_joinery_n.png
                   materials/marine/marine_bluefin_n.png materials/marine/marine_canvas_n.png

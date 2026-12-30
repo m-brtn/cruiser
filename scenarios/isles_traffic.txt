@@ -21,6 +21,7 @@ until assets_loading == 0 60
 until bay_ready == 1 60
 expect fleet_route == 0
 expect yard_boats == 9
+expect traffic_fields == 2
 expect traffic_ferry_lod == 3
 expect traffic_cat_lod == 3
 expect traffic_anchors == 0
@@ -69,6 +70,21 @@ capture daybreak-night.png
 set drone -1899.71,11.07,-2917.3,60,-3,44
 wait .4
 capture sound-runner-night.png
+# Use the regular game lighting for the approach from a low helm. On a
+# desktop with ray tracing this also exercises Full at close range.
+set manual_graphics off
+set drone -1890,1.8,-2910,46,5.5,50
+wait .36
+capture sound-runner-low.png
+set drone -1839,1.5,-2842,94,2,47
+wait .36
+capture daybreak-low.png
+set drone -1824.6,2.85,-2838.1,74,0,50
+wait .36
+capture daybreak-saloon.png
+set drone -1859.3,8.2,-2940.6,60,1,55
+wait .36
+capture sound-runner-saloon.png
 set drone -1980,14,-2798,58,-3,43
 wait .25
 expect traffic_anchors == 3

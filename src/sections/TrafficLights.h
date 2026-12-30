@@ -27,7 +27,8 @@ public:
     glm::vec4 custom{};
     int lit = 0;
 
-    static void finish(quench::render::MaterialDesc& material, quench::render::SurfaceId sand) {
+    static void finish(quench::render::MaterialDesc& material, quench::render::SurfaceId sand,
+                       quench::render::TextureId field, bool ferry) {
         const std::string_view name = material.name;
         // The masthead, stern and anchor lenses have the same tint. Only the anchor
         // whites and warm passenger lights take the shared lamp shader at rest.
@@ -41,7 +42,16 @@ public:
             return;
         }
         gloss::finish(material);
-        if (name == "Traffic / Dry cabin" || name == "Traffic / Seat shell") material.waterLight = false;
+        if (name == "Traffic / Seat shell") material.waterLight = false;
+        // Only opaque surfaces receive the saloon field. The glazing keeps its
+        // own reflection and transmission, including the view out the far side.
+        if (name == "Traffic / Dry cabin" || name == "Traffic / Painted plate" ||
+            name == "Traffic / Nonslip deck" || name == "Daybreak / Enamel") {
+            material.surface = sand;
+            material.waterLight = false;
+            material.textures[3] = field;
+            material.params[1] = {-14.f, ferry ? 1.f : 0.f, name == "Daybreak / Enamel" ? 1.f : 0.f, 0.f};
+        }
     }
 
     quench::Result<void> load(Scene& scene, std::string_view modelId) {
@@ -77,11 +87,12 @@ public:
                                        : glm::vec3(1, .708f, .337f);
                 light.outerAngle = glm::radians(.5f * spread);
                 light.innerAngle = .55f * light.outerAngle;
-                light.range = step ? 1.4f : 3.2f;
-                light.intensity = watts * .1f;
+                light.range = step ? 1.4f : saloon ? 3.6f : 3.2f;
+                light.intensity = watts * (saloon ? .78f : .1f);
+                light.castsShadows = saloon;
             } else
                 return quench::Error{"Unknown traffic lamp " + circuit};
-            lamps.push_back({light, scene.addLight({.intensity = 0.f}), step ? 20.f : 90.f});
+            lamps.push_back({light, scene.addLight({.intensity = 0.f}), step ? 20.f : saloon ? 180.f : 90.f});
         }
         if (white.empty()) return quench::Error{"Missing traffic anchor lights"};
         anchors = int(white.size());
@@ -96,7 +107,7 @@ public:
         glares.shine(scene, pose, eye, bank);
         // The largest hull extends 34 m from its origin. Stop updating when even its
         // nearest source is beyond the falloff, once all the pools have gone dark.
-        const bool active = night && glm::distance(eye, glm::vec3(pose[3])) < 135.f;
+        const bool active = night && glm::distance(eye, glm::vec3(pose[3])) < 220.f;
         if (!active && !nearby) return;
         nearby = active;
         for (const auto& lamp : lamps) {
