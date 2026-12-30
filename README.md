@@ -766,6 +766,7 @@ and keeps distant objects in focus for inspection.
 | A / D | Left / right |
 | E / Q | Rise / descend vertically |
 | Left drag or arrows | Look around |
+| Mouse wheel in Great Bay | Zoom between 3.5° and 75° vertically. **Y** restores the 50° yard view. |
 | Shift / Ctrl | Fast crossing (120 m/s) / fine placement (1 m/s). Normal speed is 8 m/s. |
 | Esc or P | Open the pause menu and settings. Resume at the same camera position and angle. |
 | U | Return to the previous view and resume driving |
@@ -779,6 +780,37 @@ Head west across the bay on about 275° for 4.7 km. Look for three sheds
 and the yellow cranes up the coast from the western light. The quay faces east
 at X −2310, Z −2750. The gates at the back open onto a short service road.
 The coastal street and the town remain unbuilt.
+
+To start just outside the south pier, run `build/release/cruiser --yard`.
+Press **I** to start the Jet 190 and **W** to give her way. In daylight,
+look left along the inside edge of the pier. The nearest gulls look up,
+then leave in small groups as the bow closes. They can come down on
+the water, on another part of the pier, on a jib or on a shed. To watch
+without disturbing them, press **U** and use the mouse wheel.
+
+The [lesser black-backed gulls](devlog/2026-12-30-yard-gulls.md) live in
+Free cruise in Great Bay. There are 20 around the yard, seven on the
+rocks south of the entrance and five on the north pier at the start of
+a fine day. Elsewhere, pairs and trios gather off suitable shores.
+Look for a bird circling one of the two small islands in the middle of
+the bay. Out on open water a gull sometimes crosses ahead of a moving boat.
+Follow it with the free camera to see it land on the water.
+
+At dusk, in heavy rain and in strong winds the birds settle and go quiet.
+When seas break over the piers, the birds move to the roofs or float on
+the water. A boat can still wake them. A cry comes from a particular bird, including
+one behind the camera. It carries across water, reflects off the quay and
+sounds softer through a cabin window. Birds too small to see clearly
+hold a pose. Zooming in brings the motion back. Outside the view their
+behaviour and calls continue while their skeletons stop.
+
+Group size, spacing, flight paths, responses to boats and weather, body
+proportions and sound propagation are estimates. Run `gull_flock` and
+`gull_sound` for motion and acoustics, `isles_gulls` and `isles_gull_watch`
+for the views, zoom, call cues and approach. `isles_gulls_mobile` and
+`isles_gull_watch_mobile` repeat the island and yard views at 844 × 390.
+`isles_gull_weather` checks the view from the cabin and the change from
+a breeze to a storm.
 
 Slow down before the pier heads. Both inside faces are free. The piers
 are 84 m long and there is 93.8 m between them. The four boats outside

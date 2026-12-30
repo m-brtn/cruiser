@@ -1,0 +1,143 @@
+# The boat is across the bay. Inspect the same flock with a free eye.
+section isles
+windows off
+set cruise day
+set helm_hud 0
+set quality medium
+set clouds off
+set sea calm
+set wind 1.5
+set swell .045
+set time_of_day 10
+wait .12
+expect gulls_yard == 0
+expect gulls_notes == 0
+set freeze 1
+
+# In a scripted run the same seed finds a trio and a pair along two island shores.
+set drone 725.5,1.3,-2897.4,22,-9,32
+until gulls_animated == 3 30
+until bay_ready == 1 60
+until assets_loading == 0 60
+expect gulls_coast >= 3
+expect gulls_yard == 0
+capture raft.png
+set drone -922,1.1,-3004,270,-6,35
+until gulls_animated == 2 30
+until assets_loading == 0 60
+expect gulls_coast == 3
+expect gulls_circling == 1
+expect gulls_yard == 0
+capture pair.png
+set drone -1010,190,-3010,0,-89,78
+wait .25
+until assets_loading == 0 60
+expect gulls_circling == 1
+# At 844 by 390 the gliding bird spans more than a pixel, its body less than one.
+expect gulls_visible >= 3
+expect gulls_lod == 3
+expect gulls_animated == 0
+capture islet.png
+
+# Come down beside the circling bird. Only it is now large enough to animate.
+set drone -919.78,16.9,-3098.59,-108,-29,32
+until gulls_lod == 0 15
+until assets_loading == 0 30
+expect gulls_circling == 1
+expect gulls_animated == 1
+capture glide.png
+
+set drone -2231.95,1.55,-2705.8,146,-6,25
+until gulls_yard == 32 30
+until gulls_animated >= 3 30
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .15
+expect gulls_air == 2
+expect gulls_lod >= 0
+expect gulls_lod <= 2
+expect gulls_flushed == 0
+capture pier.png
+# Come alongside for a close look at the mantle and the folded primaries.
+set drone -2229.86,1.37,-2703.67,157,-7,30
+until gulls_lod == 0 15
+until assets_loading == 0 30
+wait .15
+capture mantle.png
+set drone -2225,1.67,-2794.8,305,-6,32
+wait .2
+until assets_loading == 0 30
+capture north.png
+set drone -2290.1,2.47,-2557,210,-9,25
+wait .2
+until assets_loading == 0 30
+capture rocks.png
+set drone -2296.75,15.08,-2720.36,239,-12,33
+wait .2
+until assets_loading == 0 30
+capture crane.png
+set drone -2344.1,21.52,-2744.3,219,-8,24
+wait .2
+until assets_loading == 0 30
+capture roof.png
+set drone -2231.6,1.3,-2722.5,229,-11,30
+wait .2
+until assets_loading == 0 30
+capture water.png
+
+# First phrase on the pier. Pausing mid-note cannot fire it twice.
+set drone -2231.95,1.55,-2705.8,146,-6,25
+set freeze 0
+until gulls_notes == 1 5
+wait .19
+expect gulls_voices > 0
+expect gulls_bounce > 0
+expect gulls_cutoff > 9000
+capture call.png
+set freeze 1
+wait .1
+expect gulls_voices == 0
+set freeze 0
+wait .16
+expect gulls_notes == 1
+until gulls_notes == 3 2
+# The answering neighbour is behind the eye. No bones move, but the reply is audible.
+set drone -2228.1,1.54,-2704,25,48,40
+wait .12
+expect gulls_animated == 0
+until gulls_notes >= 4 5
+wait .08
+expect gulls_voices > 0
+set drone -1990,10,-2702,270,0,35
+wait .15
+until gulls_lod == 3 10
+expect gulls_visible > 0
+expect gulls_animated == 0
+expect gulls_voices == 0
+mark gulls_notes
+wait 3.5
+expect d_gulls_notes == 0
+
+# Bring the hull alongside. The three neighbours and the raft have to leave in stages.
+set drone -2232.28,2.4,-2699.36,48,-10,36
+wait .22
+until assets_loading == 0 30
+expect gulls_flushed == 0
+set boat_x -2224
+set boat_z -2710
+set boat_yaw 90
+until gulls_flushed >= 2 2
+wait .81
+expect gulls_air >= 4
+capture lift.png
+until gulls_flushed >= 9 5
+expect gulls_air >= 11
+set drone -1440,60,-2750,270,0,44
+wait .12
+expect gulls_yard == 0
+expect gulls_voices == 0
+set drone -2216,5,-2708,247,-8,42
+until gulls_visible > 0 20
+expect gulls_yard == 32
+expect gulls_air >= 4
+quit

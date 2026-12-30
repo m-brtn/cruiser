@@ -1,0 +1,348 @@
+{
+  "parameters": {
+    "voice": 0,
+    "Perch": "trigger",
+    "Rest": "trigger",
+    "Look around": "trigger",
+    "Wing stretch": "trigger",
+    "Call": "trigger",
+    "Long call": "trigger",
+    "Chatter": "trigger",
+    "Inspect": "trigger",
+    "Spring takeoff": "trigger",
+    "Running takeoff": "trigger",
+    "Flare landing": "trigger",
+    "Short landing": "trigger",
+    "Wingbeat": "trigger",
+    "Glide": "trigger",
+    "Cruise": "trigger",
+    "Bank left": "trigger",
+    "Bank right": "trigger",
+    "Skim touchdown": "trigger",
+    "Deep touchdown": "trigger",
+    "Float": "trigger",
+    "Paddle": "trigger",
+    "Paddle left": "trigger",
+    "Paddle right": "trigger",
+    "Water launch": "trigger",
+    "Water run": "trigger"
+  },
+  "layers": [
+    {
+      "name": "Body",
+      "start": "Perch",
+      "states": [
+        {
+          "name": "Perch",
+          "clip": "Perch",
+          "loop": true
+        },
+        {
+          "name": "Rest",
+          "clip": "Rest",
+          "loop": true
+        },
+        {
+          "name": "Look around",
+          "clip": "Look around",
+          "loop": true
+        },
+        {
+          "name": "Wing stretch",
+          "clip": "Wing stretch",
+          "loop": true
+        },
+        {
+          "name": "Call",
+          "clip": "Call",
+          "loop": true
+        },
+        {
+          "name": "Long call",
+          "clip": "Long call",
+          "loop": true
+        },
+        {
+          "name": "Chatter",
+          "clip": "Chatter",
+          "loop": true
+        },
+        {
+          "name": "Inspect",
+          "clip": "Inspect",
+          "loop": true
+        },
+        {
+          "name": "Spring takeoff",
+          "clip": "Spring takeoff",
+          "loop": false
+        },
+        {
+          "name": "Running takeoff",
+          "clip": "Running takeoff",
+          "loop": false
+        },
+        {
+          "name": "Flare landing",
+          "clip": "Flare landing",
+          "loop": false
+        },
+        {
+          "name": "Short landing",
+          "clip": "Short landing",
+          "loop": false
+        },
+        {
+          "name": "Wingbeat",
+          "clip": "Wingbeat",
+          "loop": true
+        },
+        {
+          "name": "Glide",
+          "clip": "Glide",
+          "loop": true
+        },
+        {
+          "name": "Cruise",
+          "clip": "Cruise",
+          "loop": true
+        },
+        {
+          "name": "Bank left",
+          "clip": "Bank left",
+          "loop": false
+        },
+        {
+          "name": "Bank right",
+          "clip": "Bank right",
+          "loop": false
+        },
+        {
+          "name": "Skim touchdown",
+          "clip": "Skim touchdown",
+          "loop": false
+        },
+        {
+          "name": "Deep touchdown",
+          "clip": "Deep touchdown",
+          "loop": false
+        },
+        {
+          "name": "Float",
+          "clip": "Float",
+          "loop": true
+        },
+        {
+          "name": "Paddle",
+          "clip": "Paddle",
+          "loop": true
+        },
+        {
+          "name": "Paddle left",
+          "clip": "Paddle left",
+          "loop": false
+        },
+        {
+          "name": "Paddle right",
+          "clip": "Paddle right",
+          "loop": false
+        },
+        {
+          "name": "Water launch",
+          "clip": "Water launch",
+          "loop": false
+        },
+        {
+          "name": "Water run",
+          "clip": "Water run",
+          "loop": false
+        }
+      ],
+      "transitions": [
+        {
+          "from": "*",
+          "to": "Perch",
+          "trigger": "Perch",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Rest",
+          "trigger": "Rest",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Look around",
+          "trigger": "Look around",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Wing stretch",
+          "trigger": "Wing stretch",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Call",
+          "trigger": "Call",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Long call",
+          "trigger": "Long call",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Chatter",
+          "trigger": "Chatter",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Inspect",
+          "trigger": "Inspect",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Spring takeoff",
+          "trigger": "Spring takeoff",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Running takeoff",
+          "trigger": "Running takeoff",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Flare landing",
+          "trigger": "Flare landing",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Short landing",
+          "trigger": "Short landing",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Wingbeat",
+          "trigger": "Wingbeat",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Glide",
+          "trigger": "Glide",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Cruise",
+          "trigger": "Cruise",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Bank left",
+          "trigger": "Bank left",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Bank right",
+          "trigger": "Bank right",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Skim touchdown",
+          "trigger": "Skim touchdown",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Deep touchdown",
+          "trigger": "Deep touchdown",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Float",
+          "trigger": "Float",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Paddle",
+          "trigger": "Paddle",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Paddle left",
+          "trigger": "Paddle left",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Paddle right",
+          "trigger": "Paddle right",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Water launch",
+          "trigger": "Water launch",
+          "duration": 0.14
+        },
+        {
+          "from": "*",
+          "to": "Water run",
+          "trigger": "Water run",
+          "duration": 0.14
+        }
+      ]
+    },
+    {
+      "name": "Voice",
+      "mask": [
+        "Neck",
+        "Throat.00",
+        "Throat.01",
+        "Throat.02",
+        "Throat.03",
+        "Throat.04",
+        "Throat.05",
+        "Throat.06",
+        "Throat.07",
+        "Throat.08"
+      ],
+      "weightParameter": "voice",
+      "states": [
+        {
+          "name": "Call",
+          "clip": "Call",
+          "loop": false
+        },
+        {
+          "name": "Chatter",
+          "clip": "Chatter",
+          "loop": false
+        },
+        {
+          "name": "Long call",
+          "clip": "Long call",
+          "loop": false
+        }
+      ]
+    }
+  ]
+}

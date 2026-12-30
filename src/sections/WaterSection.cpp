@@ -58,6 +58,7 @@
 #include "DriveWash.h"
 #include "DryTransom.h"
 #include "YardSeabed.h"
+#include "BayGulls.h"
 #include "EngineMenu.h"
 #include "EngineRevs.h"
 #include "EngineStartDelay.h"
@@ -902,8 +903,12 @@ public:
     }
 
     auto marineFinish(SurfaceId surface, SurfaceId wet, SurfaceId yard = {}, SurfaceId yardRig = {},
-                      TextureId aggregate = {}) const {
-        return [this, surface, wet, yard, yardRig, aggregate](std::string_view path, MaterialDesc& material) {
+                      TextureId aggregate = {}, SurfaceId plumage = {}) const {
+        return [this, surface, wet, yard, yardRig, aggregate, plumage](std::string_view path, MaterialDesc& material) {
+            if (material.name == "Gull / Plumage" && path.starts_with("wildlife/lesser-black-backed-gull-")) {
+                material.surface = plumage;
+                return;
+            }
             if (yard && material.name.starts_with("Summit / ")) return bay::Summits::finish(material, yard);
             if (path.starts_with("yard/")) {
                 const bool moving = path.starts_with("yard/yard-flag-lod") || path.starts_with("yard/yard-line-lod");
@@ -3727,6 +3732,7 @@ public:
             m_survey = bay::Survey::load();
             if (!m_survey) return Error{"Missing or invalid Great Bay survey"};
             if (auto result = m_yard.load(s); !result) return result;
+            m_gulls.emplace(c.app.deterministic() || c.app.scripted() ? 7127u : std::random_device{}());
         } else {
             archipelago() = strategy::Archipelago(c.strategyWidth);
             m_shelves.resize(archipelago().islands.size());
@@ -3750,7 +3756,8 @@ public:
         const auto aggregate = roadMix(s);
         if (!aggregate) return Error{aggregate.error()};
         Slices::breathe();
-        if (m_isles) scanSettings.configureMaterial = marineFinish(c.sand, c.hull, c.yard, c.yardRig, *aggregate);
+        if (m_isles)
+            scanSettings.configureMaterial = marineFinish(c.sand, c.hull, c.yard, c.yardRig, *aggregate, c.plumage);
         textures::configure(scanSettings, m_menu->textures(), c.app.mobile());
         m_scans.emplace(s, *m_manager, scanSettings);
         loadMarineFinishes();
@@ -3881,7 +3888,16 @@ public:
             camera.yaw = glm::radians(50.f);
             camera.pitch = glm::radians(16.f);
             camera.fovY = glm::radians(50.f);
+            camera.minFovX = OrbitCamera{}.minFovX;
             cameraCut = true;
+        }
+        // Free flight changes the focal length without moving the observer.
+        // Leave the actual helm and its lens untouched on return.
+        if (m_survey && !input.uiCapturesMouse() && input.wheel().y != 0.f) {
+            const float zoom = std::pow(.88f, input.wheel().y);
+            camera.fovY = glm::clamp(2.f * std::atan(std::tan(.5f * camera.fovY) * zoom),
+                                     glm::radians(3.5f), glm::radians(75.f));
+            camera.minFovX = 0.f;
         }
         const auto held = [&](int key) { return input.keyDown(key); };
         const auto axis = [&](int a, int b) { return float(held(a)) - float(held(b)); };
@@ -3889,6 +3905,7 @@ public:
         turn *= 1.5f * dt;
         if (!input.uiCapturesMouse() && !input.mouseFromTouch() && input.mouseDown(app::MouseButton::Left))
             turn += input.mouseDelta() * .004f;
+        if (camera.minFovX == 0.f) turn *= std::min(1.f, std::tan(.5f * camera.fovY) / .46f);
         camera.yaw -= turn.x;
         camera.pitch = glm::clamp(camera.pitch + turn.y, glm::radians(-89.f), glm::radians(89.f));
 
@@ -4213,7 +4230,7 @@ public:
     static bool startsScene(std::string_view flag) {
         constexpr std::string_view flags[]{"--menu",   "--isles",  "--helm",  "--strategy", "--saltbay", "--saltmarsh", "--bowrider",
                                            "--spark",  "--rescue", "--angler",  "--pilot",   "--thunder", "--squall",   "--jet",
-                                           "--sloop",  "--tiki",   "--fastback", "--cay172",  "--yacht"};
+                                           "--sloop",  "--tiki",   "--fastback", "--cay172",  "--yacht",   "--yard"};
         return std::ranges::find(flags, flag) != std::end(flags);
     }
 
@@ -4887,6 +4904,33 @@ public:
         if (textures::coarse(*m_scans)) m_coarseTime += float(frameDt);
     }
 
+    void fixedStep(Context&, double dt) override {
+        if (!m_gulls || m_freeze || m_menu->open || m_logbook.opened) return;
+        // Use the hull's travel over the ground, including drift. The
+        // boat stays in place while the player flies the camera.
+        glm::vec2 velocity(0);
+        if (!m_freeFlight && !flying() && m_world && !m_hull.IsInvalid()) {
+            const auto v = m_world->bodies().GetLinearVelocity(m_hull);
+            velocity = {v.GetX(), v.GetZ()};
+        }
+        m_gulls->step(float(dt), *m_survey, m_boat.position, [this, velocity](glm::vec2 p) {
+            const auto wind = windAt({p.x, m_desc.level + 6.f, p.y});
+            gulls::Conditions conditions;
+            conditions.breeze = {wind.x, wind.z};
+            conditions.quiet = m_night || settings.stormSky;
+            // Estimated sea state at which crests start to break over the metre-high piers.
+            conditions.breakers = settings.stormSky || m_waves.spectrumHeight() > 1.75f;
+            conditions.sun = m_elevation;
+            conditions.rain = rainAt(p);
+            if (!flying()) {
+                conditions.boat = m_boat.position;
+                conditions.velocity = velocity;
+                conditions.engine = !m_keyOff;
+            }
+            return conditions;
+        });
+    }
+
     void update(Context& c, double frameDt) override {
         updateAssets();
         m_stats = c.renderer.stats();
@@ -5187,6 +5231,19 @@ public:
         m_sternDrives.update(*m_scene, sport.m_boat.transform, camera.eye(), sport.m_cruiser, sport.m_rudder,
                              {sport.m_propPhase, sport.m_otherPhases[0]}, sportTrim());
         updateVehicleAudio(c.app.audio(), float(std::min(frameDt, .1)));
+        if (m_gulls) {
+            float enclosure = 0;
+            if (!m_drone && !m_freeFlight && !m_transfer.active()) {
+                if (flying()) enclosure = m_cockpit ? 1.f : 0.f;
+                else if (m_riderView) enclosure = helmEnclosure(m_model);
+            }
+            auto birds = bayView(c);
+            const float aspect = float(c.app.pixelWidth()) / float(std::max(1u, c.app.pixelHeight()));
+            birds.sight = SimulationView(camera.view(), camera.fovFor(aspect), aspect, .012f);
+            birds.pixelScale = .5f * float(c.app.pixelHeight()) / std::tan(.5f * camera.fovFor(aspect));
+            m_gulls->update(c.app, *m_scene, *m_scans, *m_manager, birds, *m_survey, m_yard, enclosure,
+                            m_freeze || m_menu->open || m_logbook.opened, [this](glm::vec2 p) { return waterAt(p); });
+        }
         if (m_rescue) {
             m_radio.update(c.app.audio(), *m_rescue, c.app.scripted() || c.app.deterministic(), m_desc.level);
             const auto fix = m_rescue->launch();
@@ -5287,6 +5344,7 @@ public:
     OutboardSound m_tiltSound;
     rescue::Radio m_radio;
     void stopAudio(audio::AudioSystem& mix) {
+        if (m_gulls) m_gulls->silence(mix);
         m_audio.stop(mix);
         silenceMotors(mix, !m_strategy && m_keyOff);
         m_roofSound.silence(mix);
@@ -5474,6 +5532,15 @@ public:
         return {0.f, p.y, p.z};
     }
 
+    // Estimate the opening from the panel's travel, excluding release and latch motion.
+    float helmEnclosure(Vessel id) const {
+        if (id == Vessel::Cruiser) return glm::mix(1.f, .35f, m_roof.slid);
+        if (id == Vessel::Yacht || pilotLowerHelm()) return 1.f;
+        if (m_craft.type == FleetBoat::Squall)
+            return glm::mix(1.f, .57f, RoofHatch::way(m_craft.hatch.share) / RoofHatch::travel);
+        return 0.f;
+    }
+
     void updateVehicleAudio(audio::AudioSystem& mix, float dt) {
         if (m_resetWaterAudio) {
             // Different hulls can use the same voice slot and even the same profile.
@@ -5490,6 +5557,9 @@ public:
             m_coldBoarding = false;
         }
         if (m_freeFlight || m_freeze || (m_strategy && m_strategy->paused)) {
+            if (m_freeFlight && m_gulls)
+                mix.setListener({.position = camera.eye(), .forward = glm::normalize(camera.target - camera.eye()),
+                                 .up = camera.up});
             m_audio.stop(mix);
             silenceMotors(mix, !m_strategy && m_keyOff);
             m_roofSound.silence(mix);
@@ -5645,15 +5715,8 @@ public:
                                    : spark                   ? HullVoice::Hollow
                                    : jet || m_craft.rigged() ? HullVoice::Light
                                                              : HullVoice::Standard;
-            // Shelter follows the active station. Estimate the opening
-            // from the panel's travel, excluding the release and latch motion.
-            float enclosure = 0.f;
-            if (aboard && m_riderView && !m_strategy && !m_drone && !m_transfer.active()) {
-                if (sport) enclosure = glm::mix(1.f, .35f, m_roof.slid);
-                else if (id == Vessel::Yacht || (pilot && pilotLowerHelm())) enclosure = 1.f;
-                else if (m_craft.type == FleetBoat::Squall)
-                    enclosure = glm::mix(1.f, .57f, RoofHatch::way(m_craft.hatch.share) / RoofHatch::travel);
-            }
+            const float enclosure = aboard && m_riderView && !m_strategy && !m_drone && !m_transfer.active()
+                                        ? helmEnclosure(id) : 0.f;
             const float shaftMax = (launch  ? outboardPropSpeed
                                     : sport ? cruiserPropSpeed
                                             : yachtPropSpeed) *
@@ -6638,6 +6701,7 @@ public:
                    (!m_baySward || m_baySward->settled());
         if (name == "bay_grass") return m_baySward ? m_baySward->standing() : 0;
         if (name == "bay_plants") return m_bayWoods ? m_bayWoods->drawn() : 0;
+        if (m_gulls && name.starts_with("gulls_")) return m_gulls->value(name);
         if (name == "yard_clearance") return m_yard.closest;
         if (name == "yard_lines") return m_yard.lines;
         if (name == "yard_moored") return madeFast();
@@ -6856,6 +6920,7 @@ public:
         }
         if (name == "fleet_menu") return m_harbourMenu.open;
         if (name == "free_flight") return m_freeFlight.has_value();
+        if (name == "free_fov") return glm::degrees(camera.fovY);
         if (name == "eye_height") return camera.eye().y - m_desc.level;
         if (name == "pause_menu") return m_menu->open;
         if (name == "fleet_transfer") return m_transfer.active();
@@ -7952,6 +8017,13 @@ public:
                 selectBoat(Vessel::Bowrider);
             else
                 return false;
+        } else if (name == "cruise" && value == "yard" && m_survey) {
+            takeHelm(CruiserMenu::jet);
+            setSea(0); // Calm for the close view from the Jet 190.
+            m_boat.position = bay::Yard::quay + glm::vec2(104.f, 35.f);
+            m_boat.yaw = glm::radians(90.f);
+            moveHull();
+            chaseView();
         } else if (m_isles && (name == "cruise" || name == "model" || name == "storm")) {
             constexpr std::array<std::pair<std::string_view, int>, 7> crafts{{{"jet", CruiserMenu::jet},
                                                                                   {"angler", CruiserMenu::angler},
@@ -8260,6 +8332,7 @@ public:
         m_bayPictures = {};
         m_survey.reset();
         m_drone.reset();
+        m_gulls.reset();
         m_stand.reset();
         m_scans.reset();
         m_manager.reset();
@@ -14753,6 +14826,7 @@ private:
     std::optional<bay::Woods> m_bayWoods;
     std::optional<bay::Stands> m_bayStands;
     bay::Yard m_yard;
+    std::optional<bay::BayGulls> m_gulls;
     std::optional<bay::Bodies> m_bayBodies;
     // An aircraft that has struck a tree or a stone comes down where it was last clear of it.
     bool m_planeStruck = false;

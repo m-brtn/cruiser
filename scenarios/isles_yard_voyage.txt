@@ -59,6 +59,7 @@ expect yard_depth > 4
 until boat_x < 0 60
 expect boat_z < -2556
 expect yard_depth > 4
+expect gulls_crossings > 0
 capture mid-bay.png
 until boat_x < -500 60
 expect boat_z < -2595
@@ -179,6 +180,8 @@ expect boat_yaw < -89
 expect boat_speed < .05
 expect boat_speed > -.05
 expect yard_clearance > .04
+expect gulls_yard == 32
+expect gulls_flushed > 0
 capture secured.png
 gamepad detach
 quit

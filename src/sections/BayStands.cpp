@@ -225,10 +225,12 @@ Result<void> Stands::init(SurfaceId plants, TextureId growth, const Texture& tex
 void Stands::setLandmarks() {
     for (const auto& record : m_flora->records) {
         const auto& model = m_flora->models[record.model];
-        if (!model.landmark()) continue;
+        if (!m_flora->modelOnly(record)) continue;
         const auto plant = m_flora->plant(record);
+        const auto stance = bay::standing(*m_survey, model, plant);
         Near mark;
-        mark.middle = {plant.at.x, model.centre * plant.size, plant.at.y};
+        mark.middle = stance.foot + glm::vec3(0, model.centre * plant.tall, 0);
+        mark.slope = stance.slope;
         mark.half = model.half * plant.size;
         mark.height = model.height * plant.size;
         mark.scale = plant.scale();
@@ -245,7 +247,7 @@ void Stands::raise(int x, int z) {
     for (const auto& record : m_flora->square(x, z)) {
         const auto plant = m_flora->plant(record);
         const auto& model = m_flora->models[plant.model];
-        if (model.landmark()) continue;
+        if (m_flora->modelOnly(record)) continue;
         Near near;
         const auto stance = bay::standing(*m_survey, model, plant);
         near.middle = stance.foot + glm::vec3(0, model.centre * plant.tall, 0);
@@ -427,12 +429,18 @@ void Stands::update(const View& view, const weather::Weather& weather, float fre
     for (auto& mark : m_landmarks) {
         const glm::vec3 at = mark.middle + glm::vec3(0, view.level, 0);
         const float distance = glm::distance(view.eye, at);
-        if (distance > 400.f && !view.sight.relevant(at, 1.7f * mark.half, fall * mark.height)) {
+        const bool stack = m_flora->models[mark.kind].landmark();
+        if (distance > (stack ? 400.f : 25.f) && !view.sight.relevant(at, 1.7f * mark.half, fall * mark.height)) {
             if (mark.fine >= 0) clear(mark);
             continue;
         }
-        mark.medium = exchange(mark.medium, distance, 22.f * mark.height, dt);
-        mark.fine = mark.medium == 1 ? exchange(mark.fine, distance, 8.f * mark.height, dt) : 0.f;
+        // A change of level can lower a perch by 2 cm and then by
+        // another 8 cm. Keep the drop under a pixel even through a zoom.
+        const float pixels = stack ? 0.f : view.pixelScale;
+        const float first = std::max(8.f * mark.height, .025f * pixels);
+        const float second = std::max(22.f * mark.height, .11f * pixels);
+        mark.medium = exchange(mark.medium, distance, second, dt);
+        mark.fine = mark.medium == 1 ? exchange(mark.fine, distance, first, dt) : 0.f;
         const glm::vec4 motion(mark.height, 0, 0, -.375f);
         const bool near = mark.medium == 1;
         show(mark, 0, near ? mark.fine : 0.f, true, motion, view);

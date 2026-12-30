@@ -62,6 +62,9 @@ struct Flora {
         const auto k = std::size_t(z) * std::size_t(squares) + std::size_t(x);
         return std::span(records).subspan(first[k], first[k + 1] - first[k]);
     }
+    // Sea stacks and the boulders that carry roosting gulls keep their
+    // geometry in the distance. Neither needs a picture in the far woods.
+    bool modelOnly(const Record& r) const;
     // What is too small to be seen from afar.
     bool small(const Record& r) const {
         const auto& m = models[r.model];

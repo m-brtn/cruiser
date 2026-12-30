@@ -27,6 +27,9 @@ until bay_ready == 1 60
 expect wind > 3.1
 expect swell > .16
 expect yard_glints == 1
+expect gulls_yard == 32
+expect gulls_air == 0
+expect gulls_notes == 0
 capture gate.png
 
 # Come in just under four knots. Check the contacts from the helm.
@@ -114,5 +117,7 @@ up W
 expect boat_x > -2241
 expect boat_speed > 3
 expect boat_lamps == 63
+expect gulls_notes == 0
+expect gulls_crossings == 0
 capture off.png
 quit

@@ -84,6 +84,13 @@ public:
     bool grouped() const { return frontage.lod >= 0; }
     bool interior() const { return localModels && !grouped(); }
     float shelter(glm::vec3 eye, float level) const;
+    // The light and the sound paths use the same roof and door opening.
+    struct Workshop {
+        glm::vec3 door;
+        float width, depth, opening, lintel, rise, base;
+        float inSight(glm::vec3 eye, glm::vec3 lamp) const;
+    };
+    const auto& workshops() const { return shops; }
     int pools = 0, workLights = 0;
     int shadowPools = 0;
     float floodlights = 0.f;
@@ -116,11 +123,6 @@ private:
         bool key = false;
         float gain = 0, target = 0, weight = 0, rank = 0;
         bool shadow = false;
-    };
-    struct Workshop {
-        glm::vec3 door;
-        float width, depth, opening, lintel, rise, base;
-        float inSight(glm::vec3 eye, glm::vec3 lamp) const;
     };
     struct Pier {
         float centre, face, length;

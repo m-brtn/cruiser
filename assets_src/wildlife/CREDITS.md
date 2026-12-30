@@ -39,11 +39,14 @@ The 60 Hz clips supply the staggered web strikes, dip and recovery.
 They connect Glide to Float.
 Use the contact cue for host water effects.
 
-To refresh from a sibling checkout, run the following in an empty staging directory.
-Replace all four files together after reviewing the new export.
+The [current pack](https://github.com/m-brtn/saltmarsh/tree/94bcd67503d0b83a5c6ddaf9e0e538ce9a57e15f/Library/packs/lesser-black-backed-gull)
+and [approved calls](../sounds/CREDITS.md#lesser-black-backed-gull) travel together.
+Check the four meshes, clip metadata, animation graph, recording starts and
+all 60 WAVs from the game root with
 
 ```sh
-for lod in 0 1 2 3; do
-  python3 "$SALTWIND/Library/serve.py" --export lesser-black-backed-gull --lod "$lod"
-done
+python3 -B tools/assets/import_gulls.py ../saltmarsh/Library --check
 ```
+
+Omit `--check` to refresh the export after reviewing the pack and obtaining
+approval for any new or changed sound. The game builds from this checkout.

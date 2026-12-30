@@ -715,6 +715,29 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   in mist with `tools/check_yard_lights.py`. Measure the `yard` and
   `approach` routes in `tools/bench_fleet.py` after changing the scene.
 
+### Gulls in Great Bay
+
+- Keep perches on the actual boards, concrete landings, jib tips, roof caps and rocks at every level.
+  After a yard or survey change check the webbing on the surface, wing clearance from stays and piles,
+  room for the run on the landing and a clear approach past neighbouring birds. Check both islet circuits
+  and the shallow water used by visiting pairs and trios. Magnify the skerry from 27 m and check
+  the feet against the rock. Keep the nine supports in `Flora::modelOnly` through the zoom.
+- Keep the Saltwind rig, four levels, `Library/birds.md` motion contract and approved call cues together.
+  Run `python3 -B tools/assets/import_gulls.py ../saltmarsh/Library --check`. The heading joint
+  turns once, the feet leave and touch at the clip contacts and the sound follows the bird's head.
+- Run `gull_flock`, `gull_sound`, `isles_gulls`, `isles_gulls_mobile`, `isles_gull_weather`,
+  `isles_gull_watch` and `isles_gull_watch_mobile`.
+  Above the islet check the held glide when the wings still show but the body is under one pixel long. Start with `--yard` at the pier.
+  Look from the waterline and the air. Let the group rest, then bring a boat alongside.
+  A camera move alone must never scare the birds. Zoom from the same eye. Off camera the behaviour
+  and nearby voices continue without animation jobs. Follow an open-water crossing with the free
+  camera until the same bird settles on the water. Listen close by, through the glass and outside
+  the yard. Check that a call and reply come from different birds. Try the same approach after dark.
+  Check the ridge caps between roof lights in a storm. Watch the flock leave the low perches as seas rise.
+  After changing the paths run `gull_flock_tests --stress` for close approaches by boat and
+  `gull_flock_tests --sweep` for overlapping runs, final approaches and squalls at different wind speeds.
+  Use the `gulls` route of `tools/bench_fleet.py` for the two resting views, departure and distance.
+
 ## Coastal planting
 
 - Include a ground layer on planted islands. Use the lush grass and flower
