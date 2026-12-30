@@ -1423,6 +1423,9 @@ at a shallow angle whatever the filter does.
 The waves of the sea follow the same row from 8x up and the window's size. From the air the sea also shows fields of wind and lulls
 (`SeaControls::windPatches`, an estimate by eye). `set wind_patches 0..1` changes them in a scenario.
 
+Louvres, railings and stairs whose spacing nears a rendered pixel used to flash as a whole. Quench's flicker filter calms them on every surface
+and is always on. `set flicker_filter 0` shows the picture without it.
+
 Choose **Graphics → Indirect light** to compare the seats, roof and controls as the
 boat turns relative to the sun. **Sky** uses ambient sky light. **Screen** adds light
 from nearby surfaces visible in the frame. **Hybrid** combines that pass with a

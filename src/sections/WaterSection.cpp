@@ -6251,6 +6251,8 @@ public:
         meterView();
         // The sun dazzles the lens: one small pass, skipped while it is out of the picture.
         settings.sunGlare = m_sunGlare;
+        // Louvres, railings and stairs whose spacing nears a pixel would flash as a whole.
+        settings.flickerFilter = m_flickerFilter;
         settings.marineClouds = marineSky();
         // The deck drifts slowly relative to a cube texel. Lightning is evaluated every frame on the water.
         const bool high = settings.water == Water::High;
@@ -7617,6 +7619,10 @@ public:
         }
         if (name == "shade_exposure" && number && *number >= 1.f && *number <= 6.f) {
             m_shadeExposure = *number;
+            return true;
+        }
+        if (name == "flicker_filter" && number && *number >= 0.f && *number <= 1.f) {
+            m_flickerFilter = *number;
             return true;
         }
         if (name == "sun_glare" && number && *number >= 0.f && *number <= 4.f) {
@@ -15673,6 +15679,7 @@ private:
     float m_elevation = 40.0f;
     float m_azimuth = 105.0f;
     bool m_clouds = true;
+    float m_flickerFilter = 1.f; // RenderSettings::flickerFilter, scenario setting flicker_filter
     float m_sunGlare = 1.f; // RenderSettings::sunGlare, scenario setting sun_glare
     std::optional<float> m_eyeAdaptation, m_eyeHighlights; // Fixed scenario overrides for visual comparisons.
     float m_shade = 0.f;         // the eye under closed crowns, 0 to 1 (openToShade)
