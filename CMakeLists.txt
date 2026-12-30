@@ -875,7 +875,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     foreach(view isles_squall isles_slam isles_free_flight isles_summits isles_traffic isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
                  isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
-                 isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers isles_cay_rain
+                 isles_daybreak isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers isles_cay_rain
                  isles_gulls isles_gull_weather isles_left_at_anchor)
         set(yard_window --frame-size 960x540)
         if(view STREQUAL isles_yard_touch)

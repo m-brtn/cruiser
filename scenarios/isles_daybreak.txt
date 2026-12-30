@@ -1,0 +1,79 @@
+# Saltwind's 65 mm portrait with the same Sun and uniform World in both renderers.
+section isles
+windows off
+set cruise view-daybreak
+set helm_hud 0
+set manual_graphics on
+set scale 1
+set tone agx
+set eye_adaptation 0
+set vignette 0
+set sun_glare 0
+set bloom off
+set dither off
+set sharpen 0
+set clouds off
+set caustics off
+set sun_shadows rt
+set shadow_softness 1
+set shadow_rays 4
+set indirect gather
+set indirect_range 80
+set portrait_light both
+until assets_loading == 0 60
+until bay_ready == 1 60
+wait .55
+expect traffic_cat_lod == 0
+expect traffic_anchors == 0
+expect lamps == 0
+expect camera_yaw > 66.104
+expect camera_yaw < 66.105
+expect camera_pitch > 12.081
+expect camera_pitch < 12.083
+expect sun_elevation > 37.815
+expect sun_elevation < 37.817
+expect sun_azimuth > 66.320
+expect sun_azimuth < 66.322
+expect sun_radius > .00899
+expect sun_radius < .00901
+expect sky_blue > .4448
+expect sky_blue < .445
+expect fog_density == 0
+expect haze_density == 0
+expect eye_adaptation == 0
+# Record effective modes on devices with and without ray queries.
+expect sun_shadows >= 0
+expect indirect >= 0
+expect ambient_occlusion >= 0
+capture daybreak-both.png
+expect capture_peak > .4
+set portrait_light sun
+wait .45
+expect sky_blue == 0
+capture daybreak-sun.png
+expect capture_peak > .4
+set portrait_light sky
+wait .45
+expect sky_blue > .4448
+capture daybreak-sky.png
+expect capture_peak > .02
+set portrait_light dark
+wait .45
+expect sky_blue == 0
+capture daybreak-dark.png
+expect capture_peak < .001
+
+# Look aft from the aisle and into the gap between the bows.
+set portrait_light both
+set drone -1816.83,2.77,-2836.22,17,-15,64
+wait .5
+expect camera_yaw < -16.99
+expect camera_yaw > -17.01
+capture daybreak-cabin.png
+set drone -1814.2,0.2,-2827.3,345,0,58
+wait .5
+capture daybreak-tunnel.png
+set portrait_light off
+wait .25
+expect sky_blue > .45
+quit

@@ -809,6 +809,21 @@ Daybreak's port bow. At 16:9 this matches the 65 mm Saltwind portrait and its su
 The ship stays at anchor in a light breeze. Drag with the left mouse button to look around,
 zoom with the wheel and press **U** to return to the Jet 190 beside the yard.
 
+For a lighting comparison, [isles_daybreak](scenarios/isles_daybreak.txt) isolates the sun,
+the sky and both together, checks the unlit frame, then looks down the aisle and between the hulls.
+To repeat at 3840 × 2160 on desktop, run
+
+```sh
+build/release/cruiser --isles --frame-size 3840x2160 --offscreen --no-settings --no-audio \
+  --script scenarios/isles_daybreak.txt --user-dir "$PWD/build/release/checks/daybreak-4k"
+```
+
+In the matching Cycles scene use one Sun with energy 6.1, linear colour (1, .861, .702),
+angle .018 radians and rays along (.89, .12, −.697) in the ship's starboard, forward and up axes.
+Use a uniform World with linear colour (.1351764, .24856257, .4448768) and strength 1.
+Set exposure to −.33 EV. Disable any driver on the Background colour before setting it.
+The [comparison notes](devlog/2026-12-30.md#daybreak-in-controlled-light) describe what still differs.
+
 The [lesser black-backed gulls](devlog/2026-12-30-yard-gulls.md) live in
 Free cruise in Great Bay. There are 20 around the yard, seven on the
 rocks south of the entrance and five on the north pier at the start of

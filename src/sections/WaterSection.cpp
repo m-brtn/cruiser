@@ -6866,6 +6866,7 @@ public:
         if (name == "haze_density") return m_scene->environment().hazeDensity;
         if (name == "fog_falloff") return m_scene->environment().fogFalloff;
         if (name == "sky_blue") return m_scene->environment().skyZenith.b;
+        if (name == "sun_radius") return m_scene->environment().sunAngularRadius;
         // How far the camera has come out of the weather, what of it is still over the camera, and whether the clouds
         // stand in front of the scene.
         if (name == "above_weather") return aboveWeather();
@@ -7650,6 +7651,16 @@ public:
         }
         if (name == "eye_adaptation" && number && *number >= 0.f && *number <= 1.f) {
             m_eyeAdaptation = *number;
+            return true;
+        }
+        if (name == "portrait_light" && c.app.scripted() && m_survey) {
+            if (value == "off") m_portraitLight = PortraitLight::Off;
+            else if (value == "sun") m_portraitLight = PortraitLight::Sun;
+            else if (value == "sky") m_portraitLight = PortraitLight::Sky;
+            else if (value == "both") m_portraitLight = PortraitLight::Both;
+            else if (value == "dark") m_portraitLight = PortraitLight::Dark;
+            else return false;
+            cameraCut = true;
             return true;
         }
         if (name == "eye_highlight_weight" && number && *number >= 0.f && *number <= 1.f) {
@@ -13020,6 +13031,28 @@ private:
         return a;
     }
 
+    // Scenario controls for comparing the same two sources with Cycles, separately and together.
+    enum class PortraitLight { Off, Sun, Sky, Both, Dark };
+    PortraitLight m_portraitLight = PortraitLight::Off;
+
+    Daylight portraitLight() const {
+        const bool sun = m_portraitLight == PortraitLight::Sun || m_portraitLight == PortraitLight::Both;
+        const bool sky = m_portraitLight == PortraitLight::Sky || m_portraitLight == PortraitLight::Both;
+        Daylight day{};
+        day.sunColor = sun ? 6.1f * glm::vec3(1.f, .861f, .702f) : glm::vec3(0.f);
+        auto& e = day.environment;
+        e.sunAngularRadius = .009f; // Blender's Sun angle is the full diameter.
+        e.sunDisc = e.sunGlow = glm::vec3(0.f);
+        e.atmosphere = 0.f;
+        // Uniform World in both controls. Cosine-weighted mean of the original
+        // portrait sky over an upward hemisphere, in scene-linear RGB.
+        const auto world = sky ? glm::vec3(.1351764f, .24856257f, .4448768f) : glm::vec3(0.f);
+        e.skyZenith = e.skyHorizon = e.skyGround = e.skyAmbient = e.groundAmbient = world;
+        e.fogColor = world / .85f; // Quench's gradient below the horizon starts at 85% of fog colour.
+        e.exposure = std::exp2(-.33f);
+        return day;
+    }
+
     void applySun() {
         const auto towardSun = skyDirection(m_night ? std::max(m_elevation, 8.f) : m_elevation, m_azimuth);
 #if CRUISER_VISIBILITY
@@ -13052,6 +13085,7 @@ private:
         }
         if (tacticalView()) { e.fogMaxAmount = std::min(e.fogMaxAmount, .14f); }
         if (m_spit) m_spitWeather.lighting(e, day.sunColor, m_weather, camera.eye(), m_elevation, m_night);
+        if (m_portraitLight != PortraitLight::Off) day = portraitLight();
         m_scene->setEnvironment(e);
         m_scene->setLight(
             m_sun,
