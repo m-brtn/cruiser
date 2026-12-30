@@ -146,6 +146,9 @@ down W
 wait 3
 expect drive_force > 1000
 expect boat_speed > 6
+# Over the hump the bow stands high.
+expect boat_pitch > 3.5
+expect boat_pitch < 7
 expect keel_clearance < -0.12
 camera 42 13 10
 wait 0.12
@@ -227,7 +230,7 @@ expect boat_speed < 4
 wait 6.5
 expect boat_speed > 20
 expect boat_speed < 24
-expect boat_pitch > 0
+expect boat_pitch > 1.5
 expect boat_pitch < 4
 expect keel_clearance < 0
 expect spark_kmh > 71

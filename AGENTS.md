@@ -435,6 +435,14 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   couple the change of pitch to support, wetted area and drag through water. See `PlaningTrim.h` and the
   two paths in `WaterSection::drive` and `FleetBoat::tiltThrust`. Retain the hull's level-shaft calibration.
   Never add planing lift while stopped, backing or airborne. Mark estimates in the code and README.
+- Every powered boat that planes gets a running curve of her own before she ships. `BoatDynamics` alone gives her one angle for
+  all speeds: she reaches her speed and lies flat, as Angler, Jet 190 and Spark 90 did. The bow has to climb over the hump, also
+  at a held throttle, come down at speed and stay some 2 to 4 degrees up. Add a row to `RunningTrim.h` and her limits to
+  `tests/RunningTrimTests.cpp`, which fails for a boat without them. Thunder stays flat by the maintainer's decision.
+  The [running-trim skill](.agents/skills/running-trim/SKILL.md) has the order of work, a calculator of the angle to aim at and the edges to try.
+- After any change of mass, hull, thrust or running angle run `running_trim` and compare with the old code at full throttle from rest
+  with the engines at the very end of their range, in head and following seas, at full lock and with the throttle cut. A boat
+  that is right in calm water with the engines down can still go over backwards with them out.
 - Use E/Q, RB/LB and UP/DN for a powered trim switch. Show each make as its own instrument does.
   The stern drives of Sport Cruiser show the signed angle from level in degrees, as Volvo Penta's. Outboards read
   `OutboardTilt::gauge`, the scale of Mercury's gauges: 0 right down, 10 at the end of the trim range, 25 at the upper
@@ -443,7 +451,7 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - Extend `water_trim` for each new trim installation. Compare identical throttle runs in calm water, from rest
   through the hump to steady planing. Check speed, pitch, lift and drag at different angles, the stops,
   neutral and restart. Inspect the legs and wash from the side, astern and below while steering.
-  Run `planing_trim`, `water_planing`, `water_drives` and the applicable tilt, helm and touch scenarios.
+  Run `running_trim`, `planing_trim`, `water_planing`, `water_drives` and the applicable tilt, helm and touch scenarios.
   For Sport Cruiser include `water_express` and `water_roof_touch`.
 
 ## Stern waves and wash

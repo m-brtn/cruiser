@@ -116,6 +116,9 @@ set follow 1
 camera 90 2 12
 down W
 wait 14
+# On the plane she runs with the bow up, not flat.
+expect boat_pitch > 2
+expect boat_pitch < 4
 expect boat_speed > 10
 expect trim_lift == 0
 expect trim_drag == 0
@@ -124,7 +127,7 @@ mark boat_speed
 capture angler_down.png
 set engine_tilt 16
 wait 6
-expect d_boat_pitch > .1
+expect d_boat_pitch > .5
 expect trim_lift > 50
 expect boat_speed > 10
 capture angler_up.png

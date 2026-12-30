@@ -1560,11 +1560,16 @@ measured best angle for a real boat. Check with `planing_trim`, `water_trim` and
 Watch the bow from the side when pressing **W** from rest. On the Sport Cruiser and Bowrider,
 thrust below the centre of mass lifts the bow immediately. As speed through the water increases,
 trim peaks and then decreases while the hull rides higher. The 40 m yacht stays in displacement.
-The game approximates the transition with smooth curves around a beam Froude number of 1.5
+On these two the game approximates the transition with smooth curves around a beam Froude number of 1.5
 ([Marín and Benites](https://shipjournal.co/index.php/sst/article/download/70/248?inline=1)).
 Using the physics hull widths gives reference speeds of 24 km/h for the Bowrider and 31 km/h
 for the Sport Cruiser. The `water_planing` scenario checks the initial response to **W**, running
 trim and settling after throttle release in flat water.
+
+Squall 33, Angler, Jet 190 and Spark 90 climb and settle by a [curve for each hull](src/sections/RunningTrim.h) after
+Savitsky's method. The deadrise, the centre of gravity and the share of the angle that the game shows are estimates.
+From rest at full throttle in calm water the bow goes up to 5.3° on Angler, 5.8° on Jet 190 and 6.3° on Spark 90 and comes
+down to 2.8°, 2.6° and 2.2°. `running_trim` checks the angles, the speed and the rise.
 
 At full helm the Sport Cruiser banks into the turn and takes a wider arc at speed.
 If a boat overturns, its engine and steering cut out and the hull takes on water.

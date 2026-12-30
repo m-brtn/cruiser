@@ -10,6 +10,7 @@
 #include "PilotDrive.h"
 #include "PlaningTrim.h"
 #include "Rib.h"
+#include "RunningTrim.h"
 #include "SailPrint.h"
 #include "SailRig.h"
 #include "ScreenGate.h"
@@ -299,7 +300,8 @@ struct FleetBoat {
         return glm::translate(glm::translate(M(1), to) * pose, -to);
     }
 
-    void load(Assets& assets, Type choice) {
+    // A template so that tests/RunningTrimTests.cpp can float the same boat without a GPU.
+    void load(auto& assets, Type choice) {
         type = choice;
         auto& b = dynamics;
         auto member = [&](Part part, const char* name) {
@@ -515,10 +517,14 @@ struct FleetBoat {
         const auto& hull = dynamics.hulls.front();
         const float weight = dynamics.mass * 9.81f;
         const float contact = std::clamp((loads.force.y - loads.propulsion.y) / weight, 0.f, 1.f);
+        // By Savitsky's method some 55% of the Angler's waterline is wet on the plane. Take 70%, and only with the hull
+        // well in the water: more throws the bow up off a head sea. The Squall is fitted without it.
+        const float gain =
+            type == Angler ? glm::mix(1.f, RunningTrim::angler.shaftGain(.7f, speed), contact * contact * contact) : 1.f;
         const auto trim = PlaningTrim::estimate(speed, .52f * onPlane(speed) * contact, weight, hull.length,
-                                                hull.beam, hull.draft, moment);
+                                                hull.beam, hull.draft, gain * moment);
         loads.force += V(0, trim.lift, 0) - ahead * trim.drag;
-        loads.torque += V(-ahead.z, 0, ahead.x) * (weight * trim.arm);
+        loads.torque += V(-ahead.z, 0, ahead.x) * (weight * trim.arm + (gain - 1.f) * moment);
         return trim;
     }
 
@@ -637,17 +643,25 @@ struct FleetBoat {
                 pump.command *= glm::mix(.47f, 1.f, glm::smoothstep(-2.8f, 1.f, speed));
     }
 
-    // The Squall climbs her bow wave with the bow high and comes down at speed. BoatDynamics gives a planing hull one trim
-    // for all speeds: shift the support as in Savitsky's method for her weight and beam (1.80 m between the chines), and
-    // take the drag of the climb. An estimate. Call it before collarLoads: the collar carries no planing load.
+    const RunningTrim* runningCurve() const {
+        return type == Squall  ? &RunningTrim::squall
+               : type == Angler ? &RunningTrim::angler
+               : type == Jet    ? &RunningTrim::jet
+               : type == Spark  ? &RunningTrim::spark
+                                : nullptr;
+    }
+
+    // She climbs her bow wave with the bow high and comes down at speed: shift the support by the curve of her hull, and
+    // take the drag of the climb. Call it before collarLoads: the collar carries no planing load.
     void runningTrim(V ahead, float speed) {
-        if (type != Squall) return;
+        const auto* curve = runningCurve();
+        if (!curve) return;
         const auto& hull = dynamics.hulls.front();
-        const float weight = dynamics.mass * 9.81f, cv = std::max(0.f, speed) / std::sqrt(9.81f * 1.80f);
+        const float weight = dynamics.mass * 9.81f;
         const float contact = std::clamp((loads.force.y - loads.propulsion.y) / weight, 0.f, 1.f);
-        const float more = glm::radians(3.0f * glm::smoothstep(.3f, 1.9f, cv) - 4.3f * glm::smoothstep(2.f, 7.f, cv));
-        loads.torque += V(-ahead.z, 0, ahead.x) * (contact * weight * hull.length * hull.length / (12.f * hull.draft) * more);
-        loads.force -= ahead * (contact * weight * std::max(0.f, more));
+        const float stiffness = contact * weight * hull.length * hull.length / (12.f * hull.draft);
+        loads.torque += V(-ahead.z, 0, ahead.x) * (stiffness * curve->angle(speed));
+        loads.force -= ahead * (contact * weight * curve->resistance(speed));
     }
 
     // The inflated collar: it floats her when she heels or falls off a crest, and lies clear of the water on the plane.
@@ -727,7 +741,7 @@ struct FleetBoat {
         const float tilt = (fore.velocity.y - aft.velocity.y) / span +
                            over * (fore.height - 2.f * mid.height + aft.height) / (.25f * span * span);
         const float closing = std::clamp(rise - body.velocity.y, -8.f, 8.f);
-        const float relief = (type == Spark ? 1.f : 3.65f) * run - 3.f * closing;
+        const float relief = (type == Spark ? 1.f : 2.9f) * run - 3.f * closing;
         loads.force.y -= std::min(support, wetMass * relief);
         const float spin = glm::dot(body.angular, right) - std::clamp(tilt, -1.5f, 1.5f);
         loads.torque -= wetMass * right * spin * (type == Spark ? 1.1f : 5.f);
