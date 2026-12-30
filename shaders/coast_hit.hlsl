@@ -14,8 +14,10 @@ QuenchSurface bayHit(QuenchSurfaceInput i) {
     s.albedo = bayGrass(smoothstep(0.22, 0.80, soil.z), 0.5);
     s.albedo = lerp(s.albedo, float3(0.052, 0.058, 0.024), 0.62 * growth.y);
     s.albedo = lerp(s.albedo, bayRock(0.5), smoothstep(0.40, 0.60, soil.x));
-    s.albedo = lerp(s.albedo, bayLeaves(0.42) * 0.8, smoothstep(0.05, 0.6, growth.x));
     s.albedo = lerp(s.albedo, baySand(0.45), smoothstep(0.38, 0.56, soil.y));
+    // Rays do not meet the pictures of the far woods. Where a wood stands they see its leaves, also over the sand behind a
+    // beach.
+    s.albedo = lerp(s.albedo, bayLeaves(0.42) * 0.8, smoothstep(0.05, 0.6, growth.x));
     s.opacity = 1.0;
     s.normal = i.normal;
     s.roughness = quenchMaterial.surface.x;
