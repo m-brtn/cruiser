@@ -33,8 +33,19 @@ set drone -1010,190,-3010,0,-89,78
 wait .25
 until assets_loading == 0 60
 expect gulls_circling == 1
+# At 844 by 390 the gliding bird spans more than a pixel, its body less than one.
 expect gulls_visible >= 3
+expect gulls_lod == 3
+expect gulls_animated == 0
 capture islet.png
+
+# Come down beside the circling bird. Only it is now large enough to animate.
+set drone -919.78,16.9,-3098.59,-108,-29,32
+until gulls_lod == 0 15
+until assets_loading == 0 30
+expect gulls_circling == 1
+expect gulls_animated == 1
+capture glide.png
 
 set drone -2231.95,1.55,-2705.8,146,-6,25
 until gulls_yard == 32 30

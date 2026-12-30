@@ -60,6 +60,11 @@ struct Bird {
 
     void appearance(std::uint32_t key);
     void play(std::string_view motion);
+    bool airborne() const {
+        return phase == Roam || phase == Approach || (phase == Land && age < contact) ||
+               (phase == Lift && age > contact);
+    }
+    float wingspan() const { return 1.416f * scale.x; } // Saltwind adult in a glide, metres
     float waveShare() const;
     float rate() const;
 };

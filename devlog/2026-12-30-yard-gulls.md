@@ -89,9 +89,12 @@ at 120 Hz, even behind the eye. The camera alone never frightens them.
 The apparent length of a bird selects a mesh at 92, 45 and 15 pixels,
 with hysteresis. Smaller birds update every second or fourth frame. Below
 6.5 pixels a settled bird keeps a sampled pose. An airborne bird changes
-to a held glide below 2.4 pixels. A turn of the camera or a zoom restores
-the current action and phase. A bird outside the view needs no animation
-job. A floating bird follows the height and slope of the local sea.
+to a held glide below 2.4 pixels. In the 844 × 390 view above the islet,
+the glider's body occupies about 0.6 pixels, its wings about 1.6.
+The wingspan decides whether the silhouette is still visible. A turn
+of the camera or a zoom restores the current action and phase. A bird
+outside the view needs no animation job. A floating bird follows the
+height and slope of the local sea.
 
 The [Saltwind motion notes](https://github.com/m-brtn/saltmarsh/blob/94bcd67503d0b83a5c6ddaf9e0e538ce9a57e15f/Library/birds.md)
 give the foot releases, touchdown cues, running distance and turns.
@@ -162,8 +165,11 @@ through the group. These times exclude rendering, animation and sound.
 The [sound test](../tests/GullSoundTests.cpp) checks delay, ground return,
 walls, doors, enclosure and range. The [yard scenario](../scenarios/isles_gulls.txt)
 checks the two shores, the pier, rocks, roof, jib, water, the three notes of
-the first phrase, a reply out of view, pause and leaving earshot. The
-[Jet 190 approach](../scenarios/isles_gull_watch.txt) zooms from a fixed
+the first phrase, a reply out of view, pause and leaving earshot. I
+repeated its 59 checks at 960 × 540 and in the mobile profile at 844 × 390
+on the Mac. The three birds at the island kept their silhouettes with
+no active skeletons. Moving close to the glider restored just its rig.
+The [Jet 190 approach](../scenarios/isles_gull_watch.txt) zooms from a fixed
 eye, returns to the boat and brings her alongside. Moving back 790 m
 and using the wheel again brought the wingbeats of 11 birds back into
 view without a sound at that distance. The [weather run](../scenarios/isles_gull_weather.txt)

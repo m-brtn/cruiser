@@ -284,11 +284,9 @@ struct BayGulls::Live {
         if (lod < 0 || levels[lod]->skins().empty() || !rig.ready() || !clips.ready() || !graph.ready()) return false;
         a.target = lod;
         const auto& b = *a.bird;
-        const bool flight = b.phase == Bird::Roam || b.phase == Bird::Approach ||
-                            (b.phase == Bird::Land && b.age < b.contact) || (b.phase == Bird::Lift && b.age > b.contact);
         const float threshold = b.phase == Bird::Settled ? settledPixels : flyingPixels;
         a.moving = pixels >= threshold * (a.moving ? .82f : 1.f);
-        const std::string_view hold = flight ? "Glide" : b.water ? "Float" : b.clip == "Rest" ? "Rest" : "Perch";
+        const std::string_view hold = b.airborne() ? "Glide" : b.water ? "Float" : b.clip == "Rest" ? "Rest" : "Perch";
         if (!a.moving && a.lod == lod && a.still == hold && !a.character) return false;
         if (!a.moving && a.character) a.sleep(motion);
         a.still = a.moving ? std::string_view{} : hold;
@@ -401,8 +399,12 @@ void BayGulls::update(app::App& app, Scene& scene, SceneAssets& models, assets::
         auto at = glm::vec3(a.home.x, view.level, a.home.y) + glm::mix(b.last, b.at, alpha);
         const float distance = glm::distance(at, eye);
         if (distance < 220) l.loadCalls(mix);
-        const float pixels = bodyLength * b.scale.z * view.pixelScale / glm::max(.1f, distance);
-        a.shown = pixels > (a.model ? .54f : .76f) && view.sight.relevant(at, .92f);
+        const float perMetre = view.pixelScale / glm::max(.1f, distance);
+        const float pixels = bodyLength * b.scale.z * perMetre;
+        // A circling gull can still span several pixels when its body is
+        // smaller than one. Keep the held glide without waking the rig.
+        const float silhouette = b.airborne() ? b.wingspan() * perMetre : pixels;
+        a.shown = silhouette > (a.model ? .54f : .76f) && view.sight.relevant(at, .92f);
         const bool splash = std::exchange(a.splashes, b.splashes) != b.splashes;
         if (!a.shown) {
             a.hide(l.motion, models);

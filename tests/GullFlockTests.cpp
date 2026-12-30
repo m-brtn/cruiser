@@ -261,7 +261,7 @@ void rocks() {
         dark |= b.mantle < .75f;
         small += b.scale.z < .97f;
         large += b.scale.z > 1.03f;
-        check(b.scale.x * 1.416f >= 1.3f && b.scale.x * 1.416f <= 1.6f, "wingspan outside adult range");
+        check(b.wingspan() >= 1.3f && b.wingspan() <= 1.6f, "wingspan outside adult range");
     }
     check(stones == 7 && north == 5 && south == 5 && small && large, "missing group or size spread");
     check(slim && heavy && warm && cool && pale && dark, "missing individual builds or tints");
