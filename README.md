@@ -703,7 +703,8 @@ python3 -B tools/assets/import_highland.py ../saltmarsh/Library
 `scenarios/isles_bay.txt` captures nine views. In a scenario `set drone x,y,z,heading,pitch[,fov]` places the camera
 (metres, y over the water, heading 0 north and 90 east, `off` gives it back) and `set plane_at
 x,z,altitude,heading[,speed[,bank]]` the plane (bank in degrees, positive to the right). Wait with `until bay_ready == 1 30`. `set bay_models 0` leaves only the
-pictures, for a comparison.
+pictures, for a comparison. `set stand x,y,z,heading,down[,fov]` puts the eyes of someone on the deck of the player's boat instead, thrown about with
+her (metres from the middle of her waterline, the bow towards negative z, heading 0 over the bow and positive to starboard).
 
 #### Passing showers
 

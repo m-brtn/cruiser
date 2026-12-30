@@ -1,5 +1,6 @@
 #include "Bowrider.h"
 #include "DriveWash.h"
+#include "DryTransom.h"
 #include "FleetBoat.h"
 #include "WashPlume.h"
 
@@ -731,7 +732,45 @@ bool noiseTiles() {
 }
 } // namespace
 
+// What the wake map makes of the depth it is handed: it presses the draught aside by what is missing to 1.
+bool dryTransom() {
+    const auto dry = [](float depth, float speed) { return quench::shader::quenchTransomDry(depth, speed); };
+    for (const float share : {.05f, .3f, .5f, .8f, .97f})
+        for (const float speed : {3.f, 7.f, 14.f})
+            if (std::abs(dry(demo::DryTransom::depthFor(share, speed), speed) - share) > .002f) return false;
+    // On the plane, at the hump and at a walk in calm water nothing changes.
+    for (const auto [depth, speed] : {std::pair{.44f, 11.f}, {.9f, 7.2f}, {.7f, 2.f}, {.7f, 0.f}}) {
+        demo::DryTransom steady;
+        for (int i = 0; i < 600; ++i)
+            if (steady.depth(depth, speed, false, 1.f / 60.f) != depth) return false;
+    }
+    // Gale 38 against a storm, every quarter of a second: the stern digs in, leaves the sea and lands again.
+    constexpr std::array<std::pair<float, float>, 14> ride{{{.44f, 9.3f}, {.46f, 10.f}, {.83f, 9.6f}, {1.21f, 8.2f},
+                                                            {1.42f, 6.4f}, {1.49f, 5.3f}, {1.4f, 5.f}, {.46f, 5.4f},
+                                                            {0.f, 5.6f}, {0.f, 5.6f}, {.68f, 5.9f}, {1.54f, 6.4f},
+                                                            {1.77f, 6.9f}, {1.65f, 7.3f}}};
+    demo::DryTransom stern;
+    float before = 1.f, bare = 0.f;
+    for (std::size_t i = 0; i < ride.size(); ++i) {
+        const auto [immersed, speed] = ride[i];
+        const bool aloft = immersed <= 0.f;
+        const float handed = stern.depth(immersed, speed, aloft, .25f);
+        const float now = aloft ? 1.f : dry(handed, speed);
+        if (handed > immersed || before - now > .06f) return false;
+        if (i) bare = std::max(bare, dry(ride[i - 1].first, ride[i - 1].second) - dry(immersed, speed));
+        before = now;
+    }
+    if (bare < .4f) return false; // without it the map changes its mind at once
+    // Off the plane she floats again.
+    for (int i = 0; i < 1800; ++i) stern.depth(.7f, 1.5f, false, 1.f / 60.f);
+    return stern.held < .02f && stern.depth(.7f, 1.5f, false, 1.f / 60.f, true) == .7f && stern.held == 0.f;
+}
+
 int main(int argc, char** argv) {
+    if (!dryTransom()) {
+        std::cerr << "A transom that was dry fills at once\n";
+        return 1;
+    }
     if (argc != 2) return 1;
     if (!triple()) {
         std::cerr << "Triple outboard alignment or strength failed\n";

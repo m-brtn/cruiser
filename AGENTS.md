@@ -489,6 +489,9 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - What is in the air presses nothing. `bowPress` takes the wave off a bow that has left the sea. Without a dry transom Quench takes a hull
   for one that floats and presses her whole draught aside, so `setTransom` hands it a sliver of an edge while the stern flies.
   Without that a hill of water a metre high grew under the leaping boat.
+  Nor may it change its mind within one length of the boat: a stern that dug into a wave for half a second let a hill of water come up
+  through the foredeck of Gale 38. `DryTransom.h` lets a dry transom fill over seconds. Look down on the foredeck through a whole ride
+  into a storm, with `set stand`.
 - Film a run in a storm and in the sun: from both bows, from above and from abeam, through two dives and a leap. Then look at the other
   boats, and read `bow_press` on each in calm water: it stays as it was on the plane. The switches `bow_fan`, `slam_burst` and
   `bow_water` take one layer away, but only after `set freeze 1`. Run `cockpit_clearance`, `isles_slam`, `water_planing` and `water_wash`.

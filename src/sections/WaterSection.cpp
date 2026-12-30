@@ -55,6 +55,7 @@
 #include "PilotHead.h"
 #include "Demo.h"
 #include "DriveWash.h"
+#include "DryTransom.h"
 #include "YardSeabed.h"
 #include "EngineMenu.h"
 #include "EngineRevs.h"
@@ -3903,6 +3904,7 @@ public:
 
     // Scripts: an eye anywhere, "x y z heading pitch [fov]" in metres over the water and degrees. "off" lets go.
     bool flyDrone(std::string_view value) {
+        m_stand.reset();
         if (value == "off") {
             m_drone.reset();
             m_surveyCamera = false;
@@ -3923,6 +3925,25 @@ public:
         eye.target = glm::vec3(v[0], m_desc.level + v[1], v[2]) - eye.eye();
         cameraCut = !m_drone || glm::distance(m_drone->eye(), eye.eye()) > 60.f;
         m_drone = eye;
+        m_surveyCamera = true;
+        return true;
+    }
+    // Scripts: the eyes of someone standing on the player's boat, "x y z heading down [fov]". Metres in the frame of her
+    // waterline, the bow towards negative z, and degrees, heading 0 over the bow and positive to starboard. The deck
+    // carries them and throws them about as it does the driver. "off" lets go.
+    bool standOnDeck(std::string_view value) {
+        if (value == "off") return flyDrone(value);
+        const auto v = numbers(value);
+        if (v.size() < 5) return false;
+        const glm::vec3 eye(v[0], v[1], v[2]);
+        if (!m_stand || glm::distance(m_stand->mount.eye, eye) > .5f) {
+            endFreeFlight();
+            m_stand.emplace();
+            cameraCut = true;
+        }
+        m_stand->mount = {eye, v[4]};
+        m_stand->heading = glm::radians(v[3]);
+        m_stand->field = glm::radians(v.size() > 5 ? v[5] : DeckCamera::eyeFov);
         m_surveyCamera = true;
         return true;
     }
@@ -5127,6 +5148,13 @@ public:
 #ifdef CRUISER_STUDIO
         m_director.frame(*this, c.app.frame());
 #endif
+        if (m_stand) {
+            OrbitCamera eye = camera;
+            m_stand->body.apply(m_stand->mount, eye, m_boat.transform, {m_stand->heading, 0.f});
+            eye.fovY = m_stand->field;
+            eye.clearancePitch = OrbitCamera{}.clearancePitch;
+            m_drone = eye;
+        }
         if (m_drone) camera = *m_drone;
         refitDryHull();
         if (m_survey) {
@@ -7627,6 +7655,8 @@ public:
             m_clouds = *flag;
         } else if (name == "drone" && c.app.scripted()) {
             return flyDrone(value);
+        } else if (name == "stand" && c.app.scripted()) {
+            return standOnDeck(value);
         } else if (name == "shower" && c.app.scripted()) {
             // "x,z,age": one that has lived for so many seconds stands there now. "off", "rare", "often": all of them.
             using Frequency = BayShowers::Frequency;
@@ -8219,6 +8249,7 @@ public:
         m_bayPictures = {};
         m_survey.reset();
         m_drone.reset();
+        m_stand.reset();
         m_scans.reset();
         m_manager.reset();
         m_scene.reset();
@@ -13302,15 +13333,18 @@ private:
     }
 
     // On the plane the water leaves the lower edge of the transom. `edge`: its middle, from the design waterline.
-    void setTransom(int index, WakeId wake, glm::vec3 edge, float halfWidth, bool planing) {
+    void setTransom(int index, WakeId wake, glm::vec3 edge, float halfWidth, bool planing, float dt) {
         const auto& hull = m_boat.transform;
         const glm::vec3 p(hull * glm::vec4(edge, 1));
-        const quench::render::WakeTransom transom{
-            .edge = {p.x, p.z}, .halfWidth = halfWidth, .depth = planing ? std::max(immersedDepth(edge), 0.f) : 0.f};
+        const float immersed = planing ? std::max(immersedDepth(edge), 0.f) : 0.f;
         // Without a dry transom the wake solver takes her for a hull that floats, and presses her whole draught aside. A
         // stern that has left the sea at speed raised a hill of water a metre high under the flying boat. A sliver of an
         // edge tells it that she carries herself.
-        const bool flies = planing && transom.depth <= 0.f && m_boatSpeed > 3.f;
+        const bool flies = planing && immersed <= 0.f && m_boatSpeed > 3.f;
+        const quench::render::WakeTransom transom{
+            .edge = {p.x, p.z},
+            .halfWidth = halfWidth,
+            .depth = m_dryTransoms[index].depth(immersed, planing ? m_boatSpeed : 0.f, flies, dt, dt < 0.f)};
         m_scene->setWakeTransom(wake, flies ? quench::render::WakeTransom{.edge = {p.x, p.z}, .halfWidth = .05f, .depth = .01f}
                                             : transom);
         const glm::vec3 ahead = -glm::normalize(glm::vec3(hull[2]));
@@ -13327,6 +13361,7 @@ private:
                              .depth = transom.depth,
                              .loads = m_wakeLoads});
     }
+    std::array<DryTransom, 4> m_dryTransoms; // a hull each
     float m_transomDry = 0.f;   // 0..1: how far the sea has left the first hull's transom
     float m_transomDepth = 0.f; // m: how deep its lower edge runs
     // Behind a dry transom the screws' water runs astern on the bottom of a hollow instead of boiling up.
@@ -13566,7 +13601,7 @@ private:
                 if (i != 0) wash.thrust = {};
                 m_scene->setWakeWithLoads(m_craftWakes[i], centre, heading, wakeSpeed, bowContact, m_wakeLoads, wash);
                 setTransom(int(i), m_craftWakes[i], m_craft.transomEdge(h), .5f * h.beam,
-                           touching && h.planingSpeed > 0.f);
+                           touching && h.planingSpeed > 0.f, jumped ? -1.f : float(passed));
             }
             return;
         }
@@ -13614,11 +13649,11 @@ private:
             const auto centre = wakeAt - glm::vec3(heading.x, 0, heading.y) * (Cruiser::aftExtension * 0.5f);
             setVesselWake(*m_scene, m_cruiserWake, centre, heading, bowContact, m_wakeLoads,
                           jumped ? 1.f : -std::expm1(-10.f * dt));
-            setTransom(0, m_cruiserWake, {0, -.68f, Cruiser::transom}, 1.62f, active);
+            setTransom(0, m_cruiserWake, {0, -.68f, Cruiser::transom}, 1.62f, active, jumped ? -1.f : float(passed));
             return;
         }
         setVesselWake(*m_scene, m_wake, wakeAt, heading, bowContact, m_wakeLoads);
-        setTransom(0, m_wake, {0, Bowrider::hullOrigin.y, 2.57f}, 1.07f, active);
+        setTransom(0, m_wake, {0, Bowrider::hullOrigin.y, 2.57f}, 1.07f, active, jumped ? -1.f : float(passed));
     }
 
     WashStreams m_wash;
@@ -14130,6 +14165,7 @@ private:
         if (const auto mount = riderMount(); (m_craft || mount) && !capsized()) {
             const auto body = motion();
             if (mount) m_deckCamera.step(*mount, body, kHullCentre, kTick);
+            if (m_stand) m_stand->body.step(m_stand->mount, body, kHullCentre, kTick);
             if (m_craft) {
                 const float heel = -std::asin(std::clamp((body.rotation * glm::vec3(1, 0, 0)).y, -1.f, 1.f));
                 m_craft.setControls(kTick, m_keyOff ? 0.f : m_throttle, m_rudder, speed, body.angular.y, heel, !m_keyOff);
@@ -14597,6 +14633,12 @@ private:
     float m_planeFall = 0; // m/s
     std::optional<bay::Sward> m_baySward;
     std::optional<OrbitCamera> m_drone; // a scripted eye over the whole map
+    struct Stand {
+        DeckCamera::Mount mount;
+        DeckCamera body;
+        float heading = 0.f, field = 1.f; // Radians.
+    };
+    std::optional<Stand> m_stand; // the eyes of someone on her deck, for films
     float m_bayModels = 1;
     float m_coarseTime = 0; // s with a texture too coarse for the view, for the scenarios
     Fastback::Road m_road;
