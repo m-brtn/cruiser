@@ -1,6 +1,6 @@
 # Cruiser: Saltbay
 
-Cruiser: Saltbay is a coastal boating game built on [Quench 0.46.2](https://github.com/m-brtn/Quench/releases/tag/v0.46.2).
+Cruiser: Saltbay is a coastal boating game built on [Quench 0.47.0](https://github.com/m-brtn/Quench/releases/tag/v0.47.0).
 Cruise a [great bay](#great-bay) under wooded mountains, fly the Cay 172 over the ridges or direct the fleet from the chart.
 
 [Try the WebGPU boating demo](https://m-brtn.github.io/Quench/?--helm) ·
@@ -665,10 +665,12 @@ On fair days, low fog builds from 05:00, is thickest from 06:00 to 06:30 and thi
 A trace remains over the water. In a climb you can still see the layer below. The **Sea mist** sky
 in **Dawn** can also bring a thicker bank at any hour.
 
-The sheltered inlets are a little greener and hazier than the deep channel. The change is strongest
-between the piers at Saltwind. Fly up with **U** to see the shallows and the clear mouth together.
-Six overlapping regions in `WaterSection::bayWater` add absorption and scattering at each point in the bay.
-Their extent and strength are visual estimates. They stay in place as the camera moves. Light, reflections and
+The water of the bay follows its depth and the place. Up to 4 m deep each water preset has its own colour. From there to 26 m
+the suspended matter settles, so the channels turn blue and the shallows stand out around the islands. How far a preset turns is
+`LookPreset::clears`: Strait changes most, Silty and Clear least. Streams stain the head of the west arm green and
+bring pale silt into that of the east arm. The yard stirs its basin. The Southwest Keys have the clearest water. Fly up with **U**
+to see it all at once. The six regions are in `WaterSection::bayWater`. Their extent and strength and the change with the depth are
+visual estimates. They stay in place as the camera moves. Light, reflections and
 the length of the view through water still change with the angle. The murkiness control scales the whole map.
 The regions are static and have no effect on salinity, currents or buoyancy.
 

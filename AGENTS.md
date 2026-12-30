@@ -693,12 +693,16 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - Keep absorption and scattering in world coordinates. Set the offshore water in
   `WaterSection::applyWaterColour` and the sheltered regions in `bayWater`. Read
   `WaterLook::at` at the source for underwater effects such as propeller wash.
+  A new preset needs its `LookPreset::clears`, how far it turns blue over the deep (`SeaLight::waterColour`). In the shallows
+  a preset keeps its own colour. The maintainer liked the bay seen whole on Strait: turquoise rings, dark blue channels, a green
+  west arm, a pale east arm. For effects take the water from `WaterSection::waterMedium`, which knows the depth.
   Keep the home lagoon independent. Never drive the water preset or its coefficients
   from the camera height, position or view mode.
 - Run `isles_water_map`, `isles_yard_bed` and `water_wash`. Look at the same berth
   from deck height, below the surface and from the air. Check the transition to
   the channel in one frame, then compare night, another water preset and murkiness.
   Reflections change with the eye. Check the local coefficients at the stationary boat.
+  Compare all seven presets from the air before and after a change.
 
 ## Saltwind yard
 

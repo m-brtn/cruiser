@@ -10,6 +10,11 @@ wait .35
 until assets_loading == 0 60
 until bay_ready == 1 60
 include shared/cruise_light.txt
+# Over the deep of the bay the same preset is clearer and bluer.
+expect water_green_scatter > .0116
+expect water_green_scatter < .0126
+expect water_blue_extinction > .0775
+expect water_blue_extinction < .0792
 expect sky_blue > .61
 expect sky_blue < .63
 expect fog_density > .000077
@@ -52,24 +57,24 @@ wait .35
 until bay_ready == 1 60
 capture fingers.png
 # Sample at the boat under the west shelf. Hold the boat while the eye moves.
-expect water_green_scatter > .027
-expect water_green_scatter < .029
-expect water_blue_extinction > .105
-expect water_blue_extinction < .110
+expect water_green_scatter > .0252
+expect water_green_scatter < .0262
+expect water_blue_extinction > .0962
+expect water_blue_extinction < .1012
 set drone -2234,3.8,-2670,285,-11,53
 wait .4
 capture approach.png
 set drone -2271.2,-1.47,-2678,218,-76,62
 wait .35
 capture below.png
-expect water_blue_extinction > .105
-expect water_blue_extinction < .110
+expect water_blue_extinction > .0962
+expect water_blue_extinction < .1012
 set drone -2262,356,-2682,276,-89,45
 wait .55
 until bay_ready == 1 60
 capture high.png
-expect water_green_scatter > .027
-expect water_green_scatter < .029
+expect water_green_scatter > .0252
+expect water_green_scatter < .0262
 set drone -780,1880,-2600,270,-64,63
 wait .6
 until bay_ready == 1 60
@@ -81,40 +86,40 @@ capture bay.png
 # Cross the old camera thresholds without leaving the berth.
 set drone 0,12,-100,0,-12,56
 wait .12
-expect water_blue_extinction > .105
-expect water_blue_extinction < .110
+expect water_blue_extinction > .0962
+expect water_blue_extinction < .1012
 set drone -2262,28,-2682,276,-73,50
 set time_of_day 21
 wait .25
-expect water_green_scatter > .027
-expect water_green_scatter < .029
+expect water_green_scatter > .0252
+expect water_green_scatter < .0262
 capture marina-night.png
 set time_of_day 9.25
 set look silty
 wait .25
-expect water_blue_extinction > .47
+expect water_blue_extinction > .5
 capture silt.png
 set look reef
 set murk 1.66
-expect water_blue_extinction > .21
-expect water_blue_extinction < .22
+expect water_blue_extinction > .194
+expect water_blue_extinction < .201
 set murk .83
 # The storm changes the open sea and retains the sheltered water on top of it.
 set sky tempest
 wait .12
-expect water_blue_extinction > .252
-expect water_blue_extinction < .257
+expect water_blue_extinction > .24
+expect water_blue_extinction < .246
 set sky clear
 wait .12
-expect water_blue_extinction > .105
-expect water_blue_extinction < .110
+expect water_blue_extinction > .0962
+expect water_blue_extinction < .1012
 # Hold the camera, sample the same section towards the channel.
 set boat_x -1900
-expect water_green_scatter > .019
-expect water_green_scatter < .021
+expect water_green_scatter > .0126
+expect water_green_scatter < .0136
 set boat_x 0
-expect water_green_scatter > .012
-expect water_green_scatter < .013
-expect water_blue_extinction > .050
-expect water_blue_extinction < .051
+expect water_green_scatter > .0071
+expect water_green_scatter < .0081
+expect water_blue_extinction > .036
+expect water_blue_extinction < .0372
 quit

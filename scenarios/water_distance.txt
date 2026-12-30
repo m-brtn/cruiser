@@ -9,6 +9,10 @@ camera 180 12 16
 wait 0.25
 expect helm == 1
 include shared/cruise_light.txt
+expect water_green_scatter > .054
+expect water_green_scatter < .056
+expect water_blue_extinction > .167
+expect water_blue_extinction < .170
 expect sky_blue > .341
 expect sky_blue < .344
 expect fog_density > .00093
