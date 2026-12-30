@@ -1,0 +1,54 @@
+# At 1280 x 720 or 3840 x 2160, compare the ceiling beside the hatch and behind the radios.
+# Lock the frame of the turn so that asset streaming does not change the ray sequence.
+# Full indirect light and RT sun, ordinary renderer, one pose per frame.
+section water
+windows off
+set warm_engines 1
+set cruise squall
+set helm_graphics 32222101d
+set manual_graphics on
+set helm_hud 0
+set scale 1
+set aa taa
+set upscaling bilinear
+set clouds off
+set sea calm
+set time_of_day 14
+set wind 1.5
+set swell 0
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set rider_view 1
+until outboard_ready == 1 15
+until assets_loading == 0 60
+until frame >= 120 3
+set freeze 1
+expect fleet_route == 16
+expect path_tracer == 0
+set indirect gather
+set sun_shadows rt
+set flicker_filter 1
+set stand 0.600,1.655,-0.811,48,26,56
+wait .5
+expect indirect == 5
+expect sun_shadows == 1
+expect render_scale == 1
+set stand 0.600,1.655,-0.811,34.33,20.50,56
+wait .001
+set stand 0.600,1.655,-0.811,20.67,15.00,56
+wait .001
+set stand 0.600,1.655,-0.811,7.00,9.50,56
+capture mid.png
+set stand 0.600,1.655,-0.811,-6.67,4.00,56
+wait .001
+set stand 0.600,1.655,-0.811,-20.33,-1.50,56
+capture approach.png
+set stand 0.600,1.655,-0.811,-34.00,-7.00,56
+# End of the 82 degree turn. Compare with the same view 7 and 52 frames later.
+capture full-turn.png
+wait .042
+capture full-seven.png
+wait .36
+capture full-still.png
+quit
