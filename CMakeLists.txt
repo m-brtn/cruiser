@@ -140,7 +140,11 @@ if(CRUISER_ISLES)
         DATA_TEXTURES strand/great-bay-relief.png TEXTURE_FORMAT basis TEXTURE_MAX_SIZE 2560)
     set(bay_pictures cruiser_bay_pictures)
 endif()
+# All four authored meshes bind the same rig. Cook the clips only once.
+set(gull wildlife/lesser-black-backed-gull)
+quench_cook_assets(cruiser_wildlife SOURCE_DIR assets_src SKELETONS ${gull}-lod0.glb ANIMATIONS ${gull}-lod0.glb)
 set(cruiser_models
+    ${gull}-lod0.glb ${gull}-lod1.glb ${gull}-lod2.glb ${gull}-lod3.glb
     ${yard_models} ${cruiser_vessels} strand/strand-key-lod0.glb strand/strand-branch-lod0.glb strand/tern-spit-lod0.glb
     strand/corals.glb strand/reef-lagoon.glb strand/reef-lip.glb
     strand/strand-grass-lod0.glb strand/strand-grass-lod1.glb
@@ -255,15 +259,16 @@ quench_add_game(cruiser
     ICON icon/icon.png
     ASSETS assets
     ORIENTATIONS all
-    COOKED_ASSETS cruiser_shared cruiser_finishes ${bay_pictures} cruiser_sounds cruiser_licences ${menu_assets}
+    COOKED_ASSETS cruiser_shared cruiser_wildlife cruiser_finishes ${bay_pictures} cruiser_sounds cruiser_licences ${menu_assets}
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/BoatShow.cpp src/MenuChart.cpp src/MenuGlass.cpp src/Slices.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
             src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/SaltwindYard.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
-            src/sections/WaterSection.cpp src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
+            src/sections/WaterSection.cpp src/sections/BayGulls.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp
+            src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
             src/sections/LastLightChart.cpp
             src/sections/SpitChart.cpp
             src/sections/LastLightDisplay.cpp)
-target_link_libraries(cruiser PRIVATE quench_render quench_physics quench_ui quench_meshoptimizer)
+target_link_libraries(cruiser PRIVATE quench_render quench_physics quench_animation quench_ui quench_meshoptimizer)
 if(NOT CMAKE_CROSSCOMPILING AND NOT EMSCRIPTEN AND NOT CMAKE_SYSTEM_NAME STREQUAL "iOS")
     # TARGET_FILE_DIR gives the desktop staging path without pulling in the executable.
     get_target_property(sound_dir cruiser_sounds QUENCH_COOK_OUTPUT_DIR)
@@ -451,6 +456,8 @@ quench_add_shaders(cruiser NAME demo_bay SOURCE shaders/bay.hlsl
 quench_add_shaders(cruiser NAME demo_baywood SOURCE shaders/baywood.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment
             surface_shadow_vs:vertex surface_shadow_fs:fragment)
+quench_add_shaders(cruiser NAME demo_gull SOURCE shaders/gull.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_yard SOURCE shaders/yard.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment
             surface_local_shadows_fs:fragment surface_shadow_vs:vertex)
@@ -581,6 +588,14 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_link_libraries(open_screen_tests PRIVATE quench_assets quench_glm)
     add_dependencies(open_screen_tests cruiser_shared)
     add_test(NAME open_screen COMMAND open_screen_tests "${bundle_dir}/vessels")
+    add_executable(gull_flock_tests tests/GullFlockTests.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp)
+    target_include_directories(gull_flock_tests PRIVATE src/sections)
+    target_link_libraries(gull_flock_tests PRIVATE quench_glm)
+    add_test(NAME gull_flock COMMAND gull_flock_tests)
+    add_executable(gull_sound_tests tests/GullSoundTests.cpp)
+    target_include_directories(gull_sound_tests PRIVATE src/sections)
+    target_link_libraries(gull_sound_tests PRIVATE quench_audio quench_glm)
+    add_test(NAME gull_sound COMMAND gull_sound_tests)
     add_executable(bay_showers_tests tests/BayShowersTests.cpp)
     target_include_directories(bay_showers_tests PRIVATE src/sections)
     target_link_libraries(bay_showers_tests PRIVATE quench_weather quench_glm)
@@ -833,9 +848,14 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_angler.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_angler)
     set_tests_properties(water_angler PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    add_test(NAME isles_gull_watch COMMAND cruiser --yard --frame-size 960x540 --offscreen --no-settings --no-audio
+        --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/isles_gull_watch.txt
+        --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/isles_gull_watch)
+    set_tests_properties(isles_gull_watch PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     foreach(view isles_squall isles_slam isles_free_flight isles_summits isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
                  isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
-                 isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers)
+                 isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers
+                 isles_gulls isles_gull_weather)
         set(yard_window --frame-size 960x540)
         if(view STREQUAL isles_yard_touch)
             set(yard_window --mobile --window 844x390)

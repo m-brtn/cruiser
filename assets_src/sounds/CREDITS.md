@@ -12,6 +12,17 @@ The four WAVs come unchanged from Saltwind's `Library/sounds` at revision
   plays on Home. `Select-Positive-03-Low.wav` is its opening pop.
   `Close-14-Pop-01.wav` uses the 102–182 ms interval of Close 14.
 
+## Lesser black-backed gull
+
+The 60 mono recordings in `lesser-black-backed-gull/` come unchanged from
+[Saltwind's gull calls](https://github.com/m-brtn/saltmarsh/tree/4ce88a349bf221f63a131988227e7950a2583cd6/Library/sounds/lesser-black-backed-gull).
+They were generated with OpenAI Sound and edited in Saltwind for timing, pitch,
+filtering, fades and level. The four takes A to D cover three notes of Call,
+seven of Chatter and five of Long call. Each start in
+[GullCalls.h](../../src/sections/GullCalls.h) comes from the accompanying
+`cues.json` and includes the lead to the peak of that recording.
+See the [model and motion credits](../wildlife/CREDITS.md).
+
 ## Jet 190's folding top
 
 `jet-190-top/Unfold-Soft.wav` and `jet-190-top/Fold-Soft.wav` come from the collection

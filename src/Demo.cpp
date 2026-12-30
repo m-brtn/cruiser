@@ -22,6 +22,7 @@
 #include <demo_cayprop_shaders.h>
 #include <demo_checker_shaders.h>
 #include <demo_garden_shaders.h>
+#include <demo_gull_shaders.h>
 #include <demo_hits_shaders.h>
 #include <demo_hull_shaders.h>
 #include <demo_inlay_shaders.h>
@@ -190,6 +191,7 @@ Result<void> DemoGame::init(App& app) {
     const auto bridge = solid(shaders::demo_bridge, "glass bridge", {}, 3);
     const auto inlay = solid(shaders::demo_inlay, "helm reflections", {}, 2);
     const auto cloth = solid(shaders::demo_sailcloth, "woven sails", {});
+    const auto plumage = solid(shaders::demo_gull, "gull plumage", {});
     const auto hull = solid(shaders::demo_hull, "wet boats", {});
     const auto bulkhead = solid(shaders::demo_bulkhead, "Mistral bulkhead", {});
     const auto cay = solid(shaders::demo_cay, "fading keys", {}, 5);
@@ -261,7 +263,8 @@ Result<void> DemoGame::init(App& app) {
     if (!surface) return Error{surface.error()};
     m_context.emplace(Context{app,  *m_renderer, checker, plants, canopy,     shore,      sand,  breaker,
                               wash, *surface,    bridge,  inlay,  cay,        garden,     cloth, bulkhead,
-                              hull, plume,       silt,    slam,    bay,     *woods, *woodShade, *hillGrass, *yard, *yardRig});
+                              hull, plume,       silt,    slam,    bay,     *woods, *woodShade, *hillGrass, *yard,
+                              *yardRig, plumage});
     m_context->cruiserMenu = std::move(m_graphics);
     m_context->strategyWidth = m_flags.strategyWidth;
     m_context->detailHud = m_flags.fps;
@@ -324,8 +327,8 @@ Result<void> DemoGame::init(App& app) {
                                                         : current().set(*m_context, "cruise", m_flags.cruise)))
             return Error{"Could not start the selected route"};
         m_showUi = false;
-        if ((m_flags.cruise == "cay172" || m_flags.cruise == "fastback") && !app.deterministic() && !app.mobile() &&
-            app.window())
+        if ((m_flags.cruise == "yard" || m_flags.cruise == "cay172" || m_flags.cruise == "fastback") &&
+            !app.deterministic() && !app.mobile() && app.window())
             SDL_RaiseWindow(app.window());
     }
     if (m_flags.rayShadows) {
@@ -1242,6 +1245,7 @@ constexpr const char* kHelp =
     "  --yacht                 start on the 40 m motor yacht\n"
     "  --helm                  start in the home lagoon at the cruiser's helm: the whole fleet, the town and the rescues\n"
     "  --fps                   start with the F3 readout, including FPS during live play\n"
+    "  --yard                  start the Jet 190 outside Saltwind yard in Great Bay\n"
     "  --isles                 Great Bay with the Jet 190, Angler, Bowrider, Sport Cruiser, Cay 172 or Squall 33\n"
     "                          (Start in the main menu goes here)\n"
     "  --menu                  open the main menu, also in a scripted run (without options the game opens it)\n"
@@ -1285,6 +1289,9 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
     desc.version = QUENCH_GAME_VERSION;
     // The audio section's reverb, under the effects bus: muting or pausing the effects also silences their reverb.
     desc.audio.buses.push_back({.name = "reverb", .parent = "effects", .reverb = audio::ReverbDesc{.roomSize = 0.6f}});
+    // A separate return can go silent with the last audible bird.
+    desc.audio.buses.push_back({.name = "gulls", .parent = "effects",
+                                .reverb = audio::ReverbDesc{.roomSize = .34f, .damping = .53f, .width = .95f}});
     demo::DemoFlags flags;
     bool menu = false; // --menu
     const auto name = [&](std::size_t& i, std::string& out) {
@@ -1331,6 +1338,9 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
             flags.rayShadows = true;
         } else if (a == "--helm") {
             flags.helm = true;
+        } else if (a == "--yard") {
+            flags.section = "isles";
+            flags.cruise = "yard";
         } else if (a == "--isles") {
             flags.section = "isles";
         } else if (a == "--tour") {

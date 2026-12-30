@@ -1,0 +1,69 @@
+# The raft, skerry, group departure and held silhouettes. No gull-specific
+# commands, so the same eyes also work on the build before the flock.
+section isles
+set warm_engines 1
+windows off
+set cruise day
+set helm_hud 0
+set manual_graphics on
+set quality high
+set scale 1
+set aa taa
+set cascades 3
+set shadow_size 4096
+set clouds on
+set reflections on
+set dither 0
+set sea calm
+set wind 2
+set swell .045
+set time_of_day 10
+set drone -2218,3,-2708,248,-7,44
+wait .25
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .6
+until textures_changing == 0 15
+expect texture_mib > 0
+capture idle.png
+perf_begin pier_rest
+wait 3.5
+perf_end
+set drone -2290.1,2.47,-2557,210,-9,34
+wait .24
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .6
+until textures_changing == 0 15
+expect texture_mib > 0
+capture stones.png
+perf_begin shore_rest
+wait 3.5
+perf_end
+set drone -2211,5.4,-2709,253,-7,48
+wait .24
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .6
+until textures_changing == 0 15
+expect texture_mib > 0
+set boat_x -2224
+set boat_z -2710
+set boat_yaw 90
+capture bow.png
+perf_begin pier_flush
+wait 4.5
+perf_end
+capture fled.png
+set drone -1990,10,-2702,270,0,35
+wait .24
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .6
+until textures_changing == 0 15
+expect texture_mib > 0
+capture distant.png
+perf_begin silhouettes
+wait 3.5
+perf_end
+quit

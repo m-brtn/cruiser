@@ -11,7 +11,7 @@ import subprocess
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scenarios" / "bench"
 ROUTES = ("quay", "coast", "underway", "fleet")
-BAY_ROUTES = ("yard", "approach")
+BAY_ROUTES = ("yard", "approach", "gulls")
 METRICS = ("p50", "p95", "p99", "cpu_p50", "cpu_p99", "gpu_game", "gpu_shadows", "gpu_water",
            "prepass", "gather", "probes", "sun_triangles", "peak_MiB", "bay_ms", "draws", "shadow_draws", "lights",
            "ray_instances", "ray_MiB", "texture_MiB")
@@ -217,7 +217,7 @@ def main():
     parser.add_argument("--frames", action="store_true", help="Also compare matched fixed-clock frames with Pillow")
     parser.add_argument("--summarize", action="store_true", help="Read existing logs only")
     parser.add_argument("--routes", nargs="+", choices=(*ROUTES, "bridge", *BAY_ROUTES), default=ROUTES,
-                        help="Yard and approach need the great bay. Bridge requires live helms and matching views in both builds.")
+                        help="Yard, approach and gulls need the great bay. Bridge requires live helms and matching views in both builds.")
     args = parser.parse_args()
     modes = dict(before=args.before_indirect, after=args.after_indirect)
     if len(set(args.routes)) != len(args.routes):
