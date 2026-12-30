@@ -76,6 +76,7 @@ areas first, then her drag across in `BoatDynamics`. Do not scale the wind.
 Run [water_wind](../../../scenarios/water_wind.txt), and [water_anchor](../../../scenarios/water_anchor.txt) for a boat with an anchor.
 A change of boat brings its own weather, so a scenario has to set the wind again after `set cruise`.
 Then look at her for some minutes at anchor in a breeze from above and from the wheel: the chain, the bow and the waves
-have to agree. Stop her with **Boat drift** on, then take the wheel again: she must answer without a jerk.
+have to agree. Anchor in open water with 60 m clear downwind, in the great bay at x -2170, z -2790 with the wind from 270. By the yard she ends up
+against the quay, and her heading there says nothing about the wind. Stop her with **Boat drift** on, then take the wheel again: she must answer without a jerk.
 
 Tell the maintainer the drift in m/s and percent, the sheer in degrees, and which numbers are estimates.

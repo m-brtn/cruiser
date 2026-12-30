@@ -1658,8 +1658,8 @@ where they break the surface.
 ### Wind on the boats
 
 At her anchor Squall 33 swings in the wind. It blows her off until the chain comes taut, brings her round, and then she sheers
-from side to side, as boats do. In a fresh wind of 11 m/s she comes round in about two minutes and moves through some 70°. More wind
-makes her quicker and the swing wider.
+from side to side, as boats do. In a steady 11 m/s over calm water she comes round in about two minutes and moves through some 70°.
+More wind makes her quicker and the swing wider. In a light breeze it takes several minutes, most of them until the chain is taut.
 
 With **Esc → Current → Boat drift** the wind also carries every boat that has stopped. In **Breeze** (6.5 m/s) she makes some 40 m in
 four minutes, in **Fresh wind** (11 m/s) 70 to 90 m, lying roughly across the wind. The switch is off at first, or the boat would leave while
