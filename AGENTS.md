@@ -469,6 +469,21 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   Run `running_trim`, `planing_trim`, `water_planing`, `water_drives` and the applicable tilt, helm and touch scenarios.
   For Sport Cruiser include `water_express` and `water_roof_touch`.
 
+## Wind on the hulls
+
+- The wind on the hull of every boat is `src/sections/HullWind.h`: one load for the fleet and a row of measured areas per boat. Follow
+  the [boat-wind skill](.agents/skills/boat-wind/SKILL.md). Never give a boat a wind force of her own, and never animate the swing at anchor.
+- A new boat needs her row, also when she has no anchor yet. So does an old one whose outline above the water changes: a new
+  wheelhouse, hardtop, flybridge or engines. Measure her with `tools/assets/windage.py`. `--check` compares the rows with the models.
+- At anchor the wind always acts. Otherwise it follows **Boat drift**, which is off at first by the maintainer's choice. Strategy and the
+  rescue stay without it. `WaterSection::windCarries` decides, nothing else does.
+- The load counts only what the wind adds to still air. In calm weather no speed, running angle or heel may change.
+- Bowrider, Sport Cruiser and the yacht hang on a rail across, which `keelHolds` loosens as they lose their way. A new boat goes on `BoatDynamics`.
+- Take the wind through `windAt` 10 m above the water and let `HullWind::reaching` bring it down to her side. The profile of Quench is
+  that of a meadow and leaves too little wind down there.
+- Look at a boat with an anchor for some minutes in a breeze and in a gale: she comes round, sheers, and the anchor holds. Look at the others adrift, then
+  take the wheel again without a jerk. Run `hull_wind`, `hull_wind_anchor`, `water_wind` and, with an anchor, `anchor_gear` and `water_anchor`.
+
 ## Stern waves and wash
 
 - On a new or updated planing hull, locate the lower edge where the water leaves the running bottom in

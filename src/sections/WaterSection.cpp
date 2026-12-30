@@ -73,6 +73,7 @@
 #include "HarbourMenu.h"
 #include "Hardwood.h"
 #include "HelmDisplay.h"
+#include "HullWind.h"
 #include "AnchorWater.h"
 #include "IdleWater.h"
 #include "KeeperHouse.h"
@@ -11611,6 +11612,27 @@ private:
                          JPH::Vec3(0, inertia * (4.f * angle - 3.f * bodies.GetAngularVelocity(m_hull).GetY()), 0));
     }
 
+    // ---- the wind on her sides
+
+    // At her anchor always, adrift with Boat drift. The rescue has a drift of its own, that of the boat in distress.
+    bool windCarries() const {
+        return !m_strategy && !m_rescue && !capsized() && (m_current.boat || !m_craft.anchor.stowed());
+    }
+    const HullWind& windage() const {
+        return m_craft     ? FleetBoat::windage(m_craft.type)
+               : isYacht() ? HullWind::yacht
+               : m_cruiser ? HullWind::sport
+                           : HullWind::bowrider;
+    }
+    void catchWind(const quench::BoatDynamics::Motion& body) {
+        if (!windCarries()) return;
+        const auto wind = windAt({body.position.x, m_desc.level + 10.f, body.position.z});
+        const auto push = windage().push(wind, body.velocity, body.rotation, kHullCentre);
+        auto& bodies = m_world->bodies();
+        bodies.AddForce(m_hull, JPH::Vec3(push.force.x, push.force.y, push.force.z));
+        bodies.AddTorque(m_hull, JPH::Vec3(push.torque.x, push.torque.y, push.torque.z));
+    }
+
     // ---- the anchor of the Squall 33
 
     static constexpr float kAtAnchor = .12f; // of the throttle: the windlass does the work
@@ -11656,12 +11678,8 @@ private:
         if (gear.afloat() && glm::distance(mouth, gear.place()) > 2 * AnchorGear::locker) gear.stow();
         const auto load = gear.step(kTick, boat, seaAt(mouth).height, m_bodyCurrent, [&](glm::vec2 p) { return bottomAt(p); });
         if (gear.stowed()) return;
-        // Her sides and her wheelhouse catch the wind. Only a boat that lies to an anchor shows that.
-        const auto air = glm::conjugate(boat.rotation) * (windAt(centre + glm::vec3(0, 1.2f, 0)) - v3(bodies.GetLinearVelocity(m_hull)));
-        const auto press = boat.rotation * glm::vec3(8.6f * std::abs(air.x) * air.x, 0, 2.6f * std::abs(air.z) * air.z);
-        const auto push = load.force + glm::vec3(press.x, 0, press.z);
         const auto torque = glm::cross(arm, load.force);
-        bodies.AddForce(m_hull, JPH::Vec3(push.x, push.y, push.z));
+        bodies.AddForce(m_hull, JPH::Vec3(load.force.x, load.force.y, load.force.z));
         bodies.AddTorque(m_hull, JPH::Vec3(torque.x, torque.y, torque.z));
     }
 
@@ -14356,6 +14374,7 @@ private:
                 break;
             }
         }
+        catchWind(motion());
         if (!capsized()) {
             const auto sea = [&](glm::vec3 p) { return seaAt(p); };
             m_slam.step(kTick, slamHull(), motion(), sea);
@@ -14453,6 +14472,12 @@ private:
         return glm::mix(intact, 0.88f, glm::smoothstep(0.f, 1.f, m_flood));
     }
 
+    // The model of these three boats holds them on a rail across and turns them by the helm alone. In the wind they have to
+    // let go as they lose their way, or they would neither drift nor turn. An estimate.
+    float keelHolds(float along) const {
+        return windCarries() ? glm::smoothstep(.15f, 1.2f, std::abs(along)) : 1.f;
+    }
+
     // One tick's forces on the hull.
     void drive(JPH::Vec3 ahead, float heave, RunningLoads loads) {
         JPH::BodyInterface& bodies = m_world->bodies();
@@ -14483,7 +14508,11 @@ private:
         // The loop below applies immersion at the current hub, which can move between frames.
         const float demand = limitedThrottle(*this, outboard ? launchPower() : 1.f);
         const float push = demand * hullSpec().thrust * std::cos(angle) * grip;
-        bodies.AddForce(m_hull, -starboard * (across * hullSpec().mass * 3.f * grip));
+        const float held = keelHolds(along);
+        // Without way on her nothing but the drag of her own side holds her against the wind.
+        const float side = 2.f * hullSpec().draft() * hullSpec().half.z;
+        const float broadside = .5f * Buoyancy::kWaterDensity * side * std::abs(across);
+        bodies.AddForce(m_hull, -starboard * (across * glm::mix(broadside, hullSpec().mass * 3.f, held) * grip));
         if (isYacht()) {
             // The yacht uses a combined thrust estimate. One shaft contributes half.
             bodies.AddForce(m_hull, ahead * (m_starters.pending(1) ? .5f * push : push));
@@ -14576,7 +14605,7 @@ private:
         constexpr float maxCruiserLateral = 5.2f; // target lateral acceleration (m/s²) at full helm
         if (m_cruiser) radius = std::max(radius, along * along / maxCruiserLateral);
         const float turn = -helm * along / radius;
-        const float response = m_cruiser ? 4.2f : 2.5f;
+        const float response = (m_cruiser ? 4.2f : 2.5f) * keelHolds(along);
         spin.SetY(spin.GetY() + (turn - spin.GetY()) * (1.f - std::exp(-response * kTick)) * grip);
         bodies.SetAngularVelocity(m_hull, spin);
     }

@@ -5,6 +5,7 @@
 #include "BoatLamps.h"
 #include "BoatWater.h"
 #include "CockpitWater.h"
+#include "HullWind.h"
 #include "OutboardCooling.h"
 #include "OutboardTilt.h"
 #include "PilotDrive.h"
@@ -655,6 +656,23 @@ struct FleetBoat {
         const float run = speed * (fore.height - aft.height) / (2.f * reach);
         const float contact = std::clamp((loads.force.y - loads.propulsion.y) / weight, 0.f, 1.f);
         loads.force -= ahead * (contact * weight * pilotDrive.seaway(dt, lift * run, speed));
+    }
+
+    // No default: the compiler asks for a new boat.
+    static const HullWind& windage(Type type) {
+        static constexpr HullWind none;
+        switch (type) {
+        case None: break;
+        case Squall: return HullWind::squall;
+        case Angler: return HullWind::angler;
+        case Pilot: return HullWind::pilot;
+        case Jet: return HullWind::jet;
+        case Spark: return HullWind::spark;
+        case Thunder: return HullWind::thunder;
+        case Sloop: return HullWind::sloop;
+        case Tiki: return HullWind::tiki;
+        }
+        return none;
     }
 
     const RunningTrim* runningCurve() const {

@@ -119,9 +119,9 @@ Prepare each for [rain and wipers](AGENTS.md#preparing-boats-for-rain-and-wipers
 [boat-water skill](.agents/skills/boat-water/SKILL.md). A new boat can sail with the shared drops before she gets running water.
 Verify [both onboard views](AGENTS.md#onboard-cameras) and check that each engine has
 its own [matching tachometer and sound source](AGENTS.md#multi-engine-helms).
-Follow the rules for [propulsion and running trim](AGENTS.md#propulsion-and-running-trim-on-a-new-boat), take her through the
-[running-trim skill](.agents/skills/running-trim/SKILL.md)
-and [ignition and idle water](AGENTS.md#ignition-and-water-at-idle). Allow for all four
+Follow the rules for [propulsion and running trim](AGENTS.md#propulsion-and-running-trim-on-a-new-boat)
+and [ignition and idle water](AGENTS.md#ignition-and-water-at-idle). Take her through the
+[running-trim skill](.agents/skills/running-trim/SKILL.md) and the [boat-wind skill](.agents/skills/boat-wind/SKILL.md). Allow for all four
 drives on the speedboat when sizing per-engine state and effects.
 
 ### Later
@@ -177,6 +177,14 @@ drives on the speedboat when sizing per-engine state and effects.
   the transducer over time and draw a scrolling bottom trace. Keep the existing navigation chart
   and depth readout available. Check shoals, deep water and loss of bottom at both Gale 38 helms.
   [Chart survey](src/sections/SoundingGrid.h) · [Bridge displays](src/sections/BridgeDisplay.h)
+
+- [ ] **Wind on the boats.** [How it works](README.md#wind-on-the-boats) · [Rules](AGENTS.md#wind-on-the-hulls)
+  - [x] Give every hull a wind load of her own. Squall 33 swings and sheers at her anchor, and with **Boat drift** the wind
+    carries every boat.
+  - [ ] Let the boats that the player leaves at anchor swing too. Today they are fixed bodies. Keep them clear of the shore, the
+    piers and each other.
+  - [ ] Let the wind shift slowly, so that boats at anchor go round. Agree with the maintainer how far and how often. Check what follows
+    the wind: waves, foam, clouds, showers, flags and sails.
 
 - [ ] **Local currents and winds.** Set the direction and speed of currents and wind by
   location within each scene. Sample both at the craft's position as it moves.

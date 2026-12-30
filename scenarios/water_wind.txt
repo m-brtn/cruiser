@@ -1,0 +1,67 @@
+# The wind on the hulls (src/sections/HullWind.h): with Boat drift it carries a boat that has stopped, without it only the
+# Squall 33 at her anchor feels it. How far and how fast is measured in calm water by tests/HullWindTests.cpp.
+section water
+windows off
+set clouds off
+set cruise bowrider
+wait .5
+until assets_loading == 0 60
+set sea calm
+set wind 11
+set wind_from 90
+set swell 0
+set current_speed 0
+set boat_x 0
+set boat_z -400
+set boat_yaw 0
+wait .5
+mark boat_x
+wait 3
+expect d_boat_x > -0.3
+expect d_boat_x < 0.3
+# A change of boat brings its own weather and sea. The Bowrider and the Angler stand for the two kinds of physics.
+set current_boat 1
+wait 2
+mark boat_x
+wait 4
+expect d_boat_x < -0.3
+expect d_boat_x > -3
+set cruise angler
+wait .5
+until assets_loading == 0 60
+set sea calm
+set wind 11
+set wind_from 90
+set swell 0
+set current_speed 0
+set current_boat 1
+set boat_x 0
+set boat_z -400
+set boat_yaw 0
+wait 2
+mark boat_x
+wait 4
+expect d_boat_x < -0.3
+expect d_boat_x > -3
+# At anchor the switch does not matter.
+set cruise squall
+wait .5
+until assets_loading == 0 60
+set sea calm
+set wind 11
+set wind_from 90
+set swell 0
+set current_speed 0
+set current_boat 0
+set boat_x 0
+set boat_z -400
+set boat_yaw 0
+wait .5
+tap X
+until anchor == 2 25
+mark boat_x
+wait 6
+expect d_boat_x < -0.5
+expect anchor_pull > 0
+capture wind-at-anchor.png
+quit

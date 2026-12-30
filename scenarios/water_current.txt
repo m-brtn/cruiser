@@ -63,8 +63,9 @@ expect helm == 1
 expect current_speed == 0.5
 expect current_wash == 1
 expect current_boat == 0
-# Enable hull response in free cruise only.
+# Enable hull response in free cruise only. The same switch lets the wind carry her: here the current has to do it alone.
 set sea calm
+set wind 0
 set boat_x -60
 set boat_z -520
 set boat_yaw 0
@@ -89,7 +90,8 @@ expect current_boat == 1
 capture cruise-current.png
 tap Escape
 tap Escape
-wait 1.5
+# She gathers the speed of the water over some seconds.
+wait 3
 expect d_boat_x > 1
 expect current_wakes == 0
 expect current_wash == 0

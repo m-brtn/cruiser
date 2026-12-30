@@ -4,8 +4,8 @@ description: >-
   Make a powered boat of Cruiser: Saltbay get onto the plane believably: the bow climbs over the hump, comes down at
   speed, the hull rises, and trimming the engines lifts the bow. Use when adding or importing a powered boat, when
   changing her mass, hull, engines or top speed, and when a boat runs flat, does not lift her bow under throttle,
-  jumps, porpoises, goes over backwards or does not answer the engine trim. Wake, spray and engine sound have paths
-  of their own.
+  jumps, porpoises, goes over backwards or does not answer the engine trim. Wake, spray, engine sound and the wind on
+  the hull have paths of their own.
 ---
 
 # How a boat runs
@@ -91,5 +91,7 @@ Record [the start](../../../scenarios/water_craft.txt) from abeam, camera low ov
 The bow, the spray and the wake have to agree. Check the view from the helm: a higher bow may hide the water ahead.
 Run `running_trim`, `planing_trim`, `water_trim`, `water_craft`, `water_planing` and the boat's own scenarios. After a change
 of the running height add `water_transom` and `water_drives`.
+
+A new boat also needs her areas for the [wind](../boat-wind/SKILL.md).
 
 Tell the maintainer the angle at the hump, the angle and speed on the plane and the rise in centimetres, before and after.

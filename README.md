@@ -117,7 +117,8 @@ With Quench's `WaterCurrent` API, **Esc → Current** sets speed (0–3 m/s), di
 (0° north, 90° east) and turbulence independently of the wind. The default is 0.5 m/s north
 with 25% turbulence. **Wake foam & waves** carries the existing wake and **Propeller wash**
 carries the froth and submerged jets. Each switch controls drift only. Set speed to zero to
-stop all current. **Boat drift** is optional in Free cruise and always off in Strategy.
+stop all current. **Boat drift** is optional in Free cruise and always off in Strategy. It lets the
+[wind](#wind-on-the-boats) carry the boat too, also with the current at zero.
 Each mode keeps its settings for the session. Older engine pins omit the current controls.
 Run `ctest --preset release -R water_current --output-on-failure` to check both modes.
 
@@ -1317,7 +1318,7 @@ front of it and two Saltwind 400 outboards. She reaches about 56 knots with the 
 - **X** lets go the anchor and hauls it in, on a gamepad D-pad left. The anchor falls by its own weight and takes the chain
   with it, and the clutch of the windlass keeps it from running away. It splashes, turns in the water, lands, and the chain
   comes down on the bed behind it until about four times the depth is out. The plough turns onto its point and digs in when
-  the boat pulls. She lies to the chain with one white light all round, and the engines give a gentle push at most. The gear
+  the boat pulls. She lies to the chain with one white light all round and [swings in the wind](#wind-on-the-boats). The engines give a gentle push at most. The gear
   works in up to 11 m of water and at walking pace. It drags in a hard pull, and hauling in stops when the pull is too much
   for the windlass.
   Listen at the bow as the windlass takes up slack, lifts the plough and seats it on the roller.
@@ -1653,6 +1654,27 @@ in the surface wave map. The jets follow thrust and steering as the boat
 starts, turns or reverses. On the sport cruiser, look through the water
 at the rear rotors. Their streams widen as they rise and throw a few drops
 where they break the surface.
+
+### Wind on the boats
+
+At her anchor Squall 33 swings in the wind. It blows her off until the chain comes taut, brings her round, and then she sheers
+from side to side, as boats do. In a fresh wind of 11 m/s she comes round in about two minutes and moves through some 70°. More wind
+makes her quicker and the swing wider.
+
+With **Esc → Current → Boat drift** the wind also carries every boat that has stopped. In **Breeze** (6.5 m/s) she makes some 40 m in
+four minutes, in **Fresh wind** (11 m/s) 70 to 90 m, lying roughly across the wind. The switch is off at first, or the boat would leave while
+you look around. Strategy and the rescue leave the wind out: the rescue has a drift of its own.
+
+[`HullWind.h`](src/sections/HullWind.h) works out force, turning moment and heel from the areas of each boat above the water, measured on the
+models by [`windage.py`](tools/assets/windage.py). The coefficients are Blendermann's for a speed boat, as printed in the
+[Marine Systems Simulator](https://github.com/cybergalactic/MSS/blob/master/LIBRARY/environment/blendermann94.m). Simplified are:
+
+- one set of coefficients for all boats, from the Spark 90 to the yacht;
+- the top of Jet 190, which counts as set up also when it is furled;
+- the drag across of Bowrider, Sport Cruiser and the yacht at rest, and how they let go of their keel below 1.2 m/s. Both are estimates;
+- boats that you leave. They lie still at their anchor.
+
+The wind keeps its direction, only its strength changes in gusts and showers. Check with `hull_wind`, `hull_wind_anchor` and `water_wind`.
 
 ### Hard landings
 
