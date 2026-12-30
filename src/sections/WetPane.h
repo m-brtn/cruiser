@@ -245,6 +245,13 @@ public:
         for (float v : m_carried) all += v;
         return all + m_foot;
     }
+    // Nothing on it that shaders/wetglass.hlsl would draw: its limits for the finest drops, a smear and a sea.
+    bool bare() const {
+        return m_drops.empty() && std::ranges::none_of(m_links, [](const Link& l) { return l.volume > 0; }) &&
+               std::ranges::none_of(m_carried, [](float v) { return v > 1e-3f; }) &&
+               std::ranges::none_of(m_cells,
+                                    [](const Cell& c) { return c.beads > .006f || c.smear > .02f || c.film > .004f; });
+    }
     double landed() const { return m_landed; }
     double drained() const { return m_drained; }
     double dried() const { return m_dried; }

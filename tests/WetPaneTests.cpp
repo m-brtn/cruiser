@@ -516,6 +516,15 @@ int main(int argc, char** argv) {
     }
     check(strokes == 4 || strokes == 3, "the interval rests between strokes", strokes);
 
+    {
+        auto w = pane();
+        check(w.bare(), "a new pane is bare");
+        w.step(.1f, {.pull = {0, weight}, .rain = .004f});
+        check(!w.bare(), "the first drops of a shower show");
+        w.dry();
+        check(w.bare(), "a dried pane is bare again");
+    }
+
     if (failures == 0) std::cout << "wet pane ok\n";
     return failures == 0 ? 0 : 1;
 }

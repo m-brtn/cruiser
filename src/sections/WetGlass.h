@@ -84,7 +84,9 @@ public:
         std::array<std::uint32_t, panes> count{};
         for (int i = 0; i < panes; ++i)
             seen[std::size_t(i)] = pane[std::size_t(i)].there() && inView(pane[std::size_t(i)], c.frame.viewProjStable);
-        if (std::none_of(seen.begin(), seen.end(), [](bool v) { return v; })) return;
+        // Dry glass costs nothing.
+        for (std::size_t i = 0; i < seen.size(); ++i) m_wet[i] = seen[i] && !pane[i].water.bare();
+        if (std::none_of(m_wet.begin(), m_wet.end(), [](bool v) { return v; })) return;
         if (!upload(c.commands, count)) return;
 
         std::array<Block, panes> blocks;
@@ -122,7 +124,7 @@ public:
             auto pass = c.commands.beginRenderPass(
                 ColorTarget{.texture = m_heights, .load = LoadOp::Clear, .clear = {0, 0, 0, 0}});
             for (int i = 0; i < panes; ++i) {
-                if (!seen[std::size_t(i)]) continue;
+                if (!m_wet[std::size_t(i)]) continue;
                 pass.bindPipeline(m_fine);
                 pass.bindSampler(quench::ShaderStage::Fragment, 0, {m_cells, m_point});
                 pass.pushUniforms(quench::ShaderStage::Vertex, 1, blocks[std::size_t(i)]);
@@ -152,7 +154,7 @@ public:
             pass.pushUniforms(quench::ShaderStage::Fragment, 0, c.frame);
             for (int k = 0; k < 4 * panes; ++k) {
                 const int i = k % panes;
-                if (!seen[std::size_t(i)] || turn[std::size_t(i)] != k / panes) continue;
+                if (!m_wet[std::size_t(i)] || turn[std::size_t(i)] != k / panes) continue;
                 const auto& b = blocks[std::size_t(i)];
                 pass.pushUniforms(quench::ShaderStage::Vertex, 1, b);
                 pass.pushUniforms(quench::ShaderStage::Fragment, 1, b);
@@ -186,6 +188,7 @@ private:
     quench::gpu::TransferBuffer m_staging;
     quench::gpu::Sampler m_point, m_smooth;
     glm::uvec2 m_mapSize{}, m_cellSize{}, m_behindSize{};
+    std::array<bool, panes> m_wet{};       // those in view with water on them
     bool m_failed = false, m_laid = false; // m_laid: the maps have the size of the panes
     std::uint32_t m_nodeCount = 0;
     bool m_placed = false;   // the nodes are in their buffer
@@ -210,7 +213,7 @@ private:
         const auto bytes = m_staging.map(true);
         if (bytes.empty()) return false;
         for (int i = 0; i < panes; ++i) {
-            if (!seen[std::size_t(i)]) continue;
+            if (!m_wet[std::size_t(i)]) continue;
             const auto& water = pane[std::size_t(i)].water;
             auto* to = reinterpret_cast<Drop*>(bytes.data()) + std::size_t(i) * kDrops;
             std::uint32_t n = 0;
@@ -309,7 +312,7 @@ private:
         constexpr std::size_t cellsAt = panes * kDrops * sizeof(Drop);
         auto* cells = reinterpret_cast<std::uint8_t*>(bytes.data()) + cellsAt;
         for (int i = 0; i < panes; ++i) {
-            if (!seen[std::size_t(i)]) continue;
+            if (!m_wet[std::size_t(i)]) continue;
             const auto& water = pane[std::size_t(i)].water;
             const auto from = water.cells();
             const float thick = water.sheet() > 0 ? 1.f / water.sheet() : 0.f;
