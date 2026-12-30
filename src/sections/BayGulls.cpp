@@ -274,10 +274,10 @@ struct BayGulls::Live {
     // Only characters in this set take part in Quench's animation jobs.
     // Small silhouettes keep a single sampled palette in the scene. Their
     // world transform still follows the flock and the local water.
-    bool prepare(SceneAssets& models, Actor& a, float pixels) {
-        constexpr float detail[] = {92.f, 45.f, 15.f}; // pixels along the body
+    bool prepare(SceneAssets& models, Actor& a, float pixels, float extent) {
+        constexpr float detail[] = {216.f, 122.f, 36.f};
         int lod = 0;
-        while (lod < 3 && pixels < detail[lod] * (a.lod == lod ? .86f : 1.f)) ++lod;
+        while (lod < 3 && extent < detail[lod] * (a.lod == lod ? .86f : 1.f)) ++lod;
         if (!levels[lod])
             levels[lod] = models.loadModel(std::format("wildlife/lesser-black-backed-gull-lod{}.qmodel", lod), 1.f);
         if (!levels[lod].ready()) lod = a.lod;
@@ -385,6 +385,9 @@ void BayGulls::update(app::App& app, Scene& scene, SceneAssets& models, assets::
     l.nearest = 3;
     l.motion.setLodView(view.sight);
     const float alpha = float(app.alpha());
+    // Folded wings need less mesh detail. Reserve the finer feather
+    // edges for an open wing or a deliberate close look through the lens.
+    const float focus = glm::mix(2.2f, 1.f, glm::smoothstep(glm::radians(6.f), glm::radians(20.f), view.sight.fovY()));
     bool bind = false;
     for (auto& a : l.actors) {
         if (!a.bird) {
@@ -427,7 +430,7 @@ void BayGulls::update(app::App& app, Scene& scene, SceneAssets& models, assets::
         pose = glm::rotate(pose, -b.pitch, glm::vec3(1, 0, 0));
         pose = glm::rotate(pose, b.bank, glm::vec3(0, 0, 1));
         a.pose = glm::scale(pose, b.scale);
-        bind |= l.prepare(models, a, pixels);
+        bind |= l.prepare(models, a, pixels, glm::max(silhouette, focus * pixels));
         if (splash && distance < 70 && !paused) {
             const bool breast = b.phase == Bird::Land && b.age > b.contact + .18f;
             scene.strikeWater({.position = {at.x, at.z}, .along = {b.heading.x, b.heading.z},

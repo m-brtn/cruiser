@@ -243,6 +243,36 @@ void runway() {
 }
 
 void rocks() {
+    // Measured centres of the nine Highland boulders, including the two
+    // spare landing sites. Preserve their surface through a telephoto cut.
+    for (glm::vec2 at : {glm::vec2(15.86f, 197.73f), {18.67f, 198.98f}, {18.20f, 196.80f},
+                         {21.64f, 195.08f}, {24.45f, 194.45f}, {29.61f, 193.98f}, {32.89f, 193.98f},
+                         {13.05f, 193.67f}, {22.11f, 198.05f}})
+        check(supportsPerch(at), "lost a rock under the feet");
+    check(!supportsPerch({24.30f, 197.42f}) && !supportsPerch({0, 0}), "kept a neighbouring rock");
+
+    // In a squall the bird on the spare rock can follow the one below
+    // it by a fifth of a second. Their first strokes must clear each other.
+    Flock two;
+    two.step(tick, {});
+    two.birds.resize(2);
+    for (int i = 0; i < 2; ++i) {
+        auto& b = two.birds[i];
+        b.site = i == 0 ? 34 : 41;
+        const auto& s = two.site(b.site);
+        check(s.kind == Place::Boulder, "missing launch site");
+        b.at = s.at;
+        b.course = b.heading = s.out;
+        b.phase = Bird::Alert;
+        b.age = 0;
+        b.duration = .2f * i;
+    }
+    for (int i = 0; i < 120 * 2; ++i) {
+        two.step(tick, {});
+        check(glm::distance(two.birds[0].at, two.birds[1].at) > 1.60f, "crossing launches on the skerry");
+    }
+    check(two.birds[0].airborne() && two.birds[1].airborne(), "no joint departure");
+
     Flock group;
     int stones = 0, north = 0, south = 0, small = 0, large = 0;
     bool slim = false, heavy = false, warm = false, cool = false, pale = false, dark = false;

@@ -11,6 +11,9 @@
 
 namespace demo::gulls {
 
+// Position of a Highland boulder in metres east and south of the yard.
+bool supportsPerch(glm::vec2 centre);
+
 enum class Place { Water, Pier, Landing, Crane, Roof, Boulder };
 struct Site {
     Place kind;

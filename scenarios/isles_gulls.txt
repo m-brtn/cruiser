@@ -54,9 +54,16 @@ until bay_ready == 1 60
 until assets_loading == 0 60
 wait .15
 expect gulls_air == 2
-expect gulls_lod == 0
+expect gulls_lod >= 0
+expect gulls_lod <= 2
 expect gulls_flushed == 0
 capture pier.png
+# Come alongside for a close look at the mantle and the folded primaries.
+set drone -2229.86,1.37,-2703.67,157,-7,30
+until gulls_lod == 0 15
+until assets_loading == 0 30
+wait .15
+capture mantle.png
 set drone -2225,1.67,-2794.8,305,-6,32
 wait .2
 until assets_loading == 0 30

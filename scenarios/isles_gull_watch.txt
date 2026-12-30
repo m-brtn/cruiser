@@ -80,4 +80,36 @@ capture telescope.png
 wheel -24
 wait .18
 expect gulls_yard == 0
+
+# The highest rock used to drop away from the feet as it changed level.
+# From 27 m the zoom must still show the webbing on the stone.
+set freeze 1
+tap Y
+wait .15
+camera 90 0 5
+down Left Shift
+down W
+until camera_x < -2294.4 4
+up W
+up Left Shift
+wait .15
+camera 180 0 5
+down Left Shift
+down W
+until camera_z > -2575.4 5
+up W
+up Left Shift
+wait .12
+down Q
+until eye_height < 3.28 8
+up Q
+wait .15
+camera 176.2 3.2 5
+wheel 24
+wait .45
+until bay_ready == 1 60
+until assets_loading == 0 60
+expect gulls_animated > 0
+expect gulls_yard == 32
+capture skerry.png
 quit

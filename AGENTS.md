@@ -717,7 +717,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - Keep perches on the actual boards, concrete landings, jib tips, roof caps and rocks at every level.
   After a yard or survey change check the webbing on the surface, wing clearance from stays and piles,
   room for the run on the landing and a clear approach past neighbouring birds. Check both islet circuits
-  and the shallow water used by visiting pairs and trios.
+  and the shallow water used by visiting pairs and trios. Magnify the skerry from 27 m and check
+  the feet against the rock. Keep the nine supports in `Flora::modelOnly` through the zoom.
 - Keep the Saltwind rig, four levels, `Library/birds.md` motion contract and approved call cues together.
   Run `python3 -B tools/assets/import_gulls.py ../saltmarsh/Library --check`. The heading joint
   turns once, the feet leave and touch at the clip contacts and the sound follows the bird's head.

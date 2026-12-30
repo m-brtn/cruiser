@@ -18,6 +18,22 @@ starts to leave. Launches allow for the slide of an incoming bird and
 the first wing sweeps of a neighbour. On the way back a bird clears
 the shed ridges and the full length of each crane jib.
 
+I checked the nine boulder contacts against the overlapping rock meshes,
+including the two spare sites. One early site had a neighbour 27 cm
+above the feet within reach of the bill. The new perch leaves the
+bird room to lower its head. I sampled the first 4.61 m of travel across
+a 1.6 m strip at all three rock levels. Beyond the first 13 cm the
+surface lay at least 5 cm below the ascending path. This is a geometric
+check of the strip. The test does not model individual feathers.
+
+A distant picture of a boulder cannot support a bird seen through a
+long lens. Only these nine boulders join the sea stacks in keeping their
+models. They keep the same slope and position as the collision bodies.
+A level change can lower the seat by 2 cm and then by a further 8 cm,
+so [BayStands.cpp](../src/sections/BayStands.cpp) also checks how much
+of a pixel the drop would cover. I compared the same view at 5° before
+and after the change, about 27 m from the birds.
+
 Farther afield, [GullCoast.cpp](../src/sections/GullCoast.cpp) surveys the
 water within reach of the eye. Every 48 m it checks a sliding five-by-five
 grid of 240 m squares. Each square keeps its soundings for the visit.
@@ -86,8 +102,11 @@ beyond 740 m. A zoom can extend the first distance to 2.4 km while
 the wingbeats are still large enough to see.
 Within that region the boat, wind, weather and neighbours control the birds
 at 120 Hz, even behind the eye. The camera alone never frightens them.
-The apparent length of a bird selects a mesh at 92, 45 and 15 pixels,
-with hysteresis. Smaller birds update every second or fourth frame. Below
+The mesh changes at 216, 122 and 36 pixels, with hysteresis. A standing
+bird uses its length and a flying bird its span. At a narrow field of
+view (20° down to 6°) the length used for the mesh grows up to 2.2 times
+its projected size to keep the fine edges of the folded primaries.
+Smaller birds update every second or fourth frame. Below
 6.5 pixels a settled bird keeps a sampled pose. An airborne bird changes
 to a held glide below 2.4 pixels. In the 844 × 390 view above the islet,
 the glider's body occupies about 0.6 pixels, its wings about 1.6.
@@ -140,7 +159,7 @@ positions have different distances to the bird.
 
 I checked the catalog exports with `tools/assets/import_gulls.py` and
 `tools/assets/import_yard.py`. The [flock test](../tests/GullFlockTests.cpp)
-recorded 47 landings in ten simulated minutes, 30 on the water, and 48
+recorded 48 landings in ten simulated minutes, 31 on the water, and 50
 phrases. The fastest bird reached 10.31 m/s. In four further half-hour
 trials with a moving boat and rotating winds at 0, 8, 16 and 28 m/s, and
 four with repeated storms at 0, 8, 12 and 20 m/s, no bird centre entered
@@ -149,24 +168,26 @@ checked 320 passes across the rafts. The clearance check used a box
 11 m long, 4.2 m wide and 3.5 m high around the test boat. Run
 `build/release/gull_flock_tests --stress` to repeat these eight patrols
 and all the passes. The smallest centre separation across the patrols
-was 0.66 m. This checks body clearance. The test does not model individual
-wing feathers.
+was 0.77 m. A separate test launches two birds from the skerry 0.2 s apart.
+With parallel departures their centres stay more than one full wingspan apart.
 
 In a survey trial with 158 visiting groups and 21 islet circuits I saw
-no resting bird on dry land and no flight through the terrain. Caching
-the squares brought the mean cost of 2,492 survey visits spaced 50 m apart
-from 0.262 ms to 0.011 ms on an Apple M4 Pro. This measures the search alone.
+no resting bird on dry land and no flight through the terrain. On an
+Apple M4 Pro I repeated the search seven times, with 2,492 visits spaced
+50 m apart in each run. The median of the seven means was 4.94 µs per
+visit, including the cost of filling the cache.
 
-For the yard simulation alone I measured seven three-minute runs with
-each count. With 12 and 32 birds the median CPU costs per 120 Hz tick
-were 0.44 and 1.92 µs at rest, 0.54 and 2.57 µs with a boat passing
-through the group. These times exclude rendering, animation and sound.
+For the yard simulation alone I took the median of seven sets of
+seven three-minute trials per count. With 12 and 32 birds the median
+CPU costs per 120 Hz tick were 0.25 and 0.94 µs at rest, 0.25 and
+1.27 µs with a boat passing through the group. These times exclude
+rendering, animation and sound.
 
 The [sound test](../tests/GullSoundTests.cpp) checks delay, ground return,
 walls, doors, enclosure and range. The [yard scenario](../scenarios/isles_gulls.txt)
 checks the two shores, the pier, rocks, roof, jib, water, the three notes of
 the first phrase, a reply out of view, pause and leaving earshot. I
-repeated its 59 checks at 960 × 540 and in the mobile profile at 844 × 390
+repeated its 62 checks at 960 × 540 and in the mobile profile at 844 × 390
 on the Mac. The three birds at the island kept their silhouettes with
 no active skeletons. Moving close to the glider restored just its rig.
 The [Jet 190 approach](../scenarios/isles_gull_watch.txt) zooms from a fixed

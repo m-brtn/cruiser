@@ -49,14 +49,16 @@ constexpr Site yard[] = {
     // Flat spots measured on the placed rock-boulder-1, -2 and -3 meshes
     // of highland.glb. Face the open water on the north of the skerry.
     {Place::Boulder, {15.709f, 1.942f, 198.364f}, -south},
-    {Place::Boulder, {17.543f, 1.305f, 197.127f}, -south},
+    // Clear the higher neighbour to the northwest on launch and approach.
+    {Place::Boulder, {19.070f, 1.113f, 199.060f}, {.6f, 0, -.8f}},
     {Place::Boulder, {18.743f, 1.490f, 196.917f}, -south},
     {Place::Boulder, {21.881f, 1.014f, 195.018f}, -south},
     {Place::Boulder, {24.423f, 1.374f, 193.793f}, -south},
     {Place::Boulder, {29.729f, 1.772f, 193.774f}, -south},
     {Place::Boulder, {32.711f, 1.491f, 193.774f}, -south},
     {Place::Boulder, {12.987f, .930f, 194.632f}, -south},
-    {Place::Boulder, {22.439f, 1.518f, 198.167f}, {-.28f, 0, -.96f}},
+    // Leave parallel to the bird on the low rock during a joint departure.
+    {Place::Boulder, {22.439f, 1.518f, 198.167f}, {.6f, 0, -.8f}},
     // The birds can also settle just off the rocks after a disturbance.
     {Place::Water, {36.1f, 0, 173.15f}, -south},
     {Place::Water, {34.32f, 0, 172.30f}, -south},
@@ -157,6 +159,17 @@ void pose(Bird& bird, glm::vec3 position, float dt) {
     bird.at = position;
 }
 } // namespace
+
+bool supportsPerch(glm::vec2 centre) {
+    // All nine measured foot positions are within a metre of the axis
+    // of their boulder. Reject the rest of the coast in one comparison.
+    if (std::abs(centre.y - 196.f) > 5.f) return false;
+    return std::ranges::any_of(yard, [&](const Site& s) {
+        if (s.kind != Place::Boulder) return false;
+        const auto d = centre - flat(s.at);
+        return glm::dot(d, d) < 1.f;
+    });
+}
 
 float Conditions::activity() const {
     if (quiet) return 0.f;

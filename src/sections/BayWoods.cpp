@@ -1,5 +1,7 @@
 #include "BayWoods.h"
 #include "BaySummits.h"
+#include "GullFlock.h"
+#include "SaltwindYard.h"
 
 #include <quench/core/FileSystem.h>
 #include <quench/core/Log.h>
@@ -13,6 +15,12 @@
 namespace demo::bay {
 using namespace quench;
 using namespace quench::render;
+
+bool Flora::modelOnly(const Record& r) const {
+    const auto& model = models[r.model];
+    return model.landmark() ||
+           (model.name.starts_with("rock-boulder") && gulls::supportsPerch(plant(r).at - Yard::quay));
+}
 
 std::shared_ptr<const Flora> Flora::load() {
     auto file = fs::readAsset(path);
@@ -110,7 +118,7 @@ std::vector<MeshStream::Part> grow(const Survey& survey, const Flora& flora, int
         for (int x = cx * cellSquares; x < (cx + 1) * cellSquares; ++x)
             for (const auto& record : flora.square(x, z)) {
                 const auto& model = flora.models[record.model];
-                if (model.landmark() || flora.small(record) != shrubs) continue;
+                if (flora.modelOnly(record) || flora.small(record) != shrubs) continue;
                 const auto plant = flora.plant(record);
                 const auto [normal, deeper] = seat(survey, plant.at, model.reach * plant.size, model.rock());
                 const float ground = survey.ground(plant.at) - model.sunk(plant.size) - deeper;
@@ -186,7 +194,7 @@ Result<void> Woods::init(SurfaceId pictures, SurfaceId shade, const Maps& maps) 
     for (int z = 0; z < f.squares; ++z)
         for (int x = 0; x < f.squares; ++x)
             for (const auto& record : f.square(x, z)) {
-                if (f.models[record.model].landmark()) continue;
+                if (f.modelOnly(record)) continue;
                 auto& cell = m_cells[f.small(record)][std::size_t(z / cellSquares) * cells + std::size_t(x / cellSquares)];
                 const float y = s.height(f.plant(record).at);
                 if (!cell.plants++) cell.low = cell.high = y;
