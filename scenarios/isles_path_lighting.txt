@@ -1,0 +1,54 @@
+# Optional MetalFX denoising check at 960 x 540. Use the same light and frozen
+# waves for all three views. Inspect the water below the stripe and between the bows.
+section isles
+windows off
+set cruise view-daybreak
+set helm_hud 0
+set manual_graphics on
+set scale 1
+set aa taa
+set upscaling bilinear
+set indirect gather
+set sun_shadows rt
+set shadow_rays 4
+until assets_loading == 0 60
+until bay_ready == 1 60
+wait .12
+set freeze 1
+wait .12
+expect sun_shadows == 1
+capture normal.png
+set path_bounces 3
+set path_tracer 1
+set upscaling denoised
+wait .36
+expect path_live == 1
+capture live.png
+# Give the reference the same three bounces as Live.
+set upscaling bilinear
+until path_samples >= 64 1.5
+expect path_live == 0
+capture mean.png
+set path_tracer 0
+wait .2
+capture back.png
+# Inspect the cabin glass and the hull reflection as the camera slides sideways.
+set upscaling denoised
+set path_tracer 1
+set freeze 0
+wait .12
+down D
+wait .17
+expect path_live == 1
+capture move.png
+wait .025
+capture move-next.png
+up D
+down A
+wait .2
+up A
+set scale .5
+wait .3
+expect path_live == 1
+capture half.png
+quit
