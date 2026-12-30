@@ -3896,7 +3896,7 @@ public:
         if (m_survey && !input.uiCapturesMouse() && input.wheel().y != 0.f) {
             const float zoom = std::pow(.88f, input.wheel().y);
             camera.fovY = glm::clamp(2.f * std::atan(std::tan(.5f * camera.fovY) * zoom),
-                                     glm::radians(5.f), glm::radians(75.f));
+                                     glm::radians(3.5f), glm::radians(75.f));
             camera.minFovX = 0.f;
         }
         const auto held = [&](int key) { return input.keyDown(key); };

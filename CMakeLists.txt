@@ -858,10 +858,14 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     add_test(NAME isles_gull_watch COMMAND cruiser --yard --frame-size 960x540 --offscreen --no-settings --no-audio
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/isles_gull_watch.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/isles_gull_watch)
+    add_test(NAME isles_gull_watch_mobile COMMAND cruiser --yard --mobile --window 844x390 --offscreen --no-settings --no-audio
+        --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/isles_gull_watch.txt
+        --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/isles_gull_watch_mobile)
     add_test(NAME isles_gulls_mobile COMMAND cruiser --isles --mobile --window 844x390 --offscreen --no-settings --no-audio
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/isles_gulls.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/isles_gulls_mobile)
-    set_tests_properties(isles_gull_watch isles_gulls_mobile PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    set_tests_properties(isles_gull_watch isles_gull_watch_mobile isles_gulls_mobile
+        PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     foreach(view isles_squall isles_slam isles_free_flight isles_summits isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
                  isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
                  isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers isles_cay_rain

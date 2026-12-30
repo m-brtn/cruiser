@@ -243,6 +243,24 @@ view without a sound at that distance. The [weather run](../scenarios/isles_gull
 compares the open air and the cabin of Sport Cruiser, then checks the
 change from a breeze to a storm and the sheltered perches.
 
+The mobile view exposed a limit in the lens. With a 5° vertical
+field of view, the three birds 35 to 37 m from the eye subtended
+68 to 73 pixels at 844 × 390. All three animated. Switching to the
+finest mesh alone barely changed the image. Extending the lens to
+3.5° brings the same birds to about 96 to 105 pixels. The nearest
+level now comes in by itself. I compared the bills and folded wings
+at the pier and the webbing on the highest rock. The normal view
+and the three mesh thresholds are unchanged.
+
+I built the iOS app and ran three scenarios on an iPhone 14 in iOS
+Simulator 27.2 with Metal and 844 × 390 offscreen frames. The yard
+passed 62 checks and the weather run passed 20. The first zoom run
+missed the finest model at the pier. With the longer lens all 48
+checks of the extended run passed, including the rock at 27 m. The
+scenario sends wheel input directly. This checks the lens, animation
+and rendering on the simulator. It gives no touch or frame-time
+measurement on a physical phone.
+
 The [day crossing](../scenarios/isles_yard_voyage.txt) from the anchorage
 to the south pier passed all 129 checks in 401 s of simulated time. Two
 birds crossed ahead of Sport Cruiser on the way west. As she came
@@ -265,10 +283,10 @@ time percentiles, in milliseconds.
 
 | View | Median, no birds | Median, 12 | Median, 32 | 95th, no birds | 95th, 32 |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Inside the pier | 16.375 | 16.252 | 16.447 | 17.621 | 17.849 |
-| Skerry close by | 8.460 | 8.419 | 9.429 | 9.514 | 10.373 |
-| Boat scattering the flock | 18.070 | 18.055 | 18.369 | 19.229 | 19.623 |
-| Held silhouettes | 10.970 | 11.014 | 11.186 | 12.077 | 12.290 |
+| Inside the pier | 16.893 | 16.967 | 16.736 | 18.485 | 18.116 |
+| Skerry close by | 8.518 | 8.534 | 9.438 | 9.830 | 10.832 |
+| Boat scattering the flock | 18.822 | 18.926 | 19.182 | 20.262 | 20.556 |
+| Held silhouettes | 11.190 | 11.240 | 11.367 | 12.466 | 12.649 |
 
 The baseline predates the flock. The intermediate build kept the first
 12 yard birds, including the two in the air. It had no residents on the
@@ -276,15 +294,25 @@ skerry. The full flock adds the most work when the eye is a few metres
 from three of the birds on the rocks. In that view the additional shadow
 geometry fell from roughly 156,000 triangles to 47,000 after I changed
 the perch and the mesh thresholds. I checked the feather edges and bills
-at each setting. Differences of a few hundredths of a millisecond are
-within the variation between runs. The mobile profile checks framing and
-animation on the Mac. It gives no frame budget for a phone.
+at each setting.
 
-For comparison I ran two rounds of the usual
-[yard views](../scenarios/bench/yard.txt) and
-[approach](../scenarios/bench/approach.txt) with the same settings,
-reversing the order in the second round. The change across 14 stationary
-views ranged from −0.215 to +0.077 ms. There was no consistent slowdown
-in those views. The median for a boat entering the yard went from 14.57 to
-14.66 ms, and the turn from 16.40 to 16.62 ms. The corresponding 95th
-percentiles went from 15.93 to 16.05 ms and from 21.09 to 21.20 ms.
+I repeated the comparison after the changes to the approaches and
+headings on the water. The table gives this second set of six rounds.
+At the pier the difference between the full flock and the baseline
+went from +0.07 ms to −0.16 ms, within the variation between runs.
+The extra time on the rocks was 0.97 and 0.92 ms, on departure 0.30
+and 0.36 ms, and in the distant view 0.22 and 0.18 ms. The median CPU
+time in the second set rose by 0.11 to 0.31 ms across the four views.
+The mobile profile checks framing and animation on the Mac. It gives
+no frame budget for a phone.
+
+I also ran the usual [yard views](../scenarios/bench/yard.txt) and
+[approach](../scenarios/bench/approach.txt) with the same settings.
+Each comparison used two rounds with the order reversed. The median
+change across 14 stationary views was −0.07 ms in the first comparison
+and +0.09 ms in the second. I inspected the matched frames at all 16
+camera positions. Under way the approach took 0.09 and 0.33 ms longer
+with the flock, the turn 0.23 and 0.24 ms longer. In the second comparison
+the median for the approach went from 14.88 to 15.20 ms and the turn
+from 17.04 to 17.29 ms. The corresponding 95th percentiles went from
+16.49 to 16.90 ms and from 22.20 to 22.33 ms.

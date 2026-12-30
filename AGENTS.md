@@ -722,7 +722,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - Keep the Saltwind rig, four levels, `Library/birds.md` motion contract and approved call cues together.
   Run `python3 -B tools/assets/import_gulls.py ../saltmarsh/Library --check`. The heading joint
   turns once, the feet leave and touch at the clip contacts and the sound follows the bird's head.
-- Run `gull_flock`, `gull_sound`, `isles_gulls`, `isles_gulls_mobile`, `isles_gull_weather` and `isles_gull_watch`.
+- Run `gull_flock`, `gull_sound`, `isles_gulls`, `isles_gulls_mobile`, `isles_gull_weather`,
+  `isles_gull_watch` and `isles_gull_watch_mobile`.
   Above the islet check the held glide when the wings still show but the body is under one pixel long. Start with `--yard` at the pier.
   Look from the waterline and the air. Let the group rest, then bring a boat alongside.
   A camera move alone must never scare the birds. Zoom from the same eye. Off camera the behaviour

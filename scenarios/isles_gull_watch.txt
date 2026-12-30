@@ -26,7 +26,7 @@ expect gulls_lod >= 1
 wheel 24
 wait .25
 until assets_loading == 0 60
-expect free_fov < 6
+expect free_fov < 3.6
 expect gulls_lod == 0
 expect gulls_animated >= 2
 expect d_camera_x == 0
@@ -105,11 +105,22 @@ until eye_height < 3.28 8
 up Q
 wait .15
 camera 176.2 3.2 5
-wheel 24
+wheel 18
 wait .45
 until bay_ready == 1 60
 until assets_loading == 0 60
 expect gulls_animated > 0
 expect gulls_yard == 32
 capture skerry.png
+
+# At maximum zoom centre the highest perch. Its support must still
+# have the level used to measure the contact of the feet.
+camera 173.15 2.2 5
+wheel 10
+wait .3
+until assets_loading == 0 60
+expect free_fov < 3.6
+expect gulls_animated > 0
+expect gulls_lod == 0
+capture webbing.png
 quit

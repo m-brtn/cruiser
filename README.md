@@ -766,7 +766,7 @@ and keeps distant objects in focus for inspection.
 | A / D | Left / right |
 | E / Q | Rise / descend vertically |
 | Left drag or arrows | Look around |
-| Mouse wheel in Great Bay | Zoom between 5° and 75° vertically. **Y** restores the 50° yard view. |
+| Mouse wheel in Great Bay | Zoom between 3.5° and 75° vertically. **Y** restores the 50° yard view. |
 | Shift / Ctrl | Fast crossing (120 m/s) / fine placement (1 m/s). Normal speed is 8 m/s. |
 | Esc or P | Open the pause menu and settings. Resume at the same camera position and angle. |
 | U | Return to the previous view and resume driving |
@@ -807,9 +807,10 @@ behaviour and calls continue while their skeletons stop.
 Group size, spacing, flight paths, responses to boats and weather, body
 proportions and sound propagation are estimates. Run `gull_flock` and
 `gull_sound` for motion and acoustics, `isles_gulls` and `isles_gull_watch`
-for the views, zoom, call cues and approach. `isles_gulls_mobile` repeats
-the island and yard views at 844 × 390. `isles_gull_weather` checks the
-view from the cabin and the change from a breeze to a storm.
+for the views, zoom, call cues and approach. `isles_gulls_mobile` and
+`isles_gull_watch_mobile` repeat the island and yard views at 844 × 390.
+`isles_gull_weather` checks the view from the cabin and the change from
+a breeze to a storm.
 
 Slow down before the pier heads. Both inside faces are free. The piers
 are 84 m long and there is 93.8 m between them. The four boats outside
