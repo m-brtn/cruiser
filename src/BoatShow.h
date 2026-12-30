@@ -43,8 +43,8 @@ inline constexpr ShowBoat showBoats[]{
     {ShowModel::Cay, ShowMark::Cay, "cay172", "Cay 172", "Floatplane", "8.46 m", "10.89 m", "Propeller", 1.15f},
     {ShowModel::Jet, ShowMark::Bluefin, "jet", "Jet 190", "Runabout", "5.80 m", "2.40 m", "Waterjet", .65f},
     {ShowModel::Bowrider, ShowMark::Bluefin, "bowrider", "Bowrider", "Runabout", "6.55 m", "2.59 m", "Rivaro 200", .69f},
-#if !CRUISER_ISLES_ONLY
     {ShowModel::Squall, ShowMark::Saltwind, "squall", "Squall 33", "Cabin RIB", "10.29 m", "2.90 m", "2 × 400 hp", 1.f},
+#if !CRUISER_ISLES_ONLY
     {ShowModel::Pilot, ShowMark::Ternwick, "pilot", "Gale 38", "All-weather launch", "11.70 m", "4.10 m", "Twin shafts", 1.22f},
 #endif
     {ShowModel::Angler, ShowMark::None, "angler", "Angler", "Centre console", "9.53 m", "2.78 m", "Triple outboards", 1.f},

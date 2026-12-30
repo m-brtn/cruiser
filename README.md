@@ -2701,9 +2701,9 @@ to check all packed models against the original cook and bindings.
 ### The website's demo
 
 `CRUISER_ISLES` builds a smaller version for the browser. It opens in Great Bay with
-the Jet 190, Angler, Bowrider, Sport Cruiser and Cay 172. It ships only
+the Jet 190, Angler, Bowrider, Sport Cruiser, Squall 33 and Cay 172. It ships only
 the fleet, the yard and the islands' plants, at every authored level except the
-closest trees, with textures of up to 1024 pixels a side. The Squall 33 is not in it. Build `host-tools` first. The build needs Emscripten.
+closest trees, with textures of up to 1024 pixels a side. Build `host-tools` first. The build needs Emscripten.
 
 ```sh
 emcmake cmake --preset web -DCRUISER_ISLES=ON
@@ -2717,7 +2717,7 @@ unpacks itself, cut into parts of 80 MiB. `web/shell.html` is the page with the 
 fills in the script that counts the download and the shaders.
 The frame rate stops at 60, clouds are a flat sheet and a Retina window starts at a
 reduced scale. Players can change all of it under Graphics.
-`scenarios/isles.txt` checks the five craft and the menus, `isles_flight.txt`
+`scenarios/isles.txt` checks the six craft and the menus, `isles_flight.txt`
 the takeoff. Run them with `web_check.mjs` from the Quench checkout, which
 starts headless Chrome.
 

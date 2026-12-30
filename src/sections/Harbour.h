@@ -53,13 +53,10 @@ inline constexpr std::array greatBay{
     Berth{5, {2341, -2352}, 22, {1.3f, 3.3f}},
     Berth{CruiserMenu::angler, {2327, -2315}, 16, {1.32f, 4.45f}},
     Berth{7, {2300, -2330}, 15, {1.37f, 2.45f}},
-#if !CRUISER_ISLES_ONLY // the browser's build comes without her
     Berth{CruiserMenu::squall, {2362, -2334}, 22, {1.43f, 5.94f}},
-#endif
 };
 
 // Each map has its own departure headings. Angler stays at anchor for the yard.
-#if !CRUISER_ISLES_ONLY
 inline constexpr std::array menuBay{
     greatBay[0], greatBay[1], greatBay[2], greatBay[3], greatBay[4], greatBay[5],
     Berth{CruiserMenu::pilot, {2358, -2312}, 20, home[8].half}};
@@ -67,7 +64,6 @@ inline constexpr std::array menuKeys{
     isles[0], isles[1], isles[2], isles[3], isles[4],
     Berth{CruiserMenu::squall, {18, -6}, 18, greatBay[5].half},
     Berth{CruiserMenu::pilot, {12, 16}, 12, home[8].half}};
-#endif
 
 inline constexpr int index(int route, std::span<const Berth> berths = home) {
     for (int i = 0; i < int(berths.size()); ++i)

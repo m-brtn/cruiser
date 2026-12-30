@@ -41,7 +41,7 @@ if(QUENCH_HEADLESS)
 endif()
 
 # The game for the website: the great bay and the archipelago, five craft and only the assets they use.
-option(CRUISER_ISLES "Build the great bay and the archipelago with five craft, without the town" OFF)
+option(CRUISER_ISLES "Build the great bay and the archipelago with six craft, without the town" OFF)
 
 include(assets_src/vessels/models.cmake)
 include(assets_src/yard/models.cmake)
@@ -114,13 +114,13 @@ set(finish_files yard/yard.txt yard/CREDITS.md vessels/CREDITS.md vessels/traffi
 set(profile "${CMAKE_CURRENT_SOURCE_DIR}/assets_src/materials/marine/bindings.txt")
 set(cook_options)
 if(CRUISER_ISLES)
-    set(isles_vessels "^vessels/(jet-190|angler|sport-cruiser|bowrider|ro-ro-channel|bay-sunreach)-")
+    set(isles_vessels "^vessels/(jet-190|angler|sport-cruiser|bowrider|squall-33|saltwind-400|ro-ro-channel|bay-sunreach)-")
     list(FILTER cruiser_vessels INCLUDE REGEX "${isles_vessels}")
     # The yacht finishes stay: the Sport Cruiser and the helms share them.
-    set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail|marine_squall|marine_saltwind400|marine_pilot_)|great-bay-(plants|relief)")
+    set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail|marine_pilot_)|great-bay-(plants|relief)")
     list(FILTER finish_colors EXCLUDE REGEX "${unused}")
-    # Angler shares Gale 38's radio and Bowrider shares the stereo of Squall 33.
-    list(APPEND finish_colors materials/marine/marine_pilot_chart.png materials/marine/marine_squall_faces_a.png)
+    # Angler shares Gale 38's radio.
+    list(APPEND finish_colors materials/marine/marine_pilot_chart.png)
     list(FILTER finish_data EXCLUDE REGEX "${unused}")
     list(FILTER finish_files EXCLUDE REGEX "-garden|tern-spit|trial-ledge")
     # Keep the slots of the packed models, the tool rejects any others.
@@ -222,8 +222,6 @@ if(EMSCRIPTEN)
     list(FILTER cruiser_recordings EXCLUDE REGEX "^sounds/(menu-buttons|still-current)/")
 endif()
 if(CRUISER_ISLES)
-    # The website's five craft include Angler and Bowrider. Squall 33 carries the V8s.
-    list(FILTER cruiser_recordings EXCLUDE REGEX "^sounds/outboard-(lowered|raised)/400-V8-")
     list(FILTER cruiser_recordings EXCLUDE REGEX "^sounds/pilot-engine/")
 endif()
 quench_cook_assets(cruiser_sounds SOURCE_DIR assets_src SOUNDS ${cruiser_recordings})

@@ -1,4 +1,4 @@
-# The website's cruise with five craft at anchor in Great Bay.
+# The website's cruise with six craft at anchor in Great Bay.
 section isles
 set warm_engines 1
 windows off
@@ -52,6 +52,22 @@ set cruise day
 wait 1.5
 expect fleet_route == 0
 capture cruiser.png
+set cruise squall
+wait 1.5
+until craft_lod == 0 20
+expect fleet_route == 16
+capture squall.png
+tap V
+wait .3
+expect rider_view == 1
+capture squall_eyes.png
+tap C
+wait .3
+down W
+wait 6
+expect boat_speed > 5
+up W
+capture squall_speed.png
 set cruise cay172
 wait 1.5
 expect fleet_route == 7

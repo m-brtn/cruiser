@@ -229,13 +229,8 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect cust
     const bool tall = size.y > size.x;
     const auto& g = *layer.grid;
     std::span<const harbour::Berth> berths = harbour::home;
-#if CRUISER_ISLES_ONLY
-    if (scene == 0) berths = harbour::greatBay;
-    if (scene == 1) berths = harbour::isles;
-#else
     if (scene == 0) berths = harbour::menuBay;
     if (scene == 1) berths = harbour::menuKeys;
-#endif
     const auto& start = berths[harbour::index(CruiserMenu::menuRoutes[boat], berths)];
     const auto point = picks[scene].value_or(starts[scene]);
     yaw = glm::radians(scene == 0 ? harbour::bayYaw(point, start.yaw) : start.yaw);

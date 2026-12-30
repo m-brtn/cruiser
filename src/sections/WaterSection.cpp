@@ -11754,11 +11754,7 @@ private:
     bool solo() const { return m_menu && m_menu->menuFleet && !m_strategy && !m_rescue; }
     std::span<const harbour::Berth> homes() const {
         if (m_isles && m_menu && m_menu->menuFleet) {
-#if CRUISER_ISLES_ONLY
-            if (m_menu->archipelagoStart) return harbour::isles;
-#else
             return m_menu->archipelagoStart ? harbour::menuKeys : harbour::menuBay;
-#endif
         }
         if (m_survey) return harbour::greatBay;
         if (m_isles) return harbour::isles;

@@ -41,9 +41,7 @@ class HarbourMenu {
         {5, "Bowrider", "Single outboard"},
         {0, "Sport Cruiser", "Twin sterndrives"},
         {7, "Cay 172", "Floatplane"},
-#if !CRUISER_ISLES_ONLY
         {CruiserMenu::squall, "Squall 33", "Saltwind · Twin outboards"},
-#endif
     };
     std::span<const Berth> fleet = harbour;
     int count = int(std::size(harbour));
