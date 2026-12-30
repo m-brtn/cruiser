@@ -1,6 +1,7 @@
 #pragma once
 
 #include "GreatBay.h"
+#include "Gloss.h"
 #include "SummitSites.h"
 
 #include <quench/render/SceneAssets.h>
@@ -41,6 +42,32 @@ class Summits {
     std::array<Station, sites.size()> stations{};
 
 public:
+    static void finish(quench::render::MaterialDesc& m, quench::render::SurfaceId yard) {
+        using namespace quench::render;
+        if (m.name == "Summit / Glass") {
+            m = gloss::glass(m);
+        } else if (m.name == "Summit / Glare") {
+            m.surface = yard;
+            m.blend = BlendMode::AlphaBlend;
+            m.shadows = ShadowMode::None;
+            m.baseColor.a = 1.f;
+        } else if (m.name == "Summit / Red lens") {
+            m.surface = yard;
+            m.params[0] = {4.f, 1.f, 0, 0};
+        } else {
+            // Same stock as Saltwind's yard. Restore the normalTexture.scale
+            // omitted by the cooker. The distant finishes have no normal map.
+            const float scale = m.name == "Summit / Galvanised" ? 2.04f
+                              : m.name == "Summit / Paint" ? 1.55f
+                              : m.name == "Summit / Rubber" ? 2.1f
+                              : m.name == "Summit / Concrete" ? .86f : 1.f;
+            if (scale != 1.f) {
+                m.surface = yard;
+                m.params[0] = {46.f, scale, 0, 0};
+            }
+        }
+    }
+
     static bool occupied(glm::vec2 p, float reach) { return summits::occupied(p, reach); }
 
     // Vanguard FTS 371 at 30 flashes per minute. The lens and its distant
@@ -125,6 +152,9 @@ public:
             if (change) {
                 if (!assets.model(model).ready()) continue;
                 if (station.shown >= 0) assets.setVisible(station.levels[station.shown], false);
+                // The east drum of the pair has an older, warmer finish.
+                if (sites[k].kind == Radar && sites[k].at.x > summits::west.x)
+                    assets.setInstanceColor(model, {.90f, .875f, .831f, 1.f}, {});
                 assets.setVisible(model, true);
                 station.shown = want;
             }

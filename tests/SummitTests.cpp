@@ -27,9 +27,24 @@ bool cooked(const std::filesystem::path& path, Model expected, int lod) {
     int lenses = 0, cards = 0;
     for (const auto& mesh : model->meshes) {
         const auto& mat = model->materials.at(mesh.material);
+        using namespace quench::render;
+        const SurfaceId yard{0, 1};
+        MaterialDesc bound{.metallic = mat.metallic, .name = mat.name};
+        Summits::finish(bound, yard);
+        const bool glare = mat.name == "Summit / Glare";
+        if (bound.waterLight || (bound.shadows == ShadowMode::None) != glare) return false;
+        if (mat.name == "Summit / Glass" &&
+            (bound.clearCoat != 1.f || bound.metallic > .05f || bound.blend != BlendMode::Opaque)) return false;
+        if (expected.beacon && bound.surface == yard) {
+            // yardFly recognises only the signed unit corners of the optical card.
+            if ((bound.params[0].x == 0.f) != glare) return false;
+            for (const auto& v : mesh.vertices)
+                if ((std::abs(v.uv.x) == 1.f && std::abs(v.uv.y) == 1.f) != glare) return false;
+        }
         if (mat.name == finish) {
             surface = true;
-            if (mat.baseColorTexture.empty() != (lod > 0) || mat.normalTexture.empty() != (lod > 0)) return false;
+            if (mat.baseColorTexture.empty() != (lod > 0) || mat.normalTexture.empty() != (lod > 0) ||
+                mat.metallicRoughnessTexture.empty() != (lod > 0)) return false;
         }
         if (mat.name != "Summit / Red lens" && mat.name != "Summit / Glare") continue;
         const auto centre = .5f * (mesh.boundsMin + mesh.boundsMax);

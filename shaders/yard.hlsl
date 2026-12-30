@@ -246,8 +246,8 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
         s.coatReflectance = .074;
         return s;
     }
-    // The tower lens (4) and its glare share an instance and flash switch.
-    if (i.custom.w > 1.5 && kind != 4.) {
+    // The lens (4), steelwork (46) and glare (0) share the tower instance.
+    if (i.custom.w > 1.5 && kind == 0.) {
         // A small core with a softer skirt. Most of the light lands in a
         // pixel even at low resolution, without covering the dark gaps.
         float d2 = dot(i.uv, i.uv);
@@ -280,6 +280,7 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
     float strength = quenchMaterial.params[0].y;
     float3 detail = s.normal - i.normal*dot(s.normal, i.normal);
     s.normal = normalize(s.normal+(strength-1.)*detail);
+    if (kind == 46.) return s;
     [branch] if (kind==28.) {
         // Sailcloth luminance covers two metres. The shared yarn relief
         // covers only 21 cm. Keep the two pitches independent.

@@ -3,8 +3,7 @@ section isles
 windows off
 set cruise day
 set helm_hud 0
-set manual_graphics on
-set quality high
+# Keep the menu's indirect lighting on. A manual quality preset alone uses sky light.
 set dither 0
 set aa taa
 set scale 1
@@ -16,6 +15,7 @@ wait .35
 until assets_loading == 0 60
 until bay_ready == 1 60
 wait .32
+expect indirect > 2
 capture radar-sea.png
 
 set drone -946,758,-6502,183,2.4,39

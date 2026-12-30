@@ -38,7 +38,9 @@ The game uses all four authored levels of `weather-radome`, `summit-tower`,
 export with its original pivot, materials and vertex colours. The metal and
 concrete use the [house maps](../saltmarsh/House-Credits.md). The membrane
 weathering is original Saltwind artwork. The gravel combines the stone and
-reef pavement channels of the Great Bay surface credited above.
+reef pavement channels of the Great Bay surface credited above. Saltwind's
+[`summit_weather.py`](https://github.com/m-brtn/saltmarsh/blob/main/Library/summit_weather.py)
+supplies matching OpenGL normals and roughness for both the laminate and the gravel.
 To refresh these models from the game root, run
 `python3 -B tools/assets/import_summits.py ../saltmarsh/Library`. Add
 `--check` to compare the exports without changing them.

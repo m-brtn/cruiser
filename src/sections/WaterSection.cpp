@@ -902,24 +902,7 @@ public:
     auto marineFinish(SurfaceId surface, SurfaceId wet, SurfaceId yard = {}, SurfaceId yardRig = {},
                       TextureId aggregate = {}) const {
         return [this, surface, wet, yard, yardRig, aggregate](std::string_view path, MaterialDesc& material) {
-            if (yard && material.name == "Summit / Membrane") {
-                // Restore the catalog normal scale omitted by the model cooker.
-                material.surface = yard;
-                material.params[0] = {0, .28f, 0, 0};
-                return;
-            }
-            if (yard && material.name == "Summit / Glare") {
-                material.surface = yard;
-                material.blend = BlendMode::AlphaBlend;
-                material.shadows = ShadowMode::None;
-                material.baseColor.a = 1.f;
-                return;
-            }
-            if (yard && material.name == "Summit / Red lens") {
-                material.surface = yard;
-                material.params[0] = {4.f, 1.f, 0.f, 0.f}; // The same red beacon as the yard, lit on custom.x.
-                return;
-            }
+            if (yard && material.name.starts_with("Summit / ")) return bay::Summits::finish(material, yard);
             if (path.starts_with("yard/")) {
                 const bool moving = path.starts_with("yard/yard-flag-lod") || path.starts_with("yard/yard-line-lod");
                 return m_yard.finish(material, moving ? yardRig : yard, aggregate);

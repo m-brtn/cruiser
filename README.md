@@ -650,6 +650,9 @@ domes and a relay tower stand on the highest ridge. A red and white mast stands 
 Each summit has a level gravel bed, a welded fence and a closed double gate. Both entrances on the
 weather radar use the same steel door. Rain marks follow the triangular joints of the shell and the
 wall below the gallery. The glazing is an opaque reflective finish. The doors and gates are fixed.
+On a desktop with ray queries the [lighting comparison](scenarios/isles_summit_light.txt) keeps
+Full indirect light while switching between mapped and traced sun shadows, then moves the sun
+across the gravel. The normal view follows the player's graphics settings.
 
 At dusk the two red beacons start flashing together for 0.2 seconds every two seconds.
 The [timing](https://www.flashtechnology.com/wp-content/uploads/2019/12/Vanguard-Red-FTS-371-red-tower-light-system.pdf#page=1)

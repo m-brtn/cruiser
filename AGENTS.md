@@ -107,6 +107,11 @@ that version. Only then add it to the catalog.
 
 ## Modeling references
 
+- Follow [Realism lies in imperfection](https://github.com/m-brtn/saltmarsh/blob/main/.agents/skills/saltwind-objects/SKILL.md#realism-lies-in-imperfection)
+  when working on Saltwind models. Keep manufactured fits precise. Check where water collects,
+  hands touch, paint fades or repairs interrupt a repeated finish. Leave quieter surfaces between
+  those marks. Compare the same game camera in grazing light and shade with the normal lighting
+  settings. A scripted quality preset can turn indirect light off. Verify the active mode.
 - Before creating or modifying any model, always consult relevant guides
   and visual references online. Prefer manufacturer manuals, dimensioned
   drawings, field guides and photos or videos of the real subject.
@@ -778,6 +783,8 @@ the scene under and above it, and draws what stands in the vapour.
   Match foundations, gallery, dishes and lens centres in `BaySummits.h`. A beacon has one lens and one
   signed-UV glare card driven by the same pulse. Run `summit_stations` and `isles_summits`. Inspect
   the gates, foundations and both phases of the flash from [ridge and sea](scenarios/isles_summits.txt).
+  On hardware with ray queries, compare [maps and traced shadows](scenarios/isles_summit_light.txt)
+  with Full indirect light and look at the gallery reflections and the feet of both towers.
 - A cloud is vapour: soft lobes in one whole mass, edges that thin out into the colour behind them, a loose base from
   every height, pale shade. Rejected so far: a round cap over a mirror-flat base, dark lumps like stones, a mass of small
   noises and particles, prickly little balls on a storm from above, a liquid upper tier, flying styrofoam, and towers

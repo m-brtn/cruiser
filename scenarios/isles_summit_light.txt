@@ -1,0 +1,104 @@
+# Optional native GPU check. Keep Full indirect light on while switching from
+# the normal game settings to traced sun shadows, occlusion and reflections.
+# Compare the two tower footings and the gallery with the sun on either side.
+section isles
+windows off
+set cruise day
+set helm_hud 0
+set dither 0
+set aa taa
+set scale 1
+set departure Day
+set freeze 1
+set time_of_day 8.45
+set clock .1
+set drone -935,782,-6271,329,-27,46
+wait .25
+until assets_loading == 0 60
+until bay_ready == 1 60
+wait .45
+expect indirect > 2
+capture default.png
+
+set manual_graphics on
+set quality high
+set sun_shadows maps
+set indirect gather
+set probe_spacing .55
+set probe_cascades 3
+set probe_updates 8
+set probe_relocation on
+set probe_classification on
+set indirect_range 50
+set ao rt
+set reflections rt
+wait .5
+expect sun_shadows == 0
+expect cascades > 0
+expect indirect == 5
+capture west-maps.png
+set sun_shadows rt
+wait .5
+expect sun_shadows == 1
+expect indirect == 5
+expect reflections == 1
+expect cascades == 0
+expect ray_instances > 0
+capture west.png
+
+# The relay and both drums must cast long shadows across the gravel.
+set time_of_day 15.8
+wait .70
+expect sun_shadows == 1
+expect ray_instances > 0
+expect indirect == 5
+capture sun.png
+
+set drone -927,770,-6260,329,-3,39
+wait .25
+until bay_ready == 1 60
+wait .45
+expect sun_shadows == 1
+expect ray_instances > 0
+expect indirect == 5
+capture front.png
+
+# The glass reflects the sky and trees, and the supports shade the drum.
+set time_of_day 8.45
+set drone -945,763.7,-6296,303,-4,45
+wait .25
+until bay_ready == 1 60
+wait .45
+expect sun_shadows == 1
+expect ray_instances > 0
+expect indirect == 5
+capture side.png
+
+set drone -957.7,764.6,-6299.4,354,0,50
+wait .45
+expect reflections == 1
+capture glass.png
+
+set drone -965,761.1,-6288,330,-17,50
+wait .45
+capture relay.png
+
+set drone 2081.7,471.7,-6157.5,327,-24,42
+wait .25
+until bay_ready == 1 60
+wait .45
+expect sun_shadows == 1
+expect ray_instances > 0
+expect indirect == 5
+capture foot.png
+
+set time_of_day 15.8
+set drone 2091,486,-6145,323,-31,47
+wait .25
+until bay_ready == 1 60
+wait .45
+expect sun_shadows == 1
+expect ray_instances > 0
+expect indirect == 5
+capture red.png
+quit
