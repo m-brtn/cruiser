@@ -22,9 +22,9 @@ struct CayDials {
 
     // Indicated airspeed to degrees. The scale opens up around the approach speeds.
     static float airspeedAngle(float kts) {
-        constexpr glm::vec2 law[]{{0, 0},      {40, 34},    {50, 53},    {60, 74},    {70, 97},    {80, 121},
-                                  {90, 145},   {100, 168},  {110, 190},  {120, 211},  {130, 231},  {140, 250},
-                                  {150, 268},  {160, 285},  {180, 314},  {200, 338}};
+        constexpr glm::vec2 law[]{{0, 0},     {40, 34},   {50, 53},   {60, 74},   {70, 97},   {80, 121},
+                                  {90, 145},  {100, 168}, {110, 190}, {120, 211}, {130, 231}, {140, 250},
+                                  {150, 268}, {160, 285}, {180, 314}, {200, 338}};
         for (std::size_t i = 1; i < std::size(law); ++i)
             if (kts <= law[i].x)
                 return glm::mix(law[i - 1].y, law[i].y, std::max(0.f, kts - law[i - 1].x) / (law[i].x - law[i - 1].x));
@@ -36,7 +36,8 @@ struct CayDials {
     }
     static float sweep(float share) { return quarter * (2.f * glm::clamp(share, -.04f, 1.04f) - 1.f); }
 
-    // beacon: from the aircraft to the station, metres to the east (x) and south (z). minuteOfDay and seconds: the clock.
+    // beacon: from the aircraft to the station, metres to the east (x) and south (z). minuteOfDay and seconds: the
+    // clock.
     void update(const CayFlight& f, float dt, glm::vec2 beacon, float minuteOfDay, double seconds) {
         hour = .5f * minuteOfDay;
         minute = 6.f * minuteOfDay;
@@ -85,8 +86,8 @@ struct CayDials {
         pitch = glm::clamp(glm::degrees(f.pitch), -55.f, 55.f) - 9.f * lean;
         heading = course;
 
-        // The turn coordinator's gyro is canted: it answers the roll into a turn as well. The ball hangs in the apparent
-        // gravity.
+        // The turn coordinator's gyro is canted: it answers the roll into a turn as well. The ball hangs in the
+        // apparent gravity.
         if (dt > 0) {
             const float yaw = std::remainder(course - before.course, 360.f) / dt;
             const glm::vec3 change = (f.velocity - before.velocity) / dt;
@@ -112,8 +113,8 @@ struct CayDials {
     // w the switches, the dimmer and the flight timer.
     static constexpr int on = 1, boat = 2, lamp = 4, timer = 256;
     glm::vec4 readings(const CayFlight& f, bool toBoat, float dimmer) const {
-        const int flags = (powered ? on : 0) + (toBoat ? boat : 0) +
-                          lamp * int(std::round(63.f * glm::clamp(dimmer, 0.f, 1.f)));
+        const int flags =
+            (powered ? on : 0) + (toBoat ? boat : 0) + lamp * int(std::round(63.f * glm::clamp(dimmer, 0.f, 1.f)));
         // 24 bits of a float are exact: 8 for the switches, 13 for the seconds of the timer.
         const int time = std::min(int(f.elapsed), 5999);
         return {std::min(miles, 999.f), std::min(knots, 999.f), std::min(minutes, 999.f), float(flags + timer * time)};
@@ -128,7 +129,7 @@ private:
     } before;
     bool settled = false;
 
-    static float suctionAt(float rpm) { return 5.f * (1.f - std::exp(-rpm / 650.f)); }  // inches of mercury
+    static float suctionAt(float rpm) { return 5.f * (1.f - std::exp(-rpm / 650.f)); }   // inches of mercury
     static float pressureAt(float rpm) { return 78.f * (1.f - std::exp(-rpm / 900.f)); } // pounds per square inch
     static float share(float dt, float time) { return 1.f - std::exp(-std::max(dt, 0.f) / time); }
     static void ease(float& x, float goal, float dt, float time) { x += (goal - x) * share(dt, time); }

@@ -17,24 +17,95 @@ struct CayRig {
     // The channels in the order of tools/assets/rig_cay.py. The far levels leave out the parts of the panel and keep
     // their joints.
     enum Joint {
-        aileron, flap = 2, elevator = 4, rudder = 6, propeller, waterRudder,
-        yoke = 10, post = 12, link = 14, lead, hoist = 17,
-        compass = 19, throttle, mixture, key, flapLever, pedals, rudderLever = 26,
-        ring, ball, card, turn, slip,
-        airspeed, hundreds, thousands, climb, tachometer, bearing, hour, minute, second,
-        suction, ammeter, carburettor, fuelLeft, fuelRight, oilTemperature, oilPressure,
+        aileron,
+        flap = 2,
+        elevator = 4,
+        rudder = 6,
+        propeller,
+        waterRudder,
+        yoke = 10,
+        post = 12,
+        link = 14,
+        lead,
+        hoist = 17,
+        compass = 19,
+        throttle,
+        mixture,
+        key,
+        flapLever,
+        pedals,
+        rudderLever = 26,
+        ring,
+        ball,
+        card,
+        turn,
+        slip,
+        airspeed,
+        hundreds,
+        thousands,
+        climb,
+        tachometer,
+        bearing,
+        hour,
+        minute,
+        second,
+        suction,
+        ammeter,
+        carburettor,
+        fuelLeft,
+        fuelRight,
+        oilTemperature,
+        oilPressure,
         count
     };
-    static constexpr std::array<std::string_view, count> names{
-        "Aileron_L", "Aileron_R", "Inboard_flap_L", "Inboard_flap_R", "Elevator_L", "Elevator_R",
-        "Rudder", "Propeller_blades", "Water_rudder_L", "Water_rudder_R",
-        "Yoke0", "Yoke1", "Water_post_L", "Water_post_R", "Rudder_tie_bar",
-        "Steering_lead_L", "Steering_lead_R", "Lift_pendant_L", "Lift_pendant_R",
-        "Compass_card", "Throttle", "Mixture", "Ignition_key", "Flap_lever", "Pedals_L", "Pedals_R",
-        "Water_rudder_lever", "Attitude_ring", "Attitude_ball", "Heading_card", "Turn_aircraft", "Slip_ball",
-        "Hand_airspeed", "Hand_hundreds", "Hand_thousands", "Hand_climb", "Hand_tachometer", "Hand_bearing",
-        "Hand_hour", "Hand_minute", "Hand_second", "Hand_suction", "Hand_ammeter", "Hand_carburettor",
-        "Hand_left", "Hand_right", "Hand_oil_temperature", "Hand_oil_pressure"};
+    static constexpr std::array<std::string_view, count> names{"Aileron_L",
+                                                               "Aileron_R",
+                                                               "Inboard_flap_L",
+                                                               "Inboard_flap_R",
+                                                               "Elevator_L",
+                                                               "Elevator_R",
+                                                               "Rudder",
+                                                               "Propeller_blades",
+                                                               "Water_rudder_L",
+                                                               "Water_rudder_R",
+                                                               "Yoke0",
+                                                               "Yoke1",
+                                                               "Water_post_L",
+                                                               "Water_post_R",
+                                                               "Rudder_tie_bar",
+                                                               "Steering_lead_L",
+                                                               "Steering_lead_R",
+                                                               "Lift_pendant_L",
+                                                               "Lift_pendant_R",
+                                                               "Compass_card",
+                                                               "Throttle",
+                                                               "Mixture",
+                                                               "Ignition_key",
+                                                               "Flap_lever",
+                                                               "Pedals_L",
+                                                               "Pedals_R",
+                                                               "Water_rudder_lever",
+                                                               "Attitude_ring",
+                                                               "Attitude_ball",
+                                                               "Heading_card",
+                                                               "Turn_aircraft",
+                                                               "Slip_ball",
+                                                               "Hand_airspeed",
+                                                               "Hand_hundreds",
+                                                               "Hand_thousands",
+                                                               "Hand_climb",
+                                                               "Hand_tachometer",
+                                                               "Hand_bearing",
+                                                               "Hand_hour",
+                                                               "Hand_minute",
+                                                               "Hand_second",
+                                                               "Hand_suction",
+                                                               "Hand_ammeter",
+                                                               "Hand_carburettor",
+                                                               "Hand_left",
+                                                               "Hand_right",
+                                                               "Hand_oil_temperature",
+                                                               "Hand_oil_pressure"};
     static constexpr bool panel(int joint) { return joint >= compass; }
     // Travel of the controls in the cabin. The rudder lever's swing and the mixture's pull are estimates.
     static constexpr float wheelDegrees = 62.f, wheelTravel = .055f, throttleTravel = .072f, mixtureTravel = .058f,
@@ -91,8 +162,8 @@ struct CayRig {
             const V haul = glm::mat3(lift) * tab - guide;
             if (!(glm::length(tab - guide) > .01f && glm::length(haul) > .01f)) return false;
             palette[hoist + i] = glm::translate(M(1.f), change) * steer * reach(tab - guide, haul);
-            palette[yoke + i] = glm::translate(M(1), z * (-wheelTravel * f.elevator)) *
-                                rotation(f.aileron * wheelDegrees, z);
+            palette[yoke + i] =
+                glm::translate(M(1), z * (-wheelTravel * f.elevator)) * rotation(f.aileron * wheelDegrees, z);
             // One bar carries both left pedals, the other both right ones. The pressed side goes forward.
             palette[pedals + i] = rotation(-s * f.rudder * pedalDegrees, x);
         }
@@ -112,9 +183,10 @@ struct CayRig {
         palette[card] = rotation(-d.heading, z);
         palette[turn] = rotation(d.turn, z);
         palette[slip] = rotation(-d.slip, z);
-        const float hands[]{d.airspeed, .36f * d.altitude, .036f * d.altitude, d.climb, d.tachometer, d.bearing,
-                            d.hour, d.minute, d.second, d.suction, d.ammeter, d.carburettor,
-                            d.left, d.right, d.oilTemperature, d.oilPressure};
+        const float hands[]{
+            d.airspeed, .36f * d.altitude, .036f * d.altitude, d.climb,      d.tachometer, d.bearing,
+            d.hour,     d.minute,          d.second,           d.suction,    d.ammeter,    d.carburettor,
+            d.left,     d.right,           d.oilTemperature,   d.oilPressure};
         static_assert(airspeed + int(std::size(hands)) == count);
         for (int i = 0; i < int(std::size(hands)); ++i) palette[airspeed + i] = rotation(hands[i], z);
         // The pilot views the aft side of the card. The stationary

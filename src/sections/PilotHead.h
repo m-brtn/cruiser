@@ -47,7 +47,8 @@ struct PilotHead {
         // wind blows up or down, less of it near the water, and the wings follow it with the time constant of 65 kg/m2.
         breeze += (gusty - breeze) * (1.f - std::exp(-dt / 2.f));
         const float draught = f.afloat || f.grounded ? 0.f
-                              : glm::clamp(.5f * (gusty - breeze), -4.f, 4.f) * glm::smoothstep(0.f, 120.f, f.altitude);
+                                                     : glm::clamp(.5f * (gusty - breeze), -4.f, 4.f) *
+                                                           glm::smoothstep(0.f, 120.f, f.altitude);
         heave += (draught - heave) * (1.f - std::exp(-dt * std::max(f.speed, 5.f) / 23.f));
         moved.y += heave;
 

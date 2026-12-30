@@ -221,8 +221,7 @@ bool verify(const std::filesystem::path& path, bool far) {
         // The visible mark must arrive on the pilot-facing side under the
         // fixed index, including 359 to 0 and both directions across east.
         const V mark = centre + .03f * V(std::sin(h), 0, -std::cos(h));
-        if (!close(moved(Rig::compass, centre), centre) ||
-            !close(moved(Rig::compass, mark), centre - V(0, 0, .03f)))
+        if (!close(moved(Rig::compass, centre), centre) || !close(moved(Rig::compass, mark), centre - V(0, 0, .03f)))
             return false;
     }
     auto broken = skin;

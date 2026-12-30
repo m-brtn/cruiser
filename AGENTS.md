@@ -306,6 +306,9 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   a little higher, with the controls and the course ahead in the frame
   (`riderOverview`). Keep it steady relative to the deck, with no residual
   head sway.
+- Cay 172 follows the same cycle. `PilotHead.h` carries the pilot on the springs of `DeckCamera`, and the overview stands
+  between the front seats. A pull or a steep turn may not sink the head so far that the glare shield hides the horizon.
+  Check the take-off run, a climb and a steep turn each way with `water_cabin`.
 - Thunder has no cabin in its model. It keeps one camera on the roof.
 - Check both views at idle, under power and in a turn. Look to either
   side, return to chase and switch boats. Check that the windscreen frame,
