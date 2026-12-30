@@ -322,6 +322,20 @@ Flock::Flock(glm::vec2 offshore, std::uint32_t key) : seaward(along(offshore)), 
     silence = pick(8, 24);
 }
 
+// The crossing ends with the same glide, foot contact and slide as a
+// return to a raft. Keep the bird's appearance and both frame positions.
+Flock Flock::fromCrossing(Bird bird, glm::vec2 landing, std::uint32_t key) {
+    Flock group(-flat(bird.heading), key);
+    group.firstStep = false;
+    bird.at -= along(landing);
+    bird.last -= along(landing);
+    bird.age = bird.stay = 0;
+    bird.course = group.seaward;
+    bird.goal = 34.f * bird.course + up * 8.f;
+    group.birds.assign(1, bird);
+    return group;
+}
+
 void Flock::circle(glm::vec2 centre, float radius) {
     if (birds.size() == 2) {
         birds.emplace_back();

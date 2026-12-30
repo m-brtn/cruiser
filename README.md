@@ -794,6 +794,7 @@ rocks south of the entrance and five on the north pier at the start of
 a fine day. Elsewhere, pairs and trios gather off suitable shores.
 Look for a bird circling one of the two small islands in the middle of
 the bay. Out on open water a gull sometimes crosses ahead of a moving boat.
+Follow it with the free camera to see it land on the water.
 
 At dusk, in heavy rain and in strong winds the birds settle and go quiet.
 When seas break over the piers, the birds move to the roofs or float on

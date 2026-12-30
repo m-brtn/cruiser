@@ -49,6 +49,15 @@ over the raft and come down beside the pair. In open water a single bird
 can cross ahead of a moving hull. The course is checked against the seabed
 before the bird sets out. A change of course can take the boat away from it.
 
+I followed one of these birds with the free camera. When the end of
+the flight depended on the boat alone, the bird disappeared 3.3 m
+from the eye and 10.3 m above the water. Now the survey checks the
+water 192 m beyond the crossing and leaves room for the bird to turn
+if a boat follows it. A visitor still in range of the eye uses the last
+38 m to glide down and settle, keeping its colour, size and flight path.
+The same place in the rendering budget covers the crossing and the
+swimming bird. It leaves the simulation at the same range as a raft.
+
 ## References and estimates
 
 The [RSPB species account](https://www.rspb.org.uk/birds-and-wildlife/lesser-black-backed-gull)
@@ -204,14 +213,21 @@ open water. With the boat passing close by and quiet hours starting
 75 seconds into each trial, all the groups had settled by 155 seconds.
 
 On an Apple M4 Pro I repeated the search seven times, with 2,492 visits
-spaced 50 m apart in each run. The median of the seven means was 4.86 µs per
+spaced 50 m apart in each run. The median of the seven means was 4.82 µs per
 visit, including the cost of filling the cache.
 
 For the yard simulation alone I took the median of seven sets of
 seven three-minute trials per count. With 12 and 32 birds the median
-CPU costs per 120 Hz tick were 0.27 and 0.96 µs at rest, 0.27 and
-1.34 µs with a boat passing through the group. These times exclude
+CPU costs per 120 Hz tick were 0.27 and 0.95 µs at rest, 0.27 and
+1.33 µs with a boat passing through the group. These times exclude
 rendering, animation and sound.
+
+For 500 crossings in open water I varied the course and seed, with
+boat speeds from 3.1 to 24.1 m/s. I followed at 3.3 m. All 500 birds
+settled on the water with two contacts each, first feet and then breast.
+No step of the approach exceeded 0.125 m at 120 Hz. I also watched
+a single continuous shot in the game from the last wingbeats to the
+first strokes afloat.
 
 The [sound test](../tests/GullSoundTests.cpp) checks delay, ground return,
 walls, doors, enclosure and range. The [yard scenario](../scenarios/isles_gulls.txt)

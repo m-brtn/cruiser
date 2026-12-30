@@ -726,7 +726,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   Above the islet check the held glide when the wings still show but the body is under one pixel long. Start with `--yard` at the pier.
   Look from the waterline and the air. Let the group rest, then bring a boat alongside.
   A camera move alone must never scare the birds. Zoom from the same eye. Off camera the behaviour
-  and nearby voices continue without animation jobs. Listen close by, through the glass and outside
+  and nearby voices continue without animation jobs. Follow an open-water crossing with the free
+  camera until the same bird settles on the water. Listen close by, through the glass and outside
   the yard. Check that a call and reply come from different birds. Try the same approach after dark.
   Check the ridge caps between roof lights in a storm. Watch the flock leave the low perches as seas rise.
   After changing the paths run `gull_flock_tests --stress` for close approaches by boat and

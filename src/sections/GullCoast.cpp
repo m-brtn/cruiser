@@ -6,6 +6,7 @@
 namespace demo::gulls {
 namespace {
 constexpr float side = 240.f;
+constexpr float runout = 192.f; // metres beyond the boat's predicted course
 
 std::uint32_t scatter(std::uint32_t n) {
     n = (n ^ (n >> 16)) * 0x7feb352du;
@@ -55,13 +56,13 @@ bool Coast::active() const {
 }
 
 void Coast::visit(glm::vec3 eye, glm::vec2 yard, const Ground& ground, float visibleRange) {
+    keep = glm::clamp(visibleRange, 495.f, 1600.f);
     if (glm::distance(eye, lastEye) < 48) return;
     const auto previous = lastEye;
     lastEye = eye;
     const auto range = [eye](glm::vec2 p) { return glm::distance(eye, {p.x, 0, p.y}); };
     // Looking back through a long lens can still resolve a group we
     // have just passed. Keep it without surveying any more coastline.
-    const float keep = glm::clamp(visibleRange, 495.f, 1600.f);
     for (auto& flock : coves)
         if (flock && range(flock->at) > keep) flock.reset();
     if (eye.y > 380 || eye.y < -15) return;
@@ -74,8 +75,8 @@ void Coast::visit(glm::vec3 eye, glm::vec2 yard, const Ground& ground, float vis
         for (int z = -ring; z <= ring; ++z) {
             for (int x = -ring; x <= ring; ++x) {
                 if (std::max(std::abs(x), std::abs(z)) < ring) continue;
-                auto slot = std::ranges::find_if(coves, [](const auto& f) { return !f; });
-                if (slot == coves.end()) return;
+                auto slot = std::find_if(coves.begin(), coves.end() - 1, [](const auto& f) { return !f; });
+                if (slot == coves.end() - 1) return;
                 const auto tile = here + glm::ivec2(x, z);
                 const auto key = scatter(seed ^ (unsigned(tile.x) * 73856093u) ^ (unsigned(tile.y) * 19349663u));
                 if (key % 4 == 0 || range((glm::vec2(tile) + .5f) * side) > 545.f) continue;
@@ -125,8 +126,14 @@ bool Coast::cross(const Conditions& boat, const Ground& ground) {
     const auto middle = boat.boat + boat.velocity * lead + ahead * pick(14, 24);
     const auto start = middle - speed * lead * track;
     // Refuse to fly through the headland on the other side of a channel.
-    for (float s = 0; s <= speed * lead + 192; s += 6)
+    for (float s = 0; s <= speed * lead + runout; s += 6)
         if (ground(start + s * track) > -.8f) return false;
+    // Leave room for the slide and for a turn away from a following boat.
+    const auto landing = middle + runout * track;
+    const glm::vec2 lateral(-track.y, track.x);
+    for (float d : {0.f, 15.f, 36.f, 56.f, 78.f})
+        for (float wing : {-1.f, 0.f, 1.f})
+            if (ground(landing - d * track + wing * (8.f + .54f * d) * lateral) > -.8f) return false;
     auto& b = passing.emplace();
     b.phase = Bird::Roam;
     b.goal = {middle.x, pick(4.7f, 6.8f), middle.y};
@@ -138,7 +145,7 @@ bool Coast::cross(const Conditions& boat, const Ground& ground) {
     b.activity = pick(-.45f, .45f);
     b.take = int(pick(0, 4));
     b.play("Cruise");
-    duration = lead + 192.f / speed;
+    duration = lead + (runout - 38.f) / speed;
     ++crossings;
     return true;
 }
@@ -149,7 +156,7 @@ void Coast::step(float dt, const Conditions& boat, glm::vec2 yard, const Ground&
     if (!passing) {
         if (glm::length(boat.velocity) < 3 || glm::distance(boat.boat, yard) < 480.f || boat.activity() < .33f) return;
         wait -= dt * boat.activity();
-        if (wait <= 0) wait = cross(boat, ground) ? pick(56, 118) : pick(6, 14);
+        if (wait <= 0 && !coves.back()) wait = cross(boat, ground) ? pick(56, 118) : pick(6, 14);
         return;
     }
 
@@ -167,6 +174,14 @@ void Coast::step(float dt, const Conditions& boat, glm::vec2 yard, const Ground&
         ++b.phrase;
     }
     if (b.call >= 0 && (b.voiceTime += dt) >= Flock::callLength[0]) b.call = -1;
-    if (b.age > duration && glm::distance(boat.boat, glm::vec2(b.at.x, b.at.z)) > 165.f) passing.reset();
+    if (b.age < duration) return;
+    // The free camera may still be flying beside the gull long after
+    // the boat has passed. Use the same range as for a coastal group,
+    // allowing for the distance between two surveys.
+    const auto end = b.goal + runout * b.heading;
+    const glm::vec2 at(end.x, end.z);
+    if (glm::distance(end, lastEye) < keep + 48.f)
+        coves.back().emplace(at, Flock::fromCrossing(b, at, scatter(seed + crossings)), Conditions{});
+    passing.reset();
 }
 } // namespace demo::gulls

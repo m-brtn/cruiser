@@ -79,6 +79,7 @@ struct Flock {
 
     Flock(); // Saltwind yard, including its outlying skerry
     Flock(glm::vec2 offshore, std::uint32_t key); // a cove elsewhere in Great Bay
+    static Flock fromCrossing(Bird bird, glm::vec2 landing, std::uint32_t key);
     void circle(glm::vec2 centre, float radius); // arrive over a small islet
     void step(float dt, const Conditions& weather);
     const Site& site(int index) const { return sites[index]; }

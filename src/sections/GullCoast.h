@@ -24,7 +24,8 @@ struct Cove {
 
 struct Coast {
     static constexpr int groups = 3, neighbours = 3;
-    std::array<std::optional<Cove>, groups> coves;
+    // The final slot is for the single bird at the end of a crossing.
+    std::array<std::optional<Cove>, groups + 1> coves;
     std::optional<Bird> passing;
     unsigned crossings = 0;
 
@@ -44,7 +45,7 @@ private:
     static constexpr int width = 5;
     std::array<Square, width * width> chart;
     glm::vec3 lastEye{1e6f};
-    float wait, duration = 0;
+    float wait, duration = 0, keep = 495.f;
     float pick(float lo, float hi);
     bool cross(const Conditions& boat, const Ground& ground);
 };

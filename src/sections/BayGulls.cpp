@@ -379,7 +379,9 @@ void BayGulls::update(app::App& app, Scene& scene, SceneAssets& models, assets::
         for (int j = 0; j < int(birds.size()); ++j)
             l.assign(models, mix, Flock::count + i * Coast::neighbours + j, birds[j], group->at);
     }
-    if (coast.passing) l.assign(models, mix, int(l.actors.size()) - 1, *coast.passing, {});
+    const int solo = int(l.actors.size()) - 1;
+    if (coast.passing) l.assign(models, mix, solo, *coast.passing, {});
+    else if (const auto& end = coast.coves.back()) l.assign(models, mix, solo, end->flock.birds.front(), end->at);
 
     l.visible = l.animated = l.audible = 0;
     l.nearest = 3;

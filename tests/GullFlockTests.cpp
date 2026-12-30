@@ -517,6 +517,42 @@ void coast() {
     check(shore.crossings == 1 && !shore.passing && nearest < 26, "missing or repeated flyby");
     check(called, "missing flyby call");
     check(!storm.crossings && !rock.crossings, "crossing through a storm or a headland");
+
+    // Follow the crossing with a detached eye. The hull is already
+    // out of earshot at the end of the glide. The bird must stay in
+    // the frame and make its two contacts with the water.
+    Coast follow(7127);
+    route.boat = {};
+    bool seen = false, landed = false;
+    glm::vec3 previous{}, scale{};
+    float mantle = 0;
+    for (int i = 0; i < 120 * 70; ++i) {
+        route.boat += route.velocity * tick;
+        follow.step(tick, route, yard, sea);
+        if (follow.passing) {
+            const auto& b = *follow.passing;
+            previous = b.at;
+            scale = b.scale;
+            mantle = b.mantle;
+            seen = true;
+        } else if (seen) {
+            const auto& end = follow.coves.back();
+            if (!end || end->flock.birds.size() != 1) break;
+            const auto& b = end->flock.birds.front();
+            const auto at = glm::vec3(end->at.x, 0, end->at.y) + b.at;
+            check(b.scale == scale && b.mantle == mantle, "bird changed on the way down");
+            check(glm::distance(previous, at) < .125f, "jump at the end of a crossing");
+            previous = at;
+            if (b.phase == Bird::Settled) {
+                landed = b.water && b.splashes == 2 && b.at.y == 0;
+                break;
+            }
+        }
+        follow.visit(previous + glm::vec3(3, 1, 1), yard, sea);
+    }
+    check(landed, "a passing bird vanished beside the free camera");
+    follow.visit({2000, 3, 2000}, yard, sea);
+    check(!follow.active(), "kept a far-off visitor");
 }
 
 void islet() {
