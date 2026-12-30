@@ -866,7 +866,7 @@ void Flock::step(float dt, const Conditions& weather) {
             if (!sites[b.site].exposed()) continue;
             b.site = next++;
             b.at = sites[b.site].at;
-            b.heading = sites[b.site].out;
+            b.heading = facing(b, sites[b.site].out, 1.43f);
         }
     }
     for (auto& b : birds) {

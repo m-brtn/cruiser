@@ -107,6 +107,10 @@ around, Perch and Float. A head turn on the Head joint lets each
 standing bird glance round between these actions. It leaves the neck
 and contacts in the original clip. A bird lying down tips its bill to
 one side. A third bird can stay on watch while two others sleep.
+A long swell can reach the pier even when the wind has died down.
+The birds then keep the same freedom to turn on a ridge as on a pier.
+At the first calm view, the closest pair of headings among neighbours
+less than 2.35 m apart differed by 49° in both places.
 
 The [60 approved recordings](../assets_src/sounds/CREDITS.md#lesser-black-backed-gull)
 are unchanged. One take covers a phrase. On the water and in the air a
@@ -124,6 +128,10 @@ The openings, gables and shelter use the yard's lighting geometry.
 Distance, walls and cabin glass soften the top end. The delays are fixed
 for each short note to avoid a pitch sweep on a camera cut. Gain, filtering,
 the diffuse tail and the 145 m end of the fade are estimates.
+I recorded the same three notes twice from Sport Cruiser in a breeze.
+On the first note the direct sound had a low-pass cutoff of 1.98 kHz
+at the wheel and 6.91 kHz from the chase camera. The two listening
+positions have different distances to the bird.
 
 ## Checks
 
@@ -161,6 +169,12 @@ and using the wheel again brought the wingbeats of 11 birds back into
 view without a sound at that distance. The [weather run](../scenarios/isles_gull_weather.txt)
 compares the open air and the cabin of Sport Cruiser, then checks the
 change from a breeze to a storm and the sheltered perches.
+
+The [day crossing](../scenarios/isles_yard_voyage.txt) from the anchorage
+to the south pier passed all 129 checks in 401 s of simulated time. Two
+birds crossed ahead of Sport Cruiser on the way west. As she came
+alongside, the first gulls left the pier. The boat finished clear of
+the piles with all three lines fast.
 On the [night approach](../scenarios/isles_yard_night.txt) all 49 checks
 passed. There were 32 birds in the area, none flying at the entrance
 and no calls on the way in, during mooring or on departure. I also

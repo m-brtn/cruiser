@@ -165,6 +165,18 @@ void patrol(float wind, bool squalls) {
               << " landings, closest pair " << closest << " m\n";
 }
 
+void stances(const Flock& flock) {
+    for (int i = 0; i < Flock::count; ++i) {
+        const auto& b = flock.birds[i];
+        if (b.phase != Bird::Settled || b.water) continue;
+        for (int j = 0; j < i; ++j) {
+            const auto& other = flock.birds[j];
+            if (other.phase == Bird::Settled && !other.water && glm::distance(b.at, other.at) < 2.35f)
+                check(glm::dot(b.heading, other.heading) < .85f, "parallel stances in calm air");
+        }
+    }
+}
+
 void group() {
     Flock flock;
     const auto& group = flock.birds;
@@ -172,14 +184,7 @@ void group() {
           "identical actions along the edge");
     check(group[0].rate() != group[1].rate() && group[0].surveyOffset != group[1].surveyOffset,
           "synchronised glances");
-    for (int i = 0; i < Flock::count; ++i) {
-        const auto& b = group[i];
-        if (b.phase != Bird::Settled || b.water) continue;
-        for (int j = 0; j < i; ++j) {
-            if (glm::distance(b.at, group[j].at) < 2.35f)
-                check(glm::dot(b.heading, group[j].heading) < .85f, "parallel stances in calm air");
-        }
-    }
+    stances(flock);
     for (int i = 0; i < 120 * 7; ++i) {
         flock.step(tick, {});
         const auto& birds = flock.birds;
@@ -309,6 +314,12 @@ void weather() {
 }
 
 void breakers() {
+    // The swell can outlast the wind. Birds on a ridge can then turn
+    // away from the prevailing direction, as they do on the jetty.
+    Flock swell;
+    swell.step(tick, {.breakers = true});
+    stances(swell);
+
     const Conditions rough{.breeze = {10, -6}, .quiet = true, .breakers = true};
     Flock sheltered;
     sheltered.step(tick, rough);
