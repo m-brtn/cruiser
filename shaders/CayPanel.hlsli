@@ -58,8 +58,9 @@ float cayReadings(float2 p, float2 dx, float2 dy, float4 now, uint state) {
         const bool tenth = now.x<99.95;
         return cayNumber(p,dx,dy,float2(1205,row),advance,uint(now.x*(tenth ? 10.0 : 1.0)+.5),tenth ? 1 : 0,10,tenth ? 2 : 1);
     }
-    [branch] if (p.x<1375.0) return cayNumber(p,dx,dy,float2(1373,row),advance,uint(now.y+.5),0,0,1);
-    if (now.z>=0.0) return cayNumber(p,dx,dy,float2(1520,row),advance,uint(now.z+.5),0,0,1);
+    [branch] if (p.x<1375.0) return cayNumber(p,dx,dy,float2(1373,row),advance,uint(cayKnots(now)+.5),0,0,1);
+    const float minutes = cayMinutes(now);
+    if (minutes>=0.0) return cayNumber(p,dx,dy,float2(1520,row),advance,uint(minutes+.5),0,0,1);
     const float x = (1520.0-p.x)/advance;
     return x>0.0 && x<2.0 && abs(p.y-row)<20.0 ? cayGlyph(float2((.5-frac(x))*advance,p.y-row),dx,dy,advance,12) : 0.0;
 }

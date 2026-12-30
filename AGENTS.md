@@ -237,6 +237,13 @@ that version. Only then add it to the catalog.
 - A member whose pane `WetGlass` draws gets a negative `custom.z`. Its frame and latch then stay wet and its pane stays bare.
 - The wipers of Gale 38 repeat Saltwind's `Library/pilot_wiper_motion.py`. `wet_pane` compares them with `pilot-boat-wipers.json` and her windows
   with the model. Look at her from both helms: the glass of the flybridge is open to the sky (`Pane::exposes`).
+- The Cay 172 has no wipers, and none are to be fitted. The slipstream clears her glass (`CayGlass.h`). Her panes are cut out of the exported model by
+  `tools/assets/cay_glass.py`: run it after every new export, `cay_glass` compares them at each level. The state of her water rides under the
+  readings of her panel (`CayDials::wet`, `CayWet.hlsli`), so a shader that reads `custom` of an `aircraft/` material goes through `cayKnots` and `cayMinutes`.
+- The maintainer's rules for rain in flight: it smears at speed, it ends as she comes out of the clouds, most drops slide off and a few stay for a good
+  while before they dry. Streams from the mooring that stood in the wind of the flight looked like short sticks: they break up (`Air::flies`).
+  What belongs to the flight sits behind `flies`, `draws` and `fastest`, so the water of the boats stays the same to the last drop.
+  Look at her at the mooring, just after the start, at 100 knots, through the side window, in a cloud and above it. Run `cay_glass` and `isles_cay_rain`.
 - All boats share one drive with its speeds and its rest, so one set of wiper sounds serves them. Keep it so.
   Use one moving source at the middle of the blades (`WiperSound.h`). Follow `ScreenWipers::phase` and take the water from
   the wiped panes after their job finishes. Check both speeds, interval, parking, pause, a change of helm and distance

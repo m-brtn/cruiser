@@ -218,8 +218,8 @@ private:
                 if (n < kDrops) to[n++] = {V4(at, radius, tail), V4(way, seed, narrows)};
             };
             for (const auto& d : water.drops()) {
-                const float speed = glm::length(d.way);
-                put(d.at, 1e-3f * d.r, std::min({d.tail, .013f * d.r, .05f}), speed > 1e-4f ? d.way / speed : P(0, -1),
+                const float speed = glm::length(d.way), tail = water.draws() * std::min(.013f * d.r, .05f);
+                put(d.at, 1e-3f * d.r, std::min(d.tail, tail), speed > 1e-4f ? d.way / speed : P(0, -1),
                     float(d.seed & 0xffffu) / 65536.f, 1.f);
             }
             // A stream is drawn from link to link. Its edges follow the water that comes down it.

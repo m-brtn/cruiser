@@ -146,6 +146,14 @@ brings is geometry.
    measures their gaps. A single arm turns its blade, so it needs its own `edge` and `pose`. `WetPane::step` takes any edge. The shader draws the rim of the wiped field from `Pane::sweep`: check it.
 8. **The switch.** Give it to boats that have wipers, on the same key and pad as Squall 33 (`O`, D-pad up). Show it in the HUD and the help.
 
+### An aircraft
+
+The Cay 172 uses the same panes without a boat around them: `wetAircraft` in `WaterSection.cpp`, [`CayGlass.h`](../../../src/sections/CayGlass.h) and
+[`airframe.hlsl`](../../../shaders/airframe.hlsl). What differs: the frame is that of her cabin and turns with her, a moulded screen is laid out by relaxing its edges
+(`BentGlass::laid`), the wind is the slipstream and the flight, and the rain at her height ends at the base of the clouds. `Air::flies` lets the wind turn her
+streams round, `Air::draws` lengthens the tracks. A finish reads her state with `cayWet`. Set `rainAloft` ahead of `boatWater`, or the engine's map of
+the rain on the ground dries her in the air.
+
 ### One table for each boat
 
 [`BoatGlass.h`](../../../src/sections/BoatGlass.h) describes the glass of a boat and nothing else needs to know her: panes, wipers, front, sides and

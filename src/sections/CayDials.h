@@ -109,7 +109,7 @@ struct CayDials {
 
     void reset() { *this = {}; }
 
-    // What the shader writes on the radios (CayPanel.hlsli): x nautical miles, y knots, z minutes (negative: none),
+    // What the shader writes on the radios (CayPanel.hlsli), once wet() has packed it: x nautical miles, y knots, z minutes (negative: none),
     // w the switches, the dimmer and the flight timer.
     static constexpr int on = 1, boat = 2, lamp = 4, timer = 256;
     glm::vec4 readings(const CayFlight& f, bool toBoat, float dimmer) const {
@@ -118,6 +118,19 @@ struct CayDials {
         // 24 bits of a float are exact: 8 for the switches, 13 for the seconds of the timer.
         const int time = std::min(int(f.elapsed), 5999);
         return {std::min(miles, 999.f), std::min(knots, 999.f), std::min(minutes, 999.f), float(flags + timer * time)};
+    }
+
+    // The water on her outside rides with them, in the lower 13 bits under the whole knots and minutes (cayWet in
+    // CayWet.hlsli). clock: the age of the drops, aloft: she flies, live: WetGlass.h draws the water on her panes.
+    static glm::vec4 wet(glm::vec4 readings, float soaked, float spray, float clock, bool aloft, bool live) {
+        const auto part = [](float v, float most) { return std::round(most * glm::clamp(v, 0.f, 1.f)); };
+        // The lowest numbers stay clear of 0: the interpolation across a triangle is off by one now and then.
+        const float drops = 1.f + std::min(std::floor(256.f * std::fmod(std::max(clock, 0.f), 31.98f)), 8188.f);
+        const float coat = 1.f + part(soaked, 125.f) + 128.f * part(spray, 15.f) + (aloft ? 2048.f : 0.f) +
+                           (live ? 4096.f : 0.f);
+        readings.y = 8192.f * std::round(glm::clamp(readings.y, 0.f, 999.f)) + drops;
+        readings.z = 8192.f * (readings.z < 0.f ? 0.f : 1.f + std::round(std::min(readings.z, 999.f))) + coat;
+        return readings;
     }
 
 private:

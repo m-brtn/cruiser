@@ -4,6 +4,8 @@
 // sheet of nodes says where each place of the chart lies on the glass and which way it faces there.
 #include <glm/geometric.hpp>
 #include <glm/mat2x2.hpp>
+#include <glm/mat3x3.hpp>
+#include <glm/matrix.hpp>
 #include <glm/vec2.hpp>
 #include <glm/vec3.hpp>
 
@@ -120,6 +122,91 @@ struct BentGlass {
         return g;
     }
 
+    // Glass that is bent both ways a little, as the moulded windscreen of an aircraft, from points on it: rows from the
+    // lower edge to the upper one, each along the chart's x. No such glass lies flat without any stretch. So it is
+    // unrolled from its middle column outwards, and then all edges and diagonals pull until what is left of the
+    // stretch lies spread over the whole. The zero of the chart is the foot of the middle column. `within`: a place
+    // behind the glass, `flat`: the pane is so nearly flat that its picture on a plane is the better start.
+    static BentGlass laid(std::span<const V> points, int columns, V within, bool flat = false) {
+        const int rows = int(points.size()) / columns, middle = columns / 2;
+        Sheet s{columns, rows, std::vector<Node>(points.size())};
+        const auto node = [&](int x, int y) -> Node& { return s.nodes[std::size_t(y * columns + x)]; };
+        for (std::size_t i = 0; i < points.size(); ++i) s.nodes[i].at = points[i];
+        // The third corner of a triangle over ab, to the left of it or to the right.
+        const auto lay = [](const Node& a, const Node& b, Node& c, float hand) {
+            const V ab = b.at - a.at, ac = c.at - a.at;
+            const float base = glm::length(ab), along = glm::dot(ac, ab) / base;
+            const P e = (b.uv - a.uv) / glm::length(b.uv - a.uv);
+            c.uv = a.uv + e * along + P(e.y, -e.x) * hand * glm::length(ac - ab * (along / base));
+        };
+        if (flat) {
+            const V x = glm::normalize(node(columns - 1, rows / 2).at - node(0, rows / 2).at), up = node(middle, rows - 1).at - node(middle, 0).at;
+            const V y = glm::normalize(up - x * glm::dot(up, x));
+            for (auto& n : s.nodes) n.uv = {glm::dot(n.at - node(middle, 0).at, x), glm::dot(n.at - node(middle, 0).at, y)};
+        }
+        for (int y = 1; y < rows && !flat; ++y)
+            node(middle, y).uv = node(middle, y - 1).uv + P(0, glm::distance(node(middle, y).at, node(middle, y - 1).at));
+        for (const int hand : {-1, 1})
+            for (int x = middle + hand; x >= 0 && x < columns && !flat; x += hand)
+                for (int y = 0; y < rows; ++y) {
+                    const int k = std::min(y, rows - 2);
+                    lay(node(x - hand, k), node(x - hand, k + 1), node(x, y), float(hand));
+                }
+        struct Tie {
+            std::size_t a, b;
+            float length;
+        };
+        std::vector<Tie> ties;
+        const auto tie = [&](int x, int y, int u, int v) {
+            ties.push_back({std::size_t(y * columns + x), std::size_t(v * columns + u),
+                            glm::distance(node(x, y).at, node(u, v).at)});
+        };
+        for (int y = 0; y < rows; ++y)
+            for (int x = 0; x < columns; ++x) {
+                if (x + 1 < columns) tie(x, y, x + 1, y);
+                if (y + 1 < rows) tie(x, y, x, y + 1);
+                if (x + 1 < columns && y + 1 < rows) tie(x, y, x + 1, y + 1), tie(x + 1, y, x, y + 1);
+            }
+        std::vector<P> moves(points.size());
+        for (int turn = 0; turn < 800; ++turn) {
+            std::fill(moves.begin(), moves.end(), P(0));
+            for (const auto& t : ties) {
+                const P d = s.nodes[t.b].uv - s.nodes[t.a].uv;
+                const P by = d * (.12f * (1.f - t.length / std::max(glm::length(d), 1e-6f)));
+                moves[t.a] += by, moves[t.b] -= by;
+            }
+            for (std::size_t i = 0; i < moves.size(); ++i) s.nodes[i].uv += moves[i];
+        }
+        const P foot = node(middle, 0).uv, up = glm::normalize(node(middle, rows - 1).uv - foot);
+        for (auto& n : s.nodes) {
+            const P d = n.uv - foot;
+            n.uv = {d.x * up.y - d.y * up.x, glm::dot(d, up)};
+        }
+        // On each triangle the chart's x and y have one direction in space, a node takes the mean of those around it.
+        const auto faces = [&](Node& a, Node& b, Node& c) {
+            const glm::mat2 flat = glm::inverse(glm::mat2(b.uv - a.uv, c.uv - a.uv));
+            const V ab = b.at - a.at, ac = c.at - a.at;
+            const V x = ab * flat[0][0] + ac * flat[0][1], y = ab * flat[1][0] + ac * flat[1][1];
+            for (Node* k : {&a, &b, &c}) k->across += x, k->up += y;
+        };
+        for (int y = 0; y + 1 < rows; ++y)
+            for (int x = 0; x + 1 < columns; ++x) {
+                faces(node(x, y), node(x + 1, y), node(x, y + 1));
+                faces(node(x + 1, y), node(x + 1, y + 1), node(x, y + 1));
+            }
+        for (auto& n : s.nodes) {
+            n.out = glm::normalize(glm::cross(n.across, n.up));
+            if (glm::dot(n.out, n.at - within) < 0) n.out = -n.out;
+            n.across = glm::normalize(n.across - n.out * glm::dot(n.across, n.out));
+            n.up = glm::normalize(n.up - n.out * glm::dot(n.up, n.out) - n.across * glm::dot(n.up, n.across));
+        }
+        BentGlass g;
+        g.whole = g.clear = std::move(s);
+        g.bound();
+        g.spread();
+        return g;
+    }
+
     // Round a corner the ways turn by up to a right angle. Then a coarse grid over the chart holds them. Off the glass
     // it goes on with those of the nearest place on it.
     struct Turn {
@@ -165,6 +252,47 @@ struct BentGlass {
                             glm::normalize(glm::mix(l.across, r.across, share)),
                             glm::normalize(glm::mix(l.up, r.up, share)), glm::normalize(glm::mix(l.out, r.out, share))};
                 }
+                turns.at.push_back(best);
+            }
+    }
+
+    // The same for a sheet of any number of rows: each place of the grid takes after the nearest one on the glass.
+    void spread() {
+        P low(1e9f), high(-1e9f);
+        for (const auto& n : whole.nodes) low = glm::min(low, n.uv), high = glm::max(high, n.uv);
+        turns.low = low;
+        turns.columns = int(std::ceil((high.x - low.x) / Turn::pace)) + 2;
+        turns.rows = int(std::ceil((high.y - low.y) / Turn::pace)) + 2;
+        turns.at.clear();
+        for (int y = 0; y < turns.rows; ++y)
+            for (int x = 0; x < turns.columns; ++x) {
+                const P p = low + Turn::pace * P(x, y);
+                float nearest = 1e9f;
+                Turn::At best{};
+                const auto look = [&](const Node& a, const Node& b, const Node& c) {
+                    V share = glm::inverse(glm::mat3(V(a.uv, 1), V(b.uv, 1), V(c.uv, 1))) * V(p, 1);
+                    if (std::min({share.x, share.y, share.z}) < 0) { // beside it: the nearest place on an edge
+                        float far = 1e9f;
+                        const auto edge = [&](const Node& u, const Node& v, V from, V to) {
+                            const P d = v.uv - u.uv;
+                            const float t = std::clamp(glm::dot(p - u.uv, d) / std::max(glm::dot(d, d), 1e-12f), 0.f, 1.f);
+                            if (const float off = glm::distance(p, u.uv + t * d); off < far)
+                                far = off, share = glm::mix(from, to, t);
+                        };
+                        edge(a, b, {1, 0, 0}, {0, 1, 0}), edge(b, c, {0, 1, 0}, {0, 0, 1}), edge(c, a, {0, 0, 1}, {1, 0, 0});
+                    }
+                    const float off = glm::distance(p, share.x * a.uv + share.y * b.uv + share.z * c.uv);
+                    if (off >= nearest) return;
+                    nearest = off;
+                    const auto mixed = [&](V Node::* what) { return share.x * a.*what + share.y * b.*what + share.z * c.*what; };
+                    best = {mixed(&Node::at), glm::normalize(mixed(&Node::across)), glm::normalize(mixed(&Node::up)),
+                            glm::normalize(mixed(&Node::out))};
+                };
+                for (int j = 0; j + 1 < whole.rows; ++j)
+                    for (int i = 0; i + 1 < whole.columns; ++i) {
+                        look(whole.node(i, j), whole.node(i + 1, j), whole.node(i, j + 1));
+                        look(whole.node(i + 1, j), whole.node(i + 1, j + 1), whole.node(i, j + 1));
+                    }
                 turns.at.push_back(best);
             }
     }

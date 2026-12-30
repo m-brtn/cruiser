@@ -26,6 +26,7 @@
 #include "BowWater.h"
 #include "Bowrider.h"
 #include "BridgeDisplay.h"
+#include "CayGlass.h"
 #include "CayInstruments.h"
 #include "CayRig.h"
 #include "CoastGeometry.h"
@@ -964,6 +965,7 @@ public:
                 if (path.find("-door") != path.npos) material.baseColor.a = .60f;
                 if (path.find("-screen-") != path.npos) material.params[1].y = 1.f;
             }
+            if (path.starts_with("aircraft/")) boatwater::airframe(material, m_airframeSurface);
             if (path.starts_with("vessels/"))
                 boatwater::finish(material, wet, boatwater::hull(path), name, boatwater::cabin(path));
             if (solo()) applyLivery(material, livery::finish(path, name));
@@ -1001,6 +1003,7 @@ public:
         if (m_menu->menuFleet) m_harbourMenu.showMenuFleet();
         m_jobs = &c.app.jobs();
         m_displaySurface = c.sand;
+        m_airframeSurface = c.airframe;
         m_sailSurface = c.sailcloth;
         m_bulkheadSurface = c.bulkhead;
         m_panelSurface = c.bridge;
@@ -4176,8 +4179,9 @@ public:
             else if (m_searchCone)
                 m_beamMist.draw(*device, context, *m_searchCone);
             if (m_showBowWater) m_bowWater.draw(*device, context);
+            const auto hull = m_glassRoute == airRoute ? PilotHead::cabin(m_plane.pose(m_desc.level)) : m_boat.transform;
             for (std::size_t i = 0; i < m_panes.panes.size(); ++i)
-                m_glass.pane[i].frame = m_boat.transform * paneOf(i).frame();
+                m_glass.pane[i].frame = hull * paneOf(i).frame();
             // The pane of an open gate lies over the port wing.
             m_glass.pane[0].folded = m_panes.gate && ScreenGate::swing(screenGate().share) > .5f;
             m_glassWork.wait();
@@ -4310,7 +4314,8 @@ public:
     bool takesSeas() const { return hasWipers() || hasScreenGate(); }
     // The pane before whoever steers: Gale 38 has a second helm, on her flybridge.
     std::size_t mainPane() const {
-        return m_craft.type == FleetBoat::Pilot && m_riderView >= 3 ? BoatGlass::pilotUpper : m_panes.main;
+        return m_glassRoute != airRoute && m_craft.type == FleetBoat::Pilot && m_riderView >= 3 ? BoatGlass::pilotUpper
+                                                                                               : m_panes.main;
     }
     // The panes as they stand now.
     BoatGlass::Pane paneOf(std::size_t i) const {
@@ -8496,7 +8501,7 @@ private:
     }
     BridgeDisplay m_bridge, m_express, m_anglerBridge, m_launchPlotter, m_pilotPlotter, m_squallPanel;
     assets::AssetRef<TextureAsset> m_squallFaces; // the sheet of the Squall's displays and dials
-    SurfaceId m_panelSurface{};
+    SurfaceId m_panelSurface{}, m_airframeSurface{};
 
     // Bowrider's wheel already loads these two sheets in both Free cruise and Strategy.
     bool dressBridge(BridgeDisplay& display) {
@@ -11112,6 +11117,7 @@ private:
 
     void startFlight() {
         m_plane = {};
+        m_airCoat = {};
         m_dials.reset();
         m_plane.parkEngine();
         m_planeReady = false;
@@ -11346,7 +11352,10 @@ private:
             m_scans->setTransform(id, pose, cameraCut || previous != m_planeLod);
             m_scans->setJointPalette(id, 0, m_rig.palette, cameraCut || previous != m_planeLod);
             const float dimmer = m_night ? 1.f : glm::smoothstep(-2.f, 8.f, -m_elevation);
-            m_scans->setInstanceColor(id, glm::vec4(1), m_dials.readings(f, openSea(), dimmer));
+            wetAirframe(dt);
+            m_scans->setInstanceColor(id, glm::vec4(1),
+                                      CayDials::wet(m_dials.readings(f, openSea(), dimmer), m_airCoat.soaked, m_airCoat.wet,
+                                                    m_airCoat.clock, !f.afloat && !f.grounded, m_airGlass));
             m_scene->setVisible(m_propellerExposure, f.spinning());
             if (f.spinning()) {
                 // Hold the last exposure on pause. Open immediately on a slow
@@ -12999,10 +13008,108 @@ private:
         return m_showering ? rainAt(m_boat.position) : stormSky() ? 1.f : float(settings.rain) / float(Rain::High);
     }
 
+    // What meets the aircraft at her height. Rain falls out of the base of the clouds, a closed deck holds a mist that settles
+    // on the glass in fine drops, and over the weather there is nothing.
+    float aircraftRain() const {
+        const float base = m_weather.settings().cloudBase, high = m_plane.altitude;
+        const float under = 1.f - glm::smoothstep(base, base + 150.f, high);
+        if (!m_showering) return screenRain() * under;
+        return m_weather.precipitation({m_plane.pos.x, m_desc.level + std::min(high, base - 10.f), m_plane.pos.y}) * under;
+    }
+    float aircraftMist() const {
+        if (!stormy(kSkies[std::size_t(m_sky)]) && (m_showering || settings.rain == Rain::Off)) return 0.f;
+        const float base = m_weather.settings().cloudBase;
+        return glm::smoothstep(base - 60.f, base + 60.f, m_plane.altitude) * std::sqrt(1.f - aboveWeather());
+    }
+    // The airframe goes by the same water. What her floats throw up wets her too, and in the wind of the flight she dries
+    // faster than a boat.
+    void wetAirframe(float dt) {
+        const auto& f = m_plane;
+        const float rain = aircraftRain(), mist = aircraftMist();
+        if (m_airCoat.soaked < 0.f) m_airCoat.soaked = glm::smoothstep(0.f, .22f, rain); // she has stood in it
+        m_airCoat.update(dt, f.afloat ? f.speed : 0.f, m_waves.significantHeight(), 0.f);
+        m_airCoat.rained(dt, std::max(rain, .08f * mist));
+        if (rain <= 0.f && mist <= 0.f) m_airCoat.soaked *= std::exp(-dt * f.speed / (50.f * 140.f));
+    }
+
+    // Rain on the glass of the Cay 172. Like the real one she has no wipers: the slipstream takes the drops off, and the
+    // faster she flies the finer are those that stay (CayGlass.h).
+    void wetAircraft(float dt) {
+        const auto& f = m_plane;
+        const float rain = aircraftRain(), mist = aircraftMist();
+        m_liveGlass = m_craft.liveGlass = false;
+        const bool boards = m_glassRoute != airRoute;
+        if (boards) {
+            m_glassRoute = airRoute;
+            m_wiperWater = m_roofWater = 0.f;
+            m_glassWay.reset();
+            m_glassPush = {};
+            m_splashes.clear();
+            m_seas.clear();
+            if (m_glassOf != airRoute) {
+                m_glassOf = airRoute;
+                m_panes = CayGlass::get();
+                m_glass.fit(m_panes);
+            }
+        }
+        if (dt > 1e-4f) {
+            const auto push = m_glassWay ? glm::clamp((f.velocity - *m_glassWay) / dt, -30.f, 30.f) : glm::vec3(0);
+            m_glassPush += (push - m_glassPush) * (1.f - std::exp(-dt / .06f));
+            m_glassWay = f.velocity;
+        }
+        const auto cabin = PilotHead::cabin(f.pose(m_desc.level));
+        const glm::vec3 before(cabin * glm::vec4(m_panes.front, 1));
+        m_glass.shows = glm::smoothstep(26.f, 18.f, glm::distance(camera.eye(), before));
+        m_airGlass = m_glass.ready() && m_glass.shows > 0.f;
+        m_glass.clock = float(std::fmod(sectionTime, 600.));
+
+        const auto turned = glm::mat3(cabin);
+        const glm::vec3 pull = (glm::vec3(0, -9.81f, 0) - m_glassPush) * turned;
+        const glm::vec3 air = (windAt(before) - f.velocity) * turned;
+        const CayGlass::Flow flow{.air = air, .down = glm::vec3(0, -6.5f, 0) * turned,
+                                  .wash = CayGlass::slipstream(f.rpm, air.z)};
+        for (std::size_t i = 0; boards && i < m_panes.panes.size(); ++i) {
+            // The doors under her wing have stayed dry.
+            const float open = std::min(CayGlass::exposed(m_glassAir[i], i, m_panes.panes[i], flow, pull), 1.f);
+            m_glass.pane[i].water.dry();
+            m_glass.pane[i].water.scatter(.05f * std::max(m_airCoat.soaked * open, .3f * m_airCoat.wet));
+        }
+        const float falls = .0097f * std::pow(std::clamp(rain, 0.f, 1.f), 1.5f); // mm/s on level ground, as on a boat
+        const float fast = std::max(air.z, 0.f);
+        // Of the finest drops of a cloud few leave the air that flows round her: half a gram in the cubic metre, a
+        // twentieth of it (an estimate). Out on the water she takes a little spray of her own.
+        const float fog = 5e-4f * mist * fast * .05f;
+        const float thrown = f.afloat ? .0012f * glm::smoothstep(4.f, 14.f, f.speed) *
+                                            std::clamp(m_waves.significantHeight() / .5f, 0.f, 1.2f)
+                                      : 0.f;
+        // In damp air a drop of a millimetre lasts for minutes, also in the wind of the flight. In the sun over the
+        // clouds it dries sooner. From the evaporation of a sphere in moving air, halved for the glass under it.
+        const float dries = rain > 0.f || mist > 0.f ? .02f : glm::mix(.05f, .07f, aboveWeather());
+        const auto runs = [=, this](std::size_t i) {
+            const auto& pane = m_panes.panes[i];
+            WetPane::Air on{.spray = fog + thrown, .dries = dries, .flies = true, .fastest = 1.6f + .02f * fast,
+                            .draws = 1.f + 7.f * glm::smoothstep(14.f, 50.f, fast)};
+            on.rain = falls * CayGlass::exposed(m_glassAir[i], i, pane, flow, pull);
+            if (pane.still) on.still = *pane.still, on.half = pane.half;
+            on.field = &m_glassAir[i];
+            m_glass.pane[i].water.step(dt, on);
+        };
+        ++m_glassTurn;
+        const auto rests = [this](std::size_t i) { return !m_glass.seen[i] && (m_glassTurn + i) % 4 != 0; };
+        m_glassWork.jobs = m_jobs;
+        m_glassWork.job =
+            m_jobs->parallelFor("wet glass", unsigned(m_panes.panes.size()), 1, [runs, rests](unsigned first, unsigned end) {
+                for (std::size_t i = first; i < end; ++i)
+                    if (!rests(i)) runs(i);
+            });
+    }
+
     // What falls on her windscreen, runs down it and is wiped off. Under way the air drives the rain into the glass and
     // the drops up it. What each blow sends over the bow as spray, and its share that meets the glass, are estimates.
     void wetScreen(float dt) {
         m_glassWork.wait();
+        m_airGlass = false;
+        if (flying() && m_planeReady && settings.water != Water::Off) return wetAircraft(dt);
         const bool fitted = takesSeas() && settings.water != Water::Off;
         m_liveGlass = m_craft.liveGlass = false;
         m_glass.shows = 0.f;
@@ -13671,6 +13778,9 @@ private:
     std::array<float, BoatGlass::most> m_wiperPhase{}; // as each pane has last seen it
     float m_glassSpray = 0.f; // m_glassSpray: litres of the blow that have been counted
     int m_glassRoute = -1;
+    static constexpr int airRoute = 1000;         // that of the aircraft: no boat has it
+    boatwater::Coat m_airCoat;                    // the water on her, not known yet while `soaked` is below 0
+    bool m_airGlass = false;                      // WetGlass.h draws that on her panes
     bool m_liveGlass = false; // WetGlass.h draws the water on the panes of the boat at hand
     std::size_t m_glassBlow = 0;
     std::optional<glm::vec3> m_glassWay;

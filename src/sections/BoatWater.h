@@ -43,6 +43,23 @@ inline Kind kind(std::string_view name) {
     return Beads;
 }
 
+// The finishes of the Cay 172, which airframe.hlsl draws. Three of them serve in her cabin too.
+struct Airframe {
+    enum { Leave, Inside, Outside } where = Leave;
+    Kind kind = Dry;
+    bool both = false; // also in the cabin
+};
+inline Airframe airframe(std::string_view name) {
+    const auto any = [&](auto... words) { return (name.ends_with(words) || ...); };
+    if (any("livery", "Porcelain pearl", "Deep petrol", "Slate", "Flush wing skin", "Sea glass", "Champagne"))
+        return {Airframe::Outside, Beads};
+    if (any("Stainless steel")) return {Airframe::Outside, Beads, true};
+    if (any("Graphite", "Rubber", "Wrinkle enamel")) return {Airframe::Outside, Film, true};
+    if (any("Flush joints")) return {Airframe::Outside, Film};
+    if (any("Port", "Starboard", "Landing", "Beacon", "Strobe", "Tail position", "lens")) return {};
+    return {Airframe::Inside};
+}
+
 // Where a model has her middle and her waterline, for the reach of the spray. Metres.
 struct Hull {
     float half = 0.f;      // half her length
@@ -73,6 +90,7 @@ struct Cabin {
 
 // Without a waterline: in the frame of the boat herself, for the finishes that the harbour's shader draws.
 inline constexpr Cabin sportHouse{.express = true}, launchScreen{.open = 2}, galeHouse{.open = 3};
+inline constexpr Hull aircraft{4.2f, .18f, 1.3f}; // in the frame of her cabin (PilotHead::cabin)
 inline constexpr Hull bowrider{3.2f}, sport{4.6f}, angler{4.4f}, pilot{5.85f}, yacht{20.f};
 
 // The models under vessels/ by the boat they belong to. Their origin is where FleetBoat::origin puts it.
@@ -138,6 +156,18 @@ inline void finish(MaterialDesc& m, SurfaceId surface, const Hull& boat, std::st
     reach(m, boat);
 }
 inline void finish(MaterialDesc& m, SurfaceId surface, const Hull& boat) { finish(m, surface, boat, m.name); }
+
+inline void airframe(MaterialDesc& m, SurfaceId surface) {
+    const auto part = airframe(std::string_view(m.name));
+    if (part.where == Airframe::Leave || !surface || m.surface != SurfaceId{}) return;
+    if (part.where == Airframe::Inside) {
+        m = sheltered(std::move(m));
+        return;
+    }
+    m.surface = surface;
+    m.params[1] = {m.blend == quench::render::BlendMode::AlphaBlend ? paneCode : float(part.kind), part.both ? 1.f : 0.f, 0, 0};
+    m.params[2] = reach(aircraft);
+}
 
 // The colour of the sea in one number, six bits to a channel: exact also after the interpolation across a triangle.
 inline float packed(glm::vec3 tint) {

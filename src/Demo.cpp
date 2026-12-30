@@ -16,6 +16,7 @@
 #include <demo_bayshade_shaders.h>
 #include <demo_baywood_shaders.h>
 #include <demo_bridge_shaders.h>
+#include <demo_airframe_shaders.h>
 #include <demo_bulkhead_shaders.h>
 #include <demo_canopy_shaders.h>
 #include <demo_cay_shaders.h>
@@ -191,6 +192,7 @@ Result<void> DemoGame::init(App& app) {
     const auto inlay = solid(shaders::demo_inlay, "helm reflections", {}, 2);
     const auto cloth = solid(shaders::demo_sailcloth, "woven sails", {});
     const auto hull = solid(shaders::demo_hull, "wet boats", {});
+    const auto airframe = solid(shaders::demo_airframe, "wet aircraft", {});
     const auto bulkhead = solid(shaders::demo_bulkhead, "Mistral bulkhead", {});
     const auto cay = solid(shaders::demo_cay, "fading keys", {}, 5);
     const auto bay = solid(shaders::demo_bay, "great bay", {}, 5);
@@ -261,7 +263,7 @@ Result<void> DemoGame::init(App& app) {
     if (!surface) return Error{surface.error()};
     m_context.emplace(Context{app,  *m_renderer, checker, plants, canopy,     shore,      sand,  breaker,
                               wash, *surface,    bridge,  inlay,  cay,        garden,     cloth, bulkhead,
-                              hull, plume,       silt,    slam,    bay,     *woods, *woodShade, *hillGrass, *yard, *yardRig});
+                              hull, airframe,    plume,   silt,    slam,    bay,     *woods, *woodShade, *hillGrass, *yard, *yardRig});
     m_context->cruiserMenu = std::move(m_graphics);
     m_context->strategyWidth = m_flags.strategyWidth;
     m_context->detailHud = m_flags.fps;

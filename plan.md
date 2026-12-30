@@ -266,6 +266,7 @@ drives on the speedboat when sizing per-engine state and effects.
 
 - [ ] **Rain, runoff and working wipers across the fleet.** Squall 33, Angler, Sport Cruiser and Gale 38 have the running water, the wet view and the wipers,
   Jet 190 and Bowrider the water without wipers, which goes with [the gate in their windscreens](README.md#water-on-the-windscreen).
+  Cay 172 has [the water without wipers](README.md#water-on-the-windscreen), blown off by the slipstream.
   Bring them to the other boats one at a time, each with the [boat-water skill](.agents/skills/boat-water/SKILL.md) and a table in
   [`BoatGlass.h`](src/sections/BoatGlass.h). Drops stand on every boat in rain.
 

@@ -69,6 +69,10 @@ public:
         float runoff = 0;          // mm³/s that run over its upper edge at each of a few places
         float under = 1e9f;        // m up the pane: a roof that stands out over it keeps the rain off what lies higher
         P still{}, half{1, 1};     // where that air comes to rest, and from there to the edge of the whole front, m
+        float dries = 1.f;         // how fast it dries, against a boat in the sun
+        bool flies = false;        // an aircraft: the wind turns its streams round (run())
+        float fastest = 1.6f;      // m/s: no drop runs faster
+        float draws = 1.f;         // how much longer than on a boat the wet track behind a running drop shows
         // On bent glass both turn from place to place: by the metre across and up, how the part along x and the one
         // along y change.
         std::array<P, 2> pullTurns{}, windTurns{};
@@ -220,6 +224,7 @@ public:
     std::span<const Link> streams() const { return m_links; }
     std::span<const Cell> cells() const { return m_cells; }
     std::span<const float, bins> carried() const { return m_carried; }
+    float draws() const { return m_air.draws; }
     const Edge& edge() const { return m_edge; }
     int side() const { return m_side; }     // to which the blade pushes: 1 to starboard
     float sheet() const { return m_sheet; } // mm: a sea that has come over the bow, where it stands highest
@@ -279,7 +284,7 @@ private:
     std::vector<Link> m_links;
     std::vector<int> m_first, m_next; // the drops of each cell of the grid that finds neighbours
     std::vector<char> m_floods;       // the blocks of cells that a sea can reach in this tick
-    std::vector<int> m_firstLink, m_nextLink, m_moved;
+    std::vector<int> m_firstLink, m_nextLink, m_moved, m_broken;
     std::vector<float> m_flow;
     Edge m_edge{};
     std::array<float, bins> m_carried{};
@@ -767,7 +772,7 @@ private:
         const float middle = glm::length(air.at(.5f * (m_low + m_high)));
         const float tumbles = 1.f + .16f * std::sin(9.1f * m_time) + .11f * std::sin(23.7f * m_time + 1.3f);
         m_air = air;
-        const float dries = (.00625f + .0009f * middle) * tick;
+        const float dries = air.dries * (.00625f + .0009f * middle) * tick;
         run(air, tumbles * airy * airy * .6f * 1e-4f);
         // What lands shakes loose what hangs there (an estimate).
         const float shaken = 1.f - .4f * std::min((air.rain + air.spray) / .008f, 1.f);
@@ -833,6 +838,7 @@ private:
     void run(const Air& air, float push) {
         const std::size_t count = m_links.size();
         m_flow.assign(count, 0.f);
+        m_broken.clear();
         static const float keeps = std::exp(-tick / 1.6f), holds_ = std::exp(-tick / 5.f); // estimates
         for (std::size_t i = 0; i < count; ++i) {
             Link& l = m_links[i];
@@ -846,11 +852,17 @@ private:
             // Where a blade has just rubbed, the water lies flatter still.
             l.wide = std::max(full * (l.rim ? 1.45f : 1.f), l.wide * (l.rim ? holds_ : keeps));
             const P wind = air.at(l.at);
-            const P force =
-                air.pullAt(l.at) * (1e-3f * section) + wind * (glm::length(wind) * push * 1e3f * l.wide); // N/m
+            const P weight = air.pullAt(l.at) * (1e-3f * section),
+                    blown = wind * (glm::length(wind) * push * 1e3f * l.wide), force = weight + blown; // N/m
+            // In the wind of a flight a stream cannot stay as it lies: blown against its way or hard from the side it breaks
+            // up into drops, and those run the new way (an estimate of where it lets go).
+            const float along = glm::dot(force, l.way), aside = std::abs(force.x * l.way.y - force.y * l.way.x);
+            if (air.flies && (along < -.35f * tension * clings || aside > 1.2f * tension * clings) &&
+                glm::dot(blown, blown) > glm::dot(weight, weight))
+                m_broken.push_back(int(i));
             // A film runs with the square of its height, so a full stream runs fast and a thin one hardly.
             const float flat = full / std::max(l.wide, 1e-6f);
-            const float speed = std::clamp(48.f * glm::dot(force, l.way) * flat * flat, 0.f, 1.2f);
+            const float speed = std::clamp(48.f * along * flat * flat, 0.f, 1.2f);
             l.runs += (speed - l.runs) * .02f;
             // No more than a third in a tick, and its surface pulls it level. With more of either, full and empty
             // pieces take turns.
@@ -861,13 +873,11 @@ private:
                 m_flow[i] +=
                     to.seed == l.seed ? level : std::max(level, 0.f); // many may run into one and none draws from it
             }
-            // Across its way the edge holds it, but not everywhere as well. There it breaks out and runs down a new
-            // way.
-            const float side = std::abs(force.x * l.way.y - force.y * l.way.x);
+            // Across its way the edge holds it, but not everywhere as well. There it breaks out and runs down a new way.
             // Along the side of a wiped field the glass is dry on one hand: there the water keeps to its line.
             const bool weak =
                 l.rim != 1 && (patch(l.at * 15.f + 11.f) > (l.rim ? .5f : .72f) || (section > 8.f && chance() < .01f));
-            if (weak && side > (l.rim ? .6f : .85f) * tension * clings && !l.headed && l.volume > startsAt &&
+            if (weak && aside > (l.rim ? .6f : .85f) * tension * clings && !l.headed && l.volume > startsAt &&
                 m_drops.size() < most) {
                 const float part = .7f * l.volume;
                 l.volume -= part;
@@ -892,6 +902,12 @@ private:
                 l.waits = 0;
                 begin(int(i), part);
             }
+        }
+        for (const int i : m_broken) {
+            Link& l = m_links[std::size_t(i)];
+            if (l.volume <= 0 || m_drops.size() >= most) continue;
+            spawn(l.at, l.volume + l.waits);
+            l.volume = l.waits = 0;
         }
     }
     // A drop that runs on from the end of a stream.
@@ -941,7 +957,7 @@ private:
                                .16f * patch(d.at * 29.f + float(d.seed & 1023u)) * (.4f + .6f * loose);
             const P way = force / strong;
             goal = P(way.x * std::cos(turn) - way.y * std::sin(turn), way.x * std::sin(turn) + way.y * std::cos(turn)) *
-                   std::min((strong - hold) / (150e-6f * d.r), 1.6f);
+                   std::min((strong - hold) / (150e-6f * d.r), m_air.fastest);
         }
         d.way += (goal - d.way) * (strong > hold ? .212f : .5f); // in 35 and 12 ms
         if (goal == P(0) && glm::dot(d.way, d.way) < 4e-6f) d.way = P(0);
