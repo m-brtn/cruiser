@@ -804,6 +804,11 @@ in each ship carries two diffuse bounces from her ceiling lamps. Only the
 lamps emit light. Neither ship is selectable. The [traffic check](scenarios/isles_traffic.txt)
 visits both sides and takes Sport Cruiser alongside the ferry.
 
+Run `build/release/cruiser --view-daybreak --window 1440x810` to start in free flight off
+Daybreak's port bow. At 16:9 this matches the 65 mm Saltwind portrait and its sun direction.
+The ship stays at anchor in a light breeze. Drag with the left mouse button to look around,
+zoom with the wheel and press **U** to return to the Jet 190 beside the yard.
+
 The [lesser black-backed gulls](devlog/2026-12-30-yard-gulls.md) live in
 Free cruise in Great Bay. There are 20 around the yard, seven on the
 rocks south of the entrance and five on the north pier at the start of

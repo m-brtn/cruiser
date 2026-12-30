@@ -110,4 +110,26 @@ expect boat_x < -1835
 expect boat_x > -1839
 expect yard_can_moor == 0
 capture alongside.png
+
+# Match the Saltwind portrait at 16:9. U restores the Jet's chase camera at the yard.
+set cruise view-daybreak
+wait .35
+until bay_ready == 1 60
+expect free_flight == 1
+expect traffic_cat_lod == 0
+expect free_fov > 17.707
+expect free_fov < 17.708
+expect eye_height > 12.712
+expect eye_height < 12.714
+expect sun_elevation > 37.815
+expect sun_elevation < 37.817
+expect sun_azimuth > 66.320
+expect sun_azimuth < 66.322
+expect traffic_anchors == 0
+capture daybreak-bow.png
+tap U
+wait .2
+expect free_flight == 0
+expect boat_x > -2207
+expect boat_x < -2205
 quit

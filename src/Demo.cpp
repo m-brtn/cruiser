@@ -329,7 +329,8 @@ Result<void> DemoGame::init(App& app) {
                                                         : current().set(*m_context, "cruise", m_flags.cruise)))
             return Error{"Could not start the selected route"};
         m_showUi = false;
-        if ((m_flags.cruise == "yard" || m_flags.cruise == "cay172" || m_flags.cruise == "fastback") &&
+        if ((m_flags.cruise == "yard" || m_flags.cruise == "view-daybreak" ||
+             m_flags.cruise == "cay172" || m_flags.cruise == "fastback") &&
             !app.deterministic() && !app.mobile() && app.window())
             SDL_RaiseWindow(app.window());
     }
@@ -1263,6 +1264,7 @@ constexpr const char* kHelp =
     "  --helm                  start in the home lagoon at the cruiser's helm: the whole fleet, the town and the rescues\n"
     "  --fps                   start with the F3 readout, including FPS during live play\n"
     "  --yard                  start the Jet 190 outside Saltwind yard in Great Bay\n"
+    "  --view-daybreak         start in free flight off Daybreak's port bow (U returns to the Jet 190)\n"
     "  --isles                 Great Bay with the Jet 190, Angler, Bowrider, Sport Cruiser, Cay 172 or Squall 33\n"
     "                          (Start in the main menu goes here)\n"
     "  --menu                  open the main menu, also in a scripted run (without options the game opens it)\n"
@@ -1355,9 +1357,9 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
             flags.rayShadows = true;
         } else if (a == "--helm") {
             flags.helm = true;
-        } else if (a == "--yard") {
+        } else if (a == "--yard" || a == "--view-daybreak") {
             flags.section = "isles";
-            flags.cruise = "yard";
+            flags.cruise = a.substr(2);
         } else if (a == "--isles") {
             flags.section = "isles";
         } else if (a == "--tour") {

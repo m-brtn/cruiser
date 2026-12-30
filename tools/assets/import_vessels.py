@@ -1,23 +1,61 @@
 """Publish Saltwind's member meshes at their original waterline and LOD.
 
 Run with python3 tools/assets/import_vessels.py [path/to/Saltwind/Library].
+Use --traffic bay-sunreach [--check] to export or compare one traffic ship.
 SceneAssets transforms a model as a unit. Export each moving member with
 the catalog's own writer, preserving the common origin of its whole boat.
 """
+import argparse
 import json
 from pathlib import Path
 import sys
 from copy import deepcopy
 
-from traffic_lights import export_lights
+from traffic_lights import TRAFFIC, export_lights
 
 from rig_vessels import LUFFS, bind_bimini, bind_cord, bind_gate, bind_harness, bind_helm, bind_lanyard, bind_lashings, bind_rode, bind_sail, bind_tilt, bind_whips, bind_wipers, lead_with
 
 ROOT = Path(__file__).resolve().parents[2]
 DEST = ROOT / "assets_src/vessels"
-CATALOG = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT.parent / "saltmarsh/Library"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("library", type=Path, nargs="?", default=ROOT.parent / "saltmarsh/Library")
+parser.add_argument("--traffic", choices=TRAFFIC, help="only export this ship")
+parser.add_argument("--check", action="store_true", help="compare all four traffic GLBs without writing")
+args = parser.parse_args()
+if args.check and not args.traffic:
+    parser.error("--check needs --traffic and a catalog ID")
+CATALOG = args.library
 sys.path.insert(0, str(CATALOG.resolve()))
 import serve
+
+
+def traffic_files(key, check=False):
+    # One rigid instance per ship. Keep all nodes in the catalog GLB, including
+    # the housed anchor and any parked wipers, at their original offsets.
+    folder, _ = serve.archives[key]
+    with (folder / "meshes.bin").open("rb") as package:
+        if package.readline(80).startswith(b"version https://git-lfs.github.com/spec/"):
+            raise SystemExit(f"{folder}/meshes.bin is a Git LFS pointer. Run git lfs pull in Saltwind.")
+    if key == "bay-sunreach" and "bay-24-housed" not in serve.items[key]["members"]:
+        raise SystemExit(f"{folder} lacks Daybreak's housed anchor. Update the Saltwind checkout before importing.")
+    paths = []
+    for lod in range(4):
+        path = DEST / f"{key}-lod{lod}.glb"
+        data = serve.glb(key, lod)
+        if not path.exists() or path.read_bytes() != data:
+            if check:
+                raise SystemExit(f"{path.name} differs from {folder}")
+            path.write_bytes(data)
+        paths.append(path.relative_to(DEST.parent))
+    print(key, serve.items[key]["triangles"], folder)
+    return paths
+
+
+if args.traffic:
+    traffic_files(args.traffic, args.check)
+    if not args.check:
+        export_lights(DEST)
+    sys.exit(0)
 
 
 def shared_graphics(key, folder, archive):
@@ -113,7 +151,10 @@ outputs = []
 drives = {"sloop-22": "sloop-22-drive", "tiki-26": "tiki-drive", "bowrider": "bowrider-drive"}
 for key in ("sloop-22", "sloop-22-drive", "tiki-26", "tiki-drive", "jet-190", "spark", "thunder", "angler",
             "angler-drive", "sport-cruiser", "motor-yacht", "bowrider", "bowrider-drive", "pilot-boat",
-            "squall-33", "saltwind-400", "bay-sunreach", "ro-ro-channel"):
+            "squall-33", "saltwind-400", *TRAFFIC):
+    if key in TRAFFIC:
+        outputs.extend(traffic_files(key))
+        continue
     record = serve.items[key]
     members = record["members"]
     catalog_origin = record["origin"]

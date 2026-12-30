@@ -3839,6 +3839,52 @@ public:
     std::optional<FreeFlight> m_freeFlight;
     bool m_releaseFlightKeys = false;
 
+    void beginFreeFlight() {
+        m_freeFlight = FreeFlight{camera, camera.eye(), m_riderView, m_cockpit};
+        m_riderView = 0;
+        m_cockpit = false;
+        m_engineMenu.release();
+        m_pressedPads.fill(false);
+        camera.pitch = std::max(camera.pitch, camera.clearancePitch);
+        camera.clearancePitch = OrbitCamera{}.clearancePitch;
+        camera.up = {0, 1, 0};
+        camera.distance = 5.f;
+        camera.focusFar = true;
+        cameraCut = true;
+    }
+
+    void viewDaybreak() {
+        const auto& cat = bay::Yard::roadstead[1];
+        // Saltwind's Daybreak portrait, with the sun to port and slightly aft.
+        // Its elevation and bearing fall outside the game's daily arc.
+        m_night = false;
+        constexpr glm::vec3 sun(-.89f, -.12f, .697f); // starboard, forward, up in Blender
+        m_minute = -1;
+        m_elevation = glm::degrees(std::atan2(sun.z, std::hypot(sun.x, sun.y)));
+        m_azimuth = glm::degrees(std::atan2(sun.x, sun.y) - cat.yaw);
+        setLamps(false);
+        selectWeather(skyIndex("clear"));
+        // Keep ripples without pitching the hull away from the render's level waterline.
+        m_sea.preset = -1;
+        m_sea.wind = 1.45f;
+        m_sea.swell = 0.f;
+        applySea();
+
+        beginFreeFlight();
+        // The 65 mm lens uses the full 36 mm width at 16:9. The focus point
+        // in the GLB frame includes the exporter's 6.332 mm shift towards the bow.
+        constexpr float right = 1.145887f, forward = .381257f;
+        camera.target = {cat.at.x + right * std::cos(cat.yaw) - forward * std::sin(cat.yaw),
+                         m_desc.level + 2.98369f,
+                         cat.at.y - right * std::sin(cat.yaw) - forward * std::cos(cat.yaw)};
+        camera.yaw = cat.yaw + glm::radians(230.10438f);
+        camera.pitch = glm::radians(12.081994f);
+        camera.distance = 46.481305f;
+        camera.fovY = 2.f * std::atan(18.f * 9.f / (65.f * 16.f));
+        camera.minFovX = 0.f;
+        m_freeFlight->eye = camera.eye();
+    }
+
     void endFreeFlight() {
         if (!m_freeFlight) return;
         camera = m_freeFlight->previous;
@@ -3876,17 +3922,7 @@ public:
             if (!toggle || !m_helm || m_strategy || m_rescue || m_logbook.opened ||
                 m_harbourMenu.open || m_transfer.active() || m_drone || m_surveyCamera)
                 return false;
-            m_freeFlight = FreeFlight{camera, camera.eye(), m_riderView, m_cockpit};
-            m_riderView = 0;
-            m_cockpit = false;
-            m_engineMenu.release();
-            m_pressedPads.fill(false);
-            camera.pitch = std::max(camera.pitch, camera.clearancePitch);
-            camera.clearancePitch = OrbitCamera{}.clearancePitch;
-            camera.up = {0, 1, 0};
-            camera.distance = 5.f;
-            camera.focusFar = true;
-            cameraCut = true;
+            beginFreeFlight();
         } else if (toggle) {
             endFreeFlight();
             m_releaseFlightKeys = moving();
@@ -4242,7 +4278,8 @@ public:
     static bool startsScene(std::string_view flag) {
         constexpr std::string_view flags[]{"--menu",   "--isles",  "--helm",  "--strategy", "--saltbay", "--saltmarsh", "--bowrider",
                                            "--spark",  "--rescue", "--angler",  "--pilot",   "--thunder", "--squall",   "--jet",
-                                           "--sloop",  "--tiki",   "--fastback", "--cay172",  "--yacht",   "--yard"};
+                                           "--sloop",  "--tiki",   "--fastback", "--cay172",  "--yacht",   "--yard",
+                                           "--view-daybreak"};
         return std::ranges::find(flags, flag) != std::end(flags);
     }
 
@@ -6941,6 +6978,8 @@ public:
         if (name == "fleet_menu") return m_harbourMenu.open;
         if (name == "free_flight") return m_freeFlight.has_value();
         if (name == "free_fov") return glm::degrees(camera.fovY);
+        if (name == "sun_elevation") return m_elevation;
+        if (name == "sun_azimuth") return m_azimuth;
         if (name == "eye_height") return camera.eye().y - m_desc.level;
         if (name == "pause_menu") return m_menu->open;
         if (name == "fleet_transfer") return m_transfer.active();
@@ -8056,13 +8095,14 @@ public:
                 selectBoat(Vessel::Bowrider);
             else
                 return false;
-        } else if (name == "cruise" && value == "yard" && m_survey) {
+        } else if (name == "cruise" && (value == "yard" || value == "view-daybreak") && m_survey) {
             takeHelm(CruiserMenu::jet);
             setSea(0); // Calm for the close view from the Jet 190.
             m_boat.position = bay::Yard::quay + glm::vec2(104.f, 35.f);
             m_boat.yaw = glm::radians(90.f);
             moveHull();
             chaseView();
+            if (value == "view-daybreak") viewDaybreak();
         } else if (m_isles && (name == "cruise" || name == "model" || name == "storm")) {
             constexpr std::array<std::pair<std::string_view, int>, 7> crafts{{{"jet", CruiserMenu::jet},
                                                                                   {"angler", CruiserMenu::angler},

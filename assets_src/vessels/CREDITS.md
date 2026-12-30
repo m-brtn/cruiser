@@ -302,12 +302,17 @@ The compact joinery and locker plates share the charts of the
 
 ## Traffic ships
 
-The [Saltwind bay-traffic pack](https://github.com/m-brtn/saltmarsh/tree/d20078d9eb724f1653ebc0609d32103961e88160/Library/packs/bay-traffic)
-supplies Bay 24 **Daybreak** (`bay-sunreach`, SB 2451 SR) and Ro-Ro 67
-**Sound Runner** (`ro-ro-channel`, SB 6310 CF). Each ship retains all four
+The Saltwind bay-traffic pack supplies [Bay 24 **Daybreak**](https://github.com/m-brtn/saltmarsh/tree/a8c6dc039fac14c3f775e2a812d402b8917dc99a/Library/packs/bay-traffic)
+(`bay-sunreach`, SB 2451 SR) and [Ro-Ro 67 **Sound Runner**](https://github.com/m-brtn/saltmarsh/tree/d20078d9eb724f1653ebc0609d32103961e88160/Library/packs/bay-traffic)
+(`ro-ro-channel`, SB 6310 CF). Each ship retains all four
 authored levels, hull lettering and marine finishes. The [lamp list](traffic-lights.txt)
 uses the positions and directions in the GLB materials. The importer checks
 that they agree across all four levels.
+
+Daybreak's hull and housed bow anchor travel together in each GLB. To compare all
+four files with a Saltwind checkout, run
+`python3 -B tools/assets/import_vessels.py ../saltmarsh/Library --traffic bay-sunreach --check`.
+Omit `--check` to refresh that ship and the lamp list, then recalculate the saloon fields.
 
 The [saloon light fields](../../tools/assets/traffic_irradiance.py) in
 `materials/marine/traffic-*.png` store lighting calculated from these same

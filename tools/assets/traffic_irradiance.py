@@ -12,6 +12,7 @@ Each block of 32 columns along X is one horizontal slice, lowest first.
 import argparse
 import io
 import json
+from itertools import chain
 from pathlib import Path
 
 import numpy as np
@@ -19,7 +20,7 @@ from embreex.mesh_construction import TriangleMesh
 from embreex.rtcore_scene import EmbreeScene
 from PIL import Image
 
-from traffic_lights import fittings
+from traffic_lights import fittings, ship_translation
 
 ASSETS = Path(__file__).resolve().parents[2] / "assets_src"
 # Metres in the cooked model. Keep the two rooms either side of the solid
@@ -45,8 +46,7 @@ def hull(path):
     size = int.from_bytes(raw[12:16], "little")
     glb = json.loads(raw[20:20 + size])
     binary = memoryview(raw)[28 + size:]
-    node, = (n for n in glb["nodes"] if "mesh" in n)
-    translation = np.array(node["translation"], dtype="f")
+    translation = np.array(ship_translation(glb), dtype="f")
 
     def view(index):
         v = glb["bufferViews"][index]
@@ -75,7 +75,8 @@ def hull(path):
         return (base * [.2126, .7152, .0722] * (1 - pbr["metallicFactor"])).astype("f")
 
     geometry, albedo, enamel = [], [], []
-    for part in glb["meshes"][node["mesh"]]["primitives"]:
+    parts = (glb["meshes"][node["mesh"]]["primitives"] for node in glb["nodes"] if "mesh" in node)
+    for part in chain.from_iterable(parts):
         material = glb["materials"][part["material"]]
         if material.get("alphaMode") == "BLEND":
             continue  # Escaping rays pass through the windows.

@@ -46,7 +46,7 @@ public:
         // Only opaque surfaces receive the saloon field. The glazing keeps its
         // own reflection and transmission, including the view out the far side.
         if (name == "Traffic / Dry cabin" || name == "Traffic / Painted plate" ||
-            name == "Traffic / Nonslip deck" || name == "Daybreak / Enamel") {
+            name == "Traffic / Nonslip deck" || name == "Traffic / Working decks" || name == "Daybreak / Enamel") {
             material.surface = sand;
             material.waterLight = false;
             material.textures[3] = field;
