@@ -813,4 +813,12 @@ set(cruiser_vessels
     vessels/saltwind-400-prop-left-lod1.glb
     vessels/saltwind-400-prop-left-lod2.glb
     vessels/saltwind-400-prop-left-lod3.glb
+    vessels/bay-sunreach-lod0.glb
+    vessels/bay-sunreach-lod1.glb
+    vessels/bay-sunreach-lod2.glb
+    vessels/bay-sunreach-lod3.glb
+    vessels/ro-ro-channel-lod0.glb
+    vessels/ro-ro-channel-lod1.glb
+    vessels/ro-ro-channel-lod2.glb
+    vessels/ro-ro-channel-lod3.glb
 )

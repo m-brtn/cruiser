@@ -452,7 +452,7 @@ shots play. The chart uses a short moving dissolve.
   Square or **X** opens **Layers**. Move with the D-pad, toggle with Cross or **A** and close with Circle or **B**.
   Press Circle or **B** to return home. Move up to **Start** and press Cross or **A** to launch.
   The preview checks for two metres of surveyed water up to 18 metres either side of the centre and leaves a buffer
-  around the pier, bridge, yard, rocks and buoys. These margins are estimates for the entire fleet. The floatplane
+  around the pier, bridge, yard, anchored ships, rocks and buoys. These margins are estimates for the entire fleet. The floatplane
   still needs a clear takeoff run in the chosen direction.
 - **Customize** in Select Scene opens **Conditions**. Choose Day, Dawn, Sunset, Night or Storm.
   The five symbols select presets. The live sea behind the controls shows the light, sky and waves
@@ -788,6 +788,15 @@ look left along the inside edge of the pier. The nearest gulls look up,
 then leave in small groups as the bow closes. They can come down on
 the water, on another part of the pier, on a jib or on a shed. To watch
 without disturbing them, press **U** and use the mouse wheel.
+
+From the Jet 190's starting position, look back out to sea on about **065°**.
+The blue and yellow **Sound Runner** (Ro-Ro 67) lies to the left of the
+white excursion catamaran **Daybreak** (Bay 24). Both are about 500 m from
+the quay. They ride the waves at fixed positions and appear on the nearby
+helm chart. At night look for two white anchor lights on the ferry and one
+on the catamaran. Come alongside to see the warm lights in the saloons,
+passages and stairways. Neither ship is selectable. The [traffic check](scenarios/isles_traffic.txt)
+visits both sides and takes Sport Cruiser alongside the ferry.
 
 The [lesser black-backed gulls](devlog/2026-12-30-yard-gulls.md) live in
 Free cruise in Great Bay. There are 20 around the yard, seven on the

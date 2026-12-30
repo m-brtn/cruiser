@@ -1,0 +1,97 @@
+# Two stationary Saltwind ships off the yard. Keep the player's boat across
+# the bay while the camera approaches and crosses the anchorage.
+section isles
+set warm_engines 1
+windows off
+set cruise day
+set helm_hud 0
+set manual_graphics on
+set quality high
+set scale 1
+set aa taa
+set sky clear
+set clouds off
+set time_of_day 9
+set sea calm
+set wind 0
+set swell 0
+set drone -610,18,-2893,270,-.5,50
+wait .15
+until assets_loading == 0 60
+until bay_ready == 1 60
+expect fleet_route == 0
+expect yard_boats == 9
+expect traffic_ferry_lod == 3
+expect traffic_cat_lod == 3
+expect traffic_anchors == 0
+capture approach.png
+
+# The free camera's yard shortcut, looking back out across the bay.
+set drone -2212,34,-2666,59,-3.3,50
+wait .15
+until bay_ready == 1 60
+expect traffic_ferry_lod == 2
+expect traffic_cat_lod == 3
+capture from-yard.png
+set wind 4
+set swell .17
+set drone -1980,14,-2798,58,-3,43
+wait .35
+expect traffic_ferry_lod == 1
+expect traffic_cat_lod == 2
+capture anchorage.png
+
+set wind 0
+set swell 0
+set drone -1800.29,11.07,-2974.7,240,-3,44
+wait .32
+expect traffic_ferry_lod == 0
+capture sound-runner.png
+set drone -1899.71,11.07,-2917.3,60,-3,44
+wait .3
+capture sound-runner-starboard.png
+
+set drone -1756.48,5.4,-2857.64,254,-1,50
+wait .22
+expect traffic_cat_lod == 1
+set drone -1791.085,5.4,-2847.718,254,-4,36
+wait .32
+expect traffic_cat_lod == 0
+capture daybreak.png
+set drone -1844.915,5.4,-2832.282,74,-4,36
+wait .3
+capture daybreak-starboard.png
+
+set time_of_day 22
+wait .6
+expect traffic_anchors == 3
+capture daybreak-night.png
+set drone -1899.71,11.07,-2917.3,60,-3,44
+wait .4
+capture sound-runner-night.png
+set drone -1980,14,-2798,58,-3,43
+wait .25
+expect traffic_anchors == 3
+capture anchorage-night.png
+
+# Approach the ferry's port side under power. The solid stays on station.
+set time_of_day 10
+set drone off
+set boat_x -1826.62
+set boat_z -2959.5
+set boat_yaw 120
+set rider_view 1
+wait .5
+expect traffic_anchors == 0
+expect yard_depth > 10
+until express_live == 1 5
+expect express_echoes == 2
+set rider_view 0
+down W
+wait 4.5
+up W
+expect boat_x < -1835
+expect boat_x > -1839
+expect yard_can_moor == 0
+capture alongside.png
+quit

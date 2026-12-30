@@ -702,6 +702,12 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 
 ## Saltwind yard
 
+- Keep the two stationary traffic ships in `Yard::roadstead` separate from selectable craft.
+  Use the four Saltwind cuts, the catalog waterline and the lamps in the model's frame.
+  After a new export run `python3 -B tools/assets/traffic_lights.py` if importing the GLBs
+  separately. Check the contact boxes in `Yard::load`, the menu departure clearance and
+  the two helm chart contacts. Run `isles_traffic` and inspect both sides, the waterline
+  and the white anchor lights from the yard and close up.
 - Inspect the yard in Free cruise with the [free camera](README.md#free-camera). Press U, then Y in the great bay.
   Check the approach, close detail and the waterline in the game. Keep visibility and streaming tied to the eye
   even when the boat is across the bay. Esc and P open the menu. Resume keeps the flying eye in place.

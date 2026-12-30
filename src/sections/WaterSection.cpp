@@ -107,6 +107,7 @@
 #include "StrategyGroves.h"
 #include "StrategyHorizon.h"
 #include "StrategyShelf.h"
+#include "TrafficLights.h"
 #include "TwinDrive.h"
 #include "VehicleAudio.h"
 #include "YachtRide.h"
@@ -920,6 +921,8 @@ public:
                 const bool moving = path.starts_with("yard/yard-flag-lod") || path.starts_with("yard/yard-line-lod");
                 return m_yard.finish(material, moving ? yardRig : yard, aggregate);
             }
+            if (path.starts_with("vessels/ro-ro-channel-") || path.starts_with("vessels/bay-sunreach-"))
+                return TrafficLights::finish(material, surface);
             if (surface && path.starts_with("vessels/jet-190-hull-") &&
                 (material.name == "Cruiser / Bluefin" || material.name == "Cruiser / Gelcoat")) {
                 material.surface = surface;
@@ -5056,6 +5059,7 @@ public:
                         if (!openSea()) updateHardwoodWind();
                         m_scene->setWater(m_desc);
                         shadeBoats();
+                        if (m_bay) floatTraffic(bayView(c));
                         updateBeacon();
                     }
                     return;
@@ -5227,6 +5231,7 @@ public:
             const auto view = bayView(c);
             m_bay->update(view);
             m_summits.update(*m_scans, view, m_lampsOn, sectionTime);
+            floatTraffic(view);
         }
         if (m_baySward) m_baySward->update(bayView(c));
         growBay(c, m_freeze || cameraCut ? 0.f : float(std::min(frameDt, .1)));
@@ -6726,6 +6731,9 @@ public:
         if (name == "yard_visible") return m_yard.visible;
         if (name == "yard_staged") return m_yard.staged;
         if (name == "summit_lights") return m_summits.lights();
+        if (name == "traffic_ferry_lod") return m_traffic[0].lod;
+        if (name == "traffic_cat_lod") return m_traffic[1].lod;
+        if (name == "traffic_anchors") return m_traffic[0].lights.lit + m_traffic[1].lights.lit;
         if (name == "yard_lit") return m_yard.lit;
         if (name == "yard_glints") return m_yard.glints;
         if (name == "yard_pools") return m_yard.pools;
@@ -8292,6 +8300,7 @@ public:
         m_bayBodies.reset();
         m_yard = {};
         m_yardSport.clear();
+        m_traffic = {};
         m_planeStruck = false;
         m_palmWind.clear();
         m_canopyMotion = {};
@@ -8997,6 +9006,8 @@ private:
                     targets.add(b.at);
         for (const auto& shipAtPier : m_yardSport)
             if (shipAtPier.rise == 0) targets.add(shipAtPier.boat.position);
+        if (m_survey)
+            for (const auto& ship : bay::Yard::roadstead) targets.add(ship.at);
         if (!display.chart(
                 *m_scene, at, m_desc.level, [this](glm::vec2 p) { return bottomAt(p); }, targets, m_yard.wharves,
                 sectionTime))
@@ -9529,7 +9540,47 @@ private:
     std::vector<YardSport> m_yardSport;
     MaterialId m_calmLanding{};
 
+    // One rigid Saltwind member per ship. No player route, engines or crew.
+    struct TrafficShip {
+        Floater boat;
+        std::array<std::array<ModelInstanceId, 1>, 4> cuts{};
+        int lod = -1;
+        TrafficLights lights;
+    };
+    std::array<TrafficShip, bay::Yard::roadstead.size()> m_traffic;
+
+    void floatTraffic(const bay::View& view) {
+        for (std::size_t i = 0; i < m_traffic.size(); ++i) {
+            auto& ship = m_traffic[i];
+            auto& boat = ship.boat;
+            place(boat);
+            // The common cuts are spaced for a 12 m boat. Match its projected length
+            // even when zooming in from the other side of the bay.
+            const float distance = glm::distance(view.eye, glm::vec3(boat.transform[3]));
+            const float range = distance * (6.f / boat.halfLength) * (900.f / view.pixelScale);
+            const bool changed = FleetBoat::selectLevel(*m_scans, ship.cuts, range, ship.lod);
+            if (ship.lod < 0) continue;
+            const auto id = ship.cuts[ship.lod][0];
+            // Keep the pivot of the wave motion at the load waterline.
+            const auto pose = glm::translate(boat.transform, glm::vec3(0, -bay::Yard::roadstead[i].draft, 0));
+            ship.lights.update(*m_scene, pose, view.eye, m_lampsOn);
+            m_scans->setInstanceColor(id, glm::vec4(1), ship.lights.custom);
+            m_scans->setTransform(id, pose, changed || cameraCut);
+            if (changed) m_scans->setVisible(id, true);
+        }
+    }
+
     Result<void> buildYardFleet(Scene& scene, SurfaceId surface) {
+        for (std::size_t i = 0; i < m_traffic.size(); ++i) {
+            const auto& berth = bay::Yard::roadstead[i];
+            auto& ship = m_traffic[i];
+            ship.boat = {.position = berth.at, .yaw = berth.yaw, .halfLength = berth.half.y, .halfWidth = berth.half.x};
+            for (std::size_t lod = 0; lod < ship.cuts.size(); ++lod) {
+                auto model = m_scans->loadModel(std::format("vessels/{}-lod{}.qmodel", berth.model, lod));
+                ship.cuts[lod][0] = m_scans->addModel(std::move(model), glm::mat4(1), false);
+            }
+            if (auto result = ship.lights.load(scene, berth.model); !result) return result;
+        }
         if (m_yard.boats.empty()) return {};
         const std::array sides{scene.addMaterial(navigationLens(0, false)),
                                scene.addMaterial(navigationLens(1, false))};
@@ -15699,7 +15750,11 @@ private:
 
 // Keep the initial hull clear of installations which do not appear in the depth grid.
 bool clearDeparture(glm::vec2 at, int scene) {
-    if (scene == 0) return glm::distance(at, bay::Yard::quay) > 180.f;
+    if (scene == 0) {
+        for (const auto& ship : bay::Yard::roadstead)
+            if (glm::distance(at, ship.at) < glm::length(ship.half) + 18.f) return false;
+        return glm::distance(at, bay::Yard::quay) > 180.f;
+    }
     if (scene != 2) return true;
     const auto pier = WaterSection::kPierFoot;
     if (glm::distance(at, glm::vec2(pier.x, glm::clamp(at.y, pier.z - Pier::length, pier.z))) < 20.f) return false;

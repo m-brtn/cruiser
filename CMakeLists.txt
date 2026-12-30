@@ -105,7 +105,8 @@ set(finish_data materials/marine/helm_express_transfer.png materials/marine/helm
                   materials/wood_mr.jpg materials/wood_normal.jpg
                   materials/foliage_normal.jpg
                   strand/great-bay-ground.png strand/great-bay-relief.png)
-set(finish_files yard/yard.txt yard/CREDITS.md vessels/CREDITS.md strand/placement.txt strand/tern-spit.txt strand/CREDITS.md
+set(finish_files yard/yard.txt yard/CREDITS.md vessels/CREDITS.md vessels/traffic-lights.txt
+          strand/placement.txt strand/tern-spit.txt strand/CREDITS.md
           strand/lagoon-garden.txt strand/tern-garden.txt strand/trial-ledge.txt strand/great-bay.survey
           strand/great-bay.plants
           aircraft/CREDITS.md materials/CREDITS.md saltmarsh/House-Credits.md vegetation/CREDITS.md
@@ -113,7 +114,8 @@ set(finish_files yard/yard.txt yard/CREDITS.md vessels/CREDITS.md strand/placeme
 set(profile "${CMAKE_CURRENT_SOURCE_DIR}/assets_src/materials/marine/bindings.txt")
 set(cook_options)
 if(CRUISER_ISLES)
-    list(FILTER cruiser_vessels INCLUDE REGEX "^vessels/(jet-190|angler|sport-cruiser|bowrider)-")
+    set(isles_vessels "^vessels/(jet-190|angler|sport-cruiser|bowrider|ro-ro-channel|bay-sunreach)-")
+    list(FILTER cruiser_vessels INCLUDE REGEX "${isles_vessels}")
     # The yacht finishes stay: the Sport Cruiser and the helms share them.
     set(unused "materials/(plaster|limestone|wood|foliage)|marine/(sloop|tiki|mistral|cedar|helm_yacht|marine_joinery|marine_locker|marine_rivaro_sail|marine_squall|marine_saltwind400|marine_pilot_)|great-bay-(plants|relief)")
     list(FILTER finish_colors EXCLUDE REGEX "${unused}")
@@ -122,7 +124,7 @@ if(CRUISER_ISLES)
     list(FILTER finish_data EXCLUDE REGEX "${unused}")
     list(FILTER finish_files EXCLUDE REGEX "-garden|tern-spit|trial-ledge")
     # Keep the slots of the packed models, the tool rejects any others.
-    file(STRINGS "${profile}" slots REGEX "^vessels/(jet-190|angler|sport-cruiser|bowrider)-")
+    file(STRINGS "${profile}" slots REGEX "${isles_vessels}")
     list(JOIN slots "\n" slot_lines)
     set(profile "${CMAKE_CURRENT_BINARY_DIR}/bindings.txt")
     file(CONFIGURE OUTPUT "${profile}" CONTENT "@slot_lines@\n" @ONLY)
@@ -872,7 +874,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/isles_gulls_mobile)
     set_tests_properties(isles_gull_watch isles_gull_watch_mobile isles_gulls_mobile
         PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
-    foreach(view isles_squall isles_slam isles_free_flight isles_summits isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
+    foreach(view isles_squall isles_slam isles_free_flight isles_summits isles_traffic isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
                  isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
                  isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers isles_cay_rain
                  isles_gulls isles_gull_weather isles_left_at_anchor)

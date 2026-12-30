@@ -197,6 +197,8 @@ drives on the speedboat when sizing per-engine state and effects.
   and open water. Players cannot take the helm or issue orders to these boats.
   - [ ] Give each boat successive destinations. Reuse the [automatic pilots](README.md#boat-navigation)
     to clear shoals and moored boats and avoid collisions with the player and other traffic.
+  - [x] Place the first two [Saltwind traffic models](assets_src/vessels/CREDITS.md#traffic-ships)
+    at [fixed anchorages off the yard](scenarios/isles_traffic.txt).
   - [ ] Use [Saltwind models](AGENTS.md#model-sourcing) with less detail than the
     playable boats. Keep traffic out of the boat selector and the player’s fleet.
   - [ ] Keep bow waves, wakes and visible spray. Follow each hull’s speed, turns and

@@ -299,3 +299,12 @@ The [Sloop 22](https://github.com/m-brtn/saltmarsh/tree/e3a0ca29a69e718d4280ed69
 cockpit includes the fitted companionway, locker lids and two stowed sheets.
 The compact joinery and locker plates share the charts of the
 [marine masters](../materials/CREDITS.md#shared-marine-finishes).
+
+## Traffic ships
+
+The [Saltwind bay-traffic pack](https://github.com/m-brtn/saltmarsh/tree/d20078d9eb724f1653ebc0609d32103961e88160/Library/packs/bay-traffic)
+supplies Bay 24 **Daybreak** (`bay-sunreach`, SB 2451 SR) and Ro-Ro 67
+**Sound Runner** (`ro-ro-channel`, SB 6310 CF). Each ship retains all four
+authored levels, hull lettering and marine finishes. The [lamp list](traffic-lights.txt)
+uses the positions and directions in the GLB materials. The importer checks
+that they agree across all four levels.

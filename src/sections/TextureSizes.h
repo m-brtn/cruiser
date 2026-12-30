@@ -23,7 +23,8 @@ inline bool lettered(std::string_view path) {
                                 "marine/marine_squall_faces_a.", "marine/marine_squall_marks_a.", "marine/marine_saltwind400_a.",
                                 "materials/registrations.", "liveries/pilot-sign.", "marine/marine_pilot_tach.",
                                 "marine/marine_pilot_chart.", "aircraft/Cay172Flight_4.", "aircraft/Cay172Flight_9.",
-                                "vessels/spark-bars-lod0_4"};
+                                "vessels/spark-bars-lod0_4", "vessels/ro-ro-channel-lod0_0.",
+                                "vessels/bay-sunreach-lod0_0."};
     return std::ranges::any_of(sheets, [&](std::string_view sheet) { return path.find(sheet) != path.npos; });
 }
 
