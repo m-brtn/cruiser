@@ -1,6 +1,6 @@
 # Cruiser: Saltbay
 
-Cruiser: Saltbay is a coastal boating game built on [Quench 0.47.1](https://github.com/m-brtn/Quench/releases/tag/v0.47.1).
+Cruiser: Saltbay is a coastal boating game built on [Quench](https://github.com/m-brtn/Quench/commit/872e02ebc6bd684a892850081faa0e7fb1f46a8e) with the lighting updates after 0.47.1.
 Cruise a [great bay](#great-bay) under wooded mountains, fly the Cay 172 over the ridges or direct the fleet from the chart.
 
 [Try the WebGPU boating demo](https://m-brtn.github.io/Quench/?--helm) ·
@@ -822,7 +822,14 @@ In the matching Cycles scene use one Sun with energy 6.1, linear colour (1, .861
 angle .018 radians and rays along (.89, .12, −.697) in the ship's starboard, forward and up axes.
 Use a uniform World with linear colour (.1351764, .24856257, .4448768) and strength 1.
 Set exposure to −.33 EV. Disable any driver on the Background colour before setting it.
-The [comparison notes](devlog/2026-12-30.md#daybreak-in-controlled-light) describe what still differs.
+The [lighting setup](devlog/2026-12-30.md#daybreak-in-controlled-light) and
+[shadow comparison](devlog/2026-12-30.md#daybreak-shadows-and-glazing) give the measurements.
+Look at the two handles over the windscreen, the seats through the side windows and the water
+between the bows. The [distance check](scenarios/isles_daybreak_distance.txt) uses the same
+command with `--frame-size 1920x1080` and `--script scenarios/isles_daybreak_distance.txt`
+on native Metal with ray queries. It changes the lens in place, then moves out to 174 m
+and 500 m. Compare the four model levels on the way out with traced shadows and on the
+way back with shadow maps.
 
 The [lesser black-backed gulls](devlog/2026-12-30-yard-gulls.md) live in
 Free cruise in Great Bay. There are 20 around the yard, seven on the
@@ -1468,6 +1475,16 @@ on the same paused view. Press **T** in Graphics or while driving. The header sh
 average frame time. At the helm, press **F3** to show FPS. **RT** beside it means traced shadows are active.
 Allow a second for the average to settle after switching. The game remembers this choice
 independently of the preset. The switch is unavailable on backends without ray queries.
+
+With **Ray shadows** on, the size of a rendered pixel helps determine how close the
+sun's rays start to the surface. Look for shadows from small handles when zooming in.
+**Shadows** controls the resolution of shadow maps. Mesh detail follows the size
+of the object on screen in either mode.
+
+With **Ray shadows** on or **Indirect light → Full**, nearby water checks how much
+sky a hull, deck or pier hides. The effect fades between 60 and 80 m. The window
+material on the two anchored ships keeps the clear part distinct from its printed
+border in every mode.
 
 To compare reflections, pause at **Saltbay**, select **Graphics → Water → Medium** or **High**,
 then cycle **Reflections** between **Off** (sky only), **SSR** (screen space) and **RT + SSR**.

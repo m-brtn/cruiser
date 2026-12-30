@@ -1,0 +1,71 @@
+# Optional native Metal check at 1920 x 1080. Keep the same light and bearing as
+# isles_daybreak.txt. Change only the lens, then move back along the view axis.
+section isles
+windows off
+set cruise view-daybreak
+set helm_hud 0
+set manual_graphics on
+set scale 1
+set tone agx
+set eye_adaptation 0
+set vignette 0
+set sun_glare 0
+set bloom off
+set dither off
+set sharpen 0
+set clouds off
+set caustics off
+set sun_shadows rt
+set shadow_softness 1
+set shadow_rays 4
+set indirect gather
+set indirect_range 80
+set portrait_light both
+until assets_loading == 0 60
+until bay_ready == 1 60
+wait .55
+expect lamps == 0
+expect sun_shadows == 1
+expect indirect == 5
+expect traffic_cat_lod == 0
+capture tele.png
+
+# The 65 mm portrait and a 65 degree vertical field of view share the same eye.
+set drone -1777.4406,12.71275,-2820.90646,-66.10438,-12.08199,65
+wait .65
+expect camera_yaw > 66.10
+expect camera_yaw < 66.11
+expect traffic_cat_lod == 1
+capture wide.png
+set drone -1663.43472,39.40385,-2770.39644,-66.10438,-12.08199,65
+wait .65
+expect traffic_cat_lod == 2
+capture distant.png
+set drone -1371.98008,107.63932,-2641.26817,-66.10438,-12.08199,65
+wait .65
+expect traffic_cat_lod == 3
+capture far.png
+
+# Approach with cascades. The selected model should still follow projected size.
+set sun_shadows maps
+wait .55
+expect sun_shadows == 0
+expect cascades > 0
+expect traffic_cat_lod == 3
+capture far-maps.png
+set drone -1663.43472,39.40385,-2770.39644,-66.10438,-12.08199,65
+wait .65
+expect traffic_cat_lod == 2
+capture distant-maps.png
+set drone -1777.4406,12.71275,-2820.90646,-66.10438,-12.08199,65
+wait .65
+expect traffic_cat_lod == 1
+capture wide-maps.png
+set drone -1777.4406,12.71275,-2820.90646,-66.10438,-12.08199,17.707535
+wait .65
+expect free_fov > 17.707
+expect free_fov < 17.708
+expect sun_shadows == 0
+expect traffic_cat_lod == 0
+capture tele-maps.png
+quit

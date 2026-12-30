@@ -42,6 +42,8 @@ public:
             return;
         }
         gloss::finish(material);
+        // Saltwind's bay-glass texture uses alpha 0.4 for clear laminate and 1 for the ceramic border.
+        if (name == "Traffic / Glazing") material.paneOpacity = .4f;
         if (name == "Traffic / Seat shell") material.waterLight = false;
         // Only opaque surfaces receive the saloon field. The glazing keeps its
         // own reflection and transmission, including the view out the far side.

@@ -718,6 +718,12 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   After geometry, finish or lamp changes, rebuild the saloon fields with the command in
   `tools/assets/traffic_irradiance.py` and repeat it with `--check`. Keep the room bounds
   and the inboard ceiling tint in `sand.hlsl` in step with the bake.
+- On the traffic ships keep the clear alpha of Saltwind's `bay-glass` texture in
+  `TrafficLights::finish` as `MaterialDesc::paneOpacity`. Check the clear part and
+  the printed edge together. Run `isles_daybreak` at 3840 × 2160 for the two handles
+  over the windscreen, the view through the side windows, seat backs and the gap
+  between the hulls. Compare the same camera at a wider angle as well. The four
+  supplied levels follow projected size, so fine shadows can disappear with distance.
 - Inspect the yard in Free cruise with the [free camera](README.md#free-camera). Press U, then Y in the great bay.
   Check the approach, close detail and the waterline in the game. Keep visibility and streaming tied to the eye
   even when the boat is across the bay. Esc and P open the menu. Resume keeps the flying eye in place.
