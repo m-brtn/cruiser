@@ -1,0 +1,59 @@
+# The searchlights of Gale 38 have one switch, at both helms and by day too. Her floodlights and the lamps in the cabin
+# come on with the other lamps at night. Look at the captures: the light starts at the lenses, two beams stand in the
+# mist, none of the light of the decks falls inside and none of the cabin's on the side decks.
+section water
+set warm_engines 1
+windows off
+set helm 1
+set clouds off
+set dither 0
+set cruise pilot
+until fleet_ready == 1 32
+until console_ready == 1 32
+until pilot_finishes_ready == 1 32
+until assets_loading == 0 60
+set sea calm
+set wind 0
+set swell 0
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set time_of_day 14
+set rider_view 1
+wait .5
+expect boat_lamps == 0
+expect searchlight == 0
+tap N
+wait .3
+expect searchlight == 1
+set rider_view 3
+wait .3
+tap N
+wait .3
+expect searchlight == 0
+set time_of_day 22
+wait .5
+expect boat_lamps == 63
+expect searchlight == 0
+set follow 0
+set rider_view 0
+camera 250 10 6 -61 2 -520
+wait .4
+capture deck.png
+camera 180 8 2 -60 1.9 -519.3
+wait .4
+capture cabin.png
+set sky mist
+tap N
+wait .5
+expect searchlight == 1
+camera 215 12 13 -60 2 -520
+wait .4
+capture beams.png
+camera 20 14 16 -60 3 -524
+wait .4
+capture ahead.png
+tap N
+wait .3
+expect searchlight == 0
+quit

@@ -17,8 +17,8 @@ struct PilotDrive {
     using Dynamics = quench::BoatDynamics;
     static constexpr unsigned count = 2;
     static constexpr float side(unsigned i) { return i == 0 ? -1.f : 1.f; }
-    static constexpr V hub(unsigned i) { return {side(i) * 1.08f, -.965f, 4.32f}; }
-    static constexpr V stock(unsigned i) { return {side(i) * 1.08f, -.57f, 4.86f}; }
+    static constexpr V hub(unsigned i) { return {side(i) * .760f, -.740f, 5.000f}; }
+    static constexpr V stock(unsigned i) { return {side(i) * .760f, -.366f, 5.400f}; }
     // The outlet stands on a swept and raked transom wing. Wet the centre
     // of the slash-cut lip, 29 mm out from its bedding plane.
     static V exhaustAxis(unsigned i) { return glm::normalize(V(side(i) * .218f, -.096f, 1)); }
@@ -32,7 +32,7 @@ struct PilotDrive {
     // reaches full draft. Both the seabed and the sea use these sections.
     static constexpr std::array<V, 8> keel{{
         {0, -.316f, -3.988f}, {0, -.831f, -3.15f}, {0, -.910f, -1.20f}, {0, -.898f, .62f},
-        {0, -.848f, 2.40f}, {0, -draft, 3.336f}, {0, -draft, 4.18f}, {0, -.679f, 5.55f},
+        {0, -.848f, 2.40f}, {0, -draft, 3.500f}, {0, -draft, 4.360f}, {0, -.679f, 5.55f},
     }};
     // Effective six-station depth fitted to the transverse restoring moment
     // of the model at its waterline. The skeg lies well below these stations.
@@ -56,7 +56,7 @@ struct PilotDrive {
     // The shallow fin below the vee has less lift per unit area than the
     // high-aspect foil in BoatDynamics. Estimate an end plate at the hull
     // and use the Fujii lift slope for the mirrored fin at small angles.
-    static constexpr float skegArea = .761f, span = .51f;
+    static constexpr float skegArea = .706f, span = .518f;
     static constexpr float aspect = 2.f * span * span / skegArea;
     static constexpr float skegLift = 6.13f * aspect / (aspect + 2.25f);
     static constexpr float foilArea = skegArea * skegLift / 5.2f;
@@ -64,13 +64,13 @@ struct PilotDrive {
     static void install(Dynamics& b, float hullCentre) {
         // Loaded displacement from the model's submerged volume in seawater.
         // Drag, dynamic support and effective draft of the vee are estimates.
-        b.mass = 13750.f;
+        b.mass = 13500.f;
         b.hulls.push_back({{0, -hullCentre, 0}, 9.97f, 3.68f, vee, .0845f, 11.6f});
         for (unsigned i = 0; i < count; ++i) {
-            b.foils.push_back({stock(i) + V(0, -.319f - hullCentre, .140f), .3134f, .51f});
+            b.foils.push_back({stock(i) + V(0, -.352f - hullCentre, .140f), .346f, .51f});
             b.drives.push_back({.outlet = hub(i) - V(0, hullCentre, 0), .diameter = diameter});
         }
-        b.foils.push_back({{0, -1.0115f - hullCentre, 3.684f}, foilArea});
+        b.foils.push_back({{0, -1.009f - hullCentre, 3.837f}, foilArea});
     }
 
     void control(Dynamics& b, float dt, float lever, float speed) {

@@ -860,7 +860,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     set_tests_properties(tern_spit PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     foreach(view water water_fleet water_outboard water_drives water_triple water_planing water_wash water_capsize water_craft
             water_materials water_hud water_controls water_pilot_views water_pilot_console water_pilot_rig water_pilot_surfaces
-            water_pilot_equipment
+            water_pilot_equipment water_pilot_lamps
             water_transom water_shaftlines water_express
             water_instruments water_displays water_dials water_seats water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
             water_rig water_eelgrass water_turbo water_deflector water_slow_turn water_dry_prop water_astern water_heel water_roof

@@ -95,9 +95,11 @@ inline void helmDisplay(const hud::Readout& d, float speed, float yaw, float rol
         d.label(0, extra, 15, paper,
                 std::format("{}{}", state, mobile ? "" : lid.open ? "     G  Close" : "     G  Open"));
     }
-    if (craft.type == FleetBoat::Squall && !mobile && (std::abs(speed) < 2.5f || craft.lamps.search))
-        d.label(0, extra - (showingLid ? 44 : 22), 15, paper,
-                craft.lamps.search ? "Searchlight on     N  Off" : "Searchlight off     N  On");
+    // Gale 38 has a pair of them and no hatch.
+    const bool pair = craft.type == FleetBoat::Pilot;
+    if ((craft.type == FleetBoat::Squall || pair) && !mobile && (std::abs(speed) < 2.5f || craft.lamps.search))
+        d.label(0, extra - (pair ? 0 : showingLid ? 44 : 22), 15, paper,
+                std::format("Searchlight{} {}", pair ? "s" : "", craft.lamps.search ? "on     N  Off" : "off     N  On"));
     // Her anchor, for as long as she lies to it or could, and why not for a moment after the key.
     const auto& gear = craft.anchor;
     const bool lyingTo = !gear.stowed() || gear.down;

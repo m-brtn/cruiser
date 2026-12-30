@@ -15,10 +15,10 @@ inline LightDesc deckLamp(HarbourBoat::Type type, float pool = 1.f, float sos = 
     if (type == HarbourBoat::Pilot && sos <= 0.f)
         return {.type = LightType::Spot,
                 .color = {1, .69f, .385f},
-                .intensity = 2.45f * pool,
+                .intensity = 4.4f * pool,
                 .position = HarbourBoat::deckLamp(type),
                 .direction = {0, -1, 0},
-                .range = 2.8f,
+                .range = 2.15f, // up to her walls: without shadows it lay on the side decks
                 .innerAngle = .76f,
                 .outerAngle = 1.31f,
                 .castsShadows = false,

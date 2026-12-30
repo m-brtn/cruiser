@@ -1,4 +1,4 @@
-# Gale 38 under a thumb: the pad of her wipers works from both helms and covers no other.
+# Gale 38 under a thumb: the pads of her wipers and her searchlights work from both helms and cover no other.
 section water
 windows off
 set helm 1
@@ -15,6 +15,9 @@ set boat_yaw 0
 wait .4
 expect mobile == 1
 capture pads.png
+touch @helm_searchlight
+wait .3
+expect searchlight == 1
 touch @helm_wipers
 wait .3
 expect wipers == 1
@@ -31,6 +34,9 @@ wait .2
 touch @helm_view
 wait .3
 expect rider_view == 3
+touch @helm_searchlight
+wait .3
+expect searchlight == 0
 touch @helm_wipers
 touch @helm_wipers
 wait .3

@@ -4176,8 +4176,9 @@ public:
             m_turboBlur.draw(*device, context, chase ? m_boostView : 0.f);
             if (m_signal.searching())
                 m_beamMist.draw(*device, context, m_signal.cone);
-            else if (m_searchCone)
-                m_beamMist.draw(*device, context, *m_searchCone);
+            else
+                for (const auto& cone : m_searchCones)
+                    if (cone) m_beamMist.draw(*device, context, *cone);
             if (m_showBowWater) m_bowWater.draw(*device, context);
             const auto hull = m_glassRoute == airRoute ? PilotHead::cabin(m_plane.pose(m_desc.level)) : m_boat.transform;
             for (std::size_t i = 0; i < m_panes.panes.size(); ++i)
@@ -4303,6 +4304,11 @@ public:
     // The Squall 33 has a hatch in her wheelhouse roof and a searchlight on it.
     bool hasWheelhouse() const {
         return m_craft.type == FleetBoat::Squall && !m_car && !flying() && !atFinder() && (!m_strategy || manualStrategy());
+    }
+    // The searchlights of the Squall 33 and of Gale 38 have one switch.
+    bool hasSearchlight() const {
+        return hasWheelhouse() ||
+               (m_craft.type == FleetBoat::Pilot && !m_car && !flying() && !atFinder() && (!m_strategy || manualStrategy()));
     }
     // Seas run over these boats, and wipers clear their windscreens (BoatGlass.h).
     bool hasWipers() const {
@@ -4520,7 +4526,7 @@ public:
     HelmPads helmPads(const app::App& app) const {
         return HelmPads(app.safeArea(), flying(), m_craft, riderViews() > 0, m_rescue.has_value(), hasHatch(),
                         hasFoldingTop() && hasScreenGate(), hasTilt(), flying() ? !m_plane.grounded : atIgnition(),
-                        madeFast() || berthAlongside().has_value(), hasWheelhouse() && !m_rescue, hasAnchor(), hasWipers());
+                        madeFast() || berthAlongside().has_value(), hasSearchlight() && !m_rescue, hasAnchor(), hasWipers());
     }
     EngineMenu m_engineMenu;
     bool showEngineMenu() const {
@@ -6000,7 +6006,7 @@ public:
                                                : m_roof.open;
                 open = !open;
             }
-            if (hasWheelhouse() && !m_rescue && active && !capsized() && !ImGui::GetIO().WantTextInput &&
+            if (hasSearchlight() && !m_rescue && active && !capsized() && !ImGui::GetIO().WantTextInput &&
                 (input.keyPressed(SDL_SCANCODE_N) || press(Button::DpadRight) || m_pressedPads[LampPad]))
                 m_craft.lamps.search = !m_craft.lamps.search;
             if (hasWipers() && active && !capsized() && !ImGui::GetIO().WantTextInput &&
@@ -6259,7 +6265,7 @@ public:
             if (m_helm && m_craft.type == FleetBoat::Angler)
                 ImGui::TextWrapped("V switches between chase and helm views. O is the wiper.");
             if (m_helm && m_craft.type == FleetBoat::Pilot)
-                ImGui::TextWrapped("V switches between chase, wheelhouse and flybridge views. O is for the wipers.");
+                ImGui::TextWrapped("V switches between chase, wheelhouse and flybridge views. N is for the searchlights, O for the wipers.");
             if (m_helm && hasScreenGate())
                 ImGui::TextWrapped("%s opens or closes the walk-through gate in the windscreen.", hasFoldingTop() ? "H" : "G");
             if (ImGui::Button("Storm at sea")) storm(false);
@@ -8529,6 +8535,11 @@ private:
                                          .metallic = .18f,
                                          .params = {glm::vec4(0), glm::vec4(boatlamps::lensCode, boatlamps::lensGlow, 0, 0)},
                                          .name = "yacht running lights"});
+        // The side lamps of Gale 38 stand on the ends of the wheelhouse eaves.
+        m_pilotLens = scene.addMaterial({.surface = m_yachtPaint.surface,
+                                         .roughness = .14f,
+                                         .params = {glm::vec4(0), glm::vec4(boatlamps::lensCode, boatlamps::lensGlow, 1.298f, 0)},
+                                         .name = "Gale 38 lamps"});
         if (!m_strategy) {
             m_anglerFinish = scene.addMaterial(anglerPaint());
             m_playerAngler = scene.addMaterial(anglerPaint(true));
@@ -8769,7 +8780,7 @@ private:
                              m_pilotKit[pilotfinish::Buoy], m_pilotKit[pilotfinish::Reflector],
                              m_pilotKit[pilotfinish::Brushed], m_pilotKit[pilotfinish::Cradle],
                              m_pilotKit[pilotfinish::Lashing], m_pilotKit[pilotfinish::PackingStrap],
-                             {"Cruiser / Lens", m_playerPilot, false, .6875f},
+                             {"Cruiser / Lens", m_pilotLens, false},
                              m_pilotDrySteel, m_pilotDryRubber, m_pilotVinyl.cabin, m_pilotVinyl.bridge,
                              m_pilotCovers.cabin, m_pilotCovers.bridge,
                              m_pilotHarness.cabin, m_pilotHarness.bridge}); !r) return r;
@@ -9178,6 +9189,11 @@ private:
                     for (auto cut : part->cuts[a.pilot->deck.lod])
                         if (cut.surface == m_pilotFinish || cut.surface == m_playerPilot)
                             m_scene->setInstanceColor(cut.instance, glm::vec4(1), identity);
+                // Her lenses share the system of the other boats. The crew switches the searchlights, also by day.
+                auto lamps = a.lamps;
+                if (controlled && m_craft.type == FleetBoat::Pilot) lamps.on |= m_craft.lamps.on & boatlamps::Search;
+                a.pilot->deck.set(*m_scene, m_pilotLens,
+                                  boatlamps::custom(coat.custom(), lamps, boatlamps::turn(a.boat.transform)));
             }
             if (a.boat.instance) m_scene->setInstanceColor(a.boat.instance, glm::vec4(1), identity);
             const bool inside = controlled && !m_strategy && m_riderView && big;
@@ -11603,7 +11619,7 @@ private:
     std::optional<rescue::Mission> m_rescue;
     rescue::Signal m_signal;
     rescue::SearchBeam m_beamMist;
-    std::optional<rescue::LightCone> m_searchCone; // of the boat at hand
+    FleetLights::Beams m_searchCones; // of the boat at hand
     rescue::Sounder m_sounder;
     rescue::VoyageChart m_logbook;
     JPH::BodyID m_distressHull;
@@ -12828,7 +12844,7 @@ private:
         const bool moored = madeFast() || m_craft.anchor.set;
         m_craft.switchLamps(m_lampsOn && !capsized(), !moored);
         const float haze = glm::smoothstep(.0001f, .0032f, m_scene->environment().fogDensity);
-        m_searchCone = m_craftLights.beam(m_boat.transform, m_craft.lamps, haze, m_desc.level);
+        m_searchCones = m_craftLights.beams(m_boat.transform, m_craft.lamps, haze, m_desc.level);
         m_craftLights.update(*m_scene, m_craft, m_boat.transform, m_craft.lamps, camera.eye(),
                              boatPool(m_boat.transform[3]));
     }
@@ -15296,7 +15312,7 @@ private:
     assets::AssetRef<TextureAsset> m_swimSheet;
     Cruiser m_sportRig;
     std::array<MaterialId, 2> m_cruiserLenses{};
-    MaterialId m_washLens{}, m_yachtLens{};
+    MaterialId m_washLens{}, m_yachtLens{}, m_pilotLens{};
     WakeId m_cruiserWake;
     int m_minute = -1; // Manual angles outside the time slider.
     float m_elevation = 40.0f;

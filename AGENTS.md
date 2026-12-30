@@ -643,7 +643,10 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   Keep both ends fixed and check the loop against the fittings as the boat pitches and turns.
   Run `rib`, `water_displays` and `water_pilot_console`.
 - **The searchlight** is `SearchBeam.h`. The beam in the air shows only in haze. A new one needs its bulb in pure white and the
-  place and size of its glass (`searchGlass` in `FleetLights.h`, `glass` in `LampGlares.h`), which shines from ahead and abeam.
+  place, size and shape of its glass (the `glass` of its fixture and `Head` in `FleetLights.h`), which shines from ahead and abeam. Gale 38 has a pair on
+  one switch, `hasSearchlight` says who has any. Run `water_pilot_lamps`.
+- **Lamps without shadows shine through walls.** Look at a new lamp from inside and outside. End its range at the wall, or start its light at the
+  edge that would shade it. The first floodlights of Gale 38 lit the posts inside her windscreen, and her cabin lamps the side decks.
 - **The anchor** falls, lies and digs in by forces, never by a recorded motion. `GroundTackle.h` moves the anchor as a rigid
   body and the chain as rods, `AnchorGear.h` has the chute, the windlass and its crew. Neither knows the renderer. The game
   lays runs of 20 links along the chain, each link on a joint (`bind_rode`). Its places repeat the table `anchor` of the

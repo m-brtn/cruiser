@@ -5,6 +5,7 @@
 #include "LampGlares.h"
 #include "SearchBeam.h"
 
+#include <array>
 #include <optional>
 
 namespace demo {
@@ -18,11 +19,17 @@ class FleetLights {
         Light local;
         quench::render::LightId light;
         boatlamps::Circuit circuit;
+        V glass{}; // of a searchlight, whose reflector lies behind it
     };
     std::vector<Fixture> lamps;
     quench::render::LightId dialWash{};
-    // The opening of the Squall's searchlight, whose reflector lies behind it.
-    static constexpr V searchGlass{0, 2.0805f, -1.953f};
+    // The glass of a searchlight, half its width and height. Squall 33 has one square head, Gale 38 two round ones.
+    struct Head {
+        glm::vec2 half;
+        bool round;
+    };
+    static constexpr Head squallHead{{.0628f, .0525f}, false}, galeHead{{.089f, .089f}, true};
+    Head head = squallHead;
     LampGlares glares;
 
 public:
@@ -34,23 +41,24 @@ public:
         if (type == FleetBoat::Thunder) return {};
         std::vector<LampGlares::Glare> far;
         for (const auto& lamp : lamps) {
-            const auto& at = lamp.circuit == boatlamps::Search ? searchGlass : lamp.local.position;
+            const bool search = lamp.circuit == boatlamps::Search;
+            const auto& at = search ? lamp.glass : lamp.local.position;
             if (lamp.circuit == boatlamps::Side) far.push_back({at, lamp.circuit, at.x < 0 ? -1.f : 1.f});
-            if (lamp.circuit == boatlamps::White || lamp.circuit == boatlamps::Mast || lamp.circuit == boatlamps::Search)
-                far.push_back({at, lamp.circuit});
+            if (lamp.circuit == boatlamps::White || lamp.circuit == boatlamps::Mast) far.push_back({at, lamp.circuit});
+            if (search) far.push_back({.at = at, .circuit = lamp.circuit, .half = head.half, .round = head.round});
         }
         return glares.load(scene, std::move(far));
     }
 
     // Close views need only the fixtures, without the distant glints.
-    void add(Scene& scene, Light source, boatlamps::Circuit circuit) {
+    void add(Scene& scene, Light source, boatlamps::Circuit circuit, V glass = {}) {
         source.castsShadows = false;
         source.direction = glm::normalize(source.direction);
-        lamps.push_back({source, scene.addLight({.intensity = 0.f}), circuit});
+        lamps.push_back({source, scene.addLight({.intensity = 0.f}), circuit, glass});
     }
     void fitLights(Scene& scene, FleetBoat::Type type) {
         using quench::render::LightType;
-        auto fit = [&](Light source, boatlamps::Circuit circuit) { add(scene, source, circuit); };
+        auto fit = [&](Light source, boatlamps::Circuit circuit, V glass = {}) { add(scene, source, circuit, glass); };
         const bool harbour = type == FleetBoat::Angler || type == FleetBoat::Pilot;
         const bool squall = type == FleetBoat::Squall;
         const bool thunder = type == FleetBoat::Thunder;
@@ -147,7 +155,7 @@ public:
                  .outerAngle = .095f,
                  .castsShadows = false,
                  .sourceRadius = .06f},
-                boatlamps::Search);
+                boatlamps::Search, V(0, 2.0805f, -1.953f));
             fit({.type = LightType::Spot,
                  .color = warm,
                  .intensity = 1.1f,
@@ -186,6 +194,7 @@ public:
                 boatlamps::Cabin);
             return;
         }
+        if (type == FleetBoat::Pilot) fitGale(scene);
         if (harbour) {
             const V at = type == FleetBoat::Angler ? V(0, 2.986f, -.44f) : V(0, 5.142f, 2.386f);
             fit({.color = white, .intensity = .33f, .position = at, .range = 1.55f}, boatlamps::White);
@@ -215,6 +224,49 @@ public:
                  .castsShadows = false,
                  .sourceRadius = .16f},
                 boatlamps::Cabin);
+    }
+
+    // Gale 38. The places are those of the lenses in Saltwind's Library/pilot_console_check.py. Brightness, range and
+    // spread are visual estimates. The dome lamp in the middle of the cabin is berth::deckLamp.
+    void fitGale(Scene& scene) {
+        using quench::render::LightType;
+        head = galeHead;
+        constexpr V warm(1, .755f, .5f), white(.93f, .97f, 1);
+        const auto spot = [](V colour, float intensity, V at, V way, float range, float inner, float outer, float radius) {
+            return Light{.type = LightType::Spot,
+                         .color = colour,
+                         .intensity = intensity,
+                         .position = at,
+                         .direction = way,
+                         .range = range,
+                         .innerAngle = inner,
+                         .outerAngle = outer,
+                         .sourceRadius = radius};
+        };
+        for (const float side : {-1.f, 1.f}) {
+            add(scene, spot(white, 5200.f, {side * .52f, 2.9827f, -.737f}, {0, 0, -1}, 320.f, .035f, .095f, .08f),
+                boatlamps::Search, V(side * .52f, 2.9827f, -.826f));
+            // The floodlights on the roof: over the foredeck and the water ahead, and over the after deck. The forward lenses
+            // stand at (.96, 2.5396, -1.4451), behind the brow. Without shadows their light fell through it onto the
+            // windscreen and the posts inside, so it starts at the edge of the brow.
+            add(scene, spot(white, 9.f, {side * .96f, 2.47f, -1.87f}, {side * .10f, -.4067f, -.9135f}, 9.f, .4f, .95f, .05f),
+                boatlamps::Docking);
+            add(scene, spot(white, 9.f, {side * 1.05f, 2.5347f, 3.1472f}, {side * .06f, -.6691f, .7431f}, 7.5f, .5f, 1.15f, .05f),
+                boatlamps::Docking);
+            // Four of the six downlights over the seats. The dome fills the middle. These lamps cast no shadows either:
+            // their range ends at the walls of the house, or the light lay on the side decks.
+            add(scene, spot(warm, 1.5f, {side * .63f, 2.4062f, .4203f}, {-side * .20f, -.96f, .20f}, 1.8f, .4f, .9f, .03f),
+                boatlamps::Cabin);
+            add(scene, spot(warm, 1.5f, {side * .63f, 2.4686f, 2.0203f}, {-side * .20f, -.98f, 0}, 1.8f, .4f, .9f, .03f),
+                boatlamps::Cabin);
+        }
+        // Over the helm. It looks aft, short of the displays that would mirror it.
+        add(scene, spot(warm, .5f, {.13f, 2.3281f, -.0501f}, {0, -.93f, .36f}, 2.2f, .4f, .85f, .03f), boatlamps::Cabin);
+        // The cabin in the bow, the steps down to it and those at the entrance.
+        add(scene, spot(warm, .6f, {-.76f, 1.1942f, -1.5003f}, {.2f, -1, -.1f}, 1.9f, .6f, 1.25f, .03f), boatlamps::Cabin);
+        add(scene, spot(warm, .6f, {-.20f, 1.2582f, -2.6003f}, {0, -1, 0}, 1.9f, .6f, 1.25f, .03f), boatlamps::Cabin);
+        add(scene, spot(warm, .3f, {-1.0538f, .36f, -.92f}, {.9f, -.42f, 0}, 1.3f, .5f, 1.3f, .02f), boatlamps::Cabin);
+        add(scene, spot(warm, .3f, {0, .90f, 2.9658f}, {0, -.42f, -.9f}, 1.3f, .5f, 1.3f, .02f), boatlamps::Cabin);
     }
 
 public:
@@ -257,22 +309,24 @@ public:
     static V aim(const glm::mat4& pose) {
         return glm::normalize(V(-pose[2].x, -.032f - .15f * pose[2].y, -pose[2].z));
     }
-    // What the haze shows of the beam (SearchBeam.h). haze: 0 clear, 1 mist. level: the height of the sea.
-    std::optional<rescue::LightCone> beam(const glm::mat4& pose, const boatlamps::Switches& switches, float haze,
-                                          float level) const {
+    // What the haze shows of the beams (SearchBeam.h). haze: 0 clear, 1 mist. level: the height of the sea.
+    using Beams = std::array<std::optional<rescue::LightCone>, 2>;
+    Beams beams(const glm::mat4& pose, const boatlamps::Switches& switches, float haze, float level) const {
+        Beams out;
+        auto next = out.begin();
         for (const auto& lamp : lamps) {
-            if (lamp.circuit != boatlamps::Search || !switches.burns(boatlamps::Search)) continue;
+            if (lamp.circuit != boatlamps::Search || !switches.burns(boatlamps::Search) || next == out.end()) continue;
             const auto& d = lamp.local;
             // The beam leaves the glass as wide as the reflector, so the point of its cone lies behind the lamp.
-            const float spread = std::tan(d.outerAngle), back = .056f / spread;
+            const float spread = std::tan(d.outerAngle), back = .95f * std::min(head.half.x, head.half.y) / spread;
             const V way = aim(pose);
-            return rescue::LightCone{glm::vec4(V(pose * glm::vec4(searchGlass, 1)) - way * back, spread),
-                                     glm::vec4(way, 300.f),
-                                     glm::vec4(d.color * (d.intensity * glm::mix(.00007f, .0005f, haze)), level),
-                                     glm::vec4(glm::mix(.005f, .02f, haze), 60.f, .7f, 0),
-                                     glm::vec4(back, back + .05f, 4.f, 0)};
+            *next++ = rescue::LightCone{glm::vec4(V(pose * glm::vec4(lamp.glass, 1)) - way * back, spread),
+                                        glm::vec4(way, 300.f),
+                                        glm::vec4(d.color * (d.intensity * glm::mix(.00007f, .0005f, haze)), level),
+                                        glm::vec4(glm::mix(.005f, .02f, haze), 60.f, .7f, 0),
+                                        glm::vec4(back, back + .05f, 4.f, 0)};
         }
-        return {};
+        return out;
     }
 
     // Only count circuits with a fixture on this particular hull.
@@ -287,6 +341,7 @@ public:
         dialWash = {};
         for (auto& lamp : lamps) scene.removeLight(lamp.light);
         lamps.clear();
+        head = squallHead;
         glares.unload(scene);
     }
 };

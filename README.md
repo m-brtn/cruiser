@@ -1004,7 +1004,7 @@ menus, **A** to confirm and **B** to go back.
 | Bowrider | **X** opens or closes the gate in the windscreen. |
 | Angler, Bowrider, Squall 33 | **RB / LB** raise or lower the outboards. Two quick presses run to the stop. |
 | Angler | D-pad up sets the wiper. |
-| Gale 38 | D-pad up sets the wipers, from either helm. |
+| Gale 38 | D-pad up sets the wipers and D-pad right switches the searchlights, from either helm. |
 | Squall 33 | **X** slides the roof hatch. D-pad right switches the searchlight, D-pad left lets go the anchor or hauls it in, D-pad up sets the wipers. |
 | Thunder | Hold **X** for full thrust and boost. |
 | Cay 172 | Press the left stick to start or stop the engine. **RT / LT** adjust throttle. The left stick banks and pitches, **LB / RB** operate the rudder and **X** cycles flaps. |
@@ -1146,7 +1146,7 @@ The radio call sign **Port 867** uses the service marking and the hull number.
 
 Leave the levers in neutral and press **I** to start both engines.
 **W / S** moves both throttles together. **A / D**
-turns the rudders behind the screws. The shafts are fixed. Use **V**, gamepad **Y**
+turns the rudders behind the screws. The shafts are fixed and short: both screws stand close under the transom. Use **V**, gamepad **Y**
 or the touch view button to cycle through these positions.
 
 | View | Position | Sound |
@@ -1160,7 +1160,7 @@ The next press takes you to chase. **C** takes you there directly. Course, power
 and propeller motion continue through the change. The two steering stations are linked.
 The game omits the real transfer interlock and independent throttle selection.
 
-A head sea takes way off her. At full throttle she makes 24.6 knots in calm water, about 19 against waves of 1.6 m and
+A head sea takes way off her. At full throttle she makes 24.7 knots in calm water, about 19 against waves of 1.6 m and
 18 against 2.3 m, and she keeps her speed with the waves behind her. The loss is fitted to the added resistance that
 Savitsky and Brown measured on planing hulls in 1976. For higher seas it is an estimate. In the storm she makes 17 to
 18 knots against the waves and seldom leaves the water. `pilot_trial` compares her with their formula. The other boats do not
@@ -1173,6 +1173,12 @@ Echo history is [planned](plan.md#later). The VHF and switch labels are for appe
 Each microphone lead hangs from its own clip and plug. The two leads respond independently
 to the motion at their mounts. **O** steps the three wipers through interval, low, high and off, on a gamepad D-pad up,
 from either helm. They clear [the water on the front windows](#water-on-the-windscreen).
+
+**N** switches the pair of searchlights on the wheelhouse roof, on a gamepad D-pad right, on a touch screen **LIGHT**. They work by day
+too, and in haze their beams show in the air. At night four floodlights light the foredeck and the after deck, and downlights,
+a dome lamp and step lights the cabin. In the game both searchlights look ahead and hold the water before the bow. A real pair turns by
+remote control, each on its own. The light of the forward floodlights starts at the edge of the brow instead of the lens, since it casts no shadows. The
+brightness and spread of all these lamps are estimates.
 
 The two steps inside the after door lead to the wheelhouse sole, 624 mm
 above the design waterline. The square inlay between the suspension seats
@@ -1223,9 +1229,9 @@ the bow rises. The travel is estimated from calm-water sections at speed.
 
 The [calm and rough water trials](tests/PilotTrialTests.cpp) use the game's
 rigid body, shaft forces and steering. At full ahead in calm water she reaches
-about 24.6 knots at 2200 rpm. At 90% lever she runs at about 21.8 knots. The
+about 24.7 knots at 2200 rpm. At 90% lever she runs at about 21.9 knots. The
 4.5 tonne-force target comes from the yard's [higher-powered 38](https://www.safehavenmarine.com/interceptor-38-crew).
-The flybridge, hull sections, 13.75 t loaded displacement, shaft inclination,
+The flybridge, hull sections, 13.5 t loaded displacement, shaft inclination,
 gear reduction, engine stagger, governor response, propeller slip, drag, lift,
 effective skeg area and added mass in heave and pitch are estimates. Six
 buoyancy stations approximate the hull. The long 10 m swell in the test
@@ -1234,9 +1240,9 @@ has no breaking crests.
 The [Gale 38 trial sheet](https://github.com/m-brtn/saltmarsh/blob/main/Library/packs/pilot-boat/trials.html)
 and [seven drive readings](https://github.com/m-brtn/saltmarsh/blob/main/Library/packs/pilot-boat/trials.csv)
 are in the Saltwind catalog under **Sea trials and engine sound**. From an
-idling start on flat water the boat takes 2.37 s to reach 10 knots and
-7.98 s to reach 20. Both engines full astern bring her from 24.63 knots
-to rest in 4.07 s over 24.04 m. These are measurements in the simulation.
+idling start on flat water the boat takes 2.32 s to reach 10 knots and
+7.76 s to reach 20. Both engines full astern bring her from 24.66 knots
+to rest in 4.02 s over 23.82 m. These are measurements in the simulation.
 
 Each four-stroke inline six fires three times per turn. The game uses
 760 rpm at idle (38 Hz) and 2200 rpm at full speed (110 Hz) per engine.

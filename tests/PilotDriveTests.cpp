@@ -44,7 +44,7 @@ int main() {
     Pilot::install(boat, .1f);
     check(boat.drives.size() == 2 && boat.foils.size() == 3, "Two propellers, two rudders and a skeg");
     const auto& skeg = boat.foils.back();
-    check(skeg.centre.z > 3.65f && skeg.centre.z < 3.72f && skeg.centre.y < -1.10f &&
+    check(skeg.centre.z > 3.80f && skeg.centre.z < 3.87f && skeg.centre.y < -1.10f &&
               skeg.area > .20f && skeg.area < .22f && !skeg.helm, "Short skeg ahead of the screws");
     auto& d = boat.drives.front();
     auto& other = boat.drives.back();
@@ -103,9 +103,9 @@ int main() {
 
     // Trial pose from the calm-water run. Hydrodynamic forces balance
     // the forward way and the host's .017/s linear damping near 25 knots.
-    motion.position.y = .511f;
+    motion.position.y = .516f;
     motion.velocity = ahead * Pilot::trialSpeed;
-    motion.rotation = glm::angleAxis(glm::radians(2.36f), V(1, 0, 0));
+    motion.rotation = glm::angleAxis(glm::radians(2.13f), V(1, 0, 0));
     for (int i = 0; i < 280; ++i) loads = run(1.f);
     check(engine.crank(0, d.rpm) > 2190 && d.rpm * Pilot::shaftRated > 1430, "Rated engine and screw at trial speed");
     check(std::abs(glm::dot(loads.force, ahead) - boat.mass * .017f * Pilot::trialSpeed) < 500,

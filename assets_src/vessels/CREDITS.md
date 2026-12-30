@@ -265,13 +265,13 @@ which `src/sections/ExpressScreen.h` repeats. Each pane is a member of its own, 
 instance. The roof's glass and its arms move as one. The carriages are a member of
 their own: their pins lift the glass out of its opening before it slides.
 
-The [Ternwick Gale 38 in the Saltwind catalog](https://github.com/m-brtn/saltmarsh/tree/fddfd24e7a4fd1a10c8aebc8b58e6dbfe75b30d1/Library/packs/pilot-boat)
+The [Ternwick Gale 38 in the Saltwind catalog](https://github.com/m-brtn/saltmarsh/tree/2fa1c2154d6e2aa85956b8c3b91fbf8d07d6cc40/Library/packs/pilot-boat)
 has 47 members at each of four levels. The game places the two shaft lines,
 rudders, aerials, wheelhouse, flybridge, individual panes and nine parked
-[wiper members](https://github.com/m-brtn/saltmarsh/blob/fddfd24e7a4fd1a10c8aebc8b58e6dbfe75b30d1/Library/packs/pilot-boat/WIPERS.md)
+[wiper members](https://github.com/m-brtn/saltmarsh/blob/2fa1c2154d6e2aa85956b8c3b91fbf8d07d6cc40/Library/packs/pilot-boat/WIPERS.md)
 at their supplied datums. The [access table](pilot-boat-access.json) retains
 the hinge, glass and opening dimensions of the weather door and both covers.
-The [six seats](https://github.com/m-brtn/saltmarsh/blob/fddfd24e7a4fd1a10c8aebc8b58e6dbfe75b30d1/Detail/Boats/pilot_seat.py)
+The [six seats](https://github.com/m-brtn/saltmarsh/blob/2fa1c2154d6e2aa85956b8c3b91fbf8d07d6cc40/Detail/Boats/pilot_seat.py)
 share the marine vinyl, braid and Squall trim sheets. Separate material names
 keep the five sheltered seats dry. Both helms share the instruments and the radio lead
 with its joints. The stowed lift extends beyond the moulded hull. The
@@ -279,12 +279,16 @@ import keeps the whole assembly on the moulded midpoint and the shared
 waterline. The [deck, sole, scales and liveries](../materials/CREDITS.md)
 come from the same workshop. The builder photographs and equipment drawings
 linked in the [installation notes](../../devlog/2026-12-29.md#pilot) are references.
-The [moulded bridge](https://github.com/m-brtn/saltmarsh/blob/fddfd24e7a4fd1a10c8aebc8b58e6dbfe75b30d1/Detail/Boats/pilot_coaming.py)
+The [moulded bridge](https://github.com/m-brtn/saltmarsh/blob/2fa1c2154d6e2aa85956b8c3b91fbf8d07d6cc40/Detail/Boats/pilot_coaming.py)
 retains its two air inlets at all four levels. The deck also carries
 the [rescue gear](../../devlog/2026-12-29.md#rescue-equipment-and-the-open-helm)
 with separate finishes for the shell, carrier, adhesive film and straps.
-The [upper guard](https://github.com/m-brtn/saltmarsh/blob/fddfd24e7a4fd1a10c8aebc8b58e6dbfe75b30d1/Detail/Boats/pilot_bridge.py)
+The [upper guard](https://github.com/m-brtn/saltmarsh/blob/2fa1c2154d6e2aa85956b8c3b91fbf8d07d6cc40/Detail/Boats/pilot_bridge.py)
 includes the corner, bedded sockets and the welded feet of both arch tubes.
+The two [S200 searchlights](https://github.com/m-brtn/saltmarsh/tree/2fa1c2154d6e2aa85956b8c3b91fbf8d07d6cc40/Library/packs/saltwind-s200)
+on her roof and the [control head](https://github.com/m-brtn/saltmarsh/tree/2fa1c2154d6e2aa85956b8c3b91fbf8d07d6cc40/Library/packs/saltwind-control-head)
+at each helm are Saltwind products with cards of their own. The manuals and photographs
+behind them are in the [30 December notes](https://github.com/m-brtn/saltmarsh/blob/2fa1c2154d6e2aa85956b8c3b91fbf8d07d6cc40/devlog/2026-12-30.md#gale-38-stern-gear-helms-lights-and-cabin-gone-over).
 
 Motor Yacht uses its fitted boarding stairs
 and hooded lights, with independent shafts, bearings and rudders.

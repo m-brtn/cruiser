@@ -15,9 +15,25 @@ struct WorkHelm {
 
     // Waterline space, relative to the centre of the printed display.
     static constexpr glm::vec3 hub{0, -.183f, .244f}, shaft{0, .39f, 1};
-    static constexpr glm::vec3 pivot{.458f, -.096f, .171f};
-    float cardHeight = 0.f, cardAngle = 0.f;
+    // Where the levers turn and the card of the compass stands: Saltwind's work_helm.py and workboat_head.py.
+    struct Layout {
+        glm::vec3 pivot, card;
+        // Gale 38 has the cast head of a working boat, Angler the moulded sport control.
+        bool working;
+    };
+    static constexpr Layout angler{{.458f, -.096f, .171f}, {0, .172f, -.142f}, false};
+    static constexpr Layout pilotLower{{.458f, -.1312f, .171f}, {0, .172f, -.030f}, true};
+    static constexpr Layout pilotUpper{{.458f, -.1312f, .171f}, {0, .146f, -.198f}, true};
+    Layout layout = angler;
+    float cardAngle = 0.f;
     int engaged = 0;
+
+    // The levers of the cast head click into gear 15 degrees from neutral and end at 60.
+    static float leverAngle(bool working, float throttle) {
+        if (!working) return -.55f * throttle;
+        const float ahead = std::abs(throttle), click = std::min(1.f, ahead / .035f);
+        return -std::copysign(glm::radians(15.f * click + 45.f * std::min(1.f, ahead)), throttle);
+    }
 
     // What the wheel and the levers wear where rain falls on them.
     struct Open {
@@ -26,7 +42,7 @@ struct WorkHelm {
 
     quench::Result<void> load(Scene& scene, std::string_view name, glm::vec3 origin, const BridgeDisplay& bridge,
                               Material glass, const Open& open = {}) {
-        cardHeight = name == "angler" ? .172f : name == "pilot-boat-upper" ? .146f : .126f;
+        layout = name == "angler" ? angler : name == "pilot-boat-upper" ? pilotUpper : pilotLower;
         const auto module = [&](BoatModule& part, std::string_view suffix) {
             return part.load(scene, std::format("{}-{}", name, suffix), origin,
                              {{"Helm / Graphics", &part != &wheel ? bridge.material : open.grip ? open.grip : bridge.wheel,
@@ -42,7 +58,7 @@ struct WorkHelm {
     }
 
     void instanceOf(Scene& scene, const WorkHelm& first) {
-        cardHeight = first.cardHeight;
+        layout = first.layout;
         for (int i : {0, 1}) dials[i].instanceOf(scene, first.dials[i]);
         wheel.instanceOf(scene, first.wheel);
         lever.instanceOf(scene, first.lever);
@@ -68,13 +84,13 @@ struct WorkHelm {
         cardAngle = bearing(hull);
         engaged = live ? gear(throttle) : 0;
         const float lock = live ? -3.8f * rudder : 0.f;
-        const float throwAngle = live ? -.55f * throttle : 0.f;
+        const float throwAngle = live ? leverAngle(layout.working, throttle) : 0.f;
         wheel.pose(scene, HelmStation::hinge(hull, centre + hub, lock, glm::normalize(shaft)), distance * 3.f);
-        lever.poseCut(scene, HelmStation::hinge(hull, centre + pivot, throwAngle, {1, 0, 0}), wheel.lod);
+        lever.poseCut(scene, HelmStation::hinge(hull, centre + layout.pivot, throwAngle, {1, 0, 0}), wheel.lod);
         // Keep the entire compass assembled in close views. Beyond the
         // point where the markings are subpixel use the moulded base.
         const int displayCut = wheel.lod < 2 ? wheel.lod : -1;
-        const auto pin = centre + glm::vec3(0, cardHeight, -.142f);
+        const auto pin = centre + layout.card;
         compass.poseCut(scene, HelmStation::hinge(hull, pin, cardAngle, {0, 1, 0}), displayCut);
         selector.poseCut(scene, hull, displayCut);
         if (displayCut < 0) return;

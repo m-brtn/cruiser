@@ -224,7 +224,7 @@ drives on the speedboat when sizing per-engine state and effects.
 - [ ] **Switches for the lamps.** At night every lamp of a boat burns by itself, the docking lights at any speed too.
   Give the crew their own switches: navigation lights, docking lights, lamps under water and the light in the cabin. Navigation
   lights keep to the rules of the road. Put them into the panel at the helm and on the gamepad and the touch screen, and keep a
-  setting through a change of boat. The searchlight of Squall 33 already has such a switch.
+  setting through a change of boat. The searchlights of Squall 33 and Gale 38 already have such a switch.
   Keep instrument power separate so a radio can be read with the cabin lamps off.
 
   [Rules today](src/sections/BoatLamps.h) · [Lamps](AGENTS.md#lamps) · [Checks](scenarios/water_lamps.txt)

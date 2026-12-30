@@ -31,13 +31,13 @@ public:
         quench::render::MaterialId light{};
         quench::render::InstanceId pane{}; // the glass of a searchlight
         quench::render::MaterialId fire{};
+        glm::vec2 half{}; // that glass, half its width and height
+        bool round = false;
     };
 
     // The distances between which the glare comes in.
     float from = 20.f, whole = 60.f;
 
-    // The glass of a searchlight, half its width and height.
-    static constexpr glm::vec2 glass{.0628f, .0525f};
     static constexpr V blaze{34, 35, 34};
 
     quench::Result<void> load(Scene& scene, std::vector<Glare> lamps) {
@@ -73,8 +73,9 @@ public:
             glare.disc =
                 scene.addInstance({.mesh = mesh, .material = glare.light, .visible = false, .castsShadows = false});
             if (glare.circuit != boatlamps::Search) continue;
+            auto& opening = openings[glare.round];
             if (!opening) {
-                const auto cut = addMesh(scene, window());
+                const auto cut = addMesh(scene, window(glare.round ? 2.f : 7.f));
                 if (!cut) return quench::Error{cut.error()};
                 opening = *cut;
             }
@@ -128,8 +129,10 @@ public:
         glares.clear();
         if (mesh) scene.removeMesh(mesh);
         mesh = {};
-        if (opening) scene.removeMesh(opening);
-        opening = {};
+        for (auto& opening : openings) {
+            if (opening) scene.removeMesh(opening);
+            opening = {};
+        }
     }
 
 private:
@@ -153,20 +156,20 @@ private:
         place(scene, glare, centre, z, glm::mix(.21f, .5f, beam) * std::sqrt(away / 12),
               glm::mix(.55f * beside, 1.f, beam));
         // The pane looks ahead, along -Z of the boat.
-        scene.setTransform(glare.pane, model * glm::mat4(glm::vec4(-glass.x, 0, 0, 0), glm::vec4(0, glass.y, 0, 0),
+        scene.setTransform(glare.pane, model * glm::mat4(glm::vec4(-glare.half.x, 0, 0, 0), glm::vec4(0, glare.half.y, 0, 0),
                                                          glm::vec4(0, 0, -1, 0), glm::vec4(glare.at, 1)));
         scene.setInstanceColor(glare.pane, {1, 1, 1, glm::mix(.3f, 1.f, beam)});
     }
 
-    // A pane of two by two with round corners, fuller of light in the middle.
-    static quench::render::MeshData window() {
+    // A pane of two by two, fuller of light in the middle. bend: 2 for a round one, more for round corners.
+    static quench::render::MeshData window(float bend) {
         constexpr std::uint32_t sides = 32;
         quench::render::MeshData data;
         data.vertices.push_back({{0, 0, 0}, {0, 0, 1}, {}, {0, 0, 0, 1}});
         for (const float r : {.55f, 1.f})
             for (std::uint32_t i = 0; i < sides; ++i) {
                 const float turn = 6.2831853f * float(i) / sides, c = std::cos(turn), s = std::sin(turn);
-                const float far = r * std::pow(std::pow(std::abs(c), 7.f) + std::pow(std::abs(s), 7.f), -1.f / 7.f);
+                const float far = r * std::pow(std::pow(std::abs(c), bend) + std::pow(std::abs(s), bend), -1.f / bend);
                 data.vertices.push_back({{far * c, far * s, 0}, {0, 0, 1}, {}, {0, 0, 0, r < 1 ? 1.f : .5f}});
             }
         for (std::uint32_t i = 0; i < sides; ++i) {
@@ -177,7 +180,8 @@ private:
     }
 
     std::vector<Glare> glares;
-    quench::render::MeshId mesh{}, opening{};
+    quench::render::MeshId mesh{};
+    std::array<quench::render::MeshId, 2> openings{}; // with corners, round
 };
 
 } // namespace demo

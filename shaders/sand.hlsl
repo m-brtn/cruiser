@@ -1916,8 +1916,7 @@ QuenchSurface sand(QuenchSurfaceInput i) {
                 const uint packed = uint(i.custom.w) >> 1;
                 const uint on = LAMP_CABIN | LAMP_MAST*((packed >> 2) & 1u) | LAMP_WHITE*((packed >> 2) & 1u)
                                 | LAMP_UNDERWATER*((packed >> 1) & 1u) | LAMP_SIDE*(packed & 1u);
-                // Pilot carries the two side lamps on the ends of the wheelhouse eaves.
-                shows = lampShows(i.color.rgb,i.world,on,float(packed >> 3)/256.0,i.world.y>6.0 ? 3.1 : serial>=7 && serial<=9 ? 1.477 : 1.2);
+                shows = lampShows(i.color.rgb,i.world,on,float(packed >> 3)/256.0,i.world.y>6.0 ? 3.1 : 1.2);
             }
             s.albedo *= lerp(0.26,1.0,shows);
             s.roughness = 0.14;
