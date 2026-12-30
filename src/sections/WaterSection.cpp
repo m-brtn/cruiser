@@ -4166,9 +4166,13 @@ public:
             m_yard.update(*m_scans, eye, camera.target, m_desc.level, m_lampsOn, m_weather, fresher, dt, slots);
         }
         if (m_bayStands) m_bayStands->update(bayView(c), m_weather, fresher, dt);
-        if (m_bayWoods)
-            m_bayWoods->update(bayView(c), c.renderer.effects().sunShadows == render::SunShadows::RayTraced,
+        if (m_bayWoods) {
+            const auto& effects = c.renderer.effects();
+            // Neither kind of traced sunlight meets the distant pictures. Start their ground
+            // shadows at the model transition even if the ordinary frame uses shadow maps.
+            m_bayWoods->update(bayView(c), effects.pathTracer || effects.sunShadows == render::SunShadows::RayTraced,
                                settings.shadowDistance);
+        }
     }
 
     void restartStrategy(bool operation = false) {

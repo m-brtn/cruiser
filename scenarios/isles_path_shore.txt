@@ -1,0 +1,55 @@
+# Optional native Metal test at 1600 x 900. Keep the same view of the sheds,
+# the palms, the forest on the slopes and the water in front of the quay.
+section isles
+windows off
+set cruise view-daybreak
+set helm_hud 0
+set manual_graphics on
+set scale 1
+set aa taa
+set upscaling bilinear
+set indirect gather
+set sun_shadows rt
+set drone -1777,13,-2820,265.68,0.58,7.32
+until assets_loading == 0 60
+until bay_ready == 1 60
+wait .35
+set freeze 1
+wait .18
+expect bay_plants > 0
+expect sun_shadows == 1
+expect path_tracer == 0
+capture normal.png
+set path_bounces 3
+set path_tracer 1
+set upscaling denoised
+wait .40
+expect path_live == 1
+capture live.png
+set freeze 0
+set wind 7
+set swell .4
+wait .35
+expect path_live == 1
+capture breeze.png
+set freeze 1
+set upscaling bilinear
+until path_samples >= 32 1.5
+expect path_live == 0
+capture mean.png
+# Look down through gaps in the trees. The projected shadows should reach
+# the last full models even when the ordinary frame uses shadow maps.
+set sun_shadows maps
+set upscaling denoised
+set drone -2260,80,-2590,270,-25,32
+until bay_ready == 1 60
+wait .3
+expect path_live == 1
+expect bay_plants > 0
+capture grove.png
+set path_tracer 0
+set upscaling bilinear
+wait .22
+expect path_tracer == 0
+capture grove-normal.png
+quit
