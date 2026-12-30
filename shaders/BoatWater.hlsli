@@ -444,7 +444,10 @@ void boatThreads(inout WaterBeads w, float3 p, float3 n, float3 up, float amount
 // world (quenchRainExposureLately), and there a boat under way brings her roof along: at 24 knots drops stood on the rail in
 // the wheelhouse of Gale 38. So only the roof over her now counts. A texel of the map is 25 cm wide. The most open of four places
 // around the point decides, so that a rail or an aerial leaves no dry stripe that swings over the deck as she rolls.
+// An aircraft that flies meets the rain from ahead, and carries hers above the clouds that it fell from (airframe.hlsl).
+static float rainAloft = 0.0;
 float rainOpen(float3 P) {
+    [branch] if (rainAloft > 0.5) return 1.0;
     const float reach = quenchFallReach(P.y);
     const float3 m = quenchRainMapPos(P);
     if (any(m < 0.0) || any(m > 1.0)) return reach;
@@ -484,7 +487,7 @@ void boatSnow(inout QuenchSurface s, QuenchSurfaceInput i) {
         quenchApplySnow(s,i);
         return;
     }
-    [branch] if (quenchFrame.snow.x <= 0.0 || quenchMaterial.weather.w <= 0.0) return;
+    [branch] if (quenchFrame.snow.x <= 0.0 || quenchMaterial.weather.w <= 0.0 || rainAloft > 0.5) return;
     const float lies = quenchSnowAt(quenchCloudShadowMap,quenchCloudShadowSampler,i.world.xz)*quenchMaterial.weather.w;
     [branch] if (lies <= 0.0) return;
     const float amount = quenchSnowAmount(i.world,i.normal,lies*rainOpen(i.world+i.normal*0.3),distance(i.world,quenchFrame.cameraPos.xyz));

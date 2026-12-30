@@ -10,63 +10,75 @@ set scale 1
 set departure Day
 set freeze 1
 set clock .5
-set drone -900,4,-3050,359,13.2,39
-wait .35
+# Both mountain crests from the starting boats and the middle of the bay.
+set drone 2323,3,-2343,338,6,43
+wait .25
 until assets_loading == 0 60
+until bay_ready == 1 60
+wait .4
+capture bay.png
+set drone 590,2.4,-2670,0,8,39
+wait .25
+until bay_ready == 1 60
+wait .4
+capture channel.png
+
+set drone 0,2.4,-2980,344.501,12.687,39
+wait .25
 until bay_ready == 1 60
 wait .32
 expect indirect > 2
 capture radar-sea.png
 
-set drone -946,758,-6502,183,2.4,39
+set drone -899,743,-5992,3,2.4,39
 wait .25
 until bay_ready == 1 60
 wait .32
 capture radar-ridge.png
 
-set drone -941,784,-6353,196,-19,39
+set drone -904,769,-6141,16,-19,39
 wait .25
 until bay_ready == 1 60
 wait .32
 capture radar.png
 
-set drone -927,770,-6260,329,-3,39
+set drone -918,755,-6234,149,-3,39
 wait .25
 until bay_ready == 1 60
 wait .32
 expect summit_lights == 0
-capture radar-south.png
+capture radar-north.png
 
 # Matching door leaves, compound boundaries and both types of lattice.
-set drone -953,767,-6286,346,5,45
+set drone -892,752,-6208,166,5,45
 wait .4
 capture radar-facade.png
-set drone -953,794,-6271,359,-44,51
+set drone -892,779,-6223,179,-44,51
 wait .45
 capture radar-gates.png
-set drone -978,770,-6276,32,-7,57
+set drone -867,755,-6218,212,-7,57
 wait .45
 capture relay.png
 
-set drone 2110,499,-6198,222,-12,49
+set drone 2055,497.17,-6142,222,-12,49
 wait .25
 until bay_ready == 1 60
 wait .32
 capture mast.png
-set drone 2084,500,-6155,318,2,43
+set drone 2029,498.17,-6099,318,2,43
 wait .45
 capture mast-antenna.png
-set drone 2085,484,-6150,330,-42,54
+set drone 2030,482.17,-6094,330,-42,54
 wait .4
 capture mast-gates.png
 
-set drone 2102,430,-5810,356,9,39
+set drone 2047,428.17,-5754,356,9,39
 wait .25
 until bay_ready == 1 60
 wait .32
 capture mast-ridge.png
 
-set drone 2000,4,-3550,1.71,10.5,39
+set drone 2323,3,-2343,355.442,7.293,39
 wait .25
 until bay_ready == 1 60
 wait .32
@@ -82,7 +94,7 @@ set clock 2.55
 wait .38
 expect summit_lights == 0
 capture mast-sea-dark.png
-set drone 2104,501,-6142,308,2,34
+set drone 2049,499.17,-6086,308,2,34
 wait .25
 until bay_ready == 1 60
 set clock 3.86
@@ -93,7 +105,7 @@ set clock 4.12
 wait .38
 expect summit_lights == 2
 capture mast-lit.png
-set drone -978,774,-6276,32,1,39
+set drone -867,759,-6218,212,1,39
 wait .25
 until bay_ready == 1 60
 wait .38
@@ -103,7 +115,7 @@ set clock 4.23
 wait .38
 expect summit_lights == 0
 capture relay-dark.png
-set drone -900,4,-3050,359,13.2,39
+set drone 0,2.4,-2980,344.501,12.687,39
 wait .25
 until bay_ready == 1 60
 set clock 6.1
@@ -114,4 +126,16 @@ set clock 6.82
 wait .38
 expect summit_lights == 0
 capture radar-sea-dark.png
+
+set drone 590,2.4,-2670,0,8,39
+wait .25
+until bay_ready == 1 60
+set clock 8.08
+wait .38
+expect summit_lights == 2
+capture channel-lit.png
+set clock 8.55
+wait .38
+expect summit_lights == 0
+capture channel-dark.png
 quit

@@ -229,6 +229,7 @@ float3 plotter(float2 uv, bool pilot) {
 }
 
 #include "SquallDisplay.hlsli"
+#include "CayWet.hlsli"
 #include "CayPanel.hlsli"
 
 // Fixed readouts share their print with the keys and bezel. Only pixels

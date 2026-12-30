@@ -73,6 +73,7 @@ struct Context {
     quench::render::SurfaceId sailcloth;
     quench::render::SurfaceId bulkhead;
     quench::render::SurfaceId hull;  // the finishes of the boats with the water on them (shaders/hull.hlsl)
+    quench::render::SurfaceId airframe; // the outside of the aircraft with the water on it (shaders/airframe.hlsl)
     quench::render::SurfaceId plume; // aerated streams of the drives (shaders/plume.hlsl)
     quench::render::SurfaceId silt;  // sand off the bed (shaders/silt.hlsl)
     quench::render::SurfaceId slam;  // water thrown aside by a landing (shaders/slam.hlsl)

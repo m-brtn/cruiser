@@ -12,7 +12,7 @@ set departure Day
 set freeze 1
 set time_of_day 8.45
 set clock .1
-set drone -935,782,-6271,329,-27,46
+set drone -910,767,-6223,149,-27,46
 wait .25
 until assets_loading == 0 60
 until bay_ready == 1 60
@@ -54,7 +54,7 @@ expect ray_instances > 0
 expect indirect == 5
 capture sun.png
 
-set drone -927,770,-6260,329,-3,39
+set drone -918,755,-6234,149,-3,39
 wait .25
 until bay_ready == 1 60
 wait .45
@@ -65,7 +65,7 @@ capture front.png
 
 # The glass reflects the sky and trees, and the supports shade the drum.
 set time_of_day 8.45
-set drone -945,763.7,-6296,303,-4,45
+set drone -900,748.7,-6198,123,-4,45
 wait .25
 until bay_ready == 1 60
 wait .45
@@ -74,16 +74,16 @@ expect ray_instances > 0
 expect indirect == 5
 capture side.png
 
-set drone -957.7,764.6,-6299.4,354,0,50
+set drone -887.3,749.6,-6194.6,174,0,50
 wait .45
 expect reflections == 1
 capture glass.png
 
-set drone -965,761.1,-6288,330,-17,50
+set drone -880,746.1,-6206,150,-17,50
 wait .45
 capture relay.png
 
-set drone 2081.7,471.7,-6157.5,327,-24,42
+set drone 2026.7,469.87,-6101.5,327,-24,42
 wait .25
 until bay_ready == 1 60
 wait .45
@@ -93,7 +93,7 @@ expect indirect == 5
 capture foot.png
 
 set time_of_day 15.8
-set drone 2091,486,-6145,323,-31,47
+set drone 2036,484.17,-6089,323,-31,47
 wait .25
 until bay_ready == 1 60
 wait .45

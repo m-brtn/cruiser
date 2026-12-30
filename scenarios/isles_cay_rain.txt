@@ -1,0 +1,47 @@
+# Rain on the Cay 172: at the mooring, in flight below the clouds, through their base and in the sun above them. She has no
+# wipers. The slipstream takes the drops off, and what is left dries. Looks at the hull from half a wing away, at the wheel
+# ahead and through the side window.
+section isles
+windows off
+set helm_hud 0
+until assets_loading == 0 60
+set cruise cay172
+set time_of_day 13
+set sky rain
+until plane_ready == 1 30
+until bay_ready == 1 60
+camera 60 10 1.6
+wait 1
+capture hull.png
+tap V
+wait 4
+expect plane_cockpit == 1
+expect glass_drops > 2000
+capture mooring.png
+set plane_at -700,-600,300,350,55
+wait 3
+expect glass_drops > 1000
+capture flight.png
+gamepad attach
+wait .1
+gamepad axis rightx -.62
+gamepad axis righty .10
+wait .61
+capture side.png
+gamepad detach
+# The base of the clouds lies at 1500 m. The mist in them wets her less than the rain.
+set plane_at -700,-600,1700,350,55
+wait 3
+expect glass_drops > 5
+capture cloud.png
+set plane_at -700,-600,2600,350,55
+wait 6
+expect above_weather > .9
+expect glass_drops < 1500
+capture above.png
+# Back on a boat her own glass has its own water.
+tap C
+set cruise squall
+wait 2
+expect plane_cockpit == 0
+quit

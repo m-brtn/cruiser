@@ -62,6 +62,16 @@ bool cooked(const std::filesystem::path& path, Model expected, int lod) {
 }
 
 bool grounds() {
+    // The small island and the headland below the ridge keep their natural
+    // slopes and planting. Neither should inherit a station's level pad.
+    for (const auto p : {glm::vec2(807, -3065), glm::vec2(-34, -4630)})
+        if (summits::grade(p, 65.f) != 65.f || Summits::occupied(p, 64.f)) return false;
+    // Both 12 m domes must move with the paths on the radar compound.
+    for (const auto offset : {glm::vec2(-4, -5), glm::vec2(12, -8)}) {
+        const auto p = summits::west - offset;
+        const glm::vec3 centre(p.x, summits::westGrade + 11, p.y);
+        if (!Summits::hits(centre) || Summits::hits(centre + glm::vec3(0, 0, 6.1f))) return false;
+    }
     for (const auto& site : summits::sites) {
         if (!Summits::occupied(site.centre, 0) || summits::grade(site.centre, 500) != site.level - .16f) return false;
         // The middle of the first edge is the closed gate. Probe both faces of every span.
@@ -96,8 +106,9 @@ int main(int argc, char** argv) {
                 return 1;
             }
         }
-    const glm::vec3 relay(-968, summits::westGrade, -6292), mast(2078, summits::eastGrade, -6162);
-    if (!grounds() || !Summits::hits(relay + glm::vec3(0, 12.2f, 1.4f)) || Summits::hits(relay + glm::vec3(0, 12.2f, -1.4f)) ||
+    const glm::vec3 relay(summits::west.x + 14, summits::westGrade, summits::west.y - 9);
+    const glm::vec3 mast(summits::east.x, summits::eastGrade, summits::east.y);
+    if (!grounds() || !Summits::hits(relay + glm::vec3(0, 12.2f, -1.4f)) || Summits::hits(relay + glm::vec3(0, 12.2f, 1.4f)) ||
         !Summits::hits(mast + glm::vec3(0, 25, 2.1f)) || Summits::hits(mast + glm::vec3(0, 25, -2.1f)) ||
         !Summits::hits(mast + glm::vec3(1.8f, 27, 0)) || Summits::hits(mast + glm::vec3(-1.8f, 27, 0))) {
         std::cerr << "Summit grading, clearing or contact failed\n";

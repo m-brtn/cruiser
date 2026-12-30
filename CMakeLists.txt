@@ -476,6 +476,8 @@ quench_add_shaders(cruiser NAME demo_sailcloth SOURCE shaders/sailcloth.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_hull SOURCE shaders/hull.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
+quench_add_shaders(cruiser NAME demo_airframe SOURCE shaders/airframe.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_bulkhead SOURCE shaders/bulkhead.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
@@ -596,6 +598,11 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(gull_sound_tests PRIVATE src/sections)
     target_link_libraries(gull_sound_tests PRIVATE quench_audio quench_glm)
     add_test(NAME gull_sound COMMAND gull_sound_tests)
+    add_executable(cay_glass_tests tests/CayGlassTests.cpp)
+    target_include_directories(cay_glass_tests PRIVATE src/sections src)
+    target_link_libraries(cay_glass_tests PRIVATE quench_assets quench_glm)
+    add_dependencies(cay_glass_tests cruiser_shared)
+    add_test(NAME cay_glass COMMAND cay_glass_tests "${bundle_dir}/aircraft")
     add_executable(bay_showers_tests tests/BayShowersTests.cpp)
     target_include_directories(bay_showers_tests PRIVATE src/sections)
     target_link_libraries(bay_showers_tests PRIVATE quench_weather quench_glm)
@@ -854,7 +861,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     set_tests_properties(isles_gull_watch PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     foreach(view isles_squall isles_slam isles_free_flight isles_summits isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
                  isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
-                 isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers
+                 isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers isles_cay_rain
                  isles_gulls isles_gull_weather)
         set(yard_window --frame-size 960x540)
         if(view STREQUAL isles_yard_touch)
