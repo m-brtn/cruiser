@@ -87,6 +87,8 @@ Saltwind's (x, y, z) is (x, z, -y) in the game. Measure on level 0 with a script
    over the coaming (`brim`), and give the seats and pads outside the soles a `shelf`. With a cut that ended at the coaming the sea stood on the
    seats of Jet 190 in a storm. Look into the cockpit from astern while the bow is buried. See [the rules](../../../AGENTS.md#gear-that-moves-with-the-boat) and run `cockpit_clearance`.
 4. Watch a blow from the driver's eyes frame by frame. No drop may be inside, and none may start away from the hull.
+5. Drive her through a storm and watch the sheet along her shoulders as the bow dives: no water may come out through her side or her deck, and none
+   may rise under her while she flies. See [the rules](../../../AGENTS.md#water-off-the-bow-under-way).
 
 ## Stage 3: seas that run off
 

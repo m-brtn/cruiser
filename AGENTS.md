@@ -459,6 +459,21 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   course after a turn and a throttle cut. Look again at 8 to 10 knots: no ditch may run along behind a slow boat.
   Run `drive_wash`, `water_wash`, `water_transom`, `water_drives` and `water_planing`.
 
+## Water off the bow under way
+
+- The sheet along her shoulders is `BowFan.h` and `shaders/bowfan.hlsl`, for every boat that the player drives. Its foot follows the
+  waterline of the moment through `BowShelter::stemAt` and `breadth`, which repeat the shapes in `shaders/bowwater.hlsl`. Change them together.
+  With a foot fitted for the plane alone the water came out through the belting and the side deck of Gale 38 whenever her bow dived.
+- A new boat needs her measures in `WaterSection::shelter()`, and `shoulder` and `crest` where the sheet stands off her side or too high.
+- The maintainer saw at once where water passed through the hull or left it in the wrong place. Do not bring back a closed white dome
+  beside her, a hard shadow of the boat across it or a white bar over the pit that a blow leaves.
+- What is in the air presses nothing. `bowPress` takes the wave off a bow that has left the sea. Without a dry transom Quench takes a hull
+  for one that floats and presses her whole draught aside, so `setTransom` hands it a sliver of an edge while the stern flies.
+  Without that a hill of water a metre high grew under the leaping boat.
+- Film a run in a storm and in the sun: from both bows, from above and from abeam, through two dives and a leap. Then look at the other
+  boats, and read `bow_press` on each in calm water: it stays as it was on the plane. The switches `bow_fan`, `slam_burst` and
+  `bow_water` take one layer away, but only after `set freeze 1`. Run `cockpit_clearance`, `isles_slam`, `water_planing` and `water_wash`.
+
 ## Hard landings
 
 - The burst of a landing is `SlamBurst.h` and `shaders/slam.hlsl`, driven by Quench's `HullSlam`. Speed and volume come from

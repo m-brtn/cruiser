@@ -22,6 +22,7 @@
 #include "BoatWater.h"
 #include "PilotSurfaces.h"
 #include "BoatYard.h"
+#include "BowFan.h"
 #include "BowWater.h"
 #include "Bowrider.h"
 #include "BridgeDisplay.h"
@@ -768,9 +769,9 @@ class WaterSection final : public Section, private VesselMotion {
 #endif
     std::array<VesselMotion, strategy::vessels.size()> m_berths;
     // Strategy simulates all three hulls concurrently, including unselected boats.
-    std::array<BowSpray, strategy::vessels.size()> m_bowSprays{};
-    BowSpray& bowSpray() { return m_bowSprays[m_strategy ? int(m_model) : 0]; }
-    const BowSpray& bowSpray() const { return m_bowSprays[m_strategy ? int(m_model) : 0]; }
+    std::array<BowFan, strategy::vessels.size()> m_bowSprays{};
+    BowFan& bowSpray() { return m_bowSprays[m_strategy ? int(m_model) : 0]; }
+    const BowFan& bowSpray() const { return m_bowSprays[m_strategy ? int(m_model) : 0]; }
 
     const VesselMotion& vessel(Vessel model) const {
         if (m_harbour && (m_craft || flying() || model != m_model)) return m_berths[int(model)];
@@ -1861,7 +1862,7 @@ public:
         m_bowSprays = {};
         for (std::size_t i = 0; i < (m_strategy ? m_bowSprays.size() : 1); ++i) {
             const auto budget = m_strategy && i == int(Vessel::Bowrider) ? 1300u : 3072u;
-            if (auto result = m_bowSprays[i].create(s, c.breaker, budget); !result) return Error{result.error()};
+            if (auto result = m_bowSprays[i].create(s, c.breaker, budget, !m_strategy); !result) return Error{result.error()};
         }
         auto cruiserWake = BowSpray::wakeDesc(BowSprayProfile::Planing);
         cruiserWake.halfLength += Cruiser::aftExtension * 0.5f;
@@ -7407,6 +7408,9 @@ public:
         if (name == "storm_sky") return settings.stormSky && marchedClouds(m_stats.clouds) ? 1.0 : 0.0;
         if (name == "sea_mist") return m_sky == skyIndex("mist") ? 1.0 : 0.0;
         if (name == "bow_sheets") return double(bowSpray().sheets());
+        if (name == "bow_pit") return std::max(bowPits().x, bowPits().y); // 0..1, of the water beside her after a blow
+        if (name == "bow_press") return m_bowPress; // 0..1, of the wave the bow pushes up
+        if (name == "bow_foot") return std::max(bowSpray().moved(0), bowSpray().moved(1)); // m, outside its place on the plane
         if (name == "prop_jet") return double(m_wash.live(0) + m_wash.live(1) + m_wash.live(2));
         if (name == "prop_centre") return double(m_wash.live(2));
         if (name == "prop_ribbon") return double(m_wash.seen());
@@ -7667,12 +7671,16 @@ public:
             m_surveyCamera = *flag;
         } else if (name == "freeze" && flag) {
             m_freeze = *flag;
-            if (!m_freeze) m_showBowWater = true;
+            if (!m_freeze) m_showBowWater = m_showBowFan = m_showBurst = true;
             m_clock = sectionTime;
         } else if (name == "bow_water" && c.app.scripted() && m_freeze && flag) {
             // Compare a landing with and without the drops at the very
             // same instant. Leave the wave, wake and puff history alone.
             m_showBowWater = *flag;
+        } else if (name == "bow_fan" && c.app.scripted() && m_freeze && flag) {
+            m_showBowFan = *flag; // the same for the sheet that runs along her shoulders
+        } else if (name == "slam_burst" && c.app.scripted() && m_freeze && flag) {
+            m_showBurst = *flag; // and for what a landing throws aside
         } else if (name == "clock" && number) {
             resetWaveMotion();
             m_clock = sectionTime = double(*number);
@@ -13263,6 +13271,32 @@ private:
         return gap;
     }
 
+    // 0..1: how firmly the forward half of the keel lies in the sea. A bow in the air pushes no wave ahead of it.
+    float bowPress() const {
+        float depth = -1.f, draft = .5f;
+        if (m_craft.type == FleetBoat::Pilot) {
+            draft = PilotDrive::draft;
+            for (auto keel : PilotDrive::keel)
+                if (keel.z > -3.5f && keel.z < 1.f) depth = std::max(depth, immersedDepth(keel));
+        } else if (m_craft) {
+            for (const auto& h : m_craft.dynamics.hulls)
+                for (float station : {-.30f, -.12f, .06f}) {
+                    draft = h.draft;
+                    depth = std::max(depth, immersedDepth(h.centre + glm::vec3(0, kHullCentre - draft, station * h.length)));
+                }
+        } else {
+            draft = hullSpec().draft();
+            for (float station : {-.60f, -.24f, .12f})
+                depth = std::max(depth, immersedDepth({0, -draft, station * hullSpec().half.z}));
+        }
+        return glm::smoothstep(0.f, .4f * draft, depth);
+    }
+    float m_bowPress = 1.f;
+    glm::vec2 bowPits() const {
+        const auto& s = m_slam.sides();
+        return {BowFan::pit(s[0].age, s[0].count ? s[0].speed : 0.f), BowFan::pit(s[1].age, s[1].count ? s[1].speed : 0.f)};
+    }
+
     // The most water over the design waterline at the bow, the middle and the stern. A hull in the air reads less than
     // minus its draft.
     float rideDepth() const {
@@ -13276,9 +13310,14 @@ private:
         const glm::vec3 p(hull * glm::vec4(edge, 1));
         const quench::render::WakeTransom transom{
             .edge = {p.x, p.z}, .halfWidth = halfWidth, .depth = planing ? std::max(immersedDepth(edge), 0.f) : 0.f};
-        m_scene->setWakeTransom(wake, transom);
+        // Without a dry transom the wake solver takes her for a hull that floats, and presses her whole draught aside. A
+        // stern that has left the sea at speed raised a hill of water a metre high under the flying boat. A sliver of an
+        // edge tells it that she carries herself.
+        const bool flies = planing && transom.depth <= 0.f && m_boatSpeed > 3.f;
+        m_scene->setWakeTransom(wake, flies ? quench::render::WakeTransom{.edge = {p.x, p.z}, .halfWidth = .05f, .depth = .01f}
+                                            : transom);
         const glm::vec3 ahead = -glm::normalize(glm::vec3(hull[2]));
-        const float held = transom.depth > 0.f ? m_scene->wakeHollow(transom.edge) / transom.depth : 0.f;
+        const float held = !flies && transom.depth > 0.f ? m_scene->wakeHollow(transom.edge) / transom.depth : 0.f;
         const float dry = glm::clamp(held, 0.f, 1.f);
         if (index == 0) {
             m_transomDry = dry;
@@ -13480,7 +13519,7 @@ private:
                      .enabled = enabled,
                      .jumped = jumped,
                      .scale = scale},
-                    [this](glm::vec2 p) { return m_desc.level + waterAt(p); });
+                    pose, shelter(), bowPits(), [this](glm::vec2 p) { return m_desc.level + waterAt(p); });
                 if (ski) {
                     // The runabout's forward probes may already be clear while the
                     // stern still cuts water. Retain the strake spray on that side.
@@ -13493,6 +13532,8 @@ private:
                     contact = surfaceLoads(spray, .5f * beam, .5f * h.length, h.draft);
                 }
             }
+            if (!ski && !jet) bowContact = bowPress();
+            m_bowPress = bowContact;
             m_wakeLoads = touching ? contact : glm::vec2(0.f);
             const float full = ski ? 4250.f : m_craft.rigged() ? 850.f : m_craft.type == FleetBoat::Squall ? 11000.f
                               : pilot ? 14500.f : 8200.f;
@@ -13547,16 +13588,17 @@ private:
                                               .density = settings.particleDensity,
                                               .enabled = active,
                                               .jumped = jumped},
-                                             [this](glm::vec2 p) { return m_desc.level + waterAt(p); });
+                                             m_boat.transform, shelter(), bowPits(), [this](glm::vec2 p) { return m_desc.level + waterAt(p); });
         const auto& hull = hullSpec();
         m_wakeLoads = active ? surfaceLoads(spray, hull.half.x, hull.half.z, hull.draft()) : glm::vec2(0.f);
-        float bowContact = 1.f;
+        float bowContact = bowPress();
         if (m_cruiser && m_boatSpeed > 1.f && active) {
             // At the raked stem, sample nearer the keel than the spray roots.
             // A rising bow can clear a trough while the propellers keep churning.
             const float depth = immersedDepth({0, -0.65f, -5.55f});
             bowContact = glm::smoothstep(-0.02f, 0.56f, depth);
         }
+        m_bowPress = bowContact;
         const glm::vec3 wakeAt(m_boat.position.x, m_desc.level, m_boat.position.y);
         if (strategyFoam() && passed > 0 && !capsized()) {
             const float length = isYacht() ? 15.f : m_cruiser ? 6.f : 2.4f;
@@ -13578,7 +13620,7 @@ private:
             setTransom(0, m_cruiserWake, {0, -.68f, Cruiser::transom}, 1.62f, active);
             return;
         }
-        setVesselWake(*m_scene, m_wake, wakeAt, heading, 1.f, m_wakeLoads);
+        setVesselWake(*m_scene, m_wake, wakeAt, heading, bowContact, m_wakeLoads);
         setTransom(0, m_wake, {0, Bowrider::hullOrigin.y, 2.57f}, 1.07f, active);
     }
 
@@ -13588,7 +13630,7 @@ private:
     SandCloud m_sand;
     SlamBurst m_burst;
     BowWater m_bowWater;
-    bool m_showBowWater = true;
+    bool m_showBowWater = true, m_showBowFan = true, m_showBurst = true;
     BoatGlass m_panes; // of the boat at hand
     WetGlass m_glass;  // the water on them
     std::array<WetPane::Air::Field, BoatGlass::most> m_glassAir; // round the corners of those that have some
@@ -13871,7 +13913,7 @@ private:
                         .density = density,
                         .looks = settings.water == Water::Low ? 12 : settings.water == Water::High ? 20 : 16,
                         .mist = glm::mix(.38f, 1.f, glm::smoothstep(2.5f, 13.f, away)),
-                        .drawn = !submerged && away < 260.f});
+                        .drawn = m_showBurst && !submerged && away < 260.f});
     }
 
     void vesselSpray() {
@@ -13889,7 +13931,7 @@ private:
         if (!m_craft)
             for (auto& spray : m_bowSprays) spray.finishFrame(*m_scene, submerged);
         else if (!m_craft.rigged())
-            bowSpray().finishFrame(*m_scene, submerged);
+            bowSpray().finishFrame(*m_scene, submerged || !m_showBowFan);
         m_scene->setParticlesVisible(m_froth, active && !submerged);
         m_scene->setParticlesVisible(m_crestSpray, active && !submerged);
         m_scene->setParticlesVisible(m_anchorDrops, active && !submerged);

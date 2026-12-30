@@ -1578,6 +1578,15 @@ bow rises, throws short-lived drops and leaves foam on the water. In a turn
 the outside crest gains strength. In Strategy each moving boat retains its
 own spray when you select another. Switching off wakes clears the effect.
 
+In Free cruise the boat you drive has a crest fitted to her hull ([`BowFan.h`](src/sections/BowFan.h)). As the bow goes into
+a wave, its foot moves forward along the stem and out along the flare, so the water comes off the outside of the hull at the height
+where the sea stands. [`bowfan.hlsl`](shaders/bowfan.hlsl) lets it come apart into tongues, clots and drops. A hull in the
+air presses no water aside, so no hill of water rises under a boat that leaps off a wave. After a hard blow the crest rests
+until the pit in the sea beside her has closed, for about a second.
+
+The breadth of a hull below her waterline, the time that the pit takes to close, how far the shoulders of Gale 38 open and the height
+of her crest are estimates. So is how much of the forward keel has to lie in the water before the bow raises a wave.
+
 With Quench's `WakePropellers` API each submerged screw also raises a crest
 in the surface wave map. The jets follow thrust and steering as the boat
 starts, turns or reverses. On the sport cruiser, look through the water

@@ -78,7 +78,7 @@ inline constexpr BowShelter pilotBow{.beam = 1.900f, .stem = 5.75f, .deck = 1.54
                                                {.75192f, -.65931f, .61271f, -.04509f},
                                                {-.64538f, 1.04552f, .06665f, .06736f}, .74765f},
                                      .upper = {.963f, 3.731f, .537f, 4.038f, .135f, .092f, .980f},
-                                     .probes = &pilotProbes};
+                                     .probes = &pilotProbes, .shoulder = .09f, .crest = .6f};
 inline constexpr Cut pilotAft{pilotCabin.bottom, 1.014f, 3.25f, 5.24f,
                               {1.526f, 1.526f, 1.526f, 1.526f, 1.526f}};
 // The interior narrows under the foredeck. The last shelf closes the

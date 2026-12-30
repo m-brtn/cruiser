@@ -250,21 +250,12 @@ bool pilotBreadths(const quench::assets::ModelData& hull, glm::vec3 origin, int 
     }
     float sum = 0.f, worst = 0.f;
     int samples = 0;
-    constexpr auto& e = pilotBow.entry;
     for (const auto& slice : slices) {
-        // fineBreadth in bowwater.hlsl, at and above the design waterline.
+        // As fineBreadth in bowwater.hlsl, at and above the design waterline.
         const float h = slice.height;
-        const float stem = std::min(pilotBow.stem, e.waterline + h * e.lean);
-        const float beam = std::min(pilotBow.beam, e.halfBeam + h * e.flare);
         for (int i = 0; i <= stations; ++i) {
             const float z = glm::mix(bow.bow, bow.stern, float(i) / stations);
-            const float t = std::clamp(1.f + z / stem, 0.f, 1.f);
-            const float shape = (e.fullness.x + e.fullness.y * h) + e.curvature * h * h * (1.f - t) +
-                                t * ((e.fullness.z + e.fullness.w * h) + t * (e.nose.x + e.nose.y * h));
-            const float dz = t * stem;
-            const float blend = std::max(0.f, 1.f - dz / std::max(.01f, 1.4f * h - .5f));
-            const float tip = e.nose.z * std::max(0.f, h - e.nose.w) * std::sqrt(std::min(1.f, dz / .04f));
-            const float width = beam * t * (2.f - t + (1.f - t) * (1.f - t) * shape) + tip * blend * blend;
+            const float width = pilotBow.breadth(z, h);
             for (float actual : {slice.left[i], slice.right[i]}) {
                 if (actual == 0.f) continue;
                 const float error = std::abs(actual - width);

@@ -28,6 +28,7 @@
 #include <demo_plants_shaders.h>
 #include <demo_plume_shaders.h>
 #include <demo_silt_shaders.h>
+#include <demo_bowfan_shaders.h>
 #include <demo_slam_shaders.h>
 #include <demo_propwash_shaders.h>
 #include <demo_sailcloth_shaders.h>
@@ -242,7 +243,7 @@ Result<void> DemoGame::init(App& app) {
     Slices::breathe();
     surface = render::BowSpray::addSurface(*m_renderer);
     if (!surface) log::warning("demo", "bow wave surface: {}", surface.error());
-    const auto breaker = surface ? *surface : render::SurfaceId{};
+    const auto breaker = solid(shaders::demo_bowfan, "water off the shoulders", surface ? *surface : render::SurfaceId{});
     Slices::breathe();
     const auto wash = solid(shaders::demo_propwash, "propeller wash", {});
     const auto plume = solid(shaders::demo_plume, "aerated streams", {});
