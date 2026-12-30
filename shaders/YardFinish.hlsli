@@ -357,7 +357,8 @@ QuenchSurface yardWalk(QuenchSurface s, QuenchSurfaceInput i, float kind) {
 QuenchSurface yardSlab(QuenchSurface s, QuenchSurfaceInput i, bool paint) {
     float2 p=i.world.xz-float2(-2310,-2750);
     float pixel=length(fwidth(p));
-    float near=1.-smoothstep(.032,.16,pixel);
+    float near=1.-smoothstep(.032,.16,pixelAcross(p));
+    float outline=1.-smoothstep(.032,.16,pixel);
     float wash=valueNoise(p*.139)-.5;
     float pour=valueNoise(p*float2(.65,.923)+wash*.45)-.5;
     float drag=valueNoise(p*float2(7.5,1.42)+pour*.59)-.5;
@@ -442,7 +443,7 @@ QuenchSurface yardSlab(QuenchSurface s, QuenchSurfaceInput i, bool paint) {
         float d=max(.0,edge);
         float mud=saturate(.49+.76*pour+.46*chips+.39*wash+.47*drag);
         float dirty=.035+.17*mud*mud+.027*gravel+.045*chips+.015*drag;
-        float tide=(1.-smoothstep(.002,.032,d-dirty))*near;
+        float tide=(1.-smoothstep(.002,.032,d-dirty))*outline;
         float fan=exp2(-d*(3.92-1.42*mud))*mud;
         float lip=exp2(-d*43.);
         float dark=saturate(.27*tide+.37*fan+.41*lip);
@@ -466,7 +467,7 @@ QuenchSurface yardGravel(QuenchSurface s, QuenchSurfaceInput i) {
     float2 q=i.world.xz-float2(-2310.,-2750.);
     float4 grains=yardStone(q*1.593);
     float4 grit=yardStone(float2(dot(q,float2(.481,.247)),dot(q,float2(-.247,.481))));
-    float close=1.-smoothstep(.007,.071,length(fwidth(q)));
+    float close=1.-smoothstep(.007,.071,pixelAcross(q));
     float fines=grains.b-.44, chips=grit.b-.44;
     float loose=smoothstep(.03,.25,chips+.46*fines)*close;
     float damp=1.-smoothstep(.054,.18,s.albedo.g);
@@ -482,7 +483,7 @@ QuenchSurface yardWheelPath(QuenchSurface s, QuenchSurfaceInput i) {
     float4 grit=yardStone(float2(dot(q,float2(.576,.293)),dot(q,float2(-.293,.576))));
     float pores=stone.b-.44, chips=grit.b-.44;
     float patch=valueNoise(2.94*q+.24*chips)-.5;
-    float fine=1.-smoothstep(.006,.061,length(fwidth(q)));
+    float fine=1.-smoothstep(.006,.061,pixelAcross(q));
     float ink=s.albedo.g/max(.02,i.color.g);
     float wear=1.-smoothstep(.076,.223,ink+.009*chips);
     float middle=abs(abs(q.y-8.)-2.895);
@@ -506,8 +507,7 @@ QuenchSurface yardPontoon(QuenchSurface s, QuenchSurfaceInput i) {
     float3 axis=top || n.z>=n.x ? float3(1,0,0) : float3(0,0,1);
     float3 across=top ? float3(0,0,1) : float3(0,1,0);
     float2 p=float2(dot(q,axis),dot(q,across));
-    float pixel=length(fwidth(p));
-    float fine=1.-smoothstep(.012,.077,pixel);
+    float fine=1.-smoothstep(.012,.077,pixelAcross(p));
     float4 a=yardStone(p*1.613);
     float4 b=yardStone(float2(.467*p.x-.232*p.y,.232*p.x+.467*p.y));
     float pebbles=a.b-.44, chips=b.b-.44;
@@ -644,7 +644,7 @@ QuenchSurface yardLaunching(QuenchSurface s, QuenchSurfaceInput i) {
     float scuff=(1.-smoothstep(.026,.12,split+.081*b+.124*sediment))*fade;
     s.albedo=max(0.,dry*(1.-.44*construction-.112*scuff)*lerp(.72,1.,face));
     s.normal=normalize(lerp(i.normal,s.normal,.31));
-    aggregateNormal(s,(rock.rg-.5)*.064*fade,float3(0,0,-1),float3(1,0,0));
+    aggregateNormal(s,(rock.rg-.5)*.064*(1.-smoothstep(.012,.148,pixelAcross(p))),float3(0,0,-1),float3(1,0,0));
     s.roughness=clamp(.809-.273*rinse-.079*polish+.12*sediment+.056*a,.38,.926);
     return s;
 }

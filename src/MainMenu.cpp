@@ -391,7 +391,7 @@ void MainMenu::layout(const App& app) {
     m_pill = Rect::around(.5f * m_window, {size(268, 22, 440), size(52, 4.6f, 88)});
 
     const int count = optionCount();
-    const float between = tall || m_single ? 6 * u : gap;
+    float between = tall || m_single ? 6 * u : gap;
     if (m_single) {
         const float side = m_cards[firstItem()].size().y;
         m_tabs[Back] = Rect::at(corner + Point(x, inset), Point(side));
@@ -424,10 +424,12 @@ void MainMenu::layout(const App& app) {
     }
     const int columns = m_single ? 1 : tall ? (w < 640 ? 1 : 2) : m_section == Graphics ? 3 : 2;
     const int lines = (count + columns - 1) / columns;
+    // Five lines of cards stand closer, so that each keeps the height that its values need side by side.
+    if (!m_single && lines > 4) between = std::min(between, 6 * u);
     const float available = (m_list.size().y - between * (lines - 1)) / lines;
     const Point cell((m_list.size().x - between * (columns - 1)) / columns,
                      m_single ? std::clamp(available, 49.f, 68.f) : std::min(available, 8.f * m_size.text));
-    m_rows = m_single || (cell.y < 5.6f * m_size.text && cell.x > 294);
+    m_rows = m_single || (cell.y < 4.8f * m_size.text && cell.x > 294);
     m_scrollMax = m_single ? std::max(0.f, lines * (cell.y + between) - between - m_list.size().y) : 0.f;
     m_scroll = std::clamp(m_scroll, 0.f, m_scrollMax);
     if (m_single && m_settings && m_keys && m_option < count) {
@@ -1484,7 +1486,7 @@ void MainMenu::drawChoice(Canvas& c, Option& option, std::string_view label, std
     for (int n = 0; n < count; ++n)
         all += widths[std::size_t(n)] = c.measure(value, values[std::size_t(n)]).x;
     const float rest = control.size().x - all;
-    option.steps = !count || (!hdr && (rows || r.size().y < 5.6f * m_size.text)) || rest < 1.1f * text * float(count);
+    option.steps = !count || (!hdr && (rows || r.size().y < 4.8f * m_size.text)) || rest < 1.1f * text * float(count);
     if (option.steps) {
         option.count = 2;
         const Point left(control.min.x + curve, control.center().y), right(control.max.x - curve, control.center().y);

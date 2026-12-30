@@ -62,6 +62,35 @@ unsigned nearInWaterImage(const Stats& stats) {
     return 0;
 }
 
+// How the textures of the scene are filtered: bilinear, trilinear or with so many taps along a slanted surface.
+struct TextureFilterChoice {
+    const char* id; // scenarios
+    const char* name;
+    int method; // render::TextureFilter
+    float anisotropy;
+};
+inline constexpr std::array textureFilters{
+    TextureFilterChoice{"bilinear", "Bilinear", 0, 1.f}, TextureFilterChoice{"trilinear", "Trilinear", 1, 1.f},
+    TextureFilterChoice{"4x", "Anisotropic 4x", 2, 4.f}, TextureFilterChoice{"8x", "Anisotropic 8x", 2, 8.f},
+    TextureFilterChoice{"16x", "Anisotropic 16x", 2, 16.f}};
+
+// `sharp`: the temporal upscaler gets the texture detail of the window's size instead of the smaller frame's.
+template <class Settings>
+void filterTextures(Settings& settings, const TextureFilterChoice& choice, bool sharp) {
+    if constexpr (requires { settings.textureFilter; }) {
+        settings.textureFilter = decltype(settings.textureFilter)(choice.method);
+        settings.textureAnisotropy = choice.anisotropy;
+        settings.textureUpscaleBias = sharp;
+    }
+}
+// The height whose detail the frame's textures show: the window's when the upscaler is to rebuild it.
+template <class Stats>
+unsigned textureHeight(const Stats& stats) {
+    if constexpr (requires { stats.textureMipBias; })
+        return unsigned(std::lround(float(stats.renderHeight) * std::exp2(-std::min(stats.textureMipBias, 0.f))));
+    return stats.renderHeight;
+}
+
 // Keep the pre-current engine pin usable during local Quench development.
 template <class Desc>
 constexpr bool hasWaterCurrent = requires(Desc& d) { d.current.wakeVelocity(); };
@@ -94,6 +123,11 @@ class CruiserMenu {
     // In a file of its own: builds from before this choice refuse a longer one of the first kind and would start with
     // their defaults.
     static constexpr auto treeFile = "cruiser-trees-v1.txt";
+    // A file of its own for the same reason.
+    static constexpr auto filterFile = "cruiser-filter-v1.txt";
+    static constexpr int filterCount = int(textureFilters.size());
+    // One of textureFilters, independent of the preset. 8x has most of the detail of 16x for a third of its cost.
+    int filter = 3;
     Profile quality{};
     // Keep the comparison independent of the selected quality preset.
     bool distantScenery = true;
@@ -118,7 +152,8 @@ class CruiserMenu {
     static constexpr int rayRow = indirectRow + 1;
     static constexpr int distanceRow = rayRow + 1;
     static constexpr int rangeRow = distanceRow + 1;
-    static constexpr int treeRow = rangeRow + 1; // where the great bay is
+    static constexpr int filterRow = rangeRow + 1;
+    static constexpr int treeRow = filterRow + 1; // where the great bay is
     quench::ui::FontId font{};
     enum class Page { Main, Graphics, Current };
     Page page = Page::Main;
@@ -138,7 +173,8 @@ class CruiserMenu {
     // The names and values of the graphics options, with a row for the textures also where there is none.
     static constexpr const char* optionNames[]{"Preset",         "Render scale", "Textures",        "Water",
                                                "Shadows",        "Clouds",       "Reflections",     "Indirect light",
-                                               "Ray shadows",    "Distant scenery", "Shadow range", "Tree distance"};
+                                               "Ray shadows",    "Distant scenery", "Shadow range",
+                                               "Texture filter", "Tree distance"};
     static constexpr const char* optionValues[][6] = {{"Performance", "Balanced", "Quality", "Custom"},
                                                       {"60 %", "75 %", "90 %", "100 %", "50 %"},
                                                       {"High", "Medium", "Low"},
@@ -150,6 +186,8 @@ class CruiserMenu {
                                                       {"Off", "On"},
                                                       {"Off", "On"},
                                                       {"Full", "120 m max"},
+                                                      {textureFilters[0].name, textureFilters[1].name, textureFilters[2].name,
+                                                       textureFilters[3].name, textureFilters[4].name},
                                                       {"120 m", "240 m", "360 m", "480 m", "720 m", "1 km"}};
     static_assert(std::size(optionNames) == treeRow + 1 + int(!textures::supported) &&
                   std::size(optionValues) == std::size(optionNames));
@@ -176,6 +214,11 @@ class CruiserMenu {
         if (app.scripted()) return;
         if (auto r = quench::fs::writeUserText(treeFile, std::string(1, char('1' + trees))); !r)
             quench::log::warning("cruiser", "Tree distance: {}", r.error());
+    }
+    void saveFilter(const App& app) const {
+        if (app.scripted()) return;
+        if (auto r = quench::fs::writeUserText(filterFile, textureFilters[std::size_t(filter)].id); !r)
+            quench::log::warning("cruiser", "Texture filter: {}", r.error());
     }
     struct Layout {
         float u;
@@ -268,6 +311,7 @@ public:
         const int count = row == 0                    ? 3
                           : row == indirectRow        ? hybridSupported ? int(LightCount) : int(HybridLight)
                           : row == treeRow            ? treeSteps
+                          : row == filterRow          ? filterCount
                           : row > indirectRow         ? 2
                           : row == optionRow(Mirrors) ? canTraceWater() ? 3 : 2
                                                       : 3;
@@ -277,6 +321,7 @@ public:
     int chosen(int row) const {
         return row == 0                                  ? profile()
                : row == treeRow                          ? trees
+               : row == filterRow                        ? filter
                : row == rangeRow                         ? int(limitShadows)
                : row == distanceRow                      ? int(distantScenery)
                : row == rayRow                           ? int(savedRayShadows)
@@ -290,6 +335,10 @@ public:
         if (row == treeRow) {
             trees = value;
             return saveTrees(app);
+        }
+        if (row == filterRow) {
+            filter = value;
+            return saveFilter(app);
         }
         if (row == 0) quality = presets[value];
         else if (row == rangeRow) limitShadows = value != 0;
@@ -321,6 +370,13 @@ public:
     bool setTrees(int step) {
         if (step < 1 || step > treeSteps) return false;
         trees = step - 1;
+        return true;
+    }
+    // Scenarios: "bilinear", "trilinear", "4x", "8x" or "16x".
+    bool setFilter(std::string_view id) {
+        const auto it = std::ranges::find(textureFilters, id, &TextureFilterChoice::id);
+        if (it == textureFilters.end()) return false;
+        filter = int(it - textureFilters.begin());
         return true;
     }
     // Scenarios: "high", "medium" or "low".
@@ -378,12 +434,16 @@ public:
             for (const int smaller : {2, 1, 0, 4})
                 if (pixels * std::pow(double(scales[quality[Scale]]), 2.) > kHd) quality[Scale] = smaller;
         }
+        // Phones and the website keep the filter that they were measured with.
+        if (app.mobile() || app.device().caps().backend == quench::gpu::Backend::WebGpu) setFilter("4x");
         if (app.scripted()) return;
         // Rays spare a graphics card under Windows the shadow maps of the woods, the slowest part of its frame there.
         savedRayShadows = raySupported && app.device().caps().backend == quench::gpu::Backend::SdlGpu;
         if (quench::fs::userExists(treeFile))
             if (const auto reach = quench::fs::readUserText(treeFile); reach && reach->size() == 1)
                 setTrees(reach->front() - '0');
+        if (quench::fs::userExists(filterFile))
+            if (const auto id = quench::fs::readUserText(filterFile)) setFilter(*id);
         if (!quench::fs::userExists(file)) return;
         const auto data = quench::fs::readUserText(file);
         if (data && restore(*data) && app.mobile()) save(app);
@@ -419,6 +479,7 @@ public:
         s.renderScale = renderScale();
         s.upscaling = upscales && s.renderScale < 1.f ? quench::render::Upscaling::Temporal
                                                       : quench::render::Upscaling::Bilinear;
+        filterTextures(s, textureFilters[std::size_t(filter)], upscales);
         // One ray toward the sun: the shadow's history holds enough of them, a second one costs more than it shows.
         s.shadowRays = 1;
         s.water = quench::render::Water(1 + quality[Waves]);

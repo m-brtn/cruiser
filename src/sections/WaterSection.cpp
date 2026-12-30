@@ -4911,7 +4911,7 @@ public:
 
     // Textures are as large as this view needs. The first frame has no size yet.
     void fitTextures(double frameDt) {
-        const auto height = m_stats.renderHeight ? m_stats.renderHeight : 1080u;
+        const auto height = m_stats.renderHeight ? textureHeight(m_stats) : 1080u;
         textures::fit(*m_scans, camera.eye(), camera.fovY, height, float(frameDt));
         if (textures::coarse(*m_scans)) m_coarseTime += float(frameDt);
     }
@@ -7587,6 +7587,7 @@ public:
         }
         if (name == "helm_light" && m_menu) return m_menu->setLight(value);
         if (name == "helm_textures" && m_menu) return m_menu->setTextures(value);
+        if (name == "helm_filter" && m_menu) return m_menu->setFilter(value);
         if (name == "helm_trees" && m_menu && number) {
             if (!m_menu->setTrees(int(*number))) return false;
             lightLeaves();

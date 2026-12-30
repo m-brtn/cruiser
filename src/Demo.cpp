@@ -657,6 +657,19 @@ bool DemoGame::setRenderSetting(std::string_view name, std::string_view value) {
         s.occlusionRays = std::clamp(int(*number), 1, 8);
     } else if (name == "ao_radius" && number) {
         s.occlusionRadius = std::max(*number, 0.05f);
+    } else if (name == "texture_filter") {
+        if (value == "bilinear")
+            s.textureFilter = render::TextureFilter::Bilinear;
+        else if (value == "trilinear")
+            s.textureFilter = render::TextureFilter::Trilinear;
+        else if (value == "anisotropic")
+            s.textureFilter = render::TextureFilter::Anisotropic;
+        else
+            return false;
+    } else if (name == "texture_anisotropy" && number) {
+        s.textureAnisotropy = std::clamp(*number, 1.0f, 16.0f);
+    } else if (name == "texture_upscale_bias" && flag) {
+        s.textureUpscaleBias = *flag;
     } else if (name == "upscaling") {
         if (value == "bilinear")
             s.upscaling = render::Upscaling::Bilinear;
@@ -968,6 +981,8 @@ std::optional<double> DemoGame::scenarioValue(std::string_view name) const {
     if (name == "sun_shadows") return double(int(e.sunShadows));
     if (name == "ambient_occlusion") return double(int(e.ambientOcclusion));
     if (name == "upscaling") return double(int(e.upscaling));
+    if (name == "texture_anisotropy") return double(s.textureAnisotropy);
+    if (name == "texture_mip_bias") return double(s.textureMipBias);
     if (name == "ray_instances") return double(s.rayInstances);
     if (name == "ray_builds") return double(s.rayBuilds);
     if (name == "ray_refits") return double(s.rayRefits);

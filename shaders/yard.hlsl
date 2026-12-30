@@ -117,12 +117,8 @@ float shoeContact(float3 p, YardSeat shoe) {
 // the markings and across the crown, continuously through every repair.
 QuenchSurface yardPaving(QuenchSurface s, QuenchSurfaceInput i) {
     const float2 p = i.world.xz - float2(-2310,-2750);
-    const float2 dx = ddx(p), dy = ddy(p);
-    // Area divided by the long axis estimates the width across a pixel.
-    // Looking along the street its length alone can span several metres.
-    const float span = max(length(dx),length(dy));
-    const float width = abs(dx.x*dy.y-dx.y*dy.x)/max(.0001,span);
-    const float w = max(width,span*.25);
+    // Looking along the street a pixel can span several metres.
+    const float w = pixelAcross(p);
     const float centre = p.x+100.5;
     const float edge = min(centre+3.931,15.4-centre);
     const float lane = s.albedo.r / max(.01,i.color.r);

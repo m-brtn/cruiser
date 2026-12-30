@@ -85,6 +85,11 @@ expect option_e == 1
 gamepad button x tap
 wait .1
 expect option_e == 0
+# The texture filter: 8x at first, one step up is 16x.
+expect option_l == 3
+click @option_l1
+wait .3
+expect option_l == 4
 gamepad button b tap
 wait .5
 expect menu_settings == 0
@@ -94,4 +99,5 @@ click @start
 until main_menu == 0 600
 wait .5
 expect render_scale == .5
+expect texture_anisotropy == 16
 capture game.png

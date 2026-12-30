@@ -51,7 +51,7 @@ private:
     enum WeatherItem { TimeRow = DepartureWeather::Count, SkyRow, SeaRow, WeatherItems };
     // The page goes, the game loads behind the pill, the pill goes, the squares turn, the game plays.
     enum class State { Page, Leave, Load, Settle, Turn, Game };
-    static constexpr int kOptions = 12, kParts = 6;
+    static constexpr int kOptions = 13, kParts = 6;
     // A card of the settings page and what can be pressed on it: a part for each value, or one back and one on.
     struct Option {
         quench::ui::Rect card;

@@ -313,8 +313,10 @@ QuenchSurface pierSurface(QuenchSurface s, QuenchSurfaceInput i) {
         const float swirl = (1.0-smoothstep(0.013,0.11,r))*step(0.48,seed);
         const float warp = valueNoise(uv*float2(1.7,8.2)+seed*31.0);
         const float2 cut = float2(uv.x,uv.y + 0.014*warp + 0.82*swirl*knot.y) + seed*3.6;
-        const float grain = (valueNoise(cut*float2(4,108))-0.5)*sandShows(0.042,w);
-        const float hair = (valueNoise(cut*float2(11,427))-0.5)*sandShows(0.009,w);
+        // The fibres run along the plank: across it they have to clear a pixel, along it only their length does.
+        const float across = pixelAlong(uv.y);
+        const float grain = (valueNoise(cut*float2(4,108))-0.5)*sandShows(0.042,across)*sandShows(0.5,w);
+        const float hair = (valueNoise(cut*float2(11,427))-0.5)*sandShows(0.009,across)*sandShows(0.18,w);
         const float heart = (1.0-smoothstep(0.006,0.023,r+0.006*grain))*swirl;
         const float chalk = smoothstep(0.37,0.88,0.64*warp+0.36*crust+0.3*grain);
         s.albedo = lerp(s.albedo, float3(0.46,0.41,0.34),chalk*0.52);
@@ -675,9 +677,9 @@ void bankFinish(inout QuenchSurface s, QuenchSurfaceInput i, float w, float grit
     const float erosion=smoothstep(-0.84,0.09,chip+0.48*wear+0.29*grit);
     const float seam=fractureDepth(p*0.87,wear,grit);
     const float fatigue=saturate(0.39+0.91*wear+0.93*dust+0.54*erosion);
-    const float split=max(seam,fractureDepth(p.yx*1.73+6.53,dust,grit)*erosion)*fatigue*sandShows(0.36,w);
+    const float split=max(seam,fractureDepth(p.yx*1.73+6.53,dust,grit)*erosion)*fatigue*sandShows(0.36,pixelAcross(p));
     const float pits=smoothstep(0.09,0.34,0.56*wear+0.31*mass+0.42*grit+0.31*erosion-0.17);
-    const float quartz=smoothstep(0.20,0.45,stone+0.14*grit)*sandShows(0.054,w);
+    const float quartz=smoothstep(0.20,0.45,stone+0.14*grit)*sandShows(0.054,pixelAcross(p));
     const float3 binder=lerp(float3(0.087,0.087,0.087),float3(0.223,0.191,0.153),fade);
     float3 tar=binder*(0.99+0.36*dust+0.18*wear-0.16*rut+0.78*stone+0.36*mass+0.19*grit);
     tar=tar*(1.0-0.48*pits-0.44*lip)*(1.0-0.68*split)+float3(0.13,0.11,0.084)*quartz;
@@ -1125,7 +1127,7 @@ QuenchSurface marineFinish(QuenchSurface s, QuenchSurfaceInput i, bool teak, flo
             // The landing uses one continuous UV chart, including the two rolled
             // corners. Its normal map holds the grain and the recessed caulk.
             const float wood = saturate(s.albedo.g*5.2);
-            const float caulk = (1.-smoothstep(.055,.37,wood))*sandShows(.026,pixel);
+            const float caulk = (1.-smoothstep(.055,.37,wood))*sandShows(.026,pixelAcross(p));
             s.roughness += (.5-wood)*.135 + .08*caulk;
         }
         [branch] if (enamel && !moulded) {
@@ -1587,7 +1589,7 @@ QuenchSurface exterior(QuenchSurfaceInput i) {
     } else if(boards) {
         const float course=metres.y*5.7;
         const float lip=frac(course);
-        const float show=sandShows(0.29,w);
+        const float show=sandShows(0.29,pixelAlong(metres.y));
         const float joint=(1.0-smoothstep(0.0,0.057,lip))*show;
         const float board=hash12(float2(floor(course),floor(metres.x*0.19+frac(floor(course)*0.43))));
         const float worn=smoothstep(0.56,0.83,0.36*flow+0.39*age+0.14*(1-scan.r)+0.18*lip);
@@ -2010,6 +2012,7 @@ QuenchSurface sand(QuenchSurfaceInput i) {
             const float2 st = (joinery || tread) ? i.uv.yx : i.uv;
             const float plank = tread ? depth/.085 + 4.*ordinal : st.y*(joinery ? 3.1 : 8.0)+0.5;
             const float px = max(length(ddx(st)),length(ddy(st)));
+            const float pw = pixelAlong(st.y); // seams seen lengthwise stay as fine as they are
             const float board = hash12(float2(floor(plank),1.3));
             const float2 grainUV = st.yx/float2(0.96,2.0);
             const float timber = quenchTexture2.SampleGrad(quenchSampler2,
@@ -2017,7 +2020,7 @@ QuenchSurface sand(QuenchSurfaceInput i) {
             const float fibre = clamp(3.55*(timber-0.789),-0.86,0.69);
             const float seam = tread ? (1.-smoothstep(.001,.0024+px*.57,
                 min(abs(depth-.085),abs(depth-.17))))*sandShows(.078,px) :
-                (1.0-smoothstep(0.004,0.034+px*3.8,abs(frac(plank)-0.5)))*sandShows(0.11,px);
+                (1.0-smoothstep(0.004,0.034+pw*3.8,abs(frac(plank)-0.5)))*sandShows(0.11,pw);
             s.albedo *= (0.86+0.14*board+0.23*fibre)*(1.0-(joinery ? 0.065 : 0.58)*seam);
             s.roughness = (joinery ? 0.32 : 0.47)+0.084*board+0.073*fibre;
             s = relief(s,i.world,0.00032*fibre-(joinery ? 0.0001 : 0.0011)*seam);

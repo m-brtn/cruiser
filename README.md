@@ -1411,6 +1411,15 @@ not lay by the mesh's own coordinates needs a rule in `src/sections/TextureSizes
 scenarios use `set texture_fit off|on` and read `textures_coarse`, the maps that are too coarse for the view. Phones and
 the website keep whole maps until somebody has looked at it there.
 
+**Graphics → Texture filter** sets how sharp a floor, a road or a wall stays when it is seen at a shallow angle:
+**Bilinear**, **Trilinear** or **Anisotropic 4x**, **8x** and **16x**. A computer starts with 8x, phones and the website with 4x. On an
+M4 Pro at 1920 × 1080 8x costs up to 0.55 ms of a frame's GPU time more than 4x and 16x up to 1.3 ms at a render scale of 60 % and
+2.6 ms at 100 %, both with a concrete floor across the picture. From the air 16x costs about 0.2 ms. Below 100 % with MetalFX the textures keep the detail of the window's size,
+which the upscaler puts together from several frames. The choice does not depend on the quality preset. Scenarios use
+`set helm_filter bilinear|trilinear|4x|8x|16x` and read `texture_anisotropy` and `texture_mip_bias`. A shader that fades fine detail
+measures the pixel with `pixelAcross` or `pixelAlong` (`shaders/SurfaceRelief.hlsli`): by the pixel's long side the detail goes
+at a shallow angle whatever the filter does.
+
 Choose **Graphics → Indirect light** to compare the seats, roof and controls as the
 boat turns relative to the sun. **Sky** uses ambient sky light. **Screen** adds light
 from nearby surfaces visible in the frame. **Hybrid** combines that pass with a
