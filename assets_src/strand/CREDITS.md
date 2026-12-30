@@ -31,11 +31,15 @@ Library/impostors.py. The scans on those models are in the
 are in Library/packs/highland/README.md. No reference photography and no
 third-party map data is included.
 
-The weather radar and the two towers on the Great Bay summits are original
-Saltwind models from `Library/packs/summit-stations`. The game uses all four
-authored levels of `weather-radome`, `summit-tower` and `antenna-mast`.
-Each GLB is the catalog export with its original pivot, materials and vertex
-colours. To refresh these models from the game root, run
+The two Great Bay summit sites are original
+[Saltwind models](https://github.com/m-brtn/saltmarsh/tree/main/Library/packs/summit-stations).
+The game uses all four authored levels of `weather-radome`, `summit-tower`,
+`antenna-mast`, `radar-compound` and `mast-compound`. Each GLB is the catalog
+export with its original pivot, materials and vertex colours. The metal and
+concrete use the [house maps](../saltmarsh/House-Credits.md). The membrane
+weathering is original Saltwind artwork. The gravel combines the stone and
+reef pavement channels of the Great Bay surface credited above.
+To refresh these models from the game root, run
 `python3 -B tools/assets/import_summits.py ../saltmarsh/Library`. Add
 `--check` to compare the exports without changing them.
 

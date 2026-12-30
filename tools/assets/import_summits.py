@@ -5,7 +5,7 @@ from pathlib import Path
 import sys
 
 ROOT = Path(__file__).resolve().parents[2]
-STATIONS = ("weather-radome", "summit-tower", "antenna-mast")
+STATIONS = ("weather-radome", "summit-tower", "antenna-mast", "radar-compound", "mast-compound")
 
 
 def main():

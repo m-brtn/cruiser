@@ -195,7 +195,7 @@ bool Bodies::strikes(const glm::mat4& aircraft, const Yard& yard) const {
     std::array<glm::vec3, parts.size()> points;
     for (std::size_t k = 0; k < parts.size(); ++k) points[k] = glm::vec3(aircraft * glm::vec4(parts[k], 1));
     for (const auto& p : points)
-        if (yard.hits(p) || Summits::hits(*m_survey, p)) return true;
+        if (yard.hits(p) || Summits::hits(p)) return true;
     const float side = m_flora->squareSide(), around = 24.f;
     const glm::vec2 here(at.x, at.z), origin(m_flora->west, m_flora->north);
     const glm::ivec2 from = glm::floor((here - around - origin) / side), to = glm::floor((here + around - origin) / side);

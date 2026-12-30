@@ -34,13 +34,31 @@ set drone -927,770,-6260,329,-3,39
 wait .25
 until bay_ready == 1 60
 wait .32
+expect summit_lights == 0
 capture radar-south.png
+
+# Matching door leaves, compound boundaries and both types of lattice.
+set drone -953,767,-6286,346,5,45
+wait .4
+capture radar-facade.png
+set drone -953,794,-6271,359,-44,51
+wait .45
+capture radar-gates.png
+set drone -978,770,-6276,32,-7,57
+wait .45
+capture relay.png
 
 set drone 2110,499,-6198,222,-12,49
 wait .25
 until bay_ready == 1 60
 wait .32
 capture mast.png
+set drone 2084,500,-6155,318,2,43
+wait .45
+capture mast-antenna.png
+set drone 2085,484,-6150,330,-42,54
+wait .4
+capture mast-gates.png
 
 set drone 2102,430,-5810,356,9,39
 wait .25
@@ -53,4 +71,47 @@ wait .25
 until bay_ready == 1 60
 wait .32
 capture mast-sea.png
+# One 200 ms red pulse in two seconds. Check both lenses after
+# changing the distance, including the glare seen from sea level.
+set time_of_day 21
+set clock 2.08
+wait .55
+expect summit_lights == 2
+capture mast-sea-lit.png
+set clock 2.55
+wait .38
+expect summit_lights == 0
+capture mast-sea-dark.png
+set drone 2104,501,-6142,308,2,34
+wait .25
+until bay_ready == 1 60
+set clock 3.86
+wait .35
+expect summit_lights == 0
+capture mast-dark.png
+set clock 4.12
+wait .38
+expect summit_lights == 2
+capture mast-lit.png
+set drone -978,774,-6276,32,1,39
+wait .25
+until bay_ready == 1 60
+wait .38
+expect summit_lights == 2
+capture relay-lit.png
+set clock 4.23
+wait .38
+expect summit_lights == 0
+capture relay-dark.png
+set drone -900,4,-3050,359,13.2,39
+wait .25
+until bay_ready == 1 60
+set clock 6.1
+wait .38
+expect summit_lights == 2
+capture radar-sea-lit.png
+set clock 6.82
+wait .38
+expect summit_lights == 0
+capture radar-sea-dark.png
 quit

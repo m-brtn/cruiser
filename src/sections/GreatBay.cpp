@@ -1,4 +1,5 @@
 #include "GreatBay.h"
+#include "SummitSites.h"
 
 #include <quench/core/FileSystem.h>
 #include <quench/core/Log.h>
@@ -72,8 +73,9 @@ std::shared_ptr<const Survey> Survey::load() {
     return s;
 }
 
-float Survey::height(glm::vec2 p) const {
-    const glm::vec2 q = (p - glm::vec2(west, north)) / cell - .5f;
+namespace {
+float naturalHeight(const Survey& s, glm::vec2 p) {
+    const glm::vec2 q = (p - glm::vec2(s.west, s.north)) / s.cell - .5f;
     const glm::vec2 c = glm::floor(q), f = q - c;
     const int x = int(c.x), z = int(c.y);
     // Catmull-Rom, in both directions.
@@ -85,10 +87,15 @@ float Survey::height(glm::vec2 p) const {
     float sum = 0;
     for (int j = 0; j < 4; ++j) {
         float row = 0;
-        for (int i = 0; i < 4; ++i) row += u[i] * sample(x + i - 1, z + j - 1);
+        for (int i = 0; i < 4; ++i) row += u[i] * s.sample(x + i - 1, z + j - 1);
         sum += v[j] * row;
     }
     return sum;
+}
+} // namespace
+
+float Survey::height(glm::vec2 p) const {
+    return summits::grade(p, naturalHeight(*this, p));
 }
 
 glm::vec4 Survey::cover(const std::vector<glm::u8vec4>& map, glm::vec2 p) const {
@@ -102,7 +109,9 @@ glm::vec4 Survey::cover(const std::vector<glm::u8vec4>& map, glm::vec2 p) const 
 }
 
 float Survey::ground(glm::vec2 p) const {
-    const float h = height(p);
+    // Fine tiles, plants and contacts take the same grade as the distant
+    // tiles, applied once after the smaller lumps of the ground.
+    const float h = naturalHeight(*this, p);
     if (h < -24.f) return h;
     const glm::vec4 plant = plantsAt(p);
     const float bed = h < 0 ? natureAt(p).z : 0.f;
@@ -113,7 +122,7 @@ float Survey::ground(glm::vec2 p) const {
     const float rough = rock * (.55f * a + .42f * std::abs(b) - .12f + .2f * c);
     const float turf = dry * (1.f - plant.w) * (.20f * a + .10f * b + .04f * c);
     const float reef = bed * glm::smoothstep(-1.2f, -2.6f, h) * (.35f * a + .5f * std::max(b, 0.f) + .2f * c);
-    return h + rough + turf * (1.f - rock) + reef;
+    return summits::grade(p, h + rough + turf * (1.f - rock) + reef);
 }
 
 GreatBay::GreatBay(Scene& scene, JobSystem& jobs, std::shared_ptr<const Survey> survey)

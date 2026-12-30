@@ -647,7 +647,14 @@ come from Saltwind's Highland survey. See the [views from the water and above](s
 
 The [summit stations](scenarios/isles_summits.txt) are easiest to see from the air. Two white radar
 domes and a relay tower stand on the highest ridge. A red and white mast stands three kilometres east.
-Their dimensions are estimates. The aircraft uses simplified collision shapes for the domes and towers.
+Each summit has a level gravel bed, a welded fence and a closed double gate. Both entrances on the
+weather radar use the same steel door. Rain marks follow the triangular joints of the shell and the
+wall below the gallery. The glazing is an opaque reflective finish. The doors and gates are fixed.
+
+At dusk the two red beacons start flashing together for 0.2 seconds every two seconds.
+The [timing](https://www.flashtechnology.com/wp-content/uploads/2019/12/Vanguard-Red-FTS-371-red-tower-light-system.pdf#page=1)
+uses the 30 flashes per minute setting. Apparent brightness, dimensions and wear are estimates. The
+aircraft uses simplified contact shapes for the foundations, fences, domes, towers and projecting dishes.
 
 On fair days, low fog builds from 05:00, is thickest from 06:00 to 06:30 and thins by 07:30.
 A trace remains over the water. In a climb you can still see the layer below. The **Sea mist** sky

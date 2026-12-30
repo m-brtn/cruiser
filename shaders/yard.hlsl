@@ -53,7 +53,9 @@ void yardFly(inout QuenchVertexIn v, InstanceData instance) {
     }
     if (instance.custom.w < .5) return;
     if (instance.custom.w > 1.5) {
-        shoreLight(v,instance);
+        // The summit towers carry their optical card and physical lens
+        // together. Only the four signed unit corners turn towards the eye.
+        if (all(abs(v.uv) == 1.)) shoreLight(v,instance);
         return;
     }
     float u = saturate((v.position.x + 1.8) / 3.6);
@@ -244,11 +246,12 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
         s.coatReflectance = .074;
         return s;
     }
-    if (i.custom.w > 1.5) {
+    // The tower lens (4) and its glare share an instance and flash switch.
+    if (i.custom.w > 1.5 && kind != 4.) {
         // A small core with a softer skirt. Most of the light lands in a
         // pixel even at low resolution, without covering the dark gaps.
         float d2 = dot(i.uv, i.uv);
-        s.opacity = i.color.a * (.21*exp2(-37.*d2) + .023*exp2(-6.*d2));
+        s.opacity = i.custom.x * i.color.a * (.21*exp2(-37.*d2) + .023*exp2(-6.*d2));
         s.albedo = 0.;
         s.emissive = i.color.rgb*9.5;
         return s;

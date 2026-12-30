@@ -150,6 +150,8 @@ set(cruiser_models
     strand/weather-radome-lod0.glb strand/weather-radome-lod1.glb strand/weather-radome-lod2.glb strand/weather-radome-lod3.glb
     strand/summit-tower-lod0.glb strand/summit-tower-lod1.glb strand/summit-tower-lod2.glb strand/summit-tower-lod3.glb
     strand/antenna-mast-lod0.glb strand/antenna-mast-lod1.glb strand/antenna-mast-lod2.glb strand/antenna-mast-lod3.glb
+    strand/radar-compound-lod0.glb strand/radar-compound-lod1.glb strand/radar-compound-lod2.glb strand/radar-compound-lod3.glb
+    strand/mast-compound-lod0.glb strand/mast-compound-lod1.glb strand/mast-compound-lod2.glb strand/mast-compound-lod3.glb
     strand/eelgrass-1-lod0.glb strand/eelgrass-1-lod1.glb strand/eelgrass-1-lod2.glb strand/eelgrass-1-lod3.glb
     strand/eelgrass-2-lod0.glb strand/eelgrass-2-lod1.glb strand/eelgrass-2-lod2.glb strand/eelgrass-2-lod3.glb
     strand/eelgrass-3-lod0.glb strand/eelgrass-3-lod1.glb strand/eelgrass-3-lod2.glb strand/eelgrass-3-lod3.glb
@@ -583,6 +585,11 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(bay_showers_tests PRIVATE src/sections)
     target_link_libraries(bay_showers_tests PRIVATE quench_weather quench_glm)
     add_test(NAME bay_showers COMMAND bay_showers_tests)
+    add_executable(summit_tests tests/SummitTests.cpp)
+    target_include_directories(summit_tests PRIVATE src/sections)
+    target_link_libraries(summit_tests PRIVATE quench_render quench_glm)
+    add_dependencies(summit_tests cruiser_shared)
+    add_test(NAME summit_stations COMMAND summit_tests "${bundle_dir}/strand")
     add_executable(anchor_gear_tests tests/AnchorGearTests.cpp)
     target_include_directories(anchor_gear_tests PRIVATE src/sections)
     target_link_libraries(anchor_gear_tests PRIVATE quench_glm)
@@ -826,7 +833,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_angler.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_angler)
     set_tests_properties(water_angler PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
-    foreach(view isles_squall isles_slam isles_free_flight isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
+    foreach(view isles_squall isles_slam isles_free_flight isles_summits isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
                  isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
                  isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers)
         set(yard_window --frame-size 960x540)

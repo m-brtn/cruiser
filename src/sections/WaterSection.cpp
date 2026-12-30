@@ -902,6 +902,19 @@ public:
     auto marineFinish(SurfaceId surface, SurfaceId wet, SurfaceId yard = {}, SurfaceId yardRig = {},
                       TextureId aggregate = {}) const {
         return [this, surface, wet, yard, yardRig, aggregate](std::string_view path, MaterialDesc& material) {
+            if (yard && material.name == "Summit / Membrane") {
+                // Restore the catalog normal scale omitted by the model cooker.
+                material.surface = yard;
+                material.params[0] = {0, .28f, 0, 0};
+                return;
+            }
+            if (yard && material.name == "Summit / Glare") {
+                material.surface = yard;
+                material.blend = BlendMode::AlphaBlend;
+                material.shadows = ShadowMode::None;
+                material.baseColor.a = 1.f;
+                return;
+            }
             if (yard && material.name == "Summit / Red lens") {
                 material.surface = yard;
                 material.params[0] = {4.f, 1.f, 0.f, 0.f}; // The same red beacon as the yard, lit on custom.x.
@@ -3971,7 +3984,7 @@ public:
         m_bayPatterns = m_scans->loadTexture("strand/great-bay-ground.ktx2");
         m_bay.emplace(s, c.app.jobs(), m_survey);
         if (auto r = m_bay->init(c.bay, m_bayPatterns->texture(), bayView(c)); !r) return r;
-        m_summits.load(*m_scans, *m_survey, m_desc.level);
+        m_summits.load(*m_scans, m_desc.level);
         Slices::breathe();
         const auto flora = bay::Flora::load();
         if (!flora) return {};
@@ -5141,7 +5154,7 @@ public:
         if (m_bay) {
             const auto view = bayView(c);
             m_bay->update(view);
-            m_summits.update(*m_scans, view, m_lampsOn);
+            m_summits.update(*m_scans, view, m_lampsOn, sectionTime);
         }
         if (m_baySward) m_baySward->update(bayView(c));
         growBay(c, m_freeze || cameraCut ? 0.f : float(std::min(frameDt, .1)));
@@ -6620,6 +6633,7 @@ public:
         }
         if (name == "yard_visible") return m_yard.visible;
         if (name == "yard_staged") return m_yard.staged;
+        if (name == "summit_lights") return m_summits.lights();
         if (name == "yard_lit") return m_yard.lit;
         if (name == "yard_glints") return m_yard.glints;
         if (name == "yard_pools") return m_yard.pools;

@@ -773,8 +773,11 @@ the scene under and above it, and draws what stands in the vapour.
 - Keep the Southwest Keys on Great Bay's survey with their Highland planting. Archipelago has its
   own shelf and Strand Key. After changing either shore run `menu_map` and `menu_archipelago`.
   Inspect [the passes and bare sand](scenarios/isles_keys.txt) from the air and at helm height.
-  Changes to a summit station need all four Saltwind levels. Align the foundation, vegetation
-  clearance and aircraft envelope in `BaySummits.h`. Look from both [ridge and sea](scenarios/isles_summits.txt).
+  Changes to a summit station need all four Saltwind levels. Keep the two fence lines in
+  `SummitSites.h` aligned with Saltwind's `Library/summit_sites.py` for grading, vegetation and contact.
+  Match foundations, gallery, dishes and lens centres in `BaySummits.h`. A beacon has one lens and one
+  signed-UV glare card driven by the same pulse. Run `summit_stations` and `isles_summits`. Inspect
+  the gates, foundations and both phases of the flash from [ridge and sea](scenarios/isles_summits.txt).
 - A cloud is vapour: soft lobes in one whole mass, edges that thin out into the colour behind them, a loose base from
   every height, pale shade. Rejected so far: a round cap over a mirror-flat base, dark lumps like stones, a mass of small
   noises and particles, prickly little balls on a storm from above, a liquid upper tier, flying styrofoam, and towers
