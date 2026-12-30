@@ -18,12 +18,14 @@ expect fog_falloff < .030
 expect resting_palms > 0
 expect reduced_trees > 0
 capture town_helm.png
-# Compare the same paused frame. Step up past Shadow range to reach Distant scenery.
+# Compare the same paused frame. Step up past Texture filter and Shadow range to reach Distant scenery.
 tap Escape
 wait 0.05
 tap Down
 wait 0.05
 tap Return
+wait 0.05
+tap Up
 wait 0.05
 tap Up
 wait 0.05

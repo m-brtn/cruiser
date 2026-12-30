@@ -1420,6 +1420,9 @@ which the upscaler puts together from several frames. The choice does not depend
 measures the pixel with `pixelAcross` or `pixelAlong` (`shaders/SurfaceRelief.hlsli`): by the pixel's long side the detail goes
 at a shallow angle whatever the filter does.
 
+The waves of the sea follow the same row from 8x up and the window's size. From the air the sea also shows fields of wind and lulls
+(`SeaControls::windPatches`, an estimate by eye). `set wind_patches 0..1` changes them in a scenario.
+
 Choose **Graphics → Indirect light** to compare the seats, roof and controls as the
 boat turns relative to the sun. **Sky** uses ambient sky light. **Screen** adds light
 from nearby surfaces visible in the frame. **Hybrid** combines that pass with a

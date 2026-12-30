@@ -7736,6 +7736,9 @@ public:
             m_glassWork.wait();
             for (auto& pane : m_glass.pane)
                 if (pane.there()) pane.water.scatter(*number);
+        } else if (name == "wind_patches" && number) { // 0..1, the fields of wind seen from the air
+            m_sea.windPatches = float(*number);
+            applySea();
         } else if (name == "sea_over" && number) { // mm of a sea that comes over the bow now
             seaOver(float(*number));
         } else if (name == "searchlight" && flag) {

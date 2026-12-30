@@ -21,6 +21,7 @@ struct SeaControls {
     float foam = 1.0f;
     float caps = 1.0f;
     float fetch = 150000.0f;
+    float windPatches = .7f; // seen from the air: fields of wind and lulls
 
     void setPreset(int index) {
         preset = index;
@@ -97,6 +98,7 @@ inline void setWaves(quench::water::WaterDesc& desc, const SeaControls& sea) {
     desc.sea.fetch = sea.fetch;
     desc.look.foam = sea.foam;
     desc.look.whitecaps = sea.caps;
+    desc.look.windPatches = sea.windPatches;
 }
 
 inline void setClouds(wx::Settings& w, const SkyPreset& p) {
