@@ -820,6 +820,8 @@ void DemoGame::graphicsContents(App& app, bool sheet) {
             note(std::format("-> the real-time frame: {}",
                              caps.rayTracing ? reason("path tracer", "no ray tracing here") : whyNot),
                  true);
+        else if (e.pathLive)
+            note("Every frame by itself, finished by MetalFX: several times slower", false);
         else if (e.pathTracer)
             note(
                 std::format("A reference, not for play: {} samples so far; any change starts again", stats.pathSamples),

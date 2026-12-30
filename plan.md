@@ -355,6 +355,16 @@ drives on the speedboat when sizing per-engine state and effects.
 
   [Archipelago views](scenarios/isles.txt) · [Seabed design rules](README.md#seabed-design-rules) · [The website's demo](README.md#the-websites-demo) · [Modeling references](AGENTS.md#modeling-references)
 
+- [ ] **Path tracing of the game's views.** Quench's path tracer meets the water, the lacquer, the haze and the woods, as a slow
+  mean for stills and as a live frame through MetalFX. It is a scripted setting (`set path_tracer 1`), not one of the menu.
+  - [ ] **What is still missing in it.** Whitecaps and storm foam, the slopes of the wake, lamps under water, the net of light
+    from the waves on the hulls, the high clouds, and the pictures of far woods in the sea's mirror image.
+  - [ ] **Speed.** On the M4 Pro at 1600 x 900 a live frame takes 125 ms, at half scale 53 ms.
+  - [ ] **Metal and roughness in the ordinary frame.** One change in Quench's shader for all surfaces, no edits of materials.
+    Compare it with the path traced stills and show it before it goes in.
+
+  [Path tracer in Quench](https://github.com/m-brtn/Quench/blob/main/docs/render.md#path-tracer)
+
 - [ ] **Add an upscaler for every graphics card.** Before DLSS. Below 100 % render scale only the Mac rebuilds the picture
   from several frames (MetalFX). On Windows it is stretched, so the game starts at 100 % there and draws more pixels than
   the Mac does in a large window. The work is in Quench, on the base of AMD's FSR 3.1 upscaler, whose source is under the MIT
