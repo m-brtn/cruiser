@@ -13,6 +13,9 @@ tap Down
 wait 0.05
 tap Return
 wait 0.05
+# Step past Texture filter, Shadow range, Distant scenery and Ray shadows to Indirect light.
+tap Up
+wait 0.05
 tap Up
 wait 0.05
 tap Up

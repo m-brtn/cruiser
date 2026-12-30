@@ -19,7 +19,9 @@ tap Down
 wait 0.05
 tap Return
 wait 0.05
-# Up from Preset goes to Shadow range, Distant scenery, then Ray shadows.
+# Step past Texture filter, Shadow range and Distant scenery to Ray shadows.
+tap Up
+wait 0.05
 tap Up
 wait 0.05
 tap Up

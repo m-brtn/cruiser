@@ -11,6 +11,9 @@ wait 0.05
 tap Return
 wait 0.08
 mark clock
+# Step past Texture filter to Shadow range.
+tap Up
+wait 0.05
 tap Up
 wait 0.05
 tap Right
@@ -35,6 +38,8 @@ wait 0.05
 tap Down
 wait 0.05
 tap Return
+wait 0.05
+tap Up
 wait 0.05
 tap Up
 wait 0.05
