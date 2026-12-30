@@ -14150,6 +14150,7 @@ private:
                 const auto sea = [&](glm::vec3 p) { return seaAt(p); };
                 m_craft.loads = m_craft.dynamics.step(kTick, body, m_craft.control, wind, sea);
                 m_trimLoads = m_craft.tiltThrust(body, v3(ahead), speed);
+                m_craft.headSea(kTick, body, v3(ahead), speed, sea);
                 m_craft.swingCord(body, kTick);
                 m_craft.runningTrim(v3(ahead), speed);
                 m_craft.collarLoads(body, sea);

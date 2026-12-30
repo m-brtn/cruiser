@@ -643,6 +643,20 @@ struct FleetBoat {
                 pump.command *= glm::mix(.47f, 1.f, glm::smoothstep(-2.8f, 1.f, speed));
     }
 
+    // The way that a sea takes from her. BoatDynamics carries a hull square to the surface, so all that a crest costs on the
+    // way up comes back behind it. Call it after tiltThrust.
+    void headSea(float dt, const Dynamics::Motion& body, V ahead, float speed, const auto& water) {
+        if (type != Pilot) return;
+        const float reach = .35f * dynamics.hulls.front().length, weight = dynamics.mass * 9.81f;
+        const auto fore = water(body.position + ahead * reach), aft = water(body.position - ahead * reach);
+        // How fast the waves lift the sea under her, times how fast she runs up it: above zero against the waves, below
+        // zero with them.
+        const float lift = .5f * (fore.velocity.y + aft.velocity.y);
+        const float run = speed * (fore.height - aft.height) / (2.f * reach);
+        const float contact = std::clamp((loads.force.y - loads.propulsion.y) / weight, 0.f, 1.f);
+        loads.force -= ahead * (contact * weight * pilotDrive.seaway(dt, lift * run, speed));
+    }
+
     const RunningTrim* runningCurve() const {
         return type == Squall  ? &RunningTrim::squall
                : type == Angler ? &RunningTrim::angler

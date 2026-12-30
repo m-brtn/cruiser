@@ -448,6 +448,9 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   `OutboardTilt::gauge`, the scale of Mercury's gauges: 0 right down, 10 at the end of the trim range, 25 at the upper
   stop, on screen and on the displays at the helm. No degrees and nothing below zero.
   Preserve the setting at the mooring and keep roof, ignition and camera pads clear of the trim controls.
+- Waves cost a hull on `BoatDynamics` no speed. At full throttle into a storm she then leaps from crest to crest, which the maintainer rejected on
+  Gale 38. `PilotDrive::seaway` takes the way off her that Savitsky and Brown measured, against the waves only. `pilot_trial` checks the speed
+  against and with three wind seas. Give another boat this only when the maintainer asks, with her own fit and the same check.
 - Extend `water_trim` for each new trim installation. Compare identical throttle runs in calm water, from rest
   through the hump to steady planing. Check speed, pitch, lift and drag at different angles, the stops,
   neutral and restart. Inspect the legs and wash from the side, astern and below while steering.

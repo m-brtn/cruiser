@@ -1148,6 +1148,12 @@ The next press takes you to chase. **C** takes you there directly. Course, power
 and propeller motion continue through the change. The two steering stations are linked.
 The game omits the real transfer interlock and independent throttle selection.
 
+A head sea takes way off her. At full throttle she makes 24.6 knots in calm water, about 19 against waves of 1.6 m and
+18 against 2.3 m, and she keeps her speed with the waves behind her. The loss is fitted to the added resistance that
+Savitsky and Brown measured on planing hulls in 1976. For higher seas it is an estimate. In the storm she makes 17 to
+18 knots against the waves and seldom leaves the water. `pilot_trial` compares her with their formula. The other boats do not
+have this resistance.
+
 Read the port and starboard cranks on the two analogue tachometers. Each small division
 is 100 rpm. The north-up chart shows nearby contacts, speed through the water in knots,
 depth in metres and heading in degrees. Depth uses the existing seabed and wave sample.

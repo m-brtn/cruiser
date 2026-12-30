@@ -128,6 +128,18 @@ struct PilotDrive {
         loads.torque -= .52f * inertia * glm::dot(loads.torque, axis) * axis;
     }
 
+    // What a head sea takes of her way, as a share of the weight on the water. Without it she kept over 22 knots into any sea
+    // and leapt off the crests. `now`: how fast the waves lift the sea under her times how fast she runs up it, in
+    // m2/s2. Over some seconds it is above zero against the waves and zero or less with them. The numbers are
+    // fitted to the speed that the added resistance of Savitsky and Brown (1976) leaves a hull of her size in waves
+    // of 1 to 2.3 m. Beyond their range it levels off, which is an estimate. See tests/PilotTrialTests.cpp.
+    float seaway(float dt, float now, float speed) {
+        met += (now - met) * (1.f - std::exp(-dt / 3.f));
+        const float climb = std::max(met, 0.f);
+        return .5f * climb / (1.f + climb / .3f) * glm::smoothstep(4.5f, 9.f, speed);
+    }
+    float met = 0.f;
+
     static void forces(const Dynamics& b, Dynamics::Loads& loads, const Dynamics::Motion& body, V ahead,
                        float speed, float helm) {
         for (unsigned i = 0; i < count; ++i) {

@@ -49,6 +49,31 @@ struct Sea {
     }
 };
 
+// A grown wind sea of long crests, for its mean effect on her way. Pierson and Moskowitz, 40 components.
+struct WindSea {
+    struct Wave { float amplitude, rate, number, phase; };
+    std::array<Wave, 40> waves;
+    float time{}, astern{};
+
+    WindSea(float significant, bool following) : astern(following ? -1.f : 1.f) {
+        const float peak = glm::two_pi<float>() / (4.97f * std::sqrt(significant)), step = peak * 2.6f / waves.size();
+        for (std::size_t i = 0; i < waves.size(); ++i) {
+            const float w = .6f * peak + step * (i + .5f), r = std::pow(peak / w, 4.f);
+            const float energy = .3125f * significant * significant * r / w * std::exp(-1.25f * r);
+            waves[i] = {std::sqrt(2.f * energy * step), w, w * w / gravity, 2.399963f * i * i};
+        }
+    }
+    quench::Buoyancy::Water operator()(V at) const {
+        quench::Buoyancy::Water water{};
+        for (const auto& w : waves) {
+            const float phase = w.number * astern * at.z - w.rate * time + w.phase;
+            water.height += w.amplitude * std::cos(phase);
+            water.velocity.y += w.amplitude * w.rate * std::sin(phase);
+        }
+        return water;
+    }
+};
+
 // One hull, the same inertia, damping, force path and tick as Free cruise.
 struct Trial {
     quench::PhysicsWorld world{nullptr, {.maxBodies = 32, .maxBodyPairs = 64, .maxContactConstraints = 64,
@@ -89,10 +114,12 @@ struct Trial {
         yaw = -glm::degrees(body.angular.y);
     }
 
-    void step(float lever, float rudder = 0.f, Sea sea = {}) {
+    void step(float lever, float rudder = 0.f) { step(lever, rudder, Sea{}); }
+    void step(float lever, float rudder, const auto& sea) {
         boat.setControls(tick, lever, rudder, speed, body.angular.y, roll);
         boat.loads = boat.dynamics.step(tick, body, boat.control, V(0), sea);
         boat.tiltThrust(body, ahead, speed);
+        boat.headSea(tick, body, ahead, speed, sea);
         boat.crestGivesWay(body);
         boat.turnFreely(body, speed, damping);
         bodies.AddForce(id, jolt(boat.loads.force));
@@ -255,6 +282,44 @@ Passage passage(float lever, Sea sea) {
     check(p.cabin.leaks == 0, "Crest excluded from enclosed cabin");
     return p;
 }
+// Added resistance in a head sea as a share of her weight, after Savitsky and Brown, Marine Technology 13 (1976).
+// They measured it for waves of 0.2 to 0.7 of the beam. The beam, deadrise and trim of the hull are estimates.
+float addedResistance(float significant, float speed, float mass) {
+    const float foot = 3.281f, length = 11.5f, beam = 3.3f, trim = 3.f, deadrise = 20.f;
+    const float load = mass / (1025.f * beam * beam * beam), h = significant / beam, slender = length / beam;
+    const float k = speed * knots / std::sqrt(length * foot), t = std::tan(glm::radians(deadrise));
+    const float two = (66e-6f * (h + .5f) * slender * slender * slender / load + .0043f * (trim - 4.f)) / load;
+    const float four = .3f * h / (1.f + 2.f * h) * (1.76f - trim / 6.f - 2.f * t * t * t);
+    const float six = .158f * h / (1.f + h * (.12f * deadrise - 21.f * load * (5.6f - slender) + 7.5f * (6.f - slender))) / load;
+    return two * (k - 4) * (k - 6) / 8 - four * (k - 2) * (k - 6) / 4 + six * (k - 2) * (k - 4) / 8;
+}
+
+// She slows against the waves as such a hull does, and hardly with them.
+void seaway(float significant) {
+    float speeds[3];
+    for (int way = 0; way < 3; ++way) {
+        Trial t;
+        WindSea sea(significant, way == 1);
+        t.run(24, 1.f);
+        float mean = 0.f;
+        constexpr int warm = 15 * hz, steps = 100 * hz;
+        for (int i = 0; i < warm + steps; ++i) {
+            sea.time = i * tick;
+            if (way < 2) t.step(1.f, 0.f, sea);
+            else { // the formula in calm water
+                const V drag = t.ahead * (addedResistance(significant, t.speed, t.boat.dynamics.mass) * t.boat.dynamics.mass * gravity);
+                t.bodies.AddForce(t.id, jolt(-drag));
+                t.step(1.f);
+            }
+            if (i >= warm) mean += t.speed * knots / steps;
+        }
+        speeds[way] = mean;
+    }
+    std::cout << "Wind sea of " << significant << " m: " << speeds[0] << " kn against it, " << speeds[2]
+              << " by Savitsky and Brown, " << speeds[1] << " with it\n";
+    check(std::abs(speeds[0] - speeds[2]) < 1.5f, "Loss of way in a head sea");
+    check(speeds[1] > 21.8f, "Way kept in a following sea");
+}
 } // namespace
 
 int main() {
@@ -276,6 +341,7 @@ int main() {
     check(beam.heel > 8.f && beam.heading < 10.f, "Beam sea rolls the hull without spinning it");
     check(following.speed > head.speed + 5.f && following.heading < 1.f && quarter.heading < 20.f,
           "Directional stability running with the sea");
+    for (const float significant : {1.f, 1.6f, 2.3f}) seaway(significant);
     passage(.65f, {5.2f, 6.4f});
     for (float angle : {0.f, 90.f, 180.f}) passage(.48f, {10.f, 9.f, angle});
     return failures != 0;
