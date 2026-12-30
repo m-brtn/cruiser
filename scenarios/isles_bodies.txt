@@ -6,9 +6,10 @@ windows off
 set cruise jet
 until assets_loading == 0 60
 set time_of_day 12
-set boat_x 2116.7
-set boat_z -7586.0
-set boat_yaw 9.1
+# A sea stack off the southeast cape, with three metres of water all round.
+set boat_x 2824.0
+set boat_z -1279.3
+set boat_yaw 140
 until bay_ready == 1 60
 wait 1
 expect bay_bodies > 0
@@ -17,12 +18,13 @@ wait 7
 up W
 capture isles_rock_boat.png
 wait .1
-expect boat_z > -7630.4
-expect boat_z < -7588.9
+expect boat_x > 2795.1
+expect boat_x < 2822.1
 expect boat_speed < 1.5
-set boat_x 317.8
-set boat_z -4446.7
-set boat_yaw 126.5
+# A mangrove at the edge of the east arm.
+set boat_x 2357.9
+set boat_z -3338.6
+set boat_yaw 210
 until bay_ready == 1 60
 wait 1
 expect bay_bodies > 0
@@ -31,8 +33,8 @@ wait 7
 up W
 capture isles_mangrove_boat.png
 wait .1
-expect boat_x > 293.7
-expect boat_x < 315.4
+expect boat_x > 2359.4
+expect boat_x < 2372.9
 expect boat_speed < 1.5
 set cruise cay172
 until assets_loading == 0 60
@@ -52,15 +54,16 @@ capture isles_tree_plane.png
 wait 2.5
 expect plane_altitude < 26.6
 expect plane_speed == 0
-set plane_at 2121.1,-7586.9,4.0,345.2,40
+# The taller stack beside it, from 30 m: from farther off the plane climbs over it.
+set plane_at 2813.4,-1281.8,3.0,220,40
 wait 1
 until bay_ready == 1 60
-set plane_at 2121.1,-7586.9,4.0,345.2,40
+set plane_at 2813.4,-1281.8,3.0,220,40
 until plane_grounded == 1 5
 capture isles_rock_plane.png
 wait 2.5
 expect plane_altitude < 3
-set plane_at 2124.9,-7572.4,38.0,345.2,40
+set plane_at 2833.6,-1290.8,38.0,220,40
 wait 2.5
 expect plane_grounded == 0
 quit
