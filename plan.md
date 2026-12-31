@@ -56,6 +56,9 @@ of new and updated models and how to check it in the game.
   - [x] **Calibrate HDR in Settings.** Compare paper white with the chosen peak brightness.
     Keep the setting through departure and adapt to the display's available range.
     [HDR output](README.md#hdr-output) · [Calibration check](scenarios/menu_hdr.txt)
+  - [x] **Share the buttons with the [pause menu](README.md#pause-menu).** Keep Resume, Graphics,
+    Debug and Main Menu on the first page. Scroll longer lists and put scene and craft controls
+    in Debug. [Return to the studio](scenarios/menu_return.txt) and start another trip.
   - [ ] **Check the full menu on a phone, with a real gamepad and on an HDR display.**
     [Cold launch with HDR Auto and departure](devlog/2026-12-29.md#iphone-menu-startup) passed on iPhone.
     Try pinch and pan by hand and check the calibration pattern by eye.

@@ -39,6 +39,8 @@ capture beach.png
 
 # A navigable bar must stay open on the same survey.
 tap Escape
+click @pause_debug
+until pause_page == 3 1
 click @nav_restart
 wait 0.4
 click 874 452 right

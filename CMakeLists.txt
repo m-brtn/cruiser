@@ -261,10 +261,10 @@ quench_add_game(cruiser
     ASSETS assets
     ORIENTATIONS all
     COOKED_ASSETS cruiser_shared cruiser_wildlife cruiser_finishes ${bay_pictures} cruiser_sounds cruiser_licences ${menu_assets}
-    SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/BoatShow.cpp src/MenuChart.cpp src/MenuGlass.cpp src/Slices.cpp
+    SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/BoatShow.cpp src/MenuChart.cpp src/MenuButtons.cpp src/MenuGlass.cpp src/Slices.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
             src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/SaltwindYard.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
-            src/sections/WaterSection.cpp src/sections/BayGulls.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp
+            src/sections/WaterSection.cpp src/sections/PauseMenu.cpp src/sections/BayGulls.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp
             src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
             src/sections/LastLightChart.cpp
             src/sections/SpitChart.cpp
@@ -291,7 +291,7 @@ if(CRUISER_START)
 endif()
 
 if(CRUISER_ISLES)
-    set_property(SOURCE src/Demo.cpp src/MainMenu.cpp src/BoatShow.cpp src/MenuChart.cpp src/sections/WaterSection.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_ISLES_ONLY=1)
+    set_property(SOURCE src/Demo.cpp src/MainMenu.cpp src/BoatShow.cpp src/MenuChart.cpp src/sections/WaterSection.cpp src/sections/PauseMenu.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_ISLES_ONLY=1)
 endif()
 
 # Quench merges the asset folders incrementally. A map that now shares a
@@ -689,7 +689,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         set_tests_properties(${touch} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
     # The main menu, which scripted runs skip without --menu.
-    set(menu_tests menu menu_quit menu_pool menu_transition menu_touch menu_touch_landscape menu_settings menu_hdr menu_boats
+    set(menu_tests menu menu_return menu_quit menu_pool menu_transition menu_touch menu_touch_landscape menu_settings menu_hdr menu_boats
                    menu_customize menu_conditions menu_pilot isles_pilot isles_pilot_rain
                    menu_archipelago menu_map menu_layers menu_audio)
     foreach(menu IN LISTS menu_tests)
@@ -792,6 +792,22 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     set_tests_properties(strategy_drive PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     file(STRINGS "${quench_SOURCE_DIR}/include/quench/water/Water.h" current_api REGEX "struct WaterCurrent")
     if(current_api)
+        foreach(pause water_pause water_pause_touch water_pause_touch_portrait)
+            set(pause_window --window 1280x720)
+            set(pause_script water_pause)
+            if(pause MATCHES "touch")
+                set(pause_script water_pause_touch)
+                if(pause MATCHES "portrait")
+                    set(pause_window --mobile --window 390x844)
+                else()
+                    set(pause_window --mobile --window 844x390)
+                endif()
+            endif()
+            add_test(NAME ${pause} COMMAND cruiser ${pause_window} --offscreen --no-settings
+                --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${pause_script}.txt
+                --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${pause})
+            set_tests_properties(${pause} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+        endforeach()
         add_test(NAME water_current COMMAND cruiser --strategy --window 960x540 --offscreen --no-settings
             --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/water_current.txt
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/water_current)

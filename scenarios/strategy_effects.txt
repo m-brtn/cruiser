@@ -43,7 +43,10 @@ expect nav_wind == 0
 # Low sun, full zoom out and steepest chart pitch. Compare the same
 # frozen water from two bearings and check the glint at a lower pitch.
 tap Escape
+click @pause_debug
+until pause_page == 3 1
 click @nav_restart
+until nav_menu == 0 1
 set wind 6.5
 set wakes 1
 wait .4
@@ -86,7 +89,10 @@ capture dispersed.png
 # Drive should see the individual leaflets even at rest. Wind and
 # camera distance control motion and geometry independently.
 tap Escape
+click @pause_debug
+until pause_page == 3 1
 click @nav_restart
+until nav_menu == 0 1
 set wind 6.5
 wait .5
 set boat_x 17

@@ -1,0 +1,89 @@
+# Take the Jet 190 out at sunset from a point on the Great Bay chart.
+until menu_water == 1 60
+click @scene
+until map_ready == 1 60
+click @map_water
+click @customize
+until menu_page == 4 1
+click @sunset
+click @back
+until map_ready == 1 60
+click @back
+until menu_page == 0 1
+click @start
+until menu_state == 1 2
+until main_menu == 0 600
+wait .5
+expect fleet_route == 9
+expect departure_x > 410
+expect departure_x < 430
+expect time_of_day == 17.75
+
+# The graphics change must survive leaving the level, even in a run without saved settings.
+tap Escape
+click @pause_graphics
+until pause_page == 1 1
+tap Right
+wait .1
+expect render_scale > .59
+expect render_scale < .61
+click @pause_back
+until pause_page == 0 1
+click @pause_home
+until menu_water == 1 60
+expect main_menu == 1
+expect menu_state == 0
+expect menu_page == 0
+expect menu_focus == 0
+expect loading_progress == 0
+expect menu_boat == 2
+expect menu_scene == 0
+expect menu_preset == 2
+expect option_a == 0
+capture home.png
+
+# Select another boat and chart. The old marker belongs to Great Bay alone.
+click @boat
+until menu_page == 1 1
+click @next
+wait .1
+until show_ready == 1 60
+expect menu_boat == 3
+click @back
+until menu_page == 0 1
+click @scene
+until map_ready == 1 60
+expect map_picked == 1
+click @next
+until map_scene == 1 1
+until map_ready == 1 60
+expect map_scene == 1
+expect map_picked == 0
+click @back
+until menu_page == 0 1
+click @start
+until menu_state == 2 10
+expect loading_progress < 1
+until main_menu == 0 600
+wait .5
+expect pause_menu == 0
+expect fleet_route == 5
+expect bay_tiles == 0
+expect strand_height > 1
+expect time_of_day == 17.75
+expect render_scale > .59
+expect render_scale < .61
+capture bowrider.png
+tap Escape
+click @pause_debug
+until pause_page == 3 1
+wait .2
+capture debug.png
+click @pause_scene
+until menu_page == 2 2
+until map_ready == 1 60
+expect map_scene == 1
+expect menu_boat == 3
+click @back
+until menu_page == 0 1
+quit

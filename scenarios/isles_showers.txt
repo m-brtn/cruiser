@@ -113,16 +113,17 @@ set drone 300,3,-2300,221,8,60
 wait 1
 capture moon.png
 
-# The row of the pause menu, which the game does not show yet.
+# The optional Showers row in Debug.
 set shower rare
 set shower_menu on
 set drone off
 set helm_hud 1
 wait .3
 tap Escape
+click @pause_debug
 wait .3
 capture menu.png
-# It is the last row: up from the first one, then a step to the right and back again.
+# Up wraps from Time of day to Showers. Step to the right and back again.
 tap Up
 wait .1
 tap Right
@@ -131,6 +132,7 @@ expect shower_often == 2
 tap Left
 wait .1
 expect shower_often == 1
+tap Escape
 tap Escape
 wait .2
 set shower often

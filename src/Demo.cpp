@@ -4,6 +4,7 @@
 
 #include "DemoGame.h"
 #include "MainMenu.h"
+#include "MenuGlass.h"
 #include "Slices.h"
 #include "sections/CruiserMenu.h"
 
@@ -445,7 +446,6 @@ void DemoGame::update(App& app, double frameDt) {
 }
 
 void DemoGame::render(App& app, app::Frame& frame) {
-    (void)app;
     Section& section = current();
     const float aspect = float(frame.width) / float(std::max(frame.height, 1u));
     const render::View view{.view = section.camera.view(),
@@ -465,9 +465,14 @@ void DemoGame::render(App& app, app::Frame& frame) {
         scene.setEnvironment(scaled);
     }
     if (currentReady()) section.prepare(*m_context, frame.commands);
-    m_renderer->render(scene, view, frame.commands, frame.target, m_hdr.output(section.output(frame.output)));
-    if (m_context->cruiserMenu && m_renderer->settings().pathTracer && !graphicsSettings(section.settings).pathTracer)
-        m_context->cruiserMenu->checkPaths(m_renderer->effects());
+    const auto& menu = m_context->cruiserMenu;
+    if (menu && !menu->open && menu->glass.ready()) menu->glass.clear();
+    MenuGlass* glass = menu && menu->glass.ready() ? &menu->glass : nullptr;
+    const auto target = glass ? glass->pauseTarget(app.device(), frame) : frame.target;
+    m_renderer->render(scene, view, frame.commands, target, m_hdr.output(section.output(frame.output)));
+    if (glass) glass->presentPause(frame, target);
+    if (menu && m_renderer->settings().pathTracer && !graphicsSettings(section.settings).pathTracer)
+        menu->checkPaths(m_renderer->effects());
     if (exposure != 1.0f) scene.setEnvironment(environment);
 #if CRUISER_ISLES_ONLY
     // The website's page keeps its cover until the craft have their models and textures.
@@ -491,6 +496,7 @@ void DemoGame::shutdown(App& app) {
     m_emptyScene.reset();
     m_context.reset();
     m_renderer.reset();
+    ImGui::GetStyle() = m_baseStyle;
 }
 
 render::Scene& DemoGame::currentScene() { return currentReady() ? current().scene() : *m_emptyScene; }
@@ -1415,8 +1421,12 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
     if (int(flags.checks) + int(flags.benchmark.has_value()) + int(flags.tour.has_value()) > 1)
         return Error{"demo: --tour, --checks and --benchmark-all exclude each other"};
 #if !defined(__EMSCRIPTEN__) && !defined(CRUISER_STUDIO)
+    // Direct departures skip the studio on launch, but can still return to it from pause.
+    using Launch = demo::MainMenu::Launch;
+    const auto launch = menu ? Launch::Menu : plain ? Launch::Default : Launch::Direct;
+    return std::unique_ptr<Game>(std::make_unique<demo::MainMenu>(std::move(flags), launch));
+#else
     // The website's page has its own cover, and films start in the scene.
-    if (plain || menu) return std::unique_ptr<Game>(std::make_unique<demo::MainMenu>(std::move(flags), menu));
-#endif
     return std::unique_ptr<Game>(std::make_unique<demo::DemoGame>(std::move(flags)));
+#endif
 }

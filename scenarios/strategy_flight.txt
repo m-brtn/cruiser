@@ -56,7 +56,10 @@ wait 1
 touch @nav_land
 until nav_parked == 1 15
 tap Escape
+click @pause_debug
+until pause_page == 3 1
 click @nav_restart
+until nav_menu == 0 1
 expect nav_plane == 0
 expect nav_parked == 1
 expect nav_air_x == 16

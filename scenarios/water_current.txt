@@ -18,9 +18,11 @@ tap Escape
 wait 0.05
 tap Down
 tap Down
+tap Return
 tap Down
 tap Down
 tap Return
+expect pause_page == 2
 tap Left
 expect current_speed > 2.89
 expect current_speed < 2.91
@@ -44,7 +46,11 @@ tap Right
 expect current_boat == 0
 capture strategy-current.png
 tap Escape
+expect pause_page == 3
 tap Escape
+expect pause_page == 0
+tap Escape
+expect pause_menu == 0
 wait 0.1
 click 86% 32% right
 wait 3
@@ -57,6 +63,8 @@ wait 0.3
 expect d_clock == 0
 tap Space
 tap Escape
+click @pause_debug
+until pause_page == 3 1
 click @nav_cruise
 wait 0.15
 expect helm == 1
@@ -81,6 +89,7 @@ expect d_boat_x > -0.02
 tap Escape
 tap Down
 tap Down
+tap Return
 tap Down
 tap Down
 tap Return
@@ -90,12 +99,15 @@ expect current_boat == 1
 capture cruise-current.png
 tap Escape
 tap Escape
+tap Escape
 # She gathers the speed of the water over some seconds.
 wait 3
 expect d_boat_x > 1
 expect current_wakes == 0
 expect current_wash == 0
 tap Escape
+click @pause_debug
+until pause_page == 3 1
 tap Up
 tap Return
 wait 0.1

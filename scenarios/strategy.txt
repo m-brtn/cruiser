@@ -115,6 +115,8 @@ tap Right
 wait 0.05
 tap Escape
 tap Down
+tap Return
+expect pause_page == 3
 mark time_of_day
 tap Right
 expect d_time_of_day > 0.24
@@ -134,7 +136,7 @@ expect sky == 7
 expect d_wind == 0
 expect d_swell == 0
 click @nav_restart
-expect nav_menu == 0
+until nav_menu == 0 1
 expect camera_distance == 72
 expect nav_x < 0.01
 # Back straight to a close target astern without spinning.
@@ -153,6 +155,8 @@ expect nav_z > -3.4
 expect nav_speed < 0.05
 expect nav_speed > -0.05
 tap Escape
+click @pause_debug
+until pause_page == 3 1
 click @nav_restart
 # A more distant order astern needs headway and room for a real turn.
 click 28% 85% right
@@ -168,6 +172,8 @@ expect nav_x > -27
 expect nav_z < -11
 expect nav_z > -15
 tap Escape
+click @pause_debug
+until pause_page == 3 1
 click @nav_restart
 touch 55% 40%
 wait 0.05
@@ -182,6 +188,8 @@ expect nav_follow == 0
 expect camera_z > 10
 expect nav_goal == 0
 click @nav_menu
+click @pause_debug
+until pause_page == 3 1
 click @nav_cruise
 wait 0.1
 expect helm == 1
@@ -230,6 +238,9 @@ expect d_clock < 9
 up W
 up D
 tap Escape
+tap Down
+tap Down
+tap Return
 tap Up
 tap Return
 wait 0.05

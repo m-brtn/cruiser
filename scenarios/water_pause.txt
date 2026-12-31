@@ -1,0 +1,84 @@
+# The same view stays paused through Graphics and both levels of Debug.
+section water
+windows off
+set helm 1
+set sky fair
+set current_speed .5
+until fleet_ready == 1 20
+wait .4
+tap Escape
+expect pause_menu == 1
+expect pause_page == 0
+mark clock
+wait .25
+capture pause.png
+
+mouse @pause_graphics
+wait .2
+expect pause_page == 0
+capture hover.png
+click @pause_graphics
+until pause_page == 1 1
+wait .25
+capture graphics.png
+# The same list can overflow on a small window. Scroll to its last row and back.
+mouse 20% 40%
+wheel -20
+wait .1
+mark texture_anisotropy
+click @pause_filter_next
+until d_texture_anisotropy > 0 1
+wheel 20
+wait .1
+tap Up
+wait .1
+tap Down
+wait .1
+click @pause_back
+until pause_page == 0 1
+
+# Back restores focus to Graphics. A stationary mouse must not take it back.
+tap Down
+tap Return
+expect pause_page == 3
+wait .25
+capture debug.png
+mark sky
+click @pause_weather_next
+until d_sky == 1 1
+click @pause_current
+until pause_page == 2 1
+click @pause_speed_next
+until current_speed > .59 1
+expect current_speed < .61
+wait .25
+capture current.png
+tap Escape
+expect pause_page == 3
+click @pause_back
+until pause_page == 0 1
+expect pause_menu == 1
+expect d_clock == 0
+click @pause_resume
+wait .15
+expect pause_menu == 0
+expect d_clock > 0
+expect current_speed > .59
+expect current_speed < .61
+
+# A direct launch can return to the studio and start again.
+tap Escape
+tap Up
+tap Return
+until main_menu == 1 2
+until menu_water == 1 60
+expect menu_scene == 2
+expect menu_boat == 0
+capture studio.png
+click @start
+until menu_state == 1 2
+until main_menu == 0 600
+wait .3
+expect pause_menu == 0
+expect fleet_route == 0
+quit

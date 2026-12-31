@@ -4,6 +4,7 @@
 #include <glm/common.hpp>
 #include <glm/geometric.hpp>
 #include <imgui.h>
+#include <quench/core/Log.h>
 #include <quench/gpu/CommandBuffer.h>
 #include <quench/gpu/Device.h>
 
@@ -44,11 +45,53 @@ Result<void> MenuGlass::prepare(Device& device, glm::vec2 size, float unit) {
 void MenuGlass::clear() {
     blurred = {};
     scratch = {};
+    paused = {};
+    pauseSampler = {};
 }
 
-void MenuGlass::filter(app::Frame& frame, const Texture& source, const Sampler& sampler) {
+TextureRef MenuGlass::pauseTarget(Device& device, const app::Frame& frame) {
+    if (!pauseSampler) {
+        auto made = device.createSampler({.addressU = AddressMode::ClampToEdge, .addressV = AddressMode::ClampToEdge});
+        if (!made) {
+            log::warning("cruiser", "pause sampler: {}", made.error());
+            return frame.target;
+        }
+        pauseSampler = std::move(*made);
+    }
+    // HDR and offscreen frames can be read directly. A swapchain needs a sampleable image of the same size.
+    if (any(frame.target.desc.usage & TextureUsage::Sampled)) return frame.target;
+    if (!paused || paused.desc().width != frame.width || paused.desc().height != frame.height ||
+        paused.desc().format != frame.format) {
+        auto made = device.createTexture({.format = frame.format,
+                                          .usage = TextureUsage::Sampled | TextureUsage::ColorTarget,
+                                          .width = frame.width,
+                                          .height = frame.height,
+                                          .name = "paused view"});
+        if (!made) {
+            log::warning("cruiser", "paused view: {}", made.error());
+            return frame.target;
+        }
+        paused = std::move(*made);
+    }
+    return paused;
+}
+
+void MenuGlass::presentPause(app::Frame& frame, const TextureRef& target) {
+    if (!pauseSampler || !any(target.desc.usage & TextureUsage::Sampled)) {
+        // The UI already holds both texture IDs. Give it a plain dark background if allocation failed.
+        for (auto texture : {&blurred, &scratch})
+            frame.commands.beginRenderPass(ColorTarget{.texture = *texture, .load = LoadOp::Clear});
+        return;
+    }
+    filter(frame, target, pauseSampler);
+    if (target.native != frame.target.native)
+        frame.commands.blit({.source = {.texture = target}, .destination = {.texture = frame.target},
+                             .filter = Filter::Nearest});
+}
+
+void MenuGlass::filter(app::Frame& frame, const TextureRef& source, const Sampler& sampler) {
     if (!blurred) return;
-    const auto draw = [&](const Texture& from, const Texture& to, glm::vec4 params) {
+    const auto draw = [&](const TextureRef& from, const Texture& to, glm::vec4 params) {
         auto pass = frame.commands.beginRenderPass(ColorTarget{.texture = to, .load = LoadOp::DontCare});
         if (!pass) return;
         pass.bindPipeline(pipeline);

@@ -1,0 +1,64 @@
+# Use the helm pad and the same controls on a phone in either orientation.
+section water
+windows off
+set helm 1
+until fleet_ready == 1 20
+wait .4
+touch @helm_pause
+expect pause_menu == 1
+expect pause_page == 0
+mark clock
+wait .25
+capture pause.png
+
+# A slide off Resume cancels the tap, even if it ends over another action.
+touch @pause_resume 0 25% 12
+wait .05
+expect pause_menu == 1
+expect pause_page == 0
+touch @pause_graphics
+until pause_page == 1 1
+wait .25
+capture graphics.png
+# Reach the last control with two upward swipes on a short screen. Swiping across
+# the row must leave its value alone. In portrait the entire list already fits.
+mark texture_anisotropy
+touch 25% 80% 0 -60% 16
+touch 25% 80% 0 -60% 16
+wait .1
+expect d_texture_anisotropy == 0
+expect pause_page == 1
+capture bottom.png
+touch @pause_filter_next
+until d_texture_anisotropy > 0 1
+touch @pause_back
+until pause_page == 0 1
+touch @pause_debug
+until pause_page == 3 1
+wait .25
+capture debug.png
+mark time_of_day
+touch @pause_time 0 20% 12
+wait .05
+expect d_time_of_day == 0
+touch @pause_current
+until pause_page == 2 1
+wait .25
+capture current.png
+touch @pause_back
+until pause_page == 3 1
+
+# The time slider keeps the finger beyond the end of the track.
+touch @pause_time 30% 0 12
+expect time_of_day > 23.97
+expect time_of_day < 24
+touch @pause_back
+until pause_page == 0 1
+expect d_clock == 0
+wait .25
+capture night.png
+touch @pause_resume
+wait .15
+expect pause_menu == 0
+expect d_clock > 0
+quit

@@ -3,7 +3,7 @@
 #include "BoatShow.h"
 #include "DemoGame.h"
 #include "MenuChart.h"
-#include "MenuGlass.h"
+#include "MenuButtons.h"
 #include "MenuMotion.h"
 #include "Slices.h"
 #include "sections/DepartureWeather.h"
@@ -28,7 +28,8 @@ namespace demo {
 // Scripted runs and captures go straight to the game, unless --menu asks for the page.
 class MainMenu final : public quench::app::Game {
 public:
-    MainMenu(DemoFlags flags, bool always);
+    enum class Launch { Default, Menu, Direct };
+    MainMenu(DemoFlags flags, Launch launch);
 
     quench::Result<void> init(quench::app::App& app) override;
     void fixedStep(quench::app::App& app, double dt) override;
@@ -51,22 +52,17 @@ private:
     enum WeatherItem { TimeRow = DepartureWeather::Count, SkyRow, SeaRow, WeatherItems };
     // The page goes, the game loads behind the pill, the pill goes, the squares turn, the game plays.
     enum class State { Page, Leave, Load, Settle, Turn, Game };
-    static constexpr int kOptions = 14, kParts = 6;
-    // A card of the settings page and what can be pressed on it: a part for each value, or one back and one on.
-    struct Option {
-        quench::ui::Rect card;
-        std::array<quench::ui::Rect, kParts> parts{};
-        std::array<float, kParts> hover{};
-        int count = 0;
-        bool steps = false;
-        float from = 0, to = 0; // the highlight under the chosen value, on its way from the last one
-        float lit = 0;
-    };
+    static constexpr int kOptions = 14, kParts = menu::kParts;
+    using Option = menu::Option;
+    menu::Buttons buttons() const;
     // Sizes in window points. They follow the window as the journal's do.
     struct Sizes {
         float gap = 0, round = 0, text = 0;
     };
 
+    quench::Result<void> openStudio(quench::app::App& app);
+    void playFrame(quench::app::App& app, double frameDt);
+    void applyMapControls();
     quench::Result<void> makePage(quench::gpu::Device& device, quench::gpu::TextureFormat format);
     void go(State state);
     void layout(const quench::app::App& app);
@@ -75,6 +71,7 @@ private:
     void choose(quench::app::App& app);
     void act(quench::app::App& app, int item, int part, int way);
     void show(bool settings);
+    void selectScene();
     void load(quench::app::App& app); // the work in slices
     void warmFrame(quench::app::App& app);
     bool prepareBehind(quench::app::App& app, glm::uvec2 size);
@@ -101,7 +98,6 @@ private:
 
     quench::ui::TextStyle type(float size, const quench::ui::Color& color) const;
     void drawTitle(quench::ui::Canvas& canvas, glm::vec2 top, std::string_view text) const;
-    void drawBack(quench::ui::Canvas& canvas, const quench::ui::Rect& button) const;
     void drawMenu(quench::ui::Canvas& canvas);
     void layoutConditions(quench::ui::Rect area);
     void drawConditions(quench::ui::Canvas& canvas);
@@ -139,7 +135,7 @@ private:
     float m_arrowLit[kCells]{};
     MenuGlass m_glass;
     std::shared_ptr<class CruiserMenu> m_graphics; // the game's own graphics options
-    bool m_always = false;
+    Launch m_launch;
     bool m_canQuit = true; // a phone's app is left with the system's gesture
     bool m_made = false;   // the game's init has returned
     State m_state = State::Page;

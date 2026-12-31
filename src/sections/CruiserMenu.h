@@ -1,5 +1,7 @@
 #pragma once
 
+#include "../MenuButtons.h"
+#include "../MenuMotion.h"
 #include "DepartureWeather.h"
 #include "Livery.h"
 #include "TextureSizes.h"
@@ -161,21 +163,35 @@ class CruiserMenu {
     static constexpr int filterRow = rangeRow + 1;
     static constexpr int treeRow = filterRow + 1; // where the great bay is
     quench::ui::FontId font{};
-    enum class Page { Main, Graphics, Current };
+    enum class Page { Main, Graphics, Current, Debug };
+    enum class Item {
+        Resume, Graphics, Debug, Home, Time, Weather, Current, Route, Restart, Rescue, Switch, Level, Scenes, Showers,
+        Option, Back
+    };
+    struct Row {
+        Item item{};
+        const char* label = "";
+        menu::Option option{};
+        MenuSpring press{};
+    };
     Page page = Page::Main;
-    static constexpr int currentRow = 4;
-    static constexpr int routeRow = currentRow + int(CurrentSettings::supported);
-    static constexpr int mainRows = routeRow + 3;
+    std::array<Row, treeRow + 2> rows{}; // the longest list, with Back after it
+    int rowCount = 0, focus = 0, hover = -1, held = -1;
+    Rect list, track;
+    float scroll = 0, scrollMax = 0, scrollStart = 0;
+    V dragStart{};
+    bool keys = true, scrubbing = false, scrolling = false;
+    std::optional<std::uint64_t> finger;
+    void enter(Page next, Item selected = Item::Resume);
+    int hit(V p) const;
+    void layout(const App& app, float u, int hints);
+
     static constexpr const char* currentNames[]{"Speed",          "Flow towards", "Turbulence", "Wake foam & waves",
                                                 "Propeller wash", "Boat drift"};
-    bool draggingMouse = false;
-    std::optional<std::uint64_t> draggingFinger;
     static constexpr const char* routes[]{"Day",      "Dawn",    "Storm",   "Night",       "Saltbay",
                                           "Bowrider", "Yacht",   "Cay 172", "Fastback GT", "Jet 190",
                                           "Sloop 22", "Tiki 26", "Spark 90", "Gale 38", "Angler", "Thunder", "Squall 33"};
-    int focus = 0;
     static constexpr const char* showerNames[]{"Off", "Now and then", "Often"};
-    int showerRow() const { return showerChoice && isles && !strategy && !onCall ? switchRow + int(elsewhere) : -1; }
     // The names and values of the graphics options, with a row for the textures also where there is none.
     static constexpr const char* optionNames[]{"Preset",         "Render scale", "Textures",        "Water",
                                                "Shadows",        "Clouds",       "Reflections",     "Path tracing",
@@ -227,30 +243,10 @@ class CruiserMenu {
         if (auto r = quench::fs::writeUserText(filterFile, textureFilters[std::size_t(filter)].id); !r)
             quench::log::warning("cruiser", "Texture filter: {}", r.error());
     }
-    struct Layout {
-        float u;
-        V origin;
-        int rows;
-        float height;
-        Layout(const App& app, Page page, bool strategy, bool onCall, bool isles, bool woods, bool elsewhere,
-               bool showerChoice)
-            : rows(page == Page::Graphics  ? treeRow + int(woods)
-                   : page == Page::Current ? int(std::size(currentNames))
-                   : onCall                ? 4
-                            : (isles ? switchRow : mainRows + int(!strategy)) + int(elsewhere && !strategy) +
-                                  int(showerChoice && isles && !strategy)),
-              height(66.f + 44.f * rows + (strategy && page == Page::Main ? 60.f : 0.f)) {
-            auto a = app.safeArea();
-            u = std::min({float(a.width) / 370.f, float(a.height) / (height + 12.f), 1.55f});
-            origin = {float(a.x) + std::min(32.f * u, (float(a.width) - 350 * u) * 0.5f),
-                      float(a.y) + (float(a.height) - height * u) * 0.5f};
-        }
-        V at(float x, float y) const { return origin + V(x, y) * u; }
-        Rect row(int i) const { return Rect::at(at(12, 54 + 44.f * float(i)), {326 * u, 44 * u}); }
-    };
-
 public:
-    static constexpr int restartRow = routeRow + 1, switchRow = routeRow + 2;
+    MenuGlass glass;
+    enum class Studio { None, Home, Scenes };
+    Studio studio = Studio::None;
     static constexpr int cay = 7, fastback = 8;
     static constexpr int jet = 9, sloop = 10, tiki = 11, spark = 12, pilot = 13, angler = 14, thunder = 15, squall = 16;
     static constexpr int routeCount = int(std::size(routes));
@@ -274,10 +270,8 @@ public:
     // How often showers pass over the great bay (BayShowers::Frequency). Its row is there where showerChoice is set.
     int showers = 0;
     bool showerChoice = false;
-    // The great bay and the home lagoon are two levels too large to keep side by side. The last row of either starts
-    // the game again in the other one, on desktops.
+    // Direct desktop launches can restart in the other level.
     bool elsewhere = false;
-    int elsewhereRow() const { return !elsewhere || strategy || onCall ? -1 : isles ? switchRow : mainRows + 1; }
     static constexpr std::array isleRoutes{jet, angler, 5, 0, cay, squall};
     int nextRoute(int cruise) const {
         if (menuFleet) {
@@ -289,12 +283,8 @@ public:
         return it == isleRoutes.end() || it + 1 == isleRoutes.end() ? isleRoutes.front() : it[1];
     }
     const char* routeName(int route) const { return (isles || menuFleet) && route == 0 ? "Sport Cruiser" : routes[route]; }
-    // Keep the mode switch last so Up from Resume still toggles between
-    // the two main modes. Free cruise alone also has a rescue dispatch.
-    static constexpr int rescueRow = switchRow;
-    V rowCenter(const App& app, int i) const {
-        return Layout(app, page, strategy, onCall, isles, woods, elsewhere, showerChoice).row(i).center();
-    }
+    int pausePage() const { return int(page); }
+    std::optional<V> point(std::string_view name) const;
     quench::ui::FontId hudFont() const { return font; }
 
     // ---- the graphics options one by one, for this menu's page and the main menu's
@@ -561,295 +551,12 @@ public:
         setWaterRays(s, canTraceWater() && quality[Mirrors] == 2);
     }
     void show() {
-        draggingMouse = false;
-        draggingFinger.reset();
         open = true;
-        page = Page::Main;
-        focus = 0;
+        keys = true;
+        enter(Page::Main);
     }
-    Result input(const App& app, Settings& settings, bool back, int& minute, int& sky, int skyCount,
-                 CurrentSettings& current) {
-        const auto& in = app.input();
-        const Layout l(app, page, strategy, onCall, isles, woods, elsewhere, showerChoice);
-        const bool graphics = page == Page::Graphics;
-        const bool mainPage = page == Page::Main;
-        const int rows = l.rows;
-        using Button = quench::app::GamepadButton;
-        auto press = [&](Button button) { return !strategy && in.gamepadPressed(button); };
-        back |= press(Button::East);
-        const int move = int(in.keyPressed(SDL_SCANCODE_DOWN) || press(Button::DpadDown)) -
-                         int(in.keyPressed(SDL_SCANCODE_UP) || press(Button::DpadUp));
-        focus = (focus + rows + move) % rows;
-        int step = int(in.keyPressed(SDL_SCANCODE_RIGHT) || press(Button::DpadRight)) -
-                   int(in.keyPressed(SDL_SCANCODE_LEFT) || press(Button::DpadLeft));
-        bool activate = in.keyPressed(SDL_SCANCODE_RETURN) || press(Button::South);
-        auto scrub = [&](V p) {
-            minute = int(std::round(1439.f * std::clamp((p.x - l.at(164, 0).x) / (152 * l.u), 0.f, 1.f)));
-        };
-        auto select = [&](V p, std::optional<std::uint64_t> finger) {
-            if (p.y < l.row(0).min.y && Rect::at(l.origin, {350 * l.u, 54 * l.u}).contains(p)) back = true;
-            for (int i = 0; i < rows; ++i)
-                if (l.row(i).contains(p)) {
-                    focus = i;
-                    if (mainPage && !onCall && i == 2 && p.x >= l.at(152, 0).x) {
-                        draggingFinger = finger;
-                        draggingMouse = !finger;
-                        scrub(p);
-                        return;
-                    }
-                    activate = true;
-                    step = p.x < l.at(243, 0).x ? -1 : 1;
-                }
-        };
-        if (!in.mouseFromTouch() && in.mousePressed(quench::app::MouseButton::Left))
-            select(in.mousePosition(), std::nullopt);
-        if (draggingMouse) {
-            if (in.mouseDown(quench::app::MouseButton::Left))
-                scrub(in.mousePosition());
-            else
-                draggingMouse = false;
-        }
-        for (const auto& f : in.fingers())
-            if (draggingFinger == f.id) {
-                scrub(f.position);
-                if (f.released) draggingFinger.reset();
-                break;
-            } else if (f.pressed && !draggingFinger) {
-                select(f.position, f.id);
-                break;
-            }
-        if (back) {
-            if (mainPage) return Resume;
-            focus = graphics ? 1 : currentRow;
-            page = Page::Main;
-            return Stay;
-        }
-        if (page == Page::Current) {
-            if (!activate && !step) return Stay;
-            if (!step) step = 1;
-            switch (focus) {
-            case 0: current.speed = std::clamp(std::round(current.speed * 10) + step, 0.f, 30.f) / 10; break;
-            case 1: current.bearing = std::fmod(current.bearing + 360.f + step * 15.f, 360.f); break;
-            case 2: current.turbulence = std::clamp(std::round(current.turbulence * 20) + step, 0.f, 20.f) / 20; break;
-            case 3: current.wake = !current.wake; break;
-            case 4: current.wash = !current.wash; break;
-            case 5:
-                if (!strategy) current.boat = !current.boat;
-                break;
-            }
-            return Stay;
-        }
-        if (mainPage) {
-            if (onCall && focus >= 2) {
-                if (!activate) return Stay;
-                return focus == 2 ? Restart : FreeCruise;
-            }
-            if (focus == 2) {
-                if (activate || step) minute = (minute + 1440 + 15 * (step ? step : 1)) % 1440;
-                return Stay;
-            }
-            if (focus == 3) {
-                if (activate || step) sky = (sky + skyCount + (step ? step : 1)) % skyCount;
-                return Stay;
-            }
-            if (focus == showerRow()) {
-                constexpr int count = int(std::size(showerNames));
-                if (activate || step) showers = (showers + count + (step ? step : 1)) % count;
-                return Stay;
-            }
-            if (!activate) return Stay;
-            if (focus == 0) return Resume;
-            if (focus == 1 || (CurrentSettings::supported && focus == currentRow)) {
-                page = focus == 1 ? Page::Graphics : Page::Current;
-                focus = 0;
-                return Stay;
-            }
-            if (focus == elsewhereRow()) return Elsewhere;
-            if (!strategy && !isles && focus == rescueRow) return Rescue;
-            if (focus == routeRow) return strategy ? ResetCamera : Next;
-            return focus == restartRow ? Restart : SwitchMode;
-        }
-        if (in.keyPressed(SDL_SCANCODE_T) || (focus == rayRow && (activate || step))) {
-            toggleRayShadows(app, settings);
-            return Stay;
-        }
-        if (activate || step) this->step(app, focus, step ? step : 1);
-        return Stay;
-    }
-    void draw(const App& app, int cruise, float speed, int minute, std::string_view weatherName, bool rayActive,
-              bool mirrorActive, Indirect activeLight, const CurrentSettings& current, bool manual, bool flying) const {
-        using namespace quench::ui;
-        const Layout l(app, page, strategy, onCall, isles, woods, elsewhere, showerChoice);
-        const bool graphics = page == Page::Graphics;
-        const bool mainPage = page == Page::Main;
-        auto canvas = Canvas::screen(app);
-        const float u = l.u;
-        const auto mint = rgb(0x88f4d8), white = rgb(0xf5fbff), muted = rgb(0xabc4cc), ink = rgb(0x092331);
-        auto label = [&](float x, float y, float size, Color color, std::string_view text, float align = 0.f) {
-            canvas.text(l.at(x, y), {.font = font, .size = u * size, .color = color}, text, {align, 0.5f});
-        };
-        auto line = [&](float x, float y, float a, float b, Color color) {
-            canvas.line(l.at(x, y), l.at(a, b), color, 1.8f * u);
-        };
-        auto arrow = [&](float x, float y, float d, Color color) {
-            line(x - 2 * d, y - 5, x + 3 * d, y, color);
-            line(x + 3 * d, y, x - 2 * d, y + 5, color);
-        };
-        // Preview graphics changes at the same brightness as the running game.
-        if (mainPage)
-            canvas.rect(Rect::at({0, 0}, {float(app.windowWidth()), float(app.windowHeight())}), rgb(0x041623, 0.31f));
-        const auto box = Rect::at(l.origin, {350 * u, l.height * u});
-        canvas.rect(box, rgb(0x061927, 0.945f), 17 * u);
-        canvas.frame(box, rgb(0xffffff, 0.16f), u, 17 * u);
-        if (!mainPage) {
-            arrow(28, 28, -1, mint);
-            label(48, 28, 21, white, graphics ? "Graphics" : "Current");
-            const auto& stats = app.stats();
-            if (graphics && !app.deterministic() && stats.fps > 0.0)
-                label(216, 28, 12, mint, std::format("{:.0f} FPS  {:.1f} ms", stats.fps, stats.frameMs), 0.5f);
-            label(327, 28, 13, mint, "Back", 1);
-        } else {
-            for (float y : {25.f, 31.f}) {
-                line(22, y, 29, y - 4, mint);
-                line(29, y - 4, 36, y, mint);
-                line(36, y, 43, y - 4, mint);
-            }
-            label(55, 28, 19, white, onCall ? "LAST LIGHT" : QUENCH_GAME_NAME);
-            label(326, 28, 13, mint, "PAUSED", 1);
-        }
-        const char* main[]{"Resume",
-                           "Graphics",
-                           "Time of day",
-                           "Weather",
-                           "Current",
-                           strategy ? "Reset camera" : isles ? "Next craft" : "Next cruise",
-                           strategy ? "Restart strategy" : "Restart cruise",
-                           strategy ? "Free cruise" : "Last Light",
-                           "Strategy"};
-        for (int i = 0; i < l.rows; ++i) {
-            const auto r = l.row(i);
-            const float y = 76 + float(i) * 44;
-            const bool primary = mainPage && i == 0;
-            const bool hover = !app.mobile() && r.contains(app.input().mousePosition());
-            canvas.rect(r.grown(-1.5f * u),
-                        primary ? mint
-                                : rgb(0xbdeeff, hover        ? 0.2f
-                                                : i == focus ? 0.14f
-                                                             : 0.045f),
-                        9 * u);
-            if (page == Page::Current) {
-                const bool locked = strategy && i == 5;
-                label(27, y, 15, locked ? muted : white, currentNames[i]);
-                if (locked) {
-                    label(243, y, 13, muted, "Off in strategy", .5f);
-                    continue;
-                }
-                std::string value;
-                switch (i) {
-                case 0: value = std::format("{:.1f} m/s", current.speed); break;
-                case 1: {
-                    constexpr const char* points[]{"N", "NE", "E", "SE", "S", "SW", "W", "NW"};
-                    value = std::format("{:.0f}° {}", current.bearing, points[int(current.bearing / 45.f + .5f) % 8]);
-                    break;
-                }
-                case 2: value = std::format("{:.0f}%", current.turbulence * 100); break;
-                case 3: value = current.wake ? "On" : "Off"; break;
-                case 4: value = current.wash ? "On" : "Off"; break;
-                case 5: value = current.boat ? "On" : "Off"; break;
-                }
-                label(243, y, 14, mint, value, .5f);
-                arrow(177, y, -1, muted);
-                arrow(315, y, 1, mint);
-                continue;
-            }
-            if (const char* off = graphics ? optionOff(i) : nullptr) {
-                label(27, y, 15, muted, optionName(i));
-                label(243, y, 14, muted, off, 0.5f);
-                continue;
-            }
-            if (mainPage && onCall && i >= 2) {
-                label(27, y, 15, white, i == 2 ? "Restart rescue" : "Free cruise");
-                arrow(315, y, 1, mint);
-                continue;
-            }
-            if (mainPage && !strategy && !isles && i == rescueRow)
-                label(299, y, 13, mint, app.mobile() ? "Rescue" : "Rescue   /   L", 1);
-            const int mainIndex = !CurrentSettings::supported && i >= currentRow ? i + 1 : i;
-            label(27, y, 15, primary ? ink : white,
-                  graphics              ? i == rayRow && !app.mobile() ? "Ray shadows (T)" : optionName(i)
-                  : i == elsewhereRow() ? isles ? "Home lagoon" : "Great bay"
-                  : i == showerRow()    ? "Showers"
-                                        : main[mainIndex]);
-            if (graphics) {
-                const int v = i == rayRow ? int(rayActive) : chosen(i);
-                const bool fallback = i == optionRow(Mirrors) && v == 2 && !mirrorActive;
-                const char* value = fallback ? "SSR fallback" : optionValue(i, v);
-                if (i == indirectRow && v > 0) {
-                    if (activeLight == Indirect::Sky) value = "Sky fallback";
-                    if (activeLight == Indirect::Probes) value = "Grid only";
-                    if (activeLight == Indirect::ScreenSpace && v >= HybridLight) value = "Screen only";
-                }
-                label(243, y, 14, mint, value, 0.5f);
-                arrow(177, y, -1, muted);
-            }
-            if (!graphics && i == 2) {
-                label(116, y, 13, mint, std::format("{:02}:{:02}", minute / 60, minute % 60));
-                const float knob = 164.f + 152.f * float(minute) / 1439.f;
-                line(164, y, 316, y, muted);
-                if (knob > 164) line(164, y, knob, y, mint);
-                canvas.circle(l.at(knob, y), 6 * u, mint);
-                continue;
-            }
-            if (!graphics && i == 3) {
-                label(243, y, 14, mint, weatherName, 0.5f);
-                arrow(177, y, -1, muted);
-            }
-            if (mainPage && i == showerRow()) {
-                label(243, y, 14, mint, showerNames[showers], 0.5f);
-                arrow(177, y, -1, muted);
-            }
-            if (mainPage && !strategy && i == routeRow) label(299, y, 13, muted, routeName(nextRoute(cruise)), 1);
-            arrow(315, y, 1, primary ? ink : mint);
-        }
-        if (mainPage) {
-            if (!strategy && (cruise == sloop || cruise == tiki)) {
-                label(175, l.height - 41, 12, muted,
-                      app.mobile() ? "LOW / UP   Sails    IN / OUT   Sheet" : "G   Sails    Q / E   Trim in / Ease",
-                      .5f);
-                label(175, l.height - 24, 12, muted,
-                      app.mobile() ? "Left   Steering    Right   Auxiliary" : "W / S   Auxiliary    A / D   Steer",
-                      .5f);
-            } else if (flying && app.mobile()) {
-                label(175, l.height - 58, 12, muted, "Left   Power and bank   /   Right   Pitch and rudder", .5f);
-                label(175, l.height - 41, 12, muted, "FLP   Flaps   /   V   Views", .5f);
-                label(175, l.height - 24, 12, muted, "Tap Strategy to return to the chart", .5f);
-            } else if (flying) {
-                label(175, l.height - 58, 12, muted, "W / S   Power   /   A / D   Bank   /   Q / E   Rudder", .5f);
-                label(175, l.height - 41, 12, muted, "Down / Up   Pitch   /   Z / X   Flaps   /   V   Views", .5f);
-                label(175, l.height - 24, 12, muted, "R   Reset plane   /   M   Return to strategy", .5f);
-            } else if (manual && app.mobile()) {
-                label(175, l.height - 58, 12, muted, "Steer on the left   /   Throttle on the right", .5f);
-                label(175, l.height - 41, 12, muted, "Drag to orbit   /   Pinch to zoom", .5f);
-                label(175, l.height - 24, 12, muted, "Tap Strategy to return to the chart", .5f);
-            } else if (manual) {
-                label(175, l.height - 58, 12, muted, "W / S   Throttle and reverse   /   A / D   Steer", .5f);
-                label(175, l.height - 41, 12, muted, "Drag to orbit   /   Scroll to zoom   /   C   Chase", .5f);
-                label(175, l.height - 24, 12, muted, "M   Return to strategy", .5f);
-            } else if (strategy && app.mobile()) {
-                label(175, l.height - 58, 12, muted, "Select Cruiser or Cay 172, then tap the sea", .5f);
-                label(175, l.height - 41, 12, muted, "Tap Land to bring the plane down", .5f);
-                label(175, l.height - 24, 12, muted, "Drag to pan   /   Pinch to zoom", .5f);
-            } else if (strategy) {
-                label(175, l.height - 58, 12, muted, "Right-click to move   /   X stop   /   L land", .5f);
-                label(175, l.height - 41, 12, muted, "Drag or WASD to pan   /   Scroll to zoom", .5f);
-                label(175, l.height - 24, 12, muted, "Middle or Alt + drag to orbit   /   Q E   /   Z C", .5f);
-            }
-            label(26, l.height - 8, 11, muted, strategy ? "Open Sea" : onCall ? "Rescue" : routeName(cruise));
-            label(324, l.height - 8, 11, muted,
-                  cruise == fastback ? std::format("{:.0f} km/h", speed * 3.6f)
-                                     : std::to_string(int(std::round(std::abs(speed) * 1.944f))) + " kn",
-                  1);
-        }
-    }
+    Result input(App& app, Settings& settings, bool back, int& minute, int& sky, int skyCount, CurrentSettings& current);
+    void draw(App& app, int cruise, float speed, int minute, std::string_view weatherName, bool rayActive,
+              bool mirrorActive, Indirect activeLight, const CurrentSettings& current, bool manual, bool flying);
 };
 } // namespace demo

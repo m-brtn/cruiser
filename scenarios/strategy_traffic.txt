@@ -53,7 +53,10 @@ expect nav_x < 0
 # Reciprocal courses. Verify both keels have moved off the original
 # centreline and orders remain live until each destination is reached.
 tap Escape
+click @pause_debug
+until pause_page == 3 1
 click @nav_restart
+until nav_menu == 0 1
 set sea calm
 wait .6
 set boat_x 81
@@ -108,7 +111,10 @@ expect nav_z < -451
 # A faster cruiser follows a bowrider to its berth, passes under power
 # and continues to its own destination. It used to have to back out.
 tap Escape
+click @pause_debug
+until pause_page == 3 1
 click @nav_restart
+until nav_menu == 0 1
 set sea calm
 wait .6
 set boat_x -90

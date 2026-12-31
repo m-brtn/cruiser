@@ -5111,7 +5111,7 @@ public:
                 }
                 m_menu->open = false;
                 m_pressedPads.fill(false);
-                if (m_freeFlight && action == CruiserMenu::Resume) {
+                if (m_menu->studio != CruiserMenu::Studio::None || (m_freeFlight && action == CruiserMenu::Resume)) {
                     sectionTime = m_clock;
                     return;
                 }
@@ -6630,8 +6630,8 @@ public:
     Scene& scene() override { return *m_scene; }
 
     std::optional<glm::vec2> point(const Context& c, std::string_view name) const override {
-        if (name == "last_light" && !m_strategy && m_menu->open && !m_rescue)
-            return m_menu->rowCenter(c.app, CruiserMenu::rescueRow);
+        if (m_menu->open)
+            if (const auto p = m_menu->point(name)) return p;
         if (m_logbook.opened) return m_logbook.button(c.app, name);
         if (showingDispatch()) return rescue::button(c.app, name, m_rescue->done());
         if (atFinder()) {
@@ -6647,6 +6647,7 @@ public:
         }
         if (m_helm && name.starts_with("helm_")) {
             const auto pads = helmPads(c.app);
+            if (name == "helm_pause") return pads.centres[Pause];
             if (name == "helm_view" && pads.used(ViewPad)) return pads.centres[ViewPad];
             if (name == "helm_moor" && pads.lines) return pads.centres[MoorPad];
             if (name == "helm_ignition" && pads.used(Ignition)) return pads.centres[Ignition];
@@ -6679,8 +6680,6 @@ public:
                 if (name == names[i]) return m_harbourMenu.rowCenter(c.app, harbour::home[i].route);
         }
         if (!m_strategy) return std::nullopt;
-        if (name == "nav_restart") return m_menu->rowCenter(c.app, CruiserMenu::restartRow);
-        if (name == "nav_cruise") return m_menu->rowCenter(c.app, CruiserMenu::switchRow);
         return m_strategy->point(c, name);
     }
 
@@ -6988,6 +6987,7 @@ public:
         if (name == "sun_azimuth") return m_azimuth;
         if (name == "eye_height") return camera.eye().y - m_desc.level;
         if (name == "pause_menu") return m_menu->open;
+        if (name == "pause_page") return m_menu->open ? m_menu->pausePage() : -1;
         if (name == "fleet_transfer") return m_transfer.active();
         if (name == "assets_loading") {
             const auto stats = m_manager ? m_manager->stats() : assets::AssetManager::Stats{};

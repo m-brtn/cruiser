@@ -104,6 +104,9 @@ public:
         m_graphics = std::move(menu);
         m_hdr = hdr;
     }
+    // A direct launch creates the same options in the level. Keep them when returning to the studio.
+    const std::shared_ptr<CruiserMenu>& graphics() const { return m_context->cruiserMenu; }
+    const HdrSettings& hdr() const { return m_hdr; }
 
     quench::Result<void> init(quench::app::App& app) override;
     void fixedStep(quench::app::App& app, double dt) override;

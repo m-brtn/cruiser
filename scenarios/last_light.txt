@@ -6,6 +6,8 @@ set dither 0
 until fleet_ready == 1 12
 tap Escape
 wait .12
+click @pause_debug
+until pause_page == 3 1
 click @last_light
 wait .25
 expect rescue == 1

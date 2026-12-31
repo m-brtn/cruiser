@@ -9,7 +9,10 @@ expect nav_x < -210
 capture bowrider-beach.png
 
 tap Escape
+click @pause_debug
+until pause_page == 3 1
 click @nav_restart
+until nav_menu == 0 1
 set sea calm
 wait .6
 click @nav_boat
@@ -21,7 +24,10 @@ expect nav_x < -200
 capture cruiser-beach.png
 
 tap Escape
+click @pause_debug
+until pause_page == 3 1
 click @nav_restart
+until nav_menu == 0 1
 set sea calm
 wait .6
 click @nav_yacht

@@ -13,9 +13,9 @@ three boats. Launch the full game for the [harbour fleet](#harbour-fleet),
 
 ## Open Sea strategy
 
-Run `./build/release/cruiser --strategy` or choose **Strategy** from the cruise pause menu.
-The home lagoon (`--helm`) starts at the helm. Press **2** there for Strategy and **1** to return to the
-cruise. The Strategy menu also has **Free cruise**. Switching keeps each scene's state in memory.
+Run `./build/release/cruiser --strategy` or choose **Esc → Debug → Strategy** in the home lagoon.
+From Strategy, choose **Esc → Debug → Free cruise** to return. The home lagoon (`--helm`) also
+accepts **2** for Strategy and **1** for Free cruise. Switching keeps each scene's state in memory.
 
 The Sport Cruiser starts selected. Left-click a boat or use the vessel names at the bottom left.
 Right-click the sea or mini-map to send it to a point on the 1.2 km square chart.
@@ -81,10 +81,10 @@ screens, steer on the left and use the throttle on the right.
 
 Choose **Strategy** above the boat or press **M** again to return. The chart follows the
 boat at the previous zoom and angle. The autopilot brakes until you give a new order.
-**Esc** opens the pause menu in either view. **Free cruise** remains a separate scene.
+**Esc** opens the [pause menu](#pause-menu) in either view. **Free cruise** remains a separate scene.
 
-Press **Esc** for **Graphics**, **Time of day** and **Weather**. Both modes use the same graphics
-preferences. Each scene keeps its own time and weather. **H** shows the advanced panels for wind,
+Both modes share the settings in **Esc → Graphics**. Open **Esc → Debug** to change
+**Time of day** and **Weather** for the current scene. **H** shows the advanced panels for wind,
 swell, water colour and sun direction. Press **H** again to return to the chart controls.
 
 **Thunderstorm** and **Moonlit storm** use the Storm cruise sea in Strategy, Drive, Fly
@@ -113,7 +113,7 @@ website, and where a device cannot hold their shapes in memory, that level is a 
 
 On the great bay single [showers](#passing-showers) drift by in **Fair**, **Cloudy** and **Trade winds**.
 
-With Quench's `WaterCurrent` API, **Esc → Current** sets speed (0–3 m/s), direction of flow
+With Quench's `WaterCurrent` API, **Esc → Debug → Current** sets speed (0–3 m/s), direction of flow
 (0° north, 90° east) and turbulence independently of the wind. The default is 0.5 m/s north
 with 25% turbulence. **Wake foam & waves** carries the existing wake and **Propeller wash**
 carries the froth and submerged jets. Each switch controls drift only. Set speed to zero to
@@ -145,7 +145,7 @@ Run `ctest --preset release -R water_current --output-on-failure` to check both 
 | Left / right click on the mini-map | Move the camera / send the selected unit |
 | Map or N | Open the world map. Return with N, Esc or Back to strategy |
 | Space | Pause movement while keeping navigation and orders available |
-| Esc or P | Open or close the pause menu |
+| Esc or P | Open the pause menu, go back one page or resume from the first page |
 
 Manual tilt holds through zoom changes until R resets the view. The mini-map stays north-up. The scale above it measures distances at the centre of the main view.
 
@@ -485,16 +485,17 @@ buttons and selectors play Pop from Close 14. This includes **Back** and clicks 
 **Start** uses the sound of the page where you press it.
 
 [menu.hlsl](shaders/menu.hlsl) draws the background, progress bar and transition.
-In the studio and on the map, [MenuGlass](src/MenuGlass.cpp) blurs a copy of the current frame once for all
+In the studio, on the map and during pause, [MenuGlass](src/MenuGlass.cpp) blurs a copy of the current frame once for all
 the controls. The menu, map tools, controller guide and specifications let the filtered scene show through.
 The fill and thin outline pick up the local colours of the map and the studio.
 The rounded edges bend the blurred image and catch light at opposing corners. The labels stay sharp.
 The arrows show their backgrounds on hover, press or keyboard focus. During loading the capsule bends the mint boundary and catches light along its rim.
-[MainMenu.cpp](src/MainMenu.cpp) has the layout, the texts, the buttons and the states. [Slices.h](src/Slices.h) runs the
+[MainMenu.cpp](src/MainMenu.cpp) and [PauseMenu.cpp](src/sections/PauseMenu.cpp) share the
+[buttons and selectors](src/MenuButtons.cpp). [Slices.h](src/Slices.h) runs the
 loading in short steps between frames, while the pipelines compile on a worker (`gpu::Device::setCompileRunner`). A new
 graphics option goes into [CruiserMenu.h](src/sections/CruiserMenu.h) (`optionNames`, `optionValues`, `choices`, `chosen`
-and `choose`). Both menus then show it. The page has room for 12 (`MainMenu::kOptions`).
-Run `ctest --test-dir build/release -R "^menu"` after a change.
+and `choose`). Both menus then show it. The settings page has room for 14 (`MainMenu::kOptions`).
+Run `ctest --test-dir build/release -R "^(menu|water_pause)"` after a change.
 
 To package a release build, run `tools/package_macos.sh` from the repository
 root. It writes the app and ZIP to `dist/`, verifies the signature after
@@ -519,6 +520,28 @@ studio and at sea. Text and instruments in the HUD stay at their usual brightnes
 The game saves both choices in `cruiser-hdr-v1.txt` alongside the graphics preferences.
 The launch option `--hdr off|auto|on` overrides the saved mode for that run.
 
+### Pause menu
+
+Press **Esc** or **P**, or tap the pause button at the helm. The clock stops while you browse.
+
+- **Resume** continues from the same view. It has focus when the menu opens.
+- **Graphics** previews changes at the normal brightness of the scene.
+- **Debug** lets you change **Time of day**, **Weather** and **Current**, or restart.
+  After starting from the studio, **Next craft** changes boats and **Select Scene**
+  ends the trip and opens the studio chart. Choose **Next cruise** in the home
+  lagoon with `--helm` or **Reset camera** in Strategy. Direct desktop launches can also offer
+  **Home lagoon** or **Great Bay** to restart in the other level. During a Last Light
+  call, Debug offers only **Restart rescue** and **Free cruise**.
+- **Main Menu** ends the session and returns to the studio in the native game.
+  The studio remembers your graphics changes and the boat, finish, scene, departure
+  point and conditions you selected before starting. **Start** begins a new trip.
+  The browser demo has no studio.
+
+Click or tap a row, or use Up and Down to move, Enter to choose and Left and Right
+to change a value. Swipe or use the mouse wheel to scroll long lists. The list
+follows the selection when you use the keyboard or [gamepad](#controller).
+**Back** or **Esc** returns one page at a time. On the first page **Esc** resumes play.
+
 ### Play on Windows
 
 There is no download for Windows yet. On a PC with Visual Studio 2022's C++ tools, CMake, Ninja, Python 3, Git LFS
@@ -537,8 +560,8 @@ The script brings both checkouts to `main` and refuses to touch one with local c
 
 Take the Sport Cruiser out on a rescue call. A launch has lost power with
 two people aboard. The boat drifts while you search and the daylight fades
-on the way back. Run `./build/release/cruiser --rescue`, press **L** in Free
-cruise or choose **Last Light** from the pause menu.
+on the way back. Run `./build/release/cruiser --rescue`. In the home lagoon,
+press **L** in Free cruise or choose **Esc → Debug → Last Light**.
 For a dedicated demo build, configure with `-DCRUISER_START=rescue`.
 Opening that build without arguments goes straight to dispatch.
 An explicit `--helm` still starts Free cruise.
@@ -729,7 +752,8 @@ Counted over two days of game time:
 | `Often` | One or two at nearly any time | Rain three to four times an hour, for some four minutes and ten at most |
 | `Never` | None | None |
 
-`BayShowers::inMenu` adds a row for it to the pause menu, which is off for now. The choice is not saved. The showers follow from the time of the
+The optional **Esc → Debug → Showers** row in Great Bay is hidden by default (`BayShowers::inMenu`).
+The choice is not saved. The showers follow from the time of the
 weather and its wind, so the same moment always has the same ones.
 
 Each shower is a weather cell of Quench, which draws the cloud and the curtain, the rain, its rings on the water and the rainbow. The trade wind sky
@@ -754,7 +778,7 @@ the sea [inside a tropical squall](https://commons.wikimedia.org/wiki/File:Grain
 
 [`isles_showers`](scenarios/isles_showers.txt) takes a boat under a shower and out of it. In a scenario `set shower x,z,age` puts one over a place at an age in seconds
 (450 is the height of its rain). In the trade winds the weather first goes on until a street of clouds has come over the place. `set shower off`, `rare` and `often` choose how many come,
-`set shower_menu on` shows the row of the menu, and `set weather_ahead 200` lets the weather
+`set shower_menu on` shows the row in **Debug**, and `set weather_ahead 200` lets the weather
 and the water on the boats go on for so many seconds. `showers`, `shower_distance`, `shower_clouded`, `shower_wind`, `boat_rain` and `boat_rained` read what they do.
 
 #### Free camera
@@ -1197,8 +1221,8 @@ finger on the open view or use the right stick to glance around. Release
 to look ahead. On a touch screen a second finger can still steer.
 
 After a Fleet transfer, **R** returns just your current craft to its home berth.
-Before the first transfer, **R** restarts the current preset. **F** or **Next cruise**
-in the pause menu starts the next preset with fresh moorings. Use it to change
+Before the first transfer, **R** restarts the current preset. **F** or **Esc → Debug → Next cruise**
+starts the next preset with fresh moorings. Use it to change
 the starting scene or [drive the Fastback GT](#drive-the-fastback-gt).
 
 Thunder's amber bar shows how much extra power the twin waterjets
@@ -1401,7 +1425,7 @@ Check the treads at all four levels with `cockpit_clearance` and the turn in the
 
 ### Views and graphics
 
-Start beside the stilt house with `--saltbay` or cycle to **Saltbay** with **Next cruise**.
+Start beside the stilt house with `--saltbay` or cycle to **Saltbay** with **Esc → Debug → Next cruise** from `--helm`.
 The boat starts stationary, looking across the deck toward the veranda.
 Orbit the [Saltwind house](assets_src/saltmarsh/House-Credits.md) to see the
 reclining chairs and sunshade, the potting bench with seedlings and hand tools,
@@ -1530,8 +1554,8 @@ of dynamic sun shadows. Shorter ranges, mesh detail and shadow map resolution st
 
 ### Compare the three boats
 
-After **Saltbay**, **Next cruise** selects **Bowrider**, then **Yacht**, **Cay 172**, **Fastback GT**,
-**Jet 190**, **Sloop 22**, **Tiki 26**, **Spark 90**, **Gale 38**, **Angler** and **Day**.
+After **Saltbay**, **Esc → Debug → Next cruise** selects **Bowrider**, then **Yacht**, **Cay 172**, **Fastback GT**,
+**Jet 190**, **Sloop 22**, **Tiki 26**, **Spark 90**, **Gale 38**, **Angler**, **Thunder**, **Squall 33** and **Day**.
 Start directly with `./build/release/cruiser --yacht` or `./build/release/cruiser --bowrider`.
 The 40 m yacht starts in the bay. A second yacht remains at anchor offshore.
 
@@ -1746,7 +1770,7 @@ At her anchor Squall 33 swings in the wind. It blows her off until the chain com
 from side to side, as boats do. In a steady 11 m/s over calm water she comes round in about two minutes and moves through some 70°.
 More wind makes her quicker and the swing wider. In a light breeze it takes several minutes, most of them until the chain is taut.
 
-With **Esc → Current → Boat drift** the wind also carries every boat that has stopped. In **Breeze** (6.5 m/s) she makes some 40 m in
+With **Esc → Debug → Current → Boat drift** the wind also carries every boat that has stopped. In **Breeze** (6.5 m/s) she makes some 40 m in
 four minutes, in **Fresh wind** (11 m/s) 70 to 90 m, lying roughly across the wind. The switch is off at first, or the boat would leave while
 you look around. Strategy and the rescue leave the wind out: the rescue has a drift of its own.
 

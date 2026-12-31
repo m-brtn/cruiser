@@ -83,6 +83,8 @@ expect boat_capsized == 0
 click @nav_boat
 expect boat_capsized == 1
 tap Escape
+click @pause_debug
+until pause_page == 3 1
 click @nav_restart
 wait .4
 expect model == 1

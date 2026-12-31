@@ -25,8 +25,11 @@ gamepad button start tap
 mark clock
 gamepad button dpdown tap
 gamepad button dpdown tap
+gamepad button a tap
 wait .16
+expect pause_page == 3
 expect d_clock == 0
+capture rescue-debug.png
 gamepad button a tap
 wait .4
 expect rescue_phase == 0
@@ -79,6 +82,9 @@ up W
 gamepad attach
 wait .2
 gamepad button start tap
+gamepad button dpdown tap
+gamepad button dpdown tap
+gamepad button a tap
 gamepad button dpup tap
 gamepad button a tap
 wait .28
