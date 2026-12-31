@@ -171,6 +171,29 @@ that version. Only then add it to the catalog.
   hull to the moving pose in `BoatShow.cpp`. Run `menu_boats`, check `show_lamps` against the fitted circuits,
   then inspect the waterline, the stern lights and the cabin as the camera passes through.
 
+### Distant lights on buildings and ships
+
+- For every new or revised building and vessel, use the Saltwind yard, Daybreak and Sound Runner
+  as the night references. From across the bay a player should be able to pick out a lit building
+  or ship by its lights before the shape is clear. Keep distinct points of light and dark gaps.
+  Warm windows and passage lights should let the white anchor lights stand out.
+- Keep each light at its actual fixture or opening, with the same colour, switch, sector and flash
+  timing at every detail level. On a ship the lights move with the hull. At anchor keep the
+  all-round whites and cabin lights on and the running sidelights off.
+- Close up, show the illuminated lens and the light it casts. As the lens shrinks below a pixel,
+  fade in a soft screen-facing glow with a small bright core. Use the angular and pixel size
+  limits in [shoreLight](shaders/yard.hlsl) for buildings and passenger lights and
+  [LampGlares](src/sections/LampGlares.h) for navigation lights. Keep the glow at the source
+  as its image grows. Respect walls, decks, the hull, terrain, fog and the horizon.
+- Keep distant lights visible when local light pools fade. Batch the glows by building or hull
+  and reuse the baked room lighting where available, as in [TrafficLights](src/sections/TrafficLights.h).
+  Leave the local light budget for nearby surfaces. Keep unlit windows and opaque walls dark.
+- Compare the same camera by day and at night, alongside, at 170 m and across 0.8–1.2 km of water.
+  Check low and high resolutions, a slow pan, zoom and detail transitions for flicker, jumps or
+  lights shining through structures. For shore lights inspect `isles_yard_horizon`. For ships
+  inspect `isles_traffic` from ahead, abeam and astern and run
+  `python3 -B tools/check_traffic_lights.py build/release/checks/isles_traffic` on its 960 × 540 captures.
+
 ## Water on the boats
 
 - Every new boat and every rework of an old one goes through the [boat-water skill](.agents/skills/boat-water/SKILL.md): from the names
@@ -706,6 +729,7 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 
 ## Saltwind yard
 
+- Apply [Distant lights on buildings and ships](#distant-lights-on-buildings-and-ships) to the waterfront and roadstead.
 - Keep the two stationary traffic ships in `Yard::roadstead` separate from selectable craft.
   Use the four Saltwind cuts, the catalog waterline and the lamps in the model's frame.
   After a new export run `python3 -B tools/assets/traffic_lights.py` if importing the GLBs
