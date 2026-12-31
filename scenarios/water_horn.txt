@@ -50,6 +50,7 @@ expect horn_stage == 0
 expect d_horn_starts == 2
 
 # A single click on the Systems row makes a short blast and releases by itself.
+click @hud_systems
 click @hud_horn
 until d_horn_starts == 3 1
 until horn_stage == 3 1

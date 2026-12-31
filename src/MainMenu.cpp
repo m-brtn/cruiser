@@ -4,6 +4,7 @@
 #include "MenuPage.h"
 
 #include "sections/CruiserMenu.h"
+#include "sections/KitIcons.h"
 
 #include <demo_menu_shaders.h>
 
@@ -52,7 +53,6 @@ constexpr int sceneCount = 2;
 #else
 constexpr int sceneCount = 3;
 #endif
-using menu::arrowIcon;
 using menu::buttonText;
 using menu::buttonTint;
 using menu::cardRadius;
@@ -82,12 +82,7 @@ void conditionIcon(Canvas& c, int preset, Point centre, float side, Color ink) {
     };
     switch (preset) {
     case DepartureWeather::Day:
-        c.ring(centre, 5 * unit, ink, stroke);
-        for (int i = 0; i < 8; ++i) {
-            const float a = glm::radians(i * 45.f);
-            const Point ray = unit * Point(std::cos(a), std::sin(a));
-            line(centre + 7.7f * ray, centre + 11.f * ray);
-        }
+        kit::draw(c, centre, side, kit::Icon::Sun, ink);
         break;
     case DepartureWeather::Dawn:
     case DepartureWeather::Sunset: {
@@ -102,10 +97,7 @@ void conditionIcon(Canvas& c, int preset, Point centre, float side, Color ink) {
         break;
     }
     case DepartureWeather::Night:
-        arc(12, 12, 9.5f, 12, 258);
-        arc(18, 6, 8.8f, 66, 204);
-        line(pt(18, 1.5f), pt(18, 8.5f));
-        line(pt(14.5f, 5), pt(21.5f, 5));
+        kit::draw(c, centre, side, kit::Icon::Moon, ink);
         break;
     case DepartureWeather::Storm:
         arc(11, 9, 6.5f, 187, 348);
@@ -1298,11 +1290,11 @@ void MainMenu::drawMenu(Canvas& c) {
             const float lit = std::max(m_arrowLit[i], std::clamp(push, 0.f, 1.f));
             m_glass.rect(c, r, m_single ? buttonTint(lit) : faded(kWhite, .13f + .08f * push),
                          m_single ? cardRadius : 13 * u, m_single ? 1.f : lit);
-            const float way = i == 0 ? -1.f : 1.f;
+            const auto icon = i == 0 ? kit::Icon::Left : kit::Icon::Arrow;
             const auto at = r.center();
-            const float width = (21 - 3 * push) * (m_single ? 1.f : u);
-            arrowIcon(c, at + Point(0, u), width, rgb(0, .45f), way);
-            arrowIcon(c, at, width, kWhite, way);
+            const float width = (24 - 3 * push) * (m_single ? 1.f : u);
+            kit::draw(c, at + Point(0, u), width, icon, rgb(0, .45f));
+            kit::draw(c, at, width, icon, kWhite);
         }
     }
     if (!boats) {

@@ -2,6 +2,7 @@
 
 #include "HelmStyle.h"
 #include "Hud.h"
+#include "KitIcons.h"
 
 #include <glm/trigonometric.hpp>
 
@@ -64,9 +65,8 @@ struct Header {
             p.text(at, size, color, d.name);
             at.x += p.width(size, d.name) + gap;
         }
-        if (chevron) Glyph{p.c, at + Point(.5f * em, 0), em, color}.path({{6, 9}, {12, 15}, {18, 9}});
-        const Glyph menu{p.c, pause.center(), 1.42f * em, color};
-        for (float row : {6.f, 12.f, 18.f}) menu.path({{3, row}, {21, row}});
+        if (chevron) kit::draw(p.c, at + Point(.5f * em, 0), em, kit::Icon::Down, color);
+        kit::draw(p.c, pause.center(), 1.42f * em, kit::Icon::Menu, color);
 
         const Point centre{.5f * (fleet.min.x + pause.max.x), pause.center().y};
         const float span = d.vehicle == Vehicle::Road ? 0 : compass(p, d, centre, color);
@@ -81,7 +81,7 @@ private:
     bool secondRow() const { return width < 780 && detail == Density::Full; }
     float fontSize() const { return phone ? 14.f : std::clamp(.0108f * width, 15.f, 20.f); }
 
-    // Keep the 24-unit view box shared by the Saltbay icons.
+    // The car and precipitation variants use the same 24-unit view box as the kit.
     struct Glyph {
         Canvas& c;
         Point centre;
@@ -96,38 +96,9 @@ private:
         }
         void vehicle(Vehicle kind) const {
             switch (kind) {
-            case Vehicle::Power:
-                path({{5.5f, 19}, {3, 13}, {12, 9}, {21, 13}, {18.5f, 19}});
-                path({{6, 12}, {6, 6}, {18, 6}, {18, 12}});
-                path({{12, 3}, {12, 6}});
-                path({{2, 21}, {6, 19.4f}, {10, 21}, {14, 19.4f}, {18, 21}, {22, 19.4f}});
-                break;
-            case Vehicle::Sail:
-                path({{2, 17}, {22, 17}, {18, 21}, {6, 21}}, true);
-                path({{12, 14}, {4, 14}, {12, 2}}, true);
-                path({{15, 6}, {15, 14}, {21, 14}}, true);
-                break;
-            case Vehicle::Air:
-                path({{10.5f, 4},
-                      {12, 2},
-                      {13.5f, 4},
-                      {13.5f, 9},
-                      {22, 14},
-                      {22, 16},
-                      {14, 14},
-                      {13.5f, 18},
-                      {16, 20},
-                      {16, 22},
-                      {12, 21},
-                      {8, 22},
-                      {8, 20},
-                      {10.5f, 18},
-                      {10, 14},
-                      {2, 16},
-                      {2, 14},
-                      {10.5f, 9}},
-                     true);
-                break;
+            case Vehicle::Power: return kit::draw(c, centre, side, kit::Icon::Ship, color);
+            case Vehicle::Sail: return kit::draw(c, centre, side, kit::Icon::Sail, color);
+            case Vehicle::Air: return kit::draw(c, centre, side, kit::Icon::Flight, color);
             case Vehicle::Road:
                 path({{3, 18}, {3, 12}, {6, 5}, {18, 5}, {21, 12}, {21, 18}}, true);
                 path({{2, 10}, {22, 10}});
@@ -140,39 +111,11 @@ private:
         }
         void sky(std::string_view weather, bool night) const {
             if (weather == "Sea mist") {
-                path({{8, 5}, {16, 5}});
-                path({{3, 9}, {14, 9}});
-                path({{18, 9}, {21, 9}});
-                path({{5, 13}, {8, 13}});
-                path({{12, 13}, {19, 13}});
-                path({{3, 17}, {15, 17}});
-                path({{19, 17}, {21, 17}});
+                kit::draw(c, centre, side, kit::Icon::Mist, color);
+            } else if (weather == "Cloudy") {
+                kit::draw(c, centre, side, kit::Icon::Weather, color);
             } else if (weather == "Clear" || weather == "Fair" || weather == "Trade winds") {
-                if (night) {
-                    path({{21, 14},
-                          {19, 18},
-                          {16, 20},
-                          {12, 21},
-                          {8, 20},
-                          {4, 16},
-                          {3, 12},
-                          {4, 8},
-                          {6, 5},
-                          {10, 3},
-                          {10, 7},
-                          {11, 10},
-                          {14, 13},
-                          {17, 14}},
-                         true);
-                    path({{17, 3}, {17, 8}});
-                    path({{14.5f, 5.5f}, {19.5f, 5.5f}});
-                } else {
-                    c.ring(centre, 5 * side / 24, color, 1.75f * side / 24);
-                    for (int i = 0; i < 8; ++i) {
-                        const auto turn = c.transform(centre, glm::radians(i * 45.f));
-                        path({{12, 1.5f}, {12, 3.5f}});
-                    }
-                }
+                kit::draw(c, centre, side, night ? kit::Icon::Moon : kit::Icon::Sun, color);
             } else {
                 path({{7, 16},
                       {4, 15},
@@ -194,11 +137,6 @@ private:
                     path({{12, 16}, {10, 19}, {14, 19}, {11, 23}});
                 }
             }
-        }
-        void wind() const {
-            path({{2, 8}, {12, 8}, {14, 7}, {15, 5}, {14, 3}, {12, 2}, {10, 3}, {9, 5}});
-            path({{5, 12}, {19, 12}, {21, 11}, {22, 9}, {21, 7}, {19, 6.5f}, {17, 7}, {16, 9}});
-            path({{2, 16}, {13, 16}, {15, 17}, {16, 19}, {15, 21}, {13, 22}, {11, 21}, {10, 19}});
         }
     };
 
@@ -261,58 +199,72 @@ private:
 
     void conditions(const Paint& p, const HeaderData& d, Point centre, float reach, Color color) const {
         const bool full = detail == Density::Full, minimal = detail == Density::Minimal;
-        const bool wind = d.vehicle != Vehicle::Road && d.windSpeed >= 0;
+        const bool clock = !minimal && d.minute >= 0;
         const bool sky = !minimal && !d.weather.empty();
-        const float size = width < 372 || (width >= 780 && width < 900) ? 12.f
-                           : width < 980                                ? 13.f
-                           : width < 1250                               ? 14.f
-                                                                        : fontSize();
-        const float em = size * p.u;
-        const float pad = .42f * em;
+        const bool wind = d.vehicle != Vehicle::Road && d.windSpeed >= 0;
+        if (!clock && !sky && !wind) return;
+
+        // Manrope Bold advances in HUD ems, rounded up for 0, Thunderstorm and NW.
+        // Keep the direction and arrow spaces even in calm. At altitude the speed can reach three digits.
+        constexpr float digit = .63f, separator = .32f, pad = .34f;
+        constexpr float caption = 6.6f, unit = 1.8f, bearing = 1.6f, space = .24f;
+        const float number = (d.vehicle == Vehicle::Air ? 4 : 3) * digit + separator;
+        const float clockWidth = clock ? 4 * digit + separator : 0;
+        const float skyWidth = sky ? 1.28f + (full ? pad + caption : 0) : 0;
+        const float speedWidth = 1.2f + pad + number + space + unit + space + bearing + pad;
+        const float windWidth = wind ? 1.f + (full ? speedWidth : 0) : 0;
+        const float fixed = clockWidth + skyWidth + windWidth;
+        const int gaps = int(clock) + int(sky) + int(wind) - 1;
+
+        // Tighten the gaps first, then fit the whole row. Only the available space changes the layout.
+        const float preferred = width < 372 || (width >= 780 && width < 900) ? 12.f
+                                : width < 980                                ? 13.f
+                                : width < 1250                               ? 14.f
+                                                                             : fontSize();
         const float end = pause.min.x - (width < 372 ? 0 : std::clamp(.01f * width, 3.f, 20.f)) * p.u;
         const float room = secondRow() ? (width - 20) * p.u : end - centre.x - reach - 6 * p.u;
-        const auto time = !minimal && d.minute >= 0 ? std::format("{:02}:{:02}", d.minute / 60, d.minute % 60) : "";
-        std::string speed;
-        if (wind && full) {
-            speed = std::format("{:.1f} m/s", d.windSpeed);
-            if (d.windSpeed > 0) speed.append(" ").append(hud::compass(hud::degrees(d.windBearing)));
-        }
-        const float arrow = wind && d.windSpeed > 0 ? em : 0;
-        const float speedWidth = speed.empty() ? 0 : 1.2f * em + pad + p.width(size, speed) + (arrow ? pad : 0);
-        const float label = full && sky ? pad + p.width(size, d.weather) : 0;
-        const float timeWidth = p.width(size, time);
-        const float fixed = arrow + speedWidth + (sky ? 1.28f * em : 0);
-        // Close the gaps before dropping the weather caption on a narrow landscape screen.
-        const float gap = full ? std::clamp((room - fixed - label - timeWidth - 1) * .5f, .65f * em,
-                                            std::clamp(.019f * width, 16.f, 40.f) * p.u)
-                               : (width < 372 ? .5f : .8f) * em;
-        const float weather = sky ? 1.28f * em + (wind ? gap : 0) : 0;
-        const float clock = time.empty() ? 0 : timeWidth + (wind || sky ? gap : 0);
-        const float base = arrow + speedWidth + weather;
-        const bool showClock = clock && base + clock <= room;
-        const bool showLabel = label && base + clock + label <= room;
-        const float total = base + (showClock ? clock : 0) + (showLabel ? label : 0);
+        const float minGap = full ? .65f : width < 372 ? .5f : .8f;
+        const float em = std::min(preferred * p.u, room / (fixed + gaps * minGap));
+        const float size = em / p.u;
+        const float maxGap = std::clamp(.019f * width, 16.f, 40.f) * p.u;
+        const float gap = full && gaps ? std::min((room - fixed * em) / gaps, maxGap) : minGap * em;
+        const float total = fixed * em + gaps * gap;
         float x = secondRow() ? centre.x - .5f * total : end - total;
         const float y = centre.y + (secondRow() ? 34 * p.u : 0);
-        if (showClock) {
-            p.text({x, y}, size, color, time);
-            x += clock;
+        // Manrope has proportional numerals. Keep the colon and decimal point on their own centres.
+        const auto digits = [&](float right, std::string_view value) {
+            while (!value.empty()) {
+                const auto last = value.substr(value.size() - 1);
+                const float advance = (last == ":" || last == "." ? separator : digit) * em;
+                p.text({right - .5f * advance, y}, size, color, last, .5f);
+                right -= advance;
+                value.remove_suffix(1);
+            }
+        };
+        if (clock) {
+            digits(x + clockWidth * em, std::format("{:02}:{:02}", d.minute / 60, d.minute % 60));
+            x += clockWidth * em + gap;
         }
         if (sky) {
             Glyph{p.c, {x + .64f * em, y}, 1.28f * em, color}.sky(d.weather, d.night);
-            if (showLabel) p.text({x + 1.28f * em + pad, y}, size, color, d.weather);
-            x += weather + (showLabel ? label : 0);
+            if (full) p.text({x + (1.28f + pad) * em, y}, size, color, d.weather);
+            x += skyWidth * em + gap;
         }
-        if (!speed.empty()) {
-            Glyph{p.c, {x + .6f * em, y}, 1.2f * em, color}.wind();
-            p.text({x + 1.2f * em + pad, y}, size, color, speed);
-            x += speedWidth;
+        if (wind && full) {
+            kit::draw(p.c, {x + .6f * em, y}, 1.2f * em, kit::Icon::Wind, color);
+            const float right = x + (1.2f + pad + number) * em;
+            digits(right, std::format("{:.1f}", d.windSpeed));
+            p.text({right + space * em, y}, size, color, "m/s");
+            x += speedWidth * em;
+            if (d.windSpeed > 0) {
+                const auto direction = hud::compass(hud::degrees(d.windBearing));
+                p.text({x - (pad + .5f * bearing) * em, y}, size, color, direction, .5f);
+            }
         }
-        if (arrow) {
-            const Glyph direction{p.c, {x + .5f * em, y}, em, color};
-            const auto turn = p.c.transform(direction.centre, glm::radians(d.windBearing - 90.f));
-            direction.path({{3, 12}, {20, 12}});
-            direction.path({{13, 5}, {20, 12}, {13, 19}});
+        if (wind && d.windSpeed > 0) {
+            const Point pivot{x + .5f * em, y};
+            const auto turn = p.c.transform(pivot, glm::radians(d.windBearing - 90.f));
+            kit::draw(p.c, pivot, em, kit::Icon::Arrow, color);
         }
     }
 };

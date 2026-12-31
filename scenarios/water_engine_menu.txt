@@ -8,8 +8,6 @@ set wind 1.5
 set swell .015
 until fleet_ready == 1 15
 wait .2
-expect motor_menu == 1
-click @motor_menu
 expect motor_menu == 0
 expect ignition == 0
 expect engines_running == 0

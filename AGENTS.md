@@ -338,12 +338,17 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   flight instruments and power to the right in one row. Check the horizon in a bank, tap
   the side readings to open HUD view and check clearance from Systems and the touch controls.
 - Add fitted equipment to `WaterSection::equipment`. M or the sliders icon opens **Systems**.
-  On phones, open it with `touch @hud_systems` before using its rows in a scenario.
+  Start folded and keep the desktop button just above the chart, aligned with its right edge.
+  In a scenario open it with `click @hud_systems` or `touch @hud_systems` before using its rows.
   Keep the wheel or flight stick and the throttle handle independent. A grab near the edge
   of the handle must preserve the power setting until the finger moves.
   Check Fleet at the top left in the home lagoon. At the top right, open Quick actions before
   switching cameras or opening the pause menu. Use `@hud_quick` in touch scenarios.
-- Inspect `water_hud`, `water_hud_portrait`, `water_hud_navigation`, `water_hud_touch`
+- Use the site's UI Kit catalogue for interface icons. Use [kit::draw](src/sections/KitIcons.h)
+  and check the [export](tools/assets/import_ui_kit.py) with
+  `python3 -B tools/assets/import_ui_kit.py ../cruiser-site --check`. Keep the game build independent
+  of the site checkout. Keep Fleet's individual craft profiles separate from interface symbols.
+- Inspect `water_hud`, `water_hud_portrait`, `water_hud_navigation`, `water_hud_labels`, `water_hud_touch`
   and `water_hud_touch_portrait`. Try chart pan, zoom, layers, setting and clearing a waypoint,
   and closing each overlay without opening pause. After a shared map control changes, also run
   `menu_map`, `menu_layers`, `menu_touch` and `menu_touch_landscape`.

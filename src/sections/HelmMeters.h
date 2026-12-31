@@ -3,6 +3,7 @@
 #include "CayFlight.h"
 #include "Fastback.h"
 #include "HelmStyle.h"
+#include "KitIcons.h"
 
 #include <algorithm>
 #include <array>
@@ -216,25 +217,13 @@ inline Rect flightMeters(Paint p, Rect available, Density density, const Meters&
 }
 inline void soundings(const Face& face, const Meters& d, float x, float y, float width, bool small) {
     const auto& p = face.p;
-    const float r = small ? 6.f : 8.f;
+    const float side = small ? 14.f : 18.f;
     const float gap = small ? 12.f : 18.f;
     const float dx = x + (small ? 17.f : 27.f);
     const float depth = y - gap, wheel = y + gap;
-    face.line(dx, depth - r, dx, depth + .25f * r, muted, 1.5f);
-    for (float side : {-1.f, 1.f}) {
-        face.line(dx, depth + .25f * r, dx + side * .42f * r, depth - .17f * r, muted, 1.4f);
-        face.line(dx, depth + .8f * r, dx + side * .5f * r, depth + .6f * r, muted, 1.3f);
-        face.line(dx + side * .5f * r, depth + .6f * r, dx + side * r, depth + .8f * r, muted, 1.3f);
-    }
-    const Point hub = face.at(dx, wheel);
-    p.c.ring(hub, .75f * r * p.u, muted, std::max(1.f, 1.4f * p.u));
-    for (int i = 0; i < 4; ++i) {
-        const float angle = glm::radians(45.f * i);
-        const Point end = Point(std::cos(angle), std::sin(angle)) * r * p.u;
-        p.c.line(hub - end, hub + end, muted, std::max(1.f, p.u));
-    }
-    p.c.circle(hub, .32f * r * p.u, muted);
-    const float left = dx + 2 * r, right = x + width - (small ? 9 : 18);
+    kit::draw(p.c, face.at(dx, depth), side * p.u, kit::Icon::Depth, muted);
+    kit::draw(p.c, face.at(dx, wheel), side * p.u, kit::Icon::Helm, muted);
+    const float left = dx + (small ? 12 : 16), right = x + width - (small ? 9 : 18);
     const auto sounding = d.depth < 100 ? std::format("{:.1f} m", d.depth) : std::format("{:.0f} m", d.depth);
     const int percent = int(std::round(d.helm * 100));
     const auto helm = std::format("{}%{}", std::abs(percent), percent > 0 ? " S" : percent < 0 ? " P" : "");
@@ -248,22 +237,31 @@ inline void soundings(const Face& face, const Meters& d, float x, float y, float
     }
 }
 
-inline void engines(const Face& face, const Meters& d, float x, float w, float h, bool small) {
+struct PowerRows {
+    float first, value, bar, thickness;
+};
+
+inline void engines(const Face& face, const Meters& d, float x, float w, PowerRows rows, bool small) {
     const auto& p = face.p;
     const int count = d.car ? 1 : std::clamp(d.engines, 1, int(d.rpm.size()));
-    const float step = small ? 16 : 21, pad = small ? 11 : 18, left = x + pad, right = x + w - pad;
-    const float y = .5f * h - (count == 1 ? .85f : .5f * count) * step;
+    const float pad = small ? 11 : 18, left = x + pad, right = x + w - pad;
+    if (count == 1 && !d.car) {
+        face.value(left, rows.value, right - left, small ? 26 : 34, std::format("{:.0f}", d.rpm[0]));
+        if (d.maxRpm > 0) face.bar(left, rows.bar, right - left, rows.thickness, d.rpm[0] / d.maxRpm);
+        return;
+    }
+    // Keep the outside rows fixed. A third or fourth engine divides the same span.
     const char* labels = count == 2 ? "PS" : count == 3 ? "PCS" : "1234";
     for (int i = 0; i < count; ++i) {
-        const float cy = y + step * (count == 1 ? 1.7f : i + 1.f);
-        if (count > 1) p.text(face.at(left, cy), small ? 10 : 13, muted, std::string_view(labels + i, 1));
+        const float cy = d.car ? rows.value : std::lerp(rows.first, rows.bar, float(i) / (count - 1));
+        if (count > 1) p.caps(face.at(left, cy), small ? 10 : 13, muted, std::string_view(labels + i, 1));
         const float rpm = d.car ? d.car->rpm : d.rpm[std::size_t(i)];
         const float top = d.car ? 7500.f : d.maxRpm;
         const Color color = d.car && (d.car->braking || rpm > 6650) ? coral : mint;
         const float type = count == 1 ? (small ? 17 : 24) : (small ? 11 : 14);
         const float start = left + (count > 1 ? (small ? 15 : 18) : 0);
-        if (top > 0) face.bar(start, cy, right - start - 2.95f * type - 5, small ? 7 : 9, rpm / top, color);
-        p.text(face.at(right, cy), type, ink, std::format("{:.0f}", rpm), 1);
+        if (top > 0) face.bar(start, cy, right - start - 2.95f * type - 5, rows.thickness, rpm / top, color);
+        p.caps(face.at(right, cy), type, ink, std::format("{:.0f}", rpm), 1);
     }
 }
 } // namespace meters
@@ -324,11 +322,14 @@ inline Rect drawMeters(Paint paint, Rect available, Density density, const Meter
         meters::soundings(face, d, first, y, readings, small);
     }
     const float left = first + readings, x = left + pad;
+    const float centre = y - (turbo ? (small ? 8 : 10) : 0);
+    const meters::PowerRows rows{top + (small ? 16 : 23), d.car ? y + 9 : centre + 2, centre + (small ? 22 : 33),
+                                 small ? 7.f : 9.f};
     if (power > 0) divide(left);
     if (!minimal && d.car) {
         const auto gear = d.car->gear < 0 ? "R" : d.car->gear == 0 ? "N" : std::format("D{}", d.car->gear);
         title(x, d.car->braking ? "BRAKE" : "GEAR");
-        face.value(x, y + 9, power - 2 * pad, small ? 25 : 34, gear, {}, 0, d.car->braking ? coral : mint);
+        face.value(x, rows.value, power - 2 * pad, small ? 25 : 34, gear, {}, 0, d.car->braking ? coral : mint);
     } else if (!minimal && d.sail) {
         const float half = small ? 64 : 90;
         title(x, "SHEET");
@@ -344,7 +345,6 @@ inline Rect drawMeters(Paint paint, Rect available, Density density, const Meter
         // The hull can still be moving ahead when thrust has gone astern.
         const bool astern = d.throttle < -.005f;
         const Color color = astern ? gold : mint;
-        const float cy = y - (turbo ? (small ? 8 : 10) : 0);
         const float width = power - 2 * pad;
         title(x, "THROTTLE");
         if (!small) {
@@ -354,11 +354,11 @@ inline Rect drawMeters(Paint paint, Rect available, Density density, const Meter
             paint.c.rect(badge, Color(color.r, color.g, color.b, .14f), 5 * paint.u);
             paint.caps(badge.center(), 10, color, gear, .5f);
         }
-        face.value(x, cy + 2, width, small ? 26 : 34, std::format("{:.0f}", std::abs(d.throttle) * 100), "%",
+        face.value(x, rows.value, width, small ? 26 : 34, std::format("{:.0f}", std::abs(d.throttle) * 100), "%",
                    small ? 12 : 16, astern ? gold : ink);
-        face.bar(x, cy + (small ? 22 : 33), width, small ? 7 : 9, std::abs(d.throttle), color);
+        face.bar(x, rows.bar, width, rows.thickness, std::abs(d.throttle), color);
         if (turbo) {
-            const float row = cy + (small ? 38 : 53);
+            const float row = rows.bar + (small ? 16 : 20);
             paint.text(face.at(x, row), label, gold, "TURBO");
             face.bar(x + 49, row, width - 49, 7, d.boost, gold);
         }
@@ -371,7 +371,7 @@ inline Rect drawMeters(Paint paint, Rect available, Density density, const Meter
             title(w - rpm + pad, d.engines > 1 ? "ENGINES" : "ENGINE");
             title(w - pad, "RPM", 1);
         }
-        meters::engines(face, d, w - rpm, rpm, h, small);
+        meters::engines(face, d, w - rpm, rpm, rows, small);
     }
     std::string line;
     if (detail && d.car)

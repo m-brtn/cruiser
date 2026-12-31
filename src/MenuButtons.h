@@ -20,7 +20,6 @@ quench::ui::Color faded(const quench::ui::Color& c, float alpha);
 quench::ui::Color buttonTint(float lit);
 glm::vec2 buttonText(quench::ui::Canvas& c, glm::vec2 at, const quench::ui::TextStyle& style,
                      std::string_view label, float align = 0.f);
-void arrowIcon(quench::ui::Canvas& c, glm::vec2 at, float s, const quench::ui::Color& ink, float way = 1.f);
 
 // The two-value Settings selector, also used in the map and at the helm.
 quench::ui::Rect toggleTrack(quench::ui::Rect row, float u);

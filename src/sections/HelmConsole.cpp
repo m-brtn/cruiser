@@ -1,4 +1,5 @@
 #include "HelmConsole.h"
+#include "KitIcons.h"
 
 #include <SDL3/SDL_scancode.h>
 #include <quench/app/Input.h>
@@ -22,19 +23,28 @@ bool continuous(Keys::Pad pad) {
            pad == K::RudderLeft || pad == K::RudderRight;
 }
 
-constexpr std::pair<Keys::Pad, std::string_view> actions[]{{Keys::ViewPad, "Change camera"},
-                                                           {Keys::Map, "Map"},
-                                                           {Keys::Radar, "Radar"},
-                                                           {Keys::Options, "HUD view"},
-                                                           {Keys::Pause, "Pause menu"}};
+struct QuickAction {
+    Keys::Pad id;
+    kit::Icon icon;
+    std::string_view name;
+    SDL_Scancode key;
+    std::string_view hint;
 
-void rocker(const Paint& p, Rect r, Point direction, bool down) {
+    bool available(const Equipment& gear) const {
+        if (id == Keys::ViewPad) return gear.view;
+        if (id == Keys::Map || id == Keys::Radar) return gear.boat;
+        return true;
+    }
+};
+constexpr QuickAction actions[]{{Keys::ViewPad, kit::Icon::Focus, "Change camera", SDL_SCANCODE_V, "V"},
+                                {Keys::Map, kit::Icon::Map, "Map", SDL_SCANCODE_F4, "F4"},
+                                {Keys::Radar, kit::Icon::Radar, "Radar", SDL_SCANCODE_F5, "F5"},
+                                {Keys::Options, kit::Icon::Expand, "HUD view", SDL_SCANCODE_F1, "F1"},
+                                {Keys::Pause, kit::Icon::Pause, "Pause menu", SDL_SCANCODE_P, "P"}};
+
+void rocker(const Paint& p, Rect r, kit::Icon icon, bool down) {
     p.c.rect(r, down ? mint : rgb(0xd9ffff, .11f), 10 * p.u);
-    const auto across = Point(-direction.y, direction.x);
-    const auto color = down ? deep : ink;
-    for (float sign : {-1.f, 1.f})
-        p.c.line(r.center() - (direction * 3.f + sign * 6.f * across) * p.u, r.center() + direction * (3.f * p.u),
-                 color, 2 * p.u);
+    kit::draw(p.c, r.center(), 24 * p.u, icon, down ? deep : ink);
 }
 
 void switchButton(const Paint& p, Rect row, bool on) {
@@ -73,7 +83,7 @@ Console::Layout::Layout(const App& app, const Console& s, const Equipment& gear)
       chips(phone || s.density == Density::Minimal), u(scale(safe.size(), phone)), header(safe, u, phone, s.density) {
     const auto area = safe.grown(-(phone ? 15 : 20) * u);
     const bool full = s.density == Density::Full;
-    const bool open = s.opened(phone) && gear.count;
+    const bool open = s.expanded && gear.count;
     const float start = header.bottom + 8 * u;
     const float right = area.max.x, bottom = area.max.y;
     const float side = std::min(.18f * safe.size().x, 310 * u) * (full ? 1.f : .67f);
@@ -88,14 +98,14 @@ Console::Layout::Layout(const App& app, const Console& s, const Equipment& gear)
     else if (!chips)
         map = {std::max(side, 155 * u), dia};
     if (s.overlay == Overlay::Quick) {
-        const float width = std::min(area.size().x, 246 * u);
+        const float width = std::min(area.size().x, (phone ? 246 : 268) * u);
         const float row = std::min(50 * u, (area.size().y - 60 * u) / std::size(actions));
         dialog.min = {header.pause.max.x - width, header.pause.min.y};
         close = header.pause;
         float y = dialog.min.y + 50 * u;
-        for (auto [id, label] : actions) {
-            if ((id == ViewPad && !gear.view) || ((id == Map || id == Radar) && !gear.boat)) continue;
-            pads[id] = Rect::at({dialog.min.x + 7 * u, y}, {width - 14 * u, row});
+        for (const auto& action : actions) {
+            if (!action.available(gear)) continue;
+            pads[action.id] = Rect::at({dialog.min.x + 7 * u, y}, {width - 14 * u, row});
             y += row;
         }
         dialog.max = {header.pause.max.x, y + 7 * u};
@@ -111,9 +121,8 @@ Console::Layout::Layout(const App& app, const Console& s, const Equipment& gear)
         const float gap = (phone ? 9 : 14) * u;
         const float top = phone && tall && !open && pads[Map].size().x ? start + map.y + gap : start;
         const float base = !phone && pads[Map].size().x ? pads[Map].min.y - gap : bottom;
-        const float folded = chips ? 44 * u : 155 * u;
-        const float width = pads[Map].size().x > 0 && !phone ? map.x : open ? (phone ? 265 * u : column) : folded;
-        const float title = (chips ? 44 : 51) * u;
+        const float width = open ? (phone ? 265 * u : column) : 44 * u;
+        const float title = (open && !chips ? 51 : 44) * u;
         const float row = open ? std::min(46 * u, (base - top - title - 6 * u) / gear.count) : 0;
         const float height = title + (open ? gear.count * row + 6 * u : 0);
         panel = Rect::at({right - width, phone ? top : base - height}, {width, height});
@@ -244,6 +253,30 @@ bool Console::covers(const App& app, const Layout& l) const {
 void Console::input(const App& app, const Layout& l, const Equipment& gear, Buttons& pressed, bool back) {
     const auto& in = app.input();
     using Mouse = quench::app::MouseButton;
+    const auto select = [&](Pad id) {
+        switch (id) {
+        case Options: overlay = Overlay::Settings; break;
+        case Map: overlay = Overlay::Map; break;
+        case Radar: overlay = Overlay::Radar; break;
+        default:
+            pressed[id] = true;
+            overlay = Overlay::None;
+            break;
+        }
+    };
+    // At the helm WaterSection already handles V and P. In Quick actions P
+    // selects Pause before the shared Back handler can dismiss the panel.
+    const bool quick = overlay == Overlay::Quick;
+    if ((!modal() || quick) && !ImGui::GetIO().WantTextInput && !in.keyDown(SDL_SCANCODE_LALT) &&
+        !in.keyDown(SDL_SCANCODE_RALT) && !in.keyPressed(SDL_SCANCODE_ESCAPE)) {
+        for (const auto& action : actions) {
+            if (!quick && (action.id == ViewPad || action.id == Pause)) continue;
+            if (in.keyPressed(action.key) && action.available(gear)) {
+                release();
+                return select(action.id);
+            }
+        }
+    }
     if (modal()) {
         release();
         if (back || in.keyPressed(SDL_SCANCODE_RETURN) || in.gamepadPressed(quench::app::GamepadButton::East)) {
@@ -254,19 +287,8 @@ void Console::input(const App& app, const Layout& l, const Equipment& gear, Butt
             if (l.close.contains(p) || !l.dialog.contains(p)) {
                 overlay = Overlay::None;
             } else if (overlay == Overlay::Quick) {
-                for (auto [id, label] : actions) {
-                    if (!l.pads[id].contains(p)) continue;
-                    switch (id) {
-                    case Options: overlay = Overlay::Settings; break;
-                    case Map: overlay = Overlay::Map; break;
-                    case Radar: overlay = Overlay::Radar; break;
-                    default:
-                        pressed[id] = true;
-                        overlay = Overlay::None;
-                        break;
-                    }
-                    return;
-                }
+                for (const auto& action : actions)
+                    if (l.pads[action.id].contains(p)) return select(action.id);
             } else if (overlay == Overlay::Settings) {
                 for (int i = 0; i < 3; i++)
                     if (l.modes[i].contains(p)) mode(Density(i));
@@ -299,7 +321,7 @@ void Console::input(const App& app, const Layout& l, const Equipment& gear, Butt
         if (in.keyPressed(SDL_SCANCODE_F2) || (modifier && in.gamepadPressed(Button::DpadLeft)))
             mode(Density((int(density) + 1) % 3));
         if (gear.boat && modifier && in.gamepadPressed(Button::DpadRight)) overlay = Overlay::Map;
-        if (in.keyPressed(SDL_SCANCODE_M)) expanded = !opened(l.phone);
+        if (in.keyPressed(SDL_SCANCODE_M) && gear.count) expanded = !expanded;
     }
 
     stick = {};
@@ -329,7 +351,7 @@ void Console::input(const App& app, const Layout& l, const Equipment& gear, Butt
         } else if (first) {
             switch (pad) {
             case Quick: overlay = Overlay::Quick; break;
-            case Systems: expanded = !opened(l.phone); break;
+            case Systems: expanded = !expanded; break;
             case Map: overlay = Overlay::Map; break;
             case Radar: overlay = Overlay::Radar; break;
             case Options: overlay = Overlay::Settings; break;
@@ -362,103 +384,6 @@ void Console::input(const App& app, const Layout& l, const Equipment& gear, Butt
         }
     }
 }
-
-namespace {
-void systemIcon(const Paint& p, Point center, Keys::Pad action, Color color) {
-    const auto xy = [&](float x, float y) { return center + Point(x, y) * p.u; };
-    const auto line = [&](float x1, float y1, float x2, float y2) {
-        p.c.line(xy(x1, y1), xy(x2, y2), color, 1.8f * p.u);
-    };
-    const auto ring = [&](float x, float y, float r) { p.c.ring(xy(x, y), r * p.u, color, 1.7f * p.u); };
-    using K = Keys;
-    switch (action) {
-    case K::Systems:
-        for (int i = -1; i <= 1; i++) {
-            const float x = i == 0 ? 4 : -3, y = i * 6.f;
-            line(-9, y, x - 2.5f, y);
-            ring(x, y, 2.4f);
-            line(x + 2.5f, y, 9, y);
-        }
-        break;
-    case K::Ignition:
-        ring(-4, -3, 4.6f);
-        line(-1, 0, 7, 8);
-        line(3, 4, 6, 1);
-        line(6, 7, 9, 4);
-        break;
-    case K::AnchorPad:
-    case K::MoorPad:
-        ring(0, -6, 2.7f);
-        line(0, -3, 0, 8);
-        line(-4, -1, 4, -1);
-        for (float d : {-1.f, 1.f}) {
-            line(0, 8, d * 8, 3);
-            line(d * 8, 3, d * 8, 0);
-        }
-        break;
-    case K::LampPad:
-        line(-7, -3, -1, -6);
-        line(-7, 3, -1, 6);
-        line(-1, -6, -1, 6);
-        line(-7, 3, -7, -3);
-        for (float d : {-1.f, 0.f, 1.f}) line(3, d * 4, 9, d * 6);
-        break;
-    case K::Horn:
-        line(-9, -2, -5, -2);
-        line(-9, 2, -5, 2);
-        line(-9, -2, -9, 2);
-        line(-5, -2, 1, -6);
-        line(-5, 2, 1, 6);
-        line(1, -6, 1, 6);
-        for (float x : {4.f, 8.f}) {
-            line(x, -x * .65f, x + 1, 0);
-            line(x + 1, 0, x, x * .65f);
-        }
-        break;
-    case K::WiperPad:
-        line(-9, -5, 0, -7);
-        line(0, -7, 9, -5);
-        line(-9, -5, -6, 5);
-        line(9, -5, 6, 5);
-        line(-6, 5, 6, 5);
-        line(0, 5, 5, -3);
-        break;
-    case K::ViewPad:
-        p.c.frame(Rect::around(center, Point(19, 13) * p.u), color, 1.6f * p.u, 3 * p.u);
-        ring(0, 0, 3.8f);
-        line(-4, -8, 4, -8);
-        break;
-    case K::Map: marine::symbol(p.c, center, p.u, marine::Icon::Map, color); break;
-    case K::Radar: marine::symbol(p.c, center, p.u, marine::Icon::Radar, color); break;
-    case K::Options:
-        p.c.frame(Rect::around(center, Point(20, 15) * p.u), color, 1.7f * p.u, 3 * p.u);
-        line(-5, 3, 5, 3);
-        break;
-    case K::Pause:
-        for (float x : {-4.f, 4.f}) p.c.rect(Rect::around(xy(x, 0), Point(4, 16) * p.u), color, p.u);
-        break;
-    case K::Canvas:
-        line(1, -9, 1, 3);
-        line(1, -9, -7, 3);
-        line(-7, 3, 1, 3);
-        line(4, -4, 8, 3);
-        line(-8, 6, 7, 6);
-        break;
-    case K::Hatch:
-    case K::ScreenPad:
-        line(-9, 6, 9, 6);
-        line(-6, 5, 4, -7);
-        line(-4, 6, 6, -6);
-        line(4, -7, 6, -6);
-        break;
-    default:
-        line(-8, 5, 0, -4);
-        line(0, -4, 8, 5);
-        line(-9, 8, 9, 8);
-        break;
-    }
-}
-} // namespace
 
 namespace {
 constexpr auto gripFill = rgb(0xf5ffff, .94f), gripInk = rgb(0x26373a, .87f);
@@ -525,44 +450,39 @@ void Console::controls(const Paint& p, const Layout& l, const Equipment& gear, c
         p.panel(pad[Turbo], 14);
         p.text(pad[Turbo].center(), 13, pressed[Turbo] ? ink : gold, "TURBO", .5f);
     }
-    const auto key = [&](Pad id, Point way) {
+    const auto key = [&](Pad id, kit::Icon icon) {
         if (!visible(id)) return;
         p.panel(pad[id], 14);
-        rocker(p, pad[id], way, pressed[id]);
+        rocker(p, pad[id], icon, pressed[id]);
     };
     if (gear.rig) {
-        key(SheetIn, {1, 0});
-        key(SheetOut, {-1, 0});
+        key(SheetIn, kit::Icon::SheetIn);
+        key(SheetOut, kit::Icon::SheetOut);
     }
     if (visible(Left)) {
-        key(Left, {-1, 0});
-        key(Right, {1, 0});
-        key(Reverse, {0, 1});
-        key(Ahead, {0, -1});
+        key(Left, kit::Icon::Left);
+        key(Right, kit::Icon::Arrow);
+        key(Reverse, kit::Icon::Down);
+        key(Ahead, kit::Icon::Up);
     }
     if (!visible(Systems)) return;
-    const bool open = opened(l.phone);
-    p.panel(l.panel, open ? 18 : 14);
+    p.panel(l.panel, expanded ? 18 : 14);
     const Rect h = pad[Systems];
     if (h.contains(cursor)) p.c.rect(h.grown(-2 * u), rgb(0xffffff, .08f), 12 * u);
     const Point at(h.min.x + 25 * u, h.center().y);
-    systemIcon(p, !open && l.chips ? h.center() : at, Systems, ink);
-    if (!open && l.chips) {
+    kit::draw(p.c, expanded ? at : h.center(), 22 * u, kit::Icon::Settings, ink);
+    if (!expanded) {
         p.c.circle({h.max.x - 6 * u, h.min.y + 6 * u}, 4 * u, mint);
         return;
     }
     p.text(at + Point(20 * u, 0), 16, ink, "Systems");
-    const Point chevron(h.max.x - 22 * u, h.center().y);
-    for (float d : {-1.f, 1.f})
-        p.c.line(chevron + Point(d * 5, open ? 2 : -2) * u, chevron + Point(0, open ? -3 : 3) * u, ink, 1.8f * u);
-    if (!open) return;
+    kit::draw(p.c, {h.max.x - 22 * u, h.center().y}, 22 * u, kit::Icon::Up, ink);
     for (int i = 0; i < gear.count; i++) {
         const auto& item = gear.rows[i];
         const Rect r = l.rows[i];
         const auto id = item.pad;
         if (r.contains(cursor)) p.c.rect(r.grown(-2 * u), rgb(0xffffff, .07f), 7 * u);
-        const Point icon(at.x, r.center().y);
-        systemIcon(p, icon, id, item.on ? mint : muted);
+        kit::draw(p.c, {at.x, r.center().y}, 20 * u, item.icon, item.on ? mint : muted);
         const float x = at.x + 19 * u;
         const float space = item.value.empty() ? menu::toggleTrack(r, u).min.x - x - 5 * u : r.size().x;
         p.text({x, r.center().y}, 14 * std::min(1.f, space / std::max(1.f, p.width(14, item.label))), ink, item.label);
@@ -586,17 +506,20 @@ void Console::dialog(const Paint& p, const Layout& l, const Equipment& gear, Poi
                        : overlay == Overlay::Settings ? "HUD view"
                                                       : "Radar";
     p.text({r.min.x + 20 * u, l.close.center().y}, 19, ink, label);
-    for (float sign : {-1.f, 1.f}) {
-        const Point d = Point(7 * sign, 7) * u;
-        p.c.line(l.close.center() - d, l.close.center() + d, ink, 2 * u);
-    }
+    kit::draw(p.c, l.close.center(), 24 * u, kit::Icon::Cross, ink);
     if (overlay == Overlay::Quick) {
-        for (auto [id, name] : actions) {
-            const auto row = l.pads[id];
+        for (const auto& action : actions) {
+            const auto row = l.pads[action.id];
             if (row.size().x <= 0) continue;
             if (row.contains(cursor)) p.c.rect(row, rgb(0xffffff, .13f), 12 * u);
-            systemIcon(p, {row.min.x + 24 * u, row.center().y}, id, ink);
-            p.text({row.min.x + 46 * u, row.center().y}, 16, ink, name);
+            kit::draw(p.c, {row.min.x + 24 * u, row.center().y}, 24 * u, action.icon, ink);
+            p.text({row.min.x + 46 * u, row.center().y}, 16, ink, action.name);
+            if (!l.phone) {
+                const auto key = Rect::around({row.max.x - 30 * u, row.center().y}, Point(34, 24) * u);
+                p.c.rect(key, rgb(0, .23f), 6 * u);
+                p.c.frame(key, rgb(0xffffff, .28f), u, 6 * u);
+                p.caps(key.center(), 13, muted, action.hint, .5f);
+            }
         }
         return;
     }

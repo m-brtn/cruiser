@@ -1,4 +1,5 @@
 #include "MenuButtons.h"
+#include "sections/KitIcons.h"
 
 #include <glm/geometric.hpp>
 #include <imgui.h>
@@ -52,15 +53,6 @@ Point buttonText(Canvas& c, Point at, const ui::TextStyle& style, std::string_vi
     return size;
 }
 
-// ---- icons, `s` high and wide around `at`
-void arrowIcon(Canvas& c, Point at, float s, const Color& ink, float way) {
-    const float w = .11f * s;
-    c.line(at - Point(.40f * s * way, 0), at + Point(.38f * s * way, 0), ink, w);
-    c.polyline(
-        std::array{at + Point(.08f * way, -.32f) * s, at + Point(.40f * way, 0) * s, at + Point(.08f * way, .32f) * s},
-        ink, w, false);
-}
-
 // `size`: of the letters, as in the journal's styles. ImGui's is the height of the font's line.
 ui::TextStyle Buttons::type(float size, const Color& color) const {
     return {.font = font,
@@ -70,9 +62,8 @@ ui::TextStyle Buttons::type(float size, const Color& color) const {
             .shadowColor = rgb(0, .45f)};
 }
 void Buttons::back(Canvas& c, Rect button) const {
-    const float s = phone ? 4.f : 3.f * u;
     const Point at = phone ? button.center() : Point(button.min.x + 19 * u, button.center().y);
-    c.polyline(std::array{at + Point(s, -2 * s), at - Point(s, 0), at + Point(s, 2 * s)}, kWhite, .6f * s, false);
+    kit::draw(c, at, phone ? 24.f : 20 * u, kit::Icon::Left, kWhite);
     if (!phone) buttonText(c, {button.min.x + 32 * u, at.y}, type(15 * u, kWhite), "Back");
 }
 
@@ -175,8 +166,8 @@ void stepButtons(Canvas& c, Rect track, const MenuGlass& glass, bool vertical, b
     for (std::size_t i = 0; i < 2; ++i) {
         const auto part = option.parts[i];
         if (down[i]) glass.rect(c, part.grown(-.08f * h), faded(kWhite, MenuGlass::fill * .96f), .16f * h);
-        const auto rotation = c.transform(part.center(), vertical ? -1.57079633f : 0.f);
-        arrowIcon(c, part.center(), .5f * h, down[i] ? rgb(0) : kWhite, i ? 1.f : -1.f);
+        const auto icon = vertical ? (i ? kit::Icon::Up : kit::Icon::Down) : (i ? kit::Icon::Arrow : kit::Icon::Left);
+        kit::draw(c, part.center(), .65f * h, icon, down[i] ? rgb(0) : kWhite);
     }
 }
 
@@ -226,8 +217,8 @@ void Buttons::choice(Canvas& c, Option& option, Style sizes, std::string_view la
         option.parts[0] = Rect::around(left, Point(high));
         option.parts[1] = Rect::around(right, Point(high));
         trackBackground(c, control, option, -1);
-        arrowIcon(c, left, .85f * text, kWhite, -1.f);
-        arrowIcon(c, right, .85f * text, kWhite);
+        kit::draw(c, left, text, kit::Icon::Left, kWhite);
+        kit::draw(c, right, text, kit::Icon::Arrow, kWhite);
         if (slider >= 0) {
             const float edge = option.parts[1].min.x;
             const float start = option.parts[0].max.x + .55f * text;

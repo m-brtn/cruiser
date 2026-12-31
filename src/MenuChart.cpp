@@ -3,6 +3,7 @@
 #include "MenuGlass.h"
 #include "sections/GreatBay.h"
 #include "sections/Harbour.h"
+#include "sections/KitIcons.h"
 
 #include <SDL3/SDL_scancode.h>
 #include <glm/gtc/packing.hpp>
@@ -19,6 +20,7 @@ namespace demo {
 using namespace quench;
 using ui::rgb;
 namespace {
+constexpr float lightRadius = 11.f;
 constexpr glm::vec2 buoys[]{{-1058, -1452}, {-906, -1432}, {-1002, -1838}, {-838, -1846},
                             {-752, -2466},  {-578, -2452}, {190, -2610},   {1250, -2496}};
 }
@@ -402,7 +404,7 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect cust
         handle(mouse, in.mouseDelta(), in.mousePressed(app::MouseButton::Left),
                in.mouseReleased(app::MouseButton::Left));
         if (area == 0 && !panelOpen && !dragging && onMap(mouse) && glm::distance(mouse, project(berth)) > 16 * u) {
-            lightHovered = visible[Places] && glm::distance(mouse, lighthouse()) <= 6 * u;
+            lightHovered = visible[Places] && glm::distance(mouse, lighthouse()) <= lightRadius * u;
             if (visible[Buoys])
                 for (int i = 0; i < int(std::size(buoys)); ++i)
                     if (glm::distance(mouse, buoy(i)) <= 6 * u) buoyHovered = i;
@@ -502,30 +504,28 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
     if (area == 0 && visible[Places]) {
         if (showKeys) c.text(keys, type(15, white), "South Keys", {.5f, .5f});
         const auto light = lighthouse();
-        c.circle(light, 6 * u, ink);
-        c.circle(light, 3 * u, rgb(0xffdf95));
-        if (lighthouseLabel()) label(light - Point(0, 25 * u), "Lighthouse", rgb(0xffdf95));
+        c.circle(light, lightRadius * u, ink);
+        kit::draw(c, light, 18 * u, kit::Icon::Tower, rgb(0xffdf95));
+        if (lighthouseLabel()) label(light - Point(0, 30 * u), "Lighthouse", rgb(0xffdf95));
     }
-    // A broad, notched navigation arrow points along the actual departure heading.
+    // Chart yaw turns left from north, while the canvas turns clockwise.
     c.circle(marker + Point(0, 1.5f * u), 18 * u, rgb(0, .35f));
     glass.rect(c, Rect::around(marker, Point(32 * u)), rgb(0xffffff, MenuGlass::fill), 16 * u);
-    const Point fwd = Point(-std::sin(yaw), -std::cos(yaw)) * u, right(-fwd.y, fwd.x);
-    c.polygon(std::array{marker + 10.f * fwd, marker - 7.f * fwd + 8.5f * right, marker - 3.5f * fwd,
-                         marker - 7.f * fwd - 8.5f * right},
-              rgb(0x111111));
+    {
+        const auto turn = c.transform(marker, -yaw);
+        kit::draw(c, marker, 24 * u, kit::Icon::North, rgb(0x111111));
+    }
     if (!navigating || c.safe().grown(-20 * u).contains(marker))
         label(marker + Point(0, (landscapePhone && pad ? -35 : 35) * u), name, rgb(0xffffff));
     if (pad && glm::distance(marker, .5f * window) > 3 * u) {
         const Point middle = .5f * window;
-        for (auto v : {Point(10, 0) * u, Point(0, 10) * u}) {
-            c.line(middle - v, middle + v, rgb(0, .65f), 4 * u);
-            c.line(middle - v, middle + v, white, 2 * u);
-        }
+        kit::draw(c, middle + Point(0, u), 30 * u, kit::Icon::Plus, rgb(0, .65f));
+        kit::draw(c, middle, 30 * u, kit::Icon::Plus, white);
     }
     if (invalid()) {
         const Point p = project(rejectedAt);
         glass.rect(c, Rect::around(p, Point(24 * u)), background, 12 * u);
-        for (float x : {-5.f, 5.f}) c.line(p - Point(x, 5) * u, p + Point(x, 5) * u, white, 2 * u);
+        kit::draw(c, p, 22 * u, kit::Icon::Cross, white);
     }
     const auto hint = [&](Point mid) {
         constexpr std::string_view text = "Choose deeper, open water";
@@ -540,15 +540,6 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         glass.rect(c, Rect::around(mid, size), background, 12 * u);
         mid.y -= .5f * (top + bottom) * style.size / baked->Size;
         c.text(mid, style, text, {.5f, 0});
-    };
-    const auto layersIcon = [&](Point at, ui::Color color) {
-        const Point dx(10 * u, 0), dy(0, 5 * u);
-        const auto top = at - .78f * dy;
-        c.polyline(std::array{top - dx, top - dy, top + dx, top + dy}, color, 1.8f * u, true);
-        for (int layer = 1; layer <= 2; ++layer) {
-            const auto p = top + float(layer) * dy;
-            c.polyline(std::array{p - dx, p + dy, p + dx}, color, 1.8f * u, false);
-        }
     };
     if (pad && panelOpen) {
         const auto help =
@@ -588,7 +579,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
                 else if (i == 3)
                     c.frame(Rect::around(p, Point(10 * u)), rgb(0), 1.7f * u, u);
                 else
-                    for (float dx : {-5.f, 5.f}) c.line(p - Point(dx, 5) * u, p + Point(dx, 5) * u, rgb(0), 1.7f * u);
+                    kit::draw(c, p, 21 * u, kit::Icon::Cross, rgb(0));
             } else
                 c.text(key.center(), keyStyle, keys[i], {.5f, .5f});
             pen.x += widths[i] + 8 * u;
@@ -602,6 +593,8 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         if (!panelOpen) glass.rect(c, buttons[Layers], toolTint, toolRadius);
         const auto seam = buttons[ZoomIn].max - Point(.5f * buttons[0].size().x, 0);
         c.line(seam - Point(12 * u, 0), seam + Point(12 * u, 0), rgb(0xffffff, .2f), u);
+        const kit::Icon icons[]{kit::Icon::Plus, kit::Icon::Minus, chart ? kit::Icon::Peak : kit::Icon::Chart,
+                                kit::Icon::Layers};
         for (int i = 0; i < int(buttons.size()); ++i) {
             const auto& r = buttons[i];
             const auto at = r.center();
@@ -609,19 +602,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
             if (i == Layers && panelOpen) continue;
             if (i == hovered || i == held) c.rect(r.grown(-3 * u), rgb(0xffffff, .14f + .10f * push), 9 * u);
             const auto squeeze = c.transform(at, 0, 1.f - .14f * push, 1);
-            if (i == View) {
-                const auto point = [&](float x, float y) { return at + Point(x, y) * u; };
-                c.polyline(std::array{point(-10, -7), point(-3, -10), point(3, -7), point(10, -10), point(10, 7),
-                                      point(3, 10), point(-3, 7), point(-10, 10)},
-                           white, 1.8f * u, true);
-                c.line(point(-3, -10), point(-3, 7), white, 1.8f * u);
-                c.line(point(3, -7), point(3, 10), white, 1.8f * u);
-            } else if (i == Layers) {
-                layersIcon(at, white);
-            } else {
-                c.line(at - Point(8 * u, 0), at + Point(8 * u, 0), white, 2 * u);
-                if (i == ZoomIn) c.line(at - Point(0, 8 * u), at + Point(0, 8 * u), white, 2 * u);
-            }
+            kit::draw(c, at, 24 * u, icons[i], white);
         }
         if (!panelOpen && (hovered == View || hovered == Layers)) {
             const auto& tool = buttons[hovered];
@@ -634,7 +615,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         const auto owner = buttons[Layers];
         glass.rect(c, owner, toolTint, toolRadius);
         c.rect(owner.grown(-3 * u), rgb(0xffffff, MenuGlass::fill), 9 * u);
-        layersIcon(owner.center(), ink);
+        kit::draw(c, owner.center(), 24 * u, kit::Icon::Layers, ink);
         glass.rect(c, panel, rgb(0x101419, .48f), 15 * u);
         constexpr const char* names[]{"Points of interest", "Buoys", "Depth labels"};
         const float unit = mobile ? 1.f : u;

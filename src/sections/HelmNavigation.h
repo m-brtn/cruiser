@@ -1,6 +1,7 @@
 #pragma once
 
 #include "HelmStyle.h"
+#include "KitIcons.h"
 #include "SoundingGrid.h"
 
 #include <imgui.h>
@@ -11,7 +12,6 @@
 #include <array>
 #include <cmath>
 #include <format>
-#include <initializer_list>
 #include <optional>
 #include <span>
 #include <string>
@@ -29,6 +29,7 @@ struct Contact {
     std::optional<Point> screen{};
     Kind kind = Kind::Boat;
     std::string_view name{};
+    unsigned slot = 0; // source berth or ship, independent of distance order
 };
 
 struct Chart;
@@ -78,86 +79,30 @@ inline void dash(Canvas& c, Point a, Point b, float step, Color color, float wei
         c.line(a + dir * x, a + dir * std::min(x + .55f * step, length), color, weight);
 }
 
-enum class Icon { Boat, Sail, Tower, Plane, Route, Radar, Map };
-inline Icon icon(Kind k) {
-    if (k == Kind::Light) return Icon::Tower;
-    if (k == Kind::Sail) return Icon::Sail;
-    if (k == Kind::Aircraft) return Icon::Plane;
-    return Icon::Boat;
+inline kit::Icon icon(Kind k) {
+    if (k == Kind::Light) return kit::Icon::Tower;
+    if (k == Kind::Sail) return kit::Icon::Sail;
+    if (k == Kind::Aircraft) return kit::Icon::Flight;
+    if (k == Kind::Ship) return kit::Icon::Ship;
+    return kit::Icon::Launch;
 }
 
-inline void symbol(Canvas& c, Point p, float u, Icon id, Color color) {
-    const float stroke = std::max(1.f, 1.9f * u);
-    auto line = [&](std::initializer_list<Point> path) {
-        std::array<Point, 9> points;
-        std::size_t n = 0;
-        for (auto v : path) points[n++] = p + v * u;
-        c.polyline({points.data(), n}, color, stroke, false);
-    };
-    switch (id) {
-    case Icon::Radar:
-        for (float r : {9.f, 5.f}) {
-            std::array<Point, 19> arc;
-            for (int i = 0; i <= 18; ++i) arc[i] = p + ahead(-15.f * i) * (r * u);
-            c.polyline(arc, color, stroke, false);
-        }
-        line({{0, 0}, {8, -8}});
-        break;
-    case Icon::Map:
-        line({{-9, -6}, {-3, -9}, {3, -6}, {9, -9}, {9, 6}, {3, 9}, {-3, 6}, {-9, 9}, {-9, -6}});
-        line({{-3, -9}, {-3, 6}});
-        line({{3, -6}, {3, 9}});
-        break;
-    case Icon::Route:
-        c.ring(p + Point(-6, 7) * u, 3 * u, color, stroke);
-        c.ring(p + Point(6, -7) * u, 3 * u, color, stroke);
-        line({{-6, 4}, {-6, -3}, {-5, -5}, {-3, -6}, {-1, -5}, {0, -3}, {0, 3}});
-        line({{0, 3}, {1, 5}, {3, 6}, {5, 5}, {6, 3}, {6, -4}});
-        break;
-    case Icon::Tower:
-        line({{-4, 9}, {-2, -2}, {2, -2}, {4, 9}});
-        line({{-6, 9}, {6, 9}});
-        line({{-5, -2}, {5, -2}});
-        line({{-3, -2}, {-3, -6}, {0, -9}, {3, -6}, {3, -2}});
-        line({{-10, -7}, {-6, -5}});
-        line({{10, -7}, {6, -5}});
-        line({{-2, 3}, {2, 3}});
-        break;
-    case Icon::Plane:
-        line({{-10, 3}, {-1, -3}, {0, -9}, {1, -3}, {10, 3}});
-        line({{0, -3}, {0, 8}});
-        line({{-4, 9}, {0, 7}, {4, 9}});
-        break;
-    case Icon::Sail:
-        line({{-10, 5}, {10, 5}, {6, 9}, {-6, 9}, {-10, 5}});
-        line({{0, 2}, {-8, 2}, {0, -10}, {0, 2}});
-        line({{3, -6}, {3, 2}, {9, 2}, {3, -6}});
-        break;
-    case Icon::Boat:
-        line({{-10, 2}, {10, 0}, {6, 6}, {-7, 6}, {-10, 2}});
-        line({{-6, 1}, {-4, -5}, {2, -5}, {5, 0}});
-        line({{-2, -5}, {-2, -8}});
-        line({{-10, 9}, {5, 9}});
-        break;
-    }
-}
-
-inline void chip(const Paint& p, Rect r, Icon id, Color color, std::string_view value) {
+inline void chip(const Paint& p, Rect r, kit::Icon id, Color color, std::string_view value) {
     const float size = std::min(16.f, r.size().y / (3.f * p.u));
     const float u = std::min(size * p.u, r.size().x * .27f);
     p.panel(r, 14);
-    if (value.empty()) return symbol(p.c, r.center(), 1.08f * u / 12, id, color);
+    if (value.empty()) return kit::draw(p.c, r.center(), 2.16f * u, id, color);
     const float text = p.width(size, value);
     const Point mid = r.center();
-    symbol(p.c, mid - Point(.5f * text + .25f * u, 0), u / 18, id, color);
-    p.text(mid + Point(.9f * u, 0), size, id == Icon::Map ? color : ink, value, .5f);
+    kit::draw(p.c, mid - Point(.5f * text + .25f * u, 0), 4.f * u / 3.f, id, color);
+    p.text(mid + Point(.9f * u, 0), size, id == kit::Icon::Map ? color : ink, value, .5f);
 }
 
 inline void plot(Canvas& c, Point p, const Contact& target, float heading, float u, float reach = 21.f) {
     const Color color = tint(target.kind);
     if (target.kind == Kind::Light) {
         c.circle(p, 11 * u, deep);
-        symbol(c, p, .75f * u, Icon::Tower, gold);
+        kit::draw(c, p, 18 * u, kit::Icon::Tower, gold);
     } else if (buoy(target.kind)) {
         c.circle(p, 4.5f * u, deep);
         c.circle(p, 3.45f * u, color);
@@ -381,7 +326,7 @@ inline void Chart::drawChart(const Paint& p, Rect r, const Navigation& nav, Dens
     }
     if (full) {
         const auto north = r.min + Point(29 * u, r.size().y - 26 * u);
-        marine::arrow(c, north - Point(0, 21) * u, 0, u, ink);
+        kit::draw(c, north - Point(0, 21) * u, 24 * u, kit::Icon::North, ink);
         label.text(north, 13, ink, "N", .5f);
         const Point a = scaleAbove ? r.min + Point(22, 26) * u : north + Point(40, 0) * u;
         const Point b = a + Point(spacing, 0);
@@ -404,7 +349,7 @@ inline void radar(const Paint& p, Rect r, const Navigation& nav, Density density
             if (marine::buoy(target.kind) || target.kind == Kind::Light || target.kind == Kind::Aircraft) continue;
             if (glm::length(target.at - nav.at) <= nav.range) ++count;
         }
-        return marine::chip(p, r, marine::Icon::Radar, mint, std::to_string(count));
+        return marine::chip(p, r, kit::Icon::Radar, mint, std::to_string(count));
     }
 
     // The radar turns with the helm. The chart and the contact bearings stay north-up.
@@ -478,7 +423,25 @@ inline void radar(const Paint& p, Rect r, const Navigation& nav, Density density
     dial.text(home + Point(0, 116) * u, 11, muted, "RADAR", .5f);
 }
 
-inline void markers(const Paint& p, Rect safe, const Navigation& nav, Density density, bool phone = false) {
+struct BoatLabels {
+    struct Label {
+        unsigned slot = 0;
+        Point side{};
+        int metres = 0;
+        float sampled = 0;
+    };
+    std::array<Label, 3> shown{};
+
+    const Label* find(unsigned slot) const {
+        for (const auto& label : shown)
+            if (label.slot == slot) return &label;
+        return nullptr;
+    }
+
+    void draw(const Paint& p, Rect safe, const Navigation& nav, Density density, bool phone);
+};
+
+inline void BoatLabels::draw(const Paint& p, Rect safe, const Navigation& nav, Density density, bool phone) {
     const float u = p.u;
     const float type = phone ? 12.f : 14.f, pad = phone ? 9.f : 13.f, gap = 8.f;
     const float height = (phone ? 28 : 37) * u;
@@ -498,10 +461,10 @@ inline void markers(const Paint& p, Rect safe, const Navigation& nav, Density de
         const float title = name.empty() ? 0.f : p.width(type, name) + gap * u;
         return (pad * 2 + icon + gap) * u + p.width(type, distance) + title;
     };
-    const auto plaque = [&](Rect r, marine::Icon id, Color color, std::string_view name, std::string_view distance) {
-        p.panel(r, phone ? 10 : 11);
+    const auto plaque = [&](Rect r, kit::Icon id, Color color, std::string_view name, std::string_view distance) {
+        p.c.rect(r, rgb(0x303f4b, .63f), (phone ? 10 : 11) * u);
         const auto start = Point(r.min.x + pad * u, r.center().y);
-        marine::symbol(p.c, start + Point(.5f * icon * u, 0), icon * u / 24, id, color);
+        kit::draw(p.c, start + Point(.5f * icon * u, 0), icon * u, id, color);
         p.text(start + Point((icon + gap) * u, 0), type, ink, name);
         p.text({r.max.x - pad * u, start.y}, type, color, distance, 1);
     };
@@ -518,7 +481,7 @@ inline void markers(const Paint& p, Rect safe, const Navigation& nav, Density de
                 if (!fits(r)) continue;
                 p.c.line(at, end, deep, 1.8f * u);
                 p.c.line(at, end, coral, u);
-                plaque(r, marine::Icon::Route, coral, name, distance);
+                plaque(r, kit::Icon::Way, coral, name, distance);
                 bounds = {glm::min(bounds.min, r.min), glm::max(bounds.max, r.max)};
                 break;
             }
@@ -526,38 +489,46 @@ inline void markers(const Paint& p, Rect safe, const Navigation& nav, Density de
         marine::diamond(p.c, at, 1.2f * u, true);
         occupied[count++] = bounds.grown(7 * u);
     }
+    const auto previous = std::exchange(*this, {});
     if (density == Density::Minimal) return;
 
-    // Keep the leader attached to the projected contact. Try the other side at
-    // the edge of the viewport, and omit the label when neither side is clear.
+    // Keep the leader on its last side through a pan. Move it only to clear
+    // an obstruction or the edge of the safe area. The tip follows every frame.
+    int placed = 0;
     const auto label = [&](const Contact& contact) {
         const Point at = *contact.screen;
-        const auto distance = marine::distance(glm::length(contact.at - nav.at));
+        const auto* old = previous.find(contact.slot);
+        const float range = glm::distance(contact.at, nav.at);
+        const auto preferred = old ? old->side : Point(at.x < safe.center().x ? -1 : 1, -1);
         const auto name = full ? contact.name : std::string_view{};
-        const Point extent(width(name, distance), height);
-        const float side = at.x < safe.center().x ? -1.f : 1.f;
-        for (float dx : {side, -side}) {
-            for (float dy : {-1.f, 1.f}) {
+        const Point extent(width(name, "000 m"), height);
+        for (float dx : {preferred.x, -preferred.x}) {
+            for (float dy : {preferred.y, -preferred.y}) {
                 const auto elbow = at + Point(dx * 15, dy * 19) * u;
                 const auto edge = elbow + Point(dx * 32 * u, 0);
                 const auto r = Rect::around(edge + Point(dx * .5f * extent.x, 0), extent);
                 const Rect bounds{glm::min(at, r.min), glm::max(at, r.max)};
                 if (!fits(bounds)) continue;
+                auto& current = shown[placed++];
+                current = {contact.slot, {dx, dy}, int(std::lround(range)), nav.seconds};
+                if (old && nav.seconds >= old->sampled && nav.seconds - old->sampled < .5f) {
+                    current.metres = old->metres;
+                    current.sampled = old->sampled;
+                }
                 const Color color = marine::tint(contact.kind);
                 const std::array leader{at, elbow, edge};
                 p.c.polyline(leader, rgb(0x102933, .83f), std::max(1.9f * u, 1.8f), false);
                 p.c.polyline(leader, color, .9f * u, false);
-                plaque(r, marine::icon(contact.kind), color, name, distance);
+                plaque(r, marine::icon(contact.kind), color, name, std::format("{} m", current.metres));
                 occupied[count++] = bounds.grown(7 * u);
                 return true;
             }
         }
         return false;
     };
-    int shown = 0;
     for (const auto& target : nav.contacts) {
         if (!target.screen || marine::buoy(target.kind) || !safe.contains(*target.screen)) continue;
-        if (label(target) && ++shown == (phone ? 1 : 3)) break;
+        if (label(target) && placed == (phone ? 1 : 3)) break;
     }
 }
 

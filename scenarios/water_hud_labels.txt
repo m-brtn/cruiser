@@ -1,0 +1,49 @@
+# Keep the same Angler label on one side as it crosses the centre of the screen.
+section water
+windows off
+set helm 1
+set quality medium
+set sky trades
+set time_of_day 8.15
+until fleet_ready == 1 24
+set wind 0
+set swell 0
+set follow 0
+set boat_x 18
+set boat_z -242
+set boat_yaw 0
+camera -5 10 18.5 18 2 -242
+wait .3
+capture left.png
+mark hud_label_side
+mark hud_label_slot
+expect hud_label_slot > 0
+camera 0 10 18.5 18 2 -242
+wait .12
+capture centre.png
+expect d_hud_label_slot == 0
+expect d_hud_label_side == 0
+camera 5 10 18.5 18 2 -242
+wait .12
+capture right.png
+expect d_hud_label_slot == 0
+expect d_hud_label_side == 0
+# Move to the edge, then back. Compare the clock, conditions and wind at different widths.
+camera -42 10 18.5 18 2 -242
+wait .12
+capture edge.png
+camera 0 10 18.5 18 2 -242
+set sky clear
+set time_of_day 11.1833333
+wait .1
+capture calm.png
+set wind_from 135
+set wind 10
+set time_of_day 8.13333333
+wait .1
+capture northwest.png
+set sky storm
+set wind 30
+wait .2
+capture storm.png
+quit

@@ -1,0 +1,57 @@
+# Match the fleet benchmark at the berth and underway. Keep the two cold
+# transitions out of the samples. Read the UI pass as well as the frame.
+section water
+windows off
+set helm 1
+set warm_engines 1
+set dither 0
+set manual_graphics on
+set scale 1
+set quality high
+set clouds on
+set reflections on
+set shadow_size 4096
+set sky trades
+set time_of_day 15
+set wind 1.8
+set swell .02
+camera -132 31 12
+wait 1.6
+until fleet_ready == 1 24
+until assets_loading == 0 60
+set freeze 1
+set helm_hud 1
+wait .4
+expect helm_hud == 1
+capture helm.png
+perf_begin helm
+wait 3
+perf_end
+set helm_hud 0
+wait .4
+expect helm_hud == 0
+perf_begin hidden
+wait 3
+perf_end
+set helm_hud 1
+wait .4
+perf_begin repeat
+wait 3
+perf_end
+
+set freeze 0
+set wind 2
+set swell .05
+set boat_x 12
+set boat_z -390
+set boat_yaw 0
+camera -31 15 19
+wait 1.15
+down W
+wait 1
+perf_begin underway
+wait 4
+perf_end
+expect boat_speed > 6
+up W
+quit

@@ -3,6 +3,7 @@
 #include "../MenuChart.h"
 #include "HelmHeader.h"
 #include "HelmNavigation.h"
+#include "KitIcons.h"
 
 #include <optional>
 #include <quench/app/App.h>
@@ -53,14 +54,15 @@ struct Equipment : Keys {
     float throttle = 0;
     struct Row {
         Pad pad;
+        kit::Icon icon;
         std::string_view label;
         bool on;
         std::string value;
     };
     std::array<Row, 10> rows{};
     int count = 0;
-    void add(Pad pad, std::string_view label, bool on, std::string value = {}) {
-        rows[count++] = {pad, label, on, std::move(value)};
+    void add(Pad pad, kit::Icon icon, std::string_view label, bool on, std::string value = {}) {
+        rows[count++] = {pad, icon, label, on, std::move(value)};
     }
 };
 
@@ -71,13 +73,13 @@ struct Console : Keys {
     using Buttons = std::array<bool, Count>;
     Density density = Density::Full;
     Overlay overlay = Overlay::None;
-    std::optional<bool> expanded;
+    bool expanded = false;
     bool showRadar = true, showMap = true, showMarkers = true, showWaypoint = true, touch = true;
-    bool opened(bool phone) const { return expanded.value_or(!phone && density == Density::Full); }
     bool modal() const { return overlay != Overlay::None; }
     MenuChart page;
     int scene = -1;
     Chart chart;
+    BoatLabels labels;
     std::optional<Point> waypoint;
     Point stick{};
     std::optional<float> lever;
@@ -113,7 +115,7 @@ struct Console : Keys {
     void dialog(const Paint& p, const Layout& l, const Equipment& gear, Point cursor) const;
     void mode(Density next) {
         density = next;
-        expanded.reset();
+        expanded = false;
     }
 };
 } // namespace demo::helm

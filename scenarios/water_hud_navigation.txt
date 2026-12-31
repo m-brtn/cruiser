@@ -10,12 +10,18 @@ until fleet_ready == 1 24
 wait .4
 expect hud_mode == 0
 expect hud_contacts > 0
-expect motor_menu == 1
+expect motor_menu == 0
 capture full.png
+click @hud_systems
+expect motor_menu == 1
+expect hud_overlay == 0
 tap M
 expect motor_menu == 0
 tap M
 expect motor_menu == 1
+capture systems.png
+click @hud_systems
+expect motor_menu == 0
 click @hud_chart
 expect hud_overlay == 2
 until hud_chart_ready == 1 15
@@ -105,6 +111,7 @@ expect hud_waypoint == 0
 click @hud_close
 click @hud_fleet
 expect fleet_menu == 1
+capture fleet.png
 tap Escape
 expect fleet_menu == 0
 click @hud_quick
@@ -125,6 +132,39 @@ expect hud_overlay == 4
 tap Escape
 expect hud_overlay == 0
 expect pause_menu == 0
+
+# The hints in Quick actions work both at the helm and in the open panel.
+tap F1
+expect hud_overlay == 3
+tap Escape
+tap F5
+expect hud_overlay == 1
+tap Escape
+tap F4
+expect hud_overlay == 2
+tap Escape
+click @hud_quick
+tap F1
+expect hud_overlay == 3
+tap Escape
+click @hud_quick
+tap F5
+expect hud_overlay == 1
+tap Escape
+click @hud_quick
+tap F4
+expect hud_overlay == 2
+tap Escape
+click @hud_quick
+tap P
+expect pause_menu == 1
+tap Escape
+set rider_view 0
+click @hud_quick
+tap V
+expect hud_overlay == 0
+expect rider_view == 1
+tap C
 set cruise angler
 until outboard_ready == 1 18
 set boat_x -24

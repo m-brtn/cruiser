@@ -1088,7 +1088,7 @@ faint masthead near 20 km.
 
 ### Free cruise HUD
 
-Press **F2** to cycle through **Full**, **Compact** and **Minimal**. Click or tap the instruments
+Press **F2** to cycle through **Full**, **Compact** and **Minimal**. Press **F1** or tap the instruments
 at the bottom to choose a layout in **HUD view**. The cruise pauses while you choose.
 This works aboard the boats, in the [Cay 172](#fly-the-cay-172) and in the
 [Fastback GT](#drive-the-fastback-gt). On a phone you can switch **Touch controls** off here
@@ -1101,12 +1101,13 @@ and tap the instruments again to bring them back. Strategy and Last Light keep t
 - **Compact** reduces the instruments and folds **Systems**. **Minimal** leaves just speed on the
   lower boat display, a smaller live chart and a radar contact count. **F3** adds power demand, helm,
   heel and speed in km/h, along with the live frame rate.
-- Press **M** or use the sliders icon on the right to open **Systems**. Use the heading to fold it
-  again. The switches depend on the craft and what's in reach. For example, **Mooring** appears
-  alongside a berth. The panel starts open in Full on desktop and folded on a phone.
-- The three lines at the top right open **Quick actions**. Choose **Change camera**, **HUD view**
-  or [**Pause menu**](#pause-menu). On a boat, **Map** and **Radar** work here even when
-  their shortcuts are hidden. Tap outside the panel or use **Esc** to close it.
+- **Systems** starts folded. Press **M** or use the sliders icon on the right, just above the chart
+  on desktop. Use the heading to fold it again. The switches depend on the craft and what's in reach.
+  For example, **Mooring** appears alongside a berth.
+- The three lines at the top right open **Quick actions**. Use **V** to change camera, **F1** for
+  **HUD view** and **P** for the [pause menu](#pause-menu). On a boat, **F4** opens **Map** and
+  **F5** opens **Radar** even when their small displays are hidden. These keys work at the helm
+  and in the panel. Tap outside the panel or use **Esc** to close it.
 - On a phone, steer the boat with the wheel under your left thumb. Drag the wide handle on the
   right above the white line for ahead or below it for astern. Release to coast.
   Fold **Systems** to reach the chart or lever if the panel covers them.
@@ -1114,7 +1115,8 @@ and tap the instruments again to bring them back. Strategy and Last Light keep t
 
 On a boat, open **HUD view** to choose **Off** or **On** separately for **Boat labels**,
 **Waypoint**, **Radar** and **Chart**. In Full, labels show a name and distance with a line
-to the boat. Hiding the waypoint over the water keeps the point on the chart.
+to the boat. The line follows the boat each frame. The distance updates twice a second and the label
+stays on the same side while there is room. Hiding the waypoint over the water keeps the point on the chart.
 
 The small chart and radar update as you travel. On a phone the chart and radar count sit near the top.
 Click or tap either to enlarge it and pause the cruise. The full-screen map uses the same
@@ -1124,9 +1126,16 @@ The line shows the direct distance. You still choose a course around shoals and 
 **Clear waypoint** or **Backspace** removes the point. Choose **Back** to return to the helm.
 
 The [navigation check](scenarios/water_hud_navigation.txt) covers the layouts, overlays, waypoint,
-Fleet and pause. Run `water_hud_touch` and `water_hud_touch_portrait` for the
+Fleet and pause. The [label check](scenarios/water_hud_labels.txt) pans past the same boat and
+shows the header in calm weather and a storm. Run `water_hud_touch` and `water_hud_touch_portrait` for the
 [phone controls](scenarios/water_hud_touch.txt). The `water_hud` and `water_hud_portrait` checks
 include glare, night, spray, the car and the floatplane.
+
+The [UI Kit importer](tools/assets/import_ui_kit.py) reads the site's catalogue through Vite and
+converts the SVG paths to strokes. The game builds from [the exported data](src/sections/KitIconData.h).
+To refresh it, install the site's dependencies with `pnpm install` in the site checkout and
+`svgelements==1.9.6` in a Python environment. From the game root run
+`python3 -B tools/assets/import_ui_kit.py ../cruiser-site`. Append `--check` to compare without writing.
 
 ### Controller
 
