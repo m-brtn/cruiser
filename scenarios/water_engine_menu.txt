@@ -77,8 +77,13 @@ expect engines_running == 0
 set engine_tilt 64
 wait .15
 click @motor_key
-expect ignition == 0
+wait .35
+expect ignition == 1
+expect engines_running == 1
 capture dry.png
+click @motor_key
+wait .12
+expect ignition == 0
 set engine_tilt 0
 wait .15
 click @motor_key

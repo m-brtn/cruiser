@@ -77,8 +77,13 @@ expect engine_rpm == 0
 expect audio_voices == 3
 wait .75
 expect audio_voices == 2
+# The key starts her with the exhaust in the air too.
 tap I
 wait .2
+expect ignition == 1
+expect audio_voices == 3
+tap I
+wait 1.2
 expect ignition == 0
 expect audio_voices == 2
 set engine_tilt 0

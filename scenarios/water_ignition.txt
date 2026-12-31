@@ -74,9 +74,24 @@ expect audio_voices > 2
 up E
 set engine_tilt 62
 wait .4
+# The key works with the propeller in the air. The engine idles there, and the lever gives no power.
 tap I
-expect ignition == 0
+wait .8
+expect ignition == 1
+expect engines_running == 1
+expect engines_hot == 0
+down W
+wait 1.5
+expect engine_tilt > 61.9
+expect engine_rpm > 600
+expect engine_rpm < 1100
+expect drive_force == 0
 capture dry.png
+up W
+tap I
+wait .35
+expect ignition == 0
+expect engines_running == 0
 set engine_tilt 0
 wait .2
 expect engines_running == 0
@@ -95,6 +110,20 @@ expect engines_running == 1
 until engines_running == 3 3
 expect angler_rpm_centre > 700
 expect audio_voices == 5
+# All three start with the outer two out of the water, one after the other.
+tap I
+wait .35
+expect engines_running == 0
+set engine_tilt 38
+wait .3
+tap I
+wait .35
+expect ignition == 1
+expect engines_running == 1
+until engines_running == 3 3
+tap I
+wait .35
+set engine_tilt 0
 set cruise yacht
 until fleet_ready == 1 15
 tap I

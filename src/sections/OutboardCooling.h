@@ -1,6 +1,7 @@
 #pragma once
 
 #include <algorithm>
+#include <utility>
 
 namespace demo {
 
@@ -10,8 +11,9 @@ namespace demo {
 // - The lamp and the buzzer come on and the electronics hold the engine down: to about 2000 rpm on a Yamaha F150A. A
 //   Honda BF40D or BF250A stops 20 seconds later, a Suzuki DF200 after three minutes.
 // - Back in the water it cools down, and the limit ends.
-// - The manuals forbid to run an engine with its intake in the air, so nobody starts one there. One that is left at a
-//   mooring is switched off.
+// - The manuals forbid to start or run an engine with its intake in the air. None of the pages consulted has a device
+//   that prevents it, so it catches, idles and then runs hot as above. One that has just stopped for heat has only the time of the alarm left.
+// - One that is left at a mooring is switched off.
 //
 // How soon a dry engine is too hot and how soon it recovers are estimates. That a stopped engine starts again as soon as
 // the intake is under water with the key still on is a simplification. A manual stop takes priority in WaterSection.
@@ -24,11 +26,13 @@ struct OutboardCooling {
     float heat = 0;  // 0 cool .. 1 too hot
     float alarm = 0; // s since it came on
     bool stopped = false;
+    bool keyed = false; // the key is on and the starter is about to turn
 
     bool hot() const { return alarm > 0; }
 
     // Waves wet the intake now and then, which is enough to keep an engine cool that is out of the water half the time.
     void update(bool submerged, float dt) {
+        if (std::exchange(keyed, false)) stopped = false;
         if (stopped) {
             heat = std::max(0.f, heat - dt / (submerged ? wet : 4 * dry));
             if (submerged) stopped = false;
@@ -44,7 +48,18 @@ struct OutboardCooling {
     }
     void leave() {
         stopped = true;
+        keyed = false;
         alarm = 0;
+    }
+    // The key works at any tilt. Call it until the starter of this engine turns, the next update then starts it.
+    void start() {
+        leave();
+        keyed = true;
+    }
+    // Switched off at a mooring, where it cools down in the air.
+    void rest(float dt) {
+        leave();
+        update(false, dt);
     }
 };
 

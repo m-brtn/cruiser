@@ -1,5 +1,5 @@
 # The Angler and the Bowrider keep their engines as they were left while the player takes another boat of the bay. Whoever
-# leaves switches them off, and with the intakes in the air they do not start again.
+# leaves switches them off, and with the intakes in the air they do not start again by themselves.
 section water
 set warm_engines 1
 windows off

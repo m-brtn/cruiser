@@ -81,6 +81,16 @@ expect prop_foam == 0
 expect wash_port == 0
 until boat_speed < 1 25
 capture off.png
+# Turning the key off and on starts the hot engine again in the air. The alarm is there at once.
+tap I
+wait .3
+expect ignition == 0
+tap I
+wait .8
+expect ignition == 1
+expect engines_running == 1
+expect engines_hot == 1
+until engines_running == 0 21
 # The lever does nothing with the propeller in the air. Lowered into the water the engine starts again, and the thrust
 # brings it down to the trim range.
 down W

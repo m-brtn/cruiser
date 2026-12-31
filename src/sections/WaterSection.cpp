@@ -4660,7 +4660,6 @@ public:
         if (m_startInGear && m_keyOff) return "Release throttle to start";
         if (hasTilt()) {
             const auto trim = tiltReadout();
-            if (m_keyOff && !intakesWet()) return "Lower to start";
             if (trim.hot) return "No cooling water";
             if (trim.idleOnly) return "Idle only";
             if (!m_keyOff && trim.running < trim.engines)
@@ -4980,7 +4979,6 @@ public:
             const bool many = engineCount(m_model) > 1;
             const auto hint = !m_keyOff ? (many ? "I   Stop engines" : "I   Stop engine")
                             : m_startInGear ? "Release throttle to start"
-                            : !intakesWet() ? (many ? "Lower engines to start" : "Lower engine to start")
                             : mobile ? (many ? "Engines off" : "Engine off")
                             : many ? "Engines off     I   Start" : "Engine off     I   Start";
             hud::text(overlay, font, {centreX, pads.centres[Pause].y}, 16.f * u,
@@ -4995,7 +4993,6 @@ public:
             const auto layout = engineLayout(c.app);
             std::string warning;
             if (m_keyOff && m_startInGear) warning = "Release throttle";
-            else if (m_keyOff && !intakesWet()) warning = "Lower to start";
             else if (trim.hot) warning = "No cooling water";
             else if (!m_keyOff && trim.running < trim.engines)
                 warning = std::format("{} of {} running", trim.running, trim.engines);
@@ -5844,11 +5841,11 @@ public:
     void turnEngines(float dt) {
         // Whoever leaves a boat switches her engines off.
         const bool ashore = m_car || flying();
-        if (!m_strategy && (m_craft || m_model != Vessel::Bowrider || ashore)) m_launchCooling.leave();
+        if (!m_strategy && (m_craft || m_model != Vessel::Bowrider || ashore)) m_launchCooling.rest(dt);
         if (!m_strategy && ashore)
-            for (auto& engine : m_craft.cooling) engine.leave();
+            for (auto& engine : m_craft.cooling) engine.rest(dt);
         for (auto& dock : m_parked)
-            for (auto& engine : dock.model.cooling) engine.leave();
+            for (auto& engine : dock.model.cooling) engine.rest(dt);
         for (const auto id : {Vessel::Bowrider, Vessel::Cruiser, Vessel::Yacht}) {
             if (!m_strategy && id != m_model) continue;
             auto& ship = id == m_model ? static_cast<VesselMotion&>(*this) : m_berths[int(id)];
@@ -5861,7 +5858,7 @@ public:
                                     : id == Vessel::Bowrider && !m_craft ? &m_launchCooling
                                                                          : nullptr;
                     if (ship.m_starters.pending(count)) {
-                        if (cooling) cooling->leave();
+                        if (cooling) cooling->start();
                         continue;
                     }
                     if (cooling) {
@@ -6347,17 +6344,12 @@ public:
     }
 
     bool m_startInGear = false;
-    bool intakesWet() const {
-        if (!hasOutboards()) return true;
-        for (unsigned i = 0; i < engineCount(m_model); ++i)
-            if (!intakeSubmerged(*this, m_model, i)) return false;
-        return true;
-    }
 
-    // One key for the whole bank. With a single lever, releasing it selects neutral.
+    // One key for the whole bank. With a single lever, releasing it selects neutral. Raised outboards start too:
+    // the tilt then limits their throttle, and OutboardCooling stops the ones that get no water.
     void ignition(bool press, float thrust) {
         m_startInGear = thrust != 0.f;
-        if (!press || (m_keyOff && (m_startInGear || !intakesWet()))) return;
+        if (!press || (m_keyOff && m_startInGear)) return;
         m_keyOff = !m_keyOff;
         m_throttle = 0;
         if (!m_keyOff) {
@@ -6367,6 +6359,10 @@ public:
                                  : isYacht() ? m_intervals.yacht : m_intervals.cruiser;
             auto& clock = m_craft.type == FleetBoat::Pilot ? m_craft.pilotDrive.starters : m_starters;
             clock = interval.schedule(engineCount(m_model), m_starterRandom);
+            if (m_craft)
+                for (auto& engine : m_craft.cooling) engine.start();
+            else
+                m_launchCooling.start();
         } else {
             m_starters = {};
             if (m_craft.type == FleetBoat::Pilot) m_craft.pilotDrive.starters = {};

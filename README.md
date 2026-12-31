@@ -1689,7 +1689,8 @@ hold an arrow in the same panel to move the drives. Release to stop partway or p
 for a full stroke. Check the panel with `water_engine_menu`, `water_engine_menu_touch` and
 `water_engine_menu_touch_portrait`.
 
-To start, release the throttle to neutral. On outboards, keep all cooling water intakes submerged.
+To start, release the throttle to neutral. Raised outboards start too and
+[stop by themselves](#raise-the-outboards) without cooling water.
 The batteries still run the instruments and the trim pump with the engines off. A moving boat coasts.
 
 Coming to a stop, pausing, tying up, casting off and changing cameras leave the ignition as you set it.
@@ -1739,7 +1740,9 @@ range and **25** the upper stop. The scale has no unit and is the same on all th
 No angle switches the engines off. Their cooling water comes in at the gearcase, and with that in the air they run hot. After
 15 seconds **No cooling water** lights up, and 20 seconds later the engine stops. On Angler the outer two lose their water at
 about 34° and the centre one at 44°, so in between only the centre one keeps running. Lower a stopped engine and it starts
-again in the water. Whoever leaves the boat switches the engines off. Boats at a mooring keep them as high as you left them.
+again in the water. The key also starts raised engines, for those 35 seconds. One that has just stopped is still hot and
+gets only the last 20. The manuals forbid a dry start. None of the pages consulted has a device on the engine that prevents it.
+Whoever leaves the boat switches the engines off. Boats at a mooring keep them as high as you left them.
 
 A propeller that has left the water gives no thrust, and its jet, foam and spray are gone. Angler stops at 64° and
 Bowrider at 62°, where the cowls come close to the hulls.
@@ -2413,7 +2416,7 @@ use [water_wave_sound.txt](scenarios/water_wave_sound.txt) without `--isles`.
 
 Choose Bowrider in **Select Boat**, or run `./build/release/cruiser --isles --bowrider`
 to test her directly in the great bay. Press **V** once to sit at the wheel.
-In neutral with the intake in the water, press **I** to hear the starter and idle.
+In neutral, press **I** to hear the starter and idle.
 Hold **W** to accelerate and release it
 to hear the propeller slow. At idle, **E** raises the motor and **Q** lowers it.
 Listen for the exhaust as the hub crosses the surface.

@@ -504,7 +504,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   the raised idle and the transition at the surface. In running trim keep the rise in revs on a wave.
   Run `water_raised_throttle`, `water_bowrider_sound` and `water_dry_prop`.
 - An intake in the air means no cooling water: the alarm after 15 seconds, and 20 seconds later the engine stops, as on a
-  Honda (`OutboardCooling.h`). It starts again in the water. Each engine of Angler has its own state.
+  Honda (`OutboardCooling.h`). It starts again in the water, or in the air with the key, where a hot engine has only the
+  20 seconds. Each engine of Angler has its own state.
 - Thrust, the jet, the foam and the spray end as soon as a propeller is out of the water, whatever the angle.
 - Look at both boats from astern, from the side and from the cockpit, on the way up and down, with the wheel hard over,
   and at a mooring. The engines stay as they were left when the player changes boats.
@@ -516,6 +517,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   with `driveImmersion`. The middle engine of Angler sits deeper than the other two.
 - Keep the tilt splash audible at rest and at very low speed, then fade it as hull flow builds ahead or astern.
   Keep the pump audible. Check that slowing down mid-stroke never replays a crossing.
+- The pumps lie some 3 dB below a lowered Bowrider at idle at her wheel. The maintainer set that level by ear, and the splash
+  follows them. Compare the loudness in a capture (`--audio-capture`) after a change to either.
 - Run `outboard_sound` and `water_tilt_sound`. Listen through a release, a reversal at the surface and both stops.
   Check for silence on pause and after changing boats. The cooling water alarm is still visual only.
 
@@ -669,7 +672,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - Parked boats start with the engines off in Free cruise. Check the first start in neutral.
   Reserve `set warm_engines 1` for scripted measurements that begin at idle or under way.
 - At a boat helm I, the left stick button and the touch switch operate the whole bank. Keep Thunder out of this
-  feature. Starting needs neutral and the outboard intakes in water. A manual stop survives a change of boat.
+  feature. Starting needs neutral only. Raised outboards start too: only their throttle is limited, and without cooling
+  water they stop by themselves. The maintainer rejected a key that refused in the air. A manual stop survives a change of boat.
   Leave electric trim, steering, the hull's momentum and any sail forces available with the key off.
 - Give each multi-engine boat one `engineStartIntervalMs` in `assets/boats.json`.
   Use `[ms]` for fixed spacing or `[min, max]` for an inclusive range. Start the first

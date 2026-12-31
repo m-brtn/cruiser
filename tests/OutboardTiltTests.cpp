@@ -214,6 +214,32 @@ void cooling() {
     c.leave();
     c.update(false, 1 / 60.f);
     check(c.stopped, "left at a mooring");
+
+    // The key works with the intake in the air. The engine catches, idles, runs hot and stops as any other.
+    c = {};
+    c.leave();
+    for (int i = 0; i < 90; ++i) {
+        c.start();
+        check(c.stopped, "not before its starter turns");
+    }
+    after(c, false, 1);
+    check(!c.stopped && !c.hot(), "starts in the air");
+    after(c, false, OutboardCooling::dry);
+    check(!c.stopped && c.hot(), "the alarm after a dry start");
+    after(c, false, OutboardCooling::grace);
+    check(c.stopped, "a dry start ends by itself");
+    // Tried again at once it is still hot, so only the time of the alarm is left.
+    c.start();
+    after(c, false, OutboardCooling::grace - 1);
+    check(!c.stopped && c.hot(), "a hot engine starts again");
+    after(c, false, 2);
+    check(c.stopped, "for a shorter time");
+    c.start();
+    c.leave();
+    after(c, false, 1);
+    check(c.stopped, "the key taken back before the starter turned");
+    for (int i = 0; i < 90 * 60; ++i) c.rest(1 / 60.f);
+    check(c.stopped && c.heat == 0, "cools down at a mooring");
 }
 } // namespace
 
