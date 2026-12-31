@@ -6190,7 +6190,7 @@ public:
             const float motorGain = (craftOutboards(id) || pilot) ? .72f / std::sqrt(float(count))
                                     : m_craft.rigged() ? .36f
                                     : launch           ? .72f
-                                    : sport            ? .64f + .12f * load
+                                    : sport            ? .806f + .151f * load
                                                        : .57f;
             const bool outboards = launch && (!m_craft || craftOutboards(id));
             const bool recorded = outboards || jet || spark || sport || pilot;
