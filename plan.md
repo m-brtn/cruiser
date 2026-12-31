@@ -451,6 +451,10 @@ the game: x to the east, z to the south. Depths and distances were measured on `
   later come back.
 - Until the port exists, nobody berths. The ships come up to it, turn and go.
 - The port will stand on the headland in the middle of the north shore, with a small town beside it.
+- In a collision the ship sails on. The player's boat is thrown aside and can capsize. There is no damage.
+- The ships go round a boat that the player has left at anchor on their way, as they do round a shoal.
+- The catamaran sails at a sightseeing speed. She speeds up on the long, dull crossings and slows down in the lagoons.
+- In a storm no ship sails. All three stand close to the shore.
 
 #### Ships
 
@@ -469,11 +473,30 @@ Off the port, round the tip of the headland, through the head of the east arm, r
 middle passage. Then along the outside of the eastern islands, in by the east passage, along the inside of the islands at the entrance and
 out past the lighthouse. A small loop off the south-west coast brings her back in, and between the yard and the two gull islets she returns to the port.
 
-- The round is 23.0 km: 30 minutes at 25 knots, 37 at 20. Slower turns come on top.
+- The round is 23.0 km and takes about 69 minutes at the speeds below.
 - The corners of the drawing are smoothed and the track is moved off the shallows, by 68 m at most.
 - The least depth is 5.8 m. Water shallower than 1.65 m stays at least 61 m away.
 - The tightest bend is the small loop, with a radius of 41 m at (−2074, −868). About 140 m of the round bend more tightly than 100 m.
   She has to slow down there.
+
+The speeds are starting values to be tried in the game. Eight knots in the lagoons, the passages and off the port, 12 for sightseeing, and her
+service speed of 25 where there is little to see. The time allows for 0.15 m/s² to gather and lose speed, which is an estimate.
+
+| Stretch, km from the first point | Where | Speed |
+| --- | --- | ---: |
+| 0–0.4 | Off the port | 8 kn |
+| 0.4–2.0 | Round the tip of the headland | 12 kn |
+| 2.0–3.5 | Head of the east arm | 8 kn |
+| 3.5–4.8 | Down the east shore | 12 kn |
+| 4.8–6.6 | Round the big inner island | 8 kn |
+| 6.6–9.3 | Across the bay | 25 kn |
+| 9.3–10.6 | Middle passage | 8 kn |
+| 10.6–12.1 | Outside the eastern islands | 25 kn |
+| 12.1–16.2 | East passage and along the inside of the islands | 12 kn |
+| 16.2–19.8 | Lighthouse passage, small loop and back | 8 kn |
+| 19.8–21.3 | Past the yard and the gull islets | 12 kn |
+| 21.3–22.4 | Up to the port | 25 kn |
+| 22.4–23.0 | Off the port | 8 kn |
 
 The track, closed, in the order in which she sails it. It lies within 12 m of the smoothed line:
 
@@ -518,9 +541,28 @@ The survey ends at z = 640. The first and the last point only give the direction
   Then she gets 8.3 km out, and a ferry is on the survey for about four minutes in five. If she is still visible there, make the round longer or lead
   her behind the outer coast of the island.
 
+#### In a storm
+
+This holds for the two weathers that `departure::stormy` names, Thunderstorm and Moonlit storm. The port has no piers yet, so the ships lie at
+anchor under the shore, all three in the head of the west arm:
+
+| Ship | Place | Depth | Room to the shallows | Open water to windward |
+| --- | --- | ---: | ---: | ---: |
+| Red Narrows | (−1960, −4440) | 15.6 m | 151 m | 270 m |
+| North Shoal | (−1160, −5112) | 16.2 m | 151 m | 300 m |
+| Evenstar | (−1576, −5064) | 6.4 m | 80 m | 140 m |
+
+- The wind of these storms comes from 324° and the swell from 10° (`kStormCruiseSea`). The places lie behind the land for every direction between 309° and
+  25°. They are at least 400 m apart and more than 500 m from the turning area. The room limits the chain: work out its length for each ship.
+- The waves in the game may not know this lee. Look at the ships there in the storm. If they roll as in the open sea, find a calmer way to show it.
+- A ship at anchor shows her all-round white lights and swings to the wind on [AtAnchor.h](src/sections/AtAnchor.h).
+- If the game starts in a storm, the ships already lie there. If a storm comes up, a ship on her way sails to her place and anchors. A ferry out of sight
+  stays away until it is over. Afterwards each ship weighs anchor and goes on with her round. No ship jumps while the player can see her.
+- When the port is built, the ships lie alongside instead.
+
 #### Rules of the way
 
-- The ships hold a steady course and speed, so that the player can judge them.
+- The ships hold a steady course and change their speed gradually, so that the player can judge them.
 - The catamaran gives way to the ferries. She slows down before the crossing and goes astern of the ferry. She decides this minutes ahead: the ferry
   covers only 27 m in the 5.25 s for which [StrategyTraffic.h](src/sections/StrategyTraffic.h) looks ahead.
 - The two routes cross in eight places. Three are by the lighthouse, where the passage is narrow, at (−1004, −1126), (−989, −1323) and (−904, −1943).
@@ -539,6 +581,7 @@ The survey ends at z = 640. The first and the last point only give the direction
   masthead lights and stern light that the Saltwind models have, with their sectors. Under way the anchor lights are off.
   Follow [the rules for distant lights](AGENTS.md#distant-lights-on-buildings-and-ships).
 - [ ] **Collisions.** The contact boxes of the anchored ships are fixed in `Yard::load`. The new ones move with the hull and carry its speed.
+  The player's boat takes the whole blow and the ship keeps her course.
 - [ ] **Wakes.** While a second hull moves anywhere, Quench no longer keeps its wake map with the player's boat (`simulateWakes` in
   `src/render/Water.cpp`). The boat would lose part of her own wake because of a ferry across the bay. Change Quench so that the game names the hull to
   follow. At the least hand over the wake of a ship only when it is near enough to be seen. The map is 128 m wide, so check how much of a
@@ -549,16 +592,10 @@ The survey ends at z = 640. The first and the last point only give the direction
 - [ ] **A switch for scenarios.** Turn the traffic off, or set it to a given minute. The existing scenarios and benchmarks of the bay have to stay
   repeatable.
 
-Check from a small boat, from a quay, from the air and across the bay, by day, at night, in mist and in a storm: every crossing, both passages, the turn off the
-port, a collision from ahead, abeam and astern, and a ferry followed out to sea. Compare the player's own wake with and without
+Check from a small boat, from a quay, from the air and across the bay, by day, at night and in mist: every crossing, both passages, the turn off the
+port, a collision from ahead, abeam and astern, a boat left at anchor on each route, and a ferry followed out to sea. Let a storm come up with the ships
+on their way, and let it pass. Compare the player's own wake with and without
 traffic. Measure the frame with all three ships in view and with none.
-
-#### Still to agree
-
-- **What a collision does.** Proposal: the ship sails on, the player's boat is thrown aside and can capsize. There is no damage in the game.
-- **A boat that the player has left at anchor on a route.** Proposal: the ships go round her as they do round a shoal.
-- **Speed of the catamaran.** Her service speed is 25 knots. A sightseeing round may look better at less.
-- **Storms.** Whether the ships sail in one.
 
 #### After the test version
 
