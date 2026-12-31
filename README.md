@@ -801,7 +801,7 @@ and keeps distant objects in focus for inspection.
 | A / D | Left / right |
 | E / Q | Rise / descend vertically |
 | Left drag or arrows | Look around |
-| Mouse wheel in Great Bay | Zoom between 3.5° and 75° vertically. **Y** restores the 50° yard view. |
+| Mouse wheel in Great Bay | Zoom between 3.5° and 75° vertically. **Y** restores the 50° view of the yard, then of the [port](#port-of-great-bay). |
 | Shift / Ctrl | Fast crossing (120 m/s) / fine placement (1 m/s). Normal speed is 8 m/s. |
 | Esc or P | Open the pause menu and settings. Resume at the same camera position and angle. |
 | U | Return to the previous view and resume driving |
@@ -1100,6 +1100,31 @@ CTest. It compares the contrast at the centre of the frame to both
 sides of the sight line. Look at the images as well, especially the
 faint masthead near 20 km.
 
+#### Port of Great Bay
+
+The port lies on the west foot of the headland between the two arms of the bay: a cargo quay, a berth for a liner, two ferry slips,
+a small pier and the first streets behind them. Start off the small pier with `build/release/cruiser --port`.
+
+Its plan is [port.txt](assets_src/port/port.txt). Saltwind writes it, together with the models, and `docs/port/README.md` there explains
+the format. [SitePlan](src/sections/SitePlan.h) reads it. The yard and the port share their core in [Site](src/sections/Site.h): parts and
+their levels, distant views, lamps, contact boxes, fenders and mooring lines.
+
+[SiteGround](src/sections/SiteGround.h) shapes the ground of the port when the map is loaded. The map files stay untouched. The charts,
+the depth sounder, the plants, the gulls and the [map editor](editor/README.md) all see the shaped ground. Under the open deck of the
+cargo quay the bed falls as a slope of rock.
+
+At a berth of the small pier press **K** to make fast, as at the yard. In the free camera **Y** looks at the yard and at the port in
+turn. Both places together use the same 35 lamps and four local shadow maps that the yard had, the nearer place first.
+
+Import a new export with `python3 -B tools/assets/import_port.py ../saltmarsh/Library` and compare it with `--check`. To try one without
+installing it, write it to another folder with `--dest <folder>/port` and configure with `-DCRUISER_PORT=<folder>`. A build without models
+has the ground alone. A folder without `port/port.txt` leaves the port out and keeps the map as it was drawn.
+
+Run `ctest --preset release -R '^(port_site|isles_port)'`. `port_site` checks the depths of the berths, the slopes and the plants that made
+room. The scenarios look at the port [by day](scenarios/isles_port.txt), [under water](scenarios/isles_port_bed.txt),
+[at night](scenarios/isles_port_night.txt), [from across the bay](scenarios/isles_port_horizon.txt) and [on the charts](scenarios/isles_port_chart.txt).
+Two more drive a boat [into the quays](scenarios/isles_port_contacts.txt) and [moor her at the pier](scenarios/isles_port_mooring.txt).
+
 ### Free cruise HUD
 
 Press **F2** to cycle through **Full**, **Compact** and **Minimal**. Press **F1** or tap the instruments
@@ -1169,7 +1194,7 @@ menus, **A** to confirm and **B** to go back.
 | Where | Controls |
 | --- | --- |
 | At the helm | **RT** ahead, **LT** astern, left stick to steer. Release both triggers to coast. |
-| Saltwind yard | **A** makes fast at a free berth or casts off. |
+| Saltwind yard, small pier of the port | **A** makes fast at a free berth or casts off. |
 | Boat ignition | Press the left stick to stop or start the engines. Release both triggers before starting. |
 | Camera | **Y** cycles views. Look around with the right stick. Press it to restore the chase camera. Zoom with D-pad up and down. On Free cruise boats with a horn, hold the right stick button while zooming. |
 | [Boat horns](#boat-horns) | In Free cruise, hold D-pad down to sound the horn. D-pad up still sets the wipers where fitted. |

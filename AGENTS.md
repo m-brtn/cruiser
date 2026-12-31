@@ -899,6 +899,17 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   `gull_flock_tests --sweep` for overlapping runs, final approaches and squalls at different wind speeds.
   Use the `gulls` route of `tools/bench_fleet.py` for the two resting views, departure and distance.
 
+## Port of Great Bay
+
+- [README](README.md#port-of-great-bay) explains how the port reaches the game. Positions, levels, solids and lamps come from Saltwind's
+  `Library/port_site.py` and `Library/port_plan.py`. Never edit `assets_src/port/port.txt` or put a place of the port into the code.
+- The yard and the port share [Site](src/sections/Site.h). After a change there compare the yard with the state before it, on captures
+  of the same frame, and run `isles_yard`, `isles_yard_contacts`, `isles_yard_mooring` and the `isles_port` scenarios.
+- Both share 35 lamps and four local shadow maps. A lamp of the port follows from the lens on its model.
+- The ground is shaped only in memory (`SiteGround`). Run `port_site` after a change of the plan or the map. It names the place of each fault.
+- Check a finish at the port at 1 m, 30 m and 300 m. Stains, patches and tyre marks may not repeat, and shells at the waterline must not
+  look like white leaves or eggs.
+
 ## Map editor
 
 - The ground and the plants of Great Bay are edited by hand in the [map editor](editor/README.md). Never write over a map in `maps`,

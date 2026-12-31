@@ -607,8 +607,18 @@ traffic. Measure the frame with all three ships in view and with none.
 
 #### The port and its town
 
-The place on the west foot of the headland is too small for a town. The maintainer shapes [the land there](#the-north-of-great-bay) first.
-Until then the test version of the traffic uses the routes above.
+The [port](README.md#port-of-great-bay) lies on the west foot of the headland: a cargo quay with room for two ships, a berth for a liner, two
+ferry slips, a pier for small boats and the first streets behind them. There is no room for a larger town. That one waits for
+[the land there](#the-north-of-great-bay). Until ships berth, the test version of the traffic uses the routes above.
+
+- [x] **Carry the port in the game.** The plan from Saltwind, the ground, the charts and depths, contacts, mooring of the player's boat, lamps, distant
+  views and the import of the models.
+- [ ] **Place the models** of Saltwind family by family. Look at each from a boat, from the quay, from the air and across the bay, by day, at night
+  and in rain. Measure the frame at the port again once they stand there.
+- [ ] **Lights that flash**, on the quay heads and on the cranes. The plan knows only steady ones.
+- [ ] **Glass to look through.** The finishes of the port have opaque windows only.
+- [ ] **Ferry yard and road.** One corner of the ferry yard comes within 3 m of the middle of the public road, which lies 1.2 m higher there.
+- [ ] **Ships at the berths**, together with [the traffic](#traffic-in-great-bay).
 
 ### The north of Great Bay
 
