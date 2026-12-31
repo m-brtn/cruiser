@@ -20,7 +20,7 @@ foreach(shader IN ITEMS bay baywood bayshade baygrass canopy plants yard)
 endforeach()
 add_dependencies(cruiser_editor cruiser)
 # Map Editor in the main menu of the game starts the program beside it.
-set_property(SOURCE src/MainMenu.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_EDITOR="cruiser_editor")
+set_property(SOURCE src/MainMenu.cpp APPEND PROPERTY COMPILE_DEFINITIONS CRUISER_EDITOR="cruiser_editor${CMAKE_EXECUTABLE_SUFFIX}")
 
 if(NOT CRUISER_ISLES)
     add_executable(island_map_tests editor/tests/IslandMapTests.cpp ${editor_map})

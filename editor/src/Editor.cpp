@@ -78,7 +78,11 @@ const disk::path& mapsDir() { return g_maps; }
 std::string stamp() {
     const auto t = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
     std::tm local{};
+#ifdef _WIN32
+    localtime_s(&local, &t);
+#else
     localtime_r(&t, &local);
+#endif
     char text[32];
     std::strftime(text, sizeof text, "%Y-%m-%d %H-%M-%S", &local);
     return text;
