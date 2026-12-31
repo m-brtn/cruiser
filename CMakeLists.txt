@@ -910,7 +910,8 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/isles_gulls_mobile)
     set_tests_properties(isles_gull_watch isles_gull_watch_mobile isles_gulls_mobile
         PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
-    foreach(view isles_squall isles_slam isles_glass_surge isles_free_flight isles_summits isles_traffic isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
+    foreach(view isles_squall isles_slam isles_glass_surge isles_glass_storm isles_free_flight isles_summits isles_traffic
+                 isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
                  isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
                  isles_daybreak isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers isles_cay_rain
                  isles_gulls isles_gull_weather isles_left_at_anchor)
@@ -936,6 +937,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             water_instruments water_displays water_dials water_seats water_jet_helm water_jet_deck water_bridge water_stations water_bulkhead
             water_rig water_eelgrass water_turbo water_deflector water_slow_turn water_dry_prop water_astern water_heel water_roof
             water_heel_bowrider water_lamps_bowrider water_lamps water_drops water_glass_crosswind water_glass_lagoon
+            water_glass_fleet
             water_bimini water_bimini_fleet water_gate water_gate_fleet water_gate_sound water_jet_gate water_jet_gate_sound
             water_lanyard
             water_tilt water_tilt_shallows water_tilt_bowrider water_tilt_fleet water_tilt_sound water_raised_throttle

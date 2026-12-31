@@ -247,6 +247,19 @@ public:
         const auto cells = std::count_if(m_cells.begin(), m_cells.end(), [](const Cell& c) { return c.film > .08f; });
         return std::min(m_area, cell * cell * float(cells));
     }
+    // Wet and total areas on one side of a line in the chart. A wing is one sheet, even where we measure
+    // the front and the side separately. Only the scenario readings need to walk these cells.
+    P areas(P from, P towards) const {
+        P count(0);
+        for (int y = 0; y < m_rows; ++y)
+            for (int x = 0; x < m_columns; ++x) {
+                const auto i = index(x, y);
+                if (!m_inside[i] || glm::dot(middle(x, y) - from, towards) < 0.f) continue;
+                count.y += 1.f;
+                if (m_cells[i].film > .08f) count.x += 1.f;
+            }
+        return count * (cell * cell);
+    }
     P ran() const { return m_ran; }         // m: how far its folds have run
     int columns() const { return m_columns; }
     int rows() const { return m_rows; }

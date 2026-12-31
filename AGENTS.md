@@ -257,6 +257,12 @@ that version. Only then add it to the catalog.
 - A roof that stands out over a pane keeps the rain off it (`BoatGlass::Pane::eave`). Then it sheds nothing onto the glass either. Look at
   Angler at rest, at 8 and at 30 knots: the edge of the wet glass climbs with her speed.
 - Let the runoff come in portions at changing places. From fixed places it stood on the glass like wires.
+- A blow sends one broken fan across the front of all six boats (`GlassSurge.h`). Give each forward pane its
+  `still` point, including an unwiped vent. List the side panes on each side from bow to stern and set
+  `Pane::side` to -1 for port or +1 for starboard. A wing with a turn keeps one chart. Its `corner` rib divides
+  the two readings. Pass the gate in its actual pose. The fan starts at the sill only once, even across a rail.
+  Run `water_glass_fleet`, `water_glass_crosswind`, `water_glass_lagoon`, `isles_glass_surge` and `isles_glass_storm`. Check the
+  approach of the crest, the gaps between its tongues and how the side windows clear in both beam winds.
 - A member whose pane `WetGlass` draws gets a negative `custom.z`. Its frame and latch then stay wet and its pane stays bare.
 - The wipers of Gale 38 repeat Saltwind's `Library/pilot_wiper_motion.py`. `wet_pane` compares them with `pilot-boat-wipers.json` and her windows
   with the model. Look at her from both helms: the glass of the flybridge is open to the sky (`Pane::exposes`).

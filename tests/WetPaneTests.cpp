@@ -387,6 +387,88 @@ void sprayFlight() {
     step(.1f);
     check(jets > first, "another blow throws a fresh crest");
 }
+
+// The spray and the blade use the same pane. A side window is measured from the front post aft, including the
+// part of an open boat's wing past its bend. Neither the vent nor the upper helm belongs in the side reading.
+void fleetSpray(const BoatGlass& boat) {
+    using V = glm::vec3;
+    using Pattern = GlassSurge::Pattern;
+    const auto& main = boat.panes[boat.main];
+    const auto& front = boat.front;
+    const GlassFlight flight(boat);
+    for (std::size_t i = 0; i < boat.panes.size(); ++i) {
+        const auto& p = boat.panes[i];
+        if (!p.bent) {
+            const P centre = .25f * (p.corners[0] + p.corners[1] + p.corners[2] + p.corners[3]);
+            const V at = p.at(centre), by = .02f * p.out;
+            const auto h = flight.contact(at + by, at - by);
+            check(h.pane == i && std::abs(h.t - .5f) < 1e-4f && glm::distance(h.at, centre) < 1e-4f,
+                  "a packet meets a flat pane in its own chart", i);
+            check(flight.contact(at - by, at + by).t > 1, "reject a hit from inside", i);
+        }
+        if (p.flank() && !p.corner) check(p.side * p.foot.x > 0, "side of the boat", i);
+        if (!p.corner) continue;
+        WetPane w(p.bent->outline);
+        const auto ahead = p.areas(w, false), aft = p.areas(w, true);
+        check(ahead.y > .2f && aft.y > .12f && std::abs(ahead.y + aft.y - w.area()) < .002f,
+              "front and side share the same wing", ahead.y + aft.y);
+    }
+
+    for (const Pattern pattern : {Pattern::Mist, Pattern::Fan, Pattern::Quarter, Pattern::Flight}) {
+        WetPane w(main.bent ? std::span<const P>(main.bent->outline) : std::span<const P>(main.corners));
+        const auto land = [&](std::size_t i, const WetPane::Jet& jet) {
+            check(jet.delay >= 0.f && jet.duration > 0.f && jet.radius.x > 0.f && jet.radius.y > 0.f &&
+                      std::isfinite(glm::length(jet.tip - jet.foot)),
+                  "a finite footprint on the glass", i);
+            if (i == boat.main) w.splash(jet);
+        };
+        GlassSurge crest;
+        float roof = 0, spray = 0;
+        crest.add(.1f, 3.2f, 2, {0, std::min(1.35f, front.y - .65f), front.z - boat.bow}, 4.5f);
+        crest.step(.1f, pattern, boat, 13.f, {0, 0, 18}, {0, -9.81f, 0}, roof, spray, land);
+        check(w.incoming() && spray == 0.f, "the crest reaches the wheel without a sheet", int(pattern));
+        for (int k = 0; k < 12 && w.incoming(); ++k) w.step(.1f, {.pull = {0, weight}});
+        const auto a = main.areas(w, false);
+        check(!w.incoming() && w.landed() > 0, "the packets reach the glass", int(pattern));
+        check(a.x < .95f * a.y, "part of the view stays clear", a.x / a.y);
+        if (pattern == Pattern::Fan) check(a.x > .02f * a.y, "the fan rises on the windscreen", a.x / a.y);
+        sound(w, "a crest adds up on a boat");
+    }
+    // Turn the wind without moving the boat. Measure both sides after landing, not just the packets in the air.
+    for (const float wind : {-10.f, 10.f}) {
+        std::array<WetPane, BoatGlass::most> windows;
+        for (std::size_t i = 0; i < boat.panes.size(); ++i) {
+            const auto& p = boat.panes[i];
+            if (p.flank()) windows[i] = WetPane(p.bent ? std::span<const P>(p.bent->outline) : std::span<const P>(p.corners));
+        }
+        GlassSurge::send(Pattern::Fan, 2, 5.f, 0.f, {wind, 0, 18}, boat, [&](std::size_t i, const WetPane::Jet& jet) {
+            if (boat.panes[i].flank()) windows[i].splash(jet);
+        });
+        float into = 0.f, lee = 0.f;
+        for (std::size_t i = 0; i < boat.panes.size(); ++i) {
+            const auto& p = boat.panes[i];
+            if (!p.flank()) continue;
+            auto& w = windows[i];
+            for (int k = 0; k < 4; ++k) w.step(.1f, {.pull = {0, -9.81f}});
+            (wind * p.side < 0.f ? into : lee) += p.areas(w, true).x;
+            sound(w, "spray adds up on each side");
+        }
+        check(into > 1.5f * lee && into > .001f, "a fan wets the windward side more", into - lee);
+    }
+    if (!boat.gate) return;
+    const auto& shut = boat.panes[0];
+    const V centre = .5f * (boat.gate->sill + boat.gate->head), by = .10f * shut.out;
+    check(flight.contact(centre + by, centre - by).t < 1, "the closed gate catches spray");
+    for (const float share : {.5f, 1.f}) {
+        const auto gate = BoatGlass::swung(shut, ScreenGate::pose(*boat.gate, share)[0]);
+        const GlassFlight open(boat, &gate);
+        check(open.contact(centre + by, centre - by).t > 1, "spray passes through the opening", share);
+        const V at = gate.at(.5f * (gate.corners[0] + gate.corners[2]));
+        const V off = .01f * (gate.out.z > 0 ? -gate.out : gate.out);
+        auto h = open.contact(at + off, at - off);
+        check(h.pane == 0 && h.t < 1, "spray follows the swinging gate", share);
+    }
+}
 } // namespace
 
 int main(int argc, char** argv) {
@@ -397,6 +479,12 @@ int main(int argc, char** argv) {
     panesOf(BoatGlass::pilot());
     bowSpray();
     sprayFlight();
+    fleetSpray(BoatGlass::squall());
+    fleetSpray(BoatGlass::angler());
+    fleetSpray(BoatGlass::pilot());
+    fleetSpray(BoatGlass::open(ScreenGate::jet, OpenScreen::jet));
+    fleetSpray(BoatGlass::open(ScreenGate::bowrider, OpenScreen::bowrider));
+    fleetSpray(BoatGlass::express());
     // A small drop clings, a large one runs down and leaves the glass wet. Strong wind drives it up.
     const P middle(0, .42f);
     {

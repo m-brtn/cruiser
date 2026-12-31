@@ -1,0 +1,199 @@
+# One measured dose, no rain. Wait for the crest to reach each house. On a boat with a gate,
+# glass_cover reads the part before the wheel and glass_starboard the return of that same wing.
+section water
+set warm_engines 1
+windows off
+set quality medium
+
+# Squall 33
+set cruise squall
+until assets_loading == 0 60
+set sea calm
+set sky trades
+set time_of_day 14
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set helm_hud 0
+set rider_view 1
+set wind 9
+set wind_from 60
+wait .25
+set boat_way 12
+wait .27
+expect glass_surge == 2
+expect wipers == 0
+set sea_over 3.2
+wait .09
+expect glass_cover < .02
+expect glass_sides < .02
+wait .26
+expect glass_cover > .08
+expect glass_cover < .8
+capture squall.png
+wait .18
+expect glass_starboard > .07
+expect glass_starboard < .8
+expect glass_port < .24
+wait 1.3
+expect glass_cover < .08
+expect glass_sides < .08
+
+# Angler
+set cruise angler
+until assets_loading == 0 60
+set sea calm
+set sky trades
+set time_of_day 14
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set helm_hud 0
+set rider_view 1
+set wind 9
+set wind_from 60
+wait .25
+set boat_way 12
+wait .27
+expect glass_surge == 2
+expect wipers == 0
+set sea_over 3.2
+wait .09
+expect glass_cover < .02
+expect glass_sides < .02
+wait .26
+expect glass_cover > .08
+expect glass_cover < .8
+capture angler.png
+wait .18
+expect glass_starboard > .07
+expect glass_starboard < .8
+expect glass_port < .24
+wait 1.3
+expect glass_cover < .08
+expect glass_sides < .08
+
+# Gale 38
+set cruise pilot
+until assets_loading == 0 60
+set sea calm
+set sky trades
+set time_of_day 14
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set helm_hud 0
+set rider_view 1
+set wind 9
+set wind_from 60
+wait .25
+set boat_way 12
+wait .27
+expect glass_surge == 2
+expect wipers == 0
+set sea_over 3.2
+wait .09
+expect glass_cover < .02
+expect glass_sides < .02
+wait .26
+expect glass_cover > .08
+expect glass_cover < .8
+capture pilot.png
+wait .18
+expect glass_starboard > .07
+expect glass_starboard < .8
+expect glass_port < .24
+set rider_view 3
+wait .04
+expect glass_water > .001
+expect glass_cover < .25
+capture flybridge.png
+wait 1.3
+expect glass_cover < .08
+expect glass_sides < .08
+
+# Jet 190
+set cruise jet
+until assets_loading == 0 60
+set sea calm
+set sky trades
+set time_of_day 14
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set helm_hud 0
+set rider_view 1
+set wind 9
+set wind_from 60
+wait .25
+set boat_way 12
+wait .27
+expect glass_surge == 2
+expect wipers == 0
+set gate_placed .5
+set sea_over 3.2
+wait .09
+expect glass_cover < .02
+expect glass_sides < .02
+wait .26
+expect glass_cover > .08
+expect glass_cover < .8
+expect gate > .35
+expect gate < .6
+capture jet.png
+wait .18
+expect glass_starboard > .07
+expect glass_starboard < .8
+expect glass_port < .24
+wait 1.3
+expect glass_cover < .08
+expect glass_sides < .08
+
+# Bowrider
+set cruise bowrider
+until assets_loading == 0 60
+set sea calm
+set sky trades
+set time_of_day 14
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set helm_hud 0
+set rider_view 1
+set wind 9
+set wind_from 60
+set gate_placed 1
+wait .25
+set boat_way 12
+wait .27
+expect glass_surge == 2
+expect wipers == 0
+set sea_over 3.2
+wait .09
+expect glass_cover < .02
+expect glass_sides < .02
+wait .26
+expect glass_cover > .08
+expect glass_cover < .8
+expect gate == 1
+expect glass_gate > .02
+capture bowrider.png
+wait .18
+expect glass_starboard > .07
+expect glass_starboard < .8
+expect glass_port < .24
+wait 1.3
+expect glass_cover < .08
+expect glass_sides < .08
+
+# In the sandbox the launch can give way to Sport Cruiser before boarding. Never reuse the gate or its charts.
+set cruise day
+until assets_loading == 0 60
+wait .15
+expect glass_gate == 0
+set sea_over 3.2
+wait .75
+expect glass_cover > .03
+expect glass_cover < .9
+capture sport.png
+quit

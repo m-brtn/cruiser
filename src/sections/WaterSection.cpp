@@ -4374,6 +4374,8 @@ public:
     }
     // The open boats with a gate take the same water. Nothing wipes their glass.
     bool takesSeas() const { return hasWipers() || hasScreenGate(); }
+    // A view change in the sandbox can put a different hull in the same berth before anyone takes the helm.
+    int screenRoute() const { return m_craft ? aboard() : hasSternDrives() ? 0 : kBowriderRoute; }
     // The pane before whoever steers: Gale 38 has a second helm, on her flybridge.
     std::size_t mainPane() const {
         return m_glassRoute != airRoute && m_craft.type == FleetBoat::Pilot && m_riderView >= 3 ? BoatGlass::pilotUpper
@@ -7465,19 +7467,21 @@ public:
             const auto& water = m_glass.pane[mainPane()].water;
             return m_glass.ready() ? 1e-6 * water.water() / water.area() : 0;
         }
-        if (name == "glass_cover" || name == "glass_sides" || name == "glass_port" || name == "glass_starboard") {
-            if (!m_glass.ready()) return 0;
-            float covered = 0.f, area = 0.f;
+        if (name == "glass_cover" || name == "glass_sides" || name == "glass_port" || name == "glass_starboard" ||
+            name == "glass_gate") {
+            if (m_glassRoute < 0 || !m_glass.ready()) return 0;
+            const bool sides = name != "glass_cover" && name != "glass_gate";
+            glm::vec2 areas(0);
             for (std::size_t i = 0; i < m_panes.panes.size(); ++i) {
                 const auto& pane = m_panes.panes[i];
-                if (name == "glass_cover" ? i != mainPane() : pane.wipes()) continue;
-                if (name == "glass_port" && pane.foot.x >= 0.f) continue;
-                if (name == "glass_starboard" && pane.foot.x <= 0.f) continue;
-                const auto& water = m_glass.pane[i].water;
-                covered += water.covered();
-                area += water.area();
+                if (name == "glass_cover" && i != mainPane()) continue;
+                if (name == "glass_gate" && (!m_panes.gate || i != 0)) continue;
+                if (sides && !pane.flank()) continue;
+                if (name == "glass_port" && pane.side > 0.f) continue;
+                if (name == "glass_starboard" && pane.side < 0.f) continue;
+                areas += pane.areas(m_glass.pane[i].water, sides);
             }
-            return area > 0.f ? covered / area : 0.f;
+            return areas.y > 0.f ? areas.x / areas.y : 0.f;
         }
         if (name == "searchlight") return m_craft.lamps.burns(boatlamps::Search);
         if (name == "anchor") return m_craft.anchor.set ? 2 : !m_craft.anchor.stowed();
@@ -8230,7 +8234,8 @@ public:
             m_sea.windPatches = float(*number);
             applySea();
         } else if (name == "sea_over" && number) { // mm of a sea that comes over the bow now
-            seaOver(float(*number));
+            const auto& front = m_panes.front;
+            seaOver(float(*number), 0, {0, std::min(1.35f, front.y - .65f), front.z - m_panes.bow}, 4.5f);
         } else if (name == "searchlight" && flag) {
             m_craft.lamps.search = *flag;
         } else if (name == "anchor" && flag) {
@@ -13857,12 +13862,12 @@ private:
     std::array<boatwater::Coat, CruiserMenu::routeCount> m_coats;
     boatwater::Coat m_ashore; // the launches without a route
     // mm: how deep it lies on the foredeck.
-    void seaOver(float mm, std::size_t blow = 0, glm::vec3 from = {0, 1.35f, -6.f}, float met = 4.5f) {
+    void seaOver(float mm, std::size_t blow, glm::vec3 from, float met) {
         // The glass gets it when the front of the house does (boatSheet in BoatWater.hlsli).
         const float delay = .04f + m_panes.bow / std::max(1.6f * m_seas.air, 8.f);
         m_splashes.add(delay, mm, blow, from, met);
         m_seas.strike(sectionTime, mm);
-        if (takesSeas()) m_coats[std::size_t(aboard())].flood(mm);
+        if (takesSeas()) m_coats[std::size_t(screenRoute())].flood(mm);
     }
     const boatwater::Coat& coatOf(int route) const {
         return route >= 0 && route < int(m_coats.size()) ? m_coats[std::size_t(route)] : m_ashore;
@@ -13991,16 +13996,17 @@ private:
         const bool fitted = takesSeas() && settings.water != Water::Off;
         m_liveGlass = m_craft.liveGlass = false;
         m_glass.shows = 0.f;
-        if (!fitted || m_glassRoute != aboard()) {
-            m_glassRoute = fitted ? aboard() : -1;
+        const int route = fitted ? screenRoute() : -1;
+        if (!fitted || m_glassRoute != route) {
+            m_glassRoute = route;
             m_wiperWater = 0;
             m_glassWay.reset();
             m_splashes.clear();
             m_seas.clear();
             m_roofWater = 0.f;
             if (!fitted) return;
-            if (m_glassOf != aboard()) {
-                m_glassOf = aboard();
+            if (m_glassOf != route) {
+                m_glassOf = route;
                 m_panes = m_craft.type == FleetBoat::Jet      ? BoatGlass::open(ScreenGate::jet, OpenScreen::jet)
                           : m_craft.type == FleetBoat::Angler ? BoatGlass::angler()
                           : m_craft.type == FleetBoat::Pilot  ? BoatGlass::pilot()
@@ -14010,7 +14016,7 @@ private:
                 m_glass.fit(m_panes);
             }
             // What her coat holds. In steady rain that says nothing of the rain, which has fallen on her all along.
-            const auto& coat = coatOf(aboard());
+            const auto& coat = coatOf(route);
             const float steady = m_showering ? 0.f : stormSky() ? 1.f : float(settings.rain) / float(Rain::High);
             for (std::size_t i = 0; i < m_panes.panes.size(); ++i) {
                 m_glass.pane[i].water.dry();
@@ -14071,10 +14077,11 @@ private:
         }
         const glm::vec3 air = windAt(before) - way, drops = air + glm::vec3(0, -6.5f, 0);
         const auto turned = glm::mat3(hull);
-        // Only Sport Cruiser has this layout of the curved windscreen and the panes aft of it.
-        const auto pattern = hasSternDrives() ? m_glassSurge : GlassSurge::Pattern::Uniform;
-        m_splashes.step(dt, pattern, m_panes, m_boatSpeed, air * turned, glm::vec3(0, -9.81f, 0) * turned, m_roofWater,
-                        spray, [this](std::size_t i, const WetPane::Jet& jet) { m_glass.pane[i].water.splash(jet); });
+        const auto gate = m_panes.gate ? paneOf(0) : BoatGlass::Pane{};
+        m_splashes.step(dt, m_glassSurge, m_panes, m_boatSpeed, air * turned, glm::vec3(0, -9.81f, 0) * turned,
+                        m_roofWater, spray, [this](std::size_t i, const WetPane::Jet& jet) {
+                            m_glass.pane[i].water.splash(jet);
+                        }, m_panes.gate ? &gate : nullptr);
 
         const glm::vec3 pull = glm::vec3(0, -9.81f, 0) - m_glassPush;
         m_seas.air = std::max(0.f, glm::dot(air, glm::normalize(glm::vec3(hull[2]))));
@@ -14086,7 +14093,7 @@ private:
         // On an open boat rain falls on both faces of the glass, and only her folding top keeps it off.
         constexpr BoatGlass::Top jetTop{-BiminiTop::fore, -BiminiTop::aft, 1.f, BiminiTop::top};
         const auto* top = m_craft.type == FleetBoat::Jet && m_craft.bimini.share > .9f ? &jetTop : nullptr;
-        const auto runs = [=, this, gate = m_panes.gate ? paneOf(0) : BoatGlass::Pane{}](std::size_t i) {
+        const auto runs = [=, this](std::size_t i) {
             const auto& pane = i == 0 && m_panes.gate ? gate : m_panes.panes[i];
             auto& water = m_glass.pane[i].water;
             const glm::vec3 x = turned * pane.x, y = turned * pane.y, out = turned * pane.out;

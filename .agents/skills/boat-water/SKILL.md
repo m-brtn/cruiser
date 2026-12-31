@@ -164,25 +164,42 @@ Still to be done for another boat, outside the table: `WaterSection::takesSeas` 
 wiper wherever her model is loaded (in the bay and in `BoatShow.cpp`), and the way that a sea flies from the bow to the glass (`BoatGlass::bow`).
 Pose the blade from `m_craft.wipers.shown`, the same number that clears the glass.
 
-### A blow across a curved screen
+### A blow across the windscreen
 
-On Sport Cruiser [GlassSurge](../../../src/sections/GlassSurge.h) gathers the leading part of each measured bow impact once.
-The tail keeps feeding the roof. Follow the spray across the middle line of the windscreen, around each post and down both
-sides. The windward side takes more and the aft pair should see it later. The free-flight trial in
-[GlassFlight](../../../src/sections/GlassFlight.h) uses the outside triangles of these six curved panes. In [water_glass_lagoon](../../../scenarios/water_glass_lagoon.txt)
-watch a burst arrive in free flight with the wipers parked. Check the charts,
-normals, lap and launch points before using the trial on another boat.
+[GlassSurge](../../../src/sections/GlassSurge.h) gathers the leading part of each measured bow impact once on
+Sport Cruiser, Squall 33, Angler, Gale 38, Jet 190 and Bowrider. The tail keeps feeding the roof. Follow the spray
+across the middle line of the windscreen, around each post and down both sides. The windward side takes more and
+each light farther aft should see it later.
+
+- Use the outside face and the same chart as the drops. Give all forward panes a `still` point, including Angler's
+  vent. A wiper is optional. On flat glass one fan extends over the whole front, including across mullions and rails.
+  On Sport Cruiser check the lap between the two charts. Keep the low screen of Gale 38 above the house separate.
+- List a side's panes from bow to stern. Set `side` to -1 for port or +1 for starboard. With a walk-through gate
+  use the swung pane when the crest arrives. The bend of a wing is one rib, `corner`, on a continuous sheet.
+  Keep a clear view through the opening. The stowed gate lies outside the port wing.
+- Check the launch point, the charts and outward normals for the flight trial in
+  [GlassFlight](../../../src/sections/GlassFlight.h). It tests the two triangles of each flat pane or the
+  triangles of the curved sheet. In [water_glass_lagoon](../../../scenarios/water_glass_lagoon.txt) watch a
+  burst arrive in free flight with the wipers parked.
 
 Feed each footprint to `WetPane::splash` in metres. Only what reaches the pane joins the film and the drops. Keep the
 steps at 120 Hz while spray is arriving, even out of sight. A gap between fast footprints looks like a row of scallops.
 Check the view just behind the blade and wait for the second blow with the wipers parked. Inspect the refraction at
 the moving edge on a railing and on the horizon. Keep the print and instruments dry.
 
-Use [isles_glass_surge](../../../scenarios/isles_glass_surge.txt) for the default fan. For the other patterns see
-[Water on the windscreen](../../../README.md#water-on-the-windscreen). `glass_cover` and `glass_sides` report the area
-fraction above 0.08 mm on the driver's half and all four side panes respectively. A thin wet track may remain after both
-read zero. In [water_glass_crosswind](../../../scenarios/water_glass_crosswind.txt) compare `glass_port` and
-`glass_starboard` on either side of a wind reversal. The average over all the glass can hide a reversed chart.
+Use [water_glass_fleet](../../../scenarios/water_glass_fleet.txt) to check one controlled blow on every boat,
+and [isles_glass_surge](../../../scenarios/isles_glass_surge.txt) to see the default fan in real waves.
+[Film the approach](../../../tools/film_glass.py) with `B ahead --boat squall --light` or choose another
+[boat and pattern](../../../README.md#windscreen-spray-trials). Take each through the
+[storm crossing](../../../scenarios/isles_glass_storm.txt) with `B storm --boat squall --light`, substituting
+the boat under test. Compare the windward view and both wiper speeds where fitted. Check the game log
+for the storm wind and swell and the CSV for the actual impact times.
+
+`glass_cover` and `glass_sides` report the area
+fraction above 0.08 mm on the front at the active helm and on the side windows respectively. On a continuous wing
+the two readings part at the bend. `glass_gate` follows the centre pane. A thin wet track may remain after the
+readings reach zero. In [water_glass_crosswind](../../../scenarios/water_glass_crosswind.txt) compare `glass_port`
+and `glass_starboard` on either side of a wind reversal. An average can hide a reversed chart.
 
 ## Look for the usual faults
 
@@ -229,7 +246,7 @@ Measure the frame dry and wet at 1080p in the same session, from astern and from
 
 ```sh
 ctest --preset release -j1 -R '^(boat_water|wet_pane|express_screen|open_screen|cockpit_clearance)$'
-ctest --preset release -j1 -R '^(water_drops|water_wipers|water_squall|water_squall_touch|water_angler_wiper|water_angler_touch|water_pilot_wiper|water_pilot_touch|water_express_wiper|water_express_touch|water_open_screens|isles_squall|isles_glass_surge|water_glass_crosswind|water_glass_lagoon)$'
+ctest --preset release -j1 -R '^(water_drops|water_wipers|water_squall|water_squall_touch|water_angler_wiper|water_angler_touch|water_pilot_wiper|water_pilot_touch|water_express_wiper|water_express_touch|water_open_screens|isles_squall|isles_glass_surge|isles_glass_storm|water_glass_crosswind|water_glass_lagoon|water_glass_fleet)$'
 ```
 
 The second line starts the game. Run one at a time and add the scenarios of the boat at hand. After stage 2 add `isles_slam`.

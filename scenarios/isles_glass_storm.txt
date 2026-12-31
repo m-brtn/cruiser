@@ -1,0 +1,63 @@
+# Take Squall 33 across Great Bay. Keep the storm's own wind and swell, with the wind on the starboard bow.
+section isles
+set warm_engines 1
+windows off
+set cruise squall
+set quality medium
+set sky storm
+set time_of_day 14
+set boat_x -1720
+set boat_z -2750
+set boat_yaw 64
+set follow 1
+set helm_hud 0
+set rider_view 1
+until assets_loading == 0 60
+until bay_ready == 1 60
+until time >= 1.8 60
+expect storm_sky == 1
+expect rain > 0
+expect wind == 19
+expect swell == 2.5
+expect swell_period == 7
+expect significant_height > 2
+down W
+set boat_way 14
+# End of the shared approach for tools/film_glass.py.
+until time >= 3.2 60
+gamepad attach
+until time >= 4 60
+expect glass_surge == 2
+expect wipers == 0
+expect boat_speed > 5
+capture ahead.png
+until time >= 5.95 5
+expect bow_blows >= 2
+expect bow_litres > 100
+expect glass_cover > .10
+expect glass_cover < .90
+expect glass_sides > .02
+expect glass_sides < .60
+capture impact.png
+until time >= 6.3 5
+gamepad axis rightx .43
+gamepad axis righty -.14
+wait .8
+expect rider_glance > 27
+expect glass_drops > 500
+capture starboard.png
+gamepad axis rightx 0
+gamepad axis righty 0
+until time >= 9.5 5
+expect rider_glance < 1
+set wipers 2
+wait .4
+expect wipers == 2
+expect wiper_way > .1
+capture low.png
+set wipers 3
+wait .8
+expect wipers == 3
+capture high.png
+up W
+quit

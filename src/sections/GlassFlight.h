@@ -35,9 +35,25 @@ struct GlassFlight {
     };
     std::array<Bounds, BoatGlass::most> bounds{};
     const BoatGlass& glass;
-    explicit GlassFlight(const BoatGlass& boat) : glass(boat) {
-        for (std::size_t i = 0; i < glass.panes.size(); ++i)
-            for (const auto& n : glass.panes[i].bent->whole.nodes) bounds[i].fit(n.at);
+    std::array<std::array<Node, 4>, BoatGlass::most> flat{};
+    float half = 0.f;
+    explicit GlassFlight(const BoatGlass& boat, const BoatGlass::Pane* gate = nullptr) : glass(boat) {
+        for (std::size_t i = 0; i < glass.panes.size(); ++i) {
+            const auto& p = i == 0 && gate ? *gate : glass.panes[i];
+            if (p.bent) {
+                for (const auto& n : p.bent->whole.nodes) bounds[i].fit(n.at);
+            } else {
+                // WetGlass draws the same two triangles on a flat pane. A folded gate has its inner face
+                // towards the bow and screens the wing behind it.
+                const V out = gate && i == 0 && p.out.z > 0.f ? -p.out : p.out;
+                for (std::size_t k = 0; k < p.corners.size(); ++k) {
+                    const P uv = p.corners[k];
+                    flat[i][k] = {p.at(uv), p.x, p.y, out, uv};
+                    bounds[i].fit(flat[i][k].at);
+                }
+            }
+            half = std::max({half, -bounds[i].low.x, bounds[i].high.x});
+        }
     }
 
     // The first face it meets from outside, on the line segment from a to b.
@@ -49,7 +65,6 @@ struct GlassFlight {
         const V v = b - a;
         for (std::size_t i = 0; i < glass.panes.size(); ++i) {
             if (!bounds[i].meets(box)) continue;
-            const auto& g = glass.panes[i].bent->whole;
             const auto triangle = [&](const Node& p, const Node& q, const Node& r) {
                 if (glm::dot(v, p.out) >= 0.f) return;
                 const V e = q.at - p.at, f = r.at - p.at, d = a - p.at, h = glm::cross(v, f);
@@ -66,6 +81,14 @@ struct GlassFlight {
                 hit = {i, p.uv + x * (q.uv - p.uv) + y * (r.uv - p.uv),
                        {along(p.across, q.across, r.across), along(p.up, q.up, r.up)}, t};
             };
+            const auto& pane = glass.panes[i];
+            if (!pane.bent) {
+                const auto& f = flat[i];
+                triangle(f[0], f[1], f[2]);
+                triangle(f[0], f[2], f[3]);
+                continue;
+            }
+            const auto& g = pane.bent->whole;
             for (int y = 0; y + 1 < g.rows; ++y)
                 for (int x = 0; x + 1 < g.columns; ++x) {
                     const auto& u = g.node(x, y);
@@ -118,14 +141,17 @@ struct GlassFlight {
         const float reach = burst.mm / (burst.mm + 1.4f);
         const float up = std::hypot(SlamFlight::launch(burst.met, .5f), .27f * burst.speed);
         const float centre = std::clamp(burst.source.x, -.85f, .85f);
-        const float high = std::clamp(burst.source.y, .6f, 1.5f);
+        // Keep the original shoulder positions on the broad curved screen. A small boat sends her
+        // spray up from closer in, and from lower down when she has a low sill.
+        const float scale = std::min(1.f, half / 1.45f);
+        const float high = std::clamp(burst.source.y, .6f, std::max(.6f, std::min(1.5f, glass.front.y - .38f)));
         const int count = 60 + int(320 * reach);
         for (int k = 0; k < count; ++k) {
             // The crest clears the bow. Some leaves her shoulders, already well outboard of the posts.
             const float side = draw() < .5f + .30f * centre ? 1.f : -1.f;
             const bool over = draw() < .62f;
             const float x = over ? .10f + 1.18f * draw() : 1.6f + .75f * draw();
-            const V origin{side * x, high + .4f * draw(), burst.source.z + .55f * x * x + .3f * draw()};
+            const V origin{side * x * scale, high + .4f * draw(), burst.source.z + scale * .55f * x * x + .3f * draw()};
             // Same terminal speed as bowwater.hlsl. Integrate linear drag exactly between contact tests.
             const float diameter = .0011f + .005f * std::pow(draw(), 3.f);
             const float drag = 9.81f / (9.5f * (1.f - std::exp(-diameter / .0018f)) + .3f);

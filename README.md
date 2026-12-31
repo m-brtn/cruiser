@@ -1940,17 +1940,22 @@ These are simplifications and estimates:
 - The rain of a shower covers a boat within half a minute and dries off within some six minutes, on every finish alike. Teak really stays dark for longer.
 
 In scenarios `boat_wet` sets and reads the water of the current boat from 0 to 1, `boat_drops` reads the clock of her drops.
-`sea_over 1.6` sends a sea over the bow of one of these five boats, so many mm deep on the foredeck.
+`sea_over 1.6` sends a sea 1.6 mm deep over the foredeck of one of these six boats.
 
 ### Water on the windscreen
+
+Squall 33, Angler, Sport Cruiser, Gale 38, Jet 190 and Bowrider share the same
+[bow spray](src/sections/GlassSurge.h). A blow sends a broken fan up the windscreen. Gaps between its tongues leave
+parts of the view clear. Spray comes around the posts and lands directly on the windward windows. Windows farther
+aft get less and get it later. The same blades clear the film and the drops. With the wipers parked the film drains
+by itself. The [fleet check](scenarios/water_glass_fleet.txt) repeats one blow on each boat.
 
 Take the wheel of [Squall 33](#squall-33) in rain and press V for the driver's eyes. Rain and spray land on her two front panes
 as single drops. Small ones cling. Larger ones run, take in what they meet and draw streams, which run side by side, seldom meet
 and break up into beads once they run dry. The boat's own motion pulls at them.
 Slow ahead the water runs down. At some 25 to 30 knots through the air the larger drops turn and climb. Faster still the air parts
 on the middle of the front and drives them up and out to the sides with short tails, while the finest stay where they are.
-A sea over the bow covers the glass, comes down it in folds and is off by itself in about a second and a half, also with the
-wipers at rest. A few drops stay. The view through all of it is bent by its slope.
+The film comes down in folds and leaves a few drops behind. Its slope bends the view.
 
 Her six side windows carry the same water. No wiper serves them, so a sea leaves them by itself. For some seconds after it, and
 as long as it rains, the roof sheds more over their upper edge, in portions that run down in streams. Under way the air pushes them aft.
@@ -1965,15 +1970,11 @@ wipers stand mirrored at the outer posts and meet by the middle line. Each blade
 that follow the curve. A narrow strip in the middle and the upper corners stay unwiped, as on a real one. **O** or D-pad up sets
 their pace. In Free cruise, tap **Systems → Wipers** to cycle through the same settings.
 
-A blow sends a broken fan up her windscreen. Gaps between its tongues leave parts of the view
-clear. Some spray comes around the posts and some lands directly on the windward windows. The panes farther aft
-get less and get it later. The same blades clear the film and the drops. With the wipers parked the film drains by itself.
-
 Gale 38 carries water on twelve panes, including three windows across the wheelhouse, each with a wiper, four to a side and the low glass before the
 open helm above. The front windows lean forward under a brow. At rest rain passes them, from some ten knots on it comes in, and the air
 drives the water down and out to the corners. The wipers are pantographs on the sill, one to a window. They park to starboard and
 move together. The two outer windows are narrower and take a smaller sweep. The windows aft, the doors and the hatch keep the
-standing drops of the shared system.
+standing drops of the shared system. Spray that clears the wheelhouse reaches the flybridge later and mostly as drops.
 
 Jet 190 and Bowrider have no wipers. Their screens carry the water on three panes: the gate, and to each
 side of it a wing that bends round the corner, from the walkway to the side of the cockpit. Rain, spray and seas leave them by themselves. The
@@ -2045,9 +2046,11 @@ the blades at a share of their way. `wipers`, `wiper_way`, `glass_drops` and `gl
 [`wiper_sound`](tests/WiperSoundTests.cpp) listens for the turns in the mix at 24, 60 and 120 frames per second.
 [`isles_cay_rain`](scenarios/isles_cay_rain.txt) takes the Cay 172 from her mooring through the rain and the clouds into the sun.
 
-#### Sport Cruiser spray trials
+<a id="sport-cruiser-spray-trials"></a>
 
-The [two blows in Great Bay](scenarios/isles_glass_surge.txt) check the default fan. To repeat the run with a different
+#### Windscreen spray trials
+
+The [two blows in Great Bay](scenarios/isles_glass_surge.txt) check the default fan on Sport Cruiser. To repeat the run with a different
 pattern, [film the approach](tools/film_glass.py) with the release build. Choose `0`, `A`, `B`, `C` or `D` and
 `ahead`, `port` or `starboard` for a nine-second take. Each take gets its own directory in `build/`. The 1080p60
 movies need FFmpeg with libx264. Use `--stills` to skip the movie and keep ten PNGs. Both modes also save the speed, bow
@@ -2055,25 +2058,35 @@ impacts and film coverage at 20 Hz in `coverage.csv`. Add `--lagoon` for the [ho
 at 289° with the helm displays on. The first frame of the reference recording falls about 1.6 seconds into
 that take. Choose `ride` for a continuous 24 seconds in the lagoon. The driver looks at the pilot boat to
 starboard, looks to port, switches on the wipers and turns to port. The `glass_surge` switch is for scripts only.
+For another boat, choose `--boat squall`, `angler`, `pilot` (Gale 38), `jet` or `bowrider`.
+Each takes the same course. The time of each impact depends on the hull. The continuous ride uses Sport Cruiser.
+Choose `storm` to [cross Great Bay in a thunderstorm on Squall 33](scenarios/isles_glass_storm.txt).
+Use `--boat` to repeat the crossing on another boat.
+The driver looks to starboard, then ahead. The wipers run at both speeds where fitted. The sea supplies the blows.
+`--light` records 768 × 432 at 60 fps with one worker and one encoder thread. It asks SDL to pace the game at
+16 frames per second of wall time while keeping all 120 simulation steps per second of the take.
 
 ```sh
 python3 tools/film_glass.py B ahead
 python3 tools/film_glass.py B ahead --lagoon
 python3 tools/film_glass.py B ride
 python3 tools/film_glass.py D starboard --stills
+python3 tools/film_glass.py B ahead --boat squall --light
+python3 tools/film_glass.py B storm --light
 ```
 
-| `set glass_surge` | Spray on Sport Cruiser |
+| `set glass_surge` | Spray on all six windscreens |
 | --- | --- |
 | `0` | Original sheet across each pane |
 | `1` | A · Fine spray with short tracks |
 | `2` | B · Broken fan rising from the sill |
 | `3` | C · A heavier wash from one bow |
-| `4` | D · Packets in free flight that must hit the curved glass |
+| `4` | D · Packets in free flight that must hit the glass in its current pose |
 
-`glass_cover` measures the fraction of the driver's half under more than 0.08 mm of moving film. `glass_sides`
-measures the same fraction over the four side panes together. The [beam wind check](scenarios/water_glass_crosswind.txt)
-uses `glass_port` and `glass_starboard` for the two panes on each side. All four readings exclude separate beads
+`glass_cover` measures the fraction of the glass before the active helm under more than 0.08 mm of moving film.
+`glass_sides` measures the same fraction over the side windows together. The [beam wind check](scenarios/water_glass_crosswind.txt)
+uses `glass_port` and `glass_starboard` for each side. On Jet 190 and Bowrider the front and side readings split at the bend
+in the wing, and `glass_gate` follows the centre pane through its swing. These readings exclude separate beads
 and the damp track of a wiper. The water is clear, so a covered patch can still show the view behind it.
 
 ### Jet propulsion and sailing

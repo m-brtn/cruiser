@@ -39,10 +39,18 @@ struct BoatGlass {
         // those of its chart.
         std::shared_ptr<const BentGlass> bent;
         const ExpressWipers* pantograph = nullptr; // what wipes it
-        float side = 1.f;                          // of the boat on which that stands
+        float side = 1.f;                          // -1 to port, +1 to starboard
         bool exposes = false;                      // open to the sky: rain falls on both of its faces
+        int corner = 0;                            // rib where a wraparound wing turns from the front to the side
 
         bool wipes() const { return wiper || pantograph; }
+        bool flank() const { return !still || corner != 0; }
+        P areas(const WetPane& water, bool aft) const {
+            if (!corner) return {water.covered(), water.area()};
+            const auto& g = bent->whole;
+            const P foot = g.node(corner, 0).uv, up = g.node(corner, 1).uv - foot;
+            return water.areas(foot, (aft ? side : -side) * P(-up.y, up.x));
+        }
         ScreenWipers::Edge edge(float share) const {
             return pantograph ? pantograph->edge(share, side) : ScreenWipers::edge(*wiper, share);
         }
@@ -62,6 +70,7 @@ struct BoatGlass {
             return glm::mat4(glm::vec4(x, 0), glm::vec4(y, 0), glm::vec4(out, 0), glm::vec4(foot, 1));
         }
         P on(V at) const { return {glm::dot(at - foot, x), glm::dot(at - foot, y)}; }
+        V at(P p) const { return foot + p.x * x + p.y * y; } // on flat glass
         // Up to where rain lands on it that falls with this velocity against the boat. The roof keeps off the rest.
         float under(V drops) const {
             constexpr float all = 1e9f;
@@ -103,6 +112,7 @@ struct BoatGlass {
     static Pane side(const SideGlass& g) {
         Pane p = plain(g);
         p.lee = .65f, p.takes = .5f;
+        p.side = g.foot.x < 0.f ? -1.f : 1.f;
         return p;
     }
 
@@ -190,6 +200,15 @@ struct BoatGlass {
         g.panes.push_back(pane);
         for (const float s : {1.f, -1.f}) {
             auto p = rolled(BentGlass::strip(ribs, s));
+            p.side = s;
+            // The first span that runs further aft than across starts the side. The two parts still share
+            // one chart and one body of water. The starboard chart runs from the stern towards the gate.
+            for (int j = 1; j < int(ribs.size()); ++j) {
+                const V d = ribs[std::size_t(j)].foot - ribs[std::size_t(j - 1)].foot;
+                if (d.z <= d.x) continue;
+                p.corner = s > 0 ? int(ribs.size()) - j : j - 1;
+                break;
+            }
             p.still = P(s * ribs.front().foot.x, .15f);
             p.half = pane.half;
             p.texel = pane.texel;
@@ -321,6 +340,7 @@ private:
         for (const float s : {-1.f, 1.f})
             for (const bool aft : {false, true}) {
                 auto p = rolled(ExpressScreen::flank(s, aft));
+                p.side = s;
                 p.lee = aft ? .5f : .65f, p.takes = aft ? .3f : .5f;
                 p.runoff = .15f;
                 p.texel = .0014f;

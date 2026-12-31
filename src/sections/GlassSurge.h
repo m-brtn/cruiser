@@ -1,6 +1,6 @@
 #pragma once
 
-// How a burst of bow spray meets a curved windscreen and the panes aft of it. Only the flight is prescribed.
+// How a burst of bow spray meets the windscreen and the panes aft of it. Only the flight is prescribed.
 // Once on the glass the water belongs to WetPane, including under the wipers. Flight times, intercepted shares
 // and the spread of a fan are estimates. Distances on the unrolled glass are metres.
 #include "GlassFlight.h"
@@ -30,7 +30,7 @@ struct GlassSurge {
     // what is still in flight when it arrives. The tail keeps feeding the roof. A scripted sea arrives alone.
     template <class Land>
     void step(float dt, Pattern pattern, const BoatGlass& glass, float speed, V wind, V gravity, float& roof,
-              float& spray, Land&& land) {
+              float& spray, Land&& land, const BoatGlass::Pane* gate = nullptr) {
         if (dt <= 0.f || splashes.empty()) return;
         for (auto& s : splashes) {
             const bool arrives = s.in > 0.f;
@@ -55,9 +55,9 @@ struct GlassSurge {
                 const auto id = std::uint32_t(s.blow);
                 if (pattern == Pattern::Flight) {
                     const GlassFlight::Burst crest{id, depth, speed, met / depth, s.delay, from / depth, wind, gravity};
-                    GlassFlight(glass).send(crest, arrive);
+                    GlassFlight(glass, gate).send(crest, arrive);
                 } else {
-                    send(pattern, id, depth, from.x / depth, wind, glass, arrive);
+                    send(pattern, id, depth, from.x / depth, wind, glass, arrive, gate);
                 }
             }
             const float now = s.mm * std::min(1.f, dt / .16f) + std::min(s.mm, .0004f);
@@ -77,14 +77,100 @@ struct GlassSurge {
         return glm::mix(row(y), row(y + 1), p.y - float(y));
     }
 
+    // Measure the front once, including rails and posts between lights. A tongue rising across Angler's
+    // sight pane may reach her vent, but it does not start again at the rail. The flybridge stands apart.
+    struct Front {
+        float half = 0, sill = 1e6f, low = 1e6f, high = -1e6f;
+        explicit Front(const BoatGlass& glass) {
+            for (const auto& p : glass.panes) {
+                if (!p.still) continue;
+                if (p.pantograph) {
+                    const auto& g = p.bent->whole;
+                    sill = g.node(p.side > 0 ? 0 : g.columns - 1, 0).at.z;
+                } else if (p.corner) {
+                    half = std::abs(p.bent->whole.node(p.corner, 0).at.x);
+                } else if (!p.bent) {
+                    for (int k = 0; k < 4; ++k) {
+                        const V a = p.at(p.corners[std::size_t(k)]);
+                        half = std::max(half, std::abs(a.x));
+                        if (k < 2) sill = std::min(sill, a.z);
+                        low = std::min(low, a.y);
+                        high = std::max(high, a.y);
+                    }
+                }
+            }
+        }
+        // Project a point in the fan onto a flat pane. On a boat with a gate the fan is measured at
+        // the posts. Follow it from there in the crosswind to where the hinges have taken the glass.
+        P on(const BoatGlass::Pane& p, P f, V way) const {
+            const float up = (high - low) * f.y;
+            const V at(f.x * half, low + up, sill + up * p.y.z / p.y.y);
+            return p.on(at + way * (glm::dot(p.foot - at, p.out) / glm::dot(way, p.out)));
+        }
+        bool lands(const BoatGlass::Pane& p, const BoatGlass::Pane* gate, float speed, float across,
+                   WetPane::Jet& jet) const {
+            const V way(gate ? .44f * across : 0.f, 0, 1);
+            const auto passes = [&](float side) { return std::max(jet.foot.x * side, jet.tip.x * side); };
+            const auto move = [&](auto at) {
+                jet.foot = at(jet.foot);
+                jet.tip = at(jet.tip);
+            };
+            if (p.pantograph) {
+                if (passes(p.side) < -.32f) return false;
+                move([&](P f) { return chart(p.bent->whole, P(f.x + (p.side < 0 ? 1.f : 0.f), f.y)); });
+            } else if (p.corner) {
+                const auto& g = p.bent->whole;
+                const int start = p.side > 0 ? g.columns - 1 : 0;
+                const float post = std::abs(g.node(start, 0).at.x);
+                if (passes(p.side) * half < post - .25f || passes(-p.side) < -1.f) return false;
+                // The folded gate covers part of the port wing. The water already there stays on its own pane.
+                if (gate && p.side < 0 && glm::dot(way, gate->out) > .1f) {
+                    const P q = on(*gate, .5f * (jet.foot + jet.tip), way);
+                    if (q.x > gate->corners[0].x && q.x < gate->corners[1].x && q.y >= 0 && q.y < gate->corners[2].y)
+                        return false;
+                }
+                // A forward-going crest grazes the bend. Do not extend its track halfway down the side,
+                // which takes its own spray from the beam.
+                move([&](P f) {
+                    const float u = (std::min(f.x * p.side, 1.06f) * half - post) / (half - post);
+                    return chart(g, P(glm::mix(float(start), float(p.corner), u) / float(g.columns - 1), f.y));
+                });
+                jet.radius *= P(.65f, .4f);
+            } else if (p.bent) {
+                // Only the high spray clears the wheelhouse. It arrives later and mostly as separate drops.
+                const auto& g = p.bent->whole;
+                const auto& foot = g.node(g.columns / 2, 0).at;
+                jet.delay += (foot.z - sill + foot.y - high) / speed;
+                jet.radius *= P(.48f, .30f);
+                jet.mm *= p.takes;
+                jet.drops *= p.takes;
+                move([&](P f) { return chart(g, P(.5f - .5f * f.x, f.y)); });
+            } else {
+                const float into = std::abs(glm::dot(way, p.out));
+                if (into < .1f) return false;
+                if (gate == &p) {
+                    const float faces = std::min(1.f, into / p.y.y);
+                    jet.mm *= faces;
+                    jet.drops *= faces;
+                }
+                move([&](P f) { return on(p, f, way); });
+                jet.radius *= P(half / 1.45f, (high - low) / (p.y.y * 1.45f));
+                // A fan wide enough to cross several windows need not wake all the others.
+                P lo = p.corners[0], hi = lo;
+                for (P q : p.corners) lo = glm::min(lo, q), hi = glm::max(hi, q);
+                if (glm::any(glm::greaterThan(glm::min(jet.foot, jet.tip), hi + 3.f * jet.radius)) ||
+                    glm::any(glm::lessThan(glm::max(jet.foot, jet.tip), lo - 3.f * jet.radius))) return false;
+            }
+            return true;
+        }
+    };
+
     // One draw for the whole blow. Offset is positive for a blow to starboard, wind is relative to the boat.
     template <class Land>
     static void send(Pattern pattern, std::uint32_t blow, float mm, float offset, glm::vec3 wind,
-                     const BoatGlass& glass, Land&& land) {
+                     const BoatGlass& glass, Land&& land, const BoatGlass::Pane* gate = nullptr) {
         if (pattern == Pattern::Uniform || pattern == Pattern::Flight || mm <= 0.f) return;
-        const auto& front = glass.panes[glass.main];
-        const auto& screen = front.bent->whole;
-        const float sill = screen.node(front.side > 0 ? 0 : screen.columns - 1, 0).at.z;
+        const Front front(glass);
         std::minstd_rand source(0x596174u + blow * 2654435761u);
         const auto draw = [&]() { return float(source() >> 7) / 16777216.f; };
         const bool light = pattern == Pattern::Mist, heavy = pattern == Pattern::Quarter;
@@ -113,31 +199,41 @@ struct GlassSurge {
             const float delay = .063f * std::abs(acrossFan) + .048f * draw();
             const float duration = .057f + .075f * draw() + .06f * high;
             for (std::size_t i = 0; i < glass.panes.size(); ++i) {
-                const auto& pane = glass.panes[i];
-                if (!pane.pantograph || std::max(foot.x * pane.side, tip.x * pane.side) < -.32f) continue;
-                const auto at = [&](P p) {
-                    return chart(pane.bent->whole, P(p.x + (pane.side < 0 ? 1.f : 0.f), p.y));
-                };
-                land(i, WetPane::Jet{at(foot), at(tip), radius, film, drops, delay, duration});
+                const auto& pane = i == 0 && gate ? *gate : glass.panes[i];
+                WetPane::Jet jet{foot, tip, radius, film, drops, delay, duration};
+                if (pane.still && front.lands(pane, gate, speed, across, jet)) land(i, jet);
             }
         }
 
         // Windward glass can intercept spray directly. Another part comes round the post in narrower streaks.
         // On each side u runs aft, even on the pane whose chart runs forward.
+        std::array<int, 2> past{}; // lights from the forward post aft on each side
         for (std::size_t i = 0; i < glass.panes.size(); ++i) {
             const auto& pane = glass.panes[i];
-            if (pane.pantograph) continue;
-            const float side = pane.foot.x > 0 ? 1.f : -1.f;
-            const auto& window = pane.bent->whole;
-            const float edge = window.node(side > 0 ? window.columns - 1 : 0, 0).at.z;
-            const bool aft = edge > 0;
-            const auto at = [&](P p) { return chart(pane.bent->whole, P(side > 0 ? 1.f - p.x : p.x, p.y)); };
+            if (!pane.flank()) continue;
+            const float side = pane.side;
+            const int position = past[side > 0 ? 1 : 0]++;
+            const bool aft = position > 0;
+            const auto& c = pane.corners;
+            const auto* g = pane.bent ? &pane.bent->whole : nullptr;
+            const int start = pane.corner ? pane.corner : g && side > 0 ? g->columns - 1 : 0;
+            const float edge = g ? g->node(start, 0).at.z : pane.at(c[side > 0 ? 1 : 0]).z;
+            const auto at = [&](P p) {
+                if (g) {
+                    const float first = float(start) / float(g->columns - 1);
+                    return chart(*g, P(glm::mix(first, side > 0 ? 0.f : 1.f, p.x), p.y));
+                }
+                const float u = side > 0 ? 1.f - p.x : p.x;
+                return glm::mix(glm::mix(c[0], c[1], u), glm::mix(c[3], c[2], u), p.y);
+            };
+            const P scale = !g ? P(std::min(1.f, glm::length(c[1] - c[0])), std::min(1.f, glm::length(c[3] - c[0])))
+                               : pane.corner ? P(.56f, .30f) : P(1.f);
             const float exposed = std::clamp(.78f + side * (.68f * bias - 1.2f * across), .08f, 1.35f);
-            const float takes = exposed * (aft ? .29f : 1.f);
-            const float lag = (edge - sill) / speed;
+            const float takes = exposed * (aft ? .29f / float(position) : 1.f);
+            const float lag = std::max(0.f, edge - front.sill) / speed;
             const int bands = aft ? 5 : heavy ? 13 : 9;
             for (int j = 0; j < bands; ++j) {
-                const bool post = j < 3 && !aft;
+                const bool post = j < 3 && !aft && !pane.corner;
                 const float start = post ? 0.f : (heavy ? .26f : .53f) * draw();
                 const P foot(start, post ? .23f + .60f * draw() : (light ? .42f : .13f) * draw());
                 const float along = (heavy ? .34f : light ? .06f : .14f) + .42f * draw();
@@ -149,7 +245,7 @@ struct GlassSurge {
                 const float drops = (light ? 235.f : 124.f) * lift * takes;
                 const float delay = lag + (post ? .086f : 2.f * start / speed) + .065f * draw();
                 const float duration = .045f + (.65f + 1.3f * draw()) / speed;
-                land(i, WetPane::Jet{at(foot), at(tip), radius, film, drops, delay, duration});
+                land(i, WetPane::Jet{at(foot), at(tip), scale * radius, film, drops, delay, duration});
             }
         }
     }
