@@ -579,6 +579,37 @@ int main(int argc, char** argv) {
         check(w.water() == 0 && w.streams().empty(), "dry");
     }
 
+    // Even a pane with no measurable water can show a smear in the glass pass.
+    {
+        auto w = pane();
+        ScreenWipers wipers;
+        wipers.pace = ScreenWipers::Fast;
+        run(w, wipers, {}, .3f);
+        check(wipers.share() > .4f && w.bare(), "a moving blade leaves dry glass bare");
+        wipers.pace = ScreenWipers::Off;
+        run(w, wipers, {}, 1.5f);
+        check(wipers.parked() && w.bare(), "no dry track remains at park");
+    }
+
+    // One drop left after the rain wets only the part of the blade that picks it up.
+    {
+        const std::array outline{P(-.1f, 0), P(.1f, 0), P(.1f, .6f), P(-.1f, .6f)};
+        WetPane w(outline);
+        const auto pass = [](float f) {
+            const float x = glm::mix(-.04f, .04f, f);
+            return WetPane::Edge{{x, .1f}, {x, .58f}};
+        };
+        w.place(pass(0));
+        w.add({0, .345f}, 3.f);
+        w.step(.1f, {.pull = {}, .dries = 0}, pass);
+        const float trace = w.at({.008f, .345f}).smear;
+        check(trace > .02f, "a wet blade leaves a trace in clear weather");
+        check(w.at({.03f, .345f}).smear < trace, "the trace fades as the water runs down the blade");
+        check(w.at({-.025f, .345f}).smear == 0 && w.at({.008f, .46f}).smear == 0,
+              "the trace starts at the drop and stays local to the wet rubber");
+        sound(w, "a single wiped drop adds up");
+    }
+
     // The wipers clear their field and leave a stream in one piece along each side of it.
     {
         auto w = pane();

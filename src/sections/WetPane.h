@@ -58,7 +58,7 @@ public:
     struct Cell {
         float beads = 0; // mm³ in the finest drops
         float wet = 0;   // 1 where water has just run: it runs there again more easily
-        float smear = 0; // 1 right behind a blade
+        float smear = 0; // 1 right behind a wet blade
         float film = 0;  // mm of a sea that has come over and has not run off yet
     };
     struct Air {
@@ -1191,14 +1191,16 @@ private:
                 const float s = met(middle(x, y), 0);
                 if (s < 0) continue;
                 auto& c = m_cells[index(x, y)];
-                carry(s, c.beads);
+                auto& held = m_carried[bin(s)];
+                held += c.beads;
                 if (c.film > 0) {
-                    const float all = c.film * kCell, holds = m_carried[bin(s)];
-                    const float part = std::min(all, std::max(pushes - holds, 0.f));
-                    carry(s, part);
+                    const float all = c.film * kCell;
+                    const float part = std::min(all, std::max(pushes - held, 0.f));
+                    held += part;
                     m_drained += all - part;
                 }
-                c = {.smear = 1};
+                // Only water gathered by this part of the rubber can leave a track.
+                c = {.smear = glm::smoothstep(0.f, cellHolds, held)};
                 if (!m_wiped.empty()) m_wiped[index(x, y)] = m_time;
             }
         // The water in front of it runs down along the rubber and leaves it at the foot.

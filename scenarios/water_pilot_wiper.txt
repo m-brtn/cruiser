@@ -58,13 +58,17 @@ tap O
 wait .1
 expect wipers == 0
 until wiper_way == 0 3
-# A sea over the bow wets the glass and leaves it by itself.
+# Check the amount on arrival and the area still covered at .8 s, when the film is already draining.
+expect glass_water < .1
+mark time
 set sea_over 2.5
-wait .8
-expect glass_water > .1
+until glass_water > .1 .8
+until d_time >= .8 1
+expect glass_cover > .1
 capture sea.png
 wait 3
 expect glass_water < .1
+expect glass_cover < .02
 # The arms from outside, half way.
 set wiper_placed .5
 set boat_x 150

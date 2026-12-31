@@ -338,6 +338,7 @@ drives on the speedboat when sizing per-engine state and effects.
   - [x] [Let seas run over the sides, the deck and the house of Gale 38](devlog/2026-12-30.md#seas-over-gale-38).
   - [x] **Make the blades work.** Squall 33, Angler, Sport Cruiser and Gale 38 have wipers that work, each from
     [one motion](README.md#water-on-the-windscreen) for the picture and the clearing. No other boat of the fleet is fitted with them.
+    [Dry strokes](scenarios/water_wiper_sound.txt) leave the glass clear. A wet track follows only the part of the blade that carries water.
   - [x] **Prepare the [wiper sounds](assets_src/sounds/CREDITS.md#windscreen-wipers).** All four boats share the approved motor and blade
     sounds for wet and dry glass, inside and outside.
   - [x] **Play the sounds in step with [the blades](src/sections/ScreenWipers.h).** [One source](src/sections/WiperSound.h)

@@ -2011,6 +2011,7 @@ nothing does. Most of the water is off within ten seconds, some drops stay for a
 The wipers sweep the water up, carry it along and leave it at the end of the stroke. There it runs down as a rivulet along each
 side of the wiped field. Off the lower edge it runs in streams. A sea goes the same way: the blade takes it off the glass and the
 strip behind it is clear. While the sea still pours over the glass, the strip closes again within a second.
+Only the wet parts of the blade leave a faint track. A blade sweeping dry glass leaves none.
 
 [`WetPane.h`](src/sections/WetPane.h) follows the water in metres of the pane and knows neither the renderer nor the boat. Every
 cubic millimetre that lands is on the glass, has run off or has dried. [`ScreenWipers.h`](src/sections/ScreenWipers.h) has the motion
@@ -2032,6 +2033,7 @@ These are simplifications and estimates:
 - The angles at which water meets marine glass, its speed on it, the share of the wind that reaches a drop, how long the glass
   stays wet, and the size and speed of the swellings in a rivulet are estimates.
 - A blade carries at most 40 mm³ of a sea to each of its 48 parts and throws the rest off the glass at once, an estimate.
+  The track reaches full strength at 1.1 mm³ per part, the estimated volume of a drop formed from fine beads.
 - How slowly the strip behind a blade closes under a pouring sea is an estimate. The water that would close it at once leaves the glass.
 - How much spray a blow sends onto the glass is an estimate from the water over the bow. The roof visor of Squall 33 shelters nothing yet.
 - The interval rests for four seconds, an estimate. Dealers list the two speeds for a comparable motor.
@@ -2061,7 +2063,8 @@ These are simplifications and estimates:
 
 In scenarios `wipers` sets the pace from 0 to 3, `glass_wet` puts so many mm of water on the glass at once and `wiper_placed` holds
 the blades at a share of their way. `wipers`, `wiper_way`, `glass_drops` and `glass_water` (mm) can be read.
-[`water_wiper_sound`](scenarios/water_wiper_sound.txt) checks playback, the listening position and the wet mix on the boats.
+`glass_bare` is 1 when the glass is ready and all panes are free of visible water and wiper tracks.
+[`water_wiper_sound`](scenarios/water_wiper_sound.txt) checks dry strokes, playback, the listening position and the wet mix on the boats.
 [`wiper_sound`](tests/WiperSoundTests.cpp) listens for the turns in the mix at 24, 60 and 120 frames per second.
 [`isles_cay_rain`](scenarios/isles_cay_rain.txt) takes the Cay 172 from her mooring through the rain and the clouds into the sun.
 

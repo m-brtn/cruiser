@@ -28,10 +28,13 @@ expect wiper_voice == 1
 expect wiper_inside == 1
 expect wiper_gain > .5
 expect wiper_wet < .1
+expect glass_water == 0
+expect glass_bare == 1
 expect d_wiper_starts == 1
 capture dry.png
 until d_wiper_stops == 1 2
 expect wiper_way == 0
+expect glass_bare == 1
 expect wiper_voice == 1
 wait .4
 expect wiper_voice == 0
@@ -84,8 +87,12 @@ set wipers 2
 wait .25
 expect wiper_voice == 1
 expect wiper_inside == 1
+expect wiper_way > .1
+expect glass_bare == 1
+capture angler_dry.png
 set glass_wet .10
 until wiper_wet > .1 1
+expect glass_bare == 0
 set rider_view 2
 wait .2
 expect wiper_inside == 1
@@ -106,6 +113,8 @@ wait .3
 expect wiper_voice == 1
 expect wiper_inside == 1
 expect wiper_gain > 0
+expect wiper_way > .1
+expect glass_bare == 1
 capture sport.png
 
 # Gale 38 has three blades in step. Move between her stations and outside during a run.
@@ -124,6 +133,8 @@ set wipers 3
 wait .25
 expect wiper_voice == 1
 expect wiper_inside == 1
+expect wiper_way > .1
+expect glass_bare == 1
 capture wheelhouse.png
 set rider_view 2
 wait .15

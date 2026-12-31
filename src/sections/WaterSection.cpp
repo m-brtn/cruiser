@@ -7510,6 +7510,10 @@ public:
         if (name == "wiper_stops") return m_wiperSound.stops;
         if (name.starts_with("glass_")) m_glassWork.wait();
         if (name == "glass_surge") return int(m_glassSurge);
+        if (name == "glass_bare")
+            return m_glass.ready() && std::ranges::all_of(m_glass.pane, [](const auto& pane) {
+                       return !pane.there() || pane.water.bare();
+                   });
         if (name == "glass_drops") return double(m_glass.pane[mainPane()].water.drops().size());
         // mm on the pane before the driver, all of its water spread evenly.
         if (name == "glass_water") {

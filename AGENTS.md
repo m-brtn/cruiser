@@ -278,6 +278,8 @@ that version. Only then add it to the catalog.
   the wiped panes after their job finishes. Check both speeds, interval, parking, pause, a change of helm and distance
   with `wiper_sound` and `water_wiper_sound`. Listen from behind the glass and outside, wet and dry.
 - One motion moves the blades and clears the glass. Never clear it by a mask or a timer.
+- A dry blade on dry glass leaves no track. Only the water carried by each part of the blade can leave one, even after
+  the rain stops. Check `glass_bare` during the stroke and at park in `water_wiper_sound`.
 - The blade leaves a clear strip also while a sea still pours over the glass (`WetPane::closes`). When the strip filled up at once,
   the maintainer saw wipers that pass and take nothing away.
 - A sea leaves the glass by itself, wipers or not (`WetPane::drain`). The maintainer rejected a pane that stayed flooded until the

@@ -216,6 +216,9 @@ and `glass_starboard` on either side of a wind reversal. An average can hide a r
 - **Torn splinters in the drops on glass seen from outside.** A drop bends the view to a point far behind the near seat. `wetLook` follows the
   line of sight to the depth it finds there.
 - **A wiper that takes nothing away.** The strip fills up again at once (`WetPane::closes`), or blade and clearing do not share the phase.
+- **A track on dry glass.** In `WetPane::sweep` take the smear from the water carried at that point along the rubber.
+  Try a single drop after the rain. In [water_wiper_sound](../../../scenarios/water_wiper_sound.txt) check `glass_bare`
+  on all four boats during a dry stroke. A smear alone can show even when `glass_water` reads zero.
 - **Wires that stand still, nets of streams, chains of beads.** See [the rules](../../../AGENTS.md#water-on-a-windscreen).
 - **Water that jumps when boats change.** The panes start with what her coat holds. Each boat keeps her own `Coat`.
 
@@ -246,7 +249,7 @@ Measure the frame dry and wet at 1080p in the same session, from astern and from
 
 ```sh
 ctest --preset release -j1 -R '^(boat_water|wet_pane|express_screen|open_screen|cockpit_clearance)$'
-ctest --preset release -j1 -R '^(water_drops|water_wipers|water_squall|water_squall_touch|water_angler_wiper|water_angler_touch|water_pilot_wiper|water_pilot_touch|water_express_wiper|water_express_touch|water_open_screens|isles_squall|isles_glass_surge|isles_glass_storm|water_glass_crosswind|water_glass_lagoon|water_glass_fleet)$'
+ctest --preset release -j1 -R '^(water_drops|water_wipers|water_wiper_sound|water_squall|water_squall_touch|water_angler_wiper|water_angler_touch|water_pilot_wiper|water_pilot_touch|water_express_wiper|water_express_touch|water_open_screens|isles_squall|isles_glass_surge|isles_glass_storm|water_glass_crosswind|water_glass_lagoon|water_glass_fleet)$'
 ```
 
 The second line starts the game. Run one at a time and add the scenarios of the boat at hand. After stage 2 add `isles_slam`.

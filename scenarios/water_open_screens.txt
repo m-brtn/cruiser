@@ -25,12 +25,17 @@ wait 2
 expect glass_drops > 1200
 expect glass_water > .002
 capture jet_rain.png
+# Check the amount on arrival and the area still covered at .8 s, when the film is already draining.
+expect glass_water < .1
+mark time
 set sea_over 2.5
-wait .8
-expect glass_water > .1
+until glass_water > .1 .8
+until d_time >= .8 1
+expect glass_cover > .1
 capture jet_sea.png
 wait 4
 expect glass_water < .1
+expect glass_cover < .02
 set gate_placed 1
 wait .2
 set sea_over 2.5
