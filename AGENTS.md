@@ -370,13 +370,20 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   `python3 -B tools/assets/import_marine_horns.py ../saltmarsh/Library --check`.
   New or revised sounds still need [approval](#sound-approval).
 - Match the route in [MarineHorn.h](src/sections/MarineHorn.h). Keep one voice through a quick repeat
-  so the horn can still be ringing. Stop it on pause and on a change of craft. The first helm is a
-  temporary source until Saltwind supplies mounting points. Check the mounting and switch at each
-  helm when updating a boat. Volume, audible range and cabin attenuation are estimates.
+  so the horn can still be ringing. Stop it on pause and on a change of craft. Volume, audible range
+  and cabin attenuation are estimates.
+- The generator stays dry. All that the scene does to the sound is in [HornField.h](src/sections/HornField.h): one arrival per way,
+  with its own travel time, side and loss of brilliance. The maintainer found the horn flat and apart from the game when it stood in
+  the driver's eye without a distance or an echo, and approved this one. Never put a finished reverb or a recorded echo over it.
+- A new boat needs her row in `MarineHorn::mount`: the mouth of the trumpet and half her width at the helm, measured on her model in the
+  frame of `m_boat.transform`. Six rows are estimates until Saltwind builds a horn there. Check the switch at each helm too.
+- A ship at anchor or a building with a tall upright face near the water goes into `Yard::soundWalls`. New land needs its height
+  and the share that it returns in `WaterSection::hornGround`, which may not ask the sea floor for new sectors.
 - Hold J, D-pad down or **Systems → Horn**. On a boat with a horn, hold the right stick button
   with D-pad up or down for chase zoom. Releasing either button first must leave horn and wipers alone.
   Run `marine_horn`, `water_horn` and both `water_hud_touch` orientations. Listen to a tap, a long blast
-  and quick repeats at each helm, from chase and at a distance. Compare Gale 38's two helms.
+  and quick repeats at each helm, from chase and at a distance. Compare Gale 38's two helms, a wooded shore,
+  the side of the anchored ferry and the open sea. `--audio-capture` records a run without playing it.
 
 ## Onboard cameras
 

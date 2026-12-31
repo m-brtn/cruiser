@@ -5906,6 +5906,64 @@ public:
         return 0.f;
     }
 
+    hornfield::Space hornSpace() const {
+        const auto mount = MarineHorn::mount(m_cruiseIndex);
+        const auto eye = camera.eye();
+        hornfield::Space s;
+        s.boat = m_boat.transform;
+        s.bell = s.boat * glm::vec4(mount.at, 1);
+        s.axis = glm::normalize(glm::mat3(s.boat) * glm::vec3(0, 0, -1));
+        s.aboard = m_riderView && !m_drone;
+        s.cabin = s.aboard ? helmEnclosure(m_model) : 0.f;
+        // The eyes are some 1.4 m over the sole, seated or standing (an estimate).
+        s.sole = (glm::inverse(s.boat) * glm::vec4(eye, 1)).y - 1.4f;
+        s.beam = mount.beam;
+        s.level = m_desc.level;
+        s.water.fill(s.level);
+        if (!s.aboard && eye.y > s.level && s.bell.y > s.level)
+            for (const int side : {0, -1, 1}) {
+                const auto p = hornfield::glint(s.bell, eye, s.level, side);
+                s.water[side < 0 ? 1 : 2 * side] = waterAt({p.x, p.z});
+            }
+        s.waves = m_waves.significantHeight();
+        const auto wind = windAt({s.bell.x, s.level + 10.f, s.bell.z});
+        s.wind = glm::length(glm::vec2(wind.x, wind.z));
+        s.time = float(std::fmod(sectionTime, 3600.));
+        if (m_survey) s.walls = m_yard.soundWalls();
+        return s;
+    }
+
+    // The land for the echo of a horn. Shares thrown back are estimates: rock most, a wood and grass little. Out among
+    // the keys ask their outlines, since the sea floor would survey each sector that a ray crosses.
+    hornfield::Ground hornGround(glm::vec2 p) const {
+        if (m_survey) {
+            const float h = m_survey->height(p) - m_desc.level;
+            if (h < .3f) return {h, 0};
+            const auto plants = m_survey->plantsAt(p);
+            const float canopy = plants.x * m_survey->natureAt(p).y * bay::Survey::tallest;
+            return {h + canopy, glm::mix(glm::mix(.25f, .30f, plants.x), .8f, plants.z)};
+        }
+        if (!openSea()) {
+            const float h = groundAt(p).height - m_desc.level;
+            return {h > 1.5f ? h + 4.f : h, .25f};
+        }
+        const auto on = [&](const strategy::Cay& cay) {
+            const glm::vec2 d = p - cay.centre;
+            const float c = std::cos(cay.angle), s = std::sin(cay.angle);
+            return cay.inland({c * d.x + s * d.y, c * d.y - s * d.x});
+        };
+        float inland = -100.f;
+        const auto& islands = archipelago().islands;
+        if (std::max(std::abs(p.x), std::abs(p.y)) < sectorSize) {
+            for (std::size_t i = 0; i < strategy::keys.size(); ++i) inland = std::max(inland, on(islands[i]));
+        } else {
+            const auto [x, z] = sectorAt(p);
+            if (const int id = archipelago().islandAt(x, z); id >= 0) inland = on(islands[id]);
+        }
+        // Palms of seven to nine metres stand behind the beach.
+        return {.135f * inland + 7.f * glm::smoothstep(3.f, 9.f, inland), .25f};
+    }
+
     void updateVehicleAudio(audio::AudioSystem& mix, float dt) {
         if (m_resetWaterAudio) {
             // Different hulls can use the same voice slot and even the same profile.
@@ -5984,12 +6042,8 @@ public:
                                      : aboardBoat ? boatVelocity(*this)
                                                   : glm::vec3(0)});
         if (freeHelm() && atHelm && MarineHorn::available(m_cruiseIndex)) {
-            // Estimated source at the first helm until Saltwind supplies mounting points.
-            const auto& helm = helmViews().front();
-            const auto origin = helm.driver ? helm.driver->eye : helm.overview.eye;
-            const glm::vec3 at = m_boat.transform * glm::vec4(origin, 1);
-            m_horn.update(mix, m_cruiseIndex, m_hornPressed, at, boatVelocity(*this),
-                          m_riderView && !m_drone ? helmEnclosure(m_model) : 0.f);
+            m_horn.update(mix, m_cruiseIndex, m_hornPressed, [&] { return hornSpace(); },
+                          [&](glm::vec2 p) { return hornGround(p); });
         } else {
             m_horn.silence(mix);
         }
@@ -7537,6 +7591,11 @@ public:
         if (name == "horn_held") return m_horn.held;
         if (name == "horn_starts") return m_horn.starts;
         if (name == "horn_gain") return m_horn.gain;
+        if (name == "horn_sounding") return m_horn.playing(); // with its last echoes
+        if (name == "horn_distance") return m_horn.arrivals[hornfield::Direct].path;
+        if (name == "horn_water") return m_horn.level(hornfield::Surface, hornfield::Sole);
+        if (name == "horn_walls") return m_horn.level(hornfield::Walls, hornfield::Shore);
+        if (name == "horn_shores") return m_horn.level(hornfield::Shore, hornfield::Count);
         if (name == "horn_stage") return m_horn.stage();
         if (name == "ignition") return !m_keyOff;
         if (name == "engines_running")

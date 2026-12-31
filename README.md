@@ -2297,10 +2297,17 @@ The [horns](src/sections/MarineHorn.h) use Saltwind's [live generator](assets_sr
 of electric trumpets, the compressor on Squall 33 and the gas horn on a sailboat.
 Each press works the same horn, even if the previous blast is still dying away.
 
-For now the sound follows the first helm. The actual mounting points still need to be
-checked in Saltwind. Loudness, range and the reduction inside a cabin are estimates.
-The `marine_horn` and [`water_horn`](scenarios/water_horn.txt) checks cover the profiles
-and playback. Listening comparisons aboard each boat and at a distance are still open.
+The blast starts at the trumpet and [reaches you by every way there is](src/sections/HornField.h):
+straight through the air, off the moving water, off the deck and sides of your boat, off the ships at
+anchor and the yard's sheds, and back from the shores in view. Try it at the home berth in Great Bay,
+beside the anchored ferry and out at sea, where nothing answers. The horn is brighter from ahead than from
+behind, and its pitch shifts as you move towards it or away. In a closed cabin it is quieter and muffled.
+
+The trumpets of Sport Cruiser, Gale 38, Angler and Squall 33 are placed from their models. The other
+six models show no horn yet, so their positions are estimates. So are the range, the share of sound that rock,
+trees and grass return, and the loudness. An echo is louder beside the blast than in nature. At its
+true level it would be lost under the water.
+The `marine_horn` and [`water_horn`](scenarios/water_horn.txt) checks cover the profiles, the echoes and playback.
 
 ### Listen to the fleet
 

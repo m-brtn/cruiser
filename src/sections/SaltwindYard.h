@@ -2,6 +2,7 @@
 
 // Saltwind's first town block. The yard faces east. Its plan uses the
 // middle of the quay at mean water, X to the north, Z out into the bay.
+#include "HornField.h"
 #include "WarpGuide.h"
 
 #include <quench/render/SceneAssets.h>
@@ -12,6 +13,7 @@
 #include <array>
 #include <map>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -103,6 +105,8 @@ public:
         float inSight(glm::vec3 eye, glm::vec3 lamp) const;
     };
     const auto& workshops() const { return shops; }
+    // What throws a horn back: both sides of the ships in the roadstead and the fronts of the sheds.
+    std::span<const hornfield::Wall> soundWalls() const { return mirrors; }
     int pools = 0, workLights = 0;
     int shadowPools = 0;
     float floodlights = 0.f;
@@ -173,6 +177,7 @@ private:
     std::optional<Block> slip;
     std::vector<Lamp> lamps;
     std::vector<Workshop> shops;
+    std::vector<hornfield::Wall> mirrors;
     std::vector<float> weights;
     float poolReach = 0.f, shopReach = 0.f;
     int waiting = 0;

@@ -21,6 +21,10 @@ wait 1
 expect horn_held == 1
 expect d_horn_starts == 1
 expect horn_gain > 0
+# From the chase camera the sea answers with the trumpets and the shores of the lagoon follow.
+expect horn_distance > 6
+expect horn_water > .05
+expect horn_shores > .01
 audio_measure .5 300 340
 expect audio_freq > 317
 expect audio_freq < 323
@@ -56,6 +60,9 @@ until d_horn_starts == 3 1
 until horn_stage == 3 1
 expect horn_held == 0
 until horn_stage == 0 1
+# The trumpets are silent and their echo is still on its way.
+expect horn_sounding == 1
+until horn_sounding == 0 12
 expect d_horn_starts == 3
 mouse 50% 50%
 
@@ -72,10 +79,13 @@ mark horn_starts
 gamepad button dpdown down
 until horn_stage == 2 1
 expect horn_gain > 0
-expect horn_gain < .5
+expect horn_gain < .3
+expect horn_distance < 4
 set rider_view 3
 wait .2
-expect horn_gain > .6
+expect horn_gain > .34
+expect horn_distance > 3
+expect horn_distance < 5
 expect horn_held == 1
 expect d_horn_starts == 1
 gamepad button dpdown up

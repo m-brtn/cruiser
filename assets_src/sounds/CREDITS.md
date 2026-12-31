@@ -32,7 +32,8 @@ The installation choices, response times, timbre and relative listening levels a
 
 [MarineHorn.h](../../src/sections/MarineHorn.h) plays the unmodified 48 kHz mono generator with the bench's
 profiles and seeds. A second press can reopen a valve while the bells are still ringing.
-Quench places the source on the boat. The mix estimates cabin attenuation and audible range.
+[HornField.h](../../src/sections/HornField.h) carries it from the trumpet to the ear, with the echoes of the scene.
+The mix estimates cabin attenuation and audible range.
 Run `python3 -B tools/assets/import_marine_horns.py ../saltmarsh/Library --check` to compare the exported
 headers with Saltwind. Omit `--check` to refresh them.
 

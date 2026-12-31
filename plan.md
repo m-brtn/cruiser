@@ -175,12 +175,17 @@ drives on the speedboat when sizing per-engine state and effects.
   - [ ] **Check each installation against makers' manuals.** Compare pitch and loudness for the boat's length with
     [COLREGS Annex III](https://www.ecfr.gov/current/title-33/chapter-I/subchapter-E/part-86).
     Any change of sound needs [approval](AGENTS.md#sound-approval).
-  - [ ] **Find or fit it on the model.** Saltwind already has a trumpet on Squall 33's roof and on Gale 38's flybridge, and a
-    horn grille by Bowrider's helm. Check the other boats and add what is missing there, with its button at each helm.
-  - [ ] **Move the sound to the actual mount.** The source follows the first helm for now.
-    Volume, range and the reduction in a closed cabin are estimates.
+  - [x] **Let the horn sound through the scene.** It leaves the trumpet and comes back from the water, the boat, the ships at
+    anchor, the yard and the shores. [How it works](README.md#boat-horns)
+  - [ ] **Find or fit it on the model.** Saltwind has trumpets on Sport Cruiser, Gale 38, Angler and Squall 33. Fit one on Bowrider,
+    Jet 190, the motor yacht and Thunder and give the two sailing boats a gas horn to hold. Add the button at each helm, then replace
+    the estimated places in `MarineHorn::mount`.
   - [ ] **Listen** to a tap, a long blast and quick repeats from both views at each helm, from chase and from another boat.
     Later, traffic could answer or give the signals of COLREGS Rule 34 when it turns or goes astern.
+  - [ ] **A tanker's horn.** The maintainer approved the voice from two clips, 250 m off and 1.4 km across Great Bay. There is no
+    tanker in the game yet. Add the voice to Saltwind's horn bench when one is built, and send it through the same `HornField.h`:
+    `{Air, 90, 0, 288, 640, .92f, 1.06f, 1.7f, 640.f, .068f, .212f, 2207431951u}`, the whistle 38 m over the water and 3.4 times
+    the gain of a boat's horn. The 90 Hz are those of [Supertyfon MKT 150/90](https://stahl-tranberg.com/?p=6405) for ships of 200 m and more.
 
   [Profile checks](tests/MarineHornTests.cpp) · [Playback](scenarios/water_horn.txt) · [Horn rules](AGENTS.md#boat-horns)
 
