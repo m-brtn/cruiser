@@ -36,24 +36,36 @@ float lumps(glm::vec2 p) {
 
 // The water hides everything below.
 constexpr float deepest = -58.f;
+// The wall at a tile's rim that hides the gap to a neighbour of another level (m).
+float skirtOf(float cell, float error) { return .6f + .22f * cell + .5f * error; }
+} // namespace
+
+namespace {
+struct SurveyHeader {
+    char magic[8];
+    std::int32_t size, half;
+    float west, north, cell, unit;
+};
+static_assert(sizeof(SurveyHeader) == 32 && std::endian::native == std::endian::little);
 } // namespace
 
 std::shared_ptr<const Survey> Survey::load() {
-    auto file = fs::readAsset(path);
+    const auto file = fs::readAsset(path);
     if (!file) return {};
-    const auto* bytes = reinterpret_cast<const std::uint8_t*>(file->data());
-    struct Header {
-        char magic[8];
-        std::int32_t size, half;
-        float west, north, cell, unit;
-    } h;
-    static_assert(sizeof(Header) == 32 && std::endian::native == std::endian::little);
-    if (file->size() < sizeof h) return {};
+    return parse({reinterpret_cast<const std::uint8_t*>(file->data()), file->size()});
+}
+
+// SURVEY01 comes from the generator. SURVEY02 has a fourth plane with what was sown by hand.
+std::shared_ptr<Survey> Survey::parse(std::span<const std::uint8_t> file, const char* name) {
+    const auto* bytes = file.data();
+    SurveyHeader h;
+    if (file.size() < sizeof h) return {};
     std::memcpy(&h, bytes, sizeof h);
-    const auto n = std::size_t(h.size) * std::size_t(h.size), m = std::size_t(h.half) * std::size_t(h.half);
-    if (std::memcmp(h.magic, "SURVEY01", 8) || h.size < 16 || h.size > 8192 || h.half * 2 != h.size ||
-        file->size() != sizeof h + 2 * n + 8 * m) {
-        log::warning("demo", "{}: not a survey", path);
+    const bool sown = !std::memcmp(h.magic, "SURVEY02", 8);
+    const bool sane = (sown || !std::memcmp(h.magic, "SURVEY01", 8)) && h.size >= 16 && h.size <= 8192 && h.half * 2 == h.size;
+    const auto n = sane ? std::size_t(h.size) * std::size_t(h.size) : 0, m = n / 4;
+    if (!sane || file.size() != sizeof h + 2 * n + (sown ? 12 : 8) * m) {
+        log::warning("demo", "{}: not a survey", name);
         return {};
     }
     auto s = std::make_shared<Survey>();
@@ -70,7 +82,28 @@ std::shared_ptr<const Survey> Survey::load() {
     std::memcpy(s->heights.data(), bytes, 2 * n);
     std::memcpy(s->plants.data(), bytes + 2 * n, 4 * m);
     std::memcpy(s->nature.data(), bytes + 2 * n + 4 * m, 4 * m);
+    if (sown) {
+        s->sown.resize(m);
+        std::memcpy(s->sown.data(), bytes + 2 * n + 8 * m, 4 * m);
+    }
     return s;
+}
+
+std::vector<std::uint8_t> Survey::write() const {
+    const bool more = std::ranges::any_of(sown, [](glm::u8vec4 s) { return s != glm::u8vec4(0); });
+    SurveyHeader h{.magic = {'S', 'U', 'R', 'V', 'E', 'Y', '0', more ? '2' : '1'},
+                   .size = size, .half = half, .west = west, .north = north, .cell = cell, .unit = unit};
+    std::vector<std::uint8_t> bytes(sizeof h);
+    std::memcpy(bytes.data(), &h, sizeof h);
+    const auto add = [&](const auto& plane) {
+        const auto* first = reinterpret_cast<const std::uint8_t*>(plane.data());
+        bytes.insert(bytes.end(), first, first + plane.size() * sizeof(plane[0]));
+    };
+    add(heights);
+    add(plants);
+    add(nature);
+    if (more) add(sown);
+    return bytes;
 }
 
 namespace {
@@ -126,7 +159,7 @@ float Survey::ground(glm::vec2 p) const {
 }
 
 GreatBay::GreatBay(Scene& scene, JobSystem& jobs, std::shared_ptr<const Survey> survey)
-    : m_scene(scene), m_jobs(jobs), m_survey(std::move(survey)) {
+    : m_scene(scene), m_jobs(jobs), m_survey(std::move(survey)), m_latest(std::make_shared<Latest<Survey>>(m_survey)) {
     m_stream.emplace(scene, jobs, MeshStream::Settings{.preload = 20, .keep = 60, .maxPending = 12,
                                                        .uploadBytes = 5u << 20});
 }
@@ -137,69 +170,70 @@ GreatBay::~GreatBay() {
         if (auto& t = tile(at); t.instance) m_scene.removeInstance(t.instance);
 }
 
-// Height range and error of every tile, from the survey's samples.
-void GreatBay::measure() {
+// Height range and error of a tile, from the survey's samples.
+GreatBay::Tile GreatBay::measured(int x, int z) const {
     const Survey& s = *m_survey;
+    const int step = s.size / across(levels - 1); // samples across the smallest tile
+    float low = 1e9f, high = -1e9f, rock = 0;
+    for (int j = -1; j <= step; ++j)
+        for (int i = -1; i <= step; ++i) {
+            const float h = s.sample(x * step + i, z * step + j);
+            low = std::min(low, h);
+            high = std::max(high, h);
+        }
+    for (int j = 0; j < step / 2; ++j)
+        for (int i = 0; i < step / 2; ++i)
+            rock += float(s.plants[std::size_t((z * step / 2 + j) * s.half + x * step / 2 + i)].z);
+    rock /= 255.f * float(step * step / 4);
+    // The lumps at one and two metres, high enough to show on rock before they do on grass.
+    return {.low = low - 1.f, .high = high + 1.f, .error = high < -14.f ? .05f : .06f + .25f * rock};
+}
+
+GreatBay::Tile GreatBay::measured(int level, int x, int z) const {
+    const Survey& s = *m_survey;
+    const int side = across(level), coarse = std::max(1, 8 >> level); // samples in a cell of this level
+    Tile t{.low = 1e9f, .high = -1e9f};
+    float below = 0;
+    for (int k = 0; k < 4; ++k) {
+        const auto& c = m_tiles[std::size_t(level + 1)][std::size_t((2 * z + k / 2) * 2 * side + 2 * x + k % 2)];
+        t.low = std::min(t.low, c.low);
+        t.high = std::max(t.high, c.high);
+        below = std::max(below, c.error);
+    }
+    const int span = s.size / side;
+    double sum = 0;
+    if (coarse > 1) {
+        for (int j = 0; j < span; j += coarse)
+            for (int i = 0; i < span; i += coarse) {
+                const int u = x * span + i, v = z * span + j;
+                const float a = s.sample(u, v), b = s.sample(u + coarse, v), c = s.sample(u, v + coarse),
+                            d = s.sample(u + coarse, v + coarse);
+                for (int q = 0; q < coarse; ++q)
+                    for (int p = 0; p < coarse; ++p) {
+                        const float f = float(p) / float(coarse), g = float(q) / float(coarse);
+                        const float h = s.sample(u + p, v + q);
+                        // Where the sea hides the ground its shape matters little.
+                        const float e = (h - glm::mix(glm::mix(a, b, f), glm::mix(c, d, f), g)) * (h < -12.f ? .25f : 1.f);
+                        sum += double(e * e);
+                    }
+            }
+    }
+    const float spread = 2.6f * float(std::sqrt(sum / double(span * span)));
+    t.error = std::max(spread + 1.6f * below, below);
+    return t;
+}
+
+void GreatBay::measure() {
     constexpr int finest = levels - 1;
-    const int n = across(finest), step = s.size / n; // samples across the smallest tile
     for (int level = 0; level < levels; ++level)
         m_tiles[std::size_t(level)].assign(std::size_t(across(level)) * std::size_t(across(level)), {});
-    auto rows = m_jobs.parallelFor("Bay tiles", std::uint32_t(n), 4, [&](std::uint32_t begin, std::uint32_t end) {
-        for (int z = int(begin); z < int(end); ++z)
-            for (int x = 0; x < n; ++x) {
-                float low = 1e9f, high = -1e9f, rock = 0;
-                for (int j = -1; j <= step; ++j)
-                    for (int i = -1; i <= step; ++i) {
-                        const float h = s.sample(x * step + i, z * step + j);
-                        low = std::min(low, h);
-                        high = std::max(high, h);
-                    }
-                for (int j = 0; j < step / 2; ++j)
-                    for (int i = 0; i < step / 2; ++i)
-                        rock += float(s.plants[std::size_t((z * step / 2 + j) * s.half + x * step / 2 + i)].z);
-                rock /= 255.f * float(step * step / 4);
-                // The lumps at one and two metres, high enough to show on rock before they do on grass.
-                m_tiles[finest][std::size_t(z * n + x)] = {.low = low - 1.f, .high = high + 1.f,
-                                                           .error = high < -14.f ? .05f : .06f + .25f * rock};
-            }
-    });
-    m_jobs.wait(rows);
-    for (int level = finest - 1; level >= 0; --level) {
-        const int side = across(level), coarse = std::max(1, 8 >> level); // samples in a cell of this level
-        auto job = m_jobs.parallelFor("Bay errors", std::uint32_t(side), 1, [&](std::uint32_t begin, std::uint32_t end) {
+    for (int level = finest; level >= 0; --level) {
+        const int side = across(level);
+        auto job = m_jobs.parallelFor("Bay tiles", std::uint32_t(side), level == finest ? 4 : 1,
+                                      [&](std::uint32_t begin, std::uint32_t end) {
             for (int z = int(begin); z < int(end); ++z)
-                for (int x = 0; x < side; ++x) {
-                    Tile t{.low = 1e9f, .high = -1e9f};
-                    float below = 0;
-                    for (int k = 0; k < 4; ++k) {
-                        const auto& c = m_tiles[std::size_t(level + 1)][std::size_t((2 * z + k / 2) * 2 * side + 2 * x + k % 2)];
-                        t.low = std::min(t.low, c.low);
-                        t.high = std::max(t.high, c.high);
-                        below = std::max(below, c.error);
-                    }
-                    const int span = s.size / side;
-                    double sum = 0;
-                    if (coarse > 1) {
-                        for (int j = 0; j < span; j += coarse)
-                            for (int i = 0; i < span; i += coarse) {
-                                const int u = x * span + i, v = z * span + j;
-                                const float a = s.sample(u, v), b = s.sample(u + coarse, v),
-                                            c = s.sample(u, v + coarse), d = s.sample(u + coarse, v + coarse);
-                                for (int q = 0; q < coarse; ++q)
-                                    for (int p = 0; p < coarse; ++p) {
-                                        const float f = float(p) / float(coarse), g = float(q) / float(coarse);
-                                        const float h = s.sample(u + p, v + q);
-                                        // Where the sea hides the ground its shape matters little.
-                                        const float e = (h - glm::mix(glm::mix(a, b, f), glm::mix(c, d, f), g)) *
-                                                        (h < -12.f ? .25f : 1.f);
-                                        sum += double(e * e);
-                                    }
-                            }
-                    }
-                    const float spread = 2.6f * float(std::sqrt(sum / double(span * span)));
-                    t.error = std::max(spread + 1.6f * below, below);
-                    m_tiles[std::size_t(level)][std::size_t(z * side + x)] = t;
-                }
+                for (int x = 0; x < side; ++x)
+                    m_tiles[std::size_t(level)][std::size_t(z * side + x)] = level == finest ? measured(x, z) : measured(level, x, z);
         });
         m_jobs.wait(job);
     }
@@ -284,25 +318,26 @@ float sunOver(const Survey& s, glm::vec2 p, float h, glm::vec2 toward, float ris
     }
     return glm::smoothstep(-.012f, .012f, rise - skyline);
 }
+
+// The textures of the ground: slopes, open sky and crowns at the survey's own cells, the soil in cells twice as long.
+glm::u8vec4 shapeAt(const Survey& s, int x, int z) {
+    const float dx = s.sample(x - 1, z) - s.sample(x + 1, z), dz = s.sample(x, z - 1) - s.sample(x, z + 1);
+    const glm::vec3 n = glm::normalize(glm::vec3(dx, 2.f * s.cell, dz));
+    const auto k = std::size_t(z / 2) * std::size_t(s.half) + std::size_t(x / 2);
+    return {byteOf(n.x * .5f + .5f), byteOf(n.z * .5f + .5f), s.nature[k].w, s.plants[k].x};
+}
+glm::u8vec4 soilAt(const Survey& s, std::size_t k) { return {s.plants[k].z, s.plants[k].w, s.nature[k].x, s.nature[k].z}; }
 } // namespace
 
 Result<void> GreatBay::init(SurfaceId ground, TextureId patterns, const View& view) {
     const Survey& s = *m_survey;
     measure();
-    // Slopes, open sky and crowns at the survey's own cells.
     std::vector<glm::u8vec4> shape(s.heights.size()), soil(s.plants.size());
     auto job = m_jobs.parallelFor("Bay slopes", std::uint32_t(s.size), 16, [&](std::uint32_t begin, std::uint32_t end) {
         for (int z = int(begin); z < int(end); ++z)
-            for (int x = 0; x < s.size; ++x) {
-                const float dx = s.sample(x - 1, z) - s.sample(x + 1, z), dz = s.sample(x, z - 1) - s.sample(x, z + 1);
-                const glm::vec3 n = glm::normalize(glm::vec3(dx, 2.f * s.cell, dz));
-                const auto k = std::size_t(z / 2) * std::size_t(s.half) + std::size_t(x / 2);
-                shape[std::size_t(z) * std::size_t(s.size) + std::size_t(x)] = {
-                    byteOf(n.x * .5f + .5f), byteOf(n.z * .5f + .5f), s.nature[k].w, s.plants[k].x};
-            }
+            for (int x = 0; x < s.size; ++x) shape[std::size_t(z) * std::size_t(s.size) + std::size_t(x)] = shapeAt(s, x, z);
     });
-    for (std::size_t k = 0; k < soil.size(); ++k)
-        soil[k] = {s.plants[k].z, s.plants[k].w, s.nature[k].x, s.nature[k].z};
+    for (std::size_t k = 0; k < soil.size(); ++k) soil[k] = soilAt(s, k);
     m_jobs.wait(job);
     const auto add = [&](TextureId& id, const std::vector<glm::u8vec4>& pixels, int side, const char* name) -> Result<void> {
         auto t = m_scene.addTexture(TextureData{std::uint32_t(side), std::uint32_t(side), bytesOf(pixels), false, true, name});
@@ -330,6 +365,11 @@ Result<void> GreatBay::init(SurfaceId ground, TextureId patterns, const View& vi
 void GreatBay::shade(const View& view) {
     if (m_shadeJob) {
         if (!m_shadeJob->done()) return;
+        if (m_version) {
+            // The plants may have changed since the job read them. Only the sun is new.
+            for (std::size_t k = 0; k < m_growths.size(); ++k) m_growths[k].w = m_shadeResult->growth[k].w;
+            m_shadeResult->growth = m_growths;
+        }
         (void)m_scene.setTexture(m_growth, TextureData{std::uint32_t(m_survey->half), std::uint32_t(m_survey->half),
                                                        bytesOf(m_shadeResult->growth), false, true, "bay growth"});
         m_shadeJob.reset();
@@ -368,14 +408,23 @@ bool GreatBay::visit(Place at, const View& view, float need) {
     const glm::vec2 corner = glm::vec2(m_survey->west, m_survey->north) + side * glm::vec2(at.x, at.z);
     const glm::vec3 low(corner.x, view.level + t.low, corner.y), high(corner.x + side, view.level + t.high, corner.y + side);
     const float distance = std::max(1.f, glm::distance(view.eye, glm::clamp(view.eye, low, high)));
-    if (!t.mesh)
-        t.mesh = m_stream->add([survey = m_survey, corner, side, skirt = .6f + .22f * side / cells + .5f * t.error] {
+    const auto add = [&] {
+        if (!t.skirt) t.skirt = std::make_shared<std::atomic<float>>(skirtOf(side / cells, t.error));
+        return m_stream->add([survey = m_latest, corner, side, skirt = t.skirt] {
             std::vector<MeshStream::Part> parts;
-            parts.push_back({.data = tileMesh(*survey, corner, side, cells, skirt)});
+            parts.push_back({.data = tileMesh(*survey->get(), corner, side, cells, skirt->load())});
             return parts;
         });
+    };
+    if (!t.mesh.shown) t.mesh.shown = add();
     // The coarse tiles come first, they stand in for all others.
-    m_stream->request(t.mesh, -need - (at.level < 2 ? 1e6f : 0.f));
+    const float first = -need - (at.level < 2 ? 1e6f : 0.f);
+    m_stream->request(t.mesh.shown, first);
+    if (t.mesh.renew(*m_stream, first, m_version, add) && t.instance) {
+        m_scene.removeInstance(t.instance);
+        place(at, view);
+    }
+    if (t.mesh.built != t.mesh.wanted && t.instance) ++m_renewing;
     // A beach shows a change of its waterline long before a hill shows one of its height.
     const bool strand = t.low < 1.5f && t.high > -2.f;
     const float pixels = t.error * view.pixelScale / distance * (strand ? 2.2f : 1.f);
@@ -387,7 +436,7 @@ bool GreatBay::visit(Place at, const View& view, float need) {
         if (whole) return true;
         m_drawn.resize(mark);
     }
-    if (m_stream->meshes(t.mesh).empty()) {
+    if (m_stream->meshes(t.mesh.shown).empty()) {
         ++m_waiting;
         return false;
     }
@@ -395,24 +444,85 @@ bool GreatBay::visit(Place at, const View& view, float need) {
     return true;
 }
 
-void GreatBay::show(Place at, const View& view) {
+void GreatBay::place(Place at, const View& view) {
     Tile& t = tile(at);
-    t.frame = m_frame;
-    if (t.instance) return;
     const bool sea = t.low < 4.f && t.high > -40.f;
-    t.instance = m_scene.addInstance({.mesh = m_stream->meshes(t.mesh).front(),
+    t.instance = m_scene.addInstance({.mesh = m_stream->meshes(t.mesh.shown).front(),
                                       .material = m_ground,
                                       .transform = glm::translate(glm::mat4(1), glm::vec3(0, view.level, 0)),
                                       .custom = glm::vec4(sideOf(at.level) / cells, 0, 0, 0),
                                       .castsShadows = t.high > .5f,
                                       .waterBed = sea});
+}
+
+void GreatBay::show(Place at, const View& view) {
+    Tile& t = tile(at);
+    t.frame = m_frame;
+    if (t.instance) return;
+    place(at, view);
     m_live.push_back(at);
+}
+
+void GreatBay::refresh(std::shared_ptr<const Survey> survey, const Area& area, bool done) {
+    m_survey = std::move(survey);
+    m_latest->set(m_survey);
+    const Survey& s = *m_survey;
+    const auto side = std::size_t(s.size), half = std::size_t(s.half);
+    if (!m_version++) {
+        m_shapes.resize(side * side);
+        m_soils.resize(half * half);
+        m_growths.resize(half * half);
+        for (std::size_t k = 0; k < m_shapes.size(); ++k) m_shapes[k] = shapeAt(s, int(k % side), int(k / side));
+        for (std::size_t k = 0; k < m_soils.size(); ++k) {
+            m_soils[k] = soilAt(s, k);
+            m_growths[k] = {s.plants[k].x, s.plants[k].y, s.nature[k].y, 255};
+        }
+        done = true; // for the sun, which only the texture has so far. Call it once ahead of the first stroke
+    }
+    if (!area.empty()) {
+        // The smoothing between the samples and the slopes reach two samples further.
+        const Area wide = area.grown(3.f * s.cell);
+        const glm::vec2 origin(s.west, s.north);
+        for (int level = levels - 1; level >= 0; --level) {
+            const float length = sideOf(level);
+            const int most = across(level) - 1;
+            const auto low = glm::clamp(glm::ivec2(glm::floor((wide.low - origin) / length)), glm::ivec2(0), glm::ivec2(most));
+            const auto high = glm::clamp(glm::ivec2(glm::floor((wide.high - origin) / length)), glm::ivec2(0), glm::ivec2(most));
+            for (int z = low.y; z <= high.y; ++z)
+                for (int x = low.x; x <= high.x; ++x) {
+                    const Tile now = level == levels - 1 ? measured(x, z) : measured(level, x, z);
+                    Tile& t = tile({level, x, z});
+                    t.low = now.low;
+                    t.high = now.high;
+                    t.error = now.error;
+                    t.mesh.wanted = m_version;
+                    if (t.skirt) t.skirt->store(skirtOf(length / cells, t.error));
+                }
+        }
+        const auto low = glm::clamp(glm::ivec2(glm::floor((wide.low - origin) / s.cell)), glm::ivec2(0), glm::ivec2(s.size - 1));
+        const auto high = glm::clamp(glm::ivec2(glm::ceil((wide.high - origin) / s.cell)), glm::ivec2(0), glm::ivec2(s.size - 1));
+        for (int z = low.y; z <= high.y; ++z)
+            for (int x = low.x; x <= high.x; ++x) m_shapes[std::size_t(z) * side + std::size_t(x)] = shapeAt(s, x, z);
+        for (int z = low.y / 2; z <= high.y / 2; ++z)
+            for (int x = low.x / 2; x <= high.x / 2; ++x) {
+                const auto k = std::size_t(z) * half + std::size_t(x);
+                m_soils[k] = soilAt(s, k);
+                m_growths[k] = {s.plants[k].x, s.plants[k].y, s.nature[k].y, m_growths[k].w};
+            }
+        const auto set = [&](TextureId id, const std::vector<glm::u8vec4>& pixels, std::size_t across, const char* name) {
+            (void)m_scene.setTexture(id, TextureData{std::uint32_t(across), std::uint32_t(across), bytesOf(pixels), false, true, name});
+        };
+        set(m_shape, m_shapes, side, "bay slopes");
+        set(m_soil, m_soils, half, "bay soil");
+        set(m_growth, m_growths, half, "bay growth");
+    }
+    if (done) m_shadeSun = glm::vec3(0); // shade() starts anew
 }
 
 void GreatBay::update(const View& view) {
     ++m_frame;
     m_drawn.clear();
-    m_waiting = 0;
+    m_waiting = m_renewing = 0;
     for (int z = 0; z < roots; ++z)
         for (int x = 0; x < roots; ++x) (void)visit({0, x, z}, view, 0);
     for (const auto at : m_drawn) show(at, view);

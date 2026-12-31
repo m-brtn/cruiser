@@ -487,10 +487,14 @@ quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND NOT CMAKE_CROSSCOMPILING)
     include(studio/Studio.cmake)
+    include(editor/Editor.cmake)
 endif()
 
 if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     enable_testing()
+    if(TARGET island_map_tests)
+        add_test(NAME island_map COMMAND island_map_tests "${CMAKE_CURRENT_SOURCE_DIR}/assets_src")
+    endif()
     add_test(NAME model_integrity COMMAND cruiser_pack_models
         "${raw_dir}" "${bundle_dir}" "${model_index}" "${profile}" "${finish_dir}" --verify)
     add_test(NAME model_staging COMMAND ${CMAKE_COMMAND} -P "${CMAKE_CURRENT_SOURCE_DIR}/tests/StageTests.cmake")

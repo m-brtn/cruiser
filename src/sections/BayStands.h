@@ -25,6 +25,8 @@ public:
     quench::Result<void> init(quench::render::SurfaceId plants, TextureId growth, const Texture& texture);
     // fresher: what a passing shower makes of the wind (BayShowers.h).
     void update(const View& view, const quench::weather::Weather& weather, float fresher, float dt);
+    // Map editor: the ground or the plants have changed inside this area.
+    void refresh(std::shared_ptr<const Survey> survey, std::shared_ptr<const Flora> flora, const Area& area);
     int standing() const { return m_standing; }
     // Once, after init().
     std::vector<Solid> takeSolids() { return std::move(m_solids); }
@@ -53,6 +55,7 @@ private:
         glm::vec2 ground{}; // that its roots follow
         glm::vec3 scale{1};
         float half = 0, height = 0, yaw = 0, lot = 0;
+        int square = -1; // of a landmark
         float fine = -1, medium = -1; // shares of level 1, and of levels 1 and 2 together
         quench::weather::TreeWind sway{};
         unsigned kind = 0;
@@ -69,7 +72,7 @@ private:
         bool shows = false; // any model
     };
     void raise(int x, int z);
-    void setLandmarks();
+    void setLandmarks(int x, int z); // of a square
     void clear(Stand& stand);
     void clear(Near& plant);
     void show(Near& plant, int level, float cover, bool finer, glm::vec4 motion, const View& view);

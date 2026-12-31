@@ -22,26 +22,57 @@ bool Flora::modelOnly(const Record& r) const {
            (model.name.starts_with("rock-boulder") && gulls::supportsPerch(plant(r).at - Yard::quay));
 }
 
+namespace {
+struct FloraHeader {
+    char magic[8];
+    std::int32_t models, squares, plants, spare;
+    float west, north, side, sizeUnit;
+};
+struct Entry {
+    char name[24];
+    float centre, half, reach, height;
+};
+static_assert(sizeof(FloraHeader) == 40 && sizeof(Entry) == 40 && sizeof(Flora::Record) == 8);
+} // namespace
+
 std::shared_ptr<const Flora> Flora::load() {
-    auto file = fs::readAsset(path);
+    const auto file = fs::readAsset(path);
     if (!file) return {};
-    struct Header {
-        char magic[8];
-        std::int32_t models, squares, plants, spare;
-        float west, north, side, sizeUnit;
-    } h;
-    struct Entry {
-        char name[24];
-        float centre, half, reach, height;
+    auto f = parse({reinterpret_cast<const std::uint8_t*>(file->data()), file->size()});
+    if (f) f->clearSummits();
+    return f;
+}
+
+std::vector<std::uint8_t> Flora::write() const {
+    const FloraHeader h{.magic = {'P', 'L', 'A', 'N', 'T', 'S', '0', '1'}, .models = std::int32_t(models.size()),
+                        .squares = squares, .plants = std::int32_t(records.size()), .spare = 0,
+                        .west = west, .north = north, .side = side, .sizeUnit = sizeUnit};
+    std::vector<std::uint8_t> bytes;
+    bytes.reserve(sizeof h + models.size() * sizeof(Entry) + 4 * first.size() + 8 * records.size());
+    const auto add = [&](const void* data, std::size_t size) {
+        const auto* from = static_cast<const std::uint8_t*>(data);
+        bytes.insert(bytes.end(), from, from + size);
     };
-    static_assert(sizeof(Header) == 40 && sizeof(Entry) == 40 && sizeof(Record) == 8);
-    const auto* bytes = reinterpret_cast<const std::uint8_t*>(file->data());
-    if (file->size() < sizeof h) return {};
+    add(&h, sizeof h);
+    for (const auto& m : models) {
+        Entry e{.centre = m.centre, .half = m.half, .reach = m.reach, .height = m.height};
+        std::memcpy(e.name, m.name.data(), std::min(m.name.size(), sizeof e.name - 1));
+        add(&e, sizeof e);
+    }
+    add(first.data(), 4 * first.size());
+    add(records.data(), 8 * records.size());
+    return bytes;
+}
+
+std::shared_ptr<Flora> Flora::parse(std::span<const std::uint8_t> file, const char* path) {
+    FloraHeader h;
+    const auto* bytes = file.data();
+    if (file.size() < sizeof h) return {};
     std::memcpy(&h, bytes, sizeof h);
     const bool sane = !std::memcmp(h.magic, "PLANTS01", 8) && h.models > 0 && h.models <= 64 && h.squares > 0 &&
                       h.squares <= 1024 && h.plants >= 0;
     const auto squares = sane ? std::size_t(h.squares) * std::size_t(h.squares) + 1 : 0;
-    if (!sane || file->size() != sizeof h + std::size_t(h.models) * sizeof(Entry) + 4 * squares + 8 * std::size_t(h.plants)) {
+    if (!sane || file.size() != sizeof h + std::size_t(h.models) * sizeof(Entry) + 4 * squares + 8 * std::size_t(h.plants)) {
         log::warning("demo", "{}: not a list of plants", path);
         return {};
     }
@@ -70,29 +101,32 @@ std::shared_ptr<const Flora> Flora::load() {
         log::warning("demo", "{}: a broken list of plants", path);
         return {};
     }
-    // Keep the same clearing for near trees, distant pictures and aircraft
-    // collisions. Only inspect the few 64 m squares bordering the stations.
-    const float side = f->squareSide();
-    for (int z = 0; z < f->squares; ++z)
-        for (int x = 0; x < f->squares; ++x) {
-            const glm::vec2 centre(f->west + (float(x) + .5f) * side, f->north + (float(z) + .5f) * side);
-            if (!Summits::occupied(centre, side)) continue;
-            const auto next = std::size_t(z * f->squares + x + 1);
-            const auto end = f->records.begin() + f->first[next];
-            const auto keep = std::remove_if(f->records.begin() + f->first[next - 1], end, [&](const Record& r) {
-                const auto plant = f->plant(r);
+    return f;
+}
+
+// Keep the same clearing for near trees, distant pictures and aircraft
+// collisions. Only inspect the few 64 m squares bordering the stations.
+void Flora::clearSummits() {
+    const float length = squareSide();
+    for (int z = 0; z < squares; ++z)
+        for (int x = 0; x < squares; ++x) {
+            const glm::vec2 centre(west + (float(x) + .5f) * length, north + (float(z) + .5f) * length);
+            if (!Summits::occupied(centre, length)) continue;
+            const auto next = std::size_t(z * squares + x + 1);
+            const auto end = records.begin() + first[next];
+            const auto keep = std::remove_if(records.begin() + first[next - 1], end, [&](const Record& r) {
+                const auto at = plant(r);
                 // Keep tree crowns off the graded shoulder. Leave low scrub
                 // and rock up to the fence so the clearing follows the site.
-                const auto& model = f->models[r.model];
-                const float shoulder = !model.rock() && model.height * plant.tall > 3.f ? summits::gradeLimit : 0.f;
-                return Summits::occupied(plant.at, model.reach * plant.wide + .6f + shoulder);
+                const auto& model = models[r.model];
+                const float shoulder = !model.rock() && model.height * at.tall > 3.f ? summits::gradeLimit : 0.f;
+                return Summits::occupied(at.at, model.reach * at.wide + .6f + shoulder);
             });
             if (keep == end) continue;
             const auto removed = std::uint32_t(end - keep);
-            f->records.erase(keep, end);
-            for (auto k = next; k < f->first.size(); ++k) f->first[k] -= removed;
+            records.erase(keep, end);
+            for (auto k = next; k < first.size(); ++k) first[k] -= removed;
         }
-    return f;
 }
 
 namespace {
@@ -158,7 +192,8 @@ std::vector<MeshStream::Part> grow(const Survey& survey, const Flora& flora, int
 } // namespace
 
 Woods::Woods(Scene& scene, JobSystem& jobs, std::shared_ptr<const Survey> survey, std::shared_ptr<const Flora> flora)
-    : m_scene(scene), m_survey(std::move(survey)), m_flora(std::move(flora)) {
+    : m_scene(scene), m_survey(std::move(survey)), m_flora(std::move(flora)),
+      m_latestSurvey(std::make_shared<Latest<Survey>>(m_survey)), m_latestFlora(std::make_shared<Latest<Flora>>(m_flora)) {
     m_stream.emplace(scene, jobs, MeshStream::Settings{.preload = 100, .keep = 400, .maxPending = 10, .uploadBytes = 6u << 20});
 }
 
@@ -189,19 +224,45 @@ Result<void> Woods::init(SurfaceId pictures, SurfaceId shade, const Maps& maps) 
                                    .params = {glm::vec4(0, place.y, place.z, place.w)},
                                    .name = "shadows of the far woods",
                                    .onSurface = true}); // clouds and mist cover them with the ground
-    const Flora& f = *m_flora;
     for (auto& layer : m_cells) layer.assign(std::size_t(cells) * cells, {});
-    for (int z = 0; z < f.squares; ++z)
-        for (int x = 0; x < f.squares; ++x)
+    for (int z = 0; z < cells; ++z)
+        for (int x = 0; x < cells; ++x) measure(x, z);
+    return {};
+}
+
+void Woods::measure(int cx, int cz) {
+    const Flora& f = *m_flora;
+    const auto at = std::size_t(cz) * cells + std::size_t(cx);
+    for (auto& layer : m_cells) layer[at].plants = 0;
+    for (int z = cz * cellSquares; z < (cz + 1) * cellSquares; ++z)
+        for (int x = cx * cellSquares; x < (cx + 1) * cellSquares; ++x)
             for (const auto& record : f.square(x, z)) {
                 if (f.modelOnly(record)) continue;
-                auto& cell = m_cells[f.small(record)][std::size_t(z / cellSquares) * cells + std::size_t(x / cellSquares)];
-                const float y = s.height(f.plant(record).at);
+                auto& cell = m_cells[f.small(record)][at];
+                const float y = m_survey->height(f.plant(record).at);
                 if (!cell.plants++) cell.low = cell.high = y;
                 cell.low = std::min(cell.low, y);
                 cell.high = std::max(cell.high, y + 12.f);
             }
-    return {};
+}
+
+void Woods::refresh(std::shared_ptr<const Survey> survey, std::shared_ptr<const Flora> flora, const Area& area) {
+    m_survey = std::move(survey);
+    m_flora = std::move(flora);
+    m_latestSurvey->set(m_survey);
+    m_latestFlora->set(m_flora);
+    ++m_version;
+    if (area.empty()) return;
+    // The slope under a stone reaches past the area.
+    const Area wide = area.grown(12.f);
+    const glm::vec2 origin(m_flora->west, m_flora->north);
+    const auto low = glm::clamp(glm::ivec2(glm::floor((wide.low - origin) / cellSide)), glm::ivec2(0), glm::ivec2(cells - 1));
+    const auto high = glm::clamp(glm::ivec2(glm::floor((wide.high - origin) / cellSide)), glm::ivec2(0), glm::ivec2(cells - 1));
+    for (int z = low.y; z <= high.y; ++z)
+        for (int x = low.x; x <= high.x; ++x) {
+            measure(x, z);
+            for (auto& layer : m_cells) layer[std::size_t(z) * cells + std::size_t(x)].mesh.wanted = m_version;
+        }
 }
 
 void Woods::update(const View& view, bool tracedShadows, float shadowRange) {
@@ -217,18 +278,33 @@ void Woods::update(const View& view, bool tracedShadows, float shadowRange) {
         for (int z = 0; z < cells; ++z)
             for (int x = 0; x < cells; ++x) {
                 auto& cell = m_cells[std::size_t(layer)][std::size_t(z) * cells + std::size_t(x)];
-                if (!cell.plants) continue;
+                if (!cell.plants) {
+                    for (auto* id : {&cell.pictures, &cell.shade})
+                        if (*id) {
+                            m_scene.removeInstance(*id);
+                            *id = {};
+                        }
+                    continue;
+                }
                 const glm::vec3 low(m_flora->west + float(x) * cellSide, view.level + cell.low, m_flora->north + float(z) * cellSide);
                 const glm::vec3 high(low.x + cellSide, view.level + cell.high, low.z + cellSide);
                 const float distance = glm::distance(view.eye, glm::clamp(view.eye, low, high));
                 const float range = layer ? shrubRange : treeRange;
                 const bool wanted = distance < range;
-                if (!cell.mesh)
-                    cell.mesh = m_stream->add([survey = m_survey, flora = m_flora, x, z, layer] {
-                        return grow(*survey, *flora, x, z, layer == 1, cellSide);
+                const auto add = [&] {
+                    return m_stream->add([survey = m_latestSurvey, flora = m_latestFlora, x, z, layer] {
+                        return grow(*survey->get(), *flora->get(), x, z, layer == 1, cellSide);
                     });
-                m_stream->request(cell.mesh, distance - range);
-                const auto meshes = m_stream->meshes(cell.mesh);
+                };
+                if (!cell.mesh.shown) cell.mesh.shown = add();
+                m_stream->request(cell.mesh.shown, distance - range);
+                if (cell.mesh.renew(*m_stream, distance - range, m_version, add))
+                    for (auto* id : {&cell.pictures, &cell.shade})
+                        if (*id) {
+                            m_scene.removeInstance(*id);
+                            *id = {};
+                        }
+                const auto meshes = m_stream->meshes(cell.mesh.shown);
                 if (wanted && meshes.empty()) ++m_waiting;
                 const auto pose = glm::translate(glm::mat4(1), {low.x + .5f * cellSide, view.level, low.z + .5f * cellSide});
                 const auto keep = [&](InstanceId& id, bool on, std::size_t part, MaterialId material, bool casts) {

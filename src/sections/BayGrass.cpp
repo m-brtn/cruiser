@@ -55,11 +55,8 @@ std::uint64_t key(glm::ivec2 square) { return std::uint64_t(std::uint32_t(square
 } // namespace
 
 Sward::Sward(Scene& scene, std::shared_ptr<const Survey> survey, const Flora& flora) : m_scene(scene), m_survey(std::move(survey)) {
-    for (const auto& record : flora.records)
-        if (flora.models[record.model].name.starts_with("coconut-palm")) {
-            const auto at = flora.plant(record).at;
-            m_palms[key(glm::ivec2(glm::floor(at / 4.f)))].push_back(at);
-        }
+    for (int z = 0; z < flora.squares; ++z)
+        for (int x = 0; x < flora.squares; ++x) rootPalms(flora, x, z);
     m_layers[0] = {.spacing = 2.15f, .reach = 84.f};
     m_layers[1] = {.spacing = 1.22f, .reach = 74.f};
     for (auto& layer : m_layers) {
@@ -69,6 +66,35 @@ Sward::Sward(Scene& scene, std::shared_ptr<const Survey> survey, const Flora& fl
 }
 
 Sward::~Sward() { clear(); }
+
+void Sward::rootPalms(const Flora& flora, int x, int z) {
+    for (const auto& record : flora.square(x, z))
+        if (flora.models[record.model].name.starts_with("coconut-palm")) {
+            const auto at = flora.plant(record).at;
+            m_palms[key(glm::ivec2(glm::floor(at / 4.f)))].push_back(at);
+        }
+}
+
+void Sward::refresh(std::shared_ptr<const Survey> survey, const Flora& flora, const Area& area) {
+    m_survey = std::move(survey);
+    if (area.empty()) return;
+    // Whole squares of the list, so that no palm is left out or counted twice.
+    const float side = flora.squareSide();
+    const glm::vec2 origin(flora.west, flora.north);
+    const auto low = glm::clamp(glm::ivec2(glm::floor((area.low - origin) / side)), glm::ivec2(0), glm::ivec2(flora.squares - 1));
+    const auto high = glm::clamp(glm::ivec2(glm::floor((area.high - origin) / side)), glm::ivec2(0), glm::ivec2(flora.squares - 1));
+    const glm::vec2 from = origin + side * glm::vec2(low), to = origin + side * glm::vec2(high + 1);
+    std::erase_if(m_palms, [&](auto& entry) {
+        std::erase_if(entry.second, [&](glm::vec2 p) { return p.x >= from.x && p.y >= from.y && p.x < to.x && p.y < to.y; });
+        return entry.second.empty();
+    });
+    for (int z = low.y; z <= high.y; ++z)
+        for (int x = low.x; x <= high.x; ++x) rootPalms(flora, x, z);
+    const Area wide = area.grown(9.f);
+    for (auto& layer : m_layers)
+        for (auto& patch : layer.patches)
+            if (wide.holds((glm::vec2(patch.square) + .5f) * layer.spacing)) patch.square = glm::ivec2(1 << 30);
+}
 
 float Sward::atPalm(glm::vec2 at) const {
     float chance = 0;
@@ -188,13 +214,22 @@ void Sward::seed(Patch& patch, glm::ivec2 square, const Layer& layer, bool dune)
     const float mid = noise(at / 61.f + 1.3f) * .62f + noise(at / 23.f + 9.1f) * .38f;
     const float small = noise(at / 7.3f) * .6f + noise(at / 2.9f + 4.f) * .4f;
     const float open = 1.f - glm::smoothstep(.30f, .72f, plant.x + .3f * (small - .5f));
-    if (dune) {
+    // Daisies and dune meadow sown by hand in the map editor, and ground kept bare.
+    const glm::vec4 sown = s.sownAt(at);
+    if (const float share = dune ? std::max(sown.x, sown.y) : 0.f; share > .02f && steep < .35f) {
+        // Drifts with small gaps, denser with the paint.
+        const float drift = .55f * noise(at / 9.f + 43.f) + .45f * noise(at / 3.1f + 15.f);
+        if (dice.next() > share * glm::smoothstep(.62f, .30f, drift - .55f * share)) return;
+        patch.kind = dunesFrom + int(dice.next() < sown.x / (sown.x + sown.y));
+        patch.size = dice.between(.78f, 1.28f);
+        patch.tint = glm::vec3(1);
+    } else if (dune) {
         // Drifts on the dry sand behind the beach, thin toward the sea. Wet sand, tips and the open strand stay bare.
         if (h > 5.5f || steep > .13f || plant.w < .18f) return;
         const float drift = .62f * noise(at / 13.f + 21.f) + .38f * noise(at / 4.7f + 5.f);
         const float cover = glm::smoothstep(.95f, 2.0f, h + .9f * (mid - .5f)) * glm::smoothstep(.36f, .56f, drift + .14f * h - .1f);
         // Runners and seedlings hold on around the foot of a coconut palm.
-        const float meadow = cover * (.35f + .65f * open), foot = atPalm(at);
+        const float meadow = cover * (.35f + .65f * open) * (1.f - sown.z), foot = atPalm(at) * (1.f - sown.z);
         if (dice.next() > std::max(meadow, foot)) return;
         patch.kind = dunesFrom + int(dice.next() < glm::smoothstep(.50f, .66f, noise(at / 17.f + 60.f)) * .8f);
         patch.size = dice.between(.78f, 1.28f) * (foot > meadow ? .74f : 1.f);
@@ -204,7 +239,8 @@ void Sward::seed(Patch& patch, glm::ivec2 square, const Layer& layer, bool dune)
         const float sandy = plant.w + .34f * (small - .5f);
         if (sandy > .40f || h < 1.3f) return;
         const float soil = 1.f - glm::smoothstep(.40f, .56f, stony);
-        const float cover = open * soil * (1.f - .35f * plant.y);
+        // High grass would hide the flowers.
+        const float cover = open * soil * (1.f - .35f * plant.y) * (1.f - std::max(sown.z, .85f * sown.x));
         const glm::vec4 nature = s.natureAt(at);
         const float luck = dice.next();
         if (luck > cover) {
@@ -212,7 +248,7 @@ void Sward::seed(Patch& patch, glm::ivec2 square, const Layer& layer, bool dune)
             // wild pineapple in the low dry one, bird's nests and young trees in both.
             const float crowd = .62f * noise(at / 11.f + 71.f) + .38f * noise(at / 4.3f + 17.f);
             const float under =
-                (1.f - open) * (.35f + .65f * soil) * glm::mix(.34f, .97f, glm::smoothstep(.32f, .56f, crowd));
+                (1.f - open) * (.35f + .65f * soil) * glm::mix(.34f, .97f, glm::smoothstep(.32f, .56f, crowd)) * (1.f - sown.z);
             if (luck > cover + (1.f - cover) * under) return;
             const float damp = .62f * glm::smoothstep(8.f, 18.f, nature.y * Survey::tallest) +
                                .42f * glm::smoothstep(90.f, 420.f, h) + .55f * (noise(at / 37.f + 11.f) - .5f) +

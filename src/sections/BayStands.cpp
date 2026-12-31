@@ -218,12 +218,13 @@ Result<void> Stands::init(SurfaceId plants, TextureId growth, const Texture& tex
             m_solids[k].measureTree(shapes[k][0], shapes[k][1], m_kinds[k].wind == weather::TreeKind::Mangrove);
     for (const auto& model : m_flora->models) m_reach = std::max(m_reach, modelRange(2.f * model.half));
     m_raised.assign(std::size_t(m_flora->squares) * std::size_t(m_flora->squares), false);
-    setLandmarks();
+    for (int z = 0; z < m_flora->squares; ++z)
+        for (int x = 0; x < m_flora->squares; ++x) setLandmarks(x, z);
     return {};
 }
 
-void Stands::setLandmarks() {
-    for (const auto& record : m_flora->records) {
+void Stands::setLandmarks(int x, int z) {
+    for (const auto& record : m_flora->square(x, z)) {
         const auto& model = m_flora->models[record.model];
         if (!m_flora->modelOnly(record)) continue;
         const auto plant = m_flora->plant(record);
@@ -237,8 +238,39 @@ void Stands::setLandmarks() {
         mark.yaw = plant.yaw;
         mark.tint = crownTint(plant.shade);
         mark.kind = plant.model;
+        mark.square = z * m_flora->squares + x;
         m_landmarks.push_back(mark);
     }
+}
+
+void Stands::refresh(std::shared_ptr<const Survey> survey, std::shared_ptr<const Flora> flora, const Area& area) {
+    m_survey = std::move(survey);
+    m_flora = std::move(flora);
+    if (area.empty()) return;
+    // Roots and stones feel the slope some metres around them.
+    const Area wide = area.grown(12.f);
+    const float side = m_flora->squareSide();
+    const glm::vec2 origin(m_flora->west, m_flora->north);
+    const auto stale = [&](int x, int z) {
+        const glm::vec2 low = origin + side * glm::vec2(x, z);
+        return wide.meets(low, low + side);
+    };
+    // update() raises what is in reach again.
+    std::erase_if(m_stands, [&](Stand& stand) {
+        if (!stale(stand.x, stand.z)) return false;
+        clear(stand);
+        m_raised[std::size_t(stand.z * m_flora->squares + stand.x)] = false;
+        return true;
+    });
+    std::erase_if(m_landmarks, [&](Near& mark) {
+        if (!stale(mark.square % m_flora->squares, mark.square / m_flora->squares)) return false;
+        clear(mark);
+        return true;
+    });
+    const auto low = glm::clamp(glm::ivec2(glm::floor((wide.low - origin) / side)), glm::ivec2(0), glm::ivec2(m_flora->squares - 1));
+    const auto high = glm::clamp(glm::ivec2(glm::floor((wide.high - origin) / side)), glm::ivec2(0), glm::ivec2(m_flora->squares - 1));
+    for (int z = low.y; z <= high.y; ++z)
+        for (int x = low.x; x <= high.x; ++x) setLandmarks(x, z);
 }
 
 void Stands::raise(int x, int z) {

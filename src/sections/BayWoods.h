@@ -14,6 +14,10 @@ namespace demo::bay {
 struct Flora {
     static constexpr const char* path = "strand/great-bay.plants";
     static std::shared_ptr<const Flora> load(); // null: this build leaves the island out
+    static std::shared_ptr<Flora> parse(std::span<const std::uint8_t> bytes, const char* name = path);
+    std::vector<std::uint8_t> write() const; // as parse() reads it
+    // Takes the plants off the summit stations. load() has done it.
+    void clearSummits();
 
     struct Model {
         std::string name;
@@ -178,6 +182,9 @@ public:
     // tracedShadows: rays shade the ground, and only models stand in what they meet. shadowRange: of the maps (m).
     void update(const View& view, bool tracedShadows, float shadowRange);
 
+    // Map editor: the ground or the plants have changed inside this area.
+    void refresh(std::shared_ptr<const Survey> survey, std::shared_ptr<const Flora> flora, const Area& area);
+
     const Survey& survey() const { return *m_survey; }
     const Flora& flora() const { return *m_flora; }
     bool settled() const { return m_waiting == 0; }
@@ -189,14 +196,19 @@ private:
     static constexpr float cellSide = 256;
     static constexpr float treeRange = 5400, shrubRange = 2100, shadeRange = 1700;
     struct Cell {
-        MeshStream::Id mesh = 0;
+        Renewed mesh;
         InstanceId pictures{}, shade{};
         float low = 0, high = 0;
         int plants = 0;
     };
+    void measure(int x, int z); // the plants and heights of both layers of a cell
+
     quench::render::Scene& m_scene;
     std::shared_ptr<const Survey> m_survey;
     std::shared_ptr<const Flora> m_flora;
+    std::shared_ptr<Latest<Survey>> m_latestSurvey; // the same ones, for jobs
+    std::shared_ptr<Latest<Flora>> m_latestFlora;
+    std::uint32_t m_version = 0;
     std::array<std::vector<Cell>, 2> m_cells; // trees, shrubs
     std::optional<MeshStream> m_stream;
     MaterialId m_pictures{}, m_shade{};

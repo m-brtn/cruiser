@@ -30,6 +30,8 @@ public:
     // Reads "vegetation/highland.qmodel". dunes: the dune meadow and the daisies of the level's beaches.
     quench::Result<void> init(quench::render::SurfaceId grass, const std::array<Levels, 2>& dunes, const Yard& yard);
     void update(const View& view);
+    // Map editor: the ground, its cover or the plants have changed inside this area.
+    void refresh(std::shared_ptr<const Survey> survey, const Flora& flora, const Area& area);
     int standing() const { return m_standing; }
     bool settled() const { return m_settled; }
 
@@ -57,6 +59,7 @@ private:
         int across = 0;
         std::vector<Patch> patches;
     };
+    void rootPalms(const Flora& flora, int x, int z); // of a square of the list of plants
     void seed(Patch& patch, glm::ivec2 square, const Layer& layer, bool dune) const;
     void show(Patch& patch, int level, const View& view);
     void clear();
