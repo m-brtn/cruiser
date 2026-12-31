@@ -35,9 +35,9 @@ struct OutboardSound {
         const bool fast = tilt.angle >= OutboardTilt::trimRange;
         const bool triple = count == 3;
         const bool atStop = direction > 0 ? tilt.angle >= limit : tilt.angle <= 0.f;
-        // Set by the maintainer's ear: at the wheel the pumps lie some 3 dB below a lowered Bowrider at idle.
+        // Set by the maintainer's ear: at the wheel the pumps lie some 7 dB below a lowered Bowrider at idle.
         // The splash follows them.
-        const float gain = .12f / std::sqrt(float(count));
+        const float gain = .075f / std::sqrt(float(count));
         // Fade the crossing as flow along the hull builds. Speeds in m/s are estimates for the mix.
         const float splashGain = gain * (way > 0 ? .77f : .63f) * (1.f - glm::smoothstep(.5f, 2.f, std::abs(speed)));
         if (way && way != direction) elapsed = 0;

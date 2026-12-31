@@ -517,8 +517,9 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   with `driveImmersion`. The middle engine of Angler sits deeper than the other two.
 - Keep the tilt splash audible at rest and at very low speed, then fade it as hull flow builds ahead or astern.
   Keep the pump audible. Check that slowing down mid-stroke never replays a crossing.
-- The pumps lie some 3 dB below a lowered Bowrider at idle at her wheel. The maintainer set that level by ear, and the splash
-  follows them. Compare the loudness in a capture (`--audio-capture`) after a change to either.
+- The pumps lie some 7 dB below a lowered Bowrider at idle at her wheel. The maintainer set that level by ear, lifting with
+  the engines off and comparing with the starter. The splash follows the pumps. Compare the loudness in a capture
+  (`--audio-capture`) after a change to any of them.
 - Run `outboard_sound` and `water_tilt_sound`. Listen through a release, a reversal at the surface and both stops.
   Check for silence on pause and after changing boats. The cooling water alarm is still visual only.
 
