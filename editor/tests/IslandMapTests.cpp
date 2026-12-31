@@ -1,11 +1,15 @@
+#include "Folder.h"
 #include "IslandMap.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <string_view>
+#include <tuple>
 
 // The editable map: what comes out of a file goes back into it, brushes stay in their circle and off the places to keep,
 // undo brings back every byte.
@@ -243,6 +247,190 @@ void natural(IslandMap& map, const Survey& first, const State& start, glm::vec2 
     back("back");
 }
 } // namespace
+// Woods, stones and single plants, on a plain of 12 m that has nothing on it yet.
+void planting(IslandMap& map, glm::vec2 at) {
+    const auto tallOf = [&](const Held& h) { return map.models()[h.record.model].height * map.plant(h.record).tall; };
+    const auto mixOf = [&](const char* name) -> const Mix& { return *std::ranges::find_if(mixes(), [&](const Mix& m) { return std::string_view(m.name) == name; }); };
+    const auto stroke = [&](const Mix& mix, glm::vec2 p, float r, int dabs, Refused* refused = nullptr) {
+        int planted = 0;
+        map.begin("Forest");
+        for (int k = 0; k < dabs; ++k) planted += map.plantMix({p, r, .4f}, mix, 1.f, 1.f, std::uint32_t(k + 1), refused);
+        map.end();
+        return planted;
+    };
+    const auto back = [&] { // a stroke that changed nothing is no step of undo
+        if (map.undoName() == "Forest") map.undo();
+    };
+    const double hectare = 3.1416 * 50 * 50 / 1e4;
+
+    // A closed wood has bushes and young trees between its trunks.
+    stroke(mixOf("Moist forest"), at, 70, 60);
+    {
+        const auto all = map.within(at, 50);
+        const auto low = std::ranges::count_if(all, [&](const Held& h) { return tallOf(h) < 5; });
+        const double dense = double(all.size()) / hectare, share = double(low) / double(all.size());
+        check(dense > 550 && dense < 1300, "plants in a hectare of moist forest", dense);
+        check(share > .3 && share < .8, "the share of them under the crowns", share);
+        check(map.working().plantsAt(at).x > .5f, "the ground lies in their shade", map.working().plantsAt(at).x);
+        const Survey& s = map.working();
+        int bare = 0;
+        for (int z = 0; z < s.half; ++z)
+            for (int x = 0; x < s.half; ++x) {
+                const glm::vec2 p = map.origin() + 2 * s.cell * (glm::vec2(x, z) + .5f);
+                if (glm::distance(p, at) > 110 || s.plants[std::size_t(z) * std::size_t(s.half) + std::size_t(x)].x < 60) continue;
+                const auto near = map.within(p, 14);
+                bare += std::ranges::none_of(near, [&](const Held& h) { return kinOf(map.models()[h.record.model]) == Kin::Trees; });
+            }
+        check(bare == 0, "no forest floor without a tree beside it", bare);
+    }
+    back();
+
+    // A mix that cannot grow here leaves no mark and says why.
+    {
+        const auto before = map.working().plants;
+        Refused refused;
+        const int planted = stroke(mixOf("Mangroves"), at, 40, 10, &refused);
+        check(planted == 0 && map.working().plants == before, "mangroves on dry land leave no stain", planted);
+        const std::string why = refused.reason(mixOf("Mangroves"));
+        check(why.find("over the water") != std::string::npos, why.c_str());
+        back();
+    }
+
+    // Stones and agaves as thin as the densest places of the first map: 114, 34 and some 10 in such a circle.
+    for (const auto& [name, least, most] : {std::tuple{"Boulders", 15, 140}, std::tuple{"Agaves and cacti", 6, 48}, std::tuple{"Rock outcrops", 2, 18}}) {
+        int fewest = 1 << 20, densest = 0;
+        for (const glm::vec2 off : {glm::vec2(0), glm::vec2(60, 0), glm::vec2(-60, 20), glm::vec2(10, 65), glm::vec2(0, -60)}) {
+            const int planted = stroke(mixOf(name), at + off, 35, 60);
+            fewest = std::min(fewest, planted), densest = std::max(densest, planted);
+            back();
+        }
+        check(fewest >= least, name, fewest);
+        check(densest <= most, "and no carpet of them", densest);
+    }
+
+    // Single plants keep their shape, and the mouse takes the one in front.
+    const int tree = map.modelOf("canopy-tree-3");
+    map.begin("Place");
+    Held front = map.add(tree, at, 1.f, .4f, .5f);
+    const Held behind = map.add(tree, at + glm::vec2(1, -13), 1.f, 2.f, .5f);
+    map.end();
+    const float broad = map.broad(front.record), tall = tallOf(front);
+    float worst = 0;
+    map.begin("Move");
+    for (int k = 0; k < 40; ++k) {
+        front = map.change(front, at + glm::vec2(.37f * float(k % 20), .21f * float(k % 7)), 1.f, .4f, .5f, broad);
+        worst = std::max(worst, std::abs(tallOf(front) - tall));
+    }
+    front = map.change(front, at, 1.f, .4f, .5f, broad);
+    map.end();
+    check(worst < .35f, "metres that a tree of 18 m grows or shrinks while it is moved", worst);
+    const glm::vec3 eye(at.x, 12 + 9, at.y + 60);
+    int right = 0;
+    const float reach = map.models()[std::size_t(tree)].reach * map.plant(front.record).wide;
+    for (const float side : {-.8f, -.4f, 0.f, .4f, .8f}) {
+        const glm::vec3 to(at.x + side * reach, 12 + .62f * tallOf(front), at.y);
+        const auto taken = map.pick(eye, glm::normalize(to - eye), 0, 400);
+        right += taken && *taken == front;
+    }
+    check(right == 5, "a click on a crown takes that tree and not the one behind it", right);
+    const auto trunk = map.pick(eye, glm::normalize(glm::vec3(at.x, 14, at.y) - eye), 0, 400);
+    check(trunk && *trunk == front && map.holds(behind), "and so does one on its trunk");
+
+    check(misplaced(map.models()[std::size_t(tree)], -4) && !misplaced(map.models()[std::size_t(tree)], 2), "no tree in deep water");
+    const auto& stack = map.models()[std::size_t(map.modelOf("rock-stack-1"))];
+    check(misplaced(stack, 40) && !misplaced(stack, -4), "no sea stack on a hill");
+    while (map.canUndo() && map.undoName() != "Clear all") map.undo();
+}
+
+// A wood that is painted over a beach stays off the sand.
+void beaches(IslandMap& map) {
+    const Survey& s = map.working();
+    int tried = 0, sand = 0, low = 0, planted = 0;
+    for (int z = 60; z < s.size - 60 && tried < 6; z += 90)
+        for (int x = 60; x < s.size - 60 && tried < 6; x += 6) {
+            const glm::vec2 p = map.origin() + s.cell * (glm::vec2(x, z) + .5f);
+            if (map.height(p) < .9f || map.height(p) > 1.8f || s.plantsAt(p).w < .9f || map.freedom(p) < 1) continue;
+            ++tried;
+            x += 200;
+            const auto before = map.within(p, 70);
+            map.begin("Forest");
+            for (int k = 0; k < 25; ++k) map.plantMix({p, 55, .4f}, mixes()[0], 1.f, 1.f, std::uint32_t(k + 1));
+            map.end();
+            for (const auto& h : map.within(p, 70)) {
+                if (std::ranges::find(before, h) != before.end()) continue;
+                const glm::vec2 q = map.plant(h.record).at;
+                const bool trees = kinOf(map.models()[h.record.model]) == Kin::Trees;
+                ++planted, sand += trees && s.plantsAt(q).w > .45f, low += map.height(q) < (trees ? 1.6f : 1.2f);
+            }
+            if (map.undoName() == "Forest") map.undo();
+        }
+    check(tried == 6, "beaches found", tried);
+    check(sand == 0 && low == 0, "trees on the sand or beside the waves", sand + low);
+    std::printf("        %d plants on the land behind them\n", planted);
+}
+
+// The folder of maps: names, versions, and what is left when a file or the disk fails.
+void folders(IslandMap& map) {
+    namespace fs = std::filesystem;
+    const fs::path root = fs::temp_directory_path() / "island-map-folder";
+    fs::remove_all(root);
+    Folder folder(root);
+    const auto heightIn = [&](const std::string& file) {
+        const auto one = IslandMap::readFile(file);
+        return one ? (*one)->height((*one)->origin() + .5f * (*one)->side()) : -1e3f;
+    };
+    const glm::vec2 middle = map.origin() + .5f * map.side();
+    const auto edit = [&] {
+        map.begin("Raise");
+        map.raise({middle, 60, .5f}, 3);
+        map.end();
+        return map.height(middle);
+    };
+    check(Folder::complaint("My bay 2").empty() && !Folder::complaint("").empty() && !Folder::complaint("a/b").empty() && !Folder::complaint(std::string(101, 'a')).empty(), "names");
+    std::vector<float> heights;
+    for (int k = 0; k < 5; ++k) {
+        heights.push_back(edit());
+        check(bool(folder.save(map, "bay")), "a map is saved", k);
+    }
+    bool kept = std::abs(heightIn(folder.path("bay")) - heights[4]) < .01f;
+    for (int k = 1; k <= 3; ++k) kept &= std::abs(heightIn(folder.version("bay", k)) - heights[std::size_t(4 - k)]) < .01f;
+    check(kept, "with the three versions before it");
+    check(folder.has("bay") && !folder.taken("bay", folder.path("bay")) && folder.taken("bay", folder.path("other")), "a name that is taken");
+    if (fs::exists(root / "BAY.baymap")) // a disk that does not tell capitals apart
+        check(folder.taken("BAY", folder.path("other")) && !folder.taken("BAY", folder.path("bay")) && folder.openAny("BAY")->name == "bay", "also in capitals");
+
+    // A write that fails touches nothing.
+    fs::create_directories(folder.path("bay") + ".new");
+    std::ofstream(fs::path(folder.path("bay") + ".new") / "x") << "in the way";
+    edit();
+    check(!folder.save(map, "bay"), "a save that fails says so");
+    kept = std::abs(heightIn(folder.path("bay")) - heights[4]) < .01f;
+    for (int k = 1; k <= 3; ++k) kept &= std::abs(heightIn(folder.version("bay", k)) - heights[std::size_t(4 - k)]) < .01f;
+    check(kept, "and leaves the map and its versions alone");
+    fs::remove_all(folder.path("bay") + ".new");
+
+    // The work that was kept by itself.
+    check(!folder.left("bay"), "nothing is left over");
+    check(bool(map.writeFile(folder.kept("bay"))), "the autosave is written");
+    fs::last_write_time(folder.kept("bay"), fs::last_write_time(folder.path("bay")) + std::chrono::seconds(5));
+    check(folder.left("bay"), "it is found again");
+    const auto shelf = folder.shelve("bay");
+    check(!folder.left("bay") && fs::exists(root / "backup" / shelf), "and set aside, not deleted");
+
+    // A damaged map leads to its last version, and a save keeps the damaged file and all versions.
+    fs::resize_file(folder.path("bay"), 1000);
+    auto opened = folder.openAny("bay");
+    check(opened && opened->changed && opened->map->dirty() && !opened->trouble.empty() && std::abs(opened->map->height(middle) - heights[3]) < .01f, "a damaged map opens as its last version");
+    check(bool(folder.save(*opened->map, "bay")) && std::abs(heightIn(folder.version("bay", 1)) - heights[3]) < .01f, "no version is lost for it");
+    int damaged = 0;
+    for (const auto& entry : fs::directory_iterator(root / "backup")) damaged += entry.path().string().find("damaged") != std::string::npos;
+    check(damaged == 1, "the damaged file is in backup", damaged);
+    std::ofstream(folder.path("bad")) << "";
+    opened = folder.openAny("bad");
+    check(opened && opened->name == "bay" && !opened->changed && !opened->trouble.empty(), "a map without any version leads to another map");
+    fs::remove_all(root);
+}
+
 int main(int count, char** args) {
     if (count < 2) return 2;
     const std::string strand = std::string(args[1]) + "/strand/";
@@ -369,7 +557,7 @@ int main(int count, char** args) {
         for (std::size_t a = 0; a < trees.size(); ++a)
             for (std::size_t b = 0; b < a; ++b)
                 least = std::min(least, glm::distance(map.plant(trees[a].record).at, map.plant(trees[b].record).at));
-        check(least > 1.2f, "trees keep their distance", least);
+        check(least > .7f, "plants keep their distance", least);
         check(map.working().plantsAt(sea).x > .5f, "the ground knows of the wood", map.working().plantsAt(sea).x);
     }
     const auto dense = map.within(sea, 60).size();
@@ -388,7 +576,8 @@ int main(int count, char** args) {
     map.end();
     check(!map.holds(tree) && map.holds(moved) && glm::distance(map.plant(moved.record).at, was.at + glm::vec2(90, 0)) < .25f, "a tree moves");
     const float foot = map.ground(map.plant(moved.record).at);
-    const glm::vec3 at(map.plant(moved.record).at.x, foot + 2.f, map.plant(moved.record).at.y), eye = at + glm::vec3(4, 6, 30);
+    const float half = .5f * map.models()[moved.record.model].height * map.plant(moved.record).tall;
+    const glm::vec3 at(map.plant(moved.record).at.x, foot + half, map.plant(moved.record).at.y), eye = at + glm::vec3(4, 6, 30);
     const auto picked = map.pick(eye, glm::normalize(at - eye), 0, 400);
     check(picked && *picked == moved, "and the mouse finds it");
     map.undo();
@@ -398,6 +587,13 @@ int main(int count, char** args) {
     const int gone = map.clear({sea, 60, .3f}, 1.f, true, true, false, 5);
     map.end();
     check(gone > 0 && map.within(sea, 30).empty(), "clearing takes them away", gone);
+    map.begin("Clear all");
+    map.clear({sea, 260, .05f}, 1.f, true, true, true, 6);
+    map.clear({sea, 260, .05f}, 1.f, true, true, true, 7);
+    map.end();
+    planting(map, sea);
+    map.undo();
+    beaches(map);
     map.begin("Flowers");
     for (int k = 0; k < 20; ++k) map.sow({sea, 60, .5f}, 1, .3f, .3f);
     map.end();
@@ -442,6 +638,8 @@ int main(int count, char** args) {
     std::filesystem::resize_file(file, 1000);
     check(!IslandMap::readFile(file), "half a file is refused");
     std::filesystem::remove(file);
+
+    folders(map);
 
     while (map.canUndo()) map.undo();
     const State back = state(map);

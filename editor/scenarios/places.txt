@@ -1,0 +1,72 @@
+# The buildings that the game puts into the bay, and how the brushes meet them.
+wait 1
+until settled == 1 60
+# Go to > Saltwind yard, then from the quay. Its halls were once white boxes.
+click 150 13
+wait 0.3
+click 160 45
+wait 3
+until settled == 1 60
+capture h1-yard.png
+eye -2360 11 -2600 -20 -8
+wait 2
+until settled == 1 60
+capture h2-quay.png
+# In its middle a brush does nothing.
+eye -2150 200 -2450 -35 -32
+until settled == 1 60
+mark height:-2310,-2700
+tool raise
+brush 60 40 0.8
+mouse @at:-2310,-2700
+wait 0.2
+expect guard == 2
+press
+wait 1
+release
+wait 0.2
+expect d_height:-2310,-2700 == 0
+capture h3-guard.png
+# A road that is drawn across it.
+eye -2150 420 -2150 -10 -40
+until settled == 1 60
+tool strip
+mark height:-2320,-2680
+mouse @at:-2420,-2480
+wait 0.1
+press
+wait 0.2
+mouse @at:-2150,-2800
+wait 0.2
+capture h4-road.png
+release
+wait 0.3
+expect d_height:-2320,-2680 == 0
+# A wide brush over the lighthouse moves the land around the site.
+eye -1244 160 -1320 0 -35
+until settled == 1 60
+tool raise
+brush 90 20 0.6
+mouse @at:-1244,-1558
+wait 0.2
+expect guard == 1
+mark height:-1244,-1558
+capture h5-lighthouse.png
+press
+wait 0.5
+release
+wait 0.2
+expect d_height:-1244,-1558 == 0
+undo
+mouse @at:-1150,-1350
+wait 0.2
+expect guard == 0
+mouse 800 20
+eye -1244 14 -1470 0 6
+until settled == 1 60
+wait 0.5
+capture h6-tower.png
+set hour 20.5
+wait 1
+capture h7-night.png
+quit

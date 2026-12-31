@@ -35,6 +35,8 @@ expect dirty == 0
 open files
 expect dialog == 0
 expect d_height:-150,-4600 > 8
+# A save without a change moves no version on.
+save files
 # Another map has to ask about changes first.
 tool raise
 press

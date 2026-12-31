@@ -45,6 +45,7 @@ struct Mix {
     struct Member {
         const char* model;
         float weight;
+        float low = 0, high = 0; // 0: those of the mix
     };
     std::vector<Member> members;
     float low, high;     // metres high, or for stones and succulents times the model's size
@@ -52,11 +53,27 @@ struct Mix {
     bool scaled = false; // low and high are factors
     bool wet = false;    // stands in shallow water too
     float trees = 0, shrubs = 0; // the cover that it leaves on the ground
+    float shore = .7f;   // the lowest ground that it grows on, over the water
+    bool sand = false;   // grows on beach sand too
+    float groups = 1;    // the share of the ground that its groups take. 1: it stands everywhere
+    float across = 20;   // metres from one group to the next, about
+    float apart = 0;     // metres that they keep from their own kind, about, however small they are
+
+    std::vector<Member> under = {}; // what grows between and below: a closed wood has it
 };
 const std::vector<Mix>& mixes();
 
+// Why the seeds of a stroke did not grow.
+struct Refused {
+    int low = 0, high = 0, sand = 0, steep = 0, full = 0, kept = 0;
+    void add(const Refused& o) { low += o.low, high += o.high, sand += o.sand, steep += o.steep, full += o.full, kept += o.kept; }
+    std::string reason(const Mix& mix) const; // the one that counted most, empty: none
+};
+
 enum class Kin { Trees, Bushes, Rocks };
 Kin kinOf(const Flora::Model& model);
+// Why a single plant cannot stand over ground of this height, null: it can.
+const char* misplaced(const Flora::Model& model, float ground);
 
 // A plant as the user holds it. The record is its identity: a plant that undo took away is not found any more.
 struct Held {
@@ -133,18 +150,20 @@ public:
     // Brushes of what lies and grows on it.
     void paint(const Dab& dab, Cover cover, float strength, float green);
     void sow(const Dab& dab, float daisies, float meadow, float strength); // 0 takes what was sown away
-    int plantMix(const Dab& dab, const Mix& mix, float density, float size, std::uint32_t seed);
+    int plantMix(const Dab& dab, const Mix& mix, float density, float size, std::uint32_t seed, Refused* refused = nullptr);
     int clear(const Dab& dab, float strength, bool trees, bool bushes, bool rocks, std::uint32_t seed);
 
     // Single plants.
     std::optional<Held> pick(glm::vec3 eye, glm::vec3 ray, float level, float farthest) const;
     std::vector<Held> within(glm::vec2 at, float radius) const;
     bool holds(const Held& held) const;
-    Held add(int model, glm::vec2 at, float size, float yaw, float shade);
+    // broad: how wide its crown is for its height, 0: as the place has it.
+    Held add(int model, glm::vec2 at, float size, float yaw, float shade, float broad = 0);
     bool remove(const Held& held);
-    Held change(const Held& held, glm::vec2 at, float size, float yaw, float shade); // also its square
+    Held change(const Held& held, glm::vec2 at, float size, float yaw, float shade, float broad = 0); // also its square
     // At its size, its place and its turn, rounded as the file keeps them.
-    Flora::Record record(int model, glm::vec2 at, float size, float yaw, float shade) const;
+    Flora::Record record(int model, glm::vec2 at, float size, float yaw, float shade, float broad = 0) const;
+    float broad(const Flora::Record& r) const { return m_flora.broad(r); }
 
     bool canUndo() const { return !m_undo.empty(); }
     bool canRedo() const { return !m_redo.empty(); }
@@ -220,6 +239,7 @@ private:
     glm::vec2 around(glm::vec2 p) const; // how green and how wooded the land there is
     void openSky(const Area& area);
     float steepness(int x, int z) const; // rise over run
+    float fromSea(glm::vec2 p) const;
     void apply(const Change& change);
     int squareAt(glm::vec2 p) const;
     void changedAt(const Area& a) { m_changed.add(a); }

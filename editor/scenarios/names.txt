@@ -1,0 +1,75 @@
+# The windows for files with a real pointer: the kept work, and names that are taken.
+wait 1
+eye 0 330 -3650 0 -30
+until settled == 1 60
+save alpha
+mark height:-150,-4600
+tool raise
+brush 90 20 0.8
+mouse @at:-150,-4600
+wait 0.1
+press
+wait 1
+release
+wait 0.2
+expect d_height:-150,-4600 > 8
+wait 1
+autosave
+until saving == 0 20
+open great-bay
+expect d_height:-150,-4600 < 0.1
+
+# A click in the list asks about the work that was kept. Left alone it moves to maps/backup.
+dialog 2
+wait 0.3
+click @button:map:alpha
+wait 0.5
+expect dialog == 5
+capture n1-question.png
+click @button:Leave_them
+wait 0.5
+expect dialog == 0
+expect d_height:-150,-4600 < 0.1
+capture n2-shelved.png
+open alpha
+expect dialog == 0
+
+# Save as: the name of another map is taken, on a Mac also in capitals.
+open great-bay
+dialog 3
+wait 0.3
+click 760 402
+wait 0.2
+tap End
+tap Backspace
+tap Backspace
+tap Backspace
+tap Backspace
+tap Backspace
+tap Backspace
+tap Backspace
+tap Backspace
+tap Backspace
+text alpha
+wait 0.3
+capture n3-taken.png
+click @button:Save
+wait 0.3
+expect dialog == 3
+click 760 402
+wait 0.2
+tap End
+tap Backspace
+tap Backspace
+tap Backspace
+tap Backspace
+tap Backspace
+text Большой залив 2
+wait 0.3
+capture n4-free.png
+click @button:Save
+wait 0.5
+expect dialog == 0
+open alpha
+expect dirty == 0
+quit

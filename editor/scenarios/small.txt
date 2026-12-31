@@ -1,0 +1,20 @@
+# A small window. Run it with --window 1280x800 --frame-size 1280x800: the overview stands beside a long panel, not over it.
+wait 1
+until settled == 1 60
+tool raise
+wait 0.3
+expect overview_right > 1200
+expect panel_end < 760
+capture k1-raise.png
+tool forest
+wait 0.3
+expect overview_right < 960
+expect panel_end < 760
+capture k2-forest.png
+tool place
+until pictures == 1 20
+wait 0.3
+expect overview_right < 960
+expect panel_end < 760
+capture k3-place.png
+quit

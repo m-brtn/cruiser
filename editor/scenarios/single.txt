@@ -1,0 +1,109 @@
+# Single plants: a tree stays under the pointer wherever it is taken, keeps its shape, and stands only where it can live.
+wait 1
+eye -2300 16 -3225 0 -9
+until settled == 1 60
+tool place
+wait 0.2
+until pictures == 1 20
+model canopy-tree-4
+mouse @at:-2300,-3262
+wait 0.1
+press
+wait 0.05
+release
+wait 0.2
+expect selected == 1
+
+# Its crown has the far hills behind it. A move by 100 pixels once threw it 160 m away.
+tool select
+mouse @crown:-2300,-3262
+wait 0.3
+capture o0-hover.png
+mark selected_x
+mark selected_z
+mark selected_tall
+press
+wait 0.1
+expect selected == 1
+mouse 900 380
+wait 0.3
+release
+wait 0.2
+expect d_selected_x > 1
+expect d_selected_x < 12
+expect d_selected_z > -12
+expect d_selected_z < 12
+expect d_selected_tall < 0.05
+expect d_selected_tall > -0.05
+until settled == 1 60
+wait 0.5
+capture o1-moved.png
+
+# A palm with nothing but sky behind its crown.
+eye -1722 3 -4989 -90 14
+until settled == 1 60
+mouse @crown:-1738.8,-4989.3
+wait 0.2
+press
+wait 0.1
+expect selected == 1
+mark selected_x
+mark selected_z
+mouse 1100 330
+wait 0.3
+release
+wait 0.2
+expect d_selected_x > -15
+expect d_selected_x < 15
+expect d_selected_z < -1
+expect d_selected_z > -15
+until settled == 1 60
+wait 0.5
+capture o2-palm.png
+
+# Towards the sea it waits at the last place where it can stand.
+eye -1670 95 -4770 0 -26
+until settled == 1 60
+mouse @plant:-1738.8,-4995
+wait 0.2
+press
+wait 0.1
+expect selected == 1
+mouse @at:-1660,-4975
+wait 0.2
+mouse @at:-1600,-4960
+wait 0.4
+capture o3-too-deep.png
+expect height:-1600,-4960 < -2
+expect selected_x < -1620
+release
+wait 0.2
+
+# No tree in deep water, no sea stack on a hill. A stack in the sea is fine.
+tool place
+mark plants
+model canopy-tree-1
+mouse @at:-1600,-4960
+wait 0.2
+capture o4-red.png
+press
+wait 0.05
+release
+wait 0.2
+expect d_plants == 0
+model rock-stack-1
+press
+wait 0.05
+release
+wait 0.2
+expect d_plants == 1
+eye 0 200 -4440 0 -28
+until settled == 1 60
+mouse @at:-30,-4540
+wait 0.1
+press
+wait 0.05
+release
+wait 0.2
+expect d_plants == 1
+quit
