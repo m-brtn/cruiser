@@ -1,0 +1,48 @@
+# Saving, the autosave and its return.
+wait 1
+eye 0 330 -3650 0 -30
+until settled == 1 60
+save files
+mark height:-150,-4600
+mark height:0,-4600
+tool raise
+brush 90 20 0.8
+mouse @at:-150,-4600
+wait 0.1
+press
+wait 1
+# A quick stroke to the side has no gaps.
+mouse @at:150,-4600
+wait 0.2
+release
+wait 0.2
+expect d_height:-150,-4600 > 8
+expect d_height:0,-4600 > 0.2
+autosave
+until saving == 0 20
+open files
+expect d_height:-150,-4600 < 0.1
+expect dirty == 0
+expect dialog == 5
+wait 0.3
+click @button:Bring_them_back
+wait 0.5
+expect dialog == 0
+expect d_height:-150,-4600 > 8
+expect dirty == 1
+save files
+expect dirty == 0
+open files
+expect dialog == 0
+expect d_height:-150,-4600 > 8
+# Another map has to ask about changes first.
+tool raise
+press
+wait 0.3
+release
+wait 0.2
+expect dirty == 1
+dialog 2
+wait 0.3
+capture f1-open.png
+quit

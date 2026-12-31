@@ -1,0 +1,56 @@
+# A runway bed over the headland, rain wear, smoothing, then the files.
+wait 1
+eye 0 330 -3650 0 -30
+until settled == 1 60
+tool strip
+set width 34
+set bank 45
+mouse @at:-330,-4730
+wait 0.1
+press
+wait 0.1
+mouse @at:330,-4640
+wait 0.2
+capture s1-drag.png
+release
+until settled == 1 60
+wait 1
+capture s2-strip.png
+eye 0 60 -4560 -20 -20
+until settled == 1 60
+wait 1
+capture s2-near.png
+eye 0 330 -3650 0 -30
+save strip
+expect dirty == 0
+
+eye -300 520 -5000 0 -30
+until settled == 1 60
+wait 1
+capture s3-slope.png
+tool rain
+brush 170 1 0.6
+mouse @at:-300,-5650
+wait 0.1
+press
+wait 3
+release
+until settled == 1 60
+wait 1
+capture s4-rain.png
+undo
+expect dirty == 0
+tool smooth
+brush 170 1 0.6
+press
+wait 2
+release
+until settled == 1 60
+wait 1
+capture s5-smooth.png
+expect dirty == 1
+open strip
+expect dirty == 0
+expect can_undo == 0
+until settled == 1 60
+quit

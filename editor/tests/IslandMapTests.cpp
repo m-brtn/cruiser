@@ -61,6 +61,12 @@ int main(int count, char** args) {
     const State first = state(map);
     check(first.survey == survey, "heights and cover come back byte for byte", double(first.survey.size()));
     check(first.plants == plants, "plants come back byte for byte", double(map.plants()));
+    {
+        auto cleared = Flora::parse(plants, "first");
+        const auto all = cleared->records.size();
+        cleared->clearSummits();
+        std::printf("        the game takes %zu plants off the summit stations\n", all - cleared->records.size());
+    }
     check(map.modelOf("kapok-1") >= 0 && map.modelOf("oak") < 0, "models are found by name");
     for (const auto& mix : mixes()) {
         bool all = true;

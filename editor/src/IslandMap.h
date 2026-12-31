@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <span>
@@ -65,6 +66,8 @@ public:
     // One file with both parts, as the editor keeps its maps.
     static quench::Result<std::unique_ptr<IslandMap>> readFile(const std::string& path);
     quench::Result<void> writeFile(const std::string& path) const;
+    // The same from copies, for a job in the background.
+    static quench::Result<void> writeFile(const std::string& path, const Survey& survey, const Flora& flora);
     // The two files that the game reads.
     quench::Result<void> exportTo(const std::string& surveyPath, const std::string& plantsPath) const;
 
@@ -111,7 +114,8 @@ public:
     void mountain(const Dab& dab, float metres, std::uint32_t seed);
     void weather(const Dab& dab, float strength, std::uint32_t seed); // rain that carves gullies and lays fans
     // An even strip from one point to another, with banks that run out into the land: roads, runways.
-    void grade(glm::vec2 from, float fromHeight, glm::vec2 to, float toHeight, float width, float bank);
+    // clears: it takes the plants, stones and rock off the strip.
+    void grade(glm::vec2 from, float fromHeight, glm::vec2 to, float toHeight, float width, float bank, bool clears);
     // Let sand, rock, seagrass and drowned plants follow the ground that this stroke moves.
     bool dresses = true;
 
@@ -139,9 +143,13 @@ public:
     void redo();
     bool dirty() const { return m_revision != m_saved; }
     void markSaved() { m_saved = m_revision; }
+    void markChanged() { m_revision = ++m_next; } // it differs from its file though nothing was undone or done yet
     std::size_t undoBytes() const;
 
 private:
+    void slide(const Dab& dab, int turns, bool keepsCliffs);
+    int cut(const Area& area, const std::function<float(glm::vec2)>& weight, float strength, bool trees, bool bushes, bool rocks, std::uint32_t seed);
+
     // Undo works in blocks of 128 m.
     static constexpr int span = 32;
     struct Block {
@@ -156,6 +164,7 @@ private:
     struct Step {
         std::string name;
         Change before, after;
+        std::uint64_t from = 0, to = 0; // revisions: back at the saved one the map is not dirty
     };
     struct Stroke {
         std::string name;
@@ -200,6 +209,7 @@ private:
         Area stale;
     };
     std::vector<Copy> m_copies;
+    std::shared_ptr<const Flora> m_floraCopy; // null: plants have changed since
 };
 
 } // namespace editor

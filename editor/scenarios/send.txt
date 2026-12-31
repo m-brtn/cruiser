@@ -1,0 +1,55 @@
+# Edits of every kind, then the map goes to the game. Run it with a copy of the game's files at hand.
+wait 1
+eye 0 330 -3650 0 -30
+until settled == 1 60
+tool mountain
+brush 260 60 0.9
+mouse @at:-150,-4700
+wait 0.1
+press
+wait 2
+release
+tool strip
+set width 34
+mouse @at:-60,-4420
+wait 0.1
+press
+wait 0.1
+mouse @at:300,-4640
+wait 0.1
+release
+tool clear
+brush 55 1 0.2
+mouse @at:120,-4230
+wait 0.1
+press
+wait 1.2
+release
+tool flowers
+set flowers 0
+brush 45 1 0.4
+mouse @at:120,-4240
+wait 0.1
+press
+wait 1
+release
+tool forest
+set mix 4
+brush 45 1 0.4
+mouse @at:40,-4230
+wait 0.1
+press
+wait 1
+release
+set ui 0
+mouse 5 955
+until settled == 1 60
+wait 1
+capture e1-editor.png
+eye 120 16 -4165 0 -14
+until settled == 1 60
+wait 1
+capture e2-editor.png
+send
+save sent
+quit

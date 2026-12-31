@@ -803,7 +803,7 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 ## Water colour in the great bay
 
 - Keep absorption and scattering in world coordinates. Set the offshore water in
-  `WaterSection::applyWaterColour` and the sheltered regions in `bayWater`. Read
+  `WaterSection::applyWaterColour` and the sheltered regions in `waterPatches` (`BayWater.h`). Read
   `WaterLook::at` at the source for underwater effects such as propeller wash.
   A new preset needs its `LookPreset::clears`, how far it turns blue over the deep (`SeaLight::waterColour`). In the shallows
   a preset keeps its own colour. The maintainer liked the bay seen whole on Strait: turquoise rings, dark blue channels, a green

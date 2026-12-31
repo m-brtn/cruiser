@@ -1,0 +1,10 @@
+wait 1
+until settled == 1 60
+eye 0 1500 3500 0 -28
+wait 2
+capture bay.png
+eye 0 420 -5200 0 -18
+until settled == 1 60
+wait 2
+capture north.png
+quit

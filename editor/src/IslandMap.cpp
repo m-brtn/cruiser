@@ -199,7 +199,11 @@ Flora joined(const Flora& base, const std::vector<std::vector<Flora::Record>>& s
 } // namespace
 
 Result<void> IslandMap::writeFile(const std::string& path) const {
-    const auto survey = m_survey.write(), plants = joined(m_flora, m_squares, m_count).write();
+    return writeFile(path, m_survey, joined(m_flora, m_squares, m_count));
+}
+
+Result<void> IslandMap::writeFile(const std::string& path, const Survey& s, const Flora& f) {
+    const auto survey = s.write(), plants = f.write();
     const FileHeader h{.magic = {'B', 'A', 'Y', 'M', 'A', 'P', '0', '1'}, .survey = survey.size(), .plants = plants.size()};
     return store(path, {{reinterpret_cast<const std::uint8_t*>(&h), sizeof h}, survey, plants});
 }
@@ -238,7 +242,8 @@ std::shared_ptr<const Survey> IslandMap::survey() {
 }
 
 std::shared_ptr<const Flora> IslandMap::flora() {
-    return std::make_shared<Flora>(joined(m_flora, m_squares, m_count));
+    if (!m_floraCopy) m_floraCopy = std::make_shared<Flora>(joined(m_flora, m_squares, m_count));
+    return m_floraCopy;
 }
 
 int IslandMap::modelOf(std::string_view name) const {
@@ -332,6 +337,7 @@ void IslandMap::touchCells(glm::ivec2 low, glm::ivec2 high) {
 }
 
 std::vector<Flora::Record>& IslandMap::touch(int square) {
+    m_floraCopy.reset();
     auto& plants = m_squares[std::size_t(square)];
     if (auto& old = m_stroke->squares[std::size_t(square)]; !old) {
         old = plants;
@@ -413,8 +419,9 @@ void IslandMap::end() {
     m_stroke.reset();
     if (step.before.blocks.empty() && step.before.squares.empty()) return;
     m_redo.clear();
+    step.from = m_revision;
+    step.to = m_revision = ++m_next;
     m_undo.push_back(std::move(step));
-    m_revision = ++m_next;
     while (m_undo.size() > 1 && undoBytes() > kUndoLimit) m_undo.erase(m_undo.begin());
 }
 
@@ -431,6 +438,7 @@ std::size_t IslandMap::undoBytes() const {
 
 void IslandMap::apply(const Change& change) {
     for (const auto& [k, block] : change.blocks) restore(k, *block);
+    if (!change.squares.empty()) m_floraCopy.reset();
     for (const auto& [k, plants] : change.squares) {
         auto& now = m_squares[std::size_t(k)];
         m_count += plants.size();
@@ -442,13 +450,13 @@ void IslandMap::apply(const Change& change) {
         area.add(corner + squareSide());
         changedAt(area);
     }
-    m_revision = ++m_next;
 }
 
 void IslandMap::undo() {
     if (m_stroke) end();
     if (m_undo.empty()) return;
     apply(m_undo.back().before);
+    m_revision = m_undo.back().from;
     m_redo.push_back(std::move(m_undo.back()));
     m_undo.pop_back();
 }
@@ -456,6 +464,7 @@ void IslandMap::undo() {
 void IslandMap::redo() {
     if (m_stroke || m_redo.empty()) return;
     apply(m_redo.back().after);
+    m_revision = m_redo.back().to;
     m_undo.push_back(std::move(m_redo.back()));
     m_redo.pop_back();
 }
@@ -556,29 +565,35 @@ void IslandMap::mountain(const Dab& dab, float metres, std::uint32_t seed) {
         const float cone = w * (.45f + .55f * w);
         put(x, z, m_heights[std::size_t(z) * std::size_t(m_survey.size) + std::size_t(x)] + metres * cone * (.52f + .92f * ridge));
     });
-    // What is steeper than about 43 degrees slides down to the next cell.
+    slide(dab, 5, false);
+    dress(area);
+}
+
+// What is steeper than about 43 degrees slides down to the next cell. keepsCliffs: not what was as steep before.
+void IslandMap::slide(const Dab& dab, int turns, bool keepsCliffs) {
     constexpr float hold = .93f;
-    for (int turn = 0; turn < 5; ++turn)
-        cellsOf(area, [&](int x, int z, glm::vec2 p) {
+    for (int turn = 0; turn < turns; ++turn)
+        cellsOf(reachOf(dab), [&](int x, int z, glm::vec2 p) {
             if (x < 1 || z < 1 || x > m_survey.size - 2 || z > m_survey.size - 2) return;
             const float w = dab.weight(p) * freedom(p);
             if (w <= 0) return;
             const auto at = [&](int i, int j) { return m_heights[std::size_t(z + j) * std::size_t(m_survey.size) + std::size_t(x + i)]; };
-            const float now = at(0, 0);
+            const float now = at(0, 0), was = keepsCliffs ? before(x, z) : 0;
             float most = 0;
             glm::ivec2 way(0);
             for (int j = -1; j <= 1; ++j)
                 for (int i = -1; i <= 1; ++i) {
                     if (!i && !j) continue;
-                    const float over = now - at(i, j) - hold * m_survey.cell * (i && j ? 1.4142f : 1.f);
+                    float held = hold * m_survey.cell * (i && j ? 1.4142f : 1.f);
+                    if (keepsCliffs) held = std::max(held, was - before(x + i, z + j));
+                    const float over = now - at(i, j) - held;
                     if (over > most) most = over, way = {i, j};
                 }
             if (most <= 0) return;
-            const float slide = .45f * most * std::min(1.f, 3.f * w);
-            put(x, z, now - slide);
-            put(x + way.x, z + way.y, at(way.x, way.y) + slide);
+            const float share = .45f * most * std::min(1.f, 3.f * w);
+            put(x, z, now - share);
+            put(x + way.x, z + way.y, at(way.x, way.y) + share);
         });
-    dress(area);
 }
 
 // Drops of rain after Hans Beyer: each runs down the slope, takes ground along where it is fast and drops it where it slows
@@ -623,7 +638,9 @@ void IslandMap::weather(const Dab& dab, float strength, std::uint32_t seed) {
                 load -= drop;
                 spread(drop * free);
             } else {
-                const float take = std::min((holds - load) * .3f, -fall) * free * std::min(1.f, strength + .3f);
+                // The deeper a gully is already, the less the rain takes: nobody wants a canyon from a brush.
+                const float cut = before(c.x, c.y) - height(c.x, c.y);
+                const float take = std::min((holds - load) * .16f, -fall) * free * std::min(1.f, strength + .3f) * glm::smoothstep(7.f, 1.f, cut);
                 load += take;
                 spread(-take);
             }
@@ -634,10 +651,11 @@ void IslandMap::weather(const Dab& dab, float strength, std::uint32_t seed) {
             p = q;
         }
     }
+    slide(dab, 3, true);
     dress(area);
 }
 
-void IslandMap::grade(glm::vec2 from, float fromHeight, glm::vec2 to, float toHeight, float width, float bank) {
+void IslandMap::grade(glm::vec2 from, float fromHeight, glm::vec2 to, float toHeight, float width, float bank, bool clears) {
     Area area;
     area.add(from, .5f * width + 1.25f * bank);
     area.add(to, .5f * width + 1.25f * bank);
@@ -651,6 +669,16 @@ void IslandMap::grade(glm::vec2 from, float fromHeight, glm::vec2 to, float toHe
         if (w > 0) put(x, z, glm::mix(before(x, z), glm::mix(fromHeight, toHeight, t), w));
     });
     dress(area);
+    if (!clears) return;
+    const auto on = [&](glm::vec2 p) {
+        const float t = glm::clamp(glm::dot(p - from, way) / length2, 0.f, 1.f);
+        return glm::smoothstep(6.f, 2.f, glm::distance(p, from + t * way) - .5f * width) * freedom(p);
+    };
+    (void)cut(area, on, 1, true, true, true, 1);
+    halvesOf(area, [&](std::size_t k, int, int, glm::vec2 p) {
+        auto& rock = m_survey.plants[k].z;
+        rock = std::uint8_t(float(rock) * (1 - on(p)));
+    });
 }
 
 // The cover follows the ground that this stroke has moved. It always starts from what was there before the stroke, so the
@@ -801,8 +829,12 @@ void IslandMap::openSky(const Area& area) {
 void IslandMap::paint(const Dab& dab, Cover cover, float strength, float green) {
     const Area area = reachOf(dab);
     if (cover == Cover::Bare && m_survey.sown.empty()) m_survey.sown.assign(m_survey.plants.size(), glm::u8vec4(0));
-    halvesOf(area, [&](std::size_t k, int, int, glm::vec2 p) {
-        const float w = strength * dab.weight(p) * freedom(p);
+    halvesOf(area, [&](std::size_t k, int x, int z, glm::vec2 p) {
+        float w = strength * dab.weight(p) * freedom(p);
+        // Grass ends above the wash of the waves, seagrass below it.
+        const float height = m_heights[std::size_t(2 * z) * std::size_t(m_survey.size) + std::size_t(2 * x)];
+        if (cover == Cover::Grass) w *= glm::smoothstep(.7f, 1.4f, height);
+        if (cover == Cover::Seagrass) w *= glm::smoothstep(-.8f, -1.6f, height);
         if (w <= 0) return;
         glm::vec4 plants = shares(m_survey.plants[k]), nature = shares(m_survey.nature[k]);
         const auto towards = [&](float& v, float goal) { v = glm::mix(v, goal, w); };
@@ -850,7 +882,7 @@ void IslandMap::sow(const Dab& dab, float daisies, float meadow, float strength)
     if (m_survey.sown.empty()) m_survey.sown.assign(m_survey.plants.size(), glm::u8vec4(0));
     halvesOf(area, [&](std::size_t k, int x, int z, glm::vec2 p) {
         const float w = strength * dab.weight(p) * freedom(p);
-        if (w <= 0 || m_heights[std::size_t(2 * z) * std::size_t(m_survey.size) + std::size_t(2 * x)] < .6f) return;
+        if (w <= 0 || m_heights[std::size_t(2 * z) * std::size_t(m_survey.size) + std::size_t(2 * x)] < .9f) return;
         auto& s = m_survey.sown[k];
         const auto step = [w](std::uint8_t old, float goal) {
             const float v = glm::mix(float(old), 255.f * goal, w);
@@ -1007,7 +1039,10 @@ int IslandMap::plantMix(const Dab& dab, const Mix& mix, float density, float siz
 }
 
 int IslandMap::clear(const Dab& dab, float strength, bool trees, bool bushes, bool rocks, std::uint32_t seed) {
-    const Area area = reachOf(dab);
+    return cut(reachOf(dab), [&](glm::vec2 p) { return dab.weight(p) * freedom(p); }, strength, trees, bushes, rocks, seed);
+}
+
+int IslandMap::cut(const Area& area, const std::function<float(glm::vec2)>& weight, float strength, bool trees, bool bushes, bool rocks, std::uint32_t seed) {
     Dice dice(seed);
     int gone = 0;
     const float side = squareSide();
@@ -1019,8 +1054,7 @@ int IslandMap::clear(const Dab& dab, float strength, bool trees, bool bushes, bo
             const auto meets = [&](const Flora::Record& r) {
                 const Kin kin = kinOf(m_flora.models[r.model]);
                 if (kin == Kin::Trees ? !trees : kin == Kin::Bushes ? !bushes : !rocks) return 0.f;
-                const glm::vec2 at = m_flora.plant(r).at;
-                return dab.weight(at) * freedom(at);
+                return weight(m_flora.plant(r).at);
             };
             if (std::ranges::none_of(m_squares[std::size_t(k)], [&](const auto& r) { return meets(r) > 0; })) continue;
             const auto erased = std::erase_if(touch(k), [&](const auto& r) {
@@ -1033,7 +1067,7 @@ int IslandMap::clear(const Dab& dab, float strength, bool trees, bool bushes, bo
     if (trees) m_stroke->shaded.add(area);
     if (trees || bushes)
         halvesOf(area, [&](std::size_t k, int, int, glm::vec2 p) {
-            const float w = strength * dab.weight(p) * freedom(p);
+            const float w = strength * weight(p);
             if (w <= 0) return;
             auto& a = m_survey.plants[k];
             if (trees) {

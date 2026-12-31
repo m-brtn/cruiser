@@ -1,0 +1,68 @@
+# The ground and sea brushes on the headland in the north of the draft map.
+wait 1
+eye 0 330 -3650 0 -30
+until settled == 1 60
+wait 1
+capture g0.png
+mark height:-150,-4600
+mark height:200,-4550
+mark height:0,-3950
+
+tool raise
+brush 90 12 0.8
+mouse @at:-150,-4600
+wait 0.1
+press
+wait 2
+capture g1-raise-during.png
+release
+wait 0.2
+expect dirty == 1
+until settled == 1 60
+capture g2-raise.png
+
+tool plain
+brush 110 0.9 0.4
+mouse @at:200,-4550
+wait 0.1
+press
+wait 1
+release
+wait 0.2
+
+tool depth
+set depth 14
+set keep_shore 0
+brush 110 0.9 0.6
+mouse @at:0,-3950
+wait 0.1
+press
+wait 1.5
+release
+until settled == 1 60
+wait 1
+capture g3-plain-depth.png
+
+tool mountain
+brush 330 60 0.9
+mouse @at:-250,-4900
+wait 0.1
+press
+wait 3
+capture g4-mountain-during.png
+release
+until settled == 1 60
+wait 1
+capture g5-mountain.png
+undo
+undo
+undo
+undo
+expect can_undo == 0
+expect dirty == 0
+until settled == 1 60
+wait 1
+capture g6-undone.png
+expect dab_worst_ms < 200
+expect publish_worst_ms < 400
+quit

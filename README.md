@@ -696,7 +696,7 @@ The water of the bay follows its depth and the place. Up to 4 m deep each water 
 the suspended matter settles, so the channels turn blue and the shallows stand out around the islands. How far a preset turns is
 `LookPreset::clears`: Strait changes most, Silty and Clear least. Streams stain the head of the west arm green and
 bring pale silt into that of the east arm. The yard stirs its basin. The South Keys have the clearest water. Fly up with **U**
-to see it all at once. The six regions are in `WaterSection::bayWater`. Their extent and strength and the change with the depth are
+to see it all at once. The six regions are in `waterPatches` (`src/sections/BayWater.h`). Their extent and strength and the change with the depth are
 visual estimates. They stay in place as the camera moves. Light, reflections and
 the length of the view through water still change with the angle. The murkiness control scales the whole map.
 The regions are static and have no effect on salinity, currents or buoyancy.

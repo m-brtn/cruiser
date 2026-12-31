@@ -1,0 +1,93 @@
+# Woods, flowers and single plants, close to the ground.
+wait 1
+eye 150 75 -4080 -10 -24
+until settled == 1 60
+wait 1
+capture p0.png
+mark count:120,-4230
+mark plants
+
+tool clear
+brush 55 1 0.2
+mouse @at:120,-4230
+wait 0.1
+press
+wait 1.2
+release
+expect d_count:120,-4230 < -20
+until settled == 1 60
+wait 1
+capture p1-cleared.png
+
+tool cover
+set cover 0
+set green 0.9
+brush 50 1 0.4
+mouse @at:120,-4230
+wait 0.1
+press
+wait 1
+release
+tool flowers
+set flowers 0
+brush 28 1 0.5
+mouse @at:120,-4215
+wait 0.1
+press
+wait 1
+release
+expect flowers:120,-4215 > 0.5
+until settled == 1 60
+eye 120 16 -4165 0 -14
+until settled == 1 60
+wait 1
+set ui 0
+capture p2-flowers.png
+set ui 1
+eye 150 75 -4080 -10 -24
+
+tool forest
+set mix 4
+brush 45 1 0.4
+mouse @at:120,-4240
+wait 0.1
+press
+wait 1.5
+release
+expect d_count:120,-4230 > -400
+until settled == 1 60
+wait 1
+capture p3-palms.png
+
+tool select
+mouse @plant:120,-4215
+wait 0.1
+press
+wait 0.1
+release
+expect selected == 1
+capture p4-selected.png
+mark hit_x
+press
+mouse @at:135,-4180
+wait 0.2
+release
+wait 0.2
+until settled == 1 60
+wait 1
+capture p5-moved.png
+duplicate_selected
+expect d_plants != 0
+delete_selected
+expect selected == 0
+tool place
+mouse @at:110,-4190
+wait 0.1
+press
+wait 0.05
+release
+expect selected == 1
+until settled == 1 60
+wait 1
+capture p6-placed.png
+quit

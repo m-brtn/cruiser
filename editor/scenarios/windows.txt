@@ -1,0 +1,40 @@
+# The windows with a real pointer.
+wait 1
+until settled == 1 60
+click @tool:plain
+wait 0.2
+expect tool == 3
+click @tool:forest
+wait 0.2
+expect tool == 9
+expect dirty == 0
+capture w1-forest.png
+click @tool:place
+wait 0.2
+capture w2-place.png
+click 25 12
+wait 0.3
+capture w3-map-menu.png
+tap Escape
+wait 0.2
+click 105 12
+wait 0.3
+capture w4-view-menu.png
+tap Escape
+wait 0.2
+dialog 1
+wait 0.3
+capture w5-new.png
+dialog 2
+wait 0.3
+capture w6-open.png
+dialog 4
+wait 0.3
+capture w7-send.png
+tap Escape
+wait 0.2
+# The overview jumps to the headland.
+click 1416 700
+wait 0.3
+capture w8-jump.png
+quit

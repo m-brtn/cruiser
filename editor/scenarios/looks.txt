@@ -1,0 +1,33 @@
+# Places that the editor may not change, the sea bed without water, and the light.
+wait 1
+eye -2100 90 -2000 -40 -22
+until settled == 1 60
+wait 1
+capture l1-yard.png
+set sea 0
+eye 0 200 -3700 0 -30
+until settled == 1 60
+wait 1
+capture l2-bed.png
+set sea 1
+set hour 18.4
+eye 300 60 -3700 -30 -6
+until settled == 1 60
+wait 1
+capture l3-evening.png
+# The guard keeps the yard as it is.
+set hour 10.5
+eye -2150 200 -2450 -35 -32
+until settled == 1 60
+mark height:-2310,-2700
+tool raise
+brush 60 40
+mouse @at:-2310,-2700
+wait 0.1
+press
+wait 1
+release
+wait 0.2
+expect d_height:-2310,-2700 == 0
+capture l4-guard.png
+quit
