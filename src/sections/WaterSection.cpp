@@ -3910,6 +3910,45 @@ public:
         m_surveyCamera = true;
         return true;
     }
+    // Scripts: look from there to here, over the water at rest.
+    bool aimDrone(glm::vec3 from, glm::vec3 to, float fov) {
+        const auto d = to - from;
+        return flyDrone(std::format("{},{},{},{},{},{}", from.x, from.y, from.z, glm::degrees(std::atan2(d.x, -d.z)),
+                                    glm::degrees(std::atan2(d.y, glm::length(glm::vec2(d.x, d.z)))), fov));
+    }
+    // Scripts: the gulls choose where they live, so a scenario asks for them and not for a place. "gull_home n[,metres]"
+    // flies to the n-th home, the largest is 0. Then "gull_view pier|landing|crane|roof|stone|water[,metres[,fov]]" looks
+    // at a group of that kind there, from the side on which they take off.
+    bool flyToGulls(std::string_view value) {
+        const auto v = numbers(value);
+        if (!m_gulls || v.empty() || v[0] < 0 || std::size_t(v[0]) >= m_gulls->homes().size()) return false;
+        const auto at = m_gulls->homes()[std::size_t(v[0])].at;
+        const float away = v.size() > 1 ? v[1] : 130.f;
+        // From the side where the water is open.
+        glm::vec2 out(1, 0);
+        float deepest = 1e6f;
+        for (int k = 0; k < 24; ++k) {
+            const float a = float(k) * 6.2831853f / 24.f;
+            float height = 0;
+            for (float d = 30; d <= away; d += 10) height += std::max(-8.f, m_survey->height(at + d * glm::vec2(std::cos(a), std::sin(a))));
+            if (height < deepest) deepest = height, out = {std::cos(a), std::sin(a)};
+        }
+        return aimDrone({at.x + away * out.x, .16f * away, at.y + away * out.y}, {at.x, 2, at.y}, 50.f);
+    }
+    bool watchGulls(std::string_view value) {
+        const auto comma = value.find(',');
+        const auto v = comma == value.npos ? std::vector<float>{} : numbers(value.substr(comma + 1));
+        constexpr std::array<std::string_view, 6> kinds{"water", "pier", "landing", "crane", "roof", "stone"};
+        const auto kind = std::ranges::find(kinds, value.substr(0, comma));
+        if (!m_gulls || kind == kinds.end()) return false;
+        glm::vec2 home(0);
+        const auto site = m_gulls->example(gulls::Place(kind - kinds.begin()), home);
+        if (!site) return false;
+        const float away = v.empty() ? 6.f : v[0];
+        const auto at = glm::vec3(home.x, 0, home.y) + site->at + glm::vec3(0, .2f, 0);
+        const auto out = glm::normalize(site->out + .45f * glm::vec3(site->out.z, 0, -site->out.x));
+        return aimDrone(at + away * out + glm::vec3(0, .1f * away + .15f, 0), at, v.size() > 1 ? v[1] : 32.f);
+    }
     // Scripts: the eyes of someone standing on the player's boat, "x y z heading down [fov]". Metres in the frame of her
     // waterline, the bow towards negative z, and degrees, heading 0 over the bow and positive to starboard. The deck
     // carries them and throws them about as it does the driver. "off" lets go.
@@ -8249,6 +8288,10 @@ public:
             m_clouds = *flag;
         } else if (name == "drone" && c.app.scripted()) {
             return flyDrone(value);
+        } else if (name == "gull_home" && c.app.scripted()) {
+            return flyToGulls(value);
+        } else if (name == "gull_view" && c.app.scripted()) {
+            return watchGulls(value);
         } else if (name == "stand" && c.app.scripted()) {
             return standOnDeck(value);
         } else if (name == "shower" && c.app.scripted()) {
