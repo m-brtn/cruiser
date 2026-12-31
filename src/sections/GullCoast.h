@@ -7,6 +7,7 @@
 #include <array>
 #include <functional>
 #include <optional>
+#include <span>
 
 namespace demo::gulls {
 
@@ -15,6 +16,13 @@ using Ground = std::function<float(glm::vec2)>;
 struct Shore {
     glm::vec2 at, out;
 };
+
+// A small island behind a stretch of shore, with water all the way round it.
+struct Islet {
+    glm::vec2 centre;
+    float radius; // of a circle over the water
+};
+std::optional<Islet> islet(glm::vec2 at, glm::vec2 out, const Ground& ground);
 
 struct Cove {
     glm::vec2 at;
@@ -30,8 +38,9 @@ struct Coast {
     unsigned crossings = 0;
 
     explicit Coast(std::uint32_t key);
-    void visit(glm::vec3 eye, glm::vec2 yard, const Ground& ground, float visibleRange = 0.f);
-    void step(float dt, const Conditions& boat, glm::vec2 yard, const Ground& ground);
+    // Keeps away from the homes of the large flocks.
+    void visit(glm::vec3 eye, std::span<const glm::vec2> homes, const Ground& ground, float visibleRange = 0.f);
+    void step(float dt, const Conditions& boat, std::span<const glm::vec2> homes, const Ground& ground);
     bool active() const;
 
 private:

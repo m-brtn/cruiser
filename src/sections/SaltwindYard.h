@@ -3,6 +3,7 @@
 // Saltwind's first town block. The yard faces east. Its plan uses the
 // middle of the quay at mean water, X to the north, Z out into the bay.
 #include "HornField.h"
+#include "PerchModel.h"
 #include "WarpGuide.h"
 
 #include <quench/render/SceneAssets.h>
@@ -105,6 +106,9 @@ public:
         float inSight(glm::vec3 eye, glm::vec3 lamp) const;
     };
     const auto& workshops() const { return shops; }
+    // What stands still here, for the birds that look for a place on it.
+    std::vector<perch::Fixture> fixtures() const;
+    std::vector<perch::Bulk> bulks() const;
     // What throws a horn back: both sides of the ships in the roadstead and the fronts of the sheds.
     std::span<const hornfield::Wall> soundWalls() const { return mirrors; }
     int pools = 0, workLights = 0;

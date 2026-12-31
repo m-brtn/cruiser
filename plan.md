@@ -634,11 +634,9 @@ from scratch. Its files become a map once, and a new run never touches a map tha
 - [x] Undo, saving with three older versions, autosave and sending a map to the game.
 - [ ] **Finish the editor first.** Try every tool on the map of the game as its user would and mend what spoils the work. The maintainer then
   works with it and says what is missing. The next two points wait for that. Until then the editor leaves the ground under buildings and gulls alone.
-- [ ] **Wildlife finds its own places.** Begun on the branch `wildlife`. No coordinates in code, neither on the shore nor on buildings. An animal has a list of needs in a data
-  file: level ground of a certain size, near water or high up, room for the wings, a clear way out and a higher refuge in a storm. The game searches
-  the map and the models on it, the same way at every start while the map stays the same. The gulls come first: nine boulders, two islets, and
-  the perches on the piers, cranes and roofs are fixed today. The player must meet them at least as often as now, counted on one route before and after.
-  The editor shows where they settle.
+- [ ] **Wildlife finds its own places.** The gulls do: the build measures the perches of every model and the game looks for homes on the map, the same
+  way at every start. Players meet them as often as before. Still open: the scenarios `isles_gulls`, `isles_gull_watch` and `isles_gull_weather`
+  look at the old places, the editor does not show where the birds settle, and the needs of an animal are not in a data file yet.
 - [ ] **Buildings belong to the map.** The yard, the lighthouse and both summit stations stand at coordinates in the code, and the editor
   protects these places. Their place and turn move into the map file, the protection follows from their footprints, and the editor can move them.
 

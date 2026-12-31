@@ -16,12 +16,6 @@ namespace demo::bay {
 using namespace quench;
 using namespace quench::render;
 
-bool Flora::modelOnly(const Record& r) const {
-    const auto& model = models[r.model];
-    return model.landmark() ||
-           (model.name.starts_with("rock-boulder") && gulls::supportsPerch(plant(r).at - Yard::quay));
-}
-
 namespace {
 struct FloraHeader {
     char magic[8];
@@ -35,7 +29,7 @@ struct Entry {
 static_assert(sizeof(FloraHeader) == 40 && sizeof(Entry) == 40 && sizeof(Flora::Record) == 8);
 } // namespace
 
-std::shared_ptr<const Flora> Flora::load() {
+std::shared_ptr<Flora> Flora::load() {
     const auto file = fs::readAsset(path);
     if (!file) return {};
     auto f = parse({reinterpret_cast<const std::uint8_t*>(file->data()), file->size()});

@@ -3910,6 +3910,54 @@ public:
         m_surveyCamera = true;
         return true;
     }
+    // Scripts: look from there to here, over the water at rest.
+    bool aimDrone(glm::vec3 from, glm::vec3 to, float fov) {
+        const auto d = to - from;
+        return flyDrone(std::format("{},{},{},{},{},{}", from.x, from.y, from.z, glm::degrees(std::atan2(d.x, -d.z)),
+                                    glm::degrees(std::atan2(d.y, glm::length(glm::vec2(d.x, d.z)))), fov));
+    }
+    // Scripts: the gulls choose where they live, so a scenario asks for them and not for a place. "gull_home n[,metres]"
+    // flies to the n-th home, 0 is the best, "gull_shore n[,metres]" to a small group elsewhere and "gull_islet n[,metres]"
+    // to one with a lookout over a small island. Then "gull_view what[,metres[,fov[,down]]]" looks at a bird from its open
+    // side (BayGulls::example says at which), and "gull_boat what,metres" lays the boat there, her side to the bird.
+    bool flyToGulls(std::string_view name, std::string_view value) {
+        const auto v = numbers(value);
+        if (!m_gulls || v.empty() || v[0] < 0) return false;
+        const float away = v.size() > 1 ? v[1] : 130.f;
+        if (name != "gull_home") {
+            const auto group = m_gulls->shore(*m_survey, name == "gull_islet", int(v[0]));
+            return group && aimDrone(group->at + away * group->out + glm::vec3(0, .16f * away, 0), group->at, 50.f);
+        }
+        if (std::size_t(v[0]) >= m_gulls->homes().size()) return false;
+        const auto at = m_gulls->homes()[std::size_t(v[0])].at;
+        // From the side where the water is open.
+        glm::vec2 out(1, 0);
+        float deepest = 1e6f;
+        for (int k = 0; k < 24; ++k) {
+            const float a = float(k) * 6.2831853f / 24.f;
+            float height = 0;
+            for (float d = 30; d <= away; d += 10) height += std::max(-8.f, m_survey->height(at + d * glm::vec2(std::cos(a), std::sin(a))));
+            if (height < deepest) deepest = height, out = {std::cos(a), std::sin(a)};
+        }
+        return aimDrone({at.x + away * out.x, .16f * away, at.y + away * out.y}, {at.x, 2, at.y}, 50.f);
+    }
+    bool watchGulls(std::string_view value, bool boat) {
+        const auto comma = value.find(',');
+        const auto v = comma == value.npos ? std::vector<float>{} : numbers(value.substr(comma + 1));
+        const auto bird = m_gulls ? m_gulls->example(value.substr(0, comma)) : std::nullopt;
+        if (!bird) return false;
+        const float away = v.empty() ? 6.f : v[0];
+        if (boat) {
+            m_boat.position = glm::vec2(bird->at.x, bird->at.z) + away * glm::vec2(bird->out.x, bird->out.z);
+            m_boat.yaw = std::atan2(-bird->out.x, -bird->out.z) + glm::half_pi<float>();
+            moveHull();
+            return true;
+        }
+        const float down = glm::radians(v.size() > 2 ? v[2] : 8.f);
+        const auto at = bird->at + glm::vec3(0, .15f, 0);
+        const auto out = glm::normalize(bird->out + .45f * glm::vec3(bird->out.z, 0, -bird->out.x));
+        return aimDrone(at + away * (std::cos(down) * out + std::sin(down) * glm::vec3(0, 1, 0)), at, v.size() > 1 ? v[1] : 32.f);
+    }
     // Scripts: the eyes of someone standing on the player's boat, "x y z heading down [fov]". Metres in the frame of her
     // waterline, the bow towards negative z, and degrees, heading 0 over the bow and positive to starboard. The deck
     // carries them and throws them about as it does the driver. "off" lets go.
@@ -3972,8 +4020,11 @@ public:
         if (auto r = m_bay->init(c.bay, m_bayPatterns->texture(), bayView(c)); !r) return r;
         m_summits.load(*m_scans, m_desc.level);
         Slices::breathe();
-        const auto flora = bay::Flora::load();
-        if (!flora) return {};
+        const auto plants = bay::Flora::load();
+        if (!plants) return {};
+        Slices::breathe();
+        settleGulls(*plants);
+        const std::shared_ptr<const bay::Flora> flora = plants;
         Slices::breathe();
         m_bayPictures = {m_scans->loadTexture("strand/great-bay-plants.ktx2"),
                          m_scans->loadTexture("strand/great-bay-relief.ktx2")};
@@ -4000,6 +4051,21 @@ public:
         Slices::breathe();
         return markBay(c, s);
     }
+    // The gulls look for their homes on whatever this map has.
+    void settleGulls(bay::Flora& flora) {
+        const auto perches = bay::loadPerches();
+        if (!m_gulls || !perches) return;
+        auto built = m_yard.fixtures();
+        const auto stations = bay::Summits::fixtures();
+        built.insert(built.end(), stations.begin(), stations.end());
+        auto homes = bay::findColonies(*m_survey, &flora, *perches, built, m_yard.bulks());
+        // From afar a gull may not sit on a picture of its stone, or on none.
+        for (const auto& home : homes) flora.kept.insert(flora.kept.end(), home.stones.begin(), home.stones.end());
+        std::ranges::sort(flora.kept);
+        flora.kept.erase(std::unique(flora.kept.begin(), flora.kept.end()), flora.kept.end());
+        m_gulls->settle(std::move(homes));
+    }
+
     // The lighthouse on the rocky head west of the mouth and the buoys of the channel that passes it: green to port and
     // red to starboard for a boat that comes in, as in the Caribbean.
     Result<void> markBay(Context& c, Scene& s) {
@@ -8231,6 +8297,10 @@ public:
             m_clouds = *flag;
         } else if (name == "drone" && c.app.scripted()) {
             return flyDrone(value);
+        } else if ((name == "gull_home" || name == "gull_shore" || name == "gull_islet") && c.app.scripted()) {
+            return flyToGulls(name, value);
+        } else if ((name == "gull_view" || name == "gull_boat") && c.app.scripted()) {
+            return watchGulls(value, name == "gull_boat");
         } else if (name == "stand" && c.app.scripted()) {
             return standOnDeck(value);
         } else if (name == "shower" && c.app.scripted()) {

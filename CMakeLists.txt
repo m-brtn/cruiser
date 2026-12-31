@@ -215,6 +215,15 @@ add_custom_command(OUTPUT "${bundle_dir}.stamp"
     VERBATIM)
 add_custom_target(cruiser_shared DEPENDS "${bundle_dir}.stamp")
 set_target_properties(cruiser_shared PROPERTIES QUENCH_COOK_OUTPUT_DIR "${bundle_dir}")
+# Where a bird could stand on each model of the map. A step of its own, so that a new rule does not pack all textures again.
+set(perch_dir "${CMAKE_CURRENT_BINARY_DIR}/quench_cooked/cruiser_perches")
+add_custom_command(OUTPUT "${perch_dir}/strand/perches.bin"
+    COMMAND "${pack_models}" --perches "${raw_dir}" "${perch_dir}" "${model_index}"
+    DEPENDS ${pack_sources} tools/MeasurePerches.h src/sections/PerchModel.h cruiser_leaves "${model_index}" ${cooked_models}
+    COMMENT "Measuring perches on the models"
+    VERBATIM)
+add_custom_target(cruiser_perches DEPENDS "${perch_dir}/strand/perches.bin")
+set_target_properties(cruiser_perches PROPERTIES QUENCH_COOK_OUTPUT_DIR "${perch_dir}")
 # Recordings from Saltwind's Library/sounds, by collection.
 file(GLOB cruiser_recordings CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}/assets_src"
     "${CMAKE_CURRENT_SOURCE_DIR}/assets_src/sounds/*/*.wav")
@@ -260,12 +269,12 @@ quench_add_game(cruiser
     ICON icon/icon.png
     ASSETS assets
     ORIENTATIONS all
-    COOKED_ASSETS cruiser_shared cruiser_wildlife cruiser_finishes ${bay_pictures} cruiser_sounds cruiser_licences ${menu_assets}
+    COOKED_ASSETS cruiser_shared cruiser_perches cruiser_wildlife cruiser_finishes ${bay_pictures} cruiser_sounds cruiser_licences ${menu_assets}
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/BoatShow.cpp src/MenuChart.cpp src/MenuButtons.cpp src/MenuGlass.cpp src/Slices.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
             src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/SaltwindYard.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
             src/sections/WaterSection.cpp src/sections/PauseMenu.cpp src/sections/HelmConsole.cpp
-            src/sections/BayGulls.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp
+            src/sections/BayGulls.cpp src/sections/BayHabitat.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp
             src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
             src/sections/LastLightChart.cpp
             src/sections/SpitChart.cpp
@@ -606,13 +615,30 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(gull_flock_tests PRIVATE src/sections)
     target_link_libraries(gull_flock_tests PRIVATE quench_glm)
     add_test(NAME gull_flock COMMAND gull_flock_tests)
+    add_executable(gull_habitat_tests tests/GullHabitatTests.cpp src/sections/GullFlock.cpp
+        src/sections/GreatBay.cpp src/sections/BayHabitat.cpp src/sections/BayWoods.cpp)
+    target_include_directories(gull_habitat_tests PRIVATE src/sections src)
+    target_compile_definitions(gull_habitat_tests PRIVATE ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets_src"
+        PERCHES="${perch_dir}/strand/perches.bin")
+    target_link_libraries(gull_habitat_tests PRIVATE quench_render quench_physics quench_animation)
+    add_dependencies(gull_habitat_tests cruiser_perches)
+    add_test(NAME gull_habitat COMMAND gull_habitat_tests)
+    # A count to compare before and after a change of where the gulls live. Not a test.
+    add_executable(gull_meetings EXCLUDE_FROM_ALL tests/GullMeetings.cpp src/sections/GullFlock.cpp
+        src/sections/GullCoast.cpp src/sections/GreatBay.cpp src/sections/BayHabitat.cpp src/sections/BayWoods.cpp)
+    target_include_directories(gull_meetings PRIVATE src/sections src)
+    target_compile_definitions(gull_meetings PRIVATE ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets_src"
+        PERCHES="${perch_dir}/strand/perches.bin")
+    add_dependencies(gull_meetings cruiser_perches)
+    target_link_libraries(gull_meetings PRIVATE quench_render quench_physics quench_animation)
     add_executable(gull_stones_tests tests/GullStonesTests.cpp src/sections/GullFlock.cpp
-        src/sections/GreatBay.cpp src/sections/BayWoods.cpp)
+        src/sections/GreatBay.cpp src/sections/BayHabitat.cpp src/sections/BayWoods.cpp)
     target_include_directories(gull_stones_tests PRIVATE src/sections src)
+    target_compile_definitions(gull_stones_tests PRIVATE ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets_src"
+        PERCHES="${perch_dir}/strand/perches.bin" STONES="${raw_dir}/vegetation/highland.qmodel")
     target_link_libraries(gull_stones_tests PRIVATE quench_render quench_physics quench_animation)
-    add_dependencies(gull_stones_tests cruiser_leaves)
-    add_test(NAME gull_stones COMMAND gull_stones_tests "${CMAKE_CURRENT_SOURCE_DIR}/assets_src"
-        "${raw_dir}/vegetation/highland.qmodel")
+    add_dependencies(gull_stones_tests cruiser_perches cruiser_leaves)
+    add_test(NAME gull_stones COMMAND gull_stones_tests)
     add_executable(gull_sound_tests tests/GullSoundTests.cpp)
     target_include_directories(gull_sound_tests PRIVATE src/sections)
     target_link_libraries(gull_sound_tests PRIVATE quench_audio quench_glm)

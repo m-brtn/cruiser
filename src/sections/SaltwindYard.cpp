@@ -743,6 +743,24 @@ constexpr Hardware hardware(Yard::Hull hull) {
 
 glm::vec2 Yard::envelope(Hull hull) { return hardware(hull).half; }
 
+std::vector<perch::Fixture> Yard::fixtures() const {
+    std::vector<perch::Fixture> out;
+    for (const auto& part : parts) {
+        if (part.flag || part.optics) continue;
+        auto pose = glm::rotate(glm::translate(glm::mat4(1), part.at), part.yaw, glm::vec3(0, 1, 0));
+        if (part.pitch != 0.f) pose = glm::rotate(pose, part.pitch, glm::vec3(1, 0, 0));
+        out.push_back({part.name, pose});
+    }
+    return out;
+}
+
+std::vector<perch::Bulk> Yard::bulks() const {
+    std::vector<perch::Bulk> out;
+    for (const auto& b : std::span(blocks).first(permanent))
+        if (b.pitch == 0) out.push_back({b.at, b.half, b.yaw});
+    return out;
+}
+
 // Visiting boats already have a Jolt body while another boat is at the
 // helm. Include that same box in the rail contacts and aircraft checks.
 void Yard::visitor(glm::vec2 at, float yaw, glm::vec2 half) {

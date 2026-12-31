@@ -4,6 +4,7 @@
 
 #include <glm/ext/matrix_transform.hpp>
 
+#include <algorithm>
 #include <span>
 #include <string>
 
@@ -13,7 +14,7 @@ namespace demo::bay {
 
 struct Flora {
     static constexpr const char* path = "strand/great-bay.plants";
-    static std::shared_ptr<const Flora> load(); // null: this build leaves the island out
+    static std::shared_ptr<Flora> load(); // null: this build leaves the island out
     static std::shared_ptr<Flora> parse(std::span<const std::uint8_t> bytes, const char* name = path);
     std::vector<std::uint8_t> write() const; // as parse() reads it
     // Takes the plants off the summit stations. load() has done it.
@@ -66,9 +67,11 @@ struct Flora {
         const auto k = std::size_t(z) * std::size_t(squares) + std::size_t(x);
         return std::span(records).subspan(first[k], first[k + 1] - first[k]);
     }
-    // Sea stacks and the boulders that carry roosting gulls keep their
+    // Sea stacks and the stones that carry roosting gulls keep their
     // geometry in the distance. Neither needs a picture in the far woods.
-    bool modelOnly(const Record& r) const;
+    bool modelOnly(const Record& r) const { return models[r.model].landmark() || std::ranges::binary_search(kept, number(r)); }
+    std::uint32_t number(const Record& r) const { return std::uint32_t(&r - records.data()); } // of one of `records`
+    std::vector<std::uint32_t> kept; // stones with a perch (BayHabitat.h), in order
     // What is too small to be seen from afar.
     bool small(const Record& r) const {
         const auto& m = models[r.model];
