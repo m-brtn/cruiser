@@ -12,6 +12,22 @@ expect hud_mode == 0
 expect hud_contacts > 0
 expect motor_menu == 0
 capture full.png
+# Heel stays beside speed when F3 is toggled. No second telemetry panel should appear.
+tap F3
+expect instrument_detail == 1
+capture heel.png
+tap F3
+expect instrument_detail == 0
+# Inspect the two halves of the helm bar at the same deflection.
+down A
+until boat_rudder < -.65 1
+capture port.png
+up A
+down D
+until boat_rudder > .65 1
+capture starboard.png
+up D
+until boat_rudder < .005 1
 click @hud_systems
 expect motor_menu == 1
 expect hud_overlay == 0

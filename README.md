@@ -1095,12 +1095,13 @@ This works aboard the boats, in the [Cay 172](#fly-the-cay-172) and in the
 and tap the instruments again to bring them back. Strategy and Last Light keep their own controls.
 
 - On a boat, **Full** puts heading, time and conditions across the top. Read speed in knots,
-  depth in metres, helm to port or starboard and throttle along the bottom. In landscape you can
+  heel in degrees, depth in metres, helm to port or starboard and throttle along the bottom. The
+  helm bar fills from the centre towards the side you steer to. In landscape you can
   compare the RPM of each engine. On sailboats, watch the sheet angle and wind instead.
   The game does not simulate fuel use.
 - **Compact** reduces the instruments and folds **Systems**. **Minimal** leaves just speed on the
-  lower boat display, a smaller live chart and a radar contact count. **F3** adds power demand, helm,
-  heel and speed in km/h, along with the live frame rate.
+  lower boat display, a smaller live chart and a radar contact count. **F3** adds the live
+  frame rate and shows power demand, helm and heel when the panel omits them.
 - **Systems** starts folded. Press **M** or use the sliders icon on the right, just above the chart
   on desktop. Use the heading to fold it again. The switches depend on the craft and what's in reach.
   For example, **Mooring** appears alongside a berth.
@@ -2116,8 +2117,8 @@ For motor sailing, press **I** in neutral and hold **W**. Press **G** or tap **S
 to lower the sails and use the auxiliary alone. On a phone, use the arrows above the wheel to
 trim in or ease out. **Sheet** shows the main angle and permitted maximum in degrees,
 or **Down** with the sails lowered. **Astern** follows actual motion through the water.
-**F3** adds auxiliary power demand, helm, heel and speed in km/h.
-A strong heel also triggers a warning in the compact view.
+**F3** adds auxiliary power demand and any hidden helm and heel readings.
+Strong heel turns the angle amber in Full and Compact and shows a warning in Minimal.
 Try a turn across the wind. Watch the main and jib flatten and fill on the
 new tack. Heading into the wind takes the drive out of the sails and lets
 their free edges flutter.

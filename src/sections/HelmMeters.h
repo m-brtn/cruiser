@@ -123,11 +123,11 @@ inline void attitude(Paint p, Point centre, float diameter, const CayFlight& fli
 }
 
 // A narrow strip above the instruments also fits between a phone's thumb controls.
-inline void note(Paint p, Rect& bounds, std::string_view text, Color color, bool phone) {
+inline void note(Paint p, Rect& bounds, std::string_view text, Color color, bool phone, float room = 0) {
     if (text.empty()) return;
     const float size = phone ? 12.f : 14.f;
     const float height = phone ? 25.f : 30.f;
-    const float width = std::min(bounds.size().x, p.width(size, text) + 26 * p.u);
+    const float width = std::min(room > 0 ? room : bounds.size().x, p.width(size, text) + 26 * p.u);
     const Rect r = Rect::around({bounds.center().x, bounds.min.y - (5.f + .5f * height) * p.u}, {width, height * p.u});
     p.panel(r, .5f * height);
     p.text(r.center(), size * std::min(1.f, (width - 18 * p.u) / std::max(1.f, p.width(size, text))), color, text, .5f);
@@ -230,10 +230,21 @@ inline void soundings(const Face& face, const Meters& d, float x, float y, float
     face.value(left, depth, right - left, small ? 13 : 17, sounding);
     face.value(left, wheel, right - left - (small ? 0 : 35), small ? 13 : 16, helm);
     if (!small) {
-        const float mid = right - 15;
-        face.line(mid - 15, wheel, mid + 15, wheel, divider, 3);
-        face.line(mid, wheel - 4, mid, wheel + 4, muted);
-        p.c.circle(face.at(mid + 15 * d.helm, wheel), 3 * p.u, mint);
+        // Rounded rectangles lose most of their radius on a track only a few pixels high.
+        const Point mid = face.at(right - 15, wheel);
+        const float radius = 2.5f * p.u, reach = 15 * p.u - radius;
+        const auto strip = [&](float from, float to, Color color) {
+            auto* list = p.c.list();
+            list->PathArcToFast({mid.x + from, mid.y}, radius, 3, 9);
+            list->PathArcToFast({mid.x + to, mid.y}, radius, 9, 15);
+            list->PathFillConvex(ImColor(color.r, color.g, color.b, color.a));
+        };
+        strip(-reach, reach, divider);
+        const float travel = reach * std::clamp(d.helm, -1.f, 1.f);
+        if (percent == 0)
+            p.c.circle(mid, radius, mint);
+        else
+            strip(std::min(0.f, travel), std::max(0.f, travel), mint);
     }
 }
 
@@ -275,7 +286,7 @@ inline Rect drawMeters(Paint paint, Rect available, Density density, const Meter
     const bool small = d.phone || available.size().x < 535.f * paint.u;
     const bool showRpm = full && (d.car || (!d.sail && d.engines > 0 && !d.portrait));
     const bool turbo = !minimal && d.boost >= 0;
-    const bool heel = !d.car && std::abs(d.roll) > 22;
+    const bool heelWarning = !d.car && std::abs(d.roll) > 22;
     const float speed = d.car ? d.car->speed * 3.6f : std::abs(d.speed) * meters::knots;
     const bool reversing = !d.car && d.speed < -.12f;
     const auto number = d.car ? std::format("{:.0f}", speed) : std::format("{:.1f}", speed);
@@ -292,7 +303,21 @@ inline Rect drawMeters(Paint paint, Rect available, Density density, const Meter
                      : small ? (d.portrait ? 80 : 76)
                              : 108) +
                     (turbo || (showRpm && d.engines > 3) ? (small ? 16 : 21) : 0);
-    paint.u = std::min({paint.u, available.size().x / w, available.size().y / (h + (detail || heel ? 35 : 0))});
+    // F3 adds only readings missing from the current boat layout.
+    std::string line;
+    if (detail && d.car) {
+        line = std::format("{:.0f} rpm    Steer {:+.0f}%    Slip {:+.1f} m/s", d.car->rpm, d.car->steer * 100,
+                           d.car->slip);
+    } else if (!d.car) {
+        if (detail && (d.sail || power == 0))
+            line = std::format("{} {:+.0f}%", d.sail ? "Aux" : "Power", d.throttle * 100);
+        if (detail && readings == 0) line += std::format("{}Helm {:+.0f}%", line.empty() ? "" : "    ", d.helm * 100);
+        if (minimal && (detail || heelWarning))
+            line += std::format("{}Heel {:.0f}°", line.empty() ? "" : "    ", std::abs(d.roll));
+    }
+    // Apply the desktop reduction before fitting narrow windows.
+    const float scale = d.phone || d.car ? paint.u : .85f * paint.u;
+    paint.u = std::min({scale, available.size().x / w, available.size().y / (h + (line.empty() ? 0 : 35))});
     Rect bounds =
         Rect::at({available.center().x - .5f * w * paint.u, available.max.y - h * paint.u}, Point(w, h) * paint.u);
     paint.panel(bounds, small ? 14 : 18);
@@ -303,7 +328,16 @@ inline Rect drawMeters(Paint paint, Rect available, Density density, const Meter
         paint.caps(face.at(x, top), label, muted, text, align);
     };
     const auto divide = [&](float x) { face.line(x, 0, x, h, meters::divider); };
-    if (!minimal) title(pad, reversing ? "ASTERN" : "SPEED");
+    if (!minimal) {
+        const auto heading = reversing ? "ASTERN" : "SPEED";
+        title(pad, heading);
+        if (!d.car) {
+            const auto heel = std::format("HEEL {:.0f}°", std::abs(d.roll));
+            const float room = (first - 2 * pad - 5) * paint.u - paint.width(label, heading);
+            const float size = label * std::min(1.f, room / std::max(1.f, paint.width(label, heel)));
+            paint.caps(face.at(first - pad, top), size, heelWarning ? gold : muted, heel, 1);
+        }
+    }
     face.value(pad,
                y + (minimal ? 0
                     : small ? 8
@@ -373,16 +407,8 @@ inline Rect drawMeters(Paint paint, Rect available, Density density, const Meter
         }
         meters::engines(face, d, w - rpm, rpm, rows, small);
     }
-    std::string line;
-    if (detail && d.car)
-        line = std::format("{:.0f} rpm    Steer {:+.0f}%    Slip {:+.1f} m/s", d.car->rpm, d.car->steer * 100,
-                           d.car->slip);
-    else if (detail)
-        line = std::format("{} {:+.0f}%    Helm {:+.0f}%    Heel {:.0f}°    {:.0f} km/h", d.sail ? "Aux" : "Power",
-                           d.throttle * 100, d.helm * 100, std::abs(d.roll), std::abs(d.speed) * 3.6f);
-    else if (heel)
-        line = std::format("Heel {:.0f}°", std::abs(d.roll));
-    meters::note(paint, bounds, line, heel ? gold : ink, small);
+    meters::note(paint, bounds, line, minimal && heelWarning ? gold : ink, small,
+                 minimal && !d.car ? available.size().x : 0.f);
     return bounds;
 }
 
