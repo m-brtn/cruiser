@@ -7351,6 +7351,8 @@ public:
         if (name == "plane_cockpit") return double(m_cockpit);
         if (name == "plane_overview") return double(m_cockpit && m_cabinOverview);
         if (name == "plane_sway") return m_cockpit && !m_cabinOverview ? glm::length(m_pilotHead.head.sway.value) : 0.f;
+        if (name == "plane_head_tilt")
+            return m_cockpit && !m_cabinOverview ? glm::degrees(glm::length(m_pilotHead.head.gaze.value)) : 0.f;
         if (name == "plane_glance") return m_cockpit ? glm::degrees(m_deckLook.angle.x) : 0.f;
         if (name == "plane_rudder") return m_plane.rudder;
         if (name == "plane_water_steer") return CayRig::throwDegrees * m_plane.rudder * m_plane.floatRudder;

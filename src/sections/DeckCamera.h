@@ -62,6 +62,9 @@ struct DeckCamera {
     struct Mount {
         glm::vec3 eye; // Resting eye in the hull's waterline frame.
         float down; // Degrees.
+        // Only the involuntary response to a load. Looking around stays unrestricted.
+        float motion = 1.f;
+        float swayDamping = .58f, gazeDamping = .68f;
     };
     struct Spring {
         glm::vec3 value{}, rate{};
@@ -89,14 +92,15 @@ struct DeckCamera {
         const auto load = local * (acceleration / 9.81f + up) - up;
         const auto spin = local * body.angular;
         const glm::vec3 travel(.14f, .065f, .09f);
-        sway.step(glm::clamp(-load * glm::vec3(.17f, .088f, .13f), -travel, travel), 10.f, .58f, dt);
+        const auto displacement = glm::clamp(-load * glm::vec3(.17f, .088f, .13f), -travel, travel);
+        sway.step(displacement * mount.motion, 10.f, mount.swayDamping, dt);
 
         // Look a little way into the turn. Resist fast pitch and roll, but
         // retain the bank of the boat once the head settles.
         const glm::vec3 angles(-.085f * spin.x - .055f * load.z - .036f * load.y, .17f * spin.y + .055f * sway.rate.x,
                                -.06f * spin.z - .30f * sway.value.x);
         const auto limit = glm::radians(glm::vec3(4, 9, 6));
-        gaze.step(glm::clamp(angles, -limit, limit), 15.f, .68f, dt);
+        gaze.step(glm::clamp(angles, -limit, limit) * mount.motion, 15.f, mount.gazeDamping, dt);
     }
 
     void apply(const Mount& mount, OrbitCamera& view, const glm::mat4& hull, glm::vec2 glance = {}) const {

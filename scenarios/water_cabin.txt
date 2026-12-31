@@ -84,29 +84,52 @@ wait .3
 expect plane_cockpit == 1
 expect plane_overview == 1
 expect plane_sway == 0
+expect plane_head_tilt == 0
 capture overview.png
 tap V
 expect plane_cockpit == 0
 expect plane_glance == 0
-# The head yields to the start of the run and to a bank, and settles in level flight.
+# A belt limits the pilot's travel. Measure only movement relative to the cabin,
+# in metres and degrees, excluding deliberate glances and the bank of the plane.
 tap V
 expect plane_overview == 0
 tap I
 wait 3
 down W
 wait 2.5
-expect plane_sway > .025
+expect plane_sway > .001
+expect plane_sway < .024
+expect plane_head_tilt < 2.6
 capture run.png
 up W
 set plane_at 200,-700,420,20,50,0
 wait 3
-expect plane_sway < .035
+expect plane_sway < .010
 capture ahead.png
 down D
-wait 1.2
-expect plane_sway > .012
+until plane_bank > 55 2
+expect plane_sway > .001
+expect plane_sway < .022
+expect plane_head_tilt < 2.6
 capture bank.png
 up D
+set plane_at 200,-700,420,20,50,0
+wait 3
+down A
+until plane_bank < -55 2
+expect plane_sway > .001
+expect plane_sway < .022
+expect plane_head_tilt < 2.6
+capture bank-left.png
+up A
+set plane_at 200,-700,420,20,50,0
+wait 1
+down Down
+until plane_pitch > 8 2
+expect plane_sway < .024
+expect plane_head_tilt < 2.6
+capture climb.png
+up Down
 tap C
 expect plane_cockpit == 0
 quit

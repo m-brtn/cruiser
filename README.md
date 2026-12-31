@@ -2387,9 +2387,10 @@ minute and flight state. **F3** adds RPM, flaps, power and airborne readings. In
 the distance, speed and time to Saltbay in Free cruise or to the boat in Fly. The pointer of
 the radio compass turns towards the same station and the radio above it times the flight.
 Lamps in the instruments and behind the legends come up at dusk.
-Cay 172 has the two onboard views of the boats. The first is through the pilot's eyes, close to the panel with the
-horizon over the glare shield. The head yields to the start of a run, to waves under the floats, to banking and to gusts, on
-the springs of [every helm](src/sections/DeckCamera.h). The flight model has no rough air. What a gust does to the
+Cay 172 has the two onboard views of the boats. The first is through the pilot's eyes, close enough to read both
+rows of instruments with the horizon above the glare shield in level flight. The [camera springs](src/sections/DeckCamera.h)
+allow a belted pilot a little movement during the takeoff run, in turns and over waves. You can still look freely over
+either shoulder. The flight model has no rough air. What a gust does to the
 head is an estimate from the wind ([PilotHead.h](src/sections/PilotHead.h)) and does not move the plane. The second view
 stands between the front seats and stays steady in the cabin.
 Hold the left mouse button and drag, use the right stick or slide a finger

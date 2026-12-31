@@ -8,7 +8,13 @@ namespace demo {
 // The pilot of the Cay 172, on the same springs as whoever stands at a helm (DeckCamera). A boat looks along -Z and the
 // plane along +Z, so everything here is in her frame turned about: starboard +X, up +Y, tail +Z, metres over the keels.
 struct PilotHead {
-    static constexpr DeckCamera::Mount seat{{-.238f, 2.045f, -.10f}, 7.5f};
+    // Estimated travel of a belted pilot. The head follows the cabin closely
+    // without swinging back past the resting position after a manoeuvre.
+    static constexpr DeckCamera::Mount seat{.eye = {-.238f, 2.025f, -.18f},
+                                            .down = 7.5f,
+                                            .motion = .22f,
+                                            .swayDamping = 1.f,
+                                            .gazeDamping = 1.f};
     // Between the headrests of the front seats, under the liner.
     static constexpr glm::vec3 overview{0, 2.075f, .25f};
     static constexpr float overviewDown = 13.f, overviewField = 70.f;
