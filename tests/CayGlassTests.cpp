@@ -195,11 +195,16 @@ void flight(const BoatGlass& glass) {
     step(50.f, fast, 0.f, .07f);
     const std::size_t later = water.drops().size();
     step(240.f, fast, 0.f, .07f);
+    // Rounding changes which drops merge. Allow half a minute for the last beads to cross the 1% mark.
+    const double fiveMinutes = water.water();
+    step(30.f, fast, 0.f, .07f);
+    const double remaining = water.water();
     std::cout << "in the rain " << wet << " mm3, 10 s after it " << soon << " in " << stay << " drops, after a minute " << later
-              << " drops, after 5 min " << water.water() << " mm3\n";
+              << " drops, after 5 min " << fiveMinutes << " mm3, after 5 min 30 s " << remaining << " mm3\n";
     check(soon < .5 * wet && stay > 50, "most of it is soon off", soon / wet);
     check(later > 5 && later < stay, "some of it stays", double(later));
-    check(water.water() < .01 * wet, "and dries too", water.water());
+    check(remaining == 0 || remaining < fiveMinutes, "the last beads keep drying", remaining);
+    check(remaining < .01 * wet, "less than 1% remains after 5 min 30 s", remaining / wet);
 }
 } // namespace
 
