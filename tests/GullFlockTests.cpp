@@ -172,7 +172,7 @@ void patrol(float wind, bool squalls) {
         for (int i = 0; i < Flock::count; ++i) {
             const auto p = f.birds[i].at;
             for (int j = 0; j < i; ++j) closest = std::min(closest, glm::distance(p, f.birds[j].at));
-            if (p.x > 15.f) continue;
+            if (p.x > 15.f || p.x < -60.f) continue; // the sheds of the harbour end there
             for (const auto& s : shops) {
                 const float side = std::abs(p.z - s.z);
                 if (p.x < s.front + .3f && side < s.half + .3f)
@@ -584,6 +584,22 @@ void islet() {
     }
 }
 
+void island() {
+    // Wherever on a small island the search begins, it finds the middle. A large one has no lookout.
+    const glm::vec2 middle(140, -60);
+    for (const float size : {60.f, 85.f, 165.f}) {
+        const auto ground = [&](glm::vec2 p) { return glm::clamp(.2f * (size - glm::distance(p, middle)), -9.f, 12.f); };
+        for (float a = 0; a < 6.28f; a += .4f)
+            for (const float off : {0.f, .4f, .8f}) {
+                const auto found = demo::gulls::islet(middle + off * size * glm::vec2(std::cos(a), std::sin(a)), ground);
+                check(found.has_value() == (size < 100), "wrong size of an island for a lookout");
+                if (!found || size > 100) continue;
+                check(glm::distance(found->centre, middle) < 9.f, "circuit off the middle of the island");
+                check(std::abs(found->radius - size - 24) < 9.f, "circuit too near or too far");
+            }
+    }
+}
+
 void watch() {
     Flock flock = harbour::flock();
     float speed = 0, turn = 0;
@@ -652,6 +668,7 @@ int main(int argc, char** argv) {
     breakers();
     coast();
     islet();
+    island();
     weather();
     runway();
     approach();

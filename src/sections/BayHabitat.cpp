@@ -249,7 +249,7 @@ private:
             float score;
             std::int64_t stone;
         };
-        std::vector<Choice> low, tall;
+        std::vector<Choice> low, decks, tall;
         for (const auto& c : candidates) {
             if (glm::distance(flat(c.at), at) > reach) continue;
             const auto& t = things[std::size_t(c.thing)];
@@ -266,7 +266,7 @@ private:
             if (t.record >= 0) s.kind = Place::Boulder;
             else if (up) s.kind = c.rise > 2.3f ? Place::Crane : Place::Roof;
             else if (landing) s.kind = Place::Landing;
-            (up ? tall : low).push_back({s, c.rise + .5f * lot, t.record});
+            (up ? tall : landing ? decks : low).push_back({s, c.rise + .5f * lot, t.record});
         }
         // Gulls stand in twos and threes, with room between the groups.
         const auto choose = [&](std::vector<Choice>& from, std::size_t most, float apart, bool refuge) {
@@ -295,7 +295,9 @@ private:
             return taken;
         };
         groups = 0;
-        const auto standing = choose(low, 28, 11.f, false);
+        // Everything that sticks out scores higher than a deck, so the runners choose first.
+        const auto runners = choose(decks, 5, 11.f, false);
+        const auto standing = runners + choose(low, 28 - runners, 11.f, false);
         const auto lookouts = choose(tall, 9, 14.f, false);
         const auto rafts = raft(home, at, standing + lookouts);
         if (standing + lookouts + rafts < 10 || !rafts) return {};

@@ -3910,19 +3910,36 @@ public:
         m_surveyCamera = true;
         return true;
     }
-    // Scripts: look from there to here, over the water at rest.
+    // Scripts: look from there to here, over the water at rest. In free flight the flying eye goes there.
     bool aimDrone(glm::vec3 from, glm::vec3 to, float fov) {
         const auto d = to - from;
-        return flyDrone(std::format("{},{},{},{},{},{}", from.x, from.y, from.z, glm::degrees(std::atan2(d.x, -d.z)),
-                                    glm::degrees(std::atan2(d.y, glm::length(glm::vec2(d.x, d.z)))), fov));
+        const float heading = std::atan2(d.x, -d.z), pitch = std::atan2(d.y, glm::length(glm::vec2(d.x, d.z)));
+        if (!m_freeFlight)
+            return flyDrone(std::format("{},{},{},{},{},{}", from.x, from.y, from.z, glm::degrees(heading), glm::degrees(pitch), fov));
+        m_freeFlight->eye = from + glm::vec3(0, m_desc.level, 0);
+        camera.yaw = -heading;
+        camera.pitch = -pitch;
+        camera.fovY = glm::radians(fov);
+        camera.minFovX = OrbitCamera{}.minFovX;
+        cameraCut = true;
+        return true;
     }
     // Scripts: the gulls choose where they live, so a scenario asks for them and not for a place. "gull_home n[,metres]"
-    // flies to the n-th home, 0 is the best, "gull_shore n[,metres]" to a small group elsewhere and "gull_islet n[,metres]"
-    // to one with a lookout over a small island. Then "gull_view what[,metres[,fov[,down]]]" looks at a bird from its open
-    // side (BayGulls::example says at which), and "gull_boat what,metres" lays the boat there, her side to the bird.
+    // flies to the n-th home, 0 is the best, or with a kind of perch for n to the best home with a bird on one.
+    // "gull_shore n[,metres]" flies to a small group elsewhere and "gull_islet n[,metres]" to a small island with a lookout
+    // over it. Then "gull_view what[,metres[,fov[,down]]]" looks at a bird from its open side (BayGulls::example says at
+    // which), with less than no metres from the same place away from it. "gull_boat what,metres[,turn]" lays the boat
+    // there, her side to the bird, or her bow after a turn of 90 degrees.
     bool flyToGulls(std::string_view name, std::string_view value) {
-        const auto v = numbers(value);
-        if (!m_gulls || v.empty() || v[0] < 0) return false;
+        if (!m_gulls) return false;
+        std::string place(value);
+        if (const auto kind = value.substr(0, value.find(',')); name == "gull_home" && !parseFloat(kind)) {
+            const auto home = m_gulls->homeWith(kind);
+            if (!home) return false;
+            place.replace(0, kind.size(), std::to_string(*home));
+        }
+        const auto v = numbers(place);
+        if (v.empty() || v[0] < 0) return false;
         const float away = v.size() > 1 ? v[1] : 130.f;
         if (name != "gull_home") {
             const auto group = m_gulls->shore(*m_survey, name == "gull_islet", int(v[0]));
@@ -3949,14 +3966,16 @@ public:
         const float away = v.empty() ? 6.f : v[0];
         if (boat) {
             m_boat.position = glm::vec2(bird->at.x, bird->at.z) + away * glm::vec2(bird->out.x, bird->out.z);
-            m_boat.yaw = std::atan2(-bird->out.x, -bird->out.z) + glm::half_pi<float>();
+            m_boat.yaw = std::atan2(-bird->out.x, -bird->out.z) + glm::half_pi<float>() + glm::radians(v.size() > 1 ? v[1] : 0.f);
             moveHull();
             return true;
         }
         const float down = glm::radians(v.size() > 2 ? v[2] : 8.f);
         const auto at = bird->at + glm::vec3(0, .15f, 0);
         const auto out = glm::normalize(bird->out + .45f * glm::vec3(bird->out.z, 0, -bird->out.x));
-        return aimDrone(at + away * (std::cos(down) * out + std::sin(down) * glm::vec3(0, 1, 0)), at, v.size() > 1 ? v[1] : 32.f);
+        const auto eye = at + std::abs(away) * (std::cos(down) * out + std::sin(down) * glm::vec3(0, 1, 0));
+        const auto ahead = away < 0 ? eye + std::cos(down) * out - std::sin(down) * glm::vec3(0, 1, 0) : at;
+        return aimDrone(eye, ahead, v.size() > 1 ? v[1] : 32.f);
     }
     // Scripts: the eyes of someone standing on the player's boat, "x y z heading down [fov]". Metres in the frame of her
     // waterline, the bow towards negative z, and degrees, heading 0 over the bow and positive to starboard. The deck

@@ -100,12 +100,13 @@ inline demo::perch::Model measure(const quench::assets::ModelData& source, std::
             const glm::ivec2 c(x, z);
             const float h = t.at(c);
             if (h < -1e5f || t.slippery[std::size_t(z) * std::size_t(t.size.x) + std::size_t(x)]) continue;
-            // Both feet need a place, on a board or along a beam that is two feet wide.
+            // Both feet need a place, on a board or along a beam. On two rows of the grid, such as a stay, a rail or a hose,
+            // one web hangs in the air.
             const auto even = [&](int i, int j) { return std::abs(t.at(c + glm::ivec2(i, j)) - h) < level; };
             int held = 0;
             for (int j = -1; j <= 1; ++j)
                 for (int i = -1; i <= 1; ++i) held += even(i, j);
-            bool stands = held >= 6 && ((even(-1, 0) && even(1, 0)) || (even(0, -1) && even(0, 1)));
+            bool stands = held >= 7 && ((even(-1, 0) && even(1, 0)) || (even(0, -1) && even(0, 1)));
             if (!stands) continue;
             for (const float r : {.2f, .35f, .5f, wing}) {
                 for (const auto d : round)

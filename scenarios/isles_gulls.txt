@@ -1,4 +1,5 @@
-# The boat is across the bay. Inspect the same flock with a free eye.
+# The boat is across the bay. Inspect the gulls with a free eye. The birds choose their homes on the map, so nothing here
+# may name a place or count a flock: ask for the birds with gull_home, gull_shore, gull_islet, gull_view and gull_boat.
 section isles
 windows off
 set cruise day
@@ -10,92 +11,113 @@ set wind 1.5
 set swell .045
 set time_of_day 10
 wait .12
-expect gulls_yard == 0
+expect gulls_homes > 0
 expect gulls_notes == 0
 set freeze 1
 
-# In a scripted run the same seed finds a trio and a pair along two island shores.
-set drone 725.5,1.3,-2897.4,22,-9,32
-until gulls_animated == 3 30
+# A small group off a shore away from the homes.
+set gull_shore 0,60
+wait .1
+until gulls_coast >= 2 10
+set gull_view shore,5,32
+until gulls_animated >= 2 30
 until bay_ready == 1 60
 until assets_loading == 0 60
-expect gulls_coast >= 3
-expect gulls_yard == 0
 capture raft.png
-# The pair follows the survey of the shore. If it has moved, aim this camera and the
-# one beside the circling bird again from the readings of these six lines.
-set drone -905,1.1,-3004,270,-6,35
+
+# A small island with a lookout in the air over it. From 190 m the gliding bird spans more than a pixel at 844 by 390
+# and its body less than one. The wings have to stay in the picture without any bones.
+set gull_islet 0
 wait .1
-expect gulls_shore_x > -915
-expect gulls_shore_x < -913
-expect gulls_shore_z > -3005
-expect gulls_shore_z < -3003
-expect gulls_lookout_x < -925
-expect gulls_lookout_z < -3100
-until gulls_animated == 2 30
+until gulls_circling >= 1 10
+set gull_view circling,190,78,89
+until bay_ready == 1 60
 until assets_loading == 0 60
-expect gulls_coast == 3
-expect gulls_circling == 1
-expect gulls_yard == 0
-capture pair.png
-set drone -1010,190,-3010,0,-89,78
 wait .25
-until assets_loading == 0 60
-expect gulls_circling == 1
-# At 844 by 390 the gliding bird spans more than a pixel, its body less than one.
-expect gulls_visible >= 3
+expect gulls_circling >= 1
+expect gulls_visible >= 1
 expect gulls_lod == 3
 expect gulls_animated == 0
+# The antialiasing takes the last trace of it from there, so take the picture from further down.
+set gull_view circling,60,78,89
+wait .4
+expect gulls_visible >= 1
+expect gulls_lod == 3
 capture islet.png
-
-# Come down beside the circling bird. Only it is now large enough to animate.
-set drone -923.82,16.88,-3102.73,-108,-29,32
+# Come down beside it. Now it is large enough to animate.
+set gull_view circling,3.5,32,29
 until gulls_lod == 0 15
+until bay_ready == 1 60
 until assets_loading == 0 30
-expect gulls_circling == 1
-expect gulls_animated == 1
+expect gulls_circling >= 1
+expect gulls_animated >= 1
 capture glide.png
 
-set drone -2231.95,1.55,-2705.8,146,-6,25
-until gulls_yard == 32 30
+# The best home: most of its birds rest, no more than two fly about and a third over an islet.
+set gull_home 0
+wait .2
+until gulls_home > 5 30
+until bay_ready == 1 60
+until assets_loading == 0 60
+expect gulls_air <= 3
+expect gulls_flushed == 0
+capture home.png
+set gull_view water,5,32,11
 until gulls_animated >= 3 30
+until assets_loading == 0 30
+wait .15
+expect gulls_lod >= 0
+expect gulls_lod <= 2
+capture water.png
+set gull_view flying,3.5,32,18
+until gulls_lod == 0 15
+until assets_loading == 0 30
+expect gulls_animated >= 1
+capture flying.png
+
+# On the timbers, the piers and the quay, then alongside for a close look at the mantle and the folded primaries.
+set gull_home pier
+wait .1
+until gulls_home > 5 30
+set gull_view pier,4.5,25
+until gulls_animated >= 1 30
 until bay_ready == 1 60
 until assets_loading == 0 60
 wait .15
-expect gulls_air == 2
-expect gulls_lod >= 0
-expect gulls_lod <= 2
-expect gulls_flushed == 0
 capture pier.png
-# Come alongside for a close look at the mantle and the folded primaries.
-set drone -2229.86,1.37,-2703.67,157,-7,30
+set gull_view pier,1.4,30,7
 until gulls_lod == 0 15
 until assets_loading == 0 30
 wait .15
 capture mantle.png
-set drone -2225,1.67,-2794.8,305,-6,32
-wait .2
-until assets_loading == 0 30
-capture north.png
-set drone -2290.1,2.47,-2557,210,-9,25
-wait .2
-until assets_loading == 0 30
+# On a crane, a lamp or a roof.
+set gull_home high
+wait .1
+until gulls_home > 5 30
+set gull_view high,4.5,30
+until gulls_animated >= 1 30
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .15
+capture high.png
+# On the rocks.
+set gull_home stone
+wait .1
+until gulls_home > 5 30
+set gull_view stone,4.5,30
+until gulls_animated >= 1 30
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .15
 capture rocks.png
-set drone -2296.75,15.08,-2720.36,239,-12,33
-wait .2
-until assets_loading == 0 30
-capture crane.png
-set drone -2344.1,21.52,-2744.3,219,-8,24
-wait .2
-until assets_loading == 0 30
-capture roof.png
-set drone -2231.6,1.3,-2722.5,229,-11,30
-wait .2
-until assets_loading == 0 30
-capture water.png
 
-# First phrase on the pier. Pausing mid-note cannot fire it twice.
-set drone -2231.95,1.55,-2705.8,146,-6,25
+# The first phrase of a home. Pausing in the middle of a note cannot fire it twice.
+set gull_home 0
+wait .1
+until gulls_home > 5 30
+set gull_view voice,5,32,11
+until assets_loading == 0 60
+expect gulls_notes == 0
 set freeze 0
 until gulls_notes == 1 5
 wait .19
@@ -111,13 +133,13 @@ wait .16
 expect gulls_notes == 1
 until gulls_notes == 3 2
 # The answering neighbour is behind the eye. No bones move, but the reply is audible.
-set drone -2228.1,1.54,-2704,25,48,40
+set gull_view voice,-6,40,60
 wait .12
 expect gulls_animated == 0
 until gulls_notes >= 4 5
 wait .08
 expect gulls_voices > 0
-set drone -1990,10,-2702,270,0,35
+set gull_home 0,260
 wait .15
 until gulls_lod == 3 10
 expect gulls_visible > 0
@@ -127,26 +149,30 @@ mark gulls_notes
 wait 3.5
 expect d_gulls_notes == 0
 
-# Bring the hull alongside. The three neighbours and the raft have to leave in stages.
-set drone -2232.28,2.4,-2699.36,48,-10,36
+# Bring the hull alongside. The raft has to leave in stages.
+set gull_view water,14,42,40
 wait .22
 until assets_loading == 0 30
 expect gulls_flushed == 0
-set boat_x -2224
-set boat_z -2710
-set boat_yaw 90
-until gulls_flushed >= 2 2
-wait .81
-expect gulls_air >= 4
+mark gulls_air
+set gull_boat water,5
+until gulls_flushed >= 1 2
+expect gulls_flushed <= 2
+capture alarm.png
+until gulls_flushed >= 3 5
+wait .4
+expect d_gulls_air >= 2
 capture lift.png
-until gulls_flushed >= 9 5
-expect gulls_air >= 11
-set drone -1440,60,-2750,270,0,44
+# From far above every home is out of reach. Back there the birds are at home again and the boat scares them once more.
+set gull_view water,1000,44,89
 wait .12
-expect gulls_yard == 0
+expect gulls_home == 0
+expect gulls_coast == 0
 expect gulls_voices == 0
-set drone -2216,5,-2708,247,-8,42
+set gull_home 0,60
+wait .1
 until gulls_visible > 0 20
-expect gulls_yard == 32
-expect gulls_air >= 4
+expect gulls_home > 5
+until gulls_flushed > 0 5
+expect gulls_air > 0
 quit
