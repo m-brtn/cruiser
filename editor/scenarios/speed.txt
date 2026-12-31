@@ -1,0 +1,29 @@
+# The frame rate in a real window, at rest and during a stroke. Run it with --onscreen and nothing else on the graphics card.
+wait 1
+eye 0 330 -3650 0 -30
+until settled == 1 60
+wait 3
+expect pixels >= 1
+expect fps > 40
+click @tool:raise
+wait 0.2
+expect tool == 0
+expect dirty == 0
+brush 90 4 0.8
+mouse @at:-150,-4600
+mark height:-150,-4600
+wait 0.2
+press
+wait 3
+expect fps > 30
+capture v1-stroke.png
+expect d_height:-150,-4600 > 9
+release
+wait 0.2
+expect dirty == 1
+eye 120 16 -4165 0 -14
+until settled == 1 60
+wait 2
+expect fps > 30
+capture v2-shore.png
+quit

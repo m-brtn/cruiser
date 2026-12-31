@@ -154,7 +154,7 @@ public:
         toolPanel();
         propertyPanel();
         statusBar(app);
-        if (m_showOverview) overviewWindow();
+        if (m_showOverview && m_panels) overviewWindow();
         dialogs();
         if (m_noteTime > 0) {
             m_noteTime -= ImGui::GetIO().DeltaTime;
@@ -179,6 +179,8 @@ public:
         if (name == "dab_ms") return m_dabMs;
         if (name == "dab_worst_ms") return m_dabWorst;
         if (name == "saving") return m_job ? 1 : 0;
+        if (name == "fps") return m_app->stats().fps;
+        if (name == "pixels") return double(m_app->pixelWidth()) / double(std::max(1, m_app->windowWidth()));
         if (name == "dialog") return int(m_dialog);
         if (name == "tool") return kRow[std::size_t(m_tool)];
         if (name == "hit_x") return m_hit ? std::optional<double>(m_hit->x) : std::nullopt;
@@ -491,8 +493,11 @@ private:
         const float step = std::min(float(m_dabClock), .08f);
         m_dabClock = 0;
         const double start = now();
+        // While the pointer rests the brush stays on its place, although the ground under the pointer moves.
+        const bool rests = m_lastDab && glm::distance(in.mousePosition(), m_lastMouse) < 1.5f && glm::distance(m_eye.at, m_lastEye) < .01f;
         // A quick stroke lays several dabs on its way, so that it has no gaps.
-        const glm::vec2 to(m_hit->x, m_hit->z), from = m_lastDab.value_or(to);
+        const glm::vec2 to = rests ? *m_lastDab : glm::vec2(m_hit->x, m_hit->z), from = m_lastDab.value_or(to);
+        if (!rests) m_lastMouse = in.mousePosition(), m_lastEye = m_eye.at;
         const int count = std::clamp(int(std::ceil(glm::distance(from, to) / (.4f * brush().radius))), 1, m_dabMs > 12 ? 3 : 8);
         for (int k = 1; k <= count; ++k) dab(glm::mix(from, to, float(k) / float(count)), step * (count > 1 ? .5f : 1.f), option);
         m_lastDab = to;
@@ -901,7 +906,7 @@ private:
             if (a) list.AddTriangleFilled({a->x - 7, a->y - 14}, {a->x + 7, a->y - 14}, {a->x, a->y - 3}, IM_COL32(255, 214, 96, 255));
         }
         if (!m_hit || m_dialog != Dialog::None || m_looking || m_grab) return;
-        const glm::vec2 at(m_hit->x, m_hit->z);
+        const glm::vec2 at = m_painting && m_lastDab ? *m_lastDab : glm::vec2(m_hit->x, m_hit->z);
         const auto mouse = ImGui::GetIO().MousePos;
         const auto say = [&](const std::string& text) {
             const ImVec2 size = ImGui::CalcTextSize(text.c_str());
@@ -1468,6 +1473,8 @@ private:
     } m_button, m_script; // the left one, and the scenario's press and release
     bool m_painting = false, m_dragging = false, m_strokeEnded = false;
     std::optional<glm::vec2> m_lastDab;
+    glm::vec2 m_lastMouse{0};
+    glm::vec3 m_lastEye{0};
     double m_dabClock = 0, m_dabMs = 0, m_dabWorst = 0, m_publishMs = 0, m_publishWorst = 0;
     std::uint32_t m_seed = 1, m_ridges = 3;
     float m_plainHeight = 4;

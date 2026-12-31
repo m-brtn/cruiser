@@ -180,7 +180,9 @@ bool Stage::settled() const {
 void Stage::quality() {
     auto q = m_renderer->settings();
     const auto& preset = departure::kSkies[std::size_t(sky)];
-    q.renderScale = fine ? .77f : .6f;
+    // The same number of drawn pixels in a small window and on a large screen, so that the brush never drags.
+    const float budget = fine ? 1.9e6f : 1.0e6f;
+    q.renderScale = std::clamp(std::sqrt(budget / std::max(1.f, float(m_width) * float(m_height))), .4f, .77f);
     q.upscaling = Upscaling::Temporal;
     q.textureAnisotropy = 8;
     q.textureUpscaleBias = true;

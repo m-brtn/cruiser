@@ -33,6 +33,16 @@ wait 0.3
 capture w7-send.png
 tap Escape
 wait 0.2
+# A click on the land sets a plant, a click on a window does not.
+mark plants
+eye 0 330 -3650 0 -30
+until settled == 1 60
+click @at:0,-4500
+wait 0.3
+expect d_plants == 1
+click @tool:place
+wait 0.3
+expect d_plants == 1
 # The overview jumps to the headland.
 click 1416 700
 wait 0.3

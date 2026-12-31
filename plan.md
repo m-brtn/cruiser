@@ -679,13 +679,29 @@ In a storm Red Narrows and North Shoal keep their places. Evenstar moves to (−
 - [ ] **Finish the terrain in Saltwind.** The draft is on the branch `great-bay-north` there, with its notes in `Library/drafts/great-bay-north`.
   Look at the whole shore again from a boat and from the air. A few sharp corners remain, some of them beside the yard and on the gull islets,
   which the draft leaves as they are. The bare ribs over the strait stand in a rather regular row.
-- [ ] **Bring it into the game.** Check the yard, the lighthouse, both summit stations, the plants, contacts, the chart, the radar, the waves and wind
+- [ ] **Bring it into the game** with the [map editor](#map-editor). Check the yard, the lighthouse, both summit stations, the plants, contacts, the chart, the radar, the waves and wind
   in the strait, the gulls and the frame time. Move the traffic to the routes of this section in the same step.
 - [ ] **Level the airfield and the road** in the survey, with banks that run out into the land.
 - [ ] **Build the bridge, the port, the town and the settlements.** Weigh the [proposals for the next city](#proposals) first.
 - [ ] **Berth the ships.** Replace the turn off the port by the approach, lines, ramps, the time alongside and the departure. Give the catamaran a
   berth of her own. Adjust the routes and the timetable to the finished piers.
 - [ ] **Aircraft and their sound.** Nothing is decided yet. The town has no ridge between itself and the runway.
+
+### Map editor
+
+The bay is shaped by hand in the [map editor](editor/README.md), a program of its own beside the game. The generator in Saltwind stays for a start
+from scratch. Its files become a map once, and a new run never touches a map that exists. The game reads only the finished map.
+
+- [x] Raise, smooth, mountain, plain, strip for a road or runway, rain wear and water depth.
+- [x] Grass, sand, rock, seagrass, flowers, woods, and single plants to move, turn and resize.
+- [x] Undo, saving with three older versions, autosave and sending a map to the game.
+- [ ] **Wildlife finds its own places.** No coordinates in code, neither on the shore nor on buildings. An animal has a list of needs in a data
+  file: level ground of a certain size, near water or high up, room for the wings, a clear way out and a higher refuge in a storm. The game searches
+  the map and the models on it, the same way at every start while the map stays the same. The gulls come first: nine boulders, two islets, and
+  the perches on the piers, cranes and roofs are fixed today. The player must meet them at least as often as now, counted on one route before and after.
+  The editor shows where they settle.
+- [ ] **Buildings belong to the map.** The yard, the lighthouse and both summit stations stand at coordinates in the code, and the editor
+  protects these places. Their place and turn move into the map file, the protection follows from their footprints, and the editor can move them.
 
 ### Proposals
 

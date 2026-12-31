@@ -338,6 +338,10 @@ The log separates the two stationary views from the camera jump.
 `nav_order_ms` measures synchronous planning time. `nav_sectors` excludes
 the home group. `nav_depth_tiles` counts cached channel grids.
 
+## Shape the island
+
+The [map editor](editor/README.md) changes the ground, the sea bed, woods, flowers and single trees of Great Bay by hand and sends the map to the game.
+
 ## Film the current game
 
 [Studio](studio/README.md) holds the repeatable Sea Trials demo and Saltwater Rush promo.
