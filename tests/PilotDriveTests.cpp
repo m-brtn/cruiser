@@ -103,9 +103,9 @@ int main() {
 
     // Trial pose from the calm-water run. Hydrodynamic forces balance
     // the forward way and the host's .017/s linear damping near 25 knots.
-    motion.position.y = .516f;
+    motion.position.y = .363f;
     motion.velocity = ahead * Pilot::trialSpeed;
-    motion.rotation = glm::angleAxis(glm::radians(2.13f), V(1, 0, 0));
+    motion.rotation = glm::angleAxis(glm::radians(3.87f), V(1, 0, 0));
     for (int i = 0; i < 280; ++i) loads = run(1.f);
     check(engine.crank(0, d.rpm) > 2190 && d.rpm * Pilot::shaftRated > 1430, "Rated engine and screw at trial speed");
     check(std::abs(glm::dot(loads.force, ahead) - boat.mass * .017f * Pilot::trialSpeed) < 500,

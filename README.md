@@ -1324,7 +1324,7 @@ The next press takes you to chase. **C** takes you there directly. Course, power
 and propeller motion continue through the change. The two steering stations are linked.
 The game omits the real transfer interlock and independent throttle selection.
 
-A head sea takes way off her. At full throttle she makes 24.7 knots in calm water, about 19 against waves of 1.6 m and
+A head sea takes way off her. At full throttle she makes 24.6 knots in calm water, about 19 against waves of 1.6 m and
 18 against 2.3 m, and she keeps her speed with the waves behind her. The loss is fitted to the added resistance that
 Savitsky and Brown measured on planing hulls in 1976. For higher seas it is an estimate. In the storm she makes 17 to
 18 knots against the waves and seldom leaves the water. `pilot_trial` compares her with their formula. The other boats do not
@@ -1393,7 +1393,11 @@ the bow rises. The travel is estimated from calm-water sections at speed.
 
 The [calm and rough water trials](tests/PilotTrialTests.cpp) use the game's
 rigid body, shaft forces and steering. At full ahead in calm water she reaches
-about 24.7 knots at 2200 rpm. At 90% lever she runs at about 21.9 knots. The
+about 24.6 knots at 2200 rpm. At 90% lever she runs at about 21.7 knots. She
+is a heavy boat and stays deep in the water. The bow climbs to 5 degrees over the
+hump and settles at 3.9. At full speed her centre of gravity stands 20 cm higher
+than at rest and the transom 11 cm lower. The angle and the rise are estimates
+guided by Savitsky's method. The
 4.5 tonne-force target comes from the yard's [higher-powered 38](https://www.safehavenmarine.com/interceptor-38-crew).
 The flybridge, hull sections, 13.5 t loaded displacement, shaft inclination,
 gear reduction, engine stagger, governor response, propeller slip, drag, lift,

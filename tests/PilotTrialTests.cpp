@@ -21,6 +21,8 @@ constexpr int hz = 120;
 constexpr float tick = 1.f / hz;
 constexpr float gravity = 9.81f, knots = 1.943844f, damping = .9f;
 constexpr V datum(0, FleetBoat::hullCentre, 0);
+constexpr float gravityCentre = .91f; // Centre of the submerged volume of pilot_lines.py. The solver turns her about z = 0.
+constexpr float stern = PilotDrive::transom.z;
 
 int failures = 0;
 void check(bool ok, const char* text) {
@@ -130,6 +132,9 @@ struct Trial {
         acceleration = (body.velocity.y - previous) / (tick * gravity);
     }
 
+    // How far a point of the design waterline stands above still water, in metres.
+    float rise(float z) const { return (body.position + body.rotation * (V(0, 0, z) - datum)).y; }
+
     void run(int seconds, float lever, float rudder = 0.f) {
         for (int i = 0; i < seconds * hz; ++i) step(lever, rudder);
     }
@@ -166,12 +171,19 @@ void calm() {
         if (step == 6 * hz) {
             hump = t.pitch;
             check(speed > 15.f && speed < 20.f && next == 20, "Acceleration through the hump");
+            check(hump > 4.f && hump < 6.f && t.rise(stern) < -.15f, "Bow up and stern down on the hump");
         }
     }
     check(next == 30, "Past 20 knots on the plane");
     soundPoint(t, 1.f);
     check(t.speed * knots > 24.f && t.speed * knots < 25.1f, "Twin 425 hp trial speed");
-    check(t.pitch > 1.f && t.pitch < 3.f && hump > t.pitch + .65f, "Bow settles on plane");
+    check(t.pitch > 3.f && t.pitch < 4.5f && hump > t.pitch + .65f, "Bow settles on plane");
+    // By Savitsky's method some 20 to 30 cm at the centre of gravity for her weight, beam and deadrise. She once stood
+    // 38 cm up with the transom 21 cm clear of its mark, on a bottom that could not have carried her there.
+    check(t.rise(gravityCentre) > .15f && t.rise(gravityCentre) < .30f, "A heavy hull rises little");
+    check(t.rise(stern) > -.25f && t.rise(stern) < 0.f, "The transom stays down on the plane");
+    std::cout << "Rise " << 100.f * t.rise(gravityCentre) << " cm at the centre of gravity, " << 100.f * t.rise(stern)
+              << " at the transom, " << 100.f * t.rise(-5.75f) << " at the stem\n";
     std::cout << "Trial " << t.speed * knots << " kn, pitch " << hump << " to " << t.pitch << " deg\n";
     const V start = t.body.position;
     int steps = 0;
@@ -285,7 +297,7 @@ Passage passage(float lever, Sea sea) {
 // Added resistance in a head sea as a share of her weight, after Savitsky and Brown, Marine Technology 13 (1976).
 // They measured it for waves of 0.2 to 0.7 of the beam. The beam, deadrise and trim of the hull are estimates.
 float addedResistance(float significant, float speed, float mass) {
-    const float foot = 3.281f, length = 11.5f, beam = 3.3f, trim = 3.f, deadrise = 20.f;
+    const float foot = 3.281f, length = 11.5f, beam = 3.3f, trim = 4.f, deadrise = 20.f;
     const float load = mass / (1025.f * beam * beam * beam), h = significant / beam, slender = length / beam;
     const float k = speed * knots / std::sqrt(length * foot), t = std::tan(glm::radians(deadrise));
     const float two = (66e-6f * (h + .5f) * slender * slender * slender / load + .0043f * (trim - 4.f)) / load;
@@ -294,26 +306,33 @@ float addedResistance(float significant, float speed, float mass) {
     return two * (k - 4) * (k - 6) / 8 - four * (k - 2) * (k - 6) / 4 + six * (k - 2) * (k - 4) / 8;
 }
 
-// She slows against the waves as such a hull does, and hardly with them.
+// She slows against the waves as such a hull does, and hardly with them. The mean of four stretches of the same sea:
+// running with it, a single one of 100 s differs by up to 2.5 knots from the next.
 void seaway(float significant) {
-    float speeds[3];
+    float speeds[3]{};
+    constexpr int stretches = 4, warm = 15 * hz, steps = 100 * hz;
     for (int way = 0; way < 3; ++way) {
-        Trial t;
-        WindSea sea(significant, way == 1);
-        t.run(24, 1.f);
-        float mean = 0.f;
-        constexpr int warm = 15 * hz, steps = 100 * hz;
-        for (int i = 0; i < warm + steps; ++i) {
-            sea.time = i * tick;
-            if (way < 2) t.step(1.f, 0.f, sea);
-            else { // the formula in calm water
-                const V drag = t.ahead * (addedResistance(significant, t.speed, t.boat.dynamics.mass) * t.boat.dynamics.mass * gravity);
-                t.bodies.AddForce(t.id, jolt(-drag));
-                t.step(1.f);
+        for (int stretch = 0; stretch < stretches; ++stretch) {
+            Trial t;
+            WindSea sea(significant, way == 1);
+            t.run(24, 1.f);
+            float mean = 0.f;
+            for (int i = 0; i < warm + steps; ++i) {
+                sea.time = 137.f * stretch + i * tick;
+                if (way < 2) t.step(1.f, 0.f, sea);
+                else { // the formula in calm water
+                    const V drag = t.ahead * (addedResistance(significant, t.speed, t.boat.dynamics.mass) * t.boat.dynamics.mass * gravity);
+                    t.bodies.AddForce(t.id, jolt(-drag));
+                    t.step(1.f);
+                }
+                if (i >= warm) mean += t.speed * knots / steps;
             }
-            if (i >= warm) mean += t.speed * knots / steps;
+            speeds[way] += mean / stretches;
+            if (way == 2) { // the same in every stretch
+                speeds[way] = mean;
+                break;
+            }
         }
-        speeds[way] = mean;
     }
     std::cout << "Wind sea of " << significant << " m: " << speeds[0] << " kn against it, " << speeds[2]
               << " by Savitsky and Brown, " << speeds[1] << " with it\n";

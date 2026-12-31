@@ -60,6 +60,11 @@ struct PilotDrive {
     static constexpr float aspect = 2.f * span * span / skegArea;
     static constexpr float skegLift = 6.13f * aspect / (aspect + 2.25f);
     static constexpr float foilArea = skegArea * skegLift / 5.2f;
+    // How she runs: degrees that the bow climbs over the hump and settles again,
+    // and the share of the planing lift that a hull of her weight does without.
+    // By Savitsky's method her centre of gravity rises 20 to 30 cm at full
+    // speed and the transom goes no higher than at rest. See tests/PilotTrialTests.cpp.
+    static constexpr float climb = 4.7f, settle = 1.6f, heavy = .22f;
 
     static void install(Dynamics& b, float hullCentre) {
         // Loaded displacement from the model's submerged volume in seawater.
@@ -162,15 +167,21 @@ struct PilotDrive {
             loads.torque += glm::cross(body.rotation * rudder.centre, kick);
         }
 
-        // Estimated shift of the pressure centre through the hump, in
-        // addition to the lift and pitch from the six wetted stations.
+        // The pressure centre moves through the hump, in addition to the lift
+        // and pitch from the six wetted stations. An estimate that stays
+        // under the 5 to 6 degrees of Savitsky's method for her weight.
         const auto& h = b.hulls.front();
         const float support = std::clamp(loads.force.y - loads.propulsion.y, 0.f, b.mass * 9.81f);
-        const float angleChange = glm::radians(3.2f * glm::smoothstep(2.f, 6.f, speed) -
-                                                1.3f * glm::smoothstep(7.f, trialSpeed, speed));
-        const float pressureDrag = support * angleChange;
-        loads.torque += V(-ahead.z, 0, ahead.x) * (pressureDrag * h.length * h.length / (12.f * h.draft));
-        loads.force -= ahead * pressureDrag;
+        const float hump = glm::smoothstep(2.f, 6.f, speed), run = glm::smoothstep(7.f, trialSpeed, speed);
+        const V bowUp(-ahead.z, 0, ahead.x);
+        loads.torque += bowUp * (support * glm::radians(climb * hump - settle * run) * h.length * h.length / (12.f * h.draft));
+        // The share of her weight that the hump costs, fitted to the builder's
+        // speed. The rest of the angle is in the drag of the hull.
+        loads.force -= ahead * (support * glm::radians(3.2f * hump - 1.6f * run));
+        // BoatDynamics lifts every planing hull by about half its draft. Her
+        // draft is fitted to the roll and would take a heavy semi-displacement
+        // hull 38 cm up, stern and all.
+        loads.force.y -= heavy * support * glm::smoothstep(.35f, 1.f, speed / h.planingSpeed);
     }
 };
 
