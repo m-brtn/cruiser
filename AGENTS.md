@@ -537,6 +537,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - Use `TrimPump.h` for the sound through the deck at both helm views and through the hull outside.
   Run `outboard_sound`, `water_tilt_sound` and `water_trim`. Listen with the diesels off and at idle.
   Switch cameras mid-stroke without restarting the pumps and check both stops and a short press.
+- The pumps are shut in with the diesels and stay well under them: at the wheel some 9 dB below both engines at idle.
+  The maintainer approved that level by ear. Compare the loudness in a capture after a change to either.
 
 ## Propulsion and running trim on a new boat
 

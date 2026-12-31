@@ -1780,7 +1780,7 @@ and remembers the angle while moored. The running range is −5° to +6°. The l
 4.5° per second are estimates. Beach and trailer positions are outside this model.
 
 Each drive has a [hydraulic pump](assets_src/sounds/CREDITS.md#sport-cruiser-trim-pumps)
-inside the transom under the aft deck. Listen with the diesels off. The pump sounds a little lower
+inside the transom under the aft deck. They are quiet there. Listen with the diesels off. The pump sounds a little lower
 on the way up. Letting go partway gives a short wind-down. At either stop the pump strains briefly.
 Both onboard views carry the vibration through the deck. Outside the hull muffles the whine.
 Changing camera keeps both pumps in step with the drives. The mounting positions and sound

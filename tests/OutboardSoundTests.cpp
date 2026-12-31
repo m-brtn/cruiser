@@ -166,12 +166,12 @@ void sportCruiser(int fps) {
     step(0, fps / 2);
     for (int way : {1, -1}) {
         const auto played = mix.stats().played;
-        check(step(way, fps / 2) > .001f, "stern pumps start at the helm");
+        check(step(way, fps / 2) > .0005f, "stern pumps start at the helm");
         const float helm = step(way, fps / 2);
         const auto peak = quench::audio::dominantFrequency(samples, 2, mix.sampleRate(), 730.f, 900.f);
         check(std::abs(peak.frequency - (way > 0 ? 791.f : 848.f)) < 14.f, "distinct up and down trim loops");
         const float outside = step(way, fps / 2, Mount::SternOutside);
-        check(outside > .001f && outside < .8f * helm, "hull muffles both pumps outside");
+        check(outside > .0002f && outside < .8f * helm, "hull muffles both pumps outside");
         check(step(way, fps / 2) > 1.25f * outside, "back at the helm during the stroke");
         check(mix.stats().played == played + 4 && mix.stats().voices == 2, "no splash or restart on view changes");
 
@@ -188,7 +188,7 @@ void sportCruiser(int fps) {
         step(0, fps / 2);
         step(-way, fps / 2);
         const auto beforeRelease = mix.stats().played;
-        check(step(0, fps / 4) > .001f && mix.stats().played == beforeRelease + 2, "both pumps release mid-stroke");
+        check(step(0, fps / 4) > .0002f && mix.stats().played == beforeRelease + 2, "both pumps release mid-stroke");
         check(step(0, fps / 4) == 0.f, "trim release dies away");
         tilt.place(goal);
     }

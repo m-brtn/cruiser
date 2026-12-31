@@ -45,9 +45,9 @@ struct OutboardSound {
         if (stern && way && !direction && !start[take].ready()) return;
         const bool triple = count == 3;
         const bool atStop = direction > 0 ? tilt.angle >= limit : tilt.angle <= 0.f;
-        // Sport Cruiser keeps the level of her approved pair through the hull. The outboard pumps
-        // sit about 7 dB below Bowrider at idle at the wheel. The splash follows the outboards.
-        const float gain = (stern ? .48f : .075f) / std::sqrt(float(count));
+        // Sport Cruiser's pumps are shut in with the diesels, about 9 dB below them at idle at the wheel.
+        // The outboard pumps sit about 7 dB below Bowrider at idle. The splash follows the outboards.
+        const float gain = (stern ? .06f : .075f) / std::sqrt(float(count));
         // Fade the crossing as flow along the hull builds. Speeds in m/s are estimates for the mix.
         const float splashGain = gain * (way > 0 ? .77f : .63f) * (1.f - glm::smoothstep(.5f, 2.f, std::abs(speed)));
         if (way && way != direction) elapsed = 0;
