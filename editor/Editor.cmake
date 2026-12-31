@@ -1,6 +1,7 @@
 # The map editor of the great bay: a program of its own beside the game. It uses the game's modules for the ground, the
 # plants and the sea with the game's compiled shaders and staged assets, and adds nothing to the game.
-set(editor_map editor/src/IslandMap.cpp src/sections/GreatBay.cpp src/sections/BayWoods.cpp src/sections/GullFlock.cpp)
+set(editor_map editor/src/IslandMap.cpp editor/src/Ground.cpp editor/src/Wild.cpp editor/src/Relief.cpp
+    src/sections/GreatBay.cpp src/sections/BayWoods.cpp src/sections/GullFlock.cpp)
 
 add_executable(cruiser_editor ${editor_map} editor/src/Editor.cpp editor/src/Stage.cpp
     src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp src/sections/SaltwindYard.cpp src/Geometry.cpp)

@@ -1,5 +1,6 @@
 #include "IslandMap.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -48,8 +49,200 @@ float steepest(const IslandMap& map, glm::vec2 at, float r) {
         }
     return most;
 }
-} // namespace
 
+// The land that differs from the first map by half a metre or more, over the beach.
+struct Land {
+    int cells = 0, plants = 0, wet = 0;
+    float top = 0, median = 0, steep = 0, walls = 0; // steep, walls: the shares over 0.95 and 1.3, rise over run
+    float rock = 0, uneven = 0;                      // the share of bare rock, and how much the green differs
+};
+Land landOf(const IslandMap& map, const Survey& first, glm::vec2 at, float r) {
+    const Survey& s = map.working();
+    Land out;
+    std::vector<float> slopes;
+    double green = 0, green2 = 0, rock = 0, steep = 0, walls = 0;
+    for (int z = 1; z < s.size - 1; ++z)
+        for (int x = 1; x < s.size - 1; ++x) {
+            const auto k = std::size_t(z) * std::size_t(s.size) + std::size_t(x);
+            if (std::abs(s.heights[k] - first.heights[k]) * s.unit < .5f || s.sample(x, z) < 1.5f) continue;
+            if (glm::distance(map.origin() + s.cell * (glm::vec2(x, z) + .5f), at) > r) continue;
+            const float slope = glm::length(glm::vec2(s.sample(x + 1, z) - s.sample(x - 1, z), s.sample(x, z + 1) - s.sample(x, z - 1))) / (2 * s.cell);
+            const auto half = std::size_t(z / 2) * std::size_t(s.half) + std::size_t(x / 2);
+            const double g = s.nature[half].x / 255.;
+            slopes.push_back(slope), out.top = std::max(out.top, s.sample(x, z));
+            green += g, green2 += g * g, rock += s.plants[half].z > 127, steep += slope > .95f, walls += slope > 1.3f;
+        }
+    out.cells = int(slopes.size());
+    if (slopes.empty()) return out;
+    const double n = double(slopes.size());
+    std::ranges::nth_element(slopes, slopes.begin() + std::ptrdiff_t(slopes.size() / 2));
+    out.median = slopes[slopes.size() / 2];
+    out.rock = float(rock / n), out.steep = float(steep / n), out.walls = float(walls / n);
+    out.uneven = float(std::sqrt(std::max(0., green2 / n - green * green / n / n)));
+    for (const auto& h : map.within(at, r)) {
+        const auto& model = map.models()[h.record.model];
+        const glm::vec2 p = map.plant(h.record).at;
+        if (std::abs(map.height(p) - first.height(p)) < .5f) continue;
+        ++out.plants;
+        out.wet += !model.rock() && !model.name.starts_with("mangrove") && map.height(p) < .3f;
+    }
+    return out;
+}
+
+// What the brushes make has to pass for the land beside it.
+void natural(IslandMap& map, const Survey& first, const State& start, glm::vec2 sea, glm::vec2 slope) {
+    // Heights and cover further away stay as they are, to the byte.
+    const auto untouched = [&](glm::vec2 at, float r) {
+        const Survey& s = map.working();
+        std::size_t moved = 0;
+        for (int z = 0; z < s.size; ++z)
+            for (int x = 0; x < s.size; ++x) {
+                const auto k = std::size_t(z) * std::size_t(s.size) + std::size_t(x), half = std::size_t(z / 2) * std::size_t(s.half) + std::size_t(x / 2);
+                if (glm::distance(map.origin() + s.cell * (glm::vec2(x, z) + .5f), at) <= r) continue;
+                moved += s.heights[k] != first.heights[k] || s.plants[half] != first.plants[half] || glm::u8vec3(s.nature[half]) != glm::u8vec3(first.nature[half]);
+            }
+        return moved;
+    };
+    const auto back = [&](const char* what) {
+        while (map.canUndo()) map.undo();
+        const auto end = map.survey();
+        check(end->heights == first.heights && end->plants == first.plants && end->nature == first.nature && map.flora()->write() == start.plants, what);
+    };
+    // As the editor lays its dabs.
+    const auto hold = [&](const char* name, float seconds, auto&& dab) {
+        map.begin(name);
+        for (int k = 0; k < int(30 * seconds); ++k) dab(1.f / 30.f);
+        map.end();
+    };
+    const auto share = [](float dt) { return 1.f - std::pow(1.f - .48f, 7.f * dt); };
+
+    std::printf("        a mountain at sea\n");
+    hold("Mountain", 6, [&](float dt) { map.mountain({sea, 320, .9f}, 30 * dt, 3); });
+    const Land six = landOf(map, first, sea, 700);
+    map.undo();
+    hold("Mountain", 14, [&](float dt) { map.mountain({sea, 320, .9f}, 30 * dt, 3); });
+    const Land long14 = landOf(map, first, sea, 700);
+    check(six.top > 60 && long14.top < 160 && long14.top < 1.35f * six.top, "it comes to rest however long the button is held", long14.top);
+    check(long14.median > .40f && long14.median < .75f, "its slopes are those of the hills around the bay", long14.median);
+    check(long14.steep < .06f && long14.walls < .002f, "hardly any of it is steeper", long14.steep);
+    check(long14.uneven > .15f, "green hollows, dry ridges", long14.uneven);
+    check(long14.rock > .02f && long14.rock < .35f, "rock comes through here and there", long14.rock);
+    check(long14.plants > 1000 && long14.wet == 0, "wild plants grow on it", long14.plants);
+    check(untouched(sea, 1.25f * 320 + 24) == 0, "nothing past the brush has changed");
+    const State grown = state(map);
+    map.undo(), map.redo();
+    check(state(map) == grown, "undo and redo with its plants");
+    back("and all of it goes");
+    map.grows = false;
+    hold("Mountain", 3, [&](float dt) { map.mountain({sea, 320, .9f}, 30 * dt, 3); });
+    check(map.flora()->write() == start.plants, "without wild plants when they are switched off");
+    map.grows = true;
+    back("back");
+
+    std::printf("        raising and lowering\n");
+    hold("Raise", 20, [&](float dt) { map.raise({sea, 60, .8f}, 6 * dt); });
+    const Land islet = landOf(map, first, sea, 300);
+    check(islet.cells > 100 && islet.top > 8 && islet.top < 40, "an islet and no needle comes out of the sea", islet.top);
+    check(islet.walls == 0, "without walls", islet.walls);
+    back("back");
+    const float hill = map.height(slope);
+    hold("Raise", 20, [&](float dt) { map.raise({slope, 60, .8f}, 6 * dt); });
+    const float rests = map.height(slope) - hill;
+    check(rests > 10 && rests < 42, "a hill on land rests too", rests);
+    check(landOf(map, first, slope, 200).walls < .05f, "without walls", landOf(map, first, slope, 200).walls);
+    back("back");
+    hold("Raise", 20, [&](float dt) { map.raise({slope, 60, .8f}, 6 * dt, true); });
+    check(map.height(slope) - hill > 90, "cliffs when they are asked for", map.height(slope) - hill);
+    back("back");
+    for (int k = 0; k < 4; ++k) hold("Lower", 5, [&](float dt) { map.raise({slope, 80, .8f}, -8 * dt, false, -4); });
+    check(map.height(slope) < 0 && map.height(slope) >= -4.1f, "lowered land ends in a shallow bay", map.height(slope));
+    check(landOf(map, first, slope, 400).wet == 0, "where no tree stands", landOf(map, first, slope, 400).wet);
+    back("back");
+
+    std::printf("        a cut through a hill\n");
+    for (int k = 0; k < 3; ++k) hold("Depth", 3, [&](float dt) { map.depth({slope, 130, .6f}, 6, share(dt), false, .12f); });
+    const Land banks = landOf(map, first, slope, 520);
+    check(map.height(slope) < -4.5f, "is as deep as it should be", map.height(slope));
+    check(banks.walls < .10f, "its banks are slopes and no walls", banks.walls);
+    check(banks.wet == 0, "three strokes leave no plant in the water", banks.wet);
+    check(untouched(slope, 1.25f * 130 + 340 + 24) == 0, "nothing further away has changed");
+    back("back");
+    const float ledge = map.height(slope);
+    hold("Plain", 4, [&](float dt) { map.level({slope, 90, .6f}, ledge, share(dt)); });
+    check(landOf(map, first, slope, 460).walls < .12f, "a plain on a slope has banks", landOf(map, first, slope, 460).walls);
+    back("back");
+    map.begin("Strip");
+    map.grade(slope - glm::vec2(150, 0), ledge, slope + glm::vec2(150, 0), ledge + 6, 30, 40, true);
+    map.end();
+    check(std::abs(map.height(slope) - ledge - 3) < .2f && std::abs(map.height(slope + glm::vec2(100, 10)) - ledge - 5) < .2f, "a strip is even", map.height(slope));
+    check(landOf(map, first, slope, 520).walls < .12f, "and so has a strip", landOf(map, first, slope, 520).walls);
+    back("back");
+
+    std::printf("        the bed of the sea\n");
+    // A place where the land comes down to the water.
+    glm::vec2 coast(0);
+    float gentlest = 1e9f;
+    for (float z = -8000; z < -1500; z += 48)
+        for (float x = -4000; x < 4000; x += 48) {
+            const glm::vec2 p(x, z);
+            if (map.freedom(p) < 1 || std::abs(map.height(p) + 2.f) > 1.f) continue;
+            const float score = steepest(map, p, 60);
+            if (score < gentlest) gentlest = score, coast = p;
+        }
+    const auto dig = [&](int strokes) {
+        for (int k = 0; k < strokes; ++k) hold("Depth", 2, [&](float dt) { map.depth({coast, 150, .6f}, 6, share(dt), true, .12f); });
+    };
+    dig(1);
+    const auto once = map.survey()->heights;
+    dig(5);
+    const Survey& s = map.working();
+    float drift = 0, wall = 0;
+    std::size_t land = 0, shoals = 0;
+    double sum = 0, sum2 = 0;
+    int bed = 0;
+    for (int z = 1; z < s.size - 1; ++z)
+        for (int x = 1; x < s.size - 1; ++x) {
+            const auto k = std::size_t(z) * std::size_t(s.size) + std::size_t(x);
+            land += first.heights[k] > 0 && s.heights[k] != first.heights[k];
+            shoals += first.heights[k] <= 0 && s.heights[k] > 0;
+            const float away = glm::distance(map.origin() + s.cell * (glm::vec2(x, z) + .5f), coast);
+            if (away > 150) continue;
+            drift = std::max(drift, std::abs(float(s.heights[k] - once[k])) * first.unit);
+            for (const auto q : {k + 1, k + std::size_t(s.size)})
+                if ((s.heights[k] <= 0) != (s.heights[q] <= 0)) wall = std::max(wall, std::abs(float(s.heights[k] - s.heights[q])) * first.unit / s.cell);
+        }
+    check(land == 0 && shoals == 0, "the shoreline stays where it is", double(land + shoals));
+    check(drift < 1.f, "one stroke does what six do", drift);
+    check(wall < 1.f, "the bed goes down gently before it", wall);
+    back("back");
+    hold("Depth", 5, [&](float dt) { map.depth({sea, 260, .6f}, 9, share(dt), true, .12f); });
+    for (float z = -90; z <= 90; z += 6)
+        for (float x = -90; x <= 90; x += 6) {
+            const double h = map.height(sea + glm::vec2(x, z));
+            sum += h, sum2 += h * h, ++bed;
+        }
+    const double mean = sum / bed, rough = std::sqrt(sum2 / bed - mean * mean);
+    check(std::abs(mean + 9) < 1.2 && rough > .2 && rough < 1.6, "a bed of sand has bars and hollows", rough);
+    back("back");
+
+    std::printf("        rain\n");
+    hold("Mountain", 8, [&](float dt) { map.mountain({sea, 320, .9f}, 30 * dt, 3); });
+    const auto dry = Survey::parse(map.survey()->write(), "dry");
+    const float top = landOf(map, first, sea, 700).top;
+    std::uint32_t seed = 0;
+    for (int k = 0; k < 2; ++k) hold("Rain", 10, [&](float dt) { map.weather({sea, 320, .7f}, 1.4f * share(dt), ++seed); });
+    float deepest = 0;
+    int gullies = 0;
+    for (std::size_t k = 0; k < dry->heights.size(); ++k) {
+        const float gone = float(dry->heights[k] - map.working().heights[k]) * first.unit;
+        deepest = std::max(deepest, gone), gullies += gone > 3;
+    }
+    check(landOf(map, first, sea, 700).top > top - 12, "the summit stays", top - landOf(map, first, sea, 700).top);
+    check(gullies > 60 && deepest < 40, "gullies of natural depth", deepest);
+    check(landOf(map, first, sea, 700).median > .40f, "and slopes stay slopes", landOf(map, first, sea, 700).median);
+    back("back");
+}
+} // namespace
 int main(int count, char** args) {
     if (count < 2) return 2;
     const std::string strand = std::string(args[1]) + "/strand/";
@@ -143,6 +336,7 @@ int main(int count, char** args) {
     if (map.canUndo()) map.undo();
     check(state(map) == first, "undo after deepening the sea");
 
+    map.grows = false; // the woods below come from a brush alone
     map.begin("Mountain");
     for (int k = 0; k < 40; ++k) map.mountain({sea, 420, .9f}, 6.f, 3);
     map.end();
@@ -256,6 +450,8 @@ int main(int count, char** args) {
     const auto old = Survey::parse(survey, "first");
     check(end->heights == old->heights && end->plants == old->plants && end->nature == old->nature && back.plants == first.plants,
           "undoing everything gives the first map");
+    map.grows = true;
+    natural(map, *old, first, sea, slope);
     std::printf("%d failed\n", failures);
     return failures != 0;
 }

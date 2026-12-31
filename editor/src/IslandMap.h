@@ -1,5 +1,7 @@
 #pragma once
 
+#include "Relief.h"
+
 #include "sections/BayWoods.h"
 
 #include <quench/core/Result.h>
@@ -7,6 +9,7 @@
 #include <array>
 #include <cstdint>
 #include <functional>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <span>
@@ -27,6 +30,11 @@ struct Dab {
     float shoulder = .6f;
     float weight(glm::vec2 p) const;
 };
+inline Area reachOf(const Dab& dab) {
+    Area a;
+    a.add(dab.at, 1.25f * dab.radius);
+    return a;
+}
 
 enum class Cover { Grass, Sand, Rock, Seagrass, Bare };
 
@@ -107,17 +115,20 @@ public:
     bool changed() const { return !m_changed.empty(); }
 
     // Brushes of the ground. Amounts are metres, strengths 0..1 for one dab.
-    void raise(const Dab& dab, float metres);
+    // slope: of the banks where a brush cuts into a hill or fills a hollow, rise over run.
+    void raise(const Dab& dab, float metres, bool cliffs = false, float floor = -1e9f);
     void smooth(const Dab& dab, float strength);
-    void level(const Dab& dab, float height, float strength); // towards a height
-    void depth(const Dab& dab, float metres, float strength, bool seaOnly);
+    void level(const Dab& dab, float height, float strength, float slope = 1); // towards a height
+    void depth(const Dab& dab, float metres, float strength, bool shoreStays, float uneven = 0, float slope = 1);
     void mountain(const Dab& dab, float metres, std::uint32_t seed);
     void weather(const Dab& dab, float strength, std::uint32_t seed); // rain that carves gullies and lays fans
     // An even strip from one point to another, with banks that run out into the land: roads, runways.
     // clears: it takes the plants, stones and rock off the strip.
-    void grade(glm::vec2 from, float fromHeight, glm::vec2 to, float toHeight, float width, float bank, bool clears);
+    void grade(glm::vec2 from, float fromHeight, glm::vec2 to, float toHeight, float width, float bank, bool clears, float slope = 1);
     // Let sand, rock, seagrass and drowned plants follow the ground that this stroke moves.
     bool dresses = true;
+    // And let wild plants grow on land that Raise and Mountain take out of the sea.
+    bool grows = true;
 
     // Brushes of what lies and grows on it.
     void paint(const Dab& dab, Cover cover, float strength, float green);
@@ -147,7 +158,15 @@ public:
     std::size_t undoBytes() const;
 
 private:
-    void slide(const Dab& dab, int turns, bool keepsCliffs);
+    Relief& window(const Area& area); // with its heights now and before the stroke
+    glm::vec2 placeIn(const Relief& f, int x, int z) const;
+    Area put(const Relief& f); // back into the map, returns what has changed
+    void settle(Relief& f, int turns);
+    void islet(const Dab& dab, float metres, float under);
+    void meet(const Relief& f);
+    bool shapes(const Relief& f, const Dab& dab, std::initializer_list<float> with);
+    void bank(const Relief& f, const Area& core, float reach, float slope, float fill, bool beach);
+    float bankReach(const Area& area, const std::function<float(glm::vec2, float)>& off) const;
     int cut(const Area& area, const std::function<float(glm::vec2)>& weight, float strength, bool trees, bool bushes, bool rocks, std::uint32_t seed);
 
     // Undo works in blocks of 128 m.
@@ -173,6 +192,9 @@ private:
         std::vector<int> blockList, squareList;
         Area moved;  // where heights changed
         Area shaded; // where trees changed
+        float lifted = 0;  // metres that Raise has asked for
+        bool wild = false; // new land gets wild plants
+        std::vector<float> shape; // the dab that m_cap and m_base belong to
     };
 
     IslandMap() = default;
@@ -186,8 +208,16 @@ private:
     void put(int x, int z, float height);
     template <class F> void cellsOf(const Area& area, F&& f);     // x, z, the point
     template <class F> void halvesOf(const Area& area, F&& f);    // index, x, z, the point
-    void dress(const Area& area);
+    void dress(const Area& moved, const Relief* rivers = nullptr);
+    void finish();
     void drown();
+    void sprout(const Area& moved);
+    struct Growth {
+        float water = 0, woods = 0, shrubs = 0, rock = 0, green = 0, tall = 0;
+    };
+    Growth growth(int x, int z, glm::vec2 p, float up, float steep, float gully) const;
+    void lookAround();
+    glm::vec2 around(glm::vec2 p) const; // how green and how wooded the land there is
     void openSky(const Area& area);
     float steepness(int x, int z) const; // rise over run
     void apply(const Change& change);
@@ -203,6 +233,26 @@ private:
     std::optional<Stroke> m_stroke;
     std::vector<Step> m_undo, m_redo;
     std::uint64_t m_revision = 0, m_saved = 0, m_next = 0;
+    // Room to work in, kept from dab to dab.
+    Relief m_relief;
+    std::vector<float> m_mean, m_hold, m_load, m_cap, m_base, m_shore, m_wideCap, m_wideBase;
+    struct Uplift { // of Mountain at one place
+        glm::vec2 at{1e9f};
+        float radius = 0, shoulder = 0;
+        std::uint32_t seed = 0;
+        bool guarded = false;
+        std::vector<float> share, rise, hold, soft, flat;
+    } m_uplift;
+    struct { // what would grow by itself where this stroke has moved the ground, at the end of it
+        glm::ivec2 low{0};
+        int w = 0, h = 0;
+        std::vector<Growth> cells;
+        Growth& at(glm::ivec2 c) {
+            c = glm::clamp(c - low, glm::ivec2(0), glm::ivec2(w - 1, h - 1));
+            return cells[std::size_t(c.y) * std::size_t(w) + std::size_t(c.x)];
+        }
+    } m_grown;
+    std::vector<glm::vec2> m_around; // by blocks, empty: the cover has changed since
     // Snapshots that the renderer let go are filled again: only what changed since is copied.
     struct Copy {
         std::shared_ptr<Survey> survey;
@@ -211,5 +261,26 @@ private:
     std::vector<Copy> m_copies;
     std::shared_ptr<const Flora> m_floraCopy; // null: plants have changed since
 };
+
+// The cells of the heights in an area. Their centres are where the samples stand.
+template <class F> void IslandMap::cellsOf(const Area& area, F&& f) {
+    const auto low = glm::max(glm::ivec2(glm::floor((area.low - origin()) / m_survey.cell)), glm::ivec2(0));
+    const auto high = glm::min(glm::ivec2(glm::floor((area.high - origin()) / m_survey.cell)), glm::ivec2(m_survey.size - 1));
+    if (low.x > high.x || low.y > high.y) return;
+    touchCells(low, high);
+    for (int z = low.y; z <= high.y; ++z)
+        for (int x = low.x; x <= high.x; ++x) f(x, z, origin() + m_survey.cell * (glm::vec2(x, z) + .5f));
+}
+
+template <class F> void IslandMap::halvesOf(const Area& area, F&& f) {
+    const float cell = 2 * m_survey.cell;
+    const auto low = glm::max(glm::ivec2(glm::floor((area.low - origin()) / cell)), glm::ivec2(0));
+    const auto high = glm::min(glm::ivec2(glm::floor((area.high - origin()) / cell)), glm::ivec2(m_survey.half - 1));
+    if (low.x > high.x || low.y > high.y) return;
+    touchCells(2 * low, 2 * high + 1);
+    for (int z = low.y; z <= high.y; ++z)
+        for (int x = low.x; x <= high.x; ++x)
+            f(std::size_t(z) * std::size_t(m_survey.half) + std::size_t(x), x, z, origin() + cell * (glm::vec2(x, z) + .5f));
+}
 
 } // namespace editor

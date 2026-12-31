@@ -101,7 +101,8 @@ struct Renewed {
     std::uint32_t wanted = 0, built = 0, asked = 0; // versions of the map
     // True when another mesh is shown from now on and its instances have to be replaced.
     template <class Add> bool renew(MeshStream& stream, float priority, std::uint32_t version, Add&& add) {
-        if (built == wanted || stream.meshes(shown).empty()) return false;
+        // A tile that was out of sight for some strokes is built from a map newer than the one it asked for.
+        if (built >= wanted || stream.meshes(shown).empty()) return false;
         if (!next) next = add();
         const bool ready = !stream.meshes(next).empty();
         if (!asked) {

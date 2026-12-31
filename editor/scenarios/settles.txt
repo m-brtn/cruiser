@@ -1,0 +1,43 @@
+# Two strokes far from each other, then back to the first one. The view has to come to rest: ground that was out of sight
+# during the second stroke once went on being rebuilt for ever.
+wait 1
+eye 0 330 -3650 0 -30
+until settled == 1 60
+tool depth
+set depth 8
+set keep_shore 0
+brush 60 0.5 0.6
+mouse @at:-330,-4480
+wait 0.1
+press
+wait 0.3
+mouse @at:-290,-4485
+wait 0.3
+mouse @at:-250,-4490
+wait 0.3
+release
+eye 1500 520 -4020 2.2 -44.98
+wait 0.5
+tool raise
+brush 30 3 0.8
+mouse @at:1500,-4480
+wait 0.1
+press
+wait 0.3
+mouse @at:1520,-4490
+wait 0.5
+release
+tool select
+eye -330 130 -4460 83.83 -19.26
+until settled == 1 60
+wait 3
+expect renewing == 0
+expect settled == 1
+capture r1-settled.png
+undo
+undo
+until settled == 1 60
+wait 2
+expect renewing == 0
+expect dirty == 0
+quit
