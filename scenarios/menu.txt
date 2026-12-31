@@ -23,7 +23,12 @@ expect menu_focus == 1
 tap TAB
 wait .1
 expect menu_focus == 2
+# Map Editor stands between the scene and the settings. A press would open its window, so nothing presses it here.
 tap DOWN
+wait .1
+expect menu_focus == 5
+capture editor.png
+tap TAB
 wait .1
 expect menu_focus == 3
 capture focus.png
@@ -33,6 +38,9 @@ expect menu_focus == 4
 tap UP
 wait .1
 expect menu_focus == 3
+tap UP
+wait .1
+expect menu_focus == 5
 tap UP
 wait .1
 expect menu_focus == 2

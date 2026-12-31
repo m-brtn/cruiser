@@ -16,7 +16,9 @@
 #include <quench/gpu/Device.h>
 
 #include <SDL3/SDL_events.h>
+#include <SDL3/SDL_filesystem.h>
 #include <SDL3/SDL_mouse.h>
+#include <SDL3/SDL_process.h>
 #include <SDL3/SDL_scancode.h>
 #include <SDL3/SDL_video.h>
 #include <imgui.h>
@@ -159,6 +161,9 @@ Result<void> MainMenu::openStudio(App& app) {
     if (app.window()) SDL_SetWindowTitle(app.window(), QUENCH_GAME_NAME);
     m_font = m_graphics->hudFont();
     m_canQuit = !app.mobile();
+#ifdef CRUISER_EDITOR
+    m_canEdit = m_canQuit;
+#endif
     app.audio().playMusic("sounds/still-current/Still-Current-Extended-Loop.wav", {.crossfade = .45f, .volume = .26f});
 
     gpu::Device& device = app.device();
@@ -324,6 +329,7 @@ void MainMenu::layout(const App& app) {
         if (i > Start && i < Settings) y += rowGap;
         m_cards[i] = Rect::at(corner + Point(x, y), Point(width, height));
     }
+    m_cards[MapEditor] = Rect::at(m_cards[Settings].min - Point(0, stride), Point(width, height));
     // One heading scale for the entire menu. Only placement changes between pages.
     const float stage = tall ? x : x + width + 48 * u;
     m_titleSize = tall ? std::min(.096f * w, 46 * u) : std::clamp(.065f * (w - stage - x), 36 * u, 62 * u);
@@ -434,7 +440,7 @@ int MainMenu::pageItems() const {
 int MainMenu::navItems() const {
     if (canCustomize()) return kCustomizeRow + 1;
     if (m_page != Page::Home) return kBackRow + 1;
-    return m_canQuit ? Cards : Quit;
+    return m_canEdit ? Cards : m_canQuit ? MapEditor : Quit;
 }
 Rect MainMenu::item(int i) const {
     if (!m_settings) return i < navItems() ? m_cards[i] : m_arrows[i - navItems()];
@@ -561,6 +567,7 @@ void MainMenu::act(App& app, int i, int part, int way) {
             return;
         }
         if (i == Quit) return app.quit(0);
+        if (i == MapEditor) return openEditor(app);
         if (i == Settings) {
             if (!m_changed) m_graphics->init(app);
             return show(true);
@@ -800,8 +807,12 @@ void MainMenu::choose(App& app) {
     if (pressed({SDL_SCANCODE_UP}, Pad::DpadUp)) move(beside(focus, {0, -1}));
     const bool shift = in.keyDown(SDL_SCANCODE_LSHIFT) || in.keyDown(SDL_SCANCODE_RSHIFT);
     if (in.keyPressed(SDL_SCANCODE_TAB)) {
-        const int n = items() - firstItem();
-        move(firstItem() + (focus - firstItem() + n + (shift ? -1 : 1)) % n);
+        const int n = items() - firstItem(), step = n + (shift ? -1 : 1);
+        if (!m_settings && m_page == Page::Home && m_canEdit) {
+            constexpr std::array order{Start, SelectBoat, SelectScene, MapEditor, Settings, Quit}; // from the top
+            move(order[std::size_t(std::ranges::find(order, Card(focus)) - order.begin() + step) % order.size()]);
+        } else
+            move(firstItem() + (focus - firstItem() + step) % n);
     }
     if (pressed({SDL_SCANCODE_ESCAPE}, Pad::East)) {
         if (m_settings) return act(app, optionCount() + Back, -1, 0);
@@ -817,6 +828,30 @@ void MainMenu::choose(App& app) {
         m_keys = true;
         act(app, focus, -1, back || shift ? -1 : 1);
     }
+}
+
+// The map editor is a program of its own. The game makes room for it, and reads a map that it sends at the next start.
+void MainMenu::openEditor(App& app) {
+#ifdef CRUISER_EDITOR
+    const char* folder = SDL_GetBasePath();
+    const std::string program = std::string(folder ? folder : "") + CRUISER_EDITOR;
+    const char* arguments[]{program.c_str(), nullptr};
+    const SDL_PropertiesID start = SDL_CreateProperties();
+    SDL_SetPointerProperty(start, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, arguments);
+    SDL_SetNumberProperty(start, SDL_PROP_PROCESS_CREATE_STDOUT_NUMBER, SDL_PROCESS_STDIO_NULL);
+    SDL_SetNumberProperty(start, SDL_PROP_PROCESS_CREATE_STDERR_NUMBER, SDL_PROCESS_STDIO_NULL);
+    SDL_SetBooleanProperty(start, SDL_PROP_PROCESS_CREATE_BACKGROUND_BOOLEAN, true);
+    SDL_Process* editor = SDL_CreateProcessWithProperties(start);
+    SDL_DestroyProperties(start);
+    if (editor) {
+        SDL_DestroyProcess(editor); // it goes on without the game
+        return app.quit(0);
+    }
+    log::error("cruiser", "map editor: {}", SDL_GetError());
+    m_noEditor = true;
+#else
+    (void)app;
+#endif
 }
 
 bool MainMenu::prepareBehind(App& app, glm::uvec2 size) {
@@ -1254,14 +1289,16 @@ void MainMenu::drawMenu(Canvas& c) {
                               ? m_show->displayedBoat() : m_boat;
     const auto& boat = showBoats[displayed];
     const bool plane = boat.model == ShowModel::Cay;
-    constexpr const char* labels[]{"Start", "Select Boat", "Select Scene", "Settings", "Quit"};
+    constexpr const char* labels[]{"Start", "Select Boat", "Select Scene", "Settings", "Quit", "Map Editor"};
     constexpr const char* scenes[]{"Great Bay", "Archipelago", "City"};
     for (int i = firstItem(); i < navItems(); ++i) {
         const auto kind = i == Start ? menu::Kind::Primary
                         : i == Quit ? menu::Kind::Exit
                         : i == kBackRow && m_page != Page::Home ? menu::Kind::Back
                                                                  : menu::Kind::Plain;
-        const char* label = canCustomize() && i == kCustomizeRow ? "Customize" : labels[i];
+        const char* label = canCustomize() && i == kCustomizeRow ? "Customize"
+                          : i == MapEditor && m_noEditor             ? "Editor not built"
+                                                                     : labels[i];
         const float lit = i == Start && m_single && !m_keys ? 1.f : m_cardLit[i];
         buttons().draw(c, m_cards[i], label, kind, lit, m_press[i].value);
     }
@@ -1727,6 +1764,7 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
     if (name == "next") return m_arrows[1].center();
     if (home && name == "scene") return m_cards[SelectScene].center();
     if (home && name == "settings") return m_cards[Settings].center();
+    if (home && name == "editor" && m_canEdit) return m_cards[MapEditor].center();
     if (home && name == "quit" && m_canQuit) return m_cards[Quit].center();
     if (name == "graphics") return m_tabs[Graphics].center();
     if (name == "controls") return m_tabs[Controls].center();

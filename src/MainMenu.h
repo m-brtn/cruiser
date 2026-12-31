@@ -45,7 +45,7 @@ public:
     std::string perfDetails(quench::app::App& app) override;
 
 private:
-    enum Card { Start, SelectBoat, SelectScene, Settings, Quit, Cards };
+    enum Card { Start, SelectBoat, SelectScene, Settings, Quit, MapEditor, Cards };
     enum Section { Graphics, Controls, Hdr, Back, Sections };
     enum HdrItem { Output, Highlights, HdrCount };
     enum Control { MapPan, MapZoom, InvertWheel, HoverAudio, ControlCount };
@@ -73,6 +73,7 @@ private:
     void act(quench::app::App& app, int item, int part, int way);
     void show(bool settings);
     void selectScene();
+    void openEditor(quench::app::App& app);
     void load(quench::app::App& app); // the work in slices
     void warmFrame(quench::app::App& app);
     bool prepareBehind(quench::app::App& app, glm::uvec2 size);
@@ -138,6 +139,8 @@ private:
     std::shared_ptr<class CruiserMenu> m_graphics; // the game's own graphics options
     Launch m_launch;
     bool m_canQuit = true; // a phone's app is left with the system's gesture
+    bool m_canEdit = false; // this build has the map editor beside the game
+    bool m_noEditor = false; // and its program did not start
     bool m_made = false;   // the game's init has returned
     State m_state = State::Page;
     double m_since = 0; // since the state began

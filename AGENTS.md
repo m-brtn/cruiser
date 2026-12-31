@@ -903,7 +903,7 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 
 - The ground and the plants of Great Bay are edited by hand in the [map editor](editor/README.md). Never write over a map in `maps`,
   and never send a map to the game or run the generator over `assets_src/strand/great-bay.*` unless the maintainer asks.
-- The editor stays a module of its own in `editor`. The game gets no code of it. Share the modules that draw the bay
+- The editor stays a module of its own in `editor`. The game gets no code of it and only starts it from the main menu. Share the modules that draw the bay
   (`GreatBay`, `BayWoods`, `BayStands`, `BayGrass`) and keep `refresh` working: it redraws only the part that a brush has changed.
 - Do not tie wildlife, props or effects to coordinates, also not relative to a building. Write rules that search the map and the models.
 - After a change run `island_map` and the scenarios in `editor/scenarios`, and look at their pictures.

@@ -1,9 +1,10 @@
 # Map editor of Great Bay
 
 A program of its own for the shape of the bay and what grows on it. It draws the island with the modules, shaders and models of the
-game, so what you see is what the game shows. The game knows nothing of the editor. It reads the finished map.
+game, so what you see is what the game shows. The game only starts the editor and reads the finished map.
 
-Start it on macOS with a double click on [Map Editor.command](Map%20Editor.command). The script builds the editor first when the sources are newer.
+Start it on macOS with **Map Editor** in the main menu of the game. The game closes to make room for it. The menu starts the program that was
+built last. A double click on [Map Editor.command](Map%20Editor.command) builds the editor first when the sources are newer.
 
 ```sh
 cmake --build --preset release --target cruiser_editor
