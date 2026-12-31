@@ -496,6 +496,8 @@ quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND NOT CMAKE_CROSSCOMPILING)
     include(studio/Studio.cmake)
+endif()
+if((CMAKE_SYSTEM_NAME STREQUAL "Darwin" OR WIN32) AND NOT CMAKE_CROSSCOMPILING)
     include(editor/Editor.cmake)
 endif()
 
