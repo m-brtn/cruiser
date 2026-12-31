@@ -1,0 +1,89 @@
+# The Port of Great Bay by day: the approach on the water, then the ground and the quays from the air and from the deck.
+section isles
+windows off
+set cruise port
+set helm_hud 0
+set quality high
+set scale 1
+set aa taa
+set shadow_size 2048
+set cascades 3
+set sky clear
+set clouds off
+set time_of_day 9.5
+set wind_from 100
+set wind 4
+set swell .1
+until assets_loading == 0 60
+wait 1
+until bay_ready == 1 60
+expect port_built == 1
+expect yard_depth > 8
+capture approach.png
+set drone -1327.16,330,-4943.17,101.29,-23.98,58
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+capture air.png
+set drone -966.50,3,-4523.94,63.96,0.35,55
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+capture sea.png
+set drone -800.74,14,-4799.71,130.00,-3.78,60
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+capture quay.png
+set drone -639.59,4.3,-4620.23,145.32,0.61,60
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+capture deck.png
+set drone -575.59,5,-4575.82,17.49,0.00,60
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+capture stacks.png
+set drone -776.74,22,-4978.38,102.62,-6.24,55
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+capture landing.png
+set drone -825.44,28,-5032.49,88.58,-5.41,58
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+capture west.png
+set drone -595.02,26,-4310.34,20.18,-4.13,55
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+capture south.png
+set drone -254.92,60,-4821.54,258.00,-10.31,60
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+capture back.png
+set drone -926.41,14,-5239.14,106.67,-3.56,55
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+capture road.png
+set drone -569.26,520,-4779.25,127.39,-89.75,60
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+capture top.png
+quit

@@ -1,0 +1,78 @@
+# The Sport Cruiser runs bow on at the cargo quay between two fenders, at the wall beside the ferries, at the landing and at
+# the small pier. Each face is solid from its deck to below her keel, whichever way it is turned.
+section isles
+set warm_engines 1
+windows off
+set cruise day
+set quality medium
+set clouds off
+set sea calm
+set wind 0
+set swell 0
+set time_of_day 10
+until assets_loading == 0 60
+set boat_x -746.648
+set boat_z -4748.225
+set boat_yaw -63.960
+wait .6
+until bay_ready == 1 60
+down W
+wait 6
+up W
+expect boat_x > -723.7
+expect boat_x < -721.7
+expect boat_z > -4760.9
+expect boat_z < -4758.9
+expect boat_speed < .5
+expect boat_speed > -.5
+capture quay.png
+wait 1
+set boat_x -740.743
+set boat_z -4904.703
+set boat_yaw -153.960
+wait .6
+until bay_ready == 1 60
+down W
+wait 6
+up W
+expect boat_x > -728.3
+expect boat_x < -726.3
+expect boat_z > -4878.1
+expect boat_z < -4876.1
+expect boat_speed < .5
+expect boat_speed > -.5
+capture flank.png
+wait 1
+set boat_x -674.498
+set boat_z -4905.796
+set boat_yaw -63.960
+wait .6
+until bay_ready == 1 60
+down W
+wait 6
+up W
+expect boat_x > -645.2
+expect boat_x < -643.2
+expect boat_z > -4921.6
+expect boat_z < -4919.6
+expect boat_speed < .5
+expect boat_speed > -.5
+capture landing.png
+wait 1
+set boat_x -751.379
+set boat_z -5013.030
+set boat_yaw 55.238
+wait .6
+until bay_ready == 1 60
+down W
+wait 5
+up W
+expect boat_x > -773.7
+expect boat_x < -771.7
+expect boat_z > -5028.9
+expect boat_z < -5026.9
+expect boat_speed < .5
+expect boat_speed > -.5
+capture pier.png
+wait 1
+quit

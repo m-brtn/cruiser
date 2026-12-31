@@ -16,6 +16,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace demo::bay {
@@ -49,9 +50,7 @@ public:
     void finish(quench::render::MaterialDesc& material, quench::render::SurfaceId surface,
                 quench::render::TextureId aggregate) const;
     quench::Result<void> load(quench::render::Scene& scene);
-    // fresher: what a passing shower makes of the wind (BayShowers.h).
-    void update(quench::render::SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float level, bool night,
-                const quench::weather::Weather& weather, float fresher, float dt, int depthSlots);
+    void update(quench::render::SceneAssets& assets, const Site::View& view);
     using Hull = Site::Hull;
     static glm::vec2 envelope(Hull hull) { return Site::hardware(hull).half; }
     void clearVisitors() { m_site.clearVisitors(); }
@@ -86,6 +85,8 @@ public:
     };
     std::vector<Planting> verge;
     int lines = 0, hulls = 0;
+    // The line of the catalog, for the other places in the bay where a boat makes fast.
+    std::pair<std::string, glm::vec3> rope() const { return {bitts.rope, bitts.pivot}; }
     void takeHelm() { m_site.closest = 1.f; } // starts the least clearance anew
     bool grouped() const { return !m_site.zones.empty() && m_site.zones.front().grouped(); }
     bool interior() const { return !m_site.zones.empty() && m_site.zones.front().local && !grouped(); }

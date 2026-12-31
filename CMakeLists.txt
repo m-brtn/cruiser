@@ -284,7 +284,7 @@ quench_add_game(cruiser
     COOKED_ASSETS cruiser_shared cruiser_perches cruiser_wildlife cruiser_finishes ${port_plan} ${bay_pictures} cruiser_sounds cruiser_licences ${menu_assets}
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/BoatShow.cpp src/MenuChart.cpp src/MenuButtons.cpp src/MenuGlass.cpp src/Slices.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
-            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/SaltwindYard.cpp src/sections/Site.cpp src/sections/SitePlan.cpp src/sections/SiteGround.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
+            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/SaltwindYard.cpp src/sections/Site.cpp src/sections/Port.cpp src/sections/SitePlan.cpp src/sections/SiteGround.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
             src/sections/WaterSection.cpp src/sections/PauseMenu.cpp src/sections/HelmConsole.cpp
             src/sections/BayGulls.cpp src/sections/BayHabitat.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp
             src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
@@ -970,7 +970,8 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     set_tests_properties(isles_gull_watch isles_gull_watch_mobile isles_gulls_mobile
         PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     foreach(view isles_squall isles_slam isles_glass_surge isles_glass_storm isles_free_flight isles_summits isles_traffic
-                 isles_helm_chart
+                 isles_helm_chart isles_port isles_port_bed isles_port_night isles_port_horizon isles_port_contacts
+                 isles_port_mooring isles_port_chart
                  isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
                  isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
                  isles_daybreak isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers isles_cay_rain

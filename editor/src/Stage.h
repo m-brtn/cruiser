@@ -8,6 +8,7 @@
 #include "sections/BayWoods.h"
 #include "sections/DepartureSea.h"
 #include "sections/GreatBay.h"
+#include "sections/Port.h"
 #include "sections/SaltwindYard.h"
 
 #include <quench/app/App.h>
@@ -64,11 +65,12 @@ private:
     std::optional<quench::render::Renderer> m_renderer;
     std::optional<quench::render::Scene> m_scene;
     std::optional<quench::render::SceneAssets> m_assets;
-    quench::render::SurfaceId m_ground{}, m_woodsSurface{}, m_woodShade{}, m_dunePlants{}, m_canopy{}, m_hillGrass{}, m_yardSurface{}, m_yardRig{};
+    quench::render::SurfaceId m_ground{}, m_woodsSurface{}, m_woodShade{}, m_dunePlants{}, m_canopy{}, m_hillGrass{}, m_yardSurface{}, m_yardRig{}, m_portSurface{};
     std::vector<quench::assets::AssetRef<quench::render::TextureAsset>> m_maps;
     quench::render::TextureId m_patterns{}, m_pictures{}, m_relief{};
     std::array<demo::bay::Sward::Levels, 2> m_dunes;
     demo::bay::Yard m_yard;
+    demo::bay::Port m_port;
     demo::bay::Summits m_summits;
     std::optional<demo::bay::GreatBay> m_bay;
     std::optional<demo::bay::Stands> m_stands;

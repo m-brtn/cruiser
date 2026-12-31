@@ -90,7 +90,7 @@ void Site::light(SceneAssets& assets, const View& view, const Sight& sight) {
     shadowPools = 0;
     floodlights = 0.f;
     if (!wasShading && away >= (view.night ? poolReach : shopReach)) return;
-    // Keep 29 of Quench's 64 local slots free for the boats, channel
+    // The 35 slots keep 29 of Quench's 64 local ones free for the boats, channel
     // and beacon. A wide night view can also take in the transom
     // lights of both resident Anglers and one visitor. A small lamp
     // above a sign can matter more than a powerful one on the apron
@@ -98,7 +98,7 @@ void Site::light(SceneAssets& assets, const View& view, const Sight& sight) {
     // any pool reaching across the eye.
     // A continuous threshold avoids a jump when two lamps exchange rank.
     // Neither the lens nor its distant glare uses a slot.
-    constexpr int budget = 35, wideBudget = budget - 3 * 2;
+    const int budget = std::max(view.lampSlots, 0), wideBudget = std::max(budget - 3 * 2, 0);
     const auto forward = glm::normalize(view.target - eye);
     const auto waterEye = eye - glm::vec3(0, view.level, 0);
     m_weights.clear();
@@ -150,8 +150,10 @@ void Site::light(SceneAssets& assets, const View& view, const Sight& sight) {
         const float range = lamp.desc.range;
         // The dispenser's short cone can still show in the water astern.
         // Keep it eligible for a depth map while its highlight is in range.
-        const float reach = lamp.key ? (lamp.shop ? 57.f : std::max(range * 4.f, lamp.desc.highlightRange))
-                                     : std::min(28.f, range + 8.f);
+        // The pool of a high mast is as wide as the mast is tall, and its lamp is far from everyone who stands in it.
+        const float reach = lamp.key       ? (lamp.shop ? 57.f : std::max(range * 4.f, lamp.desc.highlightRange))
+                            : range > 40.f ? 1.25f * range
+                                           : std::min(28.f, range + 8.f);
         if (distance > reach * (lamp.shadow ? 1.12f : 1.f)) continue;
         const auto centre = v + lamp.desc.direction * (.44f * range);
         const float front = glm::smoothstep(-.44f * range, .14f * range, glm::dot(centre, forward));

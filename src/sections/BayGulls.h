@@ -2,6 +2,7 @@
 
 #include "BayHabitat.h"
 #include "GullCoast.h"
+#include "SitePlan.h"
 
 #include <quench/render/SceneAssets.h>
 
@@ -42,7 +43,7 @@ public:
     void step(float dt, const Survey& survey, glm::vec2 boat,
               const std::function<gulls::Conditions(glm::vec2)>& sample);
     void update(quench::app::App& app, quench::render::Scene& scene, quench::render::SceneAssets& models,
-                quench::assets::AssetManager& assets, const View& view, const Survey& survey, const Yard& yard,
+                quench::assets::AssetManager& assets, const View& view, const Survey& survey, const Yard& yard, std::span<const Wharf> quays,
                 float enclosure, bool paused, const std::function<float(glm::vec2)>& wave);
     void silence(quench::audio::AudioSystem& mix);
     std::optional<double> value(std::string_view name) const;

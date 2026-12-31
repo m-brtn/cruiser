@@ -46,6 +46,25 @@ public:
                 ink(x, z, cover.x * cover.y);
             }
     }
+    // The same for a feature that lies askew on the chart. Four by four places of each cell say how much of it is covered.
+    void footprint(GridPoint at, GridPoint half, float yaw, const auto& ink) const {
+        if (yaw == 0) return footprint(at, half, ink);
+        const float c = std::cos(yaw), s = std::sin(yaw);
+        const GridPoint wide = glm::max(half, GridPoint(.5f * float(step)));
+        const GridPoint box(std::abs(c) * wide.x + std::abs(s) * wide.y, std::abs(s) * wide.x + std::abs(c) * wide.y);
+        const GridPoint corner = GridPoint(centre * step) - GridPoint(Width / 2, Height / 2) * float(step);
+        const auto first = glm::max(glm::ivec2(glm::floor((at - box - corner) / float(step) - .5f)), glm::ivec2(0));
+        const auto end = glm::min(glm::ivec2(glm::ceil((at + box - corner) / float(step) + 1.5f)), glm::ivec2(Width, Height));
+        for (int z = first.y; z < end.y; ++z)
+            for (int x = first.x; x < end.x; ++x) {
+                int in = 0;
+                for (int k = 0; k < 16; ++k) {
+                    const auto p = corner + float(step) * (GridPoint(x, z) + GridPoint(k % 4 - 1.5f, k / 4 - 1.5f) * .25f) - at;
+                    in += std::abs(c * p.x - s * p.y) <= wide.x && std::abs(s * p.x + c * p.y) <= wide.y;
+                }
+                if (in) ink(x, z, float(in) / 16.f);
+            }
+    }
     float elevation(GridPoint at) const {
         const glm::ivec2 pos(glm::round(at / float(step)));
         return bed[cell(pos.x, pos.y)];

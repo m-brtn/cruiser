@@ -63,6 +63,27 @@ bool MenuChart::clear(Point at) const {
     return true;
 }
 
+void MenuSurvey::stamp(const bay::SitePlan& site) {
+    float ground = 0;
+    glm::vec2 middle(0);
+    for (const auto& quay : site.wharves()) {
+        const auto value = std::int16_t(std::round(quay.deck / unit));
+        const float reach = glm::length(quay.half);
+        const auto low = glm::max(glm::ivec2(glm::floor((quay.at - reach - origin) / cell)), glm::ivec2(0));
+        const auto high = glm::min(glm::ivec2(glm::ceil((quay.at + reach - origin) / cell)), glm::ivec2(side - 1));
+        // A narrow pier would cover no sample. Take each quay as wide as a cell at least.
+        auto wide = quay;
+        wide.half = glm::max(quay.half, glm::vec2(.55f * cell));
+        for (int z = low.y; z <= high.y; ++z)
+            for (int x = low.x; x <= high.x; ++x)
+                if (wide.covers(origin + cell * glm::vec2(x, z))) heights[std::size_t(z) * std::size_t(side) + std::size_t(x)] = value;
+        const float share = quay.half.x * quay.half.y;
+        middle += share * quay.at;
+        ground += share;
+    }
+    if (ground > 0) port = middle / ground;
+}
+
 float MenuSurvey::height(glm::vec2 p) const {
     const auto cellAt = glm::clamp(glm::ivec2(glm::round((p - origin) / cell)), glm::ivec2(0), glm::ivec2(side - 1));
     return heights[cellAt.y * side + cellAt.x] * unit;
@@ -88,6 +109,8 @@ void MenuChart::prepareScene(app::App& app, int i) {
                     grid->unit = survey->unit;
                     grid->side = survey->size;
                     grid->heights = survey->heights;
+                    // The decks of the port are land for a chart, whatever lies under them.
+                    if (const auto port = bay::SitePlan::load()) grid->stamp(*port);
                 } else
                     sampleHarbour(*grid, i == 1);
                 grid->pixels.resize(grid->heights.size());
@@ -459,10 +482,15 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
     };
     const Point marker = project(berth);
     const Point keys = project(harbour::southKeys);
-    const bool showKeys = area == 0 && visible[Places] && !panelOpen &&
-                          keys.x > c.safe().min.x + 82 * u && keys.x < c.safe().max.x - 134 * u &&
-                          keys.y > titleBottom && keys.y < std::min(actionsTop, c.safe().max.y - (pad ? 114 : 62) * u) &&
-                          glm::distance(marker, keys) > 112 * u;
+    const auto named = [&](Point at) {
+        return area == 0 && visible[Places] && !panelOpen &&
+               at.x > c.safe().min.x + 82 * u && at.x < c.safe().max.x - 134 * u &&
+               at.y > titleBottom && at.y < std::min(actionsTop, c.safe().max.y - (pad ? 114 : 62) * u) &&
+               glm::distance(marker, at) > 112 * u;
+    };
+    const bool showKeys = named(keys);
+    const Point port = project(grid.port);
+    const bool showPort = area == 0 && grid.port != Point(0) && named(port);
     const float step = std::exp2(std::round(std::log2(156 * u / scale)));
     const Point start = glm::floor(world({}) / step) * step;
     const float stride = step * scale;
@@ -475,7 +503,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
             const Point offset = glm::fract(index * Point(.38197f, .61803f) + Point(index.y, index.x) * .31f);
             const Point q = p + (.24f + .52f * offset) * stride;
             if (mobile && q.x < scaleLeft + 195 * u && q.y > actionsTop - 43 * u) continue;
-            if (glm::distance(marker, q) < 90 * u || (showKeys && glm::distance(keys, q) < 76 * u) ||
+            if (glm::distance(marker, q) < 90 * u || (showKeys && glm::distance(keys, q) < 76 * u) || (showPort && glm::distance(port, q) < 92 * u) ||
                 (panelOpen && panel.grown(18 * u).contains(q)) ||
                 q.y < titleBottom || q.y > std::min(actionsTop, window.y - 82 * u) ||
                 (!pad && Rect{buttons[0].min, buttons[Layers].max}.grown(18 * u).contains(q)))
@@ -517,6 +545,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
     }
     if (area == 0 && visible[Places]) {
         if (showKeys) c.text(keys, type(15, white), "South Keys", {.5f, .5f});
+        if (showPort) c.text(port, type(15, white), bay::SitePlan::name, {.5f, .5f});
         const auto light = lighthouse();
         c.circle(light, lightRadius * u, ink);
         kit::draw(c, light, 18 * u, kit::Icon::Tower, rgb(0xffdf95));

@@ -1,0 +1,36 @@
+# The port on the charts: the plotter at the helm, the live chart of the bay and the chart of the menu with its name.
+section isles
+windows off
+set cruise port
+set quality medium
+set clouds off
+set time_of_day 11
+set wind 0
+set swell 0
+until assets_loading == 0 60
+wait .8
+until bay_ready == 1 60
+set helm_hud 1
+tap C
+wait .4
+expect hud_chart == 1
+expect hud_local_coast > 0
+capture hud.png
+click @hud_chart
+until hud_chart_ready == 1 20
+wait .3
+capture chart.png
+tap Escape
+wait .3
+set helm_hud 0
+set cruise day
+set boat_x -748.058
+set boat_z -4691.887
+set boat_yaw 26.040
+set rider_view 1
+wait .6
+until bay_ready == 1 60
+until express_live == 1 5
+expect express_depth > 8
+capture plotter.png
+quit

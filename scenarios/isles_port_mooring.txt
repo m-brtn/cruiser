@@ -1,0 +1,39 @@
+# The Jet 190 comes in at the small pier, which lies at no right angle to anything. She makes fast there, stays, and casts off.
+section isles
+set warm_engines 1
+windows off
+set cruise port
+set quality medium
+set clouds off
+set sea calm
+set wind 0
+set swell 0
+set time_of_day 10
+until assets_loading == 0 60
+wait .6
+until bay_ready == 1 60
+expect yard_can_moor == 0
+set boat_x -788.129
+set boat_z -5013.874
+set boat_yaw 145.238
+wait 1.2
+until bay_ready == 1 60
+expect yard_depth > 1.2
+expect yard_can_moor == 1
+capture alongside.png
+tap K
+wait 5
+expect yard_moored == 1
+capture moored.png
+set drone -780.74,4.2,-5008.74,304.76,-18.43,50
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+capture lines.png
+set drone off
+tap K
+wait 2
+expect yard_moored == 0
+capture away.png
+quit

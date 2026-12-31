@@ -494,9 +494,7 @@ float Yard::Workshop::inSight(glm::vec3 eye, glm::vec3 lamp) const {
     return glm::mix(near, through, glm::smoothstep(0.f, 3.f, p.x));
 }
 
-void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float level, bool night,
-                  const weather::Weather& weather, float fresher, float dt, int depthSlots) {
-    const Site::View view{eye, target, level, night, weather, fresher, dt, depthSlots};
+void Yard::update(SceneAssets& assets, const Site::View& view) {
     m_site.light(assets, view, [this](const Site::Lamp& lamp, glm::vec3 from) {
         return shops[lamp.shop - 1].inSight(from, lamp.desc.position);
     });

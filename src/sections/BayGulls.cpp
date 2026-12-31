@@ -181,8 +181,8 @@ struct BayGulls::Live {
                                                       char('A' + take)));
     }
 
-    int sound(audio::AudioSystem& mix, Actor& a, const View& view, const Yard& yard, const Survey& survey,
-              float enclosure, bool paused) {
+    int sound(audio::AudioSystem& mix, Actor& a, const View& view, const Yard& yard, std::span<const Wharf> quays,
+              const Survey& survey, float enclosure, bool paused) {
         const auto& b = *a.bird;
         const auto eye = view.eye;
         if (b.call < 0 || paused || glm::distance(eye, glm::vec3(a.pose[3])) > 146.f) {
@@ -199,9 +199,10 @@ struct BayGulls::Live {
         const auto point = glm::mix(head, eye, h / glm::max(.01f, h + std::abs(eye.y - view.level)));
         const glm::vec2 p(point.x, point.z);
         const bool deck = std::ranges::any_of(yard.site().wharves, [&](const auto& wharf) { return wharf.covers(p); });
-        const float ground = deck ? 1.01f : survey.ground(p);
+        const auto quay = std::ranges::find_if(quays, [&](const auto& wharf) { return wharf.covers(p); });
+        const float ground = deck ? 1.01f : quay != quays.end() ? quay->deck : survey.ground(p);
         auto path = Acoustics::trace(head, eye, view.level, enclosure, yard.shelter(eye, view.level),
-                                     view.level + std::max(0.f, ground), deck ? .34f : ground > 0 ? .19f : .43f,
+                                     view.level + std::max(0.f, ground), deck || quay != quays.end() ? .34f : ground > 0 ? .19f : .43f,
                                      Yard::quay, yard.workshops());
         if (path.gain <= 0) {
             a.stop(mix);
@@ -420,7 +421,7 @@ void BayGulls::silence(audio::AudioSystem& mix) {
 }
 
 void BayGulls::update(app::App& app, Scene& scene, SceneAssets& models, assets::AssetManager& assets, const View& view,
-                      const Survey& survey, const Yard& yard, float enclosure, bool paused,
+                      const Survey& survey, const Yard& yard, std::span<const Wharf> quays, float enclosure, bool paused,
                       const std::function<float(glm::vec2)>& wave) {
     eye = view.eye;
     const float dt = std::exchange(elapsed, 0.f);
@@ -547,7 +548,7 @@ void BayGulls::update(app::App& app, Scene& scene, SceneAssets& models, assets::
             l.motion.setTransform(a.character, a.pose);
         }
         if (a.shown) l.place(models, a);
-        notesPlayed += l.sound(mix, a, view, yard, survey, enclosure, paused);
+        notesPlayed += l.sound(mix, a, view, yard, quays, survey, enclosure, paused);
     }
     const bool mute = paused || glm::distance(eye, l.lastCall) >= 145.f;
     if (std::exchange(l.muted, mute) != mute) mix.setBusMuted(mix.bus("gulls"), mute);

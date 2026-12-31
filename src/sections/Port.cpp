@@ -1,0 +1,278 @@
+#include "Port.h"
+
+#include <quench/render/Renderer.h>
+
+#include <glm/gtc/matrix_transform.hpp>
+
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <limits>
+
+namespace demo::bay {
+using namespace quench;
+using namespace quench::render;
+
+namespace {
+// The far model of a zone takes over beyond these distances from the edge of the zone, in metres: back to the parts, start
+// to load them, over to the far model.
+constexpr float kShow = 430.f, kPrepare = 480.f, kHide = 505.f;
+constexpr float kFarReach = 19500.f, kFarDetail = 30.f;
+
+// The lamps of a port, linear. Sodium stands at some 2,100 K, the red ones warn aircraft and mark the ends of the quay.
+// Cool and warm white, marina blue, sodium, signal red and green, as in Saltwind's port_plan.py.
+constexpr std::array<glm::vec3, 6> kTones{
+    {{.69f, .86f, 1.f}, {1.f, .62f, .32f}, {.051f, .445f, 1.f}, {1.f, .47f, .13f}, {1.f, .06f, .02f}, {.02f, 1.f, .30f}}};
+} // namespace
+
+Result<void> Port::load(Scene& scene, const std::optional<SitePlan>& plan) {
+    if (!plan || plan->zones.empty()) return {};
+    m_site.folder = "port";
+    m_cordage.folder = "yard"; // the same ropes as at the yard
+    m_site.frame = plan->frame;
+    const auto& frame = m_site.frame;
+    m_relief = {plan->relief.begin(), plan->relief.end()};
+    for (const auto& z : plan->zones) {
+        auto& zone = m_site.zones.emplace_back(
+            Site::Zone{.name = z.name, .at = frame.world(z.at), .half = z.half, .yaw = frame.yaw(z.angle)});
+        zone.show = kShow, zone.prepare = kPrepare, zone.hide = kHide;
+        if (!z.far.empty())
+            zone.far = {.name = z.far, .at = {zone.at.x, 0, zone.at.y}, .yaw = zone.yaw, .half = {z.half.x, 10, z.half.y},
+                        .detail = kFarDetail, .reach = kFarReach};
+    }
+    for (const auto& p : plan->parts) {
+        const auto zone = std::ranges::find(plan->zones, p.zone, &SitePlan::Zone::name) - plan->zones.begin();
+        auto& part = m_site.parts.emplace_back(Site::Part{.name = p.model, .at = frame.world(p.at), .yaw = frame.yaw(p.angle),
+                                                          .half = .5f * p.size, .detail = p.detail, .reach = p.reach});
+        part.pitch = glm::radians(p.pitch);
+        part.zone = int(zone);
+        part.tint = glm::vec4(p.tint, 1);
+        part.optics = p.model.starts_with("port-glow");
+        part.flag = p.model.starts_with("port-flag");
+        if (part.optics) part.reach = std::max(part.reach, 120000.f); // each glare fades at the horizon by itself
+        if (part.flag) part.phase = .341f * part.at.z;
+        if (p.model.find("bollard") != std::string::npos || p.model.find("cleat") != std::string::npos)
+            m_posts.push_back({part.at + glm::vec3(0, .55f * p.size.y, 0), part.at.y});
+    }
+    for (const auto& b : plan->bodies) {
+        const auto& block = m_site.solid(b.at, b.size, b.angle, b.pitch);
+        m_top = std::max(m_top, block.at.y + glm::length(glm::vec2(block.half.x, block.half.y)));
+        m_area.add({block.at.x, block.at.z}, glm::length(glm::vec2(block.half.x, block.half.z)));
+    }
+    m_site.permanent = m_site.blocks.size();
+    m_site.wharves = plan->wharves();
+    for (const auto& w : m_site.wharves) m_area.add(w.at, glm::length(w.half));
+    for (const auto& w : plan->walls) {
+        const auto a = frame.world(w.from), b = frame.world(w.to), run = b - a;
+        m_site.walls.push_back({.centre = {.5f * (a.x + b.x), 0, .5f * (a.y + b.y)},
+                                .normal = glm::normalize(glm::vec2(-run.y, run.x)),
+                                .half = .5f * glm::length(run),
+                                .low = 0,
+                                .high = w.height,
+                                .share = w.share});
+    }
+    glm::vec2 low(1e9f), high(-1e9f);
+    for (const auto& l : plan->lamps) {
+        const auto at = frame.world(l.at);
+        low = glm::min(low, glm::vec2(at.x, at.z)), high = glm::max(high, glm::vec2(at.x, at.z));
+        const bool spot = l.beam != glm::vec3(0);
+        const auto colour = kTones[std::size_t(l.tone)];
+        const bool flood = l.range > 45.f;
+        m_site.lamps.push_back({.id = scene.addLight({.intensity = 0.f}),
+                                .desc = {.type = spot ? LightType::Spot : LightType::Point,
+                                         .color = colour,
+                                         .intensity = l.power,
+                                         .position = at,
+                                         .direction = spot ? glm::normalize(frame.turn(l.beam)) : glm::vec3(0, -1, 0),
+                                         .range = l.range,
+                                         .innerAngle = spot ? l.inner : .56f,
+                                         .outerAngle = spot ? l.outer : 1.28f,
+                                         .castsShadows = l.shadow,
+                                         .sourceRadius = flood ? .30f : .11f,
+                                         .highlightRadiance = 8.f * colour},
+                                .cutoff = l.cutoff,
+                                .fill = std::sqrt(std::sqrt(l.power))});
+    }
+    m_site.hub = plan->lamps.empty() ? frame.origin : .5f * (low + high);
+    for (const auto& lamp : m_site.lamps)
+        m_site.poolReach = std::max(m_site.poolReach, glm::distance(m_site.hub, {lamp.desc.position.x, lamp.desc.position.z}) +
+                                                          lamp.desc.position.y + lamp.cutoff);
+    for (const auto& b : plan->berths) {
+        if (b.kind != "boat") continue;
+        const float a = glm::radians(b.bearing);
+        const glm::vec2 along(std::sin(a), -std::cos(a));
+        m_berths.push_back({frame.world(b.at), along, {-along.y, along.x}, .5f * b.length, b.bearing});
+    }
+    return {};
+}
+
+void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
+    std::string_view name = m.name;
+    if (!name.starts_with("Port / ")) return;
+    name.remove_prefix(7);
+    if (name == "Bunting") {
+        m.surface = moving; // the cloth of the yard's flags, which folds in the wind (yard.hlsl)
+        return;
+    }
+    m.surface = surface;
+    const bool distant = name.ends_with(" distant"); // one mean colour in place of the scans
+    if (distant) name.remove_suffix(8);
+    // The pinned cooker carries the image, but omits glTF's normalTexture.scale.
+    const auto normal = m_relief.find(m.name);
+    m.params[0].y = normal == m_relief.end() ? 1.f : normal->second;
+    m.params[1] = {m_site.frame.c, m_site.frame.s, m_site.frame.origin.x, m_site.frame.origin.y};
+    struct Kind {
+        std::string_view name;
+        float kind;
+        bool ground = false; // puddles stand on it
+        bool sea = false;    // stands over the water, which throws its net of light at it
+    };
+    constexpr std::array kinds{
+        Kind{"Broomed concrete", 1, true}, Kind{"Asphalt", 2, true},
+        Kind{"Patched asphalt", 3, true},  Kind{"Coral gravel", 4, true},
+        Kind{"Slab paving", 5, true},      Kind{"Lamp lens", 7},
+        Kind{"Window", 8},                 Kind{"Glare", 9},
+        Kind{"Quay concrete", 10, false, true}, Kind{"Old quay concrete", 10, false, true},
+        Kind{"Line paint", 11, true},      Kind{"Cladding", 12},
+        Kind{"Fender rubber", 0, false, true},  Kind{"Timber", 0, false, true},
+    };
+    const auto kind = std::ranges::find(kinds, name, &Kind::name);
+    if (kind == kinds.end()) return;
+    m.params[0].x = kind->kind;
+    m.puddles = kind->ground ? 1.f : 0.f;
+    m.waterLight = kind->sea && !distant;
+    if (name == "Cladding") {
+        m.params[0].x = distant ? kind->kind : 0.f;
+        m.params[2].x = .207f; // metres from rib to rib, as in Saltwind's port_materials.py
+    }
+    if (name == "Glare") m.blend = BlendMode::AlphaBlend;
+    // The emitter stands in its lens. A shadow of the glass would cover the whole beam.
+    if (name == "Glare" || name == "Lamp lens") m.shadows = ShadowMode::None;
+}
+
+void Port::update(SceneAssets& assets, const Site::View& view) {
+    if (!built()) return;
+    m_site.light(assets, view);
+    m_site.draw(assets, view);
+}
+
+float Port::sounding(glm::vec2 p, float bed, float level) const {
+    if (!near(p, 0.f)) return bed;
+    for (const auto& w : m_site.wharves)
+        if (w.covers(p)) bed = std::max(bed, level + w.deck);
+    return bed;
+}
+
+namespace {
+// Two boxes on the map, each with its middle, half sizes and yaw.
+struct Plate {
+    glm::vec2 at, half;
+    float yaw;
+};
+bool meet(const Plate& a, const Plate& b, float slack) {
+    const auto axes = [](const Plate& p) {
+        const float c = std::cos(p.yaw), s = std::sin(p.yaw);
+        return std::array<glm::vec2, 2>{{{c, -s}, {s, c}}};
+    };
+    const auto mine = axes(a), theirs = axes(b);
+    const auto apart = [&](glm::vec2 n) {
+        const auto width = [&](const Plate& p, const std::array<glm::vec2, 2>& e) {
+            return p.half.x * std::abs(glm::dot(e[0], n)) + p.half.y * std::abs(glm::dot(e[1], n));
+        };
+        return std::abs(glm::dot(b.at - a.at, n)) > width(a, mine) + width(b, theirs) - slack;
+    };
+    return !apart(mine[0]) && !apart(mine[1]) && !apart(theirs[0]) && !apart(theirs[1]);
+}
+} // namespace
+
+// The rule of the yard for a berth of any bearing: parallel to within 14 degrees, abreast of the face over her whole length
+// and within 1.85 m of where the fenders will hold her.
+std::optional<Port::Place> Port::alongside(glm::vec2 at, float yaw, glm::vec2 half) const {
+    const glm::vec2 ahead(-std::sin(yaw), -std::cos(yaw));
+    for (const auto& face : m_berths) {
+        const float way = glm::dot(ahead, face.along);
+        if (std::abs(way) < .97f) continue;
+        const auto d = at - face.middle;
+        const float along = glm::dot(d, face.along), off = glm::dot(d, face.out), standOff = half.x + .26f;
+        if (std::abs(along) > face.half - half.y || std::abs(off - standOff) > 1.85f) continue;
+        Place place{face.middle + along * face.along + standOff * face.out, -face.bearing};
+        if (way < 0) place.yaw += 180.f;
+        place.yaw = std::remainder(place.yaw, 360.f);
+        const Plate boat{place.at, half, glm::radians(place.yaw)};
+        const bool blocked = std::ranges::any_of(m_site.blocks, [&](const Site::Block& b) {
+            return b.pitch == 0 && b.at.y - b.half.y < 2.f && meet(boat, {{b.at.x, b.at.z}, {b.half.x, b.half.z}, b.yaw}, .1f);
+        });
+        if (!blocked) return place;
+    }
+    return {};
+}
+
+void Port::tie(Site::Hull hull, const glm::mat4& pose, const Place& berth, float level) {
+    const float yaw = glm::radians(berth.yaw);
+    const glm::vec2 ahead(-std::sin(yaw), -std::cos(yaw)), right(-ahead.y, ahead.x);
+    // The side that lies against a face.
+    const auto face = std::ranges::min_element(m_berths, {}, [&](const Face& f) {
+        return std::abs(glm::dot(berth.at - f.middle, f.out)) + std::max(0.f, std::abs(glm::dot(berth.at - f.middle, f.along)) - f.half);
+    });
+    if (face == m_berths.end()) return;
+    const float hand = glm::dot(right, face->out) < 0 ? 1.f : -1.f; // starboard alongside
+    std::array<const Post*, 2> taken{};
+    const auto warp = [&](glm::vec3 cleat, float lead, int slot) {
+        cleat.x *= hand;
+        const auto start = glm::vec3(pose * glm::vec4(cleat, 1));
+        const glm::vec2 fairlead = berth.at + cleat.x * right - cleat.z * ahead;
+        const Post* best = nullptr;
+        float least = 7.f; // metres beside the ideal place, a longer line would lie across the pier
+        for (const auto& post : m_posts) {
+            const glm::vec2 p(post.top.x, post.top.z);
+            const float inland = glm::dot(face->middle - p, face->out);
+            if (inland < -.3f || inland > 2.5f) continue;
+            const float s = glm::dot(p - fairlead, ahead);
+            const float cost = std::abs(s - lead) + (s * lead < 0 ? 3.f : 0.f) + (&post == taken[0] || &post == taken[1] ? 2.f : 0.f);
+            if (cost < least) best = &post, least = cost;
+        }
+        if (!best) return;
+        if (slot < 2) taken[std::size_t(slot)] = best;
+        const auto end = best->top + glm::vec3(0, level, 0);
+        // A line of the yard, four metres long in the catalog: keep its radius and stretch it to the post.
+        const auto stretch = [&](glm::vec3 from, glm::vec3 to) {
+            const auto run = to - from, side = glm::normalize(glm::vec3(run.z, 0, -run.x));
+            m_warps.push_back({glm::vec4(side, 0), glm::vec4(0, 1, 0, 0), glm::vec4(.25f * run, 0), glm::vec4(from, 1)});
+        };
+        // On a deck far above her it bends over the edge instead of passing through the concrete.
+        const auto out = [&](glm::vec3 p) { return glm::dot(glm::vec2(p.x, p.z) - face->middle, face->out) - .03f; };
+        const float from = out(start), to = out(end);
+        auto edge = glm::mix(start, end, from > 0 && to < 0 ? from / (from - to) : 1.f);
+        const float deck = best->deck + level + .035f;
+        if (to < 0 && edge.y < deck) {
+            edge.y = deck;
+            stretch(start, edge);
+            stretch(edge, end);
+        } else {
+            stretch(start, end);
+        }
+    };
+    const auto h = Site::hardware(hull);
+    warp(h.bow, 3.5f, 0);
+    warp(h.quarter, -3.5f, 1);
+    warp(h.spring, -4.7f, 2);
+}
+
+void Port::rig(SceneAssets& assets, const Rope& rope, glm::vec3 eye) {
+    auto& ropes = m_cordage.parts;
+    while (ropes.size() < m_warps.size()) ropes.push_back({.name = rope.model, .at = {}, .yaw = 0, .half = {}, .detail = .25f, .reach = 120.f});
+    lines = 0;
+    for (std::size_t i = 0; i < ropes.size(); ++i) {
+        if (i >= m_warps.size()) {
+            m_cordage.stream(assets, ropes[i], glm::mat4(1), 1e6f);
+            continue;
+        }
+        const auto pose = glm::translate(m_warps[i], rope.pivot);
+        const bool change = m_cordage.stream(assets, ropes[i], pose, glm::distance(eye, glm::vec3(m_warps[i][3])));
+        if (ropes[i].lod < 0) continue;
+        assets.setTransform(ropes[i].model, pose, change);
+        ++lines;
+    }
+    m_warps.clear();
+}
+} // namespace demo::bay

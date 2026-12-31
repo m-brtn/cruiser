@@ -12,6 +12,7 @@
 #include <demo_canopy_shaders.h>
 #include <demo_plants_shaders.h>
 #include <demo_yard_shaders.h>
+#include <demo_port_shaders.h>
 
 #include <glm/gtc/matrix_transform.hpp>
 
@@ -71,15 +72,18 @@ Result<void> Stage::init() {
     yard.shadowVertexShader = nullptr;
     yard.name = "Saltwind yard";
     m_yardSurface = surface(yard);
+    m_portSurface = surface(describe(sh::demo_port, "Port of Great Bay"));
     if (!missing.empty()) return Error{missing};
 
     Scene& s = *m_scene;
     if (auto r = m_yard.load(s); !r) return r;
+    if (auto r = m_port.load(s, bay::SitePlan::load()); !r) return r;
     const auto aggregate = demo::roadMix(s);
     if (!aggregate) return Error{aggregate.error()};
     SceneAssetsSettings settings;
     settings.configureMaterial = [this, stones = *aggregate](std::string_view path, MaterialDesc& material) {
         if (std::string_view(material.name).starts_with("Summit / ")) return bay::Summits::finish(material, m_yardSurface);
+        if (path.starts_with("port/")) return m_port.finish(material, m_portSurface, m_yardRig);
         if (!path.starts_with("yard/")) return;
         const bool moving = path.starts_with("yard/yard-flag-lod") || path.starts_with("yard/yard-line-lod");
         m_yard.finish(material, moving ? m_yardRig : m_yardSurface, stones);
@@ -174,7 +178,7 @@ void Stage::refresh(std::shared_ptr<const Survey> survey, std::shared_ptr<const 
 }
 
 bool Stage::settled() const {
-    return m_bay && m_bay->settled() && m_bay->renewing() == 0 && m_woods->settled() && m_sward->settled() && m_yard.settled();
+    return m_bay && m_bay->settled() && m_bay->renewing() == 0 && m_woods->settled() && m_sward->settled() && m_yard.settled() && m_port.settled();
 }
 
 void Stage::quality() {
@@ -247,7 +251,10 @@ void Stage::update(const Eye& eye, float dt) {
     m_woods->update(view, false, m_renderer->settings().shadowDistance);
     m_sward->update(view);
     m_summits.update(*m_assets, view, m_night, m_time);
-    m_yard.update(*m_assets, eye.at, eye.at + 100.f * eye.ahead(), level(), m_night, m_weather, 1.f, dt, 0);
+    demo::bay::Site::View places{eye.at, eye.at + 100.f * eye.ahead(), level(), m_night, m_weather, 1.f, dt, 0};
+    m_yard.update(*m_assets, places);
+    places.lampSlots -= m_yard.site().pools;
+    m_port.update(*m_assets, places);
 }
 
 void Stage::render(app::Frame& frame, const Eye& eye) {

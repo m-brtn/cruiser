@@ -39,6 +39,7 @@
 #include <demo_sand_shaders.h>
 #include <demo_shore_shaders.h>
 #include <demo_yard_shaders.h>
+#include <demo_port_shaders.h>
 
 #include <glm/trigonometric.hpp>
 #include <imgui.h>
@@ -237,6 +238,16 @@ Result<void> DemoGame::init(App& app) {
     const auto yardRig = m_renderer->addSurface(yardDesc);
     if (!yardRig) return Error{yardRig.error()};
     Slices::breathe();
+    const auto port = m_renderer->addSurface({
+        .vertexShader = shaders::demo_port.find("surface_vs"),
+        .fragmentShader = shaders::demo_port.find("surface_fs"),
+        .basicFragmentShader = shaders::demo_port.find("surface_basic_fs"),
+        .localShadowFragmentShader = shaders::demo_port.find("surface_local_shadows_fs"),
+        .gbufferShader = shaders::demo_port.find("surface_gbuffer_fs"),
+        .name = "Port of Great Bay",
+    });
+    if (!port) return Error{port.error()};
+    Slices::breathe();
     const auto hillGrass = m_renderer->addSurface({
         .vertexShader = shaders::demo_baygrass.find("surface_vs"),
         .fragmentShader = shaders::demo_baygrass.find("surface_fs"),
@@ -268,7 +279,7 @@ Result<void> DemoGame::init(App& app) {
     m_context.emplace(Context{app,  *m_renderer, checker, plants, canopy,     shore,      sand,  breaker,
                               wash, *surface,    bridge,  inlay,  cay,        garden,     cloth, bulkhead,
                               hull, airframe,    plume,   silt,    slam,    bay,     *woods, *woodShade, *hillGrass,
-                              *yard, *yardRig,   plumage});
+                              *yard, *yardRig,   *port,   plumage});
     m_context->cruiserMenu = std::move(m_graphics);
     m_context->strategyWidth = m_flags.strategyWidth;
     m_context->detailHud = m_flags.fps;
@@ -331,7 +342,7 @@ Result<void> DemoGame::init(App& app) {
                                                         : current().set(*m_context, "cruise", m_flags.cruise)))
             return Error{"Could not start the selected route"};
         m_showUi = false;
-        if ((m_flags.cruise == "yard" || m_flags.cruise == "view-daybreak" ||
+        if ((m_flags.cruise == "yard" || m_flags.cruise == "port" || m_flags.cruise == "view-daybreak" ||
              m_flags.cruise == "cay172" || m_flags.cruise == "fastback") &&
             !app.deterministic() && !app.mobile() && app.window())
             SDL_RaiseWindow(app.window());
@@ -1289,6 +1300,7 @@ constexpr const char* kHelp =
     "  --helm                  start in the home lagoon at the cruiser's helm: the whole fleet, the town and the rescues\n"
     "  --fps                   start with the F3 readout, including FPS during live play\n"
     "  --yard                  start the Jet 190 outside Saltwind yard in Great Bay\n"
+    "  --port                  start the Jet 190 off the Port of Great Bay\n"
     "  --view-daybreak         start in free flight off Daybreak's port bow (U returns to the Jet 190)\n"
     "  --isles                 Great Bay with the Jet 190, Angler, Bowrider, Sport Cruiser, Cay 172 or Squall 33\n"
     "                          (Start in the main menu goes here)\n"
@@ -1382,7 +1394,7 @@ quench::Result<std::unique_ptr<quench::app::Game>> quench::app::createGame(AppDe
             flags.rayShadows = true;
         } else if (a == "--helm") {
             flags.helm = true;
-        } else if (a == "--yard" || a == "--view-daybreak") {
+        } else if (a == "--yard" || a == "--port" || a == "--view-daybreak") {
             flags.section = "isles";
             flags.cruise = a.substr(2);
         } else if (a == "--isles") {

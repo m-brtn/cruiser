@@ -267,7 +267,7 @@ struct BridgeDisplay {
             // Keep the fixed berthing structures in blue so the chart and
             // radar can see the pier heads without changing any sounding.
             for (const auto& wharf : wharves)
-                grid.footprint(wharf.at, wharf.half, [&](int x, int y, float cover) {
+                grid.footprint(wharf.at, wharf.half, wharf.yaw, [&](int x, int y, float cover) {
                     auto& ink = pixels[4 * (y * width + x) + 2];
                     ink = std::max(ink, std::uint8_t(std::round(255.f * cover)));
                 });

@@ -44,6 +44,7 @@ struct Wall {
     V centre{};
     glm::vec2 normal{1, 0};
     float half = 0, low = 0, high = 0;
+    float share = .85f; // of the sound that comes back
 };
 
 struct Arrival {
@@ -219,7 +220,7 @@ inline Arrivals trace(const Space& s, const Shores& shores, const quench::audio:
         };
         const float along = glm::dot(at - w.centre, V(-n.z, 0, n.x)), up = at.y - s.level;
         const float part = covered(-w.half - along, w.half - along) * covered(w.low - up, w.high - up);
-        if (part > .001f) put(Walls + i, image, at, .85f * std::pow(part, .7f) * loud(1.f / std::max(path, 1.f)), 5200.f);
+        if (part > .001f) put(Walls + i, image, at, w.share * std::pow(part, .7f) * loud(1.f / std::max(path, 1.f)), 5200.f);
     }
 
     // Let the shores share the loudness of their sum. Turbulence bends the long ways a little and the wind stirs it.
