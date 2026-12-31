@@ -1,6 +1,6 @@
 # Cruiser: Saltbay
 
-Cruiser: Saltbay is a coastal boating game built on [Quench](https://github.com/m-brtn/Quench/commit/872e02ebc6bd684a892850081faa0e7fb1f46a8e) with the lighting updates after 0.47.1.
+Cruiser: Saltbay is a coastal boating game built on [Quench](https://github.com/m-brtn/Quench/commit/971b1780c25b9e3a78088469c843e8d44d70b569) with the lighting, motion and water updates after 0.47.1.
 Cruise a [great bay](#great-bay) under wooded mountains, fly the Cay 172 over the ridges or direct the fleet from the chart.
 
 [Try the WebGPU boating demo](https://m-brtn.github.io/Quench/?--helm) ·

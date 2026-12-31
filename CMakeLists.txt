@@ -22,7 +22,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 872e02ebc6bd684a892850081faa0e7fb1f46a8e) # Quench 0.47.1 with the shadow, glazing and water changes
+    GIT_TAG 971b1780c25b9e3a78088469c843e8d44d70b569) # Quench after 0.47.1 with Live water, motion and indirect light fixes
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
