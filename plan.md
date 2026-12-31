@@ -451,7 +451,7 @@ the game: x to the east, z to the south. Depths and distances were measured on `
 - The ferries come in from the sea, turn off the future port and leave the bay again. They sail off into the unknown, disappear and
   later come back.
 - Until the port exists, nobody berths. The ships come up to it, turn and go.
-- The port will stand on the headland in the middle of the north shore, with a small town beside it.
+- The port will stand on the headland in the middle of the north shore, with a small town beside it. [Its layout](#the-north-of-great-bay)
 - In a collision the ship sails on. The player's boat is thrown aside and can capsize. There is no damage.
 - The ships go round a boat that the player has left at anchor on their way, as they do round a shoal.
 - The catamaran sails at a sightseeing speed. She speeds up on the long, dull crossings and slows down in the lagoons.
@@ -607,12 +607,85 @@ traffic. Measure the frame with all three ships in view and with none.
 
 #### The port and its town
 
-- [ ] **Build them on the west foot of the middle headland.** There are 14.8 ha of gentle land there, between x −946 and −266 and z −5298 and −4598.
-  The tip of the headland is steep, with no flat ground within 400 m. Another 5.5 ha lie to the north-east, between x 270 and 690 and z −5298 and −5038.
-  - The town front is about 400 m from the turning area. Water 6 m deep begins at least 64 m from the shore, so the ferries need a long pier.
-  - Choose the way of building the town with the [proposals for the next city](#proposals).
-  - Then replace the turn off the port by berthing: approach, lines, ramps, the time alongside and the departure. Give the catamaran a berth of her own.
-  - Adjust both routes and the timetable to the finished piers.
+They belong to the [next section](#the-north-of-great-bay). The place on the west foot of the headland was too small for a town, so the terrain
+changes first. Until then the test version of the traffic uses the routes above.
+
+### The north of Great Bay
+
+The agreed layout of the strait, town, port, bridge, road and airfield. So far there is only a draft of the terrain, and nothing of it is in the
+game. All measurements come from that draft. Coordinates are as in [Traffic in Great Bay](#traffic-in-great-bay).
+
+![Planned strait, town, port, airfield, bridge, road and routes](docs/concepts/great-bay-north.jpg)
+
+#### Decisions for the north
+
+- A strait cuts the horseshoe in the north, west of the highest mountain. That mountain keeps its 759 m and its summit station.
+- The headland between the two arms becomes low land with small, low hills for the town, the port and the airfield.
+- A bridge crosses the strait. A road follows the inner shore of the horseshoe, with settlements along it.
+- The airfield is for light aircraft. The largest is the ATR 72-600.
+- The land has to look natural, without sharp cuts or sharp mountains. Odd points, stubs of rock between beaches and tiny beaches under cliffs
+  are to go on the whole map.
+
+#### Measured on the draft
+
+| Part | Place and size |
+| --- | --- |
+| Strait | Along (−1390, −5350), (−1840, −5650), (−2190, −5960), (−2460, −6310), (−2560, −6791), (−2450, −7700). At least 148 m wide. The shallowest cross-section is 4.4 m deep at its deepest point, near (−2500, −6506) |
+| Bridge | From (−2250, −5914) to (−2133, −6004), over the narrowest water |
+| Town | Room beside the runway: 47 ha of level and gentle land to its west |
+| Port | On the west shore of the headland, near (−600, −4750), about 700 m from the runway |
+| Runway | 1400 m on a strip of 1500 × 150 m, heading 24/204, centre (220, −4680). About 0.08 million m³ to cut and 0.43 million m³ to fill. 11% of the strip lies over water |
+| Road | Yard, bridge, town, round the north end of the runway, east arm: 11 km. Up to 13% steep on land. The ramps of the bridge need a design of their own |
+
+- An ATR 72-600 needs [1315 m to take off and 915 m to land](https://www.atr-aircraft.com/wp-content/uploads/2020/07/Factsheets_-_ATR_72-600.pdf) at its
+  greatest weights, at sea level.
+- The mountain stands 380 m above the approach surface in the north. Aircraft land from the south and take off to the south only. Hills west of the
+  strip still reach 32 m above the side surface.
+- The bridge has to clear the boats of the player. The tallest are the motor yacht with 11.0 m and the sloop with 10.1 m. The ferries do not use
+  the strait.
+
+#### Routes with the new terrain
+
+The ferry stands 25.4 m above the water and the catamaran 9.6 m. Both routes move so that they pass under the approach with room. The clear height is
+32 m over the ferries and 22 m over the catamaran, on a slope of 1:30 that begins 60 m before the end of the runway.
+
+The catamaran, closed, 24.2 km. Between the port and the inner islets her speeds and times have to be set again:
+
+```text
+-596,-4619 -575,-4440 -545,-4150 -525,-3850 -470,-3560 -340,-3350 -120,-3270 120,-3300 350,-3450 520,-3710 620,-4010
+690,-4330 714,-4568 771,-4882 872,-5028 982,-5072 1101,-5062 1209,-5011 1325,-4902 1511,-4526 1758,-4240 1826,-4052
+1850,-3894 1839,-3716 1777,-3569 1660,-3462 1453,-3341 1417,-3294 1408,-3215 1481,-2988 1472,-2889 1444,-2837 1337,-2748
+1171,-2678 1012,-2668 814,-2692 605,-2762 481,-2825 70,-3203 -26,-3231 -146,-3231 -374,-3163 -518,-3026 -568,-2939
+-604,-2825 -632,-2668 -629,-2568 -477,-2198 -401,-2058 -61,-1563 268,-1215 360,-1016 404,-821 461,-672 531,-575
+625,-501 797,-451 976,-452 1244,-533 1652,-697 2188,-755 2284,-783 2369,-836 2437,-930 2425,-988 2382,-1055
+1980,-1315 1708,-1685 1625,-1771 1445,-1858 1289,-1888 873,-1830 94,-1797 -580,-1707 -797,-1566 -995,-1316 -1249,-1091
+-1697,-921 -1896,-826 -1994,-822 -2068,-850 -2053,-901 -1998,-922 -1582,-866 -1424,-881 -1010,-1121 -937,-1190 -879,-1294
+-859,-1371 -855,-1591 -896,-1908 -1000,-2273 -1202,-2752 -1284,-2998 -1334,-3212 -1343,-3412 -1300,-3627 -1236,-3816 -955,-4229
+-902,-4523 -864,-4615 -820,-4655 -743,-4672 -645,-4652
+```
+
+The ferries. South of the port the ways in and out lie within 60 m of each other, so the timetable has to keep the two ships apart:
+
+```text
+-1500,3000 -1104,311 -970,-1502 -648,-3614 -646,-3750 -673,-3881 -867,-4337 -914,-4503 -899,-4666 -867,-4705 -812,-4722
+-747,-4690 -703,-4611 -595,-4220 -625,-3950 -615,-3600 -590,-3250 -500,-2950 -330,-2620 440,-1112 456,-979 455,-570
+582,320 900,3000
+```
+
+In a storm Red Narrows and North Shoal keep their places. Evenstar moves to (−1620, −4950), 11 m deep, because her old place becomes too narrow.
+
+#### Work in the north
+
+- [ ] **Finish the terrain in Saltwind.** The draft is on the branch `great-bay-north` there, with its notes in `Library/drafts/great-bay-north`.
+  Look at the whole shore again from a boat and from the air. A few sharp corners remain, some of them beside the yard and on the gull islets,
+  which the draft leaves as they are. The bare ribs over the strait stand in a rather regular row.
+- [ ] **Bring it into the game.** Check the yard, the lighthouse, both summit stations, the plants, contacts, the chart, the radar, the waves and wind
+  in the strait, the gulls and the frame time. Move the traffic to the routes of this section in the same step.
+- [ ] **Level the airfield and the road** in the survey, with banks that run out into the land.
+- [ ] **Build the bridge, the port, the town and the settlements.** Weigh the [proposals for the next city](#proposals) first.
+- [ ] **Berth the ships.** Replace the turn off the port by the approach, lines, ramps, the time alongside and the departure. Give the catamaran a
+  berth of her own. Adjust the routes and the timetable to the finished piers.
+- [ ] **Aircraft and their sound.** Nothing is decided yet. The town has no ridge between itself and the runway.
 
 ### Proposals
 
