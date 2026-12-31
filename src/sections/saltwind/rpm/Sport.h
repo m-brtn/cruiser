@@ -6,6 +6,7 @@
 namespace demo::saltwind::sport {
 
 struct Sport {
+    static constexpr bool settleHull = false;
     static constexpr int cylinders = 6, catchFrame = 45696;
     static constexpr float idle = 650, rated = 3500, shaftMax = 1088.62f;
 };

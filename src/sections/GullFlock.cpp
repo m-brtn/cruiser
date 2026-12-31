@@ -933,7 +933,7 @@ void Flock::step(float dt, const Conditions& weather) {
         // in view, each bird must actually fly to a safe place.
         int next = 0;
         for (auto& b : birds) {
-            if (!sites[b.site].exposed()) continue;
+            if (!sites[b.site].exposed() || b.orbit) continue;
             // The refuges first, then any other place out of the breakers.
             const auto free = [&](bool refuge) {
                 for (next = 0; next < int(sites.size()); ++next)

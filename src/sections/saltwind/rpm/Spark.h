@@ -6,6 +6,7 @@
 namespace demo::saltwind::spark {
 
 struct Spark {
+    static constexpr bool settleHull = false;
     static constexpr int cylinders = 3, catchFrame = 22656;
     static constexpr float idle = 1300, rated = 7900;
 };

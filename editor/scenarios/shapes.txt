@@ -1,0 +1,77 @@
+# The shapes that the ground and sea brushes make, from the air and from a boat, on the draft map. Compare them with the hills
+# around them: slopes, green hollows, dry spurs, rock, beaches and woods have to look alike.
+wait 1
+set ui 0
+eye 0 420 -2500 0 -25
+until settled == 1 60
+mark height:0,-3200
+mark plants
+tool mountain
+brush 320 30 0.9
+mouse @at:0,-3200
+wait 0.1
+press
+wait 14
+release
+until settled == 1 60
+mouse 20 20
+wait 0.5
+expect d_height:0,-3200 > 40
+expect d_height:0,-3200 < 190
+expect d_plants > 1000
+capture s1-mountain-air.png
+eye 0 3 -2450 0 6
+until settled == 1 60
+wait 0.5
+capture s2-mountain-boat.png
+
+# Rain on it.
+eye 0 420 -2500 0 -25
+tool rain
+brush 320 1 0.7
+mouse @at:0,-3200
+wait 0.1
+press
+wait 8
+release
+until settled == 1 60
+mouse 20 20
+wait 0.5
+capture s3-rain.png
+undo
+undo
+
+# A channel through the headland in three strokes.
+eye 0 520 -4020 0 -45
+until settled == 1 60
+tool depth
+set depth 8
+set keep_shore 0
+brush 110 0.9 0.6
+mouse @at:-250,-4600
+wait 0.1
+press
+wait 1.5
+release
+mouse @at:-120,-4600
+wait 0.1
+press
+wait 1.5
+release
+mouse @at:10,-4600
+wait 0.1
+press
+wait 1.5
+release
+until settled == 1 60
+mouse 20 20
+wait 0.5
+capture s4-channel.png
+undo
+undo
+undo
+expect can_undo == 0
+expect dirty == 0
+expect dab_worst_ms < 200
+expect publish_worst_ms < 400
+quit

@@ -6,6 +6,7 @@
 namespace demo::saltwind::pilot {
 
 struct D8 {
+    static constexpr bool settleHull=false;
     static constexpr int cylinders=6, catchFrame=50400;
     static constexpr float idle=760, rated=2200, reduction=1.525f;
 };

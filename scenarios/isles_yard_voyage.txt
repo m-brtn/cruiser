@@ -180,7 +180,7 @@ expect boat_yaw < -89
 expect boat_speed < .05
 expect boat_speed > -.05
 expect yard_clearance > .04
-expect gulls_yard == 32
+expect gulls_home > 5
 expect gulls_flushed > 0
 capture secured.png
 gamepad detach

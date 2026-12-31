@@ -6,6 +6,7 @@
 namespace demo::saltwind::cay {
 
 struct Profile {
+    static constexpr bool settleHull = false;
     static constexpr int cylinders = 4, catchFrame = 72000;
     static constexpr float idle = 740.f, rated = 2650.f;
 };

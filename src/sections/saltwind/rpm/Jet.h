@@ -6,6 +6,7 @@
 namespace demo::saltwind::jet {
 
 struct Jet {
+    static constexpr bool settleHull = false;
     static constexpr int cylinders = 4, catchFrame = 26784;
     static constexpr float idle = 1300, rated = 7400;
 };

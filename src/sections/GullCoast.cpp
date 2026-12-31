@@ -49,37 +49,45 @@ bool near(std::span<const glm::vec2> homes, glm::vec2 p, float distance) {
 }
 } // namespace
 
-std::optional<Islet> islet(glm::vec2 at, glm::vec2 out, const Ground& ground) {
+std::optional<Islet> islet(glm::vec2 inside, const Ground& ground) {
     constexpr int rays = 32;
     constexpr float largest = 118.f, step = 7.f; // a bird goes round it in a minute or two
     const auto ray = [](int k) {
         const float a = float(k) * 6.2831853f / float(rays);
         return glm::vec2(std::cos(a), std::sin(a));
     };
-    // From some way behind the shore walk to the sea on all sides, and move to the middle of what was found.
-    glm::vec2 centre = at - 40.f * out;
+    // Walk to the sea on all sides, and move to the middle of what was found. Only from there is it plain how large the
+    // island is: the first walk may cross nearly all of it.
+    glm::vec2 centre = inside;
     float reach = 0;
-    for (int pass = 0; pass < 3; ++pass) {
+    for (int pass = 0; pass < 4; ++pass) {
         glm::vec2 sum(0);
         reach = 0;
         for (int k = 0; k < rays; ++k) {
             float edge = 0;
-            for (float r = 0; r <= largest + 40.f; r += step)
+            for (float r = 0; r <= 2.f * largest && r < edge + 4.f * step; r += step)
                 if (ground(centre + r * ray(k)) > -.2f) edge = r;
-            if (edge > largest) return {};
             sum += edge * ray(k);
             reach = std::max(reach, edge);
         }
-        centre += 1.6f * sum / float(rays);
+        if (reach > 2.f * largest - step) return {};
+        if (pass < 3) centre += 1.6f * sum / float(rays);
     }
+    if (reach > largest) return {};
     // The ring passes outside the crowns at the rim.
     const Islet found{centre, reach + 24.f};
     if (reach < 28.f || ground(centre) < 1.f) return {};
     for (int k = 0; k < rays; ++k)
         if (ground(centre + found.radius * ray(k)) > -.2f) return {};
-    const auto d = at - centre;
+    return found;
+}
+
+std::optional<Islet> islet(glm::vec2 at, glm::vec2 out, const Ground& ground) {
+    const auto found = islet(at - 40.f * out, ground);
+    if (!found) return {};
+    const auto d = at - found->centre;
     const float distance = glm::length(d);
-    if (distance < found.radius - 65.f || distance > found.radius - 8.f || glm::dot(out, d) < .72f * distance) return {};
+    if (distance < found->radius - 65.f || distance > found->radius - 8.f || glm::dot(out, d) < .72f * distance) return {};
     return found;
 }
 

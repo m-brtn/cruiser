@@ -1,4 +1,5 @@
-# Start as a tester at the Jet 190. An optical zoom must not move the eye.
+# Start as a tester at the Jet 190. An optical zoom must not move the eye. The birds choose their homes on the map, so
+# ask for them with gull_home, gull_view and gull_boat. In free flight these commands move the flying eye.
 section isles
 windows off
 set quality medium
@@ -6,116 +7,104 @@ set clouds off
 expect wind == 3
 expect swell < .13
 until bay_ready == 1 60
-until gulls_yard == 32 30
+until gulls_home > 5 30
 until assets_loading == 0 60
-expect boat_x > -2207
-expect boat_x < -2205
-expect boat_yaw > 89
-expect boat_yaw < 91
 expect ignition == 0
-expect gulls_exposed == 17
-capture approach.png
+expect gulls_exposed > 0
+expect gulls_flushed == 0
 tap U
 wait .12
 expect free_flight == 1
-camera 110 4 10
+set gull_view water,25,45,7
 wait .15
 mark camera_x
 mark camera_z
 expect gulls_lod >= 1
-wheel 24
+wheel 28
 wait .25
 until assets_loading == 0 60
 expect free_fov < 3.6
 expect gulls_lod == 0
-expect gulls_animated >= 2
+expect gulls_animated >= 1
 expect d_camera_x == 0
 expect d_camera_z == 0
 expect gulls_flushed == 0
 capture magnified.png
-wheel -24
+wheel -28
 wait .2
 expect free_fov > 40
 expect gulls_lod >= 1
 tap U
 wait .12
 expect free_flight == 0
+
+# Lay the boat off the raft, bow on, and drive at it. Look from the wheel, the boat hides them from chase.
+set gull_boat water,36,90
+tap V
+wait .3
+expect gulls_flushed == 0
+mark gulls_air
 tap I
 until ignition == 1 6
 down W
-until gulls_flushed > 0 6
+until gulls_flushed > 0 12
 up W
-wait .48
+wait .9
 capture departure.png
-expect gulls_air > 2
+expect d_gulls_air >= 1
 
-# Move the free camera beyond the normal activation range. Magnifying
-# the same view resolves the wingbeats without bringing the voices back.
+# Take the free camera beyond the range of every home and hold the time, so that the birds are where they start.
+# Magnifying the same view resolves the wings of the bird over an islet, without bringing the voices back.
 tap U
 wait .12
-tap Y
+set gull_view water,1000,44,89
 wait .12
-camera 90 0 5
-down Left Shift
-down S
-until camera_x > -1440 10
-up S
-up Left Shift
-camera 84 1.8 5
+expect gulls_home == 0
+set freeze 1
+set gull_islet 0,60
+wait .1
+until gulls_circling > 0 10
+set gull_view circling,800,45,60
 wait .15
+mark gulls_notes
 expect free_flight == 1
-expect gulls_yard == 0
+expect gulls_home == 0
+expect gulls_coast == 0
 expect gulls_voices == 0
 mark camera_x
 mark camera_z
-wheel 24
+wheel 28
 wait .18
-expect free_fov < 6
-until gulls_yard == 32 4
-until gulls_animated > 0 6
-expect gulls_voices == 0
+expect free_fov < 3.6
+until gulls_circling > 0 4
+until gulls_animated > 0 10
 expect d_camera_x == 0
 expect d_camera_z == 0
+until assets_loading == 0 60
 capture telescope.png
-wheel -24
+set freeze 0
+wait 3.6
+expect gulls_voices == 0
+expect d_gulls_notes == 0
+wheel -28
 wait .18
-expect gulls_yard == 0
+expect gulls_circling == 0
 
-# The highest rock used to drop away from the feet as it changed level.
+# A stone used to drop away from the feet as it changed level.
 # From 27 m the zoom must still show the webbing on the stone.
 set freeze 1
-tap Y
+set gull_home stone,60
+wait .1
+until gulls_home > 5 10
+set gull_view stone,27,45,5
 wait .15
-camera 90 0 5
-down Left Shift
-down W
-until camera_x < -2294.4 4
-up W
-up Left Shift
-wait .15
-camera 180 0 5
-down Left Shift
-down W
-until camera_z > -2575.4 5
-up W
-up Left Shift
-wait .12
-down Q
-until eye_height < 3.28 8
-up Q
-wait .15
-camera 176.2 3.2 5
 wheel 18
 wait .45
 until bay_ready == 1 60
 until assets_loading == 0 60
 expect gulls_animated > 0
-expect gulls_yard == 32
 capture skerry.png
-
-# At maximum zoom centre the highest perch. Its support must still
-# have the level used to measure the contact of the feet.
-camera 173.15 2.2 5
+# At maximum zoom the support must still have the level used to measure the contact of the feet.
 wheel 10
 wait .3
 until assets_loading == 0 60

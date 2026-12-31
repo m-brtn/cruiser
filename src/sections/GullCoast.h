@@ -17,11 +17,13 @@ struct Shore {
     glm::vec2 at, out;
 };
 
-// A small island behind a stretch of shore, with water all the way round it.
+// A small island with water all the way round it.
 struct Islet {
     glm::vec2 centre;
     float radius; // of a circle over the water
 };
+std::optional<Islet> islet(glm::vec2 inside, const Ground& ground);
+// The one behind a stretch of shore, if a bird can come down from the circle to the water there.
 std::optional<Islet> islet(glm::vec2 at, glm::vec2 out, const Ground& ground);
 
 struct Cove {

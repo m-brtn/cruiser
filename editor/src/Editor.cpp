@@ -37,13 +37,13 @@ struct ToolInfo {
     const char* letter;
 };
 constexpr std::array<ToolInfo, kTools> kInfo{{
-    {"raise", "Raise / lower", "Hold the button to raise the ground. With Option held it goes down.", "Ground", SDL_SCANCODE_1, "1"},
+    {"raise", "Raise / lower", "Hold the button to raise the ground until it rests, or an islet out of the sea. With Option held it goes down. Water depth digs deeper.", "Ground", SDL_SCANCODE_1, "1"},
     {"smooth", "Smooth", "Takes edges, steps and lumps off the ground and the sea bed.", nullptr, SDL_SCANCODE_2, "2"},
-    {"mountain", "Mountain", "Pulls up a mountain with ridges and valleys. Draw along to get a range. With Option held it sinks.", nullptr, SDL_SCANCODE_3, "3"},
-    {"plain", "Plain", "Levels the ground to the height where you press. Option-click takes a height without changing anything.", nullptr, SDL_SCANCODE_4, "4"},
+    {"mountain", "Mountain", "Pulls up a mountain with ridges and valleys, in the sea an island. Draw along to get a range. With Option held it sinks.", nullptr, SDL_SCANCODE_3, "3"},
+    {"plain", "Plain", "Levels the ground to the height where you press. High cuts get banks past the ring. Option-click takes a height without changing anything.", nullptr, SDL_SCANCODE_4, "4"},
     {"strip", "Road or runway bed", "Press at one end and let go at the other. The strip runs evenly from height to height.", nullptr, SDL_SCANCODE_5, "5"},
-    {"rain", "Rain wear", "Rain carves gullies and lays the soil down at the foot. Makes a new slope look old.", nullptr, SDL_SCANCODE_6, "6"},
-    {"depth", "Water depth", "Digs or fills to the depth that you set. Option-click takes the depth under the cursor.", "Sea", SDL_SCANCODE_7, "7"},
+    {"rain", "Rain wear", "Rain carves gullies between the ridges and lays the soil down at the foot. Makes a new slope look old.", nullptr, SDL_SCANCODE_6, "6"},
+    {"depth", "Water depth", "Digs or fills to the depth that you set. The ring is the width of the water, and land beside it falls to the new shore. Option-click takes the depth under the cursor.", "Sea", SDL_SCANCODE_7, "7"},
     {"cover", "Grass, sand, rock", "Paints what lies on the ground.", "Plants and cover", SDL_SCANCODE_8, "8"},
     {"flowers", "Flowers", "Sows daisies and dune meadow, or keeps a place bare.", nullptr, SDL_SCANCODE_9, "9"},
     {"forest", "Forest", "Paints woods, palms, bushes and stones. They keep their distance by themselves.", nullptr, SDL_SCANCODE_0, "0"},
@@ -78,7 +78,11 @@ const disk::path& mapsDir() { return g_maps; }
 std::string stamp() {
     const auto t = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());
     std::tm local{};
+#ifdef _WIN32
+    localtime_s(&local, &t);
+#else
     localtime_r(&t, &local);
+#endif
     char text[32];
     std::strftime(text, sizeof text, "%Y-%m-%d %H-%M-%S", &local);
     return text;
@@ -257,6 +261,10 @@ public:
             const float v = n[0];
             if (what == "depth") m_depth = v;
             else if (what == "keep_shore") m_keepShore = v != 0;
+            else if (what == "uneven") m_uneven = v;
+            else if (what == "steepness") m_steepness = v;
+            else if (what == "cliffs") m_cliffs = v != 0;
+            else if (what == "grows") m_map->grows = v != 0;
             else if (what == "cover") m_cover = int(v);
             else if (what == "green") m_green = v;
             else if (what == "flowers") m_flowers = int(v);
@@ -460,7 +468,7 @@ private:
                 const glm::vec2 a(m_stripFrom->x, m_stripFrom->z), b(m_hit->x, m_hit->z);
                 if (glm::distance(a, b) > 5) {
                     m_map->begin("Road or runway bed");
-                    m_map->grade(a, stripHeight(a), b, stripHeight(b), m_stripWidth, m_stripBank, m_stripClears);
+                    m_map->grade(a, stripHeight(a), b, stripHeight(b), m_stripWidth, m_stripBank, m_stripClears, slope());
                     endStroke();
                 }
             }
@@ -480,6 +488,7 @@ private:
             }
             m_map->begin(infoOf(m_tool).name);
             if (m_tool == Tool::Plain && !m_plainFixed) m_plainHeight = m_map->height(at);
+            m_fromLand = m_map->height(at) > 0;
             m_dabClock = 1; // at once
             m_lastDab.reset();
             m_planted = 0;
@@ -505,17 +514,21 @@ private:
         m_dabWorst = std::max(m_dabWorst, m_dabMs);
     }
 
+    float slope() const { return std::tan(glm::radians(m_steepness)); }
+    static float fastest(const Brush& b) { return std::max(2.f, .25f * b.radius); } // m/s that a mountain bears
+
     void dab(glm::vec2 at, float step, bool option) {
         const Brush& b = brush();
         const Dab d{at, b.radius, b.shoulder};
         const float share = 1.f - std::pow(1.f - .96f * std::min(b.strength, 1.f), 7.f * step); // of the way in this step
         ++m_seed;
         switch (m_tool) {
-        case Tool::Raise: return m_map->raise(d, (option ? -1.f : 1.f) * b.strength * step);
+        // Lowering land makes a shallow bay and no pit. Water depth is there for deeper water.
+        case Tool::Raise: return m_map->raise(d, (option ? -1.f : 1.f) * b.strength * step, m_cliffs, m_fromLand ? -4.f : -1e9f);
         case Tool::Smooth: return m_map->smooth(d, std::min(1.f, 2.2f * share));
-        case Tool::Mountain: return m_map->mountain(d, (option ? -1.f : 1.f) * b.strength * step, m_ridges);
-        case Tool::Plain: return m_map->level(d, m_plainHeight, share);
-        case Tool::Depth: return m_map->depth(d, m_depth, share, m_keepShore);
+        case Tool::Mountain: return m_map->mountain(d, (option ? -1.f : 1.f) * std::min(b.strength, fastest(b)) * step, m_ridges);
+        case Tool::Plain: return m_map->level(d, m_plainHeight, share, slope());
+        case Tool::Depth: return m_map->depth(d, m_depth, share, m_keepShore, m_uneven, slope());
         case Tool::Rain: return m_map->weather(d, 1.4f * share, m_seed);
         case Tool::Cover: return m_map->paint(d, Cover(m_cover), share, m_green);
         case Tool::Flowers:
@@ -943,7 +956,14 @@ private:
                         }
                     }
                     const float rise = stripHeight(at) - stripHeight(from);
-                    say(std::format("{:.0f} m long, slope {:.1f} %", length, 100.f * std::abs(rise) / length));
+                    // The deepest cut and the highest fill under the strip.
+                    float cut = 0, fill = 0;
+                    for (int k = 0; k <= 60; ++k)
+                        for (const float s : {-1.f, 0.f, 1.f}) {
+                            const float t = float(k) / 60.f, off = m_map->height(from + t * way + s * side) - glm::mix(stripHeight(from), stripHeight(at), t);
+                            cut = std::max(cut, off), fill = std::max(fill, -off);
+                        }
+                    say(std::format("{:.0f} m long, slope {:.1f} %, cuts {:.0f} m, fills {:.0f} m", length, 100.f * std::abs(rise) / length, cut, fill));
                 }
             }
         } else if (m_tool == Tool::Place) {
@@ -972,6 +992,7 @@ private:
             ImGui::Separator();
             ImGui::MenuItem("Protect the yard, lighthouse and stations", nullptr, &m_map->guarded);
             ImGui::MenuItem("Sand, rock and plants follow the ground", nullptr, &m_map->dresses);
+            ImGui::MenuItem("Wild plants grow on new land", nullptr, &m_map->grows, m_map->dresses);
             ImGui::EndMenu();
         }
         if (ImGui::BeginMenu("View")) {
@@ -1091,12 +1112,17 @@ private:
         if (paints(m_tool)) {
             slider("Radius", b.radius, 3, 900, "%.0f m", true);
             if (m_tool == Tool::Raise) slider("Speed", b.strength, .2f, 60, "%.1f m/s", true);
-            else if (m_tool == Tool::Mountain) slider("Speed", b.strength, 1, 200, "%.0f m/s", true);
+            else if (m_tool == Tool::Mountain) slider("Speed", b.strength = std::min(b.strength, fastest(b)), 1, fastest(b), "%.0f m/s", true);
             else if (m_tool != Tool::Forest) percent("Strength", b.strength);
             percent("Soft edge", b.shoulder, .05f);
         }
         switch (m_tool) {
+        case Tool::Raise:
+            ImGui::Checkbox("Allow cliffs", &m_cliffs);
+            if (!m_cliffs) ImGui::TextDisabled("Rests about %.0f m higher.", .42f * b.radius);
+            break;
         case Tool::Mountain:
+            ImGui::TextDisabled("Rests about %.0f m high. A wider\nbrush makes a higher one.", .31f * b.radius);
             if (button("Other ridges")) ++m_ridges;
             ImGui::SameLine();
             ImGui::TextDisabled("another shape");
@@ -1106,15 +1132,19 @@ private:
             ImGui::BeginDisabled(!m_plainFixed);
             slider("Height", m_plainHeight, -20, 200, "%.1f m");
             ImGui::EndDisabled();
+            slider("Banks", m_steepness, 20, 70, "%.0f deg");
             break;
         case Tool::Strip:
             slider("Width", m_stripWidth, 4, 120, "%.0f m");
-            slider("Banks", m_stripBank, 5, 300, "%.0f m", true);
+            slider("Soft edge", m_stripBank, 5, 300, "%.0f m", true);
+            slider("Banks", m_steepness, 20, 70, "%.0f deg");
             ImGui::Checkbox("Clear the strip", &m_stripClears);
             break;
         case Tool::Depth:
             slider("Depth", m_depth, .3f, 60, "%.1f m", true);
+            percent("Uneven bed", m_uneven, 0, .4f);
             ImGui::Checkbox("Leave the shoreline alone", &m_keepShore);
+            if (!m_keepShore) slider("Banks", m_steepness, 20, 70, "%.0f deg");
             break;
         case Tool::Cover:
             radio("Grass", m_cover, 0);
@@ -1469,7 +1499,7 @@ private:
 
     Tool m_tool = Tool::Raise;
     // By tool. Place, Select and Strip have settings of their own.
-    std::array<Brush, kTools> m_brushes{{{60, 6, .8f}, {60, .5f, .6f}, {320, 30, .9f}, {90, .5f, .6f}, {0, 0, 0}, {80, .5f, .7f}, {150, .5f, .6f},
+    std::array<Brush, kTools> m_brushes{{{60, 6, .8f}, {60, .5f, .6f}, {320, 30, .9f}, {90, .5f, .6f}, {0, 0, 0}, {150, .5f, .6f}, {220, .5f, .7f},
                                          {40, .5f, .5f}, {25, .6f, .6f}, {60, 1, .4f}, {40, .8f, .3f}, {0, 0, 0}, {0, 0, 0}}};
     struct Button {
         bool down = false, pressed = false, released = false;
@@ -1486,7 +1516,8 @@ private:
     bool m_stripClears = true;
     std::optional<glm::vec3> m_stripFrom;
     float m_depth = 6;
-    bool m_keepShore = true;
+    bool m_keepShore = true, m_cliffs = false, m_fromLand = false;
+    float m_uneven = .12f, m_steepness = 45; // of the bed, and of banks in degrees
     int m_cover = 0, m_flowers = 0, m_mix = 0, m_planted = 0;
     float m_green = .6f, m_density = 1, m_size = 1;
     bool m_clearTrees = true, m_clearBushes = true, m_clearRocks = false;

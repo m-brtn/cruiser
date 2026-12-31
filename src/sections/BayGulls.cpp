@@ -129,6 +129,32 @@ struct Actor {
     }
 };
 
+// A home on a small island has a lookout that goes round it, as a small group off such a shore has.
+std::optional<Islet> lookout(const Survey& survey, const Colony& home) {
+    const auto round = islet(home.at, [&](glm::vec2 p) { return survey.ground(p); });
+    // A stack off the shore may stand in the way.
+    for (float a = 0; round && a < 6.28f; a += .02f)
+        if (home.home.roofs.highest(round->centre - home.at + round->radius * glm::vec2(std::cos(a), std::sin(a)), 2.f) > 7.f) return {};
+    return round;
+}
+
+// In the middle of a group, if a bird stands on such a place. The home lies at the origin.
+std::optional<BayGulls::Sight> resting(const Flock& flock, std::string_view what) {
+    constexpr std::array<std::string_view, 6> kinds{"water", "pier", "landing", "crane", "roof", "stone"};
+    std::optional<BayGulls::Sight> best;
+    int most = 0;
+    for (const auto& b : flock.birds) {
+        const auto& s = flock.site(b.site);
+        const bool suits = what == kinds[std::size_t(s.kind)] || (what == "high" && (s.kind == Place::Crane || s.kind == Place::Roof));
+        if (b.phase != Bird::Settled || !suits) continue;
+        const int company = int(std::ranges::count_if(flock.birds, [&](const Bird& other) {
+            return other.phase == Bird::Settled && glm::distance(other.at, b.at) < 4.f;
+        }));
+        if (company > most) most = company, best = BayGulls::Sight{b.at, s.out};
+    }
+    return best;
+}
+
 particles::ParticleDesc spray() {
     using namespace particles;
     ParticleDesc p;
@@ -353,17 +379,25 @@ const BayGulls::Visit* BayGulls::nearest() const {
 }
 
 std::optional<BayGulls::Sight> BayGulls::example(std::string_view what) const {
-    const auto abeam = [](const Bird& b) { return glm::vec3(b.heading.z, 0, -b.heading.x); };
     if (what == "shore" || what == "circling") {
-        const Cove* best = nullptr;
-        const auto range = [&](const Cove& c) { return glm::distance(c.at, glm::vec2(eye.x, eye.z)); };
+        std::optional<Sight> best;
+        float range = 1e6f;
+        const auto offer = [&](glm::vec2 place, const Flock& flock) {
+            const auto& b = what == "shore" ? flock.birds.front() : flock.birds.back();
+            if (what == "circling" && !b.orbit) return;
+            const auto at = glm::vec3(place.x, 0, place.y) + b.at;
+            if (const float r = glm::distance(at, eye); r < range) range = r;
+            else return;
+            // From outside the ring.
+            best = Sight{at, what == "shore" ? flock.site(b.site).out
+                                             : glm::normalize(glm::vec3(b.at.x - b.goal.x, 0, b.at.z - b.goal.z))};
+        };
         for (const auto& c : coast.coves)
-            if (c && (what == "shore" || c->flock.birds.back().orbit) && (!best || range(*c) < range(*best))) best = &*c;
-        if (!best) return {};
-        const auto& b = what == "shore" ? best->flock.birds.front() : best->flock.birds.back();
-        const auto at = glm::vec3(best->at.x, 0, best->at.y) + b.at;
-        if (what == "shore") return Sight{at, best->flock.site(b.site).out};
-        return Sight{at, glm::normalize(glm::vec3(b.at.x - b.goal.x, 0, b.at.z - b.goal.z))}; // from outside the ring
+            if (c) offer(c->at, c->flock);
+        if (what == "circling")
+            for (const auto& v : flocks)
+                if (v) offer(places[v->colony], v->flock);
+        return best;
     }
     const auto* v = nearest();
     if (!v) return {};
@@ -371,25 +405,29 @@ std::optional<BayGulls::Sight> BayGulls::example(std::string_view what) const {
     if (what == "flying") {
         const auto b = std::ranges::find_if(v->flock.birds, [](const Bird& bird) { return bird.phase == Bird::Roam; });
         if (b == v->flock.birds.end()) return {};
-        return Sight{home + b->at, abeam(*b)};
+        return Sight{home + b->at, glm::vec3(b->heading.z, 0, -b->heading.x)}; // abeam
     }
-    constexpr std::array<std::string_view, 6> kinds{"water", "pier", "landing", "crane", "roof", "stone"};
-    const auto kind = std::ranges::find(kinds, what);
-    // In the middle of a group, if one of that kind is at home.
-    std::optional<Sight> best;
-    int most = 0;
-    for (const auto& b : v->flock.birds) {
-        const auto& s = v->flock.site(b.site);
-        if (kind == kinds.end() || b.phase != Bird::Settled || s.kind != Place(kind - kinds.begin())) continue;
-        const int company = int(std::ranges::count_if(v->flock.birds, [&](const Bird& other) {
-            return other.phase == Bird::Settled && glm::distance(other.at, b.at) < 4.f;
-        }));
-        if (company > most) most = company, best = Sight{home + b.at, s.out};
+    if (what == "voice") {
+        const auto calls = std::ranges::find_if(v->flock.birds, [](const Bird& bird) { return bird.call >= 0; });
+        const auto& b = calls == v->flock.birds.end() ? v->flock.birds.front() : *calls;
+        return Sight{home + b.at, v->flock.site(b.site).out};
     }
-    return best;
+    auto found = resting(v->flock, what);
+    if (found) found->at += home;
+    return found;
+}
+
+std::optional<std::size_t> BayGulls::homeWith(std::string_view what) const {
+    for (std::size_t n = 0; n < colonies.size(); ++n)
+        if (resting(Flock(colonies[n].home), what)) return n;
+    return {};
 }
 
 std::optional<BayGulls::Sight> BayGulls::shore(const Survey& survey, bool circling, int n) const {
+    if (circling)
+        for (const auto& c : colonies)
+            if (const auto round = lookout(survey, c); round && n-- == 0)
+                return Sight{{round->centre.x, 0, round->centre.y}, c.home.sites.back().out};
     // The same rule as for the real coast, along the rows of the map.
     constexpr float stride = 600;
     auto probe = coast;
@@ -435,7 +473,8 @@ void BayGulls::update(app::App& app, Scene& scene, SceneAssets& models, assets::
         if (range(n) > reach || std::ranges::any_of(flocks, [n](const auto& v) { return v && v->colony == n; })) continue;
         const auto slot = std::ranges::find_if(flocks, [](const auto& v) { return !v; });
         if (slot == flocks.end()) break;
-        slot->emplace(n, Flock(colonies[n].home));
+        auto& flock = slot->emplace(n, Flock(colonies[n].home)).flock;
+        if (const auto round = lookout(survey, colonies[n])) flock.circle(round->centre - places[n], round->radius);
     }
     const bool close = std::ranges::any_of(flocks, [](const auto& v) { return v.has_value(); });
     coast.visit(eye, places, [&](auto p) { return survey.ground(p); }, bodyLength * view.pixelScale / settledPixels);
@@ -567,21 +606,12 @@ std::optional<double> BayGulls::value(std::string_view name) const {
     if (name == "gulls_crossings") return coast.crossings;
     if (name == "gulls_passing") return coast.passing.has_value();
     if (name == "gulls_circling")
-        return std::ranges::count_if(coast.coves, [](const auto& c) { return c && c->flock.birds.back().orbit; });
+        return std::ranges::count_if(coast.coves, [](const auto& c) { return c && c->flock.birds.back().orbit; }) +
+               std::ranges::count_if(flocks, [](const auto& v) { return v && v->flock.birds.back().orbit; });
     if (name == "gulls_coast") {
         int count = 0;
         for (const auto& c : coast.coves) if (c) count += int(c->flock.birds.size());
         return count;
-    }
-    // Where the first group swims and its lookout circles. A new survey of
-    // the shores moves both, and the cameras of a scenario have to follow.
-    if (name.starts_with("gulls_shore_") || name.starts_with("gulls_lookout_")) {
-        const auto& c = coast.coves.front();
-        if (!c) return 0;
-        const bool lookout = name.starts_with("gulls_lookout_");
-        const auto at = glm::vec3(c->at.x, 0, c->at.y) + (lookout ? c->flock.birds.back() : c->flock.birds.front()).at;
-        const char axis = name.back();
-        return axis == 'x' ? at.x : axis == 'y' ? at.y : at.z;
     }
     if (name == "gulls_visible") return live ? live->visible : 0;
     if (name == "gulls_lod") return live && live->visible ? live->nearest : -1;

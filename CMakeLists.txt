@@ -22,7 +22,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG fc38fe4898ba48525ab47b3eb49ef534cc818fcf) # Quench 0.47.2
+    GIT_TAG d2a32f6cf1f1b5eae03796ea5d484b8770cc4a86) # Quench 0.47.2, main
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -519,6 +519,8 @@ quench_add_shaders(cruiser NAME demo_sand SOURCE shaders/sand.hlsl
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Darwin" AND NOT CMAKE_CROSSCOMPILING)
     include(studio/Studio.cmake)
+endif()
+if((CMAKE_SYSTEM_NAME STREQUAL "Darwin" OR WIN32) AND NOT CMAKE_CROSSCOMPILING)
     include(editor/Editor.cmake)
 endif()
 

@@ -864,12 +864,12 @@ and 500 m. Compare the four model levels on the way out with traced shadows and 
 way back with shadow maps.
 
 The [lesser black-backed gulls](devlog/2026-12-30-yard-gulls.md) live in
-Free cruise in Great Bay. There are 20 around the yard, seven on the
-rocks south of the entrance and five on the north pier at the start of
-a fine day. Elsewhere, pairs and trios gather off suitable shores.
-Look for a bird circling one of the two small islands in the middle of
-the bay. Out on open water a gull sometimes crosses ahead of a moving boat.
-Follow it with the free camera to see it land on the water.
+Free cruise in Great Bay. They choose their homes on the map, on stones,
+piers, cranes and roofs near the water, and the flock at the yard is one
+of the largest. Elsewhere, pairs and trios gather off suitable shores.
+Look for a bird circling a small island. Out on open water a gull
+sometimes crosses ahead of a moving boat. Follow it with the free camera
+to see it land on the water.
 
 At dusk, in heavy rain and in strong winds the birds settle and go quiet.
 When seas break over the piers, the birds move to the roofs or float on

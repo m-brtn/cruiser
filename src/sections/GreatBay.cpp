@@ -430,7 +430,7 @@ bool GreatBay::visit(Place at, const View& view, float need) {
         m_scene.removeInstance(t.instance);
         place(at, view);
     }
-    if (t.mesh.built != t.mesh.wanted && t.instance) ++m_renewing;
+    if (t.mesh.built < t.mesh.wanted && t.instance) ++m_renewing;
     // A beach shows a change of its waterline long before a hill shows one of its height.
     const bool strand = t.low < 1.5f && t.high > -2.f;
     const float pixels = t.error * view.pixelScale / distance * (strand ? 2.2f : 1.f);

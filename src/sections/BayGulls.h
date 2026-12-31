@@ -32,12 +32,15 @@ public:
     void settle(std::vector<Colony> found);
     std::span<const Colony> homes() const { return colonies; }
     // For scenarios, which know no places. A bird to look at and the side it can be seen from: water, pier, landing,
-    // crane, roof or stone in the nearest home, "flying" over it, and "shore" or "circling" for the small groups elsewhere.
+    // crane, roof or stone in the nearest home, "high" on a crane or a roof, "flying" over it, "voice" for the one that
+    // calls or will call first, "shore" for the nearest small group elsewhere and "circling" for a lookout over an islet.
     struct Sight {
         glm::vec3 at, out;
     };
     std::optional<Sight> example(std::string_view what) const;
-    // Where a small group lives, the n-th on the way across the map. With "circling" one that has a lookout over an islet.
+    // The best home with a bird on such a place.
+    std::optional<std::size_t> homeWith(std::string_view what) const;
+    // Where a small group lives, the n-th on the way across the map. With "circling" the n-th islet with a lookout over it.
     std::optional<Sight> shore(const Survey& survey, bool circling, int n) const;
     ~BayGulls();
     void step(float dt, const Survey& survey, glm::vec2 boat,
