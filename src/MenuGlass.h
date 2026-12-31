@@ -24,11 +24,13 @@ public:
     struct HeaderBlur {
         enum Part { Craft, Menu, Heading, Ruler, Clock, Weather, Wind, Count };
         glm::vec2 size{}; // window in HUD units
-        float fraction = 0, night = 0;
+        float fraction = 0, invUnit = 0;
         std::array<glm::vec4, Count> regions{};
-        void cover(Part part, quench::ui::Canvas& c, quench::ui::Rect r);
+        void cover(Part part, quench::ui::Rect r) {
+            regions[part] = glm::vec4(r.center(), .5f * r.size()) * invUnit;
+        }
     };
-    HeaderBlur& helmHeader(quench::gpu::Device& device, quench::ui::Canvas& c, float height, float unit, bool night);
+    HeaderBlur& helmHeader(quench::gpu::Device& device, quench::ui::Canvas& c, float height, float unit);
     void rect(quench::ui::Canvas& c, quench::ui::Rect r, quench::ui::Color tint, float radius, float opacity = 1) const;
 
 private:

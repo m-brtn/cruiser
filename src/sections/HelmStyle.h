@@ -37,7 +37,7 @@ struct Paint {
                 .size = 1.28f * size * u,
                 .color = color,
                 .shadow = {0, color.g > .6f ? u : 0.f},
-                .shadowColor = rgb(0, .5f)};
+                .shadowColor = rgb(0, .5f * color.a)};
     }
     void text(Point p, float size, Color color, std::string_view s, float align = 0.f) const {
         if (!s.empty()) c.text(p, type(size, color), s, {align, .5f});

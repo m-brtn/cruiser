@@ -4723,7 +4723,7 @@ public:
                                     m_night || m_elevation < 0,
                                     gear.fleet};
         if (!m_helmConsole.modal()) {
-            auto& blur = m_menu->glass.helmHeader(c.app.device(), canvas, l.header.bottom + 20 * l.u, l.u, data.night);
+            auto& blur = m_menu->glass.helmHeader(c.app.device(), canvas, l.header.bottom + 20 * l.u, l.u);
             l.header.draw(paint, data, blur, mouse);
         }
         if (m_helmConsole.modal()) {

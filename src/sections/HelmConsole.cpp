@@ -42,6 +42,13 @@ constexpr QuickAction actions[]{{Keys::ViewPad, kit::Icon::Focus, "Change camera
                                 {Keys::Options, kit::Icon::Expand, "HUD view", SDL_SCANCODE_F1, "F1"},
                                 {Keys::Pause, kit::Icon::Pause, "Pause menu", SDL_SCANCODE_P, "P"}};
 
+constexpr float menuInset = 7.f, menuRadius = 22.f;
+
+void highlightRow(const Paint& p, Rect row, Point cursor, float outerRadius = menuRadius) {
+    // Keep the arcs concentric with the panel at the top and bottom of the list.
+    if (row.contains(cursor)) p.c.rect(row, rgb(0xffffff, .13f), (outerRadius - menuInset) * p.u);
+}
+
 void rocker(const Paint& p, Rect r, kit::Icon icon, bool down) {
     p.c.rect(r, down ? mint : rgb(0xd9ffff, .11f), 10 * p.u);
     kit::draw(p.c, r.center(), 24 * p.u, icon, down ? deep : ink);
@@ -94,6 +101,7 @@ Console::Layout::Layout(const App& app, const Console& s, const Equipment& gear)
     // Keep the old vertical clearance for the phone controls and the Minimal thumbnail.
     const float thumbnail = (full ? 128.f : s.density == Density::Compact ? 110.f : 94.f) * .84f * u;
     const Point map(chips ? thumbnail : dia);
+    const float inset = menuInset * u;
     if (s.overlay == Overlay::Quick) {
         const float width = std::min(area.size().x, (phone ? 246 : 268) * u);
         const float row = std::min(50 * u, (area.size().y - 60 * u) / std::size(actions));
@@ -102,10 +110,10 @@ Console::Layout::Layout(const App& app, const Console& s, const Equipment& gear)
         float y = dialog.min.y + 50 * u;
         for (const auto& action : actions) {
             if (!action.available(gear)) continue;
-            pads[action.id] = Rect::at({dialog.min.x + 7 * u, y}, {width - 14 * u, row});
+            pads[action.id] = Rect::at({dialog.min.x + inset, y}, {width - 2 * inset, row});
             y += row;
         }
-        dialog.max = {header.pause.max.x, y + 7 * u};
+        dialog.max = {header.pause.max.x, y + inset};
         return;
     }
     pads[Quick] = header.pause;
@@ -119,14 +127,16 @@ Console::Layout::Layout(const App& app, const Console& s, const Equipment& gear)
         const float top = phone && tall && !open && pads[Map].size().x ? start + map.y + gap : start;
         const float base = !phone && pads[Map].size().x ? pads[Map].min.y - gap : bottom;
         const float width = open ? (phone ? 265 * u : column) : 44 * u;
-        const float title = (open && !chips ? 51 : 44) * u;
-        const float row = open ? std::min(46 * u, (base - top - title - 6 * u) / gear.count) : 0;
-        const float height = title + (open ? gear.count * row + 6 * u : 0);
+        const float title = 44 * u;
+        const float padding = open ? inset : 0.f;
+        const float row = open ? std::min(46 * u, (base - top - title - 2 * padding) / gear.count) : 0;
+        const float height = title + gear.count * row + 2 * padding;
         panel = Rect::at({right - width, phone ? top : base - height}, {width, height});
-        pads[Systems] = Rect::at(panel.min, {width, title});
+        const Rect inside = panel.grown(-padding);
+        pads[Systems] = Rect::at(inside.min, {inside.size().x, title});
         if (open) {
             for (int i = 0; i < gear.count; ++i) {
-                rows[i] = Rect::at(panel.min + Point(0, title + i * row), {width, row});
+                rows[i] = Rect::at(inside.min + Point(0, title + i * row), {inside.size().x, row});
                 const auto pad = gear.rows[i].pad;
                 if (pad == SheetIn || pad == RudderLeft) {
                     const auto second = pad == SheetIn ? SheetOut : RudderRight;
@@ -478,22 +488,27 @@ void Console::controls(const Paint& p, const Layout& l, const Equipment& gear, c
         key(Ahead, kit::Icon::Up);
     }
     if (!visible(Systems)) return;
-    p.panel(l.panel, expanded ? 18 : 14);
     const Rect h = pad[Systems];
-    if (h.contains(cursor)) p.c.rect(h.grown(-2 * u), rgb(0xffffff, .08f), 12 * u);
-    const Point at(h.min.x + 25 * u, h.center().y);
-    kit::draw(p.c, expanded ? at : h.center(), 22 * u, kit::Icon::Settings, ink);
     if (!expanded) {
+        p.panel(l.panel, 14);
+        if (h.contains(cursor)) p.c.rect(h.grown(-2 * u), rgb(0xffffff, .08f), 12 * u);
+        kit::draw(p.c, h.center(), 22 * u, kit::Icon::Settings, ink);
         p.c.circle({h.max.x - 6 * u, h.min.y + 6 * u}, 4 * u, mint);
         return;
     }
+    // A long equipment list can compress the rows in a shallow window. Fit both radii together.
+    const float radius = std::min(menuRadius, menuInset + .5f * l.rows[0].size().y / u);
+    p.panel(l.panel, radius);
+    highlightRow(p, h, cursor, radius);
+    const Point at(h.min.x + 18 * u, h.center().y);
+    kit::draw(p.c, at, 22 * u, kit::Icon::Settings, ink);
     p.text(at + Point(20 * u, 0), 16, ink, "Systems");
-    kit::draw(p.c, {h.max.x - 22 * u, h.center().y}, 22 * u, kit::Icon::Up, ink);
+    kit::draw(p.c, {h.max.x - 18 * u, h.center().y}, 22 * u, kit::Icon::Up, ink);
     for (int i = 0; i < gear.count; i++) {
         const auto& item = gear.rows[i];
         const Rect r = l.rows[i];
         const auto id = item.pad;
-        if (r.contains(cursor)) p.c.rect(r.grown(-2 * u), rgb(0xffffff, .07f), 7 * u);
+        highlightRow(p, r, cursor, radius);
         kit::draw(p.c, {at.x, r.center().y}, 20 * u, item.icon, item.on ? mint : muted);
         const float x = at.x + 19 * u;
         const float space = item.value.empty() ? menu::toggleTrack(r, u).min.x - x - 5 * u : r.size().x;
@@ -505,7 +520,7 @@ void Console::controls(const Paint& p, const Layout& l, const Equipment& gear, c
         } else if (item.value.empty())
             switchButton(p, r, item.on);
         else
-            p.text({r.max.x - 16 * u, r.center().y}, 14, item.on ? mint : muted, item.value, 1);
+            p.text({r.max.x - 10 * u, r.center().y}, 14, item.on ? mint : muted, item.value, 1);
     }
 }
 
@@ -513,7 +528,7 @@ void Console::dialog(const Paint& p, const Layout& l, const Equipment& gear, Poi
     const float u = p.u;
     const Rect r = l.dialog;
     p.c.rect(l.safe, rgb(0x050505, .40f));
-    p.panel(r, 22);
+    p.panel(r, menuRadius);
     const auto label = overlay == Overlay::Quick      ? "Quick actions"
                        : overlay == Overlay::Settings ? "HUD view"
                                                       : "Radar";
@@ -523,7 +538,7 @@ void Console::dialog(const Paint& p, const Layout& l, const Equipment& gear, Poi
         for (const auto& action : actions) {
             const auto row = l.pads[action.id];
             if (row.size().x <= 0) continue;
-            if (row.contains(cursor)) p.c.rect(row, rgb(0xffffff, .13f), 12 * u);
+            highlightRow(p, row, cursor);
             kit::draw(p.c, {row.min.x + 24 * u, row.center().y}, 24 * u, action.icon, ink);
             p.text({row.min.x + 46 * u, row.center().y}, 16, ink, action.name);
             if (!l.phone) {

@@ -134,18 +134,8 @@ void MenuGlass::filter(app::Frame& frame, const TextureRef& source, const Sample
 
 static ImVec2 im(glm::vec2 p) { return {p.x, p.y}; }
 
-void MenuGlass::HeaderBlur::cover(Part part, ui::Canvas& c, ui::Rect r) {
-    if (fraction <= 0) {
-        const float radius = .5f * r.size().y;
-        return c.rect(r.grown(.3f * radius), night ? ui::rgb(0x06121e, .6f) : ui::rgb(0xaec6d0, .6f), radius);
-    }
-    const glm::vec2 scale = size / c.window();
-    regions[part] = glm::vec4(r.center() * scale, r.size() * scale * .5f);
-}
-
 // Insert a single image below the text. Its transparent gaps leave the full resolution view untouched.
-MenuGlass::HeaderBlur& MenuGlass::helmHeader(Device& device, ui::Canvas& c, float height, float unit, bool night) {
-    headerBlur.night = night ? 1.f : 0.f;
+MenuGlass::HeaderBlur& MenuGlass::helmHeader(Device& device, ui::Canvas& c, float height, float unit) {
     const auto fail = [&](const auto& error) -> HeaderBlur& {
         static log::Throttle throttle(5.);
         if (throttle.allow()) log::warning("cruiser", "helm header: {}", error);
@@ -173,7 +163,8 @@ MenuGlass::HeaderBlur& MenuGlass::helmHeader(Device& device, ui::Canvas& c, floa
         if (!made) return fail(made.error());
         header = std::move(*made);
     }
-    headerBlur.size = window / unit;
+    headerBlur.invUnit = 1.f / unit;
+    headerBlur.size = window * headerBlur.invUnit;
     headerBlur.fraction = fraction;
     c.list()->AddImage(ImTextureRef(ImTextureID(app::imguiTexture(header))), {0, 0}, {window.x, fraction * window.y});
     return headerBlur;

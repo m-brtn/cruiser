@@ -40,8 +40,8 @@ struct Header {
     }
 
     void draw(const Paint& p, const HeaderData& d, Blur& blur, Point mouse = Point(-1)) const {
-        const auto color = d.night ? ink : deep;
-        const auto hover = d.night ? rgb(0xc6e7ff, .11f) : rgb(0xffffff, .46f);
+        constexpr auto color = deep;
+        constexpr auto hover = rgb(0xffffff, .46f);
         const float em = fontSize() * p.u;
         const float gap = (width < 580 ? 4 : 9) * p.u;
         const bool chevron = d.fleet && detail != Density::Minimal;
@@ -53,8 +53,8 @@ struct Header {
         const float size = fontSize() * std::min(1.f, room / std::max(1.f, p.width(fontSize(), d.name)));
         const float start = icon.x - .64f * em;
         const float end = at.x + (showName() ? p.width(size, d.name) + gap : 0) + (chevron ? em : -gap);
-        blur.cover(Blur::Craft, p.c, Rect::around({.5f * (start + end), at.y}, {end - start, 1.28f * em}));
-        blur.cover(Blur::Menu, p.c, Rect::around(pause.center(), Point(1.42f * em)));
+        blur.cover(Blur::Craft, Rect::around({.5f * (start + end), at.y}, {end - start, 1.28f * em}));
+        blur.cover(Blur::Menu, Rect::around(pause.center(), Point(1.42f * em)));
         if (d.fleet && fleet.contains(mouse)) p.c.rect(fleet, hover, 12 * p.u);
         if (pause.contains(mouse)) p.c.rect(pause, hover, 12 * p.u);
         Glyph{p.c, icon, 1.28f * em, color}.vehicle(d.vehicle);
@@ -147,11 +147,11 @@ private:
         const Point box = scale ? Point(96, 48) * s : Point(phone ? 62 : 76, phone ? 36 : 42) * u;
         const Point marker = at - Point(0, scale ? 7 * s : 0);
         const auto card = Rect::around(marker, box);
-        blur.cover(Blur::Heading, p.c, card);
+        blur.cover(Blur::Heading, card);
         float reach = .5f * box.x;
         if (scale) {
             reach = span * .5f;
-            blur.cover(Blur::Ruler, p.c, Rect::around(at - Point(0, 3 * s), {span, 41 * s}));
+            blur.cover(Blur::Ruler, Rect::around(at - Point(0, 3 * s), {span, 41 * s}));
             // Project whole degrees about the unrounded bearing so the ruler scrolls continuously through north.
             const float step = span * (9.6f / 664.f);
             const int base = int(std::floor(d.heading));
@@ -176,7 +176,7 @@ private:
         } else if (detail != Density::Minimal && width >= 580) {
             const float length = (width < 830 ? 24 : phone ? 46 : 96) * u;
             reach += 9 * u + length;
-            blur.cover(Blur::Ruler, p.c, Rect::around(at, {2 * reach, 14 * u}));
+            blur.cover(Blur::Ruler, Rect::around(at, {2 * reach, 14 * u}));
             for (float t = 0; t < length; t += 10 * u) {
                 auto tick = color;
                 tick.a = 1 - t / length;
@@ -237,7 +237,7 @@ private:
         float x = secondRow() ? centre.x - .5f * total : end - total;
         const float y = centre.y + (secondRow() ? 34 * p.u : 0);
         const auto soften = [&](Blur::Part part, float left, float span) {
-            blur.cover(part, p.c, Rect::around({left + .5f * span, y}, {span, 1.28f * em}));
+            blur.cover(part, Rect::around({left + .5f * span, y}, {span, 1.28f * em}));
         };
         // Manrope has proportional numerals. Give every digit the same advance.
         const auto digits = [&](float right, std::string_view value) {
