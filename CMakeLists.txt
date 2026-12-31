@@ -606,6 +606,13 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(gull_flock_tests PRIVATE src/sections)
     target_link_libraries(gull_flock_tests PRIVATE quench_glm)
     add_test(NAME gull_flock COMMAND gull_flock_tests)
+    add_executable(gull_stones_tests tests/GullStonesTests.cpp src/sections/GullFlock.cpp
+        src/sections/GreatBay.cpp src/sections/BayWoods.cpp)
+    target_include_directories(gull_stones_tests PRIVATE src/sections src)
+    target_link_libraries(gull_stones_tests PRIVATE quench_render quench_physics quench_animation)
+    add_dependencies(gull_stones_tests cruiser_leaves)
+    add_test(NAME gull_stones COMMAND gull_stones_tests "${CMAKE_CURRENT_SOURCE_DIR}/assets_src"
+        "${raw_dir}/vegetation/highland.qmodel")
     add_executable(gull_sound_tests tests/GullSoundTests.cpp)
     target_include_directories(gull_sound_tests PRIVATE src/sections)
     target_link_libraries(gull_sound_tests PRIVATE quench_audio quench_glm)

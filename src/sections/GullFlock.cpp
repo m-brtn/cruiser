@@ -48,17 +48,19 @@ constexpr Site yard[] = {
     {Place::Water, {68.21f, 0, -32.9f}, east},
     // Flat spots measured on the placed rock-boulder-1, -2 and -3 meshes
     // of highland.glb. Face the open water on the north of the skerry.
-    {Place::Boulder, {15.709f, 1.942f, 198.364f}, -south},
-    // Clear the higher neighbour to the northwest on launch and approach.
-    {Place::Boulder, {19.070f, 1.113f, 199.060f}, {.6f, 0, -.8f}},
-    {Place::Boulder, {18.743f, 1.490f, 196.917f}, -south},
-    {Place::Boulder, {21.881f, 1.014f, 195.018f}, -south},
-    {Place::Boulder, {24.423f, 1.374f, 193.793f}, -south},
-    {Place::Boulder, {29.729f, 1.772f, 193.774f}, -south},
-    {Place::Boulder, {32.711f, 1.491f, 193.774f}, -south},
-    {Place::Boulder, {12.987f, .930f, 194.632f}, -south},
-    // Leave parallel to the bird on the low rock during a joint departure.
-    {Place::Boulder, {22.439f, 1.518f, 198.167f}, {.6f, 0, -.8f}},
+    // The stones follow the survey, so gull_stones compares each spot
+    // with the installed map.
+    {Place::Boulder, {15.700f, 1.823f, 198.380f}, -south},
+    {Place::Boulder, {21.100f, 3.001f, 200.980f}, -south},
+    {Place::Boulder, {18.780f, 1.369f, 196.900f}, -south},
+    {Place::Boulder, {10.980f, 2.053f, 200.900f}, -south},
+    {Place::Boulder, {16.740f, 1.393f, 196.580f}, -south},
+    {Place::Boulder, {29.700f, 1.571f, 193.780f}, -south},
+    // Clear the higher neighbours to the northwest on launch and approach.
+    {Place::Boulder, {22.460f, 1.380f, 198.140f}, {.6f, 0, -.8f}},
+    // Leave parallel to the bird above during a joint departure.
+    {Place::Boulder, {19.060f, .991f, 199.100f}, {.6f, 0, -.8f}},
+    {Place::Boulder, {31.500f, 1.501f, 202.380f}, -south},
     // The birds can also settle just off the rocks after a disturbance.
     {Place::Water, {36.1f, 0, 173.15f}, -south},
     {Place::Water, {34.32f, 0, 172.30f}, -south},
@@ -161,9 +163,9 @@ void pose(Bird& bird, glm::vec3 position, float dt) {
 } // namespace
 
 bool supportsPerch(glm::vec2 centre) {
-    // All nine measured foot positions are within a metre of the axis
-    // of their boulder. Reject the rest of the coast in one comparison.
-    if (std::abs(centre.y - 196.f) > 5.f) return false;
+    // On each boulder one of the measured foot positions is within a metre
+    // of its axis. Reject the rest of the coast in one comparison.
+    if (std::abs(centre.y - 198.f) > 6.f) return false;
     return std::ranges::any_of(yard, [&](const Site& s) {
         if (s.kind != Place::Boulder) return false;
         const auto d = centre - flat(s.at);

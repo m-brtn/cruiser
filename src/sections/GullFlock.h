@@ -83,6 +83,7 @@ struct Flock {
     void circle(glm::vec2 centre, float radius); // arrive over a small islet
     void step(float dt, const Conditions& weather);
     const Site& site(int index) const { return sites[index]; }
+    int places() const { return int(sites.size()); }
     static constexpr float callLength[] = {2.8f, 3.1f, 4.4f};
 
 private:

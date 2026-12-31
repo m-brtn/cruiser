@@ -879,13 +879,14 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   After a yard or survey change check the webbing on the surface, wing clearance from stays and piles,
   room for the run on the landing and a clear approach past neighbouring birds. Check both islet circuits
   and the shallow water used by visiting pairs and trios. Magnify the skerry from 27 m and check
-  the feet against the rock. Keep the nine supports in `Flora::modelOnly` through the zoom.
+  the feet against the rock. Keep the supports in `Flora::modelOnly` through the zoom.
+  A new survey or plants file moves the stones. `gull_stones` then names each bird that hangs in the air.
 - Keep the Saltwind rig, four levels, `Library/birds.md` motion contract and approved call cues together.
   Run `python3 -B tools/assets/import_gulls.py ../saltmarsh/Library --check`. The heading joint
   turns once, the feet leave and touch at the clip contacts and the sound follows the bird's head.
 - The pairs and trios follow the shore of the survey. After a new survey run `isles_gulls` and aim its cameras at the islet
   by `gulls_shore_x`, `gulls_shore_z` and `gulls_lookout_*`.
-- Run `gull_flock`, `gull_sound`, `isles_gulls`, `isles_gulls_mobile`, `isles_gull_weather`,
+- Run `gull_flock`, `gull_stones`, `gull_sound`, `isles_gulls`, `isles_gulls_mobile`, `isles_gull_weather`,
   `isles_gull_watch` and `isles_gull_watch_mobile`.
   Above the islet check the held glide when the wings still show but the body is under one pixel long. Start with `--yard` at the pier.
   Look from the waterline and the air. Let the group rest, then bring a boat alongside.
