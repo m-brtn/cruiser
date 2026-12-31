@@ -22,7 +22,16 @@ until assets_loading == 0 60
 expect gulls_coast >= 3
 expect gulls_yard == 0
 capture raft.png
-set drone -922,1.1,-3004,270,-6,35
+# The pair follows the survey of the shore. If it has moved, aim this camera and the
+# one beside the circling bird again from the readings of these six lines.
+set drone -905,1.1,-3004,270,-6,35
+wait .1
+expect gulls_shore_x > -915
+expect gulls_shore_x < -913
+expect gulls_shore_z > -3005
+expect gulls_shore_z < -3003
+expect gulls_lookout_x < -925
+expect gulls_lookout_z < -3100
 until gulls_animated == 2 30
 until assets_loading == 0 60
 expect gulls_coast == 3
@@ -40,7 +49,7 @@ expect gulls_animated == 0
 capture islet.png
 
 # Come down beside the circling bird. Only it is now large enough to animate.
-set drone -919.78,16.9,-3098.59,-108,-29,32
+set drone -923.82,16.88,-3102.73,-108,-29,32
 until gulls_lod == 0 15
 until assets_loading == 0 30
 expect gulls_circling == 1

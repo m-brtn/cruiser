@@ -480,6 +480,16 @@ std::optional<double> BayGulls::value(std::string_view name) const {
         for (const auto& c : coast.coves) if (c) count += int(c->flock.birds.size());
         return count;
     }
+    // Where the first group swims and its lookout circles. A new survey of
+    // the shores moves both, and the cameras of a scenario have to follow.
+    if (name.starts_with("gulls_shore_") || name.starts_with("gulls_lookout_")) {
+        const auto& c = coast.coves.front();
+        if (!c) return 0;
+        const bool lookout = name.starts_with("gulls_lookout_");
+        const auto at = glm::vec3(c->at.x, 0, c->at.y) + (lookout ? c->flock.birds.back() : c->flock.birds.front()).at;
+        const char axis = name.back();
+        return axis == 'x' ? at.x : axis == 'y' ? at.y : at.z;
+    }
     if (name == "gulls_visible") return live ? live->visible : 0;
     if (name == "gulls_lod") return live && live->visible ? live->nearest : -1;
     if (name == "gulls_voices") return live ? live->audible : 0;
