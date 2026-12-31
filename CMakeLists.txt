@@ -204,7 +204,7 @@ file(CONFIGURE OUTPUT "${model_index}" CONTENT "@model_lines@\n" @ONLY)
 list(TRANSFORM cooked_models PREPEND "${raw_dir}/")
 # The command orders the native packer before this step. Only changes to the
 # packing rules, model format or inputs should invalidate the shared textures.
-set(pack_sources tools/PackModels.cpp src/sections/SailPrint.h
+set(pack_sources tools/PackModels.cpp tools/MeasurePerches.h src/sections/PerchModel.h src/sections/SailPrint.h
     "${quench_SOURCE_DIR}/include/quench/assets/Model.h" "${quench_SOURCE_DIR}/src/assets/Model.cpp")
 add_custom_command(OUTPUT "${bundle_dir}.stamp"
     COMMAND ${CMAKE_COMMAND} -E rm -rf "${bundle_dir}"

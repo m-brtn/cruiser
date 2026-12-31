@@ -2,19 +2,25 @@
 // independently animated member keep their own geometry. Identical encoded
 // images share one asset path so the asset manager can also share the upload.
 #include "../src/sections/SailPrint.h"
+#include "MeasurePerches.h"
 #include <quench/assets/Model.h>
 
 #include <glm/common.hpp>
 
+#include <algorithm>
+#include <atomic>
+#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <map>
+#include <mutex>
 #include <set>
 #include <stdexcept>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <vector>
 
 namespace {
@@ -224,12 +230,70 @@ struct Verification {
 };
 } // namespace
 
+// Everything that stands still on the map: the yard, the summits, the rocks among the plants. Not the boats, which move,
+// and not the plants themselves.
+void perchesOf(const fs::path& source, const std::vector<std::string>& names, const fs::path& dest) {
+    struct Job {
+        std::string name, file, only; // of the rocks one file holds many
+    };
+    std::vector<Job> jobs;
+    const auto load = [&](const std::string& name) {
+        auto model = quench::assets::readModel(read(source / name));
+        if (!model) throw std::runtime_error(name + ": " + model.error());
+        return std::move(*model);
+    };
+    for (const auto& name : names) {
+        const bool building = name.starts_with("yard/") || name.starts_with("strand/");
+        const auto lod = name.find("-lod0.qmodel");
+        if (building && lod != name.npos) {
+            jobs.push_back({name.substr(name.find('/') + 1, lod - name.find('/') - 1), name, {}});
+        } else if (name.starts_with("vegetation/highland")) {
+            std::set<std::string> rocks;
+            for (const auto& m : load(name).materials)
+                if (const auto end = m.name.find("/lod1"); m.name.starts_with("rock-") && end != m.name.npos)
+                    rocks.insert(m.name.substr(0, end));
+            for (const auto& rock : rocks) jobs.push_back({rock, name, rock + "/lod1"});
+        }
+    }
+    std::vector<demo::perch::Model> found(jobs.size());
+    std::atomic<std::size_t> next = 0;
+    std::exception_ptr trouble;
+    std::mutex guard;
+    std::vector<std::thread> crew;
+    for (unsigned n = 0; n < std::clamp(std::thread::hardware_concurrency() / 2, 1u, 6u); ++n)
+        crew.emplace_back([&] {
+            try {
+                for (std::size_t k; (k = next++) < jobs.size();) found[k] = perches::measure(load(jobs[k].file), jobs[k].only);
+            } catch (...) {
+                const std::lock_guard lock(guard);
+                trouble = std::current_exception();
+            }
+        });
+    for (auto& t : crew) t.join();
+    if (trouble) std::rethrow_exception(trouble);
+    demo::perch::Models all;
+    std::size_t spots = 0;
+    for (std::size_t k = 0; k < jobs.size(); ++k) all[jobs[k].name] = std::move(found[k]);
+    for (const auto& [name, m] : all) spots += m.spots.size();
+    write(dest / demo::perch::path, demo::perch::write(all));
+    std::cout << "Perches: " << spots << " on " << all.size() << " models\n";
+}
+
 int main(int argc, char** argv) try {
+    if (argc == 5 && std::string_view(argv[1]) == "--perches") {
+        std::ifstream names(argv[4]);
+        std::vector<std::string> list;
+        for (std::string name; std::getline(names, name);)
+            if (!name.empty()) list.push_back(name);
+        perchesOf(argv[2], list, argv[3]);
+        return 0;
+    }
     const bool verify = argc == 7 && std::string_view(argv[6]) == "--verify";
     const bool compact = argc == 7 && std::string_view(argv[6]) == "--compact";
     if (argc != 6 && !verify && !compact)
         throw std::runtime_error(
-            "Usage: cruiser_pack_models source destination model-list profile finishes [--verify | --compact]");
+            "Usage: cruiser_pack_models source destination model-list profile finishes [--verify | --compact]\n"
+            "       cruiser_pack_models --perches source destination model-list");
     Finishes finishes(argv[4], argv[5]);
     Pack pack{argv[1], argv[2], finishes, compact};
     Verification verification{argv[1], argv[2], finishes};
