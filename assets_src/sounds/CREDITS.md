@@ -174,6 +174,15 @@ They were generated with OpenAI Sound and edited for Cruiser: Saltbay. A recordi
 pitch only. The pitch of the Saltwind 115 is an estimate. Each boat has two pickups, two loops, two releases and
 two end stops. They share the sounds of a propeller entering and leaving the water.
 
+## Sport Cruiser trim pumps
+
+The eight mono WAVs in `sport-cruiser-trim/` come unchanged from
+[Saltwind's Sport Cruiser trim pumps](https://github.com/m-brtn/saltmarsh/tree/c32ef404cc543b0b35fcf829fbd8a47e48177e74/Library/sounds/sport-cruiser-trim).
+The approved recording combines an edited OpenAI Sound effect with synthesized motor and gear
+harmonics. The pitch and load at the stops are estimates. Each direction has a start, a loop,
+a release and an end stop. The stereo example stays in the catalog. Cruiser: Saltbay plays
+one source per pump and filters it through the deck or hull as the camera moves.
+
 ## Hull and float water
 
 The 32 WAVs in `hull-water/` come unchanged from Saltwind's

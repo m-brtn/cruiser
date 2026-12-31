@@ -525,6 +525,19 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - Run `outboard_sound` and `water_tilt_sound`. Listen through a release, a reversal at the surface and both stops.
   Check for silence on pause and after changing boats. The cooling water alarm is still visual only.
 
+### Sport Cruiser trim pumps
+
+- Keep one pump per stern drive inside the transom, fixed to the hull under the aft platform.
+  Check `TwinDrive::trimPump` against the hull at all four levels after a stern change. The height
+  and setback are estimates until Saltwind supplies the pump mounts.
+- Import the eight approved mono parts from [Saltwind](assets_src/sounds/CREDITS.md#sport-cruiser-trim-pumps).
+  Select by direction, with contact 210 ms into each End clip. Use Stop on early release.
+  The running range has no fast tilt or propeller splash. Keep Squall 33 on her outboard clips
+  even though she also has two pumps.
+- Use `TrimPump.h` for the sound through the deck at both helm views and through the hull outside.
+  Run `outboard_sound`, `water_tilt_sound` and `water_trim`. Listen with the diesels off and at idle.
+  Switch cameras mid-stroke without restarting the pumps and check both stops and a short press.
+
 ## Propulsion and running trim on a new boat
 
 - Before importing a powered boat, identify the installation in Saltwind and check the maker's manual.

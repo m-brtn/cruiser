@@ -134,12 +134,85 @@ void listen(unsigned count, int fps) {
     check(!stats.clipped && !stats.failed && !stats.stolen && !stats.rejected && !stats.dropped, "clean mix");
     std::cout << count << (count == 1 ? " pump, " : " pumps, ") << fps << " fps, " << stats.played << " sounds\n";
 }
+
+void sportCruiser(int fps) {
+    using Mount = OutboardSound::Mount;
+    quench::JobSystem jobs({.workerThreads = 0});
+    quench::assets::AssetManager files(jobs);
+    quench::audio::AudioSystem mix(jobs, &files);
+    mix.setOffline(true);
+    // Keep the listener still so only the sound transmitted through the hull changes with the view.
+    mix.setListener({.position = {.65f, 2.172f, .30f}});
+    OutboardSound sound;
+    OutboardTilt tilt;
+    const float limit = glm::radians(6.f) - glm::radians(-5.f);
+    // A partly wet propeller would trigger a splash on either outboard of Squall 33.
+    const OutboardSound::Drive drives[] = {{{-.87f, .18f, 6.70f}, {-.87f, -.73f, 7.47f}, .5f},
+                                          {{.87f, .18f, 6.70f}, {.87f, -.73f, 7.47f}, .5f}};
+    const double dt = 1. / fps;
+    std::vector<float> samples;
+    const auto step = [&](int way, int frames, Mount mount = Mount::SternHelm) {
+        samples.clear();
+        for (int i = 0; i < frames; ++i) {
+            tilt.press(way);
+            tilt.advance(float(dt), limit);
+            sound.update(mix, tilt, drives, float(dt), limit, 0.f, mount);
+            files.update();
+            mix.update();
+            mix.mixOffline(dt, &samples);
+        }
+        return quench::audio::measureLevels(samples, 2).rmsMono();
+    };
+    step(0, fps / 2);
+    for (int way : {1, -1}) {
+        const auto played = mix.stats().played;
+        check(step(way, fps / 2) > .001f, "stern pumps start at the helm");
+        const float helm = step(way, fps / 2);
+        const auto peak = quench::audio::dominantFrequency(samples, 2, mix.sampleRate(), 730.f, 900.f);
+        check(std::abs(peak.frequency - (way > 0 ? 791.f : 848.f)) < 14.f, "distinct up and down trim loops");
+        const float outside = step(way, fps / 2, Mount::SternOutside);
+        check(outside > .001f && outside < .8f * helm, "hull muffles both pumps outside");
+        check(step(way, fps / 2) > 1.25f * outside, "back at the helm during the stroke");
+        check(mix.stats().played == played + 4 && mix.stats().voices == 2, "no splash or restart on view changes");
+
+        const float goal = way > 0 ? limit : 0.f;
+        for (int i = 0; i < fps && tilt.angle != goal; ++i) {
+            step(way, 1);
+            const float left = std::abs(goal - tilt.angle) / OutboardTilt::trimSpeed;
+            // The two pumps differ slightly in pitch, so they can start their relief a frame apart.
+            if (left > .212f) check(mix.stats().played == played + 4, "no early relief");
+            if (left < .208f) check(mix.stats().played == played + 6, "relief aligned with the stern drive stop");
+        }
+        step(way, fps / 2);
+        check(tilt.angle == goal && mix.stats().played == played + 6 && !mix.stats().voices, "held trim stop stays quiet");
+        step(0, fps / 2);
+        step(-way, fps / 2);
+        const auto beforeRelease = mix.stats().played;
+        check(step(0, fps / 4) > .001f && mix.stats().played == beforeRelease + 2, "both pumps release mid-stroke");
+        check(step(0, fps / 4) == 0.f, "trim release dies away");
+        tilt.place(goal);
+    }
+
+    // Both boats have two pumps. Changing the installation must replace the voices even at the same switch position.
+    step(1, fps / 2);
+    step(1, fps / 2, Mount::Outboard);
+    check(mix.stats().voices == 4, "paired outboards regain both propeller splashes");
+    step(1, fps / 2);
+    check(mix.stats().voices == 2, "back on Sport Cruiser without the outboard splashes");
+    sound.silence(mix);
+    step(0, fps / 2);
+    const auto stats = mix.stats();
+    check(!stats.voices && !stats.clipped && !stats.failed && !stats.stolen && !stats.rejected && !stats.dropped,
+          "clean stern drive mix and silence after a change of boat");
+}
 } // namespace
 
 int main(int argc, char** argv) {
     if (argc != 2) return 2;
     quench::fs::setBackend(quench::fs::makeStdBackend(argv[1], {}));
-    for (int fps : {24, 60, 120})
+    for (int fps : {24, 60, 120}) {
         for (unsigned count : {1u, 3u}) listen(count, fps);
+        sportCruiser(fps);
+    }
     return failures ? 1 : 0;
 }

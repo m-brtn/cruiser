@@ -6045,11 +6045,11 @@ public:
         } else {
             m_horn.silence(mix);
         }
+        const bool atStation = aboardBoat && m_riderView && !m_drone && !m_transfer.active();
         const int wiped = hasWipers() && !capsized() ? aboard() : -1;
         if (wiped != std::exchange(m_heardWipers, wiped)) m_wiperSound.reset(mix);
         if (wiped >= 0) {
-            const bool inside = aboardBoat && m_riderView && !m_drone && !m_transfer.active() &&
-                                (m_craft.type != FleetBoat::Pilot || pilotLowerHelm());
+            const bool inside = atStation && (m_craft.type != FleetBoat::Pilot || pilotLowerHelm());
             const glm::vec3 at = m_boat.transform * glm::vec4(wiperPosition(), 1);
             const float wet = settings.water == Water::Off ? screenRain()
                               : m_glassRoute == wiped       ? m_wiperWater
@@ -6308,13 +6308,12 @@ public:
             }
             m_tiltSound.update(mix, engineTilt(), std::span(drives).first(count), dt, tiltLimit(), m_boatSpeed);
         } else if (hasSternDrives() && (m_strategy || atHelm) && !capsized()) {
-            // Approximate both inboard pumps with the slow hydraulic recording. The drive stays submerged.
+            // Both pumps are under the aft deck. Neither screw leaves the water in running trim.
             std::array<OutboardSound::Drive, 2> drives;
-            for (unsigned i = 0; i < drives.size(); ++i) {
-                const auto pin = TwinDrive::sternPivot * glm::vec3(i ? 1.f : -1.f, 1, 1);
-                drives[i] = {m_boat.transform * glm::vec4(pin, 1), driveHub(*this, Vessel::Cruiser, i)[3], 1.f};
-            }
-            m_tiltSound.update(mix, m_sportTrim, drives, dt, TwinDrive::stroke, m_boatSpeed);
+            for (unsigned i = 0; i < drives.size(); ++i)
+                drives[i] = {m_boat.transform * glm::vec4(TwinDrive::trimPump(i), 1), {}, 1.f};
+            m_tiltSound.update(mix, m_sportTrim, drives, dt, TwinDrive::stroke, m_boatSpeed,
+                               atStation ? OutboardSound::Mount::SternHelm : OutboardSound::Mount::SternOutside);
         } else {
             m_tiltSound.silence(mix);
         }

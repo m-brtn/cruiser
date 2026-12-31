@@ -23,6 +23,10 @@ struct TwinDrive {
     static constexpr float rotorSpacing = 0.164f;
     static constexpr float shaftPitch = 0.135f;
     static constexpr V sternPivot{0.87f, 0, Cruiser::transom + 0.13f}, screw{0, -0.73f, 0.46f};
+    // Estimated centres inside the transom below the aft platform, fixed to the hull.
+    static constexpr V trimPump(unsigned i) {
+        return {i ? sternPivot.x : -sternPivot.x, .18f, Cruiser::transom - .18f};
+    }
     static constexpr V yachtHub{1.98f, -2.03f, 15.46f}, rudder{1.98f, -1.96f, 16.76f};
 
     BoatModule shield;
