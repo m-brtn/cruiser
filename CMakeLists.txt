@@ -606,6 +606,12 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(gull_flock_tests PRIVATE src/sections)
     target_link_libraries(gull_flock_tests PRIVATE quench_glm)
     add_test(NAME gull_flock COMMAND gull_flock_tests)
+    # A count to compare before and after a change of where the gulls live. Not a test.
+    add_executable(gull_meetings EXCLUDE_FROM_ALL tests/GullMeetings.cpp src/sections/GullFlock.cpp
+        src/sections/GullCoast.cpp src/sections/GreatBay.cpp)
+    target_include_directories(gull_meetings PRIVATE src/sections src)
+    target_compile_definitions(gull_meetings PRIVATE SURVEY="${CMAKE_CURRENT_SOURCE_DIR}/assets_src/strand/great-bay.survey")
+    target_link_libraries(gull_meetings PRIVATE quench_render quench_physics quench_animation)
     add_executable(gull_sound_tests tests/GullSoundTests.cpp)
     target_include_directories(gull_sound_tests PRIVATE src/sections)
     target_link_libraries(gull_sound_tests PRIVATE quench_audio quench_glm)
