@@ -353,22 +353,64 @@ const BayGulls::Visit* BayGulls::nearest() const {
     return best;
 }
 
-std::optional<Site> BayGulls::example(Place kind, glm::vec2& home) const {
+std::optional<BayGulls::Sight> BayGulls::example(std::string_view what) const {
+    const auto abeam = [](const Bird& b) { return glm::vec3(b.heading.z, 0, -b.heading.x); };
+    if (what == "shore" || what == "circling") {
+        const Cove* best = nullptr;
+        const auto range = [&](const Cove& c) { return glm::distance(c.at, glm::vec2(eye.x, eye.z)); };
+        for (const auto& c : coast.coves)
+            if (c && (what == "shore" || c->flock.birds.back().orbit) && (!best || range(*c) < range(*best))) best = &*c;
+        if (!best) return {};
+        const auto& b = what == "shore" ? best->flock.birds.front() : best->flock.birds.back();
+        const auto at = glm::vec3(best->at.x, 0, best->at.y) + b.at;
+        if (what == "shore") return Sight{at, best->flock.site(b.site).out};
+        return Sight{at, glm::normalize(glm::vec3(b.at.x - b.goal.x, 0, b.at.z - b.goal.z))}; // from outside the ring
+    }
     const auto* v = nearest();
     if (!v) return {};
-    home = places[v->colony];
+    const auto home = glm::vec3(places[v->colony].x, 0, places[v->colony].y);
+    if (what == "flying") {
+        const auto b = std::ranges::find_if(v->flock.birds, [](const Bird& bird) { return bird.phase == Bird::Roam; });
+        if (b == v->flock.birds.end()) return {};
+        return Sight{home + b->at, abeam(*b)};
+    }
+    constexpr std::array<std::string_view, 6> kinds{"water", "pier", "landing", "crane", "roof", "stone"};
+    const auto kind = std::ranges::find(kinds, what);
     // In the middle of a group, if one of that kind is at home.
-    std::optional<Site> best;
+    std::optional<Sight> best;
     int most = 0;
     for (const auto& b : v->flock.birds) {
         const auto& s = v->flock.site(b.site);
-        if (b.phase != Bird::Settled || s.kind != kind) continue;
+        if (kind == kinds.end() || b.phase != Bird::Settled || s.kind != Place(kind - kinds.begin())) continue;
         const int company = int(std::ranges::count_if(v->flock.birds, [&](const Bird& other) {
             return other.phase == Bird::Settled && glm::distance(other.at, b.at) < 4.f;
         }));
-        if (company > most) most = company, best = s;
+        if (company > most) most = company, best = Sight{home + b.at, s.out};
     }
     return best;
+}
+
+std::optional<BayGulls::Sight> BayGulls::shore(const Survey& survey, bool circling, int n) const {
+    // The same rule as for the real coast, along the rows of the map.
+    constexpr float stride = 600;
+    auto probe = coast;
+    for (auto& c : probe.coves) c.reset();
+    const Ground ground = [&](glm::vec2 p) { return survey.ground(p); };
+    const glm::vec2 low(survey.west, survey.north);
+    const float side = float(survey.size) * survey.cell;
+    std::vector<glm::vec2> seen;
+    for (float z = stride; z < side; z += stride)
+        for (float x = stride; x < side; x += stride) {
+            const auto p = low + glm::vec2(x, z);
+            probe.visit({p.x, 2, p.y}, places, ground);
+            for (const auto& c : probe.coves) {
+                if (!c || (circling && !c->flock.birds.back().orbit)) continue;
+                if (std::ranges::any_of(seen, [&](glm::vec2 q) { return q == c->at; })) continue;
+                seen.push_back(c->at);
+                if (int(seen.size()) == n + 1) return Sight{{c->at.x, 0, c->at.y}, c->flock.site(0).out};
+            }
+        }
+    return {};
 }
 
 void BayGulls::silence(audio::AudioSystem& mix) {

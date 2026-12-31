@@ -30,8 +30,14 @@ public:
     // The homes that were found on this map (BayHabitat.h).
     void settle(std::vector<Colony> found);
     std::span<const Colony> homes() const { return colonies; }
-    // Where a scenario can look at a bird of the nearest home: its place there, which way is open and how high.
-    std::optional<gulls::Site> example(gulls::Place kind, glm::vec2& home) const;
+    // For scenarios, which know no places. A bird to look at and the side it can be seen from: water, pier, landing,
+    // crane, roof or stone in the nearest home, "flying" over it, and "shore" or "circling" for the small groups elsewhere.
+    struct Sight {
+        glm::vec3 at, out;
+    };
+    std::optional<Sight> example(std::string_view what) const;
+    // Where a small group lives, the n-th on the way across the map. With "circling" one that has a lookout over an islet.
+    std::optional<Sight> shore(const Survey& survey, bool circling, int n) const;
     ~BayGulls();
     void step(float dt, const Survey& survey, glm::vec2 boat,
               const std::function<gulls::Conditions(glm::vec2)>& sample);
