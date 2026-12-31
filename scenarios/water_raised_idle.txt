@@ -1,0 +1,121 @@
+# A raised outboard turns its propeller slowly at idle: the oil of the gearcase drags it along and no water holds it.
+section water
+windows off
+set helm 1
+set quality medium
+set clouds off
+set cruise bowrider
+until fleet_ready == 1 15
+wait .5
+set sea calm
+set wind 0
+set swell 0
+set time_of_day 14
+set follow 0
+set boat_x -60
+set boat_z -1400
+set boat_yaw 0
+camera -28 12 5.2 -60 1.0 -1396.2
+# Down in the water the oil turns nothing.
+tap I
+until engines_running == 1 4
+wait 1
+expect gear_drag_most < .05
+set engine_tilt 62
+wait 3
+expect engines_running == 1
+expect gear_drag > 2
+expect gear_drag_most < 4.2
+mark prop_phase
+wait .1
+expect d_prop_phase != 0
+expect prop_ribbon == 0
+expect wash_port == 0
+capture bowrider_a.png
+wait .25
+capture bowrider_b.png
+# The lever adds nothing in the air. With the key off it runs out.
+down W
+wait .5
+expect gear_drag_most < 4.2
+up W
+tap I
+wait 4
+expect gear_drag_most < .05
+set cruise angler
+until fleet_ready == 1 15
+wait .5
+set sea calm
+set wind 0
+set swell 0
+set time_of_day 14
+set follow 0
+set boat_x -60
+set boat_z -1400
+set boat_yaw 0
+camera -28 12 6 -60 1.1 -1395
+# Down in the water the oil turns nothing.
+tap I
+until engines_running == 3 4
+wait 1
+expect gear_drag_most < .05
+set engine_tilt 64
+wait 3
+expect engines_running == 3
+expect gear_drag > 2
+expect gear_drag_most < 4.2
+mark prop_phase
+wait .1
+expect d_prop_phase != 0
+expect prop_ribbon == 0
+expect wash_port == 0
+capture angler_a.png
+wait .25
+capture angler_b.png
+# The lever adds nothing in the air. With the key off it runs out.
+down W
+wait .5
+expect gear_drag_most < 4.2
+up W
+tap I
+wait 4
+expect gear_drag_most < .05
+set cruise squall
+until fleet_ready == 1 15
+wait .5
+set sea calm
+set wind 0
+set swell 0
+set time_of_day 14
+set follow 0
+set boat_x -60
+set boat_z -1400
+set boat_yaw 0
+camera -28 12 6 -60 1.1 -1395
+# Down in the water the oil turns nothing.
+tap I
+until engines_running == 2 4
+wait 1
+expect gear_drag_most < .05
+set engine_tilt 64
+wait 3
+expect engines_running == 2
+expect gear_drag > 2
+expect gear_drag_most < 4.2
+mark prop_phase
+wait .1
+expect d_prop_phase != 0
+expect prop_ribbon == 0
+expect wash_port == 0
+capture squall_a.png
+wait .25
+capture squall_b.png
+# The lever adds nothing in the air. With the key off it runs out.
+down W
+wait .5
+expect gear_drag_most < 4.2
+up W
+tap I
+wait 4
+expect gear_drag_most < .05
+quit

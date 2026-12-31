@@ -1736,6 +1736,8 @@ range and **25** the upper stop. The scale has no unit and is the same on all th
   direction. This is a game simplification. The helm shows **Idle only** when all the propellers are clear.
   Each engine responds again as its own propeller enters the water, even if you keep holding the lever.
   In the trim range a wave can still uncover a propeller and let the engine race.
+- **At idle** a raised propeller turns slowly ahead, at about 30 rpm. The oil of the gearcase drags it along and no water
+  holds it. It runs out when the engine stops. The speed is an estimate. Check with `water_raised_idle`.
 
 No angle switches the engines off. Their cooling water comes in at the gearcase, and with that in the air they run hot. After
 15 seconds **No cooling water** lights up, and 20 seconds later the engine stops. On Angler the outer two lose their water at

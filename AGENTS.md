@@ -503,6 +503,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   This is a game simplification. Check immersion per propeller, preserve the lever input through lowering and keep
   the raised idle and the transition at the surface. In running trim keep the rise in revs on a wave.
   Run `water_raised_throttle`, `water_bowrider_sound` and `water_dry_prop`.
+- At idle a propeller in the air turns slowly along with the gears (`IdleWater::drag`), on every boat whose engines come out
+  of the water. A new one gets it with `hasOutboards`. Keep it out of the thrust, the sound and the wash. Run `water_raised_idle`.
 - An intake in the air means no cooling water: the alarm after 15 seconds, and 20 seconds later the engine stops, as on a
   Honda (`OutboardCooling.h`). It starts again in the water, or in the air with the key, where a hot engine has only the
   20 seconds. Each engine of Angler has its own state.

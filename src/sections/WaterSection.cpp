@@ -756,6 +756,7 @@ struct VesselMotion {
     float m_rudder = 0.0f;   // -1 (to port) .. 1 (to starboard)
     float m_propPhase = 0;
     std::array<float, 2> m_otherPhases{}; // the other stern drive, or Angler's centre and starboard
+    std::array<float, 3> m_gearDrag{};    // rad/s, how the oil of the gearcase turns each propeller out of the water
     HullSlam m_slam; // each vessel keeps its own port and starboard impacts
     StarterClock m_starters;
     EngineRevs m_revs; // crank speeds for the gauges and the sound
@@ -8089,6 +8090,11 @@ public:
         if (name == "prop_port") return double(m_wash.live(0));
         if (name == "prop_starboard") return double(m_wash.live(1));
         if (name == "prop_phase") return double(m_propPhase);
+        // rad/s, the slowest and the fastest of the propellers that turn along with the gears in the air.
+        if (name == "gear_drag" || name == "gear_drag_most") {
+            const auto bank = std::span(m_gearDrag).first(engineCount(m_model));
+            return name == "gear_drag" ? std::ranges::min(bank) : std::ranges::max(bank);
+        }
         if (name == "idle_outlets") return m_idleWater.count;
         // The driest of the boat's propellers or intakes, 0 to 1, and the fastest engine over the speed asked of it.
         if (name == "prop_wet" || name == "engine_race") {
@@ -12718,6 +12724,7 @@ private:
         const bool plane = flying();
         const int old = aboard();
         m_otherPhases = {};
+        m_gearDrag = {};
         auto& berth = mooringOf(old);
         berth.at = plane ? m_plane.pos : m_boat.position;
         berth.yaw = plane ? glm::degrees(m_plane.yaw) - 180.f : glm::degrees(m_boat.yaw);
@@ -13174,6 +13181,7 @@ private:
         m_left = {};
         m_sportTrim.place(-TwinDrive::trimIn);
         m_otherPhases = {};
+        m_gearDrag = {};
         if (!m_helm && m_menu->startWithRayShadows()) settings.sunShadows = render::SunShadows::RayTraced;
         if (m_helm) releaseHelm();
         applyDistantScenery();
@@ -14516,8 +14524,13 @@ private:
                 }
                 if (!capsized() && (hasOutboards() || (!m_craft && m_cruiser)) && std::abs(rpm) < .02f) {
                     const float wet = driveImmersion(*this, m_model, i);
-                    const float slip = IdleWater::slip(wet, m_boatSpeed, m_revs.crank[i] > 0, float(sectionTime) * 2 + i);
+                    const bool running = m_revs.crank[i] > 0;
+                    const float beat = float(sectionTime) * 2 + i;
+                    m_gearDrag[i] = IdleWater::drag(m_gearDrag[i], wet, running, beat, i, dt);
+                    const float slip = IdleWater::slip(wet, m_boatSpeed, running, beat) + m_gearDrag[i];
                     step = glm::mix(dt * slip, step, glm::smoothstep(.0f, .02f, std::abs(rpm)));
+                } else {
+                    m_gearDrag[i] = 0.f;
                 }
                 phase = std::fmod(phase + step, glm::two_pi<float>());
             }

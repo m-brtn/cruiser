@@ -37,6 +37,17 @@ struct IdleWater {
         return wet * (coast + idle * (1.f - glm::smoothstep(.15f, 1.f, std::abs(speed))));
     }
 
+    // In the air no water holds a propeller. The oil in the gearcase drags it along with the running gears, slowly and
+    // ahead. It gathers way after the start and runs out after the key. The speed and the times are estimates, and each
+    // engine of a bank has a pace of its own. Radians per second for the picture only, as above.
+    static float drag(float rate, float wet, bool running, float phase, unsigned i, float dt) {
+        const float pace = 3.1f * (1.f + .13f * std::sin(2.4f * float(i) + .6f)) + .22f * std::sin(phase);
+        const float target = running ? (1.f - wet) * pace : 0.f;
+        // The water stops it sooner than the seals do.
+        const float seconds = glm::mix(running ? .8f : .6f, .15f, wet);
+        return rate + (target - rate) * (1.f - std::exp(-dt / seconds));
+    }
+
     void clear(Scene& scene) {
         for (auto& s : sources) s.clear(scene);
         count = 0;
