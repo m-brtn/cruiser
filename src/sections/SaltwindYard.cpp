@@ -240,9 +240,10 @@ Result<void> Yard::load(Scene& scene) {
                                             name == "yard-stairs" || name == "yard-mezzanine" ||
                                             name.starts_with("yard-weld-");
                 const bool pierSet = name == "yard-shore-service" ||
-                                     name == "yard-pier-set" || name == "yard-fuel-lines" ||
+                                     name.starts_with("yard-pier-set") || name == "yard-fuel-lines" ||
                                      name.starts_with("yard-dispenser") || name == "yard-ring-post" ||
-                                     name == "yard-bollard" || name == "yard-quay-tyre";
+                                     name == "yard-bollard" || name == "yard-fender" ||
+                                     name.starts_with("yard-quay-");
                 const bool fuelStore = name.starts_with("yard-tank-") || name == "yard-fuel-pad";
                 const bool crane = name == "yard-forklift" || name == "yard-jib" ||
                                    name.starts_with("yard-jib-mark-") || name == "yard-lift" || name == "flood";

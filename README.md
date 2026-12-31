@@ -890,6 +890,16 @@ the hoist well at the quay. In the trial, a Sport Cruiser entered at
 about four knots, turned to port and came alongside the south pier
 facing back out to sea.
 
+The two piers differ. The south one serves customers and fuel: capped
+piles cut to a line and uprights faced with black strips. The north one
+belongs to the yard, with silver timber, bare heads at uneven heights,
+repairs and a few car tyres. On both a boat lies against planks on the
+piles and pairs of uprights that run from under the deck into the water.
+White fenders hang only at the four boats afloat. Three piles bound with
+wire stand off the outer corner of each pier. Along the quay hang tyres,
+rubber rollers on chains and hardwood faces. Sections, wear and spacing
+are estimates.
+
 Behind crane 02 the concrete apron runs through to the sheds. The
 road gates and the raised barrier stay open. The booth looks out over
 the two approaches.
@@ -977,7 +987,7 @@ sway and yaw while leaving the boat free to roll, pitch and heave.
 For ease of play the controls stay in neutral with the helm amidships
 until you cast off. An engine left running continues to idle.
 Each eye bears on a post. The span to the moving cleat can bend over
-the board edge and the D section. The bend is a visual approximation.
+the board edge and the uprights. The bend is a visual approximation.
 The line does not apply an extra force where it meets the timber.
 Line stretch, fender compression and drive clearance with the helm
 or trim off centre are approximations. A visiting boat at the piers

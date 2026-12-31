@@ -304,6 +304,10 @@ set(yard_models
     yard/yard-fence-lod1.glb
     yard/yard-fence-lod2.glb
     yard/yard-fence-lod3.glb
+    yard/yard-fender-lod0.glb
+    yard/yard-fender-lod1.glb
+    yard/yard-fender-lod2.glb
+    yard/yard-fender-lod3.glb
     yard/yard-flag-lod0.glb
     yard/yard-flag-lod1.glb
     yard/yard-flag-lod2.glb
@@ -500,10 +504,22 @@ set(yard_models
     yard/yard-pier-head-lod1.glb
     yard/yard-pier-head-lod2.glb
     yard/yard-pier-head-lod3.glb
+    yard/yard-pier-north-lod0.glb
+    yard/yard-pier-north-lod1.glb
+    yard/yard-pier-north-lod2.glb
+    yard/yard-pier-north-lod3.glb
     yard/yard-pier-set-lod0.glb
     yard/yard-pier-set-lod1.glb
     yard/yard-pier-set-lod2.glb
     yard/yard-pier-set-lod3.glb
+    yard/yard-pier-set-north-lod0.glb
+    yard/yard-pier-set-north-lod1.glb
+    yard/yard-pier-set-north-lod2.glb
+    yard/yard-pier-set-north-lod3.glb
+    yard/yard-pile-cluster-lod0.glb
+    yard/yard-pile-cluster-lod1.glb
+    yard/yard-pile-cluster-lod2.glb
+    yard/yard-pile-cluster-lod3.glb
     yard/yard-pull-cover-lod0.glb
     yard/yard-pull-cover-lod1.glb
     yard/yard-pull-cover-lod2.glb
@@ -512,6 +528,18 @@ set(yard_models
     yard/yard-pump-cart-lod1.glb
     yard/yard-pump-cart-lod2.glb
     yard/yard-pump-cart-lod3.glb
+    yard/yard-quay-cylinder-lod0.glb
+    yard/yard-quay-cylinder-lod1.glb
+    yard/yard-quay-cylinder-lod2.glb
+    yard/yard-quay-cylinder-lod3.glb
+    yard/yard-quay-timbers-lod0.glb
+    yard/yard-quay-timbers-lod1.glb
+    yard/yard-quay-timbers-lod2.glb
+    yard/yard-quay-timbers-lod3.glb
+    yard/yard-quay-timbers-b-lod0.glb
+    yard/yard-quay-timbers-b-lod1.glb
+    yard/yard-quay-timbers-b-lod2.glb
+    yard/yard-quay-timbers-b-lod3.glb
     yard/yard-quay-tyre-lod0.glb
     yard/yard-quay-tyre-lod1.glb
     yard/yard-quay-tyre-lod2.glb

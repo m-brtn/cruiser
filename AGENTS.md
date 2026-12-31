@@ -848,6 +848,9 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   `python3 -B tools/assets/import_yard.py ../saltmarsh/Library --check`.
   Match the far waterfront to the near models. Keep the distant points
   at the lamps and the flags on their halyards through each level change.
+- Every fender of the piers and the quay needs a hull that bears on it and a frame that holds it. The maintainer rejected
+  white yacht fenders that hung in every empty bay, smaller than the piles. They hang only at a boat, pinched by her side.
+  Uprights, pile planks and tyres of a pier end in one plane. Keep the two piers different: timber, heads of the piles and repairs.
 - A new visitor to the great bay needs a route in `WaterSection::yardHull`.
   Measure her full beam, overhangs, drives and cleats in the frame used by
   `SaltwindYard.cpp`. Check the rubbing faces on both sides, an approach to
