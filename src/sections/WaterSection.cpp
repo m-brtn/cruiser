@@ -3814,7 +3814,7 @@ public:
         if (m_isles) {
             if (m_survey) {
                 if (auto r = raiseBay(c, s); !r) return r;
-                if (auto r = buildYardFleet(s, c.sand); !r) return r;
+                if (auto r = buildYardFleet(s, c.sand, c.yard); !r) return r;
             }
             if (!m_menu->menuFleet) m_harbourMenu.showIsles();
             showLaunch(false);
@@ -9637,20 +9637,20 @@ private:
             const auto id = ship.cuts[ship.lod][0];
             // Keep the pivot of the wave motion at the load waterline.
             const auto pose = glm::translate(boat.transform, glm::vec3(0, -bay::Yard::roadstead[i].draft, 0));
-            ship.lights.update(*m_scene, pose, view.eye, m_lampsOn);
+            ship.lights.update(*m_scene, pose, view.eye, m_lampsOn, view.pixelScale, view.level);
             m_scans->setInstanceColor(id, glm::vec4(1), ship.lights.custom);
             m_scans->setTransform(id, pose, changed || cameraCut);
             if (changed) m_scans->setVisible(id, true);
         }
     }
 
-    Result<void> buildYardFleet(Scene& scene, SurfaceId surface) {
+    Result<void> buildYardFleet(Scene& scene, SurfaceId surface, SurfaceId yard) {
         for (std::size_t i = 0; i < m_traffic.size(); ++i) {
             const auto& berth = bay::Yard::roadstead[i];
             auto& ship = m_traffic[i];
             ship.boat = {.position = berth.at, .yaw = berth.yaw, .halfLength = berth.half.y, .halfWidth = berth.half.x};
             ship.field = m_scans->loadTexture(std::format("materials/marine/traffic-{}.ktx2", berth.model));
-            if (auto result = ship.lights.load(scene, berth.model); !result) return result;
+            if (auto result = ship.lights.load(scene, berth.model, yard); !result) return result;
             for (std::size_t lod = 0; lod < ship.cuts.size(); ++lod) {
                 auto model = m_scans->loadModel(std::format("vessels/{}-lod{}.qmodel", berth.model, lod));
                 ship.cuts[lod][0] = m_scans->addModel(std::move(model), glm::mat4(1), false);

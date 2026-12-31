@@ -20,6 +20,7 @@ class TrafficLights {
     };
     std::vector<Lamp> lamps;
     LampGlares glares;
+    quench::render::InstanceId warm{};
     int anchors = 0;
     bool nearby = false;
 
@@ -56,12 +57,13 @@ public:
         }
     }
 
-    quench::Result<void> load(Scene& scene, std::string_view modelId) {
+    quench::Result<void> load(Scene& scene, std::string_view modelId, quench::render::SurfaceId yard) {
         using quench::render::LightType;
         auto file = quench::fs::readAssetText("vessels/traffic-lights.txt");
         if (!file) return quench::Error{file.error()};
         std::istringstream input(*file);
         std::vector<LampGlares::Glare> white;
+        quench::render::MeshData glints;
         for (std::string row; std::getline(input, row);) {
             std::istringstream fields(row);
             std::string model, circuit;
@@ -92,21 +94,48 @@ public:
                 light.range = step ? 1.4f : saloon ? 3.6f : 3.2f;
                 light.intensity = watts * (saloon ? .78f : .1f);
                 light.castsShadows = saloon;
+                // One batch per hull. shoreLight in yard.hlsl expands each group
+                // of four corners at its lens, with the same depth and fog as the yard.
+                if (!step) {
+                    const auto first = std::uint32_t(glints.vertices.size());
+                    const glm::vec3 tint = light.color * std::min(.82f, .52f * std::sqrt(watts / 15.f));
+                    for (glm::vec2 uv : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(1, 1), glm::vec2(-1, 1)})
+                        glints.vertices.push_back({p + glm::vec3(.125f * uv, 0), {0, 0, 1}, uv, {tint, 1}});
+                    glints.indices.insert(glints.indices.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
+                }
             } else
                 return quench::Error{"Unknown traffic lamp " + circuit};
             lamps.push_back({light, scene.addLight({.intensity = 0.f}), step ? 20.f : saloon ? 180.f : 90.f});
         }
         if (white.empty()) return quench::Error{"Missing traffic anchor lights"};
+        if (!glints.vertices.empty()) {
+            const auto mesh = addMesh(scene, glints);
+            if (!mesh) return quench::Error{mesh.error()};
+            const auto material = scene.addMaterial({.surface = yard,
+                                                     .blend = quench::render::BlendMode::AlphaBlend,
+                                                     .shadows = quench::render::ShadowMode::None,
+                                                     .name = "Traffic / Distant cabin lights"});
+            warm = scene.addInstance({.mesh = *mesh, .material = material, .visible = false,
+                                      .castsShadows = false, .rayTraced = false});
+        }
         anchors = int(white.size());
         return glares.load(scene, std::move(white));
     }
 
-    void update(Scene& scene, const glm::mat4& pose, glm::vec3 eye, bool night) {
+    void update(Scene& scene, const glm::mat4& pose, glm::vec3 eye, bool night, float pixelScale, float level) {
         boatlamps::Switches bank;
         bank.update(boatlamps::Rig::Yacht, {.lit = night, .manned = false});
         custom = boatlamps::custom({}, bank, boatlamps::turn(pose));
         lit = bank.burns(boatlamps::White) ? anchors : 0;
-        glares.shine(scene, pose, eye, bank);
+        glares.shine(scene, pose, eye, bank, pixelScale, level);
+        if (warm) {
+            const bool show = bank.burns(boatlamps::Cabin);
+            scene.setVisible(warm, show);
+            if (show) {
+                scene.setTransform(warm, pose);
+                scene.setInstanceColor(warm, glm::vec4(1), {1, level, 0, 2});
+            }
+        }
         // The largest hull extends 34 m from its origin. Stop updating when even its
         // nearest source is beyond the falloff, once all the pools have gone dark.
         const bool active = night && glm::distance(eye, glm::vec3(pose[3])) < 220.f;

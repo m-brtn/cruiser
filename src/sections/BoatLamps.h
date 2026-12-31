@@ -93,6 +93,13 @@ inline Switches cruiserWhite(Switches lights) {
 // to nearby craft and the waterfront. The lens, glare and switches stay on.
 inline float pool(float metres) { return 1.f - glm::smoothstep(200.f, 420.f, metres); }
 
+// Radius of the image of a navigation light. Keep the existing near profile,
+// then let the eye and the sampling grid set a lower bound on its apparent size.
+inline float glareRadius(float metres, float pixelScale) {
+    const float pixel = pixelScale > 0 ? 1.f / pixelScale : 0.f;
+    return std::max(.16f * std::sqrt(metres / 12.f), metres * std::max(.0034f, 4.f * pixel));
+}
+
 // Degrees from right ahead, clockwise, between which a lamp shows (COLREGS 21).
 struct Sector {
     float from = 0, to = 0;

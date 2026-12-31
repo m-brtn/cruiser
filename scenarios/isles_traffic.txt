@@ -27,6 +27,18 @@ expect traffic_cat_lod == 3
 expect traffic_anchors == 0
 capture approach.png
 
+# Both ships at night with their deck and saloon spots out of range.
+# Keep the three anchor lights distinct from the passenger lights.
+set time_of_day 22
+wait .4
+expect traffic_anchors == 3
+capture approach-night.png
+set drone -1178,2,-2303,300.52,0,21.5
+wait .4
+expect traffic_anchors == 3
+capture across-bay.png
+set time_of_day 9
+
 # The free camera's yard shortcut, looking back out across the bay.
 set drone -2212,34,-2666,59,-3.3,50
 wait .15

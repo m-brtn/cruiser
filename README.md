@@ -797,8 +797,9 @@ The blue and yellow **Sound Runner** (Ro-Ro 67) lies to the left of the
 white excursion catamaran **Daybreak** (Bay 24). Both are about 500 m from
 the quay. They ride the waves at fixed positions and appear on the nearby
 helm chart. At night look for two white anchor lights on the ferry and one
-on the catamaran. Come alongside to see the warm lights in the saloons,
-passages and stairways. From a low helm, look up through the windows at
+on the catamaran. Across the bay the warm saloon and passage lights
+stand out below the white lights. Come alongside to see the individual
+lamps and the stair lights. From a low helm, look up through the windows at
 the light on the ceilings. A [three-dimensional light field](tools/assets/traffic_irradiance.py)
 in each ship carries two diffuse bounces from her ceiling lamps. Only the
 lamps emit light. Neither ship is selectable. The [traffic check](scenarios/isles_traffic.txt)

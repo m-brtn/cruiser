@@ -25,6 +25,13 @@ int main() {
     check(pool(170) == 1 && pool(200) == 1, "full deck light in a berth and on the close approach");
     check(pool(250) > pool(310) && pool(310) == .5f && pool(310) > pool(370), "deck lighting fades offshore");
     check(pool(420) == 0 && pool(4500) == 0, "distant glints need no deck lights");
+    check(std::abs(glareRadius(60.f, 900.f) - .16f * std::sqrt(5.f)) < 1.e-5f,
+          "the near glare keeps its size");
+    for (const float pixels : {540.f, 900.f, 2800.f}) {
+        const float radius = glareRadius(1200.f, pixels);
+        check(radius * pixels / 1200.f >= 3.99f, "a white light stays visible across the bay");
+        check(radius / 1200.f < .008f, "the lights stay separate at a distance");
+    }
     for (const Rig rig : {Rig::Motor, Rig::Sternlight, Rig::Sloop, Rig::Ketch}) {
         check(at(rig, {.lit = false, .manned = true}).on == 0, "nothing burns by day");
         const auto berth = at(rig, {.lit = true});

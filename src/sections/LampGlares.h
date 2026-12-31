@@ -89,7 +89,8 @@ public:
         return {};
     }
 
-    void shine(Scene& scene, const glm::mat4& model, V eye, const boatlamps::Switches& switches) const {
+    void shine(Scene& scene, const glm::mat4& model, V eye, const boatlamps::Switches& switches,
+               float pixelScale = 0, float seaLevel = 0) const {
         for (const auto& glare : glares) {
             const V centre(model * glm::vec4(glare.at, 1));
             const float away = std::max(glm::distance(eye, centre), .01f);
@@ -101,13 +102,19 @@ public:
             auto sector = boatlamps::sector(switches, glare.circuit, glare.side);
             if (!sector.dark() && !glare.housing.dark()) sector = glare.housing;
             // The plates above and below the window shade the rest.
-            const float share = sector.shows(glm::degrees(std::atan2(local.x, -local.z))) *
-                                glm::smoothstep(from, whole, away) * (1 - glm::smoothstep(.6f, .9f, std::abs(local.y)));
+            float share = sector.shows(glm::degrees(std::atan2(local.x, -local.z))) *
+                          glm::smoothstep(from, whole, away) * (1 - glm::smoothstep(.6f, .9f, std::abs(local.y)));
+            if (share > 0) {
+                // Match shoreLight in yard.hlsl across the bay and at the horizon.
+                const float horizon = 3570.f * (std::sqrt(std::max(eye.y - seaLevel, 0.f)) +
+                                                std::sqrt(std::max(centre.y - seaLevel, 0.f)));
+                share *= (1.f - glm::smoothstep(.88f * horizon, std::max(1.f, horizon), away)) /
+                         std::sqrt(1.f + away * away / 3220000.f);
+            }
             const bool on = share > .004f;
             scene.setVisible(glare.disc, on);
             if (!on) continue;
-            // Its angle shrinks with the root of the distance: the colour stays plain across an anchorage.
-            place(scene, glare, centre, z, .16f * std::sqrt(away / 12), share);
+            place(scene, glare, centre, z, boatlamps::glareRadius(away, pixelScale), share);
         }
     }
 
@@ -138,9 +145,10 @@ public:
 private:
     static void place(Scene& scene, const Glare& glare, V centre, V z, float size, float share) {
         const V x = glm::normalize(glm::cross(V(0, 1, 0), z)) * size, y = glm::cross(z, x);
-        // It floats in front of the lamp, clear of the surface that carries it.
+        // Enlarging the image must not pull the light through the far side of the hull.
+        const float offset = .06f + (glare.pane ? 1.2f * size : std::min(1.2f * size, .22f));
         scene.setTransform(glare.disc, glm::mat4(glm::vec4(x, 0), glm::vec4(y, 0), glm::vec4(z, 0),
-                                                 glm::vec4(centre + z * (.06f + 1.2f * size), 1)));
+                                                 glm::vec4(centre + z * offset, 1)));
         scene.setInstanceColor(glare.disc, {1, 1, 1, share});
     }
 

@@ -100,7 +100,10 @@ float4 saloonLight(QuenchSurfaceInput i, inout QuenchSurface cabin) {
     // The field stores energy, leaving the colour of the lamps and the
     // receiving material to the same lighting pass as the direct light.
     // Estimated exposure of the indirect field against the moonlit bay.
-    const float3 lamp = 5.2*float3(1.,.55,.22);
+    // As the ceiling spots fade out, use the same occluded field to
+    // approximate their contribution inside the room. Keep the panes clear.
+    const float distant = smoothstep(117.,180.,distance(quenchFrame.cameraPos.xyz,i.world));
+    const float3 lamp = lerp(5.2,12.,distant)*float3(1.,.55,.22);
     saloonAmbient = lamp*cubeLobe(mul(i.axes,cabin.normal),pos,back);
     // At close range Full replaces the ambient term with screen probes. Add
     // only the missing diffuse radiance from the field, weighted by the
