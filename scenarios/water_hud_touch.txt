@@ -159,6 +159,23 @@ set cruise cay172
 until plane_ready == 1 15
 wait .3
 capture joystick.png
+
+# The side instruments open HUD view across both phone layouts.
+touch @hud_flight_side
+expect hud_overlay == 3
+touch @hud_compact
+expect hud_mode == 1
+touch @hud_close
+capture flight-compact.png
+touch @hud_view
+touch @hud_full
+expect hud_mode == 0
+touch @hud_close
+expect hud_overlay == 0
+touch @hud_systems
+capture flight-systems.png
+touch @hud_systems
+
 touch @hud_wheel 18 18 24
 wait .1
 expect hud_stick == 0

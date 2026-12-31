@@ -141,8 +141,13 @@ Console::Layout::Layout(const App& app, const Console& s, const Equipment& gear)
         meters.min.x += room;
         meters.max.x -= room;
     }
+    if (!phone && gear.aircraft && open) {
+        const float room = panel.size().x + 12 * u;
+        meters.min.x += room;
+        meters.max.x -= room;
+    }
     if (phone && s.touch) {
-        const float base = bottom - (tall ? gear.aircraft ? 192 : 102 : 0) * u;
+        const float base = bottom - (tall ? gear.aircraft ? 130 : 102 : 0) * u;
         const float left = area.min.x;
         if (!gear.boat && !gear.aircraft) {
             const Point size(48 * u, 54 * u);
@@ -172,7 +177,7 @@ Console::Layout::Layout(const App& app, const Console& s, const Equipment& gear)
     }
     // A tall drawer can reach the lower edge in landscape. Let the instruments
     // use the remaining space between the wheel and the drawer.
-    if (phone && !tall && open && panel.max.y + 8 * u > bottom - (gear.aircraft ? 145 : 110) * u)
+    if (phone && !tall && open && panel.max.y + 8 * u > bottom - 110 * u)
         meters.max.x = std::min(meters.max.x, panel.min.x - 10 * u);
     pads[Options] = s.readings;
 

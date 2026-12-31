@@ -136,7 +136,7 @@ inline void note(Paint p, Rect& bounds, std::string_view text, Color color, bool
 inline Rect flightMeters(Paint p, Rect available, Density density, const Meters& d, bool detail) {
     const auto& f = *d.plane;
     const bool full = density == Density::Full, minimal = density == Density::Minimal;
-    const bool strip = d.ready && (full || detail);
+    const bool sides = d.ready && (full || detail);
     const bool warning = f.grounded || f.stall || (!f.afloat && std::abs(f.attack) > .202f);
     std::string message;
     if (f.grounded)
@@ -149,13 +149,21 @@ inline Rect flightMeters(Paint p, Rect available, Density density, const Meters&
         }
         if (detail && !f.afloat)
             message += std::format("   AOA {:+.1f}°    {:+.1f} G", glm::degrees(f.attack), f.load);
-        else if (!strip && f.flap > 0 && !f.afloat)
+        else if (!sides && f.flap > 0 && !f.afloat)
             message += std::format("   Flaps {:.0f}°", f.flap);
     }
-    const float w = !d.ready ? 218.f : minimal && !strip ? 238.f : d.phone ? 304.f : 368.f;
-    const float h = !d.ready ? 42.f : minimal ? 56.f : d.phone ? (d.portrait ? 86.f : 76.f) : full ? 120.f : 94.f;
-    const float row = d.phone ? 34.f : 44.f;
-    const float total = h + (strip ? row + 6.f : 0.f) + (message.empty() || !d.ready ? 0.f : d.phone ? 30.f : 35.f);
+    // Let the two outer columns share the available width with speed and altitude.
+    const float w = !d.ready  ? 218.f
+                    : sides   ? std::clamp(available.size().x / p.u, 356.f, d.phone ? 500.f : 640.f)
+                    : minimal ? 238.f
+                    : d.phone ? 304.f
+                              : 368.f;
+    const float h = !d.ready            ? 42.f
+                    : minimal && !sides ? 56.f
+                    : d.phone           ? (d.portrait ? 86.f : 76.f)
+                    : full              ? 120.f
+                                        : 94.f;
+    const float total = h + (message.empty() || !d.ready ? 0.f : d.phone ? 30.f : 35.f);
     p.u = std::min({p.u, available.size().x / w, available.size().y / total});
     Rect bounds = Rect::at({available.center().x - .5f * w * p.u, available.max.y - h * p.u}, Point(w, h) * p.u);
     p.panel(bounds, d.phone ? 14 : 18);
@@ -166,16 +174,16 @@ inline Rect flightMeters(Paint p, Rect available, Density density, const Meters&
     const Face face{p, bounds.min};
     const float dial = minimal ? 0 : d.phone ? (d.portrait ? 68.f : 60.f) : full ? 90.f : 74.f;
     if (dial > 0) attitude(p, bounds.center(), dial, f);
-    const float column = (w - dial) * .5f;
+    const float side = sides ? .235f * (w - dial) : 0;
+    const float column = (w - dial) * .5f - side;
     const float type = d.phone || minimal ? 25.f : 32.f;
+    const float label = d.phone ? 10.f : 12.f, small = d.phone ? 11.f : 14.f;
+    const float title = (sides ? .23f : .33f) * h, y = (full ? .5f : sides ? .57f : .63f) * h, lower = .78f * h;
     for (bool right : {false, true}) {
-        const float x = right ? w - column : 0;
-        const float y = .5f * h;
+        const float x = right ? w - side - column : side;
         const auto number = std::format("{:.0f}", right ? std::max(0.f, f.altitude * 3.28084f) : f.speed * knots);
-        p.text(face.at(x + .5f * column, y - (full ? .27f : .17f) * h), d.phone ? 10 : 12, muted,
-               right ? "ALTITUDE" : "SPEED", .5f);
-        face.value(x + 7, y + (full ? 0 : .13f * h), column - 14, type, number, right ? "ft" : "kt", .5f * type, ink,
-                   true);
+        p.caps(face.at(x + .5f * column, title), label, muted, right ? "ALTITUDE" : "SPEED", .5f);
+        face.value(x + 6, y, column - 12, type, number, right ? "ft" : "kt", .5f * type, ink, true);
         if (!full) continue;
         const int angle = int(std::round(glm::degrees(f.bank)));
         const int climb = int(std::round(f.climb * 196.85f));
@@ -184,23 +192,24 @@ inline Rect flightMeters(Paint p, Rect available, Density density, const Meters&
                                                  angle > 0   ? " R"
                                                  : angle < 0 ? " L"
                                                              : "");
-        p.text(face.at(x + .5f * column, y + .25f * h), d.phone ? 11 : 14, mint, reading, .5f);
+        face.value(x + 3, lower, column - 6, small, reading, {}, 0, mint, true);
     }
-    if (strip) {
-        const auto r = Rect::at(bounds.min - Point(0, row + 6) * p.u, Point(w, row) * p.u);
-        p.panel(r, d.phone ? 12 : 14);
-        const Face a{p, r.min};
-        const float y = .5f * row, label = d.phone ? 10 : 11, number = d.phone ? 15 : 18;
-        a.line(.29f * w, 0, .29f * w, row, divider);
-        a.line(.56f * w, 0, .56f * w, row, divider);
-        p.text(a.at(12, y), label, muted, "RPM");
-        p.text(a.at(.29f * w - 9, y), number, ink, std::format("{:.0f}", f.rpm), 1);
-        p.text(a.at(.29f * w + 9, y), label, muted, "FLAPS");
-        p.text(a.at(.56f * w - 9, y), number, mint, std::format("{:.0f}°", f.flap), 1);
-        p.text(a.at(.56f * w + 9, y), label, muted, "PWR");
-        a.bar(.56f * w + 39, y, .44f * w - 91, 8, f.throttle, f.ignition ? mint : muted);
-        p.text(a.at(w - 12, y), label + 2, ink, std::format("{:.0f}%", f.throttle * 100), 1);
-        bounds.min.y = r.min.y;
+    if (sides) {
+        for (float x : {side, w - side}) face.line(x, 0, x, h, divider);
+        const float pad = .12f * side;
+        const float width = side - 2 * pad;
+        const float value = d.phone ? 21.f : 28.f;
+        p.caps(face.at(.5f * side, title), label, muted, "RPM", .5f);
+        face.value(pad, .5f * h, width, value, std::format("{:.0f}", f.rpm), {}, 0, ink, true);
+        const auto angle = std::format("{:.0f}°", f.flap);
+        const float span = (p.width(label, "FLAPS") + p.width(small, angle)) / p.u + 5;
+        const float left = .5f * (side - span);
+        p.caps(face.at(left, lower), label, muted, "FLAPS");
+        p.caps(face.at(side - left, lower), small, mint, angle, 1);
+        p.caps(face.at(w - .5f * side, title), label, muted, "PWR", .5f);
+        face.value(w - side + pad, .5f * h, width, value, std::format("{:.0f}", f.throttle * 100), "%", .5f * value,
+                   ink, true);
+        face.bar(w - side + pad, lower, width, d.phone ? 7 : 9, f.throttle, f.ignition ? mint : muted);
     }
     note(p, bounds, message, warning ? coral : !f.ignition || f.cranking() ? gold : ink, d.phone);
     return bounds;

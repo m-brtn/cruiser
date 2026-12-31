@@ -2471,9 +2471,9 @@ The paired landing and taxi lamps illuminate the approach at dusk and at night.
 On a phone in Free cruise, bank with the round joystick on the left. Pull down to raise the nose or push up
 to lower it. Drag the right handle for power and release to hold the setting. Open **Systems**
 for **Rudder** and **Flaps**. Tap **Quick actions → Change camera** to change views. In Full, the horizon moves
-with pitch and bank between speed in knots and altitude in feet. The panel also shows bank,
-climb in feet per minute and a separate strip for RPM, flaps and power. **F3** adds angle of
-attack and load factor in flight.
+with pitch and bank between speed in knots and altitude in feet. Read RPM and flap angle at
+the left end of the panel and power at the right. Bank and climb rate appear under speed
+and altitude. **F3** adds angle of attack and load factor in flight.
 
 In Strategy's **Fly** view, hold **T− / T+** for power. The arrows below bank the plane.
 Hold either side of **‹ RUD ›** for rudder. **DN** lowers the nose and **UP** raises it.

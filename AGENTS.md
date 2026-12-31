@@ -334,7 +334,9 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   with the game. Stop time and camera input in the enlarged views and HUD view. Back returns to the helm.
 - Supply the actual [readings](src/sections/HelmMeters.h) for each craft. Match the RPM bars to the
   installed engines in port, centre and starboard order. Use depth and helm position. Fuel use is not modelled.
-  Keep warnings visible as space shrinks. Check the horizon in a bank on Cay 172.
+  Keep warnings visible as space shrinks. On Cay 172 keep RPM and flaps to the left of the
+  flight instruments and power to the right in one row. Check the horizon in a bank, tap
+  the side readings to open HUD view and check clearance from Systems and the touch controls.
 - Add fitted equipment to `WaterSection::equipment`. M or the sliders icon opens **Systems**.
   On phones, open it with `touch @hud_systems` before using its rows in a scenario.
   Keep the wheel or flight stick and the throttle handle independent. A grab near the edge

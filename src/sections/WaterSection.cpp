@@ -6973,6 +6973,8 @@ public:
             for (const auto& [key, pad] : targets)
                 if (name == key && l.pads[pad].size().x > 0) return l.pads[pad].center();
             if (name == "hud_grip" && l.handle.size().x > 0) return l.handle.center() + glm::vec2(13, 9) * l.u;
+            if (name == "hud_flight_side" && flying())
+                return l.pads[Options].min + l.pads[Options].size() * glm::vec2(.1f, .65f);
             if (name == "hud_close") return l.close.center();
             if (name == "hud_full") return l.modes[0].center();
             if (name == "hud_compact") return l.modes[1].center();
