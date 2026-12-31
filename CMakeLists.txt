@@ -45,9 +45,12 @@ option(CRUISER_ISLES "Build the great bay and the archipelago with six craft, wi
 
 include(assets_src/vessels/models.cmake)
 include(assets_src/yard/models.cmake)
-# The plan of the port. Another folder that holds port/ tries out an export before it is installed. An empty CRUISER_PORT
-# leaves the port out, and the map stays as it was drawn.
+# The port's models and plan come from tools/assets/import_port.py. Another folder that holds port/ tries out an export
+# before it is installed. Without models the port is its ground alone. An empty CRUISER_PORT leaves out both, and the map
+# stays as it was drawn. The website takes the port with the smaller textures of its other models.
 set(CRUISER_PORT "${CMAKE_CURRENT_SOURCE_DIR}/assets_src" CACHE PATH "Folder with port/port.txt and the models of the port")
+set(port_models)
+include("${CRUISER_PORT}/port/models.cmake" OPTIONAL)
 set(finish_colors
              strand/great-bay-plants.png
              materials/rock_face_03_diff_4k.jpg
@@ -197,6 +200,12 @@ endif()
 quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src MODELS ${cruiser_models} MODEL_OPTIONS --lods 1
     ${cook_options})
 get_target_property(raw_dir cruiser_leaves QUENCH_COOK_OUTPUT_DIR)
+if(port_models)
+    quench_cook_assets(cruiser_port SOURCE_DIR "${CRUISER_PORT}" OUTPUT_DIR "${raw_dir}" MODELS ${port_models}
+        MODEL_OPTIONS --lods 1 ${cook_options})
+    list(APPEND cruiser_models ${port_models})
+    set(port_target cruiser_port)
+endif()
 if(NOT CRUISER_ISLES)
     set(house_source saltmarsh/Saltmarsh.glb)
     quench_cook_assets(cruiser_house SOURCE_DIR assets_src OUTPUT_DIR "${raw_dir}" MODELS ${house_source})
@@ -222,7 +231,7 @@ add_custom_command(OUTPUT "${bundle_dir}.stamp"
     COMMAND ${CMAKE_COMMAND} -E rm -rf "${bundle_dir}"
     COMMAND "${pack_models}" "${raw_dir}" "${bundle_dir}" "${model_index}" "${profile}" "${finish_dir}" ${pack_options}
     COMMAND ${CMAKE_COMMAND} -E touch "${bundle_dir}.stamp"
-    DEPENDS ${pack_sources} cruiser_leaves ${house_target} cruiser_finishes "${model_index}" "${profile}" ${cooked_models}
+    DEPENDS ${pack_sources} cruiser_leaves ${house_target} ${port_target} cruiser_finishes "${model_index}" "${profile}" ${cooked_models}
     COMMENT "Sharing identical model textures"
     VERBATIM)
 add_custom_target(cruiser_shared DEPENDS "${bundle_dir}.stamp")
@@ -231,7 +240,7 @@ set_target_properties(cruiser_shared PROPERTIES QUENCH_COOK_OUTPUT_DIR "${bundle
 set(perch_dir "${CMAKE_CURRENT_BINARY_DIR}/quench_cooked/cruiser_perches")
 add_custom_command(OUTPUT "${perch_dir}/strand/perches.bin"
     COMMAND "${pack_models}" --perches "${raw_dir}" "${perch_dir}" "${model_index}"
-    DEPENDS ${pack_sources} tools/MeasurePerches.h src/sections/PerchModel.h cruiser_leaves "${model_index}" ${cooked_models}
+    DEPENDS ${pack_sources} tools/MeasurePerches.h src/sections/PerchModel.h cruiser_leaves ${port_target} "${model_index}" ${cooked_models}
     COMMENT "Measuring perches on the models"
     VERBATIM)
 add_custom_target(cruiser_perches DEPENDS "${perch_dir}/strand/perches.bin")
