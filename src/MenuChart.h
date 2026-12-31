@@ -15,6 +15,8 @@
 
 namespace demo {
 
+class MenuPointer;
+
 // A square grid in world metres. Heights increase upwards, rows run south.
 struct MenuSurvey {
     int side = 0;
@@ -56,10 +58,10 @@ private:
     bool panelOpen = false, navigating = false;
     int rowFocus = 0, rowHeld = -1, buoyHovered = -1;
     void togglePanel(bool keyboard);
-    void panelInput(const quench::app::Input& in);
+    void panelInput(const quench::app::App& app, const MenuPointer& pointer);
     bool dragging = false, moved = false, lightHovered = false;
     float rejectionLeft = 0;
-    Point pressedAt{}, rejectedAt{};
+    Point panFrom{}, rejectedAt{};
     std::array<std::optional<Point>, 3> picks{};
     bool clear(Point at) const;
     Point project(Point p) const { return (p - centre) * scale + .5f * window; }
@@ -98,8 +100,8 @@ public:
     bool enabled(Overlay layer) const { return visible[layer]; }
     Point layerControl(Overlay layer) const { return rows[layer].center(); }
     void prepare(quench::app::App& app, int count);
-    void update(quench::app::App& app, int scene, int boat, float unit, Rect customize, Rect back, Rect arrows,
-                float dt);
+    void update(quench::app::App& app, const MenuPointer& pointer, int scene, int boat, float unit, Rect customize,
+                Rect back, Rect arrows, float dt);
     void draw(quench::ui::Canvas& c, quench::ui::FontId font, std::string_view name, const class MenuGlass& glass,
               std::string_view action) const;
     bool ready(int scene) const { return area == scene && area >= 0 && bool(layers[area].texture); }

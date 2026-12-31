@@ -110,14 +110,16 @@ CruiserMenu::Result CruiserMenu::input(App& app, Settings& settings, bool back, 
     int step = int(in.keyPressed(SDL_SCANCODE_RIGHT) || press(Button::DpadRight)) -
                int(in.keyPressed(SDL_SCANCODE_LEFT) || press(Button::DpadLeft));
     bool activate = in.keyPressed(SDL_SCANCODE_RETURN) || in.keyPressed(SDL_SCANCODE_KP_ENTER) || press(Button::South);
-    if (move || step || activate) {
-        keys = true;
+    if (move || step || activate || pointer.cancelled(app)) {
         hover = held = -1;
         finger.reset();
         scrubbing = scrolling = false;
+    }
+    if (move || step || activate) {
+        keys = true;
         focus = (focus + rowCount + move) % rowCount;
     } else {
-        const auto pointer = [&](V p, bool down, bool up) {
+        const auto handle = [&](V p, bool down, bool up) {
             keys = false;
             hover = hit(p);
             if (down) {
@@ -161,15 +163,18 @@ CruiserMenu::Result CruiserMenu::input(App& app, Settings& settings, bool back, 
                 scroll = std::clamp(scroll - 44 * in.wheel().y, 0.f, scrollMax);
                 hover = held = -1;
                 scrubbing = scrolling = false;
-            } else if (in.mousePressed(Mouse::Left) || in.mouseReleased(Mouse::Left) || in.mouseDown(Mouse::Left) ||
-                       glm::length(in.mouseDelta()) > 0) {
-                pointer(p, in.mousePressed(Mouse::Left), in.mouseReleased(Mouse::Left));
+            } else {
+                for (const auto& edge : pointer.edges(app)) {
+                    handle(edge.position, edge.down, !edge.down);
+                    if (back || activate) break;
+                }
+                if (!back && (in.mouseDown(Mouse::Left) || glm::length(in.mouseDelta()) > 0)) handle(p, false, false);
             }
         }
         for (const auto& f : in.fingers()) {
             if (f.pressed && !finger) finger = f.id;
             if (finger != f.id) continue;
-            pointer(f.position, f.pressed, f.released);
+            handle(f.position, f.pressed, f.released);
             if (f.released) {
                 finger.reset();
                 hover = -1;

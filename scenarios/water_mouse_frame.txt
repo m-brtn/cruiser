@@ -1,0 +1,42 @@
+section water
+windows off
+set helm 1
+set quality medium
+until fleet_ready == 1 24
+wait .4
+
+mouse_frame @hud_systems @hud_systems @hud_chart
+wait .05
+expect hud_systems_open == 1
+expect hud_overlay == 0
+mouse_frame @hud_systems @hud_systems @hud_chart
+wait .05
+expect hud_systems_open == 0
+
+# The click opens the chart even though the pointer has already reached the radar.
+mouse_frame @hud_chart @hud_chart @hud_radar
+wait .05
+expect hud_overlay == 2
+until hud_chart_ready == 1 15
+expect hud_waypoint == 0
+mouse_frame @hud_waypoint @hud_waypoint @hud_close
+wait .05
+expect hud_waypoint == 1
+expect hud_overlay == 2
+capture waypoint.png
+mouse_frame @hud_close @hud_close @hud_clear
+wait .05
+expect hud_overlay == 0
+expect hud_waypoint == 1
+
+tap Escape
+wait .05
+expect pause_page == 0
+mouse_frame @pause_graphics @pause_debug @pause_graphics
+wait .05
+expect pause_page == 0
+mouse_frame @pause_graphics @pause_graphics @pause_debug
+wait .05
+expect pause_page == 1
+capture graphics.png
+quit

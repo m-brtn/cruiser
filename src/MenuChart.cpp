@@ -1,6 +1,7 @@
 #include "MenuChart.h"
 #include "MenuButtons.h"
 #include "MenuGlass.h"
+#include "MenuPointer.h"
 #include "sections/GreatBay.h"
 #include "sections/Harbour.h"
 #include "sections/KitIcons.h"
@@ -147,8 +148,9 @@ void MenuChart::togglePanel(bool keyboard) {
     clicked = true;
 }
 
-void MenuChart::panelInput(const app::Input& in) {
+void MenuChart::panelInput(const app::App& app, const MenuPointer& pointer) {
     using Button = app::GamepadButton;
+    const auto& in = app.input();
     if (in.keyPressed(SDL_SCANCODE_ESCAPE) || in.gamepadPressed(Button::East)) return togglePanel(false);
     const auto flip = [&](int row) {
         visible[row] = !visible[row];
@@ -194,16 +196,23 @@ void MenuChart::panelInput(const app::Input& in) {
         const auto& f = in.fingers().front();
         handle(f.position, f.pressed, f.released);
         if (f.released) rowFocus = -1;
-    } else if (!in.mouseFromTouch() && (in.mouseDelta() != Point(0) || in.mousePressed(app::MouseButton::Left) ||
-                                        in.mouseReleased(app::MouseButton::Left))) {
-        handle(in.mousePosition(), in.mousePressed(app::MouseButton::Left), in.mouseReleased(app::MouseButton::Left));
+    } else if (!in.mouseFromTouch()) {
+        for (const auto& edge : pointer.edges(app)) {
+            handle(edge.position, edge.down, !edge.down);
+            if (!panelOpen) return;
+        }
+        if (in.mouseDelta() != Point(0)) handle(in.mousePosition(), false, false);
     }
 }
 
-void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect customize, Rect back, Rect arrows,
-                       float dt) {
+void MenuChart::update(app::App& app, const MenuPointer& pointer, int scene, int boat, float unit, Rect customize,
+                       Rect back, Rect arrows, float dt) {
     clicked = lightHovered = false;
     buoyHovered = -1;
+    if (pointer.cancelled(app)) {
+        held = hovered = rowHeld = rowFocus = -1;
+        dragging = moved = false;
+    }
     rejectionLeft = std::max(0.f, rejectionLeft - dt);
     const auto& in = app.input();
     using Axis = app::GamepadAxis;
@@ -215,8 +224,8 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect cust
     const bool toggle = in.gamepadPressed(Button::North);
     const bool accept = in.gamepadPressed(Button::South);
     const bool padLayers = in.gamepadPressed(Button::West);
-    if (!in.gamepadConnected() || !in.fingers().empty() || in.mouseDelta() != Point(0) ||
-        in.mousePressed(app::MouseButton::Left) || in.wheel().y != 0)
+    if (!in.gamepadConnected() || !in.fingers().empty() || in.mouseDelta() != Point(0) || !pointer.edges(app).empty() ||
+        in.wheel().y != 0)
         pad = false;
     if (padLayers || zooming || moving || toggle || accept || in.gamepadPressed(Button::DpadLeft) ||
         in.gamepadPressed(Button::DpadRight)) {
@@ -327,7 +336,7 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect cust
     if (padLayers || in.keyPressed(SDL_SCANCODE_L)) return togglePanel(true);
     if (panelOpen) {
         for (auto& spring : presses) spring.press(false, dt);
-        return panelInput(in);
+        return panelInput(app, pointer);
     }
     if (toggle) {
         chart = !chart;
@@ -358,17 +367,17 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect cust
         magnify(in.mousePosition(), std::exp((reverseWheel ? -.15f : .15f) * zoomRate * in.wheel().y));
     const auto handle = [&](Point p, Point delta, bool pressed, bool released) {
         const int over = toolAt(p);
-        if (in.fingers().empty() && !dragging) hovered = over;
         if (pressed) {
             held = over;
             moved = false;
             rejectionLeft = 0;
-            pressedAt = p;
+            panFrom = p;
             dragging = onMap(p);
         } else if (dragging) {
-            moved |= glm::distance(p, pressedAt) > 6 * u;
+            moved |= glm::distance(p, panFrom) > 6 * u;
             if (moved) {
                 centre -= delta / scale;
+                panFrom = p;
                 fit();
             }
         }
@@ -401,8 +410,13 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect cust
         handle(f.position, f.delta, f.pressed, f.released);
     } else if (!in.mouseFromTouch()) {
         const Point mouse = in.mousePosition();
-        handle(mouse, in.mouseDelta(), in.mousePressed(app::MouseButton::Left),
-               in.mouseReleased(app::MouseButton::Left));
+        // Only movement between the button events belongs to a pan.
+        for (const auto& edge : pointer.edges(app)) {
+            handle(edge.position, edge.position - panFrom, edge.down, !edge.down);
+            if (panelOpen) break;
+        }
+        if (dragging && in.mouseDown(app::MouseButton::Left)) handle(mouse, mouse - panFrom, false, false);
+        if (!panelOpen && !dragging) hovered = toolAt(mouse);
         if (area == 0 && !panelOpen && !dragging && onMap(mouse) && glm::distance(mouse, project(berth)) > 16 * u) {
             lightHovered = visible[Places] && glm::distance(mouse, lighthouse()) <= lightRadius * u;
             if (visible[Buoys])

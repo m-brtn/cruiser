@@ -359,6 +359,10 @@ Result<void> DemoGame::init(App& app) {
     return {};
 }
 
+void DemoGame::event(App& app, const SDL_Event& event) {
+    if (m_context && m_context->cruiserMenu) m_context->cruiserMenu->pointer.record(app, event);
+}
+
 void DemoGame::fixedStep(App& app, double dt) {
     (void)app;
 #ifdef CRUISER_STUDIO

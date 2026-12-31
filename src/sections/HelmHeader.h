@@ -211,7 +211,7 @@ private:
         const float number = (d.vehicle == Vehicle::Air ? 4 : 3) * digit + separator;
         const float clockWidth = clock ? 4 * digit + separator : 0;
         const float skyWidth = sky ? 1.28f + (full ? pad + caption : 0) : 0;
-        const float speedWidth = 1.2f + pad + number + space + unit + space + bearing + pad;
+        const float speedWidth = 1.2f + pad + number + space + unit + pad + bearing + pad;
         const float windWidth = wind ? 1.f + (full ? speedWidth : 0) : 0;
         const float fixed = clockWidth + skyWidth + windWidth;
         const int gaps = int(clock) + int(sky) + int(wind) - 1;
@@ -231,7 +231,7 @@ private:
         const float total = fixed * em + gaps * gap;
         float x = secondRow() ? centre.x - .5f * total : end - total;
         const float y = centre.y + (secondRow() ? 34 * p.u : 0);
-        // Manrope has proportional numerals. Keep the colon and decimal point on their own centres.
+        // Manrope has proportional numerals. Give every digit the same advance.
         const auto digits = [&](float right, std::string_view value) {
             while (!value.empty()) {
                 const auto last = value.substr(value.size() - 1);
@@ -246,14 +246,19 @@ private:
             x += clockWidth * em + gap;
         }
         if (sky) {
-            Glyph{p.c, {x + .64f * em, y}, 1.28f * em, color}.sky(d.weather, d.night);
-            if (full) p.text({x + (1.28f + pad) * em, y}, size, color, d.weather);
+            // Centre the icon and caption together between the clock and the wind.
+            const float slack = full ? std::max(0.f, caption * em - p.width(size, d.weather)) : 0.f;
+            const float start = x + (wind ? .5f * slack : 0.f);
+            Glyph{p.c, {start + .64f * em, y}, 1.28f * em, color}.sky(d.weather, d.night);
+            if (full) p.text({start + (1.28f + pad) * em, y}, size, color, d.weather);
             x += skyWidth * em + gap;
         }
         if (wind && full) {
             kit::draw(p.c, {x + .6f * em, y}, 1.2f * em, kit::Icon::Wind, color);
+            const auto speed = std::format("{:.1f}", d.windSpeed);
+            const float used = (speed.size() - 1) * digit + separator;
             const float right = x + (1.2f + pad + number) * em;
-            digits(right, std::format("{:.1f}", d.windSpeed));
+            digits(right - .5f * (number - used) * em, speed);
             p.text({right + space * em, y}, size, color, "m/s");
             x += speedWidth * em;
             if (d.windSpeed > 0) {

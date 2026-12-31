@@ -4875,13 +4875,15 @@ public:
     bool controlTouch(const app::App& app) const override {
         if (!m_helm && !manualStrategy()) return m_strategy.has_value();
         if (showingDispatch() || atFinder() || m_transfer.active() ||
-            (m_harbour && !m_rescue && m_harbourMenu.hit(app, !freeHelm() && !app.scripted())))
+            (m_harbour && !m_rescue && m_harbourMenu.hit(app, m_menu->pointer, !freeHelm() && !app.scripted())))
             return true;
         if (m_menu->open) return true;
-        if (freeHelm() && m_helmHud) return m_helmConsole.covers(app, {app, m_helmConsole, equipment()});
+        if (freeHelm() && m_helmHud)
+            return m_helmConsole.covers(app, m_menu->pointer, {app, m_helmConsole, equipment()});
         if (showEngineMenu() && m_engineMenu.hit(app, engineLayout(app))) return true;
         const auto pads = helmPads(app);
-        if (pads.hit(app.input().mousePosition()) == Pause) return true;
+        const auto press = m_menu->pointer.press(app);
+        if ((press && pads.hit(*press) == Pause) || pads.hit(app.input().mousePosition()) == Pause) return true;
         for (const auto& finger : app.input().fingers())
             if (pads.hit(finger.position) != Count) return true;
         return false;
@@ -5293,6 +5295,7 @@ public:
             const bool wasPaused = m_menu->open;
             m_pressedPads.fill(false);
             const bool back = pauseRequested(c, active);
+            const auto& pointer = m_menu->pointer;
             const bool console = freeHelm() && m_helmHud;
             if (console && !wasPaused && !m_harbourMenu.open && !m_logbook.opened &&
                 (m_helmConsole.modal() || (active && !input.uiCapturesMouse()))) {
@@ -5300,13 +5303,13 @@ public:
                 const bool wasOpen = m_helmConsole.modal();
                 auto& hud = m_helmConsole;
                 const bool wasMap = hud.overlay == helm::Overlay::Map;
-                if (!wasMap) hud.input(c.app, {c.app, hud, gear}, gear, m_pressedPads, back);
+                if (!wasMap) hud.input(c.app, pointer, {c.app, hud, gear}, gear, m_pressedPads, back);
                 if (hud.overlay == helm::Overlay::Map) {
                     if (!wasMap) {
                         hud.scene = m_survey ? 0 : m_isles ? 1 : 2;
                         hud.page.navigate(c.app, hud.scene, m_boat.position, -glm::degrees(m_boat.yaw), hud.waypoint);
                     }
-                    hud.mapInput(c.app, {c.app, hud, gear}, back, float(frameDt));
+                    hud.mapInput(c.app, pointer, {c.app, hud, gear}, back, float(frameDt));
                 }
                 if (hud.modal() || (wasOpen && !m_pressedPads[ViewPad] && !m_pressedPads[Pause])) {
                     if (!wasOpen) {
@@ -5349,7 +5352,7 @@ public:
             }
             if (m_harbourMenu.open) {
                 camera = m_pauseView;
-                const auto route = m_harbourMenu.input(c.app, back);
+                const auto route = m_harbourMenu.input(c.app, pointer, back);
                 m_pressedPads.fill(false);
                 sectionTime = m_clock;
                 if (route) switchHarbour(*route);
@@ -5357,17 +5360,17 @@ public:
             }
             if (m_harbour && !m_rescue && !m_menu->open && active && !back &&
                 (m_pressedPads[Fleet] ||
-                 m_harbourMenu.requested(c.app, !console && !c.app.scripted() && !c.panelsVisible))) {
+                 m_harbourMenu.requested(c.app, pointer, !console && !c.app.scripted() && !c.panelsVisible))) {
                 m_harbourMenu.show(m_cruiseIndex);
                 m_pauseView = camera;
                 stopAudio(c.app.audio());
                 sectionTime = m_clock;
                 return;
             }
-            const bool pauseClick = !console && (chart ? !c.panelsVisible && m_strategy->menuPressed(c.app)
-                                                       : !input.mouseFromTouch() && !input.uiCapturesMouse() &&
-                                                             input.mousePressed(app::MouseButton::Left) &&
-                                                             helmPads(c.app).hit(input.mousePosition()) == Pause);
+            const auto press = pointer.press(c.app);
+            const bool pauseClick =
+                !console && (chart ? !c.panelsVisible && m_strategy->menuPressed(c.app)
+                                   : press && !input.uiCapturesMouse() && helmPads(c.app).hit(*press) == Pause);
             if (m_menu->open) {
                 camera = m_pauseView;
                 int minute = timeOfDay(), sky = m_sky;

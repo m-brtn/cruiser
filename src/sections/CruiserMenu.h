@@ -2,6 +2,7 @@
 
 #include "../MenuButtons.h"
 #include "../MenuMotion.h"
+#include "../MenuPointer.h"
 #include "DepartureWeather.h"
 #include "Livery.h"
 #include "TextureSizes.h"
@@ -246,6 +247,7 @@ class CruiserMenu {
             quench::log::warning("cruiser", "Texture filter: {}", r.error());
     }
 public:
+    MenuPointer pointer;
     MenuGlass glass;
     bool helmGlass = false;
     const MenuChart* helmMap = nullptr; // The helm owns the chart and its survey texture for this frame.

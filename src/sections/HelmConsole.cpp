@@ -238,11 +238,12 @@ void Console::release() {
     lever.reset();
 }
 
-bool Console::covers(const App& app, const Layout& l) const {
+bool Console::covers(const App& app, const MenuPointer& pointer, const Layout& l) const {
     if (modal() || mouse.pad != Count) return true;
     const auto over = [&](Point p) { return l.hit(p) != Count || l.panel.contains(p); };
     const auto& in = app.input();
-    if (!in.mouseFromTouch() && over(in.mousePosition())) return true;
+    const auto down = pointer.press(app);
+    if (down ? over(*down) : !in.mouseFromTouch() && over(in.mousePosition())) return true;
     for (const auto& g : grips)
         if (g.id) return true;
     for (const auto& f : in.fingers())
@@ -250,7 +251,8 @@ bool Console::covers(const App& app, const Layout& l) const {
     return false;
 }
 
-void Console::input(const App& app, const Layout& l, const Equipment& gear, Buttons& pressed, bool back) {
+void Console::input(const App& app, const MenuPointer& pointer, const Layout& l, const Equipment& gear,
+                    Buttons& pressed, bool back) {
     const auto& in = app.input();
     using Mouse = quench::app::MouseButton;
     const auto select = [&](Pad id) {
@@ -297,7 +299,7 @@ void Console::input(const App& app, const Layout& l, const Equipment& gear, Butt
                     if (l.toggles[i].contains(p)) *options[i] = chooseSwitch(l.toggles[i], l.u, p, *options[i]);
             }
         };
-        if (!in.mouseFromTouch() && in.mousePressed(Mouse::Left)) choose(in.mousePosition());
+        if (const auto down = pointer.press(app)) choose(*down);
         for (const auto& f : in.fingers())
             if (f.pressed) {
                 choose(f.position);
@@ -366,8 +368,19 @@ void Console::input(const App& app, const Layout& l, const Equipment& gear, Butt
             }
         }
     };
-    if (!in.mouseFromTouch() && (in.mouseDown(Mouse::Left) || in.mousePressed(Mouse::Left)))
-        use(mouse, in.mousePosition(), in.mousePressed(Mouse::Left));
+    // A whole drag and the next cursor motion can arrive between two frames.
+    if (pointer.cancelled(app)) mouse = {};
+    for (const auto& edge : pointer.edges(app)) {
+        if (modal()) break;
+        if (edge.down) {
+            use(mouse, edge.position, true);
+        } else {
+            if (mouse.pad == Wheel || mouse.pad == Lever) use(mouse, edge.position, false);
+            mouse = {};
+        }
+    }
+    if (!modal() && !in.mouseFromTouch() && in.mouseDown(Mouse::Left))
+        use(mouse, in.mousePosition(), false);
     else
         mouse = {};
     for (auto& g : grips) {
@@ -540,15 +553,14 @@ void Console::dialog(const Paint& p, const Layout& l, const Equipment& gear, Poi
     }
 }
 
-void Console::mapInput(App& app, const Layout& l, bool back, float dt) {
+void Console::mapInput(App& app, const MenuPointer& pointer, const Layout& l, bool back, float dt) {
     release();
     const auto& in = app.input();
     using Button = quench::app::GamepadButton;
     if (!page.layersOpen()) {
+        const auto down = pointer.press(app);
         const auto pressed = [&](Rect button) {
-            if (!in.mouseFromTouch() && in.mousePressed(quench::app::MouseButton::Left) &&
-                button.contains(in.mousePosition()))
-                return true;
+            if (down && button.contains(*down)) return true;
             return std::ranges::any_of(in.fingers(),
                                        [&](const auto& f) { return f.pressed && button.contains(f.position); });
         };
@@ -562,7 +574,7 @@ void Console::mapInput(App& app, const Layout& l, bool back, float dt) {
             return;
         }
     }
-    page.update(app, scene, 0, l.u, l.clear, l.close, l.tools, dt);
+    page.update(app, pointer, scene, 0, l.u, l.clear, l.close, l.tools, dt);
     waypoint = page.departure(scene);
 }
 

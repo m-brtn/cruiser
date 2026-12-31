@@ -32,6 +32,7 @@ public:
     MainMenu(DemoFlags flags, Launch launch);
 
     quench::Result<void> init(quench::app::App& app) override;
+    void event(quench::app::App& app, const SDL_Event& event) override;
     void fixedStep(quench::app::App& app, double dt) override;
     void update(quench::app::App& app, double frameDt) override;
     void ui(quench::app::App& app) override;

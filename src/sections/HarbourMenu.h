@@ -94,9 +94,9 @@ class HarbourMenu {
         return Rect::around({right - 70.f, a.width < 740 ? float(a.y) + 154.f : top}, {112, 42});
     }
 
-    static std::optional<V> press(const quench::app::Input& in) {
-        if (!in.mouseFromTouch() && in.mousePressed(quench::app::MouseButton::Left)) return in.mousePosition();
-        for (const auto& finger : in.fingers())
+    static std::optional<V> press(const App& app, const MenuPointer& pointer) {
+        if (const auto down = pointer.press(app)) return down;
+        for (const auto& finger : app.input().fingers())
             if (finger.pressed) return finger.position;
         return {};
     }
@@ -150,22 +150,23 @@ public:
         return i < 0 ? V(-1) : Layout(app, count).row(i).center();
     }
 
-    bool hit(const App& app, bool showButton = true) const {
+    bool hit(const App& app, const MenuPointer& pointer, bool showButton = true) const {
         if (open || !showButton) return open;
         const auto& in = app.input();
         const auto r = button(app);
-        if (!in.mouseFromTouch() && r.contains(in.mousePosition())) return true;
+        const auto down = pointer.press(app);
+        if (down ? r.contains(*down) : !in.mouseFromTouch() && r.contains(in.mousePosition())) return true;
         for (const auto& finger : in.fingers())
             if (r.contains(finger.position)) return true;
         return false;
     }
-    bool requested(const App& app, bool showButton = true) const {
+    bool requested(const App& app, const MenuPointer& pointer, bool showButton = true) const {
         const auto& in = app.input();
         if ((!in.uiCapturesKeyboard() && in.keyPressed(SDL_SCANCODE_B)) ||
             in.gamepadPressed(quench::app::GamepadButton::East))
             return true;
         if (!showButton || in.uiCapturesMouse()) return false;
-        const auto p = press(in);
+        const auto p = press(app, pointer);
         return p && button(app).contains(*p);
     }
     void show(int route) {
@@ -173,7 +174,7 @@ public:
         open = true;
     }
     // A choice closes the menu and returns its route. Escape and a tap outside cancel.
-    std::optional<int> input(const App& app, bool back) {
+    std::optional<int> input(const App& app, const MenuPointer& pointer, bool back) {
         const auto& in = app.input();
         const Layout layout(app, count);
         using enum quench::app::GamepadButton;
@@ -186,7 +187,7 @@ public:
         const int vertical = int(in.keyPressed(SDL_SCANCODE_DOWN) || in.gamepadPressed(DpadDown)) -
                              int(in.keyPressed(SDL_SCANCODE_UP) || in.gamepadPressed(DpadUp));
         focus = (focus + count + horizontal + vertical * layout.columns) % count;
-        if (auto p = press(in)) {
+        if (auto p = press(app, pointer)) {
             if (!layout.panel.contains(*p) || layout.close().contains(*p)) open = false;
             for (int i = 0; i < count; ++i) {
                 if (!layout.row(i).contains(*p)) continue;

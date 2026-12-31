@@ -1,6 +1,7 @@
 #pragma once
 
 #include "../MenuChart.h"
+#include "../MenuPointer.h"
 #include "HelmHeader.h"
 #include "HelmNavigation.h"
 #include "KitIcons.h"
@@ -107,9 +108,10 @@ struct Console : Keys {
     Grip mouse;
     bool chaseOnRelease = false;
     void release();
-    bool covers(const App& app, const Layout& l) const;
-    void input(const App& app, const Layout& l, const Equipment& gear, Buttons& pressed, bool back);
-    void mapInput(App& app, const Layout& l, bool back, float dt);
+    bool covers(const App& app, const MenuPointer& pointer, const Layout& l) const;
+    void input(const App& app, const MenuPointer& pointer, const Layout& l, const Equipment& gear, Buttons& pressed,
+               bool back);
+    void mapInput(App& app, const MenuPointer& pointer, const Layout& l, bool back, float dt);
     void mapControls(const Paint& p, const Layout& l, const Navigation& nav, std::string_view name, Point cursor) const;
     void controls(const Paint& p, const Layout& l, const Equipment& gear, const Buttons& pressed, Point cursor) const;
     void dialog(const Paint& p, const Layout& l, const Equipment& gear, Point cursor) const;

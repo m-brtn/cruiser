@@ -1,0 +1,55 @@
+# Each mouse_frame delivers press, release and the final pointer position before one update.
+wait .3
+# A drag across two buttons cancels even if the pointer returns to the first one.
+mouse_frame @boat @scene @boat
+wait .05
+expect menu_page == 0
+mouse_frame @scene @scene @boat
+wait .05
+expect menu_page == 2
+until map_ready == 1 60
+until menu_transition == 1 2
+expect map_picked == 0
+
+# Zoom away from the survey boundary. Each drag returns the cursor after release.
+click @zoom_in
+wait .05
+expect map_zoom > 1
+expect map_centred == 1
+mouse_frame @map_land @map_water @map_land
+wait .05
+expect map_centred == 0
+expect map_picked == 0
+capture panned.png
+mouse_frame @map_water @map_land @map_water
+wait .05
+expect map_centred == 1
+expect map_invalid == 0
+click @zoom_out
+wait .05
+expect map_zoom == 1
+
+# The cursor crosses onto land after the player selects open water.
+mouse_frame @map_water @map_water @map_land
+wait .05
+expect map_picked == 1
+expect map_invalid == 0
+mouse_frame @map_view @map_layers @map_view
+wait .05
+expect map_chart == 0
+expect map_layers_open == 0
+# Hover follows the final cursor position even when the click toggles the chart.
+mouse_frame @map_view @map_view @map_light
+wait .05
+expect map_chart == 1
+expect map_layers_open == 0
+expect map_light_label == 1
+mouse_frame @map_layers @map_layers @map_view
+wait .05
+expect map_layers_open == 1
+mouse_frame @layer_places @layer_places @layer_buoys
+wait .05
+expect map_places == 0
+expect map_buoys == 1
+capture layers.png
+quit

@@ -696,7 +696,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     # The main menu, which scripted runs skip without --menu.
     set(menu_tests menu menu_return menu_quit menu_pool menu_transition menu_touch menu_touch_landscape menu_settings menu_hdr menu_boats
                    menu_customize menu_conditions menu_pilot isles_pilot isles_pilot_rain
-                   menu_archipelago menu_map menu_layers menu_audio)
+                   menu_archipelago menu_map menu_layers menu_mouse_frame menu_audio)
     foreach(menu IN LISTS menu_tests)
         set(menu_window --window 960x540)
         if(menu STREQUAL "menu_touch")
@@ -797,7 +797,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     set_tests_properties(strategy_drive PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     file(STRINGS "${quench_SOURCE_DIR}/include/quench/water/Water.h" current_api REGEX "struct WaterCurrent")
     if(current_api)
-        foreach(hud water_hud_navigation water_hud_labels water_hud_touch water_hud_touch_portrait water_horn)
+        foreach(hud water_hud_navigation water_hud_labels water_hud_touch water_hud_touch_portrait water_mouse_frame water_horn)
             set(hud_window --window 1440x810)
             set(hud_script ${hud})
             if(hud MATCHES "touch")

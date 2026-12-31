@@ -9,11 +9,14 @@
 #include <demo_menu_shaders.h>
 
 #include <quench/app/Input.h>
+#include <quench/app/Scenario.h>
 #include <quench/core/Jobs.h>
 #include <quench/core/Log.h>
 #include <quench/gpu/CommandBuffer.h>
 #include <quench/gpu/Device.h>
 
+#include <SDL3/SDL_events.h>
+#include <SDL3/SDL_mouse.h>
 #include <SDL3/SDL_scancode.h>
 #include <SDL3/SDL_video.h>
 #include <imgui.h>
@@ -640,6 +643,11 @@ void MainMenu::applyMapControls() {
 
 void MainMenu::choose(App& app) {
     const app::Input& in = app.input();
+    const auto& pointer = m_graphics->pointer;
+    if (pointer.cancelled(app)) {
+        m_hover = m_held = m_part = -1;
+        m_scrubbing = m_dragList = false;
+    }
     if (m_page == Page::Scenes && (m_chart.layersOpen() || in.fingers().size() > 1)) {
         m_hover = m_held = -1;
         return;
@@ -712,14 +720,18 @@ void MainMenu::choose(App& app) {
     }
     if (!in.mouseFromTouch()) {
         const Point p = in.mousePosition();
-        if (m_scrubbing && in.mouseDown(app::MouseButton::Left)) scrub(p.x);
         if (!m_scrubbing && glm::length(in.mouseDelta()) > 0.f && !(m_page == Page::Scenes && m_chart.panning())) {
             m_keys = false;
             m_hover = under(p);
             select(m_hover);
         }
-        if (in.mousePressed(app::MouseButton::Left)) press(p);
-        if (in.mouseReleased(app::MouseButton::Left) && lift(p)) return;
+        for (const auto& edge : pointer.edges(app)) {
+            if (edge.down)
+                press(edge.position);
+            else if (lift(edge.position))
+                return;
+        }
+        if (m_scrubbing && in.mouseDown(app::MouseButton::Left)) scrub(p.x);
     }
     if (!in.fingers().empty()) {
         const app::Finger& f = in.fingers().front();
@@ -876,6 +888,13 @@ void MainMenu::warmFrame(App& app) {
               m_longest * 1000);
 }
 
+void MainMenu::event(App& app, const SDL_Event& event) {
+    if (m_state == State::Game)
+        m_game->event(app, event);
+    else if (m_state == State::Page)
+        m_graphics->pointer.record(app, event);
+}
+
 void MainMenu::fixedStep(App& app, double dt) {
     if (live()) m_game->fixedStep(app, dt);
 }
@@ -986,8 +1005,8 @@ void MainMenu::update(App& app, double frameDt) {
         }
         if (page != m_page) layout(app);
         if (m_page == Page::Scenes && page != Page::Conditions && m_state == State::Page) {
-            m_chart.update(app, m_preview, m_boat, m_unit, m_cards[kCustomizeRow], m_cards[kBackRow],
-                           {m_arrows[0].min, m_arrows[1].max}, dt);
+            m_chart.update(app, m_graphics->pointer, m_preview, m_boat, m_unit, m_cards[kCustomizeRow],
+                           m_cards[kBackRow], {m_arrows[0].min, m_arrows[1].max}, dt);
             if (m_chart.clicked) cue(app, Cue::Pop);
         }
         // Keep input on the original rectangles. Only the artwork moves.
@@ -1731,7 +1750,55 @@ std::optional<glm::vec2> MainMenu::scenarioPoint(std::string_view name) const {
 }
 
 app::ScenarioExec MainMenu::scenarioCommand(App& app, const app::ScenarioCommand& command) {
-    return m_state == State::Game ? m_game->scenarioCommand(app, command) : app::ScenarioExec::Unknown;
+    if (command.op != "mouse_frame")
+        return m_state == State::Game ? m_game->scenarioCommand(app, command) : app::ScenarioExec::Unknown;
+
+    // The usual scripted click spans two frames. Replay the events of one slow frame before update instead.
+    std::array<Point, 3> points;
+    if (command.args.size() != points.size()) {
+        log::error("scenario", "line {}: mouse_frame @press @release @after", command.line);
+        return app::ScenarioExec::Failed;
+    }
+    for (std::size_t i = 0; i < points.size(); ++i) {
+        const std::string_view name = command.args[i];
+        const auto point = name.starts_with('@') ? scenarioPoint(name.substr(1)) : std::nullopt;
+        if (!point) {
+            log::error("scenario", "line {}: unknown mouse point '{}'", command.line, name);
+            return app::ScenarioExec::Failed;
+        }
+        points[i] = *point;
+    }
+    const auto send = [&](const SDL_Event& e) {
+        app.input().handleEvent(e, float(app.windowWidth()), float(app.windowHeight()));
+        event(app, e);
+    };
+    const auto move = [&](Point at) {
+        const Point delta = at - app.input().mousePosition();
+        if (delta == Point(0)) return;
+        SDL_Event e{};
+        e.type = SDL_EVENT_MOUSE_MOTION;
+        e.motion.state = app.input().mouseDown(app::MouseButton::Left) ? SDL_BUTTON_LMASK : 0;
+        e.motion.x = at.x;
+        e.motion.y = at.y;
+        e.motion.xrel = delta.x;
+        e.motion.yrel = delta.y;
+        send(e);
+    };
+    const auto button = [&](Point at, bool down) {
+        move(at);
+        SDL_Event e{};
+        e.type = down ? SDL_EVENT_MOUSE_BUTTON_DOWN : SDL_EVENT_MOUSE_BUTTON_UP;
+        e.button.button = SDL_BUTTON_LEFT;
+        e.button.down = down;
+        e.button.clicks = 1;
+        e.button.x = at.x;
+        e.button.y = at.y;
+        send(e);
+    };
+    button(points[0], true);
+    button(points[1], false);
+    move(points[2]);
+    return app::ScenarioExec::Done;
 }
 
 std::string MainMenu::perfDetails(App& app) {

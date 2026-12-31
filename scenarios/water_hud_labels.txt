@@ -28,12 +28,22 @@ wait .12
 capture right.png
 expect d_hud_label_slot == 0
 expect d_hud_label_side == 0
-# Move to the edge, then back. Compare the clock, conditions and wind at different widths.
+# Move to the edge, then back. Compare the gaps with short and long readings.
 camera -42 10 18.5 18 2 -242
 wait .12
 capture edge.png
 camera 0 10 18.5 18 2 -242
+set wind_from 270
+set wind 5.7
+set time_of_day 7.8
+wait .1
+capture trades.png
+set wind_from 135
+set wind 12
+wait .1
+capture trades-nw.png
 set sky clear
+set wind 0
 set time_of_day 11.1833333
 wait .1
 capture calm.png
