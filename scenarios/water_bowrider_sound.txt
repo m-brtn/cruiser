@@ -39,15 +39,16 @@ expect audio_freq > 135
 expect audio_freq < 157
 expect d_audio_rms > .01
 capture lifted.png
-# With the leg clear, both directions leave the raised idle audible and the shaft still.
-mark prop_phase
+# With the leg clear, both directions leave the raised idle audible.
+# The lever never turns the shaft, only the slow drag of the gears does.
 down W
 wait 1.1
 expect boat_throttle > .9
 expect engine_tilt == 62
 expect engine_rpm > 740
 expect engine_rpm < 790
-expect d_prop_phase == 0
+expect gear_drag > 2
+expect gear_drag < 4.2
 expect prop_jet == 0
 audio_measure .6 125 170
 expect audio_freq > 135
@@ -60,7 +61,8 @@ expect boat_throttle < -.3
 expect engine_tilt == 62
 expect engine_rpm > 740
 expect engine_rpm < 790
-expect d_prop_phase == 0
+expect gear_drag > 2
+expect gear_drag < 4.2
 expect prop_jet == 0
 expect engine_heat > 0
 expect audio_voices == 3

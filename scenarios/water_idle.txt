@@ -62,7 +62,8 @@ wait .1
 expect idle_outlets == 0
 mark prop_phase
 wait .25
-expect d_prop_phase == 0
+# Out of the water the gears drag it along, see water_raised_idle.
+expect d_prop_phase > .05
 set engine_tilt 0
 wait .15
 expect idle_outlets == 1
