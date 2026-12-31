@@ -264,7 +264,8 @@ quench_add_game(cruiser
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/BoatShow.cpp src/MenuChart.cpp src/MenuButtons.cpp src/MenuGlass.cpp src/Slices.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
             src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/SaltwindYard.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
-            src/sections/WaterSection.cpp src/sections/PauseMenu.cpp src/sections/BayGulls.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp
+            src/sections/WaterSection.cpp src/sections/PauseMenu.cpp src/sections/HelmConsole.cpp
+            src/sections/BayGulls.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp
             src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
             src/sections/LastLightChart.cpp
             src/sections/SpitChart.cpp
@@ -624,6 +625,10 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_link_libraries(anchor_gear_tests PRIVATE quench_glm)
     add_test(NAME anchor_gear COMMAND anchor_gear_tests)
 
+    add_executable(marine_horn_tests tests/MarineHornTests.cpp)
+    target_include_directories(marine_horn_tests PRIVATE src/sections)
+    target_link_libraries(marine_horn_tests PRIVATE quench_audio quench_glm)
+    add_test(NAME marine_horn COMMAND marine_horn_tests)
     add_executable(wiper_sound_tests tests/WiperSoundTests.cpp)
     target_include_directories(wiper_sound_tests PRIVATE src/sections)
     target_link_libraries(wiper_sound_tests PRIVATE quench_audio quench_glm)
@@ -792,6 +797,22 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     set_tests_properties(strategy_drive PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     file(STRINGS "${quench_SOURCE_DIR}/include/quench/water/Water.h" current_api REGEX "struct WaterCurrent")
     if(current_api)
+        foreach(hud water_hud_navigation water_hud_touch water_hud_touch_portrait water_horn)
+            set(hud_window --window 1440x810)
+            set(hud_script ${hud})
+            if(hud MATCHES "touch")
+                set(hud_script water_hud_touch)
+                if(hud MATCHES "portrait")
+                    set(hud_window --mobile --window 390x844)
+                else()
+                    set(hud_window --mobile --window 844x390)
+                endif()
+            endif()
+            add_test(NAME ${hud} COMMAND cruiser --helm ${hud_window} --offscreen --no-settings
+                --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/${hud_script}.txt
+                --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${hud})
+            set_tests_properties(${hud} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+        endforeach()
         foreach(pause water_pause water_pause_touch water_pause_touch_portrait)
             set(pause_window --window 1280x720)
             set(pause_script water_pause)

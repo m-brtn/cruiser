@@ -1,5 +1,4 @@
-# The big cruiser's sliding roof under a thumb: its pad opens and shuts it from the chase view and from the wheel, and
-# only this boat has one.
+# Open the Sport Cruiser's sliding roof in chase view and close it from the wheel.
 section water
 set warm_engines 1
 windows off
@@ -16,8 +15,9 @@ set boat_z -520
 wait .3
 expect mobile == 1
 expect roof_hatch == 0
+touch @hud_systems
 capture shut.png
-# The trim row has to fit between the roof and the wheel.
+# The drive trim switches leave the roof alone.
 touch @helm_lower 2 0 55
 wait .8
 expect engine_tilt < -1
@@ -35,7 +35,9 @@ wait 6.2
 expect roof_hatch == 1
 expect roof_motor == 0
 capture open.png
+touch @hud_quick
 touch @helm_view
+expect hud_overlay == 0
 wait .3
 expect rider_view == 1
 touch @helm_roof

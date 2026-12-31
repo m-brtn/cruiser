@@ -155,6 +155,8 @@ public:
     // At a helm the sticks, triggers and navigation buttons belong to the vehicle and its own menus.
     // Tab can still explicitly give focus to the developer windows.
     virtual bool ownsGamepad() const { return false; }
+    // Reserve the vertical D-pad for equipment on boats with a horn.
+    virtual bool usesVerticalPad() const { return false; }
     virtual bool usesGKey() const { return false; }
     // Scenario values and `set NAME VALUE` commands of the section; false: unknown name or bad value.
     virtual std::optional<double> value(std::string_view name) const {

@@ -446,6 +446,20 @@ void DemoGame::update(App& app, double frameDt) {
 }
 
 void DemoGame::render(App& app, app::Frame& frame) {
+    const auto& menu = m_context->cruiserMenu;
+    const MenuChart* chart = menu && !menu->open ? menu->helmMap : nullptr;
+    if (menu && !menu->open && !menu->helmGlass && !chart && menu->glass.ready()) menu->glass.clear();
+    MenuGlass* glass = menu && (menu->glass.ready() || chart) ? &menu->glass : nullptr;
+    const auto target = glass ? glass->viewTarget(app.device(), frame) : frame.target;
+    if (chart) {
+        app::Frame view{frame.commands, target, frame.format, frame.width, frame.height, m_hdr.output(frame.output)};
+        if (glass->drawChart(app.device(), view, *chart)) {
+            glass->present(frame, target);
+            // The opaque survey covers the world. Discard its old motion history when sailing resumes.
+            m_cut = true;
+            return;
+        }
+    }
     Section& section = current();
     const float aspect = float(frame.width) / float(std::max(frame.height, 1u));
     const render::View view{.view = section.camera.view(),
@@ -465,12 +479,8 @@ void DemoGame::render(App& app, app::Frame& frame) {
         scene.setEnvironment(scaled);
     }
     if (currentReady()) section.prepare(*m_context, frame.commands);
-    const auto& menu = m_context->cruiserMenu;
-    if (menu && !menu->open && menu->glass.ready()) menu->glass.clear();
-    MenuGlass* glass = menu && menu->glass.ready() ? &menu->glass : nullptr;
-    const auto target = glass ? glass->pauseTarget(app.device(), frame) : frame.target;
     m_renderer->render(scene, view, frame.commands, target, m_hdr.output(section.output(frame.output)));
-    if (glass) glass->presentPause(frame, target);
+    if (glass) glass->present(frame, target);
     if (menu && m_renderer->settings().pathTracer && !graphicsSettings(section.settings).pathTracer)
         menu->checkPaths(m_renderer->effects());
     if (exposure != 1.0f) scene.setEnvironment(environment);

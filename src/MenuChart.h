@@ -53,7 +53,7 @@ private:
     std::array<bool, OverlayCount> visible{true, true, true};
     std::array<Rect, OverlayCount> rows{};
     Rect panel{};
-    bool panelOpen = false;
+    bool panelOpen = false, navigating = false;
     int rowFocus = 0, rowHeld = -1, buoyHovered = -1;
     void togglePanel(bool keyboard);
     void panelInput(const quench::app::Input& in);
@@ -78,6 +78,15 @@ public:
     bool validStart() const { return area >= 0 && clear(berth); }
     bool usingPad() const { return pad; }
     void edit(int scene, std::optional<Point> position);
+    // The helm shares the survey, gestures, layer controls and shader with Select Scene.
+    // In navigation the ship stays put. A pick changes only the waypoint.
+    void navigate(quench::app::App& app, int scene, Point ship, float heading, std::optional<Point> waypoint);
+    void clearWaypoint() {
+        if (navigating && area >= 0) picks[area].reset();
+    }
+    bool greatBay() const { return area == 0; }
+    float widthMetres() const { return window.x / scale; }
+    void prepareScene(quench::app::App& app, int scene);
     std::optional<Point> departure(int scene) const { return picks[scene]; }
     Point location(Point p) const { return project(p); }
     bool invalid() const { return rejectionLeft > 0; }

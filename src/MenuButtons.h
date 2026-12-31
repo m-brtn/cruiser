@@ -22,6 +22,13 @@ glm::vec2 buttonText(quench::ui::Canvas& c, glm::vec2 at, const quench::ui::Text
                      std::string_view label, float align = 0.f);
 void arrowIcon(quench::ui::Canvas& c, glm::vec2 at, float s, const quench::ui::Color& ink, float way = 1.f);
 
+// The two-value Settings selector, also used in the map and at the helm.
+quench::ui::Rect toggleTrack(quench::ui::Rect row, float u);
+void toggle(quench::ui::Canvas& c, quench::ui::Rect track, quench::ui::FontId font, bool on,
+            const MenuGlass* glass = nullptr);
+void stepButtons(quench::ui::Canvas& c, quench::ui::Rect track, const MenuGlass& glass, bool vertical, bool decrease,
+                 bool increase, glm::vec2 cursor);
+
 // One part per value, or two arrows on a narrow row.
 struct Option {
     quench::ui::Rect card;

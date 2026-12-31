@@ -1,4 +1,4 @@
-# The gate in the Jet 190's windscreen under a thumb: it has a pad of its own above the top's, in the chase view and at the wheel.
+# The Jet 190 has separate controls for the gate and the folding top in both views.
 section water
 windows off
 set helm 1
@@ -14,6 +14,7 @@ set boat_z -520
 wait .3
 expect mobile == 1
 expect gate == 0
+touch @hud_systems
 capture pads.png
 touch @helm_gate
 wait 2.2
@@ -23,12 +24,14 @@ expect bimini == 0
 capture upright.png
 wait 2.2
 expect gate == 1
-# The top's pad leaves the gate alone.
+# Unfolding the top leaves the gate alone.
 touch @helm_roof
 wait 1
 expect bimini_moving == 1
 expect gate_moving == 0
+touch @hud_quick
 touch @helm_view
+expect hud_overlay == 0
 wait .3
 expect rider_view == 1
 capture eyes.png

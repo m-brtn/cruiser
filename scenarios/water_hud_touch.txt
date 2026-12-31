@@ -1,0 +1,169 @@
+# The same thumb controls in both orientations, with three live engine readings.
+section water
+windows off
+set warm_engines 1
+set helm 1
+set cruise angler
+set boat_x -60
+set boat_z -520
+set boat_yaw 0
+set time_of_day 16.5
+until outboard_ready == 1 15
+wait .5
+expect mobile == 1
+expect engines_running == 3
+expect hud_mode == 0
+expect hud_overlay == 0
+expect hud_touch == 1
+expect motor_menu == 0
+capture full.png
+
+# Holding the lower right of the drag handle must not put the engines astern.
+touch @hud_grip 0 0 30
+expect boat_throttle == 0
+touch @hud_grip 0 -30 60
+expect boat_throttle > .19
+expect boat_throttle < .55
+wait .05
+expect hud_throttle == 0
+until boat_throttle < .005 1.5
+
+touch @hud_systems
+expect motor_menu == 1
+mark horn_starts
+touch @hud_horn 0 0 24
+expect d_horn_starts == 1
+expect ignition == 1
+capture systems.png
+touch @hud_systems
+expect motor_menu == 0
+
+# Short drags must give intermediate demand at the helm. The wheel springs back.
+touch @hud_lever 0 -16 96
+expect boat_throttle > .3
+expect boat_throttle < .94
+touch @hud_wheel 22 0 48
+expect boat_rudder > .23
+expect boat_rudder < .8
+wait .1
+expect hud_stick == 0
+expect boat_speed > .1
+capture running.png
+
+touch @hud_chart
+expect hud_overlay == 2
+until hud_chart_ready == 1 15
+expect hud_waypoint == 0
+mark hud_span
+touch @hud_zoom
+wait .06
+expect d_hud_span < 0
+touch @hud_waypoint
+wait .06
+expect hud_waypoint == 1
+wait .15
+capture chart.png
+touch @hud_relief
+wait .06
+expect hud_nautical == 1
+touch @hud_layers
+wait .06
+expect hud_layers == 1
+touch @hud_depths
+wait .06
+expect hud_depths == 0
+capture layers.png
+touch @hud_depths
+wait .06
+expect hud_depths == 1
+tap Escape
+expect hud_layers == 0
+expect hud_overlay == 2
+touch @hud_close
+expect hud_overlay == 0
+touch @hud_radar
+expect hud_overlay == 1
+capture radar.png
+touch @hud_close
+expect hud_waypoint == 1
+
+# The instruments themselves reopen the options, even with touch controls hidden.
+touch @hud_view
+expect hud_overlay == 3
+touch @hud_compact
+expect hud_mode == 1
+capture options.png
+touch @hud_close
+capture compact.png
+touch @hud_view
+touch @hud_minimal
+expect hud_mode == 2
+touch @hud_close
+capture minimal.png
+touch @hud_view
+touch @hud_toggle_markers
+expect hud_show_waypoint == 1
+touch @hud_toggle_radar
+touch @hud_toggle_chart
+touch @hud_toggle_touch
+touch @hud_close
+expect hud_markers == 0
+expect hud_show_waypoint == 1
+expect hud_radar == 0
+expect hud_chart == 0
+expect hud_touch == 0
+expect hud_waypoint == 1
+capture hidden.png
+
+# The chart and radar stay reachable through Quick actions with both shortcuts hidden.
+touch @hud_quick
+expect hud_overlay == 4
+capture quick.png
+touch @hud_chart
+expect hud_overlay == 2
+until hud_chart_ready == 1 15
+wait .12
+expect hud_waypoint == 1
+touch @hud_close
+touch @hud_quick
+touch @hud_radar
+expect hud_overlay == 1
+touch @hud_close
+expect hud_overlay == 0
+
+touch @hud_view
+expect hud_overlay == 3
+touch @hud_full
+expect hud_mode == 0
+expect hud_touch == 0
+touch @hud_toggle_touch
+touch @hud_toggle_chart
+touch @hud_toggle_radar
+touch @hud_toggle_markers
+expect hud_show_waypoint == 1
+touch @hud_close
+expect hud_touch == 1
+expect hud_chart == 1
+expect hud_radar == 1
+expect hud_markers == 1
+touch @hud_chart
+expect hud_overlay == 2
+until hud_chart_ready == 1 15
+expect hud_waypoint == 1
+touch @hud_clear
+expect hud_waypoint == 0
+touch @hud_close
+expect hud_overlay == 0
+expect pause_menu == 0
+set cruise cay172
+until plane_ready == 1 15
+wait .3
+capture joystick.png
+touch @hud_wheel 18 18 24
+wait .1
+expect hud_stick == 0
+touch @hud_quick
+touch @helm_view
+expect plane_cockpit == 1
+expect imgui_id_conflicts == 0
+quit

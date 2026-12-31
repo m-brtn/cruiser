@@ -1,4 +1,4 @@
-# The mooring pad appears only alongside. Holding it does not cast off.
+# The mooring switch appears only alongside. Holding it does not cast off.
 section isles
 windows off
 set cruise angler
@@ -16,6 +16,15 @@ set boat_yaw -90
 wait .45
 until bay_ready == 1 60
 expect yard_can_moor == 1
+touch @hud_chart
+expect hud_overlay == 2
+until hud_chart_ready == 1 30
+wait .1
+capture helm-chart.png
+touch @hud_close
+expect hud_overlay == 0
+expect yard_can_moor == 1
+touch @hud_systems
 capture make-fast.png
 touch @helm_moor 1 0 42
 wait .5

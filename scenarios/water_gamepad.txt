@@ -60,7 +60,12 @@ gamepad axis rightx 0
 gamepad axis leftx 0
 gamepad axis lefty 0
 gamepad axis righttrigger 0
-gamepad button rightstick tap
+# Holding the HUD modifier leaves the current view alone. A release without a chord restores chase.
+gamepad button rightstick down
+wait .08
+expect plane_cockpit == 1
+gamepad button rightstick up
+wait .05
 expect plane_cockpit == 0
 
 set cruise thunder

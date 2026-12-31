@@ -4,7 +4,7 @@ Cruiser: Saltbay is a coastal boating game built on [Quench 0.47.2](https://gith
 Cruise a [great bay](#great-bay) under wooded mountains, fly the Cay 172 over the ridges or direct the fleet from the chart.
 
 [Try the WebGPU boating demo](https://m-brtn.github.io/Quench/?--helm) ·
-[Play on macOS](#play-on-macos) · [Lifeline](#lifeline) · [Last Light](#last-light) · [Controller](#controller) · [What's new in 0.34.1](docs/releases/v0.34.1.md)
+[Play on macOS](#play-on-macos) · [Free cruise HUD](#free-cruise-hud) · [Lifeline](#lifeline) · [Last Light](#last-light) · [Controller](#controller) · [What's new in 0.34.1](docs/releases/v0.34.1.md)
 
 In the Quench web demo, hold **W** to accelerate and use **A/D** to turn.
 Watch the spray on the outside of the turn, then press **B** to compare the
@@ -442,8 +442,9 @@ shots play. The chart uses a short moving dissolve.
   Lift either finger to keep panning with the other. The wheel and the plus and minus on the right
   also zoom. The folded map switches
   between **Relief** and **Chart**. Hover over the lighthouse or a buoy for its name.
-  **Layers** or **L** opens a panel for points of interest, buoys and depth labels. The button stays
-  highlighted until you close the panel. Hiding a buoy leaves its clearance in force.
+  **Layers** or **L** opens a panel for points of interest, buoys and depth labels. Choose **Off** or **On**
+  directly or tap the row to switch. The button stays highlighted until you close the panel.
+  Hiding a buoy leaves its clearance in force.
   A rejected point shows a warning for 2.5 seconds and leaves the last valid departure in place.
   Click or tap open water to move the marker. Return to the home page to press **Start**.
   **Back** keeps the scene and point while you choose a craft or change settings.
@@ -485,8 +486,9 @@ buttons and selectors play Pop from Close 14. This includes **Back** and clicks 
 **Start** uses the sound of the page where you press it.
 
 [menu.hlsl](shaders/menu.hlsl) draws the background, progress bar and transition.
-In the studio, on the map and during pause, [MenuGlass](src/MenuGlass.cpp) blurs a copy of the current frame once for all
-the controls. The menu, map tools, controller guide and specifications let the filtered scene show through.
+In the studio, on the map, in the [Free cruise HUD](#free-cruise-hud) and during pause,
+[MenuGlass](src/MenuGlass.cpp) blurs a copy of the current frame once for all the controls.
+The menu, map tools, controller guide and specifications let the filtered scene show through.
 The fill and thin outline pick up the local colours of the map and the studio.
 The rounded edges bend the blurred image and catch light at opposing corners. The labels stay sharp.
 The arrows show their backgrounds on hover, press or keyboard focus. During loading the capsule bends the mint boundary and catches light along its rim.
@@ -495,7 +497,7 @@ The arrows show their backgrounds on hover, press or keyboard focus. During load
 loading in short steps between frames, while the pipelines compile on a worker (`gpu::Device::setCompileRunner`). A new
 graphics option goes into [CruiserMenu.h](src/sections/CruiserMenu.h) (`optionNames`, `optionValues`, `choices`, `chosen`
 and `choose`). Both menus then show it. The settings page has room for 14 (`MainMenu::kOptions`).
-Run `ctest --test-dir build/release -R "^(menu|water_pause)"` after a change.
+Run `ctest --test-dir build/release -R "^(menu|water_pause|water_hud)"` after a change.
 
 To package a release build, run `tools/package_macos.sh` from the repository
 root. It writes the app and ZIP to `dist/`, verifies the signature after
@@ -522,7 +524,8 @@ The launch option `--hdr off|auto|on` overrides the saved mode for that run.
 
 ### Pause menu
 
-Press **Esc** or **P**, or tap the pause button at the helm. The clock stops while you browse.
+Press **Esc** or **P**. In Free cruise, tap the three lines at the top right and choose
+**Pause menu** in **Quick actions**. The clock stops while you browse.
 
 - **Resume** continues from the same view. It has focus when the menu opens.
 - **Graphics** previews changes at the normal brightness of the scene.
@@ -929,9 +932,10 @@ for now. The nozzles stay in their boots, the meters read zero and the
 power and water connections stay closed. Fittings, spacing, light output
 and spread are visual estimates.
 
-Approach parallel, take the way off and press **K**, **A** on the
-gamepad or **TIE** on the touch screen. Three lines go to the bitts.
-Press the same button again (**CAST** on touch) to leave. Changing
+Approach parallel, take the way off and press **K** or **A** on the
+gamepad. In Free cruise you can also open **Systems** and choose
+**Mooring → Make fast**. Three lines go to the bitts.
+Press the same button again or choose **Cast off** to leave. Changing
 boats leaves the lines on. **R** returns the selected boat to her
 original anchorage.
 
@@ -1082,6 +1086,48 @@ CTest. It compares the contrast at the centre of the frame to both
 sides of the sight line. Look at the images as well, especially the
 faint masthead near 20 km.
 
+### Free cruise HUD
+
+Press **F2** to cycle through **Full**, **Compact** and **Minimal**. Click or tap the instruments
+at the bottom to choose a layout in **HUD view**. The cruise pauses while you choose.
+This works aboard the boats, in the [Cay 172](#fly-the-cay-172) and in the
+[Fastback GT](#drive-the-fastback-gt). On a phone you can switch **Touch controls** off here
+and tap the instruments again to bring them back. Strategy and Last Light keep their own controls.
+
+- On a boat, **Full** puts heading, time and conditions across the top. Read speed in knots,
+  depth in metres, helm to port or starboard and throttle along the bottom. In landscape you can
+  compare the RPM of each engine. On sailboats, watch the sheet angle and wind instead.
+  The game does not simulate fuel use.
+- **Compact** reduces the instruments and folds **Systems**. **Minimal** leaves just speed on the
+  lower boat display, a smaller live chart and a radar contact count. **F3** adds power demand, helm,
+  heel and speed in km/h, along with the live frame rate.
+- Press **M** or use the sliders icon on the right to open **Systems**. Use the heading to fold it
+  again. The switches depend on the craft and what's in reach. For example, **Mooring** appears
+  alongside a berth. The panel starts open in Full on desktop and folded on a phone.
+- The three lines at the top right open **Quick actions**. Choose **Change camera**, **HUD view**
+  or [**Pause menu**](#pause-menu). On a boat, **Map** and **Radar** work here even when
+  their shortcuts are hidden. Tap outside the panel or use **Esc** to close it.
+- On a phone, steer the boat with the wheel under your left thumb. Drag the wide handle on the
+  right above the white line for ahead or below it for astern. Release to coast.
+  Fold **Systems** to reach the chart or lever if the panel covers them.
+- In the home lagoon, the craft icon at the top left or **B** opens [Fleet](#harbour-fleet).
+
+On a boat, open **HUD view** to choose **Off** or **On** separately for **Boat labels**,
+**Waypoint**, **Radar** and **Chart**. In Full, labels show a name and distance with a line
+to the boat. Hiding the waypoint over the water keeps the point on the chart.
+
+The small chart and radar update as you travel. On a phone the chart and radar count sit near the top.
+Click or tap either to enlarge it and pause the cruise. The full-screen map uses the same
+**Relief**, **Chart** and **Layers** controls as [Select Scene](#main-menu). Drag to pan.
+Pinch, scroll or use **+** and **−** to zoom. Click or tap to place or move a waypoint.
+The line shows the direct distance. You still choose a course around shoals and steer the boat.
+**Clear waypoint** or **Backspace** removes the point. Choose **Back** to return to the helm.
+
+The [navigation check](scenarios/water_hud_navigation.txt) covers the layouts, overlays, waypoint,
+Fleet and pause. Run `water_hud_touch` and `water_hud_touch_portrait` for the
+[phone controls](scenarios/water_hud_touch.txt). The `water_hud` and `water_hud_portrait` checks
+include glare, night, spray, the car and the floatplane.
+
 ### Controller
 
 Free cruise and Last Light use the first connected SDL gamepad. The prompts
@@ -1094,7 +1140,10 @@ menus, **A** to confirm and **B** to go back.
 | At the helm | **RT** ahead, **LT** astern, left stick to steer. Release both triggers to coast. |
 | Saltwind yard | **A** makes fast at a free berth or casts off. |
 | Boat ignition | Press the left stick to stop or start the engines. Release both triggers before starting. |
-| Camera | **Y** cycles views. Look around with the right stick. Press it to restore the chase camera. D-pad up and down zoom in chase view. |
+| Camera | **Y** cycles views. Look around with the right stick. Press it to restore the chase camera. Zoom with D-pad up and down. On Free cruise boats with a horn, hold the right stick button while zooming. |
+| [Boat horns](#boat-horns) | In Free cruise, hold D-pad down to sound the horn. D-pad up still sets the wipers where fitted. |
+| Free cruise HUD | Hold the right stick button and press D-pad left to cycle layouts or D-pad right to open the boat chart. |
+| Free cruise map | Pan with the left stick and zoom with the triggers. **Y** changes view and **X** opens Layers. With Layers closed, **A** marks a waypoint, D-pad down clears it and **B** returns to the helm. |
 | Free cruise | **B** opens Fleet in the home bay. **Back / View** opens Last Light. |
 | Last Light | D-pad left and right select the call. **A** starts it. **X** calls the flare, focuses the searchlight or switches the aerial lens. Pan the finder with the right stick. |
 | Results | **X** opens the voyage log. **A** plays or pauses it. D-pad left and right step five seconds. **B** closes the log. |
@@ -1121,7 +1170,7 @@ Use `--angler`, `--pilot` or `--squall` to take the Angler, the Gale 38 or the S
 A dedicated Angler preview built with `-DCRUISER_START=angler` starts there
 with no command-line arguments. All normal launch options remain available.
 
-Press **B** or tap **Fleet** to pause and choose another craft. Click or tap a row,
+Press **B** or tap the craft at the top left to open **Fleet** and pause. Click or tap a row,
 or use the arrow keys and **Enter**. A check mark identifies your current craft.
 **Esc**, **B** or a tap outside the menu cancels the choice.
 
@@ -1149,7 +1198,7 @@ eyes, behind the wheel, the bars or the tiller. The camera moves with
 acceleration and waves and looks into turns. Press **V** again for a wider
 overview on the centreline, further back and steady on the deck, with the
 controls and the water ahead. Continue to the next helm on Gale 38. After the last overview you return outside. **C** goes
-straight to chase. Use **Y** on a gamepad or the view button on a touchscreen
+straight to chase. Use **Y** on a gamepad or **Quick actions → Change camera** on a touchscreen
 to cycle views. Thunder has no cabin and one camera, on the roof.
 Check the views of the whole fleet with `water_seats`.
 
@@ -1167,7 +1216,7 @@ The game estimates brightness and dims the screens automatically as the sun drop
 the horizon to 8° below it. The lamp switches are independent.
 
 The roof over the Sport Cruiser's helm opens. Press **G** from the chase view or at the
-wheel, or tap **ROOF** on a touch screen. Shut, the panel of tinted glass lies in its opening,
+wheel, or tap **Systems → Sliding roof**. Shut, the panel of tinted glass lies in its opening,
 level with the roof. Four carriages first raise it 22 mm, the aft edge ahead of the front one,
 then it slides aft on two rails. All of it takes about six seconds. Press again to send it
 back, also on its way. Shut, it lets 15% of the light into the cabin. Check it with
@@ -1200,7 +1249,7 @@ back, also on its way. Shut, it lets 15% of the light into the cabin. Check it w
   times a second on the bridges and Angler, and the needles move smoothly.
   Thrust does not depend on any of this. The sizes are estimates, see
   `src/sections/EngineRevs.h`.
-- All charts stay north-up. They cover 300 metres either side of centre, 200 on
+- The charts on the physical instruments stay north-up. They cover 300 metres either side of centre, 200 on
   the smaller displays of Bowrider and Gale 38.
   They sample the same seabed used for grounding. The depth reading includes
   wave elevation. The display print and seat sheet are shared across levels.
@@ -1230,7 +1279,7 @@ are delivering. Turbo builds as the hull comes onto plane and eases off
 at hard steering lock. As speed builds, the chase camera moves back and
 widens the field of view. Release Shift to ease back to normal power, or
 release the throttle to coast. The peripheral blur fades with the pullback.
-Press or tap **V** for a camera on the front lip of the roof. It stays
+Press **V** or tap **Quick actions → Change camera** for a view from the front lip of the roof. It stays
 fixed to the boat while the field of view opens under boost. **C** restores
 the chase view.
 The effect is exclusive to Thunder. The [Saltwind model](assets_src/vessels/CREDITS.md)
@@ -1248,7 +1297,7 @@ The radio call sign **Port 867** uses the service marking and the hull number.
 Leave the levers in neutral and press **I** to start both engines.
 **W / S** moves both throttles together. **A / D**
 turns the rudders behind the screws. The shafts are fixed and short: both screws stand close under the transom. Use **V**, gamepad **Y**
-or the touch view button to cycle through these positions.
+or **Quick actions → Change camera** to cycle through these positions.
 
 | View | Position | Sound |
 | --- | --- | --- |
@@ -1275,7 +1324,7 @@ Each microphone lead hangs from its own clip and plug. The two leads respond ind
 to the motion at their mounts. **O** steps the three wipers through interval, low, high and off, on a gamepad D-pad up,
 from either helm. They clear [the water on the front windows](#water-on-the-windscreen).
 
-**N** switches the pair of searchlights on the wheelhouse roof, on a gamepad D-pad right, on a touch screen **LIGHT**. They work by day
+**N**, D-pad right or **Systems → Searchlight** switches the pair of searchlights on the wheelhouse roof. They work by day
 too, and in haze their beams show in the air. At night four floodlights light the foredeck and the after deck, and downlights,
 a dome lamp and step lights the cabin. In the game both searchlights look ahead and hold the water before the bow. A real pair turns by
 remote control, each on its own. The light of the forward floodlights starts at the edge of the brow instead of the lens, since it casts no shadows. The
@@ -1379,11 +1428,11 @@ Squall 33 is a rigid inflatable from the Saltwind yard: a deep hull inside a bla
 front of it and two Saltwind 400 outboards. She reaches about 56 knots with the engines right down and 61 trimmed out by
 10°, and it takes her about half a minute.
 
-- **G** slides the roof hatch, on a gamepad **X**. The bar under the lid turns, the lid lifts to its vent and runs aft.
+- **G**, gamepad **X** or **Systems → Roof hatch** slides the roof hatch. The bar under the lid turns, the lid lifts to its vent and runs aft.
   The sound follows the lid. Listen for a muted knock at the open stops and a firmer one when the lid seats on closing.
   Press again partway through and the sound changes direction with the hatch.
-- **N** switches the searchlight on the roof, on a gamepad D-pad right. In haze its beam shows in the air.
-- **X** lets go the anchor and hauls it in, on a gamepad D-pad left. The anchor falls by its own weight and takes the chain
+- **N**, D-pad right or **Systems → Searchlight** switches the searchlight on the roof. In haze its beam shows in the air.
+- **X**, D-pad left or **Systems → Anchor** lets go the anchor and hauls it in. The anchor falls by its own weight and takes the chain
   with it, and the clutch of the windlass keeps it from running away. It splashes, turns in the water, lands, and the chain
   comes down on the bed behind it until about four times the depth is out. The plough turns onto its point and digs in when
   the boat pulls. She lies to the chain with one white light all round and [swings in the wind](#wind-on-the-boats). The engines give a gentle push at most. The gear
@@ -1392,7 +1441,7 @@ front of it and two Saltwind 400 outboards. She reaches about 56 knots with the 
   Listen at the bow as the windlass takes up slack, lifts the plough and seats it on the roller.
   The [recordings](assets_src/sounds/CREDITS.md#squall-33-windlass-and-chain) keep their original pitch.
   Longer runs repeat the middle of each recording. The sound follows the wheel through the fall, the slack and a reversal.
-- **E** and **Q** trim and tilt both engines, from 6° under to 64°. The displays and the line on screen read [0 to 25](#raise-the-outboards).
+- **E** and **Q** trim and tilt both engines, from 6° under to 64°. The displays and **Systems → Tilt** read [0 to 25](#raise-the-outboards).
 - The four displays at the helm are live: the chart, the revs of either engine, speed, depth, heading and the clock. The
   counter overhead shows the chain that is out.
 - The aerials whip and the short lead of the radio sways a little as the boat moves. Angler and Sport Cruiser share the aerial motion.
@@ -1619,13 +1668,13 @@ In Free cruise you board with the engines off. This includes the sailing auxilia
 after a reset (**R**), a new cruise (**F**) or a transfer through **Fleet** (**B**), even when
 you return to a boat you left running. Thunder keeps its original controls.
 
-Open **Engine** or **Engines** in the helm HUD and switch **Ignition** on or off. Click the heading
-again to fold the panel. On Bowrider and Angler, hold **Lower** or **Raise** and read the angle as
-the engines move. On Sport Cruiser, use **In** and **Out** for drive trim. Release to stop partway,
-or press twice for a full stroke. The trim controls appear only on boats that have them.
+Press **I**, press the **left stick** or open **Systems** and use the engine switch.
+Its label identifies the installation, for example **Outboards ×3** on Angler or **Auxiliary**
+on a sailing boat. One switch works the whole bank. On boats with powered **Tilt** or **Trim**,
+hold an arrow in the same panel to move the drives. Release to stop partway or press twice
+for a full stroke. Check the panel with `water_engine_menu`, `water_engine_menu_touch` and
+`water_engine_menu_touch_portrait`.
 
-You can also press **I**, click the **left stick** or tap **STOP** or **START**. One switch works the whole
-boat, including all three outboards on Angler. On a sailing boat it works the auxiliary.
 To start, release the throttle to neutral. On outboards, keep all cooling water intakes submerged.
 The batteries still run the instruments and the trim pump with the engines off. A moving boat coasts.
 
@@ -1654,13 +1703,13 @@ The three engines of **Angler**, the two of **Squall 33** and the single one of 
 | --- | --- | --- |
 | Keyboard | **E** | **Q** |
 | Gamepad | **RB** | **LB** |
-| Touch | **UP** | **DN** |
+| **Systems → Tilt** | Up arrow | Down arrow |
 
 Hold to move them and let go to stop anywhere. Press twice quickly and they run to the stop by themselves. Any press
 ends that. The whole way takes about ten seconds: slowly over the first 20 degrees, twice as fast above them.
 
-The line on screen and the **Engines** panel read like a Mercury gauge. **0** is right down, **10** is the end of the trim
-range and **25** the upper stop. Above 10 the line says **Trailer**. The scale has no unit and is the same on all three boats.
+The **Tilt** reading follows a Mercury gauge. **0** is right down, **10** is the end of the trim
+range and **25** the upper stop. The scale has no unit and is the same on all three boats.
 
 - **Up to 20°**, or 10 on the gauge, is trim. The engines give full power. In calm water the bow rises a little with each
   step and the boat loses some speed at the end of the range.
@@ -1705,7 +1754,7 @@ Check throttle response with `water_raised_throttle` and `water_dry_prop`. The s
 
 ### Trim and heel under way
 
-On **Sport Cruiser**, **E / Q**, **RB / LB** or **UP / DN** trim both stern drives out or in together.
+On **Sport Cruiser**, **E / Q**, **RB / LB** or the up and down arrows in **Systems → Trim** move both stern drives out or in together.
 The display shows the angle from level with its sign, as
 [Volvo Penta's instrument](https://www.manualslib.com/manual/945581/Volvo-Penta-D4.html?page=60) does. The boat starts at 0°
 and remembers the angle while moored. The running range is −5° to +6°. The lower stop for this transom and the rate of
@@ -1904,7 +1953,7 @@ Sport Cruiser has one curved windscreen, 2.9 m wide, and long side windows. Her 
 followed on a chart bent with it, so a stream keeps its width and its way down from the middle to the corner. Two pantograph
 wipers stand mirrored at the outer posts and meet by the middle line. Each blade is a metre long and has three jointed lengths
 that follow the curve. A narrow strip in the middle and the upper corners stay unwiped, as on a real one. **O** or D-pad up sets
-their pace, on a phone the **WIPE** pad.
+their pace. In Free cruise, tap **Systems → Wipers** to cycle through the same settings.
 
 Gale 38 has it on twelve panes: three windows across the wheelhouse, each with a wiper, four to a side and the low glass before the
 open helm above. The front windows lean forward under a brow. At rest rain passes them, from some ten knots on it comes in, and the air
@@ -2015,10 +2064,10 @@ Bowrider leans by the same rule: about 18 degrees as a hard turn begins at full 
 of the wheel. Check it with `ctest --preset release -R water_heel_bowrider --output-on-failure`.
 
 **G** opens the centre pane of her windscreen and clears the way to the bow, from the chase view or at the wheel. On a touch
-screen it is **GATE**. Two latches turn a quarter, the pane swings forward over the port side, lands on two rubber buffers and
+screen use **Systems → Windscreen gate**. Two latches turn a quarter, the pane swings forward over the port side, lands on two rubber buffers and
 snaps into its catch. It takes four seconds each way, and another press turns it round. She keeps it as you left it when you take
 another boat. The owner's manuals of such boats ask for a [secured windscreen under way](https://www.manualslib.com/manual/3903274/Yamaha-Ar190.html?page=68).
-The game leaves that to you, but the line over the speed turns amber. The times and the last angle of 179 degrees are estimates.
+The game leaves that to you and shows an amber warning above the instruments. The times and the last angle of 179 degrees are estimates.
 The latches click softly at their stops. The pane swings silently and lands on the buffers when opening or against
 the gasket when closing. If you reverse the motion, the other recording takes over where the pane is.
 Check it with `water_gate`, `water_gate_touch`, `water_gate_fleet`,
@@ -2045,25 +2094,24 @@ with about two thirds of their thrust ahead. Check it with
 
 For scripted captures, `set helm_hud 0` hides the instrument overlay and
 touch controls while keeping helm input, camera tracking and hull motion.
-Use `set helm_hud 1` to restore them. The map and pause menu are independent.
-In Strategy the switch works once you fly or drive the craft yourself.
-The `water_hud` and `water_hud_portrait` checks exercise glare, night, spray,
-the car and the floatplane. The two `strategy_flight_hud` checks follow an
+Use `set helm_hud 1` to restore them. The pause menu stays available.
+In Strategy the switch applies to manual flight and driving. It leaves the strategy map alone.
+See [Free cruise HUD](#free-cruise-hud) for the display checks.
+The two `strategy_flight_hud` checks follow an
 active mission into the cockpit and back. They include a touch near the
 stick, a change of craft, both zoom keys and the map. Projected rescue
 labels avoid the visible controls and point back at their contacts.
 
 The rig starts up with automatic trim. You can sail with the auxiliary off.
-For motor sailing, press **I** in neutral and hold **W**. Press **G** to lower the sails
-and use the auxiliary alone. At the helm the
-small readout shows speed through the water (knots and km/h), heading and
-a power line with a tiller mark while steering. **REV** follows actual motion
-astern. **F3** adds power demand, helm and heel. A strong heel also triggers
-a warning in the compact view. With sails the display adds rig status and the
-actual main angle / permitted maximum in degrees. On touch screens use LOW / UP for the sails and IN / OUT for trim.
+For motor sailing, press **I** in neutral and hold **W**. Press **G** or tap **Systems → Sails**
+to lower the sails and use the auxiliary alone. On a phone, use the arrows above the wheel to
+trim in or ease out. **Sheet** shows the main angle and permitted maximum in degrees,
+or **Down** with the sails lowered. **Astern** follows actual motion through the water.
+**F3** adds auxiliary power demand, helm, heel and speed in km/h.
+A strong heel also triggers a warning in the compact view.
 Try a turn across the wind. Watch the main and jib flatten and fill on the
 new tack. Heading into the wind takes the drive out of the sails and lets
-their free edges flutter. The helm shows **[G] LOWER** or **[G] RAISE**.
+their free edges flutter.
 
 Mistral carries a Rivaro 8 XL to port of its rudder. Moana carries a Rivaro 6 XL
 between the hulls. Both motors stay lowered. Orbit below the surface to see
@@ -2086,7 +2134,7 @@ With a jet, steering authority depends on flow. Jet 190 loses some speed
 climbing a wave and dampens pitching while the hull is in contact with water.
 As the boat planes, the outside chine takes more of the load. The hull
 banks into a turn and changes sides as the yaw rate reverses.
-On **Jet 190**, press or tap **V** to sit at the wheel. The camera follows
+On **Jet 190**, press **V** or tap **Quick actions → Change camera** to sit at the wheel. The camera follows
 hull roll, shifts with acceleration at the seat and looks into the turn.
 The left needle reads speed in knots and the middle one shows pump speed
 as a percentage of maximum. The fuel reading is fixed. Press **V** again
@@ -2094,7 +2142,7 @@ for the wide view, where the lever moves with the throttle. **C** returns
 directly to chase view. Look aft to see how the tower feet sit on the
 gunwales. The pinned arch stays locked in the running position.
 
-**G** unfolds the top of the Jet 190, from the chase view or at the wheel. On a touch screen it is **TOP**.
+**G** unfolds the top of the Jet 190, from the chase view or at the wheel. On a touch screen use **Systems → Bimini top**.
 Furled, it is a roll on the main bow under the arch. The front bow swings forward on its clamps and draws the canvas off
 the roll, the middle bow slides along it in two jaws, then the main bow leans aft on two telescopic props until the
 canvas is taut. All of it takes about seven seconds. Press again to send it back, also on its way. It stays as it is
@@ -2102,7 +2150,7 @@ under way, and other boats left at anchor keep theirs. Each way has its own reco
 mind fades into the other one where the top is. The canvas is navy acrylic, with its panels, hems and stitching in one
 sheet of maps. Check it with `water_bimini`, `water_bimini_touch`, `water_bimini_fleet` and `bimini_top`.
 
-**H** opens the centre pane of her windscreen, **RB** on a gamepad and a second **GATE** pad above **TOP** on a touch screen.
+**H**, gamepad **RB** or **Systems → Windscreen gate** opens the centre pane of her windscreen.
 It is the [Bowrider's gate](#jet-propulsion-and-sailing) on her own posts: the same latches, four seconds and sound. The
 pane passes 32 cm under the top wherever that is on its way, so both can move at once. Yamaha's
 [AR190](https://www.manualslib.com/manual/3903274/Yamaha-Ar190.html?page=68), her prototype, holds the open pane with a strap to
@@ -2128,7 +2176,7 @@ The motor yacht shows a masthead light and a sternlight under way and the all-ro
 Simplified: Thunder has no masthead light in its model. Moana's masthead lamp also serves as the anchor light. Check the lamps with
 `ctest --preset release -R 'boat_lamps|water_lamps' --output-on-failure`.
 
-On **Spark 90** (Skipper), press or tap **V** once for the rider's view over
+On **Spark 90** (Skipper), press **V** or tap **Quick actions → Change camera** once for the rider's view over
 the bars, twice for the overview and again to return to chase view.
 **W** pulls the short right throttle trigger. **S** pulls the longer left
 brake and reverse lever. Watch the deck-mounted LCD as you release the throttle.
@@ -2160,8 +2208,9 @@ Select **Fastback GT** after **Cay 172** or launch `./build/release/cruiser --fa
 | R / F | Reset at the quay / return to Day |
 
 The two white lamps follow reverse gear. The six red blades and the centre
-strip brighten when braking. The instrument panel shows km/h, gear and RPM.
-On touch screens use the arrow pads. Press both pedals for the handbrake.
+strip brighten when braking. The Full display shows km/h, gear and RPM.
+**F3** adds steering and slip. On a phone, steer with the left arrows and use
+the right arrows as pedals. Press both pedals for the handbrake.
 
 The chassis uses Jolt suspension and steering, rear drive with a limited-slip
 differential and a six-speed automatic. Street collisions use raised sidewalk
@@ -2171,6 +2220,22 @@ props are passable. The ground is a simplified town and avenue roadbed.
 See [vehicle assets](assets_src/vehicles/CREDITS.md) for the Blender source.
 Run `ctest --preset release -R 'fastback_physics|water_fastback' --output-on-failure`
 to check steering, load transfer, braking, real street travel and route changes.
+
+### Boat horns
+
+In Free cruise, hold **J**, D-pad down or **Systems → Horn** for as long as you want the
+blast to last. A tap gives a short blast. The switch works with the engines off on all ten
+boats equipped with a horn. Spark 90 has none. Pausing or changing craft stops the sound.
+
+The [horns](src/sections/MarineHorn.h) use Saltwind's [live generator](assets_src/sounds/CREDITS.md#marine-horns) and
+[ten profiles](src/sections/saltwind/horns/Fleet.h) unchanged. Try Sport Cruiser's pair
+of electric trumpets, the compressor on Squall 33 and the gas horn on a sailboat.
+Each press works the same horn, even if the previous blast is still dying away.
+
+For now the sound follows the first helm. The actual mounting points still need to be
+checked in Saltwind. Loudness, range and the reduction inside a cabin are estimates.
+The `marine_horn` and [`water_horn`](scenarios/water_horn.txt) checks cover the profiles
+and playback. Listening comparisons aboard each boat and at a distance are still open.
 
 ### Listen to the fleet
 
@@ -2340,8 +2405,9 @@ checks each drive when only Angler's deeper centre propeller touches the water.
 Choose **Cay 172** from [Fleet](#harbour-fleet) to board in the bay. For the
 flight preset, select **Cay 172** after **Yacht** or run `./build/release/cruiser --cay172`.
 In Free cruise and standalone flight the parked plane starts with the engine off.
-Press **I**, press the **left stick** or tap the **ignition button** to start or stop it
-on the water or in flight. Strategy's automatic pilot and missions that begin airborne
+Press **I** or the **left stick** to start or stop it on the water or in flight.
+On a phone use **Systems → Engine** in Free cruise or the ignition button in Fly.
+Strategy's automatic pilot and missions that begin airborne
 start with the engine running.
 
 One game control combines mixture, ignition and starter. From rest, the engine fires after
@@ -2402,12 +2468,18 @@ The paired landing and taxi lamps illuminate the approach at dusk and at night.
 | V / C | Pilot’s eyes, cabin overview, then outside / straight to chase view |
 | R / F | Reset the aircraft / next vehicle in Free cruise |
 
-On touch screens in Fly and Free cruise, hold **T− / T+** on the left for power.
-The arrows below bank the plane. On the right, hold either side of **‹ RUD ›**
-for left or right rudder. The upper **DN** button lowers the nose. The lower **UP**
-button raises it. Tap **FLP** to cycle the flaps and **V** to switch views.
-The flight display shows knots, heading, altitude in feet, climb in feet per
-minute and flight state. **F3** adds RPM, flaps, power and airborne readings. In the cockpit the lowest radio shows
+On a phone in Free cruise, bank with the round joystick on the left. Pull down to raise the nose or push up
+to lower it. Drag the right handle for power and release to hold the setting. Open **Systems**
+for **Rudder** and **Flaps**. Tap **Quick actions → Change camera** to change views. In Full, the horizon moves
+with pitch and bank between speed in knots and altitude in feet. The panel also shows bank,
+climb in feet per minute and a separate strip for RPM, flaps and power. **F3** adds angle of
+attack and load factor in flight.
+
+In Strategy's **Fly** view, hold **T− / T+** for power. The arrows below bank the plane.
+Hold either side of **‹ RUD ›** for rudder. **DN** lowers the nose and **UP** raises it.
+Tap **FLP** to cycle the flaps and use the view button to switch cameras.
+
+In the cockpit the lowest radio shows
 the distance, speed and time to Saltbay in Free cruise or to the boat in Fly. The pointer of
 the radio compass turns towards the same station and the radio above it times the flight.
 Lamps in the instruments and behind the legends come up at dusk.

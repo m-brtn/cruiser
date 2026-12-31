@@ -43,7 +43,10 @@
 #if CRUISER_PAGES
 #include "CoastPages.h"
 #endif
+#include "AnchorWater.h"
+#include "AtAnchor.h"
 #include "BayGrass.h"
+#include "BayGulls.h"
 #include "BayShowers.h"
 #include "BayStands.h"
 #include "BaySummits.h"
@@ -53,12 +56,9 @@
 #include "CruiserEnamel.h"
 #include "CruiserMenu.h"
 #include "DeckCamera.h"
-#include "PilotHead.h"
 #include "Demo.h"
 #include "DriveWash.h"
 #include "DryTransom.h"
-#include "YardSeabed.h"
-#include "BayGulls.h"
 #include "EngineMenu.h"
 #include "EngineRevs.h"
 #include "EngineStartDelay.h"
@@ -72,11 +72,12 @@
 #include "HarbourBoat.h"
 #include "HarbourMenu.h"
 #include "Hardwood.h"
+#include "HelmConsole.h"
 #include "HelmDisplay.h"
+#include "HelmMeters.h"
 #include "HullWind.h"
-#include "AnchorWater.h"
-#include "AtAnchor.h"
 #include "IdleWater.h"
+#include "InboardSound.h"
 #include "KeeperHouse.h"
 #include "KeyWoods.h"
 #include "Lanyard.h"
@@ -86,21 +87,22 @@
 #include "LastLightRadio.h"
 #include "LastLightSignal.h"
 #include "LightStation.h"
+#include "MarineHorn.h"
 #include "OutKeys.h"
-#include "InboardSound.h"
 #include "OutboardMotorSound.h"
 #include "OutboardSound.h"
 #include "Pier.h"
+#include "PilotHead.h"
 #include "QuayCafe.h"
 #include "RoofHatchSound.h"
 #include "RoofPanel.h"
 #include "SaltwindYard.h"
 #include "ScreenGate.h"
 #include "ScreenGateSound.h"
+#include "SeaLight.h"
 #include "ShoreShadows.h"
 #include "SpitChart.h"
 #include "SpitWeather.h"
-#include "SeaLight.h"
 #include "StrandKey.h"
 #include "StrategyControls.h"
 #include "StrategyFoam.h"
@@ -111,6 +113,7 @@
 #include "TwinDrive.h"
 #include "VehicleAudio.h"
 #include "YachtRide.h"
+#include "YardSeabed.h"
 
 #if __has_include(<quench/SimulationLod.h>)
 #define CRUISER_SIM_LOD 1
@@ -772,7 +775,7 @@ struct VesselMotion {
     glm::vec3 m_waveRate{};
 };
 
-class WaterSection final : public Section, private VesselMotion {
+class WaterSection final : public Section, private VesselMotion, private helm::Keys {
 #ifdef CRUISER_STUDIO
     friend class studio::Director;
     studio::Director m_director;
@@ -3844,6 +3847,7 @@ public:
         m_riderView = 0;
         m_cockpit = false;
         m_engineMenu.release();
+        m_helmConsole.release();
         m_pressedPads.fill(false);
         camera.pitch = std::max(camera.pitch, camera.clearancePitch);
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
@@ -3914,7 +3918,7 @@ public:
         };
         if (m_releaseFlightKeys) m_releaseFlightKeys = moving();
         // Let the usual pause menu own the camera until Resume, including its live graphics preview.
-        if (m_menu->open) return false;
+        if (m_menu->open || m_helmConsole.modal()) return false;
         if (!c.sceneInput || ImGui::GetIO().WantTextInput) return m_freeFlight.has_value();
         const bool toggle = input.keyPressed(SDL_SCANCODE_U);
         if ((toggle || m_freeFlight) && !m_freeze && pauseRequested(c, true)) return false;
@@ -4221,13 +4225,14 @@ public:
 
     bool manualStrategy() const { return m_strategy && m_strategy->manualControl(); }
     bool ownsGamepad() const override { return m_helm && !m_strategy; }
+    bool usesVerticalPad() const override { return freeHelm() && MarineHorn::available(m_cruiseIndex); }
     bool usesGKey() const override {
         return (m_helm || manualStrategy()) && (m_craft.rigged() || hasHatch());
     }
     bool ownsCameraControls() const override {
         if (m_freeFlight || m_releaseFlightKeys) return true;
         if (m_spit) return m_chart.open;
-        if (m_transfer.active() || m_harbourMenu.open || showingDispatch() || atFinder() ||
+        if (m_transfer.active() || m_harbourMenu.open || m_helmConsole.modal() || showingDispatch() || atFinder() ||
             (m_helm && m_menu->open))
             return true;
         return m_strategy && (!m_strategy->manualControl() || m_strategy->transitioning() || m_menu->open);
@@ -4311,6 +4316,11 @@ public:
         m_turboBlur = {};
         m_beamMist = {};
         stopAudio(c.app.audio());
+        m_menu->helmMap = nullptr;
+        m_menu->helmGlass = false;
+        m_helmConsole.overlay = helm::Overlay::None;
+        m_helmConsole.chart.clear();
+        m_helmConsole.waypoint.reset();
         m_harbourMenu.open = false;
         m_menu->open = false;
         if (m_strategy) m_strategy->cancelDrag();
@@ -4328,34 +4338,6 @@ public:
     bool freeCamera() const override {
         return !showingDispatch() && (!flying() || !m_cockpit) && !m_hood && !m_riderView;
     }
-    // Positions in safe window points. Both thumbs can be held at the
-    // same time without their changing separation zooming the camera.
-    enum Pad {
-        Left,
-        Right,
-        Ahead,
-        Reverse,
-        Chase,
-        Pause,
-        NoseUp,
-        NoseDown,
-        RudderLeft,
-        RudderRight,
-        Flaps,
-        ViewPad,
-        Canvas,
-        SheetIn,
-        SheetOut,
-        Turbo,
-        Hatch,
-        ScreenPad,
-        Ignition,
-        MoorPad,
-        LampPad,
-        AnchorPad,
-        WiperPad,
-        Count
-    };
     // The big cruiser's sliding roof answers to whoever stands at its wheel.
     bool hasRoofPanel() const {
         return m_cruiser && !m_craft && !m_car && !flying() && !atFinder() && (!m_strategy || manualStrategy());
@@ -4599,6 +4581,265 @@ public:
                         hasFoldingTop() && hasScreenGate(), hasTilt(), flying() ? !m_plane.grounded : atIgnition(),
                         madeFast() || berthAlongside().has_value(), hasSearchlight() && !m_rescue, hasAnchor(), hasWipers());
     }
+    MarineHorn m_horn;
+    bool m_hornPressed = false, m_zoomingOut = false, m_hudPhone = false;
+    helm::Console m_helmConsole;
+    std::vector<helm::Contact> m_contacts;
+
+    bool freeHelm() const {
+        return m_helm && !m_strategy && !m_rescue && !m_spit && !m_freeFlight && !m_surveyCamera &&
+               !m_transfer.active();
+    }
+    std::string_view craftName(int route) const {
+        if (route <= 4) return "Sport Cruiser";
+        if (route == 6) return "Motor Yacht";
+        if (route == CruiserMenu::angler) return "Angler 28";
+        return m_menu->routeName(route);
+    }
+    helm::Equipment equipment() const {
+        helm::Equipment gear;
+        gear.aircraft = flying();
+        gear.boat = !gear.aircraft && !m_car;
+        gear.throttle = gear.boat ? engineDemand() : gear.aircraft ? m_plane.throttle : m_driveInput.pedal;
+        gear.fleet = m_harbour;
+        gear.view = riderViews() > 0 || gear.aircraft || m_car;
+        if (gear.aircraft) {
+            if (!m_plane.grounded) gear.add(Ignition, "Engine", m_plane.ignition);
+            gear.add(Flaps, "Flaps", m_plane.flap > 0, std::format("{:.0f}°", m_plane.flap));
+            gear.add(RudderLeft, "Rudder", false);
+        } else if (gear.boat) {
+            gear.rig = m_craft.rigged();
+            gear.turbo = m_craft.type == FleetBoat::Thunder;
+            if (atIgnition()) {
+                const auto n = engineCount(m_model);
+                const auto name = hasOutboards() ? n == 3   ? "Outboards ×3"
+                                                   : n == 2 ? "Outboards ×2"
+                                                            : "Outboard"
+                                  : gear.rig     ? "Auxiliary"
+                                  : n == 1       ? "Engine"
+                                                 : "Engines ×2";
+                gear.add(Ignition, name, !m_keyOff);
+            }
+            if (hasTilt()) {
+                const auto t = tiltReadout();
+                const auto angle = glm::degrees(t.tilt->angle + t.lower);
+                gear.add(SheetIn, hasSternDrives() ? "Trim" : "Tilt", false,
+                         !hasSternDrives()        ? std::format("{:.1f}", t.gauge())
+                         : std::abs(angle) < .05f ? "0.0°"
+                                                  : std::format("{:+.1f}°", angle));
+            }
+            if (gear.rig) gear.add(Canvas, "Sails", m_craft.control.canvas > 0);
+            if (hasRoofPanel()) gear.add(Hatch, "Sliding roof", m_roof.open);
+            if (hasWheelhouse()) gear.add(Hatch, "Roof hatch", m_craft.hatch.open);
+            if (hasFoldingTop()) gear.add(Hatch, "Bimini top", m_craft.bimini.open);
+            if (hasScreenGate()) gear.add(hasFoldingTop() ? ScreenPad : Hatch, "Windscreen gate", screenGate().open);
+            if (hasWipers())
+                gear.add(WiperPad, "Wipers", wipers().pace != ScreenWipers::Off, ScreenWipers::names[wipers().pace]);
+            if (hasSearchlight()) gear.add(LampPad, "Searchlight", m_craft.lamps.search);
+            if (hasAnchor()) gear.add(AnchorPad, "Anchor", m_craft.anchor.down);
+            if (madeFast() || berthAlongside())
+                gear.add(MoorPad, "Mooring", madeFast(), madeFast() ? "Cast off" : "Make fast");
+            if (MarineHorn::available(m_cruiseIndex)) gear.add(Horn, "Horn", m_horn.held, m_horn.held ? "On" : "Sound");
+        }
+        return gear;
+    }
+
+    std::string helmNotice() const {
+        if (capsized()) return "Capsized   /   Drive off";
+        if (m_startInGear && m_keyOff) return "Release throttle to start";
+        if (hasTilt()) {
+            const auto trim = tiltReadout();
+            if (m_keyOff && !intakesWet()) return "Lower to start";
+            if (trim.hot) return "No cooling water";
+            if (trim.idleOnly) return "Idle only";
+            if (!m_keyOff && trim.running < trim.engines)
+                return std::format("{} of {} running", trim.running, trim.engines);
+        }
+        if (hasScreenGate() && (screenGate().moving() || screenGate().open)) {
+            if (!screenGate().moving()) return "Windscreen gate open";
+            return screenGate().open ? "Gate opening" : "Gate closing";
+        }
+        if (hasAnchor()) {
+            if (m_anchorRefused > 0)
+                return anchorNote() == AnchorNote::Deep ? "Too deep to anchor" : "Slow down to anchor";
+            const auto& anchor = m_craft.anchor;
+            if (!anchor.stowed()) return anchor.set ? "At anchor" : anchor.down ? "Lowering anchor" : "Raising anchor";
+        }
+        if (hasWheelhouse() && m_craft.hatch.moving()) return m_craft.hatch.open ? "Hatch opening" : "Hatch closing";
+        if (hasRoofPanel() && m_roof.moving()) return m_roof.open ? "Roof opening" : "Roof closing";
+        if (hasFoldingTop() && m_craft.bimini.moving()) return m_craft.bimini.open ? "Top unfolding" : "Top folding";
+        if (madeFast()) return "Moored";
+        return {};
+    }
+
+    void drawNavigation(Context& c, const helm::Paint& p, const helm::Console::Layout& l, float bearing) {
+        using Kind = helm::Kind;
+        const auto mode = m_helmConsole.overlay;
+        const bool radar = mode == helm::Overlay::Radar, chart = mode == helm::Overlay::Map;
+        const bool normal = mode == helm::Overlay::None;
+        if (!normal && !radar && !chart) return;
+        const auto own = m_boat.position;
+        const auto project = [&](glm::vec2 at, float height) {
+            return camera.project({at.x, m_desc.level + height, at.y}, p.c.window());
+        };
+        m_contacts.clear();
+        const auto contact = [&](glm::vec2 at, float heading, Kind kind, std::string_view name, float height) {
+            std::optional<glm::vec2> label;
+            if (normal && m_helmConsole.showMarkers && kind != Kind::Light && kind != Kind::Aircraft && !name.empty() &&
+                glm::distance(own, at) < 800)
+                label = project(at, height);
+            m_contacts.push_back({at, heading, label, kind, name});
+        };
+        if (m_harbour && !solo()) {
+            for (const auto& b : m_moorings) {
+                if (b.route == aboard()) continue;
+                const auto type = b.route == CruiserMenu::sloop || b.route == CruiserMenu::tiki ? Kind::Sail
+                                  : b.route == CruiserMenu::cay                                 ? Kind::Aircraft
+                                                                                                : Kind::Boat;
+                contact(b.at, -b.yaw, type, craftName(b.route), 2.f);
+            }
+        }
+        for (const auto& a : m_fleet) {
+            if (a.rise > 0 || (a.route >= 0 && (m_harbour || solo()))) continue;
+            const auto name = a.type == HarbourBoat::Angler  ? "Angler 28"
+                              : a.type == HarbourBoat::Pilot ? "Gale 38"
+                                                             : "Motor Yacht";
+            contact(a.boat.position, -glm::degrees(a.boat.yaw), Kind::Boat, name, 2.f);
+        }
+        for (const auto& pier : m_yardSport)
+            if (pier.rise == 0)
+                contact(pier.boat.position, -glm::degrees(pier.boat.yaw), Kind::Boat, "Sport Cruiser", 2.f);
+        if (m_survey) {
+            for (std::size_t i = 0; i < bay::Yard::roadstead.size(); ++i) {
+                const auto& ship = bay::Yard::roadstead[i];
+                contact(ship.at, -glm::degrees(ship.yaw), Kind::Ship, i == 0 ? "Sound Runner" : "Daybreak", 7.f);
+            }
+        }
+        if (m_survey || !m_isles)
+            contact({m_lightBase.x, m_lightBase.z}, 0, Kind::Light, "Lighthouse",
+                    m_lightBase.y - m_desc.level + LightStation::focus);
+        for (std::size_t i = 0; i < m_buoys.size(); i++) {
+            const auto lamp = std::ranges::find(m_markLamps, i, &MarkLamp::buoy);
+            const bool red = lamp == m_markLamps.end() || lamp->colour.r > lamp->colour.g;
+            contact(m_buoys[i].position, 0, red ? Kind::RedBuoy : Kind::Buoy, {}, 0);
+        }
+        std::ranges::sort(m_contacts, {}, [&](const auto& a) { return glm::distance(a.at, own); });
+        auto& map = m_helmConsole.chart;
+        map.device = &c.app.device();
+        map.center = own;
+        map.span = l.chips && !radar ? 500.f : 1000.f;
+        const auto depth = [&](glm::vec2 at) { return m_desc.level - bottomAt(at); };
+        const auto target = m_helmConsole.waypoint;
+        const helm::Navigation nav{.at = own,
+                                   .heading = bearing,
+                                   .contacts = m_contacts,
+                                   .waypoint = target,
+                                   .waypointScreen =
+                                       target && m_helmConsole.showWaypoint ? project(*target, 1.f) : std::nullopt,
+                                   .range = 300,
+                                   .chart = &map,
+                                   .seconds = float(m_clock)};
+        if (chart) {
+            const auto mouse = l.phone ? glm::vec2(-1) : c.app.input().mousePosition();
+            if (m_helmConsole.page.ready(m_helmConsole.scene)) m_menu->helmMap = &m_helmConsole.page;
+            m_helmConsole.mapControls(p, l, nav, craftName(m_cruiseIndex), mouse);
+            return;
+        }
+        const auto density = l.chips ? helm::Density::Minimal : m_helmConsole.density;
+        if (normal && (m_helmConsole.showMarkers || (target && m_helmConsole.showWaypoint))) {
+            auto field = l.safe.grown(8 * -p.u);
+            field.min.y = l.header.bottom + (l.phone ? 54 : 0) * p.u;
+            if (l.phone && l.pads[Map].size().x > 0) field.min.y = l.pads[Map].max.y + 6 * p.u;
+            if (l.panel.size().x > 0 && m_helmConsole.opened(l.phone)) field.max.x = l.panel.min.x - 6 * p.u;
+            field.max.y -= (l.phone ? l.tall ? 208 : 114 : 122) * p.u;
+            helm::markers(p, field, nav, m_helmConsole.density, l.phone);
+        }
+        if (normal && l.pads[Map].size().x > 0) map.draw(p, l.pads[Map], nav, depth, density);
+        if (radar || (normal && l.pads[Radar].size().x > 0)) {
+            const auto box = radar ? l.plot : l.pads[Radar];
+            if (radar || (!l.chips && !m_helmConsole.showMap)) map.survey(box, depth);
+            helm::radar(p, box, nav, radar ? helm::Density::Full : density);
+        }
+    }
+
+    void drawConsole(Context& c) {
+        const auto gear = equipment();
+        const helm::Console::Layout l(c.app, m_helmConsole, gear);
+        auto canvas = ui::Canvas::screen(c.app);
+        m_menu->helmGlass = true;
+        if (!m_menu->glass.prepare(c.app.device(), canvas.window(), l.u)) m_menu->glass.clear();
+        const helm::Paint paint{canvas, m_menu->hudFont(), l.u, m_menu->glass};
+        const auto mouse = l.phone ? glm::vec2(-1) : c.app.input().mousePosition();
+        const auto pos = gear.aircraft ? m_plane.pos : m_boat.position;
+        const auto wind = m_car
+                              ? glm::vec3{}
+                              : windAt({pos.x, m_desc.level + 10.f + (gear.aircraft ? m_plane.altitude : 0.f), pos.y});
+        const float bearing = gear.aircraft ? m_plane.heading() : -glm::degrees(m_boat.yaw);
+        const auto type = gear.aircraft ? helm::Vehicle::Air
+                          : m_car       ? helm::Vehicle::Road
+                          : gear.rig    ? helm::Vehicle::Sail
+                                        : helm::Vehicle::Power;
+        const auto windSpeed = glm::length(glm::vec2(wind.x, wind.z));
+        const helm::HeaderData data{craftName(m_cruiseIndex),
+                                    kSkies[std::size_t(m_sky)].name,
+                                    type,
+                                    bearing,
+                                    windSpeed,
+                                    glm::degrees(std::atan2(wind.x, -wind.z)),
+                                    timeOfDay(),
+                                    m_night || m_elevation < 0,
+                                    gear.fleet};
+        if (!m_helmConsole.modal()) l.header.draw(paint, data, mouse);
+        if (m_helmConsole.modal()) {
+            if (m_helmConsole.overlay != helm::Overlay::Map) m_helmConsole.dialog(paint, l, gear, mouse);
+            if (gear.boat) drawNavigation(c, paint, l, bearing);
+            return;
+        }
+        helm::Meters meters{.phone = l.phone,
+                            .portrait = l.tall,
+                            .plane = gear.aircraft ? &m_plane : nullptr,
+                            .ready = m_planeReady,
+                            .car = m_car ? &m_car->read() : nullptr};
+        meters.throttle = gear.throttle;
+        if (gear.boat) {
+            drawNavigation(c, paint, l, bearing);
+            const auto& pose = m_boat.transform;
+            meters.speed = m_boatSpeed;
+            meters.roll = glm::degrees(std::atan2(pose[0].y, pose[1].y));
+            meters.helm = m_rudder;
+            meters.depth = m_desc.level + waterAt(m_boat.position) - bottomAt(m_boat.position);
+            meters.wind = windSpeed;
+            meters.engines = int(engineCount(m_model));
+            for (int i = 0; i < meters.engines; i++) meters.rpm[i] = m_revs.figure[i];
+            if (meters.engines) meters.maxRpm = engineDemand(*this, m_model, 0).rated;
+            if (gear.turbo) meters.boost = m_craft.boost;
+            if (gear.rig && !m_craft.dynamics.sails.empty()) {
+                meters.sail = true;
+                meters.raised = m_craft.control.canvas > 0;
+                const auto& sail = m_craft.dynamics.sails.front();
+                meters.sheet = glm::degrees(std::abs(sail.sheet));
+                meters.limit = glm::degrees(sail.maxSheet);
+            }
+        }
+        m_helmConsole.readings = helm::drawMeters(paint, l.meters, m_helmConsole.density, meters, m_detailHud);
+        const auto message = gear.boat ? helmNotice() : std::string{};
+        if (!message.empty()) {
+            const auto bar = m_helmConsole.readings;
+            const glm::vec2 at(bar.center().x, bar.min.y - 23 * l.u);
+            const auto bounds = ui::Rect::around(at, {paint.width(14, message) + 28 * l.u, 32 * l.u});
+            paint.panel(bounds, 10);
+            paint.text(at, 14, helm::gold, message, .5f);
+        }
+        if (m_detailHud && !c.app.deterministic() && c.app.stats().fps > 0) {
+            const auto label =
+                std::format("{:.0f} FPS{}{}", c.app.stats().fps,
+                            c.renderer.effects().sunShadows == render::SunShadows::RayTraced ? "  RT" : "",
+                            waterRaysActive(m_stats) ? "  RT water" : "");
+            hud::text(canvas, paint.font, {l.safe.center().x, l.header.bottom + 18 * l.u}, 16 * l.u, hud::paper, label);
+        }
+        m_helmConsole.controls(paint, l, gear, m_pressedPads, mouse);
+    }
+
     EngineMenu m_engineMenu;
     bool showEngineMenu() const {
         return m_helmHud && atIgnition() && !m_surveyCamera && !m_freeFlight && !m_transfer.active() &&
@@ -4610,8 +4851,10 @@ public:
     bool controlTouch(const app::App& app) const override {
         if (!m_helm && !manualStrategy()) return m_strategy.has_value();
         if (showingDispatch() || atFinder() || m_transfer.active() ||
-            (m_harbour && !m_rescue && m_harbourMenu.hit(app, !app.scripted()))) return true;
+            (m_harbour && !m_rescue && m_harbourMenu.hit(app, !freeHelm() && !app.scripted())))
+            return true;
         if (m_menu->open) return true;
+        if (freeHelm() && m_helmHud) return m_helmConsole.covers(app, {app, m_helmConsole, equipment()});
         if (showEngineMenu() && m_engineMenu.hit(app, engineLayout(app))) return true;
         const auto pads = helmPads(app);
         if (pads.hit(app.input().mousePosition()) == Pause) return true;
@@ -4630,7 +4873,8 @@ public:
         if (m_surveyCamera || (!m_helm && !m_strategy) || m_transfer.active()) return;
         if (m_freeFlight && !m_menu->open) return;
         if (m_harbour && !m_rescue && !m_menu->open) {
-            m_harbourMenu.draw(c.app, m_menu->hudFont(), m_cruiseIndex, !c.app.scripted() && !c.panelsVisible);
+            m_harbourMenu.draw(c.app, m_menu->hudFont(), m_cruiseIndex,
+                               !freeHelm() && !c.app.scripted() && !c.panelsVisible);
             if (m_harbourMenu.open) return;
         }
         const bool rayActive = c.renderer.effects().sunShadows == render::SunShadows::RayTraced;
@@ -4681,6 +4925,7 @@ public:
         // Paired script captures can isolate the instrument ink without
         // changing simulation time, camera tracking or control input.
         if (!m_helmHud && c.app.scripted()) return;
+        if (freeHelm()) return drawConsole(c);
         const auto pads = helmPads(c.app);
         auto* draw = ImGui::GetForegroundDrawList();
 
@@ -4986,6 +5231,8 @@ public:
     }
 
     void update(Context& c, double frameDt) override {
+        m_menu->helmGlass = false;
+        m_menu->helmMap = nullptr;
         updateAssets();
         m_stats = c.renderer.stats();
         fitTextures(frameDt);
@@ -5018,7 +5265,36 @@ public:
             const bool active = c.sceneInput && !m_freeze && !m_transfer.active();
             const bool wasPaused = m_menu->open;
             m_pressedPads.fill(false);
-            if (active && showEngineMenu() && (!m_strategy || !c.panelsVisible) &&
+            const bool back = pauseRequested(c, active);
+            const bool console = freeHelm() && m_helmHud;
+            m_hudPhone = c.app.mobile();
+            if (console && !wasPaused && !m_harbourMenu.open && !m_logbook.opened &&
+                (m_helmConsole.modal() || (active && !input.uiCapturesMouse()))) {
+                const auto gear = equipment();
+                const bool wasOpen = m_helmConsole.modal();
+                auto& hud = m_helmConsole;
+                const bool wasMap = hud.overlay == helm::Overlay::Map;
+                if (!wasMap) hud.input(c.app, {c.app, hud, gear}, gear, m_pressedPads, back);
+                if (hud.overlay == helm::Overlay::Map) {
+                    if (!wasMap) {
+                        hud.scene = m_survey ? 0 : m_isles ? 1 : 2;
+                        hud.page.navigate(c.app, hud.scene, m_boat.position, -glm::degrees(m_boat.yaw), hud.waypoint);
+                    }
+                    hud.mapInput(c.app, {c.app, hud, gear}, back, float(frameDt));
+                }
+                if (hud.modal() || (wasOpen && !m_pressedPads[ViewPad] && !m_pressedPads[Pause])) {
+                    if (!wasOpen) {
+                        m_pauseView = camera;
+                        stopAudio(c.app.audio());
+                    }
+                    camera = m_pauseView;
+                    sectionTime = m_clock;
+                    return;
+                }
+            } else {
+                m_helmConsole.release();
+            }
+            if (!console && active && showEngineMenu() && (!m_strategy || !c.panelsVisible) &&
                 !input.uiCapturesMouse() && !ImGui::GetIO().WantTextInput) {
                 const auto action = m_engineMenu.input(c.app, engineLayout(c.app));
                 if (action == EngineMenu::Key) m_pressedPads[Ignition] = true;
@@ -5033,7 +5309,7 @@ public:
                 return;
             }
             const bool chart = tacticalView();
-            if (!chart && active && c.app.mobile() && !input.uiCapturesMouse()) {
+            if (!console && !chart && active && c.app.mobile() && !input.uiCapturesMouse()) {
                 const auto pads = helmPads(c.app);
                 for (const auto& finger : input.fingers()) {
                     if (m_engineMenu.finger == finger.id) continue;
@@ -5045,7 +5321,6 @@ public:
                         m_pressedPads[pad] = true;
                 }
             }
-            const bool back = pauseRequested(c, active);
             if (m_harbourMenu.open) {
                 camera = m_pauseView;
                 const auto route = m_harbourMenu.input(c.app, back);
@@ -5055,18 +5330,18 @@ public:
                 return;
             }
             if (m_harbour && !m_rescue && !m_menu->open && active && !back &&
-                m_harbourMenu.requested(c.app, !c.app.scripted() && !c.panelsVisible)) {
+                (m_pressedPads[Fleet] ||
+                 m_harbourMenu.requested(c.app, !console && !c.app.scripted() && !c.panelsVisible))) {
                 m_harbourMenu.show(m_cruiseIndex);
                 m_pauseView = camera;
                 stopAudio(c.app.audio());
                 sectionTime = m_clock;
                 return;
             }
-            const bool pauseClick =
-                chart ? !c.panelsVisible && m_strategy->menuPressed(c.app)
-                      : !input.mouseFromTouch() && !input.uiCapturesMouse() &&
-                            input.mousePressed(app::MouseButton::Left) &&
-                            helmPads(c.app).hit(input.mousePosition()) == Pause;
+            const bool pauseClick = !console && (chart ? !c.panelsVisible && m_strategy->menuPressed(c.app)
+                                                       : !input.mouseFromTouch() && !input.uiCapturesMouse() &&
+                                                             input.mousePressed(app::MouseButton::Left) &&
+                                                             helmPads(c.app).hit(input.mousePosition()) == Pause);
             if (m_menu->open) {
                 camera = m_pauseView;
                 int minute = timeOfDay(), sky = m_sky;
@@ -5400,6 +5675,9 @@ public:
     OutboardSound m_tiltSound;
     rescue::Radio m_radio;
     void stopAudio(audio::AudioSystem& mix) {
+        m_horn.silence(mix);
+        m_hornPressed = false;
+        m_helmConsole.release();
         if (m_gulls) m_gulls->silence(mix);
         m_audio.stop(mix);
         silenceMotors(mix, !m_strategy && m_keyOff);
@@ -5607,12 +5885,15 @@ public:
             m_resetWaterAudio = false;
         }
         if (m_coldBoarding) {
+            m_horn.silence(mix);
             // Drop the previous bank even on a same-boat reset. Remember the cold
             // crank so a start on the very first frame still plays the starter.
             silenceMotors(mix, true);
             m_coldBoarding = false;
         }
         if (m_freeFlight || m_freeze || (m_strategy && m_strategy->paused)) {
+            m_horn.silence(mix);
+            m_hornPressed = false;
             if (m_freeFlight && m_gulls)
                 mix.setListener({.position = camera.eye(), .forward = glm::normalize(camera.target - camera.eye()),
                                  .up = camera.up});
@@ -5671,6 +5952,16 @@ public:
                          .velocity = aboardPlane  ? m_plane.velocity
                                      : aboardBoat ? boatVelocity(*this)
                                                   : glm::vec3(0)});
+        if (freeHelm() && atHelm && MarineHorn::available(m_cruiseIndex)) {
+            // Estimated source at the first helm until Saltwind supplies mounting points.
+            const auto& helm = helmViews().front();
+            const auto origin = helm.driver ? helm.driver->eye : helm.overview.eye;
+            const glm::vec3 at = m_boat.transform * glm::vec4(origin, 1);
+            m_horn.update(mix, m_cruiseIndex, m_hornPressed, at, boatVelocity(*this),
+                          m_riderView && !m_drone ? helmEnclosure(m_model) : 0.f);
+        } else {
+            m_horn.silence(mix);
+        }
         const int wiped = hasWipers() && !capsized() ? aboard() : -1;
         if (wiped != std::exchange(m_heardWipers, wiped)) m_wiperSound.reset(mix);
         if (wiped >= 0) {
@@ -6029,7 +6320,8 @@ public:
                  rescue::callForSignal(c.app))
             m_rescue->requestSignal();
         if (active && (!m_strategy || !m_strategy->transitioning()) &&
-            (input.pressed(m_chase) || routeKey(SDL_SCANCODE_C) || m_pressedPads[Chase] || press(Button::RightStick))) {
+            (input.pressed(m_chase) || routeKey(SDL_SCANCODE_C) || m_pressedPads[Chase] ||
+             ((!freeHelm() || !m_helmHud) && press(Button::RightStick)))) {
             if (m_car)
                 driveView(false);
             else if (flying())
@@ -6038,6 +6330,11 @@ public:
                 chaseView();
         }
         const auto held = [&](int code) { return active && !ImGui::GetIO().WantTextInput && input.keyDown(code); };
+        // Release the zoom chord in either order without sounding a short blast.
+        const bool zoomPad = usesVerticalPad() && hold(Button::RightStick);
+        m_zoomingOut = hold(Button::DpadDown) && (zoomPad || m_zoomingOut);
+        m_hornPressed = active && usesVerticalPad() &&
+                        (held(SDL_SCANCODE_J) || (hold(Button::DpadDown) && !m_zoomingOut) || m_pressedPads[Horn]);
         // Quench already applies a stick dead zone. Digital keys and touch keep priority even with a pad attached.
         const auto throttle = [&](float digital) {
             return !pad || digital != 0.f ? digital : input.gamepadAxis(Axis::RightTrigger) - input.gamepadAxis(Axis::LeftTrigger);
@@ -6052,15 +6349,23 @@ public:
         };
         const auto glance = [&](float yawLimit) {
             const auto pads = helmPads(c.app);
-            m_deckLook.update(c.app, float(std::min(frameDt, .1)), [&](glm::vec2 point) {
-                if (c.app.mobile() && pads.hit(point) != Count) return false;
-                if (showEngineMenu() && (m_engineMenu.mouse || m_engineMenu.finger || engineLayout(c.app).panel.contains(point)))
-                    return false;
-                return !m_rescue || point.y > c.app.safeArea().y + 90;
-            }, yawLimit);
+            m_deckLook.update(
+                c.app, float(std::min(frameDt, .1)),
+                [&](glm::vec2 point) {
+                    if (freeHelm() && m_helmHud) {
+                        const helm::Console::Layout layout(c.app, m_helmConsole, equipment());
+                        return layout.hit(point) == Count && !layout.panel.contains(point);
+                    }
+                    if (c.app.mobile() && pads.hit(point) != Count) return false;
+                    if (showEngineMenu() &&
+                        (m_engineMenu.mouse || m_engineMenu.finger || engineLayout(c.app).panel.contains(point)))
+                        return false;
+                    return !m_rescue || point.y > c.app.safeArea().y + 90;
+                },
+                yawLimit);
         };
         if (m_car) {
-            if (routeKey(SDL_SCANCODE_V) || press(Button::North)) driveView(!m_hood);
+            if (routeKey(SDL_SCANCODE_V) || press(Button::North) || m_pressedPads[ViewPad]) driveView(!m_hood);
             m_driveInput = {throttle(float(held(SDL_SCANCODE_W) || held(SDL_SCANCODE_UP) || m_pressedPads[Ahead]) -
                                      float(held(SDL_SCANCODE_S) || held(SDL_SCANCODE_DOWN) || m_pressedPads[Reverse])),
                             horizontal(), held(SDL_SCANCODE_SPACE) || hold(Button::West) ||
@@ -6080,6 +6385,12 @@ public:
                                    Axis::LeftY),
                              float(held(SDL_SCANCODE_E) || hold(Button::RightShoulder) || m_pressedPads[RudderRight]) -
                                  float(held(SDL_SCANCODE_Q) || hold(Button::LeftShoulder) || m_pressedPads[RudderLeft])};
+            if (active && m_helmConsole.lever)
+                m_plane.input.power = std::clamp((*m_helmConsole.lever - m_plane.throttle) * 15.f, -1.f, 1.f);
+            if (active && m_helmConsole.stick != glm::vec2{}) {
+                m_plane.input.roll = m_helmConsole.stick.x;
+                m_plane.input.pitch = m_helmConsole.stick.y;
+            }
             if (routeKey(SDL_SCANCODE_SPACE) && !m_plane.grounded)
                 m_plane.throttle = m_plane.throttle >= .99f ? 0.f : 1.f;
             if ((!m_strategy || !m_strategy->transitioning()) &&
@@ -6099,10 +6410,11 @@ public:
                                 (turboPad || held(SDL_SCANCODE_LSHIFT) || held(SDL_SCANCODE_RSHIFT));
             const float thrust = turboPad || m_pressedPads[Ahead] || m_pressedPads[Reverse]
                                      ? float(turboPad || m_pressedPads[Ahead]) - float(m_pressedPads[Reverse])
-                                 : active ? throttle(input.axis(m_astern, m_ahead))
+                                 : active ? m_helmConsole.lever.value_or(throttle(input.axis(m_astern, m_ahead)))
                                           : 0.f;
             const float turn = m_pressedPads[Right] || m_pressedPads[Left]
                                    ? float(m_pressedPads[Right]) - float(m_pressedPads[Left])
+                               : active && m_helmConsole.stick.x != 0 ? m_helmConsole.stick.x
                                : active ? stick(input.axis(m_port, m_starboard), Axis::LeftX)
                                         : 0.f;
             const float dt = float(std::min(frameDt, 0.1));
@@ -6126,13 +6438,15 @@ public:
                 open = !open;
             }
             if (hasSearchlight() && !m_rescue && active && !capsized() && !ImGui::GetIO().WantTextInput &&
-                (input.keyPressed(SDL_SCANCODE_N) || press(Button::DpadRight) || m_pressedPads[LampPad]))
+                (input.keyPressed(SDL_SCANCODE_N) || (!hold(Button::RightStick) && press(Button::DpadRight)) ||
+                 m_pressedPads[LampPad]))
                 m_craft.lamps.search = !m_craft.lamps.search;
             if (hasWipers() && active && !capsized() && !ImGui::GetIO().WantTextInput &&
-                (input.keyPressed(SDL_SCANCODE_O) || press(Button::DpadUp) || m_pressedPads[WiperPad]))
+                (input.keyPressed(SDL_SCANCODE_O) || (!zoomPad && press(Button::DpadUp)) || m_pressedPads[WiperPad]))
                 wipers().next();
             if (hasAnchor() && active && !ImGui::GetIO().WantTextInput &&
-                (input.keyPressed(SDL_SCANCODE_X) || press(Button::DpadLeft) || m_pressedPads[AnchorPad]))
+                (input.keyPressed(SDL_SCANCODE_X) || (!hold(Button::RightStick) && press(Button::DpadLeft)) ||
+                 m_pressedPads[AnchorPad]))
                 switchAnchor(!m_craft.anchor.down);
             // On the Jet 190 that is the top, so her gate has H and the right bumper, which no trim needs there.
             if (hasFoldingTop() && hasScreenGate() && active && !capsized() && !ImGui::GetIO().WantTextInput &&
@@ -6638,6 +6952,44 @@ public:
             if (name == "rescue_light") return pilotLight(c.app);
             if (name == "rescue_zoom") return rescue::button(c.app, name);
         }
+        if (freeHelm() && m_helmHud && !m_menu->open && !m_harbourMenu.open &&
+            (name.starts_with("hud_") || name.starts_with("motor_") || name.starts_with("helm_"))) {
+            const helm::Console::Layout l(c.app, m_helmConsole, equipment());
+            static constexpr std::pair<std::string_view, Pad> targets[]{
+                {"hud_quick", Quick},       {"helm_pause", Pause},
+                {"helm_view", ViewPad},     {"helm_ignition", Ignition},
+                {"motor_key", Ignition},    {"helm_lower", SheetIn},
+                {"motor_lower", SheetIn},   {"helm_in", SheetIn},
+                {"helm_raise", SheetOut},   {"motor_raise", SheetOut},
+                {"helm_out", SheetOut},     {"helm_canvas", Canvas},
+                {"helm_turbo", Turbo},      {"helm_roof", Hatch},
+                {"helm_gate", ScreenPad},   {"helm_searchlight", LampPad},
+                {"helm_anchor", AnchorPad}, {"helm_wipers", WiperPad},
+                {"helm_moor", MoorPad},     {"motor_menu", Systems},
+                {"hud_systems", Systems},   {"hud_horn", Horn},
+                {"hud_view", Options},      {"hud_chart", Map},
+                {"hud_radar", Radar},       {"hud_fleet", Fleet},
+                {"hud_wheel", Wheel},       {"hud_lever", Lever}};
+            for (const auto& [key, pad] : targets)
+                if (name == key && l.pads[pad].size().x > 0) return l.pads[pad].center();
+            if (name == "hud_grip" && l.handle.size().x > 0) return l.handle.center() + glm::vec2(13, 9) * l.u;
+            if (name == "hud_close") return l.close.center();
+            if (name == "hud_full") return l.modes[0].center();
+            if (name == "hud_compact") return l.modes[1].center();
+            if (name == "hud_minimal") return l.modes[2].center();
+            if (name == "hud_toggle_markers") return l.toggles[0].center();
+            if (name == "hud_toggle_waypoint") return l.toggles[1].center();
+            if (name == "hud_toggle_radar") return l.toggles[2].center();
+            if (name == "hud_toggle_chart") return l.toggles[3].center();
+            if (name == "hud_toggle_touch") return l.toggles[4].center();
+            if (name == "hud_waypoint") return l.plot.center() + l.plot.size() * glm::vec2(.17f, -.26f);
+            if (name == "hud_zoom") return m_helmConsole.page.control(MenuChart::ZoomIn);
+            if (name == "hud_layers") return m_helmConsole.page.control(MenuChart::Layers);
+            if (name == "hud_relief") return m_helmConsole.page.control(MenuChart::View);
+            if (name == "hud_depths") return m_helmConsole.page.layerControl(MenuChart::Depths);
+            if (name == "hud_clear") return l.clear.center();
+            return std::nullopt;
+        }
         if (name.starts_with("motor_") && showEngineMenu()) {
             const auto l = engineLayout(c.app);
             if (name == "motor_menu") return l.header.center();
@@ -7107,8 +7459,30 @@ public:
         if (name == "trim_lift") return m_trimLoads.lift;
         if (name == "trim_drag") return m_trimLoads.drag;
         if (name == "engine_tilting") return engineTilt().moving();
-        if (name == "motor_menu") return showEngineMenu() && m_engineMenu.open;
-        if (name == "motor_trim") return showEngineMenu() && m_engineMenu.open && hasTilt();
+        if (name == "motor_menu" || name == "motor_trim")
+            return showEngineMenu() && (freeHelm() ? m_helmConsole.opened(m_hudPhone) : m_engineMenu.open) &&
+                   (name == "motor_menu" || hasTilt());
+        if (name == "hud_mode") return int(m_helmConsole.density);
+        if (name == "hud_overlay") return int(m_helmConsole.overlay);
+        if (name == "hud_waypoint") return m_helmConsole.waypoint.has_value();
+        if (name == "hud_span") return m_helmConsole.page.widthMetres();
+        if (name == "hud_chart_ready") return m_helmConsole.page.ready(m_helmConsole.scene);
+        if (name == "hud_depths") return m_helmConsole.page.enabled(MenuChart::Depths);
+        if (name == "hud_layers") return m_helmConsole.page.layersOpen();
+        if (name == "hud_nautical") return m_helmConsole.page.chart;
+        if (name == "hud_show_waypoint") return m_helmConsole.showWaypoint;
+        if (name == "hud_contacts") return m_contacts.size();
+        if (name == "hud_radar") return m_helmConsole.showRadar;
+        if (name == "hud_chart") return m_helmConsole.showMap;
+        if (name == "hud_markers") return m_helmConsole.showMarkers;
+        if (name == "hud_touch") return m_helmConsole.touch;
+        if (name == "hud_stick") return m_helmConsole.stick.x;
+        if (name == "hud_throttle") return m_helmConsole.lever.value_or(0.f);
+        if (name == "horn") return usesVerticalPad();
+        if (name == "horn_held") return m_horn.held;
+        if (name == "horn_starts") return m_horn.starts;
+        if (name == "horn_gain") return m_horn.gain;
+        if (name == "horn_stage") return m_horn.stage();
         if (name == "ignition") return !m_keyOff;
         if (name == "engines_running")
             return double(std::ranges::count_if(m_revs.crank, [](float rpm) { return rpm > 0.f; }));

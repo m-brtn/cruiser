@@ -23,6 +23,19 @@ seven of Chatter and five of Long call. Each start in
 `cues.json` and includes the lead to the peak of that recording.
 See the [model and motion credits](../wildlife/CREDITS.md).
 
+## Marine horns
+
+The ten player horns use Saltwind's approved [marine horn bench](https://github.com/m-brtn/saltmarsh/tree/d20078d9eb724f1653ebc0609d32103961e88160/Library/horns)
+and the Fleet installations in its [sound catalog](https://github.com/m-brtn/saltmarsh/tree/d20078d9eb724f1653ebc0609d32103961e88160/Library/sounds/marine-horns).
+Saltwind made these original sounds for Cruiser: Saltbay. Pitches follow Marco and Kahlenberg examples.
+The installation choices, response times, timbre and relative listening levels are estimates.
+
+[MarineHorn.h](../../src/sections/MarineHorn.h) plays the unmodified 48 kHz mono generator with the bench's
+profiles and seeds. A second press can reopen a valve while the bells are still ringing.
+Quench places the source on the boat. The mix estimates cabin attenuation and audible range.
+Run `python3 -B tools/assets/import_marine_horns.py ../saltmarsh/Library --check` to compare the exported
+headers with Saltwind. Omit `--check` to refresh them.
+
 ## Jet 190's folding top
 
 `jet-190-top/Unfold-Soft.wav` and `jet-190-top/Fold-Soft.wav` come from the collection

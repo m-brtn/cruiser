@@ -43,6 +43,13 @@ expect fleet_route == 13
 expect boat_x < 30
 expect boat_x > 0
 capture keys.png
+click @hud_chart
+expect hud_overlay == 2
+until hud_chart_ready == 1 30
+wait .1
+capture helm-chart.png
+click @hud_close
+expect hud_overlay == 0
 tap B
 wait .2
 click @fleet_squall

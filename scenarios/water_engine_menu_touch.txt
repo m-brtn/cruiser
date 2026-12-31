@@ -1,4 +1,4 @@
-# The menu and the direct thumb pads can be used interchangeably.
+# The ignition and trim switches share the Systems panel in both views.
 section water
 windows off
 set helm 1
@@ -11,8 +11,9 @@ wait .3
 expect mobile == 1
 expect ignition == 0
 expect engines_running == 0
+expect motor_menu == 0
 capture collapsed.png
-touch @motor_menu
+touch @hud_systems
 expect motor_menu == 1
 capture opened.png
 touch @motor_key 1 0 30
@@ -39,7 +40,9 @@ expect engine_tilt < 2
 expect engine_tilting == 0
 touch @motor_menu
 expect motor_menu == 0
+touch @hud_quick
 touch @helm_view
+expect hud_overlay == 0
 wait .15
 expect rider_view == 1
 touch @motor_menu

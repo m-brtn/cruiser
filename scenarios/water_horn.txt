@@ -1,0 +1,130 @@
+# Sport Cruiser's two electric trumpets share one switch, even with both engines off.
+section water
+windows off
+set helm 1
+set quality medium
+set clouds off
+until fleet_ready == 1 32
+until assets_loading == 0 60
+set sea calm
+set wind 0
+set swell 0
+wait .3
+expect fleet_route == 0
+expect horn == 1
+expect horn_held == 0
+expect horn_stage == 0
+mark horn_starts
+down J
+until horn_stage == 2 1
+wait 1
+expect horn_held == 1
+expect d_horn_starts == 1
+expect horn_gain > 0
+audio_measure .5 300 340
+expect audio_freq > 317
+expect audio_freq < 323
+audio_measure .5 350 390
+expect audio_freq > 367
+expect audio_freq < 373
+capture sounding.png
+
+# Press again during the 152 ms release, then pause with the switch still down.
+up J
+until horn_stage == 3 1
+expect horn_held == 0
+down J
+until horn_stage == 2 1
+expect d_horn_starts == 2
+tap Escape
+expect pause_menu == 1
+up J
+wait .2
+expect horn_stage == 0
+expect horn_held == 0
+expect horn_gain == 0
+tap Escape
+wait .2
+expect pause_menu == 0
+expect horn_stage == 0
+expect d_horn_starts == 2
+
+# A single click on the Systems row makes a short blast and releases by itself.
+click @hud_horn
+until d_horn_starts == 3 1
+until horn_stage == 3 1
+expect horn_held == 0
+until horn_stage == 0 1
+expect d_horn_starts == 3
+mouse 50% 50%
+
+# Gale 38's flybridge and wheelhouse hear the same trumpet at different levels.
+tap B
+click @fleet_pilot
+until fleet_transfer == 0 5
+expect fleet_route == 13
+expect horn == 1
+set rider_view 1
+gamepad attach
+wait .2
+mark horn_starts
+gamepad button dpdown down
+until horn_stage == 2 1
+expect horn_gain > 0
+expect horn_gain < .5
+set rider_view 3
+wait .2
+expect horn_gain > .6
+expect horn_held == 1
+expect d_horn_starts == 1
+gamepad button dpdown up
+until horn_stage == 3 1
+until horn_stage == 0 1
+
+# Zoom out twice, releasing the stick first and then the D-pad first.
+gamepad button rightstick tap
+wait .1
+expect rider_view == 0
+mark horn_starts
+gamepad button rightstick down
+wait .1
+mark camera_distance
+gamepad button dpdown down
+wait .2
+expect d_camera_distance > 0
+gamepad button rightstick up
+wait .1
+expect horn_held == 0
+gamepad button dpdown up
+gamepad button rightstick down
+wait .1
+mark camera_distance
+gamepad button dpdown down
+wait .2
+expect d_camera_distance > 0
+gamepad button dpdown up
+wait .1
+gamepad button rightstick up
+expect d_horn_starts == 0
+gamepad detach
+
+# Leave a sounding boat for Spark 90. Neither the old note nor a new press should sound.
+down J
+until horn_stage == 2 1
+set cruise spark
+wait .3
+expect fleet_route == 12
+expect horn == 0
+expect horn_stage == 0
+expect horn_held == 0
+up J
+mark horn_starts
+tap J
+wait .1
+expect d_horn_starts == 0
+expect horn_gain == 0
+expect audio_stolen == 0
+expect audio_failed == 0
+expect audio_rejected == 0
+expect audio_clipped == 0
+quit

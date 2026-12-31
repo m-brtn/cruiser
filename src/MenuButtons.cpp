@@ -100,6 +100,86 @@ void Buttons::draw(Canvas& c, Rect r, std::string_view label, Kind kind, float l
         buttonText(c, {r.max.x - pad, r.center().y}, type(phone ? 14.f : 13 * u, faded(kWhite, .8f)), detail, 1.f);
 }
 
+static void trackBackground(Canvas& c, Rect track, const Option& option, int selected) {
+    const float radius = .24f * track.size().y, inset = .08f * track.size().y;
+    c.rect(track, rgb(0, .27f), radius);
+    for (int n = 0; n < option.count; ++n) {
+        const auto i = std::size_t(n);
+        if (n != selected && option.hover[i] > .004f)
+            c.rect(option.parts[i].grown(-inset), faded(kWhite, .21f * option.hover[i]), radius - inset);
+    }
+}
+
+static void segments(Canvas& c, Rect control, Option& option, std::span<const std::string_view> values, int selected,
+                     ui::TextStyle style, const MenuGlass* glass) {
+    trackBackground(c, control, option, selected);
+    if (selected < 0) {
+        option.from = option.to = 0;
+    } else {
+        const auto index = std::size_t(selected);
+        const Rect& to = option.parts[index];
+        const float from = to.min.x - control.min.x, until = to.max.x - control.min.x;
+        const float part = option.to > 0 ? 1 - std::exp(-18.f * ImGui::GetIO().DeltaTime) : 1.f;
+        option.from += (from - option.from) * part;
+        option.to += (until - option.to) * part;
+        const float inset = .08f * control.size().y, radius = .24f * control.size().y - inset;
+        const Rect face{{control.min.x + option.from + inset, control.min.y + inset},
+                        {control.min.x + option.to - inset, control.max.y - inset}};
+        const auto tint = faded(kWhite, MenuGlass::fill * (.74f + .22f * option.hover[index]));
+        if (glass)
+            glass->rect(c, face, tint, radius);
+        else
+            c.rect(face, tint, radius);
+    }
+    for (int n = 0; n < option.count; ++n) {
+        const Rect& part = option.parts[std::size_t(n)];
+        const float under = selected < 0 ? 0.f
+                                         : std::clamp((std::min(part.max.x, control.min.x + option.to) -
+                                                       std::max(part.min.x, control.min.x + option.from)) /
+                                                          part.size().x,
+                                                      0.f, 1.f);
+        style.color = glm::mix(kWhite, rgb(0), smooth(1.6 * under - .3));
+        buttonText(c, part.center(), style, values[std::size_t(n)], .5f);
+    }
+}
+
+Rect toggleTrack(Rect row, float u) {
+    const Point size(std::min(98 * u, .4f * row.size().x), std::min(36 * u, .78f * row.size().y));
+    return Rect::around({row.max.x - 10 * u - .5f * size.x, row.center().y}, size);
+}
+
+static Option halves(Rect track) {
+    Option option;
+    option.count = 2;
+    const Point half(.5f * track.size().x, track.size().y);
+    option.parts[0] = Rect::at(track.min, half);
+    option.parts[1] = {track.max - half, track.max};
+    return option;
+}
+
+void toggle(Canvas& c, Rect track, ui::FontId font, bool on, const MenuGlass* glass) {
+    if (track.size().x <= 0 || track.size().y <= 0) return;
+    constexpr std::string_view values[]{"Off", "On"};
+    auto option = halves(track);
+    const float size = std::min(.59f * track.size().y, .22f * track.size().x);
+    segments(c, track, option, values, int(on), {.font = font, .size = size}, glass);
+}
+
+void stepButtons(Canvas& c, Rect track, const MenuGlass& glass, bool vertical, bool decrease, bool increase,
+                 Point cursor) {
+    auto option = halves(track);
+    const bool down[]{decrease, increase};
+    for (std::size_t i = 0; i < 2; ++i) option.hover[i] = !down[i] && option.parts[i].contains(cursor) ? 1.f : 0.f;
+    trackBackground(c, track, option, -1);
+    const float h = track.size().y;
+    for (std::size_t i = 0; i < 2; ++i) {
+        const auto part = option.parts[i];
+        if (down[i]) glass.rect(c, part.grown(-.08f * h), faded(kWhite, MenuGlass::fill * .96f), .16f * h);
+        const auto rotation = c.transform(part.center(), vertical ? -1.57079633f : 0.f);
+        arrowIcon(c, part.center(), .5f * h, down[i] ? rgb(0) : kWhite, i ? 1.f : -1.f);
+    }
+}
+
 void Buttons::choice(Canvas& c, Option& option, Style sizes, std::string_view label, std::string_view current,
                      std::span<const std::string_view> values, int selected, const char* off, float slider,
                      Rect& track) const {
@@ -131,14 +211,6 @@ void Buttons::choice(Canvas& c, Option& option, Style sizes, std::string_view la
         buttonText(c, control.center(), type(.93f * text, faded(kGray, .8f)), off, .5f);
         return;
     }
-    c.rect(control, rgb(0, .27f), radius);
-
-    const float inset = .08f * high;
-    const auto highlight = [&](std::size_t part) {
-        if (option.hover[part] > .004f)
-            c.rect(option.parts[part].grown(-inset), faded(kWhite, .21f * option.hover[part]), radius - inset);
-    };
-
     // Show all values side by side where there is room.
     const int count = int(values.size());
     std::array<float, kParts> widths{};
@@ -153,8 +225,7 @@ void Buttons::choice(Canvas& c, Option& option, Style sizes, std::string_view la
         const Point left(control.min.x + curve, control.center().y), right(control.max.x - curve, control.center().y);
         option.parts[0] = Rect::around(left, Point(high));
         option.parts[1] = Rect::around(right, Point(high));
-        highlight(0);
-        highlight(1);
+        trackBackground(c, control, option, -1);
         arrowIcon(c, left, .85f * text, kWhite, -1.f);
         arrowIcon(c, right, .85f * text, kWhite);
         if (slider >= 0) {
@@ -186,34 +257,10 @@ void Buttons::choice(Canvas& c, Option& option, Style sizes, std::string_view la
         const float wide = widths[std::size_t(n)] + rest / float(count);
         option.parts[std::size_t(n)] = Rect::at({x, control.min.y}, {wide, high});
         x += wide;
-        if (n != selected) highlight(std::size_t(n));
     }
-    if (selected < 0) { // the preset once an option below it differs from all three
-        option.from = option.to = 0;
+    segments(c, control, option, values, selected, value, &glass);
+    if (selected < 0) // the preset once an option below it differs from all three
         buttonText(c, {r.max.x - side - .15f * text, top}, type(.93f * text, kGray), "Custom", 1.f);
-    } else {
-        const Rect& to = option.parts[std::size_t(selected)];
-        const float from = to.min.x - control.min.x, until = to.max.x - control.min.x;
-        const float part = option.to > 0 ? 1 - std::exp(-18.f * ImGui::GetIO().DeltaTime) : 1.f;
-        option.from += (from - option.from) * part;
-        option.to += (until - option.to) * part;
-        glass.rect(c,
-                     Rect{{control.min.x + option.from + inset, control.min.y + inset},
-                          {control.min.x + option.to - inset, control.max.y - inset}},
-                     faded(kWhite, MenuGlass::fill * (.74f + .22f * option.hover[std::size_t(selected)])),
-                     radius - inset);
-    }
-    for (int n = 0; n < count; ++n) {
-        const Rect& part = option.parts[std::size_t(n)];
-        const float under = selected < 0 ? 0.f
-                                         : std::clamp((std::min(part.max.x, control.min.x + option.to) -
-                                                       std::max(part.min.x, control.min.x + option.from)) /
-                                                          part.size().x,
-                                                      0.f, 1.f);
-        ui::TextStyle style = value;
-        style.color = glm::mix(kWhite, rgb(0), smooth(1.6 * under - .3));
-        buttonText(c, part.center(), style, values[std::size_t(n)], .5f);
-    }
 }
 
 } // namespace demo::menu

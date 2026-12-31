@@ -1,0 +1,176 @@
+# Navigate from the running game, then check the overlays hold both time and camera.
+section water
+windows off
+set helm 1
+set warm_engines 1
+set quality medium
+set sky fair
+set time_of_day 14
+until fleet_ready == 1 24
+wait .4
+expect hud_mode == 0
+expect hud_contacts > 0
+expect motor_menu == 1
+capture full.png
+tap M
+expect motor_menu == 0
+tap M
+expect motor_menu == 1
+click @hud_chart
+expect hud_overlay == 2
+until hud_chart_ready == 1 15
+mark clock
+mark camera_distance
+mark hud_span
+wheel 1
+wait .2
+expect d_hud_span < 0
+expect d_camera_distance == 0
+click @hud_waypoint
+wait .06
+expect hud_waypoint == 1
+wait .15
+expect d_clock == 0
+capture chart.png
+click @hud_relief
+wait .06
+expect hud_nautical == 1
+click @hud_layers
+wait .06
+expect hud_layers == 1
+click @hud_depths
+wait .06
+expect hud_depths == 0
+capture layers.png
+click @hud_depths
+wait .06
+expect hud_depths == 1
+tap Escape
+expect hud_layers == 0
+expect hud_overlay == 2
+tap Escape
+expect hud_overlay == 0
+expect pause_menu == 0
+wait .2
+expect d_clock > 0
+capture waypoint.png
+click @hud_radar
+expect hud_overlay == 1
+capture radar.png
+click @hud_close
+expect hud_overlay == 0
+tap F2
+expect hud_mode == 1
+expect motor_menu == 0
+capture compact.png
+tap F2
+expect hud_mode == 2
+capture minimal.png
+tap F2
+expect hud_mode == 0
+click @hud_view
+expect hud_overlay == 3
+click @hud_toggle_markers
+expect hud_show_waypoint == 1
+click @hud_toggle_chart
+click @hud_toggle_radar
+click @hud_compact
+expect hud_mode == 1
+capture options.png
+click @hud_close
+expect hud_markers == 0
+expect hud_show_waypoint == 1
+expect hud_chart == 0
+expect hud_radar == 0
+expect hud_waypoint == 1
+capture quiet.png
+click @hud_view
+click @hud_toggle_markers
+expect hud_show_waypoint == 1
+click @hud_toggle_chart
+click @hud_toggle_radar
+click @hud_full
+tap Escape
+expect hud_mode == 0
+click @hud_view
+click @hud_toggle_waypoint
+expect hud_show_waypoint == 0
+expect hud_markers == 1
+click @hud_toggle_waypoint
+expect hud_show_waypoint == 1
+click @hud_close
+click @hud_chart
+click @hud_clear
+expect hud_waypoint == 0
+click @hud_close
+click @hud_fleet
+expect fleet_menu == 1
+tap Escape
+expect fleet_menu == 0
+click @hud_quick
+expect hud_overlay == 4
+capture quick.png
+click @helm_pause
+expect hud_overlay == 0
+expect pause_menu == 1
+tap Escape
+expect pause_menu == 0
+click @hud_quick
+click @hud_view
+expect hud_overlay == 3
+click @hud_close
+expect hud_overlay == 0
+click @hud_quick
+expect hud_overlay == 4
+tap Escape
+expect hud_overlay == 0
+expect pause_menu == 0
+set cruise angler
+until outboard_ready == 1 18
+set boat_x -24
+set boat_z -520
+set boat_yaw 0
+set time_of_day 16.5
+down W
+wait 3
+capture angler.png
+up W
+set cruise sloop
+wait .4
+capture sail.png
+set cruise squall
+set time_of_day .2
+wait .4
+capture night.png
+
+# On Squall 33 the modified D-pad must leave the anchor and searchlight alone.
+set rider_view 1
+gamepad attach
+wait .1
+mark anchor
+mark searchlight
+mark horn_starts
+gamepad button rightstick down
+gamepad button dpleft tap
+expect hud_mode == 1
+expect rider_view == 1
+gamepad button dpright tap
+gamepad button rightstick up
+expect hud_overlay == 2
+until hud_chart_ready == 1 15
+expect hud_waypoint == 0
+gamepad button a tap
+expect hud_waypoint == 1
+gamepad button dpdown tap
+expect hud_waypoint == 0
+gamepad button b tap
+expect hud_overlay == 0
+expect rider_view == 1
+expect fleet_menu == 0
+expect pause_menu == 0
+expect d_anchor == 0
+expect d_searchlight == 0
+expect d_horn_starts == 0
+gamepad detach
+expect imgui_id_conflicts == 0
+quit

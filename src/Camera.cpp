@@ -164,8 +164,10 @@ void CameraControls::update(app::App& app, Section& section, float dt, bool scen
                 turn.y += input.gamepadAxis(GamepadAxis::RightY) * 1.5f * dt;
             }
             if (helm) {
-                if (input.gamepadDown(app::GamepadButton::DpadUp)) zoomIn = 1.f;
-                if (input.gamepadDown(app::GamepadButton::DpadDown)) zoomOut = 1.f;
+                if (!section.usesVerticalPad() || input.gamepadDown(app::GamepadButton::RightStick)) {
+                    if (input.gamepadDown(app::GamepadButton::DpadUp)) zoomIn = 1.f;
+                    if (input.gamepadDown(app::GamepadButton::DpadDown)) zoomOut = 1.f;
+                }
             } else {
                 pan += glm::vec2(-input.axis(m_panLeft, m_panRight), input.axis(m_panBack, m_panForward)) * height * dt;
             }

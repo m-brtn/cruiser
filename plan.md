@@ -66,6 +66,17 @@ of new and updated models and how to check it in the game.
 
   [How it works](README.md#main-menu) · [Studio checks](devlog/2026-12-28.md#the-menu-studio)
 
+- [ ] **Check the [Free cruise HUD](README.md#free-cruise-hud) on a phone and with a gamepad.**
+  - [x] Fit Full, Compact and Minimal to the boats, Fastback GT and Cay 172. Put fitted equipment in
+    Systems and show actual depth and helm position on boats. Fuel use is outside the simulation.
+  - [x] Keep the small chart and radar live. Pause on the full-screen map, share Relief, Chart and Layers
+    with Select Scene and let the player set and clear a waypoint. Separate boat labels from the waypoint in HUD view.
+  - [ ] Try steering and changing power together on a phone in portrait and landscape. Open Systems,
+    sound the horn and switch camera through Quick actions. Check chart controls by hand and zoom without sounding
+    the horn on a gamepad.
+
+  [Navigation](scenarios/water_hud_navigation.txt) · [Touch controls](scenarios/water_hud_touch.txt) · [HUD rules](AGENTS.md#free-cruise-hud)
+
 - [ ] **Finish the comparison of textures by distance.** The large test on Quench's side is done.
   - [ ] **Compare whole and fitted maps** (`set texture_fit off|on`) at the helm of every boat and aircraft that has
     not been compared yet, in Drive, in Strategy and in the town.
@@ -153,23 +164,26 @@ drives on the speedboat when sizing per-engine state and effects.
   - **Leave out Thunder and Spark 90.** One is a test boat, the other a jet ski.
 
   Build each set in Saltwind from [real references](AGENTS.md#modeling-references) at all four levels, with the joints that the
-  game moves. Keep X, D-pad left and the anchor pad for all boats.
+  game moves. Keep X, D-pad left and **Systems → Anchor** for all boats.
   Check every boat in calm water, in wind and in a sea: letting go, lying to the anchor, dragging, hauling in, a change of boat
   and the anchor light. New sounds need [approval](AGENTS.md#sound-approval). Extend `anchor_gear` and `water_anchor`.
-- [ ] **A horn for every boat.** Spark 90 is a jet ski and goes without. No boat the player drives can sound one yet. The only horn in the game belongs to the launch
-  in [Dead Reckoning](scenarios/passages/dead_reckoning.txt).
-  - [ ] **Choose the horn for each boat from makers' manuals**: a compact electric horn, a pair of trumpets, an air horn or a
-    ship's whistle on Motor Yacht. Small boats without a fitted horn can carry a hand-held one. Follow the pitch and loudness
-    for her length in [COLREGS Annex III](https://www.ecfr.gov/current/title-33/chapter-I/subchapter-E/part-86).
+
+- [ ] **Finish the [boat horns](README.md#boat-horns).** Ten boats have a working horn in Free cruise.
+  Spark 90 is a jet ski and goes without.
+  - [x] Import the approved [Saltwind generator and profiles](assets_src/sounds/CREDITS.md#marine-horns) unchanged.
+    Hold J, D-pad down or **Systems → Horn**. Allow another press during release. Stop on pause or a change of craft.
+  - [ ] **Check each installation against makers' manuals.** Compare pitch and loudness for the boat's length with
+    [COLREGS Annex III](https://www.ecfr.gov/current/title-33/chapter-I/subchapter-E/part-86).
+    Any change of sound needs [approval](AGENTS.md#sound-approval).
   - [ ] **Find or fit it on the model.** Saltwind already has a trumpet on Squall 33's roof and on Gale 38's flybridge, and a
     horn grille by Bowrider's helm. Check the other boats and add what is missing there, with its button at each helm.
-  - [ ] **Make the sounds in Saltwind.** Each needs an attack, a steady part that loops and a release, so that it lasts as long
-    as the button is held. Give boats distinct voices. Every sound needs [approval](AGENTS.md#sound-approval).
-  - [ ] **Sound it from its place on the boat.** One control for the whole fleet on keyboard, gamepad and touch. H and the right
-    bumper already work the gate on Jet 190. Carry the sound over the water with distance, soften it in a closed cabin and stop it
-    on pause and on a change of boat.
-  - [ ] **Check** a tap, a long blast and quick repeats from both views at each helm, from chase and from another boat.
+  - [ ] **Move the sound to the actual mount.** The source follows the first helm for now.
+    Volume, range and the reduction in a closed cabin are estimates.
+  - [ ] **Listen** to a tap, a long blast and quick repeats from both views at each helm, from chase and from another boat.
     Later, traffic could answer or give the signals of COLREGS Rule 34 when it turns or goes astern.
+
+  [Profile checks](tests/MarineHornTests.cpp) · [Playback](scenarios/water_horn.txt) · [Horn rules](AGENTS.md#boat-horns)
+
 - [ ] **Extra Gale 38 liveries.** Keep the current Signal Red hull, matching upper helm,
   white wheelhouse and green aft pillars as the factory finish. Add optional schemes inspired by
   the launch photographs in [Safehaven Marine's builder's perspective](https://www.safehavenmarine.com/a-builders-perspective),
@@ -237,8 +251,8 @@ drives on the speedboat when sizing per-engine state and effects.
 
 - [ ] **Switches for the lamps.** At night every lamp of a boat burns by itself, the docking lights at any speed too.
   Give the crew their own switches: navigation lights, docking lights, lamps under water and the light in the cabin. Navigation
-  lights keep to the rules of the road. Put them into the panel at the helm and on the gamepad and the touch screen, and keep a
-  setting through a change of boat. The searchlights of Squall 33 and Gale 38 already have such a switch.
+  lights keep to the rules of the road. Add the switches to Systems and the gamepad and keep the settings through a change
+  of boat. Squall 33 and Gale 38 already have **Systems → Searchlight**.
   Keep instrument power separate so a radio can be read with the cabin lamps off.
 
   [Rules today](src/sections/BoatLamps.h) · [Lamps](AGENTS.md#lamps) · [Checks](scenarios/water_lamps.txt)
@@ -429,7 +443,7 @@ change unnoticed from the water, from the car and from the plane.
 
 | Area | Description and materials | How to check |
 | --- | --- | --- |
-| Free cruise | [Fleet and instruments](README.md#harbour-fleet) · [Raising the outboards](README.md#raise-the-outboards) · [Sails and water jets](README.md#jet-propulsion-and-sailing) · [Sound](README.md#listen-to-the-fleet) | [Fleet](scenarios/water_fleet.txt) · [Sound](scenarios/water_audio.txt) |
+| Free cruise | [Fleet and instruments](README.md#harbour-fleet) · [HUD](README.md#free-cruise-hud) · [Raising the outboards](README.md#raise-the-outboards) · [Sails and water jets](README.md#jet-propulsion-and-sailing) · [Sound](README.md#listen-to-the-fleet) | [Fleet](scenarios/water_fleet.txt) · [HUD](scenarios/water_hud_navigation.txt) · [Sound](scenarios/water_audio.txt) |
 | Strategy and Drive | [Commanding the fleet](README.md#open-sea-strategy) · [Navigation](README.md#boat-navigation) | [Routes](scenarios/strategy_route.txt) · [Manual control](scenarios/strategy_drive.txt) |
 | Fly | [Flying the Cay 172](README.md#fly-the-cay-172) · [Model](assets_src/aircraft/CREDITS.md) | [Flight](scenarios/strategy_fly.txt) · [Cabin](scenarios/cay172_cabin.txt) |
 | Fastback GT | [Driving the car](README.md#drive-the-fastback-gt) · [Model](assets_src/vehicles/CREDITS.md) | [Drive](scenarios/water_fastback.txt) |

@@ -1,4 +1,4 @@
-# The Angler under a thumb: the pad of her wiper stands beside those for the engines, and none of the Squall 33's others do.
+# Angler has wipers and engine trim in Systems.
 section water
 windows off
 set helm 1
@@ -14,6 +14,7 @@ set boat_z -400
 set boat_yaw 0
 wait .4
 expect mobile == 1
+touch @hud_systems
 capture pads.png
 touch @helm_wipers
 wait .3
@@ -29,7 +30,9 @@ until wiper_way == 0 4
 touch @helm_raise 1 0 60
 wait 1.2
 expect engine_tilt > 1
+touch @hud_quick
 touch @helm_view
+expect hud_overlay == 0
 wait .3
 expect rider_view == 1
 capture eyes.png

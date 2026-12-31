@@ -1,4 +1,4 @@
-# The switch is a tap. Holding it does not cycle the key and both trim pads still work.
+# Holding the ignition switch starts the engine once. Trim remains available.
 section water
 windows off
 set helm 1
@@ -11,6 +11,7 @@ wait .25
 expect mobile == 1
 expect ignition == 0
 expect engines_running == 0
+touch @hud_systems
 touch @helm_ignition 1 0 42
 wait .5
 expect ignition == 1

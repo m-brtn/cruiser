@@ -1,4 +1,4 @@
-# The Sport Cruiser under a thumb: the pad of her wipers stands beside the one for the roof.
+# Use the Sport Cruiser's wipers from the same panel as her sliding roof.
 section water
 windows off
 set dither 0
@@ -13,6 +13,7 @@ set boat_z -400
 set boat_yaw 0
 wait .4
 expect mobile == 1
+touch @hud_systems
 capture pads.png
 touch @helm_wipers
 wait .3
@@ -25,7 +26,9 @@ touch @helm_wipers
 wait .3
 expect wipers == 0
 until wiper_way == 0 4
+touch @hud_quick
 touch @helm_view
+expect hud_overlay == 0
 wait .3
 expect rider_view == 1
 capture eyes.png

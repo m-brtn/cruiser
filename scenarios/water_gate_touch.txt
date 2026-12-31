@@ -1,4 +1,4 @@
-# The gate in the Bowrider's windscreen under a thumb: its pad opens it from the chase view and closes it from the wheel.
+# Open the Bowrider's windscreen gate in chase view and close it from the wheel.
 section water
 windows off
 set helm 1
@@ -14,6 +14,7 @@ set boat_z -520
 wait .3
 expect mobile == 1
 expect gate == 0
+touch @hud_systems
 capture pads.png
 touch @helm_roof
 wait 2.2
@@ -22,11 +23,13 @@ expect gate < .7
 capture upright.png
 wait 2.2
 expect gate == 1
-# The pads for the engine stay beside it.
+# Engine trim remains available with the gate open.
 touch @helm_raise 1 0 60
 wait 1.2
 expect engine_tilt > 1
+touch @hud_quick
 touch @helm_view
+expect hud_overlay == 0
 wait .3
 expect rider_view == 1
 capture eyes.png

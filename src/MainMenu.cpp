@@ -1,6 +1,7 @@
 #include "MainMenu.h"
 #include "ConditionsView.h"
 #include "MenuAtlas.h"
+#include "MenuPage.h"
 
 #include "sections/CruiserMenu.h"
 
@@ -45,10 +46,6 @@ constexpr float kLeastLoad = 1.6f; // seconds the numbers take at least
 constexpr float kSquare = 80.f;    // design points
 constexpr float kOver = .34f;      // seconds from one page to the other
 constexpr float kCrossing = .46f;  // seconds to settle into the next studio view
-
-struct PageUniforms {
-    glm::vec4 screen, pill, seen, chart, turn, samples, calibration;
-};
 
 #if CRUISER_ISLES_ONLY
 constexpr int sceneCount = 2;
@@ -204,11 +201,7 @@ Result<void> MainMenu::openStudio(App& app) {
 
 // The game's settings may turn HDR on while it loads, and the window may move to another display.
 Result<void> MainMenu::makePage(gpu::Device& device, gpu::TextureFormat format) {
-    const gpu::ColorTargetDesc target{.format = format};
-    auto pipeline = device.createPipeline({.vertexShader = shaders::demo_menu.find("fullscreen_vs"),
-                                           .fragmentShader = shaders::demo_menu.find("menu_fs"),
-                                           .colorTargets = {&target, 1},
-                                           .name = "main menu"});
+    auto pipeline = menu::PageUniforms::pipeline(device, format);
     if (!pipeline) return Error{pipeline.error()};
     const gpu::ColorTargetDesc blend{.format = format, .blend = gpu::BlendState::alpha()};
     auto dissolve = device.createPipeline({.vertexShader = shaders::demo_menu.find("fullscreen_vs"),
@@ -1545,8 +1538,7 @@ void MainMenu::render(App& app, app::Frame& frame) {
 void MainMenu::renderPage(app::Frame& frame) {
     const Point scale = Point(m_pixels) / glm::max(m_window, Point(1));
     const auto placed = [&](const Rect& r) { return glm::vec4(r.center() * scale, r.size() * .5f * scale); };
-    PageUniforms p{};
-    p.screen = {float(m_pixels.x), float(m_pixels.y), 0, frame.output.hdr() ? frame.output.paperWhite : 0.f};
+    menu::PageUniforms p(frame);
     p.pill = placed(m_pill);
     p.pill.z *= pillScale();
     p.pill.w *= pillScale();
@@ -1579,26 +1571,15 @@ void MainMenu::renderPage(app::Frame& frame) {
             p.chart = placed(Rect::around(.5f * (m_arrows[0].center() + m_arrows[1].center()), Point(540, 334) * m_unit));
     } else if (showingChart()) {
         p.seen.x = home();
-        p.chart = m_chart.bounds();
+        p.survey(m_chart);
         // Distance of the chart caption from the nearest edge, top on desktop and bottom on phones.
         p.pill.x = m_single ? 1.f : 0.f;
         p.pill.y = (m_single ? m_window.y - m_title.y : m_title.y + m_titleSize + 8 * m_unit) * scale.y;
-        p.seen.y = m_chart.chart ? 2.f : 1.f;
-        p.turn.z = 1.f / float(m_chart.texture().desc().width);
-        p.turn.w = m_chart.cell();
-        p.screen.z = m_preview == 0 ? 1.f : 3.f;
     }
-    gpu::RenderPass pass =
-        frame.commands.beginRenderPass(gpu::ColorTarget{.texture = frame.target, .load = gpu::LoadOp::DontCare});
-    if (!pass) return;
-    pass.bindPipeline(m_pipeline);
-    pass.bindSampler(ShaderStage::Fragment, 0,
-                     {showingChart()                                   ? m_chart.texture()
-                      : (studio || m_state == State::Turn) && m_behind ? m_behind
-                                                                       : m_blank,
-                      m_sampler});
-    pass.pushUniforms(ShaderStage::Fragment, 0, p);
-    pass.draw(3);
+    const auto& source = showingChart()                                   ? m_chart.texture()
+                         : (studio || m_state == State::Turn) && m_behind ? m_behind
+                                                                          : m_blank;
+    p.draw(frame, m_pipeline, source, m_sampler);
 }
 
 void MainMenu::shutdown(App& app) {

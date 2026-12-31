@@ -1,4 +1,4 @@
-# The Angler's engines under a thumb: UP raises them for as long as it is held, a double tap goes to the stop, DN lowers.
+# Hold to trim Angler's engines. A double tap runs them to the stop.
 section water
 windows off
 set helm 1
@@ -14,6 +14,7 @@ set boat_z -520
 wait .3
 expect mobile == 1
 expect engine_tilt == 0
+touch @hud_systems
 capture pads.png
 touch @helm_raise 2 0 90
 wait 1.9
@@ -26,7 +27,9 @@ wait .1
 touch @helm_raise
 until engine_tilt > 63.9 12
 capture raised.png
+touch @hud_quick
 touch @helm_view
+expect hud_overlay == 0
 wait .3
 expect rider_view == 1
 capture eyes.png

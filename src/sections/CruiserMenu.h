@@ -24,6 +24,8 @@
 #include <string>
 
 namespace demo {
+class MenuChart;
+
 // Keep older pinned engine builds usable while testing the new renderer locally.
 template <class Settings>
 constexpr bool hasWaterRays = requires(Settings& s) { s.waterRayReflections; };
@@ -245,6 +247,8 @@ class CruiserMenu {
     }
 public:
     MenuGlass glass;
+    bool helmGlass = false;
+    const MenuChart* helmMap = nullptr; // The helm owns the chart and its survey texture for this frame.
     enum class Studio { None, Home, Scenes };
     Studio studio = Studio::None;
     static constexpr int cay = 7, fastback = 8;

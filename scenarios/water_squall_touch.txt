@@ -1,4 +1,4 @@
-# The Squall 33 under a thumb: pads for her hatch, searchlight, wipers and anchor stand beside those for the engines.
+# The Squall 33 shares one panel for her hatch, searchlight, wipers, anchor and engines.
 section water
 windows off
 set helm 1
@@ -14,6 +14,7 @@ set boat_z -400
 set boat_yaw 0
 wait .4
 expect mobile == 1
+touch @hud_systems
 capture pads.png
 touch @helm_searchlight
 wait .3
@@ -40,12 +41,18 @@ until lid == 0 8
 touch @helm_raise 1 0 60
 wait 1.2
 expect engine_tilt > 1
+touch @hud_quick
 touch @helm_view
+expect hud_overlay == 0
 wait .3
 expect rider_view == 1
 capture eyes.png
+touch @hud_quick
 touch @helm_view
+expect hud_overlay == 0
+touch @hud_quick
 touch @helm_view
+expect hud_overlay == 0
 wait .3
 expect rider_view == 0
 touch @helm_anchor

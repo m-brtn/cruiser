@@ -1,4 +1,5 @@
 #include "MenuGlass.h"
+#include "MenuPage.h"
 
 #include <demo_menu_shaders.h>
 #include <glm/common.hpp>
@@ -45,45 +46,64 @@ Result<void> MenuGlass::prepare(Device& device, glm::vec2 size, float unit) {
 void MenuGlass::clear() {
     blurred = {};
     scratch = {};
-    paused = {};
-    pauseSampler = {};
+    sharp = {};
+    viewSampler = {};
 }
 
-TextureRef MenuGlass::pauseTarget(Device& device, const app::Frame& frame) {
-    if (!pauseSampler) {
+TextureRef MenuGlass::viewTarget(Device& device, const app::Frame& frame) {
+    if (!viewSampler) {
         auto made = device.createSampler({.addressU = AddressMode::ClampToEdge, .addressV = AddressMode::ClampToEdge});
         if (!made) {
-            log::warning("cruiser", "pause sampler: {}", made.error());
+            log::warning("cruiser", "glass sampler: {}", made.error());
             return frame.target;
         }
-        pauseSampler = std::move(*made);
+        viewSampler = std::move(*made);
     }
     // HDR and offscreen frames can be read directly. A swapchain needs a sampleable image of the same size.
-    if (any(frame.target.desc.usage & TextureUsage::Sampled)) return frame.target;
-    if (!paused || paused.desc().width != frame.width || paused.desc().height != frame.height ||
-        paused.desc().format != frame.format) {
+    if (!ready() || any(frame.target.desc.usage & TextureUsage::Sampled)) return frame.target;
+    if (!sharp || sharp.desc().width != frame.width || sharp.desc().height != frame.height ||
+        sharp.desc().format != frame.format) {
         auto made = device.createTexture({.format = frame.format,
                                           .usage = TextureUsage::Sampled | TextureUsage::ColorTarget,
                                           .width = frame.width,
                                           .height = frame.height,
-                                          .name = "paused view"});
+                                          .name = "glass backdrop"});
         if (!made) {
-            log::warning("cruiser", "paused view: {}", made.error());
+            log::warning("cruiser", "glass backdrop: {}", made.error());
             return frame.target;
         }
-        paused = std::move(*made);
+        sharp = std::move(*made);
     }
-    return paused;
+    return sharp;
 }
 
-void MenuGlass::presentPause(app::Frame& frame, const TextureRef& target) {
-    if (!pauseSampler || !any(target.desc.usage & TextureUsage::Sampled)) {
+bool MenuGlass::drawChart(Device& device, app::Frame& view, const MenuChart& map) {
+    if (!viewSampler) return false;
+    if (!chartPipeline || chartFormat != view.format) {
+        auto made = menu::PageUniforms::pipeline(device, view.format);
+        if (!made) {
+            log::warning("cruiser", "helm chart: {}", made.error());
+            return false;
+        }
+        chartPipeline = std::move(*made);
+        chartFormat = view.format;
+    }
+    menu::PageUniforms p(view);
+    p.survey(map);
+    p.seen.x = 1;
+    p.pill.y = .085f * view.height; // Fade the top edge behind the chart controls.
+    return p.draw(view, chartPipeline, map.texture(), viewSampler);
+}
+
+void MenuGlass::present(app::Frame& frame, const TextureRef& target) {
+    if (!ready()) return;
+    if (!viewSampler || !any(target.desc.usage & TextureUsage::Sampled)) {
         // The UI already holds both texture IDs. Give it a plain dark background if allocation failed.
         for (auto texture : {&blurred, &scratch})
             frame.commands.beginRenderPass(ColorTarget{.texture = *texture, .load = LoadOp::Clear});
         return;
     }
-    filter(frame, target, pauseSampler);
+    filter(frame, target, viewSampler);
     if (target.native != frame.target.native)
         frame.commands.blit({.source = {.texture = target}, .destination = {.texture = frame.target},
                              .filter = Filter::Nearest});

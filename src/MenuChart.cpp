@@ -1,4 +1,5 @@
 #include "MenuChart.h"
+#include "MenuButtons.h"
 #include "MenuGlass.h"
 #include "sections/GreatBay.h"
 #include "sections/Harbour.h"
@@ -22,6 +23,7 @@ constexpr glm::vec2 buoys[]{{-1058, -1452}, {-906, -1432}, {-1002, -1838}, {-838
                             {-752, -2466},  {-578, -2452}, {190, -2610},   {1250, -2496}};
 }
 void MenuChart::edit(int scene, std::optional<Point> position) {
+    navigating = false;
     area = -1;
     presses = {};
     held = hovered = -1;
@@ -30,6 +32,14 @@ void MenuChart::edit(int scene, std::optional<Point> position) {
     rejectionLeft = 0;
     buoyHovered = -1;
     panelOpen = lightHovered = dragging = triggerHeld = pad = false;
+}
+
+void MenuChart::navigate(app::App& app, int scene, Point ship, float heading, std::optional<Point> waypoint) {
+    prepareScene(app, scene);
+    edit(scene, waypoint);
+    navigating = true;
+    berth = ship;
+    yaw = -glm::radians(heading);
 }
 
 bool MenuChart::clear(Point at) const {
@@ -56,10 +66,15 @@ float MenuSurvey::height(glm::vec2 p) const {
 }
 
 void MenuChart::prepare(app::App& app, int count) {
-    for (int i = 0; i < count; ++i) {
-        Layer& layer = layers[i];
-        layer.grid = std::make_shared<MenuSurvey>();
-        layer.job = app.jobs().run(
+    for (int i = 0; i < count; ++i) prepareScene(app, i);
+}
+
+void MenuChart::prepareScene(app::App& app, int i) {
+    Layer& layer = layers[i];
+    if (layer.grid) return;
+    layer.grid = std::make_shared<MenuSurvey>();
+    layer.job =
+        app.jobs().run(
             "Menu survey",
             [grid = layer.grid, i] {
                 if (i == 0) {
@@ -77,7 +92,6 @@ void MenuChart::prepare(app::App& app, int count) {
                                [&](auto h) { return glm::packHalf1x16(h * grid->unit); });
             },
             JobPriority::Low);
-    }
 }
 
 glm::vec4 MenuChart::bounds() const {
@@ -142,6 +156,13 @@ void MenuChart::panelInput(const app::Input& in) {
         rowFocus = rowFocus <= 0 ? OverlayCount - 1 : rowFocus - 1;
     if (in.keyPressed(SDL_SCANCODE_DOWN) || in.gamepadPressed(Button::DpadDown))
         rowFocus = (rowFocus + 1) % OverlayCount;
+    const bool left = in.keyPressed(SDL_SCANCODE_LEFT) || in.gamepadPressed(Button::DpadLeft);
+    const bool right = in.keyPressed(SDL_SCANCODE_RIGHT) || in.gamepadPressed(Button::DpadRight);
+    if (left != right) {
+        if (rowFocus < 0) rowFocus = 0;
+        if (visible[rowFocus] != right) flip(rowFocus);
+        return;
+    }
     if (in.keyPressed(SDL_SCANCODE_RETURN) || in.keyPressed(SDL_SCANCODE_SPACE) || in.gamepadPressed(Button::South)) {
         if (rowFocus < 0) rowFocus = 0;
         return flip(rowFocus);
@@ -157,8 +178,11 @@ void MenuChart::panelInput(const app::Input& in) {
         if (released) {
             if (rowHeld == OverlayCount && !panel.contains(p))
                 togglePanel(false);
-            else if (row >= 0 && rowHeld == row)
-                flip(row);
+            else if (row >= 0 && rowHeld == row) {
+                // Choose either segment directly. The rest of the row still toggles.
+                const auto track = menu::toggleTrack(rows[row], actionsTop < window.y ? 1.f : u);
+                if (!track.contains(p) || visible[row] != (p.x >= track.center().x)) flip(row);
+            }
             rowHeld = -1;
         }
     };
@@ -228,12 +252,14 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect cust
     const Point size(app.windowWidth(), app.windowHeight());
     const bool tall = size.y > size.x;
     const auto& g = *layer.grid;
-    std::span<const harbour::Berth> berths = harbour::home;
-    if (scene == 0) berths = harbour::menuBay;
-    if (scene == 1) berths = harbour::menuKeys;
-    const auto& start = berths[harbour::index(CruiserMenu::menuRoutes[boat], berths)];
-    const auto point = picks[scene].value_or(starts[scene]);
-    yaw = glm::radians(scene == 0 ? harbour::bayYaw(point, start.yaw) : start.yaw);
+    const auto point = navigating ? berth : picks[scene].value_or(starts[scene]);
+    if (!navigating) {
+        std::span<const harbour::Berth> berths = harbour::home;
+        if (scene == 0) berths = harbour::menuBay;
+        if (scene == 1) berths = harbour::menuKeys;
+        const auto& start = berths[harbour::index(CruiserMenu::menuRoutes[boat], berths)];
+        yaw = glm::radians(scene == 0 ? harbour::bayYaw(point, start.yaw) : start.yaw);
+    }
     const bool opening = area != scene;
     if (opening || size != window || berth != point) {
         area = scene;
@@ -245,7 +271,14 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect cust
         centre = berth;
         // Fit the nearer survey edges without shifting a departure near the coast off centre.
         const Point room = glm::min(centre - g.origin, g.origin + (g.side - 1) * g.cell - centre);
-        scale = std::max({std::max(size.x, 1.52f * size.y) / span, .5f * size.x / room.x, .5f * size.y / room.y});
+        scale = std::max(size.x, 1.52f * size.y) / span;
+        if (navigating) {
+            // A ship can approach the survey edge. Keep enough coast visible to find the way back.
+            scale = std::max(scale, std::max(size.x, size.y) / ((g.side - 1) * g.cell));
+            fit();
+        } else {
+            scale = std::max({scale, .5f * size.x / room.x, .5f * size.y / room.y});
+        }
         held = -1;
         rejectionLeft = 0;
         dragging = false;
@@ -254,6 +287,7 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect cust
     // On a phone both buttons share the top row. The scene row sits below the map.
     titleBottom = mobile ? customize.max.y + 12
                          : tall ? customize.max.y + 82 * u : arrows.max.y + 32 * u;
+    if (navigating) titleBottom = customize.max.y + 12 * u;
     actionsTop = mobile ? arrows.min.y - 12 : size.y;
     scaleLeft = back.min.x;
     const float side = arrows.size().y;
@@ -276,7 +310,7 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect cust
     }
     const float inset = mobile ? 8.f : 6 * u;
     const float rowHeight = mobile ? std::clamp((available - 2 * (inset + gap)) / float(OverlayCount), 1.f, 52.f) : side;
-    const float panelWidth = mobile ? std::min(260.f, buttons[ZoomIn].min.x - gap - back.min.x) : 234 * u;
+    const float panelWidth = std::min(mobile ? 292.f : 296 * u, buttons[ZoomIn].min.x - gap - back.min.x);
     const Point panelSize(panelWidth, float(OverlayCount) * rowHeight + 2 * inset);
     const float panelY = mobile ? middle - .5f * panelSize.y
                                 : std::min(buttons[Layers].max.y, safe.y + safe.height - gap) - panelSize.y;
@@ -379,6 +413,10 @@ void MenuChart::update(app::App& app, int scene, int boat, float unit, Rect cust
 
 void MenuChart::pick(Point at) {
     clicked = true;
+    if (navigating) {
+        picks[area] = at;
+        return;
+    }
     if (!clear(at)) {
         // The current berth stays valid. Flag only the rejected attempt, briefly.
         rejectedAt = at;
@@ -420,6 +458,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
             const Point index = glm::round(world(p) / step);
             const Point offset = glm::fract(index * Point(.38197f, .61803f) + Point(index.y, index.x) * .31f);
             const Point q = p + (.24f + .52f * offset) * stride;
+            if (mobile && q.x < scaleLeft + 195 * u && q.y > actionsTop - 43 * u) continue;
             if (glm::distance(marker, q) < 90 * u || (showKeys && glm::distance(keys, q) < 76 * u) ||
                 (panelOpen && panel.grown(18 * u).contains(q)) ||
                 q.y < titleBottom || q.y > std::min(actionsTop, window.y - 82 * u) ||
@@ -427,7 +466,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
                 continue;
             const float h = grid.height(world(q));
             if (std::abs(h) < 1.f || (area != 0 && h > 0 && !chart)) continue;
-            auto style = type(mobile ? 14 : 12, rgb(0xf5ffff, .86f));
+            auto style = type(mobile ? 16 : 15, rgb(0xf5ffff, .86f));
             style.shadow = Point(0, u);
             c.text(q, style, h > 0 ? std::format("+{:.0f}", h) : std::format("{:.1f}", -h), {.5f, .5f});
         }
@@ -436,7 +475,7 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
     const auto toolTint = mobile ? rgb(0x686868, .24f) : background;
     const float toolRadius = mobile ? 12.f : 13 * u;
     const auto label = [&](Point p, std::string_view text, ui::Color color, bool alignRight = false) {
-        const auto style = type(mobile ? 16 : 13, color);
+        const auto style = type(mobile ? 18 : 19, color);
         const auto size = c.measure(style, text) + Point(20, 12) * u;
         if (alignRight) p.x -= size.x * .5f;
         const Point inset = size * .5f + Point(4 * u);
@@ -474,7 +513,8 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
     c.polygon(std::array{marker + 10.f * fwd, marker - 7.f * fwd + 8.5f * right, marker - 3.5f * fwd,
                          marker - 7.f * fwd - 8.5f * right},
               rgb(0x111111));
-    label(marker + Point(0, (landscapePhone && pad ? -35 : 35) * u), name, rgb(0xffffff));
+    if (!navigating || c.safe().grown(-20 * u).contains(marker))
+        label(marker + Point(0, (landscapePhone && pad ? -35 : 35) * u), name, rgb(0xffffff));
     if (pad && glm::distance(marker, .5f * window) > 3 * u) {
         const Point middle = .5f * window;
         for (auto v : {Point(10, 0) * u, Point(0, 10) * u}) {
@@ -597,23 +637,17 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
         layersIcon(owner.center(), ink);
         glass.rect(c, panel, rgb(0x101419, .48f), 15 * u);
         constexpr const char* names[]{"Points of interest", "Buoys", "Depth labels"};
-        const Point trackSize = mobile ? Point(46, 28) : Point(36, 21) * u;
-        const float inset = mobile ? 10.f : 12 * u;
-        const float knob = .5f * (trackSize.x - trackSize.y);
-        auto labelStyle = type(15, white);
-        if (mobile) {
-            labelStyle.size = 20.5f;
-            const float room = rows[0].size().x - trackSize.x - 2 * inset - 12;
-            labelStyle.size *= std::min(1.f, room / c.measure(labelStyle, names[Places]).x);
-        }
+        const float unit = mobile ? 1.f : u;
+        const float inset = 10 * unit;
+        auto labelStyle = type(22, white);
+        if (mobile) labelStyle.size = 21.f;
+        const float room = menu::toggleTrack(rows[0], unit).min.x - rows[0].min.x - 2 * inset;
+        labelStyle.size *= std::clamp(room / c.measure(labelStyle, names[Places]).x, .1f, 1.f);
         for (int i = 0; i < OverlayCount; ++i) {
             const Rect row = rows[i];
             if (i == rowFocus || i == rowHeld) c.rect(row, rgb(0xffffff, i == rowHeld ? .21f : .12f), 10 * u);
-            const float y = row.center().y;
-            c.text({row.min.x + inset, y}, labelStyle, names[i], {0, .5f});
-            const Point centre(row.max.x - inset - .5f * trackSize.x, y);
-            c.rect(Rect::around(centre, trackSize), visible[i] ? mint : rgb(0xffffff, .24f), .5f * trackSize.y);
-            c.circle(centre + Point(visible[i] ? knob : -knob, 0), mobile ? 11.f : 8 * u, visible[i] ? ink : white);
+            menu::buttonText(c, {row.min.x + inset, row.center().y}, labelStyle, names[i]);
+            menu::toggle(c, menu::toggleTrack(row, unit), font, visible[i], &glass);
         }
     }
     if (window.x > window.y && !(mobile && (pad || panelOpen || invalid()))) {
@@ -623,8 +657,9 @@ void MenuChart::draw(ui::Canvas& c, ui::FontId font, std::string_view name, cons
                                  : Point(buttons[View].max.x, window.y - (pad ? 85 : 32) * u);
         const Point begin = end - Point(length * scale, 0);
         const Point rise(0, 6 * u);
+        if (navigating) glass.rect(c, {begin - Point(9, 40) * u, end + Point(9, 9) * u}, background, 9 * u);
         c.polyline(std::array{begin - rise, begin, end, end - rise}, white, 2 * u, false);
-        c.text(end - Point(0, 10 * u), type(mobile ? 15 : 13, white), std::format("{:.0f} m", length), {1, 1});
+        c.text(end - Point(0, 10 * u), type(mobile ? 17 : 18, white), std::format("{:.0f} m", length), {1, 1});
     }
 }
 } // namespace demo

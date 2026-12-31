@@ -4,7 +4,9 @@ windows off
 set helm 1
 until fleet_ready == 1 20
 wait .4
+touch @hud_quick
 touch @helm_pause
+expect hud_overlay == 0
 expect pause_menu == 1
 expect pause_page == 0
 mark clock

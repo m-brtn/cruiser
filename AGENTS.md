@@ -322,13 +322,53 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   and alignment through level changes. Check the sweep in Saltwind first, then compare the cleared track with
   the moving rubber edge in the game.
 
+## Free cruise HUD
+
+- Use the [same console](src/sections/HelmConsole.cpp) for boats, Cay 172 and Fastback GT in Free cruise.
+  Keep Strategy and Last Light separate. Use the menu's `MenuGlass` for panels and its Off/On controls for
+  HUD view and map layers. Share the full-screen `MenuChart` with Select Scene. At sea a click sets a waypoint.
+  It must leave the craft and departure point in place.
+- Fit **Full**, **Compact** and **Minimal** to the safe area in both orientations. F2 cycles them.
+  The lower instruments open **HUD view** even with touch controls hidden. Keep **Boat labels**
+  (name, line and distance), **Waypoint**, **Radar** and **Chart** independent. The small displays run
+  with the game. Stop time and camera input in the enlarged views and HUD view. Back returns to the helm.
+- Supply the actual [readings](src/sections/HelmMeters.h) for each craft. Match the RPM bars to the
+  installed engines in port, centre and starboard order. Use depth and helm position. Fuel use is not modelled.
+  Keep warnings visible as space shrinks. Check the horizon in a bank on Cay 172.
+- Add fitted equipment to `WaterSection::equipment`. M or the sliders icon opens **Systems**.
+  On phones, open it with `touch @hud_systems` before using its rows in a scenario.
+  Keep the wheel or flight stick and the throttle handle independent. A grab near the edge
+  of the handle must preserve the power setting until the finger moves.
+  Check Fleet at the top left in the home lagoon. At the top right, open Quick actions before
+  switching cameras or opening the pause menu. Use `@hud_quick` in touch scenarios.
+- Inspect `water_hud`, `water_hud_portrait`, `water_hud_navigation`, `water_hud_touch`
+  and `water_hud_touch_portrait`. Try chart pan, zoom, layers, setting and clearing a waypoint,
+  and closing each overlay without opening pause. After a shared map control changes, also run
+  `menu_map`, `menu_layers`, `menu_touch` and `menu_touch_landscape`.
+
+## Boat horns
+
+- Free cruise uses Saltwind's [marine horns](assets_src/sounds/CREDITS.md#marine-horns) for ten boats.
+  Spark 90 has none. Keep the live generator, profiles and noise seeds in step with Saltwind.
+  Refresh with `tools/assets/import_marine_horns.py` and compare with
+  `python3 -B tools/assets/import_marine_horns.py ../saltmarsh/Library --check`.
+  New or revised sounds still need [approval](#sound-approval).
+- Match the route in [MarineHorn.h](src/sections/MarineHorn.h). Keep one voice through a quick repeat
+  so the horn can still be ringing. Stop it on pause and on a change of craft. The first helm is a
+  temporary source until Saltwind supplies mounting points. Check the mounting and switch at each
+  helm when updating a boat. Volume, audible range and cabin attenuation are estimates.
+- Hold J, D-pad down or **Systems → Horn**. On a boat with a horn, hold the right stick button
+  with D-pad up or down for chase zoom. Releasing either button first must leave horn and wipers alone.
+  Run `marine_horn`, `water_horn` and both `water_hud_touch` orientations. Listen to a tap, a long blast
+  and quick repeats at each helm, from chase and at a distance. Compare Gale 38's two helms.
+
 ## Onboard cameras
 
 - Each helm has two onboard views in Free cruise. From chase, V cycles
   through the driver's eyes and the overview at each helm, then back to chase.
   Use `HelmViews` for the sequence. Gale 38 goes through the wheelhouse pair
   before the flybridge pair. C goes directly to chase. Keep the same cycle
-  on the gamepad and the touch view button.
+  on the gamepad and in **Quick actions → Change camera** on a phone.
 - The first view is the driver's eyes, always behind the actual wheel, bars
   or tiller, never on the centreline of a boat with an offset helm. Sit close
   enough to read the main instruments while looking ahead. It moves with the
@@ -393,7 +433,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   `bowrider-gate`, Jet 190's `jet-190-gate`. One motion file serves the generator, the inspection and the game: Saltwind's
   `Library/gate_motion.py`, which `src/sections/ScreenGate.h` repeats. The motion is common, the ends of the posts belong
   to each boat. Change both together, `screen_gate` compares them.
-- A boat with one thing to open has it on G, X and the first pad. Jet 190's is her top, so her gate has H, RB and a pad of its own.
+- A boat with one thing to open has it on G, gamepad X and its row in **Systems**. On Jet 190 those
+  controls open **Bimini top**, so her **Windscreen gate** has H, RB and a separate row.
 - After any change to the screen, the consoles or the helm run Saltwind's `Library/gate_check.py`. It swings the gate
   through its way at every level, lists each contact and measures the distance to a folding top. Export with `tools/assets/import_vessels.py`, whose
   `bind_gate` ties the pane and the latches to their joints.
@@ -478,11 +519,12 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - After any change of mass, hull, thrust or running angle run `running_trim` and compare with the old code at full throttle from rest
   with the engines at the very end of their range, in head and following seas, at full lock and with the throttle cut. A boat
   that is right in calm water with the engines down can still go over backwards with them out.
-- Use E/Q, RB/LB and UP/DN for a powered trim switch. Show each make as its own instrument does.
+- Use E/Q, RB/LB and the up/down arrows in **Systems → Trim** or **Tilt** for a powered trim switch in Free cruise.
+  Show each make as its own instrument does.
   The stern drives of Sport Cruiser show the signed angle from level in degrees, as Volvo Penta's. Outboards read
   `OutboardTilt::gauge`, the scale of Mercury's gauges: 0 right down, 10 at the end of the trim range, 25 at the upper
   stop, on screen and on the displays at the helm. No degrees and nothing below zero.
-  Preserve the setting at the mooring and keep roof, ignition and camera pads clear of the trim controls.
+  Preserve the setting at the mooring and keep roof, ignition and camera controls clear of the trim arrows.
 - Waves cost a hull on `BoatDynamics` no speed. At full throttle into a storm she then leaps from crest to crest, which the maintainer rejected on
   Gale 38. `PilotDrive::seaway` takes the way off her that Savitsky and Brown measured, against the waves only. `pilot_trial` checks the speed
   against and with three wind seas. Give another boat this only when the maintainer asks, with her own fit and the same check.
@@ -613,9 +655,9 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   thrust and idle outlets before and after each press. Cancel pending starts on key-off.
   Keep loop phases separate from starter timing. Run `pilot_drive`, `water_ignition`,
   `water_ignition_touch`, `water_bank_sound`, `water_pilot_sound` and `water_pilot_diesel`.
-- Use the common `EngineMenu` at a boat helm. Its ignition switch works the same bank as I.
-  Expose tilt or running trim through `hasTilt` and `tiltReadout` only when fitted. Keep the signed
-  angle, stops and warnings in sync with the drive. Check the folded and open panel at the helm
+- In Free cruise use the engine row in [Systems](#free-cruise-hud). Keep `EngineMenu` for Strategy and Last Light.
+  Both work the same bank as I. Expose tilt or running trim through `hasTilt` and `tiltReadout` only when fitted.
+  Keep the reading, stops and warnings in sync with the drive. Check the folded and open panel at the helm
   and in chase view with `water_engine_menu`, `water_engine_menu_touch` and `water_engine_menu_touch_portrait`.
 - Use one spatial generator per motor in `OutboardMotorSound.h`. Bowrider carries one 200 hp inline four,
   Angler three 115 hp inline fours and Squall 33 two 400 hp V8s. Match each new drive to an approved
