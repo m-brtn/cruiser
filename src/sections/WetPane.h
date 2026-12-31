@@ -114,6 +114,18 @@ public:
     struct Edge {
         P low{}, high{}; // of the wiping rubber
     };
+    // A tongue of spray crosses the glass. Its footprint moves from foot to tip, in the pane's metres.
+    // The thin ends and the flying drops can land clear of the main body.
+    struct Jet {
+        P foot, tip, radius;
+        float mm, drops, delay, duration;
+    };
+    void splash(const Jet& jet) {
+        if (jet.mm > 0.f && m_wiped.empty()) m_wiped.resize(m_cells.size(), -10.f);
+        m_jets.push_back(jet);
+    }
+    bool incoming() const { return !m_jets.empty(); }
+    bool brokenSea() const { return m_brokenSea; }
 
     static constexpr float cell = .005f, tick = 1.f / 120.f;
     static constexpr std::size_t most = 9000;  // drops on a pane
@@ -191,6 +203,8 @@ public:
     void dry() {
         m_drops.clear();
         m_links.clear();
+        m_jets.clear();
+        m_brokenSea = false;
         m_arc = none;
         std::fill(m_cells.begin(), m_cells.end(), Cell{});
         m_carried = {};
@@ -228,6 +242,11 @@ public:
     const Edge& edge() const { return m_edge; }
     int side() const { return m_side; }     // to which the blade pushes: 1 to starboard
     float sheet() const { return m_sheet; } // mm: a sea that has come over the bow, where it stands highest
+    // Area under a moving film, excluding isolated drops and the damp track a blade leaves.
+    float covered() const {
+        const auto cells = std::count_if(m_cells.begin(), m_cells.end(), [](const Cell& c) { return c.film > .08f; });
+        return std::min(m_area, cell * cell * float(cells));
+    }
     P ran() const { return m_ran; }         // m: how far its folds have run
     int columns() const { return m_columns; }
     int rows() const { return m_rows; }
@@ -289,6 +308,8 @@ private:
     std::vector<char> m_inside;
     std::vector<Drop> m_drops;
     std::vector<Link> m_links;
+    std::vector<Jet> m_jets;
+    bool m_brokenSea = false; // a crest with its own leading edges
     std::vector<int> m_first, m_next; // the drops of each cell of the grid that finds neighbours
     std::vector<char> m_floods;       // the blocks of cells that a sea can reach in this tick
     std::vector<int> m_firstLink, m_nextLink, m_moved, m_broken;
@@ -495,11 +516,72 @@ private:
         spawn(at, volume + gathers);
     }
 
+    // Lay the fan down in the same 120 Hz steps as the rubber. Count only water that actually hits glass.
+    // Outside the seal or in the lee of the blade it goes straight past.
+    bool landSpray() {
+        bool fed = false;
+        for (auto& jet : m_jets) {
+            jet.delay -= tick;
+            if (jet.delay >= 0) continue;
+            const float s = std::min(-jet.delay / jet.duration, 1.f);
+            const float t = std::max((-jet.delay - tick) / jet.duration, 0.f);
+            const P centre = glm::mix(jet.foot, jet.tip, .5f * (t + s));
+            const P r = jet.radius * (1.15f - .275f * (t + s));
+            // Separate beads get ahead of the lip and fly past it on either side.
+            const float number = jet.drops * (s - t);
+            for (int k = int(number + chance()); k > 0; --k) {
+                const P at = centre + r * P(chance() + chance() - 1.f, chance() + chance() - .85f) * 2.8f;
+                if (!inside(at)) continue;
+                const float d = chance();
+                const float v = (.5f + 32.f * d * d * d) * closes(index(column(at.x), row(at.y)));
+                if (v <= 0.f) continue;
+                m_landed += v;
+                put(at, v, 1.4f);
+            }
+            if (jet.mm <= 0) continue;
+            // Integrate a parabolic cap over the whole passage through a cell. On a fast crest even at
+            // 120 Hz a sequence of footprints left regular scallops in the glass.
+            const P half = .5f * (s - t) * (jet.tip - jet.foot);
+            const float reach = glm::length(half / r);
+            if (reach <= 1e-5f) continue;
+            const P way = (half / r) / reach, side(way.y, -way.x), span = r + glm::abs(half);
+            const int last = column(centre.x + span.x), top = row(centre.y + span.y);
+            const P inv = 1.f / r;
+            double added = 0;
+            for (int y = row(centre.y - span.y); y <= top; ++y)
+                for (int x = column(centre.x - span.x); x <= last; ++x) {
+                    const auto i = index(x, y);
+                    if (!m_inside[i]) continue;
+                    const P p = middle(x, y), q = (p - centre) * inv;
+                    const float along = glm::dot(q, way), across = glm::dot(q, side);
+                    const float edge = 1.f - across * across;
+                    if (edge <= 0.f) continue;
+                    const float limit = std::sqrt(edge);
+                    const float a = std::max(-limit, along - reach), b = std::min(limit, along + reach);
+                    if (a >= b) continue;
+                    const float area = .75f * (b - a) * (edge - (a * a + a * b + b * b) / 3.f);
+                    const float ripples = patch(p * P(18.f, 10.f)) + .55f * patch(p * P(55.f, 24.f));
+                    const float h = jet.mm * std::max(area, 0.f) * (1.f + .55f * ripples) * closes(i);
+                    auto& c = m_cells[i];
+                    c.film += h;
+                    added += h;
+                    m_sheet = std::max(m_sheet, c.film);
+                }
+            m_landed += added * kCell;
+            fed |= added > 0;
+        }
+        std::erase_if(m_jets, [](const Jet& jet) { return jet.delay <= -jet.duration; });
+        return fed;
+    }
+
     void fall(const Air& air) {
         const float pane = m_area * 1e6f; // mm²
+        const bool hit = incoming() && landSpray();
+        if (hit) m_brokenSea = true;
         // A sea that comes over at once is no longer drops. It stands on the glass as a sheet and runs off.
         const float wave = std::max(air.spray - .05f, 0.f) * tick;
         if (wave > 0) {
+            m_brokenSea = false;
             double cells = 0;
             m_wiped.resize(m_cells.size(), -10.f);
             for (std::size_t i = 0; i < m_cells.size(); ++i)
@@ -541,7 +623,7 @@ private:
         });
         if (air.runoff > 0) drip(air.runoff);
         if (m_sheet > 0)
-            drain(wave > 0);
+            drain(wave > 0 || hit);
         else
             m_ran = {};
     }
@@ -602,8 +684,11 @@ private:
             for (int y = 0; y < m_rows; ++y)
                 for (int x = 0; x < m_columns; ++x) {
                     const P q = middle(x, y), p(glm::dot(q, side), glm::dot(q, way));
-                    m_tears[padded(x, y)] =
-                        .30f + .13f * patch(at + p * P(52.f, 5.f)) + .06f * patch(at + p * P(118.f, 17.f));
+                    // A burst already has dry gaps between its fingers. Let it open into larger patches.
+                    // Fine parallel fingers across its receding edge read as a comb from the helm.
+                    m_tears[padded(x, y)] = m_brokenSea
+                        ? .285f + .105f * patch(at + p * P(16.f, 4.f)) + .065f * patch(at + p * P(42.f, 13.f))
+                        : .30f + .13f * patch(at + p * P(52.f, 5.f)) + .06f * patch(at + p * P(118.f, 17.f));
                 }
         }
         m_quiet = fed ? 0.f : m_quiet + tick;

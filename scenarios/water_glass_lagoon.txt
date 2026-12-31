@@ -1,0 +1,62 @@
+# Sport Cruiser in the home lagoon. Recreate the heading, wind and two wave encounters from the helm recording.
+section water
+set warm_engines 1
+windows off
+set cruise day
+# Board on tick 14 of the reference take. Waiting on the loader first changes the initial drops.
+until time >= .11 60
+set helm 1
+set sky trades
+set sea breeze
+set wind_from 290
+set follow 1
+set helm_hud 1
+set rider_view 1
+until assets_loading == 0 60
+until time >= 2 60
+set clock 55.217500
+set boat_x -249.25
+set boat_z -402.76
+set boat_yaw 71.24
+down W
+set boat_way 9.73
+# End of the shared approach for tools/film_glass.py.
+# D uses gravity and drag to find the point and time at which each packet lands.
+set glass_surge 4
+until time >= 8 20
+expect glass_surge == 4
+expect wipers == 0
+expect boat_speed > 11
+expect boat_speed < 14
+expect boat_wind > 5
+expect boat_wind < 9
+expect bow_litres > 350
+expect glass_cover < .03
+capture first.png
+until time >= 8.44 2
+expect glass_cover > .04
+expect glass_cover < .70
+expect glass_sides > .001
+expect glass_sides < .32
+capture first-crest.png
+until time >= 11.38 5
+expect glass_cover < .03
+expect glass_sides < .03
+capture before.png
+until time >= 11.62 2
+expect bow_litres > 800
+expect glass_cover < .07
+capture leading.png
+until time >= 12.06 2
+expect glass_cover > .05
+expect glass_cover < .70
+expect glass_sides > .001
+expect glass_sides < .32
+capture second-crest.png
+until time >= 14.7 5
+expect wipers == 0
+expect glass_cover < .03
+expect glass_sides < .03
+capture after.png
+up W
+quit

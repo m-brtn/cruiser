@@ -1,0 +1,69 @@
+# Sport Cruiser at the wheel, two measured blows in Great Bay. Keep the wipers parked through the first.
+section isles
+set warm_engines 1
+windows off
+set cruise day
+set quality medium
+set sky trades
+set sea breeze
+set wind 7.5
+set wind_from 290
+set time_of_day 7.8
+set boat_x -1720
+set boat_z -2750
+set boat_yaw 71
+set follow 1
+set helm_hud 0
+set rider_view 1
+until assets_loading == 0 60
+until bay_ready == 1 60
+until time >= 1.8 60
+down W
+set boat_way 14
+# End of the shared approach for tools/film_glass.py.
+until time >= 6.12 10
+expect glass_surge == 2
+expect wipers == 0
+expect boat_speed > 10
+expect bow_blows >= 2
+expect glass_cover < .01
+capture before.png
+until time >= 6.32 2
+expect bow_litres > 1000
+expect glass_cover < .22
+expect glass_sides < .05
+capture leading.png
+until time >= 6.50 2
+expect glass_cover > .06
+expect glass_cover < .70
+expect glass_sides > .02
+expect glass_sides < .50
+capture crest.png
+# Look through the starboard window into the second blow.
+gamepad attach
+wait .2
+gamepad axis rightx .62
+until time >= 7.88 3
+expect rider_glance > 45
+expect glass_sides < .03
+capture clear-side.png
+until time >= 8.38 2
+expect bow_blows >= 3
+expect glass_sides > .03
+expect glass_sides < .55
+capture side.png
+gamepad axis rightx 0
+wait .38
+set wipers 3
+wait .25
+expect wiper_way > .3
+capture blade.png
+wait .31
+capture behind.png
+set wipers 0
+until wiper_way == 0 3
+expect glass_cover < .10
+expect glass_sides < .03
+capture clear.png
+up W
+quit

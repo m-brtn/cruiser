@@ -116,7 +116,7 @@ public:
             const float focal = .5f * float(c.height) *
                                 glm::length(glm::vec3(c.frame.viewProjStable[0][1], c.frame.viewProjStable[1][1],
                                                       c.frame.viewProjStable[2][1]));
-            b.view = V4(1.f / float(m_cellSize.y), 0.f, focal, shows);
+            b.view = V4(1.f / float(m_cellSize.y), p.water.brokenSea() ? 1.f : 0.f, focal, shows);
             b.sweep = V4(p.sweep, p.water.ran());
         }
         c.commands.beginTiming("wet_glass");

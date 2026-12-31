@@ -164,6 +164,26 @@ Still to be done for another boat, outside the table: `WaterSection::takesSeas` 
 wiper wherever her model is loaded (in the bay and in `BoatShow.cpp`), and the way that a sea flies from the bow to the glass (`BoatGlass::bow`).
 Pose the blade from `m_craft.wipers.shown`, the same number that clears the glass.
 
+### A blow across a curved screen
+
+On Sport Cruiser [GlassSurge](../../../src/sections/GlassSurge.h) gathers the leading part of each measured bow impact once.
+The tail keeps feeding the roof. Follow the spray across the middle line of the windscreen, around each post and down both
+sides. The windward side takes more and the aft pair should see it later. The free-flight trial in
+[GlassFlight](../../../src/sections/GlassFlight.h) uses the outside triangles of these six curved panes. In [water_glass_lagoon](../../../scenarios/water_glass_lagoon.txt)
+watch a burst arrive in free flight with the wipers parked. Check the charts,
+normals, lap and launch points before using the trial on another boat.
+
+Feed each footprint to `WetPane::splash` in metres. Only what reaches the pane joins the film and the drops. Keep the
+steps at 120 Hz while spray is arriving, even out of sight. A gap between fast footprints looks like a row of scallops.
+Check the view just behind the blade and wait for the second blow with the wipers parked. Inspect the refraction at
+the moving edge on a railing and on the horizon. Keep the print and instruments dry.
+
+Use [isles_glass_surge](../../../scenarios/isles_glass_surge.txt) for the default fan. For the other patterns see
+[Water on the windscreen](../../../README.md#water-on-the-windscreen). `glass_cover` and `glass_sides` report the area
+fraction above 0.08 mm on the driver's half and all four side panes respectively. A thin wet track may remain after both
+read zero. In [water_glass_crosswind](../../../scenarios/water_glass_crosswind.txt) compare `glass_port` and
+`glass_starboard` on either side of a wind reversal. The average over all the glass can hide a reversed chart.
+
 ## Look for the usual faults
 
 - **A pane that looks dry from the wheel.** The temporal filter wipes drops of 2 to 4 mm that a surface shader paints on a pane, all of them under
@@ -203,13 +223,13 @@ Measure the frame dry and wet at 1080p in the same session, from astern and from
 - A surface shader for a boat that never discards includes `SolidEntries.hlsli` in place of the engine's `SurfaceEntries.hlsli`. Otherwise the prepass
   works out the water behind her own walls, 4 ms from the wheel of Squall 33.
 - The panes are stepped beside the frame (`m_glassWork` in `WaterSection.cpp`). Call its `wait()` before anything else reads or changes a pane.
-- A pane that is out of sight runs at a quarter of the time (`WetGlass::seen`).
+- A boat pane out of sight runs at a quarter of the time (`WetGlass::seen`) unless a sea is arriving or still on it.
 
 ## Verify
 
 ```sh
 ctest --preset release -j1 -R '^(boat_water|wet_pane|express_screen|open_screen|cockpit_clearance)$'
-ctest --preset release -j1 -R '^(water_drops|water_wipers|water_squall|water_squall_touch|water_angler_wiper|water_angler_touch|water_pilot_wiper|water_pilot_touch|water_express_wiper|water_express_touch|water_open_screens|isles_squall)$'
+ctest --preset release -j1 -R '^(water_drops|water_wipers|water_squall|water_squall_touch|water_angler_wiper|water_angler_touch|water_pilot_wiper|water_pilot_touch|water_express_wiper|water_express_touch|water_open_screens|isles_squall|isles_glass_surge|water_glass_crosswind|water_glass_lagoon)$'
 ```
 
 The second line starts the game. Run one at a time and add the scenarios of the boat at hand. After stage 2 add `isles_slam`.

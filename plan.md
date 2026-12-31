@@ -302,6 +302,8 @@ drives on the speedboat when sizing per-engine state and effects.
     and spray, at rest and under way. Compare the same angles from inside and outside, by day and against
     harbour lights at night. Keep a dry view and a wet view at 1080p for comparison. Measure frame time and
     memory before adding the simulation.
+    The [Sport Cruiser spray trial](scenarios/isles_glass_surge.txt) repeats two blows at the helm. Compare
+    the [four patterns](README.md#sport-cruiser-spray-trials) on both sides before extending one to another boat.
   - [ ] **Follow the water on each boat.** Track water on each pane in its own local frame.
     Feed rain and bow spray separately. Under [passing showers](README.md#passing-showers) each boat has rain of
     her own (`rainAt`, `Coat::soaked`). Use the rain rate, wind relative

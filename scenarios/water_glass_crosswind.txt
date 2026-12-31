@@ -1,0 +1,56 @@
+# Hold the wash and heading fixed, then reverse the beam wind. Look along the rail on both sides.
+section water
+set warm_engines 1
+windows off
+set quality medium
+set cruise day
+until assets_loading == 0 60
+set helm 1
+set sea calm
+set sky trades
+set time_of_day 14
+set boat_x 1500
+set boat_z -2200
+set boat_yaw 0
+set helm_hud 0
+set rider_view 1
+set wind 12
+set wind_from 270
+set stand -.75,1.97,-.02,-86,4,50
+until time >= .75 30
+expect glass_surge == 2
+expect wipers == 0
+set boat_yaw 0
+set boat_way 12
+wait .48
+set sea_over 3.2
+wait .16
+expect glass_port < .01
+expect glass_starboard < .01
+wait .50
+expect glass_port > .10
+expect glass_starboard < .05
+capture port-windward.png
+set stand .72,1.98,-.02,82,3,50
+wait .006
+capture starboard-lee.png
+wait 2.3
+expect glass_sides < .02
+set wind_from 90
+set boat_yaw 0
+set boat_way 12
+wait .48
+set sea_over 3.2
+wait .66
+expect glass_starboard > .10
+expect glass_port < .05
+capture starboard-windward.png
+set stand -.75,1.97,-.02,-86,4,50
+wait .006
+capture port-lee.png
+wait 2.1
+expect glass_port < .02
+expect glass_starboard < .02
+expect bow_blows == 0
+expect wipers == 0
+quit

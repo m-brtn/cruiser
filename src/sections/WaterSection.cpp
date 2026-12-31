@@ -31,6 +31,7 @@
 #include "CayRig.h"
 #include "CoastGeometry.h"
 #include "CockpitWater.h"
+#include "GlassSurge.h"
 #include "HelmStation.h"
 #include "TurboBlur.h"
 #include "SandCloud.h"
@@ -7457,11 +7458,26 @@ public:
         if (name == "wiper_starts") return m_wiperSound.starts;
         if (name == "wiper_stops") return m_wiperSound.stops;
         if (name.starts_with("glass_")) m_glassWork.wait();
+        if (name == "glass_surge") return int(m_glassSurge);
         if (name == "glass_drops") return double(m_glass.pane[mainPane()].water.drops().size());
         // mm on the pane before the driver, all of its water spread evenly.
         if (name == "glass_water") {
             const auto& water = m_glass.pane[mainPane()].water;
             return m_glass.ready() ? 1e-6 * water.water() / water.area() : 0;
+        }
+        if (name == "glass_cover" || name == "glass_sides" || name == "glass_port" || name == "glass_starboard") {
+            if (!m_glass.ready()) return 0;
+            float covered = 0.f, area = 0.f;
+            for (std::size_t i = 0; i < m_panes.panes.size(); ++i) {
+                const auto& pane = m_panes.panes[i];
+                if (name == "glass_cover" ? i != mainPane() : pane.wipes()) continue;
+                if (name == "glass_port" && pane.foot.x >= 0.f) continue;
+                if (name == "glass_starboard" && pane.foot.x <= 0.f) continue;
+                const auto& water = m_glass.pane[i].water;
+                covered += water.covered();
+                area += water.area();
+            }
+            return area > 0.f ? covered / area : 0.f;
         }
         if (name == "searchlight") return m_craft.lamps.burns(boatlamps::Search);
         if (name == "anchor") return m_craft.anchor.set ? 2 : !m_craft.anchor.stowed();
@@ -8203,6 +8219,9 @@ public:
             wipers().park();
             wipers().phase = std::acos(1.f - 2.f * std::clamp(float(*number), 0.f, 1.f)) / glm::two_pi<float>();
             wipers().held = true;
+        } else if (name == "glass_surge" && number && c.app.scripted()) {
+            if (!(*number >= 0 && *number <= 4 && std::floor(*number) == *number)) return false;
+            m_glassSurge = GlassSurge::Pattern(int(*number));
         } else if (name == "glass_wet" && number) {
             m_glassWork.wait();
             for (auto& pane : m_glass.pane)
@@ -13838,9 +13857,10 @@ private:
     std::array<boatwater::Coat, CruiserMenu::routeCount> m_coats;
     boatwater::Coat m_ashore; // the launches without a route
     // mm: how deep it lies on the foredeck.
-    void seaOver(float mm) {
+    void seaOver(float mm, std::size_t blow = 0, glm::vec3 from = {0, 1.35f, -6.f}, float met = 4.5f) {
         // The glass gets it when the front of the house does (boatSheet in BoatWater.hlsli).
-        m_splashes.push_back({.04f + m_panes.bow / std::max(1.6f * m_seas.air, 8.f), mm});
+        const float delay = .04f + m_panes.bow / std::max(1.6f * m_seas.air, 8.f);
+        m_splashes.add(delay, mm, blow, from, met);
         m_seas.strike(sectionTime, mm);
         if (takesSeas()) m_coats[std::size_t(aboard())].flood(mm);
     }
@@ -14045,23 +14065,19 @@ private:
         const float litres = 1e3f * blow.volume;
         if (litres > m_glassSpray) {
             const float over = glm::smoothstep(1.5f, 4.5f, blow.speed) * glm::smoothstep(2.f, 11.f, m_boatSpeed);
-            seaOver(.007f * over * (litres - m_glassSpray));
+            const auto from = (blow.place - glm::vec3(hull[3])) * glm::mat3(hull);
+            seaOver(.007f * over * (litres - m_glassSpray), blow.count, from, blow.speed);
             m_glassSpray = litres;
         }
-        for (auto& s : m_splashes) {
-            s.in -= dt;
-            if (s.in > 0.f || dt <= 0.f) continue;
-            const float now = s.mm * std::min(1.f, dt / .16f) + std::min(s.mm, .0004f);
-            m_roofWater = std::min(m_roofWater + now, 1.5f);
-            s.mm -= std::min(now, s.mm);
-            spray += now / dt;
-        }
-        std::erase_if(m_splashes, [](const Splash& s) { return s.in <= 0.f && s.mm <= 0.f; });
-
         const glm::vec3 air = windAt(before) - way, drops = air + glm::vec3(0, -6.5f, 0);
+        const auto turned = glm::mat3(hull);
+        // Only Sport Cruiser has this layout of the curved windscreen and the panes aft of it.
+        const auto pattern = hasSternDrives() ? m_glassSurge : GlassSurge::Pattern::Uniform;
+        m_splashes.step(dt, pattern, m_panes, m_boatSpeed, air * turned, glm::vec3(0, -9.81f, 0) * turned, m_roofWater,
+                        spray, [this](std::size_t i, const WetPane::Jet& jet) { m_glass.pane[i].water.splash(jet); });
+
         const glm::vec3 pull = glm::vec3(0, -9.81f, 0) - m_glassPush;
         m_seas.air = std::max(0.f, glm::dot(air, glm::normalize(glm::vec3(hull[2]))));
-        const auto turned = glm::mat3(hull);
         const float shown = wipers().shown;
         // The roof sheds the sea that came over it for some seconds, and the rain for as long as it falls (estimates).
         const float sheds = 260.f * m_roofWater + 9.f * std::pow(std::clamp(rain, 0.f, 1.f), 1.5f);
@@ -14104,7 +14120,9 @@ private:
         // same mixture, so nothing gives it away when the view turns there.
         ++m_glassTurn;
         const auto rests = [this, spray](std::size_t i) {
-            return !m_glass.seen[i] && spray < .05f && m_glass.pane[i].water.sheet() <= 0.f && (m_glassTurn + i) % 4 != 0;
+            const auto& water = m_glass.pane[i].water;
+            return !m_glass.seen[i] && spray < .05f && !water.incoming() && water.sheet() <= 0.f &&
+                   (m_glassTurn + i) % 4 != 0;
         };
         // No pane knows of another, and nothing else needs them until they are drawn. So the frame goes on meanwhile.
         m_glassWork.jobs = m_jobs;
@@ -14644,12 +14662,10 @@ private:
     bool m_airGlass = false;                      // WetGlass.h draws that on her panes
     bool m_liveGlass = false; // WetGlass.h draws the water on the panes of the boat at hand
     std::size_t m_glassBlow = 0;
+    GlassSurge::Pattern m_glassSurge = GlassSurge::Pattern::Fan;
     std::optional<glm::vec3> m_glassWay;
     glm::vec3 m_glassPush{};
-    struct Splash {
-        float in = 0.f, mm = 0.f; // s until it is there, what it leaves
-    };
-    std::vector<Splash> m_splashes;
+    GlassSurge m_splashes;
     boatwater::Seas m_seas; // over all that lies outside
     const HullSlam::Impact& hardest() const {
         const auto& s = m_slam.sides();

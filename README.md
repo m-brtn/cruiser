@@ -1965,7 +1965,11 @@ wipers stand mirrored at the outer posts and meet by the middle line. Each blade
 that follow the curve. A narrow strip in the middle and the upper corners stay unwiped, as on a real one. **O** or D-pad up sets
 their pace. In Free cruise, tap **Systems → Wipers** to cycle through the same settings.
 
-Gale 38 has it on twelve panes: three windows across the wheelhouse, each with a wiper, four to a side and the low glass before the
+A blow sends a broken fan up her windscreen. Gaps between its tongues leave parts of the view
+clear. Some spray comes around the posts and some lands directly on the windward windows. The panes farther aft
+get less and get it later. The same blades clear the film and the drops. With the wipers parked the film drains by itself.
+
+Gale 38 carries water on twelve panes, including three windows across the wheelhouse, each with a wiper, four to a side and the low glass before the
 open helm above. The front windows lean forward under a brow. At rest rain passes them, from some ten knots on it comes in, and the air
 drives the water down and out to the corners. The wipers are pantographs on the sill, one to a window. They park to starboard and
 move together. The two outer windows are narrower and take a smaller sweep. The windows aft, the doors and the hatch keep the
@@ -2016,8 +2020,11 @@ These are simplifications and estimates:
 - Of a sea over the bow 15% gets to the glass on the flybridge of Gale 38, 4 m up. Where the air parts below it is an estimate too, as
   is the place on her front windows.
 - A place under a roof that has just closed, such as the top of Jet 190, loses its rain at once instead of drying.
-- The side windows of these boats get 65% of the wind along the hull and half of a sea and of the spray. How much the roof sheds, for how long and
-  where it comes over the edge are estimates too.
+- A typical side window gets 65% of the wind along the hull and half the fine spray. How much the roof sheds,
+  for how long and where it comes over the edge are estimates.
+- On Sport Cruiser the forward side panes get 65% of the wind along the hull and the aft pair 50%. The intercepted share of
+  bow spray, the spread, delay and speed of each burst, and what the roof sheds are estimates. The free-flight trial holds
+  the boat's attitude and the local wind fixed for the duration of a burst.
 - On Sport Cruiser the pull of the water and the air are followed in 14 steps along the curve and fitted to it, within 1.5 m/s² of the exact
   value. The lengths of her wiper arms, the sprung hinge that lets them follow the glass and the path of the blades are estimates
   from photographs and the limits of the maker's range.
@@ -2027,7 +2034,7 @@ These are simplifications and estimates:
   other boats keeps its standing drops.
 - On the Cay 172 the speed of the slipstream comes from the momentum of the propeller's disc. The share of the air that reaches the glass, the length
   of the tracks, the wind at which a stream breaks up, the mist that settles in a cloud and how long the last drops stay are estimates.
-- On a pane that is out of sight the time runs at a quarter, unless a sea stands on it. The amount and the mixture of the drops stay
+- On a pane that is out of sight the time runs at a quarter, unless a sea is arriving or stands on it. The amount and the mixture of the drops stay
   the same, so nothing shows when the view turns there.
 - The audible range of the wipers is an estimate. Volume falls from 65 cm to silence at 7 m. The wettest blade sets
   the mix for the whole drive. The full wet sound at half a millilitre and the two-second decay across turns are estimates.
@@ -2037,6 +2044,37 @@ the blades at a share of their way. `wipers`, `wiper_way`, `glass_drops` and `gl
 [`water_wiper_sound`](scenarios/water_wiper_sound.txt) checks playback, the listening position and the wet mix on the boats.
 [`wiper_sound`](tests/WiperSoundTests.cpp) listens for the turns in the mix at 24, 60 and 120 frames per second.
 [`isles_cay_rain`](scenarios/isles_cay_rain.txt) takes the Cay 172 from her mooring through the rain and the clouds into the sun.
+
+#### Sport Cruiser spray trials
+
+The [two blows in Great Bay](scenarios/isles_glass_surge.txt) check the default fan. To repeat the run with a different
+pattern, [film the approach](tools/film_glass.py) with the release build. Choose `0`, `A`, `B`, `C` or `D` and
+`ahead`, `port` or `starboard` for a nine-second take. Each take gets its own directory in `build/`. The 1080p60
+movies need FFmpeg with libx264. Use `--stills` to skip the movie and keep ten PNGs. Both modes also save the speed, bow
+impacts and film coverage at 20 Hz in `coverage.csv`. Add `--lagoon` for the [home lagoon approach](scenarios/water_glass_lagoon.txt)
+at 289° with the helm displays on. The first frame of the reference recording falls about 1.6 seconds into
+that take. Choose `ride` for a continuous 24 seconds in the lagoon. The driver looks at the pilot boat to
+starboard, looks to port, switches on the wipers and turns to port. The `glass_surge` switch is for scripts only.
+
+```sh
+python3 tools/film_glass.py B ahead
+python3 tools/film_glass.py B ahead --lagoon
+python3 tools/film_glass.py B ride
+python3 tools/film_glass.py D starboard --stills
+```
+
+| `set glass_surge` | Spray on Sport Cruiser |
+| --- | --- |
+| `0` | Original sheet across each pane |
+| `1` | A · Fine spray with short tracks |
+| `2` | B · Broken fan rising from the sill |
+| `3` | C · A heavier wash from one bow |
+| `4` | D · Packets in free flight that must hit the curved glass |
+
+`glass_cover` measures the fraction of the driver's half under more than 0.08 mm of moving film. `glass_sides`
+measures the same fraction over the four side panes together. The [beam wind check](scenarios/water_glass_crosswind.txt)
+uses `glass_port` and `glass_starboard` for the two panes on each side. All four readings exclude separate beads
+and the damp track of a wiper. The water is clear, so a covered patch can still show the view behind it.
 
 ### Jet propulsion and sailing
 

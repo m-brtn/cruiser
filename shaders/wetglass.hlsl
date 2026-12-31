@@ -13,7 +13,7 @@ cbuffer Wet : QUENCH_UNIFORM(1) {
     float4 more;    // mm of a sea on it where it stands highest, s, first drop, m of a texel of the height map
     float4x4 frame; // from where its nodes lie to the world
     float4 corners[2];
-    float4 view;    // x: 1 over the cells of the atlas up, z: the focal length in pixels, w: how much of it shows
+    float4 view;    // x: 1 over atlas height, y: broken sea, z: focal length in pixels, w: how much of it shows
     float4 sweep;   // m: the reach of the arm that swings the blade, where across the pane it swings from, how far a sea has run
     float4 sheet;   // nodes across and up, the first of them
 };
@@ -209,12 +209,19 @@ float3 wetSheet(float2 p, float2 ran) {
     const float2 turns[3] = {float2(0.92, 0.39), float2(0.80, -0.60), float2(0.55, 0.835)};
     float3 sum = float3(0.875, 0.0, 0.0);
     [unroll] for (uint i = 0u; i < 3u; ++i) {
-        const float2 size = kinds[i].x * float2(24.0, 9.0), q = (p - kinds[i].y * ran) * size;
+        const float2 size = kinds[i].x * lerp(float2(24.0, 9.0), float2(10.0, 5.0), view.y), q = (p - kinds[i].y * ran) * size;
         const float2 r = turns[i];
         const float3 n = wetFold(float2(r.x * q.x - r.y * q.y, r.y * q.x + r.x * q.y) + 3.7 * float(i));
-        sum += 1.2 * kinds[i].z * float3(n.x, size * float2(r.x * n.y + r.y * n.z, r.x * n.z - r.y * n.y));
+        const float detail = lerp(1.0, kinds[i].z, view.y);
+        sum += 1.2 * kinds[i].z * detail * float3(n.x, size * float2(r.x * n.y + r.y * n.z, r.x * n.z - r.y * n.y));
     }
     return float3(max(sum.x, 0.0), sum.yz);
+}
+
+// Clamp each tap inside its own pane of the atlas, including at the centre of a split screen.
+float4 wetCell(float2 of) {
+    float2 at = clamp(of, 0.5, grid.xy - 0.5);
+    return wetState.SampleLevel(wetStateSmooth, float2((at.x + grid.w) / grid.z, at.y * view.x), 0.0);
 }
 
 float2 wetScreen(float4 clip) { return float2(0.5 + 0.5 * clip.x / clip.w, 0.5 - 0.5 * clip.y / clip.w); }
@@ -245,7 +252,7 @@ float4 wetLook(float2 uv, float3 at, float3 across, float3 up, float3 out_, floa
     // Water stands no steeper on the glass than it meets it.
     slope *= min(1.0, 0.85 / max(length(slope), 1e-4));
     const float2 of = (uv - room.xy) / 0.005;
-    const float4 state = wetState.SampleLevel(wetStateSmooth, float2((clamp(of.x, 0.5, grid.x - 0.5) + grid.w) / grid.z, clamp(of.y, 0.5, grid.y - 0.5) * view.x), 0.0);
+    const float4 state = wetCell(of);
     const float sea = more.x * state.a; // mm of it here
     float cover = water.y, blur = 0.0;
     // What a blade leaves is thinner than a hair and gone within a second. It lies in lines along its way.
@@ -260,9 +267,19 @@ float4 wetLook(float2 uv, float3 at, float3 across, float3 up, float3 out_, floa
     [branch] if (sea > 0.004) {
         const float high = min(sea, 1.5);
         const float3 folds = wetSheet(uv, sweep.zw);
-        slope += folds.yz * (1.9e-3 * high);
-        cover = max(cover, smoothstep(0.0, 0.25, high * folds.x));
-        blur += 0.02 * saturate(high);
+        [branch] if (view.y > 0.0) {
+            // The strongest bend travels with the actual lip. Thickness in mm across two 5 mm cells.
+            const float2 dx_ = float2(1.0, 0.0), dy_ = float2(0.0, 1.0);
+            const float2 lip = float2(wetCell(of + dx_).a - wetCell(of - dx_).a,
+                                      wetCell(of + dy_).a - wetCell(of - dy_).a) * (0.1 * more.x);
+            slope += lip * min(1.0, 0.15 / max(length(lip), 1e-4)) + folds.yz * (1.7e-3 * high);
+            cover = max(cover, smoothstep(0.0, 0.12, high * (0.6 + 0.4 * folds.x)));
+            blur += 0.002 * saturate(high);
+        } else {
+            slope += folds.yz * (1.9e-3 * high);
+            cover = max(cover, smoothstep(0.0, 0.25, high * folds.x));
+            blur += 0.02 * saturate(high);
+        }
     }
     const float a = saturate(cover) * view.w;
     if (a < 0.004) return 0.0;
@@ -355,7 +372,7 @@ float4 pane_fs(PaneVaryings v) : SV_Target0 {
     const float2 dx = ddx(v.uv), dy = ddy(v.uv);
     const float pixel = max(length(dx), length(dy));
     const float2 of = (v.uv - room.xy) / 0.005;
-    const float smear = wetState.SampleLevel(wetStateSmooth, float2((clamp(of.x, 0.5, grid.x - 0.5) + grid.w) / grid.z, clamp(of.y, 0.5, grid.y - 0.5) * view.x), 0.0).b;
+    const float smear = wetCell(of).b;
     if (more.x <= 0.004 && smear <= 0.02 &&
         wetHeight.SampleLevel(wetSmooth, v.uv * place.xy + place.zw, max(log2(pixel / more.w), 0.0) + 1.5).y < 0.002)
         discard;
