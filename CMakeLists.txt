@@ -416,7 +416,7 @@ endif()
 quench_add_shaders(cruiser NAME demo_turbo SOURCE shaders/turbo.hlsl
     ENTRIES fullscreen_vs:vertex turbo_fs:fragment)
 quench_add_shaders(cruiser NAME demo_menu SOURCE shaders/menu.hlsl
-    ENTRIES fullscreen_vs:vertex menu_fs:fragment blur_fs:fragment dissolve_fs:fragment)
+    ENTRIES fullscreen_vs:vertex menu_fs:fragment blur_fs:fragment helm_fs:fragment dissolve_fs:fragment)
 quench_add_shaders(cruiser NAME demo_search SOURCE shaders/search.hlsl
     ENTRIES fullscreen_vs:vertex search_fs:fragment)
 quench_add_shaders(cruiser NAME demo_checker SOURCE shaders/checker.hlsl

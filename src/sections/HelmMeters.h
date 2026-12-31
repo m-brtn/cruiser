@@ -252,10 +252,10 @@ struct PowerRows {
     float first, value, bar, thickness;
 };
 
-inline void engines(const Face& face, const Meters& d, float x, float w, PowerRows rows, bool small) {
+inline void engines(const Face& face, const Meters& d, float x, float w, PowerRows rows, float pad, bool small) {
     const auto& p = face.p;
     const int count = d.car ? 1 : std::clamp(d.engines, 1, int(d.rpm.size()));
-    const float pad = small ? 11 : 18, left = x + pad, right = x + w - pad;
+    const float left = x + pad, right = x + w - pad;
     if (count == 1 && !d.car) {
         face.value(left, rows.value, right - left, small ? 26 : 34, std::format("{:.0f}", d.rpm[0]));
         if (d.maxRpm > 0) face.bar(left, rows.bar, right - left, rows.thickness, d.rpm[0] / d.maxRpm);
@@ -277,13 +277,15 @@ inline void engines(const Face& face, const Meters& d, float x, float w, PowerRo
 }
 } // namespace meters
 
-inline Rect drawMeters(Paint paint, Rect available, Density density, const Meters& d, bool detail) {
+inline MeterPanels drawMeters(Paint paint, Rect available, Density density, const Meters& d, bool detail) {
     if (available.size().x <= 0 || available.size().y <= 0 || paint.u <= 0)
-        return Rect::at({available.center().x, available.max.y}, Point(0));
-    if (d.plane) return meters::flightMeters(paint, available, density, d, detail);
+        return {Rect::at({available.center().x, available.max.y}, Point(0))};
+    if (d.plane) return {meters::flightMeters(paint, available, density, d, detail)};
 
     const bool full = density == Density::Full, minimal = density == Density::Minimal;
     const bool small = d.phone || available.size().x < 535.f * paint.u;
+    // Opening Systems with the chart hidden changes the available span. Keep the two panels apart.
+    const bool split = !small && !d.portrait && !d.car && !minimal && paint.c.window().x >= 1200;
     const bool showRpm = full && (d.car || (!d.sail && d.engines > 0 && !d.portrait));
     const bool turbo = !minimal && d.boost >= 0;
     const bool heelWarning = !d.car && std::abs(d.roll) > 22;
@@ -296,11 +298,12 @@ inline Rect drawMeters(Paint paint, Rect available, Density density, const Meter
     const float power = minimal  ? 0
                         : d.car  ? (small ? 62 : 94)
                         : d.sail ? (small ? (full ? 144 : 83) : 210)
-                                 : (small ? 112 : 183);
-    const float rpm = !showRpm ? 0 : d.car ? (small ? 126 : 192) : (small ? 132 : 226);
-    const float w = first + readings + power + rpm;
+                                 : (small ? 112 : split ? 162 : 183);
+    const float rpm = !showRpm ? 0 : d.car ? (small ? 126 : 192) : (small ? 132 : split ? 152 : 226);
+    const float left = first + readings, w = left + power + rpm;
     const float h = (minimal ? (small ? 46 : 58)
                      : small ? (d.portrait ? 80 : 76)
+                     : split ? 90
                              : 108) +
                     (turbo || (showRpm && d.engines > 3) ? (small ? 16 : 21) : 0);
     // F3 adds only readings missing from the current boat layout.
@@ -318,12 +321,20 @@ inline Rect drawMeters(Paint paint, Rect available, Density density, const Meter
     // Apply the desktop reduction before fitting narrow windows.
     const float scale = d.phone || d.car ? paint.u : .85f * paint.u;
     paint.u = std::min({scale, available.size().x / w, available.size().y / (h + (line.empty() ? 0 : 35))});
-    Rect bounds =
-        Rect::at({available.center().x - .5f * w * paint.u, available.max.y - h * paint.u}, Point(w, h) * paint.u);
-    paint.panel(bounds, small ? 14 : 18);
-    const meters::Face face{paint, bounds.min};
-    const float pad = small ? 11.f : 18.f, label = small ? 10 : 12, y = .5f * h;
-    const float top = small ? 15.f : 25.f;
+    const float base = available.max.y - h * paint.u;
+    const float start = split ? available.min.x : available.center().x - .5f * w * paint.u;
+    Rect bounds = Rect::at({start, base}, Point(split ? left : w, h) * paint.u);
+    Rect drive{};
+    const float radius = small ? 14 : split ? 16 : 18;
+    paint.panel(bounds, radius);
+    if (split) {
+        const Point size = Point(power + rpm, h) * paint.u;
+        drive = Rect::at(available.max - size, size);
+        paint.panel(drive, radius);
+    }
+    meters::Face face{paint, bounds.min};
+    const float pad = small ? 11.f : split ? 14.f : 18.f, label = small ? 10 : 12, y = .5f * h;
+    const float top = small ? 15.f : split ? 19.f : 25.f;
     const auto title = [&](float x, std::string_view text, float align = 0.f) {
         paint.caps(face.at(x, top), label, muted, text, align);
     };
@@ -344,7 +355,7 @@ inline Rect drawMeters(Paint paint, Rect available, Density density, const Meter
                             : 10),
                first - 2 * pad,
                small  ? 31
-               : full ? 54
+               : full ? (split ? 46 : 54)
                       : 38,
                number, d.car ? "km/h" : "kn",
                small  ? 11
@@ -355,11 +366,13 @@ inline Rect drawMeters(Paint paint, Rect available, Density density, const Meter
         divide(first);
         meters::soundings(face, d, first, y, readings, small);
     }
-    const float left = first + readings, x = left + pad;
+    // Retain the same column coordinates on the other side of the gap.
+    if (split) face.origin.x = drive.min.x - left * paint.u;
+    const float x = left + pad;
     const float centre = y - (turbo ? (small ? 8 : 10) : 0);
-    const meters::PowerRows rows{top + (small ? 16 : 23), d.car ? y + 9 : centre + 2, centre + (small ? 22 : 33),
-                                 small ? 7.f : 9.f};
-    if (power > 0) divide(left);
+    const meters::PowerRows rows{top + (small ? 16 : split ? 17 : 23), d.car ? y + 9 : centre + 2,
+                                 centre + (small ? 22 : split ? 28 : 33), small ? 7.f : split ? 8.f : 9.f};
+    if (power > 0 && !split) divide(left);
     if (!minimal && d.car) {
         const auto gear = d.car->gear < 0 ? "R" : d.car->gear == 0 ? "N" : std::format("D{}", d.car->gear);
         title(x, d.car->braking ? "BRAKE" : "GEAR");
@@ -405,11 +418,11 @@ inline Rect drawMeters(Paint paint, Rect available, Density density, const Meter
             title(w - rpm + pad, d.engines > 1 ? "ENGINES" : "ENGINE");
             title(w - pad, "RPM", 1);
         }
-        meters::engines(face, d, w - rpm, rpm, rows, small);
+        meters::engines(face, d, w - rpm, rpm, rows, pad, small);
     }
     meters::note(paint, bounds, line, minimal && heelWarning ? gold : ink, small,
                  minimal && !d.car ? available.size().x : 0.f);
-    return bounds;
+    return {bounds, drive};
 }
 
 } // namespace demo::helm

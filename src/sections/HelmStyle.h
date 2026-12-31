@@ -21,6 +21,10 @@ constexpr auto ink = rgb(0xf5ffff), muted = rgb(0xffffff, .88f), mint = rgb(0x83
                gold = rgb(0xffdb93), deep = rgb(0x081f29);
 enum class Density { Full, Compact, Minimal };
 
+struct MeterPanels {
+    Rect primary{}, drive{};
+};
+
 // All coordinates are window points. Type and corner radii use the scale of the instrument.
 struct Paint {
     Canvas& c;
@@ -33,7 +37,7 @@ struct Paint {
                 .size = 1.28f * size * u,
                 .color = color,
                 .shadow = {0, color.g > .6f ? u : 0.f},
-                .shadowColor = rgb(0, .5f)};
+                .shadowColor = rgb(0, .5f * color.a)};
     }
     void text(Point p, float size, Color color, std::string_view s, float align = 0.f) const {
         if (!s.empty()) c.text(p, type(size, color), s, {align, .5f});

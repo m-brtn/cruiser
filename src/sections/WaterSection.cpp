@@ -4722,7 +4722,10 @@ public:
                                     timeOfDay(),
                                     m_night || m_elevation < 0,
                                     gear.fleet};
-        if (!m_helmConsole.modal()) l.header.draw(paint, data, mouse);
+        if (!m_helmConsole.modal()) {
+            auto& blur = m_menu->glass.helmHeader(c.app.device(), canvas, l.header.bottom + 20 * l.u, l.u);
+            l.header.draw(paint, data, blur, mouse);
+        }
         if (m_helmConsole.modal()) {
             if (m_helmConsole.overlay != helm::Overlay::Map) m_helmConsole.dialog(paint, l, gear, mouse);
             if (gear.boat) drawNavigation(c, paint, l, bearing);
@@ -4757,8 +4760,7 @@ public:
         m_helmConsole.readings = helm::drawMeters(paint, l.meters, m_helmConsole.density, meters, m_detailHud);
         const auto message = gear.boat ? helmNotice() : std::string{};
         if (!message.empty()) {
-            const auto bar = m_helmConsole.readings;
-            const glm::vec2 at(bar.center().x, bar.min.y - 23 * l.u);
+            const glm::vec2 at(l.meters.center().x, m_helmConsole.readings.primary.min.y - 23 * l.u);
             const auto bounds = ui::Rect::around(at, {paint.width(14, message) + 28 * l.u, 32 * l.u});
             paint.panel(bounds, 10);
             paint.text(at, 14, helm::gold, message, .5f);
