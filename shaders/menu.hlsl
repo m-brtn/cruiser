@@ -195,6 +195,49 @@ float4 dissolve_fs(FullscreenOut vin) : SV_Target0 {
 }
 #endif
 
+#if defined(QUENCH_ENTRY_helm_fs)
+cbuffer Helm : QUENCH_UNIFORM(0) {
+    float2 hudSize;
+    float height, invUnit; // invUnit is used on the CPU to convert the regions to HUD units.
+    float4 regions[7]; // centre and half size in HUD units, in MenuGlass::HeaderBlur order
+}
+Texture2D<float4> view : QUENCH_TEXTURE(0);
+SamplerState edge : QUENCH_SAMPLER(0);
+
+// Spread the blur outwards from the centre line of a label, or a point for an icon.
+// The slope is zero at both ends. Two fades can meet without a crease between them.
+float4 helm_fs(FullscreenOut vin) : SV_Target0 {
+    const float2 uv = vin.uv * float2(1, height);
+    const float2 p = uv * hudSize;
+    float focus = 0;
+    [unroll] for (int i = 0; i < 7; ++i) {
+        const float4 box = regions[i];
+        if (box.z <= 0.) continue;
+        const float halfLine = max(0., box.z - box.w);
+        const float2 delta = abs(p - box.xy);
+        const float2 q = float2(max(delta.x - halfLine, 0.), delta.y);
+        // The second row on a phone has less room below it.
+        const float radius = max(1., .85 * min(24. + 1.5 * box.w, height * hudSize.y - box.y - 2.));
+        const float falloff = saturate(1. - dot(q, q) / (radius * radius));
+        focus += (1. - focus) * falloff * falloff;
+    }
+    if (focus <= 0.) return float4(view.SampleLevel(edge, uv, 0).rgb, 0);
+    const float2 stepUV = (4.6 * focus) / hudSize;
+    static const float w[5] = {1, 4, 6, 4, 1};
+    float3 c = 0;
+    [unroll] for (int y = 0; y < 5; ++y)
+        [unroll] for (int x = 0; x < 5; ++x)
+            c += w[x] * w[y] * view.SampleLevel(edge, uv + (float2(x, y) - 2) * stepUV, 0).rgb;
+    c *= 1. / 256.;
+    // Hide the sharp scene under the lettering. The blur fades as focus * (2 - focus).
+    // Compensate for that extra factor so the light still fades as 0.5 * focus.
+    const float coverage = 2. - focus;
+    const float luma = dot(c, float3(.2126, .7152, .0722));
+    c += (.5 / coverage) * .88 * max(.41 - luma, 0.) * float3(.94, 1., 1.04);
+    return float4(c, focus * coverage);
+}
+#endif
+
 #if defined(QUENCH_ENTRY_blur_fs)
 cbuffer Blur : QUENCH_UNIFORM(0) {
     float2 stride;

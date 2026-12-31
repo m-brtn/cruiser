@@ -84,14 +84,14 @@ struct Console : Keys {
     std::optional<Point> waypoint;
     Point stick{};
     std::optional<float> lever;
-    Rect readings;
+    MeterPanels readings;
 
     struct Layout {
         Rect safe;
         bool phone, tall, chips;
         float u;
         Header header;
-        Rect meters, panel, dialog, plot, close, tools, clear, handle;
+        Rect meters, drive, panel, dialog, plot, close, tools, clear, handle;
         std::array<Rect, Count> pads{};
         std::array<Rect, 10> rows{};
         std::array<Rect, 3> modes{};

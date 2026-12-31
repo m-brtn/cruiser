@@ -1112,6 +1112,8 @@ and tap the instruments again to bring them back. Strategy and Last Light keep t
   heel in degrees, depth in metres, helm to port or starboard and throttle along the bottom. The
   helm bar fills from the centre towards the side you steer to. In landscape you can
   compare the RPM of each engine. On sailboats, watch the sheet angle and wind instead.
+  On wide desktop windows, **Full** and **Compact** group speed, heel, depth and helm on the left
+  and power or sail readings on the right. Click either group to open **HUD view**.
   The game does not simulate fuel use.
 - **Compact** reduces the instruments and folds **Systems**. **Minimal** leaves just speed on the
   lower boat display, a smaller live chart and a radar contact count. **F3** adds the live
@@ -1133,7 +1135,8 @@ On a boat, open **HUD view** to choose **Off** or **On** separately for **Boat l
 to the boat. The line follows the boat each frame. The distance updates twice a second and the label
 stays on the same side while there is room. Hiding the waypoint over the water keeps the point on the chart.
 
-The small chart and radar update as you travel. In Great Bay the north-up chart widens to 4 km
+The square chart and radar update as you travel. In **Full** and **Compact** on desktop the chart
+matches the radar's diameter. In Great Bay the north-up chart widens to 4 km
 in open water so you can see the headlands, islands and channel marks. Near shore it closes in
 to 1 km, or 500 m on phones and in Minimal. The radar always looks 300 m ahead and around the boat.
 On a phone the chart and radar count sit near the top.

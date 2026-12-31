@@ -18,6 +18,7 @@ using namespace quench;
 using namespace quench::gpu;
 
 Result<void> MenuGlass::prepare(Device& device, glm::vec2 size, float unit) {
+    headerBlur = {};
     constexpr auto format = TextureFormat::Rgba8Unorm;
     if (!pipeline) {
         const ColorTargetDesc target{.format = format};
@@ -44,6 +45,8 @@ Result<void> MenuGlass::prepare(Device& device, glm::vec2 size, float unit) {
 }
 
 void MenuGlass::clear() {
+    header = {};
+    headerBlur = {};
     blurred = {};
     scratch = {};
     sharp = {};
@@ -98,9 +101,10 @@ bool MenuGlass::drawChart(Device& device, app::Frame& view, const MenuChart& map
 void MenuGlass::present(app::Frame& frame, const TextureRef& target) {
     if (!ready()) return;
     if (!viewSampler || !any(target.desc.usage & TextureUsage::Sampled)) {
-        // The UI already holds both texture IDs. Give it a plain dark background if allocation failed.
+        // The UI already holds the texture IDs. Clear them if allocation failed.
         for (auto texture : {&blurred, &scratch})
             frame.commands.beginRenderPass(ColorTarget{.texture = *texture, .load = LoadOp::Clear});
+        if (headerBlur.fraction > 0) frame.commands.beginRenderPass(ColorTarget{.texture = header, .load = LoadOp::Clear});
         return;
     }
     filter(frame, target, viewSampler);
@@ -111,23 +115,60 @@ void MenuGlass::present(app::Frame& frame, const TextureRef& target) {
 
 void MenuGlass::filter(app::Frame& frame, const TextureRef& source, const Sampler& sampler) {
     if (!blurred) return;
-    const auto draw = [&](const TextureRef& from, const Texture& to, glm::vec4 params) {
+    const auto draw = [&](const GraphicsPipeline& shader, const TextureRef& from, const Texture& to, const auto& params) {
         auto pass = frame.commands.beginRenderPass(ColorTarget{.texture = to, .load = LoadOp::DontCare});
         if (!pass) return;
-        pass.bindPipeline(pipeline);
+        pass.bindPipeline(shader);
         pass.bindSampler(ShaderStage::Fragment, 0, {from, sampler});
         pass.pushUniforms(ShaderStage::Fragment, 0, params);
         pass.draw(3);
     };
     const float x = 1.f / blurred.desc().width, y = 1.f / blurred.desc().height;
-    draw(source, blurred, {x, y, 1, frame.output.hdr() ? frame.output.paperWhite : 0.f});
-    draw(blurred, scratch, {x, 0, 0, 0});
-    draw(scratch, blurred, {0, y, 0, 0});
+    draw(pipeline, source, blurred, glm::vec4(x, y, 1, frame.output.hdr() ? frame.output.paperWhite : 0.f));
+    if (headerBlur.fraction > 0) draw(headerPipeline, blurred, header, headerBlur);
+    draw(pipeline, blurred, scratch, glm::vec4(x, 0, 0, 0));
+    draw(pipeline, scratch, blurred, glm::vec4(0, y, 0, 0));
     // Reuse the horizontal blur target for the brighter copy sampled along every outline.
-    draw(blurred, scratch, {x, y, -1, 0});
+    draw(pipeline, blurred, scratch, glm::vec4(x, y, -1, 0));
 }
 
 static ImVec2 im(glm::vec2 p) { return {p.x, p.y}; }
+
+// Insert a single image below the text. Its transparent gaps leave the full resolution view untouched.
+MenuGlass::HeaderBlur& MenuGlass::helmHeader(Device& device, ui::Canvas& c, float height, float unit) {
+    const auto fail = [&](const auto& error) -> HeaderBlur& {
+        static log::Throttle throttle(5.);
+        if (throttle.allow()) log::warning("cruiser", "helm header: {}", error);
+        return headerBlur;
+    };
+    if (!blurred || height <= 0 || window.y <= 0 || unit <= 0) return headerBlur;
+    if (!headerPipeline) {
+        const ColorTargetDesc target{.format = blurred.desc().format};
+        auto made = device.createPipeline({.vertexShader = shaders::demo_menu.find("fullscreen_vs"),
+                                           .fragmentShader = shaders::demo_menu.find("helm_fs"),
+                                           .colorTargets = {&target, 1},
+                                           .name = "helm header"});
+        if (!made) return fail(made.error());
+        headerPipeline = std::move(*made);
+    }
+    const float fraction = std::min(height / window.y, 1.f);
+    const auto width = blurred.desc().width;
+    const auto rows = unsigned(std::ceil(fraction * blurred.desc().height));
+    if (!header || header.desc().width != width || header.desc().height != rows) {
+        auto made = device.createTexture({.format = blurred.desc().format,
+                                          .usage = TextureUsage::Sampled | TextureUsage::ColorTarget,
+                                          .width = width,
+                                          .height = rows,
+                                          .name = "helm header"});
+        if (!made) return fail(made.error());
+        header = std::move(*made);
+    }
+    headerBlur.invUnit = 1.f / unit;
+    headerBlur.size = window * headerBlur.invUnit;
+    headerBlur.fraction = fraction;
+    c.list()->AddImage(ImTextureRef(ImTextureID(app::imguiTexture(header))), {0, 0}, {window.x, fraction * window.y});
+    return headerBlur;
+}
 
 void MenuGlass::rect(ui::Canvas& c, ui::Rect r, ui::Color tint, float radius, float opacity) const {
     if (opacity < .004f) return;
