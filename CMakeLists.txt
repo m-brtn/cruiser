@@ -484,6 +484,8 @@ quench_add_shaders(cruiser NAME demo_gull SOURCE shaders/gull.hlsl
 quench_add_shaders(cruiser NAME demo_yard SOURCE shaders/yard.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment
             surface_local_shadows_fs:fragment surface_shadow_vs:vertex)
+quench_add_shaders(cruiser NAME demo_port SOURCE shaders/port.hlsl
+    ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_shaders(cruiser NAME demo_baygrass SOURCE shaders/baygrass.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment
             surface_shadow_vs:vertex)
