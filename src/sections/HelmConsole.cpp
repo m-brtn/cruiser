@@ -91,12 +91,9 @@ Console::Layout::Layout(const App& app, const Console& s, const Equipment& gear)
     const Point dial = chips ? Point(62, 44) * u : Point(dia);
     // Keep the outside edges of Systems and the chart on the same column at every desktop scale.
     const float column = std::max(292 * u, 1.08f * side);
-    const float thumbnail = (full ? 128.f : s.density == Density::Compact ? 110.f : 94.f) * u;
-    Point map(thumbnail, .84f * thumbnail);
-    if (!phone && (full || open))
-        map = {column, std::max(dia, .60f * column)};
-    else if (!chips)
-        map = {std::max(side, 155 * u), dia};
+    // Keep the old vertical clearance for the phone controls and the Minimal thumbnail.
+    const float thumbnail = (full ? 128.f : s.density == Density::Compact ? 110.f : 94.f) * .84f * u;
+    const Point map(chips ? thumbnail : dia);
     if (s.overlay == Overlay::Quick) {
         const float width = std::min(area.size().x, (phone ? 246 : 268) * u);
         const float row = std::min(50 * u, (area.size().y - 60 * u) / std::size(actions));
@@ -146,7 +143,7 @@ Console::Layout::Layout(const App& app, const Console& s, const Equipment& gear)
     meters = area;
     meters.min.y = start;
     if (!phone && gear.boat) {
-        const float room = std::max(map.x, dial.x) + 18 * u;
+        const float room = (open && !s.showMap ? column : map.x) + 18 * u;
         meters.min.x += room;
         meters.max.x -= room;
     }
@@ -188,7 +185,8 @@ Console::Layout::Layout(const App& app, const Console& s, const Equipment& gear)
     // use the remaining space between the wheel and the drawer.
     if (phone && !tall && open && panel.max.y + 8 * u > bottom - 110 * u)
         meters.max.x = std::min(meters.max.x, panel.min.x - 10 * u);
-    pads[Options] = s.readings;
+    pads[Options] = s.readings.primary;
+    drive = s.readings.drive;
 
     if (s.overlay == Overlay::Map) {
         const float side = phone ? 46.f : 48 * u;
@@ -227,6 +225,7 @@ Keys::Pad Console::Layout::hit(Point at) const {
     }
     for (int i = 0; i < Count; ++i)
         if (pads[i].contains(at)) return Pad(i);
+    if (drive.size().x > 0 && drive.contains(at)) return Options;
     return Count;
 }
 

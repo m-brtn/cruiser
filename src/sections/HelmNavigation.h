@@ -206,10 +206,9 @@ struct Chart {
 private:
     static constexpr int localWidth = 32, localHeight = 30;
     static constexpr int margin = 4;
-    static constexpr int bayWidth = 128 + 2 * margin, bayHeight = 112 + 2 * margin;
+    static constexpr int bayWidth = 128 + 2 * margin, bayHeight = bayWidth;
     static constexpr float bayStep = 32.f, widest = 4000.f;
     static_assert((bayWidth - 3 - 2 * margin) * bayStep >= widest);
-    static_assert((bayHeight - 3 - 2 * margin) * bayStep >= .84f * widest);
     using BayGrid = SoundingGrid<bayWidth, bayHeight, 1>;
     Rect visible{};
     Point step{}, origin{};
@@ -458,7 +457,7 @@ inline void radar(const Paint& p, Rect r, const Navigation& nav, Density density
     // The radar turns with the helm. The chart and the contact bearings stay north-up.
     Canvas& c = p.c;
     const Point home = r.center();
-    const float u = std::min(r.size().x, r.size().y) / 330;
+    const float u = std::min(r.size().x, r.size().y) / 328;
     const Paint dial{c, p.font, u, p.glass};
     const Point bow = marine::ahead(nav.heading);
     const auto offset = [&](Point world) {

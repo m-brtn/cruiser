@@ -195,6 +195,45 @@ float4 dissolve_fs(FullscreenOut vin) : SV_Target0 {
 }
 #endif
 
+#if defined(QUENCH_ENTRY_helm_fs)
+cbuffer Helm : QUENCH_UNIFORM(0) {
+    float2 hudSize;
+    float height, night;
+    float4 regions[7]; // centre and half size in HUD units, in MenuGlass::HeaderBlur order
+}
+Texture2D<float4> view : QUENCH_TEXTURE(0);
+SamplerState edge : QUENCH_SAMPLER(0);
+
+// One soft footprint per visible group. Take the nearest edge so neighbouring
+// readings can meet without stacking the blur or changing the brightness twice.
+float4 helm_fs(FullscreenOut vin) : SV_Target0 {
+    const float2 uv = vin.uv * float2(1, height);
+    const float2 p = uv * hudSize;
+    float distanceToInk = 18.;
+    [unroll] for (int i = 0; i < 7; ++i) {
+        const float4 box = regions[i];
+        const float radius = min(9., min(box.z, box.w));
+        const float2 q = abs(p - box.xy) - box.zw + radius;
+        if (box.z > 0) distanceToInk = min(distanceToInk, length(max(q, 0.)) - radius);
+    }
+    if (distanceToInk >= 18.) return float4(view.SampleLevel(edge, uv, 0).rgb, 0);
+    const float focus = 1 - smoothstep(0., 18., distanceToInk);
+    const float2 stepUV = (6.4 * focus) / hudSize;
+    static const float w[7] = {1, 6, 15, 20, 15, 6, 1};
+    float3 c = 0;
+    [unroll] for (int y = 0; y < 7; ++y)
+        [unroll] for (int x = 0; x < 7; ++x)
+            c += w[x] * w[y] * view.SampleLevel(edge, uv + (float2(x, y) - 3) * stepUV, 0).rgb;
+    c *= 1. / 4096.;
+    // Compress only the shadows behind dark type or highlights behind white type.
+    // Keep some contrast even under a dark roof or across a bank of storm clouds.
+    const float luma = dot(c, float3(.2126, .7152, .0722));
+    if (night > 0) c *= min(1., .16 + .30 / max(luma, .001));
+    else c += .78 * max(.52 - luma, 0.) * float3(.94, 1., 1.04);
+    return float4(c, smoothstep(0., .85, focus));
+}
+#endif
+
 #if defined(QUENCH_ENTRY_blur_fs)
 cbuffer Blur : QUENCH_UNIFORM(0) {
     float2 stride;

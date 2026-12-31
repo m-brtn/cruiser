@@ -21,6 +21,10 @@ constexpr auto ink = rgb(0xf5ffff), muted = rgb(0xffffff, .88f), mint = rgb(0x83
                gold = rgb(0xffdb93), deep = rgb(0x081f29);
 enum class Density { Full, Compact, Minimal };
 
+struct MeterPanels {
+    Rect primary{}, drive{};
+};
+
 // All coordinates are window points. Type and corner radii use the scale of the instrument.
 struct Paint {
     Canvas& c;

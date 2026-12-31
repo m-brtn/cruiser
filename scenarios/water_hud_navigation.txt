@@ -12,6 +12,16 @@ expect hud_mode == 0
 expect hud_contacts > 0
 expect motor_menu == 0
 capture full.png
+# Each panel opens HUD view. The clear space between them still belongs to the camera.
+click 50% 93%
+expect hud_overlay == 0
+click 73% 93%
+expect hud_overlay == 3
+click @hud_close
+click 27% 93%
+expect hud_overlay == 3
+click @hud_close
+expect hud_overlay == 0
 # Heel stays beside speed when F3 is toggled. No second telemetry panel should appear.
 tap F3
 expect instrument_detail == 1

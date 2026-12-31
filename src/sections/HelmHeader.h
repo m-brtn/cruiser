@@ -25,6 +25,7 @@ struct HeaderData {
 };
 
 struct Header {
+    using Blur = MenuGlass::HeaderBlur;
     Rect fleet, pause;
     float bottom;
 
@@ -38,39 +39,34 @@ struct Header {
         bottom = pause.max.y + (secondRow() ? 22 * u : 0);
     }
 
-    void draw(const Paint& p, const HeaderData& d, Point mouse = Point(-1)) const {
-        // Fade into the scene past the last line. The sky can give way to a dark cabin roof at any time.
-        const auto tint = [night = d.night](int a) {
-            return night ? IM_COL32(2, 16, 32, a) : IM_COL32(239, 249, 255, a);
-        };
-        const auto w = p.c.window().x;
-        const float y = bottom - 10 * p.u;
-        const auto mid = tint(d.night ? 153 : 135);
-        p.c.list()->AddRectFilledMultiColor({0, 0}, {w, y}, tint(195), tint(195), mid, mid);
-        p.c.list()->AddRectFilledMultiColor({0, y}, {w, y + 64 * p.u}, mid, mid, tint(0), tint(0));
+    void draw(const Paint& p, const HeaderData& d, Blur& blur, Point mouse = Point(-1)) const {
         const auto color = d.night ? ink : deep;
         const auto hover = d.night ? rgb(0xc6e7ff, .11f) : rgb(0xffffff, .46f);
-        if (d.fleet && fleet.contains(mouse)) p.c.rect(fleet, hover, 12 * p.u);
-        if (pause.contains(mouse)) p.c.rect(pause, hover, 12 * p.u);
         const float em = fontSize() * p.u;
         const float gap = (width < 580 ? 4 : 9) * p.u;
         const bool chevron = d.fleet && detail != Density::Minimal;
         Point at = fleet.center();
         if (showName() || chevron) at.x = fleet.min.x + gap + .64f * em;
-        Glyph{p.c, at, 1.28f * em, color}.vehicle(d.vehicle);
+        const Point icon = at;
         at.x += .64f * em + gap;
+        const float room = fleet.max.x - at.x - gap - (chevron ? gap + em : 0);
+        const float size = fontSize() * std::min(1.f, room / std::max(1.f, p.width(fontSize(), d.name)));
+        const float start = icon.x - .64f * em;
+        const float end = at.x + (showName() ? p.width(size, d.name) + gap : 0) + (chevron ? em : -gap);
+        blur.cover(Blur::Craft, p.c, Rect::around({.5f * (start + end), at.y}, {end - start, 1.28f * em}));
+        blur.cover(Blur::Menu, p.c, Rect::around(pause.center(), Point(1.42f * em)));
+        if (d.fleet && fleet.contains(mouse)) p.c.rect(fleet, hover, 12 * p.u);
+        if (pause.contains(mouse)) p.c.rect(pause, hover, 12 * p.u);
+        Glyph{p.c, icon, 1.28f * em, color}.vehicle(d.vehicle);
         if (showName()) {
-            const float room = fleet.max.x - at.x - gap - (chevron ? gap + em : 0);
-            const float size = fontSize() * std::min(1.f, room / std::max(1.f, p.width(fontSize(), d.name)));
             p.text(at, size, color, d.name);
-            at.x += p.width(size, d.name) + gap;
         }
-        if (chevron) kit::draw(p.c, at + Point(.5f * em, 0), em, kit::Icon::Down, color);
+        if (chevron) kit::draw(p.c, {end - .5f * em, at.y}, em, kit::Icon::Down, color);
         kit::draw(p.c, pause.center(), 1.42f * em, kit::Icon::Menu, color);
 
         const Point centre{.5f * (fleet.min.x + pause.max.x), pause.center().y};
-        const float span = d.vehicle == Vehicle::Road ? 0 : compass(p, d, centre, color);
-        conditions(p, d, centre, span, color);
+        const float span = d.vehicle == Vehicle::Road ? 0 : compass(p, d, centre, color, blur);
+        conditions(p, d, centre, span, color, blur);
     }
 
 private:
@@ -140,7 +136,7 @@ private:
         }
     };
 
-    float compass(const Paint& p, const HeaderData& d, Point at, Color color) const {
+    float compass(const Paint& p, const HeaderData& d, Point at, Color color, Blur& blur) const {
         const float u = p.u;
         const bool scale = detail == Density::Full && width >= 830 && d.vehicle != Vehicle::Air;
         const float fraction = width < 980 ? .25f : width < 1250 ? .31f : .35f;
@@ -151,9 +147,11 @@ private:
         const Point box = scale ? Point(96, 48) * s : Point(phone ? 62 : 76, phone ? 36 : 42) * u;
         const Point marker = at - Point(0, scale ? 7 * s : 0);
         const auto card = Rect::around(marker, box);
+        blur.cover(Blur::Heading, p.c, card);
         float reach = .5f * box.x;
         if (scale) {
             reach = span * .5f;
+            blur.cover(Blur::Ruler, p.c, Rect::around(at - Point(0, 3 * s), {span, 41 * s}));
             // Project whole degrees about the unrounded bearing so the ruler scrolls continuously through north.
             const float step = span * (9.6f / 664.f);
             const int base = int(std::floor(d.heading));
@@ -178,6 +176,7 @@ private:
         } else if (detail != Density::Minimal && width >= 580) {
             const float length = (width < 830 ? 24 : phone ? 46 : 96) * u;
             reach += 9 * u + length;
+            blur.cover(Blur::Ruler, p.c, Rect::around(at, {2 * reach, 14 * u}));
             for (float t = 0; t < length; t += 10 * u) {
                 auto tick = color;
                 tick.a = 1 - t / length;
@@ -187,17 +186,23 @@ private:
                 }
             }
         }
-        // The pointer and heading share one opaque fill, including over highlights.
-        const auto fill = rgb(0x353c3e);
-        p.c.rect(card, fill, radius);
-        const Point tip{at.x, card.max.y};
+        // Fill the card and pointer once, with no rim or overlapping tint.
         const float half = scale ? 7 * s : 6 * u;
-        p.c.polygon(std::array{tip - Point(half + 1, 1), tip + Point(half + 1, -1), tip + Point(0, half)}, fill);
+        const auto inner = card.grown(-radius);
+        auto* list = p.c.list();
+        list->PathArcToFast({inner.min.x, inner.min.y}, radius, 6, 9);
+        list->PathArcToFast({inner.max.x, inner.min.y}, radius, 9, 12);
+        list->PathArcToFast({inner.max.x, inner.max.y}, radius, 0, 3);
+        list->PathLineTo({at.x + half, card.max.y});
+        list->PathLineTo({at.x, card.max.y + half});
+        list->PathLineTo({at.x - half, card.max.y});
+        list->PathArcToFast({inner.min.x, inner.max.y}, radius, 3, 6);
+        list->PathFillConcave(IM_COL32(25, 36, 41, 172));
         p.caps(card.center(), size, ink, std::format("{:03}°", hud::degrees(d.heading)), .5f);
         return reach;
     }
 
-    void conditions(const Paint& p, const HeaderData& d, Point centre, float reach, Color color) const {
+    void conditions(const Paint& p, const HeaderData& d, Point centre, float reach, Color color, Blur& blur) const {
         const bool full = detail == Density::Full, minimal = detail == Density::Minimal;
         const bool clock = !minimal && d.minute >= 0;
         const bool sky = !minimal && !d.weather.empty();
@@ -231,6 +236,9 @@ private:
         const float total = fixed * em + gaps * gap;
         float x = secondRow() ? centre.x - .5f * total : end - total;
         const float y = centre.y + (secondRow() ? 34 * p.u : 0);
+        const auto soften = [&](Blur::Part part, float left, float span) {
+            blur.cover(part, p.c, Rect::around({left + .5f * span, y}, {span, 1.28f * em}));
+        };
         // Manrope has proportional numerals. Give every digit the same advance.
         const auto digits = [&](float right, std::string_view value) {
             while (!value.empty()) {
@@ -242,6 +250,7 @@ private:
             }
         };
         if (clock) {
+            soften(Blur::Clock, x, clockWidth * em);
             digits(x + clockWidth * em, std::format("{:02}:{:02}", d.minute / 60, d.minute % 60));
             x += clockWidth * em + gap;
         }
@@ -249,9 +258,14 @@ private:
             // Centre the icon and caption together between the clock and the wind.
             const float slack = full ? std::max(0.f, caption * em - p.width(size, d.weather)) : 0.f;
             const float start = x + (wind ? .5f * slack : 0.f);
+            soften(Blur::Weather, start, skyWidth * em - slack);
             Glyph{p.c, {start + .64f * em, y}, 1.28f * em, color}.sky(d.weather, d.night);
             if (full) p.text({start + (1.28f + pad) * em, y}, size, color, d.weather);
             x += skyWidth * em + gap;
+        }
+        if (wind && (full || d.windSpeed > 0)) {
+            const float calm = d.windSpeed > 0 ? 0 : pad + bearing + pad + 1.f;
+            soften(Blur::Wind, x, (windWidth - calm) * em);
         }
         if (wind && full) {
             kit::draw(p.c, {x + .6f * em, y}, 1.2f * em, kit::Icon::Wind, color);
