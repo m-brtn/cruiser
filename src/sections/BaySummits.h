@@ -2,6 +2,7 @@
 
 #include "GreatBay.h"
 #include "Gloss.h"
+#include "PerchModel.h"
 #include "SummitSites.h"
 
 #include <quench/render/SceneAssets.h>
@@ -124,18 +125,27 @@ public:
         return false;
     }
 
+    static constexpr std::array names{"weather-radome", "summit-tower", "antenna-mast", "radar-compound", "mast-compound"};
+    static glm::mat4 pose(const Site& site, float level) {
+        const glm::vec3 root(site.at.x, level + site.grade - (site.compound() ? 7.f : 4.f), site.at.y);
+        return glm::rotate(glm::translate(glm::mat4(1), root), glm::radians(site.yaw), glm::vec3(0, 1, 0));
+    }
+    static std::vector<perch::Fixture> fixtures() {
+        std::vector<perch::Fixture> out;
+        for (const auto& site : sites) out.push_back({names[site.kind], pose(site, 0)});
+        return out;
+    }
+
     void load(quench::render::SceneAssets& assets, float level) {
-        constexpr std::array names{"weather-radome", "summit-tower", "antenna-mast", "radar-compound", "mast-compound"};
         for (std::size_t k = 0; k < sites.size(); ++k) {
             const auto& site = sites[k];
             auto& station = stations[k];
             const glm::vec3 base(site.at.x, level + site.grade, site.at.y);
             station.centre = base + glm::vec3(0, site.compound() ? 1.f : .5f * site.span, 0);
-            const auto root = base - glm::vec3(0, site.compound() ? 7.f : 4.f, 0);
-            const auto pose = glm::rotate(glm::translate(glm::mat4(1), root), glm::radians(site.yaw), glm::vec3(0, 1, 0));
+            const auto stand = pose(site, level);
             for (std::size_t lod = 0; lod < station.levels.size(); ++lod) {
                 auto model = assets.loadModel(std::format("strand/{}-lod{}.qmodel", names[site.kind], lod));
-                station.levels[lod] = assets.addModel(std::move(model), pose, false);
+                station.levels[lod] = assets.addModel(std::move(model), stand, false);
             }
         }
     }

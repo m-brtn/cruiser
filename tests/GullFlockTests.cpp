@@ -1,4 +1,5 @@
 #include "GullCoast.h"
+#include "GullHarbour.h"
 
 #include <algorithm>
 #include <cmath>
@@ -14,7 +15,7 @@ void check(bool ok, const char* message) {
 }
 
 void approach() {
-    Flock flock;
+    Flock flock = harbour::flock();
     Conditions boat{.boat = {124, 41}, .velocity = {-15, 0}, .engine = true};
     int first = -1, last = -1;
     for (int i = 0; i < 240; ++i) {
@@ -41,7 +42,7 @@ void approach() {
     }
     check(flock.settledHigh && flock.touchedWater, "missing high or water landings");
 
-    Flock leaving;
+    Flock leaving = harbour::flock();
     for (int i = 0; i < 240; ++i)
         leaving.step(tick, {.boat = {124, 41}, .velocity = {15, 0}, .engine = true});
     check(!leaving.flushed, "a boat heading away cleared the pier");
@@ -49,7 +50,8 @@ void approach() {
 
 void goAround() {
     // A landing on the ridge is interrupted by the bird beside it.
-    Flock flock;
+    const auto air = harbour::roofs();
+    Flock flock = harbour::flock();
     auto& neighbour = flock.birds[4];
     neighbour.phase = Bird::Alert;
     neighbour.course = {1, 0, 0};
@@ -63,14 +65,14 @@ void goAround() {
     check(incoming.phase == Bird::Roam, "continued landing through a departing neighbour");
     for (int i = 0; i < 120 * 4; ++i) {
         flock.step(tick, {});
-        check(incoming.at.x > -28.f || incoming.at.y > 21.f, "descended through a roof on a go-around");
+        check(incoming.at.y > air.at({incoming.at.x, incoming.at.z}) + 1.f, "descended through a roof on a go-around");
     }
 }
 
 void crossing() {
     // A landing occupies the end of its slide before the next bird
     // clears the water. Keep the reservation clear during the run.
-    Flock skerry;
+    Flock skerry = harbour::flock();
     skerry.birds.resize(2);
     auto& incoming = skerry.birds[0];
     incoming.phase = Bird::Land;
@@ -94,17 +96,23 @@ void crossing() {
           glm::length(offset - leaving.course * glm::dot(offset, leaving.course)) > 1.f,
           "launch across an occupied landing");
 
-    Flock harbour;
+    Flock harbour = harbour::flock();
     auto& passing = harbour.birds[10];
     passing.at = {2.5f, 13.f, 11.f};
     passing.heading = {0, 0, 1};
     passing.goal = {2.5f, 6.f, 80.f};
-    for (int i = 0; i < 120 * 2; ++i) {
+    // Over the beam or round its tip.
+    const auto& jib = harbour.site(3);
+    float furthest = 0;
+    for (int i = 0; i < 120 * 12; ++i) {
         harbour.step(tick, {});
-        if (std::abs(passing.at.z - 25.6f) < 1.f)
-            check(passing.at.y > 16.f, "flew through the middle of the crane jib");
+        const auto d = passing.at - jib.at;
+        const float back = -glm::dot(d, jib.out);
+        const float aside = glm::length(glm::vec2(d.x + back * jib.out.x, d.z + back * jib.out.z));
+        if (back > -.5f && back < 16.f && aside < 1.f) check(passing.at.y > 16.f, "flew through the middle of the crane jib");
+        furthest = std::max(furthest, passing.at.z);
     }
-    check(passing.at.z > 26.6f, "missed the crane crossing");
+    check(furthest > 40.f, "missed the crane crossing");
 
     // On the same heading the leading bird can break formation to
     // land in a quiet cove, even if the follower is processed first.
@@ -130,7 +138,7 @@ void crossing() {
 void clearBow(float wind, float speed, float lane) {
     // A fast approach on the raft's centreline leaves the last bird
     // less than three seconds. Use a generous box round the test hull.
-    Flock flock;
+    Flock flock = harbour::flock();
     Conditions boat{.boat = {166, lane}, .velocity = {-speed, 0}, .breeze = wind * glm::vec2(.6f, -.8f), .engine = true};
     while (boat.boat.x > 31.f) {
         boat.boat += boat.velocity * tick;
@@ -145,7 +153,7 @@ void clearBow(float wind, float speed, float lane) {
 // Check the bird centres against the measured profiles of the three
 // workshop roofs and the two crane beams in the frame of the quay.
 void patrol(float wind, bool squalls) {
-    Flock f;
+    Flock f = harbour::flock();
     Conditions c;
     constexpr struct { float front, z, half, eave, rise; } shops[] = {
         {-28, 53, 16, 12.25f, 3.8f}, {-34, 8, 21, 15.85f, 4.7f}, {-30, -40, 15, 12.95f, 3.7f}};
@@ -198,7 +206,7 @@ void stances(const Flock& flock) {
 }
 
 void group() {
-    Flock flock;
+    Flock flock = harbour::flock();
     const auto& group = flock.birds;
     check(group[0].clip == "Perch" && group[1].clip == "Inspect" && group[2].clip == "Rest",
           "identical actions along the edge");
@@ -219,13 +227,13 @@ void group() {
     check(flock.birds[0].phrase && flock.birds[1].phrase, "missing call and response");
     check(flock.birds[2].phrase == 0, "sleeping caller");
 
-    Flock breeze;
+    Flock breeze = harbour::flock();
     breeze.step(tick, {.breeze = {5.f, -1.f}});
     const auto intoWind = glm::normalize(glm::vec3(-5, 0, 1));
     for (int i : {0, 1, 2, 5, 6, 7, 8})
         check(glm::dot(breeze.birds[i].heading, intoWind) > .85f, "not facing into the breeze");
 
-    Flock drift;
+    Flock drift = harbour::flock();
     auto& swimmer = drift.birds[8];
     swimmer.at.x += 1.4f;
     swimmer.heading = {0, 0, 1};
@@ -235,7 +243,7 @@ void group() {
     check(swimmer.heading.x < -.99f && !swimmer.arc, "turn not transferred to the new heading");
 
     // Disturb just the first neighbour. The others have to see it leave.
-    Flock edge;
+    Flock edge = harbour::flock();
     for (int i = 0; i < 3; ++i) edge.birds[i].flightDistance = i == 0 ? 14.f : 10.f;
     for (int i = 0; i < 120 * 3; ++i) edge.step(tick, {.boat = {94, 47}});
     check(edge.flushed == 3, "the alarm did not spread along the pier");
@@ -244,7 +252,7 @@ void group() {
 void spacing() {
     // Two neighbours just finished paddling into the same current.
     const auto drift = [](float wind, bool quiet) {
-        Flock raft;
+        Flock raft = harbour::flock();
         raft.step(tick, {});
         raft.birds = {raft.birds[5], raft.birds[6]};
         for (auto& b : raft.birds) {
@@ -265,7 +273,7 @@ void spacing() {
 
     // Two water runs would meet three metres from the start. Only one
     // bird can use the crossing until the first is clear of the surface.
-    Flock pair;
+    Flock pair = harbour::flock();
     pair.step(tick, {});
     pair.birds = {pair.birds[5], pair.birds[6]};
     for (int i = 0; i < 2; ++i) {
@@ -284,7 +292,7 @@ void spacing() {
 
     // A lookout is more than four metres away at the start of the flare
     // but will be right beside the incoming bird on the pier.
-    Flock edge;
+    Flock edge = harbour::flock();
     edge.step(tick, {});
     edge.birds = {edge.birds[0], edge.birds[2]};
     edge.birds[0].heading = {0, 0, 1};
@@ -303,7 +311,7 @@ void spacing() {
 }
 
 void runway() {
-    Flock flock;
+    Flock flock = harbour::flock();
     auto& bird = flock.birds[0];
     std::swap(bird, flock.birds[23]);
     check(bird.site == 20, "north landing missing");
@@ -324,17 +332,9 @@ void runway() {
 }
 
 void rocks() {
-    // Measured centres of the nine Highland boulders, including the two
-    // spare landing sites. Preserve their surface through a telephoto cut.
-    for (glm::vec2 at : {glm::vec2(15.86f, 197.73f), {18.67f, 198.98f}, {18.20f, 196.80f},
-                         {21.64f, 195.08f}, {24.45f, 194.45f}, {29.61f, 193.98f}, {32.89f, 193.98f},
-                         {13.05f, 193.67f}, {22.11f, 198.05f}})
-        check(supportsPerch(at), "lost a rock under the feet");
-    check(!supportsPerch({24.30f, 197.42f}) && !supportsPerch({0, 0}), "kept a neighbouring rock");
-
     // In a squall the bird on the spare rock can follow the one below
     // it by a fifth of a second. Their first strokes must clear each other.
-    Flock two;
+    Flock two = harbour::flock();
     two.step(tick, {});
     two.birds.resize(2);
     for (int i = 0; i < 2; ++i) {
@@ -354,7 +354,7 @@ void rocks() {
     }
     check(two.birds[0].airborne() && two.birds[1].airborne(), "no joint departure");
 
-    Flock group;
+    Flock group = harbour::flock();
     int stones = 0, north = 0, south = 0, small = 0, large = 0;
     bool slim = false, heavy = false, warm = false, cool = false, pale = false, dark = false;
     for (const auto& b : group.birds) {
@@ -392,7 +392,7 @@ void weather() {
     check(fine.activity() > dusk.activity() && dusk.activity() > 0, "missing twilight");
     check(damp.activity() > 0 && damp.activity() < fine.activity(), "light shower treated as a storm");
     for (const auto& bad : {Conditions{.quiet = true}, Conditions{.breeze = {21, 0}}, Conditions{.rain = .9f}}) {
-        Flock night;
+        Flock night = harbour::flock();
         night.step(tick, bad);
         check(std::count_if(night.birds.begin(), night.birds.begin() + 3,
                             [](const Bird& b) { return b.clip == "Rest"; }) < 3, "no lookout on the pier");
@@ -414,7 +414,7 @@ void weather() {
         for (int i = 0; i < 120 * 4; ++i) night.step(tick, danger);
         check(night.flushed >= 3, "sleeping through an approaching boat");
 
-        Flock sunset;
+        Flock sunset = harbour::flock();
         for (int i = 0; i < 120 * 4; ++i) sunset.step(tick, fine);
         const auto at = sunset.birds[10].at;
         sunset.step(tick, bad);
@@ -427,12 +427,12 @@ void weather() {
 void breakers() {
     // The swell can outlast the wind. Birds on a ridge can then turn
     // away from the prevailing direction, as they do on the jetty.
-    Flock swell;
+    Flock swell = harbour::flock();
     swell.step(tick, {.breakers = true});
     stances(swell);
 
     const Conditions rough{.breeze = {10, -6}, .quiet = true, .breakers = true};
-    Flock sheltered;
+    Flock sheltered = harbour::flock();
     sheltered.step(tick, rough);
     int moved = 0;
     for (const auto& b : sheltered.birds) {
@@ -443,7 +443,7 @@ void breakers() {
     }
     check(moved == 17 && !sheltered.flushed, "incomplete storm roost");
 
-    Flock turning;
+    Flock turning = harbour::flock();
     for (int i = 0; i < 120 * 4; ++i) turning.step(tick, {});
     for (int i = 0; i < 120 * 150; ++i) {
         turning.step(tick, rough);
@@ -458,13 +458,13 @@ void breakers() {
         check(std::ranges::count(turning.birds, b.site, &Bird::site) == 1, "shared storm perch");
     }
     check(turning.flushed == 17, "birds remained on the pier or skerry");
-    for (int i = 0; i < 120 * 100; ++i) turning.step(tick, {});
+    for (int i = 0; i < 120 * 240; ++i) turning.step(tick, {});
     check(std::ranges::any_of(turning.birds, [&](const Bird& b) { return turning.site(b.site).exposed(); }),
           "unused piers and skerry after the sea fell");
 }
 
 void coast() {
-    const glm::vec2 yard(2000, 2000);
+    const std::array yard{glm::vec2(2000, 2000)};
     const auto beach = [](glm::vec2 p) { return -.15f * p.x; };
     const auto sea = [](glm::vec2) { return -15.f; };
     const auto cliff = [](glm::vec2) { return 11.f; };
@@ -585,7 +585,7 @@ void islet() {
 }
 
 void watch() {
-    Flock flock;
+    Flock flock = harbour::flock();
     float speed = 0, turn = 0;
     int phrases = 0;
     unsigned callers = 0;
@@ -639,7 +639,7 @@ void watch() {
     std::cout << flock.landed << " landings, " << flock.touchedWater << " on water, " << phrases
               << " phrases, fastest " << speed << " m/s, peak turn " << turn << " rad/s\n";
 
-    Flock dark;
+    Flock dark = harbour::flock();
     for (int i = 0; i < 120 * 90; ++i) dark.step(tick, {.quiet = true});
     for (auto& b : dark.birds) check(!b.phrase && b.phase == Bird::Settled, "night should go quiet");
 }

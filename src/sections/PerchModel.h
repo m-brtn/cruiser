@@ -92,4 +92,15 @@ inline std::optional<Models> read(std::span<const std::uint8_t> file) {
     return whole && at == file.size() ? std::optional(std::move(models)) : std::nullopt;
 }
 
+// Something built that stands still: a model by the name under which the build has measured it.
+struct Fixture {
+    std::string model;
+    glm::mat4 pose; // of the model on the map, heights over the water at rest
+};
+// Something in the way whose model a bird does not use: a boat on its stand, a ship at anchor.
+struct Bulk {
+    glm::vec3 at, half;
+    float yaw = 0;
+};
+
 } // namespace demo::perch

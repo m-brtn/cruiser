@@ -5,85 +5,7 @@
 
 namespace demo::gulls {
 namespace {
-constexpr glm::vec3 east{1, 0, 0}, up{0, 1, 0}, south{0, 0, 1};
-
-// Open strips between the last fender and the mooring bitt, two small
-// rafts inside the break of the piers, and the flat caps of the sheds.
-// Leave the lift well, the mooring lines and the ends of the ladders clear.
-// A jib has only one clear place, beyond the stays, 15.86 m from the pivot.
-constexpr Site yard[] = {
-    {Place::Pier, {81.31f, 1.009f, 47.65f}, -south},
-    {Place::Pier, {79.06f, 1.009f, 47.49f}, -south},
-    {Place::Pier, {80.18f, 1.009f, 47.56f}, -south},
-    {Place::Crane, {11.904f, 14.556f, 30.446f}, {.883f, 0, .46947f}},
-    {Place::Roof, {-35.5f, 20.861f, 8.f}, east},
-    {Place::Water, {74.f, 0, 31.f}, east},
-    {Place::Water, {75.2f, 0, 32.60f}, east},
-    {Place::Water, {73.45f, 0, 34.21f}, east},
-    {Place::Water, {76.15f, 0, 29.48f}, east},
-    {Place::Roof, {-36.94f, 20.861f, 8.035f}, east},
-    {Place::Pier, {81.34f, 1.009f, -47.68f}, south},
-    {Place::Pier, {79.12f, 1.009f, -47.54f}, south},
-    {Place::Pier, {80.23f, 1.009f, -47.61f}, south},
-    {Place::Water, {65.12f, 0, -30.6f}, east},
-    {Place::Water, {63.36f, 0, -32.1f}, east},
-    {Place::Water, {64.74f, 0, -33.88f}, east},
-    {Place::Water, {62.5f, 0, -29.f}, east},
-    {Place::Roof, {-29.f, 16.36f, 53.f}, east},
-    {Place::Roof, {-30.53f, 16.36f, 53.f}, east},
-    {Place::Crane, {11.495f, 14.556f, -73.169f}, {.85717f, 0, -.51504f}},
-    {Place::Landing, {81.31f, 1.01f, -58.85f}, east},
-    {Place::Landing, {81.55f, 1.01f, -60.23f}, east},
-    {Place::Landing, {81.37f, 1.01f, 58.2f}, east},
-    {Place::Landing, {81.58f, 1.01f, 59.72f}, east},
-    // The shallow side of the basin, out of the slip and fuel lanes.
-    {Place::Water, {71.84f, 0, 32.45f}, east},
-    {Place::Water, {72.38f, 0, 29.72f}, east},
-    {Place::Water, {70.12f, 0, 30.75f}, east},
-    {Place::Water, {75.9f, 0, 35.36f}, east},
-    {Place::Water, {77.94f, 0, 32.7f}, east},
-    {Place::Water, {61.59f, 0, -31.92f}, east},
-    {Place::Water, {66.9f, 0, -31.34f}, east},
-    {Place::Water, {67.1f, 0, -34.42f}, east},
-    {Place::Water, {68.21f, 0, -32.9f}, east},
-    // Flat spots measured on the placed rock-boulder-1, -2 and -3 meshes
-    // of highland.glb. Face the open water on the north of the skerry.
-    {Place::Boulder, {15.709f, 1.942f, 198.364f}, -south},
-    // Clear the higher neighbour to the northwest on launch and approach.
-    {Place::Boulder, {19.070f, 1.113f, 199.060f}, {.6f, 0, -.8f}},
-    {Place::Boulder, {18.743f, 1.490f, 196.917f}, -south},
-    {Place::Boulder, {21.881f, 1.014f, 195.018f}, -south},
-    {Place::Boulder, {24.423f, 1.374f, 193.793f}, -south},
-    {Place::Boulder, {29.729f, 1.772f, 193.774f}, -south},
-    {Place::Boulder, {32.711f, 1.491f, 193.774f}, -south},
-    {Place::Boulder, {12.987f, .930f, 194.632f}, -south},
-    // Leave parallel to the bird on the low rock during a joint departure.
-    {Place::Boulder, {22.439f, 1.518f, 198.167f}, {.6f, 0, -.8f}},
-    // The birds can also settle just off the rocks after a disturbance.
-    {Place::Water, {36.1f, 0, 173.15f}, -south},
-    {Place::Water, {34.32f, 0, 172.30f}, -south},
-    {Place::Water, {37.3f, 0, 171.30f}, -south},
-    {Place::Water, {35.27f, 0, 170.11f}, -south},
-    {Place::Water, {32.72f, 0, 173.55f}, -south},
-    {Place::Pier, {73.08f, 1.009f, 47.42f}, -south},
-    {Place::Pier, {72.08f, 1.009f, 47.52f}, -south},
-    {Place::Pier, {73.01f, 1.009f, -47.44f}, south},
-    {Place::Pier, {71.92f, 1.009f, -47.59f}, south},
-};
-
-// When the sea washes over the jetty and skerry, roost between the
-// skylights on the three measured ridge caps. Take off across the ridge.
-constexpr Site ridge(float x, float y, float z) { return {Place::Roof, {x, y, z}, -south, true}; }
-constexpr Site refuges[] = {
-    ridge(-39.52f, 16.361f, 53), ridge(-41.36f, 16.361f, 53), ridge(-42.82f, 16.361f, 53),
-    ridge(-30.48f, 16.961f, -40), ridge(-31.59f, 16.961f, -40), ridge(-37.56f, 16.961f, -40),
-    ridge(-38.75f, 16.961f, -40), ridge(-40.02f, 16.961f, -40),
-    ridge(-46.96f, 16.361f, 53), ridge(-48.41f, 16.361f, 53),
-    ridge(-43.18f, 20.861f, 8), ridge(-44.39f, 20.861f, 8), ridge(-46.27f, 20.861f, 8),
-    ridge(-47.74f, 20.861f, 8), ridge(-54.68f, 20.861f, 8), ridge(-55.93f, 20.861f, 8),
-    ridge(-57.43f, 20.861f, 8), ridge(-46.43f, 16.961f, -40), ridge(-48.13f, 16.961f, -40),
-    ridge(-32.68f, 16.361f, 53), ridge(-44.08f, 16.361f, 53),
-};
+constexpr glm::vec3 east{1, 0, 0}, up{0, 1, 0};
 
 glm::vec2 flat(glm::vec3 p) { return {p.x, p.z}; }
 glm::vec3 along(glm::vec2 p) { return {p.x, 0, p.y}; }
@@ -160,15 +82,26 @@ void pose(Bird& bird, glm::vec3 position, float dt) {
 }
 } // namespace
 
-bool supportsPerch(glm::vec2 centre) {
-    // All nine measured foot positions are within a metre of the axis
-    // of their boulder. Reject the rest of the coast in one comparison.
-    if (std::abs(centre.y - 196.f) > 5.f) return false;
-    return std::ranges::any_of(yard, [&](const Site& s) {
-        if (s.kind != Place::Boulder) return false;
-        const auto d = centre - flat(s.at);
-        return glm::dot(d, d) < 1.f;
-    });
+float Roofs::highest(glm::vec2 p, float around) const {
+    float top = 0;
+    if (tops.empty()) return top;
+    const glm::ivec2 from = glm::max(glm::ivec2(glm::floor(p - around - low)), 0);
+    const glm::ivec2 to = glm::min(glm::ivec2(glm::floor(p + around - low)), size - 1);
+    for (int z = from.y; z <= to.y; ++z)
+        for (int x = from.x; x <= to.x; ++x) top = glm::max(top, tops[std::size_t(z) * size + std::size_t(x)]);
+    return top;
+}
+
+bool Roofs::clear(glm::vec3 from, glm::vec2 out, float length) const {
+    const glm::vec2 across(-out.y, out.x), start(from.x, from.z);
+    for (float d = 1.6f; d <= length; d += .8f) {
+        // The body hangs under the wings. Close to the perch the wings pass over its own edge.
+        const float under = from.y + (d < 3.f ? .22f : .1f * d - .2f);
+        for (const float wing : {-1.f, 0.f, 1.f})
+            if (at(start + d * out + wing * glm::min(1.1f, .4f * d) * across) > glm::max(under, from.y > .5f ? .3f : .05f))
+                return false;
+    }
+    return true;
 }
 
 float Conditions::activity() const {
@@ -280,36 +213,52 @@ void Flock::start(int index, int place, std::string_view action) {
     b.activity = action == "Paddle" ? 1.7f : pick(6, 14);
     b.clipTime = action == "Rest" ? pick(1.6f, 3.1f) : pick(.1f, 2.3f);
     b.heading = turn(s.out, pick(-.29f, .29f));
-    if (s.kind == Place::Pier) b.heading = turn(s.out, pick(-1.06f, -.55f));
+    if (s.kind == Place::Pier) b.heading = turn(s.out, pick(.55f, 1.06f) * (index % 2 ? 1.f : -1.f));
     if (s.kind == Place::Water) b.heading = turn(s.out, pick(-.54f, -.03f));
     b.appearance(seed * 0x9e3779b9u);
     if (s.kind != Place::Crane) b.heading = facing(b, s.out, b.water ? .83f : 1.43f);
 }
 
-Flock::Flock() : birds(count), sites(std::begin(yard), std::end(yard)) {
-    // The pair in the air owns two places on the first ridge until it
-    // chooses where to land. Keep groups together at the ends of the piers.
-    constexpr struct { int site; std::string_view action; } initial[] = {
-        {0, "Perch"}, {1, "Inspect"}, {2, "Rest"}, {3, "Perch"}, {4, "Rest"},
-        {5, "Float"}, {6, "Paddle"}, {7, "Float"}, {8, "Float"}, {9, "Perch"},
-        {17, "Cruise"}, {18, "Glide"}, {24, "Float"}, {25, "Float"}, {19, "Perch"},
-        {13, "Float"}, {14, "Float"}, {15, "Paddle"}, {22, "Perch"}, {23, "Rest"},
-        {10, "Look around"}, {11, "Rest"}, {12, "Perch"}, {20, "Rest"}, {21, "Perch"},
-        {33, "Perch"}, {34, "Rest"}, {35, "Perch"}, {36, "Look around"}, {37, "Rest"},
-        {38, "Perch"}, {39, "Rest"},
+Flock::Flock(Home home) : sites(std::move(home.sites)), roofs(std::move(home.roofs)), seed(home.key | 1u) {
+    birds.resize(glm::clamp(home.birds, 1, count));
+    // Fill whole groups, and leave the others free to fly to.
+    std::vector<int> groups;
+    for (const auto& s : sites)
+        if (!s.refuge && std::ranges::find(groups, s.group) == groups.end()) groups.push_back(s.group);
+    for (std::size_t k = groups.size(); k > 1; --k) std::swap(groups[k - 1], groups[std::size_t(pick(0, float(k) - .01f))]);
+    // Some water and some land, whatever the draw.
+    const auto wet = [&](int group) {
+        return std::ranges::any_of(sites, [&](const Site& s) { return s.group == group && s.kind == Place::Water; });
     };
-    static_assert(std::size(initial) == count);
-    static_assert(std::ranges::count_if(initial, [](auto b) { return yard[b.site].exposed(); }) <=
-                  std::ssize(refuges));
-    sites.insert(sites.end(), std::begin(refuges), std::end(refuges));
-    for (int i = 0; i < count; ++i) start(i, initial[i].site, initial[i].action);
-    for (int i : {10, 11}) {
+    if (const auto raft = std::ranges::find_if(groups, wet); raft != groups.end()) std::iter_swap(groups.begin(), raft);
+    int next = 0;
+    for (const int group : groups) {
+        int place = 0;
+        for (int i = 0; i < int(sites.size()) && next < int(birds.size()); ++i) {
+            const auto& s = sites[i];
+            if (s.group != group || s.refuge) continue;
+            const float choice = pick(0, 1);
+            std::string_view action = choice < .45f ? "Perch" : choice < .6f ? "Look around" : "Rest";
+            // The first of a group keeps watch.
+            if (!place || s.kind == Place::Crane) action = place % 2 ? "Look around" : "Perch";
+            if (s.kind == Place::Water) action = choice < .22f ? "Paddle" : "Float";
+            start(next++, i, action);
+            ++place;
+        }
+    }
+    birds.resize(std::size_t(next));
+    // In a large flock two are always on the wing.
+    if (next < 12) return;
+    for (int i : {next / 3, next / 3 + 1}) {
         auto& b = birds[i];
         b.phase = Bird::Roam;
-        b.at = b.last = i == 10 ? glm::vec3(48, 9, 25) : glm::vec3(34, 13, 30);
-        b.goal = i == 10 ? glm::vec3(115, 6, -34) : glm::vec3(132, 11, -25);
+        b.goal = circuit(b);
+        b.at = b.last = circuit(b);
+        if (glm::distance(b.at, birds[next / 3].at) < 4.f) b.at.y = b.last.y = b.at.y + 4.f;
         b.heading = unit(along(flat(b.goal - b.at)));
-        b.stay = i == 10 ? 12 : 30;
+        b.stay = i == next / 3 ? 12.f : 30.f;
+        b.water = false;
+        b.play("Cruise");
     }
 }
 
@@ -356,9 +305,18 @@ glm::vec3 Flock::circuit(const Bird& b) {
         const float span = glm::dot(b.at, side(seaward)) < 0 ? 1.f : -1.f;
         return seaward * pick(37, 71) + side(seaward) * (span * pick(14, 33)) + up * pick(5, 14);
     }
-    if (b.at.z > 125.f) return {pick(75, 120), pick(8, 15), pick(90, 118)};
-    return {b.at.x > 100 ? pick(45, 70) : pick(147, 205), pick(6, 18),
-            b.at.z > 0 ? pick(-78, -21) : pick(21, 78)};
+    // Across the home to the other side, over open water where there is any.
+    const auto here = along(flat(b.at));
+    const auto opposite = glm::length(here) > 8.f ? unit(-here) : turn(east, pick(-3.1f, 3.1f));
+    glm::vec3 best = opposite * 60.f + up * 24.f;
+    float score = -1e6f;
+    for (int k = 0; k < 9; ++k) {
+        const auto p = turn(opposite, pick(-1.35f, 1.35f)) * pick(42, 104);
+        const float top = roofs.highest(flat(p), 7.f);
+        const float s = -top - .1f * float(k);
+        if (s > score) score = s, best = along(flat(p)) + up * (glm::max(top + 3.f, 0.f) + pick(6, 15));
+    }
+    return best;
 }
 
 // Reserve a free destination for the whole approach. A frightened bird
@@ -388,11 +346,8 @@ void Flock::trip(Bird& b, const Conditions& weather) {
         if (s.kind == Place::Roof) score += .68f;
         if (s.kind == Place::Water || s.kind == Place::Pier) score += .10f;
         if (s.kind != sites[b.site].kind) score += .12f;
-        // A short hop along the same coast usually wins over a 200 m
-        // trip from a resting place on the skerry to the other pier.
-        if (s.at.z > 130.f && sites[b.site].at.z > 130.f) score += .68f;
         if (s.kind == Place::Boulder) score += .16f;
-        // The entire jetty is empty after a storm. Let the first birds
+        // The low places are all empty after a storm. Let the first birds
         // leaving the refuges settle there without a neighbour to follow.
         if (sites[b.site].refuge && s.exposed()) score += 1.58f;
         if (b.scared || weather.roosting()) {
@@ -411,9 +366,14 @@ void Flock::trip(Bird& b, const Conditions& weather) {
     b.course = s.out;
     if (s.kind == Place::Water) b.course = openWater(b, s.out);
     if (s.kind == Place::Roof) {
-        // Come across the ridge so a second bird does not land through
-        // the first one. Stay clear of the raised roof lights.
-        b.course = turn(east, .94f);
+        // Come across a ridge at an angle where there is room for it, so
+        // that a second bird does not land through the first one.
+        for (const float angle : {.94f, -.94f, .5f, -.5f}) {
+            const auto across = turn(s.out, angle);
+            if (!roofs.clear(s.at, flat(across), 44.f)) continue;
+            b.course = across;
+            break;
+        }
     }
     const float distance = s.at.y > 8 ? 44.f : s.kind == Place::Water ? 37.f : 29.f;
     b.goal = s.at + distance * b.course + up * (s.at.y > 8 ? 5.f : 8.f);
@@ -443,7 +403,7 @@ void Flock::depart(Bird& b, const Conditions& weather) {
 // Look for a clear stretch for the first few metres, before the wingtips
 // clear the other birds. Prefer the side away from the approaching hull.
 glm::vec3 Flock::openWater(const Bird& b, glm::vec3 direction) const {
-    float best = -1;
+    float best = -10;
     auto course = direction;
     const bool landing = b.phase == Bird::Roam;
     const auto at = landing ? sites[b.site].at : b.at;
@@ -474,7 +434,9 @@ glm::vec3 Flock::openWater(const Bird& b, glm::vec3 direction) const {
                 }
             }
         }
-        const float score = space - .042f * std::abs(i);
+        float score = space - .042f * std::abs(i);
+        // Never towards the shore, a pier or a moored boat.
+        if (!roofs.tops.empty() && !roofs.clear({at.x, 0, at.z}, flat(candidate), 34.f)) score -= 4.f;
         if (score > best) {
             best = score;
             course = candidate;
@@ -599,7 +561,7 @@ void Flock::settle(Bird& b, float dt, const Conditions& weather) {
                     }
                     away = crowded > 0 ? -across : across;
                 }
-                if ((cove() || s.at.z > 130) && glm::dot(away, s.out) < 0)
+                if ((cove() || !roofs.clear({b.at.x, 0, b.at.z}, flat(unit(away)), 26.f)) && glm::dot(away, s.out) < 0)
                     away = side(s.out) * (glm::dot(away, side(s.out)) < 0 ? -1.f : 1.f) + .4f * s.out;
                 b.course = openWater(b, b.scared ? unit(away) : turn(s.out, pick(-.65f, .65f)));
             }
@@ -633,13 +595,67 @@ void Flock::settle(Bird& b, float dt, const Conditions& weather) {
     else loaf(b, weather);
 }
 
+// A hill is too much to climb over on the way. Go round it on the side that is open.
+glm::vec3 Flock::around(const Bird& b, glm::vec3 direction) const {
+    if (roofs.tops.empty()) return direction;
+    const auto wanted = unit(along(flat(direction)));
+    // How much height is missing on a course, metres.
+    const auto missing = [&](glm::vec3 course, float length = 48.f) {
+        float most = 0;
+        for (float d = 5; d <= length; d += 6.f)
+            most = glm::max(most, roofs.highest(flat(b.at + d * course), 3.f) + 3.f - b.at.y - .36f * d);
+        return most;
+    };
+    auto best = wanted;
+    float least = 1e6f;
+    for (const float angle : {0.f, .45f, .9f, 1.35f, 1.8f, 2.3f, 2.8f}) {
+        // The smaller turn from the present heading first.
+        const float first = glm::dot(turn(wanted, angle), b.heading) >= glm::dot(turn(wanted, -angle), b.heading) ? angle : -angle;
+        for (const float a : {first, -first}) {
+            const auto course = turn(wanted, a);
+            // The way there counts too: a turn must not lead across the hill.
+            const float yaw = std::atan2(glm::dot(course, side(b.heading)), glm::dot(course, b.heading));
+            float m = missing(course);
+            for (float swept = .5f; swept < std::abs(yaw); swept += .5f)
+                m = glm::max(m, missing(turn(b.heading, std::copysign(swept, yaw)), 17.f));
+            if (m <= 0) return course;
+            if (m < least) least = m, best = course;
+        }
+    }
+    return best;
+}
+
+// The banked turn is one clip of 90 degrees, 15 m across. It cannot give way to a hill halfway.
+bool Flock::roomToBank(const Bird& b, glm::vec3 to) const {
+    if (roofs.tops.empty()) return true;
+    const float sign = glm::dot(to, side(b.heading)) > 0 ? 1.f : -1.f;
+    auto at = flat(b.at);
+    for (int k = 0; k < 7; ++k) {
+        at += 3.4f * flat(turn(b.heading, sign * 1.5708f * glm::smoothstep(0.f, 1.f, (float(k) + .5f) / 7.f)));
+        if (roofs.highest(at, 3.f) + 1.5f > b.at.y) return false;
+    }
+    // And room to go on from there.
+    const auto ahead = flat(turn(b.heading, sign * 1.5708f));
+    for (float d = 6; d <= 24; d += 6.f)
+        if (roofs.highest(at + d * ahead, 3.f) + 1.5f > b.at.y + .2f * d) return false;
+    return true;
+}
+
 // Predict the closest pass in the next second. A bird that is already on
 // final keeps its glide path. A circling bird yields above or below it.
 float Flock::climbClear(const Bird& b, glm::vec3 velocity) const {
-    const bool yardAir = !cove() && b.at.x < 34.f && b.at.z > -96.f && b.at.z < 86.f;
-    const bool overShops = yardAir && (b.at.x < 0.f || b.at.x + 2.f * velocity.x < 0.f);
-    constexpr float clearRoof = 23.5f;
-    if (overShops) velocity.y = glm::max(velocity.y, (clearRoof - b.at.y) * .75f);
+    // Over roofs, masts and trees keep three metres of air. Look some
+    // seconds ahead, along the way that a turn may take.
+    float needed = -1e6f;
+    if (!roofs.tops.empty()) {
+        const auto v = flat(velocity);
+        for (const float t : {0.f, .5f, 1.f, 1.6f, 2.3f, 3.1f}) {
+            const float top = roofs.highest(flat(b.at) + t * v, 2.f + 1.1f * t);
+            if (top > .5f) needed = glm::max(needed, (top + 3.f - b.at.y) / glm::max(.55f, t));
+        }
+        velocity.y = glm::max(velocity.y, needed);
+    }
+    const bool overRoofs = needed > -2.5f;
     float climb = velocity.y;
     for (const auto& other : birds) {
         if (&other == &b || other.phase < Bird::Lift) continue;
@@ -650,34 +666,15 @@ float Flock::climbClear(const Bird& b, glm::vec3 velocity) const {
         const auto miss = offset + relative * t;
         if (glm::length(miss) >= 1.7f) continue;
         // A bird on final will descend below the safe circling height
-        // over the sheds. The other bird can only pass above it there.
-        const bool roof = overShops && other.phase >= Bird::Approach &&
-                          other.at.y + t * other.velocity.y < clearRoof + 1.7f;
+        // over a roof. The other bird can only pass above it there.
+        const bool roof = overRoofs && other.phase >= Bird::Approach;
         const bool above = roof || offset.y > 0 || (offset.y == 0 && b.site > other.site);
         const float correction = (above ? 1.6f - miss.y : -1.6f - miss.y) / glm::max(.28f, t);
         climb += correction * (1.f - glm::smoothstep(1.25f, 1.7f, glm::length(miss)));
     }
-    // A turn out from the shed can run across a jib, even when its
-    // lookout is vacant. Clear the end of the beam and the tip of the mast.
-    if (yardAir) {
-        // On a go-around a bank may carry us behind the quay. Stay
-        // above the 20.86 m ridge until the turn is clear of the sheds.
-        if (overShops) climb = glm::max(climb, (clearRoof - b.at.y) * .75f);
-        for (const auto& s : sites) {
-            if (s.kind != Place::Crane) continue;
-            const auto v = flat(velocity);
-            // The nearest pass to the tip can be several seconds before
-            // the crossing at the mast. Sweep overlapping circles along
-            // the full jib, including the stays above its inner end.
-            for (float back = 0; back <= 16.f; back += 4.f) {
-                const auto d = flat(b.at - s.at + back * s.out);
-                const float lead = glm::clamp(-glm::dot(d, v) / (.01f + glm::dot(v, v)), 0.f, 2.2f);
-                if (glm::length(d + lead * v) < 4.f)
-                    climb = glm::max(climb, (17.f + .22f * back - b.at.y) / glm::max(.4f, lead));
-            }
-        }
-    }
-    return glm::clamp(climb, b.at.y < 3.f ? .4f : -4.f, 4.8f);
+    climb = glm::max(climb, needed);
+    // A gull trades its speed for height for a moment when a cliff comes close.
+    return glm::clamp(climb, b.at.y < 3.f ? .4f : -4.f, needed > 4.8f ? 7.f : 4.8f);
 }
 
 void Flock::fly(Bird& b, float dt, const Conditions& weather) {
@@ -699,7 +696,7 @@ void Flock::fly(Bird& b, float dt, const Conditions& weather) {
             b.phase = Bird::Roam;
             b.play("Wingbeat");
             b.activity = 1.2f;
-            b.goal = cove() || b.at.z > 125.f ? circuit(b) : glm::vec3(pick(108, 158), pick(10, 19), pick(-39, 39));
+            b.goal = circuit(b);
             b.age = 0;
         }
         return;
@@ -738,8 +735,8 @@ void Flock::fly(Bird& b, float dt, const Conditions& weather) {
         // Turn onto final before descending. Trying to reverse direction
         // inside the landing spline would stall the bird on the spot.
         const bool align = b.stay <= 0 && distance < 15.f && glm::dot(b.heading, b.course) > -.35f;
-        const auto desired = align ? -b.course : along(flat(delta));
-        if (!b.arc && b.stay > 3 && glm::dot(b.heading, unit(desired)) < .29f)
+        const auto desired = align ? -b.course : around(b, along(flat(delta)));
+        if (!b.arc && b.stay > 3 && glm::dot(b.heading, unit(desired)) < .29f && roomToBank(b, desired))
             beginTurn(b, desired, false);
         if (b.arc) {
             followTurn(b, false);
@@ -931,12 +928,22 @@ void Flock::step(float dt, const Conditions& weather) {
     if (nextTrip <= 0) nextBird = (nextBird + 1) % int(birds.size());
     const float activity = weather.activity();
     if (firstStep && !cove() && weather.breakers) {
+        const auto taken = [&](int place) { return std::ranges::any_of(birds, [&](const Bird& b) { return b.site == place; }); };
         // Only a first visit can start on the roof. If the weather turns
         // in view, each bird must actually fly to a safe place.
-        int next = int(std::size(yard));
+        int next = 0;
         for (auto& b : birds) {
             if (!sites[b.site].exposed()) continue;
-            b.site = next++;
+            // The refuges first, then any other place out of the breakers.
+            const auto free = [&](bool refuge) {
+                for (next = 0; next < int(sites.size()); ++next)
+                    if (sites[next].refuge == refuge && !sites[next].exposed() && !taken(next)) return true;
+                return false;
+            };
+            if (!free(true) && !free(false)) continue;
+            b.site = next;
+            b.water = sites[next].kind == Place::Water;
+            b.play(b.water ? "Float" : "Perch");
             b.at = sites[b.site].at;
             b.heading = facing(b, sites[b.site].out, 1.43f);
         }

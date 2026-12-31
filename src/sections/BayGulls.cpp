@@ -156,7 +156,7 @@ struct BayGulls::Live {
     assets::AssetRef<animation::ClipSetAsset> clips;
     std::array<assets::AssetRef<ModelAsset>, 4> levels;
     std::array<std::array<assets::AssetRef<audio::SoundAsset>, 4>, std::size(notes)> sounds;
-    std::array<Actor, Flock::count + Coast::groups * Coast::neighbours + 1> actors{};
+    std::array<Actor, visits * Flock::count + Coast::groups * Coast::neighbours + 1> actors{};
     assets::AssetRef<animation::SkeletonAsset> rig;
     assets::AssetRef<animation::GraphAsset> graph;
     ParticleSystemId drops{};
@@ -323,18 +323,52 @@ BayGulls::~BayGulls() = default;
 
 void BayGulls::step(float dt, const Survey& survey, glm::vec2 boat,
                     const std::function<Conditions(glm::vec2)>& sample) {
-    if (nearYard) {
-        auto weather = sample(Yard::quay + glm::vec2(55, 25));
-        weather.boat -= Yard::quay;
-        flock.step(dt, weather);
+    for (auto& v : flocks) {
+        if (!v) continue;
+        auto weather = sample(places[v->colony]);
+        weather.boat -= places[v->colony];
+        v->flock.step(dt, weather);
     }
     for (auto& c : coast.coves) {
         if (!c) continue;
         c->weather = sample(c->at);
         c->weather.boat -= c->at;
     }
-    coast.step(dt, sample(boat), Yard::quay, [&](auto p) { return survey.ground(p); });
+    coast.step(dt, sample(boat), places, [&](auto p) { return survey.ground(p); });
     elapsed += dt;
+}
+
+void BayGulls::settle(std::vector<Colony> found) {
+    for (auto& v : flocks) v.reset();
+    colonies = std::move(found);
+    places.clear();
+    for (const auto& c : colonies) places.push_back(c.at);
+}
+
+const BayGulls::Visit* BayGulls::nearest() const {
+    const Visit* best = nullptr;
+    const auto range = [&](const Visit& v) { return glm::distance(places[v.colony], glm::vec2(eye.x, eye.z)); };
+    for (const auto& v : flocks)
+        if (v && (!best || range(*v) < range(*best))) best = &*v;
+    return best;
+}
+
+std::optional<Site> BayGulls::example(Place kind, glm::vec2& home) const {
+    const auto* v = nearest();
+    if (!v) return {};
+    home = places[v->colony];
+    // In the middle of a group, if one of that kind is at home.
+    std::optional<Site> best;
+    int most = 0;
+    for (const auto& b : v->flock.birds) {
+        const auto& s = v->flock.site(b.site);
+        if (b.phase != Bird::Settled || s.kind != kind) continue;
+        const int company = int(std::ranges::count_if(v->flock.birds, [&](const Bird& other) {
+            return other.phase == Bird::Settled && glm::distance(other.at, b.at) < 4.f;
+        }));
+        if (company > most) most = company, best = s;
+    }
+    return best;
 }
 
 void BayGulls::silence(audio::AudioSystem& mix) {
@@ -348,16 +382,23 @@ void BayGulls::silence(audio::AudioSystem& mix) {
 void BayGulls::update(app::App& app, Scene& scene, SceneAssets& models, assets::AssetManager& assets, const View& view,
                       const Survey& survey, const Yard& yard, float enclosure, bool paused,
                       const std::function<float(glm::vec2)>& wave) {
-    const auto eye = view.eye;
-    const auto origin = glm::vec3(Yard::quay.x, view.level, Yard::quay.y);
-    const float range = glm::distance(eye, origin + glm::vec3(80, 8, 0));
+    eye = view.eye;
     const float dt = std::exchange(elapsed, 0.f);
     // A telephoto view can still resolve wingbeats beyond the normal
     // activation range. Preserve the same hysteresis when zooming out.
     const float reach = glm::clamp(bodyLength * view.pixelScale / flyingPixels, 640.f, 2400.f);
-    nearYard = range < reach + (nearYard ? 100.f : 0.f);
-    coast.visit(eye, Yard::quay, [&](auto p) { return survey.ground(p); }, bodyLength * view.pixelScale / settledPixels);
-    if (!nearYard && !coast.active()) {
+    const auto range = [&](std::size_t n) { return glm::distance(eye, {places[n].x, view.level + 8.f, places[n].y}); };
+    for (auto& v : flocks)
+        if (v && range(v->colony) > reach + 100.f) v.reset();
+    for (std::size_t n = 0; n < places.size(); ++n) {
+        if (range(n) > reach || std::ranges::any_of(flocks, [n](const auto& v) { return v && v->colony == n; })) continue;
+        const auto slot = std::ranges::find_if(flocks, [](const auto& v) { return !v; });
+        if (slot == flocks.end()) break;
+        slot->emplace(n, Flock(colonies[n].home));
+    }
+    const bool close = std::ranges::any_of(flocks, [](const auto& v) { return v.has_value(); });
+    coast.visit(eye, places, [&](auto p) { return survey.ground(p); }, bodyLength * view.pixelScale / settledPixels);
+    if (!close && !coast.active()) {
         if (live) {
             silence(app.audio());
             for (auto& a : live->actors) a.hide(live->motion, models);
@@ -370,14 +411,18 @@ void BayGulls::update(app::App& app, Scene& scene, SceneAssets& models, assets::
     auto& l = *live;
     auto& mix = app.audio();
     for (auto& a : l.actors) a.bird = nullptr;
-    if (nearYard)
-        for (int i = 0; i < Flock::count; ++i) l.assign(models, mix, i, flock.birds[i], Yard::quay);
+    for (int n = 0; n < visits; ++n) {
+        if (!flocks[n]) continue;
+        const auto& birds = flocks[n]->flock.birds;
+        for (int i = 0; i < int(birds.size()); ++i)
+            l.assign(models, mix, n * Flock::count + i, birds[i], places[flocks[n]->colony]);
+    }
     for (int i = 0; i < Coast::groups; ++i) {
         const auto& group = coast.coves[i];
         if (!group) continue;
         const auto& birds = group->flock.birds;
         for (int j = 0; j < int(birds.size()); ++j)
-            l.assign(models, mix, Flock::count + i * Coast::neighbours + j, birds[j], group->at);
+            l.assign(models, mix, visits * Flock::count + i * Coast::neighbours + j, birds[j], group->at);
     }
     const int solo = int(l.actors.size()) - 1;
     if (coast.passing) l.assign(models, mix, solo, *coast.passing, {});
@@ -469,7 +514,14 @@ void BayGulls::update(app::App& app, Scene& scene, SceneAssets& models, assets::
 }
 
 std::optional<double> BayGulls::value(std::string_view name) const {
-    if (name == "gulls_yard") return nearYard ? Flock::count : 0;
+    // Of the nearest home.
+    const auto* home = nearest();
+    if (name == "gulls_home") return home ? double(home->flock.birds.size()) : 0;
+    if (name == "gulls_homes") return double(colonies.size());
+    if (name == "gulls_home_x" || name == "gulls_home_z") {
+        if (!home) return 0;
+        return name.back() == 'x' ? places[home->colony].x : places[home->colony].y;
+    }
     if (name == "gulls_animated") return live ? live->animated : 0;
     if (name == "gulls_crossings") return coast.crossings;
     if (name == "gulls_passing") return coast.passing.has_value();
@@ -497,6 +549,10 @@ std::optional<double> BayGulls::value(std::string_view name) const {
     if (name == "gulls_cutoff") return live ? live->heard.cutoff : 0;
     if (name == "gulls_wall") return live ? live->heard.wallGain : 0;
     if (name == "gulls_bounce") return live ? live->heard.bounce : 0;
+    for (const char* count : {"gulls_exposed", "gulls_flushed", "gulls_landed", "gulls_high", "gulls_wet", "gulls_air"})
+        if (name == count && !home) return 0;
+    if (!home) return std::nullopt;
+    const auto& flock = home->flock;
     if (name == "gulls_exposed")
         return std::ranges::count_if(flock.birds, [&](const Bird& b) {
             return b.phase == Bird::Settled && flock.site(b.site).exposed();

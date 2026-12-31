@@ -3972,8 +3972,11 @@ public:
         if (auto r = m_bay->init(c.bay, m_bayPatterns->texture(), bayView(c)); !r) return r;
         m_summits.load(*m_scans, m_desc.level);
         Slices::breathe();
-        const auto flora = bay::Flora::load();
-        if (!flora) return {};
+        const auto plants = bay::Flora::load();
+        if (!plants) return {};
+        Slices::breathe();
+        settleGulls(*plants);
+        const std::shared_ptr<const bay::Flora> flora = plants;
         Slices::breathe();
         m_bayPictures = {m_scans->loadTexture("strand/great-bay-plants.ktx2"),
                          m_scans->loadTexture("strand/great-bay-relief.ktx2")};
@@ -4000,6 +4003,21 @@ public:
         Slices::breathe();
         return markBay(c, s);
     }
+    // The gulls look for their homes on whatever this map has.
+    void settleGulls(bay::Flora& flora) {
+        const auto perches = bay::loadPerches();
+        if (!m_gulls || !perches) return;
+        auto built = m_yard.fixtures();
+        const auto stations = bay::Summits::fixtures();
+        built.insert(built.end(), stations.begin(), stations.end());
+        auto homes = bay::findColonies(*m_survey, &flora, *perches, built, m_yard.bulks());
+        // From afar a gull may not sit on a picture of its stone, or on none.
+        for (const auto& home : homes) flora.kept.insert(flora.kept.end(), home.stones.begin(), home.stones.end());
+        std::ranges::sort(flora.kept);
+        flora.kept.erase(std::unique(flora.kept.begin(), flora.kept.end()), flora.kept.end());
+        m_gulls->settle(std::move(homes));
+    }
+
     // The lighthouse on the rocky head west of the mouth and the buoys of the channel that passes it: green to port and
     // red to starboard for a boat that comes in, as in the Caribbean.
     Result<void> markBay(Context& c, Scene& s) {

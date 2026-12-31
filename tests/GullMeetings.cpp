@@ -1,15 +1,13 @@
 // How often a player meets gulls: boats run along the shores of the installed map, and every bird that comes close is counted.
 // Run it before and after a change to where they live. The courses follow the depth, so they fit any map.
 //
-//     gull_meetings [survey]
-#include "GreatBay.h"
+//     gull_meetings [survey plants]
+#include "BayMap.h"
 #include "GullCoast.h"
-#include "SaltwindYard.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
-#include <fstream>
-#include <iterator>
 #include <random>
 #include <thread>
 
@@ -35,7 +33,7 @@ glm::vec2 course(const bay::Survey& survey, glm::vec2 at, glm::vec2 heading, flo
     return glm::normalize(.9f * heading + .35f * (hand * glm::vec2(-out.y, out.x) + 1.4f * shallow * out));
 }
 
-Tally sail(const bay::Survey& survey, unsigned key) {
+Tally sail(const bay::Survey& survey, std::span<const bay::Colony> homes, unsigned key) {
     std::mt19937 dice(key);
     std::uniform_real_distribution<float> any(0, 1);
     const auto ground = [&](glm::vec2 p) { return survey.ground(p); };
@@ -46,7 +44,9 @@ Tally sail(const bay::Survey& survey, unsigned key) {
     const float hand = any(dice) < .5f ? -1.f : 1.f;
     glm::vec2 heading(1, 0);
     for (int i = 0; i < 40; ++i) heading = course(survey, at, heading, hand);
-    gulls::Flock yard;
+    std::vector<glm::vec2> places;
+    for (const auto& h : homes) places.push_back(h.at);
+    std::vector<std::optional<gulls::Flock>> flocks(homes.size());
     gulls::Coast coast(key);
     Tally t;
     bool company = false;
@@ -55,19 +55,23 @@ Tally sail(const bay::Survey& survey, unsigned key) {
         heading = course(survey, at, heading, hand);
         at += speed * tick * heading;
         gulls::Conditions c{.boat = at, .velocity = speed * heading, .breeze = {3, -1}, .engine = true};
-        coast.visit({at.x, 2, at.y}, bay::Yard::quay, ground);
+        coast.visit({at.x, 2, at.y}, places, ground);
         for (auto& cove : coast.coves)
             if (cove) cove->weather = c, cove->weather.boat -= cove->at;
-        coast.step(tick, c, bay::Yard::quay, ground);
+        coast.step(tick, c, places, ground);
         int near = 0;
         const auto count = [&](const gulls::Flock& flock, glm::vec2 home) {
             for (const auto& b : flock.birds) near += glm::distance(home + glm::vec2(b.at.x, b.at.z), at) < seen;
         };
-        if (glm::distance(at, bay::Yard::quay) < 700.f) {
+        for (std::size_t n = 0; n < homes.size(); ++n) {
+            const float range = glm::distance(at, places[n]);
+            if (range > 740.f) flocks[n].reset();
+            if (range < 640.f && !flocks[n]) flocks[n].emplace(homes[n].home);
+            if (!flocks[n]) continue;
             auto here = c;
-            here.boat -= bay::Yard::quay;
-            yard.step(tick, here);
-            count(yard, bay::Yard::quay);
+            here.boat -= places[n];
+            flocks[n]->step(tick, here);
+            count(*flocks[n], places[n]);
         }
         for (const auto& cove : coast.coves)
             if (cove) count(cove->flock, cove->at);
@@ -89,16 +93,27 @@ Tally sail(const bay::Survey& survey, unsigned key) {
 } // namespace
 
 int main(int argc, char** argv) {
-    std::ifstream file(argc > 1 ? argv[1] : SURVEY, std::ios::binary);
-    const std::vector<char> bytes{std::istreambuf_iterator<char>(file), {}};
-    const auto survey = bay::Survey::parse({reinterpret_cast<const std::uint8_t*>(bytes.data()), bytes.size()});
-    if (!survey) return 1;
+    const auto survey = bay::Survey::parse(map::load(argc > 2 ? argv[1] : ASSETS "/strand/great-bay.survey"));
+    const auto flora = bay::Flora::parse(map::load(argc > 2 ? argv[2] : ASSETS "/strand/great-bay.plants"));
+    const auto perches = perch::read(map::load(PERCHES));
+    if (!survey || !flora || !perches) return 1;
+    const auto began = std::chrono::steady_clock::now();
+    const auto homes = bay::findColonies(*survey, flora.get(), *perches, map::yard(), {});
+    std::printf("%zu homes in %.0f ms\n", homes.size(),
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
+    for (const auto& h : homes) {
+        std::array<int, 6> kinds{};
+        int refuges = 0;
+        for (const auto& s : h.home.sites) s.refuge ? ++refuges : ++kinds[std::size_t(s.kind)];
+        std::printf("  %6.0f %6.0f: %2d birds, places on water %d, piers %d, landings %d, cranes %d, roofs %d, stones %d, refuges %d\n",
+                    h.at.x, h.at.y, h.home.birds, kinds[0], kinds[1], kinds[2], kinds[3], kinds[4], kinds[5], refuges);
+    }
     std::vector<Tally> all(routes);
     std::vector<std::thread> crew;
     const int hands = std::clamp(int(std::thread::hardware_concurrency()) - 3, 1, 8);
     for (int n = 0; n < hands; ++n)
         crew.emplace_back([&, n] {
-            for (int i = n; i < routes; i += hands) all[std::size_t(i)] = sail(*survey, 7127u + unsigned(i));
+            for (int i = n; i < routes; i += hands) all[std::size_t(i)] = sail(*survey, homes, 7127u + unsigned(i));
         });
     for (auto& t : crew) t.join();
     Tally sum;

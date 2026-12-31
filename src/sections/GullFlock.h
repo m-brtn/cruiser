@@ -11,18 +11,52 @@
 
 namespace demo::gulls {
 
-// Position of a Highland boulder in metres east and south of the yard.
-bool supportsPerch(glm::vec2 centre);
-
-enum class Place { Water, Pier, Landing, Crane, Roof, Boulder };
+// What a perch is like. The search for a home decides it from the shape of the place (BayHabitat.h).
+enum class Place {
+    Water,
+    Pier,    // the edge of something low by the water
+    Landing, // low and level, with room for a run
+    Crane,   // high and narrow: a bird stands there and does not lie down
+    Roof,    // high and wide enough to rest
+    Boulder  // a stone by the water
+};
 struct Site {
     Place kind;
     glm::vec3 at;
     glm::vec3 out; // clear way off the perch, also the final approach in reverse
-    bool refuge = false;
+    bool refuge = false; // only in a storm
+    int group = 0;       // birds of one group stand together
+    // To the breakers of a storm.
     constexpr bool exposed() const {
-        return kind == Place::Pier || kind == Place::Landing || kind == Place::Boulder;
+        return at.y < 3.5f && (kind == Place::Pier || kind == Place::Landing || kind == Place::Boulder);
     }
+};
+
+// How high everything around a home reaches, in squares of a metre. Open water is zero.
+struct Roofs {
+    static constexpr int size = 320;
+    glm::vec2 low{0};
+    std::vector<float> tops; // empty over open water
+    void raise(glm::ivec2 c, float h) {
+        if (c.x < 0 || c.y < 0 || c.x >= size || c.y >= size) return;
+        auto& top = tops[std::size_t(c.y) * size + std::size_t(c.x)];
+        top = glm::max(top, h);
+    }
+    float at(glm::vec2 p) const {
+        const glm::ivec2 c(glm::floor(p - low));
+        if (tops.empty() || c.x < 0 || c.y < 0 || c.x >= size || c.y >= size) return 0;
+        return tops[std::size_t(c.y) * size + std::size_t(c.x)];
+    }
+    float highest(glm::vec2 p, float around) const;
+    // Whether a bird can leave a perch this way, and come back down it.
+    bool clear(glm::vec3 from, glm::vec2 out, float length) const;
+};
+
+struct Home {
+    std::vector<Site> sites;
+    Roofs roofs;
+    int birds = 0;
+    std::uint32_t key = 1;
 };
 
 struct Conditions {
@@ -73,20 +107,22 @@ struct Bird {
 };
 
 struct Flock {
-    static constexpr int count = 32;
+    static constexpr int count = 32; // at most
     std::vector<Bird> birds;
     unsigned flushed = 0, landed = 0, settledHigh = 0, touchedWater = 0;
 
-    Flock(); // Saltwind yard, including its outlying skerry
+    explicit Flock(Home home); // where BayHabitat found room for many
     Flock(glm::vec2 offshore, std::uint32_t key); // a cove elsewhere in Great Bay
     static Flock fromCrossing(Bird bird, glm::vec2 landing, std::uint32_t key);
     void circle(glm::vec2 centre, float radius); // arrive over a small islet
     void step(float dt, const Conditions& weather);
     const Site& site(int index) const { return sites[index]; }
+    void start(int index, int place, std::string_view action);
     static constexpr float callLength[] = {2.8f, 3.1f, 4.4f};
 
 private:
     std::vector<Site> sites;
+    Roofs roofs;
     glm::vec3 seaward{};
     bool cove() const { return seaward != glm::vec3(0); }
     std::uint32_t seed = 0x7d13acf1u;
@@ -94,7 +130,6 @@ private:
     bool firstStep = true;
     int answer = -1, nextBird = 0;
     float pick(float lo, float hi);
-    void start(int index, int place, std::string_view action);
     glm::vec3 facing(const Bird& bird, glm::vec3 centre, float spread) const;
     bool watch(const Bird& bird, bool roosting) const;
     glm::vec3 circuit(const Bird& bird);
@@ -105,6 +140,8 @@ private:
     void drift(Bird& bird, float dt, const Conditions& weather);
     glm::vec3 openWater(const Bird& bird, glm::vec3 direction) const;
     float climbClear(const Bird& bird, glm::vec3 velocity) const;
+    bool roomToBank(const Bird& bird, glm::vec3 to) const;
+    glm::vec3 around(const Bird& bird, glm::vec3 direction) const;
     void loaf(Bird& bird, const Conditions& weather);
     void call(Bird& bird, int kind);
     void voices(float dt, float activity);

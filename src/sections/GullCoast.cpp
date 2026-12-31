@@ -43,7 +43,45 @@ std::optional<Shore> shore(glm::ivec2 tile, std::uint32_t key, const Ground& gro
     }
     return {};
 }
+
+bool near(std::span<const glm::vec2> homes, glm::vec2 p, float distance) {
+    return std::ranges::any_of(homes, [&](glm::vec2 home) { return glm::distance(home, p) < distance; });
+}
 } // namespace
+
+std::optional<Islet> islet(glm::vec2 at, glm::vec2 out, const Ground& ground) {
+    constexpr int rays = 32;
+    constexpr float largest = 118.f, step = 7.f; // a bird goes round it in a minute or two
+    const auto ray = [](int k) {
+        const float a = float(k) * 6.2831853f / float(rays);
+        return glm::vec2(std::cos(a), std::sin(a));
+    };
+    // From some way behind the shore walk to the sea on all sides, and move to the middle of what was found.
+    glm::vec2 centre = at - 40.f * out;
+    float reach = 0;
+    for (int pass = 0; pass < 3; ++pass) {
+        glm::vec2 sum(0);
+        reach = 0;
+        for (int k = 0; k < rays; ++k) {
+            float edge = 0;
+            for (float r = 0; r <= largest + 40.f; r += step)
+                if (ground(centre + r * ray(k)) > -.2f) edge = r;
+            if (edge > largest) return {};
+            sum += edge * ray(k);
+            reach = std::max(reach, edge);
+        }
+        centre += 1.6f * sum / float(rays);
+    }
+    // The ring passes outside the crowns at the rim.
+    const Islet found{centre, reach + 24.f};
+    if (reach < 28.f || ground(centre) < 1.f) return {};
+    for (int k = 0; k < rays; ++k)
+        if (ground(centre + found.radius * ray(k)) > -.2f) return {};
+    const auto d = at - centre;
+    const float distance = glm::length(d);
+    if (distance < found.radius - 65.f || distance > found.radius - 8.f || glm::dot(out, d) < .72f * distance) return {};
+    return found;
+}
 
 Coast::Coast(std::uint32_t key) : seed(key), route(key), wait(pick(12.f, 25.f)) {}
 
@@ -55,7 +93,7 @@ bool Coast::active() const {
     return passing || std::ranges::any_of(coves, [](const auto& flock) { return flock.has_value(); });
 }
 
-void Coast::visit(glm::vec3 eye, glm::vec2 yard, const Ground& ground, float visibleRange) {
+void Coast::visit(glm::vec3 eye, std::span<const glm::vec2> homes, const Ground& ground, float visibleRange) {
     keep = glm::clamp(visibleRange, 495.f, 1600.f);
     if (glm::distance(eye, lastEye) < 48) return;
     const auto previous = lastEye;
@@ -86,7 +124,7 @@ void Coast::visit(glm::vec3 eye, glm::vec2 yard, const Ground& ground, float vis
                     square.shore = shore(tile, key, ground);
                 }
                 const auto& c = square.shore;
-                if (!c || range(c->at) > 380.f || glm::distance(c->at, yard) < 360.f) continue;
+                if (!c || range(c->at) > 380.f || near(homes, c->at, 250.f)) continue;
                 // If a distant group just left the budget, do not fill its
                 // place on water the player has already seen close at hand.
                 if (range(c->at) < 160.f && glm::distance(previous, {c->at.x, 0, c->at.y}) < 320.f) continue;
@@ -94,24 +132,7 @@ void Coast::visit(glm::vec3 eye, glm::vec2 yard, const Ground& ground, float vis
                         return other && glm::distance(other->at, c->at) < 205.f;
                     })) continue;
                 auto& flock = slot->emplace(c->at, Flock(c->out, key), Conditions{}).flock;
-                // Two low islets in the middle of Great Bay. The rings
-                // pass outside their wooded rims, over charted water.
-                constexpr struct { glm::vec2 centre; float radius; } islets[] = {
-                    {{-1010, -3010}, 124.f}, {{1130, -2820}, 101.f}};
-                for (const auto& islet : islets) {
-                    const auto d = c->at - islet.centre;
-                    const float distance = glm::length(d);
-                    if (distance < islet.radius - 65 || distance > islet.radius - 10 ||
-                        glm::dot(c->out, d) < .72f * distance ||
-                        ground(islet.centre) < 1.f) continue;
-                    bool clear = true;
-                    for (int k = 0; k < 48; ++k) {
-                        const float a = float(k) * 6.2831853f / 48.f;
-                        const glm::vec2 p(std::cos(a), std::sin(a));
-                        if (ground(islet.centre + p * islet.radius) > 0.f) clear = false;
-                    }
-                    if (clear) flock.circle(-d, islet.radius);
-                }
+                if (const auto round = islet(c->at, c->out, ground)) flock.circle(round->centre - c->at, round->radius);
             }
         }
     }
@@ -150,11 +171,11 @@ bool Coast::cross(const Conditions& boat, const Ground& ground) {
     return true;
 }
 
-void Coast::step(float dt, const Conditions& boat, glm::vec2 yard, const Ground& ground) {
+void Coast::step(float dt, const Conditions& boat, std::span<const glm::vec2> homes, const Ground& ground) {
     for (auto& c : coves)
         if (c) c->flock.step(dt, c->weather);
     if (!passing) {
-        if (glm::length(boat.velocity) < 3 || glm::distance(boat.boat, yard) < 480.f || boat.activity() < .33f) return;
+        if (glm::length(boat.velocity) < 3 || near(homes, boat.boat, 480.f) || boat.activity() < .33f) return;
         wait -= dt * boat.activity();
         if (wait <= 0 && !coves.back()) wait = cross(boat, ground) ? pick(56, 118) : pick(6, 14);
         return;
