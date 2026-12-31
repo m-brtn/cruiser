@@ -2,8 +2,7 @@
 
 // Saltwind's first town block. The yard faces east. Its plan uses the
 // middle of the quay at mean water, X to the north, Z out into the bay.
-#include "HornField.h"
-#include "PerchModel.h"
+#include "Site.h"
 #include "WarpGuide.h"
 
 #include <quench/render/SceneAssets.h>
@@ -19,12 +18,6 @@
 #include <string_view>
 #include <vector>
 
-namespace JPH {
-class BodyID;
-}
-namespace quench {
-class PhysicsWorld;
-}
 namespace demo::bay {
 class Yard {
 public:
@@ -59,18 +52,22 @@ public:
     // fresher: what a passing shower makes of the wind (BayShowers.h).
     void update(quench::render::SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float level, bool night,
                 const quench::weather::Weather& weather, float fresher, float dt, int depthSlots);
-    enum class Hull { Sport, Angler, Jet, Bowrider };
-    static glm::vec2 envelope(Hull hull);
-    void clearVisitors() { blocks.resize(permanent); }
-    void visitor(glm::vec2 at, float yaw, glm::vec2 half);
+    using Hull = Site::Hull;
+    static glm::vec2 envelope(Hull hull) { return Site::hardware(hull).half; }
+    void clearVisitors() { m_site.clearVisitors(); }
+    void visitor(glm::vec2 at, float yaw, glm::vec2 half) { m_site.visitor(at, yaw, half); }
     void tie(Hull hull, const glm::mat4& pose, glm::vec2 berth, float level);
     void rig(quench::render::SceneAssets& assets, glm::vec3 eye);
-    void fenders(quench::PhysicsWorld& world, const JPH::BodyID& id, Hull hull, float mass);
-    void build(quench::PhysicsWorld& world, float level) const;
+    void fenders(quench::PhysicsWorld& world, const JPH::BodyID& id, Hull hull, float mass) {
+        m_site.fenders(world, id, hull, mass);
+    }
+    void build(quench::PhysicsWorld& world, float level) const { m_site.build(world, level); }
     bool hits(glm::vec3 point) const;
     float sounding(glm::vec2 p, float bed, float level) const;
     std::optional<glm::vec2> alongside(glm::vec2 at, float yaw, glm::vec2 half) const;
-    bool settled() const { return waiting == 0; }
+    bool settled() const { return m_site.settled(); }
+    // What the last frame showed of the parts and the lamps, and the solids for the charts.
+    const Site& site() const { return m_site; }
     struct Boat {
         bool sport;
         glm::vec2 at;
@@ -88,16 +85,10 @@ public:
         float yaw{}, scale{};
     };
     std::vector<Planting> verge;
-    struct Wharf {
-        glm::vec2 at, half;
-    };
-    std::vector<Wharf> wharves;
-    int visible = 0, staged = 0, lines = 0, hulls = 0;
-    float closest = 1.f; // minimum clearance within the last metre since taking the helm
-    glm::vec2 breeze{}, fly{};
-    bool lit = false, glints = false;
-    bool grouped() const { return frontage.lod >= 0; }
-    bool interior() const { return localModels && !grouped(); }
+    int lines = 0, hulls = 0;
+    void takeHelm() { m_site.closest = 1.f; } // starts the least clearance anew
+    bool grouped() const { return !m_site.zones.empty() && m_site.zones.front().grouped(); }
+    bool interior() const { return !m_site.zones.empty() && m_site.zones.front().local && !grouped(); }
     float shelter(glm::vec3 eye, float level) const;
     // The light and the sound paths use the same roof and door opening.
     struct Workshop {
@@ -107,43 +98,12 @@ public:
     };
     const auto& workshops() const { return shops; }
     // What stands still here, for the birds that look for a place on it.
-    std::vector<perch::Fixture> fixtures() const;
-    std::vector<perch::Bulk> bulks() const;
+    std::vector<perch::Fixture> fixtures() const { return m_site.fixtures(); }
+    std::vector<perch::Bulk> bulks() const { return m_site.bulks(); }
     // What throws a horn back: both sides of the ships in the roadstead and the fronts of the sheds.
-    std::span<const hornfield::Wall> soundWalls() const { return mirrors; }
-    int pools = 0, workLights = 0;
-    int shadowPools = 0;
-    float floodlights = 0.f;
+    std::span<const hornfield::Wall> soundWalls() const { return m_site.walls; }
 
 private:
-    struct Part {
-        std::string name;
-        glm::vec3 at;
-        float yaw;
-        glm::vec3 half;
-        float detail;
-        float reach;
-        bool flag, optics = false;
-        float pitch = 0;
-        int lod = -1, loading = -1;
-        quench::render::ModelInstanceId model{}, next{};
-        bool bent = false;
-        int shelf = 0;
-        std::size_t shop = 0;
-    };
-    struct Block {
-        glm::vec3 at, half;
-        float pitch, yaw = 0;
-    };
-    struct Lamp {
-        quench::render::LightId id;
-        quench::render::LightDesc desc;
-        float cutoff, fill, face;
-        std::size_t shop = 0;
-        bool key = false;
-        float gain = 0, target = 0, weight = 0, rank = 0;
-        bool shadow = false;
-    };
     struct Pier {
         float centre, face, length;
     };
@@ -157,13 +117,11 @@ private:
         glm::vec3 eyePivot;
     } bitts{};
     WarpGuide guide{};
-    bool stream(quench::render::SceneAssets& assets, Part& part, const glm::mat4& pose, float distance,
-                int* startsLeft = nullptr);
     std::vector<unsigned> occupied;
     std::map<std::string, float, std::less<>> relief;
     glm::vec2 signSize{};
     std::array<glm::vec3, 2> inks{};
-    std::vector<Part> ropes;
+    std::vector<Site::Part> ropes;
     struct Warp {
         glm::mat4 span, eye;
         glm::vec4 bend{};
@@ -173,17 +131,8 @@ private:
     };
     std::vector<Rig> rigs;
     std::vector<Pier> piers;
-    std::vector<Part> parts;
-    Part frontage{};
-    bool localModels = false;
-    std::vector<Block> blocks;
-    std::size_t permanent = 0;
-    std::optional<Block> slip;
-    std::vector<Lamp> lamps;
+    std::optional<Site::Block> slip;
     std::vector<Workshop> shops;
-    std::vector<hornfield::Wall> mirrors;
-    std::vector<float> weights;
-    float poolReach = 0.f, shopReach = 0.f;
-    int waiting = 0;
+    Site m_site;
 };
 } // namespace demo::bay

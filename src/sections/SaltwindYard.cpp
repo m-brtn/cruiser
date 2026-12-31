@@ -1,9 +1,4 @@
 #include "SaltwindYard.h"
-#include <quench/physics/PhysicsWorld.h>
-
-#include <Jolt/Physics/Body/BodyCreationSettings.h>
-#include <Jolt/Physics/Collision/Shape/BoxShape.h>
-#include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 #include <quench/core/FileSystem.h>
 #include <quench/render/Renderer.h>
@@ -139,6 +134,16 @@ void Yard::finish(MaterialDesc& m, SurfaceId surface, TextureId aggregate) const
 Result<void> Yard::load(Scene& scene) {
     auto file = fs::readAssetText("yard/yard.txt");
     if (!file) return Error{file.error()};
+    m_site.folder = "yard";
+    m_site.frame = Frame::at(quay, 90.f);
+    m_site.hub = quay;
+    auto& zone = m_site.zones.emplace_back(Site::Zone{.name = "waterfront", .at = quay});
+    // At sea, one catalog batch stands for the buildings. Start loading
+    // behind it 40 m before the switch.
+    zone.show = 510.f, zone.prepare = 550.f, zone.hide = 575.f;
+    auto& frontage = zone.far;
+    auto& parts = m_site.parts;
+    auto& blocks = m_site.blocks;
     std::istringstream input(*file);
     std::string row;
     while (std::getline(input, row)) {
@@ -186,7 +191,7 @@ Result<void> Yard::load(Scene& scene) {
         }
         if (kind == "part" || kind == "boat" || kind == "verge") line >> name;
         line >> x >> y >> z;
-        const glm::vec3 at{quay.x + z, y, quay.y - x};
+        const auto at = m_site.frame.world(glm::vec3(x, y, z));
         if (kind == "verge") {
             auto& plant = verge.emplace_back();
             if (name == "strand-grass")
@@ -199,13 +204,13 @@ Result<void> Yard::load(Scene& scene) {
             line >> angle >> plant.scale >> plant.tint.x >> plant.tint.y >> plant.tint.z;
             if (!line || plant.scale <= 0) return Error{"Invalid Saltwind verge placement"};
             plant.foot = at;
-            plant.yaw = glm::radians(angle + 90.f);
+            plant.yaw = m_site.frame.yaw(angle);
             continue;
         }
         if (kind == "part" || kind == "boat") {
             float angle = 0;
             line >> angle;
-            const auto yaw = glm::radians(angle + 90.f);
+            const auto yaw = m_site.frame.yaw(angle);
             if (kind == "boat") {
                 if (name != "sport-cruiser" && name != "angler") return Error{"Unknown boat in the Saltwind yard"};
                 int registration = 0;
@@ -309,26 +314,33 @@ Result<void> Yard::load(Scene& scene) {
                                     : name == "yard-fence"                          ? 650.f
                                     : utility || name == "yard-flag"                ? 900.f
                                                                                     : 5300.f;
-                parts.push_back(
-                    {name, at, yaw, size * .5f, detail, reach, name == "yard-flag", optics, glm::radians(pitch)});
+                auto& part = parts.emplace_back(Site::Part{name, at, yaw, size * .5f, detail, reach,
+                                                           name == "yard-flag", optics, glm::radians(pitch)});
+                if (part.flag) {
+                    part.phase = part.at.z * .341f;
+                    part.at.z += 1.8f; // catalog pivot back to the hoist
+                }
                 if (name == "yard-picks" || name == "yard-roll-rack") {
+                    // One mesh serves several distinct sets of stock on the shelves.
                     const int layouts = name == "yard-picks" ? 5 : 2;
-                    auto& shelf = parts.back().shelf;
+                    int shelf = 0;
                     if (!(line >> shelf) || shelf < 0 || shelf >= layouts)
                         return Error{"Invalid Saltwind shelf layout"};
+                    part.note.x = float(shelf);
                 }
             }
         } else if (kind == "body" || kind == "pier") {
             float w = 0, h = 0, d = 0, pitch = 0;
             line >> w >> h >> d >> pitch;
             if (w <= 0 || h <= 0 || d <= 0) return Error{"Invalid Saltwind body"};
-            blocks.push_back({at, .5f * glm::vec3(d, h, w), glm::radians(pitch)});
+            m_site.solid({x, y, z}, {w, h, d}, 0, pitch);
             if (pitch != 0) {
                 // Only a slab that reaches the water can be the launch ramp.
                 // The sloping pedestrian access stays above it.
                 if (y - .5f * (h + d * std::abs(std::sin(blocks.back().pitch))) < 0.f) slip = blocks.back();
             } else if (std::abs(y) < h * .5f)
-                wharves.push_back({{at.x, at.z}, {d * .5f, w * .5f}}); // solids through mean water on the chart
+                // Solids through mean water on the chart.
+                m_site.wharves.push_back({{at.x, at.z}, {d * .5f, w * .5f}, 0, y + .5f * h});
             if (kind == "pier") piers.push_back({at.z, w * .5f, d});
         } else if (kind == "workshop") {
             if (shops.size() == 3) return Error{"Too many Saltwind workshop volumes"};
@@ -350,8 +362,8 @@ Result<void> Yard::load(Scene& scene) {
             const bool spot = glm::dot(beam, beam) > 0.f;
             if (!line || tone < 0 || tone > (work ? 1 : 2) || cutoff <= 0 || range <= 0 || power <= 0)
                 return Error{"Invalid Saltwind light"};
-            poolReach = std::max(poolReach, glm::length(glm::vec3(x, y, z)) + cutoff);
-            if (work) shopReach = std::max(shopReach, glm::length(glm::vec3(x, y, z)) + cutoff);
+            m_site.poolReach = std::max(m_site.poolReach, glm::length(glm::vec3(x, y, z)) + cutoff);
+            if (work) m_site.shopReach = std::max(m_site.shopReach, glm::length(glm::vec3(x, y, z)) + cutoff);
             const bool warm = tone == 1;
             const bool portable = work && warm;
             const auto colour = work        ? (warm ? glm::vec3(1.f, .73f, .46f) : glm::vec3(.865f, .946f, 1.f))
@@ -368,12 +380,12 @@ Result<void> Yard::load(Scene& scene) {
                 return Error{"Invalid Saltwind light cone"};
             // Fixtures follow their building in the site plan. The sheds
             // open east, except for the lamps outside the rear shutters.
-            float face = 0;
+            glm::vec2 face(0);
             if (!work && !parts.empty() && parts.back().name.starts_with("yard-shop-")) {
                 const auto& shed = parts.back();
-                face = at.x < shed.at.x - .9f * shed.half.z ? -1.f : 1.f;
+                face.x = at.x < shed.at.x - .9f * shed.half.z ? -1.f : 1.f;
             }
-            lamps.push_back({scene.addLight({.intensity = 0.f}),
+            m_site.lamps.push_back({scene.addLight({.intensity = 0.f}),
                              {.type = spot ? LightType::Spot : LightType::Point,
                               .color = colour,
                               .intensity = power,
@@ -410,8 +422,10 @@ Result<void> Yard::load(Scene& scene) {
         for (std::size_t j = 0; j < shops.size(); ++j) {
             const auto& shop = shops[j];
             const auto p = part.at - shop.door;
-            if (p.x <= 0.f && p.x >= -shop.depth && std::abs(p.z) <= .5f * shop.width) part.shop = j + 1;
+            // The common floor plan supplies the dimensions in the shader.
+            if (p.x <= 0.f && p.x >= -shop.depth && std::abs(p.z) <= .5f * shop.width) part.note.z = .125f * float(j + 1);
         }
+        if (part.note.z == 0.f) part.note.x = 0.f;
     }
     if (bitts.rope.empty() || bitts.eye.empty() || piers.empty() || guide.radius <= 0)
         return Error{"Missing Saltwind rigging"};
@@ -433,65 +447,16 @@ Result<void> Yard::load(Scene& scene) {
         const glm::vec2 along(std::sin(ship.yaw), std::cos(ship.yaw)), across(along.y, -along.x);
         for (const float side : {-1.f, 1.f}) {
             const auto at = ship.at + .5f * (fore + aft) * along + side * beam * across;
-            mirrors.push_back({{at.x, 0, at.y}, side * across, .5f * (aft - fore), 0, top});
+            m_site.walls.push_back({{at.x, 0, at.y}, side * across, .5f * (aft - fore), 0, top});
         }
     };
     sides(ferry, 7.9f, -23, 33, 13);
     sides(cat, 3.7f, -11.9f, 11.9f, 3);
     for (const auto& shop : shops)
-        mirrors.push_back({shop.door, {1, 0}, .5f * shop.width, shop.base, shop.door.y + .5f * shop.rise});
+        m_site.walls.push_back({shop.door, {1, 0}, .5f * shop.width, shop.base, shop.door.y + .5f * shop.rise});
     occupied.resize(piers.size() * 2 * bitts.count);
-    permanent = blocks.size();
-    weights.reserve(lamps.size());
+    m_site.permanent = blocks.size();
     return {};
-}
-
-bool Yard::stream(SceneAssets& assets, Part& part, const glm::mat4& pose, float distance, int* startsLeft) {
-    // Hold the old cut until the next is usable, then release its reference.
-    constexpr std::array ranges{27.f, 95.f, 310.f};
-    int want = std::max(0, part.lod);
-    const float range = distance / part.detail;
-    while (want < 3 && range > ranges[want]) ++want;
-    while (want > 0 && range < .85f * ranges[want - 1]) --want;
-    if (distance > part.reach * (part.lod < 0 ? .90f : 1.f)) want = -1;
-    if (part.loading >= 0 && part.loading != want) {
-        assets.removeModel(part.next);
-        part.loading = -1;
-    }
-    if (want < 0) {
-        if (part.lod >= 0) assets.removeModel(part.model);
-        part.lod = -1;
-        return false;
-    }
-    bool change = false;
-    if (want != part.lod) {
-        if (part.loading < 0) {
-            if (startsLeft) {
-                if (*startsLeft == 0) {
-                    ++waiting;
-                    return false;
-                }
-                --*startsLeft;
-            }
-            auto source = assets.loadModel(std::format("yard/{}-lod{}.qmodel", part.name, want));
-            part.next = assets.addModel(source, pose, false);
-            // The small cuts still have a silhouette. Let the renderer test
-            // each mesh against the light and its apparent size. Only the
-            // camera-facing glints have no physical surface at any distance.
-            if (part.optics) assets.setCastsShadows(part.next, false);
-            part.loading = want;
-        }
-        if (assets.model(part.next).ready()) {
-            if (part.lod >= 0) assets.removeModel(part.model);
-            part.model = part.next;
-            part.lod = want;
-            part.loading = -1;
-            assets.setVisible(part.model, true);
-            change = true;
-        } else
-            ++waiting;
-    }
-    return change;
 }
 
 float Yard::shelter(glm::vec3 eye, float level) const {
@@ -531,240 +496,11 @@ float Yard::Workshop::inSight(glm::vec3 eye, glm::vec3 lamp) const {
 
 void Yard::update(SceneAssets& assets, glm::vec3 eye, glm::vec3 target, float level, bool night,
                   const weather::Weather& weather, float fresher, float dt, int depthSlots) {
-    visible = staged = waiting = 0;
-    glints = false;
-    const auto toQuay = glm::distance(eye, glm::vec3(quay.x, level, quay.y));
-    // Pool radius and the distance over which it is worth shading that
-    // pool are separate from visibility of the source on the horizon.
-    const bool wasShading = pools > 0;
-    pools = workLights = 0;
-    shadowPools = 0;
-    floodlights = 0.f;
-    if (wasShading || toQuay < (night ? poolReach : shopReach)) {
-        // Keep 29 of Quench's 64 local slots free for the boats, channel
-        // and beacon. A wide night view can also take in the transom
-        // lights of both resident Anglers and one visitor. A small lamp
-        // above a sign can matter more than a powerful one on the apron
-        // behind the camera. Use the catalog viewing distance and keep
-        // any pool reaching across the eye.
-        // A continuous threshold avoids a jump when two lamps exchange rank.
-        // Neither the lens nor its distant glare uses a slot.
-        constexpr int budget = 35, wideBudget = budget - 3 * 2;
-        const auto forward = glm::normalize(target - eye);
-        const auto waterEye = eye - glm::vec3(0, level, 0);
-        weights.clear();
-        for (auto& lamp : lamps) {
-            const auto delta = lamp.desc.position - waterEye;
-            const auto distance = glm::length(delta);
-            lamp.target = night || lamp.shop ? 1.f - glm::smoothstep(.50f * lamp.cutoff, lamp.cutoff, distance) : 0.f;
-            if (lamp.shop && lamp.target > 0.f)
-                lamp.target *= shops[lamp.shop - 1].inSight(waterEye, lamp.desc.position);
-            if (lamp.target == 0.f) continue;
-            const auto ahead = glm::dot(delta, forward) + lamp.desc.range;
-            const auto inView = glm::smoothstep(0.f, std::max(1.f, .50f * distance), ahead);
-            const auto size = lamp.cutoff / std::max(1.f, distance);
-            // Prefer a broad pool over a small one of similar apparent
-            // size. Compress the power ratio so this cannot drown a sign.
-            // Give the opposite face of a shed less weight as we pass it.
-            const auto face =
-                lamp.face == 0 ? 1.f : glm::smoothstep(-1.35f, .25f, -delta.x * lamp.face / lamp.desc.range);
-            lamp.weight =
-                lamp.target * glm::mix(.02f, 1.f, inView) * glm::mix(.02f, 1.f, face) * lamp.fill * size * size;
-            weights.push_back(lamp.weight);
-        }
-        const auto cutoff = [&](std::size_t count) {
-            if (weights.size() <= count) return 0.f;
-            std::nth_element(weights.begin(), weights.begin() + count, weights.end(), std::greater{});
-            return weights[count];
-        };
-        // Across a 68 degree view the 106 m between the piers fits at
-        // about 80 m. Ease the work lights back in on the near half
-        // of the approach. These distances are visual estimates.
-        const float wide = night ? glm::smoothstep(40.f, 80.f, toQuay) : 0.f;
-        float threshold = cutoff(budget);
-        if (wide > 0) threshold = glm::mix(threshold, cutoff(wideBudget), wide);
-        // Rank the lights on the *receivers*. A lamp just behind the eye can be
-        // lighting the truck in front of it. Sorting by distance to the bulb
-        // alone tends to spend the last map on a wall or a nearby sign.
-        std::array<Lamp*, kMaxRayLocalShadows> selected{};
-        const int slots = std::clamp(depthSlots, 0, int(selected.size()));
-        for (auto& lamp : lamps) {
-            if (threshold > 0) lamp.target *= glm::smoothstep(threshold, 1.4f * threshold, lamp.weight);
-            if (lamp.shop)
-                workLights += lamp.target > 0;
-            else
-                floodlights = std::max(lamp.target, floodlights);
-            if (!lamp.desc.castsShadows || lamp.target <= 0.f || !slots) continue;
-            const auto v = lamp.desc.position - waterEye;
-            const float distance = glm::length(v);
-            const float range = lamp.desc.range;
-            // The dispenser's short cone can still show in the water astern.
-            // Keep it eligible for a depth map while its highlight is in range.
-            const float reach = lamp.key ? (lamp.shop ? 57.f : std::max(range * 4.f, lamp.desc.highlightRange))
-                                         : std::min(28.f, range + 8.f);
-            if (distance > reach * (lamp.shadow ? 1.12f : 1.f)) continue;
-            const auto centre = v + lamp.desc.direction * (.44f * range);
-            const float front = glm::smoothstep(-.44f * range, .14f * range, glm::dot(centre, forward));
-            const float nearby = 1.f + glm::dot(centre, centre) / (.21f * range * range);
-            lamp.rank = lamp.target * lamp.fill * (.08f + .92f * front) / nearby;
-            if (lamp.key) lamp.rank *= 2.4f;
-            if (lamp.shadow) lamp.rank *= 1.22f; // Hold a layer through small changes of view.
-            auto* next = &lamp;
-            for (int i = 0; i < slots && next; ++i)
-                if (!selected[i] || next->rank > selected[i]->rank) std::swap(selected[i], next);
-        }
-        for (auto& lamp : lamps) {
-            const float gain = lamp.target;
-            const bool shadow = std::find(selected.begin(), selected.end(), &lamp) != selected.end();
-            shadowPools += shadow;
-            if (gain > 0) ++pools;
-            if (gain == lamp.gain && shadow == lamp.shadow) continue;
-            lamp.gain = gain;
-            lamp.shadow = shadow;
-            auto desc = lamp.desc;
-            desc.castsShadows = shadow;
-            desc.position.y += level;
-            desc.intensity *= gain;
-            assets.scene().setLight(lamp.id, desc);
-        }
-    }
-
-    // At sea, one catalog batch stands for the buildings. Start loading
-    // behind it 40 m before the switch. Keep the same thresholds for a
-    // visible change, even if the boat turns back halfway through.
-    constexpr float showStreet = 510.f, prepareStreet = 550.f, showFrontage = 575.f;
-    const bool remote = toQuay > (grouped() ? showStreet : showFrontage);
-    bool loaded = false;
-    if (remote) {
-        const auto at = frontage.at + glm::vec3(0, level, 0);
-        const auto pose = glm::rotate(glm::translate(glm::mat4(1), at), frontage.yaw, glm::vec3(0, 1, 0));
-        loaded = stream(assets, frontage, pose, toQuay);
-        if (grouped())
-            localModels = toQuay <= (localModels ? showFrontage : prepareStreet);
-        else if (toQuay > frontage.reach)
-            localModels = false;
-    } else {
-        if (frontage.loading >= 0) {
-            assets.removeModel(frontage.next);
-            frontage.loading = -1;
-        }
-        localModels = true;
-    }
-    if (grouped() && (loaded || lit != night))
-        assets.setInstanceColor(frontage.model, glm::vec4(1), {night ? 1.f : 0.f, 0, 0, 0});
-    // Pace new requests only while the scene still wants the distant
-    // view. A fast flyby can need the rest before the queue has drained.
-    const bool preparing = grouped() && remote;
-    int startsLeft = 2;
-    for (auto& part : parts) {
-        const bool fixed = !part.flag && !part.optics;
-        if (fixed && !localModels) {
-            if (part.lod >= 0 || part.loading >= 0) stream(assets, part, glm::mat4(1), 1e6f);
-            continue;
-        }
-        auto at = part.at + glm::vec3(0, level, 0);
-        float angle = part.yaw;
-        glm::vec4 custom(night ? 1.f : 0.f, 0, 0, 0);
-        if (part.optics) {
-            custom = {1, level, 0, 2};
-        } else if (part.flag) {
-            at.z += 1.8f; // catalog pivot back to the hoist
-            const auto air = fresher * weather.windAt(at);
-            breeze = {air.x, air.z};
-            const float speed = glm::length(breeze);
-            // In a calm the collars keep their last bearing. When the wind
-            // shifts, let the centre of the bunting swing at the local wind
-            // speed. The effective radius of the folds is an estimate.
-            if (speed > .015f) {
-                const float aim = std::atan2(-breeze.y, breeze.x);
-                const float turn = std::remainder(aim - angle, glm::two_pi<float>());
-                const float arm = glm::mix(.3f, 1.68f, glm::smoothstep(.55f, 4.65f, speed));
-                const float sweep = speed * dt / arm;
-                angle = part.lod < 0 || std::abs(turn) <= sweep ? aim : angle + std::copysign(sweep, turn);
-                part.yaw = angle;
-            }
-            fly = {std::cos(angle), -std::sin(angle)};
-            at += glm::vec3(fly.x, 0, fly.y) * (1.8f + .106f); // outer edge of the two collars
-            custom = {custom.x, speed, part.at.z * .341f, 1};
-        } else if (part.shop) {
-            // The common floor plan supplies the dimensions in the shader.
-            // One mesh serves several distinct sets of stock on the shelves.
-            custom = {custom.x, float(part.shelf), 0.f, .125f * float(part.shop)};
-        }
-        auto pose = glm::rotate(glm::translate(glm::mat4(1), at), angle, glm::vec3(0, 1, 0));
-        if (part.pitch != 0.f) pose = glm::rotate(pose, part.pitch, glm::vec3(1, 0, 0));
-        // Measure clearance to the nearest point of the oriented bounds.
-        // A sphere around an 84 m pier put the entire fairway in the finest cut.
-        const auto local = glm::transpose(glm::mat3(pose)) * (eye - at) - glm::vec3(0, part.half.y, 0);
-        const float distance = glm::length(glm::max(glm::abs(local) - part.half, glm::vec3(0)));
-        const bool change = stream(assets, part, pose, part.optics && !night ? 1e6f : distance,
-                                   preparing && fixed && part.lod < 0 ? &startsLeft : nullptr);
-        if (part.lod < 0) continue;
-        if (fixed && grouped()) {
-            if (change) assets.setVisible(part.model, false);
-            ++staged;
-        } else
-            ++visible;
-        if (part.optics) glints = true;
-        if (part.flag) assets.setTransform(part.model, pose, change);
-        if (change || part.flag || lit != night) assets.setInstanceColor(part.model, glm::vec4(1), custom);
-    }
-    if (grouped() && !remote && !waiting) {
-        stream(assets, frontage, glm::mat4(1), 1e6f);
-        for (const auto& p : parts)
-            if (p.lod >= 0 && !p.flag && !p.optics) assets.setVisible(p.model, true);
-        visible += staged;
-        staged = 0;
-    }
-    if (grouped()) ++visible;
-    lit = night;
-}
-
-namespace {
-// Starboard horn centres in the same frame as the four fleet exports. Port
-// mirrors the starboard castings. The rubber edges include the bathing step.
-struct Hardware {
-    glm::vec2 half;
-    glm::vec3 bow, quarter, spring;
-};
-constexpr Hardware hardware(Yard::Hull hull) {
-    switch (hull) {
-    case Yard::Hull::Sport:
-        return {{2.09f, 7.73f}, {.772f, 1.68f, -5.70f}, {1.908f, 1.24f, 3.74f}, {1.986f, 1.31f, .55f}};
-    case Yard::Hull::Angler:
-        return {{1.391f, 5.22f}, {.634f, 1.49f, -3.312f}, {1.202f, 1.02f, 3.139f}, {1.231f, 1.11f, -.053f}};
-    case Yard::Hull::Jet:
-        return {{1.20f, 2.90f}, {.727f, .862f, -2.388f}, {1.041f, .645f, 1.73f}, {1.056f, .901f, -1.147f}};
-    case Yard::Hull::Bowrider:
-        return {{1.30f, 4.08f}, {.693f, .953f, -2.516f}, {1.049f, .768f, 2.079f}, {1.111f, 1.024f, .932f}};
-    }
-}
-} // namespace
-
-glm::vec2 Yard::envelope(Hull hull) { return hardware(hull).half; }
-
-std::vector<perch::Fixture> Yard::fixtures() const {
-    std::vector<perch::Fixture> out;
-    for (const auto& part : parts) {
-        if (part.flag || part.optics) continue;
-        auto pose = glm::rotate(glm::translate(glm::mat4(1), part.at), part.yaw, glm::vec3(0, 1, 0));
-        if (part.pitch != 0.f) pose = glm::rotate(pose, part.pitch, glm::vec3(1, 0, 0));
-        out.push_back({part.name, pose});
-    }
-    return out;
-}
-
-std::vector<perch::Bulk> Yard::bulks() const {
-    std::vector<perch::Bulk> out;
-    for (const auto& b : std::span(blocks).first(permanent))
-        if (b.pitch == 0) out.push_back({b.at, b.half, b.yaw});
-    return out;
-}
-
-// Visiting boats already have a Jolt body while another boat is at the
-// helm. Include that same box in the rail contacts and aircraft checks.
-void Yard::visitor(glm::vec2 at, float yaw, glm::vec2 half) {
-    blocks.push_back({{at.x, 0, at.y}, {half.x, .68f, half.y}, 0, yaw});
+    const Site::View view{eye, target, level, night, weather, fresher, dt, depthSlots};
+    m_site.light(assets, view, [this](const Site::Lamp& lamp, glm::vec3 from) {
+        return shops[lamp.shop - 1].inSight(from, lamp.desc.position);
+    });
+    m_site.draw(assets, view);
 }
 
 void Yard::tie(Hull hull, const glm::mat4& pose, glm::vec2 berth, float level) {
@@ -833,7 +569,7 @@ void Yard::tie(Hull hull, const glm::mat4& pose, glm::vec2 berth, float level) {
         line.bend = guide.bend({end.x - first - bay * bitts.pitch, end.y - level, rim}, travel);
         return choice;
     };
-    const auto h = hardware(hull);
+    const auto h = Site::hardware(hull);
     bowBitt = warp(rig.warps[0], h.bow, 3.5f);
     sternBitt = warp(rig.warps[1], h.quarter, -3.5f);
     warp(rig.warps[2], h.spring, -4.7f);
@@ -857,7 +593,7 @@ void Yard::rig(SceneAssets& assets, glm::vec3 eye) {
             }
             const auto place = [&](const glm::mat4& pose, const glm::vec4* bend = nullptr) {
                 auto& part = ropes[i++];
-                const auto change = stream(assets, part, pose, distance);
+                const auto change = m_site.stream(assets, part, pose, distance);
                 if (part.lod < 0) return false;
                 assets.setTransform(part.model, pose, change);
                 // A straight span has the default instance data. Clear the
@@ -872,7 +608,7 @@ void Yard::rig(SceneAssets& assets, glm::vec3 eye) {
             place(warp.eye);
         }
     }
-    for (; i < ropes.size(); ++i) stream(assets, ropes[i], glm::mat4(1), 1e6f);
+    for (; i < ropes.size(); ++i) m_site.stream(assets, ropes[i], glm::mat4(1), 1e6f);
     rigs.clear();
     std::ranges::fill(occupied, 0u);
 }
@@ -891,12 +627,12 @@ std::optional<glm::vec2> Yard::alongside(glm::vec2 at, float yaw, glm::vec2 half
         // A berth on the outer face can be occupied by a transverse
         // landing even when there is a gap between the resident boats.
         // Check the whole tied hull against the same boxes as the fenders.
-        const auto obstructs = [&](const Block& b) {
+        const auto obstructs = [&](const Site::Block& b) {
             if (b.pitch != 0.f || b.at.y - b.half.y > 2.f) return false;
             return std::abs(target.x - b.at.x) < half.y + b.half.x &&
                    std::abs(target.y - b.at.z) < half.x + b.half.z;
         };
-        if (std::ranges::any_of(std::span(blocks).first(permanent), obstructs)) continue;
+        if (std::ranges::any_of(std::span(m_site.blocks).first(m_site.permanent), obstructs)) continue;
         const auto free = [&](const Boat& b) {
             if (b.rise > 0) return true;
             const auto d = glm::abs(b.at - target);
@@ -905,106 +641,6 @@ std::optional<glm::vec2> Yard::alongside(glm::vec2 at, float yaw, glm::vec2 half
         if (std::ranges::all_of(boats, free)) return target;
     }
     return {};
-}
-
-// The hydrostatic box ends before the stem and swim step. Resist contact
-// at the projecting sheer as well, without changing buoyancy or inertia.
-// Stations (half breadth, distance aft) measured on Saltwind's full cuts.
-// Last points include the drives, measured down and straight ahead. Their
-// contact envelopes are estimates when the helm or trim is off centre.
-// This is an approximation of the compression of the pile fenders.
-void Yard::fenders(PhysicsWorld& world, const JPH::BodyID& id, Hull hull, float mass) {
-    constexpr std::array<std::array<glm::vec2, 9>, 4> rails{{
-        {{{0, -7.27f},
-          {.79f, -5.98f},
-          {1.37f, -4.68f},
-          {1.78f, -3.39f},
-          {2.08f, -.81f},
-          {2.09f, .49f},
-          {1.93f, 5.65f},
-          {1.79f, 6.95f},
-          {.87f, 7.73f}}},
-        {{{0, -4.32f},
-          {.81f, -3.5f},
-          {1.11f, -2.69f},
-          {1.35f, -1.07f},
-          {1.39f, .56f},
-          {1.33f, 3.81f},
-          {1.21f, 4.62f},
-          {.85f, 5.21f},
-          {0, 5.22f}}},
-        {{{0, -2.9f},
-          {.92f, -2.37f},
-          {1.08f, -1.85f},
-          {1.18f, -.79f},
-          {1.2f, .26f},
-          {1.14f, 1.85f},
-          {1.1f, 2.37f},
-          {1.04f, 2.9f},
-          {0, 2.90f}}},
-        {{{0, -3.26f},
-          {.92f, -2.66f},
-          {1.15f, -2.07f},
-          {1.28f, -.87f},
-          {1.30f, .32f},
-          {1.27f, 1.51f},
-          {1.2f, 2.7f},
-          {1.16f, 3.3f},
-          {0, 4.08f}}},
-    }};
-    auto& bodies = world.bodies();
-    const auto at = bodies.GetCenterOfMassPosition(id);
-    const auto rotation = bodies.GetRotation(id);
-    const auto half = envelope(hull);
-    for (const auto& b : blocks) {
-        // Check the sheer against the occupied lift, the quay and moored
-        // vessels too. Leave the pitched slab to the solid hull contact.
-        if (b.pitch != 0 || b.at.y - b.half.y > 2.f) continue;
-        const float reach = half.y + 1.f;
-        const float s = std::sin(b.yaw), c = std::cos(b.yaw);
-        const glm::vec2 along{c, -s}, across{s, c}, extent{b.half.x, b.half.z};
-        auto localPoint = [&](JPH::RVec3Arg p) {
-            const glm::vec2 d{float(p.GetX()) - b.at.x, float(p.GetZ()) - b.at.z};
-            return glm::vec2(glm::dot(d, along), glm::dot(d, across));
-        };
-        if (glm::any(glm::greaterThan(glm::abs(localPoint(at)), extent + reach))) continue;
-        float compression = 0;
-        JPH::Vec3 normal = JPH::Vec3::sZero();
-        JPH::RVec3 contact = at;
-        for (auto p : rails[int(hull)]) {
-            for (float side : {-1.f, 1.f}) {
-                const auto point = at + rotation * JPH::Vec3(p.x * side, 0, p.y);
-                const auto q = localPoint(point);
-                const auto out = glm::abs(q) - extent;
-                const float gap = out.x > 0 && out.y > 0 ? glm::length(out) : std::max(out.x, out.y);
-                closest = std::min(closest, gap);
-                const float depth = .035f - gap;
-                if (depth <= compression) continue;
-                compression = depth;
-                const auto n = out.x > out.y ? along * std::copysign(1.f, q.x) : across * std::copysign(1.f, q.y);
-                normal = JPH::Vec3(n.x, 0, n.y);
-                contact = point;
-            }
-        }
-        if (compression <= 0.f) continue;
-        const float rate = bodies.GetPointVelocity(id, contact).Dot(normal);
-        const float lever = (contact - at).Cross(normal).GetY();
-        const float effective = mass / (1.f + 3.f * lever * lever / glm::dot(half, half));
-        const float reaction = std::max(0.f, 1750.f * std::min(.4f, compression) - 57.f * rate);
-        bodies.AddForce(id, normal * (effective * reaction), contact);
-    }
-}
-
-void Yard::build(PhysicsWorld& world, float level) const {
-    // All solids persist in the world's broad phase while their meshes stream.
-    for (const auto& b : std::span(blocks).first(permanent)) {
-        const auto h = b.half;
-        const JPH::BodyCreationSettings body(
-            new JPH::BoxShape(JPH::Vec3(h.x, h.y, h.z)), JPH::RVec3(b.at.x, b.at.y + level, b.at.z),
-            JPH::Quat::sRotation(JPH::Vec3::sAxisY(), b.yaw) * JPH::Quat::sRotation(JPH::Vec3::sAxisZ(), -b.pitch),
-            JPH::EMotionType::Static, PhysicsLayers::kStatic);
-        world.bodies().CreateAndAddBody(body, JPH::EActivation::DontActivate);
-    }
 }
 
 // A transducer above the slip sees the concrete before the dredged bed.
@@ -1022,16 +658,6 @@ bool Yard::hits(glm::vec3 point) const {
     if (point.y > 28.f || (glm::distance(at, quay) > 158.f && std::ranges::none_of(roadstead, [&](const Ship& ship) {
             return glm::distance(at, ship.at) <= glm::length(ship.half);
         }))) return false;
-    for (const auto& b : blocks) {
-        auto d = point - b.at;
-        if (b.yaw != 0) {
-            const float s = std::sin(b.yaw), c = std::cos(b.yaw);
-            d = {c * d.x - s * d.z, d.y, s * d.x + c * d.z};
-        }
-        if (std::abs(d.z) > b.half.z) continue;
-        const float s = std::sin(b.pitch), c = std::cos(b.pitch);
-        if (std::abs(c * d.x - s * d.y) < b.half.x && std::abs(s * d.x + c * d.y) < b.half.y) return true;
-    }
-    return false;
+    return m_site.struck(point);
 }
 } // namespace demo::bay

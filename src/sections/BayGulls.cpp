@@ -198,9 +198,7 @@ struct BayGulls::Live {
         const float h = glm::max(0.f, head.y - view.level);
         const auto point = glm::mix(head, eye, h / glm::max(.01f, h + std::abs(eye.y - view.level)));
         const glm::vec2 p(point.x, point.z);
-        const bool deck = std::ranges::any_of(yard.wharves, [&](const auto& wharf) {
-            return glm::all(glm::lessThan(glm::abs(p - wharf.at), wharf.half));
-        });
+        const bool deck = std::ranges::any_of(yard.site().wharves, [&](const auto& wharf) { return wharf.covers(p); });
         const float ground = deck ? 1.01f : survey.ground(p);
         auto path = Acoustics::trace(head, eye, view.level, enclosure, yard.shelter(eye, view.level),
                                      view.level + std::max(0.f, ground), deck ? .34f : ground > 0 ? .19f : .43f,

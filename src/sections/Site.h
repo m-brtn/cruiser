@@ -1,0 +1,149 @@
+#pragma once
+
+// What the built places of the great bay share, the yard and the port: a plan with a turn of its own, parts that stream
+// in four levels, groups of parts that one far batch stands for at sea, lamps, contact boxes, solids for the charts and
+// walls that throw a horn back. A place adds what only it has: SaltwindYard.h, Port.h.
+#include "HornField.h"
+#include "PerchModel.h"
+#include "SitePlan.h"
+
+#include <quench/render/SceneAssets.h>
+#include <quench/weather/Weather.h>
+
+#include <glm/glm.hpp>
+
+#include <cmath>
+#include <functional>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace JPH {
+class BodyID;
+}
+namespace quench {
+class PhysicsWorld;
+}
+namespace demo::bay {
+
+// A rectangle on the map that a craft cannot pass: the charts, the radar and the depth know it.
+struct Wharf {
+    glm::vec2 at, half;
+    float yaw = 0, deck = 0;
+    bool covers(glm::vec2 p) const {
+        p -= at;
+        const float c = std::cos(yaw), s = std::sin(yaw);
+        return std::abs(c * p.x - s * p.y) <= half.x && std::abs(s * p.x + c * p.y) <= half.y;
+    }
+};
+
+class Site {
+public:
+    struct Part {
+        std::string name;
+        glm::vec3 at;
+        float yaw;
+        glm::vec3 half;
+        float detail; // 1 for a building, less for what is small: its levels change that much closer
+        float reach;  // metres, from there on it is gone
+        bool flag = false, optics = false;
+        float pitch = 0;
+        int zone = 0;         // the group that a far batch stands for
+        glm::vec3 note{0};    // InstanceDesc::custom.yzw, x is the night
+        glm::vec4 tint{1};
+        float phase = 0;      // of a flag in the wind
+        int lod = -1, loading = -1;
+        quench::render::ModelInstanceId model{}, next{};
+        bool bent = false;
+    };
+    // In the frame of the block X points out to the sea and Z back along the plan, as the first pier of the yard lay on
+    // the map. The pitch lowers its seaward end.
+    struct Block {
+        glm::vec3 at, half;
+        float pitch, yaw = 0;
+    };
+    struct Lamp {
+        quench::render::LightId id;
+        quench::render::LightDesc desc;
+        float cutoff, fill;
+        glm::vec2 face{0}; // where the wall looks that it hangs on, or nothing
+        std::size_t shop = 0;
+        bool key = false;
+        float gain = 0, target = 0, weight = 0, rank = 0;
+        bool shadow = false;
+    };
+    // Parts that one model of the whole group stands for at sea.
+    struct Zone {
+        std::string name;
+        glm::vec2 at, half{0}; // without a size the distance counts from the middle
+        float yaw = 0;
+        Part far{};            // without a name the parts stay on their own
+        float show = 0, prepare = 0, hide = 0; // metres: back to the parts, start loading them, over to the batch
+        bool local = false;
+        int waiting = 0, staged = 0;
+        bool grouped() const { return far.lod >= 0; }
+        float distance(glm::vec3 eye, float level) const;
+    };
+    struct View {
+        glm::vec3 eye, target;
+        float level;
+        bool night;
+        const quench::weather::Weather& weather;
+        float fresher; // what a passing shower makes of the wind (BayShowers.h)
+        float dt;
+        int depthSlots; // shadow maps for lamps
+    };
+    // Share of a lamp that the eye can see past the walls around it.
+    using Sight = std::function<float(const Lamp&, glm::vec3 eye)>;
+
+    // The boats of the player that lie at a pier of the bay.
+    enum class Hull { Sport, Angler, Jet, Bowrider };
+    struct Hardware {
+        glm::vec2 half;
+        glm::vec3 bow, quarter, spring;
+    };
+    static Hardware hardware(Hull hull);
+
+    Frame frame;
+    std::string folder; // below the assets, "yard" or "port"
+    std::vector<Part> parts;
+    std::vector<Zone> zones;
+    std::vector<Block> blocks;
+    std::size_t permanent = 0; // of the blocks, the rest are visiting boats
+    std::vector<Lamp> lamps;
+    std::vector<Wharf> wharves;
+    std::vector<hornfield::Wall> walls;
+    glm::vec2 hub{0};                         // in the world, where the lamps are measured from
+    float poolReach = 0.f, shopReach = 0.f;   // metres from there, for all lamps and for those that burn by day
+
+    // What the last frame showed.
+    int visible = 0, staged = 0, waiting = 0;
+    int pools = 0, workLights = 0, shadowPools = 0;
+    float floodlights = 0.f;
+    bool lit = false, glints = false;
+    glm::vec2 breeze{0}, fly{0};
+    float closest = 1.f; // least clearance within the last metre since taking the helm
+
+    // Rows of a plan, in its frame. The angle turns the X axis towards the land.
+    Block& solid(glm::vec3 at, glm::vec3 size, float angle, float pitch);
+
+    void light(quench::render::SceneAssets& assets, const View& view, const Sight& sight = {});
+    void draw(quench::render::SceneAssets& assets, const View& view);
+    bool stream(quench::render::SceneAssets& assets, Part& part, const glm::mat4& pose, float distance,
+                int* startsLeft = nullptr);
+    void build(quench::PhysicsWorld& world, float level) const;
+    void visitor(glm::vec2 at, float yaw, glm::vec2 half);
+    void clearVisitors() { blocks.resize(permanent); }
+    void fenders(quench::PhysicsWorld& world, const JPH::BodyID& id, Hull hull, float mass);
+    bool struck(glm::vec3 point) const; // inside one of the blocks
+    std::vector<perch::Fixture> fixtures() const;
+    std::vector<perch::Bulk> bulks() const;
+    bool settled() const { return waiting == 0; }
+
+private:
+    std::vector<float> m_weights;
+    std::vector<char> m_remote; // zones that stay with their batch in this frame
+};
+} // namespace demo::bay

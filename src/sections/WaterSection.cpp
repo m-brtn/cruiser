@@ -7169,7 +7169,7 @@ public:
         if (name == "bay_grass") return m_baySward ? m_baySward->standing() : 0;
         if (name == "bay_plants") return m_bayWoods ? m_bayWoods->drawn() : 0;
         if (m_gulls && name.starts_with("gulls_")) return m_gulls->value(name);
-        if (name == "yard_clearance") return m_yard.closest;
+        if (name == "yard_clearance") return m_yard.site().closest;
         if (name == "yard_lines") return m_yard.lines;
         if (name == "yard_moored") return madeFast();
         if (name == "yard_can_moor") return berthAlongside().has_value();
@@ -7184,28 +7184,28 @@ public:
                 }
             return least;
         }
-        if (name == "yard_visible") return m_yard.visible;
-        if (name == "yard_staged") return m_yard.staged;
+        if (name == "yard_visible") return m_yard.site().visible;
+        if (name == "yard_staged") return m_yard.site().staged;
         if (name == "summit_lights") return m_summits.lights();
         if (name == "traffic_ferry_lod") return m_traffic[0].lod;
         if (name == "traffic_cat_lod") return m_traffic[1].lod;
         if (name == "traffic_fields") return int(m_traffic[0].field.ready()) + int(m_traffic[1].field.ready());
         if (name == "traffic_anchors") return m_traffic[0].lights.lit + m_traffic[1].lights.lit;
-        if (name == "yard_lit") return m_yard.lit;
-        if (name == "yard_glints") return m_yard.glints;
-        if (name == "yard_pools") return m_yard.pools;
-        if (name == "yard_shadow_pools") return m_yard.shadowPools;
-        if (name == "yard_worklights") return m_yard.workLights;
+        if (name == "yard_lit") return m_yard.site().lit;
+        if (name == "yard_glints") return m_yard.site().glints;
+        if (name == "yard_pools") return m_yard.site().pools;
+        if (name == "yard_shadow_pools") return m_yard.site().shadowPools;
+        if (name == "yard_worklights") return m_yard.site().workLights;
         if (name == "eye_adaptation") return settings.eyeAdaptation;
         if (name == "eye_highlight_weight") return settings.eyeHighlightWeight;
         if (name == "yard_grouped") return m_yard.grouped();
-        if (name == "yard_floodlights") return m_yard.floodlights;
+        if (name == "yard_floodlights") return m_yard.site().floodlights;
         if (name == "yard_hulls") return m_yard.hulls;
         if (name == "yard_boats") return m_yard.boats.size();
-        if (name == "yard_wind_x") return m_yard.breeze.x;
-        if (name == "yard_wind_z") return m_yard.breeze.y;
-        if (name == "yard_flag_x") return m_yard.fly.x;
-        if (name == "yard_flag_z") return m_yard.fly.y;
+        if (name == "yard_wind_x") return m_yard.site().breeze.x;
+        if (name == "yard_wind_z") return m_yard.site().breeze.y;
+        if (name == "yard_flag_x") return m_yard.site().fly.x;
+        if (name == "yard_flag_z") return m_yard.site().fly.y;
         if (name == "water_green_scatter") return waterMedium(m_boat.position).scattering.y;
         if (name == "water_blue_extinction") {
             const auto local = waterMedium(m_boat.position);
@@ -9557,7 +9557,7 @@ private:
         if (m_survey)
             for (const auto& ship : bay::Yard::roadstead) targets.add(ship.at);
         if (!display.chart(
-                *m_scene, at, m_desc.level, [this](glm::vec2 p) { return bottomAt(p); }, targets, m_yard.wharves,
+                *m_scene, at, m_desc.level, [this](glm::vec2 p) { return bottomAt(p); }, targets, m_yard.site().wharves,
                 sectionTime))
             return false;
         const auto wind = windAt(glm::vec3(ship.m_boat.transform * glm::vec4(0, 10, 0, 1)));
@@ -9961,9 +9961,9 @@ private:
         m_bridge.backlight(*m_scene, m_boat.transform);
         // Each focused source at the yard occupies one layer. The low
         // profile gives the most important light a map, including outdoors.
-        const bool atYard = m_survey && m_yard.shadowPools > 0;
+        const bool atYard = m_survey && m_yard.site().shadowPools > 0;
         settings.localShadowMapsOnly = deckShadows || atYard;
-        settings.localLightShadows = deckShadows ? 4 : atYard ? m_yard.shadowPools : 0;
+        settings.localLightShadows = deckShadows ? 4 : atYard ? m_yard.site().shadowPools : 0;
         settings.localShadowMapSize = atYard                          ? (settings.water == Water::High     ? 2048u
                                                                          : settings.water == Water::Medium ? 1024u
                                                                                                            : 512u)
@@ -15039,7 +15039,7 @@ private:
                 JPH::RVec3(m_boat.position.x, m_desc.level + m_boat.height + kHullCentre, m_boat.position.y),
                 launchRotation(), JPH::EMotionType::Dynamic, PhysicsLayers::kMoving);
             hull.mOverrideMassProperties = JPH::EOverrideMassProperties::CalculateInertia;
-            m_yard.closest = 1.f;
+            m_yard.takeHelm();
             hull.mMassPropertiesOverride.mMass = hullSpec().mass;
             // The water's own drag is quadratic and leaves a slow bobbing for long: some damping calms it.
             hull.mLinearDamping = hullDamping();
@@ -15077,7 +15077,7 @@ private:
 
     // A script put the boat somewhere else: the body goes there, at rest.
     void moveHull() {
-        m_yard.closest = 1.f;
+        m_yard.takeHelm();
         if (madeFast()) m_madeFast[aboard()].reset();
         m_deckCamera = {};
         m_lanyard = {};

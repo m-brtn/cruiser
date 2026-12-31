@@ -3,7 +3,7 @@
 set(editor_map editor/src/IslandMap.cpp src/sections/GreatBay.cpp src/sections/BayWoods.cpp src/sections/GullFlock.cpp)
 
 add_executable(cruiser_editor ${editor_map} editor/src/Editor.cpp editor/src/Stage.cpp
-    src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp src/sections/SaltwindYard.cpp src/Geometry.cpp)
+    src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp src/sections/SaltwindYard.cpp src/sections/Site.cpp src/sections/SitePlan.cpp src/Geometry.cpp)
 target_include_directories(cruiser_editor PRIVATE editor/src src)
 target_compile_definitions(cruiser_editor PRIVATE EDITOR_PROJECT_DIR="${CMAKE_CURRENT_SOURCE_DIR}")
 target_link_libraries(cruiser_editor PRIVATE quench_main quench_render quench_physics quench_animation quench_ui)

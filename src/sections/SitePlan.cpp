@@ -1,0 +1,130 @@
+#include "SitePlan.h"
+
+#include <algorithm>
+#include <cmath>
+#include <format>
+#include <sstream>
+
+namespace demo::bay {
+
+Frame Frame::at(glm::vec2 origin, float degrees) {
+    Frame f{origin, degrees, std::cos(glm::radians(degrees)), std::sin(glm::radians(degrees))};
+    if (std::remainder(degrees, 90.f) == 0.f) f.c = std::round(f.c), f.s = std::round(f.s);
+    return f;
+}
+
+namespace {
+std::istream& operator>>(std::istream& in, glm::vec2& v) { return in >> v.x >> v.y; }
+std::istream& operator>>(std::istream& in, glm::vec3& v) { return in >> v.x >> v.y >> v.z; }
+
+// The rest of the row, in pairs or in threes.
+template <class V> bool points(std::istringstream& line, std::vector<V>& out, std::size_t least) {
+    while (line >> std::ws && !line.eof()) {
+        V p{};
+        if (!(line >> p)) return false;
+        out.push_back(p);
+    }
+    line.clear();
+    return out.size() >= least;
+}
+
+bool ground(std::istringstream& line, SitePlan& plan) {
+    using Kind = SitePlan::Ground::Kind;
+    std::string kind;
+    line >> kind;
+    std::vector<glm::vec2> flat;
+    SitePlan::Ground g{};
+    if (kind == "pad" || kind == "basin") {
+        g.kind = kind == "pad" ? Kind::Pad : Kind::Basin;
+        if (!(line >> g.level >> g.ease) || g.ease <= 0 || !points(line, flat, 3)) return false;
+    } else if (kind == "road") {
+        g.kind = Kind::Road;
+        if (!(line >> g.width >> g.ease) || g.width <= 0 || g.ease <= 0 || !points(line, g.line, 2)) return false;
+    } else if (kind == "slope") {
+        g.kind = Kind::Slope;
+        glm::vec2 a, b;
+        if (!(line >> a >> b >> g.run >> g.level >> g.bottom) || g.run <= 0 || g.bottom >= g.level || a == b) return false;
+        flat = {a, b};
+    } else
+        return false;
+    for (const auto p : flat) g.line.push_back({p.x, 0, p.y});
+    plan.grounds.push_back(std::move(g));
+    return true;
+}
+} // namespace
+
+quench::Result<SitePlan> SitePlan::parse(std::string_view text) {
+    SitePlan plan;
+    bool placed = false;
+    std::istringstream input{std::string(text)};
+    int number = 0;
+    for (std::string row; std::getline(input, row);) {
+        ++number;
+        std::istringstream line(row);
+        std::string kind;
+        if (!(line >> kind) || kind.starts_with('#')) continue;
+        const auto wrong = [&](std::string_view what) {
+            return quench::Error{std::format("line {}, {}: {}", number, what, row)};
+        };
+        if (!placed && kind != "site" && kind != "relief") return wrong("the site comes first");
+        if (kind == "site") {
+            glm::vec2 origin;
+            float yaw = 0;
+            if (!(line >> origin >> yaw) || placed) return wrong("not a place");
+            plan.frame = Frame::at(origin, yaw);
+            placed = true;
+        } else if (kind == "ground") {
+            if (!ground(line, plan)) return wrong("not a piece of ground");
+        } else if (kind == "clear") {
+            auto& c = plan.clears.emplace_back();
+            if (!(line >> c.margin) || c.margin < 0 || !points(line, c.outline, 3)) return wrong("not a clearing");
+        } else if (kind == "zone") {
+            auto& z = plan.zones.emplace_back();
+            if (!(line >> z.name >> z.at >> z.half >> z.angle >> z.far) || z.half.x <= 0 || z.half.y <= 0) return wrong("not a zone");
+            if (z.far == "-") z.far.clear();
+        } else if (kind == "part") {
+            auto& p = plan.parts.emplace_back();
+            if (!(line >> p.model >> p.at >> p.angle >> p.size >> p.pitch >> p.detail >> p.reach >> p.zone) ||
+                p.size.x <= 0 || p.size.y <= 0 || p.size.z <= 0 || p.detail <= 0 || p.reach <= 0)
+                return wrong("not a part");
+            if (line >> std::ws && !line.eof() && !(line >> p.tint)) return wrong("not a colour");
+            line.clear();
+        } else if (kind == "body") {
+            auto& b = plan.bodies.emplace_back();
+            if (!(line >> b.at >> b.size >> b.angle >> b.pitch) || b.size.x <= 0 || b.size.y <= 0 || b.size.z <= 0)
+                return wrong("not a body");
+        } else if (kind == "wharf") {
+            auto& q = plan.quays.emplace_back();
+            if (!(line >> q.at >> q.half >> q.angle >> q.deck) || q.half.x <= 0 || q.half.y <= 0) return wrong("not a wharf");
+        } else if (kind == "lamp") {
+            auto& l = plan.lamps.emplace_back();
+            if (!(line >> l.at >> l.power >> l.range >> l.tone >> l.cutoff >> l.beam >> l.shadow >> l.inner >> l.outer) ||
+                l.power <= 0 || l.range <= 0 || l.cutoff <= 0 || l.tone < 0 || l.tone > 4)
+                return wrong("not a lamp");
+            const bool spot = l.beam != glm::vec3(0);
+            if (spot ? l.inner <= 0 || l.outer <= l.inner || l.outer >= 1.5f : l.shadow) return wrong("not a cone");
+        } else if (kind == "wall") {
+            auto& w = plan.walls.emplace_back();
+            if (!(line >> w.from >> w.to >> w.height >> w.share) || w.from == w.to || w.height <= 0 || w.share <= 0 || w.share > 1)
+                return wrong("not a wall");
+        } else if (kind == "berth") {
+            auto& b = plan.berths.emplace_back();
+            if (!(line >> b.name >> b.at >> b.bearing >> b.length >> b.depth >> b.kind) || b.length <= 0 || b.depth <= 0)
+                return wrong("not a berth");
+        } else if (kind == "relief") {
+            float scale = 0;
+            std::string name;
+            line >> scale >> std::ws;
+            std::getline(line, name);
+            if (name.empty() || !(scale >= 0) || !plan.relief.emplace(name, scale).second) return wrong("not a relief");
+        } else
+            return wrong("unknown");
+        if (line >> std::ws && !line.eof()) return wrong("more than the row holds");
+    }
+    if (!placed) return quench::Error{"no place"};
+    for (const auto& p : plan.parts)
+        if (std::ranges::none_of(plan.zones, [&](const Zone& z) { return z.name == p.zone; }))
+            return quench::Error{std::format("{} stands in {}, which is no zone", p.model, p.zone)};
+    return plan;
+}
+} // namespace demo::bay

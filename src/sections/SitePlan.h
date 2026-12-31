@@ -1,0 +1,109 @@
+#pragma once
+
+// The plan of a built place as Saltwind writes it (Library/port_plan.py), in metres and in the frame of the place. This
+// file only reads it: the ground (SiteGround.h) and the place itself (Port.h) take from it what they need, and the tests
+// check it without a window.
+#include <quench/core/Result.h>
+
+#include <glm/glm.hpp>
+
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace demo::bay {
+
+// A plan on the map, in metres: X along the quay, Z out to the sea.
+struct Frame {
+    glm::vec2 origin{0};
+    float degrees = 0; // about the vertical, from the plan to the world
+    float c = 1, s = 0;
+    // Quarter turns stay exact, or a place on whole metres would come out beside them.
+    static Frame at(glm::vec2 origin, float degrees);
+    glm::vec2 world(glm::vec2 p) const { return {origin.x + (s * p.y + c * p.x), origin.y + (c * p.y - s * p.x)}; }
+    glm::vec2 local(glm::vec2 p) const {
+        p -= origin;
+        return {c * p.x - s * p.y, s * p.x + c * p.y};
+    }
+    glm::vec3 world(glm::vec3 p) const {
+        const auto q = world(glm::vec2(p.x, p.z));
+        return {q.x, p.y, q.y};
+    }
+    // A direction of the plan in the world.
+    glm::vec3 turn(glm::vec3 d) const { return {s * d.z + c * d.x, d.y, c * d.z - s * d.x}; }
+    float yaw(float angle) const { return glm::radians(angle + degrees); }
+};
+
+struct SitePlan {
+    static constexpr const char* path = "port/port.txt";
+
+    struct Ground {
+        enum class Kind { Pad, Basin, Road, Slope } kind;
+        std::vector<glm::vec3> line; // outline or centre line. y: the level of a road there, else 0
+        float level = 0, ease = 0;   // of pad and basin. The top of a slope. Metres to the untouched ground
+        float width = 0;             // of a road, level from side to side
+        float run = 0, bottom = 0;   // of a slope
+    };
+    struct Clear {
+        float margin;
+        std::vector<glm::vec2> outline;
+    };
+    struct Zone {
+        std::string name, far; // far: the model of the whole zone for a view from the sea, or empty
+        glm::vec2 at, half;
+        float angle;
+    };
+    struct Part {
+        std::string model;
+        glm::vec3 at;
+        float angle;
+        glm::vec3 size;
+        float pitch, detail, reach;
+        std::string zone;
+        glm::vec3 tint{1};
+    };
+    struct Body {
+        glm::vec3 at, size;
+        float angle, pitch;
+    };
+    struct Quay {
+        glm::vec2 at, half;
+        float angle, deck;
+    };
+    struct Lamp {
+        glm::vec3 at;
+        float power, range;
+        int tone;
+        float cutoff;
+        glm::vec3 beam; // none for a lamp that shines all round
+        bool shadow;
+        float inner, outer;
+    };
+    struct Wall {
+        glm::vec2 from, to;
+        float height, share;
+    };
+    struct Berth {
+        std::string name, kind;
+        glm::vec2 at;
+        float bearing; // in the world, degrees
+        float length, depth;
+    };
+
+    Frame frame;
+    std::vector<Ground> grounds;
+    std::vector<Clear> clears;
+    std::vector<Zone> zones;
+    std::vector<Part> parts;
+    std::vector<Body> bodies;
+    std::vector<Quay> quays;
+    std::vector<Lamp> lamps;
+    std::vector<Wall> walls;
+    std::vector<Berth> berths;
+    std::map<std::string, float, std::less<>> relief; // glTF's normalTexture.scale by the name of the material
+
+    // The message names the row that is wrong.
+    static quench::Result<SitePlan> parse(std::string_view text);
+};
+} // namespace demo::bay
