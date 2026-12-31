@@ -1119,7 +1119,10 @@ On a boat, open **HUD view** to choose **Off** or **On** separately for **Boat l
 to the boat. The line follows the boat each frame. The distance updates twice a second and the label
 stays on the same side while there is room. Hiding the waypoint over the water keeps the point on the chart.
 
-The small chart and radar update as you travel. On a phone the chart and radar count sit near the top.
+The small chart and radar update as you travel. In Great Bay the north-up chart widens to 4 km
+in open water so you can see the headlands, islands and channel marks. Near shore it closes in
+to 1 km, or 500 m on phones and in Minimal. The radar always looks 300 m ahead and around the boat.
+On a phone the chart and radar count sit near the top.
 Click or tap either to enlarge it and pause the cruise. The full-screen map uses the same
 **Relief**, **Chart** and **Layers** controls as [Select Scene](#main-menu). Drag to pan.
 Pinch, scroll or use **+** and **−** to zoom. Click or tap to place or move a waypoint.
@@ -1127,7 +1130,8 @@ The line shows the direct distance. You still choose a course around shoals and 
 **Clear waypoint** or **Backspace** removes the point. Choose **Back** to return to the helm.
 
 The [navigation check](scenarios/water_hud_navigation.txt) covers the layouts, overlays, waypoint,
-Fleet and pause. The [label check](scenarios/water_hud_labels.txt) pans past the same boat and
+Fleet and pause. The [Great Bay chart check](scenarios/isles_helm_chart.txt) follows Jet 190 from
+deep water towards the north point. The [label check](scenarios/water_hud_labels.txt) pans past the same boat and
 shows the header in calm weather and a storm. Run `water_hud_touch` and `water_hud_touch_portrait` for the
 [phone controls](scenarios/water_hud_touch.txt). The `water_hud` and `water_hud_portrait` checks
 include glare, night, spray, the car and the floatplane.

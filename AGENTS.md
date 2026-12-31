@@ -358,6 +358,9 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   and `water_hud_touch_portrait`. Try chart pan, zoom, layers, setting and clearing a waypoint,
   and closing each overlay without opening pause. After a shared map control changes, also run
   `menu_map`, `menu_layers`, `menu_touch` and `menu_touch_landscape`.
+- Run `isles_helm_chart` for the live Great Bay chart. Keep the shoreline in view from the middle
+  of the bay and recover the harbour scale alongside. Check the marks, the scale bar and a waypoint
+  on the way in. The radar uses the same soundings and keeps its 300 m range at every chart scale.
 
 ## Boat horns
 

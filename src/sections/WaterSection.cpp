@@ -4753,8 +4753,7 @@ public:
             });
         auto& map = m_helmConsole.chart;
         map.device = &c.app.device();
-        map.center = own;
-        map.span = l.chips && !radar ? 500.f : 1000.f;
+        map.locate(own, bool(m_survey), l.chips && !radar);
         const auto depth = [&](glm::vec2 at) { return m_desc.level - bottomAt(at); };
         const auto target = m_helmConsole.waypoint;
         const helm::Navigation nav{.at = own,
@@ -7517,6 +7516,8 @@ public:
         if (name == "hud_overlay") return int(m_helmConsole.overlay);
         if (name == "hud_waypoint") return m_helmConsole.waypoint.has_value();
         if (name == "hud_span") return m_helmConsole.page.widthMetres();
+        if (name == "hud_local_span") return m_helmConsole.chart.span;
+        if (name == "hud_local_coast") return m_helmConsole.chart.visibleCoast();
         if (name == "hud_chart_ready") return m_helmConsole.page.ready(m_helmConsole.scene);
         if (name == "hud_depths") return m_helmConsole.page.enabled(MenuChart::Depths);
         if (name == "hud_layers") return m_helmConsole.page.layersOpen();

@@ -1,0 +1,90 @@
+# Jet 190 crossing Great Bay. A 1 km chart here showed only deep water.
+section isles
+windows off
+set cruise jet
+set warm_engines 1
+set quality medium
+set sky trades
+set time_of_day 7.8
+set helm_hud 1
+set boat_x -184
+set boat_z -3540
+set boat_yaw 84
+set follow 1
+until assets_loading == 0 60
+until bay_ready == 1 60
+wait .24
+tap C
+set boat_x -184
+set boat_z -3540
+set boat_yaw 84
+set boat_way 11.42
+wait .23
+expect boat_speed > 10
+expect yard_depth > 29
+expect hud_mode == 0
+expect hud_chart == 1
+expect hud_local_span > 3500
+expect hud_local_coast > 0
+capture crossing.png
+
+# The paused chart can set a waypoint without moving the boat or changing the live scale.
+click @hud_chart
+until hud_chart_ready == 1 20
+mark boat_x
+mark boat_z
+click 43% 50%
+wait .06
+expect hud_waypoint == 1
+expect d_boat_x == 0
+expect d_boat_z == 0
+click @hud_close
+expect hud_overlay == 0
+expect hud_local_span > 3500
+capture route.png
+tap F2
+expect hud_mode == 1
+expect hud_local_coast > 0
+capture compact.png
+tap F2
+expect hud_mode == 2
+expect hud_local_coast > 0
+capture minimal.png
+tap F2
+tap F4
+click @hud_clear
+tap Escape
+expect hud_waypoint == 0
+
+# Approach the point to the north. Keep the local coastline at radar range.
+set boat_x -187
+set boat_z -3800
+set boat_yaw 0
+set boat_way 0
+wait .16
+expect hud_local_span > 1100
+expect hud_local_span < 3400
+expect hud_local_coast > 0
+capture approach.png
+set boat_z -3980
+wait .2
+expect hud_local_span == 1000
+expect hud_local_coast > 0
+capture point.png
+click @hud_radar
+expect hud_overlay == 1
+capture radar.png
+click @hud_close
+expect hud_overlay == 0
+expect hud_local_span == 1000
+
+# Return to the usual departure in the middle of the bay.
+set boat_x 0
+set boat_z -3300
+set boat_yaw 24
+wait .2
+expect hud_local_span > 3500
+expect hud_local_coast > 0
+capture departure.png
+expect imgui_id_conflicts == 0
+quit

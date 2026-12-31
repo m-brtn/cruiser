@@ -12,6 +12,7 @@
 #include <array>
 #include <cmath>
 #include <format>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -127,24 +128,40 @@ struct Chart {
     Point pick(Rect r, Point pixel) const { return center + (pixel - r.center()) * (span / r.size().x); }
     void clear() {
         bed = {};
+        bay.reset();
         step = {};
         coast.clear();
         texture.reset();
     }
 
-    // Depth is positive under water, negative on land. The scrolling grid admits
-    // at most 960 samples at a new scale and only new rows and columns after that.
+    void locate(Point at, bool greatBay, bool thumbnail) {
+        center = at;
+        span = thumbnail ? 500.f : 1000.f;
+        if (bool(bay) == greatBay) return;
+        clear();
+        if (greatBay) bay = std::make_unique<BayGrid>();
+    }
+
+    // The radar needs the same close soundings even when the chart looks across
+    // the bay. Scroll one fixed survey under both. Zooming only changes the crop.
     template <class Depth>
     void survey(Rect r, Depth&& depth) {
         const auto size = r.size();
         if (span <= 0 || size.x <= 0 || size.y <= 0) return;
-        const Point pitch = Point(span, span * (size.y / size.x)) / Point(nx - 3, ny - 3);
+        const auto [nx, ny] = dimensions();
+        const Point pitch = bay ? Point(bayStep) : Point(span, span * (size.y / size.x)) / Point(nx - 3, ny - 3);
         const Point first = glm::round(center / pitch) - Point(nx / 2, ny / 2);
-        if (step == pitch && origin == first) return;
+        // The large sheet has spare room for four cells on all sides. In a swell
+        // crossing a cell boundary repeatedly should not cause repeated uploads.
+        if (step == pitch && glm::all(glm::lessThanEqual(glm::abs(first - origin), Point(bay ? margin : 0)))) return;
         if (step != pitch) bed = {};
         step = pitch;
         origin = first;
-        bed.survey(center / step, [&](Point cell) { return depth(cell * step); });
+        const auto sample = [&](Point cell) { return depth(cell * step); };
+        if (bay)
+            bay->survey(center / step, sample);
+        else
+            bed.survey(center / step, sample);
         texture.reset();
         coast.clear();
         for (int y = 0; y < ny - 1; ++y) {
@@ -152,9 +169,9 @@ struct Chart {
                 const Point cell = origin + Point(x, y);
                 const std::array points{cell, cell + Point(1, 0), cell + Point(1), cell + Point(0, 1)};
                 Point previous = points.back();
-                float a = bed.elevation(previous);
+                float a = sounding(previous);
                 for (Point b : points) {
-                    const float d = bed.elevation(b);
+                    const float d = sounding(b);
                     if ((d > 0) != (a > 0)) coast.push_back(glm::mix(previous, b, a / (a - d)) * step);
                     previous = b;
                     a = d;
@@ -167,27 +184,76 @@ struct Chart {
     void draw(const Paint& p, Rect r, const Navigation& nav, Depth&& depth, Density density = Density::Full) {
         if (span <= 0 || r.size().x <= 0 || r.size().y <= 0) return;
         survey(r, depth);
+        if (bay) {
+            // Return to the harbour scale alongside. Further out, keep the headlands
+            // and channel marks in sight without a sudden jump at the edge of a cell.
+            constexpr float offshore = 540.f;
+            float nearest2 = offshore * offshore;
+            for (Point at : coast) nearest2 = std::min(nearest2, glm::dot(at - center, at - center));
+            span = glm::mix(span, widest, glm::smoothstep(.18f * span, offshore, std::sqrt(nearest2)));
+        }
+        visible = {pick(r, r.min), pick(r, r.max)};
         if (!texture && device) tintDepths();
         drawChart(p, r, nav, density);
     }
 
     std::span<const Point> coastline() const { return coast; } // pairs of endpoints in world metres
+    std::size_t visibleCoast() const {
+        if (!texture) return 0;
+        return std::ranges::count_if(coast, [&](Point at) { return visible.contains(at); });
+    }
 
 private:
-    static constexpr int nx = 32, ny = 30;
+    static constexpr int localWidth = 32, localHeight = 30;
+    static constexpr int margin = 4;
+    static constexpr int bayWidth = 128 + 2 * margin, bayHeight = 112 + 2 * margin;
+    static constexpr float bayStep = 32.f, widest = 4000.f;
+    static_assert((bayWidth - 3 - 2 * margin) * bayStep >= widest);
+    static_assert((bayHeight - 3 - 2 * margin) * bayStep >= .84f * widest);
+    using BayGrid = SoundingGrid<bayWidth, bayHeight, 1>;
+    Rect visible{};
     Point step{}, origin{};
-    SoundingGrid<nx, ny, 1> bed;
+    SoundingGrid<localWidth, localHeight, 1> bed;
+    std::unique_ptr<BayGrid> bay;
     std::vector<Point> coast;
     quench::gpu::Texture texture;
 
+    std::pair<int, int> dimensions() const {
+        return bay ? std::pair(bayWidth, bayHeight) : std::pair(localWidth, localHeight);
+    }
+    float sounding(Point cell) const { return bay ? bay->elevation(cell) : bed.elevation(cell); }
+    static glm::u8vec4 bayTint(float depth, float slope);
     void tintDepths();
     void drawChart(const Paint& p, Rect r, const Navigation& nav, Density density) const;
 };
 
+inline glm::u8vec4 Chart::bayTint(float depth, float slope) {
+    // Keep the 5 m contours of the full chart in deep water. In the shallows
+    // the colour steps get closer together and the beach follows mean water.
+    using Pixel = glm::u8vec4;
+    constexpr std::array levels{-100.f, -20.f, 0.f, 2.f, 4.f, 7.f, 12.f, 20.f, 30.f, 40.f, 60.f, 80.f};
+    constexpr std::array colours{
+        Pixel(0x4b, 0x68, 0x5b, 255), Pixel(0x65, 0x7c, 0x69, 255), Pixel(0x89, 0x9a, 0x7b, 255),
+        Pixel(0x95, 0xb9, 0xa9, 255), Pixel(0x64, 0xa2, 0x9e, 255), Pixel(0x46, 0x88, 0x8b, 255),
+        Pixel(0x30, 0x70, 0x7a, 255), Pixel(0x2a, 0x68, 0x74, 255), Pixel(0x20, 0x56, 0x66, 255),
+        Pixel(0x18, 0x45, 0x54, 255), Pixel(0x12, 0x35, 0x43, 255), Pixel(0x0c, 0x28, 0x39, 255),
+        Pixel(0x09, 0x21, 0x35, 255)};
+    static_assert(colours.size() == levels.size() + 1);
+    const auto tint = colours[std::lower_bound(levels.begin(), levels.end(), depth) - levels.begin()];
+    if (slope < .001f) return tint;
+    const float beach = glm::clamp(1.35f - std::abs(depth) / slope, 0.f, 1.f);
+    if (beach > 0) return Pixel(glm::mix(glm::vec4(tint), glm::vec4(224, 218, 172, 255), beach));
+    if (depth <= 12) return tint;
+    const float line = std::abs(depth - 5 * std::round(depth / 5));
+    const float coverage = glm::clamp(1.f - line / slope, 0.f, 1.f);
+    return Pixel(glm::mix(glm::vec4(tint), glm::vec4(255), .13f * coverage));
+}
+
 inline void Chart::tintDepths() {
     // Interpolate between soundings, then choose a band. The sand follows the zero
     // contour with a width measured in texels, even on a steep face.
-    constexpr int n = 10, width = (nx - 1) * n, height = (ny - 1) * n;
+    const auto [nx, ny] = dimensions();
+    const int n = bay ? 5 : 10, width = (nx - 1) * n, height = (ny - 1) * n;
     using Pixel = glm::u8vec4;
     constexpr std::array bands{Pixel(0x12, 0x35, 0x43, 255), Pixel(0x18, 0x45, 0x54, 255), Pixel(0x20, 0x56, 0x66, 255),
                                Pixel(0x30, 0x70, 0x7a, 255), Pixel(0x46, 0x88, 0x8b, 255), Pixel(0xc3, 0xc3, 0x9c, 255),
@@ -196,8 +262,8 @@ inline void Chart::tintDepths() {
     for (int y = 0; y < ny - 1; ++y) {
         for (int x = 0; x < nx - 1; ++x) {
             const auto corner = origin + Point(x, y);
-            const float a = bed.elevation(corner), b = bed.elevation(corner + Point(1, 0));
-            const float c = bed.elevation(corner + Point(0, 1)), d = bed.elevation(corner + Point(1));
+            const float a = sounding(corner), b = sounding(corner + Point(1, 0));
+            const float c = sounding(corner + Point(0, 1)), d = sounding(corner + Point(1));
             for (int j = 0; j < n; ++j) {
                 const float v = (j + .5f) / n;
                 const float left = glm::mix(a, c, v), right = glm::mix(b, d, v);
@@ -205,20 +271,25 @@ inline void Chart::tintDepths() {
                     const float u = (i + .5f) / n;
                     const float depth = glm::mix(left, right, u);
                     const float slope = std::max(std::abs(right - left), std::abs(glm::mix(c - a, d - b, u)));
-                    const float beach = 1.15f / n * slope;
-                    pixels[(y * n + j) * width + x * n + i] = bands[std::abs(depth) < beach ? 5
-                                                                    : depth <= 0            ? 6
-                                                                    : depth < 2             ? 4
-                                                                    : depth < 4             ? 3
-                                                                    : depth < 7             ? 2
-                                                                    : depth < 12            ? 1
-                                                                                            : 0];
+                    auto& pixel = pixels[(y * n + j) * width + x * n + i];
+                    if (bay) {
+                        pixel = bayTint(depth, slope / n);
+                        continue;
+                    }
+                    pixel = bands[std::abs(depth) < 1.15f / n * slope ? 5
+                                  : depth <= 0                       ? 6
+                                  : depth < 2                        ? 4
+                                  : depth < 4                        ? 3
+                                  : depth < 7                        ? 2
+                                  : depth < 12                       ? 1
+                                                                     : 0];
                 }
             }
         }
     }
     auto image = device->createTexture(
-        {.format = quench::gpu::TextureFormat::Rgba8Unorm, .width = width, .height = height, .name = "Helm soundings"});
+        {.format = quench::gpu::TextureFormat::Rgba8Unorm, .width = unsigned(width), .height = unsigned(height),
+         .name = "Helm soundings"});
     if (image && device->upload({.texture = *image}, std::as_bytes(std::span(pixels)))) texture = std::move(*image);
 }
 
@@ -233,9 +304,10 @@ inline void Chart::drawChart(const Paint& p, Rect r, const Navigation& nav, Dens
     const auto pixel = [](Point a) { return ImVec2(a.x, a.y); };
     auto& list = *c.list();
     if (texture) {
+        const auto [nx, ny] = dimensions();
         const auto uv = [&](Point v) { return pixel((pick(r, v) / step - origin) / Point(nx - 1, ny - 1)); };
         list.AddImageRounded(ImTextureRef(ImTextureID(quench::app::imguiTexture(texture))), pixel(r.min), pixel(r.max),
-                             uv(r.min), uv(r.max), IM_COL32(255, 255, 255, 218), radius);
+                             uv(r.min), uv(r.max), IM_COL32(255, 255, 255, (bay ? 240 : 218)), radius);
     } else
         c.rect(r, rgb(0x123543, .86f), radius);
     list.PushClipRect(pixel(r.min), pixel(r.max), true);
@@ -262,25 +334,55 @@ inline void Chart::drawChart(const Paint& p, Rect r, const Navigation& nav, Dens
 
     // The figures stay on their actual survey points as the view moves.
     const auto waypoint = nav.waypoint ? std::optional(project(r, *nav.waypoint)) : std::nullopt;
-    // Keep the scale clear of the lighthouse label and the active waypoint on a shallow chart.
-    const auto nearScale = [&](Point pos) {
-        return pos.y > r.max.y - 54 * u && pos.y < r.max.y && pos.x > r.min.x && pos.x < r.min.x + 185 * u;
-    };
+    // At the wider scale the inbound marks and ships can share the lower left
+    // corner. Leave them at their true positions and move the key out of the way.
+    const Rect lower = Rect::at({r.min.x, r.max.y - 62 * u}, {188 * u, 62 * u});
     const bool scaleAbove =
-        full && ((waypoint && nearScale(*waypoint)) || std::ranges::any_of(nav.contacts, [&](const auto& target) {
-                     return target.kind == Kind::Light && nearScale(project(r, target.at));
+        full && ((waypoint && lower.contains(*waypoint)) || std::ranges::any_of(nav.contacts, [&](const auto& target) {
+                     return (bay || target.kind == Kind::Light) && lower.contains(project(r, target.at));
                  }));
-    const int stride = full ? 5 : thumbnail ? 8 : 6;
-    for (float y = std::ceil(origin.y / stride) * stride; y < origin.y + ny; y += stride) {
-        for (float x = std::ceil(origin.x / stride) * stride; x < origin.x + nx; x += stride) {
+    const bool northAbove = scaleAbove && bay;
+    const Point north{r.min.x + 29 * u, northAbove ? r.min.y + 46 * u : r.max.y - 26 * u};
+    const auto length = full ? marine::distance(interval) : std::string{};
+    const float scaleWidth = full ? label.width(14, length) + spacing + 25 * u : 0;
+    const Point scaleAt = northAbove ? Point(r.max.x - scaleWidth - 8 * u, r.min.y + 26 * u)
+                          : scaleAbove ? r.min + Point(22, 26) * u
+                                       : north + Point(40, 0) * u;
+    const Rect scale = Rect::at(scaleAt - Point(8, 14) * u, {scaleWidth, 26 * u});
+    const auto inKey = [&](Point pos) {
+        return full && (scale.grown(10 * u).contains(pos) ||
+                        Rect::around(north - Point(0, 10) * u, Point(46, 61) * u).contains(pos));
+    };
+
+    // On the bay, every second row and column survives the change of scale.
+    // Fade the intermediate soundings instead of shuffling all the numbers.
+    int stride = full ? 5 : thumbnail ? 8 : 6;
+    float minor = 1.f;
+    if (bay) {
+        if (thumbnail) stride = 4;
+        float zoom = span / (thumbnail ? 500.f : 1000.f);
+        while (zoom >= 2) {
+            stride *= 2;
+            zoom *= .5f;
+        }
+        minor = 1.f - glm::smoothstep(1.05f, 1.65f, zoom);
+    }
+    const auto startCell = glm::ceil(visible.min / step / float(stride)) * float(stride);
+    const auto endCell = visible.max / step;
+    for (float y = startCell.y; y <= endCell.y; y += stride) {
+        for (float x = startCell.x; x <= endCell.x; x += stride) {
             const Point cell(x, y), pos = project(r, cell * step);
+            const float alpha = (int(x) % (2 * stride) || int(y) % (2 * stride)) ? minor : 1.f;
             if (!r.grown(-14 * u).contains(pos) || glm::length(pos - boat) < 27 * u ||
-                (waypoint && glm::length(pos - *waypoint) < 23 * u) || (full && nearScale(pos)) ||
-                (scaleAbove && pos.y < r.min.y + 48 * u && pos.x < r.min.x + 150 * u))
+                (waypoint && glm::length(pos - *waypoint) < 32 * u) || inKey(pos) || alpha <= .01f)
                 continue;
-            const float metres = bed.elevation(cell);
+            if (bay && std::ranges::any_of(nav.contacts, [&](const auto& target) {
+                    return glm::distance(pos, project(r, target.at)) < (marine::buoy(target.kind) ? 14 : 21) * u;
+                }))
+                continue;
+            const float metres = sounding(cell);
             if (metres > 0 && metres < 1000)
-                label.text(pos, 11.5f, rgb(0xd2eff2, .53f),
+                label.text(pos, 11.5f, rgb(0xd2eff2, (bay ? .74f : .53f) * alpha),
                            metres < 2 ? std::format("{:.1f}", metres) : std::format("{:.0f}", metres), .5f);
         }
     }
@@ -306,7 +408,9 @@ inline void Chart::drawChart(const Paint& p, Rect r, const Navigation& nav, Dens
     for (const auto& contact : nav.contacts) {
         const auto pos = project(r, contact.at);
         if (!r.grown(-10 * u).contains(pos)) continue;
-        marine::plot(c, pos, contact, 0, u);
+        const bool vessel = !marine::buoy(contact.kind) && contact.kind != Kind::Light;
+        const float symbol = bay && vessel ? u * glm::mix(1.f, .68f, glm::smoothstep(1000.f, widest, span)) : u;
+        marine::plot(c, pos, contact, 0, symbol);
         if (contact.kind != Kind::Light || !full || contact.name.empty()) continue;
         const float side = pos.x > r.center().x ? -1.f : 1.f;
         const auto name = pos + Point(side * 16 * u, 0);
@@ -317,7 +421,10 @@ inline void Chart::drawChart(const Paint& p, Rect r, const Navigation& nav, Dens
         c.circle(*waypoint, 13 * u, rgb(0xff916e, .18f));
         c.ring(*waypoint, 13 * u, rgb(0xff916e, .72f), u);
         marine::diamond(c, *waypoint, .8f * u, false);
-        if (waypoint->x < r.max.x - 39 * u) label.text(*waypoint + Point(16, 2) * u, 14, coral, "01");
+        const float side = waypoint->x < boat.x ? -1.f : 1.f;
+        const auto number = *waypoint + Point(side * 25, 1) * u;
+        if (!thumbnail && r.grown(-12 * u).contains(number) && !inKey(number))
+            label.text(number, 14, coral, "01", .5f);
     }
     if (r.contains(boat)) {
         c.circle(boat, 21 * u, rgb(0x84f1d7, .14f));
@@ -325,14 +432,10 @@ inline void Chart::drawChart(const Paint& p, Rect r, const Navigation& nav, Dens
         marine::arrow(c, boat, nav.heading, 1.22f * u, ink);
     }
     if (full) {
-        const auto north = r.min + Point(29 * u, r.size().y - 26 * u);
         kit::draw(c, north - Point(0, 21) * u, 24 * u, kit::Icon::North, ink);
         label.text(north, 13, ink, "N", .5f);
-        const Point a = scaleAbove ? r.min + Point(22, 26) * u : north + Point(40, 0) * u;
-        const Point b = a + Point(spacing, 0);
-        const auto length = marine::distance(interval);
+        const Point a = scaleAt, b = a + Point(spacing, 0);
         const auto end = b + Point(9, -1) * u;
-        const Rect scale{a - Point(8, 14) * u, end + Point(label.width(14, length) + 8 * u, 13 * u)};
         c.rect(scale, rgb(0x051c28, .81f), 7 * u);
         c.polyline(std::array{a - Point(0, 5) * u, a, b, b - Point(0, 5) * u}, ink, 1.6f * u, false);
         label.text(end, 14, ink, length);
@@ -390,6 +493,9 @@ inline void radar(const Paint& p, Rect r, const Navigation& nav, Density density
         const auto coast = nav.chart->coastline();
         for (std::size_t i = 1; i < coast.size(); i += 2) {
             const Point a = offset(coast[i - 1]), b = offset(coast[i]);
+            if (glm::any(glm::greaterThan(glm::min(a, b), Point(125))) ||
+                glm::any(glm::lessThan(glm::max(a, b), Point(-125))))
+                continue;
             const int n = std::clamp(int(glm::length(b - a) / 3), 1, 50);
             for (int j = 0; j < n; ++j) {
                 const Point sample = glm::mix(a, b, (j + .5f) / n);
