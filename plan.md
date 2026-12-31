@@ -85,7 +85,7 @@ of new and updated models and how to check it in the game.
 
   [What has been compared](devlog/2026-12-24.md) · [Rules per texture](src/sections/TextureSizes.h)
 
-- [ ] **Bring the whole fleet, Last Light and Strategy to the great bay.** The high island with the South Keys is
+- [ ] **Bring the whole fleet, Last Light and Strategy to the great bay.** The high island with the islands at its entrance is
   the scene the game starts in since 0.33.0. The rest is in the home lagoon, and the menu starts the game again to get
   there.
 
@@ -209,16 +209,21 @@ drives on the speedboat when sizing per-engine state and effects.
   - [ ] Let the wind shift slowly, so that boats at anchor go round. Agree with the maintainer how far and how often. Check what follows
     the wind: waves, foam, clouds, showers, flags and sails.
 
+- [ ] **Take the name South Keys out of the game.** The islands stay where they are and are now simply the islands at the
+  entrance of Great Bay. The name is still on the chart (`src/MenuChart.cpp`), in `src/sections/Harbour.h`, in a comment in
+  `WaterSection.cpp` and in [README.md](README.md#great-bay), [AGENTS.md](AGENTS.md#clouds-and-weather) and
+  [isles_keys](scenarios/isles_keys.txt). Afterwards run `menu_map` and `menu_archipelago`.
+
 - [ ] **Local currents and winds.** Set the direction and speed of currents and wind by
   location within each scene. Sample both at the craft's position as it moves.
   - [ ] Add independent **Currents** and **Wind** layers to the chart. Show direction
     and speed from the same fields used in the simulation.
 
-- [ ] **Game-controlled boat traffic.** Let boats travel independently throughout the
-  navigable waters of each scene, from harbour approaches to passages between islands
-  and open water. Players cannot take the helm or issue orders to these boats.
-  - [ ] Give each boat successive destinations. Reuse the [automatic pilots](README.md#boat-navigation)
-    to clear shoals and moored boats and avoid collisions with the player and other traffic.
+- [ ] **Game-controlled boat traffic.** Ships sail through Great Bay by themselves. Players cannot take the helm
+  or issue orders to them, and no ship gives way to the player.
+  - [ ] Build the [test version](#traffic-in-great-bay) with one excursion catamaran and two ferries on fixed routes.
+  - [ ] Let the ships berth once the bay has its [port](#the-port-and-its-town).
+  - [ ] Then add smaller boats and other scenes. Take only boats with a closed cabin, since the game has no people on deck.
   - [x] Place the first two [Saltwind traffic models](assets_src/vessels/CREDITS.md#traffic-ships)
     at [fixed anchorages off the yard](scenarios/isles_traffic.txt).
   - [ ] Use [Saltwind models](AGENTS.md#model-sourcing) with less detail than the
@@ -227,7 +232,7 @@ drives on the speedboat when sizing per-engine state and effects.
     contact with the waves. Extend the visible bursts on [hard landings](AGENTS.md#hard-landings)
     to traffic. Keep spray external. Skip the simulation of spray landing on the
     windows, hull or deck of traffic boats, including droplets, runoff and wiper clearing.
-  - [ ] Check [crossings, head-on encounters and overtaking](scenarios/strategy_traffic.txt).
+  - [ ] Check crossings, head-on encounters and overtaking between the ships and with the player.
     Compare wakes and spray up close and at a distance in calm and rough water.
     Measure frame time as traffic increases.
 
@@ -430,6 +435,146 @@ drives on the speedboat when sizing per-engine state and effects.
   and the native backends of Quench's stage 15. Every other computer uses the upscaler above.
 
   [Ray queries on Windows](https://github.com/m-brtn/Quench/blob/main/docs/windows-ray-queries.md) · [Stage 15 of Quench](https://github.com/m-brtn/Quench/blob/main/docs/roadmap.md) · [Play on Windows](README.md#play-on-windows) · [NVIDIA's guides](https://github.com/NVIDIA-RTX/Streamline/tree/main/docs) · [DLSS licence](https://github.com/NVIDIA/DLSS/blob/main/LICENSE.txt)
+
+### Traffic in Great Bay
+
+The agreed design of the first, test version. It is for Free cruise in Great Bay only. Coordinates are in metres in the world of
+the game: x to the east, z to the south. Depths and distances were measured on `great-bay.survey`, not yet in the game.
+
+![Routes of the catamaran and the ferries](docs/concepts/great-bay-traffic.jpg)
+
+#### What the maintainer decided
+
+- No ship gives way to the player. The player has to reckon with them.
+- An excursion catamaran sails the winding round that the maintainer drew on the map.
+- The ferries come in from the sea, turn off the future port and leave the bay again. They sail off into the unknown, disappear and
+  later come back.
+- Until the port exists, nobody berths. The ships come up to it, turn and go.
+- The port will stand on the headland in the middle of the north shore, with a small town beside it.
+
+#### Ships
+
+| Ship | Saltwind ID | Part | Speed of the prototype |
+| --- | --- | --- | --- |
+| Evenstar, Bay 24 | `bay-vesper` | Excursion round | [25 kn in service, 27 kn at most](https://www.incatcrowther.com/ships/ferries/tourist/ic11071/) |
+| Red Narrows, Ro-Ro 67 | `ro-ro-crag` | First ferry | [10 kn](https://medialibrary.damen.com/m/4f4359a99312c27b/original/damen-ropax-ferry-6716-damen-product-sheet.pdf) |
+| North Shoal, Ro-Ro 67 | `ro-ro-shoal` | Second ferry | 10 kn |
+
+Bay 24 is 23.9 m long and 7.9 m wide and draws 0.85 m. Ro-Ro 67 is 67.0 m long and 16.3 m wide and draws 3.3 m.
+Daybreak and Sound Runner stay [at anchor off the yard](scenarios/isles_traffic.txt), because several checks rely on them there.
+
+#### Round of the catamaran
+
+Off the port, round the tip of the headland, through the head of the east arm, round the big inner island by the south and out by the
+middle passage. Then along the outside of the eastern islands, in by the east passage, along the inside of the islands at the entrance and
+out past the lighthouse. A small loop off the south-west coast brings her back in, and between the yard and the two gull islets she returns to the port.
+
+- The round is 23.0 km: 30 minutes at 25 knots, 37 at 20. Slower turns come on top.
+- The corners of the drawing are smoothed and the track is moved off the shallows, by 68 m at most.
+- The least depth is 5.8 m. Water shallower than 1.65 m stays at least 61 m away.
+- The tightest bend is the small loop, with a radius of 41 m at (−2074, −868). About 140 m of the round bend more tightly than 100 m.
+  She has to slow down there.
+
+The track, closed, in the order in which she sails it. It lies within 12 m of the smoothed line:
+
+```text
+-596,-4619 -526,-4498 -437,-4275 -294,-4059 -162,-3973 -4,-3957 130,-3994 270,-4073 447,-4203 605,-4355 714,-4568
+771,-4882 872,-5028 982,-5072 1101,-5062 1209,-5011 1325,-4902 1511,-4526 1758,-4240 1826,-4052 1850,-3894 1839,-3716
+1777,-3569 1660,-3462 1453,-3341 1417,-3294 1408,-3215 1481,-2988 1472,-2889 1444,-2837 1337,-2748 1171,-2678
+1012,-2668 814,-2692 605,-2762 481,-2825 70,-3203 -26,-3231 -146,-3231 -374,-3163 -518,-3026 -568,-2939 -604,-2825
+-632,-2668 -629,-2568 -477,-2198 -401,-2058 -61,-1563 268,-1215 360,-1016 404,-821 461,-672 531,-575 625,-501 797,-451
+976,-452 1244,-533 1652,-697 2188,-755 2284,-783 2369,-836 2437,-930 2425,-988 2382,-1055 1980,-1315 1708,-1685
+1625,-1771 1445,-1858 1289,-1888 873,-1830 94,-1797 -580,-1707 -797,-1566 -995,-1316 -1249,-1091 -1697,-921 -1896,-826
+-1994,-822 -2068,-850 -2053,-901 -1998,-922 -1582,-866 -1424,-881 -1010,-1121 -937,-1190 -879,-1294 -859,-1371
+-855,-1591 -896,-1908 -1000,-2273 -1202,-2752 -1284,-2998 -1334,-3212 -1343,-3412 -1300,-3627 -1236,-3816 -955,-4229
+-902,-4523 -864,-4615 -820,-4655 -743,-4672 -645,-4652
+```
+
+#### Way of the ferries
+
+In by the buoyed passage beside the lighthouse, west of the middle of the bay to the turning area off the port, then down the middle of the
+bay and out by the middle passage. With one way in and another way out the two ferries never meet head-on.
+
+- Inside the survey the way is 11.1 km, which takes 36 minutes at 10 knots.
+- The least depth is 11.8 m. Water shallower than 4.8 m stays at least 123 m away.
+- The turning area lies round (−808, −4648). It is 18 m deep there and deep water reaches 221 m to every side. The line below turns with a
+  radius of 86 m. That is little more than her length, so she turns slowly, or in a wider bend.
+
+The survey ends at z = 640. The first and the last point only give the direction out at sea:
+
+```text
+-1500,3000 -1104,311 -970,-1502 -648,-3614 -646,-3750 -673,-3881 -867,-4337 -914,-4503 -899,-4666 -867,-4705
+-812,-4722 -747,-4690 -703,-4611 -595,-4220 440,-1112 456,-979 455,-570 582,320 900,3000
+```
+
+#### How a ferry disappears
+
+- She may go only when the player cannot see her, neither her hull by day nor her lights at night. If the player follows her, she sails on.
+- She comes back from the sea in the same way: she appears where nobody can see it.
+- Being far away is not enough on a clear day. By an estimate from `SeaLight.h` nearly half of her contrast is left 5.5 km off, where she is still
+  about 4 pixels high at 1080p. At 12 km it is a fifth and 2 pixels. Measure this in the game in each weather, from the bay, from
+  the open sea, from the air and zoomed in.
+- An hourly round is too short: at 10 knots she would turn back 3.7 km beyond the survey. Start with 90 minutes per ferry, 45 minutes apart.
+  Then she gets 8.3 km out, and a ferry is on the survey for about four minutes in five. If she is still visible there, make the round longer or lead
+  her behind the outer coast of the island.
+
+#### Rules of the way
+
+- The ships hold a steady course and speed, so that the player can judge them.
+- The catamaran gives way to the ferries. She slows down before the crossing and goes astern of the ferry. She decides this minutes ahead: the ferry
+  covers only 27 m in the 5.25 s for which [StrategyTraffic.h](src/sections/StrategyTraffic.h) looks ahead.
+- The two routes cross in eight places. Three are by the lighthouse, where the passage is narrow, at (−1004, −1126), (−989, −1323) and (−904, −1943).
+  Two are off the port at (−910, −4483) and (−732, −4671). The others are in the middle passage at (446, −705) and in the bay at (217, −1804)
+  and (−255, −3208).
+- `StrategyTraffic.h` gives a player at the wheel the right of way and holds three boats at most. These ships need the opposite rule,
+  so do not take it over as it is.
+
+#### Work for the test version
+
+- [ ] **Import the ships.** Bring in the three sisters from Saltwind with all four levels, their lettering and lamps. The sisters share their meshes.
+- [ ] **Move them.** Keep the routes in one place in the code with a timetable. Try the plane model of [AtAnchor.h](src/sections/AtAnchor.h) with
+  `BoatDynamics` and `HullWind` on these two hulls first. Heave, pitch and roll come from the waves. Far from the camera the place on the
+  timetable is enough.
+- [ ] **Running lights.** [TrafficLights.h](src/sections/TrafficLights.h) and the lamp list know only the lights of a ship at anchor. Add the sidelights,
+  masthead lights and stern light that the Saltwind models have, with their sectors. Under way the anchor lights are off.
+  Follow [the rules for distant lights](AGENTS.md#distant-lights-on-buildings-and-ships).
+- [ ] **Collisions.** The contact boxes of the anchored ships are fixed in `Yard::load`. The new ones move with the hull and carry its speed.
+- [ ] **Wakes.** While a second hull moves anywhere, Quench no longer keeps its wake map with the player's boat (`simulateWakes` in
+  `src/render/Water.cpp`). The boat would lose part of her own wake because of a ferry across the bay. Change Quench so that the game names the hull to
+  follow. At the least hand over the wake of a ship only when it is near enough to be seen. The map is 128 m wide, so check how much of a
+  ferry's wake fits.
+- [ ] **Chart, radar and labels.** Show the ships where they are, with their names. Today both the contacts and the helm displays read the fixed
+  places in `Yard::roadstead`.
+- [ ] **Departure and change of boat.** `clearDeparture` knows only the anchored ships. Do not let the player start in the path of a moving one.
+- [ ] **A switch for scenarios.** Turn the traffic off, or set it to a given minute. The existing scenarios and benchmarks of the bay have to stay
+  repeatable.
+
+Check from a small boat, from a quay, from the air and across the bay, by day, at night, in mist and in a storm: every crossing, both passages, the turn off the
+port, a collision from ahead, abeam and astern, and a ferry followed out to sea. Compare the player's own wake with and without
+traffic. Measure the frame with all three ships in view and with none.
+
+#### Still to agree
+
+- **What a collision does.** Proposal: the ship sails on, the player's boat is thrown aside and can capsize. There is no damage in the game.
+- **A boat that the player has left at anchor on a route.** Proposal: the ships go round her as they do round a shoal.
+- **Speed of the catamaran.** Her service speed is 25 knots. A sightseeing round may look better at less.
+- **Storms.** Whether the ships sail in one.
+
+#### After the test version
+
+- [ ] Let the wake of a passing ship rock the player's boat. Today wakes do not lift floating bodies.
+- [ ] Horns: five short blasts when the player comes too close, as in COLREGS Rule 34. Saltwind has proposed voices for both ships
+  (`bay-24` and `ro-ro`). They need [approval](AGENTS.md#sound-approval).
+- [ ] Engine sound. Saltwind has none for these ships yet. It needs recordings and approval too.
+
+#### The port and its town
+
+- [ ] **Build them on the west foot of the middle headland.** There are 14.8 ha of gentle land there, between x −946 and −266 and z −5298 and −4598.
+  The tip of the headland is steep, with no flat ground within 400 m. Another 5.5 ha lie to the north-east, between x 270 and 690 and z −5298 and −5038.
+  - The town front is about 400 m from the turning area. Water 6 m deep begins at least 64 m from the shore, so the ferries need a long pier.
+  - Choose the way of building the town with the [proposals for the next city](#proposals).
+  - Then replace the turn off the port by berthing: approach, lines, ramps, the time alongside and the departure. Give the catamaran a berth of her own.
+  - Adjust both routes and the timetable to the finished piers.
 
 ### Proposals
 
