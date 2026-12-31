@@ -215,13 +215,19 @@ Result<void> IslandMap::exportTo(const std::string& surveyPath, const std::strin
 
 // ------------------------------------------------------------------------------------------------- copies
 
-std::shared_ptr<const Survey> IslandMap::survey() {
-    for (auto& copy : m_copies)
+std::shared_ptr<const Survey> IslandMap::survey() { return copyOf(m_copies, nullptr); }
+std::shared_ptr<const Survey> IslandMap::shownSurvey() { return copyOf(m_shown, built.get()); }
+
+std::shared_ptr<const Survey> IslandMap::copyOf(Copies& copies, const demo::bay::SiteGround* site) {
+    for (auto& copy : copies)
         if (copy.survey.use_count() == 1) {
             std::atomic_thread_fence(std::memory_order_acquire); // the last job that read it is done
             Survey& s = *copy.survey;
             if (s.sown.size() != m_survey.sown.size()) s.sown = m_survey.sown;
             if (!copy.stale.empty()) {
+                // The port is cut into the ground as the map has it now, so all of it starts anew.
+                const bool port = site && copy.stale.grown(2.f * m_survey.cell).meets(site->area().low, site->area().high);
+                if (port) copy.stale.add(site->area().grown(2.f * m_survey.cell));
                 const auto low = glm::clamp(glm::ivec2(glm::floor((copy.stale.low - origin()) / m_survey.cell)) - 1, glm::ivec2(0), glm::ivec2(s.size - 1));
                 const auto high = glm::clamp(glm::ivec2(glm::ceil((copy.stale.high - origin()) / m_survey.cell)) + 1, glm::ivec2(0), glm::ivec2(s.size - 1));
                 const auto rows = [&](const auto& from, auto& to, glm::ivec2 a, glm::ivec2 b, int across) {
@@ -235,15 +241,31 @@ std::shared_ptr<const Survey> IslandMap::survey() {
                 rows(m_survey.nature, s.nature, low / 2, high / 2, s.half);
                 if (!s.sown.empty()) rows(m_survey.sown, s.sown, low / 2, high / 2, s.half);
                 copy.stale = {};
+                if (port) site->shape(s);
             }
             return copy.survey;
         }
-    return m_copies.emplace_back(Copy{std::make_shared<Survey>(m_survey), {}}).survey;
+    auto s = std::make_shared<Survey>(m_survey);
+    if (site) {
+        site->shape(*s);
+        s->built = built;
+    }
+    return copies.emplace_back(Copy{std::move(s), {}}).survey;
 }
 
 std::shared_ptr<const Flora> IslandMap::flora() {
     if (!m_floraCopy) m_floraCopy = std::make_shared<Flora>(joined(m_flora, m_squares, m_count));
     return m_floraCopy;
+}
+
+std::shared_ptr<const Flora> IslandMap::shownFlora() {
+    if (!built) return flora();
+    if (!m_floraShown) {
+        auto f = std::make_shared<Flora>(*flora());
+        f->clear(*built);
+        m_floraShown = std::move(f);
+    }
+    return m_floraShown;
 }
 
 int IslandMap::modelOf(std::string_view name) const {
@@ -255,13 +277,19 @@ int IslandMap::modelOf(std::string_view name) const {
 
 std::span<const IslandMap::Keep> IslandMap::keeps() {
     using namespace demo::bay;
-    static const std::array all{
-        Keep{"Saltwind yard", Yard::quay + glm::vec2(50, 0), {195, 160}, 70},
-        Keep{"Gull islet", Yard::quay + glm::vec2(22, 196), {34, 0}, 30},
-        Keep{"Lighthouse", {-1244, -1558}, {24, 0}, 36},
-        Keep{"Radar station", summits::west, {38, 0}, 26},
-        Keep{"Mast station", summits::east, {24, 0}, 26},
-    };
+    static const auto all = [] {
+        std::vector places{
+            Keep{"Saltwind yard", Yard::quay + glm::vec2(50, 0), {195, 160}, 70},
+            Keep{"Gull islet", Yard::quay + glm::vec2(22, 196), {34, 0}, 30},
+            Keep{"Lighthouse", {-1244, -1558}, {24, 0}, 36},
+            Keep{"Radar station", summits::west, {38, 0}, 26},
+            Keep{"Mast station", summits::east, {24, 0}, 26},
+        };
+        // The port lies where its plan says. The box holds the paved ground between the ferries and the south slope.
+        if (const auto port = SitePlan::load())
+            places.push_back({SitePlan::name, port->frame.world(glm::vec2(178, -145)), {268, 150}, 60, port->frame.yaw(0)});
+        return places;
+    }();
     return all;
 }
 
@@ -269,7 +297,8 @@ float IslandMap::freedom(glm::vec2 p) const {
     if (!guarded) return 1;
     float free = 1;
     for (const auto& k : keeps()) {
-        const glm::vec2 d = glm::abs(p - k.at);
+        const float c = std::cos(k.turn), s = std::sin(k.turn);
+        const glm::vec2 way = p - k.at, d = glm::abs(glm::vec2(c * way.x - s * way.y, s * way.x + c * way.y));
         const float out = k.half.y > 0 ? glm::length(glm::max(d - k.half, glm::vec2(0))) : std::max(0.f, glm::length(d) - k.half.x);
         free = std::min(free, glm::smoothstep(0.f, k.margin, out));
     }
@@ -312,7 +341,7 @@ void IslandMap::restore(int block, const Block& b) {
     area.add(corner);
     area.add(corner + m_survey.cell * float(span));
     changedAt(area);
-    for (auto& copy : m_copies) copy.stale.add(area);
+    stale(area);
 }
 
 void IslandMap::begin(std::string name) {
@@ -337,7 +366,7 @@ void IslandMap::touchCells(glm::ivec2 low, glm::ivec2 high) {
 }
 
 std::vector<Flora::Record>& IslandMap::touch(int square) {
-    m_floraCopy.reset();
+    m_floraCopy.reset(), m_floraShown.reset();
     auto& plants = m_squares[std::size_t(square)];
     if (auto& old = m_stroke->squares[std::size_t(square)]; !old) {
         old = plants;
@@ -438,7 +467,7 @@ std::size_t IslandMap::undoBytes() const {
 
 void IslandMap::apply(const Change& change) {
     for (const auto& [k, block] : change.blocks) restore(k, *block);
-    if (!change.squares.empty()) m_floraCopy.reset();
+    if (!change.squares.empty()) m_floraCopy.reset(), m_floraShown.reset();
     for (const auto& [k, plants] : change.squares) {
         auto& now = m_squares[std::size_t(k)];
         m_count += plants.size();
@@ -692,7 +721,7 @@ void IslandMap::dress(const Area& area) {
     if (moved.empty()) return;
     m_stroke->moved.add(moved);
     changedAt(area);
-    for (auto& copy : m_copies) copy.stale.add(area);
+    stale(area);
     if (!dresses) return;
     halvesOf(area, [&](std::size_t k, int x, int z, glm::vec2) {
         float was = 0, now = 0;
@@ -821,7 +850,7 @@ void IslandMap::openSky(const Area& area) {
             sky = byteOf(now == 1.f ? 1.f : float(sky) / 255.f + now - was);
         }
     changedAt(area);
-    for (auto& copy : m_copies) copy.stale.add(area);
+    stale(area);
 }
 
 // ------------------------------------------------------------------------------------------------- cover and plants
@@ -874,7 +903,7 @@ void IslandMap::paint(const Dab& dab, Cover cover, float strength, float green) 
         b.z = step(b.z, nature.z);
     });
     changedAt(area);
-    for (auto& copy : m_copies) copy.stale.add(area);
+    stale(area);
 }
 
 void IslandMap::sow(const Dab& dab, float daisies, float meadow, float strength) {
@@ -893,7 +922,7 @@ void IslandMap::sow(const Dab& dab, float daisies, float meadow, float strength)
         s.z = step(s.z, 0);
     });
     changedAt(area);
-    for (auto& copy : m_copies) copy.stale.add(area);
+    stale(area);
 }
 
 int IslandMap::squareAt(glm::vec2 p) const {
@@ -1033,7 +1062,7 @@ int IslandMap::plantMix(const Dab& dab, const Mix& mix, float density, float siz
     }
     if (!grown.empty()) {
         changedAt(grown);
-        for (auto& copy : m_copies) copy.stale.add(grown);
+        stale(grown);
     }
     return planted;
 }
@@ -1077,7 +1106,7 @@ int IslandMap::cut(const Area& area, const std::function<float(glm::vec2)>& weig
             if (bushes) a.y = std::uint8_t(float(a.y) * (1 - w));
         });
     changedAt(area);
-    for (auto& copy : m_copies) copy.stale.add(area);
+    stale(area);
     return gone;
 }
 

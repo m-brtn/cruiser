@@ -7,7 +7,9 @@
 
 #include <glm/glm.hpp>
 
+#include <cmath>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -35,8 +37,20 @@ struct Frame {
     float yaw(float angle) const { return glm::radians(angle + degrees); }
 };
 
+// A rectangle on the map that a craft cannot pass: the charts, the radar and the depth know it.
+struct Wharf {
+    glm::vec2 at, half;
+    float yaw = 0, deck = 0;
+    bool covers(glm::vec2 p) const {
+        p -= at;
+        const float c = std::cos(yaw), s = std::sin(yaw);
+        return std::abs(c * p.x - s * p.y) <= half.x && std::abs(s * p.x + c * p.y) <= half.y;
+    }
+};
+
 struct SitePlan {
     static constexpr const char* path = "port/port.txt";
+    static constexpr const char* name = "Port of Great Bay"; // on the charts
 
     struct Ground {
         enum class Kind { Pad, Basin, Road, Slope } kind;
@@ -105,5 +119,8 @@ struct SitePlan {
 
     // The message names the row that is wrong.
     static quench::Result<SitePlan> parse(std::string_view text);
+    // The installed port, or nothing if this build leaves it out.
+    static std::optional<SitePlan> load();
+    std::vector<Wharf> wharves() const; // the quays on the map
 };
 } // namespace demo::bay

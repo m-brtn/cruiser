@@ -79,8 +79,8 @@ void life(const bay::Colony& c, std::string& trouble) {
 } // namespace
 
 int main() {
-    const auto survey = bay::Survey::parse(map::load(ASSETS "/strand/great-bay.survey"));
-    const auto flora = bay::Flora::parse(map::load(ASSETS "/strand/great-bay.plants"));
+    const auto survey = map::survey();
+    const auto flora = survey ? map::flora(*survey) : nullptr;
     const auto perches = perch::read(map::load(PERCHES));
     if (!survey || !flora || !perches) return std::cerr << "FAIL no map\n", 1;
     const auto built = map::yard();

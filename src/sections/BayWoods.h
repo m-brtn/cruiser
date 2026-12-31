@@ -14,11 +14,14 @@ namespace demo::bay {
 
 struct Flora {
     static constexpr const char* path = "strand/great-bay.plants";
-    static std::shared_ptr<Flora> load(); // null: this build leaves the island out
+    // The plants of the installed map that stand clear of all that is built. Null: this build leaves the island out.
+    static std::shared_ptr<Flora> load(const Survey& survey);
     static std::shared_ptr<Flora> parse(std::span<const std::uint8_t> bytes, const char* name = path);
     std::vector<std::uint8_t> write() const; // as parse() reads it
-    // Takes the plants off the summit stations. load() has done it.
+    // Takes the plants off the summit stations and off the port. load() has done it.
     void clearSummits();
+    void clear(const SiteGround& site);
+    template <class Occupied> void clearWhere(const Occupied& occupied); // (point, reach)
 
     struct Model {
         std::string name;

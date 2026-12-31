@@ -4020,7 +4020,7 @@ public:
         if (auto r = m_bay->init(c.bay, m_bayPatterns->texture(), bayView(c)); !r) return r;
         m_summits.load(*m_scans, m_desc.level);
         Slices::breathe();
-        const auto plants = bay::Flora::load();
+        const auto plants = bay::Flora::load(*m_survey);
         if (!plants) return {};
         Slices::breathe();
         settleGulls(*plants);

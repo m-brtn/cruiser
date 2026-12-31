@@ -45,6 +45,9 @@ option(CRUISER_ISLES "Build the great bay and the archipelago with six craft, wi
 
 include(assets_src/vessels/models.cmake)
 include(assets_src/yard/models.cmake)
+# The plan of the port. Another folder that holds port/ tries out an export before it is installed. An empty CRUISER_PORT
+# leaves the port out, and the map stays as it was drawn.
+set(CRUISER_PORT "${CMAKE_CURRENT_SOURCE_DIR}/assets_src" CACHE PATH "Folder with port/port.txt and the models of the port")
 set(finish_colors
              strand/great-bay-plants.png
              materials/rock_face_03_diff_4k.jpg
@@ -136,6 +139,15 @@ if(CRUISER_ISLES)
 endif()
 quench_cook_assets(cruiser_finishes SOURCE_DIR assets_src TEXTURES ${finish_colors} DATA_TEXTURES ${finish_data}
     FILES ${finish_files} ${cook_options})
+set(port_plan)
+if(EXISTS "${CRUISER_PORT}/port/port.txt")
+    set(port_plan cruiser_port_plan)
+    set(port_files port/port.txt)
+    if(EXISTS "${CRUISER_PORT}/port/CREDITS.md")
+        list(APPEND port_files port/CREDITS.md)
+    endif()
+    quench_cook_assets(cruiser_port_plan SOURCE_DIR "${CRUISER_PORT}" FILES ${port_files})
+endif()
 set(bay_pictures)
 if(CRUISER_ISLES)
     # Sheets of forty small pictures of plants. At the size of the other textures a tree would have 64 pixels.
@@ -269,10 +281,10 @@ quench_add_game(cruiser
     ICON icon/icon.png
     ASSETS assets
     ORIENTATIONS all
-    COOKED_ASSETS cruiser_shared cruiser_perches cruiser_wildlife cruiser_finishes ${bay_pictures} cruiser_sounds cruiser_licences ${menu_assets}
+    COOKED_ASSETS cruiser_shared cruiser_perches cruiser_wildlife cruiser_finishes ${port_plan} ${bay_pictures} cruiser_sounds cruiser_licences ${menu_assets}
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/BoatShow.cpp src/MenuChart.cpp src/MenuButtons.cpp src/MenuGlass.cpp src/Slices.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
-            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/SaltwindYard.cpp src/sections/Site.cpp src/sections/SitePlan.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
+            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/SaltwindYard.cpp src/sections/Site.cpp src/sections/SitePlan.cpp src/sections/SiteGround.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
             src/sections/WaterSection.cpp src/sections/PauseMenu.cpp src/sections/HelmConsole.cpp
             src/sections/BayGulls.cpp src/sections/BayHabitat.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp
             src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
@@ -611,12 +623,20 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_link_libraries(open_screen_tests PRIVATE quench_assets quench_glm)
     add_dependencies(open_screen_tests cruiser_shared)
     add_test(NAME open_screen COMMAND open_screen_tests "${bundle_dir}/vessels")
+    set(site_ground src/sections/SitePlan.cpp src/sections/SiteGround.cpp)
+    add_executable(port_site_tests tests/PortSiteTests.cpp src/sections/GreatBay.cpp ${site_ground} src/sections/BayWoods.cpp)
+    target_include_directories(port_site_tests PRIVATE src/sections src)
+    target_compile_definitions(port_site_tests PRIVATE ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets_src" PORT="${CRUISER_PORT}/port")
+    target_link_libraries(port_site_tests PRIVATE quench_render quench_physics quench_animation)
+    if(port_plan)
+        add_test(NAME port_site COMMAND port_site_tests)
+    endif()
     add_executable(gull_flock_tests tests/GullFlockTests.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp)
     target_include_directories(gull_flock_tests PRIVATE src/sections)
     target_link_libraries(gull_flock_tests PRIVATE quench_glm)
     add_test(NAME gull_flock COMMAND gull_flock_tests)
     add_executable(gull_habitat_tests tests/GullHabitatTests.cpp src/sections/GullFlock.cpp
-        src/sections/GreatBay.cpp src/sections/BayHabitat.cpp src/sections/BayWoods.cpp)
+        src/sections/GreatBay.cpp ${site_ground} src/sections/BayHabitat.cpp src/sections/BayWoods.cpp)
     target_include_directories(gull_habitat_tests PRIVATE src/sections src)
     target_compile_definitions(gull_habitat_tests PRIVATE ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets_src"
         PERCHES="${perch_dir}/strand/perches.bin")
@@ -625,14 +645,14 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     add_test(NAME gull_habitat COMMAND gull_habitat_tests)
     # A count to compare before and after a change of where the gulls live. Not a test.
     add_executable(gull_meetings EXCLUDE_FROM_ALL tests/GullMeetings.cpp src/sections/GullFlock.cpp
-        src/sections/GullCoast.cpp src/sections/GreatBay.cpp src/sections/BayHabitat.cpp src/sections/BayWoods.cpp)
+        src/sections/GullCoast.cpp src/sections/GreatBay.cpp ${site_ground} src/sections/BayHabitat.cpp src/sections/BayWoods.cpp)
     target_include_directories(gull_meetings PRIVATE src/sections src)
     target_compile_definitions(gull_meetings PRIVATE ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets_src"
         PERCHES="${perch_dir}/strand/perches.bin")
     add_dependencies(gull_meetings cruiser_perches)
     target_link_libraries(gull_meetings PRIVATE quench_render quench_physics quench_animation)
     add_executable(gull_stones_tests tests/GullStonesTests.cpp src/sections/GullFlock.cpp
-        src/sections/GreatBay.cpp src/sections/BayHabitat.cpp src/sections/BayWoods.cpp)
+        src/sections/GreatBay.cpp ${site_ground} src/sections/BayHabitat.cpp src/sections/BayWoods.cpp)
     target_include_directories(gull_stones_tests PRIVATE src/sections src)
     target_compile_definitions(gull_stones_tests PRIVATE ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets_src"
         PERCHES="${perch_dir}/strand/perches.bin" STONES="${raw_dir}/vegetation/highland.qmodel")

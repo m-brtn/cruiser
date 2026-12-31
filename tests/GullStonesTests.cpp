@@ -39,8 +39,8 @@ float top(const quench::assets::ModelData& rocks, const std::vector<Stone>& ston
 } // namespace
 
 int main() {
-    const auto survey = bay::Survey::parse(map::load(ASSETS "/strand/great-bay.survey"));
-    const auto flora = bay::Flora::parse(map::load(ASSETS "/strand/great-bay.plants"));
+    const auto survey = map::survey();
+    const auto flora = survey ? map::flora(*survey) : nullptr;
     const auto perches = perch::read(map::load(PERCHES));
     const auto rocks = quench::assets::readModel(map::load(STONES));
     if (!survey || !flora || !perches || !rocks) return std::fputs("FAIL cannot read the map or the stones\n", stderr), 1;

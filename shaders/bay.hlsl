@@ -301,6 +301,8 @@ QuenchSurface bay(QuenchSurfaceInput i) {
         const float tide = 0.42 + 0.30 * (valueNoise(xz / 9.0) - 0.5) + 0.10 * (small - 0.5);
         const float damp = 1.0 - smoothstep(tide - 0.10, tide + 0.16, h);
         float3 sand = baySand(saturate(0.45 + 0.6 * (mid - 0.5) + 0.35 * (grit - 0.5) * shows(0.6, w)));
+        // Above the water the survey has no seagrass. There this channel marks the made ground of the port (SiteGround.cpp).
+        const float made = smoothstep(0.30, 0.62, soil.w + 0.24 * (small - 0.5)) * smoothstep(0.45, 0.80, h);
         sand *= lerp(float3(1.0, 1.0, 1.0), dampSand, damp);
         // Weed and shells along the last tides.
         const float ragged = 0.16 * (valueNoise(xz * 0.9 + 2.0) - 0.5) + 0.07 * (valueNoise(xz * 4.3) - 0.5) * shows(0.5, w);
@@ -310,8 +312,8 @@ QuenchSurface bay(QuenchSurfaceInput i) {
         const float line2 = thin * (1.0 - smoothstep(0.12, 0.70 + 0.9 * w, abs(h - tide - 0.66 + 1.7 * ragged) / rise));
         const float pieces = lerp(0.42, smoothstep(0.42, 0.66, 0.55 * valueNoise(xz * 13.0) + 0.45 * valueNoise(xz * 31.0 + 4.0)), shows(0.14, w));
         const float wrack = (line1 + 0.55 * line2) * pieces * smoothstep(0.34, 0.62, valueNoise(xz * 0.21 + 8.0));
-        sand = lerp(sand, float3(0.092, 0.062, 0.033), 0.80 * saturate(wrack));
-        const float pits = shows(0.6, w) * (1.0 - 0.92 * damp), specks = shows(0.09, w);
+        sand = lerp(sand, float3(0.092, 0.062, 0.033), 0.80 * saturate(wrack) * (1.0 - made));
+        const float pits = shows(0.6, w) * (1.0 - 0.92 * damp) * (1.0 - made), specks = shows(0.09, w);
         float2 dimple = float2(0.0, 0.0);
         [branch] if (pits > 0.0) {
             const float e = 0.018, here = trodden(xz, pits, specks);
@@ -328,13 +330,23 @@ QuenchSurface bay(QuenchSurfaceInput i) {
             const float drift = 0.62 * valueNoise(xz / 13.0 + 21.0) + 0.38 * valueNoise(xz / 4.7 + 5.0);
             const float clear = 1.0 - smoothstep(0.30, 0.72, woods + 0.3 * (small - 0.5));
             const float meadow = smoothstep(0.95, 2.0, h + 0.9 * (mid - 0.5)) * smoothstep(0.36, 0.56, drift + 0.14 * h - 0.1) *
-                                 (1.0 - smoothstep(5.2, 5.8, h)) * (1.0 - smoothstep(0.11, 0.15, steep)) * (0.35 + 0.65 * clear);
+                                 (1.0 - smoothstep(5.2, 5.8, h)) * (1.0 - smoothstep(0.11, 0.15, steep)) * (0.35 + 0.65 * clear) * (1.0 - made);
             // Tussocks with sand between them. Seen along the ground they close.
             const float leafs = patterns(turned(xz, 0.8, 0.6), turned(gx, 0.8, 0.6), turned(gy, 0.8, 0.6), 7.0).w;
             const float tufts = lerp(0.5, smoothstep(0.42, 0.56, leafs + 0.5 * (small - 0.5)), shows(0.5, w));
             const float slant = 1.0 - abs(quenchFrame.cameraPos.y - i.world.y) / max(range, 1.0);
             sand = lerp(sand, lerp(float3(0.030, 0.047, 0.014), float3(0.088, 0.106, 0.036), saturate(0.45 + 0.9 * (far.x - 0.5) + 0.6 * (small - 0.5))),
                         distant * saturate(1.15 * meadow) * lerp(0.92 * tufts, 0.94, 0.5 * slant));
+        }
+        [branch] if (made > 0.0) {
+            // Crushed coral limestone, rolled in: greyer than the beach, with dark fines where the rain stands and
+            // coarse stones where wheels have swept the fines away.
+            const float fines = smoothstep(0.46, 0.74, 0.62 * valueNoise(xz / 19.0 + 3.0) + 0.38 * valueNoise(xz / 5.6 + 9.0));
+            const float swept = 0.5 + 0.9 * (wide - 0.5) + 0.55 * (mid - 0.5) + 0.35 * (small - 0.5);
+            float3 gravel = lerp(float3(0.196, 0.169, 0.126), float3(0.362, 0.318, 0.240), saturate(swept - 0.42 * fines));
+            gravel *= 1.0 + 0.55 * (grit - 0.5) * shows(0.6, w) + 0.50 * (near.z - 0.5) * shows(2.0, w);
+            sand = lerp(sand, gravel, made);
+            dimple = lerp(dimple, shows(1.0, w) * 0.011 * float2(nearby.x.z, nearby.y.z), made);
         }
         ground = lerp(ground, sand, sandy);
         bump = lerp(bump, dimple, sandy);

@@ -28,17 +28,6 @@ class PhysicsWorld;
 }
 namespace demo::bay {
 
-// A rectangle on the map that a craft cannot pass: the charts, the radar and the depth know it.
-struct Wharf {
-    glm::vec2 at, half;
-    float yaw = 0, deck = 0;
-    bool covers(glm::vec2 p) const {
-        p -= at;
-        const float c = std::cos(yaw), s = std::sin(yaw);
-        return std::abs(c * p.x - s * p.y) <= half.x && std::abs(s * p.x + c * p.y) <= half.y;
-    }
-};
-
 class Site {
 public:
     struct Part {
@@ -94,6 +83,7 @@ public:
         float fresher; // what a passing shower makes of the wind (BayShowers.h)
         float dt;
         int depthSlots; // shadow maps for lamps
+        int lampSlots = 35; // of the renderer's lights, what another place in the bay has left
     };
     // Share of a lamp that the eye can see past the walls around it.
     using Sight = std::function<float(const Lamp&, glm::vec3 eye)>;

@@ -550,7 +550,7 @@ private:
         if (m_pending.empty() && !m_strokeEnded) return;
         if (!m_strokeEnded && m_sincePublish < std::clamp(.004f * float(m_publishMs), .1f, .5f)) return;
         const double start = now();
-        m_stage->refresh(m_map->survey(), m_map->flora(), m_pending, m_strokeEnded);
+        m_stage->refresh(m_map->shownSurvey(), m_map->shownFlora(), m_pending, m_strokeEnded);
         m_publishMs = now() - start;
         m_publishWorst = std::max(m_publishWorst, m_publishMs);
         m_pending = {};
@@ -681,8 +681,10 @@ private:
         m_selected.clear();
         m_painting = m_dragging = false;
         m_pending = {};
-        auto survey = map->survey();
-        auto flora = map->flora();
+        if (!m_port) m_port = demo::bay::SiteGround::load();
+        map->built = m_port;
+        auto survey = map->shownSurvey();
+        auto flora = map->shownFlora();
         if (auto r = m_stage->show(survey, flora, m_eye); !r) return r;
         m_map = std::move(map);
         m_name = name;
@@ -1457,6 +1459,7 @@ private:
     app::App* m_app = nullptr;
     std::optional<Stage> m_stage;
     std::unique_ptr<IslandMap> m_map;
+    std::shared_ptr<const demo::bay::SiteGround> m_port; // drawn as in the game, never saved
     std::string m_name;
 
     Eye m_eye{.at = {0, 900, -2400}, .yaw = 0, .pitch = -.42f};

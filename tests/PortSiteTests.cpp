@@ -1,0 +1,201 @@
+// The port on the installed map: the ground that its plan shapes, the plants that make room and the plan itself. The map
+// files are only read. Everything is measured as the game sees it, with the spline between the samples and the lumps of
+// the soil (Survey::ground).
+#include "BayWoods.h"
+#include "SiteGround.h"
+
+#include <chrono>
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+
+using namespace demo;
+using bay::Flora;
+using bay::SiteGround;
+using bay::SitePlan;
+using bay::Survey;
+
+namespace {
+int failures = 0;
+
+void check(bool good, const char* what, double value = 0) {
+    if (good) return;
+    ++failures;
+    std::fprintf(stderr, "FAIL %s (%.3f)\n", what, value);
+}
+
+std::vector<std::uint8_t> load(const std::string& path) {
+    std::ifstream file(path, std::ios::binary);
+    const std::vector<char> bytes{std::istreambuf_iterator<char>(file), {}};
+    return {bytes.begin(), bytes.end()};
+}
+
+// Calls f with every point of a grid inside an outline, `inset` metres from its edge.
+template <class F> void inside(std::span<const glm::vec2> outline, float inset, float step, F&& f) {
+    bay::Area area;
+    for (const auto p : outline) area.add(p, 0);
+    for (float z = area.low.y; z <= area.high.y; z += step)
+        for (float x = area.low.x; x <= area.high.x; x += step)
+            if (SiteGround::distance(outline, {x, z}) < -inset) f(glm::vec2(x, z));
+}
+
+std::vector<glm::vec2> outlineOf(const SitePlan& plan, const SitePlan::Ground& g) {
+    std::vector<glm::vec2> out;
+    for (const auto p : g.line) out.push_back(plan.frame.world(glm::vec2(p.x, p.z)));
+    return out;
+}
+
+void ground(const SitePlan& plan, const SiteGround& site, const Survey& wild, const Survey& s) {
+    using Kind = SitePlan::Ground::Kind;
+    // Paving lies 0.40 m over a pad. Neither soil nor the armour at its edge may come through it, and no hollow may open beneath it.
+    float high = -10, low = 10;
+    for (const auto& g : plan.grounds) {
+        if (g.kind != Kind::Pad) continue;
+        const auto outline = outlineOf(plan, g);
+        inside(outline, 3.f, 1.3f, [&](glm::vec2 p) {
+            // Another pad or a slope can lie over the edge of this one.
+            const float want = site.level(p, -40.f);
+            if (want < g.level - .7f || want > g.level + .1f) return;
+            const float off = s.ground(p) - g.level;
+            if (off > std::max(high, .25f)) std::printf("  pad %.1f: %.2f at %.1f %.1f\n", g.level, off, plan.frame.local(p).x, plan.frame.local(p).y);
+            high = std::max(high, off);
+            const bool wall = std::ranges::any_of(plan.grounds, [&](const auto& w) {
+                const auto a = plan.frame.world(glm::vec2(w.line[0].x, w.line[0].z)), b = plan.frame.world(glm::vec2(w.line[1].x, w.line[1].z));
+                const float t = glm::clamp(glm::dot(p - a, b - a) / glm::dot(b - a, b - a), 0.f, 1.f);
+                return w.kind == Kind::Slope && glm::distance(p, a + t * (b - a)) < 11.f;
+            });
+            if (!wall) low = std::min(low, off); // behind a wall the fill ends lower
+        });
+    }
+    std::printf("soil against the pads: %.2f to %.2f m\n", low, high);
+    check(high < .25f, "the soil stays 0.15 m below the paving", high);
+    check(low > -.75f, "the soil does not sag under the paving", low);
+
+    // Each deck stands clear of the rock below it, and ships float where the plan promises them water.
+    for (const auto& b : plan.berths) {
+        const float a = glm::radians(b.bearing);
+        const glm::vec2 along(std::sin(a), -std::cos(a)), at = plan.frame.world(b.at);
+        float shoal = -40;
+        for (float t = -.5f * b.length; t <= .5f * b.length; t += 1.f) shoal = std::max(shoal, s.ground(at + t * along));
+        std::printf("berth %-12s %5.1f m deep, wants %.1f\n", b.name.c_str(), -shoal, b.depth);
+        check(shoal < -b.depth + .1f, ("water at berth " + b.name).c_str(), shoal);
+        if (b.kind != "boat") continue;
+        // Port::tie() looks for bollards and cleats close behind the edge. Two of them hold a boat.
+        const glm::vec2 out(-along.y, along.x);
+        int posts = 0, near = 0;
+        for (const auto& p : plan.parts) {
+            if (p.model.find("bollard") == std::string::npos && p.model.find("cleat") == std::string::npos) continue;
+            const auto d = plan.frame.world({p.at.x, p.at.z}) - at;
+            if (std::abs(glm::dot(d, along)) > .5f * b.length + 1.f) continue;
+            const float inland = -glm::dot(d, out);
+            near += std::abs(inland) < 6.f;
+            posts += inland > -.3f && inland < 2.5f;
+        }
+        if (near == 0)
+            std::printf("  no bollard or cleat there yet\n");
+        else
+            check(posts >= 2, ("two bollards or cleats behind the edge of " + b.name).c_str(), posts);
+    }
+    for (const auto& q : plan.quays) {
+        const float a = plan.frame.yaw(q.angle), c = std::cos(a), d = std::sin(a);
+        float top = -40;
+        for (float x = -q.half.x; x <= q.half.x; x += 1.f)
+            for (float z = -q.half.y; z <= q.half.y; z += 1.f)
+                top = std::max(top, s.ground(plan.frame.world(q.at) + glm::vec2(c * x + d * z, c * z - d * x)));
+        if (top > q.deck - .25f) std::printf("  quay at %.1f %.1f, deck %.1f, ground %.2f\n", q.at.x, q.at.y, q.deck, top);
+        check(top < q.deck - .25f, "the ground stays under a deck", top - q.deck);
+    }
+    // The turning circle of the design, in the world.
+    float shoal = -40;
+    for (float x = -300; x <= 300; x += 4)
+        for (float z = -300; z <= 300; z += 4)
+            if (x * x + z * z < 300 * 300) shoal = std::max(shoal, s.ground(glm::vec2(-1100, -4590) + glm::vec2(x, z)));
+    std::printf("turning circle %.1f m deep\n", -shoal);
+    check(shoal < -10.f, "ships can turn", shoal);
+
+    // Beyond the reach of the plan no sample and no cover has changed. Inside, no cliff stands but where a wall holds it.
+    std::size_t outside = 0, steps = 0;
+    const auto area = site.area().grown(2.f * s.cell);
+    for (int z = 0; z < s.size; ++z)
+        for (int x = 0; x < s.size; ++x) {
+            const glm::vec2 p(s.west + s.cell * (float(x) + .5f), s.north + s.cell * (float(z) + .5f));
+            const auto k = std::size_t(z) * std::size_t(s.size) + std::size_t(x);
+            const auto cover = std::size_t(z / 2) * std::size_t(s.half) + std::size_t(x / 2);
+            if (!area.holds(p)) {
+                outside += s.heights[k] != wild.heights[k] || s.plants[cover] != wild.plants[cover] || s.nature[cover] != wild.nature[cover];
+                continue;
+            }
+            if (x + 1 >= s.size) continue;
+            const float step = std::abs(s.sample(x + 1, z) - s.sample(x, z)), before = std::abs(wild.sample(x + 1, z) - wild.sample(x, z));
+            const glm::vec2 local = plan.frame.local(p);
+            const bool port = local.x > -90 && local.x < 480 && local.y > -300 && local.y < 10; // walls and rock
+            if (!port && step > std::max(6.f, before + 1.5f)) std::printf("  step %.1f (was %.1f) at %.1f %.1f, %.1f high\n", step, before, local.x, local.y, s.sample(x, z));
+            steps += !port && step > std::max(6.f, before + 1.5f);
+        }
+    check(outside == 0, "nothing changes beyond the port", double(outside));
+    check(steps == 0, "no steps in the open land", double(steps));
+}
+
+void plants(const SitePlan& plan, const SiteGround& site, const Survey& s) {
+    const auto wild = Flora::parse(load(ASSETS "/strand/great-bay.plants"));
+    auto f = Flora::parse(load(ASSETS "/strand/great-bay.plants"));
+    if (!f) return check(false, "the plants can be read");
+    f->clear(site);
+    int in = 0;
+    std::vector<std::vector<glm::vec2>> outlines;
+    for (const auto& c : plan.clears) {
+        auto& o = outlines.emplace_back();
+        for (const auto p : c.outline) o.push_back(plan.frame.world(p));
+    }
+    for (const auto& r : f->records) {
+        const auto plant = f->plant(r);
+        for (const auto& o : outlines) in += SiteGround::distance(o, plant.at) < f->models[r.model].reach * plant.wide;
+    }
+    std::printf("%zu of %zu plants made room\n", wild->records.size() - f->records.size(), wild->records.size());
+    check(in == 0, "no crown over the port", in);
+    check(f->first.back() == f->records.size(), "the squares hold together", double(f->first.back()));
+    check(f->records.size() < wild->records.size(), "some plants stood there");
+    // Bare ground: no tree is painted into the distance and no grass sown.
+    float leaves = 0, turf = 0;
+    for (const auto& o : outlines)
+        inside(o, 9.f, 8.f, [&](glm::vec2 p) {
+            if (s.height(p) < .5f) return;
+            leaves = std::max({leaves, s.natureAt(p).y, s.plantsAt(p).x});
+            turf = std::max(turf, s.natureAt(p).x);
+        });
+    check(leaves < .02f, "no wood is painted under the port", leaves);
+    check(turf < .02f, "no turf under the port", turf);
+}
+
+// What the readers of a plan refuse. A typing error must name its row and never move a crane.
+void rows() {
+    const auto refuses = [](const char* row) {
+        const auto plan = SitePlan::parse(std::string("site 0 0 0\nzone a 0 0 9 9 0 -\n") + row + "\n");
+        check(!plan && plan.error().find("line 3") != std::string::npos, row);
+    };
+    check(!SitePlan::parse("site 0 0 0\npart crate 0 0 0 0 1 1 1 0 100 900 b\n"), "a part stands in a zone");
+    refuses("part crate 0 0 0 0 1 1 1 0 100 900 a 7");
+    refuses("lamp 0 5 0 900 40 9 0 0 0 0 0 0 0");
+    refuses("body 1 2 3");
+    refuses("ground pad 1 2 0 0 1");
+    refuses("quay 1 2 3");
+}
+} // namespace
+
+int main() {
+    const auto bytes = load(ASSETS "/strand/great-bay.survey"), text = load(PORT "/port.txt");
+    const auto wild = Survey::parse(bytes), s = Survey::parse(bytes);
+    const auto plan = SitePlan::parse({reinterpret_cast<const char*>(text.data()), text.size()});
+    if (!wild || !s) return std::fputs("FAIL cannot read the map\n", stderr), 1;
+    if (!plan) return std::fprintf(stderr, "FAIL %s\n", plan.error().c_str()), 1;
+    check(s->write() == bytes, "the map is written as it was read");
+    const SiteGround site(*plan);
+    const auto began = std::chrono::steady_clock::now();
+    site.shape(*s);
+    std::printf("shaped in %.1f ms\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
+    rows();
+    ground(*plan, site, *wild, *s);
+    plants(*plan, site, *s);
+    std::printf("%d failed\n", failures);
+    return failures != 0;
+}

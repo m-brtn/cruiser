@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sections/BayWoods.h"
+#include "sections/SiteGround.h"
 
 #include <quench/core/Result.h>
 
@@ -71,9 +72,13 @@ public:
     // The two files that the game reads.
     quench::Result<void> exportTo(const std::string& surveyPath, const std::string& plantsPath) const;
 
-    // Copies for the renderer. They stay as they are while the map changes on.
+    // Copies of the map for jobs that save it. They stay as they are while the map changes on.
     std::shared_ptr<const Survey> survey();
     std::shared_ptr<const Flora> flora();
+    // The same for the renderer: with the ground of the port, as the game shapes it when it loads the map. No file gets it.
+    std::shared_ptr<const Survey> shownSurvey();
+    std::shared_ptr<const Flora> shownFlora();
+    std::shared_ptr<const demo::bay::SiteGround> built;
 
     float height(glm::vec2 p) const { return m_survey.height(p); }
     float ground(glm::vec2 p) const { return m_survey.ground(p); }
@@ -88,11 +93,13 @@ public:
     glm::vec2 origin() const { return {m_survey.west, m_survey.north}; }
     float side() const { return m_survey.side(); }
 
-    // Places that no brush may touch: the yard, the lighthouse and the summit stations, which stand on this very ground.
+    // Places that no brush may touch: the yard, the lighthouse, the summit stations and the port, which stand on this very
+    // ground.
     struct Keep {
         const char* name;
         glm::vec2 at, half; // a box, or a circle of half.x where half.y is 0
         float margin;       // over which brushes fade out
+        float turn = 0;     // of the box, radians
     };
     static std::span<const Keep> keeps();
     bool guarded = true;
@@ -208,8 +215,14 @@ private:
         std::shared_ptr<Survey> survey;
         Area stale;
     };
-    std::vector<Copy> m_copies;
-    std::shared_ptr<const Flora> m_floraCopy; // null: plants have changed since
+    using Copies = std::vector<Copy>;
+    std::shared_ptr<const Survey> copyOf(Copies& copies, const demo::bay::SiteGround* site);
+    void stale(const Area& area) {
+        for (auto* copies : {&m_copies, &m_shown})
+            for (auto& copy : *copies) copy.stale.add(area);
+    }
+    Copies m_copies, m_shown;
+    std::shared_ptr<const Flora> m_floraCopy, m_floraShown; // null: plants have changed since
 };
 
 } // namespace editor

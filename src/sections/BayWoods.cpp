@@ -2,6 +2,7 @@
 #include "BaySummits.h"
 #include "GullFlock.h"
 #include "SaltwindYard.h"
+#include "SiteGround.h"
 
 #include <quench/core/FileSystem.h>
 #include <quench/core/Log.h>
@@ -29,11 +30,12 @@ struct Entry {
 static_assert(sizeof(FloraHeader) == 40 && sizeof(Entry) == 40 && sizeof(Flora::Record) == 8);
 } // namespace
 
-std::shared_ptr<Flora> Flora::load() {
+std::shared_ptr<Flora> Flora::load(const Survey& survey) {
     const auto file = fs::readAsset(path);
     if (!file) return {};
     auto f = parse({reinterpret_cast<const std::uint8_t*>(file->data()), file->size()});
     if (f) f->clearSummits();
+    if (f && survey.built) f->clear(*survey.built);
     return f;
 }
 
@@ -99,13 +101,13 @@ std::shared_ptr<Flora> Flora::parse(std::span<const std::uint8_t> file, const ch
 }
 
 // Keep the same clearing for near trees, distant pictures and aircraft
-// collisions. Only inspect the few 64 m squares bordering the stations.
-void Flora::clearSummits() {
+// collisions. Only inspect the few 64 m squares bordering what is built.
+template <class Occupied> void Flora::clearWhere(const Occupied& occupied) {
     const float length = squareSide();
     for (int z = 0; z < squares; ++z)
         for (int x = 0; x < squares; ++x) {
             const glm::vec2 centre(west + (float(x) + .5f) * length, north + (float(z) + .5f) * length);
-            if (!Summits::occupied(centre, length)) continue;
+            if (!occupied(centre, length)) continue;
             const auto next = std::size_t(z * squares + x + 1);
             const auto end = records.begin() + first[next];
             const auto keep = std::remove_if(records.begin() + first[next - 1], end, [&](const Record& r) {
@@ -114,13 +116,19 @@ void Flora::clearSummits() {
                 // and rock up to the fence so the clearing follows the site.
                 const auto& model = models[r.model];
                 const float shoulder = !model.rock() && model.height * at.tall > 3.f ? summits::gradeLimit : 0.f;
-                return Summits::occupied(at.at, model.reach * at.wide + .6f + shoulder);
+                return occupied(at.at, model.reach * at.wide + .6f + shoulder);
             });
             if (keep == end) continue;
             const auto removed = std::uint32_t(end - keep);
             records.erase(keep, end);
             for (auto k = next; k < first.size(); ++k) first[k] -= removed;
         }
+}
+void Flora::clearSummits() {
+    clearWhere([](glm::vec2 p, float reach) { return Summits::occupied(p, reach); });
+}
+void Flora::clear(const SiteGround& site) {
+    clearWhere([&](glm::vec2 p, float reach) { return site.occupied(p, reach); });
 }
 
 namespace {

@@ -1,5 +1,8 @@
 #include "SitePlan.h"
 
+#include <quench/core/FileSystem.h>
+#include <quench/core/Log.h>
+
 #include <algorithm>
 #include <cmath>
 #include <format>
@@ -99,7 +102,7 @@ quench::Result<SitePlan> SitePlan::parse(std::string_view text) {
         } else if (kind == "lamp") {
             auto& l = plan.lamps.emplace_back();
             if (!(line >> l.at >> l.power >> l.range >> l.tone >> l.cutoff >> l.beam >> l.shadow >> l.inner >> l.outer) ||
-                l.power <= 0 || l.range <= 0 || l.cutoff <= 0 || l.tone < 0 || l.tone > 4)
+                l.power <= 0 || l.range <= 0 || l.cutoff <= 0 || l.tone < 0 || l.tone > 5)
                 return wrong("not a lamp");
             const bool spot = l.beam != glm::vec3(0);
             if (spot ? l.inner <= 0 || l.outer <= l.inner || l.outer >= 1.5f : l.shadow) return wrong("not a cone");
@@ -126,5 +129,22 @@ quench::Result<SitePlan> SitePlan::parse(std::string_view text) {
         if (std::ranges::none_of(plan.zones, [&](const Zone& z) { return z.name == p.zone; }))
             return quench::Error{std::format("{} stands in {}, which is no zone", p.model, p.zone)};
     return plan;
+}
+
+std::optional<SitePlan> SitePlan::load() {
+    const auto file = quench::fs::readAssetText(path);
+    if (!file) return {};
+    auto plan = parse(*file);
+    if (!plan) {
+        quench::log::error("demo", "{}: {}", path, plan.error());
+        return {};
+    }
+    return std::move(*plan);
+}
+
+std::vector<Wharf> SitePlan::wharves() const {
+    std::vector<Wharf> out;
+    for (const auto& q : quays) out.push_back({frame.world(q.at), q.half, frame.yaw(q.angle), q.deck});
+    return out;
 }
 } // namespace demo::bay

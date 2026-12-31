@@ -65,6 +65,9 @@ and trees that would stand in the sea go. **Edit** turns that off. All plants ar
 
 `IslandMap::keeps` holds the places that the brushes leave alone. The game puts buildings there at fixed coordinates.
 
+The game shapes the ground of the [port](../README.md#port-of-great-bay) when it loads the map. The editor draws that ground too
+(`shownSurvey`), so you see the port's land where the game has it. The map and the files for the game keep what you have drawn (`survey`).
+
 ## Checks
 
 `ctest --preset release -R '^island_map$'` runs the brushes, undo and files on the game's map without a window.

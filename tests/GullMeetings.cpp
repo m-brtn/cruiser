@@ -93,8 +93,9 @@ Tally sail(const bay::Survey& survey, std::span<const bay::Colony> homes, unsign
 } // namespace
 
 int main(int argc, char** argv) {
-    const auto survey = bay::Survey::parse(map::load(argc > 2 ? argv[1] : ASSETS "/strand/great-bay.survey"));
-    const auto flora = bay::Flora::parse(map::load(argc > 2 ? argv[2] : ASSETS "/strand/great-bay.plants"));
+    const auto survey = map::survey(argc > 2 ? argv[1] : ASSETS "/strand/great-bay.survey");
+    if (!survey) return 1;
+    const auto flora = map::flora(*survey, argc > 2 ? argv[2] : ASSETS "/strand/great-bay.plants");
     const auto perches = perch::read(map::load(PERCHES));
     if (!survey || !flora || !perches) return 1;
     const auto began = std::chrono::steady_clock::now();

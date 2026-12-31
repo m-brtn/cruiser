@@ -1,4 +1,5 @@
 #include "GreatBay.h"
+#include "SiteGround.h"
 #include "SummitSites.h"
 
 #include <quench/core/FileSystem.h>
@@ -52,7 +53,12 @@ static_assert(sizeof(SurveyHeader) == 32 && std::endian::native == std::endian::
 std::shared_ptr<const Survey> Survey::load() {
     const auto file = fs::readAsset(path);
     if (!file) return {};
-    return parse({reinterpret_cast<const std::uint8_t*>(file->data()), file->size()});
+    auto s = parse({reinterpret_cast<const std::uint8_t*>(file->data()), file->size()});
+    if (const auto port = s ? SiteGround::load() : nullptr) {
+        port->shape(*s);
+        s->built = port;
+    }
+    return s;
 }
 
 // SURVEY01 comes from the generator. SURVEY02 has a fourth plane with what was sown by hand.

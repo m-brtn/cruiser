@@ -4,6 +4,7 @@
 // build has measured on the models.
 #include "BayHabitat.h"
 #include "SaltwindYard.h"
+#include "SiteGround.h"
 
 #include <glm/ext/matrix_transform.hpp>
 
@@ -16,6 +17,24 @@ inline std::vector<std::uint8_t> load(const char* path) {
     std::ifstream file(path, std::ios::binary);
     const std::vector<char> bytes{std::istreambuf_iterator<char>(file), {}};
     return {bytes.begin(), bytes.end()};
+}
+
+// The survey and the plants with the ground of the port, as the game loads them.
+inline std::shared_ptr<bay::Survey> survey(const char* path = ASSETS "/strand/great-bay.survey") {
+    auto s = bay::Survey::parse(load(path));
+    const auto text = load(ASSETS "/port/port.txt");
+    const auto plan = bay::SitePlan::parse({reinterpret_cast<const char*>(text.data()), text.size()});
+    if (s && plan && !plan->grounds.empty()) {
+        const auto site = std::make_shared<bay::SiteGround>(*plan);
+        site->shape(*s);
+        s->built = site;
+    }
+    return s;
+}
+inline std::shared_ptr<bay::Flora> flora(const bay::Survey& s, const char* path = ASSETS "/strand/great-bay.plants") {
+    auto f = bay::Flora::parse(load(path));
+    if (f && s.built) f->clear(*s.built);
+    return f;
 }
 
 // The parts of the site plan, as SaltwindYard.cpp reads them.

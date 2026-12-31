@@ -27,9 +27,11 @@ using quench::render::MeshStream;
 using quench::render::TextureId;
 
 // Heights over the mean water and the ground's cover. World xz in metres, x east and z south.
+class SiteGround;
 struct Survey {
     static constexpr const char* path = "strand/great-bay.survey";
-    static std::shared_ptr<const Survey> load(); // null if the survey is unavailable
+    // The map as the game shows it, with the ground of the port (SiteGround.h). Null if the survey is unavailable.
+    static std::shared_ptr<const Survey> load();
     static std::shared_ptr<Survey> parse(std::span<const std::uint8_t> bytes, const char* name = path);
     std::vector<std::uint8_t> write() const; // as parse() reads it
 
@@ -41,6 +43,8 @@ struct Survey {
     // Sown by hand in the map editor over what grows by rule: daisies, dune meadow, ground kept bare, and a spare one.
     // Empty in a survey straight from the generator.
     std::vector<glm::u8vec4> sown;
+    // What has been built into these heights since they were read. Null: the map as its file has it.
+    std::shared_ptr<const SiteGround> built;
 
     float side() const { return float(size) * cell; }
     float sample(int x, int z) const {
