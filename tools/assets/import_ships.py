@@ -228,6 +228,8 @@ class Model:
                 raw = (how[0] if how else self).coded(material, pack.read(c["v"])) if number == LENS else pack.read(c["v"])
                 rgb = (pack.read(c["rgb"]) if "rgb" in c else array("f", [1.0]) * (3 * here)) if coloured else b""
                 pane = index["materials"][material]["name"].lower().endswith("window")
+                if pane and "Texture" not in json.dumps(index["materials"][material]):
+                    raw = framed(raw, array("I", pack.read(c["i"])))
                 if rgb and pane:
                     rgb, glass[number] = rooms(raw, rgb, array("I", pack.read(c["i"])))
                 lo, hi = c["lo"], c["hi"]
@@ -280,32 +282,61 @@ def placed(raw, place, low, high):
     return values.tobytes(), low, high
 
 
-def rooms(raw, rgb, corners):
-    """Where a maker has one colour on all panes of a finish, it is the colour of the glass, and these are the windows that burn. Each gets a
-    room of its own by its place, so that every level has the same ones: red the chance that she is lit, green how warm, blue her number."""
-    colours = array("f", rgb)
-    if any(abs(colours[at + k] - colours[k]) > .002 for at in range(0, len(colours), 3) for k in range(3)):
-        return rgb, None
-    glass = [round(v, 4) for v in colours[:3]]
-    values, pane = array("f", raw), list(range(len(colours) // 3))
+def panes(raw, corners):
+    """The vertices of each pane of a finish. What touches is one pane, also where the triangles share no corner."""
+    values, pane = array("f", raw), list(range(len(raw) // 32))
 
     def root(v):
         while pane[v] != v:
             pane[v] = v = pane[pane[v]]
         return v
 
+    here = {}
+    for v in range(len(pane)):
+        pane[root(v)] = root(here.setdefault(tuple(round(x, 3) for x in values[8 * v:8 * v + 3]), v))
     for at in range(0, len(corners), 3):
-        a, b, c = (root(v) for v in corners[at:at + 3])
-        pane[b] = pane[c] = a
-    ends = {}
+        a, b, c = corners[at:at + 3]
+        pane[root(b)] = root(a)
+        pane[root(c)] = root(a)
+    out = {}
     for v in range(len(pane)):
-        p, e = values[8 * v:8 * v + 3], ends.setdefault(root(v), [[math.inf] * 3, [-math.inf] * 3])
-        e[0], e[1] = [min(a, b) for a, b in zip(e[0], p)], [max(a, b) for a, b in zip(e[1], p)]
-    for v in range(len(pane)):
-        place = [round(a + b) for a, b in zip(*ends[root(v)])]  # the middle, to half a metre
+        out.setdefault(root(v), []).append(v)
+    return list(out.values())
+
+
+def framed(raw, corners):
+    """The place within her pane as the texture coordinates of each vertex, -1 to 1 along and up, by which ships.hlsl draws the cabin and its
+    curtains. A pane that goes round a corner has no sides."""
+    values = array("f", raw)
+    for pane in panes(raw, corners):
+        n = [sum(values[8 * v + 3 + k] for v in pane) for k in range(3)]
+        size = math.hypot(*n) or 1
+        n = [x / size for x in n]
+        flat = math.hypot(n[0], n[2])
+        along = (-n[2] / flat, 0, n[0] / flat) if flat > .05 else (1, 0, 0)
+        up = (along[1] * n[2] - along[2] * n[1], along[2] * n[0] - along[0] * n[2], along[0] * n[1] - along[1] * n[0])
+        bent = any(sum(values[8 * v + 3 + k] * n[k] for k in range(3)) < .97 for v in pane)
+        for slot, way in ((6, along), (7, up)):
+            at = [sum(values[8 * v + k] * way[k] for k in range(3)) for v in pane]
+            low, wide = min(at), max(max(at) - min(at), 1e-3)
+            for v, a in zip(pane, at):
+                values[8 * v + slot] = 0 if bent and slot == 6 else 2 * (a - low) / wide - 1
+    return values.tobytes()
+
+
+def rooms(raw, rgb, corners):
+    """Where a maker has one colour on all panes of a finish, it is the colour of the glass, and these are the windows that burn. Each gets a
+    room of its own by its place, so that every level has the same ones: red the chance that she is lit, green how warm, blue her number."""
+    colours = array("f", rgb)
+    if any(abs(colours[at + k] - colours[k]) > .002 for at in range(0, len(colours), 3) for k in range(3)):
+        return rgb, None
+    glass, values = [round(v, 4) for v in colours[:3]], array("f", raw)
+    for pane in panes(raw, corners):
+        place = [round(min(values[8 * v + k] for v in pane) + max(values[8 * v + k] for v in pane)) for k in range(3)]  # the middle, to half a metre
         seed = hashlib.sha256(repr(place).encode()).digest()
         warm = .3 if seed[0] < 32 else .74 + .26 * seed[3] / 255  # a galley or an office has tubes, a cabin has a lamp at the bed
-        colours[3 * v:3 * v + 3] = array("f", [1, warm, int.from_bytes(seed[1:3], "big") / 65536])
+        for v in pane:
+            colours[3 * v:3 * v + 3] = array("f", [1, warm, int.from_bytes(seed[1:3], "big") / 65536])
     return colours.tobytes(), glass
 
 
