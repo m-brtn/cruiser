@@ -22,7 +22,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 5594fcff24638baab282fad246219f71b82d2290) # Quench 0.47.2 with the lee of a coast, branch wave-shelter-game
+    GIT_TAG 7e3e787124af4052b7b188dfc131527821d54e7d) # Quench 0.47.2 with lee, surf and room for the textures of ray hits
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -1053,6 +1053,12 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/${view})
         set_tests_properties(${view} PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
     endforeach()
+    if(cluster_lod_api)
+        add_test(NAME isles_port_clusters COMMAND cruiser --port --cluster-lod --frame-size 960x540 --offscreen --no-settings
+            --no-audio --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/isles_port_clusters.txt
+            --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/isles_port_clusters)
+        set_tests_properties(isles_port_clusters PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    endif()
     add_test(NAME tern_spit COMMAND cruiser --section spit --frame-size 960x540 --offscreen --no-settings --no-audio
         --script ${CMAKE_CURRENT_SOURCE_DIR}/scenarios/tern_spit.txt
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/tern_spit)
