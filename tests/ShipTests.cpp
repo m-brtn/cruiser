@@ -99,6 +99,17 @@ void motion(const ShipPlan& ships) {
     check(still.x < .08f && still.y < .1f, "the liner hardly stirs in a swell of 1 m", still.x);
     check(rocked.x > .42f && rocked.x < .75f, "the catamaran rides over it", rocked.x);
     check(rocked.y > 8 * still.y, "and pitches with it", rocked.y);
+    // The ramp of a landing craft lies on the land, whatever she does.
+    auto craft = ShipMotion::of(hull("landing-craft", 22.3f, 6.4f, 1.2f));
+    const glm::vec3 hinge(0, 1.09f, -10.93f);
+    float off = 0;
+    for (const auto at : {glm::vec3(0), glm::vec3(.03f, .02f, .2f), glm::vec3(-.05f, -.03f, -.25f), glm::vec3(0, .035f, 0)}) {
+        craft.at = at;
+        const auto pose = craft.pose({40, -7}, 2.1f, 5);
+        const float angle = ShipMotion::lay(pose, hinge, 4.53f, 6.28f);
+        off = std::max(off, std::abs((pose * glm::vec4(hinge + 4.53f * glm::vec3(0, std::sin(angle), -std::cos(angle)), 1)).y - 6.28f));
+    }
+    check(off < .001f, "the end of a ramp lies on the landing while she stirs", off);
     // A small open boat follows every wave that is longer than she is (Site::launch).
     const auto pirogue = hull("boat", 8.4f, 2, .36f, 1.76f, .57f);
     check(ShipMotion::of(pirogue).period.x > 2 && ShipMotion::of(pirogue).period.x < 3.5f, "an open boat rolls in some 3 s", ShipMotion::of(pirogue).period.x);

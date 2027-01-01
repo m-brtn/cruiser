@@ -627,8 +627,10 @@ ferry slips, a pier for small boats and the first streets behind them. There is 
   the public road, and over the grass between the road and the footway of the ferry.
 - [x] **Ships at the berths.** [Every large ship](README.md#large-ships) is a vessel that lies at a berth of the plan, with lines, lamps and what stands on the quay for her.
 - [ ] **Install the coasters** from Saltwind with their berths. The container ship, the liner, the tugs and the ferries lie at theirs.
+- [ ] **Berths for the fishing boats.** Nine fishing boats and pirogues are in the pack of the coasters and lie nowhere yet. Give the plan places at the pier, the village and its buoys.
 - [ ] **Bitts of the ships.** No pack names them, so the eyes of a tug's lines lie half a metre behind the chocks of the ship beside her.
 - [ ] **Gear that works.** Cranes, ramps, bow doors and launches have joints in Saltwind's packs. In the game they stand in one place for each state.
+  Only the ramp of a landing craft follows the landing, without its wires.
 - [ ] **Spray against a wall.** Rain, spray and the water off a bow pass through quays and ships.
 - [x] **Calm water in the harbours.** The sea has a [lee](README.md#sheltered-water) behind land, islands and moles.
 - [x] **Barriers of the installed plans.** The yard's harbour and the port bring their `barrier` rows from Saltwind.

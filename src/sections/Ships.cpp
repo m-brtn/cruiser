@@ -38,6 +38,7 @@ constexpr int kStarts = 64;         // parts that begin to load in one frame
 constexpr std::size_t kLights = 40; // real lights of all ships together
 constexpr int kLeast = 10;          // of them, whatever the lamps on shore take
 constexpr float kTurning = 3.f, kSliding = .2f; // of cranes and ramps, degrees and metres in a second (estimates)
+constexpr float kPlate = .08f;      // of a ramp below its hinge, as Saltwind's landing craft has it
 
 // From the nearest face of a box, for a point in its frame.
 float beyond(glm::vec3 p, glm::vec3 middle, glm::vec3 half) { return glm::length(glm::max(glm::abs(p - middle) - half, glm::vec3(0))); }
@@ -279,6 +280,11 @@ bool Ships::dock(SceneAssets& assets, Port& port, std::string_view who, std::spa
         ship.at = port.frame().world(b.lie(ship.hull->length, ship.hull->beam));
         ship.yaw = port.frame().yaw(b.bow - 90.f); // the plan counts from its X axis, a ship looks to -Z
         ship.speed = ship.turning = 0;
+        // Bow on to a landing a craft takes ballast aft until the hinge of her ramp comes over the edge. Two degrees at most, an estimate.
+        ship.land = b.side == SitePlan::ShipBerth::Side::Bow ? b.deck.value_or(0.f) : 0.f;
+        ship.trim = 0;
+        for (const auto& j : ship.hull->joints)
+            if (ship.land > 0 && j.name == "ramp") ship.trim = std::asin(std::clamp((ship.land + kPlate - j.pivot.y) / std::abs(j.pivot.z), 0.f, .035f));
         ship.afloat = false;
         enter(ship, State::Port);
         show(assets, ship, true);
@@ -508,12 +514,25 @@ void Ships::move(Ship& ship, const View& view, const Sea& sea) {
         feel();
         ship.motion.step(std::exchange(ship.owed, 0.f), ship.fast());
     }
-    ship.pose = ship.motion.pose(ship.at, ship.yaw, view.level);
+    if (!ship.fast()) ship.trim = std::max(0.f, ship.trim - .0005f * view.dt); // the ballast goes forward again, in half a minute
+    auto lies = ship.motion;
+    lies.at.y += ship.trim;
+    ship.pose = lies.pose(ship.at, ship.yaw, view.level);
     ship.away = beyond(inFrame(ship.pose, view.eye), {0, .5f * (hull.top - hull.draught), 0}, .5f * glm::vec3(hull.beam, hull.top + hull.draught, hull.length));
 }
 
+// The angle, in degrees, that brings the toe of a ramp down on the land, whatever she does.
+float Ships::onLand(const Ship& ship, std::size_t joint, float level) {
+    const auto& j = ship.hull->joints[joint];
+    float reach = 0;
+    for (const auto& m : ship.members)
+        if (m.joint == int(joint)) reach = std::max(reach, j.pivot.z - m.middle.z + m.half.z);
+    return reach > 0 ? glm::degrees(ShipMotion::lay(ship.pose, j.pivot, reach, level + ship.land + kPlate)) : j.rest[std::size_t(ship.state)];
+}
+
 // Her cranes, ramps, scanners, shafts and rudders. True if one of them has moved.
-bool Ships::turn(Ship& ship, float dt) {
+bool Ships::turn(Ship& ship, const View& view) {
+    const float dt = view.dt;
     const auto& joints = ship.hull->joints;
     if (joints.empty()) return false;
     const bool first = ship.joints.empty(), near = ship.away < 600.f;
@@ -529,7 +548,12 @@ bool Ships::turn(Ship& ship, float dt) {
         // Hard over she turns through .57 of her length for each length that she makes (IMO MSC.137(76) allows a circle of five lengths,
         // most ships need three and a half).
         if (j.way == Way::Helm) rest = -j.spin * std::clamp(ship.turning * ship.hull->length / (.57f * std::max(1.f, std::abs(ship.speed))), -1.f, 1.f);
-        const float most = (j.way == Way::Slide ? kSliding : kTurning) * dt;
+        float most = (j.way == Way::Slide ? kSliding : kTurning) * dt;
+        if (ship.land > 0 && ship.state == State::Port && j.name == "ramp") { // it lies on the landing while she stirs
+            rest = onLand(ship, k, view.level);
+            if (std::abs(rest - was) < .02f) rest = was;
+            if (std::abs(rest - was) < 3.f) most = 3.f;
+        }
         if (spin != 0)
             ship.turned[k] = near ? std::remainder(was + 6.f * spin * dt, 360.f) : was;
         else if (first || !near)
@@ -704,7 +728,7 @@ void Ships::update(SceneAssets& assets, const View& view, const Sea& sea) {
         if (!ship.present) continue;
         move(ship, view, sea);
         const auto burning = shiplamps::burning(ship.state, view.night);
-        const bool switched = burning != std::exchange(ship.burning, burning), turned = turn(ship, view.dt);
+        const bool switched = burning != std::exchange(ship.burning, burning), turned = turn(ship, view);
         stream(assets, ship, view, switched, turned);
     }
 }

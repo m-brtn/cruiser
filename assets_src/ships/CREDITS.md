@@ -15,6 +15,11 @@ with the packs.
 | Bay Tern, Windward Rose | pack `saltbay-ships-feeder`, container feeder of 160 m | container quay of the port |
 | Ironwood, Greenheart | pack `saltbay-ships-feeder`, harbour tug of 29 m | tug berths of the port |
 | Hesperine, Marisande | pack `saltbay-ships-liner`, cruise liner of 270 m | liner's pier of the port |
+| Calabash Trader, Lady Ottoline | pack `saltbay-ships-coasters`, coaster of 80 m | general cargo quay of the port |
+| Quarryman, Coral Mason | pack `saltbay-ships-coasters`, flat barge of 37 m | general cargo quay, when no coaster is in |
+| Sea Almond, Turtle Grass | pack `saltbay-ships-coasters`, landing craft of 22 m | landing of the ferries |
+| Leadsman, Daymark | pack `saltbay-ships-coasters`, pilot launch of 14 m | pilot berth of the port |
+| Sweet Ivy, Patience, Blue Runner, Long Patience, five pirogues | pack `saltbay-ships-coasters`, fishing boats of 8 to 13 m | no berth yet |
 
 The importer takes the packs that Saltwind has published. A ship without her pack is not
 in `ships.txt`, and her berth stays empty. Of two sisters at one berth one lies there.

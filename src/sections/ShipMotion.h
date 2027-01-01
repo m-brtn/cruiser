@@ -94,6 +94,14 @@ struct ShipMotion {
         return shift + turn;
     }
 
+    // The angle in radians that lays the far end of a plate down at a height: the bow ramp of a craft that stirs at a landing. hinge: across
+    // her, in her frame. reach: of the plate ahead of it.
+    static float lay(const glm::mat4& pose, glm::vec3 hinge, float reach, float height) {
+        const float up = reach * pose[1].y, ahead = -reach * pose[2].y; // the height that its end gains standing up, and lying ahead
+        const float wanted = height - (pose * glm::vec4(hinge, 1)).y;
+        return std::asin(glm::clamp(wanted / std::hypot(up, ahead), -1.f, 1.f)) - std::atan2(ahead, up);
+    }
+
 private:
     struct Shape {
         std::string_view kind;
