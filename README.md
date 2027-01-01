@@ -2797,6 +2797,12 @@ In the scene controls, **Cluster LOD error (px)** starts at 1.5. Set it to zero 
 The pilot keeps the full Saltbay source resident while choosing detail per area of the house,
 coastal bluffs, breakwaters and boulders. The normal launch keeps the existing distance switches.
 
+Great Bay takes the option too: `./build/release/cruiser --port --cluster-lod`, also with `--isles` or `--yard`.
+There it covers the rigid opaque parts of all models, on top of their own levels, and selects the clusters on the GPU without command
+lists and without the depth test. In the port it gains up to a tenth of the frame on the quay and nothing from the air, and takes some
+130 MiB more ([measurements](devlog/2027-01-01-clusters.md)). It is off by default. Run `isles_port_clusters` after a change, and
+[the port route](scenarios/bench/port.txt) with and without the option for its cost.
+
 **Select cluster LOD on GPU** enables compute selection. On supported native Apple Metal devices, **GPU command lists** moves instance matching to the GPU and issues
 indirect draws by material and mesh. **Scene Hi-Z**, **Previous frame Hi-Z** and **Adaptive Hi-Z**
 are enabled in the cluster pilot. The next frame tests against the previous opaque image

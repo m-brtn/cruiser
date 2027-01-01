@@ -46,6 +46,17 @@ void holdRays(Settings& settings, bool keep) {
     if constexpr (requires { settings.rayHoldFrames; }) settings.rayHoldFrames = keep ? 0 : Settings{}.rayHoldFrames;
 }
 
+// How many material textures the hits of traced rays can read, in each of the engine's two arrays. What finds no room
+// shows its plain colour in reflections and bounced light.
+template <class Settings>
+bool rayTextures(Settings& settings, std::uint32_t most) {
+    if constexpr (requires { settings.rayHitTextures; }) {
+        settings.rayHitTextures = most;
+        return true;
+    }
+    return false;
+}
+
 template <class Settings>
 void filterWaterImage(Settings& settings, bool enabled) {
     if constexpr (requires { settings.waterReflectionFilter; }) settings.waterReflectionFilter = enabled;
