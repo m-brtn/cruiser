@@ -136,6 +136,12 @@ struct SitePlan {
         glm::vec2 from, to;
         float height, share;
     };
+    // What waves meet in the water: a mole, a quay wall, a pier on piles. A straight piece, `width` across. `lets`: the share
+    // of their height that comes through or over it. `reflects`: the share that its face sends back (BayShelter.h).
+    struct Barrier {
+        glm::vec2 from, to;
+        float width, lets, reflects;
+    };
     struct Berth {
         std::string name, kind;
         glm::vec2 at;
@@ -172,6 +178,7 @@ struct SitePlan {
     std::vector<Flash> flashes;
     std::vector<Plant> plants;
     std::vector<Wall> walls;
+    std::vector<Barrier> barriers;
     std::vector<Berth> berths;
     std::vector<ShipBerth> shipBerths; // a call is the index of one of them, or without() of it
     std::map<std::string, float, std::less<>> relief; // glTF's normalTexture.scale by the name of the material

@@ -3,6 +3,7 @@
 #include "IslandMap.h"
 
 #include "sections/BayGrass.h"
+#include "sections/BayShelter.h"
 #include "sections/BayStands.h"
 #include "sections/BaySummits.h"
 #include "sections/BayWoods.h"
@@ -82,6 +83,8 @@ private:
     quench::render::LightId m_sun{};
     quench::weather::Weather m_weather{{.seed = 7, .coverage = .09f}};
     quench::water::WaterDesc m_water;
+    quench::water::Waves m_waves; // of m_water, for the lee
+    demo::bay::BayShelter m_lee;
     float m_elevation = 40, m_azimuth = 120;
     bool m_night = false, m_cut = true, m_flying = false;
     float m_drawnHour = -1;

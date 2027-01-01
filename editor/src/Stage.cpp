@@ -190,6 +190,7 @@ Result<void> Stage::show(std::shared_ptr<const Survey> survey, std::shared_ptr<c
     m_stands.reset();
     m_bay.reset();
     Scene& s = *m_scene;
+    m_lee.survey(survey, level(), m_app.jobs());
     m_bay.emplace(s, m_app.jobs(), survey);
     if (auto r = m_bay->init(m_ground, m_patterns, viewOf(eye)); !r) return r;
     m_stands.emplace(s, survey, flora);
@@ -211,6 +212,7 @@ Result<void> Stage::show(std::shared_ptr<const Survey> survey, std::shared_ptr<c
 
 void Stage::refresh(std::shared_ptr<const Survey> survey, std::shared_ptr<const Flora> flora, const Area& area, bool done) {
     if (!m_bay) return;
+    if (done) m_lee.survey(survey, level(), m_app.jobs());
     m_bay->refresh(survey, area, done);
     m_woods->refresh(survey, flora, area);
     m_stands->refresh(survey, flora, area);
@@ -270,6 +272,7 @@ void Stage::light(const Eye& eye) {
         departure::setClouds(weather, preset);
         departure::marineWind(weather, m_water.sea);
         m_weather.setSettings(weather);
+        m_waves = quench::water::Waves(m_water.sea, {.cascades = 2, .resolution = 64});
         m_drawnHour = hour;
         m_drawnSky = sky;
         m_drawnWaves = waves;
@@ -288,6 +291,8 @@ void Stage::update(const Eye& eye, float dt) {
     quality();
     light(eye);
     if (!m_bay) return;
+    m_lee.update(m_waves, dt, m_app.jobs(), m_app.scripted());
+    m_scene->setWaterShelter(m_lee.field());
     const auto view = viewOf(eye);
     m_bay->update(view);
     m_stands->update(view, m_weather, 1.f, dt);
