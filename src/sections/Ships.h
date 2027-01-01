@@ -81,6 +81,7 @@ public:
         int berth = -1;    // of the port that dock() has put her in
         glm::vec2 at{0};
         float yaw = 0, speed = 0, turning = 0; // ahead in m/s, rad/s to port
+        float land = 0, trim = 0; // over the water at rest: what her ramp comes down on. The bow up for that, rad
         ShipMotion motion;
         glm::mat4 pose{1};
         float away = 1e9f;       // metres from the eye to the box around her
@@ -204,7 +205,8 @@ private:
     void move(Ship& ship, const View& view, const Sea& sea);
     bool pick(quench::render::SceneAssets& assets, const Ship& ship, Member& member, float distance, bool visible);
     void drop(quench::render::SceneAssets& assets, Member& member);
-    bool turn(Ship& ship, float dt);
+    bool turn(Ship& ship, const View& view);
+    static float onLand(const Ship& ship, std::size_t joint, float level);
     void stream(quench::render::SceneAssets& assets, Ship& ship, const View& view, bool switched, bool turned);
     void fly(quench::render::SceneAssets& assets, const Ship& ship, Member& flag, const View& view);
     std::vector<Site::Block> blocks(const Ship& ship) const;

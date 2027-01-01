@@ -925,6 +925,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   in the swell that rocks the catamaran. Take the sea through the function that the boats use.
 - Who lies where follows from the kind, draught and size of ship that a berth takes (`ShipBerths.h`). What stands on the quay for her, or makes way for her,
   is a call in the plan and comes and goes with her. Look at each berth empty too. A ship never takes the place of a boat that is there.
+  Look at a call from beside it too: cars stood in the slope behind the landing up to their axles, and a ramp lay inside the concrete.
+- An open boat that lies afloat is a part of the plan which `Site::launch` lets float, so the sea rocks it. One that is hauled up on the beach stays fixed.
 - Mooring lines go from her fairleads to bollards of the plan by the rules of `ShipLines.h`, with the sources named there. Look along each line: none
   through the hull, a fender, a crane or people, none across the paving, and no head line from amidships.
 - The engine loses the strength of a normal map, so the importer writes it as rows `relief`: one finish has one strength in all packs. Behind a lit pane without

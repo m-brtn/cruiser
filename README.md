@@ -1161,13 +1161,14 @@ python3 -B tools/assets/import_ships.py ../saltmarsh/Library/packs/bay-traffic -
 The second line takes any number of packs into a folder of its own. Configure with `-DCRUISER_SHIPS=<trial>` to see them in the game. Sisters
 share their hull and their maps. After a change of a hull, a lamp or a finish of a saloon bake her [light field](tools/assets/traffic_irradiance.py) again.
 
-The plan of the port says which kind of ship fits a berth, where the faces are and how deep the water is. [ShipBerths](src/sections/ShipBerths.h) puts a ship there by
+The plan of the port, by Saltwind's `Library/port_place_ships.py`, says which kind of ship fits a berth, where the faces are and how deep the water is. [ShipBerths](src/sections/ShipBerths.h) puts a ship there by
 her own length and beam. Rows between `call <berth>` and `call -` are there as long as she is: cars, gangways, hatch covers. Rows after `call !<berth>`
 are there without her. At the face of the excursion boats lies whoever comes first, she or a boat of the player.
 
 [ShipMotion](src/sections/ShipMotion.h) lets her heave, pitch and roll in the sea at her place. The period of roll follows from beam, draught and metacentric height
 by the formula of the [2008 IS Code](https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/MSCResolutions/MSC.267(85).pdf): 18 s for the liner, 14 s for the container ship, 6 s for a
-harbour tug. Waves shorter than she is long cancel along her hull. The damping at a berth is an estimate.
+harbour tug. Waves shorter than she is long cancel along her hull. The damping at a berth is an estimate. The open boats that lie afloat off the village are parts of the plan and rock
+by the same rule (`Site::launch`), each on the heading that the plan gives her, also at a buoy. The bow ramp of a landing craft stays on the landing while she stirs.
 
 [ShipLines](src/sections/ShipLines.h) makes her fast: head and stern lines at some 45 degrees, breast lines nearly square to the quay, springs nearly along it, as level as the
 quay allows. Each size of ship has her own number of lines. They bend over the edge of the quay, tighten as she moves off and hang as she comes
