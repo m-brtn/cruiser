@@ -623,11 +623,12 @@ ferry slips, a pier for small boats and the first streets behind them. There is 
 - [x] **More than one place from a plan.** The code takes the breakwaters of the yard as a second one.
 - [x] **Install the harbour of the yard**, with its flashing heads, the guest landing and the new entrance in `isles_yard_mooring`.
 - [ ] **Voyage to the yard.** `isles_yard_voyage` still takes the old approach, which the main arm now crosses. Lead it through the mouth of the harbour.
-- [ ] **Ways that do not go through:** from the boat shed to the foot of the slip, behind the water tank to its ladder, down to the boats at the west end of
-  the public road, and over the grass between the road and the footway of the ferry.
+- [ ] **Ways that do not go through:** from the boat shed to the foot of the slip, behind the water tank to its ladder, and down to the boats at the west end of
+  the public road.
 - [x] **Ships at the berths.** [Every large ship](README.md#large-ships) is a vessel that lies at a berth of the plan, with lines, lamps and what stands on the quay for her.
-- [ ] **Install the coasters** from Saltwind with their berths. The container ship, the liner, the tugs and the ferries lie at theirs.
-- [ ] **Berths for the fishing boats.** Nine fishing boats and pirogues are in the pack of the coasters and lie nowhere yet. Give the plan places at the pier, the village and its buoys.
+- [x] **Install the coasters** from Saltwind with their berths: the coaster, the crane barge, the landing craft and the pilot launch, each in two names.
+- [x] **Berths for the fishing boats.** Four decked boats at the small pier, five pirogues beside them and at the old jetty.
+- [ ] **Boats at buoys.** A line of a ship starts at a bollard, a cleat or the chocks of another ship. Let her lie at a buoy too, swinging with the wind.
 - [ ] **Bitts of the ships.** No pack names them, so the eyes of a tug's lines lie half a metre behind the chocks of the ship beside her.
 - [ ] **Gear that works.** Cranes, ramps, bow doors and launches have joints in Saltwind's packs. In the game they stand in one place for each state.
   Only the ramp of a landing craft follows the landing, without its wires.

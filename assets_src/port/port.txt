@@ -1805,6 +1805,15 @@ shipberth tug-1 tug -0.6 -50 -90 port 15 15 2.5 6 0 0
 shipberth tug-2 tug -0.6 -18 -90 port 15 15 2.5 6 0 0
 shipberth pilot pilot -1.75 -78.6 -90 port 8 8 0.46 6 0 0
 shipberth lip landing-craft -12.8 -140 90 bow 30 0 1.2 4.1 2 2
+shipberth fishing-1 fishing-boat -170.333 -56.168 -60.792 port 8.5 7.5 1.8 2 0 0
+shipberth fishing-2 fishing-boat -163.647 -44.21 -60.792 port 6 21.5 1.8 3 0 0
+shipberth fishing-3 fishing-boat -165.778 -56.423 -60.792 starboard 10.5 33 1.8 1.8 0 0
+shipberth fishing-4 fishing-boat -162.348 -57.768 -60.792 starboard 6 6 fishing-3 1.7 0 0
+shipberth pirogue-1 boat -173.914 -55.197 -60.792 port 5 5 fishing-1 1.8 0 0
+shipberth pirogue-2 boat -166.399 -41.755 -60.792 port 5 5 fishing-2 2.5 0 0
+shipberth pirogue-3 boat -109.356 -88.465 -72.2 port 18.3 5.3 1.2 1.5 0 0
+shipberth pirogue-4 boat -111.821 -88.619 -72.2 port 5 5 pirogue-3 1.5 0 0
+shipberth pirogue-5 boat -113.613 -86.678 -72.2 port 5 5 pirogue-4 1.5 0 0
 apart cargo-1 cargo-free
 wall 204 -50 266.96 -50 7.682 0.45
 wall 312 -50 400.144 -50 7.682 0.45
@@ -4685,7 +4694,7 @@ part port-town-lamp -150 13.8 -352 0 0.52 4.5 0.52 0 0.381 3256.5 village
 part port-lane-church -124 3 -315 0 28.248 11.264 103.62 0 1.7 4000 village
 part port-lane-mango 55 3 -342 0 365.651 11.37 125.204 0 1.7 4000 village
 part port-lane-upper -8 12 -391 0 244.1 3.051 58.047 0 1.7 4000 village
-part port-lane-west -272 7 -204 0 102.3 2.81 100.605 0 1.7 4000 village-west
+part port-lane-west -272 7 -204 0 103.073 2.81 100.605 0 1.7 4000 village-west
 part port-lane-bench -295 11 -216 0 75.319 4.92 54.902 0 1.7 4000 village-west
 part port-pitch 125 3 -340 0 80.589 2.902 44.698 0 1.7 4000 village
 part port-wires-road-1 -257 3 -181 0 197.252 10.198 146.753 0 0.8 600 road
@@ -4718,9 +4727,9 @@ part port-paving-south 310 2.5 -120 0 266 1.12 188 0 1.5 9000 stacks
 part port-paving-fill 330 2.5 -238 0 203.4 0.74 116.539 0 1.2 9000 fill
 part port-paving-forecourt 115 2.5 -270 0 238.917 1.859 52.192 0 1.2 9000 sheds
 part port-paving-ferry -42 2 -216 0 109.954 2.35 128.226 0 1.4 9000 ferry
-part port-road-west -520 3 40 0 380.107 0.635 295.793 0 1.1 9000 road
-part port-road-town -215 3 -190 0 315.695 2.344 205.338 0 1.2 9000 road
-part port-road-east 90 3 -302 0 380.765 1.124 62.671 0 1.2 9000 road
+part port-road-west -520 3 40 0 382.692 0.635 297.698 0 1.1 9000 road
+part port-road-town -215 3 -190 0 316.545 2.344 206.593 0 1.2 9000 road
+part port-road-east 90 3 -302 0 381.139 1.124 63.188 0 1.2 9000 road
 part port-paving-front -240 2.5 -110 0 312.2 1.254 192.5 0 1.4 9000 town
 part port-fence-bay 14.5 2.5 -243.5 -179.968 6.003 2.832 0.688 0 0.6 700 sheds 0.989 0.975 0.94
 part port-fence-bay 11.5 2.5 -243.5 -180.101 6.003 2.832 0.688 0 0.6 700 sheds 0.944 0.929 0.896
@@ -7986,10 +7995,12 @@ part port-plate-c4409 162.162 3.44 -5.766 272 0.46 0.055 0.01 0 0.25 70 quay
 part port-mobile-barrier 148.906 2.5 -9.814 12 2.399 0.985 0.638 0 0.245 1559.35 quay
 part port-mobile-barrier 152.486 2.5 -10.243 7 2.399 0.985 0.638 0 0.245 1559.35 quay
 part port-mobile-barrier 155.782 2.5 -11.128 14 2.399 0.985 0.638 0 0.245 1559.35 quay
+part port-heap-stone 152 2.5 -13 10 7.2 1.9 4.8 0 0.9 3000 quay
 body 166 3.8 -5.6 2.5 2.6 7.9 92 0
 body 148.906 2.995 -9.814 2.399 0.991 0.638 12 0
 body 152.486 2.995 -10.243 2.399 0.991 0.638 7 0
 body 155.782 2.995 -11.128 2.399 0.991 0.638 14 0
+body 152 3 -13 4.6 1 2.8 10 0
 call -
 call liner
 part port-tent -274.656 2.5 108.133 8 3.03 3.36 3.129 0 0.3 2184 liner

@@ -4,7 +4,10 @@ relief 0.18 Liner / Deck
 relief 0.5 Liner / Elevation glass
 relief 0.25 Liner / Plating
 relief 1.66 Port / Casting paint
+relief 1.2 Port / Coasters stone
+relief 1.81 Port / Gunmetal
 relief 1.72 Port / Rust
+relief 1.43 Port / Timber
 
 hull bay-24 catamaran 23.91 7.92 0.85 9.63 58 0 2.7 3 2.5 0.024
 part bay-24 spa - - 42 122 300 0 -3.96 -0.85 -11.95 3.96 9.63144 11.96266  0 0 0 0 0
@@ -157,6 +160,231 @@ lamp passage spa - 4.06 4.39064 30.15499 1 0.70838 0.33716 0.06524 beam 0 -0.811
 lamp passage spa - 4.06 4.39064 23.92501 1 0.70838 0.33716 0.06524 beam 0 -0.81153 0.5843 29 104
 lamp passage spa - 6.349 11.544 -17.863 1 0.70838 0.33716 0.037 beam 0 -1 0 14 104
 lamp stern spa - 0 8.6217 32.768 0.93011 0.95597 0.94731 0.105 round -180 135
+
+hull ship-calabash-trader-hull coaster 80 12.8 5.2 18.4 3802.9276 0.8 11.39049 0 0 0.05
+joint propeller - shaft 0 -3.27 34.55 0 0 -1 16 0 0 0
+joint rudder - helm 0 -2.8 36.35 0 1 0 35 0 0 0
+joint scanner - turn 0 13.66 19.95 0 -1 0 24 0 0 0
+part ship-calabash-trader-hull spa - - 50 170 600 0 -6.73 -5.2 -40.03191 6.73 18.40029 40.2796  0 0 0 0 0
+part ship-calabash-trader-hull-stowed sa - - 50 170 600 0 -4.35 2.52213 -25.19 5.415 16.17009 29.65  0 0 0 0 0
+part ship-calabash-trader-hull-working p - - 50 170 600 0 -6.33384 0.7 -24.38765 12.31308 21.95654 30.4  0 0 0 0 0
+part ship-coaster-propeller spa propeller - 7.1 25.1 81.9 70 -1.35969 -4.62969 33.5 1.35969 -1.91031 35.30625  0 0 0 0 0
+part ship-coaster-rudder spa rudder - 9.8 34.6 113 0 -0.20856 -4.65 35.748 0.20856 0 37.898  0 0 0 0 0
+box 0 -0.55 -36.9 2.57119 9.3 3.8 0 0 spa
+box 0 -0.55 -32.5 7.09552 9.3 5 0 0 spa
+box 0 -0.83659 -26.5 10.72102 8.72681 7 0 0 spa
+box 0 -1.19876 -4.4 12.71731 8.00247 37.2 0 0 spa
+box 0 -0.61745 22.1 12.67169 9.16509 15.8 0 0 spa
+box 0 -0.56222 33 10.4897 9.27556 6 0 0 spa
+box 0 -0.55 37.8 7.02637 9.3 3.6 0 0 spa
+box 0 2.25 -17 8.2 1.5 15 0 0 spa
+box 0 2.25 5 8.2 1.5 15 0 0 spa
+box 0 2.8 -5.9 4.4 2.6 4.4 0 0 spa
+box 0 5.075 23.8 9.3 2.45 15.6 0 0 spa
+box 0 7.45 21.45 7.8 2.5 9.1 0 0 spa
+box 0 9.2 18.45 12.5 1.2 2.7 0 0 spa
+box 0 9.85 19.5 6.6 2.5 4.4 0 0 spa
+box 0 10.15 29.4 2.1 4.7 3.6 0 0 spa
+box 0 7.05 29.4 4 1.5 5 0 0 spa
+box 0 11.05 -6 0.6 14.1 0.6 0 0 spa
+box 0 8.75 -32.5 0.32 9.9 0.32 0 0 spa
+box 0 14.55 20.6 0.32 6.9 0.32 0 0 spa
+box -2.3 4.35 1.25 2.6 2.7 6.1 0 0 spa
+lead 3.53882 4.85 -37 0.7749 0 -0.6321 starboard head 2
+lead 5.83997 4.55 -31.8 0.9648 0 -0.2632 starboard breast 2
+lead 6.35611 2.95 -26.4 0.9981 0 -0.062 starboard spring 2
+lead 6.41 2.2 10.6 1 0 0 starboard spring 2
+lead 6.02711 4.13 34 0.989 0 0.1478 starboard breast 2
+lead -3.53882 4.85 -37 -0.7749 0 -0.6321 port head 2
+lead -5.83997 4.55 -31.8 -0.9648 0 -0.2632 port breast 2
+lead -6.35611 2.95 -26.4 -0.9981 0 -0.062 port spring 2
+lead -6.41 2.2 10.6 -1 0 0 port spring 2
+lead -6.02711 4.13 34 -0.989 0 0.1478 port breast 2
+lead -2.9 4.13 39.95 0 0 1 stern stern 2
+lead 2.9 4.13 39.95 0 0 1 stern stern 2
+lamp anchor spa - 0 7.65 40.15 0.93011 0.95597 0.94731 0.12 round 0 360
+lamp anchor spa - 0 13.98 -32.5 0.93011 0.95597 0.94731 0.12 round 0 360
+lamp passage spa - -3.91 8.4 23.4 1 0.70838 0.33716 0.085 beam -0.6606 -0.7507 0 25 104
+lamp passage spa - 3.91 8.4 23.4 1 0.70838 0.33716 0.085 beam 0.6606 -0.7507 0 25 104
+lamp deck spa - -2.9 11.5 16.8 1 0.87137 0.64448 0.167 beam -0.1988 -0.5726 -0.7953 300 110
+lamp deck spa - 2.9 11.5 16.8 1 0.87137 0.64448 0.167 beam 0.1988 -0.5726 -0.7953 300 110
+lamp deck spa - -1.75 15.8 -6.22 1 0.87137 0.64448 0.167 beam -0.1015 -0.8455 -0.5242 300 110
+lamp deck spa - 1.75 15.8 -6.22 1 0.87137 0.64448 0.167 beam 0.1015 -0.8455 -0.5242 300 110
+lamp deck spa - -1.75 15.8 -5.78 1 0.87137 0.64448 0.167 beam -0.1015 -0.8455 0.5242 300 110
+lamp deck spa - 1.75 15.8 -5.78 1 0.87137 0.64448 0.167 beam 0.1015 -0.8455 0.5242 300 110
+lamp gangway spa - 4.71 6.02 29.5 1 0.70838 0.33716 0.1 beam 0.8 -0.6 0 60 104
+lamp passage spa - 0 3.73 -8.15 1 0.70838 0.33716 0.085 beam 0 -0.7507 -0.6606 25 104
+lamp passage spa - 0 3.73 -3.65 1 0.70838 0.33716 0.085 beam 0 -0.7507 0.6606 25 104
+lamp masthead spa - 0 18.02 20.25 0.93011 0.95597 0.94731 0.14 round 0 225
+lamp masthead spa - 0 13.5 -32.85 0.93011 0.95597 0.94731 0.14 round 0 225
+lamp passage spa - -4.71 6.02 17 1 0.70838 0.33716 0.085 beam -0.6606 -0.7507 0 25 104
+lamp passage spa - -4.71 6.02 21.4 1 0.70838 0.33716 0.085 beam -0.6606 -0.7507 0 25 104
+lamp passage spa - -4.71 6.02 25.9 1 0.70838 0.33716 0.085 beam -0.6606 -0.7507 0 25 104
+lamp passage spa - -4.71 6.02 30.9 1 0.70838 0.33716 0.085 beam -0.6606 -0.7507 0 25 104
+lamp passage spa - 4.71 6.02 17 1 0.70838 0.33716 0.085 beam 0.6606 -0.7507 0 25 104
+lamp passage spa - 4.71 6.02 21.4 1 0.70838 0.33716 0.085 beam 0.6606 -0.7507 0 25 104
+lamp passage spa - 4.71 6.02 25.9 1 0.70838 0.33716 0.085 beam 0.6606 -0.7507 0 25 104
+lamp passage spa - 4.71 6.02 30.9 1 0.70838 0.33716 0.085 beam 0.6606 -0.7507 0 25 104
+lamp passage spa - 0.2 6 31.66 1 0.70838 0.33716 0.085 beam 0 -0.7507 0.6606 25 104
+lamp port spa - -6.4 9.42 17.5 0.9911 0.0137 0.00605 0.13 round -56.25 112.5
+lamp starboard spa - 6.4 9.42 17.5 0.01096 0.88792 0.2384 0.13 round 56.25 112.5
+lamp stern spa - 0 5.35 39.98 0.93011 0.95597 0.94731 0.13 round -180 135
+
+hull ship-quarryman-hull barge 36.6 12.2 1.5 9 631.0638 7.2307 4.93925 0 0 0.045
+joint crane - turn 0 0.87 3.2 0 1 0 0 0 0 0
+part ship-quarryman-hull spa - - 35 120 400 0 -6.51 -1.5 -18.41 6.51 6.19 18.41  0 0 0 0 0
+part ship-quarryman-hull-stowed sa - - 35 120 400 0 -1.99 1.95305 -25.10994 1.69111 8.48127 8.08  0 0 0 0 0
+part ship-quarryman-hull-working p - - 35 120 400 0 -5.14147 0.69294 -3.3 16.92942 25.90957 6.01068  0 0 0 0 0
+box 0 -0.435 0 12.4 2.13 27.4 0 0 spa
+box 0 -0.135 -15.2 12.4 1.53 3 0 0 spa
+box 0 0.265 -17.5 12.4 0.73 1.6 0 0 spa
+box 0 -0.135 15.2 12.4 1.53 3 0 0 spa
+box 0 0.265 17.5 12.4 0.73 1.6 0 0 spa
+box 0 1.38 -8.05 8.4 1.5 7.9 0 0 spa
+box 0 1.355 3.2 5 1.45 6.4 0 0 spa
+box -3.9 2.005 13.1 2.6 2.75 6.2 0 0 spa
+box 4.55 1.005 9.3 1.3 0.75 5.6 0 0 spa
+box 2.85 0.98 13.1 1.3 0.7 9.2 0 0 spa
+box -4.4 1.005 1.8 1.6 0.75 8.2 0 0 spa
+box 0 3.195 4.8 3.4 2.15 6.6 0 0 sa
+box 0 5.32134 -11.27497 1.25 1.2 27.4 0 11.5 sa
+box 8.25873 14.07979 1.14087 1.25 1.2 27.4 -76 57 p
+box -1.55247 3.17 3.58708 3.4 2.15 6.6 -76 0 p
+lead 6.2 0.69 -16.2 1 0 0 starboard head 2
+lead 6.2 0.69 -6.7 1 0 0 starboard spring 2
+lead 6.2 0.69 6.9 1 0 0 starboard spring 2
+lead 6.2 0.69 16.2 1 0 0 starboard stern 2
+lead -6.2 0.69 -16.2 -1 0 0 port head 2
+lead -6.2 0.69 -6.7 -1 0 0 port spring 2
+lead -6.2 0.69 6.9 -1 0 0 port spring 2
+lead -6.2 0.69 16.2 -1 0 0 port stern 2
+lamp anchor spa - -2.55 6.05 15.6 0.93011 0.95597 0.94731 0.1 round 0 360
+lamp port spa - -5.6 2.01 -17.4 0.9911 0.0137 0.00605 0.085 round -56.25 112.5
+lamp starboard spa - 5.6 2.01 -17.4 0.01096 0.88792 0.2384 0.085 round 56.25 112.5
+lamp stern spa - 0 2.01 17.6 0.93011 0.95597 0.94731 0.085 round -180 135
+lamp passage spa - -2.62 3.01 14.3 1 0.70838 0.33716 0.085 beam 0.6606 -0.7507 0 25 104
+lamp deck spa - -2.45 5.33 15.5 1 0.87137 0.64448 0.153 beam 0.3925 -0.5888 -0.7066 250 110
+lamp deck p - 0.7277 4.3 3.0186 1 0.87137 0.64448 0.143 beam 0.8247 -0.5269 -0.2056 250 110
+
+hull ship-sea-almond-hull landing-craft 22.3 6.4 1.2 8.6 144.598 1.7751 4.66988 0 0 0.032
+joint ramp - turn 0 1.09 -10.93 1 0 0 0 64 0 64
+part ship-sea-almond-hull spa - - 30 105 340 0 -3.53 -1.206 -11.19 3.53 9.15027 11.665  0 0 0 0 0
+part ship-sea-almond-hull-stowed sa - - 30 105 340 0 -2.564 1.15 -12.45677 2.5668 4.43306 4.45038  0 0 0 0 0
+part ship-sea-almond-hull-working p - - 30 105 340 306 -2.564 1.16751 -14.59077 2.5668 3.2745 4.45038  0 0 0 0 0
+part ship-sea-almond-hull-3 spa ramp - 9.9 34.8 113.4 102.1 -2.34 0.69 -15.46 2.34 1.25 -10.855  0 0 0 0 0
+box 0 -0.025 2 6.6 2.35 18.3 0 0 spa
+box 0 0.125 -8.35 6.3 2.05 2.4 0 0 spa
+box 0 0.625 -10.35 5.8 1.05 1.6 0 0 spa
+box -3.075 1.75 -2.925 0.45 1.2 13.95 0 0 spa
+box 3.075 1.75 -2.925 0.45 1.2 13.95 0 0 spa
+box -2.485 2.275 -10.5 0.47 2.25 1.3 0 0 spa
+box 2.485 2.275 -10.5 0.47 2.25 1.3 0 0 spa
+box 0 2.375 7.1 4.7 2.45 4.7 0 0 spa
+box 0 4.7 6.75 3.4 2.2 3 0 0 spa
+box 0 1.525 10.45 5.8 0.75 1.4 0 0 spa
+box 0 2.9775 -11.8506 4.5 0.4 4.3 0 64 sa
+box 0 0.93 -13.13 4.5 0.32 4.4 0 0 p
+lead 2.96293 2.44 -8.25 1 0 0 starboard head 1
+lead 3.1 1.9 10.15 1 0 0 starboard stern 1
+lead -2.96293 2.44 -8.25 -1 0 0 port head 1
+lead -3.1 1.9 10.15 -1 0 0 port stern 1
+lead -2.7 1.9 11.15 0 0 1 stern any 1
+lead 2.7 1.9 11.15 0 0 1 stern any 1
+lamp anchor spa - 0 8.52 7.3 0.93011 0.95597 0.94731 0.1 round 0 360
+lamp masthead spa - 0 7.75 7.03 0.93011 0.95597 0.94731 0.1 round 0 225
+lamp passage spa - -2.42 3.18 8.35 1 0.70838 0.33716 0.07 beam -0.507 -0.8619 0 25 104
+lamp passage spa - 2.42 3.18 8.35 1 0.70838 0.33716 0.07 beam 0.507 -0.8619 0 25 104
+lamp port spa - -2.02 5.52 5.85 0.9911 0.0137 0.00605 0.095 round -56.25 112.5
+lamp starboard spa - 2.02 5.52 5.85 0.01096 0.88792 0.2384 0.095 round 56.25 112.5
+lamp stern spa - 0 2.25 11.19 0.93011 0.95597 0.94731 0.085 round -180 135
+lamp deck spa - 0 4.48 9.45 1 0.87137 0.64448 0.118 beam 0 -0.7526 0.6585 120 110
+lamp deck spa - -1.35 6.11 5 1 0.87137 0.64448 0.143 beam -0.0884 -0.4595 -0.8837 250 110
+lamp deck spa - 1.35 6.11 5 1 0.87137 0.64448 0.143 beam 0.0884 -0.4595 -0.8837 250 110
+
+hull ship-leadsman-hull pilot 13.9 4.45 1.5 7.35 19.8373 1.6812 3.05969 0 0 0.022
+part ship-leadsman-hull spa - - 22 75 240 0 -2.62534 -1.49618 -7.09575 2.62534 7.348 7.3  0 0 0 0 0
+box 0 0.42551 -6 1.27243 2.45103 0.9 0 0 spa
+box 0 0.37605 -4.85 2.35723 2.35211 1.4 0 0 spa
+box 0 0.30635 -3.05 3.41657 2.21271 2.2 0 0 spa
+box 0 0.22071 0.3 4.00169 2.04141 4.5 0 0 spa
+box 0 0.1762 4.75 3.92551 1.95241 4.4 0 0 spa
+box 0 1.7 1 3 1.4 4.9 0 0 spa
+box 0 2.925 1.4 2.8 1.05 4.5 0 0 spa
+box 0 1.3 -2.35 2.2 0.6 2.2 0 0 spa
+box 0 4.85 1.6 0.7 2.9 0.5 0 0 spa
+lead 0.62 1.52499 -5.6 1 0 0 starboard head 1
+lead 1.9 1.25 -1.95 1 0 0 starboard spring 1
+lead 1.75 1.05103 6.25 1 0 0 starboard stern 1
+lead -0.62 1.52499 -5.6 -1 0 0 port head 1
+lead -1.9 1.25 -1.95 -1 0 0 port spring 1
+lead -1.75 1.05103 6.25 -1 0 0 port stern 1
+lamp passage spa - 0.55 2.98 3.45 1 0.70838 0.33716 0.055 beam 0 -0.9138 0.4061 18 104
+lamp deck spa - -1.36 3.68 3.3 1 0.87137 0.64448 0.102 beam 0.2368 -0.7103 0.6629 120 110
+lamp anchor spa - 0 7.25 1.6 0.93011 0.95597 0.94731 0.07 round 0 360
+lamp deck spa - 0.55 3.72 -0.05 1 0.87137 0.64448 0.102 beam 0 -0.4819 -0.8762 150 110
+lamp masthead spa - 0 4.32 1.27 0.93011 0.95597 0.94731 0.07 round 0 225
+lamp signal spa - 0 5.05 1.6 1 0.01764 0.00913 0.07 round 0 360
+lamp signal spa - 0 6.15 1.6 1 1 1 0.07 round 0 360
+lamp port spa - -1.44 3.12 -0.23 0.9911 0.0137 0.00605 0.065 round -56.25 112.5
+lamp starboard spa - 1.44 3.12 -0.23 0.01096 0.88792 0.2384 0.065 round 56.25 112.5
+lamp stern spa - 0 3.05 3.5 0.93011 0.95597 0.94731 0.065 round -180 135
+
+hull ship-sweet-ivy-hull fishing-boat 9.6 3.05 1.2 4.15 10.7864 0.4933 3.78411 0 0 0.018
+part ship-sweet-ivy-hull spa - - 17 58 185 0 -1.71 -1.19999 -4.90928 1.75 4.23968 5.3  0 0 0 0 0
+box 0 0.28526 -4.15 0.80699 2.40779 0.7 0 0 spa
+box 0 0.19323 -3.2 1.85596 2.22373 1.2 0 0 spa
+box 0 0.03489 0.05 2.74266 1.90704 5.3 0 0 spa
+box 0 0.01989 3.75 2.06482 1.87704 2.1 0 0 spa
+box 0 1.575 1.65 1.7 2.05 1.9 0 0 spa
+box 0 1 3.775 1.9 0.9 1.15 0 0 spa
+box 0 3.3 0.46 0.32 1.5 0.32 0 0 spa
+lead 0.79565 1.45892 -3.85 1 0 0 starboard head 1
+lead 1.14828 1.04418 4.5 1 0 0 starboard stern 1
+lead -0.79565 1.45892 -3.85 -1 0 0 port head 1
+lead -1.14828 1.04418 4.5 -1 0 0 port stern 1
+lamp anchor spa - 0 4.1697 0.54 0.93011 0.95597 0.94731 0.05 round 0 360
+lamp deck spa - -0.45 2.7297 2.66 1 0.87137 0.64448 0.081 beam 0 -0.7071 0.7071 60 110
+lamp masthead spa - 0 3.8097 0.44 0.93011 0.95597 0.94731 0.05 round 0 225
+lamp port spa - -0.9 2.3097 0.92 0.9911 0.0137 0.00605 0.05 round -56.25 112.5
+lamp starboard spa - 0.9 2.3097 0.92 0.01096 0.88792 0.2384 0.05 round 56.25 112.5
+lamp stern spa - 0.6 2.4097 2.72 0.93011 0.95597 0.94731 0.05 round -180 135
+
+hull ship-blue-runner-hull fishing-boat 11.2 3.35 1.06 4.5 9.7981 1.2305 2.71365 0 0 0.02
+part ship-blue-runner-hull spa - - 18 62 200 0 -2.02 -1.05509 -5.64199 2.02 5.35512 5.6137  0 0 0 0 0
+box 0 0.4688 -4.95 0.74825 2.41443 0.7 0 0 spa
+box 0 0.37234 -3.9 1.6484 2.22151 1.4 0 0 spa
+box 0 0.13758 -0.4 2.84727 1.75199 5.6 0 0 spa
+box 0 0.02748 4 3.05311 1.53178 3.2 0 0 spa
+box 0 1.9 -1.75 2.2 2.3 2.7 0 0 spa
+box 0 1.15 0.7 1.3 1.2 1 0 0 spa
+box 0 2.56 2.35 2.7 0.32 2.1 0 0 spa
+lead 0.85864 1.68638 -4.82 1 0 0 starboard head 1
+lead 1.56314 0.81601 5.1 1 0 0 starboard stern 1
+lead -0.85864 1.68638 -4.82 -1 0 0 port head 1
+lead -1.56314 0.81601 5.1 -1 0 0 port stern 1
+lamp anchor spa - 0 4.6746 -1.25 0.93011 0.95597 0.94731 0.05 round 0 360
+lamp deck spa - -0.55 3.1946 -0.4 1 0.87137 0.64448 0.088 beam 0 -0.6644 0.7474 100 110
+lamp masthead spa - 0 4.1546 -1.35 0.93011 0.95597 0.94731 0.05 round 0 225
+lamp port spa - -1.16 2.7546 -2.55 0.9911 0.0137 0.00605 0.05 round -56.25 112.5
+lamp starboard spa - 1.16 2.7546 -2.55 0.01096 0.88792 0.2384 0.05 round 56.25 112.5
+lamp stern spa - 0 2.8346 -0.26 0.93011 0.95597 0.94731 0.05 round -180 135
+
+hull ship-no-hurry-hull boat 8.6 1.95 0.6 2.1 1.7601 0.5695 2.55242 0 0 0.014
+part ship-no-hurry-hull spa - - 14 48 150 0 -1.00006 -0.6002 -4.3663 1.17 2.109 4.8492  0 0 0 0 0
+box 0 0.42847 -3.525 0.45144 1.53686 0.85 0 0 spa
+box 0 0.3124 -2.4 1.0588 1.30471 1.4 0 0 spa
+box 0 0.19144 0.25 1.66856 1.0628 3.9 0 0 spa
+box 0 0.16502 3.25 1.6187 1.00996 2.1 0 0 spa
+box 0 0.52 4.575 0.4 1.56 0.55 0 0 spa
+lead 0.35988 1.28408 -3.75 1 0 0 starboard head 1
+lead 0.81693 0.705 3.8 1 0 0 starboard stern 1
+lead -0.35988 1.28408 -3.75 -1 0 0 port head 1
+lead -0.81693 0.705 3.8 -1 0 0 port stern 1
+lamp anchor spa - -0.7 2.06 4.04 0.93011 0.95597 0.94731 0.035 round 0 360
+lamp port spa - -0.1 1.3112 -3.88 0.9911 0.0137 0.00605 0.035 round -56.25 112.5
+lamp starboard spa - 0.1 1.3112 -3.88 0.01096 0.88792 0.2384 0.035 round 56.25 112.5
+lamp masthead spa - -0.7 1.96 4.03 0.93011 0.95597 0.94731 0.035 round 0 225
+lamp stern spa - -0.7 1.96 4.06 0.93011 0.95597 0.94731 0.035 round -180 135
 
 hull ship-bay-tern-hull feeder 159.7 24.5 8.6 40.5 22930 1.7 14 0 0 0.064
 joint rudder - helm 0 -1.4 72.45 0 1 0 35 0 0 0
@@ -749,6 +977,81 @@ part ro-ro-crag spa - - 110 340 840 0 -8.1695 -3.3 -33.33438 8.1695 25.35711 33.
 
 ship ro-ro-shoal ro-ro-67 North Shoal
 part ro-ro-shoal spa - - 110 340 840 0 -8.1695 -3.3 -33.33438 8.1695 25.35711 33.7  0 0 0 0 0
+
+ship ship-calabash-trader ship-calabash-trader-hull Calabash Trader
+part ship-calabash-trader spa - - 50 170 600 0 -6.73 -5.2 -40.03191 6.73 18.40029 40.2796  0 0 0 0 0
+part ship-calabash-trader-stowed sa - - 50 170 600 0 -4.35 2.52213 -25.19 5.415 16.17009 29.65  0 0 0 0 0
+part ship-calabash-trader-working p - - 50 170 600 0 -6.33384 0.7 -24.38765 12.31308 21.95654 30.4  0 0 0 0 0
+part ship-coaster-scanner spa scanner - 6.1 21.5 70.1 63.1 -1.05 13.48 19.85489 1.05 13.74 20.0451  0 0 0 0 0
+far ship-calabash-trader-sea sa 170 600 100000 1000000 -6.73 -5.2 -40.03191 6.73 18.40029 40.2796
+far ship-calabash-trader-port p 170 600 100000 1000000 -6.73 -5.2 -40.03191 12.31308 21.95654 40.2796
+
+ship ship-lady-ottoline ship-calabash-trader-hull Lady Ottoline
+part ship-lady-ottoline spa - - 50 170 600 0 -6.73 -5.2 -40.03191 6.73 18.40029 40.2796  0 0 0 0 0
+part ship-lady-ottoline-stowed sa - - 50 170 600 0 -4.35 2.52213 -25.19 5.415 16.17009 29.65  0 0 0 0 0
+part ship-lady-ottoline-working p - - 50 170 600 0 -6.33384 0.7 -24.38765 12.31308 21.95654 30.4  0 0 0 0 0
+part ship-coaster-scanner-ottoline spa scanner - 6.1 21.5 70.1 63.1 -1.05 13.48 19.85489 1.05 13.74 20.0451  0 0 0 0 0
+far ship-lady-ottoline-sea sa 170 600 100000 1000000 -6.73 -5.2 -40.03191 6.73 18.40029 40.2796
+far ship-lady-ottoline-port p 170 600 100000 1000000 -6.73 -5.2 -40.03191 12.31308 21.95654 40.2796
+
+ship ship-quarryman ship-quarryman-hull Quarryman
+part ship-quarryman spa - - 35 120 400 0 -6.51 -1.5 -18.41 6.51 6.19 18.41  0 0 0 0 0
+part ship-quarryman-stowed sa - - 35 120 400 0 -1.99 1.95305 -25.10994 1.69111 8.48127 8.08  0 0 0 0 0
+part ship-quarryman-working p - - 35 120 400 0 -5.14147 0.69294 -3.3 16.92942 25.90957 6.01068  0 0 0 0 0
+far ship-quarryman-sea sa 120 400 100000 1000000 -6.51 -1.5 -25.10994 6.51 8.48127 18.41
+far ship-quarryman-port p 120 400 100000 1000000 -6.51 -1.5 -18.41 16.92942 25.90957 18.41
+
+ship ship-coral-mason ship-quarryman-hull Coral Mason
+part ship-coral-mason spa - - 35 120 400 0 -6.51 -1.5 -18.41 6.51 6.19 18.41  0 0 0 0 0
+part ship-coral-mason-stowed sa - - 35 120 400 0 -1.99 1.95305 -25.10994 1.69111 8.48127 8.08  0 0 0 0 0
+part ship-coral-mason-working p - - 35 120 400 0 -5.14147 0.69294 -3.3 16.92942 25.90957 6.01068  0 0 0 0 0
+far ship-coral-mason-sea sa 120 400 100000 1000000 -6.51 -1.5 -25.10994 6.51 8.48127 18.41
+far ship-coral-mason-port p 120 400 100000 1000000 -6.51 -1.5 -18.41 16.92942 25.90957 18.41
+
+ship ship-sea-almond ship-sea-almond-hull Sea Almond
+part ship-sea-almond spa - - 30 105 340 0 -3.53 -1.206 -11.19 3.53 9.15027 11.665  0 0 0 0 0
+part ship-craft-ramp-port spa ramp - 9.9 34.8 113.4 0 -2.34 0.69 -15.46 2.34 1.25 -10.855  0 0 0 0 0
+far ship-sea-almond-sea sa 105 340 100000 1000000 -3.53 -1.206 -12.45677 3.53 9.15027 11.665
+far ship-sea-almond-port p 105 340 100000 1000000 -3.53 -1.206 -14.59077 3.53 9.15027 11.665
+
+ship ship-turtle-grass ship-sea-almond-hull Turtle Grass
+part ship-turtle-grass spa - - 30 105 340 0 -3.53 -1.206 -11.19 3.53 9.15027 11.665  0 0 0 0 0
+part ship-craft-ramp-port-turtle-grass spa ramp - 9.9 34.8 113.4 0 -2.34 0.69 -15.46 2.34 1.25 -10.855  0 0 0 0 0
+far ship-turtle-grass-sea sa 105 340 100000 1000000 -3.53 -1.206 -12.45677 3.53 9.15027 11.665
+far ship-turtle-grass-port p 105 340 100000 1000000 -3.53 -1.206 -14.59077 3.53 9.15027 11.665
+
+ship ship-leadsman ship-leadsman-hull Leadsman
+part ship-leadsman spa - - 22 75 240 0 -2.62534 -1.49618 -7.09575 2.62534 7.348 7.3  0 0 0 0 0
+
+ship ship-daymark ship-leadsman-hull Daymark
+part ship-daymark spa - - 22 75 240 0 -2.62534 -1.49618 -7.09575 2.62534 7.348 7.3  0 0 0 0 0
+
+ship ship-sweet-ivy ship-sweet-ivy-hull Sweet Ivy
+part ship-sweet-ivy spa - - 17 58 185 0 -1.71 -1.19999 -4.90928 1.75 4.23968 5.3  0 0 0 0 0
+
+ship ship-patience ship-sweet-ivy-hull Patience
+part ship-patience spa - - 17 58 185 0 -1.71 -1.19999 -4.90928 1.75 4.23968 5.3  0 0 0 0 0
+
+ship ship-blue-runner ship-blue-runner-hull Blue Runner
+part ship-blue-runner spa - - 18 62 200 0 -2.02 -1.05509 -5.64199 2.02 5.35512 5.6137  0 0 0 0 0
+
+ship ship-long-patience ship-blue-runner-hull Long Patience
+part ship-long-patience spa - - 18 62 200 0 -2.02 -1.05509 -5.64199 2.02 5.35512 5.6137  0 0 0 0 0
+
+ship ship-no-hurry ship-no-hurry-hull No Hurry
+part ship-no-hurry spa - - 14 48 150 0 -1.00006 -0.6002 -4.3663 1.17 2.109 4.8492  0 0 0 0 0
+
+ship ship-sugar-apple ship-no-hurry-hull Sugar Apple
+part ship-sugar-apple spa - - 14 48 150 0 -1.00006 -0.6002 -4.3663 1.17 2.109 4.8492  0 0 0 0 0
+
+ship ship-second-wind ship-no-hurry-hull Second Wind
+part ship-second-wind spa - - 14 48 150 0 -1.00006 -0.6002 -4.3663 1.17 2.109 4.8492  0 0 0 0 0
+
+ship ship-little-rain ship-no-hurry-hull Little Rain
+part ship-little-rain spa - - 14 48 150 0 -1.00006 -0.6002 -4.3663 1.17 2.109 4.8492  0 0 0 0 0
+
+ship ship-grunt ship-no-hurry-hull Grunt
+part ship-grunt spa - - 14 48 150 0 -1.00006 -0.6002 -4.3663 1.17 2.109 4.8492  0 0 0 0 0
 
 ship ship-bay-tern ship-bay-tern-hull Bay Tern
 part ship-bay-tern spa - - 45.9 161.5 527 0 -12.4 -8.604 -80.14065 12.4 40.5 79.88  0 0 0 0 0

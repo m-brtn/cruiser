@@ -608,6 +608,10 @@ set(port_models
     port/port-harbour-house-lod1.glb
     port/port-harbour-house-lod2.glb
     port/port-harbour-house-lod3.glb
+    port/port-heap-stone-lod0.glb
+    port/port-heap-stone-lod1.glb
+    port/port-heap-stone-lod2.glb
+    port/port-heap-stone-lod3.glb
     port/port-hose-cabinet-lod0.glb
     port/port-hose-cabinet-lod1.glb
     port/port-hose-cabinet-lod2.glb

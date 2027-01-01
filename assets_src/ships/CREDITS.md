@@ -19,10 +19,13 @@ with the packs.
 | Quarryman, Coral Mason | pack `saltbay-ships-coasters`, flat barge of 37 m | general cargo quay, when no coaster is in |
 | Sea Almond, Turtle Grass | pack `saltbay-ships-coasters`, landing craft of 22 m | landing of the ferries |
 | Leadsman, Daymark | pack `saltbay-ships-coasters`, pilot launch of 14 m | pilot berth of the port |
-| Sweet Ivy, Patience, Blue Runner, Long Patience, five pirogues | pack `saltbay-ships-coasters`, fishing boats of 8 to 13 m | no berth yet |
+| Sweet Ivy, Patience, Blue Runner, Long Patience, five pirogues | pack `saltbay-ships-coasters`, fishing boats of 8 to 11 m | small pier, old jetty |
 
 The importer takes the packs that Saltwind has published. A ship without her pack is not
 in `ships.txt`, and her berth stays empty. Of two sisters at one berth one lies there.
+
+The stone on the barge, and its heap on the quay in `assets_src/port`, is cut by Saltwind's `Library/quarry_stone.py` from
+[Rock Face 03](https://polyhaven.com/a/rock_face_03) by Dario Barresi and Rico Cilliers, CC0.
 
 Sisters share the hull (`bay-24`, `ro-ro-67`). What differs between them, the enamel
 and the lettering, is a model of its own (`bay-vesper`, `ro-ro-crag`). All four authored

@@ -177,6 +177,7 @@ void ships(const SitePlan& plan, const bay::ShipPlan& fleet, const Survey& s) {
     };
     const auto wharves = plan.wharves();
     std::set<std::string> shared;
+    std::set<std::pair<std::string, std::string>> faces; // of a ship and of the boats
     std::vector<std::pair<std::string, Plate>> lying;
     for (const auto& b : plan.shipBerths) {
         const bay::ShipPlan::Hull* largest = nullptr;
@@ -202,11 +203,15 @@ void ships(const SitePlan& plan, const bay::ShipPlan& fleet, const Survey& s) {
                 // A boat of four metres beam beside the edge of the quay. Its bow follows the bearing.
                 const Plate boat{plan.frame.world(own.at) + 2.f * out, {2.f, .5f * own.length}, -a};
                 if (!place.meets(boat, 1.f)) continue;
-                // At the same face lies whoever comes first: Ships::dock and the mooring of the player look at each other.
+                // At the same face lies whoever comes first: Ships::dock and the mooring of the player look at each other. Who is fast to the
+                // ship at that face comes and goes with her.
                 const glm::vec2 off = place.at - plan.frame.world(own.at), right(std::cos(place.yaw), -std::sin(place.yaw));
-                const bool same = std::abs(glm::dot(out, right)) > .999f && std::abs(glm::dot(off, out) - place.half.x) < 1.5f;
+                const bool guest = b.beside >= 0 && faces.contains({plan.shipBerths[std::size_t(b.beside)].name, own.name});
+                const bool same = std::abs(glm::dot(out, right)) > .999f && (guest || std::abs(glm::dot(off, out) - place.half.x) < 1.5f);
                 check(same, (h.id + " at " + b.name + " leaves the berth " + own.name + " free").c_str());
-                if (same) std::printf("berth %-12s one face with %s of the boats\n", b.name.c_str(), own.name.c_str()), shared.insert(own.name);
+                if (!same) continue;
+                std::printf("berth %-12s one face with %s of the boats\n", b.name.c_str(), own.name.c_str());
+                shared.insert(own.name), faces.insert({b.name, own.name});
             }
         }
         if (!largest) continue;
