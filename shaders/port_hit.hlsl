@@ -12,7 +12,7 @@ QuenchSurface portHit(QuenchSurfaceInput i) {
         s.roughness = quenchMaterial.surface.x;
         s.metallic = quenchMaterial.surface.y;
     }
-    // Hits have room for 64 pictures. A scan that came too late is as dark as most of the others (estimate).
+    // A scan that is still loading, or that found no room among the pictures of the hits, is as dark as most of the others (estimate).
     if (!quenchHasTexture(0) && all(quenchMaterial.baseColor.rgb > .95)) s.albedo *= .3;
     if (i.custom.x < .5) return s;
     if (kind == 7.) s.emissive = 11. * i.color.rgb; // a lens, as in port.hlsl

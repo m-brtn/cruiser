@@ -22,7 +22,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 5594fcff24638baab282fad246219f71b82d2290) # Quench 0.47.2 with the lee of a coast, branch wave-shelter-game
+    GIT_TAG 7e3e787124af4052b7b188dfc131527821d54e7d) # Quench 0.47.2 with lee, surf and room for the textures of ray hits
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen

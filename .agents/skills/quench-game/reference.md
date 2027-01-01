@@ -161,6 +161,10 @@ private:
   game's own views switch rays off and on. `RenderStats::rayMemoryBytes` is what is held. Set
   `InstanceDesc::rayTraced = false` for what rays cannot meet as it is drawn (quads that a vertex shader spreads out
   of points): its mesh then takes no memory for them. It casts no traced shadow and shows in no traced reflection.
+- **Textures of ray hits.** `RenderSettings::rayHitTextures` (64) is the room for material textures in each of two
+  arrays, colors and glow, and roughness, metal and relief. In a scene that logs "material textures wanted in render
+  hit" raise it to what `RenderStats::hitColorTexturesWanted` and `hitDataTexturesWanted` reach, when the scene is
+  loaded. Without room a hit has its material's plain values: a white base color then shows white in mirrors.
 - **Glossy paint and glass.** `MaterialDesc::clearCoat` (1 for lacquer or a pane), `clearCoatRoughness` (.03 to .1)
   and `clearCoatReflectance` (.04, a pane .08) add a reflecting layer over the material. A clear pane is an
   alpha-blended material of low opacity with a coat. A glTF's clear coat is cooked into the model.
@@ -852,6 +856,31 @@ m_sea.gustiness = 0.1f;      // the gusts' share of the wind's speed: they rock 
 m_sea.stir = 0.0f;           // ripples of decimetres that pumps and eddies keep up (m; 0.008 for a pool: its caustics)
 ```
 
+- **The lee of a coast** (after 0.47.2). Without it a sea runs through breakwaters, piers and islands at full height.
+
+  ```cpp
+  #include <quench/water/Shelter.h>
+
+  // init: the widest square first, with open sea around the coast; then fine ones over harbours (1 to 2 m a cell)
+  water::ShelterDesc coast;
+  const auto depth = [&](glm::vec2 p) { return m_sea.level - groundHeight(p); }; // m, negative: land
+  coast.addSquare({0, 0}, 12000, depth);
+  coast.addSquare(harbour, 768, depth);
+  coast.barriers.push_back({.from = a, .to = b, .width = 12, .lets = 0.1f, .reflects = 0.4f}); // a rubble mound
+  coast.barriers.push_back({.from = c, .to = d, .width = 3, .lets = 0.9f});                    // a pier on piles
+  coast.openFetch = 4000;                                                                      // whole again after (m)
+  m_shelter = water::Shelter(std::move(coast));
+
+  // update, every frame: solved in the background when the wind or the swell changes, then crossed over in 4 s
+  m_shelter.update(m_waves, dt, app.jobs());
+  m_surface.evaluate(m_waves, m_time);
+  m_surface.setShelter(m_shelter.field());     // height, normal: what floats is calm in there too
+  m_scene->setWaterShelter(m_shelter.field()); // the picture
+  ```
+
+  `m_shelter.solve(m_waves)` has the field at once (a loading screen, a test). `field().at(xz)` are the shares per cascade,
+  `m_waves.heightFrom(0, field.at(xz))` the significant height there. `setPaint(1)` shows the field on the water.
+  `setDesc` changes the coast. Check `stats().waterShelter`. Only the height changes, not the waves' direction.
 - **Light the waves throw back.** Set `MaterialDesc::waterLight` on hulls, quays and bridges over an open sea: the
   moving net of sunlight on their shaded sides (with caustics on). Leave texture 3 unset, emissive at zero and
   `params[3]` to the renderer. Any surface that ends in `quenchShade` has it.

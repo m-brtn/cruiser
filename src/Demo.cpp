@@ -761,6 +761,8 @@ bool DemoGame::setRenderSetting(std::string_view name, std::string_view value) {
             return false;
     } else if (name == "indirect_range" && number) {
         s.indirectRange = std::clamp(*number, 0.0f, 1000.0f);
+    } else if (name == "ray_textures" && number) {
+        return rayTextures(s, std::uint32_t(std::clamp(*number, 1.0f, 2048.0f)));
     } else if (name == "bounce_radius" && number) {
         s.screenBounceRadius = std::clamp(*number, 0.1f, 10.0f);
     } else if (name == "probe_spacing" && number) {
@@ -1039,6 +1041,12 @@ std::optional<double> DemoGame::scenarioValue(std::string_view name) const {
     if (name == "ray_top_refit") return s.rayTopRefit ? 1.0 : 0.0;
     if (name == "ray_memory_mb") return double(s.rayMemoryBytes) / (1024.0 * 1024.0);
     if (name == "hit_textures") return double(s.hitTextures);
+    if (name == "hit_colors_wanted" || name == "hit_data_wanted")
+        return [&](const auto& stats) -> std::optional<double> {
+            if constexpr (requires { stats.hitColorTexturesWanted; })
+                return double(name == "hit_data_wanted" ? stats.hitDataTexturesWanted : stats.hitColorTexturesWanted);
+            return std::nullopt;
+        }(s);
     if (name == "ray_hit_surfaces") return double(s.rayHitSurfaces);
     if (name == "local_shadows") return double(e.localLightShadows);
     if (name == "local_map_lights") return double(s.localShadowLights);

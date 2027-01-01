@@ -922,6 +922,9 @@ public:
             settings.water = Water::Low;
             m_clouds = false;
         }
+        // More than the engine's 64: the town of the port wants 125 colours and 85 maps of relief and gloss, the home lagoon 76
+        // maps. Memory goes only to what a scene uses.
+        rayTextures(settings, (m_isles ? 256 : 128) / (c.app.mobile() ? 2 : 1));
         if (!c.cruiserMenu) {
             c.cruiserMenu = std::make_shared<CruiserMenu>();
             c.cruiserMenu->isles = m_isles;
