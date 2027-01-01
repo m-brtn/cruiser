@@ -153,6 +153,11 @@ foreach(place port harbour)
             list(APPEND place_files ${file})
         endif()
     endforeach()
+    # A place that an earlier CRUISER_PORT had would stay in the built game, as ground and quays without models.
+    if(NOT EXISTS "${CRUISER_PORT}/${place}/${place}.txt")
+        file(REMOVE "${CMAKE_CURRENT_BINARY_DIR}/quench_cooked/cruiser_port_plan/${place}/${place}.txt"
+                    "${CMAKE_CURRENT_BINARY_DIR}/assets/${place}/${place}.txt")
+    endif()
 endforeach()
 set(port_plan)
 if(place_files)
