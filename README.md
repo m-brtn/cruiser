@@ -1186,7 +1186,12 @@ share their hull and their maps. After a change of a hull, a lamp or a finish of
 
 The plan of the port, by Saltwind's `Library/port_place_ships.py`, says which kind of ship fits a berth, where the faces are and how deep the water is. [ShipBerths](src/sections/ShipBerths.h) puts a ship there by
 her own length and beam. Rows between `call <berth>` and `call -` are there as long as she is: cars, gangways, hatch covers. Rows after `call !<berth>`
-are there without her. At the face of the excursion boats lies whoever comes first, she or a boat of the player.
+are there without her. At the face of the excursion boats, at the small pier and at the old jetty lies whoever comes first, a ship or a boat of the player.
+
+The small craft are ships like the others: coaster, crane barge with her tug, landing craft, pilot launch, and nine boats of the fishermen. Two day boats and two
+longliners lie at the shore end of the small pier, an open pirogue outside each of the day boats and three abreast at the head of the old jetty. A boat without a face of
+her own is fast to her host (`pirogue-1` at `fishing-1`) and stays away when the host does. Boats under 16 m have cleats in place of chocks, and lines start and end at
+those. The coaster and the barge use the same quay, so `set ships all` brings the coaster alone. See the barge with `set ships cargo-free,barge-tug`.
 
 [ShipMotion](src/sections/ShipMotion.h) lets her heave, pitch and roll in the sea at her place. The period of roll follows from beam, draught and metacentric height
 by the formula of the [2008 IS Code](https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/MSCResolutions/MSC.267(85).pdf): 18 s for the liner, 14 s for the container ship, 6 s for a
