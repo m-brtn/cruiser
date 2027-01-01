@@ -622,7 +622,7 @@ ferry slips, a pier for small boats and the first streets behind them. There is 
   other routes past the yard the new entrance: `yard_min_depth` measures the old approach, which the main arm now crosses.
 - [x] **Ships at the berths.** [Every large ship](README.md#large-ships) is a vessel that lies at a berth of the plan, with lines, lamps and what stands on the quay for her.
 - [ ] **Install the ships of the port** from Saltwind: the container ships, the tugs, the liners and the coasters, with the berths of the plan.
-- [ ] **Lines between ships.** A tug beside the barge has none, because nobody knows the bitts of the barge yet.
+- [ ] **Bitts of the ships.** No pack names them, so the eyes of a tug's lines lie half a metre behind the chocks of the ship beside her.
 - [ ] **Gear that works.** Cranes, ramps, bow doors and launches have joints in Saltwind's packs. In the game they stand in one place for each state.
 - [ ] **Spray against a wall.** Rain, spray and the water off a bow pass through quays and ships.
 

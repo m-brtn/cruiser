@@ -927,6 +927,8 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   is a call in the plan and comes and goes with her. Look at each berth empty too. A ship never takes the place of a boat that is there.
 - Mooring lines go from her fairleads to bollards of the plan by the rules of `ShipLines.h`, with the sources named there. Look along each line: none
   through the hull, a fender, a crane or people, none across the paving, and no head line from amidships.
+- The engine loses the strength of a normal map, so the importer writes it as rows `relief`: one finish has one strength in all packs. Behind a lit pane without
+  a map `ships.hlsl` draws a cabin or a curtain. Look at both from half a metre, in low sun and at night. Flat pale panes and quilted plates were wrong.
 - After a change run `ships`, `port_site`, `isles_traffic`, `isles_port_ships` and `isles_ship_contacts`. Look at every ship from a boat below her side, from the quay,
   from the air, at 170 m and across the bay, by day, in low sun and at night, and in a storm. `set ships all`, `none`, `<berth>` or `<berth>=<ship>` fills the berths.
 
