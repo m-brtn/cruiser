@@ -973,8 +973,15 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   - streaks and smear in the burst, as if it were combed or dragged;
   - a burst that is flat and grainy, without a lit and a shaded side;
   - white dots for drops;
+  - pieces scattered evenly that appear and vanish in the air: the eye takes them for noise. Each drop has one path until it lands;
+  - a burst that slides aside in one piece as it ends;
+  - white threads drawn into it;
+  - foam on the sea made of small soft clouds. Its net has hard rims and real windows;
   - water that comes up through a deck or a quay;
-  - foam in a net of lines on steep rock.
+  - foam in a net of lines on steep rock, and white water that stays on the stone. It is clear as soon as the wave drops away.
+- What the maintainer accepted: a smooth white body without grain, clumps and single drops only at its rim, all of it falling straight down. A film for
+  the maintainer is close, slow enough and holds one whole wave. Look at it frame by frame first.
+- Stone that is not bed stays dry and throws no foam. If a mole looks like that, check that the export and the code fit together (`bay_surf_tests table`).
 - Judge it beside photographs of the same kind of shore: a cliff in deep water, a mound of stones and a wall each look different. Link the photographs, never copy them.
 - Look from 10, 30, 100 and 200 m, from a boat, from the top of a mole and from the air, with the sun behind you and against it. Judge at least ten seconds in
   motion, because a still hides streaks, flicker and bursts that all look alike. Take wind and swell from 100 degrees for the breakwaters of the yard.

@@ -148,7 +148,9 @@ QuenchSurface bay(QuenchSurfaceInput i) {
     }
 
     // ---- under the water
-    [branch] if (h < -0.35) {
+    // A cliff goes on below the waves, whose troughs bare it. On it the change of finish wanders: a level one shows as a line.
+    const float sheer = smoothstep(0.22, 0.42, steep);
+    [branch] if (h < -0.35 - sheer * (0.3 + 2.2 * small)) {
         const float depth = -h;
         const float grain = patterns(xz, gx, gy, 3.1).z;
         // Bars of clean sand between the meadows, longer along the shore than across it.
@@ -165,8 +167,6 @@ QuenchSurface bay(QuenchSurfaceInput i) {
         const float3 reef = lerp(float3(0.050, 0.046, 0.026), float3(0.290, 0.205, 0.100), near.w * near.w + 0.25 * (small - 0.5));
         bed = lerp(bed, grass, 0.90 * meadow);
         bed = lerp(bed, reef, coral);
-        // A cliff goes on below the waves, whose troughs bare it.
-        const float sheer = smoothstep(0.22, 0.42, steep);
         const float stone = smoothstep(0.36, 0.62, soil.x + 1.25 * max(steep - 0.30, 0.0) + 0.4 * (far.y - 0.5) + 0.3 * (small - 0.5));
         float tone = near.y, joints = 1.0;
         float3 wallSlope = float3(0.0, 0.0, 0.0);
@@ -176,12 +176,13 @@ QuenchSurface bay(QuenchSurfaceInput i) {
             const float2 bank = shows(30.0, w) * 0.85 * float2(beds.x.y, 2.3 * beds.y.y);
             tone = lerp(tone, wall.tone, sheer);
             joints = lerp(1.0, bedJoints(beds.v.y), sheer);
-            wallSlope = sheer * stone * (wall.slope + (east ? float3(0.0, -bank.y, bank.x) : float3(bank.x, -bank.y, 0.0)));
+            wallSlope = sheer * (wall.slope + (east ? float3(0.0, -bank.y, bank.x) : float3(bank.x, -bank.y, 0.0)));
         }
         // Weed and shells keep a steep face dark as far down as the troughs of a storm bare it.
         const float3 below = lerp(lerp(wetStone, wetStone * lerp(float3(0.74, 0.86, 0.60), float3(1.18, 1.10, 0.96), small), sheer),
                                   float3(0.72, 0.78, 0.62), smoothstep(0.35 + 2.2 * sheer, 3.4 + 3.2 * sheer, depth + 1.1 * sheer * (mid - 0.5)));
-        bed = lerp(bed, bayRock(tone) * joints * below, stone * (1.0 - 0.6 * coral));
+        // Sand and coral do not hold on it. Their patterns are laid on from above and would stand there as pale dashes.
+        bed = lerp(bed, bayRock(tone) * joints * below, lerp(stone * (1.0 - 0.6 * coral), 1.0, sheer));
         // Saltwind's survey records the cut and sand fraction in the
         // same two grids as the outer coast. Silt backs up in still water.
         // Undisturbed fragments of the old bottom show between the bars.
