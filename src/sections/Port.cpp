@@ -240,6 +240,7 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         Kind{"Window", 8},                 Kind{"Glare", 9},
         Kind{"Quay concrete", 10, false, true}, Kind{"Old quay concrete", 10, false, true},
         Kind{"Line paint", 11, true},      Kind{"Cladding", 12},
+        Kind{"Walkway concrete", 0, true},
         Kind{"Fender facing", 0, false, true},
         Kind{"Timber", 0, false, true},         Kind{"Quay timber", 0, false, true},
         Kind{"Jetty timber", 0, false, true},   Kind{"Rubbing timber", 0, false, true},

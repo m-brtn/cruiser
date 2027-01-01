@@ -101,6 +101,7 @@ void SiteGround::take(const SitePlan& plan) {
             clearing.area.add(clearing.outline.back(), c.margin);
         }
         m_cleared.add(clearing.area);
+        if (!c.bare) m_slabs.add(clearing.area);
         if (c.bare) m_area.add(clearing.area.grown(plan.verge.light));
     }
     m_area.add(m_cleared);
@@ -213,6 +214,24 @@ float SiteGround::hollow(glm::vec2 p) const {
         deepest = std::max(deepest, .12f * half * (1.f - glm::smoothstep(.4f * half, 2.2f * half, nearest(t.line, p).distance)));
     }
     return deepest;
+}
+
+float SiteGround::levelled(glm::vec2 p) const {
+    if (!m_slabs.grown(3.f).holds(p)) return 0;
+    float most = 0;
+    for (const auto& c : m_clearings)
+        if (!c.bare && c.area.grown(3.f).holds(p)) most = std::max(most, 1.f - glm::smoothstep(.5f, 3.f, distance(c.outline, p)));
+    return most;
+}
+
+float SiteGround::under(glm::vec2 p, float cell) const {
+    const float reach = 1.5f * cell;
+    if (!m_slabs.grown(reach).holds(p)) return 0;
+    float deepest = 0;
+    for (const auto& c : m_clearings)
+        if (!c.bare && c.area.grown(reach).holds(p))
+            deepest = std::max(deepest, 1.f - glm::smoothstep(.5f * cell, reach, distance(c.outline, p)));
+    return deepest * std::min(.5f, .10f * cell - .07f); // 3 cm beside the eye, as the slab lies there
 }
 
 bool SiteGround::trodden(glm::vec2 p, float reach) const {

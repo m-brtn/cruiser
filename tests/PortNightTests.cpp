@@ -89,12 +89,12 @@ std::vector<std::uint8_t> fieldOfOneLamp(const std::vector<PortNight::Lamp>& lam
                         for (int i = 0; i < kSide; ++i) {
                             const auto f = flux({low.x + 16 * x + i, heightOf(layer), low.y + 16 * z + j});
                             const float lux = std::max(0.f, plane % 2 ? -f[plane / 2] : f[plane / 2]);
-                            values.push_back(plane == 6 ? 200 : plane == 7 ? 51 : std::uint8_t(std::lround(255 * std::cbrt(std::min(lux / PortNight::most, 1.f)))));
+                            values.push_back(plane == 6 ? 25 : plane == 7 ? 6 : std::uint8_t(std::lround(255 * std::cbrt(std::min(lux / PortNight::most, 1.f)))));
                         }
             }
     const auto body = pack(values, kSide, kSide), earth = pack(land, 5, 3);
     Writer w;
-    w.out.insert(w.out.end(), {'L', 'I', 'G', 'H', 'T', 'S', '0', '1'});
+    w.out.insert(w.out.end(), {'L', 'I', 'G', 'H', 'T', 'S', '0', '2'});
     for (const int v : {7, low.x, low.y, tiles.x, tiles.y, kLayers, int(numbers.size()), 40, 50, 5, 3, int(body.size()), int(earth.size()), int(lamps.size())}) w.raw(v);
     w.raw(44.f);
     for (const auto& lamp : lamps) w.raw(lamp);
@@ -141,7 +141,7 @@ void byHand() {
     const glm::vec3 between(low.x + 40, .5f * (heightOf(4) + heightOf(5)), low.y + 8);
     check(std::abs(field.read(between).plus.y / flux(between).y - 1) < .06f, "the light between two layers", field.read(between).plus.y);
     const auto light = field.read(between);
-    check(std::abs(light.warm - 200 / 255.f) < .01f && std::abs(light.small - .2f) < .01f, "warmth and the part of the small lamps", light.warm);
+    check(std::abs(light.warm - 25 / 31.f) < .01f && std::abs(light.small - 6 / 31.f) < .01f, "warmth and the part of the small lamps", light.warm);
     check(std::abs(glm::dot(PortNight::colour(.4f), glm::vec3(.2126f, .7152f, .0722f)) - 1) < .01f, "a colour has the luminance of one");
     // The departures Dawn and Sunset have a sun over the horizon and the lamps on.
     check(PortNight::dusk(false, 4.4f) < .001f && PortNight::dusk(true, 12.5f) == 1.f, "lamps light nothing beside the sun and everything at night");
@@ -201,7 +201,7 @@ void installed(const std::string& path) {
     if (!read) return;
     const auto& field = *read;
     const double memory = 4. * PortNight::width * field.height / 1e6;
-    check(file.size() < 4e6, "the field takes less than 4 MB in the repository", double(file.size()) / 1e6);
+    check(file.size() < 6e6, "the field takes less than 6 MB in the repository", double(file.size()) / 1e6); // in LFS, a kilobyte for each tile
     check(memory < 15, "and less than 15 MB on the graphics card", memory);
 
     // The quays as the plan lights them (Saltwind's Library/port_lights.py).

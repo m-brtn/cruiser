@@ -1203,7 +1203,7 @@ Run `ctest --preset release -R '^(ships|port_site|isles_traffic|isles_port_ships
 #### Sheltered water
 
 The weather raises the sea of the open bay. Behind land, islands and moles it is calmer. In a fresh wind the waves are 3.0 m high in the middle of the
-bay, 2.8 m in its entrance, 1.6 m at the cargo quay of the port, 1.0 m at the ferry slips and 5 cm at the piers of the yard behind their moles
+bay, 2.8 m in its entrance, 1.3 m at the cargo quay of the port, 0.8 m at the ferry slips and 5 cm at the piers of the yard behind their moles
 (significant height). Boats, ships, buoys, gulls, the spray and the sound of the waves meet the sea of their own place.
 
 [BayShelter](src/sections/BayShelter.h) describes the coast to the [shelter of Quench](https://github.com/m-brtn/Quench/blob/main/docs/water.md#shelter):
@@ -1225,14 +1225,14 @@ Moles and piers reach the waves only through the rows of the plan, never through
 The field follows the wind and the swell of the weather and not the gusts of a shower. When one of them changes by more than some 8 % or 4 degrees, worker
 threads work it out anew, and the sea goes over to it within four seconds. In the [map editor](editor/README.md) this happens when a stroke of the brush ends.
 
-Two things are simplified. **The sea comes back sooner than in nature:** behind an obstacle it is whole again after 400 m in the open bay and after 4 km in its arms and
+Two things are simplified. **The sea comes back sooner than in nature:** behind an obstacle it is whole again after 400 m in the open bay and after 12 km in its arms and
 harbours, where a real wind needs tens of kilometres. With the real figures an offshore wind would leave the whole bay flat. How enclosed a place is follows from
 the land around it (`BayShelter::Room`). **Waves in a lee keep the direction of the open sea.** They do not fan out behind the head of a mole.
 
 Strategy, the home lagoon, Tern Spit, the rescue and the archipelago have no such field. Their sea is the same everywhere, as before.
 
-Run `ctest --preset release -R '^(bay_shelter|isles_lee)$'`. The [scenario](scenarios/isles_lee.txt) takes a boat from a fresh wind through the
-entrance of the yard's harbour into the calm. `build/release/bay_shelter_tests table` prints the height of the waves at twelve places in five seas, `winds` turns a fresh wind once
+Run `ctest --preset release -R '^(bay_shelter|isles_lee|menu_lee)$'`. The [first scenario](scenarios/isles_lee.txt) takes a boat from a fresh wind through the
+entrance of the yard's harbour into the calm. The [second](scenarios/menu_lee.txt) starts in a storm from the menu with the lee in place. `build/release/bay_shelter_tests table` prints the height of the waves at twelve places in six seas, `winds` turns a fresh wind once
 round the compass, and `map lee.ppm 1 -2248 -2764 435` draws the shares around a point. In a scenario `set lee 0` takes the field away, `set lee_live 1` works
 it out beside the frames as in play, `set lee_paint 1` to `5` colours the water by it, and `lee` reads the share at the player's boat.
 

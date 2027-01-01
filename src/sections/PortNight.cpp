@@ -85,7 +85,7 @@ quench::Result<PortNight> PortNight::parse(std::span<const std::uint8_t> file) {
     if (file.size() < sizeof h) return quench::Error{"no light field"};
     std::memcpy(&h, file.data(), sizeof h);
     const auto within = [](std::int32_t n, int most) { return n > 0 && n <= most; };
-    const bool sane = !std::memcmp(h.magic, "LIGHTS01", 8) && h.layers == kLayers && within(h.tilesX, 256) && within(h.tilesZ, 256) &&
+    const bool sane = !std::memcmp(h.magic, "LIGHTS02", 8) && h.layers == kLayers && within(h.tilesX, 256) && within(h.tilesZ, 256) &&
                       within(h.count, 65534) && within(h.landWide, 1280) && within(h.landDeep, 1280) && h.lamps >= 0 && h.lamps < 1000 &&
                       file.size() == sizeof h + sizeof(Lamp) * std::size_t(h.lamps) + 4 * std::size_t(h.count) + h.body + h.land;
     if (!sane) return quench::Error{"not a light field of this version"};
@@ -123,8 +123,9 @@ quench::Result<PortNight> PortNight::parse(std::span<const std::uint8_t> file) {
         for (int y = 0; y < kCorners; ++y)
             for (int x = 0; x < kCorners; ++x) {
                 const auto value = [&](int p) { return planes[std::size_t((p * kCorners + y) * kCorners + x)]; };
-                corner[y * width + x] = {value(0), value(2), value(4), value(6)};
-                corner[y * width + kCorners + x] = {value(1), value(3), value(5), value(7)};
+                const auto share = [&](int p) { return std::uint8_t((value(p) * 255 + 15) / 31); };
+                corner[y * width + x] = {value(0), value(2), value(4), share(6)};
+                corner[y * width + kCorners + x] = {value(1), value(3), value(5), share(7)};
             }
     }
     out.land = {{h.landX, h.landZ}, {h.landWide, h.landDeep}, std::vector<std::uint8_t>(std::size_t(h.landWide) * std::size_t(h.landDeep))};

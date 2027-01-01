@@ -43,11 +43,13 @@ struct Sea {
         return desc.sea;
     }
 };
-const std::array<Sea, 5> seas{{{"day", departure::cruisingSea(1)},
+// The storm of the storm sky is shorter and lower than the highest sea of the menu, which comes with any sky.
+const std::array<Sea, 6> seas{{{"day", departure::cruisingSea(1)},
                                {"blow", departure::cruisingSea(2)},
                                {"gale", departure::cruisingSea(3)},
                                {"storm", departure::kStormCruiseSea},
-                               {"night", departure::waterfrontSea(0)}}};
+                               {"night", departure::waterfrontSea(0)},
+                               {"highest", departure::cruisingSea(4)}}};
 
 // In metres to the north and to the east of the middle of the yard's quay, as its plan has them.
 glm::vec2 yard(float north, float east) { return glm::vec2(-2310, -2750) + glm::vec2(east, -north); }

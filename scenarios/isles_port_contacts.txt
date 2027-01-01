@@ -1,9 +1,11 @@
 # The Sport Cruiser runs bow on at the cargo quay between two fenders, at the wall beside the ferries, at the landing and at
-# the small pier. Each face is solid from its deck to below her keel, whichever way it is turned.
+# the small pier. Each face is solid from its deck to below her keel, whichever way it is turned. No ships: a tug lies at that
+# wall. Their own sides are in isles_ship_contacts.
 section isles
 set warm_engines 1
 windows off
 set cruise day
+set ships none
 set quality medium
 set clouds off
 set sea calm

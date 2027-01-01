@@ -48,7 +48,8 @@ TILE = 16              # cells of a metre on a side
 MOST = 400.            # lux at 255
 LEAST = .05            # lux, what a single lamp has to bring to count
 COOL, SODIUM = (c / (c @ LUMA) for c in (np.array((.69, .86, 1.)), np.array((1., .47, .13))))
-MAGIC = b"LIGHTS01"
+MAGIC = b"LIGHTS02"
+STEPS = np.array((255,) * 6 + (31,) * 2, "f") # of the irradiances, and of the two shares, which nobody sees as finely
 DENSITY = 6.           # samples on a square metre of the models
 
 # The lamps that the game lights itself, estimates all of them. Below LOW metres over the water a lamp is a small one. What hangs
@@ -583,7 +584,7 @@ def field(pool, say):
             wider, total = blurred(out[i], known[i], reach)
             bare = (known[i] <= 0) & (total > 1e-3)
             out[i][bare], known[i][bare] = wider[bare], total[bare]
-    return grid, np.rint(out * 255).astype(np.uint8), facing(cube, normals) > LEAST
+    return grid, np.rint(out * STEPS[:, None, None, None]).astype(np.uint8), facing(cube, normals) > LEAST
 
 
 def tiles(grid, codes, lit):

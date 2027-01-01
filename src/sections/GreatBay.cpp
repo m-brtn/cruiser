@@ -163,7 +163,8 @@ float Survey::ground(glm::vec2 p) const {
     const float rough = rock * (.55f * a + .42f * std::abs(b) - .12f + .2f * c);
     const float turf = dry * (1.f - plant.w) * (.20f * a + .10f * b + .04f * c);
     const float reef = bed * glm::smoothstep(-1.2f, -2.6f, h) * (.35f * a + .5f * std::max(b, 0.f) + .2f * c);
-    return summits::grade(p, h + rough + turf * (1.f - rock) + reef) - (built ? built->hollow(p) : 0.f);
+    const float wild = built ? 1.f - built->levelled(p) : 1.f;
+    return summits::grade(p, h + wild * (rough + turf * (1.f - rock)) + reef) - (built ? built->hollow(p) : 0.f);
 }
 
 GreatBay::GreatBay(Scene& scene, JobSystem& jobs, std::shared_ptr<const Survey> survey)
@@ -255,7 +256,7 @@ MeshData tileMesh(const Survey& s, glm::vec2 corner, float side, int n, float sk
     for (int j = 0; j < w; ++j)
         for (int i = 0; i < w; ++i) {
             const glm::vec2 p = corner + step * glm::vec2(i - 1, j - 1);
-            h[std::size_t(j * w + i)] = step > 5.f ? s.height(p) : s.ground(p);
+            h[std::size_t(j * w + i)] = (step > 5.f ? s.height(p) : s.ground(p)) - (s.built ? s.built->under(p, step) : 0.f);
         }
     MeshData mesh;
     const auto line = std::uint32_t(n + 1);

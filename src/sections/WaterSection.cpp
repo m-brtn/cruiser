@@ -7265,14 +7265,25 @@ public:
         if (name == "yard_moored") return madeFast();
         if (name == "yard_can_moor") return berthAlongside().has_value();
         if (name == "yard_min_depth") {
-            // Both sides of the piers, the full approach and turning pool, at metre spacing.
+            // Both sides of the piers and the turning pool, at metre spacing. Without moles the pool runs on into the bay. With
+            // them it ends before their stones, and the way in leads through the middle between the lights of the two heads.
             float least = 1e6f;
-            for (int v = 7; v <= 160; ++v)
+            const auto sound = [&](glm::vec2 at) { least = std::min(least, m_desc.level - bottomAt(at)); };
+            std::vector<glm::vec2> heads;
+            if (const auto* harbour = m_docks.find("harbour"))
+                for (const auto& mark : harbour->site().marks) heads.emplace_back(mark.at.x, mark.at.z);
+            const bool moles = heads.size() == 2;
+            for (int v = 7; v <= (moles ? 118 : 160); ++v)
                 for (int u = -62; u <= 62; ++u) {
                     if (v < 34 && std::abs(u) < 34) continue;                // launch ways
                     if (v <= 85 && std::abs(std::abs(u) - 49) < 3) continue; // piles
-                    least = std::min(least, m_desc.level - bottomAt(bay::Yard::quay + glm::vec2(v, u)));
+                    sound(bay::Yard::quay + glm::vec2(v, u));
                 }
+            if (moles) {
+                const glm::vec2 middle = .5f * (heads[0] + heads[1]), across = glm::normalize(heads[1] - heads[0]);
+                for (int s = -40; s <= 40; ++s)
+                    for (int t = -8; t <= 8; ++t) sound(middle + float(s) * glm::vec2(-across.y, across.x) + float(t) * across);
+            }
             return least;
         }
         // The same readings for each place that comes as a plan: port_parts, harbour_parts.

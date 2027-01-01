@@ -953,7 +953,7 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   of the editor.
 - Do not give it to Strategy, the home lagoon, Tern Spit, the rescue or the archipelago without a reason on their own shores.
 - Where a wave stands on a deck, find out where it comes from before you cut the water: a gap in the barriers, a deck that is too low, or the cut of a boat.
-- Run `bay_shelter` and `isles_lee`, print `bay_shelter_tests table` and `winds`, and look from the piers of the yard and the quays of the port at a storm
+- Run `bay_shelter`, `isles_lee` and `menu_lee`, print `bay_shelter_tests table` and `winds`, and look from the piers of the yard and the quays of the port at a storm
   in motion, with `set lee 0` beside it.
 
 ## Map editor

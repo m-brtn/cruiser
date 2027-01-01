@@ -32,6 +32,11 @@ public:
     glm::vec2 way(glm::vec2 p) const;
     // How much lower a path lies than the ground beside it, metres.
     float hollow(glm::vec2 p) const;
+    // 1 under a slab and close to it (rows "paved" of the plan), where the ground was levelled before it was poured, 0 three metres away.
+    float levelled(glm::vec2 p) const;
+    // How much lower the ground is drawn because a slab lies here . The triangles of a distant tile span
+    // more than a footway is wide and came up through it. cell: their side, metres. Plants and contacts do not ask for it.
+    float under(glm::vec2 p, float cell) const;
     // Something that reaches this far from p would stand in a path.
     bool trodden(glm::vec2 p, float reach) const;
     // What is planted there by hand, in the world. Flora::add() puts it among the plants of the map.
@@ -75,6 +80,6 @@ private:
     std::vector<Clearing> m_clearings;
     std::vector<Path> m_paths;
     std::vector<Planted> m_planted;
-    Area m_area, m_cleared, m_worn;
+    Area m_area, m_cleared, m_worn, m_slabs;
 };
 } // namespace demo::bay

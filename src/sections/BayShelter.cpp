@@ -21,7 +21,7 @@ constexpr float kMargin = 90.f; // of a harbour's square around all that stands 
 // water is open on most sides, as in the middle of the bay and in its entrance, the sea of the weather is back soon. In an
 // arm of the bay and in a harbour it takes long. Both numbers and the room they belong to are tuned on the map with
 // `bay_shelter_tests rule`: the middle and the entrance keep nine tenths of the height in every sea of the game.
-constexpr float kInTheOpen = 400.f, kEnclosed = 4000.f;
+constexpr float kInTheOpen = 400.f, kEnclosed = 12000.f;
 constexpr float kOpenRoom = .75f, kClosedRoom = .45f;
 } // namespace
 

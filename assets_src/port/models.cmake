@@ -1,5 +1,13 @@
 # From tools/assets/import_port.py
 set(port_models
+    port/feeder-landed-1-lod0.glb
+    port/feeder-landed-1-lod1.glb
+    port/feeder-landed-1-lod2.glb
+    port/feeder-landed-1-lod3.glb
+    port/feeder-landed-2-lod0.glb
+    port/feeder-landed-2-lod1.glb
+    port/feeder-landed-2-lod2.glb
+    port/feeder-landed-2-lod3.glb
     port/port-annexe-lod0.glb
     port/port-annexe-lod1.glb
     port/port-annexe-lod2.glb
@@ -20,10 +28,58 @@ set(port_models
     port/port-armour-b-lod1.glb
     port/port-armour-b-lod2.glb
     port/port-armour-b-lod3.glb
+    port/port-armour-c-lod0.glb
+    port/port-armour-c-lod1.glb
+    port/port-armour-c-lod2.glb
+    port/port-armour-c-lod3.glb
+    port/port-armour-d-lod0.glb
+    port/port-armour-d-lod1.glb
+    port/port-armour-d-lod2.glb
+    port/port-armour-d-lod3.glb
+    port/port-armour-s-lod0.glb
+    port/port-armour-s-lod1.glb
+    port/port-armour-s-lod2.glb
+    port/port-armour-s-lod3.glb
+    port/port-armour-t-lod0.glb
+    port/port-armour-t-lod1.glb
+    port/port-armour-t-lod2.glb
+    port/port-armour-t-lod3.glb
+    port/port-armour-u-lod0.glb
+    port/port-armour-u-lod1.glb
+    port/port-armour-u-lod2.glb
+    port/port-armour-u-lod3.glb
     port/port-armour-unit-lod0.glb
     port/port-armour-unit-lod1.glb
     port/port-armour-unit-lod2.glb
     port/port-armour-unit-lod3.glb
+    port/port-armour-v-lod0.glb
+    port/port-armour-v-lod1.glb
+    port/port-armour-v-lod2.glb
+    port/port-armour-v-lod3.glb
+    port/port-armour-w-lod0.glb
+    port/port-armour-w-lod1.glb
+    port/port-armour-w-lod2.glb
+    port/port-armour-w-lod3.glb
+    port/port-armour-x-lod0.glb
+    port/port-armour-x-lod1.glb
+    port/port-armour-x-lod2.glb
+    port/port-armour-x-lod3.glb
+    port/port-assembly-sign-lod0.glb
+    port/port-assembly-sign-lod1.glb
+    port/port-assembly-sign-lod2.glb
+    port/port-assembly-sign-lod3.glb
+    port/port-bagging-lod0.glb
+    port/port-bagging-lod1.glb
+    port/port-bagging-lod2.glb
+    port/port-bagging-lod3.glb
+    port/port-bags-lod0.glb
+    port/port-bags-lod1.glb
+    port/port-bags-lod2.glb
+    port/port-bags-lod3.glb
+    port/port-bags-paint-lod0.glb
+    port/port-bags-paint-lod1.glb
+    port/port-bags-paint-lod2.glb
+    port/port-bags-paint-lod3.glb
     port/port-bandstand-lod0.glb
     port/port-bandstand-lod1.glb
     port/port-bandstand-lod2.glb
@@ -60,6 +116,14 @@ set(port_models
     port/port-boat-stage-lod1.glb
     port/port-boat-stage-lod2.glb
     port/port-boat-stage-lod3.glb
+    port/port-boat-trailer-lod0.glb
+    port/port-boat-trailer-lod1.glb
+    port/port-boat-trailer-lod2.glb
+    port/port-boat-trailer-lod3.glb
+    port/port-boat-trailer-paint-lod0.glb
+    port/port-boat-trailer-paint-lod1.glb
+    port/port-boat-trailer-paint-lod2.glb
+    port/port-boat-trailer-paint-lod3.glb
     port/port-bollard-100-lod0.glb
     port/port-bollard-100-lod1.glb
     port/port-bollard-100-lod2.glb
@@ -76,6 +140,14 @@ set(port_models
     port/port-bollard-old-lod1.glb
     port/port-bollard-old-lod2.glb
     port/port-bollard-old-lod3.glb
+    port/port-box-cobalt-lod0.glb
+    port/port-box-cobalt-lod1.glb
+    port/port-box-cobalt-lod2.glb
+    port/port-box-cobalt-lod3.glb
+    port/port-box-cobalt-b-lod0.glb
+    port/port-box-cobalt-b-lod1.glb
+    port/port-box-cobalt-b-lod2.glb
+    port/port-box-cobalt-b-lod3.glb
     port/port-box-feeder-lod0.glb
     port/port-box-feeder-lod1.glb
     port/port-box-feeder-lod2.glb
@@ -100,10 +172,6 @@ set(port_models
     port/port-box-leased-b-lod1.glb
     port/port-box-leased-b-lod2.glb
     port/port-box-leased-b-lod3.glb
-    port/port-box-leased-c-lod0.glb
-    port/port-box-leased-c-lod1.glb
-    port/port-box-leased-c-lod2.glb
-    port/port-box-leased-c-lod3.glb
     port/port-box-northlight-lod0.glb
     port/port-box-northlight-lod1.glb
     port/port-box-northlight-lod2.glb
@@ -112,6 +180,14 @@ set(port_models
     port/port-box-northlight-b-lod1.glb
     port/port-box-northlight-b-lod2.glb
     port/port-box-northlight-b-lod3.glb
+    port/port-box-open-lod0.glb
+    port/port-box-open-lod1.glb
+    port/port-box-open-lod2.glb
+    port/port-box-open-lod3.glb
+    port/port-box-open-paint-lod0.glb
+    port/port-box-open-paint-lod1.glb
+    port/port-box-open-paint-lod2.glb
+    port/port-box-open-paint-lod3.glb
     port/port-box-plain-lod0.glb
     port/port-box-plain-lod1.glb
     port/port-box-plain-lod2.glb
@@ -128,6 +204,14 @@ set(port_models
     port/port-box-racks-lod1.glb
     port/port-box-racks-lod2.glb
     port/port-box-racks-lod3.glb
+    port/port-box-red-lod0.glb
+    port/port-box-red-lod1.glb
+    port/port-box-red-lod2.glb
+    port/port-box-red-lod3.glb
+    port/port-box-red-b-lod0.glb
+    port/port-box-red-b-lod1.glb
+    port/port-box-red-b-lod2.glb
+    port/port-box-red-b-lod3.glb
     port/port-box-reefer-lod0.glb
     port/port-box-reefer-lod1.glb
     port/port-box-reefer-lod2.glb
@@ -136,6 +220,14 @@ set(port_models
     port/port-box-reefer-b-lod1.glb
     port/port-box-reefer-b-lod2.glb
     port/port-box-reefer-b-lod3.glb
+    port/port-box-reefer-c-lod0.glb
+    port/port-box-reefer-c-lod1.glb
+    port/port-box-reefer-c-lod2.glb
+    port/port-box-reefer-c-lod3.glb
+    port/port-box-reefer-d-lod0.glb
+    port/port-box-reefer-d-lod1.glb
+    port/port-box-reefer-d-lod2.glb
+    port/port-box-reefer-d-lod3.glb
     port/port-box-saltbay-lod0.glb
     port/port-box-saltbay-lod1.glb
     port/port-box-saltbay-lod2.glb
@@ -148,6 +240,26 @@ set(port_models
     port/port-box-saltbay-c-lod1.glb
     port/port-box-saltbay-c-lod2.glb
     port/port-box-saltbay-c-lod3.glb
+    port/port-box-short-lod0.glb
+    port/port-box-short-lod1.glb
+    port/port-box-short-lod2.glb
+    port/port-box-short-lod3.glb
+    port/port-box-short-b-lod0.glb
+    port/port-box-short-b-lod1.glb
+    port/port-box-short-b-lod2.glb
+    port/port-box-short-b-lod3.glb
+    port/port-box-short-c-lod0.glb
+    port/port-box-short-c-lod1.glb
+    port/port-box-short-c-lod2.glb
+    port/port-box-short-c-lod3.glb
+    port/port-box-short-d-lod0.glb
+    port/port-box-short-d-lod1.glb
+    port/port-box-short-d-lod2.glb
+    port/port-box-short-d-lod3.glb
+    port/port-box-short-e-lod0.glb
+    port/port-box-short-e-lod1.glb
+    port/port-box-short-e-lod2.glb
+    port/port-box-short-e-lod3.glb
     port/port-box-windward-lod0.glb
     port/port-box-windward-lod1.glb
     port/port-box-windward-lod2.glb
@@ -160,6 +272,10 @@ set(port_models
     port/port-bus-shelter-lod1.glb
     port/port-bus-shelter-lod2.glb
     port/port-bus-shelter-lod3.glb
+    port/port-cable-drums-lod0.glb
+    port/port-cable-drums-lod1.glb
+    port/port-cable-drums-lod2.glb
+    port/port-cable-drums-lod3.glb
     port/port-cafe-corner-lod0.glb
     port/port-cafe-corner-lod1.glb
     port/port-cafe-corner-lod2.glb
@@ -168,6 +284,10 @@ set(port_models
     port/port-cannon-bollard-lod1.glb
     port/port-cannon-bollard-lod2.glb
     port/port-cannon-bollard-lod3.glb
+    port/port-canteen-lod0.glb
+    port/port-canteen-lod1.glb
+    port/port-canteen-lod2.glb
+    port/port-canteen-lod3.glb
     port/port-car-hatch-lod0.glb
     port/port-car-hatch-lod1.glb
     port/port-car-hatch-lod2.glb
@@ -184,10 +304,18 @@ set(port_models
     port/port-car-sedan-paint-lod1.glb
     port/port-car-sedan-paint-lod2.glb
     port/port-car-sedan-paint-lod3.glb
+    port/port-church-lod0.glb
+    port/port-church-lod1.glb
+    port/port-church-lod2.glb
+    port/port-church-lod3.glb
     port/port-coach-lod0.glb
     port/port-coach-lod1.glb
     port/port-coach-lod2.glb
     port/port-coach-lod3.glb
+    port/port-cold-store-lod0.glb
+    port/port-cold-store-lod1.glb
+    port/port-cold-store-lod2.glb
+    port/port-cold-store-lod3.glb
     port/port-control-lod0.glb
     port/port-control-lod1.glb
     port/port-control-lod2.glb
@@ -204,6 +332,14 @@ set(port_models
     port/port-customs-house-lod1.glb
     port/port-customs-house-lod2.glb
     port/port-customs-house-lod3.glb
+    port/port-drum-field-lod0.glb
+    port/port-drum-field-lod1.glb
+    port/port-drum-field-lod2.glb
+    port/port-drum-field-lod3.glb
+    port/port-edge-board-lod0.glb
+    port/port-edge-board-lod1.glb
+    port/port-edge-board-lod2.glb
+    port/port-edge-board-lod3.glb
     port/port-far-ferry-lod0.glb
     port/port-far-ferry-lod1.glb
     port/port-far-ferry-lod2.glb
@@ -212,6 +348,10 @@ set(port_models
     port/port-far-fill-lod1.glb
     port/port-far-fill-lod2.glb
     port/port-far-fill-lod3.glb
+    port/port-far-fuel-lod0.glb
+    port/port-far-fuel-lod1.glb
+    port/port-far-fuel-lod2.glb
+    port/port-far-fuel-lod3.glb
     port/port-far-hill-lod0.glb
     port/port-far-hill-lod1.glb
     port/port-far-hill-lod2.glb
@@ -248,18 +388,66 @@ set(port_models
     port/port-far-town-lod1.glb
     port/port-far-town-lod2.glb
     port/port-far-town-lod3.glb
+    port/port-far-village-lod0.glb
+    port/port-far-village-lod1.glb
+    port/port-far-village-lod2.glb
+    port/port-far-village-lod3.glb
+    port/port-far-village-west-lod0.glb
+    port/port-far-village-west-lod1.glb
+    port/port-far-village-west-lod2.glb
+    port/port-far-village-west-lod3.glb
     port/port-fence-bay-lod0.glb
     port/port-fence-bay-lod1.glb
     port/port-fence-bay-lod2.glb
     port/port-fence-bay-lod3.glb
-    port/port-fence-creeper-lod0.glb
-    port/port-fence-creeper-lod1.glb
-    port/port-fence-creeper-lod2.glb
-    port/port-fence-creeper-lod3.glb
+    port/port-fence-bay-short-lod0.glb
+    port/port-fence-bay-short-lod1.glb
+    port/port-fence-bay-short-lod2.glb
+    port/port-fence-bay-short-lod3.glb
+    port/port-fence-creeper-a-lod0.glb
+    port/port-fence-creeper-a-lod1.glb
+    port/port-fence-creeper-a-lod2.glb
+    port/port-fence-creeper-a-lod3.glb
+    port/port-fence-creeper-b-lod0.glb
+    port/port-fence-creeper-b-lod1.glb
+    port/port-fence-creeper-b-lod2.glb
+    port/port-fence-creeper-b-lod3.glb
+    port/port-fence-creeper-fall-lod0.glb
+    port/port-fence-creeper-fall-lod1.glb
+    port/port-fence-creeper-fall-lod2.glb
+    port/port-fence-creeper-fall-lod3.glb
+    port/port-fence-creeper-rise-lod0.glb
+    port/port-fence-creeper-rise-lod1.glb
+    port/port-fence-creeper-rise-lod2.glb
+    port/port-fence-creeper-rise-lod3.glb
     port/port-fence-end-lod0.glb
     port/port-fence-end-lod1.glb
     port/port-fence-end-lod2.glb
     port/port-fence-end-lod3.glb
+    port/port-fence-fan-lod0.glb
+    port/port-fence-fan-lod1.glb
+    port/port-fence-fan-lod2.glb
+    port/port-fence-fan-lod3.glb
+    port/port-fence-litter-a-lod0.glb
+    port/port-fence-litter-a-lod1.glb
+    port/port-fence-litter-a-lod2.glb
+    port/port-fence-litter-a-lod3.glb
+    port/port-fence-litter-b-lod0.glb
+    port/port-fence-litter-b-lod1.glb
+    port/port-fence-litter-b-lod2.glb
+    port/port-fence-litter-b-lod3.glb
+    port/port-fence-shore-lod0.glb
+    port/port-fence-shore-lod1.glb
+    port/port-fence-shore-lod2.glb
+    port/port-fence-shore-lod3.glb
+    port/port-fence-stay-lod0.glb
+    port/port-fence-stay-lod1.glb
+    port/port-fence-stay-lod2.glb
+    port/port-fence-stay-lod3.glb
+    port/port-fence-stay-back-lod0.glb
+    port/port-fence-stay-back-lod1.glb
+    port/port-fence-stay-back-lod2.glb
+    port/port-fence-stay-back-lod3.glb
     port/port-fender-cone-lod0.glb
     port/port-fender-cone-lod1.glb
     port/port-fender-cone-lod2.glb
@@ -308,6 +496,10 @@ set(port_models
     port/port-fill-store-lod1.glb
     port/port-fill-store-lod2.glb
     port/port-fill-store-lod3.glb
+    port/port-fill-tongue-lod0.glb
+    port/port-fill-tongue-lod1.glb
+    port/port-fill-tongue-lod2.glb
+    port/port-fill-tongue-lod3.glb
     port/port-fire-gate-lod0.glb
     port/port-fire-gate-lod1.glb
     port/port-fire-gate-lod2.glb
@@ -320,6 +512,14 @@ set(port_models
     port/port-fish-market-lod1.glb
     port/port-fish-market-lod2.glb
     port/port-fish-market-lod3.glb
+    port/port-fishing-boat-lod0.glb
+    port/port-fishing-boat-lod1.glb
+    port/port-fishing-boat-lod2.glb
+    port/port-fishing-boat-lod3.glb
+    port/port-fishing-boat-paint-lod0.glb
+    port/port-fishing-boat-paint-lod1.glb
+    port/port-fishing-boat-paint-lod2.glb
+    port/port-fishing-boat-paint-lod3.glb
     port/port-flag-lod0.glb
     port/port-flag-lod1.glb
     port/port-flag-lod2.glb
@@ -332,6 +532,10 @@ set(port_models
     port/port-flatbed-sheet-lod1.glb
     port/port-flatbed-sheet-lod2.glb
     port/port-flatbed-sheet-lod3.glb
+    port/port-fuel-farm-lod0.glb
+    port/port-fuel-farm-lod1.glb
+    port/port-fuel-farm-lod2.glb
+    port/port-fuel-farm-lod3.glb
     port/port-fuel-point-lod0.glb
     port/port-fuel-point-lod1.glb
     port/port-fuel-point-lod2.glb
@@ -404,10 +608,106 @@ set(port_models
     port/port-harbour-house-lod1.glb
     port/port-harbour-house-lod2.glb
     port/port-harbour-house-lod3.glb
+    port/port-hose-cabinet-lod0.glb
+    port/port-hose-cabinet-lod1.glb
+    port/port-hose-cabinet-lod2.glb
+    port/port-hose-cabinet-lod3.glb
+    port/port-house-bar-lod0.glb
+    port/port-house-bar-lod1.glb
+    port/port-house-bar-lod2.glb
+    port/port-house-bar-lod3.glb
+    port/port-house-bar-paint-lod0.glb
+    port/port-house-bar-paint-lod1.glb
+    port/port-house-bar-paint-lod2.glb
+    port/port-house-bar-paint-lod3.glb
+    port/port-house-block-a-lod0.glb
+    port/port-house-block-a-lod1.glb
+    port/port-house-block-a-lod2.glb
+    port/port-house-block-a-lod3.glb
+    port/port-house-block-a-paint-lod0.glb
+    port/port-house-block-a-paint-lod1.glb
+    port/port-house-block-a-paint-lod2.glb
+    port/port-house-block-a-paint-lod3.glb
+    port/port-house-block-b-lod0.glb
+    port/port-house-block-b-lod1.glb
+    port/port-house-block-b-lod2.glb
+    port/port-house-block-b-lod3.glb
+    port/port-house-block-b-paint-lod0.glb
+    port/port-house-block-b-paint-lod1.glb
+    port/port-house-block-b-paint-lod2.glb
+    port/port-house-block-b-paint-lod3.glb
+    port/port-house-garden-lod0.glb
+    port/port-house-garden-lod1.glb
+    port/port-house-garden-lod2.glb
+    port/port-house-garden-lod3.glb
+    port/port-house-long-lod0.glb
+    port/port-house-long-lod1.glb
+    port/port-house-long-lod2.glb
+    port/port-house-long-lod3.glb
+    port/port-house-long-paint-lod0.glb
+    port/port-house-long-paint-lod1.glb
+    port/port-house-long-paint-lod2.glb
+    port/port-house-long-paint-lod3.glb
+    port/port-house-shack-lod0.glb
+    port/port-house-shack-lod1.glb
+    port/port-house-shack-lod2.glb
+    port/port-house-shack-lod3.glb
+    port/port-house-shack-paint-lod0.glb
+    port/port-house-shack-paint-lod1.glb
+    port/port-house-shack-paint-lod2.glb
+    port/port-house-shack-paint-lod3.glb
+    port/port-house-shop-lod0.glb
+    port/port-house-shop-lod1.glb
+    port/port-house-shop-lod2.glb
+    port/port-house-shop-lod3.glb
+    port/port-house-shop-paint-lod0.glb
+    port/port-house-shop-paint-lod1.glb
+    port/port-house-shop-paint-lod2.glb
+    port/port-house-shop-paint-lod3.glb
+    port/port-house-steps-lod0.glb
+    port/port-house-steps-lod1.glb
+    port/port-house-steps-lod2.glb
+    port/port-house-steps-lod3.glb
+    port/port-house-two-lod0.glb
+    port/port-house-two-lod1.glb
+    port/port-house-two-lod2.glb
+    port/port-house-two-lod3.glb
+    port/port-house-two-paint-lod0.glb
+    port/port-house-two-paint-lod1.glb
+    port/port-house-two-paint-lod2.glb
+    port/port-house-two-paint-lod3.glb
+    port/port-house-wood-a-lod0.glb
+    port/port-house-wood-a-lod1.glb
+    port/port-house-wood-a-lod2.glb
+    port/port-house-wood-a-lod3.glb
+    port/port-house-wood-a-paint-lod0.glb
+    port/port-house-wood-a-paint-lod1.glb
+    port/port-house-wood-a-paint-lod2.glb
+    port/port-house-wood-a-paint-lod3.glb
+    port/port-house-wood-b-lod0.glb
+    port/port-house-wood-b-lod1.glb
+    port/port-house-wood-b-lod2.glb
+    port/port-house-wood-b-lod3.glb
+    port/port-house-wood-b-paint-lod0.glb
+    port/port-house-wood-b-paint-lod1.glb
+    port/port-house-wood-b-paint-lod2.glb
+    port/port-house-wood-b-paint-lod3.glb
     port/port-hulk-lighter-lod0.glb
     port/port-hulk-lighter-lod1.glb
     port/port-hulk-lighter-lod2.glb
     port/port-hulk-lighter-lod3.glb
+    port/port-hydrant-lod0.glb
+    port/port-hydrant-lod1.glb
+    port/port-hydrant-lod2.glb
+    port/port-hydrant-lod3.glb
+    port/port-hydrant-yellow-lod0.glb
+    port/port-hydrant-yellow-lod1.glb
+    port/port-hydrant-yellow-lod2.glb
+    port/port-hydrant-yellow-lod3.glb
+    port/port-ice-plant-lod0.glb
+    port/port-ice-plant-lod1.glb
+    port/port-ice-plant-lod2.glb
+    port/port-ice-plant-lod3.glb
     port/port-jersey-barrier-lod0.glb
     port/port-jersey-barrier-lod1.glb
     port/port-jersey-barrier-lod2.glb
@@ -424,6 +724,26 @@ set(port_models
     port/port-kiosk-shut-lod1.glb
     port/port-kiosk-shut-lod2.glb
     port/port-kiosk-shut-lod3.glb
+    port/port-lane-bench-lod0.glb
+    port/port-lane-bench-lod1.glb
+    port/port-lane-bench-lod2.glb
+    port/port-lane-bench-lod3.glb
+    port/port-lane-church-lod0.glb
+    port/port-lane-church-lod1.glb
+    port/port-lane-church-lod2.glb
+    port/port-lane-church-lod3.glb
+    port/port-lane-mango-lod0.glb
+    port/port-lane-mango-lod1.glb
+    port/port-lane-mango-lod2.glb
+    port/port-lane-mango-lod3.glb
+    port/port-lane-upper-lod0.glb
+    port/port-lane-upper-lod1.glb
+    port/port-lane-upper-lod2.glb
+    port/port-lane-upper-lod3.glb
+    port/port-lane-west-lod0.glb
+    port/port-lane-west-lod1.glb
+    port/port-lane-west-lod2.glb
+    port/port-lane-west-lod3.glb
     port/port-lashing-store-lod0.glb
     port/port-lashing-store-lod1.glb
     port/port-lashing-store-lod2.glb
@@ -436,6 +756,10 @@ set(port_models
     port/port-leading-mark-lod1.glb
     port/port-leading-mark-lod2.glb
     port/port-leading-mark-lod3.glb
+    port/port-lean-to-lod0.glb
+    port/port-lean-to-lod1.glb
+    port/port-lean-to-lod2.glb
+    port/port-lean-to-lod3.glb
     port/port-light-tower-lod0.glb
     port/port-light-tower-lod1.glb
     port/port-light-tower-lod2.glb
@@ -464,6 +788,18 @@ set(port_models
     port/port-liner-dolphin-lod1.glb
     port/port-liner-dolphin-lod2.glb
     port/port-liner-dolphin-lod3.glb
+    port/port-liner-fence-lod0.glb
+    port/port-liner-fence-lod1.glb
+    port/port-liner-fence-lod2.glb
+    port/port-liner-fence-lod3.glb
+    port/port-liner-fence-bank-lod0.glb
+    port/port-liner-fence-bank-lod1.glb
+    port/port-liner-fence-bank-lod2.glb
+    port/port-liner-fence-bank-lod3.glb
+    port/port-liner-fence-end-lod0.glb
+    port/port-liner-fence-end-lod1.glb
+    port/port-liner-fence-end-lod2.glb
+    port/port-liner-fence-end-lod3.glb
     port/port-liner-fender-lod0.glb
     port/port-liner-fender-lod1.glb
     port/port-liner-fender-lod2.glb
@@ -500,10 +836,22 @@ set(port_models
     port/port-liner-shade-lod1.glb
     port/port-liner-shade-lod2.glb
     port/port-liner-shade-lod3.glb
+    port/port-liner-tub-lod0.glb
+    port/port-liner-tub-lod1.glb
+    port/port-liner-tub-lod2.glb
+    port/port-liner-tub-lod3.glb
+    port/port-lock-trestles-lod0.glb
+    port/port-lock-trestles-lod1.glb
+    port/port-lock-trestles-lod2.glb
+    port/port-lock-trestles-lod3.glb
     port/port-map-corner-lod0.glb
     port/port-map-corner-lod1.glb
     port/port-map-corner-lod2.glb
     port/port-map-corner-lod3.glb
+    port/port-mast-cone-lod0.glb
+    port/port-mast-cone-lod1.glb
+    port/port-mast-cone-lod2.glb
+    port/port-mast-cone-lod3.glb
     port/port-mast-cool-lod0.glb
     port/port-mast-cool-lod1.glb
     port/port-mast-cool-lod2.glb
@@ -516,6 +864,14 @@ set(port_models
     port/port-mast-one-lod1.glb
     port/port-mast-one-lod2.glb
     port/port-mast-one-lod3.glb
+    port/port-mast-plinth-lod0.glb
+    port/port-mast-plinth-lod1.glb
+    port/port-mast-plinth-lod2.glb
+    port/port-mast-plinth-lod3.glb
+    port/port-mast-plinth-bare-lod0.glb
+    port/port-mast-plinth-bare-lod1.glb
+    port/port-mast-plinth-bare-lod2.glb
+    port/port-mast-plinth-bare-lod3.glb
     port/port-mast-sodium-lod0.glb
     port/port-mast-sodium-lod1.glb
     port/port-mast-sodium-lod2.glb
@@ -584,6 +940,42 @@ set(port_models
     port/port-mobile-stand-lod1.glb
     port/port-mobile-stand-lod2.glb
     port/port-mobile-stand-lod3.glb
+    port/port-name-0-lod0.glb
+    port/port-name-0-lod1.glb
+    port/port-name-0-lod2.glb
+    port/port-name-0-lod3.glb
+    port/port-name-1-lod0.glb
+    port/port-name-1-lod1.glb
+    port/port-name-1-lod2.glb
+    port/port-name-1-lod3.glb
+    port/port-name-2-lod0.glb
+    port/port-name-2-lod1.glb
+    port/port-name-2-lod2.glb
+    port/port-name-2-lod3.glb
+    port/port-name-3-lod0.glb
+    port/port-name-3-lod1.glb
+    port/port-name-3-lod2.glb
+    port/port-name-3-lod3.glb
+    port/port-name-4-lod0.glb
+    port/port-name-4-lod1.glb
+    port/port-name-4-lod2.glb
+    port/port-name-4-lod3.glb
+    port/port-name-5-lod0.glb
+    port/port-name-5-lod1.glb
+    port/port-name-5-lod2.glb
+    port/port-name-5-lod3.glb
+    port/port-name-6-lod0.glb
+    port/port-name-6-lod1.glb
+    port/port-name-6-lod2.glb
+    port/port-name-6-lod3.glb
+    port/port-name-7-lod0.glb
+    port/port-name-7-lod1.glb
+    port/port-name-7-lod2.glb
+    port/port-name-7-lod3.glb
+    port/port-nets-lod0.glb
+    port/port-nets-lod1.glb
+    port/port-nets-lod2.glb
+    port/port-nets-lod3.glb
     port/port-notice-board-lod0.glb
     port/port-notice-board-lod1.glb
     port/port-notice-board-lod2.glb
@@ -592,6 +984,14 @@ set(port_models
     port/port-office-lod1.glb
     port/port-office-lod2.glb
     port/port-office-lod3.glb
+    port/port-office-stack-lod0.glb
+    port/port-office-stack-lod1.glb
+    port/port-office-stack-lod2.glb
+    port/port-office-stack-lod3.glb
+    port/port-office-stack-paint-lod0.glb
+    port/port-office-stack-paint-lod1.glb
+    port/port-office-stack-paint-lod2.glb
+    port/port-office-stack-paint-lod3.glb
     port/port-old-jetty-lod0.glb
     port/port-old-jetty-lod1.glb
     port/port-old-jetty-lod2.glb
@@ -628,10 +1028,30 @@ set(port_models
     port/port-pilot-steps-lod1.glb
     port/port-pilot-steps-lod2.glb
     port/port-pilot-steps-lod3.glb
+    port/port-pipe-post-lod0.glb
+    port/port-pipe-post-lod1.glb
+    port/port-pipe-post-lod2.glb
+    port/port-pipe-post-lod3.glb
+    port/port-pipe-post-b-lod0.glb
+    port/port-pipe-post-b-lod1.glb
+    port/port-pipe-post-b-lod2.glb
+    port/port-pipe-post-b-lod3.glb
+    port/port-pipe-rack-lod0.glb
+    port/port-pipe-rack-lod1.glb
+    port/port-pipe-rack-lod2.glb
+    port/port-pipe-rack-lod3.glb
+    port/port-pipe-stack-lod0.glb
+    port/port-pipe-stack-lod1.glb
+    port/port-pipe-stack-lod2.glb
+    port/port-pipe-stack-lod3.glb
     port/port-pirogue-lod0.glb
     port/port-pirogue-lod1.glb
     port/port-pirogue-lod2.glb
     port/port-pirogue-lod3.glb
+    port/port-pitch-lod0.glb
+    port/port-pitch-lod1.glb
+    port/port-pitch-lod2.glb
+    port/port-pitch-lod3.glb
     port/port-planter-bench-lod0.glb
     port/port-planter-bench-lod1.glb
     port/port-planter-bench-lod2.glb
@@ -712,6 +1132,14 @@ set(port_models
     port/port-plate-p3305-lod1.glb
     port/port-plate-p3305-lod2.glb
     port/port-plate-p3305-lod3.glb
+    port/port-pole-lod0.glb
+    port/port-pole-lod1.glb
+    port/port-pole-lod2.glb
+    port/port-pole-lod3.glb
+    port/port-power-house-lod0.glb
+    port/port-power-house-lod1.glb
+    port/port-power-house-lod2.glb
+    port/port-power-house-lod3.glb
     port/port-quay-corner-lod0.glb
     port/port-quay-corner-lod1.glb
     port/port-quay-corner-lod2.glb
@@ -728,6 +1156,10 @@ set(port_models
     port/port-quay-joint-lod1.glb
     port/port-quay-joint-lod2.glb
     port/port-quay-joint-lod3.glb
+    port/port-quay-kerb-lod0.glb
+    port/port-quay-kerb-lod1.glb
+    port/port-quay-kerb-lod2.glb
+    port/port-quay-kerb-lod3.glb
     port/port-quay-ladder-lod0.glb
     port/port-quay-ladder-lod1.glb
     port/port-quay-ladder-lod2.glb
@@ -744,10 +1176,18 @@ set(port_models
     port/port-quay-old-lod1.glb
     port/port-quay-old-lod2.glb
     port/port-quay-old-lod3.glb
+    port/port-quay-rope-lod0.glb
+    port/port-quay-rope-lod1.glb
+    port/port-quay-rope-lod2.glb
+    port/port-quay-rope-lod3.glb
     port/port-reach-stacker-lod0.glb
     port/port-reach-stacker-lod1.glb
     port/port-reach-stacker-lod2.glb
     port/port-reach-stacker-lod3.glb
+    port/port-rebar-lod0.glb
+    port/port-rebar-lod1.glb
+    port/port-rebar-lod2.glb
+    port/port-rebar-lod3.glb
     port/port-reefer-rack-lod0.glb
     port/port-reefer-rack-lod1.glb
     port/port-reefer-rack-lod2.glb
@@ -776,18 +1216,50 @@ set(port_models
     port/port-road-west-lod1.glb
     port/port-road-west-lod2.glb
     port/port-road-west-lod3.glb
+    port/port-school-lod0.glb
+    port/port-school-lod1.glb
+    port/port-school-lod2.glb
+    port/port-school-lod3.glb
+    port/port-school-paint-lod0.glb
+    port/port-school-paint-lod1.glb
+    port/port-school-paint-lod2.glb
+    port/port-school-paint-lod3.glb
+    port/port-scooters-lod0.glb
+    port/port-scooters-lod1.glb
+    port/port-scooters-lod2.glb
+    port/port-scooters-lod3.glb
+    port/port-scrap-lod0.glb
+    port/port-scrap-lod1.glb
+    port/port-scrap-lod2.glb
+    port/port-scrap-lod3.glb
     port/port-shed-lod0.glb
     port/port-shed-lod1.glb
     port/port-shed-lod2.glb
     port/port-shed-lod3.glb
+    port/port-shed-alley-lod0.glb
+    port/port-shed-alley-lod1.glb
+    port/port-shed-alley-lod2.glb
+    port/port-shed-alley-lod3.glb
+    port/port-shed-goods-lod0.glb
+    port/port-shed-goods-lod1.glb
+    port/port-shed-goods-lod2.glb
+    port/port-shed-goods-lod3.glb
     port/port-sign-post-lod0.glb
     port/port-sign-post-lod1.glb
     port/port-sign-post-lod2.glb
     port/port-sign-post-lod3.glb
+    port/port-sign-post-10-lod0.glb
+    port/port-sign-post-10-lod1.glb
+    port/port-sign-post-10-lod2.glb
+    port/port-sign-post-10-lod3.glb
     port/port-signal-mast-lod0.glb
     port/port-signal-mast-lod1.glb
     port/port-signal-mast-lod2.glb
     port/port-signal-mast-lod3.glb
+    port/port-silo-lod0.glb
+    port/port-silo-lod1.glb
+    port/port-silo-lod2.glb
+    port/port-silo-lod3.glb
     port/port-skeletal-trailer-lod0.glb
     port/port-skeletal-trailer-lod1.glb
     port/port-skeletal-trailer-lod2.glb
@@ -804,10 +1276,42 @@ set(port_models
     port/port-spreader-timbers-lod1.glb
     port/port-spreader-timbers-lod2.glb
     port/port-spreader-timbers-lod3.glb
+    port/port-stall-lod0.glb
+    port/port-stall-lod1.glb
+    port/port-stall-lod2.glb
+    port/port-stall-lod3.glb
+    port/port-stall-paint-lod0.glb
+    port/port-stall-paint-lod1.glb
+    port/port-stall-paint-lod2.glb
+    port/port-stall-paint-lod3.glb
+    port/port-store-lod0.glb
+    port/port-store-lod1.glb
+    port/port-store-lod2.glb
+    port/port-store-lod3.glb
+    port/port-store-paint-lod0.glb
+    port/port-store-paint-lod1.glb
+    port/port-store-paint-lod2.glb
+    port/port-store-paint-lod3.glb
+    port/port-string-lights-lod0.glb
+    port/port-string-lights-lod1.glb
+    port/port-string-lights-lod2.glb
+    port/port-string-lights-lod3.glb
     port/port-substation-lod0.glb
     port/port-substation-lod1.glb
     port/port-substation-lod2.glb
     port/port-substation-lod3.glb
+    port/port-tent-lod0.glb
+    port/port-tent-lod1.glb
+    port/port-tent-lod2.glb
+    port/port-tent-lod3.glb
+    port/port-timber-stack-lod0.glb
+    port/port-timber-stack-lod1.glb
+    port/port-timber-stack-lod2.glb
+    port/port-timber-stack-lod3.glb
+    port/port-toilet-cabin-lod0.glb
+    port/port-toilet-cabin-lod1.glb
+    port/port-toilet-cabin-lod2.glb
+    port/port-toilet-cabin-lod3.glb
     port/port-town-lamp-lod0.glb
     port/port-town-lamp-lod1.glb
     port/port-town-lamp-lod2.glb
@@ -820,6 +1324,10 @@ set(port_models
     port/port-trailer-legs-up-lod1.glb
     port/port-trailer-legs-up-lod2.glb
     port/port-trailer-legs-up-lod3.glb
+    port/port-tree-benches-lod0.glb
+    port/port-tree-benches-lod1.glb
+    port/port-tree-benches-lod2.glb
+    port/port-tree-benches-lod3.glb
     port/port-tree-well-lod0.glb
     port/port-tree-well-lod1.glb
     port/port-tree-well-lod2.glb
@@ -840,18 +1348,58 @@ set(port_models
     port/port-truck-rigid-lod1.glb
     port/port-truck-rigid-lod2.glb
     port/port-truck-rigid-lod3.glb
+    port/port-tyres-lod0.glb
+    port/port-tyres-lod1.glb
+    port/port-tyres-lod2.glb
+    port/port-tyres-lod3.glb
     port/port-upturned-boat-lod0.glb
     port/port-upturned-boat-lod1.glb
     port/port-upturned-boat-lod2.glb
     port/port-upturned-boat-lod3.glb
+    port/port-walkway-board-lod0.glb
+    port/port-walkway-board-lod1.glb
+    port/port-walkway-board-lod2.glb
+    port/port-walkway-board-lod3.glb
     port/port-wash-pad-lod0.glb
     port/port-wash-pad-lod1.glb
     port/port-wash-pad-lod2.glb
     port/port-wash-pad-lod3.glb
+    port/port-wash-stand-lod0.glb
+    port/port-wash-stand-lod1.glb
+    port/port-wash-stand-lod2.glb
+    port/port-wash-stand-lod3.glb
     port/port-water-tank-lod0.glb
     port/port-water-tank-lod1.glb
     port/port-water-tank-lod2.glb
     port/port-water-tank-lod3.glb
+    port/port-ways-beach-lod0.glb
+    port/port-ways-beach-lod1.glb
+    port/port-ways-beach-lod2.glb
+    port/port-ways-beach-lod3.glb
+    port/port-ways-market-lod0.glb
+    port/port-ways-market-lod1.glb
+    port/port-ways-market-lod2.glb
+    port/port-ways-market-lod3.glb
+    port/port-ways-point-lod0.glb
+    port/port-ways-point-lod1.glb
+    port/port-ways-point-lod2.glb
+    port/port-ways-point-lod3.glb
+    port/port-ways-tank-lod0.glb
+    port/port-ways-tank-lod1.glb
+    port/port-ways-tank-lod2.glb
+    port/port-ways-tank-lod3.glb
+    port/port-ways-town-lod0.glb
+    port/port-ways-town-lod1.glb
+    port/port-ways-town-lod2.glb
+    port/port-ways-town-lod3.glb
+    port/port-ways-track-lod0.glb
+    port/port-ways-track-lod1.glb
+    port/port-ways-track-lod2.glb
+    port/port-ways-track-lod3.glb
+    port/port-ways-west-lod0.glb
+    port/port-ways-west-lod1.glb
+    port/port-ways-west-lod2.glb
+    port/port-ways-west-lod3.glb
     port/port-weighbridge-lod0.glb
     port/port-weighbridge-lod1.glb
     port/port-weighbridge-lod2.glb
@@ -860,10 +1408,6 @@ set(port_models
     port/port-welcome-hall-lod1.glb
     port/port-welcome-hall-lod2.glb
     port/port-welcome-hall-lod3.glb
-    port/port-welcome-path-lod0.glb
-    port/port-welcome-path-lod1.glb
-    port/port-welcome-path-lod2.glb
-    port/port-welcome-path-lod3.glb
     port/port-whaleboat-lod0.glb
     port/port-whaleboat-lod1.glb
     port/port-whaleboat-lod2.glb
@@ -872,6 +1416,46 @@ set(port_models
     port/port-wheel-loader-lod1.glb
     port/port-wheel-loader-lod2.glb
     port/port-wheel-loader-lod3.glb
+    port/port-wires-bench-lod0.glb
+    port/port-wires-bench-lod1.glb
+    port/port-wires-bench-lod2.glb
+    port/port-wires-bench-lod3.glb
+    port/port-wires-church-lod0.glb
+    port/port-wires-church-lod1.glb
+    port/port-wires-church-lod2.glb
+    port/port-wires-church-lod3.glb
+    port/port-wires-mango-1-lod0.glb
+    port/port-wires-mango-1-lod1.glb
+    port/port-wires-mango-1-lod2.glb
+    port/port-wires-mango-1-lod3.glb
+    port/port-wires-mango-2-lod0.glb
+    port/port-wires-mango-2-lod1.glb
+    port/port-wires-mango-2-lod2.glb
+    port/port-wires-mango-2-lod3.glb
+    port/port-wires-road-1-lod0.glb
+    port/port-wires-road-1-lod1.glb
+    port/port-wires-road-1-lod2.glb
+    port/port-wires-road-1-lod3.glb
+    port/port-wires-road-2-lod0.glb
+    port/port-wires-road-2-lod1.glb
+    port/port-wires-road-2-lod2.glb
+    port/port-wires-road-2-lod3.glb
+    port/port-wires-road-3-lod0.glb
+    port/port-wires-road-3-lod1.glb
+    port/port-wires-road-3-lod2.glb
+    port/port-wires-road-3-lod3.glb
+    port/port-wires-upper-lod0.glb
+    port/port-wires-upper-lod1.glb
+    port/port-wires-upper-lod2.glb
+    port/port-wires-upper-lod3.glb
+    port/port-wires-west-lod0.glb
+    port/port-wires-west-lod1.glb
+    port/port-wires-west-lod2.glb
+    port/port-wires-west-lod3.glb
+    port/port-work-light-lod0.glb
+    port/port-work-light-lod1.glb
+    port/port-work-light-lod2.glb
+    port/port-work-light-lod3.glb
     port/port-workshop-lod0.glb
     port/port-workshop-lod1.glb
     port/port-workshop-lod2.glb
@@ -888,7 +1472,63 @@ set(port_models
     port/port-yard-light-twin-lod1.glb
     port/port-yard-light-twin-lod2.glb
     port/port-yard-light-twin-lod3.glb
+    port/port-yard-number-01-lod0.glb
+    port/port-yard-number-01-lod1.glb
+    port/port-yard-number-01-lod2.glb
+    port/port-yard-number-01-lod3.glb
+    port/port-yard-number-02-lod0.glb
+    port/port-yard-number-02-lod1.glb
+    port/port-yard-number-02-lod2.glb
+    port/port-yard-number-02-lod3.glb
+    port/port-yard-number-03-lod0.glb
+    port/port-yard-number-03-lod1.glb
+    port/port-yard-number-03-lod2.glb
+    port/port-yard-number-03-lod3.glb
+    port/port-yard-number-05-lod0.glb
+    port/port-yard-number-05-lod1.glb
+    port/port-yard-number-05-lod2.glb
+    port/port-yard-number-05-lod3.glb
+    port/port-yard-number-06-lod0.glb
+    port/port-yard-number-06-lod1.glb
+    port/port-yard-number-06-lod2.glb
+    port/port-yard-number-06-lod3.glb
+    port/port-yard-number-07-lod0.glb
+    port/port-yard-number-07-lod1.glb
+    port/port-yard-number-07-lod2.glb
+    port/port-yard-number-07-lod3.glb
+    port/port-yard-number-08-lod0.glb
+    port/port-yard-number-08-lod1.glb
+    port/port-yard-number-08-lod2.glb
+    port/port-yard-number-08-lod3.glb
+    port/port-yard-number-09-lod0.glb
+    port/port-yard-number-09-lod1.glb
+    port/port-yard-number-09-lod2.glb
+    port/port-yard-number-09-lod3.glb
+    port/port-yard-number-10-lod0.glb
+    port/port-yard-number-10-lod1.glb
+    port/port-yard-number-10-lod2.glb
+    port/port-yard-number-10-lod3.glb
+    port/port-yard-number-11-lod0.glb
+    port/port-yard-number-11-lod1.glb
+    port/port-yard-number-11-lod2.glb
+    port/port-yard-number-11-lod3.glb
+    port/port-yard-number-12-lod0.glb
+    port/port-yard-number-12-lod1.glb
+    port/port-yard-number-12-lod2.glb
+    port/port-yard-number-12-lod3.glb
+    port/port-yard-number-14-lod0.glb
+    port/port-yard-number-14-lod1.glb
+    port/port-yard-number-14-lod2.glb
+    port/port-yard-number-14-lod3.glb
+    port/port-yard-set-lod0.glb
+    port/port-yard-set-lod1.glb
+    port/port-yard-set-lod2.glb
+    port/port-yard-set-lod3.glb
     port/port-yard-tractor-lod0.glb
     port/port-yard-tractor-lod1.glb
     port/port-yard-tractor-lod2.glb
-    port/port-yard-tractor-lod3.glb)
+    port/port-yard-tractor-lod3.glb
+    port/yard-harbour-bench-lod0.glb
+    port/yard-harbour-bench-lod1.glb
+    port/yard-harbour-bench-lod2.glb
+    port/yard-harbour-bench-lod3.glb)
