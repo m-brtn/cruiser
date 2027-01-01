@@ -1,0 +1,67 @@
+# In a fresh wind from the bay through the entrance of the yard's harbour into the calm behind its moles.
+section isles
+set warm_engines 1
+windows off
+set helm_hud 0
+set cruise bowrider
+set quality medium
+set clouds off
+set time_of_day 15
+set sea fresh
+until assets_loading == 0 60
+set boat_x -1760
+set boat_z -2759
+set boat_yaw 105
+wait .5
+until bay_ready == 1 60
+expect harbour_marks > 0
+# The shore already takes a part of the waves here, 560 m off the yard.
+expect significant_height > 2.9
+expect lee > .5
+expect lee < .8
+capture bay.png
+down W
+until boat_x < -2040 60
+expect lee > .2
+expect lee < .35
+expect yard_depth > 15
+up W
+capture coming.png
+
+# Slow past the head of the main arm, then round it to starboard.
+gamepad attach
+gamepad axis righttrigger .42
+until boat_x < -2156 60
+expect lee > .15
+expect yard_depth > 10
+capture head.png
+gamepad axis leftx .7
+until boat_yaw < 30 20
+gamepad axis leftx 0
+expect boat_x < -2170
+expect boat_x > -2205
+expect yard_depth > 6
+expect lee < .2
+capture entrance.png
+until boat_z < -2690 30
+expect boat_x < -2185
+expect boat_x > -2225
+gamepad axis righttrigger 0
+wait 4
+# Some centimetres come through the moles. She hardly moves.
+expect yard_depth > 5
+expect lee > .005
+expect lee < .04
+expect boat_pitch > -1.5
+expect boat_pitch < 1.5
+expect boat_roll > -1.5
+expect boat_roll < 1.5
+capture calm.png
+
+# Without the field the whole sea of the bay stands in the harbour, as it did before.
+set lee 0
+wait .5
+expect lee == 1
+wait 2.5
+capture without.png
+quit

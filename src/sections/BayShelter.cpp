@@ -143,17 +143,25 @@ void BayShelter::survey(std::shared_ptr<const Survey> survey, float level, quenc
 
 void BayShelter::take() {
     const auto& old = m_shelter.desc();
-    if (!std::ranges::equal(old.squares, m_coast->squares, [](const auto& a, const auto& b) {
-            return a.centre == b.centre && a.side == b.side && a.depth == b.depth && a.openFetch == b.openFetch;
-        }))
-        m_shelter.setDesc(std::move(*m_coast));
+    const bool same = std::ranges::equal(old.squares, m_coast->squares, [](const auto& a, const auto& b) {
+        return a.centre == b.centre && a.side == b.side && a.depth == b.depth && a.openFetch == b.openFetch;
+    }) && std::ranges::equal(old.barriers, m_coast->barriers, [](const auto& a, const auto& b) {
+        return a.from == b.from && a.to == b.to && a.width == b.width && a.lets == b.lets && a.reflects == b.reflects;
+    });
+    if (!same) m_shelter.setDesc(std::move(*m_coast));
     m_coast = nullptr;
     m_read = {};
 }
 
+void BayShelter::follow(const water::Waves& waves) {
+    if (m_waves.cascades() > 0 && m_waves.sea() == waves.sea()) return;
+    m_waves = waves;
+    ++m_seas;
+}
+
 void BayShelter::update(const water::Waves& waves, double seconds, quench::JobSystem& jobs, bool atOnce) {
     if (m_coast && m_read.done()) take();
-    if (m_waves.cascades() == 0 || !alike(m_waves.sea(), waves.sea())) m_waves = waves;
+    if (m_waves.cascades() == 0 || !alike(m_waves.sea(), waves.sea())) follow(waves);
     m_shelter.update(m_waves, seconds, jobs);
     if (atOnce && changing()) settle(m_waves, jobs);
 }
@@ -163,7 +171,7 @@ void BayShelter::settle(const water::Waves& waves, quench::JobSystem& jobs, cons
         jobs.wait(m_read);
         take();
     }
-    m_waves = waves;
+    follow(waves);
     // A long step ends the fade, and with it the time between two solutions.
     for (m_shelter.update(m_waves, 1e3, jobs); m_shelter.changing(); m_shelter.update(m_waves, 1e3, jobs)) {
         if (jobs.workerCount() > 0) std::this_thread::sleep_for(std::chrono::milliseconds(1));

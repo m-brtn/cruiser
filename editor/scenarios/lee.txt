@@ -1,0 +1,27 @@
+# A new island in a fresh wind from 290 degrees. The sea behind it grows calm when the brush has stopped. With undo the waves come back.
+set waves 2
+wait 1
+eye 560 300 -2950 -140 -24
+until settled == 1 60
+wait 2
+expect waves:0,-2364 > 2.9
+capture l0-open.png
+tool mountain
+brush 200 60 0.9
+mouse @at:-100,-2400
+wait 0.1
+press
+wait 1.5
+expect waves:0,-2364 > 2.9
+release
+until settled == 1 60
+wait 2
+expect waves:0,-2364 < 2.3
+expect waves:135,-2314 > 2.7
+capture l1-island.png
+undo
+until settled == 1 60
+wait 2
+expect waves:0,-2364 > 2.9
+capture l2-undone.png
+quit

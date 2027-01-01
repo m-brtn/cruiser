@@ -808,7 +808,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     endforeach()
     # The main menu, which scripted runs skip without --menu.
     set(menu_tests menu menu_return menu_quit menu_pool menu_transition menu_touch menu_touch_landscape menu_settings menu_hdr menu_boats
-                   menu_customize menu_conditions menu_pilot isles_pilot isles_pilot_rain
+                   menu_customize menu_conditions menu_lee menu_pilot isles_pilot isles_pilot_rain
                    menu_archipelago menu_map menu_layers menu_mouse_frame menu_audio)
     foreach(menu IN LISTS menu_tests)
         set(menu_window --window 960x540)
@@ -1031,13 +1031,17 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
             set(ship_views isles_port_ships isles_ship_contacts)
         endif()
     endif()
+    # The way in between the moles of the yard is there only with their plan.
+    if(EXISTS "${CRUISER_PORT}/harbour/harbour.txt")
+        set(harbour_views isles_lee)
+    endif()
     foreach(view isles_squall isles_slam isles_glass_surge isles_glass_storm isles_free_flight isles_summits isles_traffic
                  isles_helm_chart isles_port isles_port_bed isles_port_night isles_port_horizon isles_port_contacts
                  isles_port_mooring isles_port_chart ${ship_views}
                  isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
                  isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
                  isles_daybreak isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers isles_cay_rain
-                 isles_gulls isles_gull_weather isles_left_at_anchor)
+                 isles_gulls isles_gull_weather isles_left_at_anchor ${harbour_views})
         set(yard_window --frame-size 960x540)
         if(view STREQUAL isles_yard_touch)
             set(yard_window --mobile --window 844x390)

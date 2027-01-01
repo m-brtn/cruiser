@@ -114,6 +114,7 @@ The scenarios in [scenarios](scenarios) drive the whole program on the map of th
 | `places` | The yard from the quay, the port from the air, the lighthouse by day and night, and the brushes at protected places |
 | `files`, `names` | Saving, the autosave, the question about it after a click in the list, names that are taken |
 | `windows`, `small` | The windows with a real pointer. Run `small` with `--window 1280x800 --frame-size 1280x800` |
+| `lee` | An island raised in a fresh wind, and the height of the [waves behind it](../README.md#sheltered-water) |
 
 `send.txt` replaces the map of the game. Copy `assets_src/strand/great-bay.*` first. `speed.txt` needs `--onscreen` in place of `--offscreen`
 and the graphics card to itself. Look at the pictures too. After a change to `GreatBay`, `BayWoods`, `BayStands` or `BayGrass` run both the editor's

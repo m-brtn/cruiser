@@ -57,15 +57,18 @@ public:
     // A new field is on its way or coming in.
     bool changing() const { return m_coast || m_shelter.changing(); }
     double lastWork() const { return m_shelter.lastWork(); } // ms, every thread's together
+    int seas() const { return m_seas; } // that it has followed since the start
     void setPaint(int paint) { m_shelter.setPaint(paint); }
 
 private:
     void take();
+    void follow(const quench::water::Waves& waves);
 
     quench::Job m_read; // writes m_coast
     std::shared_ptr<quench::water::ShelterDesc> m_coast; // not yet the solver's
     quench::water::Shelter m_shelter;
     quench::water::Waves m_waves; // of the sea that the solver works with
+    int m_seas = 0;
 };
 
 } // namespace demo::bay

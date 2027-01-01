@@ -1132,8 +1132,10 @@ describes and [PortNight.hlsli](shaders/PortNight.hlsli) reads. `import_port.py`
   short of white.
 - A place without such a file is lit by its `lamp` rows. With it the game leaves those rows out, and the bake stops if one of them has no `flood` row.
 
-Three more rows of the plan:
+Six more rows of the plan:
 
+- `barrier <x0> <z0> <x1> <z1> <width> <lets> <reflects>` is a wall, a mole or a pier that the waves meet, as a line along its middle.
+  [Sheltered water](#sheltered-water) says how to choose the numbers.
 - `flash <x> <y> <z> <tone> <strength> <period> <start> <on> [<off> <on>]...` makes the lens at that point flash. The times are seconds:
   `8 0 .5 1 .5` is Fl(2) 8s on a chart. Tone 4 is red and 5 is green, as the buoys have them (IALA region B, red to starboard for a boat that comes
   in). The lens, its glare and a `lamp` row within half a metre follow the rhythm. A part holds up to two flashing lenses. A lens without a row
@@ -1143,6 +1145,9 @@ Three more rows of the plan:
   levels, the wind, the shadow and the contact body of the other plants. `foot` is the height over the water of the earth in a planter. Without it
   the plant stands on the ground. An id that the map does not know is logged and left out.
 - `relief <scale> <finish>` carries the strength of a normal map.
+- `path <half> <x> <z> ...` is a way that feet have worn, `half` metres to each side of a line. The ground sinks a little along it, [bay.hlsl](shaders/bay.hlsl) draws
+  trodden earth with a ragged edge, and grass keeps half a metre off. Ground and path are one mesh, so no border can show.
+- `paved <margin> <outline>` is a `clear` row for slabs and decks: no plant grows there, but the ground around them keeps its grass.
 
 One looks through the finishes `Front glass`, `Front glass, tinted`, `Clear pane` and `Vehicle glass`. The alpha of their colour says how much the pane
 darkens. The last two close with the distance, because the coarse levels of their models have a closed sheet instead: `Closed pane`, `Vehicle pane`
@@ -1194,6 +1199,42 @@ lamps and gear of all ships at the berths, `<ship>=sea` those of one. `set ship_
 that she is no part of the quay. Scenarios read `ships_present`, `ships_written`, `ships_lights`, `ships_clearance` and `ship_<id>_lod`, `_roll`, `_lines`, `_steepest` and more.
 
 Run `ctest --preset release -R '^(ships|port_site|isles_traffic|isles_port_ships|isles_ship_contacts)$'`. The last two need a plan with berths for ships.
+
+#### Sheltered water
+
+The weather raises the sea of the open bay. Behind land, islands and moles it is calmer. In a fresh wind the waves are 3.0 m high in the middle of the
+bay, 2.8 m in its entrance, 1.6 m at the cargo quay of the port, 1.0 m at the ferry slips and 5 cm at the piers of the yard behind their moles
+(significant height). Boats, ships, buoys, gulls, the spray and the sound of the waves meet the sea of their own place.
+
+[BayShelter](src/sections/BayShelter.h) describes the coast to the [shelter of Quench](https://github.com/m-brtn/Quench/blob/main/docs/water.md#shelter):
+the ground as the sites have shaped it, and the walls, moles and piers of the plans. One square with cells of 20 m covers the map. Each place
+with a quay, a berth or a barrier has a finer one around all that stands there. There is room for three places.
+
+Moles and piers reach the waves only through the rows of the plan, never through their models. In the frame of the place and in metres:
+
+`barrier <x0> <z0> <x1> <z1> <width> <lets> <reflects>`
+
+- The line runs along the middle of the wall. A bent mole is a chain of rows that share their ends. Any gap is an entrance. A mole that joins the shore
+  starts on dry land.
+- `width` is that at the waterline.
+- `lets` is the share of the wave height that gets through or over: 0 for a quay wall, 0.05 to 0.2 for a mound of rubble that stands 2 to 3 m out of the
+  water, 0.85 to 0.95 for a pier on piles, 0.6 for a pier head with many piles. Up to 0.5 it counts as a mound.
+- `reflects` is the share that the face sends back: 0.9 for a wall, 0.3 to 0.5 for a mound, 0.05 for piles.
+- Ground that the plan itself raises to less than 0.3 m under the water needs no row. Dolphins and single piles need none either.
+
+The field follows the wind and the swell of the weather and not the gusts of a shower. When one of them changes by more than some 8 % or 4 degrees, worker
+threads work it out anew, and the sea goes over to it within four seconds. In the [map editor](editor/README.md) this happens when a stroke of the brush ends.
+
+Two things are simplified. **The sea comes back sooner than in nature:** behind an obstacle it is whole again after 400 m in the open bay and after 4 km in its arms and
+harbours, where a real wind needs tens of kilometres. With the real figures an offshore wind would leave the whole bay flat. How enclosed a place is follows from
+the land around it (`BayShelter::Room`). **Waves in a lee keep the direction of the open sea.** They do not fan out behind the head of a mole.
+
+Strategy, the home lagoon, Tern Spit, the rescue and the archipelago have no such field. Their sea is the same everywhere, as before.
+
+Run `ctest --preset release -R '^(bay_shelter|isles_lee)$'`. The [scenario](scenarios/isles_lee.txt) takes a boat from a fresh wind through the
+entrance of the yard's harbour into the calm. `build/release/bay_shelter_tests table` prints the height of the waves at twelve places in five seas, `winds` turns a fresh wind once
+round the compass, and `map lee.ppm 1 -2248 -2764 435` draws the shares around a point. In a scenario `set lee 0` takes the field away, `set lee_live 1` works
+it out beside the frames as in play, `set lee_paint 1` to `5` colours the water by it, and `lee` reads the share at the player's boat.
 
 ### Free cruise HUD
 

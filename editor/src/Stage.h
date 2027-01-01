@@ -49,6 +49,8 @@ public:
     bool settled() const;
     int renewing() const { return m_bay ? m_bay->renewing() : 0; }
     int models() const { return m_stands ? m_stands->standing() : 0; }
+    // The significant height of the sea there, in metres, with the lee of the map.
+    float wavesAt(glm::vec2 p) const { return m_waves.heightFrom(0, m_lee.field().at(p)); }
 
     // What the user can switch in the View menu.
     float hour = 10.5f;

@@ -555,7 +555,8 @@ anchor under the shore, all three in the head of the west arm:
 
 - The wind of these storms comes from 324° and the swell from 10° (`kStormCruiseSea`). The places lie behind the land for every direction between 309° and
   25°. They are at least 400 m apart and more than 500 m from the turning area. The room limits the chain: work out its length for each ship.
-- The waves in the game may not know this lee. Look at the ships there in the storm. If they roll as in the open sea, find a calmer way to show it.
+- The waves know this lee now ([Sheltered water](README.md#sheltered-water)). Of the storm's 3.25 m in the open bay 0.16 m are left at the place of Red Narrows, 0.14 m
+  at that of North Shoal and 0.10 m at that of Evenstar. Look at the ships there all the same.
 - A ship at anchor shows her all-round white lights and swings to the wind on [AtAnchor.h](src/sections/AtAnchor.h).
 - If the game starts in a storm, the ships already lie there. If a storm comes up, a ship on her way sails to her place and anchors. A ferry out of sight
   stays away until it is over. Afterwards each ship weighs anchor and goes on with her round. No ship jumps while the player can see her.
@@ -626,6 +627,12 @@ ferry slips, a pier for small boats and the first streets behind them. There is 
 - [ ] **Lines between ships.** A tug beside the barge has none, because nobody knows the bitts of the barge yet.
 - [ ] **Gear that works.** Cranes, ramps, bow doors and launches have joints in Saltwind's packs. In the game they stand in one place for each state.
 - [ ] **Spray against a wall.** Rain, spray and the water off a bow pass through quays and ships.
+- [x] **Calm water in the harbours.** The sea has a [lee](README.md#sheltered-water) behind land, islands and moles.
+- [ ] **Barriers of the installed plans.** The yard's harbour and the port need their `barrier` rows when they come from Saltwind. Without them the waves run through the
+  moles as before. Older builds refuse a plan with such rows.
+- [ ] **Surf on rocks and moles.** Quench draws it. In the game it takes the height of the waves from the same field.
+- [ ] **A lower sea at the cargo quay.** In a fresh wind 1.6 m reach it, where guides allow a ship of this size 0.5 to 0.8 m. It follows from the rule that the open bay keeps
+  the sea of the weather. A mole off the quay, or a rule for the arms of the bay, would change it. The maintainer decides.
 
 ### The north of Great Bay
 
