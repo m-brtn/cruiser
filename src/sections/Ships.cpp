@@ -31,7 +31,7 @@ using shiplamps::Circuit;
 
 namespace {
 // The kinds of ships.hlsl.
-enum : int { LensKind = 1, PaneKind = 2, PictureKind = 3, SaloonKind = 4, CardKind = 9 };
+enum : int { LensKind = 1, PaneKind = 2, PictureKind = 3, SaloonKind = 4, PoolKind = 5, CardKind = 9 };
 
 constexpr float kVisible = .15f;    // pixels that a ship may be off her true place before her models follow
 constexpr int kStarts = 64;         // parts that begin to load in one frame
@@ -221,6 +221,12 @@ void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const
         return;
     }
     if (name == "Liner / Instruments") { // backlit by day too, independently of the cabin lamps
+        m.waterLight = false;
+        return;
+    }
+    if (name == "Liner / Pool") {
+        m.surface = m_surface;
+        m.params[0] = {PoolKind, Circuit::Passage, 1, 0};
         m.waterLight = false;
         return;
     }

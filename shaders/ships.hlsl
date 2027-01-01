@@ -198,6 +198,20 @@ QuenchSurface shipSurface(QuenchSurfaceInput i) {
     const float kind = quenchMaterial.params[0].x;
     [branch] if (kind == 9.) return shipGlare(i);
     [branch] if (kind == 2.) return shipPane(i);
+    // Two crossing trains of ripples on the ship's own pool. Keep both samples in the deck frame.
+    [branch] if (kind == 5.) {
+        const float t = frac(quenchFrame.cameraPos.w / 96.);
+        const float2 uv = i.uv;
+        i.uv = uv + float2(2., -3.) * t;
+        QuenchSurface pool = quenchStandardSurface(i);
+        i.uv = 1.37 * uv + float2(-4., 1.) * t;
+        const float3 second = quenchNormalFromMap(i, quenchTexture2.Sample(quenchSampler2, i.uv).rgb);
+        pool.normal = normalize(pool.normal + .69 * (second - i.normal));
+        pool.albedo = lerp(pool.albedo, quenchTexture0.Sample(quenchSampler0, i.uv).rgb * i.color.rgb, .36);
+        pool.emissive = shipBurns(i.custom.w, uint(quenchMaterial.params[0].y)) ? pool.albedo * quenchMaterial.emissive.rgb : 0.;
+        shipRelief(i, pool);
+        return pool;
+    }
     QuenchSurface s = quenchStandardSurface(i);
     shipRelief(i, s);
     [branch] if (kind == 1.) {
