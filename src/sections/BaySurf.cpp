@@ -12,7 +12,7 @@ namespace water = quench::water;
 
 namespace {
 constexpr float kNothing = -1e9f;
-constexpr float kDeckEdge = 1.2f; // m: a wall at the edge of a deck still stands in the open
+constexpr float kDeckEdge = 1.2f; // m before a wall: what a deck covers there is under it, not at its edge
 constexpr float kShipGap = 4.f;   // m before a wall: whoever lies there takes the waves
 constexpr float kSlops = .12f;    // of their height between her side and the wall. An estimate
 } // namespace
@@ -82,10 +82,8 @@ water::SurfDesc surfOf(const SurfCoast& coast) {
         for (const auto& b : place.barriers)
             surf.barriers.push_back({.from = place.frame.world(b.from), .to = place.frame.world(b.to), .width = b.width, .lets = b.lets, .reflects = b.reflects});
     surf.lets = [decks = std::vector<Wharf>(coast.decks.begin(), coast.decks.end()), ship = coast.ship](glm::vec2 stone, glm::vec2 out) {
-        for (Wharf deck : decks) {
-            deck.half -= kDeckEdge;
-            if (deck.half.x > 0 && deck.half.y > 0 && deck.covers(stone)) return 0.f;
-        }
+        for (const auto& deck : decks)
+            if (deck.covers(stone + kDeckEdge * out)) return 0.f;
         const auto before = stone + kShipGap * out;
         return ship && ship({before.x, .6f, before.y}) ? kSlops : 1.f;
     };
