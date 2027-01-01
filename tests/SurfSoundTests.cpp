@@ -259,6 +259,18 @@ void variety(const Listener& ear, double minutes, const std::string& where) {
     int strikes = 0, again = 0;
     std::vector<double> gaps;
     const Played* before = nullptr;
+    // Single waves and the murmur draw from the same recordings. In the order in which one hears them:
+    auto heard = ear.played;
+    std::ranges::stable_sort(heard, {}, &Played::time);
+    std::map<int, double> either;
+    double apart = 1e9;
+    int next = 0;
+    for (std::size_t i = 0; i < heard.size(); ++i) {
+        const int kin = takes[std::size_t(heard[i].take)].kin;
+        if (const auto it = either.find(kin); it != either.end()) apart = std::min(apart, heard[i].time - it->second);
+        either[kin] = heard[i].time;
+        next += i && takes[std::size_t(heard[i - 1].take)].kin == kin;
+    }
     for (const auto& p : ear.played) {
         const bool bed = p.layer == Layer::Near || p.layer == Layer::Far;
         auto& seen = bed ? lastBed : last;
@@ -274,11 +286,12 @@ void variety(const Listener& ear, double minutes, const std::string& where) {
         before = &p;
     }
     const auto& c = ear.director.counts;
-    std::printf("%s: %.0f takes a minute, %.0f strikes, %.1f full, %.0f grains, %d left out, a take again after %.1f s at the soonest and %.1f s in the middle, late by %.3f s\n", where.c_str(),
-                double(ear.played.size()) / minutes, strikes / minutes, c.full / minutes, c.grains / minutes, c.missing, soonest, quantile(gaps, .5), c.late);
+    std::printf("%s: %.0f takes a minute, %.0f strikes, %.1f full, %.0f grains, %d left out, a take again after %.1f s at the soonest and %.1f s in the middle, in the murmur or out of it after %.1f s, late by %.3f s\n", where.c_str(),
+                double(ear.played.size()) / minutes, strikes / minutes, c.full / minutes, c.grains / minutes, c.missing, soonest, quantile(gaps, .5), apart, c.late);
     check(again == 0, where + ": no two strikes in a row from one take", again);
     check(c.repeats == 0, where + ": each take rests", c.repeats);
     check(soonest > 8, where + ": and for long", soonest);
+    check(next == 0 && apart > 2.5, where + ": and the murmur does not repeat a wave", apart);
 }
 
 // The level may not beat. The sea has no beat either.
@@ -483,8 +496,11 @@ void decks() {
         check(take && deck.rested(*take, now), "a rested take", i);
         if (!take) return;
         ++count[takes[std::size_t(*take)].kin];
-        deck.played(*take, now);
+        deck.played(*take, now, now);
         check(!deck.rested(*take, now + 9), "which rests from now on");
+        Deck::Choice same;
+        same.add(std::size_t(*take));
+        check(!Deck{}.pick(same, now + 3, .5f, &deck) && Deck{}.pick(same, now + 5, .5f, &deck), "and is left alone by the other deck for a moment");
     }
     int least = 1 << 30, most = 0;
     for (const auto& [kin, n] : count) least = std::min(least, n), most = std::max(most, n);

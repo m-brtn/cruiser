@@ -45,15 +45,18 @@ class Deck {
 public:
     static constexpr double kRest = 10; // s
     static constexpr int kPicks = 6;    // and at least so many others in between
+    static constexpr double kApart = 4; // s between a take in one deck and the same one in the other
     struct Choice {
         std::uint64_t takes[2]{}; // a bit for each
         void add(std::size_t k) { takes[k / 64] |= std::uint64_t(1) << (k % 64); }
         bool has(std::size_t k) const { return takes[k / 64] >> (k % 64) & 1; }
     };
-    // By chance among the half of the rested ones that has waited longest. Nothing if none is rested.
-    std::optional<int> pick(const Choice& from, double now, float chance);
+    // By chance among the half of the rested ones that has waited longest. Nothing if none is rested. The other deck
+    // plays at the same place, so what it has just used is left out.
+    std::optional<int> pick(const Choice& from, double now, float chance, const Deck* other = nullptr);
     bool rested(int take, double now) const;
-    void played(int take, double now);
+    bool fresh(int take, double now) const;
+    void played(int take, double now, double starts);
     void clear() { *this = {}; }
 
 private:
@@ -156,7 +159,7 @@ private:
         bool bed = false;
     };
     void send(int take, const Ask& ask, Breakers& out);
-    std::optional<int> choose(Deck& deck, std::initializer_list<std::pair<Shore, float>> shores, int strength, bool spare);
+    std::optional<int> choose(std::initializer_list<std::pair<Shore, float>> shores, int strength, bool spare);
 
     std::uint32_t m_seed;
     Beaches m_beaches;

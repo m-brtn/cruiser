@@ -72,17 +72,19 @@ bool Deck::rested(int take, double now) const {
     return now - last[kin] > kRest && (last[kin] < -1e8 || picks - order[kin] >= kPicks);
 }
 
-void Deck::played(int take, double now) {
+bool Deck::fresh(int take, double now) const { return now - last[std::size_t(takes[std::size_t(take)].kin)] < kApart; }
+
+void Deck::played(int take, double now, double starts) {
     const auto kin = std::size_t(takes[std::size_t(take)].kin);
-    last[kin] = now;
+    last[kin] = std::max(now, starts); // the water falls back a second or two after the blow
     order[kin] = ++picks;
 }
 
-std::optional<int> Deck::pick(const Choice& from, double now, float chance) {
+std::optional<int> Deck::pick(const Choice& from, double now, float chance, const Deck* other) {
     std::array<std::pair<double, int>, takes.size()> free;
     std::size_t count = 0;
     for (std::size_t k = 0; k < takes.size(); ++k)
-        if (from.has(k) && rested(int(k), now)) free[count++] = {last[takes[k].kin], int(k)};
+        if (from.has(k) && rested(int(k), now) && !(other && other->fresh(int(k), now))) free[count++] = {last[takes[k].kin], int(k)};
     if (!count) return std::nullopt;
     std::sort(free.begin(), free.begin() + std::ptrdiff_t(count));
     // All that were never heard are equally old.
@@ -130,8 +132,8 @@ void Director::send(int take, const Ask& ask, Breakers& out) {
     const auto& t = takes[std::size_t(take)];
     auto& deck = ask.bed ? m_bed : m_near;
     if (!deck.rested(take, m_now)) ++counts.repeats;
-    deck.played(take, m_now);
     const double due = ask.at - double((ask.mark - ask.from) / ask.rate);
+    deck.played(take, m_now, due);
     Cue cue{.take = take, .at = std::max(due, m_now), .from = ask.from, .until = ask.until, .rate = ask.rate, .bed = ask.bed,
             .in = ask.in, .out = ask.out, .low = ask.low, .tilt = ask.tilt, .place = ask.place, .lean = ask.lean, .air = ask.air, .level = ask.level};
     // No recording is raised by more than 6 dB, or its floor comes up with it.
@@ -148,7 +150,7 @@ void Director::send(int take, const Ask& ask, Breakers& out) {
 }
 
 // A rested take of this strength from one of the shores, by their weights. Then the strengths beside it, then another shore.
-std::optional<int> Director::choose(Deck& deck, std::initializer_list<std::pair<Shore, float>> shores, int strength, bool spare) {
+std::optional<int> Director::choose(std::initializer_list<std::pair<Shore, float>> shores, int strength, bool spare) {
     std::array<std::pair<float, Shore>, 4> order;
     std::size_t count = 0;
     for (const auto& [shore, weight] : shores) order[count++] = {-std::log(std::max(random(), 1e-6f)) / std::max(weight, 1e-3f), shore};
@@ -157,13 +159,13 @@ std::optional<int> Director::choose(Deck& deck, std::initializer_list<std::pair<
         for (const int step : {0, -1, 1}) {
             const int s = strength + step;
             if (s < 1 || s > 5) continue;
-            if (const auto take = deck.pick(cell(order[k].second, s), m_now, random())) return take;
+            if (const auto take = m_near.pick(cell(order[k].second, s), m_now, random(), &m_bed)) return take;
         }
     if (!spare)
         for (const int step : {0, -1, 1, -2, 2})
             for (const auto shore : {Shore::Rock, Shore::Cove, Shore::Sea, Shore::Beach})
                 if (strength + step >= 1 && strength + step <= 5)
-                    if (const auto take = deck.pick(cell(shore, strength + step), m_now, random())) return take;
+                    if (const auto take = m_near.pick(cell(shore, strength + step), m_now, random(), &m_bed)) return take;
     ++counts.missing;
     return std::nullopt;
 }
@@ -204,14 +206,14 @@ void Director::strike(const Hit& hit, Breakers& out) {
     const float above = s - float(lower);
     const auto take = [&](int strength) -> std::optional<int> {
         switch (hit.kind) {
-        case Kind::Spilling: return choose(m_near, {{Shore::Beach, 1.f}}, std::min(strength, 4), false);
-        case Kind::Plunging: return choose(m_near, {{Shore::Beach, .7f}, {Shore::Cove, .15f}, {Shore::Sea, .15f}}, strength, false);
-        case Kind::Rubble: return choose(m_near, {{Shore::Rock, .5f}, {Shore::Cove, .25f}, {Shore::Beach, .15f}, {Shore::Sea, .1f}}, strength, false);
+        case Kind::Spilling: return choose({{Shore::Beach, 1.f}}, std::min(strength, 4), false);
+        case Kind::Plunging: return choose({{Shore::Beach, .7f}, {Shore::Cove, .15f}, {Shore::Sea, .15f}}, strength, false);
+        case Kind::Rubble: return choose({{Shore::Rock, .5f}, {Shore::Cove, .25f}, {Shore::Beach, .15f}, {Shore::Sea, .1f}}, strength, false);
         case Kind::Wall:
             if (random() < .6f)
-                if (const auto slap = m_near.pick(slaps(strength), m_now, random())) return slap;
-            return choose(m_near, {{Shore::Rock, 1.f}}, strength, false);
-        default: return choose(m_near, {{Shore::Rock, .5f}, {Shore::Sea, .25f}, {Shore::Cove, .15f}, {Shore::Beach, .1f}}, strength, false);
+                if (const auto slap = m_near.pick(slaps(strength), m_now, random(), &m_bed)) return slap;
+            return choose({{Shore::Rock, 1.f}}, strength, false);
+        default: return choose({{Shore::Rock, .5f}, {Shore::Sea, .25f}, {Shore::Cove, .15f}, {Shore::Beach, .1f}}, strength, false);
         }
     };
     const auto play = [&](int chosen, float gain) {
@@ -249,7 +251,7 @@ void Director::strike(const Hit& hit, Breakers& out) {
     ++counts.full;
     // A wave that falls over traps air, and that is its weight. A ripple has none.
     if (on[std::size_t(Layer::Body)] && random() < .8f && hit.wave > (sand ? .6f : .9f))
-        if (const auto deep = choose(m_near, {{Shore::Sea, 1.f}}, std::clamp(int(std::lround(s)), 3, 5), true)) {
+        if (const auto deep = choose({{Shore::Sea, 1.f}}, std::clamp(int(std::lround(s)), 3, 5), true)) {
             const float mark = .001f * float(takes[std::size_t(*deep)].contact);
             const float more = hit.kind == Kind::Gully ? 4.f : hit.kind == Kind::Wall ? 3.f : hit.kind == Kind::Spilling ? -3.f : 0.f;
             send(*deep, {.layer = Layer::Body, .kind = hit.kind, .at = moment - .05, .mark = mark, .from = std::max(mark - .08f, 0.f), .level = level - 6.f + more + random(-4, 3),
@@ -273,8 +275,8 @@ void Director::finish(Event& event, Breakers& out) {
             // Thrown at .77 of the fastest water, as BowFan and SlamFlight have it. Most of it goes lower.
             const float share = .42f + .3f * float(j), flight = 1.54f * share * event.speed / 9.81f * random(.75f, 1.25f);
             const int strength = wall ? 1 + int(random() < .5f) : std::clamp(int(std::lround(s)) - 1, 1, 4);
-            const auto take = wall ? choose(m_near, {{strength == 2 ? Shore::Cove : Shore::Rock, 1.f}}, strength, true)
-                                   : choose(m_near, {{Shore::Rock, .5f}, {Shore::Cove, .5f}}, strength, true);
+            const auto take = wall ? choose({{strength == 2 ? Shore::Cove : Shore::Rock, 1.f}}, strength, true)
+                                   : choose({{Shore::Rock, .5f}, {Shore::Cove, .5f}}, strength, true);
             if (!take) continue;
             const auto& t = takes[std::size_t(*take)];
             ask.layer = Layer::Fall;
@@ -289,10 +291,10 @@ void Director::finish(Event& event, Breakers& out) {
     double at = moment + .5 + .4 * std::sqrt(event.wave);
     for (int j = 0, tails = int(random(0, 2.99f)); j < tails; ++j) {
         const int strength = (event.wave > 1 ? 4 : 3) + int(random() < .5f);
-        const auto take = event.kind == Kind::Plunging   ? choose(m_near, {{Shore::Beach, .7f}, {Shore::Cove, .3f}}, 4 + int(random() < .6f), true)
-                          : event.kind == Kind::Spilling ? choose(m_near, {{Shore::Beach, 1.f}}, 4 + int(random() < .4f), true)
-                          : event.kind == Kind::Rubble   ? choose(m_near, {{Shore::Cove, .65f}, {Shore::Rock, .35f}}, 3 + int(random() < .5f), true)
-                                                         : choose(m_near, {{Shore::Rock, .45f}, {Shore::Cove, .35f}, {Shore::Beach, .2f}}, strength, true);
+        const auto take = event.kind == Kind::Plunging   ? choose({{Shore::Beach, .7f}, {Shore::Cove, .3f}}, 4 + int(random() < .6f), true)
+                          : event.kind == Kind::Spilling ? choose({{Shore::Beach, 1.f}}, 4 + int(random() < .4f), true)
+                          : event.kind == Kind::Rubble   ? choose({{Shore::Cove, .65f}, {Shore::Rock, .35f}}, 3 + int(random() < .5f), true)
+                                                         : choose({{Shore::Rock, .45f}, {Shore::Cove, .35f}, {Shore::Beach, .2f}}, strength, true);
         if (!take) continue;
         const auto& t = takes[std::size_t(*take)];
         const float length = .001f * float(t.length);
@@ -310,7 +312,7 @@ void Director::finish(Event& event, Breakers& out) {
 
 // The next take of a chain. They lie over one another and never come round.
 void Director::grain(int chain, double& next, float level, glm::vec3 place, Breakers& out) {
-    const auto take = m_bed.pick(kMurmur, m_now, random());
+    const auto take = m_bed.pick(kMurmur, m_now, random(), &m_near);
     if (!take) {
         next = m_now + .3;
         ++counts.missing;
@@ -441,8 +443,8 @@ void Director::laps(const Scene& scene, Breakers& out) {
     if (l.level < m_sounds - kFades * float(m_now - m_since) - 12.f) return;
     const float d = glm::distance(glm::vec3(l.at.x, level, l.at.y), m_eye);
     const int strength = l.wave > .12f ? 1 + int(random() < .5f) : 1;
-    const auto take = l.sand ? choose(m_near, {{Shore::Beach, .6f}, {Shore::Cove, .4f}}, strength, true)
-                             : choose(m_near, {{Shore::Rock, .4f}, {Shore::Cove, .45f}, {Shore::Beach, .15f}}, strength, true);
+    const auto take = l.sand ? choose({{Shore::Beach, .6f}, {Shore::Cove, .4f}}, strength, true)
+                             : choose({{Shore::Rock, .4f}, {Shore::Cove, .45f}, {Shore::Beach, .15f}}, strength, true);
     if (!take) return;
     const float mark = .001f * float(takes[std::size_t(*take)].contact), lead = std::min(mark, d / m_speed + .25f);
     send(*take, {.layer = Layer::Lap, .kind = l.sand ? Kind::Spilling : Kind::Rock, .at = m_now + double(d / m_speed), .mark = mark, .from = mark - lead, .level = l.level,
@@ -462,7 +464,7 @@ void Director::washes(Breakers& out) {
         if (d > 70 || h < .12f || random() < .25f) continue;
         const float level = levelOf(decibels(.3f * h * h * 12.f * 2.f * 9.81f * h), d) - 11.f + random(-3, 2);
         if (level < m_sounds - kFades * float(m_now - m_since) - 14.f) continue;
-        const auto take = choose(m_near, {{Shore::Beach, 1.f}}, 4 + int(random() < .6f), true);
+        const auto take = choose({{Shore::Beach, 1.f}}, 4 + int(random() < .6f), true);
         if (!take) continue;
         const auto& t = takes[std::size_t(*take)];
         const float from = .001f * float(t.contact) + .05f;

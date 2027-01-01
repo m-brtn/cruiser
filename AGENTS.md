@@ -984,7 +984,7 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   - Each sound starts from a wave of the sea that arrives there. Never add a loop, a timer, a generator of sets, a slow random level or a compressor:
     they take away the lulls and sets that the sea already has.
   - Variety comes from rest, from rare layers and from room between the waves. Giving every loud wave all layers made them alike, and so did a voice for every small wave under a loud one.
-    After a change of the takes, the weights or the layers compare the loud moments with `surf_sound`, which sets them against a mix of two takes, and count the takes of five minutes at one place (`set surf_log 1`): none twice in a row, no `surf_repeats`.
+    After a change of the takes, the weights or the layers compare the loud moments with `surf_sound`, which sets them against a mix of two takes, and count the takes of five minutes at one place (`set surf_log 1`): none twice in a row, also not between the murmur and a single wave, no `surf_repeats`.
   - It belongs to the scene: distance, side, travel time, air, cabin and water over the ear. Keep it under a running engine, and the far shore a murmur without hiss.
   - Name no place. A shore is known by its slope, its `barrier` rows and the waves (`Director::kindAt`, `Beaches`). What the picture shows as the wash of sand comes from
     `waterWashTurns` in Quench, which `Beaches::turns` repeats. Change both together.
