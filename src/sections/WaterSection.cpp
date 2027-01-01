@@ -3658,7 +3658,7 @@ public:
             m_survey = bay::Survey::load();
             if (!m_survey) return Error{"Missing or invalid Great Bay survey"};
             if (auto result = m_yard.load(s); !result) return result;
-            if (auto result = m_docks.load(s, bay::SitePlan::load()); !result) return result;
+            if (auto result = m_docks.load(s, bay::SitePlan::load(), c.port); !result) return result;
             m_wharves = m_yard.site().wharves;
             m_wharves.insert(m_wharves.end(), m_docks.site().wharves.begin(), m_docks.site().wharves.end());
             m_gulls.emplace(c.app.deterministic() || c.app.scripted() ? 7127u : std::random_device{}());
@@ -4176,6 +4176,7 @@ public:
             const int slots = settings.water == Water::Off ? 0 : settings.water == Water::Low ? 1 : 4;
             // Both places live on the same slots for lamps and shadow maps. The nearer one takes what it needs.
             bay::Site::View view{eye, camera.target, m_desc.level, m_lampsOn, m_weather, fresher, dt, slots};
+            view.seconds = sectionTime;
             const bool portFirst = m_docks.built() && m_docks.lampDistance(eye) < glm::distance(glm::vec2(eye.x, eye.z), bay::Yard::quay);
             const auto leave = [&](const bay::Site& site) {
                 view.lampSlots -= site.pools;
@@ -7243,6 +7244,8 @@ public:
             if (what == "shadow_pools") return port.shadowPools;
             if (what == "lit") return port.lit;
             if (what == "glints") return port.glints;
+            if (what == "marks") return port.marks.size();
+            if (what == "flashing") return std::ranges::count_if(port.marks, [](const auto& m) { return m.glow > 0; });
             if (what == "clearance") return port.closest;
             if (what == "lines") return m_docks.lines;
             if (what == "berths") return m_docks.berths();

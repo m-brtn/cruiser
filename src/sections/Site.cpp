@@ -1,4 +1,5 @@
 #include "Site.h"
+#include "Demo.h"
 
 #include <quench/physics/PhysicsWorld.h>
 #include <quench/render/Renderer.h>
@@ -77,6 +78,57 @@ bool Site::stream(SceneAssets& assets, Part& part, const glm::mat4& pose, float 
             ++waiting;
     }
     return change;
+}
+
+Result<void> Site::mark(Scene& scene, const SitePlan::Flash& flash, glm::vec3 colour, SurfaceId surface) {
+    const int number = int(marks.size());
+    const auto at = frame.world(flash.at);
+    MeshData card;
+    for (const glm::vec2 corner : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(1, 1), glm::vec2(-1, 1)})
+        card.vertices.push_back({glm::vec3(.125f * corner, 0), {0, 1, 0}, corner, {flash.strength * colour, 1}});
+    card.indices = {0, 1, 2, 0, 2, 3};
+    // The card grows with the distance. Two empty triangles tell the culling how far.
+    for (const float far : {-40.f, 40.f}) {
+        const auto base = std::uint32_t(card.vertices.size());
+        card.vertices.push_back({glm::vec3(far), {0, 1, 0}, {0, 0}, glm::vec4(0)});
+        card.indices.insert(card.indices.end(), {base, base, base});
+    }
+    const auto mesh = demo::addMesh(scene, card);
+    if (!mesh) return Error{mesh.error()};
+    const auto material = scene.addMaterial({.surface = surface, .roughness = 1, .blend = BlendMode::AlphaBlend, .shadows = ShadowMode::None,
+                                             .params = {glm::vec4(9, 1, 0, 0), glm::vec4(frame.c, frame.s, frame.origin)}, .name = "flashing mark"});
+    marks.push_back({at, flash.rhythm, scene.addInstance({.mesh = *mesh, .material = material, .visible = false, .castsShadows = false, .rayTraced = false})});
+    for (auto& lamp : lamps)
+        if (glm::distance(lamp.desc.position, at) < .5f) lamp.mark = number;
+    for (auto& part : parts) {
+        if (part.flag || part.optics) continue;
+        const float c = std::cos(part.yaw), s = std::sin(part.yaw);
+        const auto d = at - part.at;
+        const auto inside = glm::abs(glm::vec3(c * d.x - s * d.z, d.y - part.half.y, s * d.x + c * d.z)) - part.half;
+        if (std::max({inside.x, inside.y, inside.z}) > .4f) continue;
+        auto& held = part.marks;
+        if (held[0] < 0)
+            held[0] = number;
+        else if (held[1] < 0) {
+            held[1] = number;
+            if (along(marks[std::size_t(number)]) < along(marks[std::size_t(held[0])])) std::swap(held[0], held[1]);
+        } else
+            return Error{std::format("{} has more than two flashing lenses", part.name)};
+    }
+    return {};
+}
+
+void Site::flash(SceneAssets& assets, const View& view) {
+    for (auto& mark : marks) {
+        const float glow = view.night ? mark.rhythm.at(view.seconds) : 0.f;
+        auto& scene = assets.scene();
+        if (glow != mark.glow) {
+            scene.setVisible(mark.card, glow > 0);
+            scene.setInstanceColor(mark.card, glm::vec4(1), {glow, view.level, 0, 2});
+        }
+        mark.glow = glow;
+        if (glow > 0) scene.setTransform(mark.card, glm::translate(glm::mat4(1), mark.at + glm::vec3(0, view.level, 0)));
+    }
 }
 
 // The lamps that light something near the eye. The lenses and their distant glare do not need them.
@@ -166,10 +218,10 @@ void Site::light(SceneAssets& assets, const View& view, const Sight& sight) {
             if (!selected[i] || next->rank > selected[i]->rank) std::swap(selected[i], next);
     }
     for (auto& lamp : lamps) {
-        const float gain = lamp.target;
+        const float gain = lamp.target * (lamp.mark < 0 ? 1.f : marks[std::size_t(lamp.mark)].glow);
         const bool shadow = std::find(selected.begin(), selected.end(), &lamp) != selected.end();
         shadowPools += shadow;
-        if (gain > 0) ++pools;
+        if (lamp.target > 0) ++pools;
         if (gain == lamp.gain && shadow == lamp.shadow) continue;
         lamp.gain = gain;
         lamp.shadow = shadow;
@@ -258,6 +310,13 @@ void Site::draw(SceneAssets& assets, const View& view) {
             at += glm::vec3(fly.x, 0, fly.y) * (1.8f + .106f); // outer edge of the two collars
             custom = {custom.x, speed, part.phase, 1};
         }
+        const bool marked = part.marks[0] >= 0;
+        if (marked && night) {
+            // How dark each flashing lens is, and the X of the plan that parts them, out of the way of the other uses of w.
+            const auto dark = [&](int k) { return k < 0 ? 0.f : 1.f - marks[std::size_t(k)].glow; };
+            const auto [a, b] = part.marks;
+            custom = {1, dark(a), dark(b), -20000.f - (b < 0 ? 5000.f : .5f * (along(marks[std::size_t(a)]) + along(marks[std::size_t(b)])))};
+        }
         auto pose = glm::rotate(glm::translate(glm::mat4(1), at), angle, glm::vec3(0, 1, 0));
         if (part.pitch != 0.f) pose = glm::rotate(pose, part.pitch, glm::vec3(1, 0, 0));
         // Measure clearance to the nearest point of the oriented bounds.
@@ -276,7 +335,7 @@ void Site::draw(SceneAssets& assets, const View& view) {
             ++visible;
         if (part.optics) glints = true;
         if (part.flag) assets.setTransform(part.model, pose, change);
-        if (change || part.flag || lit != night) assets.setInstanceColor(part.model, part.tint, custom);
+        if (change || part.flag || marked || lit != night) assets.setInstanceColor(part.model, part.tint, custom);
     }
     for (std::size_t k = 0; k < zones.size(); ++k) {
         auto& zone = zones[k];

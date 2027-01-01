@@ -194,7 +194,26 @@ void rows() {
     refuses("lamp 0 5 0 900 40 9 0 0 0 0 0 0 0");
     refuses("body 1 2 3");
     refuses("ground pad 1 2 0 0 1");
+    refuses("flash 0 5 0 4 .3 6 0 .5 1");    // ends with a pause
+    refuses("flash 0 5 0 4 .3 2 0 .5 1 .6"); // longer than its period
     refuses("quay 1 2 3");
+}
+// The lights that a boat steers by. Each mark has a rhythm of its own, and none could be a buoy of the channel, which
+// flashes once in four seconds (WaterSection::updateMarks).
+void marks(const SitePlan& plan) {
+    const bay::Rhythm two{6, 1, {.5f, 1, .5f}};
+    check(two.at(5.3) > .99f && two.at(6.8) > .99f && two.at(6.1) == 0 && two.at(8.5) == 0 && two.at(11.3) > .99f, "two flashes in six seconds", two.at(5.3));
+    for (std::size_t i = 0; i < plan.flashes.size(); ++i) {
+        const auto& f = plan.flashes[i];
+        const auto character = [](const bay::Rhythm& r) { return std::pair{r.period, r.spans}; };
+        check(f.tone > 3, "a mark is red or green", f.tone);
+        check(f.rhythm.period != 4 || f.rhythm.spans.size() > 1, "no mark flashes as the buoys do", f.rhythm.period);
+        for (std::size_t k = 0; k < i; ++k)
+            check(character(plan.flashes[k].rhythm) != character(f.rhythm), "a rhythm of its own", double(i));
+        float lit = 0;
+        for (int t = 0; t < 1000; ++t) lit += f.rhythm.at(.001 * t * f.rhythm.period) / 1000;
+        check(lit > .03f && lit < .6f, "flashes, and not a lamp that winks", lit);
+    }
 }
 } // namespace
 
@@ -210,6 +229,7 @@ int main() {
     site.shape(*s);
     std::printf("shaped in %.1f ms\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
     rows();
+    marks(*plan);
     ground(*plan, site, *wild, *s);
     plants(*plan, site, *s);
     std::printf("%d failed\n", failures);

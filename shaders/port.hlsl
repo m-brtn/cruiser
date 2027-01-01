@@ -1,6 +1,9 @@
 // The Port of Great Bay: quay walls, paving, sheds, cranes and their lights. Kinds in Port::finish.
 #include "quench/Surface.hlsli"
 
+// Red or green: a lamp that is there to be seen.
+bool portSignal(float3 colour) { return colour.r > 4. * colour.g || colour.g > 2. * max(colour.r, colour.b); }
+
 #if defined(QUENCH_STAGE_VERTEX)
 #include "ShoreLight.hlsli"
 // The model port-glow (custom.w = 2) holds a card for every lens of the port. Its normal is the way the lens looks: a
@@ -9,8 +12,7 @@ void portGlare(inout QuenchVertexIn v, InstanceData instance) {
     if (instance.custom.w < 1.5) return;
     const float3 way = v.normal;
     shoreLight(v, instance); // leaves the way to the eye in the normal
-    const bool signal = v.color.b < .3 * max(v.color.r, v.color.g) && min(v.color.r, v.color.g) < .3 * max(v.color.r, v.color.g);
-    if (!signal) v.color.a *= smoothstep(-.42, .12, dot(way, v.normal));
+    if (!portSignal(v.color.rgb)) v.color.a *= smoothstep(-.42, .12, dot(way, v.normal));
 }
 #endif
 
@@ -34,8 +36,10 @@ QuenchSurface portSurface(QuenchSurfaceInput i) {
     [branch] if (kind > 0. && kind < 6.) {
         [branch] if (i.normal.y > .8) s = portPaving(s, i, kind);
     } else if (kind == 7.) {
-        // The lens glows evenly behind its glass, in its own colour.
-        s.emissive += night * i.color.rgb * 11.;
+        // The lens glows evenly behind its glass, in its own colour. One that flashes (Site::Mark) goes dark between.
+        float lit = night;
+        [branch] if (i.custom.w < -9999. && portSignal(i.color.rgb)) lit *= 1. - (portPlan(i.world).x < -i.custom.w - 20000. ? i.custom.y : i.custom.z);
+        s.emissive += lit * i.color.rgb * 11.;
     } else if (kind == 8.) {
         return portWindow(s, i, night);
     } else if (kind == 10.) {

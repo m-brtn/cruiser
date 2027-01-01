@@ -48,6 +48,14 @@ struct Wharf {
     }
 };
 
+// The light character of a mark, as a chart gives it: Fl(2) 6s is the period 6 and the spans .5, 1, .5. Seconds.
+struct Rhythm {
+    float period = 0, start = 0; // start: into the period at time nought, so that two marks never beat together
+    std::vector<float> spans;    // on, off, on ... What is left of the period is dark
+    float at(double seconds) const; // 0..1. The lamp comes at once and fades a little longer
+    bool operator==(const Rhythm&) const = default;
+};
+
 struct SitePlan {
     static constexpr const char* path = "port/port.txt";
     static constexpr const char* name = "Port of Great Bay"; // on the charts
@@ -94,6 +102,13 @@ struct SitePlan {
         bool shadow;
         float inner, outer;
     };
+    // A lens that flashes. Its model shows it dark between the flashes, and a lamp row at the same place follows it.
+    struct Flash {
+        glm::vec3 at;
+        int tone;
+        float strength; // of its glare, as the cards of port-glow have theirs
+        Rhythm rhythm;
+    };
     struct Wall {
         glm::vec2 from, to;
         float height, share;
@@ -113,6 +128,7 @@ struct SitePlan {
     std::vector<Body> bodies;
     std::vector<Quay> quays;
     std::vector<Lamp> lamps;
+    std::vector<Flash> flashes;
     std::vector<Wall> walls;
     std::vector<Berth> berths;
     std::map<std::string, float, std::less<>> relief; // glTF's normalTexture.scale by the name of the material

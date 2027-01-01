@@ -12,6 +12,7 @@
 
 #include <glm/glm.hpp>
 
+#include <array>
 #include <cmath>
 #include <functional>
 #include <optional>
@@ -46,6 +47,7 @@ public:
         int lod = -1, loading = -1;
         quench::render::ModelInstanceId model{}, next{};
         bool bent = false;
+        std::array<int, 2> marks{-1, -1}; // flashing lenses in it, the first one on the side of -X of the plan
     };
     // In the frame of the block X points out to the sea and Z back along the plan, as the first pier of the yard lay on
     // the map. The pitch lowers its seaward end.
@@ -62,6 +64,14 @@ public:
         bool key = false;
         float gain = 0, target = 0, weight = 0, rank = 0;
         bool shadow = false;
+        int mark = -1; // whose rhythm it has
+    };
+    // A lens that flashes, with a glare card of its own. All other lenses share the steady cards of one model.
+    struct Mark {
+        glm::vec3 at;
+        Rhythm rhythm;
+        quench::render::InstanceId card{};
+        float glow = 0;
     };
     // Parts that one model of the whole group stands for at sea.
     struct Zone {
@@ -84,6 +94,7 @@ public:
         float dt;
         int depthSlots; // shadow maps for lamps
         int lampSlots = 35; // of the renderer's lights, what another place in the bay has left
+        double seconds = 0; // the clock of the section, which the flashing marks follow
     };
     // Share of a lamp that the eye can see past the walls around it.
     using Sight = std::function<float(const Lamp&, glm::vec3 eye)>;
@@ -103,6 +114,7 @@ public:
     std::vector<Block> blocks;
     std::size_t permanent = 0; // of the blocks, the rest are visiting boats
     std::vector<Lamp> lamps;
+    std::vector<Mark> marks;
     std::vector<Wharf> wharves;
     std::vector<hornfield::Wall> walls;
     glm::vec2 hub{0};                         // in the world, where the lamps are measured from
@@ -119,6 +131,9 @@ public:
     // Rows of a plan, in its frame. The angle turns the X axis towards the land.
     Block& solid(glm::vec3 at, glm::vec3 size, float angle, float pitch);
 
+    // After the parts and the lamps: the card of a flashing lens, and which parts and lamps follow it. surface: port.hlsl.
+    quench::Result<void> mark(quench::render::Scene& scene, const SitePlan::Flash& flash, glm::vec3 colour, quench::render::SurfaceId surface);
+    void flash(quench::render::SceneAssets& assets, const View& view); // ahead of light() and draw()
     void light(quench::render::SceneAssets& assets, const View& view, const Sight& sight = {});
     void draw(quench::render::SceneAssets& assets, const View& view);
     bool stream(quench::render::SceneAssets& assets, Part& part, const glm::mat4& pose, float distance,
@@ -133,6 +148,7 @@ public:
     bool settled() const { return waiting == 0; }
 
 private:
+    float along(const Mark& mark) const { return frame.local(glm::vec2(mark.at.x, mark.at.z)).x; } // X in the plan
     std::vector<float> m_weights;
     std::vector<char> m_remote; // zones that stay with their batch in this frame
 };

@@ -1,5 +1,6 @@
 #include "Port.h"
 
+#include <quench/core/Log.h>
 #include <quench/render/Renderer.h>
 
 #include <glm/gtc/matrix_transform.hpp>
@@ -25,7 +26,7 @@ constexpr std::array<glm::vec3, 6> kTones{
     {{.69f, .86f, 1.f}, {1.f, .62f, .32f}, {.051f, .445f, 1.f}, {1.f, .47f, .13f}, {1.f, .06f, .02f}, {.02f, 1.f, .30f}}};
 } // namespace
 
-Result<void> Port::load(Scene& scene, const std::optional<SitePlan>& plan) {
+Result<void> Port::load(Scene& scene, const std::optional<SitePlan>& plan, SurfaceId surface) {
     if (!plan || plan->zones.empty()) return {};
     m_site.folder = "port";
     m_cordage.folder = "yard"; // the same ropes as at the yard
@@ -93,6 +94,8 @@ Result<void> Port::load(Scene& scene, const std::optional<SitePlan>& plan) {
                                 .cutoff = l.cutoff,
                                 .fill = std::sqrt(std::sqrt(l.power))});
     }
+    for (const auto& f : plan->flashes)
+        if (auto r = m_site.mark(scene, f, kTones[std::size_t(f.tone)], surface); !r) log::error("demo", "{}: {}", SitePlan::path, r.error());
     m_site.hub = plan->lamps.empty() ? frame.origin : .5f * (low + high);
     for (const auto& lamp : m_site.lamps)
         m_site.poolReach = std::max(m_site.poolReach, glm::distance(m_site.hub, {lamp.desc.position.x, lamp.desc.position.z}) +
@@ -152,6 +155,7 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
 
 void Port::update(SceneAssets& assets, const Site::View& view) {
     if (!built()) return;
+    m_site.flash(assets, view);
     m_site.light(assets, view);
     m_site.draw(assets, view);
 }

@@ -20,8 +20,8 @@
 namespace demo::bay {
 class Port {
 public:
-    // plan: null leaves the port out.
-    quench::Result<void> load(quench::render::Scene& scene, const std::optional<SitePlan>& plan);
+    // plan: null leaves the port out. surface: port.hlsl, for the glare of the flashing marks.
+    quench::Result<void> load(quench::render::Scene& scene, const std::optional<SitePlan>& plan, quench::render::SurfaceId surface);
     bool built() const { return !m_site.zones.empty(); }
     void finish(quench::render::MaterialDesc& material, quench::render::SurfaceId surface, quench::render::SurfaceId moving) const;
     void update(quench::render::SceneAssets& assets, const Site::View& view);

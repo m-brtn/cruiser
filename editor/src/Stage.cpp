@@ -77,7 +77,7 @@ Result<void> Stage::init() {
 
     Scene& s = *m_scene;
     if (auto r = m_yard.load(s); !r) return r;
-    if (auto r = m_port.load(s, bay::SitePlan::load()); !r) return r;
+    if (auto r = m_port.load(s, bay::SitePlan::load(), m_portSurface); !r) return r;
     const auto aggregate = demo::roadMix(s);
     if (!aggregate) return Error{aggregate.error()};
     SceneAssetsSettings settings;
@@ -252,6 +252,7 @@ void Stage::update(const Eye& eye, float dt) {
     m_sward->update(view);
     m_summits.update(*m_assets, view, m_night, m_time);
     demo::bay::Site::View places{eye.at, eye.at + 100.f * eye.ahead(), level(), m_night, m_weather, 1.f, dt, 0};
+    places.seconds = m_time;
     m_yard.update(*m_assets, places);
     places.lampSlots -= m_yard.site().pools;
     m_port.update(*m_assets, places);

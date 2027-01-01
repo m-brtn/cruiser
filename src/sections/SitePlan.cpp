@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 #include <format>
+#include <numeric>
 #include <sstream>
 
 namespace demo::bay {
@@ -14,6 +15,18 @@ Frame Frame::at(glm::vec2 origin, float degrees) {
     Frame f{origin, degrees, std::cos(glm::radians(degrees)), std::sin(glm::radians(degrees))};
     if (std::remainder(degrees, 90.f) == 0.f) f.c = std::round(f.c), f.s = std::round(f.s);
     return f;
+}
+
+float Rhythm::at(double seconds) const {
+    constexpr float rise = .05f, fall = .16f; // of a lantern with diodes behind a moulded lens (estimates)
+    float t = float(std::fmod(seconds + start, double(period))), glow = 0;
+    for (std::size_t k = 0; k < spans.size(); t -= spans[k], k += 2) {
+        if (k) t -= spans[k - 1];
+        // The tail of the last flash can run into the next period.
+        for (const float since : {t, t + period})
+            if (since >= 0) glow = std::max(glow, glm::smoothstep(0.f, rise, since) * (1.f - glm::smoothstep(spans[k], spans[k] + fall, since)));
+    }
+    return glow;
 }
 
 namespace {
@@ -106,6 +119,15 @@ quench::Result<SitePlan> SitePlan::parse(std::string_view text) {
                 return wrong("not a lamp");
             const bool spot = l.beam != glm::vec3(0);
             if (spot ? l.inner <= 0 || l.outer <= l.inner || l.outer >= 1.5f : l.shadow) return wrong("not a cone");
+        } else if (kind == "flash") {
+            auto& f = plan.flashes.emplace_back();
+            auto& r = f.rhythm;
+            if (!(line >> f.at >> f.tone >> f.strength >> r.period >> r.start) || f.tone < 0 || f.tone > 5 || f.strength <= 0 || f.strength > 1 ||
+                !points(line, r.spans, 1) || r.spans.size() % 2 == 0)
+                return wrong("not a light character");
+            if (std::ranges::any_of(r.spans, [](float span) { return span <= 0; }) ||
+                std::accumulate(r.spans.begin(), r.spans.end(), 0.f) >= r.period || r.start < 0)
+                return wrong("the flashes do not fit their period");
         } else if (kind == "wall") {
             auto& w = plan.walls.emplace_back();
             if (!(line >> w.from >> w.to >> w.height >> w.share) || w.from == w.to || w.height <= 0 || w.share <= 0 || w.share > 1)
