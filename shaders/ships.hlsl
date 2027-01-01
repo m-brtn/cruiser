@@ -3,7 +3,8 @@
 //
 // InstanceDesc::custom: y the number of the place of this model in her, z 1 for the cards of her lamps (then y is the height of the
 // sea), w the circuits that burn (ShipLamps.hlsli)
-// params[0].x, the kind (Ships::finish): 1 lenses, 2 panes of rooms, 3 a picture of her lights, 4 finishes of a saloon, 9 cards
+// params[0].x, the kind (Ships::dress): 1 lenses, 2 panes of rooms, 3 a picture of her lights, 4 finishes of a saloon, 9 cards. w: the
+// strength of the normal map
 #define QUENCH_SURFACE_ENVIRONMENT shipRoom
 #define QUENCH_SURFACE_LOCAL
 #include "quench/Surface.hlsli"
@@ -185,11 +186,20 @@ QuenchSurface shipPane(QuenchSurfaceInput i) {
     return s;
 }
 
+// The cooker brings a normal map at its full strength. params[0].w is the one that the maker gave it, 0 leaves it as it is.
+void shipRelief(QuenchSurfaceInput i, inout QuenchSurface s) {
+    const float scale = quenchMaterial.params[0].w;
+    if (scale <= 0.) return;
+    const float3 flat = dot(s.normal, i.normal) * i.normal;
+    s.normal = normalize(flat + scale * (s.normal - flat));
+}
+
 QuenchSurface shipSurface(QuenchSurfaceInput i) {
     const float kind = quenchMaterial.params[0].x;
     [branch] if (kind == 9.) return shipGlare(i);
     [branch] if (kind == 2.) return shipPane(i);
     QuenchSurface s = quenchStandardSurface(i);
+    shipRelief(i, s);
     [branch] if (kind == 1.) {
         // All lenses of a model make one draw. Texture coordinates: the circuit and the arc of its sector over 400, and the bearing of
         // the middle of that (tools/assets/import_ships.py).

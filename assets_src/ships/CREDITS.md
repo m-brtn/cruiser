@@ -12,6 +12,12 @@ with the packs.
 | Sound Runner | [`ro-ro-channel`](https://github.com/m-brtn/saltmarsh/tree/d20078d9eb724f1653ebc0609d32103961e88160/Library/packs/bay-traffic), Ro-Ro 67, SB 6310 CF | at anchor off the yard |
 | Red Narrows | `ro-ro-crag`, Ro-Ro 67 | ferry slip of the port |
 | North Shoal | `ro-ro-shoal`, Ro-Ro 67 | ferry slip of the port |
+| Bay Tern, Windward Rose | pack `saltbay-ships-feeder`, container feeder of 160 m | container quay of the port |
+| Ironwood, Greenheart | pack `saltbay-ships-feeder`, harbour tug of 29 m | tug berths of the port |
+| Hesperine, Marisande | pack `saltbay-ships-liner`, cruise liner of 270 m | liner's pier of the port |
+
+The importer takes the packs that Saltwind has published. A ship without her pack is not
+in `ships.txt`, and her berth stays empty. Of two sisters at one berth one lies there.
 
 Sisters share the hull (`bay-24`, `ro-ro-67`). What differs between them, the enamel
 and the lettering, is a model of its own (`bay-vesper`, `ro-ro-crag`). All four authored

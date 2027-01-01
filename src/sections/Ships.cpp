@@ -192,24 +192,32 @@ Result<void> Ships::glare(Scene& scene, std::size_t number) {
 
 bool Ships::finish(std::string_view path, MaterialDesc& m, SurfaceId cloth) const {
     if (!path.starts_with("ships/")) return false;
-    path.remove_prefix(6);
+    dress(path.substr(6), m, cloth);
+    if (const auto relief = m_plan.relief.find(m.name); relief != m_plan.relief.end() && (!m.surface || m.surface == m_surface)) {
+        m.surface = m_surface;
+        m.params[0].w = relief->second;
+    }
+    return true;
+}
+
+void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const {
     const auto found = m_hullOf.find(path.substr(0, path.rfind("-lod")));
     const std::string_view name = m.name;
     if (name == "Ships / Lens") {
         m.surface = m_surface;
         m.params[0].x = LensKind;
-        return true;
+        return;
     }
     if (name.ends_with("Flag") || name.ends_with("Bunting")) {
         m.surface = cloth;
-        return true;
+        return;
     }
     gloss::finish(m);
     if (name.ends_with("Window") || name.ends_with(" window")) { // dark glass, no room behind it
         m.surface = m_surface;
         m.params[0] = {PaneKind, Circuit::Cabin, m.textures[0] ? 0.f : 1.f, 0}; // without a map: framed() of import_ships.py
         m.waterLight = false;
-        return true;
+        return;
     }
     if (m.textures[3]) { // rows of windows, or the boards of a promenade under its lamps
         m.surface = m_surface;
@@ -219,7 +227,7 @@ bool Ships::finish(std::string_view path, MaterialDesc& m, SurfaceId cloth) cons
     // Saltwind's bay-glass texture uses alpha 0.4 for clear laminate and 1 for the ceramic border.
     if (name.ends_with("Glazing")) m.paneOpacity = .4f;
     if (name.ends_with("Seat shell")) m.waterLight = false;
-    if (found == m_hullOf.end() || !m_plan.hulls[found->second].room) return true;
+    if (found == m_hullOf.end() || !m_plan.hulls[found->second].room) return;
     // Only opaque surfaces receive the light of the saloon. The glazing keeps its own reflection and transmission, also of the view out on
     // the far side.
     const auto& room = *m_plan.hulls[found->second].room;
@@ -232,7 +240,6 @@ bool Ships::finish(std::string_view path, MaterialDesc& m, SurfaceId cloth) cons
         m.params[1] = glm::vec4(room.low, room.twin);
         m.params[2] = glm::vec4(room.high, 0);
     }
-    return true;
 }
 
 void Ships::drop(SceneAssets& assets, Member& member) {
