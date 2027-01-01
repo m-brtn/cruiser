@@ -911,6 +911,21 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - Check a finish at the port at 1 m, 30 m and 300 m. Stains, patches and tyre marks may not repeat, and shells at the waterline must not
   look like white leaves or eggs.
 
+## Sheltered water
+
+- [README](README.md#sheltered-water) explains how the sea of Great Bay gets its lee. A mole, a quay or a pier stops waves only by a `barrier` row in the plan of
+  its place. Never put a wall into the code, and never read it from the shape of a model. After a change of a plan compare the rows with the models.
+- For the sea at a place ask `waterAt`, `seaAt` or `seaHeightAt`. `Waves::significantHeight` is that of the open bay. A new use of the waves needs one of the
+  three, or boats and decks there meet waves that nobody sees.
+- The middle of the bay and its entrance keep at least nine tenths of the weather's waves: the open bay has to stay as the maintainer liked it. Tune
+  `BayShelter::Room` on the whole map, never for one harbour.
+- Give the field the wind of the weather and never that of a shower. The water may not jump at the start, at another departure, in a shower or under the brush
+  of the editor.
+- Do not give it to Strategy, the home lagoon, Tern Spit, the rescue or the archipelago without a reason on their own shores.
+- Where a wave stands on a deck, find out where it comes from before you cut the water: a gap in the barriers, a deck that is too low, or the cut of a boat.
+- Run `bay_shelter` and `isles_lee`, print `bay_shelter_tests table` and `winds`, and look from the piers of the yard and the quays of the port at a storm
+  in motion, with `set lee 0` beside it.
+
 ## Map editor
 
 - The ground and the plants of Great Bay are edited by hand in the [map editor](editor/README.md). Never write over a map in `maps`,

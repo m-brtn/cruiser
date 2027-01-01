@@ -1116,8 +1116,10 @@ cargo quay the bed falls as a slope of rock.
 At a berth of the small pier press **K** to make fast, as at the yard. In the free camera **Y** looks at the yard and at the port in
 turn. All places together use the same 35 lamps and four local shadow maps that the yard had, the nearest place first.
 
-Three more rows of the plan:
+Four more rows of the plan:
 
+- `barrier <x0> <z0> <x1> <z1> <width> <lets> <reflects>` is a wall, a mole or a pier that the waves meet, as a line along its middle.
+  [Sheltered water](#sheltered-water) says how to choose the numbers.
 - `flash <x> <y> <z> <tone> <strength> <period> <start> <on> [<off> <on>]...` makes the lens at that point flash. The times are seconds:
   `8 0 .5 1 .5` is Fl(2) 8s on a chart. Tone 4 is red and 5 is green, as the buoys have them (IALA region B, red to starboard for a boat that comes
   in). The lens, its glare and a `lamp` row within half a metre follow the rhythm. A part holds up to two flashing lenses. A lens without a row
@@ -1144,6 +1146,42 @@ Run `ctest --preset release -R '^(port_site|isles_port)'`. `port_site` checks th
 room or came with the plan, and the rhythms of the marks over all places. The scenarios look at the port [by day](scenarios/isles_port.txt), [under water](scenarios/isles_port_bed.txt),
 [at night](scenarios/isles_port_night.txt), [from across the bay](scenarios/isles_port_horizon.txt) and [on the charts](scenarios/isles_port_chart.txt).
 Two more drive a boat [into the quays](scenarios/isles_port_contacts.txt) and [moor her at the pier](scenarios/isles_port_mooring.txt).
+
+#### Sheltered water
+
+The weather raises the sea of the open bay. Behind land, islands and moles it is calmer. In a fresh wind the waves are 3.0 m high in the middle of the
+bay, 2.8 m in its entrance, 1.6 m at the cargo quay of the port, 1.0 m at the ferry slips and 5 cm at the piers of the yard behind their moles
+(significant height). Boats, ships, buoys, gulls, the spray and the sound of the waves meet the sea of their own place.
+
+[BayShelter](src/sections/BayShelter.h) describes the coast to the [shelter of Quench](https://github.com/m-brtn/Quench/blob/main/docs/water.md#shelter):
+the ground as the sites have shaped it, and the walls, moles and piers of the plans. One square with cells of 20 m covers the map. Each place
+with a quay, a berth or a barrier has a finer one around all that stands there. There is room for three places.
+
+Moles and piers reach the waves only through the rows of the plan, never through their models. In the frame of the place and in metres:
+
+`barrier <x0> <z0> <x1> <z1> <width> <lets> <reflects>`
+
+- The line runs along the middle of the wall. A bent mole is a chain of rows that share their ends. Any gap is an entrance. A mole that joins the shore
+  starts on dry land.
+- `width` is that at the waterline.
+- `lets` is the share of the wave height that gets through or over: 0 for a quay wall, 0.05 to 0.2 for a mound of rubble that stands 2 to 3 m out of the
+  water, 0.85 to 0.95 for a pier on piles, 0.6 for a pier head with many piles. Up to 0.5 it counts as a mound.
+- `reflects` is the share that the face sends back: 0.9 for a wall, 0.3 to 0.5 for a mound, 0.05 for piles.
+- Ground that the plan itself raises to less than 0.3 m under the water needs no row. Dolphins and single piles need none either.
+
+The field follows the wind and the swell of the weather and not the gusts of a shower. When one of them changes by more than some 8 % or 4 degrees, worker
+threads work it out anew, and the sea goes over to it within four seconds. In the [map editor](editor/README.md) this happens when a stroke of the brush ends.
+
+Two things are simplified. **The sea comes back sooner than in nature:** behind an obstacle it is whole again after 400 m in the open bay and after 4 km in its arms and
+harbours, where a real wind needs tens of kilometres. With the real figures an offshore wind would leave the whole bay flat. How enclosed a place is follows from
+the land around it (`BayShelter::Room`). **Waves in a lee keep the direction of the open sea.** They do not fan out behind the head of a mole.
+
+Strategy, the home lagoon, Tern Spit, the rescue and the archipelago have no such field. Their sea is the same everywhere, as before.
+
+Run `ctest --preset release -R '^(bay_shelter|isles_lee)$'`. The [scenario](scenarios/isles_lee.txt) takes a boat from a fresh wind through the
+entrance of the yard's harbour into the calm. `build/release/bay_shelter_tests table` prints the height of the waves at twelve places in five seas, `winds` turns a fresh wind once
+round the compass, and `map lee.ppm 1 -2248 -2764 435` draws the shares around a point. In a scenario `set lee 0` takes the field away, `set lee_live 1` works
+it out beside the frames as in play, `set lee_paint 1` to `5` colours the water by it, and `lee` reads the share at the player's boat.
 
 ### Free cruise HUD
 
