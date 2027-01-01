@@ -44,7 +44,7 @@ set boat_yaw 145.248
 wait .6
 until bay_ready == 1 60
 until assets_loading == 0 60
-wait 1
+wait 2.5
 expect camera_reach == 1
 # The radar and the chart show her and the ferries as long as they are, with their names.
 set helm_hud 1

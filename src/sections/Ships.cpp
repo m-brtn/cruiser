@@ -286,7 +286,16 @@ bool Ships::dock(SceneAssets& assets, Port& port, std::string_view who, std::spa
 namespace {
 constexpr float kCatalog = .021f; // thickness of the yard's rope
 constexpr glm::vec4 kUsed{.60f, .565f, .48f, 1}; // on the white of its nylon: sun, salt and the decks of some hundred ports (estimate)
+
+// Where she lies in still water.
+glm::mat4 atRest(const Ships::Ship& ship) {
+    return glm::rotate(glm::translate(glm::mat4(1), {ship.at.x, 0, ship.at.y}), ship.yaw, glm::vec3(0, 1, 0));
+}
 } // namespace
+
+glm::vec3 Ships::eyeOf(const Ship::Warp& warp) const {
+    return warp.host < 0 ? warp.line.eye + glm::vec3(0, m_level, 0) : m_ships[std::size_t(warp.host)].world(warp.line.eye);
+}
 
 void Ships::cast(SceneAssets& assets, Ship& ship) {
     for (auto& warp : ship.warps)
@@ -297,28 +306,36 @@ void Ships::cast(SceneAssets& assets, Ship& ship) {
 
 void Ships::moor(Ship& ship) {
     ship.moored = true;
-    // Who lies at another ship is fast to her bitts, which no pack names yet. No line of hers may run through that ship to the quay.
-    if (m_port->shipBerths()[std::size_t(ship.berth)].beside >= 0) return;
     const auto& hull = *ship.hull;
     const auto& site = m_port->site();
+    const auto& berth = m_port->shipBerths()[std::size_t(ship.berth)];
+    const auto rest = atRest(ship);
     std::vector<shiplines::Post> posts;
-    for (const auto& p : m_port->posts()) posts.push_back({p.neck, p.radius, p.holds});
+    int host = -1;
+    if (berth.beside < 0) {
+        for (const auto& p : m_port->posts()) posts.push_back({p.neck, p.radius, p.holds});
+    } else {
+        const auto found = std::ranges::find(m_ships, berth.beside, &Ship::berth); // between her and the quay
+        if (found == m_ships.end()) return;
+        host = int(found - m_ships.begin());
+        posts = shiplines::chocks(*found->hull, found->at, found->yaw, ship.at);
+    }
     using Side = SitePlan::ShipBerth::Side;
-    const auto side = m_port->shipBerths()[std::size_t(ship.berth)].side;
-    shiplines::Berthed berthed{.hull = hull, .at = ship.at, .yaw = ship.yaw, .port = side != Side::Starboard, .starboard = side != Side::Port,
+    shiplines::Berthed berthed{.hull = hull, .at = ship.at, .yaw = ship.yaw, .port = berth.side != Side::Starboard, .starboard = berth.side != Side::Port,
                                .posts = posts, .taken = std::vector<int>(posts.size())};
     for (const auto& other : m_ships)
         for (const auto& warp : other.warps) {
+            if (warp.host != host) continue; // of other posts
             ++berthed.taken[std::size_t(warp.line.post)];
-            const auto lip = other.at + warp.line.chock.x * glm::vec2(-other.ahead().y, other.ahead().x) - warp.line.chock.z * other.ahead();
-            berthed.spans.push_back({lip, glm::vec2(warp.line.eye.x, warp.line.eye.z)});
+            const auto lip = other.at + warp.line.chock.x * glm::vec2(-other.ahead().y, other.ahead().x) - warp.line.chock.z * other.ahead(), eye = glm::vec2(eyeOf(warp).x, eyeOf(warp).z);
+            berthed.spans.push_back({lip, eye});
         }
-    const auto rest = glm::rotate(glm::translate(glm::mat4(1), {ship.at.x, 0, ship.at.y}), ship.yaw, glm::vec3(0, 1, 0));
     shiplines::look(berthed, site.wharves, [&](glm::vec3 p) { return site.struck(p); });
     const float d = hull.rope;
     for (const auto& line : shiplines::lay(berthed)) {
         auto& warp = ship.warps.emplace_back();
         warp.line = line;
+        warp.host = host;
         const auto from = glm::vec3(rest * glm::vec4(line.chock, 1));
         const auto* w = shiplines::quayUnder(site.wharves, line.eye);
         const float t = w ? shiplines::crossing(*w, {from.x, from.z}, {line.eye.x, line.eye.z}).at : 1.f;
@@ -329,17 +346,18 @@ void Ships::moor(Ship& ship) {
         warp.count = {std::max(1, int(std::ceil(1.03f * glm::distance(from, edge) / piece))),
                       warp.over ? std::max(1, int(std::ceil(1.03f * glm::distance(edge, line.eye) / piece))) : 0};
         warp.pieces.resize(std::size_t(warp.count[0] + warp.count[1] + 1));
+        if (host >= 0) warp.line.eye = inFrame(atRest(m_ships[std::size_t(host)]), line.eye);
     }
     static constexpr std::array uses{"head", "breast", "spring", "stern", "any"};
     std::string list;
     for (const auto& warp : ship.warps) {
-        const auto from = glm::vec3(rest * glm::vec4(warp.line.chock, 1)), to = warp.line.eye;
+        const auto from = glm::vec3(rest * glm::vec4(warp.line.chock, 1)), to = host < 0 ? warp.line.eye : glm::vec3(atRest(m_ships[std::size_t(host)]) * glm::vec4(warp.line.eye, 1));
         const auto a = shiplines::angle({from.x, from.z}, {to.x, to.z}, to.y - from.y, ship.ahead(), (warp.line.chock.x < 0 ? -1.f : 1.f) * glm::vec2(-ship.ahead().y, ship.ahead().x));
         const auto p = m_port->frame().local(glm::vec2(to.x, to.z));
         list += std::format("\n  {} at {:.1f} {:.1f}: bollard {:.1f} {:.1f}, {:.0f} m, {:.0f} deg ahead of square, {:.0f} steep{}", uses[std::size_t(warp.line.use)], warp.line.chock.x,
                             warp.line.chock.z, p.x, p.y, a.run, a.off, a.steep, warp.over ? ", over the edge" : "");
     }
-    log::info("demo", "{} lies at {} with {} lines{}", ship.name(), m_port->shipBerths()[std::size_t(ship.berth)].name, ship.warps.size(), list);
+    log::info("demo", "{} lies at {} with {} lines{}", ship.name(), berth.name, ship.warps.size(), list);
 }
 
 void Ships::rig(SceneAssets& assets, const Port::Rope& rope, const View& view) {
@@ -356,14 +374,15 @@ void Ships::rig(SceneAssets& assets, const Port::Rope& rope, const View& view) {
         const float d = ship.hull->rope, k = d / kCatalog;
         // From there on a rope is less than a third of a pixel.
         const float reach = std::min(450.f, 3.f * d * view.pixelScale);
-        const bool tied = ship.fast(), moved = !ship.rigged || ship.waved;
+        const auto* host = ship.warps.front().host < 0 ? nullptr : &m_ships[std::size_t(ship.warps.front().host)];
+        const bool tied = ship.fast() && (!host || host->fast()), moved = !ship.rigged || ship.waved || (host && host->waved);
         ship.rigged = true;
         for (auto& warp : ship.warps) {
             const auto& line = warp.line;
-            const auto from = ship.world(line.chock), eye = line.eye + glm::vec3(0, view.level, 0);
+            const auto from = ship.world(line.chock), eye = eyeOf(warp);
             const bool near = tied && std::min(glm::distance(view.eye, from), glm::distance(view.eye, eye)) < 1.2f * reach;
             const auto lift = glm::vec3(0, view.level, 0);
-            const auto edge = shiplines::edgeOf(warp.over ? &*warp.over : nullptr, from - lift, line.eye, d) + lift;
+            const auto edge = shiplines::edgeOf(warp.over ? &*warp.over : nullptr, from - lift, eye - lift, d) + lift;
             const std::array<glm::vec3, 2> start{from, edge};
             // Some thirty times as long as the rope is thick, and never longer than the way from the edge.
             const auto last = eye - (warp.over ? edge : from);
@@ -965,7 +984,7 @@ std::optional<double> Ships::value(std::string_view name) const {
     if (what == "steepest" || what == "slackest") { // degrees below the fairlead, and metres that a line hangs through now
         double most = 0;
         for (const auto& warp : ship->warps) {
-            const auto from = ship->world(warp.line.chock), to = warp.line.eye + glm::vec3(0, m_level, 0);
+            const auto from = ship->world(warp.line.chock), to = eyeOf(warp);
             const float apart = glm::distance(from, to), d = ship->hull->rope;
             most = std::max(most, double(what == "steepest" ? glm::degrees(std::asin(std::abs(from.y - to.y) / apart))
                                                             : shiplines::sag(apart, shiplines::pull(apart, warp.line.length, d), d)));

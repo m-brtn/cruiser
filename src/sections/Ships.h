@@ -108,7 +108,8 @@ public:
         glm::mat4 drawn{0};             // the pose that her models have
         // A line that holds her, and the lengths of rope that show it: to the edge of a quay that stands over her, on to the splice, the eye.
         struct Warp {
-            shiplines::Line line;
+            shiplines::Line line; // its eye in the frame of the host, if there is one
+            int host = -1;        // the ship that she lies at, or a quay
             std::optional<Wharf> over;
             std::array<int, 2> count{};
             std::vector<Site::Part> pieces;
@@ -198,6 +199,7 @@ private:
     quench::Result<void> glare(quench::render::Scene& scene, std::size_t hull);
     void moor(Ship& ship);                                      // lays her lines
     void cast(quench::render::SceneAssets& assets, Ship& ship); // and takes them in
+    glm::vec3 eyeOf(const Ship::Warp& warp) const;              // where a line ends now
     void move(Ship& ship, const View& view, const Sea& sea);
     bool pick(quench::render::SceneAssets& assets, const Ship& ship, Member& member, float distance, bool visible);
     void drop(quench::render::SceneAssets& assets, Member& member);

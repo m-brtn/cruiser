@@ -136,6 +136,21 @@ inline glm::vec3 edgeOf(const Wharf* w, glm::vec3 from, glm::vec3 to, float d) {
     return edge;
 }
 
+// The chocks of a ship that another one lies at, for the eyes of her lines: those that look at the place `beside`. The bitts stand behind
+// them and no pack names which, so an eye lies half a metre inboard behind the plating.
+inline std::vector<Post> chocks(const ShipPlan::Hull& host, glm::vec2 at, float yaw, glm::vec2 beside) {
+    const float s = std::sin(yaw), c = std::cos(yaw);
+    std::vector<Post> out;
+    for (const auto& lead : host.leads) {
+        const glm::vec2 way(c * lead.out.x + s * lead.out.z, c * lead.out.z - s * lead.out.x), lip(at.x + c * lead.at.x + s * lead.at.z, at.y + c * lead.at.z - s * lead.at.x);
+        const float flat = glm::length(way);
+        if (flat < .05f || glm::dot(way, beside - lip) <= 0) continue;
+        const auto eye = lip - .5f / flat * way;
+        out.push_back({{eye.x, lead.at.y, eye.y}, .12f, 50});
+    }
+    return out;
+}
+
 // Shows her ropes the quays and what stands there. struck: whether a place in the world is inside something solid. The quays have to
 // outlive her lines.
 inline void look(Berthed& ship, std::span<const Wharf> quays, std::function<bool(glm::vec3)> struck) {

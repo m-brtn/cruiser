@@ -304,7 +304,8 @@ def rooms(raw, rgb, corners):
     for v in range(len(pane)):
         place = [round(a + b) for a, b in zip(*ends[root(v)])]  # the middle, to half a metre
         seed = hashlib.sha256(repr(place).encode()).digest()
-        colours[3 * v:3 * v + 3] = array("f", [1, .35 + .6 * seed[0] / 255, int.from_bytes(seed[1:3], "big") / 65536])
+        warm = .3 if seed[0] < 32 else .74 + .26 * seed[3] / 255  # a galley or an office has tubes, a cabin has a lamp at the bed
+        colours[3 * v:3 * v + 3] = array("f", [1, warm, int.from_bytes(seed[1:3], "big") / 65536])
     return colours.tobytes(), glass
 
 
