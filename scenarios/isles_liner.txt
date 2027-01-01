@@ -1,0 +1,453 @@
+# The boats above the promenade on both sides, viewed from the quay and from the water.
+section isles
+windows off
+set cruise port
+set helm_hud 0
+set quality high
+set manual_graphics on
+set scale 1
+set aa taa
+set indirect gather
+set sun_shadows rt
+set shadow_rays 4
+set sky clear
+set clouds off
+set time_of_day 9.5
+set wind 0
+set swell 0
+until assets_loading == 0 60
+until bay_ready == 1 60
+set ships liner=ship-hesperine
+wait .4
+until ships_waiting == 0 60
+expect ship_ship-hesperine_here == 1
+expect sun_shadows == 1
+expect indirect == 5
+set drone -1045.9659,16.00,-5060.2370,55.9595,0.0000,44
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture broadside.png
+set drone -1040.3901,14.00,-5055.5561,10.9595,10.8646,50
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture bow.png
+set drone -1006.1910,16.00,-5087.1064,-124.0405,0.0000,44
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture quay.png
+set drone -1011.7668,14.00,-5091.7873,-169.0405,10.8646,50
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture stern.png
+set drone -1043.5563,16.75,-5068.9607,79.4996,-2.8580,43
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture fall.png
+set drone -1061.0626,15.90,-5081.6916,55.9595,0.0000,44
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture tender.png
+set drone -1032.3625,14.00,-5041.8864,55.9595,2.8624,48
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture rescue.png
+set drone -1056.1463,21.00,-5030.6467,15.4973,-7.1427,48
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture stations.png
+set drone -1044.6776,2.00,-5060.1165,35.4035,56.6858,60
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture below.png
+set drone -1201.8686,32.00,-5003.4067,72.5166,-4.7390,48
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture ship.png
+set time_of_day 17.1
+set drone -1065.8252,12.68,-5107.6063,157.0459,-10.3340,60
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture low-walk.png
+set drone -1047.9361,15.30,-5064.9400,87.9649,3.3366,46
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture evening.png
+set time_of_day 22
+set drone -1065.8252,12.68,-5107.6063,157.0459,-10.3340,60
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture night-walk.png
+set drone -1051.1845,11.00,-5051.8844,31.9970,8.6597,52
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture night.png
+set time_of_day 22
+set drone -1201.8686,32.00,-5003.4067,72.5166,-4.7390,48
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture night-ship.png
+set drone -1771.8464,37.00,-4551.9919,55.9595,-1.3220,17
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture night-bay.png
+set drone -1081.5975,16.00,-5036.1665,55.9595,0.0000,26
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture night-67.png
+set drone -1090.7125,16.00,-5030.0090,55.9595,0.0000,26
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture night-78.png
+set drone -1192.6355,16.00,-4961.1562,55.9595,0.0000,10
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture night-201.png
+set drone -1206.7224,16.00,-4951.6400,55.9595,0.0000,10
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture night-218.png
+set time_of_day 9.5
+set drone -1201.8686,32.00,-5003.4067,72.5166,-4.7390,48
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture day-ship.png
+set drone -1771.8464,37.00,-4551.9919,55.9595,-1.3220,17
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture day-bay.png
+set drone -1081.5975,16.00,-5036.1665,55.9595,0.0000,26
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture day-67.png
+set drone -1090.7125,16.00,-5030.0090,55.9595,0.0000,26
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture day-78.png
+set drone -1192.6355,16.00,-4961.1562,55.9595,0.0000,10
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture day-201.png
+set drone -1206.7224,16.00,-4951.6400,55.9595,0.0000,10
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture day-218.png
+# Pan down the row and tighten the view while the far side is in shade.
+set drone -1093.0959,15.40,-5040.6828,56.9322,0.0000,28
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture pan-0.png
+set drone -1093.0959,15.40,-5040.6828,55.7163,0.0000,26
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture pan-1.png
+set drone -1093.0959,15.40,-5040.6828,54.5007,0.0000,24
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture pan-2.png
+set drone -1093.0959,15.40,-5040.6828,53.2864,0.0000,22
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture pan-3.png
+set drone -1093.0959,15.40,-5040.6828,52.0744,0.0000,20
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture pan-4.png
+set drone -1053.7211,16.00,-5070.8239,55.9595,0.0000,44
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture crew.png
+set drone -1042.8051,14.40,-5069.4923,100.1675,6.3215,37
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture screw.png
+set drone -1042.1105,16.58,-5069.2857,83.9390,1.5808,57
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture hook.png
+set drone -1038.5102,12.41,-5068.3509,-168.2648,-5.9338,42
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture rails.png
+set drone -1030.3828,12.77,-5056.4984,-47.0710,-1.8335,57
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture walk.png
+set drone -1064.1717,12.79,-5103.9081,159.0386,36.7877,54
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture twin.png
+# Looking forward under No. 11. Compare the tread seams, cap, toe plate and both ducts.
+set drone -1065.8252,12.68,-5107.6063,157.0459,-10.3340,60
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture promenade.png
+set drone -1040.0235,13.43,-5069.9836,112.7529,-20.0574,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture inboard.png
+# Both faces of the printed numbers, from the water side and the walk.
+set drone -1033.3879,15.37,-5052.9080,55.9595,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture out-3.png
+set drone -1029.1287,15.37,-5055.7853,-124.0405,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture in-3.png
+set drone -1004.0871,15.37,-5072.7018,-124.0405,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture out-4.png
+set drone -1008.3463,15.37,-5069.8245,55.9595,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture in-4.png
+set drone -1040.7288,15.37,-5063.7748,55.9595,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture out-5.png
+set drone -1036.4696,15.37,-5066.6521,-124.0405,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture in-5.png
+set drone -1011.4280,15.37,-5083.5686,-124.0405,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture out-6.png
+set drone -1015.6873,15.37,-5080.6913,55.9595,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture in-6.png
+set drone -1048.0698,15.37,-5074.6416,55.9595,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture out-7.png
+set drone -1043.8105,15.37,-5077.5189,-124.0405,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture in-7.png
+set drone -1018.7690,15.37,-5094.4354,-124.0405,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture out-8.png
+set drone -1023.0282,15.37,-5091.5581,55.9595,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture in-8.png
+set drone -1070.0926,15.37,-5107.2421,55.9595,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture out-13.png
+set drone -1065.8334,15.37,-5110.1193,-124.0405,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture in-13.png
+set drone -1040.7918,15.37,-5127.0358,-124.0405,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture out-14.png
+set drone -1045.0510,15.37,-5124.1586,55.9595,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture in-14.png
+set drone -1077.4335,15.37,-5118.1089,55.9595,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture out-15.png
+set drone -1073.1743,15.37,-5120.9862,-124.0405,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture in-15.png
+set drone -1048.1327,15.37,-5137.9027,-124.0405,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture out-16.png
+set drone -1052.3919,15.37,-5135.0254,55.9595,0.0000,65
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture in-16.png
+# The sister at the same berth, with running lights and then under way.
+set ships liner=ship-marisande
+wait .6
+until ships_waiting == 0 60
+expect ship_ship-marisande_here == 1
+expect ship_ship-hesperine_here == 0
+set drone -1050.3458,17.00,-5034.5651,8.9141,-2.3124,48
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture sister.png
+set time_of_day 22
+set drone -1050.3458,17.00,-5034.5651,8.9141,-2.3124,48
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture sister-night.png
+set ship_state ship-marisande=sea
+set drone -867.5849,13.00,-4810.4704,-30.9041,1.3712,29
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture ahead.png
+set drone -1201.8686,32.00,-5003.4067,72.5166,-4.7390,48
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture abeam.png
+set drone -1183.9259,13.00,-5289.4697,143.9286,1.4211,29
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture astern.png
+set time_of_day 14
+set clouds on
+set sky storm
+set wind 20
+set swell 2
+wait 1
+set drone -1056.1200,14.00,-5071.6954,10.9595,3.6781,52
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture storm.png
+set ship_speed ship-marisande=5
+wait .6
+expect ship_ship-marisande_lines == 0
+set drone -1050.3458,17.00,-5034.5651,8.9141,-2.3124,48
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture leaving.png
+wait 4
+set drone -1050.3458,17.00,-5034.5651,8.9141,-2.3124,48
+wait .16
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .36
+capture way.png
+quit

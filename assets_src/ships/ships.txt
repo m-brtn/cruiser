@@ -1,5 +1,6 @@
 # The ships of Great Bay. Written by tools/assets/import_ships.py, never by hand.
 # Metres and degrees in the frame of each ship: X to starboard, Y up from the mean water, Z aft, the origin amidships.
+relief 0.7 Liner / Canopy
 relief 0.18 Liner / Deck
 relief 0.5 Liner / Elevation glass
 relief 0.25 Liner / Plating
@@ -638,8 +639,8 @@ joint scanner-1 - turn 1.62 46.6 -44.5 0 -1 0 24 0 0 0
 joint scanner-2 - turn -1.62 46.6 -44.5 0 -1 0 26 0 0 0
 joint scanner-3 - turn 0 43.28 -48.5 0 -1 0 22 0 0 0
 part ship-hesperine-hull-fore spa - - 54 190 620 0 -20.18 -7.9 -135 20.18 37.2875 -33.22  0 0 0 0 0
-part ship-hesperine-hull-middle spa - - 54 190 620 0 -16.97573 -7.9 -131.73357 16.98394 51.9 133.20351  0 0 0 0 0
-part ship-hesperine-hull-aft spa - - 54 190 620 0 -17.28768 -7.9 39.2 17.28768 53.343 135  0 0 0 0 0
+part ship-hesperine-hull-middle spa - - 54 190 620 0 -17.475 -7.9 -131.73357 17.475 51.9 133.20351  0 0 0 0 0
+part ship-hesperine-hull-aft spa - - 54 190 620 0 -17.475 -7.9 39.2 17.475 53.343 135  0 0 0 0 0
 part ship-hesperine-hull-at-sea s - - 54 190 620 0 -20.42427 -10.05096 -17.4 20.42427 -6.12955 -14.5  0 0 0 0 0
 part ship-liner-rudder-starboard spa rudder-starboard - 12.3 43.1 140.7 70 5.47566 -7.10178 124.93 6.32434 -0.4 129.55  0 0 0 0 0
 part ship-liner-rudder-port spa rudder-port - 12.3 43.1 140.7 70 -6.32434 -7.10178 124.93 -5.47566 -0.4 129.55  0 0 0 0 0
@@ -740,10 +741,10 @@ box 0 31.85 70.8 19 3.7 24.4 0 0 spa
 box 0 43.35 49.65 11.5 17.9 11.1 0 0 spa
 box 0 44.45 -46.5 6 17.7 8 0 0 spa
 box 0 20.2 -128 0.6 14.4 0.6 0 0 spa
-box 15.05 15.95 41.05 3.5 4.9 91.7 0 0 spa
+box 15.088 15.95 41.05 4.776 4.9 91.7 0 0 spa
 box 5.9 -4.05 127.25 0.8 6.2 4.3 0 0 spa
 box 5.9 -4.9 118.7 5.8 5.8 2.4 0 0 spa
-box -15.05 15.95 41.05 3.5 4.9 91.7 0 0 spa
+box -15.088 15.95 41.05 4.776 4.9 91.7 0 0 spa
 box -5.9 -4.05 127.25 0.8 6.2 4.3 0 0 spa
 box -5.9 -4.9 118.7 5.8 5.8 2.4 0 0 spa
 box 17.499 -8.099 -16.5 3 0.6 6.6 90 31.9987 s
@@ -827,25 +828,25 @@ lamp passage spa - -14.215 15.47 -30.5 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
 lamp passage spa - -14.215 15.47 -25.1 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
 lamp passage spa - -14.215 15.47 -19.7 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
 lamp passage spa - -14.215 15.47 -14.3 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 -8.9 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 -3.5 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 1.9 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 7.3 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 12.7 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 18.1 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 23.5 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 28.9 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 34.3 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 39.7 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 45.1 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 50.5 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 55.9 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 61.3 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 66.7 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 -8.9 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 -3.5 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 1.9 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 7.3 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 12.7 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 18.1 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 23.5 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 28.9 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 34.3 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 39.7 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 45.1 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 50.5 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 55.9 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 61.3 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 66.7 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
 lamp passage spa - -14.215 15.47 -73.7 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 72.1 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 77.5 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - -13.025 15.47 82.9 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 72.1 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 77.5 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - -12.575 15.47 82.9 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
 lamp passage spa - -14.215 15.47 88.3 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
 lamp passage spa - -14.215 15.47 93.7 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
 lamp passage spa - -14.215 15.47 99.1 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
@@ -862,25 +863,25 @@ lamp passage spa - 14.215 15.47 -30.5 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
 lamp passage spa - 14.215 15.47 -25.1 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
 lamp passage spa - 14.215 15.47 -19.7 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
 lamp passage spa - 14.215 15.47 -14.3 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 -8.9 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 -3.5 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 1.9 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 7.3 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 12.7 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 18.1 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 23.5 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 28.9 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 34.3 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 39.7 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 45.1 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 50.5 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 55.9 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 61.3 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 66.7 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 -8.9 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 -3.5 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 1.9 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 7.3 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 12.7 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 18.1 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 23.5 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 28.9 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 34.3 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 39.7 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 45.1 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 50.5 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 55.9 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 61.3 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 66.7 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
 lamp passage spa - 14.215 15.47 -73.7 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 72.1 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 77.5 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
-lamp passage spa - 13.025 15.47 82.9 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 72.1 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 77.5 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
+lamp passage spa - 12.575 15.47 82.9 1 0.70838 0.33716 0.07 beam 0 -1 0 34 130
 lamp passage spa - 14.215 15.47 88.3 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
 lamp passage spa - 14.215 15.47 93.7 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
 lamp passage spa - 14.215 15.47 99.1 1 0.70838 0.33716 0.13 beam 0 -1 0 34 130
@@ -1079,8 +1080,8 @@ far ship-greenheart-port p 103.7 338.5 100000 1000000 -7.5527 -4.32 -14.56664 5.
 
 ship ship-hesperine ship-hesperine-hull Hesperine
 part ship-hesperine-fore spa - - 54 190 620 0 -20.18 -7.9 -135 20.18 37.2875 -33.22  0 0 0 0 0
-part ship-hesperine-middle spa - - 54 190 620 0 -16.97573 -7.9 -131.73357 16.98394 51.9 133.20351  0 0 0 0 0
-part ship-hesperine-aft spa - - 54 190 620 0 -17.28768 -7.9 39.2 17.28768 53.343 135  0 0 0 0 0
+part ship-hesperine-middle spa - - 54 190 620 0 -17.475 -7.9 -131.73357 17.475 51.9 133.20351  0 0 0 0 0
+part ship-hesperine-aft spa - - 54 190 620 0 -17.475 -7.9 39.2 17.475 53.343 135  0 0 0 0 0
 part ship-hesperine-stowed sa - - 54 190 620 0 -16.10397 3.07982 -26.12002 -15.85593 5.29276 70.22003  0 0 0 0 0
 part ship-hesperine-working p - - 54 190 620 0 -16.44397 3.07982 -23.80002 -16.19593 5.29276 74.84003  0 0 0 0 0
 part ship-hesperine-bridge p - - 10.5 36.8 120.1 330 -0.755 -0.9436 -5 0.755 1.02859 0.15  -21.046 3.86 -25.1 -90 0
@@ -1089,8 +1090,8 @@ far port-far-hesperine spa 190 810 2850 9300 -20.1 -7.9 -135 20.1 53.05 135
 
 ship ship-marisande ship-hesperine-hull Marisande
 part ship-marisande-fore spa - - 54 190 620 0 -20.18 -7.9 -135 20.18 37.2875 -33.22  0 0 0 0 0
-part ship-marisande-middle spa - - 54 190 620 0 -16.97573 -7.9 -131.73357 16.98394 51.9 133.20351  0 0 0 0 0
-part ship-marisande-aft spa - - 54 190 620 0 -17.28768 -7.9 39.2 17.28768 53.343 135  0 0 0 0 0
+part ship-marisande-middle spa - - 54 190 620 0 -17.475 -7.9 -131.73357 17.475 51.9 133.20351  0 0 0 0 0
+part ship-marisande-aft spa - - 54 190 620 0 -17.475 -7.9 39.2 17.475 53.343 135  0 0 0 0 0
 part ship-marisande-stowed sa - - 54 190 620 0 -16.10397 3.07982 -26.12002 -15.85593 5.29276 70.22003  0 0 0 0 0
 part ship-marisande-working p - - 54 190 620 0 -16.44397 3.07982 -23.80002 -16.19593 5.29276 74.84003  0 0 0 0 0
 part ship-marisande-bridge p - - 10.5 36.8 120.1 330 -0.755 -0.9436 -5 0.755 1.02859 0.15  -21.046 3.86 -25.1 -90 0
