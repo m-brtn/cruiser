@@ -101,6 +101,54 @@ glm::vec2 inSwell(const ShipPlan::Hull& h, float seconds, float height) {
     return most;
 }
 
+void mastDrives(const ShipPlan& ships) {
+    using Way = ShipPlan::Joint::Way;
+    for (const auto& h : ships.hulls) {
+        if (h.kind != "liner") continue;
+        int xBand = 0, sBand = 0, cups = 0, vanes = 0;
+        for (const auto& j : h.joints) {
+            const auto& d = j.mast;
+            if (j.way == Way::Scanner) {
+                check(d.valid() && j.axis == glm::vec3(0, -1, 0), "the arrays turn clockwise as seen from above");
+                if (j.spin == 30.f) ++xBand;
+                if (j.spin == 23.5f) ++sBand;
+                for (int hz : {30, 60, 120}) {
+                    float rpm = 0, angle = 127.f, travelled = 0;
+                    for (int i = 0; i < 10 * hz; ++i) {
+                        const float last = angle;
+                        angle = d.scan(rpm, angle, j.spin, i < 6 * hz, 1.f / float(hz));
+                        if (i == 5 * hz) check(rpm == j.spin, "scanner reaches service speed");
+                        const float step = std::remainder(angle - last, 360.f);
+                        check(step >= 0 && step <= 6.f * j.spin / float(hz) + .0001f, "a scanner never reverses or overspeeds", step);
+                        travelled += step;
+                    }
+                    const float sweep = 6.f * j.spin * (6.f + .5f * (d.coast - d.runUp));
+                    check(std::abs(travelled - sweep) < .02f, "scanner sweep includes both ramps", travelled - sweep);
+                    check(rpm == 0 && d.scan(rpm, angle, j.spin, false, 1.f) == angle, "stays parked at the berth");
+                }
+            } else if (j.way == Way::Cups) {
+                ++cups;
+                float rpm = 0, angle = 0;
+                check(d.cups(rpm, angle, j.spin, .79f, 3.f) == 0, "stationary below starting speed");
+                for (int i = 0; i < 1200; ++i) angle = d.cups(rpm, angle, j.spin, 7.f, 1.f / 120.f);
+                check(std::abs(rpm - 218.4485f) < .05f, "wind speed over three times the cup centre radius", rpm);
+                const auto before = rpm;
+                check(d.cups(rpm, angle, j.spin, 17.f, 0) == angle && rpm == before, "cups stop in a pause");
+                for (int i = 0; i < 1200; ++i) angle = d.cups(rpm, angle, j.spin, 0, 1.f / 120.f);
+                check(rpm == 0, "cups settle in calm air");
+            } else if (j.way == Way::Vane) {
+                ++vanes;
+                float angle = d.vane(178.f, {-.4f, -9.f}, .1f);
+                check(angle > 178.f || angle < -177.f, "the vane takes the short way past north", angle);
+                for (int i = 0; i < 600; ++i) angle = d.vane(angle, {8, 0}, 1.f / 60.f);
+                check(angle == 90 && d.vane(angle, {0, 0}, 5) == angle, "vane tail points downwind and keeps its last bearing in a calm");
+                check(std::abs(d.vane(angle, {0, 7}, 12)) < .01f, "in still air under way the tail points aft");
+            }
+        }
+        check(xBand == 2 && sBand == 1 && cups == 1 && vanes == 1, "three radar drives and both wind bearings");
+    }
+}
+
 void poolRoof(const ShipPlan& ships) {
     using Way = ShipPlan::Joint::Way;
     for (const auto& h : ships.hulls) {
@@ -376,6 +424,7 @@ int main() {
     motion(ships);
     bridgeWipers(ships);
     poolRoof(ships);
+    mastDrives(ships);
     berths();
     rope();
     quay("catamaran", 24, 8, 1.9f, 4, 4);

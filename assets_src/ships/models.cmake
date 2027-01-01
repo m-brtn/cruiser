@@ -305,6 +305,14 @@ set(ship_models
     ships/ship-liner-scanner-3-lod1.glb
     ships/ship-liner-scanner-3-lod2.glb
     ships/ship-liner-scanner-3-lod3.glb
+    ships/ship-liner-wind-vane-lod0.glb
+    ships/ship-liner-wind-vane-lod1.glb
+    ships/ship-liner-wind-vane-lod2.glb
+    ships/ship-liner-wind-vane-lod3.glb
+    ships/ship-liner-wind-cups-lod0.glb
+    ships/ship-liner-wind-cups-lod1.glb
+    ships/ship-liner-wind-cups-lod2.glb
+    ships/ship-liner-wind-cups-lod3.glb
     ships/ship-hesperine-hull-bridge-lod0.glb
     ships/ship-hesperine-hull-bridge-lod1.glb
     ships/ship-hesperine-hull-bridge-lod2.glb

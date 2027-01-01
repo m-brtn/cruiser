@@ -4,6 +4,7 @@
 // X to starboard, Y up from the mean water, Z aft, the origin amidships. This file only reads them: Ships.h puts them on the water,
 // ShipMotion.h floats them and ShipLines.h makes them fast.
 #include "ShipLamps.h"
+#include "ShipMast.h"
 #include "ShipRoof.h"
 #include "ShipWiper.h"
 
@@ -27,7 +28,7 @@ struct ShipPlan {
     // What turns (degrees) or slides (metres): a crane, a ramp, a scanner. One rest for each state. A shaft turns as she makes way, and
     // a rudder lies over as she turns.
     struct Joint {
-        enum class Way { Turn, Slide, Shaft, Helm, Wipe, Cover };
+        enum class Way { Turn, Slide, Shaft, Helm, Wipe, Cover, Scanner, Cups, Vane };
         std::string name;
         int parent = -1;
         Way way = Way::Turn;
@@ -36,6 +37,8 @@ struct ShipPlan {
         std::array<float, 3> rest{};
         ShipWiper wiper;
         ShipRoof::Leaf cover;
+        ShipMast mast;
+        bool beyondHull() const { return way == Way::Cover || way == Way::Scanner; }
     };
     struct Place {
         glm::vec3 at;

@@ -121,7 +121,7 @@ Result<void> Ships::load(Scene& scene, SceneAssets& assets, SurfaceId surface) {
                     ship.members.push_back({.cuts = {{.model = part.model}}, .local = local, .middle = middle, .half = half, .levels = part.levels,
                                             .reach = part.reach, .tint = part.tint, .joint = part.joint, .number = number++, .when = part.when,
                                             .flag = part.model.ends_with("-flag"),
-                                            .cover = part.joint >= 0 && ship.hull->joints[std::size_t(part.joint)].way == ShipPlan::Joint::Way::Cover});
+                                            .beyondHull = part.joint >= 0 && ship.hull->joints[std::size_t(part.joint)].beyondHull()});
                 }
         for (const auto& far : row.far) {
             m_hullOf[far.model] = row.hull;
@@ -557,6 +557,7 @@ bool Ships::turn(Ship& ship, const View& view) {
         ship.changed.resize(joints.size());
     }
     std::optional<float> rain, cover;
+    std::optional<glm::vec2> apparent;
     for (std::size_t k = 0; k < joints.size(); ++k) {
         using Way = ShipPlan::Joint::Way;
         const auto& j = joints[k];
@@ -593,6 +594,22 @@ bool Ships::turn(Ship& ship, const View& view) {
                 }
             }
             ship.turned[k] = j.cover.travel * *cover;
+        } else if (j.way == Way::Scanner || j.way == Way::Cups || j.way == Way::Vane) {
+            const auto at = ship.world(j.pivot);
+            if (glm::distance(at, view.eye) * 900.f > (1.1f * j.mast.reach + 2.2f) * view.pixelScale) {
+                ship.phase[k] = 0;
+            } else if (j.way == Way::Scanner) {
+                ship.turned[k] = j.mast.scan(ship.phase[k], was, j.spin, ship.state != State::Port, dt);
+            } else {
+                if (!apparent) {
+                    const auto travel = ship.speed * ship.ahead();
+                    const auto wind = view.wind ? view.wind(at) : glm::vec3(0);
+                    const auto local = glm::transpose(glm::mat3(ship.pose)) * (wind - glm::vec3(travel.x, 0, travel.y));
+                    apparent = glm::vec2(local.x, local.z);
+                }
+                ship.turned[k] = j.way == Way::Vane ? j.mast.vane(was, *apparent, dt)
+                                                    : j.mast.cups(ship.phase[k], was, j.spin, glm::length(*apparent), dt);
+            }
         } else if (spin != 0)
             ship.turned[k] = near ? std::remainder(was + 6.f * spin * dt, 360.f) : was;
         else if (first || !near)
@@ -662,7 +679,7 @@ void Ships::fly(SceneAssets& assets, const Ship& ship, Member& m, const View& vi
         const float sweep = speed * view.dt / glm::mix(.3f, 1.68f, glm::smoothstep(.55f, 4.65f, speed));
         m.bearing = view.cut || std::abs(turn) <= sweep ? aim : m.bearing + std::copysign(sweep, turn);
     }
-    const auto at = foot + 1.906f * glm::vec3(std::cos(m.bearing), 0, -std::sin(m.bearing)); // its middle, with the width of the collars
+    const auto at = foot + (m.half.x + .025f) * glm::vec3(std::cos(m.bearing), 0, -std::sin(m.bearing)); // its middle, with the width of the collars
     const auto pose = glm::rotate(glm::translate(glm::mat4(1), at), m.bearing, glm::vec3(0, 1, 0));
     for (const auto& cut : m.cuts) {
         assets.setTransform(cut.shown, pose, view.cut);
@@ -694,14 +711,14 @@ void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switc
     };
 
     const auto distance = [&](const Member& m) {
-        const auto centre = m.cover ? glm::vec3(ship.joints[std::size_t(m.joint)] * glm::vec4(m.middle, 1.f)) : m.middle;
+        const auto centre = m.beyondHull ? glm::vec3(ship.joints[std::size_t(m.joint)] * glm::vec4(m.middle, 1.f)) : m.middle;
         return zoom * beyond(eye, centre, m.half);
     };
     const auto gone = [&](const Member& m, float d) {
         return !shiplamps::shows(m.when, ship.state, view.night) || (m.reach > 0 && d > m.reach * (m.lod < 0 ? 1.f : 1.1f));
     };
 
-    // The opening through a liner's roof stays visible beyond the first whole model. Its moving panes span the change.
+    // Roof panels and radar arrays span the change to the whole model. Each has its own range.
     // What is there stays until the other has arrived with its maps.
     int want = -1;
     for (int k = 0; k < int(ship.wholes.size()); ++k)
@@ -716,11 +733,11 @@ void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switc
             reveal(whole);
             if (ship.afar >= 0) drop(assets, ship.wholes[std::size_t(ship.afar)]);
             for (auto& m : ship.members)
-                if (!m.cover) drop(assets, m);
+                if (!m.beyondHull) drop(assets, m);
             ship.afar = want;
         }
         for (auto& m : ship.members) {
-            if (m.cover) {
+            if (m.beyondHull) {
                 const auto d = distance(m);
                 if (gone(m, d)) drop(assets, m);
                 else pick(assets, ship, m, d, true);
@@ -741,7 +758,7 @@ void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switc
                 stale |= m.lod >= 0 || m.loading >= 0;
                 continue;
             }
-            pick(assets, ship, m, d, m.cover || ship.afar < 0);
+            pick(assets, ship, m, d, m.beyondHull || ship.afar < 0);
             if (m.flag) {
                 fly(assets, ship, m, view);
                 continue;
@@ -1064,6 +1081,18 @@ std::optional<double> Ships::value(std::string_view name) const {
     if (what == "roof") {
         for (const auto& j : ship->hull->joints)
             if (j.way == ShipPlan::Joint::Way::Cover) return ship->roof.opening(j.cover.ramp);
+        return {};
+    }
+    if (what == "scanners" || what == "cups" || what == "vane") {
+        using Way = ShipPlan::Joint::Way;
+        int moving = 0;
+        for (std::size_t k = 0; k < ship->turned.size(); ++k) {
+            const auto way = ship->hull->joints[k].way;
+            if (way == Way::Scanner && ship->phase[k] > 0) ++moving;
+            if (way == Way::Cups && what == "cups") return ship->phase[k];
+            if (way == Way::Vane && what == "vane") return ship->turned[k];
+        }
+        if (what == "scanners") return moving;
         return {};
     }
     if (what == "wipers") {

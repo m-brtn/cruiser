@@ -479,6 +479,8 @@ def from_tables(pack, catalog):
                 j.update(way="wipe", drive=[r[k] for k in ("stroke", "speed", "ramp", "reach")], levels=r["levels"])
             elif "cover" in r:
                 j.update(way="cover", drive=[r[k] for k in ("cover", "duration", "ramp", "reach")], levels=r["levels"])
+            elif r.get("motor") in ("scanner", "cups", "vane"):
+                j.update(way=r["motor"], spin=r["rpm"], drive=[r[k] for k in ("runUp", "coast", "threshold", "reach")], levels=r["levels"])
             elif "scanner" in name:
                 j["spin"] = r["rpm"]
             elif "rpm" in r:
@@ -525,7 +527,7 @@ def from_tables(pack, catalog):
                     parts.append(dict(model=f"{key}-{word}", members=own, lights=light(e, 1), when=list(when), **near))
             for member, joint in hangs.items():
                 motion = joints[joint]
-                if motion.get("way") in ("wipe", "cover"):
+                if motion.get("way") in ("wipe", "cover", "scanner", "cups", "vane"):
                     parts.append(dict(model="ship-" + member, members=[member], joint=joint, reach=motion["drive"][-1], levels=motion["levels"]))
                     continue
                 largest = max(c["hi"][k] - c["lo"][k] for p in pack.index["meshes"][member] for c in p["lods"] if c for k in range(3))
