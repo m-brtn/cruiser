@@ -129,6 +129,10 @@ void Flora::clearSummits() {
 }
 void Flora::clear(const SiteGround& site) {
     clearWhere([&](glm::vec2 p, float reach) { return site.occupied(p, reach); });
+    // Along a path only what would stand in it goes. Crowns close over it, and bushes lean in from both sides.
+    clearWhere([&, square = squareSide()](glm::vec2 p, float reach) {
+        return site.trodden(p, reach >= square ? reach : reach > 3.6f ? .55f : .55f * reach);
+    });
 }
 
 void Flora::add(const SiteGround& site) {

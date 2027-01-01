@@ -100,6 +100,24 @@ QuenchSurface bay(QuenchSurfaceInput i) {
 
     const float3 dampSand = float3(0.655, 0.62, 0.56), wetStone = float3(0.30, 0.29, 0.27);
 
+    // Paths that feet have worn (SiteGround::way): the metres across and to the line, as if each were one metre wide. Its
+    // edge wanders by a hand's breadth, and where the sward is thin it reaches further.
+    float way = 0.0, verge = 0.0;
+    float2 hollow = float2(0.0, 0.0);
+    [branch] if (i.color.w < 4.0) {
+        const float side = i.color.z + 0.30 * (valueNoise(xz * 0.42 + 7.0) - 0.5);
+        const float off = max(abs(side), i.color.w - 0.71 * i.custom.x);
+        const float ragged = 0.34 * (valueNoise(xz * 1.9 + 3.0) - 0.5) + 0.20 * (valueNoise(xz * 6.1) - 0.5) * shows(0.3, w) + 0.16 * (near.x - 0.5) * shows(0.3, w);
+        way = 1.0 - smoothstep(0.36 - 0.5 * w, 0.60 + 0.5 * w, off + ragged);
+        verge = 1.0 - smoothstep(0.45, 1.35, off + 1.5 * ragged);
+        // Lowest where everybody walks. The slope across comes from the offset itself, which runs evenly over a triangle.
+        const float det = gx.x * gy.y - gx.y * gy.x;
+        const float2 d = float2(ddx(i.color.z), ddy(i.color.z));
+        const float2 over = abs(det) > 1e-12 ? float2(d.x * gy.y - d.y * gx.y, d.y * gx.x - d.x * gy.x) / det : float2(0.0, 0.0);
+        const float t = saturate((abs(side) - 0.10) / 0.62);
+        hollow = shows(1.5, w) * (i.color.w < 1.2 ? 1.0 : 0.0) * 0.085 * 6.0 * t * (1.0 - t) / 0.62 * sign(side) * over;
+    }
+
     // ---- under the water
     [branch] if (h < -0.35) {
         const float depth = -h;
@@ -203,7 +221,11 @@ QuenchSurface bay(QuenchSurfaceInput i) {
     const float bare = smoothstep(0.62, 0.78, 0.52 - 0.28 * mid + 0.52 * (0.5 - broad.x) - 0.26 + 0.36 * small + 1.1 * steep - 0.34 * green +
                                                   0.30 * (0.5 - turf));
     const float3 earth = baySoil(saturate(0.35 + 0.4 * near.z + 0.4 * (wide - 0.5)));
-    float3 ground = lerp(grass, earth, saturate(0.78 * bare + 0.42 * path));
+    float3 ground = lerp(grass, earth, saturate(0.78 * bare + 0.42 * path + 0.55 * verge * (1.0 - way)));
+    // Trodden earth: pale and even where it is dry and hard, darker in the low spots, with sand that feet have brought along.
+    const float packed = saturate(0.50 + 0.9 * (small - 0.5) + 0.5 * (near.z - 0.5) * shows(2.0, w));
+    const float3 worn = lerp(baySoil(0.45 + 0.5 * packed) * 1.32, baySand(0.30 + 0.3 * packed) * 0.62, saturate(0.30 + 1.1 * (soil.y - 0.15) + 0.4 * (mid - 0.5)));
+    ground = lerp(ground, worn, way);
     // Slopes of the relief along x and z.
     float2 bump = shows(1.2, w) * 0.009 * float2(nearby.x.x, nearby.y.x) + shows(8.0, w) * 0.07 * widerTurf;
     float3 wallBump = float3(0.0, 0.0, 0.0);
@@ -212,9 +234,9 @@ QuenchSurface bay(QuenchSurfaceInput i) {
     const float feet = 1.0 - smoothstep(9.0, 24.0, range);
     [branch] if (feet > 0.0) {
         const Pattern straw = relieved(turned(xz, 0.28, -0.96), turned(gx, 0.28, -0.96), turned(gy, 0.28, -0.96), 1.7);
-        const float pebble = smoothstep(0.63, 0.74, straw.v.z) * smoothstep(0.25, 0.7, bare + path);
-        ground *= lerp(1.0, 0.62 + 0.76 * straw.v.x, feet);
-        ground = lerp(ground, grass * 1.35 + 0.02, feet * 0.40 * smoothstep(0.56, 0.78, straw.v.x));
+        const float pebble = smoothstep(0.63, 0.74, straw.v.z) * smoothstep(0.25, 0.7, bare + path + 0.45 * way);
+        ground *= lerp(1.0, 0.62 + 0.76 * straw.v.x, feet * (1.0 - 0.62 * way));
+        ground = lerp(ground, grass * 1.35 + 0.02, feet * 0.40 * smoothstep(0.56, 0.78, straw.v.x) * (1.0 - way));
         ground = lerp(ground, bayRock(0.45 + 0.5 * straw.v.y), feet * 0.8 * pebble);
         bump += feet * shows(0.3, w) * 0.0022 * turned(float2(straw.x.x + straw.x.z, straw.y.x + straw.y.z), 0.28, 0.96);
     }
@@ -225,7 +247,7 @@ QuenchSurface bay(QuenchSurfaceInput i) {
     const float bushes = growth.y * open;
     const float clumps = smoothstep(0.50, 0.60, patterns(xz, gx, gy, 71.0).w + 0.30 * (bushes - 0.35));
     ground = lerp(ground, float3(0.050, 0.057, 0.022), lerp(bushes * (0.16 + 0.24 * smoothstep(0.35, 0.65, small)),
-                                                            0.78 * clumps * smoothstep(0.03, 0.22, bushes), smoothstep(1500.0, 2100.0, range)));
+                                                            0.78 * clumps * smoothstep(0.03, 0.22, bushes), smoothstep(1500.0, 2100.0, range)) * (1.0 - way));
 
     // ---- rock: it breaks through in blocks, grass holds on in the cracks and on the ledges
     const float strata = valueNoise(float2(h * 0.55 + 1.6 * mid, dot(xz, float2(0.031, 0.022))));
@@ -271,7 +293,7 @@ QuenchSurface bay(QuenchSurfaceInput i) {
     bump = lerp(bump, grainSlope + shows(2.0, w) * 0.010 * float2(nearby.x.y, nearby.y.y) + shows(9.0, w) * 0.16 * widerRock, rock);
 
     // ---- the floor of the woods, and the woods themselves far away
-    const float under = smoothstep(0.24, 0.62, shape.w + 0.36 * (small - 0.5));
+    const float under = smoothstep(0.24, 0.62, shape.w + 0.36 * (small - 0.5)) * (1.0 - 0.86 * way * (1.0 - smoothstep(110.0, 300.0, length(i.world - quenchFrame.cameraPos.xyz))));
     float2 fallen = float2(0.0, 0.0);
     [branch] if (under > 0.0) {
         // Dead leaves of a few centimetres around the eye, drifts of them further off.
@@ -297,7 +319,7 @@ QuenchSurface bay(QuenchSurfaceInput i) {
 
     // ---- the beach
     const float grit = patterns(xz, gx, gy, 3.1).z;
-    const float sandy = smoothstep(0.38, 0.56, soil.y + 0.34 * (small - 0.5) + 0.16 * (turf - 0.5)) * (1.0 - 0.8 * rock * step(soil.y, 0.6));
+    const float sandy = smoothstep(0.38, 0.56, soil.y + 0.34 * (small - 0.5) + 0.16 * (turf - 0.5) + 0.13 * way) * (1.0 - 0.8 * rock * step(soil.y, 0.6));
     [branch] if (sandy > 0.0) {
         const float tide = 0.42 + 0.30 * (valueNoise(xz / 9.0) - 0.5) + 0.10 * (small - 0.5);
         const float damp = 1.0 - smoothstep(tide - 0.10, tide + 0.16, h);
@@ -313,12 +335,14 @@ QuenchSurface bay(QuenchSurfaceInput i) {
         const float line2 = thin * (1.0 - smoothstep(0.12, 0.70 + 0.9 * w, abs(h - tide - 0.66 + 1.7 * ragged) / rise));
         const float pieces = lerp(0.42, smoothstep(0.42, 0.66, 0.55 * valueNoise(xz * 13.0) + 0.45 * valueNoise(xz * 31.0 + 4.0)), shows(0.14, w));
         const float wrack = (line1 + 0.55 * line2) * pieces * smoothstep(0.34, 0.62, valueNoise(xz * 0.21 + 8.0));
-        sand = lerp(sand, float3(0.092, 0.062, 0.033), 0.80 * saturate(wrack) * (1.0 - made));
+        sand = lerp(sand, float3(0.092, 0.062, 0.033), 0.80 * saturate(wrack) * (1.0 - made) * (1.0 - way));
+        // Footprint beside footprint: a little darker and greyer than the sand that nobody has turned over.
+        sand *= lerp(float3(1.0, 1.0, 1.0), float3(0.86, 0.84, 0.80) * (0.90 + 0.22 * small), way * (1.0 - damp));
         const float pits = shows(0.6, w) * (1.0 - 0.92 * damp) * (1.0 - made), specks = shows(0.09, w);
         float2 dimple = float2(0.0, 0.0);
         [branch] if (pits > 0.0) {
             const float e = 0.018, here = trodden(xz, pits, specks);
-            dimple = 0.034 / e * float2(trodden(xz + float2(e, 0.0), pits, specks) - here, trodden(xz + float2(0.0, e), pits, specks) - here);
+            dimple = (0.034 + 0.022 * way) / e * float2(trodden(xz + float2(e, 0.0), pits, specks) - here, trodden(xz + float2(0.0, e), pits, specks) - here);
             sand *= 0.86 + 0.26 * here / max(pits, 0.2);
         }
         // Chips of shell and coral.
@@ -337,7 +361,7 @@ QuenchSurface bay(QuenchSurfaceInput i) {
             const float tufts = lerp(0.5, smoothstep(0.42, 0.56, leafs + 0.5 * (small - 0.5)), shows(0.5, w));
             const float slant = 1.0 - abs(quenchFrame.cameraPos.y - i.world.y) / max(range, 1.0);
             sand = lerp(sand, lerp(float3(0.030, 0.047, 0.014), float3(0.088, 0.106, 0.036), saturate(0.45 + 0.9 * (far.x - 0.5) + 0.6 * (small - 0.5))),
-                        distant * saturate(1.15 * meadow) * lerp(0.92 * tufts, 0.94, 0.5 * slant));
+                        distant * saturate(1.15 * meadow) * lerp(0.92 * tufts, 0.94, 0.5 * slant) * (1.0 - way));
         }
         [branch] if (made > 0.0) {
             // Crushed coral limestone, rolled in: greyer than the beach, with dark fines where the rain stands and
@@ -356,12 +380,13 @@ QuenchSurface bay(QuenchSurfaceInput i) {
         s.roughness = lerp(0.95, 0.86, rock);
     }
 
-    bayBlades = (1.0 - rock) * (1.0 - sandy);
+    bump += hollow * (1.0 - 0.6 * rock);
+    bayBlades = (1.0 - rock) * (1.0 - sandy) * (1.0 - way);
     s.albedo = max(ground, 0.004);
     s.normal = n;
     s.occlusion *= quenchBakedShade(shape.z, i.world);
     // Between the tussocks around the eye (sections/BayGrass.cpp).
-    const float sward = open * (1.0 - rock) * (1.0 - sandy) * (1.0 - under) * smoothstep(1.2, 2.0, h) * (1.0 - smoothstep(52.0, 82.0, range));
+    const float sward = open * (1.0 - rock) * (1.0 - sandy) * (1.0 - under) * (1.0 - way) * smoothstep(1.2, 2.0, h) * (1.0 - smoothstep(52.0, 82.0, range));
     s.occlusion *= 1.0 - 0.34 * sward;
     s.albedo *= 1.0 - 0.14 * sward;
     s.emissive += s.albedo * bayLamplight(growth.z) * s.occlusion;

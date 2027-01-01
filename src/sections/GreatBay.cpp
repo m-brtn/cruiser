@@ -163,7 +163,7 @@ float Survey::ground(glm::vec2 p) const {
     const float rough = rock * (.55f * a + .42f * std::abs(b) - .12f + .2f * c);
     const float turf = dry * (1.f - plant.w) * (.20f * a + .10f * b + .04f * c);
     const float reef = bed * glm::smoothstep(-1.2f, -2.6f, h) * (.35f * a + .5f * std::max(b, 0.f) + .2f * c);
-    return summits::grade(p, h + rough + turf * (1.f - rock) + reef);
+    return summits::grade(p, h + rough + turf * (1.f - rock) + reef) - (built ? built->hollow(p) : 0.f);
 }
 
 GreatBay::GreatBay(Scene& scene, JobSystem& jobs, std::shared_ptr<const Survey> survey)
@@ -266,10 +266,11 @@ MeshData tileMesh(const Survey& s, glm::vec2 corner, float side, int n, float sk
         const auto at = [&](int x, int z) { return h[std::size_t((j + 1 + z) * w + i + 1 + x)]; };
         const glm::vec3 normal = glm::normalize(glm::vec3(at(-1, 0) - at(1, 0), 2.f * step, at(0, -1) - at(0, 1)));
         const float canopy = s.natureAt(p).y;
+        const auto way = s.built ? s.built->way(p) : glm::vec2(9);
         mesh.vertices.push_back({.position = {p.x, at(0, 0) - drop, p.y},
                                  .normal = normal,
                                  .uv = p / 6.f,
-                                 .color = {canopy, s.plantsAt(p).x, 0, 1},
+                                 .color = {canopy, s.plantsAt(p).x, way.x, way.y},
                                  .tangent = {1, 0, 0, 1}});
     };
     for (int j = 0; j <= n; ++j)

@@ -103,9 +103,13 @@ quench::Result<SitePlan> SitePlan::parse(std::string_view text) {
             placed = true;
         } else if (kind == "ground") {
             if (!ground(line, plan)) return wrong("not a piece of ground");
-        } else if (kind == "clear") {
+        } else if (kind == "clear" || kind == "paved") {
             auto& c = plan.clears.emplace_back();
             if (!(line >> c.margin) || c.margin < 0 || !points(line, c.outline, 3)) return wrong("not a clearing");
+            c.bare = kind == "clear";
+        } else if (kind == "path") {
+            auto& t = plan.paths.emplace_back();
+            if (!(line >> t.half) || t.half < .2f || t.half > 2.f || !points(line, t.line, 2)) return wrong("not a path");
         } else if (kind == "zone") {
             auto& z = plan.zones.emplace_back();
             if (!(line >> z.name >> z.at >> z.half >> z.angle >> z.far) || z.half.x <= 0 || z.half.y <= 0) return wrong("not a zone");
@@ -232,6 +236,7 @@ std::vector<SitePlan> SitePlan::load() {
         }
         plan->folder = place.folder;
         plan->name = place.name;
+        plan->verge = place.verge;
         out.push_back(std::move(*plan));
     }
     return out;

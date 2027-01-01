@@ -95,14 +95,23 @@ void SiteGround::take(const SitePlan& plan) {
                 s.ends[end] = inner ? End::Inner : End::Outer;
             }
     for (const auto& c : plan.clears) {
-        auto& clearing = m_clearings.emplace_back(Clearing{{}, c.margin, {}});
+        auto& clearing = m_clearings.emplace_back(Clearing{{}, c.margin, {}, plan.verge, c.bare});
         for (const auto p : c.outline) {
             clearing.outline.push_back(plan.frame.world(p));
             clearing.area.add(clearing.outline.back(), c.margin);
         }
         m_cleared.add(clearing.area);
+        if (c.bare) m_area.add(clearing.area.grown(plan.verge.light));
     }
     m_area.add(m_cleared);
+    for (const auto& t : plan.paths) {
+        auto& path = m_paths.emplace_back(Path{{}, t.half, {}});
+        for (const auto p : t.line) {
+            path.line.push_back(plan.frame.world(p));
+            path.area.add(path.line.back(), 6.f);
+        }
+        m_worn.add(path.area);
+    }
     for (const auto& p : plan.plants) m_planted.push_back({p.id, plan.frame.world(p.at), plan.frame.yaw(p.angle), p.scale, p.foot});
 }
 
@@ -179,6 +188,39 @@ bool SiteGround::occupied(glm::vec2 p, float reach) const {
     });
 }
 
+glm::vec2 SiteGround::way(glm::vec2 p) const {
+    constexpr float far = 9.f;
+    glm::vec2 best(far);
+    if (!m_worn.holds(p)) return best;
+    for (const auto& t : m_paths) {
+        if (!t.area.holds(p)) continue;
+        const auto at = nearest(t.line, p);
+        const float unit = .5f / t.half;
+        if (at.distance * unit >= best.y) continue;
+        const auto edge = t.line[at.segment + 1] - t.line[at.segment], q = p - t.line[at.segment];
+        best = {glm::clamp((edge.x * q.y - edge.y * q.x) / std::max(1e-3f, glm::length(edge)) * unit, -far, far), at.distance * unit};
+    }
+    return best;
+}
+
+float SiteGround::hollow(glm::vec2 p) const {
+    if (!m_worn.holds(p)) return 0;
+    float deepest = 0;
+    for (const auto& t : m_paths) {
+        if (!t.area.holds(p)) continue;
+        // A little wider than the path: the ground has one vertex a metre.
+        const float half = std::max(.6f, t.half);
+        deepest = std::max(deepest, .12f * half * (1.f - glm::smoothstep(.4f * half, 2.2f * half, nearest(t.line, p).distance)));
+    }
+    return deepest;
+}
+
+bool SiteGround::trodden(glm::vec2 p, float reach) const {
+    return m_worn.grown(reach).holds(p) && std::ranges::any_of(m_paths, [&](const Path& t) {
+        return t.area.grown(reach).holds(p) && nearest(t.line, p).distance < t.half + reach;
+    });
+}
+
 void SiteGround::shape(Survey& s) const {
     if (m_area.empty()) return;
     const glm::vec2 corner(s.west, s.north);
@@ -217,7 +259,7 @@ void SiteGround::shape(Survey& s) const {
                 const auto q = p + 2.f * s.cell / 3.f * glm::vec2(k9 % 3 - 1, k9 / 3 - 1);
                 float trodden = 0, heaped = 0;
                 for (const auto& c : m_clearings)
-                    if (c.area.grown(6.f).holds(q)) trodden = std::max(trodden, 1.f - glm::smoothstep(-1.f, 4.f, distance(c.outline, q) - c.margin));
+                    if (c.bare && c.area.grown(6.f).holds(q)) trodden = std::max(trodden, 1.f - glm::smoothstep(c.verge.bare, c.verge.grown, distance(c.outline, q) - c.margin));
                 for (const auto& slope : m_slopes) {
                     const auto edge = slope.line[1] - slope.line[0];
                     const float length = glm::length(edge), way = glm::dot(q - slope.line[0], edge) / length;
@@ -227,10 +269,16 @@ void SiteGround::shape(Survey& s) const {
                 bare += trodden / 9.f;
                 stones += heaped / 9.f;
             }
-            if (bare == 0 && stones == 0 && dug < .3f) continue;
+            float light = 0;
+            for (const auto& c : m_clearings)
+                if (c.bare && c.verge.light > 0 && c.area.grown(c.verge.light).holds(p))
+                    light = std::max(light, 1.f - glm::smoothstep(.4f * c.verge.light, c.verge.light, distance(c.outline, p) - c.margin));
+            if (bare == 0 && stones == 0 && dug < .3f && light == 0) continue;
             const float fresh = std::max(bare, glm::smoothstep(.3f, 2.f, dug));
             auto plants = glm::vec4(s.plants[k]) / 255.f, nature = glm::vec4(s.nature[k]) / 255.f;
             const bool sea = s.sample(2 * x, 2 * z) < -.3f;
+            plants.y = std::min(1.f, plants.y + .8f * light * plants.x);
+            plants.x *= 1.f - light;
             // A cut into the hill shows what the hill is made of.
             const int right = std::min(2 * x + 2, s.size - 1), down = std::min(2 * z + 2, s.size - 1);
             const float steep = glm::length(glm::vec2(s.sample(right, 2 * z) - s.sample(2 * x, 2 * z), s.sample(2 * x, down) - s.sample(2 * x, 2 * z))) / (2.f * s.cell);

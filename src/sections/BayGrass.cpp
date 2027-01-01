@@ -207,7 +207,7 @@ void Sward::seed(Patch& patch, glm::ivec2 square, const Layer& layer, bool dune)
     const glm::vec2 at = (glm::vec2(square) + glm::vec2(.5f) + .42f * glm::vec2(dice.between(-1, 1), dice.between(-1, 1))) * layer.spacing;
     const auto& s = *m_survey;
     const float h = s.height(at);
-    if (h < .75f || Yard::paved(at) || Summits::occupied(at, 1.f) || (s.built && s.built->occupied(at, 1.f))) return;
+    if (h < .75f || Yard::paved(at) || Summits::occupied(at, 1.f) || (s.built && (s.built->occupied(at, 1.f) || s.built->trodden(at, dune ? .55f : .45f)))) return;
     const glm::vec4 plant = s.plantsAt(at);
     const float e = dune ? .7f : 1.1f;
     const float mx = s.ground(at - glm::vec2(e, 0)), px = s.ground(at + glm::vec2(e, 0));

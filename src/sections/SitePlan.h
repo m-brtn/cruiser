@@ -63,13 +63,21 @@ struct SitePlan {
     static constexpr int without(int berth) { return -2 - berth; }
     // The places that Saltwind plans, each with a folder of its own for the plan and the models: port/port.txt. Add a row here
     // for another one. A build without its folder leaves the place out.
+    // How the ground goes over from what is trodden to what grows, metres from the margin of a clearing.
+    struct Verge {
+        float bare, grown; // the last bare place, and the first one that nobody treads on
+        float light;       // so far the trees stand back: their litter goes too, and rank grass comes up in the sun. 0: not here
+    };
     struct Place {
         std::string_view folder, name; // name: on the charts, none for what belongs to a place that has one
+        Verge verge;
     };
-    static constexpr std::array places{Place{"port", "Port of Great Bay"}, Place{"harbour", ""}};
+    // Beside a port road the grass begins half a metre from the asphalt. The gravel between them belongs to the models.
+    static constexpr std::array places{Place{"port", "Port of Great Bay", {-3.5f, .5f, 16.f}}, Place{"harbour", "", {-1.f, 4.f, 0.f}}};
     static std::string path(std::string_view folder) { return std::string(folder) + "/" + std::string(folder) + ".txt"; }
     std::string folder;
     std::string_view name;
+    Verge verge{-1.f, 4.f, 0.f};
 
     struct Ground {
         enum class Kind { Pad, Basin, Road, Slope } kind;
@@ -81,6 +89,12 @@ struct SitePlan {
     struct Clear {
         float margin;
         std::vector<glm::vec2> outline;
+        bool bare = true; // false (row "paved"): plants keep off the paving, and the soil beside it stays what it is
+    };
+    // A path that feet have worn: no model, the ground itself is trodden there (SiteGround.h, bay.hlsl).
+    struct Path {
+        float half;
+        std::vector<glm::vec2> line;
     };
     struct Zone {
         std::string name, far; // far: the model of the whole zone for a view from the sea, or empty
@@ -170,6 +184,7 @@ struct SitePlan {
     Frame frame;
     std::vector<Ground> grounds;
     std::vector<Clear> clears;
+    std::vector<Path> paths;
     std::vector<Zone> zones;
     std::vector<Part> parts;
     std::vector<Body> bodies;

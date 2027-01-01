@@ -26,6 +26,14 @@ public:
     float level(glm::vec2 p, float natural) const;
     // No plant stands here. reach: of its crown or its leaves.
     bool occupied(glm::vec2 p, float reach) const;
+    // The closest trodden path: metres across it, to one side or the other, and metres to its line, both as if the path were
+    // one metre wide. Far from all paths both are large. The vertices of the ground carry them to bay.hlsl: the metres across
+    // run evenly through the middle of a path, so that cells as long as it is wide still draw it straight.
+    glm::vec2 way(glm::vec2 p) const;
+    // How much lower a path lies than the ground beside it, metres.
+    float hollow(glm::vec2 p) const;
+    // Something that reaches this far from p would stand in a path.
+    bool trodden(glm::vec2 p, float reach) const;
     // What is planted there by hand, in the world. Flora::add() puts it among the plants of the map.
     struct Planted {
         std::string id;
@@ -55,10 +63,18 @@ private:
         std::vector<glm::vec2> outline;
         float margin;
         Area area;
+        SitePlan::Verge verge;
+        bool bare = true;
+    };
+    struct Path {
+        std::vector<glm::vec2> line;
+        float half;
+        Area area;
     };
     std::vector<Piece> m_basins, m_pads, m_roads, m_slopes;
     std::vector<Clearing> m_clearings;
+    std::vector<Path> m_paths;
     std::vector<Planted> m_planted;
-    Area m_area, m_cleared;
+    Area m_area, m_cleared, m_worn;
 };
 } // namespace demo::bay

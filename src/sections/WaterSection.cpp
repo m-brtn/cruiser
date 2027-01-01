@@ -15203,7 +15203,8 @@ private:
         m_flood = 0.f;
         if (on) {
             const bool createWorld = !m_world;
-            if (createWorld) m_world = std::make_unique<PhysicsWorld>(m_jobs);
+            // Every wall, box and house of the port is a body of its own: some 2,300, and more than Jolt's usual 2,048.
+            if (createWorld) m_world = std::make_unique<PhysicsWorld>(m_jobs, PhysicsWorld::Settings{.maxBodies = 8192});
             if (createWorld && m_survey) m_yard.build(*m_world, m_desc.level), m_docks.build(*m_world, m_desc.level);
             if (createWorld && !openSea()) {
                 // The pier, one block down into the bed: the boat does not pass through it.
