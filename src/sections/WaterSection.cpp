@@ -12130,7 +12130,7 @@ private:
     // rest: the height at which the ground or the water carries it.
     void strikeBay(CayFlight& f, const CayFlight& before, float rest, float dt) {
         if (!f.grounded) {
-            m_planeStruck = m_bayBodies && m_bayBodies->strikes(f.pose(0), m_yard, m_docks, m_ships);
+            m_planeStruck = m_bayBodies && m_bayBodies->strikes(f.pose(0), m_yard, m_docks, [this](glm::vec3 at) { return m_ships.hits(at); });
             if (!m_planeStruck) return;
             f.pos = before.pos;
             f.stop(before.altitude);
