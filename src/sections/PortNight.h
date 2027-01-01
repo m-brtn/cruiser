@@ -9,10 +9,10 @@
 // lamp. Two more values say how warm the light is, from cool LED to sodium, and which part of it comes from the small lamps that burn
 // as lights of their own near the eye. Corners stand a metre apart. Layers lie 1.3 m apart at the ground and 10 m at the top of the
 // cranes, in such a way that the deck of the cargo quay and every tier of containers read from a single one. Only tiles of
-// 16 by 16 m that a lit face needs exist.
+// 16 by 16 m that faces would miss exist. A layer without one takes the nearest of the same column.
 //
 // The file, little endian:
-//   char magic[8] "LIGHTS01", u32 fingerprint of what it was made from
+//   char magic[8] "LIGHTS03", u32 fingerprint of what it was made from
 //   i32 low x, low z (m in the plan), tiles in x, tiles in z, layers, number of tiles
 //   i32 low x, low z, texels in x, texels in z of the land round the port, on the survey's map of the plants
 //   u32 bytes of the tiles, bytes of the land, i32 number of lamps, f32 metres from the eye in which the small ones burn
@@ -20,7 +20,8 @@
 //   u32 per tile: (layer * tiles in z + z) * tiles in x + x, rising
 //   the tiles: +X -X +Y -Y +Z -Z warm small, each 17 rows of 17 values, and the land
 // Each value is less the guess of its neighbours and written in Rice's code: 3 bits of k for a row, then ones up to 15, a zero unless
-// there are 15 of them, and k bits, or 8 after 15 ones. An illuminance is stored as the cube root of its share of 400 lx.
+// there are 15 of them, and k bits, or 8 after 15 ones. An illuminance is stored as the cube root of its share of 400 lx, warm and
+// small in steps of 1/31.
 #include <quench/core/Result.h>
 #include <quench/render/Scene.h>
 

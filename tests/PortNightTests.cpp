@@ -13,6 +13,7 @@
 #include <iterator>
 #include <random>
 #include <string>
+#include <utility>
 
 using demo::bay::PortNight;
 
@@ -73,8 +74,8 @@ glm::vec3 flux(glm::vec3 place) {
     return kCandela / std::pow(glm::length(way), 3.f) * way;
 }
 
-// All tiles but one column of them, and one tile in the middle of the lowest layers.
-bool exists(int layer, int z, int x) { return !(x == 3 && z == 1) && !(layer == 2 && x == 1 && z == 0); }
+// All tiles but one column of them, and two in the middle of another.
+bool exists(int layer, int z, int x) { return !(x == 3 && z == 1) && !((layer == 2 || layer == 3) && x == 1 && z == 0); }
 
 std::vector<std::uint8_t> fieldOfOneLamp(const std::vector<PortNight::Lamp>& lamps, const std::vector<std::uint8_t>& land) {
     std::vector<std::uint32_t> numbers;
@@ -89,12 +90,12 @@ std::vector<std::uint8_t> fieldOfOneLamp(const std::vector<PortNight::Lamp>& lam
                         for (int i = 0; i < kSide; ++i) {
                             const auto f = flux({low.x + 16 * x + i, heightOf(layer), low.y + 16 * z + j});
                             const float lux = std::max(0.f, plane % 2 ? -f[plane / 2] : f[plane / 2]);
-                            values.push_back(plane == 6 ? 200 : plane == 7 ? 51 : std::uint8_t(std::lround(255 * std::cbrt(std::min(lux / PortNight::most, 1.f)))));
+                            values.push_back(plane == 6 ? 25 : plane == 7 ? 6 : std::uint8_t(std::lround(255 * std::cbrt(std::min(lux / PortNight::most, 1.f)))));
                         }
             }
     const auto body = pack(values, kSide, kSide), earth = pack(land, 5, 3);
     Writer w;
-    w.out.insert(w.out.end(), {'L', 'I', 'G', 'H', 'T', 'S', '0', '1'});
+    w.out.insert(w.out.end(), {'L', 'I', 'G', 'H', 'T', 'S', '0', '3'});
     for (const int v : {7, low.x, low.y, tiles.x, tiles.y, kLayers, int(numbers.size()), 40, 50, 5, 3, int(body.size()), int(earth.size()), int(lamps.size())}) w.raw(v);
     w.raw(44.f);
     for (const auto& lamp : lamps) w.raw(lamp);
@@ -127,7 +128,7 @@ void byHand() {
         // On layers, where the heights between them play no part, and off the gaps.
         const int layer = i % 10;
         const glm::vec3 place(float(low.x) + 47.9f * any(lot), heightOf(layer), float(low.y) + 15.9f * any(lot) + (i % 2 ? 16.f : 0.f));
-        if (layer == 2 && place.x > 0 && place.x < 16 && place.z < 48) continue;
+        if ((layer == 2 || layer == 3) && place.x > 0 && place.x < 16 && place.z < 48) continue;
         const auto f = flux(place), n = normal();
         if (glm::length(f) > 110 || glm::length(f) < 2) continue; // closer than 7 m a metre is coarse
         const float want = std::max(0.f, glm::dot(f, n)), got = field.at(place - PortNight::offset * n, n).on(n);
@@ -141,7 +142,7 @@ void byHand() {
     const glm::vec3 between(low.x + 40, .5f * (heightOf(4) + heightOf(5)), low.y + 8);
     check(std::abs(field.read(between).plus.y / flux(between).y - 1) < .06f, "the light between two layers", field.read(between).plus.y);
     const auto light = field.read(between);
-    check(std::abs(light.warm - 200 / 255.f) < .01f && std::abs(light.small - .2f) < .01f, "warmth and the part of the small lamps", light.warm);
+    check(std::abs(light.warm - 25 / 31.f) < .01f && std::abs(light.small - 6 / 31.f) < .01f, "warmth and the part of the small lamps", light.warm);
     check(std::abs(glm::dot(PortNight::colour(.4f), glm::vec3(.2126f, .7152f, .0722f)) - 1) < .01f, "a colour has the luminance of one");
     // The departures Dawn and Sunset have a sun over the horizon and the lamps on.
     check(PortNight::dusk(false, 4.4f) < .001f && PortNight::dusk(true, 12.5f) == 1.f, "lamps light nothing beside the sun and everything at night");
@@ -158,9 +159,10 @@ void byHand() {
             const auto a = field.read({edge - .002f, heightOf(1), z}), b = field.read({edge + .002f, heightOf(1), z});
             check(glm::length(a.plus - b.plus) + glm::length(a.minus - b.minus) < .03f * glm::length(a.plus + a.minus) + .05f, "the border of two tiles", edge);
         }
-    // A missing tile takes the layer above it, and where there is none it is dark. So is all that lies outside.
+    // Where a tile is missing the nearest of its column serves. A column without any is dark, and so is all that lies outside.
     const glm::vec3 gap(low.x + 24, heightOf(2), low.y + 8);
-    check(std::abs(field.read(gap).plus.y - field.read({gap.x, heightOf(3), gap.z}).plus.y) < .01f, "a missing tile has the light above it");
+    for (const auto& [missing, near] : {std::pair(2, 1), std::pair(3, 4)})
+        check(field.read({gap.x, heightOf(missing), gap.z}).plus == field.read({gap.x, heightOf(near), gap.z}).plus, "a missing tile has the light of the nearest", missing);
     for (const auto p : {glm::vec3(low.x + 60, 2, low.y + 24), glm::vec3(low.x - .1f, 2, low.y + 8), glm::vec3(low.x + 8, 2, low.y + 32.1f), glm::vec3(900, 2, 0)})
         check(field.read(p).plus == glm::vec3(0) && field.read(p).minus == glm::vec3(0), "no light without a tile", p.x);
     // Above and below all layers the last one goes on.

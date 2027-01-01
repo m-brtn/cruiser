@@ -38,7 +38,7 @@ ASSETS = Path(__file__).resolve().parents[2] / "assets_src"
 LUMA = np.array((.2126, .7152, .0722))
 AXES = np.array(((1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)), "f")
 
-VERSION = 1 # of the calculation: count up when it changes
+VERSION = 2 # of the calculation: count up when it changes
 
 # What the shader and the game read the same way (PortNight.h).
 OFFSET = .3            # metres from a face to the place where it asks for its light
@@ -48,14 +48,16 @@ TILE = 16              # cells of a metre on a side
 MOST = 400.            # lux at 255
 LEAST = .05            # lux, what a single lamp has to bring to count
 COOL, SODIUM = (c / (c @ LUMA) for c in (np.array((.69, .86, 1.)), np.array((1., .47, .13))))
-MAGIC = b"LIGHTS01"
+MAGIC = b"LIGHTS03"
+STEPS = np.array((255,) * 6 + (31,) * 2, "f") # of the irradiances, and of the two shares, which nobody sees as finely
 DENSITY = 6.           # samples on a square metre of the models
+SEEN, MISSED = .02, .01 # by how much a light has to change for an eye, and how much beyond that a column of tiles may (seen)
 
 # The lamps that the game lights itself, estimates all of them. Below LOW metres over the water a lamp is a small one. What hangs
 # higher and has HIGH lumens belongs to a mast or a crane.
 LOW, HIGH = 12.5, 10000.
 NEAR, MOST_NEAR = 60., 16 # metres from the eye at the most, and how many of the small lamps may burn at a time
-SEA_REACH = 150.          # metres that a mast lights the water and what floats on it
+SEA_REACH, SEA_LUX = 150., 4. # a mast lights the water and what floats on it so many metres far, and no farther than it brings so many lux
 IMAGES = 26               # lamps with a mirror image in the water
 
 
@@ -347,13 +349,16 @@ def sea_lamps(plan, lamps, land, scene):
             place, run, out = edge
             normal = np.cross(run, place - at)
             normal *= np.sign(normal @ (out[0], .1, out[1])) / np.linalg.norm(normal)
-            # The mean of its beams on the water and on the side of a ship.
+            # The mean of its beams on the water and on the side of a ship. Each metre of its reach costs the renderer time.
             reach = float(np.clip(5 * np.hypot(*(place - at)[[0, 2]]), 60, SEA_REACH))
             first = np.hypot(*(place - at)[[0, 2]]) + 3
             ways = np.array([(d * (out[0] * np.cos(a) - out[1] * np.sin(a)), y - at[1], d * (out[1] * np.cos(a) + out[0] * np.sin(a)))
                              for a in np.radians(np.arange(-45, 46, 15)) for d in np.geomspace(first, reach, 8) for y in (0, 8)], "f")
             ways /= np.linalg.norm(ways, axis=1)[:, None]
-            row[3:10] = *normal, float(sum(lamp.candela(ways) for lamp in group).mean()), np.radians(88.2), np.radians(90), reach
+            candela = float(sum(lamp.candela(ways) for lamp in group).mean())
+            reach = min(reach, float(np.sqrt(candela / SEA_LUX)))
+            if reach > 1.5 * np.linalg.norm(place - at):
+                row[3:10] = *normal, candela, np.radians(88.2), np.radians(90), reach
         rows.append(row)
     # A lantern has a hundredth of the candela of a mast, but a streak that one sees beside it. By eye.
     low = [(200 * np.sqrt(shown(group)), group) for group in together([lamp for lamp in lamps if lamp.at[1] < LOW], 3.2)]
@@ -537,7 +542,7 @@ def blurred(values, weight, reach, close=1e-4):
 
 
 def field(pool, say):
-    """Six coded irradiances, the warm share and the share of the small lamps at every corner of the grid, and the corners that were lit."""
+    """Six coded irradiances, the warm share and the share of the small lamps at every corner of the grid."""
     points, normals = STAGE["points"], STAGE["normals"]
     grid = Grid(points, normals)
     nodes, rows, up = grid.used()
@@ -583,22 +588,59 @@ def field(pool, say):
             wider, total = blurred(out[i], known[i], reach)
             bare = (known[i] <= 0) & (total > 1e-3)
             out[i][bare], known[i][bare] = wider[bare], total[bare]
-    return grid, np.rint(out * 255).astype(np.uint8), facing(cube, normals) > LEAST
+    return grid, np.rint(out * STEPS[:, None, None, None]).astype(np.uint8)
 
 
-def tiles(grid, codes, lit):
-    """Numbers of the tiles that a lit face reads, with a little play for the other levels, and their corners.
+def seen(lux):
+    """Of a light, as far as an eye tells it from another: beside the moon a tenth of a lux is nothing."""
+    return np.cbrt((lux + .3) / MOST)
 
-    Paving and the roofs of containers read almost all from one layer. Where the next one is missing the game takes this one alone.
+
+def nearest(have):
+    """The layer that serves each layer of a column: itself, or the nearest one that there is, of two the lower (PortNight::parse)."""
+    at = np.where(have, np.arange(LAYERS)[:, None, None], -1)
+    near = at.copy()
+    for off in range(1, LAYERS):
+        for down in (off, -off):
+            other = np.full_like(at, -1)
+            other[max(down, 0):LAYERS + min(down, 0)] = at[max(-down, 0):LAYERS - max(down, 0)]
+            near = np.where(near < 0, other, near)
+    return near
+
+
+def tiles(grid, codes):
+    """Numbers of the tiles that the game gets, and their corners.
+
+    A tile costs as much room for the rung of one ladder as for the paving. Where a layer has none the game takes the nearest of the
+    column, so those go that hardly a face misses: two in five, and the light changes on one square metre in six hundred.
     """
-    place = STAGE["points"][lit] + OFFSET * STAGE["normals"][lit]
-    wanted = np.zeros((LAYERS, *grid.tiles[::-1]), bool)
-    k = layer(place[:, 1])
-    for play in ((0, 0), (.4, 0), (-.4, 0), (0, .4), (0, -.4)):
-        x, z = (np.clip(((place[:, i] + play[j] - grid.low[j]) // TILE).astype(int), 0, grid.tiles[j] - 1) for i, j in ((0, 0), (2, 1)))
-        for level in (np.floor(k + .15), np.ceil(k - .15)):
-            wanted[level.astype(int), z, x] = True
-    numbers = np.argwhere(wanted)
+    some = slice(None, None, 4)
+    normals, place = STAGE["normals"][some], STAGE["points"][some] + OFFSET * STAGE["normals"][some]
+    place[:, (0, 2)] += np.random.default_rng(7).uniform(-.4, .4, (len(place), 2)) # the other levels of a model lie a little beside this one
+    at = layer(place[:, 1]), place[:, 2] - grid.low[1], place[:, 0] - grid.low[0]
+    k, z, x = whole = [np.clip(v.astype(int), 0, most - 2) for v, most in zip(at, grid.shape)]
+    part = [np.clip(v - w, 0, 1) for v, w in zip(at, whole)]
+    row, column = z // TILE, x // TILE
+
+    def read(have):
+        near, cube = nearest(have), np.zeros((len(k), 6), "f")
+        for dk in (0, 1):
+            level = near[k + dk, row, column]
+            for dz, dx in ((0, 0), (0, 1), (1, 0), (1, 1)):
+                share = abs(1 - dk - part[0]) * abs(1 - dz - part[1]) * abs(1 - dx - part[2]) * (level >= 0)
+                cube += share[:, None] * codes[:6, level, z + dz, x + dx].T / 255
+        return seen(facing(MOST * cube ** 3, normals))
+
+    have = np.zeros((LAYERS, *grid.tiles[::-1]), bool)
+    for level in (k, k + (part[0] > .001)):
+        have[level, row, column] = True
+    full = read(have)
+    for level in (*range(LAYERS - 1, -1, -2), *range(LAYERS - 2, -1, -2)):
+        less = have.copy()
+        less[level] = False
+        off = np.maximum(abs(read(less) - full) - SEEN, 0) ** 2 * (some.step / DENSITY) # square metres
+        have[level] &= np.bincount(row * have.shape[2] + column, off, have[0].size).reshape(have[0].shape) > MISSED
+    numbers = np.argwhere(have)
     return numbers, np.stack([codes[:, k, z * TILE:z * TILE + TILE + 1, x * TILE:x * TILE + TILE + 1] for k, z, x in numbers])
 
 
@@ -685,8 +727,8 @@ def main():
     if alone := [row[:3] for row in plan_rows(STAGE["plan"], "lamp") if np.linalg.norm(at - row[:3], axis=1).min() > 3.2]:
         raise SystemExit(f"{len(alone)} lamp rows of the plan have no flood row, and the game leaves them out where a field lies: {alone[:4]}")
     with ProcessPoolExecutor(3, get_context("spawn"), initializer=rise, initargs=(args.folder,)) as pool:
-        grid, codes, lit = field(pool, say)
-    numbers, corners = tiles(grid, codes, lit)
+        grid, codes = field(pool, say)
+    numbers, corners = tiles(grid, codes)
     land = Land(STAGE["plan"])
     low, ground = soil(land)
     body, earth = squeeze(corners), squeeze(ground)

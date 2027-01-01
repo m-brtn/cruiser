@@ -69,7 +69,10 @@ void portNight(inout QuenchSurface s, QuenchSurfaceInput i) {
         const float a = saturate(max(s.roughness * s.roughness, .05) + .5 * (1. - strength / max(length(l.plus + l.minus), 1e-3)));
         const float nh = saturate(dot(n, h)), nl = saturate(dot(n, to)), nv = max(dot(n, v), 1e-3), d = nh * nh * (a * a - 1.) + 1.;
         const float3 f0 = lerp(.04, s.albedo, s.metallic);
-        light += strength * nl * (a * a / (d * d)) * (f0 + (1. - f0) * pow(1. - saturate(dot(v, h)), 5.)) * .5 / max(lerp(2. * nl * nv, nl + nv, a), 1e-3);
+        const float3 glint = (a * a / (d * d)) * (f0 + (1. - f0) * pow(1. - saturate(dot(v, h)), 5.)) * .5 / max(lerp(2. * nl * nv, nl + nv, a), 1e-3);
+        // Many streaks side by side on a wet yard are no sheet of white: the wider a highlight, the less it may shine. What is smoother
+        // than .3 mirrors the masts themselves (LightDesc::highlightRange), and only the small lamps have no such image.
+        light += strength * nl * glint / (1. + glint * a / .15) * lerp(saturate((s.roughness - .22) * 12.5), 1., l.small);
     }
     // What stands within a metre is finer than the field. The frame's own occlusion gives it its foot on the ground.
     float open = s.occlusion;

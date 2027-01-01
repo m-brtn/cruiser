@@ -85,7 +85,7 @@ quench::Result<PortNight> PortNight::parse(std::span<const std::uint8_t> file) {
     if (file.size() < sizeof h) return quench::Error{"no light field"};
     std::memcpy(&h, file.data(), sizeof h);
     const auto within = [](std::int32_t n, int most) { return n > 0 && n <= most; };
-    const bool sane = !std::memcmp(h.magic, "LIGHTS01", 8) && h.layers == kLayers && within(h.tilesX, 256) && within(h.tilesZ, 256) &&
+    const bool sane = !std::memcmp(h.magic, "LIGHTS03", 8) && h.layers == kLayers && within(h.tilesX, 256) && within(h.tilesZ, 256) &&
                       within(h.count, 65534) && within(h.landWide, 1280) && within(h.landDeep, 1280) && h.lamps >= 0 && h.lamps < 1000 &&
                       file.size() == sizeof h + sizeof(Lamp) * std::size_t(h.lamps) + 4 * std::size_t(h.count) + h.body + h.land;
     if (!sane) return quench::Error{"not a light field of this version"};
@@ -100,7 +100,8 @@ quench::Result<PortNight> PortNight::parse(std::span<const std::uint8_t> file) {
     out.height = rows + (h.count + across) / across * kCorners;
     out.texels.resize(std::size_t(width) * std::size_t(out.height));
 
-    // Where each tile lies. One that is missing leaves its part to the layer above or below.
+    // Where each tile lies. A layer without one takes the nearest of its column, of two the lower. The bake has left out only what
+    // no face misses.
     std::vector<std::uint16_t> places(std::size_t(cells), 0);
     for (int i = 0; i < h.count; ++i) {
         std::uint32_t cell;
@@ -109,10 +110,14 @@ quench::Result<PortNight> PortNight::parse(std::span<const std::uint8_t> file) {
         places[cell] = std::uint16_t(i + 1);
     }
     const int floor = h.tilesX * h.tilesZ;
+    const auto nearest = [&](int cell) -> unsigned {
+        for (int off = 0; off < cells; off += floor)
+            for (const int other : {cell - off, cell + off})
+                if (other >= 0 && other < cells && places[std::size_t(other)]) return places[std::size_t(other)];
+        return 0;
+    };
     for (int i = 0; i < cells; ++i) {
-        unsigned here = places[std::size_t(i)], above = i + floor < cells ? places[std::size_t(i + floor)] : 0u;
-        if (!here) here = above;
-        if (!above) above = here;
+        const unsigned here = nearest(i), above = i + floor < cells ? nearest(i + floor) : here;
         out.texels[std::size_t(i)] = {here & 255, here >> 8, above & 255, above >> 8};
     }
 
@@ -123,8 +128,9 @@ quench::Result<PortNight> PortNight::parse(std::span<const std::uint8_t> file) {
         for (int y = 0; y < kCorners; ++y)
             for (int x = 0; x < kCorners; ++x) {
                 const auto value = [&](int p) { return planes[std::size_t((p * kCorners + y) * kCorners + x)]; };
-                corner[y * width + x] = {value(0), value(2), value(4), value(6)};
-                corner[y * width + kCorners + x] = {value(1), value(3), value(5), value(7)};
+                const auto share = [&](int p) { return std::uint8_t((value(p) * 255 + 15) / 31); };
+                corner[y * width + x] = {value(0), value(2), value(4), share(6)};
+                corner[y * width + kCorners + x] = {value(1), value(3), value(5), share(7)};
             }
     }
     out.land = {{h.landX, h.landZ}, {h.landWide, h.landDeep}, std::vector<std::uint8_t>(std::size_t(h.landWide) * std::size_t(h.landDeep))};
