@@ -614,22 +614,24 @@ ferry slips, a pier for small boats and the first streets behind them. There is 
 - [x] **Carry the port in the game.** The plan from Saltwind, the ground, the charts and depths, contacts, mooring of the player's boat, lamps, distant
   views and the import of the models.
 - [x] **Install the models** of Saltwind with their plan.
-- [ ] **Look at each family** from a boat, from the quay, from the air and across the bay, by day, at night and in rain. Measure the frame at the port again
-  on a quiet machine.
+- [ ] **Look at each family** from a boat, from the quay, from the air and across the bay, by day, at night and in rain.
+- [x] **Measure the frame** at the port and the yard on a quiet machine, beside the game without the port.
+- [ ] **Cheaper lamps at night.** By day the port costs 2 ms at most. At night the quay and the town take 13 ms more than the dark wood did, and the middle of the bay 9 ms.
 - [x] **Lights that flash**, on the quay heads and the dolphins of the liner. The aviation lights of the cranes burn steadily.
 - [x] **Glass to look through**, in the buildings and the vehicles of the port.
 - [x] **Plants of the plan**, in planters and along the fences.
 - [x] **More than one place from a plan.** The code takes the breakwaters of the yard as a second one.
-- [ ] **Install the harbour of the yard.** Its plan needs the two `flash` rows of its heads and cleats at the guest landing. Give `isles_yard_mooring` and the
-  other routes past the yard the new entrance: `yard_min_depth` measures the old approach, which the main arm now crosses.
+- [x] **Install the harbour of the yard**, with its flashing heads, the guest landing and the new entrance in `isles_yard_mooring`.
+- [ ] **Voyage to the yard.** `isles_yard_voyage` still takes the old approach, which the main arm now crosses. Lead it through the mouth of the harbour.
+- [ ] **Ways that do not go through:** from the boat shed to the foot of the slip, behind the water tank to its ladder, down to the boats at the west end of
+  the public road, and over the grass between the road and the footway of the ferry.
 - [x] **Ships at the berths.** [Every large ship](README.md#large-ships) is a vessel that lies at a berth of the plan, with lines, lamps and what stands on the quay for her.
-- [ ] **Install the ships of the port** from Saltwind: the container ships, the tugs, the liners and the coasters, with the berths of the plan.
+- [ ] **Install the coasters** from Saltwind with their berths. The container ship, the liner, the tugs and the ferries lie at theirs.
 - [ ] **Bitts of the ships.** No pack names them, so the eyes of a tug's lines lie half a metre behind the chocks of the ship beside her.
 - [ ] **Gear that works.** Cranes, ramps, bow doors and launches have joints in Saltwind's packs. In the game they stand in one place for each state.
 - [ ] **Spray against a wall.** Rain, spray and the water off a bow pass through quays and ships.
 - [x] **Calm water in the harbours.** The sea has a [lee](README.md#sheltered-water) behind land, islands and moles.
-- [ ] **Barriers of the installed plans.** The yard's harbour and the port need their `barrier` rows when they come from Saltwind. Without them the waves run through the
-  moles as before. Older builds refuse a plan with such rows.
+- [x] **Barriers of the installed plans.** The yard's harbour and the port bring their `barrier` rows from Saltwind.
 - [ ] **Surf on rocks and moles.** Quench draws it. In the game it takes the height of the waves from the same field.
 - [ ] **A lower sea at the cargo quay.** In a fresh wind 1.3 m reach it, where guides allow a ship of this size 0.5 to 0.8 m. In the highest sea of the menu, 8 m in the open bay,
   crests come over its edge. It follows from the rule that the open bay keeps the sea of the weather. A mole off the quay would change it. The maintainer decides.
