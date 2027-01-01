@@ -36,3 +36,7 @@ The [saloon light fields](../../tools/assets/traffic_irradiance.py) in
 `materials/marine/traffic-*.png` store lighting calculated from the level-zero exports of
 Sound Runner and Daybreak. All sisters and all levels use them. The game tints the underside
 of Daybreak's roof over the passenger seats light grey. Her exterior keeps its original enamel.
+
+Hesperine and Marisande share the [Saltwind boat deck](https://github.com/m-brtn/saltmarsh/blob/main/docs/port/boat-deck.md).
+The hulls, telescopic davits, railings, colour and normal maps of the hoods and the print sheet
+are original Saltwind assets. The lifeboat numbers are set in Arial Bold.
