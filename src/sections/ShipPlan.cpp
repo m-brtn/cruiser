@@ -2,6 +2,8 @@
 
 #include <quench/core/FileSystem.h>
 
+#include <glm/gtc/matrix_transform.hpp>
+
 #include <algorithm>
 #include <format>
 #include <sstream>
@@ -20,11 +22,26 @@ bool states(std::istream& in, std::uint8_t& when) {
     if (!(in >> letters)) return false;
     when = 0;
     for (const char c : letters) {
-        const auto k = std::string_view("spa").find(c);
+        const auto k = std::string_view("spadn").find(c);
         if (k == std::string_view::npos) return false;
         when |= std::uint8_t(1u << k);
     }
-    return when != 0;
+    return (when & 7) != 0;
+}
+
+// Three numbers with commas, or a dash for white.
+bool colour(std::istream& in, glm::vec3& out) {
+    std::string word;
+    if (!(in >> word)) return false;
+    if (word == "-") return true;
+    if (std::ranges::count(word, ',') != 2) return false;
+    std::ranges::replace(word, ',', ' ');
+    std::istringstream row(word);
+    return bool(row >> out.x >> out.y >> out.z);
+}
+
+bool levels(std::istream& in, std::array<float, 3>& out) {
+    return bool(in >> out[0] >> out[1] >> out[2]) && 0 < out[0] && out[0] < out[1] && out[1] < out[2];
 }
 
 // The name of a joint, or a dash.
@@ -38,21 +55,19 @@ bool joint(std::istream& in, const std::vector<ShipPlan::Joint>& joints, int& ou
 }
 
 bool part(std::istringstream& line, const std::vector<ShipPlan::Joint>& joints, ShipPlan::Part& p) {
-    if (!(line >> p.model) || !states(line, p.when) || !joint(line, joints, p.joint)) return false;
-    for (auto& level : p.levels) line >> level;
-    if (!(line >> p.low >> p.high) || !(0 < p.levels[0] && p.levels[0] < p.levels[1] && p.levels[1] < p.levels[2])) return false;
+    if (!(line >> p.model) || !states(line, p.when) || !joint(line, joints, p.joint) || !colour(line, p.tint) || !levels(line, p.levels)) return false;
+    if (!(line >> p.reach >> p.low >> p.high)) return false;
     while (line >> std::ws && !line.eof()) {
-        glm::vec4 place;
-        if (!(line >> place.x >> place.y >> place.z >> place.w)) return false;
-        place.w = glm::radians(place.w);
-        p.places.push_back(place);
+        auto& place = p.places.emplace_back();
+        if (!(line >> place.at >> place.yaw >> place.pitch)) return false;
+        place.yaw = glm::radians(place.yaw), place.pitch = glm::radians(place.pitch);
     }
     return !p.places.empty();
 }
 
 bool lamp(std::istringstream& line, const std::vector<ShipPlan::Joint>& joints, ShipPlan::Lamp& l) {
     std::string circuit, kind;
-    if (!(line >> circuit) || !joint(line, joints, l.joint) || !(line >> l.at >> l.colour >> l.radius >> kind)) return false;
+    if (!(line >> circuit) || !states(line, l.when) || !joint(line, joints, l.joint) || !(line >> l.at >> l.colour >> l.radius >> kind)) return false;
     const auto known = shiplamps::circuit(circuit);
     if (!known || l.radius <= 0) return false;
     l.circuit = *known;
@@ -63,6 +78,11 @@ bool lamp(std::istringstream& line, const std::vector<ShipPlan::Joint>& joints, 
     return l.spread > 0;
 }
 } // namespace
+
+glm::mat4 ShipPlan::Place::pose() const {
+    const auto turned = glm::rotate(glm::translate(glm::mat4(1), at), yaw, glm::vec3(0, 1, 0));
+    return pitch == 0 ? turned : glm::rotate(turned, pitch, glm::vec3(1, 0, 0));
+}
 
 quench::Result<ShipPlan> ShipPlan::parse(std::string_view text) {
     ShipPlan plan;
@@ -87,8 +107,7 @@ quench::Result<ShipPlan> ShipPlan::parse(std::string_view text) {
             auto& s = plan.ships.emplace_back();
             sisters = true;
             std::string hull;
-            if (!(line >> s.id >> hull >> s.far >> std::ws) || !std::getline(line, s.name) || s.name.empty()) return wrong("not a ship");
-            if (s.far == "-") s.far.clear();
+            if (!(line >> s.id >> hull >> std::ws) || !std::getline(line, s.name) || s.name.empty()) return wrong("not a ship");
             const auto found = std::ranges::find(plan.hulls, hull, &Hull::id);
             if (found == plan.hulls.end()) return wrong("unknown hull");
             s.hull = std::size_t(found - plan.hulls.begin());
@@ -100,7 +119,9 @@ quench::Result<ShipPlan> ShipPlan::parse(std::string_view text) {
             if (kind == "part") {
                 if (!part(line, plan.hulls[s.hull].joints, s.parts.emplace_back())) return wrong("not a part");
             } else if (kind == "far") {
-                if (!(line >> s.low >> s.high)) return wrong("not the size of a far model");
+                auto& f = s.far.emplace_back();
+                if (!(line >> f.model) || !states(line, f.when) || !(line >> f.from) || !levels(line, f.levels) || !(line >> f.low >> f.high))
+                    return wrong("not a far model");
             } else
                 return wrong("unknown for a ship");
             continue;
@@ -112,9 +133,11 @@ quench::Result<ShipPlan> ShipPlan::parse(std::string_view text) {
             Joint j;
             std::string way;
             if (!(line >> j.name) || !joint(line, h.joints, j.parent) || !(line >> way >> j.pivot >> j.axis >> j.spin >> j.rest[0] >> j.rest[1] >> j.rest[2]) ||
-                (way != "turn" && way != "slide") || j.axis == glm::vec3(0))
+                j.axis == glm::vec3(0))
                 return wrong("not a joint, or its parent comes later");
-            j.slides = way == "slide";
+            const int kind = among(std::array<std::string_view, 4>{"turn", "slide", "shaft", "helm"}, way);
+            if (kind < 0) return wrong("moves in no known way");
+            j.way = Joint::Way(kind);
             j.axis = glm::normalize(j.axis);
             h.joints.push_back(std::move(j));
         } else if (kind == "box") {

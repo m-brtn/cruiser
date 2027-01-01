@@ -2,6 +2,7 @@
 // files are only read. Everything is measured as the game sees it, with the spline between the samples and the lumps of
 // the soil (Survey::ground).
 #include "BayWoods.h"
+#include "ShipBerths.h"
 #include "SiteGround.h"
 
 #include <chrono>
@@ -9,6 +10,7 @@
 #include <cstring>
 #include <fstream>
 #include <iterator>
+#include <set>
 
 using namespace demo;
 using bay::Flora;
@@ -151,6 +153,69 @@ void ground(const SitePlan& plan, const SiteGround& site, const Survey& wild, co
         }
     check(outside == 0, "nothing changes beyond the port", double(outside));
     check(steps == 0, "no steps in the open land", double(steps));
+}
+
+// Every ship that fits a berth floats there, clear of the quays, of the berths of the player and of the ships beside her.
+void ships(const SitePlan& plan, const bay::ShipPlan& fleet, const Survey& s) {
+    struct Plate {
+        glm::vec2 at, half;
+        float yaw;
+        glm::vec2 world(glm::vec2 p) const { return at + glm::vec2(std::cos(yaw) * p.x + std::sin(yaw) * p.y, std::cos(yaw) * p.y - std::sin(yaw) * p.x); }
+        // Less than `room` of water between them.
+        bool meets(const Plate& o, float room) const {
+            for (float z = -1; z <= 1.01f; z += .1f)
+                for (float x = -1; x <= 1.01f; x += .25f) {
+                    const auto d = o.world({x * o.half.x, z * o.half.y}) - at;
+                    if (std::abs(std::cos(yaw) * d.x - std::sin(yaw) * d.y) < half.x + room && std::abs(std::sin(yaw) * d.x + std::cos(yaw) * d.y) < half.y + room) return true;
+                }
+            return false;
+        }
+    };
+    const auto plate = [&](const SitePlan::ShipBerth& b, const bay::ShipPlan::Hull& h) {
+        return Plate{plan.frame.world(b.lie(h.length, h.beam)), .5f * glm::vec2(h.beam, h.length), plan.frame.yaw(b.bow - 90.f)};
+    };
+    const auto wharves = plan.wharves();
+    std::set<std::string> shared;
+    std::vector<std::pair<std::string, Plate>> lying;
+    for (const auto& b : plan.shipBerths) {
+        const bay::ShipPlan::Hull* largest = nullptr;
+        for (const auto& h : fleet.hulls) {
+            if (!bay::shipberths::fits(h, b)) continue;
+            if (!largest || h.length > largest->length) largest = &h;
+            const auto place = plate(b, h);
+            float shoal = -40;
+            int over = 0;
+            for (float z = -.48f; z <= .481f; z += .04f)
+                for (float x = -.45f; x <= .451f; x += .15f) {
+                    const auto p = place.world({x * h.beam * (1.f - .8f * std::pow(2.f * std::abs(z), 4.f)), z * h.length}); // she narrows at the ends
+                    shoal = std::max(shoal, s.ground(p));
+                    over += std::ranges::any_of(wharves, [&](const auto& w) { return w.covers(p); });
+                }
+            std::printf("berth %-12s %5.1f m deep, %s draws %.1f\n", b.name.c_str(), -shoal, h.id.c_str(), h.draught);
+            check(-shoal > h.draught + .5f, (h.id + " floats at " + b.name).c_str(), -shoal);
+            check(over == 0, (h.id + " lies clear of the quays at " + b.name).c_str(), over);
+            for (const auto& own : plan.berths) {
+                if (own.kind != "boat") continue;
+                const float a = glm::radians(own.bearing);
+                const glm::vec2 out(std::cos(a), std::sin(a));
+                // A boat of four metres beam beside the edge of the quay. Its bow follows the bearing.
+                const Plate boat{plan.frame.world(own.at) + 2.f * out, {2.f, .5f * own.length}, -a};
+                if (!place.meets(boat, 1.f)) continue;
+                // At the same face lies whoever comes first: Ships::dock and the mooring of the player look at each other.
+                const glm::vec2 off = place.at - plan.frame.world(own.at), right(std::cos(place.yaw), -std::sin(place.yaw));
+                const bool same = std::abs(glm::dot(out, right)) > .999f && std::abs(glm::dot(off, out) - place.half.x) < 1.5f;
+                check(same, (h.id + " at " + b.name + " leaves the berth " + own.name + " free").c_str());
+                if (same) std::printf("berth %-12s one face with %s of the boats\n", b.name.c_str(), own.name.c_str()), shared.insert(own.name);
+            }
+        }
+        if (!largest) continue;
+        const auto place = plate(b, *largest);
+        for (const auto& [name, other] : lying) check(!place.meets(other, .5f), ("room between " + b.name + " and " + name).c_str());
+        lying.push_back({b.name, place});
+    }
+    // With every ship in, a boat still finds a place.
+    const auto boats = std::ranges::count(plan.berths, std::string("boat"), &SitePlan::Berth::kind);
+    check(boats == 0 || boats > 2 * std::ptrdiff_t(shared.size()), "berths for boats beside the ships", float(boats) - float(shared.size()));
 }
 
 void plants(const SitePlan& plan, const SiteGround& site, const Survey& s) {
@@ -308,6 +373,12 @@ int main() {
     marks(plans);
     together(plans, bytes);
     ground(*plan, site, *wild, *s);
+    const auto fleet = bay::ShipPlan::parse([] {
+        const auto text = load(SHIPS "/ships.txt");
+        return std::string(text.begin(), text.end());
+    }());
+    check(fleet.ok(), fleet ? "the plans of the ships" : fleet.error().c_str());
+    if (fleet) ships(*plan, *fleet, *s);
     plants(*plan, site, *s);
     std::printf("%d failed\n", failures);
     return failures != 0;

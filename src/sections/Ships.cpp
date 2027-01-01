@@ -3,6 +3,7 @@
 #include "Demo.h"
 #include "Gloss.h"
 #include "LampGlares.h"
+#include "ShipBerths.h"
 
 #include <quench/core/Log.h>
 #include <quench/physics/PhysicsWorld.h>
@@ -32,7 +33,6 @@ namespace {
 // The kinds of ships.hlsl.
 enum : int { LensKind = 1, PaneKind = 2, PictureKind = 3, SaloonKind = 4, CardKind = 9 };
 
-constexpr float kFar = 6.25f;       // lengths of the ship, from there on her far model stands for her: some nine degrees
 constexpr float kVisible = .15f;    // pixels that a ship may be off her true place before her models follow
 constexpr int kStarts = 64;         // parts that begin to load in one frame
 constexpr std::size_t kLights = 40; // real lights of all ships together
@@ -104,26 +104,27 @@ Result<void> Ships::load(Scene& scene, SceneAssets& assets, SurfaceId surface) {
         int number = 0;
         for (const auto* parts : {&ship.hull->parts, &row.parts})
             for (const auto& part : *parts)
-                for (const auto place : part.places) {
-                    const auto local = glm::rotate(glm::translate(glm::mat4(1), glm::vec3(place)), place.w, glm::vec3(0, 1, 0));
+                for (const auto& place : part.places) {
+                    const auto local = place.pose();
                     const auto middle = glm::vec3(local * glm::vec4(.5f * (part.low + part.high), 1)), size = .5f * (part.high - part.low);
                     const glm::vec3 half = glm::abs(glm::vec3(local[0])) * size.x + glm::abs(glm::vec3(local[1])) * size.y + glm::abs(glm::vec3(local[2])) * size.z;
                     // The paint of a sister belongs to the hull that it lies on.
                     const auto twin = std::ranges::find_if(ship.members, [&](const Member& m) {
-                        return m.joint == part.joint && m.when == part.when && m.levels == part.levels && m.middle == middle && m.half == half && m.local == local;
+                        return m.joint == part.joint && m.when == part.when && m.levels == part.levels && m.reach == part.reach && m.middle == middle && m.half == half &&
+                               m.local == local;
                     });
                     if (twin != ship.members.end() && parts == &row.parts) {
                         twin->cuts.push_back({.model = part.model});
                         continue;
                     }
                     ship.members.push_back({.cuts = {{.model = part.model}}, .local = local, .middle = middle, .half = half, .levels = part.levels,
-                                            .joint = part.joint, .number = number++, .when = part.when});
+                                            .reach = part.reach, .tint = part.tint, .joint = part.joint, .number = number++, .when = part.when,
+                                            .flag = part.model.ends_with("-flag")});
                 }
-        if (!row.far.empty()) {
-            m_hullOf[row.far] = row.hull;
-            const float length = ship.hull->length;
-            ship.whole = {.cuts = {{.model = row.far}}, .middle = .5f * (row.low + row.high), .half = .5f * (row.high - row.low),
-                          .levels = {12.f * length, 25.f * length, 50.f * length}};
+        for (const auto& far : row.far) {
+            m_hullOf[far.model] = row.hull;
+            ship.wholes.push_back({.cuts = {{.model = far.model}}, .middle = .5f * (far.low + far.high), .half = .5f * (far.high - far.low), .levels = far.levels,
+                                   .reach = far.from, .when = far.when});
         }
         const auto& family = m_families[row.hull];
         for (std::size_t k = 0; k < family.cards.size(); ++k) {
@@ -169,7 +170,7 @@ Result<void> Ships::glare(Scene& scene, std::size_t number) {
             } else
                 glow = 9.5f * std::min(.82f, .52f * std::sqrt(lamp.watts / 15.f)) * lamp.colour;
             const auto first = std::uint32_t(cards.vertices.size());
-            const float code = float(lamp.circuit), arc = std::round(2.f * lamp.arc);
+            const float code = float(lamp.circuit + 32u * (lamp.when & 7u)), arc = std::round(2.f * lamp.arc);
             for (const glm::vec2 corner : {glm::vec2(-1, -1), glm::vec2(1, -1), glm::vec2(1, 1), glm::vec2(-1, 1)})
                 cards.vertices.push_back({lamp.at + glm::vec3(.125f * corner, 0), way, corner + 4.f * glm::vec2(code, arc), {glow, 1}});
             cards.indices.insert(cards.indices.end(), {first, first + 1, first + 2, first, first + 2, first + 3});
@@ -189,7 +190,7 @@ Result<void> Ships::glare(Scene& scene, std::size_t number) {
     return {};
 }
 
-bool Ships::finish(std::string_view path, MaterialDesc& m) const {
+bool Ships::finish(std::string_view path, MaterialDesc& m, SurfaceId cloth) const {
     if (!path.starts_with("ships/")) return false;
     path.remove_prefix(6);
     const auto found = m_hullOf.find(path.substr(0, path.rfind("-lod")));
@@ -199,16 +200,20 @@ bool Ships::finish(std::string_view path, MaterialDesc& m) const {
         m.params[0].x = LensKind;
         return true;
     }
+    if (name.ends_with("Flag") || name.ends_with("Bunting")) {
+        m.surface = cloth;
+        return true;
+    }
     gloss::finish(m);
-    if (name.ends_with("Window")) { // dark glass, no room behind it
+    if (name.ends_with("Window") || name.ends_with(" window")) { // dark glass, no room behind it
         m.surface = m_surface;
         m.params[0] = {PaneKind, Circuit::Cabin, 0, 0};
         m.waterLight = false;
         return true;
     }
-    if (m.textures[3]) {
+    if (m.textures[3]) { // rows of windows, or the boards of a promenade under its lamps
         m.surface = m_surface;
-        m.params[0] = {PictureKind, Circuit::Cabin, 1, 0};
+        m.params[0] = {PictureKind, name.ends_with("Teak") ? Circuit::Passage : Circuit::Cabin, 1, 0};
         m.waterLight = false;
     }
     // Saltwind's bay-glass texture uses alpha 0.4 for clear laminate and 1 for the ceramic border.
@@ -239,14 +244,244 @@ void Ships::drop(SceneAssets& assets, Member& member) {
     member.lod = member.loading = -1;
 }
 
+bool Ships::dock(SceneAssets& assets, Port& port, std::string_view who, std::span<const Plate> boats) {
+    const auto berths = port.shipBerths();
+    auto found = shipberths::arrange(m_plan, berths, who, [&](const ShipPlan::Ship& row) {
+        const auto* ship = find(row.id);
+        return ship->present && ship->berth < 0; // at anchor or on her way
+    });
+    if (!found) return false;
+    m_port = &port;
+    for (std::size_t b = 0; b < berths.size(); ++b) {
+        if ((*found)[b] < 0) continue;
+        const auto& hull = *m_ships[std::size_t((*found)[b])].hull;
+        const Plate place{port.frame().world(berths[b].lie(hull.length, hull.beam)), .5f * glm::vec2(hull.beam, hull.length), port.frame().yaw(berths[b].bow - 90.f)};
+        if (std::ranges::any_of(boats, [&](const Plate& boat) { return meet(place, boat, .1f); })) (*found)[b] = -1;
+    }
+    shipberths::alone(berths, *found);
+    for (std::size_t s = 0; s < m_ships.size(); ++s) {
+        auto& ship = m_ships[s];
+        const auto at = std::ranges::find(*found, int(s));
+        const int berth = at == found->end() ? -1 : int(at - found->begin());
+        if (berth < 0) {
+            if (ship.berth >= 0) show(assets, ship, false), ship.berth = -1;
+            continue;
+        }
+        const auto& b = berths[std::size_t(berth)];
+        ship.berth = berth;
+        ship.at = port.frame().world(b.lie(ship.hull->length, ship.hull->beam));
+        ship.yaw = port.frame().yaw(b.bow - 90.f); // the plan counts from its X axis, a ship looks to -Z
+        ship.speed = ship.turning = 0;
+        ship.afloat = false;
+        enter(ship, State::Port);
+        show(assets, ship, true);
+    }
+    for (std::size_t b = 0; b < berths.size(); ++b) port.call(b, (*found)[b] >= 0);
+    for (auto& ship : m_ships) cast(assets, ship);
+    for (auto& ship : m_ships)
+        if (ship.fast()) moor(assets, ship);
+    return true;
+}
+
+// ---- her lines
+
+namespace {
+constexpr float kCatalog = .021f; // thickness of the yard's rope
+constexpr glm::vec4 kUsed{.60f, .565f, .48f, 1}; // on the white of its nylon: sun, salt and the decks of some hundred ports (estimate)
+constexpr float kInland = 10.f;   // metres that a line may run behind the edge of a quay
+// Where the way from a place outside to one inside crosses the edge of a quay, 0..1.
+float crossing(const Wharf& w, glm::vec2 from, glm::vec2 to) {
+    const float c = std::cos(w.yaw), s = std::sin(w.yaw);
+    const auto local = [&](glm::vec2 p) {
+        p -= w.at;
+        return glm::vec2(c * p.x - s * p.y, s * p.x + c * p.y);
+    };
+    const auto a = local(from), d = local(to) - a;
+    float t = 0;
+    for (int i = 0; i < 2; ++i)
+        if (std::abs(a[i]) > w.half[i] && d[i] != 0) t = std::max(t, (std::copysign(w.half[i], a[i]) - a[i]) / d[i]);
+    return std::clamp(t, 0.f, 1.f);
+}
+} // namespace
+
+void Ships::cast(SceneAssets& assets, Ship& ship) {
+    for (auto& warp : ship.warps)
+        for (auto& part : warp.pieces) m_cordage.stream(assets, part, glm::mat4(1), 1e6f);
+    ship.warps.clear();
+    ship.rigged = false;
+}
+
+void Ships::moor(SceneAssets& assets, Ship& ship) {
+    const auto& hull = *ship.hull;
+    const auto& site = m_port->site();
+    std::vector<shiplines::Post> posts;
+    for (const auto& p : m_port->posts()) posts.push_back({p.neck, p.radius, p.holds});
+    using Side = SitePlan::ShipBerth::Side;
+    const auto side = m_port->shipBerths()[std::size_t(ship.berth)].side;
+    shiplines::Berthed berthed{.hull = hull, .at = ship.at, .yaw = ship.yaw, .port = side != Side::Starboard, .starboard = side != Side::Port,
+                               .posts = posts, .taken = std::vector<int>(posts.size())};
+    for (const auto& other : m_ships)
+        for (const auto& warp : other.warps) {
+            ++berthed.taken[std::size_t(warp.line.post)];
+            const auto lip = other.at + warp.line.chock.x * glm::vec2(-other.ahead().y, other.ahead().x) - warp.line.chock.z * other.ahead();
+            berthed.spans.push_back({lip, glm::vec2(warp.line.eye.x, warp.line.eye.z)});
+        }
+    const auto rest = glm::rotate(glm::translate(glm::mat4(1), {ship.at.x, 0, ship.at.y}), ship.yaw, glm::vec3(0, 1, 0));
+    const auto quay = [&](glm::vec3 p) {
+        const auto found = std::ranges::find_if(site.wharves, [&](const Wharf& w) { return w.covers({p.x, p.z}); });
+        return found == site.wharves.end() ? nullptr : &*found;
+    };
+    const float d = hull.rope;
+    // The edge of the quay, and the height of a rope that lies on it.
+    const auto bend = [&](const Wharf* w, glm::vec3 from, glm::vec3 to) {
+        auto edge = glm::mix(from, to, w ? crossing(*w, {from.x, from.z}, {to.x, to.z}) : 1.f);
+        if (w) edge.y = std::max(edge.y, w->deck + .5f * d + .01f);
+        return edge;
+    };
+    const auto within = [&](glm::vec3 p, const ShipPlan::Box& b) { // in her frame
+        if (!(b.when & shiplamps::bit(State::Port))) return false;
+        const float c = std::cos(b.yaw), s = std::sin(b.yaw);
+        const auto q = p - b.at;
+        return std::abs(c * q.x - s * q.z) < b.half.x - .05f && std::abs(q.y) < b.half.y - .05f && std::abs(s * q.x + c * q.z) < b.half.z - .05f;
+    };
+    berthed.clear = [&](glm::vec3 chock, glm::vec3 eye) {
+        const auto from = glm::vec3(rest * glm::vec4(chock, 1));
+        const auto* deck = quay(eye);
+        const auto edge = bend(deck, from, eye);
+        // A rope across the paving would stop all that drives there.
+        if (deck && glm::distance(glm::vec2(edge.x, edge.z), {eye.x, eye.z}) > kInland) return false;
+        // The box around a flared bow holds the chock. The line leaves it outward (shiplines::lay), so only the others count.
+        const auto other = [&](const ShipPlan::Box& b) { return !within(chock, b); };
+        const float length = glm::distance(from, edge);
+        // The iron of the chock and of the bollard may touch it. What else it meets is a fender, the leg of a crane or her own side.
+        for (float s = .8f; s < length - .25f; s += .5f) {
+            const auto p = glm::mix(from, edge, s / length) + glm::vec3(0, .5f * d, 0);
+            const auto hers = inFrame(rest, p);
+            if (site.struck(p) || std::ranges::any_of(hull.boxes, [&](const auto& b) { return within(hers, b) && other(b); })) return false;
+        }
+        return true;
+    };
+    for (const auto& line : shiplines::lay(berthed)) {
+        auto& warp = ship.warps.emplace_back();
+        warp.line = line;
+        const auto from = glm::vec3(rest * glm::vec4(line.chock, 1));
+        const auto* w = quay(line.eye);
+        const float t = w ? crossing(*w, {from.x, from.z}, {line.eye.x, line.eye.z}) : 1.f;
+        // A rope that comes from high over the quay never touches its edge.
+        if (w && t < 1 && glm::mix(from.y, line.eye.y, t) < w->deck + 1.f) warp.over = *w;
+        const auto edge = bend(warp.over ? w : nullptr, from, line.eye);
+        const float piece = 4.f * d / kCatalog;
+        warp.count = {std::max(1, int(std::ceil(1.03f * glm::distance(from, edge) / piece))),
+                      warp.over ? std::max(1, int(std::ceil(1.03f * glm::distance(edge, line.eye) / piece))) : 0};
+        warp.pieces.resize(std::size_t(warp.count[0] + warp.count[1] + 1));
+    }
+    static constexpr std::array uses{"head", "breast", "spring", "stern", "any"};
+    std::string list;
+    for (const auto& warp : ship.warps) {
+        const auto from = glm::vec3(rest * glm::vec4(warp.line.chock, 1)), to = warp.line.eye;
+        const auto a = shiplines::angle({from.x, from.z}, {to.x, to.z}, to.y - from.y, ship.ahead(), (warp.line.chock.x < 0 ? -1.f : 1.f) * glm::vec2(-ship.ahead().y, ship.ahead().x));
+        const auto p = m_port->frame().local(glm::vec2(to.x, to.z));
+        list += std::format("\n  {} at {:.1f} {:.1f}: bollard {:.1f} {:.1f}, {:.0f} m, {:.0f} deg ahead of square, {:.0f} steep{}", uses[std::size_t(warp.line.use)], warp.line.chock.x,
+                            warp.line.chock.z, p.x, p.y, a.run, a.off, a.steep, warp.over ? ", over the edge" : "");
+    }
+    log::info("demo", "{} lies at {} with {} lines{}", ship.name(), m_port->shipBerths()[std::size_t(ship.berth)].name, ship.warps.size(), list);
+    (void)assets;
+}
+
+void Ships::rig(SceneAssets& assets, const Port::Rope& rope, const View& view) {
+    m_cordage.folder = "yard";
+    m_cordage.waiting = 0;
+    ropes = 0;
+    for (auto& ship : m_ships) {
+        if (ship.warps.empty()) continue;
+        const float d = ship.hull->rope, k = d / kCatalog;
+        // From there on a rope is less than a third of a pixel.
+        const float reach = std::min(450.f, 3.f * d * view.pixelScale);
+        const bool tied = ship.fast(), moved = !ship.rigged || ship.waved;
+        ship.rigged = true;
+        for (auto& warp : ship.warps) {
+            const auto& line = warp.line;
+            const auto from = ship.world(line.chock), eye = line.eye + glm::vec3(0, view.level, 0);
+            const bool near = tied && std::min(glm::distance(view.eye, from), glm::distance(view.eye, eye)) < 1.2f * reach;
+            const float over = warp.over ? crossing(*warp.over, {from.x, from.z}, {eye.x, eye.z}) : 1.f;
+            auto edge = glm::mix(from, eye, over);
+            if (warp.over) edge.y = std::max(edge.y, warp.over->deck + view.level + .5f * d + .01f);
+            const std::array<glm::vec3, 2> start{from, edge};
+            // Some thirty times as long as the rope is thick, and never longer than the way from the edge.
+            const auto last = eye - (warp.over ? edge : from);
+            const float whole = glm::length(last), splice = std::clamp(28.f * d, line.radius + .15f, .85f * whole);
+            const std::array<glm::vec3, 2> end{warp.over ? edge : eye - splice / whole * last, eye - splice / whole * last};
+            const float pull = near ? shiplines::pull(glm::distance(from, edge) + (warp.over ? whole : 0.f), line.length, d) : 1.f;
+            std::size_t n = 0;
+            const auto show = [&](glm::vec3 a, glm::vec3 b, glm::vec3 custom) {
+                auto& part = warp.pieces[n++];
+                if (part.name.empty()) part.name = rope.model, part.detail = .17f * k, part.reach = reach;
+                if (!near && part.lod < 0 && part.loading < 0) return;
+                const auto run = glm::normalize(b - a), side = glm::normalize(glm::vec3(run.z, 0, -run.x)), up = glm::cross(run, side);
+                const auto pose = glm::translate(glm::mat4(glm::vec4(k * side, 0), glm::vec4(k * up, 0), glm::vec4(k * run, 0), glm::vec4(a, 1)), rope.pivot);
+                const bool change = m_cordage.stream(assets, part, pose, near ? glm::distance(view.eye, .5f * (a + b)) : 1e6f);
+                if (part.lod < 0) return;
+                ++ropes;
+                if (!change && !moved) return;
+                assets.setTransform(part.model, pose, change);
+                assets.setInstanceColor(part.model, kUsed, glm::vec4(custom, n == warp.pieces.size() ? 4 : 3));
+            };
+            for (std::size_t c = 0; c < 2; ++c) {
+                const int count = warp.count[c];
+                const auto chord = end[c] - start[c];
+                const float length = glm::length(chord), hang = shiplines::sag(length, pull, d);
+                const auto at = [&](float u) { return start[c] + u * chord - glm::vec3(0, 4.f * hang * u * (1.f - u), 0); };
+                for (int i = 0; i < count; ++i) {
+                    const auto a = at(float(i) / float(count)), b = at(float(i + 1) / float(count));
+                    const bool splicing = i + 1 == count && (c == 1 || warp.count[1] == 0);
+                    show(a, b, {hang / float(count * count) / k, glm::distance(a, b) / k, splicing ? .3f : 0.f});
+                }
+            }
+            show(end[1], eye, {splice / k, line.radius / k, 0});
+        }
+        if (!tied) cast(assets, ship);
+    }
+    waiting += m_cordage.waiting;
+}
+
+bool Ships::set(SceneAssets& assets, std::string_view name, std::string_view value) {
+    const auto cut = value.find('=');
+    Ship* one = cut == value.npos ? nullptr : find(value.substr(0, cut));
+    if (cut != value.npos) {
+        if (!one || !one->present) return false;
+        value.remove_prefix(cut + 1);
+    }
+    const auto each = [&](auto&& f) {
+        for (auto& ship : m_ships)
+            if (one ? one == &ship : ship.present && ship.berth >= 0) f(ship);
+        return true;
+    };
+    if (name == "ship_state") {
+        const auto state = value == "sea" ? State::Sea : value == "port" ? State::Port : State::Anchor;
+        if (state == State::Anchor && value != "anchor") return false;
+        return each([&](Ship& ship) { enter(ship, state); });
+    }
+    if (name != "ship_speed") return false;
+    const auto number = parseFloat(value);
+    if (!number) return false;
+    const float knots = *number;
+    return each([&](Ship& ship) {
+        ship.speed = .514444f * knots;
+        if (knots == 0) return;
+        if (ship.berth >= 0) m_port->call(std::size_t(std::exchange(ship.berth, -1)), false);
+        enter(ship, State::Sea);
+    });
+}
+
 void Ships::show(SceneAssets& assets, Ship& ship, bool present) {
     if (ship.present == present) return;
     ship.present = present;
     ship.afloat = false;
     if (present) return;
     for (auto& member : ship.members) drop(assets, member);
-    drop(assets, ship.whole);
-    ship.afar = ship.lit = false;
+    for (auto& whole : ship.wholes) drop(assets, whole);
+    ship.afar = -1;
+    ship.lit = false;
     ship.burning = 0;
     ship.away = 1e9f;
     ship.drawn = glm::mat4(0);
@@ -260,11 +495,8 @@ void Ships::show(SceneAssets& assets, Ship& ship, bool present) {
         }
 }
 
-void Ships::enter(SceneAssets& assets, Ship& ship, State state) {
-    if (ship.state == state) return;
-    ship.state = state;
-    for (auto& member : ship.members)
-        if (!(member.when & shiplamps::bit(state))) drop(assets, member);
+void Ships::enter(Ship& ship, State state) {
+    ship.state = state; // stream() takes away what she shows no more, as soon as the other parts are there
 }
 
 // ---- how she floats
@@ -290,13 +522,13 @@ void Ships::move(Ship& ship, const View& view, const Sea& sea) {
     ship.owed += view.dt;
     if (ship.owed > 0 && ship.owed >= std::clamp(.1f / pixels - .025f, 0.f, .25f)) {
         feel();
-        ship.motion.step(std::exchange(ship.owed, 0.f));
+        ship.motion.step(std::exchange(ship.owed, 0.f), ship.fast());
     }
     ship.pose = ship.motion.pose(ship.at, ship.yaw, view.level);
     ship.away = beyond(inFrame(ship.pose, view.eye), {0, .5f * (hull.top - hull.draught), 0}, .5f * glm::vec3(hull.beam, hull.top + hull.draught, hull.length));
 }
 
-// Her cranes, ramps and scanners. True if one of them has moved.
+// Her cranes, ramps, scanners, shafts and rudders. True if one of them has moved.
 bool Ships::turn(Ship& ship, float dt) {
     const auto& joints = ship.hull->joints;
     if (joints.empty()) return false;
@@ -304,21 +536,30 @@ bool Ships::turn(Ship& ship, float dt) {
     bool change = first;
     if (first) ship.joints.resize(joints.size(), glm::mat4(1)), ship.turned.resize(joints.size());
     for (std::size_t k = 0; k < joints.size(); ++k) {
+        using Way = ShipPlan::Joint::Way;
         const auto& j = joints[k];
-        const float rest = j.rest[std::size_t(ship.state)], was = ship.turned[k];
-        if (j.spin != 0 && ship.state != State::Port)
-            ship.turned[k] = near ? std::remainder(was + 6.f * j.spin * dt, 360.f) : was;
+        float rest = j.rest[std::size_t(ship.state)], spin = 0;
+        const float was = ship.turned[k];
+        if (j.way == Way::Turn && ship.state != State::Port) spin = j.spin; // a scanner
+        if (j.way == Way::Shaft) spin = j.spin * ship.speed / .514444f;
+        // Hard over she turns through .57 of her length for each length that she makes (IMO MSC.137(76) allows a circle of five lengths,
+        // most ships need three and a half).
+        if (j.way == Way::Helm) rest = -j.spin * std::clamp(ship.turning * ship.hull->length / (.57f * std::max(1.f, std::abs(ship.speed))), -1.f, 1.f);
+        const float most = (j.way == Way::Slide ? kSliding : kTurning) * dt;
+        if (spin != 0)
+            ship.turned[k] = near ? std::remainder(was + 6.f * spin * dt, 360.f) : was;
         else if (first || !near)
             ship.turned[k] = rest;
-        else
-            ship.turned[k] += glm::clamp(rest - was, -(j.slides ? kSliding : kTurning) * dt, (j.slides ? kSliding : kTurning) * dt);
+        else if (j.way != Way::Shaft)
+            ship.turned[k] += glm::clamp(rest - was, -most, most);
         change |= ship.turned[k] != was;
     }
     if (!change) return false;
     for (std::size_t k = 0; k < joints.size(); ++k) { // a parent comes before its children
         const auto& j = joints[k];
-        auto own = glm::translate(glm::mat4(1), j.slides ? ship.turned[k] * j.axis : j.pivot);
-        if (!j.slides) own = glm::translate(glm::rotate(own, glm::radians(ship.turned[k]), j.axis), -j.pivot);
+        const bool slides = j.way == ShipPlan::Joint::Way::Slide;
+        auto own = glm::translate(glm::mat4(1), slides ? ship.turned[k] * j.axis : j.pivot);
+        if (!slides) own = glm::translate(glm::rotate(own, glm::radians(ship.turned[k]), j.axis), -j.pivot);
         ship.joints[k] = j.parent < 0 ? own : ship.joints[std::size_t(j.parent)] * own;
     }
     return true;
@@ -350,7 +591,7 @@ bool Ships::pick(SceneAssets& assets, const Ship& ship, Member& m, float distanc
         if (m.lod >= 0) assets.removeModel(cut.shown);
         cut.shown = std::exchange(cut.next, {});
         assets.setTransform(cut.shown, pose(), true);
-        assets.setInstanceColor(cut.shown, glm::vec4(1), {0, m.number, 0, float(ship.burning)});
+        assets.setInstanceColor(cut.shown, glm::vec4(m.tint, 1), {0, m.number, 0, float(ship.burning)});
         assets.setVisible(cut.shown, visible);
     }
     m.lod = want;
@@ -358,10 +599,32 @@ bool Ships::pick(SceneAssets& assets, const Ship& ship, Member& m, float distanc
     return true;
 }
 
+// A flag stands out from its halyard by the wind that she feels, and that is the wind of her own way too. The cloth is that of the flags on
+// shore (yard.hlsl, Site::stream), which hangs by its left edge.
+void Ships::fly(SceneAssets& assets, const Ship& ship, Member& m, const View& view) {
+    if (m.lod < 0) return;
+    const auto foot = ship.world(glm::vec3(m.local[3]));
+    const auto wind = view.wind(foot);
+    const auto air = glm::vec2(wind.x, wind.z) - ship.speed * ship.ahead();
+    const float speed = glm::length(air);
+    if (speed > .015f) { // in a calm it keeps its last bearing
+        const float aim = std::atan2(-air.y, air.x), turn = std::remainder(aim - m.bearing, glm::two_pi<float>());
+        const float sweep = speed * view.dt / glm::mix(.3f, 1.68f, glm::smoothstep(.55f, 4.65f, speed));
+        m.bearing = view.cut || std::abs(turn) <= sweep ? aim : m.bearing + std::copysign(sweep, turn);
+    }
+    const auto at = foot + 1.906f * glm::vec3(std::cos(m.bearing), 0, -std::sin(m.bearing)); // its middle, with the width of the collars
+    const auto pose = glm::rotate(glm::translate(glm::mat4(1), at), m.bearing, glm::vec3(0, 1, 0));
+    for (const auto& cut : m.cuts) {
+        assets.setTransform(cut.shown, pose, view.cut);
+        assets.setInstanceColor(cut.shown, glm::vec4(1), {view.night, speed, .341f * m.local[3].z, 1});
+    }
+}
+
 void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switched, bool turned) {
     auto& scene = assets.scene();
     const bool moved = ship.motion.moved(ship.drawn, ship.pose, ship.hull->top) * view.pixelScale > kVisible * std::max(ship.away, 1.f);
     if (moved) ship.drawn = ship.pose;
+    ship.waved = moved;
     const float zoom = 900.f / view.pixelScale;
     const auto eye = inFrame(ship.pose, view.eye);
     const auto place = [&](const Member& m) {
@@ -372,39 +635,63 @@ void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switc
     };
     const auto colour = [&](const Member& m) {
         if (m.lod < 0) return;
-        for (const auto& cut : m.cuts) assets.setInstanceColor(cut.shown, glm::vec4(1), {0, m.number, 0, float(ship.burning)});
+        for (const auto& cut : m.cuts) assets.setInstanceColor(cut.shown, glm::vec4(m.tint, 1), {0, m.number, 0, float(ship.burning)});
+    };
+    const auto reveal = [&](const Member& m) {
+        if (m.lod >= 0)
+            for (const auto& cut : m.cuts) assets.setVisible(cut.shown, true);
     };
 
-    const bool distant = !ship.row->far.empty() && ship.away * zoom > kFar * ship.hull->length * (ship.afar ? .86f : 1.f);
-    const int before = waiting;
-    if (distant || ship.afar) pick(assets, ship, ship.whole, ship.away * zoom, ship.afar);
-    if (distant && !ship.afar && ship.whole.lod >= 0) {
-        for (const auto& cut : ship.whole.cuts) assets.setVisible(cut.shown, true);
-        for (auto& m : ship.members) drop(assets, m);
-        ship.afar = true;
-    }
-    if (!distant) {
-        const int parts = waiting;
+    // One model from afar, or all of her parts. What is there stays until the other has arrived with its maps.
+    int want = -1;
+    for (int k = 0; k < int(ship.wholes.size()); ++k)
+        if (shiplamps::shows(ship.wholes[std::size_t(k)].when, ship.state, view.night)) want = k;
+    if (want >= 0 && ship.away * zoom <= ship.wholes[std::size_t(want)].reach * (ship.afar >= 0 ? .86f : 1.f)) want = -1;
+    for (int k = 0; k < int(ship.wholes.size()); ++k)
+        if (k != want && k != ship.afar) drop(assets, ship.wholes[std::size_t(k)]);
+    if (want >= 0) {
+        auto& whole = ship.wholes[std::size_t(want)];
+        pick(assets, ship, whole, ship.away * zoom, ship.afar == want);
+        if (ship.afar != want && whole.lod >= 0) {
+            reveal(whole);
+            if (ship.afar >= 0) drop(assets, ship.wholes[std::size_t(ship.afar)]);
+            for (auto& m : ship.members) drop(assets, m);
+            ship.afar = want;
+        }
+    } else {
+        const int before = waiting;
+        bool stale = false;
+        const auto gone = [&](const Member& m, float distance) {
+            return !shiplamps::shows(m.when, ship.state, view.night) || (m.reach > 0 && distance > m.reach * (m.lod < 0 ? 1.f : 1.1f));
+        };
         for (auto& m : ship.members) {
-            if (!(m.when & shiplamps::bit(ship.state))) continue;
-            pick(assets, ship, m, zoom * beyond(eye, m.middle, m.half), !ship.afar);
+            const float distance = zoom * beyond(eye, m.middle, m.half);
+            if (gone(m, distance)) {
+                stale |= m.lod >= 0 || m.loading >= 0;
+                continue;
+            }
+            pick(assets, ship, m, distance, ship.afar < 0);
+            if (m.flag) {
+                fly(assets, ship, m, view);
+                continue;
+            }
             if (moved || (turned && m.joint >= 0)) place(m);
             if (switched) colour(m);
         }
-        if (ship.afar && waiting == parts) { // all of her has arrived behind the far model
-            for (const auto& m : ship.members)
-                if (m.lod >= 0)
-                    for (const auto& cut : m.cuts) assets.setVisible(cut.shown, true);
-            drop(assets, ship.whole);
-            ship.afar = false;
+        if (waiting == before && stale)
+            for (auto& m : ship.members)
+                if (gone(m, zoom * beyond(eye, m.middle, m.half))) drop(assets, m);
+        if (waiting == before && ship.afar >= 0) {
+            for (const auto& m : ship.members) reveal(m);
+            drop(assets, ship.wholes[std::size_t(ship.afar)]);
+            ship.afar = -1;
         }
-        if (!ship.afar && ship.whole.loading >= 0) drop(assets, ship.whole), waiting = std::max(before, waiting);
     }
-    if (ship.whole.lod >= 0 && moved) place(ship.whole);
-    if (ship.whole.lod >= 0 && switched) colour(ship.whole);
+    if (ship.afar >= 0 && moved) place(ship.wholes[std::size_t(ship.afar)]);
+    if (ship.afar >= 0 && switched) colour(ship.wholes[std::size_t(ship.afar)]);
 
     // Her lamps show as soon as there is a hull to carry them.
-    const bool lit = ship.afar || ship.lod() >= 0;
+    const bool lit = ship.afar >= 0 || ship.lod() >= 0;
     for (const auto& card : ship.cards) {
         const bool on = lit && (ship.burning & card.circuits) != 0;
         if (switched || lit != ship.lit) {
@@ -422,6 +709,7 @@ void Ships::update(SceneAssets& assets, const View& view, const Sea& sea) {
     m_startsLeft = kStarts;
     m_level = view.level;
     for (auto& ship : m_ships) {
+        if (ship.berth >= 0) m_port->call(std::size_t(ship.berth), ship.fast());
         if (!ship.present) continue;
         move(ship, view, sea);
         const auto burning = shiplamps::burning(ship.state, view.night);
@@ -450,7 +738,7 @@ void Ships::light(Scene& scene, const View& view) {
         for (std::size_t k = 0; k < plan.size(); ++k) {
             const auto& lamp = plan[k];
             float weight = 0, target = 0;
-            const auto light = near && (ship.burning & shiplamps::bit(lamp.circuit)) ? thrown(lamp) : std::nullopt;
+            const auto light = near && (ship.burning & shiplamps::bit(lamp.circuit)) && (lamp.when & shiplamps::bit(ship.state)) ? thrown(lamp) : std::nullopt;
             if (light) {
                 const auto delta = ship.world(lamp.joint < 0 ? lamp.at : glm::vec3(ship.joints[std::size_t(lamp.joint)] * glm::vec4(lamp.at, 1))) - view.eye;
                 const float distance = glm::length(delta);
@@ -533,16 +821,20 @@ void Ships::follow(PhysicsWorld& world, glm::vec2 boat, float dt) {
         const bool near = ship.present && ship.afloat && glm::distance(ship.at, boat) < .5f * ship.hull->length + (has ? 190.f : 150.f);
         if (!near && !has) continue;
         auto& bodies = world.bodies();
-        if (!near) {
+        // Cranes, ramps and covers that rest elsewhere in another state make another shape.
+        const bool other = has && ship.shaped != ship.state && std::ranges::any_of(ship.hull->boxes, [&](const ShipPlan::Box& b) {
+            return !(b.when & shiplamps::bit(ship.shaped)) != !(b.when & shiplamps::bit(ship.state));
+        });
+        if (!near || other) {
             const JPH::BodyID id(std::exchange(ship.body, ~0u));
             bodies.RemoveBody(id);
             bodies.DestroyBody(id);
-            continue;
+            if (!near) continue;
         }
         const auto q = glm::normalize(glm::quat_cast(glm::mat3(ship.pose)));
         const JPH::RVec3 at(ship.pose[3].x, ship.pose[3].y, ship.pose[3].z);
         const JPH::Quat turn(q.x, q.y, q.z, q.w);
-        if (has) {
+        if (ship.body != ~0u) {
             if (dt > 0) bodies.MoveKinematic(JPH::BodyID(ship.body), at, turn, dt);
             continue;
         }
@@ -559,6 +851,7 @@ void Ships::follow(PhysicsWorld& world, glm::vec2 boat, float dt) {
         }
         const JPH::BodyCreationSettings body(made.Get(), at, turn, JPH::EMotionType::Kinematic, PhysicsLayers::kMoving);
         ship.body = bodies.CreateAndAddBody(body, JPH::EActivation::Activate).GetIndexAndSequenceNumber();
+        ship.shaped = ship.state;
     }
 }
 
@@ -589,6 +882,28 @@ void Ships::fenders(PhysicsWorld& world, const JPH::BodyID& boat, Site::Hull hul
             Site::fend(world, boat, hull, mass, blocks(ship), closest, ship.speed * ship.ahead());
 }
 
+std::vector<perch::Bulk> Ships::bulks() const {
+    std::vector<perch::Bulk> out;
+    for (const auto& ship : m_ships) {
+        if (!ship.present || ship.berth >= 0) continue;
+        const float c = std::cos(ship.yaw), s = std::sin(ship.yaw);
+        for (const auto& b : ship.hull->boxes)
+            if (b.when & shiplamps::bit(ship.state))
+                out.push_back({{ship.at.x + c * b.at.x + s * b.at.z, b.at.y, ship.at.y + c * b.at.z - s * b.at.x}, b.half, ship.yaw + b.yaw});
+    }
+    if (!m_port) return out;
+    for (const auto& berth : m_port->shipBerths()) {
+        const ShipPlan::Hull* largest = nullptr;
+        for (const auto& hull : m_plan.hulls)
+            if (shipberths::fits(hull, berth) && (!largest || hull.length > largest->length)) largest = &hull;
+        if (!largest) continue;
+        const auto at = m_port->frame().world(berth.lie(largest->length, largest->beam));
+        out.push_back({{at.x, .5f * (largest->top - largest->draught), at.y}, .5f * glm::vec3(largest->beam, largest->top + largest->draught, largest->length),
+                       m_port->frame().yaw(berth.bow - 90.f)});
+    }
+    return out;
+}
+
 bool Ships::hits(glm::vec3 point) const {
     return std::ranges::any_of(m_ships, [&](const Ship& ship) {
         if (!ship.present || glm::distance(ship.at, {point.x, point.z}) > .5f * ship.hull->length + 10.f) return false;
@@ -601,7 +916,16 @@ bool Ships::hits(glm::vec3 point) const {
     });
 }
 
-float Ships::free(glm::vec3 from, glm::vec3 to) const {
+bool Ships::covers(const Plate& boat, float slack) const {
+    return std::ranges::any_of(m_ships, [&](const Ship& ship) {
+        if (!ship.present || glm::distance(ship.at, boat.at) > .5f * ship.hull->length + glm::length(boat.half)) return false;
+        return std::ranges::any_of(blocks(ship), [&](const Site::Block& b) {
+            return b.at.y - b.half.y < 2.f && meet(boat, {{b.at.x, b.at.z}, {b.half.x, b.half.z}, b.yaw}, slack);
+        });
+    });
+}
+
+float Ships::free(glm::vec3 from, glm::vec3 to, float air) const {
     float free = 1;
     const float length = glm::distance(from, to);
     for (const auto& ship : m_ships) {
@@ -610,13 +934,14 @@ float Ships::free(glm::vec3 from, glm::vec3 to) const {
             if (!(b.when & shiplamps::bit(ship.state))) continue;
             const auto back = glm::inverse(glm::quat_cast(glm::rotate(glm::rotate(glm::mat4(1), b.yaw, glm::vec3(0, 1, 0)), b.pitch, glm::vec3(1, 0, 0))));
             const auto a = back * (inFrame(ship.pose, from) - b.at), run = back * (inFrame(ship.pose, to) - b.at) - a;
+            const auto half = b.half + air;
             float in = 0, out = 1;
             for (int k = 0; k < 3; ++k) {
                 if (std::abs(run[k]) < 1e-5f) {
-                    if (std::abs(a[k]) > b.half[k]) in = 2;
+                    if (std::abs(a[k]) > half[k]) in = 2;
                     continue;
                 }
-                const float s = (-b.half[k] - a[k]) / run[k], t = (b.half[k] - a[k]) / run[k];
+                const float s = (-half[k] - a[k]) / run[k], t = (half[k] - a[k]) / run[k];
                 in = std::max(in, std::min(s, t));
                 out = std::min(out, std::max(s, t));
             }
@@ -630,7 +955,8 @@ std::optional<double> Ships::value(std::string_view name) const {
     const auto burning = [&](Circuit circuit) {
         double n = 0;
         each([&](const Ship& s) {
-            if (s.burning & shiplamps::bit(circuit)) n += double(std::ranges::count(s.hull->lamps, circuit, &ShipPlan::Lamp::circuit));
+            if (s.burning & shiplamps::bit(circuit))
+                n += double(std::ranges::count_if(s.hull->lamps, [&](const auto& l) { return l.circuit == circuit && (l.when & shiplamps::bit(s.state)); }));
         });
         return n;
     };
@@ -645,6 +971,7 @@ std::optional<double> Ships::value(std::string_view name) const {
         if (name == "written") return written;
         if (name == "lights") return lamps;
         if (name == "clearance") return closest;
+        if (name == "ropes") return ropes;
         if (name == "bodies") return double(std::ranges::count_if(m_ships, [](const Ship& s) { return s.body != ~0u; }));
         for (int c = 0; c < int(Circuit::Count); ++c)
             if (name == shiplamps::names[c]) return burning(Circuit(c));
@@ -658,7 +985,7 @@ std::optional<double> Ships::value(std::string_view name) const {
     if (!ship) return {};
     const auto what = name.substr(cut + 1);
     if (what == "here") return ship->present;
-    if (what == "lod") return ship->afar ? 4 + ship->whole.lod : ship->lod();
+    if (what == "lod") return ship->afar >= 0 ? 4 + ship->wholes[std::size_t(ship->afar)].lod : ship->lod();
     if (what == "parts") return double(std::ranges::count_if(ship->members, [](const Member& m) { return m.lod >= 0; }));
     if (what == "roll") return glm::degrees(ship->motion.at.x);
     if (what == "pitch") return glm::degrees(ship->motion.at.y);
@@ -667,6 +994,17 @@ std::optional<double> Ships::value(std::string_view name) const {
     if (what == "z") return ship->at.y;
     if (what == "yaw") return glm::degrees(ship->yaw);
     if (what == "away") return ship->away;
+    if (what == "lines") return double(ship->warps.size());
+    if (what == "steepest" || what == "slackest") { // degrees below the fairlead, and metres that a line hangs through now
+        double most = 0;
+        for (const auto& warp : ship->warps) {
+            const auto from = ship->world(warp.line.chock), to = warp.line.eye + glm::vec3(0, m_level, 0);
+            const float apart = glm::distance(from, to), d = ship->hull->rope;
+            most = std::max(most, double(what == "steepest" ? glm::degrees(std::asin(std::abs(from.y - to.y) / apart))
+                                                            : shiplines::sag(apart, shiplines::pull(apart, warp.line.length, d), d)));
+        }
+        return most;
+    }
     return {};
 }
 

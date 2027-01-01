@@ -71,6 +71,8 @@ public:
         glm::vec3 top;  // where a line lies round a cleat or bollard, over the water at rest
         float deck;     // that it stands on
         float holds;    // tonnes, by the name of the model. An estimate where that has no number
+        glm::vec3 neck; // where the eye of a ship's line lies, and how far the iron reaches from there
+        float radius;
     };
     std::span<const Post> posts() const { return m_posts; }
     std::span<const SitePlan::ShipBerth> shipBerths() const { return m_shipBerths; }
@@ -101,10 +103,11 @@ public:
     bool finish(std::string_view path, quench::render::MaterialDesc& material, quench::render::SurfaceId surface, quench::render::SurfaceId moving) const;
     std::span<Port> all() { return m_places; }
     std::span<const Port> all() const { return m_places; }
-    const Port* find(std::string_view folder) const {
+    Port* find(std::string_view folder) {
         const auto found = std::ranges::find(m_places, folder, &Port::folder);
         return found == m_places.end() ? nullptr : &*found;
     }
+    const Port* find(std::string_view folder) const { return const_cast<Docks*>(this)->find(folder); }
     // The place with a small berth right there. Null: none, or a pier of the yard with the rules of its own. The arms of the
     // harbour reach round those piers, so the area of a place says nothing about its berths.
     Port* haven(glm::vec2 p) {

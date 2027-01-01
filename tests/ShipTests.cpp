@@ -1,0 +1,230 @@
+// The large ships without the game: how they are read, how they float, who takes which berth and how the lines run.
+#include "ShipBerths.h"
+#include "ShipLines.h"
+#include "ShipMotion.h"
+#include "ShipPlan.h"
+
+#include <cstdio>
+#include <cstdlib>
+#include <format>
+#include <fstream>
+#include <iterator>
+#include <set>
+#include <string>
+
+using namespace demo::bay;
+using Use = ShipPlan::Use;
+using Side = ShipPlan::Side;
+
+namespace {
+int failures = 0;
+
+void check(bool good, const std::string& what, double value = 0) {
+    if (good) return;
+    ++failures;
+    std::fprintf(stderr, "FAIL %s (%.3f)\n", what.c_str(), value);
+}
+
+std::string read(const char* path) {
+    std::ifstream file(path);
+    return {std::istreambuf_iterator<char>(file), {}};
+}
+
+// ---- the installed ships
+ShipPlan plan() {
+    const auto text = read(ASSETS "/ships/ships.txt");
+    auto ships = ShipPlan::parse(text);
+    check(bool(ships), "the installed ships can be read" + (ships ? "" : ": " + ships.error()));
+    if (!ships) return {};
+    std::set<std::string> names;
+    for (const auto& ship : ships->ships) {
+        const auto& hull = ships->hullOf(ship);
+        names.insert(ship.name);
+        for (const auto& lead : hull.leads) {
+            check(std::abs(lead.at.x) < .5f * hull.beam + .3f && std::abs(lead.at.z) < .5f * hull.length + .3f && lead.at.y > 0 && lead.at.y < hull.top,
+                  ship.id + ": a fairlead lies on her", lead.at.z);
+            const bool sides = lead.side == Side::Port ? lead.at.x < 0 && lead.out.x <= 0 : lead.side != Side::Starboard || (lead.at.x > 0 && lead.out.x >= 0);
+            check(sides, ship.id + ": a fairlead looks out of its own side", lead.at.x);
+        }
+        for (const auto side : {Side::Port, Side::Starboard})
+            check(std::ranges::count(hull.leads, side, &ShipPlan::Lead::side) >= 2, ship.id + ": she can lie with either side");
+        for (const auto& lamp : hull.lamps)
+            check(!demo::shiplamps::marks(lamp.circuit) || lamp.arc > 0, ship.id + ": a running light has a sector", lamp.arc);
+        check(!hull.boxes.empty() && hull.rope > 0, ship.id + ": she has solids and ropes");
+    }
+    check(names.size() == ships->ships.size(), "no two ships share a name");
+    // A row that is wrong is named.
+    auto broken = text;
+    const auto at = broken.find("\nlead ");
+    check(at != broken.npos, "there are fairleads");
+    broken.insert(at + 6, "x");
+    const auto refused = ShipPlan::parse(broken);
+    check(!refused && refused.error().find("line") != std::string::npos, "a wrong row is refused with its number");
+    return std::move(*ships);
+}
+
+// ---- the motion
+ShipPlan::Hull hull(const char* kind, float length, float beam, float draught, float mass = 0, float gm = 0) {
+    ShipPlan::Hull h{};
+    h.kind = kind, h.length = length, h.beam = beam, h.draught = draught, h.mass = mass, h.gm = gm, h.top = .2f * length;
+    return h;
+}
+
+// The largest heave and pitch in a regular swell that comes from ahead, after the start has died out.
+glm::vec2 inSwell(const ShipPlan::Hull& h, float seconds, float height) {
+    auto m = ShipMotion::of(h);
+    const float w = glm::two_pi<float>() / seconds, k = w * w / 9.81f;
+    glm::vec2 most(0);
+    for (int i = 0; i < 9000; ++i) {
+        const float t = float(i) / 30.f;
+        m.feel([&](float ahead, float) { return .5f * height * std::cos(k * ahead + w * t); });
+        m.step(1.f / 30.f);
+        if (t > 150) most = glm::max(most, glm::abs(glm::vec2(m.at.z, glm::degrees(m.at.y))));
+    }
+    return most;
+}
+
+void motion(const ShipPlan& ships) {
+    const auto liner = hull("liner", 270, 32.2f, 7.9f, 40320, 1.96f), cat = hull("catamaran", 23.9f, 7.92f, .85f);
+    const auto big = ShipMotion::of(liner), small = ShipMotion::of(cat);
+    check(big.period.x > 15 && big.period.x < 22, "a liner rolls in some 18 s", big.period.x);
+    check(big.period.z > 6 && big.period.z < 11, "and heaves in 6 to 11 s", big.period.z);
+    check(small.period.z > 1.8f && small.period.z < 4.2f, "a catamaran of 24 m heaves in 2 to 4 s", small.period.z);
+    // A swell of 7 s is 76 m long: three waves and a half under the liner, a hill under the catamaran.
+    const auto still = inSwell(liner, 7, 1), rocked = inSwell(cat, 7, 1);
+    check(still.x < .08f && still.y < .1f, "the liner hardly stirs in a swell of 1 m", still.x);
+    check(rocked.x > .42f && rocked.x < .75f, "the catamaran rides over it", rocked.x);
+    check(rocked.y > 8 * still.y, "and pitches with it", rocked.y);
+    // In a swell as long as she is tall in the chart room of the world, 20 s, the liner goes up and down with it as well.
+    check(inSwell(liner, 22, 1).x > .3f, "only a very long swell lifts the liner", inSwell(liner, 22, 1).x);
+    for (const auto& ship : ships.ships) {
+        auto m = ShipMotion::of(ships.hullOf(ship));
+        check(m.period.x > 1.5f && m.period.x < 25 && m.period.y > 1 && m.period.z > 1, ship.id + ": periods of a ship", m.period.x);
+        // One long frame and many short ones end at the same place, and nothing grows.
+        auto one = m, many = m;
+        one.pull = many.pull = {.1f, .05f, 1};
+        one.step(3);
+        for (int i = 0; i < 300; ++i) many.step(.01f);
+        check(glm::distance(one.at, many.at) < 1e-3f, ship.id + ": a long frame changes nothing", glm::distance(one.at, many.at));
+        for (int i = 0; i < 400; ++i) one.step(1);
+        check(glm::distance(one.at, one.pull) < 1e-3f, ship.id + ": she comes to rest", glm::distance(one.at, one.pull));
+    }
+    // Her frame: the bow up and the starboard side down with positive angles, the yaw as for a boat.
+    ShipMotion m;
+    m.at = {.1f, .2f, .5f};
+    const auto pose = m.pose({10, 20}, glm::radians(90.f), 2);
+    const auto bow = glm::vec3(pose * glm::vec4(0, 0, -10, 1)), side = glm::vec3(pose * glm::vec4(10, 0, 0, 1));
+    check(std::abs(bow.x) < .3f && std::abs(bow.z - 20) < .3f && bow.y > 4, "yaw 90 looks to -X, bow up", bow.y);
+    check(side.y < 2.5f && std::abs(glm::determinant(glm::mat3(pose)) - 1) < 1e-4f, "starboard down", side.y);
+}
+
+// ---- who lies where
+void berths() {
+    ShipPlan ships;
+    ships.hulls = {hull("ferry", 67, 16, 3.3f), hull("liner", 270, 32, 7.9f)};
+    ships.ships = {{.id = "first", .name = "First", .hull = 0}, {.id = "second", .name = "Second", .hull = 0}, {.id = "big", .name = "Big", .hull = 1}};
+    using Berth = SitePlan::ShipBerth;
+    const auto berth = [](const char* name, const char* kind, float depth) {
+        return Berth{.name = name, .kind = kind, .at = {100, 2}, .bow = 0, .side = Berth::Side::Port, .aft = 50, .ahead = 50, .depth = depth};
+    };
+    const std::vector<Berth> all{berth("a", "ferry", 5), berth("b", "ferry", 5), berth("c", "ferry", 5), berth("quay", "liner", 10), berth("pool", "ferry", 3)};
+    const auto who = [&](std::string_view text, std::function<bool(const ShipPlan::Ship&)> engaged = {}) { return shipberths::arrange(ships, all, text, engaged); };
+    check(who("all") == std::vector{0, 1, -1, 2, -1}, "all berths, in order, as far as there are ships");
+    check(who("none") == std::vector{-1, -1, -1, -1, -1}, "none");
+    check(who("c,quay") == std::vector{-1, -1, 0, 2, -1}, "single berths");
+    check(who("a,c=first") == std::vector{1, -1, 0, -1, -1}, "a named sister goes first");
+    check(!who("nowhere") && !who("a=nobody") && !who("a=big") && !who("a=first,b=first") && !who("pool=first"), "what cannot be is refused");
+    check(who("all", [](const auto& s) { return s.id == "first"; }) == std::vector{1, -1, -1, 2, -1}, "a ship at anchor stays there");
+    auto pair = std::vector{berth("free", "barge", 5), berth("side", "ferry", 5), berth("own", "ferry", 5)};
+    pair[1].beside = 0;
+    check(shipberths::arrange(ships, pair, "all") == std::vector{-1, -1, 0}, "nobody lies beside a ship that is not there");
+    ships.hulls.push_back(hull("barge", 34, 10, 2));
+    ships.ships.push_back({.id = "flat", .name = "Flat", .hull = 2});
+    check(shipberths::arrange(ships, pair, "all") == std::vector{3, 0, 1} && shipberths::arrange(ships, pair, "side") == std::vector{-1, -1, -1}, "and with her there she does");
+    pair[0].apart = 2, pair[2].apart = 0;
+    check(shipberths::arrange(ships, pair, "all") == std::vector{3, 0, -1} && shipberths::arrange(ships, pair, "own,free") == std::vector{-1, -1, 0}, "two berths too close together are never both taken");
+    // Port side to at angle 0: she looks along +X of the plan, the land is at +Z... and the water on her starboard side.
+    const auto lie = all[0].lie(67, 16);
+    check(glm::distance(lie, glm::vec2(100, 10)) < 1e-3f || glm::distance(lie, glm::vec2(100, -6)) < 1e-3f, "her side lies at the fenders", lie.y);
+    auto slip = all[0];
+    slip.side = Berth::Side::Both;
+    check(slip.lie(67, 16) == slip.at, "in a slip her middle lies in the middle");
+    slip.side = Berth::Side::Bow;
+    check(glm::distance(slip.lie(67, 16), glm::vec2(66.5f, 2)) < 1e-3f, "with the bow on land the stem lies there", slip.lie(67, 16).x);
+}
+
+// ---- the lines
+void rope() {
+    for (const float d : {.02f, .048f, .072f}) {
+        const float apart = 420 * d, hang = .01f * apart, length = shiplines::cut(apart, hang, d);
+        const auto now = [&](float there) { return shiplines::sag(there, shiplines::pull(there, length, d), d); };
+        check(std::abs(now(apart) - hang) < .02f * hang, "a rope hangs as it was cut", now(apart));
+        check(now(apart + .002f * apart) < hang && now(apart - .002f * apart) > hang, "it tightens as she moves off and hangs as she comes back");
+        const float slack = now(.98f * apart);
+        check(std::abs(slack - std::sqrt(3.f * .98f * apart * (length - .98f * apart) / 8.f)) < .05f * slack, "a slack rope keeps its length", slack);
+        check(shiplines::pull(1.01f * apart, length, d) < .35f * shiplines::strength(d), "one per cent more does not break it");
+    }
+}
+
+// A quay along X with a bollard each 20 m, and a ship port or starboard side to.
+void quay(const char* kind, float length, float beam, float high, float every, int want) {
+    auto h = hull(kind, length, beam, .05f * length);
+    h.rope = length > 200 ? .072f : length > 100 ? .064f : length > 50 ? .048f : .024f;
+    for (const float side : {-1.f, 1.f})
+        for (const float end : {-1.f, 1.f}) {
+            const auto lead = [&](float x, float z, Use use) {
+                h.leads.push_back({.at = {side * x * .5f * beam, high, end * z * .5f * length}, .out = {side, 0, 0}, .side = side < 0 ? Side::Port : Side::Starboard, .use = use, .lines = 2});
+            };
+            if (length < 35)
+                lead(1, .8f, Use::Any);
+            else {
+                lead(1, .72f, Use::Spring);
+                lead(.98f, .80f, Use::Breast);
+                lead(.8f, .90f, Use::Any);
+                lead(.5f, .97f, end < 0 ? Use::Head : Use::Stern);
+                if (length > 200) lead(.3f, .985f, end < 0 ? Use::Head : Use::Stern);
+            }
+        }
+    std::vector<shiplines::Post> posts;
+    for (float x = -20.f * every; x <= 20.f * every; x += every) posts.push_back({{x, length < 35 ? 1.6f : 2.7f, -.9f}, .17f, length < 35 ? 10.f : 100.f});
+    for (const bool port : {true, false}) {
+        // The edge of the quay lies at z 0, the bollards .9 m behind it and the fenders 1.7 m in front. At yaw -90 she looks to +X.
+        const float yaw = glm::radians(port ? -90.f : 90.f);
+        shiplines::Berthed ship{.hull = h, .at = {3, 1.7f + .5f * beam}, .yaw = yaw, .port = port, .starboard = !port, .posts = posts};
+        const auto lines = shiplines::lay(ship);
+        const auto name = std::format("{} of {:.0f} m, {} side to", kind, length, port ? "port" : "starboard");
+        check(int(lines.size()) == want, name + ": lines", double(lines.size()));
+        const glm::vec2 ahead(-std::sin(yaw), -std::cos(yaw)), starboard(-ahead.y, ahead.x);
+        std::array<int, 3> at{};
+        for (const auto& line : lines) {
+            const auto lip = ship.at + line.chock.x * starboard - line.chock.z * ahead;
+            const auto a = shiplines::angle(lip, {line.eye.x, line.eye.z}, line.eye.y - line.chock.y, ahead, (port ? -1.f : 1.f) * starboard);
+            check(port == (line.chock.x < 0), name + ": from the side that lies there", line.chock.x);
+            check(a.steep < 50, name + ": not too steep", a.steep);
+            if (line.use == Use::Spring) ++at[0], check(std::abs(a.off) > 57 && (a.off < 0) == (line.chock.z < 0), name + ": a spring runs along her", a.off);
+            if (line.use == Use::Breast) ++at[1], check(std::abs(a.off) < 41, name + ": a breast line runs square", a.off);
+            if (line.use == Use::Head || line.use == Use::Stern) ++at[2], check((a.off > 0) == (line.chock.z < 0), name + ": head lines lead ahead, stern lines astern", a.off);
+            // She may go a metre up, down or off before a line breaks.
+            const float apart = glm::distance(glm::vec3(lip.x, line.chock.y, lip.y), line.eye);
+            if (std::getenv("LIST")) std::printf("%s: use %d from %.1f %.1f, %.0f m, %.0f off, %.0f steep\n", name.c_str(), int(line.use), line.chock.x, line.chock.z, a.run, a.off, a.steep);
+            check(shiplines::sag(apart, shiplines::pull(apart, line.length, h.rope), h.rope) < .02f * apart, name + ": it hangs by less than a fiftieth", apart);
+        }
+        const auto wanted = shiplines::pattern(h);
+        check(at[0] == 2 * wanted.springs && at[1] + at[2] == 2 * (wanted.breasts + wanted.ends) && at[2] >= 2 * wanted.ends, name + ": the pattern", at[0]);
+        check(std::ranges::max(ship.taken) <= 3, name + ": no more than three eyes on a bollard");
+    }
+}
+} // namespace
+
+int main() {
+    const auto ships = plan();
+    motion(ships);
+    berths();
+    rope();
+    quay("catamaran", 24, 8, 1.9f, 4, 4);
+    quay("coaster", 80, 12.8f, 6, 20, 8);
+    quay("feeder", 160, 24.5f, 9.5f, 20, 12);
+    quay("liner", 270, 32.2f, 11, 25, 16);
+    if (!failures) std::puts("ships: all checks passed");
+    return failures ? 1 : 0;
+}

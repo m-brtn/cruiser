@@ -12,15 +12,16 @@
 #if defined(QUENCH_STAGE_VERTEX)
 #include "ShoreLight.hlsli"
 
-// One card for each lamp, all in one mesh. Its corner and its code share the texture coordinates: four times the circuit and twice the
-// arc of its sector. The normal is where the lamp looks. What is dark here folds up and costs no pixel.
+// One card for each lamp, all in one mesh. Its corner and its code share the texture coordinates: four times the circuit, with the states
+// in which the lamp hangs here above it, and twice the arc of its sector. The normal is where the lamp looks. What is dark here folds up
+// and costs no pixel.
 void shipCard(inout QuenchVertexIn v, InstanceData instance) {
     if (instance.custom.z < .5) return;
     const float2 code = floor(.25 * v.uv + .5), corner = v.uv - 4. * code;
     const float3 centre = v.position - float3(.125 * corner, 0.), way = v.normal;
-    const uint circuit = uint(code.x);
+    const uint circuit = uint(code.x) & 31u;
     v.uv = corner;
-    if (!shipBurns(instance.custom.w, circuit)) {
+    if (!shipBurns(instance.custom.w, circuit) || !shipIn(instance.custom.w, uint(code.x) >> 5)) {
         v.position = centre;
         v.color.a = 0.;
         return;

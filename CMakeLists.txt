@@ -660,13 +660,18 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     add_dependencies(open_screen_tests cruiser_shared)
     add_test(NAME open_screen COMMAND open_screen_tests "${bundle_dir}/vessels")
     set(site_ground src/sections/SitePlan.cpp src/sections/SiteGround.cpp)
-    add_executable(port_site_tests tests/PortSiteTests.cpp src/sections/GreatBay.cpp ${site_ground} src/sections/BayWoods.cpp)
+    add_executable(port_site_tests tests/PortSiteTests.cpp src/sections/GreatBay.cpp ${site_ground} src/sections/BayWoods.cpp src/sections/ShipPlan.cpp)
     target_include_directories(port_site_tests PRIVATE src/sections src)
-    target_compile_definitions(port_site_tests PRIVATE ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets_src" PORT="${CRUISER_PORT}/port")
+    target_compile_definitions(port_site_tests PRIVATE ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets_src" PORT="${CRUISER_PORT}/port" SHIPS="${CRUISER_SHIPS}/ships")
     target_link_libraries(port_site_tests PRIVATE quench_render quench_physics quench_animation)
     if(EXISTS "${CRUISER_PORT}/port/port.txt")
         add_test(NAME port_site COMMAND port_site_tests)
     endif()
+    add_executable(ship_tests tests/ShipTests.cpp src/sections/ShipPlan.cpp src/sections/SitePlan.cpp)
+    target_include_directories(ship_tests PRIVATE src/sections src)
+    target_compile_definitions(ship_tests PRIVATE ASSETS="${CRUISER_SHIPS}")
+    target_link_libraries(ship_tests PRIVATE quench_render quench_physics)
+    add_test(NAME ships COMMAND ship_tests)
     add_executable(gull_flock_tests tests/GullFlockTests.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp)
     target_include_directories(gull_flock_tests PRIVATE src/sections)
     target_link_libraries(gull_flock_tests PRIVATE quench_glm)
@@ -1003,9 +1008,17 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/isles_gulls_mobile)
     set_tests_properties(isles_gull_watch isles_gull_watch_mobile isles_gulls_mobile
         PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    # Without berths for ships in the plan of the port they have nothing to look at.
+    set(ship_views)
+    if(EXISTS "${CRUISER_PORT}/port/port.txt")
+        file(STRINGS "${CRUISER_PORT}/port/port.txt" ship_berths LIMIT_COUNT 1 REGEX "^shipberth ")
+        if(ship_berths)
+            set(ship_views isles_port_ships isles_ship_contacts)
+        endif()
+    endif()
     foreach(view isles_squall isles_slam isles_glass_surge isles_glass_storm isles_free_flight isles_summits isles_traffic
                  isles_helm_chart isles_port isles_port_bed isles_port_night isles_port_horizon isles_port_contacts
-                 isles_port_mooring isles_port_chart
+                 isles_port_mooring isles_port_chart ${ship_views}
                  isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
                  isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
                  isles_daybreak isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers isles_cay_rain

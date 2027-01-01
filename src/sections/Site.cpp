@@ -279,7 +279,7 @@ void Site::draw(SceneAssets& assets, const View& view) {
     // view. A fast flyby can need the rest before the queue has drained.
     int startsLeft = 2;
     for (auto& part : parts) {
-        const bool fixed = !part.flag && !part.optics && part.call < 0;
+        const bool fixed = !part.flag && !part.optics && part.call == SitePlan::kAlways;
         if (!here(part.call)) {
             if (part.lod >= 0 || part.loading >= 0) stream(assets, part, glm::mat4(1), 1e6f);
             continue;
@@ -346,7 +346,7 @@ void Site::draw(SceneAssets& assets, const View& view) {
         if (zone.grouped() && !remote[k] && !zone.waiting) {
             stream(assets, zone.far, glm::mat4(1), 1e6f);
             for (const auto& p : parts)
-                if (p.zone == int(k) && p.lod >= 0 && !p.flag && !p.optics && p.call < 0) assets.setVisible(p.model, true);
+                if (p.zone == int(k) && p.lod >= 0 && !p.flag && !p.optics && p.call == SitePlan::kAlways) assets.setVisible(p.model, true);
             visible += zone.staged;
             zone.staged = 0;
         }
@@ -374,7 +374,7 @@ Site::Hardware Site::hardware(Hull hull) {
 std::vector<perch::Fixture> Site::fixtures() const {
     std::vector<perch::Fixture> out;
     for (const auto& part : parts) {
-        if (part.flag || part.optics || part.call >= 0) continue; // a bird finds no home on what drives away
+        if (part.flag || part.optics || part.call != SitePlan::kAlways) continue; // a bird finds no home on what drives away
         auto pose = glm::rotate(glm::translate(glm::mat4(1), part.at), part.yaw, glm::vec3(0, 1, 0));
         if (part.pitch != 0.f) pose = glm::rotate(pose, part.pitch, glm::vec3(1, 0, 0));
         out.push_back({part.name, pose});
@@ -391,6 +391,21 @@ std::vector<perch::Bulk> Site::bulks() const {
 
 // Visiting boats already have a Jolt body while another boat is at the
 // helm. Include that same box in the rail contacts and aircraft checks.
+bool meet(const Plate& a, const Plate& b, float slack) {
+    const auto axes = [](const Plate& p) {
+        const float c = std::cos(p.yaw), s = std::sin(p.yaw);
+        return std::array<glm::vec2, 2>{{{c, -s}, {s, c}}};
+    };
+    const auto mine = axes(a), theirs = axes(b);
+    const auto apart = [&](glm::vec2 n) {
+        const auto width = [&](const Plate& p, const std::array<glm::vec2, 2>& e) {
+            return p.half.x * std::abs(glm::dot(e[0], n)) + p.half.y * std::abs(glm::dot(e[1], n));
+        };
+        return std::abs(glm::dot(b.at - a.at, n)) > width(a, mine) + width(b, theirs) - slack;
+    };
+    return !apart(mine[0]) && !apart(mine[1]) && !apart(theirs[0]) && !apart(theirs[1]);
+}
+
 void Site::visitor(glm::vec2 at, float yaw, glm::vec2 half) {
     blocks.push_back({{at.x, 0, at.y}, {half.x, .68f, half.y}, 0, yaw});
 }

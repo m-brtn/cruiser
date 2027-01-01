@@ -42,11 +42,11 @@ def rooms():
             banks = [(-high[0], -low[0]), (low[0], high[0])] if row[1] == "1" else [(low[0], high[0])]
             hull["room"] = row[0], (banks, (low[1], high[1]), (low[2], high[2]))
         elif kind == "lamp" and row[0] == "saloon":
-            at, radius, beam = row[2:5], row[8], row[10:]
+            at, radius, beam = row[3:6], row[9], row[11:]
             hull["lamps"].append([float(v) for v in [*at, *beam[:3], radius, *beam[3:]]])
         elif kind == "part":
-            places = [float(v) for v in row[12:]]
-            part = row[0], [places[k:k + 4] for k in range(0, len(places), 4)]
+            places = [float(v) for v in row[14:]]
+            part = row[0], [places[k:k + 5] for k in range(0, len(places), 5)]
             (ship["parts"] if ship else hull["parts"]).append(part)
         elif kind == "ship":
             ship = {"parts": []}
@@ -113,9 +113,9 @@ def ship(parts):
     geometry, albedo, enamel = [], [], []
     for name, places in parts:
         for corners, brightness, painted in model(ASSETS / "ships" / f"{name}-lod0.glb"):
-            for x, y, z, yaw in places:
-                c, s = np.cos(yaw), np.sin(yaw)
-                turn = np.array([[c, 0, s], [0, 1, 0], [-s, 0, c]], dtype="f")
+            for x, y, z, yaw, pitch in np.array(places) * (1, 1, 1, np.pi / 180, np.pi / 180):
+                c, s, a, b = np.cos(yaw), np.sin(yaw), np.cos(pitch), np.sin(pitch)
+                turn = np.array([[c, s * b, s * a], [0, a, -b], [-s, c * b, c * a]], dtype="f")
                 geometry.append(corners @ turn.T + np.array([x, y, z], dtype="f"))
                 albedo.append(brightness)
                 enamel.append(np.full(len(corners), painted))

@@ -6,8 +6,10 @@
 //
 // Roll: 2 C B / sqrt(GM) with C = .373 + .023 B/d - .043 L/100, International Code on Intact Stability 2008, part A, 2.3.4.
 // Heave: the mass of the ship and of the water that moves with her on the stiffness of her waterplane. The added mass of a section is that
-// of half a circle on her beam, pi/8 rho B^2 (strip theory). Pitch takes some .95 of it. Damping, block coefficients and the metacentric
-// height of a ship without one are estimates.
+// of half a circle on her beam, pi/8 rho B^2 (strip theory), for each hull of a catamaran on its own. Pitch takes some .95 of it. Damping,
+// block coefficients and the metacentric height of a ship without one are estimates. Alongside, the friction of the fenders and the stretch
+// of the lines take way from her roll: some .3 of the weight that leans on a fender at half her beam is as much as two to four degrees of
+// her own stability (estimate for the ferries). A ship that lies fast therefore hardly swings up in waves of her own period.
 #include "ShipPlan.h"
 
 #include <glm/glm.hpp>
@@ -22,6 +24,7 @@ namespace demo::bay {
 struct ShipMotion {
     glm::vec3 period{10, 6, 6};           // s, of roll, pitch and heave
     glm::vec3 damping{.08f, .35f, .38f};  // of the critical one
+    static constexpr glm::vec3 held{.22f, .08f, .08f}; // and what comes to it alongside
     float length = 60, beam = 12;
     int along = 5;                        // stations from bow to stern
 
@@ -36,9 +39,10 @@ struct ShipMotion {
         m.damping.x = shape.roll;
         const float gm = h.gm > 0 ? h.gm : shape.gm * h.beam;
         const float block = h.mass > 0 ? std::clamp(h.mass / (1.025f * h.length * h.beam * h.draught), .2f, .95f) : shape.block;
-        const float plane = std::min(.95f, block + .15f); // the waterplane fills more of its box than the hull does of hers
+        // The waterplane fills more of its box than the hull does of hers.
+        const float plane = std::min(.95f, block + .15f * float(shape.hulls) * shape.width);
         const float c = .373f + .023f * h.beam / h.draught - .043f * h.length / 100.f;
-        const float added = glm::pi<float>() / 8.f * .8f * h.beam;
+        const float added = glm::pi<float>() / 8.f * .8f * h.beam * float(shape.hulls) * shape.width * shape.width;
         const float heave = glm::two_pi<float>() * std::sqrt((block * h.draught + added) / (plane * 9.81f));
         const glm::vec3 worked{2.f * c * h.beam / std::sqrt(gm), .95f * heave, heave};
         for (int k = 0; k < 3; ++k) m.period[k] = h.periods[k] > 0 ? h.periods[k] : worked[k];
@@ -62,11 +66,11 @@ struct ShipMotion {
         pull = {heel / width, lift / lever, mean / area};
     }
 
-    // The exact answer of an oscillator to a pull that holds for dt, so a long frame cannot blow it up.
-    void step(float dt) {
+    // The exact answer of an oscillator to a pull that holds for dt, so a long frame cannot blow it up. fast: she lies against fenders.
+    void step(float dt, bool fast = false) {
         if (dt <= 0) return;
         for (int k = 0; k < 3; ++k) {
-            const float w = glm::two_pi<float>() / period[k], z = damping[k], d = w * std::sqrt(1.f - z * z);
+            const float w = glm::two_pi<float>() / period[k], z = std::min(.9f, damping[k] + (fast ? held[k] : 0.f)), d = w * std::sqrt(1.f - z * z);
             const float off = at[k] - pull[k], b = (rate[k] + z * w * off) / d;
             const float fade = std::exp(-z * w * dt), c = std::cos(d * dt), s = std::sin(d * dt);
             at[k] = pull[k] + fade * (off * c + b * s);
@@ -95,11 +99,13 @@ private:
         std::string_view kind;
         float block, gm; // of the box around the hull, and the metacentric height over the beam
         float roll;      // its damping: bilge keels give a ship some .08, hard chines and a skeg a small craft twice that, two hulls far more
+        int hulls = 1;
+        float width = 1; // of one hull, over the whole beam
     };
     static Shape shapeOf(std::string_view kind) {
         constexpr Shape shapes[]{{"feeder", .66f, .045f, .08f}, {"coaster", .72f, .07f, .09f}, {"liner", .62f, .065f, .10f}, // she has fins as well
                                  {"ferry", .60f, .16f, .09f}, {"tug", .52f, .14f, .14f}, {"pilot", .42f, .24f, .2f}, {"barge", .90f, .55f, .2f},
-                                 {"landing-craft", .72f, .38f, .18f}, {"fishing-boat", .45f, .18f, .16f}, {"catamaran", .36f, .9f, .35f}};
+                                 {"landing-craft", .72f, .38f, .18f}, {"fishing-boat", .45f, .18f, .16f}, {"catamaran", .36f, .9f, .35f, 2, .3f}};
         for (const auto& s : shapes)
             if (s.kind == kind) return s;
         return {kind, .5f, .2f, .15f};

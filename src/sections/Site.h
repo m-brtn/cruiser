@@ -29,6 +29,14 @@ class PhysicsWorld;
 }
 namespace demo::bay {
 
+// A rectangle on the map, with its middle, half sizes and yaw.
+struct Plate {
+    glm::vec2 at, half;
+    float yaw;
+};
+// True if they overlap by more than the slack.
+bool meet(const Plate& a, const Plate& b, float slack);
+
 class Site {
 public:
     struct Part {
@@ -49,7 +57,7 @@ public:
         bool bent = false;
         std::string folder; // of its model, where that belongs to another place
         std::array<int, 2> marks{-1, -1}; // flashing lenses in it, the first one on the side of -X of the plan
-        int call = -1;      // what stands on a quay for a ship, and leaves with her
+        int call = SitePlan::kAlways; // what stands on a quay for a ship, and leaves with her
     };
     // In the frame of the block X points out to the sea and Z back along the plan, as the first pier of the yard lay on
     // the map. The pitch lowers its seaward end.
@@ -67,7 +75,7 @@ public:
         float gain = 0, target = 0, weight = 0, rank = 0;
         bool shadow = false;
         int mark = -1; // whose rhythm it has
-        int call = -1;
+        int call = SitePlan::kAlways;
     };
     // A lens that flashes, with a glare card of its own. All other lenses share the steady cards of one model.
     struct Mark {
@@ -122,7 +130,9 @@ public:
     std::vector<hornfield::Wall> walls;
     std::vector<char> calls; // which ships are in, by the berths of the plan
     std::vector<std::pair<int, Block>> goods; // solids of the calls. No boat reaches them, an aircraft does
-    bool here(int call) const { return call < 0 || calls[std::size_t(call)] != 0; }
+    bool here(int call) const {
+        return call == SitePlan::kAlways || (call >= 0 ? calls[std::size_t(call)] != 0 : calls[std::size_t(SitePlan::without(call))] == 0);
+    }
     glm::vec2 hub{0};                         // in the world, where the lamps are measured from
     float poolReach = 0.f, shopReach = 0.f;   // metres from there, for all lamps and for those that burn by day
 

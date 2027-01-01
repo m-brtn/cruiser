@@ -42,6 +42,7 @@ struct OrbitCamera {
     float minFovX = glm::radians(64.f); // The observer's optical zoom narrows both axes.
     bool focusFar = false;
     float clearancePitch = -1.5707963f; // View only. Preserve the player's pitch behind an obstruction.
+    float clearanceReach = 1.f;         // View only. The share of the distance that a ship behind the boat leaves.
 
     glm::vec3 eye() const;
     glm::mat4 view() const;

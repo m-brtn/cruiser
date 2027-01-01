@@ -16,12 +16,13 @@ namespace demo::shiplamps {
 
 // The first ones are seen within a sector and light nothing. The others light a deck or a room.
 enum Circuit : std::uint32_t {
-    Masthead, PortSide, StarboardSide, Stern, Towing, AnchorWhite, Signal,
+    Masthead, PortSide, StarboardSide, Stern, Towing, TowMasthead, AnchorWhite, Signal,
     Cabin, Saloon, Bridge, Passage, Step, Funnel, Deck, Cargo, Gangway, Search,
     Count
 };
-inline constexpr std::array<std::string_view, Count> names{"masthead", "port",    "starboard", "stern",  "towing", "anchor", "signal",  "cabin", "saloon",
-                                                           "bridge",   "passage", "step",      "funnel", "deck",   "cargo",  "gangway", "search"};
+inline constexpr std::array<std::string_view, Count> names{"masthead", "port",    "starboard", "stern",  "towing", "towmast", "anchor",
+                                                           "signal",   "cabin", "saloon",    "bridge", "passage", "step",   "funnel",
+                                                           "deck",     "cargo", "gangway",   "search"};
 constexpr std::uint32_t bit(Circuit c) { return 1u << std::uint32_t(c); }
 constexpr bool marks(Circuit c) { return c <= Signal; }
 
@@ -33,6 +34,10 @@ inline std::optional<Circuit> circuit(std::string_view name) {
 
 enum class State : std::uint8_t { Sea, Port, Anchor };
 constexpr std::uint8_t bit(State s) { return std::uint8_t(1u << unsigned(s)); }
+inline constexpr std::uint8_t byDay = 8, byNight = 16; // what shows at that time only: a flag, a chain of lights
+constexpr bool shows(std::uint8_t when, State state, bool night) { return (when & bit(state)) && !(when & (night ? byDay : byNight)); }
+// The state stands above the circuits in the number that the shaders read: a lamp on a crane has another place in port than at sea.
+constexpr std::uint32_t mark(State s) { return std::uint32_t(bit(s)) << Count; }
 
 constexpr std::uint32_t house = bit(Cabin) | bit(Saloon) | bit(Passage) | bit(Step) | bit(Funnel);
 constexpr std::uint32_t running = bit(Masthead) | bit(PortSide) | bit(StarboardSide) | bit(Stern);
@@ -41,9 +46,9 @@ constexpr std::uint32_t running = bit(Masthead) | bit(PortSide) | bit(StarboardS
 constexpr std::uint32_t burning(State state, bool night) {
     if (!night) return 0;
     switch (state) {
-    case State::Sea: return house | running;
-    case State::Port: return house | bit(Bridge) | bit(Deck) | bit(Cargo) | bit(Gangway);
-    case State::Anchor: return house | bit(Bridge) | bit(Deck) | bit(AnchorWhite);
+    case State::Sea: return mark(state) | house | running;
+    case State::Port: return mark(state) | house | bit(Bridge) | bit(Deck) | bit(Cargo) | bit(Gangway);
+    case State::Anchor: return mark(state) | house | bit(Bridge) | bit(Deck) | bit(AnchorWhite);
     }
     return 0;
 }

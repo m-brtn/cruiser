@@ -835,7 +835,7 @@ public:
                 return m_yard.finish(material, moving ? yardRig : yard, aggregate);
             }
             if (m_docks.finish(path, material, port, yardRig)) return;
-            if (m_ships.finish(path, material)) return;
+            if (m_ships.finish(path, material, yardRig)) return;
             if (surface && path.starts_with("vessels/jet-190-hull-") &&
                 (material.name == "Cruiser / Bluefin" || material.name == "Cruiser / Gelcoat")) {
                 material.surface = surface;
@@ -3585,6 +3585,7 @@ public:
 
     void clearSpitFloor() {
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
+        camera.clearanceReach = 1;
         const auto floor = [&](const glm::vec3& p) {
             return m_chart.sounding({p.x, p.z}).value_or(-5.f) + .21f;
         };
@@ -3733,7 +3734,6 @@ public:
         if (m_isles) {
             if (m_survey) {
                 if (auto r = raiseBay(c, s); !r) return r;
-                if (auto r = m_ships.load(s, *m_scans, c.ships); !r) return r;
                 Slices::breathe();
                 if (auto r = buildYardFleet(s, c.sand); !r) return r;
             }
@@ -3769,6 +3769,7 @@ public:
         m_pressedPads.fill(false);
         camera.pitch = std::max(camera.pitch, camera.clearancePitch);
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
+        camera.clearanceReach = 1;
         camera.up = {0, 1, 0};
         camera.distance = 5.f;
         camera.focusFar = true;
@@ -3914,6 +3915,7 @@ public:
         eye.yaw = -glm::radians(v[3]);
         eye.pitch = -glm::radians(v[4]);
         eye.clearancePitch = OrbitCamera{}.clearancePitch;
+        eye.clearanceReach = 1;
         eye.fovY = glm::radians(v.size() > 5 ? v[5] : 50.f);
         eye.target = {0, 0, 0};
         eye.target = glm::vec3(v[0], m_desc.level + v[1], v[2]) - eye.eye();
@@ -4051,6 +4053,9 @@ public:
         if (auto r = m_bay->init(c.bay, m_bayPatterns->texture(), bayView(c)); !r) return r;
         m_summits.load(*m_scans, m_desc.level);
         Slices::breathe();
+        if (auto r = m_ships.load(s, *m_scans, c.ships); !r) return r;
+        if (auto* port = m_docks.find("port")) m_ships.dock(*m_scans, *port, "all");
+        Slices::breathe();
         const auto plants = bay::Flora::load(*m_survey);
         if (!plants) return {};
         Slices::breathe();
@@ -4090,6 +4095,8 @@ public:
         const auto stations = bay::Summits::fixtures();
         built.insert(built.end(), stations.begin(), stations.end());
         auto bulks = m_yard.bulks();
+        const auto ships = m_ships.bulks();
+        bulks.insert(bulks.end(), ships.begin(), ships.end());
         for (const auto& place : m_docks.all()) {
             const auto fixtures = place.site().fixtures();
             built.insert(built.end(), fixtures.begin(), fixtures.end());
@@ -4193,9 +4200,12 @@ public:
                 view.depthSlots -= site.shadowPools;
             }
             const bay::Ships::View ships{.eye = eye, .target = camera.target, .level = m_desc.level, .pixelScale = bayView(c).pixelScale,
-                                         .night = m_lampsOn, .dt = dt, .cut = cameraCut, .lampSlots = view.lampSlots, .mapped = view.depthSlots < slots};
+                                         .night = m_lampsOn, .dt = dt, .wind = [this](glm::vec3 p) { return windAt(p); }, .cut = cameraCut,
+                                         .lampSlots = view.lampSlots, .mapped = view.depthSlots < slots};
             m_ships.update(*m_scans, ships, [this](glm::vec2 p) { return waterAt(p); });
             m_ships.light(*m_scene, ships);
+            const auto [model, pivot] = m_yard.rope();
+            m_ships.rig(*m_scans, {model, pivot}, ships);
         }
         if (m_bayStands) m_bayStands->update(bayView(c), m_weather, fresher, dt);
         if (m_bayWoods) {
@@ -4757,7 +4767,10 @@ public:
         }
         for (const auto& ship : m_ships.all()) {
             ++slot;
-            if (ship.present) contact(ship.at, -glm::degrees(ship.yaw), Kind::Ship, ship.name(), 7.f);
+            if (!ship.present) continue;
+            // From close by her name hangs over her side, from across the bay over her funnel.
+            contact(ship.at, -glm::degrees(ship.yaw), Kind::Ship, ship.name(), std::min(.2f * ship.hull->length, 4.f + .05f * glm::distance(own, ship.at)));
+            m_contacts.back().half = .5f * glm::vec2(ship.hull->beam, ship.hull->length);
         }
         if (m_survey || !m_isles)
             contact({m_lightBase.x, m_lightBase.z}, 0, Kind::Light, "Lighthouse",
@@ -5539,6 +5552,7 @@ public:
         floatThings();
         updateBeacon();
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
+        camera.clearanceReach = 1;
         if (m_riderView && capsized()) chaseView();
         if (m_transfer.active()) camera = m_lastView;
         if (m_harbour && !flying() && !solo()) {
@@ -5591,6 +5605,7 @@ public:
             m_stand->body.apply(m_stand->mount, eye, m_boat.transform, {m_stand->heading, 0.f});
             eye.fovY = m_stand->field;
             eye.clearancePitch = OrbitCamera{}.clearancePitch;
+            eye.clearanceReach = 1;
             m_drone = eye;
         }
         if (m_drone) camera = *m_drone;
@@ -8000,6 +8015,7 @@ public:
         if (name == "helm_hud") return m_helmHud;
         if (name == "instrument_detail") return m_detailHud;
         if (name == "helm") return m_helm || manualStrategy();
+        if (name == "camera_reach") return camera.clearanceReach;
         if (name == "camera_lift") return double(glm::degrees(std::max(0.f, camera.clearancePitch - camera.pitch)));
         if (name == "boat_speed") return double(m_boatSpeed);
         if (name == "boat_wet") return double(coatOf(aboard()).wet);
@@ -8189,6 +8205,11 @@ public:
             m_corals.enabled = *flag;
             return true;
         }
+        if (m_survey && name == "ships") {
+            auto* port = m_docks.find("port");
+            return port && m_ships.dock(*m_scans, *port, value, playersBoats());
+        }
+        if (m_survey && name.starts_with("ship_")) return m_ships.set(*m_scans, name, value);
         if (name == "helm_light" && m_menu) return m_menu->setLight(value);
         if (name == "helm_textures" && m_menu) return m_menu->setTextures(value);
         if (name == "helm_filter" && m_menu) return m_menu->setFilter(value);
@@ -9654,7 +9675,7 @@ private:
                     targets.add(b.at);
         for (const auto& shipAtPier : m_yardSport)
             if (shipAtPier.rise == 0) targets.add(shipAtPier.boat.position);
-        m_ships.each([&](const auto& s) { targets.add(s.at); });
+        m_ships.each([&](const auto& s) { targets.add({s.at, .5f * glm::vec2(s.hull->beam, s.hull->length), s.yaw}); });
         if (!display.chart(
                 *m_scene, at, m_desc.level, [this](glm::vec2 p) { return bottomAt(p); }, targets, m_wharves,
                 sectionTime))
@@ -11774,6 +11795,17 @@ private:
         for (const auto& [cell, top] : tops) m_quaySamples.emplace_back(cell.first + 0.5f, top, cell.second + 0.5f);
     }
 
+    // The side of a ship between the boat and the eye: the camera comes up close at once and draws back at leisure.
+    float m_shipRoom = 1;
+    void clearShips(float dt) {
+        if (!m_survey) return;
+        camera.clearanceReach = 1;
+        const float share = m_ships.free(camera.target, camera.eye(), .45f);
+        const float want = share < 1 ? std::max(.12f, share) : 1.f;
+        m_shipRoom = cameraCut ? want : glm::mix(m_shipRoom, want, 1.f - std::exp(-dt * (want < m_shipRoom ? 16.f : 1.6f)));
+        camera.clearanceReach = m_shipRoom;
+    }
+
     void clearQuay() {
         const glm::vec2 axis(std::sin(camera.yaw), std::cos(camera.yaw));
         const glm::vec2 side(axis.y, -axis.x);
@@ -12236,6 +12268,7 @@ private:
         camera.target = {look.x, glm::mix(camera.target.y, m_desc.level + helmHeight() + m_boat.height, blend(3.2f)),
                          look.y};
         clearQuay();
+        clearShips(dt);
         m_lastView = camera;
     }
 
@@ -12276,6 +12309,15 @@ private:
     }
     bool madeFast() const { return m_survey && m_harbour && m_sail && m_madeFast[aboard()].has_value(); }
 
+    // Where the boats of the player lie, the one at hand too: no ship comes to a berth that is taken.
+    std::vector<bay::Plate> playersBoats() const {
+        std::vector<bay::Plate> boats;
+        if (m_harbour)
+            for (const auto& b : m_moorings) boats.push_back({b.at, b.solid(), glm::radians(b.yaw)});
+        if (m_sail) boats.push_back({m_boat.position, {m_boat.halfWidth, m_boat.halfLength}, m_boat.yaw});
+        return boats;
+    }
+
     std::optional<harbour::Berth> berthAlongside() const {
         if (!m_survey || !m_harbour || !m_sail || flying() || madeFast() || capsized()) return {};
         auto berth = home(aboard());
@@ -12290,6 +12332,7 @@ private:
         berth.at = place ? place->at : *target;
         berth.yaw = place ? place->yaw : std::copysign(90.f, std::sin(m_boat.yaw));
         berth.alongside = envelope;
+        if (m_ships.covers({berth.at, envelope, glm::radians(berth.yaw)})) return {};
         if (!solo() && !harbour::clearToMoor(berth, homes(), m_moorings)) return {};
         return berth;
     }
@@ -13164,6 +13207,7 @@ private:
         leaveDrive();
         if (flying()) leaveFlight();
         camera.clearancePitch = OrbitCamera{}.clearancePitch;
+        camera.clearanceReach = 1;
         m_menu->open = false;
         m_helm = false;
         m_keyOff = m_coldBoarding = false;

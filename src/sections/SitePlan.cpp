@@ -83,7 +83,7 @@ glm::vec2 SitePlan::ShipBerth::lie(float length, float beam) const {
 quench::Result<SitePlan> SitePlan::parse(std::string_view text) {
     SitePlan plan;
     bool placed = false;
-    int call = -1;
+    int call = kAlways;
     std::istringstream input{std::string(text)};
     int number = 0;
     for (std::string row; std::getline(input, row);) {
@@ -162,23 +162,42 @@ quench::Result<SitePlan> SitePlan::parse(std::string_view text) {
             constexpr std::array<std::string_view, 4> sides{"port", "starboard", "both", "bow"};
             std::string side, deck;
             if (!(line >> b.name >> b.kind >> b.at >> b.bow >> side >> b.aft >> b.ahead >> deck >> b.depth >> b.fast >> b.sails) ||
-                b.ahead <= b.aft || b.depth <= 0 || b.fast < 0 || b.sails < 0)
+                b.aft + b.ahead <= 0 || b.depth <= 0 || b.fast < 0 || b.sails < 0)
                 return wrong("not a berth of a ship");
             const auto which = std::ranges::find(sides, side);
             if (which == sides.end()) return wrong("not a side of a ship");
             b.side = ShipBerth::Side(which - sides.begin());
-            if (deck != "-") {
-                std::istringstream height(deck);
-                float h = 0;
-                if (!(height >> h)) return wrong("not the height of a deck");
+            std::istringstream height(deck);
+            if (float h = 0; height >> h)
                 b.deck = h;
+            else {
+                const auto other = std::ranges::find(plan.shipBerths.begin(), plan.shipBerths.end() - 1, deck, &ShipBerth::name);
+                if (other == plan.shipBerths.end() - 1) return wrong("neither the height of a deck nor an earlier berth");
+                b.beside = int(other - plan.shipBerths.begin());
+            }
+        } else if (kind == "apart") {
+            std::array<std::string, 2> names;
+            std::array<int, 2> which{};
+            line >> names[0] >> names[1];
+            for (std::size_t i = 0; i < 2; ++i) {
+                const auto at = std::ranges::find(plan.shipBerths, names[i], &ShipBerth::name);
+                if (at == plan.shipBerths.end()) return wrong("no ship berths there");
+                which[i] = int(at - plan.shipBerths.begin());
+            }
+            if (which[0] == which[1]) return wrong("one berth twice");
+            for (std::size_t i = 0; i < 2; ++i) {
+                auto& b = plan.shipBerths[std::size_t(which[i])];
+                if (b.apart >= 0) return wrong("a berth has one such neighbour");
+                b.apart = which[1 - i];
             }
         } else if (kind == "call") {
             std::string name;
             line >> name;
-            const auto berth = std::ranges::find(plan.shipBerths, name, &ShipBerth::name);
+            const bool empty = name.starts_with('!');
+            const auto berth = std::ranges::find(plan.shipBerths, name.substr(empty ? 1 : 0), &ShipBerth::name);
             if (name != "-" && berth == plan.shipBerths.end()) return wrong("no ship berths there");
-            call = name == "-" ? -1 : int(berth - plan.shipBerths.begin());
+            const int index = int(berth - plan.shipBerths.begin());
+            call = name == "-" ? kAlways : empty ? without(index) : index;
         } else if (kind == "relief") {
             float scale = 0;
             std::string name;

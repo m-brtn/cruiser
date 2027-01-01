@@ -574,21 +574,20 @@ anchor under the shore, all three in the head of the west arm:
 
 #### Work for the test version
 
-- [ ] **Import the ships.** Bring in the three sisters from Saltwind with all four levels, their lettering and lamps. The sisters share their meshes.
-- [ ] **Move them.** Keep the routes in one place in the code with a timetable. Try the plane model of [AtAnchor.h](src/sections/AtAnchor.h) with
+- [x] **Import the ships.** The three sisters with all four levels, their lettering and lamps. [One importer](README.md#large-ships) takes any number of packs, and sisters share their meshes.
+- [ ] **Move them.** [Ships](src/sections/Ships.h) already carries a ship from her pose alone, and `set ship_speed` lets one run straight on. Still missing: steering, way and drift. Keep the routes in
+  one place with a timetable. Try the plane model of [AtAnchor.h](src/sections/AtAnchor.h) with
   `BoatDynamics` and `HullWind` on these two hulls first. Heave, pitch and roll come from the waves. Far from the camera the place on the
   timetable is enough.
-- [ ] **Running lights.** [TrafficLights.h](src/sections/TrafficLights.h) and the lamp list know only the lights of a ship at anchor. Add the sidelights,
-  masthead lights and stern light that the Saltwind models have, with their sectors. Under way the anchor lights are off.
+- [x] **Running lights.** Sidelights, masthead lights and stern light with their sectors, switched by the state of the ship. Under way the anchor lights are off.
   Follow [the rules for distant lights](AGENTS.md#distant-lights-on-buildings-and-ships).
-- [ ] **Collisions.** The contact boxes of the anchored ships are fixed in `Yard::load`. The new ones move with the hull and carry its speed.
+- [ ] **Collisions.** The contact boxes move with the hull and carry its speed.
   The player's boat takes the whole blow and the ship keeps her course.
 - [ ] **Wakes.** While a second hull moves anywhere, Quench no longer keeps its wake map with the player's boat (`simulateWakes` in
   `src/render/Water.cpp`). The boat would lose part of her own wake because of a ferry across the bay. Change Quench so that the game names the hull to
   follow. At the least hand over the wake of a ship only when it is near enough to be seen. The map is 128 m wide, so check how much of a
   ferry's wake fits.
-- [ ] **Chart, radar and labels.** Show the ships where they are, with their names. Today both the contacts and the helm displays read the fixed
-  places in `Yard::roadstead`.
+- [x] **Chart, radar and labels.** They show the ships where they are, with their names and as long as they are.
 - [ ] **Departure and change of boat.** `clearDeparture` knows only the anchored ships. Do not let the player start in the path of a moving one.
 - [ ] **A switch for scenarios.** Turn the traffic off, or set it to a given minute. The existing scenarios and benchmarks of the bay have to stay
   repeatable.
@@ -621,7 +620,11 @@ ferry slips, a pier for small boats and the first streets behind them. There is 
 - [x] **More than one place from a plan.** The code takes the breakwaters of the yard as a second one.
 - [ ] **Install the harbour of the yard.** Its plan needs the two `flash` rows of its heads and cleats at the guest landing. Give `isles_yard_mooring` and the
   other routes past the yard the new entrance: `yard_min_depth` measures the old approach, which the main arm now crosses.
-- [ ] **Ships at the berths**, together with [the traffic](#traffic-in-great-bay).
+- [x] **Ships at the berths.** [Every large ship](README.md#large-ships) is a vessel that lies at a berth of the plan, with lines, lamps and what stands on the quay for her.
+- [ ] **Install the ships of the port** from Saltwind: the container ships, the tugs, the liners and the coasters, with the berths of the plan.
+- [ ] **Lines between ships.** A tug beside the barge has none, because nobody knows the bitts of the barge yet.
+- [ ] **Gear that works.** Cranes, ramps, bow doors and launches have joints in Saltwind's packs. In the game they stand in one place for each state.
+- [ ] **Spray against a wall.** Rain, spray and the water off a bow pass through quays and ships.
 
 ### The north of Great Bay
 

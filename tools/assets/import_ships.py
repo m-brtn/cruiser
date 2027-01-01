@@ -2,8 +2,10 @@
 
     python3 -B tools/assets/import_ships.py [../saltmarsh/Library/packs/bay-traffic ...] [--check]
 
-A pack holds ships if a file ships.json lies beside its index.json. bay-traffic is older than that file, and HULLS below says
-what it does not. Any number of packs or folders of packs can be named. Without one it is bay-traffic, which the game installs.
+A pack holds ships if a file ships.json lies beside its index.json. Two kinds of packs say it in words of their own, and the importer
+translates: bay-traffic is older than that file (HULLS below), the packs saltbay-ships-* have the tables `ships` and `rig` in their index
+(from_tables). Any number of packs or folders of packs can be named.
+Without one it is bay-traffic, which the game installs.
 --packs and --dest try out others without touching the installed ones: configure the game with -DCRUISER_SHIPS=<the folder
 above --dest>. --dry looks at the packs and writes nothing. --check compares the installed files.
 
@@ -22,10 +24,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 STATES = ("sea", "port", "anchor")
-# In the order of src/sections/ShipLamps.h. The first seven are seen within a sector, the others throw light.
-CIRCUITS = ["masthead", "port", "starboard", "stern", "towing", "anchor", "signal", "cabin", "saloon", "bridge", "passage", "step", "funnel",
-            "deck", "cargo", "gangway", "search"]
-ROUND = CIRCUITS[:7]
+# In the order of src/sections/ShipLamps.h. Up to `signal` they are seen within a sector, the others throw light.
+CIRCUITS = ["masthead", "port", "starboard", "stern", "towing", "towmast", "anchor", "signal", "cabin", "saloon", "bridge", "passage", "step",
+            "funnel", "deck", "cargo", "gangway", "search"]
+ROUND = CIRCUITS[:CIRCUITS.index("signal") + 1]
 SIDES, USES = {"port", "starboard", "bow", "stern"}, {"head", "breast", "spring", "stern", "any"}
 KINDS = {"feeder", "coaster", "liner", "ferry", "catamaran", "tug", "pilot", "barge", "landing craft", "fishing boat", "boat"}
 
@@ -68,35 +70,61 @@ class Pack:
             if file.readline(80).startswith(b"version https://git-lfs.github.com/spec/"):
                 raise SystemExit(f"{self.data} is a Git LFS pointer. Run git lfs pull in Saltwind")
         self.file = self.data.open("rb")
+        self.keys = {}
 
     def read(self, slice_):
         self.file.seek(slice_[0])
         return self.file.read(slice_[1])
+
+    def key(self, lods):
+        """The same for two slices that hold the same, wherever they stand in the pack."""
+        text = json.dumps([lods and {k: lods[k] for k in ("v", "rgb", "i") if k in lods} for lods in lods])
+        if text not in self.keys:
+            total = hashlib.sha256()
+            for cut in lods:
+                for k in ("v", "rgb", "i") if cut else ():
+                    total.update(self.read(cut[k]) if k in cut else b"-")
+                total.update(b"|")
+            self.keys[text] = total.hexdigest()
+        return self.keys[text]
 
 
 LENS = -1  # all lenses of a model make one finish
 
 
 class Model:
-    """Slices of a pack that the game draws as one: (number of the finish, one cut for each level)."""
+    """Slices of a pack that the game draws as one: (number of the finish, one cut for each level). `lights` are its lamps if the
+    finishes of the lenses do not say them."""
 
-    def __init__(self, pack, slices):
-        self.pack, self.slices = pack, slices
+    def __init__(self, pack, slices, lights=None):
+        self.pack, self.slices, self.lights = pack, slices, lights or {}
 
     def finish(self, material):
         """Lenses are told apart by their texture coordinates and not by nine finishes, each with a draw call of its own."""
         entry = self.pack.index["materials"][material]
-        return LENS if entry.get("extras", {}).get("lenses") and "Texture" not in json.dumps(entry.get("pbrMetallicRoughness", {})) else material
+        plain = "Texture" not in json.dumps(entry.get("pbrMetallicRoughness", {}))
+        return LENS if plain and (entry.get("extras", {}).get("lenses") or entry["name"].lower().endswith("lens")) else material
+
+    def cuts(self, lod):
+        """(number of the finish, cut, how it stands in the model: None, or the model that it belongs to, its place, tint and number)."""
+        return [(m, lods[lod], None) for m, lods in self.slices if lods[lod]]
 
     @staticmethod
-    def of(pack, members):
-        return Model(pack, [(p["material"], p["lods"]) for member in members for p in pack.index["meshes"][member]])
+    def of(pack, members, lights=None):
+        return Model(pack, [(p["material"], p["lods"]) for member in members for p in pack.index["meshes"][member]], lights)
+
+    def rows(self):
+        """What two models share is found by these."""
+        return {(m, self.pack.key(lods)) for m, lods in self.slices}
+
+    def only(self, rows, wanted):
+        return Model(self.pack, [s for s in self.slices if ((s[0], self.pack.key(s[1])) in rows) == wanted], self.lights if wanted else None)
 
     def finishes(self, lod):
-        return sorted({self.finish(m) for m, lods in self.slices if lods[lod]})
+        return sorted({self.finish(m) for m, _, _ in self.cuts(lod)})
 
     def triangles(self, lod):
-        return sum(lods[lod]["i"][1] // 12 for _, lods in self.slices if lods[lod])
+        return sum(c["i"][1] // 12 for _, c, _ in self.cuts(lod))
 
     def bounds(self):
         cuts = [lods[lod] for _, lods in self.slices for lod in range(4) if lods[lod]]
@@ -104,12 +132,30 @@ class Model:
 
     def lamps(self):
         """The lenses of its finishes, in its own frame."""
-        found = {}
+        found = {name: self.named(lamp) for name, lamp in self.lights.items()}
         for material, _ in self.slices:
             extras = self.pack.index["materials"][material].get("extras", {})
             for name, lamp in extras.get("lenses", {}).items():
-                found[name] = dict(lamp, circuit=lamp.get("circuit", extras.get("circuit")))
+                found[name] = self.named(dict(lamp, circuit=lamp.get("circuit", extras.get("circuit"))))
         return [found[name] for name in sorted(found)]
+
+    @staticmethod
+    def named(lamp):
+        return dict(lamp, circuit={"towing masthead": "towmast", "long tow masthead": "signal", "searchlight": "search"}.get(lamp["circuit"], lamp["circuit"]))
+
+    def coded(self, material, vertices):
+        """The circuit, the sector and the bearing of its middle in place of the texture coordinates (ships.hlsl)."""
+        entry, values = self.pack.index["materials"][material], array("f", vertices)
+        extras = entry.get("extras", {})
+        # A finish that is named for its circuit tells two lamps apart that stand side by side.
+        own = self.named(dict(circuit=extras.get("circuit") or entry["name"].split("/")[-1].strip().lower().removesuffix("lens").strip()))["circuit"]
+        lenses = [self.named(dict(l, circuit=l.get("circuit", own))) for l in (extras.get("lenses") or self.lights).values()]
+        lenses = [l for l in lenses if l["circuit"] == own] or lenses or [dict(circuit=own, position=(0, 0, 0))]
+        for at in range(0, len(values), 8):
+            lens = min(lenses, key=lambda l: math.dist(l["position"], values[at:at + 3]))
+            values[at + 6] = CIRCUITS.index(lens["circuit"]) + lens.get("arc", 360) / 400
+            values[at + 7] = lens.get("bearing", 0)
+        return values.tobytes()
 
     def glb(self, name, lod, publish):
         """One primitive for each finish, so that the gear of a hull costs no draw call of its own. The maps lie beside the file."""
@@ -139,15 +185,6 @@ class Model:
                 doc["textures"].append(dict(source=len(doc["images"]) - 1))
                 maps[image["name"]] = len(doc["textures"]) - 1
             return maps[image["name"]]
-
-        def coded(material, vertices):
-            """The circuit, the sector and the bearing of its middle in place of the texture coordinates (ships.hlsl)."""
-            extras, values = index["materials"][material]["extras"], array("f", vertices)
-            for at in range(0, len(values), 8):
-                lens = min(extras["lenses"].values(), key=lambda l: math.dist(l["position"], values[at:at + 3]))
-                values[at + 6] = CIRCUITS.index(lens.get("circuit", extras.get("circuit"))) + lens.get("arc", 360) / 400
-                values[at + 7] = lens.get("bearing", 0)
-            return values.tobytes()
 
         def lettered(entry):
             return any(word in entry["name"] for word in ("Livery", "Lettering", "Names", "Print", "Sign", "Marks", "Flag", "flag"))
@@ -181,20 +218,25 @@ class Model:
             return len(doc["materials"]) - 1
 
         for number in self.finishes(lod):
-            cuts = [(m, lods[lod]) for m, lods in self.slices if self.finish(m) == number and lods[lod]]
-            coloured = any("rgb" in c for _, c in cuts)
-            vertices, colours, indices, count = bytearray(), bytearray(), array("I"), 0
-            for material, c in cuts:
+            cuts = [c for c in self.cuts(lod) if self.finish(c[0]) == number]
+            coloured = any("rgb" in c or how and how[2] for _, c, how in cuts)
+            vertices, colours, indices, count, low, high = bytearray(), bytearray(), array("I"), 0, [math.inf] * 3, [-math.inf] * 3
+            for material, c, how in cuts:
                 here = c["v"][1] // 32
-                vertices += coded(material, pack.read(c["v"])) if number == LENS else pack.read(c["v"])
-                if coloured:
-                    colours += pack.read(c["rgb"]) if "rgb" in c else array("f", [1.0]) * (3 * here)
+                raw = (how[0] if how else self).coded(material, pack.read(c["v"])) if number == LENS else pack.read(c["v"])
+                rgb = (pack.read(c["rgb"]) if "rgb" in c else array("f", [1.0]) * (3 * here)) if coloured else b""
+                lo, hi = c["lo"], c["hi"]
+                if how:
+                    raw, lo, hi = placed(raw, how[1], lo, hi)
+                    rgb = painted(rgb, how[2], how[3] if index["materials"][material]["name"].lower().endswith("window") else 0)
+                low, high = [min(a, b) for a, b in zip(low, lo)], [max(a, b) for a, b in zip(high, hi)]
+                vertices += raw
+                colours += rgb
                 corners = array("I", pack.read(c["i"]))
                 indices.extend(corners if not count else array("I", [i + count for i in corners]))
                 count += here
             v = view(bytes(vertices), 34962, 32)
-            attributes = dict(POSITION=accessor(v, 0, count, "VEC3", min=[min(c["lo"][k] for _, c in cuts) for k in range(3)],
-                                                max=[max(c["hi"][k] for _, c in cuts) for k in range(3)]),
+            attributes = dict(POSITION=accessor(v, 0, count, "VEC3", min=low, max=high),
                               NORMAL=accessor(v, 12, count, "VEC3"), TEXCOORD_0=accessor(v, 24, count, "VEC2"))
             if coloured:
                 attributes["COLOR_0"] = accessor(view(bytes(colours), 34962), 0, count, "VEC3")
@@ -212,6 +254,66 @@ class Model:
                 + struct.pack("<I4s", len(body), b"BIN\0") + bytes(body))
 
 
+def turned(place):
+    """How a model lies at its place, as rows of a matrix: tipped about X first, then turned about Y."""
+    c, s = math.cos(math.radians(place[3])), math.sin(math.radians(place[3]))
+    a, b = math.cos(math.radians(place[4])), math.sin(math.radians(place[4]))
+    return (c, s * b, s * a), (0, a, -b), (-s, c * b, c * a)
+
+
+def placed(raw, place, low, high):
+    if not any(place):
+        return raw, low, high
+    values, m = array("f", raw), turned(place)
+    low, high = [math.inf] * 3, [-math.inf] * 3
+    for at in range(0, len(values), 8):
+        for first, shift in ((at, place), (at + 3, (0, 0, 0))):
+            x, y, z = values[first:first + 3]
+            for k in range(3):
+                values[first + k] = m[k][0] * x + m[k][1] * y + m[k][2] * z + shift[k]
+        low, high = [min(a, b) for a, b in zip(low, values[at:at + 3])], [max(a, b) for a, b in zip(high, values[at:at + 3])]
+    return values.tobytes(), low, high
+
+
+def painted(raw, tint, number):
+    """The tint of a place, and for the panes of rooms its number, as the vertex colours have them."""
+    if not raw or not tint and not number:
+        return raw
+    values = array("f", raw)
+    for at in range(0, len(values), 3):
+        for k in range(3) if tint else ():
+            values[at + k] *= tint[k]
+        values[at + 2] = (values[at + 2] + .618034 * number) % 1 if number else values[at + 2]
+    return values.tobytes()
+
+
+class Joined(Model):
+    """All of a ship that keeps still, from afar: levels 2 and 3 of her own models in one, so that she costs one draw call for each finish
+    and not one for each part. No triangle is new. A model that her maker made for her from afar takes over at level 2."""
+
+    def __init__(self, pack, members, last):
+        super().__init__(pack, [])
+        self.members, self.last = members, last  # (model, place, tint, number)
+
+    def cuts(self, lod):
+        if lod > 1:
+            return self.last.cuts(3 * (lod - 2)) if self.last else []
+        out = []
+        for model, place, tint, number in self.members:
+            out += [(m, c, (model, place, tint, number)) for m, c, _ in model.cuts(min(lod + 2, 3))]
+        return out
+
+    def bounds(self):
+        low, high = [math.inf] * 3, [-math.inf] * 3
+        for model, place, _, _ in self.members:
+            (a, b), m = model.bounds(), turned(place)
+            middle, half = [(u + v) / 2 for u, v in zip(a, b)], [(v - u) / 2 for u, v in zip(a, b)]
+            for k in range(3):
+                at, reach = sum(m[k][i] * middle[i] for i in range(3)) + place[k], sum(abs(m[k][i]) * half[i] for i in range(3))
+                low[k], high[k] = min(low[k], at - reach), max(high[k], at + reach)
+        return low, high
+
+
 def digits(v):
     return f"{round(float(v), 5) or 0:.8g}"
 
@@ -221,12 +323,12 @@ def numbers(values):
 
 
 def letters(when, fault, what):
-    """The states as s, p and a."""
+    """The states as s, p and a, with d for what shows by day only and n for what shows at night."""
     when = STATES if when is None else when
-    if not when or any(w not in STATES for w in when):
-        fault(f"{what}: `when` holds {when}, wanted any of {', '.join(STATES)}")
+    if not when or any(w not in (*STATES, "day", "night") for w in when):
+        fault(f"{what}: `when` holds {when}, wanted any of {', '.join(STATES)}, with day or night")
         return "spa"
-    return "".join(s[0] for s in STATES if s in when)
+    return ("".join(s[0] for s in STATES if s in when) or "spa") + "".join(t[0] for t in ("day", "night") if t in when)
 
 
 def linear(srgb):
@@ -241,6 +343,136 @@ def spread_by_size(largest):
     return [round(d * detail, 1) for d in (27, 95, 310)]
 
 
+def slug(name):
+    return "-".join(name.lower().replace("/", " ").split())
+
+
+# ---- packs that say it in words of their own
+
+def box_along(axes, half):
+    """A beam that lies at any angle, as a box whose Z runs along it. What it turns about itself is lost: it is as high as wide."""
+    (x, y, z), (a, b, c) = axes[0], half
+    return dict(size=[2 * c, 2 * b, 2 * a], yaw=math.degrees(math.atan2(x, z)), pitch=-math.degrees(math.asin(max(-1, min(1, y)))))
+
+
+def over_the_bulwark(pack, members, at):
+    """Where a line from the bitts at a place leaves her: on the capping of the bulwark abreast of them."""
+    hand, near = math.copysign(1, at[0]), []
+    for slices in (pack.index["meshes"][m] for m in members):
+        for lods in (s["lods"][0] for s in slices if s["lods"][0]):
+            v = array("f", pack.read(lods["v"]))
+            near += [(hand * v[k], v[k + 1]) for k in range(0, len(v), 8) if abs(v[k + 2] - at[2]) < .5 and at[1] < v[k + 1] < at[1] + 2]
+    wide = max(x for x, _ in near)
+    x, y = max((n for n in near if n[0] > wide - .8), key=lambda n: n[1])
+    return [hand * (x + .02), y + .02, at[2]]
+
+
+def sections(pack, members):
+    """A long ship in the pieces that her maker cut her into, so that her stern is a coarse one while the eye stands at her bow. What is no
+    piece goes with the one that it stands on."""
+    spans = {}
+    for member in members:
+        boxes = [c for p in pack.index["meshes"][member] for c in p["lods"] if c]
+        spans[member] = min(c["lo"][2] for c in boxes), max(c["hi"][2] for c in boxes)
+    cuts = {}
+    for member in members:
+        word = next((w for w in ("fore", "middle", "aft") if w in member.split("-")), None)
+        if word:
+            low, high = cuts.get(word, (math.inf, -math.inf))
+            cuts[word] = min(low, spans[member][0]), max(high, spans[member][1])
+    if len(cuts) < 2:
+        return {"": members}
+    out = {word: [] for word in cuts}
+    for member in members:
+        at = sum(spans[member]) / 2
+        out[min(cuts, key=lambda w: (w not in member.split("-"), max(cuts[w][0] - at, at - cuts[w][1], 0), abs(sum(cuts[w]) / 2 - at)))].append(member)
+    return out
+
+
+def from_tables(pack, catalog):
+    """The packs saltbay-ships-*. Each ship has an entry of the catalogue at sea and one in port. What both have is her hull. What only
+    one has is stowed for sea or works in port: she lies at anchor as she sails, with her fins folded."""
+    out = {}
+    for table, data in pack.index["ships"].items():
+        entries = {}
+        for e in catalog:
+            if e.get("ship") == table and e.get("state") and e.get("name"):
+                entries.setdefault(e["name"], {})[e["state"]] = e
+        rig, facts = pack.index["rig"][table], data["data"]
+        fact = lambda *names: next((facts[n][0] for n in names if n in facts), 0)
+        speed = fact("service speed", "speed ahead")
+        # What moves by itself: one or more members that are the same in every state. The rest waits in its place for a ship that works.
+        joints, hangs = {}, {}
+        for name, r in rig.items():
+            own = "rpm" in r or "rudder" in name
+            if not own and all(other.get("parent") != name or "rpm" not in other for other in rig.values()):
+                continue
+            j = dict(pivot=r["pivot"], axis=r["axis"])
+            if "parent" in r:
+                j["parent"] = slug(r["parent"])
+            if "scanner" in name:
+                j["spin"] = r["rpm"]
+            elif "rpm" in r:
+                j.update(way="shaft", spin=r["rpm"] / speed)
+            elif "rudder" in name:
+                j.update(way="helm", spin=r["range"][1])
+            joints[slug(name)] = j
+            for member in r["members"]:
+                hangs[member] = slug(name)  # the last one is the nearest: a propeller hangs on its thruster, which comes first
+        beam, length, levels = fact("beam", "beam over the fenders"), fact("length over all"), data.get("levels", {})
+        below = {m for m in hangs if max(c["hi"][1] for p in pack.index["meshes"][m] for c in p["lods"] if c) < 0}
+        leads = []
+        for f in data["fairleads"]:
+            if "towline" in f["kind"] or "winch" in f["kind"]:
+                continue
+            leads.append(dict(at=f["at"], out=f["out"], side="port" if "port" in f["name"].split() else "starboard", use="any", lines=2))
+        bitts, over = {b["name"]: b["at"] for b in data["bitts"]}, "over the bulwark from the bitts "
+        for row in data["lines"] if not leads else ():  # a tug
+            place, use = row["fairlead"].removeprefix(over).rsplit(" ", 1)[0], row["name"].split()[0]
+            for side in ("port", "starboard"):
+                at = over_the_bulwark(pack, next(iter(entries.values()))["sea"]["members"], bitts[f"{place} {side}"])
+                leads.append(dict(at=at, out=[math.copysign(1, at[0]), 0, 0], side=side, use={"bow": "head"}.get(use, use), lines=row["count"]))
+        stowed = lambda name: ["sea"] if "fin" in name.split("-") else ["sea", "anchor"]
+        boxes = []
+        for state, rows in ((None, data["boxes"]), ("sea", data["boxes_of_state"].get("sea", [])), ("port", data["boxes_of_state"].get("port", []))):
+            for b in rows:
+                shape = box_along(b["axes"], b["half"]) if "axes" in b else dict(size=[2 * h for h in b["half"]])
+                boxes.append(dict(shape, at=b["centre"], when=stowed(slug(b["name"])) if state == "sea" else state and [state]))
+        for name, states in entries.items():
+            sea, port = states["sea"], states["port"]
+            both = [m for m in sea["members"] if m in port["members"] and m not in hangs]
+            light = lambda e, k: pack.index["fittings"][e["fittings"][k]]["lights"] if len(e.get("fittings", [])) > k else {}
+            key, near, parts = "ship-" + slug(name), dict(levels=levels["near"]) if levels else {}, []
+            cuts = sections(pack, both) if length > 200 else {"": both}
+            for word, members in cuts.items():
+                parts.append(dict(model=f"{key}-{word}" if word else key, members=members, lights={} if parts else light(sea, 0), **near))
+            for end, e, other in (("sea", sea, port), ("port", port, sea)):
+                groups = {}
+                for m in e["members"]:
+                    if m not in other["members"]:
+                        groups.setdefault(tuple(stowed(m) if end == "sea" else ["port"]), []).append(m)
+                for when, own in groups.items():
+                    word = "working" if end == "port" else "stowed" if len(when) > 1 else "at-sea"
+                    parts.append(dict(model=f"{key}-{word}", members=own, lights=light(e, 1), when=list(when), **near))
+            for member, joint in hangs.items():
+                largest = max(c["hi"][k] - c["lo"][k] for p in pack.index["meshes"][member] for c in p["lods"] if c for k in range(3))
+                parts.append(dict(model="ship-" + member, members=[member], joint=joint, reach=70 if member in below else round(200 * largest)))
+            # What the maker gives by itself: bridges to the quay, her flags by day, a chain of lights on a night in port.
+            for row in data.get("bridges", {}).values():
+                parts.append(dict(model=row["model"].replace("<name>", slug(name)), places=[[*row["at"], row["angle"], 0]], when=["port"], reach=330))
+            if data.get("flags"):
+                parts.append(dict(model=f"{key}-flag", places=[[*f["at"], 0, 0] for f in data["flags"]], when=[*STATES, "day"], reach=700))
+            if any(e["id"] == f"ship-{table}-lights" for e in catalog):
+                parts.append(dict(model=f"ship-{table}-lights", when=["port", "anchor", "night"], levels=[3 * d for d in (27, 95, 310)], reach=6000))
+            out[key] = dict(name=name, kind=table, length=length, beam=beam, draught=fact("draught as modelled", "draught aft"),
+                            top=fact("air draught"), mass=fact("displacement as modelled", "displacement"), gm=fact("metacentric height"),
+                            periods={k: fact(f"period of {k}") for k in ("roll", "pitch") if fact(f"period of {k}")},
+                            rope={"feeder": .064, "tug": .044, "liner": .072}.get(table, .05), parts=parts, joints=joints, boxes=boxes, fairleads=leads)
+            if sea.get("far"):  # as good as level 2 of all her parts together, so it takes over where they would come to that
+                out[key]["far"] = dict(model=sea["far"], after=levels["near"][1], levels=levels["far"])
+    return out
+
+
 class Fleet:
     def __init__(self):
         self.models, self.hulls, self.ships = {}, [], []  # hull rows, then (id, name, hull, parts, far)
@@ -253,15 +485,19 @@ class Fleet:
 
     def add(self, folder):
         pack = Pack(folder)
+        catalog = json.loads((folder / "catalog.json").read_text())
+        catalog = catalog if isinstance(catalog, list) else catalog["items"]
         if (folder / "ships.json").is_file():
-            self.described(pack, json.loads((folder / "ships.json").read_text())["ships"])
+            self.described(pack, json.loads((folder / "ships.json").read_text())["ships"], catalog)
+        elif "rig" in pack.index and "ships" in pack.index:
+            self.described(pack, from_tables(pack, catalog), catalog)
         else:
-            self.traffic(pack, json.loads((folder / "catalog.json").read_text()))
+            self.traffic(pack, catalog)
 
     def traffic(self, pack, catalog):
         """The ships of a pack without ships.json: one model each, members as the catalogue has them."""
         families = {}
-        for entry in catalog if isinstance(catalog, list) else catalog["items"]:
+        for entry in catalog:
             if entry.get("source") in HULLS:
                 families.setdefault(entry["source"], []).append(entry)
         if not families:
@@ -275,15 +511,15 @@ class Fleet:
                 ships.append((entry["id"], entry["title"].split("–")[-1].strip(), [dict(model=entry["id"], levels=hull["levels"])], None))
             self.hull(hull["id"], dict(hull, horns=horns, joints={}), ships)
 
-    def described(self, pack, ships):
+    def described(self, pack, ships, catalog):
         entries = {}
         for key, entry in ships.items():
             entries[key] = {**ships[entry["like"]], **entry} if "like" in entry else entry
         groups = []
-        own = ("name", "parts", "far", "like", "models", "flag")
+        own, paint = ("name", "parts", "far", "like"), ("model", "members", "lights", "tint")
         for key, entry in entries.items():
             shape = json.dumps({k: v for k, v in entry.items() if k not in own}, sort_keys=True)
-            layout = json.dumps([{k: v for k, v in p.items() if k != "model"} for p in entry["parts"]], sort_keys=True)
+            layout = json.dumps([{k: v for k, v in p.items() if k not in paint} for p in entry["parts"]], sort_keys=True)
             for group in groups:
                 if group[0] == (shape, layout):
                     group[1].append((key, entry))
@@ -294,18 +530,21 @@ class Fleet:
             for key, entry in members:
                 if not key.startswith("ship-"):
                     self.fault(f"{key} does not begin with ship-")
-                for model in [p["model"] for p in entry["parts"]] + [entry.get("far")]:
-                    if model is None or model in self.models:
+                if isinstance(entry.get("far"), str):
+                    entry["far"] = dict(model=entry["far"])
+                if entry.get("far") and entry["far"]["model"] not in pack.index["meshes"] and all(e["id"] != entry["far"]["model"] for e in catalog):
+                    self.remarks.append(f"{key}: the far model {entry['far']['model']} is not in {pack.folder.name} yet")
+                    entry["far"] = None
+                for part in [*entry["parts"], *([entry["far"]] if entry.get("far") else [])]:
+                    model = part["model"]
+                    if model in self.models:
                         continue
-                    if model not in pack.index["meshes"]:
-                        catalog = json.loads((pack.folder / "catalog.json").read_text())
-                        row = next((e for e in (catalog if isinstance(catalog, list) else catalog["items"]) if e["id"] == model), None)
-                        if not row:
-                            self.fault(f"{key}: {model} is no model of {pack.folder.name}")
-                            continue
-                        self.models[model] = Model.of(pack, row["members"])
-                    else:
-                        self.models[model] = Model.of(pack, [model])
+                    row = next((e["members"] for e in catalog if e["id"] == model), None)
+                    meshes = part.get("members") or ([model] if model in pack.index["meshes"] else row)
+                    if not meshes or any(m not in pack.index["meshes"] for m in meshes):
+                        self.fault(f"{key}: {model} is no model of {pack.folder.name}")
+                        continue
+                    self.models[model] = Model.of(pack, meshes, part.get("lights"))
             first, entry = members[0]
             self.hull(first if len(members) == 1 else first + "-hull", entry, [(key, e["name"], e["parts"], e.get("far")) for key, e in members])
 
@@ -314,31 +553,54 @@ class Fleet:
         common = []
         for k in range(len(ships[0][2])):
             used = [parts[k]["model"] for _, _, parts, _ in ships]
-            if len(ships) == 1 or len(set(used)) == 1:
+            if len(ships) == 1 or len({(parts[k]["model"], str(parts[k].get("tint"))) for _, _, parts, _ in ships}) == 1:
                 common.append(ships[0][2][k])
                 for _, _, parts, _ in ships:
                     parts[k] = None
                 continue
-            if any(name not in self.models for name in used):
+            if any(name not in self.models for name in used) or len(set(used)) == 1:
                 continue
-            rows = [{(m, json.dumps(lods)) for m, lods in self.models[name].slices} for name in used]
-            same = set.intersection(*rows)
+            same = set.intersection(*[self.models[name].rows() for name in used])
             if not same:
                 continue
-            shared = id_ if k == 0 else f"{id_}-{k}"
+            shared = id_ + (used[0].removeprefix(ships[0][0]) if used[0].startswith(ships[0][0]) else f"-{k}" if k else "")
             first = self.models[used[0]]
             # Hull and paint change their level in the same frame: the game joins parts with the same place, box and distances.
             whole = [self.models[name].bounds() for name in used]
             box = [min(lo[i] for lo, _ in whole) for i in range(3)], [max(hi[i] for _, hi in whole) for i in range(3)]
-            self.models[shared] = Model(first.pack, [s for s in first.slices if (s[0], json.dumps(s[1])) in same])
+            self.models[shared] = first.only(same, True)
             common.append(dict(ships[0][2][k], model=shared, bounds=box))
             for (_, _, parts, _), name in zip(ships, used):
                 parts[k] = dict(parts[k], bounds=box)
-                model = self.models[name]
-                self.models[name] = Model(model.pack, [s for s in model.slices if (s[0], json.dumps(s[1])) not in same])
+                self.models[name] = self.models[name].only(same, False)
         self.hulls.append((id_, entry, common))
         for key, name, parts, far in ships:
-            self.ships.append((key, name, id_, [p for p in parts if p], far))
+            own = [p for p in parts if p and self.models[p["model"]].slices]
+            self.ships.append((key, name, id_, own, self.join(key, entry, common, own, far)))
+
+    def join(self, key, hull, common, own, far):
+        """What stands for a ship from afar, in each of her states: (model, states, from there on, the distances of its levels)."""
+        last, length = self.models.get((far or {}).get("model")), hull["length"]
+        still = [p for p in common + own if p.get("joint", "-") == "-" and not p["model"].endswith("-flag")]
+        if last and "after" in far:
+            return [(far["model"], None, far["after"], far["levels"])]
+        if len(still) < 3:
+            return [(far["model"], None, 6.25 * length, [12 * length, 25 * length, 50 * length])] if last else []
+        number, count = {}, 0
+        for p in common + own:  # as Ships::load counts them: the paint of a sister goes with the hull that it lies on
+            twin = next((q for q in common if q is not p and p in own and "bounds" in p and q.get("bounds") == p["bounds"] and q.get("when") == p.get("when")), None)
+            number[id(p)] = number[id(twin)] if twin else count
+            count += 0 if twin else len(self.places(p))
+        out = []
+        for name, when in (("sea", ["sea", "anchor"]), ("port", ["port"])) if any(p.get("when") for p in still) else (("afar", None),):
+            shown = [p for p in still if not when or not p.get("when") or any(w in p["when"] for w in when)]
+            levels = [p.get("levels") or spread_by_size(max(h - l for l, h in zip(*(p.get("bounds") or self.models[p["model"]].bounds())))) for p in shown]
+            members = [(self.models[p["model"]], place, p.get("tint") if p.get("tint") and min(p["tint"]) < 1 else None, number[id(p)] + k)
+                       for p in shown if p.get("reach", 0) == 0 or p["reach"] >= 900 for k, place in enumerate(self.places(p))]
+            self.models[f"{key}-{name}"] = Joined(members[0][0].pack, members, last)
+            last_two = [6.25 * length, 12.5 * length] if last else [1e5, 1e6]
+            out.append((f"{key}-{name}", when, max(l[1] for l in levels), [max(l[2] for l in levels), *last_two]))
+        return out
 
     # ---- rows of ships.txt
 
@@ -348,49 +610,52 @@ class Fleet:
             self.fault(f"{owner}: {part['model']} has no mesh")
             return ""
         missing = [lod for lod in range(4) if not model.finishes(lod)]
-        if missing:
-            # The coaming of a sister may be gone from afar. Her other finishes are not.
-            self.fault(f"{owner}: {part['model']} is empty at level {missing}")
         lo, hi = part.get("bounds") or model.bounds()
         levels = part.get("levels") or spread_by_size(max(h - l for l, h in zip(lo, hi)))
+        reach = part.get("reach", 0)
+        if missing:  # a lens that is gone from afar
+            if missing != list(range(missing[0], 4)) or not missing[0]:
+                self.fault(f"{owner}: {part['model']} is empty at level {missing}")
+                return ""
+            reach = min(reach or 1e9, round(.9 * levels[missing[0] - 1], 1))
         if len(levels) != 3 or not 0 < levels[0] < levels[1] < levels[2]:
             self.fault(f"{owner}: {part['model']} has the distances {levels}, wanted three that grow")
         joint = part.get("joint", "-")
         if joint != "-" and joint not in joints:
             self.fault(f"{owner}: {part['model']} hangs on the joint {joint}, which is not there")
-        row = f"part {part['model']} {letters(part.get('when'), self.fault, owner)} {joint} {numbers(levels)} {numbers(lo + hi)}"
+        tint = part.get("tint")
+        tint = "-" if not tint or min(tint) == max(tint) == 1 else ",".join(digits(v) for v in tint)
+        row = f"part {part['model']} {letters(part.get('when'), self.fault, owner)} {joint} {tint} {numbers(levels)} {digits(reach)} {numbers(lo + hi)}"
         for place in self.places(part):
             row += "  " + numbers(place)
         return row
 
     @staticmethod
     def places(part):
+        """x, y, z, the angle and what the model is tipped by."""
         if "places" in part:
-            return [[*p, 0][:4] if len(p) == 3 else p for p in part["places"]]
-        return [[*part.get("at", (0, 0, 0)), part.get("yaw", 0)]]
+            return [[*p, 0, 0][:5] for p in part["places"]]
+        return [[*part.get("at", (0, 0, 0)), part.get("yaw", 0), 0]]
 
-    def lamp(self, lamp, place, joint, owner):
+    def lamp(self, lamp, place, joint, owner, when=None):
         circuit = lamp.get("circuit")
         if circuit not in CIRCUITS:
             self.fault(f"{owner}: a lamp of the circuit {circuit}")
             return None
-        x, y, z, yaw = place
-        c, s = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
-        px, py, pz = lamp["position"]
-        at = [x + c * px + s * pz, y + py, z - s * px + c * pz]
+        m = turned(place)
+        carried = lambda v: [sum(a * b for a, b in zip(row, v)) for row in m]
+        at = [a + b for a, b in zip(place, carried(lamp["position"]))]
         colour = linear(lamp.get("srgb", "ffffff"))
-        head = f"{circuit} {joint} {numbers(at)} {numbers(colour)} {digits(lamp['radius'])}"
+        head = f"{circuit} {letters(when, self.fault, owner)} {joint} {numbers(at)} {numbers(colour)} {digits(lamp['radius'])}"
         if "arc" in lamp:
             if circuit not in ROUND and circuit != "search":
                 self.fault(f"{owner}: a {circuit} lamp throws light, it needs a direction and watts")
             # Bearings count from ahead to starboard, a yaw turns the other way.
-            return f"lamp {head} round {digits((lamp.get('bearing', 0) - yaw + 180) % 360 - 180)} {digits(lamp['arc'])}"
+            return f"lamp {head} round {digits((lamp.get('bearing', 0) - place[3] + 180) % 360 - 180)} {digits(lamp['arc'])}"
         if "direction" not in lamp:
             self.fault(f"{owner}: a {circuit} lamp has neither an arc nor a direction")
             return None
-        dx, dy, dz = lamp["direction"]
-        aim = [c * dx + s * dz, dy, -s * dx + c * dz]
-        return f"lamp {head} beam {numbers(aim)} {digits(lamp.get('watts', 0))} {digits(lamp.get('spread', 120 if circuit == 'saloon' else 104))}"
+        return f"lamp {head} beam {numbers(carried(lamp['direction']))} {digits(lamp.get('watts', 0))} {digits(lamp.get('spread', 120 if circuit == 'saloon' else 104))}"
 
     def rows(self):
         out = ["# The ships of Great Bay. Written by tools/assets/import_ships.py, never by hand.",
@@ -411,7 +676,7 @@ class Fleet:
             for name, j in joints.items():
                 if j.get("parent", name) not in joints:
                     self.fault(f"{id_}: the joint {name} hangs on {j['parent']}, which is not there")
-                turn = "slide" if j.get("slide") else "turn"
+                turn = "slide" if j.get("slide") else j.get("way", "turn")
                 out.append(f"joint {name} {j.get('parent', '-')} {turn} {numbers(j['pivot'])} {numbers(j['axis'])} {digits(j.get('spin', 0))} "
                            f"{numbers([j.get('sea', 0), j.get('port', 0), j.get('anchor', j.get('sea', 0))])}")
             out += [self.part(p, joints, id_) for p in parts]
@@ -432,9 +697,9 @@ class Fleet:
             if "room" in h:
                 field, twin, low, high = h["room"]
                 out.append(f"room materials/marine/{field} {int(twin)} {numbers(low + high)}")
-            lamps = [self.lamp(l, place, p.get("joint", "-"), id_) for p in parts if p["model"] in self.models
+            lamps = [self.lamp(l, place, p.get("joint", "-"), id_, p.get("when")) for p in parts if p["model"] in self.models
                      for place in self.places(p) for l in self.models[p["model"]].lamps()]
-            lamps += [self.lamp(l, [0, 0, 0, 0], l.get("joint", "-"), id_) for l in h.get("lamps", [])]
+            lamps += [self.lamp(l, [0, 0, 0, 0, 0], l.get("joint", "-"), id_, l.get("when")) for l in h.get("lamps", [])]
             out += [l for l in lamps if l]
             lit[id_] = [l.split()[1] for l in lamps if l]
             needed = {"masthead", "port", "starboard", "stern", "anchor"} - set(lit[id_])
@@ -443,24 +708,25 @@ class Fleet:
         for key, name, id_, parts, far in self.ships:
             hull, h, shared = next(r for r in self.hulls if r[0] == id_)
             count = sum(len(self.places(p)) for p in shared + parts)
-            if count > 5 and not far:
-                self.fault(f"{key} has {count} placed models and no far model")
-            if far and far in self.models:
-                model = self.models[far]
-                if model.triangles(0) > 4000 or len(model.finishes(0)) > 6:
-                    self.fault(f"{far} has {model.triangles(0)} triangles and {len(model.finishes(0))} finishes, a far model has at most 4000 and 6")
-            out += ["", f"ship {key} {id_} {far or '-'} {name}"]
+            for model in {f: self.models[f] for f, *_ in far}.values():
+                last = model.last if isinstance(model, Joined) else model
+                most = 4000 if isinstance(model, Joined) else 12000
+                if last and (last.triangles(0) > most or len(last.finishes(0)) > 6):
+                    self.fault(f"{key}: her far model has {last.triangles(0)} triangles and {len(last.finishes(0))} finishes, {most} and 6 are the most")
+            out += ["", f"ship {key} {id_} {name}"]
             out += [self.part(p, h.get("joints", {}), key) for p in parts]
-            if far and far in self.models:
-                lo, hi = self.models[far].bounds()
-                out.append(f"far {numbers(lo + hi)}")
+            for model, when, start, levels in far:
+                lo, hi = self.models[model].bounds()
+                out.append(f"far {model} {letters(when, self.fault, key)} {digits(start)} {numbers(levels)} {numbers(lo + hi)}")
             tall = [sum(self.models[p["model"]].triangles(lod) * len(self.places(p)) for p in shared + parts if p["model"] in self.models) for lod in range(4)]
             draws = [sum(len(self.models[p["model"]].finishes(lod)) for p in {q["model"]: q for q in shared + parts}.values() if p["model"] in self.models) for lod in range(4)]
             names = {}
             for c in lit[id_]:
                 names[c] = names.get(c, 0) + 1
             print(f"{key:20} {name:18} {h['length']:6.1f} x {h['beam']:4.1f} m, {count:4} places of {len({p['model'] for p in shared + parts}):2} models, triangles "
-                  f"{'/'.join(str(t) for t in tall)}, finishes {'/'.join(str(d) for d in draws)}, lamps " + ", ".join(f"{n} {c}" for c, n in sorted(names.items())))
+                  f"{'/'.join(str(t) for t in tall)}, finishes {'/'.join(str(d) for d in draws)}, lamps " + ", ".join(f"{n} {c}" for c, n in sorted(names.items()))
+                  + "".join(f". From {start:.0f} m {'/'.join(str(self.models[m].triangles(lod)) for lod in range(4))} and {'/'.join(str(len(self.models[m].finishes(lod))) for lod in range(4))} as {m}"
+                            for m, _, start, _ in far))
         return out
 
     def placed(self):
@@ -468,7 +734,7 @@ class Fleet:
         for _, _, parts in self.hulls:
             names += [p["model"] for p in parts]
         for *_, parts, far in self.ships:
-            names += [p["model"] for p in parts] + ([far] if far else [])
+            names += [p["model"] for p in parts] + [f for f, *_ in far]
         return list(dict.fromkeys(n for n in names if n in self.models))
 
 
@@ -478,7 +744,7 @@ def folders(paths):
         if (path / "index.json").is_file():
             yield path
             continue
-        found = sorted(p for p in path.glob("*") if (p / "ships.json").is_file() or p.name == "bay-traffic")
+        found = sorted(p for p in path.glob("*") if p.name == "bay-traffic" or p.name.startswith("saltbay-ships-") or (p / "ships.json").is_file())
         if not found:
             raise SystemExit(f"{path} holds no pack with ships")
         yield from found
@@ -521,8 +787,9 @@ def main():
     paths = []
     for name in fleet.placed():
         for lod in range(4):
-            publish(f"{name}-lod{lod}.glb", fleet.models[name].glb(name, lod, publish))
-            paths.append(f"    ships/{name}-lod{lod}.glb")
+            if fleet.models[name].finishes(lod):
+                publish(f"{name}-lod{lod}.glb", fleet.models[name].glb(name, lod, publish))
+                paths.append(f"    ships/{name}-lod{lod}.glb")
     publish("models.cmake", ("# From tools/assets/import_ships.py\nset(ship_models" + "".join("\n" + p for p in paths) + ")\n").encode())
     stale = sorted(f.name for f in dest.glob("*") if f.name not in current and f.suffix in (".glb", ".png", ".jpg")) if dest.is_dir() else []
     if args.check:

@@ -20,7 +20,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 # As SitePlan::places: where Saltwind keeps the plan, which script writes it and how the models of its own begin.
 PLACES = {
-    "port": ("saltbay-port-plan/port.txt", "port_plan.py", ("port-",)),
+    "port": ("saltbay-port-plan/port.txt", "port_plan.py", ("port-", "feeder-landed-")),  # the hatch covers of a ship lie on the quay
     "harbour": ("saltwind-harbour/yard-harbour.txt", "yard_harbour_plan.py", ("yard-harbour-", "port-")),
 }
 

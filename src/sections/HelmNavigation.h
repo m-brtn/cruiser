@@ -31,6 +31,7 @@ struct Contact {
     Kind kind = Kind::Boat;
     std::string_view name{};
     unsigned slot = 0; // source berth or ship, independent of distance order
+    Point half{};      // of a large ship, across and along, metres. Her outline takes over from the symbol where it is larger
 };
 
 struct Chart;
@@ -97,6 +98,25 @@ inline void chip(const Paint& p, Rect r, kit::Icon id, Color color, std::string_
     const Point mid = r.center();
     kit::draw(p.c, mid - Point(.5f * text + .25f * u, 0), 4.f * u / 3.f, id, color);
     p.text(mid + Point(.9f * u, 0), size, id == kit::Icon::Map ? color : ink, value, .5f);
+}
+
+// The outline of a large ship, true to the scale in pixels to a metre. True if she is larger so than her symbol. rim: nothing of her shows
+// beyond that far from `home`. Points out there move onto the rim, which closes the outline along it.
+inline bool outline(Canvas& c, Point p, const Contact& target, float heading, float u, float scale, Point home = {}, float rim = 0) {
+    if (2 * target.half.y * scale < 26 * u) return false;
+    constexpr std::array shape{Point(0, 1), Point(.5f, .9f), Point(.86f, .76f), Point(1, .58f), Point(1, -.94f), Point(.86f, -1), Point(-.86f, -1),
+                               Point(-1, -.94f), Point(-1, .58f), Point(-.86f, .76f), Point(-.5f, .9f)};
+    const Point along = ahead(target.heading - heading), across = right(along);
+    constexpr int parts = 6;
+    std::array<Point, shape.size() * parts> edge;
+    for (std::size_t i = 0; i < edge.size(); ++i) {
+        const auto at = glm::mix(shape[i / parts], shape[(i / parts + 1) % shape.size()], float(i % parts) / parts) * target.half * scale;
+        edge[i] = p + at.x * across + at.y * along;
+        if (const auto away = edge[i] - home; rim > 0 && glm::dot(away, away) > rim * rim) edge[i] = home + away * (rim / glm::length(away));
+    }
+    c.polygon(edge, rgb(0x84f1d7, .22f));
+    c.polyline(edge, tint(target.kind), 1.4f * u, true);
+    return true;
 }
 
 inline void plot(Canvas& c, Point p, const Contact& target, float heading, float u, float reach = 21.f) {
@@ -409,7 +429,7 @@ inline void Chart::drawChart(const Paint& p, Rect r, const Navigation& nav, Dens
         if (!r.grown(-10 * u).contains(pos)) continue;
         const bool vessel = !marine::buoy(contact.kind) && contact.kind != Kind::Light;
         const float symbol = bay && vessel ? u * glm::mix(1.f, .68f, glm::smoothstep(1000.f, widest, span)) : u;
-        marine::plot(c, pos, contact, 0, symbol);
+        if (!marine::outline(c, pos, contact, 0, symbol, r.size().x / span)) marine::plot(c, pos, contact, 0, symbol);
         if (contact.kind != Kind::Light || !full || contact.name.empty()) continue;
         const float side = pos.x > r.center().x ? -1.f : 1.f;
         const auto name = pos + Point(side * 16 * u, 0);
@@ -517,6 +537,11 @@ inline void radar(const Paint& p, Rect r, const Navigation& nav, Density density
     for (const auto& target : nav.contacts) {
         const auto pos = offset(target.at);
         const float radius = glm::length(pos);
+        if (target.half.y > 0) { // she shows with the part that the range takes in
+            const Point way = marine::ahead(target.heading) * target.half.y, from = offset(target.at - way), run = offset(target.at + way) - from;
+            const auto near = from + run * glm::clamp(-glm::dot(from, run) / glm::dot(run, run), 0.f, 1.f);
+            if (glm::dot(near, near) < 126 * 126 && marine::outline(c, home + pos * u, target, nav.heading, u, 126.f * u / nav.range, home, 126 * u)) continue;
+        }
         if (radius <= 126) marine::plot(c, home + pos * u, target, nav.heading, u, std::min(21.f, 129.f - radius));
     }
     if (nav.waypoint) {

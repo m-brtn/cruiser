@@ -21,23 +21,40 @@ struct ShipPlan {
     using State = shiplamps::State;
     using Circuit = shiplamps::Circuit;
 
-    // What turns (degrees) or slides (metres): a crane, a ramp, a scanner. One rest for each state.
+    // What turns (degrees) or slides (metres): a crane, a ramp, a scanner. One rest for each state. A shaft turns as she makes way, and
+    // a rudder lies over as she turns.
     struct Joint {
+        enum class Way { Turn, Slide, Shaft, Helm };
         std::string name;
         int parent = -1;
-        bool slides = false;
+        Way way = Way::Turn;
         glm::vec3 pivot, axis;
-        float spin = 0; // turns a minute
+        float spin = 0; // turns a minute. Of a shaft: for each knot. Of a rudder: the degrees hard over
         std::array<float, 3> rest{};
+    };
+    struct Place {
+        glm::vec3 at;
+        float yaw, pitch; // radians. Tipped first, then turned
+        glm::mat4 pose() const;
     };
     // A model at one or many places. Each place picks one of the four levels by itself.
     struct Part {
         std::string model;
-        std::uint8_t when = 7; // bits of the states that show it
+        std::uint8_t when = 7; // bits of the states that show it, with shiplamps::byDay and byNight
         int joint = -1;
+        glm::vec3 tint{1};
         std::array<float, 3> levels; // metres at which they change, on a picture 900 pixels high for each radian of half its view
+        float reach = 0;             // from there on it is too small to see, 0: never
         glm::vec3 low, high;         // of the model
-        std::vector<glm::vec4> places; // x, y, z and the angle, or none for a part of her sisters that she has not
+        std::vector<Place> places;
+    };
+    // One model that stands for a whole ship: her own last levels in one, or what her maker made for her from afar.
+    struct Far {
+        std::string model;
+        std::uint8_t when = 7;
+        float from = 0;
+        std::array<float, 3> levels;
+        glm::vec3 low, high;
     };
     struct Box {
         glm::vec3 at, half;
@@ -59,6 +76,7 @@ struct ShipPlan {
     };
     struct Lamp {
         Circuit circuit;
+        std::uint8_t when = 7;
         int joint = -1;
         glm::vec3 at, colour; // linear
         float radius;
@@ -88,10 +106,10 @@ struct ShipPlan {
         std::optional<Room> room;
     };
     struct Ship {
-        std::string id, name, far; // far: one model for the whole ship, or empty
+        std::string id, name;
         std::size_t hull;
-        glm::vec3 low{0}, high{0}; // of the far model
-        std::vector<Part> parts;   // her own, beside those of the hull
+        std::vector<Part> parts; // her own, beside those of the hull
+        std::vector<Far> far;
     };
     std::vector<Hull> hulls;
     std::vector<Ship> ships;
