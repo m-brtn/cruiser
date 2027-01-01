@@ -254,7 +254,8 @@ QuenchSurface portWaterline(QuenchSurface s, QuenchSurfaceInput i) {
     const float slow = valueNoise(face * float2(1.13, .9) + 3. * long_) - .5;
     const float clump = middling * (valueNoise(face * 5.3 + 1.7 * slow) - .5);
     const float grain = near * (valueNoise(face * 23. + 3. * clump) - .5);
-    const float runs = middling * (valueNoise(face * float2(6.1, .55) + slow) - .5);
+    // Water runs down a wall and stands on a floor: a deck near the sea takes a pattern without a direction.
+    const float runs = middling * (flat_ ? .6 * (valueNoise(p * 2.3 + slow) - .5) : valueNoise(face * float2(6.1, .55) + slow) - .5);
     const float y = i.world.y;
     const float h = y + .26 * long_ + .22 * slow + .12 * clump;
 

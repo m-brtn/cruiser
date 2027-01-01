@@ -245,8 +245,10 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         Kind{"Jetty timber", 0, false, true},   Kind{"Rubbing timber", 0, false, true},
         Kind{"Pier boards", 0, false, true},    Kind{"End grain", 0, false, true},
         Kind{"Landing masonry", 0, false, true}, Kind{"Landing rock", 0, false, true},
+        Kind{"Quarry stone", 0, false, true},   Kind{"Quarry rubble", 0, false, true},
         Kind{"Armour stone", 0, false, true},   Kind{"Harbour stone", 0, false, true},
-        Kind{"Harbour core", 0, false, true},
+        Kind{"Harbour core", 0, false, true},   Kind{"Landing flags", 0, false, true},
+        Kind{"Landing topping", 0, true, true},
         // Closed panes stand in for these from the third level on, so they close on the way there. The glass of the
         // front stays open as far as its rooms are drawn.
         Kind{"Clear pane", 13, false, false, 95}, Kind{"Vehicle glass", 13, false, false, 95},
