@@ -1277,6 +1277,43 @@ the main arm, a cliff in a storm, the cargo quay and the open bay. In a scenario
 
 The weathers of the game blow off the land at the breakwaters of the yard. Use `set wind_from 100` and `set swell_from 100` with `set sea breeze` to see them struck.
 
+#### Sound of the surf
+
+You hear the waves that you see break. Each one starts at the moment it strikes and reaches the ear with the time that the distance takes. No loop
+plays and no timer runs. Lulls and sets come from the sea, and water with a [lee](#sheltered-water) is quiet or silent. The sound belongs to
+Free cruise in the great bay, in every view and in free flight.
+
+The recordings are 90 single waves from [Saltwind](assets_src/sounds/CREDITS.md#surf): a cove, a beach, a rocky shore and the open sea, each in several strengths.
+[SurfSound](src/sections/SurfSound.h) chooses among them for each wave:
+
+- **Which shore.** Rock, a gully, a mound of rubble and a wall are told apart by the coast of the surf and by the `barrier` rows of the plans. On sand the waves spill or plunge by
+  the slope of the beach and the length of the waves. Each shore has a mix of its own from all four collections.
+- **How strong.** The height of the wave picks the strength of the recording and its pitch: a high wave is slower and deeper. Its energy sets the level.
+- **No two alike.** A recording rests for at least 10 seconds and 6 others, together with those that sound like it. Pitch, tone and side change a little each time.
+  Only about one wave in twelve is heard with all its layers: the blow, its weight, the water that falls back and the water that runs off. When every loud wave had them, they all sounded alike.
+- **Close and far.** Up to 110 m you hear single waves. From there to 240 m they go over into a soft murmur that swells with the sets, and after some 600 m there is nothing.
+  The murmur is put together from overlapping single waves too.
+- **Calm water** laps at stones and sand within 60 m. A mirror is silent.
+- **The ear.** The air takes the treble on the way. A cabin keeps the hiss out, and under water only the weight is left. At night the far shore is heard a little better.
+
+[SurfSand](src/sections/SurfSand.h) finds the beaches around the eye and the waves that break on them, for Quench follows steep shores only. [SurfMix](src/sections/SurfMix.h)
+lays the recordings over one another as one voice of the mixer. [CabinWalls](src/sections/CabinWalls.h) is shared with the [horns](#boat-horns).
+
+Run `ctest --preset release -R '^(surf_sound|isles_surf_sound)$'`. `surf_sound` plays made coasts to a file in memory and checks levels, variety, timing and silence. The
+[scenario](scenarios/isles_surf_sound.txt) visits six places and records `build/release/checks/isles_surf_sound.wav` without playing it. In a scenario `set surf_sound 0` mutes the surf,
+`set surf_log 1` writes each recording that is played to the log, and `set surf_<layer> 0` takes one layer away: `strike`, `body`, `fall`, `runoff`, `wash`, `lap`, `near` or `far`. Readings:
+
+| Reading | What it says |
+| --- | --- |
+| `surf_events`, `surf_full` | waves that were near enough to be heard alone, and those with all layers |
+| `surf_laps`, `surf_washes`, `surf_grains` | laps, washes on sand and pieces of the murmur so far |
+| `surf_parts`, `surf_parts_most`, `surf_dropped` | recordings that sound now, the most so far, and those that found no place |
+| `surf_repeats` | recordings that came back before they had rested: always 0 |
+| `surf_late` | how late the latest strike was, in seconds: at most 0.09 |
+| `surf_loudest`, `surf_murmur` | level of the last strike and of the far shore (LUFS) |
+
+Levels, distances and the mixes are estimates, measured against the engines of the game.
+
 ### Free cruise HUD
 
 Press **F2** to cycle through **Full**, **Compact** and **Minimal**. Press **F1** or tap the instruments

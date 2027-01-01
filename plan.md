@@ -643,7 +643,8 @@ ferry slips, a pier for small boats and the first streets behind them. There is 
   - [ ] `barrier` rows from Saltwind for the flank walls of the cargo quay, which throw no water yet;
   - [ ] one level of each stone and mole for the map of the bed, so that a passing boat does not draw it anew;
   - [ ] the flat rocks, the skerry and the reef, which still have the wash of a sand beach;
-  - [ ] the sound of a wave on stone. Saltwind has recordings of a rocky shore. They need [approval](AGENTS.md#sound-approval);
+  - [ ] the [sound of the surf](README.md#sound-of-the-surf). It plays at rock, moles, walls, beaches and coves from Saltwind's recordings. The maintainer has to hear it
+    ([approval](AGENTS.md#sound-approval)). After that: an echo from high cliffs, which the horns have already;
   - [ ] gulls that leave a rock while waves run over it.
 - [ ] **A lower sea at the cargo quay.** In a fresh wind 1.3 m reach it, where guides allow a ship of this size 0.5 to 0.8 m. In the highest sea of the menu, 8 m in the open bay,
   crests come over its edge. It follows from the rule that the open bay keeps the sea of the weather. A mole off the quay would change it. The maintainer decides.

@@ -116,6 +116,7 @@
 #include "StrategyGroves.h"
 #include "StrategyHorizon.h"
 #include "StrategyShelf.h"
+#include "SurfSound.h"
 #include "TwinDrive.h"
 #include "VehicleAudio.h"
 #include "YachtRide.h"
@@ -5673,12 +5674,9 @@ public:
         m_sternDrives.update(*m_scene, sport.m_boat.transform, camera.eye(), sport.m_cruiser, sport.m_rudder,
                              {sport.m_propPhase, sport.m_otherPhases[0]}, sportTrim());
         updateVehicleAudio(c.app.audio(), float(std::min(frameDt, .1)));
+        hearSurf(c);
         if (m_gulls) {
-            float enclosure = 0;
-            if (!m_drone && !m_freeFlight && !m_transfer.active()) {
-                if (flying()) enclosure = m_cockpit ? 1.f : 0.f;
-                else if (m_riderView) enclosure = helmEnclosure(m_model);
-            }
+            const float enclosure = earEnclosure();
             auto birds = bayView(c);
             const float aspect = float(c.app.pixelWidth()) / float(std::max(1u, c.app.pixelHeight()));
             birds.sight = SimulationView(camera.view(), camera.fovFor(aspect), aspect, .012f);
@@ -5790,6 +5788,7 @@ public:
         m_hornPressed = false;
         m_helmConsole.release();
         if (m_gulls) m_gulls->silence(mix);
+        m_surfSound.silence(mix);
         m_audio.stop(mix);
         silenceMotors(mix, !m_strategy && m_keyOff);
         m_roofSound.silence(mix);
@@ -5984,6 +5983,13 @@ public:
         if (m_craft.type == FleetBoat::Squall)
             return glm::mix(1.f, .57f, RoofHatch::way(m_craft.hatch.share) / RoofHatch::travel);
         return 0.f;
+    }
+
+    // Of the eye that looks now: 0 in the open .. 1 in a closed cabin.
+    float earEnclosure() const {
+        if (m_drone || m_freeFlight || m_transfer.active()) return 0;
+        if (flying()) return m_cockpit ? 1.f : 0.f;
+        return m_riderView ? helmEnclosure(m_model) : 0.f;
     }
 
     hornfield::Space hornSpace() const {
@@ -7427,6 +7433,8 @@ public:
         if (name == "surf_places") return double(m_surf.places().size());
         if (name == "surf_blows") return double(m_surf.count());
         if (name == "surf_bursts") return double(m_stats.waterBursts);
+        if (name.starts_with("surf_"))
+            if (const auto heard = m_surfSound.value(name)) return heard;
         if (name == "surf_under_decks") // places that throw water and have a deck in front of them: none
             return double(std::ranges::count_if(m_surf.places(), [&](const water::SurfPlace& p) {
                 const glm::vec2 before = glm::vec2(p.position.x, p.position.z) + 1.5f * p.out;
@@ -8287,6 +8295,7 @@ public:
             m_surfOff = !*flag;
             return true;
         }
+        if (flag && name.starts_with("surf_") && m_surfSound.set(name, *flag)) return true;
         if (name == "lee_live" && flag) {
             m_leeLive = *flag;
             return true;
@@ -14077,6 +14086,22 @@ private:
         m_surf.update(m_waves, m_surface, camera.eye());
         m_scene->setWaterSurf(m_surf);
     }
+    // What of it is heard (SurfSound.h), in every view of Free cruise.
+    void hearSurf(Context& c) {
+        if (!m_survey) return;
+        const glm::vec3 eye = camera.eye();
+        m_surfSound.update(c.app.audio(), c.app.jobs(),
+                           {.surf = &m_surf,
+                            .waves = &m_waves,
+                            .surface = &m_surface,
+                            .eye = eye,
+                            .forward = glm::normalize(camera.target - eye),
+                            .up = camera.up,
+                            .cabin = earEnclosure(),
+                            .night = m_night ? 1.f : 1.f - glm::smoothstep(-6.f, 5.f, m_elevation),
+                            .height = eye.y - seaLevel(eye)},
+                           m_surfOff || m_strategy || m_rescue || m_freeze || m_menu->open || m_logbook.opened, c.app.scripted() || c.app.deterministic());
+    }
     water::ShelterField leeField() const { return m_leeOff ? water::ShelterField{} : m_lee.field(); }
     // The share of the height that is left at a place, and what it makes of the significant height of the open sea.
     float leeAt(glm::vec2 p) const {
@@ -16461,6 +16486,7 @@ private:
     bay::BayShelter m_lee; // of the great bay
     water::Surf m_surf; // of the great bay
     bool m_surfOff = false;
+    surf::SurfSound m_surfSound;
     bool m_leeOff = false, m_leeLive = false; // for checks: without it, and solved beside the frames as in play
     bool m_made = false;
     struct Tender : Floater {
