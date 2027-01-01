@@ -615,8 +615,12 @@ ferry slips, a pier for small boats and the first streets behind them. There is 
   views and the import of the models.
 - [ ] **Place the models** of Saltwind family by family. Look at each from a boat, from the quay, from the air and across the bay, by day, at night
   and in rain. Measure the frame at the port again once they stand there.
-- [ ] **Lights that flash**, on the quay heads and on the cranes. The plan knows only steady ones.
-- [ ] **Glass to look through.** The finishes of the port have opaque windows only.
+- [x] **Lights that flash**, on the quay heads and the dolphins of the liner. The aviation lights of the cranes burn steadily.
+- [x] **Glass to look through**, in the buildings and the vehicles of the port.
+- [x] **Plants of the plan**, in planters and along the fences.
+- [x] **More than one place from a plan.** The code takes the breakwaters of the yard as a second one.
+- [ ] **Install the harbour of the yard.** Its plan needs the two `flash` rows of its heads and cleats at the guest landing. Give `isles_yard_mooring` and the
+  other routes past the yard the new entrance: `yard_min_depth` measures the old approach, which the main arm now crosses.
 - [ ] **Ships at the berths**, together with [the traffic](#traffic-in-great-bay).
 
 ### The north of Great Bay

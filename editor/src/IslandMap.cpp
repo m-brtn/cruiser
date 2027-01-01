@@ -252,8 +252,8 @@ std::span<const IslandMap::Keep> IslandMap::keeps() {
             Keep{"Mast station", summits::east, {24, 0}, 26},
         };
         // The port lies where its plan says. The box holds the paved ground between the ferries and the south slope.
-        if (const auto port = SitePlan::load())
-            places.push_back({SitePlan::name, port->frame.world(glm::vec2(178, -145)), {268, 150}, 60, port->frame.yaw(0)});
+        for (const auto& site : SitePlan::load())
+            if (site.folder == "port") places.push_back({site.name.data(), site.frame.world(glm::vec2(178, -145)), {268, 150}, 60, site.frame.yaw(0)});
         return places;
     }();
     return all;

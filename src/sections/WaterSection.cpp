@@ -834,7 +834,7 @@ public:
                 const bool moving = path.starts_with("yard/yard-flag-lod") || path.starts_with("yard/yard-line-lod");
                 return m_yard.finish(material, moving ? yardRig : yard, aggregate);
             }
-            if (path.starts_with("port/")) return m_docks.finish(material, port, yardRig);
+            if (m_docks.finish(path, material, port, yardRig)) return;
             if (path.starts_with("vessels/"))
                 for (std::size_t i = 0; i < m_traffic.size(); ++i)
                     if (path.substr(8).starts_with(bay::Yard::roadstead[i].model))
@@ -3658,9 +3658,15 @@ public:
             m_survey = bay::Survey::load();
             if (!m_survey) return Error{"Missing or invalid Great Bay survey"};
             if (auto result = m_yard.load(s); !result) return result;
-            if (auto result = m_docks.load(s, bay::SitePlan::load(), c.port); !result) return result;
-            m_wharves = m_yard.site().wharves;
-            m_wharves.insert(m_wharves.end(), m_docks.site().wharves.begin(), m_docks.site().wharves.end());
+            if (auto result = m_docks.load(s, c.port); !result) return result;
+            const auto add = [](auto& to, const auto& from) { to.insert(to.end(), from.begin(), from.end()); };
+            add(m_wharves, m_yard.site().wharves);
+            add(m_soundWalls, m_yard.soundWalls());
+            for (const auto& place : m_docks.all()) {
+                add(m_quays, place.site().wharves);
+                add(m_soundWalls, place.site().walls);
+            }
+            add(m_wharves, m_quays);
             m_gulls.emplace(c.app.deterministic() || c.app.scripted() ? 7127u : std::random_device{}());
         } else {
             archipelago() = strategy::Archipelago(c.strategyWidth);
@@ -3853,9 +3859,9 @@ public:
             // The yard first, from there the port, and back.
             const auto quay = bay::Yard::quay;
             const glm::vec3 above(quay.x + 98.f, m_desc.level + 34.f, quay.y + 84.f);
-            const bool port = m_docks.built() && glm::distance(eye, above) < 400.f;
-            eye = port ? m_docks.view({-70, m_desc.level + 62.f, 150}) : above;
-            camera.yaw = glm::radians(port ? -m_docks.bearing(38.f) : 50.f);
+            const auto* port = glm::distance(eye, above) < 400.f ? m_docks.find("port") : nullptr;
+            eye = port ? port->view({-70, m_desc.level + 62.f, 150}) : above;
+            camera.yaw = glm::radians(port ? -port->bearing(38.f) : 50.f);
             camera.pitch = glm::radians(port ? 14.f : 16.f);
             camera.fovY = glm::radians(50.f);
             camera.minFovX = OrbitCamera{}.minFovX;
@@ -4085,11 +4091,13 @@ public:
         auto built = m_yard.fixtures();
         const auto stations = bay::Summits::fixtures();
         built.insert(built.end(), stations.begin(), stations.end());
-        const auto port = m_docks.site().fixtures();
-        built.insert(built.end(), port.begin(), port.end());
         auto bulks = m_yard.bulks();
-        const auto quays = m_docks.site().bulks();
-        bulks.insert(bulks.end(), quays.begin(), quays.end());
+        for (const auto& place : m_docks.all()) {
+            const auto fixtures = place.site().fixtures();
+            built.insert(built.end(), fixtures.begin(), fixtures.end());
+            const auto more = place.site().bulks();
+            bulks.insert(bulks.end(), more.begin(), more.end());
+        }
         auto homes = bay::findColonies(*m_survey, &flora, *perches, built, bulks);
         // From afar a gull may not sit on a picture of its stone, or on none.
         for (const auto& home : homes) flora.kept.insert(flora.kept.end(), home.stones.begin(), home.stones.end());
@@ -4174,17 +4182,18 @@ public:
         const float fresher = m_showering ? m_passing.freshens({eye.x, eye.z}) : 1.f;
         if (m_survey) {
             const int slots = settings.water == Water::Off ? 0 : settings.water == Water::Low ? 1 : 4;
-            // Both places live on the same slots for lamps and shadow maps. The nearer one takes what it needs.
+            // All places live on the same slots for lamps and shadow maps. The nearest one takes what it needs.
             bay::Site::View view{eye, camera.target, m_desc.level, m_lampsOn, m_weather, fresher, dt, slots};
             view.seconds = sectionTime;
-            const bool portFirst = m_docks.built() && m_docks.lampDistance(eye) < glm::distance(glm::vec2(eye.x, eye.z), bay::Yard::quay);
-            const auto leave = [&](const bay::Site& site) {
+            std::vector<std::pair<float, bay::Port*>> order{{glm::distance(glm::vec2(eye.x, eye.z), bay::Yard::quay), nullptr}};
+            for (auto& place : m_docks.all()) order.push_back({place.lampDistance(eye), &place});
+            std::ranges::sort(order, {}, &std::pair<float, bay::Port*>::first);
+            for (const auto& [away, place] : order) {
+                place ? place->update(*m_scans, view) : m_yard.update(*m_scans, view);
+                const auto& site = place ? place->site() : m_yard.site();
                 view.lampSlots -= site.pools;
                 view.depthSlots -= site.shadowPools;
-            };
-            if (portFirst) m_docks.update(*m_scans, view), leave(m_docks.site());
-            m_yard.update(*m_scans, view);
-            if (!portFirst) leave(m_yard.site()), m_docks.update(*m_scans, view);
+            }
         }
         if (m_bayStands) m_bayStands->update(bayView(c), m_weather, fresher, dt);
         if (m_bayWoods) {
@@ -5618,7 +5627,7 @@ public:
             const float aspect = float(c.app.pixelWidth()) / float(std::max(1u, c.app.pixelHeight()));
             birds.sight = SimulationView(camera.view(), camera.fovFor(aspect), aspect, .012f);
             birds.pixelScale = .5f * float(c.app.pixelHeight()) / std::tan(.5f * camera.fovFor(aspect));
-            m_gulls->update(c.app, *m_scene, *m_scans, *m_manager, birds, *m_survey, m_yard, m_docks.site().wharves, enclosure,
+            m_gulls->update(c.app, *m_scene, *m_scans, *m_manager, birds, *m_survey, m_yard, m_quays, enclosure,
                             m_freeze || m_menu->open || m_logbook.opened, [this](glm::vec2 p) { return waterAt(p); });
         }
         if (m_rescue) {
@@ -5945,8 +5954,19 @@ public:
         s.wind = glm::length(glm::vec2(wind.x, wind.z));
         s.time = float(std::fmod(sectionTime, 3600.));
         if (m_survey) {
-            const bool port = m_docks.near({s.bell.x, s.bell.z}, 900.f) && glm::distance(glm::vec2(s.bell.x, s.bell.z), bay::Yard::quay) > 900.f;
-            s.walls = port ? std::span<const hornfield::Wall>(m_docks.site().walls) : m_yard.soundWalls();
+            // There are voices for eight. Keep the nearest ones in the order of the list, so that an echo holds its voice.
+            constexpr std::size_t most = hornfield::Shore - hornfield::Walls;
+            const auto away = [&](std::size_t k) { return glm::distance(s.bell, m_soundWalls[k].centre); };
+            std::vector<std::size_t> nearest(m_soundWalls.size());
+            std::iota(nearest.begin(), nearest.end(), std::size_t(0));
+            if (nearest.size() > most) {
+                std::ranges::nth_element(nearest, nearest.begin() + most, {}, away);
+                nearest.resize(most);
+                std::ranges::sort(nearest);
+            }
+            m_heardWalls.clear();
+            for (const auto k : nearest) m_heardWalls.push_back(m_soundWalls[k]);
+            s.walls = m_heardWalls;
         }
         return s;
     }
@@ -7229,10 +7249,14 @@ public:
                 }
             return least;
         }
-        if (name.starts_with("port_")) {
-            const auto& port = m_docks.site();
-            const auto what = name.substr(5);
-            if (what == "built") return m_docks.built();
+        // The same readings for each place that comes as a plan: port_parts, harbour_parts.
+        for (const auto& known : bay::SitePlan::places) {
+            if (!name.starts_with(known.folder) || name.substr(known.folder.size(), 1) != "_") continue;
+            const auto what = name.substr(known.folder.size() + 1);
+            const auto* place = m_docks.find(known.folder);
+            if (what == "built") return place != nullptr;
+            if (!place) break;
+            const auto& port = place->site();
             if (what == "parts") return port.parts.size();
             if (what == "bodies") return port.permanent;
             if (what == "lamps") return port.lamps.size();
@@ -7247,9 +7271,9 @@ public:
             if (what == "marks") return port.marks.size();
             if (what == "flashing") return std::ranges::count_if(port.marks, [](const auto& m) { return m.glow > 0; });
             if (what == "clearance") return port.closest;
-            if (what == "lines") return m_docks.lines;
-            if (what == "berths") return m_docks.berths();
-            if (what == "near") return m_docks.near(m_boat.position, 0);
+            if (what == "lines") return place->lines;
+            if (what == "berths") return place->berths();
+            if (what == "near") return place->near(m_boat.position, 0);
         }
         if (name == "yard_visible") return m_yard.site().visible;
         if (name == "yard_staged") return m_yard.site().staged;
@@ -8664,13 +8688,14 @@ public:
             moveHull();
             chaseView();
             if (value == "view-daybreak") viewDaybreak();
-        } else if (name == "cruise" && value == "port" && m_survey && m_docks.built()) {
+        } else if (name == "cruise" && value == "port" && m_survey && m_docks.find("port")) {
             takeHelm(CruiserMenu::jet);
             setSea(0);
             // Off the head of the small pier, with the cargo quay on her bow.
-            const auto at = m_docks.view({-118.f, 0, 52.f});
+            const auto& port = *m_docks.find("port");
+            const auto at = port.view({-118.f, 0, 52.f});
             m_boat.position = {at.x, at.z};
-            m_boat.yaw = -glm::radians(m_docks.bearing(9.f));
+            m_boat.yaw = -glm::radians(port.bearing(9.f));
             moveHull();
             chaseView();
         } else if (m_isles && (name == "cruise" || name == "model" || name == "storm")) {
@@ -8924,7 +8949,8 @@ public:
         m_bayBodies.reset();
         m_yard = {};
         m_docks = {};
-        m_wharves.clear();
+        m_wharves.clear(), m_quays.clear();
+        m_soundWalls.clear();
         m_yardSport.clear();
         m_traffic = {};
         m_planeStruck = false;
@@ -10039,7 +10065,12 @@ private:
         m_bridge.backlight(*m_scene, m_boat.transform);
         // Each focused source at the yard occupies one layer. The low
         // profile gives the most important light a map, including outdoors.
-        const int shadowPools = m_survey ? std::min(m_yard.site().shadowPools + m_docks.site().shadowPools, 4) : 0;
+        int shadowPools = 0;
+        if (m_survey) {
+            shadowPools = m_yard.site().shadowPools;
+            for (const auto& place : m_docks.all()) shadowPools += place.site().shadowPools;
+            shadowPools = std::min(shadowPools, 4);
+        }
         const bool atYard = shadowPools > 0;
         settings.localShadowMapsOnly = deckShadows || atYard;
         settings.localLightShadows = deckShadows ? 4 : atYard ? shadowPools : 0;
@@ -10246,10 +10277,10 @@ private:
     // The player's boats at the small berths of the port.
     void portLines() {
         const auto eye = camera.eye();
-        if (!m_docks.built()) return;
-        if (m_harbour && m_docks.near({eye.x, eye.z}, 150.f))
+        if (m_harbour)
             for (const auto& berth : m_madeFast) {
-                if (!berth || !m_docks.near(berth->at)) continue;
+                auto* dock = berth ? m_docks.haven(berth->at) : nullptr;
+                if (!dock || !dock->near({eye.x, eye.z}, 150.f)) continue;
                 auto pose = m_boat.transform;
                 if (berth->route != aboard()) {
                     Floater f;
@@ -10260,10 +10291,10 @@ private:
                     place(f);
                     pose = f.transform;
                 }
-                m_docks.tie(yardHull(berth->route), pose, {berth->at, berth->yaw}, m_desc.level);
+                dock->tie(yardHull(berth->route), pose, {berth->at, berth->yaw}, m_desc.level);
             }
         const auto [model, pivot] = m_yard.rope();
-        m_docks.rig(*m_scans, {model, pivot}, eye);
+        for (auto& dock : m_docks.all()) dock.rig(*m_scans, {model, pivot}, eye);
     }
 
     void yardLines() {
@@ -10282,7 +10313,7 @@ private:
                 m_yard.tie(bay::Yard::Hull::Sport, ship.boat.transform, ship.boat.position, m_desc.level);
         if (m_harbour) {
             for (const auto& berth : m_madeFast) {
-                if (!berth || m_docks.near(berth->at)) continue;
+                if (!berth || m_docks.haven(berth->at)) continue;
                 if (berth->route == aboard()) {
                     m_yard.tie(yardHull(berth->route), m_boat.transform, berth->at, m_desc.level);
                 } else {
@@ -12296,9 +12327,9 @@ private:
         auto berth = home(aboard());
         // The sport cruiser's sheer and step overhang her hydrostatic box.
         const auto envelope = bay::Yard::envelope(yardHull(berth.route));
-        const bool port = m_docks.near(m_boat.position);
-        const auto place = port ? m_docks.alongside(m_boat.position, m_boat.yaw, envelope) : std::nullopt;
-        const auto target = port ? std::nullopt : m_yard.alongside(m_boat.position, m_boat.yaw, envelope);
+        const auto* port = m_docks.haven(m_boat.position);
+        const auto place = port ? port->alongside(m_boat.position, m_boat.yaw, envelope) : std::nullopt;
+        const auto target = place ? std::nullopt : m_yard.alongside(m_boat.position, m_boat.yaw, envelope);
         if (!target && !place) return {};
         const auto speed = m_world->bodies().GetLinearVelocity(m_hull);
         if (std::hypot(speed.GetX(), speed.GetZ()) > .95f) return {};
@@ -12453,7 +12484,10 @@ private:
     void moor(const harbour::Berth& b, bool drifting) {
         const auto half = b.solid();
         if (b.alongside.x > 0)
-            m_docks.near(b.at) ? m_docks.visitor(b.at, glm::radians(b.yaw), half) : m_yard.visitor(b.at, glm::radians(b.yaw), half);
+            if (auto* port = m_docks.haven(b.at))
+                port->visitor(b.at, glm::radians(b.yaw), half);
+            else
+                m_yard.visitor(b.at, glm::radians(b.yaw), half);
         const bool swings = !m_strategy && m_left[b.route];
         const JPH::BodyCreationSettings moored(
             new JPH::BoxShape(JPH::Vec3(half.x, .68f, half.y)), JPH::RVec3(b.at.x, m_desc.level, b.at.y),
@@ -15526,8 +15560,9 @@ private:
         if (m_survey && m_harbour && std::abs(m_boat.position.x - bay::Yard::quay.x) < 100.f &&
             std::abs(m_boat.position.y - bay::Yard::quay.y) < 66.f)
             m_yard.fenders(*m_world, m_hull, yardHull(aboard()), hullSpec().mass);
-        if (m_survey && m_harbour && m_docks.near(m_boat.position))
-            m_docks.fenders(*m_world, m_hull, yardHull(aboard()), hullSpec().mass);
+        if (m_survey && m_harbour)
+            for (auto& dock : m_docks.all())
+                if (dock.near(m_boat.position)) dock.fenders(*m_world, m_hull, yardHull(aboard()), hullSpec().mass);
         auto& bodies = m_world->bodies();
         const auto at = m_from.position;
         const auto v = bodies.GetLinearVelocity(m_hull);
@@ -15770,8 +15805,10 @@ private:
     std::optional<bay::Woods> m_bayWoods;
     std::optional<bay::Stands> m_bayStands;
     bay::Yard m_yard;
-    bay::Port m_docks;
-    std::vector<bay::Wharf> m_wharves; // of both, for the displays
+    bay::Docks m_docks;
+    std::vector<bay::Wharf> m_wharves, m_quays; // of all places for the displays, and without the yard
+    std::vector<hornfield::Wall> m_soundWalls;
+    mutable std::vector<hornfield::Wall> m_heardWalls;
     std::optional<bay::BayGulls> m_gulls;
     std::optional<bay::Bodies> m_bayBodies;
     // An aircraft that has struck a tree or a stone comes down where it was last clear of it.

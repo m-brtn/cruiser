@@ -6,6 +6,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <fstream>
 #include <iterator>
 
@@ -171,6 +172,35 @@ void plants(const SitePlan& plan, const SiteGround& site, const Survey& s) {
     check(in == 0, "no crown over the port", in);
     check(f->first.back() == f->records.size(), "the squares hold together", double(f->first.back()));
     check(f->records.size() < wild->records.size(), "some plants stood there");
+    // What the plan plants itself stands where it says, over the paving too, and moves no other plant.
+    const auto before = f->records;
+    const auto wanted = site.planted();
+    f->add(site);
+    check(f->records.size() == before.size() + wanted.size(), "every plant of the plan is known to the map", double(f->records.size()) - double(before.size()));
+    check(f->first.back() == f->records.size() && std::ranges::is_sorted(f->first), "the squares hold together with them");
+    std::size_t others = 0, k = 0, raised = 0;
+    for (const auto& r : f->records) {
+        const auto plant = f->plant(r);
+        const bool own = k >= before.size() || std::memcmp(&r, &before[k], sizeof r) != 0;
+        if (!own) {
+            check(!plant.raised(), "a plant of the map keeps to its ground");
+            ++k;
+            continue;
+        }
+        ++others;
+        raised += plant.raised();
+        check(std::ranges::any_of(wanted, [&](const auto& p) {
+            return p.id == f->models[r.model].name && glm::distance(p.at, plant.at) < .12f && std::abs(p.scale - plant.size) < .007f &&
+                   plant.foot == p.foot.value_or(Flora::Plant::ground) && std::abs(std::remainder(p.yaw - plant.yaw, 6.2831853f)) < .013f;
+        }), ("the plan has this " + f->models[r.model].name).c_str());
+        const auto& model = f->models[r.model];
+        const float foot = bay::standing(s, model, plant).foot.y + model.sunk(plant.size);
+        check(std::abs(foot - (plant.raised() ? plant.foot : s.ground(plant.at))) < 1.f, "it stands on its earth", foot);
+        const auto square = (plant.at - glm::vec2(f->west, f->north)) / f->squareSide();
+        const auto span = f->square(int(square.x), int(square.y));
+        check(&r >= span.data() && &r < span.data() + span.size(), "it stands in its square");
+    }
+    std::printf("%zu plants of the plan, %zu of them over the ground\n", others, raised);
     // Bare ground: no tree is painted into the distance and no grass sown.
     float leaves = 0, turf = 0;
     for (const auto& o : outlines)
@@ -197,23 +227,62 @@ void rows() {
     refuses("flash 0 5 0 4 .3 6 0 .5 1");    // ends with a pause
     refuses("flash 0 5 0 4 .3 2 0 .5 1 .6"); // longer than its period
     refuses("quay 1 2 3");
+    refuses("plant croton-1 0 0 0 40");   // as tall as a mast
+    refuses("plant croton-1 0 0 0 1 2 3"); // one value too many
 }
+
 // The lights that a boat steers by. Each mark has a rhythm of its own, and none could be a buoy of the channel, which
 // flashes once in four seconds (WaterSection::updateMarks).
-void marks(const SitePlan& plan) {
+void marks(std::span<const SitePlan> plans) {
     const bay::Rhythm two{6, 1, {.5f, 1, .5f}};
     check(two.at(5.3) > .99f && two.at(6.8) > .99f && two.at(6.1) == 0 && two.at(8.5) == 0 && two.at(11.3) > .99f, "two flashes in six seconds", two.at(5.3));
-    for (std::size_t i = 0; i < plan.flashes.size(); ++i) {
-        const auto& f = plan.flashes[i];
+    std::vector<SitePlan::Flash> flashes;
+    for (const auto& plan : plans) flashes.insert(flashes.end(), plan.flashes.begin(), plan.flashes.end());
+    for (std::size_t i = 0; i < flashes.size(); ++i) {
+        const auto& f = flashes[i];
         const auto character = [](const bay::Rhythm& r) { return std::pair{r.period, r.spans}; };
         check(f.tone > 3, "a mark is red or green", f.tone);
         check(f.rhythm.period != 4 || f.rhythm.spans.size() > 1, "no mark flashes as the buoys do", f.rhythm.period);
         for (std::size_t k = 0; k < i; ++k)
-            check(character(plan.flashes[k].rhythm) != character(f.rhythm), "a rhythm of its own", double(i));
+            check(character(flashes[k].rhythm) != character(f.rhythm), "a rhythm of its own, in the whole bay", double(i));
         float lit = 0;
         for (int t = 0; t < 1000; ++t) lit += f.rhythm.at(.001 * t * f.rhythm.period) / 1000;
         check(lit > .03f && lit < .6f, "flashes, and not a lamp that winks", lit);
     }
+}
+
+// Several places on one map. Each is shaped as if it stood there alone, and the map between them stays as it was.
+void together(std::span<const SitePlan> plans, const std::vector<std::uint8_t>& bytes) {
+    const auto both = Survey::parse(bytes), wild = Survey::parse(bytes);
+    const SiteGround site(plans);
+    site.shape(*both);
+    std::vector<std::pair<bay::Area, std::shared_ptr<Survey>>> alone;
+    for (const auto& plan : plans) {
+        const SiteGround one(std::span(&plan, 1));
+        alone.push_back({one.area().grown(2.f * wild->cell), Survey::parse(bytes)});
+        one.shape(*alone.back().second);
+    }
+    std::size_t moved = 0, strays = 0;
+    for (int z = 0; z < wild->size; ++z)
+        for (int x = 0; x < wild->size; ++x) {
+            const glm::vec2 p(wild->west + wild->cell * (float(x) + .5f), wild->north + wild->cell * (float(z) + .5f));
+            const auto k = std::size_t(z) * std::size_t(wild->size) + std::size_t(x);
+            const auto own = std::ranges::find_if(alone, [&](const auto& a) { return a.first.holds(p); });
+            strays += both->heights[k] != (own == alone.end() ? wild : own->second)->heights[k];
+            moved += own != alone.end() && both->heights[k] != wild->heights[k];
+        }
+    std::printf("%zu places, %zu samples of the ground moved\n", plans.size(), moved);
+    check(strays == 0, "a place does not reach into another one", double(strays));
+    for (const auto& plan : plans)
+        for (const auto& b : plan.berths) {
+            if (plan.folder == "port") continue; // ground() has them
+            const float a = glm::radians(b.bearing);
+            const glm::vec2 along(std::sin(a), -std::cos(a)), at = plan.frame.world(b.at);
+            float shoal = -40;
+            for (float t = -.5f * b.length; t <= .5f * b.length; t += 1.f) shoal = std::max(shoal, both->ground(at + t * along));
+            std::printf("berth %-16s %5.1f m deep, wants %.1f\n", b.name.c_str(), -shoal, b.depth);
+            check(shoal < -1.f, ("water at berth " + b.name).c_str(), shoal);
+        }
 }
 } // namespace
 
@@ -224,12 +293,20 @@ int main() {
     if (!wild || !s) return std::fputs("FAIL cannot read the map\n", stderr), 1;
     if (!plan) return std::fprintf(stderr, "FAIL %s\n", plan.error().c_str()), 1;
     check(s->write() == bytes, "the map is written as it was read");
-    const SiteGround site(*plan);
+    const SiteGround site(std::span(&*plan, 1));
     const auto began = std::chrono::steady_clock::now();
     site.shape(*s);
     std::printf("shaped in %.1f ms\n", std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
     rows();
-    marks(*plan);
+    std::vector<SitePlan> plans{*plan};
+    plans.back().folder = "port";
+    if (const auto second = load(PORT "/../harbour/harbour.txt"); !second.empty()) {
+        auto harbour = SitePlan::parse({reinterpret_cast<const char*>(second.data()), second.size()});
+        check(harbour.ok(), harbour ? "the plan of the harbour" : harbour.error().c_str());
+        if (harbour) plans.push_back(std::move(*harbour)), plans.back().folder = "harbour";
+    }
+    marks(plans);
+    together(plans, bytes);
     ground(*plan, site, *wild, *s);
     plants(*plan, site, *s);
     std::printf("%d failed\n", failures);

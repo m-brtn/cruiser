@@ -1,10 +1,13 @@
-"""Export the Port of Great Bay: Saltwind's plan and every model that it places, at all four levels.
+"""Export a built place of the bay: Saltwind's plan and every model that it places, at all four levels.
 
-    python3 -B tools/assets/import_port.py ../saltmarsh/Library [--check]
+    python3 -B tools/assets/import_port.py ../saltmarsh/Library [--place harbour] [--check]
 
-The models come from all packs named saltbay-port-*, the plan from saltbay-port-plan/port.txt. A plan that places nothing
-yet gives the ground alone. --packs and --dest try out another export without touching the installed one: configure the game
-with -DCRUISER_PORT=<the folder above --dest>.
+The Port of Great Bay is the place without an option: its plan is saltbay-port-plan/port.txt, and it goes to assets_src/port.
+The yard's harbour has the plan saltwind-harbour/yard-harbour.txt and goes to assets_src/harbour as harbour.txt. Parts of it
+that the yard has already (yard-gangway, its floats) are not exported again: the game takes them from assets_src/yard. Other
+models may come from any pack, so the harbour can use a lamp of the port. A plan that places nothing yet gives the ground
+alone. --packs, --plan and --dest try out another export without touching the installed one: configure the game with
+-DCRUISER_PORT=<the folder above --dest>.
 """
 
 import argparse
@@ -15,22 +18,25 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PLAN = "saltbay-port-plan"
-KEPT = {"CREDITS.md", "port.txt", "models.cmake"}  # the importer never deletes these
+# As SitePlan::places: where Saltwind keeps the plan, which script writes it and how the models of its own begin.
+PLACES = {
+    "port": ("saltbay-port-plan/port.txt", "port_plan.py", ("port-",)),
+    "harbour": ("saltwind-harbour/yard-harbour.txt", "yard_harbour_plan.py", ("yard-harbour-", "port-")),
+}
 
 
-def placed(layout):
+def placed(layout, name):
     """The models that a plan names: its parts and the far models of its zones."""
     names = set()
     for number, row in enumerate(layout.splitlines(), 1):
         word = row.split()
         if word[:1] == ["part"]:
             if len(word) not in (13, 16):
-                raise SystemExit(f"port.txt line {number}: a part has 12 or 15 values")
+                raise SystemExit(f"{name} line {number}: a part has 12 or 15 values")
             names.add(word[1])
         elif word[:1] == ["zone"]:
             if len(word) != 8:
-                raise SystemExit(f"port.txt line {number}: a zone has 7 values")
+                raise SystemExit(f"{name} line {number}: a zone has 7 values")
             if word[7] != "-":
                 names.add(word[7])
     return sorted(names)
@@ -99,18 +105,26 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("library", nargs="?", type=Path, default=ROOT.parent / "saltmarsh/Library")
     parser.add_argument("--packs", type=Path, help="another folder of packs, for a trial")
-    parser.add_argument("--dest", type=Path, default=ROOT / "assets_src/port")
+    parser.add_argument("--plan", type=Path, help="another plan, for a trial")
+    parser.add_argument("--dest", type=Path, help="assets_src/<place> unless given")
+    parser.add_argument("--place", choices=PLACES, default="port")
     parser.add_argument("--check", action="store_true", help="compare the installed files and change nothing")
     args = parser.parse_args()
-    library, dest = args.library.resolve(), args.dest.resolve()
+    library, place = args.library.resolve(), args.place
+    dest = (args.dest or ROOT / "assets_src" / place).resolve()
+    kept = {"CREDITS.md", f"{place}.txt", "models.cmake"}  # the importer never deletes these
     if not (library / "serve.py").is_file():
         raise SystemExit(f"{library} is not Saltwind's Library")
     packs = (args.packs or library / "packs").resolve()
-    plan = packs / PLAN / "port.txt"
+    file, writer, prefixes = PLACES[place]
+    plan = args.plan or packs / file
     if not plan.is_file():
-        raise SystemExit(f"No plan at {plan}. Write it with Library/port_plan.py. Nothing has changed here")
+        raise SystemExit(f"No plan at {plan}. Write it with Library/{writer}. Nothing has changed here")
     layout = plan.read_bytes()
-    keys = placed(layout.decode())
+    keys = placed(layout.decode(), plan.name)
+    # SitePlan::Part::borrowed(): models that the game has from the yard.
+    borrowed = [key for key in keys if key.startswith("yard-") and not key.startswith("yard-harbour-")]
+    keys = [key for key in keys if key not in borrowed]
 
     os.environ["SALTWIND_PACKS"] = str(packs)
     sys.path[:0] = [str(library), str(ROOT / "tools/assets")]
@@ -118,14 +132,15 @@ def main():
     from import_yard import share_maps
 
     # Look at the whole plan before the first file changes.
-    faults = []
+    faults = [f"{key} is not in assets_src/yard" for key in borrowed
+              if not all((ROOT / f"assets_src/yard/{key}-lod{lod}.glb").is_file() for lod in range(4))]
     for key in keys:
         if key not in serve.items:
             faults.append(f"{key} is in no pack")
         elif len(levels := serve.items[key]["triangles"]) != 4 or not all(levels):
             faults.append(f"{key} has levels of {levels} triangles, wanted four")
-        elif not key.startswith("port-"):
-            faults.append(f"{key} does not begin with port-")
+        elif not key.startswith(prefixes):
+            faults.append(f"{key} does not begin with {' or '.join(prefixes)}")
     if faults:
         raise SystemExit("The plan cannot be exported:\n  " + "\n  ".join(faults))
 
@@ -143,17 +158,17 @@ def main():
             dest.mkdir(parents=True, exist_ok=True)
             file.write_bytes(data)
 
-    publish("port.txt", layout)
+    publish(f"{place}.txt", layout)
     paths = []
     for key in keys:
         for lod in range(4):
             file = f"{key}-lod{lod}.glb"
-            publish(file, share_maps(installed(serve.glb(key, lod), key == "port-glow"), publish))
-            paths.append("    port/" + file)
-    manifest = "# From tools/assets/import_port.py\nset(port_models" + "".join("\n" + p for p in paths) + ")\n"
+            publish(file, share_maps(installed(serve.glb(key, lod), key.endswith("-glow")), publish))
+            paths.append(f"    {place}/{file}")
+    manifest = f"# From tools/assets/import_port.py\nset({place}_models" + "".join("\n" + p for p in paths) + ")\n"
     publish("models.cmake", manifest.encode())
     # What the plan does not place any more would still be in the repository.
-    stale = sorted(f.name for f in dest.glob("*") if f.name not in current | KEPT and f.suffix in (".glb", ".png", ".jpg"))
+    stale = sorted(f.name for f in dest.glob("*") if f.name not in current | kept and f.suffix in (".glb", ".png", ".jpg"))
     if args.check:
         if differs or stale:
             raise SystemExit("Differs from Saltwind. Refresh with tools/assets/import_port.py:\n  "

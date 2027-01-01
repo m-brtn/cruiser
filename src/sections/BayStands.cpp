@@ -194,8 +194,9 @@ Result<void> Stands::init(SurfaceId plants, TextureId growth, const Texture& tex
                            glm::vec4(m_survey->west, m_survey->north, 1.f / m_survey->side(), 0)},
                 .name = mat.name};
             // Crowns bring the light inside them in the vertex colour (canopy.hlsl).
-            // Agave, cactus and grass have no map: their vertex colour is the pigment itself.
-            if (leaf && !mat.baseColorTexture.empty())
+            // Agave, cactus and grass have no map: their vertex colour is the pigment itself. That of the fan palms is a
+            // plain tint (StrategyGroves.h), read as light it turned them neon green.
+            if (leaf && !mat.baseColorTexture.empty() && !mat.name.starts_with("fan-palm-"))
                 finish.params[3].z = kind.wind == weather::TreeKind::Palm ? 2.f : 1.f;
             // The light of the open sky (BaySky.hlsli). Bark in a closed wood gets less of it.
             finish.params[2].w = bark ? 2.f : 1.f;

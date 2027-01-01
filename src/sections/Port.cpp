@@ -26,14 +26,13 @@ constexpr std::array<glm::vec3, 6> kTones{
     {{.69f, .86f, 1.f}, {1.f, .62f, .32f}, {.051f, .445f, 1.f}, {1.f, .47f, .13f}, {1.f, .06f, .02f}, {.02f, 1.f, .30f}}};
 } // namespace
 
-Result<void> Port::load(Scene& scene, const std::optional<SitePlan>& plan, SurfaceId surface) {
-    if (!plan || plan->zones.empty()) return {};
-    m_site.folder = "port";
+Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
+    m_site.folder = plan.folder;
     m_cordage.folder = "yard"; // the same ropes as at the yard
-    m_site.frame = plan->frame;
+    m_site.frame = plan.frame;
     const auto& frame = m_site.frame;
-    m_relief = {plan->relief.begin(), plan->relief.end()};
-    for (const auto& z : plan->zones) {
+    m_relief = {plan.relief.begin(), plan.relief.end()};
+    for (const auto& z : plan.zones) {
         auto& zone = m_site.zones.emplace_back(
             Site::Zone{.name = z.name, .at = frame.world(z.at), .half = z.half, .yaw = frame.yaw(z.angle)});
         zone.show = kShow, zone.prepare = kPrepare, zone.hide = kHide;
@@ -41,30 +40,31 @@ Result<void> Port::load(Scene& scene, const std::optional<SitePlan>& plan, Surfa
             zone.far = {.name = z.far, .at = {zone.at.x, 0, zone.at.y}, .yaw = zone.yaw, .half = {z.half.x, 10, z.half.y},
                         .detail = kFarDetail, .reach = kFarReach};
     }
-    for (const auto& p : plan->parts) {
-        const auto zone = std::ranges::find(plan->zones, p.zone, &SitePlan::Zone::name) - plan->zones.begin();
+    for (const auto& p : plan.parts) {
+        const auto zone = std::ranges::find(plan.zones, p.zone, &SitePlan::Zone::name) - plan.zones.begin();
         auto& part = m_site.parts.emplace_back(Site::Part{.name = p.model, .at = frame.world(p.at), .yaw = frame.yaw(p.angle),
                                                           .half = .5f * p.size, .detail = p.detail, .reach = p.reach});
         part.pitch = glm::radians(p.pitch);
         part.zone = int(zone);
         part.tint = glm::vec4(p.tint, 1);
-        part.note.x = p.detail; // for the panes that close with the distance (port.hlsl)
-        part.optics = p.model.starts_with("port-glow");
-        part.flag = p.model.starts_with("port-flag");
+        if (p.borrowed()) part.folder = "yard"; // with the finishes of the yard
+        else part.note.x = p.detail; // for the panes that close with the distance (port.hlsl)
+        part.optics = p.model.ends_with("-glow");
+        part.flag = p.model.ends_with("-flag");
         if (part.optics) part.reach = std::max(part.reach, 120000.f); // each glare fades at the horizon by itself
         if (part.flag) part.phase = .341f * part.at.z;
         if (p.model.find("bollard") != std::string::npos || p.model.find("cleat") != std::string::npos)
             m_posts.push_back({part.at + glm::vec3(0, .55f * p.size.y, 0), part.at.y});
     }
-    for (const auto& b : plan->bodies) {
+    for (const auto& b : plan.bodies) {
         const auto& block = m_site.solid(b.at, b.size, b.angle, b.pitch);
         m_top = std::max(m_top, block.at.y + glm::length(glm::vec2(block.half.x, block.half.y)));
         m_area.add({block.at.x, block.at.z}, glm::length(glm::vec2(block.half.x, block.half.z)));
     }
     m_site.permanent = m_site.blocks.size();
-    m_site.wharves = plan->wharves();
+    m_site.wharves = plan.wharves();
     for (const auto& w : m_site.wharves) m_area.add(w.at, glm::length(w.half));
-    for (const auto& w : plan->walls) {
+    for (const auto& w : plan.walls) {
         const auto a = frame.world(w.from), b = frame.world(w.to), run = b - a;
         m_site.walls.push_back({.centre = {.5f * (a.x + b.x), 0, .5f * (a.y + b.y)},
                                 .normal = glm::normalize(glm::vec2(-run.y, run.x)),
@@ -74,7 +74,7 @@ Result<void> Port::load(Scene& scene, const std::optional<SitePlan>& plan, Surfa
                                 .share = w.share});
     }
     glm::vec2 low(1e9f), high(-1e9f);
-    for (const auto& l : plan->lamps) {
+    for (const auto& l : plan.lamps) {
         const auto at = frame.world(l.at);
         low = glm::min(low, glm::vec2(at.x, at.z)), high = glm::max(high, glm::vec2(at.x, at.z));
         const bool spot = l.beam != glm::vec3(0);
@@ -95,19 +95,38 @@ Result<void> Port::load(Scene& scene, const std::optional<SitePlan>& plan, Surfa
                                 .cutoff = l.cutoff,
                                 .fill = std::sqrt(std::sqrt(l.power))});
     }
-    for (const auto& f : plan->flashes)
-        if (auto r = m_site.mark(scene, f, kTones[std::size_t(f.tone)], surface); !r) log::error("demo", "{}: {}", SitePlan::path, r.error());
-    m_site.hub = plan->lamps.empty() ? frame.origin : .5f * (low + high);
+    for (const auto& f : plan.flashes)
+        if (auto r = m_site.mark(scene, f, kTones[std::size_t(f.tone)], surface); !r) log::error("demo", "{}: {}", SitePlan::path(plan.folder), r.error());
+    m_site.hub = plan.lamps.empty() ? frame.origin : .5f * (low + high);
     for (const auto& lamp : m_site.lamps)
         m_site.poolReach = std::max(m_site.poolReach, glm::distance(m_site.hub, {lamp.desc.position.x, lamp.desc.position.z}) +
                                                           lamp.desc.position.y + lamp.cutoff);
-    for (const auto& b : plan->berths) {
+    for (const auto& b : plan.berths) {
         if (b.kind != "boat") continue;
         const float a = glm::radians(b.bearing);
         const glm::vec2 along(std::sin(a), -std::cos(a));
         m_berths.push_back({frame.world(b.at), along, {-along.y, along.x}, .5f * b.length, b.bearing});
     }
     return {};
+}
+
+Result<void> Docks::load(Scene& scene, SurfaceId surface) {
+    for (const auto& plan : SitePlan::load())
+        if (auto r = m_places.emplace_back().load(scene, plan, surface); !r) return r;
+    return {};
+}
+
+bool Docks::finish(std::string_view path, MaterialDesc& material, SurfaceId surface, SurfaceId moving) const {
+    for (const auto& d : m_places)
+        if (path.starts_with(d.folder() + "/")) return d.finish(material, surface, moving), true;
+    return false;
+}
+
+float Docks::top(glm::vec2 p) const {
+    float top = 0;
+    for (const auto& d : m_places)
+        if (d.near(p, 80.f)) top = std::max(top, d.top());
+    return top;
 }
 
 void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
@@ -139,11 +158,20 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         Kind{"Window", 8},                 Kind{"Glare", 9},
         Kind{"Quay concrete", 10, false, true}, Kind{"Old quay concrete", 10, false, true},
         Kind{"Line paint", 11, true},      Kind{"Cladding", 12},
-        Kind{"Fender rubber", 0, false, true},  Kind{"Timber", 0, false, true},
+        Kind{"Fender rubber", 0, false, true},  Kind{"Fender facing", 0, false, true},
+        Kind{"Timber", 0, false, true},         Kind{"Quay timber", 0, false, true},
+        Kind{"Jetty timber", 0, false, true},   Kind{"Rubbing timber", 0, false, true},
+        Kind{"Pier boards", 0, false, true},    Kind{"End grain", 0, false, true},
+        Kind{"Landing masonry", 0, false, true}, Kind{"Landing rock", 0, false, true},
+        Kind{"Armour stone", 0, false, true},   Kind{"Harbour stone", 0, false, true},
+        Kind{"Harbour core", 0, false, true},
         // Closed panes stand in for these from the third level on, so they close on the way there. The glass of the
         // front stays open as far as its rooms are drawn.
         Kind{"Clear pane", 13, false, false, 95}, Kind{"Vehicle glass", 13, false, false, 95},
         Kind{"Front glass", 13},                  Kind{"Front glass, tinted", 13},
+        // These are closed from the start and keep their colour: dark for a room, pale for the reflector of a headlamp.
+        Kind{"Closed pane", 14},                  Kind{"Vehicle pane", 14},
+        Kind{"Front pane", 14},
     };
     const auto kind = std::ranges::find(kinds, name, &Kind::name);
     if (kind == kinds.end()) return;
@@ -154,10 +182,12 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         m.params[0].x = distant ? kind->kind : 0.f;
         m.params[2].x = .207f; // metres from rib to rib, as in Saltwind's port_materials.py
     }
-    if (kind->kind == 13) {
+    if (kind->kind >= 13) {
         // The sheet darkens what lies behind it and mirrors the sky. Only the dirt on it takes the light like paint.
-        m.blend = BlendMode::AlphaBlend;
-        m.paneOpacity = glm::clamp(m.baseColor.a, .08f, .9f);
+        if (kind->kind == 13) {
+            m.blend = BlendMode::AlphaBlend;
+            m.paneOpacity = glm::clamp(m.baseColor.a, .08f, .9f);
+        }
         m.clearCoat = 1.f;
         m.clearCoatRoughness = .04f;
         m.clearCoatReflectance = .055f;
@@ -169,7 +199,6 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
 }
 
 void Port::update(SceneAssets& assets, const Site::View& view) {
-    if (!built()) return;
     m_site.flash(assets, view);
     m_site.light(assets, view);
     m_site.draw(assets, view);
@@ -203,6 +232,13 @@ bool meet(const Plate& a, const Plate& b, float slack) {
     return !apart(mine[0]) && !apart(mine[1]) && !apart(theirs[0]) && !apart(theirs[1]);
 }
 } // namespace
+
+bool Port::berthAt(glm::vec2 p) const {
+    return std::ranges::any_of(m_berths, [&](const Face& f) {
+        const float off = glm::dot(p - f.middle, f.out);
+        return off > -1.f && off < 6.f && std::abs(glm::dot(p - f.middle, f.along)) < f.half + 4.f;
+    });
+}
 
 // The rule of the yard for a berth of any bearing: parallel to within 14 degrees, abreast of the face over her whole length
 // and within 1.85 m of where the fenders will hold her.

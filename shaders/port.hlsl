@@ -11,7 +11,11 @@ bool portSignal(float3 colour) { return colour.r > 4. * colour.g || colour.g > 2
 void portGlare(inout QuenchVertexIn v, InstanceData instance) {
     if (instance.custom.w < 1.5) return;
     const float3 way = v.normal;
+    const float away = distance(quenchFrame.cameraPos.xyz, mul(instance.model, float4(v.position - float3(.125 * v.uv, 0.), 1.)).xyz);
     shoreLight(v, instance); // leaves the way to the eye in the normal
+    // The glare of a lamp comes in where its pool of light ends. A flashing mark (custom.z) lights nothing, and a boat steers by
+    // it from close by too.
+    if (instance.custom.z > .5) v.color.a = max(v.color.a, .8 * smoothstep(18., 80., away) * (1. - smoothstep(500., 900., away)));
     if (!portSignal(v.color.rgb)) v.color.a *= smoothstep(-.42, .12, dot(way, v.normal));
 }
 #endif
@@ -42,8 +46,8 @@ QuenchSurface portSurface(QuenchSurfaceInput i) {
         s.emissive += lit * i.color.rgb * 11.;
     } else if (kind == 8.) {
         return portWindow(s, i, night);
-    } else if (kind == 13.) {
-        return portPane(s, i, i.custom.w < -9999. ? 1. : max(i.custom.y, .1));
+    } else if (kind == 13. || kind == 14.) {
+        return portPane(s, i, i.custom.w < -9999. ? 1. : max(i.custom.y, .1), kind == 14.);
     } else if (kind == 10.) {
         // Concrete cast in place. The scan repeats every five metres and a quay is four hundred long.
         const float2 p = portPlan(i.world);

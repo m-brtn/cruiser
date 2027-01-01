@@ -1,7 +1,7 @@
 #include "Site.h"
-#include "Demo.h"
 
 #include <quench/physics/PhysicsWorld.h>
+#include <quench/render/MeshBuilder.h>
 #include <quench/render/Renderer.h>
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
@@ -59,7 +59,7 @@ bool Site::stream(SceneAssets& assets, Part& part, const glm::mat4& pose, float 
                 }
                 --*startsLeft;
             }
-            auto source = assets.loadModel(std::format("{}/{}-lod{}.qmodel", folder, part.name, want));
+            auto source = assets.loadModel(std::format("{}/{}-lod{}.qmodel", part.folder.empty() ? folder : part.folder, part.name, want));
             part.next = assets.addModel(source, pose, false);
             // The small cuts still have a silhouette. Let the renderer test
             // each mesh against the light and its apparent size. Only the
@@ -93,7 +93,7 @@ Result<void> Site::mark(Scene& scene, const SitePlan::Flash& flash, glm::vec3 co
         card.vertices.push_back({glm::vec3(far), {0, 1, 0}, {0, 0}, glm::vec4(0)});
         card.indices.insert(card.indices.end(), {base, base, base});
     }
-    const auto mesh = demo::addMesh(scene, card);
+    const auto mesh = scene.addMesh(card.desc());
     if (!mesh) return Error{mesh.error()};
     const auto material = scene.addMaterial({.surface = surface, .roughness = 1, .blend = BlendMode::AlphaBlend, .shadows = ShadowMode::None,
                                              .params = {glm::vec4(9, 1, 0, 0), glm::vec4(frame.c, frame.s, frame.origin)}, .name = "flashing mark"});
@@ -124,7 +124,7 @@ void Site::flash(SceneAssets& assets, const View& view) {
         auto& scene = assets.scene();
         if (glow != mark.glow) {
             scene.setVisible(mark.card, glow > 0);
-            scene.setInstanceColor(mark.card, glm::vec4(1), {glow, view.level, 0, 2});
+            scene.setInstanceColor(mark.card, glm::vec4(1), {glow, view.level, 1, 2});
         }
         mark.glow = glow;
         if (glow > 0) scene.setTransform(mark.card, glm::translate(glm::mat4(1), mark.at + glm::vec3(0, view.level, 0)));

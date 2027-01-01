@@ -47,6 +47,7 @@ public:
         int lod = -1, loading = -1;
         quench::render::ModelInstanceId model{}, next{};
         bool bent = false;
+        std::string folder; // of its model, where that belongs to another place
         std::array<int, 2> marks{-1, -1}; // flashing lenses in it, the first one on the side of -X of the plan
     };
     // In the frame of the block X points out to the sea and Z back along the plan, as the first pier of the yard lay on

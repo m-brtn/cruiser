@@ -1,6 +1,6 @@
 #pragma once
 
-// The ground under a built place. The map in assets_src/strand is drawn by hand and knows nothing of the port, so its
+// The ground under the built places. The map in assets_src/strand is drawn by hand and knows nothing of the port, so its
 // heights and its cover are shaped when the survey is loaded, from the rows ground and clear of the plan (SitePlan.h).
 // Whatever reads the survey afterwards follows: the tiles, the charts, the physics, the plants and the birds. The files
 // stay as they are, and a new map from the editor gets the same place cut into its own shore.
@@ -17,8 +17,8 @@
 namespace demo::bay {
 class SiteGround {
 public:
-    explicit SiteGround(const SitePlan& plan);
-    // The installed port, or nothing if this build leaves it out.
+    explicit SiteGround(std::span<const SitePlan> plans);
+    // Of the installed places, or nothing if this build has none.
     static std::shared_ptr<const SiteGround> load();
 
     void shape(Survey& survey) const;
@@ -41,6 +41,7 @@ public:
     static float distance(std::span<const glm::vec2> outline, glm::vec2 p);
 
 private:
+    void take(const SitePlan& plan);
     enum class End { Free, Outer, Inner };
     struct Piece {
         SitePlan::Ground::Kind kind;

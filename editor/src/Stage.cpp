@@ -77,13 +77,13 @@ Result<void> Stage::init() {
 
     Scene& s = *m_scene;
     if (auto r = m_yard.load(s); !r) return r;
-    if (auto r = m_port.load(s, bay::SitePlan::load(), m_portSurface); !r) return r;
+    if (auto r = m_docks.load(s, m_portSurface); !r) return r;
     const auto aggregate = demo::roadMix(s);
     if (!aggregate) return Error{aggregate.error()};
     SceneAssetsSettings settings;
     settings.configureMaterial = [this, stones = *aggregate](std::string_view path, MaterialDesc& material) {
         if (std::string_view(material.name).starts_with("Summit / ")) return bay::Summits::finish(material, m_yardSurface);
-        if (path.starts_with("port/")) return m_port.finish(material, m_portSurface, m_yardRig);
+        if (m_docks.finish(path, material, m_portSurface, m_yardRig)) return;
         if (!path.starts_with("yard/")) return;
         const bool moving = path.starts_with("yard/yard-flag-lod") || path.starts_with("yard/yard-line-lod");
         m_yard.finish(material, moving ? m_yardRig : m_yardSurface, stones);
@@ -178,7 +178,7 @@ void Stage::refresh(std::shared_ptr<const Survey> survey, std::shared_ptr<const 
 }
 
 bool Stage::settled() const {
-    return m_bay && m_bay->settled() && m_bay->renewing() == 0 && m_woods->settled() && m_sward->settled() && m_yard.settled() && m_port.settled();
+    return m_bay && m_bay->settled() && m_bay->renewing() == 0 && m_woods->settled() && m_sward->settled() && m_yard.settled() && m_docks.settled();
 }
 
 void Stage::quality() {
@@ -255,7 +255,10 @@ void Stage::update(const Eye& eye, float dt) {
     places.seconds = m_time;
     m_yard.update(*m_assets, places);
     places.lampSlots -= m_yard.site().pools;
-    m_port.update(*m_assets, places);
+    for (auto& place : m_docks.all()) {
+        place.update(*m_assets, places);
+        places.lampSlots -= place.site().pools;
+    }
 }
 
 void Stage::render(app::Frame& frame, const Eye& eye) {

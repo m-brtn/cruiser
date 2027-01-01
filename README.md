@@ -1114,14 +1114,34 @@ the depth sounder, the plants, the gulls and the [map editor](editor/README.md) 
 cargo quay the bed falls as a slope of rock.
 
 At a berth of the small pier press **K** to make fast, as at the yard. In the free camera **Y** looks at the yard and at the port in
-turn. Both places together use the same 35 lamps and four local shadow maps that the yard had, the nearer place first.
+turn. All places together use the same 35 lamps and four local shadow maps that the yard had, the nearest place first.
 
-Import a new export with `python3 -B tools/assets/import_port.py ../saltmarsh/Library` and compare it with `--check`. To try one without
-installing it, write it to another folder with `--dest <folder>/port` and configure with `-DCRUISER_PORT=<folder>`. A build without models
-has the ground alone. A folder without `port/port.txt` leaves the port out and keeps the map as it was drawn.
+Three more rows of the plan:
 
-Run `ctest --preset release -R '^(port_site|isles_port)'`. `port_site` checks the depths of the berths, the slopes and the plants that made
-room. The scenarios look at the port [by day](scenarios/isles_port.txt), [under water](scenarios/isles_port_bed.txt),
+- `flash <x> <y> <z> <tone> <strength> <period> <start> <on> [<off> <on>]...` makes the lens at that point flash. The times are seconds:
+  `8 0 .5 1 .5` is Fl(2) 8s on a chart. Tone 4 is red and 5 is green, as the buoys have them (IALA region B, red to starboard for a boat that comes
+  in). The lens, its glare and a `lamp` row within half a metre follow the rhythm. A part holds up to two flashing lenses. A lens without a row
+  burns steadily, as the red aviation lights of the cranes do. Each mark of the bay needs a rhythm of its own, and none may flash once in 4 s like
+  the buoys.
+- `plant <id> <x> <z> <angle> <scale> [<foot>]` sets a plant of [the map's own list](src/sections/BayWoods.h), after the clearings. It has the
+  levels, the wind, the shadow and the contact body of the other plants. `foot` is the height over the water of the earth in a planter. Without it
+  the plant stands on the ground. An id that the map does not know is logged and left out.
+- `relief <scale> <finish>` carries the strength of a normal map.
+
+One looks through the finishes `Front glass`, `Front glass, tinted`, `Clear pane` and `Vehicle glass`. The alpha of their colour says how much the pane
+darkens. The last two close with the distance, because the coarse levels of their models have a closed sheet instead: `Closed pane`, `Vehicle pane`
+or `Front pane`. `Window` stays the opaque one that is lit from behind at night.
+
+Another place needs a row in `SitePlan::places` and a folder with its plan and models. The harbour of the yard is the second one: its breakwaters come
+from Saltwind's `Library/yard_harbour_plan.py` and go to `assets_src/harbour`. The ground, the charts, the radar, the depth, the contacts, the lamps and the
+small berths take any number of places. Scenarios read each of them by its folder: `port_marks`, `harbour_marks`.
+
+Import a new export with `python3 -B tools/assets/import_port.py ../saltmarsh/Library` and compare it with `--check`. Add `--place harbour` for the
+harbour. To try one without installing it, write it to another folder with `--dest <folder>/port` and configure with `-DCRUISER_PORT=<folder>`.
+A build without models has the ground alone. A folder without `port/port.txt` leaves the port out and keeps the map as it was drawn.
+
+Run `ctest --preset release -R '^(port_site|isles_port)'`. `port_site` checks the depths of the berths, the slopes, the plants that made
+room or came with the plan, and the rhythms of the marks over all places. The scenarios look at the port [by day](scenarios/isles_port.txt), [under water](scenarios/isles_port_bed.txt),
 [at night](scenarios/isles_port_night.txt), [from across the bay](scenarios/isles_port_horizon.txt) and [on the charts](scenarios/isles_port_chart.txt).
 Two more drive a boat [into the quays](scenarios/isles_port_contacts.txt) and [moor her at the pier](scenarios/isles_port_mooring.txt).
 

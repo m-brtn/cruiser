@@ -159,15 +159,21 @@ quench::Result<SitePlan> SitePlan::parse(std::string_view text) {
     return plan;
 }
 
-std::optional<SitePlan> SitePlan::load() {
-    const auto file = quench::fs::readAssetText(path);
-    if (!file) return {};
-    auto plan = parse(*file);
-    if (!plan) {
-        quench::log::error("demo", "{}: {}", path, plan.error());
-        return {};
+std::vector<SitePlan> SitePlan::load() {
+    std::vector<SitePlan> out;
+    for (const auto& place : places) {
+        const auto file = quench::fs::readAssetText(path(place.folder));
+        if (!file) continue;
+        auto plan = parse(*file);
+        if (!plan) {
+            quench::log::error("demo", "{}: {}", path(place.folder), plan.error());
+            continue;
+        }
+        plan->folder = place.folder;
+        plan->name = place.name;
+        out.push_back(std::move(*plan));
     }
-    return std::move(*plan);
+    return out;
 }
 
 std::vector<Wharf> SitePlan::wharves() const {

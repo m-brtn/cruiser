@@ -1,8 +1,8 @@
 #pragma once
 
-// The Port of Great Bay, from the plan that Saltwind writes (SitePlan.h). It stands on the shared core of the built places
-// (Site.h). What is written here is what only the port has: its finishes, its berths for the player's boat and the way
-// its rows become parts, lamps and boxes. A build without the plan has no port, and every call then does nothing.
+// A place of the bay from a plan that Saltwind writes (SitePlan.h): the Port of Great Bay, or the harbour of the yard. It
+// stands on the shared core of the built places (Site.h). What is written here is what only these have: their finishes,
+// their berths for the player's boat and the way the rows of a plan become parts, lamps and boxes. Docks holds all of them.
 #include "GreatBay.h"
 #include "Site.h"
 
@@ -11,18 +11,20 @@
 
 #include <glm/glm.hpp>
 
+#include <algorithm>
 #include <map>
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace demo::bay {
 class Port {
 public:
-    // plan: null leaves the port out. surface: port.hlsl, for the glare of the flashing marks.
-    quench::Result<void> load(quench::render::Scene& scene, const std::optional<SitePlan>& plan, quench::render::SurfaceId surface);
-    bool built() const { return !m_site.zones.empty(); }
+    // surface: port.hlsl, for the glare of the flashing marks.
+    quench::Result<void> load(quench::render::Scene& scene, const SitePlan& plan, quench::render::SurfaceId surface);
+    const std::string& folder() const { return m_site.folder; } // of its models
     void finish(quench::render::MaterialDesc& material, quench::render::SurfaceId surface, quench::render::SurfaceId moving) const;
     void update(quench::render::SceneAssets& assets, const Site::View& view);
     bool settled() const { return m_site.settled(); }
@@ -30,7 +32,7 @@ public:
     const Site& site() const { return m_site; }
     float lampDistance(glm::vec3 eye) const { return glm::distance(glm::vec2(eye.x, eye.z), m_site.hub); }
     // Within so many metres of what stands there.
-    bool near(glm::vec2 p, float margin = 30.f) const { return built() && m_area.grown(margin).holds(p); }
+    bool near(glm::vec2 p, float margin = 30.f) const { return m_area.grown(margin).holds(p); }
     glm::vec3 view(glm::vec3 p) const { return m_site.frame.world(p); }
     // On the compass, of a direction that lies so many degrees from the X axis of the plan towards the land.
     float bearing(float angle) const { return 90.f - m_site.frame.degrees - angle; }
@@ -53,6 +55,7 @@ public:
         float yaw;
     };
     std::optional<Place> alongside(glm::vec2 at, float yaw, glm::vec2 half) const;
+    bool berthAt(glm::vec2 p) const; // in front of a face, no further off than a boat that alongside() takes
     // Her lines, from the cleats to the nearest cleats and bollards of the plan. Call tie() for each boat, then rig() once.
     struct Rope {
         std::string model;
@@ -79,5 +82,42 @@ private:
     std::vector<glm::mat4> m_warps;
     Area m_area;
     float m_top = 0;
+};
+
+// All places that this build has from a plan.
+class Docks {
+public:
+    quench::Result<void> load(quench::render::Scene& scene, quench::render::SurfaceId surface);
+    // True if the model belongs to one of them.
+    bool finish(std::string_view path, quench::render::MaterialDesc& material, quench::render::SurfaceId surface, quench::render::SurfaceId moving) const;
+    std::span<Port> all() { return m_places; }
+    std::span<const Port> all() const { return m_places; }
+    const Port* find(std::string_view folder) const {
+        const auto found = std::ranges::find(m_places, folder, &Port::folder);
+        return found == m_places.end() ? nullptr : &*found;
+    }
+    // The place with a small berth right there. Null: none, or a pier of the yard with the rules of its own. The arms of the
+    // harbour reach round those piers, so the area of a place says nothing about its berths.
+    Port* haven(glm::vec2 p) {
+        const auto found = std::ranges::find_if(m_places, [&](const Port& d) { return d.berthAt(p); });
+        return found == m_places.end() ? nullptr : &*found;
+    }
+    const Port* haven(glm::vec2 p) const { return const_cast<Docks*>(this)->haven(p); }
+    bool near(glm::vec2 p, float margin = 30.f) const {
+        return std::ranges::any_of(m_places, [&](const Port& d) { return d.near(p, margin); });
+    }
+    bool settled() const { return std::ranges::all_of(m_places, &Port::settled); }
+    float sounding(glm::vec2 p, float bed, float level) const {
+        for (const auto& d : m_places) bed = d.sounding(p, bed, level);
+        return bed;
+    }
+    bool hits(glm::vec3 p) const { return std::ranges::any_of(m_places, [&](const Port& d) { return d.hits(p); }); }
+    float top(glm::vec2 p) const; // of what stands near there, over the water at rest
+    void takeHelm() { for (auto& d : m_places) d.takeHelm(); }
+    void clearVisitors() { for (auto& d : m_places) d.clearVisitors(); }
+    void build(quench::PhysicsWorld& world, float level) const { for (const auto& d : m_places) d.build(world, level); }
+
+private:
+    std::vector<Port> m_places;
 };
 } // namespace demo::bay

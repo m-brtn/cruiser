@@ -45,12 +45,16 @@ option(CRUISER_ISLES "Build the great bay and the archipelago with six craft, wi
 
 include(assets_src/vessels/models.cmake)
 include(assets_src/yard/models.cmake)
-# The port's models and plan come from tools/assets/import_port.py. Another folder that holds port/ tries out an export
-# before it is installed. Without models the port is its ground alone. An empty CRUISER_PORT leaves out both, and the map
-# stays as it was drawn. The website takes the port with the smaller textures of its other models.
-set(CRUISER_PORT "${CMAKE_CURRENT_SOURCE_DIR}/assets_src" CACHE PATH "Folder with port/port.txt and the models of the port")
+# The built places that come as a plan, as in SitePlan::places: the port and the harbour of the yard. Plan and models come from
+# tools/assets/import_port.py. Another folder that holds port/ or harbour/ tries out an export before it is installed.
+# Without models a place is its ground alone. An empty CRUISER_PORT leaves out all of them, and the map stays as it was
+# drawn. The website takes them with the smaller textures of its other models.
+set(CRUISER_PORT "${CMAKE_CURRENT_SOURCE_DIR}/assets_src" CACHE PATH "Folder with port/port.txt, harbour/harbour.txt and their models")
 set(port_models)
+set(harbour_models)
 include("${CRUISER_PORT}/port/models.cmake" OPTIONAL)
+include("${CRUISER_PORT}/harbour/models.cmake" OPTIONAL)
+set(place_models ${port_models} ${harbour_models})
 set(finish_colors
              strand/great-bay-plants.png
              materials/rock_face_03_diff_4k.jpg
@@ -142,14 +146,18 @@ if(CRUISER_ISLES)
 endif()
 quench_cook_assets(cruiser_finishes SOURCE_DIR assets_src TEXTURES ${finish_colors} DATA_TEXTURES ${finish_data}
     FILES ${finish_files} ${cook_options})
+set(place_files)
+foreach(place port harbour)
+    foreach(file ${place}/${place}.txt ${place}/CREDITS.md)
+        if(EXISTS "${CRUISER_PORT}/${file}")
+            list(APPEND place_files ${file})
+        endif()
+    endforeach()
+endforeach()
 set(port_plan)
-if(EXISTS "${CRUISER_PORT}/port/port.txt")
+if(place_files)
     set(port_plan cruiser_port_plan)
-    set(port_files port/port.txt)
-    if(EXISTS "${CRUISER_PORT}/port/CREDITS.md")
-        list(APPEND port_files port/CREDITS.md)
-    endif()
-    quench_cook_assets(cruiser_port_plan SOURCE_DIR "${CRUISER_PORT}" FILES ${port_files})
+    quench_cook_assets(cruiser_port_plan SOURCE_DIR "${CRUISER_PORT}" FILES ${place_files})
 endif()
 set(bay_pictures)
 if(CRUISER_ISLES)
@@ -200,10 +208,10 @@ endif()
 quench_cook_assets(cruiser_leaves SOURCE_DIR assets_src MODELS ${cruiser_models} MODEL_OPTIONS --lods 1
     ${cook_options})
 get_target_property(raw_dir cruiser_leaves QUENCH_COOK_OUTPUT_DIR)
-if(port_models)
-    quench_cook_assets(cruiser_port SOURCE_DIR "${CRUISER_PORT}" OUTPUT_DIR "${raw_dir}" MODELS ${port_models}
+if(place_models)
+    quench_cook_assets(cruiser_port SOURCE_DIR "${CRUISER_PORT}" OUTPUT_DIR "${raw_dir}" MODELS ${place_models}
         MODEL_OPTIONS --lods 1 ${cook_options})
-    list(APPEND cruiser_models ${port_models})
+    list(APPEND cruiser_models ${place_models})
     set(port_target cruiser_port)
 endif()
 if(NOT CRUISER_ISLES)
@@ -641,7 +649,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     target_include_directories(port_site_tests PRIVATE src/sections src)
     target_compile_definitions(port_site_tests PRIVATE ASSETS="${CMAKE_CURRENT_SOURCE_DIR}/assets_src" PORT="${CRUISER_PORT}/port")
     target_link_libraries(port_site_tests PRIVATE quench_render quench_physics quench_animation)
-    if(port_plan)
+    if(EXISTS "${CRUISER_PORT}/port/port.txt")
         add_test(NAME port_site COMMAND port_site_tests)
     endif()
     add_executable(gull_flock_tests tests/GullFlockTests.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp)

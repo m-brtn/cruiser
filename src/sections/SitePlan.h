@@ -7,6 +7,7 @@
 
 #include <glm/glm.hpp>
 
+#include <array>
 #include <cmath>
 #include <map>
 #include <optional>
@@ -57,8 +58,15 @@ struct Rhythm {
 };
 
 struct SitePlan {
-    static constexpr const char* path = "port/port.txt";
-    static constexpr const char* name = "Port of Great Bay"; // on the charts
+    // The places that Saltwind plans, each with a folder of its own for the plan and the models: port/port.txt. Add a row here
+    // for another one. A build without its folder leaves the place out.
+    struct Place {
+        std::string_view folder, name; // name: on the charts, none for what belongs to a place that has one
+    };
+    static constexpr std::array places{Place{"port", "Port of Great Bay"}, Place{"harbour", ""}};
+    static std::string path(std::string_view folder) { return std::string(folder) + "/" + std::string(folder) + ".txt"; }
+    std::string folder;
+    std::string_view name;
 
     struct Ground {
         enum class Kind { Pad, Basin, Road, Slope } kind;
@@ -84,6 +92,8 @@ struct SitePlan {
         float pitch, detail, reach;
         std::string zone;
         glm::vec3 tint{1};
+        // The yard's harbour uses a gangway and floats of the yard, which the game has already.
+        bool borrowed() const { return model.starts_with("yard-") && !model.starts_with("yard-harbour-"); }
     };
     struct Body {
         glm::vec3 at, size;
@@ -143,8 +153,8 @@ struct SitePlan {
 
     // The message names the row that is wrong.
     static quench::Result<SitePlan> parse(std::string_view text);
-    // The installed port, or nothing if this build leaves it out.
-    static std::optional<SitePlan> load();
+    // The installed places, in the order above.
+    static std::vector<SitePlan> load();
     std::vector<Wharf> wharves() const; // the quays on the map
 };
 } // namespace demo::bay

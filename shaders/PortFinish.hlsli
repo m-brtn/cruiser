@@ -303,7 +303,8 @@ QuenchSurface portWindow(QuenchSurface s, QuenchSurfaceInput i, float night) {
     const float2 room = float2(along / 4.2, (i.world.y - .4) / 3.3), node = floor(room);
     const float2 h = portHash(node + floor(dot(p, float2(.013, .017))) * 5.);
     const bool always = i.color.r > .5;
-    const float lit = always ? 1. : step(.62, h.x);
+    // What looks up is the solar panel of a mark or a skylight, and has no room behind it.
+    const float lit = always ? 1. : step(.62, h.x) * step(abs(n.y), .45);
     const float ceiling = .55 + .45 * smoothstep(.15, .95, frac(room.y));
     const float inside = .75 + .5 * valueNoise(float2(along * 1.9, i.world.y * 1.3) + 9. * h);
     const float3 colour = always ? i.color.rgb : lerp(float3(1., .74, .46), float3(.82, .93, 1.), step(.55, h.y));
@@ -317,23 +318,26 @@ QuenchSurface portWindow(QuenchSurface s, QuenchSurfaceInput i, float night) {
 
 // A pane that one looks through: a cab, a booth, the control room. Salt and dust lie on it in faint runs, more of them
 // low down. From the side it is a mirror. params[2].y: how far off it has closed, over the detail of the part, because
-// the coarse levels have a dark sheet in its place.
-QuenchSurface portPane(QuenchSurface s, QuenchSurfaceInput i, float detail) {
+// the coarse levels have a dark sheet in its place, which is `closed` from the start.
+QuenchSurface portPane(QuenchSurface s, QuenchSurfaceInput i, float detail, bool closed) {
     const float2 p = portPlan(i.world);
     const float along = dot(p, abs(dot(i.normal, portAxis())) > .7 ? float2(0, 1) : float2(1, 0));
-    const float runs = valueNoise(float2(along * 23., i.world.y * 1.7)), film = valueNoise(float2(along * 1.3, i.world.y * .9) + 7.3);
-    const float dirt = smoothstep(.45, .95, runs) * .5 + .35 * film;
+    // Runs of unlike width, broken on the way down, and none on a pane that leans back: rain washes that one evenly.
+    const float upright = 1. - smoothstep(.25, .5, abs(i.normal.y));
+    const float runs = valueNoise(float2(along * 41., i.world.y * 1.9)) * valueNoise(float2(along * 9., i.world.y * .8 + 3.1));
+    const float film = .6 * valueNoise(float2(along * 1.3, i.world.y * .9) + 7.3) + .4 * valueNoise(i.world.xz * 7. + i.world.y * 5.);
+    const float dirt = upright * .45 * smoothstep(.34, .8, runs) + .32 * film * film;
     const float grazing = pow(1. - saturate(abs(dot(i.view, i.normal))), 4.);
     s.opacity = lerp(s.opacity + .11 * dirt, .92, grazing);
     s.albedo = lerp(float3(.03, .034, .034), float3(.27, .26, .23), saturate(1.4 * dirt));
     s.coat = 1.;
     s.coatRoughness = .035 + .16 * dirt;
     s.coatReflectance = .055;
+    s.metallic = 0.;
     const float closes = quenchMaterial.params[2].y;
-    if (closes > 0.) {
-        const float shut = smoothstep(.55, .95, distance(i.world, quenchFrame.cameraPos.xyz) / (closes * detail));
-        s.opacity = lerp(s.opacity, 1., shut);
-        s.albedo = lerp(s.albedo, float3(.024, .028, .029), shut);
-    }
+    const float shut = closed ? 1. : closes > 0. ? smoothstep(.55, .95, distance(i.world, quenchFrame.cameraPos.xyz) / (closes * detail)) : 0.;
+    s.opacity = lerp(s.opacity, 1., shut);
+    if (!closed) s.albedo = lerp(s.albedo, float3(.024, .028, .029), shut);
+    s.roughness = lerp(s.roughness, .3, shut); // the sheet in front mirrors, not the dark behind it
     return s;
 }

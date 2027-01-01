@@ -59,7 +59,12 @@ float SiteGround::distance(std::span<const glm::vec2> outline, glm::vec2 p) {
     return inside ? -std::sqrt(squared) : std::sqrt(squared);
 }
 
-SiteGround::SiteGround(const SitePlan& plan) {
+SiteGround::SiteGround(std::span<const SitePlan> plans) {
+    for (const auto& plan : plans) take(plan);
+}
+
+void SiteGround::take(const SitePlan& plan) {
+    const auto before = m_slopes.size();
     using Kind = SitePlan::Ground::Kind;
     for (const auto& g : plan.grounds) {
         Piece piece{.kind = g.kind, .line = {}, .levels = {}, .level = g.level, .ease = g.ease, .width = g.width, .run = g.run,
@@ -79,7 +84,7 @@ SiteGround::SiteGround(const SitePlan& plan) {
             .push_back(std::move(piece));
     }
     // Where one slope goes on into the next, an outer corner fans out and an inner one belongs to both.
-    for (auto& s : m_slopes)
+    for (auto& s : std::span(m_slopes).subspan(before))
         for (std::size_t end = 0; end < 2; ++end)
             for (const auto& other : m_slopes) {
                 const auto shares = [&](glm::vec2 p) { return glm::distance(p, s.line[end]) < 1.f; };
@@ -102,9 +107,9 @@ SiteGround::SiteGround(const SitePlan& plan) {
 }
 
 std::shared_ptr<const SiteGround> SiteGround::load() {
-    const auto plan = SitePlan::load();
-    if (!plan || plan->grounds.empty()) return {};
-    return std::make_shared<SiteGround>(*plan);
+    const auto plans = SitePlan::load();
+    if (std::ranges::all_of(plans, [](const SitePlan& p) { return p.grounds.empty(); })) return {};
+    return std::make_shared<SiteGround>(plans);
 }
 
 float SiteGround::level(glm::vec2 p, float natural) const {

@@ -26,9 +26,9 @@ struct MenuSurvey {
     glm::vec2 origin{};
     std::vector<std::int16_t> heights;
     std::vector<std::uint16_t> pixels;
-    glm::vec2 port{0}; // where its name stands on the chart, nothing: this map has none
+    std::vector<std::pair<std::string_view, glm::vec2>> names; // of the built places, and where they stand on the chart
     float height(glm::vec2 p) const;
-    void stamp(const bay::SitePlan& site); // its quays
+    void stamp(const bay::SitePlan& site); // its quays and its name
 };
 bool clearDeparture(glm::vec2 at, int scene);
 void sampleHarbour(MenuSurvey& grid, bool islands);

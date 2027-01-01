@@ -70,7 +70,7 @@ private:
     quench::render::TextureId m_patterns{}, m_pictures{}, m_relief{};
     std::array<demo::bay::Sward::Levels, 2> m_dunes;
     demo::bay::Yard m_yard;
-    demo::bay::Port m_port;
+    demo::bay::Docks m_docks;
     demo::bay::Summits m_summits;
     std::optional<demo::bay::GreatBay> m_bay;
     std::optional<demo::bay::Stands> m_stands;

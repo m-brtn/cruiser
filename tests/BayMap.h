@@ -19,13 +19,16 @@ inline std::vector<std::uint8_t> load(const char* path) {
     return {bytes.begin(), bytes.end()};
 }
 
-// The survey and the plants with the ground of the port, as the game loads them.
+// The survey and the plants with the ground of the built places, as the game loads them.
 inline std::shared_ptr<bay::Survey> survey(const char* path = ASSETS "/strand/great-bay.survey") {
     auto s = bay::Survey::parse(load(path));
-    const auto text = load(ASSETS "/port/port.txt");
-    const auto plan = bay::SitePlan::parse({reinterpret_cast<const char*>(text.data()), text.size()});
-    if (s && plan && !plan->grounds.empty()) {
-        const auto site = std::make_shared<bay::SiteGround>(*plan);
+    std::vector<bay::SitePlan> plans;
+    for (const auto& place : bay::SitePlan::places) {
+        const auto text = load((ASSETS "/" + bay::SitePlan::path(place.folder)).c_str());
+        if (auto plan = bay::SitePlan::parse({reinterpret_cast<const char*>(text.data()), text.size()})) plans.push_back(std::move(*plan));
+    }
+    if (s && std::ranges::any_of(plans, [](const auto& plan) { return !plan.grounds.empty(); })) {
+        const auto site = std::make_shared<bay::SiteGround>(plans);
         site->shape(*s);
         s->built = site;
     }
