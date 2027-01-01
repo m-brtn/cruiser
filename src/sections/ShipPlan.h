@@ -10,6 +10,7 @@
 #include <glm/glm.hpp>
 
 #include <array>
+#include <map>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -113,6 +114,7 @@ struct ShipPlan {
     };
     std::vector<Hull> hulls;
     std::vector<Ship> ships;
+    std::map<std::string, float, std::less<>> relief; // the strength of a normal map by the name of its finish, where it is not 1
 
     const Hull& hullOf(const Ship& ship) const { return hulls[ship.hull]; }
     // The message names the row that is wrong.

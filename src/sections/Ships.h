@@ -197,6 +197,7 @@ private:
     std::vector<float> m_weights;
 
     quench::Result<void> glare(quench::render::Scene& scene, std::size_t hull);
+    void dress(std::string_view model, quench::render::MaterialDesc& material, quench::render::SurfaceId cloth) const;
     void moor(Ship& ship);                                      // lays her lines
     void cast(quench::render::SceneAssets& assets, Ship& ship); // and takes them in
     glm::vec3 eyeOf(const Ship::Warp& warp) const;              // where a line ends now

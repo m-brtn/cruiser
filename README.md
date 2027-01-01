@@ -1175,7 +1175,7 @@ outline, name and lines all follow from her pose of the frame. None of them sail
 Her models and [ships.txt](assets_src/ships/ships.txt) come from Saltwind's packs:
 
 ```sh
-python3 -B tools/assets/import_ships.py                 # the five ships of bay-traffic, compare with --check
+python3 -B tools/assets/import_ships.py                 # bay-traffic and every pack saltbay-ships-*, compare with --check
 python3 -B tools/assets/import_ships.py ../saltmarsh/Library/packs/bay-traffic --packs <folder> --dest <trial>/ships
 ```
 

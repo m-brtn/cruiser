@@ -1,11 +1,11 @@
 """Export the large ships of Great Bay: the models of every ship and ships.txt, which tells the game how they make her.
 
-    python3 -B tools/assets/import_ships.py [../saltmarsh/Library/packs/bay-traffic ...] [--check]
+    python3 -B tools/assets/import_ships.py [../saltmarsh/Library/packs ...] [--check]
 
 A pack holds ships if a file ships.json lies beside its index.json. Two kinds of packs say it in words of their own, and the importer
 translates: bay-traffic is older than that file (HULLS below), the packs saltbay-ships-* have the tables `ships` and `rig` in their index
 (from_tables). Any number of packs or folders of packs can be named.
-Without one it is bay-traffic, which the game installs.
+Without one it is every pack with ships that Saltwind has published, and the game installs them all.
 --packs and --dest try out others without touching the installed ones: configure the game with -DCRUISER_SHIPS=<the folder
 above --dest>. --dry looks at the packs and writes nothing. --check compares the installed files.
 
@@ -722,9 +722,22 @@ class Fleet:
             return None
         return f"lamp {head} beam {numbers(carried(lamp['direction']))} {digits(lamp.get('watts', 0))} {digits(lamp.get('spread', 120 if circuit == 'saloon' else 104))}"
 
+    def relief(self):
+        """How strong the normal maps are, by the name of the finish: the cooker of the engine leaves glTF's normalTexture.scale out. The
+        ferries and the catamarans were approved at the full one."""
+        found = {}
+        for model in self.models.values():
+            for entry in (model.pack.index["materials"][m] for m in {m for m, _ in model.slices}):
+                if "normalTexture" not in entry or model.pack.folder.name == "bay-traffic":
+                    continue
+                scale = max(.01, round(entry["normalTexture"].get("scale", 1), 3))
+                if found.setdefault(entry["name"], scale) != scale:
+                    self.fault(f"{entry['name']} has two scales of its normal map. Give one of them another name")
+        return [f"relief {digits(scale)} {name}" for name, scale in sorted(found.items()) if scale != 1]
+
     def rows(self):
         out = ["# The ships of Great Bay. Written by tools/assets/import_ships.py, never by hand.",
-               "# Metres and degrees in the frame of each ship: X to starboard, Y up from the mean water, Z aft, the origin amidships."]
+               "# Metres and degrees in the frame of each ship: X to starboard, Y up from the mean water, Z aft, the origin amidships.", *self.relief()]
         lit = {}
         for id_, h, parts in self.hulls:
             kind = h.get("kind")
@@ -824,7 +837,7 @@ def main():
     parser.add_argument("--check", action="store_true", help="compare the installed files and change nothing")
     args = parser.parse_args()
     fleet = Fleet()
-    for folder in folders([p.resolve() for p in args.packs + args.more] or [(ROOT.parent / "saltmarsh/Library/packs/bay-traffic").resolve()]):
+    for folder in folders([p.resolve() for p in args.packs + args.more] or [(ROOT.parent / "saltmarsh/Library/packs").resolve()]):
         fleet.add(folder)
     rows = fleet.rows()
     for remark in fleet.remarks:

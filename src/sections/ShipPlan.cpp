@@ -113,6 +113,12 @@ quench::Result<ShipPlan> ShipPlan::parse(std::string_view text) {
             s.hull = std::size_t(found - plan.hulls.begin());
             continue;
         }
+        if (kind == "relief") {
+            float scale = 0;
+            std::string name;
+            if (!(line >> scale >> std::ws) || !std::getline(line, name) || scale <= 0 || !plan.relief.emplace(name, scale).second) return wrong("not a relief");
+            continue;
+        }
         if (plan.hulls.empty()) return wrong("a hull comes first");
         if (sisters) {
             auto& s = plan.ships.back();

@@ -37,6 +37,9 @@ ShipPlan plan() {
     auto ships = ShipPlan::parse(text);
     check(bool(ships), "the installed ships can be read" + (ships ? "" : ": " + ships.error()));
     if (!ships) return {};
+    const auto polished = ShipPlan::parse("relief 0.25 Test / Plating\n" + text);
+    check(polished && polished->relief.size() == ships->relief.size() + 1 && polished->relief.at("Test / Plating") == .25f, "a finish has the relief of its maker");
+    check(!ShipPlan::parse("relief 0 Test / Plating\n" + text), "a relief of nothing is a fault");
     std::set<std::string> names;
     for (const auto& ship : ships->ships) {
         const auto& hull = ships->hullOf(ship);
