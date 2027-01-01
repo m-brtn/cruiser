@@ -20,9 +20,9 @@ set drone -2137.6,2.6,-2779.2,198.5,-1.8,56
 wait .3
 until bay_ready == 1 60
 until assets_loading == 0 60
-wait 1.5
+wait 1
 mark surf_blows
-wait 6
+wait 3.5
 expect surf_places > 60
 expect d_surf_blows > 5
 expect surf_under_decks == 0
@@ -33,7 +33,7 @@ capture mole.png
 set drone -2095.0,34.0,-2710.0,258.7,-26.4,45
 wait .3
 until bay_ready == 1 60
-wait 3
+wait 1.5
 until surf_bursts > 0 10
 wait .4
 capture head.png
@@ -50,9 +50,9 @@ set drone 1956.5,2.6,-1666.7,43.6,0.5,56
 wait .3
 until bay_ready == 1 60
 until assets_loading == 0 60
-wait 1.5
+wait 1
 mark surf_blows
-wait 6
+wait 3.5
 expect surf_places > 60
 expect d_surf_blows > 10
 until surf_bursts > 0 10
@@ -69,7 +69,7 @@ set drone -727.5,2.6,-4690.8,115.8,-1.2,50
 wait .3
 until bay_ready == 1 60
 until assets_loading == 0 60
-wait 4
+wait 2
 expect surf_under_decks == 0
 capture quay.png
 
@@ -77,9 +77,9 @@ capture quay.png
 set drone -100,5,-2500,20,-3,50
 wait .3
 until bay_ready == 1 60
-wait 3
+wait 1
 mark surf_blows
-wait 4
+wait 2.5
 expect d_surf_blows == 0
 expect surf_bursts == 0
 capture open.png
