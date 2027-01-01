@@ -143,10 +143,12 @@ void BayShelter::survey(std::shared_ptr<const Survey> survey, float level, quenc
 
 void BayShelter::take() {
     const auto& old = m_shelter.desc();
-    if (!std::ranges::equal(old.squares, m_coast->squares, [](const auto& a, const auto& b) {
-            return a.centre == b.centre && a.side == b.side && a.depth == b.depth && a.openFetch == b.openFetch;
-        }))
-        m_shelter.setDesc(std::move(*m_coast));
+    const bool same = std::ranges::equal(old.squares, m_coast->squares, [](const auto& a, const auto& b) {
+        return a.centre == b.centre && a.side == b.side && a.depth == b.depth && a.openFetch == b.openFetch;
+    }) && std::ranges::equal(old.barriers, m_coast->barriers, [](const auto& a, const auto& b) {
+        return a.from == b.from && a.to == b.to && a.width == b.width && a.lets == b.lets && a.reflects == b.reflects;
+    });
+    if (!same) m_shelter.setDesc(std::move(*m_coast));
     m_coast = nullptr;
     m_read = {};
 }

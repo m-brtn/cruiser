@@ -1,6 +1,7 @@
 // The lee of the great bay on the installed map, without a window. Without arguments it checks the field. `table` prints
 // the height of the sea at named places, before and after, from the spectrum and from ten minutes of the surface. `rule`
-// prints the shares of four seas beside the room around each place. `map FILE SEA X Z SIDE` draws the shares of a square.
+// prints the shares of four seas beside the room around each place. `winds` turns the blow once round the compass.
+// `map FILE SEA X Z SIDE` draws the shares of a square.
 #include "BayShelter.h"
 #include "DepartureSea.h"
 #include "SiteGround.h"
@@ -293,6 +294,31 @@ void rule(const Bay& bay) {
     }
 }
 
+// The presets blow off the land at the yard. Scenarios and the developer's panel reach every other wind, here with its swell.
+void winds(const Bay& bay) {
+    const auto places = bay.spots();
+    std::printf("%-28s", "wind and swell from");
+    for (int from = 0; from < 360; from += 45) std::printf(" %5d", from);
+    std::vector<std::vector<float>> heights;
+    water::Shelter shelter(BayShelter::describe(*bay.survey, 0, bay.places));
+    float open = 0;
+    for (int from = 0; from < 360; from += 45) {
+        auto sea = seas[1];
+        sea.controls.windFrom = sea.controls.swellFrom = float(from);
+        const water::Waves waves(sea.state(), {.cascades = 2, .resolution = 64});
+        shelter.solve(waves);
+        open = waves.heightFrom(0);
+        auto& row = heights.emplace_back();
+        for (const auto& spot : places) row.push_back(waves.heightFrom(0, shelter.field().at(spot.at)));
+    }
+    std::printf("\n%-28s %5.2f m everywhere\n", "open sea", open);
+    for (std::size_t i = 0; i < places.size(); ++i) {
+        std::printf("%-28s", places[i].name);
+        for (const auto& row : heights) std::printf(" %5.2f", row[i]);
+        std::printf("\n");
+    }
+}
+
 // Blue: calm, green to yellow: on the way, red: the open sea.
 void map(const Bay& bay, const char* path, int which, glm::vec2 centre, float side) {
     water::Shelter shelter(BayShelter::describe(*bay.survey, 0, bay.places));
@@ -328,6 +354,7 @@ int main(int argc, char** argv) {
     if (!bay.survey) return std::fputs("FAIL cannot read the map\n", stderr), 1;
     if (argc > 1 && !std::strcmp(argv[1], "table")) return table(bay), 0;
     if (argc > 1 && !std::strcmp(argv[1], "rule")) return rule(bay), 0;
+    if (argc > 1 && !std::strcmp(argv[1], "winds")) return winds(bay), 0;
     if (argc > 6 && !std::strcmp(argv[1], "map"))
         return map(bay, argv[2], std::atoi(argv[3]), {std::atof(argv[4]), std::atof(argv[5])}, float(std::atof(argv[6]))), 0;
     coast(bay);

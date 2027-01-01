@@ -22,7 +22,7 @@ set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 include(FetchContent)
 FetchContent_Declare(quench
     GIT_REPOSITORY https://github.com/m-brtn/Quench.git
-    GIT_TAG 5d18a68fbdbcb09034ed30260da57634752531f6) # Quench 0.47.2 with the lee of a coast, branch wave-shelter-game
+    GIT_TAG 5594fcff24638baab282fad246219f71b82d2290) # Quench 0.47.2 with the lee of a coast, branch wave-shelter-game
 FetchContent_MakeAvailable(quench)
 
 # The host tool folds identical model textures after Quench has chosen
@@ -998,13 +998,17 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
         --user-dir ${CMAKE_CURRENT_BINARY_DIR}/checks/isles_gulls_mobile)
     set_tests_properties(isles_gull_watch isles_gull_watch_mobile isles_gulls_mobile
         PROPERTIES FAIL_REGULAR_EXPRESSION "FAIL line" RUN_SERIAL TRUE)
+    # The way in between the moles of the yard is there only with their plan.
+    if(EXISTS "${CRUISER_PORT}/harbour/harbour.txt")
+        set(harbour_views isles_lee)
+    endif()
     foreach(view isles_squall isles_slam isles_glass_surge isles_glass_storm isles_free_flight isles_summits isles_traffic
                  isles_helm_chart isles_port isles_port_bed isles_port_night isles_port_horizon isles_port_contacts
                  isles_port_mooring isles_port_chart
                  isles_yard isles_yard_mooring isles_yard_contacts isles_yard_berths isles_yard_touch
                  isles_yard_works isles_yard_horizon isles_yard_chart isles_yard_hall isles_yard_fuel
                  isles_daybreak isles_yard_shadows isles_yard_apron isles_yard_bed isles_water_map isles_clouds isles_showers isles_cay_rain
-                 isles_gulls isles_gull_weather isles_left_at_anchor)
+                 isles_gulls isles_gull_weather isles_left_at_anchor ${harbour_views})
         set(yard_window --frame-size 960x540)
         if(view STREQUAL isles_yard_touch)
             set(yard_window --mobile --window 844x390)
