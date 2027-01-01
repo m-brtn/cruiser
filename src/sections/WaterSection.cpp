@@ -4188,7 +4188,9 @@ public:
             // All places live on the same slots for lamps and shadow maps. The nearest one takes what it needs.
             bay::Site::View view{eye, camera.target, m_desc.level, m_lampsOn, m_weather, fresher, dt, slots};
             view.seconds = sectionTime;
-            view.dusk = bay::PortNight::dusk(m_night, m_elevation);
+            view.dusk = bay::PortNight::dusk(m_night, m_elevation) *
+                        bay::PortNight::eye(m_scene->environment().exposure, m_weather, eye,
+                                            settings.clouds == Clouds::Off ? 0.f : settings.cloudAdaptation);
             std::vector<std::pair<float, bay::Port*>> order{{glm::distance(glm::vec2(eye.x, eye.z), bay::Yard::quay), nullptr}};
             for (auto& place : m_docks.all()) order.push_back({place.lampDistance(eye), &place});
             std::ranges::sort(order, {}, &std::pair<float, bay::Port*>::first);
