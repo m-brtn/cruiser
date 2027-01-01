@@ -11,6 +11,7 @@
 #include <iterator>
 #include <set>
 #include <string>
+#include <tuple>
 
 using namespace demo::bay;
 using Use = ShipPlan::Use;
@@ -214,6 +215,25 @@ void quay(const char* kind, float length, float beam, float high, float every, i
         check(std::ranges::max(ship.taken) <= 3, name + ": no more than three eyes on a bollard");
     }
 }
+
+// A tug has one bitt or chock for each of her lines. Wherever she stops between two bollards, both ends of her are held.
+void tug() {
+    auto h = hull("tug", 28.67f, 10.43f, 4.9f);
+    h.rope = .044f;
+    for (const float side : {-1.f, 1.f})
+        for (const auto& [x, y, z, use] : {std::tuple{4.54f, 4.09f, -8.74f, Use::Head}, {4.72f, 3.21f, -5.14f, Use::Spring}, {4.68f, 2.36f, 9.97f, Use::Stern}})
+            h.leads.push_back({.at = {side * x, y, z}, .out = {side, 0, 0}, .side = side < 0 ? Side::Port : Side::Starboard, .use = use, .lines = 1});
+    std::vector<shiplines::Post> posts;
+    for (float x = -100; x <= 100; x += 20) posts.push_back({{x, 3, -.9f}, .17f, 30});
+    for (float x = 0; x < 20; x += 2.5f) {
+        shiplines::Berthed ship{.hull = h, .at = {x, 1.2f + 5.215f}, .yaw = glm::radians(-90.f), .port = true, .starboard = false, .posts = posts};
+        const auto lines = shiplines::lay(ship);
+        const auto held = [&](bool fore) { return std::ranges::any_of(lines, [&](const auto& l) { return (l.chock.z < 0) == fore; }); };
+        if (std::getenv("LIST"))
+            for (const auto& l : lines) std::printf("tug %.1f m past a bollard: use %d from %.1f to %.1f\n", x, int(l.use), x - l.chock.z, l.eye.x);
+        check(lines.size() >= 2 && held(true) && held(false), std::format("a tug {:.1f} m past a bollard is held at both ends", x), double(lines.size()));
+    }
+}
 } // namespace
 
 int main() {
@@ -225,6 +245,7 @@ int main() {
     quay("coaster", 80, 12.8f, 6, 20, 8);
     quay("feeder", 160, 24.5f, 9.5f, 20, 12);
     quay("liner", 270, 32.2f, 11, 25, 16);
+    tug();
     if (!failures) std::puts("ships: all checks passed");
     return failures ? 1 : 0;
 }

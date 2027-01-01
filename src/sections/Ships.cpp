@@ -277,9 +277,7 @@ bool Ships::dock(SceneAssets& assets, Port& port, std::string_view who, std::spa
         show(assets, ship, true);
     }
     for (std::size_t b = 0; b < berths.size(); ++b) port.call(b, (*found)[b] >= 0);
-    for (auto& ship : m_ships) cast(assets, ship);
-    for (auto& ship : m_ships)
-        if (ship.fast()) moor(assets, ship);
+    for (auto& ship : m_ships) cast(assets, ship); // rig() lays them anew
     return true;
 }
 
@@ -288,30 +286,19 @@ bool Ships::dock(SceneAssets& assets, Port& port, std::string_view who, std::spa
 namespace {
 constexpr float kCatalog = .021f; // thickness of the yard's rope
 constexpr glm::vec4 kUsed{.60f, .565f, .48f, 1}; // on the white of its nylon: sun, salt and the decks of some hundred ports (estimate)
-constexpr float kInland = 10.f;   // metres that a line may run behind the edge of a quay
-// Where the way from a place outside to one inside crosses the edge of a quay, 0..1.
-float crossing(const Wharf& w, glm::vec2 from, glm::vec2 to) {
-    const float c = std::cos(w.yaw), s = std::sin(w.yaw);
-    const auto local = [&](glm::vec2 p) {
-        p -= w.at;
-        return glm::vec2(c * p.x - s * p.y, s * p.x + c * p.y);
-    };
-    const auto a = local(from), d = local(to) - a;
-    float t = 0;
-    for (int i = 0; i < 2; ++i)
-        if (std::abs(a[i]) > w.half[i] && d[i] != 0) t = std::max(t, (std::copysign(w.half[i], a[i]) - a[i]) / d[i]);
-    return std::clamp(t, 0.f, 1.f);
-}
 } // namespace
 
 void Ships::cast(SceneAssets& assets, Ship& ship) {
     for (auto& warp : ship.warps)
         for (auto& part : warp.pieces) m_cordage.stream(assets, part, glm::mat4(1), 1e6f);
     ship.warps.clear();
-    ship.rigged = false;
+    ship.moored = ship.rigged = false;
 }
 
-void Ships::moor(SceneAssets& assets, Ship& ship) {
+void Ships::moor(Ship& ship) {
+    ship.moored = true;
+    // Who lies at another ship is fast to her bitts, which no pack names yet. No line of hers may run through that ship to the quay.
+    if (m_port->shipBerths()[std::size_t(ship.berth)].beside >= 0) return;
     const auto& hull = *ship.hull;
     const auto& site = m_port->site();
     std::vector<shiplines::Post> posts;
@@ -327,49 +314,17 @@ void Ships::moor(SceneAssets& assets, Ship& ship) {
             berthed.spans.push_back({lip, glm::vec2(warp.line.eye.x, warp.line.eye.z)});
         }
     const auto rest = glm::rotate(glm::translate(glm::mat4(1), {ship.at.x, 0, ship.at.y}), ship.yaw, glm::vec3(0, 1, 0));
-    const auto quay = [&](glm::vec3 p) {
-        const auto found = std::ranges::find_if(site.wharves, [&](const Wharf& w) { return w.covers({p.x, p.z}); });
-        return found == site.wharves.end() ? nullptr : &*found;
-    };
+    shiplines::look(berthed, site.wharves, [&](glm::vec3 p) { return site.struck(p); });
     const float d = hull.rope;
-    // The edge of the quay, and the height of a rope that lies on it.
-    const auto bend = [&](const Wharf* w, glm::vec3 from, glm::vec3 to) {
-        auto edge = glm::mix(from, to, w ? crossing(*w, {from.x, from.z}, {to.x, to.z}) : 1.f);
-        if (w) edge.y = std::max(edge.y, w->deck + .5f * d + .01f);
-        return edge;
-    };
-    const auto within = [&](glm::vec3 p, const ShipPlan::Box& b) { // in her frame
-        if (!(b.when & shiplamps::bit(State::Port))) return false;
-        const float c = std::cos(b.yaw), s = std::sin(b.yaw);
-        const auto q = p - b.at;
-        return std::abs(c * q.x - s * q.z) < b.half.x - .05f && std::abs(q.y) < b.half.y - .05f && std::abs(s * q.x + c * q.z) < b.half.z - .05f;
-    };
-    berthed.clear = [&](glm::vec3 chock, glm::vec3 eye) {
-        const auto from = glm::vec3(rest * glm::vec4(chock, 1));
-        const auto* deck = quay(eye);
-        const auto edge = bend(deck, from, eye);
-        // A rope across the paving would stop all that drives there.
-        if (deck && glm::distance(glm::vec2(edge.x, edge.z), {eye.x, eye.z}) > kInland) return false;
-        // The box around a flared bow holds the chock. The line leaves it outward (shiplines::lay), so only the others count.
-        const auto other = [&](const ShipPlan::Box& b) { return !within(chock, b); };
-        const float length = glm::distance(from, edge);
-        // The iron of the chock and of the bollard may touch it. What else it meets is a fender, the leg of a crane or her own side.
-        for (float s = .8f; s < length - .25f; s += .5f) {
-            const auto p = glm::mix(from, edge, s / length) + glm::vec3(0, .5f * d, 0);
-            const auto hers = inFrame(rest, p);
-            if (site.struck(p) || std::ranges::any_of(hull.boxes, [&](const auto& b) { return within(hers, b) && other(b); })) return false;
-        }
-        return true;
-    };
     for (const auto& line : shiplines::lay(berthed)) {
         auto& warp = ship.warps.emplace_back();
         warp.line = line;
         const auto from = glm::vec3(rest * glm::vec4(line.chock, 1));
-        const auto* w = quay(line.eye);
-        const float t = w ? crossing(*w, {from.x, from.z}, {line.eye.x, line.eye.z}) : 1.f;
+        const auto* w = shiplines::quayUnder(site.wharves, line.eye);
+        const float t = w ? shiplines::crossing(*w, {from.x, from.z}, {line.eye.x, line.eye.z}).at : 1.f;
         // A rope that comes from high over the quay never touches its edge.
         if (w && t < 1 && glm::mix(from.y, line.eye.y, t) < w->deck + 1.f) warp.over = *w;
-        const auto edge = bend(warp.over ? w : nullptr, from, line.eye);
+        const auto edge = shiplines::edgeOf(warp.over ? w : nullptr, from, line.eye, d);
         const float piece = 4.f * d / kCatalog;
         warp.count = {std::max(1, int(std::ceil(1.03f * glm::distance(from, edge) / piece))),
                       warp.over ? std::max(1, int(std::ceil(1.03f * glm::distance(edge, line.eye) / piece))) : 0};
@@ -385,15 +340,19 @@ void Ships::moor(SceneAssets& assets, Ship& ship) {
                             warp.line.chock.z, p.x, p.y, a.run, a.off, a.steep, warp.over ? ", over the edge" : "");
     }
     log::info("demo", "{} lies at {} with {} lines{}", ship.name(), m_port->shipBerths()[std::size_t(ship.berth)].name, ship.warps.size(), list);
-    (void)assets;
 }
 
 void Ships::rig(SceneAssets& assets, const Port::Rope& rope, const View& view) {
     m_cordage.folder = "yard";
     m_cordage.waiting = 0;
     ropes = 0;
+    for (auto& ship : m_ships)
+        if (ship.fast() && !ship.moored) moor(ship);
     for (auto& ship : m_ships) {
-        if (ship.warps.empty()) continue;
+        if (ship.warps.empty()) {
+            if (!ship.fast()) ship.moored = false;
+            continue;
+        }
         const float d = ship.hull->rope, k = d / kCatalog;
         // From there on a rope is less than a third of a pixel.
         const float reach = std::min(450.f, 3.f * d * view.pixelScale);
@@ -403,9 +362,8 @@ void Ships::rig(SceneAssets& assets, const Port::Rope& rope, const View& view) {
             const auto& line = warp.line;
             const auto from = ship.world(line.chock), eye = line.eye + glm::vec3(0, view.level, 0);
             const bool near = tied && std::min(glm::distance(view.eye, from), glm::distance(view.eye, eye)) < 1.2f * reach;
-            const float over = warp.over ? crossing(*warp.over, {from.x, from.z}, {eye.x, eye.z}) : 1.f;
-            auto edge = glm::mix(from, eye, over);
-            if (warp.over) edge.y = std::max(edge.y, warp.over->deck + view.level + .5f * d + .01f);
+            const auto lift = glm::vec3(0, view.level, 0);
+            const auto edge = shiplines::edgeOf(warp.over ? &*warp.over : nullptr, from - lift, line.eye, d) + lift;
             const std::array<glm::vec3, 2> start{from, edge};
             // Some thirty times as long as the rope is thick, and never longer than the way from the edge.
             const auto last = eye - (warp.over ? edge : from);
@@ -658,6 +616,13 @@ void Ships::stream(SceneAssets& assets, Ship& ship, const View& view, bool switc
             for (auto& m : ship.members) drop(assets, m);
             ship.afar = want;
         }
+        for (auto& m : ship.members) // none, as soon as it stands there
+            if (m.flag) {
+                fly(assets, ship, m, view);
+            } else {
+                if (moved || (turned && m.joint >= 0)) place(m);
+                if (switched) colour(m);
+            }
     } else {
         const int before = waiting;
         bool stale = false;
@@ -821,19 +786,21 @@ void Ships::follow(PhysicsWorld& world, glm::vec2 boat, float dt) {
         const bool near = ship.present && ship.afloat && glm::distance(ship.at, boat) < .5f * ship.hull->length + (has ? 190.f : 150.f);
         if (!near && !has) continue;
         auto& bodies = world.bodies();
+        const auto q = glm::normalize(glm::quat_cast(glm::mat3(ship.pose)));
+        const JPH::RVec3 at(ship.pose[3].x, ship.pose[3].y, ship.pose[3].z);
+        const JPH::Quat turn(q.x, q.y, q.z, q.w);
         // Cranes, ramps and covers that rest elsewhere in another state make another shape.
         const bool other = has && ship.shaped != ship.state && std::ranges::any_of(ship.hull->boxes, [&](const ShipPlan::Box& b) {
             return !(b.when & shiplamps::bit(ship.shaped)) != !(b.when & shiplamps::bit(ship.state));
         });
-        if (!near || other) {
+        // Put at another berth she is there at once. Moved there by the solver she would sweep the boats out of the harbour.
+        const bool elsewhere = has && JPH::Vec3(bodies.GetPosition(JPH::BodyID(ship.body)) - at).Length() > 5.f;
+        if (!near || other || elsewhere) {
             const JPH::BodyID id(std::exchange(ship.body, ~0u));
             bodies.RemoveBody(id);
             bodies.DestroyBody(id);
             if (!near) continue;
         }
-        const auto q = glm::normalize(glm::quat_cast(glm::mat3(ship.pose)));
-        const JPH::RVec3 at(ship.pose[3].x, ship.pose[3].y, ship.pose[3].z);
-        const JPH::Quat turn(q.x, q.y, q.z, q.w);
         if (ship.body != ~0u) {
             if (dt > 0) bodies.MoveKinematic(JPH::BodyID(ship.body), at, turn, dt);
             continue;

@@ -115,7 +115,7 @@ public:
         };
         std::vector<Warp> warps;
         float owed = 0;
-        bool afloat = false, shining = false, lit = false, rigged = false, waved = false;
+        bool afloat = false, shining = false, lit = false, moored = false, rigged = false, waved = false;
         std::uint32_t body = ~0u; // in the physics world
         State shaped = State::Port; // what that body was built for
     };
@@ -196,7 +196,7 @@ private:
     std::vector<float> m_weights;
 
     quench::Result<void> glare(quench::render::Scene& scene, std::size_t hull);
-    void moor(quench::render::SceneAssets& assets, Ship& ship); // lays her lines
+    void moor(Ship& ship);                                      // lays her lines
     void cast(quench::render::SceneAssets& assets, Ship& ship); // and takes them in
     void move(Ship& ship, const View& view, const Sea& sea);
     bool pick(quench::render::SceneAssets& assets, const Ship& ship, Member& member, float distance, bool visible);
