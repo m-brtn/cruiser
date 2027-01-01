@@ -87,7 +87,8 @@ The scenarios in [scenarios](scenarios) drive the whole program. They expect a m
 ```
 
 `shapes.txt` shows what the brushes make from the air and from a boat. Look at the new land beside the old hills. `settles.txt` checks that
-the view comes to rest after two strokes far apart.
+the view comes to rest after two strokes far apart. `lee.txt` raises an island in a fresh wind and reads the height of the
+[waves behind it](../README.md#sheltered-water).
 
 `send.txt` replaces the map of the game. Copy `assets_src/strand/great-bay.*` first. `speed.txt` needs `--onscreen` in place of `--offscreen`
 and the graphics card to itself. Look at the pictures too. After a change to `GreatBay`, `BayWoods`, `BayStands` or `BayGrass` run both the editor's

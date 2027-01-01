@@ -189,11 +189,12 @@ public:
         if (name == "tool") return kRow[std::size_t(m_tool)];
         if (name == "hit_x") return m_hit ? std::optional<double>(m_hit->x) : std::nullopt;
         if (name == "hit_z") return m_hit ? std::optional<double>(m_hit->z) : std::nullopt;
-        for (const std::string_view key : {"height:", "trees:", "sand:", "flowers:", "count:"})
+        for (const std::string_view key : {"height:", "trees:", "sand:", "flowers:", "count:", "waves:"})
             if (name.starts_with(key))
                 if (const auto p = place(name.substr(key.size()))) {
                     const auto& s = m_map->working();
                     if (key == "height:") return m_map->height(*p);
+                    if (key == "waves:") return m_stage->wavesAt(*p);
                     if (key == "trees:") return s.plantsAt(*p).x;
                     if (key == "sand:") return s.plantsAt(*p).w;
                     if (key == "flowers:") return s.sownAt(*p).x;
@@ -276,6 +277,7 @@ public:
             else if (what == "sea") m_stage->sea = v != 0;
             else if (what == "plants") m_stage->plants = v != 0;
             else if (what == "hour") m_stage->hour = v;
+            else if (what == "waves") m_stage->waves = std::clamp(int(v), 0, int(departure::kSeas.size()) - 1);
             else if (what == "ui") m_panels = v != 0;
             else if (what == "overview") m_showOverview = v != 0;
             else if (what == "guard") m_map->guarded = v != 0;
