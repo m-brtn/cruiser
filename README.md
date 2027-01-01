@@ -1203,7 +1203,7 @@ Run `ctest --preset release -R '^(ships|port_site|isles_traffic|isles_port_ships
 #### Sheltered water
 
 The weather raises the sea of the open bay. Behind land, islands and moles it is calmer. In a fresh wind the waves are 3.0 m high in the middle of the
-bay, 2.8 m in its entrance, 1.3 m at the cargo quay of the port, 0.8 m at the ferry slips and 5 cm at the piers of the yard behind their moles
+bay, 2.8 m in its entrance, 1.3 m at the cargo quay of the port, 0.9 m at the ferry slips and 5 cm at the piers of the yard behind their moles
 (significant height). Boats, ships, buoys, gulls, the spray and the sound of the waves meet the sea of their own place.
 
 [BayShelter](src/sections/BayShelter.h) describes the coast to the [shelter of Quench](https://github.com/m-brtn/Quench/blob/main/docs/water.md#shelter):
