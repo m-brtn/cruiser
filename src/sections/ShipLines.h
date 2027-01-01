@@ -140,14 +140,14 @@ inline glm::vec3 edgeOf(const Wharf* w, glm::vec3 from, glm::vec3 to, float d) {
 // them and no pack names which, so an eye lies half a metre inboard behind the plating. A boat has cleats on deck or on her rail instead of
 // chocks: her own lines start there, and the eye of a neighbour lies round one.
 inline std::vector<Post> chocks(const ShipPlan::Hull& host, glm::vec2 at, float yaw, glm::vec2 beside) {
-    const float s = std::sin(yaw), c = std::cos(yaw), inboard = host.length < 16 ? 0.f : .5f;
+    const float s = std::sin(yaw), c = std::cos(yaw), inboard = host.length < 16 ? 0.f : .5f, neck = host.length < 16 ? .05f : .12f;
     std::vector<Post> out;
     for (const auto& lead : host.leads) {
         const glm::vec2 way(c * lead.out.x + s * lead.out.z, c * lead.out.z - s * lead.out.x), lip(at.x + c * lead.at.x + s * lead.at.z, at.y + c * lead.at.z - s * lead.at.x);
         const float flat = glm::length(way);
         if (flat < .05f || glm::dot(way, beside - lip) <= 0) continue;
         const auto eye = lip - inboard / flat * way;
-        out.push_back({{eye.x, lead.at.y, eye.y}, .12f, 50});
+        out.push_back({{eye.x, lead.at.y, eye.y}, neck, 50});
     }
     return out;
 }

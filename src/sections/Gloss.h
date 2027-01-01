@@ -63,6 +63,8 @@ inline void finish(MaterialDesc& m) {
         m = glass(m);
     } else if (any("Squall Lacquer", "Saltwind 400 Lacquer")) {
         m = lacquer(m, .012f); // the polished enamel of a small cast badge
+    } else if (name.starts_with("Boats / Gelcoat")) {
+        // Working decks of glass fibre, chalked by years of sun: no clear layer is left on them.
     } else if (m.clearCoat > 0.f ||
                any("Gelcoat", "Bluefin", "Enamel", "/ Thunder", "Mistral paint", "Varnished teak", "Angler / Cove",
                    "Lacquer", "/ Offshore", "livery", "Porcelain pearl", "wing skin", "Deep petrol") ||
