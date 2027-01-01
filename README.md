@@ -1290,7 +1290,8 @@ The recordings are 90 single waves from [Saltwind](assets_src/sounds/CREDITS.md#
   the slope of the beach and the length of the waves. Each shore has a mix of its own from all four collections.
 - **How strong.** The height of the wave picks the strength of the recording and its pitch: a high wave is slower and deeper. Its energy sets the level.
 - **No two alike.** A recording rests for at least 10 seconds and 6 others, together with those that sound like it. Pitch, tone and side change a little each time.
-  Only about one wave in twelve is heard with all its layers: the blow, its weight, the water that falls back and the water that runs off. When every loud wave had them, they all sounded alike.
+  Only about one wave in twelve is built of several recordings: the blow, its weight, the water that falls back and the water that runs off. Chance leaves some of them out, so no two are built alike.
+  When every loud wave had all of them, they sounded the same. A wave that does not stand out from what still sounds is left to the murmur.
 - **Close and far.** Up to 110 m you hear single waves. From there to 240 m they go over into a soft murmur that swells with the sets, and after some 600 m there is nothing.
   The murmur is put together from overlapping single waves too.
 - **Calm water** laps at stones and sand within 60 m. A mirror is silent.

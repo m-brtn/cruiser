@@ -13,19 +13,20 @@ namespace audio = quench::audio;
 
 namespace {
 // Levels. A blow of 300 J a kilogram of thrown water, times its cubic metres, is near the middle of a fresh sea. At 7 m it
-// has -27 LUFS with its one take: just over an outboard at idle and far under a running one. The loudness grows
-// with the energy a little faster than that of the horn (hornfield::loud has .38), which brings the 44 dB between a ripple
-// and the largest blow down to 18. Nothing is louder than -20, some 3 dB under Bowrider at full throttle. All of it estimates, measured against the
-// engines of the game.
+// has -27 LUFS with its one take: just over an outboard at idle and far under a running one. The loudness grows with the
+// energy a little faster than that of the horn (hornfield::loud has .38), which brings the 44 dB between a ripple and the
+// largest blow down to 18. Nothing is louder than -20, some 3 dB under Bowrider at full throttle. All of it estimates,
+// measured against the engines of the game.
 constexpr float kLoud = -27, kAgainst = 25, kLaw = .42f, kCeiling = -20;
-constexpr float kFades = 6;      // dB a second that a breaking wave loses (flume tests have 4.5 to 7)
-constexpr float kGate = 1.5f;    // dB: what is softer by more than what still sounds belongs to the murmur
+constexpr float kFades = 5;      // dB a second that a breaking wave loses (flume tests have 4.5 to 7)
+constexpr float kStands = 1;     // dB over what still sounds: a wave below that belongs to the murmur
 constexpr float kFull = .92f;    // the share of the waves that get one take. The rest of them get every layer
 constexpr double kMinute = 60;   // s that the ear remembers for that
 constexpr double kJoin = 1.1;    // s and ...
 constexpr float kBeside = 12, kAngle = .35f; // ... m, or a share of the distance: blows that are one wave to the ear
 constexpr float kLate = .09f;    // s that a strike may come late for the sake of its onset. One notices some .12 s
 constexpr float kSingle = 110, kNone = 240; // m: where single waves begin to go over into the murmur, and where it has all
+constexpr float kSand = 2.5f;    // dB over the law for stone, so that a beach on a usual day is heard from 15 m
 constexpr float kSpills = 2;     // dB: how much softer a wave is that only spills down its front
 constexpr float kFar = -45;      // the murmur of 600 m of shore with waves of 1.5 m, 100 m away
 constexpr float kBreaks = .35f;  // m: lower waves only lap
@@ -182,13 +183,13 @@ void Director::strike(const Hit& hit, Breakers& out) {
     event->volume += hit.volume;
     event->speed = std::max(event->speed, hit.speed);
     event->wave = std::max(event->wave, hit.wave);
-    const float level = levelOf(decibels(event->volume * event->speed * event->speed), distance) - hit.softer;
+    const float level = std::min(levelOf(decibels(event->volume * event->speed * event->speed), distance) - hit.softer, kCeiling);
     event->level = std::max(event->level, level);
     m_recent.push_back({m_now, level, hit.at});
 
     // Does it stand out of what still sounds? A wave that runs along the shore is heard again where it has grown.
     const float sounds = m_sounds - kFades * float(m_now - m_since);
-    if (level < sounds - kGate || level < event->heard + 2.f || m_now - event->last < .1) return;
+    if (level < sounds + kStands || level < event->heard + 2.f || m_now - event->last < .1) return;
     event->at = hit.at, event->distance = distance, event->last = m_now, event->heard = level;
     m_sounds = std::max(level, sounds), m_since = m_now;
     counts.loudest = level;
@@ -247,11 +248,11 @@ void Director::strike(const Hit& hit, Breakers& out) {
     event->full = true;
     ++counts.full;
     // A wave that falls over traps air, and that is its weight. A ripple has none.
-    if (on[std::size_t(Layer::Body)] && hit.wave > (sand ? .6f : .9f))
+    if (on[std::size_t(Layer::Body)] && random() < .8f && hit.wave > (sand ? .6f : .9f))
         if (const auto deep = choose(m_near, {{Shore::Sea, 1.f}}, std::clamp(int(std::lround(s)), 3, 5), true)) {
             const float mark = .001f * float(takes[std::size_t(*deep)].contact);
             const float more = hit.kind == Kind::Gully ? 4.f : hit.kind == Kind::Wall ? 3.f : hit.kind == Kind::Spilling ? -3.f : 0.f;
-            send(*deep, {.layer = Layer::Body, .kind = hit.kind, .at = moment - .05, .mark = mark, .from = std::max(mark - .08f, 0.f), .level = level - 6.f + more + random(-3, 2),
+            send(*deep, {.layer = Layer::Body, .kind = hit.kind, .at = moment - .05, .mark = mark, .from = std::max(mark - .08f, 0.f), .level = level - 6.f + more + random(-4, 3),
                          .rate = hit.kind == Kind::Gully ? random(.56f, .64f) : random(.66f, .85f), .in = .03f, .low = 500, .lean = random(-.2f, .2f), .place = hit.at,
                          .distance = distance, .wave = hit.wave, .event = event->id}, out);
         }
@@ -268,6 +269,7 @@ void Director::finish(Event& event, Breakers& out) {
     Ask ask{.kind = event.kind, .at = 0, .place = event.at, .distance = event.distance, .wave = event.wave, .event = event.id};
     if (on[std::size_t(Layer::Fall)] && !sand && event.speed > 3.5f)
         for (int j = 0; j < (event.speed < 10 ? 1 : 2); ++j) {
+            if (random() < .3f) continue; // no two waves are built alike
             // Thrown at .77 of the fastest water, as BowFan and SlamFlight have it. Most of it goes lower.
             const float share = .42f + .3f * float(j), flight = 1.54f * share * event.speed / 9.81f * random(.75f, 1.25f);
             const int strength = wall ? 1 + int(random() < .5f) : std::clamp(int(std::lround(s)) - 1, 1, 4);
@@ -285,7 +287,7 @@ void Director::finish(Event& event, Breakers& out) {
         }
     if (!on[std::size_t(Layer::Runoff)]) return;
     double at = moment + .5 + .4 * std::sqrt(event.wave);
-    for (int j = 0; j < 2; ++j) {
+    for (int j = 0, tails = int(random(0, 2.99f)); j < tails; ++j) {
         const int strength = (event.wave > 1 ? 4 : 3) + int(random() < .5f);
         const auto take = event.kind == Kind::Plunging   ? choose(m_near, {{Shore::Beach, .7f}, {Shore::Cove, .3f}}, 4 + int(random() < .6f), true)
                           : event.kind == Kind::Spilling ? choose(m_near, {{Shore::Beach, 1.f}}, 4 + int(random() < .4f), true)
@@ -360,7 +362,7 @@ void Director::murmur(const Scene& scene, float dt, Breakers& out) {
         m_beaches.each([&](const Stretch& s) {
             const float index = s.slope / std::sqrt(std::max(s.wave, .05f) / m_length);
             const auto p = s.breaks();
-            add({p.x, scene.surf->desc().level, p.y}, s.length, s.wave, s.flat * std::pow(10.f, -.1f * kSpills / kLaw * (1.f - glm::smoothstep(.3f, .5f, index))));
+            add({p.x, scene.surf->desc().level, p.y}, s.length, s.wave, s.flat * std::pow(10.f, .1f / kLaw * (kSand - kSpills * (1.f - glm::smoothstep(.3f, .5f, index)))));
         });
         m_far = energy > 0 ? kFar + kLaw * (decibels(energy) + 8.f) + 2.f * scene.night : -99.f;
     }
@@ -510,7 +512,7 @@ void Director::update(const Scene& scene, Breakers& out) {
         if (b.wave < .7f * kBreaks) continue;
         const float index = b.slope / std::sqrt(b.wave / m_length);
         strike({.at = {b.at.x, scene.surf->desc().level, b.at.y}, .speed = std::sqrt(2.f * 9.81f * b.wave), .volume = .3f * b.wave * b.wave * b.length, .wave = b.wave,
-                .kind = index < .4f ? Kind::Spilling : Kind::Plunging, .softer = kSpills * (1.f - glm::smoothstep(.3f, .5f, index))}, out);
+                .kind = index < .4f ? Kind::Spilling : Kind::Plunging, .softer = kSpills * (1.f - glm::smoothstep(.3f, .5f, index)) - kSand}, out);
     }
     for (auto& e : m_events)
         if (!e.settled && m_now - e.first > .35) finish(e, out);

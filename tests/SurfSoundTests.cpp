@@ -7,13 +7,13 @@
 
 #include <algorithm>
 #include <atomic>
-#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
+#include <ctime>
 #include <map>
 #include <new>
+#include <numeric>
 #include <string>
 #include <vector>
 
@@ -42,6 +42,9 @@ void check(bool good, const std::string& what, double value = 0) {
     ++failures;
     std::fprintf(stderr, "FAIL %s (%.3f)\n", what.c_str(), value);
 }
+
+// ms of this program, for other programs run beside it.
+double spent() { return 1000. * double(std::clock()) / CLOCKS_PER_SEC; }
 
 double decibels(double power) { return 10 * std::log10(std::max(power, 1e-20)); }
 
@@ -105,7 +108,7 @@ struct Listener {
     std::vector<float> samples;
     glm::vec3 eye{20, 3, 0};
     float cabin = 0, height = 3, night = 0;
-    double time = 10, worst = 0, longest = 0;
+    double time = 10, worst = 0, looked = 0, mixed = 0; // ms
     bool keep = true;
 
     Listener(std::shared_ptr<const Bank> takes, const Coast& coast, departure::SeaControls sea, std::uint32_t seed = 1, double start = 0)
@@ -123,18 +126,21 @@ struct Listener {
         surface.evaluate(waves, time);
         surf.update(waves, surface, eye);
         for (const auto& b : surf.blows()) blows.push_back(b);
-        const auto began = std::chrono::steady_clock::now();
+        const double began = spent();
         director.update({.surf = &surf, .waves = &waves, .surface = &surface, .eye = eye, .forward = {-1, 0, 0}, .cabin = cabin, .night = night, .height = height}, *voice);
-        worst = std::max(worst, std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count());
+        const double took = spent() - began;
+        worst = std::max(worst, took), looked += took;
         pull(dt);
     }
     void pull(double seconds) {
         std::array<float, 2 * 512> block;
         for (auto left = std::lround(seconds * kRate); left > 0;) {
             const auto n = std::uint32_t(std::min<long>(left, 512));
+            const double began = spent();
             watched = true;
             voice->generate(block.data(), n);
             watched = false;
+            mixed += spent() - began;
             if (keep) samples.insert(samples.end(), block.begin(), block.begin() + 2 * n);
             left -= n;
         }
@@ -215,9 +221,9 @@ void way(const std::shared_ptr<const Bank>& bank) {
     for (int k = 0; k < 100; ++k) voice->push({.take = k % 90, .gain = amplitude(-45.f - takes[std::size_t(k % 90)].loud), .in = .03f, .place = {5, 0, 0}, .level = -50.f + .1f * float(k)});
     std::vector<float> out(2 * 48000);
     watched = true;
-    const auto began = std::chrono::steady_clock::now();
+    const double began = spent();
     voice->generate(out.data(), 48000);
-    const double cost = std::chrono::duration<double, std::micro>(std::chrono::steady_clock::now() - began).count() / 1000;
+    const double cost = spent() - began; // for a second of sound, so us for each ms
     watched = false;
     check(voice->highest() <= Breakers::most, "no more parts than places", voice->highest());
     check(allocations == 0, "the mixer allocates nothing", allocations);
@@ -290,6 +296,51 @@ double beat(const std::vector<float>& samples) {
     return highest;
 }
 
+// How much the loud moments differ in colour: for each of the thirty loudest the distance in dB to the most similar of the
+// others, in twelve bands from 90 Hz to 9 kHz over the half second from its onset, with the level taken out. The middle of them.
+double likeness(const std::vector<float>& samples) {
+    constexpr int bands = 12, hop = 4800; // 100 ms
+    std::vector<std::array<double, bands>> power(samples.size() / 2 / hop);
+    for (int b = 0; b < bands; ++b) {
+        const double w = 2 * 3.14159265 * 90 * std::pow(100., double(b) / (bands - 1)) / kRate, alpha = std::sin(w) / 4, a0 = 1 + alpha;
+        double x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+        for (std::size_t i = 0; i < power.size() * hop; ++i) {
+            const double x = .5 * (samples[2 * i] + samples[2 * i + 1]), y = (alpha * (x - x2) + 2 * std::cos(w) * y1 - (1 - alpha) * y2) / a0;
+            x2 = x1, x1 = x, y2 = y1, y1 = y;
+            power[i / hop][std::size_t(b)] += y * y;
+        }
+    }
+    std::vector<double> level(power.size());
+    std::vector<std::size_t> order(power.size()), loud;
+    for (std::size_t i = 0; i < power.size(); ++i) order[i] = i, level[i] = std::accumulate(power[i].begin(), power[i].end(), 0.);
+    std::ranges::sort(order, std::greater{}, [&](std::size_t i) { return level[i]; });
+    for (const auto i : order)
+        if (loud.size() < 30 && i > 10 && i + 10 < power.size() && std::ranges::none_of(loud, [&](std::size_t o) { return (o > i ? o - i : i - o) < 12; })) loud.push_back(i);
+    std::vector<std::array<double, bands>> colours;
+    for (const auto i : loud) {
+        std::array<double, bands> c{};
+        for (std::size_t b = 0; b < bands; ++b) {
+            for (std::size_t k = 0; k < 5; ++k) c[b] += power[i + k][b];
+            c[b] = decibels(c[b]);
+        }
+        const double mean = std::accumulate(c.begin(), c.end(), 0.) / bands;
+        for (double& x : c) x -= mean;
+        colours.push_back(c);
+    }
+    std::vector<double> twins;
+    for (std::size_t i = 0; i < colours.size(); ++i) {
+        double nearest = 1e9;
+        for (std::size_t j = 0; j < colours.size(); ++j) {
+            if (i == j) continue;
+            double sum = 0;
+            for (std::size_t b = 0; b < bands; ++b) sum += std::pow(colours[i][b] - colours[j][b], 2);
+            nearest = std::min(nearest, std::sqrt(sum / bands));
+        }
+        twins.push_back(nearest);
+    }
+    return quantile(twins, .5);
+}
+
 void shores(const std::shared_ptr<const Bank>& bank) {
     const auto fresh = departure::cruisingSea(2), breeze = departure::cruisingSea(1);
     {
@@ -298,12 +349,30 @@ void shores(const std::shared_ptr<const Bank>& bank) {
         const auto m = mix(ear.samples);
         std::printf("rock in a fresh sea: lulls %.1f, middle %.1f, loud %.1f, top %.1f LUFS, %.2f ms at most for a frame\n", m.lull, m.middle, m.loud, m.top, ear.worst);
         variety(ear, 5, "rock");
+        std::printf("  %.3f ms a frame for the choice, %.1f us for each ms of sound\n", ear.looked / 9000, ear.mixed / 300);
+        check(ear.looked / 9000 < .5 && ear.mixed / 300 < 40, "a small cost", ear.mixed / 300);
         check(ear.blows.size() > 300, "the sea strikes the rock", double(ear.blows.size()));
         check(m.top < -15 && m.top > -32, "the largest wave", m.top);
         check(m.loud - m.lull > 7, "waves and lulls", m.loud - m.lull);
         const double repeated = beat(ear.samples);
         std::printf("  the level resembles itself by %.2f after 1.5 to 12 s\n", repeated);
         check(repeated < .4, "no beat", repeated);
+        const double alike = likeness(ear.samples);
+        // The same waves from two takes of one shore, as a game would do it that does not care.
+        Breakers poor(bank);
+        poor.hear({.eye = {0, 0, 0}});
+        std::vector<float> plain;
+        auto p = ear.played.begin();
+        for (int second = 0; second < 300; ++second) {
+            for (; p != ear.played.end() && p->time < second + 2; ++p)
+                if (p->layer == Layer::Strike) poor.push({.take = 64 + int(p->event % 2), .at = p->time, .gain = amplitude(p->level - takes[64].loud), .bed = true, .place = {0, 0, -20}});
+            std::array<float, 96000> block;
+            poor.generate(block.data(), 48000);
+            plain.insert(plain.end(), block.begin(), block.end());
+        }
+        const double monotonous = likeness(plain);
+        std::printf("  a loud moment lies %.1f dB in colour from its nearest twin, from two takes only %.1f\n", alike, monotonous);
+        check(alike > 1.5 * monotonous, "the loud moments differ", alike / monotonous);
         check(ear.director.counts.late < .1001f, "on the moment", ear.director.counts.late);
         for (const auto& p : ear.played)
             if (p.layer == Layer::Strike) check(p.kind == Kind::Rock || p.kind == Kind::Gully, "rock sounds like rock", double(p.kind));
