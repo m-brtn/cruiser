@@ -246,6 +246,7 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         Kind{"Pier boards", 0, false, true},    Kind{"End grain", 0, false, true},
         Kind{"Landing masonry", 0, false, true}, Kind{"Landing rock", 0, false, true},
         Kind{"Quarry stone", 0, false, true},   Kind{"Quarry rubble", 0, false, true},
+        Kind{"Quarry mound", 0, false, true},
         Kind{"Armour stone", 0, false, true},   Kind{"Harbour stone", 0, false, true},
         Kind{"Harbour core", 0, false, true},   Kind{"Landing flags", 0, false, true},
         Kind{"Landing topping", 0, true, true},
@@ -253,9 +254,10 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         // front stays open as far as its rooms are drawn.
         Kind{"Clear pane", 13, false, false, 95}, Kind{"Vehicle glass", 13, false, false, 95},
         Kind{"Front glass", 13},                  Kind{"Front glass, tinted", 13},
+        Kind{"Cab glass", 13, false, false, 95},  Kind{"Clear lens", 13}, Kind{"Lamp cover", 13},
         // These are closed from the start and keep their colour: dark for a room, pale for the reflector of a headlamp.
         Kind{"Closed pane", 14},                  Kind{"Vehicle pane", 14},
-        Kind{"Front pane", 14},
+        Kind{"Front pane", 14},                   Kind{"Cab pane", 14},
     };
     const auto kind = std::ranges::find(kinds, name, &Kind::name);
     // The lamps at night. Where the waves throw their light at a finish its last texture is taken, and the lamps go where
