@@ -1,6 +1,7 @@
 # The ships of Great Bay. Written by tools/assets/import_ships.py, never by hand.
 # Metres and degrees in the frame of each ship: X to starboard, Y up from the mean water, Z aft, the origin amidships.
 relief 0.7 Liner / Canopy
+relief 0.75 Liner / Colours
 relief 0.55 Liner / Court Marks
 relief 0.18 Liner / Deck
 relief 0.5 Liner / Elevation glass
@@ -639,7 +640,7 @@ lamp starboard spa - 2.16 8.04 -1.255 0.01096 0.88792 0.2384 0.12 round 56.25 11
 lamp stern spa - 0 9.6 -1.165 0.93011 0.95597 0.94731 0.12 round -180 135
 lamp towing spa - 0 11.65 -1.165 1 0.54572 0.01161 0.12 round -180 135
 
-hull ship-hesperine-hull liner 270 32.2 7.9 53.3 40950 2.08 17.9 5.9 0 0.072
+hull ship-hesperine-hull liner 270 32.2 7.9 53.4 40950 2.08 17.9 5.9 0 0.072
 joint rudder-starboard - helm 5.9 -0.95 126.5 0 1 0 35 0 0 0
 joint rudder-port - helm -5.9 -0.95 126.5 0 1 0 35 0 0 0
 joint propeller-starboard - shaft 5.9 -4.9 118.4 0.0152 -0.0366 0.9992 5.83333 0 0 0
@@ -684,7 +685,7 @@ joint scanner-2 - turn -1.62 46.6 -44.5 0 -1 0 26 0 0 0
 joint scanner-3 - turn 0 43.28 -48.5 0 -1 0 22 0 0 0
 part ship-hesperine-hull-fore spa - - 54 190 620 0 -20.18 -7.9 -135 20.18 37.2875 -33.19  0 0 0 0 0
 part ship-hesperine-hull-middle spa - - 54 190 620 0 -17.475 -7.9 -131.73357 17.475 51.9 133.20351  0 0 0 0 0
-part ship-hesperine-hull-aft spa - - 54 190 620 0 -17.475 -7.9 39.2 17.475 53.343 135  0 0 0 0 0
+part ship-hesperine-hull-aft spa - - 54 190 620 0 -17.475 -7.9 39.2 17.475 53.426 135  0 0 0 0 0
 part ship-hesperine-hull-at-sea s - - 54 190 620 0 -20.42427 -10.05096 -17.4 20.42427 -6.12955 -14.5  0 0 0 0 0
 part ship-liner-rudder-starboard spa rudder-starboard - 12.3 43.1 140.7 70 5.47566 -7.10178 124.93 6.32434 -0.4 129.55  0 0 0 0 0
 part ship-liner-rudder-port spa rudder-port - 12.3 43.1 140.7 70 -6.32434 -7.10178 124.93 -5.47566 -0.4 129.55  0 0 0 0 0
@@ -817,9 +818,9 @@ box 0 32.8 -57.2 28.4 5.6 47.6 0 0 spa
 box 0 31.85 3.4 17.2 3.7 17.6 0 0 spa
 box 0 33.1 24.66 19.6 6.2 22.04 0 0 spa
 box 0 36.025 1.6 4.1 4.65 4.1 0 0 spa
-box 0 32.25 47.3 18.4 4.5 22.6 0 0 spa
+box 0 32.75 47.6 18.9 5.5 22.6 0 0 spa
 box 0 32.255 71.05 17.8 4.51 23.9 0 0 spa
-box 0 43.35 49.65 11.5 17.9 11.1 0 0 spa
+box 0 43.925 49.795 11.9 19.05 16.77 0 0 spa
 box 0 44.45 -46.5 6 17.7 8 0 0 spa
 box 0 20.2 -128 0.6 14.4 0.6 0 0 spa
 box 16.775 27.575 101.365 1.35 7.59 4.01 0 0 spa
@@ -899,10 +900,12 @@ lamp saloon spa - 5.687 23.69 -88.191 1 0.5972 0.26225 0.07 beam 0 0 -1 12 150
 lamp saloon spa - -5.647 26.39 -84.271 1 0.5972 0.26225 0.07 beam 0 0 -1 12 150
 lamp saloon spa - 0.682 26.39 -84.271 1 0.5972 0.26225 0.07 beam 0 0 -1 12 150
 lamp saloon spa - 5.687 26.39 -84.271 1 0.5972 0.26225 0.07 beam 0 0 -1 12 150
-lamp passage spa - -8.3 34.55 54 1 0.70838 0.33716 0.18 beam 0.4 0.9 0 600 70
-lamp passage spa - 8.3 34.55 54 1 0.70838 0.33716 0.18 beam -0.4 0.9 0 600 70
-lamp passage spa - -8.3 34.55 45 1 0.70838 0.33716 0.18 beam 0.4 0.9 0 600 70
-lamp passage spa - 8.3 34.55 45 1 0.70838 0.33716 0.18 beam -0.4 0.9 0 600 70
+lamp funnel spa - -8.313 35.285 44.468 1 0.7991 0.521 0.163 beam 0.316 0.906 0.283 155 54
+lamp funnel spa - -8.311 35.291 49.75 1 0.7991 0.521 0.163 beam 0.33 0.944 0 155 54
+lamp funnel spa - -8.313 35.285 55.033 1 0.7991 0.521 0.163 beam 0.317 0.907 -0.277 155 54
+lamp funnel spa - 8.313 35.285 44.468 1 0.7991 0.521 0.163 beam -0.316 0.906 0.283 155 54
+lamp funnel spa - 8.311 35.291 49.75 1 0.7991 0.521 0.163 beam -0.33 0.944 0 155 54
+lamp funnel spa - 8.313 35.285 55.033 1 0.7991 0.521 0.163 beam -0.317 0.907 -0.277 155 54
 lamp saloon spa - -8.388 29.612 19.285 1 0.5972 0.26225 0.092 beam 0 -1 0 32 142
 lamp saloon spa - -8.388 29.612 24.66 1 0.5972 0.26225 0.092 beam 0 -1 0 32 142
 lamp saloon spa - -8.388 29.612 30.035 1 0.5972 0.26225 0.092 beam 0 -1 0 32 142
@@ -1114,6 +1117,12 @@ lamp saloon spa - -7.45 34.556 -52.608 1 0.5972 0.26225 0.085 beam -1 -0.3 0 22 
 lamp saloon spa - -7.45 34.556 -41.975 1 0.5972 0.26225 0.085 beam -1 -0.3 0 22 150
 lamp saloon spa - 7.45 34.556 -41.975 1 0.5972 0.26225 0.085 beam 1 -0.3 0 22 150
 lamp saloon spa - 7.45 34.556 -52.608 1 0.5972 0.26225 0.085 beam 1 -0.3 0 22 150
+lamp passage spa - -9.297 32.34 52.978 1 0.70838 0.33716 0.077 beam -0.766 -0.643 0 32 134
+lamp passage spa - -9.297 32.34 55.128 1 0.70838 0.33716 0.077 beam -0.766 -0.643 0 32 134
+lamp passage spa - -9.297 32.34 57.278 1 0.70838 0.33716 0.077 beam -0.766 -0.643 0 32 134
+lamp passage spa - 9.297 32.34 51.678 1 0.70838 0.33716 0.077 beam 0.766 -0.643 0 32 134
+lamp passage spa - 9.297 32.34 53.828 1 0.70838 0.33716 0.077 beam 0.766 -0.643 0 32 134
+lamp passage spa - 9.297 32.34 55.978 1 0.70838 0.33716 0.077 beam 0.766 -0.643 0 32 134
 lamp bridge spa - -16 29.202 -83.7 1 0.83077 0.521 0.128 beam 0 -1 0 22 137
 lamp bridge spa - -7 29.202 -86.15 1 0.83077 0.521 0.128 beam 0 -1 0 22 137
 lamp bridge spa - 0 29.202 -86.45 1 0.83077 0.521 0.128 beam 0 -1 0 22 137
@@ -1257,7 +1266,7 @@ far ship-greenheart-port p 103.7 338.5 100000 1000000 -7.5527 -4.32 -14.56664 5.
 ship ship-hesperine ship-hesperine-hull Hesperine
 part ship-hesperine-fore spa - - 54 190 620 0 -20.18 -7.9 -135 20.18 37.2875 -33.19  0 0 0 0 0
 part ship-hesperine-middle spa - - 54 190 620 0 -17.475 -7.9 -131.73357 17.475 51.9 133.20351  0 0 0 0 0
-part ship-hesperine-aft spa - - 54 190 620 0 -17.475 -7.9 39.2 17.475 53.343 135  0 0 0 0 0
+part ship-hesperine-aft spa - - 54 190 620 0 -17.475 -7.9 39.2 17.475 53.426 135  0 0 0 0 0
 part ship-hesperine-stowed sa - - 54 190 620 0 -16.10397 3.07982 -26.12002 -15.85593 5.29276 70.22003  0 0 0 0 0
 part ship-hesperine-working p - - 54 190 620 0 -16.44397 3.07982 -23.80002 -16.19593 5.29276 74.84003  0 0 0 0 0
 part ship-hesperine-bridge p - - 10.5 36.8 120.1 330 -0.755 -0.9436 -5 0.755 1.02859 0.15  -21.046 3.86 -25.1 -90 0
@@ -1267,7 +1276,7 @@ far port-far-hesperine spa 190 810 2850 9300 -20.1 -7.9 -135 20.1 53.05 135
 ship ship-marisande ship-hesperine-hull Marisande
 part ship-marisande-fore spa - - 54 190 620 0 -20.18 -7.9 -135 20.18 37.2875 -33.19  0 0 0 0 0
 part ship-marisande-middle spa - - 54 190 620 0 -17.475 -7.9 -131.73357 17.475 51.9 133.20351  0 0 0 0 0
-part ship-marisande-aft spa - - 54 190 620 0 -17.475 -7.9 39.2 17.475 53.343 135  0 0 0 0 0
+part ship-marisande-aft spa - - 54 190 620 0 -17.475 -7.9 39.2 17.475 53.426 135  0 0 0 0 0
 part ship-marisande-stowed sa - - 54 190 620 0 -16.10397 3.07982 -26.12002 -15.85593 5.29276 70.22003  0 0 0 0 0
 part ship-marisande-working p - - 54 190 620 0 -16.44397 3.07982 -23.80002 -16.19593 5.29276 74.84003  0 0 0 0 0
 part ship-marisande-bridge p - - 10.5 36.8 120.1 330 -0.755 -0.9436 -5 0.755 1.02859 0.15  -21.046 3.86 -25.1 -90 0

@@ -233,7 +233,8 @@ void Ships::dress(std::string_view path, MaterialDesc& m, SurfaceId cloth) const
     }
     if (m.textures[3]) { // rows of windows, or the boards of a promenade under its lamps
         m.surface = m_surface;
-        m.params[0] = {PictureKind, name.ends_with("Teak") ? Circuit::Passage : Circuit::Cabin, 1, 0};
+        const auto circuit = name == "Liner / Colours" ? Circuit::Funnel : name.ends_with("Teak") ? Circuit::Passage : Circuit::Cabin;
+        m.params[0] = {PictureKind, circuit, 1, 0};
         m.waterLight = false;
     }
     // Saltwind's bay-glass texture uses alpha 0.4 for clear laminate and 1 for the ceramic border.
