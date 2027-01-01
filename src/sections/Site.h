@@ -5,6 +5,7 @@
 // walls that throw a horn back. A place adds what only it has: SaltwindYard.h, Port.h.
 #include "HornField.h"
 #include "PerchModel.h"
+#include "ShipMotion.h"
 #include "SitePlan.h"
 
 #include <quench/render/SceneAssets.h>
@@ -58,6 +59,16 @@ public:
         std::string folder; // of its model, where that belongs to another place
         std::array<int, 2> marks{-1, -1}; // flashing lenses in it, the first one on the side of -X of the plan
         int call = SitePlan::kAlways; // what stands on a quay for a ship, and leaves with her
+        int afloat = -1;              // the boat that it belongs to
+    };
+    // An open boat that the plan moors in the water, bow to +Z of her model. The sea rocks her. Her heading stays that of the plan,
+    // also at a buoy, which is a simplification.
+    struct Boat {
+        glm::vec3 at;
+        float yaw;
+        ShipMotion motion;
+        glm::mat4 pose{1};
+        bool near = false, stirred = true;
     };
     // In the frame of the block X points out to the sea and Z back along the plan, as the first pier of the yard lay on
     // the map. The pitch lowers its seaward end.
@@ -109,6 +120,7 @@ public:
         int lampSlots = 35; // of the renderer's lights, what another place in the bay has left
         double seconds = 0; // the clock of the section, which the flashing marks follow
         float dusk = 1;     // how much a lamp counts that gives way to the daylight
+        std::function<float(glm::vec2)> sea{}; // its height over the level at a place
     };
     // Share of a lamp that the eye can see past the walls around it.
     using Sight = std::function<float(const Lamp&, glm::vec3 eye)>;
@@ -131,6 +143,7 @@ public:
     std::vector<Mark> marks;
     std::vector<Wharf> wharves;
     std::vector<hornfield::Wall> walls;
+    std::vector<Boat> boats;
     std::vector<char> calls; // which ships are in, by the berths of the plan
     std::vector<std::pair<int, Block>> goods; // solids of the calls. No boat reaches them, an aircraft does
     bool here(int call) const {
@@ -149,6 +162,8 @@ public:
 
     // Rows of a plan, in its frame. The angle turns the X axis towards the land.
     Block& solid(glm::vec3 at, glm::vec3 size, float angle, float pitch);
+
+    void launch(Part& part); // lies in the water. Parts at one place are one boat
 
     // After the parts and the lamps: the card of a flashing lens, and which parts and lamps follow it. surface: port.hlsl.
     quench::Result<void> mark(quench::render::Scene& scene, const SitePlan::Flash& flash, glm::vec3 colour, quench::render::SurfaceId surface);
@@ -172,6 +187,7 @@ public:
     bool settled() const { return waiting == 0; }
 
 private:
+    static void rock(Boat& boat, const View& view);
     float along(const Mark& mark) const { return frame.local(glm::vec2(mark.at.x, mark.at.z)).x; } // X in the plan
     std::vector<float> m_weights;
     std::vector<char> m_remote; // zones that stay with their batch in this frame

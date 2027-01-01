@@ -89,6 +89,15 @@ set wind 0
 set swell 0
 wait 12
 expect ships_written == 0
+set drone -734.85,3.00,-5011.09,98.25,-5.36,60
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait 0.5
+capture village.png
+wait .5
+expect port_boats > 0
+expect port_rocking == 0
 set wind 4
 set swell .1
 set time_of_day 18.05
@@ -235,6 +244,13 @@ until bay_ready == 1 60
 until assets_loading == 0 60
 wait 0.5
 capture breeze-stage.png
+set drone -734.85,3.00,-5011.09,98.25,-5.36,60
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait 0.5
+capture breeze-village.png
+expect port_rocking > 0
 set wind 19
 set swell 2.2
 wait 12
@@ -286,6 +302,13 @@ until bay_ready == 1 60
 until assets_loading == 0 60
 wait 0.5
 capture storm-stage.png
+set drone -734.85,3.00,-5011.09,98.25,-5.36,60
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait 0.5
+capture storm-village.png
+expect port_rocking > 0
 set wind 4
 set swell .1
 # Berths without a ship are finished too, and a ship that leaves takes along what stood there for her.

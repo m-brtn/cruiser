@@ -8,6 +8,8 @@ set sky trades
 set sea breeze
 set wind 7.5
 set wind_from 290
+# The blows were measured in the sea of the open bay. This place lies in the lee of the western shore.
+set lee 0
 set time_of_day 7.8
 set boat_x -1720
 set boat_z -2750

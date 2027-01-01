@@ -4201,6 +4201,7 @@ public:
             view.dusk = bay::PortNight::dusk(m_night, m_elevation) *
                         bay::PortNight::eye(m_scene->environment().exposure, m_weather, eye,
                                             settings.clouds == Clouds::Off ? 0.f : settings.cloudAdaptation);
+            view.sea = [this](glm::vec2 p) { return waterAt(p); };
             std::vector<std::pair<float, bay::Port*>> order{{glm::distance(glm::vec2(eye.x, eye.z), bay::Yard::quay), nullptr}};
             for (auto& place : m_docks.all()) order.push_back({place.lampDistance(eye), &place});
             std::ranges::sort(order, {}, &std::pair<float, bay::Port*>::first);
@@ -7305,6 +7306,8 @@ public:
             if (what == "shadow_pools") return port.shadowPools;
             if (what == "lit") return port.lit;
             if (what == "glints") return port.glints;
+            if (what == "boats") return port.boats.size();
+            if (what == "rocking") return std::ranges::count_if(port.boats, &bay::Site::Boat::stirred);
             if (what == "marks") return port.marks.size();
             if (what == "flashing") return std::ranges::count_if(port.marks, [](const auto& m) { return m.glow > 0; });
             if (what == "clearance") return port.closest;

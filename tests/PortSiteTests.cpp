@@ -211,7 +211,10 @@ void ships(const SitePlan& plan, const bay::ShipPlan& fleet, const Survey& s) {
         }
         if (!largest) continue;
         const auto place = plate(b, *largest);
-        for (const auto& [name, other] : lying) check(!place.meets(other, .5f), ("room between " + b.name + " and " + name).c_str());
+        for (const auto& [name, other] : lying) { // only her fenders are between a tug and the barge that she lies at
+            const bool host = b.beside >= 0 && plan.shipBerths[std::size_t(b.beside)].name == name;
+            check(!place.meets(other, host ? .2f : .5f), ("room between " + b.name + " and " + name).c_str());
+        }
         lying.push_back({b.name, place});
     }
     // With every ship in, a boat still finds a place.
@@ -350,11 +353,11 @@ void together(std::span<const SitePlan> plans, const std::vector<std::uint8_t>& 
             check(shoal < -1.f, ("water at berth " + b.name).c_str(), shoal);
         }
 }
-// With all ships in, the bollards of the plan hold each of them at both ends, by ropes that touch neither a fender nor the leg of a crane.
+// The bollards of the plan hold each ship at both ends, by ropes that touch neither a fender nor the leg of a crane. who: the ships that are in.
 // Environment LIST=1 names each rope.
-void lines(const SitePlan& plan, const bay::ShipPlan& fleet) {
+void lines(const SitePlan& plan, const bay::ShipPlan& fleet, std::string_view who) {
     namespace shiplines = bay::shiplines;
-    const auto found = bay::shipberths::arrange(fleet, plan.shipBerths, "all");
+    const auto found = bay::shipberths::arrange(fleet, plan.shipBerths, who);
     if (!found) return check(false, "the berths can be filled");
     std::vector<shiplines::Post> posts;
     for (const auto& p : plan.parts) {
@@ -437,7 +440,14 @@ int main() {
         return std::string(text.begin(), text.end());
     }());
     check(fleet.ok(), fleet ? "the plans of the ships" : fleet.error().c_str());
-    if (fleet) ships(*plan, *fleet, *s), lines(*plan, *fleet);
+    if (fleet) {
+        ships(*plan, *fleet, *s);
+        lines(*plan, *fleet, "all");
+        // Of two berths too close to each other the first one had its ship. Now the second one.
+        std::string first, rest;
+        for (const auto& b : plan->shipBerths) (b.apart >= 0 && &b - plan->shipBerths.data() > b.apart ? first : rest) += b.name + ",";
+        if (!first.empty()) lines(*plan, *fleet, first + rest.substr(0, rest.size() - 1));
+    }
     plants(*plan, site, *s);
     std::printf("%d failed\n", failures);
     return failures != 0;

@@ -80,6 +80,31 @@ bool Site::stream(SceneAssets& assets, Part& part, const glm::mat4& pose, float 
     return change;
 }
 
+void Site::launch(Part& part) {
+    const auto found = std::ranges::find(boats, part.at, &Boat::at);
+    part.afloat = int(found - boats.begin());
+    if (found != boats.end()) return;
+    // Draught, weight and stability of the open pirogue in Saltwind's pack of the coasters, 8.6 m long.
+    const ShipPlan::Hull hull{.id = part.name, .kind = "boat", .length = 2.f * part.half.z, .beam = 2.f * part.half.x, .draught = .36f,
+                              .top = 2.f * part.half.y, .mass = 1.76f, .gm = .57f};
+    boats.push_back({.at = part.at, .yaw = part.yaw, .motion = ShipMotion::of(hull)});
+}
+
+void Site::rock(Boat& boat, const View& view) {
+    constexpr float kSeen = 260.f; // from there on some centimetres are less than a pixel
+    const glm::vec2 place(boat.at.x, boat.at.z);
+    const bool near = view.sea && glm::distance(view.eye, boat.at) < kSeen;
+    if (near) {
+        const glm::vec2 ahead(std::sin(boat.yaw), std::cos(boat.yaw)), starboard(-ahead.y, ahead.x);
+        boat.motion.feel([&](float x, float y) { return view.sea(place + x * ahead + y * starboard); });
+        boat.near ? boat.motion.step(view.dt, true) : boat.motion.settle();
+    }
+    boat.near = near;
+    const auto pose = boat.motion.pose(place, boat.yaw + glm::pi<float>(), view.level) * glm::scale(glm::mat4(1), glm::vec3(-1, 1, -1)); // half a turn
+    boat.stirred = boat.motion.moved(boat.pose, pose, 1.f) > .002f;
+    if (boat.stirred) boat.pose = pose;
+}
+
 Result<void> Site::mark(Scene& scene, const SitePlan::Flash& flash, glm::vec3 colour, SurfaceId surface) {
     const int number = int(marks.size());
     const auto at = frame.world(flash.at);
@@ -284,6 +309,7 @@ void Site::draw(SceneAssets& assets, const View& view) {
     // Pace new requests only while the scene still wants the distant
     // view. A fast flyby can need the rest before the queue has drained.
     int startsLeft = 2;
+    for (auto& boat : boats) rock(boat, view);
     for (auto& part : parts) {
         const bool fixed = !part.flag && !part.optics && part.call == SitePlan::kAlways;
         if (!here(part.call)) {
@@ -329,6 +355,8 @@ void Site::draw(SceneAssets& assets, const View& view) {
         }
         auto pose = glm::rotate(glm::translate(glm::mat4(1), at), angle, glm::vec3(0, 1, 0));
         if (part.pitch != 0.f) pose = glm::rotate(pose, part.pitch, glm::vec3(1, 0, 0));
+        const auto* boat = part.afloat < 0 ? nullptr : &boats[std::size_t(part.afloat)];
+        if (boat) pose = boat->pose;
         // Measure clearance to the nearest point of the oriented bounds.
         // A sphere around an 84 m pier put the entire fairway in the finest cut.
         const auto local = glm::transpose(glm::mat3(pose)) * (eye - at) - glm::vec3(0, part.half.y, 0);
@@ -344,7 +372,7 @@ void Site::draw(SceneAssets& assets, const View& view) {
         } else
             ++visible;
         if (part.optics) glints = true;
-        if (part.flag) assets.setTransform(part.model, pose, change);
+        if (part.flag || (boat && (change || boat->stirred))) assets.setTransform(part.model, pose, change);
         if (change || part.flag || marked || lit != night) assets.setInstanceColor(part.model, part.tint, custom);
     }
     for (std::size_t k = 0; k < zones.size(); ++k) {
@@ -380,7 +408,8 @@ Site::Hardware Site::hardware(Hull hull) {
 std::vector<perch::Fixture> Site::fixtures() const {
     std::vector<perch::Fixture> out;
     for (const auto& part : parts) {
-        if (part.flag || part.optics || part.call != SitePlan::kAlways) continue; // a bird finds no home on what drives away
+        // A bird finds no home on what drives away or rocks.
+        if (part.flag || part.optics || part.afloat >= 0 || part.call != SitePlan::kAlways) continue;
         auto pose = glm::rotate(glm::translate(glm::mat4(1), part.at), part.yaw, glm::vec3(0, 1, 0));
         if (part.pitch != 0.f) pose = glm::rotate(pose, part.pitch, glm::vec3(1, 0, 0));
         out.push_back({part.name, pose});
