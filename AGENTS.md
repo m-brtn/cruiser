@@ -975,6 +975,7 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
   - white dots for drops;
   - pieces scattered evenly that appear and vanish in the air: the eye takes them for noise. Each drop has one path until it lands;
   - a burst that slides aside in one piece as it ends;
+  - a burst that is too tall for the wave that makes it. Its height belongs to Quench and is fitted to field measurements: never raise it for effect;
   - white threads drawn into it;
   - foam on the sea made of small soft clouds. Its net has hard rims and real windows;
   - water that comes up through a deck or a quay;
