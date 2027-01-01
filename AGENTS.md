@@ -959,6 +959,28 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - Run `bay_shelter`, `isles_lee` and `menu_lee`, print `bay_shelter_tests table` and `winds`, and look from the piers of the yard and the quays of the port at a storm
   in motion, with `set lee 0` beside it.
 
+## Surf on rocks and walls
+
+- [README](README.md#surf) explains it. Blows, bursts, foam and wet stone belong to Quench. The game says what the coast is, in [BaySurf](src/sections/BaySurf.h).
+  Never name a place, a model or a stone there. A rule asks the map, the plan or the model.
+- A new wall, slope or mole of a plan is found by its model. Print `bay_surf_tests table` after each export and read every row: solid stone in the sea is
+  bed. Decks on piles, walks, rails, lamps, fenders and all that floats never are. From above a deck that is bed would turn the water under it into land.
+- A wall throws water only with a `barrier` row, or where the ground itself is steep. Ask for the row in Saltwind, never add it here.
+- Each change of level of a bed part draws the map of the bed anew. Read `water_bed_draws` from a moving boat, a still eye shows 0. Keep fine levels of large
+  parts out of the bed where a coarse one does.
+- The maintainer rejected these:
+  - streaks and smear in the burst, as if it were combed or dragged;
+  - a burst that is flat and grainy, without a lit and a shaded side;
+  - white dots for drops;
+  - water that comes up through a deck or a quay;
+  - foam in a net of lines on steep rock.
+- Judge it beside photographs of the same kind of shore: a cliff in deep water, a mound of stones and a wall each look different. Link the photographs, never copy them.
+- Look from 10, 30, 100 and 200 m, from a boat, from the top of a mole and from the air, with the sun behind you and against it. Judge at least ten seconds in
+  motion, because a still hides streaks, flicker and bursts that all look alike. Take wind and swell from 100 degrees for the breakwaters of the yard.
+- Look at the calm too: inside the harbours and on a still night nothing flies. Turn it off with `set surf 0` and compare.
+- Its sound waits for the [approval](#sound-approval).
+- Run `bay_surf` and `isles_surf`, and after a change of what is bed also `isles_yard`, `isles_yard_bed` and `isles_port_ships`.
+
 ## Map editor
 
 - The ground and the plants of Great Bay are edited by hand in the [map editor](editor/README.md). Never write over a map in `maps`,

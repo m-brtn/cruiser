@@ -634,7 +634,16 @@ ferry slips, a pier for small boats and the first streets behind them. There is 
 - [ ] **Spray against a wall.** Rain, spray and the water off a bow pass through quays and ships.
 - [x] **Calm water in the harbours.** The sea has a [lee](README.md#sheltered-water) behind land, islands and moles.
 - [x] **Barriers of the installed plans.** The yard's harbour and the port bring their `barrier` rows from Saltwind.
-- [ ] **Surf on rocks and moles.** Quench draws it. In the game it takes the height of the waves from the same field.
+- [x] **Surf on rocks and moles,** a [first version](README.md#surf). Waves strike cliffs, boulders, breakwaters, slopes of armour stone and walls, with the height that the lee
+  leaves them. They throw water up, leave foam and wet the stone.
+- [ ] **Refine the surf.** In this order:
+  - [ ] the look of bursts, foam and wet stone beside photographs, from 10 to 200 m and in motion;
+  - [ ] light of the lamps on the quays and moles on the water in the air at night;
+  - [ ] `barrier` rows from Saltwind for the flank walls of the cargo quay, which throw no water yet;
+  - [ ] one level of each stone and mole for the map of the bed, so that a passing boat does not draw it anew;
+  - [ ] the flat rocks, the skerry and the reef, which still have the wash of a sand beach;
+  - [ ] the sound of a wave on stone. Saltwind has recordings of a rocky shore. They need [approval](AGENTS.md#sound-approval);
+  - [ ] gulls that leave a rock while waves run over it.
 - [ ] **A lower sea at the cargo quay.** In a fresh wind 1.3 m reach it, where guides allow a ship of this size 0.5 to 0.8 m. In the highest sea of the menu, 8 m in the open bay,
   crests come over its edge. It follows from the rule that the open bay keeps the sea of the weather. A mole off the quay would change it. The maintainer decides.
 
