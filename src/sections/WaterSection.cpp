@@ -7427,6 +7427,11 @@ public:
         if (name == "surf_places") return double(m_surf.places().size());
         if (name == "surf_blows") return double(m_surf.count());
         if (name == "surf_bursts") return double(m_stats.waterBursts);
+        if (name == "surf_under_decks") // places that throw water and have a deck in front of them: none
+            return double(std::ranges::count_if(m_surf.places(), [&](const water::SurfPlace& p) {
+                const glm::vec2 before = glm::vec2(p.position.x, p.position.z) + 1.5f * p.out;
+                return p.wave > .35f && std::ranges::any_of(m_wharves, [&](const bay::Wharf& deck) { return deck.covers(before); });
+            }));
         if (name == "lee_changing") return m_lee.changing() ? 1.0 : 0.0;
         if (name == "lee_seas") return m_lee.seas();
         if (name == "lee_work") return m_lee.lastWork();

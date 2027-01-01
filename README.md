@@ -1244,6 +1244,39 @@ entrance of the yard's harbour into the calm. The [second](scenarios/menu_lee.tx
 round the compass, and `map lee.ppm 1 -2248 -2764 435` draws the shares around a point. In a scenario `set lee 0` takes the field away, `set lee_live 1` works
 it out beside the frames as in play, `set lee_paint 1` to `5` colours the water by it, and `lee` reads the share at the player's boat.
 
+#### Surf
+
+Where a wave meets steep stone it stands up, throws water into the air and leaves foam on the sea. The stone is wet up to where the water came and
+runs off until the next wave. This happens at the cliffs, at boulders and sea stacks, at the breakwaters of the yard, at the slopes of armour stone and the walls
+of the port. Flat sand keeps the wash that it had. How much comes follows from the waves that arrive there, with their [lee](#sheltered-water). No
+timer starts it, and a calm sea gives nothing.
+
+Quench does the work ([Surf.h](https://github.com/m-brtn/Quench/blob/main/include/quench/water/Surf.h)). [BaySurf](src/sections/BaySurf.h) tells it
+about the coast, by rules and without a list of places:
+
+- **Where waves strike** follows from the ground, from the stones of the map that the sea reaches, and from the `barrier` rows of the plans that
+  let through no more than half of the height. Under a deck on piles nothing strikes. Behind a large ship at a quay 0.12 of the height is left, which is an estimate.
+- **What the waves break on** is the bed of the sea in the picture (`InstanceDesc::waterBed`): the ground, the stones and the solid parts of the yard, its harbour and the port.
+  `Footings` finds these parts on the coarsest level of their models. Such a part has stone or concrete down to its foot, the foot lies more
+  than 1.2 m under the water at rest, and most of what it covers is solid at the waterline. A deck on piles, a float, paving, a ladder or a boat is not. The front of the
+  cargo quay is on piles too, which its `barrier` row says.
+
+The flank walls of the cargo quay have no `barrier` row yet. The waves end at them and no water flies there.
+
+Run `ctest --preset release -R '^(bay_surf|isles_surf)$'`. `bay_surf` checks the rules on the installed plans and counts the blows of half a minute at three places.
+`build/release/bay_surf_tests table` prints every part that stands in the water and what it was found to be. The [scenario](scenarios/isles_surf.txt) looks at
+the main arm, a cliff in a storm, the cargo quay and the open bay. In a scenario `set surf 0` takes the surf away and `set surf 1` brings it back. Readings:
+
+| Reading | What it says |
+| --- | --- |
+| `surf_places` | pieces of steep shore that are followed around the eye |
+| `surf_blows` | waves that have struck since the start |
+| `surf_bursts` | water in the air that was in view |
+| `surf_under_decks` | pieces under a deck that would throw water: always 0 |
+| `water_bed_instances`, `water_bed_draws` | parts of the bed in the picture, and maps of it that this frame drew anew |
+
+The weathers of the game blow off the land at the breakwaters of the yard. Use `set wind_from 100` and `set swell_from 100` with `set sea breeze` to see them struck.
+
 ### Free cruise HUD
 
 Press **F2** to cycle through **Full**, **Compact** and **Minimal**. Press **F1** or tap the instruments
