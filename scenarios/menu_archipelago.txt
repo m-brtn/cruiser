@@ -38,6 +38,8 @@ until main_menu == 0 600
 wait .6
 expect fleet_anchors == 0
 expect bay_tiles == 0
+expect lee == 1
+expect lee_seas == 0
 expect strand_height > 1
 expect fleet_route == 13
 expect boat_x < 30

@@ -783,7 +783,7 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     endforeach()
     # The main menu, which scripted runs skip without --menu.
     set(menu_tests menu menu_return menu_quit menu_pool menu_transition menu_touch menu_touch_landscape menu_settings menu_hdr menu_boats
-                   menu_customize menu_conditions menu_pilot isles_pilot isles_pilot_rain
+                   menu_customize menu_conditions menu_lee menu_pilot isles_pilot isles_pilot_rain
                    menu_archipelago menu_map menu_layers menu_mouse_frame menu_audio)
     foreach(menu IN LISTS menu_tests)
         set(menu_window --window 960x540)

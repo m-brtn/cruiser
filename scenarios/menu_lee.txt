@@ -1,0 +1,21 @@
+# Out into Great Bay in a storm chosen in the menu. The lee of this storm is there with the first frame, not that of the usual day.
+until menu_water == 1 60
+click @scene
+until map_ready == 1 60
+click @customize
+until menu_page == 4 1
+click @storm
+until menu_sky == 8 1
+click @back
+until map_ready == 1 60
+click @back
+until menu_page == 0 1
+click @start
+until main_menu == 0 600
+expect significant_height > 3
+expect lee_work > 0
+expect lee_seas == 1
+expect lee_changing == 0
+wait .3
+capture storm.png
+quit

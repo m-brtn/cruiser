@@ -3738,10 +3738,11 @@ public:
         cruiseConditions(DepartureWeather{});
         if (m_isles) {
             if (m_survey) {
-                m_lee.update(m_waves, 0, c.app.jobs());
+                const auto waves = departureWaves();
+                m_lee.update(waves, 0, c.app.jobs());
                 if (auto r = raiseBay(c, s); !r) return r;
                 if (auto r = buildYardFleet(s, c.sand, c.yard); !r) return r;
-                m_lee.settle(m_waves, c.app.jobs(), [] { Slices::breathe(true); });
+                m_lee.settle(waves, c.app.jobs(), [] { Slices::breathe(true); });
             }
             if (!m_menu->menuFleet) m_harbourMenu.showIsles();
             showLaunch(false);
@@ -7362,6 +7363,7 @@ public:
         if (name == "significant_height") return double(m_waves.significantHeight());
         if (name == "lee") return double(leeAt(m_boat.position));
         if (name == "lee_changing") return m_lee.changing() ? 1.0 : 0.0;
+        if (name == "lee_seas") return m_lee.seas();
         if (name == "lee_work") return m_lee.lastWork();
         if (name == "peak_period") return double(m_waves.peakPeriod());
         if (name == "current_speed") return m_current.speed;
@@ -13407,6 +13409,20 @@ private:
         m_sea = kStormCruiseSea;
     }
 
+    // The sea under the sky of a departure, which a storm pushes aside.
+    SeaControls fairSea(const DepartureWeather& weather) const {
+        const int sea = weather.baseSea();
+        return weather.preset == DepartureWeather::Night ? waterfrontSea(sea) : departure::cruisingSea(sea, m_strategy.has_value());
+    }
+
+    // The waves of the weather chosen in the menu. The helm brings it after the loading screen, and by then the lee is there.
+    water::Waves departureWaves() const {
+        if (!solo()) return m_waves;
+        water::WaterDesc desc;
+        departure::setWaves(desc, m_menu->weather.stormy() ? kStormCruiseSea : fairSea(m_menu->weather));
+        return water::Waves(desc.sea, {.cascades = 2, .resolution = 64});
+    }
+
     // Set the sea before placing the hull or floats. The map supplies the starting point independently.
     void cruiseConditions(const DepartureWeather& weather, bool reefFlight = false) {
         const auto& profile = weather.profile();
@@ -13423,7 +13439,7 @@ private:
         m_nightDeparture = weather.preset == DepartureWeather::Night;
         // The western gap between the hills leaves a path of moonlight across Great Bay.
         if (m_survey && m_nightDeparture && weather.manual()) m_azimuth = 263.f;
-        m_sea = m_nightDeparture ? waterfrontSea(sea) : departure::cruisingSea(sea, m_strategy.has_value());
+        m_sea = fairSea(weather);
         if (reefFlight && weather.preset == DepartureWeather::Day && sea == profile.sea) {
             // Light trade winds leave waves resolvable at aircraft distances.
             // Set the same spectrum for floats, glints and wind at every height.
