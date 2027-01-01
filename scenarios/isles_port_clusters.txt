@@ -1,0 +1,58 @@
+# --port --cluster-lod: the models of Great Bay are drawn from cluster trees and the picture stays whole.
+# Compare the captures with a run without the option. bench/port.txt has the cost.
+section isles
+windows off
+set cruise port
+set helm_hud 0
+set manual_graphics on
+set quality high
+set scale 1
+set aa taa
+set cascades 3
+set shadow_size 2048
+set clouds off
+set reflections on
+set dither 0
+set sky clear
+set time_of_day 9.5
+set wind_from 100
+set wind 4
+set swell .1
+until assets_loading == 0 60
+until bay_ready == 1 60
+expect port_built == 1
+
+# From the helm first: what stands close to the eye is drawn with the rest here, not after the water.
+wait 1.5
+capture helm.png
+
+set drone -575.59,5,-4575.82,17.49,0.00,60
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+expect lod_gpu_draws > 20
+expect lod_gpu_input > 100000
+capture stacks.png
+# The same cut on the CPU, which can count what it saves.
+set cluster_gpu off
+wait .2
+expect lod_gpu_draws == 0
+expect lod_saved > 10000
+expect lod_proxies > 0
+set cluster_lod off
+wait .2
+expect lod_input == 0
+capture stacks-full.png
+set cluster_lod on
+set cluster_gpu on
+wait .2
+expect lod_gpu_draws > 20
+
+set drone -781.13,45.00,-4987.36,112.54,-19.88,50
+wait .35
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .5
+expect lod_gpu_draws > 20
+capture slips.png

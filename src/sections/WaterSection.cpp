@@ -960,7 +960,6 @@ public:
         loading.maxLoadsInFlight = std::max(loading.maxLoadsInFlight, 24);
         loading.uploadBytesPerFrame = 64ull << 20;
         m_manager = std::make_unique<assets::AssetManager>(c.app.jobs(), loading);
-        constexpr auto housePath = "saltmarsh/Saltmarsh.qmodel";
         SceneAssetsSettings scanSettings;
         // Keep Saltwind's resolved textures and PBR values, including on a
         // hot reload. The local environment supplies the missing sea below
@@ -968,22 +967,8 @@ public:
         scanSettings.configureMaterial = marineFinish(c.sand, c.hull);
         textures::configure(scanSettings, m_menu->textures(), c.app.mobile());
 #if CRUISER_CLUSTER_LOD
-        m_clusterPilot = c.clusterLod;
+        useClusterLod(c, scanSettings);
         if (m_clusterPilot) {
-            [&](auto& cfg) {
-                if constexpr (requires { cfg.clusterAllRigidModels; })
-                    cfg.clusterAllRigidModels = true;
-                else
-                    cfg.clusterLodModels.emplace_back(housePath);
-            }(scanSettings);
-            settings.clusterLodErrorPixels = 1.5f;
-            settings.gpuClusterLod = true;
-            [](auto& cfg) {
-                if constexpr (requires { cfg.gpuDrivenClusters; }) cfg.gpuDrivenClusters = true;
-                if constexpr (requires { cfg.clusterLodTemporalHiZ; }) cfg.clusterLodTemporalHiZ = true;
-                if constexpr (requires { cfg.clusterLodAdaptiveHiZ; }) cfg.clusterLodAdaptiveHiZ = true;
-            }(settings);
-            m_canCompact = c.app.device().caps().computeShaders && c.app.device().caps().indirectDraw;
             if (c.clusterStream)
                 m_rockStream.emplace(s, *m_jobs, [](auto cfg) {
                     if constexpr (requires { cfg.residentBytes; }) cfg.residentBytes = 32u << 20;
@@ -3642,6 +3627,34 @@ public:
         updateReefDetail();
     }
 
+    static constexpr auto housePath = "saltmarsh/Saltmarsh.qmodel";
+
+#if CRUISER_CLUSTER_LOD
+    // --cluster-lod: before the first model loads, because its clusters are built as it is decoded.
+    void useClusterLod(Context& c, SceneAssetsSettings& scanSettings) {
+        m_clusterPilot = c.clusterLod;
+        if (!m_clusterPilot) return;
+        [&](auto& cfg) {
+            if constexpr (requires { cfg.clusterAllRigidModels; })
+                cfg.clusterAllRigidModels = true;
+            else
+                cfg.clusterLodModels.emplace_back(housePath);
+        }(scanSettings);
+        settings.clusterLodErrorPixels = 1.5f;
+        settings.gpuClusterLod = true;
+        // The home lagoon also draws with command lists and tests the depth. In the port, with its 1,500 draws, these two
+        // made the frame up to 28 % longer (devlog/2027-01-01-clusters.md), so Great Bay goes without them.
+        if (!m_isles) {
+            [](auto& cfg) {
+                if constexpr (requires { cfg.gpuDrivenClusters; }) cfg.gpuDrivenClusters = true;
+                if constexpr (requires { cfg.clusterLodTemporalHiZ; }) cfg.clusterLodTemporalHiZ = true;
+                if constexpr (requires { cfg.clusterLodAdaptiveHiZ; }) cfg.clusterLodAdaptiveHiZ = true;
+            }(settings);
+        }
+        m_canCompact = c.app.device().caps().computeShaders && c.app.device().caps().indirectDraw;
+    }
+#endif
+
     Result<void> initOpenSea(Context& c, Scene& s) {
         if (c.propWash) {
             const auto quad = addMesh(s, planeMesh({1, 1}));
@@ -3693,6 +3706,9 @@ public:
         if (m_isles)
             scanSettings.configureMaterial = marineFinish(c.sand, c.hull, c.yard, c.yardRig, c.port, *aggregate, c.plumage);
         textures::configure(scanSettings, m_menu->textures(), c.app.mobile());
+#if CRUISER_CLUSTER_LOD
+        if (m_isles) useClusterLod(c, scanSettings);
+#endif
         m_scans.emplace(s, *m_manager, scanSettings);
         loadMarineFinishes();
         Slices::breathe();

@@ -1,0 +1,71 @@
+# The port with and without --cluster-lod: the same four eyes, by day, with every ship at her berth.
+# Run it once with the option and once without, in both orders, with nothing else on the graphics card.
+section isles
+windows off
+set cruise port
+set helm_hud 0
+set manual_graphics on
+set quality high
+set scale 1
+set aa taa
+set cascades 3
+set shadow_size 2048
+set clouds on
+set reflections on
+set dither 0
+set sky clear
+set time_of_day 9.5
+set wind_from 100
+set wind 4
+set swell .1
+until assets_loading == 0 60
+until bay_ready == 1 60
+expect port_built == 1
+
+set drone -781.13,45.00,-4987.36,112.54,-19.88,50
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .7
+until textures_coarse == 0 15
+until textures_changing == 0 15
+capture slips.png
+perf_begin slips
+wait 3
+perf_end
+
+set drone -632.16,7.50,-4650.57,173.14,2.06,60
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .7
+until textures_coarse == 0 15
+until textures_changing == 0 15
+capture quay.png
+perf_begin quay
+wait 3
+perf_end
+
+set drone -575.59,5,-4575.82,17.49,0.00,60
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .7
+until textures_coarse == 0 15
+until textures_changing == 0 15
+capture stacks.png
+perf_begin stacks
+wait 3
+perf_end
+
+set drone -1111.02,130.00,-4614.71,55.43,-17.17,62
+wait .15
+until bay_ready == 1 60
+until assets_loading == 0 60
+wait .7
+until textures_coarse == 0 15
+until textures_changing == 0 15
+capture air.png
+perf_begin air
+wait 3
+perf_end

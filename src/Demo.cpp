@@ -1297,7 +1297,7 @@ constexpr const char* kHelp =
     "  --cluster-memory-mib N  set the cluster workspace limit in MiB (0 = default)\n"
 #endif
     "  --cluster-stream        enable cluster LOD with streamed boulders and distance-based house meshes\n"
-    "  --cluster-lod           enable resident cluster LOD for Saltbay and coastal rocks\n"
+    "  --cluster-lod           enable resident cluster LOD for Saltbay, coastal rocks and the models of Great Bay\n"
 #endif
     "  --ray-shadows           request ray-traced sun shadows on supported devices\n"
     "  --bowrider              start on the small outboard boat\n"
