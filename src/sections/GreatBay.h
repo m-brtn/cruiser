@@ -130,7 +130,9 @@ struct View {
     float level = 0; // the water at rest
     float models = 1;               // the reach of the models of plants over their usual one, 0 pictures only
     quench::SimulationView sight{}; // what the frame shows. Everything counts as seen by default
+    bool night = false;             // the lamps on the shore burn
 };
+struct Lamplight; // PortNight.h
 
 class GreatBay {
 public:
@@ -141,6 +143,8 @@ public:
 
     quench::Result<void> init(quench::render::SurfaceId ground, TextureId patterns, const View& view);
     void update(const View& view);
+    // What the lamps of a port throw on the land and the plants around it. Each place adds its own.
+    void lamplight(const Lamplight& land);
     // Map editor: the survey has changed inside this area. done: the end of a stroke, which also moves the mountains'
     // shadow.
     void refresh(std::shared_ptr<const Survey> survey, const Area& area, bool done);
@@ -148,7 +152,7 @@ public:
     const Survey& survey() const { return *m_survey; }
     bool settled() const { return m_waiting == 0 && !m_shadeJob; }
     int renewing() const { return m_renewing; } // tiles on the screen that wait for a newer mesh
-    TextureId growth() const { return m_growth; } // trees, shrubs, canopy, the share of the sun past the mountains
+    TextureId growth() const { return m_growth; } // trees, shrubs, lamplight, the share of the sun past the mountains
     int tiles() const { return int(m_live.size()); }
 
 private:
@@ -199,6 +203,8 @@ private:
     std::shared_ptr<Shade> m_shadeResult;
     std::optional<quench::Job> m_shadeJob;
     glm::vec3 m_shadeSun{0};
+    bool m_shadeNight = false;
+    std::vector<std::pair<std::uint32_t, std::uint8_t>> m_lamplight; // texels of the map of the plants
 };
 
 } // namespace demo::bay

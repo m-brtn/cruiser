@@ -202,7 +202,7 @@ Result<void> Stage::show(std::shared_ptr<const Survey> survey, std::shared_ptr<c
     if (auto r = m_woods->init(m_woodsSurface, m_woodShade, {m_pictures, m_relief, m_bay->growth(), m_patterns}); !r) return r;
     seatLighthouse(*survey);
     m_sward.emplace(s, survey, *flora);
-    if (auto r = m_sward->init(m_hillGrass, m_dunes, m_yard); !r) return r;
+    if (auto r = m_sward->init(m_hillGrass, m_bay->growth(), m_dunes, m_yard); !r) return r;
     // The textures start to follow the map, so that the first stroke does not have to wait for them.
     m_bay->refresh(survey, {}, true);
     m_cut = true;

@@ -158,6 +158,7 @@ void Site::light(SceneAssets& assets, const View& view, const Sight& sight) {
         const auto delta = lamp.desc.position - waterEye;
         const auto distance = glm::length(delta);
         lamp.target = view.night || lamp.shop ? 1.f - glm::smoothstep(.50f * lamp.cutoff, lamp.cutoff, distance) : 0.f;
+        if (lamp.dims) lamp.target *= view.dusk > .001f ? view.dusk : 0.f;
         if (sight && lamp.shop && lamp.target > 0.f) lamp.target *= sight(lamp, waterEye);
         if (lamp.target == 0.f) continue;
         const auto ahead = glm::dot(delta, forward) + lamp.desc.range;
@@ -222,10 +223,15 @@ void Site::light(SceneAssets& assets, const View& view, const Sight& sight) {
         const bool shadow = std::find(selected.begin(), selected.end(), &lamp) != selected.end();
         shadowPools += shadow;
         if (lamp.target > 0) ++pools;
-        if (gain == lamp.gain && shadow == lamp.shadow) continue;
+        // A lamp that the whole bay sees in the water keeps its streak as it keeps its glare. The start and the power are estimates.
+        const float lift = lamp.desc.highlightRange < 1000.f ? 1.f
+                                                             : std::pow(std::max(1.f, glm::distance(waterEye, lamp.desc.position) / 500.f), 1.5f);
+        if (gain == lamp.gain && lift == lamp.lift && shadow == lamp.shadow) continue;
         lamp.gain = gain;
+        lamp.lift = lift;
         lamp.shadow = shadow;
         auto desc = lamp.desc;
+        if (lamp.desc.highlightRange > 1000.f) desc.highlightRadiance *= lift * gain;
         desc.castsShadows = shadow;
         desc.position.y += view.level;
         desc.intensity *= gain;

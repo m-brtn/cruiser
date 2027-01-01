@@ -148,7 +148,7 @@ quench_cook_assets(cruiser_finishes SOURCE_DIR assets_src TEXTURES ${finish_colo
     FILES ${finish_files} ${cook_options})
 set(place_files)
 foreach(place port harbour)
-    foreach(file ${place}/${place}.txt ${place}/CREDITS.md)
+    foreach(file ${place}/${place}.txt ${place}/${place}.light ${place}/CREDITS.md)
         if(EXISTS "${CRUISER_PORT}/${file}")
             list(APPEND place_files ${file})
         endif()
@@ -157,6 +157,11 @@ foreach(place port harbour)
     if(NOT EXISTS "${CRUISER_PORT}/${place}/${place}.txt")
         file(REMOVE "${CMAKE_CURRENT_BINARY_DIR}/quench_cooked/cruiser_port_plan/${place}/${place}.txt"
                     "${CMAKE_CURRENT_BINARY_DIR}/assets/${place}/${place}.txt")
+    endif()
+    # And so would the light of lamps that are gone.
+    if(NOT EXISTS "${CRUISER_PORT}/${place}/${place}.light")
+        file(REMOVE "${CMAKE_CURRENT_BINARY_DIR}/quench_cooked/cruiser_port_plan/${place}/${place}.light"
+                    "${CMAKE_CURRENT_BINARY_DIR}/assets/${place}/${place}.light")
     endif()
 endforeach()
 set(port_plan)
@@ -306,7 +311,7 @@ quench_add_game(cruiser
     COOKED_ASSETS cruiser_shared cruiser_perches cruiser_wildlife cruiser_finishes ${port_plan} ${bay_pictures} cruiser_sounds cruiser_licences ${menu_assets}
     SOURCES src/Camera.cpp src/Checks.cpp src/Common.cpp src/Geometry.cpp src/Demo.cpp src/GraphicsPanel.cpp src/MainMenu.cpp src/BoatShow.cpp src/MenuChart.cpp src/MenuButtons.cpp src/MenuGlass.cpp src/Slices.cpp
             src/Modes.cpp src/Settings.cpp src/Ui.cpp src/sections/HarbourBoat.cpp src/sections/Fastback.cpp
-            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/SaltwindYard.cpp src/sections/Site.cpp src/sections/Port.cpp src/sections/SitePlan.cpp src/sections/SiteGround.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
+            src/sections/FastbackModel.cpp src/sections/GreatBay.cpp src/sections/SaltwindYard.cpp src/sections/Site.cpp src/sections/Port.cpp src/sections/PortNight.cpp src/sections/SitePlan.cpp src/sections/SiteGround.cpp src/sections/BayWoods.cpp src/sections/BayStands.cpp src/sections/BayBodies.cpp src/sections/BayGrass.cpp
             src/sections/WaterSection.cpp src/sections/PauseMenu.cpp src/sections/HelmConsole.cpp
             src/sections/BayGulls.cpp src/sections/BayHabitat.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp
             src/sections/StrategyControls.cpp src/sections/StrategyLifeline.cpp
@@ -465,7 +470,7 @@ quench_add_shaders(cruiser NAME demo_search SOURCE shaders/search.hlsl
 quench_add_shaders(cruiser NAME demo_checker SOURCE shaders/checker.hlsl
     ENTRIES surface_vs:vertex surface_fs:fragment surface_basic_fs:fragment surface_gbuffer_fs:fragment surface_local_shadows_fs:fragment)
 quench_add_ray_hits(cruiser NAME demo_hits SURFACES shaders/checker.hlsl shaders/inlay.hlsl shaders/bridge.hlsl
-    shaders/canopy.hlsl shaders/coast_hit.hlsl)
+    shaders/canopy.hlsl shaders/coast_hit.hlsl shaders/port_hit.hlsl)
 # Allow a local override pointing at a checkout before the visibility controls.
 if(EXISTS "${quench_SOURCE_DIR}/shaders/quench/SurfaceDeform.hlsli")
     target_compile_definitions(cruiser PRIVATE CRUISER_VISIBILITY=1)
@@ -657,6 +662,11 @@ if(NOT CMAKE_CROSSCOMPILING AND NOT CRUISER_ISLES)
     if(EXISTS "${CRUISER_PORT}/port/port.txt")
         add_test(NAME port_site COMMAND port_site_tests)
     endif()
+    add_executable(port_night_tests tests/PortNightTests.cpp src/sections/PortNight.cpp)
+    target_include_directories(port_night_tests PRIVATE src/sections)
+    target_compile_definitions(port_night_tests PRIVATE PORT="${CRUISER_PORT}/port")
+    target_link_libraries(port_night_tests PRIVATE quench_render)
+    add_test(NAME port_night COMMAND port_night_tests)
     add_executable(gull_flock_tests tests/GullFlockTests.cpp src/sections/GullFlock.cpp src/sections/GullCoast.cpp)
     target_include_directories(gull_flock_tests PRIVATE src/sections)
     target_link_libraries(gull_flock_tests PRIVATE quench_glm)

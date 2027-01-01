@@ -47,6 +47,7 @@ void canopyWind(inout QuenchVertexIn v, InstanceData instance) {
 #if defined(QUENCH_STAGE_FRAGMENT)
 #include "IslandShade.hlsli"
 #if !QUENCH_SURFACE_HIT
+#include "BayLamps.hlsli"
 #include "BaySky.hlsli"
 // The shadow maps end a few hundred metres away and rays toward the sun after a kilometre. The mountains of the great
 // bay go on shading their valleys (params[1]: the survey's west, north and 1 / side, texture 3: BayGround.hlsli).
@@ -147,6 +148,11 @@ QuenchSurface canopy(QuenchSurfaceInput i) {
         // Direct light is lost on the way in as well, beyond what the shadow map resolves.
         s.albedo *= lerp(0.55, 1.0, smoothstep(0.05, 0.45, shelter));
     }
+#if !QUENCH_SURFACE_HIT && !defined(QUENCH_ENTRY_surface_gbuffer_fs)
+    [branch] if (quenchMaterial.params[1].z > 0.0 && bayDark())
+        s.emissive += s.albedo * s.occlusion *
+                      bayLamplight(quenchTexture3.SampleLevel(quenchSampler3, (i.world.xz - quenchMaterial.params[1].xy) * quenchMaterial.params[1].z, 0.0).z);
+#endif
     return s;
 }
 #endif

@@ -5,7 +5,7 @@
 // (coast_hit.hlsl). Maps over the whole survey, world xz:
 //   0: xy the slope (x and z of the normal), z the open share of the sky, w how much of the ground crowns cover
 //   1: rock, sand, green share of the grass, seagrass and reef
-//   2: trees, shrubs, height of the canopy (1: 25.5 m), the sun past the mountains
+//   2: trees, shrubs, the light of the lamps at night (BayLamps.hlsli), the sun past the mountains
 //   3: fine patterns around one half: turf, rock, gravel, leaves
 // params[0]: xy the survey's north-west corner, z one over its side (1/m), w the water's level (m).
 

@@ -23,8 +23,10 @@ void portGlare(inout QuenchVertexIn v, InstanceData instance) {
 #if defined(QUENCH_STAGE_FRAGMENT)
 #include "SurfaceRelief.hlsli"
 #include "PortFinish.hlsli"
+#include "BayLamps.hlsli"
+#include "PortNight.hlsli"
 
-QuenchSurface portSurface(QuenchSurfaceInput i) {
+QuenchSurface portFinish(QuenchSurfaceInput i) {
     const float kind = quenchMaterial.params[0].x;
     const float night = i.custom.x;
     [branch] if (kind == 9.) {
@@ -69,7 +71,7 @@ QuenchSurface portSurface(QuenchSurfaceInput i) {
     } else if (kind == 12.) {
         // Trapezoidal sheet too far away for its scan: the ribs follow the wall itself, whichever way it is turned.
         const float3 along = normalize(cross(i.normal, float3(0, 1, 0)) + float3(1e-5, 0, 0));
-        const float q = dot(i.world - float3(quenchMaterial.params[1].z, 0, quenchMaterial.params[1].w), along) / quenchMaterial.params[2].x;
+        const float q = dot(i.world - float3(quenchMaterial.params[1].z, 0, quenchMaterial.params[1].w), along) / .207; // m from rib to rib, as in Saltwind's port_materials.py
         const float shown = 1. - smoothstep(.16, .5, fwidth(q));
         const float a = frac(q);
         const float fold = smoothstep(.30, .42, a) * (1. - smoothstep(.58, .70, a));
@@ -80,7 +82,18 @@ QuenchSurface portSurface(QuenchSurfaceInput i) {
     [branch] if (i.world.y < 1.75) s = portWaterline(s, i);
     return s;
 }
+
+// The rain first, for what is wet is darker and mirrors the lamps.
+QuenchSurface portSurface(QuenchSurfaceInput i) {
+    QuenchSurface s = portFinish(i);
+    quenchApplyRain(s, i);
+#if !defined(QUENCH_ENTRY_surface_gbuffer_fs)
+    portNight(s, i);
 #endif
+    return s;
+}
+#endif
+#define QUENCH_SURFACE_NO_RAIN
 #define QUENCH_SURFACE_VERTEX portGlare
 #define QUENCH_SURFACE portSurface
 #include "quench/SurfaceEntries.hlsli"

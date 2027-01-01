@@ -1,7 +1,7 @@
 // What the port adds to the scans of Saltwind: ground that nobody has laid out in squares, and what the sea does to
 // everything that stands in it. The frame of the site keeps both in place through every turn of its map.
 //
-// params[0]: x the kind (Port::finish), y the strength of the normal map
+// params[0]: x the kind (Port::finish), y the strength of the normal map, z what PortNight.hlsli makes of the lamps
 // params[1]: cos and sin of the turn of the site, its origin (world xz)
 
 float2 portPlan(float3 world) {
@@ -73,6 +73,28 @@ PortSheet portSheet(float2 uv) {
     return t;
 }
 
+// The standard surface without an emissive picture: in that slot, or in the one for roughness and metal, lies the light of the lamps.
+QuenchSurface portPlain(QuenchSurfaceInput i) {
+    QuenchSurface s = (QuenchSurface)0;
+    const float4 base = quenchMaterial.baseColor * quenchTexture0.Sample(quenchSampler0, i.uv) * i.color;
+    float2 rough = 1.;
+    [branch] if (quenchHasTexture(1) && quenchMaterial.params[0].z >= 0.) rough = quenchTexture1.Sample(quenchSampler1, i.uv).gb;
+    s.albedo = base.rgb;
+    s.opacity = base.a;
+    s.roughness = saturate(quenchMaterial.surface.x * rough.x);
+    s.metallic = saturate(quenchMaterial.surface.y * rough.y);
+    s.normal = i.normal;
+    [branch] if (quenchHasTexture(2)) s.normal = quenchNormalFromMap(i, quenchTexture2.Sample(quenchSampler2, i.uv).rgb);
+    s.emissive = quenchMaterial.emissive.rgb;
+    s.occlusion = 1.;
+    s.anisotropyDirection = i.tangent.xyz;
+    s.backlightTint = 1.;
+    s.coat = quenchMaterial.coat.x;
+    s.coatRoughness = quenchMaterial.coat.y;
+    s.coatReflectance = quenchMaterial.coat.z;
+    return s;
+}
+
 QuenchSurface portStock(QuenchSurfaceInput i, bool scattered, bool sheets) {
     QuenchSurface s;
     [branch] if (sheets && quenchHasTexture(0)) {
@@ -122,7 +144,7 @@ QuenchSurface portStock(QuenchSurfaceInput i, bool scattered, bool sheets) {
         s.anisotropyDirection = i.tangent.xyz;
         s.backlightTint = 1.;
     } else {
-        s = quenchStandardSurface(i);
+        s = portPlain(i);
     }
     // The cooker drops the scale of the normal map.
     const float3 detail = s.normal - i.normal * dot(s.normal, i.normal);

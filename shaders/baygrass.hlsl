@@ -23,6 +23,7 @@ void bladeSway(inout QuenchVertexIn v, InstanceData instance) {
 
 #if defined(QUENCH_STAGE_FRAGMENT)
 #if !QUENCH_SURFACE_HIT
+#include "BayLamps.hlsli"
 #include "BaySky.hlsli"
 #endif
 QuenchSurface blades(QuenchSurfaceInput i) {
@@ -37,6 +38,11 @@ QuenchSurface blades(QuenchSurfaceInput i) {
     // hill grey.
     s.occlusion *= 0.86;
     s.roughness = max(s.roughness, 0.92);
+#if !QUENCH_SURFACE_HIT && !defined(QUENCH_ENTRY_surface_gbuffer_fs)
+    [branch] if (bayDark())
+        s.emissive = s.albedo * s.occlusion *
+                     bayLamplight(quenchTexture3.SampleLevel(quenchSampler3, (i.world.xz - quenchMaterial.params[1].xy) * quenchMaterial.params[1].z, 0.0).z);
+#endif
     return s;
 }
 #endif

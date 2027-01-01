@@ -3,6 +3,7 @@
 #include <quench/core/Log.h>
 #include <quench/render/Renderer.h>
 
+#include <glm/gtc/constants.hpp>
 #include <glm/gtc/matrix_transform.hpp>
 
 #include <algorithm>
@@ -24,6 +25,30 @@ constexpr float kFarReach = 19500.f, kFarDetail = 30.f;
 // Cool and warm white, marina blue, sodium, signal red and green, as in Saltwind's port_plan.py.
 constexpr std::array<glm::vec3, 6> kTones{
     {{.69f, .86f, 1.f}, {1.f, .62f, .32f}, {.051f, .445f, 1.f}, {1.f, .47f, .13f}, {1.f, .06f, .02f}, {.02f, 1.f, .30f}}};
+
+// A lamp of the light field as a light of the scene. The small ones burn while the eye is near, and the field of the finishes
+// gives way to them. The masts light what floats and are mirrored in the water, for the field lights everything else.
+Site::Lamp lampOf(Scene& scene, const Frame& frame, const PortNight::Lamp& l) {
+    const bool spot = l.beam != glm::vec3(0), mast = l.seen > 0;
+    const auto colour = PortNight::colour(l.warm);
+    const float power = PortNight::gain * l.candela;
+    return {.id = scene.addLight({.intensity = 0.f}),
+            .desc = {.type = spot ? LightType::Spot : LightType::Point,
+                     .color = colour,
+                     .intensity = power,
+                     .position = frame.world(l.at),
+                     .direction = spot ? glm::normalize(frame.turn(l.beam)) : glm::vec3(0, -1, 0),
+                     .range = l.range,
+                     .innerAngle = spot ? l.inner : .56f,
+                     .outerAngle = spot ? l.outer : 1.28f,
+                     .castsShadows = spot && !mast,
+                     .sourceRadius = l.radius,
+                     .highlightRange = l.seen,
+                     .highlightRadiance = mast ? PortNight::gain * l.shine / (glm::pi<float>() * l.radius * l.radius) * colour : 8.f * colour},
+            .cutoff = l.cutoff,
+            .fill = mast ? 1e-9f * l.shine : std::sqrt(std::sqrt(power)), // the brightest masts take what slots the small ones leave
+            .dims = true};
+}
 } // namespace
 
 Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
@@ -32,6 +57,12 @@ Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
     m_site.frame = plan.frame;
     const auto& frame = m_site.frame;
     m_relief = {plan.relief.begin(), plan.relief.end()};
+    m_night = PortNight::load(plan.folder);
+    if (m_night) {
+        auto texture = scene.addTexture(m_night->texture());
+        if (!texture) return Error{texture.error()};
+        m_field = *texture;
+    }
     for (const auto& z : plan.zones) {
         auto& zone = m_site.zones.emplace_back(
             Site::Zone{.name = z.name, .at = frame.world(z.at), .half = z.half, .yaw = frame.yaw(z.angle)});
@@ -49,6 +80,7 @@ Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
         part.tint = glm::vec4(p.tint, 1);
         if (p.borrowed()) part.folder = "yard"; // with the finishes of the yard
         else part.note.x = p.detail; // for the panes that close with the distance (port.hlsl)
+        if (m_night) part.note.y = m_night->around(p.at, .5f * p.size, p.angle); // for rays
         part.optics = p.model.ends_with("-glow");
         part.flag = p.model.ends_with("-flag");
         if (part.optics) part.reach = std::max(part.reach, 120000.f); // each glare fades at the horizon by itself
@@ -75,6 +107,7 @@ Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
     }
     glm::vec2 low(1e9f), high(-1e9f);
     for (const auto& l : plan.lamps) {
+        if (m_night) continue; // the field has its light and says itself which lamps burn near the eye
         const auto at = frame.world(l.at);
         low = glm::min(low, glm::vec2(at.x, at.z)), high = glm::max(high, glm::vec2(at.x, at.z));
         const bool spot = l.beam != glm::vec3(0);
@@ -95,9 +128,15 @@ Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
                                 .cutoff = l.cutoff,
                                 .fill = std::sqrt(std::sqrt(l.power))});
     }
+    if (m_night)
+        for (const auto& l : m_night->lamps) {
+            const auto& lamp = m_site.lamps.emplace_back(lampOf(scene, frame, l));
+            const glm::vec2 at(lamp.desc.position.x, lamp.desc.position.z);
+            low = glm::min(low, at), high = glm::max(high, at);
+        }
     for (const auto& f : plan.flashes)
         if (auto r = m_site.mark(scene, f, kTones[std::size_t(f.tone)], surface); !r) log::error("demo", "{}: {}", SitePlan::path(plan.folder), r.error());
-    m_site.hub = plan.lamps.empty() ? frame.origin : .5f * (low + high);
+    m_site.hub = m_site.lamps.empty() ? frame.origin : .5f * (low + high);
     for (const auto& lamp : m_site.lamps)
         m_site.poolReach = std::max(m_site.poolReach, glm::distance(m_site.hub, {lamp.desc.position.x, lamp.desc.position.z}) +
                                                           lamp.desc.position.y + lamp.cutoff);
@@ -107,6 +146,7 @@ Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
         const glm::vec2 along(std::sin(a), -std::cos(a));
         m_berths.push_back({frame.world(b.at), along, {-along.y, along.x}, .5f * b.length, b.bearing});
     }
+    if (m_night) m_night->forget();
     return {};
 }
 
@@ -158,7 +198,7 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         Kind{"Window", 8},                 Kind{"Glare", 9},
         Kind{"Quay concrete", 10, false, true}, Kind{"Old quay concrete", 10, false, true},
         Kind{"Line paint", 11, true},      Kind{"Cladding", 12},
-        Kind{"Fender rubber", 0, false, true},  Kind{"Fender facing", 0, false, true},
+        Kind{"Fender facing", 0, false, true},
         Kind{"Timber", 0, false, true},         Kind{"Quay timber", 0, false, true},
         Kind{"Jetty timber", 0, false, true},   Kind{"Rubbing timber", 0, false, true},
         Kind{"Pier boards", 0, false, true},    Kind{"End grain", 0, false, true},
@@ -174,14 +214,21 @@ void Port::finish(MaterialDesc& m, SurfaceId surface, SurfaceId moving) const {
         Kind{"Front pane", 14},
     };
     const auto kind = std::ranges::find(kinds, name, &Kind::name);
+    // The lamps at night. Where the waves throw their light at a finish its last texture is taken, and the lamps go where
+    // others have a map of roughness: old timber is rough all over.
+    const bool sea = kind != kinds.end() && kind->sea && !distant, shines = kind != kinds.end() && ((kind->kind >= 7 && kind->kind <= 9) || kind->kind >= 13);
+    if (const std::size_t slot = sea ? 1 : 3; m_night && !shines && (sea || !m.textures[slot]) && m.emissive == glm::vec3(0)) {
+        if (sea && m.textures[slot]) m.roughness *= .85f, m.metallic = 0.f;
+        m.textures[slot] = m_field;
+        m.params[0].z = sea ? -PortNight::gain : PortNight::gain;
+        m.params[0].w = m_night->reach;
+        m.params[2] = m_night->corner();
+    }
     if (kind == kinds.end()) return;
     m.params[0].x = kind->kind;
     m.puddles = kind->ground ? 1.f : 0.f;
-    m.waterLight = kind->sea && !distant;
-    if (name == "Cladding") {
-        m.params[0].x = distant ? kind->kind : 0.f;
-        m.params[2].x = .207f; // metres from rib to rib, as in Saltwind's port_materials.py
-    }
+    m.waterLight = sea;
+    if (name == "Cladding" && !distant) m.params[0].x = 0.f;
     if (kind->kind >= 13) {
         // The sheet darkens what lies behind it and mirrors the sky. Only the dirt on it takes the light like paint.
         if (kind->kind == 13) {

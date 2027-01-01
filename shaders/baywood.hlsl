@@ -112,13 +112,14 @@ void bayTurn(inout QuenchVertexIn v, InstanceData instance, bool caster) {
 
 #if defined(QUENCH_STAGE_FRAGMENT)
 #include "IslandShade.hlsli"
+#include "BayLamps.hlsli"
 #include "BaySky.hlsli"
 
 // The shadow maps end a few hundred metres away. The mountains go on shading their valleys.
-float mountainShade(QuenchSurfaceInput i, float visibility) {
-    const float2 uv = (i.world.xz - quenchMaterial.params[0].yz) * quenchMaterial.params[0].w;
-    return visibility * quenchTexture2.SampleLevel(quenchSampler2, uv, 0.0).w;
+float4 bayGrowth(QuenchSurfaceInput i) {
+    return quenchTexture2.SampleLevel(quenchSampler2, (i.world.xz - quenchMaterial.params[0].yz) * quenchMaterial.params[0].w, 0.0);
 }
+float mountainShade(QuenchSurfaceInput i, float visibility) { return visibility * bayGrowth(i).w; }
 
 // The share of the sun that the leaves at a pixel get past the rest of their own crown. baywood() works it out before
 // the light is added up.
@@ -313,6 +314,9 @@ QuenchSurface baywood(QuenchSurfaceInput i) {
     ownSun = direct;
     // The crowns around take a part of the sky, too.
     s.occlusion = shelter * lerp(1.0, 0.90, saturate(3.0 * leafy));
+#if !defined(QUENCH_ENTRY_surface_gbuffer_fs)
+    [branch] if (bayDark()) s.emissive = s.albedo * s.occlusion * bayLamplight(bayGrowth(i).z);
+#endif
     return s;
 #endif
 }

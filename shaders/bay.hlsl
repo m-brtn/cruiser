@@ -12,6 +12,7 @@
 
 #if defined(QUENCH_STAGE_FRAGMENT)
 #include "BayGround.hlsli"
+#include "BayLamps.hlsli"
 
 #if !QUENCH_SURFACE_HIT
 #include "BaySky.hlsli"
@@ -363,6 +364,7 @@ QuenchSurface bay(QuenchSurfaceInput i) {
     const float sward = open * (1.0 - rock) * (1.0 - sandy) * (1.0 - under) * smoothstep(1.2, 2.0, h) * (1.0 - smoothstep(52.0, 82.0, range));
     s.occlusion *= 1.0 - 0.34 * sward;
     s.albedo *= 1.0 - 0.14 * sward;
+    s.emissive += s.albedo * bayLamplight(growth.z) * s.occlusion;
     return tilt(s, float3(bump.x, 0.0, bump.y) + wallBump * (1.0 - sandy));
 }
 
