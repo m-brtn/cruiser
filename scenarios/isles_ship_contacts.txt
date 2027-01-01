@@ -23,8 +23,7 @@ down W
 wait 6
 up W
 wait .5
-expect boat_x > -99999
-expect boat_z > -99999
+expect boat_x < -811
 expect boat_speed < .6
 expect boat_speed > -1.2
 expect ships_clearance > -.3
@@ -36,6 +35,7 @@ set boat_yaw 145.248
 wait .6
 until bay_ready == 1 60
 until assets_loading == 0 60
+wait 2.5
 expect camera_reach < .9
 capture camera.png
 set boat_x -830.998
@@ -44,6 +44,7 @@ set boat_yaw 145.248
 wait .6
 until bay_ready == 1 60
 until assets_loading == 0 60
+wait 2.5
 expect camera_reach == 1
 # The radar and the chart show her and the ferries as long as they are, with their names.
 set helm_hud 1
@@ -72,8 +73,7 @@ expect ship_bay-vesper_lines == 0
 capture casts-off.png
 wait 6
 expect boat_capsized == 0
-expect boat_x > -99999
-expect boat_z > -99999
+expect boat_x < -830.5
 capture pushed.png
 expect ship_bay-vesper_here == 1
 expect ships_bodies > 0
@@ -88,9 +88,8 @@ wait .6
 until bay_ready == 1 60
 until assets_loading == 0 60
 down W
-wait 6
+wait 8
 up W
-expect boat_x > -99999
-expect boat_z > -99999
+expect boat_x > -702
 capture slip.png
 quit

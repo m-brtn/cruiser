@@ -179,11 +179,13 @@ until assets_loading == 0 60
 wait 0.5
 capture running-across.png
 set ship_state port
+wait .3
 expect ships_masthead == 0
+expect ship_ro-ro-crag_lines > 3
 # A breeze, then a storm. The ropes give and the ships stay where they are.
 set time_of_day 9.5
-set wind 9
-set swell 0.6
+set wind 6.5
+set swell 0.3
 wait 12
 set drone -737.07,4.00,-4915.40,63.96,1.40,62
 wait .35

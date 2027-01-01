@@ -162,7 +162,7 @@ class Model:
         index, pack = self.pack.index, self.pack
         doc = dict(asset=dict(version="2.0", generator="import_ships.py"), scene=0, scenes=[dict(nodes=[0])], nodes=[dict(name=name, mesh=0)],
                    meshes=[dict(name=name, primitives=[])], materials=[], textures=[], images=[], bufferViews=[], accessors=[])
-        body, maps, used = bytearray(), {}, set()
+        body, maps, used, glass = bytearray(), {}, set(), {}
 
         def view(raw, target, stride=None):
             doc["bufferViews"].append(dict(buffer=0, byteOffset=len(body), byteLength=len(raw), target=target, **({"byteStride": stride} if stride else {})))
@@ -214,6 +214,8 @@ class Model:
                         walk(value, field)
 
             walk(entry)
+            if glass.get(number):
+                entry["pbrMetallicRoughness"].setdefault("baseColorFactor", [*glass[number], 1])
             doc["materials"].append(entry)
             return len(doc["materials"]) - 1
 
@@ -225,10 +227,13 @@ class Model:
                 here = c["v"][1] // 32
                 raw = (how[0] if how else self).coded(material, pack.read(c["v"])) if number == LENS else pack.read(c["v"])
                 rgb = (pack.read(c["rgb"]) if "rgb" in c else array("f", [1.0]) * (3 * here)) if coloured else b""
+                pane = index["materials"][material]["name"].lower().endswith("window")
+                if rgb and pane:
+                    rgb, glass[number] = rooms(raw, rgb, array("I", pack.read(c["i"])))
                 lo, hi = c["lo"], c["hi"]
                 if how:
                     raw, lo, hi = placed(raw, how[1], lo, hi)
-                    rgb = painted(rgb, how[2], how[3] if index["materials"][material]["name"].lower().endswith("window") else 0)
+                    rgb = painted(rgb, how[2], how[3] if pane else 0)
                 low, high = [min(a, b) for a, b in zip(low, lo)], [max(a, b) for a, b in zip(high, hi)]
                 vertices += raw
                 colours += rgb
@@ -273,6 +278,35 @@ def placed(raw, place, low, high):
                 values[first + k] = m[k][0] * x + m[k][1] * y + m[k][2] * z + shift[k]
         low, high = [min(a, b) for a, b in zip(low, values[at:at + 3])], [max(a, b) for a, b in zip(high, values[at:at + 3])]
     return values.tobytes(), low, high
+
+
+def rooms(raw, rgb, corners):
+    """Where a maker has one colour on all panes of a finish, it is the colour of the glass, and these are the windows that burn. Each gets a
+    room of its own by its place, so that every level has the same ones: red the chance that she is lit, green how warm, blue her number."""
+    colours = array("f", rgb)
+    if any(abs(colours[at + k] - colours[k]) > .002 for at in range(0, len(colours), 3) for k in range(3)):
+        return rgb, None
+    glass = [round(v, 4) for v in colours[:3]]
+    values, pane = array("f", raw), list(range(len(colours) // 3))
+
+    def root(v):
+        while pane[v] != v:
+            pane[v] = v = pane[pane[v]]
+        return v
+
+    for at in range(0, len(corners), 3):
+        a, b, c = (root(v) for v in corners[at:at + 3])
+        pane[b] = pane[c] = a
+    ends = {}
+    for v in range(len(pane)):
+        p, e = values[8 * v:8 * v + 3], ends.setdefault(root(v), [[math.inf] * 3, [-math.inf] * 3])
+        e[0], e[1] = [min(a, b) for a, b in zip(e[0], p)], [max(a, b) for a, b in zip(e[1], p)]
+    for v in range(len(pane)):
+        place = [round(a + b) for a, b in zip(*ends[root(v)])]  # the middle, to half a metre
+        seed = hashlib.sha256(repr(place).encode()).digest()
+        warm = .3 if seed[0] < 32 else .74 + .26 * seed[3] / 255  # a galley or an office has tubes, a cabin has a lamp at the bed
+        colours[3 * v:3 * v + 3] = array("f", [1, warm, int.from_bytes(seed[1:3], "big") / 65536])
+    return colours.tobytes(), glass
 
 
 def painted(raw, tint, number):

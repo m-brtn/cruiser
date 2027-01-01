@@ -1187,7 +1187,7 @@ harbour tug. Waves shorter than she is long cancel along her hull. The damping a
 
 [ShipLines](src/sections/ShipLines.h) makes her fast: head and stern lines at some 45 degrees, breast lines nearly square to the quay, springs nearly along it, as level as the
 quay allows. Each size of ship has her own number of lines. They bend over the edge of the quay, tighten as she moves off and hang as she comes
-back. Weight and stretch of the ropes are estimates from the tables of makers.
+back. A ship that lies at another one is fast to her chocks. `LIST=1 build/release/port_site_tests` prints every rope. Weight and stretch of the ropes are estimates from the tables of makers.
 
 For scenarios: `set ships all`, `none`, or berths with commas, where `liner=ship-marisande` names one of two sisters. `set ship_state sea`, `port` or `anchor` switches
 lamps and gear of all ships at the berths, `<ship>=sea` those of one. `set ship_speed <ship>=4` casts her off and lets her run straight ahead at four knots: the proof

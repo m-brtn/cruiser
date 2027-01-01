@@ -11,6 +11,7 @@
 #include <iterator>
 #include <set>
 #include <string>
+#include <tuple>
 
 using namespace demo::bay;
 using Use = ShipPlan::Use;
@@ -214,6 +215,48 @@ void quay(const char* kind, float length, float beam, float high, float every, i
         check(std::ranges::max(ship.taken) <= 3, name + ": no more than three eyes on a bollard");
     }
 }
+
+// A tug has one bitt or chock for each of her lines. Wherever she stops between two bollards, both ends of her are held.
+void tug() {
+    auto h = hull("tug", 28.67f, 10.43f, 4.9f);
+    h.rope = .044f;
+    for (const float side : {-1.f, 1.f})
+        for (const auto& [x, y, z, use] : {std::tuple{4.54f, 4.09f, -8.74f, Use::Head}, {4.72f, 3.21f, -5.14f, Use::Spring}, {4.68f, 2.36f, 9.97f, Use::Stern}})
+            h.leads.push_back({.at = {side * x, y, z}, .out = {side, 0, 0}, .side = side < 0 ? Side::Port : Side::Starboard, .use = use, .lines = 1});
+    std::vector<shiplines::Post> posts;
+    for (float x = -100; x <= 100; x += 20) posts.push_back({{x, 3, -.9f}, .17f, 30});
+    for (float x = 0; x < 20; x += 2.5f) {
+        shiplines::Berthed ship{.hull = h, .at = {x, 1.2f + 5.215f}, .yaw = glm::radians(-90.f), .port = true, .starboard = false, .posts = posts};
+        const auto lines = shiplines::lay(ship);
+        const auto held = [&](bool fore) { return std::ranges::any_of(lines, [&](const auto& l) { return (l.chock.z < 0) == fore; }); };
+        if (std::getenv("LIST"))
+            for (const auto& l : lines) std::printf("tug %.1f m past a bollard: use %d from %.1f to %.1f\n", x, int(l.use), x - l.chock.z, l.eye.x);
+        check(lines.size() >= 2 && held(true) && held(false), std::format("a tug {:.1f} m past a bollard is held at both ends", x), double(lines.size()));
+    }
+}
+// A tug at the outer side of a barge that lies at a quay: her lines go to the near chocks of the barge and none over her deck.
+void beside() {
+    auto barge = hull("barge", 34, 10, 2), tug = hull("tug", 28.67f, 10.43f, 4.9f);
+    barge.rope = .04f, tug.rope = .044f;
+    for (const float side : {-1.f, 1.f})
+        for (const float z : {-15.f, -6.f, 6.f, 15.f}) {
+            const auto hand = side < 0 ? Side::Port : Side::Starboard;
+            barge.leads.push_back({.at = {side * 5, 1.9f, z}, .out = {side, 0, 0}, .side = hand, .use = Use::Any, .lines = 2});
+            if (std::abs(z) > 10) tug.leads.push_back({.at = {side * 4.6f, 3, .65f * z}, .out = {side, 0, 0}, .side = hand, .use = Use::Any, .lines = 2});
+        }
+    const float yaw = glm::radians(37.f);
+    const glm::vec2 at(70, -20), starboard(std::cos(yaw), -std::sin(yaw)), lies = at + 10.6f * starboard;
+    const auto posts = shiplines::chocks(barge, at, yaw, lies);
+    check(posts.size() == 4, "four chocks look at the tug", double(posts.size()));
+    shiplines::Berthed ship{.hull = tug, .at = lies, .yaw = yaw + glm::pi<float>(), .port = false, .starboard = true, .posts = posts};
+    const auto lines = shiplines::lay(ship);
+    check(std::ranges::any_of(lines, [](const auto& l) { return l.chock.z < 0; }) && std::ranges::any_of(lines, [](const auto& l) { return l.chock.z > 0; }), "she is fast to the barge at both ends",
+          double(lines.size()));
+    for (const auto& l : lines) {
+        const float across = glm::dot(glm::vec2(l.eye.x, l.eye.z) - at, starboard);
+        check(std::abs(across - 4.5f) < .01f && l.chock.x > 0, "from the side that lies there to the near side of the barge", across);
+    }
+}
 } // namespace
 
 int main() {
@@ -225,6 +268,8 @@ int main() {
     quay("coaster", 80, 12.8f, 6, 20, 8);
     quay("feeder", 160, 24.5f, 9.5f, 20, 12);
     quay("liner", 270, 32.2f, 11, 25, 16);
+    tug();
+    beside();
     if (!failures) std::puts("ships: all checks passed");
     return failures ? 1 : 0;
 }

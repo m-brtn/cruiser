@@ -3,6 +3,7 @@
 // the soil (Survey::ground).
 #include "BayWoods.h"
 #include "ShipBerths.h"
+#include "ShipLines.h"
 #include "SiteGround.h"
 
 #include <chrono>
@@ -349,6 +350,64 @@ void together(std::span<const SitePlan> plans, const std::vector<std::uint8_t>& 
             check(shoal < -1.f, ("water at berth " + b.name).c_str(), shoal);
         }
 }
+// With all ships in, the bollards of the plan hold each of them at both ends, by ropes that touch neither a fender nor the leg of a crane.
+// Environment LIST=1 names each rope.
+void lines(const SitePlan& plan, const bay::ShipPlan& fleet) {
+    namespace shiplines = bay::shiplines;
+    const auto found = bay::shipberths::arrange(fleet, plan.shipBerths, "all");
+    if (!found) return check(false, "the berths can be filled");
+    std::vector<shiplines::Post> posts;
+    for (const auto& p : plan.parts) {
+        const auto has = [&](const char* word) { return p.model.find(word) != std::string::npos; };
+        if (p.call != SitePlan::kAlways || !(has("bollard") || has("cleat") || has("hook"))) continue;
+        const int tonnes = std::atoi(p.model.substr(p.model.rfind('-') + 1).c_str()); // as Port::load
+        posts.push_back({plan.frame.world(p.at) + glm::vec3(0, .25f, 0), .15f, tonnes ? float(tonnes) : has("hook") ? 100.f : has("cleat") ? 3.f : 25.f});
+    }
+    const auto struck = [&](glm::vec3 p) {
+        return std::ranges::any_of(plan.bodies, [&](const auto& b) {
+            if (b.pitch != 0 || (b.call != SitePlan::kAlways && (b.call < 0 || (*found)[std::size_t(b.call)] < 0))) return false;
+            const float a = plan.frame.yaw(b.angle), c = std::cos(a), s = std::sin(a);
+            const auto d = p - plan.frame.world(b.at);
+            return std::abs(c * d.x - s * d.z) < .5f * b.size.x && std::abs(d.y) < .5f * b.size.y && std::abs(s * d.x + c * d.z) < .5f * b.size.z;
+        });
+    };
+    const auto wharves = plan.wharves();
+    std::vector<int> taken;
+    std::vector<std::array<glm::vec2, 2>> spans;
+    for (std::size_t b = 0; b < plan.shipBerths.size(); ++b) {
+        const auto& berth = plan.shipBerths[b];
+        if ((*found)[b] < 0 || berth.beside >= 0) continue; // who lies at a ship has no bollard
+        const auto& ship = fleet.ships[std::size_t((*found)[b])];
+        const auto& hull = fleet.hullOf(ship);
+        using Side = SitePlan::ShipBerth::Side;
+        shiplines::Berthed lies{.hull = hull, .at = plan.frame.world(berth.lie(hull.length, hull.beam)), .yaw = plan.frame.yaw(berth.bow - 90.f),
+                                .port = berth.side != Side::Starboard, .starboard = berth.side != Side::Port, .posts = posts, .taken = taken, .spans = spans};
+        shiplines::look(lies, wharves, struck);
+        const auto ropes = shiplines::lay(lies);
+        taken = lies.taken, spans = lies.spans;
+        const glm::vec2 ahead(-std::sin(lies.yaw), -std::cos(lies.yaw)), right(-ahead.y, ahead.x);
+        int fore = 0, aft = 0;
+        float steepest = 0;
+        for (const auto& l : ropes) {
+            const auto lip = lies.at + l.chock.x * right - l.chock.z * ahead;
+            const auto a = shiplines::angle(lip, {l.eye.x, l.eye.z}, l.eye.y - l.chock.y, ahead, (l.chock.x < 0 ? -1.f : 1.f) * right);
+            ++(l.chock.z < 0 ? fore : aft);
+            steepest = std::max(steepest, a.steep);
+            static constexpr std::array uses{"head", "breast", "spring", "stern", "any"};
+            const auto post = plan.frame.local(glm::vec2(l.eye.x, l.eye.z));
+            if (std::getenv("LIST"))
+                std::printf("  %-6s from %6.1f %6.1f to the bollard %6.1f %6.1f: %4.1f m, %4.0f ahead of square, %2.0f steep, %.1f m across the paving\n", uses[std::size_t(l.use)], l.chock.x, l.chock.z,
+                            post.x, post.y, a.run, a.off, a.steep, lies.across(lip, l.post));
+        }
+        const auto wanted = shiplines::pattern(hull);
+        const int sides = lies.port && lies.starboard ? 2 : 1, most = 2 * sides * (wanted.ends + wanted.breasts + wanted.springs);
+        std::printf("berth %-12s %s: %d lines of %d, the steepest %.0f degrees\n", berth.name.c_str(), ship.id.c_str(), int(ropes.size()), most, steepest);
+        check(fore > 0 && aft > 0, (ship.id + " is held at both ends at " + berth.name).c_str(), fore);
+        check(hull.length < shiplines::kSmall || int(ropes.size()) > 3, (ship.id + " has enough lines at " + berth.name).c_str(), double(ropes.size()));
+        check(steepest < 50.f, (ship.id + " has no steep line at " + berth.name).c_str(), steepest);
+    }
+}
+
 } // namespace
 
 int main() {
@@ -378,7 +437,7 @@ int main() {
         return std::string(text.begin(), text.end());
     }());
     check(fleet.ok(), fleet ? "the plans of the ships" : fleet.error().c_str());
-    if (fleet) ships(*plan, *fleet, *s);
+    if (fleet) ships(*plan, *fleet, *s), lines(*plan, *fleet);
     plants(*plan, site, *s);
     std::printf("%d failed\n", failures);
     return failures != 0;
