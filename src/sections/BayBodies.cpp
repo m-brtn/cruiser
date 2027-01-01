@@ -2,6 +2,7 @@
 #include "BaySummits.h"
 #include "Port.h"
 #include "SaltwindYard.h"
+#include "Ships.h"
 
 #include <Jolt/Physics/Body/BodyCreationSettings.h>
 #include <Jolt/Physics/Collision/Shape/ConvexHullShape.h>
@@ -177,7 +178,7 @@ void Bodies::follow(PhysicsWorld& world, glm::vec2 boat, float level) {
             }
 }
 
-bool Bodies::strikes(const glm::mat4& aircraft, const Yard& yard, const Docks& docks) const {
+bool Bodies::strikes(const glm::mat4& aircraft, const Yard& yard, const Docks& docks, const Ships& ships) const {
     const glm::vec3 at(aircraft[3]);
     // The tallest mast is 36 m, the highest trees 30 m and the highest stack 16 m. A crane of the port stands far above that.
     const float tallest = std::max(60.f, docks.top({at.x, at.z}) + 8.f);
@@ -197,7 +198,7 @@ bool Bodies::strikes(const glm::mat4& aircraft, const Yard& yard, const Docks& d
     std::array<glm::vec3, parts.size()> points;
     for (std::size_t k = 0; k < parts.size(); ++k) points[k] = glm::vec3(aircraft * glm::vec4(parts[k], 1));
     for (const auto& p : points)
-        if (yard.hits(p) || docks.hits(p) || Summits::hits(p)) return true;
+        if (yard.hits(p) || docks.hits(p) || ships.hits(p) || Summits::hits(p)) return true;
     const float side = m_flora->squareSide(), around = 24.f;
     const glm::vec2 here(at.x, at.z), origin(m_flora->west, m_flora->north);
     const glm::ivec2 from = glm::floor((here - around - origin) / side), to = glm::floor((here + around - origin) / side);

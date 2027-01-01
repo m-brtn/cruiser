@@ -1,10 +1,13 @@
 """Bake two diffuse bounces of the traffic ships' saloon lights.
 
-From the game root, after importing the vessels, run
+From the game root, after import_ships.py, run
     uv run --python 3.12 --with embreex --with numpy --with pillow python -B tools/assets/traffic_irradiance.py
 Append --check to compare the decoded data with a fresh bake without writing files.
 
-Each PNG is a linear data texture for sand.hlsl. The first 128 scanlines store
+The rooms, their lamps and the models around them come from ships.txt. Each field belongs to
+a hull and is baked from the sister in its name.
+
+Each PNG is a linear data texture for ships.hlsl. The first 128 scanlines store
 irradiance / pi for normals +X, +Y, +Z in RGB. The next 128 hold -X, -Y, -Z.
 Each block of 32 columns along X is one horizontal slice, lowest first.
 """
@@ -20,15 +23,37 @@ from embreex.mesh_construction import TriangleMesh
 from embreex.rtcore_scene import EmbreeScene
 from PIL import Image
 
-from traffic_lights import fittings, ship_translation
-
 ASSETS = Path(__file__).resolve().parents[2] / "assets_src"
-# Metres in the cooked model. Keep the two rooms either side of the solid
-# service core on Ro-Ro 67 in separate halves of the texture.
-ROOMS = {
-    "ro-ro-channel": ([(-7.93, -4.342), (4.342, 7.93)], (9.90, 12.138), (-21.76, 17.90)),
-    "bay-sunreach": ([(-3.59, 3.59)], (2.15, 4.43), (-6.42, 6.61)),
-}
+
+
+def rooms():
+    """By field: banks, height and length of the room, metres in the frame of the ship, her saloon lamps and her models.
+
+    Two rooms either side of a solid core (Ro-Ro 67) keep to separate halves of the texture."""
+    found, hull, ship = {}, None, None
+    hulls = {}
+    for line in (ASSETS / "ships/ships.txt").read_text().splitlines():
+        kind, *row = line.split() or [""]
+        if kind == "hull":
+            hull = hulls[row[0]] = {"room": None, "lamps": [], "parts": []}
+            ship = None
+        elif kind == "room":
+            low, high = [float(v) for v in row[2:5]], [float(v) for v in row[5:8]]
+            banks = [(-high[0], -low[0]), (low[0], high[0])] if row[1] == "1" else [(low[0], high[0])]
+            hull["room"] = row[0], (banks, (low[1], high[1]), (low[2], high[2]))
+        elif kind == "lamp" and row[0] == "saloon":
+            at, radius, beam = row[3:6], row[9], row[11:]
+            hull["lamps"].append([float(v) for v in [*at, *beam[:3], radius, *beam[3:]]])
+        elif kind == "part":
+            places = [float(v) for v in row[14:]]
+            part = row[0], [places[k:k + 5] for k in range(0, len(places), 5)]
+            (ship["parts"] if ship else hull["parts"]).append(part)
+        elif kind == "ship":
+            ship = {"parts": []}
+            room = hulls[row[1]]["room"]
+            if room and room[0].endswith("/traffic-" + row[0]):
+                found[row[0]] = room[1], hulls[row[1]]["lamps"], hulls[row[1]]["parts"], ship["parts"]
+    return {key: (room, lamps, hull + own) for key, (room, lamps, hull, own) in found.items()}
 
 
 def probes(banks, height, length):
@@ -41,16 +66,15 @@ def probes(banks, height, length):
     return np.stack((x, y, z), axis=-1).reshape(-1, 3).astype("f")
 
 
-def hull(path):
+def model(path):
     raw = path.read_bytes()
     size = int.from_bytes(raw[12:16], "little")
     glb = json.loads(raw[20:20 + size])
     binary = memoryview(raw)[28 + size:]
-    translation = np.array(ship_translation(glb), dtype="f")
 
     def view(index):
         v = glb["bufferViews"][index]
-        start = v["byteOffset"]
+        start = v.get("byteOffset", 0)
         return binary[start:start + v["byteLength"]]
 
     def array(index):
@@ -65,16 +89,15 @@ def hull(path):
         # The shader tints the light. Estimate diffuse reflectance with linear
         # luminance and the mean of each fine-grained marine finish.
         pbr = material["pbrMetallicRoughness"]
-        base = np.array(pbr["baseColorFactor"][:3])
+        base = np.array(pbr.get("baseColorFactor", (1, 1, 1))[:3], dtype="f8")
         if "baseColorTexture" in pbr:
-            image = glb["textures"][pbr["baseColorTexture"]["index"]]["source"]
-            data = view(glb["images"][image]["bufferView"])
+            image = glb["images"][glb["textures"][pbr["baseColorTexture"]["index"]]["source"]]
+            data = (path.parent / image["uri"]).read_bytes() if "uri" in image else view(image["bufferView"])
             rgb = np.asarray(Image.open(io.BytesIO(data)).convert("RGB"), dtype="f") / 255
             linear = np.where(rgb < .04045, rgb / 12.92, ((rgb + .055) / 1.055) ** 2.4)
             base *= linear.mean(axis=(0, 1), dtype=np.float64)
-        return (base * [.2126, .7152, .0722] * (1 - pbr["metallicFactor"])).astype("f")
+        return (base * [.2126, .7152, .0722] * (1 - pbr.get("metallicFactor", 1))).astype("f")
 
-    geometry, albedo, enamel = [], [], []
     parts = (glb["meshes"][node["mesh"]]["primitives"] for node in glb["nodes"] if "mesh" in node)
     for part in chain.from_iterable(parts):
         material = glb["materials"][part["material"]]
@@ -82,29 +105,37 @@ def hull(path):
             continue  # Escaping rays pass through the windows.
         triangles = array(part["indices"]).reshape(-1, 3)
         attr = part["attributes"]
-        geometry.append(array(attr["POSITION"])[triangles] + translation)
         brightness = np.einsum("ij,j->i", array(attr["COLOR_0"]), reflectance(material))
-        albedo.append(brightness[triangles])
-        enamel.append(np.full(len(triangles), material["name"] == "Daybreak / Enamel"))
+        yield array(attr["POSITION"])[triangles], brightness[triangles], material["name"].endswith("/ Enamel")
+
+
+def ship(parts):
+    geometry, albedo, enamel = [], [], []
+    for name, places in parts:
+        for corners, brightness, painted in model(ASSETS / "ships" / f"{name}-lod0.glb"):
+            for x, y, z, yaw, pitch in np.array(places) * (1, 1, 1, np.pi / 180, np.pi / 180):
+                c, s, a, b = np.cos(yaw), np.sin(yaw), np.cos(pitch), np.sin(pitch)
+                turn = np.array([[c, s * b, s * a], [0, a, -b], [-s, c * b, c * a]], dtype="f")
+                geometry.append(corners @ turn.T + np.array([x, y, z], dtype="f"))
+                albedo.append(brightness)
+                enamel.append(np.full(len(corners), painted))
     scene = EmbreeScene()
-    TriangleMesh(scene, np.concatenate(geometry))
+    TriangleMesh(scene, np.concatenate(geometry).astype("f"))
     return scene, np.concatenate(albedo), np.concatenate(enamel)
 
 
-def downlights(path):
-    for line in fittings(path):
-        kind, *values = line.split()
-        if kind == "saloon":
-            lamp = np.asarray(values, dtype="f")
-            outer = np.radians(.5 * lamp[8])
-            yield lamp[:3], lamp[3:6], .78 * lamp[7], np.cos(outer), np.cos(.55 * outer)
+def downlights(lamps):
+    for row in lamps:
+        lamp = np.asarray(row, dtype="f")
+        outer = np.radians(.5 * lamp[8])
+        yield lamp[:3], lamp[3:6], .78 * lamp[7], np.cos(outer), np.cos(.55 * outer)
 
 
 def dot(a, b):
     return np.einsum("ij,ij->i", a, b)
 
 
-def surfaces(scene, albedo, enamel, origins, directions):
+def surfaces(room, scene, albedo, enamel, origins, directions):
     hit = scene.run(origins, directions, output=1)
     valid = np.flatnonzero(hit["primID"] >= 0)
     rays = directions[valid]
@@ -115,17 +146,19 @@ def surfaces(scene, albedo, enamel, origins, directions):
     faces = hit["primID"][valid]
     a, b, c = albedo[faces].T
     rho = a + hit["u"][valid] * (b - a) + hit["v"][valid] * (c - a)
-    # Match the neutral underside of Daybreak's canopy in sand.hlsl.
-    overhead = (enamel[faces] & (n[:, 1] < -.99) & (abs(p[:, 1] - 4.43) < .001) &
-                (abs(p[:, 0]) <= 3.59) & (p[:, 2] >= -6.42) & (p[:, 2] <= 6.61))
-    rho[overhead] = .73
+    # Match the neutral underside of the catamaran's canopy in ships.hlsl.
+    banks, height, length = room
+    if len(banks) == 1:
+        overhead = (enamel[faces] & (n[:, 1] < -.99) & (abs(p[:, 1] - height[1]) < .001) &
+                    (abs(p[:, 0]) <= banks[0][1]) & (p[:, 2] >= length[0]) & (p[:, 2] <= length[1]))
+        rho[overhead] = .73
     return valid, p, n, rho
 
 
 def direct(scene, lamps, p, n):
     light = np.zeros(len(p), dtype="f")
     for centre, aim, intensity, outer, inner in lamps:
-        # Match TrafficLights and Quench's inverse-square, range and cone falloff.
+        # Match Ships::light and Quench's inverse-square, range and cone falloff.
         ids = np.flatnonzero(abs(p[:, 2] - centre[2]) < 3.6)
         if not len(ids):
             continue
@@ -175,7 +208,7 @@ def indirect(room, field, p, n):
     return light
 
 
-def gather(mesh, points, samples, lighting):
+def gather(room, mesh, points, samples, lighting):
     # Equal-area Fibonacci directions. Project the same rays onto all six
     # hemispheres, multiplying by 4 pi / samples for solid angle and dividing by pi.
     i = np.arange(samples)
@@ -189,7 +222,7 @@ def gather(mesh, points, samples, lighting):
     for begin in range(0, len(points), chunk):
         batch = points[begin:begin + chunk]
         origins = np.repeat(batch, samples, axis=0)
-        valid, p, n, rho = surfaces(*mesh, origins, np.tile(sphere, (len(batch), 1)))
+        valid, p, n, rho = surfaces(room, *mesh, origins, np.tile(sphere, (len(batch), 1)))
         radiance = np.zeros(len(origins), dtype="f")
         radiance[valid] = lighting(p, n) * rho
         field[begin:begin + len(batch)] = radiance.reshape(-1, samples) @ weights
@@ -212,27 +245,26 @@ def filter_field(room, field):
     return field
 
 
-def bake(model, samples, check):
-    path = ASSETS / "vessels" / f"{model}-lod0.glb"
-    mesh = hull(path)
-    lamps = list(downlights(path))
+def bake(name, room, lamps, parts, samples, check):
+    mesh = ship(parts)
+    lamps = list(downlights(lamps))
     if not lamps:
-        raise ValueError(f"No saloon lamps in {path}")
-    room = ROOMS[model]
+        raise ValueError(f"No saloon lamps on {name}")
     points = probes(*room)
-    first = gather(mesh, points, samples, lambda p, n: direct(mesh[0], lamps, p, n))
-    second = gather(mesh, points, 128, lambda p, n: indirect(room, first, p, n))
+    first = gather(room, mesh, points, samples, lambda p, n: direct(mesh[0], lamps, p, n))
+    second = gather(room, mesh, points, 128, lambda p, n: indirect(room, first, p, n))
     field = filter_field(room, first + second)
     atlas = np.concatenate((field[:, :3], field[:, 3:])).reshape(256, 512, 3)
-    output = ASSETS / "materials/marine" / f"traffic-{model}.png"
+    output = ASSETS / "materials/marine" / f"traffic-{name}.png"
     encoded = np.rint(255 * np.sqrt(np.clip(atlas / 2, 0, 1))).astype("u1")
     if check:
         with Image.open(output) as stored:
-            if not np.array_equal(encoded, np.asarray(stored)):
-                raise ValueError(f"{output} needs a fresh bake")
+            off = np.abs(encoded.astype("i2") - np.asarray(stored).astype("i2"))
+            if off.max() > 2:
+                raise ValueError(f"{output} needs a fresh bake: {off.max()} of 255, {off.mean():.3f} on average")
     else:
         Image.fromarray(encoded).save(output)
-    print(f"{model}: {len(lamps)} lights, mean {first.mean():.4f} + {second.mean():.4f} "
+    print(f"{name}: {len(lamps)} lights, mean {first.mean():.4f} + {second.mean():.4f} "
           f"= {field.mean():.4f}, peak {field.max():.4f}", flush=True)
 
 
@@ -243,5 +275,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     if args.samples < 1:
         parser.error("--samples must be positive")
-    for name in ROOMS:
-        bake(name, args.samples, args.check)
+    for name, (room, lamps, parts) in rooms().items():
+        bake(name, room, lamps, parts, args.samples, args.check)

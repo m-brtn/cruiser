@@ -23,17 +23,6 @@ namespace demo::bay {
 class Yard {
 public:
     static constexpr glm::vec2 quay{-2310, -2750};
-    // Fixed anchorages north of the approach. Both traffic GLBs have their origin at the keel.
-    struct Ship {
-        std::string_view model;
-        glm::vec2 at;
-        float yaw;      // radians, bow towards -Z at zero
-        glm::vec2 half; // beam and length over fittings, in metres
-        float draft;
-    };
-    static constexpr std::array roadstead{
-        Ship{"ro-ro-channel", quay + glm::vec2(460, -196), glm::radians(-150.f), {8.176f, 33.517f}, 3.30f},
-        Ship{"bay-sunreach", quay + glm::vec2(492, -90), glm::radians(-164.f), {3.96f, 11.956f}, .85f}};
     static glm::vec2 local(glm::vec2 p) { return {quay.y - p.y, p.x - quay.x}; }
     static bool paved(glm::vec2 p) {
         const auto q = local(p);
@@ -101,7 +90,7 @@ public:
     // What stands still here, for the birds that look for a place on it.
     std::vector<perch::Fixture> fixtures() const { return m_site.fixtures(); }
     std::vector<perch::Bulk> bulks() const { return m_site.bulks(); }
-    // What throws a horn back: both sides of the ships in the roadstead and the fronts of the sheds.
+    // What throws a horn back: the fronts of the sheds.
     std::span<const hornfield::Wall> soundWalls() const { return m_site.walls; }
 
 private:

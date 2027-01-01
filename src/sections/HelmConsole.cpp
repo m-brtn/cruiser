@@ -606,7 +606,8 @@ void Console::mapControls(const Paint& p, const Layout& l, const Navigation& nav
             } else if (target.kind == Kind::Light && (page.greatBay() || !page.enabled(MenuChart::Places)))
                 continue;
             const auto point = page.location(target.at);
-            if (screen.contains(point) && glm::distance(point, vessel) > 15 * u)
+            if (screen.contains(point) && glm::distance(point, vessel) > 15 * u &&
+                !marine::outline(c, point, target, 0, u * .82f, glm::distance(point, page.location(target.at + Point(100, 0))) * .01f))
                 marine::plot(c, point, target, 0, u * .82f);
         }
         if (waypoint) {

@@ -1,0 +1,96 @@
+# The ships as solids, as walls for the camera and as contacts. Evenstar lies at the stage of the excursions. The Sport Cruiser runs bow on
+# into her side, lies close with the camera behind, then stands in her way when she sails. No ship gives way.
+section isles
+set warm_engines 1
+windows off
+set cruise day
+set quality medium
+set clouds off
+set sea calm
+set wind 0
+set swell 0
+set time_of_day 10
+until assets_loading == 0 60
+set boat_x -827.008
+set boat_z -4965.559
+set boat_yaw -34.752
+wait .6
+until bay_ready == 1 60
+until assets_loading == 0 60
+expect ship_bay-vesper_here == 1
+expect ships_bodies > 0
+down W
+wait 6
+up W
+wait .5
+expect boat_x > -99999
+expect boat_z > -99999
+expect boat_speed < .6
+expect boat_speed > -1.2
+expect ships_clearance > -.3
+capture side.png
+# Her side stands between the boat and the camera.
+set boat_x -815.323
+set boat_z -4982.402
+set boat_yaw 145.248
+wait .6
+until bay_ready == 1 60
+until assets_loading == 0 60
+expect camera_reach < .9
+capture camera.png
+set boat_x -830.998
+set boat_z -4959.807
+set boat_yaw 145.248
+wait .6
+until bay_ready == 1 60
+until assets_loading == 0 60
+expect camera_reach == 1
+# The radar and the chart show her and the ferries as long as they are, with their names.
+set helm_hud 1
+tap C
+wait .5
+expect hud_chart == 1
+capture radar.png
+click @hud_chart
+until hud_chart_ready == 1 20
+wait .3
+capture chart.png
+tap Escape
+wait .3
+set helm_hud 0
+# She casts off and runs into the boat that lies across her bow.
+set boat_x -829.241
+set boat_z -5009.706
+set boat_yaw 145.248
+wait .6
+until bay_ready == 1 60
+until assets_loading == 0 60
+expect ship_bay-vesper_lines > 2
+set ship_speed bay-vesper=5
+wait .2
+expect ship_bay-vesper_lines == 0
+capture casts-off.png
+wait 6
+expect boat_capsized == 0
+expect boat_x > -99999
+expect boat_z > -99999
+capture pushed.png
+expect ship_bay-vesper_here == 1
+expect ships_bodies > 0
+# An empty slip is open water.
+set ships none
+wait .3
+expect ships_present < 4
+set boat_x -748.016
+set boat_z -4896.808
+set boat_yaw -63.960
+wait .6
+until bay_ready == 1 60
+until assets_loading == 0 60
+down W
+wait 6
+up W
+expect boat_x > -99999
+expect boat_z > -99999
+capture slip.png
+quit

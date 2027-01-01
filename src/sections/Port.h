@@ -68,6 +68,20 @@ public:
     int lines = 0;
     std::size_t berths() const { return m_berths.size(); }
 
+    // ---- the large ships
+    struct Post {
+        glm::vec3 top;  // where a line lies round a cleat or bollard, over the water at rest
+        float deck;     // that it stands on
+        float holds;    // tonnes, by the name of the model. An estimate where that has no number
+        glm::vec3 neck; // where the eye of a ship's line lies, and how far the iron reaches from there
+        float radius;
+    };
+    std::span<const Post> posts() const { return m_posts; }
+    std::span<const SitePlan::ShipBerth> shipBerths() const { return m_shipBerths; }
+    const Frame& frame() const { return m_site.frame; }
+    // What stands on land for the ship at one of them.
+    void call(std::size_t berth, bool on) { m_site.calls[berth] = on; }
+
 private:
     struct Face {
         glm::vec2 middle, along, out; // of the rubbing face, out: to the water
@@ -78,11 +92,8 @@ private:
     std::shared_ptr<PortNight> m_night; // the light of the steady lamps, where the place has it
     quench::render::TextureId m_field{};
     std::vector<Face> m_berths;
-    struct Post {
-        glm::vec3 top; // of a cleat or bollard, over the water at rest
-        float deck;    // that it stands on
-    };
     std::vector<Post> m_posts;
+    std::vector<SitePlan::ShipBerth> m_shipBerths;
     std::vector<glm::mat4> m_warps;
     Area m_area;
     float m_top = 0;
@@ -96,10 +107,11 @@ public:
     bool finish(std::string_view path, quench::render::MaterialDesc& material, quench::render::SurfaceId surface, quench::render::SurfaceId moving) const;
     std::span<Port> all() { return m_places; }
     std::span<const Port> all() const { return m_places; }
-    const Port* find(std::string_view folder) const {
+    Port* find(std::string_view folder) {
         const auto found = std::ranges::find(m_places, folder, &Port::folder);
         return found == m_places.end() ? nullptr : &*found;
     }
+    const Port* find(std::string_view folder) const { return const_cast<Docks*>(this)->find(folder); }
     // The place with a small berth right there. Null: none, or a pier of the yard with the rules of its own. The arms of the
     // harbour reach round those piers, so the area of a place says nothing about its berths.
     Port* haven(glm::vec2 p) {

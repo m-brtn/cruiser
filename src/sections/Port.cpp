@@ -8,6 +8,7 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cmath>
 #include <limits>
 
@@ -49,6 +50,27 @@ Site::Lamp lampOf(Scene& scene, const Frame& frame, const PortNight::Lamp& l) {
             .fill = mast ? 1e-9f * l.shine : std::sqrt(std::sqrt(power)), // the brightest masts take what slots the small ones leave
             .dims = true};
 }
+// Tonnes that a fitting for lines holds: the number at the end of its name, as in port-bollard-100. 0 for everything else.
+float strength(std::string_view name) {
+    const auto has = [&](std::string_view word) { return name.find(word) != name.npos; };
+    if (!has("bollard") && !has("cleat") && !has("hook")) return 0;
+    int tonnes = 0;
+    const auto last = name.substr(name.rfind('-') + 1);
+    if (std::from_chars(last.data(), last.data() + last.size(), tonnes).ec == std::errc{}) return float(tonnes);
+    return has("hook") ? 100.f : has("cleat") ? 3.f : 25.f;
+}
+
+// Where the eye of a line lies on each of them, measured on the models: its middle and how far the iron reaches from there. The double
+// hook has one place on each arm.
+struct Neck {
+    std::string_view model;
+    glm::vec3 at;
+    float radius;
+};
+constexpr std::array necks{Neck{"port-bollard-30", {0, .33f, -.01f}, .115f},     Neck{"port-bollard-100", {0, .21f, -.02f}, .165f},
+                           Neck{"port-bollard-150", {0, .25f, 0}, .315f},        Neck{"port-bollard-old", {0, .25f, -.015f}, .185f},
+                           Neck{"port-cannon-bollard", {0, .33f, 0}, .145f},     Neck{"port-boat-cleat", {0, .10f, 0}, .10f},
+                           Neck{"port-liner-hook", {-.34f, .42f, 1.17f}, .055f}, Neck{"port-liner-hook", {.305f, .41f, 1.17f}, .055f}};
 } // namespace
 
 Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
@@ -85,11 +107,30 @@ Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
         part.flag = p.model.ends_with("-flag");
         if (part.optics) part.reach = std::max(part.reach, 120000.f); // each glare fades at the horizon by itself
         if (part.flag) part.phase = .341f * part.at.z;
-        if (p.model.find("bollard") != std::string::npos || p.model.find("cleat") != std::string::npos)
-            m_posts.push_back({part.at + glm::vec3(0, .55f * p.size.y, 0), part.at.y});
+        part.call = p.call;
+        if (const float holds = strength(p.model); holds > 0 && p.call == SitePlan::kAlways) {
+            const Post post{part.at + glm::vec3(0, .55f * p.size.y, 0), part.at.y, holds, part.at + glm::vec3(0, .55f * p.size.y, 0),
+                            .3f * std::min(p.size.x, p.size.z)};
+            bool known = false;
+            for (const auto& neck : necks) {
+                if (neck.model != p.model) continue;
+                const float c = std::cos(part.yaw), s = std::sin(part.yaw);
+                m_posts.push_back(post);
+                m_posts.back().neck = part.at + glm::vec3(c * neck.at.x + s * neck.at.z, neck.at.y, c * neck.at.z - s * neck.at.x);
+                m_posts.back().radius = neck.radius;
+                known = true;
+            }
+            if (!known) m_posts.push_back(post);
+        }
     }
+    m_shipBerths = plan.shipBerths;
+    m_site.calls.assign(m_shipBerths.size(), 0);
     for (const auto& b : plan.bodies) {
-        const auto& block = m_site.solid(b.at, b.size, b.angle, b.pitch);
+        const auto block = m_site.solid(b.at, b.size, b.angle, b.pitch);
+        if (b.call != SitePlan::kAlways) {
+            m_site.goods.push_back({b.call, block});
+            m_site.blocks.pop_back();
+        }
         m_top = std::max(m_top, block.at.y + glm::length(glm::vec2(block.half.x, block.half.y)));
         m_area.add({block.at.x, block.at.z}, glm::length(glm::vec2(block.half.x, block.half.z)));
     }
@@ -127,6 +168,7 @@ Result<void> Port::load(Scene& scene, const SitePlan& plan, SurfaceId surface) {
                                          .highlightRadiance = 8.f * colour},
                                 .cutoff = l.cutoff,
                                 .fill = std::sqrt(std::sqrt(l.power))});
+        m_site.lamps.back().call = l.call;
     }
     if (m_night)
         for (const auto& l : m_night->lamps) {
@@ -257,28 +299,6 @@ float Port::sounding(glm::vec2 p, float bed, float level) const {
         if (w.covers(p)) bed = std::max(bed, level + w.deck);
     return bed;
 }
-
-namespace {
-// Two boxes on the map, each with its middle, half sizes and yaw.
-struct Plate {
-    glm::vec2 at, half;
-    float yaw;
-};
-bool meet(const Plate& a, const Plate& b, float slack) {
-    const auto axes = [](const Plate& p) {
-        const float c = std::cos(p.yaw), s = std::sin(p.yaw);
-        return std::array<glm::vec2, 2>{{{c, -s}, {s, c}}};
-    };
-    const auto mine = axes(a), theirs = axes(b);
-    const auto apart = [&](glm::vec2 n) {
-        const auto width = [&](const Plate& p, const std::array<glm::vec2, 2>& e) {
-            return p.half.x * std::abs(glm::dot(e[0], n)) + p.half.y * std::abs(glm::dot(e[1], n));
-        };
-        return std::abs(glm::dot(b.at - a.at, n)) > width(a, mine) + width(b, theirs) - slack;
-    };
-    return !apart(mine[0]) && !apart(mine[1]) && !apart(theirs[0]) && !apart(theirs[1]);
-}
-} // namespace
 
 bool Port::berthAt(glm::vec2 p) const {
     return std::ranges::any_of(m_berths, [&](const Face& f) {

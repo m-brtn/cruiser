@@ -42,6 +42,7 @@ struct OrbitCamera {
     float minFovX = glm::radians(64.f); // The observer's optical zoom narrows both axes.
     bool focusFar = false;
     float clearancePitch = -1.5707963f; // View only. Preserve the player's pitch behind an obstruction.
+    float clearanceReach = 1.f;         // View only. The share of the distance that a ship behind the boat leaves.
 
     glm::vec3 eye() const;
     glm::mat4 view() const;
@@ -84,6 +85,7 @@ struct Context {
     quench::render::SurfaceId yard;      // fixed structures and fittings
     quench::render::SurfaceId yardRig;   // Saltwind flags and mooring lines
     quench::render::SurfaceId port;      // quays, paving, sheds and cranes of the port (shaders/port.hlsl)
+    quench::render::SurfaceId ships;     // lenses, windows and glares of the large ships (shaders/ships.hlsl)
     quench::render::SurfaceId plumage;   // the grey mantle of each gull
     // The keyboard and the gamepad are the scene's this frame, not the windows' (Tab or the D-pad hand them to the
     // windows): sections read their actions only then.

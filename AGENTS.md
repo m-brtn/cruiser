@@ -179,14 +179,15 @@ that version. Only then add it to the catalog.
   Warm windows and passage lights should let the white anchor lights stand out.
 - Keep each light at its actual fixture or opening, with the same colour, switch, sector and flash
   timing at every detail level. On a ship the lights move with the hull. At anchor keep the
-  all-round whites and cabin lights on and the running sidelights off.
+  all-round whites and cabin lights on and the running sidelights off. Fast to a quay a large ship shows neither: her decks,
+  gangway and cargo lights and the quay itself are lit.
 - Close up, show the illuminated lens and the light it casts. As the lens shrinks below a pixel,
   fade in a soft screen-facing glow with a small bright core. Use the angular and pixel size
   limits in [shoreLight](shaders/yard.hlsl) for buildings and passenger lights and
   [LampGlares](src/sections/LampGlares.h) for navigation lights. Keep the glow at the source
   as its image grows. Respect walls, decks, the hull, terrain, fog and the horizon.
 - Keep distant lights visible when local light pools fade. Batch the glows by building or hull
-  and reuse the baked room lighting where available, as in [TrafficLights](src/sections/TrafficLights.h).
+  and reuse the baked room lighting where available, as in [Ships](#large-ships).
   Leave the local light budget for nearby surfaces. Keep unlit windows and opaque walls dark.
 - Compare the same camera by day and at night, alongside, at 170 m and across 0.8–1.2 km of water.
   Check low and high resolutions, a slow pan, zoom and detail transitions for flicker, jumps or
@@ -819,20 +820,17 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 ## Saltwind yard
 
 - Apply [Distant lights on buildings and ships](#distant-lights-on-buildings-and-ships) to the waterfront and roadstead.
-- Keep the two stationary traffic ships in `Yard::roadstead` separate from selectable craft.
-  Use the four Saltwind cuts, the catalog waterline and the lamps in the model's frame.
-  After a new export run `python3 -B tools/assets/traffic_lights.py` if importing the GLBs
-  separately. Check the contact boxes in `Yard::load`, the menu departure clearance and
-  the two helm chart contacts. Run `isles_traffic` and inspect both sides, the waterline
-  and the white anchor lights from the yard and close up. At night check both saloons
+- Two [large ships](#large-ships) lie at anchor off the yard (`Ships::roadstead`), separate from selectable craft.
+  Check the menu departure clearance and the two helm chart contacts. Run `isles_traffic` and inspect both sides,
+  the waterline and the white anchor lights from the yard and close up. At night check both saloons
   from a passing helm. With Pillow run
   `python3 -B tools/check_traffic_lights.py build/release/checks/isles_traffic`.
   The ceiling should catch light from the fitted rows, leaving the upper deck and bridge dark.
   After geometry, finish or lamp changes, rebuild the saloon fields with the command in
   `tools/assets/traffic_irradiance.py` and repeat it with `--check`. Keep the room bounds
-  and the inboard ceiling tint in `sand.hlsl` in step with the bake.
+  and the inboard ceiling tint in `ships.hlsl` in step with the bake. The rooms stand in `import_ships.py`.
 - On the traffic ships keep the clear alpha of Saltwind's `bay-glass` texture in
-  `TrafficLights::finish` as `MaterialDesc::paneOpacity`. Check the clear part and
+  `Ships::finish` as `MaterialDesc::paneOpacity`. Check the clear part and
   the printed edge together. Run `isles_daybreak` at 3840 × 2160 for the two handles
   over the windscreen, the view through the side windows, seat backs and the gap
   between the hulls. Compare the same camera at a wider angle as well. The four
@@ -919,6 +917,27 @@ Prepare new and updated boats in Saltwind before export. A boat can ship with
 - The ground is shaped only in memory (`SiteGround`). Run `port_site` after a change of the plan or the map. It names the place of each fault.
 - Check a finish at the port at 1 m, 30 m and 300 m. Stains, patches and tyre marks may not repeat, and shells at the waterline must not
   look like white leaves or eggs.
+
+## Large ships
+
+- A ship is a vessel, never a piece of a quay. Everything about her comes from her pose of this frame: members, lamps, contact
+  boxes, echo, radar, chart, labels and lines. Put no ship, box or lamp of a ship into the plan of a port, and nothing in the code may
+  assume that she stands still. Prove it with `set ship_speed <id>=<knots>`: she has to leave her berth as one piece.
+- [Ships](src/sections/Ships.h) holds them all, [ShipPlan](src/sections/ShipPlan.h) reads what `tools/assets/import_ships.py` writes. Never edit
+  `assets_src/ships/ships.txt`. What does not move may not cost anything: no transform, body or light is written for a ship that lies
+  still or that nobody can see stir (`ships_written` is 0 in calm water).
+- Her lamps burn by circuit and state (`ShipLamps.h`). A new lens needs a circuit, and a light to be seen by needs its sector.
+  Check the running lights with `set ship_state <id>=sea` from ahead, abeam and astern, though no ship sails yet.
+- She has hundreds of lamps and the renderer a few. Every lamp has its lens and its card, the cards of a ship are one draw. Real light comes only
+  from the lamps that matter to the eye and from the same 35 slots as the quay. Lit windows are panes or a picture, in rows with dark gaps.
+- She floats on `ShipMotion`, by the natural periods of her size from the stability rules, not by a wave drawn on her. A liner may hardly stir
+  in the swell that rocks the catamaran. Take the sea through the function that the boats use.
+- Who lies where follows from the kind, draught and size of ship that a berth takes (`ShipBerths.h`). What stands on the quay for her, or makes way for her,
+  is a call in the plan and comes and goes with her. Look at each berth empty too. A ship never takes the place of a boat that is there.
+- Mooring lines go from her fairleads to bollards of the plan by the rules of `ShipLines.h`, with the sources named there. Look along each line: none
+  through the hull, a fender, a crane or people, none across the paving, and no head line from amidships.
+- After a change run `ships`, `port_site`, `isles_traffic`, `isles_port_ships` and `isles_ship_contacts`. Look at every ship from a boat below her side, from the quay,
+  from the air, at 170 m and across the bay, by day, in low sun and at night, and in a storm. `set ships all`, `none`, `<berth>` or `<berth>=<ship>` fills the berths.
 
 ## Map editor
 

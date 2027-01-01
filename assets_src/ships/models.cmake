@@ -1,0 +1,30 @@
+# From tools/assets/import_ships.py
+set(ship_models
+    ships/bay-24-lod0.glb
+    ships/bay-24-lod1.glb
+    ships/bay-24-lod2.glb
+    ships/bay-24-lod3.glb
+    ships/ro-ro-67-lod0.glb
+    ships/ro-ro-67-lod1.glb
+    ships/ro-ro-67-lod2.glb
+    ships/ro-ro-67-lod3.glb
+    ships/bay-sunreach-lod0.glb
+    ships/bay-sunreach-lod1.glb
+    ships/bay-sunreach-lod2.glb
+    ships/bay-sunreach-lod3.glb
+    ships/bay-vesper-lod0.glb
+    ships/bay-vesper-lod1.glb
+    ships/bay-vesper-lod2.glb
+    ships/bay-vesper-lod3.glb
+    ships/ro-ro-channel-lod0.glb
+    ships/ro-ro-channel-lod1.glb
+    ships/ro-ro-channel-lod2.glb
+    ships/ro-ro-channel-lod3.glb
+    ships/ro-ro-crag-lod0.glb
+    ships/ro-ro-crag-lod1.glb
+    ships/ro-ro-crag-lod2.glb
+    ships/ro-ro-crag-lod3.glb
+    ships/ro-ro-shoal-lod0.glb
+    ships/ro-ro-shoal-lod1.glb
+    ships/ro-ro-shoal-lod2.glb
+    ships/ro-ro-shoal-lod3.glb)

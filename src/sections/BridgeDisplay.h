@@ -39,8 +39,20 @@ struct BridgeDisplay {
         void add(V at) {
             if (count < int(vessels.size())) vessels[count++] = at;
         }
+        // Ships so long that they fill more than one cell of the map.
+        struct Hull {
+            V at, half;
+            float yaw;
+        };
+        std::array<Hull, 16> hulls{};
+        int large{};
+        void add(const Hull& hull) {
+            if (large < int(hulls.size())) hulls[large++] = hull;
+        }
         bool moved(const Contacts& old) const {
-            if (count != old.count) return true;
+            if (count != old.count || large != old.large) return true;
+            for (int i = 0; i < large; ++i)
+                if (glm::distance(hulls[i].at, old.hulls[i].at) + hulls[i].half.y * std::abs(hulls[i].yaw - old.hulls[i].yaw) > 1.5f) return true;
             for (int i = 0; i < count; ++i) {
                 const auto offset = vessels[i] - old.vessels[i];
                 if (glm::dot(offset, offset) > 2.25f) return true;
@@ -271,6 +283,11 @@ struct BridgeDisplay {
                     auto& ink = pixels[4 * (y * width + x) + 2];
                     ink = std::max(ink, std::uint8_t(std::round(255.f * cover)));
                 });
+            for (int j = 0; j < targets.large; ++j)
+                grid.footprint(targets.hulls[j].at, targets.hulls[j].half, targets.hulls[j].yaw, [&](int x, int y, float cover) {
+                    auto& echo = pixels[4 * (y * width + x) + 1];
+                    echo = std::max(echo, std::uint8_t(std::round(255.f * cover)));
+                });
             // Depth and contact reflectivity share one small dynamic texture.
             // Sub-texel falloff avoids jumping six metres per radar contact.
             for (int j = 0; j < targets.count; ++j) {
@@ -299,6 +316,7 @@ struct BridgeDisplay {
         echoes = 0;
         for (int i = 0; i < plotted.count; ++i)
             echoes += int(glm::distance(position, plotted.vessels[i]) <= 150.f);
+        for (int i = 0; i < plotted.large; ++i) echoes += int(glm::distance(position, plotted.hulls[i].at) <= 150.f + plotted.hulls[i].half.y);
         // The centre grid point sits at the centre of its texel.
         panel.params[3] = glm::vec4(V(.5f) + (position - centre + V(.5f * metres)) / extent, 1.f / extent);
         return true;

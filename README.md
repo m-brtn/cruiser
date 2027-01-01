@@ -1161,6 +1161,40 @@ room or came with the plan, and the rhythms of the marks over all places. `port_
 [at night](scenarios/isles_port_night.txt), [from across the bay](scenarios/isles_port_horizon.txt) and [on the charts](scenarios/isles_port_chart.txt).
 Two more drive a boat [into the quays](scenarios/isles_port_contacts.txt) and [moor her at the pier](scenarios/isles_port_mooring.txt).
 
+#### Large ships
+
+Every large ship of the bay is a vessel of her own, also the two at anchor off the yard. [Ships](src/sections/Ships.h) holds them. A ship
+has a place, a heading, a speed and a state: at sea, in port or at anchor. Her model, lamps, contact boxes, echo, radar contact, chart
+outline, name and lines all follow from her pose of the frame. None of them sails yet.
+
+Her models and [ships.txt](assets_src/ships/ships.txt) come from Saltwind's packs:
+
+```sh
+python3 -B tools/assets/import_ships.py                 # the five ships of bay-traffic, compare with --check
+python3 -B tools/assets/import_ships.py ../saltmarsh/Library/packs/bay-traffic --packs <folder> --dest <trial>/ships
+```
+
+The second line takes any number of packs into a folder of its own. Configure with `-DCRUISER_SHIPS=<trial>` to see them in the game. Sisters
+share their hull and their maps. After a change of a hull, a lamp or a finish of a saloon bake her [light field](tools/assets/traffic_irradiance.py) again.
+
+The plan of the port says which kind of ship fits a berth, where the faces are and how deep the water is. [ShipBerths](src/sections/ShipBerths.h) puts a ship there by
+her own length and beam. Rows between `call <berth>` and `call -` are there as long as she is: cars, gangways, hatch covers. Rows after `call !<berth>`
+are there without her. At the face of the excursion boats lies whoever comes first, she or a boat of the player.
+
+[ShipMotion](src/sections/ShipMotion.h) lets her heave, pitch and roll in the sea at her place. The period of roll follows from beam, draught and metacentric height
+by the formula of the [2008 IS Code](https://wwwcdn.imo.org/localresources/en/KnowledgeCentre/IndexofIMOResolutions/MSCResolutions/MSC.267(85).pdf): 18 s for the liner, 14 s for the container ship, 6 s for a
+harbour tug. Waves shorter than she is long cancel along her hull. The damping at a berth is an estimate.
+
+[ShipLines](src/sections/ShipLines.h) makes her fast: head and stern lines at some 45 degrees, breast lines nearly square to the quay, springs nearly along it, as level as the
+quay allows. Each size of ship has her own number of lines. They bend over the edge of the quay, tighten as she moves off and hang as she comes
+back. Weight and stretch of the ropes are estimates from the tables of makers.
+
+For scenarios: `set ships all`, `none`, or berths with commas, where `liner=ship-marisande` names one of two sisters. `set ship_state sea`, `port` or `anchor` switches
+lamps and gear of all ships at the berths, `<ship>=sea` those of one. `set ship_speed <ship>=4` casts her off and lets her run straight ahead at four knots: the proof
+that she is no part of the quay. Scenarios read `ships_present`, `ships_written`, `ships_lights`, `ships_clearance` and `ship_<id>_lod`, `_roll`, `_lines`, `_steepest` and more.
+
+Run `ctest --preset release -R '^(ships|port_site|isles_traffic|isles_port_ships|isles_ship_contacts)$'`. The last two need a plan with berths for ships.
+
 ### Free cruise HUD
 
 Press **F2** to cycle through **Full**, **Compact** and **Minimal**. Press **F1** or tap the instruments

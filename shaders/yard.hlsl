@@ -9,7 +9,40 @@
 #if defined(QUENCH_STAGE_VERTEX)
 #include "ShoreLight.hlsli"
 
+// The rope that holds a ship (ShipLines.h), as thick as her own. A piece takes as much of the catalog's four metres as it is long and
+// ends there, so the lay keeps its pitch. custom.w 3: a span, custom.x its sag in the middle, custom.y its length, custom.z how much the
+// splice at its end swells. custom.w 4: the eye, out from the splice, round the neck of a bollard and back. custom.x is the way from
+// the splice to the middle of the neck, custom.y the radius of the eye. All in metres of the catalog.
+void hawser(inout QuenchVertexIn v, InstanceData instance) {
+    const float rise = .0541654;                     // of the catalog's ends, which hang .0437 m above its middle
+    float s = v.position.z + 2.;
+    float2 r = float2(v.position.x, v.position.y - rise + .0437*(1. - .25*v.position.z*v.position.z));
+    float3 at, along, side = float3(1,0,0), up = float3(0,1,0);
+    if (instance.custom.w > 3.5) {
+        const float e = instance.custom.x, radius = min(instance.custom.y, .95*instance.custom.x);
+        const float a = asin(radius/e), leg = sqrt(e*e - radius*radius), bow = radius*(3.14159265 + 2.*a);
+        s = min(s, 2.*leg + bow);
+        float turn = a - clamp((s - leg)/radius, 0., 3.14159265 + 2.*a);
+        along = float3(sin(turn), 0, cos(turn));
+        side = float3(cos(turn), 0, -sin(turn));
+        at = s < leg ? s*along : s > leg + bow ? -(2.*leg + bow - s)*along : float3(0,0,e) + radius*side;
+    } else {
+        const float len = instance.custom.y, t = min(s, len)/len;
+        along = normalize(float3(0, -4.*instance.custom.x*(1. - 2.*t)/len, 1));
+        up = float3(0, along.z, -along.y);
+        at = float3(0, -4.*instance.custom.x*t*(1. - t), t*len);
+        r *= 1. + instance.custom.z*smoothstep(-.34, -.04, s - len);
+    }
+    v.position.xyz = at + r.x*side + r.y*up + float3(0, rise, -2);
+    v.normal = normalize(v.normal.x*side + v.normal.y*up + v.normal.z*along);
+    v.tangent.xyz = v.tangent.x*side + v.tangent.y*up + v.tangent.z*along;
+}
+
 void yardFly(inout QuenchVertexIn v, InstanceData instance) {
+    if (instance.custom.w > 2.5) {
+        hawser(v, instance);
+        return;
+    }
     if (instance.custom.w < -.5) {
         // Each end stays on its fitting. Carry the strand normals and the
         // tangent of the yarn with the two reaches of the supported line.
@@ -219,7 +252,7 @@ QuenchSurface saltwindYard(QuenchSurfaceInput i) {
         return s;
     }
     // The lens (4), steelwork (46) and glare (0) share the tower instance.
-    if (i.custom.w > 1.5 && kind == 0.) {
+    if (i.custom.w > 1.5 && i.custom.w < 2.5 && kind == 0.) { // from 3 on it is a rope
         // A small core with a softer skirt. Most of the light lands in a
         // pixel even at low resolution, without covering the dark gaps.
         float d2 = dot(i.uv, i.uv);

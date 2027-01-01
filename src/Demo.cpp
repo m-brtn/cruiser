@@ -40,6 +40,7 @@
 #include <demo_shore_shaders.h>
 #include <demo_yard_shaders.h>
 #include <demo_port_shaders.h>
+#include <demo_ships_shaders.h>
 
 #include <glm/trigonometric.hpp>
 #include <imgui.h>
@@ -250,6 +251,16 @@ Result<void> DemoGame::init(App& app) {
     });
     if (!port) return Error{port.error()};
     Slices::breathe();
+    const auto ships = m_renderer->addSurface({
+        .vertexShader = shaders::demo_ships.find("surface_vs"),
+        .fragmentShader = shaders::demo_ships.find("surface_fs"),
+        .basicFragmentShader = shaders::demo_ships.find("surface_basic_fs"),
+        .localShadowFragmentShader = shaders::demo_ships.find("surface_local_shadows_fs"),
+        .gbufferShader = shaders::demo_ships.find("surface_gbuffer_fs"),
+        .name = "large ships",
+    });
+    if (!ships) return Error{ships.error()};
+    Slices::breathe();
     const auto hillGrass = m_renderer->addSurface({
         .vertexShader = shaders::demo_baygrass.find("surface_vs"),
         .fragmentShader = shaders::demo_baygrass.find("surface_fs"),
@@ -281,7 +292,7 @@ Result<void> DemoGame::init(App& app) {
     m_context.emplace(Context{app,  *m_renderer, checker, plants, canopy,     shore,      sand,  breaker,
                               wash, *surface,    bridge,  inlay,  cay,        garden,     cloth, bulkhead,
                               hull, airframe,    plume,   silt,    slam,    bay,     *woods, *woodShade, *hillGrass,
-                              *yard, *yardRig,   *port,   plumage});
+                              *yard, *yardRig,   *port,   *ships,  plumage});
     m_context->cruiserMenu = std::move(m_graphics);
     m_context->strategyWidth = m_flags.strategyWidth;
     m_context->detailHud = m_flags.fps;

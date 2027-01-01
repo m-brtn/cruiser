@@ -1,0 +1,24 @@
+# Ships
+
+The large ships of Great Bay come from Saltwind's Library by
+[tools/assets/import_ships.py](../../tools/assets/import_ships.py). `ships.txt` lists
+what each ship consists of. The same script with `--check` compares everything here
+with the packs.
+
+| Ship | Saltwind | In the game |
+| --- | --- | --- |
+| Daybreak | [`bay-sunreach`](https://github.com/m-brtn/saltmarsh/tree/a8c6dc039fac14c3f775e2a812d402b8917dc99a/Library/packs/bay-traffic), Bay 24, SB 2451 SR | at anchor off the yard |
+| Evenstar | `bay-vesper`, Bay 24 | excursion stage of the port |
+| Sound Runner | [`ro-ro-channel`](https://github.com/m-brtn/saltmarsh/tree/d20078d9eb724f1653ebc0609d32103961e88160/Library/packs/bay-traffic), Ro-Ro 67, SB 6310 CF | at anchor off the yard |
+| Red Narrows | `ro-ro-crag`, Ro-Ro 67 | ferry slip of the port |
+| North Shoal | `ro-ro-shoal`, Ro-Ro 67 | ferry slip of the port |
+
+Sisters share the hull (`bay-24`, `ro-ro-67`). What differs between them, the enamel
+and the lettering, is a model of its own (`bay-vesper`, `ro-ro-crag`). All four authored
+levels, maps and finishes are those of the pack. The importer merges the lenses of a model
+into one finish and writes their circuits and sectors into the texture coordinates.
+
+The [saloon light fields](../../tools/assets/traffic_irradiance.py) in
+`materials/marine/traffic-*.png` store lighting calculated from the level-zero exports of
+Sound Runner and Daybreak. All sisters and all levels use them. The game tints the underside
+of Daybreak's roof over the passenger seats light grey. Her exterior keeps its original enamel.

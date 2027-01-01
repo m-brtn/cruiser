@@ -157,7 +157,7 @@ void Site::light(SceneAssets& assets, const View& view, const Sight& sight) {
     for (auto& lamp : lamps) {
         const auto delta = lamp.desc.position - waterEye;
         const auto distance = glm::length(delta);
-        lamp.target = view.night || lamp.shop ? 1.f - glm::smoothstep(.50f * lamp.cutoff, lamp.cutoff, distance) : 0.f;
+        lamp.target = (view.night || lamp.shop) && here(lamp.call) ? 1.f - glm::smoothstep(.50f * lamp.cutoff, lamp.cutoff, distance) : 0.f;
         if (lamp.dims) lamp.target *= view.dusk > .001f ? view.dusk : 0.f;
         if (sight && lamp.shop && lamp.target > 0.f) lamp.target *= sight(lamp, waterEye);
         if (lamp.target == 0.f) continue;
@@ -285,7 +285,11 @@ void Site::draw(SceneAssets& assets, const View& view) {
     // view. A fast flyby can need the rest before the queue has drained.
     int startsLeft = 2;
     for (auto& part : parts) {
-        const bool fixed = !part.flag && !part.optics;
+        const bool fixed = !part.flag && !part.optics && part.call == SitePlan::kAlways;
+        if (!here(part.call)) {
+            if (part.lod >= 0 || part.loading >= 0) stream(assets, part, glm::mat4(1), 1e6f);
+            continue;
+        }
         auto& zone = zones[std::size_t(part.zone)];
         const bool preparing = zone.grouped() && remote[std::size_t(part.zone)];
         if (fixed && !zone.local) {
@@ -348,7 +352,7 @@ void Site::draw(SceneAssets& assets, const View& view) {
         if (zone.grouped() && !remote[k] && !zone.waiting) {
             stream(assets, zone.far, glm::mat4(1), 1e6f);
             for (const auto& p : parts)
-                if (p.zone == int(k) && p.lod >= 0 && !p.flag && !p.optics) assets.setVisible(p.model, true);
+                if (p.zone == int(k) && p.lod >= 0 && !p.flag && !p.optics && p.call == SitePlan::kAlways) assets.setVisible(p.model, true);
             visible += zone.staged;
             zone.staged = 0;
         }
@@ -376,7 +380,7 @@ Site::Hardware Site::hardware(Hull hull) {
 std::vector<perch::Fixture> Site::fixtures() const {
     std::vector<perch::Fixture> out;
     for (const auto& part : parts) {
-        if (part.flag || part.optics) continue;
+        if (part.flag || part.optics || part.call != SitePlan::kAlways) continue; // a bird finds no home on what drives away
         auto pose = glm::rotate(glm::translate(glm::mat4(1), part.at), part.yaw, glm::vec3(0, 1, 0));
         if (part.pitch != 0.f) pose = glm::rotate(pose, part.pitch, glm::vec3(1, 0, 0));
         out.push_back({part.name, pose});
@@ -393,6 +397,21 @@ std::vector<perch::Bulk> Site::bulks() const {
 
 // Visiting boats already have a Jolt body while another boat is at the
 // helm. Include that same box in the rail contacts and aircraft checks.
+bool meet(const Plate& a, const Plate& b, float slack) {
+    const auto axes = [](const Plate& p) {
+        const float c = std::cos(p.yaw), s = std::sin(p.yaw);
+        return std::array<glm::vec2, 2>{{{c, -s}, {s, c}}};
+    };
+    const auto mine = axes(a), theirs = axes(b);
+    const auto apart = [&](glm::vec2 n) {
+        const auto width = [&](const Plate& p, const std::array<glm::vec2, 2>& e) {
+            return p.half.x * std::abs(glm::dot(e[0], n)) + p.half.y * std::abs(glm::dot(e[1], n));
+        };
+        return std::abs(glm::dot(b.at - a.at, n)) > width(a, mine) + width(b, theirs) - slack;
+    };
+    return !apart(mine[0]) && !apart(mine[1]) && !apart(theirs[0]) && !apart(theirs[1]);
+}
+
 void Site::visitor(glm::vec2 at, float yaw, glm::vec2 half) {
     blocks.push_back({{at.x, 0, at.y}, {half.x, .68f, half.y}, 0, yaw});
 }
@@ -403,7 +422,7 @@ void Site::visitor(glm::vec2 at, float yaw, glm::vec2 half) {
 // Last points include the drives, measured down and straight ahead. Their
 // contact envelopes are estimates when the helm or trim is off centre.
 // This is an approximation of the compression of the pile fenders.
-void Site::fenders(PhysicsWorld& world, const JPH::BodyID& id, Hull hull, float mass) {
+void Site::fend(PhysicsWorld& world, const JPH::BodyID& id, Hull hull, float mass, std::span<const Block> blocks, float& closest, glm::vec2 drift) {
     constexpr std::array<std::array<glm::vec2, 9>, 4> rails{{
         {{{0, -7.27f},
           {.79f, -5.98f},
@@ -477,7 +496,7 @@ void Site::fenders(PhysicsWorld& world, const JPH::BodyID& id, Hull hull, float 
             }
         }
         if (compression <= 0.f) continue;
-        const float rate = bodies.GetPointVelocity(id, contact).Dot(normal);
+        const float rate = (bodies.GetPointVelocity(id, contact) - JPH::Vec3(drift.x, 0, drift.y)).Dot(normal);
         const float lever = (contact - at).Cross(normal).GetY();
         const float effective = mass / (1.f + 3.f * lever * lever / glm::dot(half, half));
         const float reaction = std::max(0.f, 1750.f * std::min(.4f, compression) - 57.f * rate);
@@ -499,16 +518,17 @@ void Site::build(PhysicsWorld& world, float level) const {
 
 // Whether a point in the world lies inside something solid.
 bool Site::struck(glm::vec3 point) const {
-    for (const auto& b : blocks) {
+    const auto inside = [&](const Block& b) {
         auto d = point - b.at;
         if (b.yaw != 0) {
             const float s = std::sin(b.yaw), c = std::cos(b.yaw);
             d = {c * d.x - s * d.z, d.y, s * d.x + c * d.z};
         }
-        if (std::abs(d.z) > b.half.z) continue;
+        if (std::abs(d.z) > b.half.z) return false;
         const float s = std::sin(b.pitch), c = std::cos(b.pitch);
-        if (std::abs(c * d.x - s * d.y) < b.half.x && std::abs(s * d.x + c * d.y) < b.half.y) return true;
-    }
-    return false;
+        return std::abs(c * d.x - s * d.y) < b.half.x && std::abs(s * d.x + c * d.y) < b.half.y;
+    };
+    return std::ranges::any_of(blocks, inside) ||
+           std::ranges::any_of(goods, [&](const auto& g) { return here(g.first) && inside(g.second); });
 }
 } // namespace demo::bay

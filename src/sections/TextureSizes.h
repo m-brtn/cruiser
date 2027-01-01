@@ -23,8 +23,9 @@ inline bool lettered(std::string_view path) {
                                 "marine/marine_squall_faces_a.", "marine/marine_squall_marks_a.", "marine/marine_saltwind400_a.",
                                 "materials/registrations.", "liveries/pilot-sign.", "marine/marine_pilot_tach.",
                                 "marine/marine_pilot_chart.", "aircraft/Cay172Flight_4.", "aircraft/Cay172Flight_9.",
-                                "vessels/spark-bars-lod0_4", "vessels/ro-ro-channel-lod0_0.",
-                                "vessels/bay-sunreach-lod0_6."};
+                                "vessels/spark-bars-lod0_4"};
+    // import_ships.py puts the names and marks of a ship first.
+    if (path.find("ships/") != path.npos && path.find("-lod0_0.") != path.npos) return true;
     return std::ranges::any_of(sheets, [&](std::string_view sheet) { return path.find(sheet) != path.npos; });
 }
 

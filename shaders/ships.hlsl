@@ -1,0 +1,198 @@
+// The large ships of the bay (src/sections/Ships.h): their lenses, the glare of every lamp from afar, lit windows, and the rooms that
+// one sees into. All of it goes by one number per ship, so nothing here knows whether she lies at a berth or sails.
+//
+// InstanceDesc::custom: y the number of the place of this model in her, z 1 for the cards of her lamps (then y is the height of the
+// sea), w the circuits that burn (ShipLamps.hlsli)
+// params[0].x, the kind (Ships::finish): 1 lenses, 2 panes of rooms, 3 a picture of her lights, 4 finishes of a saloon, 9 cards
+#define QUENCH_SURFACE_ENVIRONMENT shipRoom
+#define QUENCH_SURFACE_LOCAL
+#include "quench/Surface.hlsli"
+#include "ShipLamps.hlsli"
+
+#if defined(QUENCH_STAGE_VERTEX)
+#include "ShoreLight.hlsli"
+
+// One card for each lamp, all in one mesh. Its corner and its code share the texture coordinates: four times the circuit, with the states
+// in which the lamp hangs here above it, and twice the arc of its sector. The normal is where the lamp looks. What is dark here folds up
+// and costs no pixel.
+void shipCard(inout QuenchVertexIn v, InstanceData instance) {
+    if (instance.custom.z < .5) return;
+    const float2 code = floor(.25 * v.uv + .5), corner = v.uv - 4. * code;
+    const float3 centre = v.position - float3(.125 * corner, 0.), way = v.normal;
+    const uint circuit = uint(code.x) & 31u;
+    v.uv = corner;
+    if (!shipBurns(instance.custom.w, circuit) || !shipIn(instance.custom.w, uint(code.x) >> 5)) {
+        v.position = centre;
+        v.color.a = 0.;
+        return;
+    }
+    if (circuit > SHIP_SIGNAL) {
+        // As the lamps on shore. A lamp that hangs under a deck shines on all sides of itself, a floodlight has no glare for an eye
+        // behind it.
+        shoreLight(v, instance);
+        v.color.a *= lerp(smoothstep(-.42, .12, dot(way, v.normal)), 1., smoothstep(-.80, -.96, way.y));
+        return;
+    }
+    // The running and the anchor lights, as LampGlares.h draws those of the boats.
+    const float3 eye = quenchFrame.cameraPos.xyz, world = mul(instance.model, float4(centre, 1.)).xyz;
+    const float away = max(.01, length(eye - world));
+    const float3 ray = mul((eye - world) / away, (float3x3)instance.model);
+    const float2 heights = sqrt(max(0., float2(eye.y, world.y) - instance.custom.y));
+    const float horizon = 3570. * (heights.x + heights.y);
+    const float share = shipSector(shipBearing(ray.xz, way.xz), .5 * code.y) * smoothstep(20., 60., away) * (1. - smoothstep(.6, .9, abs(ray.y))) *
+                        (1. - smoothstep(.88 * horizon, max(1., horizon), away)) / sqrt(1. + away * away / 3220000.);
+    const float pixel = 2. * quenchFrame.screen.w / max(.1, length(quenchFrame.viewProjStable[1].xyz));
+    const float radius = share > .004 ? max(.16 * sqrt(away / 12.), away * max(.0034, 4. * pixel)) : 0.;
+    const float3 right = normalize(float3(ray.z, 0., -ray.x) + float3(1e-5, 0., 0.)), up = cross(ray, right);
+    v.position = centre + (.06 + min(1.2 * radius, .22)) * ray + radius * (right * corner.x + up * corner.y);
+    v.normal = ray;
+    v.color.a = share;
+    v.uv = corner + 8.; // another glow (shipGlare)
+}
+#endif
+
+#if defined(QUENCH_STAGE_FRAGMENT)
+#include "CubeLobe.hlsli"
+
+static float3 roomAmbient = 0.;
+static float4 roomMirror = 0.;
+
+#if !QUENCH_SURFACE_HIT
+// tools/assets/traffic_irradiance.py stores the light that comes back from both sides of each room, in the frame of the ship.
+// params[1]: the low corner of the room and 1 where she has the same room on her other side, params[2]: its high corner
+float4 saloonLight(QuenchSurfaceInput i, inout QuenchSurface cabin) {
+    if (!shipBurns(i.custom.w, SHIP_SALOON) || !quenchHasTexture(3)) return 0.;
+    const bool twin = quenchMaterial.params[1].w > .5, other = twin && i.local.x < 0.;
+    float3 low = quenchMaterial.params[1].xyz, high = quenchMaterial.params[2].xyz;
+    if (other) {
+        const float2 x = float2(-high.x, -low.x);
+        low.x = x.x;
+        high.x = x.y;
+    }
+    const float3 p = i.local + .075 * i.localNormal;
+    if (any(p < low) || any(p > high)) return 0.;
+
+    // Bilinear XZ within each slice, linear between the adjacent heights.
+    const float3 size = float3(twin ? 16. : 32., 16., 128.);
+    const float3 q = clamp((p - low) / (high - low) * size - .5, 0., size - 1.);
+    const float slice = min(floor(q.y), 14.);
+    const float2 a = float2(q.x + .5 + 32. * slice + (twin && !other ? 16. : 0.), q.z + .5) / float2(512., 256.);
+    const float2 b = a + float2(32. / 512., 0.), neg = float2(0., .5);
+    float3 pos = lerp(quenchTexture3.SampleLevel(quenchSampler3, a, 0.).rgb, quenchTexture3.SampleLevel(quenchSampler3, b, 0.).rgb, q.y - slice);
+    float3 back = lerp(quenchTexture3.SampleLevel(quenchSampler3, a + neg, 0.).rgb, quenchTexture3.SampleLevel(quenchSampler3, b + neg, 0.).rgb, q.y - slice);
+    pos = 2. * pos * pos;
+    back = 2. * back * back;
+    // The field stores energy, leaving the colour of the lamps and the receiving material to the same lighting pass as the direct light.
+    // Estimated exposure of the indirect field against the moonlit bay. As the ceiling spots fade out, use the same occluded field to
+    // approximate their contribution inside the room. Keep the panes clear.
+    const float distant = smoothstep(117., 180., distance(quenchFrame.cameraPos.xyz, i.world));
+    const float3 lamp = lerp(5.2, 12., distant) * float3(1., .55, .22);
+    roomAmbient = lamp * cubeLobe(mul(i.axes, cabin.normal), pos, back);
+    // At close range Full replaces the ambient term with screen probes. Add only the missing diffuse radiance from the field, weighted by
+    // the receiving finish. The probe result already includes part of this light.
+    if ((uint(quenchFrame.options.w) & 512u) != 0u) {
+        const QuenchGathered seen = quenchGathered(quenchRayIndirect, i.pixel);
+        const float3 missing = max(roomAmbient - seen.front, 0.) * seen.found * quenchGatherNear(i.world);
+        cabin.emissive += missing * cabin.albedo * (1. - cabin.metallic) * cabin.occlusion;
+    }
+    const float3 R = reflect(-i.view, cabin.normal);
+    return float4(lamp * cubeLobe(mul(i.axes, R), pos, back), 1.);
+}
+#endif
+
+float4 shipRoom(QuenchSurfaceInput i, QuenchSurface s, float3 R, float roughness, float3 sunlight, inout float3 ambient) {
+    ambient += roomAmbient;
+    return roomMirror;
+}
+
+// The glow of a lamp within its card. Lamps on deck have the small core and the softer skirt of the yard, signals those of the boats.
+QuenchSurface shipGlare(QuenchSurfaceInput i) {
+    QuenchSurface s = quenchStandardSurface(i);
+    s.albedo = 0.;
+    s.emissive = i.color.rgb;
+    [branch] if (i.uv.x > 4.) {
+        const float r = length(i.uv - 8.);
+        const float2 ring[7] = {float2(0., 1.), float2(.1, .42), float2(.2, .13), float2(.32, .045), float2(.48, .015), float2(.7, .004), float2(1., 0.)};
+        float glow = 0.;
+        [unroll] for (int k = 0; k < 6; ++k)
+            if (r >= ring[k].x && r < ring[k + 1].x) glow = lerp(ring[k].y, ring[k + 1].y, (r - ring[k].x) / (ring[k + 1].x - ring[k].x));
+        s.opacity = i.color.a * glow;
+    } else {
+        const float d2 = dot(i.uv, i.uv);
+        s.opacity = i.color.a * (.21 * exp2(-37. * d2) + .023 * exp2(-6. * d2));
+    }
+    return s;
+}
+
+float shipHash(float n) { return frac(sin(n * 12.9898) * 43758.5453); }
+
+// A pane of a cabin that nobody looks through: dark glass by day. At night some of the rooms are lit, each as a whole, behind a curtain or
+// not, and no two alike. Vertex colour: red the chance that she is lit, green how warm, blue the number of the room.
+QuenchSurface shipPane(QuenchSurfaceInput i) {
+    const float3 room = i.color.rgb;
+    i.color = float4(1., 1., 1., i.color.a);
+    QuenchSurface s = quenchStandardSurface(i);
+    const float number = frac(room.b + .618034 * i.custom.y) * 97. + 3.;
+    const bool lit = shipBurns(i.custom.w, uint(quenchMaterial.params[0].y)) && (room.r > .99 || shipHash(number) < room.r);
+    [branch] if (lit) {
+        const float kind = shipHash(number + 11.), drawn = step(.62, kind);
+        // A ceiling lamp is brightest above, a lamp at the bed below. A drawn curtain hangs in folds and lets a third through.
+        const float along = dot(i.local, normalize(cross(i.localNormal, float3(0., 1., 0.)) + float3(1e-4, 0., 0.)));
+        const float folds = .5 + .5 * sin(along * (38. + 9. * kind) + 6. * shipHash(number + 23.));
+        const float depth = .72 + .28 * sin(along * 1.9 + number) * sin(i.local.y * 1.3 + 2. * number);
+        const float3 tone = lerp(float3(.86, .94, 1.), float3(1., .66, .34), saturate(room.g + .35 * (kind - .5)));
+        const float fine = 1. - smoothstep(.02, .08, fwidth(along));
+        s.emissive += tone * lerp(1.25 * depth, .42 * lerp(.8, .6 + .4 * folds, fine), drawn) * (.7 + .6 * shipHash(number + 31.));
+    }
+    s.coat = 1.;
+    s.coatRoughness = .05;
+    s.coatReflectance = .055;
+    return s;
+}
+
+QuenchSurface shipSurface(QuenchSurfaceInput i) {
+    const float kind = quenchMaterial.params[0].x;
+    [branch] if (kind == 9.) return shipGlare(i);
+    [branch] if (kind == 2.) return shipPane(i);
+    QuenchSurface s = quenchStandardSurface(i);
+    [branch] if (kind == 1.) {
+        // All lenses of a model make one draw. Texture coordinates: the circuit and the arc of its sector over 400, and the bearing of
+        // the middle of that (tools/assets/import_ships.py).
+        const uint circuit = uint(i.uv.x);
+        float lit = shipBurns(i.custom.w, circuit) ? 1. : 0.;
+#if !QUENCH_SURFACE_HIT
+        [branch] if (lit > 0. && circuit <= SHIP_SIGNAL) {
+            const float aim = radians(i.uv.y);
+            const float3 to = mul(i.axes, i.view);
+            lit = shipSector(shipBearing(to.xz, float2(sin(aim), -cos(aim))), 400. * frac(i.uv.x));
+        }
+#endif
+        const float3 hue = i.color.rgb / max(max(i.color.r, i.color.g), max(i.color.b, .05));
+        // At the radiance of the white lamps the film would turn red to orange and green to cyan.
+        const bool side = hue.r < .3 || hue.g < .2;
+        // A lamp over a step or along a passage is a weak one, and everybody stands next to it.
+        const float glow = circuit == SHIP_STEP ? 2.4 : circuit == SHIP_PASSAGE ? 6. : 11.;
+        s.emissive = glow * lit * hue * (side ? float3(.32, .32, .10) : float3(1., 1., 1.));
+    } else if (kind == 3.) {
+        // What shines on her at night, painted into a map: rows of windows, a promenade under its lamps.
+        s.emissive *= shipBurns(i.custom.w, uint(quenchMaterial.params[0].y)) ? quenchMaterial.params[0].z : 0.;
+    } else if (kind == 4.) {
+#if !QUENCH_SURFACE_HIT
+        // Some of the cats share their dark enamel with the ceiling of the saloon. Show its underside as the light, satin lining it is.
+        const float3 low = quenchMaterial.params[1].xyz, high = quenchMaterial.params[2].xyz;
+        if (quenchMaterial.params[0].y > 0. && abs(i.local.y - high.y) < .02 && i.localNormal.y < -.9 && abs(i.local.x) < high.x &&
+            i.local.z > low.z && i.local.z < high.z) {
+            s.albedo = .73;
+            s.roughness = .58;
+            s.coat = 0.;
+            s.metallic = 0.;
+        }
+        roomMirror = saloonLight(i, s);
+#endif
+    }
+    return s;
+}
+#endif
+#define QUENCH_SURFACE_VERTEX shipCard
+#define QUENCH_SURFACE shipSurface
+#include "quench/SurfaceEntries.hlsli"

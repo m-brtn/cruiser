@@ -29,6 +29,14 @@ class PhysicsWorld;
 }
 namespace demo::bay {
 
+// A rectangle on the map, with its middle, half sizes and yaw.
+struct Plate {
+    glm::vec2 at, half;
+    float yaw;
+};
+// True if they overlap by more than the slack.
+bool meet(const Plate& a, const Plate& b, float slack);
+
 class Site {
 public:
     struct Part {
@@ -49,6 +57,7 @@ public:
         bool bent = false;
         std::string folder; // of its model, where that belongs to another place
         std::array<int, 2> marks{-1, -1}; // flashing lenses in it, the first one on the side of -X of the plan
+        int call = SitePlan::kAlways; // what stands on a quay for a ship, and leaves with her
     };
     // In the frame of the block X points out to the sea and Z back along the plan, as the first pier of the yard lay on
     // the map. The pitch lowers its seaward end.
@@ -68,6 +77,7 @@ public:
         bool dims = false; // gives way to the daylight, as a light field does (PortNight::dusk)
         bool shadow = false;
         int mark = -1; // whose rhythm it has
+        int call = SitePlan::kAlways;
     };
     // A lens that flashes, with a glare card of its own. All other lenses share the steady cards of one model.
     struct Mark {
@@ -121,6 +131,11 @@ public:
     std::vector<Mark> marks;
     std::vector<Wharf> wharves;
     std::vector<hornfield::Wall> walls;
+    std::vector<char> calls; // which ships are in, by the berths of the plan
+    std::vector<std::pair<int, Block>> goods; // solids of the calls. No boat reaches them, an aircraft does
+    bool here(int call) const {
+        return call == SitePlan::kAlways || (call >= 0 ? calls[std::size_t(call)] != 0 : calls[std::size_t(SitePlan::without(call))] == 0);
+    }
     glm::vec2 hub{0};                         // in the world, where the lamps are measured from
     float poolReach = 0.f, shopReach = 0.f;   // metres from there, for all lamps and for those that burn by day
 
@@ -145,7 +160,12 @@ public:
     void build(quench::PhysicsWorld& world, float level) const;
     void visitor(glm::vec2 at, float yaw, glm::vec2 half);
     void clearVisitors() { blocks.resize(permanent); }
-    void fenders(quench::PhysicsWorld& world, const JPH::BodyID& id, Hull hull, float mass);
+    void fenders(quench::PhysicsWorld& world, const JPH::BodyID& id, Hull hull, float mass) {
+        fend(world, id, hull, mass, blocks, closest);
+    }
+    // The same for any blocks. closest: the least clearance so far, in metres. drift: how fast they move, m/s.
+    static void fend(quench::PhysicsWorld& world, const JPH::BodyID& id, Hull hull, float mass, std::span<const Block> blocks, float& closest,
+                     glm::vec2 drift = {});
     bool struck(glm::vec3 point) const; // inside one of the blocks
     std::vector<perch::Fixture> fixtures() const;
     std::vector<perch::Bulk> bulks() const;
