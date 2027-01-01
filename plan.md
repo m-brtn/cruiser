@@ -625,6 +625,7 @@ ferry slips, a pier for small boats and the first streets behind them. There is 
 - [ ] **Berths for the fishing boats.** Nine fishing boats and pirogues are in the pack of the coasters and lie nowhere yet. Give the plan places at the pier, the village and its buoys.
 - [ ] **Bitts of the ships.** No pack names them, so the eyes of a tug's lines lie half a metre behind the chocks of the ship beside her.
 - [ ] **Gear that works.** Cranes, ramps, bow doors and launches have joints in Saltwind's packs. In the game they stand in one place for each state.
+  Only the ramp of a landing craft follows the landing, without its wires.
 - [ ] **Spray against a wall.** Rain, spray and the water off a bow pass through quays and ships.
 
 ### The north of Great Bay
